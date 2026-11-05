@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=87" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=88" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=87" />
+  <link rel="stylesheet" href="css/style.css?v=88" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -71,7 +71,7 @@
     <div class="mulseom-content-inner">
       <div class="mulseom-brand-wrap">
         <div class="mulseom-logo-mark">
-          <img id="mulseom-logo-img" class="mulseom-logo-img" src="assets/mulseom-logo.svg?v=87" alt="물섬 브랜드 로고" decoding="sync" />
+          <img id="mulseom-logo-img" class="mulseom-logo-img" src="assets/mulseom-logo.svg?v=88" alt="물섬 브랜드 로고" decoding="sync" />
         </div>
         <p id="mulseom-slogan" class="mulseom-slogan">나만의 작은 바다.</p>
         <p id="mulseom-intro" class="mulseom-intro">바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 곳.</p>
@@ -363,8 +363,8 @@
         </span>
       </button>
 
-      <button id="account-open-btn" class="hud-glass-pill account-pill" type="button" aria-label="내 계정 및 기록 저장 설정 열기">
-        <span id="auth-mini-badge" class="auth-mini-badge title-font">로그인</span>
+      <button id="account-open-btn" class="hud-glass-pill account-pill" type="button" aria-label="내 프로필 및 기록 저장 설정 열기">
+        <span id="auth-mini-badge" class="auth-mini-badge title-font">프로필</span>
       </button>
     </div>
 
@@ -930,13 +930,13 @@
   <div id="account-modal" class="hidden">
     <div class="account-card glass-modal-card">
       <div class="panel-header">
-        <h2 id="account-modal-title">내 계정 · 내 바다 친구</h2>
-        <p id="account-modal-desc">로그인한 본인에게만 계정 정보가 보이며, 내 바다 친구 목록을 한곳에서 관리할 수 있어요</p>
+        <h2 id="account-modal-title">내 프로필 · 내 바다 친구</h2>
+        <p id="account-modal-desc">모든 기록은 서버가 아닌 지금 사용 중인 이 브라우저에만 저장돼요</p>
       </div>
 
-      <nav id="account-menu-tabs" class="account-menu-tabs" role="tablist" aria-label="내 계정 메뉴">
+      <nav id="account-menu-tabs" class="account-menu-tabs" role="tablist" aria-label="내 프로필 메뉴">
         <button type="button" id="account-tab-btn-profile" class="account-menu-tab active title-font" role="tab" aria-selected="true" data-account-tab="profile">
-          <span>👤 내 계정 · 저장</span>
+          <span>👤 내 프로필 · 저장</span>
         </button>
         <button type="button" id="account-tab-btn-friends" class="account-menu-tab title-font" role="tab" aria-selected="false" data-account-tab="friends">
           <span>🤝 내 바다 친구</span>
@@ -962,14 +962,17 @@
         <!-- [메뉴 1] 내 계정 · 기록 저장 탭 -->
         <div id="account-pane-profile" class="account-tab-pane">
           <div id="account-auth-box" class="account-auth-box">
-            <div class="social-section-title title-font">아이디 계정 가입 · 로그인</div>
+            <div class="social-section-title title-font">이 기기 전용 로컬 프로필</div>
+            <p class="auth-guide-note local-profile-note">
+              아직 정식 회원 서비스가 아니에요. 아이디·비밀번호는 서버로 전송되지 않고 이 브라우저에만 저장되며, 다른 기기나 다른 브라우저에서는 불러올 수 없어요. 실제로 쓰는 비밀번호는 입력하지 마세요.
+            </p>
             <input
               id="auth-id-input"
               class="auth-input"
               type="text"
               maxlength="16"
               autocomplete="username"
-              placeholder="아이디 입력 (2~16자)"
+              placeholder="프로필 아이디 (2~16자)"
             />
             <input
               id="auth-pw-input"
@@ -977,11 +980,11 @@
               type="password"
               maxlength="24"
               autocomplete="current-password"
-              placeholder="비밀번호 입력 (4자 이상)"
+              placeholder="간단한 비밀번호 (4자 이상)"
             />
             <div class="auth-action-row">
-              <button id="auth-signup-btn" class="start-big-btn auth-submit-btn title-font" type="button">계정 만들기</button>
-              <button id="auth-login-btn" class="secondary-big-btn auth-submit-btn title-font" type="button">로그인</button>
+              <button id="auth-signup-btn" class="start-big-btn auth-submit-btn title-font" type="button">프로필 만들기</button>
+              <button id="auth-login-btn" class="secondary-big-btn auth-submit-btn title-font" type="button">불러오기</button>
             </div>
           </div>
 
@@ -1001,9 +1004,9 @@
                 <span>애플 계정으로 로그인</span>
               </button>
             </div>
-            <button id="logout-btn" class="logout-text-btn hidden" type="button">로그아웃 (방문자 모드로 전환)</button>
+            <button id="logout-btn" class="logout-text-btn hidden" type="button">프로필 나가기 (방문자 모드로 전환)</button>
             <p class="auth-guide-note">
-              비회원 방문자는 새로고침·재접속 시 기록이 초기화됩니다. 계정을 만들어 로그인하면 내 코디, 바다 생물 도감, 친밀도, 내 산호 아지트 꾸미기 배치가 안전하게 저장됩니다.
+              방문자 모드에서는 새로고침·재접속 시 기록이 초기화돼요. 프로필을 만들면 내 코디, 바다 생물 도감, 친밀도, 내 산호 아지트 꾸미기 배치가 이 브라우저에 저장돼요. 브라우저 기록(쿠키·사이트 데이터)을 지우면 함께 사라질 수 있어요.
             </p>
           </div>
         </div>
@@ -1025,13 +1028,13 @@
                 <strong class="title-font">★ 내 바다 친구</strong>
                 <span id="friends-online-badge" class="save-pill">내 친구 0명</span>
               </div>
-              <p class="friends-sub-guide">친구가 머무는 해변·노천 온천·비밀 명소 옆으로 바로 헤엄쳐 갈 수 있어요.</p>
+              <p class="friends-sub-guide">친구가 머무는 해변·노천 온천·비밀 명소 옆으로 바로 헤엄쳐 갈 수 있어요. 지금은 싱글플레이라 바다 친구는 모두 NPC 캐릭터예요.</p>
               <div id="friends-list" class="friends-list tall"></div>
             </div>
 
             <div id="friends-guest-save-hint" class="friends-guest-save-bar">
-              <span>비회원 방문 중에는 새로고침 시 친구 목록이 초기화돼요.</span>
-              <button type="button" id="friends-go-login-btn" class="inline-link-chip title-font">계정 탭에서 로그인하기</button>
+              <span>방문자 모드에서는 새로고침 시 친구 목록이 초기화돼요.</span>
+              <button type="button" id="friends-go-login-btn" class="inline-link-chip title-font">프로필 탭에서 저장하기</button>
             </div>
           </div>
         </div>
@@ -1064,7 +1067,7 @@
     <div id="wardrobe-profile-strip" class="wardrobe-profile-strip">
       <div class="wardrobe-nick-head">
         <label for="nickname-input">나만의 바다 별명</label>
-        <button id="wardrobe-account-btn" class="wardrobe-account-chip title-font" type="button">기존 계정 불러오기</button>
+        <button id="wardrobe-account-btn" class="wardrobe-account-chip title-font" type="button">내 프로필 불러오기</button>
       </div>
       <div class="nickname-row">
         <input id="nickname-input" class="nickname-input" type="text" maxlength="10" placeholder="별명을 입력해 주세요 (최대 10자)" />
@@ -1364,19 +1367,21 @@
   </div>
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
-  <script src="js/sound.js?v=87"></script>
+  <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
+  <script src="js/config.js?v=88"></script>
+  <script src="js/sound.js?v=88"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=87"></script>
+  <script src="js/character.js?v=88"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=87"></script>
+  <script src="js/world.js?v=88"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=87"></script>
+  <script src="js/species_data.js?v=88"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=87"></script>
+  <script src="js/creatures.js?v=88"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=87"></script>
+  <script src="js/main.js?v=88"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>

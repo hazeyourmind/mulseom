@@ -3,6 +3,7 @@ window.Game = window.Game || {};
 // 관리자 테스트 모드 스위치:
 // - true  (테스트 모드)   : 상단 '바다의 기적' 버튼을 클릭할 때마다 이벤트를 즉시 전환하며 테스트 가능!
 // - false (정식 배포 모드): 플레이어가 임의로 이벤트를 바꿀 수 없으며, 30분에 1번씩(매시 00분·30분) 다른 기적이 자동 발생!
+// ※ 실제 값은 js/config.js 가 접속 주소로 자동 결정합니다(개발계 true / 운영계 false). 아래는 config.js가 없을 때의 안전한 기본값.
 if (typeof window.Game.ADMIN_TEST_MODE !== 'boolean') {
   window.Game.ADMIN_TEST_MODE = false;
 }
@@ -10,12 +11,19 @@ if (typeof window.Game.ADMIN_TEST_MODE !== 'boolean') {
 const MIRACLE_INTERVAL_SEC = 30 * 60; // 30분(1800초) 간격 순환
 const MIRACLE_DURATION_SEC = 90.0;    // 한 번 발생할 때 90초 동안 웅장하게 지속!
 
-// 추후 정식 배포 시 무료 수파베이스(Supabase) 주소와 공개 열쇠만 채워 넣으면
-// 카카오·구글·네이버·애플 실제 계정 동기화 및 실시간 접속자 집계가 자동 활성화되도록 설계된 설정 객체
-window.Game.CLOUD_AUTH_CONFIG = {
+// 수파베이스(Supabase) 주소·공개 열쇠 설정 객체.
+// 실제 값은 js/config.js 에서 운영계/개발계별로 지정합니다(여기 값은 config.js가 없을 때의 기본값).
+// 주의: 아직 이 값을 사용하는 연동 코드는 없습니다. 실시간 접속자·로그인 연동은 개발계에서 별도로 구현 예정입니다.
+window.Game.CLOUD_AUTH_CONFIG = window.Game.CLOUD_AUTH_CONFIG || {
   supabaseUrl: '',
   supabaseAnonKey: ''
 };
+
+// 신규 기능 스위치 (js/config.js 의 features 값을 따름. 없으면 모두 꺼짐)
+window.Game.FEATURES = window.Game.FEATURES || {};
+function mulseomFeatureOn(key) {
+  return Boolean(window.Game.FEATURES && window.Game.FEATURES[key]);
+}
 
 const ACCOUNTS_DB_STORAGE_KEY = 'mulmeong_accounts_v2';
 const ACTIVE_ACCOUNT_STORAGE_KEY = 'mulmeong_active_account_v2';
@@ -2016,7 +2024,7 @@ class OceanMetaverseApp {
     if (this.isLoggedInAccount()) {
       hintEl.textContent = '✓ 자동 저장 · 소품을 끌어 옮기거나 눌러 방향을 돌려보세요';
     } else {
-      hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요 (로그인 시 영구 저장)';
+      hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요 (프로필을 만들면 이 브라우저에 저장)';
     }
   }
 
@@ -3210,12 +3218,12 @@ class OceanMetaverseApp {
     const cleanPw = String(rawPw || '');
     if (cleanId.length < 2 || cleanId.length > 16) {
       this.sound.playPop();
-      this.showToast('🔑', '아이디는 2~16자로 입력해 주세요', '한글·영문·숫자로 나만의 다이버 계정 아이디를 만들 수 있어요.');
+      this.showToast('🔑', '프로필 아이디는 2~16자로 입력해 주세요', '한글·영문·숫자로 이 브라우저에서 쓸 프로필 아이디를 만들 수 있어요.');
       return false;
     }
     if (cleanPw.length < 4) {
       this.sound.playPop();
-      this.showToast('🔒', '비밀번호는 4자 이상 입력해 주세요', '내 기록을 안전하게 지킬 비밀번호 4자 이상을 입력해 주세요.');
+      this.showToast('🔒', '비밀번호는 4자 이상 입력해 주세요', '이 브라우저 안에서만 쓰는 간단한 비밀번호예요. 실제로 쓰는 비밀번호는 넣지 마세요.');
       return false;
     }
 
@@ -3223,7 +3231,7 @@ class OceanMetaverseApp {
     const db = this._readAccountsDB();
     if (db[acctKey]) {
       this.sound.playPop();
-      this.showToast('ℹ️', '이미 만들어진 아이디예요!', '옆의 ‘로그인’ 버튼을 누르면 저장된 기록을 바로 불러옵니다.');
+      this.showToast('ℹ️', '이미 만들어진 프로필이에요!', '옆의 ‘불러오기’ 버튼을 누르면 이 브라우저에 저장된 기록을 바로 불러옵니다.');
       return false;
     }
 
@@ -3250,8 +3258,8 @@ class OceanMetaverseApp {
     this.sound.playBubbleRing(this.playerPos);
     this.showToast(
       '🎉',
-      `‘${cleanId}’ 계정이 만들어지고 로그인되었어요!`,
-      '이제부터 내 코디·바다 생물 도감·친밀도·내 산호 아지트 배치가 영구 저장됩니다!'
+      `‘${cleanId}’ 프로필이 만들어졌어요!`,
+      '내 코디·도감·친밀도·아지트 배치가 이 브라우저에 저장돼요. (다른 기기·브라우저에서는 불러올 수 없어요)'
     );
     return true;
   }
@@ -3261,7 +3269,7 @@ class OceanMetaverseApp {
     const cleanPw = String(rawPw || '');
     if (!cleanId || !cleanPw) {
       this.sound.playPop();
-      this.showToast('🔑', '아이디와 비밀번호를 모두 입력해 주세요', '처음 오셨다면 아이디·비밀번호 입력 후 ‘계정 만들기’를 눌러주세요.');
+      this.showToast('🔑', '아이디와 비밀번호를 모두 입력해 주세요', '처음이라면 아이디·비밀번호 입력 후 ‘프로필 만들기’를 눌러주세요.');
       return false;
     }
 
@@ -3270,7 +3278,7 @@ class OceanMetaverseApp {
     const acct = db[acctKey];
     if (!acct) {
       this.sound.playPop();
-      this.showToast('🫧', '아직 가입되지 않은 아이디예요', '먼저 ‘계정 만들기’ 버튼을 눌러 계정을 생성해 주세요!');
+      this.showToast('🫧', '이 브라우저에 저장된 프로필이 없어요', '먼저 ‘프로필 만들기’를 눌러주세요. 다른 기기에서 만든 프로필은 불러올 수 없어요.');
       return false;
     }
     if (acct.pwHash !== this._simpleAccountHash(cleanPw)) {
@@ -3302,7 +3310,7 @@ class OceanMetaverseApp {
     this.sound.playBubbleRing(this.playerPos);
     this.showToast(
       '✅',
-      `반가워요! ‘${this.linkedProvider}’ 계정으로 로그인되었어요`,
+      `반가워요! ‘${this.linkedProvider}’ 프로필을 불러왔어요`,
       `저장된 ‘${this.player.config.name}’님의 코디·도감·산호 아지트 기록을 불러왔어요!`
     );
     return true;
@@ -3367,8 +3375,8 @@ class OceanMetaverseApp {
     this.sound.playPop();
     this.showToast(
       '🫧',
-      '로그아웃되어 방문자 모드로 전환되었어요',
-      '방문자 모드에서는 재접속 시 기록이 초기화되며, 다시 로그인하면 내 계정 기록을 불러옵니다.'
+      '프로필에서 나와 방문자 모드로 전환되었어요',
+      '방문자 모드에서는 재접속 시 기록이 초기화돼요. 다시 불러오면 이 브라우저에 저장된 프로필 기록이 돌아와요.'
     );
   }
 
@@ -3382,6 +3390,25 @@ class OceanMetaverseApp {
     const dateKey = `${nowDate.getFullYear()}-${nowDate.getMonth() + 1}-${nowDate.getDate()}`;
     const hour = nowDate.getHours();
 
+    // [싱글플레이 공개 모드] 실제 접속자 집계(Supabase Realtime Presence)가 켜지기 전까지는
+    // NPC 수를 실제 접속자처럼 보이지 않도록 'NPC 다이버 N명 | 싱글플레이'로 정직하게 표시합니다.
+    // (기존 NPC 시스템과 아래 연출 코드는 그대로 보존 — features.realtimePresence 가 켜지면 기존 표시 경로 사용)
+    if (!mulseomFeatureOn('realtimePresence')) {
+      const presenceBtn = document.getElementById('presence-btn');
+      if (presenceBtn) {
+        presenceBtn.setAttribute('aria-label', '싱글플레이 모드 · 화면 속 다른 다이버는 모두 NPC 캐릭터예요');
+        presenceBtn.setAttribute('title', '싱글플레이 모드 · 화면 속 다른 다이버는 모두 NPC 캐릭터예요');
+      }
+      this.todayVisitorCount = 0;
+      const renderSinglePlayerPresence = () => {
+        const npcCount = this._getAllLiveDivers().length;
+        if (onlineEl) onlineEl.textContent = `NPC 다이버 ${npcCount}명`;
+        if (todayEl) todayEl.textContent = '싱글플레이';
+        if (friendsTodayPill) friendsTodayPill.textContent = '싱글플레이';
+      };
+      this._renderLivePresenceCounts = renderSinglePlayerPresence;
+      renderSinglePlayerPresence();
+    } else {
     // 시간대별 자연스러운 기본 방문자 흐름 + 내 방문 횟수 누적
     let todayVisitors = 160 + hour * 14;
     try {
@@ -3417,6 +3444,7 @@ class OceanMetaverseApp {
         renderPresence();
       }
     }, 24000);
+    }
 
     // 2. 좌측 상단 접속자 배지는 순수 인원 표시 전용으로 유지하고, 친구 명수·리스트는 ‘내 계정’ 모달 내부 별도 메뉴 탭으로 통합!
     const friendsModal = document.getElementById('friends-modal');
@@ -3538,7 +3566,24 @@ class OceanMetaverseApp {
       });
     }
 
+    // 실제 소셜 인증(OAuth)이 연결되기 전까지는 소셜 로그인 버튼을 '준비 중'으로 비활성화
+    // (기존 loginOrRegisterSocial 로직은 보존 — features.socialLogin 이 켜지면 다시 동작)
+    const socialEnabled = mulseomFeatureOn('socialLogin');
+    if (!socialEnabled) {
+      const socialTitle = modal.querySelector('.social-login-section .social-section-title');
+      if (socialTitle) socialTitle.textContent = '간편 소셜 로그인 (준비 중)';
+    }
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
+      if (!socialEnabled) {
+        btn.disabled = true;
+        btn.classList.add('is-disabled');
+        btn.setAttribute('aria-disabled', 'true');
+        const labelSpan = btn.querySelector('span');
+        if (labelSpan && !/준비 중/.test(labelSpan.textContent)) {
+          labelSpan.textContent = `${labelSpan.textContent} (준비 중)`;
+        }
+        return;
+      }
       btn.addEventListener('click', () => {
         const provider = btn.getAttribute('data-provider') || 'social';
         const label = btn.getAttribute('data-label') || '간편';
@@ -3877,26 +3922,26 @@ class OceanMetaverseApp {
     if (this.isLoggedInAccount()) {
       const tag = this.linkedProvider || (this.activeAccountInfo && this.activeAccountInfo.label) || '회원';
       if (miniBadge) {
-        miniBadge.textContent = '내 계정';
+        miniBadge.textContent = '내 프로필';
         miniBadge.classList.add('linked');
       }
       if (wardrobeAccountBtn) {
-        wardrobeAccountBtn.textContent = `✓ ${tag} 저장됨 · 계정 관리`;
+        wardrobeAccountBtn.textContent = `✓ ${tag} 저장됨 · 프로필 관리`;
         wardrobeAccountBtn.classList.add('linked');
       }
       if (loginBadge) {
-        loginBadge.textContent = `${tag} 로그인 저장 중 ✓`;
+        loginBadge.textContent = `${tag} · 이 브라우저에 저장 중 ✓`;
         loginBadge.classList.remove('guest');
       }
       if (authBox) authBox.classList.add('hidden');
       if (logoutBtn) logoutBtn.classList.remove('hidden');
     } else {
       if (miniBadge) {
-        miniBadge.textContent = '로그인';
+        miniBadge.textContent = '프로필';
         miniBadge.classList.remove('linked');
       }
       if (wardrobeAccountBtn) {
-        wardrobeAccountBtn.textContent = '기존 계정 불러오기';
+        wardrobeAccountBtn.textContent = '내 프로필 불러오기';
         wardrobeAccountBtn.classList.remove('linked');
       }
       if (loginBadge) {
@@ -7501,16 +7546,18 @@ class OceanMetaverseApp {
 
   _getDiverLiveStatusText(npc) {
     if (!npc || !npc.cfg) return '물멍섬 체류 중';
-    if (npc.cfg.statusLabel) return `● 접속 중 · ${npc.cfg.statusLabel}`;
+    // 실제 접속자 집계가 켜지기 전에는 NPC임을 명확히 표시
+    const live = mulseomFeatureOn('realtimePresence') ? '● 접속 중' : '● NPC';
+    if (npc.cfg.statusLabel) return `${live} · ${npc.cfg.statusLabel}`;
     if (npc.spaceId && npc.spaceId !== 'public') {
       const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
-      return `● 접속 중 · ${sp ? sp.title : '비밀 명소'} 유영 중`;
+      return `${live} · ${sp ? sp.title : '비밀 명소'} 유영 중`;
     }
-    if (npc.restSeat) return '● 접속 중 · 해저 노천 온천 스파 휴식 중';
-    if (npc.cfg.mode === 'beach_towel') return '● 접속 중 · 모래섬 해변 타올에 누워 쉬는 중';
-    if (npc.cfg.mode === 'shore_swim') return '● 접속 중 · 해변 앞바다에서 수영 중';
-    if (npc.cfg.mode === 'beach_shell_picker') return '● 접속 중 · 모래사장에서 조개를 줍는 중';
-    return '● 접속 중 · 공개 바다 유영 중';
+    if (npc.restSeat) return `${live} · 해저 노천 온천 스파 휴식 중`;
+    if (npc.cfg.mode === 'beach_towel') return `${live} · 모래섬 해변 타올에 누워 쉬는 중`;
+    if (npc.cfg.mode === 'shore_swim') return `${live} · 해변 앞바다에서 수영 중`;
+    if (npc.cfg.mode === 'beach_shell_picker') return `${live} · 모래사장에서 조개를 줍는 중`;
+    return `${live} · 공개 바다 유영 중`;
   }
 
   isFriendAccepted(name) {
@@ -7718,7 +7765,7 @@ class OceanMetaverseApp {
       }
       const guideMsg = this.isLoggedInAccount()
         ? '이제 ‘내 바다 친구’ 창에서 접속 위치를 확인하고 옆으로 갈 수 있어요!'
-        : '‘내 바다 친구’ 창에 추가되었으며, 로그인해 두면 다음 방문 때도 유지돼요.';
+        : '‘내 바다 친구’ 창에 추가되었으며, 프로필을 만들어 두면 이 브라우저에서 다음 방문 때도 유지돼요.';
       this.showToast('🤝', `${name}님이 친구 요청을 수락했어요!`, guideMsg);
     }
 
@@ -7952,7 +7999,9 @@ class OceanMetaverseApp {
     });
 
     if (badgeEl) {
-      badgeEl.textContent = `내 친구 ${favs.length}명 · 접속 ${onlineCount}명`;
+      badgeEl.textContent = mulseomFeatureOn('realtimePresence')
+        ? `내 친구 ${favs.length}명 · 접속 ${onlineCount}명`
+        : `내 친구 ${favs.length}명 · NPC 활동 ${onlineCount}명`;
     }
   }
 
@@ -8743,13 +8792,33 @@ class OceanMetaverseApp {
     if (wasFirstStart) {
       this.isFirstStart = false;
       this.player.triggerWave(2.2);
-      const pBadge = (this.isLoggedInAccount() && this.linkedProvider) ? ` (${this.linkedProvider} 로그인)` : '';
+      const pBadge = (this.isLoggedInAccount() && this.linkedProvider) ? ` (${this.linkedProvider} 프로필)` : '';
       this.showToast(
         '🌴',
         `환영해요, ${this.player.config.name}님!${pBadge}`,
         '해변을 산책하거나 바다로 첨벙 들어가 128종 해양 생물과 친해져보세요!'
       );
+      this._showBrowserStorageNoticeOnce();
     }
+  }
+
+  // 공개 운영 안내: 기록이 서버가 아닌 현재 브라우저에만 저장된다는 사실을 첫 입장 시 1회 알림
+  _showBrowserStorageNoticeOnce() {
+    if (mulseomFeatureOn('cloudSave')) return;
+    const NOTICE_KEY = 'mulseom_storage_notice_v1';
+    try {
+      if (localStorage.getItem(NOTICE_KEY)) return;
+      localStorage.setItem(NOTICE_KEY, String(Date.now()));
+    } catch (e) {
+      // 저장소를 쓸 수 없는 환경(사생활 보호 모드 등)에서도 안내는 보여줌
+    }
+    setTimeout(() => {
+      this.showToast(
+        '💾',
+        '기록은 이 브라우저에만 저장돼요',
+        '서버에 저장되지 않아요. 다른 기기·브라우저에서는 이어 할 수 없고, 브라우저 기록을 지우면 사라질 수 있어요.'
+      );
+    }, 4000);
   }
 
   _setupBookFilterTabs() {

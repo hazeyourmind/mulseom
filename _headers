@@ -1,0 +1,5 @@
+# Cloudflare Pages 응답 헤더 (보안 기본값)
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN

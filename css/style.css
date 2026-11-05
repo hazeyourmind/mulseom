@@ -6048,3 +6048,18 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
     height: 42px;
   }
 }
+
+/* =========================================================================
+   [v88] 공개 운영 준비: 소셜 로그인 '준비 중' 비활성화 · 로컬 프로필 안내 문구
+   ========================================================================= */
+.social-login-btn.is-disabled,
+.social-login-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.auth-guide-note.local-profile-note {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
