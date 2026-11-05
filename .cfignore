@@ -1,0 +1,7 @@
+# Cloudflare Pages 정적 배포 제외 목록 (서버·문서 폴더는 웹 정적 파일로 노출하지 않음)
+server/
+supabase/
+docs/
+README.md
+.git/
+.gitignore
