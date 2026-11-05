@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+._*
+
+# 로컬 비밀값·환경 파일 (절대 커밋 금지)
+.env
+.env.*
+*.local
+
+# 도구 캐시
+node_modules/
+.wrangler/
+.vscode/
+.idea/
+
+# 백업은 저장소 밖(../물섬_backups)에 보관
+*.zip

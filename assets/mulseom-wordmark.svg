@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 168" width="240" height="168" fill="none">
+  <!-- 물섬 심볼 (원본 그대로) -->
+  <g transform="translate(88, 12)">
+    <circle cx="45" cy="11" r="4.6" fill="#FFE29A" />
+    <path d="M16 28 C21 16.5, 39 15.5, 46 28 Z" fill="#ECD3AF" />
+    <path d="M10 29.5 C20 26.5, 29 32.5, 39 29.5 C46 27.4, 51 29.2, 55 28.5" stroke="#268E9B" stroke-width="2.6" stroke-linecap="round" />
+    <path d="M15 35.5 C24 33, 33 38, 43 35.5 C47 34.4, 50 35.2, 52 35" stroke="#52BEC7" stroke-width="2.2" stroke-linecap="round" />
+  </g>
+
+  <!-- 물섬 한글 로고타입 -->
+  <text x="120" y="108" text-anchor="middle" fill="#164959" font-family="'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="44" font-weight="800" letter-spacing="2.6">물섬</text>
+
+  <!-- MULSEOM 영문 서브 로고타입 -->
+  <text x="122" y="132" text-anchor="middle" fill="#2F7586" font-family="'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700" letter-spacing="4.2">MULSEOM</text>
+</svg>
