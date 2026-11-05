@@ -68,7 +68,7 @@
         realtimePresence: true,  // 실시간 접속자 수 표시
         positionSync: true,      // 캐릭터 실시간 위치·모션 동기화
         realtimeChat: true,      // 실시간 말풍선 채팅·이모션 동기화
-        showNpcs: true,          // 배경 NPC 다이버 함께 표시 ('NPC' 배지로 구분)
+        showNpcs: true,          // 배경 NPC 캐릭터 유지 (상단 배지 미표시 · 친구 추가 불가)
         cloudAuth: false,        // 정식 회원 인증 (다음 단계)
         cloudSave: false,        // 클라우드 저장 (다음 단계)
         socialLogin: false       // 소셜 로그인 (다음 단계)

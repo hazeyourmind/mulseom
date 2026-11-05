@@ -97,6 +97,11 @@ function nextRoomName(room) {
   return `${m[1]}-${nextNum}`;
 }
 
+function getKstDateKey() {
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  return kst.toISOString().slice(0, 10);
+}
+
 function isOriginAllowed(origin, env) {
   const isDev = String(env.ENV_NAME || '') === 'development';
   if (!origin || origin === 'null') {
@@ -146,6 +151,7 @@ export class MulseomRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.env = env;
+    this._todayStats = null;
     // 유휴 상태에서 keepalive ping이 DO를 깨우지 않도록 엣지 자동 응답 등록 (무료 한도 절약)
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -181,11 +187,60 @@ export class MulseomRoom extends DurableObject {
     }
   }
 
+  async _loadTodayStats() {
+    const dateKey = getKstDateKey();
+    if (this._todayStats && this._todayStats.date === dateKey) {
+      return this._todayStats;
+    }
+    let stats = null;
+    try {
+      stats = await this.ctx.storage.get('daily_visits');
+    } catch (e) {
+      stats = null;
+    }
+    if (!stats || stats.date !== dateKey || typeof stats.count !== 'number' || !Array.isArray(stats.tokens)) {
+      stats = { date: dateKey, count: 0, tokens: [] };
+    }
+    this._todayStats = stats;
+    return stats;
+  }
+
+  async _recordVisitAndGetTodayCount(visitToken, currentOnline) {
+    const stats = await this._loadTodayStats();
+    const cleanToken = typeof visitToken === 'string'
+      ? visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
+      : '';
+    if (!cleanToken || !stats.tokens.includes(cleanToken)) {
+      stats.count += 1;
+      if (cleanToken) {
+        stats.tokens.push(cleanToken);
+        if (stats.tokens.length > 500) {
+          stats.tokens = stats.tokens.slice(-500);
+        }
+      }
+      try {
+        await this.ctx.storage.put('daily_visits', stats);
+      } catch (e) {
+        // 무시
+      }
+    }
+    if (stats.count < currentOnline) {
+      stats.count = currentOnline;
+    }
+    return Math.max(1, stats.count);
+  }
+
+  async _getTodayCount(currentOnline) {
+    const stats = await this._loadTodayStats();
+    return Math.max(1, stats.count, currentOnline);
+  }
+
   async fetch(request) {
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
       const joined = this._getJoinedSessions().length;
-      return Response.json({ ok: true, onlineCount: joined });
+      const todayCount = await this._getTodayCount(joined);
+      return Response.json({ ok: true, onlineCount: joined, todayCount });
     }
 
     const url = new URL(request.url);
@@ -267,6 +322,7 @@ export class MulseomRoom extends DurableObject {
       ws.serializeAttachment(session);
 
       const onlineCount = others.length + 1;
+      const todayCount = await this._recordVisitAndGetTodayCount(msg.visitToken, onlineCount);
       const peers = [];
       for (const { session: peerSession } of others) {
         if (peerSession.active) {
@@ -281,6 +337,7 @@ export class MulseomRoom extends DurableObject {
           id: session.id,
           room: session.room,
           onlineCount,
+          todayCount,
           peers
         })
       );
@@ -290,13 +347,14 @@ export class MulseomRoom extends DurableObject {
           {
             t: 'peer_join',
             peer: publicPeerView(session),
-            onlineCount
+            onlineCount,
+            todayCount
           },
           null,
           ws
         );
       } else {
-        this._broadcast({ t: 'presence', onlineCount }, null, ws);
+        this._broadcast({ t: 'presence', onlineCount, todayCount }, null, ws);
       }
       return;
     }
@@ -317,12 +375,14 @@ export class MulseomRoom extends DurableObject {
       ws.serializeAttachment(session);
 
       const onlineCount = this._getJoinedSessions().length;
+      const todayCount = await this._getTodayCount(onlineCount);
       if (!wasActive && session.active) {
         this._broadcast(
           {
             t: 'peer_join',
             peer: publicPeerView(session),
-            onlineCount
+            onlineCount,
+            todayCount
           },
           null,
           ws
@@ -447,10 +507,50 @@ export class MulseomRoom extends DurableObject {
         peer => peer.space === session.space,
         ws
       );
+      return;
+    }
+
+    if (msg.t === 'friend_req' || msg.t === 'friend_res') {
+      if (now - (session.lastFriendAt || 0) < 600) return;
+      session.lastFriendAt = now;
+      ws.serializeAttachment(session);
+
+      const toId = typeof msg.toId === 'string' ? msg.toId.slice(0, 24) : '';
+      const toName = typeof msg.toName === 'string' ? sanitizeName(msg.toName) : '';
+      if (!toId && !toName) return;
+
+      const others = this._getJoinedSessions(ws);
+      const target = others.find(
+        ({ session: s }) => (toId && s.id === toId) || (!toId && toName && s.name === toName)
+      );
+      if (!target) return;
+
+      if (msg.t === 'friend_req') {
+        this._safeSend(
+          target.ws,
+          JSON.stringify({
+            t: 'friend_req_in',
+            fromId: session.id,
+            fromName: session.name,
+            space: session.space
+          })
+        );
+      } else {
+        this._safeSend(
+          target.ws,
+          JSON.stringify({
+            t: 'friend_res_in',
+            fromId: session.id,
+            fromName: session.name,
+            space: session.space,
+            accepted: Boolean(msg.accepted)
+          })
+        );
+      }
     }
   }
 
-  _handleDisconnect(ws) {
+  async _handleDisconnect(ws) {
     let session = null;
     try {
       session = ws.deserializeAttachment();
@@ -465,10 +565,12 @@ export class MulseomRoom extends DurableObject {
       } catch (e) {
         // 무시
       }
+      const todayCount = await this._getTodayCount(remaining.length);
       const msg = JSON.stringify({
         t: 'peer_leave',
         id: session.id,
-        onlineCount: remaining.length
+        onlineCount: remaining.length,
+        todayCount
       });
       for (const { ws: peerWs } of remaining) {
         this._safeSend(peerWs, msg);
@@ -477,7 +579,7 @@ export class MulseomRoom extends DurableObject {
   }
 
   async webSocketClose(ws, code, reason) {
-    this._handleDisconnect(ws);
+    await this._handleDisconnect(ws);
     try {
       ws.close(code || 1000, reason || 'bye');
     } catch (e) {
@@ -486,7 +588,7 @@ export class MulseomRoom extends DurableObject {
   }
 
   async webSocketError(ws) {
-    this._handleDisconnect(ws);
+    await this._handleDisconnect(ws);
     try {
       ws.close(1011, 'error');
     } catch (e) {

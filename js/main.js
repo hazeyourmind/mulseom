@@ -560,6 +560,11 @@ const SECRET_SPOT_DIVER_CONFIGS = {
   ]
 };
 
+const ALL_NPC_NAMES = new Set([
+  ...NPC_CONFIGS.map(c => c.name),
+  ...Object.values(SECRET_SPOT_DIVER_CONFIGS).flatMap(arr => arr.map(c => c.name))
+]);
+
 // 외부 의존성 없이 모바일 멀티터치·핀치줌·전 화면 다각도 관성 회전을 지원하는 부드러운 전용 카메라 컨트롤러
 class CuteCameraController {
   constructor(camera, domElement) {
@@ -843,16 +848,17 @@ class OceanMetaverseApp {
     this.pendingShellWrite = null;
     this.selectedDiverNpc = null;
     this.favoriteFriends = Array.isArray(this.savedProfile && this.savedProfile.favoriteFriends)
-      ? this.savedProfile.favoriteFriends.filter(f => f && typeof f.name === 'string')
+      ? this.savedProfile.favoriteFriends.filter(f => f && typeof f.name === 'string' && !ALL_NPC_NAMES.has(f.name))
       : [];
     this.pendingFriendRequests = Array.isArray(this.savedProfile && this.savedProfile.pendingFriendRequests)
       ? this.savedProfile.pendingFriendRequests
-          .filter(r => r && typeof r.name === 'string')
+          .filter(r => r && typeof r.name === 'string' && !ALL_NPC_NAMES.has(r.name))
           .map(r => ({
             name: r.name,
+            peerId: r.peerId || '',
+            direction: r.direction === 'in' ? 'in' : 'out',
             spaceId: r.spaceId || 'public',
-            requestedAt: Number(r.requestedAt) || Date.now(),
-            remainSec: Number.isFinite(Number(r.remainSec)) ? Math.max(1.5, Number(r.remainSec)) : 5.5
+            requestedAt: Number(r.requestedAt) || Date.now()
           }))
       : [];
     this.idleRestSec = 0;
@@ -955,6 +961,7 @@ class OceanMetaverseApp {
     this.online = null;
     this.onlineStatus = 'unconfigured';
     this.liveOnlineCount = 1;
+    this.todayVisitorCount = 1;
     this.labelItems = [];
     this.toastTimer = null;
     this.lastPhotoBlob = null;
@@ -1123,13 +1130,16 @@ class OceanMetaverseApp {
       sanctuaryPhilosophyV2: true,
       sanctuaryTowelSeededV40: true,
       linkedProvider: this.linkedProvider,
-      favoriteFriends: this.favoriteFriends.slice(),
-      pendingFriendRequests: this.pendingFriendRequests.map(r => ({
-        name: r.name,
-        spaceId: r.spaceId || 'public',
-        requestedAt: r.requestedAt || Date.now(),
-        remainSec: Math.max(1.5, Number(r.remainSec) || 5.5)
-      })),
+      favoriteFriends: this.favoriteFriends.filter(f => f && !ALL_NPC_NAMES.has(f.name)),
+      pendingFriendRequests: this.pendingFriendRequests
+        .filter(r => r && !ALL_NPC_NAMES.has(r.name))
+        .map(r => ({
+          name: r.name,
+          peerId: r.peerId || '',
+          direction: r.direction === 'in' ? 'in' : 'out',
+          spaceId: r.spaceId || 'public',
+          requestedAt: r.requestedAt || Date.now()
+        })),
       todaySeaStats: Object.assign({}, this.todaySeaStats),
       treasures: Object.assign({}, this.treasures),
       sanctuaryLevel: this.sanctuaryLevel,
@@ -1443,16 +1453,17 @@ class OceanMetaverseApp {
       streak: Number.isFinite(Number(rawAtt.streak)) ? Math.max(0, Math.floor(Number(rawAtt.streak))) : 0
     };
     this.favoriteFriends = Array.isArray(profile.favoriteFriends)
-      ? profile.favoriteFriends.filter(f => f && typeof f.name === 'string')
+      ? profile.favoriteFriends.filter(f => f && typeof f.name === 'string' && !ALL_NPC_NAMES.has(f.name))
       : [];
     this.pendingFriendRequests = Array.isArray(profile.pendingFriendRequests)
       ? profile.pendingFriendRequests
-          .filter(r => r && typeof r.name === 'string' && !this.favoriteFriends.some(f => f.name === r.name))
+          .filter(r => r && typeof r.name === 'string' && !ALL_NPC_NAMES.has(r.name) && !this.favoriteFriends.some(f => f.name === r.name))
           .map(r => ({
             name: r.name,
+            peerId: r.peerId || '',
+            direction: r.direction === 'in' ? 'in' : 'out',
             spaceId: r.spaceId || 'public',
-            requestedAt: Number(r.requestedAt) || Date.now(),
-            remainSec: Number.isFinite(Number(r.remainSec)) ? Math.max(1.5, Number(r.remainSec)) : 5.5
+            requestedAt: Number(r.requestedAt) || Date.now()
           }))
       : [];
     const kstNow = this._getKstDateInfo();
@@ -1806,7 +1817,7 @@ class OceanMetaverseApp {
     const role = isMe ? 'me' : (roleKind || 'npc');
     const tag = document.createElement('div');
     tag.className = 'char-name-tag' +
-      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : ' npc-tag');
+      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : '');
 
     if (role === 'me') {
       const meBadge = document.createElement('span');
@@ -1818,11 +1829,6 @@ class OceanMetaverseApp {
       peerDot.className = 'char-peer-dot';
       peerDot.setAttribute('aria-hidden', 'true');
       tag.appendChild(peerDot);
-    } else if (role === 'npc') {
-      const npcBadge = document.createElement('span');
-      npcBadge.className = 'char-npc-badge';
-      npcBadge.textContent = 'NPC';
-      tag.appendChild(npcBadge);
     }
 
     const nameSpan = document.createElement('span');
@@ -3415,16 +3421,16 @@ class OceanMetaverseApp {
   }
 
   _setupAccountAndPresenceUI() {
-    // 1. 왼쪽 상단 실시간 접속 다이버 수 & 배경 NPC 수 정직하게 표시 (가짜 방문자 수 연출 없음, 방문자 localStorage 기록 없음)
+    // 1. 왼쪽 상단 실시간 접속 다이버 수 & 오늘 누적 방문자 수 표시 (NPC 수 미표시 · 방문자 localStorage 기록 없음)
     const onlineEl = document.getElementById('online-count-text');
     const todayEl = document.getElementById('today-count-text');
     const friendsTodayPill = document.getElementById('friends-today-pill');
     const presenceBtn = document.getElementById('presence-btn');
 
-    this.todayVisitorCount = 0;
+    if (!Number.isFinite(this.todayVisitorCount) || this.todayVisitorCount < 1) {
+      this.todayVisitorCount = 1;
+    }
     const renderPresence = () => {
-      const npcCount = this._getAllLiveDivers().length;
-      const npcLabel = `NPC ${npcCount}명`;
       const isOnlineConfigured = Boolean(
         mulseomFeatureOn('realtimePresence') &&
         window.Game.REALTIME_CONFIG &&
@@ -3433,32 +3439,40 @@ class OceanMetaverseApp {
 
       if (!isOnlineConfigured) {
         if (presenceBtn) {
-          presenceBtn.setAttribute('aria-label', '실시간 서버 연결 대기 · 화면 속 다른 다이버는 NPC 캐릭터예요');
-          presenceBtn.setAttribute('title', '실시간 서버 연결 대기 · 화면 속 다른 다이버는 NPC 캐릭터예요');
+          presenceBtn.setAttribute('aria-label', '실시간 접속 1명 · 오늘 방문자(누적) 1명');
+          presenceBtn.setAttribute('title', '실시간 접속 1명 · 오늘 방문자(누적) 1명');
         }
-        if (onlineEl) onlineEl.textContent = `현재 1명`;
-        if (todayEl) todayEl.textContent = npcLabel;
-        if (friendsTodayPill) friendsTodayPill.textContent = npcLabel;
+        if (onlineEl) onlineEl.textContent = '실시간 1명';
+        if (todayEl) todayEl.textContent = '오늘 1명';
+        if (friendsTodayPill) friendsTodayPill.textContent = '오늘 1명';
         return;
       }
 
       if (this.onlineStatus === 'connected') {
         const livePlayers = Math.max(1, Number(this.liveOnlineCount) || 1);
+        const todayTotal = Math.max(livePlayers, Number(this.todayVisitorCount) || livePlayers);
+        const liveStr = livePlayers.toLocaleString('ko-KR');
+        const todayStr = todayTotal.toLocaleString('ko-KR');
+        const summaryLabel = `실시간 접속 ${liveStr}명 · 오늘 방문자(누적) ${todayStr}명`;
         if (presenceBtn) {
-          presenceBtn.setAttribute('aria-label', `실시간 접속 다이버 ${livePlayers}명 · 배경 ${npcLabel}`);
-          presenceBtn.setAttribute('title', `실시간 접속 다이버 ${livePlayers}명 · 배경 ${npcLabel}`);
+          presenceBtn.setAttribute('aria-label', summaryLabel);
+          presenceBtn.setAttribute('title', summaryLabel);
         }
-        if (onlineEl) onlineEl.textContent = `실시간 ${livePlayers}명`;
-        if (todayEl) todayEl.textContent = npcLabel;
-        if (friendsTodayPill) friendsTodayPill.textContent = `실시간 ${livePlayers}명`;
+        if (onlineEl) onlineEl.textContent = `실시간 ${liveStr}명`;
+        if (todayEl) todayEl.textContent = `오늘 ${todayStr}명`;
+        if (friendsTodayPill) friendsTodayPill.textContent = `오늘 ${todayStr}명`;
       } else {
+        const hasToday = Number(this.todayVisitorCount) > 1;
+        const todayLabel = hasToday
+          ? `오늘 ${Number(this.todayVisitorCount).toLocaleString('ko-KR')}명`
+          : '오늘 -명';
         if (presenceBtn) {
           presenceBtn.setAttribute('aria-label', '실시간 바다 서버에 연결하는 중이에요');
           presenceBtn.setAttribute('title', '실시간 바다 서버에 연결하는 중이에요');
         }
         if (onlineEl) onlineEl.textContent = '바다 연결 중…';
-        if (todayEl) todayEl.textContent = npcLabel;
-        if (friendsTodayPill) friendsTodayPill.textContent = '연결 중…';
+        if (todayEl) todayEl.textContent = todayLabel;
+        if (friendsTodayPill) friendsTodayPill.textContent = todayLabel;
       }
     };
     this._renderLivePresenceCounts = renderPresence;
@@ -7604,27 +7618,30 @@ class OceanMetaverseApp {
       if (st.uw) return `${live} · 공개 바닷속 잠수 유영 중`;
       return `${live} · 모래섬 해변 산책 중`;
     }
-    const live = '● NPC';
-    if (npc.cfg.statusLabel) return `${live} · ${npc.cfg.statusLabel}`;
+    if (npc.cfg.statusLabel) return `● ${npc.cfg.statusLabel}`;
     if (npc.spaceId && npc.spaceId !== 'public') {
       const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
-      return `${live} · ${sp ? sp.title : '비밀 명소'} 유영 중`;
+      return `● ${sp ? sp.title : '비밀 명소'} 유영 중`;
     }
-    if (npc.restSeat) return `${live} · 해저 노천 온천 스파 휴식 중`;
-    if (npc.cfg.mode === 'beach_towel') return `${live} · 모래섬 해변 타올에 누워 쉬는 중`;
-    if (npc.cfg.mode === 'shore_swim') return `${live} · 해변 앞바다에서 수영 중`;
-    if (npc.cfg.mode === 'beach_shell_picker') return `${live} · 모래사장에서 조개를 줍는 중`;
-    return `${live} · 공개 바다 유영 중`;
+    if (npc.restSeat) return '● 해저 노천 온천 스파 휴식 중';
+    if (npc.cfg.mode === 'beach_towel') return '● 모래섬 해변 타올에 누워 쉬는 중';
+    if (npc.cfg.mode === 'shore_swim') return '● 해변 앞바다에서 수영 중';
+    if (npc.cfg.mode === 'beach_shell_picker') return '● 모래사장에서 조개를 줍는 중';
+    return '● 공개 바다 유영 중';
   }
 
   isFriendAccepted(name) {
-    if (!name) return false;
+    if (!name || ALL_NPC_NAMES.has(name)) return false;
     return Array.isArray(this.favoriteFriends) && this.favoriteFriends.some(f => f && f.name === name);
   }
 
+  _getPendingFriendRequest(name) {
+    if (!name || ALL_NPC_NAMES.has(name) || !Array.isArray(this.pendingFriendRequests)) return null;
+    return this.pendingFriendRequests.find(r => r && r.name === name) || null;
+  }
+
   isPendingFriendRequest(name) {
-    if (!name) return false;
-    return Array.isArray(this.pendingFriendRequests) && this.pendingFriendRequests.some(r => r && r.name === name);
+    return Boolean(this._getPendingFriendRequest(name));
   }
 
   openDiverCardPopover(npc) {
@@ -7639,21 +7656,43 @@ class OceanMetaverseApp {
 
     if (nameEl) nameEl.textContent = npc.cfg.name;
     if (statusEl) statusEl.textContent = this._getDiverLiveStatusText(npc).replace(/^●\s*/, '');
+
+    // NPC는 친구 추가 불가 — 실제 접속한 다이버(isRemotePlayer)에게만 친구 요청 버튼 노출
+    if (!npc.isRemotePlayer) {
+      if (badgeEl) {
+        badgeEl.textContent = this._getDiverZoneShortLabel(npc);
+        badgeEl.classList.remove('is-friend', 'is-pending');
+      }
+      if (favBtn) {
+        favBtn.classList.add('hidden');
+        favBtn.disabled = true;
+      }
+      pop.classList.remove('hidden');
+      document.body.classList.add('diver-card-open');
+      return;
+    }
+
     const isFav = this.isFriendAccepted(npc.cfg.name);
-    const isPending = !isFav && this.isPendingFriendRequest(npc.cfg.name);
+    const pendingReq = !isFav ? this._getPendingFriendRequest(npc.cfg.name) : null;
+    const isPending = Boolean(pendingReq);
+    const isIncoming = Boolean(pendingReq && pendingReq.direction === 'in');
     if (badgeEl) {
       badgeEl.textContent = isFav
         ? '★ 내 친구'
-        : (isPending ? '⏳ 수락 대기 중' : this._getDiverZoneShortLabel(npc));
+        : (isIncoming ? '💌 친구 요청 도착' : (isPending ? '⏳ 수락 대기 중' : this._getDiverZoneShortLabel(npc)));
       badgeEl.classList.toggle('is-friend', isFav);
       badgeEl.classList.toggle('is-pending', isPending);
     }
     if (favBtn) {
+      favBtn.classList.remove('hidden');
+      favBtn.disabled = false;
       favBtn.classList.toggle('saved', isFav);
-      favBtn.classList.toggle('pending', isPending);
+      favBtn.classList.toggle('pending', isPending && !isIncoming);
       favBtn.textContent = isFav
         ? '★ 내 친구 (해제)'
-        : (isPending ? '⏳ 수락 대기 중 (취소)' : '💌 친구 요청 보내기');
+        : (isIncoming
+          ? '💌 친구 요청 수락하기'
+          : (isPending ? '⏳ 수락 대기 중 (취소)' : '💌 친구 요청 보내기'));
     }
     pop.classList.remove('hidden');
     document.body.classList.add('diver-card-open');
@@ -7728,18 +7767,33 @@ class OceanMetaverseApp {
   }
 
   sendFriendRequest(npc, keepCardClosed = false) {
-    if (!npc || !npc.cfg || !npc.cfg.name) return false;
+    // NPC는 친구 추가 불가 (오직 실제 접속 플레이어만 가능)
+    if (!npc || !npc.isRemotePlayer || !npc.cfg || !npc.cfg.name || ALL_NPC_NAMES.has(npc.cfg.name)) {
+      return false;
+    }
     const targetName = npc.cfg.name;
-    if (this.isFriendAccepted(targetName) || this.isPendingFriendRequest(targetName)) return false;
+    if (this.isFriendAccepted(targetName)) return false;
+
+    const existingReq = this._getPendingFriendRequest(targetName);
+    if (existingReq) {
+      if (existingReq.direction === 'in') {
+        return this.respondIncomingFriendRequest(targetName, true, keepCardClosed);
+      }
+      return false;
+    }
 
     this.sound.ensureReady();
-    const waitSec = 3.6 + Math.random() * 2.2;
     this.pendingFriendRequests.push({
       name: targetName,
+      peerId: npc.id || '',
+      direction: 'out',
       spaceId: npc.spaceId || 'public',
-      requestedAt: Date.now(),
-      remainSec: waitSec
+      requestedAt: Date.now()
     });
+
+    if (this.online && typeof this.online.sendFriendRequest === 'function') {
+      this.online.sendFriendRequest(npc.id, targetName);
+    }
 
     this.sound.playPop();
     if (this.creaturesMgr && npc.char) {
@@ -7754,6 +7808,33 @@ class OceanMetaverseApp {
     this._saveUserProfile();
     if (!keepCardClosed && this.selectedDiverNpc && this.selectedDiverNpc.cfg.name === targetName) {
       this.openDiverCardPopover(npc);
+    }
+    this._renderPendingFriendRequestsUI();
+    this._renderFriendsListUI();
+    this._syncFriendsBadgesUI();
+    return true;
+  }
+
+  respondIncomingFriendRequest(name, accepted = true, keepCardClosed = false) {
+    if (!name || ALL_NPC_NAMES.has(name)) return false;
+    const reqObj = this._getPendingFriendRequest(name);
+    const livePeer = this._findDiverByName(name);
+    const peerId = (reqObj && reqObj.peerId) || (livePeer && livePeer.id) || '';
+
+    if (this.online && typeof this.online.sendFriendResponse === 'function') {
+      this.online.sendFriendResponse(peerId, name, accepted);
+    }
+
+    if (accepted) {
+      return this.acceptPendingFriendRequest(name, true);
+    }
+
+    this.pendingFriendRequests = (this.pendingFriendRequests || []).filter(r => r && r.name !== name);
+    if (this.sound) this.sound.playPop();
+    this.showToast('🫧', `${name}님의 친구 요청을 닫았어요`, '언제든 다시 만나면 친구 요청을 주고받을 수 있어요.');
+    this._saveUserProfile();
+    if (!keepCardClosed && this.selectedDiverNpc && this.selectedDiverNpc.cfg && this.selectedDiverNpc.cfg.name === name) {
+      this.openDiverCardPopover(this.selectedDiverNpc);
     }
     this._renderPendingFriendRequestsUI();
     this._renderFriendsListUI();
@@ -7782,11 +7863,12 @@ class OceanMetaverseApp {
   }
 
   acceptPendingFriendRequest(name, showNotice = true) {
-    if (!name) return false;
+    if (!name || ALL_NPC_NAMES.has(name)) return false;
     const reqIdx = Array.isArray(this.pendingFriendRequests)
       ? this.pendingFriendRequests.findIndex(r => r && r.name === name)
       : -1;
     const reqObj = reqIdx >= 0 ? this.pendingFriendRequests[reqIdx] : null;
+    const wasIncoming = Boolean(reqObj && reqObj.direction === 'in');
     if (reqIdx >= 0) {
       this.pendingFriendRequests.splice(reqIdx, 1);
     }
@@ -7801,13 +7883,7 @@ class OceanMetaverseApp {
     }
 
     if (liveNpc && liveNpc.char) {
-      if (liveNpc.cfg && liveNpc.cfg.mode === 'beach_towel') {
-        if (typeof liveNpc.char.triggerHappy === 'function') liveNpc.char.triggerHappy(2.4);
-      } else {
-        liveNpc.pauseTimer = 2.8;
-        if (this.playerPos) liveNpc.faceTargetPos = this.playerPos.clone();
-        if (typeof liveNpc.char.triggerEmote === 'function') liveNpc.char.triggerEmote('wave', 2.4);
-      }
+      if (typeof liveNpc.char.triggerEmote === 'function') liveNpc.char.triggerEmote('wave', 2.4);
       if (this.creaturesMgr) {
         this.creaturesMgr.spawnHeartBubbles(liveNpc.char.group.position, 8, true);
       }
@@ -7823,7 +7899,10 @@ class OceanMetaverseApp {
       const guideMsg = this.isLoggedInAccount()
         ? '이제 ‘내 바다 친구’ 창에서 접속 위치를 확인하고 옆으로 갈 수 있어요!'
         : '‘내 바다 친구’ 창에 추가되었으며, 프로필을 만들어 두면 이 브라우저에서 다음 방문 때도 유지돼요.';
-      this.showToast('🤝', `${name}님이 친구 요청을 수락했어요!`, guideMsg);
+      const titleMsg = wasIncoming
+        ? `${name}님과 바다 친구가 되었어요!`
+        : `${name}님이 친구 요청을 수락했어요!`;
+      this.showToast('🤝', titleMsg, guideMsg);
     }
 
     this._saveUserProfile();
@@ -7836,26 +7915,12 @@ class OceanMetaverseApp {
     return true;
   }
 
-  _updatePendingFriendRequests(dt) {
-    if (!Array.isArray(this.pendingFriendRequests) || this.pendingFriendRequests.length === 0) return;
-    if (this.isWardrobeOpen) return;
-
-    const acceptedNames = [];
-    for (let i = 0; i < this.pendingFriendRequests.length; i++) {
-      const req = this.pendingFriendRequests[i];
-      if (!req || !req.name) continue;
-      req.remainSec = (typeof req.remainSec === 'number' ? req.remainSec : 4.2) - dt;
-      if (req.remainSec <= 0) {
-        acceptedNames.push(req.name);
-      }
-    }
-    for (let i = 0; i < acceptedNames.length; i++) {
-      this.acceptPendingFriendRequest(acceptedNames[i], true);
-    }
+  _updatePendingFriendRequests(_dt) {
+    // 실제 접속자 간 실시간 수락 방식으로 동작하므로 자동 수락 타이머는 사용하지 않음
   }
 
   toggleFavoriteFriend(npc, keepCardClosed = false) {
-    if (!npc || !npc.cfg) return;
+    if (!npc || !npc.isRemotePlayer || !npc.cfg || ALL_NPC_NAMES.has(npc.cfg.name)) return false;
     this.sound.ensureReady();
     const targetName = npc.cfg.name;
 
@@ -7870,30 +7935,26 @@ class OceanMetaverseApp {
       this._renderPendingFriendRequestsUI();
       this._renderFriendsListUI();
       this._syncFriendsBadgesUI();
-      return;
+      return true;
     }
 
-    if (this.isPendingFriendRequest(targetName)) {
-      this.cancelFriendRequest(targetName, true, keepCardClosed);
-      return;
+    const pendingReq = this._getPendingFriendRequest(targetName);
+    if (pendingReq) {
+      if (pendingReq.direction === 'in') {
+        return this.respondIncomingFriendRequest(targetName, true, keepCardClosed);
+      }
+      return this.cancelFriendRequest(targetName, true, keepCardClosed);
     }
 
-    this.sendFriendRequest(npc, keepCardClosed);
+    return this.sendFriendRequest(npc, keepCardClosed);
   }
 
   _findDiverByName(name) {
-    if (!name) return null;
+    if (!name || ALL_NPC_NAMES.has(name)) return null;
     if (this.remotePeers) {
       for (const peer of this.remotePeers.values()) {
         if (peer && peer.cfg && peer.cfg.name === name) return peer;
       }
-    }
-    const pub = (this.npcs || []).find(n => n.cfg && n.cfg.name === name);
-    if (pub) return pub;
-    const keys = Object.keys(this.realmNpcs || {});
-    for (let i = 0; i < keys.length; i++) {
-      const found = (this.realmNpcs[keys[i]] || []).find(n => n.cfg && n.cfg.name === name);
-      if (found) return found;
     }
     return null;
   }
@@ -7916,6 +7977,7 @@ class OceanMetaverseApp {
     secEl.classList.remove('hidden');
     pending.forEach(req => {
       if (!req || !req.name) return;
+      const isIncoming = req.direction === 'in';
       const liveNpc = this._findDiverByName(req.name);
       const row = document.createElement('div');
       row.className = 'friend-row';
@@ -7941,21 +8003,43 @@ class OceanMetaverseApp {
 
       const where = document.createElement('div');
       where.className = 'friend-row-where';
-      where.textContent = '친구 요청 전송됨 · 상대방의 수락을 기다리는 중이에요';
+      where.textContent = isIncoming
+        ? '내게 바다 친구 요청을 보냈어요 · 수락하면 친구로 연결돼요'
+        : '친구 요청 전송됨 · 상대방의 수락을 기다리는 중이에요';
 
       info.appendChild(nameLine);
       info.appendChild(where);
 
       const btns = document.createElement('div');
       btns.className = 'friend-row-btns';
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'pending-cancel-btn title-font';
-      cancelBtn.textContent = '요청 취소';
-      cancelBtn.addEventListener('click', () => {
-        this.cancelFriendRequest(req.name, true, true);
-      });
-      btns.appendChild(cancelBtn);
+      if (isIncoming) {
+        const acceptBtn = document.createElement('button');
+        acceptBtn.type = 'button';
+        acceptBtn.className = 'pending-accept-btn title-font';
+        acceptBtn.textContent = '수락';
+        acceptBtn.addEventListener('click', () => {
+          this.respondIncomingFriendRequest(req.name, true, true);
+        });
+        btns.appendChild(acceptBtn);
+
+        const rejectBtn = document.createElement('button');
+        rejectBtn.type = 'button';
+        rejectBtn.className = 'pending-cancel-btn title-font';
+        rejectBtn.textContent = '거절';
+        rejectBtn.addEventListener('click', () => {
+          this.respondIncomingFriendRequest(req.name, false, true);
+        });
+        btns.appendChild(rejectBtn);
+      } else {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'pending-cancel-btn title-font';
+        cancelBtn.textContent = '요청 취소';
+        cancelBtn.addEventListener('click', () => {
+          this.cancelFriendRequest(req.name, true, true);
+        });
+        btns.appendChild(cancelBtn);
+      }
 
       row.appendChild(info);
       row.appendChild(btns);
@@ -8061,9 +8145,7 @@ class OceanMetaverseApp {
     });
 
     if (badgeEl) {
-      badgeEl.textContent = mulseomFeatureOn('realtimePresence')
-        ? `내 친구 ${favs.length}명 · 접속 ${onlineCount}명`
-        : `내 친구 ${favs.length}명 · NPC 활동 ${onlineCount}명`;
+      badgeEl.textContent = `내 친구 ${favs.length}명 · 접속 ${onlineCount}명`;
     }
   }
 
@@ -10880,7 +10962,7 @@ class OceanMetaverseApp {
     if (!window.Game || typeof window.Game.OnlineClient !== 'function') return;
     if (!mulseomFeatureOn('realtimePresence') && !mulseomFeatureOn('positionSync')) return;
 
-    // showNpcs 스위치가 꺼져 있을 때만 배경 NPC 숨김 (기본값: 켜짐 — NPC 배지와 함께 보존)
+    // showNpcs 스위치가 꺼져 있을 때만 배경 NPC 숨김 (기본값: 켜짐)
     if (window.Game.FEATURES && window.Game.FEATURES.showNpcs === false) {
       this.npcs.forEach(n => {
         if (n.char && n.char.group) n.char.group.visible = false;
@@ -10894,6 +10976,9 @@ class OceanMetaverseApp {
         if (typeof info.onlineCount === 'number') {
           this.liveOnlineCount = Math.max(1, info.onlineCount);
         }
+        if (typeof info.todayCount === 'number') {
+          this.todayVisitorCount = Math.max(this.liveOnlineCount, info.todayCount);
+        }
         if (typeof this._renderLivePresenceCounts === 'function') {
           this._renderLivePresenceCounts();
         }
@@ -10903,6 +10988,9 @@ class OceanMetaverseApp {
       },
       onWelcome: data => {
         this.liveOnlineCount = Math.max(1, Number(data.onlineCount) || 1);
+        if (typeof data.todayCount === 'number') {
+          this.todayVisitorCount = Math.max(this.liveOnlineCount, data.todayCount);
+        }
         this._clearAllRemotePeers();
         if (mulseomFeatureOn('positionSync') && Array.isArray(data.peers)) {
           data.peers.forEach(p => this._spawnOrUpdateRemotePeer(p));
@@ -10963,6 +11051,59 @@ class OceanMetaverseApp {
       onPeerChat: msg => {
         if (!mulseomFeatureOn('realtimeChat')) return;
         this._handleRemotePeerChat(msg);
+      },
+      onFriendRequest: msg => {
+        if (!msg || !msg.fromName || ALL_NPC_NAMES.has(msg.fromName)) return;
+        const fromName = msg.fromName;
+        if (this.isFriendAccepted(fromName)) {
+          if (this.online) this.online.sendFriendResponse(msg.fromId || '', fromName, true);
+          return;
+        }
+        const existing = this._getPendingFriendRequest(fromName);
+        if (existing && existing.direction === 'out') {
+          // 서로 요청을 보낸 경우 즉시 친구로 연결
+          this.acceptPendingFriendRequest(fromName, true);
+          if (this.online) this.online.sendFriendResponse(msg.fromId || '', fromName, true);
+          return;
+        }
+        if (!existing) {
+          this.pendingFriendRequests.push({
+            name: fromName,
+            peerId: msg.fromId || '',
+            direction: 'in',
+            spaceId: msg.space || 'public',
+            requestedAt: Date.now()
+          });
+          this._saveUserProfile();
+        }
+        if (this.sound) this.sound.playPop();
+        this.showToast(
+          '💌',
+          `${fromName}님이 바다 친구 요청을 보냈어요!`,
+          '상단 [프로필] › [내 바다 친구] 탭이나 캐릭터 카드를 눌러 수락해 보세요.'
+        );
+        if (this.selectedDiverNpc && this.selectedDiverNpc.cfg && this.selectedDiverNpc.cfg.name === fromName) {
+          this.openDiverCardPopover(this.selectedDiverNpc);
+        }
+        this._renderPendingFriendRequestsUI();
+        this._renderFriendsListUI();
+        this._syncFriendsBadgesUI();
+      },
+      onFriendResponse: msg => {
+        if (!msg || !msg.fromName || ALL_NPC_NAMES.has(msg.fromName)) return;
+        const fromName = msg.fromName;
+        if (msg.accepted) {
+          this.acceptPendingFriendRequest(fromName, true);
+        } else {
+          this.pendingFriendRequests = (this.pendingFriendRequests || []).filter(r => r && r.name !== fromName);
+          this._saveUserProfile();
+          if (this.selectedDiverNpc && this.selectedDiverNpc.cfg && this.selectedDiverNpc.cfg.name === fromName) {
+            this.openDiverCardPopover(this.selectedDiverNpc);
+          }
+          this._renderPendingFriendRequestsUI();
+          this._renderFriendsListUI();
+          this._syncFriendsBadgesUI();
+        }
       },
       onNotice: msg => {
         if (msg && msg.msg) {

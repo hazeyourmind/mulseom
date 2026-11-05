@@ -88,6 +88,11 @@
     this.myId = null;
     this.status = this.wsBaseUrl ? 'disconnected' : 'unconfigured';
     this.onlineCount = 1;
+    this.todayCount = 1;
+    this.visitToken =
+      window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID().replace(/-/g, '')
+        : String(Math.random()).slice(2, 12) + String(Date.now());
     this.closedIntentionally = false;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
@@ -144,6 +149,7 @@
       this.handlers.onStatusChange({
         status: this.status,
         onlineCount: this.onlineCount,
+        todayCount: this.todayCount,
         room: this.room
       });
     }
@@ -209,6 +215,7 @@
       self._lastSentSpace = null;
       self._sendRaw({
         t: 'join',
+        visitToken: self.visitToken,
         active: self.selfState.active,
         name: self.selfState.name,
         cfg: self.selfState.cfg,
@@ -314,12 +321,14 @@
         this.myId = msg.id;
         this.room = msg.room || this.room;
         this.onlineCount = Math.max(1, Number(msg.onlineCount) || 1);
+        this.todayCount = Math.max(this.onlineCount, Number(msg.todayCount) || this.todayCount || 1);
         this._emitStatus('connected');
         if (typeof this.handlers.onWelcome === 'function') {
           this.handlers.onWelcome({
             id: this.myId,
             room: this.room,
             onlineCount: this.onlineCount,
+            todayCount: this.todayCount,
             peers: Array.isArray(msg.peers) ? msg.peers : []
           });
         }
@@ -327,12 +336,18 @@
       }
       case 'presence': {
         this.onlineCount = Math.max(1, Number(msg.onlineCount) || 1);
+        if (typeof msg.todayCount === 'number') {
+          this.todayCount = Math.max(this.onlineCount, msg.todayCount);
+        }
         this._emitStatus('connected');
         break;
       }
       case 'peer_join': {
         if (typeof msg.onlineCount === 'number') {
           this.onlineCount = Math.max(1, msg.onlineCount);
+        }
+        if (typeof msg.todayCount === 'number') {
+          this.todayCount = Math.max(this.onlineCount, msg.todayCount);
         }
         this._emitStatus('connected');
         if (msg.peer && msg.peer.id !== this.myId && typeof this.handlers.onPeerJoin === 'function') {
@@ -343,6 +358,9 @@
       case 'peer_leave': {
         if (typeof msg.onlineCount === 'number') {
           this.onlineCount = Math.max(1, msg.onlineCount);
+        }
+        if (typeof msg.todayCount === 'number') {
+          this.todayCount = Math.max(this.onlineCount, msg.todayCount);
         }
         this._emitStatus('connected');
         if (msg.id && typeof this.handlers.onPeerLeave === 'function') {
@@ -371,6 +389,18 @@
       case 'peer_chat': {
         if (msg.id && msg.id !== this.myId && typeof this.handlers.onPeerChat === 'function') {
           this.handlers.onPeerChat(msg);
+        }
+        break;
+      }
+      case 'friend_req_in': {
+        if (msg.fromId && msg.fromId !== this.myId && typeof this.handlers.onFriendRequest === 'function') {
+          this.handlers.onFriendRequest(msg);
+        }
+        break;
+      }
+      case 'friend_res_in': {
+        if (msg.fromId && msg.fromId !== this.myId && typeof this.handlers.onFriendResponse === 'function') {
+          this.handlers.onFriendResponse(msg);
         }
         break;
       }
@@ -529,6 +559,25 @@
       text: filtered.text,
       flagged: filtered.flagged
     };
+  };
+
+  MulseomOnlineClient.prototype.sendFriendRequest = function (toId, toName) {
+    if (!this.isConnected()) return false;
+    return this._sendRaw({
+      t: 'friend_req',
+      toId: toId || '',
+      toName: toName || ''
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendFriendResponse = function (toId, toName, accepted) {
+    if (!this.isConnected()) return false;
+    return this._sendRaw({
+      t: 'friend_res',
+      toId: toId || '',
+      toName: toName || '',
+      accepted: Boolean(accepted)
+    });
   };
 
   MulseomOnlineClient.prototype.disconnect = function () {
