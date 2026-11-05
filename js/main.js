@@ -3311,7 +3311,7 @@ class OceanMetaverseApp {
       `‘${cleanId}’ 프로필이 만들어졌어요!`,
       '내 코디·도감·친밀도·아지트 배치가 이 브라우저에 저장돼요. (다른 기기·브라우저에서는 불러올 수 없어요)'
     );
-    this._grantDailyLoginSeaglass();
+    this._grantDailyLoginSeaglass(2400, 30);
     return true;
   }
 
@@ -3408,7 +3408,7 @@ class OceanMetaverseApp {
       `${label} 계정 로그인 완료!`,
       `이제 재접속해도 ‘${this.player.config.name}’님의 모든 기록과 아지트 꾸미기가 유지됩니다.`
     );
-    this._grantDailyLoginSeaglass();
+    this._grantDailyLoginSeaglass(2400, (existing && existing.profile) ? 0 : 30);
     return true;
   }
 
@@ -4034,17 +4034,23 @@ class OceanMetaverseApp {
   }
 
   // 가입(로그인) 유저 전용: 한국 시간 기준 하루 1번 바다유리 30개 접속 선물 (비회원 방문자는 지급 안 함)
-  _grantDailyLoginSeaglass(toastDelayMs = 2400) {
+  _grantDailyLoginSeaglass(toastDelayMs = 2400, welcomeBonus = 0) {
     if (!this.isLoggedInAccount()) return false;
     const todayKey = this._getKstDateInfo().key;
-    if (this.dailySeaglassKey === todayKey) return false;
-    this.dailySeaglassKey = todayKey;
-    this.addTreasure('seaglass', 30, true);
+    const bonus = Math.max(0, Math.floor(welcomeBonus || 0));
+    const dailyDue = this.dailySeaglassKey !== todayKey;
+    if (!dailyDue && bonus <= 0) return false;
+    if (dailyDue) this.dailySeaglassKey = todayKey;
+    const total = (dailyDue ? 30 : 0) + bonus;
+    this.addTreasure('seaglass', total, true);
+    const title = bonus > 0 && dailyDue
+      ? `가입 환영 선물 +${bonus} · 오늘의 접속 선물 +30`
+      : (bonus > 0 ? `가입 환영 선물 · 바다유리 +${bonus}` : '오늘의 접속 선물 · 바다유리 +30');
     setTimeout(() => {
       if (!this.isLoggedInAccount()) return;
       this.sound.ensureReady();
       this.sound.playTreasureChime(this.playerPos);
-      this.showToast('💎', '오늘의 접속 선물 · 바다유리 +30', '');
+      this.showToast('💎', title, '');
     }, Math.max(0, toastDelayMs));
     return true;
   }

@@ -8919,14 +8919,17 @@ class IslandOceanWorld {
     }
 
     // 공개 바다·해변 전용 보물 노드 (비밀명소에는 바다유리 생성 안 함)
-    const publicTotal = 66;
+    // 0~21: 해변·산호초 기본(바다유리 12 + 자개 5 + 별모래 5) / 22~65: 외해 심해 에메랄드 바다유리 44
+    // 66~113: 얕은 바닷속 산호초·암초 지대 바다유리 48 (잠수하면 바로 만날 수 있도록 풍성하게 분포)
+    const publicTotal = 114;
     const realmExtra = 0;
     const totalNodes = publicTotal + realmExtra;
 
     for (let i = 0; i < totalNodes; i++) {
-      const inSeaOfLight = i >= publicTotal;
-      const isDeepEmerald = i >= 22;
-      const defKey = isDeepEmerald ? 'deep_emerald' : (i < 12 ? 'seaglass' : (i < 17 ? 'pearl' : 'starsand'));
+      const inSeaOfLight = false;
+      const isReefGlass = i >= 66;
+      const isDeepEmerald = i >= 22 && !isReefGlass;
+      const defKey = isDeepEmerald ? 'deep_emerald' : (isReefGlass || i < 12 ? 'seaglass' : (i < 17 ? 'pearl' : 'starsand'));
       const def = kindDefs[defKey];
       const gemMat = sharedGemMats[defKey];
       const group = new THREE.Group();
@@ -8978,6 +8981,7 @@ class IslandOceanWorld {
         icon: def.icon,
         preferBeach: i < 6,
         preferDeepSea: isDeepEmerald,
+        preferReef: isReefGlass,
         hoverOffset,
         group,
         mesh,
@@ -9016,6 +9020,34 @@ class IslandOceanWorld {
       node.y = y;
       node.z = z;
       node.group.position.set(x, y + 0.06, z);
+      return;
+    }
+
+    if (node && node.preferReef) {
+      // 얕은 바닷속 산호초·암초 지대: 실제 수심 1.5m 이상 바닷속 지점에만 배치 (모래사장 위 배치 방지)
+      let best = null;
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const a = (seedIdx >= 0 && attempt === 0)
+          ? ((seedIdx - 66) / 48) * Math.PI * 2 + 0.07
+          : Math.random() * Math.PI * 2;
+        const dist = attempt < 16 ? (20.0 + Math.random() * 26.0) : (30.0 + Math.random() * 18.0);
+        const cx = Math.cos(a) * dist;
+        const cz = Math.sin(a) * dist;
+        if (this.hotSpring && Math.hypot(cx - this.hotSpring.x, cz - this.hotSpring.z) <= 14.2) continue;
+        const prevSpaceR = this.activeSpace;
+        this.activeSpace = 'public';
+        const gy = this.getGroundHeight(cx, cz);
+        this.activeSpace = prevSpaceR;
+        if (gy < -1.5) {
+          best = { x: cx, z: cz, y: gy };
+          break;
+        }
+        if (!best || gy < best.y) best = { x: cx, z: cz, y: gy };
+      }
+      node.x = best.x;
+      node.y = best.y;
+      node.z = best.z;
+      node.group.position.set(best.x, best.y + 0.04, best.z);
       return;
     }
 
@@ -9110,7 +9142,7 @@ class IslandOceanWorld {
     if (!tn || !tn.active) return null;
     tn.active = false;
     tn.group.visible = false;
-    tn.respawnTimer = tn.preferDeepSea ? (12.0 + Math.random() * 5.0) : (20.0 + Math.random() * 8.0);
+    tn.respawnTimer = tn.preferDeepSea ? (12.0 + Math.random() * 5.0) : (tn.preferReef ? (14.0 + Math.random() * 6.0) : (20.0 + Math.random() * 8.0));
     return {
       kind: tn.kind,
       label: tn.label,
