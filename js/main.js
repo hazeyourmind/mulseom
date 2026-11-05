@@ -930,6 +930,10 @@ class OceanMetaverseApp {
       lastDate: typeof rawAtt.lastDate === 'string' ? rawAtt.lastDate : '',
       streak: Number.isFinite(Number(rawAtt.streak)) ? Math.max(0, Math.floor(Number(rawAtt.streak))) : 0
     };
+    // 가입 유저 하루 1회 로그인 선물(바다유리 30개) 마지막 지급일(KST 날짜 키)
+    this.dailySeaglassKey = (this.savedProfile && typeof this.savedProfile.dailySeaglassKey === 'string')
+      ? this.savedProfile.dailySeaglassKey
+      : '';
 
     this.activeMiracleIndex = -1;
     this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
@@ -1025,6 +1029,9 @@ class OceanMetaverseApp {
         this.player.triggerWave(1.8);
       }, 320);
     }
+
+    // 자동 로그인 상태로 접속한 가입 유저: 오늘 첫 접속이면 바다유리 30개 선물
+    this._grantDailyLoginSeaglass(1600);
 
     this.lastTime = performance.now();
     this._animate = this._animate.bind(this);
@@ -1155,6 +1162,7 @@ class OceanMetaverseApp {
         : null,
       unlockedCraftIds: this.unlockedCraftIds.slice(),
       attendance: Object.assign({}, this.attendance),
+      dailySeaglassKey: this.dailySeaglassKey || '',
       updatedAt: Date.now()
     };
   }
@@ -1475,6 +1483,7 @@ class OceanMetaverseApp {
       lastDate: typeof rawAtt.lastDate === 'string' ? rawAtt.lastDate : '',
       streak: Number.isFinite(Number(rawAtt.streak)) ? Math.max(0, Math.floor(Number(rawAtt.streak))) : 0
     };
+    this.dailySeaglassKey = typeof profile.dailySeaglassKey === 'string' ? profile.dailySeaglassKey : '';
     this.favoriteFriends = Array.isArray(profile.favoriteFriends)
       ? profile.favoriteFriends.filter(f => f && typeof f.name === 'string' && !ALL_NPC_NAMES.has(f.name))
       : [];
@@ -1534,6 +1543,7 @@ class OceanMetaverseApp {
     this.sanctuaryLevel = 1;
     this.unlockedCraftIds = [];
     this.attendance = { lastDate: '', streak: 0 };
+    this.dailySeaglassKey = '';
     if (this.creaturesMgr && this.world) {
       this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, 1);
     }
@@ -3301,6 +3311,7 @@ class OceanMetaverseApp {
       `‘${cleanId}’ 프로필이 만들어졌어요!`,
       '내 코디·도감·친밀도·아지트 배치가 이 브라우저에 저장돼요. (다른 기기·브라우저에서는 불러올 수 없어요)'
     );
+    this._grantDailyLoginSeaglass();
     return true;
   }
 
@@ -3354,6 +3365,7 @@ class OceanMetaverseApp {
       `반가워요! ‘${this.linkedProvider}’ 프로필을 불러왔어요`,
       `저장된 ‘${this.player.config.name}’님의 코디·도감·산호 아지트 기록을 불러왔어요!`
     );
+    this._grantDailyLoginSeaglass();
     return true;
   }
 
@@ -3396,6 +3408,7 @@ class OceanMetaverseApp {
       `${label} 계정 로그인 완료!`,
       `이제 재접속해도 ‘${this.player.config.name}’님의 모든 기록과 아지트 꾸미기가 유지됩니다.`
     );
+    this._grantDailyLoginSeaglass();
     return true;
   }
 
@@ -4018,6 +4031,22 @@ class OceanMetaverseApp {
   _getTodayDateKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // 가입(로그인) 유저 전용: 한국 시간 기준 하루 1번 바다유리 30개 접속 선물 (비회원 방문자는 지급 안 함)
+  _grantDailyLoginSeaglass(toastDelayMs = 2400) {
+    if (!this.isLoggedInAccount()) return false;
+    const todayKey = this._getKstDateInfo().key;
+    if (this.dailySeaglassKey === todayKey) return false;
+    this.dailySeaglassKey = todayKey;
+    this.addTreasure('seaglass', 30, true);
+    setTimeout(() => {
+      if (!this.isLoggedInAccount()) return;
+      this.sound.ensureReady();
+      this.sound.playTreasureChime(this.playerPos);
+      this.showToast('💎', '오늘의 접속 선물 · 바다유리 +30', '');
+    }, Math.max(0, toastDelayMs));
+    return true;
   }
 
   addTreasure(kind, amount = 1, silent = false) {

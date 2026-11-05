@@ -1226,24 +1226,21 @@ class OceanSoundEngine {
     }
 
     const tickWave = (isInitial = false) => {
-      const isUnderPublic = !this.isLoadingScreenMode && this.waterMode === 'underwater' && !this.activeSpotThemeId;
       const canPlayShore =
         this.ctx &&
         this.enabled &&
         !this.userMuted &&
         this.wavesBus &&
-        (this.isLoadingScreenMode || this.waterMode === 'land' || this.waterMode === 'surface' || isUnderPublic) &&
+        (this.isLoadingScreenMode || this.waterMode === 'land' || this.waterMode === 'surface') &&
         this.wavesBus.gain.value > 0.03;
 
       if (canPlayShore) {
         const sinceLast = Date.now() - (this._lastShoreWaveAt || 0);
         if (sinceLast >= 3200) {
           const isSurface = !this.isLoadingScreenMode && this.waterMode === 'surface';
-          const strength = isUnderPublic
-            ? (0.74 + Math.random() * 0.16)
-            : (isSurface
-              ? (0.58 + Math.random() * 0.14)
-              : (0.82 + Math.random() * 0.16));
+          const strength = isSurface
+            ? (0.58 + Math.random() * 0.14)
+            : (0.82 + Math.random() * 0.16);
           const gentlePan = (Math.random() - 0.5) * 0.16;
 
           this._triggerOrganicShoreWave({
@@ -1345,23 +1342,21 @@ class OceanSoundEngine {
       effWaves = this.autoEnv ? effWaves * 0.76 : effWaves;
       effSurfaceLap = this.isMovingActivity ? Math.max(0.24, this.levels.waves * 0.50) : 0.0;
     } else {
-      // 바닷속 잠수 중: 포근하고 또렷한 수중 공간음 + 먹먹한 수중 파도 울림 + 물방울 + 고래 공명
+      // 바닷속 잠수 중: 포근하고 또렷한 수중 공간음 + 물방울 + 고래 공명 (파도 소리는 완전 차단)
       const dBoost = 1.0 + Math.min(0.24, this.depthRatio * 0.24);
       effBreeze = 0.0;
+      effWaves = 0.0;
       effSurfaceLap = 0.0;
       if (this.autoEnv) {
-        effWaves = Math.max(0.58, effWaves * 0.72);
         effDeep *= 1.15 * dBoost;
         effBubbles *= this.isMovingActivity ? 0.96 : 0.48;
         effWhale *= (0.95 + this.depthRatio * 0.35);
       } else {
-        effWaves *= 0.65;
         effDeep *= 1.15;
         effBubbles *= this.isMovingActivity ? 0.98 : 0.52;
       }
       if (this.activeSpotThemeId) {
         effBowl = 0.0;
-        effWaves = 0.0;
         effWhale *= 0.20;
         effDeep *= 0.30;
         effBubbles *= 0.22;
@@ -1707,8 +1702,8 @@ class OceanSoundEngine {
         this._playWarmChimeNote(freq, vol, 0.62, Math.cos(angle) * 0.6, this.bubblesBus, worldPos);
       }
       const nextDelay = this.isMovingActivity
-        ? (3800 + Math.random() * 2800)
-        : (7800 + Math.random() * 4800);
+        ? (7400 + Math.random() * 5200)
+        : (17500 + Math.random() * 9500);
       this.bubbleTimer = setTimeout(loop, nextDelay);
     };
     loop();
@@ -1758,7 +1753,7 @@ class OceanSoundEngine {
       if (!this.isLoadingScreenMode && this.ctx && this.enabled && this.waterMode === 'underwater' && this.whaleBus && this.whaleBus.gain.value > 0.02) {
         this._playDistantWhaleCall(0.082 + Math.random() * 0.018);
       }
-      this.whaleTimer = setTimeout(loop, 11500 + Math.random() * 6500);
+      this.whaleTimer = setTimeout(loop, 15000 + Math.random() * 9500);
     };
     loop();
   }
