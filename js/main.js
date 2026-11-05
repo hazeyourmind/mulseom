@@ -104,6 +104,34 @@ const SANCTUARY_STAGES = [
 
 const TREASURE_CRAFT_ITEMS = [
   {
+    id: 'frogsuit',
+    slot: 'outfit',
+    label: '🐸 청개구리 우비복',
+    desc: '크림빛 동그란 배와 연잎 케이프 카라, 발바닥 무늬가 사랑스러운 청개구리 우비 수영복',
+    cost: { seaglass: 3, pearl: 1, starsand: 1 }
+  },
+  {
+    id: 'bunny',
+    slot: 'outfit',
+    label: '🐰 토끼 딸기우유복',
+    desc: '상큼한 당근 자수와 복슬복슬 하얀 토끼 꼬리 방울이 달린 딸기우유 프릴 수영복',
+    cost: { seaglass: 4, pearl: 2, starsand: 1 }
+  },
+  {
+    id: 'sealsuit',
+    slot: 'outfit',
+    label: '🦭 하프물범 잠수복',
+    desc: '보송보송 하얀 아기물범 슈트에 하늘색 물방울 스카프와 물범 꼬리가 달린 잠수복',
+    cost: { seaglass: 4, pearl: 2, starsand: 2 }
+  },
+  {
+    id: 'starmermaid',
+    slot: 'outfit',
+    label: '🧜‍♀️ 별빛 인어공주복',
+    desc: '에메랄드·코랄 인어 비늘과 진주 조개 장식, 반투명 지느러미 스커트가 빛나는 인어 옷',
+    cost: { seaglass: 6, pearl: 4, starsand: 3 }
+  },
+  {
     id: 'pearlresort',
     slot: 'outfit',
     label: '🦪 자개 마린정장',
@@ -116,6 +144,55 @@ const TREASURE_CRAFT_ITEMS = [
     label: '✨ 오로라 물결옷',
     desc: '바닷속에서 오로라빛 물결무늬가 영롱하게 빛나는 옷',
     cost: { seaglass: 5, pearl: 4, starsand: 3 }
+  },
+  {
+    id: 'froghat',
+    slot: 'headgear',
+    label: '🐸 왕눈이 개구리모자',
+    desc: '머리 위에 초롱초롱 큰 개구리 두 눈과 발그레한 볼터치가 달린 귀여운 청개구리 모자',
+    cost: { seaglass: 2, pearl: 1, starsand: 1 }
+  },
+  {
+    id: 'bunnyears',
+    slot: 'headgear',
+    label: '🐰 쫑긋 토끼귀 밴드',
+    desc: '머리 위에서 귀엽게 쫑긋 솟은 하얀·핑크 토끼 귀 헤어밴드',
+    cost: { seaglass: 3, pearl: 2, starsand: 1 }
+  },
+  {
+    id: 'halo',
+    slot: 'headgear',
+    label: '💫 바다천사 별빛링',
+    desc: '머리 위에서 황금빛과 별모래 보석이 은은하게 빛나는 천사 고리',
+    cost: { seaglass: 5, pearl: 3, starsand: 3 }
+  },
+  {
+    id: 'frogfins',
+    slot: 'floatie',
+    label: '🐾 개구리 물갈퀴팩',
+    desc: '등에 메는 왕눈이 개구리 미니 배낭과 양발 초록 물갈퀴 오리발 세트',
+    cost: { seaglass: 3, pearl: 2, starsand: 1 }
+  },
+  {
+    id: 'axolotl',
+    slot: 'floatie',
+    label: '🦎 우파루파 튜브',
+    desc: '양옆에 분홍 아가미 뿔 3쌍이 달리고 해맑게 웃는 파스텔 우파루파 튜브',
+    cost: { seaglass: 4, pearl: 2, starsand: 2 }
+  },
+  {
+    id: 'clamfloat',
+    slot: 'floatie',
+    label: '🐚 진주조개 플로트',
+    desc: '등 뒤에서 영롱한 진주 구슬과 분홍 조개껍데기가 반짝이는 바다 요정 장비',
+    cost: { seaglass: 5, pearl: 3, starsand: 2 }
+  },
+  {
+    id: 'angelwings',
+    slot: 'floatie',
+    label: '🪽 아기천사 날개',
+    desc: '등 뒤에서 포근하게 퍼지는 순백색 3단 날개와 황금 별장식',
+    cost: { seaglass: 6, pearl: 4, starsand: 3 }
   },
   {
     id: 'aurorawings',
