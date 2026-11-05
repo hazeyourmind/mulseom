@@ -1989,15 +1989,8 @@ class OceanMetaverseApp {
           }
         }
         if (retBadge) {
-          if (next === 'my_sanctuary') {
-            const visitCnt = this.creaturesMgr ? this.creaturesMgr.getSanctuaryBuddySpecs(6).length : 0;
-            retBadge.textContent = visitCnt > 0
-              ? `🏖️ 내 해변 아지트 · 🫧 마실 온 친구 ${visitCnt}마리`
-              : '🏖️ 내 해변 아지트 · 나만의 모래톱';
-          } else {
-            const spot = (this.world && this.world.secretSpots || []).find(s => s.id === next);
-            retBadge.textContent = spot ? `${spot.icon} ${spot.title}` : '독립 수중 공간';
-          }
+          retBadge.textContent = '';
+          retBadge.classList.add('hidden');
         }
       }
     }
@@ -5714,12 +5707,10 @@ class OceanMetaverseApp {
 
   _updateSecretSpotDiscovery(dt, forceBanner = false) {
     const bannerEl = document.getElementById('spot-discovery-banner');
-    if (this.spotBannerTimer > 0) {
-      this.spotBannerTimer -= dt;
-      if (this.spotBannerTimer <= 0 && bannerEl) {
-        bannerEl.classList.add('hidden');
-      }
+    if (bannerEl && !bannerEl.classList.contains('hidden')) {
+      bannerEl.classList.add('hidden');
     }
+    this.spotBannerTimer = 0;
 
     if (!this.world || typeof this.world.getSecretSpotAt !== 'function' || !this.playerPos) return;
     const spot = this.waterState === 'underwater'
@@ -5742,31 +5733,6 @@ class OceanMetaverseApp {
           if (this.sound) this.sound.playTreasureChime(this.playerPos);
         } else if (this.sound) {
           this.sound.playSoftBubble(0.10, this.playerPos);
-        }
-
-        if (bannerEl && !this.isWardrobeOpen && !this.isChillMode) {
-          const iconEl = document.getElementById('spot-banner-icon');
-          const titleEl = document.getElementById('spot-banner-title');
-          const subEl = document.getElementById('spot-banner-sub');
-          const curMood = OCEAN_MOODS[this.moodIndex];
-          const spotTitle = spot.title || spot.name || '';
-          let subText = spot.shortDesc || spot.subtitle || spot.desc || '';
-          if (spot.id === 'sea_of_light') {
-            subText = (curMood && curMood.id === 'moonlight')
-              ? '달빛밤을 맞아 온 심해의 생체발광 산호와 오로라가 영롱하게 빛나고 있어요 ✨'
-              : '지금은 은은히 잠든 심해예요. 밤(달빛밤🌙)이 되면 온 공간이 은하수처럼 빛나요!';
-          } else {
-            subText = `${subText} · 이곳 방문자들과 대화하며 구경해 보세요`;
-          }
-          if (iconEl) iconEl.textContent = spot.icon;
-          if (titleEl) {
-            titleEl.textContent = isFirstVisit
-              ? `✨ 독립 비밀 명소 첫 입장 · ${spotTitle}`
-              : `${spot.icon} ${spotTitle} (독립 공간)`;
-          }
-          if (subEl) subEl.textContent = subText;
-          bannerEl.classList.remove('hidden');
-          this.spotBannerTimer = 5.4;
         }
       }
     }

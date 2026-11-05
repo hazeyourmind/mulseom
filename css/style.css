@@ -600,21 +600,20 @@ button {
   -webkit-backdrop-filter: blur(12px) saturate(125%);
   border: 1px solid rgba(94, 234, 212, 0.50);
   border-radius: 999px;
-  padding: 4px 6px 4px 12px;
+  padding: 4px 6px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   max-width: calc(100vw - 82px - var(--safe-left) - var(--safe-right));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
 .space-return-badge {
-  font-size: 12px;
-  font-weight: 700;
-  color: #ffffff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: none !important;
+}
+
+#spot-discovery-banner {
+  display: none !important;
 }
 
 .space-exit-btn {
