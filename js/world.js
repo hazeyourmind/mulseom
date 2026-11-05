@@ -3546,12 +3546,17 @@ class IslandOceanWorld {
     this.droppedShellGroup.add(mesh);
 
     const isRead = Boolean(opts.isRead);
-    const washTimer = isRead
-      ? (Number.isFinite(opts.washTimer) ? Number(opts.washTimer) : 15.0)
-      : null;
+    const nowMs = Date.now();
+    const createdAt = Number.isFinite(Number(opts.createdAt)) && Number(opts.createdAt) > 0
+      ? Number(opts.createdAt)
+      : nowMs;
+    const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || (24 * 60 * 60 * 1000);
+    const expiresAt = Number.isFinite(Number(opts.expiresAt)) && Number(opts.expiresAt) > 0
+      ? Number(opts.expiresAt)
+      : (createdAt + ttlMs);
 
     const item = {
-      id: opts.id || ('sh_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
+      id: opts.id || ('sh_' + nowMs.toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
       kindIndex: idx,
       kindId: kindDef.id,
       icon: kindDef.icon,
@@ -3566,9 +3571,12 @@ class IslandOceanWorld {
       author: opts.author ? String(opts.author).slice(0, 20) : '',
       isNatural: Boolean(opts.isNatural),
       isSeedVisitor: Boolean(opts.isSeedVisitor),
+      isRemote: Boolean(opts.isRemote),
+      createdAt,
+      expiresAt,
       isRead,
-      washTimer,
-      washDuration: washTimer || 15.0,
+      washTimer: null,
+      washDuration: 2.8,
       msgAura,
       washRing,
       popTimer: skipSave ? 0 : 0.28
@@ -3583,25 +3591,19 @@ class IslandOceanWorld {
     return item;
   }
 
-  // 누군가 메시지 조개를 주워 읽으면 호출: 읽지 않은 동안엔 영구 유지되다가, 읽힌 순간부터 일정 시간 뒤 파도에 스르르 씻겨 사라짐!
-  markShellMessageRead(item, washSec = 15.0) {
+  // 메시지 조개를 읽음 표시 (조개편지는 읽어도 바로 사라지지 않고 작성 후 24시간 뒤 자동 삭제됨)
+  markShellMessageRead(item) {
     if (!item || !item.message) return false;
     if (!item.isRead) {
       item.isRead = true;
-      item.washDuration = Math.max(3.0, Number(washSec) || 15.0);
-      item.washTimer = item.washDuration;
       if (item.msgAura && item.msgAura.userData) {
         if (item.msgAura.userData.ringMat) {
           item.msgAura.userData.ringMat.color.setHex(0x72efdd);
-          item.msgAura.userData.ringMat.opacity = 0.52;
+          item.msgAura.userData.ringMat.opacity = 0.45;
         }
         if (item.msgAura.userData.noteOrb) {
           item.msgAura.userData.noteOrb.material.color.setHex(0x90f1ef);
         }
-      }
-      if (item.washRing) {
-        item.washRing.visible = true;
-        item.washRing.material.opacity = 0.38;
       }
       this._saveBeachShells();
       return true;
@@ -3700,8 +3702,10 @@ class IslandOceanWorld {
   }
 
   exportBeachShells() {
+    const nowMs = Date.now();
+    const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || (24 * 60 * 60 * 1000);
     return (this.droppedShells || [])
-      .filter(s => !s.isNatural && !s.isSeedVisitor)
+      .filter(s => !s.isNatural && !s.isSeedVisitor && !s.isRemote && (nowMs - (s.createdAt || nowMs) < ttlMs))
       .slice(-120)
       .map(s => {
         if (s.message) {
@@ -3713,7 +3717,7 @@ class IslandOceanWorld {
             s.message,
             s.author || '',
             s.isRead ? 1 : 0,
-            s.isRead && Number.isFinite(s.washTimer) ? Number(s.washTimer.toFixed(1)) : null,
+            s.createdAt || nowMs,
             s.id || ''
           ];
         }
@@ -3729,17 +3733,23 @@ class IslandOceanWorld {
   importBeachShells(list) {
     this.clearBeachShells();
     if (!Array.isArray(list)) return;
+    const nowMs = Date.now();
+    const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || (24 * 60 * 60 * 1000);
     list.slice(0, 120).forEach(row => {
       if (Array.isArray(row) && row.length >= 3) {
-        const meta = row.length >= 5 && row[4]
-          ? {
-              message: String(row[4]),
-              author: row[5] ? String(row[5]) : '',
-              isRead: Boolean(row[6]),
-              washTimer: Number.isFinite(Number(row[7])) ? Number(row[7]) : 15.0,
-              id: row[8] ? String(row[8]) : undefined
-            }
-          : null;
+        let meta = null;
+        if (row.length >= 5 && row[4]) {
+          const rawTs = Number(row[7]);
+          const createdAt = rawTs > 1000000000000 ? rawTs : nowMs;
+          if (nowMs - createdAt >= ttlMs) return;
+          meta = {
+            message: String(row[4]),
+            author: row[5] ? String(row[5]) : '',
+            isRead: Boolean(row[6]),
+            createdAt,
+            id: row[8] ? String(row[8]) : undefined
+          };
+        }
         this.dropBeachShell(Number(row[1]) || 0, Number(row[2]) || 0, Number(row[0]) || 0, true, Number(row[3]) || 0, meta);
       }
     });
@@ -3789,6 +3799,39 @@ class IslandOceanWorld {
     if (!this.beachTowel) return;
     this.beachTowel.active = false;
     this.beachTowel.group.visible = false;
+  }
+
+  createRemoteBeachTowel() {
+    if (!this.beachTowel || !this.beachTowel.group || !this.publicSpaceGroup) return null;
+    const clone = this.beachTowel.group.clone(true);
+    clone.visible = false;
+    this.publicSpaceGroup.add(clone);
+    return clone;
+  }
+
+  updateRemoteBeachTowel(towelGroup, x, z, rotY = 0, visible = false) {
+    if (!towelGroup) return;
+    if (!visible) {
+      towelGroup.visible = false;
+      return;
+    }
+    const tx = Number.isFinite(x) ? x : 0;
+    const tz = Number.isFinite(z) ? z : 11.2;
+    const ty = Math.max(0.08, this.getGroundHeight(tx, tz));
+    const hF = this.getGroundHeight(tx + Math.sin(rotY) * 0.5, tz + Math.cos(rotY) * 0.5);
+    const hB = this.getGroundHeight(tx - Math.sin(rotY) * 0.5, tz - Math.cos(rotY) * 0.5);
+    const slopeX = Math.atan2(hB - hF, 1.0) * 0.65;
+    towelGroup.position.set(tx, ty + 0.015, tz);
+    towelGroup.rotation.set(slopeX, rotY, 0);
+    towelGroup.visible = true;
+  }
+
+  disposeRemoteBeachTowel(towelGroup) {
+    if (!towelGroup) return;
+    towelGroup.visible = false;
+    if (towelGroup.parent) {
+      towelGroup.parent.remove(towelGroup);
+    }
   }
 
   // =====================================================================
@@ -7547,8 +7590,14 @@ class IslandOceanWorld {
         ds.msgAura.userData.noteOrb.rotation.y += dt * 1.4;
       }
 
-      // 누군가 읽은 메시지 조개만 일정 시간 후 밀려온 파도 거품에 스르르 씻겨 사라짐 (읽지 않은 조개는 영구 보존!)
-      if (ds.isRead && Number.isFinite(ds.washTimer)) {
+      // 작성 후 24시간이 지난 조개편지는 파도에 스르르 씻겨 자동 삭제됨
+      if (!ds.isNatural && !ds.isSeedVisitor && ds.expiresAt && !Number.isFinite(ds.washTimer)) {
+        if (Date.now() >= ds.expiresAt) {
+          ds.washTimer = 2.8;
+        }
+      }
+
+      if (Number.isFinite(ds.washTimer)) {
         ds.washTimer -= dt;
         if (ds.washTimer <= 0) {
           if (ds.mesh && this.droppedShellGroup) {
@@ -7561,22 +7610,16 @@ class IslandOceanWorld {
           }
           continue;
         }
-        if (ds.washTimer < 2.8) {
-          const u = 1 - Math.max(0, ds.washTimer / 2.8);
-          if (ds.washRing) {
-            ds.washRing.visible = true;
-            const ws = 1.0 + u * 2.4;
-            ds.washRing.scale.set(ws, ws, 1);
-            ds.washRing.material.opacity = Math.sin(u * Math.PI) * 0.76;
-          }
-          const shrink = Math.max(0.08, 1 - u * 0.88);
-          ds.mesh.scale.setScalar(shrink);
-          ds.mesh.position.y = (ds.baseY || ds.y) - u * 0.03;
-        } else if (ds.washRing) {
+        const u = 1 - Math.max(0, ds.washTimer / 2.8);
+        if (ds.washRing) {
           ds.washRing.visible = true;
-          const gentle = 1.0 + Math.sin(this.time * 2.6 + i) * 0.08;
-          ds.washRing.scale.set(gentle, gentle, 1);
+          const ws = 1.0 + u * 2.4;
+          ds.washRing.scale.set(ws, ws, 1);
+          ds.washRing.material.opacity = Math.sin(u * Math.PI) * 0.76;
         }
+        const shrink = Math.max(0.08, 1 - u * 0.88);
+        ds.mesh.scale.setScalar(shrink);
+        ds.mesh.position.y = (ds.baseY || ds.y) - u * 0.03;
       }
     }
     if (anyShellWashed) {

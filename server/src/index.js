@@ -1,5 +1,16 @@
 import { DurableObject } from 'cloudflare:workers';
-import { filterChat, filterName, hasProfanity } from './chat-filter.js';
+import {
+  ALLOWED_SPEECH_SET,
+  filterChat,
+  filterName,
+  validateShellLetter
+} from './chat-filter.js';
+
+const SHELL_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 뒤 자동 삭제
+const SHELL_LETTER_COOLDOWN_MS = 20 * 1000; // 편지 작성 최소 간격 20초
+const SHELL_LETTER_WINDOW_MS = 10 * 60 * 1000; // 10분 내 최대 5회
+const SHELL_LETTER_MAX_PER_WINDOW = 5;
+const AUTO_HIDE_REPORT_COUNT = 2; // 서로 다른 이용자 2명 이상 신고 시 즉시 자동 숨김 보호
 
 const VALID_SPACES = new Set([
   'public',
@@ -17,6 +28,13 @@ const VALID_SWIM_STYLES = new Set([
   'freestyle',
   'dolphin',
   'backfloat'
+]);
+
+const VALID_REPORT_REASONS = new Map([
+  ['profanity', '욕설·비속어'],
+  ['sexual', '음담패설·성희롱'],
+  ['contact_ad', '연락처·SNS·광고'],
+  ['harassment_spam', '혐오·괴롭힘·도배']
 ]);
 
 const CFG_KEYS = [
@@ -90,6 +108,49 @@ function publicPeerView(session) {
   };
 }
 
+function publicShellView(sh) {
+  const createdAt = Number(sh.createdAt) || Date.now();
+  return {
+    id: sh.id,
+    kindIndex: Number(sh.kindIndex) || 0,
+    x: Number(sh.x) || 0,
+    z: Number(sh.z) || 0,
+    rotY: Number(sh.rotY) || 0,
+    message: sh.message ? String(sh.message) : '',
+    author: sh.author ? String(sh.author) : '',
+    createdAt,
+    expiresAt: createdAt + SHELL_TTL_MS
+  };
+}
+
+function adminShellView(sh, now = Date.now()) {
+  const createdAt = Number(sh.createdAt) || now;
+  const reports = Array.isArray(sh.reports) ? sh.reports : [];
+  return {
+    id: sh.id,
+    message: sh.message ? String(sh.message) : '',
+    author: sh.author ? String(sh.author) : '익명',
+    createdAt,
+    expiresAt: createdAt + SHELL_TTL_MS,
+    remainMin: Math.max(0, Math.ceil((createdAt + SHELL_TTL_MS - now) / 60000)),
+    hidden: Boolean(sh.hidden),
+    reportCount: reports.length,
+    reasons: Array.from(new Set(reports.map(r => r && r.label).filter(Boolean)))
+  };
+}
+
+function safeTimingEqual(a, b) {
+  const enc = new TextEncoder();
+  const bufA = enc.encode(String(a || ''));
+  const bufB = enc.encode(String(b || ''));
+  if (bufA.byteLength === 0 || bufA.byteLength !== bufB.byteLength) return false;
+  let diff = 0;
+  for (let i = 0; i < bufA.byteLength; i++) {
+    diff |= bufA[i] ^ bufB[i];
+  }
+  return diff === 0;
+}
+
 function nextRoomName(room) {
   const m = /^([a-z0-9_-]+?)-(\d+)$/i.exec(room || 'island-1');
   if (!m) return 'island-2';
@@ -105,7 +166,6 @@ function getKstDateKey() {
 function isOriginAllowed(origin, env) {
   const isDev = String(env.ENV_NAME || '') === 'development';
   if (!origin || origin === 'null') {
-    // 로컬 파일(file://) 테스트는 개발계에서만 허용
     return isDev;
   }
   let parsed;
@@ -141,8 +201,8 @@ function corsHeaders(origin, env) {
   const allow = isOriginAllowed(origin, env) ? origin : 'null';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     Vary: 'Origin'
   };
 }
@@ -153,7 +213,6 @@ export class MulseomRoom extends DurableObject {
     this.env = env;
     this._todayStats = null;
     this._roomShells = null;
-    // 유휴 상태에서 keepalive ping이 DO를 깨우지 않도록 엣지 자동 응답 등록 (무료 한도 절약)
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -167,9 +226,12 @@ export class MulseomRoom extends DurableObject {
       }
     }
     const beforeLen = this._roomShells.length;
-    this._roomShells = this._roomShells.filter(
-      sh => sh && typeof sh.id === 'string' && !(sh.isRead && sh.readAt && now - sh.readAt > 16000)
-    );
+    // 생성 후 24시간(SHELL_TTL_MS)이 지난 조개편지·장식은 서버에서 자동 만료 삭제
+    this._roomShells = this._roomShells.filter(sh => {
+      if (!sh || typeof sh.id !== 'string') return false;
+      const createdAt = Number(sh.createdAt) || now;
+      return now - createdAt < SHELL_TTL_MS;
+    });
     if (this._roomShells.length !== beforeLen) {
       try {
         await this.ctx.storage.put('beach_shells', this._roomShells);
@@ -187,6 +249,73 @@ export class MulseomRoom extends DurableObject {
     } catch (e) {
       // 무시
     }
+  }
+
+  _buildAdminSummary(shells, now = Date.now()) {
+    const letters = shells
+      .filter(sh => sh && sh.message)
+      .map(sh => adminShellView(sh, now))
+      .sort((a, b) => {
+        if ((b.reportCount > 0) !== (a.reportCount > 0)) return b.reportCount > 0 ? 1 : -1;
+        if (b.reportCount !== a.reportCount) return b.reportCount - a.reportCount;
+        return b.createdAt - a.createdAt;
+      });
+    const ornamentCount = shells.filter(sh => sh && !sh.message).length;
+    return { letters, ornamentCount };
+  }
+
+  async _handleAdminAction(body) {
+    const now = Date.now();
+    const shells = await this._loadRoomShells(now);
+    const action = String((body && body.action) || 'list');
+    const targetId = String((body && body.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+
+    if (action === 'hide' && targetId) {
+      const target = shells.find(s => s && s.id === targetId);
+      if (target && !target.hidden) {
+        target.hidden = true;
+        await this._saveRoomShells();
+        this._broadcast({ t: 'shell_hide', id: targetId });
+      }
+    } else if (action === 'unhide' && targetId) {
+      const target = shells.find(s => s && s.id === targetId);
+      if (target && target.hidden) {
+        target.hidden = false;
+        await this._saveRoomShells();
+        this._broadcast({ t: 'shell_drop', shell: publicShellView(target) });
+      }
+    } else if (action === 'delete' && targetId) {
+      const idx = shells.findIndex(s => s && s.id === targetId);
+      if (idx >= 0) {
+        shells.splice(idx, 1);
+        await this._saveRoomShells();
+        this._broadcast({ t: 'shell_pickup', id: targetId });
+      }
+    } else if (action === 'clear_reported') {
+      const removedIds = [];
+      for (let i = shells.length - 1; i >= 0; i--) {
+        const sh = shells[i];
+        if (sh && sh.message && ((Array.isArray(sh.reports) && sh.reports.length > 0) || sh.hidden)) {
+          removedIds.push(sh.id);
+          shells.splice(i, 1);
+        }
+      }
+      if (removedIds.length > 0) {
+        await this._saveRoomShells();
+        for (const id of removedIds) {
+          this._broadcast({ t: 'shell_pickup', id });
+        }
+      }
+    }
+
+    const summary = this._buildAdminSummary(shells, now);
+    return Response.json({
+      ok: true,
+      onlineCount: this._getJoinedSessions().length,
+      shells: summary.letters,
+      letters: summary.letters,
+      ornamentCount: summary.ornamentCount
+    });
   }
 
   _getJoinedSessions(excludeWs = null) {
@@ -269,6 +398,17 @@ export class MulseomRoom extends DurableObject {
   }
 
   async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/internal/admin') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      return this._handleAdminAction(body);
+    }
+
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
       const joined = this._getJoinedSessions().length;
@@ -276,7 +416,6 @@ export class MulseomRoom extends DurableObject {
       return Response.json({ ok: true, onlineCount: joined, todayCount });
     }
 
-    const url = new URL(request.url);
     const room = (url.searchParams.get('room') || 'island-1').slice(0, 32);
 
     const pair = new WebSocketPair();
@@ -284,6 +423,7 @@ export class MulseomRoom extends DurableObject {
 
     const session = {
       id: crypto.randomUUID().replace(/-/g, '').slice(0, 12),
+      visitToken: '',
       room,
       joined: false,
       active: false,
@@ -296,6 +436,9 @@ export class MulseomRoom extends DurableObject {
       chatTimes: [],
       lastChatText: '',
       lastChatAt: 0,
+      shellLetterTimes: [],
+      lastShellLetterAt: 0,
+      lastShellLetterText: '',
       connectedAt: Date.now()
     };
 
@@ -347,6 +490,9 @@ export class MulseomRoom extends DurableObject {
       }
 
       session.joined = true;
+      session.visitToken = typeof msg.visitToken === 'string'
+        ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
+        : session.id;
       session.active = Boolean(msg.active);
       session.name = sanitizeName(msg.name);
       session.cfg = sanitizeCfg(msg.cfg);
@@ -355,8 +501,9 @@ export class MulseomRoom extends DurableObject {
       ws.serializeAttachment(session);
 
       const onlineCount = others.length + 1;
-      const todayCount = await this._recordVisitAndGetTodayCount(msg.visitToken, onlineCount);
-      const shells = await this._loadRoomShells(now);
+      const todayCount = await this._recordVisitAndGetTodayCount(session.visitToken, onlineCount);
+      const allShells = await this._loadRoomShells(now);
+      const visibleShells = allShells.filter(s => s && !s.hidden).map(publicShellView);
       const peers = [];
       for (const { session: peerSession } of others) {
         if (peerSession.active) {
@@ -373,7 +520,7 @@ export class MulseomRoom extends DurableObject {
           onlineCount,
           todayCount,
           peers,
-          shells
+          shells: visibleShells
         })
       );
 
@@ -475,6 +622,7 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
+    // 자유 채팅 폐지: 지정된 7가지 '말하기' 문구 또는 순수 모션(빈 문자열)만 허용
     if (msg.t === 'chat') {
       const recent = (session.chatTimes || []).filter(ts => now - ts < 10000);
       const tooFast = now - (session.lastChatAt || 0) < 900;
@@ -484,15 +632,29 @@ export class MulseomRoom extends DurableObject {
         .replace(/[\u0000-\u001F\u007F]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-      const sliced = Array.from(rawText).slice(0, 40).join('');
       const isEmote = Boolean(msg.isEmote);
       const emote = VALID_EMOTES.has(msg.emote) ? msg.emote : 'wave';
 
+      if (!rawText && !isEmote) return;
+
+      // 지정된 7가지 말하기 문구 외의 자유 입력 문자열은 서버에서 전면 차단
+      if (rawText && !ALLOWED_SPEECH_SET.has(rawText)) {
+        this._safeSend(
+          ws,
+          JSON.stringify({
+            t: 'notice',
+            code: 'speech_restricted',
+            msg: '말하기 메뉴의 인사말만 선택할 수 있어요.'
+          })
+        );
+        return;
+      }
+
       const duplicateSpam =
         !isEmote &&
-        sliced.length > 0 &&
-        sliced === session.lastChatText &&
-        now - (session.lastChatAt || 0) < 3000;
+        rawText.length > 0 &&
+        rawText === session.lastChatText &&
+        now - (session.lastChatAt || 0) < 2500;
 
       if (tooFast || tooMany || duplicateSpam) {
         this._safeSend(
@@ -500,33 +662,17 @@ export class MulseomRoom extends DurableObject {
           JSON.stringify({
             t: 'notice',
             code: 'rate_limit',
-            msg: duplicateSpam
-              ? '같은 말은 잠시 뒤에 다시 보낼 수 있어요 🫧'
-              : '조금만 천천히 이야기해 주세요 🫧'
+            msg: '조금만 천천히 말해 주세요.'
           })
         );
         return;
       }
 
-      if (!sliced && !isEmote) return;
-
-      if (sliced && hasProfanity(sliced)) {
-        this._safeSend(
-          ws,
-          JSON.stringify({
-            t: 'notice',
-            code: 'profanity_blocked',
-            msg: '욕설·비속어·약어는 채팅에 입력할 수 없어요 🫧'
-          })
-        );
-        return;
-      }
-
-      const filtered = filterChat(sliced);
+      const filtered = filterChat(rawText);
       recent.push(now);
       session.chatTimes = recent;
       session.lastChatAt = now;
-      if (!isEmote) session.lastChatText = sliced;
+      if (rawText) session.lastChatText = rawText;
       ws.serializeAttachment(session);
 
       this._safeSend(
@@ -536,7 +682,7 @@ export class MulseomRoom extends DurableObject {
           text: filtered.text,
           emote,
           isEmote,
-          flagged: filtered.flagged
+          flagged: false
         })
       );
 
@@ -600,7 +746,6 @@ export class MulseomRoom extends DurableObject {
     if (msg.t === 'shell_drop') {
       if (now - (session.lastShellAt || 0) < 280) return;
       session.lastShellAt = now;
-      ws.serializeAttachment(session);
 
       const cleanId =
         String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) ||
@@ -609,21 +754,71 @@ export class MulseomRoom extends DurableObject {
         .replace(/[\u0000-\u001F\u007F]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-      const slicedMsg = Array.from(rawMsg).slice(0, 80).join('');
-      if (slicedMsg && hasProfanity(slicedMsg)) {
-        this._safeSend(
-          ws,
-          JSON.stringify({
-            t: 'notice',
-            code: 'profanity_blocked',
-            msg: '욕설·비속어·약어는 조개편지에 쓸 수 없어요 🐚'
-          })
-        );
-        return;
-      }
-      const cleanMsg = slicedMsg;
-      const kindIndex = cleanMsg ? 0 : Math.max(0, Math.min(4, Math.floor(Number(msg.kindIndex) || 0)));
 
+      let cleanMsg = '';
+      if (rawMsg) {
+        const validation = validateShellLetter(rawMsg);
+        if (!validation.ok) {
+          ws.serializeAttachment(session);
+          this._safeSend(
+            ws,
+            JSON.stringify({
+              t: 'notice',
+              code: validation.code || 'shell_blocked',
+              shellRejectedId: cleanId,
+              msg: validation.reason
+            })
+          );
+          return;
+        }
+
+        // 조개편지 도배 제한: 최소 20초 간격 & 10분당 최대 5회 & 동일 문구 반복 금지
+        const recentLetters = (session.shellLetterTimes || []).filter(
+          ts => now - ts < SHELL_LETTER_WINDOW_MS
+        );
+        const letterTooFast = now - (session.lastShellLetterAt || 0) < SHELL_LETTER_COOLDOWN_MS;
+        const letterTooMany = recentLetters.length >= SHELL_LETTER_MAX_PER_WINDOW;
+        const shellsNow = await this._loadRoomShells(now);
+        const authorKey = session.visitToken || session.id;
+        const duplicateLetter =
+          validation.text === session.lastShellLetterText ||
+          shellsNow.some(
+            s => s && !s.hidden && s.authorKey === authorKey && s.message === validation.text
+          );
+
+        if (letterTooFast || letterTooMany || duplicateLetter) {
+          ws.serializeAttachment(session);
+          const remainSec = Math.max(
+            1,
+            Math.ceil((SHELL_LETTER_COOLDOWN_MS - (now - (session.lastShellLetterAt || 0))) / 1000)
+          );
+          const rateMsg = duplicateLetter
+            ? '같은 내용의 조개편지는 반복해서 남길 수 없어요.'
+            : letterTooFast
+              ? `조개편지는 ${remainSec}초 뒤에 다시 남길 수 있어요.`
+              : '조개편지를 너무 자주 남겼어요. 잠시 후 다시 이용해 주세요.';
+          this._safeSend(
+            ws,
+            JSON.stringify({
+              t: 'notice',
+              code: 'shell_rate_limit',
+              shellRejectedId: cleanId,
+              msg: rateMsg
+            })
+          );
+          return;
+        }
+
+        recentLetters.push(now);
+        session.shellLetterTimes = recentLetters;
+        session.lastShellLetterAt = now;
+        session.lastShellLetterText = validation.text;
+        cleanMsg = validation.text;
+      }
+
+      ws.serializeAttachment(session);
+
+      const kindIndex = cleanMsg ? 0 : Math.max(0, Math.min(4, Math.floor(Number(msg.kindIndex) || 0)));
       const shell = {
         id: cleanId,
         kindIndex,
@@ -632,8 +827,9 @@ export class MulseomRoom extends DurableObject {
         rotY: clampNum(msg.rotY, -6.5, 6.5, 0),
         message: cleanMsg,
         author: cleanMsg ? session.name : '',
-        isRead: false,
-        readAt: 0,
+        authorKey: session.visitToken || session.id,
+        hidden: false,
+        reports: [],
         createdAt: now
       };
 
@@ -641,14 +837,16 @@ export class MulseomRoom extends DurableObject {
       const dupIdx = shells.findIndex(s => s && s.id === cleanId);
       if (dupIdx >= 0) shells.splice(dupIdx, 1);
       if (shells.length >= 120) {
-        let rmIdx = shells.findIndex(s => !s.message || s.isRead);
+        let rmIdx = shells.findIndex(s => !s.message);
         if (rmIdx < 0) rmIdx = 0;
         shells.splice(rmIdx, 1);
       }
       shells.push(shell);
       await this._saveRoomShells();
 
-      this._broadcast({ t: 'shell_drop', shell }, null, ws);
+      const pubShell = publicShellView(shell);
+      this._safeSend(ws, JSON.stringify({ t: 'shell_drop_ack', shell: pubShell }));
+      this._broadcast({ t: 'shell_drop', shell: pubShell }, null, ws);
       return;
     }
 
@@ -661,7 +859,16 @@ export class MulseomRoom extends DurableObject {
       if (!cleanId) return;
 
       const shells = await this._loadRoomShells(now);
-      const idx = shells.findIndex(s => s && s.id === cleanId);
+      const target = shells.find(s => s && s.id === cleanId);
+      if (!target) return;
+
+      // 편지가 담긴 가리비는 작성자 본인만 직접 수거 가능 (타인의 편지는 24시간 유지 또는 신고/운영자 처리)
+      const requesterKey = session.visitToken || session.id;
+      if (target.message && target.authorKey && target.authorKey !== requesterKey) {
+        return;
+      }
+
+      const idx = shells.indexOf(target);
       if (idx >= 0) {
         shells.splice(idx, 1);
         await this._saveRoomShells();
@@ -670,18 +877,52 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
-    if (msg.t === 'shell_read') {
+    if (msg.t === 'shell_report') {
+      if (now - (session.lastReportAt || 0) < 500) return;
+      session.lastReportAt = now;
+      ws.serializeAttachment(session);
+
       const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
       if (!cleanId) return;
 
+      const reasonKey = VALID_REPORT_REASONS.has(msg.reason) ? msg.reason : 'profanity';
+      const reasonLabel = VALID_REPORT_REASONS.get(reasonKey);
+      const reporterKey = session.visitToken || session.id;
+
       const shells = await this._loadRoomShells(now);
-      const target = shells.find(s => s && s.id === cleanId);
-      if (target && !target.isRead) {
-        target.isRead = true;
-        target.readAt = now;
+      const target = shells.find(s => s && s.id === cleanId && s.message);
+      if (!target) {
+        this._safeSend(ws, JSON.stringify({ t: 'shell_report_ack', id: cleanId, ok: true }));
+        return;
+      }
+
+      if (!Array.isArray(target.reports)) target.reports = [];
+      const alreadyReported = target.reports.some(r => r && r.key === reporterKey);
+      if (!alreadyReported) {
+        target.reports.push({
+          key: reporterKey,
+          reason: reasonKey,
+          label: reasonLabel,
+          by: session.name,
+          at: now
+        });
+        if (target.reports.length >= AUTO_HIDE_REPORT_COUNT && !target.hidden) {
+          target.hidden = true;
+          this._broadcast({ t: 'shell_hide', id: cleanId });
+        }
         await this._saveRoomShells();
       }
-      this._broadcast({ t: 'shell_read', id: cleanId }, null, ws);
+
+      this._safeSend(
+        ws,
+        JSON.stringify({
+          t: 'shell_report_ack',
+          id: cleanId,
+          ok: true,
+          autoHidden: Boolean(target.hidden)
+        })
+      );
+      return;
     }
   }
 
@@ -746,6 +987,50 @@ export default {
         { ok: true, service: 'mulseom-realtime', env: env.ENV_NAME || 'unknown' },
         { headers: corsHeaders(origin, env) }
       );
+    }
+
+    // 1인 운영자용 조개편지 신고 조회 · 숨김 · 삭제 관리 API
+    if (url.pathname === '/admin/shells' && request.method === 'POST') {
+      if (!isOriginAllowed(origin, env)) {
+        return Response.json(
+          { ok: false, error: '허용되지 않은 도메인 요청이에요.' },
+          { status: 403, headers: corsHeaders(origin, env) }
+        );
+      }
+      const adminSecret = String(env.ADMIN_PASSWORD || '').trim();
+      if (!adminSecret) {
+        return Response.json(
+          { ok: false, error: '서버에 운영자 비밀번호(ADMIN_PASSWORD)가 아직 설정되지 않았어요.' },
+          { status: 503, headers: corsHeaders(origin, env) }
+        );
+      }
+      const authHeader = request.headers.get('Authorization') || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!safeTimingEqual(token, adminSecret)) {
+        return Response.json(
+          { ok: false, error: '운영자 비밀번호가 일치하지 않아요.' },
+          { status: 401, headers: corsHeaders(origin, env) }
+        );
+      }
+
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      const rawRoom = String(body.room || url.searchParams.get('room') || 'island-1')
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 32) || 'island-1';
+      const id = env.ROOMS.idFromName(rawRoom);
+      const stub = env.ROOMS.get(id);
+      const doRes = await stub.fetch('https://internal/internal/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await doRes.json();
+      return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
     }
 
     if (url.pathname === '/ws' || url.pathname === '/room') {

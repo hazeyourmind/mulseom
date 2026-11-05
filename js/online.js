@@ -1,18 +1,36 @@
 /*
  * 물섬(MULSEOM) 실시간 메타버스 클라이언트 (js/online.js)
  * ---------------------------------------------------------------------------
- * 외부 라이브러리 없이 표준 브라우저 WebSocket 만으로 동작합니다.
+ * 외부 라이브러리 없이 표준 브라우저 WebSocket + Fetch 만으로 동작합니다.
  * - 실제 접속자 수(Presence) 동기화
- * - 다른 다이버 캐릭터 위치·모션 실시간 송수신 (초당 최대 5회 + 정지 시 전송 생략으로 무료 한도 절약)
- * - 실시간 말풍선 채팅·이모션 동기화
- * - 욕설 필터 및 도배 방지(클라이언트 + 서버 이중 보호)
+ * - 다른 다이버 캐릭터 위치·모션·비치타올 실시간 송수신
+ * - 7종 지정 인사말('말하기') 및 모션 동기화
+ * - 조개편지 6대 유해 요소 차단 · 도배 제한 · 24시간 자동 삭제 · 신고 및 운영자 관리
  */
 (function () {
   'use strict';
 
   var G = (window.Game = window.Game || {});
 
-  // 1) 클라이언트 욕설·비속어·초성 약어·우회 표현 통합 차단 필터 (서버 server/src/chat-filter.js 와 동일 기준)
+  var ALLOWED_SPEECH_PHRASES = [
+    '안녕하세요!',
+    '안녕히계세요~',
+    '같이 바다 구경할래요?',
+    '같이 여기 누울까요?',
+    '네',
+    '아니요',
+    '고마워요!'
+  ];
+  var ALLOWED_SPEECH_SET = new Set(ALLOWED_SPEECH_PHRASES);
+  G.ALLOWED_SPEECH_PHRASES = ALLOWED_SPEECH_PHRASES;
+
+  var SHELL_TTL_MS = 24 * 60 * 60 * 1000;
+  var SHELL_LETTER_COOLDOWN_MS = 20 * 1000;
+  var SHELL_LETTER_WINDOW_MS = 10 * 60 * 1000;
+  var SHELL_LETTER_MAX_PER_WINDOW = 5;
+  G.SHELL_TTL_MS = SHELL_TTL_MS;
+
+  // 1) 클라이언트 안전 필터 (서버 server/src/chat-filter.js 와 동일 기준)
   var INVISIBLE_CHARS = /[\u0000-\u001F\u007F\u115F\u1160\u200B-\u200F\u2028-\u202F\u3164\uFEFF\uFFA0]/g;
 
   var SAFE_PATTERNS = [
@@ -32,7 +50,7 @@
 
   var SAFE_JAMO_GREETING = /([ㄱ-ㅎ]?)(ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅂㅂ|ㅎㅇ|ㅇㅈ|ㄹㅇ|ㅇㅋ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ)(?![ㄱ-ㅎ])/g;
 
-  var KOR_BAD_WORDS = [
+  var KOR_PROFANITY_WORDS = [
     '시발', '씨발', '시바', '씨바', '시빨', '씨빨', '시팔', '씨팔', '십팔', '십발', '씹발', '씹팔',
     '쓰발', '쓰바', '슈발', '슈바', '쉬발', '쉬바', '쉬팔', '샤발', '샤바', '시벌', '씨벌', '시불', '씨불',
     '시부럴', '씨부럴', '시부랄', '씨부랄', '시방새', '씨방새', '시밸', '씨밸', '시봘', '씨봘',
@@ -40,7 +58,6 @@
     '씹새', '씹년', '씹놈', '씹련', '썅련', '개련', '씹할', '씹탱', '씹창', '시뱅', '씨뱅',
     '병신', '븅신', '빙신', '병쉰', '븅쉰', '빙쉰', '뷩신', '붱신', '벵신', '뱅신', '병딱', '등신', '머저리',
     '빡대가리', '빡대갈', '돌대가리', '대가리깨', '대가리박', '뚝배기깨', '무뇌충', '저능아', '정박아', '지체아', '애자새끼',
-    '장애년', '장애놈', '장애새끼', '장애인새끼', '찐따새끼', '찐따년', '찐따놈',
     '미친놈', '미친년', '미친새', '미친개', '미친것', '미친자', '미친련', '또라이', '돌아이', '똘아이',
     '개새끼', '개새기', '개색기', '개색끼', '개세끼', '개세이', '개쉐끼', '개쉐이', '개쉐리', '개쇄끼', '개쌔끼', '개자슥',
     '새꺄', '새끼야', '색꺄', '색끼', '샠기', '샠끼', '쉐끼', '쉐키', '쇄끼',
@@ -52,19 +69,8 @@
     '지랄', '지롤', '지럴', '염병', '옘병', '엠병', '엿먹어', '엿이나',
     '닥쳐', '닥치셈', '아가리', '입닥쳐', '입싸물', '주둥아리',
     '꺼져', '꺼지셈', '뒤져', '뒤질래', '디져', '디질래', '뒈져', '뒈질래',
-    '죽어라', '나가죽어', '패죽이', '쳐죽이', '찢어죽이', '자살해', '재기해', '목매달',
     '느금', '느금마', '느금빠', '느개비', '느검마', '느그애미', '느그애비', '느그엄마', '느그아빠',
     '니애미', '니애비', '니엄마', '니아빠', '니미', '니미럴', '니기미', '애미', '애비', '노애미', '노애비', '엠창', '앰창',
-    '고아새끼', '고아년', '고아놈',
-    '보지', '자지', '뷰지', '쥬지', '보짓', '자짓', '개보지', '개자지', '씹보지', '왕자지', '보전깨', '부랄', '불알', '고추빨',
-    '클리토리스', '야동', '포르노', '폰허브', '섹스', '쎅스', '색스', '섻스', '야스', '성교', '성매매',
-    '강간', '성폭행', '성추행', '강제추행', '윤간', '수간', '근친상간', '조건만남', '조건녀', '원조교제', '오피걸', '업소녀', '키스방', '룸살롱',
-    '창녀', '창년', '창놈', '걸레년', '걸레새끼', '걸레같은', '화냥년', '갈보', '매춘부', '창부',
-    '떡치자', '떡칠래', '원나잇', '섹파', '자위행위', '딸딸이', '딸치', '정액', '질내사정', '딜도', '오나홀', '페니스', '바기나',
-    '꼴리네', '꼴린다', '꼴림', '발정난', '몰카충', '로리충', '페도충',
-    '한남충', '한녀충', '피싸개', '김치녀', '된장녀', '맘충', '틀딱', '급식충', '일베충', '메갈', '워마드', '페미년',
-    '보슬아치', '자박꼼', '삼일한', '퐁퐁남', '홍어새끼', '전라디언', '경상디언', '운지',
-    '짱깨', '쪽바리', '섬짱깨', '깜둥이', '똥꼬충', '게이새끼', '레즈년',
     'ㅅㅂ', 'ㅆㅂ', 'ㅅㅃ', 'ㅆㅃ', 'ㅅㅂㄹㅁ', 'ㅅㅂㄹㅇ', 'ㅆㅂㄹㅇ', 'ㅅㅂㄴ', 'ㅆㅂㄴ', 'ㅅㅂㄹ', 'ㅆㅂㄹ',
     'ㅅㅂ놈', 'ㅆㅂ놈', 'ㅅㅂ년', 'ㅆㅂ년', 'ㅅㅂ새', 'ㅆㅂ새',
     '시ㅂ', '씨ㅂ', 'ㅅ발', 'ㅆ발', 'ㅅ바', 'ㅆ바', 'ㅅ팔', 'ㅆ팔', '십ㅂ', '人ㅂ',
@@ -76,8 +82,28 @@
     'ㅅㄲ', 'ㅆㄲ', 'ㄱㅅㄲ', 'ㅆㅅㄲ', '개ㅅㄲ', '씹ㅅㄲ', '씨ㅅㄲ', '미친ㅅㄲ', '병신ㅅㄲ',
     'ㄱ소리', '개ㅅㄹ',
     'ㄴㄱㅁ', 'ㄴㄱㅂ', '느ㄱㅁ', 'ㄴ금마', 'ㄴ개비', 'ㄴ애미', 'ㄴ애비', 'ㄴ미', '애ㅁ', '애ㅂ', 'ㅇㅁ뒤진', 'ㅇㅂ뒤진', '엠ㅊ', '앰ㅊ',
-    '염ㅂ', '옘ㅂ', '보ㅈ', '자ㅈ', 'ㅂㅈ', '섹ㅅ', '쎅ㅅ', 'ㅅ스', 'ㅅㅅ하자',
-    '뻐큐', '뻑큐', '뻐킹', '퍼킹', '퍽유', 'ㅗ', '凸'
+    '염ㅂ', '옘ㅂ', '뻐큐', '뻑큐', '뻐킹', '퍼킹', '퍽유', 'ㅗ', '凸'
+  ];
+
+  var KOR_SEXUAL_WORDS = [
+    '보지', '자지', '뷰지', '쥬지', '보짓', '자짓', '개보지', '개자지', '씹보지', '왕자지', '보전깨', '부랄', '불알', '고추빨',
+    '클리토리스', '야동', '포르노', '폰허브', '섹스', '쎅스', '색스', '섻스', '야스', '성교', '성매매',
+    '강간', '성폭행', '성추행', '강제추행', '윤간', '수간', '근친상간', '조건만남', '조건녀', '원조교제', '오피걸', '업소녀', '키스방', '룸살롱',
+    '창녀', '창년', '창놈', '걸레년', '걸레새끼', '걸레같은', '화냥년', '갈보', '매춘부', '창부',
+    '떡치자', '떡칠래', '원나잇', '섹파', '자위행위', '자위하', '딸딸이', '딸치', '정액', '질내사정', '사정해', '딜도', '오나홀', '페니스', '바기나',
+    '꼴리네', '꼴린다', '꼴림', '발정난', '발정났', '음란', '변태새끼', '야한짓', '야한말', '몸캠', '영섹', '폰섹',
+    '가슴만져', '엉덩이만져', '속옷보여', '팬티보여', '브라보여', '벗어봐', '벗겨주', '빨아줘', '핥아줘', '박아줘', '따먹고',
+    '모텔가자', '호텔가자', '같이잘래', '자고갈래', '한번주라', '한번만주', '초대남', '초대녀', '스와핑', '일탈계', '일탈녀', '일탈남',
+    '오프만남', '스폰해', '용돈줄게', '조건하', '보ㅈ', '자ㅈ', 'ㅂㅈ', '섹ㅅ', '쎅ㅅ', 'ㅅ스', 'ㅅㅅ하자'
+  ];
+
+  var KOR_HARASSMENT_WORDS = [
+    '한남충', '한녀충', '피싸개', '김치녀', '된장녀', '맘충', '틀딱', '틀딱충', '급식충', '일베충', '메갈', '워마드', '페미년',
+    '보슬아치', '자박꼼', '삼일한', '퐁퐁남', '홍어새끼', '전라디언', '경상디언', '운지',
+    '짱깨', '쪽바리', '섬짱깨', '깜둥이', '똥꼬충', '게이새끼', '레즈년',
+    '장애년', '장애놈', '장애새끼', '장애인새끼', '찐따새끼', '찐따년', '찐따놈', '고아새끼', '고아년', '고아놈',
+    '죽어라', '나가죽어', '패죽이', '쳐죽이', '때려죽이', '찢어죽이', '자살해', '재기해', '목매달', '투신해', '자해해',
+    '칼부림', '살인예고', '신상털', '스토킹', '왕따시', '돼지년', '돼지놈', '몰카충', '로리충', '페도충', '여미새', '남미새'
   ];
 
   var NUM_SLANG_PATTERNS = [
@@ -86,35 +112,90 @@
     /18\s*(?:놈|년|새|ㅅㄲ|색|세|련)/i
   ];
 
-  var ENG_SUBSTRING_WORDS = [
+  var ENG_PROFANITY_WORDS = [
     'fuck', 'fuxk', 'fvck', 'phuck', 'motherfucker', 'bullshit', 'bitch', 'sonofabitch',
-    'asshole', 'bastard', 'dickhead', 'pussy', 'cunt', 'nigger', 'nigga', 'faggot', 'whore', 'slut', 'retard',
-    'tlqkf', 'qudtls', 'whssk', 'wlfkf', 'rotorl', 'smrmawk', 'slaldml', 'qhwl', 'wkwl', 'tprtm', 'ajwjfl'
+    'asshole', 'bastard', 'dickhead', 'cunt', 'nigger', 'nigga', 'faggot', 'retard',
+    'tlqkf', 'qudtls', 'whssk', 'wlfkf', 'rotorl', 'smrmawk', 'slaldml', 'ajwjfl'
   ];
 
-  var ENG_BOUNDARY_PATTERN = /\b(?:shit|dick|cock|ass|cum|wtf|stfu|gtfo|milf)\b/i;
+  var ENG_SEXUAL_WORDS = [
+    'pussy', 'whore', 'slut', 'pornhub', 'onlyfans', 'hentai', 'blowjob', 'handjob', 'fetish', 'bdsm',
+    'qhwl', 'wkwl', 'tprtm'
+  ];
+
+  var ENG_BOUNDARY_PROFANITY = /\b(?:shit|wtf|stfu|gtfo|ass)\b/i;
+  var ENG_BOUNDARY_SEXUAL = /\b(?:sex|porn|nude|nsfw|dick|cock|cum|boobs|penis|vagina|horny|milf|rape)\b/i;
 
   var KOR_SEP = '(?:[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z]|[lI]){0,3}';
   function escapeChar(ch) {
     return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
-  var KOR_PATTERNS = KOR_BAD_WORDS.map(function (w) {
-    return new RegExp(Array.from(w).map(escapeChar).join(KOR_SEP), 'gi');
-  });
-  var ENG_PATTERNS = ENG_SUBSTRING_WORDS.map(function (w) {
-    return new RegExp(Array.from(w).map(escapeChar).join('[^a-zA-Z]{0,2}'), 'gi');
-  });
+  function buildKorPatterns(words) {
+    return words.map(function (w) {
+      return new RegExp(Array.from(w).map(escapeChar).join(KOR_SEP), 'gi');
+    });
+  }
+  function buildEngPatterns(words) {
+    return words.map(function (w) {
+      return new RegExp(Array.from(w).map(escapeChar).join('[^a-zA-Z]{0,2}'), 'gi');
+    });
+  }
+
+  var KOR_PROFANITY_PATTERNS = buildKorPatterns(KOR_PROFANITY_WORDS);
+  var KOR_SEXUAL_PATTERNS = buildKorPatterns(KOR_SEXUAL_WORDS);
+  var KOR_HARASSMENT_PATTERNS = buildKorPatterns(KOR_HARASSMENT_WORDS);
+  var ENG_PROFANITY_PATTERNS = buildEngPatterns(ENG_PROFANITY_WORDS);
+  var ENG_SEXUAL_PATTERNS = buildEngPatterns(ENG_SEXUAL_WORDS);
 
   var CHOSEONG = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
   var JUNGSEONG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ'];
   var JONGSEONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
   var JAMO_SPLIT_TRIGGER = /[ㄱ-ㅎ][^가-힣a-zA-Z]{0,2}[ㅏ-ㅣ]/;
-  var JAMO_BAD_STEMS = [
+  var JAMO_PROFANITY_STEMS = [
     'ㅅㅣㅂㅏㄹ', 'ㅆㅣㅂㅏㄹ', 'ㅅㅣㅂㅏ', 'ㅆㅣㅂㅏ', 'ㅅㅣㅃㅏㄹ', 'ㅆㅣㅃㅏㄹ', 'ㅅㅣㅍㅏㄹ', 'ㅆㅣㅍㅏㄹ',
     'ㅂㅕㅇㅅㅣㄴ', 'ㅂㅠㅇㅅㅣㄴ', 'ㅂㅣㅇㅅㅣㄴ', 'ㄱㅐㅅㅐㄲㅣ', 'ㄱㅐㅅㅐㄱㅣ', 'ㅆㅣㅂㅅㅐ',
-    'ㅈㅗㄴㄴㅏ', 'ㅈㅗㄹㄹㅏ', 'ㅈㅣㄹㅏㄹ', 'ㅇㅕㅁㅂㅕㅇ', 'ㄴㅡㄱㅡㅁ', 'ㄴㅣㅇㅐㅁㅣ', 'ㅇㅐㅁㅣ', 'ㅇㅐㅂㅣ',
-    'ㅂㅗㅈㅣ', 'ㅈㅏㅈㅣ', 'ㅅㅔㄱㅅㅡ', 'ㅆㅔㄱㅅㅡ', 'ㅊㅏㅇㄴㅕ', 'ㄱㅓㄹㄹㅔ', 'ㅁㅣㅊㅣㄴ'
+    'ㅈㅗㄴㄴㅏ', 'ㅈㅗㄹㄹㅏ', 'ㅈㅣㄹㅏㄹ', 'ㅇㅕㅁㅂㅕㅇ', 'ㄴㅡㄱㅡㅁ', 'ㄴㅣㅇㅐㅁㅣ', 'ㅇㅐㅁㅣ', 'ㅇㅐㅂㅣ', 'ㅁㅣㅊㅣㄴ'
   ];
+  var JAMO_SEXUAL_STEMS = [
+    'ㅂㅗㅈㅣ', 'ㅈㅏㅈㅣ', 'ㅅㅔㄱㅅㅡ', 'ㅆㅔㄱㅅㅡ', 'ㅊㅏㅇㄴㅕ', 'ㄱㅓㄹㄹㅔ', 'ㅇㅑㄷㅗㅇ', 'ㅈㅏㅇㅟ', 'ㄱㅏㅇㄱㅏㄴ'
+  ];
+
+  var CONTACT_KOR_WORDS = [
+    '카톡', '카카오톡', '오픈톡', '오픈채팅', '오픈카톡', '옾챗', '옵챗', '톡디', '카디',
+    '인스타', '인스타그램', '디엠주', '디엠해', '디엠보', '페메', '페이스북', '트위터', '엑스계정',
+    '텔레그램', '텔레방', '라인아이디', '디스코드', '디코방', '틱톡', '스냅챗', '위챗',
+    '연락처', '전화번호', '폰번호', '휴대폰번호', '전번', '번따', '번호주', '번호남', '번호따',
+    '연락주', '연락해', '친추해', '맞팔해', '아이디남', '계정남'
+  ];
+  var CONTACT_KOR_PATTERNS = buildKorPatterns(CONTACT_KOR_WORDS);
+  var CONTACT_ENG_PATTERN = /\b(?:kakao|kakaotalk|openchat|insta|instagram|telegram|discord|snapchat|wechat|whatsapp|line\s*id|kakao\s*id|dm\s*me)\b/i;
+  var EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+\s*@\s*[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+  var HANDLE_PATTERN = /(?:^|[\s(])@[a-zA-Z0-9_.]{2,}/;
+  var PHONE_PATTERN = /(?:01[016789]|02|0[3-6][1-5]?|070|050\d?)[\s.\-_/*~]*\d{3,4}[\s.\-_/*~]*\d{4}/;
+  var LONG_DIGIT_SEQ_PATTERN = /(?:\d[\s.\-_/*~]*){8,}/;
+  var KOR_PHONE_PHONETIC = /(?:공일공|영일영|공일영|제로원제로)|(?:[공영일이삼사오육칠팔구][\s.\-_]*){8,}/;
+  var SAFE_DATE_TIME_STRIP = /\b20\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일?|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*시\s*\d{1,2}\s*분/g;
+
+  var URL_LINK_PATTERN = /https?:\/\/|www\.|(?:^|[^@a-zA-Z0-9._+-])[a-zA-Z0-9-]{2,}\s*\.\s*(?:com|net|org|kr|co\.kr|go\.kr|or\.kr|me|io|gg|xyz|shop|store|site|link|page|app|dev|tv|cc|ly|to|gl|be|fm|ai|club|info|biz)\b|(?:bit\.ly|tinyurl|t\.me|open\.kakao|discord\.gg|naver\.me|forms\.gle|youtu\.be|linktr\.ee)/i;
+  var AD_SPAM_WORDS = [
+    '무료나눔', '무료증정', '수익보장', '고수익', '원금보장', '재택부업', '단기알바', '알바모집',
+    '투자리딩', '리딩방', '코인리딩', '주식리딩', '급등주', '토토', '바카라', '카지노', '사다리타기',
+    '슬롯머신', '꽁머니', '첫충', '매충', '먹튀', '성인용품', '대출상담', '작업대출', '소액결제',
+    '현금화', '분양문의', '홍보합니다', '광고합니다', '구매문의', '판매합니다', '할인코드', '추천인코드', '초대코드', '가입코드'
+  ];
+  var AD_SPAM_PATTERNS = buildKorPatterns(AD_SPAM_WORDS);
+
+  function normalizeInput(raw) {
+    var s = String(raw || '')
+      .replace(INVISIBLE_CHARS, '')
+      .replace(/[\uFF01-\uFF5E]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+      });
+    if (typeof s.normalize === 'function') {
+      s = s.normalize('NFC');
+    }
+    return s;
+  }
 
   function decomposeHangulToJamo(str) {
     var out = '';
@@ -136,14 +217,7 @@
   }
 
   function maskSafeWords(raw) {
-    var s = String(raw || '')
-      .replace(INVISIBLE_CHARS, '')
-      .replace(/[\uFF01-\uFF5E]/g, function (ch) {
-        return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
-      });
-    if (typeof s.normalize === 'function') {
-      s = s.normalize('NFC');
-    }
+    var s = normalizeInput(raw);
     for (var i = 0; i < SAFE_PATTERNS.length; i++) {
       SAFE_PATTERNS[i].lastIndex = 0;
       s = s.replace(SAFE_PATTERNS[i], '〇');
@@ -154,48 +228,122 @@
     return s;
   }
 
-  function hasProfanity(text) {
-    var raw = String(text || '');
-    if (!raw.trim()) return false;
-
-    var masked = maskSafeWords(raw);
-    var i;
-    for (i = 0; i < NUM_SLANG_PATTERNS.length; i++) {
-      if (NUM_SLANG_PATTERNS[i].test(masked)) return true;
-    }
-    if (ENG_BOUNDARY_PATTERN.test(masked)) return true;
-
-    for (i = 0; i < KOR_PATTERNS.length; i++) {
-      KOR_PATTERNS[i].lastIndex = 0;
-      if (KOR_PATTERNS[i].test(masked)) return true;
-    }
-    for (i = 0; i < ENG_PATTERNS.length; i++) {
-      ENG_PATTERNS[i].lastIndex = 0;
-      if (ENG_PATTERNS[i].test(masked)) return true;
-    }
-
-    if (JAMO_SPLIT_TRIGGER.test(masked)) {
-      var jamoStream = decomposeHangulToJamo(masked);
-      for (i = 0; i < JAMO_BAD_STEMS.length; i++) {
-        if (jamoStream.indexOf(JAMO_BAD_STEMS[i]) >= 0) return true;
-      }
+  function testPatternList(patterns, text) {
+    for (var i = 0; i < patterns.length; i++) {
+      patterns[i].lastIndex = 0;
+      if (patterns[i].test(text)) return true;
     }
     return false;
   }
 
-  function filterChatText(text) {
-    var out = String(text || '');
-    var flagged = hasProfanity(out);
-    return { text: flagged ? '' : out, flagged: flagged };
+  function detectTextViolationCategory(text) {
+    var raw = String(text || '');
+    if (!raw.trim()) return null;
+
+    var masked = maskSafeWords(raw);
+    var i;
+
+    if (ENG_BOUNDARY_SEXUAL.test(masked) || testPatternList(KOR_SEXUAL_PATTERNS, masked) || testPatternList(ENG_SEXUAL_PATTERNS, masked)) {
+      return 'sexual';
+    }
+    if (testPatternList(KOR_HARASSMENT_PATTERNS, masked)) {
+      return 'harassment';
+    }
+    for (i = 0; i < NUM_SLANG_PATTERNS.length; i++) {
+      if (NUM_SLANG_PATTERNS[i].test(masked)) return 'profanity';
+    }
+    if (ENG_BOUNDARY_PROFANITY.test(masked) || testPatternList(KOR_PROFANITY_PATTERNS, masked) || testPatternList(ENG_PROFANITY_PATTERNS, masked)) {
+      return 'profanity';
+    }
+    if (JAMO_SPLIT_TRIGGER.test(masked)) {
+      var jamoStream = decomposeHangulToJamo(masked);
+      for (i = 0; i < JAMO_SEXUAL_STEMS.length; i++) {
+        if (jamoStream.indexOf(JAMO_SEXUAL_STEMS[i]) >= 0) return 'sexual';
+      }
+      for (i = 0; i < JAMO_PROFANITY_STEMS.length; i++) {
+        if (jamoStream.indexOf(JAMO_PROFANITY_STEMS[i]) >= 0) return 'profanity';
+      }
+    }
+    return null;
+  }
+
+  function hasProfanity(text) {
+    return Boolean(detectTextViolationCategory(text));
+  }
+
+  function hasContactOrSnsInfo(text) {
+    var norm = normalizeInput(text);
+    if (!norm.trim()) return false;
+    if (EMAIL_PATTERN.test(norm) || HANDLE_PATTERN.test(norm)) return true;
+    if (CONTACT_ENG_PATTERN.test(norm) || testPatternList(CONTACT_KOR_PATTERNS, norm)) return true;
+    if (KOR_PHONE_PHONETIC.test(norm)) return true;
+    var dateStripped = norm.replace(SAFE_DATE_TIME_STRIP, ' ');
+    if (PHONE_PATTERN.test(dateStripped) || LONG_DIGIT_SEQ_PATTERN.test(dateStripped)) return true;
+    return false;
+  }
+
+  function hasAdOrExternalLink(text) {
+    var norm = normalizeInput(text);
+    if (!norm.trim()) return false;
+    if (URL_LINK_PATTERN.test(norm)) return true;
+    if (testPatternList(AD_SPAM_PATTERNS, norm)) return true;
+    return false;
+  }
+
+  function hasRepetitiveSpam(text) {
+    var norm = normalizeInput(text).replace(/\s+/g, ' ').trim();
+    if (!norm) return false;
+    var compact = norm.replace(/\s+/g, '');
+    if (/(.)\1{5,}/u.test(compact)) return true;
+    if (/(.{2,5})\1{3,}/u.test(compact)) return true;
+    if (/[ㄱ-ㅎㅏ-ㅣ]{6,}/.test(compact)) return true;
+    var chars = Array.from(compact);
+    if (chars.length >= 4) {
+      var jamoCount = chars.filter(function (c) { return /[ㄱ-ㅎㅏ-ㅣ]/.test(c); }).length;
+      if (jamoCount / chars.length >= 0.75) return true;
+    }
+    return false;
+  }
+
+  function validateShellLetter(text) {
+    var cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
+    if (!cleaned) {
+      return { ok: false, code: 'empty', reason: '가리비에 남길 짧은 마음을 적어 주세요.' };
+    }
+    if (hasAdOrExternalLink(cleaned)) {
+      return { ok: false, code: 'ad_link', reason: '광고·외부 링크는 조개편지에 쓸 수 없어요.' };
+    }
+    if (hasContactOrSnsInfo(cleaned)) {
+      return { ok: false, code: 'contact', reason: '전화번호·SNS 계정·연락처는 쓸 수 없어요.' };
+    }
+    var cat = detectTextViolationCategory(cleaned);
+    if (cat === 'sexual') {
+      return { ok: false, code: 'sexual', reason: '음담패설·성적 표현은 조개편지에 쓸 수 없어요.' };
+    }
+    if (cat === 'harassment') {
+      return { ok: false, code: 'harassment', reason: '성희롱·혐오·괴롭힘 표현은 쓸 수 없어요.' };
+    }
+    if (cat) {
+      return { ok: false, code: 'profanity', reason: '욕설·비속어·약어는 조개편지에 쓸 수 없어요.' };
+    }
+    if (hasRepetitiveSpam(cleaned)) {
+      return { ok: false, code: 'spam', reason: '반복 도배 표현은 조개편지에 쓸 수 없어요.' };
+    }
+    return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, 60).join('') };
   }
 
   G.ChatFilter = {
     hasProfanity: hasProfanity,
-    filter: filterChatText,
+    validateShellLetter: validateShellLetter,
+    isAllowedSpeech: function (text) {
+      return ALLOWED_SPEECH_SET.has(String(text || '').trim());
+    },
     cleanName: function (name) {
-      var s = String(name || '').replace(INVISIBLE_CHARS, '').trim();
+      var s = normalizeInput(name).trim();
       var sliced = Array.from(s).slice(0, 16).join('');
-      if (!sliced || hasProfanity(sliced)) return '윤슬다이버';
+      if (!sliced || hasProfanity(sliced) || hasContactOrSnsInfo(sliced) || hasAdOrExternalLink(sliced)) {
+        return '윤슬다이버';
+      }
       return sliced;
     }
   };
@@ -222,6 +370,9 @@
     this.handlers = handlers || {};
     var rt = G.REALTIME_CONFIG || {};
     this.wsBaseUrl = String(rt.wsUrl || '').trim();
+    this.httpBaseUrl = this.wsBaseUrl
+      ? this.wsBaseUrl.replace(/^ws(s?):\/\//i, 'http$1://').replace(/\/ws(?:\?.*)?$/i, '')
+      : '';
     this.room = String(rt.defaultRoom || 'island-1');
 
     this.ws = null;
@@ -238,7 +389,6 @@
     this.reconnectTimer = null;
     this.pingTimer = null;
 
-    // 내 최신 상태 (연결/재연결 시 자동 복구 전송용)
     this.selfState = {
       active: false,
       name: '윤슬다이버',
@@ -250,16 +400,18 @@
       }
     };
 
-    // 위치 전송 스로틀링 상태
     this._poseSendAcc = 0;
     this._idleKeepAcc = 0;
     this._lastSentPose = null;
     this._lastSentSpace = null;
 
-    // 클라이언트 도배 방지 상태
     this._chatTimes = [];
     this._lastChatAt = 0;
     this._lastChatText = '';
+
+    this._shellLetterTimes = [];
+    this._lastShellLetterAt = 0;
+    this._lastShellLetterText = '';
 
     var self = this;
     window.addEventListener('pagehide', function () {
@@ -391,14 +543,11 @@
         self._emitStatus('disconnected');
         return;
       }
-      // 방 정원 초과로 닫힌 경우 즉시 다음 방으로 이동
       if (ev && ev.code === 4001) return;
       self._scheduleReconnect();
     };
 
-    socket.onerror = function () {
-      // onclose 에서 재연결 처리
-    };
+    socket.onerror = function () {};
   };
 
   MulseomOnlineClient.prototype._startPingLoop = function () {
@@ -557,9 +706,11 @@
         }
         break;
       }
-      case 'shell_read': {
-        if (msg.id && typeof this.handlers.onShellRead === 'function') {
-          this.handlers.onShellRead(msg.id);
+      case 'shell_hide': {
+        if (msg.id && typeof this.handlers.onShellHide === 'function') {
+          this.handlers.onShellHide(msg.id);
+        } else if (msg.id && typeof this.handlers.onShellPickup === 'function') {
+          this.handlers.onShellPickup(msg.id);
         }
         break;
       }
@@ -617,7 +768,6 @@
     this._poseSendAcc += dt;
     this._idleKeepAcc += dt;
 
-    // 공간 이동은 즉시 전송, 일반 이동은 최소 200ms(초당 5회) 간격
     if (!spaceChanged && this._poseSendAcc < 0.20) return;
 
     var prev = this._lastSentPose;
@@ -640,7 +790,6 @@
         pose.st !== prev.st;
     }
 
-    // 정지 중일 때는 패킷을 보내지 않음 (단, 새로 들어온 이용자와 오차 방지를 위해 5초에 1번만 가볍게 동기화)
     if (!changed && this._idleKeepAcc < 5.0) return;
 
     this._poseSendAcc = 0;
@@ -676,17 +825,12 @@
       return now - ts < 10000;
     });
 
-    var cleaned = String(rawText || '')
-      .replace(/[\u0000-\u001F\u007F]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    var sliced = Array.from(cleaned).slice(0, 40).join('');
-
-    if (!isEmote && sliced && hasProfanity(sliced)) {
+    var cleaned = String(rawText || '').trim();
+    if (cleaned && !ALLOWED_SPEECH_SET.has(cleaned)) {
       return {
         ok: false,
         blocked: true,
-        reason: '욕설·비속어·약어는 채팅에 입력할 수 없어요 🫧'
+        reason: '말하기 메뉴의 인사말만 선택할 수 있어요.'
       };
     }
 
@@ -694,28 +838,26 @@
     var tooMany = this._chatTimes.length >= 5;
     var duplicateSpam =
       !isEmote &&
-      sliced.length > 0 &&
-      sliced === this._lastChatText &&
-      now - this._lastChatAt < 3000;
+      cleaned.length > 0 &&
+      cleaned === this._lastChatText &&
+      now - this._lastChatAt < 2500;
 
     if (tooFast || tooMany || duplicateSpam) {
       return {
         ok: false,
         blocked: false,
-        reason: duplicateSpam
-          ? '같은 말은 잠시 뒤에 다시 보낼 수 있어요 🫧'
-          : '조금만 천천히 이야기해 주세요 🫧'
+        reason: '조금만 천천히 말해 주세요.'
       };
     }
 
     this._chatTimes.push(now);
     this._lastChatAt = now;
-    if (!isEmote) this._lastChatText = sliced;
+    if (cleaned) this._lastChatText = cleaned;
 
     if (this.isConnected()) {
       this._sendRaw({
         t: 'chat',
-        text: sliced,
+        text: cleaned,
         emote: emote || 'wave',
         isEmote: Boolean(isEmote)
       });
@@ -723,9 +865,46 @@
 
     return {
       ok: true,
-      text: sliced,
+      text: cleaned,
       flagged: false
     };
+  };
+
+  MulseomOnlineClient.prototype.checkShellLetterRateLimit = function (cleanText) {
+    var now = Date.now();
+    this._shellLetterTimes = this._shellLetterTimes.filter(function (ts) {
+      return now - ts < SHELL_LETTER_WINDOW_MS;
+    });
+    if (cleanText && cleanText === this._lastShellLetterText) {
+      return {
+        ok: false,
+        reason: '같은 내용의 조개편지는 반복해서 남길 수 없어요.'
+      };
+    }
+    if (now - this._lastShellLetterAt < SHELL_LETTER_COOLDOWN_MS) {
+      var remain = Math.max(1, Math.ceil((SHELL_LETTER_COOLDOWN_MS - (now - this._lastShellLetterAt)) / 1000));
+      return {
+        ok: false,
+        reason: '조개편지는 ' + remain + '초 뒤에 다시 남길 수 있어요.'
+      };
+    }
+    if (this._shellLetterTimes.length >= SHELL_LETTER_MAX_PER_WINDOW) {
+      return {
+        ok: false,
+        reason: '조개편지를 너무 자주 남겼어요. 잠시 후 다시 이용해 주세요.'
+      };
+    }
+    return { ok: true };
+  };
+
+  MulseomOnlineClient.prototype.recordShellLetterSent = function (cleanText) {
+    var now = Date.now();
+    this._shellLetterTimes = this._shellLetterTimes.filter(function (ts) {
+      return now - ts < SHELL_LETTER_WINDOW_MS;
+    });
+    this._shellLetterTimes.push(now);
+    this._lastShellLetterAt = now;
+    this._lastShellLetterText = cleanText || '';
   };
 
   MulseomOnlineClient.prototype.sendFriendRequest = function (toId, toName) {
@@ -749,8 +928,12 @@
 
   MulseomOnlineClient.prototype.sendShellDrop = function (item) {
     if (!this.isConnected() || !item) return false;
-    var msgStr = item.message ? String(item.message).slice(0, 80) : '';
-    if (msgStr && hasProfanity(msgStr)) return false;
+    var msgStr = item.message ? String(item.message).slice(0, 60) : '';
+    if (msgStr) {
+      var v = validateShellLetter(msgStr);
+      if (!v.ok) return false;
+      msgStr = v.text;
+    }
     return this._sendRaw({
       t: 'shell_drop',
       id: item.id || '',
@@ -770,11 +953,38 @@
     });
   };
 
-  MulseomOnlineClient.prototype.sendShellRead = function (shellId) {
+  MulseomOnlineClient.prototype.sendShellReport = function (shellId, reason) {
     if (!this.isConnected() || !shellId) return false;
     return this._sendRaw({
-      t: 'shell_read',
-      id: String(shellId)
+      t: 'shell_report',
+      id: String(shellId),
+      reason: String(reason || 'profanity')
+    });
+  };
+
+  MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId) {
+    if (!this.httpBaseUrl) {
+      return Promise.reject(new Error('실시간 서버 주소가 설정되지 않았어요.'));
+    }
+    var url = this.httpBaseUrl + '/admin/shells';
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + String(password || '').trim()
+      },
+      body: JSON.stringify({
+        room: this.room || 'island-1',
+        action: action || 'list',
+        id: shellId || ''
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || '요청을 처리하지 못했어요.');
+        }
+        return data;
+      });
     });
   };
 
