@@ -152,10 +152,20 @@ function safeTimingEqual(a, b) {
   return diff === 0;
 }
 
+const CHANNEL_DEFS = [
+  { id: 'island-1', num: 1, name: '채널 1 · 윤슬 해변', desc: '윤슬이 반짝이는 따스한 기본 해변' },
+  { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', desc: '형형색색 산호와 물고기가 모이는 여울' },
+  { id: 'island-3', num: 3, name: '채널 3 · 달빛 파도', desc: '잔잔한 파도 소리와 함께 쉬는 바다' },
+  { id: 'island-4', num: 4, name: '채널 4 · 별모래 만', desc: '별모래와 무지개 자개가 빛나는 해변' },
+  { id: 'island-5', num: 5, name: '채널 5 · 고요한 심해', desc: '조용히 혼자만의 물멍을 즐기는 바다' }
+];
+
+let _channelSnapshotCache = { at: 0, payload: null };
+
 function nextRoomName(room) {
   const m = /^([a-z0-9_-]+?)-(\d+)$/i.exec(room || 'island-1');
   if (!m) return 'island-2';
-  const nextNum = Math.min(20, parseInt(m[2], 10) + 1);
+  const nextNum = Math.min(CHANNEL_DEFS.length, parseInt(m[2], 10) + 1);
   return `${m[1]}-${nextNum}`;
 }
 
@@ -413,6 +423,12 @@ export class MulseomRoom extends DurableObject {
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
       const joined = this._getJoinedSessions().length;
+      if (url.pathname === '/internal/count') {
+        const memToday = this._todayStats && typeof this._todayStats.count === 'number'
+          ? Math.max(this._todayStats.count, joined)
+          : joined;
+        return Response.json({ ok: true, onlineCount: joined, todayCount: memToday });
+      }
       const todayCount = await this._getTodayCount(joined);
       return Response.json({ ok: true, onlineCount: joined, todayCount });
     }
@@ -1040,10 +1056,68 @@ export default {
       return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
     }
 
+    // 채널 목록 및 각 채널 실시간 접속자 수 조회 (무료 한도 절약을 위해 10초 메모리 캐시 + 스토리지 무읽기 경량 조회)
+    if (url.pathname === '/channels' && request.method === 'GET') {
+      if (!isOriginAllowed(origin, env)) {
+        return Response.json(
+          { ok: false, error: '허용되지 않은 도메인 요청이에요.' },
+          { status: 403, headers: corsHeaders(origin, env) }
+        );
+      }
+      const now = Date.now();
+      const forceRefresh = url.searchParams.get('refresh') === '1';
+      const cacheTtl = forceRefresh ? 3000 : 10000;
+      if (_channelSnapshotCache.payload && now - _channelSnapshotCache.at < cacheTtl) {
+        return Response.json(_channelSnapshotCache.payload, {
+          headers: corsHeaders(origin, env)
+        });
+      }
+      const maxPlayers = Math.max(2, parseInt(env.MAX_PLAYERS || '50', 10) || 50);
+      const channels = await Promise.all(
+        CHANNEL_DEFS.map(async ch => {
+          try {
+            const id = env.ROOMS.idFromName(ch.id);
+            const stub = env.ROOMS.get(id);
+            const res = await stub.fetch('https://internal/internal/count');
+            const data = await res.json();
+            return {
+              id: ch.id,
+              num: ch.num,
+              name: ch.name,
+              desc: ch.desc,
+              onlineCount: Math.max(0, Number(data && data.onlineCount) || 0),
+              maxPlayers
+            };
+          } catch (e) {
+            return {
+              id: ch.id,
+              num: ch.num,
+              name: ch.name,
+              desc: ch.desc,
+              onlineCount: 0,
+              maxPlayers
+            };
+          }
+        })
+      );
+      const totalOnline = channels.reduce((sum, c) => sum + (c.onlineCount || 0), 0);
+      const payload = {
+        ok: true,
+        maxPlayers,
+        totalOnline,
+        channels
+      };
+      _channelSnapshotCache = { at: now, payload };
+      return Response.json(payload, {
+        headers: corsHeaders(origin, env)
+      });
+    }
+
     if (url.pathname === '/ws' || url.pathname === '/room') {
       if (!isOriginAllowed(origin, env)) {
         return new Response('Forbidden origin', { status: 403 });
       }
+      _channelSnapshotCache.at = 0;
       const rawRoom = (url.searchParams.get('room') || 'island-1')
         .replace(/[^a-zA-Z0-9_-]/g, '')
         .slice(0, 32) || 'island-1';

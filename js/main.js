@@ -3232,16 +3232,27 @@ class OceanMetaverseApp {
   }
 
   _setupAccountAndPresenceUI() {
-    // 1. 왼쪽 상단 실시간 접속 다이버 수 & 오늘 누적 방문자 수 표시 (NPC 수 미표시 · 방문자 localStorage 기록 없음)
+    // 1. 왼쪽 상단 실시간 접속 다이버 수 & 현재 채널 표시 (클릭 시 바다 채널 선택 모달 오픈)
     const onlineEl = document.getElementById('online-count-text');
     const todayEl = document.getElementById('today-count-text');
     const friendsTodayPill = document.getElementById('friends-today-pill');
     const presenceBtn = document.getElementById('presence-btn');
+    const curChannelBadge = document.getElementById('current-channel-badge');
+    const channelModal = document.getElementById('channel-modal');
+    const closeChannelBtn = document.getElementById('close-channel-modal-btn');
+    const refreshChannelBtn = document.getElementById('refresh-channel-list-btn');
 
     if (!Number.isFinite(this.todayVisitorCount) || this.todayVisitorCount < 1) {
       this.todayVisitorCount = 1;
     }
     const renderPresence = () => {
+      const chInfo = (this.online && typeof this.online.getCurrentChannelInfo === 'function')
+        ? this.online.getCurrentChannelInfo()
+        : { num: 1, shortLabel: '채널 1', name: '채널 1 · 윤슬 해변' };
+      if (curChannelBadge) {
+        curChannelBadge.textContent = chInfo.shortLabel || `채널 ${chInfo.num || 1}`;
+      }
+
       const isOnlineConfigured = Boolean(
         mulseomFeatureOn('realtimePresence') &&
         window.Game.REALTIME_CONFIG &&
@@ -3250,8 +3261,8 @@ class OceanMetaverseApp {
 
       if (!isOnlineConfigured) {
         if (presenceBtn) {
-          presenceBtn.setAttribute('aria-label', '실시간 접속 1명 · 오늘 방문자(누적) 1명');
-          presenceBtn.setAttribute('title', '실시간 접속 1명 · 오늘 방문자(누적) 1명');
+          presenceBtn.setAttribute('aria-label', `${chInfo.shortLabel} · 실시간 접속 1명 · 오늘 방문자 1명 (클릭하여 채널 선택)`);
+          presenceBtn.setAttribute('title', `${chInfo.name} · 클릭하여 바다 채널 선택`);
         }
         if (onlineEl) onlineEl.textContent = '실시간 1명';
         if (todayEl) todayEl.textContent = '오늘 1명';
@@ -3264,7 +3275,7 @@ class OceanMetaverseApp {
         const todayTotal = Math.max(livePlayers, Number(this.todayVisitorCount) || livePlayers);
         const liveStr = livePlayers.toLocaleString('ko-KR');
         const todayStr = todayTotal.toLocaleString('ko-KR');
-        const summaryLabel = `실시간 접속 ${liveStr}명 · 오늘 방문자(누적) ${todayStr}명`;
+        const summaryLabel = `${chInfo.name} · 실시간 ${liveStr}명 · 오늘 방문자 ${todayStr}명 (클릭하여 채널 변경)`;
         if (presenceBtn) {
           presenceBtn.setAttribute('aria-label', summaryLabel);
           presenceBtn.setAttribute('title', summaryLabel);
@@ -3278,16 +3289,46 @@ class OceanMetaverseApp {
           ? `오늘 ${Number(this.todayVisitorCount).toLocaleString('ko-KR')}명`
           : '오늘 -명';
         if (presenceBtn) {
-          presenceBtn.setAttribute('aria-label', '실시간 바다 서버에 연결하는 중이에요');
-          presenceBtn.setAttribute('title', '실시간 바다 서버에 연결하는 중이에요');
+          presenceBtn.setAttribute('aria-label', '실시간 바다 서버에 연결하는 중이에요 (클릭하여 채널 선택)');
+          presenceBtn.setAttribute('title', '실시간 바다 서버에 연결하는 중이에요 (클릭하여 채널 선택)');
         }
         if (onlineEl) onlineEl.textContent = '바다 연결 중…';
         if (todayEl) todayEl.textContent = todayLabel;
         if (friendsTodayPill) friendsTodayPill.textContent = todayLabel;
       }
+
+      if (channelModal && !channelModal.classList.contains('hidden')) {
+        this._renderChannelModalList(this._lastChannelsPayload);
+      }
     };
     this._renderLivePresenceCounts = renderPresence;
     renderPresence();
+
+    if (presenceBtn) {
+      presenceBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.openChannelModal(false);
+      });
+    }
+    if (closeChannelBtn) {
+      closeChannelBtn.addEventListener('click', () => {
+        this.closeChannelModal();
+      });
+    }
+    if (refreshChannelBtn) {
+      refreshChannelBtn.addEventListener('click', () => {
+        if (this.sound) {
+          this.sound.ensureReady();
+          this.sound.playPop();
+        }
+        this.openChannelModal(true);
+      });
+    }
+    if (channelModal) {
+      channelModal.addEventListener('click', e => {
+        if (e.target === channelModal) this.closeChannelModal();
+      });
+    }
 
     // 2. 좌측 상단 접속자 배지는 순수 인원 표시 전용으로 유지하고, 친구 명수·리스트는 ‘내 계정’ 모달 내부 별도 메뉴 탭으로 통합!
     const friendsModal = document.getElementById('friends-modal');
@@ -3400,6 +3441,158 @@ class OceanMetaverseApp {
 
     this._refreshAccountUI();
     this.switchAccountModalTab('profile', false);
+  }
+
+  openChannelModal(forceRefresh = false) {
+    const modal = document.getElementById('channel-modal');
+    if (!modal) return;
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    modal.classList.remove('hidden');
+    this._renderChannelModalList(this._lastChannelsPayload || null);
+    if (this.online && typeof this.online.fetchChannels === 'function') {
+      this.online.fetchChannels(Boolean(forceRefresh)).then(data => {
+        this._lastChannelsPayload = data;
+        if (!modal.classList.contains('hidden')) {
+          this._renderChannelModalList(data);
+        }
+      });
+    }
+  }
+
+  closeChannelModal() {
+    const modal = document.getElementById('channel-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    if (this.sound) this.sound.playPop();
+  }
+
+  _renderChannelModalList(data) {
+    const container = document.getElementById('channel-list-container');
+    const subEl = document.getElementById('channel-modal-sub');
+    if (!container) return;
+
+    const curRoom = (this.online && this.online.room) || 'island-1';
+    const curOnline = this.onlineStatus === 'connected' ? Math.max(1, Number(this.liveOnlineCount) || 1) : 1;
+    const rawList = (data && Array.isArray(data.channels) && data.channels.length > 0)
+      ? data.channels
+      : (window.Game.CHANNEL_LIST || [
+          { id: 'island-1', num: 1, name: '채널 1 · 윤슬 해변', shortLabel: '채널 1', desc: '윤슬이 반짝이는 따스한 기본 해변' },
+          { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', shortLabel: '채널 2', desc: '형형색색 산호와 물고기가 모이는 여울' },
+          { id: 'island-3', num: 3, name: '채널 3 · 달빛 파도', shortLabel: '채널 3', desc: '잔잔한 파도 소리와 함께 쉬는 바다' },
+          { id: 'island-4', num: 4, name: '채널 4 · 별모래 만', shortLabel: '채널 4', desc: '별모래와 무지개 자개가 빛나는 해변' },
+          { id: 'island-5', num: 5, name: '채널 5 · 고요한 심해', shortLabel: '채널 5', desc: '조용히 혼자만의 물멍을 즐기는 바다' }
+        ]);
+
+    let totalPlayers = 0;
+    const items = rawList.map(ch => {
+      const isCur = ch.id === curRoom;
+      const maxP = Number(ch.maxPlayers) || 50;
+      const cnt = isCur ? Math.max(curOnline, Number(ch.onlineCount) || 0) : Math.max(0, Number(ch.onlineCount) || 0);
+      totalPlayers += cnt;
+      return {
+        id: ch.id,
+        num: ch.num || 1,
+        name: ch.name || `채널 ${ch.num || 1}`,
+        desc: ch.desc || '바다 채널',
+        isCur,
+        cnt,
+        maxP
+      };
+    });
+
+    if (subEl) {
+      const curMeta = items.find(it => it.isCur) || items[0];
+      subEl.textContent = `현재 ${curMeta ? curMeta.name : '채널 1'} 접속 중 · 전체 바다 ${totalPlayers}명`;
+    }
+
+    container.innerHTML = '';
+    items.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'channel-row-btn' + (item.isCur ? ' is-current' : '');
+
+      let statusLabel = '한적';
+      let badgeCls = 'channel-count-badge';
+      if (item.cnt >= item.maxP) {
+        statusLabel = '만원';
+        badgeCls += ' full';
+      } else if (item.cnt >= 35) {
+        statusLabel = '혼잡';
+        badgeCls += ' busy';
+      } else if (item.cnt >= 10) {
+        statusLabel = '보통';
+      } else if (item.cnt >= 1) {
+        statusLabel = '원활';
+      }
+
+      const left = document.createElement('div');
+      left.className = 'channel-row-left';
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'channel-row-title-wrap';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'channel-row-name title-font';
+      nameSpan.textContent = item.name;
+      titleWrap.appendChild(nameSpan);
+      if (item.isCur) {
+        const curPill = document.createElement('span');
+        curPill.className = 'channel-current-pill title-font';
+        curPill.textContent = '접속 중';
+        titleWrap.appendChild(curPill);
+      }
+      const descSpan = document.createElement('span');
+      descSpan.className = 'channel-row-desc';
+      descSpan.textContent = item.desc;
+      left.appendChild(titleWrap);
+      left.appendChild(descSpan);
+
+      const right = document.createElement('div');
+      right.className = 'channel-row-right';
+      const countBadge = document.createElement('span');
+      countBadge.className = `${badgeCls} title-font`;
+      countBadge.textContent = `${item.cnt}명`;
+      const subStat = document.createElement('span');
+      subStat.className = 'channel-status-sub';
+      subStat.textContent = `${statusLabel} (${item.cnt}/${item.maxP}명)`;
+      right.appendChild(countBadge);
+      right.appendChild(subStat);
+
+      btn.appendChild(left);
+      btn.appendChild(right);
+
+      btn.addEventListener('click', () => {
+        this.switchChannel(item.id, item.name);
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  switchChannel(channelId, channelName = '') {
+    if (!this.online || typeof this.online.switchRoom !== 'function') {
+      this.closeChannelModal();
+      return;
+    }
+    if (this.online.room === channelId) {
+      this.closeChannelModal();
+      this.showToast('🌊', `이미 ${channelName || '해당 채널'}에 접속 중이에요`, '');
+      return;
+    }
+    // 이전 채널의 원격 조개편지 정리 (새 채널 입장 시 해당 채널의 조개편지 수신)
+    if (this.world && Array.isArray(this.world.droppedShells)) {
+      const remoteShells = this.world.droppedShells.filter(s => s && s.isRemote && !s.isSeedVisitor);
+      remoteShells.forEach(s => this.world.pickupShellItem(s));
+    }
+    const switched = this.online.switchRoom(channelId);
+    this.closeChannelModal();
+    if (switched) {
+      if (typeof this._renderLivePresenceCounts === 'function') {
+        this._renderLivePresenceCounts();
+      }
+      const label = channelName || (this.online.getCurrentChannelInfo && this.online.getCurrentChannelInfo().name) || channelId;
+      this.showToast('🌊', `${label}(으)로 이동했어요`, '');
+    }
   }
 
   openAccountModal(tab = 'profile', playSound = true) {
@@ -4918,6 +5111,82 @@ class OceanMetaverseApp {
     this._syncObservePanelUI();
   }
 
+  // 바다유리 · 무지개 자개 · 별모래 · 황금 보석모둠상자 · 대왕 진주조개 클릭 시 해당 위치(수심 포함)로 다가가서 보물을 얻도록 유도
+  _startApproachTreasure(targetInfo) {
+    if (!targetInfo || !this.playerPos || !this.world || this.activeSpace !== 'public') return;
+    if (this.isPlayerResting || this.isLyingOnTowel) return;
+    const THREE = window.THREE;
+
+    this.approachingCreature = null;
+    this.followingCreature = null;
+    this._pendingFollowAction = null;
+    this.approachingTreasure = targetInfo;
+
+    const pos = targetInfo.type === 'node'
+      ? targetInfo.node.group.position
+      : targetInfo.prop.group.position;
+
+    this.targetWalkPoint = new THREE.Vector3(pos.x, pos.y, pos.z);
+
+    if (pos.y < -0.75) {
+      const gY = this.world.getGroundHeight(pos.x, pos.z);
+      const targetDepth = Math.max(gY + 0.65, Math.min(-0.65, pos.y + 0.35));
+      this._manualDepthHoldUntil = performance.now() * 0.001 + 6.0;
+      this.swimDepthOffset = targetDepth;
+      if (this.waterState === 'surface') {
+        this._setWaterState('underwater');
+      }
+    }
+
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    if (this.clickMarker) {
+      this.clickMarker.position.set(pos.x, pos.y + 0.12, pos.z);
+      this.clickMarker.visible = true;
+      this.clickMarkerLife = 1.25;
+    }
+  }
+
+  _triggerInteractivePropReward(prop) {
+    if (!prop || !prop.group) return;
+    prop.openTimer = 4.2;
+    if (this.player) this.player.triggerHappy(2.2);
+
+    if (prop.type === 'chest') {
+      if ((prop.rewardCooldown || 0) <= 0) {
+        prop.rewardCooldown = 45.0;
+        const lockedItem = TREASURE_CRAFT_ITEMS.find(it => !this.unlockedCraftIds.includes(it.id));
+        const gemAmt = lockedItem ? 5 : 8;
+        if (lockedItem) {
+          this.unlockedCraftIds.push(lockedItem.id);
+          this._refreshWardrobeLocks();
+        }
+        // 상단 텍스트 토스트 없이 효과음 + 왼쪽 보물 카운터 숫자 튀는 효과로 3종 보석 지급
+        this.addTreasure('seaglass', gemAmt, true);
+        this.addTreasure('pearl', gemAmt, true);
+        this.addTreasure('starsand', gemAmt, false);
+
+        this.sound.playBubbleRing(prop.group.position);
+        this.creaturesMgr.spawnBubbleRing(prop.group.position, true);
+        this.creaturesMgr.spawnHeartBubbles(prop.group.position, 16, true);
+      } else {
+        this.sound.playFishTouch(prop.group.position);
+        this.creaturesMgr.spawnHeartBubbles(prop.group.position, 8, true);
+      }
+      return;
+    }
+
+    this.creaturesMgr.spawnHeartBubbles(prop.group.position, 10, true);
+    if (this.propRewardCooldown <= 0) {
+      this.propRewardCooldown = 8.0;
+      this.addTreasure('pearl', 2, false);
+    } else {
+      this.sound.playFishTouch(prop.group.position);
+    }
+  }
+
   _getBehaviorLabelText(creature) {
     if (!creature) return '';
     if (this.swimTogetherSession && this.swimTogetherSession.creature === creature) {
@@ -6006,69 +6275,50 @@ class OceanMetaverseApp {
         }
 
         // 물고기를 클릭하면 내가 물고기를 따라 헤엄쳐 나란히 이동!
+        this.approachingTreasure = null;
         this._startApproachCreature(creature, null);
         return;
       }
 
-      // 1-B) 바다유리·자개·별모래는 멀리서 터치해도 줍지 않음 (캐릭터가 가까이 다가가야만 자동 획득)
-
-      // 2) 황금 보석상자 발견 대박 보상 & 대왕 진주조개 터치 보상!
-      const propGroups = this.world.interactiveProps.map(p => p.group);
-      const propHits = this.raycaster.intersectObjects(propGroups, true);
-      if (propHits.length > 0 && propHits[0].distance <= solidSandDist + 0.5) {
-        const prop = propHits[0].object.userData.interactiveProp;
-        if (prop) {
-          prop.openTimer = 4.2;
-          this.player.triggerHappy(2.2);
-
-          if (prop.type === 'chest') {
-            if ((prop.rewardCooldown || 0) <= 0) {
-              prop.rewardCooldown = 45.0;
-              const lockedItem = TREASURE_CRAFT_ITEMS.find(it => !this.unlockedCraftIds.includes(it.id));
-              const gemAmt = lockedItem ? 5 : 8;
-              this.treasures.seaglass = (this.treasures.seaglass || 0) + gemAmt;
-              this.treasures.pearl = (this.treasures.pearl || 0) + gemAmt;
-              this.treasures.starsand = (this.treasures.starsand || 0) + gemAmt;
-
-              let rewardDesc = `💎영롱 바다유리 +${gemAmt} · 🦪무지개자개 +${gemAmt} · ⭐별모래 +${gemAmt}개 대박 획득!`;
-              if (lockedItem) {
-                this.unlockedCraftIds.push(lockedItem.id);
-                this._refreshWardrobeLocks();
-                rewardDesc = `🎁 한정 코디 ‘${lockedItem.label}’ 즉시 해금 + 영롱 바다유리 등 보물 3종 각 +${gemAmt}개 획득!`;
-              }
-              this._saveUserProfile();
-              this._refreshSanctuaryButtonLabel();
-              this._syncObservePanelUI();
-              const sanctModal = document.getElementById('sanctuary-modal');
-              if (sanctModal && !sanctModal.classList.contains('hidden')) {
-                this._renderSanctuaryModal();
-              }
-              this.sound.playTreasureChime(prop.group.position);
-              this.sound.playBubbleRing(prop.group.position);
-              this.creaturesMgr.spawnBubbleRing(prop.group.position, true);
-              this.creaturesMgr.spawnHeartBubbles(prop.group.position, 16, true);
-              this.showSpeechBubble(this.playerLabel, '우와! 황금 보석상자에서 영롱 바다유리 보따리 발견! 👑💎', 4.0);
-              this.showToast('👑', '황금 보석상자 보상을 주웠어요!', rewardDesc);
-            } else {
-              const waitSec = Math.max(1, Math.ceil(prop.rewardCooldown));
-              this.sound.playFishTouch(prop.group.position);
-              this.creaturesMgr.spawnHeartBubbles(prop.group.position, 8, true);
-              this.showToast('👑', '보석상자가 새 보물을 모으고 있어요', `약 ${waitSec}초 뒤에 다시 열면 영롱 바다유리 보따리가 차올라요!`);
-            }
-            return;
+      // 1-B) 바다유리 · 무지개 자개 · 별모래 클릭 시 물고기처럼 해당 보물이 있는 곳으로 헤엄쳐/걸어가서 획득!
+      const clickedTreasure = (this.world && typeof this.world.findTreasureNode === 'function')
+        ? this.world.findTreasureNode(this.raycaster, Math.min(58, solidSandDist + 0.6))
+        : null;
+      if (clickedTreasure && !(solidSandDist < Infinity && clickedTreasure.y < -0.35)) {
+        this.closeDiverCardPopover();
+        const hDist = Math.hypot(clickedTreasure.x - this.playerPos.x, clickedTreasure.z - this.playerPos.z);
+        const vDist = Math.abs((clickedTreasure.y + 0.2) - this.playerPos.y);
+        if (hDist <= 2.85 && vDist <= 3.35) {
+          const picked = this.world.collectTreasureNode(clickedTreasure);
+          if (picked) {
+            this.approachingTreasure = null;
+            this.targetWalkPoint = null;
+            this.addTreasure(picked.kind, 1, false);
+            this.creaturesMgr.spawnHeartBubbles(picked.position, 6, true);
           }
-
-          this.creaturesMgr.spawnHeartBubbles(prop.group.position, 10, true);
-          if (this.propRewardCooldown <= 0) {
-            this.propRewardCooldown = 8.0;
-            this.addTreasure('pearl', 2, false);
-            this.showToast(prop.icon, `${prop.title} (🦪 무지개 자개 +2)`, prop.desc);
-          } else {
-            this.sound.playFishTouch(prop.group.position);
-            this.showToast(prop.icon, prop.title, prop.desc);
-          }
-          return;
+        } else {
+          this._startApproachTreasure({ type: 'node', node: clickedTreasure });
         }
+        return;
+      }
+
+      // 2) 황금 보석모둠상자 & 대왕 진주조개 클릭 시 상자가 있는 곳으로 다가가서 보석 획득!
+      const clickedProp = (this.world && typeof this.world.findInteractiveProp === 'function')
+        ? this.world.findInteractiveProp(this.raycaster, Math.min(58, solidSandDist + 0.6))
+        : null;
+      if (clickedProp && clickedProp.group && !(solidSandDist < Infinity && clickedProp.group.position.y < -0.35)) {
+        this.closeDiverCardPopover();
+        const pPos = clickedProp.group.position;
+        const hDist = Math.hypot(pPos.x - this.playerPos.x, pPos.z - this.playerPos.z);
+        const vDist = Math.abs(pPos.y - this.playerPos.y);
+        if (hDist <= 3.15 && vDist <= 3.55) {
+          this.approachingTreasure = null;
+          this.targetWalkPoint = null;
+          this._triggerInteractivePropReward(clickedProp);
+        } else {
+          this._startApproachTreasure({ type: 'prop', prop: clickedProp });
+        }
+        return;
       }
 
       // 3) 다른 다이버 아바타 터치 시 반갑게 인사 + 프로필·친구 즐겨찾기 카드 오픈!
@@ -6226,6 +6476,7 @@ class OceanMetaverseApp {
         }
         this.followingCreature = null;
         this.approachingCreature = null;
+        this.approachingTreasure = null;
         this._pendingFollowAction = null;
         this.targetWalkPoint = targetPt;
         const iceSurfAtTarget = (this._onFloatingIceberg && this.world && this.world.getIcebergSurfaceY)
@@ -9394,6 +9645,7 @@ class OceanMetaverseApp {
     if (inputMag > 0.05) {
       this.targetWalkPoint = null;
       this._pendingSanctuaryRestProp = null;
+      this.approachingTreasure = null;
       if (this.followingCreature || this.approachingCreature) {
         this.followingCreature = null;
         this.approachingCreature = null;
@@ -9495,7 +9747,56 @@ class OceanMetaverseApp {
         }
       }
     } else if (this.targetWalkPoint) {
-      if (
+      if (this.approachingTreasure && this.activeSpace === 'public') {
+        const at = this.approachingTreasure;
+        if (at.type === 'node') {
+          const tn = at.node;
+          if (!tn || !tn.active || (tn.spaceId || 'public') !== this.activeSpace) {
+            this.approachingTreasure = null;
+            this.targetWalkPoint = null;
+          } else {
+            this.targetWalkPoint.set(tn.x, tn.y, tn.z);
+            if (tn.y < -0.75 && this.waterState !== 'land') {
+              if (this.waterState === 'surface') {
+                this._setWaterState('underwater');
+              }
+              const gHere = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
+              this._manualDepthHoldUntil = performance.now() * 0.001 + 2.5;
+              this.swimDepthOffset = Math.max(gHere + 0.65, Math.min(-0.65, tn.y + 0.35));
+            }
+          }
+        } else if (at.type === 'prop') {
+          const prop = at.prop;
+          if (!prop || !prop.group) {
+            this.approachingTreasure = null;
+            this.targetWalkPoint = null;
+          } else {
+            const pPos = prop.group.position;
+            this.targetWalkPoint.set(pPos.x, pPos.y, pPos.z);
+            if (pPos.y < -0.75 && this.waterState !== 'land') {
+              if (this.waterState === 'surface') {
+                this._setWaterState('underwater');
+              }
+              const gHere = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
+              this._manualDepthHoldUntil = performance.now() * 0.001 + 2.5;
+              this.swimDepthOffset = Math.max(gHere + 0.65, Math.min(-0.65, pPos.y + 0.45));
+            }
+            const hDist = Math.hypot(pPos.x - this.playerPos.x, pPos.z - this.playerPos.z);
+            const vDist = Math.abs(pPos.y - this.playerPos.y);
+            if (hDist <= 3.05 && vDist <= 3.55) {
+              this.approachingTreasure = null;
+              this.targetWalkPoint = null;
+              this.playerRotY = Math.atan2(pPos.x - this.playerPos.x, pPos.z - this.playerPos.z);
+              this.player.group.rotation.y = this.playerRotY;
+              this._triggerInteractivePropReward(prop);
+              return;
+            }
+          }
+        }
+      }
+      if (!this.targetWalkPoint) {
+        // 보물/상자 도착 처리 완료
+      } else if (
         this._pendingSanctuaryRestProp &&
         this.activeSpace === 'my_sanctuary' &&
         !this.isSanctuaryDecorating &&
@@ -9511,24 +9812,27 @@ class OceanMetaverseApp {
           return;
         }
       }
-      const dx = this.targetWalkPoint.x - this.playerPos.x;
-      const dz = this.targetWalkPoint.z - this.playerPos.z;
-      const remDist = Math.hypot(dx, dz);
-      if (remDist > 0.20) {
-        desiredDir.set(dx / remDist, 0, dz / remDist);
-        // 경쾌한 주행 속도를 끝까지 유지하다가 도착 직전(1.05m 이내)에만 매끄럽게 정지!
-        desiredStrength = Math.min(1.0, Math.max(0.36, remDist / 1.05));
-      } else {
-        this.targetWalkPoint = null;
-        if (
-          this._pendingSanctuaryRestProp &&
-          this.activeSpace === 'my_sanctuary' &&
-          !this.isSanctuaryDecorating
-        ) {
-          const pItem = this._pendingSanctuaryRestProp;
-          this._pendingSanctuaryRestProp = null;
-          this.sitAtSanctuarySeat(pItem);
-          return;
+      if (this.targetWalkPoint) {
+        const dx = this.targetWalkPoint.x - this.playerPos.x;
+        const dz = this.targetWalkPoint.z - this.playerPos.z;
+        const remDist = Math.hypot(dx, dz);
+        if (remDist > 0.20) {
+          desiredDir.set(dx / remDist, 0, dz / remDist);
+          // 경쾌한 주행 속도를 끝까지 유지하다가 도착 직전(1.05m 이내)에만 매끄럽게 정지!
+          desiredStrength = Math.min(1.0, Math.max(0.36, remDist / 1.05));
+        } else {
+          this.targetWalkPoint = null;
+          this.approachingTreasure = null;
+          if (
+            this._pendingSanctuaryRestProp &&
+            this.activeSpace === 'my_sanctuary' &&
+            !this.isSanctuaryDecorating
+          ) {
+            const pItem = this._pendingSanctuaryRestProp;
+            this._pendingSanctuaryRestProp = null;
+            this.sitAtSanctuarySeat(pItem);
+            return;
+          }
         }
       }
     }
@@ -9763,9 +10067,30 @@ class OceanMetaverseApp {
     if (this.activeSpace === 'public') {
       const pickedNearTreasure = this.world.checkTreasureProximity(this.playerPos);
       if (pickedNearTreasure) {
+        if (this.approachingTreasure && this.approachingTreasure.type === 'node' && !this.approachingTreasure.node.active) {
+          this.approachingTreasure = null;
+          this.targetWalkPoint = null;
+        }
         // 알림 글 없이 반짝 효과음 + 왼쪽 보물 숫자 통통 튀는 효과로만 표시
         this.addTreasure(pickedNearTreasure.kind, 1, false);
         this.creaturesMgr.spawnHeartBubbles(pickedNearTreasure.position, 6, true);
+      }
+      if (Array.isArray(this.world.interactiveProps)) {
+        for (let i = 0; i < this.world.interactiveProps.length; i++) {
+          const prop = this.world.interactiveProps[i];
+          if (!prop || prop.type !== 'chest' || !prop.group || (prop.rewardCooldown || 0) > 0) continue;
+          const pPos = prop.group.position;
+          const hDist = Math.hypot(pPos.x - this.playerPos.x, pPos.z - this.playerPos.z);
+          const vDist = Math.abs(pPos.y - this.playerPos.y);
+          if (hDist <= 2.45 && vDist <= 2.95) {
+            if (this.approachingTreasure && this.approachingTreasure.prop === prop) {
+              this.approachingTreasure = null;
+              this.targetWalkPoint = null;
+            }
+            this._triggerInteractivePropReward(prop);
+            break;
+          }
+        }
       }
     }
 
@@ -11032,7 +11357,14 @@ class OceanMetaverseApp {
 
   _tickOnlinePose(dt) {
     if (!this.online || !mulseomFeatureOn('positionSync')) return;
-    this.online.tickPose(dt, this.activeSpace || 'public', this._buildMyNetPose());
+    const curSpace = this.activeSpace || 'public';
+    let sameSpacePeerCount = 0;
+    if (this.remotePeers && curSpace !== 'my_sanctuary') {
+      this.remotePeers.forEach(peer => {
+        if (peer && peer.spaceId === curSpace) sameSpacePeerCount += 1;
+      });
+    }
+    this.online.tickPose(dt, curSpace, this._buildMyNetPose(), sameSpacePeerCount);
   }
 
   _getActiveSpaceRemotePeers() {
@@ -11124,6 +11456,7 @@ class OceanMetaverseApp {
 
   _applyRemotePeerPose(peer, p, snap = false) {
     if (!peer || !p) return;
+    peer.timeSincePose = 0;
     const nx = Number(p.x);
     const ny = Number(p.y);
     const nz = Number(p.z);
@@ -11237,6 +11570,13 @@ class OceanMetaverseApp {
 
       const grp = peer.char.group;
       const pos = grp.position;
+      const st = peer.animState || {};
+      peer.timeSincePose = (peer.timeSincePose || 0) + dt;
+      if (st.mv && peer.timeSincePose < 0.72) {
+        const predSpeed = Math.max(1.2, (Number(st.sp) || 0.65) * 4.4) * 0.55;
+        peer.targetPos.x += Math.sin(peer.targetRotY) * predSpeed * dt;
+        peer.targetPos.z += Math.cos(peer.targetRotY) * predSpeed * dt;
+      }
       const dx = peer.targetPos.x - pos.x;
       const dy = peer.targetPos.y - pos.y;
       const dz = peer.targetPos.z - pos.z;
@@ -11245,7 +11585,7 @@ class OceanMetaverseApp {
       if (dist > 18) {
         pos.copy(peer.targetPos);
       } else if (dist > 0.001) {
-        const alpha = Math.min(1, dt * 9.5);
+        const alpha = Math.min(1, dt * 8.2);
         pos.x += dx * alpha;
         pos.y += dy * alpha;
         pos.z += dz * alpha;
@@ -11264,7 +11604,6 @@ class OceanMetaverseApp {
         peer.char.setCrowdLOD(lodTier, lodTier === 0);
       }
 
-      const st = peer.animState || {};
       if (Boolean(st.tw) && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {
         const sandY = Math.max(0.08, this.world.getGroundHeight(pos.x, pos.z));
         pos.y = sandY;

@@ -5102,7 +5102,7 @@ class IslandOceanWorld {
       this.publicUnderwaterCoralGroup.add(cry);
     }
 
-    // 4. 대왕 진주조개 9개 & 황금 보석상자 6곳
+    // 4. 대왕 진주조개 9개 & 바닷속 황금 보석모둠상자 10곳 (얕은 산호초·중수심·심해 골고루 배치)
     const clamAngles = [0.35, 1.05, 1.75, 2.45, 3.18, 3.88, 4.58, 5.22, 5.88];
     clamAngles.forEach((ang, idx) => {
       const dist = 26.8 + (idx % 3) * 13.0;
@@ -5112,10 +5112,22 @@ class IslandOceanWorld {
       this._createInteractiveClam(cx, cz);
     });
 
-    const chestSpots = [[0.28, 29.0], [2.05, 39.5], [3.25, 52.0], [4.35, 65.0], [5.25, 44.0], [5.95, 78.5]];
+    const chestSpots = [
+      [0.28, 27.5],
+      [1.18, 31.0],
+      [2.05, 39.5],
+      [2.72, 28.5],
+      [3.25, 52.0],
+      [3.95, 33.5],
+      [4.35, 65.0],
+      [4.95, 29.5],
+      [5.25, 44.0],
+      [5.95, 76.5]
+    ];
     chestSpots.forEach(([ang, dist], idx) => {
       const cx = Math.cos(ang) * dist;
       const cz = Math.sin(ang) * dist;
+      if (isExcluded(cx, cz, 0.15)) return;
       this._createTreasureChest(cx, cz, idx * 1.15);
     });
 
@@ -8919,17 +8931,29 @@ class IslandOceanWorld {
     }
 
     // 공개 바다·해변 전용 보물 노드 (비밀명소에는 바다유리 생성 안 함)
-    // 0~21: 해변·산호초 기본(바다유리 12 + 자개 5 + 별모래 5) / 22~65: 외해 심해 에메랄드 바다유리 44
-    // 66~113: 얕은 바닷속 산호초·암초 지대 바다유리 48 (잠수하면 바로 만날 수 있도록 풍성하게 분포)
-    const publicTotal = 114;
+    // 분포 비율: 바다유리 최다(96개, 60%) > 무지개 자개(32개, 20%) = 별모래(32개, 20%) (총 160개)
+    // - 0~11: 해변·물가 (바다유리 6 + 무지개 자개 3 + 별모래 3)
+    // - 12~95: 얕은 바닷속 산호초·여울 해저 (바다유리 48 + 무지개 자개 18 + 별모래 18 = 84개)
+    // - 96~159: 깊은 바닷속·심해 해저 (심해 바다유리 42 + 무지개 자개 11 + 별모래 11 = 64개)
+    const publicTotal = 160;
     const realmExtra = 0;
     const totalNodes = publicTotal + realmExtra;
 
     for (let i = 0; i < totalNodes; i++) {
       const inSeaOfLight = false;
-      const isReefGlass = i >= 66;
-      const isDeepEmerald = i >= 22 && !isReefGlass;
-      const defKey = isDeepEmerald ? 'deep_emerald' : (isReefGlass || i < 12 ? 'seaglass' : (i < 17 ? 'pearl' : 'starsand'));
+      const isBeachNode = i < 12;
+      const isReefNode = i >= 12 && i < 96;
+      const isDeepNode = i >= 96;
+
+      let defKey = 'seaglass';
+      if (isBeachNode) {
+        defKey = i < 6 ? 'seaglass' : (i < 9 ? 'pearl' : 'starsand');
+      } else if (isReefNode) {
+        defKey = i < 60 ? 'seaglass' : (i < 78 ? 'pearl' : 'starsand');
+      } else {
+        defKey = i < 138 ? 'deep_emerald' : (i < 149 ? 'pearl' : 'starsand');
+      }
+      const isDeepEmerald = defKey === 'deep_emerald';
       const def = kindDefs[defKey];
       const gemMat = sharedGemMats[defKey];
       const group = new THREE.Group();
@@ -8966,11 +8990,11 @@ class IslandOceanWorld {
       group.add(mesh);
 
       const halo = new THREE.Mesh(ringGeo, sharedHaloMats[defKey]);
-      if (isDeepEmerald) halo.scale.setScalar(1.25);
+      if (isDeepNode) halo.scale.setScalar(1.22);
       halo.position.y = 0.05;
       group.add(halo);
 
-      // 모든 심해 에메랄드·바다유리는 허공에 뜨지 않고 해저 암반·모래 바닥 위에 자연스럽게 안착!
+      // 모든 보물 노드는 허공에 뜨지 않고 해저 암반·모래 바닥 위에 자연스럽게 안착!
       const hoverOffset = 0;
 
       const node = {
@@ -8979,9 +9003,9 @@ class IslandOceanWorld {
         kind: def.kind,
         label: def.label,
         icon: def.icon,
-        preferBeach: i < 6,
-        preferDeepSea: isDeepEmerald,
-        preferReef: isReefGlass,
+        preferBeach: isBeachNode,
+        preferDeepSea: isDeepNode,
+        preferReef: isReefNode,
         hoverOffset,
         group,
         mesh,
@@ -9024,13 +9048,14 @@ class IslandOceanWorld {
     }
 
     if (node && node.preferReef) {
-      // 얕은 바닷속 산호초·암초 지대: 실제 수심 1.5m 이상 바닷속 지점에만 배치 (모래사장 위 배치 방지)
+      // 얕은 바닷속 산호초·암초 지대: 실제 수심 1.5m 이상 바닷속 지점에만 배치 (바다유리·무지개자개·별모래 모두 바닷속 해저에 분포)
       let best = null;
+      const reefLocalIdx = seedIdx >= 12 ? (seedIdx - 12) : Math.floor(Math.random() * 84);
       for (let attempt = 0; attempt < 24; attempt++) {
         const a = (seedIdx >= 0 && attempt === 0)
-          ? ((seedIdx - 66) / 48) * Math.PI * 2 + 0.07
+          ? (reefLocalIdx / 84) * Math.PI * 2 + 0.11 * (reefLocalIdx % 5)
           : Math.random() * Math.PI * 2;
-        const dist = attempt < 16 ? (20.0 + Math.random() * 26.0) : (30.0 + Math.random() * 18.0);
+        const dist = attempt < 16 ? (20.5 + Math.random() * 26.5) : (29.0 + Math.random() * 18.0);
         const cx = Math.cos(a) * dist;
         const cz = Math.sin(a) * dist;
         if (this.hotSpring && Math.hypot(cx - this.hotSpring.x, cz - this.hotSpring.z) <= 14.2) continue;
@@ -9038,7 +9063,7 @@ class IslandOceanWorld {
         this.activeSpace = 'public';
         const gy = this.getGroundHeight(cx, cz);
         this.activeSpace = prevSpaceR;
-        if (gy < -1.5) {
+        if (gy < -1.55) {
           best = { x: cx, z: cz, y: gy };
           break;
         }
@@ -9055,8 +9080,8 @@ class IslandOceanWorld {
       let a;
       if (seedIdx >= 0 && attempt === 0) {
         a = node && node.preferDeepSea
-          ? ((seedIdx - 22) / 44) * Math.PI * 2 + 0.19
-          : (seedIdx / 22) * Math.PI * 2 + 0.32;
+          ? ((seedIdx - 96) / 64) * Math.PI * 2 + 0.19
+          : (seedIdx / 12) * Math.PI * 2 + 0.32;
       } else {
         a = Math.random() * Math.PI * 2;
       }
@@ -9065,8 +9090,8 @@ class IslandOceanWorld {
       if (node && node.preferBeach) {
         dist = 6.5 + Math.random() * 9.8;
       } else if (node && node.preferDeepSea) {
-        // 심해 해구 및 깊은 바닷속 전역(반경 47m ~ 85m, 수심 -10m ~ -29m)에 골고루 풍성하게 배치!
-        const deepBand = (seedIdx >= 0 ? seedIdx : Math.floor(Math.random() * 44)) % 3;
+        // 심해 해구 및 깊은 바닷속 전역(반경 47m ~ 85m, 수심 -10m ~ -29m)에 바다유리·자개·별모래 골고루 배치!
+        const deepBand = (seedIdx >= 0 ? seedIdx : Math.floor(Math.random() * 64)) % 3;
         dist = deepBand === 0
           ? 47.0 + Math.random() * 11.5
           : deepBand === 1
@@ -9107,8 +9132,8 @@ class IslandOceanWorld {
   checkTreasureProximity(playerPos) {
     if (!playerPos || this.activeSpace !== 'public') return null;
     const isUnder = playerPos.y < -0.6;
-    const horizLimSq = isUnder ? (2.75 * 2.75) : (2.15 * 2.15);
-    const vertLim = isUnder ? 3.15 : 2.6;
+    const horizLimSq = isUnder ? (2.85 * 2.85) : (2.25 * 2.25);
+    const vertLim = isUnder ? 3.35 : 2.75;
     for (let i = 0; i < this.treasureNodes.length; i++) {
       const tn = this.treasureNodes[i];
       if (!tn.active || (tn.spaceId || 'public') !== this.activeSpace) continue;
@@ -9122,20 +9147,60 @@ class IslandOceanWorld {
     return null;
   }
 
-  pickTreasureNode(raycaster, maxDist = 42) {
+  // 보물(바다유리·무지개 자개·별모래) 클릭 시 즉시 원격 수거하지 않고 대상 노드를 반환하여 다가가서 줍도록 지원
+  findTreasureNode(raycaster, maxDist = 58) {
     if (!raycaster || !raycaster.ray || this.activeSpace !== 'public') return null;
     const ray = raycaster.ray;
+    let bestNode = null;
+    let bestDistSq = Infinity;
     for (let i = 0; i < this.treasureNodes.length; i++) {
       const tn = this.treasureNodes[i];
       if (!tn.active || (tn.spaceId || 'public') !== this.activeSpace) continue;
       const pos = tn.group.position;
-      if (ray.origin.distanceToSquared(pos) > maxDist * maxDist) continue;
-      const hitRad = tn.preferDeepSea ? 0.95 : 0.72;
-      if (ray.distanceSqToPoint(pos) <= hitRad * hitRad) {
-        return this.collectTreasureNode(tn);
+      const originDistSq = ray.origin.distanceToSquared(pos);
+      if (originDistSq > maxDist * maxDist) continue;
+      const hitRad = tn.preferDeepSea ? 1.35 : 1.15;
+      const rayDistSq = ray.distanceSqToPoint(pos);
+      if (rayDistSq <= hitRad * hitRad && originDistSq < bestDistSq) {
+        bestDistSq = originDistSq;
+        bestNode = tn;
       }
     }
-    return null;
+    return bestNode;
+  }
+
+  // 황금 보석모둠상자(chest) 및 대왕 진주조개(clam) 클릭 시 대상 오브젝트 반환
+  findInteractiveProp(raycaster, maxDist = 58) {
+    if (!raycaster || !raycaster.ray || this.activeSpace !== 'public' || !Array.isArray(this.interactiveProps)) {
+      return null;
+    }
+    const propGroups = this.interactiveProps.map(p => p.group).filter(Boolean);
+    const hits = raycaster.intersectObjects(propGroups, true);
+    if (hits.length > 0 && hits[0].distance <= maxDist) {
+      const hitProp = hits[0].object && hits[0].object.userData && hits[0].object.userData.interactiveProp;
+      if (hitProp) return hitProp;
+    }
+    const ray = raycaster.ray;
+    let bestProp = null;
+    let bestOriginDistSq = Infinity;
+    for (let i = 0; i < this.interactiveProps.length; i++) {
+      const p = this.interactiveProps[i];
+      if (!p || !p.group) continue;
+      const pos = p.group.position;
+      const originDistSq = ray.origin.distanceToSquared(pos);
+      if (originDistSq > maxDist * maxDist) continue;
+      const hitRad = p.type === 'chest' ? 1.45 : 1.35;
+      if (ray.distanceSqToPoint(pos) <= hitRad * hitRad && originDistSq < bestOriginDistSq) {
+        bestOriginDistSq = originDistSq;
+        bestProp = p;
+      }
+    }
+    return bestProp;
+  }
+
+  pickTreasureNode(raycaster, maxDist = 42) {
+    const tn = this.findTreasureNode(raycaster, maxDist);
+    return tn ? this.collectTreasureNode(tn) : null;
   }
 
   collectTreasureNode(tn) {

@@ -365,6 +365,15 @@
     return Math.round((Number(n) || 0) * 100) / 100;
   }
 
+  var CHANNEL_LIST = [
+    { id: 'island-1', num: 1, name: '채널 1 · 윤슬 해변', shortLabel: '채널 1', desc: '윤슬이 반짝이는 따스한 기본 해변' },
+    { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', shortLabel: '채널 2', desc: '형형색색 산호와 물고기가 모이는 여울' },
+    { id: 'island-3', num: 3, name: '채널 3 · 달빛 파도', shortLabel: '채널 3', desc: '잔잔한 파도 소리와 함께 쉬는 바다' },
+    { id: 'island-4', num: 4, name: '채널 4 · 별모래 만', shortLabel: '채널 4', desc: '별모래와 무지개 자개가 빛나는 해변' },
+    { id: 'island-5', num: 5, name: '채널 5 · 고요한 심해', shortLabel: '채널 5', desc: '조용히 혼자만의 물멍을 즐기는 바다' }
+  ];
+  G.CHANNEL_LIST = CHANNEL_LIST;
+
   // 2) 실시간 멀티플레이 클라이언트
   function MulseomOnlineClient(handlers) {
     this.handlers = handlers || {};
@@ -561,7 +570,7 @@
           // 무시
         }
       }
-    }, 25000);
+    }, 42000);
   };
 
   MulseomOnlineClient.prototype._stopPingLoop = function () {
@@ -743,7 +752,11 @@
     });
   };
 
-  MulseomOnlineClient.prototype.tickPose = function (dt, space, rawPose) {
+  // 무료 요금제(10만 요청/일) 한도를 10배 이상 아끼는 스마트 위치 동기화:
+  // 1) 가만히 물멍·휴식 중일 때는 불필요한 5초 주기 패킷 완전 제거(무료 ping/pong으로 연결 유지)
+  // 2) 같은 공간에 다른 사람이 없을 때는 이동 중간 패킷 생략, 멈출 때/공간 이동 시/8초 간격으로만 스냅샷 동기화
+  // 3) 같은 공간에 다른 사람이 있을 때도 방향·속도 보간을 활용해 0.45~0.65초 간격으로 전송량 70% 절감
+  MulseomOnlineClient.prototype.tickPose = function (dt, space, rawPose, peerCountInSpace) {
     var pose = {
       x: round2(rawPose.x),
       y: round2(rawPose.y),
@@ -763,37 +776,48 @@
     this.selfState.pose = pose;
 
     if (!this.selfState.active || !this.isConnected()) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
     var spaceChanged = this._lastSentSpace !== this.selfState.space;
     this._poseSendAcc += dt;
-    this._idleKeepAcc += dt;
-
-    if (!spaceChanged && this._poseSendAcc < 0.20) return;
 
     var prev = this._lastSentPose;
-    var changed = spaceChanged || !prev;
+    var stateChanged =
+      spaceChanged ||
+      !prev ||
+      pose.mv !== prev.mv ||
+      pose.uw !== prev.uw ||
+      pose.sf !== prev.sf ||
+      pose.rs !== prev.rs ||
+      pose.tw !== prev.tw ||
+      pose.ot !== prev.ot ||
+      pose.st !== prev.st;
+
+    var hasSameSpacePeers = (Number(peerCountInSpace) || 0) > 0;
+    var minInterval = spaceChanged
+      ? 0
+      : !hasSameSpacePeers
+        ? (prev && prev.mv && !pose.mv ? 0.35 : 8.0)
+        : stateChanged
+          ? 0.40
+          : 0.62;
+
+    if (this._poseSendAcc < minInterval) return;
+
+    var changed = stateChanged;
     if (!changed && prev) {
       var dx = pose.x - prev.x;
       var dy = pose.y - prev.y;
       var dz = pose.z - prev.z;
       var dr = Math.abs(pose.r - prev.r);
       if (dr > Math.PI) dr = Math.abs(dr - Math.PI * 2);
-      changed =
-        dx * dx + dy * dy + dz * dz > 0.0016 ||
-        dr > 0.04 ||
-        pose.mv !== prev.mv ||
-        pose.uw !== prev.uw ||
-        pose.sf !== prev.sf ||
-        pose.rs !== prev.rs ||
-        pose.tw !== prev.tw ||
-        pose.ot !== prev.ot ||
-        pose.st !== prev.st;
+      changed = dx * dx + dy * dy + dz * dz > 0.012 || dr > 0.08;
     }
 
-    if (!changed && this._idleKeepAcc < 5.0) return;
+    // 제자리에 멈춰 쉬고 있을 때는 추가 패킷을 전혀 보내지 않음 (요청 한도 100% 절약)
+    if (!changed) return;
 
     this._poseSendAcc = 0;
-    this._idleKeepAcc = 0;
     this._lastSentSpace = this.selfState.space;
     this._lastSentPose = pose;
 
@@ -986,6 +1010,89 @@
         return data;
       });
     });
+  };
+
+  MulseomOnlineClient.prototype.getCurrentChannelInfo = function () {
+    var curRoom = this.room || 'island-1';
+    for (var i = 0; i < CHANNEL_LIST.length; i++) {
+      if (CHANNEL_LIST[i].id === curRoom) return CHANNEL_LIST[i];
+    }
+    var m = /(\d+)$/.exec(curRoom);
+    var num = m ? parseInt(m[1], 10) : 1;
+    return {
+      id: curRoom,
+      num: num,
+      name: '채널 ' + num + ' · 윤슬 해변',
+      shortLabel: '채널 ' + num,
+      desc: '바다 채널'
+    };
+  };
+
+  MulseomOnlineClient.prototype.switchRoom = function (targetRoom) {
+    var cleanRoom = String(targetRoom || '')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 32);
+    if (!cleanRoom || cleanRoom === this.room) return false;
+    this.room = cleanRoom;
+    this.reconnectAttempts = 0;
+    this.closedIntentionally = false;
+    if (typeof this.handlers.onResetPeers === 'function') {
+      this.handlers.onResetPeers();
+    }
+    this._openSocket();
+    return true;
+  };
+
+  MulseomOnlineClient.prototype.fetchChannels = function (forceRefresh) {
+    var self = this;
+    var fallbackList = CHANNEL_LIST.map(function (ch) {
+      return {
+        id: ch.id,
+        num: ch.num,
+        name: ch.name,
+        shortLabel: ch.shortLabel,
+        desc: ch.desc,
+        onlineCount: ch.id === self.room && self.isConnected() ? Math.max(1, self.onlineCount) : 0,
+        maxPlayers: 50
+      };
+    });
+    if (!this.httpBaseUrl) {
+      return Promise.resolve({ ok: true, maxPlayers: 50, channels: fallbackList });
+    }
+    var url = this.httpBaseUrl + '/channels' + (forceRefresh ? '?refresh=1' : '');
+    return fetch(url, { method: 'GET' })
+      .then(function (res) {
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.channels)) {
+          return { ok: true, maxPlayers: 50, channels: fallbackList };
+        }
+        var merged = data.channels.map(function (ch) {
+          var meta = CHANNEL_LIST.find(function (c) { return c.id === ch.id; });
+          var count = Math.max(0, Number(ch.onlineCount) || 0);
+          if (ch.id === self.room && self.isConnected()) {
+            count = Math.max(1, self.onlineCount, count);
+          }
+          return {
+            id: ch.id,
+            num: ch.num || (meta ? meta.num : 1),
+            name: (meta && meta.name) || ch.name || ch.id,
+            shortLabel: (meta && meta.shortLabel) || ('채널 ' + (ch.num || 1)),
+            desc: (meta && meta.desc) || ch.desc || '',
+            onlineCount: count,
+            maxPlayers: Number(ch.maxPlayers) || 50
+          };
+        });
+        return {
+          ok: true,
+          maxPlayers: Number(data.maxPlayers) || 50,
+          channels: merged
+        };
+      })
+      .catch(function () {
+        return { ok: true, maxPlayers: 50, channels: fallbackList };
+      });
   };
 
   MulseomOnlineClient.prototype.disconnect = function () {

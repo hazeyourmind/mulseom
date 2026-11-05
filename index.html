@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=104" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=105" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=104" />
+  <link rel="stylesheet" href="css/style.css?v=105" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -349,17 +349,19 @@
     </div>
   </div>
 
-  <!-- 상단 바 (왼쪽 실시간 접속 다이버 현황) -->
+  <!-- 상단 바 (왼쪽 실시간 접속 다이버 현황 및 바다 채널 선택 버튼) -->
   <header id="top-bar">
     <div class="top-left-pills">
-      <button id="presence-btn" class="hud-glass-pill presence-pill static-pill" type="button" aria-label="실시간 바다 방문자 현황">
+      <button id="presence-btn" class="hud-glass-pill presence-pill" type="button" aria-label="바다 채널 선택 및 실시간 방문자 현황">
         <span class="live-pulse-dot"></span>
         <span class="presence-counts">
+          <span id="current-channel-badge" class="presence-channel-chip title-font">채널 1</span>
           <strong id="online-count-text" class="title-font">실시간 1명</strong>
           <span class="presence-divider hidden" hidden>·</span>
           <span id="friends-top-label" class="friends-top-label title-font hidden" hidden>내 친구</span>
           <span class="presence-divider today-sep">|</span>
           <span id="today-count-text" class="today-count-inline">오늘 1명</span>
+          <span class="presence-caret" aria-hidden="true">▾</span>
         </span>
       </button>
     </div>
@@ -1394,24 +1396,41 @@
     </div>
   </div>
 
+  <!-- 왼쪽 상단 '실시간 N명' 클릭 시 열리는 바다 채널 선택 모달 -->
+  <div id="channel-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="channel-modal-title">
+    <div class="glass-modal-card channel-modal-card">
+      <div class="panel-header modal-head-flex">
+        <div>
+          <h2 id="channel-modal-title" class="title-font">🌊 바다 채널 선택</h2>
+          <p id="channel-modal-sub">원하는 바다 채널을 선택해 이동할 수 있어요</p>
+        </div>
+        <button id="refresh-channel-list-btn" class="channel-refresh-btn title-font" type="button" aria-label="채널 인원 새로고침">↻ 새로고침</button>
+      </div>
+      <div id="channel-list-container" class="channel-list-container"></div>
+      <div class="panel-footer">
+        <button id="close-channel-modal-btn" class="secondary-big-btn title-font" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=104"></script>
-  <script src="js/online.js?v=104"></script>
-  <script src="js/auth.js?v=104"></script>
-  <script src="js/sound.js?v=104"></script>
+  <script src="js/config.js?v=105"></script>
+  <script src="js/online.js?v=105"></script>
+  <script src="js/auth.js?v=105"></script>
+  <script src="js/sound.js?v=105"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=104"></script>
+  <script src="js/character.js?v=105"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=104"></script>
+  <script src="js/world.js?v=105"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=104"></script>
+  <script src="js/species_data.js?v=105"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=104"></script>
+  <script src="js/creatures.js?v=105"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=104"></script>
+  <script src="js/main.js?v=105"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
