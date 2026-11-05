@@ -133,6 +133,9 @@ function cleanKey(v) {
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .replace(/[\x00-\x1f\x7f\s]/g, '')
     .trim();
+  // 구글 클라이언트 ID는 형식이 정해져 있으므로 여러 번 붙여넣었어도 마지막 1개만 정확히 추출
+  const g = s.match(/[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com/g);
+  if (g && g.length) return g[g.length - 1];
   for (let len = 8; len <= s.length / 2; len++) {
     if (s.length % len === 0 && s.slice(0, len).repeat(s.length / len) === s) {
       return s.slice(0, len);
@@ -405,21 +408,29 @@ export async function handleAuthRoutes(request, env, helpers) {
   }
 
   // 개발계 전용 점검: 가짜 인증코드로 토큰 요청을 보내 키 조합이 맞는지만 확인 (실제 로그인·개인정보 없음)
-  if (path === '/auth/kakao/selftest' && String(env.ENV_NAME || '') === 'development') {
+  const st = /^\/auth\/(kakao|google|naver)\/selftest$/.exec(path);
+  if (st && String(env.ENV_NAME || '') === 'development') {
+    const pp = st[1];
+    const cfg = PROVIDERS[pp];
+    const cid = cleanKey(env[cfg.idKey]);
+    const sec = cleanKey(env[cfg.secretKey]);
     const form = new URLSearchParams();
     form.set('grant_type', 'authorization_code');
-    form.set('client_id', cleanKey(env.KAKAO_CLIENT_ID));
-    const sec = cleanKey(env.KAKAO_CLIENT_SECRET);
+    form.set('client_id', cid);
     if (sec) form.set('client_secret', sec);
     form.set('code', 'selftest-invalid-code');
-    form.set('redirect_uri', callbackUrl(request.url, 'kakao'));
-    const r = await fetch(PROVIDERS.kakao.tokenUrl, {
+    form.set('redirect_uri', callbackUrl(request.url, pp));
+    if (pp === 'naver') form.set('state', 'selftest');
+    const r = await fetch(cfg.tokenUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8', Accept: 'application/json' },
       body: form.toString()
     });
     const j = await r.json().catch(() => ({}));
-    return Response.json({ status: r.status, error: j.error || '', code: j.error_code || '', secretLen: sec.length, idLen: cleanKey(env.KAKAO_CLIENT_ID).length });
+    return Response.json({
+      provider: pp, status: r.status, error: j.error || '', code: j.error_code || '', desc: String(j.error_description || '').slice(0, 80),
+      idLen: cid.length, idShapeOk: pp !== 'google' || /\.apps\.googleusercontent\.com$/.test(cid), secretLen: sec.length
+    });
   }
 
   const m = /^\/auth\/(kakao|google|naver)\/(start|callback)$/.exec(path);
