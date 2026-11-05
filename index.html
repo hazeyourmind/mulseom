@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=95" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=97" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=95" />
+  <link rel="stylesheet" href="css/style.css?v=97" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -409,22 +409,22 @@
     <button id="exit-space-btn" class="space-exit-btn title-font" type="button">공개 바다로 나가기</button>
   </div>
 
-  <!-- 왼쪽 상단 '오늘의 바다' 감성 체류·흔적 정보 카드 -->
-  <section id="today-sea-card" class="today-sea-card" aria-label="오늘의 바다 기록">
-    <button id="today-sea-toggle" class="today-sea-head title-font" type="button" aria-expanded="true">
+  <!-- 왼쪽 상단 '오늘의 바다' 감성 체류·흔적 정보 카드 (아이폰 화면 가림 방지를 위해 기본 접힘) -->
+  <section id="today-sea-card" class="today-sea-card collapsed" aria-label="오늘의 바다 기록">
+    <button id="today-sea-toggle" class="today-sea-head title-font" type="button" aria-expanded="false">
       <span class="today-sea-title">오늘의 바다</span>
       <span id="today-sea-fold-mark" class="today-sea-fold-mark" aria-hidden="true">▾</span>
     </button>
     <div id="today-sea-body" class="today-sea-body">
-      <div id="today-sea-date" class="today-sea-date">2026년 11월 3일</div>
-      <div id="today-sea-stay" class="today-sea-metric">해변에서 머문 시간: 00분</div>
-      <div id="today-sea-shells" class="today-sea-metric">남긴 흔적: 조개 00개</div>
+      <div id="today-sea-date" class="today-sea-date">2026년 11월 5일</div>
+      <div id="today-sea-stay" class="today-sea-metric">머문 시간: 00분</div>
+      <div id="today-sea-shells" class="today-sea-metric">남긴 조개: 00개</div>
     </div>
   </section>
 
   <!-- 처음 접속 시 잠시 안내 후 스르르 사라지는 한 줄 조작 가이드 -->
   <div id="control-hint">
-    바닥·물속을 클릭해 이동 · 화면을 끌어서 다각도 감상 · 휠로 확대/축소
+    터치해 이동 · 드래그로 시점 회전
   </div>
 
   <!-- 후보 1: 오른쪽 접이식 세로 아이콘 메뉴 줄 (도감 · 꾸미기 · 사진 · 소리 · 시계 · 물멍 · 접기) -->
@@ -474,17 +474,6 @@
           <span id="sound-icon" class="sr-only">켜짐</span>
         </span>
         <span id="sound-label" class="rail-caption">소리</span>
-      </button>
-
-      <button id="timer-btn" class="rail-btn" type="button" aria-label="물멍 시계와 출석 도장 열기">
-        <span class="rail-circle">
-          <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9"></circle>
-            <polyline points="12 7 12 12 15.5 14"></polyline>
-          </svg>
-          <span id="attend-dot" class="attend-dot hidden"></span>
-        </span>
-        <span id="timer-btn-label" class="rail-caption">시계</span>
       </button>
 
       <button id="chill-btn" class="rail-btn" type="button" aria-label="물멍 모드 켜기">
@@ -545,6 +534,13 @@
       </div>
     </div>
 
+    <button id="quick-talk-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="말하기 문구 열기">
+      <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+      </svg>
+      <span class="quick-circle-label">말하기</span>
+    </button>
+
     <button id="social-menu-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="인사 동작 열기">
       <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle>
@@ -575,26 +571,23 @@
     </div>
   </div>
 
-  <!-- 화면 하단 정중앙 고정 즉시 대화 입력 바 (아이폰 · 갤럭시 · 데스크톱 전 화면 중앙 정렬) -->
-  <form id="chat-popover" class="chat-popover hud-exposed-chat" role="search" aria-label="바다 말풍선 대화 입력">
-    <svg class="chat-bar-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-    </svg>
-    <input
-      id="chat-input"
-      class="chat-input"
-      type="text"
-      maxlength="28"
-      autocomplete="off"
-      placeholder="대화 입력..."
-    />
-    <button class="chat-send-btn title-font" type="submit">전송</button>
-  </form>
+  <!-- 말하기 버튼을 눌렀을 때 열리는 7가지 고정 인사말 선택 창 -->
+  <div id="quick-talk-popover" class="quick-talk-popover hidden" role="menu" aria-label="말하기 문구 선택">
+    <div class="quick-talk-grid">
+      <button type="button" class="quick-talk-chip title-font" data-talk="안녕하세요!">안녕하세요!</button>
+      <button type="button" class="quick-talk-chip title-font" data-talk="안녕히계세요~">안녕히계세요~</button>
+      <button type="button" class="quick-talk-chip wide title-font" data-talk="같이 바다 구경할래요?">같이 바다 구경할래요?</button>
+      <button type="button" class="quick-talk-chip wide title-font" data-talk="같이 여기 누울까요?">같이 여기 누울까요?</button>
+      <button type="button" class="quick-talk-chip short title-font" data-talk="네">네</button>
+      <button type="button" class="quick-talk-chip short title-font" data-talk="아니요">아니요</button>
+      <button type="button" class="quick-talk-chip short title-font" data-talk="고마워요!">고마워요!</button>
+    </div>
+  </div>
 
-  <!-- 모션 버튼을 눌렀을 때 대화창 바로 위로 펼쳐지는 4종 인사 행동 바 -->
+  <!-- 모션 버튼을 눌렀을 때 펼쳐지는 4종 인사 행동 바 (말풍선 없이 순수 동작만 연출) -->
   <footer id="social-dock" class="social-popover-dock hidden">
     <div class="emote-pill-bar">
-      <button class="emote-btn" type="button" data-emote="wave" data-msg="반가워요!" title="손흔들기">
+      <button class="emote-btn" type="button" data-emote="wave" title="손흔들기">
         <svg class="emote-svg" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
           <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v6"></path>
@@ -603,28 +596,25 @@
         </svg>
         <span>손인사</span>
       </button>
-      <button class="emote-btn" type="button" data-emote="heart" data-msg="하트 뿅뿅 받아랏!" title="하트발사">
+      <button class="emote-btn" type="button" data-emote="heart" title="하트발사">
         <svg class="emote-svg" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
         </svg>
         <span>하트</span>
       </button>
-      <button class="emote-btn" type="button" data-emote="cheer" data-msg="우와아 신난다 만세!!" title="만세점프">
+      <button class="emote-btn" type="button" data-emote="cheer" title="만세점프">
         <svg class="emote-svg" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3l2.2 6.2L20.5 12l-6.3 2.8L12 21l-2.2-6.2L3.5 12l6.3-2.8z"></path>
         </svg>
         <span>만세</span>
       </button>
-      <button class="emote-btn" type="button" data-emote="dance" data-msg="신나는 바다 율동!" title="말랑율동">
+      <button class="emote-btn" type="button" data-emote="dance" title="말랑율동">
         <svg class="emote-svg" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 18V5l12-2v13"></path>
           <circle cx="6" cy="18" r="3"></circle>
           <circle cx="18" cy="16" r="3"></circle>
         </svg>
         <span>율동</span>
-      </button>
-      <button id="toggle-chat-btn" class="emote-btn chat-toggle hidden title-font" hidden type="button">
-        <span>대화입력</span>
       </button>
     </div>
   </footer>
@@ -718,12 +708,6 @@
     </div>
   </div>
 
-  <!-- 물멍 집중·수면 타이머 작동 중 상단 미니 배지 -->
-  <div id="active-timer-banner" class="active-timer-banner hidden">
-    <span class="title-font" id="active-timer-text">해달 물멍 집중 25:00</span>
-    <button id="stop-timer-inline-btn" class="timer-inline-stop title-font" type="button">중지</button>
-  </div>
-
   <!-- 30분 간격으로 찾아오는 바다의 기적 스펙터클 알림 배너 -->
   <div id="miracle-banner" class="miracle-event-banner hidden" role="status" aria-live="polite">
     <span id="miracle-banner-icon" class="miracle-banner-icon">✨</span>
@@ -781,7 +765,6 @@
   <!-- 물멍 모드(화면 비우기) 하단 미니 컨트롤 바 -->
   <div id="chill-bar">
     <button id="chill-sound-btn" class="chill-sub-btn title-font" type="button">소리</button>
-    <button id="chill-timer-btn" class="chill-sub-btn title-font" type="button">시계</button>
     <button id="chill-mood-btn" class="chill-sub-btn title-font" type="button">윤슬낮</button>
     <button id="chill-snap-btn" class="chill-sub-btn title-font" type="button">사진</button>
     <button id="chill-exit-banner" class="chill-exit-btn title-font" type="button">물멍 종료</button>
@@ -1109,6 +1092,10 @@
               <p>물섬의 콘텐츠 이용 및 지식재산권에 관한 문의는 운영자에게 연락해 주시기 바랍니다.</p>
             </div>
           </details>
+
+          <button id="open-admin-shells-btn" class="admin-mod-entry-btn title-font" type="button">
+            🛡️ 운영자 신고·편지 관리
+          </button>
         </div>
       </div>
 
@@ -1118,31 +1105,26 @@
     </div>
   </div>
 
-  <!-- 첫 입장 시 환영 문구 배지 (바다 출발 전 캐릭터 & 이름 정하기 전용 스튜디오) -->
-  <div id="start-studio-hero">
-    <span class="studio-hero-kicker title-font">🫧 말랑 바다 물멍섬</span>
-    <h1 class="studio-hero-title title-font">나만의 캐릭터와 이름을 정해볼까요?</h1>
-    <p class="studio-hero-desc">화면을 좌우로 끌어 캐릭터를 돌려보며 스타일을 고른 뒤 바다로 출발해요</p>
-  </div>
+  <!-- 첫 입장 시 환영 문구 배지 (캐릭터 상단 가림 방지를 위해 미니멀 유지) -->
+  <div id="start-studio-hero" aria-hidden="true"></div>
 
   <!-- 핸드폰 화면에 최적화된 다이버 꾸미기 & 이름 정하기 스튜디오 -->
   <aside id="wardrobe-panel">
     <div class="panel-drag-handle"></div>
     <div class="panel-header wardrobe-header-row">
       <div class="wardrobe-title-wrap">
-        <h2 id="wardrobe-title">캐릭터 꾸미기 &amp; 이름 정하기</h2>
-        <p id="wardrobe-sub">바다로 떠나기 전 나만의 스타일과 별명을 완성해보세요</p>
+        <h2 id="wardrobe-title">캐릭터 꾸미기</h2>
+        <p id="wardrobe-sub" class="hidden" hidden>스타일과 별명을 골라보세요</p>
       </div>
-      <button id="random-all-btn" class="random-coordi-btn title-font" type="button">추천코디</button>
+      <div class="wardrobe-head-actions">
+        <button id="wardrobe-account-btn" class="wardrobe-account-chip title-font" type="button">프로필</button>
+        <button id="random-all-btn" class="random-coordi-btn title-font" type="button">추천코디</button>
+      </div>
     </div>
 
     <div id="wardrobe-profile-strip" class="wardrobe-profile-strip">
-      <div class="wardrobe-nick-head">
-        <label for="nickname-input">나만의 바다 별명</label>
-        <button id="wardrobe-account-btn" class="wardrobe-account-chip title-font" type="button">내 프로필 불러오기</button>
-      </div>
       <div class="nickname-row">
-        <input id="nickname-input" class="nickname-input" type="text" maxlength="10" placeholder="별명을 입력해 주세요 (최대 10자)" />
+        <input id="nickname-input" class="nickname-input" type="text" maxlength="10" aria-label="바다 별명" placeholder="별명 입력 (최대 10자)" />
         <button id="random-nick-btn" class="random-btn title-font" type="button">별명추천</button>
       </div>
     </div>
@@ -1198,7 +1180,7 @@
 
     <div class="panel-footer">
       <button id="start-play-btn" class="start-big-btn title-font" type="button">
-        이 모습으로 바다 여행 시작하기
+        바다로 출발하기
       </button>
     </div>
   </aside>
@@ -1303,7 +1285,7 @@
         </div>
 
         <p id="wardrobe-unlock-status" class="unlock-status-note">
-          바닷속 에메랄드 보물과 황금 보석상자, 물멍 출석 도장으로 바다 보물을 모을 수 있어요.
+          바닷속 보물과 황금 보석상자에서 바다 보물을 모을 수 있어요.
         </p>
       </div>
 
@@ -1314,65 +1296,13 @@
     </div>
   </div>
 
-  <!-- 물멍 집중·수면 시계 & 7일 매일 출석 도장 모달 -->
-  <div id="timer-modal" class="hidden">
-    <div class="timer-card glass-modal-card">
-      <div class="panel-header">
-        <h2>물멍 시계 & 출석 도장</h2>
-        <p>진주조개를 품은 해달 자세로 집중·휴식하고 매일 보물을 받아보세요</p>
-      </div>
-
-      <div class="timer-body">
-        <div class="attendance-box">
-          <div class="attend-header-line">
-            <strong class="title-font">매일 출석 도장판</strong>
-            <span id="attend-streak-text" class="save-pill">연속 1일째</span>
-          </div>
-          <div id="attendance-grid" class="attendance-grid"></div>
-          <button id="claim-attend-btn" class="attend-claim-btn title-font" type="button">
-            오늘 출석 도장 찍고 보물 받기
-          </button>
-        </div>
-
-        <div class="focus-timer-box">
-          <div class="social-section-title title-font">해달 자세 물멍 시계</div>
-          <div id="timer-preset-grid" class="timer-preset-grid">
-            <button type="button" class="timer-preset-btn" data-mins="1" data-mode="quick">
-              <strong class="title-font">1분 빠른 물멍</strong>
-              <span>해달 조개품기 자세 체험 · 보물 +3</span>
-            </button>
-            <button type="button" class="timer-preset-btn" data-mins="10" data-mode="rest">
-              <strong class="title-font">10분 휴식 물멍</strong>
-              <span>잠깐 머리 식히는 고요한 바다 · 보물 +6</span>
-            </button>
-            <button type="button" class="timer-preset-btn" data-mins="25" data-mode="focus">
-              <strong class="title-font">25분 집중 시간</strong>
-              <span>집중 물소리 자동 배합 · 보물 +9</span>
-            </button>
-            <button type="button" class="timer-preset-btn" data-mins="30" data-mode="sleep">
-              <strong class="title-font">30분 꿀잠 수면</strong>
-              <span>수면 물소리 + 종료 전 볼륨 서서히 감소</span>
-            </button>
-          </div>
-          <button id="cancel-timer-modal-btn" class="logout-text-btn hidden" type="button">
-            진행 중인 시계 멈추기
-          </button>
-        </div>
-      </div>
-
-      <div class="panel-footer">
-        <button id="close-timer-btn" class="start-big-btn title-font" type="button">닫기</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 해변에서 가리비에 나만의 짧은 편지를 적어 모래사장에 내려놓는 따뜻한 편지지 모달 -->
   <div id="shell-write-modal" class="hidden">
     <div class="shell-modal-card shell-letter-card">
       <div class="shell-letter-header">
-        <span id="shell-picked-kind-chip" class="shell-letter-seal title-font">🐚 분홍 가리비 편지</span>
-        <h2 id="shell-write-title" class="title-font">짧은 메시지를 가리비에 남겨볼까요?</h2>
-        <p id="shell-write-sub">파도 소리와 함께 전하고 싶은 나만의 짧은 마음을 적어 모래사장에 살포시 내려놓아 보세요.</p>
+        <span id="shell-picked-kind-chip" class="shell-letter-seal title-font">🐚 조개편지</span>
+        <h2 id="shell-write-title" class="title-font">가리비에 마음 남기기</h2>
+        <p id="shell-write-sub" class="hidden" hidden></p>
       </div>
       <div class="shell-modal-body">
         <div class="shell-letter-paper">
@@ -1381,31 +1311,34 @@
             class="shell-letter-textarea"
             rows="3"
             maxlength="60"
-            placeholder="여기에 남기고 싶은 짧은 마음을 직접 적어보세요..."
+            placeholder="해변에 남길 따뜻한 한마디를 적어보세요 (최대 60자)"
           ></textarea>
           <div class="shell-letter-meta">
-            <span class="shell-letter-sign">해변 모래사장 위 작은 편지</span>
+            <span class="shell-letter-sign">24시간 뒤 자동 삭제</span>
             <span id="shell-char-count" class="shell-char-count">0 / 60자</span>
           </div>
         </div>
         <p class="shell-wave-rule-note">
-          내가 적은 가리비 편지는 누군가 주워 읽기 전까지 해변에 머물며, 읽히고 나면 잠시 후 잔잔한 파도에 스르르 씻겨 바다로 돌아갑니다.
+          비속어·음담패설·성희롱·연락처·SNS·외부 링크·반복 도배는 차단돼요.
         </p>
       </div>
       <div class="shell-letter-footer">
-        <button id="shell-write-keep-btn" class="shell-btn-secondary title-font" type="button">그냥 간직하기</button>
-        <button id="shell-write-submit-btn" class="shell-btn-primary title-font" type="button">가리비에 담아 내려놓기</button>
+        <button id="shell-write-keep-btn" class="shell-btn-secondary title-font" type="button">취소</button>
+        <button id="shell-write-submit-btn" class="shell-btn-primary title-font" type="button">내려놓기</button>
       </div>
     </div>
   </div>
 
-  <!-- 다른 사람이 해변에 남겨둔 가리비 편지를 주웠을 때 읽는 따뜻한 편지지 모달 -->
+  <!-- 다른 사람이 해변에 남겨둔 가리비 편지를 주웠을 때 읽는 따뜻한 편지지 모달 (+ 신고하기) -->
   <div id="shell-read-modal" class="hidden">
     <div class="shell-modal-card shell-letter-card">
-      <div class="shell-letter-header">
-        <span class="shell-letter-seal title-font">🐚 해변에서 주운 가리비 편지</span>
-        <h2 id="shell-read-kind" class="title-font">분홍 가리비 속 작은 편지</h2>
-        <p id="shell-read-author">누군가 모래사장에 살포시 두고 간 마음이에요</p>
+      <div class="shell-letter-header shell-read-head-flex">
+        <div>
+          <span class="shell-letter-seal title-font">🐚 조개편지</span>
+          <h2 id="shell-read-kind" class="title-font">해변의 작은 편지</h2>
+          <p id="shell-read-author">누군가 모래사장에 두고 간 마음</p>
+        </div>
+        <button id="shell-report-toggle-btn" class="shell-report-trigger title-font" type="button">🚨 신고</button>
       </div>
       <div class="shell-modal-body">
         <div class="shell-letter-paper read-only">
@@ -1413,48 +1346,86 @@
             “오늘도 잔잔하고 따뜻한 하루 보내세요.”
           </blockquote>
         </div>
-        <p id="shell-read-wave-note" class="shell-wave-rule-note active-wash">
-          읽힌 가리비 편지는 잠시 후 밀려오는 잔잔한 파도에 스르르 씻겨 바다로 돌아갑니다.
+        <div id="shell-report-box" class="shell-report-box hidden">
+          <div class="shell-report-caption title-font">신고 사유를 선택하면 즉시 내 화면에서 숨겨져요</div>
+          <div class="shell-report-grid">
+            <button type="button" class="shell-report-chip title-font" data-report-reason="profanity">욕설·비속어</button>
+            <button type="button" class="shell-report-chip title-font" data-report-reason="sexual">음담패설·성희롱</button>
+            <button type="button" class="shell-report-chip title-font" data-report-reason="contact_ad">연락처·SNS·광고</button>
+            <button type="button" class="shell-report-chip title-font" data-report-reason="harassment_spam">혐오·괴롭힘·도배</button>
+          </div>
+        </div>
+        <p id="shell-read-wave-note" class="shell-wave-rule-note">
+          작성된 지 24시간이 지나면 파도에 씻겨 자동 삭제돼요.
         </p>
       </div>
       <div class="shell-letter-footer">
-        <button id="close-shell-read-btn" class="shell-btn-primary title-font" type="button">마음에 담고 닫기</button>
+        <button id="close-shell-read-btn" class="shell-btn-primary title-font" type="button">닫기</button>
       </div>
     </div>
   </div>
 
-  <!-- 해변에 놓인 일반 조개를 클릭했을 때 뜨는 '조개를 주울까요?' 어두운 유리 모달 (기본 시스템 모달과 통일) -->
+  <!-- 1인 운영자 전용 조개편지 신고 확인 · 숨김 · 영구 삭제 관리 모달 -->
+  <div id="admin-shell-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="admin-shell-title">
+    <div class="admin-shell-card glass-modal-card">
+      <div class="panel-header modal-head-flex">
+        <div>
+          <h2 id="admin-shell-title" class="title-font">🛡️ 운영자 편지 관리</h2>
+          <p id="admin-shell-status">신고된 조개편지를 숨기거나 삭제할 수 있어요</p>
+        </div>
+        <button id="admin-clear-reported-btn" class="admin-danger-mini hidden title-font" type="button">신고글 일괄삭제</button>
+      </div>
+      <div class="admin-auth-bar">
+        <input
+          id="admin-pw-input"
+          class="auth-input admin-pw-input"
+          type="password"
+          autocomplete="off"
+          placeholder="운영자 비밀번호 입력"
+        />
+        <button id="admin-load-btn" class="start-big-btn admin-load-btn title-font" type="button">조회</button>
+      </div>
+      <div id="admin-shell-list" class="admin-shell-list">
+        <div class="admin-empty-msg">운영자 비밀번호를 입력하고 [조회]를 눌러주세요.</div>
+      </div>
+      <div class="panel-footer">
+        <button id="close-admin-shell-btn" class="secondary-big-btn title-font" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 해변에 놓인 일반 조개를 클릭했을 때 뜨는 '조개를 주울까요?' 모달 -->
   <div id="shell-pickup-confirm-modal" class="hidden" role="dialog" aria-label="조개 줍기 확인">
     <div class="glass-modal-card shell-pickup-dark-card">
       <div class="shell-pickup-dark-body">
         <span id="shell-pickup-kind-chip" class="shell-pickup-dark-chip title-font">🐚 분홍 가리비</span>
         <h2 id="shell-pickup-title" class="shell-pickup-dark-title title-font">조개를 주울까요?</h2>
-        <p id="shell-pickup-desc" class="shell-pickup-dark-desc">모래사장 위에 놓인 예쁜 조개장식이에요. 편지는 하단 [조개편지] 버튼으로 분홍 가리비에만 남길 수 있어요.</p>
+        <p id="shell-pickup-desc" class="shell-pickup-dark-desc">모래 위의 조개 장식을 거둘 수 있어요.</p>
       </div>
       <div class="shell-pickup-dark-footer">
-        <button id="shell-pickup-cancel-btn" class="shell-dark-btn secondary title-font" type="button">그냥 두기</button>
-        <button id="shell-pickup-confirm-btn" class="shell-dark-btn primary title-font" type="button">조개 줍기</button>
+        <button id="shell-pickup-cancel-btn" class="shell-dark-btn secondary title-font" type="button">두기</button>
+        <button id="shell-pickup-confirm-btn" class="shell-dark-btn primary title-font" type="button">줍기</button>
       </div>
     </div>
   </div>
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=95"></script>
-  <script src="js/online.js?v=95"></script>
-  <script src="js/sound.js?v=95"></script>
+  <script src="js/config.js?v=97"></script>
+  <script src="js/online.js?v=97"></script>
+  <script src="js/sound.js?v=97"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=95"></script>
+  <script src="js/character.js?v=97"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=95"></script>
+  <script src="js/world.js?v=97"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=95"></script>
+  <script src="js/species_data.js?v=97"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=95"></script>
+  <script src="js/creatures.js?v=97"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=95"></script>
+  <script src="js/main.js?v=97"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
