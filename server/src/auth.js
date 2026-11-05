@@ -127,11 +127,18 @@ function providerConfigured(env, p) {
 }
 
 // 터미널에서 붙여넣을 때 섞여 들어간 방향키(ESC 시퀀스)·공백·줄바꿈 제거
+// + 화면에 안 보여서 같은 키를 여러 번 붙여넣은 경우(예: 7번 반복) 한 번만 남김
 function cleanKey(v) {
-  return String(v || '')
+  const s = String(v || '')
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .replace(/[\x00-\x1f\x7f\s]/g, '')
     .trim();
+  for (let len = 8; len <= s.length / 2; len++) {
+    if (s.length % len === 0 && s.slice(0, len).repeat(s.length / len) === s) {
+      return s.slice(0, len);
+    }
+  }
+  return s;
 }
 
 function authReady(env) {
@@ -212,14 +219,15 @@ async function exchangeCodeForUserId(env, p, code, state, redirectUri) {
   const tokenJson = await tokenRes.json().catch(() => ({}));
   const accessToken = tokenJson && tokenJson.access_token;
   if (!tokenRes.ok || !accessToken) {
-    throw new Error(`token_failed:${tokenRes.status}`);
+    const errInfo = tokenJson ? `${tokenJson.error || ''} ${tokenJson.error_code || ''} ${tokenJson.error_description || ''}` : '';
+    throw new Error(`token_failed:${tokenRes.status} ${errInfo}`.trim());
   }
 
   const userRes = await fetch(cfg.userUrl, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }
   });
   const userJson = await userRes.json().catch(() => ({}));
-  if (!userRes.ok) throw new Error(`user_failed:${userRes.status}`);
+  if (!userRes.ok) throw new Error(`user_failed:${userRes.status} ${JSON.stringify(userJson).slice(0, 160)}`);
 
   let sub = '';
   if (p === 'kakao') sub = userJson && userJson.id != null ? String(userJson.id) : '';
@@ -294,6 +302,7 @@ async function handleCallback(request, env, p, isOriginAllowed) {
     );
     return redirect(withFragment(st.r, 'ms_session', token));
   } catch (e) {
+    console.error('[auth] ' + p + ' login failed: ' + (e && e.message ? e.message : e));
     return redirect(withFragment(st.r, 'ms_auth_error', 'login_failed'));
   }
 }
@@ -393,6 +402,24 @@ export async function handleAuthRoutes(request, env, helpers) {
       },
       { headers: { ...cors, 'Cache-Control': 'no-store' } }
     );
+  }
+
+  // 개발계 전용 점검: 가짜 인증코드로 토큰 요청을 보내 키 조합이 맞는지만 확인 (실제 로그인·개인정보 없음)
+  if (path === '/auth/kakao/selftest' && String(env.ENV_NAME || '') === 'development') {
+    const form = new URLSearchParams();
+    form.set('grant_type', 'authorization_code');
+    form.set('client_id', cleanKey(env.KAKAO_CLIENT_ID));
+    const sec = cleanKey(env.KAKAO_CLIENT_SECRET);
+    if (sec) form.set('client_secret', sec);
+    form.set('code', 'selftest-invalid-code');
+    form.set('redirect_uri', callbackUrl(request.url, 'kakao'));
+    const r = await fetch(PROVIDERS.kakao.tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+      body: form.toString()
+    });
+    const j = await r.json().catch(() => ({}));
+    return Response.json({ status: r.status, error: j.error || '', code: j.error_code || '', secretLen: sec.length, idLen: cleanKey(env.KAKAO_CLIENT_ID).length });
   }
 
   const m = /^\/auth\/(kakao|google|naver)\/(start|callback)$/.exec(path);
