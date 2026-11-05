@@ -1841,6 +1841,10 @@ class OceanMetaverseApp {
     const tag = document.createElement('div');
     tag.className = 'char-name-tag' +
       (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : '');
+    if (role === 'npc') {
+      tag.style.display = 'none';
+      tag.hidden = true;
+    }
 
     if (role === 'me') {
       const meBadge = document.createElement('span');
@@ -1856,7 +1860,7 @@ class OceanMetaverseApp {
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'char-name-text';
-    nameSpan.textContent = name;
+    nameSpan.textContent = role === 'npc' ? '' : name;
     tag.appendChild(nameSpan);
 
     wrap.appendChild(bubble);
@@ -1869,6 +1873,7 @@ class OceanMetaverseApp {
       tag,
       nameSpan,
       isMe: Boolean(isMe),
+      isNpc: role === 'npc',
       targetGroup,
       charRef,
       bubbleTimer: 0,
@@ -3965,12 +3970,16 @@ class OceanMetaverseApp {
       avatarImg.src = this.capturePlayerAvatarDataUrl();
     }
 
+    const accountOpenBtn = document.getElementById('account-open-btn');
     const wardrobeAccountBtn = document.getElementById('wardrobe-account-btn');
     if (this.isLoggedInAccount()) {
       const tag = this.linkedProvider || (this.activeAccountInfo && this.activeAccountInfo.label) || '회원';
       if (miniBadge) {
-        miniBadge.textContent = '내 프로필';
+        miniBadge.textContent = '프로필';
         miniBadge.classList.add('linked');
+      }
+      if (accountOpenBtn) {
+        accountOpenBtn.classList.add('linked');
       }
       if (wardrobeAccountBtn) {
         wardrobeAccountBtn.textContent = '✓ 저장됨';
@@ -3986,6 +3995,9 @@ class OceanMetaverseApp {
       if (miniBadge) {
         miniBadge.textContent = '프로필';
         miniBadge.classList.remove('linked');
+      }
+      if (accountOpenBtn) {
+        accountOpenBtn.classList.remove('linked');
       }
       if (wardrobeAccountBtn) {
         wardrobeAccountBtn.textContent = '프로필';
@@ -4640,17 +4652,11 @@ class OceanMetaverseApp {
     this.sound.playMiracleSound(ev.id);
     this._syncMiracleChipUI();
 
-    // 기적 발생 시 주변 다이버들도 일제히 감탄하며 환호 모션! ("우와!! 이벤트구나!!")
-    const cheerLines = [
-      `우와!! ${ev.shortLabel} 기적이 시작됐어요!! 🤩`,
-      '대박!! 지금 바다랑 하늘 좀 보세요!! ✨',
-      '30분마다 오는 바다의 기적이다!! 사진 찍자 📸'
-    ];
+    // 기적 발생 시 주변 다이버들은 말풍선 없이 환호 모션만 연출
     this.npcs.forEach((npc, idx) => {
       setTimeout(() => {
         if (npc && npc.char) {
           npc.char.triggerEmote(idx % 2 === 0 ? 'cheer' : 'wave', 2.6);
-          this.showSpeechBubble(npc.label, cheerLines[idx % cheerLines.length], 4.5);
         }
       }, 280 + idx * 240);
     });
@@ -5055,14 +5061,12 @@ class OceanMetaverseApp {
     if (spotBannerEl) spotBannerEl.classList.add('hidden');
     this._updateSecretSpotDiscovery(0.016, true);
 
-    // 독립 신비 공간에 함께 들어와 있는 다이버들이 반갑게 인사 건네기
+    // 독립 신비 공간에 함께 있는 배경 다이버들은 말풍선 없이 손인사 모션만 연출
     const divers = this.realmNpcs[spot.id] || [];
     divers.forEach((npc, idx) => {
       setTimeout(() => {
         if (this.activeSpace !== spot.id || !npc || !npc.char) return;
         npc.char.triggerWave(2.2);
-        const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
-        this.showSpeechBubble(npc.label, msg, 4.0);
       }, 480 + idx * 520);
     });
   }
@@ -6123,7 +6127,11 @@ class OceanMetaverseApp {
               this.creaturesMgr.spawnGiantWhaleBubble(mid);
               this.sound.playCoopWhaleBubble(mid);
 
-              this.openDiverCardPopover(npc);
+              if (npc.isRemotePlayer) {
+                this.openDiverCardPopover(npc);
+              } else {
+                this.closeDiverCardPopover();
+              }
               return;
             }
           }
@@ -6251,8 +6259,8 @@ class OceanMetaverseApp {
         this.creaturesMgr.spawnHeartBubbles(pickedTreasure.position, 6, true);
         this.showToast(
           pickedTreasure.icon,
-          `${pickedTreasure.label} +1 획득!`,
-          `보물함에 💎바다유리 ${this.treasures.seaglass} · 🦪${this.treasures.pearl} · ⭐${this.treasures.starsand}개가 모였어요!`
+          `${pickedTreasure.label} +1`,
+          ''
         );
         return;
       }
@@ -6355,7 +6363,11 @@ class OceanMetaverseApp {
           this.creaturesMgr.spawnGiantWhaleBubble(mid);
           this.sound.playCoopWhaleBubble(mid);
 
-          this.openDiverCardPopover(npc);
+          if (npc.isRemotePlayer) {
+            this.openDiverCardPopover(npc);
+          } else {
+            this.closeDiverCardPopover();
+          }
           return;
         }
       }
@@ -7748,7 +7760,7 @@ class OceanMetaverseApp {
   }
 
   openDiverCardPopover(npc) {
-    if (!npc || !npc.cfg) return;
+    if (!npc || !npc.cfg || !npc.isRemotePlayer) return;
     this.selectedDiverNpc = npc;
     const pop = document.getElementById('diver-card-popover');
     const nameEl = document.getElementById('diver-card-name');
@@ -9961,22 +9973,6 @@ class OceanMetaverseApp {
       this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 18);
     }
 
-    // 바다를 유영하는 동안 일정 거리를 헤엄칠 때마다 자연스럽게 ‘영롱 바다유리’ 발견 보상 제공! (심해에서는 더욱 잘 발견됨)
-    if (this.activeSpace !== 'my_sanctuary' && inWater && curSpeed > 0.35) {
-      const isDeepSwim = (this.activeSpace === 'sea_of_light') || (this.playerPos.y <= -9.5);
-      this.swimSeaglassDistAcc = (this.swimSeaglassDistAcc || 0) + curSpeed * dt * (isDeepSwim ? 1.65 : 1.0);
-      if (this.swimSeaglassDistAcc >= 38.0) {
-        this.swimSeaglassDistAcc -= 38.0;
-        this.addTreasure('seaglass', 1, false);
-        this.creaturesMgr.spawnHeartBubbles(this.playerPos, 6, true);
-        this.showToast(
-          '💎',
-          isDeepSwim ? '심해를 유영하다 에메랄드 바다유리 +1 발견!' : '바다를 유영하다 영롱 바다유리 +1 발견!',
-          `💎1개를 선물하면 해양생물 친밀도가 +30 올라가요! (현재 보유 💎${this.treasures.seaglass}개)`
-        );
-      }
-    }
-
     // 가만히 물멍할 때는 거슬리는 물방울 소리가 잦아들고, 헤엄쳐 움직일 때만 은은한 물살 질감이 반응하도록 동기화
     this.sound.setMovingActivity(curSpeed > 0.25);
 
@@ -10015,15 +10011,15 @@ class OceanMetaverseApp {
       this._lastSandFootstepPhase = Math.floor(this.player.walkCycle / Math.PI);
     }
 
-    if (this.activeSpace !== 'my_sanctuary') {
+    if (this.activeSpace === 'public') {
       const pickedNearTreasure = this.world.checkTreasureProximity(this.playerPos);
       if (pickedNearTreasure) {
         this.addTreasure(pickedNearTreasure.kind, 1, false);
         this.creaturesMgr.spawnHeartBubbles(pickedNearTreasure.position, 6, true);
         this.showToast(
           pickedNearTreasure.icon,
-          `${pickedNearTreasure.label} +1 획득!`,
-          `보물함에 💎바다유리 ${this.treasures.seaglass} · 🦪${this.treasures.pearl} · ⭐${this.treasures.starsand}개가 모였어요!`
+          `${pickedNearTreasure.label} +1`,
+          ''
         );
       }
     }
@@ -10785,6 +10781,10 @@ class OceanMetaverseApp {
         }
       }
 
+      if (item.isNpc && item.bubbleTimer <= 0) {
+        hideLabelDOM(item, false);
+        continue;
+      }
       if (item.hiddenSpace || !item.targetGroup || !item.targetGroup.visible) {
         hideLabelDOM(item, true);
         continue;

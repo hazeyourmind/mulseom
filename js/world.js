@@ -8918,9 +8918,9 @@ class IslandOceanWorld {
       }
     }
 
-    // 기본 22개(해변·산호초 바다유리 12 + 자개 5 + 별모래 5) + 외해 심해 에메랄드 바다유리 44개 + 빛의 바다 심해 명소 18개 = 총 84개!
+    // 공개 바다·해변 전용 보물 노드 (비밀명소에는 바다유리 생성 안 함)
     const publicTotal = 66;
-    const realmExtra = this.realmGroups && this.realmGroups.sea_of_light ? 18 : 0;
+    const realmExtra = 0;
     const totalNodes = publicTotal + realmExtra;
 
     for (let i = 0; i < totalNodes; i++) {
@@ -9073,7 +9073,7 @@ class IslandOceanWorld {
   }
 
   checkTreasureProximity(playerPos) {
-    if (!playerPos || this.activeSpace === 'my_sanctuary') return null;
+    if (!playerPos || this.activeSpace !== 'public') return null;
     const isUnder = playerPos.y < -0.6;
     const horizLimSq = isUnder ? (2.75 * 2.75) : (2.15 * 2.15);
     const vertLim = isUnder ? 3.15 : 2.6;
@@ -9091,7 +9091,7 @@ class IslandOceanWorld {
   }
 
   pickTreasureNode(raycaster, maxDist = 42) {
-    if (!raycaster || !raycaster.ray || this.activeSpace === 'my_sanctuary') return null;
+    if (!raycaster || !raycaster.ray || this.activeSpace !== 'public') return null;
     const ray = raycaster.ray;
     for (let i = 0; i < this.treasureNodes.length; i++) {
       const tn = this.treasureNodes[i];
