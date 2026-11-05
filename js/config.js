@@ -34,10 +34,6 @@
 
   var ENV = isLocal || isDevPreview ? 'development' : 'production';
 
-  // 로컬에서 실행 중일 때는 로컬 실시간 서버(wrangler dev 기본 포트 8787)에 자동 연결합니다.
-  // Cloudflare 배포 후에는 아래 realtimeWsUrl 에 각 Worker의 wss://.../ws 주소를 채웁니다.
-  var localWsDefault = isLocal ? 'ws://127.0.0.1:8787/ws' : '';
-
   // 개발계에서만 ?ws=ws://... 쿼리로 테스트 서버 주소를 임시 지정할 수 있습니다.
   var queryWsOverride = '';
   if (ENV === 'development' && window.location && window.location.search) {
@@ -58,8 +54,7 @@
       // 관리자 테스트 모드: '바다의 기적' 버튼으로 이벤트를 즉시 전환 가능
       adminTestMode: true,
       // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime-dev)
-      // 예: 'wss://mulseom-realtime-dev.<내서브도메인>.workers.dev/ws'
-      realtimeWsUrl: queryWsOverride || localWsDefault || '',
+      realtimeWsUrl: queryWsOverride || 'wss://mulseom-realtime-dev.hazeyourmind.workers.dev/ws',
       defaultRoom: 'island-1',
       // 추후 정식 계정·도감 클라우드 저장 단계용 (현재는 사용하지 않음)
       supabaseUrl: '',
@@ -79,8 +74,7 @@
       label: '운영계',
       adminTestMode: false,
       // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime)
-      // 예: 'wss://mulseom-realtime.<내서브도메인>.workers.dev/ws'
-      realtimeWsUrl: '',
+      realtimeWsUrl: 'wss://mulseom-realtime.hazeyourmind.workers.dev/ws',
       defaultRoom: 'island-1',
       supabaseUrl: '',
       supabaseAnonKey: '',
