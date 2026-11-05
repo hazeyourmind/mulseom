@@ -152,8 +152,41 @@ export class MulseomRoom extends DurableObject {
     super(ctx, env);
     this.env = env;
     this._todayStats = null;
+    this._roomShells = null;
     // 유휴 상태에서 keepalive ping이 DO를 깨우지 않도록 엣지 자동 응답 등록 (무료 한도 절약)
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  async _loadRoomShells(now = Date.now()) {
+    if (!Array.isArray(this._roomShells)) {
+      try {
+        const stored = await this.ctx.storage.get('beach_shells');
+        this._roomShells = Array.isArray(stored) ? stored : [];
+      } catch (e) {
+        this._roomShells = [];
+      }
+    }
+    const beforeLen = this._roomShells.length;
+    this._roomShells = this._roomShells.filter(
+      sh => sh && typeof sh.id === 'string' && !(sh.isRead && sh.readAt && now - sh.readAt > 16000)
+    );
+    if (this._roomShells.length !== beforeLen) {
+      try {
+        await this.ctx.storage.put('beach_shells', this._roomShells);
+      } catch (e) {
+        // 무시
+      }
+    }
+    return this._roomShells;
+  }
+
+  async _saveRoomShells() {
+    if (!Array.isArray(this._roomShells)) return;
+    try {
+      await this.ctx.storage.put('beach_shells', this._roomShells);
+    } catch (e) {
+      // 무시
+    }
   }
 
   _getJoinedSessions(excludeWs = null) {
@@ -323,6 +356,7 @@ export class MulseomRoom extends DurableObject {
 
       const onlineCount = others.length + 1;
       const todayCount = await this._recordVisitAndGetTodayCount(msg.visitToken, onlineCount);
+      const shells = await this._loadRoomShells(now);
       const peers = [];
       for (const { session: peerSession } of others) {
         if (peerSession.active) {
@@ -338,7 +372,8 @@ export class MulseomRoom extends DurableObject {
           room: session.room,
           onlineCount,
           todayCount,
-          peers
+          peers,
+          shells
         })
       );
 
@@ -547,6 +582,83 @@ export class MulseomRoom extends DurableObject {
           })
         );
       }
+      return;
+    }
+
+    if (msg.t === 'shell_drop') {
+      if (now - (session.lastShellAt || 0) < 280) return;
+      session.lastShellAt = now;
+      ws.serializeAttachment(session);
+
+      const cleanId =
+        String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) ||
+        `sh_${now.toString(36)}_${session.id.slice(0, 4)}`;
+      const rawMsg = String(msg.message || '')
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const slicedMsg = Array.from(rawMsg).slice(0, 80).join('');
+      const cleanMsg = slicedMsg ? filterChat(slicedMsg).text : '';
+      const kindIndex = cleanMsg ? 0 : Math.max(0, Math.min(4, Math.floor(Number(msg.kindIndex) || 0)));
+
+      const shell = {
+        id: cleanId,
+        kindIndex,
+        x: clampNum(msg.x, -25, 25, 0),
+        z: clampNum(msg.z, -25, 25, 10),
+        rotY: clampNum(msg.rotY, -6.5, 6.5, 0),
+        message: cleanMsg,
+        author: cleanMsg ? session.name : '',
+        isRead: false,
+        readAt: 0,
+        createdAt: now
+      };
+
+      const shells = await this._loadRoomShells(now);
+      const dupIdx = shells.findIndex(s => s && s.id === cleanId);
+      if (dupIdx >= 0) shells.splice(dupIdx, 1);
+      if (shells.length >= 120) {
+        let rmIdx = shells.findIndex(s => !s.message || s.isRead);
+        if (rmIdx < 0) rmIdx = 0;
+        shells.splice(rmIdx, 1);
+      }
+      shells.push(shell);
+      await this._saveRoomShells();
+
+      this._broadcast({ t: 'shell_drop', shell }, null, ws);
+      return;
+    }
+
+    if (msg.t === 'shell_pickup') {
+      if (now - (session.lastShellAt || 0) < 120) return;
+      session.lastShellAt = now;
+      ws.serializeAttachment(session);
+
+      const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+      if (!cleanId) return;
+
+      const shells = await this._loadRoomShells(now);
+      const idx = shells.findIndex(s => s && s.id === cleanId);
+      if (idx >= 0) {
+        shells.splice(idx, 1);
+        await this._saveRoomShells();
+      }
+      this._broadcast({ t: 'shell_pickup', id: cleanId }, null, ws);
+      return;
+    }
+
+    if (msg.t === 'shell_read') {
+      const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+      if (!cleanId) return;
+
+      const shells = await this._loadRoomShells(now);
+      const target = shells.find(s => s && s.id === cleanId);
+      if (target && !target.isRead) {
+        target.isRead = true;
+        target.readAt = now;
+        await this._saveRoomShells();
+      }
+      this._broadcast({ t: 'shell_read', id: cleanId }, null, ws);
     }
   }
 

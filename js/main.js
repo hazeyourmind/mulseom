@@ -7339,6 +7339,9 @@ class OceanMetaverseApp {
     // 1) 편지가 담긴 분홍 가리비를 클릭했을 때 -> 편지를 열어 읽고, 읽힌 순간부터 15초 후 잔잔한 파도에 스르르 씻겨 사라짐!
     if (pickedShell.message) {
       const firstRead = this.world.markShellMessageRead(pickedShell, 15.0);
+      if (firstRead && this.online && pickedShell.id) {
+        this.online.sendShellRead(pickedShell.id);
+      }
       this._syncSharedUnreadMessageShellsFromWorld();
       this.sound.playTreasureChime(pos);
       if (this.creaturesMgr) {
@@ -7395,6 +7398,9 @@ class OceanMetaverseApp {
     const pos = target.mesh ? target.mesh.position.clone() : this.playerPos;
     const removed = this.world.pickupShellItem(target);
     if (removed) {
+      if (this.online && target.id) {
+        this.online.sendShellPickup(target.id);
+      }
       this.sound.ensureReady();
       this.sound.playShellDrop(true, pos);
       if (!this.isLyingOnTowel && this.player) {
@@ -7500,6 +7506,9 @@ class OceanMetaverseApp {
     });
 
     if (placed) {
+      if (this.online) {
+        this.online.sendShellDrop(placed);
+      }
       this.todaySeaStats.shellsLeft = (this.todaySeaStats.shellsLeft || 0) + 1;
       this._updateTodaySeaCard(0, true);
       this._syncSharedUnreadMessageShellsFromWorld();
@@ -8309,6 +8318,9 @@ class OceanMetaverseApp {
 
     const placed = this.world.dropBeachShell(dx, dz, this.selectedShellKindIndex);
     if (placed) {
+      if (this.online) {
+        this.online.sendShellDrop(placed);
+      }
       this.todaySeaStats.shellsLeft = (this.todaySeaStats.shellsLeft || 0) + 1;
       this._updateTodaySeaCard(0, true);
       this._saveUserProfile();
@@ -8354,6 +8366,9 @@ class OceanMetaverseApp {
       } else {
         const pos = target.mesh ? target.mesh.position.clone() : this.playerPos;
         this.world.pickupShellItem(target);
+        if (this.online && target.id) {
+          this.online.sendShellPickup(target.id);
+        }
         this.sound.playShellDrop(true, pos);
       }
     }
@@ -11014,6 +11029,9 @@ class OceanMetaverseApp {
         if (mulseomFeatureOn('positionSync') && Array.isArray(data.peers)) {
           data.peers.forEach(p => this._spawnOrUpdateRemotePeer(p));
         }
+        if (Array.isArray(data.shells)) {
+          data.shells.forEach(sh => this._spawnRemoteBeachShell(sh, false));
+        }
         if (typeof this._renderLivePresenceCounts === 'function') {
           this._renderLivePresenceCounts();
         }
@@ -11128,6 +11146,29 @@ class OceanMetaverseApp {
         if (msg && msg.msg) {
           this.showToast('🫧', '바다 안내', msg.msg);
         }
+      },
+      onShellDrop: sh => {
+        this._spawnRemoteBeachShell(sh, true);
+      },
+      onShellPickup: shellId => {
+        if (!this.world || !shellId) return;
+        const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
+        if (!target) return;
+        if (this.pendingPickupShell === target) {
+          this.closeShellPickupConfirmModal(false);
+        }
+        const idx = this.world.droppedShells.indexOf(target);
+        if (idx >= 0) this.world.droppedShells.splice(idx, 1);
+        if (target.mesh && this.world.droppedShellGroup) {
+          this.world.droppedShellGroup.remove(target.mesh);
+        }
+      },
+      onShellRead: shellId => {
+        if (!this.world || !shellId) return;
+        const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
+        if (target && target.message && !target.isRead) {
+          this.world.markShellMessageRead(target, 15.0);
+        }
       }
     });
 
@@ -11138,6 +11179,44 @@ class OceanMetaverseApp {
       space: this.activeSpace || 'public',
       pose: this._buildMyNetPose()
     });
+  }
+
+  _spawnRemoteBeachShell(sh, playFx = false) {
+    if (!this.world || !sh || !sh.id) return;
+    const exists = (this.world.droppedShells || []).some(s => s && s.id === sh.id);
+    if (exists) return;
+    let remainWash = 15.0;
+    if (sh.isRead && sh.readAt) {
+      remainWash = Math.max(2.0, 15.0 - (Date.now() - Number(sh.readAt)) / 1000);
+    }
+    const item = this.world.dropBeachShell(
+      Number(sh.x) || 0,
+      Number(sh.z) || 0,
+      Number(sh.kindIndex) || 0,
+      true,
+      Number.isFinite(Number(sh.rotY)) ? Number(sh.rotY) : 0,
+      {
+        id: String(sh.id),
+        message: sh.message ? String(sh.message) : '',
+        author: sh.author ? String(sh.author) : '',
+        isRead: Boolean(sh.isRead),
+        washTimer: remainWash,
+        isNatural: true
+      }
+    );
+    if (item && playFx) {
+      item.popTimer = 0.28;
+      if (item.mesh) item.mesh.scale.setScalar(0.25);
+      if (this.activeSpace === 'public' && !this.isWardrobeOpen && this.sound) {
+        const fxPos = item.mesh ? item.mesh.position : this.playerPos;
+        if (item.message) {
+          this.sound.playTreasureChime(fxPos);
+          if (this.creaturesMgr) this.creaturesMgr.spawnHeartBubbles(fxPos, 5, true);
+        } else {
+          this.sound.playShellDrop(false, fxPos);
+        }
+      }
+    }
   }
 
   _buildMyNetPose() {

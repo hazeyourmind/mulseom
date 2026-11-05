@@ -329,7 +329,8 @@
             room: this.room,
             onlineCount: this.onlineCount,
             todayCount: this.todayCount,
-            peers: Array.isArray(msg.peers) ? msg.peers : []
+            peers: Array.isArray(msg.peers) ? msg.peers : [],
+            shells: Array.isArray(msg.shells) ? msg.shells : []
           });
         }
         break;
@@ -401,6 +402,24 @@
       case 'friend_res_in': {
         if (msg.fromId && msg.fromId !== this.myId && typeof this.handlers.onFriendResponse === 'function') {
           this.handlers.onFriendResponse(msg);
+        }
+        break;
+      }
+      case 'shell_drop': {
+        if (msg.shell && typeof this.handlers.onShellDrop === 'function') {
+          this.handlers.onShellDrop(msg.shell);
+        }
+        break;
+      }
+      case 'shell_pickup': {
+        if (msg.id && typeof this.handlers.onShellPickup === 'function') {
+          this.handlers.onShellPickup(msg.id);
+        }
+        break;
+      }
+      case 'shell_read': {
+        if (msg.id && typeof this.handlers.onShellRead === 'function') {
+          this.handlers.onShellRead(msg.id);
         }
         break;
       }
@@ -577,6 +596,35 @@
       toId: toId || '',
       toName: toName || '',
       accepted: Boolean(accepted)
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendShellDrop = function (item) {
+    if (!this.isConnected() || !item) return false;
+    return this._sendRaw({
+      t: 'shell_drop',
+      id: item.id || '',
+      kindIndex: Number(item.kindIndex) || 0,
+      x: round2(item.x),
+      z: round2(item.z),
+      rotY: round2(item.rotY),
+      message: item.message ? String(item.message).slice(0, 80) : ''
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendShellPickup = function (shellId) {
+    if (!this.isConnected() || !shellId) return false;
+    return this._sendRaw({
+      t: 'shell_pickup',
+      id: String(shellId)
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendShellRead = function (shellId) {
+    if (!this.isConnected() || !shellId) return false;
+    return this._sendRaw({
+      t: 'shell_read',
+      id: String(shellId)
     });
   };
 
