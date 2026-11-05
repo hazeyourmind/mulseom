@@ -4713,6 +4713,16 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
   background: rgba(222, 205, 182, 0.85);
 }
 
+.shell-report-footer-btn {
+  background: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.42);
+  color: #be123c;
+}
+
+.shell-report-footer-btn:active {
+  background: rgba(244, 63, 94, 0.22);
+}
+
 .shell-btn-primary {
   flex: 1;
   background: linear-gradient(135deg, #e78f74 0%, #db765b 100%);

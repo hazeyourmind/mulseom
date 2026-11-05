@@ -6287,18 +6287,7 @@ class OceanMetaverseApp {
         return;
       }
 
-      // 1-B) 해변·바닷속 반짝이는 수집 보물(영롱 바다유리·무지개자개·별모래) 터치 시 즉시 획득!
-      const pickedTreasure = this.world.pickTreasureNode(this.raycaster, Math.min(48, solidSandDist + 0.7));
-      if (pickedTreasure && !(solidSandDist < Infinity && pickedTreasure.position.y < -0.35)) {
-        this.addTreasure(pickedTreasure.kind, 1, false);
-        this.creaturesMgr.spawnHeartBubbles(pickedTreasure.position, 6, true);
-        this.showToast(
-          pickedTreasure.icon,
-          `${pickedTreasure.label} +1`,
-          ''
-        );
-        return;
-      }
+      // 1-B) 바다유리·자개·별모래는 멀리서 터치해도 줍지 않음 (캐릭터가 가까이 다가가야만 자동 획득)
 
       // 2) 황금 보석상자 발견 대박 보상 & 대왕 진주조개 터치 보상!
       const propGroups = this.world.interactiveProps.map(p => p.group);
@@ -7365,7 +7354,9 @@ class OceanMetaverseApp {
     this.currentReadingShell = shell;
     if (reportBox) reportBox.classList.add('hidden');
     if (reportBtn) {
-      reportBtn.classList.toggle('hidden', Boolean(shell.isSeedVisitor));
+      // 내가 직접 놓은 편지만 신고 버튼 숨김 (다른 이용자·기본 안내 편지는 모두 신고 가능)
+      const isMyOwnLetter = !shell.isRemote && !shell.isSeedVisitor && !shell.isNatural;
+      reportBtn.classList.toggle('hidden', isMyOwnLetter);
     }
 
     if (kindEl) {
@@ -7410,7 +7401,7 @@ class OceanMetaverseApp {
       this.world.pickupShellItem(shell);
     }
     this._syncSharedUnreadMessageShellsFromWorld();
-    if (this.online && shell.id && typeof this.online.sendShellReport === 'function') {
+    if (this.online && shell.id && shell.isRemote && typeof this.online.sendShellReport === 'function') {
       this.online.sendShellReport(shell.id, reason);
     }
     this.closeShellReadModal();
@@ -10049,13 +10040,9 @@ class OceanMetaverseApp {
     if (this.activeSpace === 'public') {
       const pickedNearTreasure = this.world.checkTreasureProximity(this.playerPos);
       if (pickedNearTreasure) {
+        // 알림 글 없이 반짝 효과음 + 왼쪽 보물 숫자 통통 튀는 효과로만 표시
         this.addTreasure(pickedNearTreasure.kind, 1, false);
         this.creaturesMgr.spawnHeartBubbles(pickedNearTreasure.position, 6, true);
-        this.showToast(
-          pickedNearTreasure.icon,
-          `${pickedNearTreasure.label} +1`,
-          ''
-        );
       }
     }
 
