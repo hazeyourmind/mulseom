@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=88" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=89" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=88" />
+  <link rel="stylesheet" href="css/style.css?v=89" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -71,7 +71,7 @@
     <div class="mulseom-content-inner">
       <div class="mulseom-brand-wrap">
         <div class="mulseom-logo-mark">
-          <img id="mulseom-logo-img" class="mulseom-logo-img" src="assets/mulseom-logo.svg?v=88" alt="물섬 브랜드 로고" decoding="sync" />
+          <img id="mulseom-logo-img" class="mulseom-logo-img" src="assets/mulseom-logo.svg?v=89" alt="물섬 브랜드 로고" decoding="sync" />
         </div>
         <p id="mulseom-slogan" class="mulseom-slogan">나만의 작은 바다.</p>
         <p id="mulseom-intro" class="mulseom-intro">바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 곳.</p>
@@ -355,11 +355,11 @@
       <button id="presence-btn" class="hud-glass-pill presence-pill static-pill" type="button" aria-label="실시간 바다 방문자 현황">
         <span class="live-pulse-dot"></span>
         <span class="presence-counts">
-          <strong id="online-count-text" class="title-font">현재 17명</strong>
+          <strong id="online-count-text" class="title-font">바다 연결 중…</strong>
           <span class="presence-divider hidden" hidden>·</span>
           <span id="friends-top-label" class="friends-top-label title-font hidden" hidden>내 친구</span>
           <span class="presence-divider today-sep">|</span>
-          <span id="today-count-text" class="today-count-inline">오늘 284명</span>
+          <span id="today-count-text" class="today-count-inline">NPC 17명</span>
         </span>
       </button>
 
@@ -1028,7 +1028,7 @@
                 <strong class="title-font">★ 내 바다 친구</strong>
                 <span id="friends-online-badge" class="save-pill">내 친구 0명</span>
               </div>
-              <p class="friends-sub-guide">친구가 머무는 해변·노천 온천·비밀 명소 옆으로 바로 헤엄쳐 갈 수 있어요. 지금은 싱글플레이라 바다 친구는 모두 NPC 캐릭터예요.</p>
+              <p class="friends-sub-guide">실시간으로 만난 다이버와 바다 NPC 친구가 머무는 해변·노천 온천·비밀 명소 옆으로 바로 헤엄쳐 갈 수 있어요.</p>
               <div id="friends-list" class="friends-list tall"></div>
             </div>
 
@@ -1368,20 +1368,21 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=88"></script>
-  <script src="js/sound.js?v=88"></script>
+  <script src="js/config.js?v=89"></script>
+  <script src="js/online.js?v=89"></script>
+  <script src="js/sound.js?v=89"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=88"></script>
+  <script src="js/character.js?v=89"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=88"></script>
+  <script src="js/world.js?v=89"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=88"></script>
+  <script src="js/species_data.js?v=89"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=88"></script>
+  <script src="js/creatures.js?v=89"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=88"></script>
+  <script src="js/main.js?v=89"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
@@ -1391,6 +1392,7 @@
         'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js'
       ];
       var localModules = [
+        { src: 'js/online.js', check: function () { return window.Game && window.Game.OnlineClient; } },
         { src: 'js/sound.js', check: function () { return window.Game && window.Game.SoundEngine; } },
         { src: 'js/character.js', check: function () { return window.Game && window.Game.CuteCharacter; } },
         { src: 'js/world.js', check: function () { return window.Game && window.Game.IslandOceanWorld; } },

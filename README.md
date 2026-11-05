@@ -1,49 +1,51 @@
 # 물섬 (MULSEOM)
 
-나만의 작은 바다. 빌드 과정이 없는 정적 웹 게임입니다(HTML + CSS + JavaScript + Three.js r149).
+나만의 작은 바다 — 사람들이 바로 들어와 함께 헤엄치고 소통하는 실시간 웹 메타버스입니다(HTML + CSS + JavaScript + Three.js r149 + Cloudflare Durable Objects).
 
-## 환경 구성
+## 환경 구성 (개발계 · 운영계 완전 분리)
 
-| 구분 | Git 브랜치 | 주소 (Cloudflare Pages 무료) | 관리자 테스트 모드 |
-|---|---|---|---|
-| 운영계 (일반 공개) | `main` | `https://mulseom.pages.dev` | 꺼짐 |
-| 개발계 (신규 기능 검증) | `dev` | `https://dev.mulseom.pages.dev` | 켜짐 |
-| 내 컴퓨터 | — | `http://localhost:8765` 또는 `index.html` 직접 열기 | 켜짐 |
+| 구분 | Git 브랜치 | 게임 웹 주소 (Cloudflare Pages 무료) | 실시간 서버 (Cloudflare Workers 무료) | 관리자 테스트 모드 |
+|---|---|---|---|---|
+| 운영계 (일반 공개) | `main` | `https://mulseom.pages.dev` | `mulseom-realtime` | 꺼짐 (`false`) |
+| 개발계 (신규 기능 검증) | `dev` | `https://dev.mulseom.pages.dev` | `mulseom-realtime-dev` | 켜짐 (`true`) |
+| 내 컴퓨터 | `dev` | `http://127.0.0.1:8765` | `ws://127.0.0.1:8787/ws` | 켜짐 (`true`) |
 
 - 운영계·개발계 판별은 [`js/config.js`](js/config.js)가 **접속 주소**로 자동 결정합니다. 애매하면 항상 운영계로 취급합니다.
-- 프로젝트 이름 `mulseom`이 이미 사용 중이면 Cloudflare가 다른 이름을 붙일 수 있습니다(예: `mulseom-abc.pages.dev`). 그 경우에도 `dev.` 로 시작하는 주소는 개발계로 인식됩니다.
+- 개발계와 운영계는 **실시간 서버 자체가 분리**되어 있어, 개발 중에 테스트하는 캐릭터나 채팅이 실제 운영 바다에 절대 섞이지 않습니다.
 
-## Cloudflare Pages 설정값
+## 구현된 메타버스 · 저장 정책
 
-| 항목 | 값 |
-|---|---|
-| Framework preset | `None` |
-| Build command | (비워 둠) |
-| Build output directory | `/` (프로젝트 루트) |
-| Production branch | `main` |
-| Preview branches | `dev` 만 (Custom branches) |
+- **실시간 멀티플레이 (`js/online.js` + `server/`)**:
+  - 실제 접속자 수 실시간 표시 (`실시간 N명 | NPC 17명`)
+  - 다른 이용자 캐릭터 외형·별명·수영 영법·위치·휴식 모션 실시간 동기화
+  - 실시간 말풍선 채팅 및 손 흔들기·하트·응원·춤 이모션 동기화
+  - 한국어·영어 욕설 자동 순화(`♡`) 및 연속 도배 방지(클라이언트·서버 이중 적용)
+  - 배경 NPC 캐릭터는 보존하되 이름표에 `NPC` 배지를 붙여 실제 사람과 명확히 구분
+- **방문자 / 프로필 저장 규칙**:
+  - **방문자(로그인하지 않은 사람)** 는 브라우저에 아무것도 저장하지 않아 새로고침·재접속할 때마다 처음부터 시작합니다.
+  - 로컬 프로필을 만든(로그인한) 사람만 이 브라우저 `localStorage`에 코디·도감·아지트가 저장됩니다.
 
-## 작업 규칙
+## 로컬 실행 (내 컴퓨터에서 확인하기)
 
-1. 새 기능은 **항상 `dev` 브랜치**에서 작업하고 개발계 주소에서 확인합니다.
-2. `dev`에 올린 코드는 **운영계에 자동 반영되지 않습니다.**
-3. 운영계 반영은 GitHub에서 `dev → main` Pull Request를 만들고 **직접 승인(Merge)** 할 때만 이뤄집니다.
-4. 운영 반영 후에는 버전 태그(`v1.0.0`, `v1.0.1` …)를 남깁니다.
-5. 문제가 생기면 Cloudflare Pages 대시보드의 배포 이력에서 이전 배포로 **롤백**합니다. 자세한 절차는 [docs/RELEASE.md](docs/RELEASE.md)를 보세요.
-
-## 로컬 실행
+터미널 창 2개에서 각각 실행합니다.
 
 ```bash
+# 1) 실시간 메타버스 서버 (포트 8787)
+cd server && npx wrangler@4 dev --local --port 8787
+
+# 2) 게임 화면 서버 (포트 8765)
 python3 -m http.server 8765
-# 브라우저에서 http://localhost:8765 열기
+# 브라우저 창 2개를 열어 http://127.0.0.1:8765 에 접속하면 두 캐릭터가 실시간으로 만납니다.
 ```
 
-## 현재 공개 범위 (싱글플레이)
+## 작업 및 배포 규칙
 
-- 화면 속 다른 다이버는 모두 **NPC**입니다. 상단에는 `NPC 다이버 N명 | 싱글플레이`로 표시합니다.
-- 계정은 정식 회원이 아닌 **이 브라우저 전용 로컬 프로필**입니다. 소셜 로그인은 '준비 중'으로 비활성화했습니다.
-- **방문자(비로그인)는 아무것도 저장되지 않아** 새로고침·재접속 시 처음부터 시작합니다.
-- 로컬 프로필을 만든(로그인한) 사람만 기록이 이 브라우저 `localStorage`에 저장됩니다.
-- 실제 멀티플레이 계획은 [docs/MULTIPLAYER_PLAN.md](docs/MULTIPLAYER_PLAN.md)에 있습니다.
+1. 새 기능은 **항상 `dev` 브랜치**에서 작업하고 개발계에서 확인합니다.
+2. `dev`에 올린 코드는 **운영계에 자동 반영되지 않습니다.**
+3. 운영계 반영은 GitHub에서 `dev → main` Pull Request를 만들고 **직접 승인(Merge)** 할 때만 이뤄집니다.
+4. 실시간 서버 배포 명령어:
+   - 개발계 서버: `cd server && npx wrangler@4 deploy`
+   - 운영계 서버: `cd server && npx wrangler@4 deploy --env production`
+5. 문제가 생기면 Cloudflare 대시보드의 배포 이력에서 이전 배포로 즉시 **롤백**합니다 ([docs/RELEASE.md](docs/RELEASE.md)).
 
-> 이 저장소의 파일은 모두 공개 사이트에도 그대로 올라갑니다. **비밀번호·service_role 키 같은 비밀값은 절대 커밋하지 마세요.**
+> 이 저장소의 파일은 공개 사이트에도 올라갑니다. **비밀번호·비밀키 같은 민감 정보는 절대 커밋하지 마세요.**

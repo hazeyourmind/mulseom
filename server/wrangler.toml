@@ -1,0 +1,40 @@
+# 물섬 실시간 서버 (Cloudflare Workers + Durable Objects, 무료 플랜)
+# - 개발계: mulseom-realtime-dev   (기본 환경)
+# - 운영계: mulseom-realtime       (--env production)
+# 두 서버는 완전히 분리되어 서로의 접속자·채팅이 섞이지 않습니다.
+
+name = "mulseom-realtime-dev"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "MulseomRoom"
+
+# 무료 플랜은 SQLite 기반 Durable Object만 사용 가능
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MulseomRoom"]
+
+[vars]
+ENV_NAME = "development"
+# 접속을 허용할 게임 주소 (다른 사이트가 이 서버를 무단 사용하지 못하게 막음)
+ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,https://dev.mulseom.pages.dev"
+# 이 접미사로 끝나는 https 주소도 허용 (Cloudflare Pages 미리보기 주소들)
+ALLOWED_ORIGIN_SUFFIXES = ".mulseom.pages.dev"
+# 바다(방) 하나당 최대 인원 (넘으면 다음 바다로 자동 배정)
+MAX_PLAYERS = "50"
+
+[env.production]
+name = "mulseom-realtime"
+
+[[env.production.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "MulseomRoom"
+
+[env.production.vars]
+ENV_NAME = "production"
+ALLOWED_ORIGINS = "https://mulseom.pages.dev"
+ALLOWED_ORIGIN_SUFFIXES = ""
+MAX_PLAYERS = "50"

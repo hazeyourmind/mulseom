@@ -951,6 +951,10 @@ class OceanMetaverseApp {
 
     this.npcs = [];
     this.realmNpcs = {};
+    this.remotePeers = new Map();
+    this.online = null;
+    this.onlineStatus = 'unconfigured';
+    this.liveOnlineCount = 1;
     this.labelItems = [];
     this.toastTimer = null;
     this.lastPhotoBlob = null;
@@ -991,6 +995,7 @@ class OceanMetaverseApp {
     this._setupBookFilterTabs();
     this._updateBookBadge();
     this._syncActiveBuddyChipUI();
+    this._setupRealtimeMultiplayer();
 
     if (this.isFirstStart && this.isWardrobeOpen) {
       this._setStartStudioSceneMode(true);
@@ -1524,6 +1529,7 @@ class OceanMetaverseApp {
     this._refreshAttendanceDot();
     this._updateBookBadge();
     this._syncActiveBuddyChipUI();
+    this._syncMyOnlineProfile();
     this._refreshAccountUI();
     this._syncSanctuarySaveHint();
     if (this.isFirstStart && this.isWardrobeOpen) {
@@ -1788,7 +1794,7 @@ class OceanMetaverseApp {
     }
   }
 
-  _createCharacterLabel(name, isMe, targetGroup, charRef = null) {
+  _createCharacterLabel(name, isMe, targetGroup, charRef = null, roleKind = null) {
     const container = document.getElementById('labels-container');
     const wrap = document.createElement('div');
     wrap.className = 'char-label';
@@ -1797,14 +1803,26 @@ class OceanMetaverseApp {
     bubble.className = 'speech-bubble';
     bubble.style.display = 'none';
 
+    const role = isMe ? 'me' : (roleKind || 'npc');
     const tag = document.createElement('div');
-    tag.className = 'char-name-tag' + (isMe ? ' me' : '');
+    tag.className = 'char-name-tag' +
+      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : ' npc-tag');
 
-    if (isMe) {
+    if (role === 'me') {
       const meBadge = document.createElement('span');
       meBadge.className = 'char-me-badge';
       meBadge.textContent = '나';
       tag.appendChild(meBadge);
+    } else if (role === 'remote') {
+      const peerDot = document.createElement('span');
+      peerDot.className = 'char-peer-dot';
+      peerDot.setAttribute('aria-hidden', 'true');
+      tag.appendChild(peerDot);
+    } else if (role === 'npc') {
+      const npcBadge = document.createElement('span');
+      npcBadge.className = 'char-npc-badge';
+      npcBadge.textContent = 'NPC';
+      tag.appendChild(npcBadge);
     }
 
     const nameSpan = document.createElement('span');
@@ -1903,6 +1921,15 @@ class OceanMetaverseApp {
         if (npc.label) npc.label.hiddenSpace = !visible;
       });
     });
+
+    // 실시간 멀티플레이 원격 다이버 공간별 가시성 전환 (개인 아지트에서는 숨김)
+    if (this.remotePeers) {
+      this.remotePeers.forEach(peer => {
+        const showPeer = next !== 'my_sanctuary' && peer.spaceId === next;
+        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+        if (peer.label) peer.label.hiddenSpace = !showPeer;
+      });
+    }
 
     this.clearPendingHotSpringSeat();
     if (next !== 'my_sanctuary') {
@@ -3311,6 +3338,7 @@ class OceanMetaverseApp {
     } else {
       this._saveUserProfile(true);
     }
+    this._syncMyOnlineProfile();
 
     this.sound.ensureReady();
     this.sound.playBubbleRing(this.playerPos);
@@ -3387,70 +3415,54 @@ class OceanMetaverseApp {
   }
 
   _setupAccountAndPresenceUI() {
-    // 1. 왼쪽 상단 실시간 접속 다이버 수 & 오늘 다녀간 방문자 수 표시
+    // 1. 왼쪽 상단 실시간 접속 다이버 수 & 배경 NPC 수 정직하게 표시 (가짜 방문자 수 연출 없음, 방문자 localStorage 기록 없음)
     const onlineEl = document.getElementById('online-count-text');
     const todayEl = document.getElementById('today-count-text');
     const friendsTodayPill = document.getElementById('friends-today-pill');
+    const presenceBtn = document.getElementById('presence-btn');
 
-    const nowDate = new Date();
-    const dateKey = `${nowDate.getFullYear()}-${nowDate.getMonth() + 1}-${nowDate.getDate()}`;
-    const hour = nowDate.getHours();
-
-    // [싱글플레이 공개 모드] 실제 접속자 집계(Supabase Realtime Presence)가 켜지기 전까지는
-    // NPC 수를 실제 접속자처럼 보이지 않도록 'NPC 다이버 N명 | 싱글플레이'로 정직하게 표시합니다.
-    // (기존 NPC 시스템과 아래 연출 코드는 그대로 보존 — features.realtimePresence 가 켜지면 기존 표시 경로 사용)
-    if (!mulseomFeatureOn('realtimePresence')) {
-      const presenceBtn = document.getElementById('presence-btn');
-      if (presenceBtn) {
-        presenceBtn.setAttribute('aria-label', '싱글플레이 모드 · 화면 속 다른 다이버는 모두 NPC 캐릭터예요');
-        presenceBtn.setAttribute('title', '싱글플레이 모드 · 화면 속 다른 다이버는 모두 NPC 캐릭터예요');
-      }
-      this.todayVisitorCount = 0;
-      const renderSinglePlayerPresence = () => {
-        const npcCount = this._getAllLiveDivers().length;
-        if (onlineEl) onlineEl.textContent = `NPC 다이버 ${npcCount}명`;
-        if (todayEl) todayEl.textContent = '싱글플레이';
-        if (friendsTodayPill) friendsTodayPill.textContent = '싱글플레이';
-      };
-      this._renderLivePresenceCounts = renderSinglePlayerPresence;
-      renderSinglePlayerPresence();
-    } else {
-    // 시간대별 자연스러운 기본 방문자 흐름 + 내 방문 횟수 누적
-    let todayVisitors = 160 + hour * 14;
-    try {
-      const savedStats = JSON.parse(localStorage.getItem(VISIT_STATS_STORAGE_KEY) || 'null');
-      if (savedStats && savedStats.date === dateKey && typeof savedStats.today === 'number') {
-        todayVisitors = savedStats.today + 1;
-      }
-      localStorage.setItem(VISIT_STATS_STORAGE_KEY, JSON.stringify({ date: dateKey, today: todayVisitors }));
-    } catch (e) {
-      // 무시
-    }
-
-    this.todayVisitorCount = todayVisitors;
+    this.todayVisitorCount = 0;
     const renderPresence = () => {
-      const liveTotal = 1 + this._getAllLiveDivers().length;
-      if (onlineEl) onlineEl.textContent = `현재 ${liveTotal}명`;
-      const todayLabel = `오늘 ${this.todayVisitorCount.toLocaleString('ko-KR')}명`;
-      if (todayEl) todayEl.textContent = todayLabel;
-      if (friendsTodayPill) friendsTodayPill.textContent = todayLabel;
+      const npcCount = this._getAllLiveDivers().length;
+      const npcLabel = `NPC ${npcCount}명`;
+      const isOnlineConfigured = Boolean(
+        mulseomFeatureOn('realtimePresence') &&
+        window.Game.REALTIME_CONFIG &&
+        window.Game.REALTIME_CONFIG.wsUrl
+      );
+
+      if (!isOnlineConfigured) {
+        if (presenceBtn) {
+          presenceBtn.setAttribute('aria-label', '실시간 서버 연결 대기 · 화면 속 다른 다이버는 NPC 캐릭터예요');
+          presenceBtn.setAttribute('title', '실시간 서버 연결 대기 · 화면 속 다른 다이버는 NPC 캐릭터예요');
+        }
+        if (onlineEl) onlineEl.textContent = `현재 1명`;
+        if (todayEl) todayEl.textContent = npcLabel;
+        if (friendsTodayPill) friendsTodayPill.textContent = npcLabel;
+        return;
+      }
+
+      if (this.onlineStatus === 'connected') {
+        const livePlayers = Math.max(1, Number(this.liveOnlineCount) || 1);
+        if (presenceBtn) {
+          presenceBtn.setAttribute('aria-label', `실시간 접속 다이버 ${livePlayers}명 · 배경 ${npcLabel}`);
+          presenceBtn.setAttribute('title', `실시간 접속 다이버 ${livePlayers}명 · 배경 ${npcLabel}`);
+        }
+        if (onlineEl) onlineEl.textContent = `실시간 ${livePlayers}명`;
+        if (todayEl) todayEl.textContent = npcLabel;
+        if (friendsTodayPill) friendsTodayPill.textContent = `실시간 ${livePlayers}명`;
+      } else {
+        if (presenceBtn) {
+          presenceBtn.setAttribute('aria-label', '실시간 바다 서버에 연결하는 중이에요');
+          presenceBtn.setAttribute('title', '실시간 바다 서버에 연결하는 중이에요');
+        }
+        if (onlineEl) onlineEl.textContent = '바다 연결 중…';
+        if (todayEl) todayEl.textContent = npcLabel;
+        if (friendsTodayPill) friendsTodayPill.textContent = '연결 중…';
+      }
     };
     this._renderLivePresenceCounts = renderPresence;
     renderPresence();
-
-    // 오늘 다녀간 누적 방문 발걸음 완만한 갱신
-    setInterval(() => {
-      if (Math.random() > 0.52) {
-        this.todayVisitorCount += 1;
-        try {
-          localStorage.setItem(VISIT_STATS_STORAGE_KEY, JSON.stringify({ date: dateKey, today: this.todayVisitorCount }));
-        } catch (e) {
-          // 무시
-        }
-        renderPresence();
-      }
-    }, 24000);
-    }
 
     // 2. 좌측 상단 접속자 배지는 순수 인원 표시 전용으로 유지하고, 친구 명수·리스트는 ‘내 계정’ 모달 내부 별도 메뉴 탭으로 통합!
     const friendsModal = document.getElementById('friends-modal');
@@ -6281,9 +6293,9 @@ class OceanMetaverseApp {
 
       // [독립 공간 B] 4대 수중 비밀 명소(산호 정원·달빛 수정 신전·해초 숲·빛의 바다): 공간 속 다이버와 대화 · 친구 즐겨찾기 & 자유 감상 유영
       if (this.activeSpace !== 'public') {
-        const spaceNpcs = this._getActiveSpaceNpcs();
-        if (spaceNpcs.length > 0) {
-          const sNpcHits = this.raycaster.intersectObjects(spaceNpcs.map(n => n.hitMesh), false);
+        const spaceDivers = this._getActiveSpaceNpcs().concat(this._getActiveSpaceRemotePeers());
+        if (spaceDivers.length > 0) {
+          const sNpcHits = this.raycaster.intersectObjects(spaceDivers.map(n => n.hitMesh).filter(Boolean), false);
           if (sNpcHits.length > 0) {
             const npc = sNpcHits[0].object.userData.npc;
             if (npc) {
@@ -6291,20 +6303,24 @@ class OceanMetaverseApp {
               const dz = npc.char.group.position.z - this.playerPos.z;
               this.playerRotY = Math.atan2(dx, dz);
               this.player.group.rotation.y = this.playerRotY;
-              this.player.triggerWave(2.4);
-              this.showSpeechBubble(this.playerLabel, `${npc.cfg.name}님 안녕하세요! 👋`, 3.2);
 
-              npc.pauseTimer = 3.2;
-              npc.faceTargetPos = this.playerPos.clone();
-              npc.char.triggerWave(2.6);
+              if (npc.isRemotePlayer) {
+                this.triggerPlayerChatOrEmote(`${npc.cfg.name}님 안녕하세요! 👋`, true, 'wave');
+              } else {
+                this.player.triggerWave(2.4);
+                this.showSpeechBubble(this.playerLabel, `${npc.cfg.name}님 안녕하세요! 👋`, 3.2);
+                npc.pauseTimer = 3.2;
+                npc.faceTargetPos = this.playerPos.clone();
+                npc.char.triggerWave(2.6);
+                const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
+                this.showSpeechBubble(npc.label, msg, 4.2);
+              }
 
               this._spawnPairBubbleRingBetween(this.playerPos, npc.char.group.position);
               const mid = new THREE.Vector3().addVectors(this.playerPos, npc.char.group.position).multiplyScalar(0.5);
               this.creaturesMgr.spawnGiantWhaleBubble(mid);
               this.sound.playCoopWhaleBubble(mid);
 
-              const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
-              this.showSpeechBubble(npc.label, msg, 4.2);
               this.openDiverCardPopover(npc);
               return;
             }
@@ -6499,7 +6515,8 @@ class OceanMetaverseApp {
       }
 
       // 3) 다른 다이버 아바타 터치 시 반갑게 인사 + 프로필·친구 즐겨찾기 카드 오픈!
-      const npcHits = this.raycaster.intersectObjects(this.npcs.map(n => n.hitMesh), false);
+      const publicDivers = this.npcs.concat(this._getActiveSpaceRemotePeers());
+      const npcHits = this.raycaster.intersectObjects(publicDivers.map(n => n.hitMesh).filter(Boolean), false);
       if (npcHits.length > 0 && npcHits[0].distance <= solidSandDist + 0.5) {
         const npc = npcHits[0].object.userData.npc;
         if (npc) {
@@ -6508,18 +6525,26 @@ class OceanMetaverseApp {
           if (!this.isLyingOnTowel && !this.isPlayerResting) {
             this.playerRotY = Math.atan2(dx, dz);
             this.player.group.rotation.y = this.playerRotY;
-            this.player.triggerWave(2.4);
-          } else {
-            this.player.triggerHappy(2.0);
           }
-          this.showSpeechBubble(this.playerLabel, `${npc.cfg.name}님 안녕! 👋`, 3.2);
 
-          if (npc.cfg.mode === 'beach_towel') {
-            npc.char.triggerHappy(2.2);
+          if (npc.isRemotePlayer) {
+            this.triggerPlayerChatOrEmote(`${npc.cfg.name}님 안녕! 👋`, true, 'wave');
           } else {
-            npc.pauseTimer = 3.2;
-            npc.faceTargetPos = this.playerPos.clone();
-            npc.char.triggerWave(2.6);
+            if (!this.isLyingOnTowel && !this.isPlayerResting) {
+              this.player.triggerWave(2.4);
+            } else {
+              this.player.triggerHappy(2.0);
+            }
+            this.showSpeechBubble(this.playerLabel, `${npc.cfg.name}님 안녕! 👋`, 3.2);
+            if (npc.cfg.mode === 'beach_towel') {
+              npc.char.triggerHappy(2.2);
+            } else {
+              npc.pauseTimer = 3.2;
+              npc.faceTargetPos = this.playerPos.clone();
+              npc.char.triggerWave(2.6);
+            }
+            const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
           }
 
           this._spawnPairBubbleRingBetween(this.playerPos, npc.char.group.position);
@@ -6527,8 +6552,6 @@ class OceanMetaverseApp {
           this.creaturesMgr.spawnGiantWhaleBubble(mid);
           this.sound.playCoopWhaleBubble(mid);
 
-          const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
-          this.showSpeechBubble(npc.label, msg, 4.2);
           this.openDiverCardPopover(npc);
           return;
         }
@@ -7018,8 +7041,10 @@ class OceanMetaverseApp {
         refocusInput();
         return;
       }
-      this.triggerPlayerChatOrEmote(val, false, 'wave');
-      input.value = '';
+      const sent = this.triggerPlayerChatOrEmote(val, false, 'wave');
+      if (sent !== false) {
+        input.value = '';
+      }
       refocusInput();
       requestAnimationFrame(() => {
         if (document.activeElement !== input && !this._dismissedChatOnCanvasDown) {
@@ -7511,6 +7536,19 @@ class OceanMetaverseApp {
 
   _getDiverZoneShortLabel(npc) {
     if (!npc || !npc.cfg) return '물멍섬';
+    if (npc.isRemotePlayer) {
+      if (npc.spaceId === 'my_sanctuary') return '개인 해변 아지트';
+      if (npc.spaceId && npc.spaceId !== 'public') {
+        const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
+        return sp ? sp.title : '비밀 명소';
+      }
+      const st = npc.animState || {};
+      if (st.rs) return '해저 노천 온천';
+      if (st.tw) return '모래섬 해변';
+      if (st.sf) return '해변 앞바다';
+      if (st.uw) return '공개 바다';
+      return '모래섬 해변';
+    }
     if (npc.spaceId && npc.spaceId !== 'public') {
       const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
       return sp ? sp.title : '비밀 명소';
@@ -7552,8 +7590,21 @@ class OceanMetaverseApp {
 
   _getDiverLiveStatusText(npc) {
     if (!npc || !npc.cfg) return '물멍섬 체류 중';
-    // 실제 접속자 집계가 켜지기 전에는 NPC임을 명확히 표시
-    const live = mulseomFeatureOn('realtimePresence') ? '● 접속 중' : '● NPC';
+    if (npc.isRemotePlayer) {
+      const live = '● 실시간 다이버';
+      if (npc.spaceId === 'my_sanctuary') return `${live} · 개인 해변 아지트에서 쉬는 중`;
+      if (npc.spaceId && npc.spaceId !== 'public') {
+        const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
+        return `${live} · ${sp ? sp.title : '비밀 명소'} 유영 중`;
+      }
+      const st = npc.animState || {};
+      if (st.rs) return `${live} · 해저 노천 온천 스파 휴식 중`;
+      if (st.tw) return `${live} · 모래섬 해변 타올에 누워 쉬는 중`;
+      if (st.sf) return `${live} · 해변 앞바다 수면 유영 중`;
+      if (st.uw) return `${live} · 공개 바닷속 잠수 유영 중`;
+      return `${live} · 모래섬 해변 산책 중`;
+    }
+    const live = '● NPC';
     if (npc.cfg.statusLabel) return `${live} · ${npc.cfg.statusLabel}`;
     if (npc.spaceId && npc.spaceId !== 'public') {
       const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
@@ -7832,6 +7883,11 @@ class OceanMetaverseApp {
 
   _findDiverByName(name) {
     if (!name) return null;
+    if (this.remotePeers) {
+      for (const peer of this.remotePeers.values()) {
+        if (peer && peer.cfg && peer.cfg.name === name) return peer;
+      }
+    }
     const pub = (this.npcs || []).find(n => n.cfg && n.cfg.name === name);
     if (pub) return pub;
     const keys = Object.keys(this.realmNpcs || {});
@@ -8014,6 +8070,11 @@ class OceanMetaverseApp {
   joinFriendDiver(name) {
     const npc = this._findDiverByName(name);
     if (!npc || !npc.char) return;
+    if (npc.isRemotePlayer && npc.spaceId === 'my_sanctuary') {
+      this.sound.playPop();
+      this.showToast('🏖️', `${name}님은 개인 아지트에 있어요`, '개인 해변 아지트는 혼자만의 공간이라 공개 바다로 나오면 함께 만날 수 있어요!');
+      return;
+    }
 
     this.closeFriendsModal(false);
     const accModal = document.getElementById('account-modal');
@@ -8512,6 +8573,24 @@ class OceanMetaverseApp {
   triggerPlayerChatOrEmote(text, isEmote = false, emoteOrWave = 'wave') {
     const THREE = window.THREE;
 
+    const emoteType = typeof emoteOrWave === 'string'
+      ? emoteOrWave
+      : (emoteOrWave ? 'wave' : 'cheer');
+
+    // 도배 방지 및 욕설 필터 + 실시간 서버 브로드캐스트
+    let cleanText = String(text || '');
+    if (this.online && mulseomFeatureOn('realtimeChat')) {
+      const sendRes = this.online.prepareAndSendChat(cleanText, emoteType, isEmote);
+      if (!sendRes.ok) {
+        if (this.sound) this.sound.playPop();
+        this.showToast('🫧', '잠시만 숨을 골라요', sendRes.reason);
+        return false;
+      }
+      cleanText = sendRes.text;
+    } else if (window.Game && window.Game.ChatFilter) {
+      cleanText = window.Game.ChatFilter.filter(cleanText).text;
+    }
+
     // 타올에 누워 있거나 아지트 가구에서 쉬고 있었다면 일어나서 생동감 넘치는 전신 액션을 보여줌!
     if (this.isLyingOnTowel && isEmote) {
       this.toggleBeachTowelRest(true, true);
@@ -8519,16 +8598,12 @@ class OceanMetaverseApp {
       this._standUpFromHotSpring(false);
     }
 
-    const emoteType = typeof emoteOrWave === 'string'
-      ? emoteOrWave
-      : (emoteOrWave ? 'wave' : 'cheer');
-
     const durMap = { wave: 2.0, heart: 2.2, cheer: 2.0, dance: 2.4 };
     this.player.triggerEmote(emoteType, durMap[emoteType] || 2.0);
-    this.showSpeechBubble(this.playerLabel, text, 4.0);
+    this.showSpeechBubble(this.playerLabel, cleanText, 4.0);
 
     // 일반 채팅이 아닌 모션 버튼을 직접 눌렀을 때만 내 캐릭터 주변 시각 이펙트 연출 (100인 동시 접속 정숙성을 위해 효과음·NPC 화답 반응은 모두 제거!)
-    if (!isEmote) return;
+    if (!isEmote) return true;
 
     const frontPos = new THREE.Vector3(
       this.playerPos.x + Math.sin(this.playerRotY) * 1.05,
@@ -8769,7 +8844,10 @@ class OceanMetaverseApp {
 
     const nickInput = document.getElementById('nickname-input');
     if (nickInput) {
-      const chosenName = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
+      const rawName = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
+      const chosenName = (window.Game && window.Game.ChatFilter)
+        ? window.Game.ChatFilter.cleanName(rawName)
+        : rawName;
       this.player.config.name = chosenName;
       this._setCharacterLabelName(this.playerLabel, chosenName);
       nickInput.value = chosenName;
@@ -8802,10 +8880,11 @@ class OceanMetaverseApp {
       this.showToast(
         '🌴',
         `환영해요, ${this.player.config.name}님!${pBadge}`,
-        '해변을 산책하거나 바다로 첨벙 들어가 128종 해양 생물과 친해져보세요!'
+        '해변을 산책하거나 바다로 첨벙 들어가 다른 다이버들과 소통하고 128종 해양 생물과 친해져보세요!'
       );
       this._showSaveModeNotice();
     }
+    this._syncMyOnlineProfile();
   }
 
   // 공개 운영 안내: 방문자(비로그인)는 기록이 저장되지 않아 매 접속마다 처음부터 시작됨을 알림
@@ -10719,6 +10798,8 @@ class OceanMetaverseApp {
     this.controls.update(dt);
     const viewUnderwater = this._isViewUnderwater();
     this._updateNPCs(dt, elapsed);
+    this._updateRemotePeers(dt);
+    this._tickOnlinePose(dt);
     this.world.update(dt, viewUnderwater, this.playerPos, this.camera, this.isUnderwater);
     if (this.sound && typeof this.sound.setSunshowerAudio === 'function' && this.world && this.world.sunshowerState) {
       const sunInt = (this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary')
@@ -10790,6 +10871,397 @@ class OceanMetaverseApp {
     }
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // =========================================================================
+  // 실시간 멀티플레이 (Cloudflare Workers + Durable Objects WebSocket 연동)
+  // =========================================================================
+  _setupRealtimeMultiplayer() {
+    if (!window.Game || typeof window.Game.OnlineClient !== 'function') return;
+    if (!mulseomFeatureOn('realtimePresence') && !mulseomFeatureOn('positionSync')) return;
+
+    // showNpcs 스위치가 꺼져 있을 때만 배경 NPC 숨김 (기본값: 켜짐 — NPC 배지와 함께 보존)
+    if (window.Game.FEATURES && window.Game.FEATURES.showNpcs === false) {
+      this.npcs.forEach(n => {
+        if (n.char && n.char.group) n.char.group.visible = false;
+        if (n.label) n.label.hiddenSpace = true;
+      });
+    }
+
+    this.online = new window.Game.OnlineClient({
+      onStatusChange: info => {
+        this.onlineStatus = info.status;
+        if (typeof info.onlineCount === 'number') {
+          this.liveOnlineCount = Math.max(1, info.onlineCount);
+        }
+        if (typeof this._renderLivePresenceCounts === 'function') {
+          this._renderLivePresenceCounts();
+        }
+      },
+      onResetPeers: () => {
+        this._clearAllRemotePeers();
+      },
+      onWelcome: data => {
+        this.liveOnlineCount = Math.max(1, Number(data.onlineCount) || 1);
+        this._clearAllRemotePeers();
+        if (mulseomFeatureOn('positionSync') && Array.isArray(data.peers)) {
+          data.peers.forEach(p => this._spawnOrUpdateRemotePeer(p));
+        }
+        if (typeof this._renderLivePresenceCounts === 'function') {
+          this._renderLivePresenceCounts();
+        }
+        this._syncFriendsBadgesUI();
+      },
+      onPeerJoin: peer => {
+        if (mulseomFeatureOn('positionSync')) {
+          this._spawnOrUpdateRemotePeer(peer);
+        }
+        this._syncFriendsBadgesUI();
+        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      },
+      onPeerLeave: peerId => {
+        this._removeRemotePeer(peerId);
+        this._syncFriendsBadgesUI();
+        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      },
+      onPeerProfile: msg => {
+        const peer = this.remotePeers.get(msg.id);
+        if (!peer) return;
+        const nextName = msg.name || peer.cfg.name;
+        peer.cfg = Object.assign({}, peer.cfg, msg.cfg || {}, { name: nextName });
+        if (peer.char && typeof peer.char.applyConfig === 'function') {
+          peer.char.applyConfig(peer.cfg);
+        }
+        this._setCharacterLabelName(peer.label, nextName);
+        if (this.selectedDiverNpc === peer) {
+          this.openDiverCardPopover(peer);
+        }
+        this._syncFriendsBadgesUI();
+        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      },
+      onPeerSpace: msg => {
+        const peer = this.remotePeers.get(msg.id);
+        if (!peer) return;
+        peer.spaceId = msg.space || 'public';
+        if (msg.pose) {
+          this._applyRemotePeerPose(peer, msg.pose, true);
+        }
+        const showPeer = this.activeSpace !== 'my_sanctuary' && peer.spaceId === this.activeSpace;
+        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+        if (peer.label) peer.label.hiddenSpace = !showPeer;
+        if (this.selectedDiverNpc === peer && !showPeer) {
+          this.closeDiverCardPopover();
+        }
+        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      },
+      onPeerPose: msg => {
+        const peer = this.remotePeers.get(msg.id);
+        if (!peer) return;
+        if (msg.s) peer.spaceId = msg.s;
+        this._applyRemotePeerPose(peer, msg, false);
+      },
+      onPeerChat: msg => {
+        if (!mulseomFeatureOn('realtimeChat')) return;
+        this._handleRemotePeerChat(msg);
+      },
+      onNotice: msg => {
+        if (msg && msg.msg) {
+          this.showToast('🫧', '바다 안내', msg.msg);
+        }
+      }
+    });
+
+    this.online.connect({
+      active: !this.isFirstStart,
+      name: this.player ? this.player.config.name : '윤슬다이버',
+      cfg: this.player ? this.player.config : {},
+      space: this.activeSpace || 'public',
+      pose: this._buildMyNetPose()
+    });
+  }
+
+  _buildMyNetPose() {
+    const pos = this.playerPos || { x: 0, y: 0.3, z: 12 };
+    const speed = Math.hypot(this.playerVelX || 0, this.playerVelZ || 0);
+    const isSwimTogether = Boolean(this.activeSpace === 'public' && this.swimTogetherSession);
+    const isMoving = !this.isWardrobeOpen && !this.isPlayerResting && !this.isLyingOnTowel && (isSwimTogether || speed > 0.14);
+    const inWater = this.waterState !== 'land';
+    const isOtter = Boolean(
+      this.focusTimer &&
+      this.focusTimer.active &&
+      this.focusTimer.poseActive !== false &&
+      inWater &&
+      speed <= 0.18
+    );
+    const swimStyle = (SWIM_STYLES[this.swimStyleIndex] && SWIM_STYLES[this.swimStyleIndex].id) || 'breaststroke';
+    return {
+      x: pos.x,
+      y: pos.y,
+      z: pos.z,
+      r: this.playerRotY || 0,
+      mv: isMoving ? 1 : 0,
+      uw: inWater ? 1 : 0,
+      sf: this.waterState === 'surface' ? 1 : 0,
+      rs: Boolean(this.isPlayerResting && !this.restingAtSanctuary) ? 1 : 0,
+      tw: Boolean(this.isLyingOnTowel) ? 1 : 0,
+      ot: isOtter ? 1 : 0,
+      sp: isMoving ? Math.min(1.0, Math.max(0.25, speed / 4.8)) : 0,
+      st: swimStyle
+    };
+  }
+
+  _syncMyOnlineProfile() {
+    if (!this.online || !this.player) return;
+    this.online.updateProfile({
+      active: !this.isFirstStart,
+      name: this.player.config.name,
+      cfg: this.player.config,
+      space: this.activeSpace || 'public',
+      pose: this._buildMyNetPose()
+    });
+  }
+
+  _tickOnlinePose(dt) {
+    if (!this.online || !mulseomFeatureOn('positionSync')) return;
+    this.online.tickPose(dt, this.activeSpace || 'public', this._buildMyNetPose());
+  }
+
+  _getActiveSpaceRemotePeers() {
+    const list = [];
+    if (!this.remotePeers || this.activeSpace === 'my_sanctuary') return list;
+    this.remotePeers.forEach(peer => {
+      if (peer && peer.spaceId === this.activeSpace && peer.char && peer.char.group && peer.char.group.visible) {
+        list.push(peer);
+      }
+    });
+    return list;
+  }
+
+  _spawnOrUpdateRemotePeer(peerData) {
+    if (!peerData || !peerData.id) return;
+    const THREE = window.THREE;
+    const existing = this.remotePeers.get(peerData.id);
+    if (existing) {
+      const nextName = peerData.name || existing.cfg.name;
+      existing.spaceId = peerData.space || existing.spaceId || 'public';
+      existing.cfg = Object.assign({}, existing.cfg, peerData.cfg || {}, { name: nextName });
+      if (existing.char && typeof existing.char.applyConfig === 'function') {
+        existing.char.applyConfig(existing.cfg);
+      }
+      this._setCharacterLabelName(existing.label, nextName);
+      if (peerData.pose) this._applyRemotePeerPose(existing, peerData.pose, true);
+      const showPeer = this.activeSpace !== 'my_sanctuary' && existing.spaceId === this.activeSpace;
+      if (existing.char && existing.char.group) existing.char.group.visible = showPeer;
+      if (existing.label) existing.label.hiddenSpace = !showPeer;
+      return;
+    }
+
+    const cfg = Object.assign(
+      {
+        name: peerData.name || '윤슬다이버',
+        hairStyle: 'bob',
+        hairColor: 'brown',
+        eyeStyle: 'jewel',
+        skin: 'milk',
+        outfit: 'marine',
+        headgear: 'none',
+        floatie: 'duck'
+      },
+      peerData.cfg || {}
+    );
+    cfg.name = peerData.name || cfg.name || '윤슬다이버';
+
+    const char = new window.Game.CuteCharacter(cfg);
+    const p = peerData.pose || { x: 0, y: 0.3, z: 12, r: 0 };
+    char.group.position.set(Number(p.x) || 0, Number(p.y) || 0.3, Number(p.z) || 12);
+    char.group.rotation.y = Number(p.r) || 0;
+
+    const spaceId = peerData.space || 'public';
+    const showPeer = this.activeSpace !== 'my_sanctuary' && spaceId === this.activeSpace;
+    char.group.visible = showPeer;
+    this.scene.add(char.group);
+
+    const label = this._createCharacterLabel(cfg.name, false, char.group, char, 'remote');
+    label.hiddenSpace = !showPeer;
+
+    const hit = new THREE.Mesh(this._sharedAvatarHitGeo, this._sharedAvatarHitMat);
+    hit.position.y = 0.9;
+    char.group.add(hit);
+
+    const peerObj = {
+      id: peerData.id,
+      isRemotePlayer: true,
+      spaceId,
+      cfg,
+      char,
+      label,
+      hitMesh: hit,
+      targetPos: new THREE.Vector3(Number(p.x) || 0, Number(p.y) || 0.3, Number(p.z) || 12),
+      targetRotY: Number(p.r) || 0,
+      animState: {
+        mv: p.mv ? 1 : 0,
+        uw: p.uw ? 1 : 0,
+        sf: p.sf ? 1 : 0,
+        rs: p.rs ? 1 : 0,
+        tw: p.tw ? 1 : 0,
+        ot: p.ot ? 1 : 0,
+        sp: Number(p.sp) || 0,
+        st: p.st || 'breaststroke'
+      }
+    };
+    hit.userData.npc = peerObj;
+    this.remotePeers.set(peerData.id, peerObj);
+  }
+
+  _applyRemotePeerPose(peer, p, snap = false) {
+    if (!peer || !p) return;
+    const nx = Number(p.x);
+    const ny = Number(p.y);
+    const nz = Number(p.z);
+    if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nz)) {
+      peer.targetPos.set(nx, ny, nz);
+      if (snap && peer.char && peer.char.group) {
+        peer.char.group.position.set(nx, ny, nz);
+      }
+    }
+    if (Number.isFinite(Number(p.r))) {
+      peer.targetRotY = Number(p.r);
+      if (snap && peer.char && peer.char.group) {
+        peer.char.group.rotation.y = peer.targetRotY;
+      }
+    }
+    peer.animState = {
+      mv: p.mv ? 1 : 0,
+      uw: p.uw ? 1 : 0,
+      sf: p.sf ? 1 : 0,
+      rs: p.rs ? 1 : 0,
+      tw: p.tw ? 1 : 0,
+      ot: p.ot ? 1 : 0,
+      sp: Number(p.sp) || 0,
+      st: p.st || (peer.animState && peer.animState.st) || 'breaststroke'
+    };
+  }
+
+  _removeRemotePeer(peerId) {
+    const peer = this.remotePeers.get(peerId);
+    if (!peer) return;
+    if (this.selectedDiverNpc === peer) {
+      this.closeDiverCardPopover();
+    }
+    if (peer.char && peer.char.group) {
+      this.scene.remove(peer.char.group);
+    }
+    if (peer.label && peer.label.wrap && peer.label.wrap.parentNode) {
+      peer.label.wrap.parentNode.removeChild(peer.label.wrap);
+    }
+    this.labelItems = this.labelItems.filter(it => it !== peer.label);
+    this.remotePeers.delete(peerId);
+  }
+
+  _clearAllRemotePeers() {
+    if (!this.remotePeers || this.remotePeers.size === 0) return;
+    const ids = Array.from(this.remotePeers.keys());
+    for (let i = 0; i < ids.length; i++) {
+      this._removeRemotePeer(ids[i]);
+    }
+  }
+
+  _handleRemotePeerChat(msg) {
+    const peer = this.remotePeers.get(msg.id);
+    if (!peer || !peer.char) return;
+    if (this.activeSpace === 'my_sanctuary' || peer.spaceId !== this.activeSpace) return;
+
+    const THREE = window.THREE;
+    const emoteType = msg.emote || 'wave';
+    const durMap = { wave: 2.0, heart: 2.2, cheer: 2.0, dance: 2.4 };
+    peer.char.triggerEmote(emoteType, durMap[emoteType] || 2.0);
+    if (msg.text) {
+      this.showSpeechBubble(peer.label, msg.text, 4.2);
+    }
+
+    if (!msg.isEmote || !this.creaturesMgr) return;
+    const pos = peer.char.group.position;
+    const rotY = peer.char.group.rotation.y;
+    const frontPos = new THREE.Vector3(
+      pos.x + Math.sin(rotY) * 1.05,
+      pos.y + 0.42,
+      pos.z + Math.cos(rotY) * 1.05
+    );
+    if (typeof this.creaturesMgr.spawnEmoteVFX === 'function') {
+      this.creaturesMgr.spawnEmoteVFX(emoteType, pos, rotY, false);
+    }
+    if (emoteType === 'heart') {
+      this.creaturesMgr.spawnHeartBubbles(frontPos, 6, false);
+    } else if (emoteType === 'cheer') {
+      this.creaturesMgr.spawnBubbleRing(pos, false);
+    } else {
+      this.creaturesMgr.spawnBubbleRing(frontPos, false);
+    }
+  }
+
+  _updateRemotePeers(dt) {
+    if (!this.remotePeers || this.remotePeers.size === 0) return;
+    const inSanctuary = this.activeSpace === 'my_sanctuary';
+    const refX = this.playerPos ? this.playerPos.x : 0;
+    const refZ = this.playerPos ? this.playerPos.z : 0;
+
+    this.remotePeers.forEach(peer => {
+      if (!peer.char || !peer.char.group) return;
+      const showPeer = !inSanctuary && peer.spaceId === this.activeSpace;
+      if (!showPeer) {
+        if (peer.char.group.visible) peer.char.group.visible = false;
+        if (peer.label) peer.label.hiddenSpace = true;
+        return;
+      }
+      if (!peer.char.group.visible) peer.char.group.visible = true;
+      if (peer.label) peer.label.hiddenSpace = false;
+
+      const grp = peer.char.group;
+      const pos = grp.position;
+      const dx = peer.targetPos.x - pos.x;
+      const dy = peer.targetPos.y - pos.y;
+      const dz = peer.targetPos.z - pos.z;
+      const dist = Math.hypot(dx, dy, dz);
+
+      if (dist > 18) {
+        pos.copy(peer.targetPos);
+      } else if (dist > 0.001) {
+        const alpha = Math.min(1, dt * 9.5);
+        pos.x += dx * alpha;
+        pos.y += dy * alpha;
+        pos.z += dz * alpha;
+      }
+
+      let rDiff = peer.targetRotY - grp.rotation.y;
+      while (rDiff > Math.PI) rDiff -= Math.PI * 2;
+      while (rDiff < -Math.PI) rDiff += Math.PI * 2;
+      grp.rotation.y += rDiff * Math.min(1, dt * 10.5);
+
+      const pdx = pos.x - refX;
+      const pdz = pos.z - refZ;
+      const distSq = pdx * pdx + pdz * pdz;
+      const lodTier = distSq > 46 * 46 ? 2 : distSq > 20 * 20 ? 1 : 0;
+      if (typeof peer.char.setCrowdLOD === 'function') {
+        peer.char.setCrowdLOD(lodTier, lodTier === 0);
+      }
+
+      const st = peer.animState || {};
+      if (typeof peer.char.setResting === 'function') peer.char.setResting(Boolean(st.rs));
+      if (typeof peer.char.setTowelLying === 'function') peer.char.setTowelLying(Boolean(st.tw));
+      if (typeof peer.char.setOtterFloat === 'function') peer.char.setOtterFloat(Boolean(st.ot));
+
+      const stillInterpolating = Math.hypot(dx, dz) > 0.08;
+      peer.char.update(dt, {
+        isMoving: Boolean(st.mv) || stillInterpolating,
+        isUnderwater: Boolean(st.uw),
+        isSurface: Boolean(st.sf),
+        isResting: Boolean(st.rs),
+        isTowelLying: Boolean(st.tw),
+        isOtterFloating: Boolean(st.ot),
+        speedRatio: st.mv ? Math.max(0.35, st.sp || 0.75) : (stillInterpolating ? 0.55 : 0),
+        swimStyle: st.st || 'breaststroke'
+      });
+    });
   }
 }
 

@@ -12,8 +12,7 @@
  *     - 판별이 애매하면 항상 운영계로 취급합니다(안전한 쪽 기본값).
  *
  * 주의: 이 파일은 브라우저에 그대로 공개됩니다.
- *       Supabase의 "anon(public) key"처럼 공개 가능한 값만 넣고,
- *       service_role 키나 비밀번호는 절대 넣지 마세요.
+ *       공개 가능한 주소와 키만 넣고, 비밀번호·비밀키는 절대 넣지 마세요.
  */
 (function () {
   'use strict';
@@ -35,35 +34,61 @@
 
   var ENV = isLocal || isDevPreview ? 'development' : 'production';
 
+  // 로컬에서 실행 중일 때는 로컬 실시간 서버(wrangler dev 기본 포트 8787)에 자동 연결합니다.
+  // Cloudflare 배포 후에는 아래 realtimeWsUrl 에 각 Worker의 wss://.../ws 주소를 채웁니다.
+  var localWsDefault = isLocal ? 'ws://127.0.0.1:8787/ws' : '';
+
+  // 개발계에서만 ?ws=ws://... 쿼리로 테스트 서버 주소를 임시 지정할 수 있습니다.
+  var queryWsOverride = '';
+  if (ENV === 'development' && window.location && window.location.search) {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var qws = params.get('ws');
+      if (qws && /^wss?:\/\//i.test(qws)) {
+        queryWsOverride = qws;
+      }
+    } catch (e) {
+      // 무시
+    }
+  }
+
   var ENV_CONFIGS = {
     development: {
       label: '개발계',
       // 관리자 테스트 모드: '바다의 기적' 버튼으로 이벤트를 즉시 전환 가능
       adminTestMode: true,
-      // 개발용 Supabase 프로젝트 (예: mulseom-dev) — 아직 연결 전이라 비워 둠
+      // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime-dev)
+      // 예: 'wss://mulseom-realtime-dev.<내서브도메인>.workers.dev/ws'
+      realtimeWsUrl: queryWsOverride || localWsDefault || '',
+      defaultRoom: 'island-1',
+      // 추후 정식 계정·도감 클라우드 저장 단계용 (현재는 사용하지 않음)
       supabaseUrl: '',
       supabaseAnonKey: '',
-      // 신규 기능 스위치 (개발계에서 먼저 켜서 검증한 뒤 운영계에 반영)
       features: {
-        realtimePresence: false, // Supabase Realtime Presence: 실제 접속자 수
-        positionSync: false,     // Supabase Realtime Broadcast: 캐릭터 위치 동기화
-        realtimeChat: false,     // 실제 이용자 간 채팅
-        cloudAuth: false,        // Supabase Auth 로그인
-        cloudSave: false,        // 도감·캐릭터 데이터 서버 저장
-        socialLogin: false       // 카카오·네이버·구글·애플 로그인
+        realtimePresence: true,  // 실시간 접속자 수 표시
+        positionSync: true,      // 캐릭터 실시간 위치·모션 동기화
+        realtimeChat: true,      // 실시간 말풍선 채팅·이모션 동기화
+        showNpcs: true,          // 배경 NPC 다이버 함께 표시 ('NPC' 배지로 구분)
+        cloudAuth: false,        // 정식 회원 인증 (다음 단계)
+        cloudSave: false,        // 클라우드 저장 (다음 단계)
+        socialLogin: false       // 소셜 로그인 (다음 단계)
       },
       showEnvBadge: true
     },
     production: {
       label: '운영계',
       adminTestMode: false,
-      // 운영용 Supabase 프로젝트 (예: mulseom-prod) — 아직 연결 전이라 비워 둠
+      // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime)
+      // 예: 'wss://mulseom-realtime.<내서브도메인>.workers.dev/ws'
+      realtimeWsUrl: '',
+      defaultRoom: 'island-1',
       supabaseUrl: '',
       supabaseAnonKey: '',
       features: {
-        realtimePresence: false,
-        positionSync: false,
-        realtimeChat: false,
+        realtimePresence: true,
+        positionSync: true,
+        realtimeChat: true,
+        showNpcs: true,
         cloudAuth: false,
         cloudSave: false,
         socialLogin: false
@@ -78,6 +103,10 @@
   G.ENV_CONFIG = cfg;
   G.ADMIN_TEST_MODE = cfg.adminTestMode;
   G.FEATURES = cfg.features;
+  G.REALTIME_CONFIG = {
+    wsUrl: cfg.realtimeWsUrl,
+    defaultRoom: cfg.defaultRoom || 'island-1'
+  };
   G.CLOUD_AUTH_CONFIG = {
     supabaseUrl: cfg.supabaseUrl,
     supabaseAnonKey: cfg.supabaseAnonKey
