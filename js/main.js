@@ -7074,6 +7074,13 @@ class OceanMetaverseApp {
         refocusInput();
         return;
       }
+      if (window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(val)) {
+        input.value = '';
+        if (this.sound) this.sound.playPop();
+        this.showToast('🫧', '고운 말로 이야기해 주세요', '욕설·비속어·약어는 채팅에 입력할 수 없어요.');
+        refocusInput();
+        return;
+      }
       const sent = this.triggerPlayerChatOrEmote(val, false, 'wave');
       if (sent !== false) {
         input.value = '';
@@ -7479,6 +7486,15 @@ class OceanMetaverseApp {
     if (!rawMsg) {
       this.sound.playPop();
       this.showToast('🐚', '분홍 가리비에 남길 짧은 마음을 적어주세요', '한 줄의 다정한 인사나 오늘의 기분을 자유롭게 남길 수 있어요.');
+      inputEl.focus();
+      return;
+    }
+    if (window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(rawMsg)) {
+      inputEl.value = '';
+      const charCountEl = document.getElementById('shell-char-count');
+      if (charCountEl) charCountEl.textContent = '0 / 60자';
+      this.sound.playPop();
+      this.showToast('🐚', '고운 마음을 담아 주세요', '욕설·비속어·약어는 조개편지에 쓸 수 없어요.');
       inputEl.focus();
       return;
     }
@@ -8693,18 +8709,25 @@ class OceanMetaverseApp {
       ? emoteOrWave
       : (emoteOrWave ? 'wave' : 'cheer');
 
-    // 도배 방지 및 욕설 필터 + 실시간 서버 브로드캐스트
+    // 도배 방지 및 욕설·약어 전면 차단 + 실시간 서버 브로드캐스트
     let cleanText = String(text || '');
+    if (!isEmote && window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(cleanText)) {
+      if (this.sound) this.sound.playPop();
+      this.showToast('🫧', '고운 말로 이야기해 주세요', '욕설·비속어·약어는 채팅에 입력할 수 없어요.');
+      return false;
+    }
     if (this.online && mulseomFeatureOn('realtimeChat')) {
       const sendRes = this.online.prepareAndSendChat(cleanText, emoteType, isEmote);
       if (!sendRes.ok) {
         if (this.sound) this.sound.playPop();
-        this.showToast('🫧', '잠시만 숨을 골라요', sendRes.reason);
+        this.showToast(
+          '🫧',
+          sendRes.blocked ? '고운 말로 이야기해 주세요' : '잠시만 숨을 골라요',
+          sendRes.reason
+        );
         return false;
       }
       cleanText = sendRes.text;
-    } else if (window.Game && window.Game.ChatFilter) {
-      cleanText = window.Game.ChatFilter.filter(cleanText).text;
     }
 
     // 타올에 누워 있거나 아지트 가구에서 쉬고 있었다면 일어나서 생동감 넘치는 전신 액션을 보여줌!
@@ -8952,13 +8975,21 @@ class OceanMetaverseApp {
   }
 
   closeWardrobe() {
+    const nickInput = document.getElementById('nickname-input');
+    if (nickInput && nickInput.value.trim() && window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(nickInput.value.trim())) {
+      nickInput.value = '';
+      if (this.sound) this.sound.playPop();
+      this.showToast('🫧', '고운 별명을 지어 주세요', '욕설·비속어·약어가 포함된 별명은 사용할 수 없어요.');
+      nickInput.focus();
+      return;
+    }
+
     const wasFirstStart = Boolean(this.isFirstStart);
     this.isWardrobeOpen = false;
     this.closeWardrobeUnlockModal();
     document.body.classList.remove('wardrobe-open', 'start-studio-mode');
     document.getElementById('wardrobe-panel').classList.add('hidden');
 
-    const nickInput = document.getElementById('nickname-input');
     if (nickInput) {
       const rawName = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
       const chosenName = (window.Game && window.Game.ChatFilter)

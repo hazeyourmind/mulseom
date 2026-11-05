@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { filterChat, filterName } from './chat-filter.js';
+import { filterChat, filterName, hasProfanity } from './chat-filter.js';
 
 const VALID_SPACES = new Set([
   'public',
@@ -510,6 +510,18 @@ export class MulseomRoom extends DurableObject {
 
       if (!sliced && !isEmote) return;
 
+      if (sliced && hasProfanity(sliced)) {
+        this._safeSend(
+          ws,
+          JSON.stringify({
+            t: 'notice',
+            code: 'profanity_blocked',
+            msg: '욕설·비속어·약어는 채팅에 입력할 수 없어요 🫧'
+          })
+        );
+        return;
+      }
+
       const filtered = filterChat(sliced);
       recent.push(now);
       session.chatTimes = recent;
@@ -598,7 +610,18 @@ export class MulseomRoom extends DurableObject {
         .replace(/\s+/g, ' ')
         .trim();
       const slicedMsg = Array.from(rawMsg).slice(0, 80).join('');
-      const cleanMsg = slicedMsg ? filterChat(slicedMsg).text : '';
+      if (slicedMsg && hasProfanity(slicedMsg)) {
+        this._safeSend(
+          ws,
+          JSON.stringify({
+            t: 'notice',
+            code: 'profanity_blocked',
+            msg: '욕설·비속어·약어는 조개편지에 쓸 수 없어요 🐚'
+          })
+        );
+        return;
+      }
+      const cleanMsg = slicedMsg;
       const kindIndex = cleanMsg ? 0 : Math.max(0, Math.min(4, Math.floor(Number(msg.kindIndex) || 0)));
 
       const shell = {

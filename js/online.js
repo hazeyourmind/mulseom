@@ -12,51 +12,191 @@
 
   var G = (window.Game = window.Game || {});
 
-  // 1) 클라이언트 욕설 필터 (서버 server/src/chat-filter.js 와 동일 기준)
-  var BAD_WORDS = [
-    '시발', '씨발', '씨바', '시바', '씨빨', '시빨', '씨팔', '시팔', '쓰발', '슈발', '십발', 'ㅅㅂ', 'ㅆㅂ', 'ㅅㅃ',
-    '병신', '븅신', '빙신', '병쉰', 'ㅂㅅ',
-    '좆', '존나', '졸라', '좃나', 'ㅈㄴ', 'ㅈ같',
-    '개새끼', '개새', '개색', '개쌔', '씨새끼', '썅', '쌍놈', '쌍년',
-    '미친놈', '미친년', '미친새', '또라이', '돌아이',
-    '지랄', 'ㅈㄹ', '염병', '엠창', '느금', '니애미', '니미럴', '니엄마', '애미뒤', '애비뒤',
-    '보지', '자지', '섹스', '야동', '창녀', '걸레년', '꼴리',
-    '닥쳐', '꺼져라', '죽어라', '자살해',
-    'fuck', 'fuk', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy', 'cunt', 'nigger', 'nigga', 'faggot', 'motherfucker', 'slut', 'whore'
+  // 1) 클라이언트 욕설·비속어·초성 약어·우회 표현 통합 차단 필터 (서버 server/src/chat-filter.js 와 동일 기준)
+  var INVISIBLE_CHARS = /[\u0000-\u001F\u007F\u115F\u1160\u200B-\u200F\u2028-\u202F\u3164\uFEFF\uFFA0]/g;
+
+  var SAFE_PATTERNS = [
+    /바다물개|점박이물개|물개|진주조개|조개|가리비|꽃게|대게|멍게|성게|무지개|번개|안개|날개|베개|덮개|집게|마개|고개|소개|공개|전개|단계|경계|통계|설계|시계|기계|세계|두개|세개|네개|몇개|한개|여러개/g,
+    /(?:다시|혹시|역시|잠시|동시|즉시|일시|임시|상시|수시|정시|표시|도시|접시|입시|공시|전시|출시|택시|낚시|원시|무시|개시|몇시|[0-9]+시|시)\s*발(?:견|생|전|표|매|송|걸|자|딛|언|휘|동|효|화|달|육|굴|령|포|사|주|착|판|행|점|역)/g,
+    /(?:다시|혹시|역시|잠시|동시|즉시|일시|임시|상시|수시|정시|표시|도시|접시|입시|공시|전시|출시|택시|낚시|원시|무시|개시|날씨|아저씨|아가씨|몇시|[0-9]+시)\s*바(?:다|닷|람|닥|위|로|른|보|쁜|빠|꾸|꿔|뀌|꼈|지|구니|늘|퀴)/g,
+    /시바견|시바스|까치발|맨발|발걸음|애비뉴|미니미|야스민|재스민|자스민/g,
+    /(?:가|해|와|나|써|봐|입어|먹어|들어|물어|찾아|알아|살펴|바라|쳐다|돌아|지켜|만나|걸어|만져|키워|꾸며|던져|주워|놓아|열어|눌러|타|놀아|쉬어|헤엄쳐|잠수해|구경해)\s*보지/g,
+    /보지\s*(?:마|말|않|못|만|요|그래|도|는|를)/g,
+    /(?:정|홍|화|속|일|주|월|신|특|회|사|학|교|문)보지/g,
+    /(?:잠|잠을|일찍|늦게|혼자|같이|함께|잘|푹|그만|더|안)\s*자지/g,
+    /자지\s*(?:마|말|않|못|만|요|그래|도|러)/g,
+    /(?:불|소리|음악|화면|조명|전원|촛불|거품|파도)[이가은는도]?\s*꺼져/g,
+    /(?:가방|주머니|모래|서랍|바닥|상자)[을를도]?\s*뒤져/g,
+    /ㅗㅜㅑ/g
   ];
 
-  var SEP = '[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z]{0,3}';
+  var SAFE_JAMO_GREETING = /([ㄱ-ㅎ]?)(ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅂㅂ|ㅎㅇ|ㅇㅈ|ㄹㅇ|ㅇㅋ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ)(?![ㄱ-ㅎ])/g;
+
+  var KOR_BAD_WORDS = [
+    '시발', '씨발', '시바', '씨바', '시빨', '씨빨', '시팔', '씨팔', '십팔', '십발', '씹발', '씹팔',
+    '쓰발', '쓰바', '슈발', '슈바', '쉬발', '쉬바', '쉬팔', '샤발', '샤바', '시벌', '씨벌', '시불', '씨불',
+    '시부럴', '씨부럴', '시부랄', '씨부랄', '시방새', '씨방새', '시밸', '씨밸', '시봘', '씨봘',
+    '띠발', '띠바', '찌발', '쒸발', '쒸바', '썅', '쌍놈', '쌍년', '쌍것', '썅것',
+    '씹새', '씹년', '씹놈', '씹련', '썅련', '개련', '씹할', '씹탱', '씹창', '시뱅', '씨뱅',
+    '병신', '븅신', '빙신', '병쉰', '븅쉰', '빙쉰', '뷩신', '붱신', '벵신', '뱅신', '병딱', '등신', '머저리',
+    '빡대가리', '빡대갈', '돌대가리', '대가리깨', '대가리박', '뚝배기깨', '무뇌충', '저능아', '정박아', '지체아', '애자새끼',
+    '장애년', '장애놈', '장애새끼', '장애인새끼', '찐따새끼', '찐따년', '찐따놈',
+    '미친놈', '미친년', '미친새', '미친개', '미친것', '미친자', '미친련', '또라이', '돌아이', '똘아이',
+    '개새끼', '개새기', '개색기', '개색끼', '개세끼', '개세이', '개쉐끼', '개쉐이', '개쉐리', '개쇄끼', '개쌔끼', '개자슥',
+    '새꺄', '새끼야', '색꺄', '색끼', '샠기', '샠끼', '쉐끼', '쉐키', '쇄끼',
+    '개썅', '개년', '개놈', '개자식', '개지랄', '개소리', '개수작', '개같은', '개같네', '개같다',
+    '씨새끼', '씹새끼', '호로새끼', '호로자식', '후레자식', '후래자식', '잡놈', '잡년', '썅년', '썅놈',
+    '양아치새끼', '쓰레기새끼', '버러지새끼', '구더기새끼', '육시럴', '육실할', '우라질',
+    '좆', '좇같', '좇나', '좇까', '좇밥', '좇망',
+    '존나', '졸라', '존내', '존니', '조온나',
+    '지랄', '지롤', '지럴', '염병', '옘병', '엠병', '엿먹어', '엿이나',
+    '닥쳐', '닥치셈', '아가리', '입닥쳐', '입싸물', '주둥아리',
+    '꺼져', '꺼지셈', '뒤져', '뒤질래', '디져', '디질래', '뒈져', '뒈질래',
+    '죽어라', '나가죽어', '패죽이', '쳐죽이', '찢어죽이', '자살해', '재기해', '목매달',
+    '느금', '느금마', '느금빠', '느개비', '느검마', '느그애미', '느그애비', '느그엄마', '느그아빠',
+    '니애미', '니애비', '니엄마', '니아빠', '니미', '니미럴', '니기미', '애미', '애비', '노애미', '노애비', '엠창', '앰창',
+    '고아새끼', '고아년', '고아놈',
+    '보지', '자지', '뷰지', '쥬지', '보짓', '자짓', '개보지', '개자지', '씹보지', '왕자지', '보전깨', '부랄', '불알', '고추빨',
+    '클리토리스', '야동', '포르노', '폰허브', '섹스', '쎅스', '색스', '섻스', '야스', '성교', '성매매',
+    '강간', '성폭행', '성추행', '강제추행', '윤간', '수간', '근친상간', '조건만남', '조건녀', '원조교제', '오피걸', '업소녀', '키스방', '룸살롱',
+    '창녀', '창년', '창놈', '걸레년', '걸레새끼', '걸레같은', '화냥년', '갈보', '매춘부', '창부',
+    '떡치자', '떡칠래', '원나잇', '섹파', '자위행위', '딸딸이', '딸치', '정액', '질내사정', '딜도', '오나홀', '페니스', '바기나',
+    '꼴리네', '꼴린다', '꼴림', '발정난', '몰카충', '로리충', '페도충',
+    '한남충', '한녀충', '피싸개', '김치녀', '된장녀', '맘충', '틀딱', '급식충', '일베충', '메갈', '워마드', '페미년',
+    '보슬아치', '자박꼼', '삼일한', '퐁퐁남', '홍어새끼', '전라디언', '경상디언', '운지',
+    '짱깨', '쪽바리', '섬짱깨', '깜둥이', '똥꼬충', '게이새끼', '레즈년',
+    'ㅅㅂ', 'ㅆㅂ', 'ㅅㅃ', 'ㅆㅃ', 'ㅅㅂㄹㅁ', 'ㅅㅂㄹㅇ', 'ㅆㅂㄹㅇ', 'ㅅㅂㄴ', 'ㅆㅂㄴ', 'ㅅㅂㄹ', 'ㅆㅂㄹ',
+    'ㅅㅂ놈', 'ㅆㅂ놈', 'ㅅㅂ년', 'ㅆㅂ년', 'ㅅㅂ새', 'ㅆㅂ새',
+    '시ㅂ', '씨ㅂ', 'ㅅ발', 'ㅆ발', 'ㅅ바', 'ㅆ바', 'ㅅ팔', 'ㅆ팔', '십ㅂ', '人ㅂ',
+    'ㅂㅅ', 'ㅄ', 'ㅂ人', '병ㅅ', 'ㅂ신', '븅ㅅ', '빙ㅅ', 'ㅂ쉰', 'ㅂㅅㅅㄲ', 'ㅄㅅㄲ', 'ㅂㅅ년', 'ㅂㅅ놈',
+    'ㅈㄴ', '존ㄴ', 'ㅈ나', 'ㅈ내', '졸ㄹ', 'ㅈ노잼', 'ㅈ망겜',
+    'ㅈㄹ', '지ㄹ', 'ㅈ랄', 'ㅈ롤', 'ㄱㅈㄹ', '개ㅈㄹ',
+    'ㅈ같', '개ㅈ같', 'ㅈ까', 'ㅈ밥', 'ㅈ망', 'ㅈ됐', 'ㅈ되', 'ㅈ됬', 'ㅈ빠', 'ㅈ털', 'ㅈ탱', 'ㅈ집',
+    'ㅁㅊ', 'ㅁㅊㄴ', 'ㅁㅊㅅㄲ', 'ㅁ친', '미ㅊ',
+    'ㅅㄲ', 'ㅆㄲ', 'ㄱㅅㄲ', 'ㅆㅅㄲ', '개ㅅㄲ', '씹ㅅㄲ', '씨ㅅㄲ', '미친ㅅㄲ', '병신ㅅㄲ',
+    'ㄱ소리', '개ㅅㄹ',
+    'ㄴㄱㅁ', 'ㄴㄱㅂ', '느ㄱㅁ', 'ㄴ금마', 'ㄴ개비', 'ㄴ애미', 'ㄴ애비', 'ㄴ미', '애ㅁ', '애ㅂ', 'ㅇㅁ뒤진', 'ㅇㅂ뒤진', '엠ㅊ', '앰ㅊ',
+    '염ㅂ', '옘ㅂ', '보ㅈ', '자ㅈ', 'ㅂㅈ', '섹ㅅ', '쎅ㅅ', 'ㅅ스', 'ㅅㅅ하자',
+    '뻐큐', '뻑큐', '뻐킹', '퍼킹', '퍽유', 'ㅗ', '凸'
+  ];
+
+  var NUM_SLANG_PATTERNS = [
+    /(?:시|씨|십|씹|ㅅ|ㅆ)\s*8/i,
+    /\bc\s*8\b/i,
+    /18\s*(?:놈|년|새|ㅅㄲ|색|세|련)/i
+  ];
+
+  var ENG_SUBSTRING_WORDS = [
+    'fuck', 'fuxk', 'fvck', 'phuck', 'motherfucker', 'bullshit', 'bitch', 'sonofabitch',
+    'asshole', 'bastard', 'dickhead', 'pussy', 'cunt', 'nigger', 'nigga', 'faggot', 'whore', 'slut', 'retard',
+    'tlqkf', 'qudtls', 'whssk', 'wlfkf', 'rotorl', 'smrmawk', 'slaldml', 'qhwl', 'wkwl', 'tprtm', 'ajwjfl'
+  ];
+
+  var ENG_BOUNDARY_PATTERN = /\b(?:shit|dick|cock|ass|cum|wtf|stfu|gtfo|milf)\b/i;
+
+  var KOR_SEP = '(?:[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z]|[lI]){0,3}';
   function escapeChar(ch) {
     return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
-  var BAD_PATTERNS = BAD_WORDS.map(function (w) {
-    return new RegExp(Array.from(w).map(escapeChar).join(SEP), 'gi');
+  var KOR_PATTERNS = KOR_BAD_WORDS.map(function (w) {
+    return new RegExp(Array.from(w).map(escapeChar).join(KOR_SEP), 'gi');
   });
+  var ENG_PATTERNS = ENG_SUBSTRING_WORDS.map(function (w) {
+    return new RegExp(Array.from(w).map(escapeChar).join('[^a-zA-Z]{0,2}'), 'gi');
+  });
+
+  var CHOSEONG = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  var JUNGSEONG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ'];
+  var JONGSEONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  var JAMO_SPLIT_TRIGGER = /[ㄱ-ㅎ][^가-힣a-zA-Z]{0,2}[ㅏ-ㅣ]/;
+  var JAMO_BAD_STEMS = [
+    'ㅅㅣㅂㅏㄹ', 'ㅆㅣㅂㅏㄹ', 'ㅅㅣㅂㅏ', 'ㅆㅣㅂㅏ', 'ㅅㅣㅃㅏㄹ', 'ㅆㅣㅃㅏㄹ', 'ㅅㅣㅍㅏㄹ', 'ㅆㅣㅍㅏㄹ',
+    'ㅂㅕㅇㅅㅣㄴ', 'ㅂㅠㅇㅅㅣㄴ', 'ㅂㅣㅇㅅㅣㄴ', 'ㄱㅐㅅㅐㄲㅣ', 'ㄱㅐㅅㅐㄱㅣ', 'ㅆㅣㅂㅅㅐ',
+    'ㅈㅗㄴㄴㅏ', 'ㅈㅗㄹㄹㅏ', 'ㅈㅣㄹㅏㄹ', 'ㅇㅕㅁㅂㅕㅇ', 'ㄴㅡㄱㅡㅁ', 'ㄴㅣㅇㅐㅁㅣ', 'ㅇㅐㅁㅣ', 'ㅇㅐㅂㅣ',
+    'ㅂㅗㅈㅣ', 'ㅈㅏㅈㅣ', 'ㅅㅔㄱㅅㅡ', 'ㅆㅔㄱㅅㅡ', 'ㅊㅏㅇㄴㅕ', 'ㄱㅓㄹㄹㅔ', 'ㅁㅣㅊㅣㄴ'
+  ];
+
+  function decomposeHangulToJamo(str) {
+    var out = '';
+    var chars = Array.from(str);
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i];
+      var code = ch.charCodeAt(0);
+      if (code >= 0xac00 && code <= 0xd7a3) {
+        var offset = code - 0xac00;
+        var cho = Math.floor(offset / 588);
+        var jung = Math.floor((offset % 588) / 28);
+        var jong = offset % 28;
+        out += CHOSEONG[cho] + JUNGSEONG[jung] + JONGSEONG[jong];
+      } else if (code >= 0x3131 && code <= 0x3163) {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function maskSafeWords(raw) {
+    var s = String(raw || '')
+      .replace(INVISIBLE_CHARS, '')
+      .replace(/[\uFF01-\uFF5E]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+      });
+    if (typeof s.normalize === 'function') {
+      s = s.normalize('NFC');
+    }
+    for (var i = 0; i < SAFE_PATTERNS.length; i++) {
+      SAFE_PATTERNS[i].lastIndex = 0;
+      s = s.replace(SAFE_PATTERNS[i], '〇');
+    }
+    s = s.replace(SAFE_JAMO_GREETING, function (full, before) {
+      return before ? full : '〇';
+    });
+    return s;
+  }
+
+  function hasProfanity(text) {
+    var raw = String(text || '');
+    if (!raw.trim()) return false;
+
+    var masked = maskSafeWords(raw);
+    var i;
+    for (i = 0; i < NUM_SLANG_PATTERNS.length; i++) {
+      if (NUM_SLANG_PATTERNS[i].test(masked)) return true;
+    }
+    if (ENG_BOUNDARY_PATTERN.test(masked)) return true;
+
+    for (i = 0; i < KOR_PATTERNS.length; i++) {
+      KOR_PATTERNS[i].lastIndex = 0;
+      if (KOR_PATTERNS[i].test(masked)) return true;
+    }
+    for (i = 0; i < ENG_PATTERNS.length; i++) {
+      ENG_PATTERNS[i].lastIndex = 0;
+      if (ENG_PATTERNS[i].test(masked)) return true;
+    }
+
+    if (JAMO_SPLIT_TRIGGER.test(masked)) {
+      var jamoStream = decomposeHangulToJamo(masked);
+      for (i = 0; i < JAMO_BAD_STEMS.length; i++) {
+        if (jamoStream.indexOf(JAMO_BAD_STEMS[i]) >= 0) return true;
+      }
+    }
+    return false;
+  }
 
   function filterChatText(text) {
     var out = String(text || '');
-    var flagged = false;
-    for (var i = 0; i < BAD_PATTERNS.length; i++) {
-      var re = BAD_PATTERNS[i];
-      re.lastIndex = 0;
-      if (re.test(out)) {
-        flagged = true;
-        re.lastIndex = 0;
-        out = out.replace(re, function (m) {
-          var len = Array.from(m.replace(/\s/g, '')).length;
-          return '♡'.repeat(Math.max(1, Math.min(4, len)));
-        });
-      }
-    }
-    return { text: out, flagged: flagged };
+    var flagged = hasProfanity(out);
+    return { text: flagged ? '' : out, flagged: flagged };
   }
 
   G.ChatFilter = {
+    hasProfanity: hasProfanity,
     filter: filterChatText,
     cleanName: function (name) {
-      var s = String(name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+      var s = String(name || '').replace(INVISIBLE_CHARS, '').trim();
       var sliced = Array.from(s).slice(0, 16).join('');
-      return filterChatText(sliced).text || '윤슬다이버';
+      if (!sliced || hasProfanity(sliced)) return '윤슬다이버';
+      return sliced;
     }
   };
 
@@ -542,6 +682,14 @@
       .trim();
     var sliced = Array.from(cleaned).slice(0, 40).join('');
 
+    if (!isEmote && sliced && hasProfanity(sliced)) {
+      return {
+        ok: false,
+        blocked: true,
+        reason: '욕설·비속어·약어는 채팅에 입력할 수 없어요 🫧'
+      };
+    }
+
     var tooFast = now - this._lastChatAt < 900;
     var tooMany = this._chatTimes.length >= 5;
     var duplicateSpam =
@@ -553,13 +701,13 @@
     if (tooFast || tooMany || duplicateSpam) {
       return {
         ok: false,
+        blocked: false,
         reason: duplicateSpam
           ? '같은 말은 잠시 뒤에 다시 보낼 수 있어요 🫧'
           : '조금만 천천히 이야기해 주세요 🫧'
       };
     }
 
-    var filtered = filterChatText(sliced);
     this._chatTimes.push(now);
     this._lastChatAt = now;
     if (!isEmote) this._lastChatText = sliced;
@@ -567,7 +715,7 @@
     if (this.isConnected()) {
       this._sendRaw({
         t: 'chat',
-        text: filtered.text,
+        text: sliced,
         emote: emote || 'wave',
         isEmote: Boolean(isEmote)
       });
@@ -575,8 +723,8 @@
 
     return {
       ok: true,
-      text: filtered.text,
-      flagged: filtered.flagged
+      text: sliced,
+      flagged: false
     };
   };
 
@@ -601,6 +749,8 @@
 
   MulseomOnlineClient.prototype.sendShellDrop = function (item) {
     if (!this.isConnected() || !item) return false;
+    var msgStr = item.message ? String(item.message).slice(0, 80) : '';
+    if (msgStr && hasProfanity(msgStr)) return false;
     return this._sendRaw({
       t: 'shell_drop',
       id: item.id || '',
@@ -608,7 +758,7 @@
       x: round2(item.x),
       z: round2(item.z),
       rotY: round2(item.rotY),
-      message: item.message ? String(item.message).slice(0, 80) : ''
+      message: msgStr
     });
   };
 
