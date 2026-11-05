@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=105" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=106" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=105" />
+  <link rel="stylesheet" href="css/style.css?v=106" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -736,30 +736,30 @@
     </div>
   </div>
 
-  <!-- 공개 바다에서 물고기를 만났을 때 여는 친밀도 교감 카드 (쓰다듬기 +1 / 함께 유영 +10 / 바다유리 선물 +30 3버튼 한 줄 배치) -->
+  <!-- 공개 바다에서 물고기를 만났을 때 여는 슬림 친밀도 교감 캡슐 -->
   <div id="creature-observe-panel" class="creature-observe-panel hidden" role="region" aria-label="바다 생물 친밀도 교감">
     <div class="obs-head-row">
       <div class="obs-title-wrap">
         <span id="obs-rarity-badge" class="obs-rarity-badge title-font">일반</span>
         <strong id="obs-fish-name" class="obs-fish-name title-font">흰동가리</strong>
-        <span id="obs-behavior-tag" class="obs-behavior-tag">나를 바라보는 중</span>
+        <span id="obs-behavior-tag" class="obs-behavior-tag hidden">나를 바라보는 중</span>
       </div>
-      <div class="obs-head-actions">
-        <button id="obs-buddy-btn" class="obs-action-btn buddy hidden title-font" type="button">단짝 동행</button>
+      <div class="obs-head-right">
+        <div class="obs-affinity-wrap">
+          <div class="obs-affinity-bar">
+            <div id="obs-affinity-fill" class="obs-affinity-fill" style="width: 0%;"></div>
+          </div>
+          <span id="obs-affinity-text" class="obs-affinity-text title-font">0/100</span>
+        </div>
+        <button id="obs-buddy-btn" class="obs-action-btn buddy hidden title-font" type="button">💕 단짝</button>
         <button id="obs-close-btn" class="obs-close-btn" type="button" aria-label="교감 창 닫기">✕</button>
       </div>
     </div>
-    <div class="obs-affinity-wrap">
-      <div class="obs-affinity-bar">
-        <div id="obs-affinity-fill" class="obs-affinity-fill" style="width: 0%;"></div>
-      </div>
-      <span id="obs-affinity-text" class="obs-affinity-text title-font">친밀도 0 / 20</span>
-    </div>
-    <p id="obs-fish-desc" class="obs-fish-desc">쓰다듬기(+1) · 함께 유영하기(+10) · 영롱 바다유리 선물(+30)로 친밀도를 채워 도감에 등록해보세요.</p>
+    <p id="obs-fish-desc" class="obs-fish-desc hidden"></p>
     <div id="obs-action-row" class="obs-action-row">
-      <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button">🤲 쓰다듬기 +1</button>
-      <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button">🏊 함께유영 +10</button>
-      <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button">💎 바다유리선물</button>
+      <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button">🤲 쓰다듬기</button>
+      <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button">🏊 함께유영</button>
+      <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button">💎 선물(30)</button>
     </div>
   </div>
 
@@ -1415,22 +1415,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=105"></script>
-  <script src="js/online.js?v=105"></script>
-  <script src="js/auth.js?v=105"></script>
-  <script src="js/sound.js?v=105"></script>
+  <script src="js/config.js?v=106"></script>
+  <script src="js/online.js?v=106"></script>
+  <script src="js/auth.js?v=106"></script>
+  <script src="js/sound.js?v=106"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=105"></script>
+  <script src="js/character.js?v=106"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=105"></script>
+  <script src="js/world.js?v=106"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=105"></script>
+  <script src="js/species_data.js?v=106"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=105"></script>
+  <script src="js/creatures.js?v=106"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=105"></script>
+  <script src="js/main.js?v=106"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>

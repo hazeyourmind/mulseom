@@ -204,7 +204,7 @@ const NPC_CONFIGS = [
     greetings: [
       '해변 타올에 누워 구름 흘러가는 거 보니까 세상 평화로워요 🏖️',
       '옆자리에 타올 깔고 같이 누워서 파도 소리 들어보세요 🌊',
-      '누군가 남겨둔 조개 편지를 읽었는데 마음이 참 따뜻해졌어요 💌'
+      '상단 ‘1채널’ 버튼을 누르면 조용한 채널이나 북적이는 채널로 옮길 수 있어요 ✨'
     ]
   },
   {
@@ -226,8 +226,8 @@ const NPC_CONFIGS = [
     statusLabel: '모래섬 앞바다 · 물살 가르며 수영 중',
     greetings: [
       '해변 바로 앞 에메랄드 물결이 정말 시원하고 맑아요! 🏊',
-      '수면 위로 헤엄치면서 하늘 구름 보는 재미가 쏠쏠해요 ☁️',
-      '물속으로 잠수하면 알록달록 물고기 떼가 반겨준답니다 🐠'
+      '물속으로 잠수하면 반짝이는 바다유리와 보석상자를 클릭해 모을 수 있어요 💎',
+      '물고기를 클릭하면 자동으로 다가가서 쓰다듬거나 함께 헤엄칠 수 있답니다 🐠'
     ]
   },
   {
@@ -251,8 +251,8 @@ const NPC_CONFIGS = [
     statusLabel: '모래섬 해변 · 모래사장 조개 줍는 중',
     greetings: [
       '모래사장에서 예쁜 조개를 주워 짧은 메시지를 남겨두고 있어요 🐚',
-      '반짝이는 조개를 주우면 누가 남긴 따뜻한 편지를 읽을 수 있어요!',
-      '넓어진 백사장을 천천히 걸어다니는 것만으로도 힐링돼요 ✨'
+      '반짝이는 조개를 누르면 누군가 남긴 따뜻한 익명 편지를 읽을 수 있어요 💌',
+      '하단 ‘쉬기’ 메뉴에서 내 아지트로 가거나 온천으로 바로 이동할 수 있어요 ✨'
     ]
   },
   {
@@ -272,9 +272,9 @@ const NPC_CONFIGS = [
     depth: -3.2,
     statusLabel: '얕은 여울 바다 · 물고기와 유영 중',
     greetings: [
-      '보글보글 반가워요! 👋',
-      '웃는 돌고래 상괭이랑 서해 꽃게 봤어요? 😊',
-      '인사하니까 하트 버블링이 피어오르네요 💕'
+      '보글보글 반가워요! 물고기와 친밀도 100을 채우면 내 단짝으로 함께 다닐 수 있어요 💕',
+      '바닷속에 흩어진 영롱 바다유리를 클릭하면 스르륵 다가가서 주울 수 있어요 💎',
+      '웃는 돌고래 상괭이랑 펭귄 빙하섬도 꼭 구경해보세요 😊'
     ]
   },
   {
@@ -294,9 +294,9 @@ const NPC_CONFIGS = [
     depth: -7.2,
     statusLabel: '산호초 정원 바다 · 자유형 잠영 중',
     greetings: [
-      '새로 열린 달빛 수정 신전이랑 해초 숲 구경해봤어요? 백옥 기둥이 진짜 환상적이에요!',
-      '천천히 헤엄치면 물고기들이 내 주변을 빙글빙글 맴돌아요 🐠',
-      '고래 노래소리 켜두니까 마음이 평화로워요 🐋'
+      '달빛 수정 신전이랑 해초 숲의 빛나는 포털로 들어가면 신비한 비밀명소가 펼쳐져요 ✨',
+      '황금 보석모둠상자나 대왕 진주조개를 클릭하면 보석을 한가득 얻을 수 있어요 🎁',
+      '하단 ‘소리’ 버튼에서 파도·고래 노래·수면 모드를 취향껏 조절해보세요 🎧'
     ]
   },
   {
@@ -316,9 +316,9 @@ const NPC_CONFIGS = [
     depth: -12.0,
     statusLabel: '외해 푸른 회유길 · 배영 물멍 중',
     greetings: [
-      '수면 위로 올라가면 맑은 하늘과 구름이 한눈에 펼쳐져요 ☁️',
-      '심해 해구에서 산갈치와 초롱아귀도 만났어요 ✨',
-      '편백 향이 느껴질 것 같은 해저 노천 온천에서 쉬어가세요 ♨️'
+      '바닷속 별모래와 무지개 자개를 모으면 ‘옷장’에서 예쁜 수영복과 튜브로 바꿀 수 있어요 👗',
+      '심해 해구에서 산갈치와 대왕오징어를 만나 도감을 채워보세요 📖',
+      '우측 상단 ‘물멍’ 버튼을 누르면 모든 메뉴가 숨겨져 온전히 바다만 감상할 수 있어요 🫧'
     ]
   },
   {
@@ -335,7 +335,7 @@ const NPC_CONFIGS = [
     statusLabel: '해저 노천 온천 · 스파 라운지 휴식 중',
     greetings: [
       '석등 불빛 아래 잔잔한 온천 물결을 보고 있으면 마음이 고요해져요 ✨',
-      '가까이 오면 뜨는 앉기 버튼으로 편하게 쉬어가세요 🫧',
+      '온천 스툴을 직접 클릭하면 원하는 자리로 옮겨 앉을 수 있어요 ♨️',
       '오늘 하루도 정말 수고 많았어요, 천천히 쉬어가요 🤍'
     ]
   },
@@ -2200,12 +2200,6 @@ class OceanMetaverseApp {
 
     if (showNotice) {
       if (this.player) this.player.triggerWave(1.8);
-      this.showSpeechBubble(this.playerLabel, `${dismissedSpec.name} 잘 가! 또 만나자 👋`, 3.4);
-      this.showToast(
-        '👋',
-        `단짝 ‘${dismissedSpec.name}’을(를) 바다로 보내주었어요`,
-        '혼자 고요히 유영하다가 언제든 도감이나 교감 창에서 다시 단짝으로 부를 수 있어요!'
-      );
     }
     return dismissedSpec;
   }
@@ -2577,6 +2571,10 @@ class OceanMetaverseApp {
       if (npc.restSeat) {
         setTimeout(() => {
           npc.char.triggerWave(2.0);
+          if (npc.cfg && Array.isArray(npc.cfg.greetings) && npc.cfg.greetings.length > 0) {
+            const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
+          }
         }, 450 + Math.random() * 500);
       }
     });
@@ -4853,8 +4851,6 @@ class OceanMetaverseApp {
           this.sound.playBubbleRing(this.observingCreature.root.position);
           this.creaturesMgr.spawnHeartBubbles(this.observingCreature.root.position, 12, true);
           this._syncObservePanelUI();
-          this.showSpeechBubble(this.playerLabel, `내 단짝 ${summoned.name} 같이 가자! 💕`, 3.6);
-          this.showToast('💕', `${summoned.name}와(과) 단짝 동행을 시작했어요!`, '언제든 상단 배지나 교감 창의 ‘단짝 보내기’로 헤어질 수 있어요.');
         }
       });
     }
@@ -5053,7 +5049,6 @@ class OceanMetaverseApp {
     const c = this.observingCreature;
     if (this.waterState === 'land' && !this._isLandInteractableShape(c.spec.shape)) {
       this.sound.playPop();
-      this.showToast('🫧', '바닷속에서 쓰다듬어 주세요!', '물속으로 잠수해 가까이 다가가면 다정하게 쓰다듬어 친밀도(+1)를 올릴 수 있어요.');
       return;
     }
     const dist = this.playerPos ? c.root.position.distanceTo(this.playerPos) : 0;
@@ -5282,16 +5277,16 @@ class OceanMetaverseApp {
     }
     if (affTextEl) {
       affTextEl.textContent = discovered
-        ? `친밀도 ${maxAff}/${maxAff} (도감 수록 완료 ✓)`
-        : `친밀도 ${aff} / ${maxAff} (${pct}%)`;
+        ? `${maxAff}/${maxAff} ✓`
+        : `${aff}/${maxAff}`;
     }
     if (descEl) {
-      if (discovered) {
+      if (discovered && spec.eduDesc) {
         descEl.textContent = spec.eduDesc;
-      } else if (spec.isStaticCoral) {
-        descEl.textContent = `${spec.touchMsg} · 쓰다듬기(+${petGain})와 바다유리 ${giftCost}개 선물(+${giftGain})로 친밀도 ${maxAff}을 채우면 도감에 등록돼요!`;
+        descEl.classList.remove('hidden');
       } else {
-        descEl.textContent = `${spec.touchMsg} · 쓰다듬기(+${petGain}) · 함께 유영(+${swimGain}) · 바다유리 ${giftCost}개 선물(+${giftGain})로 친밀도 ${maxAff}을 채워보세요!`;
+        descEl.textContent = '';
+        descEl.classList.add('hidden');
       }
     }
     const actionRow = document.getElementById('obs-action-row');
@@ -5309,7 +5304,7 @@ class OceanMetaverseApp {
         swimBtn.classList.toggle('active', isSwimmingWithThis);
         if (isSwimmingWithThis) {
           const rem = Math.max(1, Math.ceil(this.swimTogetherSession.remainSec));
-          swimBtn.innerHTML = `<span class="obs-btn-main">🏊 유영중 ${rem}초</span><span class="obs-btn-sub">+${swimGain}</span>`;
+          swimBtn.innerHTML = `<span class="obs-btn-main">🏊 유영 ${rem}초</span><span class="obs-btn-sub">+${swimGain}</span>`;
         } else {
           swimBtn.innerHTML = `<span class="obs-btn-main">🏊 함께유영</span><span class="obs-btn-sub">+${swimGain}</span>`;
         }
@@ -5317,14 +5312,21 @@ class OceanMetaverseApp {
     }
     if (giftBtn) {
       const seaglassCount = this.treasures.seaglass || 0;
-      giftBtn.innerHTML = `<span class="obs-btn-main">💎 바다유리선물</span><span class="obs-btn-sub">+${giftGain} · 보유 ${seaglassCount}/${giftCost}</span>`;
-      giftBtn.style.opacity = (!discovered && seaglassCount >= giftCost) ? '1' : '0.68';
+      if (this._giftBtnFlashTimer) {
+        // 부족 안내 깜빡임 유지
+      } else if (discovered) {
+        giftBtn.innerHTML = `<span class="obs-btn-main">💖 교감완료</span>`;
+        giftBtn.style.opacity = '0.58';
+      } else {
+        giftBtn.innerHTML = `<span class="obs-btn-main">💎 선물(${giftCost})</span><span class="obs-btn-sub">+${giftGain}</span>`;
+        giftBtn.style.opacity = seaglassCount >= giftCost ? '1' : '0.64';
+      }
     }
     if (buddyBtn) {
       if (discovered && !spec.isStaticCoral) {
         buddyBtn.classList.remove('hidden');
         buddyBtn.classList.toggle('dismiss', isBuddy);
-        buddyBtn.textContent = isBuddy ? '👋 단짝 보내기' : '💕 단짝 동행';
+        buddyBtn.textContent = isBuddy ? '👋 보내기' : '💕 단짝';
       } else {
         buddyBtn.classList.add('hidden');
         buddyBtn.classList.remove('dismiss');
@@ -5338,15 +5340,12 @@ class OceanMetaverseApp {
     const c = this.observingCreature;
     const spec = c.spec;
     if (spec.isStaticCoral) {
-      const rules = (window.Game && window.Game.AFFINITY_RULES) || {};
       this.sound.playPop();
-      this.showToast('🪸', '산호는 바위에 자리 잡고 살랑여요', `쓰다듬기(+${rules.petGain || 1})나 영롱 바다유리 선물(+${rules.giftGain || 30})로 도감에 등록해 보세요!`);
       return;
     }
 
     if (this.waterState === 'land') {
       this.sound.playPop();
-      this.showToast('🫧', '바닷속으로 잠수해 함께 유영해 보세요!', '하단의 ‘잠수’ 버튼을 눌러 물속으로 들어가면 나란히 헤엄칠 수 있어요.');
       return;
     }
 
@@ -5360,7 +5359,6 @@ class OceanMetaverseApp {
       this.approachingCreature = null;
       this.sound.playPop();
       this._syncObservePanelUI();
-      this.showToast('🫧', `${spec.name}와(과)의 동반 유영을 멈췄어요`, '언제든 다시 [함께유영]을 눌러 나란히 헤엄칠 수 있어요!');
       return;
     }
 
@@ -5391,17 +5389,6 @@ class OceanMetaverseApp {
     }
     this.creaturesMgr.spawnBubbleRing(c.root.position, true);
     this._syncObservePanelUI();
-    const startMsg = (spec.shape === 'penguin')
-      ? `${spec.name}야, 물속에서도 물 위에서도 같이 헤엄치자! 🐧🌊`
-      : `${spec.name}야, 내가 따라가며 같이 헤엄칠게! 🏊🫧`;
-    this.showSpeechBubble(this.playerLabel, startMsg, 3.4);
-    this.showToast(
-      '🏊',
-      `${spec.name}와(과) 함께 유영 시작!`,
-      spec.shape === 'penguin'
-        ? `${Math.round(dur)}초 동안 물 위로 올라가도 끊기지 않고 함께 유영해요!`
-        : `${Math.round(dur)}초 동안 나란히 헤엄치면 친밀도가 올라요!`
-    );
   }
 
   giftTreasureToObservedCreature() {
@@ -5413,7 +5400,6 @@ class OceanMetaverseApp {
 
     if (this.waterState === 'land' && !this._isLandInteractableShape(spec.shape)) {
       this.sound.playPop();
-      this.showToast('🫧', '바닷속으로 들어가 선물해 주세요!', '물속으로 잠수해 가까이 다가가면 영롱 바다유리를 선물할 수 있어요.');
       return;
     }
 
@@ -5428,7 +5414,6 @@ class OceanMetaverseApp {
     if (this.creaturesMgr.isSpeciesDiscovered(spec.id)) {
       this.sound.playPop();
       this.creaturesMgr.spawnHeartBubbles(c.root.position, 8, true);
-      this.showToast('💖', `이미 ${spec.name}와(과) 최고 친밀도예요!`, '도감에 정식 등록된 친구예요. 단짝 동행 버튼을 눌러 함께 다녀보세요!');
       return;
     }
 
@@ -5438,11 +5423,15 @@ class OceanMetaverseApp {
     const seaglassCount = this.treasures.seaglass || 0;
     if (seaglassCount < giftCost) {
       this.sound.playPop();
-      this.showToast(
-        '💎',
-        `영롱 바다유리가 ${giftCost}개 필요해요! (현재 보유 ${seaglassCount}개)`,
-        `바다유리 선물(+${giftGain})은 보석 ${giftCost}개가 차감돼요. 바닷속 유영·보물·황금 보석상자에서 모아보세요!`
-      );
+      const giftBtn = document.getElementById('obs-gift-btn');
+      if (giftBtn) {
+        if (this._giftBtnFlashTimer) clearTimeout(this._giftBtnFlashTimer);
+        giftBtn.innerHTML = `<span class="obs-btn-main">💎 부족(${seaglassCount}/${giftCost})</span>`;
+        this._giftBtnFlashTimer = setTimeout(() => {
+          this._giftBtnFlashTimer = null;
+          this._syncObservePanelUI();
+        }, 1400);
+      }
       return;
     }
 
@@ -5458,7 +5447,7 @@ class OceanMetaverseApp {
 
   _handleCreatureInteractionResult(res, source = 'touch', giftLabel = '') {
     if (!res) return;
-    const { info, affinity, maxAffinity, gained, isDiscovered, justDiscovered, isBuddy, becameBuddyJustNow, isStaticCoral, tooFast } = res;
+    const { isDiscovered, justDiscovered, isBuddy, becameBuddyJustNow, tooFast } = res;
     const isActiveSwimPartner = Boolean(this.swimTogetherSession && this.swimTogetherSession.creature === this.followingCreature);
     if (!isActiveSwimPartner && (isBuddy || becameBuddyJustNow || (this.creaturesMgr && this.followingCreature === this.creaturesMgr.buddyCreature))) {
       this.followingCreature = null;
@@ -5472,22 +5461,12 @@ class OceanMetaverseApp {
     this._saveUserProfile();
     this._syncObservePanelUI();
 
-    const rules = (window.Game && window.Game.AFFINITY_RULES) || {};
-    const petGainVal = rules.petGain || 1;
-    const swimGainVal = rules.swimTogetherGain || 10;
-    const giftGainVal = rules.giftGain || 30;
-
     if (tooFast && !isDiscovered) {
       this.sound.playPop();
       this.player.triggerHappy(1.2);
       if (worldPos) {
         this.creaturesMgr.spawnHeartBubbles(worldPos, 2, false);
       }
-      this.showToast(
-        '🫧',
-        `${info.name}와(과) 천천히 교감해 보세요`,
-        `조금만 여유를 두고 쓰다듬거나 ‘함께 유영(+${swimGainVal})’·‘바다유리 선물(+${giftGainVal})’을 해보세요! (${affinity}/${maxAffinity})`
-      );
       return;
     }
 
@@ -5498,22 +5477,6 @@ class OceanMetaverseApp {
         this.sound.playBubbleRing(worldPos);
       }
       this.player.triggerWave(2.2);
-      if (isStaticCoral) {
-        this.showToast(
-          info.icon,
-          `🪸 친밀도 100%! 도감에 ‘${info.name}’ 수록!`,
-          '산호의 생태 기록이 도감에 등록되었어요! (산호는 제자리에서 바다를 수놓아요)'
-        );
-      } else {
-        this.showSpeechBubble(this.playerLabel, `우와! ${info.name}와(과) 단짝 친구가 됐어! 💕`, 3.8);
-        this.showToast(
-          '🎉',
-          `친밀도 ${maxAffinity} 달성! ‘${info.name}’ 도감 등록!`,
-          becameBuddyJustNow
-            ? '마음을 활짝 열어 도감에 추가되고 내 단짝 친구로 동행을 시작했어요!'
-            : '도감에 정식 등록 완료! 교감 창의 ‘💕 단짝 동행’ 버튼으로 함께 다닐 수 있어요!'
-        );
-      }
       return;
     }
 
@@ -5526,26 +5489,11 @@ class OceanMetaverseApp {
         this.sound.playFishTouch(worldPos);
       }
       this.player.triggerHappy(1.6);
-      const prefix = source === 'gift'
-        ? `💎 ${giftLabel} 선물!`
-        : source === 'swim'
-        ? `🏊 ${info.name}와(과) 함께 유영 완주!`
-        : `🤲 ${info.name} 쓰다듬기!`;
-      this.showToast(
-        info.icon,
-        `${prefix} (친밀도 +${gained} → ${affinity}/${maxAffinity})`,
-        `쓰다듬기(+${petGainVal}) · 함께 유영(+${swimGainVal}) · 영롱 바다유리 선물(+${giftGainVal})로 도감에 등록해 보세요!`
-      );
       return;
     }
 
     this.sound.playFishTouch(worldPos);
     this.player.triggerHappy(1.6);
-    if (isBuddy) {
-      this.showToast(info.icon, `나의 단짝 ${info.name} 💕`, info.touchMsg);
-    } else {
-      this.showToast(info.icon, `${info.name} (${info.rarityLabel || '도감 수록'})`, info.touchMsg);
-    }
   }
 
   _handlePassiveAffinityDiscovery(res) {
@@ -5557,14 +5505,6 @@ class OceanMetaverseApp {
     if (this.sound && typeof this.sound.playAffinityGain === 'function') {
       this.sound.playAffinityGain(true, this.playerPos);
     }
-    const info = res.info;
-    this.showToast(
-      '💞',
-      `함께 헤엄치며 친해져 ‘${info.name}’ 도감 등록!`,
-      res.becameBuddyJustNow
-        ? '나란히 유영하던 친구가 마음을 열어 도감에 수록되고 단짝이 되었어요!'
-        : '함께 유영한 덕분에 친밀도가 가득 차 도감에 정식 수록되었어요!'
-    );
   }
 
   _updateObserveMode(dt) {
@@ -6147,6 +6087,10 @@ class OceanMetaverseApp {
                 npc.pauseTimer = 3.0;
                 npc.faceTargetPos = this.playerPos.clone();
                 npc.char.triggerWave(2.4);
+                if (npc.cfg && Array.isArray(npc.cfg.greetings) && npc.cfg.greetings.length > 0) {
+                  const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
+                  this.showSpeechBubble(npc.label, msg, 4.2);
+                }
               }
 
               this._spawnPairBubbleRingBetween(this.playerPos, npc.char.group.position);
@@ -6256,11 +6200,6 @@ class OceanMetaverseApp {
           this.followingCreature = null;
           this.sound.playPop();
           this.openCreatureObservePanel(creature);
-          this.showToast(
-            '🫧',
-            `${creature.spec.name} 발견!`,
-            '바닷속으로 잠수해 물고기를 누르면 내가 따라 헤엄치며 교감할 수 있어요!'
-          );
           return;
         }
 
@@ -6352,6 +6291,10 @@ class OceanMetaverseApp {
               npc.pauseTimer = 3.0;
               npc.faceTargetPos = this.playerPos.clone();
               npc.char.triggerWave(2.4);
+            }
+            if (npc.cfg && Array.isArray(npc.cfg.greetings) && npc.cfg.greetings.length > 0) {
+              const msg = npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)];
+              this.showSpeechBubble(npc.label, msg, 4.2);
             }
           }
 
@@ -10422,6 +10365,14 @@ class OceanMetaverseApp {
         if (runJointAnim) {
           npc.char.update(animStepDt, { isMoving: false, isUnderwater: true, isResting: true, speedRatio: 0 });
         }
+        npc.chatCooldown -= dt;
+        if (npc.chatCooldown <= 0) {
+          npc.chatCooldown = 14 + Math.random() * 14;
+          if (distSq < 25 * 25 && Array.isArray(cfg.greetings) && cfg.greetings.length > 0) {
+            const msg = cfg.greetings[Math.floor(Math.random() * cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
+          }
+        }
         continue;
       }
 
@@ -10438,6 +10389,14 @@ class OceanMetaverseApp {
             isTowelLying: true,
             speedRatio: 0
           });
+        }
+        npc.chatCooldown -= dt;
+        if (npc.chatCooldown <= 0) {
+          npc.chatCooldown = 12 + Math.random() * 12;
+          if (distSq < 25 * 25 && Array.isArray(cfg.greetings) && cfg.greetings.length > 0) {
+            const msg = cfg.greetings[Math.floor(Math.random() * cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
+          }
         }
         continue;
       }
@@ -10489,6 +10448,14 @@ class OceanMetaverseApp {
             swimStyle: cfg.swimStyle
           });
         }
+        npc.chatCooldown -= dt;
+        if (npc.chatCooldown <= 0) {
+          npc.chatCooldown = 13 + Math.random() * 12;
+          if (distSq < 25 * 25 && Array.isArray(cfg.greetings) && cfg.greetings.length > 0) {
+            const msg = cfg.greetings[Math.floor(Math.random() * cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
+          }
+        }
         continue;
       }
 
@@ -10522,6 +10489,10 @@ class OceanMetaverseApp {
           npc.wpIndex = (npc.wpIndex + 1) % cfg.waypoints.length;
           npc.inspectTimer = 2.6 + Math.random() * 1.4;
           npc.char.triggerHappy(1.8);
+          if (distSq < 25 * 25 && Array.isArray(cfg.greetings) && cfg.greetings.length > 0) {
+            const msg = cfg.greetings[Math.floor(Math.random() * cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
+          }
           if (runJointAnim) npc.char.update(animStepDt, { isMoving: false, isUnderwater: false, speedRatio: 0 });
           continue;
         }
@@ -10538,6 +10509,14 @@ class OceanMetaverseApp {
         grp.rotation.y += diff * Math.min(1, dt * 10);
 
         if (runJointAnim) npc.char.update(animStepDt, { isMoving: true, isUnderwater: false, speedRatio: 0.68 });
+        npc.chatCooldown -= dt;
+        if (npc.chatCooldown <= 0) {
+          npc.chatCooldown = 14 + Math.random() * 12;
+          if (distSq < 25 * 25 && Array.isArray(cfg.greetings) && cfg.greetings.length > 0) {
+            const msg = cfg.greetings[Math.floor(Math.random() * cfg.greetings.length)];
+            this.showSpeechBubble(npc.label, msg, 4.2);
+          }
+        }
         continue;
       }
 
@@ -10602,6 +10581,14 @@ class OceanMetaverseApp {
           turnRoll: cfg.speed > 0 ? -0.08 : 0.08,
           swimStyle: cfg.swimStyle
         });
+      }
+      npc.chatCooldown -= dt;
+      if (npc.chatCooldown <= 0) {
+        npc.chatCooldown = 14 + Math.random() * 14;
+        if (distSq < 25 * 25 && Array.isArray(cfg.greetings) && cfg.greetings.length > 0) {
+          const msg = cfg.greetings[Math.floor(Math.random() * cfg.greetings.length)];
+          this.showSpeechBubble(npc.label, msg, 4.2);
+        }
       }
     }
   }

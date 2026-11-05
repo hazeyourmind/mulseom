@@ -162,22 +162,22 @@ const SOUND_PRESETS = {
   auto: {
     label: '🌊 공간 자동',
     autoEnv: true,
-    levels: { deepWater: 0.70, bubbles: 0.42, waves: 0.72, singingBowl: 0.0, whaleSong: 0.42, spotTheme: 0.72 }
+    levels: { deepWater: 0.66, bubbles: 0.40, waves: 0.45, singingBowl: 0.0, whaleSong: 0.42, spotTheme: 0.68 }
   },
   sleep: {
     label: '🌙 수면·꿀잠',
     autoEnv: false,
-    levels: { deepWater: 0.76, bubbles: 0.14, waves: 0.52, singingBowl: 0.0, whaleSong: 0.50, spotTheme: 0.48 }
+    levels: { deepWater: 0.70, bubbles: 0.14, waves: 0.34, singingBowl: 0.0, whaleSong: 0.46, spotTheme: 0.45 }
   },
   focus: {
     label: '📖 집중·공부',
     autoEnv: false,
-    levels: { deepWater: 0.64, bubbles: 0.20, waves: 0.54, singingBowl: 0.0, whaleSong: 0.18, spotTheme: 0.52 }
+    levels: { deepWater: 0.60, bubbles: 0.20, waves: 0.36, singingBowl: 0.0, whaleSong: 0.18, spotTheme: 0.48 }
   },
   meditate: {
     label: '🧘 깊은 물멍',
     autoEnv: false,
-    levels: { deepWater: 0.74, bubbles: 0.32, waves: 0.46, singingBowl: 0.0, whaleSong: 0.62, spotTheme: 0.78 }
+    levels: { deepWater: 0.68, bubbles: 0.30, waves: 0.32, singingBowl: 0.0, whaleSong: 0.56, spotTheme: 0.72 }
   }
 };
 
@@ -193,7 +193,7 @@ class OceanSoundEngine {
     this.enabled = false;
     this.userMuted = false;
     this.isLoadingScreenMode = false;
-    this.loadingTargetGain = 0.54;
+    this.loadingTargetGain = 0.38;
     this._unlockBound = false;
     this._autoGestureBound = false;
     this._playedWelcomeSurf = false;
@@ -344,7 +344,7 @@ class OceanSoundEngine {
     if (Date.now() - (this._lastShoreWaveAt || 0) < 3200) return;
     this._triggerOrganicShoreWave({
       pan: 0.0,
-      strength: 0.86,
+      strength: 0.52,
       worldPos: null
     });
   }
@@ -961,7 +961,7 @@ class OceanSoundEngine {
     this.deepWaterBus = this.ctx.createGain();
     this.deepWaterBus.gain.value = 0.0001;
     this.wavesBus = this.ctx.createGain();
-    this.wavesBus.gain.value = 0.78;
+    this.wavesBus.gain.value = 0.38;
     this.breezeBus = this.ctx.createGain();
     this.breezeBus.gain.value = 0.0;
     this.surfaceLapBus = this.ctx.createGain();
@@ -973,7 +973,7 @@ class OceanSoundEngine {
     this.whaleBus = this.ctx.createGain();
     this.whaleBus.gain.value = 0.0001;
     this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = 0.88;
+    this.sfxBus.gain.value = 0.74;
 
     // 명상용 4탭 확산 벨벳 리버브 네트워크 구축 (싱잉볼·비밀명소 음악·치유 물종 여운 연결)
     this._setupMeditationReverbBus();
@@ -1174,7 +1174,7 @@ class OceanSoundEngine {
     glideLp.Q.value = 0.42;
 
     const glideGain = this.ctx.createGain();
-    glideGain.gain.value = 0.42;
+    glideGain.gain.value = 0.34;
 
     glideSrc.connect(glideHp);
     glideHp.connect(glideLp);
@@ -1236,11 +1236,11 @@ class OceanSoundEngine {
 
       if (canPlayShore) {
         const sinceLast = Date.now() - (this._lastShoreWaveAt || 0);
-        if (sinceLast >= 3200) {
+        if (sinceLast >= 3400) {
           const isSurface = !this.isLoadingScreenMode && this.waterMode === 'surface';
           const strength = isSurface
-            ? (0.58 + Math.random() * 0.14)
-            : (0.82 + Math.random() * 0.16);
+            ? (0.38 + Math.random() * 0.10)
+            : (0.50 + Math.random() * 0.12);
           const gentlePan = (Math.random() - 0.5) * 0.16;
 
           this._triggerOrganicShoreWave({
@@ -1250,20 +1250,20 @@ class OceanSoundEngine {
         }
       }
 
-      // 파도 1회(~4.3초)가 완전히 스며든 뒤 1.8~3.2초 동안 바람 소리 없는 고요한 여백을 두고 다음 파도 재생
+      // 파도 1회(~4.3초)가 완전히 스며든 뒤 2.2~3.6초 동안 바람 소리 없는 고요한 여백을 두고 다음 파도 재생
       const nextIntervalMs = isInitial
-        ? (5800 + Math.random() * 1200)
-        : (6200 + Math.random() * 1800);
+        ? (6200 + Math.random() * 1400)
+        : (6600 + Math.random() * 2000);
       this.shoreWaveTimer = setTimeout(() => tickWave(false), nextIntervalMs);
     };
 
     this.shoreWaveTimer = setTimeout(() => tickWave(true), 450);
   }
 
-  // 무서운 바람 소리(저음 드론·필터 스윕) 0%! 순수 액체 물결 원샷 클립 1개만 깔끔하게 재생
+  // 무서운 바람 소리(저음 드론·필터 스윕) 0%! 순수 액체 물결 원샷 클립 1개만 잔잔하고 부드럽게 재생
   _triggerOrganicShoreWave({
     pan = 0,
-    strength = 0.85,
+    strength = 0.52,
     worldPos = null
   } = {}) {
     if (!this.ctx || !this.wavesBus || !this.gentleWaveClips || this.gentleWaveClips.length === 0) return;
@@ -1272,15 +1272,15 @@ class OceanSoundEngine {
     const now = this.ctx.currentTime;
     const clipIdx = (this.shoreWaveCycleIdx++) % this.gentleWaveClips.length;
     const clip = this.gentleWaveClips[clipIdx];
-    const rate = 0.95 + Math.random() * 0.10;
-    const safeStrength = Math.max(0.15, Math.min(1.15, strength));
+    const rate = 0.94 + Math.random() * 0.08;
+    const safeStrength = Math.max(0.15, Math.min(0.85, strength));
 
     const src = this.ctx.createBufferSource();
     src.buffer = clip;
     src.loop = false;
     src.playbackRate.setValueAtTime(rate, now);
 
-    // 저역 바람기(300Hz 이하) 완벽 차단 + 고역 실크 마감(2150Hz)
+    // 저역 바람기(310Hz 이하) 완벽 차단 + 고역 치찰음 실크 마감(1750Hz)으로 귀가 편안한 파도 음색 구현
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'highpass';
     hp.frequency.value = 310;
@@ -1288,11 +1288,11 @@ class OceanSoundEngine {
 
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 2150;
-    lp.Q.value = 0.38;
+    lp.frequency.value = 1750;
+    lp.Q.value = 0.36;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.76 * safeStrength, now);
+    gain.gain.setValueAtTime(0.44 * safeStrength, now);
 
     src.connect(hp);
     hp.connect(lp);
@@ -1315,51 +1315,51 @@ class OceanSoundEngine {
     let effSurfaceLap = 0.0;
 
     if (this.isLoadingScreenMode) {
-      // 물섬 로딩 화면: 오직 깨끗한 파도 소리만 재생
+      // 물섬 로딩 화면: 은은하고 차분한 파도 소리만 재생
       effDeep = 0.0;
       effBubbles = 0.0;
       effBowl = 0.0;
       effWhale = 0.0;
       effSurfaceLap = 0.0;
-      effWaves = 0.78;
+      effWaves = 0.42;
       effBreeze = 0.0;
     } else if (this.waterMode === 'land') {
-      // 섬 해변 위: 다른 모든 소리(싱잉볼·바람·심해음·물방울·고래)를 100% 끄고 오직 깔끔한 파도 소리만 재생!
+      // 섬 해변 위: 다른 소리를 끄고 잔잔하고 부드러운 파도 소리만 은은하게 재생 (과도한 볼륨 증폭 제거!)
       effDeep = 0.0;
       effBubbles = 0.0;
       effBowl = 0.0;
       effWhale = 0.0;
       effSurfaceLap = 0.0;
       effBreeze = 0.0;
-      effWaves = this.autoEnv ? Math.max(0.85, effWaves) : effWaves;
+      effWaves = this.autoEnv ? Math.min(0.46, effWaves) : effWaves * 0.65;
     } else if (this.waterMode === 'surface') {
-      // 수면 위 수영 시: 다른 배경음을 끄고 차분한 파도와 움직일 때의 물결 찰박임만 재생
+      // 수면 위 수영 시: 차분한 파도와 움직일 때의 물결 찰박임만 조화롭게 재생
       effDeep = 0.0;
       effBubbles = 0.0;
       effBowl = 0.0;
       effWhale = 0.0;
       effBreeze = 0.0;
-      effWaves = this.autoEnv ? effWaves * 0.76 : effWaves;
-      effSurfaceLap = this.isMovingActivity ? Math.max(0.24, this.levels.waves * 0.50) : 0.0;
+      effWaves = this.autoEnv ? Math.min(0.36, effWaves * 0.72) : effWaves * 0.54;
+      effSurfaceLap = this.isMovingActivity ? Math.min(0.20, Math.max(0.12, this.levels.waves * 0.36)) : 0.0;
     } else {
       // 바닷속 잠수 중: 포근하고 또렷한 수중 공간음 + 물방울 + 고래 공명 (파도 소리는 완전 차단)
-      const dBoost = 1.0 + Math.min(0.24, this.depthRatio * 0.24);
+      const dBoost = 1.0 + Math.min(0.20, this.depthRatio * 0.20);
       effBreeze = 0.0;
       effWaves = 0.0;
       effSurfaceLap = 0.0;
       if (this.autoEnv) {
-        effDeep *= 1.15 * dBoost;
-        effBubbles *= this.isMovingActivity ? 0.96 : 0.48;
-        effWhale *= (0.95 + this.depthRatio * 0.35);
+        effDeep *= 1.04 * dBoost;
+        effBubbles *= this.isMovingActivity ? 0.90 : 0.46;
+        effWhale *= (0.90 + this.depthRatio * 0.30);
       } else {
-        effDeep *= 1.15;
-        effBubbles *= this.isMovingActivity ? 0.98 : 0.52;
+        effDeep *= 1.04;
+        effBubbles *= this.isMovingActivity ? 0.92 : 0.48;
       }
       if (this.activeSpotThemeId) {
         effBowl = 0.0;
         effWhale *= 0.20;
-        effDeep *= 0.30;
-        effBubbles *= 0.22;
+        effDeep *= 0.28;
+        effBubbles *= 0.20;
       }
     }
 
@@ -1371,16 +1371,16 @@ class OceanSoundEngine {
     };
 
     setSmooth(this.deepWaterBus, effDeep);
-    setSmooth(this.wavesBus, effWaves * 0.95);
+    setSmooth(this.wavesBus, effWaves * 0.85);
     setSmooth(this.breezeBus, effBreeze);
     setSmooth(this.surfaceLapBus, effSurfaceLap);
-    setSmooth(this.bubblesBus, effBubbles * 0.95);
+    setSmooth(this.bubblesBus, effBubbles * 0.90);
     setSmooth(this.bowlBus, effBowl);
     setSmooth(this.whaleBus, effWhale);
 
-    const rawSpotLv = typeof this.levels.spotTheme === 'number' ? this.levels.spotTheme : 0.72;
+    const rawSpotLv = typeof this.levels.spotTheme === 'number' ? this.levels.spotTheme : 0.68;
     const effSpotTheme = (!this.isLoadingScreenMode && this.activeSpotThemeId)
-      ? Math.max(0.0, rawSpotLv * 1.02)
+      ? Math.max(0.0, rawSpotLv * 0.96)
       : 0.0001;
     setSmooth(this.spotThemeBus, effSpotTheme);
   }
@@ -1849,7 +1849,7 @@ class OceanSoundEngine {
       bp.Q.value = 0.68;
 
       const sprayGain = this.ctx.createGain();
-      const sprayPeak = enteringWater ? (isBeachEntry ? 0.115 : 0.088) : 0.068;
+      const sprayPeak = enteringWater ? (isBeachEntry ? 0.082 : 0.064) : 0.052;
       sprayGain.gain.setValueAtTime(0.0001, now);
       sprayGain.gain.linearRampToValueAtTime(sprayPeak, now + 0.022);
       sprayGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
@@ -1866,13 +1866,13 @@ class OceanSoundEngine {
 
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(enteringWater ? 560 : 420, now);
-      lp.frequency.exponentialRampToValueAtTime(enteringWater ? 195 : 580, now + 0.65);
+      lp.frequency.setValueAtTime(enteringWater ? 540 : 400, now);
+      lp.frequency.exponentialRampToValueAtTime(enteringWater ? 190 : 560, now + 0.65);
       lp.Q.value = 0.45;
 
       const washGain = this.ctx.createGain();
       washGain.gain.setValueAtTime(0.0001, now);
-      washGain.gain.linearRampToValueAtTime(enteringWater ? 0.155 : 0.115, now + 0.070);
+      washGain.gain.linearRampToValueAtTime(enteringWater ? 0.112 : 0.084, now + 0.070);
       washGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
 
       washSrc.connect(lp);
@@ -1888,14 +1888,14 @@ class OceanSoundEngine {
       const plungeGain = this.ctx.createGain();
 
       plungeOsc.type = 'sine';
-      plungeOsc.frequency.setValueAtTime(isBeachEntry ? 198 : 172, now);
+      plungeOsc.frequency.setValueAtTime(isBeachEntry ? 192 : 168, now);
       plungeOsc.frequency.exponentialRampToValueAtTime(76, now + 0.145);
 
       plungeLp.type = 'lowpass';
-      plungeLp.frequency.value = 460;
+      plungeLp.frequency.value = 440;
 
       plungeGain.gain.setValueAtTime(0.0001, now);
-      plungeGain.gain.linearRampToValueAtTime(isBeachEntry ? 0.135 : 0.105, now + 0.012);
+      plungeGain.gain.linearRampToValueAtTime(isBeachEntry ? 0.095 : 0.075, now + 0.012);
       plungeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
 
       plungeOsc.connect(plungeLp);
@@ -1908,13 +1908,13 @@ class OceanSoundEngine {
     // 3) '-벙! 퐁~' 물방울 공기주머니(Minnaert 공명) 상향 피치 스윕으로 생생한 첨벙 질감 완성!
     const plops = enteringWater
       ? [
-          { delay: 0.028, f0: isBeachEntry ? 152 : 136, f1: isBeachEntry ? 348 : 305, dur: 0.118, vol: isBeachEntry ? 0.125 : 0.095, pan: -0.06 },
-          { delay: 0.102, f0: 238, f1: 505, dur: 0.092, vol: isBeachEntry ? 0.078 : 0.058, pan: 0.09 },
-          { delay: 0.178, f0: 325, f1: 635, dur: 0.074, vol: isBeachEntry ? 0.046 : 0.034, pan: -0.04 }
+          { delay: 0.028, f0: isBeachEntry ? 152 : 136, f1: isBeachEntry ? 348 : 305, dur: 0.118, vol: isBeachEntry ? 0.088 : 0.068, pan: -0.06 },
+          { delay: 0.102, f0: 238, f1: 505, dur: 0.092, vol: isBeachEntry ? 0.056 : 0.042, pan: 0.09 },
+          { delay: 0.178, f0: 325, f1: 635, dur: 0.074, vol: isBeachEntry ? 0.034 : 0.026, pan: -0.04 }
         ]
       : [
-          { delay: 0.015, f0: 245, f1: 455, dur: 0.092, vol: 0.068, pan: -0.05 },
-          { delay: 0.088, f0: 340, f1: 590, dur: 0.075, vol: 0.044, pan: 0.06 }
+          { delay: 0.015, f0: 245, f1: 455, dur: 0.092, vol: 0.050, pan: -0.05 },
+          { delay: 0.088, f0: 340, f1: 590, dur: 0.075, vol: 0.032, pan: 0.06 }
         ];
 
     for (let i = 0; i < plops.length; i++) {
@@ -2096,12 +2096,12 @@ class OceanSoundEngine {
 
     const toneFilter = this.ctx.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.value = isDampSand ? 2150 : 2550;
-    toneFilter.Q.value = 0.45;
+    toneFilter.frequency.value = isDampSand ? 1950 : 2250;
+    toneFilter.Q.value = 0.42;
 
-    // 파도 소리를 방해하지 않도록 작고 은은한 볼륨(0.028 ~ 0.042)으로 재생
+    // 부드러워진 파도 소리와 조화되도록 은은하고 보드라운 볼륨(0.020 ~ 0.032)으로 재생
     const clampedSpeed = Math.max(0.35, Math.min(1.0, speedRatio));
-    const stepVol = (0.026 + clampedSpeed * 0.015) * (0.92 + Math.random() * 0.14);
+    const stepVol = (0.020 + clampedSpeed * 0.011) * (0.92 + Math.random() * 0.14);
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(stepVol, now);
 

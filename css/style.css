@@ -2293,26 +2293,26 @@ body.chill-mode #chill-bar {
 }
 
 /* =========================================================================
-   물고기 현장 관찰 & 친밀도 교감 카드 (어두운 반투명 유리)
+   물고기 현장 관찰 & 친밀도 교감 슬림 캡슐 (어두운 반투명 유리 · 2줄 컴팩트)
    ========================================================================= */
 .creature-observe-panel {
   position: fixed;
-  bottom: calc(68px + var(--safe-bottom));
+  bottom: calc(66px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 23;
-  width: min(92vw, 396px);
-  background: rgba(10, 18, 28, 0.68);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 20px;
-  padding: 11px 13px 12px;
+  width: min(90vw, 356px);
+  background: rgba(10, 18, 28, 0.72);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 18px;
+  padding: 9px 11px 10px;
   color: #ffffff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.30);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 body.wardrobe-open .creature-observe-panel,
@@ -2331,15 +2331,15 @@ body.chill-mode .creature-observe-panel {
 .obs-title-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
   min-width: 0;
+  flex-shrink: 1;
 }
 
 .obs-rarity-badge {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -2356,20 +2356,19 @@ body.chill-mode .creature-observe-panel {
 }
 
 .obs-fish-name {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .obs-behavior-tag {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.10);
-  padding: 2px 7px;
-  border-radius: 999px;
+  display: none;
 }
 
-.obs-head-actions {
+.obs-head-right {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2377,26 +2376,30 @@ body.chill-mode .creature-observe-panel {
 }
 
 .obs-close-btn {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11px;
   flex-shrink: 0;
 }
 
 .obs-affinity-wrap {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .obs-affinity-bar {
-  flex: 1;
-  height: 8px;
+  width: 46px;
+  height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
 }
 
@@ -2408,24 +2411,25 @@ body.chill-mode .creature-observe-panel {
 }
 
 .obs-affinity-text {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.90);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.94);
   white-space: nowrap;
 }
 
 .obs-fish-desc {
-  font-size: 12px;
-  line-height: 1.42;
-  color: var(--text-sub);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: rgba(226, 244, 255, 0.86);
   word-break: keep-all;
+  margin: 0;
 }
 
-/* 쓰다듬기 · 함께유영 · 바다유리선물 3버튼 한 줄 나란히 고정 레이아웃 */
+/* 쓰다듬기 · 함께유영 · 바다유리선물 3버튼 한 줄 슬림 캡슐 */
 .obs-action-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
   align-items: stretch;
 }
 
@@ -2435,21 +2439,21 @@ body.chill-mode .creature-observe-panel {
 
 .obs-action-btn {
   min-width: 0;
-  min-height: 40px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 12px;
-  padding: 5px 4px;
+  min-height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 11px;
+  padding: 4px 6px;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.12);
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  line-height: 1.18;
+  gap: 4px;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2465,8 +2469,11 @@ body.chill-mode .creature-observe-panel {
 
 .obs-action-btn .obs-btn-sub {
   font-size: 10px;
-  font-weight: 600;
-  color: rgba(214, 246, 255, 0.88);
+  font-weight: 700;
+  color: rgba(165, 243, 252, 0.92);
+  background: rgba(255, 255, 255, 0.12);
+  padding: 1px 4px;
+  border-radius: 6px;
   white-space: nowrap;
 }
 
@@ -2475,7 +2482,7 @@ body.chill-mode .creature-observe-panel {
 }
 
 .obs-action-btn.pet {
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .obs-action-btn.swim {
@@ -2494,14 +2501,14 @@ body.chill-mode .creature-observe-panel {
 }
 
 .obs-action-btn.buddy {
-  min-height: 27px;
-  height: 27px;
+  min-height: 24px;
+  height: 24px;
   flex-direction: row;
   border-radius: 999px;
-  padding: 0 9px;
-  font-size: 11px;
-  background: rgba(255, 255, 255, 0.22);
-  border-color: rgba(255, 255, 255, 0.50);
+  padding: 0 8px;
+  font-size: 10.5px;
+  background: rgba(255, 255, 255, 0.20);
+  border-color: rgba(255, 255, 255, 0.46);
 }
 
 .obs-action-btn.buddy.dismiss {
