@@ -7417,28 +7417,32 @@ class SeaCreaturesManager {
       // 해파리·클리오네류는 무리 짓지 않고 각자 바닷속 곳곳을 자유롭게 단독 유영!
       const isJellyLike = spec.category === 'jelly' || spec.shape === 'jellyfish' || spec.shape === 'clione';
       const schoolCnt = isJellyLike ? 1 : (Number(spec.schoolSize) || 1);
-      const isMultiSchoolSpecies = !isJellyLike && schoolCnt >= 3 && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
+      const isSmallReefSchooler = !isJellyLike && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 0.58 && (zKey === 'reef' || zKey === 'estuary' || zKey === 'pelagic');
+      const isMultiSchoolSpecies = !isJellyLike && (schoolCnt >= 3 || isSmallReefSchooler) && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
       const boostedSchoolCnt = schoolCnt > 1
         ? Math.min(13, Math.max(schoolCnt + 3, Math.round(schoolCnt * 1.75)))
         : 1;
 
       if (isMultiSchoolSpecies) {
-        // 수면 과밀을 없애고 중층 산호초(sIdx=0)와 깊은 외곽 경사면(sIdx=1) 두 수심대에 입체적으로 군영 배치!
-        const perSchoolCount = Math.min(10, Math.max(6, Math.round(schoolCnt * 1.45)));
+        // 중층 산호초(sIdx=0), 외곽 경사면(sIdx=1), 그리고 해저 깊은 산호 화원(sIdx=2) 세 수심대에 작은 물고기 떼를 입체적으로 군영 배치!
+        const perSchoolCount = Math.min(10, Math.max(6, Math.round(Math.max(4, schoolCnt) * 1.45)));
         const allowLagoonShoal = (spec.sizeScale || 1) <= 0.50 && (zKey === 'reef' || zKey === 'estuary') && (slot % 2 === 1);
-        for (let sIdx = 0; sIdx < 2; sIdx++) {
+        for (let sIdx = 0; sIdx < 3; sIdx++) {
           const isLagoon = sIdx === 0 && allowLagoonShoal;
           const isOuterSlope = sIdx === 1;
+          const isDeepReef = sIdx === 2;
+          const curSchoolSize = isDeepReef ? Math.max(6, Math.round(perSchoolCount * 0.9)) : perSchoolCount;
           const schoolGroup = {
             id: `school_${spec.id}_${sIdx}`,
             speciesId: spec.id,
             lagoonSchool: isLagoon,
             outerSlopeSchool: isOuterSlope,
+            deepReefSchool: isDeepReef,
             leader: null,
             members: []
           };
           this.schools.push(schoolGroup);
-          for (let memberIdx = 0; memberIdx < perSchoolCount; memberIdx++) {
+          for (let memberIdx = 0; memberIdx < curSchoolSize; memberIdx++) {
             const scOffset = schoolOffsets[memberIdx % schoolOffsets.length];
             const created = this._spawnSingleCreature(
               spec,
@@ -7449,7 +7453,8 @@ class SeaCreaturesManager {
                 offset: scOffset,
                 isLeader: memberIdx === 0,
                 lagoonSchool: isLagoon,
-                outerSlopeSchool: isOuterSlope
+                outerSlopeSchool: isOuterSlope,
+                deepReefSchool: isDeepReef
               }
             );
             if (created) {
@@ -7463,7 +7468,7 @@ class SeaCreaturesManager {
       }
 
       const count = spec.isStaticCoral
-        ? (zKey === 'deep' ? 16 : 14)
+        ? (zKey === 'deep' ? 24 : 20)
         : deepAbundanceMap[spec.id]
         ? deepAbundanceMap[spec.id]
         : spec.shape === 'penguin'
@@ -7779,6 +7784,9 @@ class SeaCreaturesManager {
     } else if (schoolInfo && schoolInfo.outerSlopeSchool) {
       // 외곽 산호 경사면~심해 초입 군영
       orbitR = 47.0 + ((seedNum + copyIdx) % 9) * 2.35;
+    } else if (schoolInfo && schoolInfo.deepReefSchool) {
+      // 해저 깊은 산호 화원 주변을 유영하는 작은 물고기 떼 (r = 57.5 ~ 81.5m)
+      orbitR = 57.5 + ((seedNum * 3 + copyIdx * 5) % 12) * 2.15;
     } else if (zKey === 'estuary') {
       orbitR = 26.8 + ((seedNum + copyIdx * 2) % 6) * 2.4;
     } else if (zKey === 'surface') {
@@ -7840,8 +7848,9 @@ class SeaCreaturesManager {
 
     let customCoralPatchPos = null;
     if (isStaticCoral) {
+      const useDeepPatch = (zKey === 'deep' || copyIdx >= 8);
       const patches = (this.world && Array.isArray(this.world.reefPatchCenters))
-        ? this.world.reefPatchCenters.filter(p => (zKey === 'deep' ? p.tier === 'deep' : p.tier !== 'deep'))
+        ? this.world.reefPatchCenters.filter(p => (useDeepPatch ? p.tier === 'deep' : p.tier !== 'deep'))
         : null;
       if (patches && patches.length > 0 && !isAmbientRealm) {
         const patch = patches[(seedNum * 5 + copyIdx * 7) % patches.length];
@@ -7854,10 +7863,10 @@ class SeaCreaturesManager {
         orbitR = Math.hypot(customCoralPatchPos.x, customCoralPatchPos.z);
         baseAngle = Math.atan2(customCoralPatchPos.z, customCoralPatchPos.x);
       } else {
-        if (zKey === 'deep') {
-          orbitR = 56.5 + ((seedNum * 3 + copyIdx * 5) % 15) * 2.1;
-        } else if (copyIdx >= 6) {
-          orbitR = 53.0 + ((seedNum + copyIdx * 3) % 9) * 2.5;
+        if (zKey === 'deep' || copyIdx >= 8) {
+          orbitR = 55.5 + ((seedNum * 3 + copyIdx * 5) % 15) * 2.0;
+        } else if (copyIdx >= 5) {
+          orbitR = 46.0 + ((seedNum + copyIdx * 3) % 9) * 2.4;
         } else {
           orbitR = 26.8 + (seedNum % 8) * 3.4 + copyIdx * 3.6;
         }
@@ -7904,6 +7913,9 @@ class SeaCreaturesManager {
       baseDepth = Math.min(-1.75, Math.max(gY + 0.85, -2.05 - (seedNum % 3) * 0.45));
     } else if (schoolInfo && schoolInfo.outerSlopeSchool) {
       baseDepth = Math.min(-5.8, Math.max(gY + 1.4, gY + 2.4 + ((seedNum + copyIdx) % 5) * 1.5));
+    } else if (schoolInfo && schoolInfo.deepReefSchool) {
+      // 해저 깊은 산호 화원 바로 위(-8.2m ~ 해저 바닥 + 2.8m)를 무리 지어 유영!
+      baseDepth = Math.min(-8.2, Math.max(gY + 1.15, gY + 1.95 + ((seedNum + copyIdx) % 4) * 0.85));
     } else if (zKey === 'surface') {
       baseDepth = spec.shape === 'seabird' ? 0.06 : -0.45;
     } else if (zKey === 'benthic') {

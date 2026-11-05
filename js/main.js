@@ -4012,6 +4012,15 @@ class OceanMetaverseApp {
     if (hudSs) hudSs.textContent = String(ss);
 
     if (bumpedKind) {
+      const stack = document.getElementById('hud-treasure-stack');
+      if (stack) {
+        stack.classList.add('temp-reveal');
+        if (this._treasureHudRevealTimer) clearTimeout(this._treasureHudRevealTimer);
+        this._treasureHudRevealTimer = setTimeout(() => {
+          stack.classList.remove('temp-reveal');
+          this._treasureHudRevealTimer = null;
+        }, 3200);
+      }
       const pill = document.getElementById(`hud-pill-${bumpedKind}`);
       if (pill) {
         pill.classList.remove('bump');

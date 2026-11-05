@@ -4884,13 +4884,27 @@ class IslandOceanWorld {
       [5.16, 42.2, 6.7, 'slope', 5],
       [5.80, 50.4, 7.1, 'slope', 0],
 
-      // 외곽 깊은 바다 부채산호·연산호 화원 (r = 60 ~ 73m, 6곳)
-      [0.45, 61.5, 7.4, 'deep', 0],
-      [1.50, 71.5, 7.8, 'deep', 1],
-      [2.55, 62.5, 7.5, 'deep', 2],
-      [3.60, 72.5, 7.8, 'deep', 0],
-      [4.65, 62.0, 7.4, 'deep', 1],
-      [5.70, 71.8, 7.8, 'deep', 2]
+      // 외곽 깊은 바다 부채산호·연산호·산호초 화원 대폭 확충 (r = 54.5 ~ 84.5m, 20곳)
+      [0.24, 55.5, 7.2, 'deep', 0],
+      [0.62, 62.5, 7.6, 'deep', 1],
+      [0.98, 70.2, 8.0, 'deep', 2],
+      [1.32, 78.5, 8.2, 'deep', 0],
+      [1.68, 56.8, 7.4, 'deep', 1],
+      [2.04, 65.0, 7.8, 'deep', 2],
+      [2.38, 73.5, 8.1, 'deep', 0],
+      [2.72, 82.0, 8.4, 'deep', 1],
+      [3.06, 57.5, 7.3, 'deep', 2],
+      [3.42, 66.2, 7.7, 'deep', 0],
+      [3.76, 74.8, 8.0, 'deep', 1],
+      [4.12, 83.2, 8.4, 'deep', 2],
+      [4.46, 56.0, 7.3, 'deep', 0],
+      [4.80, 64.2, 7.7, 'deep', 1],
+      [5.14, 72.8, 8.0, 'deep', 2],
+      [5.48, 81.5, 8.3, 'deep', 0],
+      [5.82, 58.5, 7.5, 'deep', 1],
+      [6.12, 68.4, 7.9, 'deep', 2],
+      [0.44, 84.2, 8.5, 'deep', 0],
+      [3.24, 80.5, 8.3, 'deep', 2]
     ];
 
     patchDefs.forEach(([ang, dist, patchR, tier, famIdx], pIdx) => {
@@ -4901,7 +4915,7 @@ class IslandOceanWorld {
       if (cy > -1.42) return;
 
       const fam = tier === 'deep'
-        ? deepFamilies[famIdx % deepFamilies.length]
+        ? (pIdx % 2 === 0 ? deepFamilies[famIdx % deepFamilies.length] : reefFamilies[(famIdx + pIdx) % reefFamilies.length])
         : reefFamilies[famIdx % reefFamilies.length];
       const ridgeYaw = ang + Math.PI * 0.5 + (hash01(pIdx * 3.1) - 0.5) * 0.45;
 
@@ -4915,17 +4929,17 @@ class IslandOceanWorld {
       });
 
       // (A) 군락 중심 포인트: 패치마다 서로 다른 테마 조합으로 다채롭게 피어나는 중심 산호 군락
-      const coreScale = tier === 'lagoon' ? 0.96 : (tier === 'slope' ? 1.12 : 1.18);
+      const coreScale = tier === 'lagoon' ? 0.96 : (tier === 'slope' ? 1.12 : 1.24);
       this._createNaturalReefColony(cx, cy, cz, fam.main, fam.sub, fam.accent, coreScale, fam.rock, pIdx);
 
       if (tier !== 'deep') {
         this.coralRestAnchors.push({ spotId: 'public', isNaturalReef: true, x: cx, y: Math.min(-0.85, cy + 1.05), z: cz });
       } else {
-        this.coralRestAnchors.push({ spotId: 'public', isDeepAnchor: true, x: cx, y: Math.min(-10.0, cy + 1.20), z: cz });
+        this.coralRestAnchors.push({ spotId: 'public', isDeepAnchor: true, x: cx, y: Math.min(-8.5, cy + 1.20), z: cz });
       }
 
-      // (B) 모래 바닥에서 돌판 없이 바로 피어나는 다채로운 파스텔 산호들 (과밀 방지를 위해 패치당 3~4개로 정선!)
-      const midCount = tier === 'slope' ? 4 : 3;
+      // (B) 모래 바닥에서 돌판 없이 바로 피어나는 다채로운 파스텔 산호들 (깊은 해저도 풍성하게 5개 배치)
+      const midCount = tier === 'deep' ? 5 : (tier === 'slope' ? 4 : 3);
       for (let m = 0; m < midCount; m++) {
         const t = (m / midCount) * Math.PI * 2 + hash01(pIdx * 17 + m) * 0.55;
         const along = Math.cos(t) * patchR * (0.48 + hash01(pIdx * 11 + m * 3) * 0.42);
@@ -4937,22 +4951,26 @@ class IslandOceanWorld {
         if (my > -1.35) continue;
 
         const distRatio = Math.hypot(mx - cx, mz - cz) / patchR;
-        const sc = (1.12 - distRatio * 0.26) * (my > -2.1 ? 0.86 : 1.0);
+        const sc = (1.14 - distRatio * 0.24) * (my > -2.1 ? 0.86 : (tier === 'deep' ? 1.14 : 1.0));
         const cPrimary = m % 3 === 0 ? fam.main : (m % 3 === 1 ? fam.sub : fam.accent);
         const cSecondary = m % 2 === 0 ? fam.accent : fam.sub;
 
         if (tier === 'deep') {
-          const dKind = (pIdx + m) % 5;
+          const dKind = (pIdx + m) % 7;
           if (dKind === 0) {
-            this._createSeaFan(mx, my, mz, cPrimary, sc * 1.22, ridgeYaw + 0.3, this.publicUnderwaterFloraGroup, 'public', 'none');
+            this._createSeaFan(mx, my, mz, cPrimary, sc * 1.24, ridgeYaw + 0.3, this.publicUnderwaterFloraGroup, 'public', 'none');
           } else if (dKind === 1) {
-            this._createTubeCoral(mx, my, mz, cPrimary, sc * 1.14, this.publicUnderwaterCoralGroup, 'none');
+            this._createTubeCoral(mx, my, mz, cPrimary, sc * 1.16, this.publicUnderwaterCoralGroup, 'none');
           } else if (dKind === 2) {
-            this._createJejuSoftCoralBouquet(mx, my, mz, cPrimary, cSecondary, sc * 1.12, this.publicUnderwaterFloraGroup, 'public', 'none');
+            this._createJejuSoftCoralBouquet(mx, my, mz, cPrimary, cSecondary, sc * 1.16, this.publicUnderwaterFloraGroup, 'public', 'none');
           } else if (dKind === 3) {
-            this._createBubbleCoralCluster(mx, my, mz, cPrimary, cSecondary, sc * 1.06, this.publicUnderwaterCoralGroup, 'none');
+            this._createBubbleCoralCluster(mx, my, mz, cPrimary, cSecondary, sc * 1.10, this.publicUnderwaterCoralGroup, 'none');
+          } else if (dKind === 4) {
+            this._createDreamCrystalLotusGarden(mx, my, mz, cPrimary, cSecondary, fam.accent, sc * 1.08, this.publicUnderwaterCoralGroup, 'none');
+          } else if (dKind === 5) {
+            this._createTableCoral(mx, my, mz, cPrimary, sc * 1.14, this.publicUnderwaterCoralGroup, 'none');
           } else {
-            this._createDreamCrystalLotusGarden(mx, my, mz, cPrimary, cSecondary, fam.accent, sc * 1.04, this.publicUnderwaterCoralGroup, 'none');
+            this._createStaghornThicket(mx, my, mz, cPrimary, cSecondary, sc * 1.14, this.publicUnderwaterCoralGroup, 'none');
           }
         } else {
           const rKind = (pIdx * 3 + m * 2) % 8;
@@ -4986,10 +5004,11 @@ class IslandOceanWorld {
         }
       }
 
-      // (C) 군락 가장자리: 돌판 없이 모래 위에 피어난 말미잘과 파스텔 꽃송이 포인트 2곳 + 초록 미역 한 포기!
-      for (let f = 0; f < 2; f++) {
-        const fa = ridgeYaw + f * Math.PI + 0.42;
-        const fr = patchR * (0.76 + hash01(pIdx * 23 + f * 7) * 0.22);
+      // (C) 군락 가장자리: 돌판 없이 모래 위에 피어난 말미잘과 파스텔 꽃송이 포인트
+      const edgeCount = tier === 'deep' ? 3 : 2;
+      for (let f = 0; f < edgeCount; f++) {
+        const fa = ridgeYaw + (f / edgeCount) * Math.PI * 2 + 0.42;
+        const fr = patchR * (0.74 + hash01(pIdx * 23 + f * 7) * 0.24);
         const fx = cx + Math.cos(fa) * fr;
         const fz = cz + Math.sin(fa) * fr;
         if (isExcluded(fx, fz, 0.4)) continue;
@@ -4997,29 +5016,39 @@ class IslandOceanWorld {
         if (fy > -1.32) continue;
 
         if ((pIdx + f) % 2 === 0) {
-          this._createSoftAnemoneCluster(fx, fy, fz, fam.main, fam.accent, 0.90, this.publicUnderwaterFloraGroup, 'public', 'none');
+          this._createSoftAnemoneCluster(fx, fy, fz, fam.main, fam.accent, tier === 'deep' ? 1.02 : 0.90, this.publicUnderwaterFloraGroup, 'public', 'none');
         } else {
-          this._createCoralFlowerbedPatch(fx, fy, fz, fam.sub, fam.accent, 0.92, this.publicUnderwaterCoralGroup, 'none');
+          this._createCoralFlowerbedPatch(fx, fy, fz, fam.sub, fam.accent, tier === 'deep' ? 1.04 : 0.92, this.publicUnderwaterCoralGroup, 'none');
         }
       }
     });
 
-    // 1-b. 넓은 모래 물길 사이사이에 여백 있게 피어난 단독 파스텔 산호 꽃송이 14곳 (돌판 없음!)
-    for (let sIdx = 0; sIdx < 14; sIdx++) {
-      const sAng = (sIdx / 14) * Math.PI * 2 + 0.24;
-      const sDist = 25.5 + (sIdx % 3) * 9.5 + hash01(sIdx * 31) * 3.0;
+    // 1-b. 넓은 모래 물길과 깊은 해저 바닥 사이사이에 피어난 단독 파스텔 산호 꽃송이 34곳 (해저 깊은 곳 20곳 추가!)
+    for (let sIdx = 0; sIdx < 34; sIdx++) {
+      const isDeepScatter = sIdx >= 14;
+      const sAng = isDeepScatter
+        ? ((sIdx - 14) / 20) * Math.PI * 2 + 0.17
+        : (sIdx / 14) * Math.PI * 2 + 0.24;
+      const sDist = isDeepScatter
+        ? (54.0 + ((sIdx - 14) % 5) * 6.8 + hash01(sIdx * 37) * 3.5)
+        : (25.5 + (sIdx % 3) * 9.5 + hash01(sIdx * 31) * 3.0);
       const sx = Math.cos(sAng) * sDist;
       const sz = Math.sin(sAng) * sDist;
       if (isExcluded(sx, sz, 0.8)) continue;
       const sy = this.getGroundHeight(sx, sz);
       if (sy > -1.38) continue;
-      const fam = reefFamilies[sIdx % reefFamilies.length];
-      if (sIdx % 3 === 0) {
-        this._createJejuSoftCoralBouquet(sx, sy, sz, fam.main, fam.sub, 0.92, this.publicUnderwaterFloraGroup, 'public', 'none');
-      } else if (sIdx % 3 === 1) {
-        this._createStaghornThicket(sx, sy, sz, fam.sub, fam.accent, 0.90, this.publicUnderwaterCoralGroup, 'none');
+      const fam = isDeepScatter && sIdx % 2 === 0
+        ? deepFamilies[sIdx % deepFamilies.length]
+        : reefFamilies[sIdx % reefFamilies.length];
+      const sc = isDeepScatter ? 1.12 : 0.92;
+      if (sIdx % 4 === 0) {
+        this._createJejuSoftCoralBouquet(sx, sy, sz, fam.main, fam.sub, sc, this.publicUnderwaterFloraGroup, 'public', 'none');
+      } else if (sIdx % 4 === 1) {
+        this._createStaghornThicket(sx, sy, sz, fam.sub, fam.accent, sc * 0.98, this.publicUnderwaterCoralGroup, 'none');
+      } else if (sIdx % 4 === 2) {
+        this._createDreamCrystalLotusGarden(sx, sy, sz, fam.main, fam.sub, fam.accent, sc * 0.96, this.publicUnderwaterCoralGroup, 'none');
       } else {
-        this._createDreamCrystalLotusGarden(sx, sy, sz, fam.main, fam.sub, fam.accent, 0.88, this.publicUnderwaterCoralGroup, 'none');
+        this._createSeaFan(sx, sy, sz, fam.main, sc * 1.15, sAng + 0.8, this.publicUnderwaterFloraGroup, 'public', 'none');
       }
     }
 

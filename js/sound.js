@@ -475,32 +475,93 @@ class OceanSoundEngine {
     return buf;
   }
 
-  // 고주파 백색소음·바람 히스('치이이')를 원천 억제한 깊고 묵직한 벨벳 브라운-핑크 수류 버퍼 생성 (ASMR 파도·해류 전용)
-  _createWarmOceanWaterBuffer(seconds = 14, seedOffset = 0) {
+  // 탁한 브라운 노이즈 드론('우우웅')을 걷어내고, 맑은 바닷속 물결의 유체 흐름과 수천 개의 투명한 수중 물방울·미세기포 공명(Minnaert Liquid Ripples)을 심리스 루프로 합성
+  _createWarmOceanWaterBuffer(seconds = 10, seedOffset = 0) {
     const sampleRate = this.ctx.sampleRate;
     const len = Math.floor(sampleRate * seconds);
-    const fadeLen = Math.floor(sampleRate * 1.8);
+    const fadeLen = Math.floor(sampleRate * 1.6);
     const totalRaw = len + fadeLen;
     const buf = this.ctx.createBuffer(2, len, sampleRate);
+    const rawCh = [new Float32Array(totalRaw), new Float32Array(totalRaw)];
 
+    // 1) 탁한 저음(180Hz 이하)과 바람 히스(1400Hz 이상)를 제거한 맑고 투명한 수중 수류 결(220~980Hz)
     for (let ch = 0; ch < 2; ch++) {
-      const raw = new Float32Array(totalRaw);
-      let brown = 0;
-      let lp1 = 0;
-      let lp2 = 0;
-      let dc = 0;
-      const seedScale = 1 - ((ch + seedOffset) * 0.008);
-      for (let i = 0; i < totalRaw; i++) {
-        const white = (Math.random() * 2 - 1) * seedScale;
-        brown = (brown + 0.022 * white) * 0.985;
-        lp1 = lp1 * 0.88 + white * 0.12;
-        lp2 = lp2 * 0.76 + lp1 * 0.24;
-        // 풍부한 물의 무게감(brown)과 부드러운 잔물결 결(lp2)만 남기고 날카로운 고주파는 배제
-        const waterSample = (brown * 0.68 + lp2 * 0.26) * 0.28;
-        dc = 0.9995 * dc + 0.0005 * waterSample;
-        raw[i] = waterSample - dc;
-      }
+      const raw = rawCh[ch];
+      let lp1 = 0, lp2 = 0, hp1 = 0, hp2 = 0;
+      let swellPh1 = seedOffset * 1.3 + ch * 1.57;
+      let swellPh2 = ch * 0.85;
+      const dPh1 = (2 * Math.PI * 0.22) / sampleRate;
+      const dPh2 = (2 * Math.PI * 0.58) / sampleRate;
+      let rng = (0x6d2b79f5 ^ ((seedOffset + 1) * 6151 + ch * 4099)) >>> 0;
 
+      for (let i = 0; i < totalRaw; i++) {
+        swellPh1 += dPh1;
+        swellPh2 += dPh2;
+        rng ^= rng << 13;
+        rng ^= rng >>> 17;
+        rng ^= rng << 5;
+        const w = ((rng >>> 0) / 2147483648.0) - 1.0;
+
+        // 240Hz ~ 920Hz 대역의 맑고 부드러운 액체 유동 필터링
+        lp1 += 0.115 * (w - lp1);
+        lp2 += 0.115 * (lp1 - lp2);
+        hp1 += 0.032 * (lp2 - hp1);
+        const band = lp2 - hp1;
+        hp2 += 0.032 * (band - hp2);
+        const cleanFluid = band - hp2;
+
+        const swell = 0.68 + 0.32 * Math.sin(swellPh1 + 0.7 * Math.sin(swellPh2));
+        raw[i] = cleanFluid * swell * 0.13;
+      }
+    }
+
+    // 2) 수중에서 일렁이는 3,200개의 맑은 물방울·미세기포 공명 그레인(Minnaert Underwater Liquid Grains) 중첩
+    const totalGrains = 3200;
+    const twoPiOverSr = (2 * Math.PI) / sampleRate;
+    for (let g = 0; g < totalGrains; g++) {
+      const startIdx = Math.floor(Math.random() * (totalRaw - Math.floor(sampleRate * 0.12)));
+      const isSoftBubble = Math.random() < 0.42;
+      const fStart = isSoftBubble
+        ? (240 + Math.pow(Math.random(), 1.25) * 520)
+        : (320 + Math.pow(Math.random(), 1.4) * 680);
+      const durSec = isSoftBubble
+        ? (0.022 + Math.random() * 0.048)
+        : (0.012 + Math.random() * 0.028);
+      const gLen = Math.max(24, Math.floor(durSec * sampleRate));
+      const chirp = isSoftBubble ? (0.22 + Math.random() * 0.28) : (0.08 + Math.random() * 0.14);
+
+      const pan = (Math.random() * 2 - 1) * 0.82;
+      const gainL = Math.cos((pan + 1) * Math.PI * 0.25);
+      const gainR = Math.sin((pan + 1) * Math.PI * 0.25);
+      const amp = (isSoftBubble ? 0.011 : 0.0075) * (0.65 + Math.random() * 0.55);
+
+      const dTheta = twoPiOverSr * fStart;
+      const cStep = Math.cos(dTheta);
+      const sStep = Math.sin(dTheta);
+      let c = 1.0, s = 0.0;
+      const invGLen = 1.0 / gLen;
+      const rL = rawCh[0];
+      const rR = rawCh[1];
+
+      for (let k = 0; k < gLen; k++) {
+        const idx = startIdx + k;
+        if (idx >= totalRaw) break;
+        const u = k * invGLen;
+        const win = Math.sin(u * Math.PI) * Math.exp(-2.4 * u);
+        const sample = s * win * amp;
+        rL[idx] += sample * gainL;
+        rR[idx] += sample * gainR;
+        const freqBoost = 1.0 + chirp * u * 0.0018;
+        const nx = (c * cStep - s * sStep) * freqBoost;
+        const ny = (s * cStep + c * sStep) * freqBoost;
+        c = nx;
+        s = ny;
+      }
+    }
+
+    // 3) 심리스 루프 크로스페이드
+    for (let ch = 0; ch < 2; ch++) {
+      const raw = rawCh[ch];
       const out = buf.getChannelData(ch);
       for (let i = 0; i < len; i++) {
         if (i < fadeLen) {
@@ -994,11 +1055,11 @@ class OceanSoundEngine {
       spotRevSend.connect(this.meditationReverbInput);
     }
 
-    // 수면 경계를 넘나들 때(잠수·부상 약 0.7초) 바깥 파도 소리가 먹먹한 물속 울림으로 부드럽게 잠기는 로우패스 필터
+    // 수면 경계를 넘나들 때(잠수·부상 약 0.7초) 바깥 파도 소리가 맑고 아늑한 수중 공간감으로 부드럽게 이어지는 로우패스 필터
     this.immersionFilter = this.ctx.createBiquadFilter();
     this.immersionFilter.type = 'lowpass';
-    this.immersionFilter.frequency.value = this.waterMode === 'underwater' ? 680 : 14000;
-    this.immersionFilter.Q.value = 0.45;
+    this.immersionFilter.frequency.value = this.waterMode === 'underwater' ? 1280 : 14000;
+    this.immersionFilter.Q.value = 0.42;
     this.immersionFilter.connect(this.masterGain);
 
     [this.wavesBus, this.breezeBus, this.surfaceLapBus].forEach(bus => {
@@ -1014,13 +1075,18 @@ class OceanSoundEngine {
     ].forEach(bus => bus.connect(this.masterGain));
 
     if (this.meditationReverbInput) {
+      const deepRevSend = this.ctx.createGain();
+      deepRevSend.gain.value = 0.28;
+      this.deepWaterBus.connect(deepRevSend);
+      deepRevSend.connect(this.meditationReverbInput);
+
       const bowlRevSend = this.ctx.createGain();
       bowlRevSend.gain.value = 0.58;
       this.bowlBus.connect(bowlRevSend);
       bowlRevSend.connect(this.meditationReverbInput);
 
       const bubblesRevSend = this.ctx.createGain();
-      bubblesRevSend.gain.value = 0.34;
+      bubblesRevSend.gain.value = 0.42;
       this.bubblesBus.connect(bubblesRevSend);
       bubblesRevSend.connect(this.meditationReverbInput);
 
@@ -1096,39 +1162,46 @@ class OceanSoundEngine {
     // =========================================================================
 
     // =========================================================================
-    // 2) 바닷속 잠수 시에만 켜지는 은은한 수중 공간음 (해변에서는 0.0으로 완전 차단됨)
+    // 2) 바닷속 잠수 시에만 켜지는 맑고 입체적인 수중 액체 수류 공간음 (해변에서는 0.0으로 완전 차단됨)
     // =========================================================================
     const deepConfigs = [
-      { buf: this.waterBuffer, cutoff: 340, lfoHz: 0.048, pan: -0.52, offset: 1.2 },
-      { buf: this.waterBuffer, cutoff: 410, lfoHz: 0.062, pan:  0.52, offset: 8.1 }
+      { buf: this.waterBuffer, hpFreq: 195, cutoff: 760, lfoHz: 0.072, rate: 0.94, pan: -0.58, offset: 1.2 },
+      { buf: this.waterBuffer, hpFreq: 215, cutoff: 920, lfoHz: 0.088, rate: 1.06, pan:  0.58, offset: 5.4 }
     ];
     deepConfigs.forEach(cfg => {
       const subSrc = this.ctx.createBufferSource();
       subSrc.buffer = cfg.buf;
       subSrc.loop = true;
+      subSrc.playbackRate.value = cfg.rate;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = cfg.hpFreq;
+      hp.Q.value = 0.45;
 
       const lp1 = this.ctx.createBiquadFilter();
       lp1.type = 'lowpass';
       lp1.frequency.value = cfg.cutoff;
-      lp1.Q.value = 0.42;
+      lp1.Q.value = 0.52;
 
       const lp2 = this.ctx.createBiquadFilter();
       lp2.type = 'lowpass';
-      lp2.frequency.value = 620;
-      lp2.Q.value = 0.36;
+      lp2.frequency.value = 1280;
+      lp2.Q.value = 0.38;
 
       const slowFlowLfo = this.ctx.createOscillator();
       slowFlowLfo.type = 'sine';
       slowFlowLfo.frequency.value = cfg.lfoHz;
       const flowMod = this.ctx.createGain();
-      flowMod.gain.value = 48;
+      flowMod.gain.value = 140;
       slowFlowLfo.connect(flowMod);
       flowMod.connect(lp1.frequency);
 
       const layerGain = this.ctx.createGain();
-      layerGain.gain.value = 0.82;
+      layerGain.gain.value = 0.62;
 
-      subSrc.connect(lp1);
+      subSrc.connect(hp);
+      hp.connect(lp1);
       lp1.connect(lp2);
       lp2.connect(layerGain);
       this._connectToBusWithPan(layerGain, this.deepWaterBus, cfg.pan);
@@ -1141,13 +1214,18 @@ class OceanSoundEngine {
     const hsSrc = this.ctx.createBufferSource();
     hsSrc.buffer = this.waterBuffer;
     hsSrc.loop = true;
+    hsSrc.playbackRate.value = 0.85;
+    const hsHp = this.ctx.createBiquadFilter();
+    hsHp.type = 'highpass';
+    hsHp.frequency.value = 210;
     const hsLp = this.ctx.createBiquadFilter();
     hsLp.type = 'lowpass';
-    hsLp.frequency.value = 250;
-    hsLp.Q.value = 0.40;
+    hsLp.frequency.value = 640;
+    hsLp.Q.value = 0.45;
     this.hotSpringSpatialGain = this.ctx.createGain();
-    this.hotSpringSpatialGain.gain.value = 0.16;
-    hsSrc.connect(hsLp);
+    this.hotSpringSpatialGain.gain.value = 0.14;
+    hsSrc.connect(hsHp);
+    hsHp.connect(hsLp);
     hsLp.connect(this.hotSpringSpatialGain);
     this.hotSpringPanner = this._create3DPanner(this.hotSpringPos.x, this.hotSpringPos.y, this.hotSpringPos.z, 5.5, 42.0, 1.15);
     if (this.hotSpringPanner) {
@@ -1157,24 +1235,26 @@ class OceanSoundEngine {
     hsSrc.start(this.ctx.currentTime, 2.4);
 
     // =========================================================================
-    // 3) 바닷속 잠수 유영 시 물살 소리 (해변에서는 0.0으로 완전 차단됨)
+    // 3) 바닷속 잠수 유영 시 맑은 물살 결 소리 (해변에서는 0.0으로 완전 차단됨)
     // =========================================================================
     const glideSrc = this.ctx.createBufferSource();
     glideSrc.buffer = this.waterBuffer;
     glideSrc.loop = true;
+    glideSrc.playbackRate.value = 1.14;
 
     const glideHp = this.ctx.createBiquadFilter();
     glideHp.type = 'highpass';
-    glideHp.frequency.value = 130;
-    glideHp.Q.value = 0.35;
+    glideHp.frequency.value = 290;
+    glideHp.Q.value = 0.42;
 
     const glideLp = this.ctx.createBiquadFilter();
     glideLp.type = 'lowpass';
-    glideLp.frequency.value = 720;
-    glideLp.Q.value = 0.42;
+    glideLp.frequency.value = 1180;
+    glideLp.Q.value = 0.48;
 
     const glideGain = this.ctx.createGain();
-    glideGain.gain.value = 0.34;
+    glideGain.gain.value = 0.16;
+    this.glideGain = glideGain;
 
     glideSrc.connect(glideHp);
     glideHp.connect(glideLp);
@@ -1482,9 +1562,9 @@ class OceanSoundEngine {
     const crossedSubmerge = prevUnder !== this.isUnderwater;
     if (this.immersionFilter) {
       const now = this.ctx.currentTime;
-      const curFreq = Math.max(120, Math.min(18000, this.immersionFilter.frequency.value || (prevUnder ? 680 : 16500)));
-      const targetFreq = this.isUnderwater ? 680 : 16500;
-      const sweepDur = crossedSubmerge ? 0.70 : 0.35;
+      const curFreq = Math.max(120, Math.min(18000, this.immersionFilter.frequency.value || (prevUnder ? 1280 : 16500)));
+      const targetFreq = this.isUnderwater ? 1280 : 16500;
+      const sweepDur = crossedSubmerge ? 0.65 : 0.32;
       this.immersionFilter.frequency.cancelScheduledValues(now);
       this.immersionFilter.frequency.setValueAtTime(curFreq, now);
       this.immersionFilter.frequency.exponentialRampToValueAtTime(targetFreq, now + sweepDur);
@@ -1495,48 +1575,57 @@ class OceanSoundEngine {
     this._applyMixGains(crossedSubmerge ? 0.70 : (this.waterMode === 'land' ? 0.35 : 0.55));
   }
 
-  // 수면 경계를 넘나들 때(잠수·부상 약 0.7초) 바깥 공기와 바닷속 울림이 부드럽게 이어지는 잠수 감각 전환음
+  // 수면 경계를 넘나들 때(잠수·부상 약 0.65초) 맑은 물결과 기포가 감싸는 투명한 잠수 감각 전환음
   playSubmergeTransition(enteringUnderwater = true, worldPos = null) {
     if (!this.ensureReady()) return;
     const now = this.ctx.currentTime;
-    const dur = 0.70;
+    const dur = 0.62;
 
-    if (this.velvetBuffer) {
+    if (this.waterBuffer) {
       const src = this.ctx.createBufferSource();
-      src.buffer = this.velvetBuffer;
+      src.buffer = this.waterBuffer;
+      src.playbackRate.value = enteringUnderwater ? 1.08 : 1.24;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 240;
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.Q.value = 0.58;
-      filter.frequency.setValueAtTime(enteringUnderwater ? 980 : 210, now);
-      filter.frequency.exponentialRampToValueAtTime(enteringUnderwater ? 185 : 1240, now + dur);
+      filter.Q.value = 0.55;
+      filter.frequency.setValueAtTime(enteringUnderwater ? 1350 : 380, now);
+      filter.frequency.exponentialRampToValueAtTime(enteringUnderwater ? 420 : 1580, now + dur);
 
       const env = this.ctx.createGain();
       env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(enteringUnderwater ? 0.095 : 0.078, now + 0.14);
+      env.gain.linearRampToValueAtTime(enteringUnderwater ? 0.088 : 0.072, now + 0.12);
       env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
-      src.connect(filter);
+      src.connect(hp);
+      hp.connect(filter);
       filter.connect(env);
       this._connectToBusWithPan(env, this.sfxBus, 0, worldPos);
-      src.start(now, Math.random() * 5.0, dur + 0.05);
+      src.start(now, Math.random() * 4.0, dur + 0.05);
     }
 
-    // 귀가 물속에 포근히 잠기거나 수면 위로 탁 트이는 부드러운 수압 공명 스윕
-    const subOsc = this.ctx.createOscillator();
-    const subGain = this.ctx.createGain();
-    subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime(enteringUnderwater ? 112 : 74, now);
-    subOsc.frequency.exponentialRampToValueAtTime(enteringUnderwater ? 58 : 138, now + 0.56);
-
-    subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.linearRampToValueAtTime(enteringUnderwater ? 0.072 : 0.048, now + 0.11);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
-
-    subOsc.connect(subGain);
-    this._connectToBusWithPan(subGain, this.sfxBus, 0, worldPos);
-    subOsc.start(now);
-    subOsc.stop(now + 0.65);
+    // 잠수·부상 순간 피어오르는 맑은 기포 송이 (보글보글~)
+    const bubbleFreqs = enteringUnderwater
+      ? [290, 380, 490, 620]
+      : [420, 540, 680];
+    bubbleFreqs.forEach((bf, idx) => {
+      setTimeout(() => {
+        this.playOrganicBubble({
+          baseFreq: bf * (0.94 + Math.random() * 0.12),
+          endMult: 1.55 + Math.random() * 0.22,
+          duration: 0.11 + Math.random() * 0.06,
+          volume: 0.038 - idx * 0.004,
+          pan: (Math.random() - 0.5) * 0.45,
+          cutoff: 1650,
+          bus: this.sfxBus,
+          worldPos
+        });
+      }, idx * 68);
+    });
   }
 
   // 여우비 소리: 해변과 수면 위에서는 바람 소음처럼 들리지 않도록 0으로 차단하고, 바닷속 잠수 중에만 은은히 반영
@@ -1636,51 +1725,64 @@ class OceanSoundEngine {
     harmOsc.stop(now + Math.min(0.32, safeDur) + 0.04);
   }
 
-  // 기존 인터페이스 호환: 거슬리는 보글거림 대신 맑고 둥근 단일 물방울 울림으로 치유감 강화
+  // 실제 바닷속 공기방울의 Minnaert 음향 공명(상승 피치 처프 + 맑은 물방울 배음)을 재현한 투명한 수중 물방울 합성
   playOrganicBubble({
-    baseFreq = 280,
-    endMult = 1.18,
-    duration = 0.24,
+    baseFreq = 320,
+    endMult = 1.52,
+    duration = 0.14,
     volume = 0.045,
     pan = 0,
-    cutoff = 860,
-    q = 0.6,
+    cutoff = 1680,
+    q = 0.72,
     bus = null,
     worldPos = null
   } = {}) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
     const outBus = bus || this.sfxBus;
-    const safeDur = Math.max(0.14, duration);
-    const gentleMult = Math.min(1.20, Math.max(0.96, endMult));
+    const safeDur = Math.max(0.08, Math.min(0.32, duration));
+    const chirpMult = Math.min(1.85, Math.max(1.12, endMult));
 
     const osc = this.ctx.createOscillator();
+    const overtone = this.ctx.createOscillator();
+    const overGain = this.ctx.createGain();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(90, baseFreq * gentleMult), now + safeDur);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(120, baseFreq * chirpMult), now + safeDur);
+
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(baseFreq * 2.04, now);
+    overtone.frequency.exponentialRampToValueAtTime(Math.max(240, baseFreq * chirpMult * 1.92), now + safeDur);
+    overGain.gain.setValueAtTime(0.14, now);
+    overGain.gain.exponentialRampToValueAtTime(0.008, now + safeDur * 0.75);
 
     filter.type = 'lowpass';
-    filter.frequency.value = Math.min(980, cutoff);
-    filter.Q.value = Math.min(0.62, q);
+    filter.frequency.value = Math.min(1950, Math.max(920, cutoff));
+    filter.Q.value = Math.min(0.95, q);
 
+    const atk = Math.min(0.022, safeDur * 0.22);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(Math.min(0.072, volume), now + safeDur * 0.28);
+    gain.gain.linearRampToValueAtTime(Math.min(0.075, volume), now + atk);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
 
     osc.connect(filter);
+    overtone.connect(overGain);
+    overGain.connect(filter);
     filter.connect(gain);
     this._connectToBusWithPan(gain, outBus, pan, worldPos);
 
     osc.start(now);
+    overtone.start(now);
     osc.stop(now + safeDur + 0.03);
+    overtone.stop(now + safeDur + 0.03);
   }
 
-  // 바닷속 유영 중 가끔씩 한 방울씩만 아련하게 피어오르는 3D 수중 물방울 (연타·헬기 리듬 제로!)
+  // 바닷속 잠수·유영 중 투명하고 입체적으로 피어오르는 3D 수중 기포 송이 & 물방울 공명 ('보글... 퐁... 또르르')
   _scheduleDeepBubbles() {
-    const pentatonicPool = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+    const pentatonicPool = [293.66, 329.63, 392.00, 440.00, 523.25, 587.33];
     const loop = () => {
       if (
         !this.isLoadingScreenMode &&
@@ -1691,19 +1793,46 @@ class OceanSoundEngine {
         this.bubblesBus.gain.value > 0.02
       ) {
         const angle = Math.random() * Math.PI * 2;
-        const dist = 4.5 + Math.random() * 8.5;
+        const dist = 3.2 + Math.random() * 7.5;
         const worldPos = {
           x: this.listenerPos.x + Math.cos(angle) * dist,
-          y: this.listenerPos.y + (Math.random() - 0.3) * 2.5,
+          y: this.listenerPos.y + (Math.random() - 0.25) * 2.2,
           z: this.listenerPos.z + Math.sin(angle) * dist
         };
-        const freq = pentatonicPool[Math.floor(Math.random() * pentatonicPool.length)];
-        const vol = this.isMovingActivity ? 0.064 : 0.040;
-        this._playWarmChimeNote(freq, vol, 0.62, Math.cos(angle) * 0.6, this.bubblesBus, worldPos);
+        const pan = Math.cos(angle) * 0.62;
+        const bubbleCount = this.isMovingActivity
+          ? (2 + Math.floor(Math.random() * 3))
+          : (1 + Math.floor(Math.random() * 2));
+        const baseStart = 250 + Math.random() * 220;
+
+        for (let b = 0; b < bubbleCount; b++) {
+          const delayMs = b * (75 + Math.random() * 65);
+          setTimeout(() => {
+            if (!this.ctx || !this.enabled || this.waterMode !== 'underwater') return;
+            const bf = baseStart * Math.pow(1.18, b) * (0.94 + Math.random() * 0.12);
+            this.playOrganicBubble({
+              baseFreq: bf,
+              endMult: 1.48 + Math.random() * 0.26,
+              duration: 0.10 + Math.random() * 0.07,
+              volume: (this.isMovingActivity ? 0.044 : 0.032) * (1 - b * 0.14),
+              pan: Math.max(-0.8, Math.min(0.8, pan + (Math.random() - 0.5) * 0.18)),
+              cutoff: 1720,
+              bus: this.bubblesBus,
+              worldPos
+            });
+          }, delayMs);
+        }
+
+        // 가끔씩 은은한 수중 크리스탈 물방울 여운 동반
+        if (Math.random() < 0.42) {
+          const freq = pentatonicPool[Math.floor(Math.random() * pentatonicPool.length)];
+          const vol = this.isMovingActivity ? 0.042 : 0.028;
+          this._playWarmChimeNote(freq, vol, 0.54, pan, this.bubblesBus, worldPos);
+        }
       }
       const nextDelay = this.isMovingActivity
-        ? (7400 + Math.random() * 5200)
-        : (17500 + Math.random() * 9500);
+        ? (2200 + Math.random() * 1900)
+        : (4200 + Math.random() * 3200);
       this.bubbleTimer = setTimeout(loop, nextDelay);
     };
     loop();
