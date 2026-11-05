@@ -1191,6 +1191,10 @@ class OceanMetaverseApp {
       { id: 'seed_msg_4', kindIndex: 0, x: 4.6, z: -0.8, rotY: 0.85, message: '구름 흘러가는 하늘 보며 숨 고르기 ☁️', author: '하늘물멍러', isSeedVisitor: true },
       { id: 'seed_msg_5', kindIndex: 0, x: -5.4, z: -4.2, rotY: 1.72, message: '파도 소리 들으며 편안한 시간 되길!', author: '노을편지', isSeedVisitor: true }
     ];
+    // 방문자(비로그인)는 아무것도 저장하지 않음: 매 접속마다 기본 조개편지로 새로 시작
+    if (!this.isLoggedInAccount()) {
+      return defaultSeeds.map(s => Object.assign({}, s));
+    }
     try {
       const raw = localStorage.getItem(SHARED_MSG_SHELLS_STORAGE_KEY);
       if (!raw) {
@@ -1211,6 +1215,8 @@ class OceanMetaverseApp {
 
   _syncSharedUnreadMessageShellsFromWorld() {
     if (!this.world || !Array.isArray(this.world.droppedShells)) return;
+    // 방문자(비로그인)의 조개편지 읽음·작성 기록은 저장하지 않음 (재접속 시 초기화)
+    if (!this.isLoggedInAccount()) return;
     try {
       const unread = this.world.droppedShells
         .filter(s => s && s.message && !s.isRead)
@@ -8798,25 +8804,21 @@ class OceanMetaverseApp {
         `환영해요, ${this.player.config.name}님!${pBadge}`,
         '해변을 산책하거나 바다로 첨벙 들어가 128종 해양 생물과 친해져보세요!'
       );
-      this._showBrowserStorageNoticeOnce();
+      this._showSaveModeNotice();
     }
   }
 
-  // 공개 운영 안내: 기록이 서버가 아닌 현재 브라우저에만 저장된다는 사실을 첫 입장 시 1회 알림
-  _showBrowserStorageNoticeOnce() {
+  // 공개 운영 안내: 방문자(비로그인)는 기록이 저장되지 않아 매 접속마다 처음부터 시작됨을 알림
+  // (방문자에게는 '안내를 봤다'는 표시조차 저장하지 않으므로 접속할 때마다 1회 안내)
+  _showSaveModeNotice() {
     if (mulseomFeatureOn('cloudSave')) return;
-    const NOTICE_KEY = 'mulseom_storage_notice_v1';
-    try {
-      if (localStorage.getItem(NOTICE_KEY)) return;
-      localStorage.setItem(NOTICE_KEY, String(Date.now()));
-    } catch (e) {
-      // 저장소를 쓸 수 없는 환경(사생활 보호 모드 등)에서도 안내는 보여줌
-    }
+    if (this.isLoggedInAccount()) return;
     setTimeout(() => {
+      if (this.isLoggedInAccount()) return;
       this.showToast(
-        '💾',
-        '기록은 이 브라우저에만 저장돼요',
-        '서버에 저장되지 않아요. 다른 기기·브라우저에서는 이어 할 수 없고, 브라우저 기록을 지우면 사라질 수 있어요.'
+        '🫧',
+        '방문자 모드: 기록이 저장되지 않아요',
+        '새로고침하거나 다시 접속하면 처음부터 시작해요. 프로필을 만들면 이 브라우저에 기록이 저장돼요.'
       );
     }, 4000);
   }
