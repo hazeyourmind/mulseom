@@ -121,9 +121,17 @@ function kstDateKey() {
 function providerConfigured(env, p) {
   const cfg = PROVIDERS[p];
   if (!cfg) return false;
-  const id = String(env[cfg.idKey] || '').trim();
-  const secret = String(env[cfg.secretKey] || '').trim();
+  const id = cleanKey(env[cfg.idKey]);
+  const secret = cleanKey(env[cfg.secretKey]);
   return Boolean(id && (!cfg.secretRequired || secret));
+}
+
+// 터미널에서 붙여넣을 때 섞여 들어간 방향키(ESC 시퀀스)·공백·줄바꿈 제거
+function cleanKey(v) {
+  return String(v || '')
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .replace(/[\x00-\x1f\x7f\s]/g, '')
+    .trim();
 }
 
 function authReady(env) {
@@ -185,8 +193,8 @@ async function getUser(env, uid) {
 // ---------------------------------------------------------------------------
 async function exchangeCodeForUserId(env, p, code, state, redirectUri) {
   const cfg = PROVIDERS[p];
-  const clientId = String(env[cfg.idKey] || '').trim();
-  const clientSecret = String(env[cfg.secretKey] || '').trim();
+  const clientId = cleanKey(env[cfg.idKey]);
+  const clientSecret = cleanKey(env[cfg.secretKey]);
 
   const form = new URLSearchParams();
   form.set('grant_type', 'authorization_code');
@@ -244,7 +252,7 @@ async function handleStart(request, env, p, isOriginAllowed) {
   );
   const auth = new URL(cfg.authorizeUrl);
   auth.searchParams.set('response_type', 'code');
-  auth.searchParams.set('client_id', String(env[cfg.idKey]).trim());
+  auth.searchParams.set('client_id', cleanKey(env[cfg.idKey]));
   auth.searchParams.set('redirect_uri', callbackUrl(request.url, p));
   auth.searchParams.set('state', state);
   if (cfg.scope) auth.searchParams.set('scope', cfg.scope);

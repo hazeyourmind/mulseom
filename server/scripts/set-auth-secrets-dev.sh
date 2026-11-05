@@ -14,6 +14,8 @@ put_secret() {
   printf "\n%s\n> " "$label"
   read -r -s value
   echo
+  # 붙여넣기 중 섞인 방향키 입력·공백·줄바꿈 제거
+  value="$(printf "%s" "$value" | LC_ALL=C sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '[:space:][:cntrl:]')"
   if [ -z "$value" ]; then
     echo "  (건너뜀)"
     return
