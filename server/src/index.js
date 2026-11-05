@@ -5,6 +5,7 @@ import {
   filterName,
   validateShellLetter
 } from './chat-filter.js';
+import { handleAuthRoutes } from './auth.js';
 
 const SHELL_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 뒤 자동 삭제
 const SHELL_LETTER_COOLDOWN_MS = 20 * 1000; // 편지 작성 최소 간격 20초
@@ -201,7 +202,7 @@ function corsHeaders(origin, env) {
   const allow = isOriginAllowed(origin, env) ? origin : 'null';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     Vary: 'Origin'
   };
@@ -987,6 +988,12 @@ export default {
         { ok: true, service: 'mulseom-realtime', env: env.ENV_NAME || 'unknown' },
         { headers: corsHeaders(origin, env) }
       );
+    }
+
+    // 간편 소셜 로그인(카카오·구글·네이버) + 로그인 유저 클라우드 프로필 저장
+    if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) {
+      const authRes = await handleAuthRoutes(request, env, { isOriginAllowed, corsHeaders });
+      if (authRes) return authRes;
     }
 
     // 1인 운영자용 조개편지 신고 조회 · 숨김 · 삭제 관리 API

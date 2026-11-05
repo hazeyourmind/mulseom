@@ -17,6 +17,13 @@ class_name = "MulseomRoom"
 tag = "v1"
 new_sqlite_classes = ["MulseomRoom"]
 
+# 개발계 전용: 소셜 로그인 유저의 게임 기록 저장소 (Cloudflare D1 무료)
+# ※ 운영계(env.production)에는 아직 연결하지 않음 — 운영계 적용 시 별도 DB 생성 예정
+[[d1_databases]]
+binding = "DB"
+database_name = "mulseom-users-dev"
+database_id = "9f3fa1fb-ff09-4136-bc4b-464b45c18453"
+
 [vars]
 ENV_NAME = "development"
 # 접속을 허용할 게임 주소 (다른 사이트가 이 서버를 무단 사용하지 못하게 막음)

@@ -56,6 +56,8 @@
       // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime-dev)
       realtimeWsUrl: queryWsOverride || 'wss://mulseom-realtime-dev.hazeyourmind.workers.dev/ws',
       defaultRoom: 'island-1',
+      // 간편 소셜 로그인(카카오·구글·네이버) + 로그인 유저 클라우드 저장 서버
+      authApiBase: 'https://mulseom-realtime-dev.hazeyourmind.workers.dev',
       // 추후 정식 계정·도감 클라우드 저장 단계용 (현재는 사용하지 않음)
       supabaseUrl: '',
       supabaseAnonKey: '',
@@ -64,9 +66,9 @@
         positionSync: true,      // 캐릭터 실시간 위치·모션 동기화
         realtimeChat: true,      // 실시간 말풍선 채팅·이모션 동기화
         showNpcs: true,          // 배경 NPC 캐릭터 유지 (상단 배지 미표시 · 친구 추가 불가)
-        cloudAuth: false,        // 정식 회원 인증 (다음 단계)
-        cloudSave: false,        // 클라우드 저장 (다음 단계)
-        socialLogin: false       // 소셜 로그인 (다음 단계)
+        cloudAuth: true,         // 간편 소셜 로그인 (개발계 우선 적용)
+        cloudSave: true,         // 로그인 유저 클라우드 저장 (개발계 우선 적용)
+        socialLogin: true        // 카카오·구글·네이버 로그인 버튼 활성화 (개발계 우선 적용)
       },
       showEnvBadge: true
     },
@@ -76,6 +78,7 @@
       // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime)
       realtimeWsUrl: 'wss://mulseom-realtime.hazeyourmind.workers.dev/ws',
       defaultRoom: 'island-1',
+      authApiBase: '',
       supabaseUrl: '',
       supabaseAnonKey: '',
       features: {

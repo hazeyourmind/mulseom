@@ -1,0 +1,413 @@
+/*
+ * 물섬(MULSEOM) 간편 소셜 로그인 + 클라우드 프로필 저장
+ * ---------------------------------------------------------------------------
+ * - 지원: 카카오 · 구글 · 네이버 (OAuth 2.0 Authorization Code 방식)
+ * - 저장소: Cloudflare D1 (binding: DB) — 로그인한 유저의 게임 기록만 저장
+ * - 세션: HMAC-SHA256 서명 토큰 (SESSION_SECRET) — 서버에 비밀번호를 저장하지 않음
+ *
+ * 필요한 Worker Secret (wrangler secret put ...):
+ *   SESSION_SECRET
+ *   KAKAO_CLIENT_ID   (카카오 REST API 키)      KAKAO_CLIENT_SECRET (선택)
+ *   GOOGLE_CLIENT_ID                             GOOGLE_CLIENT_SECRET
+ *   NAVER_CLIENT_ID                              NAVER_CLIENT_SECRET
+ * 키가 설정되지 않은 로그인 방식은 자동으로 '준비 중'으로 표시됩니다.
+ */
+
+const SESSION_TTL_SEC = 60 * 24 * 3600; // 60일
+const STATE_TTL_SEC = 10 * 60; // 10분
+const MAX_PROFILE_BYTES = 256 * 1024;
+const DAILY_SEAGLASS = 30;
+const WELCOME_SEAGLASS = 30;
+
+const PROVIDERS = {
+  kakao: {
+    label: '카카오',
+    authorizeUrl: 'https://kauth.kakao.com/oauth/authorize',
+    tokenUrl: 'https://kauth.kakao.com/oauth/token',
+    userUrl: 'https://kapi.kakao.com/v2/user/me',
+    scope: '',
+    idKey: 'KAKAO_CLIENT_ID',
+    secretKey: 'KAKAO_CLIENT_SECRET',
+    secretRequired: false
+  },
+  google: {
+    label: '구글',
+    authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+    tokenUrl: 'https://oauth2.googleapis.com/token',
+    userUrl: 'https://openidconnect.googleapis.com/v1/userinfo',
+    scope: 'openid',
+    idKey: 'GOOGLE_CLIENT_ID',
+    secretKey: 'GOOGLE_CLIENT_SECRET',
+    secretRequired: true
+  },
+  naver: {
+    label: '네이버',
+    authorizeUrl: 'https://nid.naver.com/oauth2.0/authorize',
+    tokenUrl: 'https://nid.naver.com/oauth2.0/token',
+    userUrl: 'https://openapi.naver.com/v1/nid/me',
+    scope: '',
+    idKey: 'NAVER_CLIENT_ID',
+    secretKey: 'NAVER_CLIENT_SECRET',
+    secretRequired: true
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 공통 유틸
+// ---------------------------------------------------------------------------
+const enc = new TextEncoder();
+
+function b64urlEncodeBytes(bytes) {
+  let bin = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlEncodeStr(str) {
+  return b64urlEncodeBytes(enc.encode(str));
+}
+
+function b64urlDecodeStr(s) {
+  const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4));
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+async function hmacKey(secret) {
+  return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+async function signPayload(payload, secret) {
+  const body = b64urlEncodeStr(JSON.stringify(payload));
+  const key = await hmacKey(secret);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(body));
+  return `${body}.${b64urlEncodeBytes(sig)}`;
+}
+
+async function verifyPayload(token, secret) {
+  if (!token || typeof token !== 'string' || token.indexOf('.') < 0) return null;
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  try {
+    const key = await hmacKey(secret);
+    const pad = sig.length % 4 === 0 ? '' : '='.repeat(4 - (sig.length % 4));
+    const sigBin = atob(sig.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const sigBytes = new Uint8Array(sigBin.length);
+    for (let i = 0; i < sigBin.length; i++) sigBytes[i] = sigBin.charCodeAt(i);
+    const ok = await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(body));
+    if (!ok) return null;
+    const payload = JSON.parse(b64urlDecodeStr(body));
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.exp && Math.floor(Date.now() / 1000) > payload.exp) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
+function randomId(len = 16) {
+  const bytes = new Uint8Array(len);
+  crypto.getRandomValues(bytes);
+  return b64urlEncodeBytes(bytes);
+}
+
+function kstDateKey() {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function providerConfigured(env, p) {
+  const cfg = PROVIDERS[p];
+  if (!cfg) return false;
+  const id = String(env[cfg.idKey] || '').trim();
+  const secret = String(env[cfg.secretKey] || '').trim();
+  return Boolean(id && (!cfg.secretRequired || secret));
+}
+
+function authReady(env) {
+  return Boolean(env.DB && String(env.SESSION_SECRET || '').trim().length >= 16);
+}
+
+function callbackUrl(requestUrl, p) {
+  const u = new URL(requestUrl);
+  return `${u.origin}/auth/${p}/callback`;
+}
+
+function redirect(location) {
+  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
+}
+
+function withFragment(returnUrl, key, value) {
+  const base = String(returnUrl).split('#')[0];
+  return `${base}#${key}=${encodeURIComponent(value)}`;
+}
+
+// ---------------------------------------------------------------------------
+// D1 저장소
+// ---------------------------------------------------------------------------
+let schemaReady = false;
+async function ensureSchema(env) {
+  if (schemaReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      last_login_at INTEGER NOT NULL,
+      daily_key TEXT NOT NULL DEFAULT '',
+      welcome_given INTEGER NOT NULL DEFAULT 0,
+      profile_json TEXT
+    )`
+  ).run();
+  schemaReady = true;
+}
+
+async function upsertUserOnLogin(env, uid, provider) {
+  await ensureSchema(env);
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO users (id, provider, created_at, updated_at, last_login_at)
+     VALUES (?1, ?2, ?3, ?3, ?3)
+     ON CONFLICT(id) DO UPDATE SET last_login_at = ?3`
+  ).bind(uid, provider, now).run();
+}
+
+async function getUser(env, uid) {
+  await ensureSchema(env);
+  return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(uid).first();
+}
+
+// ---------------------------------------------------------------------------
+// OAuth 흐름
+// ---------------------------------------------------------------------------
+async function exchangeCodeForUserId(env, p, code, state, redirectUri) {
+  const cfg = PROVIDERS[p];
+  const clientId = String(env[cfg.idKey] || '').trim();
+  const clientSecret = String(env[cfg.secretKey] || '').trim();
+
+  const form = new URLSearchParams();
+  form.set('grant_type', 'authorization_code');
+  form.set('client_id', clientId);
+  if (clientSecret) form.set('client_secret', clientSecret);
+  form.set('code', code);
+  form.set('redirect_uri', redirectUri);
+  if (p === 'naver') form.set('state', state);
+
+  const tokenRes = await fetch(cfg.tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8', Accept: 'application/json' },
+    body: form.toString()
+  });
+  const tokenJson = await tokenRes.json().catch(() => ({}));
+  const accessToken = tokenJson && tokenJson.access_token;
+  if (!tokenRes.ok || !accessToken) {
+    throw new Error(`token_failed:${tokenRes.status}`);
+  }
+
+  const userRes = await fetch(cfg.userUrl, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }
+  });
+  const userJson = await userRes.json().catch(() => ({}));
+  if (!userRes.ok) throw new Error(`user_failed:${userRes.status}`);
+
+  let sub = '';
+  if (p === 'kakao') sub = userJson && userJson.id != null ? String(userJson.id) : '';
+  if (p === 'google') sub = userJson && userJson.sub ? String(userJson.sub) : '';
+  if (p === 'naver') sub = userJson && userJson.response && userJson.response.id ? String(userJson.response.id) : '';
+  if (!sub) throw new Error('no_user_id');
+  return sub;
+}
+
+async function handleStart(request, env, p, isOriginAllowed) {
+  const url = new URL(request.url);
+  const returnUrl = url.searchParams.get('return') || '';
+  let returnOrigin = '';
+  try {
+    returnOrigin = new URL(returnUrl).origin;
+  } catch (e) {
+    returnOrigin = '';
+  }
+  if (!returnOrigin || !isOriginAllowed(returnOrigin, env)) {
+    return new Response('허용되지 않은 게임 주소예요.', { status: 400 });
+  }
+  if (!authReady(env) || !providerConfigured(env, p)) {
+    return redirect(withFragment(returnUrl, 'ms_auth_error', 'not_configured'));
+  }
+
+  const cfg = PROVIDERS[p];
+  const state = await signPayload(
+    { p, r: returnUrl, n: randomId(9), exp: Math.floor(Date.now() / 1000) + STATE_TTL_SEC },
+    env.SESSION_SECRET
+  );
+  const auth = new URL(cfg.authorizeUrl);
+  auth.searchParams.set('response_type', 'code');
+  auth.searchParams.set('client_id', String(env[cfg.idKey]).trim());
+  auth.searchParams.set('redirect_uri', callbackUrl(request.url, p));
+  auth.searchParams.set('state', state);
+  if (cfg.scope) auth.searchParams.set('scope', cfg.scope);
+  if (p === 'google') auth.searchParams.set('prompt', 'select_account');
+  return redirect(auth.toString());
+}
+
+async function handleCallback(request, env, p, isOriginAllowed) {
+  const url = new URL(request.url);
+  const state = url.searchParams.get('state') || '';
+  const code = url.searchParams.get('code') || '';
+  const providerError = url.searchParams.get('error') || '';
+
+  if (!authReady(env)) return new Response('로그인 서버 설정이 아직 완료되지 않았어요.', { status: 503 });
+  const st = await verifyPayload(state, env.SESSION_SECRET);
+  if (!st || st.p !== p || !st.r) {
+    return new Response('로그인 요청이 만료되었어요. 게임으로 돌아가 다시 시도해 주세요.', { status: 400 });
+  }
+  let returnOrigin = '';
+  try {
+    returnOrigin = new URL(st.r).origin;
+  } catch (e) {
+    returnOrigin = '';
+  }
+  if (!returnOrigin || !isOriginAllowed(returnOrigin, env)) {
+    return new Response('허용되지 않은 게임 주소예요.', { status: 400 });
+  }
+  if (providerError || !code) {
+    return redirect(withFragment(st.r, 'ms_auth_error', providerError ? 'cancelled' : 'no_code'));
+  }
+
+  try {
+    const sub = await exchangeCodeForUserId(env, p, code, state, callbackUrl(request.url, p));
+    const uid = `${p}:${sub}`;
+    await upsertUserOnLogin(env, uid, p);
+    const token = await signPayload(
+      { uid, p, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
+      env.SESSION_SECRET
+    );
+    return redirect(withFragment(st.r, 'ms_session', token));
+  } catch (e) {
+    return redirect(withFragment(st.r, 'ms_auth_error', 'login_failed'));
+  }
+}
+
+async function readSession(request, env) {
+  const h = request.headers.get('Authorization') || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  if (!token) return null;
+  const payload = await verifyPayload(token, env.SESSION_SECRET);
+  if (!payload || !payload.uid) return null;
+  return payload;
+}
+
+async function handleMe(request, env, cors) {
+  const sess = await readSession(request, env);
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  const user = await getUser(env, sess.uid);
+  if (!user) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+
+  // 하루 1회 접속 선물 + 최초 가입 환영 선물은 서버 시간(KST) 기준으로만 판정 (기기 날짜 조작 방지)
+  const today = kstDateKey();
+  const dailyDue = user.daily_key !== today;
+  const welcomeDue = !user.welcome_given;
+  if (dailyDue || welcomeDue) {
+    await env.DB.prepare('UPDATE users SET daily_key = ?2, welcome_given = 1, updated_at = ?3 WHERE id = ?1')
+      .bind(sess.uid, today, Date.now())
+      .run();
+  }
+
+  let profile = null;
+  if (user.profile_json) {
+    try {
+      profile = JSON.parse(user.profile_json);
+    } catch (e) {
+      profile = null;
+    }
+  }
+  const cfg = PROVIDERS[user.provider] || { label: '간편' };
+  return Response.json(
+    {
+      ok: true,
+      user: { uid: sess.uid, provider: user.provider, providerLabel: cfg.label, createdAt: user.created_at },
+      profile,
+      grant: { daily: dailyDue ? DAILY_SEAGLASS : 0, welcome: welcomeDue ? WELCOME_SEAGLASS : 0 }
+    },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
+async function handleSaveProfile(request, env, cors) {
+  const sess = await readSession(request, env);
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  const raw = await request.text();
+  if (raw.length > MAX_PROFILE_BYTES) {
+    return Response.json({ ok: false, error: 'too_large' }, { status: 413, headers: cors });
+  }
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch (e) {
+    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
+  }
+  const profile = body && typeof body.profile === 'object' && body.profile ? body.profile : null;
+  if (!profile) return Response.json({ ok: false, error: 'no_profile' }, { status: 400, headers: cors });
+
+  await ensureSchema(env);
+  const res = await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3 WHERE id = ?1')
+    .bind(sess.uid, JSON.stringify(profile), Date.now())
+    .run();
+  if (!res || !res.meta || res.meta.changes === 0) {
+    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  }
+  return Response.json({ ok: true, savedAt: Date.now() }, { headers: cors });
+}
+
+// ---------------------------------------------------------------------------
+// 라우터 (index.js 에서 호출) — 처리하지 않는 경로면 null 반환
+// ---------------------------------------------------------------------------
+export async function handleAuthRoutes(request, env, helpers) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const origin = request.headers.get('Origin') || '';
+  const { isOriginAllowed, corsHeaders } = helpers;
+  const cors = { ...corsHeaders(origin, env), 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS' };
+
+  if (path === '/auth/providers' && request.method === 'GET') {
+    const ready = authReady(env);
+    return Response.json(
+      {
+        ok: true,
+        ready,
+        providers: {
+          kakao: ready && providerConfigured(env, 'kakao'),
+          google: ready && providerConfigured(env, 'google'),
+          naver: ready && providerConfigured(env, 'naver')
+        }
+      },
+      { headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  const m = /^\/auth\/(kakao|google|naver)\/(start|callback)$/.exec(path);
+  if (m && request.method === 'GET') {
+    const p = m[1];
+    return m[2] === 'start'
+      ? handleStart(request, env, p, isOriginAllowed)
+      : handleCallback(request, env, p, isOriginAllowed);
+  }
+
+  if (path === '/api/me' || path === '/api/profile') {
+    if (!isOriginAllowed(origin, env)) {
+      return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
+    }
+    if (!authReady(env)) {
+      return Response.json({ ok: false, error: 'not_configured' }, { status: 503, headers: cors });
+    }
+    if (path === '/api/me' && request.method === 'GET') return handleMe(request, env, cors);
+    if (path === '/api/profile' && (request.method === 'PUT' || request.method === 'POST')) {
+      return handleSaveProfile(request, env, cors);
+    }
+    return Response.json({ ok: false, error: 'method' }, { status: 405, headers: cors });
+  }
+
+  return null;
+}

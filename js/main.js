@@ -25,9 +25,6 @@ function mulseomFeatureOn(key) {
   return Boolean(window.Game.FEATURES && window.Game.FEATURES[key]);
 }
 
-const ACCOUNTS_DB_STORAGE_KEY = 'mulmeong_accounts_v2';
-const ACTIVE_ACCOUNT_STORAGE_KEY = 'mulmeong_active_account_v2';
-const SHARED_MSG_SHELLS_STORAGE_KEY = 'mulmeong_shared_msg_shells_v1';
 const LEGACY_GUEST_STORAGE_KEYS = [
   'mulmeong_user_profile_v1',
   'mulmeong_beach_shells_v1',
@@ -930,10 +927,6 @@ class OceanMetaverseApp {
       lastDate: typeof rawAtt.lastDate === 'string' ? rawAtt.lastDate : '',
       streak: Number.isFinite(Number(rawAtt.streak)) ? Math.max(0, Math.floor(Number(rawAtt.streak))) : 0
     };
-    // 가입 유저 하루 1회 로그인 선물(바다유리 30개) 마지막 지급일(KST 날짜 키)
-    this.dailySeaglassKey = (this.savedProfile && typeof this.savedProfile.dailySeaglassKey === 'string')
-      ? this.savedProfile.dailySeaglassKey
-      : '';
 
     this.activeMiracleIndex = -1;
     this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
@@ -1030,8 +1023,8 @@ class OceanMetaverseApp {
       }, 320);
     }
 
-    // 자동 로그인 상태로 접속한 가입 유저: 오늘 첫 접속이면 바다유리 30개 선물
-    this._grantDailyLoginSeaglass(1600);
+    // 소셜 로그인 유저: 서버가 판정한 오늘의 접속 선물·가입 환영 선물 지급 (로그인 실패 안내 포함)
+    this._applyCloudBootGrant();
 
     this.lastTime = performance.now();
     this._animate = this._animate.bind(this);
@@ -1066,58 +1059,28 @@ class OceanMetaverseApp {
     }
   }
 
-  _simpleAccountHash(str) {
-    let h = 5381;
-    const s = String(str || '');
-    for (let i = 0; i < s.length; i++) {
-      h = ((h << 5) + h) ^ s.charCodeAt(i);
-    }
-    return 'h' + (h >>> 0).toString(36);
-  }
-
-  _readAccountsDB() {
-    try {
-      const raw = localStorage.getItem(ACCOUNTS_DB_STORAGE_KEY);
-      if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
-    } catch (e) {
-      return {};
-    }
-  }
-
-  _writeAccountsDB(db) {
-    try {
-      localStorage.setItem(ACCOUNTS_DB_STORAGE_KEY, JSON.stringify(db || {}));
-    } catch (e) {
-      // 무시
-    }
-  }
-
   isLoggedInAccount() {
     return Boolean(this.activeAccountKey);
   }
 
+  _cloudAuth() {
+    const auth = window.Game && window.Game.CloudAuth;
+    return auth && auth.enabled ? auth : null;
+  }
+
+  // 소셜 로그인 유저만 서버(클라우드)에 저장된 기록을 불러옴. 방문자·기기 전용 로컬 프로필은 사용하지 않음.
   _loadSavedProfile() {
-    try {
-      const activeKey = localStorage.getItem(ACTIVE_ACCOUNT_STORAGE_KEY);
-      if (!activeKey) return null;
-      const db = this._readAccountsDB();
-      const acct = db[activeKey];
-      if (!acct || !acct.profile || typeof acct.profile !== 'object') {
-        localStorage.removeItem(ACTIVE_ACCOUNT_STORAGE_KEY);
-        return null;
-      }
-      this.activeAccountKey = activeKey;
-      this.activeAccountInfo = {
-        id: acct.id || activeKey,
-        label: acct.label || acct.id || '회원',
-        provider: acct.provider || '계정'
-      };
-      return acct.profile;
-    } catch (e) {
-      return null;
-    }
+    const auth = this._cloudAuth();
+    if (!auth || !auth.isLoggedIn()) return null;
+    const u = auth.user;
+    this.activeAccountKey = 'cloud:' + u.uid;
+    this.activeAccountInfo = {
+      id: u.uid,
+      label: u.providerLabel || '간편',
+      provider: u.providerLabel || '간편'
+    };
+    this.linkedProvider = u.providerLabel || '간편';
+    return (auth.profile && typeof auth.profile === 'object') ? auth.profile : null;
   }
 
   _buildCurrentProfilePayload(markCreated = false) {
@@ -1162,14 +1125,13 @@ class OceanMetaverseApp {
         : null,
       unlockedCraftIds: this.unlockedCraftIds.slice(),
       attendance: Object.assign({}, this.attendance),
-      dailySeaglassKey: this.dailySeaglassKey || '',
       updatedAt: Date.now()
     };
   }
 
   _saveUserProfile(markCreated = false) {
     this._syncActiveBuddyChipUI();
-    // 핵심 정책: 계정을 만들어 로그인한 유저만 기록이 영구 저장되며, 비회원 방문자는 저장소에 기록을 남기지 않아 재접속 시 초기화됨!
+    // 핵심 정책: 소셜 로그인한 유저만 기록이 서버(클라우드)에 저장되며, 비회원 방문자는 아무것도 저장하지 않아 재접속 시 초기화됨!
     if (!this.isLoggedInAccount()) {
       this._refreshAccountUI();
       this._syncSanctuarySaveHint();
@@ -1178,16 +1140,12 @@ class OceanMetaverseApp {
     try {
       const payload = this._buildCurrentProfilePayload(markCreated);
       this.savedProfile = payload;
-      const db = this._readAccountsDB();
-      if (db[this.activeAccountKey]) {
-        db[this.activeAccountKey].profile = payload;
-        db[this.activeAccountKey].updatedAt = Date.now();
-        this._writeAccountsDB(db);
-      }
+      const auth = this._cloudAuth();
+      if (auth) auth.scheduleSave(payload);
       this._refreshAccountUI();
       this._syncSanctuarySaveHint();
     } catch (e) {
-      // 저장소 제한 환경 무시
+      // 저장 실패 무시 (다음 저장 때 다시 시도)
     }
   }
 
@@ -1221,66 +1179,12 @@ class OceanMetaverseApp {
       { id: 'seed_msg_4', kindIndex: 0, x: 4.6, z: -0.8, rotY: 0.85, message: '구름 흘러가는 하늘 보며 숨 고르기 ☁️', author: '하늘물멍러', isSeedVisitor: true },
       { id: 'seed_msg_5', kindIndex: 0, x: -5.4, z: -4.2, rotY: 1.72, message: '파도 소리 들으며 편안한 시간 되길!', author: '노을편지', isSeedVisitor: true }
     ];
-    if (!this.isLoggedInAccount()) {
-      return defaultSeeds.map(s => Object.assign({}, s));
-    }
-    const nowMs = Date.now();
-    const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || (24 * 60 * 60 * 1000);
-    const hiddenSet = this._getHiddenShellIds();
-    try {
-      const raw = localStorage.getItem(SHARED_MSG_SHELLS_STORAGE_KEY);
-      if (!raw) {
-        localStorage.setItem(SHARED_MSG_SHELLS_STORAGE_KEY, JSON.stringify({ initialized: true, shells: defaultSeeds }));
-        return defaultSeeds;
-      }
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.initialized && Array.isArray(parsed.shells)) {
-        return parsed.shells
-          .filter(s => {
-            if (!s || !s.message) return false;
-            if (s.id && hiddenSet.has(s.id)) return false;
-            if (!s.isSeedVisitor && s.createdAt && (nowMs - Number(s.createdAt) >= ttlMs)) return false;
-            return true;
-          })
-          .map(s => Object.assign({}, s, { kindIndex: 0 }));
-      }
-      return defaultSeeds;
-    } catch (e) {
-      return defaultSeeds;
-    }
+    // 조개편지는 실시간 서버에 24시간 보관되므로 기기에는 따로 저장하지 않음 (기본 안내 편지만 표시)
+    return defaultSeeds.map(s => Object.assign({}, s));
   }
 
   _syncSharedUnreadMessageShellsFromWorld() {
-    if (!this.world || !Array.isArray(this.world.droppedShells)) return;
-    if (!this.isLoggedInAccount()) return;
-    const nowMs = Date.now();
-    const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || (24 * 60 * 60 * 1000);
-    const hiddenSet = this._getHiddenShellIds();
-    try {
-      const validShells = this.world.droppedShells
-        .filter(s => {
-          if (!s || !s.message || s.isRemote) return false;
-          if (s.id && hiddenSet.has(s.id)) return false;
-          if (!s.isSeedVisitor && s.createdAt && (nowMs - Number(s.createdAt) >= ttlMs)) return false;
-          return true;
-        })
-        .slice(-80)
-        .map(s => ({
-          id: s.id,
-          kindIndex: 0,
-          x: Number(s.x.toFixed(2)),
-          z: Number(s.z.toFixed(2)),
-          rotY: Number((s.rotY || 0).toFixed(2)),
-          message: s.message,
-          author: s.author || '',
-          createdAt: s.createdAt || nowMs,
-          isRead: Boolean(s.isRead),
-          isSeedVisitor: Boolean(s.isSeedVisitor)
-        }));
-      localStorage.setItem(SHARED_MSG_SHELLS_STORAGE_KEY, JSON.stringify({ initialized: true, shells: validShells }));
-    } catch (e) {
-      // 저장소 제한 환경 무시
-    }
+    // 조개편지는 실시간 서버가 보관 · 동기화하므로 기기 저장은 하지 않음 (기존 호출부 호환용)
   }
 
   _seedAndSyncBeachShells() {
@@ -1483,7 +1387,6 @@ class OceanMetaverseApp {
       lastDate: typeof rawAtt.lastDate === 'string' ? rawAtt.lastDate : '',
       streak: Number.isFinite(Number(rawAtt.streak)) ? Math.max(0, Math.floor(Number(rawAtt.streak))) : 0
     };
-    this.dailySeaglassKey = typeof profile.dailySeaglassKey === 'string' ? profile.dailySeaglassKey : '';
     this.favoriteFriends = Array.isArray(profile.favoriteFriends)
       ? profile.favoriteFriends.filter(f => f && typeof f.name === 'string' && !ALL_NPC_NAMES.has(f.name))
       : [];
@@ -1543,7 +1446,6 @@ class OceanMetaverseApp {
     this.sanctuaryLevel = 1;
     this.unlockedCraftIds = [];
     this.attendance = { lastDate: '', streak: 0 };
-    this.dailySeaglassKey = '';
     if (this.creaturesMgr && this.world) {
       this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, 1);
     }
@@ -2101,7 +2003,7 @@ class OceanMetaverseApp {
     if (this.isLoggedInAccount()) {
       hintEl.textContent = '✓ 자동 저장 · 소품을 끌어 옮기거나 눌러 방향을 돌려보세요';
     } else {
-      hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요 (프로필을 만들면 이 브라우저에 저장)';
+      hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요 (소셜 로그인하면 저장돼요)';
     }
   }
 
@@ -3263,175 +3165,70 @@ class OceanMetaverseApp {
     });
   }
 
-  registerAccountWithCredentials(rawId, rawPw) {
-    const cleanId = String(rawId || '').trim();
-    const cleanPw = String(rawPw || '');
-    if (cleanId.length < 2 || cleanId.length > 16) {
+  // 간편 소셜 로그인 시작 (카카오·구글·네이버) — 방문 중이던 기록은 신규 가입 시 그대로 이어받음
+  startSocialLogin(provider) {
+    const auth = this._cloudAuth();
+    if (!auth) {
       this.sound.playPop();
-      this.showToast('🔑', '프로필 아이디는 2~16자로 입력해 주세요', '한글·영문·숫자로 이 브라우저에서 쓸 프로필 아이디를 만들 수 있어요.');
+      this.showToast('🫧', '간편 로그인은 준비 중이에요', '');
       return false;
     }
-    if (cleanPw.length < 4) {
+    if (!auth.providers || !auth.providers[provider]) {
       this.sound.playPop();
-      this.showToast('🔒', '비밀번호는 4자 이상 입력해 주세요', '이 브라우저 안에서만 쓰는 간단한 비밀번호예요. 실제로 쓰는 비밀번호는 넣지 마세요.');
+      this.showToast('🫧', '아직 준비 중인 로그인 방식이에요', '');
       return false;
     }
-
-    const acctKey = 'id:' + cleanId.toLowerCase();
-    const db = this._readAccountsDB();
-    if (db[acctKey]) {
-      this.sound.playPop();
-      this.showToast('ℹ️', '이미 만들어진 프로필이에요!', '옆의 ‘불러오기’ 버튼을 누르면 이 브라우저에 저장된 기록을 바로 불러옵니다.');
-      return false;
-    }
-
-    this.activeAccountKey = acctKey;
-    this.activeAccountInfo = { id: cleanId, label: cleanId, provider: '아이디 회원' };
-    this.linkedProvider = cleanId;
-    db[acctKey] = {
-      id: cleanId,
-      label: cleanId,
-      provider: '아이디 회원',
-      pwHash: this._simpleAccountHash(cleanPw),
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      profile: null
-    };
-    this._writeAccountsDB(db);
+    let guestCarry = null;
     try {
-      localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, acctKey);
+      guestCarry = this._buildCurrentProfilePayload(!this.isFirstStart);
     } catch (e) {
-      // 무시
+      guestCarry = null;
     }
-    this._saveUserProfile(true);
     this.sound.ensureReady();
-    this.sound.playBubbleRing(this.playerPos);
-    this.showToast(
-      '🎉',
-      `‘${cleanId}’ 프로필이 만들어졌어요!`,
-      '내 코디·도감·친밀도·아지트 배치가 이 브라우저에 저장돼요. (다른 기기·브라우저에서는 불러올 수 없어요)'
-    );
-    this._grantDailyLoginSeaglass(2400, 30);
-    return true;
+    this.sound.playPop();
+    return auth.startLogin(provider, guestCarry);
   }
 
-  loginWithCredentials(rawId, rawPw) {
-    const cleanId = String(rawId || '').trim();
-    const cleanPw = String(rawPw || '');
-    if (!cleanId || !cleanPw) {
-      this.sound.playPop();
-      this.showToast('🔑', '아이디와 비밀번호를 모두 입력해 주세요', '처음이라면 아이디·비밀번호 입력 후 ‘프로필 만들기’를 눌러주세요.');
-      return false;
+  // 접속 시 서버가 판정한 오늘의 접속 선물(30) · 가입 환영 선물(30)을 지급하고 한 번에 알림
+  _applyCloudBootGrant() {
+    const auth = this._cloudAuth();
+    if (!auth) return;
+    if (auth.bootError) {
+      const errText = auth.bootError;
+      auth.bootError = '';
+      setTimeout(() => this.showToast('🫧', errText, ''), 900);
     }
-
-    const acctKey = 'id:' + cleanId.toLowerCase();
-    const db = this._readAccountsDB();
-    const acct = db[acctKey];
-    if (!acct) {
-      this.sound.playPop();
-      this.showToast('🫧', '이 브라우저에 저장된 프로필이 없어요', '먼저 ‘프로필 만들기’를 눌러주세요. 다른 기기에서 만든 프로필은 불러올 수 없어요.');
-      return false;
-    }
-    if (acct.pwHash !== this._simpleAccountHash(cleanPw)) {
-      this.sound.playPop();
-      this.showToast('🔒', '비밀번호가 일치하지 않아요', '비밀번호를 다시 확인한 뒤 로그인해 주세요.');
-      return false;
-    }
-
-    this.activeAccountKey = acctKey;
-    this.activeAccountInfo = {
-      id: acct.id || cleanId,
-      label: acct.label || cleanId,
-      provider: acct.provider || '아이디 회원'
-    };
-    this.linkedProvider = acct.label || cleanId;
-    try {
-      localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, acctKey);
-    } catch (e) {
-      // 무시
-    }
-
-    if (acct.profile) {
-      this._applyAccountProfileToLiveSession(acct.profile);
-    } else {
-      this._saveUserProfile(true);
-    }
-    this._syncMyOnlineProfile();
-
-    this.sound.ensureReady();
-    this.sound.playBubbleRing(this.playerPos);
-    this.showToast(
-      '✅',
-      `반가워요! ‘${this.linkedProvider}’ 프로필을 불러왔어요`,
-      `저장된 ‘${this.player.config.name}’님의 코디·도감·산호 아지트 기록을 불러왔어요!`
-    );
-    this._grantDailyLoginSeaglass();
-    return true;
-  }
-
-  loginOrRegisterSocial(providerKey, providerLabel) {
-    const cleanKey = String(providerKey || 'social').toLowerCase();
-    const label = String(providerLabel || '소셜');
-    const acctKey = 'social:' + cleanKey;
-    const db = this._readAccountsDB();
-    const existing = db[acctKey];
-
-    this.activeAccountKey = acctKey;
-    this.activeAccountInfo = { id: cleanKey, label, provider: label };
-    this.linkedProvider = label;
-    try {
-      localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, acctKey);
-    } catch (e) {
-      // 무시
-    }
-
-    if (existing && existing.profile) {
-      this._applyAccountProfileToLiveSession(existing.profile);
-    } else {
-      db[acctKey] = {
-        id: cleanKey,
-        label,
-        provider: label,
-        pwHash: '',
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        profile: null
-      };
-      this._writeAccountsDB(db);
-      this._saveUserProfile(true);
-    }
-
-    this.sound.ensureReady();
-    this.sound.playBubbleRing(this.playerPos);
-    this.showToast(
-      '✅',
-      `${label} 계정 로그인 완료!`,
-      `이제 재접속해도 ‘${this.player.config.name}’님의 모든 기록과 아지트 꾸미기가 유지됩니다.`
-    );
-    this._grantDailyLoginSeaglass(2400, (existing && existing.profile) ? 0 : 30);
-    return true;
+    if (!this.isLoggedInAccount() || !auth.grant) return;
+    const daily = Math.max(0, Math.floor(Number(auth.grant.daily) || 0));
+    const welcome = Math.max(0, Math.floor(Number(auth.grant.welcome) || 0));
+    auth.grant = null;
+    const total = daily + welcome;
+    if (total <= 0) return;
+    this.addTreasure('seaglass', total, true);
+    const title = welcome > 0 && daily > 0
+      ? `가입 환영 선물 +${welcome} · 오늘의 접속 선물 +${daily}`
+      : (welcome > 0 ? `가입 환영 선물 · 바다유리 +${welcome}` : `오늘의 접속 선물 · 바다유리 +${daily}`);
+    setTimeout(() => {
+      if (!this.isLoggedInAccount()) return;
+      this.sound.ensureReady();
+      this.sound.playTreasureChime(this.playerPos);
+      this.showToast('💎', title, '');
+    }, 1600);
   }
 
   logoutAccountToGuest() {
     if (this.isLoggedInAccount()) {
       this._saveUserProfile();
     }
+    const auth = this._cloudAuth();
+    if (auth) auth.logout();
     this.activeAccountKey = null;
     this.activeAccountInfo = null;
     this.linkedProvider = null;
-    try {
-      localStorage.removeItem(ACTIVE_ACCOUNT_STORAGE_KEY);
-    } catch (e) {
-      // 무시
-    }
     this.resetToGuestDefaults();
     this.sound.ensureReady();
     this.sound.playPop();
-    this.showToast(
-      '🫧',
-      '프로필에서 나와 방문자 모드로 전환되었어요',
-      '방문자 모드에서는 재접속 시 기록이 초기화돼요. 다시 불러오면 이 브라우저에 저장된 프로필 기록이 돌아와요.'
-    );
+    this.showToast('🫧', '로그아웃했어요 · 방문자 모드', '');
   }
 
   _setupAccountAndPresenceUI() {
@@ -3522,10 +3319,6 @@ class OceanMetaverseApp {
     const modal = document.getElementById('account-modal');
     const accountOpenBtn = document.getElementById('account-open-btn');
     const wardrobeAccountBtn = document.getElementById('wardrobe-account-btn');
-    const idInput = document.getElementById('auth-id-input');
-    const pwInput = document.getElementById('auth-pw-input');
-    const signupBtn = document.getElementById('auth-signup-btn');
-    const loginBtn = document.getElementById('auth-login-btn');
     const logoutBtn = document.getElementById('logout-btn');
 
     if (accountOpenBtn) {
@@ -3573,60 +3366,17 @@ class OceanMetaverseApp {
       if (e.target === modal) modal.classList.add('hidden');
     });
 
-    if (signupBtn) {
-      signupBtn.addEventListener('click', () => {
-        const ok = this.registerAccountWithCredentials(
-          idInput ? idInput.value : '',
-          pwInput ? pwInput.value : ''
-        );
-        if (ok) {
-          if (pwInput) pwInput.value = '';
-          this._refreshAccountUI();
-          modal.classList.add('hidden');
-        }
-      });
-    }
-
-    if (loginBtn) {
-      loginBtn.addEventListener('click', () => {
-        const ok = this.loginWithCredentials(
-          idInput ? idInput.value : '',
-          pwInput ? pwInput.value : ''
-        );
-        if (ok) {
-          if (pwInput) pwInput.value = '';
-          this._refreshAccountUI();
-          modal.classList.add('hidden');
-        }
-      });
-    }
-
-    if (pwInput) {
-      pwInput.addEventListener('keydown', e => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const ok = this.loginWithCredentials(
-            idInput ? idInput.value : '',
-            pwInput.value
-          );
-          if (ok) {
-            pwInput.value = '';
-            this._refreshAccountUI();
-            modal.classList.add('hidden');
-          }
-        }
-      });
-    }
-
-    // 실제 소셜 인증(OAuth)이 연결되기 전까지는 소셜 로그인 버튼을 '준비 중'으로 비활성화
-    // (기존 loginOrRegisterSocial 로직은 보존 — features.socialLogin 이 켜지면 다시 동작)
-    const socialEnabled = mulseomFeatureOn('socialLogin');
+    // 간편 소셜 로그인 버튼 (카카오·구글·네이버) — 서버에 키가 설정되지 않은 방식은 '준비 중'으로 표시
+    const auth = this._cloudAuth();
+    const provReady = (auth && auth.providers) || {};
+    const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin'));
     if (!socialEnabled) {
       const socialTitle = modal.querySelector('.social-login-section .social-section-title');
       if (socialTitle) socialTitle.textContent = '간편 소셜 로그인 (준비 중)';
     }
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
-      if (!socialEnabled) {
+      const provider = btn.getAttribute('data-provider') || '';
+      if (!socialEnabled || !provReady[provider]) {
         btn.disabled = true;
         btn.classList.add('is-disabled');
         btn.setAttribute('aria-disabled', 'true');
@@ -3637,12 +3387,7 @@ class OceanMetaverseApp {
         return;
       }
       btn.addEventListener('click', () => {
-        const provider = btn.getAttribute('data-provider') || 'social';
-        const label = btn.getAttribute('data-label') || '간편';
-        if (this.loginOrRegisterSocial(provider, label)) {
-          this._refreshAccountUI();
-          modal.classList.add('hidden');
-        }
+        this.startSocialLogin(provider);
       });
     });
 
@@ -3999,7 +3744,7 @@ class OceanMetaverseApp {
         wardrobeAccountBtn.classList.add('linked');
       }
       if (loginBadge) {
-        loginBadge.textContent = `${tag} · 이 브라우저에 저장 중 ✓`;
+        loginBadge.textContent = `${tag} 로그인 · 클라우드 저장 중 ✓`;
         loginBadge.classList.remove('guest');
       }
       if (authBox) authBox.classList.add('hidden');
@@ -4017,7 +3762,7 @@ class OceanMetaverseApp {
         wardrobeAccountBtn.classList.remove('linked');
       }
       if (loginBadge) {
-        loginBadge.textContent = '방문자 모드 (재접속 시 초기화)';
+        loginBadge.textContent = '방문자 모드 (저장되지 않음)';
         loginBadge.classList.add('guest');
       }
       if (authBox) authBox.classList.remove('hidden');
@@ -4031,28 +3776,6 @@ class OceanMetaverseApp {
   _getTodayDateKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  // 가입(로그인) 유저 전용: 한국 시간 기준 하루 1번 바다유리 30개 접속 선물 (비회원 방문자는 지급 안 함)
-  _grantDailyLoginSeaglass(toastDelayMs = 2400, welcomeBonus = 0) {
-    if (!this.isLoggedInAccount()) return false;
-    const todayKey = this._getKstDateInfo().key;
-    const bonus = Math.max(0, Math.floor(welcomeBonus || 0));
-    const dailyDue = this.dailySeaglassKey !== todayKey;
-    if (!dailyDue && bonus <= 0) return false;
-    if (dailyDue) this.dailySeaglassKey = todayKey;
-    const total = (dailyDue ? 30 : 0) + bonus;
-    this.addTreasure('seaglass', total, true);
-    const title = bonus > 0 && dailyDue
-      ? `가입 환영 선물 +${bonus} · 오늘의 접속 선물 +30`
-      : (bonus > 0 ? `가입 환영 선물 · 바다유리 +${bonus}` : '오늘의 접속 선물 · 바다유리 +30');
-    setTimeout(() => {
-      if (!this.isLoggedInAccount()) return;
-      this.sound.ensureReady();
-      this.sound.playTreasureChime(this.playerPos);
-      this.showToast('💎', title, '');
-    }, Math.max(0, toastDelayMs));
-    return true;
   }
 
   addTreasure(kind, amount = 1, silent = false) {

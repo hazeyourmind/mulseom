@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=102" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=103" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=102" />
+  <link rel="stylesheet" href="css/style.css?v=103" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -922,7 +922,7 @@
     <div class="account-card glass-modal-card">
       <div class="panel-header">
         <h2 id="account-modal-title">내 프로필 · 내 바다 친구 · 정보</h2>
-        <p id="account-modal-desc">방문자는 다시 접속하면 처음부터 시작해요 · 프로필을 만들면 기록이 저장돼요</p>
+        <p id="account-modal-desc">방문자는 저장되지 않아요 · 소셜 로그인하면 기록이 저장돼요</p>
       </div>
 
       <nav id="account-menu-tabs" class="account-menu-tabs three-tabs" role="tablist" aria-label="내 프로필 메뉴">
@@ -953,51 +953,24 @@
           </div>
         </div>
 
-        <!-- [메뉴 1] 내 계정 · 기록 저장 탭 -->
+        <!-- [메뉴 1] 내 계정 · 기록 저장 탭 (간편 소셜 로그인 전용) -->
         <div id="account-pane-profile" class="account-tab-pane">
-          <div id="account-auth-box" class="account-auth-box">
-            <div class="social-section-title title-font">이 기기 전용 로컬 프로필</div>
-            <p class="auth-guide-note local-profile-note">
-              아직 정식 회원 서비스가 아니에요. 아이디·비밀번호는 서버로 전송되지 않고 이 브라우저에만 저장되며, 다른 기기나 다른 브라우저에서는 불러올 수 없어요. 실제로 쓰는 비밀번호는 입력하지 마세요.
-            </p>
-            <input
-              id="auth-id-input"
-              class="auth-input"
-              type="text"
-              maxlength="16"
-              autocomplete="username"
-              placeholder="프로필 아이디 (2~16자)"
-            />
-            <input
-              id="auth-pw-input"
-              class="auth-input"
-              type="password"
-              maxlength="24"
-              autocomplete="current-password"
-              placeholder="간단한 비밀번호 (4자 이상)"
-            />
-            <div class="auth-action-row">
-              <button id="auth-signup-btn" class="start-big-btn auth-submit-btn title-font" type="button">프로필 만들기</button>
-              <button id="auth-login-btn" class="secondary-big-btn auth-submit-btn title-font" type="button">불러오기</button>
-            </div>
-          </div>
-
           <div class="social-login-section">
-            <div class="social-section-title title-font">간편 소셜 계정으로 시작</div>
-            <div class="social-btn-list">
+            <div class="social-section-title title-font">간편 소셜 로그인</div>
+            <div id="account-auth-box" class="social-btn-list">
               <button type="button" class="social-login-btn kakao title-font" data-provider="kakao" data-label="카카오">
-                <span>카카오 계정으로 로그인</span>
+                <span>카카오로 시작하기</span>
               </button>
               <button type="button" class="social-login-btn naver title-font" data-provider="naver" data-label="네이버">
-                <span>네이버 계정으로 로그인</span>
+                <span>네이버로 시작하기</span>
               </button>
               <button type="button" class="social-login-btn google title-font" data-provider="google" data-label="구글">
-                <span>구글 계정으로 로그인</span>
+                <span>구글로 시작하기</span>
               </button>
             </div>
-            <button id="logout-btn" class="logout-text-btn hidden" type="button">프로필 나가기 (방문자 모드로 전환)</button>
-            <p class="auth-guide-note">
-              방문자 모드에서는 새로고침·재접속 시 기록이 초기화돼요. 프로필을 만들면 내 코디, 바다 생물 도감, 친밀도, 내 산호 아지트 꾸미기 배치가 이 브라우저에 저장돼요. 브라우저 기록(쿠키·사이트 데이터)을 지우면 함께 사라질 수 있어요.
+            <button id="logout-btn" class="logout-text-btn hidden" type="button">로그아웃 (방문자 모드로 전환)</button>
+            <p id="auth-guide-note" class="auth-guide-note">
+              로그인하지 않으면 방문자 모드로 플레이하며, 새로고침하면 기록이 초기화돼요. 소셜 로그인하면 코디·도감·친밀도·아지트·바다 보물이 안전하게 저장되어 다른 기기에서도 이어서 할 수 있어요.
             </p>
           </div>
         </div>
@@ -1025,7 +998,7 @@
 
             <div id="friends-guest-save-hint" class="friends-guest-save-bar">
               <span>방문자 모드에서는 새로고침 시 친구 목록이 초기화돼요.</span>
-              <button type="button" id="friends-go-login-btn" class="inline-link-chip title-font">프로필 탭에서 저장하기</button>
+              <button type="button" id="friends-go-login-btn" class="inline-link-chip title-font">로그인하고 저장하기</button>
             </div>
           </div>
         </div>
@@ -1419,21 +1392,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=102"></script>
-  <script src="js/online.js?v=102"></script>
-  <script src="js/sound.js?v=102"></script>
+  <script src="js/config.js?v=103"></script>
+  <script src="js/online.js?v=103"></script>
+  <script src="js/auth.js?v=103"></script>
+  <script src="js/sound.js?v=103"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=102"></script>
+  <script src="js/character.js?v=103"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=102"></script>
+  <script src="js/world.js?v=103"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=102"></script>
+  <script src="js/species_data.js?v=103"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=102"></script>
+  <script src="js/creatures.js?v=103"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=102"></script>
+  <script src="js/main.js?v=103"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
@@ -1444,6 +1418,7 @@
       ];
       var localModules = [
         { src: 'js/online.js', check: function () { return window.Game && window.Game.OnlineClient; } },
+        { src: 'js/auth.js', check: function () { return window.Game && window.Game.CloudAuth; } },
         { src: 'js/sound.js', check: function () { return window.Game && window.Game.SoundEngine; } },
         { src: 'js/character.js', check: function () { return window.Game && window.Game.CuteCharacter; } },
         { src: 'js/world.js', check: function () { return window.Game && window.Game.IslandOceanWorld; } },
@@ -1521,14 +1496,23 @@
             return;
           }
           waitFontsAndPaint(function () {
-            try {
-              window.Game.init();
-              if (!window.oceanApp || !window.oceanApp.isSceneReady) {
-                throw new Error('입체 바다 장면을 아직 준비하지 못했어요.');
+            var launch = function () {
+              try {
+                window.Game.init();
+                if (!window.oceanApp || !window.oceanApp.isSceneReady) {
+                  throw new Error('입체 바다 장면을 아직 준비하지 못했어요.');
+                }
+              } catch (err) {
+                console.error(err);
+                showRetryError('화면 준비 중 문제가 생겼어요: ' + (err && err.message ? err.message : err));
               }
-            } catch (err) {
-              console.error(err);
-              showRetryError('화면 준비 중 문제가 생겼어요: ' + (err && err.message ? err.message : err));
+            };
+            // 소셜 로그인 유저면 저장된 기록을 먼저 불러온 뒤 시작 (최대 5초, 실패 시 방문자로 시작)
+            var auth = window.Game && window.Game.CloudAuth;
+            if (auth && typeof auth.boot === 'function') {
+              auth.boot().then(launch, launch);
+            } else {
+              launch();
             }
           });
         });

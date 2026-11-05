@@ -15,3 +15,6 @@ node_modules/
 
 # 백업은 저장소 밖(../물섬_backups)에 보관
 *.zip
+
+# Wrangler 로컬 테스트용 비밀값
+.dev.vars
