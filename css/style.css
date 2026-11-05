@@ -106,20 +106,20 @@ button {
   opacity: 0;
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.85s ease;
   background:
-    radial-gradient(ellipse 78% 28% at 50% 0%, rgba(168, 240, 255, 0.06) 0%, rgba(0, 0, 0, 0) 100%),
-    radial-gradient(circle at 50% 52%, rgba(0, 0, 0, 0) 76%, rgba(6, 40, 88, 0.11) 100%);
+    radial-gradient(ellipse 78% 28% at 50% 0%, rgba(188, 240, 255, 0.055) 0%, rgba(0, 0, 0, 0) 100%),
+    radial-gradient(circle at 50% 52%, rgba(0, 0, 0, 0) 78%, rgba(18, 58, 104, 0.09) 100%);
 }
 
 #underwater-overlay.mood-sunset {
   background:
-    radial-gradient(ellipse 76% 26% at 50% 0%, rgba(255, 214, 185, 0.06) 0%, rgba(0, 0, 0, 0) 100%),
-    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 76%, rgba(16, 34, 76, 0.13) 100%);
+    radial-gradient(ellipse 76% 26% at 50% 0%, rgba(252, 222, 198, 0.055) 0%, rgba(0, 0, 0, 0) 100%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 78%, rgba(24, 48, 88, 0.10) 100%);
 }
 
 #underwater-overlay.mood-moonlight {
   background:
-    radial-gradient(ellipse 74% 26% at 50% 0%, rgba(145, 208, 255, 0.05) 0%, rgba(0, 0, 0, 0) 100%),
-    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 74%, rgba(4, 16, 42, 0.16) 100%);
+    radial-gradient(ellipse 74% 26% at 50% 0%, rgba(162, 214, 248, 0.045) 0%, rgba(0, 0, 0, 0) 100%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 76%, rgba(8, 24, 52, 0.13) 100%);
 }
 
 #underwater-overlay.active {
@@ -135,7 +135,7 @@ button {
   opacity: 0;
   will-change: opacity;
   background:
-    radial-gradient(circle at 50% 38%, rgba(232, 252, 255, 0.56) 0%, rgba(122, 212, 242, 0.44) 52%, rgba(28, 92, 148, 0.48) 100%);
+    radial-gradient(circle at 50% 38%, rgba(238, 251, 255, 0.54) 0%, rgba(142, 212, 240, 0.42) 52%, rgba(38, 102, 156, 0.44) 100%);
   transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1337,7 +1337,9 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #control-hint {
   bottom: calc(122px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 28;
+  z-index: 31;
+  pointer-events: auto;
+  touch-action: manipulation;
   background: rgba(10, 18, 28, 0.62);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -1351,7 +1353,17 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #control-hint {
   cursor: pointer;
   text-shadow: var(--text-shadow-crisp);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
-  transition: transform 0.15s ease, opacity 0.2s ease, background 0.18s ease;
+  transition: transform 0.15s ease, opacity 0.2s ease, background 0.18s ease, bottom 0.2s ease;
+}
+
+body.diver-card-open #hotspring-action-btn,
+body:has(#diver-card-popover:not(.hidden)) #hotspring-action-btn {
+  bottom: calc(194px + var(--safe-bottom));
+}
+
+body.social-open #hotspring-action-btn,
+body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
+  bottom: calc(168px + var(--safe-bottom));
 }
 
 .sanctuary-rest-btn {
@@ -5659,6 +5671,16 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
     bottom: calc(114px + var(--safe-bottom));
     padding: 7px 15px;
     font-size: 12.8px;
+  }
+
+  body.diver-card-open #hotspring-action-btn,
+  body:has(#diver-card-popover:not(.hidden)) #hotspring-action-btn {
+    bottom: calc(184px + var(--safe-bottom));
+  }
+
+  body.social-open #hotspring-action-btn,
+  body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
+    bottom: calc(156px + var(--safe-bottom));
   }
 
   .hotspring-seat-move-bar {

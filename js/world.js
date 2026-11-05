@@ -1045,22 +1045,22 @@ class IslandOceanWorld {
     this.skyDomeMapByMood = {
       day: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#2c82d4');
-        g.addColorStop(0.18, '#4ea6eb');
-        g.addColorStop(0.34, '#82cdf8');
-        g.addColorStop(0.45, '#bce8ff');
-        g.addColorStop(0.50, '#f4fcff');
-        g.addColorStop(0.53, '#bfefff');
-        g.addColorStop(0.60, '#58bce8');
-        g.addColorStop(1.00, '#2272b5');
+        g.addColorStop(0.00, '#488fd1');
+        g.addColorStop(0.18, '#6ab4e6');
+        g.addColorStop(0.34, '#98d4f5');
+        g.addColorStop(0.45, '#cbeafa');
+        g.addColorStop(0.50, '#f7fcff');
+        g.addColorStop(0.53, '#c8ecfa');
+        g.addColorStop(0.60, '#6dc0e6');
+        g.addColorStop(1.00, '#2e7ab8');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
         // 수평선 위를 감싸는 맑고 따스한 대기 산란 빛띠
         const hz = ctx.createLinearGradient(0, h * 0.43, 0, h * 0.55);
-        hz.addColorStop(0.0, 'rgba(255, 253, 244, 0.0)');
-        hz.addColorStop(0.55, 'rgba(255, 252, 240, 0.36)');
-        hz.addColorStop(1.0, 'rgba(210, 248, 255, 0.0)');
+        hz.addColorStop(0.0, 'rgba(255, 253, 246, 0.0)');
+        hz.addColorStop(0.55, 'rgba(255, 252, 242, 0.34)');
+        hz.addColorStop(1.0, 'rgba(218, 246, 255, 0.0)');
         ctx.fillStyle = hz;
         ctx.fillRect(0, h * 0.43, w, h * 0.12);
 
@@ -1072,9 +1072,9 @@ class IslandOceanWorld {
           const ry = 4.5 + (i % 3) * 2.4;
           for (const ox of [-w, 0, w]) {
             const cg = ctx.createRadialGradient(cx + ox, cy, 2, cx + ox, cy, rx);
-            cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.28)');
-            cg.addColorStop(0.6, 'rgba(245, 252, 255, 0.12)');
-            cg.addColorStop(1.0, 'rgba(245, 252, 255, 0.0)');
+            cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.26)');
+            cg.addColorStop(0.6, 'rgba(246, 252, 255, 0.11)');
+            cg.addColorStop(1.0, 'rgba(246, 252, 255, 0.0)');
             ctx.save();
             ctx.translate(cx + ox, cy);
             ctx.scale(1.0, ry / rx);
@@ -1088,14 +1088,14 @@ class IslandOceanWorld {
       }),
       sunset: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#3e4f8c');
-        g.addColorStop(0.18, '#72659e');
-        g.addColorStop(0.32, '#b87ba4');
-        g.addColorStop(0.43, '#f29a86');
-        g.addColorStop(0.49, '#ffd2a6');
-        g.addColorStop(0.52, '#ffe8bf');
-        g.addColorStop(0.58, '#6e9dc4');
-        g.addColorStop(1.00, '#26507a');
+        g.addColorStop(0.00, '#4b5b8c');
+        g.addColorStop(0.18, '#7c6e9e');
+        g.addColorStop(0.32, '#b885a6');
+        g.addColorStop(0.43, '#eba693');
+        g.addColorStop(0.49, '#fbd6b2');
+        g.addColorStop(0.52, '#ffe9c7');
+        g.addColorStop(0.58, '#78a2c4');
+        g.addColorStop(1.00, '#2f5880');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
@@ -1110,8 +1110,8 @@ class IslandOceanWorld {
             ctx.translate(cx + ox, cy);
             ctx.scale(1.0, ry / rx);
             const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
-            cg.addColorStop(0.0, i % 2 === 0 ? 'rgba(255, 226, 198, 0.34)' : 'rgba(255, 192, 203, 0.26)');
-            cg.addColorStop(1.0, 'rgba(255, 210, 190, 0.0)');
+            cg.addColorStop(0.0, i % 2 === 0 ? 'rgba(255, 230, 206, 0.30)' : 'rgba(252, 200, 210, 0.24)');
+            cg.addColorStop(1.0, 'rgba(255, 216, 198, 0.0)');
             ctx.fillStyle = cg;
             ctx.beginPath();
             ctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -1122,22 +1122,22 @@ class IslandOceanWorld {
       }),
       moonlight: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#08152e');
-        g.addColorStop(0.22, '#122952');
-        g.addColorStop(0.40, '#21487a');
-        g.addColorStop(0.49, '#3a72ab');
-        g.addColorStop(0.53, '#4a85bd');
-        g.addColorStop(0.64, '#1b4775');
-        g.addColorStop(1.00, '#0c264a');
+        g.addColorStop(0.00, '#102240');
+        g.addColorStop(0.22, '#1b355c');
+        g.addColorStop(0.40, '#2c5482');
+        g.addColorStop(0.49, '#467cb0');
+        g.addColorStop(0.53, '#548cc0');
+        g.addColorStop(0.64, '#24507b');
+        g.addColorStop(1.00, '#122e52');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 은은한 파스텔 은하수 성운과 오로라 물결 (별빛은 격자 깨짐 없는 3D 원형 포인트로 별도 렌더링)
+        // 은은한 파스텔 은하수 성운과 오로라 물결
         const mw = ctx.createLinearGradient(0, h * 0.06, w, h * 0.44);
-        mw.addColorStop(0.0, 'rgba(120, 185, 255, 0.0)');
-        mw.addColorStop(0.35, 'rgba(155, 215, 255, 0.14)');
-        mw.addColorStop(0.65, 'rgba(198, 178, 255, 0.12)');
-        mw.addColorStop(1.0, 'rgba(120, 225, 220, 0.0)');
+        mw.addColorStop(0.0, 'rgba(130, 190, 250, 0.0)');
+        mw.addColorStop(0.35, 'rgba(162, 216, 252, 0.13)');
+        mw.addColorStop(0.65, 'rgba(202, 184, 250, 0.11)');
+        mw.addColorStop(1.0, 'rgba(132, 224, 220, 0.0)');
         ctx.fillStyle = mw;
         ctx.fillRect(0, 0, w, h * 0.48);
       })
@@ -1153,12 +1153,12 @@ class IslandOceanWorld {
       // 머리 위 해수면 중앙에서 둥글게 퍼지는 부드러운 스넬의 빛창 후광 (수평선 아래로 침범하지 않도록 상반구 한정)
       const zg = ctx.createRadialGradient(w * 0.5, 0, w * 0.02, w * 0.5, 0, h * 0.46);
       zg.addColorStop(0.0, zenithRgba);
-      zg.addColorStop(0.48, `rgba(${curtainRgb}, 0.07)`);
+      zg.addColorStop(0.48, `rgba(${curtainRgb}, 0.065)`);
       zg.addColorStop(1.0, `rgba(${curtainRgb}, 0.0)`);
       ctx.fillStyle = zg;
       ctx.fillRect(0, 0, w, h * 0.48);
 
-      // 원주 전체가 2π 주기로 매끄럽게 이어지는 실크 윤슬 커튼 (수평선 위 상반구에만 은은히 배치하여 하단 경계 단차 제로!)
+      // 원주 전체가 2π 주기로 매끄럽게 이어지는 실크 윤슬 커튼
       const maxH = h * 0.47;
       for (let x = 0; x < w; x += 2) {
         const th = (x / w) * Math.PI * 2;
@@ -1166,8 +1166,8 @@ class IslandOceanWorld {
           Math.pow(0.5 + 0.5 * Math.sin(th * 3 + 0.4), 2.6) * 0.52 +
           Math.pow(0.5 + 0.5 * Math.cos(th * 5 - 1.1), 3.2) * 0.34 +
           Math.pow(0.5 + 0.5 * Math.sin(th * 8 + 2.0), 4.0) * 0.14;
-        const aTop = (0.03 + wave * 0.095).toFixed(4);
-        const aMid = (0.008 + wave * 0.034).toFixed(4);
+        const aTop = (0.026 + wave * 0.085).toFixed(4);
+        const aMid = (0.007 + wave * 0.030).toFixed(4);
         const rg = ctx.createLinearGradient(0, 0, 0, maxH);
         rg.addColorStop(0.00, `rgba(${curtainRgb}, ${aTop})`);
         rg.addColorStop(0.45, `rgba(${curtainRgb}, ${aMid})`);
@@ -1180,30 +1180,30 @@ class IslandOceanWorld {
     this.underDomeMapByMood = {
       day: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         paintUnderwaterDome(ctx, w, h, [
-          [0.00, '#9be8ff'],
-          [0.16, '#349be6'],
-          [0.36, '#1372c4'],
-          [0.48, '#0d62b8'],
-          [1.00, '#0d62b8']
-        ], 'rgba(212, 248, 255, 0.20)', '198, 242, 255');
+          [0.00, '#a6ebff'],
+          [0.16, '#489fe0'],
+          [0.36, '#267ac0'],
+          [0.48, '#1e6eb5'],
+          [1.00, '#1e6eb5']
+        ], 'rgba(218, 248, 255, 0.18)', '204, 242, 255');
       }),
       sunset: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         paintUnderwaterDome(ctx, w, h, [
-          [0.00, '#eccbb4'],
-          [0.17, '#448cc0'],
-          [0.36, '#155ea4'],
-          [0.48, '#0f4e94'],
-          [1.00, '#0f4e94']
-        ], 'rgba(255, 228, 200, 0.15)', '244, 218, 192');
+          [0.00, '#edd0ba'],
+          [0.17, '#4e8fc0'],
+          [0.36, '#23639e'],
+          [0.48, '#1d5896'],
+          [1.00, '#1d5896']
+        ], 'rgba(255, 232, 206, 0.14)', '246, 222, 198');
       }),
       moonlight: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         paintUnderwaterDome(ctx, w, h, [
-          [0.00, '#58b0e0'],
-          [0.18, '#1e5e9c'],
-          [0.36, '#0d3c76'],
-          [0.48, '#092f63'],
-          [1.00, '#092f63']
-        ], 'rgba(162, 218, 255, 0.13)', '156, 214, 255');
+          [0.00, '#66b3de'],
+          [0.18, '#28639c'],
+          [0.36, '#154376'],
+          [0.48, '#113869'],
+          [1.00, '#113869']
+        ], 'rgba(170, 220, 252, 0.12)', '164, 216, 250');
       })
     };
 
@@ -1346,18 +1346,18 @@ class IslandOceanWorld {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    // 따스한 천연 해변 모래결에서 얕은 물가 젖은 모래 → 청정 사파이어 바닷물로 끊김 없이 자연스럽게 이어지는 해저 그라데이션!
-    const colCrownSand = new THREE.Color('#fdf3e1');
-    const colDrySand = new THREE.Color('#f7e6c9');
-    const colMidSand = new THREE.Color('#edd1a7');
-    const colWetShore = new THREE.Color('#d7b489');
-    const colShoalSand = new THREE.Color('#7cb8d9');
-    const colShallowBed = new THREE.Color('#2e8cd0');
-    const colMidBed = new THREE.Color('#1668b8');
-    const colAbyssBed = new THREE.Color('#0d52a3');
+    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 부드러운 세룰리안 바닷물로 자연스럽게 이어지는 해저 그라데이션
+    const colCrownSand = new THREE.Color('#fcf5e6');
+    const colDrySand = new THREE.Color('#f6e8cf');
+    const colMidSand = new THREE.Color('#ebd3b0');
+    const colWetShore = new THREE.Color('#d6b892');
+    const colShoalSand = new THREE.Color('#88c0da');
+    const colShallowBed = new THREE.Color('#4596cc');
+    const colMidBed = new THREE.Color('#2874b5');
+    const colAbyssBed = new THREE.Color('#1b5d9e');
     const tmp = new THREE.Color();
-    const colWarmDuneTint = new THREE.Color('#e8c696');
-    const colCreamShellTint = new THREE.Color('#fff8ed');
+    const colWarmDuneTint = new THREE.Color('#e6c89c');
+    const colCreamShellTint = new THREE.Color('#fff9ef');
 
     for (let i = 0; i < pos.count; i++) {
       // 정사각형 격자를 동심 원판(반지름 216m)으로 정칙 매핑하여 사각형 수족관 모서리를 100% 제거!
@@ -1985,14 +1985,14 @@ class IslandOceanWorld {
     const waterBoundaryUniforms = this._waterBoundaryUniforms;
 
     const waterMat = new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#2598dc'),
-      emissive: new THREE.Color('#0c4775'),
-      emissiveIntensity: 0.18,
+      color: new THREE.Color('#3498d6'),
+      emissive: new THREE.Color('#14507d'),
+      emissiveIntensity: 0.16,
       specular: new THREE.Color('#ffffff'),
-      shininess: 128,
+      shininess: 118,
       map: this.waterTex,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.42,
       side: THREE.DoubleSide,
       depthWrite: false,
       dithering: true
@@ -2080,12 +2080,12 @@ class IslandOceanWorld {
     // 물 밖에서 앞바다 여울~산호초 대역은 맑게 비쳐 보이고, 중·원거리 바다는 깊은 푸른빛으로 이어진 뒤 수평선 끝에서 하늘과 매끄럽게 녹아드는 베일!
     const veilTex = window.Game.createBakedTexture(64, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0.00, 'rgba(30, 146, 222, 0.00)');
-      g.addColorStop(0.16, 'rgba(26, 136, 214, 0.09)');
-      g.addColorStop(0.38, 'rgba(22, 122, 206, 0.24)');
-      g.addColorStop(0.66, 'rgba(18, 110, 196, 0.46)');
-      g.addColorStop(0.86, 'rgba(50, 148, 218, 0.24)');
-      g.addColorStop(1.00, 'rgba(110, 190, 240, 0.00)');
+      g.addColorStop(0.00, 'rgba(52, 152, 216, 0.00)');
+      g.addColorStop(0.16, 'rgba(46, 144, 210, 0.08)');
+      g.addColorStop(0.38, 'rgba(40, 130, 202, 0.22)');
+      g.addColorStop(0.66, 'rgba(34, 118, 192, 0.42)');
+      g.addColorStop(0.86, 'rgba(68, 154, 216, 0.22)');
+      g.addColorStop(1.00, 'rgba(126, 196, 240, 0.00)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
@@ -7323,15 +7323,15 @@ class IslandOceanWorld {
         this.waterTex2.offset.y = this.time * 0.014 + Math.sin(this.time * 0.17) * 0.03;
       }
       if (this.waterMesh) {
-        this.waterMesh.material.opacity = isUnderwater ? 0.32 : 0.42;
+        this.waterMesh.material.opacity = isUnderwater ? 0.30 : 0.41;
         if (isPublic && this.activeMiracle === 'bluetears') {
-          this.waterMesh.material.color.set('#1de2d6');
+          this.waterMesh.material.color.set('#4edcd4');
         } else if (moodKey === 'sunset') {
-          this.waterMesh.material.color.set('#3689c6');
+          this.waterMesh.material.color.set('#4a8ec2');
         } else if (moodKey === 'moonlight') {
-          this.waterMesh.material.color.set('#1b609e');
+          this.waterMesh.material.color.set('#28689e');
         } else {
-          this.waterMesh.material.color.set('#1f90dc');
+          this.waterMesh.material.color.set('#3498d6');
         }
 
         // 16,641개 수면 정점 파동 연산을 ~45Hz 간격으로 스로틀링하여 찰랑이는 시각 품질은 그대로 유지하면서 프레임 속도를 대폭 향상!
@@ -11909,60 +11909,60 @@ class IslandOceanWorld {
     //    달의 위상 샹들리에, 남쪽 달빛 환영 아치문, 사방 수정 분수 정자, 초승달 삼중 천구의 성소!
     // -------------------------------------------------------------------
     const bcRealm = this._createRealmBase('blue_cave', {
-      centerColor: '#eefaff',
-      midColor: '#3a92ce',
-      rimColor: '#123a6d',
-      causticColor: 0xdaf6ff,
-      causticOpacity: 0.32,
+      centerColor: '#eef8fc',
+      midColor: '#4a96c9',
+      rimColor: '#1b4573',
+      causticColor: 0xdcf4fc,
+      causticOpacity: 0.28,
       skipRimRocks: true
     });
     const bcY = this._getRealmGroundHeight('blue_cave', 0, 0);
     const bcGroup = new THREE.Group();
     bcGroup.position.set(0, bcY, 0);
 
-    const marbleWhiteMat = this._makeSoftMat('#fafdff', {
-      emissive: new THREE.Color('#cce8ff'),
-      emissiveIntensity: 0.19,
-      roughness: 0.28
+    const marbleWhiteMat = this._makeSoftMat('#f8fcfe', {
+      emissive: new THREE.Color('#cce6fa'),
+      emissiveIntensity: 0.16,
+      roughness: 0.30
     });
-    const marblePearlMat = this._makeSoftMat('#e6f4fe', {
-      emissive: new THREE.Color('#90e0ef'),
-      emissiveIntensity: 0.17,
-      roughness: 0.32
+    const marblePearlMat = this._makeSoftMat('#e6f3fc', {
+      emissive: new THREE.Color('#9cdbed'),
+      emissiveIntensity: 0.15,
+      roughness: 0.34
     });
-    const mirrorPoolMat = this._makeSoftMat('#a8ebfa', {
-      emissive: new THREE.Color('#48cae4'),
-      emissiveIntensity: 0.30,
-      roughness: 0.12
+    const mirrorPoolMat = this._makeSoftMat('#aee6f5', {
+      emissive: new THREE.Color('#64c5de'),
+      emissiveIntensity: 0.25,
+      roughness: 0.15
     });
-    const templeGoldMat = this._makeSoftMat('#fef08a', {
-      emissive: new THREE.Color('#f59e0b'),
-      emissiveIntensity: 0.42,
-      roughness: 0.18
+    const templeGoldMat = this._makeSoftMat('#faeba2', {
+      emissive: new THREE.Color('#e6b65c'),
+      emissiveIntensity: 0.34,
+      roughness: 0.22
     });
-    const crystalCyanMat = this._makeSoftMat('#9bf6ff', {
-      emissive: new THREE.Color('#48cae4'),
-      emissiveIntensity: 0.46,
-      roughness: 0.14
-    });
-    const crystalSapphireMat = this._makeSoftMat('#a0e8ff', {
-      emissive: new THREE.Color('#00b4d8'),
+    const crystalCyanMat = this._makeSoftMat('#a8f0f7', {
+      emissive: new THREE.Color('#66c8e0'),
       emissiveIntensity: 0.38,
-      roughness: 0.16,
+      roughness: 0.16
+    });
+    const crystalSapphireMat = this._makeSoftMat('#a8e4fa', {
+      emissive: new THREE.Color('#4eb5d6'),
+      emissiveIntensity: 0.32,
+      roughness: 0.18,
       transparent: true,
       opacity: 0.85
     });
-    const moonLotusMat = this._makeSoftMat('#f0f9ff', {
-      emissive: new THREE.Color('#bae6fd'),
-      emissiveIntensity: 0.34,
-      roughness: 0.20
+    const moonLotusMat = this._makeSoftMat('#f0f8fc', {
+      emissive: new THREE.Color('#bfe3f7'),
+      emissiveIntensity: 0.28,
+      roughness: 0.22
     });
 
     // 1) 외곽 별빛 모자이크 광장 링 + 3단 백옥 대리석 단상 + 8송이 수정 수련 + 중앙 달빛 연꽃 물거울
-    const outerMosaicMat = this._makeSoftMat('#cfeafd', {
-      emissive: new THREE.Color('#48cae4'),
-      emissiveIntensity: 0.16,
-      roughness: 0.30,
+    const outerMosaicMat = this._makeSoftMat('#d2e9fa', {
+      emissive: new THREE.Color('#68c4dc'),
+      emissiveIntensity: 0.14,
+      roughness: 0.32,
       side: THREE.DoubleSide
     });
     const outerMosaicRing = new THREE.Mesh(new THREE.RingGeometry(14.55, 17.85, 64), outerMosaicMat);
@@ -12584,11 +12584,11 @@ class IslandOceanWorld {
     //    발광 등나무 꽃줄기, 20잎 자개·비취 수련 성소, 덩굴 이슬종 아치문, 다층 3D 감태 거목 숲!
     // -------------------------------------------------------------------
     const kfRealm = this._createRealmBase('kelp_forest', {
-      centerColor: '#c7f9cc',
-      midColor: '#40916c',
-      rimColor: '#1b4332',
-      causticColor: 0xd8f3dc,
-      causticOpacity: 0.28,
+      centerColor: '#d0f2d6',
+      midColor: '#4e9678',
+      rimColor: '#224d3d',
+      causticColor: 0xdcf2e0,
+      causticOpacity: 0.25,
       causticLift: 0.295,
       skipRimRocks: true
     });
@@ -12596,35 +12596,35 @@ class IslandOceanWorld {
     const kfGroup = new THREE.Group();
     kfGroup.position.set(0, kfY, 0);
 
-    const kfMossOuterMat = this._makeSoftMat('#40916c', {
-      emissive: new THREE.Color('#2d6a4f'),
+    const kfMossOuterMat = this._makeSoftMat('#4d9678', {
+      emissive: new THREE.Color('#356e57'),
       emissiveIntensity: 0.08,
-      roughness: 0.68
+      roughness: 0.70
     });
-    const kfMossInnerMat = this._makeSoftMat('#74c69d', {
-      emissive: new THREE.Color('#52b788'),
-      emissiveIntensity: 0.12,
-      roughness: 0.60
+    const kfMossInnerMat = this._makeSoftMat('#7ec4a2', {
+      emissive: new THREE.Color('#5cb38b'),
+      emissiveIntensity: 0.11,
+      roughness: 0.62
     });
-    const kfWoodAncientMat = this._makeSoftMat('#588157', {
-      emissive: new THREE.Color('#3a5a40'),
-      emissiveIntensity: 0.10,
-      roughness: 0.56
+    const kfWoodAncientMat = this._makeSoftMat('#638764', {
+      emissive: new THREE.Color('#426148'),
+      emissiveIntensity: 0.09,
+      roughness: 0.58
     });
-    const kfGlowGoldMat = this._makeSoftMat('#fef08a', {
-      emissive: new THREE.Color('#f59e0b'),
-      emissiveIntensity: 0.44,
-      roughness: 0.18
+    const kfGlowGoldMat = this._makeSoftMat('#faeca0', {
+      emissive: new THREE.Color('#e6b65c'),
+      emissiveIntensity: 0.36,
+      roughness: 0.22
     });
-    const kfGlowMintMat = this._makeSoftMat('#b7f4d8', {
-      emissive: new THREE.Color('#52b788'),
-      emissiveIntensity: 0.42,
-      roughness: 0.18
+    const kfGlowMintMat = this._makeSoftMat('#bfefd8', {
+      emissive: new THREE.Color('#66bd95'),
+      emissiveIntensity: 0.35,
+      roughness: 0.22
     });
-    const kfPearlPetalMat = this._makeSoftMat('#e9ffdb', {
-      emissive: new THREE.Color('#95d5b2'),
-      emissiveIntensity: 0.30,
-      roughness: 0.24
+    const kfPearlPetalMat = this._makeSoftMat('#eefae2', {
+      emissive: new THREE.Color('#9ed4b6'),
+      emissiveIntensity: 0.26,
+      roughness: 0.26
     });
 
     // 1) 2단 벨벳 에메랄드·비취 이끼 공터 & 입구에서 수련 성소로 이어지는 원형 강돌 징검다리
@@ -12720,15 +12720,15 @@ class IslandOceanWorld {
     }
 
     // 대지로 유려하게 뻗어 내린 6갈래 곡선 뿌리 & 뿌리 품에 피어난 파스텔 발광 숲버섯 군락
-    const mushAmberMat = this._makeSoftMat('#fde68a', {
-      emissive: new THREE.Color('#fbbf24'),
-      emissiveIntensity: 0.38,
-      roughness: 0.24
+    const mushAmberMat = this._makeSoftMat('#fae69b', {
+      emissive: new THREE.Color('#ebb854'),
+      emissiveIntensity: 0.32,
+      roughness: 0.26
     });
-    const mushMintMat = this._makeSoftMat('#a7f3d0', {
-      emissive: new THREE.Color('#34d399'),
-      emissiveIntensity: 0.36,
-      roughness: 0.24
+    const mushMintMat = this._makeSoftMat('#b0edd4', {
+      emissive: new THREE.Color('#5ec79d'),
+      emissiveIntensity: 0.30,
+      roughness: 0.26
     });
     for (let rt = 0; rt < 6; rt++) {
       const ra = (rt / 6) * Math.PI * 2 + 0.26;
@@ -12766,11 +12766,11 @@ class IslandOceanWorld {
     }
 
     // 하늘로 활짝 펼쳐진 6갈래 큰 가지 + 구름처럼 풍성한 다층 에메랄드·비취 수관(Canopy) + 12줄기 발광 바다등나무 꽃줄기!
-    const canopyPalette = ['#34d399', '#52b788', '#6ee7b7', '#95d5b2', '#bbf7d0'];
+    const canopyPalette = ['#5ec79d', '#62b890', '#7ddbb6', '#9cd4b5', '#c2f0d5'];
     const canopyMats = canopyPalette.map(hex => this._makeSoftMat(hex, {
       emissive: new THREE.Color(hex),
-      emissiveIntensity: 0.28,
-      roughness: 0.32,
+      emissiveIntensity: 0.24,
+      roughness: 0.34,
       transparent: true,
       opacity: 0.92
     }));
@@ -13038,10 +13038,10 @@ class IslandOceanWorld {
     lilyPadGoldRim.position.y = 0.045;
     kfSanctuaryLotus.add(lilyPadGoldRim);
 
-    const kfOuterPetalMat = this._makeSoftMat('#74e3b8', {
-      emissive: new THREE.Color('#38b000'),
-      emissiveIntensity: 0.24,
-      roughness: 0.30
+    const kfOuterPetalMat = this._makeSoftMat('#80dec0', {
+      emissive: new THREE.Color('#52b788'),
+      emissiveIntensity: 0.22,
+      roughness: 0.32
     });
     for (let lp = 0; lp < 12; lp++) {
       const lpa = (lp / 12) * Math.PI * 2;
@@ -13062,10 +13062,10 @@ class IslandOceanWorld {
 
     const kfCoreOrb = new THREE.Mesh(
       new THREE.SphereGeometry(0.42, 20, 16),
-      this._makeSoftMat('#fef9c3', {
-        emissive: new THREE.Color('#fde047'),
-        emissiveIntensity: 0.52,
-        roughness: 0.12
+      this._makeSoftMat('#fcf8cf', {
+        emissive: new THREE.Color('#f5d96c'),
+        emissiveIntensity: 0.44,
+        roughness: 0.16
       })
     );
     kfCoreOrb.position.y = 0.48;
@@ -13080,9 +13080,9 @@ class IslandOceanWorld {
     const kfRippleRings = [];
     for (let kr = 0; kr < 3; kr++) {
       const kRipMat = new THREE.MeshBasicMaterial({
-        color: kr % 2 === 0 ? 0xb7f4d8 : 0xfef08a,
+        color: kr % 2 === 0 ? 0xb7f4d8 : 0xfaeca0,
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.34,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -2,
@@ -13106,9 +13106,9 @@ class IslandOceanWorld {
       const sOrb = new THREE.Mesh(
         this._geos.coralTipBulb,
         new THREE.MeshBasicMaterial({
-          color: si % 2 === 0 ? 0xd8f3dc : 0xfef08a,
+          color: si % 2 === 0 ? 0xd8f3dc : 0xfaeca0,
           transparent: true,
-          opacity: 0.84
+          opacity: 0.80
         })
       );
       sOrb.scale.setScalar(1.28);
@@ -13129,37 +13129,37 @@ class IslandOceanWorld {
     // 4. 🌌 빛의 바다 (Sea of Light) — 「심해 성운 칼데라 & 생체발광 해파리 은하 대성소」 (수심 -29.5m)
     // -------------------------------------------------------------------
     const slRealm = this._createRealmBase('sea_of_light', {
-      centerColor: '#0b2144',
-      midColor: '#07152e',
-      rimColor: '#030918',
-      causticColor: 0x38bdf8,
-      causticOpacity: 0.20,
+      centerColor: '#132b52',
+      midColor: '#0d1e3d',
+      rimColor: '#071126',
+      causticColor: 0x6ec2f0,
+      causticOpacity: 0.18,
       skipRimRocks: true
     });
     const slY = this._getRealmGroundHeight('sea_of_light', 0, 0);
     const slGroup = new THREE.Group();
     slGroup.position.set(0, slY, 0);
 
-    const slObsidianMat = this._makeSoftMat('#0c1b33', {
+    const slObsidianMat = this._makeSoftMat('#13243f', {
       soften: 1.0,
       map: this._liveRockTex,
       roughness: 0.72
     });
-    const slSapphireStoneMat = this._makeSoftMat('#132d52', {
+    const slSapphireStoneMat = this._makeSoftMat('#1b3760', {
       soften: 1.0,
       map: this._liveRockTex,
       roughness: 0.62
     });
     const slRuneCyanMat = new THREE.MeshBasicMaterial({
-      color: 0x00f5d4,
+      color: 0x7ae8dc,
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.72,
       depthWrite: false
     });
     const slRuneVioletMat = new THREE.MeshBasicMaterial({
-      color: 0xc77dff,
+      color: 0xc9a3fc,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.68,
       depthWrite: false
     });
 
@@ -13199,9 +13199,9 @@ class IslandOceanWorld {
     const slRippleRings = [];
     for (let sr = 0; sr < 3; sr++) {
       const rMat = new THREE.MeshBasicMaterial({
-        color: sr % 2 === 0 ? 0x00f5d4 : 0x7209b7,
+        color: sr % 2 === 0 ? 0x7ae8dc : 0x9c7ae8,
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.32,
         depthWrite: false,
         blending: THREE.AdditiveBlending
       });
@@ -13213,29 +13213,29 @@ class IslandOceanWorld {
     }
 
     const bioColors = [
-      { base: '#0ea5e9', em: '#00f5d4', core: 0xd8ffff },
-      { base: '#2563eb', em: '#38bdf8', core: 0xe0f2fe },
-      { base: '#7e22ce', em: '#c77dff', core: 0xf3e8ff },
-      { base: '#be185d', em: '#ff4d8d', core: 0xffe4ef }
+      { base: '#49a8d6', em: '#7ae8dc', core: 0xe6fcf9 },
+      { base: '#4a7ec9', em: '#7cc2f5', core: 0xe6f4fc },
+      { base: '#7d5cc2', em: '#c9a3fc', core: 0xf4edfc },
+      { base: '#b55b88', em: '#f294b6', core: 0xfcebf2 }
     ];
     const bioMats = bioColors.map(bc => new THREE.MeshStandardMaterial({
       color: new THREE.Color(bc.base),
       emissive: new THREE.Color(bc.em),
-      emissiveIntensity: 0.42,
-      roughness: 0.24,
-      metalness: 0.08
+      emissiveIntensity: 0.36,
+      roughness: 0.28,
+      metalness: 0.06
     }));
     const bioVeilMats = bioColors.map(bc => new THREE.MeshStandardMaterial({
       color: new THREE.Color(bc.base),
       emissive: new THREE.Color(bc.em),
-      emissiveIntensity: 0.54,
-      roughness: 0.18,
-      metalness: 0.06,
+      emissiveIntensity: 0.46,
+      roughness: 0.22,
+      metalness: 0.05,
       transparent: true,
       opacity: 0.84,
       side: THREE.DoubleSide
     }));
-    const stemDarkMat = this._makeSoftMat('#132847', { soften: 1.0, roughness: 0.58 });
+    const stemDarkMat = this._makeSoftMat('#1a3152', { soften: 1.0, roughness: 0.58 });
 
     // 2) 다단 레이스 베일 생체발광 버섯산호 군락 24기 (주름 갓 + 상단 크라운 + 발광 아가미 링 + 밑동 자실체)
     const bioMushrooms = [];
@@ -13328,12 +13328,12 @@ class IslandOceanWorld {
       slGroup.add(cluster);
     }
 
-    // 4) 심해 성운 오로라 빛장막 커튼 4겹 (AdditiveBlending으로 신비로운 성운 광휘 연출)
-    const curtainMats = [0x00f5d4, 0x38bdf8, 0x9d4edd, 0xff4d8d].map((col, idx) => new THREE.MeshBasicMaterial({
+    // 4) 심해 성운 오로라 빛장막 커튼 4겹 (부드러운 파스텔 성운 광휘 연출)
+    const curtainMats = [0x7ae8dc, 0x7cc2f5, 0xb695f8, 0xf294b6].map((col, idx) => new THREE.MeshBasicMaterial({
       map: shaftTex,
       color: col,
       transparent: true,
-      opacity: idx < 2 ? 0.14 : 0.11,
+      opacity: idx < 2 ? 0.12 : 0.10,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending
@@ -13389,7 +13389,7 @@ class IslandOceanWorld {
 
     const slLotusCore = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.62, 2),
-      new THREE.MeshBasicMaterial({ color: 0xe0ffff, transparent: true, opacity: 0.94 })
+      new THREE.MeshBasicMaterial({ color: 0xe6fcf9, transparent: true, opacity: 0.92 })
     );
     slLotusCore.position.y = 4.35;
     slLotusGroup.add(slLotusCore);
@@ -13407,14 +13407,14 @@ class IslandOceanWorld {
     // 6) 입장 시야 정면 높이(y = 4.6 ~ 8.2m)에서 유려하게 교차 회전하는 삼중 오로라 성운 링
     const slAuroraRings = [];
     [
-      { r: 7.4, tube: 0.09, col: 0x00f5d4, tiltX: 0.28, tiltZ: -0.18, y: 4.8 },
-      { r: 10.8, tube: 0.11, col: 0x38bdf8, tiltX: -0.22, tiltZ: 0.24, y: 6.4 },
-      { r: 13.8, tube: 0.09, col: 0xc77dff, tiltX: 0.16, tiltZ: 0.19, y: 8.1 }
+      { r: 7.4, tube: 0.09, col: 0x7ae8dc, tiltX: 0.28, tiltZ: -0.18, y: 4.8 },
+      { r: 10.8, tube: 0.11, col: 0x7cc2f5, tiltX: -0.22, tiltZ: 0.24, y: 6.4 },
+      { r: 13.8, tube: 0.09, col: 0xc9a3fc, tiltX: 0.16, tiltZ: 0.19, y: 8.1 }
     ].forEach(rc => {
       const rMat = new THREE.MeshBasicMaterial({
         color: rc.col,
         transparent: true,
-        opacity: 0.46,
+        opacity: 0.40,
         depthWrite: false,
         blending: THREE.AdditiveBlending
       });
@@ -13427,17 +13427,17 @@ class IslandOceanWorld {
 
     slRealm.add(slGroup);
 
-    // 7) 480개 5색 버텍스 컬러 생체발광 은하 플랑크톤 (AdditiveBlending으로 별빛 선명도 극대화)
+    // 7) 480개 5색 버텍스 컬러 생체발광 은하 플랑크톤 (부드러운 파스텔 오로라 별빛)
     const slFireflyCount = 480;
     const slFireflyGeo = new THREE.BufferGeometry();
     const slFireflyPos = new Float32Array(slFireflyCount * 3);
     const slFireflyCol = new Float32Array(slFireflyCount * 3);
     const ffPalette = [
-      new THREE.Color('#00f5d4'),
-      new THREE.Color('#38bdf8'),
-      new THREE.Color('#c77dff'),
-      new THREE.Color('#ff758f'),
-      new THREE.Color('#fde047')
+      new THREE.Color('#80ede0'),
+      new THREE.Color('#84c8f7'),
+      new THREE.Color('#cca8fc'),
+      new THREE.Color('#f7a1bd'),
+      new THREE.Color('#fae896')
     ];
     for (let i = 0; i < slFireflyCount; i++) {
       const a = (i / slFireflyCount) * Math.PI * 2 * 9 + (i % 7) * 0.4;

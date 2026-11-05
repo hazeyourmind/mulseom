@@ -383,14 +383,14 @@ const CHARACTER_PRESETS = {
     { id: 'mermaid', label: '물결 롱레이어드' }
   ],
   hairColors: [
-    { id: 'brown', hex: '#7a5240', label: '밤톨 브라운' },
-    { id: 'black', hex: '#34323d', label: '흑당 블랙' },
-    { id: 'ash', hex: '#94a0ad', label: '애쉬 실버' },
-    { id: 'blonde', hex: '#fae09e', label: '밀크티 금발' },
-    { id: 'navy', hex: '#43619c', label: '깊은밤 네이비' },
-    { id: 'soda', hex: '#78dfeb', label: '소다 아쿠아' },
-    { id: 'coral', hex: '#ff9eb2', label: '산호 코랄핑크' },
-    { id: 'lavender', hex: '#c8aef5', label: '포도 라벤더' }
+    { id: 'brown', hex: '#7c5947', label: '밤톨 브라운' },
+    { id: 'black', hex: '#393844', label: '흑당 블랙' },
+    { id: 'ash', hex: '#9aa5b2', label: '애쉬 실버' },
+    { id: 'blonde', hex: '#f5dfaa', label: '밀크티 금발' },
+    { id: 'navy', hex: '#4b689c', label: '깊은밤 네이비' },
+    { id: 'soda', hex: '#88dce6', label: '소다 아쿠아' },
+    { id: 'coral', hex: '#f5a8ba', label: '산호 코랄핑크' },
+    { id: 'lavender', hex: '#cbb6f0', label: '포도 라벤더' }
   ],
   eyeStyles: [
     { id: 'jewel', label: '맑은 도토리눈' },
@@ -401,11 +401,11 @@ const CHARACTER_PRESETS = {
     { id: 'starry', label: '반짝 구슬눈' }
   ],
   skinColors: [
-    { id: 'milk', hex: '#fceee3', blush: '#ff8da1', label: '우유 아이보리' },
-    { id: 'peach', hex: '#fce4d2', blush: '#ff8296', label: '살구 복숭아' },
-    { id: 'rose', hex: '#fae8e5', blush: '#ff8aa6', label: '화사한 로즈' },
-    { id: 'warm', hex: '#f5d0ae', blush: '#f27982', label: '꿀 베이지' },
-    { id: 'tan', hex: '#dfa882', blush: '#e67378', label: '해변 태닝' }
+    { id: 'milk', hex: '#fbeef4', blush: '#f298aa', label: '우유 아이보리' },
+    { id: 'peach', hex: '#fbe6d6', blush: '#f08fa0', label: '살구 복숭아' },
+    { id: 'rose', hex: '#f9eae8', blush: '#f095ad', label: '화사한 로즈' },
+    { id: 'warm', hex: '#f2d2b3', blush: '#e5868e', label: '꿀 베이지' },
+    { id: 'tan', hex: '#dcac8a', blush: '#db7e83', label: '해변 태닝' }
   ],
   outfits: [
     { id: 'marine', label: '마린 줄무늬티' },
@@ -452,20 +452,20 @@ const CHARACTER_PRESETS = {
 const FULL_CROWN_HATS = ['cap', 'buckethat', 'strawhat', 'sailorhat', 'sharkhat'];
 const RING_FLOATIES = ['duck', 'orca', 'watermelon', 'starring', 'donut'];
 
-// 의상별 소매·하의·신발 일체형 코디 조화 테이블 (맑고 화사한 파스텔·마린 색감 & 의상 부조리 완전 해소!)
+// 의상별 소매·하의·신발 일체형 코디 조화 테이블 (물섬 전체 톤과 어우러지는 부드러운 소프트 파스텔·마린 색감)
 const OUTFIT_COORDI_SPEC = {
-  marine: { sleeve: 'short', sleeveHex: '#f3f7fc', cuffHex: '#5cb8f0', bottom: 'shorts', bottomHex: '#36689e', shoeHex: '#4b86c4' },
-  rashguard: { sleeve: 'long', sleeveHex: '#33598a', cuffHex: '#6ee0cf', bottom: 'shorts', bottomHex: '#264369', shoeHex: '#52cfc0' },
-  sharkhood: { sleeve: 'short', sleeveHex: '#7ac7f5', cuffHex: '#f3f7fc', bottom: 'shorts', bottomHex: '#5ab2eb', shoeHex: '#63b8f0' },
-  overalls: { sleeve: 'short', sleeveHex: '#f3f7fc', cuffHex: '#ffdc6b', bottom: 'shorts', bottomHex: '#fad052', shoeHex: '#f0b83a' },
-  diver: { sleeve: 'long', sleeveHex: '#375070', cuffHex: '#ffda75', bottom: 'wetsuit', bottomHex: '#375070', shoeHex: '#ffd66b' },
-  aloha: { sleeve: 'short', sleeveHex: '#6ed6eb', cuffHex: '#faf0c3', bottom: 'shorts', bottomHex: '#f2dec0', shoeHex: '#e6ac73' },
-  sailor: { sleeve: 'short', sleeveHex: '#f3f7fc', cuffHex: '#3b6cc4', bottom: 'shorts', bottomHex: '#3b6cc4', shoeHex: '#3b6cc4' },
-  melon: { sleeve: 'puff', sleeveHex: '#8ef0ba', cuffHex: '#f3f7fc', bottom: 'skirt', bottomHex: '#6ee0a3', shoeHex: '#6ee0a3' },
-  cherry: { sleeve: 'puff', sleeveHex: '#fce1eb', cuffHex: '#ff859d', bottom: 'skirt', bottomHex: '#ff859d', shoeHex: '#ff7592' },
-  jellysuit: { sleeve: 'puff', sleeveHex: '#e5c7ff', cuffHex: '#fce0f0', bottom: 'skirt', bottomHex: '#d2adff', shoeHex: '#cca3ff' },
-  pearlresort: { sleeve: 'short', sleeveHex: '#f2eefc', cuffHex: '#afa3f5', bottom: 'shorts', bottomHex: '#e3dbfc', shoeHex: '#a194f0' },
-  auroradress: { sleeve: 'puff', sleeveHex: '#a8f5e8', cuffHex: '#fce0f7', bottom: 'skirt', bottomHex: '#d5c4fc', shoeHex: '#bfa8f7' }
+  marine: { sleeve: 'short', sleeveHex: '#f4f7fb', cuffHex: '#6ebae8', bottom: 'shorts', bottomHex: '#436e9c', shoeHex: '#598ac0' },
+  rashguard: { sleeve: 'long', sleeveHex: '#3c5e8a', cuffHex: '#7ad8ca', bottom: 'shorts', bottomHex: '#2f4b6e', shoeHex: '#62c7ba' },
+  sharkhood: { sleeve: 'short', sleeveHex: '#87c7ed', cuffHex: '#f4f7fb', bottom: 'shorts', bottomHex: '#6cb5e3', shoeHex: '#74bae6' },
+  overalls: { sleeve: 'short', sleeveHex: '#f6f8fb', cuffHex: '#f5d97e', bottom: 'shorts', bottomHex: '#f0cf6e', shoeHex: '#e3ba56' },
+  diver: { sleeve: 'long', sleeveHex: '#3e5673', cuffHex: '#f5d884', bottom: 'wetsuit', bottomHex: '#3e5673', shoeHex: '#f0d27a' },
+  aloha: { sleeve: 'short', sleeveHex: '#7ed1e3', cuffHex: '#f7efca', bottom: 'shorts', bottomHex: '#efe0c6', shoeHex: '#deae7c' },
+  sailor: { sleeve: 'short', sleeveHex: '#f4f7fb', cuffHex: '#4a74bd', bottom: 'shorts', bottomHex: '#4a74bd', shoeHex: '#4a74bd' },
+  melon: { sleeve: 'puff', sleeveHex: '#9be6be', cuffHex: '#f4f7fb', bottom: 'skirt', bottomHex: '#7dd4a8', shoeHex: '#7dd4a8' },
+  cherry: { sleeve: 'puff', sleeveHex: '#fae4ec', cuffHex: '#f294a8', bottom: 'skirt', bottomHex: '#f294a8', shoeHex: '#eb869c' },
+  jellysuit: { sleeve: 'puff', sleeveHex: '#e6cdfc', cuffHex: '#fae3f0', bottom: 'skirt', bottomHex: '#d4b5f7', shoeHex: '#ceb0f5' },
+  pearlresort: { sleeve: 'short', sleeveHex: '#f3effa', cuffHex: '#b4aaf0', bottom: 'shorts', bottomHex: '#e5dff7', shoeHex: '#a79ce8' },
+  auroradress: { sleeve: 'puff', sleeveHex: '#b2ede2', cuffHex: '#fae3f5', bottom: 'skirt', bottomHex: '#d7c8f7', shoeHex: '#c4b0f2' }
 };
 
 const _sharedFaceTexCache = new Map();
@@ -481,9 +481,9 @@ const _sharedHeadgearTemplateCache = new Map();
 const _sharedFloatieTemplateCache = new Map();
 let _sharedCharGeos = null;
 
-function _getSharedSoftMat(colorHex, roughness = 0.74, emissiveIntensity = 0.04, side = null) {
+function _getSharedSoftMat(colorHex, roughness = 0.76, emissiveIntensity = 0.03, side = null) {
   const THREE = window.THREE;
-  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.74) : colorHex;
+  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.65) : colorHex;
   const sideFlag = side || THREE.FrontSide;
   const key = `${softHex}|${roughness}|${emissiveIntensity}|${sideFlag}`;
   let mat = _sharedSoftMatCache.get(key);
@@ -504,15 +504,15 @@ function _getSharedSoftMat(colorHex, roughness = 0.74, emissiveIntensity = 0.04,
 
 function _getSharedClayHairMat(colorHex) {
   const THREE = window.THREE;
-  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.88) : colorHex;
+  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.72) : colorHex;
   let mat = _sharedClayHairMatCache.get(softHex);
   if (!mat) {
     const col = new THREE.Color(softHex);
     mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: 0.05,
-      roughness: 0.84,
+      emissiveIntensity: 0.035,
+      roughness: 0.85,
       metalness: 0.0
     });
     _sharedClayHairMatCache.set(softHex, mat);

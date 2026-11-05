@@ -1,10 +1,10 @@
 window.Game = window.Game || {};
 
 // 관리자 테스트 모드 스위치:
-// - true  (현재 테스트 모드): 상단 '바다의 기적' 버튼을 클릭할 때마다 이벤트를 즉시 전환하며 테스트 가능!
-// - false (정식 배포 모드)  : 플레이어가 임의로 이벤트를 바꿀 수 없으며, 30분에 1번씩(매시 00분·30분) 다른 기적이 자동 발생!
+// - true  (테스트 모드)   : 상단 '바다의 기적' 버튼을 클릭할 때마다 이벤트를 즉시 전환하며 테스트 가능!
+// - false (정식 배포 모드): 플레이어가 임의로 이벤트를 바꿀 수 없으며, 30분에 1번씩(매시 00분·30분) 다른 기적이 자동 발생!
 if (typeof window.Game.ADMIN_TEST_MODE !== 'boolean') {
-  window.Game.ADMIN_TEST_MODE = true;
+  window.Game.ADMIN_TEST_MODE = false;
 }
 
 const MIRACLE_INTERVAL_SEC = 30 * 60; // 30분(1800초) 간격 순환
@@ -2274,6 +2274,7 @@ class OceanMetaverseApp {
     this.clearPendingHotSpringSeat();
     this._pendingSanctuaryRestProp = null;
     if (!this.isPlayerResting) return;
+    this._lastRestToggleMs = performance.now();
     const wasSanctuary = this.restingAtSanctuary;
     const prevSanctMode = this.sanctuaryRestMode;
     this.isPlayerResting = false;
@@ -2281,8 +2282,12 @@ class OceanMetaverseApp {
     this.sanctuaryRestMode = null;
     this.activeSanctuaryRestItem = null;
     this.currentHotSpringSeatIndex = -1;
+    this.targetWalkPoint = null;
+    this.playerVelX = 0;
+    this.playerVelZ = 0;
     this.player.setResting(false);
     this.player.setTowelLying(false);
+    this.closeDiverCardPopover();
     if (this.playerLabel && this.playerLabel.bubble) {
       this.playerLabel.bubbleTimer = 0;
       this.playerLabel.bubble.style.display = 'none';
@@ -2294,8 +2299,13 @@ class OceanMetaverseApp {
       this.playerPos.z += Math.cos(stepAngle) * stepDist;
       this.playerPos.y = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
     } else {
-      this.swimDepthOffset = Math.min(-1.0, this.playerPos.y + 0.55);
-      this.playerPos.y += 0.45;
+      this.playerPos.x += Math.sin(this.playerRotY) * 0.48;
+      this.playerPos.z += Math.cos(this.playerRotY) * 0.48;
+      const gY = this.world ? this.world.getGroundHeight(this.playerPos.x, this.playerPos.z) : -12.0;
+      const liftedY = Math.max(gY + 0.85, Math.min(-1.05, this.playerPos.y + 0.62));
+      this.swimDepthOffset = liftedY;
+      this.playerPos.y = liftedY;
+      this._manualDepthHoldUntil = performance.now() * 0.001 + 1.5;
     }
     this.player.group.position.copy(this.playerPos);
     this._updateHotSpringContextBtn();
@@ -2325,9 +2335,29 @@ class OceanMetaverseApp {
     const sanctDockRestBtn = document.getElementById('sanctuary-rest-btn');
     if (!btn || !this.world || !this.playerPos) return;
 
+    const applyBtnState = (el, hidden, text = null, standing = false, contextTarget = null) => {
+      if (!el) return;
+      if (hidden) {
+        if (!el.classList.contains('hidden')) el.classList.add('hidden');
+        return;
+      }
+      if (contextTarget !== null && el.dataset.contextTarget !== contextTarget) {
+        el.dataset.contextTarget = contextTarget;
+      }
+      if (text !== null && el.textContent !== text) {
+        el.textContent = text;
+      }
+      if (el.classList.contains('standing') !== standing) {
+        el.classList.toggle('standing', standing);
+      }
+      if (el.classList.contains('hidden')) {
+        el.classList.remove('hidden');
+      }
+    };
+
     if (this._sanctDragState && this._sanctDragState.isDragging) {
-      btn.classList.add('hidden');
-      if (sanctDockRestBtn) sanctDockRestBtn.classList.add('hidden');
+      applyBtnState(btn, true);
+      applyBtnState(sanctDockRestBtn, true);
       return;
     }
 
@@ -2336,49 +2366,41 @@ class OceanMetaverseApp {
         this.closeCreatureObservePanel();
       }
       if (this.restingAtSanctuary) {
-        btn.dataset.contextTarget = 'sanctuary';
-        btn.textContent = '🙌 일어나기';
+        applyBtnState(btn, false, '🙌 일어나기', true, 'sanctuary');
         if (sanctDockRestBtn && this.activeSpace === 'my_sanctuary' && !this.isSanctuaryDecorating) {
-          sanctDockRestBtn.textContent = '🙌 일어나기';
-          sanctDockRestBtn.classList.add('standing');
-          sanctDockRestBtn.classList.remove('hidden');
-        } else if (sanctDockRestBtn) {
-          sanctDockRestBtn.classList.add('hidden');
+          applyBtnState(sanctDockRestBtn, false, '🙌 일어나기', true);
+        } else {
+          applyBtnState(sanctDockRestBtn, true);
         }
       } else {
-        btn.dataset.contextTarget = 'hotspring';
-        btn.textContent = '🙌 자리에서 일어나기';
-        if (sanctDockRestBtn) sanctDockRestBtn.classList.add('hidden');
+        applyBtnState(btn, false, '🙌 자리에서 일어나기', true, 'hotspring');
+        applyBtnState(sanctDockRestBtn, true);
       }
-      btn.classList.add('standing');
-      btn.classList.remove('hidden');
       return;
     }
 
     if (this.activeSpace === 'public') {
-      if (sanctDockRestBtn) sanctDockRestBtn.classList.add('hidden');
+      applyBtnState(sanctDockRestBtn, true);
       if (this.observingCreature) {
-        btn.classList.add('hidden');
+        applyBtnState(btn, true);
         return;
       }
       const hs = this.world.hotSpring;
       if (hs) {
         const dist = Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z);
         if (dist <= (hs.proximityRadius || 15.2)) {
-          btn.dataset.contextTarget = 'hotspring';
-          btn.textContent = hs.rainbowActive
+          const sitLabel = hs.rainbowActive
             ? '✨ 오로라 해저 노천 온천 앉기'
             : '♨️ 해저 노천 온천 앉아 쉬기';
-          btn.classList.remove('standing');
-          btn.classList.remove('hidden');
+          applyBtnState(btn, false, sitLabel, false, 'hotspring');
           return;
         }
       }
     } else if (this.activeSpace === 'my_sanctuary') {
       if (this.isSanctuaryDecorating) {
         this._nearSanctuaryRestTarget = null;
-        btn.classList.add('hidden');
-        if (sanctDockRestBtn) sanctDockRestBtn.classList.add('hidden');
+        applyBtnState(btn, true);
+        applyBtnState(sanctDockRestBtn, true);
         return;
       }
       const nearProp = typeof this.world.findNearestSanctuaryRestProp === 'function'
@@ -2387,25 +2409,20 @@ class OceanMetaverseApp {
       this._nearSanctuaryRestTarget = nearProp;
       if (nearProp) {
         const actionLabel = nearProp.buttonLabel || (nearProp.mode === 'lie' ? '🧺 눕기' : '🪑 앉기');
-        btn.dataset.contextTarget = 'sanctuary';
-        btn.dataset.restMode = nearProp.mode || 'sit';
-        btn.dataset.seatKindId = nearProp.seatKindId || '';
-        btn.textContent = actionLabel;
-        btn.classList.remove('standing');
-        btn.classList.remove('hidden');
-        if (sanctDockRestBtn) {
-          sanctDockRestBtn.textContent = actionLabel;
-          sanctDockRestBtn.classList.remove('standing');
-          sanctDockRestBtn.classList.remove('hidden');
-        }
+        const nextMode = nearProp.mode || 'sit';
+        const nextKind = nearProp.seatKindId || '';
+        if (btn.dataset.restMode !== nextMode) btn.dataset.restMode = nextMode;
+        if (btn.dataset.seatKindId !== nextKind) btn.dataset.seatKindId = nextKind;
+        applyBtnState(btn, false, actionLabel, false, 'sanctuary');
+        applyBtnState(sanctDockRestBtn, false, actionLabel, false);
         return;
       }
-      if (sanctDockRestBtn) sanctDockRestBtn.classList.add('hidden');
-    } else if (sanctDockRestBtn) {
-      sanctDockRestBtn.classList.add('hidden');
+      applyBtnState(sanctDockRestBtn, true);
+    } else {
+      applyBtnState(sanctDockRestBtn, true);
     }
 
-    btn.classList.add('hidden');
+    applyBtnState(btn, true);
   }
 
   sitAtSanctuarySeat(explicitTarget = null) {
@@ -2434,6 +2451,7 @@ class OceanMetaverseApp {
     if (!target) return;
 
     this.closeSanctuaryPropPopover();
+    this._lastRestToggleMs = performance.now();
     const restMode = target.mode || ((target.seatKindId === 'linen_towel' || target.seatKindId === 'hammock') ? 'lie' : 'sit');
     this.isPlayerResting = true;
     this.restingAtSanctuary = true;
@@ -2554,6 +2572,7 @@ class OceanMetaverseApp {
     this.player.group.rotation.y = this.playerRotY;
 
     this._setWaterState('underwater');
+    this._lastRestToggleMs = performance.now();
     this.isPlayerResting = true;
     this.restingAtSanctuary = false;
     this.currentHotSpringSeatIndex = chosenSeat.index;
@@ -4196,14 +4215,24 @@ class OceanMetaverseApp {
     this._refreshSanctuaryButtonLabel();
 
     if (sanctRestBtn) {
-      sanctRestBtn.addEventListener('click', e => {
-        e.stopPropagation();
+      const handleSanctDockRest = e => {
+        if (e) e.stopPropagation();
+        const nowMs = performance.now();
+        if (this._lastRestToggleMs && nowMs - this._lastRestToggleMs < 340) return;
+        this._lastRestToggleMs = nowMs;
         if (this.isPlayerResting) {
           this._standUpFromHotSpring(true);
         } else {
           this.sitAtSanctuarySeat(this._nearSanctuaryRestTarget);
         }
+      };
+      sanctRestBtn.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        if (e.button === undefined || e.button === 0) {
+          handleSanctDockRest(e);
+        }
       });
+      sanctRestBtn.addEventListener('click', handleSanctDockRest);
     }
 
     if (sanctDecorateToggleBtn) {
@@ -4627,8 +4656,13 @@ class OceanMetaverseApp {
 
     const topBtn = document.getElementById('hotspring-btn');
     const topLabel = document.getElementById('hotspring-top-label');
-    if (topBtn) topBtn.classList.toggle('rainbow-on', rainbowOn);
-    if (topLabel) topLabel.textContent = rainbowOn ? '오로라 해저 온천' : '해저 노천 온천';
+    if (topBtn && topBtn.classList.contains('rainbow-on') !== rainbowOn) {
+      topBtn.classList.toggle('rainbow-on', rainbowOn);
+    }
+    const nextTopLabel = rainbowOn ? '오로라 해저 온천' : '해저 노천 온천';
+    if (topLabel && topLabel.textContent !== nextTopLabel) {
+      topLabel.textContent = nextTopLabel;
+    }
 
     if (rainbowOn && !prevRainbow && !this.hotSpringRainbowNotified && !this.isWardrobeOpen) {
       this.hotSpringRainbowNotified = true;
@@ -5819,7 +5853,6 @@ class OceanMetaverseApp {
       if (
         !this.isWardrobeOpen &&
         this.isPlayerResting &&
-        this.restingAtSanctuary &&
         (e.code === 'Space' || e.code === 'Escape' || e.code === 'KeyR')
       ) {
         e.preventDefault();
@@ -6571,19 +6604,30 @@ class OceanMetaverseApp {
       }
     });
 
-    document.getElementById('hotspring-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      if (this.activeSpace === 'public' && this.isPlayerResting && !this.restingAtSanctuary) {
-        this._standUpFromHotSpring(true);
-      } else {
-        this.sitAtHotSpringShelter();
-      }
-    });
+    const hsHubBtn = document.getElementById('hotspring-btn');
+    if (hsHubBtn) {
+      hsHubBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const nowMs = performance.now();
+        if (this._lastRestToggleMs && nowMs - this._lastRestToggleMs < 340) return;
+        this._lastRestToggleMs = nowMs;
+        if (this.activeSpace === 'public' && this.isPlayerResting && !this.restingAtSanctuary) {
+          const spotsModalEl = document.getElementById('spots-modal');
+          if (spotsModalEl) spotsModalEl.classList.add('hidden');
+          this._standUpFromHotSpring(true);
+        } else {
+          this.sitAtHotSpringShelter();
+        }
+      });
+    }
 
     const hsContextBtn = document.getElementById('hotspring-action-btn');
     if (hsContextBtn) {
-      hsContextBtn.addEventListener('click', e => {
-        e.stopPropagation();
+      const triggerHotSpringContextBtn = e => {
+        if (e) e.stopPropagation();
+        const nowMs = performance.now();
+        if (this._lastRestToggleMs && nowMs - this._lastRestToggleMs < 340) return;
+        this._lastRestToggleMs = nowMs;
         if (this.isPlayerResting) {
           this._standUpFromHotSpring(true);
         } else if (hsContextBtn.dataset.contextTarget === 'sanctuary') {
@@ -6591,7 +6635,14 @@ class OceanMetaverseApp {
         } else {
           this.sitAtHotSpringShelter();
         }
+      };
+      hsContextBtn.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        if (e.button === undefined || e.button === 0) {
+          triggerHotSpringContextBtn(e);
+        }
       });
+      hsContextBtn.addEventListener('click', triggerHotSpringContextBtn);
     }
 
     // 섬 해변 전용 2대 행동 도구 바(조개장식 5종 놓기·줍기·종류 바꾸기 & 타올 깔고 누워 쉬기)
@@ -9160,7 +9211,7 @@ class OceanMetaverseApp {
 
     // 해저 온천 방석 또는 내 해변 아지트 가구(의자 앉기 / 해변타올·해먹 눕기)에서 휴식 중일 때
     if (this.isPlayerResting) {
-      if (this.restingAtSanctuary && Math.hypot(moveX, moveZ) > 0.14) {
+      if (Math.hypot(moveX, moveZ) > 0.14) {
         this._standUpFromHotSpring(true);
       } else {
         this.sound.setMovingActivity(false);
@@ -9619,6 +9670,22 @@ class OceanMetaverseApp {
       verticalPitch,
       swimStyle: SWIM_STYLES[this.swimStyleIndex].id
     });
+
+    // 해변·아지트 모래사장 위를 걸을 때 발걸음 박자에 맞춰 작고 보드라운 '사각사각' 모래 발자국 소리 재생
+    if (!inWater && this.waterState === 'land' && !isPenguinClimbArc && curSpeed > 0.28 && this.player && typeof this.player.walkCycle === 'number') {
+      const stepPhase = Math.floor(this.player.walkCycle / Math.PI);
+      if (this._lastSandFootstepPhase === undefined) {
+        this._lastSandFootstepPhase = stepPhase;
+      } else if (stepPhase !== this._lastSandFootstepPhase) {
+        this._lastSandFootstepPhase = stepPhase;
+        if (this.sound && typeof this.sound.playSandFootstep === 'function') {
+          const isDampShore = groundY < 0.14 && !this._onFloatingIceberg;
+          this.sound.playSandFootstep(stepPhase % 2 === 0, speedRatio, isDampShore);
+        }
+      }
+    } else if (this.player && typeof this.player.walkCycle === 'number') {
+      this._lastSandFootstepPhase = Math.floor(this.player.walkCycle / Math.PI);
+    }
 
     if (this.activeSpace !== 'my_sanctuary') {
       const pickedNearTreasure = this.world.checkTreasureProximity(this.playerPos);
