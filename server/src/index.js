@@ -45,7 +45,8 @@ const CFG_KEYS = [
   'skin',
   'outfit',
   'headgear',
-  'floatie'
+  'floatie',
+  'buddySpeciesId'
 ];
 
 function clampNum(v, min, max, fallback = 0) {
@@ -68,8 +69,8 @@ function sanitizeCfg(raw) {
   if (!raw || typeof raw !== 'object') return out;
   for (const k of CFG_KEYS) {
     if (typeof raw[k] === 'string') {
-      const v = raw[k].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
-      if (v) out[k] = v;
+      const v = raw[k].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+      if (v || k === 'buddySpeciesId') out[k] = v;
     }
   }
   return out;

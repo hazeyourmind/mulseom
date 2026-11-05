@@ -1873,6 +1873,7 @@ class OceanMetaverseApp {
       this.remotePeers.forEach(peer => {
         const showPeer = next !== 'my_sanctuary' && peer.spaceId === next;
         if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
         if (peer.label) peer.label.hiddenSpace = !showPeer;
       });
     }
@@ -2171,8 +2172,19 @@ class OceanMetaverseApp {
   _syncActiveBuddyChipUI() {
     const chip = document.getElementById('active-buddy-chip');
     const nameEl = document.getElementById('active-buddy-name');
-    if (!chip || !nameEl || !this.creaturesMgr) return;
+    if (!this.creaturesMgr) return;
     const buddy = this.creaturesMgr.buddyCreature;
+    const curBuddyId = (buddy && buddy.speciesId) || '';
+    if (this.player && this.player.config) {
+      this.player.config.buddySpeciesId = curBuddyId;
+    }
+    if (this._lastSyncedBuddySpeciesId !== undefined && this._lastSyncedBuddySpeciesId !== curBuddyId) {
+      this._lastSyncedBuddySpeciesId = curBuddyId;
+      this._syncMyOnlineProfile();
+    } else if (this._lastSyncedBuddySpeciesId === undefined) {
+      this._lastSyncedBuddySpeciesId = curBuddyId;
+    }
+    if (!chip || !nameEl) return;
     if (!buddy || !buddy.spec || this.activeSpace !== 'public') {
       chip.classList.add('hidden');
       return;
@@ -7664,17 +7676,22 @@ class OceanMetaverseApp {
     if (!npc || !npc.cfg) return '물멍섬 체류 중';
     if (npc.isRemotePlayer) {
       const live = '● 실시간 다이버';
-      if (npc.spaceId === 'my_sanctuary') return `${live} · 개인 해변 아지트에서 쉬는 중`;
+      const buddyId = npc.cfg.buddySpeciesId || '';
+      const buddySpec = buddyId
+        ? (window.Game.FISH_CATALOG || []).find(f => f && f.id === buddyId)
+        : null;
+      const buddySuffix = buddySpec ? ` · 단짝 ${buddySpec.icon} ${buddySpec.name} 동행` : '';
+      if (npc.spaceId === 'my_sanctuary') return `${live} · 개인 해변 아지트에서 쉬는 중${buddySuffix}`;
       if (npc.spaceId && npc.spaceId !== 'public') {
         const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
-        return `${live} · ${sp ? sp.title : '비밀 명소'} 유영 중`;
+        return `${live} · ${sp ? sp.title : '비밀 명소'} 유영 중${buddySuffix}`;
       }
       const st = npc.animState || {};
-      if (st.rs) return `${live} · 해저 노천 온천 스파 휴식 중`;
-      if (st.tw) return `${live} · 모래섬 해변 타올에 누워 쉬는 중`;
-      if (st.sf) return `${live} · 해변 앞바다 수면 유영 중`;
-      if (st.uw) return `${live} · 공개 바닷속 잠수 유영 중`;
-      return `${live} · 모래섬 해변 산책 중`;
+      if (st.rs) return `${live} · 해저 노천 온천 스파 휴식 중${buddySuffix}`;
+      if (st.tw) return `${live} · 모래섬 해변 타올에 누워 쉬는 중${buddySuffix}`;
+      if (st.sf) return `${live} · 해변 앞바다 수면 유영 중${buddySuffix}`;
+      if (st.uw) return `${live} · 공개 바닷속 잠수 유영 중${buddySuffix}`;
+      return `${live} · 모래섬 해변 산책 중${buddySuffix}`;
     }
     if (npc.cfg.statusLabel) return `● ${npc.cfg.statusLabel}`;
     if (npc.spaceId && npc.spaceId !== 'public') {
@@ -11127,7 +11144,7 @@ class OceanMetaverseApp {
         if (peer.char && typeof peer.char.applyConfig === 'function') {
           peer.char.applyConfig(peer.cfg);
         }
-        this._setCharacterLabelName(peer.label, nextName);
+        this._syncRemotePeerBuddy(peer);
         if (this.selectedDiverNpc === peer) {
           this.openDiverCardPopover(peer);
         }
@@ -11143,6 +11160,7 @@ class OceanMetaverseApp {
         }
         const showPeer = this.activeSpace !== 'my_sanctuary' && peer.spaceId === this.activeSpace;
         if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
         if (peer.label) peer.label.hiddenSpace = !showPeer;
         if (this.selectedDiverNpc === peer && !showPeer) {
           this.closeDiverCardPopover();
@@ -11247,10 +11265,14 @@ class OceanMetaverseApp {
       }
     });
 
+    const myBuddyId = (this.creaturesMgr && this.creaturesMgr.buddyCreature && this.creaturesMgr.buddyCreature.speciesId) || '';
+    if (this.player && this.player.config) {
+      this.player.config.buddySpeciesId = myBuddyId;
+    }
     this.online.connect({
       active: !this.isFirstStart,
       name: this.player ? this.player.config.name : '윤슬다이버',
-      cfg: this.player ? this.player.config : {},
+      cfg: this.player ? this.player.config : { buddySpeciesId: myBuddyId },
       space: this.activeSpace || 'public',
       pose: this._buildMyNetPose()
     });
@@ -11333,6 +11355,8 @@ class OceanMetaverseApp {
 
   _syncMyOnlineProfile() {
     if (!this.online || !this.player) return;
+    const myBuddyId = (this.creaturesMgr && this.creaturesMgr.buddyCreature && this.creaturesMgr.buddyCreature.speciesId) || '';
+    this.player.config.buddySpeciesId = myBuddyId;
     this.online.updateProfile({
       active: !this.isFirstStart,
       name: this.player.config.name,
@@ -11340,6 +11364,36 @@ class OceanMetaverseApp {
       space: this.activeSpace || 'public',
       pose: this._buildMyNetPose()
     });
+  }
+
+  _syncRemotePeerBuddy(peer) {
+    if (!peer) return;
+    const buddyId = (peer.cfg && typeof peer.cfg.buddySpeciesId === 'string')
+      ? peer.cfg.buddySpeciesId
+      : '';
+    const buddySpec = buddyId
+      ? (window.Game.FISH_CATALOG || []).find(f => f && f.id === buddyId && !f.isStaticCoral)
+      : null;
+    const baseName = (peer.cfg && peer.cfg.name) || '윤슬다이버';
+    const labelText = buddySpec ? `${baseName} ${buddySpec.icon}` : baseName;
+    this._setCharacterLabelName(peer.label, labelText);
+
+    const prevBuddyId = (peer.buddyObj && peer.buddyObj.speciesId) || '';
+    if (prevBuddyId === (buddySpec ? buddySpec.id : '')) {
+      return;
+    }
+    if (peer.buddyObj && this.creaturesMgr && typeof this.creaturesMgr.disposeRemotePeerBuddy === 'function') {
+      this.creaturesMgr.disposeRemotePeerBuddy(peer.buddyObj);
+      peer.buddyObj = null;
+    }
+    if (buddySpec && this.creaturesMgr && typeof this.creaturesMgr.createRemotePeerBuddy === 'function') {
+      const peerPos = (peer.char && peer.char.group) ? peer.char.group.position : peer.targetPos;
+      peer.buddyObj = this.creaturesMgr.createRemotePeerBuddy(buddySpec.id, peerPos);
+      if (peer.buddyObj && peer.buddyObj.root) {
+        const showPeer = this.activeSpace !== 'my_sanctuary' && peer.spaceId === this.activeSpace;
+        peer.buddyObj.root.visible = showPeer;
+      }
+    }
   }
 
   _tickOnlinePose(dt) {
@@ -11376,10 +11430,11 @@ class OceanMetaverseApp {
       if (existing.char && typeof existing.char.applyConfig === 'function') {
         existing.char.applyConfig(existing.cfg);
       }
-      this._setCharacterLabelName(existing.label, nextName);
+      this._syncRemotePeerBuddy(existing);
       if (peerData.pose) this._applyRemotePeerPose(existing, peerData.pose, true);
       const showPeer = this.activeSpace !== 'my_sanctuary' && existing.spaceId === this.activeSpace;
       if (existing.char && existing.char.group) existing.char.group.visible = showPeer;
+      if (existing.buddyObj && existing.buddyObj.root) existing.buddyObj.root.visible = showPeer;
       if (existing.label) existing.label.hiddenSpace = !showPeer;
       return;
     }
@@ -11393,7 +11448,8 @@ class OceanMetaverseApp {
         skin: 'milk',
         outfit: 'marine',
         headgear: 'none',
-        floatie: 'duck'
+        floatie: 'duck',
+        buddySpeciesId: ''
       },
       peerData.cfg || {}
     );
@@ -11424,6 +11480,7 @@ class OceanMetaverseApp {
       char,
       label,
       hitMesh: hit,
+      buddyObj: null,
       targetPos: new THREE.Vector3(Number(p.x) || 0, Number(p.y) || 0.3, Number(p.z) || 12),
       targetRotY: Number(p.r) || 0,
       animState: {
@@ -11438,6 +11495,7 @@ class OceanMetaverseApp {
       }
     };
     hit.userData.npc = peerObj;
+    this._syncRemotePeerBuddy(peerObj);
     this.remotePeers.set(peerData.id, peerObj);
   }
 
@@ -11476,6 +11534,10 @@ class OceanMetaverseApp {
     if (!peer) return;
     if (this.selectedDiverNpc === peer) {
       this.closeDiverCardPopover();
+    }
+    if (peer.buddyObj && this.creaturesMgr && typeof this.creaturesMgr.disposeRemotePeerBuddy === 'function') {
+      this.creaturesMgr.disposeRemotePeerBuddy(peer.buddyObj);
+      peer.buddyObj = null;
     }
     if (peer.towelGroup && this.world && typeof this.world.disposeRemoteBeachTowel === 'function') {
       this.world.disposeRemoteBeachTowel(peer.towelGroup);
@@ -11548,6 +11610,9 @@ class OceanMetaverseApp {
       const showPeer = !inSanctuary && peer.spaceId === this.activeSpace;
       if (!showPeer) {
         if (peer.char.group.visible) peer.char.group.visible = false;
+        if (peer.buddyObj && peer.buddyObj.root && peer.buddyObj.root.visible) {
+          peer.buddyObj.root.visible = false;
+        }
         if (peer.towelGroup) peer.towelGroup.visible = false;
         if (peer.label) peer.label.hiddenSpace = true;
         return;
@@ -11589,6 +11654,18 @@ class OceanMetaverseApp {
       const lodTier = distSq > 46 * 46 ? 2 : distSq > 20 * 20 ? 1 : 0;
       if (typeof peer.char.setCrowdLOD === 'function') {
         peer.char.setCrowdLOD(lodTier, lodTier === 0);
+      }
+
+      if (peer.buddyObj && this.creaturesMgr && typeof this.creaturesMgr.updateRemotePeerBuddy === 'function') {
+        this.creaturesMgr.updateRemotePeerBuddy(
+          peer.buddyObj,
+          pos,
+          grp.rotation.y,
+          st,
+          dt,
+          performance.now() * 0.001,
+          distSq < 68 * 68
+        );
       }
 
       if (Boolean(st.tw) && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {

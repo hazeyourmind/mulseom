@@ -357,7 +357,10 @@
       skin: src.skin || 'milk',
       outfit: src.outfit || 'marine',
       headgear: src.headgear || 'none',
-      floatie: src.floatie || 'duck'
+      floatie: src.floatie || 'duck',
+      buddySpeciesId: typeof src.buddySpeciesId === 'string'
+        ? src.buddySpeciesId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
+        : ''
     };
   }
 
