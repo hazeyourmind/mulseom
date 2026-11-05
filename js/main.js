@@ -4667,35 +4667,49 @@ class OceanMetaverseApp {
     const bannerIcon = document.getElementById('miracle-banner-icon');
     const bannerTitle = document.getElementById('miracle-banner-title');
     const bannerSub = document.getElementById('miracle-banner-sub');
-    if (!btn || !iconEl || !labelEl) return;
 
     const isAdmin = Boolean(window.Game.ADMIN_TEST_MODE);
-    btn.title = isAdmin
-      ? '관리자 테스트 모드: 클릭하여 바다의 기적 3종 즉시 전환 (배포 시 ADMIN_TEST_MODE = false)'
-      : '매 30분(정각·30분)마다 다른 바다의 기적이 찾아옵니다';
+    if (btn) {
+      if (isAdmin) {
+        btn.classList.remove('hidden');
+        btn.hidden = false;
+        btn.title = '관리자 테스트 모드: 클릭하여 바다의 기적 3종 즉시 전환 (배포 시 ADMIN_TEST_MODE = false)';
+      } else {
+        btn.classList.add('hidden');
+        btn.hidden = true;
+      }
+    }
 
     if (this.miracleRemainTimer > 0 && MIRACLE_EVENTS[this.activeMiracleIndex]) {
       const ev = MIRACLE_EVENTS[this.activeMiracleIndex];
       const sec = Math.max(0, Math.ceil(this.miracleRemainTimer));
-      btn.classList.add('active-miracle');
-      iconEl.textContent = ev.icon;
-      labelEl.textContent = `${ev.shortLabel} ${sec}초${isAdmin ? '·관리자' : ''}`;
+      if (isAdmin && btn && iconEl && labelEl) {
+        btn.classList.add('active-miracle');
+        iconEl.textContent = ev.icon;
+        labelEl.textContent = `${ev.shortLabel} ${sec}초·관리자`;
+      }
 
       if (bannerEl && !this.isWardrobeOpen && !this.isChillMode) {
         bannerEl.classList.remove('hidden');
         if (bannerIcon) bannerIcon.textContent = ev.icon;
-        if (bannerTitle) bannerTitle.textContent = `✨ 바다의 기적 진행 중 · ${ev.title} (${sec}초)`;
+        if (bannerTitle) {
+          bannerTitle.textContent = isAdmin
+            ? `✨ 바다의 기적 진행 중 · ${ev.title} (${sec}초)`
+            : `✨ 바다의 기적 · ${ev.title}`;
+        }
         if (bannerSub) bannerSub.textContent = ev.desc;
       } else if (bannerEl) {
         bannerEl.classList.add('hidden');
       }
     } else {
-      btn.classList.remove('active-miracle');
-      iconEl.textContent = '✧';
-      const total = Math.max(0, Math.ceil(this.miracleNextTimer));
-      const mm = String(Math.floor(total / 60)).padStart(2, '0');
-      const ss = String(total % 60).padStart(2, '0');
-      labelEl.textContent = isAdmin ? `기적 ${mm}:${ss} · 테스트` : `기적 ${mm}:${ss}`;
+      if (isAdmin && btn && iconEl && labelEl) {
+        btn.classList.remove('active-miracle');
+        iconEl.textContent = '✧';
+        const total = Math.max(0, Math.ceil(this.miracleNextTimer));
+        const mm = String(Math.floor(total / 60)).padStart(2, '0');
+        const ss = String(total % 60).padStart(2, '0');
+        labelEl.textContent = `기적 ${mm}:${ss} · 테스트`;
+      }
       if (bannerEl) bannerEl.classList.add('hidden');
     }
   }
@@ -7366,8 +7380,27 @@ class OceanMetaverseApp {
 
     if (!modal) return;
 
+    let hasAdminQuery = false;
+    try {
+      hasAdminQuery = new URLSearchParams(window.location.search || '').get('admin') === '1';
+    } catch (e) {
+      hasAdminQuery = false;
+    }
+    const showAdminEntry = Boolean((window.Game && window.Game.ENV === 'development') || hasAdminQuery);
+
     if (openBtn) {
+      if (showAdminEntry) {
+        openBtn.classList.remove('hidden');
+        openBtn.hidden = false;
+        openBtn.style.display = '';
+      } else {
+        openBtn.classList.add('hidden');
+        openBtn.hidden = true;
+        openBtn.style.display = 'none';
+      }
+
       openBtn.addEventListener('click', () => {
+        if (!showAdminEntry) return;
         const accModal = document.getElementById('account-modal');
         if (accModal) accModal.classList.add('hidden');
         modal.classList.remove('hidden');
