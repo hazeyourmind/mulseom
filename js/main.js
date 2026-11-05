@@ -3486,6 +3486,7 @@ class OceanMetaverseApp {
     const accountOpenFriendsBtn = document.getElementById('account-open-friends-btn');
     const accountTabBtnProfile = document.getElementById('account-tab-btn-profile');
     const accountTabBtnFriends = document.getElementById('account-tab-btn-friends');
+    const accountTabBtnInfo = document.getElementById('account-tab-btn-info');
 
     if (openFriendsRailBtn) {
       openFriendsRailBtn.addEventListener('click', () => {
@@ -3531,6 +3532,11 @@ class OceanMetaverseApp {
     if (accountTabBtnFriends) {
       accountTabBtnFriends.addEventListener('click', () => {
         this.switchAccountModalTab('friends', true);
+      });
+    }
+    if (accountTabBtnInfo) {
+      accountTabBtnInfo.addEventListener('click', () => {
+        this.switchAccountModalTab('info', true);
       });
     }
     if (goLoginFromFriendsBtn) {
@@ -3652,13 +3658,16 @@ class OceanMetaverseApp {
   }
 
   switchAccountModalTab(tab = 'profile', playSound = false) {
-    const targetTab = tab === 'friends' ? 'friends' : 'profile';
+    const targetTab = tab === 'friends' ? 'friends' : tab === 'info' ? 'info' : 'profile';
     this.activeAccountTab = targetTab;
     const btnProfile = document.getElementById('account-tab-btn-profile');
     const btnFriends = document.getElementById('account-tab-btn-friends');
+    const btnInfo = document.getElementById('account-tab-btn-info');
     const paneProfile = document.getElementById('account-pane-profile');
     const paneFriends = document.getElementById('account-pane-friends');
+    const paneInfo = document.getElementById('account-pane-info');
     const shortcutBtn = document.getElementById('account-open-friends-btn');
+    const summaryBox = document.querySelector('#account-modal .my-profile-summary');
 
     if (btnProfile) {
       btnProfile.classList.toggle('active', targetTab === 'profile');
@@ -3668,14 +3677,24 @@ class OceanMetaverseApp {
       btnFriends.classList.toggle('active', targetTab === 'friends');
       btnFriends.setAttribute('aria-selected', targetTab === 'friends' ? 'true' : 'false');
     }
+    if (btnInfo) {
+      btnInfo.classList.toggle('active', targetTab === 'info');
+      btnInfo.setAttribute('aria-selected', targetTab === 'info' ? 'true' : 'false');
+    }
     if (paneProfile) {
       paneProfile.classList.toggle('hidden', targetTab !== 'profile');
     }
     if (paneFriends) {
       paneFriends.classList.toggle('hidden', targetTab !== 'friends');
     }
+    if (paneInfo) {
+      paneInfo.classList.toggle('hidden', targetTab !== 'info');
+    }
+    if (summaryBox) {
+      summaryBox.classList.toggle('hidden', targetTab === 'info');
+    }
     if (shortcutBtn) {
-      shortcutBtn.classList.toggle('hidden', targetTab === 'friends');
+      shortcutBtn.classList.toggle('hidden', targetTab !== 'profile');
     }
 
     if (targetTab === 'friends') {
