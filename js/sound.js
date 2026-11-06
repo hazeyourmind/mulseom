@@ -204,6 +204,13 @@ class OceanSoundEngine {
     this.currentSpotId = null;
 
     this.masterGain = null;
+    this._masterConnected = false;
+    this._isBackgrounded = false;
+    this._isBackgroundSuspended = false;
+    this._needsHardwareRestore = false;
+    this._rebuildingCtx = false;
+    this._feedbackGainNodes = [];
+    this._loopSources = [];
     this.deepWaterBus = null;
     this.wavesBus = null;
     this.breezeBus = null;
@@ -285,32 +292,148 @@ class OceanSoundEngine {
     }
   }
 
-  _safeResume() {
-    if (!this.ctx || typeof this.ctx.resume !== 'function') return;
-    if (this._isBackgroundSuspended || this.userMuted) return;
-    if (this.ctx.state === 'running' || this.ctx.state === 'closed') return;
+  _reconnectMasterGain() {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    if (!this._masterConnected) {
+      try {
+        this.masterGain.connect(this.ctx.destination);
+        this._masterConnected = true;
+      } catch (e) {}
+    }
+    if (Array.isArray(this._feedbackGainNodes)) {
+      const now = this.ctx.currentTime;
+      this._feedbackGainNodes.forEach(item => {
+        if (item && item.node && item.node.gain) {
+          try {
+            item.node.gain.cancelScheduledValues(now);
+            item.node.gain.setValueAtTime(item.target, now);
+          } catch (e) {}
+        }
+      });
+    }
+  }
+
+  _playSilentUnlockPulse() {
+    if (!this.ctx || this.ctx.state === 'closed') return;
     try {
-      const p = this.ctx.resume();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          if (this.ctx && this.ctx.state === 'running' && this.enabled && !this.userMuted && !this._isBackgroundSuspended && this.masterGain) {
-            const now = this.ctx.currentTime;
-            const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
-            this.masterGain.gain.cancelScheduledValues(now);
-            this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-            this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.28);
-            this._applyMixGains(0.28);
-            this._ensureAmbientTimersRunning();
-          }
-        }).catch(() => {});
+      const buf = this.ctx.createBuffer(1, 1, 22050);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+    } catch (e) {}
+  }
+
+  _rebuildAudioContextFromGesture() {
+    if (this._rebuildingCtx || this.userMuted) return;
+    this._rebuildingCtx = true;
+    const savedSpot = this.currentSpotId;
+    const savedMode = this.waterMode || 'land';
+    const savedDepth = this.depthRatio || 0;
+    const savedLoading = Boolean(this.isLoadingScreenMode);
+    const oldCtx = this.ctx;
+
+    try {
+      if (Array.isArray(this._loopSources)) {
+        this._loopSources.forEach(src => {
+          try { src.stop(0); } catch (e) {}
+          try { src.disconnect(); } catch (e) {}
+        });
       }
-    } catch (e) {
-      // 브라우저 자동 재생 정책 대기 시 예외 무시
+      if (this.masterGain) {
+        try { this.masterGain.disconnect(); } catch (e) {}
+      }
+      if (oldCtx && oldCtx.state !== 'closed' && typeof oldCtx.close === 'function') {
+        const p = oldCtx.close();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (e) {}
+
+    this.ctx = null;
+    this.masterGain = null;
+    this._masterConnected = false;
+    this._feedbackGainNodes = [];
+    this._loopSources = [];
+    this.currentSpotId = null;
+
+    this.init({ forLoading: savedLoading });
+    this._playSilentUnlockPulse();
+    if (this.ctx) {
+      this._reconnectMasterGain();
+      this.setWaterMode(savedMode, savedDepth);
+      if (savedSpot) {
+        this.setSecretSpotAudio(savedSpot);
+      }
+      if (!savedLoading && (savedMode === 'land' || savedMode === 'surface')) {
+        this._lastShoreWaveAt = 0;
+        this._scheduleNaturalShoreWaves(true);
+      }
+    }
+    this._rebuildingCtx = false;
+  }
+
+  _safeResume(fromUserGesture = false) {
+    if (!this.ctx || typeof this.ctx.resume !== 'function') return;
+    if (this._isBackgroundSuspended || this._isBackgrounded || this.userMuted) return;
+    if (this.ctx.state === 'closed') {
+      if (fromUserGesture) {
+        this._rebuildAudioContextFromGesture();
+      }
+      return;
+    }
+
+    this._reconnectMasterGain();
+    if (fromUserGesture) {
+      this._playSilentUnlockPulse();
+    }
+
+    const tBefore = this.ctx.currentTime;
+    const applyRunningRestore = () => {
+      if (!this.ctx || this.ctx.state !== 'running' || !this.enabled || this.userMuted || this._isBackgroundSuspended || this._isBackgrounded || !this.masterGain) return;
+      this._reconnectMasterGain();
+      const now = this.ctx.currentTime;
+      const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
+      this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.25);
+      this._applyMixGains(0.25);
+      this._ensureAmbientTimersRunning(true);
+    };
+
+    if (this.ctx.state === 'running') {
+      applyRunningRestore();
+    } else {
+      try {
+        const p = this.ctx.resume();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            this._needsHardwareRestore = false;
+            applyRunningRestore();
+          }).catch(() => {});
+        }
+      } catch (e) {
+        // 브라우저 자동 재생 정책 대기 시 예외 무시
+      }
+    }
+
+    // 모바일(iOS Safari 등) 화면 잠금 해제 후 터치 시에도 AudioContext가 interrupted에 갇히거나 currentTime이 멈춰 있으면 즉시 새 컨텍스트로 복구!
+    if (fromUserGesture) {
+      const checkCtx = this.ctx;
+      setTimeout(() => {
+        if (!checkCtx || checkCtx !== this.ctx || this._isBackgrounded || this.userMuted || !this.enabled) return;
+        const isStuckState = this.ctx.state !== 'running';
+        const isFrozenClock = this.ctx.state === 'running' && Math.abs(this.ctx.currentTime - tBefore) < 0.001;
+        if (isStuckState || isFrozenClock) {
+          this._rebuildAudioContextFromGesture();
+        }
+      }, 180);
     }
   }
 
   _suspendForBackground() {
     this._isBackgroundSuspended = true;
+    this._isBackgrounded = true;
+    this._needsHardwareRestore = true;
     if (this.shoreWaveTimer) {
       clearTimeout(this.shoreWaveTimer);
       this.shoreWaveTimer = null;
@@ -327,44 +450,81 @@ class OceanSoundEngine {
       clearTimeout(this.whaleTimer);
       this.whaleTimer = null;
     }
+    if (this.spotThemeTimer) {
+      clearTimeout(this.spotThemeTimer);
+      this.spotThemeTimer = null;
+    }
+    if (this.caveDropTimer) {
+      clearTimeout(this.caveDropTimer);
+      this.caveDropTimer = null;
+    }
     if (!this.ctx || this.ctx.state === 'closed') return;
     try {
+      const now = this.ctx.currentTime;
+      if (Array.isArray(this._feedbackGainNodes)) {
+        this._feedbackGainNodes.forEach(item => {
+          if (item && item.node && item.node.gain) {
+            try {
+              item.node.gain.cancelScheduledValues(now);
+              item.node.gain.setValueAtTime(0.0, now);
+            } catch (e) {}
+          }
+        });
+      }
       if (this.masterGain) {
-        const now = this.ctx.currentTime;
         this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(0.0001, now);
+        this.masterGain.gain.setValueAtTime(0.0, now);
+        if (this._masterConnected) {
+          try {
+            this.masterGain.disconnect();
+          } catch (e) {}
+          this._masterConnected = false;
+        }
       }
-      if (this.ctx.state === 'running' && typeof this.ctx.suspend === 'function') {
-        const p = this.ctx.suspend();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      }
+      // 주의: 모바일(iOS Safari)에서 화면 잠금 순간 ctx.suspend()를 직접 호출하면
+      // OS의 'interrupted' 세션 전환과 데드락이 발생해 화면을 다시 켜도 영구 무음이 됩니다.
+      // 대신 masterGain을 destination에서 즉시 분리(disconnect)하여 하드웨어 버퍼 링잉('삑' 소리)을 100% 차단합니다!
     } catch (e) {
       // 백그라운드 전환 중 예외 무시
     }
   }
 
-  _restoreFromBackground() {
+  _restoreFromBackground(fromUserGesture = false) {
     this._isBackgroundSuspended = false;
+    this._isBackgrounded = false;
     if (!this.ctx || this.userMuted || !this.enabled) return;
-    if (this.ctx.state !== 'running') {
-      this._safeResume();
+    this._reconnectMasterGain();
+    if (this.ctx.state !== 'running' || fromUserGesture || this._needsHardwareRestore) {
+      this._safeResume(fromUserGesture);
     } else if (this.masterGain) {
       const now = this.ctx.currentTime;
       const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-      this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.28);
-      this._applyMixGains(0.28);
+      this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.25);
+      this._applyMixGains(0.25);
     }
-    this._ensureAmbientTimersRunning();
+    this._ensureAmbientTimersRunning(true);
   }
 
-  _ensureAmbientTimersRunning() {
-    if (this._isBackgroundSuspended || !this.ctx || !this.enabled || this.userMuted) return;
-    if (!this.shoreWaveTimer) this._scheduleNaturalShoreWaves();
+  _ensureAmbientTimersRunning(justRestored = false) {
+    if (this._isBackgroundSuspended || this._isBackgrounded || !this.ctx || !this.enabled || this.userMuted) return;
+    if (!this.shoreWaveTimer) {
+      if (justRestored && (this.waterMode === 'land' || this.waterMode === 'surface')) {
+        this._lastShoreWaveAt = 0;
+        this._scheduleNaturalShoreWaves(true);
+      } else {
+        this._scheduleNaturalShoreWaves();
+      }
+    }
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
+    if (this.currentSpotId && !this.spotThemeTimer) {
+      const spotToRestore = this.currentSpotId;
+      this.currentSpotId = null;
+      this.setSecretSpotAudio(spotToRestore);
+    }
   }
 
   _bindLifecycleListeners() {
@@ -376,13 +536,13 @@ class OceanSoundEngine {
         if (document.hidden || document.visibilityState === 'hidden') {
           this._suspendForBackground();
         } else {
-          this._restoreFromBackground();
+          this._restoreFromBackground(false);
         }
       });
     }
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('pagehide', () => this._suspendForBackground());
-      window.addEventListener('pageshow', () => this._restoreFromBackground());
+      window.addEventListener('pageshow', () => this._restoreFromBackground(false));
       window.addEventListener('blur', () => {
         if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
           this._suspendForBackground();
@@ -390,7 +550,7 @@ class OceanSoundEngine {
       });
       window.addEventListener('focus', () => {
         if (typeof document === 'undefined' || !document.hidden) {
-          this._restoreFromBackground();
+          this._restoreFromBackground(false);
         }
       });
     }
@@ -402,28 +562,31 @@ class OceanSoundEngine {
     this._autoGestureBound = true;
     const handleGesture = () => {
       this._isBackgroundSuspended = false;
+      this._isBackgrounded = false;
       if (this.userMuted) return;
-      const wasReady = Boolean(this.ctx && this.ctx.state === 'running' && this.enabled);
-      if (!this.ctx) {
+      const wasReady = Boolean(this.ctx && this.ctx.state === 'running' && this.enabled && this._masterConnected);
+      if (!this.ctx || this.ctx.state === 'closed') {
         const curMode = typeof getWaterModeFn === 'function' ? (getWaterModeFn() || 'land') : (this.waterMode || 'land');
         this.waterMode = curMode;
         this.isUnderwater = curMode === 'underwater';
         this.init({ forLoading: Boolean(this.isLoadingScreenMode) });
+        this._playSilentUnlockPulse();
       } else {
         if (!this.enabled) {
           this.enabled = true;
         }
-        if (this.ctx.state !== 'running') {
-          this._safeResume();
+        this._reconnectMasterGain();
+        if (this.ctx.state !== 'running' || this._needsHardwareRestore) {
+          this._safeResume(true);
         } else if (this.masterGain && this.masterGain.gain.value < 0.15) {
           const now = this.ctx.currentTime;
           const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
           this.masterGain.gain.cancelScheduledValues(now);
           this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-          this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.32);
-          this._applyMixGains(0.32);
+          this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.28);
+          this._applyMixGains(0.28);
         }
-        this._ensureAmbientTimersRunning();
+        this._ensureAmbientTimersRunning(false);
       }
       if (!this.isLoadingScreenMode && this.waterMode === 'land' && !this._playedWelcomeSurf) {
         this._playedWelcomeSurf = true;
@@ -433,10 +596,10 @@ class OceanSoundEngine {
         onUnlockFn();
       }
     };
-    window.addEventListener('pointerdown', handleGesture, true);
-    window.addEventListener('touchstart', handleGesture, true);
-    window.addEventListener('click', handleGesture, true);
-    window.addEventListener('keydown', handleGesture, true);
+    const gestureEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'];
+    gestureEvents.forEach(evt => {
+      window.addEventListener(evt, handleGesture, { capture: true, passive: true });
+    });
   }
 
   playShoreWaveWelcome() {
@@ -455,23 +618,25 @@ class OceanSoundEngine {
     this._unlockBound = true;
     const unlockOnGesture = () => {
       this._isBackgroundSuspended = false;
+      this._isBackgrounded = false;
       if (!this.ctx || this.userMuted || !this.enabled) return;
-      if (this.ctx.state !== 'running') {
-        this._safeResume();
+      this._reconnectMasterGain();
+      if (this.ctx.state !== 'running' || this._needsHardwareRestore) {
+        this._safeResume(true);
       } else if (this.masterGain && this.masterGain.gain.value < 0.15) {
         const now = this.ctx.currentTime;
         const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
         this.masterGain.gain.cancelScheduledValues(now);
         this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-        this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.28);
-        this._applyMixGains(0.28);
+        this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.25);
+        this._applyMixGains(0.25);
       }
-      this._ensureAmbientTimersRunning();
+      this._ensureAmbientTimersRunning(false);
     };
-    window.addEventListener('pointerdown', unlockOnGesture, true);
-    window.addEventListener('touchstart', unlockOnGesture, true);
-    window.addEventListener('click', unlockOnGesture, true);
-    window.addEventListener('keydown', unlockOnGesture, true);
+    const gestureEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'];
+    gestureEvents.forEach(evt => {
+      window.addEventListener(evt, unlockOnGesture, { capture: true, passive: true });
+    });
   }
 
   startLoadingWaves() {
@@ -534,10 +699,10 @@ class OceanSoundEngine {
 
   ensureReady() {
     if (this.userMuted) return false;
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       this.init();
-    } else if (this.ctx.state === 'suspended') {
-      this._safeResume();
+    } else if (this.ctx.state !== 'running' || this._needsHardwareRestore || !this._masterConnected) {
+      this._safeResume(true);
     }
     return Boolean(this.ctx && this.enabled);
   }
@@ -971,6 +1136,8 @@ class OceanSoundEngine {
     const wetOut = this.ctx.createGain();
     wetOut.gain.value = 0.46;
     wetOut.connect(this.masterGain);
+    if (!Array.isArray(this._feedbackGainNodes)) this._feedbackGainNodes = [];
+    this._feedbackGainNodes.push({ node: wetOut, target: 0.46 });
 
     const tapSpecs = [
       { time: 0.21, fb: 0.38, cutoff: 2150, pan: -0.52, gain: 0.34 },
@@ -988,6 +1155,7 @@ class OceanSoundEngine {
       damp.Q.value = 0.38;
       const fb = this.ctx.createGain();
       fb.gain.value = spec.fb;
+      this._feedbackGainNodes.push({ node: fb, target: spec.fb });
       const tapGain = this.ctx.createGain();
       tapGain.gain.value = spec.gain;
 
@@ -1004,7 +1172,7 @@ class OceanSoundEngine {
     if (!this.ctx || typeof this.ctx.createPanner !== 'function') return null;
     try {
       const p = this.ctx.createPanner();
-      p.panningModel = 'HRTF';
+      p.panningModel = 'equalpower';
       p.distanceModel = 'inverse';
       p.refDistance = refDist;
       p.maxDistance = maxDist;
@@ -1097,7 +1265,7 @@ class OceanSoundEngine {
     }
 
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state !== 'running') {
         this._safeResume();
       }
       return;
@@ -1107,8 +1275,10 @@ class OceanSoundEngine {
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
+    this._feedbackGainNodes = [];
+    this._loopSources = [];
     this._bindUnlockListeners();
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       this._safeResume();
     }
 
@@ -1123,24 +1293,30 @@ class OceanSoundEngine {
       }
     } else {
       this.masterGain.gain.value = 0.0001;
-      if (typeof this.ctx.addEventListener === 'function') {
-        const onStateChange = () => {
-          if (!this.ctx || this.ctx.state !== 'running') return;
-          if (typeof this.ctx.removeEventListener === 'function') {
-            this.ctx.removeEventListener('statechange', onStateChange);
-          }
-          if (!this.enabled || this.userMuted || !this.masterGain) return;
+    }
+    if (typeof this.ctx.addEventListener === 'function') {
+      this.ctx.addEventListener('statechange', () => {
+        if (!this.ctx) return;
+        const st = this.ctx.state;
+        if (st === 'interrupted' || st === 'suspended') {
+          this._needsHardwareRestore = true;
+          return;
+        }
+        if (st === 'running' && this.enabled && !this.userMuted && !this._isBackgrounded && this.masterGain) {
+          this._needsHardwareRestore = false;
+          this._reconnectMasterGain();
           const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
           const t = this.ctx.currentTime;
           this.masterGain.gain.cancelScheduledValues(t);
-          this.masterGain.gain.setValueAtTime(0.0001, t);
-          this.masterGain.gain.linearRampToValueAtTime(destGain, t + 0.95);
-          this._applyMixGains(0.65);
-        };
-        this.ctx.addEventListener('statechange', onStateChange);
-      }
+          this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), t);
+          this.masterGain.gain.linearRampToValueAtTime(destGain, t + 0.45);
+          this._applyMixGains(0.45);
+          this._ensureAmbientTimersRunning(false);
+        }
+      });
     }
     this.masterGain.connect(this.ctx.destination);
+    this._masterConnected = true;
 
     this.deepWaterBus = this.ctx.createGain();
     this.deepWaterBus.gain.value = 0.0001;
@@ -1236,6 +1412,7 @@ class OceanSoundEngine {
 
     const echoFeedback = this.ctx.createGain();
     echoFeedback.gain.value = 0.30;
+    this._feedbackGainNodes.push({ node: echoFeedback, target: 0.30 });
     const echoWet1 = this.ctx.createGain();
     echoWet1.gain.value = 0.38;
     const echoWet2 = this.ctx.createGain();
@@ -1318,6 +1495,7 @@ class OceanSoundEngine {
       this._connectToBusWithPan(layerGain, this.deepWaterBus, cfg.pan);
 
       subSrc.start(this.ctx.currentTime, cfg.offset);
+      this._loopSources.push(subSrc);
     });
 
     // 해저 온천 광장 3D 공간 온기 음원 (수중 전용, 저역 하이드로폰 톤)
@@ -1343,6 +1521,7 @@ class OceanSoundEngine {
       this.hotSpringPanner.connect(this.deepWaterBus);
     }
     hsSrc.start(this.ctx.currentTime, 2.4);
+    this._loopSources.push(hsSrc);
 
     // 물속에서 바람 소리처럼 들리던 중고역 glideSrc / rainSrc 연속 노이즈 루프를 완전히 제거!
     this.glideGain = null;
@@ -1612,7 +1791,7 @@ class OceanSoundEngine {
   }
 
   toggle() {
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       this.userMuted = false;
       this.isLoadingScreenMode = false;
       this.init();
@@ -1623,10 +1802,13 @@ class OceanSoundEngine {
     this.enabled = !this.enabled;
     this.userMuted = !this.enabled;
     const now = this.ctx.currentTime;
+    if (this.enabled) {
+      this._reconnectMasterGain();
+    }
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.linearRampToValueAtTime(this.enabled ? 0.82 : 0.0, now + 0.35);
-    if (this.enabled && this.ctx.state !== 'running') {
-      this._safeResume();
+    if (this.enabled && (this.ctx.state !== 'running' || this._needsHardwareRestore)) {
+      this._safeResume(true);
     }
     return this.enabled;
   }
