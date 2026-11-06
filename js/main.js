@@ -6371,6 +6371,7 @@ class OceanMetaverseApp {
     });
 
     window.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return;
       const activeTag = document.activeElement ? document.activeElement.tagName : '';
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
         if (e.key === 'Escape') document.activeElement.blur();
@@ -7234,6 +7235,7 @@ class OceanMetaverseApp {
     });
 
     window.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return;
       const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || this.isWardrobeOpen || this.waterState === 'land') return;
       const strokeKeyMap = {
@@ -7795,17 +7797,28 @@ class OceanMetaverseApp {
     const pickupConfirmBtn = document.getElementById('shell-pickup-confirm-btn');
 
     if (msgInput) {
-      msgInput.addEventListener('input', () => {
+      const updateCharCount = () => {
         if (charCountEl) {
           charCountEl.textContent = `${msgInput.value.length} / 60자`;
         }
-      });
+      };
+      msgInput.addEventListener('input', updateCharCount);
+      msgInput.addEventListener('compositionend', updateCharCount);
       msgInput.addEventListener('keydown', e => {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           this.submitShellMessage();
         }
       });
+      const paperBox = writeModal ? writeModal.querySelector('.shell-letter-paper') : null;
+      if (paperBox) {
+        paperBox.addEventListener('click', e => {
+          if (e.target !== msgInput) {
+            msgInput.focus();
+          }
+        });
+      }
     }
 
     if (submitBtn) {
@@ -8034,9 +8047,15 @@ class OceanMetaverseApp {
       charCountEl.textContent = '0 / 60자';
     }
     modal.classList.remove('hidden');
-    setTimeout(() => {
-      if (!modal.classList.contains('hidden')) inputEl.focus();
-    }, 40);
+    // 안드로이드(갤럭시·카카오톡 인앱 브라우저)에서 setTimeout 비동기 focus() 호출 시
+    // 삼성 키보드 한글 IME 조합기가 반쯤 연결되어 한글이 안 쳐지고 숫자만 입력되는 현상을 방지하기 위해
+    // PC(마우스 환경)에서만 자동 포커스하고, 모바일에서는 사용자가 입력란을 터치할 때 정상 한글 IME가 연결되도록 함
+    const isDesktopFinePointer = Boolean(
+      window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    );
+    if (isDesktopFinePointer) {
+      inputEl.focus();
+    }
   }
 
   closeShellWriteModal(_keepPlainShell = true) {
