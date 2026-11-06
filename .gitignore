@@ -18,3 +18,4 @@ node_modules/
 
 # Wrangler 로컬 테스트용 비밀값
 .dev.vars
+music/

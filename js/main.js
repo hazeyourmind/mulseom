@@ -10033,34 +10033,35 @@ class OceanMetaverseApp {
         this.sound.depthRatio = depthRatio;
       }
 
-      if (curSpeed > 0.22) {
-        const speedFactor = Math.min(2.2, curSpeed / 2.2);
-        this.swimTrailTimer -= dt * ((isSwimTogetherActive ? 1.45 : 1.15) + speedFactor * 0.85 + strokeSurge * 0.9);
+      if (curSpeed > 0.85) {
+        const speedFactor = Math.min(1.6, curSpeed / 2.6);
+        this.swimTrailTimer -= dt * ((isSwimTogetherActive ? 1.15 : 0.95) + speedFactor * 0.45 + strokeSurge * 0.45);
         if (this.swimTrailTimer <= 0) {
-          this.swimTrailTimer = isSwimTogetherActive ? 0.068 : 0.082;
-          const behindDist = 0.42 + Math.random() * 0.36;
-          const sideJitter = (Math.random() - 0.5) * 0.44;
+          this.swimTrailTimer = isSwimTogetherActive ? 0.30 : 0.38;
+          const behindDist = 0.44 + Math.random() * 0.30;
+          const sideJitter = (Math.random() - 0.5) * 0.32;
           const sinR = Math.sin(this.playerRotY);
           const cosR = Math.cos(this.playerRotY);
           const behindPos = {
             x: this.playerPos.x - sinR * behindDist + cosR * sideJitter,
-            y: this.playerPos.y + 0.04 + (Math.random() - 0.3) * 0.22,
+            y: this.playerPos.y + 0.04 + (Math.random() - 0.3) * 0.18,
             z: this.playerPos.z - cosR * behindDist - sinR * sideJitter
           };
-          const bubbleCount = strokeSurge > 0.60 ? 4 : (curSpeed > 1.8 ? 3 : 2);
+          const bubbleCount = strokeSurge > 0.78 ? 2 : 1;
           if (this.creaturesMgr.spawnSwimBubbles) {
             this.creaturesMgr.spawnSwimBubbles(behindPos, bubbleCount, {
-              minScale: 0.065,
-              maxScale: 0.175,
-              spread: 0.42,
-              spreadY: 0.24,
-              minVy: 1.05,
-              maxVy: 1.82,
-              vx: -sinR * 0.22,
-              vz: -cosR * 0.22,
-              wobbleAmp: 0.30,
-              opacity: 0.88,
-              riseToSurface: true
+              minScale: 0.048,
+              maxScale: 0.105,
+              spread: 0.28,
+              spreadY: 0.18,
+              minVy: 0.85,
+              maxVy: 1.38,
+              vx: -sinR * 0.16,
+              vz: -cosR * 0.16,
+              wobbleAmp: 0.22,
+              opacity: 0.76,
+              riseToSurface: false,
+              life: 1.15
             });
           } else {
             this.creaturesMgr.spawnHeartBubbles(behindPos, bubbleCount, false);
