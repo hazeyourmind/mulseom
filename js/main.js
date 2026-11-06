@@ -4717,21 +4717,23 @@ class OceanMetaverseApp {
       ]
     };
     const eventLines = miracleExclamations[ev.id] || ['우와~ 지금 바다에 신비로운 기적이 시작됐어요! ✨'];
-    const allActiveNpcs = [
-      ...(this.npcs || []),
-      ...((this.realmNpcs || []).filter(rn => rn && rn.realmId === this.activeSpace))
-    ];
+    const allActiveNpcs = (typeof this._getActiveSpaceNpcs === 'function')
+      ? this._getActiveSpaceNpcs()
+      : (this.npcs || []);
     allActiveNpcs.forEach((npc, idx) => {
+      if (!npc) return;
+      // 일반 순환 대사가 기적 감탄사 말풍선을 덮어쓰지 않도록 쿨다운 연장
+      npc.chatCooldown = Math.max(npc.chatCooldown || 0, 10.5);
       setTimeout(() => {
         if (!npc) return;
         if (npc.char) {
-          npc.char.triggerEmote(idx % 2 === 0 ? 'cheer' : 'wave', 2.8);
+          npc.char.triggerEmote(idx % 2 === 0 ? 'cheer' : 'wave', 3.4);
         }
         if (npc.label) {
           const line = eventLines[idx % eventLines.length];
-          this.showSpeechBubble(npc.label, line, 6.5);
+          this.showSpeechBubble(npc.label, line, 7.5);
         }
-      }, 220 + idx * 180);
+      }, 60 + idx * 90);
     });
   }
 
@@ -10966,7 +10968,8 @@ class OceanMetaverseApp {
 
       if (!isMe) {
         // 해변·수면 위에서 다각도로 둘러볼 때 바닷속 깊은 곳 다이버 이름표가 모래사장 위로 겹쳐 보이지 않도록 처리
-        if (this.waterState !== 'underwater' && tPos.y < -1.1) {
+        // 단, 말풍선(기적 이벤트 감탄사 등)이 떠 있는 NPC는 수심 얕은 곳·온천에서도 말풍선이 보이도록 허용
+        if (this.waterState !== 'underwater' && tPos.y < -1.1 && (item.bubbleTimer <= 0 || tPos.y < -5.5)) {
           hideLabelDOM(item, false);
           continue;
         }
