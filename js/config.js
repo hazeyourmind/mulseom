@@ -78,7 +78,8 @@
       // 실시간 멀티플레이 서버 주소 (Cloudflare Worker: mulseom-realtime)
       realtimeWsUrl: 'wss://mulseom-realtime.hazeyourmind.workers.dev/ws',
       defaultRoom: 'island-1',
-      authApiBase: '',
+      // 운영계 소셜 로그인 + 클라우드 저장 서버 (키가 등록되기 전에는 UI에서 로그인 영역을 자동으로 숨김)
+      authApiBase: 'https://mulseom-realtime.hazeyourmind.workers.dev',
       supabaseUrl: '',
       supabaseAnonKey: '',
       features: {
@@ -86,9 +87,9 @@
         positionSync: true,
         realtimeChat: true,
         showNpcs: true,
-        cloudAuth: false,
-        cloudSave: false,
-        socialLogin: false
+        cloudAuth: true,
+        cloudSave: true,
+        socialLogin: true
       },
       showEnvBadge: false
     }

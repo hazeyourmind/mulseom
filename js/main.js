@@ -2124,9 +2124,14 @@ class OceanMetaverseApp {
   _syncSanctuarySaveHint() {
     const hintEl = document.getElementById('sanctuary-save-hint');
     if (!hintEl) return;
+    const authObj = this._cloudAuth();
+    const provReady = (authObj && authObj.providers) || {};
+    const isProdEnv = Boolean(window.Game && window.Game.ENV === 'production');
+    const anyProvReady = Boolean(provReady.kakao || provReady.google || provReady.naver);
+    const socialEnabled = Boolean(authObj && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
     if (this.isLoggedInAccount()) {
       hintEl.textContent = '✓ 자동 저장 · 소품을 끌어 옮기거나 눌러 방향을 돌려보세요';
-    } else if (mulseomFeatureOn('socialLogin')) {
+    } else if (socialEnabled) {
       hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요 (소셜 로그인하면 저장돼요)';
     } else {
       hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요';
@@ -4001,10 +4006,14 @@ class OceanMetaverseApp {
       if (e.target === modal) modal.classList.add('hidden');
     });
 
-    // 간편 소셜 로그인 버튼 (카카오·구글·네이버) — socialLogin 스위치가 꺼져 있을 때는 로그인·탈퇴 영역 전체를 숨김 (1차 운영계 반영 지원)
+    // 간편 소셜 로그인 버튼 (카카오·구글·네이버)
+    // - 1차(Stage A): 운영계 서버에 아직 로그인 키가 등록되지 않았거나 socialLogin이 꺼져 있으면 로그인·탈퇴 영역 전체를 깔끔하게 숨김
+    // - 2차(Stage B): 운영계 서버에 로그인 키가 등록되는 즉시 별도 재배포 없이 자동으로 로그인 버튼 활성화
     const auth = this._cloudAuth();
     const provReady = (auth && auth.providers) || {};
-    const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin'));
+    const isProdEnv = Boolean(window.Game && window.Game.ENV === 'production');
+    const anyProvReady = Boolean(provReady.kakao || provReady.google || provReady.naver);
+    const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
     const socialTitle = modal.querySelector('.social-login-section .social-section-title');
     const authBoxEl = document.getElementById('account-auth-box');
     const friendsGoLoginBtn = document.getElementById('friends-go-login-btn');
@@ -4571,7 +4580,11 @@ class OceanMetaverseApp {
         loginBadge.textContent = '방문자 모드 (저장되지 않음)';
         loginBadge.classList.add('guest');
       }
-      const socialEnabled = Boolean(this._cloudAuth() && mulseomFeatureOn('socialLogin'));
+      const authObj = this._cloudAuth();
+      const provReady = (authObj && authObj.providers) || {};
+      const isProdEnv = Boolean(window.Game && window.Game.ENV === 'production');
+      const anyProvReady = Boolean(provReady.kakao || provReady.google || provReady.naver);
+      const socialEnabled = Boolean(authObj && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
       if (authBox) authBox.classList.toggle('hidden', !socialEnabled);
       const socialTitleEl = document.querySelector('#account-modal .social-login-section .social-section-title');
       if (socialTitleEl) socialTitleEl.classList.toggle('hidden', !socialEnabled);

@@ -40,6 +40,12 @@ name = "mulseom-realtime"
 name = "ROOMS"
 class_name = "MulseomRoom"
 
+# 운영계 전용: 소셜 로그인 유저의 게임 기록 저장소 (개발계 DB와 완전 분리)
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "mulseom-users"
+database_id = "f14a1a3d-c5c2-40a7-aea4-6fdb8a6d16ad"
+
 [env.production.vars]
 ENV_NAME = "production"
 ALLOWED_ORIGINS = "https://mulseom.pages.dev"
