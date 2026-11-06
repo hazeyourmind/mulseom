@@ -8155,6 +8155,7 @@ class OceanMetaverseApp {
     const pwInput = document.getElementById('admin-pw-input');
     const loadBtn = document.getElementById('admin-load-btn');
     const clearReportedBtn = document.getElementById('admin-clear-reported-btn');
+    const resetVisitorsBtn = document.getElementById('admin-reset-visitors-btn');
 
     if (!modal) return;
 
@@ -8233,6 +8234,12 @@ class OceanMetaverseApp {
         this._runAdminShellAction('clear_reported', '');
       });
     }
+
+    if (resetVisitorsBtn) {
+      resetVisitorsBtn.addEventListener('click', () => {
+        this._runAdminShellAction('reset_visitors', '');
+      });
+    }
   }
 
   _loadAdminShellList() {
@@ -8240,6 +8247,8 @@ class OceanMetaverseApp {
     const listEl = document.getElementById('admin-shell-list');
     const statusEl = document.getElementById('admin-shell-status');
     const clearBtn = document.getElementById('admin-clear-reported-btn');
+    const resetBtn = document.getElementById('admin-reset-visitors-btn');
+    const statsPanel = document.getElementById('admin-stats-panel');
     if (!pwInput || !listEl) return;
 
     const pw = pwInput.value.trim();
@@ -8253,7 +8262,7 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (statusEl) statusEl.textContent = '편지 목록을 불러오는 중...';
+    if (statusEl) statusEl.textContent = '통계 및 편지 목록을 불러오는 중...';
     this.online.adminManageShells(pw, 'list', '')
       .then(data => {
         try {
@@ -8261,11 +8270,15 @@ class OceanMetaverseApp {
         } catch (e) {
           // 무시
         }
+        if (resetBtn) resetBtn.classList.remove('hidden');
+        this._renderAdminStatsPanel(data.stats, data);
         const items = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
         this._renderAdminShellItems(items);
       })
       .catch(err => {
         if (clearBtn) clearBtn.classList.add('hidden');
+        if (resetBtn) resetBtn.classList.add('hidden');
+        if (statsPanel) statsPanel.classList.add('hidden');
         if (statusEl) statusEl.textContent = (err && err.message) || '인증에 실패했어요.';
         this.showToast('🔒', (err && err.message) || '비밀번호를 확인해 주세요', '');
       });
@@ -8286,13 +8299,21 @@ class OceanMetaverseApp {
           const aliveIds = new Set(list.filter(s => !s.hidden).map(s => s.id));
           const toRemove = (this.world.droppedShells || []).filter(s => s && s.message && !s.isSeedVisitor && !aliveIds.has(s.id));
           toRemove.forEach(s => this.world.pickupShellItem(s));
+        } else if (action === 'reset_visitors') {
+          const liveNow = Math.max(1, Number(this.liveOnlineCount) || 1);
+          this.todayVisitorCount = liveNow;
+          if (typeof this._renderLivePresenceCounts === 'function') {
+            this._renderLivePresenceCounts();
+          }
         }
+        this._renderAdminStatsPanel(data.stats, data);
         this._renderAdminShellItems(list);
         const msgMap = {
           hide: '편지를 숨겼어요',
           unhide: '편지 숨김을 해제했어요',
           delete: '편지를 영구 삭제했어요',
-          clear_reported: '신고된 편지를 모두 삭제했어요'
+          clear_reported: '신고된 편지를 모두 삭제했어요',
+          reset_visitors: '오늘 방문자 수를 초기화했어요'
         };
         if (msgMap[action]) {
           this.showToast('🛡️', msgMap[action], '');
@@ -8301,6 +8322,93 @@ class OceanMetaverseApp {
       .catch(err => {
         this.showToast('🔒', (err && err.message) || '요청을 처리하지 못했어요', '');
       });
+  }
+
+  _renderAdminStatsPanel(stats, rootData) {
+    const panel = document.getElementById('admin-stats-panel');
+    if (!panel) return;
+    if (!stats || !stats.dbBound) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      return;
+    }
+    panel.classList.remove('hidden');
+    const byP = stats.byProvider || { kakao: 0, naver: 0, google: 0 };
+    const totalMembers = Number(stats.totalMembers) || 0;
+    const todayVisitors = Math.max(
+      Number(stats.todayVisitors) || 0,
+      Number(rootData && rootData.todayCount) || 0
+    );
+    const todayNew = Number(stats.todayNewMembers) || 0;
+    const todayActive = Number(stats.todayActiveMembers) || 0;
+    const onlineNow = Number(rootData && rootData.onlineCount) || 1;
+
+    const series = Array.isArray(stats.dailySeries) ? stats.dailySeries.slice(0, 7) : [];
+    const dailyRowsHtml = series.map(r => {
+      const dShort = String(r.date || '').slice(5);
+      const vis = Number(r.visitors) || 0;
+      const nw = Number(r.newMembers) || 0;
+      const act = Number(r.activeMembers) || 0;
+      return `<tr>
+        <td>${dShort}</td>
+        <td class="num">${vis}명</td>
+        <td class="num">${nw}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
+        <td class="num">${act}명</td>
+      </tr>`;
+    }).join('');
+
+    const recentUsers = Array.isArray(stats.recentUsers) ? stats.recentUsers.slice(0, 10) : [];
+    const userRowsHtml = recentUsers.length > 0
+      ? recentUsers.map(u => {
+          const dt = u.createdAt ? new Date(u.createdAt + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ') : '-';
+          const nick = String(u.nickname || '별명 미설정').replace(/[<>&"']/g, '');
+          const pLabel = String(u.providerLabel || u.provider || '').replace(/[<>&"']/g, '');
+          return `<tr>
+            <td>${nick}</td>
+            <td>${pLabel}</td>
+            <td class="num">${dt}</td>
+          </tr>`;
+        }).join('')
+      : `<tr><td colspan="3" style="text-align:center;opacity:0.75;padding:8px;">아직 가입한 소셜 회원이 없어요</td></tr>`;
+
+    panel.innerHTML = `
+      <div class="admin-kpi-grid">
+        <div class="admin-kpi-box">
+          <span class="admin-kpi-label">현재 총 회원 수</span>
+          <span class="admin-kpi-val">${totalMembers.toLocaleString('ko-KR')}명</span>
+          <span class="admin-kpi-sub">카카오 ${byP.kakao || 0} · 네이버 ${byP.naver || 0} · 구글 ${byP.google || 0}</span>
+        </div>
+        <div class="admin-kpi-box">
+          <span class="admin-kpi-label">오늘 방문자 수</span>
+          <span class="admin-kpi-val">${todayVisitors.toLocaleString('ko-KR')}명</span>
+          <span class="admin-kpi-sub">현재 채널 접속 ${onlineNow}명</span>
+        </div>
+        <div class="admin-kpi-box">
+          <span class="admin-kpi-label">오늘 소셜 신규가입</span>
+          <span class="admin-kpi-val">${todayNew.toLocaleString('ko-KR')}명</span>
+          <span class="admin-kpi-sub">${stats.todayDate || ''} 기준</span>
+        </div>
+        <div class="admin-kpi-box">
+          <span class="admin-kpi-label">오늘 로그인 회원(DAU)</span>
+          <span class="admin-kpi-val">${todayActive.toLocaleString('ko-KR')}명</span>
+          <span class="admin-kpi-sub">오늘 접속한 가입 회원</span>
+        </div>
+      </div>
+      <div class="admin-sub-title">📅 최근 7일 일별 방문자 · 소셜 가입 통계</div>
+      <table class="admin-mini-table">
+        <thead>
+          <tr><th>날짜</th><th class="num">방문자</th><th class="num">신규 가입</th><th class="num">로그인 회원</th></tr>
+        </thead>
+        <tbody>${dailyRowsHtml}</tbody>
+      </table>
+      <div class="admin-sub-title">👥 최근 가입 회원 (최신 10명)</div>
+      <table class="admin-mini-table">
+        <thead>
+          <tr><th>별명</th><th>소셜</th><th class="num">가입일시(KST)</th></tr>
+        </thead>
+        <tbody>${userRowsHtml}</tbody>
+      </table>
+    `;
   }
 
   _renderAdminShellItems(shells) {

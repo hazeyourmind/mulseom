@@ -5,9 +5,15 @@ import {
   filterName,
   validateShellLetter
 } from './chat-filter.js';
-import { handleAuthRoutes } from './auth.js';
+import {
+  handleAuthRoutes,
+  recordDailyVisitInDb,
+  resetDailyVisitorsInDb,
+  getAdminDbStats
+} from './auth.js';
 
 const SHELL_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 뒤 자동 삭제
+const VISIT_RESET_EPOCH = 2; // 방문자 카운터 초기화 에포크
 const SHELL_LETTER_COOLDOWN_MS = 20 * 1000; // 편지 작성 최소 간격 20초
 const SHELL_LETTER_WINDOW_MS = 10 * 60 * 1000; // 10분 내 최대 5회
 const SHELL_LETTER_MAX_PER_WINDOW = 5;
@@ -318,12 +324,34 @@ export class MulseomRoom extends DurableObject {
           this._broadcast({ t: 'shell_pickup', id });
         }
       }
+    } else if (action === 'reset_visitors') {
+      const joinedCount = this._getJoinedSessions().length;
+      const dateKey = getKstDateKey();
+      this._todayStats = {
+        date: dateKey,
+        epoch: VISIT_RESET_EPOCH,
+        count: joinedCount,
+        tokens: []
+      };
+      try {
+        await this.ctx.storage.put('daily_visits', this._todayStats);
+      } catch (e) {
+        // 무시
+      }
+      this._broadcast({
+        t: 'presence',
+        onlineCount: joinedCount,
+        todayCount: Math.max(1, joinedCount)
+      });
     }
 
     const summary = this._buildAdminSummary(shells, now);
+    const joinedNow = this._getJoinedSessions().length;
+    const todayCount = await this._getTodayCount(joinedNow);
     return Response.json({
       ok: true,
-      onlineCount: this._getJoinedSessions().length,
+      onlineCount: joinedNow,
+      todayCount,
       shells: summary.letters,
       letters: summary.letters,
       ornamentCount: summary.ornamentCount
@@ -379,7 +407,7 @@ export class MulseomRoom extends DurableObject {
 
   async _loadTodayStats() {
     const dateKey = getKstDateKey();
-    if (this._todayStats && this._todayStats.date === dateKey) {
+    if (this._todayStats && this._todayStats.date === dateKey && this._todayStats.epoch === VISIT_RESET_EPOCH) {
       return this._todayStats;
     }
     let stats = null;
@@ -388,14 +416,25 @@ export class MulseomRoom extends DurableObject {
     } catch (e) {
       stats = null;
     }
-    if (!stats || stats.date !== dateKey || typeof stats.count !== 'number' || !Array.isArray(stats.tokens)) {
-      stats = { date: dateKey, count: 0, tokens: [] };
+    if (
+      !stats ||
+      stats.date !== dateKey ||
+      stats.epoch !== VISIT_RESET_EPOCH ||
+      typeof stats.count !== 'number' ||
+      !Array.isArray(stats.tokens)
+    ) {
+      stats = { date: dateKey, epoch: VISIT_RESET_EPOCH, count: 0, tokens: [] };
+      try {
+        await this.ctx.storage.put('daily_visits', stats);
+      } catch (e) {
+        // 무시
+      }
     }
     this._todayStats = stats;
     return stats;
   }
 
-  async _recordVisitAndGetTodayCount(visitToken, currentOnline) {
+  async _recordVisitAndGetTodayCount(visitToken, currentOnline, roomName = 'island-1') {
     const stats = await this._loadTodayStats();
     const cleanToken = typeof visitToken === 'string'
       ? visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
@@ -408,6 +447,20 @@ export class MulseomRoom extends DurableObject {
           stats.tokens = stats.tokens.slice(-500);
         }
       }
+      try {
+        await this.ctx.storage.put('daily_visits', stats);
+      } catch (e) {
+        // 무시
+      }
+    }
+    const dbCount = await recordDailyVisitInDb(
+      this.env,
+      stats.date,
+      cleanToken || `anon_${Date.now()}`,
+      roomName
+    );
+    if (typeof dbCount === 'number' && dbCount > stats.count) {
+      stats.count = dbCount;
       try {
         await this.ctx.storage.put('daily_visits', stats);
       } catch (e) {
@@ -535,7 +588,7 @@ export class MulseomRoom extends DurableObject {
       ws.serializeAttachment(session);
 
       const onlineCount = others.length + 1;
-      const todayCount = await this._recordVisitAndGetTodayCount(session.visitToken, onlineCount);
+      const todayCount = await this._recordVisitAndGetTodayCount(session.visitToken, onlineCount, session.room || 'island-1');
       const allShells = await this._loadRoomShells(now);
       const visibleShells = allShells.filter(s => s && !s.hidden).map(publicShellView);
       const peers = [];
@@ -1067,6 +1120,26 @@ export default {
       } catch (e) {
         body = {};
       }
+      const action = String(body.action || 'list');
+      if (action === 'reset_visitors') {
+        await resetDailyVisitorsInDb(env, getKstDateKey(), body.scope || 'today');
+        await Promise.all(
+          CHANNEL_DEFS.map(async ch => {
+            try {
+              const cid = env.ROOMS.idFromName(ch.id);
+              const cstub = env.ROOMS.get(cid);
+              await cstub.fetch('https://internal/internal/admin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'reset_visitors' })
+              });
+            } catch (e) {
+              // 무시
+            }
+          })
+        );
+        _channelSnapshotCache.at = 0;
+      }
       const rawRoom = String(body.room || url.searchParams.get('room') || 'island-1')
         .replace(/[^a-zA-Z0-9_-]/g, '')
         .slice(0, 32) || 'island-1';
@@ -1075,9 +1148,14 @@ export default {
       const doRes = await stub.fetch('https://internal/internal/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(action === 'reset_visitors' ? { action: 'list' } : body)
       });
       const data = await doRes.json();
+      const dbStats = await getAdminDbStats(env, 14);
+      if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
+        dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
+      }
+      data.stats = dbStats;
       return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
     }
 

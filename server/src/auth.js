@@ -166,7 +166,8 @@ function withFragment(returnUrl, key, value) {
 // D1 저장소
 // ---------------------------------------------------------------------------
 let schemaReady = false;
-async function ensureSchema(env) {
+export async function ensureSchema(env) {
+  if (!env || !env.DB) return;
   if (schemaReady) return;
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS users (
@@ -187,7 +188,178 @@ async function ensureSchema(env) {
   await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_refresh TEXT DEFAULT ''`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE users ADD COLUMN nickname TEXT DEFAULT ''`).run().catch(() => {});
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_users_nickname ON users(nickname)`).run().catch(() => {});
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS daily_visitors (
+      date_key TEXT NOT NULL,
+      visit_token TEXT NOT NULL,
+      first_seen_at INTEGER NOT NULL,
+      last_seen_at INTEGER NOT NULL,
+      room TEXT NOT NULL DEFAULT 'island-1',
+      PRIMARY KEY (date_key, visit_token)
+    )`
+  ).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_daily_visitors_date ON daily_visitors(date_key)`).run().catch(() => {});
   schemaReady = true;
+}
+
+export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'island-1') {
+  if (!env || !env.DB || !dateKey || !visitToken) return null;
+  try {
+    await ensureSchema(env);
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO daily_visitors (date_key, visit_token, first_seen_at, last_seen_at, room)
+       VALUES (?1, ?2, ?3, ?3, ?4)
+       ON CONFLICT(date_key, visit_token) DO UPDATE SET
+         last_seen_at = ?3,
+         room = ?4`
+    ).bind(String(dateKey), String(visitToken), now, String(room || 'island-1')).run();
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM daily_visitors WHERE date_key = ?1`
+    ).bind(String(dateKey)).first();
+    return Math.max(1, Number(row && row.cnt) || 1);
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function resetDailyVisitorsInDb(env, dateKey, scope = 'today') {
+  if (!env || !env.DB) return false;
+  try {
+    await ensureSchema(env);
+    if (scope === 'all') {
+      await env.DB.prepare(`DELETE FROM daily_visitors`).run();
+    } else {
+      const targetDate = String(dateKey || kstDateKey());
+      await env.DB.prepare(`DELETE FROM daily_visitors WHERE date_key = ?1`).bind(targetDate).run();
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function getAdminDbStats(env, days = 14) {
+  if (!env || !env.DB) {
+    return { dbBound: false };
+  }
+  try {
+    await ensureSchema(env);
+    const todayKey = kstDateKey();
+    const dayKeys = [];
+    const baseMs = Date.now() + 9 * 3600 * 1000;
+    for (let i = 0; i < days; i++) {
+      const d = new Date(baseMs - i * 86400 * 1000).toISOString().slice(0, 10);
+      dayKeys.push(d);
+    }
+    const oldestKey = dayKeys[dayKeys.length - 1] || todayKey;
+
+    // 1. 전체 회원 수 및 소셜 공급자별 회원 수
+    const providerRows = await env.DB.prepare(
+      `SELECT provider, COUNT(*) AS cnt FROM users GROUP BY provider`
+    ).all();
+    const byProvider = { kakao: 0, naver: 0, google: 0 };
+    let totalMembers = 0;
+    for (const r of (providerRows && providerRows.results) || []) {
+      const p = String(r.provider || '');
+      const c = Number(r.cnt) || 0;
+      totalMembers += c;
+      if (byProvider[p] !== undefined) byProvider[p] += c;
+    }
+
+    // 2. 일별 순방문자 수 (daily_visitors 테이블)
+    const visitRows = await env.DB.prepare(
+      `SELECT date_key, COUNT(*) AS cnt FROM daily_visitors WHERE date_key >= ?1 GROUP BY date_key`
+    ).bind(oldestKey).all();
+    const visitMap = new Map();
+    for (const r of (visitRows && visitRows.results) || []) {
+      visitMap.set(String(r.date_key), Number(r.cnt) || 0);
+    }
+
+    // 3. 일별 신규 소셜 가입자 수 및 일별 로그인 활성 회원 수 (KST 기준)
+    const signupRows = await env.DB.prepare(
+      `SELECT strftime('%Y-%m-%d', (created_at + 32400000) / 1000, 'unixepoch') AS date_key,
+              provider,
+              COUNT(*) AS cnt
+       FROM users
+       GROUP BY date_key, provider`
+    ).all();
+    const signupMap = new Map();
+    for (const r of (signupRows && signupRows.results) || []) {
+      const dk = String(r.date_key || '');
+      if (!dk) continue;
+      if (!signupMap.has(dk)) {
+        signupMap.set(dk, { total: 0, kakao: 0, naver: 0, google: 0 });
+      }
+      const entry = signupMap.get(dk);
+      const c = Number(r.cnt) || 0;
+      entry.total += c;
+      if (entry[r.provider] !== undefined) entry[r.provider] += c;
+    }
+
+    const activeRows = await env.DB.prepare(
+      `SELECT strftime('%Y-%m-%d', (last_login_at + 32400000) / 1000, 'unixepoch') AS date_key,
+              COUNT(*) AS cnt
+       FROM users
+       GROUP BY date_key`
+    ).all();
+    const activeMap = new Map();
+    for (const r of (activeRows && activeRows.results) || []) {
+      activeMap.set(String(r.date_key || ''), Number(r.cnt) || 0);
+    }
+
+    const dailySeries = dayKeys.map(dk => {
+      const sg = signupMap.get(dk) || { total: 0, kakao: 0, naver: 0, google: 0 };
+      return {
+        date: dk,
+        visitors: visitMap.get(dk) || 0,
+        newMembers: sg.total,
+        kakaoNew: sg.kakao,
+        naverNew: sg.naver,
+        googleNew: sg.google,
+        activeMembers: activeMap.get(dk) || 0
+      };
+    });
+
+    // 4. 최근 가입·접속 회원 목록 (최대 30명)
+    const recentRows = await env.DB.prepare(
+      `SELECT id, provider, nickname, created_at, last_login_at, daily_key
+       FROM users
+       ORDER BY created_at DESC
+       LIMIT 30`
+    ).all();
+    const recentUsers = ((recentRows && recentRows.results) || []).map(u => {
+      const pCfg = PROVIDERS[u.provider] || { label: String(u.provider || '간편') };
+      let nick = String(u.nickname || '').trim();
+      return {
+        id: String(u.id || ''),
+        provider: String(u.provider || ''),
+        providerLabel: pCfg.label,
+        nickname: nick || '별명 미설정',
+        createdAt: Number(u.created_at) || 0,
+        lastLoginAt: Number(u.last_login_at) || 0,
+        dailyKey: String(u.daily_key || '')
+      };
+    });
+
+    const todayEntry = dailySeries[0] || { visitors: 0, newMembers: 0, activeMembers: 0 };
+    return {
+      dbBound: true,
+      todayDate: todayKey,
+      totalMembers,
+      byProvider,
+      todayVisitors: todayEntry.visitors,
+      todayNewMembers: todayEntry.newMembers,
+      todayActiveMembers: todayEntry.activeMembers,
+      dailySeries,
+      recentUsers
+    };
+  } catch (e) {
+    return {
+      dbBound: true,
+      error: String((e && e.message) || e)
+    };
+  }
 }
 
 async function upsertUserOnLogin(env, uid, provider, accessToken = '', refreshToken = '') {
