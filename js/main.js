@@ -3093,7 +3093,23 @@ class OceanMetaverseApp {
 
     const dataUrl = outCanvas.toDataURL('image/png');
     this.lastPhotoDataUrl = dataUrl;
-    document.getElementById('photo-preview-img').src = dataUrl;
+    this.lastCapturedMediaType = 'photo';
+
+    const titleEl = document.getElementById('photo-modal-title');
+    const descEl = document.getElementById('photo-modal-desc');
+    if (titleEl) titleEl.textContent = 'MULSEOM · 물섬 추억 사진';
+    if (descEl) descEl.textContent = '사진을 저장하거나 친구들에게 공유해보세요';
+
+    const vidEl = document.getElementById('photo-preview-video');
+    if (vidEl) {
+      try { vidEl.pause(); } catch (e) {}
+      vidEl.classList.add('hidden');
+    }
+    const imgEl = document.getElementById('photo-preview-img');
+    if (imgEl) {
+      imgEl.src = dataUrl;
+      imgEl.classList.remove('hidden');
+    }
     document.getElementById('photo-modal').classList.remove('hidden');
 
     outCanvas.toBlob(blob => {
@@ -3101,7 +3117,256 @@ class OceanMetaverseApp {
     }, 'image/png');
   }
 
+  setCaptureMode(mode) {
+    this.captureMode = mode === 'video' ? 'video' : 'photo';
+    const svgPhoto = document.getElementById('snap-svg-photo');
+    const svgVideo = document.getElementById('snap-svg-video');
+    const choicePhoto = document.getElementById('capture-choice-photo');
+    const choiceVideo = document.getElementById('capture-choice-video');
+    if (svgPhoto && svgVideo) {
+      svgPhoto.classList.toggle('hidden', this.captureMode === 'video');
+      svgVideo.classList.toggle('hidden', this.captureMode !== 'video');
+    }
+    if (choicePhoto) choicePhoto.classList.toggle('active', this.captureMode === 'photo');
+    if (choiceVideo) choiceVideo.classList.toggle('active', this.captureMode === 'video');
+  }
+
+  toggleVideoRecording() {
+    if (this.isRecordingVideo) {
+      this.stopVideoRecording();
+    } else {
+      this.startVideoRecording();
+    }
+  }
+
+  startVideoRecording() {
+    if (this.isRecordingVideo) return;
+    if (!this.sound.ctx) {
+      this.sound.init();
+      this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
+      this._syncSoundButton();
+    }
+    this.sound.playPop();
+
+    const glCanvas = this.renderer && this.renderer.domElement;
+    const captureFn = glCanvas && (glCanvas.captureStream || glCanvas.mozCaptureStream || glCanvas.webkitCaptureStream);
+    if (!captureFn || typeof window.MediaRecorder === 'undefined') {
+      this.showToast('📷', '이 브라우저에서는 영상 녹화를 지원하지 않아요', '대신 기념사진을 촬영해 드릴게요!');
+      this.takeSnapshotPhoto();
+      return;
+    }
+
+    let canvasStream = null;
+    try {
+      canvasStream = captureFn.call(glCanvas, 30);
+    } catch (e) {
+      this.showToast('📷', '영상 스트림을 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+      return;
+    }
+
+    const combinedTracks = [...canvasStream.getVideoTracks()];
+    this._videoAudioTapGain = null;
+    this._videoAudioStreamDest = null;
+    try {
+      if (this.sound && this.sound.ctx && this.sound.masterGain && !this.sound.muted && typeof this.sound.ctx.createMediaStreamDestination === 'function') {
+        const audioDest = this.sound.ctx.createMediaStreamDestination();
+        const tapGain = this.sound.ctx.createGain();
+        tapGain.gain.value = 1.0;
+        this.sound.masterGain.connect(tapGain);
+        tapGain.connect(audioDest);
+        this._videoAudioTapGain = tapGain;
+        this._videoAudioStreamDest = audioDest;
+        const audioTracks = audioDest.stream.getAudioTracks();
+        if (audioTracks && audioTracks.length > 0) {
+          combinedTracks.push(audioTracks[0]);
+        }
+      }
+    } catch (e) {}
+
+    const recordStream = new MediaStream(combinedTracks);
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    let chosenMime = '';
+    for (let i = 0; i < mimeCandidates.length; i++) {
+      try {
+        if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(mimeCandidates[i])) {
+          chosenMime = mimeCandidates[i];
+          break;
+        }
+      } catch (e) {}
+    }
+
+    let recorder = null;
+    try {
+      const opts = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 };
+      recorder = new MediaRecorder(recordStream, opts);
+    } catch (e) {
+      try {
+        recorder = new MediaRecorder( canvasStream );
+      } catch (e2) {
+        this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+        return;
+      }
+    }
+
+    this._videoChunks = [];
+    this._videoMimeType = (recorder && recorder.mimeType) || chosenMime || 'video/mp4';
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) {
+        this._videoChunks.push(ev.data);
+      }
+    };
+    recorder.onstop = () => {
+      this._finalizeVideoRecording();
+    };
+
+    try {
+      recorder.start(250);
+    } catch (e) {
+      this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+      return;
+    }
+
+    this._mediaRecorder = recorder;
+    this.isRecordingVideo = true;
+    this._videoStartMs = performance.now();
+    this._syncVideoRecordingUI();
+
+    if (this._videoTimerInterval) clearInterval(this._videoTimerInterval);
+    this._videoTimerInterval = setInterval(() => {
+      if (!this.isRecordingVideo) return;
+      const elapsedSec = Math.floor((performance.now() - this._videoStartMs) / 1000);
+      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+      const ss = String(elapsedSec % 60).padStart(2, '0');
+      const timerEl = document.getElementById('video-rec-timer');
+      if (timerEl) timerEl.textContent = `${mm}:${ss}`;
+      if (elapsedSec >= 30) {
+        this.stopVideoRecording();
+      }
+    }, 250);
+
+    this.showToast('🎬', '바다 영상 촬영을 시작했어요', '최대 30초까지 녹화되며 [촬영 완료]를 누르면 저장돼요.');
+  }
+
+  stopVideoRecording() {
+    if (!this.isRecordingVideo) return;
+    this.isRecordingVideo = false;
+    if (this._videoTimerInterval) {
+      clearInterval(this._videoTimerInterval);
+      this._videoTimerInterval = null;
+    }
+    if (this._videoAudioTapGain) {
+      try { this._videoAudioTapGain.disconnect(); } catch (e) {}
+      this._videoAudioTapGain = null;
+    }
+    this._videoAudioStreamDest = null;
+    this._syncVideoRecordingUI();
+
+    if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') {
+      try {
+        this._mediaRecorder.stop();
+      } catch (e) {
+        this._finalizeVideoRecording();
+      }
+    } else {
+      this._finalizeVideoRecording();
+    }
+  }
+
+  _syncVideoRecordingUI() {
+    const recBanner = document.getElementById('video-rec-banner');
+    const snapBtn = document.getElementById('snap-btn');
+    const snapLabel = document.getElementById('snap-btn-label');
+    const chillVideoBtn = document.getElementById('chill-video-btn');
+    const timerEl = document.getElementById('video-rec-timer');
+
+    if (recBanner) recBanner.classList.toggle('hidden', !this.isRecordingVideo);
+    if (this.isRecordingVideo && timerEl) timerEl.textContent = '00:00';
+    if (snapBtn) snapBtn.classList.toggle('recording', Boolean(this.isRecordingVideo));
+    if (snapLabel) snapLabel.textContent = this.isRecordingVideo ? '완료' : '촬영';
+    if (chillVideoBtn) {
+      chillVideoBtn.classList.toggle('recording', Boolean(this.isRecordingVideo));
+      chillVideoBtn.textContent = this.isRecordingVideo ? '⏹ 완료' : '🎬 영상';
+    }
+  }
+
+  _finalizeVideoRecording() {
+    this.sound.playPop();
+    if (!this._videoChunks || this._videoChunks.length === 0) return;
+
+    const mime = this._videoMimeType || 'video/mp4';
+    const isMp4 = mime.indexOf('mp4') !== -1;
+    const blob = new Blob(this._videoChunks, { type: isMp4 ? 'video/mp4' : 'video/webm' });
+    this._videoChunks = [];
+    this.lastVideoBlob = blob;
+    this.lastVideoExt = isMp4 ? 'mp4' : 'webm';
+    this.lastVideoMime = isMp4 ? 'video/mp4' : 'video/webm';
+
+    if (this.lastVideoUrl) {
+      try { URL.revokeObjectURL(this.lastVideoUrl); } catch (e) {}
+    }
+    this.lastVideoUrl = URL.createObjectURL(blob);
+    this.lastCapturedMediaType = 'video';
+
+    const titleEl = document.getElementById('photo-modal-title');
+    const descEl = document.getElementById('photo-modal-desc');
+    if (titleEl) titleEl.textContent = 'MULSEOM · 물섬 추억 영상';
+    if (descEl) descEl.textContent = '영상을 저장하거나 친구들에게 공유해보세요';
+
+    const imgEl = document.getElementById('photo-preview-img');
+    if (imgEl) imgEl.classList.add('hidden');
+
+    const vidEl = document.getElementById('photo-preview-video');
+    if (vidEl) {
+      vidEl.src = this.lastVideoUrl;
+      vidEl.classList.remove('hidden');
+      try {
+        const p = vidEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
+
+    document.getElementById('photo-modal').classList.remove('hidden');
+  }
+
   async shareOrDownloadPhoto() {
+    if (this.lastCapturedMediaType === 'video' && this.lastVideoBlob && this.lastVideoUrl) {
+      const ext = this.lastVideoExt || 'mp4';
+      const mime = this.lastVideoMime || 'video/mp4';
+      const fileName = `MULSEOM_물섬_${this.player.config.name}.${ext}`;
+
+      if (navigator.canShare && navigator.share) {
+        try {
+          const file = new File([this.lastVideoBlob], fileName, { type: mime });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'MULSEOM · 물섬',
+              text: `${this.player.config.name}의 바닷속 물멍 영상 🫧`,
+              files: [file]
+            });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      const link = document.createElement('a');
+      link.href = this.lastVideoUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      this.showToast('📥', '추억 영상을 저장했어요!', '갤러리나 다운로드 폴더에서 확인해보세요.');
+      return;
+    }
+
     if (!this.lastPhotoDataUrl) return;
     const fileName = `MULSEOM_물섬_${this.player.config.name}.png`;
 
@@ -6745,22 +7010,208 @@ class OceanMetaverseApp {
       this.cycleOceanMood();
     });
 
-    document.getElementById('snap-btn').addEventListener('click', () => {
-      this.takeSnapshotPhoto();
+    const snapBtn = document.getElementById('snap-btn');
+    const capturePopover = document.getElementById('capture-mode-popover');
+    const choicePhotoBtn = document.getElementById('capture-choice-photo');
+    const choiceVideoBtn = document.getElementById('capture-choice-video');
+    const chillSnapBtn = document.getElementById('chill-snap-btn');
+    const chillVideoBtn = document.getElementById('chill-video-btn');
+    const recStopBtn = document.getElementById('video-rec-stop-btn');
+
+    this.captureMode = 'photo';
+    this.setCaptureMode('photo');
+
+    let snapHoldTimer = null;
+    let snapLongPressTriggered = false;
+
+    const closeCapturePopover = () => {
+      if (capturePopover) capturePopover.classList.add('hidden');
+    };
+
+    const openCapturePopover = () => {
+      if (!capturePopover) return;
+      this.setCaptureMode(this.captureMode || 'photo');
+      capturePopover.classList.remove('hidden');
+      this.sound.playPop();
+    };
+
+    if (snapBtn) {
+      let snapDownX = 0;
+      let snapDownY = 0;
+      const clearSnapHold = () => {
+        if (snapHoldTimer) {
+          clearTimeout(snapHoldTimer);
+          snapHoldTimer = null;
+        }
+      };
+
+      snapBtn.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        snapDownX = e.clientX || 0;
+        snapDownY = e.clientY || 0;
+        snapLongPressTriggered = false;
+        clearSnapHold();
+        snapHoldTimer = setTimeout(() => {
+          snapHoldTimer = null;
+          if (!this.isRecordingVideo) {
+            snapLongPressTriggered = true;
+            openCapturePopover();
+          }
+        }, 260);
+      });
+
+      snapBtn.addEventListener('pointermove', e => {
+        if (!snapHoldTimer) return;
+        const dx = (e.clientX || 0) - snapDownX;
+        const dy = (e.clientY || 0) - snapDownY;
+        if (dx * dx + dy * dy > 784) {
+          clearSnapHold();
+        }
+      });
+
+      snapBtn.addEventListener('pointerup', e => {
+        clearSnapHold();
+        if (snapLongPressTriggered && capturePopover && !capturePopover.classList.contains('hidden')) {
+          const el = document.elementFromPoint(e.clientX || 0, e.clientY || 0);
+          if (el && choicePhotoBtn && (el === choicePhotoBtn || choicePhotoBtn.contains(el))) {
+            closeCapturePopover();
+            this.setCaptureMode('photo');
+            this.takeSnapshotPhoto();
+          } else if (el && choiceVideoBtn && (el === choiceVideoBtn || choiceVideoBtn.contains(el))) {
+            closeCapturePopover();
+            this.setCaptureMode('video');
+            this.startVideoRecording();
+          }
+        }
+      });
+      snapBtn.addEventListener('pointercancel', clearSnapHold);
+
+      snapBtn.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        clearSnapHold();
+        if (!this.isRecordingVideo) {
+          snapLongPressTriggered = true;
+          openCapturePopover();
+        }
+      });
+
+      snapBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        clearSnapHold();
+        if (snapLongPressTriggered) {
+          snapLongPressTriggered = false;
+          return;
+        }
+        if (this.isRecordingVideo) {
+          closeCapturePopover();
+          this.stopVideoRecording();
+          return;
+        }
+        if (capturePopover && !capturePopover.classList.contains('hidden')) {
+          closeCapturePopover();
+          return;
+        }
+        if (this.captureMode === 'video') {
+          this.startVideoRecording();
+        } else {
+          this.takeSnapshotPhoto();
+        }
+      });
+    }
+
+    if (choicePhotoBtn) {
+      choicePhotoBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        closeCapturePopover();
+        this.setCaptureMode('photo');
+        this.takeSnapshotPhoto();
+      });
+    }
+
+    if (choiceVideoBtn) {
+      choiceVideoBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        closeCapturePopover();
+        this.setCaptureMode('video');
+        this.startVideoRecording();
+      });
+    }
+
+    document.addEventListener('pointerdown', e => {
+      if (capturePopover && !capturePopover.classList.contains('hidden')) {
+        if (!capturePopover.contains(e.target) && (!snapBtn || !snapBtn.contains(e.target))) {
+          closeCapturePopover();
+        }
+      }
     });
 
-    document.getElementById('chill-snap-btn').addEventListener('click', () => {
-      this.takeSnapshotPhoto();
-    });
+    if (chillSnapBtn) {
+      let chillHoldTimer = null;
+      let chillLongPressed = false;
+      chillSnapBtn.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        chillLongPressed = false;
+        if (chillHoldTimer) clearTimeout(chillHoldTimer);
+        chillHoldTimer = setTimeout(() => {
+          chillHoldTimer = null;
+          chillLongPressed = true;
+          this.toggleVideoRecording();
+        }, 320);
+      });
+      const clearChillHold = () => {
+        if (chillHoldTimer) {
+          clearTimeout(chillHoldTimer);
+          chillHoldTimer = null;
+        }
+      };
+      chillSnapBtn.addEventListener('pointerup', clearChillHold);
+      chillSnapBtn.addEventListener('pointercancel', clearChillHold);
+      chillSnapBtn.addEventListener('pointerleave', clearChillHold);
+      chillSnapBtn.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        clearChillHold();
+        chillLongPressed = true;
+        this.toggleVideoRecording();
+      });
+      chillSnapBtn.addEventListener('click', () => {
+        clearChillHold();
+        if (chillLongPressed) {
+          chillLongPressed = false;
+          return;
+        }
+        this.takeSnapshotPhoto();
+      });
+    }
+
+    if (chillVideoBtn) {
+      chillVideoBtn.addEventListener('click', () => {
+        this.toggleVideoRecording();
+      });
+    }
+
+    if (recStopBtn) {
+      recStopBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.stopVideoRecording();
+      });
+    }
+
+    const closePhotoModal = () => {
+      const vidEl = document.getElementById('photo-preview-video');
+      if (vidEl) {
+        try { vidEl.pause(); } catch (e) {}
+      }
+      document.getElementById('photo-modal').classList.add('hidden');
+    };
 
     document.getElementById('close-photo-btn').addEventListener('click', () => {
       this.sound.playPop();
-      document.getElementById('photo-modal').classList.add('hidden');
+      closePhotoModal();
     });
 
     document.getElementById('photo-modal').addEventListener('click', e => {
       if (e.target.id === 'photo-modal') {
-        document.getElementById('photo-modal').classList.add('hidden');
+        closePhotoModal();
       }
     });
 
