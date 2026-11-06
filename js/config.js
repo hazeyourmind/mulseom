@@ -58,9 +58,6 @@
       defaultRoom: 'island-1',
       // 간편 소셜 로그인(카카오·구글·네이버) + 로그인 유저 클라우드 저장 서버
       authApiBase: 'https://mulseom-realtime-dev.hazeyourmind.workers.dev',
-      // 추후 정식 계정·도감 클라우드 저장 단계용 (현재는 사용하지 않음)
-      supabaseUrl: '',
-      supabaseAnonKey: '',
       features: {
         realtimePresence: true,  // 실시간 접속자 수 표시
         positionSync: true,      // 캐릭터 실시간 위치·모션 동기화
@@ -80,8 +77,6 @@
       defaultRoom: 'island-1',
       // 운영계 소셜 로그인 + 클라우드 저장 서버 (키가 등록되기 전에는 UI에서 로그인 영역을 자동으로 숨김)
       authApiBase: 'https://mulseom-realtime.hazeyourmind.workers.dev',
-      supabaseUrl: '',
-      supabaseAnonKey: '',
       features: {
         realtimePresence: true,
         positionSync: true,
@@ -105,10 +100,6 @@
   G.REALTIME_CONFIG = {
     wsUrl: cfg.realtimeWsUrl,
     defaultRoom: cfg.defaultRoom || 'island-1'
-  };
-  G.CLOUD_AUTH_CONFIG = {
-    supabaseUrl: cfg.supabaseUrl,
-    supabaseAnonKey: cfg.supabaseAnonKey
   };
 
   // 개발계에서만 화면 구석에 작은 'DEV' 표시 (운영계에는 표시되지 않음)

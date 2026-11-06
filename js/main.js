@@ -11,14 +11,6 @@ if (typeof window.Game.ADMIN_TEST_MODE !== 'boolean') {
 const MIRACLE_INTERVAL_SEC = 30 * 60; // 30분(1800초) 간격 순환
 const MIRACLE_DURATION_SEC = 90.0;    // 한 번 발생할 때 90초 동안 웅장하게 지속!
 
-// 수파베이스(Supabase) 주소·공개 열쇠 설정 객체.
-// 실제 값은 js/config.js 에서 운영계/개발계별로 지정합니다(여기 값은 config.js가 없을 때의 기본값).
-// 주의: 아직 이 값을 사용하는 연동 코드는 없습니다. 실시간 접속자·로그인 연동은 개발계에서 별도로 구현 예정입니다.
-window.Game.CLOUD_AUTH_CONFIG = window.Game.CLOUD_AUTH_CONFIG || {
-  supabaseUrl: '',
-  supabaseAnonKey: ''
-};
-
 // 신규 기능 스위치 (js/config.js 의 features 값을 따름. 없으면 모두 꺼짐)
 window.Game.FEATURES = window.Game.FEATURES || {};
 function mulseomFeatureOn(key) {
@@ -2453,8 +2445,8 @@ class OceanMetaverseApp {
   }
 
   _updateHotSpringContextBtn() {
-    const btn = document.getElementById('hotspring-action-btn');
-    const sanctDockRestBtn = document.getElementById('sanctuary-rest-btn');
+    const btn = this._hsContextBtnEl || (this._hsContextBtnEl = document.getElementById('hotspring-action-btn'));
+    const sanctDockRestBtn = this._sanctDockRestBtnEl || (this._sanctDockRestBtnEl = document.getElementById('sanctuary-rest-btn'));
     if (!btn || !this.world || !this.playerPos) return;
 
     const applyBtnState = (el, hidden, text = null, standing = false, contextTarget = null) => {
@@ -5413,7 +5405,10 @@ class OceanMetaverseApp {
   _updateHotSpringRainbowState() {
     if (!this.world || !this.world.hotSpring || !this.playerPos) return;
     const hs = this.world.hotSpring;
-    let gatherCount = this.npcs.filter(n => n.restSeat).length; // 기본 3명의 NPC가 온천에서 휴식 중
+    let gatherCount = 0; // 기본 3명의 NPC가 온천에서 휴식 중
+    for (let i = 0, len = this.npcs.length; i < len; i++) {
+      if (this.npcs[i] && this.npcs[i].restSeat) gatherCount++;
+    }
     const inPublic = this.activeSpace === 'public';
     const playerDist = inPublic ? Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) : 999;
     if (inPublic && ((this.isPlayerResting && !this.restingAtSanctuary) || playerDist <= 12.2)) {
@@ -5424,8 +5419,8 @@ class OceanMetaverseApp {
     const prevRainbow = Boolean(hs.rainbowActive);
     this.world.setHotSpringRainbow(rainbowOn);
 
-    const topBtn = document.getElementById('hotspring-btn');
-    const topLabel = document.getElementById('hotspring-top-label');
+    const topBtn = this._hsTopBtnEl || (this._hsTopBtnEl = document.getElementById('hotspring-btn'));
+    const topLabel = this._hsTopLabelEl || (this._hsTopLabelEl = document.getElementById('hotspring-top-label'));
     if (topBtn && topBtn.classList.contains('rainbow-on') !== rainbowOn) {
       topBtn.classList.toggle('rainbow-on', rainbowOn);
     }
@@ -6324,7 +6319,7 @@ class OceanMetaverseApp {
   }
 
   _updateSecretSpotDiscovery(dt, forceBanner = false) {
-    const bannerEl = document.getElementById('spot-discovery-banner');
+    const bannerEl = this._spotBannerEl || (this._spotBannerEl = document.getElementById('spot-discovery-banner'));
     if (bannerEl && !bannerEl.classList.contains('hidden')) {
       bannerEl.classList.add('hidden');
     }
@@ -9755,7 +9750,7 @@ class OceanMetaverseApp {
     const rawT = Math.min(1, st.elapsed / Math.max(0.01, st.duration));
     // 양끝이 매끄럽게 감속하는 S-커브 보간 (Hermite smoothstep)
     const smoothT = rawT * rawT * (3 - 2 * rawT);
-    const veil = document.getElementById('water-crossing-veil');
+    const veil = this._waterCrossingVeilEl || (this._waterCrossingVeilEl = document.getElementById('water-crossing-veil'));
 
     if (rawT >= 1) {
       st.active = false;
@@ -10647,13 +10642,7 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (this.hintHideTimer > 0) {
-      this.hintHideTimer -= dt;
-      if (this.hintHideTimer <= 0) {
-        const hintEl = document.getElementById('control-hint');
-        if (hintEl) hintEl.classList.add('fade-out');
-      }
-    }
+    const desiredTarget = this._camDesiredTargetVec || (this._camDesiredTargetVec = new THREE.Vector3());
 
     let moveX = this.joyVec.x;
     let moveZ = this.joyVec.y;
@@ -10688,15 +10677,17 @@ class OceanMetaverseApp {
         });
 
         const restHub = this.restingAtSanctuary ? this.world.sanctuary : this.world.hotSpring;
-        const desiredTarget = this.restingAtSanctuary
-          ? new THREE.Vector3(this.playerPos.x, this.playerPos.y + (isSanctLie ? 0.88 : 1.02), this.playerPos.z)
-          : restHub
-          ? new THREE.Vector3(
-              (this.playerPos.x + restHub.x) * 0.5,
-              this.playerPos.y + 0.80,
-              (this.playerPos.z + restHub.z) * 0.5
-            )
-          : new THREE.Vector3(this.playerPos.x, this.playerPos.y + 0.80, this.playerPos.z);
+        if (this.restingAtSanctuary) {
+          desiredTarget.set(this.playerPos.x, this.playerPos.y + (isSanctLie ? 0.88 : 1.02), this.playerPos.z);
+        } else if (restHub) {
+          desiredTarget.set(
+            (this.playerPos.x + restHub.x) * 0.5,
+            this.playerPos.y + 0.80,
+            (this.playerPos.z + restHub.z) * 0.5
+          );
+        } else {
+          desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.80, this.playerPos.z);
+        }
         this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6));
 
         this._updateHotSpringRainbowState();
@@ -10721,7 +10712,7 @@ class OceanMetaverseApp {
           isTowelLying: true,
           speedRatio: 0
         });
-        const desiredTarget = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
+        desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
         this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6.5));
         this._updateHotSpringContextBtn();
         this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
@@ -10755,7 +10746,7 @@ class OceanMetaverseApp {
 
     const inputMag = Math.min(1.0, Math.hypot(moveX, moveZ));
 
-    const desiredDir = new THREE.Vector3();
+    const desiredDir = (this._moveDesiredDirVec || (this._moveDesiredDirVec = new THREE.Vector3())).set(0, 0, 0);
     let desiredStrength = 0;
     let followFeedVx = 0;
     let followFeedVz = 0;
@@ -10771,12 +10762,12 @@ class OceanMetaverseApp {
       }
       desiredStrength = inputMag;
 
-      const camForward = new THREE.Vector3();
+      const camForward = this._moveCamForwardVec || (this._moveCamForwardVec = new THREE.Vector3());
       this.camera.getWorldDirection(camForward);
       camForward.y = 0;
       if (camForward.length() < 0.001) camForward.set(0, 0, -1);
       else camForward.normalize();
-      const camRight = new THREE.Vector3(-camForward.z, 0, camForward.x);
+      const camRight = (this._moveCamRightVec || (this._moveCamRightVec = new THREE.Vector3())).set(-camForward.z, 0, camForward.x);
 
       desiredDir
         .addScaledVector(camForward, -moveZ)
@@ -11244,13 +11235,15 @@ class OceanMetaverseApp {
       ? this.swimTogetherSession.creature
       : null;
     const camTargetLift = this.waterState === 'land' ? 1.05 : 0.80;
-    const desiredTarget = swimPartner
-      ? new THREE.Vector3(
-          this.playerPos.x * 0.72 + swimPartner.root.position.x * 0.28,
-          (this.playerPos.y + 0.72) * 0.72 + swimPartner.root.position.y * 0.28,
-          this.playerPos.z * 0.72 + swimPartner.root.position.z * 0.28
-        )
-      : new THREE.Vector3(this.playerPos.x, this.playerPos.y + camTargetLift, this.playerPos.z);
+    if (swimPartner) {
+      desiredTarget.set(
+        this.playerPos.x * 0.72 + swimPartner.root.position.x * 0.28,
+        (this.playerPos.y + 0.72) * 0.72 + swimPartner.root.position.y * 0.28,
+        this.playerPos.z * 0.72 + swimPartner.root.position.z * 0.28
+      );
+    } else {
+      desiredTarget.set(this.playerPos.x, this.playerPos.y + camTargetLift, this.playerPos.z);
+    }
     this.controls.target.lerp(desiredTarget, Math.min(1, dt * (swimPartner ? 6.5 : 8.5)));
 
     this._updateHotSpringRainbowState();
@@ -11259,90 +11252,102 @@ class OceanMetaverseApp {
   }
 
   _updateZoneStatusUI(groundY) {
-    const zoneNameEl = document.getElementById('zone-name');
-    const depthEl = document.getElementById('depth-text');
-    const dotEl = document.getElementById('zone-dot');
+    const zoneNameEl = this._zoneNameEl || (this._zoneNameEl = document.getElementById('zone-name'));
+    const depthEl = this._depthTextEl || (this._depthTextEl = document.getElementById('depth-text'));
+    const dotEl = this._zoneDotEl || (this._zoneDotEl = document.getElementById('zone-dot'));
+    if (!zoneNameEl || !depthEl || !dotEl) return;
 
-    const buddy = (this.activeSpace === 'public' && this.creaturesMgr.buddyCreature)
-      ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
+    const buddyCreature = (this.activeSpace === 'public' && this.creaturesMgr)
+      ? this.creaturesMgr.buddyCreature
+      : null;
+    const buddy = buddyCreature
+      ? (buddyCreature.spec || window.Game.FISH_CATALOG.find(f => f.id === buddyCreature.speciesId))
       : null;
     const buddyTag = buddy ? ` · 💕${buddy.name}` : '';
+
+    let nextZoneName = '';
+    let nextDepthText = '';
+    let nextDotClass = 'zone-dot';
 
     if (this.isPlayerResting) {
       if (this.restingAtSanctuary) {
         const visitCnt = this.creaturesMgr ? this.creaturesMgr.getSanctuaryBuddySpecs(6).length : 0;
-        zoneNameEl.textContent = '🏖️ 내 해변 아지트';
-        depthEl.textContent = visitCnt > 0 ? `모래톱 휴식 · 🫧친구 ${visitCnt}마리 마실` : '모래톱 휴식';
+        nextZoneName = '🏖️ 내 해변 아지트';
+        nextDepthText = visitCnt > 0 ? `모래톱 휴식 · 🫧친구 ${visitCnt}마리 마실` : '모래톱 휴식';
       } else {
         const hs = this.world.hotSpring;
-        zoneNameEl.textContent = hs && hs.rainbowActive ? '✨ 오로라 해저 노천 온천' : '♨️ 해저 노천 온천';
-        depthEl.textContent = `온천 스파 휴식${buddyTag}`;
+        nextZoneName = hs && hs.rainbowActive ? '✨ 오로라 해저 노천 온천' : '♨️ 해저 노천 온천';
+        nextDepthText = `온천 스파 휴식${buddyTag}`;
       }
-      dotEl.className = 'zone-dot hotspring';
-      return;
-    }
-
-    if (this.activeSpace === 'my_sanctuary') {
+      nextDotClass = 'zone-dot hotspring';
+    } else if (this.activeSpace === 'my_sanctuary') {
       const visitCnt = this.creaturesMgr ? this.creaturesMgr.getSanctuaryBuddySpecs(6).length : 0;
-      zoneNameEl.textContent = '🏖️ 내 해변 아지트';
+      nextZoneName = '🏖️ 내 해변 아지트';
       if (this.isSanctuaryDecorating) {
-        depthEl.textContent = this.isLoggedInAccount() ? '가구 꾸미기 중 (자동 저장)' : '가구 꾸미기 중';
+        nextDepthText = this.isLoggedInAccount() ? '가구 꾸미기 중 (자동 저장)' : '가구 꾸미기 중';
       } else {
-        depthEl.textContent = visitCnt > 0
+        nextDepthText = visitCnt > 0
           ? `모래톱 산책 · 🫧친구 ${visitCnt}마리 마실`
           : '나만의 모래톱 산책';
       }
-      dotEl.className = 'zone-dot';
-      return;
-    }
-
-    if (this.activeSpace !== 'public') {
+      nextDotClass = 'zone-dot';
+    } else if (this.activeSpace !== 'public') {
       const spot = (this.world && this.world.secretSpots || []).find(s => s.id === this.activeSpace);
-      zoneNameEl.textContent = spot ? `${spot.icon} ${spot.title}` : '독립 신비 공간';
+      nextZoneName = spot ? `${spot.icon} ${spot.title}` : '독립 신비 공간';
       const depthM = Math.max(2.0, Math.abs(this.playerPos.y)).toFixed(0);
-      depthEl.textContent = `수심 약 ${depthM}미터 · 신비 공간 감상`;
-      dotEl.className = this.activeSpace === 'sea_of_light' ? 'zone-dot deep' : 'zone-dot shallow';
-      return;
-    }
-
-    if (this.waterState === 'land') {
+      nextDepthText = `수심 약 ${depthM}미터 · 신비 공간 감상`;
+      nextDotClass = this.activeSpace === 'sea_of_light' ? 'zone-dot deep' : 'zone-dot shallow';
+    } else if (this.waterState === 'land') {
       if (this._onFloatingIceberg) {
-        zoneNameEl.textContent = '🐧 펭귄 빙하섬';
-        depthEl.textContent = `만년설 유빙 산책${buddyTag}`;
-        dotEl.className = 'zone-dot surface';
+        nextZoneName = '🐧 펭귄 빙하섬';
+        nextDepthText = `만년설 유빙 산책${buddyTag}`;
+        nextDotClass = 'zone-dot surface';
       } else {
-        zoneNameEl.textContent = '고운 모래섬 해변';
-        depthEl.textContent = this.isLyingOnTowel
+        nextZoneName = '고운 모래섬 해변';
+        nextDepthText = this.isLyingOnTowel
           ? `타올 휴식${buddyTag}`
           : `해변 산책${buddyTag}`;
-        dotEl.className = 'zone-dot';
+        nextDotClass = 'zone-dot';
       }
     } else if (this.waterState === 'surface') {
-      zoneNameEl.textContent = '바다 수면 위';
-      depthEl.textContent = `수면 수영${buddyTag}`;
-      dotEl.className = 'zone-dot surface';
+      nextZoneName = '바다 수면 위';
+      nextDepthText = `수면 수영${buddyTag}`;
+      nextDotClass = 'zone-dot surface';
     } else {
       const depthM = Math.max(0.6, Math.abs(this.playerPos.y) * 1.4).toFixed(1);
-      depthEl.textContent = `수심 ${depthM}미터${buddyTag}`;
+      nextDepthText = `수심 ${depthM}미터${buddyTag}`;
       if (this.world.hotSpring && Math.hypot(this.playerPos.x - this.world.hotSpring.x, this.playerPos.z - this.world.hotSpring.z) < 13.5) {
-        zoneNameEl.textContent = '해저 노천 온천';
-        dotEl.className = 'zone-dot hotspring';
+        nextZoneName = '해저 노천 온천';
+        nextDotClass = 'zone-dot hotspring';
       } else if (this.world.iceberg && Math.hypot(this.playerPos.x - this.world.iceberg.x, this.playerPos.z - this.world.iceberg.z) < 10.5) {
-        zoneNameEl.textContent = '북쪽 빙하섬 아래 바다';
-        dotEl.className = 'zone-dot surface';
+        nextZoneName = '북쪽 빙하섬 아래 바다';
+        nextDotClass = 'zone-dot surface';
       } else if (groundY > -6.0) {
-        zoneNameEl.textContent = '얕은 여울 바다';
-        dotEl.className = 'zone-dot shallow';
+        nextZoneName = '얕은 여울 바다';
+        nextDotClass = 'zone-dot shallow';
       } else if (groundY > -15.0) {
-        zoneNameEl.textContent = '산호초 정원 바다';
-        dotEl.className = 'zone-dot shallow';
+        nextZoneName = '산호초 정원 바다';
+        nextDotClass = 'zone-dot shallow';
       } else if (groundY > -23.0) {
-        zoneNameEl.textContent = '외해 푸른 회유길';
-        dotEl.className = 'zone-dot deep';
+        nextZoneName = '외해 푸른 회유길';
+        nextDotClass = 'zone-dot deep';
       } else {
-        zoneNameEl.textContent = '신비의 심해 해구';
-        dotEl.className = 'zone-dot deep';
+        nextZoneName = '신비의 심해 해구';
+        nextDotClass = 'zone-dot deep';
       }
+    }
+
+    if (this._lastZoneNameText !== nextZoneName) {
+      this._lastZoneNameText = nextZoneName;
+      zoneNameEl.textContent = nextZoneName;
+    }
+    if (this._lastDepthText !== nextDepthText) {
+      this._lastDepthText = nextDepthText;
+      depthEl.textContent = nextDepthText;
+    }
+    if (this._lastZoneDotClass !== nextDotClass) {
+      this._lastZoneDotClass = nextDotClass;
+      dotEl.className = nextDotClass;
     }
   }
 
