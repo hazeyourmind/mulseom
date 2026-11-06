@@ -3004,23 +3004,38 @@ class OceanMetaverseApp {
     }
     const ctx = shared ? shared.ctx : outCanvas.getContext('2d');
 
-    ctx.fillStyle = '#0f1824';
-    ctx.fillRect(0, 0, cardW, cardH);
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, cardW - 32, cardH - 32);
-
     const srcAspect = glCanvas.width / Math.max(1, glCanvas.height);
-    const dstAspect = photoW / photoH;
+    const fullAspect = cardW / cardH;
     let sx = 0, sy = 0, sw = glCanvas.width, sh = glCanvas.height;
-    if (srcAspect > dstAspect) {
-      sw = glCanvas.height * dstAspect;
+    if (srcAspect > fullAspect) {
+      sw = glCanvas.height * fullAspect;
       sx = (glCanvas.width - sw) / 2;
     } else {
-      sh = glCanvas.width / dstAspect;
+      sh = glCanvas.width / fullAspect;
       sy = (glCanvas.height - sh) / 2;
     }
+
+    // 1) 바다 촬영 원본 이미지를 카드 전체 영역에 꽉 차게 그림
+    ctx.clearRect(0, 0, cardW, cardH);
+    ctx.drawImage(glCanvas, sx, sy, sw, sh, 0, 0, cardW, cardH);
+
+    // 2) 이미지 위에 반투명 50% 폴라로이드 프레임 오버레이 (중앙 사진 창은 100% 선명하게 유지)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, cardW, cardH);
+    if (ctx.roundRect) {
+      ctx.roundRect(pad, pad, photoW, photoH, 22);
+    } else {
+      ctx.rect(pad, pad, photoW, photoH);
+    }
+    ctx.fillStyle = 'rgba(15, 24, 36, 0.50)';
+    ctx.fill('evenodd');
+    ctx.restore();
+
+    // 프레임 외곽선 및 내부 창 테두리 라인
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(16, 16, cardW - 32, cardH - 32);
 
     ctx.save();
     ctx.beginPath();
@@ -3029,31 +3044,52 @@ class OceanMetaverseApp {
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
-    ctx.clip();
-    ctx.drawImage(glCanvas, sx, sy, sw, sh, pad, pad, photoW, photoH);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.restore();
 
     const mood = OCEAN_MOODS[this.moodIndex];
-    const zoneText = document.getElementById('zone-name').textContent || '말랑 물멍섬';
+    const zoneText = document.getElementById('zone-name').textContent || '고운 모래섬 해변';
     const buddy = this.creaturesMgr.buddyCreature
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
     const buddyCaption = buddy ? ` · 단짝 ${buddy.name}` : '';
-    const textY = cardH - bottomSpace + 60;
+    const textY = cardH - bottomSpace + 58;
 
+    ctx.save();
+    ctx.shadowColor = 'rgba(8, 15, 26, 0.55)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+
+    // 좌측: 'MULSEOM · 물섬' 타이틀 & 장소·시간대·단짝 정보
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 32px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('말랑 바다 물멍섬', pad + 6, textY);
+    ctx.fillText('MULSEOM · 물섬', pad + 6, textY);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.font = '500 22px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+    ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
     ctx.fillText(`${zoneText} · ${mood.label}${buddyCaption}`, pad + 6, textY + 38);
 
-    ctx.fillStyle = '#7dd3fc';
-    ctx.font = '600 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    // 우측: 유저 이름 & 그 바로 아래 오늘의 바다 기록(날짜 · 머문 시간 · 남긴 조개) 배치
+    const kst = this._getKstDateInfo();
+    const stayMins = Math.floor(((this.todaySeaStats && this.todaySeaStats.staySec) || 0) / 60);
+    const shellsCount = Math.max(0, Math.floor((this.todaySeaStats && this.todaySeaStats.shellsLeft) || 0));
+
     ctx.textAlign = 'right';
-    ctx.fillText(this.player.config.name, cardW - pad - 6, textY + 18);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '700 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(this.player.config.name, cardW - pad - 6, textY - 4);
+
+    ctx.fillStyle = '#99f6e4';
+    ctx.font = '600 18px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(`🌊 오늘의 바다 · ${kst.label}`, cardW - pad - 6, textY + 26);
+
+    ctx.fillStyle = 'rgba(235, 248, 255, 0.92)';
+    ctx.font = '500 18px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(`머문 시간 ${stayMins}분 · 남긴 조개 ${shellsCount}개`, cardW - pad - 6, textY + 50);
+    ctx.restore();
 
     const dataUrl = outCanvas.toDataURL('image/png');
     this.lastPhotoDataUrl = dataUrl;
@@ -3067,14 +3103,14 @@ class OceanMetaverseApp {
 
   async shareOrDownloadPhoto() {
     if (!this.lastPhotoDataUrl) return;
-    const fileName = `말랑바다물멍섬_${this.player.config.name}.png`;
+    const fileName = `MULSEOM_물섬_${this.player.config.name}.png`;
 
     if (this.lastPhotoBlob && navigator.canShare && navigator.share) {
       try {
         const file = new File([this.lastPhotoBlob], fileName, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: '말랑 바다 물멍섬',
+            title: 'MULSEOM · 물섬',
             text: `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`,
             files: [file]
           });
