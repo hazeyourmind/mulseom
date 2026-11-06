@@ -9756,6 +9756,7 @@ class OceanMetaverseApp {
     const nickInput = document.getElementById('nickname-input');
     // 신규 방문자에게도 겹치지 않는 다양한 바다 별명을 바로 추천해 주고, 원하면 언제든 수정·재추천 가능
     nickInput.value = (this.player && this.player.config && this.player.config.name) || this.generateUniqueNickname();
+    this._nicknameManuallyEdited = false;
 
     document.querySelectorAll('#wardrobe-tabs .w-tab').forEach(tabBtn => {
       tabBtn.addEventListener('click', () => {
@@ -9769,13 +9770,23 @@ class OceanMetaverseApp {
     });
 
     nickInput.addEventListener('input', () => {
+      this._nicknameManuallyEdited = true;
       const name = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
       this.player.config.name = name;
       this._setCharacterLabelName(this.playerLabel, name);
       this._saveUserProfile();
     });
 
+    nickInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        nickInput.blur();
+        this.closeWardrobe();
+      }
+    });
+
     document.getElementById('random-nick-btn').addEventListener('click', () => {
+      this._nicknameManuallyEdited = false;
       const pick = this.generateUniqueNickname(nickInput.value.trim());
       nickInput.value = pick;
       this.player.config.name = pick;
@@ -9888,9 +9899,28 @@ class OceanMetaverseApp {
       this._refreshWardrobeLocks();
     });
 
-    document.getElementById('start-play-btn').addEventListener('click', () => {
+    const startPlayBtn = document.getElementById('start-play-btn');
+    const triggerCloseWardrobeSafely = e => {
+      if (e) {
+        e.stopPropagation();
+      }
+      const nowMs = performance.now();
+      if (this._lastStartPlayBtnMs && nowMs - this._lastStartPlayBtnMs < 320) return;
+      this._lastStartPlayBtnMs = nowMs;
+      if (nickInput && document.activeElement === nickInput) {
+        nickInput.blur();
+      }
       this.closeWardrobe();
-    });
+    };
+    if (startPlayBtn) {
+      startPlayBtn.addEventListener('pointerdown', e => {
+        if (e.button === undefined || e.button === 0) {
+          e.preventDefault();
+          triggerCloseWardrobeSafely(e);
+        }
+      });
+      startPlayBtn.addEventListener('click', triggerCloseWardrobeSafely);
+    }
   }
 
   _wardrobeThumbOpts() {
@@ -9930,6 +9960,7 @@ class OceanMetaverseApp {
   openWardrobe() {
     this._closeQuickTalkPopover();
     this.isWardrobeOpen = true;
+    this._nicknameManuallyEdited = false;
     document.body.classList.add('wardrobe-open');
     document.getElementById('wardrobe-panel').classList.remove('hidden');
     const wTitle = document.getElementById('wardrobe-title');
@@ -9938,12 +9969,17 @@ class OceanMetaverseApp {
     if (nickInput && this.player && this.player.config.name) {
       nickInput.value = this.player.config.name;
     }
-    document.getElementById('start-play-btn').textContent = '저장하고 돌아가기';
+    const startBtn = document.getElementById('start-play-btn');
+    if (startBtn) {
+      startBtn.disabled = false;
+      startBtn.textContent = '저장하고 돌아가기';
+    }
     this.sound.playPop();
     this._focusCameraForWardrobe(true);
   }
 
-  async closeWardrobe() {
+  closeWardrobe() {
+    if (!this.isWardrobeOpen) return;
     const nickInput = document.getElementById('nickname-input');
     const typedName = nickInput ? nickInput.value.trim() : '';
     if (typedName && window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(typedName)) {
@@ -9955,34 +9991,25 @@ class OceanMetaverseApp {
     }
 
     const candidateRaw = typedName || (this.player && this.player.config.name) || this.generateUniqueNickname();
-    const candidateClean = (window.Game && window.Game.ChatFilter)
+    let candidateClean = (window.Game && window.Game.ChatFilter)
       ? window.Game.ChatFilter.cleanName(candidateRaw)
       : candidateRaw;
 
-    // 1) 현재 바다(접속 다이버 + NPC)에 이미 같은 별명이 있는지 확인
+    // 현재 바다(접속 다이버 + NPC)에 이미 같은 별명이 있는 경우:
+    // 직접 입력한 별명이면 안내 토스트를 띄우고, 기본/자동 별명이면 즉시 새 별명을 배정해 버튼이 한 번에 눌리도록 처리
     if (this._isNicknameTakenInWorld(candidateClean)) {
-      if (this.sound) this.sound.playPop();
-      this.showToast('🫧', '이미 바다에 같은 별명을 가진 다이버가 있어요!', '다른 별명을 입력하거나 [🎲 별명 추천]을 눌러보세요.');
-      if (nickInput) nickInput.focus();
-      return;
-    }
-
-    // 2) 서버 DB에 등록된 다른 회원의 고유 별명과 중복되는지 확인 (온라인 연결 시 자동 체크)
-    const auth = this._cloudAuth();
-    if (auth && typeof auth.checkNickname === 'function' && mulseomFeatureOn('cloudAuth')) {
-      const startBtn = document.getElementById('start-play-btn');
-      if (startBtn) startBtn.disabled = true;
-      const checkRes = await auth.checkNickname(candidateClean);
-      if (startBtn) startBtn.disabled = false;
-      if (checkRes && checkRes.taken) {
+      if (this._nicknameManuallyEdited) {
         if (this.sound) this.sound.playPop();
-        this.showToast('🫧', '이미 다른 다이버가 사용 중인 별명이에요!', '다른 별명을 입력하거나 [🎲 별명 추천]을 눌러보세요.');
+        this.showToast('🫧', '이미 바다에 같은 별명을 가진 다이버가 있어요!', '다른 별명을 입력하거나 [별명추천]을 눌러보세요.');
         if (nickInput) nickInput.focus();
         return;
       }
+      candidateClean = this.generateUniqueNickname(candidateClean);
     }
 
     const wasFirstStart = Boolean(this.isFirstStart);
+    const manuallyEdited = Boolean(this._nicknameManuallyEdited);
+    this._nicknameManuallyEdited = false;
     this.isWardrobeOpen = false;
     this.closeWardrobeUnlockModal();
     document.body.classList.remove('wardrobe-open', 'start-studio-mode');
@@ -9992,6 +10019,23 @@ class OceanMetaverseApp {
       this.player.config.name = candidateClean;
       this._setCharacterLabelName(this.playerLabel, candidateClean);
       nickInput.value = candidateClean;
+    }
+
+    // 서버 DB에 다른 회원이 먼저 등록한 별명인지는 화면 전환을 막지 않고 비동기로 확인
+    const auth = this._cloudAuth();
+    if (manuallyEdited && auth && typeof auth.checkNickname === 'function' && mulseomFeatureOn('cloudAuth')) {
+      auth.checkNickname(candidateClean).then(checkRes => {
+        if (checkRes && checkRes.taken && this.player && this.player.config) {
+          const fallbackName = this.generateUniqueNickname(candidateClean);
+          this.player.config.name = fallbackName;
+          this._setCharacterLabelName(this.playerLabel, fallbackName);
+          if (nickInput) nickInput.value = fallbackName;
+          this._saveUserProfile(true);
+          this._refreshAccountUI();
+          this._syncMyOnlineProfile();
+          this.showToast('🫧', `'${candidateClean}' 별명은 이미 사용 중이라 '${fallbackName}'(으)로 설정되었어요`, '꾸미기 창에서 언제든 다른 별명으로 바꿀 수 있어요.');
+        }
+      }).catch(() => {});
     }
 
     if (wasFirstStart) {
