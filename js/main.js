@@ -10075,31 +10075,31 @@ class OceanMetaverseApp {
         const speedFactor = Math.min(1.6, curSpeed / 2.6);
         this.swimTrailTimer -= dt * ((isSwimTogetherActive ? 1.15 : 0.95) + speedFactor * 0.45 + strokeSurge * 0.45);
         if (this.swimTrailTimer <= 0) {
-          this.swimTrailTimer = isSwimTogetherActive ? 0.30 : 0.38;
-          const behindDist = 0.44 + Math.random() * 0.30;
-          const sideJitter = (Math.random() - 0.5) * 0.32;
+          this.swimTrailTimer = isSwimTogetherActive ? 0.24 : 0.30;
+          const behindDist = 0.48 + Math.random() * 0.34;
+          const sideJitter = (Math.random() - 0.5) * 0.38;
           const sinR = Math.sin(this.playerRotY);
           const cosR = Math.cos(this.playerRotY);
           const behindPos = {
             x: this.playerPos.x - sinR * behindDist + cosR * sideJitter,
-            y: this.playerPos.y + 0.04 + (Math.random() - 0.3) * 0.18,
+            y: this.playerPos.y + 0.04 + (Math.random() - 0.3) * 0.20,
             z: this.playerPos.z - cosR * behindDist - sinR * sideJitter
           };
-          const bubbleCount = strokeSurge > 0.78 ? 2 : 1;
+          const bubbleCount = strokeSurge > 0.72 ? 3 : 2;
           if (this.creaturesMgr.spawnSwimBubbles) {
             this.creaturesMgr.spawnSwimBubbles(behindPos, bubbleCount, {
-              minScale: 0.048,
-              maxScale: 0.105,
-              spread: 0.28,
-              spreadY: 0.18,
-              minVy: 0.85,
-              maxVy: 1.38,
-              vx: -sinR * 0.16,
-              vz: -cosR * 0.16,
-              wobbleAmp: 0.22,
-              opacity: 0.76,
+              minScale: 0.095,
+              maxScale: 0.215,
+              spread: 0.42,
+              spreadY: 0.26,
+              minVy: 0.72,
+              maxVy: 1.18,
+              vx: -sinR * 0.14,
+              vz: -cosR * 0.14,
+              wobbleAmp: 0.20,
+              opacity: 0.46,
               riseToSurface: false,
-              life: 1.15
+              life: 1.55
             });
           } else {
             this.creaturesMgr.spawnHeartBubbles(behindPos, bubbleCount, false);

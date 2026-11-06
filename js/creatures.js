@@ -8933,11 +8933,12 @@ class SeaCreaturesManager {
     const minVy = opts.minVy !== undefined ? opts.minVy : 0.95;
     const maxVy = opts.maxVy !== undefined ? opts.maxVy : 1.65;
     const riseToSurface = Boolean(opts.riseToSurface);
+    const baseOpacity = opts.opacity !== undefined ? opts.opacity : 0.86;
     for (let i = 0; i < count; i++) {
       const mat = new THREE.SpriteMaterial({
         map: this.popTex,
         transparent: true,
-        opacity: 0.88,
+        opacity: baseOpacity,
         depthWrite: false
       });
       const sp = new THREE.Sprite(mat);
@@ -10695,7 +10696,9 @@ class SeaCreaturesManager {
       p.sprite.position.x += (p.vx + wobble) * dt;
       p.sprite.position.y += p.vy * dt;
       p.sprite.position.z += (p.vz + wobble * 0.7) * dt;
-      let alpha = Math.min(p.baseOpacity || 1.0, p.life * 1.25);
+      const fadeIn = Math.min(1.0, p.age / 0.18);
+      const fadeOut = p.maxLife ? Math.min(1.0, p.life / Math.min(0.65, p.maxLife * 0.45)) : Math.min(1.0, p.life * 1.25);
+      let alpha = (p.baseOpacity || 1.0) * fadeIn * fadeOut;
       if (p.riseToSurface && p.sprite.position.y > -0.45) {
         const surfFade = Math.max(0, (-0.05 - p.sprite.position.y) / 0.40);
         alpha *= surfFade;
