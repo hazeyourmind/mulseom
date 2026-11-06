@@ -177,25 +177,90 @@ async function ensureSchema(env) {
       last_login_at INTEGER NOT NULL,
       daily_key TEXT NOT NULL DEFAULT '',
       welcome_given INTEGER NOT NULL DEFAULT 0,
-      profile_json TEXT
+      profile_json TEXT,
+      oauth_token TEXT DEFAULT '',
+      oauth_refresh TEXT DEFAULT ''
     )`
   ).run();
+  await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_token TEXT DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_refresh TEXT DEFAULT ''`).run().catch(() => {});
   schemaReady = true;
 }
 
-async function upsertUserOnLogin(env, uid, provider) {
+async function upsertUserOnLogin(env, uid, provider, accessToken = '', refreshToken = '') {
   await ensureSchema(env);
   const now = Date.now();
   await env.DB.prepare(
-    `INSERT INTO users (id, provider, created_at, updated_at, last_login_at)
-     VALUES (?1, ?2, ?3, ?3, ?3)
-     ON CONFLICT(id) DO UPDATE SET last_login_at = ?3`
-  ).bind(uid, provider, now).run();
+    `INSERT INTO users (id, provider, created_at, updated_at, last_login_at, oauth_token, oauth_refresh)
+     VALUES (?1, ?2, ?3, ?3, ?3, ?4, ?5)
+     ON CONFLICT(id) DO UPDATE SET
+       last_login_at = ?3,
+       oauth_token = CASE WHEN ?4 != '' THEN ?4 ELSE users.oauth_token END,
+       oauth_refresh = CASE WHEN ?5 != '' THEN ?5 ELSE users.oauth_refresh END`
+  ).bind(uid, provider, now, String(accessToken || ''), String(refreshToken || '')).run();
 }
 
 async function getUser(env, uid) {
   await ensureSchema(env);
   return env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(uid).first();
+}
+
+// 소셜 공급자(카카오·네이버·구글) 측 앱 연결 해제(Unlink / Revoke) — 탈퇴 또는 가입 취소 시 호출
+async function unlinkSocialProvider(env, p, accessToken, refreshToken) {
+  const cfg = PROVIDERS[p];
+  if (!cfg) return;
+  const clientId = cleanKey(env[cfg.idKey]);
+  const clientSecret = cleanKey(env[cfg.secretKey]);
+  let token = String(accessToken || '').trim();
+  const refresh = String(refreshToken || '').trim();
+
+  if (refresh && clientId) {
+    try {
+      const rf = new URLSearchParams();
+      rf.set('grant_type', 'refresh_token');
+      rf.set('client_id', clientId);
+      if (clientSecret) rf.set('client_secret', clientSecret);
+      rf.set('refresh_token', refresh);
+      const rRes = await fetch(cfg.tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8', Accept: 'application/json' },
+        body: rf.toString()
+      });
+      const rJson = await rRes.json().catch(() => ({}));
+      if (rJson && rJson.access_token) {
+        token = String(rJson.access_token);
+      }
+    } catch (e) {}
+  }
+
+  if (!token && !refresh) return;
+
+  try {
+    if (p === 'kakao' && token) {
+      await fetch('https://kapi.kakao.com/v1/user/unlink', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }
+      });
+    } else if (p === 'naver' && token && clientId && clientSecret) {
+      const nf = new URLSearchParams();
+      nf.set('grant_type', 'delete');
+      nf.set('client_id', clientId);
+      nf.set('client_secret', clientSecret);
+      nf.set('access_token', token);
+      nf.set('service_provider', 'NAVER');
+      await fetch(`${cfg.tokenUrl}?${nf.toString()}`, { method: 'POST' });
+    } else if (p === 'google') {
+      const revokeTok = token || refresh;
+      if (revokeTok) {
+        await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(revokeTok)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        });
+      }
+    }
+  } catch (e) {
+    console.warn('[auth] unlink failed for ' + p, e);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -220,7 +285,8 @@ async function exchangeCodeForUserId(env, p, code, state, redirectUri) {
     body: form.toString()
   });
   const tokenJson = await tokenRes.json().catch(() => ({}));
-  const accessToken = tokenJson && tokenJson.access_token;
+  const accessToken = tokenJson && tokenJson.access_token ? String(tokenJson.access_token) : '';
+  const refreshToken = tokenJson && tokenJson.refresh_token ? String(tokenJson.refresh_token) : '';
   if (!tokenRes.ok || !accessToken) {
     const errInfo = tokenJson ? `${tokenJson.error || ''} ${tokenJson.error_code || ''} ${tokenJson.error_description || ''}` : '';
     throw new Error(`token_failed:${tokenRes.status} ${errInfo}`.trim());
@@ -237,12 +303,13 @@ async function exchangeCodeForUserId(env, p, code, state, redirectUri) {
   if (p === 'google') sub = userJson && userJson.sub ? String(userJson.sub) : '';
   if (p === 'naver') sub = userJson && userJson.response && userJson.response.id ? String(userJson.response.id) : '';
   if (!sub) throw new Error('no_user_id');
-  return sub;
+  return { sub, accessToken, refreshToken };
 }
 
 async function handleStart(request, env, p, isOriginAllowed) {
   const url = new URL(request.url);
   const returnUrl = url.searchParams.get('return') || '';
+  const forceReauth = url.searchParams.get('reauth') === '1';
   let returnOrigin = '';
   try {
     returnOrigin = new URL(returnUrl).origin;
@@ -267,7 +334,10 @@ async function handleStart(request, env, p, isOriginAllowed) {
   auth.searchParams.set('redirect_uri', callbackUrl(request.url, p));
   auth.searchParams.set('state', state);
   if (cfg.scope) auth.searchParams.set('scope', cfg.scope);
-  if (p === 'google') auth.searchParams.set('prompt', 'select_account');
+  // 브라우저 캐시로 인해 동의·로그인 화면 없이 자동 로그인되는 현상 방지
+  if (p === 'kakao') auth.searchParams.set('prompt', 'login');
+  if (p === 'naver') auth.searchParams.set('auth_type', 'reauthenticate');
+  if (p === 'google') auth.searchParams.set('prompt', forceReauth ? 'consent select_account' : 'select_account');
   return redirect(auth.toString());
 }
 
@@ -296,9 +366,28 @@ async function handleCallback(request, env, p, isOriginAllowed) {
   }
 
   try {
-    const sub = await exchangeCodeForUserId(env, p, code, state, callbackUrl(request.url, p));
+    const { sub, accessToken, refreshToken } = await exchangeCodeForUserId(env, p, code, state, callbackUrl(request.url, p));
     const uid = `${p}:${sub}`;
-    await upsertUserOnLogin(env, uid, p);
+    const existingUser = await getUser(env, uid);
+
+    // 탈퇴했거나 아직 물섬에 가입하지 않은 소셜 계정인 경우: 자동 가입·로그인하지 않고 가입 확인 토큰(ms_signup) 전달
+    if (!existingUser) {
+      const signupToken = await signPayload(
+        {
+          signup: true,
+          uid,
+          p,
+          at: accessToken,
+          rt: refreshToken,
+          iat: Math.floor(Date.now() / 1000),
+          exp: Math.floor(Date.now() / 1000) + STATE_TTL_SEC
+        },
+        env.SESSION_SECRET
+      );
+      return redirect(withFragment(st.r, 'ms_signup', signupToken));
+    }
+
+    await upsertUserOnLogin(env, uid, p, accessToken, refreshToken);
     const token = await signPayload(
       { uid, p, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
       env.SESSION_SECRET
@@ -381,13 +470,44 @@ async function handleSaveProfile(request, env, cors) {
   return Response.json({ ok: true, savedAt: Date.now() }, { headers: cors });
 }
 
-// 회원 탈퇴: 로그인한 본인의 계정 행과 저장된 게임 기록(profile_json)을 D1에서 즉시 영구 삭제
+// 회원 탈퇴: 소셜 공급자 측 앱 연결 해제(Unlink/Revoke) 후 D1에서 계정 행과 게임 기록을 즉시 영구 삭제
 async function handleDeleteAccount(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
   await ensureSchema(env);
+  const existing = await getUser(env, sess.uid);
+  if (existing) {
+    await unlinkSocialProvider(env, existing.provider || sess.p, existing.oauth_token, existing.oauth_refresh);
+  }
   await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(sess.uid).run();
   return Response.json({ ok: true, deletedAt: Date.now() }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
+// 신규 회원가입 확정: 사용자가 가입 확인을 눌렀을 때만 D1에 계정을 생성하고 세션 토큰 발급
+async function handleCompleteSignup(request, env, cors) {
+  const h = request.headers.get('Authorization') || '';
+  const sTok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  const payload = await verifyPayload(sTok, env.SESSION_SECRET);
+  if (!payload || !payload.signup || !payload.uid || !payload.p) {
+    return Response.json({ ok: false, error: 'invalid_signup_token' }, { status: 401, headers: cors });
+  }
+  await upsertUserOnLogin(env, payload.uid, payload.p, payload.at || '', payload.rt || '');
+  const token = await signPayload(
+    { uid: payload.uid, p: payload.p, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
+    env.SESSION_SECRET
+  );
+  return Response.json({ ok: true, token }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
+// 신규 회원가입 취소: 소셜 공급자 측 앱 연결도 함께 해제하여 자동 로그인 방지
+async function handleCancelSignup(request, env, cors) {
+  const h = request.headers.get('Authorization') || '';
+  const sTok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  const payload = await verifyPayload(sTok, env.SESSION_SECRET);
+  if (payload && payload.signup && payload.p) {
+    await unlinkSocialProvider(env, payload.p, payload.at || '', payload.rt || '');
+  }
+  return Response.json({ ok: true }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
 // ---------------------------------------------------------------------------
@@ -450,7 +570,13 @@ export async function handleAuthRoutes(request, env, helpers) {
       : handleCallback(request, env, p, isOriginAllowed);
   }
 
-  if (path === '/api/me' || path === '/api/profile' || path === '/api/account/delete') {
+  if (
+    path === '/api/me' ||
+    path === '/api/profile' ||
+    path === '/api/account/delete' ||
+    path === '/api/auth/signup' ||
+    path === '/api/auth/signup/cancel'
+  ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
     }
@@ -459,6 +585,8 @@ export async function handleAuthRoutes(request, env, helpers) {
     }
     if (path === '/api/me' && request.method === 'GET') return handleMe(request, env, cors);
     if (path === '/api/account/delete' && request.method === 'POST') return handleDeleteAccount(request, env, cors);
+    if (path === '/api/auth/signup' && request.method === 'POST') return handleCompleteSignup(request, env, cors);
+    if (path === '/api/auth/signup/cancel' && request.method === 'POST') return handleCancelSignup(request, env, cors);
     if (path === '/api/profile' && (request.method === 'PUT' || request.method === 'POST')) {
       return handleSaveProfile(request, env, cors);
     }
