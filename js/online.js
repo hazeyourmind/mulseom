@@ -627,12 +627,19 @@
         if (typeof this.handlers.onWelcome === 'function') {
           this.handlers.onWelcome({
             id: this.myId,
+            yourName: typeof msg.yourName === 'string' ? msg.yourName : '',
             room: this.room,
             onlineCount: this.onlineCount,
             todayCount: this.todayCount,
             peers: Array.isArray(msg.peers) ? msg.peers : [],
             shells: Array.isArray(msg.shells) ? msg.shells : []
           });
+        }
+        break;
+      }
+      case 'name_assigned': {
+        if (msg.name && typeof this.handlers.onNameAssigned === 'function') {
+          this.handlers.onNameAssigned(String(msg.name));
         }
         break;
       }

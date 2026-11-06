@@ -344,6 +344,22 @@ export class MulseomRoom extends DurableObject {
     return list;
   }
 
+  _ensureUniqueRoomName(rawName, excludeWs = null) {
+    const base = sanitizeName(rawName);
+    const taken = new Set();
+    for (const { session: peer } of this._getJoinedSessions(excludeWs)) {
+      if (peer && peer.name) taken.add(String(peer.name).trim());
+    }
+    if (!taken.has(base)) return base;
+    for (let n = 2; n <= 99; n++) {
+      const suffix = String(n);
+      const maxBaseLen = Math.max(2, 12 - suffix.length);
+      const candidate = base.slice(0, maxBaseLen) + suffix;
+      if (!taken.has(candidate)) return candidate;
+    }
+    return base.slice(0, 9) + Math.floor(100 + Math.random() * 900);
+  }
+
   _safeSend(ws, payloadStr) {
     try {
       ws.send(payloadStr);
@@ -512,7 +528,7 @@ export class MulseomRoom extends DurableObject {
         ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
         : session.id;
       session.active = Boolean(msg.active);
-      session.name = sanitizeName(msg.name);
+      session.name = this._ensureUniqueRoomName(sanitizeName(msg.name), ws);
       session.cfg = sanitizeCfg(msg.cfg);
       session.space = sanitizeSpace(msg.space);
       if (msg.pose) session.pose = sanitizePose(msg.pose);
@@ -534,6 +550,7 @@ export class MulseomRoom extends DurableObject {
         JSON.stringify({
           t: 'welcome',
           id: session.id,
+          yourName: session.name,
           room: session.room,
           onlineCount,
           todayCount,
@@ -568,7 +585,14 @@ export class MulseomRoom extends DurableObject {
       session.lastProfileAt = now;
       const wasActive = session.active;
       if (typeof msg.active === 'boolean') session.active = msg.active;
-      if (msg.name !== undefined) session.name = sanitizeName(msg.name);
+      if (msg.name !== undefined) {
+        const requestedName = sanitizeName(msg.name);
+        const assignedName = this._ensureUniqueRoomName(requestedName, ws);
+        session.name = assignedName;
+        if (assignedName !== requestedName) {
+          this._safeSend(ws, JSON.stringify({ t: 'name_assigned', name: assignedName }));
+        }
+      }
       if (msg.cfg !== undefined) session.cfg = sanitizeCfg(msg.cfg);
       if (msg.space !== undefined) session.space = sanitizeSpace(msg.space);
       if (msg.pose !== undefined) session.pose = sanitizePose(msg.pose);

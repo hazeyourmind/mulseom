@@ -307,6 +307,30 @@
         });
     },
 
+    // 닉네임 중복 확인: 다른 회원이 이미 사용 중인 별명인지 실시간 조회
+    checkNickname: function (name) {
+      var clean = String(name || '').trim().slice(0, 12);
+      if (!clean) return Promise.resolve({ ok: true, available: true, taken: false });
+      var headers = {};
+      if (this.token) headers.Authorization = 'Bearer ' + this.token;
+      return fetch(apiBase() + '/api/nickname/check?name=' + encodeURIComponent(clean), {
+        method: 'GET',
+        headers: headers
+      })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; });
+        })
+        .then(function (j) {
+          if (!j || typeof j.available !== 'boolean') {
+            return { ok: true, available: true, taken: false };
+          }
+          return { ok: true, available: Boolean(j.available), taken: Boolean(j.taken) };
+        })
+        .catch(function () {
+          return { ok: true, available: true, taken: false };
+        });
+    },
+
     // 회원 탈퇴: 서버에서 계정·저장 기록·소셜 연동을 영구 해제한 뒤 이 기기의 로그인·임시 캐시도 모두 지움
     deleteAccount: function () {
       if (!this.isLoggedIn()) return Promise.resolve(false);

@@ -179,11 +179,14 @@ async function ensureSchema(env) {
       welcome_given INTEGER NOT NULL DEFAULT 0,
       profile_json TEXT,
       oauth_token TEXT DEFAULT '',
-      oauth_refresh TEXT DEFAULT ''
+      oauth_refresh TEXT DEFAULT '',
+      nickname TEXT DEFAULT ''
     )`
   ).run();
   await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_token TEXT DEFAULT ''`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_refresh TEXT DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE users ADD COLUMN nickname TEXT DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_users_nickname ON users(nickname)`).run().catch(() => {});
   schemaReady = true;
 }
 
@@ -444,6 +447,31 @@ async function handleMe(request, env, cors) {
   );
 }
 
+async function isNicknameTakenByOther(env, rawNick, myUid = '') {
+  const clean = String(rawNick || '').trim().slice(0, 16);
+  if (!clean) return false;
+  await ensureSchema(env);
+  const row = await env.DB.prepare(
+    `SELECT id FROM users WHERE nickname = ?1 AND (?2 = '' OR id != ?2) LIMIT 1`
+  ).bind(clean, String(myUid || '')).first();
+  return Boolean(row && row.id);
+}
+
+async function handleCheckNickname(request, env, cors) {
+  const url = new URL(request.url);
+  const rawName = (url.searchParams.get('name') || '').trim().slice(0, 16);
+  if (!rawName) {
+    return Response.json({ ok: true, available: false, taken: true }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+  const sess = await readSession(request, env);
+  const myUid = sess && sess.uid ? sess.uid : '';
+  const taken = await isNicknameTakenByOther(env, rawName, myUid);
+  return Response.json(
+    { ok: true, name: rawName, available: !taken, taken },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
 async function handleSaveProfile(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
@@ -461,13 +489,29 @@ async function handleSaveProfile(request, env, cors) {
   if (!profile) return Response.json({ ok: false, error: 'no_profile' }, { status: 400, headers: cors });
 
   await ensureSchema(env);
-  const res = await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3 WHERE id = ?1')
-    .bind(sess.uid, JSON.stringify(profile), Date.now())
+  const desiredNick = (profile.config && typeof profile.config.name === 'string')
+    ? profile.config.name.trim().slice(0, 16)
+    : '';
+  let nicknameTaken = false;
+  let nickToSave = desiredNick;
+  if (desiredNick) {
+    nicknameTaken = await isNicknameTakenByOther(env, desiredNick, sess.uid);
+    if (nicknameTaken) {
+      const existing = await getUser(env, sess.uid);
+      nickToSave = (existing && existing.nickname) ? String(existing.nickname) : '';
+      if (profile.config && nickToSave) {
+        profile.config.name = nickToSave;
+      }
+    }
+  }
+
+  const res = await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3, nickname = ?4 WHERE id = ?1')
+    .bind(sess.uid, JSON.stringify(profile), Date.now(), nickToSave)
     .run();
   if (!res || !res.meta || res.meta.changes === 0) {
     return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
   }
-  return Response.json({ ok: true, savedAt: Date.now() }, { headers: cors });
+  return Response.json({ ok: true, savedAt: Date.now(), nicknameTaken, savedNickname: nickToSave }, { headers: cors });
 }
 
 // 회원 탈퇴: 소셜 공급자 측 앱 연결 해제(Unlink/Revoke) 후 D1에서 계정 행과 게임 기록을 즉시 영구 삭제
@@ -575,7 +619,8 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/profile' ||
     path === '/api/account/delete' ||
     path === '/api/auth/signup' ||
-    path === '/api/auth/signup/cancel'
+    path === '/api/auth/signup/cancel' ||
+    path === '/api/nickname/check'
   ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
@@ -583,6 +628,7 @@ export async function handleAuthRoutes(request, env, helpers) {
     if (!authReady(env)) {
       return Response.json({ ok: false, error: 'not_configured' }, { status: 503, headers: cors });
     }
+    if (path === '/api/nickname/check' && request.method === 'GET') return handleCheckNickname(request, env, cors);
     if (path === '/api/me' && request.method === 'GET') return handleMe(request, env, cors);
     if (path === '/api/account/delete' && request.method === 'POST') return handleDeleteAccount(request, env, cors);
     if (path === '/api/auth/signup' && request.method === 'POST') return handleCompleteSignup(request, env, cors);

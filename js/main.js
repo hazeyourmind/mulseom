@@ -35,8 +35,54 @@ const VISIT_STATS_STORAGE_KEY = 'mulmeong_visit_stats_v1';
 const RANDOM_NICKNAMES = [
   '윤슬다이버', '물방울탐험대', '파도산책러', '산호수집가', '달빛잠수부',
   '솜사탕튜브', '조개탐험가', '소다물멍러', '노을수영러', '보글여행자',
-  '꼬마서퍼', '아기상어단', '해달친구', '고래노래방'
+  '꼬마서퍼', '아기상어단', '해달친구', '고래노래방', '은하수해파리',
+  '에메랄드물개', '복숭아산호', '별모래요정', '무지개자개', '바다유리수집가',
+  '푸른만타', '민트거북이', '구름파도꾼', '조약돌수영러', '햇살가오리',
+  '진주조개꿈', '코랄드리머', '흰동가리짝꿍', '초승달고래', '라벤더물결',
+  '샤베트파도', '산들바다지기', '깊은바다별', '보라빛해마', '말랑해파리',
+  '아기펭귄산책', '유빙탐험가', '따스한온천욕', '수평선관찰자', '몽글물방울'
 ];
+
+const NICK_PREFIXES = [
+  '윤슬', '물방울', '파도', '산호', '달빛', '솜사탕', '소다', '노을', '보글', '별모래',
+  '에메랄드', '바다유리', '무지개', '은하수', '초승달', '민트', '복숭아', '라벤더', '샤베트', '햇살',
+  '진주', '자개', '코랄', '푸른', '말랑', '몽글', '포근', '반짝', '산들', '아기',
+  '꼬마', '꿈꾸는', '노래하는', '춤추는', '잠꾸러기', '구름', '별빛', '달콤', '시원한', '잔잔한',
+  '수평선', '조약돌', '물안개', '조개껍질', '유빙', '청량', '하늘빛', '옥빛', '금빛', '은빛'
+];
+
+const NICK_SUFFIXES = [
+  '다이버', '탐험가', '산책러', '수집가', '잠수부', '수영러', '물멍러', '여행자', '서퍼', '친구',
+  '해달', '돌고래', '거북이', '해파리', '만타', '가오리', '흰동가리', '해마', '펭귄', '벨루가',
+  '고래', '물개', '상어', '복어', '문어', '불가사리', '조개', '소라', '산호초', '물결',
+  '요정', '대장', '수호자', '관찰자', '드리머', '튜브', '항해사', '선장', '지기', '단짝',
+  '비치', '아지트', '스노클러', '유영러', '낮잠러'
+];
+
+function generateUniqueOceanNickname(excludeSet = null) {
+  const isExcluded = name => {
+    if (!name || name.length > 12) return true;
+    if (typeof ALL_NPC_NAMES !== 'undefined' && ALL_NPC_NAMES.has(name)) return true;
+    if (excludeSet && excludeSet.has(name)) return true;
+    return false;
+  };
+  for (let i = 0; i < 60; i++) {
+    const usePreset = (i < 12 && Math.random() < 0.28);
+    let candidate = '';
+    if (usePreset) {
+      candidate = RANDOM_NICKNAMES[Math.floor(Math.random() * RANDOM_NICKNAMES.length)];
+    } else {
+      const p = NICK_PREFIXES[Math.floor(Math.random() * NICK_PREFIXES.length)];
+      const s = NICK_SUFFIXES[Math.floor(Math.random() * NICK_SUFFIXES.length)];
+      candidate = (p + s).slice(0, 12);
+    }
+    if (!isExcluded(candidate)) return candidate;
+  }
+  const p = NICK_PREFIXES[Math.floor(Math.random() * NICK_PREFIXES.length)];
+  const s = NICK_SUFFIXES[Math.floor(Math.random() * NICK_SUFFIXES.length)];
+  const num = Math.floor(10 + Math.random() * 89);
+  return (p + s).slice(0, 10) + String(num);
+}
 
 const SWIM_STYLES = [
   { id: 'breaststroke', label: '🏊 평영', desc: '팔로 물을 가르고 개구리 발차기 후 유선형으로 쓱 미끄러지는 정통 평영이에요.' },
@@ -1526,8 +1572,9 @@ class OceanMetaverseApp {
     if (this.creaturesMgr && this.world) {
       this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, 1);
     }
+    const guestName = this.generateUniqueNickname();
     const defaultCfg = {
-      name: '윤슬다이버',
+      name: guestName,
       hairStyle: 'bob',
       hairColor: 'brown',
       eyeStyle: 'jewel',
@@ -1544,7 +1591,7 @@ class OceanMetaverseApp {
     this._syncSwimStyleTabs();
     this._setCharacterLabelName(this.playerLabel, defaultCfg.name);
     const nickInput = document.getElementById('nickname-input');
-    if (nickInput) nickInput.value = (this.isFirstStart && this.isWardrobeOpen) ? '' : defaultCfg.name;
+    if (nickInput) nickInput.value = defaultCfg.name;
 
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
@@ -1667,8 +1714,12 @@ class OceanMetaverseApp {
     }
     this.creaturesMgr = new window.Game.SeaCreaturesManager(this.scene, this.world);
 
+    const savedCfg = (this.savedProfile && this.savedProfile.config) || {};
+    const initialGuestName = (savedCfg.name && String(savedCfg.name).trim())
+      ? String(savedCfg.name).trim()
+      : this.generateUniqueNickname();
     const initialConfig = Object.assign({
-      name: '윤슬다이버',
+      name: initialGuestName,
       hairStyle: 'bob',
       hairColor: 'brown',
       eyeStyle: 'jewel',
@@ -1676,11 +1727,13 @@ class OceanMetaverseApp {
       outfit: 'marine',
       headgear: 'none',
       floatie: 'duck'
-    }, (this.savedProfile && this.savedProfile.config) || {});
+    }, savedCfg);
     if (initialConfig.headgear === 'bubblecrown' || initialConfig.headgear === 'droplet') {
       initialConfig.headgear = 'none';
     }
-    if (!initialConfig.name || !String(initialConfig.name).trim()) initialConfig.name = '윤슬다이버';
+    if (!initialConfig.name || !String(initialConfig.name).trim()) {
+      initialConfig.name = this.generateUniqueNickname();
+    }
 
     this.player = new window.Game.CuteCharacter(initialConfig);
 
@@ -2073,8 +2126,10 @@ class OceanMetaverseApp {
     if (!hintEl) return;
     if (this.isLoggedInAccount()) {
       hintEl.textContent = '✓ 자동 저장 · 소품을 끌어 옮기거나 눌러 방향을 돌려보세요';
-    } else {
+    } else if (mulseomFeatureOn('socialLogin')) {
       hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요 (소셜 로그인하면 저장돼요)';
+    } else {
+      hintEl.textContent = '소품을 끌어 옮기거나 눌러 방향을 돌려보세요';
     }
   }
 
@@ -3946,13 +4001,24 @@ class OceanMetaverseApp {
       if (e.target === modal) modal.classList.add('hidden');
     });
 
-    // 간편 소셜 로그인 버튼 (카카오·구글·네이버) — 서버에 키가 설정되지 않은 방식은 '준비 중'으로 표시
+    // 간편 소셜 로그인 버튼 (카카오·구글·네이버) — socialLogin 스위치가 꺼져 있을 때는 로그인·탈퇴 영역 전체를 숨김 (1차 운영계 반영 지원)
     const auth = this._cloudAuth();
     const provReady = (auth && auth.providers) || {};
     const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin'));
+    const socialTitle = modal.querySelector('.social-login-section .social-section-title');
+    const authBoxEl = document.getElementById('account-auth-box');
+    const friendsGoLoginBtn = document.getElementById('friends-go-login-btn');
+    const authGuideNote = document.getElementById('auth-guide-note');
     if (!socialEnabled) {
-      const socialTitle = modal.querySelector('.social-login-section .social-section-title');
-      if (socialTitle) socialTitle.textContent = '간편 소셜 로그인 (준비 중)';
+      if (socialTitle) socialTitle.classList.add('hidden');
+      if (authBoxEl) authBoxEl.classList.add('hidden');
+      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.add('hidden');
+      if (authGuideNote) {
+        authGuideNote.textContent = '현재 방문자 모드로 플레이 중이며, 새로고침하면 진행 기록이 초기화돼요.';
+      }
+    } else {
+      if (socialTitle) socialTitle.classList.remove('hidden');
+      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
     }
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
       const provider = btn.getAttribute('data-provider') || '';
@@ -4505,7 +4571,12 @@ class OceanMetaverseApp {
         loginBadge.textContent = '방문자 모드 (저장되지 않음)';
         loginBadge.classList.add('guest');
       }
-      if (authBox) authBox.classList.remove('hidden');
+      const socialEnabled = Boolean(this._cloudAuth() && mulseomFeatureOn('socialLogin'));
+      if (authBox) authBox.classList.toggle('hidden', !socialEnabled);
+      const socialTitleEl = document.querySelector('#account-modal .social-login-section .social-section-title');
+      if (socialTitleEl) socialTitleEl.classList.toggle('hidden', !socialEnabled);
+      const friendsGoLoginBtn = document.getElementById('friends-go-login-btn');
+      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.toggle('hidden', !socialEnabled);
       if (logoutBtn) logoutBtn.classList.add('hidden');
       const delBtnOff = document.getElementById('delete-account-btn');
       if (delBtnOff) delBtnOff.classList.add('hidden');
@@ -9532,11 +9603,38 @@ class OceanMetaverseApp {
     }, 2300);
   }
 
+  _getTakenWorldNicknames() {
+    const set = new Set();
+    if (typeof ALL_NPC_NAMES !== 'undefined') {
+      ALL_NPC_NAMES.forEach(n => set.add(n));
+    }
+    if (this.remotePeers) {
+      for (const peer of this.remotePeers.values()) {
+        if (peer && peer.cfg && peer.cfg.name) {
+          set.add(String(peer.cfg.name).trim());
+        }
+      }
+    }
+    return set;
+  }
+
+  _isNicknameTakenInWorld(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return false;
+    return this._getTakenWorldNicknames().has(clean);
+  }
+
+  generateUniqueNickname(excludeName = '') {
+    const taken = this._getTakenWorldNicknames();
+    if (excludeName) taken.add(String(excludeName).trim());
+    return generateUniqueOceanNickname(taken);
+  }
+
   _buildWardrobeUI() {
     const presets = window.Game.CHARACTER_PRESETS;
     const nickInput = document.getElementById('nickname-input');
-    // 신규 방문자는 이름을 직접 정하거나 추천받을 수 있도록 깔끔하게 비워 두고, 기존 로그인 계정은 저장된 이름을 표시
-    nickInput.value = this.isLoggedInAccount() ? this.player.config.name : '';
+    // 신규 방문자에게도 겹치지 않는 다양한 바다 별명을 바로 추천해 주고, 원하면 언제든 수정·재추천 가능
+    nickInput.value = (this.player && this.player.config && this.player.config.name) || this.generateUniqueNickname();
 
     document.querySelectorAll('#wardrobe-tabs .w-tab').forEach(tabBtn => {
       tabBtn.addEventListener('click', () => {
@@ -9550,14 +9648,14 @@ class OceanMetaverseApp {
     });
 
     nickInput.addEventListener('input', () => {
-      const name = nickInput.value.trim() || '윤슬다이버';
+      const name = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
       this.player.config.name = name;
       this._setCharacterLabelName(this.playerLabel, name);
       this._saveUserProfile();
     });
 
     document.getElementById('random-nick-btn').addEventListener('click', () => {
-      const pick = RANDOM_NICKNAMES[Math.floor(Math.random() * RANDOM_NICKNAMES.length)];
+      const pick = this.generateUniqueNickname(nickInput.value.trim());
       nickInput.value = pick;
       this.player.config.name = pick;
       this._setCharacterLabelName(this.playerLabel, pick);
@@ -9724,14 +9822,43 @@ class OceanMetaverseApp {
     this._focusCameraForWardrobe(true);
   }
 
-  closeWardrobe() {
+  async closeWardrobe() {
     const nickInput = document.getElementById('nickname-input');
-    if (nickInput && nickInput.value.trim() && window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(nickInput.value.trim())) {
+    const typedName = nickInput ? nickInput.value.trim() : '';
+    if (typedName && window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(typedName)) {
       nickInput.value = '';
       if (this.sound) this.sound.playPop();
       this.showToast('🫧', '고운 별명을 지어 주세요', '욕설·비속어·약어가 포함된 별명은 사용할 수 없어요.');
       nickInput.focus();
       return;
+    }
+
+    const candidateRaw = typedName || (this.player && this.player.config.name) || this.generateUniqueNickname();
+    const candidateClean = (window.Game && window.Game.ChatFilter)
+      ? window.Game.ChatFilter.cleanName(candidateRaw)
+      : candidateRaw;
+
+    // 1) 현재 바다(접속 다이버 + NPC)에 이미 같은 별명이 있는지 확인
+    if (this._isNicknameTakenInWorld(candidateClean)) {
+      if (this.sound) this.sound.playPop();
+      this.showToast('🫧', '이미 바다에 같은 별명을 가진 다이버가 있어요!', '다른 별명을 입력하거나 [🎲 별명 추천]을 눌러보세요.');
+      if (nickInput) nickInput.focus();
+      return;
+    }
+
+    // 2) 서버 DB에 등록된 다른 회원의 고유 별명과 중복되는지 확인 (온라인 연결 시 자동 체크)
+    const auth = this._cloudAuth();
+    if (auth && typeof auth.checkNickname === 'function' && mulseomFeatureOn('cloudAuth')) {
+      const startBtn = document.getElementById('start-play-btn');
+      if (startBtn) startBtn.disabled = true;
+      const checkRes = await auth.checkNickname(candidateClean);
+      if (startBtn) startBtn.disabled = false;
+      if (checkRes && checkRes.taken) {
+        if (this.sound) this.sound.playPop();
+        this.showToast('🫧', '이미 다른 다이버가 사용 중인 별명이에요!', '다른 별명을 입력하거나 [🎲 별명 추천]을 눌러보세요.');
+        if (nickInput) nickInput.focus();
+        return;
+      }
     }
 
     const wasFirstStart = Boolean(this.isFirstStart);
@@ -9741,13 +9868,9 @@ class OceanMetaverseApp {
     document.getElementById('wardrobe-panel').classList.add('hidden');
 
     if (nickInput) {
-      const rawName = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
-      const chosenName = (window.Game && window.Game.ChatFilter)
-        ? window.Game.ChatFilter.cleanName(rawName)
-        : rawName;
-      this.player.config.name = chosenName;
-      this._setCharacterLabelName(this.playerLabel, chosenName);
-      nickInput.value = chosenName;
+      this.player.config.name = candidateClean;
+      this._setCharacterLabelName(this.playerLabel, candidateClean);
+      nickInput.value = candidateClean;
     }
 
     if (wasFirstStart) {
@@ -11874,6 +11997,13 @@ class OceanMetaverseApp {
         if (typeof data.todayCount === 'number') {
           this.todayVisitorCount = Math.max(this.liveOnlineCount, data.todayCount);
         }
+        if (data.yourName && this.player && this.player.config && data.yourName !== this.player.config.name) {
+          this.player.config.name = data.yourName;
+          this._setCharacterLabelName(this.playerLabel, data.yourName);
+          const nickInput = document.getElementById('nickname-input');
+          if (nickInput && !this.isWardrobeOpen) nickInput.value = data.yourName;
+          this._refreshAccountUI();
+        }
         this._clearAllRemotePeers();
         if (mulseomFeatureOn('positionSync') && Array.isArray(data.peers)) {
           data.peers.forEach(p => this._spawnOrUpdateRemotePeer(p));
@@ -11885,6 +12015,17 @@ class OceanMetaverseApp {
           this._renderLivePresenceCounts();
         }
         this._syncFriendsBadgesUI();
+      },
+      onNameAssigned: assignedName => {
+        if (!assignedName || !this.player || !this.player.config) return;
+        if (assignedName !== this.player.config.name) {
+          this.player.config.name = assignedName;
+          this._setCharacterLabelName(this.playerLabel, assignedName);
+          const nickInput = document.getElementById('nickname-input');
+          if (nickInput) nickInput.value = assignedName;
+          this._refreshAccountUI();
+          this.showToast('🫧', `같은 별명이 있어 '${assignedName}'(으)로 구분되었어요`, '꾸미기 창에서 언제든 원하는 별명으로 바꿀 수 있어요.');
+        }
       },
       onPeerJoin: peer => {
         if (mulseomFeatureOn('positionSync')) {
