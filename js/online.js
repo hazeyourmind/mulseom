@@ -996,11 +996,12 @@
     });
   };
 
-  MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId) {
-    if (!this.httpBaseUrl) {
+  MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId, customBaseUrl) {
+    var base = String(customBaseUrl || this.httpBaseUrl || '').replace(/\/+$/, '');
+    if (!base) {
       return Promise.reject(new Error('실시간 서버 주소가 설정되지 않았어요.'));
     }
-    var url = this.httpBaseUrl + '/admin/shells';
+    var url = base + '/admin/shells';
     return fetch(url, {
       method: 'POST',
       headers: {

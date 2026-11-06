@@ -8285,6 +8285,28 @@ class OceanMetaverseApp {
         this._runAdminShellAction('reset_visitors', '');
       });
     }
+
+    this._adminTargetEnv = 'prod';
+    this._adminStatViewTab = 'daily';
+    const envBtns = modal.querySelectorAll('.admin-env-chip[data-admin-env]');
+    envBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextEnv = btn.getAttribute('data-admin-env') || 'prod';
+        this._adminTargetEnv = nextEnv;
+        envBtns.forEach(b => b.classList.toggle('active', b === btn));
+        this.sound.playPop();
+        if (pwInput && pwInput.value.trim()) {
+          this._loadAdminShellList();
+        }
+      });
+    });
+  }
+
+  _getAdminTargetBaseUrl() {
+    if (this._adminTargetEnv === 'dev') {
+      return 'https://mulseom-realtime-dev.hazeyourmind.workers.dev';
+    }
+    return 'https://mulseom-realtime.hazeyourmind.workers.dev';
   }
 
   _loadAdminShellList() {
@@ -8307,8 +8329,9 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (statusEl) statusEl.textContent = '통계 및 편지 목록을 불러오는 중...';
-    this.online.adminManageShells(pw, 'list', '')
+    const envLabel = this._adminTargetEnv === 'dev' ? '개발계(테스트)' : '운영계(실제 서비스)';
+    if (statusEl) statusEl.textContent = `${envLabel} 통계 및 편지 목록을 불러오는 중...`;
+    this.online.adminManageShells(pw, 'list', '', this._getAdminTargetBaseUrl())
       .then(data => {
         try {
           sessionStorage.setItem('mulseom_admin_pw', pw);
@@ -8316,6 +8339,7 @@ class OceanMetaverseApp {
           // 무시
         }
         if (resetBtn) resetBtn.classList.remove('hidden');
+        this._lastAdminStatsData = { stats: data.stats, rootData: data };
         this._renderAdminStatsPanel(data.stats, data);
         const items = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
         this._renderAdminShellItems(items);
@@ -8334,7 +8358,7 @@ class OceanMetaverseApp {
     const pw = pwInput ? pwInput.value.trim() : '';
     if (!pw || !this.online || typeof this.online.adminManageShells !== 'function') return;
 
-    this.online.adminManageShells(pw, action, shellId)
+    this.online.adminManageShells(pw, action, shellId, this._getAdminTargetBaseUrl())
       .then(data => {
         const list = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
         if ((action === 'hide' || action === 'delete') && shellId && this.world) {
@@ -8351,6 +8375,7 @@ class OceanMetaverseApp {
             this._renderLivePresenceCounts();
           }
         }
+        this._lastAdminStatsData = { stats: data.stats, rootData: data };
         this._renderAdminStatsPanel(data.stats, data);
         this._renderAdminShellItems(list);
         const msgMap = {
@@ -8387,25 +8412,41 @@ class OceanMetaverseApp {
     const todayNew = Number(stats.todayNewMembers) || 0;
     const todayActive = Number(stats.todayActiveMembers) || 0;
     const onlineNow = Number(rootData && rootData.onlineCount) || 1;
+    const activeTab = this._adminStatViewTab || 'daily';
 
-    const series = Array.isArray(stats.dailySeries) ? stats.dailySeries.slice(0, 7) : [];
-    const dailyRowsHtml = series.map(r => {
-      const dShort = String(r.date || '').slice(5);
+    const dailySeries = Array.isArray(stats.dailySeries) ? stats.dailySeries.slice(0, 30) : [];
+    const dailyRowsHtml = dailySeries.map(r => {
+      const dStr = String(r.date || '');
       const vis = Number(r.visitors) || 0;
       const nw = Number(r.newMembers) || 0;
       const act = Number(r.activeMembers) || 0;
       return `<tr>
-        <td>${dShort}</td>
-        <td class="num">${vis}명</td>
-        <td class="num">${nw}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
-        <td class="num">${act}명</td>
+        <td>${dStr}</td>
+        <td class="num">${vis.toLocaleString('ko-KR')}명</td>
+        <td class="num">${nw.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
+        <td class="num">${act.toLocaleString('ko-KR')}명</td>
       </tr>`;
     }).join('');
 
-    const recentUsers = Array.isArray(stats.recentUsers) ? stats.recentUsers.slice(0, 10) : [];
+    const monthlySeries = Array.isArray(stats.monthlySeries) ? stats.monthlySeries : [];
+    const monthlyRowsHtml = monthlySeries.map(r => {
+      const mStr = String(r.month || '');
+      const vis = Number(r.visitors) || 0;
+      const uniq = Number(r.uniqueVisitors) || 0;
+      const nw = Number(r.newMembers) || 0;
+      const act = Number(r.activeMembers) || 0;
+      return `<tr>
+        <td>${mStr}</td>
+        <td class="num">${vis.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(순 ${uniq})</span></td>
+        <td class="num">${nw.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
+        <td class="num">${act.toLocaleString('ko-KR')}회</td>
+      </tr>`;
+    }).join('');
+
+    const recentUsers = Array.isArray(stats.recentUsers) ? stats.recentUsers.slice(0, 30) : [];
     const userRowsHtml = recentUsers.length > 0
       ? recentUsers.map(u => {
-          const dt = u.createdAt ? new Date(u.createdAt + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ') : '-';
+          const dt = u.createdAt ? new Date(u.createdAt + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') : '-';
           const nick = String(u.nickname || '별명 미설정').replace(/[<>&"']/g, '');
           const pLabel = String(u.providerLabel || u.provider || '').replace(/[<>&"']/g, '');
           return `<tr>
@@ -8415,6 +8456,39 @@ class OceanMetaverseApp {
           </tr>`;
         }).join('')
       : `<tr><td colspan="3" style="text-align:center;opacity:0.75;padding:8px;">아직 가입한 소셜 회원이 없어요</td></tr>`;
+
+    let detailTableHtml = '';
+    if (activeTab === 'monthly') {
+      detailTableHtml = `
+        <div class="admin-sub-title">🗓️ 월별 누적 방문자 · 소셜 가입 통계 (최근 12개월, KST)</div>
+        <table class="admin-mini-table">
+          <thead>
+            <tr><th>년-월</th><th class="num">월간 방문(순방문)</th><th class="num">월간 신규 가입</th><th class="num">로그인 접속</th></tr>
+          </thead>
+          <tbody>${monthlyRowsHtml}</tbody>
+        </table>
+      `;
+    } else if (activeTab === 'users') {
+      detailTableHtml = `
+        <div class="admin-sub-title">👥 가입 회원 목록 (최신 30명)</div>
+        <table class="admin-mini-table">
+          <thead>
+            <tr><th>별명</th><th>소셜</th><th class="num">가입일시(KST)</th></tr>
+          </thead>
+          <tbody>${userRowsHtml}</tbody>
+        </table>
+      `;
+    } else {
+      detailTableHtml = `
+        <div class="admin-sub-title">📅 일별 방문자 · 소셜 가입 통계 (최근 30일, KST)</div>
+        <table class="admin-mini-table">
+          <thead>
+            <tr><th>날짜</th><th class="num">방문자</th><th class="num">신규 가입</th><th class="num">로그인 회원</th></tr>
+          </thead>
+          <tbody>${dailyRowsHtml}</tbody>
+        </table>
+      `;
+    }
 
     panel.innerHTML = `
       <div class="admin-kpi-grid">
@@ -8439,21 +8513,23 @@ class OceanMetaverseApp {
           <span class="admin-kpi-sub">오늘 접속한 가입 회원</span>
         </div>
       </div>
-      <div class="admin-sub-title">📅 최근 7일 일별 방문자 · 소셜 가입 통계</div>
-      <table class="admin-mini-table">
-        <thead>
-          <tr><th>날짜</th><th class="num">방문자</th><th class="num">신규 가입</th><th class="num">로그인 회원</th></tr>
-        </thead>
-        <tbody>${dailyRowsHtml}</tbody>
-      </table>
-      <div class="admin-sub-title">👥 최근 가입 회원 (최신 10명)</div>
-      <table class="admin-mini-table">
-        <thead>
-          <tr><th>별명</th><th>소셜</th><th class="num">가입일시(KST)</th></tr>
-        </thead>
-        <tbody>${userRowsHtml}</tbody>
-      </table>
+      <div class="admin-stat-tabs">
+        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'daily' ? 'active' : ''}" data-stat-tab="daily">📅 일별 (30일)</button>
+        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'monthly' ? 'active' : ''}" data-stat-tab="monthly">🗓️ 월별 (12개월)</button>
+        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'users' ? 'active' : ''}" data-stat-tab="users">👥 가입 회원</button>
+      </div>
+      ${detailTableHtml}
     `;
+
+    panel.querySelectorAll('.admin-stat-tab-btn[data-stat-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this._adminStatViewTab = btn.getAttribute('data-stat-tab') || 'daily';
+        this.sound.playPop();
+        if (this._lastAdminStatsData) {
+          this._renderAdminStatsPanel(this._lastAdminStatsData.stats, this._lastAdminStatsData.rootData);
+        }
+      });
+    });
   }
 
   _renderAdminShellItems(shells) {

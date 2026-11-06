@@ -239,7 +239,7 @@ export async function resetDailyVisitorsInDb(env, dateKey, scope = 'today') {
   }
 }
 
-export async function getAdminDbStats(env, days = 14) {
+export async function getAdminDbStats(env, days = 30) {
   if (!env || !env.DB) {
     return { dbBound: false };
   }
@@ -253,6 +253,17 @@ export async function getAdminDbStats(env, days = 14) {
       dayKeys.push(d);
     }
     const oldestKey = dayKeys[dayKeys.length - 1] || todayKey;
+
+    const monthKeys = [];
+    const nowKst = new Date(baseMs);
+    const curYear = nowKst.getUTCFullYear();
+    const curMonth = nowKst.getUTCMonth();
+    for (let m = 0; m < 12; m++) {
+      const dt = new Date(Date.UTC(curYear, curMonth - m, 1));
+      const ym = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+      monthKeys.push(ym);
+    }
+    const oldestMonthPrefix = `${monthKeys[monthKeys.length - 1] || todayKey.slice(0, 7)}-01`;
 
     // 1. 전체 회원 수 및 소셜 공급자별 회원 수
     const providerRows = await env.DB.prepare(
@@ -276,7 +287,24 @@ export async function getAdminDbStats(env, days = 14) {
       visitMap.set(String(r.date_key), Number(r.cnt) || 0);
     }
 
-    // 3. 일별 신규 소셜 가입자 수 및 일별 로그인 활성 회원 수 (KST 기준)
+    // 2-b. 월별 방문자 수 (월간 일별 방문 합계 및 월간 고유 방문 기기 수)
+    const monthlyVisitRows = await env.DB.prepare(
+      `SELECT substr(date_key, 1, 7) AS month_key,
+              COUNT(*) AS total_visits,
+              COUNT(DISTINCT visitor_id) AS unique_visitors
+       FROM daily_visitors
+       WHERE date_key >= ?1
+       GROUP BY month_key`
+    ).bind(oldestMonthPrefix).all();
+    const monthlyVisitMap = new Map();
+    for (const r of (monthlyVisitRows && monthlyVisitRows.results) || []) {
+      monthlyVisitMap.set(String(r.month_key || ''), {
+        totalVisits: Number(r.total_visits) || 0,
+        uniqueVisitors: Number(r.unique_visitors) || 0
+      });
+    }
+
+    // 3. 일별·월별 신규 소셜 가입자 수 및 로그인 활성 회원 수 (KST 기준)
     const signupRows = await env.DB.prepare(
       `SELECT strftime('%Y-%m-%d', (created_at + 32400000) / 1000, 'unixepoch') AS date_key,
               provider,
@@ -285,6 +313,7 @@ export async function getAdminDbStats(env, days = 14) {
        GROUP BY date_key, provider`
     ).all();
     const signupMap = new Map();
+    const monthlySignupMap = new Map();
     for (const r of (signupRows && signupRows.results) || []) {
       const dk = String(r.date_key || '');
       if (!dk) continue;
@@ -295,6 +324,16 @@ export async function getAdminDbStats(env, days = 14) {
       const c = Number(r.cnt) || 0;
       entry.total += c;
       if (entry[r.provider] !== undefined) entry[r.provider] += c;
+
+      const mk = dk.slice(0, 7);
+      if (mk) {
+        if (!monthlySignupMap.has(mk)) {
+          monthlySignupMap.set(mk, { total: 0, kakao: 0, naver: 0, google: 0 });
+        }
+        const mEntry = monthlySignupMap.get(mk);
+        mEntry.total += c;
+        if (mEntry[r.provider] !== undefined) mEntry[r.provider] += c;
+      }
     }
 
     const activeRows = await env.DB.prepare(
@@ -304,8 +343,15 @@ export async function getAdminDbStats(env, days = 14) {
        GROUP BY date_key`
     ).all();
     const activeMap = new Map();
+    const monthlyActiveMap = new Map();
     for (const r of (activeRows && activeRows.results) || []) {
-      activeMap.set(String(r.date_key || ''), Number(r.cnt) || 0);
+      const dk = String(r.date_key || '');
+      const c = Number(r.cnt) || 0;
+      activeMap.set(dk, c);
+      const mk = dk.slice(0, 7);
+      if (mk) {
+        monthlyActiveMap.set(mk, (monthlyActiveMap.get(mk) || 0) + c);
+      }
     }
 
     const dailySeries = dayKeys.map(dk => {
@@ -318,6 +364,21 @@ export async function getAdminDbStats(env, days = 14) {
         naverNew: sg.naver,
         googleNew: sg.google,
         activeMembers: activeMap.get(dk) || 0
+      };
+    });
+
+    const monthlySeries = monthKeys.map(mk => {
+      const mv = monthlyVisitMap.get(mk) || { totalVisits: 0, uniqueVisitors: 0 };
+      const ms = monthlySignupMap.get(mk) || { total: 0, kakao: 0, naver: 0, google: 0 };
+      return {
+        month: mk,
+        visitors: mv.totalVisits,
+        uniqueVisitors: mv.uniqueVisitors,
+        newMembers: ms.total,
+        kakaoNew: ms.kakao,
+        naverNew: ms.naver,
+        googleNew: ms.google,
+        activeMembers: monthlyActiveMap.get(mk) || 0
       };
     });
 
@@ -352,6 +413,7 @@ export async function getAdminDbStats(env, days = 14) {
       todayNewMembers: todayEntry.newMembers,
       todayActiveMembers: todayEntry.activeMembers,
       dailySeries,
+      monthlySeries,
       recentUsers
     };
   } catch (e) {
