@@ -2177,7 +2177,7 @@ class IslandOceanWorld {
 
   _buildWaterSurface() {
     const THREE = window.THREE;
-    // 물섬의 몽글몽글한 파스텔 3D 그래픽 톤과 어우러지도록 대비·노출을 부드럽게 낮춘 실크 에메랄드 해수면 텍스처
+    // 물섬의 파스텔 3D 그래픽 톤과 조화를 이루면서도 물결 마루·골의 일렁임이 또렷하게 보이는 에메랄드 해수면 텍스처
     this.waterTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const img = ctx.createImageData(w, h);
       const data = img.data;
@@ -2186,25 +2186,26 @@ class IslandOceanWorld {
         const tv = (py / h) * twoPi;
         for (let px = 0; px < w; px++) {
           const tu = (px / w) * twoPi;
-          const warp = Math.sin(tu + tv * 0.5) * 0.62 + Math.cos(tu * 2 - tv) * 0.28;
-          const swellA = Math.sin(tv * 2 + warp + 0.4) * 0.45;
-          const swellB = Math.cos(tu * 2 + tv * 2 - warp * 0.5) * 0.42;
-          const swellC = Math.sin(tu * 3 - tv * 2 + warp * 0.6) * 0.24;
-          const t = Math.max(0, Math.min(1, 0.5 + 0.34 * (swellA + swellB + swellC * 0.45)));
+          const warp = Math.sin(tu + tv * 0.5) * 0.68 + Math.cos(tu * 2 - tv) * 0.32;
+          const swellA = Math.sin(tv * 2 + warp + 0.4) * 0.50;
+          const swellB = Math.cos(tu * 2 + tv * 2 - warp * 0.55) * 0.46;
+          const swellC = Math.sin(tu * 3 - tv * 2 + warp * 0.7) * 0.30;
+          const t = Math.max(0, Math.min(1, 0.5 + 0.40 * (swellA + swellB + swellC * 0.5)));
           const crest = Math.pow(Math.max(0, t), 2.2);
+          const ridge = Math.pow(Math.max(0, 1.0 - Math.abs(swellA - swellB) * 1.25), 2.4);
 
           const o = (py * w + px) * 4;
-          data[o] = Math.min(255, Math.round(92 + t * 52 + crest * 18));
-          data[o + 1] = Math.min(255, Math.round(196 + t * 22 + crest * 8));
-          data[o + 2] = Math.min(255, Math.round(218 + t * 14 + crest * 5));
+          data[o] = Math.min(236, Math.round(74 + t * 86 + crest * 38 + ridge * 24));
+          data[o + 1] = Math.min(248, Math.round(188 + t * 38 + crest * 14 + ridge * 8));
+          data[o + 2] = Math.min(252, Math.round(212 + t * 26 + crest * 8 + ridge * 6));
           data[o + 3] = 255;
         }
       }
       ctx.putImageData(img, 0, 0);
     }, { repeat: true });
-    this.waterTex.repeat.set(6, 6);
+    this.waterTex.repeat.set(7, 7);
 
-    // 2차 보조 물결: 하얗게 튀지 않는 은은한 파스텔 민트 물결 리본
+    // 2차 보조 물결: 1차 물결과 교차하며 찰랑이는 파스텔 민트·아쿠아 물결 리본이 살아나도록 베이크
     this.waterTex2 = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const img = ctx.createImageData(w, h);
       const data = img.data;
@@ -2213,20 +2214,21 @@ class IslandOceanWorld {
         const tv = (py / h) * twoPi;
         for (let px = 0; px < w; px++) {
           const tu = (px / w) * twoPi;
-          const ribbon1 = 0.5 + 0.5 * Math.sin(tv * 2 + Math.sin(tu * 2) * 0.80);
-          const ribbon2 = 0.5 + 0.5 * Math.cos(tu * 2 - Math.cos(tv * 2) * 0.75);
-          const combined = 0.45 * Math.pow(ribbon1, 2.0) + 0.40 * Math.pow(ribbon2, 2.0);
+          const ribbon1 = 0.5 + 0.5 * Math.sin(tv * 3 + Math.sin(tu * 2) * 0.90);
+          const ribbon2 = 0.5 + 0.5 * Math.cos(tu * 3 - Math.cos(tv * 2) * 0.85);
+          const cell = Math.pow(Math.max(0, 1.0 - Math.abs(ribbon1 - ribbon2) * 1.45), 2.2);
+          const combined = 0.44 * Math.pow(ribbon1, 2.0) + 0.36 * Math.pow(ribbon2, 2.1) + 0.48 * cell;
 
           const o = (py * w + px) * 4;
-          data[o] = 152;
-          data[o + 1] = 232;
-          data[o + 2] = 242;
-          data[o + 3] = Math.round(Math.min(1, combined * 0.92) * 128);
+          data[o] = 178;
+          data[o + 1] = 244;
+          data[o + 2] = 250;
+          data[o + 3] = Math.round(Math.min(1, combined * 1.28) * 182);
         }
       }
       ctx.putImageData(img, 0, 0);
     }, { repeat: true });
-    this.waterTex2.repeat.set(7, 7);
+    this.waterTex2.repeat.set(8, 8);
 
     // 반지름 216m 고밀도(84x84) 원형 입체 해수면 격자 + 실시간 해석적 파동 법선(Analytic Wave Normals) 사전 메타 캐싱!
     const waterDiskR = 216;
@@ -2275,12 +2277,12 @@ class IslandOceanWorld {
     const waterMat = new THREE.MeshPhongMaterial({
       color: new THREE.Color('#28bed0'),
       emissive: new THREE.Color('#126c82'),
-      emissiveIntensity: 0.16,
-      specular: new THREE.Color('#b8f4f8'),
-      shininess: 52,
+      emissiveIntensity: 0.20,
+      specular: new THREE.Color('#c6f6fa'),
+      shininess: 72,
       map: this.waterTex,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.54,
       side: THREE.DoubleSide,
       depthWrite: false,
       dithering: true
@@ -2306,31 +2308,41 @@ class IslandOceanWorld {
         shader.fragmentShader.replace(
           '#include <fog_fragment>',
           [
-            '// 물섬 파스텔 3D 그래픽 톤에 자연스럽게 녹아드는 부드러운 수면 물결 & 은은한 수중 하늘빛 투과 셰이딩',
-            'vec2 uvA = vWaterXZ * 0.19 + vec2(uTime * 0.28, uTime * 0.18);',
-            'vec2 uvB = vWaterXZ * 0.24 + vec2(-uTime * 0.22, uTime * 0.21);',
-            'float wA = sin(uvA.x * 2.2 + sin(uvA.y * 1.8 + uTime * 0.48)) * cos(uvA.y * 2.0 - cos(uvA.x * 1.7 - uTime * 0.42));',
-            'float wB = sin(uvB.x * 2.5 - sin(uvB.y * 2.0 - uTime * 0.45)) * cos(uvB.y * 2.3 + cos(uvB.x * 1.9 + uTime * 0.52));',
+            '// 물섬 파스텔 그래픽 톤을 해치지 않으면서도 물 위·물 아래 어디서나 파도와 물결이 생동감 있게 일렁이는 셰이딩',
+            'vec2 uvA = vWaterXZ * 0.23 + vec2(uTime * 0.42, uTime * 0.28);',
+            'vec2 uvB = vWaterXZ * 0.30 + vec2(-uTime * 0.36, uTime * 0.32);',
+            'float wA = sin(uvA.x * 2.5 + sin(uvA.y * 2.1 + uTime * 0.68)) * cos(uvA.y * 2.3 - cos(uvA.x * 1.9 - uTime * 0.58));',
+            'float wB = sin(uvB.x * 2.9 - sin(uvB.y * 2.4 - uTime * 0.64)) * cos(uvB.y * 2.7 + cos(uvB.x * 2.2 + uTime * 0.74));',
+            'float wC = sin((vWaterXZ.x * 0.44 - vWaterXZ.y * 0.36) + uTime * 1.65 + wA * 1.15);',
             'float waveMix = (wA + wB) * 0.5;',
-            'float softShimmer = smoothstep(0.15, 0.85, 0.5 + 0.5 * waveMix);',
-            'float crestFactor = smoothstep(-0.18, 0.22, vWaveH + waveMix * 0.06);',
-            'float slopeEnergy = clamp(length(vWaveSlope * 1.4), 0.0, 1.0);',
+            'float swellBand = smoothstep(-0.42, 0.52, waveMix);',
+            'float rippleRibbon = smoothstep(0.40, 0.88, 1.0 - abs(wA - wB) * 0.92);',
+            'float shimmerWave = smoothstep(0.24, 0.86, 0.5 + 0.5 * wC);',
+            'float crestFactor = smoothstep(-0.15, 0.20, vWaveH + waveMix * 0.08);',
+            'float slopeEnergy = clamp(length(vWaveSlope * 2.1), 0.0, 1.0);',
+            'float nearDetailFade = 1.0 - smoothstep(34.0, 115.0, vWaterCamDist);',
             'if (uIsUnderwater > 0.5) {',
             '  vec3 toSurf = normalize(vWaterWorldPos - cameraPosition);',
-            '  float upAlign = smoothstep(0.08, 0.78, max(0.0, toSurf.y));',
-            '  vec3 underBaseCol = uMood > 1.5 ? vec3(0.14, 0.40, 0.58) : (uMood > 0.5 ? vec3(0.22, 0.58, 0.70) : vec3(0.20, 0.68, 0.78));',
-            '  vec3 underWaveCol = uMood > 1.5 ? vec3(0.24, 0.56, 0.74) : (uMood > 0.5 ? vec3(0.36, 0.74, 0.82) : vec3(0.34, 0.82, 0.88));',
-            '  vec3 underSkyGlow = uMood > 1.5 ? vec3(0.42, 0.70, 0.86) : (uMood > 0.5 ? vec3(0.74, 0.84, 0.82) : vec3(0.56, 0.90, 0.93));',
-            '  vec3 underCol = mix(underBaseCol, underWaveCol, clamp(crestFactor * 0.52 + softShimmer * 0.30 + slopeEnergy * 0.18, 0.0, 1.0));',
-            '  underCol = mix(underCol, underSkyGlow, clamp(upAlign * 0.38 + crestFactor * 0.12, 0.0, 0.52));',
-            '  gl_FragColor.rgb = mix(gl_FragColor.rgb, underCol, 0.72);',
-            '  gl_FragColor.a = clamp(0.30 + crestFactor * 0.08 + softShimmer * 0.06 + upAlign * 0.06, 0.28, 0.48);',
+            '  float upAlign = smoothstep(0.10, 0.78, max(0.0, toSurf.y));',
+            '  vec3 underTroughCol = uMood > 1.5 ? vec3(0.11, 0.36, 0.55) : (uMood > 0.5 ? vec3(0.18, 0.52, 0.66) : vec3(0.14, 0.58, 0.72));',
+            '  vec3 underCrestCol = uMood > 1.5 ? vec3(0.28, 0.64, 0.82) : (uMood > 0.5 ? vec3(0.42, 0.80, 0.86) : vec3(0.42, 0.88, 0.92));',
+            '  vec3 underSunlightCol = uMood > 1.5 ? vec3(0.54, 0.82, 0.94) : (uMood > 0.5 ? vec3(0.92, 0.86, 0.76) : vec3(0.74, 0.96, 0.95));',
+            '  float waveWavelet = clamp(crestFactor * 0.52 + swellBand * 0.30 + slopeEnergy * 0.26, 0.0, 1.0);',
+            '  vec3 underCol = mix(underTroughCol, underCrestCol, waveWavelet);',
+            '  float ribbonLight = clamp((rippleRibbon * 0.54 + shimmerWave * 0.28 * crestFactor) * (0.45 + upAlign * 0.55) + upAlign * 0.24, 0.0, 0.78);',
+            '  underCol = mix(underCol, underSunlightCol, ribbonLight);',
+            '  gl_FragColor.rgb = clamp(mix(gl_FragColor.rgb, underCol, 0.68), vec3(0.0), vec3(0.92));',
+            '  gl_FragColor.a = clamp(0.50 + crestFactor * 0.12 + rippleRibbon * 0.09 + upAlign * 0.06, 0.46, 0.74);',
             '} else {',
-            '  vec3 troughCol = uMood > 1.5 ? vec3(0.12, 0.42, 0.58) : (uMood > 0.5 ? vec3(0.20, 0.62, 0.72) : vec3(0.18, 0.74, 0.80));',
-            '  vec3 crestCol = uMood > 1.5 ? vec3(0.30, 0.64, 0.80) : (uMood > 0.5 ? vec3(0.48, 0.80, 0.86) : vec3(0.42, 0.86, 0.90));',
-            '  vec3 topCol = mix(troughCol, crestCol, clamp(crestFactor * 0.50 + softShimmer * 0.28 + slopeEnergy * 0.20, 0.0, 1.0));',
-            '  gl_FragColor.rgb = mix(gl_FragColor.rgb, topCol, 0.52);',
-            '  gl_FragColor.a = clamp(gl_FragColor.a * 0.88 + crestFactor * 0.06 + softShimmer * 0.04, 0.34, 0.54);',
+            '  vec3 troughCol = uMood > 1.5 ? vec3(0.11, 0.40, 0.56) : (uMood > 0.5 ? vec3(0.18, 0.58, 0.70) : vec3(0.14, 0.67, 0.77));',
+            '  vec3 crestCol = uMood > 1.5 ? vec3(0.34, 0.70, 0.86) : (uMood > 0.5 ? vec3(0.52, 0.84, 0.88) : vec3(0.48, 0.90, 0.93));',
+            '  vec3 rippleCol = uMood > 1.5 ? vec3(0.56, 0.84, 0.95) : (uMood > 0.5 ? vec3(0.90, 0.86, 0.76) : vec3(0.75, 0.96, 0.95));',
+            '  float topWaveFactor = clamp(crestFactor * 0.54 + swellBand * 0.28 + slopeEnergy * 0.24, 0.0, 1.0);',
+            '  vec3 topCol = mix(troughCol, crestCol, topWaveFactor);',
+            '  float topRibbon = clamp((rippleRibbon * 0.48 + shimmerWave * 0.24 * crestFactor) * nearDetailFade, 0.0, 0.65);',
+            '  topCol = mix(topCol, rippleCol, topRibbon);',
+            '  gl_FragColor.rgb = clamp(mix(gl_FragColor.rgb, topCol, 0.58), vec3(0.0), vec3(0.92));',
+            '  gl_FragColor.a = clamp(0.46 + crestFactor * 0.10 + rippleRibbon * 0.08 * nearDetailFade, 0.44, 0.66);',
             '}',
             '#include <fog_fragment>',
             'float wR = length(vWaterXZ);',
@@ -2493,7 +2505,7 @@ class IslandOceanWorld {
     this.waterSubMesh.renderOrder = 5;
     this.scene.add(this.waterSubMesh);
 
-    // 바닷속에서 위쪽 해수면을 올려다볼 때 하얗게 튀지 않고 파스텔 바다 톤과 부드럽게 어우러지는 은은한 수중 햇살 후광
+    // 바닷속에서 위쪽 해수면을 올려다볼 때 하얗게 튀지 않으면서도 물결이 신비롭게 일렁이는 파스텔 수중 빛창(Snell's Window)
     const sunWinTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const img = ctx.createImageData(w, h);
       const data = img.data;
@@ -2509,28 +2521,58 @@ class IslandOceanWorld {
             data[o + 3] = 0;
             continue;
           }
-          const radialMask = Math.pow(Math.max(0, 1 - r / 0.98), 2.2);
-          const softWave = 0.85 + 0.15 * Math.sin(nx * 5.0 + ny * 4.0) * Math.cos(nx * 4.0 - ny * 5.0);
-          const alpha = Math.min(1, radialMask * softWave * 0.45);
+          const ripple =
+            0.5 +
+            0.20 * Math.sin(nx * 7.5 + ny * 5.5 + 0.5) +
+            0.18 * Math.cos(nx * 5.8 - ny * 8.4 - 0.8) +
+            0.14 * Math.sin(-nx * 9.2 + ny * 4.2 + 1.5);
+          const radialMask = Math.pow(Math.max(0, 1 - r / 0.98), 1.95);
+          const coreGlow = Math.exp(-r * r * 4.2);
+          const dapple = Math.pow(Math.max(0, ripple), 1.9) * 0.34;
+          const alpha = Math.min(1, radialMask * (0.38 + coreGlow * 0.38 + dapple));
 
-          data[o] = 118;
-          data[o + 1] = 222;
-          data[o + 2] = 236;
-          data[o + 3] = Math.round(alpha * 165);
+          data[o] = Math.min(228, Math.round(116 + coreGlow * 68 + dapple * 42));
+          data[o + 1] = Math.min(248, Math.round(224 + coreGlow * 18 + dapple * 8));
+          data[o + 2] = 250;
+          data[o + 3] = Math.round(alpha * 192);
         }
       }
       ctx.putImageData(img, 0, 0);
     });
-    const sunWinGeo = new THREE.CircleGeometry(64, 48);
+    const sunWinGeo = new THREE.CircleGeometry(64, 52);
     sunWinGeo.rotateX(Math.PI / 2);
     const sunWinMat = new THREE.MeshBasicMaterial({
       map: sunWinTex,
-      color: new THREE.Color('#7ee8f2'),
+      color: new THREE.Color('#92f2f8'),
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.36,
       side: THREE.FrontSide,
       depthWrite: false
     });
+    sunWinMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = waterBoundaryUniforms.uTime;
+      shader.vertexShader =
+        'varying vec2 vSunWinUv;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n  vSunWinUv = uv * 2.0 - 1.0;'
+        );
+      shader.fragmentShader =
+        'uniform float uTime;\nvarying vec2 vSunWinUv;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          [
+            '#include <map_fragment>',
+            'float swR = length(vSunWinUv);',
+            'float swW1 = sin(vSunWinUv.x * 7.2 + vSunWinUv.y * 5.4 + uTime * 1.65) * cos(vSunWinUv.y * 6.8 - vSunWinUv.x * 4.8 - uTime * 1.35);',
+            'float swW2 = sin(vSunWinUv.x * 9.6 - vSunWinUv.y * 7.8 - uTime * 1.45);',
+            'float swBand = smoothstep(0.28, 0.86, 0.5 + 0.35 * swW1 + 0.25 * swW2);',
+            'float swRing = smoothstep(0.35, 0.85, 0.5 + 0.5 * sin(swR * 12.0 - uTime * 1.85 + swW1 * 1.4)) * (1.0 - smoothstep(0.62, 0.96, swR));',
+            'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.97, 0.96), clamp(swBand * 0.36 + swRing * 0.28, 0.0, 0.55));',
+            'diffuseColor.a *= (0.76 + swBand * 0.32 + swRing * 0.26);'
+          ].join('\n')
+        );
+    };
     this.sunWindowMesh = new THREE.Mesh(sunWinGeo, sunWinMat);
     this.sunWindowMesh.position.y = this.WATER_LEVEL - 0.04;
     this.sunWindowMesh.visible = false;
@@ -7753,15 +7795,15 @@ class IslandOceanWorld {
     }
     if (isPublic || isSanctuary) {
       if (this.waterTex) {
-        this.waterTex.offset.x = Math.sin(this.time * 0.34) * 0.085 + this.time * 0.026;
-        this.waterTex.offset.y = Math.cos(this.time * 0.27) * 0.085 + this.time * 0.021;
+        this.waterTex.offset.x = Math.sin(this.time * 0.38) * 0.095 + this.time * 0.032;
+        this.waterTex.offset.y = Math.cos(this.time * 0.30) * 0.095 + this.time * 0.026;
       }
       if (this.waterTex2) {
-        this.waterTex2.offset.x = -this.time * 0.028 + Math.cos(this.time * 0.38) * 0.075;
-        this.waterTex2.offset.y = this.time * 0.034 + Math.sin(this.time * 0.31) * 0.075;
+        this.waterTex2.offset.x = -this.time * 0.035 + Math.cos(this.time * 0.44) * 0.085;
+        this.waterTex2.offset.y = this.time * 0.042 + Math.sin(this.time * 0.36) * 0.085;
       }
       if (this.waterMesh) {
-        this.waterMesh.material.opacity = isUnderwater ? 0.38 : 0.44;
+        this.waterMesh.material.opacity = isUnderwater ? 0.62 : 0.54;
         if (isPublic && this.activeMiracle === 'bluetears') {
           this.waterMesh.material.color.set('#46e6dc');
         } else if (moodKey === 'sunset') {
@@ -7780,11 +7822,11 @@ class IslandOceanWorld {
         if (shouldStepWaterVerts && wPos && wNorm && this._waterVertMeta && this._waterVertMeta.length >= wPos.count * 9) {
           this._waterWaveStepAcc = 0;
           this._waterWaveInitialized = true;
-          const t1 = this.time * 1.75;
-          const t2 = this.time * 1.40;
-          const t3 = this.time * 2.30;
-          const t4 = this.time * 1.95;
-          const tShoal = this.time * 2.15;
+          const t1 = this.time * 1.95;
+          const t2 = this.time * 1.55;
+          const t3 = this.time * 2.65;
+          const t4 = this.time * 2.25;
+          const tShoal = this.time * 2.40;
           const posArr = wPos.array;
           const normArr = wNorm.array;
           const meta = this._waterVertMeta;
@@ -7794,30 +7836,30 @@ class IslandOceanWorld {
             const wx = meta[m];
             const wz = meta[m + 1];
             const blend = meta[m + blendOff];
-            const shoalAmp = meta[m + shoalOff] * 0.72;
+            const shoalAmp = meta[m + shoalOff] * 0.92;
 
-            const a1 = wx * 0.19 + wz * 0.10 + t1;
-            const a2 = wz * 0.22 - wx * 0.12 - t2;
-            const a3 = wx * 0.38 - wz * 0.30 + t3;
-            const a4 = wz * 0.42 + wx * 0.28 - t4;
+            const a1 = wx * 0.20 + wz * 0.10 + t1;
+            const a2 = wz * 0.24 - wx * 0.12 - t2;
+            const a3 = wx * 0.44 - wz * 0.34 + t3;
+            const a4 = wz * 0.48 + wx * 0.32 - t4;
             const aShoal = meta[m + 2] + tShoal;
 
             const h =
-              Math.sin(a1) * 0.145 +
-              Math.cos(a2) * 0.120 +
-              Math.sin(a3) * 0.062 +
-              Math.cos(a4) * 0.050 +
+              Math.sin(a1) * 0.190 +
+              Math.cos(a2) * 0.155 +
+              Math.sin(a3) * 0.084 +
+              Math.cos(a4) * 0.068 +
               Math.sin(aShoal) * shoalAmp;
             posArr[p] = h * blend;
 
-            const c1 = Math.cos(a1) * 0.145;
-            const s2 = -Math.sin(a2) * 0.120;
-            const c3 = Math.cos(a3) * 0.062;
-            const s4 = -Math.sin(a4) * 0.050;
+            const c1 = Math.cos(a1) * 0.190;
+            const s2 = -Math.sin(a2) * 0.155;
+            const c3 = Math.cos(a3) * 0.084;
+            const s4 = -Math.sin(a4) * 0.068;
             const cShoal = Math.cos(aShoal) * shoalAmp;
-            const slopeGain = blend * 1.65;
-            const dhx = (c1 * 0.19 - s2 * 0.12 + c3 * 0.38 + s4 * 0.28 + cShoal * meta[m + 7]) * slopeGain;
-            const dhz = (c1 * 0.10 + s2 * 0.22 - c3 * 0.30 + s4 * 0.42 + cShoal * meta[m + 8]) * slopeGain;
+            const slopeGain = blend * 2.55;
+            const dhx = (c1 * 0.20 - s2 * 0.12 + c3 * 0.44 + s4 * 0.32 + cShoal * meta[m + 7]) * slopeGain;
+            const dhz = (c1 * 0.10 + s2 * 0.24 - c3 * 0.34 + s4 * 0.48 + cShoal * meta[m + 8]) * slopeGain;
             const invLen = 1.0 / Math.sqrt(dhx * dhx + 1.0 + dhz * dhz);
             normArr[p - 1] = -dhx * invLen;
             normArr[p] = invLen;
@@ -7844,23 +7886,23 @@ class IslandOceanWorld {
       }
     }
     if (this.waterSubMesh) {
-      this.waterSubMesh.position.y = this.WATER_LEVEL - 0.02 + Math.sin(this.time * 1.65) * 0.032;
-      this.waterSubMesh.material.opacity = (isUnderwater ? 0.14 : 0.12) + Math.sin(this.time * 1.8) * 0.02;
+      this.waterSubMesh.position.y = this.WATER_LEVEL - 0.02 + Math.sin(this.time * 1.75) * 0.038;
+      this.waterSubMesh.material.opacity = (isUnderwater ? 0.28 : 0.22) + Math.sin(this.time * 1.95) * 0.035;
     }
     if (this.sunWindowMesh) {
       this.sunWindowMesh.visible = Boolean(isUnderwater);
       if (isUnderwater) {
         this.sunWindowMesh.position.set(
-          px + Math.sin(this.time * 1.2) * 0.55,
-          this.WATER_LEVEL - 0.035 + Math.cos(this.time * 1.5) * 0.02,
-          pz + Math.cos(this.time * 1.0) * 0.55
+          px + Math.sin(this.time * 1.3) * 0.65,
+          this.WATER_LEVEL - 0.035 + Math.cos(this.time * 1.6) * 0.025,
+          pz + Math.cos(this.time * 1.1) * 0.65
         );
-        this.sunWindowMesh.rotation.z = this.time * 0.045 + Math.sin(this.time * 0.85) * 0.06;
-        const winScaleX = 1.0 + Math.sin(this.time * 1.25) * 0.045;
-        const winScaleY = 1.0 + Math.cos(this.time * 1.45) * 0.045;
+        this.sunWindowMesh.rotation.z = this.time * 0.055 + Math.sin(this.time * 0.90) * 0.07;
+        const winScaleX = 1.0 + Math.sin(this.time * 1.35) * 0.06;
+        const winScaleY = 1.0 + Math.cos(this.time * 1.55) * 0.06;
         this.sunWindowMesh.scale.set(winScaleX, winScaleY, 1);
-        const baseWinOp = moodKey === 'moonlight' ? 0.14 : moodKey === 'sunset' ? 0.18 : 0.22;
-        this.sunWindowMesh.material.opacity = baseWinOp + Math.sin(this.time * 1.5) * 0.025;
+        const baseWinOp = moodKey === 'moonlight' ? 0.26 : moodKey === 'sunset' ? 0.32 : 0.38;
+        this.sunWindowMesh.material.opacity = baseWinOp + Math.sin(this.time * 1.6) * 0.04;
       }
     }
     if (this.causticTex) {
