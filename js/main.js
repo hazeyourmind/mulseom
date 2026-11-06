@@ -4340,7 +4340,7 @@ class OceanMetaverseApp {
 
   capturePlayerAvatarDataUrl() {
     const cfg = (this.player && this.player.config) ? this.player.config : {};
-    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v44_lowexp`;
+    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v45_orig`;
     if (
       this._avatarPortraitCacheKey === cacheKey &&
       this._avatarPortraitDataUrl &&
