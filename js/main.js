@@ -4029,9 +4029,21 @@ class OceanMetaverseApp {
       if (socialTitle) socialTitle.classList.remove('hidden');
       if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
     }
+    let hasNaverTestParam = false;
+    try {
+      hasNaverTestParam = new URLSearchParams(window.location.search || '').get('naver_test') === '1';
+    } catch (e) {
+      hasNaverTestParam = false;
+    }
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
       const provider = btn.getAttribute('data-provider') || '';
-      if (!socialEnabled || !provReady[provider]) {
+      const isNaverLockedOnProd = Boolean(
+        provider === 'naver' &&
+        isProdEnv &&
+        mulseomFeatureOn('naverPendingReview') &&
+        !hasNaverTestParam
+      );
+      if (!socialEnabled || !provReady[provider] || isNaverLockedOnProd) {
         btn.disabled = true;
         btn.classList.add('is-disabled');
         btn.setAttribute('aria-disabled', 'true');

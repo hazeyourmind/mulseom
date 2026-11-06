@@ -89,7 +89,8 @@
         showNpcs: true,
         cloudAuth: true,
         cloudSave: true,
-        socialLogin: true
+        socialLogin: true,
+        naverPendingReview: true // 네이버 검수 승인 전까지 운영계 일반 접속자에게는 '네이버 로그인 (준비 중)'으로 표시
       },
       showEnvBadge: false
     }
