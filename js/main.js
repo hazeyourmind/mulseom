@@ -4645,6 +4645,12 @@ class OceanMetaverseApp {
     if (hudSg) hudSg.textContent = String(sg);
     if (hudPr) hudPr.textContent = String(pr);
     if (hudSs) hudSs.textContent = String(ss);
+    const profSg = document.getElementById('profile-count-seaglass');
+    const profPr = document.getElementById('profile-count-pearl');
+    const profSs = document.getElementById('profile-count-starsand');
+    if (profSg) profSg.textContent = String(sg);
+    if (profPr) profPr.textContent = String(pr);
+    if (profSs) profSs.textContent = String(ss);
 
     if (bumpedKind) {
       const stack = document.getElementById('hud-treasure-stack');

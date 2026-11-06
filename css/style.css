@@ -1103,12 +1103,17 @@ body:has(#space-return-bar:not(.hidden)) .hud-treasure-stack {
 body.wardrobe-open .hud-treasure-stack,
 body.observe-panel-open .hud-treasure-stack,
 body:has(#creature-observe-panel:not(.hidden)) .hud-treasure-stack,
-body:has(#account-modal:not(.hidden)) .hud-treasure-stack,
 body:has(#wardrobe-unlock-modal:not(.hidden)) .hud-treasure-stack {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: translateY(0) scale(1);
+}
+
+body:has(#account-modal:not(.hidden)) .hud-treasure-stack {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .hud-treasure-stack:active {
@@ -5249,8 +5254,40 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
 }
 
 .account-friends-shortcut {
+  margin-top: 0;
+  align-self: center;
+}
+
+.profile-summary-bottom-row {
   margin-top: 6px;
-  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-treasure-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.profile-gem-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  color: #f8fafc;
+}
+
+.profile-gem-item .hud-gem-svg {
+  width: 13px;
+  height: 13px;
 }
 
 .friends-section-box.pending-box {
