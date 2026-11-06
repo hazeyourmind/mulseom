@@ -8204,13 +8204,16 @@ class OceanMetaverseApp {
 
     if (!modal) return;
 
-    let hasAdminQuery = false;
-    try {
-      hasAdminQuery = new URLSearchParams(window.location.search || '').get('admin') === '1';
-    } catch (e) {
-      hasAdminQuery = false;
+    const showAdminEntry = Boolean(window.Game && window.Game.ENV === 'development');
+    if (!showAdminEntry) {
+      if (openBtn) {
+        openBtn.classList.add('hidden');
+        openBtn.hidden = true;
+        openBtn.style.display = 'none';
+      }
+      modal.classList.add('hidden');
+      return;
     }
-    const showAdminEntry = Boolean((window.Game && window.Game.ENV === 'development') || hasAdminQuery);
 
     if (openBtn) {
       if (showAdminEntry) {
