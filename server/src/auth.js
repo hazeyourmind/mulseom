@@ -381,6 +381,15 @@ async function handleSaveProfile(request, env, cors) {
   return Response.json({ ok: true, savedAt: Date.now() }, { headers: cors });
 }
 
+// 회원 탈퇴: 로그인한 본인의 계정 행과 저장된 게임 기록(profile_json)을 D1에서 즉시 영구 삭제
+async function handleDeleteAccount(request, env, cors) {
+  const sess = await readSession(request, env);
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  await ensureSchema(env);
+  await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(sess.uid).run();
+  return Response.json({ ok: true, deletedAt: Date.now() }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
 // ---------------------------------------------------------------------------
 // 라우터 (index.js 에서 호출) — 처리하지 않는 경로면 null 반환
 // ---------------------------------------------------------------------------
@@ -441,7 +450,7 @@ export async function handleAuthRoutes(request, env, helpers) {
       : handleCallback(request, env, p, isOriginAllowed);
   }
 
-  if (path === '/api/me' || path === '/api/profile') {
+  if (path === '/api/me' || path === '/api/profile' || path === '/api/account/delete') {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
     }
@@ -449,6 +458,7 @@ export async function handleAuthRoutes(request, env, helpers) {
       return Response.json({ ok: false, error: 'not_configured' }, { status: 503, headers: cors });
     }
     if (path === '/api/me' && request.method === 'GET') return handleMe(request, env, cors);
+    if (path === '/api/account/delete' && request.method === 'POST') return handleDeleteAccount(request, env, cors);
     if (path === '/api/profile' && (request.method === 'PUT' || request.method === 'POST')) {
       return handleSaveProfile(request, env, cors);
     }

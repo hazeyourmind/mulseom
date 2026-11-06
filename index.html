@@ -16,11 +16,11 @@
   <meta property="og:title" content="물섬 (MULSEOM) - 나만의 작은 바다." />
   <meta property="og:description" content="바다에서 쉬고, 물고기를 만나고, 사람들과 함께하는 힐링 바다 공간" />
   <meta property="og:image" content="assets/mulseom-logo-full.svg" />
-  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=122" />
+  <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=123" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=122" />
+  <link rel="stylesheet" href="css/style.css?v=123" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -980,6 +980,7 @@
               </button>
             </div>
             <button id="logout-btn" class="logout-text-btn hidden" type="button">로그아웃 (방문자 모드로 전환)</button>
+            <button id="delete-account-btn" class="delete-account-text-btn hidden" type="button">회원 탈퇴</button>
             <p id="auth-guide-note" class="auth-guide-note">
               로그인하지 않으면 방문자 모드로 플레이하며, 새로고침하면 기록이 초기화돼요. 소셜 로그인하면 코디·도감·친밀도·아지트·바다 보물이 안전하게 저장되어 다른 기기에서도 이어서 할 수 있어요.
             </p>
@@ -1336,6 +1337,7 @@
           <h2 id="shell-read-kind" class="title-font">해변의 작은 편지</h2>
           <p id="shell-read-author">누군가 모래사장에 두고 간 마음</p>
         </div>
+        <button id="shell-report-toggle-btn" class="shell-report-corner-btn title-font" type="button" aria-label="이 편지 신고">신고</button>
       </div>
       <div class="shell-modal-body">
         <div class="shell-letter-paper read-only">
@@ -1357,7 +1359,6 @@
         </p>
       </div>
       <div class="shell-letter-footer">
-        <button id="shell-report-toggle-btn" class="shell-btn-secondary shell-report-footer-btn title-font" type="button">🚨 신고하기</button>
         <button id="close-shell-read-btn" class="shell-btn-primary title-font" type="button">닫기</button>
       </div>
     </div>
@@ -1426,22 +1427,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=122"></script>
-  <script src="js/online.js?v=122"></script>
-  <script src="js/auth.js?v=122"></script>
-  <script src="js/sound.js?v=122"></script>
+  <script src="js/config.js?v=123"></script>
+  <script src="js/online.js?v=123"></script>
+  <script src="js/auth.js?v=123"></script>
+  <script src="js/sound.js?v=123"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=122"></script>
+  <script src="js/character.js?v=123"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=122"></script>
+  <script src="js/world.js?v=123"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬과 비밀 명소를 빚는 중');</script>
-  <script src="js/species_data.js?v=122"></script>
+  <script src="js/species_data.js?v=123"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=122"></script>
+  <script src="js/creatures.js?v=123"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=122"></script>
+  <script src="js/main.js?v=123"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>

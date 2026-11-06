@@ -227,6 +227,38 @@
         });
     },
 
+    // 회원 탈퇴: 서버에서 계정·저장 기록을 영구 삭제한 뒤 이 기기의 로그인 정보도 지움
+    deleteAccount: function () {
+      if (!this.isLoggedIn()) return Promise.resolve(false);
+      var self = this;
+      if (this._saveTimer) {
+        clearTimeout(this._saveTimer);
+        this._saveTimer = null;
+      }
+      this._pendingProfile = null;
+      return fetch(apiBase() + '/api/account/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token },
+        body: '{}'
+      })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            var ok = r.ok && j && j.ok;
+            if (ok || r.status === 401) {
+              writeToken('');
+              self.token = '';
+              self.user = null;
+              self.profile = null;
+              self.grant = null;
+            }
+            return Boolean(ok || r.status === 401);
+          });
+        })
+        .catch(function () {
+          return false;
+        });
+    },
+
     logout: function () {
       var self = this;
       return this.flush(false).then(function () {

@@ -3156,10 +3156,24 @@ class OceanMetaverseApp {
       return;
     }
 
+    // 3D 화면 + 사진 프레임과 같은 투명 텍스트 오버레이를 합성하는 영상 전용 캔버스
+    const maxSide = 1280;
+    const srcW = Math.max(2, glCanvas.width);
+    const srcH = Math.max(2, glCanvas.height);
+    const fit = Math.min(1, maxSide / Math.max(srcW, srcH));
+    const compCanvas = document.createElement('canvas');
+    compCanvas.width = Math.round(srcW * fit / 2) * 2;
+    compCanvas.height = Math.round(srcH * fit / 2) * 2;
+    this._videoComposite = { canvas: compCanvas, ctx: compCanvas.getContext('2d'), src: glCanvas };
+    this._videoOverlayInfo = this._buildVideoOverlayInfo();
+    this._drawVideoCompositeFrame();
+
+    const compCaptureFn = compCanvas.captureStream || compCanvas.mozCaptureStream || compCanvas.webkitCaptureStream;
     let canvasStream = null;
     try {
-      canvasStream = captureFn.call(glCanvas, 30);
+      canvasStream = compCaptureFn ? compCaptureFn.call(compCanvas, 30) : captureFn.call(glCanvas, 30);
     } catch (e) {
+      this._videoComposite = null;
       this.showToast('📷', '영상 스트림을 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
       return;
     }
@@ -3210,6 +3224,8 @@ class OceanMetaverseApp {
       try {
         recorder = new MediaRecorder( canvasStream );
       } catch (e2) {
+        this._videoComposite = null;
+        if (this._videoAudioTapGain) { try { this._videoAudioTapGain.disconnect(); } catch (e3) {} this._videoAudioTapGain = null; }
         this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
         return;
       }
@@ -3229,7 +3245,9 @@ class OceanMetaverseApp {
     try {
       recorder.start(250);
     } catch (e) {
-      this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+      this._videoComposite = null;
+        if (this._videoAudioTapGain) { try { this._videoAudioTapGain.disconnect(); } catch (e3) {} this._videoAudioTapGain = null; }
+        this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
       return;
     }
 
@@ -3254,9 +3272,65 @@ class OceanMetaverseApp {
     this.showToast('🎬', '바다 영상 촬영을 시작했어요', '최대 30초까지 녹화되며 [촬영 완료]를 누르면 저장돼요.');
   }
 
+  _buildVideoOverlayInfo() {
+    const mood = OCEAN_MOODS[this.moodIndex] || { label: '' };
+    const zoneEl = document.getElementById('zone-name');
+    const zoneText = (zoneEl && zoneEl.textContent) || '고운 모래섬 해변';
+    const kst = this._getKstDateInfo();
+    return {
+      title: 'MULSEOM · 물섬',
+      sub: `${zoneText}${mood.label ? ' · ' + mood.label : ''}`,
+      name: (this.player && this.player.config && this.player.config.name) || '',
+      date: `🌊 오늘의 바다 · ${kst.label}`
+    };
+  }
+
+  // 매 프레임 렌더 직후 호출: WebGL 화면을 복사하고 상단에 배경 없는 투명 텍스트를 얹음
+  _drawVideoCompositeFrame() {
+    const comp = this._videoComposite;
+    if (!comp || !comp.ctx) return;
+    const ctx = comp.ctx;
+    const w = comp.canvas.width;
+    const h = comp.canvas.height;
+    try {
+      ctx.drawImage(comp.src, 0, 0, w, h);
+    } catch (e) {
+      return;
+    }
+    const info = this._videoOverlayInfo || this._buildVideoOverlayInfo();
+    const k = Math.max(0.55, Math.min(w, h) / 900);
+    const padX = Math.round(30 * k);
+    const topY = Math.round(52 * k);
+    const fontFam = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(8, 15, 26, 0.60)';
+    ctx.shadowBlur = Math.round(8 * k);
+    ctx.shadowOffsetY = Math.round(2 * k);
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${Math.round(32 * k)}px ${fontFam}`;
+    ctx.fillText(info.title, padX, topY);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.font = `500 ${Math.round(20 * k)}px ${fontFam}`;
+    ctx.fillText(info.sub, padX, topY + Math.round(32 * k));
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = `700 ${Math.round(26 * k)}px ${fontFam}`;
+    ctx.fillText(info.name, w - padX, topY - Math.round(2 * k));
+    ctx.fillStyle = '#99f6e4';
+    ctx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
+    ctx.fillText(info.date, w - padX, topY + Math.round(28 * k));
+    ctx.restore();
+  }
+
   stopVideoRecording() {
     if (!this.isRecordingVideo) return;
     this.isRecordingVideo = false;
+    this._videoComposite = null;
     if (this._videoTimerInterval) {
       clearInterval(this._videoTimerInterval);
       this._videoTimerInterval = null;
@@ -3612,6 +3686,30 @@ class OceanMetaverseApp {
     this.showToast('🫧', '로그아웃했어요 · 방문자 모드', '');
   }
 
+  async deleteAccountPermanently() {
+    const auth = this._cloudAuth();
+    if (!auth || !this.isLoggedInAccount()) return;
+    const ok1 = window.confirm('정말 탈퇴할까요?\n\n코디·도감·친밀도·아지트·바다 보물 등 저장된 모든 기록이 즉시 영구 삭제되며 되돌릴 수 없어요.');
+    if (!ok1) return;
+    const ok2 = window.confirm('마지막 확인이에요. 탈퇴하면 같은 계정으로 다시 로그인해도 기록이 복구되지 않아요.\n탈퇴를 진행할까요?');
+    if (!ok2) return;
+    const done = await auth.deleteAccount();
+    if (!done) {
+      this.showToast('⚠️', '탈퇴 처리에 실패했어요', '네트워크 상태를 확인한 뒤 다시 시도해 주세요.');
+      return;
+    }
+    this.activeAccountKey = null;
+    this.activeAccountInfo = null;
+    this.linkedProvider = null;
+    this.resetToGuestDefaults();
+    if (typeof this._refreshAccountUI === 'function') {
+      try { this._refreshAccountUI(); } catch (e) {}
+    }
+    this.sound.ensureReady();
+    this.sound.playPop();
+    this.showToast('🌊', '회원 탈퇴가 완료되었어요', '그동안 물섬과 함께해 주셔서 고마워요.');
+  }
+
   _setupAccountAndPresenceUI() {
     // 1. 왼쪽 상단 실시간 접속 다이버 수 & 현재 채널 표시 (클릭 시 바다 채널 선택 모달 오픈)
     const onlineEl = document.getElementById('online-count-text');
@@ -3813,6 +3911,12 @@ class OceanMetaverseApp {
       });
     });
 
+    const deleteAccountBtn = document.getElementById('delete-account-btn');
+    if (deleteAccountBtn) {
+      deleteAccountBtn.addEventListener('click', () => {
+        this.deleteAccountPermanently();
+      });
+    }
     if (logoutBtn) {
       logoutBtn.addEventListener('click', () => {
         this.logoutAccountToGuest();
@@ -4323,6 +4427,8 @@ class OceanMetaverseApp {
       }
       if (authBox) authBox.classList.add('hidden');
       if (logoutBtn) logoutBtn.classList.remove('hidden');
+      const delBtnOn = document.getElementById('delete-account-btn');
+      if (delBtnOn) delBtnOn.classList.remove('hidden');
     } else {
       if (miniBadge) {
         miniBadge.textContent = '프로필';
@@ -4341,6 +4447,8 @@ class OceanMetaverseApp {
       }
       if (authBox) authBox.classList.remove('hidden');
       if (logoutBtn) logoutBtn.classList.add('hidden');
+      const delBtnOff = document.getElementById('delete-account-btn');
+      if (delBtnOff) delBtnOff.classList.add('hidden');
     }
     this._renderPendingFriendRequestsUI();
     this._renderFriendsListUI();
@@ -11661,6 +11769,13 @@ class OceanMetaverseApp {
     }
 
     this.renderer.render(this.scene, this.camera);
+    if (this.isRecordingVideo && this._videoComposite) {
+      this._videoOverlayTick = (this._videoOverlayTick || 0) + 1;
+      if ((this._videoOverlayTick % 60) === 0) {
+        this._videoOverlayInfo = this._buildVideoOverlayInfo();
+      }
+      this._drawVideoCompositeFrame();
+    }
   }
 
   // =========================================================================

@@ -7167,3 +7167,48 @@ body.in-sanctuary-space.sanctuary-decorating #quick-talk-popover {
 #channel-modal .secondary-big-btn {
   width: 100%;
 }
+
+/* 조개편지 읽기 창 오른쪽 상단 작은 [신고] 버튼 */
+.shell-read-head-flex {
+  position: relative;
+}
+
+.shell-report-corner-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.30);
+  color: #be123c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.shell-report-corner-btn:active {
+  background: rgba(244, 63, 94, 0.20);
+}
+
+.shell-report-corner-btn.hidden {
+  display: none;
+}
+
+/* 프로필 창 회원 탈퇴 버튼 */
+.delete-account-text-btn {
+  margin-top: 2px;
+  width: 100%;
+  color: rgba(253, 164, 175, 0.85);
+  text-decoration: underline;
+  font-size: 11.5px;
+  padding: 4px;
+}
+
+.delete-account-text-btn.hidden {
+  display: none;
+}
+
+.shell-read-head-flex {
+  padding-right: 64px;
+}
