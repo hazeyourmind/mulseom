@@ -5765,6 +5765,7 @@ class OceanMetaverseApp {
     this._faceCreatureSmoothly(c, 1.0);
     const res = this.creaturesMgr.touchCreature(c);
     this._handleCreatureInteractionResult(res, 'pet');
+    this._broadcastCreatureAction('pet', c);
   }
 
   _startApproachCreature(creature, pendingAction = null) {
@@ -6147,6 +6148,7 @@ class OceanMetaverseApp {
     this.creaturesMgr.spawnBubbleRing(c.root.position, true);
     const res = this.creaturesMgr.addAffinity(c, giftGain, { incrementInteraction: true, heartCount: 14 });
     this._handleCreatureInteractionResult(res, 'gift', `영롱 바다유리 ${giftCost}개`);
+    this._broadcastCreatureAction('gift', c);
   }
 
   _handleCreatureInteractionResult(res, source = 'touch', giftLabel = '') {
@@ -6287,6 +6289,7 @@ class OceanMetaverseApp {
             this._pendingFollowAction = null;
             const res = this.creaturesMgr.touchCreature(c);
             this._handleCreatureInteractionResult(res, 'pet');
+            this._broadcastCreatureAction('pet', c);
           } else if (this._pendingFollowAction === 'gift') {
             this._pendingFollowAction = null;
             this.giftTreasureToObservedCreature();
@@ -6298,6 +6301,7 @@ class OceanMetaverseApp {
         if (act === 'pet') {
           const res = this.creaturesMgr.touchCreature(c);
           this._handleCreatureInteractionResult(res, 'pet');
+          this._broadcastCreatureAction('pet', c);
         } else if (act === 'gift') {
           this.giftTreasureToObservedCreature();
         }
@@ -8805,7 +8809,9 @@ class OceanMetaverseApp {
     }
 
     const isFav = this.isFriendAccepted(npc.cfg.name);
-    const pendingReq = !isFav ? this._getPendingFriendRequest(npc.cfg.name) : null;
+    // 친구 추가는 소셜 로그인 회원끼리만: 나 또는 상대가 방문자면 친구 버튼을 숨김 (이미 친구면 해제 버튼만 유지)
+    const canFriend = this._canFriendWithPeer(npc);
+    const pendingReq = !isFav && canFriend ? this._getPendingFriendRequest(npc.cfg.name) : null;
     const isPending = Boolean(pendingReq);
     const isIncoming = Boolean(pendingReq && pendingReq.direction === 'in');
     if (badgeEl) {
@@ -8815,7 +8821,10 @@ class OceanMetaverseApp {
       badgeEl.classList.toggle('is-friend', isFav);
       badgeEl.classList.toggle('is-pending', isPending);
     }
-    if (favBtn) {
+    if (favBtn && !isFav && !canFriend) {
+      favBtn.classList.add('hidden');
+      favBtn.disabled = true;
+    } else if (favBtn) {
       favBtn.classList.remove('hidden');
       favBtn.disabled = false;
       favBtn.classList.toggle('saved', isFav);
@@ -8898,11 +8907,22 @@ class OceanMetaverseApp {
     }
   }
 
+  // 나와 상대 모두 소셜 로그인 회원일 때만 친구 추가 가능
+  _canFriendWithPeer(npc) {
+    return Boolean(
+      this.isLoggedInAccount() &&
+      npc && npc.isRemotePlayer && npc.isMember &&
+      npc.cfg && npc.cfg.name && !ALL_NPC_NAMES.has(npc.cfg.name)
+    );
+  }
+
   sendFriendRequest(npc, keepCardClosed = false) {
     // NPC는 친구 추가 불가 (오직 실제 접속 플레이어만 가능)
     if (!npc || !npc.isRemotePlayer || !npc.cfg || !npc.cfg.name || ALL_NPC_NAMES.has(npc.cfg.name)) {
       return false;
     }
+    // 소셜 로그인 회원끼리만 친구 추가 가능
+    if (!this._canFriendWithPeer(npc)) return false;
     const targetName = npc.cfg.name;
     if (this.isFriendAccepted(targetName)) return false;
 
@@ -12357,6 +12377,7 @@ class OceanMetaverseApp {
         if (!peer) return;
         const nextName = msg.name || peer.cfg.name;
         peer.cfg = Object.assign({}, peer.cfg, msg.cfg || {}, { name: nextName });
+        if (msg.m !== undefined) peer.isMember = Boolean(msg.m);
         if (peer.char && typeof peer.char.applyConfig === 'function') {
           peer.char.applyConfig(peer.cfg);
         }
@@ -12389,12 +12410,17 @@ class OceanMetaverseApp {
         if (msg.s) peer.spaceId = msg.s;
         this._applyRemotePeerPose(peer, msg, false);
       },
+      onPeerAct: msg => {
+        this._handleRemotePeerAction(msg);
+      },
       onPeerChat: msg => {
         if (!mulseomFeatureOn('realtimeChat')) return;
         this._handleRemotePeerChat(msg);
       },
       onFriendRequest: msg => {
         if (!msg || !msg.fromName || ALL_NPC_NAMES.has(msg.fromName)) return;
+        // 방문자(비로그인)는 친구 요청을 받지 않음
+        if (!this.isLoggedInAccount()) return;
         const fromName = msg.fromName;
         if (this.isFriendAccepted(fromName)) {
           if (this.online) this.online.sendFriendResponse(msg.fromId || '', fromName, true);
@@ -12553,6 +12579,10 @@ class OceanMetaverseApp {
       speed <= 0.18
     );
     const swimStyle = (SWIM_STYLES[this.swimStyleIndex] && SWIM_STYLES[this.swimStyleIndex].id) || 'breaststroke';
+    // 함께 유영 중인 바다 생물 종류도 함께 보내, 다른 사람 화면에서도 나란히 헤엄치는 모습이 보이게 함
+    const swimPartner = isSwimTogether && this.swimTogetherSession.creature && this.swimTogetherSession.creature.spec
+      ? String(this.swimTogetherSession.creature.spec.id || '')
+      : '';
     return {
       x: pos.x,
       y: pos.y,
@@ -12565,8 +12595,73 @@ class OceanMetaverseApp {
       tw: Boolean(this.isLyingOnTowel) ? 1 : 0,
       ot: isOtter ? 1 : 0,
       sp: isMoving ? Math.min(1.0, Math.max(0.25, speed / 4.8)) : 0,
-      st: swimStyle
+      st: swimStyle,
+      sw: swimPartner
     };
+  }
+
+  // 쓰다듬기·선물 같은 순간 행동을 같은 공간의 다른 다이버에게 실시간 공유
+  _broadcastCreatureAction(kind, creature) {
+    if (!this.online || typeof this.online.sendAction !== 'function') return;
+    if (this.activeSpace === 'my_sanctuary') return;
+    const speciesId = creature && creature.spec ? String(creature.spec.id || '') : '';
+    if (!speciesId) return;
+    this.online.sendAction(kind, speciesId, this.activeSpace || 'public');
+  }
+
+  _handleRemotePeerAction(msg) {
+    if (!msg || !msg.id) return;
+    const peer = this.remotePeers.get(msg.id);
+    if (!peer || !peer.char || !peer.char.group) return;
+    if (this.activeSpace === 'my_sanctuary' || peer.spaceId !== this.activeSpace) return;
+    const kind = msg.a === 'gift' ? 'gift' : 'pet';
+    // 쓰다듬기·선물 장면: 그 생물이 잠시 다이버 앞에 나타나 다이버를 바라보며 하트를 띄움
+    this._setRemotePeerInteractFish(peer, msg.f, 'face', kind === 'gift' ? 3.6 : 2.8);
+    if (typeof peer.char.triggerHappy === 'function') peer.char.triggerHappy(1.6);
+    if (!this.creaturesMgr) return;
+    const THREE = window.THREE;
+    const pos = peer.char.group.position;
+    const rotY = peer.char.group.rotation.y;
+    const frontPos = new THREE.Vector3(pos.x + Math.sin(rotY) * 1.1, pos.y + 0.5, pos.z + Math.cos(rotY) * 1.1);
+    if (kind === 'gift') {
+      this.creaturesMgr.spawnBubbleRing(frontPos, false);
+      this.creaturesMgr.spawnHeartBubbles(frontPos, 10, false);
+    } else {
+      this.creaturesMgr.spawnHeartBubbles(frontPos, 5, false);
+    }
+  }
+
+  // 다른 다이버 곁에 보여줄 '함께 하는 생물'(함께 유영 파트너 / 쓰다듬기·선물 대상)
+  _setRemotePeerInteractFish(peer, speciesId, mode, durSec = 0) {
+    if (!peer || !this.creaturesMgr) return;
+    const sid = typeof speciesId === 'string' ? speciesId : '';
+    const cur = peer.interactFish;
+    if (!sid) {
+      if (cur && cur.obj) this.creaturesMgr.disposeRemotePeerBuddy(cur.obj);
+      peer.interactFish = null;
+      return;
+    }
+    const until = durSec > 0 ? performance.now() * 0.001 + durSec : 0;
+    if (cur && cur.obj && cur.obj.speciesId === sid) {
+      // 함께 유영 중일 때 들어온 쓰다듬기는 유영 모드를 유지
+      if (!(cur.mode === 'swim' && mode === 'face')) {
+        cur.mode = mode;
+        cur.until = until;
+      }
+      return;
+    }
+    if (cur && cur.obj) {
+      if (cur.mode === 'swim' && mode === 'face') return;
+      this.creaturesMgr.disposeRemotePeerBuddy(cur.obj);
+    }
+    const pos = peer.char && peer.char.group ? peer.char.group.position : peer.targetPos;
+    const obj = typeof this.creaturesMgr.createRemotePeerBuddy === 'function'
+      ? this.creaturesMgr.createRemotePeerBuddy(sid, pos)
+      : null;
+    peer.interactFish = obj ? { obj, mode, until } : null;
+    if (obj && mode === 'swim') {
+      this.creaturesMgr.spawnBubbleRing(obj.root.position, false);
+    }
   }
 
   _syncMyOnlineProfile() {
@@ -12642,6 +12737,7 @@ class OceanMetaverseApp {
     if (existing) {
       const nextName = peerData.name || existing.cfg.name;
       existing.spaceId = peerData.space || existing.spaceId || 'public';
+      if (peerData.m !== undefined) existing.isMember = Boolean(peerData.m);
       existing.cfg = Object.assign({}, existing.cfg, peerData.cfg || {}, { name: nextName });
       if (existing.char && typeof existing.char.applyConfig === 'function') {
         existing.char.applyConfig(existing.cfg);
@@ -12691,6 +12787,7 @@ class OceanMetaverseApp {
     const peerObj = {
       id: peerData.id,
       isRemotePlayer: true,
+      isMember: Boolean(peerData.m),
       spaceId,
       cfg,
       char,
@@ -12707,12 +12804,14 @@ class OceanMetaverseApp {
         tw: p.tw ? 1 : 0,
         ot: p.ot ? 1 : 0,
         sp: Number(p.sp) || 0,
-        st: p.st || 'breaststroke'
+        st: p.st || 'breaststroke',
+        sw: typeof p.sw === 'string' ? p.sw : ''
       }
     };
     hit.userData.npc = peerObj;
     this._syncRemotePeerBuddy(peerObj);
     this.remotePeers.set(peerData.id, peerObj);
+    this._syncRemotePeerSwimPartner(peerObj);
   }
 
   _applyRemotePeerPose(peer, p, snap = false) {
@@ -12741,8 +12840,21 @@ class OceanMetaverseApp {
       tw: p.tw ? 1 : 0,
       ot: p.ot ? 1 : 0,
       sp: Number(p.sp) || 0,
-      st: p.st || (peer.animState && peer.animState.st) || 'breaststroke'
+      st: p.st || (peer.animState && peer.animState.st) || 'breaststroke',
+      sw: typeof p.sw === 'string' ? p.sw : ''
     };
+    this._syncRemotePeerSwimPartner(peer);
+  }
+
+  _syncRemotePeerSwimPartner(peer) {
+    if (!peer || !peer.animState) return;
+    const sw = peer.animState.sw || '';
+    const cur = peer.interactFish;
+    if (sw) {
+      this._setRemotePeerInteractFish(peer, sw, 'swim', 0);
+    } else if (cur && cur.mode === 'swim') {
+      this._setRemotePeerInteractFish(peer, '', 'swim', 0);
+    }
   }
 
   _removeRemotePeer(peerId) {
@@ -12754,6 +12866,10 @@ class OceanMetaverseApp {
     if (peer.buddyObj && this.creaturesMgr && typeof this.creaturesMgr.disposeRemotePeerBuddy === 'function') {
       this.creaturesMgr.disposeRemotePeerBuddy(peer.buddyObj);
       peer.buddyObj = null;
+    }
+    if (peer.interactFish && peer.interactFish.obj && this.creaturesMgr) {
+      this.creaturesMgr.disposeRemotePeerBuddy(peer.interactFish.obj);
+      peer.interactFish = null;
     }
     if (peer.towelGroup && this.world && typeof this.world.disposeRemoteBeachTowel === 'function') {
       this.world.disposeRemoteBeachTowel(peer.towelGroup);
@@ -12830,6 +12946,9 @@ class OceanMetaverseApp {
           peer.buddyObj.root.visible = false;
         }
         if (peer.towelGroup) peer.towelGroup.visible = false;
+        if (peer.interactFish && peer.interactFish.obj && peer.interactFish.obj.root) {
+          peer.interactFish.obj.root.visible = false;
+        }
         if (peer.label) peer.label.hiddenSpace = true;
         return;
       }
@@ -12882,6 +13001,26 @@ class OceanMetaverseApp {
           performance.now() * 0.001,
           distSq < 68 * 68
         );
+      }
+
+      // 함께 유영 파트너 / 쓰다듬기·선물 대상 생물을 다른 다이버 곁에 실시간 표시
+      const iFish = peer.interactFish;
+      if (iFish && iFish.obj && this.creaturesMgr) {
+        const nowSec = performance.now() * 0.001;
+        if (iFish.mode === 'face' && iFish.until > 0 && nowSec > iFish.until) {
+          this._setRemotePeerInteractFish(peer, '', 'face', 0);
+        } else {
+          this.creaturesMgr.updateRemotePeerBuddy(
+            iFish.obj,
+            pos,
+            grp.rotation.y,
+            st,
+            dt,
+            nowSec,
+            distSq < 68 * 68,
+            iFish.mode === 'face' ? { face: true } : { sideSign: peer.buddyObj ? -1 : 1 }
+          );
+        }
       }
 
       if (Boolean(st.tw) && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {

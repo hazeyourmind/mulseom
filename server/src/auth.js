@@ -645,6 +645,13 @@ async function readSession(request, env) {
   return payload;
 }
 
+// 실시간 서버(WebSocket)에서 '소셜 로그인 회원'인지 서명으로 확인 (가입 대기 토큰은 제외)
+export async function verifyMemberToken(env, token) {
+  if (!token || typeof token !== 'string' || !authReady(env)) return false;
+  const payload = await verifyPayload(token.trim(), env.SESSION_SECRET);
+  return Boolean(payload && payload.uid && !payload.signup);
+}
+
 async function handleMe(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });

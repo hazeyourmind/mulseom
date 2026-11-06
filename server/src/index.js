@@ -9,7 +9,8 @@ import {
   handleAuthRoutes,
   recordDailyVisitInDb,
   resetDailyVisitorsInDb,
-  getAdminDbStats
+  getAdminDbStats,
+  verifyMemberToken
 } from './auth.js';
 
 const SHELL_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 뒤 자동 삭제
@@ -102,7 +103,9 @@ function sanitizePose(raw) {
     tw: p.tw ? 1 : 0,
     ot: p.ot ? 1 : 0,
     sp: clampNum(p.sp, 0, 1.5, 0),
-    st: VALID_SWIM_STYLES.has(st) ? st : 'breaststroke'
+    st: VALID_SWIM_STYLES.has(st) ? st : 'breaststroke',
+    // 함께 유영 중인 바다 생물 종류(id)
+    sw: typeof p.sw === 'string' ? p.sw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : ''
   };
 }
 
@@ -112,6 +115,7 @@ function publicPeerView(session) {
     name: session.name,
     cfg: session.cfg,
     space: session.space,
+    m: session.member ? 1 : 0,
     pose: session.space === 'my_sanctuary' ? null : session.pose
   };
 }
@@ -672,6 +676,7 @@ export class MulseomRoom extends DurableObject {
       }
 
       session.joined = true;
+      session.member = await verifyMemberToken(this.env, msg.auth);
       session.visitToken = typeof msg.visitToken === 'string'
         ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
         : session.id;
@@ -732,6 +737,9 @@ export class MulseomRoom extends DurableObject {
       }
       session.lastProfileAt = now;
       const wasActive = session.active;
+      if (typeof msg.auth === 'string') {
+        session.member = await verifyMemberToken(this.env, msg.auth);
+      }
       if (typeof msg.active === 'boolean') session.active = msg.active;
       if (msg.name !== undefined) {
         const requestedName = sanitizeName(msg.name);
@@ -765,7 +773,8 @@ export class MulseomRoom extends DurableObject {
             t: 'peer_profile',
             id: session.id,
             name: session.name,
-            cfg: session.cfg
+            cfg: session.cfg,
+            m: session.member ? 1 : 0
           },
           null,
           ws
@@ -893,10 +902,39 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
+    // 쓰다듬기·선물 같은 순간 행동을 같은 공간 다이버에게 실시간 공유
+    if (msg.t === 'act') {
+      if (now - (session.lastActAt || 0) < 300) return;
+      session.lastActAt = now;
+      ws.serializeAttachment(session);
+      if (!session.active || session.space === 'my_sanctuary') return;
+      const f = typeof msg.f === 'string' ? msg.f.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
+      if (!f) return;
+      this._broadcast(
+        { t: 'peer_act', id: session.id, a: msg.a === 'gift' ? 'gift' : 'pet', f },
+        peer => peer.space === session.space,
+        ws
+      );
+      return;
+    }
+
     if (msg.t === 'friend_req' || msg.t === 'friend_res') {
       if (now - (session.lastFriendAt || 0) < 600) return;
       session.lastFriendAt = now;
       ws.serializeAttachment(session);
+
+      // 친구 추가는 소셜 로그인 회원끼리만 가능 (방문자는 보내지도 받지도 못함)
+      if (!session.member) {
+        this._safeSend(
+          ws,
+          JSON.stringify({
+            t: 'notice',
+            code: 'friend_member_only',
+            msg: '친구 추가는 소셜 로그인한 다이버끼리만 할 수 있어요.'
+          })
+        );
+        return;
+      }
 
       const toId = typeof msg.toId === 'string' ? msg.toId.slice(0, 24) : '';
       const toName = typeof msg.toName === 'string' ? sanitizeName(msg.toName) : '';
@@ -907,6 +945,7 @@ export class MulseomRoom extends DurableObject {
         ({ session: s }) => (toId && s.id === toId) || (!toId && toName && s.name === toName)
       );
       if (!target) return;
+      if (!target.session.member) return;
 
       if (msg.t === 'friend_req') {
         this._safeSend(

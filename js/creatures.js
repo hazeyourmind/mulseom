@@ -11184,7 +11184,9 @@ class SeaCreaturesManager {
     }
   }
 
-  updateRemotePeerBuddy(c, peerPos, peerRotY, peerAnimState, dt, elapsed, visible) {
+  // opts.sideSign: -1이면 반대편(왼쪽)에서 나란히 헤엄 (함께 유영 파트너가 단짝과 겹치지 않게)
+  // opts.face: true면 다이버 바로 앞에서 다이버를 바라보며 머무름 (쓰다듬기·선물 장면 공유)
+  updateRemotePeerBuddy(c, peerPos, peerRotY, peerAnimState, dt, elapsed, visible, opts = null) {
     if (!c || !c.root || !peerPos) return;
     if (!visible) {
       if (c.root.visible) c.root.visible = false;
@@ -11210,16 +11212,36 @@ class SeaCreaturesManager {
     const onIceberg = Boolean(!inWater && ice && this.world.isOnIceberg && this.world.isOnIceberg(px, pz));
     const peerGroundY = this.world ? this.world.getGroundHeight(px, pz) : -2.0;
     const canFollowInSea = Boolean(inWater && peerGroundY < -0.35);
+    const sideSign = opts && opts.sideSign === -1 ? -1 : 1;
+    const faceMode = Boolean(opts && opts.face);
 
-    if (canFollowInSea) {
+    if (faceMode) {
+      // 다이버 정면 가까이에서 다이버를 바라보며 살랑살랑 머무름
+      c.penguinOnIce = false;
+      const frontDist = Math.max(1.05, 0.8 + sizeScale * 0.45);
+      const fx = px + Math.sin(pRotY) * frontDist;
+      const fz = pz + Math.cos(pRotY) * frontDist;
+      const fGY = this.world ? this.world.getGroundHeight(fx, fz) : -2.0;
+      const bob = Math.sin(elapsed * 2.6 + c.phase) * 0.08;
+      const fy = inWater
+        ? Math.max(fGY + 0.45, py + 0.35 + bob)
+        : Math.max(fGY + 0.25, py + 0.55 + bob);
+      c.root.position.x += (fx - c.root.position.x) * Math.min(1, dt * 5.0);
+      c.root.position.y += (fy - c.root.position.y) * Math.min(1, dt * 5.0);
+      c.root.position.z += (fz - c.root.position.z) * Math.min(1, dt * 5.0);
+      const faceYaw = Math.atan2(px - c.root.position.x, pz - c.root.position.z);
+      c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, faceYaw, Math.min(1, dt * 6.0));
+      c.root.rotation.x *= 0.85;
+      c.root.rotation.z *= 0.85;
+    } else if (canFollowInSea) {
       c.penguinOnIce = false;
       if (typeof c._buddyFollowYaw !== 'number') c._buddyFollowYaw = pRotY;
       const yawFollowRate = Math.min(1, dt * (pSpeed > 0.22 ? 4.2 : 1.15));
       c._buddyFollowYaw = this._lerpAngleY(c._buddyFollowYaw, pRotY, yawFollowRate);
       const refYaw = c._buddyFollowYaw;
 
-      let sideX = px + Math.cos(refYaw) * buddySideDist - Math.sin(refYaw) * 0.42;
-      let sideZ = pz - Math.sin(refYaw) * buddySideDist - Math.cos(refYaw) * 0.42;
+      let sideX = px + Math.cos(refYaw) * buddySideDist * sideSign - Math.sin(refYaw) * 0.42;
+      let sideZ = pz - Math.sin(refYaw) * buddySideDist * sideSign - Math.cos(refYaw) * 0.42;
       let gY = this.world ? this.world.getGroundHeight(sideX, sideZ) : -4.0;
 
       if (this.activeSpace === 'public' && (gY > -0.60 - sizeScale * 0.24 || Math.hypot(sideX, sideZ) < minSafeR)) {

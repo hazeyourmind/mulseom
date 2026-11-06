@@ -447,6 +447,27 @@
     return Boolean(this.ws && this.ws.readyState === WebSocket.OPEN && this.status === 'connected');
   };
 
+  // 소셜 로그인 회원 증명(서버가 서명을 검증해 '회원끼리만 친구 추가'를 판정)
+  MulseomOnlineClient.prototype._getAuthToken = function () {
+    var auth = G.CloudAuth;
+    if (!auth || typeof auth.isLoggedIn !== 'function' || !auth.isLoggedIn()) return '';
+    return typeof auth.token === 'string' ? auth.token.slice(0, 1200) : '';
+  };
+
+  // 쓰다듬기·선물 같은 순간 행동 공유
+  MulseomOnlineClient.prototype.sendAction = function (kind, speciesId, space) {
+    if (!this.selfState.active || !this.isConnected()) return;
+    var now = Date.now();
+    if (now - (this._lastActAt || 0) < 350) return;
+    this._lastActAt = now;
+    this._sendRaw({
+      t: 'act',
+      a: kind === 'gift' ? 'gift' : 'pet',
+      f: String(speciesId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+      s: space || this.selfState.space
+    });
+  };
+
   MulseomOnlineClient.prototype._emitStatus = function (nextStatus) {
     this.status = nextStatus;
     if (typeof this.handlers.onStatusChange === 'function') {
@@ -520,6 +541,7 @@
       self._sendRaw({
         t: 'join',
         visitToken: self.visitToken,
+        auth: self._getAuthToken(),
         active: self.selfState.active,
         name: self.selfState.name,
         cfg: self.selfState.cfg,
@@ -695,6 +717,12 @@
         }
         break;
       }
+      case 'peer_act': {
+        if (msg.id && msg.id !== this.myId && typeof this.handlers.onPeerAct === 'function') {
+          this.handlers.onPeerAct(msg);
+        }
+        break;
+      }
       case 'peer_chat': {
         if (msg.id && msg.id !== this.myId && typeof this.handlers.onPeerChat === 'function') {
           this.handlers.onPeerChat(msg);
@@ -754,6 +782,7 @@
 
     this._sendRaw({
       t: 'profile',
+      auth: this._getAuthToken(),
       active: this.selfState.active,
       name: this.selfState.name,
       cfg: this.selfState.cfg,
@@ -779,7 +808,8 @@
       tw: rawPose.tw ? 1 : 0,
       ot: rawPose.ot ? 1 : 0,
       sp: round2(rawPose.sp),
-      st: rawPose.st || 'breaststroke'
+      st: rawPose.st || 'breaststroke',
+      sw: typeof rawPose.sw === 'string' ? rawPose.sw : ''
     };
 
     this.selfState.space = space || 'public';
@@ -801,7 +831,8 @@
       pose.rs !== prev.rs ||
       pose.tw !== prev.tw ||
       pose.ot !== prev.ot ||
-      pose.st !== prev.st;
+      pose.st !== prev.st ||
+      pose.sw !== prev.sw;
 
     var hasSameSpacePeers = (Number(peerCountInSpace) || 0) > 0;
     var minInterval = spaceChanged
@@ -809,8 +840,8 @@
       : !hasSameSpacePeers
         ? (prev && prev.mv && !pose.mv ? 0.35 : 8.0)
         : stateChanged
-          ? 0.40
-          : 0.62;
+          ? 0.15
+          : 0.30;
 
     if (this._poseSendAcc < minInterval) return;
 
@@ -849,7 +880,8 @@
       tw: pose.tw,
       ot: pose.ot,
       sp: pose.sp,
-      st: pose.st
+      st: pose.st,
+      sw: pose.sw
     });
   };
 
