@@ -1497,8 +1497,8 @@ class CuteCharacter {
 
     const rOut = 0.484;
     const rIn = 0.426;
-    const sy = isFullHat ? 0.80 : 0.96;
-    const cy = isFullHat ? 0.01 : 0.026;
+    const sy = 0.96;
+    const baseCy = 0.026;
     const cz = -0.012;
 
     for (let iv = 0; iv <= nV; iv++) {
@@ -1534,8 +1534,10 @@ class CuteCharacter {
         const tHead = Math.max(-1, Math.min(1, rawY / 0.45));
         const headCheek = Math.exp(-Math.pow((tHead + 0.26) / 0.38, 2)) * 0.072;
 
+        // 모자 착용 시에도 앞머리·이마는 원래 볼륨을 100% 유지하고 정수리 극점만 두상(0.45) 위로 살짝 낮춰 대머리 현상 원천 차단!
+        const crownCompress = isFullHat ? (1 - smoothstep(0.32, 0.88, theta)) * 0.022 : 0;
         const px = Math.sin(az) * sinT * rad * (1.035 + headCheek * 0.42);
-        const py = rawY * sy + cy;
+        const py = rawY * sy + baseCy - crownCompress;
         const pz = Math.cos(az) * sinT * rad * (1.065 + headCheek * 0.72) + cz;
         positions.push(px, py, pz);
       }
@@ -2355,29 +2357,29 @@ class CuteCharacter {
         // 챙이 앞으로 나온 서퍼 야구모자
         const capMat = this._makeSoftMaterial('#4ea8de');
         const brimMat = this._makeSoftMaterial('#ffffff');
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.47, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
-        dome.scale.set(1.05, 0.82, 1.08);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.495, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+        dome.scale.set(1.05, 0.88, 1.08);
         dome.position.set(0, 0.12, -0.02);
-        dome.rotation.x = -0.12;
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.035, 22, 1, false, -Math.PI / 2, Math.PI), brimMat);
+        dome.rotation.x = -0.10;
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.035, 22, 1, false, -Math.PI / 2, Math.PI), brimMat);
         brim.scale.set(1.15, 1, 1.2);
-        brim.position.set(0, 0.2, 0.36);
+        brim.position.set(0, 0.21, 0.37);
         brim.rotation.x = 0.12;
         const btn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), brimMat);
-        btn.position.set(0, 0.52, -0.06);
+        btn.position.set(0, 0.55, -0.06);
         tmp.add(dome, brim, btn);
 
       } else if (hg === 'buckethat') {
         const hatMat = this._makeSoftMaterial('#c9b28a');
         const bandMat = this._makeSoftMaterial('#5c8d6b');
-        const crownM = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 0.3, 26), hatMat);
-        crownM.position.set(0, 0.42, -0.02);
+        const crownM = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.485, 0.32, 26), hatMat);
+        crownM.position.set(0, 0.39, -0.02);
         crownM.rotation.x = -0.1;
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.05, 28), hatMat);
-        brim.position.set(0, 0.28, 0);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.67, 0.05, 28), hatMat);
+        brim.position.set(0, 0.25, 0);
         brim.rotation.x = -0.1;
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.45, 0.06, 26), bandMat);
-        band.position.set(0, 0.33, -0.01);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.465, 0.48, 0.065, 26), bandMat);
+        band.position.set(0, 0.30, -0.01);
         band.rotation.x = -0.1;
         tmp.add(crownM, brim, band);
 
@@ -2386,24 +2388,24 @@ class CuteCharacter {
         const blueMat = this._makeSoftMaterial('#7cc4ef');
         const bellyMat = this._makeSoftMaterial('#ffffff');
         const eyeMat = this._makeSoftMaterial('#2b2d42');
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.5, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), blueMat);
-        dome.scale.set(1.04, 0.9, 1.1);
-        dome.position.set(0, 0.1, -0.02);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.505, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), blueMat);
+        dome.scale.set(1.05, 0.92, 1.1);
+        dome.position.set(0, 0.11, -0.02);
         const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 14), blueMat);
         fin.scale.set(0.42, 1, 1);
-        fin.position.set(0, 0.62, -0.1);
+        fin.position.set(0, 0.63, -0.1);
         fin.rotation.x = -0.4;
         tmp.add(dome, fin);
         for (let i = 0; i < 7; i++) {
           const a = -0.9 + i * 0.3;
           const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 6), bellyMat);
-          tooth.position.set(Math.sin(a) * 0.48, 0.13, Math.cos(a) * 0.5);
+          tooth.position.set(Math.sin(a) * 0.49, 0.14, Math.cos(a) * 0.51);
           tooth.rotation.x = Math.PI;
           tmp.add(tooth);
         }
         [-1, 1].forEach(dir => {
           const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), eyeMat);
-          e.position.set(dir * 0.2, 0.42, 0.36);
+          e.position.set(dir * 0.2, 0.43, 0.37);
           tmp.add(e);
         });
 
@@ -2483,18 +2485,19 @@ class CuteCharacter {
         const strawMat = this._makeSoftMaterial('#f4d58d');
         const ribbonMat = this._makeSoftMaterial('#ff758f');
 
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.68, 0.05, 32), strawMat);
-        brim.position.set(0, 0.36, 0);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.67, 0.69, 0.05, 32), strawMat);
+        brim.position.set(0, 0.31, 0);
         brim.rotation.x = -0.10;
         tmp.add(brim);
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), strawMat);
-        dome.position.set(0, 0.36, 0);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.425, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), strawMat);
+        dome.scale.set(1.04, 0.92, 1.06);
+        dome.position.set(0, 0.31, -0.01);
         dome.rotation.x = -0.10;
         tmp.add(dome);
 
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.39, 0.07, 28), ribbonMat);
-        band.position.set(0, 0.40, 0);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.44, 0.07, 28), ribbonMat);
+        band.position.set(0, 0.35, -0.01);
         band.rotation.x = -0.10;
         tmp.add(band);
 
@@ -2542,19 +2545,19 @@ class CuteCharacter {
         const navyMat = this._makeSoftMaterial('#2b59c3');
         const pomMat = this._makeSoftMaterial('#ff5964');
 
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.09, 24), navyMat);
-        band.position.set(0, 0.40, -0.04);
-        band.rotation.x = -0.15;
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 0.095, 24), navyMat);
+        band.position.set(0, 0.37, -0.02);
+        band.rotation.x = -0.12;
         tmp.add(band);
 
-        const top = new THREE.Mesh(new THREE.SphereGeometry(0.38, 22, 16), whiteMat);
-        top.scale.set(1.05, 0.42, 1.05);
-        top.position.set(0, 0.48, -0.05);
-        top.rotation.x = -0.15;
+        const top = new THREE.Mesh(new THREE.SphereGeometry(0.40, 22, 16), whiteMat);
+        top.scale.set(1.06, 0.44, 1.06);
+        top.position.set(0, 0.45, -0.03);
+        top.rotation.x = -0.12;
         tmp.add(top);
 
         const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), pomMat);
-        pom.position.set(0, 0.63, -0.08);
+        pom.position.set(0, 0.61, -0.05);
         tmp.add(pom);
 
       } else if (hg === 'froghat') {
@@ -2564,36 +2567,36 @@ class CuteCharacter {
         const pupilMat = this._makeSoftMaterial('#222831');
         const blushMat = this._makeSoftMaterial('#ff9ebb');
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.49, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), frogGreen);
-        dome.scale.set(1.05, 0.88, 1.08);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.502, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), frogGreen);
+        dome.scale.set(1.05, 0.90, 1.08);
         dome.position.set(0, 0.11, -0.02);
         tmp.add(dome);
 
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.042, 12, 28), frogGreen);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.042, 12, 28), frogGreen);
         rim.rotation.x = Math.PI / 2 - 0.08;
         rim.position.set(0, 0.14, 0.01);
         tmp.add(rim);
 
         [-1, 1].forEach(dir => {
           const eyeSocket = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 16), frogGreen);
-          eyeSocket.position.set(dir * 0.22, 0.50, 0.18);
+          eyeSocket.position.set(dir * 0.22, 0.51, 0.18);
           tmp.add(eyeSocket);
 
           const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), creamMat);
-          eyeball.position.set(dir * 0.22, 0.51, 0.235);
+          eyeball.position.set(dir * 0.22, 0.52, 0.235);
           tmp.add(eyeball);
 
           const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), pupilMat);
-          pupil.position.set(dir * 0.21, 0.51, 0.33);
+          pupil.position.set(dir * 0.21, 0.52, 0.33);
           tmp.add(pupil);
 
           const shine = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), creamMat);
-          shine.position.set(dir * 0.21 - 0.025, 0.535, 0.375);
+          shine.position.set(dir * 0.21 - 0.025, 0.545, 0.375);
           tmp.add(shine);
 
           const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), blushMat);
           cheek.scale.set(1.25, 0.72, 0.45);
-          cheek.position.set(dir * 0.30, 0.31, 0.41);
+          cheek.position.set(dir * 0.30, 0.31, 0.42);
           tmp.add(cheek);
         });
 
@@ -2604,29 +2607,29 @@ class CuteCharacter {
         const eyeMat = this._makeSoftMaterial('#2b2d42');
         const blushMat = this._makeSoftMaterial('#ff9ebb');
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.485, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), duckMat);
-        dome.scale.set(1.04, 0.88, 1.07);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.50, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), duckMat);
+        dome.scale.set(1.05, 0.90, 1.08);
         dome.position.set(0, 0.11, -0.02);
         tmp.add(dome);
 
         const beak = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), beakMat);
         beak.scale.set(1.45, 0.42, 1.05);
-        beak.position.set(0, 0.23, 0.48);
+        beak.position.set(0, 0.23, 0.49);
         beak.rotation.x = 0.12;
         tmp.add(beak);
 
         const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 10), duckMat);
-        tuft.position.set(0, 0.58, -0.02);
+        tuft.position.set(0, 0.59, -0.02);
         tuft.rotation.z = 0.22;
         tmp.add(tuft);
 
         [-1, 1].forEach(dir => {
           const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), eyeMat);
-          eye.position.set(dir * 0.19, 0.34, 0.43);
+          eye.position.set(dir * 0.19, 0.34, 0.44);
           tmp.add(eye);
           const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), blushMat);
           cheek.scale.set(1.2, 0.7, 0.45);
-          cheek.position.set(dir * 0.28, 0.28, 0.40);
+          cheek.position.set(dir * 0.28, 0.28, 0.41);
           tmp.add(cheek);
         });
 
@@ -2637,12 +2640,12 @@ class CuteCharacter {
         const pinkMat = this._makeSoftMaterial('#ffafcc');
         const badgeMat = this._makeSoftMaterial('#ffd166');
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.485, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), knitMat);
-        dome.scale.set(1.04, 0.90, 1.06);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.50, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), knitMat);
+        dome.scale.set(1.05, 0.91, 1.07);
         dome.position.set(0, 0.12, -0.02);
         tmp.add(dome);
 
-        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.052, 12, 28), cuffMat);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.052, 12, 28), cuffMat);
         cuff.rotation.x = Math.PI / 2 - 0.08;
         cuff.position.set(0, 0.16, 0.01);
         tmp.add(cuff);
@@ -3521,14 +3524,20 @@ class CuteCharacter {
       rKneeX = isLandChairSit ? 0.62 : 0.48;
       lFootX = 0.18; rFootX = 0.18;
 
-      const sitArmZ = hasRingFloatie ? 0.36 : 0.20;
-      this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, -0.28 + Math.sin(idleT * 0.9) * 0.05, 8);
-      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -0.28 - Math.sin(idleT * 0.9) * 0.05, 8);
+      const sitArmZ = hasRingFloatie ? 0.72 : 0.20;
+      const sitArmX = hasRingFloatie ? -0.34 : -0.28;
+      this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, sitArmX + Math.sin(idleT * 0.9) * 0.05, 8);
+      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, sitArmX - Math.sin(idleT * 0.9) * 0.05, 8);
       this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0, 8);
       this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0, 8);
       this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -sitArmZ, 8);
       this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, sitArmZ, 8);
-      lElbowX = -0.28; rElbowX = -0.28;
+      lElbowX = hasRingFloatie ? -0.36 : -0.28;
+      rElbowX = hasRingFloatie ? -0.36 : -0.28;
+      if (hasRingFloatie) {
+        lElbowZ = -0.14;
+        rElbowZ = 0.14;
+      }
 
       const breath = 1 + Math.sin(idleT * 1.0) * 0.015;
       this.bodyPivot.scale.set(breath, 1 / breath, breath);
@@ -3569,17 +3578,23 @@ class CuteCharacter {
       rFootX = -sinW * 0.17 * m;
 
       // 왼팔(x<0)은 음수 Z 회전 시 바깥(-X), 오른팔(x>0)은 양수 Z 회전 시 바깥(+X)으로 뻗음!
-      // 튜브 착용 시에는 자동으로 팔 각도를 살짝 더 벌려 튜브와 절대 겹치지 않게 처리!
-      const restArmZ = hasRingFloatie ? 0.44 : 0.32;
-      const armSwingX = sinW * 0.52;
-      this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, lerp(Math.sin(idleT * 0.9) * 0.05, -armSwingX, m), 18);
-      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, lerp(-Math.sin(idleT * 0.9) * 0.05, armSwingX, m), 18);
-      this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0, 14);
-      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0, 14);
+      // 튜브 착용 시에는 양팔이 튜브 위로 포근하게 얹혀 튜브 바깥쪽으로 귀엽게 나오도록 설정!
+      const restArmZ = hasRingFloatie ? 0.76 : 0.32;
+      const baseArmX = hasRingFloatie ? -0.24 : 0;
+      const armSwingX = sinW * (hasRingFloatie ? 0.28 : 0.52);
+      this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, baseArmX + lerp(Math.sin(idleT * 0.9) * 0.05, -armSwingX, m), 18);
+      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseArmX + lerp(-Math.sin(idleT * 0.9) * 0.05, armSwingX, m), 18);
+      this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, hasRingFloatie ? -0.14 : 0, 14);
+      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, hasRingFloatie ? 0.14 : 0, 14);
       this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -restArmZ - Math.sin(idleT * 0.8) * 0.02, 14);
       this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, restArmZ + Math.sin(idleT * 0.8) * 0.02, 14);
-      lElbowX = -0.14 - Math.max(0, sinW) * 0.28 * m;
-      rElbowX = -0.14 - Math.max(0, -sinW) * 0.28 * m;
+      const baseElbowBend = hasRingFloatie ? -0.32 : -0.14;
+      lElbowX = baseElbowBend - Math.max(0, sinW) * (hasRingFloatie ? 0.18 : 0.28) * m;
+      rElbowX = baseElbowBend - Math.max(0, -sinW) * (hasRingFloatie ? 0.18 : 0.28) * m;
+      if (hasRingFloatie) {
+        lElbowZ = -0.16;
+        rElbowZ = 0.16;
+      }
       this.blobShadow.visible = this._crowdLODTier < 2;
 
     } else {
@@ -3890,9 +3905,18 @@ class CuteCharacter {
 
     // 4가지 소셜 아이콘별 완전히 구별되는 전신 안무! (1:손인사 / 2:하트키스발사 / 3:만세별점프스핀 / 4:스텝터치율동)
     const activeEmote = this.emoteTimer > 0 ? (this.emoteType || 'wave') : (this.waveTimer > 0 ? 'wave' : null);
+    const tubeArmOut = Boolean(hasRingFloatie && this.swimBlend < 0.5 && !isTowelLying && !isOtterFloating);
+    if (this.leftArmPivot) {
+      const targetLeftX = tubeArmOut ? -0.295 : -0.255;
+      const targetLeftY = tubeArmOut ? 0.695 : 0.68;
+      this.leftArmPivot.position.x = lerp(this.leftArmPivot.position.x, targetLeftX, Math.min(1, dt * 12));
+      this.leftArmPivot.position.y = lerp(this.leftArmPivot.position.y, targetLeftY, Math.min(1, dt * 12));
+    }
     if (this.rightArmPivot) {
-      const targetArmX = (activeEmote === 'wave' && !isTowelLying && !isOtterFloating) ? 0.308 : 0.255;
-      this.rightArmPivot.position.x = lerp(this.rightArmPivot.position.x, targetArmX, Math.min(1, dt * 12));
+      const targetRightX = (activeEmote === 'wave' && !isTowelLying && !isOtterFloating) ? 0.308 : (tubeArmOut ? 0.295 : 0.255);
+      const targetRightY = tubeArmOut ? 0.695 : 0.68;
+      this.rightArmPivot.position.x = lerp(this.rightArmPivot.position.x, targetRightX, Math.min(1, dt * 12));
+      this.rightArmPivot.position.y = lerp(this.rightArmPivot.position.y, targetRightY, Math.min(1, dt * 12));
     }
     if (this.bodyPivot && activeEmote !== 'dance') {
       this.bodyPivot.position.x = lerp(this.bodyPivot.position.x || 0, 0, Math.min(1, dt * 12));

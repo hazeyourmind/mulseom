@@ -208,57 +208,57 @@ const OCEAN_MOODS = [
     id: 'day',
     icon: '🌤️',
     label: '윤슬낮',
-    sky: '#7cc2ea',
-    under: '#1e6eb5',
-    hemiSky: '#f7fcff',
-    underHemiSky: '#8ed3f5',
-    hemiGround: '#abcfe3',
-    underHemiGround: '#2c6ca6',
-    hemiInt: 0.26,
-    dirCol: '#fff8ec',
-    dirInt: 0.45,
-    ambInt: 0.27,
+    sky: '#76cbf2',
+    under: '#239ab8',
+    hemiSky: '#f8feff',
+    underHemiSky: '#b6f6fa',
+    hemiGround: '#a6e4e8',
+    underHemiGround: '#3298b2',
+    hemiInt: 0.30,
+    dirCol: '#fff9ee',
+    dirInt: 0.48,
+    ambInt: 0.30,
     exposure: 1.0
   },
   {
     id: 'sunset',
     icon: '🌅',
     label: '노을빛',
-    sky: '#e09e8b',
-    under: '#1d5896',
+    sky: '#eb9d8c',
+    under: '#2482a8',
     hemiSky: '#fff2ea',
-    underHemiSky: '#9bc2e6',
-    hemiGround: '#bfa496',
-    underHemiGround: '#28558a',
-    hemiInt: 0.25,
+    underHemiSky: '#b8e8f2',
+    hemiGround: '#c9ada0',
+    underHemiGround: '#2f7a9e',
+    hemiInt: 0.28,
     dirCol: '#ffdec0',
-    dirInt: 0.42,
-    ambInt: 0.25,
+    dirInt: 0.45,
+    ambInt: 0.28,
     exposure: 1.0
   },
   {
     id: 'moonlight',
     icon: '🌙',
     label: '달빛밤',
-    sky: '#24426e',
-    under: '#113869',
-    hemiSky: '#cfe8fc',
-    underHemiSky: '#5fa0d9',
-    hemiGround: '#436c99',
-    underHemiGround: '#1a3f70',
-    hemiInt: 0.24,
-    dirCol: '#e0efff',
-    dirInt: 0.39,
-    ambInt: 0.25,
+    sky: '#1d3c6a',
+    under: '#175882',
+    hemiSky: '#d4ecff',
+    underHemiSky: '#7ce0f5',
+    hemiGround: '#3d6f9c',
+    underHemiGround: '#1e5278',
+    hemiInt: 0.26,
+    dirCol: '#e4f2ff',
+    dirInt: 0.41,
+    ambInt: 0.27,
     exposure: 1.0
   }
 ];
 
 const REALM_ATMOSPHERE_TINTS = {
-  coral_garden: { bg: '#2578bd', hemiSky: '#9ce0f7', hemiGround: '#387cb5' },
-  blue_cave: { bg: '#1c5e9c', hemiSky: '#9adcf5', hemiGround: '#25588f' },
-  kelp_forest: { bg: '#1d6b78', hemiSky: '#9be6d8', hemiGround: '#265e68' },
-  sea_of_light: { bg: '#122b54', hemiSky: '#7abef0', hemiGround: '#1c3566' }
+  coral_garden: { bg: '#2698ba', hemiSky: '#b2f4fa', hemiGround: '#3594b5' },
+  blue_cave: { bg: '#1e7ba6', hemiSky: '#a6eaf7', hemiGround: '#28729c' },
+  kelp_forest: { bg: '#1f8a94', hemiSky: '#acf2e6', hemiGround: '#287b85' },
+  sea_of_light: { bg: '#14406e', hemiSky: '#88d4f7', hemiGround: '#1e4a7a' }
 };
 
 const NPC_CONFIGS = [
@@ -4692,17 +4692,47 @@ class OceanMetaverseApp {
     this.sound.playMiracleSound(ev.id);
     this._syncMiracleChipUI();
 
-    // 기적 발생 시 주변 다이버들은 말풍선 없이 환호 모션만 연출
-    this.npcs.forEach((npc, idx) => {
+    // 기적 시작 시 모든 NPC가 각 이벤트에 맞는 귀여운 감탄사 말풍선을 1회 띄우고 환호 모션을 연출!
+    const miracleExclamations = {
+      bluetears: [
+        '우와~ 지금 바다에 푸른 눈물 야광 물결이 반짝이고 있어요! ✨',
+        '바다 전체가 파란 별빛처럼 빛나요~ 너무 예쁘다! 💙',
+        '물가랑 바닷속에 반짝이는 야광 플랑크톤이 피어났어요~',
+        '지금 헤엄치면 물결마다 에메랄드빛 별가루가 따라와요! 🌊',
+        '세상에, 바다가 은하수처럼 반짝이는 시간이에요~ ✨'
+      ],
+      whalebreach: [
+        '우와! 지금 남쪽 바다에서 커다란 고래가 점프하고 있어요~ 🐋',
+        '저기 앞바다 봐요! 어미랑 아기 고래가 하늘 위로 날아올라요!',
+        '고래가 시원한 물보라를 일으키며 인사하고 있어요~ 🌊',
+        '지금 해변 남쪽 바다에 혹등고래 가족이 찾아왔어요! ✨',
+        '저렇게 가까이서 고래 점프를 보다니 행운이에요~ 🐋'
+      ],
+      jellyparade: [
+        '지금 바다에 예쁜 해파리들이 둥실둥실 떠다녀요~ 🪼',
+        '우와~ 바닷속에서 분홍빛 해파리 은하수가 떠오르고 있어요!',
+        '반짝이는 발광 해파리들이 바다를 수놓고 있어요~ 예쁘다! 💕',
+        '지금 물속에 들어가면 무지개 해파리들과 같이 헤엄칠 수 있어요~',
+        '몽글몽글 빛나는 해파리 행진이에요~ 구경해 봐요! ✨'
+      ]
+    };
+    const eventLines = miracleExclamations[ev.id] || ['우와~ 지금 바다에 신비로운 기적이 시작됐어요! ✨'];
+    const allActiveNpcs = [
+      ...(this.npcs || []),
+      ...((this.realmNpcs || []).filter(rn => rn && rn.realmId === this.activeSpace))
+    ];
+    allActiveNpcs.forEach((npc, idx) => {
       setTimeout(() => {
-        if (npc && npc.char) {
-          npc.char.triggerEmote(idx % 2 === 0 ? 'cheer' : 'wave', 2.6);
+        if (!npc) return;
+        if (npc.char) {
+          npc.char.triggerEmote(idx % 2 === 0 ? 'cheer' : 'wave', 2.8);
         }
-      }, 280 + idx * 240);
+        if (npc.label) {
+          const line = eventLines[idx % eventLines.length];
+          this.showSpeechBubble(npc.label, line, 6.5);
+        }
+      }, 220 + idx * 180);
     });
-
-    const adminTag = isAdminManual && window.Game.ADMIN_TEST_MODE ? ' (관리자 테스트)' : '';
-    this.showToast(ev.icon, `🎉 바다의 기적${adminTag}: ${ev.title}`, ev.desc);
   }
 
   _syncMiracleChipUI() {
@@ -4710,9 +4740,11 @@ class OceanMetaverseApp {
     const iconEl = document.getElementById('miracle-icon');
     const labelEl = document.getElementById('miracle-label');
     const bannerEl = document.getElementById('miracle-banner');
-    const bannerIcon = document.getElementById('miracle-banner-icon');
-    const bannerTitle = document.getElementById('miracle-banner-title');
-    const bannerSub = document.getElementById('miracle-banner-sub');
+
+    // 이벤트 진행 중 지속적으로 뜨던 상단 배너 팝업은 항상 숨김 처리
+    if (bannerEl) {
+      bannerEl.classList.add('hidden');
+    }
 
     const isAdmin = Boolean(window.Game.ADMIN_TEST_MODE);
     if (btn) {
@@ -4734,19 +4766,6 @@ class OceanMetaverseApp {
         iconEl.textContent = ev.icon;
         labelEl.textContent = `${ev.shortLabel} ${sec}초·관리자`;
       }
-
-      if (bannerEl && !this.isWardrobeOpen && !this.isChillMode) {
-        bannerEl.classList.remove('hidden');
-        if (bannerIcon) bannerIcon.textContent = ev.icon;
-        if (bannerTitle) {
-          bannerTitle.textContent = isAdmin
-            ? `✨ 바다의 기적 진행 중 · ${ev.title} (${sec}초)`
-            : `✨ 바다의 기적 · ${ev.title}`;
-        }
-        if (bannerSub) bannerSub.textContent = ev.desc;
-      } else if (bannerEl) {
-        bannerEl.classList.add('hidden');
-      }
     } else {
       if (isAdmin && btn && iconEl && labelEl) {
         btn.classList.remove('active-miracle');
@@ -4756,7 +4775,6 @@ class OceanMetaverseApp {
         const ss = String(total % 60).padStart(2, '0');
         labelEl.textContent = `기적 ${mm}:${ss} · 테스트`;
       }
-      if (bannerEl) bannerEl.classList.add('hidden');
     }
   }
 

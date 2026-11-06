@@ -1045,36 +1045,54 @@ class IslandOceanWorld {
     this.skyDomeMapByMood = {
       day: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#488fd1');
-        g.addColorStop(0.18, '#6ab4e6');
-        g.addColorStop(0.34, '#98d4f5');
-        g.addColorStop(0.45, '#cbeafa');
-        g.addColorStop(0.50, '#f7fcff');
-        g.addColorStop(0.53, '#c8ecfa');
-        g.addColorStop(0.60, '#6dc0e6');
-        g.addColorStop(1.00, '#2e7ab8');
+        g.addColorStop(0.00, '#3b8ee3');
+        g.addColorStop(0.16, '#62b6f0');
+        g.addColorStop(0.32, '#96def8');
+        g.addColorStop(0.44, '#cef4fc');
+        g.addColorStop(0.50, '#fffef7');
+        g.addColorStop(0.53, '#bff2f5');
+        g.addColorStop(0.60, '#58c8d8');
+        g.addColorStop(1.00, '#2694b5');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 수평선 위를 감싸는 맑고 따스한 대기 산란 빛띠
-        const hz = ctx.createLinearGradient(0, h * 0.43, 0, h * 0.55);
-        hz.addColorStop(0.0, 'rgba(255, 253, 246, 0.0)');
-        hz.addColorStop(0.55, 'rgba(255, 252, 242, 0.34)');
-        hz.addColorStop(1.0, 'rgba(218, 246, 255, 0.0)');
+        // 수평선 위를 감싸는 맑고 청량한 에메랄드·크림빛 대기 산란 빛띠
+        const hz = ctx.createLinearGradient(0, h * 0.41, 0, h * 0.55);
+        hz.addColorStop(0.0, 'rgba(255, 254, 246, 0.0)');
+        hz.addColorStop(0.45, 'rgba(255, 253, 240, 0.42)');
+        hz.addColorStop(0.75, 'rgba(208, 252, 250, 0.28)');
+        hz.addColorStop(1.0, 'rgba(190, 248, 246, 0.0)');
         ctx.fillStyle = hz;
-        ctx.fillRect(0, h * 0.43, w, h * 0.12);
+        ctx.fillRect(0, h * 0.41, w, h * 0.14);
 
-        // 높은 하늘을 스쳐 지나가는 깃털 같은 새털구름(권운) 결
-        for (let i = 0; i < 22; i++) {
+        // 태양 방향에서 사선으로 은은하게 퍼지는 청량한 햇살 빛결
+        for (let r = 0; r < 7; r++) {
+          const rx = w * (0.18 + r * 0.11);
+          const rg = ctx.createLinearGradient(rx, h * 0.08, rx + 36, h * 0.49);
+          rg.addColorStop(0.0, 'rgba(255, 255, 245, 0.0)');
+          rg.addColorStop(0.5, 'rgba(255, 254, 240, 0.075)');
+          rg.addColorStop(1.0, 'rgba(255, 254, 240, 0.0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(rx - 14, h * 0.08);
+          ctx.lineTo(rx + 18, h * 0.08);
+          ctx.lineTo(rx + 56, h * 0.49);
+          ctx.lineTo(rx + 8, h * 0.49);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 높은 하늘을 스쳐 지나가는 깃털 같은 새털구름(권운)과 파스텔 양떼구름 결
+        for (let i = 0; i < 26; i++) {
           const cx = (i * 47 + 19) % w;
-          const cy = h * (0.20 + (i % 6) * 0.044);
-          const rx = 38 + (i % 4) * 18;
-          const ry = 4.5 + (i % 3) * 2.4;
+          const cy = h * (0.17 + (i % 7) * 0.042);
+          const rx = 40 + (i % 4) * 20;
+          const ry = 5.0 + (i % 3) * 2.6;
           for (const ox of [-w, 0, w]) {
             const cg = ctx.createRadialGradient(cx + ox, cy, 2, cx + ox, cy, rx);
-            cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.26)');
-            cg.addColorStop(0.6, 'rgba(246, 252, 255, 0.11)');
-            cg.addColorStop(1.0, 'rgba(246, 252, 255, 0.0)');
+            cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.34)');
+            cg.addColorStop(0.55, 'rgba(246, 253, 255, 0.15)');
+            cg.addColorStop(1.0, 'rgba(246, 253, 255, 0.0)');
             ctx.save();
             ctx.translate(cx + ox, cy);
             ctx.scale(1.0, ry / rx);
@@ -1088,29 +1106,50 @@ class IslandOceanWorld {
       }),
       sunset: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#4b5b8c');
-        g.addColorStop(0.18, '#7c6e9e');
-        g.addColorStop(0.32, '#b885a6');
-        g.addColorStop(0.43, '#eba693');
-        g.addColorStop(0.49, '#fbd6b2');
-        g.addColorStop(0.52, '#ffe9c7');
-        g.addColorStop(0.58, '#78a2c4');
-        g.addColorStop(1.00, '#2f5880');
+        g.addColorStop(0.00, '#3a497d');
+        g.addColorStop(0.15, '#6e5e99');
+        g.addColorStop(0.29, '#b8739e');
+        g.addColorStop(0.40, '#f08f86');
+        g.addColorStop(0.47, '#fdbd88');
+        g.addColorStop(0.50, '#ffecba');
+        g.addColorStop(0.54, '#f7cba8');
+        g.addColorStop(0.60, '#56a6bf');
+        g.addColorStop(1.00, '#247c9e');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 노을빛 수평선 살구·금빛 번짐과 분홍 새털구름
-        for (let i = 0; i < 18; i++) {
+        // 수평선을 물들이는 따스한 코랄·피치·골드 매직아워 노을 후광
+        const sg = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.54);
+        sg.addColorStop(0.0, 'rgba(255, 168, 140, 0.0)');
+        sg.addColorStop(0.5, 'rgba(255, 212, 158, 0.36)');
+        sg.addColorStop(1.0, 'rgba(255, 236, 190, 0.0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, h * 0.36, w, h * 0.18);
+
+        // 높은 보랏빛 하늘에 하나둘 피어나는 초저녁 개밥바라기 별빛
+        for (let s = 0; s < 28; s++) {
+          const sx = (s * 73 + 31) % w;
+          const sy = h * (0.04 + ((s * 29) % 100) * 0.0018);
+          const sr = 0.9 + (s % 3) * 0.55;
+          ctx.fillStyle = `rgba(255, 246, 230, ${(0.35 + (s % 4) * 0.14).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 노을빛 수평선 살구·금빛 번짐과 코랄 핑크 새털구름
+        for (let i = 0; i < 24; i++) {
           const cx = (i * 53 + 17) % w;
-          const cy = h * (0.26 + (i % 5) * 0.042);
-          const rx = 44 + (i % 3) * 18;
-          const ry = 5.5 + (i % 2) * 2.5;
+          const cy = h * (0.22 + (i % 6) * 0.042);
+          const rx = 46 + (i % 4) * 18;
+          const ry = 5.8 + (i % 3) * 2.5;
           for (const ox of [-w, 0, w]) {
             ctx.save();
             ctx.translate(cx + ox, cy);
             ctx.scale(1.0, ry / rx);
             const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
-            cg.addColorStop(0.0, i % 2 === 0 ? 'rgba(255, 230, 206, 0.30)' : 'rgba(252, 200, 210, 0.24)');
+            cg.addColorStop(0.0, i % 2 === 0 ? 'rgba(255, 234, 196, 0.38)' : 'rgba(255, 188, 202, 0.32)');
+            cg.addColorStop(0.6, 'rgba(255, 206, 184, 0.14)');
             cg.addColorStop(1.0, 'rgba(255, 216, 198, 0.0)');
             ctx.fillStyle = cg;
             ctx.beginPath();
@@ -1122,28 +1161,53 @@ class IslandOceanWorld {
       }),
       moonlight: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#102240');
-        g.addColorStop(0.22, '#1b355c');
-        g.addColorStop(0.40, '#2c5482');
-        g.addColorStop(0.49, '#467cb0');
-        g.addColorStop(0.53, '#548cc0');
-        g.addColorStop(0.64, '#24507b');
-        g.addColorStop(1.00, '#122e52');
+        g.addColorStop(0.00, '#0c1c38');
+        g.addColorStop(0.18, '#163158');
+        g.addColorStop(0.35, '#244e7d');
+        g.addColorStop(0.46, '#3976a8');
+        g.addColorStop(0.50, '#62a8cc');
+        g.addColorStop(0.54, '#3e84ad');
+        g.addColorStop(0.64, '#1e5c87');
+        g.addColorStop(1.00, '#13446b');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 은은한 파스텔 은하수 성운과 오로라 물결
-        const mw = ctx.createLinearGradient(0, h * 0.06, w, h * 0.44);
-        mw.addColorStop(0.0, 'rgba(130, 190, 250, 0.0)');
-        mw.addColorStop(0.35, 'rgba(162, 216, 252, 0.13)');
-        mw.addColorStop(0.65, 'rgba(202, 184, 250, 0.11)');
+        // 은은한 파스텔 은하수 성운과 민트·라벤더 오로라 물결
+        const mw = ctx.createLinearGradient(0, h * 0.04, w, h * 0.44);
+        mw.addColorStop(0.0, 'rgba(110, 210, 245, 0.0)');
+        mw.addColorStop(0.28, 'rgba(136, 232, 246, 0.18)');
+        mw.addColorStop(0.52, 'rgba(186, 196, 255, 0.17)');
+        mw.addColorStop(0.76, 'rgba(128, 240, 224, 0.15)');
         mw.addColorStop(1.0, 'rgba(132, 224, 220, 0.0)');
         ctx.fillStyle = mw;
         ctx.fillRect(0, 0, w, h * 0.48);
+
+        // 밤하늘을 수놓는 반짝이는 별무리와 십자 일등성
+        for (let s = 0; s < 96; s++) {
+          const sx = (s * 67 + 13) % w;
+          const sy = h * (0.03 + ((s * 41) % 100) * 0.0041);
+          const sr = 0.75 + (s % 4) * 0.45;
+          const alpha = 0.38 + (s % 5) * 0.14;
+          const starCol = s % 5 === 0 ? `rgba(190, 242, 255, ${alpha})` : s % 7 === 0 ? `rgba(255, 232, 200, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
+          ctx.fillStyle = starCol;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+          if (s % 12 === 0) {
+            ctx.strokeStyle = `rgba(220, 246, 255, ${(alpha * 0.55).toFixed(2)})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(sx - sr * 3.2, sy);
+            ctx.lineTo(sx + sr * 3.2, sy);
+            ctx.moveTo(sx, sy - sr * 3.2);
+            ctx.lineTo(sx, sy + sr * 3.2);
+            ctx.stroke();
+          }
+        }
       })
     };
 
-    // 수중 돔(512x512): 각진 사각 줄무늬 없이 위쪽 수면 빛창(스넬의 창)에서 비단결처럼 부드럽게 번져 내리는 수중 대기 그라데이션!
+    // 수중 돔(512x512): 각진 사각 줄무늬 없이 위쪽 수면 빛창(스넬의 창)에서 비단결처럼 부드럽게 번져 내리는 맑은 에메랄드 수중 대기 그라데이션!
     const paintUnderwaterDome = (ctx, w, h, stops, zenithRgba, curtainRgb) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
       stops.forEach(([p, col]) => g.addColorStop(p, col));
@@ -1153,7 +1217,7 @@ class IslandOceanWorld {
       // 머리 위 해수면 중앙에서 둥글게 퍼지는 부드러운 스넬의 빛창 후광 (수평선 아래로 침범하지 않도록 상반구 한정)
       const zg = ctx.createRadialGradient(w * 0.5, 0, w * 0.02, w * 0.5, 0, h * 0.46);
       zg.addColorStop(0.0, zenithRgba);
-      zg.addColorStop(0.48, `rgba(${curtainRgb}, 0.065)`);
+      zg.addColorStop(0.48, `rgba(${curtainRgb}, 0.085)`);
       zg.addColorStop(1.0, `rgba(${curtainRgb}, 0.0)`);
       ctx.fillStyle = zg;
       ctx.fillRect(0, 0, w, h * 0.48);
@@ -1166,8 +1230,8 @@ class IslandOceanWorld {
           Math.pow(0.5 + 0.5 * Math.sin(th * 3 + 0.4), 2.6) * 0.52 +
           Math.pow(0.5 + 0.5 * Math.cos(th * 5 - 1.1), 3.2) * 0.34 +
           Math.pow(0.5 + 0.5 * Math.sin(th * 8 + 2.0), 4.0) * 0.14;
-        const aTop = (0.026 + wave * 0.085).toFixed(4);
-        const aMid = (0.007 + wave * 0.030).toFixed(4);
+        const aTop = (0.032 + wave * 0.095).toFixed(4);
+        const aMid = (0.010 + wave * 0.036).toFixed(4);
         const rg = ctx.createLinearGradient(0, 0, 0, maxH);
         rg.addColorStop(0.00, `rgba(${curtainRgb}, ${aTop})`);
         rg.addColorStop(0.45, `rgba(${curtainRgb}, ${aMid})`);
@@ -1180,30 +1244,30 @@ class IslandOceanWorld {
     this.underDomeMapByMood = {
       day: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         paintUnderwaterDome(ctx, w, h, [
-          [0.00, '#a6ebff'],
-          [0.16, '#489fe0'],
-          [0.36, '#267ac0'],
-          [0.48, '#1e6eb5'],
-          [1.00, '#1e6eb5']
-        ], 'rgba(218, 248, 255, 0.18)', '204, 242, 255');
+          [0.00, '#c0fcf8'],
+          [0.16, '#5cd6e2'],
+          [0.36, '#2daec6'],
+          [0.48, '#239ab8'],
+          [1.00, '#239ab8']
+        ], 'rgba(222, 255, 252, 0.24)', '200, 252, 248');
       }),
       sunset: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         paintUnderwaterDome(ctx, w, h, [
-          [0.00, '#edd0ba'],
-          [0.17, '#4e8fc0'],
-          [0.36, '#23639e'],
-          [0.48, '#1d5896'],
-          [1.00, '#1d5896']
-        ], 'rgba(255, 232, 206, 0.14)', '246, 222, 198');
+          [0.00, '#f5d9c4'],
+          [0.17, '#58b4cc'],
+          [0.36, '#2b90b4'],
+          [0.48, '#2482a8'],
+          [1.00, '#2482a8']
+        ], 'rgba(255, 236, 212, 0.18)', '246, 228, 206');
       }),
       moonlight: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         paintUnderwaterDome(ctx, w, h, [
-          [0.00, '#66b3de'],
-          [0.18, '#28639c'],
-          [0.36, '#154376'],
-          [0.48, '#113869'],
-          [1.00, '#113869']
-        ], 'rgba(170, 220, 252, 0.12)', '164, 216, 250');
+          [0.00, '#78d2ec'],
+          [0.18, '#2f8ab2'],
+          [0.36, '#1c6692'],
+          [0.48, '#175882'],
+          [1.00, '#175882']
+        ], 'rgba(176, 236, 252, 0.16)', '164, 228, 248');
       })
     };
 
@@ -1346,15 +1410,15 @@ class IslandOceanWorld {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 부드러운 세룰리안 바닷물로 자연스럽게 이어지는 해저 그라데이션
+    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 맑고 청량한 에메랄드 바닷물로 자연스럽게 이어지는 해저 그라데이션
     const colCrownSand = new THREE.Color('#fcf5e6');
     const colDrySand = new THREE.Color('#f6e8cf');
     const colMidSand = new THREE.Color('#ebd3b0');
     const colWetShore = new THREE.Color('#d6b892');
-    const colShoalSand = new THREE.Color('#88c0da');
-    const colShallowBed = new THREE.Color('#4596cc');
-    const colMidBed = new THREE.Color('#2874b5');
-    const colAbyssBed = new THREE.Color('#1b5d9e');
+    const colShoalSand = new THREE.Color('#8ee0de');
+    const colShallowBed = new THREE.Color('#42bfcf');
+    const colMidBed = new THREE.Color('#279bb8');
+    const colAbyssBed = new THREE.Color('#1b779b');
     const tmp = new THREE.Color();
     const colWarmDuneTint = new THREE.Color('#e6c89c');
     const colCreamShellTint = new THREE.Color('#fff9ef');
@@ -1894,7 +1958,7 @@ class IslandOceanWorld {
 
   _buildWaterSurface() {
     const THREE = window.THREE;
-    // 점박이 패턴을 완전히 배제하고 넓은 파장으로 부드럽게 이어지는 연속 바다 물결 색조 텍스처
+    // 물 안팎 어디서 보아도 찰랑찰랑 일렁이는 윤슬 물결 능선이 선명하고 맑은 에메랄드빛으로 이어지는 해수면 텍스처
     this.waterTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const img = ctx.createImageData(w, h);
       const data = img.data;
@@ -1903,23 +1967,24 @@ class IslandOceanWorld {
         const tv = (py / h) * twoPi;
         for (let px = 0; px < w; px++) {
           const tu = (px / w) * twoPi;
-          const warp = Math.sin(tu + tv * 0.5) * 0.55;
-          const swellA = Math.sin(tv * 2 + warp + 0.4) * 0.55;
-          const swellB = Math.cos(tu + tv * 2 - warp * 0.6) * 0.45;
+          const warp = Math.sin(tu + tv * 0.5) * 0.65 + Math.cos(tu * 2 - tv) * 0.25;
+          const swellA = Math.sin(tv * 2 + warp + 0.4) * 0.52;
+          const swellB = Math.cos(tu * 2 + tv * 2 - warp * 0.6) * 0.48;
           const t = 0.5 + 0.5 * (swellA + swellB);
+          const crest = Math.pow(Math.max(0, t), 2.4);
 
           const o = (py * w + px) * 4;
-          data[o] = Math.round(212 + t * 38);
-          data[o + 1] = Math.round(240 + t * 14);
-          data[o + 2] = Math.round(250 + t * 5);
+          data[o] = Math.round(168 + t * 52 + crest * 35);
+          data[o + 1] = Math.round(234 + t * 14 + crest * 7);
+          data[o + 2] = Math.round(244 + t * 8 + crest * 3);
           data[o + 3] = 255;
         }
       }
       ctx.putImageData(img, 0, 0);
     }, { repeat: true });
-    this.waterTex.repeat.set(4, 4);
+    this.waterTex.repeat.set(6, 6);
 
-    // 2차 보조 물결도 점박이 글린트 대신 길고 유려하게 흐르는 연속 수평 물결 리본으로 베이크
+    // 2차 보조 물결: 수면 위와 물속에서 올려다볼 때 일렁이는 에메랄드 물결 리본이 생동감 있게 교차하도록 베이크
     this.waterTex2 = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const img = ctx.createImageData(w, h);
       const data = img.data;
@@ -1928,19 +1993,20 @@ class IslandOceanWorld {
         const tv = (py / h) * twoPi;
         for (let px = 0; px < w; px++) {
           const tu = (px / w) * twoPi;
-          const ribbon = 0.5 + 0.5 * Math.sin(tv * 3 + Math.sin(tu) * 0.85);
-          const smoothBand = ribbon * ribbon * (3 - 2 * ribbon);
+          const ribbon1 = 0.5 + 0.5 * Math.sin(tv * 3 + Math.sin(tu * 2) * 0.9);
+          const ribbon2 = 0.5 + 0.5 * Math.cos(tu * 3 - Math.cos(tv * 2) * 0.85);
+          const combined = 0.55 * Math.pow(ribbon1, 2.2) + 0.45 * Math.pow(ribbon2, 2.4);
 
           const o = (py * w + px) * 4;
-          data[o] = 228;
-          data[o + 1] = 249;
+          data[o] = 216;
+          data[o + 1] = 252;
           data[o + 2] = 255;
-          data[o + 3] = Math.round(smoothBand * 96);
+          data[o + 3] = Math.round(Math.min(1, combined * 1.35) * 168);
         }
       }
       ctx.putImageData(img, 0, 0);
     }, { repeat: true });
-    this.waterTex2.repeat.set(5, 5);
+    this.waterTex2.repeat.set(8, 8);
 
     // 반지름 216m 고밀도(84x84) 원형 입체 해수면 격자 + 실시간 해석적 파동 법선(Analytic Wave Normals) 사전 메타 캐싱!
     const waterDiskR = 216;
@@ -1963,17 +2029,17 @@ class IslandOceanWorld {
       const rDist = Math.hypot(wx, wz);
       const invR = rDist > 0.01 ? (0.44 / rDist) : 0;
       const dampPub = Math.min(1, Math.abs(rDist - 19.3) / 3.2);
-      const shoalPub = Math.exp(-Math.max(0, rDist - 20.8) * 0.042) * 0.075;
+      const shoalPub = Math.exp(-Math.max(0, rDist - 20.8) * 0.042) * 0.095;
       const dampSanc = Math.min(1, Math.abs(rDist - 11.4) / 3.2);
-      const shoalSanc = Math.exp(-Math.max(0, rDist - 12.9) * 0.042) * 0.075;
+      const shoalSanc = Math.exp(-Math.max(0, rDist - 12.9) * 0.042) * 0.095;
       const base = i * 9;
       this._waterVertMeta[base] = wx;
       this._waterVertMeta[base + 1] = wz;
       this._waterVertMeta[base + 2] = rDist * 0.44;
       this._waterVertMeta[base + 3] = shoalPub;
-      this._waterVertMeta[base + 4] = 0.28 + 0.72 * dampPub;
+      this._waterVertMeta[base + 4] = 0.34 + 0.66 * dampPub;
       this._waterVertMeta[base + 5] = shoalSanc;
-      this._waterVertMeta[base + 6] = 0.28 + 0.72 * dampSanc;
+      this._waterVertMeta[base + 6] = 0.34 + 0.66 * dampSanc;
       this._waterVertMeta[base + 7] = wx * invR;
       this._waterVertMeta[base + 8] = wz * invR;
     }
@@ -1985,14 +2051,14 @@ class IslandOceanWorld {
     const waterBoundaryUniforms = this._waterBoundaryUniforms;
 
     const waterMat = new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#3498d6'),
-      emissive: new THREE.Color('#14507d'),
-      emissiveIntensity: 0.16,
+      color: new THREE.Color('#2cb8c8'),
+      emissive: new THREE.Color('#136878'),
+      emissiveIntensity: 0.18,
       specular: new THREE.Color('#ffffff'),
-      shininess: 118,
+      shininess: 96,
       map: this.waterTex,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
       side: THREE.DoubleSide,
       depthWrite: false,
       dithering: true
@@ -2020,8 +2086,8 @@ class IslandOceanWorld {
             shoreAlpha = smoothstep(11.18, 13.70, rCoveW);
           }
         }
-        float rimInner = mix(154.0, 36.0, uIsUnderwater);
-        float rimOuter = mix(213.0, 86.0, uIsUnderwater);
+        float rimInner = mix(154.0, 76.0, uIsUnderwater);
+        float rimOuter = mix(213.0, 132.0, uIsUnderwater);
         float outerAlpha = 1.0 - smoothstep(rimInner, rimOuter, wR);
         float camNearFade = smoothstep(0.32, 1.45, vWaterCamDist);
         gl_FragColor.a *= shoreAlpha * outerAlpha * camNearFade;`
@@ -2077,15 +2143,15 @@ class IslandOceanWorld {
     this.sunPathGroup.add(this.sunPathMesh);
     this.scene.add(this.sunPathGroup);
 
-    // 물 밖에서 앞바다 여울~산호초 대역은 맑게 비쳐 보이고, 중·원거리 바다는 깊은 푸른빛으로 이어진 뒤 수평선 끝에서 하늘과 매끄럽게 녹아드는 베일!
+    // 물 밖에서 앞바다 여울~산호초 대역은 맑은 에메랄드빛으로 비쳐 보이고, 중·원거리 바다는 청량한 터콰이즈로 이어진 뒤 수평선 끝에서 하늘과 매끄럽게 녹아드는 베일!
     const veilTex = window.Game.createBakedTexture(64, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0.00, 'rgba(52, 152, 216, 0.00)');
-      g.addColorStop(0.16, 'rgba(46, 144, 210, 0.08)');
-      g.addColorStop(0.38, 'rgba(40, 130, 202, 0.22)');
-      g.addColorStop(0.66, 'rgba(34, 118, 192, 0.42)');
-      g.addColorStop(0.86, 'rgba(68, 154, 216, 0.22)');
-      g.addColorStop(1.00, 'rgba(126, 196, 240, 0.00)');
+      g.addColorStop(0.00, 'rgba(64, 206, 214, 0.00)');
+      g.addColorStop(0.16, 'rgba(54, 194, 208, 0.07)');
+      g.addColorStop(0.38, 'rgba(42, 178, 202, 0.20)');
+      g.addColorStop(0.66, 'rgba(34, 162, 194, 0.36)');
+      g.addColorStop(0.86, 'rgba(72, 192, 216, 0.20)');
+      g.addColorStop(1.00, 'rgba(136, 224, 242, 0.00)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
@@ -2116,7 +2182,7 @@ class IslandOceanWorld {
       map: veilTex,
       color: new THREE.Color('#ffffff'),
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.72,
       side: THREE.FrontSide,
       depthWrite: false
     });
@@ -2125,14 +2191,14 @@ class IslandOceanWorld {
     this.surfaceDepthVeilMesh.renderOrder = 4;
     this.scene.add(this.surfaceDepthVeilMesh);
 
-    // 점박이 없이 은은하게 엇갈려 흐르는 연속 수평 물결 결 레이어 (해안선 및 외곽 수평선 알파 페더링 적용)
+    // 물 안팎에서 해수면이 찰랑거리며 일렁이는 모습이 한눈에 보이도록 돕는 연속 물결 리본 레이어
     const subWaterGeo = new THREE.CircleGeometry(212, 72);
     subWaterGeo.rotateX(-Math.PI / 2);
     this.waterSubMat = new THREE.MeshBasicMaterial({
       map: this.waterTex2,
-      color: 0xdff8ff,
+      color: 0xd8fcff,
       transparent: true,
-      opacity: 0.08,
+      opacity: 0.20,
       side: THREE.DoubleSide,
       depthWrite: false
     });
@@ -2156,7 +2222,7 @@ class IslandOceanWorld {
             swShore = smoothstep(11.4, 14.2, swR + sin(swAng * 3.0 + 0.5) * 0.34 + cos(swAng * 4.0 - 0.4) * 0.20);
           }
         }
-        float swOuter = 1.0 - smoothstep(mix(148.0, 34.0, uIsUnderwater), mix(208.0, 82.0, uIsUnderwater), swR);
+        float swOuter = 1.0 - smoothstep(mix(148.0, 74.0, uIsUnderwater), mix(208.0, 128.0, uIsUnderwater), swR);
         gl_FragColor.a *= swShore * swOuter;`
       );
     };
@@ -5755,10 +5821,10 @@ class IslandOceanWorld {
       return this._seabedSandMatCache.get(bucketKey);
     }
 
-    const colShoalSand = new THREE.Color('#95bebf');
-    const colShallowBed = new THREE.Color('#3b98cf');
-    const colMidBed = new THREE.Color('#1c73ba');
-    const colAbyssBed = new THREE.Color('#125aa1');
+    const colShoalSand = new THREE.Color('#8ee0de');
+    const colShallowBed = new THREE.Color('#42bfcf');
+    const colMidBed = new THREE.Color('#279bb8');
+    const colAbyssBed = new THREE.Color('#1b779b');
     const tmp = new THREE.Color();
 
     if (y > -3.2) {
@@ -7396,26 +7462,26 @@ class IslandOceanWorld {
       }
     }
 
-    // 2. 점박이 없이 찰랑찰랑 일렁이는 입체 해수면(다중 파동 변위 + 실시간 해석적 파동 법선 스페큘러 반사)
+    // 2. 물 안팎에서 찰랑찰랑 일렁이는 입체 에메랄드 해수면(다중 파동 변위 + 실시간 해석적 파동 법선 스페큘러 반사)
     if (isPublic || isSanctuary) {
       if (this.waterTex) {
-        this.waterTex.offset.x = Math.sin(this.time * 0.16) * 0.04 + this.time * 0.011;
-        this.waterTex.offset.y = Math.cos(this.time * 0.13) * 0.04 + this.time * 0.008;
+        this.waterTex.offset.x = Math.sin(this.time * 0.24) * 0.065 + this.time * 0.018;
+        this.waterTex.offset.y = Math.cos(this.time * 0.19) * 0.065 + this.time * 0.014;
       }
       if (this.waterTex2) {
-        this.waterTex2.offset.x = -this.time * 0.010 + Math.cos(this.time * 0.21) * 0.03;
-        this.waterTex2.offset.y = this.time * 0.014 + Math.sin(this.time * 0.17) * 0.03;
+        this.waterTex2.offset.x = -this.time * 0.016 + Math.cos(this.time * 0.28) * 0.05;
+        this.waterTex2.offset.y = this.time * 0.022 + Math.sin(this.time * 0.23) * 0.05;
       }
       if (this.waterMesh) {
-        this.waterMesh.material.opacity = isUnderwater ? 0.30 : 0.41;
+        this.waterMesh.material.opacity = isUnderwater ? 0.38 : 0.44;
         if (isPublic && this.activeMiracle === 'bluetears') {
-          this.waterMesh.material.color.set('#4edcd4');
+          this.waterMesh.material.color.set('#46e6dc');
         } else if (moodKey === 'sunset') {
-          this.waterMesh.material.color.set('#4a8ec2');
+          this.waterMesh.material.color.set('#38a2bc');
         } else if (moodKey === 'moonlight') {
-          this.waterMesh.material.color.set('#28689e');
+          this.waterMesh.material.color.set('#227c9e');
         } else {
-          this.waterMesh.material.color.set('#3498d6');
+          this.waterMesh.material.color.set('#2cb8c8');
         }
 
         // 16,641개 수면 정점 파동 연산을 ~45Hz 간격으로 스로틀링하여 찰랑이는 시각 품질은 그대로 유지하면서 프레임 속도를 대폭 향상!
@@ -7426,11 +7492,11 @@ class IslandOceanWorld {
         if (shouldStepWaterVerts && wPos && wNorm && this._waterVertMeta && this._waterVertMeta.length >= wPos.count * 9) {
           this._waterWaveStepAcc = 0;
           this._waterWaveInitialized = true;
-          const t1 = this.time * 1.65;
-          const t2 = this.time * 1.28;
-          const t3 = this.time * 2.35;
-          const t4 = this.time * 1.95;
-          const tShoal = this.time * 2.15;
+          const t1 = this.time * 1.85;
+          const t2 = this.time * 1.45;
+          const t3 = this.time * 2.55;
+          const t4 = this.time * 2.15;
+          const tShoal = this.time * 2.35;
           const posArr = wPos.array;
           const normArr = wNorm.array;
           const meta = this._waterVertMeta;
@@ -7442,28 +7508,28 @@ class IslandOceanWorld {
             const blend = meta[m + blendOff];
             const shoalAmp = meta[m + shoalOff];
 
-            const a1 = wx * 0.17 + wz * 0.08 + t1;
-            const a2 = wz * 0.21 - wx * 0.09 - t2;
-            const a3 = wx * 0.38 - wz * 0.31 + t3;
-            const a4 = wz * 0.44 + wx * 0.28 - t4;
+            const a1 = wx * 0.19 + wz * 0.09 + t1;
+            const a2 = wz * 0.23 - wx * 0.11 - t2;
+            const a3 = wx * 0.42 - wz * 0.34 + t3;
+            const a4 = wz * 0.48 + wx * 0.31 - t4;
             const aShoal = meta[m + 2] + tShoal;
 
             const h =
-              Math.sin(a1) * 0.102 +
-              Math.cos(a2) * 0.084 +
-              Math.sin(a3) * 0.040 +
-              Math.cos(a4) * 0.034 +
+              Math.sin(a1) * 0.155 +
+              Math.cos(a2) * 0.128 +
+              Math.sin(a3) * 0.068 +
+              Math.cos(a4) * 0.056 +
               Math.sin(aShoal) * shoalAmp;
             posArr[p] = h * blend;
 
-            const c1 = Math.cos(a1) * 0.102;
-            const s2 = -Math.sin(a2) * 0.084;
-            const c3 = Math.cos(a3) * 0.040;
-            const s4 = -Math.sin(a4) * 0.034;
+            const c1 = Math.cos(a1) * 0.155;
+            const s2 = -Math.sin(a2) * 0.128;
+            const c3 = Math.cos(a3) * 0.068;
+            const s4 = -Math.sin(a4) * 0.056;
             const cShoal = Math.cos(aShoal) * shoalAmp;
-            const slopeGain = blend * 1.85;
-            const dhx = (c1 * 0.17 - s2 * 0.09 + c3 * 0.38 + s4 * 0.28 + cShoal * meta[m + 7]) * slopeGain;
-            const dhz = (c1 * 0.08 + s2 * 0.21 - c3 * 0.31 + s4 * 0.44 + cShoal * meta[m + 8]) * slopeGain;
+            const slopeGain = blend * 2.75;
+            const dhx = (c1 * 0.19 - s2 * 0.11 + c3 * 0.42 + s4 * 0.31 + cShoal * meta[m + 7]) * slopeGain;
+            const dhz = (c1 * 0.09 + s2 * 0.23 - c3 * 0.34 + s4 * 0.48 + cShoal * meta[m + 8]) * slopeGain;
             const invLen = 1.0 / Math.sqrt(dhx * dhx + 1.0 + dhz * dhz);
             normArr[p - 1] = -dhx * invLen;
             normArr[p] = invLen;
@@ -7478,30 +7544,35 @@ class IslandOceanWorld {
       this.surfaceDepthVeilMesh.visible = Boolean(!isUnderwater && isPublic);
       if (!isUnderwater && isPublic) {
         if (moodKey === 'sunset') {
-          this.surfaceDepthVeilMat.color.set('#b0d6f2');
-          this.surfaceDepthVeilMat.opacity = 0.76;
+          this.surfaceDepthVeilMat.color.set('#b4eaf2');
+          this.surfaceDepthVeilMat.opacity = 0.72;
         } else if (moodKey === 'moonlight') {
-          this.surfaceDepthVeilMat.color.set('#356699');
-          this.surfaceDepthVeilMat.opacity = 0.82;
+          this.surfaceDepthVeilMat.color.set('#387a9e');
+          this.surfaceDepthVeilMat.opacity = 0.78;
         } else {
-          this.surfaceDepthVeilMat.color.set('#cceeff');
-          this.surfaceDepthVeilMat.opacity = 0.74;
+          this.surfaceDepthVeilMat.color.set('#c4f8f5');
+          this.surfaceDepthVeilMat.opacity = 0.70;
         }
       }
     }
     if (this.waterSubMesh) {
-      this.waterSubMesh.position.y = this.WATER_LEVEL - 0.02 + Math.sin(this.time * 1.3) * 0.02;
-      this.waterSubMesh.material.opacity = isUnderwater ? 0.05 : 0.07;
+      this.waterSubMesh.position.y = this.WATER_LEVEL - 0.02 + Math.sin(this.time * 1.65) * 0.032;
+      this.waterSubMesh.material.opacity = (isUnderwater ? 0.22 : 0.18) + Math.sin(this.time * 1.9) * 0.03;
     }
     if (this.sunWindowMesh) {
       this.sunWindowMesh.visible = Boolean(isUnderwater);
       if (isUnderwater) {
-        this.sunWindowMesh.position.set(px, this.WATER_LEVEL - 0.04, pz);
-        this.sunWindowMesh.rotation.y = this.time * 0.038;
-        const winScale = 1.0 + Math.sin(this.time * 0.95) * 0.035;
-        this.sunWindowMesh.scale.set(winScale, winScale, 1);
-        const baseWinOp = moodKey === 'moonlight' ? 0.24 : moodKey === 'sunset' ? 0.31 : 0.36;
-        this.sunWindowMesh.material.opacity = baseWinOp + Math.sin(this.time * 1.25) * 0.03;
+        this.sunWindowMesh.position.set(
+          px + Math.sin(this.time * 1.4) * 0.65,
+          this.WATER_LEVEL - 0.04 + Math.cos(this.time * 1.8) * 0.025,
+          pz + Math.cos(this.time * 1.2) * 0.65
+        );
+        this.sunWindowMesh.rotation.z = this.time * 0.055 + Math.sin(this.time * 0.9) * 0.08;
+        const winScaleX = 1.0 + Math.sin(this.time * 1.35) * 0.06;
+        const winScaleY = 1.0 + Math.cos(this.time * 1.55) * 0.06;
+        this.sunWindowMesh.scale.set(winScaleX, winScaleY, 1);
+        const baseWinOp = moodKey === 'moonlight' ? 0.28 : moodKey === 'sunset' ? 0.36 : 0.44;
+        this.sunWindowMesh.material.opacity = baseWinOp + Math.sin(this.time * 1.6) * 0.045;
       }
     }
     if (this.causticTex) {
