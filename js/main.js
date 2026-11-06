@@ -4029,34 +4029,18 @@ class OceanMetaverseApp {
       if (socialTitle) socialTitle.classList.remove('hidden');
       if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
     }
-    let hasNaverTestParam = false;
-    try {
-      hasNaverTestParam = new URLSearchParams(window.location.search || '').get('naver_test') === '1';
-    } catch (e) {
-      hasNaverTestParam = false;
-    }
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
       const provider = btn.getAttribute('data-provider') || '';
-      const isNaverLockedOnProd = Boolean(
-        provider === 'naver' &&
-        isProdEnv &&
-        mulseomFeatureOn('naverPendingReview') &&
-        !hasNaverTestParam
-      );
-      if (!socialEnabled || !provReady[provider] || isNaverLockedOnProd) {
-        btn.disabled = true;
-        btn.classList.add('is-disabled');
-        btn.setAttribute('aria-disabled', 'true');
-        const labelSpan = btn.querySelector('span');
-        if (labelSpan && !/준비 중/.test(labelSpan.textContent)) {
-          labelSpan.textContent = `${labelSpan.textContent} (준비 중)`;
-        }
-        return;
+      const labelSpan = btn.querySelector('span');
+      if (labelSpan && !btn.getAttribute('data-base-label')) {
+        btn.setAttribute('data-base-label', labelSpan.textContent.replace(/\s*\(준비 중\)\s*$/, '').trim());
       }
       btn.addEventListener('click', () => {
+        if (btn.disabled || btn.classList.contains('is-disabled')) return;
         this.startSocialLogin(provider);
       });
     });
+    this._syncSocialLoginButtonsUI();
 
     const deleteAccountBtn = document.getElementById('delete-account-btn');
     if (deleteAccountBtn) {
@@ -4605,10 +4589,53 @@ class OceanMetaverseApp {
       if (logoutBtn) logoutBtn.classList.add('hidden');
       const delBtnOff = document.getElementById('delete-account-btn');
       if (delBtnOff) delBtnOff.classList.add('hidden');
+      this._syncSocialLoginButtonsUI();
     }
     this._renderPendingFriendRequestsUI();
     this._renderFriendsListUI();
     this._syncFriendsBadgesUI();
+  }
+
+  _syncSocialLoginButtonsUI() {
+    const modal = document.getElementById('account-modal');
+    if (!modal) return;
+    const auth = this._cloudAuth();
+    const provReady = (auth && auth.providers) || { kakao: true, google: true, naver: true };
+    const isProdEnv = Boolean(window.Game && window.Game.ENV === 'production');
+    const anyProvReady = Boolean(provReady.kakao || provReady.google || provReady.naver);
+    const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
+    let hasNaverTestParam = false;
+    try {
+      hasNaverTestParam = new URLSearchParams(window.location.search || '').get('naver_test') === '1';
+    } catch (e) {
+      hasNaverTestParam = false;
+    }
+    modal.querySelectorAll('.social-login-btn').forEach(btn => {
+      const provider = btn.getAttribute('data-provider') || '';
+      const labelSpan = btn.querySelector('span');
+      const baseLabel =
+        btn.getAttribute('data-base-label') ||
+        (labelSpan ? labelSpan.textContent.replace(/\s*\(준비 중\)\s*$/, '').trim() : '');
+      if (baseLabel && !btn.getAttribute('data-base-label')) {
+        btn.setAttribute('data-base-label', baseLabel);
+      }
+      const isNaverLockedOnProd = Boolean(
+        provider === 'naver' &&
+        isProdEnv &&
+        mulseomFeatureOn('naverPendingReview') &&
+        !hasNaverTestParam
+      );
+      const isDisabled = !socialEnabled || provReady[provider] === false || isNaverLockedOnProd;
+      btn.disabled = isDisabled;
+      btn.classList.toggle('is-disabled', isDisabled);
+      if (isDisabled) {
+        btn.setAttribute('aria-disabled', 'true');
+        if (labelSpan && baseLabel) labelSpan.textContent = `${baseLabel} (준비 중)`;
+      } else {
+        btn.removeAttribute('aria-disabled');
+        if (labelSpan && baseLabel) labelSpan.textContent = baseLabel;
+      }
+    });
   }
 
   _getTodayDateKey() {

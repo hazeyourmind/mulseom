@@ -85,7 +85,7 @@
     profile: null,
     grant: null,
     bootError: '',
-    providers: { kakao: false, google: false, naver: false },
+    providers: { kakao: true, google: true, naver: true },
     _saveTimer: null,
     _pendingProfile: null,
     _saving: false,
