@@ -168,6 +168,101 @@ const CHANNEL_DEFS = [
 ];
 
 let _channelSnapshotCache = { at: 0, payload: null };
+let _lastMetamoaPushAt = 0;
+
+async function getChannelSnapshot(env, forceRefresh = false) {
+  const now = Date.now();
+  const cacheTtl = forceRefresh ? 3000 : 10000;
+  if (_channelSnapshotCache.payload && now - _channelSnapshotCache.at < cacheTtl) {
+    return _channelSnapshotCache.payload;
+  }
+  const maxPlayers = Math.max(2, parseInt(env.MAX_PLAYERS || '50', 10) || 50);
+  const channels = await Promise.all(
+    CHANNEL_DEFS.map(async ch => {
+      try {
+        const id = env.ROOMS.idFromName(ch.id);
+        const stub = env.ROOMS.get(id);
+        const res = await stub.fetch('https://internal/internal/count');
+        const data = await res.json();
+        return {
+          id: ch.id,
+          num: ch.num,
+          name: ch.name,
+          desc: ch.desc,
+          onlineCount: Math.max(0, Math.floor(Number(data && data.onlineCount) || 0)),
+          maxPlayers
+        };
+      } catch (e) {
+        return {
+          id: ch.id,
+          num: ch.num,
+          name: ch.name,
+          desc: ch.desc,
+          onlineCount: 0,
+          maxPlayers
+        };
+      }
+    })
+  );
+  const totalOnline = channels.reduce((sum, c) => sum + (c.onlineCount || 0), 0);
+  const payload = {
+    ok: true,
+    maxPlayers,
+    totalOnline,
+    channels
+  };
+  _channelSnapshotCache = { at: now, payload };
+  return payload;
+}
+
+async function verifyMetamoaSignature(secret, timestamp, rawBody, signatureHeader) {
+  if (!secret || !timestamp || !signatureHeader) return false;
+  const sigPrefix = 'sha256=';
+  const sigHex = signatureHeader.startsWith(sigPrefix)
+    ? signatureHeader.slice(sigPrefix.length).trim().toLowerCase()
+    : signatureHeader.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(sigHex)) return false;
+
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signedBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`${timestamp}.${rawBody}`));
+  const computedHex = Array.from(new Uint8Array(signedBuf))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+  return safeTimingEqual(computedHex, sigHex);
+}
+
+async function pushLiveCountToMetamoa(env) {
+  if (String(env.ENV_NAME || '') !== 'production') return { skipped: 'not_production' };
+  const spaceId = String(env.METAMOA_SPACE_ID || '').trim();
+  const apiKey = String(env.METAMOA_KEY || '').trim();
+  if (!spaceId || !apiKey) return { skipped: 'missing_credentials' };
+
+  const now = Date.now();
+  if (now - _lastMetamoaPushAt < 9 * 60 * 1000 + 15000) {
+    return { skipped: 'too_soon' };
+  }
+
+  const snap = await getChannelSnapshot(env, true);
+  const count = Math.max(0, Math.min(100000, Math.floor(Number(snap && snap.totalOnline) || 0)));
+  _lastMetamoaPushAt = now;
+
+  const res = await fetch(`https://metamoa.com/api/live/${encodeURIComponent(spaceId)}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ count })
+  });
+  return { ok: res.status === 204 || res.ok, status: res.status, count };
+}
 
 function nextRoomName(room) {
   const m = /^([a-z0-9_-]+?)-(\d+)$/i.exec(room || 'island-1');
@@ -1084,6 +1179,78 @@ export default {
       );
     }
 
+    // 메타모아(metamoa.com) 접속자 수 API (live_api):
+    // 지금 함께 있는 실제 접속자 수(모든 방 합계, 봇·테스트·개인정보 제외)만 응답
+    if (
+      (url.pathname === '/api/online' || url.pathname === '/api/live' || url.pathname === '/live') &&
+      request.method === 'GET'
+    ) {
+      const snap = await getChannelSnapshot(env, false);
+      const count = Math.max(0, Math.min(100000, Math.floor(Number(snap && snap.totalOnline) || 0)));
+      const accept = String(request.headers.get('Accept') || '').toLowerCase();
+      const format = String(url.searchParams.get('format') || '').toLowerCase();
+      const pubHeaders = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, OPTIONS',
+        'Cache-Control': 'no-store, max-age=0'
+      };
+      if (format === 'text' || format === 'number' || url.searchParams.get('raw') === '1' || (accept.includes('text/plain') && !accept.includes('application/json'))) {
+        return new Response(String(count), {
+          status: 200,
+          headers: { ...pubHeaders, 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+      return Response.json(
+        { count, online: count },
+        { status: 200, headers: pubHeaders }
+      );
+    }
+
+    // 메타모아(metamoa.com) 웹훅 수신 엔드포인트 (등록 심사 결과 · 문의 답 · 일일 통계)
+    if (
+      (url.pathname === '/api/metamoa-webhook' || url.pathname === '/metamoa-webhook') &&
+      request.method === 'POST'
+    ) {
+      const rawBody = await request.text();
+      const timestamp = request.headers.get('X-Metamoa-Timestamp') || '';
+      const signature = request.headers.get('X-Metamoa-Signature') || '';
+      const eventType = request.headers.get('X-Metamoa-Event') || '';
+      const deliveryId = request.headers.get('X-Metamoa-Delivery') || '';
+      const webhookSecret = String(env.METAMOA_WEBHOOK_SECRET || '').trim();
+
+      if (webhookSecret) {
+        const valid = await verifyMetamoaSignature(webhookSecret, timestamp, rawBody, signature);
+        if (!valid) {
+          return Response.json({ ok: false, error: 'invalid_signature' }, { status: 401 });
+        }
+      }
+
+      if (env.DB) {
+        try {
+          await env.DB.prepare(
+            `CREATE TABLE IF NOT EXISTS metamoa_webhooks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              delivery_id TEXT,
+              event_type TEXT,
+              payload TEXT,
+              received_at INTEGER NOT NULL
+            )`
+          ).run();
+          await env.DB.prepare(
+            `INSERT INTO metamoa_webhooks (delivery_id, event_type, payload, received_at) VALUES (?, ?, ?, ?)`
+          ).bind(
+            String(deliveryId).slice(0, 120),
+            String(eventType).slice(0, 80),
+            String(rawBody).slice(0, 16000),
+            Date.now()
+          ).run();
+        } catch (e) {
+          // DB 저장 실패 시에도 웹훅 응답은 200 반환
+        }
+      }
+      return Response.json({ ok: true });
+    }
+
     // 간편 소셜 로그인(카카오·구글·네이버) + 로그인 유저 클라우드 프로필 저장
     if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) {
       const authRes = await handleAuthRoutes(request, env, { isOriginAllowed, corsHeaders });
@@ -1167,50 +1334,8 @@ export default {
           { status: 403, headers: corsHeaders(origin, env) }
         );
       }
-      const now = Date.now();
       const forceRefresh = url.searchParams.get('refresh') === '1';
-      const cacheTtl = forceRefresh ? 3000 : 10000;
-      if (_channelSnapshotCache.payload && now - _channelSnapshotCache.at < cacheTtl) {
-        return Response.json(_channelSnapshotCache.payload, {
-          headers: corsHeaders(origin, env)
-        });
-      }
-      const maxPlayers = Math.max(2, parseInt(env.MAX_PLAYERS || '50', 10) || 50);
-      const channels = await Promise.all(
-        CHANNEL_DEFS.map(async ch => {
-          try {
-            const id = env.ROOMS.idFromName(ch.id);
-            const stub = env.ROOMS.get(id);
-            const res = await stub.fetch('https://internal/internal/count');
-            const data = await res.json();
-            return {
-              id: ch.id,
-              num: ch.num,
-              name: ch.name,
-              desc: ch.desc,
-              onlineCount: Math.max(0, Number(data && data.onlineCount) || 0),
-              maxPlayers
-            };
-          } catch (e) {
-            return {
-              id: ch.id,
-              num: ch.num,
-              name: ch.name,
-              desc: ch.desc,
-              onlineCount: 0,
-              maxPlayers
-            };
-          }
-        })
-      );
-      const totalOnline = channels.reduce((sum, c) => sum + (c.onlineCount || 0), 0);
-      const payload = {
-        ok: true,
-        maxPlayers,
-        totalOnline,
-        channels
-      };
-      _channelSnapshotCache = { at: now, payload };
+      const payload = await getChannelSnapshot(env, forceRefresh);
       return Response.json(payload, {
         headers: corsHeaders(origin, env)
       });
@@ -1233,5 +1358,11 @@ export default {
       status: 200,
       headers: corsHeaders(origin, env)
     });
+  },
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(
+      pushLiveCountToMetamoa(env).catch(() => {})
+    );
   }
 };
