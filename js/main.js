@@ -11104,6 +11104,10 @@ class OceanMetaverseApp {
 
   _animate(now) {
     requestAnimationFrame(this._animate);
+    if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
+      this.lastTime = now;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
     this.lastTime = now;
     const elapsed = now / 1000;

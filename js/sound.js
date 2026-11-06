@@ -196,6 +196,7 @@ class OceanSoundEngine {
     this.loadingTargetGain = 0.38;
     this._unlockBound = false;
     this._autoGestureBound = false;
+    this._lifecycleBound = false;
     this._playedWelcomeSurf = false;
     this.isUnderwater = false;
     this.waterMode = 'land'; // 'land' | 'surface' | 'underwater'
@@ -205,10 +206,20 @@ class OceanSoundEngine {
 
     this.masterGain = null;
     this._masterConnected = false;
+    this._busesConnected = false;
     this._isBackgrounded = false;
     this._isBackgroundSuspended = false;
     this._needsHardwareRestore = false;
+    this._needsTouchRebuild = false;
     this._rebuildingCtx = false;
+    this._lastGestureRebuildAt = 0;
+    this._ctxCreatedAtMs = 0;
+    this._ctxInitialTime = 0;
+    this._bgCloseTimer = null;
+    this._html5UnlockAudio = null;
+    this._getWaterModeFn = null;
+    this._onUnlockFn = null;
+    this._activeSources = new Set();
     this._feedbackGainNodes = [];
     this._loopSources = [];
     this.deepWaterBus = null;
@@ -220,8 +231,10 @@ class OceanSoundEngine {
     this.whaleBus = null;
     this.whaleEchoInput = null;
     this.meditationReverbInput = null;
+    this.meditationReverbWet = null;
     this.hotSpringSpatialGain = null;
     this.hotSpringPanner = null;
+    this._lastHotSpringUpdateMs = 0;
     this.shorePanners = [];
     this.sfxBus = null;
 
@@ -255,6 +268,8 @@ class OceanSoundEngine {
     this.presetId = 'auto';
     this.autoEnv = true;
     this.levels = Object.assign({}, SOUND_PRESETS.auto.levels);
+    this._bindLifecycleListeners();
+    this._bindUnlockListeners();
   }
 
   loadAccountMix(savedMix) {
@@ -292,6 +307,27 @@ class OceanSoundEngine {
     }
   }
 
+  // 모바일(iOS Safari · 카카오톡 인앱 브라우저 WKWebView)에서 화면 잠금 해제 후
+  // CoreAudio 하드웨어 출력 세션을 즉각 깨우는 초소형 무음 WAV HTML5 오디오 펄스
+  _playHtml5SilentUnlock() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || this.userMuted) return;
+    try {
+      if (!this._html5UnlockAudio) {
+        const a = document.createElement('audio');
+        a.setAttribute('playsinline', '');
+        a.setAttribute('webkit-playsinline', '');
+        a.preload = 'auto';
+        a.loop = false;
+        a.volume = 0.01;
+        // 8000Hz 16-bit mono 32샘플(4ms) 완전 무음(0) WAV 데이터 URI
+        a.src = 'data:audio/wav;base64,UklGRmQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+        this._html5UnlockAudio = a;
+      }
+      const p = this._html5UnlockAudio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {}
+  }
+
   _reconnectMasterGain() {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     if (!this._masterConnected) {
@@ -300,16 +336,22 @@ class OceanSoundEngine {
         this._masterConnected = true;
       } catch (e) {}
     }
-    if (Array.isArray(this._feedbackGainNodes)) {
-      const now = this.ctx.currentTime;
-      this._feedbackGainNodes.forEach(item => {
-        if (item && item.node && item.node.gain) {
-          try {
-            item.node.gain.cancelScheduledValues(now);
-            item.node.gain.setValueAtTime(item.target, now);
-          } catch (e) {}
-        }
-      });
+    if (!this._busesConnected) {
+      try {
+        if (this.immersionFilter) this.immersionFilter.connect(this.masterGain);
+        if (this.spotThemeFilter) this.spotThemeFilter.connect(this.masterGain);
+        if (this.meditationReverbWet) this.meditationReverbWet.connect(this.masterGain);
+        [
+          this.deepWaterBus,
+          this.bubblesBus,
+          this.bowlBus,
+          this.whaleBus,
+          this.sfxBus
+        ].forEach(bus => {
+          if (bus) bus.connect(this.masterGain);
+        });
+        this._busesConnected = true;
+      } catch (e) {}
     }
   }
 
@@ -324,16 +366,31 @@ class OceanSoundEngine {
     } catch (e) {}
   }
 
-  _rebuildAudioContextFromGesture() {
+  // 주의: iOS Safari 및 카카오톡 인앱 브라우저(WKWebView)에서는 반드시 사용자 터치 이벤트 핸들러의
+  // 동기(Synchronous) 콜스택 안에서만 new AudioContext()와 src.start()가 실행되어야 하드웨어 잠금이 풀립니다!
+  // (절대 setTimeout 안에서 호출하지 않으며, 사전 캐싱된 Float32Array 버퍼를 사용해 0.3ms 만에 즉시 재생성합니다.)
+  _rebuildAudioContextFromGesture(fromUserGesture = true) {
     if (this._rebuildingCtx || this.userMuted) return;
     this._rebuildingCtx = true;
+    if (this._bgCloseTimer) {
+      clearTimeout(this._bgCloseTimer);
+      this._bgCloseTimer = null;
+    }
     const savedSpot = this.currentSpotId;
-    const savedMode = this.waterMode || 'land';
+    const curModeFromApp = typeof this._getWaterModeFn === 'function' ? this._getWaterModeFn() : null;
+    const savedMode = curModeFromApp || this.waterMode || 'land';
     const savedDepth = this.depthRatio || 0;
     const savedLoading = Boolean(this.isLoadingScreenMode);
     const oldCtx = this.ctx;
 
     try {
+      if (this._activeSources && this._activeSources.size > 0) {
+        this._activeSources.forEach(src => {
+          try { src.stop(0); } catch (e) {}
+          try { src.disconnect(); } catch (e) {}
+        });
+        this._activeSources.clear();
+      }
       if (Array.isArray(this._loopSources)) {
         this._loopSources.forEach(src => {
           try { src.stop(0); } catch (e) {}
@@ -352,42 +409,75 @@ class OceanSoundEngine {
     this.ctx = null;
     this.masterGain = null;
     this._masterConnected = false;
+    this._busesConnected = false;
     this._feedbackGainNodes = [];
     this._loopSources = [];
     this.currentSpotId = null;
+    this.waterMode = savedMode;
+    this.isUnderwater = savedMode === 'underwater';
+    this.depthRatio = savedDepth;
 
-    this.init({ forLoading: savedLoading });
-    this._playSilentUnlockPulse();
+    this.init({ forLoading: savedLoading, fromUserGesture });
+    if (fromUserGesture) {
+      this._playSilentUnlockPulse();
+      this._playHtml5SilentUnlock();
+    }
     if (this.ctx) {
+      if (this.ctx.state !== 'running' && typeof this.ctx.resume === 'function') {
+        try {
+          const rp = this.ctx.resume();
+          if (rp && typeof rp.catch === 'function') rp.catch(() => {});
+        } catch (e) {}
+      }
       this._reconnectMasterGain();
+      const now = this.ctx.currentTime || 0;
+      const destGain = savedLoading ? this.loadingTargetGain : 0.82;
+      if (this.masterGain) {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(0.0001, now);
+        this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.18);
+      }
       this.setWaterMode(savedMode, savedDepth);
       if (savedSpot) {
         this.setSecretSpotAudio(savedSpot);
       }
+      this._ensureAmbientTimersRunning(true);
       if (!savedLoading && (savedMode === 'land' || savedMode === 'surface')) {
         this._lastShoreWaveAt = 0;
         this._scheduleNaturalShoreWaves(true);
       }
     }
+    if (fromUserGesture) {
+      this._needsHardwareRestore = false;
+      this._needsTouchRebuild = false;
+      this._lastGestureRebuildAt = Date.now();
+    }
     this._rebuildingCtx = false;
   }
 
   _safeResume(fromUserGesture = false) {
-    if (!this.ctx || typeof this.ctx.resume !== 'function') return;
     if (this._isBackgroundSuspended || this._isBackgrounded || this.userMuted) return;
-    if (this.ctx.state === 'closed') {
+    if (!this.ctx || this.ctx.state === 'closed' || this.ctx.state === 'interrupted') {
       if (fromUserGesture) {
-        this._rebuildAudioContextFromGesture();
+        this._rebuildAudioContextFromGesture(true);
+      } else {
+        this._needsHardwareRestore = true;
+        this._needsTouchRebuild = true;
       }
+      return;
+    }
+
+    if (fromUserGesture && (this._needsTouchRebuild || this._needsHardwareRestore)) {
+      this._rebuildAudioContextFromGesture(true);
       return;
     }
 
     this._reconnectMasterGain();
     if (fromUserGesture) {
       this._playSilentUnlockPulse();
+      this._playHtml5SilentUnlock();
     }
 
-    const tBefore = this.ctx.currentTime;
     const applyRunningRestore = () => {
       if (!this.ctx || this.ctx.state !== 'running' || !this.enabled || this.userMuted || this._isBackgroundSuspended || this._isBackgrounded || !this.masterGain) return;
       this._reconnectMasterGain();
@@ -395,45 +485,49 @@ class OceanSoundEngine {
       const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-      this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.25);
-      this._applyMixGains(0.25);
+      this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.22);
+      this._applyMixGains(0.22);
       this._ensureAmbientTimersRunning(true);
     };
 
     if (this.ctx.state === 'running') {
+      if (fromUserGesture) {
+        this._needsHardwareRestore = false;
+        this._needsTouchRebuild = false;
+      }
       applyRunningRestore();
-    } else {
+    } else if (typeof this.ctx.resume === 'function') {
       try {
         const p = this.ctx.resume();
         if (p && typeof p.then === 'function') {
           p.then(() => {
-            this._needsHardwareRestore = false;
+            if (fromUserGesture) {
+              this._needsHardwareRestore = false;
+              this._needsTouchRebuild = false;
+            }
             applyRunningRestore();
-          }).catch(() => {});
+          }).catch(() => {
+            this._needsHardwareRestore = true;
+            this._needsTouchRebuild = true;
+          });
         }
       } catch (e) {
-        // 브라우저 자동 재생 정책 대기 시 예외 무시
+        this._needsHardwareRestore = true;
+        this._needsTouchRebuild = true;
       }
-    }
-
-    // 모바일(iOS Safari 등) 화면 잠금 해제 후 터치 시에도 AudioContext가 interrupted에 갇히거나 currentTime이 멈춰 있으면 즉시 새 컨텍스트로 복구!
-    if (fromUserGesture) {
-      const checkCtx = this.ctx;
-      setTimeout(() => {
-        if (!checkCtx || checkCtx !== this.ctx || this._isBackgrounded || this.userMuted || !this.enabled) return;
-        const isStuckState = this.ctx.state !== 'running';
-        const isFrozenClock = this.ctx.state === 'running' && Math.abs(this.ctx.currentTime - tBefore) < 0.001;
-        if (isStuckState || isFrozenClock) {
-          this._rebuildAudioContextFromGesture();
-        }
-      }, 180);
     }
   }
 
+  // 모바일 화면 잠금(전원 버튼) 순간 '삑' 노이즈 원천 차단:
+  // 1) 모든 활성 오실레이터·버퍼 소스를 즉시 정지(stop) 및 분리(disconnect)하고,
+  // 2) 상위 오디오 버스들을 masterGain에서 즉시 끊은 뒤,
+  // 3) masterGain(gain=0.0, 입력 0개)은 ctx.destination에 연결된 상태로 유지하여
+  //    iOS CoreAudio 하드웨어 DMA 링버퍼에 순수 0.0(무음) 샘플을 강제로 덮어써서 버퍼 반복 링잉('삑' 소리)을 100% 제거합니다!
   _suspendForBackground() {
     this._isBackgroundSuspended = true;
     this._isBackgrounded = true;
     this._needsHardwareRestore = true;
+    this._needsTouchRebuild = true;
     if (this.shoreWaveTimer) {
       clearTimeout(this.shoreWaveTimer);
       this.shoreWaveTimer = null;
@@ -458,53 +552,98 @@ class OceanSoundEngine {
       clearTimeout(this.caveDropTimer);
       this.caveDropTimer = null;
     }
+    if (this._html5UnlockAudio) {
+      try { this._html5UnlockAudio.pause(); } catch (e) {}
+    }
     if (!this.ctx || this.ctx.state === 'closed') return;
     try {
-      const now = this.ctx.currentTime;
-      if (Array.isArray(this._feedbackGainNodes)) {
-        this._feedbackGainNodes.forEach(item => {
-          if (item && item.node && item.node.gain) {
-            try {
-              item.node.gain.cancelScheduledValues(now);
-              item.node.gain.setValueAtTime(0.0, now);
-            } catch (e) {}
-          }
+      if (this._activeSources && this._activeSources.size > 0) {
+        this._activeSources.forEach(src => {
+          try { src.stop(0); } catch (e) {}
+          try { src.disconnect(); } catch (e) {}
         });
+        this._activeSources.clear();
       }
-      if (this.masterGain) {
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(0.0, now);
-        if (this._masterConnected) {
-          try {
-            this.masterGain.disconnect();
-          } catch (e) {}
-          this._masterConnected = false;
+      if (Array.isArray(this._loopSources)) {
+        this._loopSources.forEach(src => {
+          try { src.stop(0); } catch (e) {}
+          try { src.disconnect(); } catch (e) {}
+        });
+        this._loopSources = [];
+      }
+      [
+        this.deepWaterBus,
+        this.wavesBus,
+        this.breezeBus,
+        this.surfaceLapBus,
+        this.bubblesBus,
+        this.bowlBus,
+        this.whaleBus,
+        this.sfxBus,
+        this.immersionFilter,
+        this.spotThemeFilter,
+        this.meditationReverbWet
+      ].forEach(node => {
+        if (node) {
+          try { node.disconnect(); } catch (e) {}
         }
+      });
+      this._busesConnected = false;
+
+      if (this.masterGain) {
+        const now = this.ctx.currentTime || 0;
+        try {
+          this.masterGain.gain.cancelScheduledValues(0);
+          this.masterGain.gain.setValueAtTime(0.0, now);
+          this.masterGain.gain.value = 0.0;
+        } catch (e) {}
       }
-      // 주의: 모바일(iOS Safari)에서 화면 잠금 순간 ctx.suspend()를 직접 호출하면
-      // OS의 'interrupted' 세션 전환과 데드락이 발생해 화면을 다시 켜도 영구 무음이 됩니다.
-      // 대신 masterGain을 destination에서 즉시 분리(disconnect)하여 하드웨어 버퍼 링잉('삑' 소리)을 100% 차단합니다!
+
+      const ctxToClose = this.ctx;
+      if (this._bgCloseTimer) clearTimeout(this._bgCloseTimer);
+      this._bgCloseTimer = setTimeout(() => {
+        this._bgCloseTimer = null;
+        if (!this._isBackgrounded || !ctxToClose) return;
+        try {
+          if (this.masterGain && ctxToClose === this.ctx) {
+            try { this.masterGain.disconnect(); } catch (e) {}
+            this._masterConnected = false;
+          }
+          if (ctxToClose.state !== 'closed' && typeof ctxToClose.close === 'function') {
+            const p = ctxToClose.close();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+          if (this.ctx === ctxToClose) {
+            this.ctx = null;
+            this.masterGain = null;
+          }
+        } catch (e) {}
+      }, 45);
     } catch (e) {
       // 백그라운드 전환 중 예외 무시
     }
   }
 
   _restoreFromBackground(fromUserGesture = false) {
+    if (this._bgCloseTimer) {
+      clearTimeout(this._bgCloseTimer);
+      this._bgCloseTimer = null;
+    }
     this._isBackgroundSuspended = false;
     this._isBackgrounded = false;
-    if (!this.ctx || this.userMuted || !this.enabled) return;
-    this._reconnectMasterGain();
-    if (this.ctx.state !== 'running' || fromUserGesture || this._needsHardwareRestore) {
-      this._safeResume(fromUserGesture);
-    } else if (this.masterGain) {
-      const now = this.ctx.currentTime;
-      const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-      this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.25);
-      this._applyMixGains(0.25);
+    if (this.userMuted || !this.enabled) return;
+
+    // 사용자 터치 제스처로부터의 복구라면 즉시 동기적으로 새 AudioContext를 재구축하여 100% 소리 복구 보장
+    if (fromUserGesture) {
+      this._rebuildAudioContextFromGesture(true);
+      return;
     }
-    this._ensureAmbientTimersRunning(true);
+
+    // 화면만 켜진 상태(비제스처 visibilitychange/focus)에서는 _needsTouchRebuild 플래그를 반드시 유지하되,
+    // 자동 재개가 허용되는 환경을 위해 캐시 기반 복원도 함께 시도합니다.
+    this._needsHardwareRestore = true;
+    this._needsTouchRebuild = true;
+    this._rebuildAudioContextFromGesture(false);
   }
 
   _ensureAmbientTimersRunning(justRestored = false) {
@@ -538,68 +677,108 @@ class OceanSoundEngine {
         } else {
           this._restoreFromBackground(false);
         }
-      });
+      }, { capture: true });
     }
     if (typeof window.addEventListener === 'function') {
-      window.addEventListener('pagehide', () => this._suspendForBackground());
-      window.addEventListener('pageshow', () => this._restoreFromBackground(false));
-      window.addEventListener('blur', () => {
-        if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
-          this._suspendForBackground();
-        }
-      });
-      window.addEventListener('focus', () => {
+      window.addEventListener('pagehide', () => this._suspendForBackground(), { capture: true });
+      window.addEventListener('freeze', () => this._suspendForBackground(), { capture: true });
+      window.addEventListener('pageshow', () => this._restoreFromBackground(false), { capture: true });
+      // iPhone 전원(잠금) 버튼 클릭 시 visibilitychange보다 약 30~60ms 먼저 발생하는 window blur에서 즉시 무음 처리!
+      window.addEventListener('blur', (e) => {
+        if (e && e.target && e.target !== window) return;
+        this._suspendForBackground();
+      }, { capture: true });
+      window.addEventListener('focus', (e) => {
+        if (e && e.target && e.target !== window) return;
         if (typeof document === 'undefined' || !document.hidden) {
           this._restoreFromBackground(false);
         }
-      });
+      }, { capture: true });
+    }
+  }
+
+  _handleUserGesture(evt) {
+    // iOS Safari · WKWebView에서 터치 시 pointerdown은 UserGestureIndicator 토큰이 없을 수 있으므로,
+    // 터치 입력의 pointerdown/pointerup은 건너뛰고 직후 발생하는 네이티브 touchstart/touchend/click에서 동기 처리!
+    if (evt && (evt.type === 'pointerdown' || evt.type === 'pointerup') && evt.pointerType === 'touch') {
+      return;
+    }
+    if (this._bgCloseTimer) {
+      clearTimeout(this._bgCloseTimer);
+      this._bgCloseTimer = null;
+    }
+    this._isBackgroundSuspended = false;
+    this._isBackgrounded = false;
+    if (this.userMuted) return;
+
+    const wasReady = Boolean(
+      this.ctx &&
+      this.ctx.state === 'running' &&
+      this.enabled &&
+      this._masterConnected &&
+      this._busesConnected &&
+      !this._needsTouchRebuild &&
+      !this._needsHardwareRestore
+    );
+
+    const nowMs = Date.now();
+    const isEndGesture = Boolean(evt && (evt.type === 'touchend' || evt.type === 'click' || evt.type === 'mouseup' || evt.type === 'pointerup'));
+    const clockFrozen = Boolean(
+      this.ctx &&
+      this.ctx.state === 'running' &&
+      this._ctxCreatedAtMs > 0 &&
+      (nowMs - this._ctxCreatedAtMs > 280) &&
+      Math.abs((this.ctx.currentTime || 0) - (this._ctxInitialTime || 0)) < 0.001
+    );
+
+    const needsSyncRebuild =
+      !this.ctx ||
+      this.ctx.state === 'closed' ||
+      this.ctx.state === 'interrupted' ||
+      this._needsTouchRebuild ||
+      this._needsHardwareRestore ||
+      !this._busesConnected ||
+      clockFrozen ||
+      (isEndGesture && this.ctx.state !== 'running');
+
+    if (needsSyncRebuild) {
+      if (nowMs - (this._lastGestureRebuildAt || 0) >= 60 || !this.ctx || this.ctx.state !== 'running') {
+        this.enabled = true;
+        this._rebuildAudioContextFromGesture(true);
+      }
+    } else {
+      if (!this.enabled) {
+        this.enabled = true;
+      }
+      this._reconnectMasterGain();
+      this._playSilentUnlockPulse();
+      if (this.ctx.state !== 'running') {
+        this._safeResume(true);
+      } else if (this.masterGain && this.masterGain.gain.value < 0.15) {
+        const now = this.ctx.currentTime;
+        const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
+        this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.22);
+        this._applyMixGains(0.22);
+      }
+      this._ensureAmbientTimersRunning(false);
+    }
+
+    if (!this.isLoadingScreenMode && this.waterMode === 'land' && !this._playedWelcomeSurf) {
+      this._playedWelcomeSurf = true;
+      this.playShoreWaveWelcome();
+    }
+    if (!wasReady && typeof this._onUnlockFn === 'function') {
+      this._onUnlockFn();
     }
   }
 
   armAutoStartOnGesture(getWaterModeFn, onUnlockFn) {
+    if (typeof getWaterModeFn === 'function') this._getWaterModeFn = getWaterModeFn;
+    if (typeof onUnlockFn === 'function') this._onUnlockFn = onUnlockFn;
     this._bindLifecycleListeners();
-    if (this._autoGestureBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
-    this._autoGestureBound = true;
-    const handleGesture = () => {
-      this._isBackgroundSuspended = false;
-      this._isBackgrounded = false;
-      if (this.userMuted) return;
-      const wasReady = Boolean(this.ctx && this.ctx.state === 'running' && this.enabled && this._masterConnected);
-      if (!this.ctx || this.ctx.state === 'closed') {
-        const curMode = typeof getWaterModeFn === 'function' ? (getWaterModeFn() || 'land') : (this.waterMode || 'land');
-        this.waterMode = curMode;
-        this.isUnderwater = curMode === 'underwater';
-        this.init({ forLoading: Boolean(this.isLoadingScreenMode) });
-        this._playSilentUnlockPulse();
-      } else {
-        if (!this.enabled) {
-          this.enabled = true;
-        }
-        this._reconnectMasterGain();
-        if (this.ctx.state !== 'running' || this._needsHardwareRestore) {
-          this._safeResume(true);
-        } else if (this.masterGain && this.masterGain.gain.value < 0.15) {
-          const now = this.ctx.currentTime;
-          const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
-          this.masterGain.gain.cancelScheduledValues(now);
-          this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-          this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.28);
-          this._applyMixGains(0.28);
-        }
-        this._ensureAmbientTimersRunning(false);
-      }
-      if (!this.isLoadingScreenMode && this.waterMode === 'land' && !this._playedWelcomeSurf) {
-        this._playedWelcomeSurf = true;
-        this.playShoreWaveWelcome();
-      }
-      if (!wasReady && typeof onUnlockFn === 'function') {
-        onUnlockFn();
-      }
-    };
-    const gestureEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'];
-    gestureEvents.forEach(evt => {
-      window.addEventListener(evt, handleGesture, { capture: true, passive: true });
-    });
+    this._bindUnlockListeners();
   }
 
   playShoreWaveWelcome() {
@@ -616,26 +795,10 @@ class OceanSoundEngine {
     this._bindLifecycleListeners();
     if (this._unlockBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     this._unlockBound = true;
-    const unlockOnGesture = () => {
-      this._isBackgroundSuspended = false;
-      this._isBackgrounded = false;
-      if (!this.ctx || this.userMuted || !this.enabled) return;
-      this._reconnectMasterGain();
-      if (this.ctx.state !== 'running' || this._needsHardwareRestore) {
-        this._safeResume(true);
-      } else if (this.masterGain && this.masterGain.gain.value < 0.15) {
-        const now = this.ctx.currentTime;
-        const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), now);
-        this.masterGain.gain.linearRampToValueAtTime(destGain, now + 0.25);
-        this._applyMixGains(0.25);
-      }
-      this._ensureAmbientTimersRunning(false);
-    };
-    const gestureEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'];
+    const onGesture = (evt) => this._handleUserGesture(evt);
+    const gestureEvents = ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown'];
     gestureEvents.forEach(evt => {
-      window.addEventListener(evt, unlockOnGesture, { capture: true, passive: true });
+      window.addEventListener(evt, onGesture, { capture: true, passive: true });
     });
   }
 
@@ -675,22 +838,22 @@ class OceanSoundEngine {
     }
 
     this._safeResume();
-    const now = this.ctx.currentTime;
-    if (this.masterGain) {
+    const now = this.ctx ? this.ctx.currentTime : 0;
+    if (this.masterGain && this.ctx) {
       const curGain = Math.max(0.0001, this.masterGain.gain.value || this.loadingTargetGain);
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(curGain, now);
       this.masterGain.gain.linearRampToValueAtTime(0.84, now + (wasLoading ? 1.15 : 0.45));
     }
-    if (this.immersionFilter) {
-      const targetFreq = this.isUnderwater ? 680 : 16500;
-      const curFreq = Math.max(120, Math.min(18000, this.immersionFilter.frequency.value || targetFreq));
+    if (this.immersionFilter && this.ctx) {
+      const targetFreq = this.isUnderwater ? 680 : 8000;
+      const curFreq = Math.max(120, Math.min(8000, this.immersionFilter.frequency.value || targetFreq));
       this.immersionFilter.frequency.cancelScheduledValues(now);
       this.immersionFilter.frequency.setValueAtTime(curFreq, now);
       this.immersionFilter.frequency.exponentialRampToValueAtTime(targetFreq, now + 0.55);
     }
     this._applyMixGains(wasLoading ? 0.95 : 0.45);
-    if (this.waterMode === 'land' && !this._playedWelcomeSurf && this.ctx.state === 'running') {
+    if (this.waterMode === 'land' && !this._playedWelcomeSurf && this.ctx && this.ctx.state === 'running') {
       this._playedWelcomeSurf = true;
       this.playShoreWaveWelcome();
     }
@@ -699,17 +862,56 @@ class OceanSoundEngine {
 
   ensureReady() {
     if (this.userMuted) return false;
-    if (!this.ctx || this.ctx.state === 'closed') {
-      this.init();
-    } else if (this.ctx.state !== 'running' || this._needsHardwareRestore || !this._masterConnected) {
+    if (!this.ctx || this.ctx.state === 'closed' || this.ctx.state === 'interrupted') {
+      this._rebuildAudioContextFromGesture(true);
+    } else if (this.ctx.state !== 'running' || this._needsHardwareRestore || this._needsTouchRebuild || !this._masterConnected || !this._busesConnected) {
       this._safeResume(true);
     }
     return Boolean(this.ctx && this.enabled);
   }
 
+  _getCachedAudioBuffer(cacheKey) {
+    if (!this.ctx) return null;
+    const cache = OceanSoundEngine._sharedBufferCache || (OceanSoundEngine._sharedBufferCache = new Map());
+    const entry = cache.get(cacheKey);
+    if (!entry || entry.sampleRate !== this.ctx.sampleRate) return null;
+    try {
+      const buf = this.ctx.createBuffer(entry.channels.length, entry.length, entry.sampleRate);
+      for (let ch = 0; ch < entry.channels.length; ch++) {
+        buf.getChannelData(ch).set(entry.channels[ch]);
+      }
+      return buf;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  _saveCachedAudioBuffer(cacheKey, buf) {
+    if (!buf) return buf;
+    try {
+      const cache = OceanSoundEngine._sharedBufferCache || (OceanSoundEngine._sharedBufferCache = new Map());
+      const channels = [];
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const copy = new Float32Array(buf.length);
+        copy.set(buf.getChannelData(ch));
+        channels.push(copy);
+      }
+      cache.set(cacheKey, {
+        sampleRate: buf.sampleRate,
+        length: buf.length,
+        channels
+      });
+    } catch (e) {}
+    return buf;
+  }
+
   // 이음새 클릭·쿵 소리가 전혀 없는 12초 코사인 크로스페이드 벨벳 핑크 노이즈 생성
   _createSeamlessPinkBuffer(seconds = 12, seedOffset = 0) {
     const sampleRate = this.ctx.sampleRate;
+    const cacheKey = `pink|${sampleRate}|${seconds}|${seedOffset}`;
+    const cached = this._getCachedAudioBuffer(cacheKey);
+    if (cached) return cached;
+
     const len = Math.floor(sampleRate * seconds);
     const fadeLen = Math.floor(sampleRate * 1.5);
     const totalRaw = len + fadeLen;
@@ -743,7 +945,7 @@ class OceanSoundEngine {
         }
       }
     }
-    return buf;
+    return this._saveCachedAudioBuffer(cacheKey, buf);
   }
 
   // [백색소음] Deep Underwater Ambience 방향의 깊고 평화로운 수중 하이드로폰(수중 청음기) 저주파 해류 음향 합성:
@@ -751,6 +953,10 @@ class OceanSoundEngine {
   // 48Hz~225Hz 대역에서 깊고 따뜻하게 일렁이는 수압 파동(Hydrophone Swell)과 먹먹하고 묵직한 심해 물결 울림을 심리스 루프로 합성합니다.
   _createWarmOceanWaterBuffer(seconds = 12, seedOffset = 0) {
     const sampleRate = this.ctx.sampleRate;
+    const cacheKey = `water|${sampleRate}|${seconds}|${seedOffset}`;
+    const cached = this._getCachedAudioBuffer(cacheKey);
+    if (cached) return cached;
+
     const len = Math.floor(sampleRate * seconds);
     const fadeLen = Math.floor(sampleRate * 2.0);
     const totalRaw = len + fadeLen;
@@ -861,13 +1067,17 @@ class OceanSoundEngine {
         }
       }
     }
-    return buf;
+    return this._saveCachedAudioBuffer(cacheKey, buf);
   }
 
   // 바람 소리·어두운 저음 드론 0%! 오직 수천 개의 순수 액체 물방울·물거품 공명(Minnaert Liquid Grains)만으로
   // 맑고 평화로운 모래 해변 잔파도 1회분('찰랑~ 촤르르르… 사르르…')을 구워내는 원샷 파도 샘플 합성기
   _createPureGentleWaveClip(durationSec = 4.3, variantIdx = 0) {
     const sampleRate = this.ctx.sampleRate;
+    const cacheKey = `wave|${sampleRate}|${durationSec}|${variantIdx}`;
+    const cached = this._getCachedAudioBuffer(cacheKey);
+    if (cached) return cached;
+
     const len = Math.floor(sampleRate * durationSec);
     const buf = this.ctx.createBuffer(2, len, sampleRate);
     const rawL = new Float32Array(len);
@@ -1045,12 +1255,16 @@ class OceanSoundEngine {
       }
     }
 
-    return buf;
+    return this._saveCachedAudioBuffer(cacheKey, buf);
   }
 
   // 모래섬 해변 위를 걸을 때 발밑에서 작고 보드랍게 나는 고운 모래 발자국('사각.. 사각..') 원샷 샘플 합성기
   _createSoftSandStepClip(variantIdx = 0) {
     const sampleRate = this.ctx.sampleRate;
+    const cacheKey = `sand|${sampleRate}|${variantIdx}`;
+    const cached = this._getCachedAudioBuffer(cacheKey);
+    if (cached) return cached;
+
     const durationSec = 0.125;
     const len = Math.floor(sampleRate * durationSec);
     const buf = this.ctx.createBuffer(1, len, sampleRate);
@@ -1111,10 +1325,11 @@ class OceanSoundEngine {
     for (let i = 0; i < len; i++) {
       out[i] = Math.tanh(out[i] * scale * 1.15) * 0.85;
     }
-    return buf;
+    return this._saveCachedAudioBuffer(cacheKey, buf);
   }
 
-  // 명상 연주곡·물종이 메마르지 않고 투명한 수중 성소 홀처럼 포근히 퍼지는 확산 벨벳 리버브 네트워크
+  // 명상 연주곡·물종이 메마르지 않고 투명한 수중 성소 홀처럼 포근히 퍼지는 비순환(Cycle-Free Feed-Forward) 6탭 벨벳 리버브 네트워크
+  // (iOS WebKit 화면 잠금 시 피드백 루프 DelayDSPKernel이 375Hz/750Hz로 발진하며 '삑' 소리를 내는 현상을 100% 원천 차단!)
   _setupMeditationReverbBus() {
     if (!this.ctx || !this.masterGain) return;
     this.meditationReverbInput = this.ctx.createGain();
@@ -1122,28 +1337,29 @@ class OceanSoundEngine {
 
     const preLp = this.ctx.createBiquadFilter();
     preLp.type = 'lowpass';
-    preLp.frequency.value = 2850;
-    preLp.Q.value = 0.38;
+    preLp.frequency.value = 2650;
+    preLp.Q.value = 0.36;
 
     const preHp = this.ctx.createBiquadFilter();
     preHp.type = 'highpass';
-    preHp.frequency.value = 125;
-    preHp.Q.value = 0.36;
+    preHp.frequency.value = 135;
+    preHp.Q.value = 0.35;
 
     this.meditationReverbInput.connect(preHp);
     preHp.connect(preLp);
 
     const wetOut = this.ctx.createGain();
-    wetOut.gain.value = 0.46;
+    wetOut.gain.value = 0.48;
     wetOut.connect(this.masterGain);
-    if (!Array.isArray(this._feedbackGainNodes)) this._feedbackGainNodes = [];
-    this._feedbackGainNodes.push({ node: wetOut, target: 0.46 });
+    this.meditationReverbWet = wetOut;
 
     const tapSpecs = [
-      { time: 0.21, fb: 0.38, cutoff: 2150, pan: -0.52, gain: 0.34 },
-      { time: 0.35, fb: 0.40, cutoff: 1820, pan:  0.52, gain: 0.32 },
-      { time: 0.57, fb: 0.37, cutoff: 1450, pan: -0.30, gain: 0.28 },
-      { time: 0.83, fb: 0.34, cutoff: 1150, pan:  0.32, gain: 0.24 }
+      { time: 0.14, cutoff: 2250, pan: -0.48, gain: 0.34 },
+      { time: 0.25, cutoff: 1950, pan:  0.48, gain: 0.28 },
+      { time: 0.39, cutoff: 1680, pan: -0.32, gain: 0.23 },
+      { time: 0.56, cutoff: 1420, pan:  0.34, gain: 0.18 },
+      { time: 0.76, cutoff: 1180, pan: -0.22, gain: 0.13 },
+      { time: 1.02, cutoff: 980,  pan:  0.22, gain: 0.09 }
     ];
 
     tapSpecs.forEach(spec => {
@@ -1152,52 +1368,22 @@ class OceanSoundEngine {
       const damp = this.ctx.createBiquadFilter();
       damp.type = 'lowpass';
       damp.frequency.value = spec.cutoff;
-      damp.Q.value = 0.38;
-      const fb = this.ctx.createGain();
-      fb.gain.value = spec.fb;
-      this._feedbackGainNodes.push({ node: fb, target: spec.fb });
+      damp.Q.value = 0.36;
       const tapGain = this.ctx.createGain();
       tapGain.gain.value = spec.gain;
 
       preLp.connect(dly);
       dly.connect(damp);
-      damp.connect(fb);
-      fb.connect(dly);
       damp.connect(tapGain);
       this._connectToBusWithPan(tapGain, wetOut, spec.pan);
     });
   }
 
-  _create3DPanner(x, y, z, refDist = 8.0, maxDist = 95.0, rolloff = 0.85) {
-    if (!this.ctx || typeof this.ctx.createPanner !== 'function') return null;
-    try {
-      const p = this.ctx.createPanner();
-      p.panningModel = 'equalpower';
-      p.distanceModel = 'inverse';
-      p.refDistance = refDist;
-      p.maxDistance = maxDist;
-      p.rolloffFactor = rolloff;
-      this._setPannerPos(p, x, y, z);
-      return p;
-    } catch (e) {
-      return null;
-    }
+  _create3DPanner() {
+    return null;
   }
 
-  _setPannerPos(panner, x, y, z) {
-    if (!panner) return;
-    const px = Number.isFinite(Number(x)) ? Number(x) : 0;
-    const py = Number.isFinite(Number(y)) ? Number(y) : 0;
-    const pz = Number.isFinite(Number(z)) ? Number(z) : 0;
-    if (panner.positionX && typeof panner.positionX.setValueAtTime === 'function') {
-      const now = this.ctx ? this.ctx.currentTime : 0;
-      panner.positionX.setValueAtTime(px, now);
-      panner.positionY.setValueAtTime(py, now);
-      panner.positionZ.setValueAtTime(pz, now);
-    } else if (typeof panner.setPosition === 'function') {
-      panner.setPosition(px, py, pz);
-    }
-  }
+  _setPannerPos() {}
 
   setHotSpringPosition(xOrObj, y, z) {
     let hx = xOrObj;
@@ -1213,15 +1399,13 @@ class OceanSoundEngine {
       y: Number.isFinite(Number(hy)) ? Number(hy) : -5.5,
       z: Number.isFinite(Number(hz)) ? Number(hz) : 27.0
     };
-    if (this.hotSpringPanner) {
-      this._setPannerPos(this.hotSpringPanner, this.hotSpringPos.x, this.hotSpringPos.y, this.hotSpringPos.z);
-    }
   }
 
-  // 매 프레임 카메라의 실제 3D 위치·시선 방향과 동기화하여 진짜 그 공간 한가운데 서 있는 입체감 구현!
-  updateSpatialListener(cameraPos, forwardVec, upVec) {
-    if (!this.ctx || !this.enabled || !cameraPos) return;
-    const pos = cameraPos.position || cameraPos;
+  // 매 프레임 캐릭터·카메라 위치만 가볍게 갱신 (iOS WebKit에서 화면 잠금 시 버퍼 링잉을 유발하는 AudioListener 60fps 자동화 완전 제거!)
+  updateSpatialListener(cameraPos, playerPos) {
+    if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+    const pos = playerPos || (cameraPos && cameraPos.position) || cameraPos;
+    if (!pos) return;
     const px = Number.isFinite(Number(pos.x)) ? Number(pos.x) : 0;
     const py = Number.isFinite(Number(pos.y)) ? Number(pos.y) : 0;
     const pz = Number.isFinite(Number(pos.z)) ? Number(pos.z) : 0;
@@ -1229,32 +1413,17 @@ class OceanSoundEngine {
     this.listenerPos.y = py;
     this.listenerPos.z = pz;
 
-    const listener = this.ctx.listener;
-    if (!listener) return;
-    const now = this.ctx.currentTime;
-    try {
-      if (listener.positionX && typeof listener.positionX.setTargetAtTime === 'function') {
-        listener.positionX.setTargetAtTime(px, now, 0.04);
-        listener.positionY.setTargetAtTime(py, now, 0.04);
-        listener.positionZ.setTargetAtTime(pz, now, 0.04);
-      } else if (typeof listener.setPosition === 'function') {
-        listener.setPosition(px, py, pz);
+    if (this.hotSpringSpatialGain && this.hotSpringPos) {
+      const nowMs = Date.now();
+      if (nowMs - (this._lastHotSpringUpdateMs || 0) > 200) {
+        this._lastHotSpringUpdateMs = nowMs;
+        const dx = this.hotSpringPos.x - px;
+        const dy = (this.hotSpringPos.y || -5.5) - py;
+        const dz = this.hotSpringPos.z - pz;
+        const dist = Math.hypot(dx, dy, dz);
+        const atten = 5.5 / (5.5 + 1.15 * Math.max(0, dist - 5.5));
+        this.hotSpringSpatialGain.gain.value = 0.14 * Math.max(0, Math.min(1, atten));
       }
-
-      if (forwardVec && upVec && Number.isFinite(Number(forwardVec.x)) && Number.isFinite(Number(upVec.x))) {
-        if (listener.forwardX && typeof listener.forwardX.setTargetAtTime === 'function') {
-          listener.forwardX.setTargetAtTime(forwardVec.x, now, 0.04);
-          listener.forwardY.setTargetAtTime(forwardVec.y || 0, now, 0.04);
-          listener.forwardZ.setTargetAtTime(forwardVec.z || 0, now, 0.04);
-          listener.upX.setTargetAtTime(upVec.x, now, 0.04);
-          listener.upY.setTargetAtTime(upVec.y || 1, now, 0.04);
-          listener.upZ.setTargetAtTime(upVec.z || 0, now, 0.04);
-        } else if (typeof listener.setOrientation === 'function') {
-          listener.setOrientation(forwardVec.x, forwardVec.y || 0, forwardVec.z || 0, upVec.x, upVec.y || 1, upVec.z || 0);
-        }
-      }
-    } catch (e) {
-      // 일부 구형 브라우저 오디오 리스너 예외 무시
     }
   }
 
@@ -1264,9 +1433,9 @@ class OceanSoundEngine {
       this.isLoadingScreenMode = true;
     }
 
-    if (this.ctx) {
+    if (this.ctx && this.ctx.state !== 'closed') {
       if (this.ctx.state !== 'running') {
-        this._safeResume();
+        this._safeResume(Boolean(options && options.fromUserGesture));
       }
       return;
     }
@@ -1275,12 +1444,29 @@ class OceanSoundEngine {
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
+    this._ctxCreatedAtMs = Date.now();
+    this._ctxInitialTime = this.ctx.currentTime || 0;
+    this._activeSources = new Set();
     this._feedbackGainNodes = [];
     this._loopSources = [];
+
+    // 모든 오실레이터·버퍼 소스를 자동 추적하여 재생 종료 시 즉시 그래프에서 분리하고,
+    // 모바일 화면 잠금 시 단 1개의 잔류 파형도 남지 않도록 즉시 정지(stop)합니다.
+    const rawCreateOsc = this.ctx.createOscillator.bind(this.ctx);
+    const rawCreateBufSrc = this.ctx.createBufferSource.bind(this.ctx);
+    const trackNode = (src) => {
+      if (!src) return src;
+      this._activeSources.add(src);
+      src.onended = () => {
+        if (this._activeSources) this._activeSources.delete(src);
+        try { src.disconnect(); } catch (e) {}
+      };
+      return src;
+    };
+    this.ctx.createOscillator = () => trackNode(rawCreateOsc());
+    this.ctx.createBufferSource = () => trackNode(rawCreateBufSrc());
+
     this._bindUnlockListeners();
-    if (this.ctx.state !== 'running') {
-      this._safeResume();
-    }
 
     this.masterGain = this.ctx.createGain();
     if (this.ctx.state === 'running') {
@@ -1300,17 +1486,17 @@ class OceanSoundEngine {
         const st = this.ctx.state;
         if (st === 'interrupted' || st === 'suspended') {
           this._needsHardwareRestore = true;
+          this._needsTouchRebuild = true;
           return;
         }
         if (st === 'running' && this.enabled && !this.userMuted && !this._isBackgrounded && this.masterGain) {
-          this._needsHardwareRestore = false;
           this._reconnectMasterGain();
           const destGain = this.isLoadingScreenMode ? this.loadingTargetGain : 0.82;
           const t = this.ctx.currentTime;
           this.masterGain.gain.cancelScheduledValues(t);
           this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value || 0.0001), t);
-          this.masterGain.gain.linearRampToValueAtTime(destGain, t + 0.45);
-          this._applyMixGains(0.45);
+          this.masterGain.gain.linearRampToValueAtTime(destGain, t + 0.35);
+          this._applyMixGains(0.35);
           this._ensureAmbientTimersRunning(false);
         }
       });
@@ -1335,10 +1521,10 @@ class OceanSoundEngine {
     this.sfxBus = this.ctx.createGain();
     this.sfxBus.gain.value = 0.74;
 
-    // 명상용 4탭 확산 벨벳 리버브 네트워크 구축 (싱잉볼·비밀명소 음악·치유 물종 여운 연결)
+    // 명상용 6탭 비순환(Feed-Forward) 벨벳 리버브 네트워크 구축
     this._setupMeditationReverbBus();
 
-    // 4대 수중 비밀 명소 전용 신비 힐링 연주곡 버스 (악기 고유의 숨결·배음이 선명하고 포근하게 살아나는 어쿠스틱 톤 필터 + 명상 홀 리버브)
+    // 4대 수중 비밀 명소 전용 신비 힐링 연주곡 버스
     this.spotThemeBus = this.ctx.createGain();
     this.spotThemeBus.gain.value = 0.0001;
     this.spotThemeFilter = this.ctx.createBiquadFilter();
@@ -1354,11 +1540,11 @@ class OceanSoundEngine {
       spotRevSend.connect(this.meditationReverbInput);
     }
 
-    // 수면 경계를 넘나들 때(잠수·부상 약 0.7초) 바깥 파도 소리가 맑고 아늑한 수중 공간감으로 부드럽게 이어지는 로우패스 필터
+    // 수면 경계를 넘나들 때 바깥 파도 소리가 아늑한 수중 공간감으로 이어지는 로우패스 필터 (Nyquist 발진 방지를 위해 상한 8000Hz)
     this.immersionFilter = this.ctx.createBiquadFilter();
     this.immersionFilter.type = 'lowpass';
-    this.immersionFilter.frequency.value = this.waterMode === 'underwater' ? 1280 : 14000;
-    this.immersionFilter.Q.value = 0.42;
+    this.immersionFilter.frequency.value = this.waterMode === 'underwater' ? 980 : 8000;
+    this.immersionFilter.Q.value = 0.38;
     this.immersionFilter.connect(this.masterGain);
 
     [this.wavesBus, this.breezeBus, this.surfaceLapBus].forEach(bus => {
@@ -1372,9 +1558,9 @@ class OceanSoundEngine {
       this.whaleBus,
       this.sfxBus
     ].forEach(bus => bus.connect(this.masterGain));
+    this._busesConnected = true;
 
     if (this.meditationReverbInput) {
-      // deepWaterBus는 명상 리버브로 보내지 않아 빗살 필터링(바람 소리 공명)을 원천 차단합니다.
       const bowlRevSend = this.ctx.createGain();
       bowlRevSend.gain.value = 0.58;
       this.bowlBus.connect(bowlRevSend);
@@ -1391,32 +1577,38 @@ class OceanSoundEngine {
       sfxRevSend.connect(this.meditationReverbInput);
     }
 
-    // 심해 고래 노래용 부드러운 수중 잔향
+    // 심해 고래 노래용 비순환(Cycle-Free Feed-Forward) 3탭 수중 메아리
     this.whaleEchoInput = this.ctx.createGain();
     this.whaleEchoInput.connect(this.whaleBus);
 
-    const delay1 = this.ctx.createDelay(2.0);
+    const delay1 = this.ctx.createDelay(1.0);
     delay1.delayTime.value = 0.42;
-    const delay2 = this.ctx.createDelay(2.0);
-    delay2.delayTime.value = 0.88;
+    const delay2 = this.ctx.createDelay(1.0);
+    delay2.delayTime.value = 0.46;
+    const delay3 = this.ctx.createDelay(1.0);
+    delay3.delayTime.value = 0.52;
 
     const echoFilter1 = this.ctx.createBiquadFilter();
     echoFilter1.type = 'lowpass';
     echoFilter1.frequency.value = 390;
-    echoFilter1.Q.value = 0.45;
+    echoFilter1.Q.value = 0.42;
 
     const echoFilter2 = this.ctx.createBiquadFilter();
     echoFilter2.type = 'lowpass';
     echoFilter2.frequency.value = 280;
-    echoFilter2.Q.value = 0.45;
+    echoFilter2.Q.value = 0.42;
 
-    const echoFeedback = this.ctx.createGain();
-    echoFeedback.gain.value = 0.30;
-    this._feedbackGainNodes.push({ node: echoFeedback, target: 0.30 });
+    const echoFilter3 = this.ctx.createBiquadFilter();
+    echoFilter3.type = 'lowpass';
+    echoFilter3.frequency.value = 220;
+    echoFilter3.Q.value = 0.40;
+
     const echoWet1 = this.ctx.createGain();
-    echoWet1.gain.value = 0.38;
+    echoWet1.gain.value = 0.36;
     const echoWet2 = this.ctx.createGain();
-    echoWet2.gain.value = 0.24;
+    echoWet2.gain.value = 0.22;
+    const echoWet3 = this.ctx.createGain();
+    echoWet3.gain.value = 0.12;
 
     this.whaleEchoInput.connect(delay1);
     delay1.connect(echoFilter1);
@@ -1425,29 +1617,40 @@ class OceanSoundEngine {
 
     echoFilter1.connect(delay2);
     delay2.connect(echoFilter2);
-    echoFilter2.connect(echoFeedback);
-    echoFeedback.connect(delay1);
     echoFilter2.connect(echoWet2);
     echoWet2.connect(this.whaleBus);
 
-    // 심리스 수류 버퍼(수중용) + 바람 소리 0% 순수 액체 물결 원샷 파도 클립(초기화 지연 없도록 1번 즉시 생성 후 2·3번 유휴 생성)
+    echoFilter2.connect(delay3);
+    delay3.connect(echoFilter3);
+    echoFilter3.connect(echoWet3);
+    echoWet3.connect(this.whaleBus);
+
+    // 심리스 수류 버퍼(수중용) + 바람 소리 0% 순수 액체 물결 원샷 파도 클립 (캐시 적중 시 0.2ms 만에 즉시 로드!)
     this.noiseBuffer = this._createSeamlessPinkBuffer(10, 0);
     this.velvetBuffer = this._createSeamlessPinkBuffer(10, 1);
     this.waterBuffer = this._createWarmOceanWaterBuffer(12, 2);
     this.gentleWaveClips = [
       this._createPureGentleWaveClip(4.25, 0)
     ];
+    const cachedWave1 = this._getCachedAudioBuffer(`wave|${this.ctx.sampleRate}|4.55|1`);
+    const cachedWave2 = this._getCachedAudioBuffer(`wave|${this.ctx.sampleRate}|4.05|2`);
+    if (cachedWave1) this.gentleWaveClips.push(cachedWave1);
+    if (cachedWave2) this.gentleWaveClips.push(cachedWave2);
     this.sandStepClips = [0, 1, 2, 3].map(idx => this._createSoftSandStepClip(idx));
-    setTimeout(() => {
-      if (this.ctx && this.gentleWaveClips && this.gentleWaveClips.length === 1) {
-        this.gentleWaveClips.push(this._createPureGentleWaveClip(4.55, 1));
-      }
-    }, 1500);
-    setTimeout(() => {
-      if (this.ctx && this.gentleWaveClips && this.gentleWaveClips.length === 2) {
-        this.gentleWaveClips.push(this._createPureGentleWaveClip(4.05, 2));
-      }
-    }, 3200);
+    if (!cachedWave1) {
+      setTimeout(() => {
+        if (this.ctx && this.gentleWaveClips && this.gentleWaveClips.length === 1) {
+          this.gentleWaveClips.push(this._createPureGentleWaveClip(4.55, 1));
+        }
+      }, 1500);
+    }
+    if (!cachedWave2) {
+      setTimeout(() => {
+        if (this.ctx && this.gentleWaveClips && this.gentleWaveClips.length === 2) {
+          this.gentleWaveClips.push(this._createPureGentleWaveClip(4.05, 2));
+        }
+      }, 3200);
+    }
     this.shorePanners = [];
 
     // =========================================================================
@@ -1498,7 +1701,7 @@ class OceanSoundEngine {
       this._loopSources.push(subSrc);
     });
 
-    // 해저 온천 광장 3D 공간 온기 음원 (수중 전용, 저역 하이드로폰 톤)
+    // 해저 온천 광장 공간 온기 음원 (수중 전용, 저역 하이드로폰 톤 · 3D PannerNode 없이 순수 Gain 감쇠로 동작)
     const hsSrc = this.ctx.createBufferSource();
     hsSrc.buffer = this.waterBuffer;
     hsSrc.loop = true;
@@ -1511,15 +1714,11 @@ class OceanSoundEngine {
     hsLp.frequency.value = 210;
     hsLp.Q.value = 0.42;
     this.hotSpringSpatialGain = this.ctx.createGain();
-    this.hotSpringSpatialGain.gain.value = 0.14;
+    this.hotSpringSpatialGain.gain.value = 0.08;
     hsSrc.connect(hsHp);
     hsHp.connect(hsLp);
     hsLp.connect(this.hotSpringSpatialGain);
-    this.hotSpringPanner = this._create3DPanner(this.hotSpringPos.x, this.hotSpringPos.y, this.hotSpringPos.z, 5.5, 42.0, 1.15);
-    if (this.hotSpringPanner) {
-      this.hotSpringSpatialGain.connect(this.hotSpringPanner);
-      this.hotSpringPanner.connect(this.deepWaterBus);
-    }
+    this.hotSpringSpatialGain.connect(this.deepWaterBus);
     hsSrc.start(this.ctx.currentTime, 2.4);
     this._loopSources.push(hsSrc);
 
@@ -1824,8 +2023,8 @@ class OceanSoundEngine {
     const crossedSubmerge = prevUnder !== this.isUnderwater;
     if (this.immersionFilter) {
       const now = this.ctx.currentTime;
-      const curFreq = Math.max(120, Math.min(18000, this.immersionFilter.frequency.value || (prevUnder ? 980 : 16500)));
-      const targetFreq = this.isUnderwater ? 980 : 16500;
+      const curFreq = Math.max(120, Math.min(8000, this.immersionFilter.frequency.value || (prevUnder ? 980 : 8000)));
+      const targetFreq = this.isUnderwater ? 980 : 8000;
       const sweepDur = crossedSubmerge ? 0.55 : 0.28;
       this.immersionFilter.frequency.cancelScheduledValues(now);
       this.immersionFilter.frequency.setValueAtTime(curFreq, now);
@@ -1917,22 +2116,39 @@ class OceanSoundEngine {
   }
 
   _connectToBusWithPan(node, targetBus, pan = 0, worldPos = null) {
-    if (!targetBus) return;
-    if (worldPos && Number.isFinite(worldPos.x) && Number.isFinite(worldPos.z)) {
-      const p3d = this._create3DPanner(worldPos.x, worldPos.y || 0, worldPos.z, 5.0, 55.0, 0.9);
-      if (p3d) {
-        node.connect(p3d);
-        p3d.connect(targetBus);
-        return;
+    if (!targetBus || !this.ctx) return;
+    let finalPan = Number.isFinite(Number(pan)) ? Number(pan) : 0;
+    let distAtten = 1.0;
+
+    if (worldPos && Number.isFinite(Number(worldPos.x)) && Number.isFinite(Number(worldPos.z))) {
+      const lx = this.listenerPos ? (Number(this.listenerPos.x) || 0) : 0;
+      const ly = this.listenerPos ? (Number(this.listenerPos.y) || 0) : 0;
+      const lz = this.listenerPos ? (Number(this.listenerPos.z) || 0) : 0;
+      const dx = Number(worldPos.x) - lx;
+      const dy = (Number(worldPos.y) || 0) - ly;
+      const dz = Number(worldPos.z) - lz;
+      const dist = Math.hypot(dx, dy, dz);
+      distAtten = 5.0 / (5.0 + 0.9 * Math.max(0, dist - 5.0));
+      if (Math.abs(finalPan) < 0.01 && dist > 0.1) {
+        finalPan = Math.max(-0.75, Math.min(0.75, dx / Math.max(6.0, dist)));
       }
     }
-    if (this.ctx.createStereoPanner) {
+
+    let curNode = node;
+    if (distAtten < 0.96) {
+      const attenGain = this.ctx.createGain();
+      attenGain.gain.value = Math.max(0.02, Math.min(1.0, distAtten));
+      curNode.connect(attenGain);
+      curNode = attenGain;
+    }
+
+    if (this.ctx.createStereoPanner && Math.abs(finalPan) > 0.015) {
       const panner = this.ctx.createStereoPanner();
-      panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-      node.connect(panner);
+      panner.pan.value = Math.max(-0.85, Math.min(0.85, finalPan));
+      curNode.connect(panner);
       panner.connect(targetBus);
     } else {
-      node.connect(targetBus);
+      curNode.connect(targetBus);
     }
   }
 

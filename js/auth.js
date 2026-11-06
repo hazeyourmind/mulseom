@@ -239,12 +239,14 @@
     }
   };
 
-  // 탭을 닫거나 다른 앱으로 전환할 때 마지막 기록을 바로 저장
+  // 탭을 닫거나 다른 앱으로 전환할 때 마지막 기록을 바로 저장 (오디오 무음 전환을 블로킹하지 않도록 비동기 스케줄링)
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') CloudAuth.flush(true);
+    if (document.visibilityState === 'hidden') {
+      setTimeout(function () { CloudAuth.flush(true); }, 0);
+    }
   });
   window.addEventListener('pagehide', function () {
-    CloudAuth.flush(true);
+    setTimeout(function () { CloudAuth.flush(true); }, 0);
   });
 
   G.CloudAuth = CloudAuth;
