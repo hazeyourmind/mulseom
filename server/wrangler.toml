@@ -51,6 +51,7 @@ ENV_NAME = "production"
 ALLOWED_ORIGINS = "https://mulseom.pages.dev,https://dev.mulseom.pages.dev"
 ALLOWED_ORIGIN_SUFFIXES = ""
 MAX_PLAYERS = "50"
+METAMOA_SPACE_ID = "mulseom-pages-dev-mw4r8daq"
 
 # 운영계 전용: 10분마다 메타모아(https://metamoa.com/api/live/{space_id})로 실시간 접속자 수 전송
 [env.production.triggers]
