@@ -91,6 +91,8 @@ function sanitizeSpace(raw) {
 function sanitizePose(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
   const st = String(p.st || 'breaststroke');
+  const sw = typeof p.sw === 'string' ? p.sw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
+  const sm = sw ? (Number(p.sm) === 2 ? 2 : 1) : 0;
   return {
     x: clampNum(p.x, -450, 450, 0),
     y: clampNum(p.y, -120, 80, 0.3),
@@ -104,8 +106,13 @@ function sanitizePose(raw) {
     ot: p.ot ? 1 : 0,
     sp: clampNum(p.sp, 0, 1.5, 0),
     st: VALID_SWIM_STYLES.has(st) ? st : 'breaststroke',
-    // 함께 유영 중인 바다 생물 종류(id)
-    sw: typeof p.sw === 'string' ? p.sw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : ''
+    // 함께 유영·동행 중인 바다 생물 종류(id) 및 실시간 물고기 좌표
+    sw,
+    sm,
+    fx: sw ? clampNum(p.fx, -450, 450, 0) : 0,
+    fy: sw ? clampNum(p.fy, -120, 80, -1.5) : 0,
+    fz: sw ? clampNum(p.fz, -450, 450, 0) : 0,
+    fr: sw ? clampNum(p.fr, -6.5, 6.5, 0) : 0
   };
 }
 
@@ -705,6 +712,7 @@ export class MulseomRoom extends DurableObject {
           id: session.id,
           yourName: session.name,
           room: session.room,
+          serverNow: now,
           onlineCount,
           todayCount,
           peers,

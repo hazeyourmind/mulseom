@@ -8047,6 +8047,7 @@ class SeaCreaturesManager {
       surgeFreq1: swimStyle === 'darter' ? (1.25 + (seedNum % 5) * 0.24) : (0.34 + (seedNum % 6) * 0.09),
       surgeFreq2: swimStyle === 'darter' ? (2.05 + (copyIdx % 4) * 0.31) : (0.57 + (copyIdx % 5) * 0.11),
       tailPhaseAcc: (seedNum * 1.37 + copyIdx * 0.73) % (Math.PI * 2),
+      baseAngle,
       angle: baseAngle,
       dir,
       speed: isStaticCoral ? 0 : (spec.speed || 0.3),
@@ -10294,7 +10295,37 @@ class SeaCreaturesManager {
             const angularVel = isSchoolWithSwimPartner
               ? ((4.55 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
               : ((c.speed * curSpeedMult) * c.dir) / Math.max(4.5, c.orbitR * 0.32);
-            c.angle += angularVel * dt;
+            const denom = Math.max(4.5, c.orbitR * 0.32);
+            let meanMult = 0.86;
+            let waveInt = 0;
+            if (style === 'darter') {
+              meanMult = 1.06;
+              const f1 = c.surgeFreq1 || 0.45;
+              const f2 = c.surgeFreq2 || 0.72;
+              waveInt = 0.22 * (-Math.cos(elapsed * f1 + c.phase) / f1 + Math.sin(elapsed * f2 + c.phase * 1.3) / f2);
+            } else if (style === 'drifter') {
+              meanMult = 0.5575;
+              waveInt = 0.185 * (-Math.cos(elapsed * 1.08 + c.phase) / 1.08);
+            } else if (style === 'glider') {
+              meanMult = 0.92;
+              waveInt = -0.20 * Math.cos(elapsed * 0.24 + c.phase) / 0.24;
+            } else {
+              meanMult = 0.86;
+              const f1 = c.surgeFreq1 || 0.42;
+              const f2 = c.surgeFreq2 || 0.68;
+              waveInt = -0.34 * Math.cos(elapsed * f1 + c.phase) / f1 + 0.20 * Math.sin(elapsed * f2 + c.phase * 1.4) / f2;
+            }
+            const syncedAngle = (c.baseAngle !== undefined ? c.baseAngle : c.angle) + ((c.speed * c.dir) / denom) * (meanMult * elapsed + waveInt);
+            if (isSchoolWithSwimPartner) {
+              c.angle += angularVel * dt;
+              c._swimPartnerAngleOffset = c.angle - syncedAngle;
+            } else {
+              if (c._swimPartnerAngleOffset) {
+                c._swimPartnerAngleOffset *= Math.max(0, 1 - dt * 0.45);
+                if (Math.abs(c._swimPartnerAngleOffset) < 0.001) c._swimPartnerAngleOffset = 0;
+              }
+              c.angle = syncedAngle + (c._swimPartnerAngleOffset || 0);
+            }
 
             const fHarm = c.ambientFreq2 || 2;
             const dynR = Math.max(
@@ -11210,12 +11241,47 @@ class SeaCreaturesManager {
     const atSurface = Boolean(st.sf);
     const ice = this.world && this.world.iceberg;
     const onIceberg = Boolean(!inWater && ice && this.world.isOnIceberg && this.world.isOnIceberg(px, pz));
-    const peerGroundY = this.world ? this.world.getGroundHeight(px, pz) : -2.0;
-    const canFollowInSea = Boolean(inWater && peerGroundY < -0.35);
+    const canFollowInSea = Boolean(inWater);
     const sideSign = opts && opts.sideSign === -1 ? -1 : 1;
     const faceMode = Boolean(opts && opts.face);
+    const exactFishPos = Boolean(opts && opts.exactFishPos);
+    const swimTogetherHearts = Boolean(opts && opts.swimTogetherHearts);
 
-    if (faceMode) {
+    if (swimTogetherHearts) {
+      c._remoteHeartAcc = (c._remoteHeartAcc || 0) + dt;
+      if (c._remoteHeartAcc >= 1.05) {
+        c._remoteHeartAcc = 0;
+        this.spawnHeartBubbles(c.root.position, 2, false);
+      }
+    }
+
+    if (exactFishPos) {
+      c.penguinOnIce = false;
+      const tfx = Number(opts.fx) || px;
+      const tfy = Number(opts.fy) || py;
+      const tfz = Number(opts.fz) || pz;
+      const tfr = Number(opts.fr) || pRotY;
+      const fGY = this.world ? this.world.getGroundHeight(tfx, tfz) : -4.0;
+      const safeY = Math.min(-0.35, Math.max(fGY + 0.42, tfy));
+      const dFish = Math.hypot(tfx - c.root.position.x, safeY - c.root.position.y, tfz - c.root.position.z);
+      if (dFish > 16.0) {
+        c.root.position.set(tfx, safeY, tfz);
+        c.root.rotation.y = tfr;
+      } else {
+        const lerpF = Math.min(1, dt * 7.8);
+        c.root.position.x += (tfx - c.root.position.x) * lerpF;
+        c.root.position.y += (safeY - c.root.position.y) * lerpF;
+        c.root.position.z += (tfz - c.root.position.z) * lerpF;
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, tfr, Math.min(1, dt * 8.5));
+      }
+      if (isPenguin) {
+        c.root.rotation.x += ((1.50 + Math.sin(elapsed * 2.6 + c.phase) * 0.06) - c.root.rotation.x) * Math.min(1, dt * 6.0);
+        c.root.rotation.z *= 0.85;
+      } else {
+        c.root.rotation.x *= 0.85;
+        c.root.rotation.z *= 0.85;
+      }
+    } else if (faceMode) {
       // 다이버 정면 가까이에서 다이버를 바라보며 살랑살랑 머무름
       c.penguinOnIce = false;
       const frontDist = Math.max(1.05, 0.8 + sizeScale * 0.45);
@@ -11244,17 +11310,19 @@ class SeaCreaturesManager {
       let sideZ = pz - Math.sin(refYaw) * buddySideDist * sideSign - Math.cos(refYaw) * 0.42;
       let gY = this.world ? this.world.getGroundHeight(sideX, sideZ) : -4.0;
 
-      if (this.activeSpace === 'public' && (gY > -0.60 - sizeScale * 0.24 || Math.hypot(sideX, sideZ) < minSafeR)) {
+      // 모래사장 위(육지 높이)로 올라가지 않도록만 살짝 물쪽 방향 보정하고, 다이버 곁에서 멀리 밀어내지 않음
+      if (this.activeSpace === 'public' && gY > -0.25) {
         const ang = Math.atan2(sideZ, sideX);
-        const safeR = Math.max(minSafeR, Math.hypot(sideX, sideZ));
-        sideX = Math.cos(ang) * safeR;
-        sideZ = Math.sin(ang) * safeR;
+        const curR = Math.hypot(sideX, sideZ);
+        const nudgeR = Math.max(curR + 1.2, 18.5);
+        sideX = Math.cos(ang) * nudgeR;
+        sideZ = Math.sin(ang) * nudgeR;
         gY = this.world ? this.world.getGroundHeight(sideX, sideZ) : -4.0;
       }
 
       const targetY = atSurface
-        ? Math.max(gY + 0.55, -0.56 - Math.min(0.45, sizeScale * 0.14) + Math.sin(elapsed * 2.4 + c.phase) * 0.10)
-        : Math.min(-0.42, Math.max(gY + 0.55, py + 0.30 + Math.sin(elapsed * 2.4 + c.phase) * 0.14));
+        ? Math.max(gY + 0.45, -0.56 - Math.min(0.45, sizeScale * 0.14) + Math.sin(elapsed * 2.4 + c.phase) * 0.10)
+        : Math.min(-0.38, Math.max(gY + 0.45, py + 0.28 + Math.sin(elapsed * 2.4 + c.phase) * 0.14));
 
       const prevBX = c.root.position.x;
       const prevBZ = c.root.position.z;

@@ -684,12 +684,21 @@ class OceanSoundEngine {
       window.addEventListener('freeze', () => this._suspendForBackground(), { capture: true });
       window.addEventListener('pageshow', () => this._restoreFromBackground(false), { capture: true });
       // iPhone 전원(잠금) 버튼 클릭 시 visibilitychange보다 약 30~60ms 먼저 발생하는 window blur에서 즉시 무음 처리!
+      // 단, 안드로이드(갤럭시)에서 입력창 터치로 가상 키보드(IME)가 올라올 때 발생하는 window blur는 화면 잠금이 아니므로 무시해 한글 조합 끊김을 방지합니다.
       window.addEventListener('blur', (e) => {
         if (e && e.target && e.target !== window) return;
+        if (typeof document !== 'undefined' && !document.hidden && document.visibilityState !== 'hidden') {
+          const ae = document.activeElement;
+          const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+          const shellWriteModal = document.getElementById('shell-write-modal');
+          if (shellWriteModal && !shellWriteModal.classList.contains('hidden')) return;
+        }
         this._suspendForBackground();
       }, { capture: true });
       window.addEventListener('focus', (e) => {
         if (e && e.target && e.target !== window) return;
+        if (!this._isBackgrounded && !this._isBackgroundSuspended) return;
         if (typeof document === 'undefined' || !document.hidden) {
           this._restoreFromBackground(false);
         }
@@ -698,6 +707,12 @@ class OceanSoundEngine {
   }
 
   _handleUserGesture(evt) {
+    // 입력창(조개편지·별명 등) 터치·타이핑 중에는 오디오 컨텍스트 재구축이나 무음 펄스를 실행하지 않아 모바일 한글 IME 조합을 100% 보호!
+    if (evt && evt.target) {
+      const tTag = evt.target.tagName ? evt.target.tagName.toUpperCase() : '';
+      if (tTag === 'INPUT' || tTag === 'TEXTAREA') return;
+      if (typeof evt.target.closest === 'function' && evt.target.closest('#shell-write-modal')) return;
+    }
     // iOS Safari · WKWebView에서 터치 시 pointerdown은 UserGestureIndicator 토큰이 없을 수 있으므로,
     // 터치 입력의 pointerdown/pointerup은 건너뛰고 직후 발생하는 네이티브 touchstart/touchend/click에서 동기 처리!
     if (evt && (evt.type === 'pointerdown' || evt.type === 'pointerup') && evt.pointerType === 'touch') {
@@ -751,8 +766,8 @@ class OceanSoundEngine {
         this.enabled = true;
       }
       this._reconnectMasterGain();
-      this._playSilentUnlockPulse();
       if (this.ctx.state !== 'running') {
+        this._playSilentUnlockPulse();
         this._safeResume(true);
       } else if (this.masterGain && this.masterGain.gain.value < 0.15) {
         const now = this.ctx.currentTime;
@@ -796,7 +811,7 @@ class OceanSoundEngine {
     if (this._unlockBound || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     this._unlockBound = true;
     const onGesture = (evt) => this._handleUserGesture(evt);
-    const gestureEvents = ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keydown'];
+    const gestureEvents = ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'];
     gestureEvents.forEach(evt => {
       window.addEventListener(evt, onGesture, { capture: true, passive: true });
     });

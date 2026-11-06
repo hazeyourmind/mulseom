@@ -424,6 +424,8 @@
     this._shellLetterTimes = [];
     this._lastShellLetterAt = 0;
     this._lastShellLetterText = '';
+    this.serverTimeOffsetMs = 0;
+    this._smoothOceanSec = null;
 
     var self = this;
     window.addEventListener('pagehide', function () {
@@ -452,6 +454,18 @@
     var auth = G.CloudAuth;
     if (!auth || typeof auth.isLoggedIn !== 'function' || !auth.isLoggedIn()) return '';
     return typeof auth.token === 'string' ? auth.token.slice(0, 1200) : '';
+  };
+
+  // 모든 접속자가 서버 부하 0%로 똑같은 바닷속 물고기 위치를 보도록 공유 바다 시계(초) 계산
+  MulseomOnlineClient.prototype.getSyncedOceanSeconds = function (dt) {
+    var targetSec = ((Date.now() + (this.serverTimeOffsetMs || 0)) % 86400000) * 0.001;
+    if (typeof this._smoothOceanSec !== 'number' || Math.abs(targetSec - this._smoothOceanSec) > 1.5) {
+      this._smoothOceanSec = targetSec;
+    } else {
+      this._smoothOceanSec += typeof dt === 'number' && dt > 0 ? dt : 0.016;
+      this._smoothOceanSec += (targetSec - this._smoothOceanSec) * 0.06;
+    }
+    return this._smoothOceanSec;
   };
 
   // 쓰다듬기·선물 같은 순간 행동 공유
@@ -643,6 +657,9 @@
       case 'welcome': {
         this.myId = msg.id;
         this.room = msg.room || this.room;
+        if (typeof msg.serverNow === 'number' && Number.isFinite(msg.serverNow)) {
+          this.serverTimeOffsetMs = msg.serverNow - Date.now();
+        }
         this.onlineCount = Math.max(1, Number(msg.onlineCount) || 1);
         this.todayCount = Math.max(this.onlineCount, Number(msg.todayCount) || this.todayCount || 1);
         this._emitStatus('connected');
@@ -795,22 +812,67 @@
   // 1) 가만히 물멍·휴식 중일 때는 불필요한 5초 주기 패킷 완전 제거(무료 ping/pong으로 연결 유지)
   // 2) 같은 공간에 다른 사람이 없을 때는 이동 중간 패킷 생략, 멈출 때/공간 이동 시/8초 간격으로만 스냅샷 동기화
   // 3) 같은 공간에 다른 사람이 있을 때도 방향·속도 보간을 활용해 0.45~0.65초 간격으로 전송량 70% 절감
-  MulseomOnlineClient.prototype.tickPose = function (dt, space, rawPose, peerCountInSpace) {
-    var pose = {
-      x: round2(rawPose.x),
-      y: round2(rawPose.y),
-      z: round2(rawPose.z),
-      r: round2(rawPose.r),
-      mv: rawPose.mv ? 1 : 0,
-      uw: rawPose.uw ? 1 : 0,
-      sf: rawPose.sf ? 1 : 0,
-      rs: rawPose.rs ? 1 : 0,
-      tw: rawPose.tw ? 1 : 0,
-      ot: rawPose.ot ? 1 : 0,
-      sp: round2(rawPose.sp),
-      st: rawPose.st || 'breaststroke',
-      sw: typeof rawPose.sw === 'string' ? rawPose.sw : ''
+  MulseomOnlineClient.prototype._normalizeNetPose = function (rawPose) {
+    var p = rawPose || {};
+    var sw = typeof p.sw === 'string' ? p.sw : '';
+    var sm = sw ? (Number(p.sm) === 2 ? 2 : 1) : 0;
+    return {
+      x: round2(p.x),
+      y: round2(p.y),
+      z: round2(p.z),
+      r: round2(p.r),
+      mv: p.mv ? 1 : 0,
+      uw: p.uw ? 1 : 0,
+      sf: p.sf ? 1 : 0,
+      rs: p.rs ? 1 : 0,
+      tw: p.tw ? 1 : 0,
+      ot: p.ot ? 1 : 0,
+      sp: round2(p.sp),
+      st: p.st || 'breaststroke',
+      sw: sw,
+      sm: sm,
+      fx: sw ? round2(p.fx) : 0,
+      fy: sw ? round2(p.fy) : 0,
+      fz: sw ? round2(p.fz) : 0,
+      fr: sw ? round2(p.fr) : 0
     };
+  };
+
+  MulseomOnlineClient.prototype.flushPoseNow = function (space, rawPose) {
+    var pose = this._normalizeNetPose(rawPose);
+    this.selfState.space = space || 'public';
+    this.selfState.pose = pose;
+    if (!this.selfState.active || !this.isConnected()) return;
+    if (this.selfState.space === 'my_sanctuary') return;
+    this._poseSendAcc = 0;
+    this._lastSentSpace = this.selfState.space;
+    this._lastSentPose = pose;
+    this._sendRaw({
+      t: 'pose',
+      s: this.selfState.space,
+      x: pose.x,
+      y: pose.y,
+      z: pose.z,
+      r: pose.r,
+      mv: pose.mv,
+      uw: pose.uw,
+      sf: pose.sf,
+      rs: pose.rs,
+      tw: pose.tw,
+      ot: pose.ot,
+      sp: pose.sp,
+      st: pose.st,
+      sw: pose.sw,
+      sm: pose.sm,
+      fx: pose.fx,
+      fy: pose.fy,
+      fz: pose.fz,
+      fr: pose.fr
+    });
+  };
+
+  MulseomOnlineClient.prototype.tickPose = function (dt, space, rawPose, peerCountInSpace) {
+    var pose = this._normalizeNetPose(rawPose);
 
     this.selfState.space = space || 'public';
     this.selfState.pose = pose;
@@ -832,7 +894,8 @@
       pose.tw !== prev.tw ||
       pose.ot !== prev.ot ||
       pose.st !== prev.st ||
-      pose.sw !== prev.sw;
+      pose.sw !== prev.sw ||
+      pose.sm !== prev.sm;
 
     var hasSameSpacePeers = (Number(peerCountInSpace) || 0) > 0;
     var minInterval = spaceChanged
@@ -840,8 +903,10 @@
       : !hasSameSpacePeers
         ? (prev && prev.mv && !pose.mv ? 0.35 : 8.0)
         : stateChanged
-          ? 0.15
-          : 0.30;
+          ? 0.09
+          : pose.sw
+            ? 0.24
+            : 0.30;
 
     if (this._poseSendAcc < minInterval) return;
 
@@ -853,6 +918,12 @@
       var dr = Math.abs(pose.r - prev.r);
       if (dr > Math.PI) dr = Math.abs(dr - Math.PI * 2);
       changed = dx * dx + dy * dy + dz * dz > 0.012 || dr > 0.08;
+      if (!changed && pose.sw) {
+        var dfx = pose.fx - (prev.fx || 0);
+        var dfy = pose.fy - (prev.fy || 0);
+        var dfz = pose.fz - (prev.fz || 0);
+        changed = dfx * dfx + dfy * dfy + dfz * dfz > 0.03;
+      }
     }
 
     // 제자리에 멈춰 쉬고 있을 때는 추가 패킷을 전혀 보내지 않음 (요청 한도 100% 절약)
@@ -881,7 +952,12 @@
       ot: pose.ot,
       sp: pose.sp,
       st: pose.st,
-      sw: pose.sw
+      sw: pose.sw,
+      sm: pose.sm,
+      fx: pose.fx,
+      fy: pose.fy,
+      fz: pose.fz,
+      fr: pose.fr
     });
   };
 
