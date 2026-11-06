@@ -3077,10 +3077,40 @@ class OceanMetaverseApp {
     const stayMins = Math.floor(((this.todaySeaStats && this.todaySeaStats.staySec) || 0) / 60);
     const shellsCount = Math.max(0, Math.floor((this.todaySeaStats && this.todaySeaStats.shellsLeft) || 0));
 
+    const nameStr = (this.player && this.player.config && this.player.config.name) || '윤슬다이버';
+    const nameRightX = cardW - pad - 6;
+    const nameBaseY = textY - 4;
     ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#7dd3fc';
     ctx.font = '700 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(this.player.config.name, cardW - pad - 6, textY - 4);
+    const nameWidth = ctx.measureText(nameStr).width;
+    ctx.fillText(nameStr, nameRightX, nameBaseY);
+
+    // 닉네임 왼쪽에 동그라미 '나' 배지 표시
+    const badgeR = 13.5;
+    const badgeCx = nameRightX - nameWidth - 8 - badgeR;
+    const badgeCy = nameBaseY - 9.5;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.5;
+    const badgeGrad = ctx.createLinearGradient(badgeCx - badgeR, badgeCy - badgeR, badgeCx + badgeR, badgeCy + badgeR);
+    badgeGrad.addColorStop(0, '#a5f3fc');
+    badgeGrad.addColorStop(1, '#72efdd');
+    ctx.fillStyle = badgeGrad;
+    ctx.beginPath();
+    ctx.arc(badgeCx, badgeCy, badgeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = '#072638';
+    ctx.font = '800 15px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('나', badgeCx, badgeCy + 0.5);
+    ctx.restore();
 
     ctx.fillStyle = '#99f6e4';
     ctx.font = '600 18px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
@@ -3317,10 +3347,40 @@ class OceanMetaverseApp {
     ctx.font = `500 ${Math.round(20 * k)}px ${fontFam}`;
     ctx.fillText(info.sub, padX, topY + Math.round(32 * k));
 
+    const nameStr = info.name || '윤슬다이버';
+    const nameRightX = w - padX;
+    const nameBaseY = topY - Math.round(2 * k);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#7dd3fc';
     ctx.font = `700 ${Math.round(26 * k)}px ${fontFam}`;
-    ctx.fillText(info.name, w - padX, topY - Math.round(2 * k));
+    const nameWidth = ctx.measureText(nameStr).width;
+    ctx.fillText(nameStr, nameRightX, nameBaseY);
+
+    // 닉네임 왼쪽에 동그라미 '나' 배지 표시
+    const badgeR = Math.max(8, 13.5 * k);
+    const badgeCx = nameRightX - nameWidth - 8 * k - badgeR;
+    const badgeCy = nameBaseY - 9.5 * k;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+    ctx.shadowBlur = Math.round(4 * k);
+    ctx.shadowOffsetY = Math.round(1.5 * k);
+    const badgeGrad = ctx.createLinearGradient(badgeCx - badgeR, badgeCy - badgeR, badgeCx + badgeR, badgeCy + badgeR);
+    badgeGrad.addColorStop(0, '#a5f3fc');
+    badgeGrad.addColorStop(1, '#72efdd');
+    ctx.fillStyle = badgeGrad;
+    ctx.beginPath();
+    ctx.arc(badgeCx, badgeCy, badgeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = '#072638';
+    ctx.font = `800 ${Math.max(10, Math.round(15 * k))}px ${fontFam}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('나', badgeCx, badgeCy + 0.5 * k);
+    ctx.restore();
+
     ctx.fillStyle = '#99f6e4';
     ctx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
     ctx.fillText(info.date, w - padX, topY + Math.round(28 * k));
