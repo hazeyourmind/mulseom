@@ -3700,13 +3700,29 @@ class SeaCreaturesManager {
     });
 
     this.popTex = window.Game.createBakedTexture(64, 64, (bCtx) => {
-      const grad = bCtx.createRadialGradient(24, 22, 2, 32, 32, 26);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.5, '#aef4ff');
-      grad.addColorStop(1, 'rgba(174, 244, 255, 0)');
-      bCtx.fillStyle = grad;
+      const cx = 32, cy = 32, r = 25;
+      // 맑고 투명한 속살 + 영롱한 아쿠아 테두리를 가진 입체 공기방울
+      const bodyGrad = bCtx.createRadialGradient(cx - 5, cy - 6, 3, cx, cy, r);
+      bodyGrad.addColorStop(0.00, 'rgba(255, 255, 255, 0.22)');
+      bodyGrad.addColorStop(0.55, 'rgba(186, 246, 255, 0.30)');
+      bodyGrad.addColorStop(0.84, 'rgba(130, 234, 255, 0.78)');
+      bodyGrad.addColorStop(0.96, 'rgba(235, 253, 255, 0.92)');
+      bodyGrad.addColorStop(1.00, 'rgba(174, 244, 255, 0.0)');
+      bCtx.fillStyle = bodyGrad;
       bCtx.beginPath();
-      bCtx.arc(32, 32, 26, 0, Math.PI * 2);
+      bCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      bCtx.fill();
+
+      // 좌상단 반짝이는 물방울 하이라이트
+      bCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      bCtx.beginPath();
+      bCtx.ellipse(cx - 8.5, cy - 8.5, 6.2, 3.6, -Math.PI * 0.25, 0, Math.PI * 2);
+      bCtx.fill();
+
+      // 우하단 은은한 반사광
+      bCtx.fillStyle = 'rgba(220, 252, 255, 0.58)';
+      bCtx.beginPath();
+      bCtx.ellipse(cx + 8.0, cy + 9.0, 4.0, 2.0, -Math.PI * 0.25, 0, Math.PI * 2);
       bCtx.fill();
     });
   }
@@ -8875,7 +8891,7 @@ class SeaCreaturesManager {
 
   spawnHeartBubbles(pos, count = 6, includeHearts = true) {
     const THREE = window.THREE;
-    if (this.heartParticles.length > 90) return;
+    if (this.heartParticles.length > 340) return;
     for (let i = 0; i < count; i++) {
       const useHeart = includeHearts && (i % 2 === 0);
       const mat = new THREE.SpriteMaterial({
@@ -8884,7 +8900,7 @@ class SeaCreaturesManager {
         depthWrite: false
       });
       const sp = new THREE.Sprite(mat);
-      const scale = useHeart ? 0.34 + Math.random() * 0.16 : 0.22 + Math.random() * 0.16;
+      const scale = useHeart ? 0.34 + Math.random() * 0.16 : 0.14 + Math.random() * 0.14;
       sp.scale.set(scale, scale, 1);
       sp.position.set(
         pos.x + (Math.random() - 0.5) * 0.85,
@@ -8894,10 +8910,64 @@ class SeaCreaturesManager {
       this.scene.add(sp);
       this.heartParticles.push({
         sprite: sp,
-        vy: 0.75 + Math.random() * 0.65,
-        vx: (Math.random() - 0.5) * 0.35,
-        vz: (Math.random() - 0.5) * 0.35,
-        life: 1.35
+        vy: 0.82 + Math.random() * 0.68,
+        vx: (Math.random() - 0.5) * 0.32,
+        vz: (Math.random() - 0.5) * 0.32,
+        wobbleAmp: 0.28 + Math.random() * 0.18,
+        wobbleFreq: 3.6 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2,
+        age: 0,
+        maxLife: 1.55,
+        life: 1.55
+      });
+    }
+  }
+
+  spawnSwimBubbles(pos, count = 2, opts = {}) {
+    const THREE = window.THREE;
+    if (!pos || this.heartParticles.length > 340) return;
+    const minScale = opts.minScale !== undefined ? opts.minScale : 0.075;
+    const maxScale = opts.maxScale !== undefined ? opts.maxScale : 0.185;
+    const spread = opts.spread !== undefined ? opts.spread : 0.45;
+    const spreadY = opts.spreadY !== undefined ? opts.spreadY : 0.24;
+    const minVy = opts.minVy !== undefined ? opts.minVy : 0.95;
+    const maxVy = opts.maxVy !== undefined ? opts.maxVy : 1.65;
+    const riseToSurface = Boolean(opts.riseToSurface);
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.popTex,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(mat);
+      const scale = minScale + Math.random() * (maxScale - minScale);
+      sp.scale.set(scale, scale, 1);
+      const startY = Math.min(-0.18, pos.y + (Math.random() - 0.35) * spreadY);
+      sp.position.set(
+        pos.x + (Math.random() - 0.5) * spread,
+        startY,
+        pos.z + (Math.random() - 0.5) * spread
+      );
+      const vy = minVy + Math.random() * (maxVy - minVy);
+      const distToSurface = Math.max(0.4, -0.05 - startY);
+      const life = riseToSurface
+        ? Math.min(18.0, (distToSurface / Math.max(0.5, vy)) + 0.65)
+        : (opts.life || (1.65 + Math.random() * 0.95));
+      this.scene.add(sp);
+      this.heartParticles.push({
+        sprite: sp,
+        vy,
+        vx: (opts.vx || 0) + (Math.random() - 0.5) * 0.22,
+        vz: (opts.vz || 0) + (Math.random() - 0.5) * 0.22,
+        wobbleAmp: opts.wobbleAmp !== undefined ? opts.wobbleAmp : (0.26 + Math.random() * 0.20),
+        wobbleFreq: 3.8 + Math.random() * 2.6,
+        phase: Math.random() * Math.PI * 2,
+        age: 0,
+        riseToSurface,
+        baseOpacity: opts.opacity !== undefined ? opts.opacity : 0.86,
+        maxLife: life,
+        life
       });
     }
   }
@@ -10558,20 +10628,79 @@ class SeaCreaturesManager {
       this.applyCameraCulling(playerState.camera, pUnderwater, playerState.pos, swimTogetherCreature);
     }
 
-    // 하트·물방울 파티클 상승 업데이트
+    // 바닷속 물고기들 주변에서도 불특정적으로 조그만 공기방울들이 보글보글 수면 위로 올라가는 자연 연출
+    this._fishBubbleTimer = (this._fishBubbleTimer || 0) - dt;
+    if (this._fishBubbleTimer <= 0 && activeList.length > 0 && playerState && playerState.pos) {
+      this._fishBubbleTimer = pUnderwater ? (0.09 + Math.random() * 0.14) : (0.22 + Math.random() * 0.25);
+      const pPos = playerState.pos;
+      const emitCount = pUnderwater ? 2 : 1;
+      for (let e = 0; e < emitCount; e++) {
+        let picked = null;
+        if (e === 0 && this.buddyCreature && this.buddyCreature.root && this.buddyCreature.root.visible && this.buddyCreature.root.position.y < -0.55 && Math.random() < 0.22) {
+          picked = this.buddyCreature;
+        } else {
+          for (let tries = 0; tries < 7; tries++) {
+            const cand = activeList[(Math.random() * activeList.length) | 0];
+            if (!cand || !cand.root || !cand.root.visible || cand.isStaticCoral || cand.penguinOnIce) continue;
+            if (cand.spec && cand.spec.shape === 'seabird') continue;
+            const cPos = cand.root.position;
+            if (cPos.y >= -0.52) continue;
+            const dx = cPos.x - pPos.x;
+            const dz = cPos.z - pPos.z;
+            if (dx * dx + dz * dz <= 1450) { // 반경 ~38m 이내
+              picked = cand;
+              break;
+            }
+          }
+        }
+        if (picked && picked.root) {
+          const cPos = picked.root.position;
+          const rotY = picked.root.rotation.y || 0;
+          const headDist = Math.min(0.85, Math.max(0.18, (picked.baseScale || 0.7) * 0.42));
+          const bPos = {
+            x: cPos.x + Math.sin(rotY) * headDist,
+            y: cPos.y + 0.06,
+            z: cPos.z + Math.cos(rotY) * headDist
+          };
+          const bubbleCnt = Math.random() < 0.35 ? 2 : 1;
+          this.spawnSwimBubbles(bPos, bubbleCnt, {
+            minScale: 0.055,
+            maxScale: 0.125,
+            spread: 0.16,
+            spreadY: 0.10,
+            minVy: 1.05,
+            maxVy: 1.72,
+            wobbleAmp: 0.24,
+            opacity: 0.84,
+            riseToSurface: true
+          });
+        }
+      }
+    }
+
+    // 하트·물방울 파티클 상승 업데이트 (자연스러운 좌우 흔들림 및 수면 도달 페이드)
     for (let i = this.heartParticles.length - 1; i >= 0; i--) {
       const p = this.heartParticles[i];
       p.life -= dt;
-      if (p.life <= 0) {
+      p.age = (p.age || 0) + dt;
+      if (p.life <= 0 || (p.riseToSurface && p.sprite.position.y >= -0.05)) {
         this.scene.remove(p.sprite);
         p.sprite.material.dispose();
         this.heartParticles.splice(i, 1);
         continue;
       }
-      p.sprite.position.x += p.vx * dt;
+      const wobble = p.wobbleAmp
+        ? Math.sin(p.age * (p.wobbleFreq || 4.0) + (p.phase || 0)) * p.wobbleAmp
+        : 0;
+      p.sprite.position.x += (p.vx + wobble) * dt;
       p.sprite.position.y += p.vy * dt;
-      p.sprite.position.z += p.vz * dt;
-      p.sprite.material.opacity = Math.min(1, p.life);
+      p.sprite.position.z += (p.vz + wobble * 0.7) * dt;
+      let alpha = Math.min(p.baseOpacity || 1.0, p.life * 1.25);
+      if (p.riseToSurface && p.sprite.position.y > -0.45) {
+        const surfFade = Math.max(0, (-0.05 - p.sprite.position.y) / 0.40);
+        alpha *= surfFade;
+      }
+      p.sprite.material.opacity = alpha;
     }
 
     // 버블링 확장·상승 업데이트

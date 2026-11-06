@@ -1043,59 +1043,42 @@ class IslandOceanWorld {
     const backSide = THREE.BackSide !== undefined ? THREE.BackSide : THREE.DoubleSide;
 
     this.skyDomeMapByMood = {
-      day: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      day: window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#3b8ee3');
-        g.addColorStop(0.16, '#62b6f0');
-        g.addColorStop(0.32, '#96def8');
-        g.addColorStop(0.44, '#cef4fc');
+        g.addColorStop(0.00, '#3688df');
+        g.addColorStop(0.16, '#5eb3ef');
+        g.addColorStop(0.32, '#92dcf7');
+        g.addColorStop(0.44, '#ccf3fc');
         g.addColorStop(0.50, '#fffef7');
-        g.addColorStop(0.53, '#bff2f5');
+        g.addColorStop(0.53, '#bef2f5');
         g.addColorStop(0.60, '#58c8d8');
         g.addColorStop(1.00, '#2694b5');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
         // 수평선 위를 감싸는 맑고 청량한 에메랄드·크림빛 대기 산란 빛띠
-        const hz = ctx.createLinearGradient(0, h * 0.41, 0, h * 0.55);
+        const hz = ctx.createLinearGradient(0, h * 0.40, 0, h * 0.55);
         hz.addColorStop(0.0, 'rgba(255, 254, 246, 0.0)');
-        hz.addColorStop(0.45, 'rgba(255, 253, 240, 0.42)');
+        hz.addColorStop(0.45, 'rgba(255, 253, 240, 0.44)');
         hz.addColorStop(0.75, 'rgba(208, 252, 250, 0.28)');
         hz.addColorStop(1.0, 'rgba(190, 248, 246, 0.0)');
         ctx.fillStyle = hz;
-        ctx.fillRect(0, h * 0.41, w, h * 0.14);
+        ctx.fillRect(0, h * 0.40, w, h * 0.15);
 
-        // 태양 방향에서 사선으로 은은하게 퍼지는 청량한 햇살 빛결
-        for (let r = 0; r < 7; r++) {
-          const rx = w * (0.18 + r * 0.11);
-          const rg = ctx.createLinearGradient(rx, h * 0.08, rx + 36, h * 0.49);
-          rg.addColorStop(0.0, 'rgba(255, 255, 245, 0.0)');
-          rg.addColorStop(0.5, 'rgba(255, 254, 240, 0.075)');
-          rg.addColorStop(1.0, 'rgba(255, 254, 240, 0.0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.moveTo(rx - 14, h * 0.08);
-          ctx.lineTo(rx + 18, h * 0.08);
-          ctx.lineTo(rx + 56, h * 0.49);
-          ctx.lineTo(rx + 8, h * 0.49);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        // 높은 하늘을 스쳐 지나가는 깃털 같은 새털구름(권운)과 파스텔 양떼구름 결
-        for (let i = 0; i < 26; i++) {
-          const cx = (i * 47 + 19) % w;
-          const cy = h * (0.17 + (i % 7) * 0.042);
-          const rx = 40 + (i % 4) * 20;
-          const ry = 5.0 + (i % 3) * 2.6;
+        // 높은 하늘에 실크처럼 결이 살아있는 상층 새털구름(권운) 베일
+        for (let i = 0; i < 28; i++) {
+          const cx = (i * 97 + 31) % w;
+          const cy = h * (0.16 + (i % 7) * 0.038);
+          const rx = 85 + (i % 4) * 42;
+          const ry = 6.5 + (i % 3) * 3.2;
           for (const ox of [-w, 0, w]) {
-            const cg = ctx.createRadialGradient(cx + ox, cy, 2, cx + ox, cy, rx);
-            cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.34)');
-            cg.addColorStop(0.55, 'rgba(246, 253, 255, 0.15)');
-            cg.addColorStop(1.0, 'rgba(246, 253, 255, 0.0)');
             ctx.save();
             ctx.translate(cx + ox, cy);
             ctx.scale(1.0, ry / rx);
+            const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+            cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.22)');
+            cg.addColorStop(0.52, 'rgba(246, 253, 255, 0.09)');
+            cg.addColorStop(1.0, 'rgba(246, 253, 255, 0.0)');
             ctx.fillStyle = cg;
             ctx.beginPath();
             ctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -1104,12 +1087,12 @@ class IslandOceanWorld {
           }
         }
       }),
-      sunset: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      sunset: window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#3a497d');
-        g.addColorStop(0.15, '#6e5e99');
-        g.addColorStop(0.29, '#b8739e');
-        g.addColorStop(0.40, '#f08f86');
+        g.addColorStop(0.00, '#364578');
+        g.addColorStop(0.15, '#6b5b96');
+        g.addColorStop(0.29, '#b6719c');
+        g.addColorStop(0.40, '#f08e85');
         g.addColorStop(0.47, '#fdbd88');
         g.addColorStop(0.50, '#ffecba');
         g.addColorStop(0.54, '#f7cba8');
@@ -1119,37 +1102,26 @@ class IslandOceanWorld {
         ctx.fillRect(0, 0, w, h);
 
         // 수평선을 물들이는 따스한 코랄·피치·골드 매직아워 노을 후광
-        const sg = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.54);
+        const sg = ctx.createLinearGradient(0, h * 0.35, 0, h * 0.54);
         sg.addColorStop(0.0, 'rgba(255, 168, 140, 0.0)');
-        sg.addColorStop(0.5, 'rgba(255, 212, 158, 0.36)');
+        sg.addColorStop(0.5, 'rgba(255, 212, 158, 0.38)');
         sg.addColorStop(1.0, 'rgba(255, 236, 190, 0.0)');
         ctx.fillStyle = sg;
-        ctx.fillRect(0, h * 0.36, w, h * 0.18);
+        ctx.fillRect(0, h * 0.35, w, h * 0.19);
 
-        // 높은 보랏빛 하늘에 하나둘 피어나는 초저녁 개밥바라기 별빛
-        for (let s = 0; s < 28; s++) {
-          const sx = (s * 73 + 31) % w;
-          const sy = h * (0.04 + ((s * 29) % 100) * 0.0018);
-          const sr = 0.9 + (s % 3) * 0.55;
-          ctx.fillStyle = `rgba(255, 246, 230, ${(0.35 + (s % 4) * 0.14).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 노을빛 수평선 살구·금빛 번짐과 코랄 핑크 새털구름
-        for (let i = 0; i < 24; i++) {
-          const cx = (i * 53 + 17) % w;
-          const cy = h * (0.22 + (i % 6) * 0.042);
-          const rx = 46 + (i % 4) * 18;
-          const ry = 5.8 + (i % 3) * 2.5;
+        // 노을빛 수평선 살구·금빛 번짐과 코랄 핑크 상층 구름결
+        for (let i = 0; i < 26; i++) {
+          const cx = (i * 103 + 29) % w;
+          const cy = h * (0.21 + (i % 6) * 0.040);
+          const rx = 92 + (i % 4) * 38;
+          const ry = 7.0 + (i % 3) * 3.0;
           for (const ox of [-w, 0, w]) {
             ctx.save();
             ctx.translate(cx + ox, cy);
             ctx.scale(1.0, ry / rx);
             const cg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
-            cg.addColorStop(0.0, i % 2 === 0 ? 'rgba(255, 234, 196, 0.38)' : 'rgba(255, 188, 202, 0.32)');
-            cg.addColorStop(0.6, 'rgba(255, 206, 184, 0.14)');
+            cg.addColorStop(0.0, i % 2 === 0 ? 'rgba(255, 234, 196, 0.26)' : 'rgba(255, 188, 202, 0.22)');
+            cg.addColorStop(0.58, 'rgba(255, 206, 184, 0.09)');
             cg.addColorStop(1.0, 'rgba(255, 216, 198, 0.0)');
             ctx.fillStyle = cg;
             ctx.beginPath();
@@ -1159,49 +1131,58 @@ class IslandOceanWorld {
           }
         }
       }),
-      moonlight: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      moonlight: window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#0c1c38');
-        g.addColorStop(0.18, '#163158');
-        g.addColorStop(0.35, '#244e7d');
-        g.addColorStop(0.46, '#3976a8');
-        g.addColorStop(0.50, '#62a8cc');
-        g.addColorStop(0.54, '#3e84ad');
-        g.addColorStop(0.64, '#1e5c87');
-        g.addColorStop(1.00, '#13446b');
+        g.addColorStop(0.00, '#071329');
+        g.addColorStop(0.16, '#0f2547');
+        g.addColorStop(0.32, '#1b3f6b');
+        g.addColorStop(0.44, '#2d6291');
+        g.addColorStop(0.50, '#5497be');
+        g.addColorStop(0.54, '#34769e');
+        g.addColorStop(0.64, '#1b537c');
+        g.addColorStop(1.00, '#103c61');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 은은한 파스텔 은하수 성운과 민트·라벤더 오로라 물결
-        const mw = ctx.createLinearGradient(0, h * 0.04, w, h * 0.44);
-        mw.addColorStop(0.0, 'rgba(110, 210, 245, 0.0)');
-        mw.addColorStop(0.28, 'rgba(136, 232, 246, 0.18)');
-        mw.addColorStop(0.52, 'rgba(186, 196, 255, 0.17)');
-        mw.addColorStop(0.76, 'rgba(128, 240, 224, 0.15)');
-        mw.addColorStop(1.0, 'rgba(132, 224, 220, 0.0)');
-        ctx.fillStyle = mw;
-        ctx.fillRect(0, 0, w, h * 0.48);
+        // 수평선 위로 은은하게 피어오르는 달빛 바다 안개 후광
+        const mHz = ctx.createLinearGradient(0, h * 0.38, 0, h * 0.53);
+        mHz.addColorStop(0.0, 'rgba(130, 205, 245, 0.0)');
+        mHz.addColorStop(0.55, 'rgba(148, 222, 252, 0.22)');
+        mHz.addColorStop(1.0, 'rgba(120, 196, 232, 0.0)');
+        ctx.fillStyle = mHz;
+        ctx.fillRect(0, h * 0.38, w, h * 0.15);
 
-        // 밤하늘을 수놓는 반짝이는 별무리와 십자 일등성
-        for (let s = 0; s < 96; s++) {
-          const sx = (s * 67 + 13) % w;
-          const sy = h * (0.03 + ((s * 41) % 100) * 0.0041);
-          const sr = 0.75 + (s % 4) * 0.45;
-          const alpha = 0.38 + (s % 5) * 0.14;
-          const starCol = s % 5 === 0 ? `rgba(190, 242, 255, ${alpha})` : s % 7 === 0 ? `rgba(255, 232, 200, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
-          ctx.fillStyle = starCol;
-          ctx.beginPath();
-          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-          ctx.fill();
-          if (s % 12 === 0) {
-            ctx.strokeStyle = `rgba(220, 246, 255, ${(alpha * 0.55).toFixed(2)})`;
-            ctx.lineWidth = 0.8;
+        // 밤하늘을 우아한 아치 곡선으로 가로지르는 부드러운 민트·라벤더 은하수 성운 (경계선 없이 자연스러운 그라데이션)
+        for (let i = 0; i < 44; i++) {
+          const t = i / 44;
+          const cx = t * w;
+          const arch = Math.sin(t * Math.PI * 2 + 0.65);
+          const cy = h * (0.21 + arch * 0.075);
+          const rx = 115 + (i % 5) * 28;
+          const ry = 34 + (i % 4) * 11;
+          const rot = Math.cos(t * Math.PI * 2 + 0.65) * 0.28;
+          for (const ox of [-w, 0, w]) {
+            ctx.save();
+            ctx.translate(cx + ox, cy);
+            ctx.rotate(rot);
+            ctx.scale(1.0, ry / rx);
+            const ng = ctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+            if (i % 3 === 0) {
+              ng.addColorStop(0.0, 'rgba(132, 232, 248, 0.065)');
+              ng.addColorStop(0.5, 'rgba(104, 196, 242, 0.028)');
+            } else if (i % 3 === 1) {
+              ng.addColorStop(0.0, 'rgba(176, 188, 255, 0.058)');
+              ng.addColorStop(0.5, 'rgba(140, 166, 245, 0.024)');
+            } else {
+              ng.addColorStop(0.0, 'rgba(150, 242, 232, 0.052)');
+              ng.addColorStop(0.5, 'rgba(116, 208, 236, 0.022)');
+            }
+            ng.addColorStop(1.0, 'rgba(90, 160, 220, 0.0)');
+            ctx.fillStyle = ng;
             ctx.beginPath();
-            ctx.moveTo(sx - sr * 3.2, sy);
-            ctx.lineTo(sx + sr * 3.2, sy);
-            ctx.moveTo(sx, sy - sr * 3.2);
-            ctx.lineTo(sx, sy + sr * 3.2);
-            ctx.stroke();
+            ctx.arc(0, 0, rx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
           }
         }
       })
@@ -1283,58 +1264,185 @@ class IslandOceanWorld {
     this.envDomeMesh.renderOrder = -100;
     this.scene.add(this.envDomeMesh);
 
-    // 물 밖(해변·수면·내 해변 아지트)에서 올려다볼 때 마음을 탁 트이게 해주는 3단 볼륨 음영 뭉게구름 16점과 태양·노을해·보름달!
+    // 물 밖(해변·수면·내 해변 아지트)에서 올려다볼 때 마음을 탁 트이게 해주는 심리스 3D 볼륨 뭉게구름 16점과 고해상도 태양·노을해·보름달!
     this.skySceneryGroup = new THREE.Group();
     this.scene.add(this.skySceneryGroup);
 
-    this.cloudCrownMat = new THREE.MeshBasicMaterial({
+    this.cloudUniforms = {
+      uCloudTop: { value: new THREE.Color('#ffffff') },
+      uCloudMid: { value: new THREE.Color('#f2fbff') },
+      uCloudBot: { value: new THREE.Color('#cdebfb') }
+    };
+
+    this.cloudVolumeMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ffffff'),
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
       fog: false
     });
-    this.cloudMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#f7fcff'),
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false,
-      fog: false
+    this.cloudVolumeMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uCloudTop = this.cloudUniforms.uCloudTop;
+      shader.uniforms.uCloudMid = this.cloudUniforms.uCloudMid;
+      shader.uniforms.uCloudBot = this.cloudUniforms.uCloudBot;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCloudPos;
+          varying vec3 vCloudNorm;
+          varying vec3 vCloudWorldDir;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vCloudPos = position;
+          vCloudNorm = normalize(normal);
+          vec4 cwPos = modelMatrix * vec4(position, 1.0);
+          vCloudWorldDir = normalize(cameraPosition - cwPos.xyz);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform vec3 uCloudTop;
+          uniform vec3 uCloudMid;
+          uniform vec3 uCloudBot;
+          varying vec3 vCloudPos;
+          varying vec3 vCloudNorm;
+          varying vec3 vCloudWorldDir;`
+        )
+        .replace(
+          'vec4 diffuseColor = vec4( diffuse, opacity );',
+          `float hFactor = smoothstep(-1.25, 2.35, vCloudPos.y);
+          float nFactor = clamp(vCloudNorm.y * 0.5 + 0.5, 0.0, 1.0);
+          float fluffWave = sin(vCloudPos.x * 0.55 + vCloudPos.z * 0.45) * 0.04;
+          float cBlend = clamp(hFactor * 0.58 + nFactor * 0.42 + fluffWave, 0.0, 1.0);
+          vec3 cCol = mix(uCloudBot, uCloudMid, smoothstep(0.0, 0.50, cBlend));
+          cCol = mix(cCol, uCloudTop, smoothstep(0.42, 0.95, cBlend));
+          float cRim = pow(1.0 - abs(dot(normalize(vCloudNorm), normalize(vCloudWorldDir))), 2.2);
+          cCol = mix(cCol, uCloudTop, cRim * 0.30);
+          vec4 diffuseColor = vec4(cCol, 1.0);`
+        );
+    };
+
+    // 구름 하단을 공기 중에 포근하게 녹여주는 소프트 미스트 쿠션 텍스처
+    const cloudMistTex = window.Game.createBakedTexture(256, 128, (ctx, w, h) => {
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.5);
+      ctx.scale(1.0, 0.48);
+      const rg = ctx.createRadialGradient(0, 0, 6, 0, 0, w * 0.48);
+      rg.addColorStop(0.00, 'rgba(255, 255, 255, 0.55)');
+      rg.addColorStop(0.52, 'rgba(242, 250, 255, 0.24)');
+      rg.addColorStop(1.00, 'rgba(242, 250, 255, 0.0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
-    this.cloudSubMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#d6ecfa'),
+    this.cloudMistMat = new THREE.MeshBasicMaterial({
+      map: cloudMistTex,
+      color: new THREE.Color('#e6f6ff'),
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.52,
+      side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
     });
 
-    const puffGeo = new THREE.SphereGeometry(1.0, 18, 14);
+    // 구름 내부 원형 겹침선이 전혀 보이지 않도록 단일 3D 볼륨 메쉬로 병합된 3종의 자연스러운 뭉게구름 템플릿
+    const basePuffGeo = new THREE.SphereGeometry(1.0, 20, 16);
+    const buildCloudTemplateGeo = (puffList) => {
+      const posArr = [];
+      const normArr = [];
+      const idxArr = [];
+      let vertOffset = 0;
+      const srcPos = basePuffGeo.attributes.position;
+      const srcIdx = basePuffGeo.index;
+      for (let p = 0; p < puffList.length; p++) {
+        const [px, py, pz, sx, sy, sz] = puffList[p];
+        for (let v = 0; v < srcPos.count; v++) {
+          const vx = srcPos.getX(v);
+          const vy = srcPos.getY(v);
+          const vz = srcPos.getZ(v);
+          // 밑단은 평평하고 위쪽 봉우리는 폭신하게 부풀어 오르는 적운(Cumulus) 곡률 보정
+          const flatBottomY = vy < 0 ? vy * 0.72 : vy * 1.06;
+          posArr.push(px + vx * sx, py + flatBottomY * sy, pz + vz * sz);
+          const nx = vx / Math.max(0.1, sx);
+          const ny = (vy < 0 ? vy * 0.85 : vy) / Math.max(0.1, sy);
+          const nz = vz / Math.max(0.1, sz);
+          const nLen = Math.hypot(nx, ny, nz) || 1;
+          normArr.push(nx / nLen, ny / nLen, nz / nLen);
+        }
+        if (srcIdx) {
+          for (let k = 0; k < srcIdx.count; k++) {
+            idxArr.push(vertOffset + srcIdx.getX(k));
+          }
+        }
+        vertOffset += srcPos.count;
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(normArr, 3));
+      if (idxArr.length > 0) merged.setIndex(idxArr);
+      return merged;
+    };
+
+    const cloudTemplates = [
+      // 템플릿 0: 웅장하고 폭신한 왕방울 뭉게구름
+      buildCloudTemplateGeo([
+        [0.0, 1.35, -0.15, 4.2, 2.8, 3.5],
+        [-2.6, 0.92, 0.20, 3.6, 2.4, 3.1],
+        [2.8, 0.80, -0.10, 3.4, 2.25, 2.9],
+        [-1.1, 1.55, 0.35, 2.9, 2.2, 2.6],
+        [1.4, 1.25, 0.30, 2.8, 2.1, 2.5],
+        [0.0, 0.18, 0.15, 6.2, 2.4, 4.2],
+        [-4.5, 0.05, 0.32, 4.3, 2.0, 3.3],
+        [4.7, -0.02, -0.22, 4.4, 2.05, 3.4],
+        [-6.6, -0.42, 0.15, 3.1, 1.45, 2.5],
+        [6.8, -0.45, -0.10, 3.0, 1.40, 2.4],
+        [-2.4, -0.52, 1.05, 4.6, 1.55, 3.2],
+        [2.5, -0.48, 0.95, 4.5, 1.50, 3.1]
+      ]),
+      // 템플릿 1: 비대칭 쌍봉이 매력적인 감성 뭉게구름
+      buildCloudTemplateGeo([
+        [-1.6, 1.42, 0.0, 3.9, 2.7, 3.3],
+        [2.2, 1.05, 0.15, 3.5, 2.35, 3.0],
+        [0.2, 0.85, -0.25, 3.8, 2.2, 3.2],
+        [-3.9, 0.42, 0.25, 3.4, 2.0, 2.8],
+        [4.2, 0.25, -0.15, 3.3, 1.9, 2.7],
+        [0.0, 0.05, 0.10, 5.8, 2.15, 3.9],
+        [-5.6, -0.35, 0.10, 3.2, 1.5, 2.5],
+        [5.7, -0.38, 0.05, 3.1, 1.45, 2.4],
+        [-1.8, -0.48, 0.90, 4.2, 1.45, 2.9],
+        [2.1, -0.45, 0.85, 4.0, 1.40, 2.8]
+      ]),
+      // 템플릿 2: 낮고 길게 흐르는 부드러운 파스텔 양떼/층적운
+      buildCloudTemplateGeo([
+        [-0.5, 0.95, 0.0, 4.1, 2.15, 3.2],
+        [-3.4, 0.62, 0.20, 3.5, 1.85, 2.8],
+        [2.9, 0.68, -0.15, 3.6, 1.90, 2.9],
+        [0.0, 0.08, 0.12, 6.4, 1.95, 3.8],
+        [-5.4, -0.18, 0.25, 3.8, 1.55, 2.7],
+        [5.5, -0.20, -0.18, 3.9, 1.55, 2.8],
+        [-2.2, -0.42, 0.85, 4.4, 1.35, 2.9],
+        [2.3, -0.40, 0.80, 4.3, 1.35, 2.8]
+      ])
+    ];
+
+    const cushionPlaneGeo = new THREE.PlaneGeometry(18.5, 6.2);
     this.skyClouds = [];
     for (let i = 0; i < 16; i++) {
       const cWrap = new THREE.Group();
-      // 3단 구름 조형: 햇빛 받는 상단 봉우리(2) + 폭신한 중단 몸체(1) + 하늘빛 그림자 밑단(0)
-      const puffs = [
-        [0, 1.05, -0.2, 4.4, 2.7, 3.6, 2],
-        [-2.4, 0.65, 0.2, 3.5, 2.2, 3.0, 2],
-        [2.6, 0.55, -0.1, 3.4, 2.1, 2.9, 2],
-        [0, 0.15, 0.1, 6.0, 2.8, 4.3, 1],
-        [-4.4, -0.18, 0.4, 4.4, 2.2, 3.5, 1],
-        [4.6, -0.15, -0.3, 4.6, 2.3, 3.6, 1],
-        [-2.0, -0.62, 1.0, 5.0, 1.7, 3.5, 0],
-        [2.2, -0.58, 0.9, 4.6, 1.65, 3.3, 0]
-      ];
-      puffs.forEach(([px, py, pz, sx, sy, sz, tier]) => {
-        const pMat = tier === 2 ? this.cloudCrownMat : (tier === 1 ? this.cloudMat : this.cloudSubMat);
-        const m = new THREE.Mesh(puffGeo, pMat);
-        m.position.set(px, py, pz);
-        m.scale.set(sx, sy, sz);
-        cWrap.add(m);
-      });
-      const baseAngle = (i / 16) * Math.PI * 2 + (i % 3) * 0.16;
-      const dist = 104 + (i % 4) * 18;
-      const height = 18 + (i % 5) * 6.8;
-      const sc = 0.86 + (i % 3) * 0.28;
+      const cloudMesh = new THREE.Mesh(cloudTemplates[i % cloudTemplates.length], this.cloudVolumeMat);
+      cWrap.add(cloudMesh);
+
+      const cushionMesh = new THREE.Mesh(cushionPlaneGeo, this.cloudMistMat);
+      cushionMesh.position.set(0, -0.75, 1.2);
+      cWrap.add(cushionMesh);
+
+      const baseAngle = (i / 16) * Math.PI * 2 + (i % 3) * 0.18;
+      const dist = 106 + (i % 4) * 17;
+      const height = 19 + (i % 5) * 6.5;
+      const sc = 0.88 + (i % 3) * 0.26;
       cWrap.scale.setScalar(sc);
       cWrap.position.set(Math.cos(baseAngle) * dist, height, Math.sin(baseAngle) * dist);
       cWrap.lookAt(0, height * 0.6, 0);
@@ -1344,52 +1452,163 @@ class IslandOceanWorld {
         angle: baseAngle,
         dist,
         height,
-        speed: 0.0045 + (i % 4) * 0.0018
+        speed: 0.0042 + (i % 4) * 0.0016
       });
     }
 
-    // 하늘의 태양 / 노을해 / 보름달 원반과 2중 코로나 빛무리
-    const haloTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
-      const rg = ctx.createRadialGradient(w * 0.5, h * 0.5, 8, w * 0.5, h * 0.5, w * 0.49);
-      rg.addColorStop(0.00, 'rgba(255, 254, 245, 0.96)');
-      rg.addColorStop(0.24, 'rgba(255, 242, 205, 0.54)');
-      rg.addColorStop(0.56, 'rgba(255, 226, 182, 0.18)');
+    // 하늘의 고해상도 태양 / 노을해 / 보름달(달의 바다·구름결 음영 포함) 원반과 다중 코로나 빛무리
+    this.sunOrbTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const r = w * 0.32;
+      // 부드러운 태양 외곽 코로나 번짐
+      const aura = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, w * 0.49);
+      aura.addColorStop(0.00, 'rgba(255, 253, 238, 0.95)');
+      aura.addColorStop(0.32, 'rgba(255, 244, 206, 0.52)');
+      aura.addColorStop(0.68, 'rgba(255, 230, 176, 0.16)');
+      aura.addColorStop(1.00, 'rgba(255, 224, 168, 0.0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      // 태양 코어 원반
+      const core = ctx.createRadialGradient(cx - r * 0.12, cy - r * 0.12, r * 0.05, cx, cy, r);
+      core.addColorStop(0.00, '#ffffff');
+      core.addColorStop(0.55, '#fffdf0');
+      core.addColorStop(0.88, '#fff2c2');
+      core.addColorStop(1.00, 'rgba(255, 236, 184, 0.92)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    this.moonOrbTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const r = w * 0.33;
+
+      // 보름달 가장자리를 감싸는 은은한 진주·실버블루 달빛 아우라
+      const aura = ctx.createRadialGradient(cx, cy, r * 0.86, cx, cy, w * 0.49);
+      aura.addColorStop(0.00, 'rgba(236, 246, 255, 0.82)');
+      aura.addColorStop(0.30, 'rgba(186, 222, 255, 0.36)');
+      aura.addColorStop(0.65, 'rgba(140, 194, 250, 0.12)');
+      aura.addColorStop(1.00, 'rgba(120, 180, 245, 0.0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      // 입체적인 구면 음영이 살아있는 진주빛 보름달 본체
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      const bodyGrad = ctx.createRadialGradient(cx - r * 0.22, cy - r * 0.24, r * 0.08, cx + r * 0.08, cy + r * 0.10, r * 1.08);
+      bodyGrad.addColorStop(0.00, '#fffff8');
+      bodyGrad.addColorStop(0.42, '#f7faff');
+      bodyGrad.addColorStop(0.76, '#ddebfc');
+      bodyGrad.addColorStop(1.00, '#b8d2f2');
+      ctx.fillStyle = bodyGrad;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      // 감성적이고 섬세한 달의 바다(Lunar Maria) 음영 패턴
+      const mariaPatches = [
+        [-0.26, -0.18, 0.34, 0.26, -0.3, 0.21],
+        [0.14, -0.24, 0.28, 0.22, 0.4, 0.19],
+        [-0.08, 0.06, 0.36, 0.25, 0.15, 0.20],
+        [0.26, 0.08, 0.25, 0.30, -0.25, 0.18],
+        [-0.28, 0.24, 0.24, 0.18, 0.35, 0.16],
+        [0.06, 0.32, 0.22, 0.15, -0.1, 0.14],
+        [-0.04, -0.34, 0.20, 0.14, 0.1, 0.14]
+      ];
+      mariaPatches.forEach(([mx, my, rx, ry, rot, alpha]) => {
+        ctx.save();
+        ctx.translate(cx + mx * r, cy + my * r);
+        ctx.rotate(rot);
+        ctx.scale(1.0, ry / rx);
+        const mg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx * r);
+        mg.addColorStop(0.00, `rgba(126, 158, 204, ${alpha})`);
+        mg.addColorStop(0.58, `rgba(142, 174, 216, ${(alpha * 0.55).toFixed(3)})`);
+        mg.addColorStop(1.00, 'rgba(160, 190, 228, 0.0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx * r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 달 표면의 밝은 고원(Highlands) 및 은은한 진주 광택 하이라이트
+      const glowSpots = [
+        [-0.18, 0.42, 0.18, 0.28],
+        [0.32, -0.16, 0.15, 0.24],
+        [-0.38, -0.02, 0.14, 0.22]
+      ];
+      glowSpots.forEach(([gx, gy, gr, ga]) => {
+        const hg = ctx.createRadialGradient(cx + gx * r, cy + gy * r, 1, cx + gx * r, cy + gy * r, gr * r);
+        hg.addColorStop(0.0, `rgba(255, 255, 252, ${ga})`);
+        hg.addColorStop(1.0, 'rgba(255, 255, 252, 0.0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(cx + gx * r, cy + gy * r, gr * r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 보름달 둘레를 또렷하고 영롱하게 감싸는 진주빛 림 라이트
+      const rimGrad = ctx.createRadialGradient(cx, cy, r * 0.82, cx, cy, r);
+      rimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+      rimGrad.addColorStop(0.75, 'rgba(235, 246, 255, 0.18)');
+      rimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.52)');
+      ctx.fillStyle = rimGrad;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+    });
+
+    const haloTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      const rg = ctx.createRadialGradient(w * 0.5, h * 0.5, 6, w * 0.5, h * 0.5, w * 0.49);
+      rg.addColorStop(0.00, 'rgba(255, 254, 248, 0.92)');
+      rg.addColorStop(0.18, 'rgba(255, 246, 220, 0.56)');
+      rg.addColorStop(0.42, 'rgba(255, 236, 200, 0.24)');
+      rg.addColorStop(0.72, 'rgba(255, 228, 188, 0.07)');
       rg.addColorStop(1.00, 'rgba(255, 220, 175, 0.0)');
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, w, h);
     });
-    this.celestialGroup = new THREE.Group();
-    this.celestialOrbMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#fff9e2'),
-      fog: false,
-      depthWrite: false
-    });
-    const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(5.6, 24, 18), this.celestialOrbMat);
-    this.celestialGroup.add(orbMesh);
 
+    this.celestialGroup = new THREE.Group();
     this.celestialHaloMat = new THREE.MeshBasicMaterial({
       map: haloTex,
       color: new THREE.Color('#fff2c6'),
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.76,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
     });
-    this.celestialHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), this.celestialHaloMat);
+    this.celestialHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), this.celestialHaloMat);
     this.celestialGroup.add(this.celestialHaloMesh);
 
     this.celestialOuterGlowMat = new THREE.MeshBasicMaterial({
       map: haloTex,
       color: new THREE.Color('#ffecc4'),
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.36,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
     });
-    this.celestialOuterGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(78, 78), this.celestialOuterGlowMat);
+    this.celestialOuterGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(88, 88), this.celestialOuterGlowMat);
     this.celestialGroup.add(this.celestialOuterGlowMesh);
+
+    this.celestialOrbMat = new THREE.MeshBasicMaterial({
+      map: this.sunOrbTex,
+      color: new THREE.Color('#fff9e2'),
+      transparent: true,
+      side: THREE.DoubleSide,
+      fog: false,
+      depthWrite: false
+    });
+    this.celestialOrbMesh = new THREE.Mesh(new THREE.PlaneGeometry(19.5, 19.5), this.celestialOrbMat);
+    this.celestialOrbMesh.position.z = 0.25;
+    this.celestialGroup.add(this.celestialOrbMesh);
 
     this.celestialGroup.position.set(42, 36, -138);
     this.celestialGroup.lookAt(0, 4, 0);
@@ -7376,36 +7595,66 @@ class IslandOceanWorld {
         if (this._lastSkyMood !== moodKey) {
           this._lastSkyMood = moodKey;
           if (moodKey === 'sunset') {
-            if (this.cloudCrownMat) this.cloudCrownMat.color.set('#fff1e6');
-            this.cloudMat.color.set('#ffe2d0');
-            this.cloudSubMat.color.set('#eaa49c');
-            this.celestialOrbMat.color.set('#ffc482');
+            if (this.cloudUniforms) {
+              this.cloudUniforms.uCloudTop.value.set('#fff5e8');
+              this.cloudUniforms.uCloudMid.value.set('#ffd0be');
+              this.cloudUniforms.uCloudBot.value.set('#cf88a0');
+            }
+            if (this.cloudMistMat) {
+              this.cloudMistMat.color.set('#f6b2b0');
+              this.cloudMistMat.opacity = 0.46;
+            }
+            if (this.celestialOrbMat) {
+              this.celestialOrbMat.map = this.sunOrbTex;
+              this.celestialOrbMat.color.set('#ffc88a');
+              this.celestialOrbMat.needsUpdate = true;
+            }
             this.celestialHaloMat.color.set('#ff9b73');
             if (this.celestialOuterGlowMat) {
               this.celestialOuterGlowMat.color.set('#ff7b6b');
-              this.celestialOuterGlowMat.opacity = 0.40;
+              this.celestialOuterGlowMat.opacity = 0.42;
             }
             this.celestialGroup.position.set(-38, 17, -142);
           } else if (moodKey === 'moonlight') {
-            if (this.cloudCrownMat) this.cloudCrownMat.color.set('#dce8ff');
-            this.cloudMat.color.set('#b4c8ea');
-            this.cloudSubMat.color.set('#748db8');
-            this.celestialOrbMat.color.set('#f8faff');
-            this.celestialHaloMat.color.set('#a8c8ff');
+            if (this.cloudUniforms) {
+              this.cloudUniforms.uCloudTop.value.set('#cce6ff');
+              this.cloudUniforms.uCloudMid.value.set('#6d95c7');
+              this.cloudUniforms.uCloudBot.value.set('#315282');
+            }
+            if (this.cloudMistMat) {
+              this.cloudMistMat.color.set('#446b9e');
+              this.cloudMistMat.opacity = 0.38;
+            }
+            if (this.celestialOrbMat) {
+              this.celestialOrbMat.map = this.moonOrbTex;
+              this.celestialOrbMat.color.set('#ffffff');
+              this.celestialOrbMat.needsUpdate = true;
+            }
+            this.celestialHaloMat.color.set('#b4d8ff');
             if (this.celestialOuterGlowMat) {
-              this.celestialOuterGlowMat.color.set('#6ea4f4');
-              this.celestialOuterGlowMat.opacity = 0.32;
+              this.celestialOuterGlowMat.color.set('#6ca8f8');
+              this.celestialOuterGlowMat.opacity = 0.36;
             }
             this.celestialGroup.position.set(36, 35, -136);
           } else {
-            if (this.cloudCrownMat) this.cloudCrownMat.color.set('#ffffff');
-            this.cloudMat.color.set('#f6fcff');
-            this.cloudSubMat.color.set('#d4ecfa');
-            this.celestialOrbMat.color.set('#fff9e2');
+            if (this.cloudUniforms) {
+              this.cloudUniforms.uCloudTop.value.set('#ffffff');
+              this.cloudUniforms.uCloudMid.value.set('#f2fbff');
+              this.cloudUniforms.uCloudBot.value.set('#cdebfb');
+            }
+            if (this.cloudMistMat) {
+              this.cloudMistMat.color.set('#e4f6ff');
+              this.cloudMistMat.opacity = 0.52;
+            }
+            if (this.celestialOrbMat) {
+              this.celestialOrbMat.map = this.sunOrbTex;
+              this.celestialOrbMat.color.set('#fff9e2');
+              this.celestialOrbMat.needsUpdate = true;
+            }
             this.celestialHaloMat.color.set('#fff2c6');
             if (this.celestialOuterGlowMat) {
               this.celestialOuterGlowMat.color.set('#ffe8b8');
-              this.celestialOuterGlowMat.opacity = 0.34;
+              this.celestialOuterGlowMat.opacity = 0.36;
             }
             this.celestialGroup.position.set(42, 36, -138);
           }
@@ -8449,8 +8698,8 @@ class IslandOceanWorld {
     }
     this._shootingStarNextTimer = 8.5 + Math.random() * 8.0;
 
-    // 4. 네이티브 해상도 원형 별빛 파티클 220개 (픽셀 사각 번짐 없이 또렷하고 부드러운 밤하늘 별무리)
-    const starCount = 220;
+    // 4. 네이티브 해상도 원형 별빛 파티클 260개 + 반짝이는 십자 일등성 42개 (픽셀 번짐 없이 또렷하고 영롱한 밤하늘 별무리)
+    const starCount = 260;
     const starPos = new Float32Array(starCount * 3);
     const starCol = new Float32Array(starCount * 3);
     const starR = 178.0;
@@ -8462,9 +8711,9 @@ class IslandOceanWorld {
       starPos[i * 3 + 1] = Math.sin(el) * starR;
       starPos[i * 3 + 2] = Math.cos(az) * ce * starR;
       if (i % 5 === 0) {
-        starCol[i * 3] = 1.00; starCol[i * 3 + 1] = 0.98; starCol[i * 3 + 2] = 0.89;
+        starCol[i * 3] = 1.00; starCol[i * 3 + 1] = 0.96; starCol[i * 3 + 2] = 0.86;
       } else if (i % 3 === 0) {
-        starCol[i * 3] = 0.82; starCol[i * 3 + 1] = 0.94; starCol[i * 3 + 2] = 1.00;
+        starCol[i * 3] = 0.78; starCol[i * 3 + 1] = 0.95; starCol[i * 3 + 2] = 1.00;
       } else {
         starCol[i * 3] = 0.92; starCol[i * 3 + 1] = 0.96; starCol[i * 3 + 2] = 1.00;
       }
@@ -8486,6 +8735,73 @@ class IslandOceanWorld {
     this.nightSkyStars.visible = false;
     if (this.skySceneryGroup) {
       this.skySceneryGroup.add(this.nightSkyStars);
+    }
+
+    this._crossStarTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const rg = ctx.createRadialGradient(cx, cy, 1, cx, cy, w * 0.44);
+      rg.addColorStop(0.00, 'rgba(255, 255, 255, 1.0)');
+      rg.addColorStop(0.22, 'rgba(218, 246, 255, 0.65)');
+      rg.addColorStop(0.55, 'rgba(170, 224, 255, 0.16)');
+      rg.addColorStop(1.00, 'rgba(170, 224, 255, 0.0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, w, h);
+
+      // 십자 다이아몬드 광선 (가로·세로 빛살)
+      for (let k = 0; k < 2; k++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (k === 1) ctx.rotate(Math.PI * 0.5);
+        ctx.scale(1.0, 0.13);
+        const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, w * 0.48);
+        sg.addColorStop(0.00, 'rgba(255, 255, 255, 0.98)');
+        sg.addColorStop(0.45, 'rgba(210, 245, 255, 0.48)');
+        sg.addColorStop(1.00, 'rgba(210, 245, 255, 0.0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+
+    const crossCount = 42;
+    const crossPos = new Float32Array(crossCount * 3);
+    const crossCol = new Float32Array(crossCount * 3);
+    const crossR = 176.5;
+    for (let i = 0; i < crossCount; i++) {
+      const az = ((i * 83.4 + 29) % 360) * (Math.PI / 180);
+      const el = 0.14 + ((i * 37 + 11) % 88) / 100 * 1.05;
+      const ce = Math.cos(el);
+      crossPos[i * 3] = Math.sin(az) * ce * crossR;
+      crossPos[i * 3 + 1] = Math.sin(el) * crossR;
+      crossPos[i * 3 + 2] = Math.cos(az) * ce * crossR;
+      if (i % 3 === 0) {
+        crossCol[i * 3] = 0.78; crossCol[i * 3 + 1] = 0.97; crossCol[i * 3 + 2] = 1.00;
+      } else if (i % 4 === 0) {
+        crossCol[i * 3] = 1.00; crossCol[i * 3 + 1] = 0.94; crossCol[i * 3 + 2] = 0.82;
+      } else {
+        crossCol[i * 3] = 0.94; crossCol[i * 3 + 1] = 0.97; crossCol[i * 3 + 2] = 1.00;
+      }
+    }
+    const crossStarGeo = new THREE.BufferGeometry();
+    crossStarGeo.setAttribute('position', new THREE.BufferAttribute(crossPos, 3));
+    crossStarGeo.setAttribute('color', new THREE.BufferAttribute(crossCol, 3));
+    this.nightCrossStarsMat = new THREE.PointsMaterial({
+      size: 5.4,
+      map: this._crossStarTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false
+    });
+    this.nightCrossStars = new THREE.Points(crossStarGeo, this.nightCrossStarsMat);
+    this.nightCrossStars.frustumCulled = false;
+    this.nightCrossStars.visible = false;
+    if (this.skySceneryGroup) {
+      this.skySceneryGroup.add(this.nightCrossStars);
     }
   }
 
@@ -8804,14 +9120,22 @@ class IslandOceanWorld {
       }
     }
 
-    // 3. 달빛 밤하늘(및 늦은 노을 하늘) 별빛 및 잔잔히 스치는 별똥별 업데이트
+    // 3. 달빛 밤하늘(및 늦은 노을 하늘) 별빛·십자 일등성 및 잔잔히 스치는 별똥별 업데이트
     const isStarrySky = hasOpenWater && !isUnderwater && (moodKey === 'moonlight' || moodKey === 'sunset');
     if (this.nightSkyStars && this.nightSkyStarsMat) {
       const targetStarOp = (!hasOpenWater || isUnderwater)
         ? 0
-        : (moodKey === 'moonlight' ? 0.88 : (moodKey === 'sunset' ? 0.22 : 0));
+        : (moodKey === 'moonlight' ? 0.92 : (moodKey === 'sunset' ? 0.24 : 0));
       this.nightSkyStarsMat.opacity += (targetStarOp - this.nightSkyStarsMat.opacity) * Math.min(1, dt * 2.4);
       this.nightSkyStars.visible = this.nightSkyStarsMat.opacity > 0.01;
+    }
+    if (this.nightCrossStars && this.nightCrossStarsMat) {
+      const shimmer = 0.88 + Math.sin(this.time * 2.1) * 0.12;
+      const targetCrossOp = (!hasOpenWater || isUnderwater)
+        ? 0
+        : (moodKey === 'moonlight' ? 0.86 * shimmer : (moodKey === 'sunset' ? 0.26 * shimmer : 0));
+      this.nightCrossStarsMat.opacity += (targetCrossOp - this.nightCrossStarsMat.opacity) * Math.min(1, dt * 3.0);
+      this.nightCrossStars.visible = this.nightCrossStarsMat.opacity > 0.01;
     }
     if (isStarrySky) {
       this._shootingStarNextTimer -= dt;

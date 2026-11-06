@@ -10033,16 +10033,38 @@ class OceanMetaverseApp {
         this.sound.depthRatio = depthRatio;
       }
 
-      if (curSpeed > (isSwimTogetherActive ? 1.05 : 1.5)) {
-        this.swimTrailTimer -= dt * ((isSwimTogetherActive ? 1.45 : 1.0) + strokeSurge * 0.8);
+      if (curSpeed > 0.22) {
+        const speedFactor = Math.min(2.2, curSpeed / 2.2);
+        this.swimTrailTimer -= dt * ((isSwimTogetherActive ? 1.45 : 1.15) + speedFactor * 0.85 + strokeSurge * 0.9);
         if (this.swimTrailTimer <= 0) {
-          this.swimTrailTimer = isSwimTogetherActive ? 0.22 : 0.28;
-          const behindPos = new THREE.Vector3(
-            this.playerPos.x - Math.sin(this.playerRotY) * 0.62,
-            this.playerPos.y + 0.08,
-            this.playerPos.z - Math.cos(this.playerRotY) * 0.62
-          );
-          this.creaturesMgr.spawnHeartBubbles(behindPos, strokeSurge > 0.65 ? 2 : 1, false);
+          this.swimTrailTimer = isSwimTogetherActive ? 0.068 : 0.082;
+          const behindDist = 0.42 + Math.random() * 0.36;
+          const sideJitter = (Math.random() - 0.5) * 0.44;
+          const sinR = Math.sin(this.playerRotY);
+          const cosR = Math.cos(this.playerRotY);
+          const behindPos = {
+            x: this.playerPos.x - sinR * behindDist + cosR * sideJitter,
+            y: this.playerPos.y + 0.04 + (Math.random() - 0.3) * 0.22,
+            z: this.playerPos.z - cosR * behindDist - sinR * sideJitter
+          };
+          const bubbleCount = strokeSurge > 0.60 ? 4 : (curSpeed > 1.8 ? 3 : 2);
+          if (this.creaturesMgr.spawnSwimBubbles) {
+            this.creaturesMgr.spawnSwimBubbles(behindPos, bubbleCount, {
+              minScale: 0.065,
+              maxScale: 0.175,
+              spread: 0.42,
+              spreadY: 0.24,
+              minVy: 1.05,
+              maxVy: 1.82,
+              vx: -sinR * 0.22,
+              vz: -cosR * 0.22,
+              wobbleAmp: 0.30,
+              opacity: 0.88,
+              riseToSurface: true
+            });
+          } else {
+            this.creaturesMgr.spawnHeartBubbles(behindPos, bubbleCount, false);
+          }
         }
       }
     } else if (this.waterState === 'surface') {
