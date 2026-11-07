@@ -6086,23 +6086,38 @@ class OceanMetaverseApp {
       ? (this.playerPos ? this.playerPos.y : this.swimDepthOffset)
       : -0.68;
     c._swimStartDepth = curStartDepth;
+    c.baseDepth = curStartDepth;
+    c._hasSwumWithPlayer = true;
     if (this.waterState === 'underwater') {
       this.swimDepthOffset = curStartDepth;
     }
 
     if (this.playerPos && c.root) {
       if (isBuddy) {
-        const pYaw = this.playerRotY || 0;
-        const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
-        const sideDist = Math.max(1.38, 1.08 + sizeScale * 0.62);
-        const startX = this.playerPos.x + Math.cos(pYaw) * sideDist;
-        const startZ = this.playerPos.z - Math.sin(pYaw) * sideDist;
-        const gY = this.world.getGroundHeight(startX, startZ);
-        const startY = this.waterState === 'surface'
-          ? Math.max(gY + 0.58, -0.62)
-          : Math.min(-0.82, Math.max(gY + 0.68, curStartDepth));
-        c.root.position.set(startX, startY, startZ);
-        c.root.rotation.y = pYaw;
+        const curDist = Math.hypot(c.root.position.x - this.playerPos.x, c.root.position.z - this.playerPos.z);
+        if (curDist > 3.6 || c.penguinOnIce) {
+          const pYaw = this.playerRotY || 0;
+          const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
+          const sideDist = Math.max(1.38, 1.08 + sizeScale * 0.62);
+          const startX = this.playerPos.x + Math.cos(pYaw) * sideDist;
+          const startZ = this.playerPos.z - Math.sin(pYaw) * sideDist;
+          const gY = this.world.getGroundHeight(startX, startZ);
+          const startY = this.waterState === 'surface'
+            ? Math.max(gY + 0.58, -0.62)
+            : Math.min(-0.82, Math.max(gY + 0.68, curStartDepth));
+          c.root.position.set(startX, startY, startZ);
+          c.root.rotation.y = pYaw;
+        }
+      }
+      if (c.spec && c.spec.shape !== 'penguin') {
+        c.centerOffset = null;
+        c.burrowAnchor = null;
+        c.kelpClusterAnchor = null;
+        c.coralClusterAnchor = null;
+        c.restAnchor = null;
+      }
+      if (c.schoolLeader) {
+        c.schoolLeader = null;
       }
       const ox = c.centerOffset ? c.centerOffset.x : 0;
       const oz = c.centerOffset ? c.centerOffset.z : 0;
@@ -6110,7 +6125,8 @@ class OceanMetaverseApp {
       const rz = c.root.position.z - oz;
       if (rx * rx + rz * rz > 1.0) {
         c.angle = Math.atan2(rz, rx);
-        c.orbitR = Math.max(c.centerOffset ? 8.0 : 18.0, Math.min(82.0, Math.hypot(rx, rz)));
+        c._needsOrbitSyncFromPos = true;
+        c._needsAngleOffsetSync = true;
       }
       c._wasDisplaced = false;
     }
@@ -6291,8 +6307,27 @@ class OceanMetaverseApp {
 
         if (sess.remainSec <= 0) {
           this.swimTogetherSession = null;
-          // 5.5초 친밀도 보너스 획득 후에도 조이스틱을 움직이거나 창을 닫기 전까지는 물고기 곁을 계속 나란히 유영!
-          this.followingCreature = sc;
+          // 유영 종료 직후 생물이 원래 서식지·군집·심해 궤도로 튕겨 나가 사라지지 않고 현재 위치·수심에서 자연스럽게 유영을 이어가도록 동기화!
+          if (sc && sc.root) {
+            sc._hasSwumWithPlayer = true;
+            sc._buddyFollowYaw = sc.root.rotation.y;
+            sc.root.visible = true;
+            sc._simActive = true;
+            if (sc.spec && sc.spec.shape !== 'penguin') {
+              sc.centerOffset = null;
+              sc.burrowAnchor = null;
+              sc.kelpClusterAnchor = null;
+              sc.coralClusterAnchor = null;
+              sc.restAnchor = null;
+            }
+            if (sc.schoolLeader) {
+              sc.schoolLeader = null;
+            }
+            sc._wasDisplaced = false;
+          }
+          // 5.5초 친밀도 보너스 획득 후에도 조이스틱을 움직이거나 창을 닫기 전까지는 물고기 곁을 계속 나란히 유영! (단짝은 플레이어를 따라오므로 제외)
+          const isBuddyNow = Boolean(this.creaturesMgr && this.creaturesMgr.buddyCreature === sc);
+          this.followingCreature = isBuddyNow ? null : sc;
           this.approachingCreature = null;
           const swimGain = (window.Game && window.Game.AFFINITY_RULES && window.Game.AFFINITY_RULES.swimTogetherGain) || 10;
           this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
@@ -6308,10 +6343,11 @@ class OceanMetaverseApp {
 
     if (!this.observingCreature) return;
     const c = this.observingCreature;
-    if (!c.root || !c.root.visible || this.isWardrobeOpen) {
+    if (!c.root || c._simActive === false || this.isWardrobeOpen) {
       this.closeCreatureObservePanel();
       return;
     }
+    c.root.visible = true;
 
     const dist = this.playerPos ? c.root.position.distanceTo(this.playerPos) : 0;
     const horizDist = this.playerPos ? Math.hypot(c.root.position.x - this.playerPos.x, c.root.position.z - this.playerPos.z) : 0;
@@ -10942,11 +10978,12 @@ class OceanMetaverseApp {
     } else if (this.followingCreature && this.followingCreature.root && this.activeSpace === 'public' && this.waterState !== 'land') {
       const fc = this.followingCreature;
       const isActivelySwimmingTogether = Boolean(this.swimTogetherSession && this.swimTogetherSession.creature === fc);
-      if (!fc.root.visible || (!isActivelySwimmingTogether && this.creaturesMgr && this.creaturesMgr.buddyCreature === fc)) {
+      if (fc._simActive === false || (!isActivelySwimmingTogether && this.creaturesMgr && this.creaturesMgr.buddyCreature === fc)) {
         this.followingCreature = null;
         this.approachingCreature = null;
         this._pendingFollowAction = null;
       } else {
+        fc.root.visible = true;
         const cPos = fc.root.position;
         if (fc.isStaticCoral) {
           const stopR = Math.max(1.25, (fc.bodyRadius || 0.45) + 0.95);
