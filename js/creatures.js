@@ -8494,8 +8494,8 @@ class SeaCreaturesManager {
 
     const res = this.addAffinity(creature, gain, {
       incrementInteraction: !tooFast,
-      heartCount: tooFast ? 0 : 4,
-      hearts: !tooFast,
+      heartCount: 8,
+      hearts: true,
       autoBuddyIfNone: true
     });
     if (res) res.tooFast = tooFast;
@@ -8894,32 +8894,34 @@ class SeaCreaturesManager {
     const THREE = window.THREE;
     if (this.heartParticles.length > 340) return;
     for (let i = 0; i < count; i++) {
-      const useHeart = includeHearts && (i % 2 === 0);
+      const useHeart = includeHearts && (i % 4 !== 3);
       const mat = new THREE.SpriteMaterial({
         map: useHeart ? this.heartTex : this.popTex,
         transparent: true,
-        depthWrite: false
+        depthWrite: false,
+        depthTest: !useHeart
       });
       const sp = new THREE.Sprite(mat);
-      const scale = useHeart ? 0.34 + Math.random() * 0.16 : 0.14 + Math.random() * 0.14;
+      if (useHeart) sp.renderOrder = 15;
+      const scale = useHeart ? 0.42 + Math.random() * 0.22 : 0.14 + Math.random() * 0.14;
       sp.scale.set(scale, scale, 1);
       sp.position.set(
-        pos.x + (Math.random() - 0.5) * 0.85,
-        pos.y + (Math.random() - 0.2) * 0.65,
-        pos.z + (Math.random() - 0.5) * 0.85
+        pos.x + (Math.random() - 0.5) * 0.90,
+        pos.y + 0.18 + Math.random() * 0.55,
+        pos.z + (Math.random() - 0.5) * 0.90
       );
       this.scene.add(sp);
       this.heartParticles.push({
         sprite: sp,
-        vy: 0.82 + Math.random() * 0.68,
+        vy: 0.85 + Math.random() * 0.65,
         vx: (Math.random() - 0.5) * 0.32,
         vz: (Math.random() - 0.5) * 0.32,
         wobbleAmp: 0.28 + Math.random() * 0.18,
         wobbleFreq: 3.6 + Math.random() * 2.2,
         phase: Math.random() * Math.PI * 2,
         age: 0,
-        maxLife: 1.55,
-        life: 1.55
+        maxLife: 1.65,
+        life: 1.65
       });
     }
   }
@@ -9527,9 +9529,9 @@ class SeaCreaturesManager {
       // 함께 유영하기 진행 중에는 하트·물방울을 피워 올리며 시원한 유영 속도로 바다를 활기차게 가르며 나아감!
       if (isSwimmingTogether) {
         c._swimHeartAcc = (c._swimHeartAcc || 0) + dt;
-        if (c._swimHeartAcc >= 0.95) {
+        if (c._swimHeartAcc >= 0.72) {
           c._swimHeartAcc = 0;
-          this.spawnHeartBubbles(c.root.position, 2, true);
+          this.spawnHeartBubbles(c.root.position, 3, true);
         }
       }
 
@@ -10042,7 +10044,7 @@ class SeaCreaturesManager {
         const avZ = c._avoidZ || 0;
         c._bankRoll = (c._bankRoll || 0) * 0.86;
 
-        if (c.schoolLeader && c.schoolLeader.root && this.buddyCreature !== c.schoolLeader) {
+        if (!isSwimmingTogether && c.schoolLeader && c.schoolLeader.root && this.buddyCreature !== c.schoolLeader) {
           const leader = c.schoolLeader;
           if (!leader.root.visible) {
             c.root.visible = false;
@@ -10261,8 +10263,8 @@ class SeaCreaturesManager {
               const rz = curPos.z - oz;
               if (rx * rx + rz * rz > 1.0) {
                 c.angle = Math.atan2(rz, rx);
-                if (isSchoolWithSwimPartner) {
-                  c.orbitR = Math.max(c.centerOffset ? 8.0 : 25.5, Math.min(82.0, Math.hypot(rx, rz)));
+                if (isSchoolWithSwimPartner || isSwimmingTogether) {
+                  c.orbitR = Math.max(c.centerOffset ? 8.0 : 18.0, Math.min(82.0, Math.hypot(rx, rz)));
                 }
               }
             }
@@ -10290,7 +10292,9 @@ class SeaCreaturesManager {
 
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
             const isWildLargeDeep = !isSchoolWithSwimPartner && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (sizeScale >= 1.55 || specBaseScale >= 1.55);
-            const minWildOrbitR = isWildLargeDeep ? (specBaseScale >= 3.0 ? 66.0 : 59.0) : (c.centerOffset ? 5.5 : 25.0);
+            const minWildOrbitR = isSwimmingTogether
+              ? (c.centerOffset ? 5.5 : 18.0)
+              : (isWildLargeDeep ? (specBaseScale >= 3.0 ? 66.0 : 59.0) : (c.centerOffset ? 5.5 : 25.0));
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
               ? ((4.55 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
@@ -10363,7 +10367,14 @@ class SeaCreaturesManager {
             const gY = this._getCachedGroundY(c, cx, cz);
             const partnerAtSurface = Boolean(isSchoolWithSwimPartner && playerState && playerState.waterState === 'surface');
             let cy = c.baseDepth;
-            if (partnerAtSurface && c.spec.shape !== 'seabird') {
+            if (isSwimmingTogether && !partnerAtSurface && c.spec.shape !== 'seabird') {
+              // 내가 있던 바로 그 수심에서 그대로 나란히 함께 유영 (수면 위로 강제 상승하지 않음)
+              const minFloorClear = 0.65 + (sizeScale > 1.8 ? sizeScale * 0.34 : 0);
+              const maxSurfClear = -0.82 - Math.min(0.45, sizeScale * 0.24);
+              const holdDepth = Number.isFinite(c._swimStartDepth) ? c._swimStartDepth : (Number.isFinite(py) ? py : c.baseDepth);
+              const gentleBob = Math.sin(elapsed * 1.6 + c.phase) * 0.16;
+              cy = Math.min(maxSurfClear, Math.max(gY + minFloorClear, holdDepth + gentleBob));
+            } else if (partnerAtSurface && c.spec.shape !== 'seabird') {
               const minFloorClear = 0.65 + (sizeScale > 1.8 ? sizeScale * 0.34 : 0);
               const surfSwimY = -0.62 - Math.min(0.55, sizeScale * 0.16) + Math.sin(elapsed * 1.9 + c.phase) * 0.10;
               cy = Math.max(gY + minFloorClear, surfSwimY);
@@ -11249,9 +11260,9 @@ class SeaCreaturesManager {
 
     if (swimTogetherHearts) {
       c._remoteHeartAcc = (c._remoteHeartAcc || 0) + dt;
-      if (c._remoteHeartAcc >= 1.05) {
+      if (c._remoteHeartAcc >= 0.72) {
         c._remoteHeartAcc = 0;
-        this.spawnHeartBubbles(c.root.position, 2, false);
+        this.spawnHeartBubbles(c.root.position, 3, true);
       }
     }
 
@@ -11264,15 +11275,15 @@ class SeaCreaturesManager {
       const fGY = this.world ? this.world.getGroundHeight(tfx, tfz) : -4.0;
       const safeY = Math.min(-0.35, Math.max(fGY + 0.42, tfy));
       const dFish = Math.hypot(tfx - c.root.position.x, safeY - c.root.position.y, tfz - c.root.position.z);
-      if (dFish > 16.0) {
+      if (dFish > 10.0) {
         c.root.position.set(tfx, safeY, tfz);
         c.root.rotation.y = tfr;
       } else {
-        const lerpF = Math.min(1, dt * 7.8);
+        const lerpF = Math.min(1, dt * 11.5);
         c.root.position.x += (tfx - c.root.position.x) * lerpF;
         c.root.position.y += (safeY - c.root.position.y) * lerpF;
         c.root.position.z += (tfz - c.root.position.z) * lerpF;
-        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, tfr, Math.min(1, dt * 8.5));
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, tfr, Math.min(1, dt * 11.5));
       }
       if (isPenguin) {
         c.root.rotation.x += ((1.50 + Math.sin(elapsed * 2.6 + c.phase) * 0.06) - c.root.rotation.x) * Math.min(1, dt * 6.0);

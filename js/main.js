@@ -5755,14 +5755,21 @@ class OceanMetaverseApp {
       this.sound.playPop();
       return;
     }
+    const isBuddy = Boolean(this.creaturesMgr && this.creaturesMgr.buddyCreature === c);
     const dist = this.playerPos ? c.root.position.distanceTo(this.playerPos) : 0;
     const reachDist = this._getCreatureReachDist(c);
-    if (dist > reachDist + 2.5 && this.waterState !== 'land') {
+    if (!isBuddy && dist > reachDist + 2.5 && this.waterState !== 'land') {
       this.sound.playPop();
+      if (this.creaturesMgr && c.root) {
+        this.creaturesMgr.spawnHeartBubbles(c.root.position, 6, true);
+      }
       this._startApproachCreature(c, 'pet');
       return;
     }
     this._faceCreatureSmoothly(c, 1.0);
+    if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
+      this.creaturesMgr.spawnEmoteVFX('heart', c.root.position, this.playerRotY || 0, true);
+    }
     const res = this.creaturesMgr.touchCreature(c);
     this._handleCreatureInteractionResult(res, 'pet');
     this._broadcastCreatureAction('pet', c);
@@ -6070,10 +6077,45 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (this.waterState === 'surface' && c.root.position.y < -1.0) {
+    const isBuddy = Boolean(this.creaturesMgr && this.creaturesMgr.buddyCreature === c);
+    if (this.waterState === 'surface' && !isBuddy && c.root.position.y < -1.0) {
       const gY = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
       this.swimDepthOffset = Math.max(gY + 0.85, Math.min(-1.6, c.root.position.y));
       this._setWaterState('underwater');
+    }
+
+    // 내가 있던 위치·수심에서 바로 함께 유영을 시작하도록 기준 수심 및 궤도 동기화!
+    const curStartDepth = this.waterState === 'underwater'
+      ? (this.playerPos ? this.playerPos.y : this.swimDepthOffset)
+      : -0.68;
+    c._swimStartDepth = curStartDepth;
+    if (this.waterState === 'underwater') {
+      this.swimDepthOffset = curStartDepth;
+    }
+
+    if (this.playerPos && c.root) {
+      if (isBuddy) {
+        const pYaw = this.playerRotY || 0;
+        const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
+        const sideDist = Math.max(1.38, 1.08 + sizeScale * 0.62);
+        const startX = this.playerPos.x + Math.cos(pYaw) * sideDist;
+        const startZ = this.playerPos.z - Math.sin(pYaw) * sideDist;
+        const gY = this.world.getGroundHeight(startX, startZ);
+        const startY = this.waterState === 'surface'
+          ? Math.max(gY + 0.58, -0.62)
+          : Math.min(-0.82, Math.max(gY + 0.68, curStartDepth));
+        c.root.position.set(startX, startY, startZ);
+        c.root.rotation.y = pYaw;
+      }
+      const ox = c.centerOffset ? c.centerOffset.x : 0;
+      const oz = c.centerOffset ? c.centerOffset.z : 0;
+      const rx = c.root.position.x - ox;
+      const rz = c.root.position.z - oz;
+      if (rx * rx + rz * rz > 1.0) {
+        c.angle = Math.atan2(rz, rx);
+        c.orbitR = Math.max(c.centerOffset ? 8.0 : 18.0, Math.min(82.0, Math.hypot(rx, rz)));
+      }
+      c._wasDisplaced = false;
     }
 
     const rules = (window.Game && window.Game.AFFINITY_RULES) || {};
@@ -6087,6 +6129,7 @@ class OceanMetaverseApp {
       creature: c,
       remainSec: dur,
       totalSec: dur,
+      startDepth: curStartDepth,
       turnDir: Math.random() > 0.5 ? 1 : -1
     };
 
@@ -6112,9 +6155,10 @@ class OceanMetaverseApp {
       return;
     }
 
+    const isBuddy = Boolean(this.creaturesMgr && this.creaturesMgr.buddyCreature === c);
     const dist = this.playerPos ? c.root.position.distanceTo(this.playerPos) : 0;
     const reachDist = this._getCreatureReachDist(c);
-    if (dist > reachDist + 3.5 && this.waterState !== 'land') {
+    if (!isBuddy && dist > reachDist + 3.5 && this.waterState !== 'land') {
       this.sound.playPop();
       this._startApproachCreature(c, 'gift');
       return;
@@ -6175,7 +6219,7 @@ class OceanMetaverseApp {
       this.sound.playPop();
       this.player.triggerHappy(1.2);
       if (worldPos) {
-        this.creaturesMgr.spawnHeartBubbles(worldPos, 2, false);
+        this.creaturesMgr.spawnHeartBubbles(worldPos, 6, true);
       }
       return;
     }
@@ -6240,8 +6284,12 @@ class OceanMetaverseApp {
         const nowSwimSec = performance.now() * 0.001;
         if (this.waterState === 'underwater' && (!this._manualDepthHoldUntil || nowSwimSec >= this._manualDepthHoldUntil)) {
           const gY = this.world.getGroundHeight(sc.root.position.x, sc.root.position.z);
-          const desiredDepth = Math.max(gY + 0.85, Math.min(-0.72, sc.root.position.y + 0.12));
+          const refDepth = Number.isFinite(sess.startDepth) ? sess.startDepth : sc.root.position.y;
+          const desiredDepth = Math.max(gY + 0.85, Math.min(-0.82, refDepth));
           this.swimDepthOffset += (desiredDepth - this.swimDepthOffset) * Math.min(1, dt * 6.5);
+        } else if (this.waterState === 'underwater' && this.playerPos) {
+          sess.startDepth = this.playerPos.y;
+          sc._swimStartDepth = this.playerPos.y;
         }
 
         if (sess.remainSec <= 0) {
@@ -6276,11 +6324,11 @@ class OceanMetaverseApp {
     if ((this.followingCreature === c || this.approachingCreature === c) && this.waterState !== 'land') {
       const cPos = c.root.position;
       const nowSec = performance.now() * 0.001;
-      if (this.waterState === 'underwater' && (!this._manualDepthHoldUntil || nowSec >= this._manualDepthHoldUntil)) {
+      const isInSwimSession = Boolean(this.swimTogetherSession && this.swimTogetherSession.creature === c);
+      if (!isInSwimSession && this.waterState === 'underwater' && (!this._manualDepthHoldUntil || nowSec >= this._manualDepthHoldUntil)) {
         const gY = this.world.getGroundHeight(cPos.x, cPos.z);
-        const desiredDepth = Math.max(gY + 0.85, Math.min(-0.72, cPos.y + 0.12));
-        const depthRate = (this.swimTogetherSession && this.swimTogetherSession.creature === c) ? 6.5 : 4.2;
-        this.swimDepthOffset += (desiredDepth - this.swimDepthOffset) * Math.min(1, dt * depthRate);
+        const desiredDepth = Math.max(gY + 0.85, Math.min(-0.72, cPos.y));
+        this.swimDepthOffset += (desiredDepth - this.swimDepthOffset) * Math.min(1, dt * 4.2);
       }
 
       if (c.isStaticCoral) {
@@ -12064,7 +12112,8 @@ class OceanMetaverseApp {
       }
     };
 
-    // 100~500명 동시 접속 시 원거리·비가시권 이름표 DOM 레이아웃 부하를 0으로 만드는 가상화 예산(최대 22개 근접 다이버 표시)
+    // 100~500명 동시 접속 시 원거리·비가시권 이름표 DOM 레이아웃 부하를 0으로 만드는 가상화 예산
+    // 실제 접속 다이버(isNpc === false)는 멀리서도(맵 전체 어디서든) 닉네임 택이 선명하게 보이도록 무제한 표시!
     let remoteVisibleCount = 0;
     const maxRemoteLabels = 22;
     const maxRemoteDistSq = 34 * 34;
@@ -12096,7 +12145,7 @@ class OceanMetaverseApp {
 
       if (!isMe) {
         // 해변·수면 위에서 다각도로 둘러볼 때 바닷속 깊은 곳 NPC 이름표가 모래사장 위로 겹쳐 보이지 않도록 처리
-        // 단, 실제 접속 중인 다른 다이버(item.role === 'remote')의 이름표는 물속·물위 어디서든 항상 표시!
+        // 단, 실제 접속 중인 다른 다이버(isNpc === false)의 이름표는 멀리서도, 물속·물위 어디서든 항상 표시!
         if (item.isNpc && this.waterState !== 'underwater' && tPos.y < -1.1 && (item.bubbleTimer <= 0 || tPos.y < -5.5)) {
           hideLabelDOM(item, false);
           continue;
@@ -12104,7 +12153,7 @@ class OceanMetaverseApp {
         const dx = tPos.x - refX;
         const dz = tPos.z - refZ;
         const distSq = dx * dx + dz * dz;
-        const maxDistSq = item.isNpc ? maxRemoteDistSq : (145 * 145);
+        const maxDistSq = item.isNpc ? maxRemoteDistSq : (600 * 600);
         if (distSq > maxDistSq && item.bubbleTimer <= 0) {
           hideLabelDOM(item, false);
           continue;
@@ -12112,11 +12161,11 @@ class OceanMetaverseApp {
         const cdx = tPos.x - camPos.x;
         const cdy = (tPos.y + 1.2) - camPos.y;
         const cdz = tPos.z - camPos.z;
-        if (cdx * camDir.x + cdy * camDir.y + cdz * camDir.z <= 0.15) {
+        if (cdx * camDir.x + cdy * camDir.y + cdz * camDir.z <= 0.05) {
           hideLabelDOM(item, false);
           continue;
         }
-        if (remoteVisibleCount >= maxRemoteLabels && item.bubbleTimer <= 0) {
+        if (item.isNpc && remoteVisibleCount >= maxRemoteLabels && item.bubbleTimer <= 0) {
           hideLabelDOM(item, false);
           continue;
         }
@@ -12134,12 +12183,12 @@ class OceanMetaverseApp {
       }
       proj.project(this.camera);
 
-      if (proj.z > 1 || proj.x < -1.12 || proj.x > 1.12 || proj.y < -1.12 || proj.y > 1.12) {
+      if (proj.z > 1 || proj.x < -1.15 || proj.x > 1.15 || proj.y < -1.15 || proj.y > 1.15) {
         hideLabelDOM(item, false);
         continue;
       }
 
-      if (!isMe) remoteVisibleCount++;
+      if (item.isNpc) remoteVisibleCount++;
 
       if (item._domHidden) {
         item.wrap.style.display = '';
@@ -12681,11 +12730,14 @@ class OceanMetaverseApp {
     const pos = peer.char.group.position;
     const rotY = peer.char.group.rotation.y;
     const frontPos = new THREE.Vector3(pos.x + Math.sin(rotY) * 1.1, pos.y + 0.5, pos.z + Math.cos(rotY) * 1.1);
+    if (typeof this.creaturesMgr.spawnEmoteVFX === 'function') {
+      this.creaturesMgr.spawnEmoteVFX('heart', frontPos, rotY, true);
+    }
     if (kind === 'gift') {
-      this.creaturesMgr.spawnBubbleRing(frontPos, false);
-      this.creaturesMgr.spawnHeartBubbles(frontPos, 10, false);
+      this.creaturesMgr.spawnBubbleRing(frontPos, true);
+      this.creaturesMgr.spawnHeartBubbles(frontPos, 12, true);
     } else {
-      this.creaturesMgr.spawnHeartBubbles(frontPos, 5, false);
+      this.creaturesMgr.spawnHeartBubbles(frontPos, 8, true);
     }
   }
 
@@ -12716,19 +12768,23 @@ class OceanMetaverseApp {
     }
     const st = peer.animState || {};
     const hasExactFishPos = mode === 'swim' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0);
+    const charPos = (peer.char && peer.char.group) ? peer.char.group.position : peer.targetPos;
+    const initFx = hasExactFishPos && charPos && peer.targetPos ? (charPos.x + (st.fx - peer.targetPos.x)) : st.fx;
+    const initFy = hasExactFishPos && charPos && peer.targetPos ? (charPos.y + (st.fy - peer.targetPos.y)) : st.fy;
+    const initFz = hasExactFishPos && charPos && peer.targetPos ? (charPos.z + (st.fz - peer.targetPos.z)) : st.fz;
     const spawnPos = hasExactFishPos
-      ? { x: st.fx, y: st.fy, z: st.fz }
-      : (peer.char && peer.char.group ? peer.char.group.position : peer.targetPos);
+      ? { x: initFx, y: initFy, z: initFz }
+      : charPos;
     const obj = typeof this.creaturesMgr.createRemotePeerBuddy === 'function'
       ? this.creaturesMgr.createRemotePeerBuddy(sid, spawnPos)
       : null;
     if (obj && obj.root && hasExactFishPos) {
-      obj.root.position.set(st.fx, st.fy, st.fz);
+      obj.root.position.set(initFx, initFy, initFz);
       obj.root.rotation.y = Number(st.fr) || 0;
     }
     peer.interactFish = obj ? { obj, mode, until } : null;
     if (obj && mode === 'swim') {
-      this.creaturesMgr.spawnBubbleRing(obj.root.position, false);
+      this.creaturesMgr.spawnBubbleRing(obj.root.position, true);
     }
     this._syncRemotePeerLabelText(peer);
   }
@@ -13021,7 +13077,7 @@ class OceanMetaverseApp {
       this.creaturesMgr.spawnEmoteVFX(emoteType, pos, rotY, false);
     }
     if (emoteType === 'heart') {
-      this.creaturesMgr.spawnHeartBubbles(frontPos, 6, false);
+      this.creaturesMgr.spawnHeartBubbles(frontPos, 8, true);
     } else if (emoteType === 'cheer') {
       this.creaturesMgr.spawnBubbleRing(pos, false);
     } else {
@@ -13107,7 +13163,7 @@ class OceanMetaverseApp {
           st,
           dt,
           performance.now() * 0.001,
-          !sameAsInteract && distSq < 150 * 150
+          !sameAsInteract && distSq < 360 * 360
         );
       }
 
@@ -13119,6 +13175,10 @@ class OceanMetaverseApp {
           this._setRemotePeerInteractFish(peer, '', 'face', 0);
         } else {
           const hasExactFishPos = iFish.mode === 'swim' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0);
+          // 상대방 다이버의 보간된 현재 위치(pos)에 물고기의 상대 오프셋을 더해, 다이버 옆에 100% 빈틈없이 밀착 동기화!
+          const syncedFx = hasExactFishPos ? (pos.x + (st.fx - peer.targetPos.x)) : st.fx;
+          const syncedFy = hasExactFishPos ? (pos.y + (st.fy - peer.targetPos.y)) : st.fy;
+          const syncedFz = hasExactFishPos ? (pos.z + (st.fz - peer.targetPos.z)) : st.fz;
           this.creaturesMgr.updateRemotePeerBuddy(
             iFish.obj,
             pos,
@@ -13126,15 +13186,15 @@ class OceanMetaverseApp {
             st,
             dt,
             nowSec,
-            distSq < 150 * 150,
+            distSq < 360 * 360,
             iFish.mode === 'face'
               ? { face: true }
               : {
                   sideSign: peer.buddyObj ? -1 : 1,
                   exactFishPos: hasExactFishPos,
-                  fx: st.fx,
-                  fy: st.fy,
-                  fz: st.fz,
+                  fx: syncedFx,
+                  fy: syncedFy,
+                  fz: syncedFz,
                   fr: st.fr,
                   swimTogetherHearts: st.sm === 2
                 }
