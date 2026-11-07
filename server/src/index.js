@@ -8,6 +8,7 @@ import {
 import {
   handleAuthRoutes,
   recordDailyVisitInDb,
+  addDailyStayInDb,
   resetDailyVisitorsInDb,
   getAdminDbStats,
   verifyMemberToken
@@ -452,16 +453,54 @@ export class MulseomRoom extends DurableObject {
     }
 
     const summary = this._buildAdminSummary(shells, now);
-    const joinedNow = this._getJoinedSessions().length;
+    const joinedSessions = this._getJoinedSessions();
+    const joinedNow = joinedSessions.length;
+    const onlineTokens = [];
+    for (const { ws: peerWs, session: peerSess } of joinedSessions) {
+      if (peerSess && (peerSess.visitToken || peerSess.id)) {
+        onlineTokens.push(String(peerSess.visitToken || peerSess.id));
+      }
+      if (action !== 'reset_visitors') {
+        await this._flushSessionStay(peerWs, peerSess, now, true);
+      }
+    }
     const todayCount = await this._getTodayCount(joinedNow);
     return Response.json({
       ok: true,
       onlineCount: joinedNow,
       todayCount,
+      onlineTokens,
       shells: summary.letters,
       letters: summary.letters,
       ornamentCount: summary.ornamentCount
     });
+  }
+
+  async _flushSessionStay(ws, session, now = Date.now(), force = false) {
+    if (!session || !session.joined) return;
+    const lastFlush = Number(session.lastStayFlushedAt) || Number(session.connectedAt) || now;
+    const elapsedMs = now - lastFlush;
+    if (!force && elapsedMs < 25000) return;
+    const deltaSec = Math.max(0, Math.min(600, Math.round(elapsedMs / 1000)));
+    session.lastStayFlushedAt = now;
+    try {
+      ws.serializeAttachment(session);
+    } catch (e) {
+      // 무시
+    }
+    if (deltaSec > 0) {
+      await addDailyStayInDb(
+        this.env,
+        getKstDateKey(),
+        session.visitToken || session.id,
+        deltaSec,
+        {
+          room: session.room || 'island-1',
+          nickname: session.name || '',
+          isMember: Boolean(session.member)
+        }
+      );
+    }
   }
 
   _getJoinedSessions(excludeWs = null) {
@@ -540,7 +579,7 @@ export class MulseomRoom extends DurableObject {
     return stats;
   }
 
-  async _recordVisitAndGetTodayCount(visitToken, currentOnline, roomName = 'island-1') {
+  async _recordVisitAndGetTodayCount(visitToken, currentOnline, roomName = 'island-1', meta = {}) {
     const stats = await this._loadTodayStats();
     const cleanToken = typeof visitToken === 'string'
       ? visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
@@ -563,7 +602,8 @@ export class MulseomRoom extends DurableObject {
       this.env,
       stats.date,
       cleanToken || `anon_${Date.now()}`,
-      roomName
+      roomName,
+      meta
     );
     if (typeof dbCount === 'number' && dbCount > stats.count) {
       stats.count = dbCount;
@@ -632,7 +672,8 @@ export class MulseomRoom extends DurableObject {
       shellLetterTimes: [],
       lastShellLetterAt: 0,
       lastShellLetterText: '',
-      connectedAt: Date.now()
+      connectedAt: Date.now(),
+      lastStayFlushedAt: Date.now()
     };
 
     this.ctx.acceptWebSocket(server);
@@ -683,6 +724,8 @@ export class MulseomRoom extends DurableObject {
       }
 
       session.joined = true;
+      session.connectedAt = now;
+      session.lastStayFlushedAt = now;
       session.member = await verifyMemberToken(this.env, msg.auth);
       session.visitToken = typeof msg.visitToken === 'string'
         ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
@@ -695,7 +738,12 @@ export class MulseomRoom extends DurableObject {
       ws.serializeAttachment(session);
 
       const onlineCount = others.length + 1;
-      const todayCount = await this._recordVisitAndGetTodayCount(session.visitToken, onlineCount, session.room || 'island-1');
+      const todayCount = await this._recordVisitAndGetTodayCount(
+        session.visitToken,
+        onlineCount,
+        session.room || 'island-1',
+        { nickname: session.name, isMember: Boolean(session.member) }
+      );
       const allShells = await this._loadRoomShells(now);
       const visibleShells = allShells.filter(s => s && !s.hidden).map(publicShellView);
       const peers = [];
@@ -761,6 +809,7 @@ export class MulseomRoom extends DurableObject {
       if (msg.space !== undefined) session.space = sanitizeSpace(msg.space);
       if (msg.pose !== undefined) session.pose = sanitizePose(msg.pose);
       ws.serializeAttachment(session);
+      this._flushSessionStay(ws, session, now, false).catch(() => {});
 
       const onlineCount = this._getJoinedSessions().length;
       const todayCount = await this._getTodayCount(onlineCount);
@@ -802,6 +851,7 @@ export class MulseomRoom extends DurableObject {
         session.pose = sanitizePose(msg);
       }
       ws.serializeAttachment(session);
+      this._flushSessionStay(ws, session, now, false).catch(() => {});
 
       if (!session.active) return;
 
@@ -1172,6 +1222,7 @@ export class MulseomRoom extends DurableObject {
     }
     const remaining = this._getJoinedSessions(ws);
     if (session && session.joined) {
+      await this._flushSessionStay(ws, session, Date.now(), true);
       session.joined = false;
       try {
         ws.serializeAttachment(session);
@@ -1365,7 +1416,7 @@ export default {
         body: JSON.stringify(action === 'reset_visitors' ? { action: 'list' } : body)
       });
       const data = await doRes.json();
-      const dbStats = await getAdminDbStats(env, 14);
+      const dbStats = await getAdminDbStats(env, 30, Array.isArray(data.onlineTokens) ? data.onlineTokens : []);
       if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
         dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
       }

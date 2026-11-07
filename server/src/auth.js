@@ -195,31 +195,69 @@ export async function ensureSchema(env) {
       first_seen_at INTEGER NOT NULL,
       last_seen_at INTEGER NOT NULL,
       room TEXT NOT NULL DEFAULT 'island-1',
+      stay_sec INTEGER NOT NULL DEFAULT 0,
+      nickname TEXT NOT NULL DEFAULT '',
+      is_member INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (date_key, visit_token)
     )`
   ).run();
+  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN stay_sec INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN nickname TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN is_member INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_daily_visitors_date ON daily_visitors(date_key)`).run().catch(() => {});
   schemaReady = true;
 }
 
-export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'island-1') {
+export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'island-1', meta = {}) {
   if (!env || !env.DB || !dateKey || !visitToken) return null;
+  // 개발계 DB는 방문자 집계를 따로 수집하지 않고 운영계(production)만 수집
+  if (String(env.ENV_NAME || '') !== 'production') return null;
   try {
     await ensureSchema(env);
     const now = Date.now();
+    const nick = String((meta && meta.nickname) || '').trim().slice(0, 16);
+    const isMem = meta && meta.isMember ? 1 : 0;
     await env.DB.prepare(
-      `INSERT INTO daily_visitors (date_key, visit_token, first_seen_at, last_seen_at, room)
-       VALUES (?1, ?2, ?3, ?3, ?4)
+      `INSERT INTO daily_visitors (date_key, visit_token, first_seen_at, last_seen_at, room, stay_sec, nickname, is_member)
+       VALUES (?1, ?2, ?3, ?3, ?4, 0, ?5, ?6)
        ON CONFLICT(date_key, visit_token) DO UPDATE SET
          last_seen_at = ?3,
-         room = ?4`
-    ).bind(String(dateKey), String(visitToken), now, String(room || 'island-1')).run();
+         room = ?4,
+         nickname = CASE WHEN ?5 != '' THEN ?5 ELSE daily_visitors.nickname END,
+         is_member = CASE WHEN ?6 = 1 THEN 1 ELSE daily_visitors.is_member END`
+    ).bind(String(dateKey), String(visitToken), now, String(room || 'island-1'), nick, isMem).run();
     const row = await env.DB.prepare(
       `SELECT COUNT(*) AS cnt FROM daily_visitors WHERE date_key = ?1`
     ).bind(String(dateKey)).first();
     return Math.max(1, Number(row && row.cnt) || 1);
   } catch (e) {
     return null;
+  }
+}
+
+export async function addDailyStayInDb(env, dateKey, visitToken, addSec = 0, meta = {}) {
+  if (!env || !env.DB || !dateKey || !visitToken) return false;
+  if (String(env.ENV_NAME || '') !== 'production') return false;
+  const cleanSec = Math.max(0, Math.min(3600, Math.round(Number(addSec) || 0)));
+  try {
+    await ensureSchema(env);
+    const now = Date.now();
+    const room = String((meta && meta.room) || 'island-1');
+    const nick = String((meta && meta.nickname) || '').trim().slice(0, 16);
+    const isMem = meta && meta.isMember ? 1 : 0;
+    await env.DB.prepare(
+      `INSERT INTO daily_visitors (date_key, visit_token, first_seen_at, last_seen_at, room, stay_sec, nickname, is_member)
+       VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7)
+       ON CONFLICT(date_key, visit_token) DO UPDATE SET
+         last_seen_at = ?3,
+         room = ?4,
+         stay_sec = daily_visitors.stay_sec + ?5,
+         nickname = CASE WHEN ?6 != '' THEN ?6 ELSE daily_visitors.nickname END,
+         is_member = CASE WHEN ?7 = 1 THEN 1 ELSE daily_visitors.is_member END`
+    ).bind(String(dateKey), String(visitToken), now, room, cleanSec, nick, isMem).run();
+    return true;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -239,13 +277,14 @@ export async function resetDailyVisitorsInDb(env, dateKey, scope = 'today') {
   }
 }
 
-export async function getAdminDbStats(env, days = 30) {
+export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
   if (!env || !env.DB) {
     return { dbBound: false };
   }
   try {
     await ensureSchema(env);
     const todayKey = kstDateKey();
+    const onlineTokenSet = new Set(Array.isArray(liveOnlineTokens) ? liveOnlineTokens.map(String) : []);
     const dayKeys = [];
     const baseMs = Date.now() + 9 * 3600 * 1000;
     for (let i = 0; i < days; i++) {
@@ -278,20 +317,29 @@ export async function getAdminDbStats(env, days = 30) {
       if (byProvider[p] !== undefined) byProvider[p] += c;
     }
 
-    // 2. 일별 순방문자 수 (daily_visitors 테이블)
+    // 2. 일별 순방문자 수 및 체류시간(머문 시간) 집계 (daily_visitors 테이블)
     const visitRows = await env.DB.prepare(
-      `SELECT date_key, COUNT(*) AS cnt FROM daily_visitors WHERE date_key >= ?1 GROUP BY date_key`
+      `SELECT date_key,
+              COUNT(*) AS cnt,
+              SUM(MAX(COALESCE(stay_sec, 0), MIN(7200, MAX(0, CAST((last_seen_at - first_seen_at) / 1000 AS INTEGER))))) AS total_stay_sec
+       FROM daily_visitors
+       WHERE date_key >= ?1
+       GROUP BY date_key`
     ).bind(oldestKey).all();
     const visitMap = new Map();
+    const stayMap = new Map();
     for (const r of (visitRows && visitRows.results) || []) {
-      visitMap.set(String(r.date_key), Number(r.cnt) || 0);
+      const dk = String(r.date_key);
+      visitMap.set(dk, Number(r.cnt) || 0);
+      stayMap.set(dk, Number(r.total_stay_sec) || 0);
     }
 
-    // 2-b. 월별 방문자 수 (월간 일별 방문 합계 및 월간 고유 방문 기기 수)
+    // 2-b. 월별 방문자 수 (월간 일별 방문 합계, 월간 고유 방문 기기 수, 체류시간 합계)
     const monthlyVisitRows = await env.DB.prepare(
       `SELECT substr(date_key, 1, 7) AS month_key,
               COUNT(*) AS total_visits,
-              COUNT(DISTINCT visitor_id) AS unique_visitors
+              COUNT(DISTINCT visit_token) AS unique_visitors,
+              SUM(MAX(COALESCE(stay_sec, 0), MIN(7200, MAX(0, CAST((last_seen_at - first_seen_at) / 1000 AS INTEGER))))) AS total_stay_sec
        FROM daily_visitors
        WHERE date_key >= ?1
        GROUP BY month_key`
@@ -300,7 +348,8 @@ export async function getAdminDbStats(env, days = 30) {
     for (const r of (monthlyVisitRows && monthlyVisitRows.results) || []) {
       monthlyVisitMap.set(String(r.month_key || ''), {
         totalVisits: Number(r.total_visits) || 0,
-        uniqueVisitors: Number(r.unique_visitors) || 0
+        uniqueVisitors: Number(r.unique_visitors) || 0,
+        totalStaySec: Number(r.total_stay_sec) || 0
       });
     }
 
@@ -356,9 +405,13 @@ export async function getAdminDbStats(env, days = 30) {
 
     const dailySeries = dayKeys.map(dk => {
       const sg = signupMap.get(dk) || { total: 0, kakao: 0, naver: 0, google: 0 };
+      const vis = visitMap.get(dk) || 0;
+      const totStay = stayMap.get(dk) || 0;
       return {
         date: dk,
-        visitors: visitMap.get(dk) || 0,
+        visitors: vis,
+        totalStaySec: totStay,
+        avgStaySec: vis > 0 ? Math.round(totStay / vis) : 0,
         newMembers: sg.total,
         kakaoNew: sg.kakao,
         naverNew: sg.naver,
@@ -368,12 +421,16 @@ export async function getAdminDbStats(env, days = 30) {
     });
 
     const monthlySeries = monthKeys.map(mk => {
-      const mv = monthlyVisitMap.get(mk) || { totalVisits: 0, uniqueVisitors: 0 };
+      const mv = monthlyVisitMap.get(mk) || { totalVisits: 0, uniqueVisitors: 0, totalStaySec: 0 };
       const ms = monthlySignupMap.get(mk) || { total: 0, kakao: 0, naver: 0, google: 0 };
+      const vis = mv.totalVisits;
+      const totStay = mv.totalStaySec || 0;
       return {
         month: mk,
-        visitors: mv.totalVisits,
+        visitors: vis,
         uniqueVisitors: mv.uniqueVisitors,
+        totalStaySec: totStay,
+        avgStaySec: vis > 0 ? Math.round(totStay / vis) : 0,
         newMembers: ms.total,
         kakaoNew: ms.kakao,
         naverNew: ms.naver,
@@ -382,7 +439,37 @@ export async function getAdminDbStats(env, days = 30) {
       };
     });
 
-    // 4. 최근 가입·접속 회원 목록 (최대 30명)
+    // 4. 최근 방문자 및 머문 시간 목록 (최대 50건)
+    const recentVisitorRows = await env.DB.prepare(
+      `SELECT date_key, visit_token, first_seen_at, last_seen_at, room,
+              COALESCE(stay_sec, 0) AS stay_sec,
+              COALESCE(nickname, '') AS nickname,
+              COALESCE(is_member, 0) AS is_member
+       FROM daily_visitors
+       ORDER BY date_key DESC, last_seen_at DESC
+       LIMIT 50`
+    ).all();
+    const recentVisitors = ((recentVisitorRows && recentVisitorRows.results) || []).map(v => {
+      const firstAt = Number(v.first_seen_at) || 0;
+      const lastAt = Number(v.last_seen_at) || firstAt;
+      const spanSec = Math.min(7200, Math.max(0, Math.round((lastAt - firstAt) / 1000)));
+      const staySec = Math.max(Number(v.stay_sec) || 0, spanSec);
+      const tokenStr = String(v.visit_token || '');
+      const isOnline = v.date_key === todayKey && onlineTokenSet.has(tokenStr);
+      return {
+        dateKey: String(v.date_key || ''),
+        visitToken: tokenStr ? tokenStr.slice(0, 8) : '-',
+        nickname: String(v.nickname || '').trim() || '바다 여행자',
+        isMember: Boolean(Number(v.is_member)),
+        room: String(v.room || 'island-1'),
+        firstSeenAt: firstAt,
+        lastSeenAt: lastAt,
+        staySec,
+        isOnline
+      };
+    });
+
+    // 5. 최근 가입·접속 회원 목록 (최대 30명)
     const recentRows = await env.DB.prepare(
       `SELECT id, provider, nickname, created_at, last_login_at, daily_key
        FROM users
@@ -403,17 +490,20 @@ export async function getAdminDbStats(env, days = 30) {
       };
     });
 
-    const todayEntry = dailySeries[0] || { visitors: 0, newMembers: 0, activeMembers: 0 };
+    const todayEntry = dailySeries[0] || { visitors: 0, totalStaySec: 0, avgStaySec: 0, newMembers: 0, activeMembers: 0 };
     return {
       dbBound: true,
       todayDate: todayKey,
       totalMembers,
       byProvider,
       todayVisitors: todayEntry.visitors,
+      todayTotalStaySec: todayEntry.totalStaySec || 0,
+      todayAvgStaySec: todayEntry.avgStaySec || 0,
       todayNewMembers: todayEntry.newMembers,
       todayActiveMembers: todayEntry.activeMembers,
       dailySeries,
       monthlySeries,
+      recentVisitors,
       recentUsers
     };
   } catch (e) {
