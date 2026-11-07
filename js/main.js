@@ -1472,16 +1472,7 @@ class OceanMetaverseApp {
       this.creaturesMgr.resetAllProgress();
     }
 
-    const cfg = Object.assign({
-      name: '윤슬다이버',
-      hairStyle: 'bob',
-      hairColor: 'brown',
-      eyeStyle: 'jewel',
-      skin: 'milk',
-      outfit: 'marine',
-      headgear: 'none',
-      floatie: 'duck'
-    }, profile.config || {});
+    const cfg = Object.assign(this._generateRandomStarterAppearance('윤슬다이버'), profile.config || {});
     this.player.applyConfig(cfg);
     this._setCharacterLabelName(this.playerLabel, cfg.name);
     const nickInput = document.getElementById('nickname-input');
@@ -1565,16 +1556,7 @@ class OceanMetaverseApp {
       this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, 1);
     }
     const guestName = this.generateUniqueNickname();
-    const defaultCfg = {
-      name: guestName,
-      hairStyle: 'bob',
-      hairColor: 'brown',
-      eyeStyle: 'jewel',
-      skin: 'milk',
-      outfit: 'marine',
-      headgear: 'none',
-      floatie: 'duck'
-    };
+    const defaultCfg = this._generateRandomStarterAppearance(guestName);
     this.swimStyleIndex = 0;
     if (this.player) {
       this.player.applyConfig(defaultCfg);
@@ -1698,6 +1680,30 @@ class OceanMetaverseApp {
     };
   }
 
+  _generateRandomStarterAppearance(customName = null) {
+    const presets = (window.Game && window.Game.CHARACTER_PRESETS) || {};
+    const unlocked = Array.isArray(this.unlockedCraftIds) ? this.unlockedCraftIds : [];
+    const pickUnlocked = (arr, fallback) => {
+      if (!Array.isArray(arr) || arr.length === 0) return fallback;
+      const avail = arr.filter(x => x && (!x.specialTreasure || unlocked.includes(x.id)));
+      const pool = avail.length > 0 ? avail : arr;
+      return pool[Math.floor(Math.random() * pool.length)].id || fallback;
+    };
+    const name = (customName && String(customName).trim())
+      ? String(customName).trim()
+      : this.generateUniqueNickname();
+    return {
+      name,
+      hairStyle: pickUnlocked(presets.hairStyles, 'bob'),
+      hairColor: pickUnlocked(presets.hairColors, 'brown'),
+      eyeStyle: pickUnlocked(presets.eyeStyles, 'jewel'),
+      skin: pickUnlocked(presets.skinColors, 'milk'),
+      outfit: pickUnlocked(presets.outfits, 'marine'),
+      headgear: pickUnlocked(presets.headgears, 'none'),
+      floatie: pickUnlocked(presets.floaties, 'duck')
+    };
+  }
+
   _setupWorldAndEntities() {
     const THREE = window.THREE;
     this.world = new window.Game.IslandOceanWorld(this.scene);
@@ -1710,16 +1716,7 @@ class OceanMetaverseApp {
     const initialGuestName = (savedCfg.name && String(savedCfg.name).trim())
       ? String(savedCfg.name).trim()
       : this.generateUniqueNickname();
-    const initialConfig = Object.assign({
-      name: initialGuestName,
-      hairStyle: 'bob',
-      hairColor: 'brown',
-      eyeStyle: 'jewel',
-      skin: 'milk',
-      outfit: 'marine',
-      headgear: 'none',
-      floatie: 'duck'
-    }, savedCfg);
+    const initialConfig = Object.assign(this._generateRandomStarterAppearance(initialGuestName), savedCfg);
     if (initialConfig.headgear === 'bubblecrown' || initialConfig.headgear === 'droplet') {
       initialConfig.headgear = 'none';
     }
