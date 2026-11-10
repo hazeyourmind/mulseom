@@ -6928,13 +6928,7 @@ class OceanMetaverseApp {
             delta: 1
           });
         }
-        if (typeof this._grantTreasure === 'function') {
-          this._grantTreasure('seaglass', 3);
-        } else if (this.treasures) {
-          this.treasures.seaglass = (Number(this.treasures.seaglass) || 0) + 3;
-          this._saveTreasures();
-          this._updateTreasureUI('seaglass');
-        }
+        this.addTreasure('seaglass', 3);
         this.showCustomFishSpeechBubble(c, `헤헤 간지러워! 고마워서 바다유리 3개를 줄게 💎`, 4.8);
       } else {
         const petReplies = [
@@ -7599,7 +7593,7 @@ class OceanMetaverseApp {
 
       const rightX = Math.cos(tanYaw);
       const rightZ = -Math.sin(tanYaw);
-      const flankSide = 1;
+      const flankSide = turnDir >= 0 ? 1 : -1;
       this._followSide = flankSide;
       const flankDist = Math.max(1.18, (c.bodyRadius || 0.45) + 0.80);
       let px = c.root.position.x + rightX * flankDist * flankSide;
@@ -7779,8 +7773,7 @@ class OceanMetaverseApp {
     const spec = c.spec;
 
     if (this.waterState === 'land' && !this._isLandInteractableShape(spec.shape)) {
-      this.sound.playPop();
-      return;
+      this.toggleDiveAction();
     }
 
     const isBuddy = Boolean(this.creaturesMgr && this.creaturesMgr.buddyCreature === c);
@@ -12417,19 +12410,24 @@ class OceanMetaverseApp {
     if (nextState !== 'land' && this.isLyingOnTowel) {
       this.toggleBeachTowelRest(true, true);
     }
-    if (nextState === 'land') {
-      this.closeCreatureObservePanel(true);
-      if (this.sound && typeof this.sound.setSecretSpotAudio === 'function') {
-        this.sound.setSecretSpotAudio(null);
-      }
-      this.currentSecretSpotId = null;
-    const spotBannerEl = document.getElementById('spot-discovery-banner');
-    if (spotBannerEl) spotBannerEl.classList.add('hidden');
-    }
     if (this.waterState === nextState) {
       this._updateSanctuaryHUD();
       this._syncDiveDockLabels();
       return;
+    }
+    if (nextState === 'land') {
+      if (this.swimTogetherSession) {
+        this.stopSwimTogether();
+      }
+      if (this.observingCreature && !this.observingCreature.isRemoteCustomFish && !this.observingCreature.isMyPublicCustomFish) {
+        this.closeCreatureObservePanel(true);
+      }
+      if (this.sound && typeof this.sound.setSecretSpotAudio === 'function') {
+        this.sound.setSecretSpotAudio(null);
+      }
+      this.currentSecretSpotId = null;
+      const spotBannerEl = document.getElementById('spot-discovery-banner');
+      if (spotBannerEl) spotBannerEl.classList.add('hidden');
     }
     const prevState = this.waterState;
     this.waterState = nextState;
