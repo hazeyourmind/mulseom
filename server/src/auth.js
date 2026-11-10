@@ -2206,15 +2206,68 @@ async function ensureGlobalConfigTable(env) {
   ).run().catch(() => {});
 }
 
+const LATEST_SEED_MAIN_BEACH_LAYOUT_TS = 1794330535253;
+const LATEST_SEED_MAIN_BEACH_LAYOUT = [
+  ['parasol', -4.35, -1.18, 0.96],
+  ['beach_chair', -2.16, -1.53, 6.43],
+  ['surfboard_rack', 11.98, 0.31, 3.38],
+  ['sandcastle', 11.86, -6.76, -2.26],
+  ['palm_tree', -3.88, 14.96, 2.77],
+  ['hammock', -1.56, 15.36, 3.16],
+  ['linen_towel', -9.99, 10.19, 5.5],
+  ['linen_towel', -10.84, 9.06, 5.48],
+  ['linen_towel', -11.64, 7.92, 5.4],
+  ['palm_tree', -12.13, 4.02, 1.99],
+  ['palm_tree', 13.79, -1.99, -1.43],
+  ['campfire_main', 9.35, -2.42, 0],
+  ['hammock', 8.17, -14.55, 5.82],
+  ['dune_flora', 10.08, -6.03, -0.65],
+  ['rock_cluster', 14.34, -2.46, -0.99],
+  ['rock_cluster', -5, 14.22, 2.89],
+  ['hammock', 5.75, -15.52, -0.28],
+  ['palm_tree', 9.19, -14.06, -0.71],
+  ['palm_tree', 7.02, -15.16, -0.52],
+  ['palm_tree', 4.6, -16.16, -0.3],
+  ['picnic_set', 10.68, -8.19, -0.3],
+  ['beach_chair', -13.13, 3.1, 1.71],
+  ['palm_tree', -5.47, -15.55, 0.41],
+  ['flamingo_tube', -3.85, -15.95, 0.25],
+  ['surfboard_rack', -3.02, -16.84, 0.29],
+  ['dune_flora', -0.86, -0.72, 0.95],
+  ['dune_flora', 13.15, -5.88, -1.16],
+  ['parasol', -7.8, -14.86, -0.03],
+  ['campfire_lounge', 11.71, 11.1, 0.81],
+  ['dune_flora', -2.99, 14.26, 2.88],
+  ['dune_flora', -2.78, 14.69, 2.94],
+  ['dune_flora', -3.57, 13.69, 2.94],
+  ['dune_flora', -3.69, 13.99, 2.88],
+  ['dune_flora', -3.31, 14.34, 2.88],
+  ['linen_towel', -8.95, 11.18, 5.66],
+  ['flamingo_tube', -11.97, 5.33, 7.58]
+];
+
 // 메인 해변(public) 글로벌 레이아웃 조회 (누구나 조회 가능)
 async function handleGetMainBeachLayout(request, env, cors) {
   if (!env || !env.DB) {
-    return Response.json({ ok: true, layout: null, updatedAt: 0 }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+    return Response.json({ ok: true, layout: LATEST_SEED_MAIN_BEACH_LAYOUT, updatedAt: LATEST_SEED_MAIN_BEACH_LAYOUT_TS }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
   }
   await ensureGlobalConfigTable(env);
-  const row = await env.DB.prepare(
+  let row = await env.DB.prepare(
     `SELECT value, updated_at FROM global_config WHERE key = 'main_beach_layout' LIMIT 1`
   ).first().catch(() => null);
+  const rowUpdatedAt = row ? Number(row.updated_at) || 0 : 0;
+  if (!row || rowUpdatedAt < LATEST_SEED_MAIN_BEACH_LAYOUT_TS) {
+    const cleanSeed = sanitizeMainBeachLayoutArray(LATEST_SEED_MAIN_BEACH_LAYOUT);
+    await env.DB.prepare(
+      `INSERT INTO global_config (key, value, updated_at)
+       VALUES ('main_beach_layout', ?1, ?2)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+    ).bind(JSON.stringify(cleanSeed), LATEST_SEED_MAIN_BEACH_LAYOUT_TS).run().catch(() => {});
+    return Response.json(
+      { ok: true, layout: cleanSeed, updatedAt: LATEST_SEED_MAIN_BEACH_LAYOUT_TS },
+      { headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
   let layout = null;
   if (row && row.value) {
     try {
@@ -2229,7 +2282,7 @@ async function handleGetMainBeachLayout(request, env, cors) {
     }
   }
   return Response.json(
-    { ok: true, layout, updatedAt: row ? Number(row.updated_at) || 0 : 0 },
+    { ok: true, layout, updatedAt: rowUpdatedAt },
     { headers: { ...cors, 'Cache-Control': 'no-store' } }
   );
 }
