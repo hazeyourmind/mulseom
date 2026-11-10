@@ -476,7 +476,10 @@
       aura: String(cf.aura || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
       mode: cf.mode === 'free' ? 'free' : 'buddy',
       likes: Math.max(0, Math.min(999999, Math.floor(Number(cf.likes) || 0))),
-      stage: cf.stage === 'baby' ? 'baby' : cf.stage === 'youth' ? 'youth' : 'adult'
+      stage: cf.stage === 'egg' ? 'egg' : (cf.stage === 'baby' ? 'baby' : (cf.stage === 'youth' ? 'youth' : 'adult')),
+      eggWarmCount: Math.max(0, Math.min(10, Math.floor(Number(cf.eggWarmCount) || 0))),
+      justHatchedOnCradle: Boolean(cf.justHatchedOnCradle),
+      habitat: cf.habitat === 'public' ? 'public' : 'sanctuary'
     };
   }
 
@@ -500,7 +503,7 @@
         }).filter(Boolean)
       : [];
     var fishes = Array.isArray(snap.fishes)
-      ? snap.fishes.slice(0, 5).map(sanitizeNetCustomFish).filter(Boolean)
+      ? snap.fishes.slice(0, 10).map(sanitizeNetCustomFish).filter(Boolean)
       : [];
     return {
       ownerId: String(snap.ownerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
@@ -1081,6 +1084,18 @@
         }
         break;
       }
+      case 'sanctuary_cheer_delete_in': {
+        if (typeof this.handlers.onSanctuaryCheerDelete === 'function') {
+          this.handlers.onSanctuaryCheerDelete(msg);
+        }
+        break;
+      }
+      case 'sanctuary_fish_live_in': {
+        if (typeof this.handlers.onSanctuaryFishLive === 'function') {
+          this.handlers.onSanctuaryFishLive(msg);
+        }
+        break;
+      }
       case 'sanctuary_decor_in': {
         if (typeof this.handlers.onSanctuaryDecor === 'function') {
           this.handlers.onSanctuaryDecor(msg);
@@ -1476,6 +1491,28 @@
       x: Number.isFinite(Number(payload.x)) ? round2(payload.x) : null,
       z: Number.isFinite(Number(payload.z)) ? round2(payload.z) : null,
       rotY: Number.isFinite(Number(payload.rotY)) ? round2(payload.rotY) : 0
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendSanctuaryCheerDelete = function (payload) {
+    if (!this.isConnected() || !payload || !payload.id) return false;
+    return this._sendRaw({
+      t: 'sanctuary_cheer_delete',
+      id: String(payload.id).slice(0, 48),
+      targetOwnerName: String(payload.targetOwnerName || '').slice(0, 24),
+      targetOwnerId: String(payload.targetOwnerId || '').slice(0, 64)
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendSanctuaryFishLive = function (payload) {
+    if (!this.isConnected() || !payload) return false;
+    return this._sendRaw({
+      t: 'sanctuary_fish_live',
+      ownerName: String(payload.ownerName || '').slice(0, 24),
+      ownerId: String(payload.ownerId || '').slice(0, 64),
+      event: String(payload.event || 'sync').slice(0, 32),
+      fish: payload.fish ? sanitizeNetCustomFish(payload.fish) : null,
+      fishes: Array.isArray(payload.fishes) ? payload.fishes.map(sanitizeNetCustomFish).filter(Boolean).slice(0, 10) : null
     });
   };
 

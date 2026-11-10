@@ -1054,8 +1054,16 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
 // ---------------------------------------------------------------------------
 // 채팅·비매너 사용자 신고 기록 및 영구 차단(블랙리스트) DB 헬퍼
 // ---------------------------------------------------------------------------
+function hasDb(env) {
+  return Boolean(env && env.DB && typeof env.DB.prepare === 'function');
+}
+
+function isProductionEnv(env) {
+  return String((env && env.ENV_NAME) || '') === 'production';
+}
+
 export async function recordUserReportInDb(env, report = {}) {
-  if (!hasDb(env)) return null;
+  if (!hasDb(env) || !isProductionEnv(env)) return null;
   try {
     await ensureSchema(env);
     const now = Number(report.createdAt) || Date.now();
@@ -1846,14 +1854,18 @@ function buildSanctuaryViewFromUserRow(row) {
   const fishes = [];
   for (let i = 0; i < rawFishes.length && fishes.length < 5; i++) {
     const f = rawFishes[i];
-    if (!f || typeof f !== 'object' || f.stage === 'egg') continue;
+    if (!f || typeof f !== 'object' || f.habitat === 'public') continue;
     const rawSp = String(f.species || 'shark');
     const species = rawSp === 'seadragon' ? 'turtle' : (rawSp === 'sunfish' ? 'seal' : rawSp);
+    const stage = f.stage === 'egg' ? 'egg' : (f.stage === 'baby' ? 'baby' : (f.stage === 'youth' ? 'youth' : 'adult'));
     fishes.push({
       id: String(f.id || `cf_${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36),
       species,
       name: filterName(String(f.name || '바다친구').trim(), '바다친구', 6),
-      stage: f.stage === 'baby' ? 'baby' : (f.stage === 'youth' ? 'youth' : 'adult'),
+      stage,
+      eggWarmCount: Math.max(0, Math.min(10, Math.floor(Number(f.eggWarmCount) || 0))),
+      justHatchedOnCradle: Boolean(f.justHatchedOnCradle),
+      habitat: 'sanctuary',
       bodyColor: String(f.bodyColor || '#38bdf8').slice(0, 16),
       finColor: String(f.finColor || '#bae6fd').slice(0, 16),
       eyeStyle: String(f.eyeStyle || 'sparkle').slice(0, 24),

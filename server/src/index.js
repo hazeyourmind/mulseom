@@ -443,7 +443,31 @@ export class MulseomRoom extends DurableObject {
     this.env = env;
     this._todayStats = null;
     this._roomShells = null;
+    this._deletedShellIds = null;
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  async _loadDeletedShellIds() {
+    if (!(this._deletedShellIds instanceof Set)) {
+      try {
+        const stored = await this.ctx.storage.get('deleted_shell_ids');
+        this._deletedShellIds = new Set(Array.isArray(stored) ? stored.slice(-300) : []);
+      } catch (e) {
+        this._deletedShellIds = new Set();
+      }
+    }
+    return this._deletedShellIds;
+  }
+
+  async _markShellIdDeleted(id) {
+    if (!id) return;
+    const set = await this._loadDeletedShellIds();
+    set.add(String(id));
+    const arr = Array.from(set).slice(-300);
+    this._deletedShellIds = new Set(arr);
+    try {
+      await this.ctx.storage.put('deleted_shell_ids', arr);
+    } catch (e) {}
   }
 
   async _loadRoomShells(now = Date.now()) {
@@ -520,8 +544,9 @@ export class MulseomRoom extends DurableObject {
       if (idx >= 0) {
         shells.splice(idx, 1);
         await this._saveRoomShells();
-        this._broadcast({ t: 'shell_pickup', id: targetId });
       }
+      await this._markShellIdDeleted(targetId);
+      this._broadcast({ t: 'shell_pickup', id: targetId });
     } else if (action === 'clear_reported') {
       const removedIds = [];
       for (let i = shells.length - 1; i >= 0; i--) {
@@ -534,6 +559,7 @@ export class MulseomRoom extends DurableObject {
       if (removedIds.length > 0) {
         await this._saveRoomShells();
         for (const id of removedIds) {
+          await this._markShellIdDeleted(id);
           this._broadcast({ t: 'shell_pickup', id });
         }
       }
@@ -1612,44 +1638,47 @@ export class MulseomRoom extends DurableObject {
       const reportedText = clientText || serverLastChat || '(대화 내용 없음 · 비매너 행동 신고)';
       const reportId = `cr_${now}_${Math.random().toString(36).slice(2, 7)}`;
 
-      await recordUserReportInDb(this.env, {
-        id: reportId,
-        room: session.room || 'island-1',
-        space: (targetSess && targetSess.space) || session.space || 'public',
-        reporterName: session.name || '익명',
-        reporterUid: session.memberUid || '',
-        reporterToken: session.visitToken || '',
-        targetId: (targetSess && targetSess.id) || targetId,
-        targetName: finalTargetName,
-        targetUid,
-        targetAnonId,
-        targetToken,
-        targetIp,
-        reportedText,
-        recentChats: serverChatHistory || reportedText,
-        createdAt: now
-      });
-
-      try {
-        const prevReports = (await this.ctx.storage.get('chatReports')) || [];
-        const list = Array.isArray(prevReports) ? prevReports.slice(-199) : [];
-        list.push({
+      const isProd = String((this.env && this.env.ENV_NAME) || '') === 'production';
+      if (isProd) {
+        await recordUserReportInDb(this.env, {
           id: reportId,
-          reporterId: session.id || '',
+          room: session.room || 'island-1',
+          space: (targetSess && targetSess.space) || session.space || 'public',
           reporterName: session.name || '익명',
-          reporterUid: session.memberUid || null,
+          reporterUid: session.memberUid || '',
+          reporterToken: session.visitToken || '',
           targetId: (targetSess && targetSess.id) || targetId,
           targetName: finalTargetName,
           targetUid,
           targetAnonId,
           targetToken,
-          text: reportedText,
+          targetIp,
+          reportedText,
           recentChats: serverChatHistory || reportedText,
-          space: session.space || 'public',
           createdAt: now
         });
-        await this.ctx.storage.put('chatReports', list);
-      } catch (e) {}
+
+        try {
+          const prevReports = (await this.ctx.storage.get('chatReports')) || [];
+          const list = Array.isArray(prevReports) ? prevReports.slice(-199) : [];
+          list.push({
+            id: reportId,
+            reporterId: session.id || '',
+            reporterName: session.name || '익명',
+            reporterUid: session.memberUid || null,
+            targetId: (targetSess && targetSess.id) || targetId,
+            targetName: finalTargetName,
+            targetUid,
+            targetAnonId,
+            targetToken,
+            text: reportedText,
+            recentChats: serverChatHistory || reportedText,
+            space: session.space || 'public',
+            createdAt: now
+          });
+          await this.ctx.storage.put('chatReports', list);
+        } catch (e) {}
+      }
 
       this._safeSend(
         ws,
@@ -1870,6 +1899,45 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
+    if (msg.t === 'sanctuary_cheer_delete') {
+      if (!session.member) return;
+      const entryId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+      if (!entryId) return;
+      const targetOwnerName = String(msg.targetOwnerName || session.name || '').slice(0, 24);
+      const targetOwnerId = String(msg.targetOwnerId || (session.memberUid ? `uid_${session.memberUid}` : session.id) || '').slice(0, 64);
+      this._broadcast({
+        t: 'sanctuary_cheer_delete_in',
+        id: entryId,
+        targetOwnerName,
+        targetOwnerId,
+        deletedByPeerId: session.id
+      });
+      return;
+    }
+
+    if (msg.t === 'sanctuary_fish_live') {
+      if (!session.member) return;
+      const ownerName = String(msg.ownerName || session.name || '').slice(0, 24);
+      const ownerId = String(msg.ownerId || (session.memberUid ? `uid_${session.memberUid}` : session.id) || '').slice(0, 64);
+      const event = String(msg.event || 'sync').slice(0, 32);
+      const fish = msg.fish && typeof msg.fish === 'object' ? msg.fish : null;
+      const fishes = Array.isArray(msg.fishes) ? msg.fishes.slice(0, 10) : null;
+      this._broadcast(
+        {
+          t: 'sanctuary_fish_live_in',
+          fromPeerId: session.id,
+          ownerName,
+          ownerId,
+          event,
+          fish,
+          fishes
+        },
+        null,
+        ws
+      );
+      return;
+    }
+
     if (msg.t === 'shell_drop') {
       if (now - (session.lastShellAt || 0) < 280) return;
       session.lastShellAt = now;
@@ -1877,6 +1945,11 @@ export class MulseomRoom extends DurableObject {
       const cleanId =
         String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) ||
         `sh_${now.toString(36)}_${session.id.slice(0, 4)}`;
+      const deletedSet = await this._loadDeletedShellIds();
+      if (deletedSet.has(cleanId)) {
+        this._safeSend(ws, JSON.stringify({ t: 'shell_pickup', id: cleanId }));
+        return;
+      }
       const rawMsg = String(msg.message || '')
         .replace(/[\u0000-\u001F\u007F]/g, '')
         .replace(/\s+/g, ' ')
@@ -2005,6 +2078,7 @@ export class MulseomRoom extends DurableObject {
         shells.splice(idx, 1);
         await this._saveRoomShells();
       }
+      await this._markShellIdDeleted(cleanId);
       this._broadcast({ t: 'shell_pickup', id: cleanId }, null, ws);
       return;
     }
@@ -2387,6 +2461,7 @@ export default {
       const rawRoom = String(body.room || url.searchParams.get('room') || 'island-1')
         .replace(/[^a-zA-Z0-9_-]/g, '')
         .slice(0, 32) || 'island-1';
+      const skipAggregation = Boolean(body.skipAggregation);
       const id = env.ROOMS.idFromName(rawRoom);
       const stub = env.ROOMS.get(id);
       const isGlobalAdminAct =
@@ -2402,6 +2477,10 @@ export default {
         body: JSON.stringify(isGlobalAdminAct ? { action: 'list' } : body)
       });
       const data = await doRes.json();
+
+      if (skipAggregation) {
+        return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
+      }
 
       // 전 채널(1~5) 실시간 접속자 목록·토큰 통합 조회
       const allOnlineTokens = new Set(Array.isArray(data.onlineTokens) ? data.onlineTokens : []);

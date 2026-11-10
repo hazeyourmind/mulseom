@@ -2179,7 +2179,27 @@ class OceanMetaverseApp {
         if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
         if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
         if (peer.label) peer.label.hiddenSpace = !showPeer;
+        if (peer.customFishObj && peer.customFishObj.root) {
+          peer.customFishObj.root.visible = (next === 'public');
+          if (peer.customFishObj.labelEl && next !== 'public') {
+            peer.customFishObj.labelEl.classList.add('hidden');
+          }
+        }
       });
+    }
+    if (this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
+      this._publicOutingFishInstance.root.visible = (next === 'public');
+      if (this._publicOutingFishInstance.domPill && next !== 'public') {
+        this._publicOutingFishInstance.domPill.classList.add('hidden');
+      }
+    }
+    if (this._persistentPublicFishes && this._persistentPublicFishes.size > 0) {
+      this._persistentPublicFishes.forEach(pInst => {
+        if (pInst && pInst.root) pInst.root.visible = (next === 'public');
+      });
+    }
+    if (this.world && this.world.publicOutingFishGroup) {
+      this.world.publicOutingFishGroup.visible = (next === 'public');
     }
     this._flushOnlinePoseNow();
     if (next === 'public') {
@@ -2280,7 +2300,7 @@ class OceanMetaverseApp {
 
     const neighborCheerBtn = document.getElementById('neighbor-cheer-btn');
     if (neighborCheerBtn) {
-      const canShowCheerBtn = this.isLoggedInAccount() && (isNeighborVisit || (this.currentSanctuaryMode === 'my' && !isDecorating));
+      const canShowCheerBtn = this.isLoggedInAccount() && isNeighborVisit && !isDecorating;
       neighborCheerBtn.classList.toggle('hidden', !canShowCheerBtn);
     }
 
@@ -3107,7 +3127,7 @@ class OceanMetaverseApp {
       this._lastSyncedBuddyNetSig = netSig;
     }
     if (!chip || !nameEl) return;
-    if (isCustomBuddyActive && (this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary')) {
+    if (isCustomBuddyActive && this.activeSpace === 'public') {
       const spMeta = this._getMyFishSpeciesMeta(outingFish.species);
       nameEl.textContent = `${outingFish.name || spMeta.name}`;
       chip.classList.remove('hidden');
@@ -10661,6 +10681,14 @@ class OceanMetaverseApp {
     this._syncSanctuaryCheerShells3D();
     this._syncSpaceReturnBarUI();
     this._saveUserProfile();
+    this._syncMySanctuaryToNeighborRegistry();
+    if (entryId && this.online && typeof this.online.sendSanctuaryCheerDelete === 'function') {
+      this.online.sendSanctuaryCheerDelete({
+        id: entryId,
+        targetOwnerName: this._getCurrentOwnerName(),
+        targetOwnerId: this._getCurrentOwnerId()
+      });
+    }
     this.showToast('🐚', '내 해변에서 조개편지를 삭제했어요', '');
   }
 
@@ -15956,6 +15984,12 @@ class OceanMetaverseApp {
       onSanctuaryCheer: msg => {
         this._handleIncomingSanctuaryCheer(msg);
       },
+      onSanctuaryCheerDelete: msg => {
+        this._handleIncomingSanctuaryCheerDelete(msg);
+      },
+      onSanctuaryFishLive: msg => {
+        this._handleIncomingSanctuaryFishLive(msg);
+      },
       onSanctuaryDecor: msg => {
         this._handleIncomingSanctuaryDecor(msg);
       },
@@ -16410,6 +16444,41 @@ class OceanMetaverseApp {
         x = Math.cos(ang) * r;
         z = Math.sin(ang) * r;
         gY = this.world.getGroundHeight(x, z);
+      }
+    }
+    return { x, z, gY };
+  }
+
+  _ensureSanctuaryFishDeepWaterPos(tx, tz, minR = 12.6, maxR = 16.8) {
+    let x = Number.isFinite(tx) ? tx : 9.2;
+    let z = Number.isFinite(tz) ? tz : 9.2;
+    let r = Math.hypot(x, z);
+    const cradle = this.world && this.world.sanctuaryClamCradle;
+    const defaultAng = cradle ? Math.atan2(cradle.z, cradle.x) : 0.785;
+    const ang = r > 0.001 ? Math.atan2(z, x) : defaultAng;
+    if (r < minR) {
+      r = minR;
+      x = Math.cos(ang) * r;
+      z = Math.sin(ang) * r;
+    } else if (r > maxR) {
+      r = maxR;
+      x = Math.cos(ang) * r;
+      z = Math.sin(ang) * r;
+    }
+    let gY = -2.4;
+    if (this.world && typeof this.world._getRealmGroundHeight === 'function') {
+      gY = this.world._getRealmGroundHeight('my_sanctuary', x, z);
+      if (gY > -1.85) {
+        r = Math.max(r, 13.6);
+        x = Math.cos(ang) * r;
+        z = Math.sin(ang) * r;
+        gY = this.world._getRealmGroundHeight('my_sanctuary', x, z);
+      }
+      if (gY > -1.75) {
+        r = Math.max(r, 14.4);
+        x = Math.cos(ang) * r;
+        z = Math.sin(ang) * r;
+        gY = this.world._getRealmGroundHeight('my_sanctuary', x, z);
       }
     }
     return { x, z, gY };
@@ -17661,6 +17730,7 @@ class OceanMetaverseApp {
     this._syncActiveBuddyChipUI();
     this._saveUserProfile(true);
     this._syncMyOnlineProfile();
+    this._broadcastSanctuaryFishLive('sync', fish);
     const flushAuth = this._cloudAuth();
     if (flushAuth && typeof flushAuth.flush === 'function') {
       flushAuth.flush(false);
@@ -18704,6 +18774,8 @@ class OceanMetaverseApp {
     this._syncMyCustomFish3DEntities(true);
     this._syncMyCustomFishBadgeUI();
     this._saveUserProfile();
+    this._syncMySanctuaryToNeighborRegistry();
+    this._broadcastSanctuaryFishLive('egg_adopt', newFish);
     this._focusCameraOnSelectedSanctuaryFishOrCradle();
     this._renderMyFishModal();
 
@@ -18746,6 +18818,8 @@ class OceanMetaverseApp {
     this.sound.playFishTouch(this.playerPos);
     this._syncMyCustomFish3DEntities(true);
     this._saveUserProfile();
+    this._syncMySanctuaryToNeighborRegistry();
+    this._broadcastSanctuaryFishLive('egg_warm', fish);
     this._renderMyFishModal();
 
     if (fish.eggWarmCount < 3) {
@@ -18786,6 +18860,7 @@ class OceanMetaverseApp {
       fishId: fish.id,
       remainSec: 1.22
     };
+    this._broadcastSanctuaryFishLive('egg_hatch_start', fish);
     this._renderMyFishModal();
   }
 
@@ -18836,6 +18911,8 @@ class OceanMetaverseApp {
     this._syncMyCustomFishBadgeUI();
     this._refreshBookTabCounts();
     this._saveUserProfile();
+    this._syncMySanctuaryToNeighborRegistry();
+    this._broadcastSanctuaryFishLive('egg_hatch_complete', fish);
     this._renderMyFishModal();
     this.showToast(
       '',
@@ -18912,6 +18989,8 @@ class OceanMetaverseApp {
 
     this._syncMyCustomFishBadgeUI();
     this._saveUserProfile();
+    this._syncMySanctuaryToNeighborRegistry();
+    this._broadcastSanctuaryFishLive('baby_release', fish);
     this.closeMyFishLiveHUD(false);
   }
 
@@ -19257,6 +19336,8 @@ class OceanMetaverseApp {
       this._syncMyCustomFishBadgeUI();
       this._refreshBookTabCounts();
       this._saveUserProfile();
+      this._syncMySanctuaryToNeighborRegistry();
+      this._broadcastSanctuaryFishLive('fish_evolve', fish);
       this._renderMyFishModal();
 
       const inst = this._sanctFishInstances.get(fish.id);
@@ -19303,6 +19384,8 @@ class OceanMetaverseApp {
       this._syncActiveBuddyChipUI();
       this._refreshBookTabCounts();
       this._saveUserProfile();
+      this._syncMySanctuaryToNeighborRegistry();
+      this._broadcastSanctuaryFishLive('fish_evolve', fish);
       this._renderMyFishModal();
 
       const inst = this._sanctFishInstances.get(fish.id);
@@ -19385,6 +19468,7 @@ class OceanMetaverseApp {
     this._syncActiveBuddyChipUI();
     this._saveUserProfile(true);
     this._syncMyOnlineProfile();
+    this._broadcastSanctuaryFishLive('sync', fish);
     this._renderMyFishModal();
     if (!silentIfUnchanged) {
       this.sound.playTreasureChime(this.playerPos);
@@ -19542,6 +19626,7 @@ class OceanMetaverseApp {
     this._refreshBookTabCounts();
     this._saveUserProfile();
     this._syncMyOnlineProfile();
+    this._broadcastSanctuaryFishLive('sync', null);
     this.closeMyFishLiveHUD(false);
     this.showToast(
       '',
@@ -19591,6 +19676,7 @@ class OceanMetaverseApp {
     }
     this._saveUserProfile(true);
     this._syncMyOnlineProfile();
+    this._broadcastSanctuaryFishLive('sync', fish);
     const flushAuth = this._cloudAuth();
     if (flushAuth && typeof flushAuth.flush === 'function') {
       flushAuth.flush(false);
@@ -20547,19 +20633,12 @@ class OceanMetaverseApp {
     }
 
     // 2. 내 해변 아지트 앞바다를 헤엄치는 물고기들 (baby / youth / adult) 동기화
-    // 단, 메인 해변에 자유 유영 외출 중인 물고기(habitat === 'public' && publicMode === 'free')만 내 해변에서 숨기고, 단짝 동행(publicMode !== 'free')은 내 해변에서도 표시!
+    // 메인 해변(habitat === 'public')에 내보낸 물고기는 내 해변에서는 완전히 숨김 (단, 꾸미기 미리보기 중일 때만 표시)
     const fishGroup = this.world.sanctuaryCustomFishGroup;
     const bubblesLayer = document.getElementById('sanctuary-fish-bubbles-layer');
     if (fishGroup) {
       const activeIds = new Set();
       const swimmingFishes = list.filter(f => f && f.stage !== 'egg');
-      if (Array.isArray(this.releasedCustomFishes)) {
-        this.releasedCustomFishes.forEach(rf => {
-          if (rf && rf.habitat === 'public' && rf.publicMode !== 'free' && !swimmingFishes.some(sf => sf && sf.id === rf.id)) {
-            swimmingFishes.push(rf);
-          }
-        });
-      }
 
       swimmingFishes.forEach((fish, idx) => {
         activeIds.add(fish.id);
@@ -20572,24 +20651,25 @@ class OceanMetaverseApp {
           ? Object.assign({}, fish, this.fishCustomPreviewOverrides)
           : fish;
         const signature = `${renderFishSpec.species}|${renderFishSpec.stage}|${renderFishSpec.bodyColor}|${renderFishSpec.finColor}|${renderFishSpec.eyeStyle || 'sparkle'}|${renderFishSpec.pattern}|${renderFishSpec.finShape}|${renderFishSpec.accessory}|${renderFishSpec.aura}`;
-        const isHiddenInSanctuary = (fish.habitat === 'public' && fish.publicMode === 'free') && !hasPreview;
+        const isHiddenInSanctuary = (fish.habitat === 'public') && !hasPreview;
         let inst = this._sanctFishInstances.get(fish.id);
         if (!inst) {
           const baseAng = 0.78 + ((idx % 3) - 1) * 0.22 + idx * 0.06;
-          const orbitR = 13.0 + (idx % 3) * 1.25;
+          const orbitR = 13.4 + (idx % 3) * 1.15;
           const mesh = this.world.buildCustomFishMesh(renderFishSpec);
           const cradle = this.world.sanctuaryClamCradle;
-          let startX = Math.cos(baseAng) * orbitR;
-          let startZ = Math.sin(baseAng) * orbitR;
-          const gY = this.world._getRealmGroundHeight('my_sanctuary', startX, startZ);
-          let startY = Math.min(-0.92, Math.max(gY + 0.85, -1.45 - (idx % 3) * 0.35));
+          const safeStart = this._ensureSanctuaryFishDeepWaterPos(Math.cos(baseAng) * orbitR, Math.sin(baseAng) * orbitR, 12.8, 16.5);
+          let startX = safeStart.x;
+          let startZ = safeStart.z;
+          const gY = safeStart.gY;
+          let startY = this._clampFishSafeWaterY(-1.45 - (idx % 3) * 0.22, gY, 0.82, -1.10);
           if (fish.stage === 'baby' && fish.justHatchedOnCradle && cradle) {
             startX = cradle.x;
             startY = cradle.y + 0.52;
             startZ = cradle.z;
           }
           mesh.position.set(startX, startY, startZ);
-          mesh.visible = !isHiddenInSanctuary;
+          mesh.visible = !isHiddenInSanctuary && !this.visitingNeighborSanctuary;
           fishGroup.add(mesh);
 
           let domPill = null;
@@ -20648,7 +20728,7 @@ class OceanMetaverseApp {
             inst.signature = signature;
           }
           if (inst.root) {
-            inst.root.visible = !isHiddenInSanctuary;
+            inst.root.visible = !isHiddenInSanctuary && !this.visitingNeighborSanctuary;
           }
         }
       });
@@ -20672,6 +20752,7 @@ class OceanMetaverseApp {
     // 3. 메인 해변(public) 외출 성체 물고기 동기화 (creatureAdapter 연결로 메인 해변 교류 지원!)
     const pubGroup = this.world.publicOutingFishGroup;
     if (pubGroup) {
+      pubGroup.visible = (this.activeSpace === 'public');
       const outingFish = this._getPublicOutingCustomFish();
       if (!outingFish) {
         if (this._publicOutingFishInstance) {
@@ -20728,6 +20809,7 @@ class OceanMetaverseApp {
             const safeSpawn = this._ensurePublicFishDeepWaterPos(2.0, 27.0, 26.5);
             mesh.position.set(safeSpawn.x, Math.max(safeSpawn.gY + 0.90, -1.35), safeSpawn.z);
           }
+          mesh.visible = (this.activeSpace === 'public');
           pubGroup.add(mesh);
 
           const initWp = this._ensurePublicFishDeepWaterPos(mesh.position.x + 3.5, Math.max(26.5, mesh.position.z + 2.5), 26.5);
@@ -20771,6 +20853,9 @@ class OceanMetaverseApp {
           this._publicOutingFishInstance = pInst;
         } else {
           this._publicOutingFishInstance.fishRef = outingFish;
+          if (this._publicOutingFishInstance.root) {
+            this._publicOutingFishInstance.root.visible = (this.activeSpace === 'public');
+          }
           if (this._publicOutingFishInstance.creatureAdapter) {
             this._publicOutingFishInstance.creatureAdapter.fishRef = outingFish;
             this._publicOutingFishInstance.creatureAdapter.spec.name = outingFish.name;
@@ -20786,6 +20871,7 @@ class OceanMetaverseApp {
   _syncPersistentPublicCustomFishes() {
     if (!this.world || !this.world.publicOutingFishGroup) return;
     const pubGroup = this.world.publicOutingFishGroup;
+    pubGroup.visible = (this.activeSpace === 'public');
     if (!this._persistentPublicFishes) {
       this._persistentPublicFishes = new Map();
     }
@@ -20852,6 +20938,7 @@ class OceanMetaverseApp {
           const spawnY = this._clampFishSafeWaterY(-1.45 - (idx % 3) * 0.22, safeSpawn.gY, 0.90, -0.65);
           mesh.position.set(safeSpawn.x, spawnY, safeSpawn.z);
         }
+        mesh.visible = (this.activeSpace === 'public');
         pubGroup.add(mesh);
 
         const initWp = this._ensurePublicFishDeepWaterPos(mesh.position.x + 3.2, Math.max(26.5, mesh.position.z + 2.2), 26.5);
@@ -21252,7 +21339,12 @@ class OceanMetaverseApp {
 
       const cradle = this.world.sanctuaryClamCradle;
       if (cradle && cradle.root) {
-        if (this.visitingNeighborSanctuary && cradle.eggGroup) {
+        const hasNeighborEgg = Boolean(
+          this.visitingNeighborSanctuary &&
+          Array.isArray(this.visitingNeighborSanctuary.fishes) &&
+          this.visitingNeighborSanctuary.fishes.some(f => f && f.stage === 'egg')
+        );
+        if (this.visitingNeighborSanctuary && !hasNeighborEgg && cradle.eggGroup) {
           cradle.eggGroup.visible = false;
         }
         if (cradle.wobbleTimer > 0) {
@@ -21486,8 +21578,8 @@ class OceanMetaverseApp {
         if (inst.barrelRollTimer > 0) inst.barrelRollTimer = Math.max(0, inst.barrelRollTimer - dt);
         if (inst.evolvingAnimTimer > 0) inst.evolvingAnimTimer = Math.max(0, inst.evolvingAnimTimer - dt);
 
-        // 메인 해변 자율 유영 외출중(habitat === 'public' && publicMode === 'free')인 물고기만 개인 해변에서 숨김 (단짝 동행 모드는 내 해변에서도 동행 표시)
-        if (inst.fishRef.habitat === 'public' && inst.fishRef.publicMode === 'free' && !(activeCustomFish && activeCustomFish.id === inst.id)) {
+        // 메인 해변 외출중(habitat === 'public')인 물고기는 개인 해변에서 완전히 숨김 (단, 꾸미기 미리보기 중일 때만 표시)
+        if (inst.fishRef.habitat === 'public' && !(activeCustomFish && activeCustomFish.id === inst.id)) {
           inst.root.visible = false;
           continue;
         }
@@ -21533,10 +21625,11 @@ class OceanMetaverseApp {
           const sess = this.sanctuarySwimWithFishSession;
           const swimAng = (sess && typeof sess.swimAngle === 'number') ? sess.swimAngle + 0.08 : 0.85;
           const r = (sess && sess.orbitR) ? sess.orbitR - 0.65 : 12.8;
-          const targetX = Math.cos(swimAng) * r;
-          const targetZ = Math.sin(swimAng) * r;
-          const gY = this.world._getRealmGroundHeight('my_sanctuary', targetX, targetZ);
-          const targetY = this._clampFishSafeWaterY(this.playerPos.y + 0.08, gY, 0.82, -0.78);
+          const safeSwim = this._ensureSanctuaryFishDeepWaterPos(Math.cos(swimAng) * r, Math.sin(swimAng) * r, 12.6, 16.8);
+          const targetX = safeSwim.x;
+          const targetZ = safeSwim.z;
+          const gY = safeSwim.gY;
+          const targetY = this._clampFishSafeWaterY(this.playerPos.y + 0.08, gY, 0.82, -1.10);
           const dx = targetX - inst.root.position.x;
           const dy = targetY - inst.root.position.y;
           const dz = targetZ - inst.root.position.z;
@@ -21544,6 +21637,10 @@ class OceanMetaverseApp {
           inst.root.position.x += dx * lerpRate;
           inst.root.position.y += dy * lerpRate;
           inst.root.position.z += dz * lerpRate;
+          const safeCur = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+          inst.root.position.x = safeCur.x;
+          inst.root.position.z = safeCur.z;
+          inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeCur.gY, 0.82, -1.10);
           const desiredYaw = Math.atan2(-Math.sin(swimAng), Math.cos(swimAng));
           let diff = desiredYaw - inst.root.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -21556,17 +21653,20 @@ class OceanMetaverseApp {
         // 유저가 물고기를 클릭해 다가오는 중이거나 교감창이 열려 있을 때:
         // 투샷 아이컨택 구도에서 물고기가 내 캐릭터의 오른쪽에 차분히 떠서 바라봄!
         if (isApproachingMe || isBeingObservedNear) {
-          const anchorX = typeof inst.observeAnchorX === 'number' ? inst.observeAnchorX : inst.root.position.x;
-          const anchorZ = typeof inst.observeAnchorZ === 'number' ? inst.observeAnchorZ : inst.root.position.z;
-          const gY = this.world._getRealmGroundHeight('my_sanctuary', anchorX, anchorZ);
+          const rawAnchorX = typeof inst.observeAnchorX === 'number' ? inst.observeAnchorX : inst.root.position.x;
+          const rawAnchorZ = typeof inst.observeAnchorZ === 'number' ? inst.observeAnchorZ : inst.root.position.z;
+          const safeAnchor = this._ensureSanctuaryFishDeepWaterPos(rawAnchorX, rawAnchorZ, 12.4, 16.8);
+          const anchorX = safeAnchor.x;
+          const anchorZ = safeAnchor.z;
+          const gY = safeAnchor.gY;
           const baseAnchorY = typeof inst.observeAnchorY === 'number'
-            ? this._clampFishSafeWaterY(inst.observeAnchorY, gY, 0.82, -0.78)
-            : this._clampFishSafeWaterY(inst.root.position.y, gY, 0.82, -0.78);
+            ? this._clampFishSafeWaterY(inst.observeAnchorY, gY, 0.82, -1.10)
+            : this._clampFishSafeWaterY(inst.root.position.y, gY, 0.82, -1.10);
           const targetY = this._clampFishSafeWaterY(
             baseAnchorY + Math.sin(elapsed * 0.55 + (inst.phase || 0)) * 0.035,
             gY,
             0.82,
-            -0.78
+            -1.10
           );
 
           inst.root.position.x += (anchorX - inst.root.position.x) * Math.min(1, dt * 4.5);
@@ -21584,35 +21684,6 @@ class OceanMetaverseApp {
           continue;
         }
 
-        // 단짝 동행 모드(habitat === 'public' && publicMode !== 'free')이고 플레이어가 내 해변 물속에 있을 때는 플레이어 곁을 따라다님
-        if (inst.fishRef.habitat === 'public' && inst.fishRef.publicMode !== 'free' && this.playerPos && this.waterState !== 'land') {
-          const pYaw = this.playerRotY || 0;
-          const targetX = this.playerPos.x + Math.cos(pYaw) * 1.45 + Math.sin(pYaw) * 0.45 + Math.cos(elapsed * 0.8 + (inst.phase || 0)) * 0.25;
-          const targetZ = this.playerPos.z - Math.sin(pYaw) * 1.45 + Math.cos(pYaw) * 0.45 + Math.sin(elapsed * 0.8 + (inst.phase || 0)) * 0.25;
-          const gY = this.world._getRealmGroundHeight('my_sanctuary', targetX, targetZ);
-          const targetY = this._clampFishSafeWaterY(
-            this.playerPos.y + 0.12 + Math.sin(elapsed * 1.2 + (inst.phase || 0)) * 0.06,
-            gY,
-            0.82,
-            -0.78
-          );
-          const dx = targetX - inst.root.position.x;
-          const dy = targetY - inst.root.position.y;
-          const dz = targetZ - inst.root.position.z;
-          const dist = Math.hypot(dx, dz);
-          const lerpRate = Math.min(1, dt * (dist > 3.0 ? 5.2 : 3.2));
-          inst.root.position.x += dx * lerpRate;
-          inst.root.position.y += dy * Math.min(1, dt * 3.8);
-          inst.root.position.z += dz * lerpRate;
-          const desiredYaw = dist > 0.35 ? Math.atan2(dx, dz) : pYaw;
-          let diff = desiredYaw - inst.root.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          inst.root.rotation.y += diff * Math.min(1, dt * 4.8);
-          this.world.animateCustomFishMesh(inst.root, elapsed, dist > 1.2 ? 1.25 : 0.85, inst);
-          continue;
-        }
-
         // 평상시 자유 유영 AI: 진주 조개 요람 앞바다 구역을 경쾌하고 생동감 있게 유영(glide 4.5~7.0초, 짧은 호흡 hover 0.7~1.4초)!
         inst.aiTimer = (typeof inst.aiTimer === 'number' ? inst.aiTimer : 4.5) - dt;
         if (inst.aiTimer <= 0) {
@@ -21623,33 +21694,38 @@ class OceanMetaverseApp {
             inst.aiState = 'glide';
             inst.aiTimer = 4.5 + Math.random() * 2.5;
             const cAng = cradle ? Math.atan2(cradle.z, cradle.x) : 0.785;
-            const targetAng = cAng + (Math.random() - 0.5) * 1.05;
-            const targetR = 12.4 + Math.random() * 4.2;
+            const targetAng = cAng + (Math.random() - 0.5) * 0.68;
+            const targetR = 13.0 + Math.random() * 3.4;
             const candX = Math.cos(targetAng) * targetR;
             const candZ = Math.sin(targetAng) * targetR;
             const stepDx = candX - inst.root.position.x;
             const stepDz = candZ - inst.root.position.z;
             const stepDist = Math.hypot(stepDx, stepDz);
-            const maxStep = 6.5;
+            const maxStep = 5.5;
+            let rawWpX = candX;
+            let rawWpZ = candZ;
             if (stepDist > maxStep) {
-              inst.wpX = inst.root.position.x + (stepDx / stepDist) * maxStep;
-              inst.wpZ = inst.root.position.z + (stepDz / stepDist) * maxStep;
-            } else {
-              inst.wpX = candX;
-              inst.wpZ = candZ;
+              rawWpX = inst.root.position.x + (stepDx / stepDist) * maxStep;
+              rawWpZ = inst.root.position.z + (stepDz / stepDist) * maxStep;
             }
+            const safeWp = this._ensureSanctuaryFishDeepWaterPos(rawWpX, rawWpZ, 12.8, 16.5);
+            inst.wpX = safeWp.x;
+            inst.wpZ = safeWp.z;
           }
         }
 
-        const gY = this.world._getRealmGroundHeight('my_sanctuary', inst.root.position.x, inst.root.position.z);
+        const safeBefore = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+        inst.root.position.x = safeBefore.x;
+        inst.root.position.z = safeBefore.z;
+        const gY = safeBefore.gY;
         const calmTargetY = this._clampFishSafeWaterY(
           (inst.depthPref || -1.45) + Math.sin(elapsed * 0.72 + (inst.phase || 0)) * 0.065,
           gY,
           0.82,
-          -0.78
+          -1.10
         );
         inst.root.position.y += (calmTargetY - inst.root.position.y) * Math.min(1, dt * 3.2);
-        inst.root.position.y = Math.max(gY + 0.80, inst.root.position.y);
+        inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, gY, 0.82, -1.10);
 
         if (inst.aiState === 'glide' && typeof inst.wpX === 'number' && typeof inst.wpZ === 'number') {
           const dx = inst.wpX - inst.root.position.x;
@@ -21664,8 +21740,10 @@ class OceanMetaverseApp {
             const moveStep = Math.min(dist, glideSpeed * dt);
             inst.root.position.x += (dx / dist) * moveStep;
             inst.root.position.z += (dz / dist) * moveStep;
-            const nextGy = this.world._getRealmGroundHeight('my_sanctuary', inst.root.position.x, inst.root.position.z);
-            inst.root.position.y = Math.max(nextGy + 0.80, inst.root.position.y);
+            const safeNext = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+            inst.root.position.x = safeNext.x;
+            inst.root.position.z = safeNext.z;
+            inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeNext.gY, 0.82, -1.10);
             const desiredYaw = Math.atan2(dx, dz);
             let diff = desiredYaw - inst.root.rotation.y;
             while (diff > Math.PI) diff -= Math.PI * 2;
@@ -21692,6 +21770,16 @@ class OceanMetaverseApp {
           if (inst.pettingAnimTimer > 0) inst.pettingAnimTimer = Math.max(0, inst.pettingAnimTimer - dt);
           if (inst.barrelRollTimer > 0) inst.barrelRollTimer = Math.max(0, inst.barrelRollTimer - dt);
           if (inst.happySpinTimer > 0) inst.happySpinTimer = Math.max(0, inst.happySpinTimer - dt);
+
+          // 이웃이 방금 부화시켜 조개 요람 진주 방석 위에 앉아 있는 아기 물고기!
+          if (inst.fishData && inst.fishData.stage === 'baby' && inst.fishData.justHatchedOnCradle && cradle) {
+            inst.root.position.set(cradle.x, cradle.y + 0.52 + Math.sin(elapsed * 3.2) * 0.04, cradle.z);
+            if (this.playerPos) {
+              inst.root.rotation.y = Math.atan2(this.playerPos.x - cradle.x, this.playerPos.z - cradle.z);
+            }
+            this.world.animateCustomFishMesh(inst.root, elapsed, 1.15, inst);
+            continue;
+          }
 
           const isSwimmingWithThis = Boolean(
             this.swimTogetherSession &&
@@ -21726,14 +21814,15 @@ class OceanMetaverseApp {
               sess.swimAng = nextAng;
               sess.orbitR = curR;
             }
-            const tx = Math.cos(nextAng) * curR;
-            const tz = Math.sin(nextAng) * curR;
-            const gY = this.world._getRealmGroundHeight('my_sanctuary', tx, tz);
+            const safeSwim = this._ensureSanctuaryFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 12.8, 16.5);
+            const tx = safeSwim.x;
+            const tz = safeSwim.z;
+            const gY = safeSwim.gY;
             const ty = this._clampFishSafeWaterY(
               (this.playerPos ? this.playerPos.y : -1.4) + Math.sin(elapsed * 2.2) * 0.06,
               gY,
               0.82,
-              -0.78
+              -1.10
             );
             inst.root.position.set(tx, ty, tz);
             inst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
@@ -21742,14 +21831,18 @@ class OceanMetaverseApp {
           }
 
           if (isBeingObserved) {
-            const gY = this.world._getRealmGroundHeight('my_sanctuary', inst.root.position.x, inst.root.position.z);
+            const safeObs = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+            inst.root.position.x = safeObs.x;
+            inst.root.position.z = safeObs.z;
+            const gY = safeObs.gY;
             const ty = this._clampFishSafeWaterY(
               (inst.depthPref || -1.45) + Math.sin(elapsed * 0.65 + (inst.phase || 0)) * 0.04,
               gY,
               0.82,
-              -0.78
+              -1.10
             );
             inst.root.position.y += (ty - inst.root.position.y) * Math.min(1, dt * 3.5);
+            inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, gY, 0.82, -1.10);
             if (this.playerPos) {
               const faceYaw = Math.atan2(this.playerPos.x - inst.root.position.x, this.playerPos.z - inst.root.position.z);
               let diff = faceYaw - inst.root.rotation.y;
@@ -21770,21 +21863,31 @@ class OceanMetaverseApp {
               inst.aiState = 'glide';
               inst.aiTimer = 4.5 + Math.random() * 2.5;
               const cAng = cradle ? Math.atan2(cradle.z, cradle.x) : 0.785;
-              const targetAng = cAng + (Math.random() - 0.5) * 1.15;
-              const targetR = 12.6 + Math.random() * 4.4;
-              inst.wpX = Math.cos(targetAng) * targetR;
-              inst.wpZ = Math.sin(targetAng) * targetR;
+              const targetAng = cAng + (Math.random() - 0.5) * 0.72;
+              const targetR = 13.0 + Math.random() * 3.5;
+              const safeWp = this._ensureSanctuaryFishDeepWaterPos(
+                Math.cos(targetAng) * targetR,
+                Math.sin(targetAng) * targetR,
+                12.8,
+                16.5
+              );
+              inst.wpX = safeWp.x;
+              inst.wpZ = safeWp.z;
             }
           }
 
-          const gY = this.world._getRealmGroundHeight('my_sanctuary', inst.root.position.x, inst.root.position.z);
+          const safeCur = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+          inst.root.position.x = safeCur.x;
+          inst.root.position.z = safeCur.z;
+          const gY = safeCur.gY;
           const calmY = this._clampFishSafeWaterY(
             (inst.depthPref || -1.45) + Math.sin(elapsed * 0.72 + (inst.phase || 0)) * 0.065,
             gY,
             0.82,
-            -0.78
+            -1.10
           );
           inst.root.position.y += (calmY - inst.root.position.y) * Math.min(1, dt * 3.2);
+          inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, gY, 0.82, -1.10);
 
           if (inst.aiState === 'glide' && typeof inst.wpX === 'number' && typeof inst.wpZ === 'number') {
             const dx = inst.wpX - inst.root.position.x;
@@ -21799,6 +21902,10 @@ class OceanMetaverseApp {
               const moveStep = Math.min(dist, glideSpeed * dt);
               inst.root.position.x += (dx / dist) * moveStep;
               inst.root.position.z += (dz / dist) * moveStep;
+              const safeNext = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+              inst.root.position.x = safeNext.x;
+              inst.root.position.z = safeNext.z;
+              inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeNext.gY, 0.82, -1.10);
               const desiredYaw = Math.atan2(dx, dz);
               let diff = desiredYaw - inst.root.rotation.y;
               while (diff > Math.PI) diff -= Math.PI * 2;
@@ -22093,6 +22200,8 @@ class OceanMetaverseApp {
         }
         this.world.animateCustomFishMesh(pInst.root, elapsed, pInst.affectionLoopPhase > 0 ? 1.45 : 1.25, pInst);
       }
+    } else if (this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
+      this._publicOutingFishInstance.root.visible = false;
     }
 
     // 2-B. 메인 해변(public)에 상주 중인 타인의 커스텀 물고기(로그아웃 후에도 메인 해변에 남아 헤엄치는 물고기들) 유영 업데이트
@@ -22228,6 +22337,13 @@ class OceanMetaverseApp {
           pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeFreePos.gY, 0.85, -0.58);
         }
       });
+    } else if (this.activeSpace !== 'public' && this._persistentPublicFishes && this._persistentPublicFishes.size > 0) {
+      this._persistentPublicFishes.forEach(pInst => {
+        if (pInst && pInst.root) pInst.root.visible = false;
+      });
+    }
+    if (this.world && this.world.publicOutingFishGroup) {
+      this.world.publicOutingFishGroup.visible = (this.activeSpace === 'public');
     }
   }
 
@@ -22356,7 +22472,15 @@ class OceanMetaverseApp {
       for (const inst of this._neighborSanctFishInstances.values()) {
         if (!inst || !inst.domPill) continue;
         const el = inst.domPill;
-        if (!inSanct || !this.visitingNeighborSanctuary || !inst.root || !inst.root.visible || !inst.fishData || inst.root === activeBubbleRoot) {
+        if (
+          !inSanct ||
+          !this.visitingNeighborSanctuary ||
+          !inst.root ||
+          !inst.root.visible ||
+          !inst.fishData ||
+          inst.fishData.justHatchedOnCradle ||
+          inst.root === activeBubbleRoot
+        ) {
           if (!inst._labelHidden) {
             inst._labelHidden = true;
             el.classList.add('hidden');
@@ -22518,13 +22642,16 @@ class OceanMetaverseApp {
           ? this.world.exportSanctuaryDecors()
           : []);
     const fishes = (Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [])
-      .filter(f => f && f.stage !== 'egg')
+      .filter(f => f && f.habitat !== 'public')
       .slice(0, 5)
       .map(f => ({
         id: String(f.id || 'cf_1'),
         species: f.species === 'seadragon' ? 'turtle' : (f.species === 'sunfish' ? 'seal' : String(f.species || 'shark')),
         name: String(f.name || '바다친구').slice(0, 6),
-        stage: f.stage === 'baby' ? 'baby' : f.stage === 'youth' ? 'youth' : 'adult',
+        stage: f.stage === 'egg' ? 'egg' : (f.stage === 'baby' ? 'baby' : (f.stage === 'youth' ? 'youth' : 'adult')),
+        eggWarmCount: Math.max(0, Math.min(10, Math.floor(Number(f.eggWarmCount) || 0))),
+        justHatchedOnCradle: Boolean(f.justHatchedOnCradle),
+        habitat: 'sanctuary',
         bodyColor: String(f.bodyColor || '#38bdf8'),
         finColor: String(f.finColor || '#38bdf8'),
         eyeStyle: String(f.eyeStyle || 'sparkle'),
@@ -22996,8 +23123,15 @@ class OceanMetaverseApp {
     const cradle = this.world.sanctuaryClamCradle;
     const ownerName = this.visitingNeighborSanctuary.ownerName || '이웃';
     const ownerId = this.visitingNeighborSanctuary.ownerId || '';
-    const fishes = (Array.isArray(this.visitingNeighborSanctuary.fishes) ? this.visitingNeighborSanctuary.fishes : [])
-      .filter(f => f && f.stage !== 'egg')
+    const rawFishes = Array.isArray(this.visitingNeighborSanctuary.fishes)
+      ? this.visitingNeighborSanctuary.fishes
+      : [];
+    const neighborEgg = rawFishes.find(f => f && f.stage === 'egg') || null;
+    if (typeof this.world.syncSanctuaryClamCradle === 'function') {
+      this.world.syncSanctuaryClamCradle(neighborEgg, true);
+    }
+    const fishes = rawFishes
+      .filter(f => f && f.stage !== 'egg' && f.habitat !== 'public')
       .slice(0, 5);
     const bubblesLayer = document.getElementById('sanctuary-fish-bubbles-layer');
 
@@ -23007,6 +23141,7 @@ class OceanMetaverseApp {
         species: f.species === 'seadragon' ? 'turtle' : (f.species === 'sunfish' ? 'seal' : String(f.species || 'shark')),
         name: String(f.name || '바다친구').slice(0, 6),
         stage: f.stage === 'baby' ? 'baby' : f.stage === 'youth' ? 'youth' : 'adult',
+        justHatchedOnCradle: Boolean(f.justHatchedOnCradle),
         growth: f.stage === 'adult' ? 100 : 50,
         bodyColor: String(f.bodyColor || '#38bdf8'),
         finColor: String(f.finColor || '#38bdf8'),
@@ -23020,13 +23155,24 @@ class OceanMetaverseApp {
       const mesh = this.world.buildCustomFishMesh(fishCfg);
       if (!mesh || !mesh.isObject3D) return;
 
-      const baseAng = (cradle ? Math.atan2(cradle.z, cradle.x) : 0.785) + (idx - (fishes.length - 1) * 0.5) * 0.26;
-      const baseR = 13.2 + (idx % 3) * 1.35;
-      const sx = Math.cos(baseAng) * baseR;
-      const sz = Math.sin(baseAng) * baseR;
-      const gY = this.world._getRealmGroundHeight('my_sanctuary', sx, sz);
-      const depthPref = -1.35 - (idx % 3) * 0.22;
-      const sy = this._clampFishSafeWaterY(depthPref, gY, 0.82, -0.78);
+      const baseAng = (cradle ? Math.atan2(cradle.z, cradle.x) : 0.785) + (idx - (fishes.length - 1) * 0.5) * 0.22;
+      const baseR = 13.4 + (idx % 3) * 1.15;
+      const safePos = this._ensureSanctuaryFishDeepWaterPos(
+        Math.cos(baseAng) * baseR,
+        Math.sin(baseAng) * baseR,
+        12.8,
+        16.5
+      );
+      let sx = safePos.x;
+      let sz = safePos.z;
+      const gY = safePos.gY;
+      const depthPref = -1.42 - (idx % 3) * 0.22;
+      let sy = this._clampFishSafeWaterY(depthPref, gY, 0.82, -1.10);
+      if (fishCfg.stage === 'baby' && fishCfg.justHatchedOnCradle && cradle) {
+        sx = cradle.x;
+        sy = cradle.y + 0.52;
+        sz = cradle.z;
+      }
       mesh.position.set(sx, sy, sz);
       mesh.rotation.y = baseAng + Math.PI * 0.5;
       fishGroup.add(mesh);
@@ -23104,7 +23250,10 @@ class OceanMetaverseApp {
       this.openAccountModal('profile', true);
       return;
     }
-    if (this.activeSpace !== 'my_sanctuary') return;
+    if (this.activeSpace !== 'my_sanctuary' || !this.visitingNeighborSanctuary) {
+      this.showToast('🐚', '조개편지는 친구 해변에 놀러 갔을 때만 남길 수 있어요', '');
+      return;
+    }
     const nb = this.visitingNeighborSanctuary;
     this.pendingShellWrite = { isSanctuaryCheer: true };
 
@@ -23346,7 +23495,7 @@ class OceanMetaverseApp {
   }
 
   submitNeighborCheerMessage(msgText) {
-    if (!this.isLoggedInAccount() || this.activeSpace !== 'my_sanctuary') return;
+    if (!this.isLoggedInAccount() || this.activeSpace !== 'my_sanctuary' || !this.visitingNeighborSanctuary) return;
     const rawMsg = String(msgText || '해변이 너무 예뻐요! 쉬었다 가요').replace(/\s+/g, ' ').trim().slice(0, 60);
     let cleanMsg = rawMsg;
     if (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateShellLetter === 'function') {
@@ -23660,6 +23809,210 @@ class OceanMetaverseApp {
     this._saveUserProfile();
   }
 
+  _handleIncomingSanctuaryCheerDelete(msg) {
+    if (!msg || !msg.id) return;
+    const entryId = String(msg.id);
+    this._markGuestbookIdDeleted(entryId);
+
+    const targetOwnerName = String(msg.targetOwnerName || '').trim();
+    const targetOwnerId = String(msg.targetOwnerId || '').trim();
+    const targetBaseName = targetOwnerName.replace(/\d+$/, '').trim();
+
+    if (Array.isArray(this.sanctuaryGuestbook)) {
+      const beforeLen = this.sanctuaryGuestbook.length;
+      this.sanctuaryGuestbook = this.sanctuaryGuestbook.filter(it => it && String(it.id) !== entryId);
+      if (this.sanctuaryGuestbook.length !== beforeLen) {
+        this._syncSpaceReturnBarUI();
+      }
+    }
+
+    const reg = this._loadNeighborSanctuariesRegistry();
+    let regChanged = false;
+    reg.forEach(s => {
+      if (s && Array.isArray(s.guestbook)) {
+        const prevLen = s.guestbook.length;
+        s.guestbook = s.guestbook.filter(it => it && String(it.id) !== entryId);
+        if (s.guestbook.length !== prevLen) regChanged = true;
+      }
+    });
+    if (regChanged) {
+      this._saveNeighborSanctuariesRegistry(reg);
+    }
+
+    if (this.activeSpace === 'my_sanctuary') {
+      if (this.visitingNeighborSanctuary) {
+        const v = this.visitingNeighborSanctuary;
+        const vBase = String(v.ownerName || '').replace(/\d+$/, '').trim();
+        const isSameSanctuary =
+          !targetOwnerName ||
+          (targetOwnerId && v.ownerId && targetOwnerId === v.ownerId) ||
+          (targetOwnerName && (v.ownerName === targetOwnerName || (targetBaseName && vBase === targetBaseName)));
+        if (isSameSanctuary && Array.isArray(v.guestbook)) {
+          v.guestbook = v.guestbook.filter(it => it && String(it.id) !== entryId);
+          if (this.currentReadingShell && this.currentReadingShell.entryRef && String(this.currentReadingShell.entryRef.id) === entryId) {
+            this.closeShellReadModal();
+          }
+          this._syncSanctuaryCheerShells3D();
+        }
+      } else {
+        if (this.currentReadingShell && this.currentReadingShell.entryRef && String(this.currentReadingShell.entryRef.id) === entryId) {
+          this.closeShellReadModal();
+        }
+        this._syncSanctuaryCheerShells3D();
+      }
+    }
+  }
+
+  _broadcastSanctuaryFishLive(eventType, targetFish = null) {
+    if (!this.isLoggedInAccount() || !this.online || typeof this.online.sendSanctuaryFishLive !== 'function') return;
+    const snap = this._buildMySanctuarySnapshot();
+    const fishes = snap && Array.isArray(snap.fishes) ? snap.fishes : [];
+    const serializedFish = targetFish ? {
+      id: String(targetFish.id || 'cf_1'),
+      species: targetFish.species === 'seadragon' ? 'turtle' : (targetFish.species === 'sunfish' ? 'seal' : String(targetFish.species || 'shark')),
+      name: String(targetFish.name || '바다친구').slice(0, 6),
+      stage: targetFish.stage === 'egg' ? 'egg' : (targetFish.stage === 'baby' ? 'baby' : (targetFish.stage === 'youth' ? 'youth' : 'adult')),
+      eggWarmCount: Math.max(0, Math.min(10, Math.floor(Number(targetFish.eggWarmCount) || 0))),
+      justHatchedOnCradle: Boolean(targetFish.justHatchedOnCradle),
+      habitat: targetFish.habitat === 'public' ? 'public' : 'sanctuary',
+      bodyColor: String(targetFish.bodyColor || '#38bdf8'),
+      finColor: String(targetFish.finColor || '#38bdf8'),
+      eyeStyle: String(targetFish.eyeStyle || 'sparkle'),
+      pattern: String(targetFish.pattern || 'none'),
+      finShape: String(targetFish.finShape || 'basic'),
+      accessory: String(targetFish.accessory || 'none'),
+      aura: String(targetFish.aura || 'none'),
+      mode: targetFish.publicMode === 'free' ? 'free' : 'buddy',
+      likes: Math.max(0, Math.floor(Number(targetFish.likes) || 0))
+    } : null;
+    this.online.sendSanctuaryFishLive({
+      ownerName: this._getCurrentOwnerName(),
+      ownerId: this._getCurrentOwnerId(),
+      event: eventType || 'sync',
+      fish: serializedFish,
+      fishes
+    });
+  }
+
+  _handleIncomingSanctuaryFishLive(msg) {
+    if (!msg) return;
+    const ownerName = String(msg.ownerName || '').trim();
+    const ownerId = String(msg.ownerId || '').trim();
+    if (!ownerName && !ownerId) return;
+    const baseName = ownerName.replace(/\d+$/, '').trim();
+    const incomingFishes = Array.isArray(msg.fishes) ? msg.fishes : null;
+    const incomingFish = msg.fish && typeof msg.fish === 'object' ? msg.fish : null;
+
+    const reg = this._loadNeighborSanctuariesRegistry();
+    let regChanged = false;
+    reg.forEach(it => {
+      if (!it) return;
+      if (
+        (ownerId && it.ownerId && it.ownerId === ownerId) ||
+        (ownerName && it.ownerName === ownerName) ||
+        (baseName && it.ownerName === baseName)
+      ) {
+        if (incomingFishes) {
+          it.fishes = incomingFishes;
+          regChanged = true;
+        }
+      }
+    });
+    if (regChanged) {
+      this._saveNeighborSanctuariesRegistry(reg);
+    }
+
+    if (this.activeSpace !== 'my_sanctuary' || !this.visitingNeighborSanctuary || !this.world) return;
+    const v = this.visitingNeighborSanctuary;
+    const vBase = String(v.ownerName || '').replace(/\d+$/, '').trim();
+    const isVisitingThisOwner =
+      (ownerId && v.ownerId && v.ownerId === ownerId) ||
+      (ownerName && v.ownerName === ownerName) ||
+      (baseName && (v.ownerName === baseName || vBase === baseName));
+    if (!isVisitingThisOwner) return;
+
+    if (incomingFishes) {
+      v.fishes = incomingFishes.map(f => Object.assign({}, f));
+    } else if (incomingFish) {
+      if (!Array.isArray(v.fishes)) v.fishes = [];
+      const idx = v.fishes.findIndex(f => f && f.id === incomingFish.id);
+      if (idx >= 0) v.fishes[idx] = Object.assign({}, v.fishes[idx], incomingFish);
+      else v.fishes.push(Object.assign({}, incomingFish));
+    }
+
+    this._syncNeighborSanctuaryFishes3D();
+
+    const cradle = this.world.sanctuaryClamCradle;
+    const ev = String(msg.event || 'sync');
+    const meta = incomingFish ? this._getMyFishSpeciesMeta(incomingFish.species) : null;
+
+    if (ev === 'egg_adopt' && cradle && cradle.root) {
+      cradle.wobbleTimer = 0.9;
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnBubbleRing(cradle.root.position, true);
+        this.creaturesMgr.spawnHeartBubbles(cradle.root.position, 14, true);
+      }
+      if (this.sound) this.sound.playTreasureChime(cradle.root.position);
+      this.showToast('🥚', `${v.ownerName}님이 진주 조개 요람에 '${meta ? meta.eggName : '신비의 알'}'을 맞이했어요!`, '');
+    } else if (ev === 'egg_warm' && cradle && cradle.root) {
+      cradle.wobbleTimer = 0.85;
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnHeartBubbles(cradle.root.position, 10, true);
+      }
+      if (this.sound && typeof this.sound.playFishTouch === 'function') {
+        this.sound.playFishTouch(cradle.root.position);
+      }
+    } else if (ev === 'egg_hatch_start' && cradle && cradle.root) {
+      cradle.wobbleTimer = 1.3;
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnHeartBubbles(cradle.root.position, 14, true);
+      }
+      if (this.sound && typeof this.sound.playEggHatchSound === 'function') {
+        this.sound.playEggHatchSound(cradle.root.position);
+      }
+    } else if (ev === 'egg_hatch_complete' && cradle && cradle.root) {
+      this._spawnEvolutionLightPillarVFX(cradle.root.position);
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnBubbleRing(cradle.root.position, true);
+        this.creaturesMgr.spawnHeartBubbles(cradle.root.position, 22, true);
+      }
+      if (this.sound) this.sound.playTreasureChime(cradle.root.position);
+      this.showToast('🐣', `${v.ownerName}님의 요람에서 아기 ${meta ? meta.name : '바다친구'}가 태어났어요!`, '');
+    } else if (ev === 'baby_release' && incomingFish) {
+      const inst = this._neighborSanctFishInstances && this._neighborSanctFishInstances.get(incomingFish.id);
+      if (inst && inst.root && cradle && window.THREE) {
+        const cAng = Math.atan2(cradle.z, cradle.x);
+        const safeSea = this._ensureSanctuaryFishDeepWaterPos(Math.cos(cAng) * 13.4, Math.sin(cAng) * 13.4, 12.8, 16.5);
+        const sy = this._clampFishSafeWaterY(-1.42, safeSea.gY, 0.82, -1.10);
+        this._babySeaJumpAnim = {
+          fishId: incomingFish.id,
+          fishName: incomingFish.name || '바다친구',
+          inst,
+          startPos: new window.THREE.Vector3(cradle.x, cradle.y + 0.52, cradle.z),
+          endPos: new window.THREE.Vector3(safeSea.x, sy, safeSea.z),
+          elapsed: 0,
+          duration: 1.2
+        };
+      }
+      if (this.sound) this.sound.playBubbleRing(this.playerPos);
+      this.showToast('🌊', `${v.ownerName}님의 아기 물고기 '${incomingFish.name || '바다친구'}'가 첫 바다로 입수했어요!`, '');
+    } else if (ev === 'fish_evolve' && incomingFish) {
+      const inst = this._neighborSanctFishInstances && this._neighborSanctFishInstances.get(incomingFish.id);
+      if (inst && inst.root) {
+        inst.barrelRollTimer = 1.1;
+        inst.excitedTimer = 2.2;
+        this._spawnEvolutionLightPillarVFX(inst.root.position);
+        if (this.creaturesMgr) {
+          this.creaturesMgr.spawnBubbleRing(inst.root.position, true);
+          this.creaturesMgr.spawnHeartBubbles(inst.root.position, 20, true);
+        }
+      }
+      if (this.sound) this.sound.playTreasureChime(this.playerPos);
+      const stageKor = incomingFish.stage === 'adult' ? '성체' : '청년';
+      this.showToast('✨', `${v.ownerName}님의 '${incomingFish.name || '바다친구'}'가 ${stageKor} 단계로 진화했어요!`, '');
+    }
+  }
+
   _claimUnrewardedSanctuaryGuestbookCheers() {
     if (!this.isLoggedInAccount()) return false;
     this._mergeLocalNeighborGuestbookInbox();
@@ -23805,6 +24158,14 @@ class OceanMetaverseApp {
         this._syncSanctuaryCheerShells3D();
         this._syncSpaceReturnBarUI();
         this._saveUserProfile();
+        this._syncMySanctuaryToNeighborRegistry();
+        if (entryId && this.online && typeof this.online.sendSanctuaryCheerDelete === 'function') {
+          this.online.sendSanctuaryCheerDelete({
+            id: entryId,
+            targetOwnerName: this._getCurrentOwnerName(),
+            targetOwnerId: this._getCurrentOwnerId()
+          });
+        }
         this._renderSanctuaryGuestbookList();
         const subNow = document.getElementById('sanctuary-guestbook-sub');
         if (subNow) {
