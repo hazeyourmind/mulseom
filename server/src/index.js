@@ -13,7 +13,14 @@ import {
   getAdminDbStats,
   verifyMemberToken,
   normalizeAnonymousId,
-  buildCanonicalVisitorKey
+  buildCanonicalVisitorKey,
+  recordUserReportInDb,
+  updateUserReportStatusInDb,
+  deleteUserReportInDb,
+  banUserInDb,
+  unbanUserInDb,
+  isUserBannedInDb,
+  listUserReportsAndBansInDb
 } from './auth.js';
 import {
   handleAdminAnalyticsRequest,
@@ -96,7 +103,7 @@ function sanitizeCustomFishCfg(cf) {
     .replace(/아기\s*개복치|아기개복치/g, '아기물범')
     .replace(/개복치/g, '물범');
   const slicedName = Array.from(rawName).slice(0, 6).join('');
-  const cleanName = (slicedName && filterName(slicedName)) || '바다친구';
+  const cleanName = (slicedName && filterName(slicedName, '바다친구', 6)) || '바다친구';
   const rawAcc = String(cf.accessory || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
   const rawAura = String(cf.aura || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
   return {
@@ -246,6 +253,10 @@ function adminShellView(sh, now = Date.now()) {
     id: sh.id,
     message: sh.message ? String(sh.message) : '',
     author: sh.author ? String(sh.author) : '익명',
+    authorKey: sh.authorKey ? String(sh.authorKey) : '',
+    authorUid: sh.authorUid ? String(sh.authorUid) : '',
+    authorAnonId: sh.authorAnonId ? String(sh.authorAnonId) : '',
+    authorIp: sh.authorIp ? String(sh.authorIp) : '',
     likes,
     createdAt,
     expiresAt: createdAt + SHELL_TTL_MS,
@@ -549,6 +560,10 @@ export class MulseomRoom extends DurableObject {
       const kickName = String((body && body.name) || '').trim();
       const kickId = String((body && body.id) || '').trim();
       const kickToken = String((body && body.visitToken) || '').trim();
+      const kickUid = String((body && body.userId) || '').trim();
+      const kickAnon = String((body && body.anonymousId) || '').trim();
+      const kickIp = String((body && body.ipKey) || '').trim();
+      const isBanKick = Boolean(body && body.isBan);
       for (const peerWs of this.ctx.getWebSockets()) {
         try {
           const peerSess = peerWs.deserializeAttachment();
@@ -558,8 +573,21 @@ export class MulseomRoom extends DurableObject {
           const matchToken = Boolean(
             kickToken && peerSess.visitToken && String(peerSess.visitToken).startsWith(kickToken)
           );
-          if (matchName || matchId || matchToken) {
-            this._evictGhostSocket(peerWs, peerSess);
+          const matchUid = Boolean(kickUid && peerSess.memberUid && peerSess.memberUid === kickUid);
+          const matchAnon = Boolean(kickAnon && peerSess.anonymousId && peerSess.anonymousId === kickAnon);
+          const matchIp = Boolean(kickIp && kickIp !== 'unknown' && peerSess.ipKey && peerSess.ipKey === kickIp);
+          if (matchName || matchId || matchToken || matchUid || matchAnon || matchIp) {
+            this._safeSend(
+              peerWs,
+              JSON.stringify({
+                t: isBanKick ? 'banned' : 'kicked',
+                code: isBanKick ? 'banned' : 'kicked',
+                msg: isBanKick
+                  ? '운영 정책 위반으로 물섬 이용이 영구 제한되었습니다.'
+                  : '운영자에 의해 강제 퇴장되었습니다.'
+              })
+            );
+            this._evictGhostSocket(peerWs, peerSess, null, 4003, isBanKick ? 'banned' : 'kicked');
           }
         } catch (e) {}
       }
@@ -580,6 +608,11 @@ export class MulseomRoom extends DurableObject {
           name: peerSess.name,
           space: peerSess.space,
           visitToken: String(peerSess.visitToken || '').slice(0, 8),
+          visitTokenFull: String(peerSess.visitToken || ''),
+          userId: String(peerSess.memberUid || ''),
+          anonymousId: String(peerSess.anonymousId || ''),
+          ipKey: String(peerSess.ipKey || ''),
+          lastChatText: String(peerSess.lastChatText || ''),
           member: Boolean(peerSess.member)
         });
       }
@@ -718,7 +751,7 @@ export class MulseomRoom extends DurableObject {
     return list;
   }
 
-  _evictGhostSocket(targetWs, targetSess, activeList = null) {
+  _evictGhostSocket(targetWs, targetSess, activeList = null, closeCode = 4002, closeReason = 'replaced_or_stale') {
     if (!targetWs) return;
     if (targetSess && (Number(targetSess.pendingFgSec) || 0) > 0) {
       this._commitPendingFgStay(targetWs, targetSess, Date.now()).catch(() => {});
@@ -731,7 +764,7 @@ export class MulseomRoom extends DurableObject {
       }
     } catch (e) {}
     try {
-      targetWs.close(4002, 'replaced_or_stale');
+      targetWs.close(closeCode, closeReason);
     } catch (e) {}
     if (targetSess && targetSess.id) {
       const survivors = activeList || this._getJoinedSessions(targetWs);
@@ -1048,6 +1081,7 @@ export class MulseomRoom extends DurableObject {
       chatTimes: [],
       lastChatText: '',
       lastChatAt: 0,
+      recentChats: [],
       shellLetterTimes: [],
       lastShellLetterAt: 0,
       lastShellLetterText: '',
@@ -1120,7 +1154,30 @@ export class MulseomRoom extends DurableObject {
       const cleanVisitToken = typeof msg.visitToken === 'string'
         ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
         : session.id;
+      const cleanAnonId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
       const requestedName = sanitizeName(msg.name);
+
+      // 영구 차단(블랙리스트) 여부 즉시 확인: 회원 user_id, 비회원 anonymous_id, visit_token, IP 중 하나라도 차단되어 있으면 접속 거부
+      const banRecord = await isUserBannedInDb(this.env, {
+        userId: verifiedUid || '',
+        anonymousId: cleanAnonId,
+        visitToken: cleanVisitToken,
+        ipKey: session.ipKey || ''
+      });
+      if (banRecord) {
+        this._safeSend(
+          ws,
+          JSON.stringify({
+            t: 'banned',
+            code: 'banned',
+            msg: '운영 정책 위반으로 물섬 이용이 영구 제한되었습니다.'
+          })
+        );
+        try {
+          ws.close(4003, 'banned');
+        } catch (e) {}
+        return;
+      }
 
       // 같은 유저(동일 visitToken / 동일 소셜 계정 memberUid / 동일 IP 유령 세션)가 재접속·로그인할 때 이전 유령 캐릭터를 먼저 즉시 정리!
       this._evictDuplicateUserSessions(ws, {
@@ -1289,6 +1346,27 @@ export class MulseomRoom extends DurableObject {
         session.memberUid = verifiedUid || '';
         session.member = Boolean(verifiedUid);
       }
+
+      if (session.memberUid && session.memberUid !== prevMemberUid) {
+        const banRecord = await isUserBannedInDb(this.env, {
+          userId: session.memberUid,
+          anonymousId: session.anonymousId || '',
+          visitToken: session.visitToken || '',
+          ipKey: session.ipKey || ''
+        });
+        if (banRecord) {
+          this._safeSend(
+            ws,
+            JSON.stringify({
+              t: 'banned',
+              code: 'banned',
+              msg: '운영 정책 위반으로 물섬 이용이 영구 제한되었습니다.'
+            })
+          );
+          this._evictGhostSocket(ws, session, null, 4003, 'banned');
+          return;
+        }
+      }
       if (typeof msg.active === 'boolean') session.active = msg.active;
       if (msg.name !== undefined) {
         const requestedName = sanitizeName(msg.name);
@@ -1448,7 +1526,12 @@ export class MulseomRoom extends DurableObject {
       recent.push(now);
       session.chatTimes = recent;
       session.lastChatAt = now;
-      if (rawText) session.lastChatText = rawText;
+      if (rawText) {
+        session.lastChatText = rawText;
+        const chatHist = Array.isArray(session.recentChats) ? session.recentChats.slice(-4) : [];
+        chatHist.push(rawText);
+        session.recentChats = chatHist;
+      }
       ws.serializeAttachment(session);
 
       this._safeSend(
@@ -1499,21 +1582,69 @@ export class MulseomRoom extends DurableObject {
 
       const targetId = String(msg.targetId || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 64);
       const targetName = sanitizeName(msg.targetName || '');
-      const reportedText = Array.from(
+      const clientText = Array.from(
         String(msg.text || '').replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim()
-      ).slice(0, 80).join('');
+      ).slice(0, 120).join('');
+
+      // 방 안의 피신고자 세션을 찾아 실제 식별자(user_id, anonymous_id, visit_token, IP)와 최근 채팅 내역까지 정확히 확보
+      let targetSess = null;
+      for (const peerWs of this.ctx.getWebSockets()) {
+        try {
+          const ps = peerWs.deserializeAttachment();
+          if (!ps) continue;
+          if ((targetId && ps.id === targetId) || (targetName && ps.name === targetName)) {
+            targetSess = ps;
+            break;
+          }
+        } catch (e) {}
+      }
+
+      const finalTargetName = (targetSess && targetSess.name) || targetName || '익명';
+      const targetUid = (targetSess && targetSess.memberUid) || '';
+      const targetAnonId = (targetSess && targetSess.anonymousId) || '';
+      const targetToken = (targetSess && targetSess.visitToken) || '';
+      const targetIp = (targetSess && targetSess.ipKey) || '';
+      const serverLastChat = (targetSess && targetSess.lastChatText) || '';
+      const serverChatHistory =
+        targetSess && Array.isArray(targetSess.recentChats) && targetSess.recentChats.length > 0
+          ? targetSess.recentChats.join(' / ')
+          : serverLastChat;
+      const reportedText = clientText || serverLastChat || '(대화 내용 없음 · 비매너 행동 신고)';
+      const reportId = `cr_${now}_${Math.random().toString(36).slice(2, 7)}`;
+
+      await recordUserReportInDb(this.env, {
+        id: reportId,
+        room: session.room || 'island-1',
+        space: (targetSess && targetSess.space) || session.space || 'public',
+        reporterName: session.name || '익명',
+        reporterUid: session.memberUid || '',
+        reporterToken: session.visitToken || '',
+        targetId: (targetSess && targetSess.id) || targetId,
+        targetName: finalTargetName,
+        targetUid,
+        targetAnonId,
+        targetToken,
+        targetIp,
+        reportedText,
+        recentChats: serverChatHistory || reportedText,
+        createdAt: now
+      });
 
       try {
         const prevReports = (await this.ctx.storage.get('chatReports')) || [];
         const list = Array.isArray(prevReports) ? prevReports.slice(-199) : [];
         list.push({
-          id: `cr_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          id: reportId,
           reporterId: session.id || '',
           reporterName: session.name || '익명',
           reporterUid: session.memberUid || null,
-          targetId,
-          targetName,
+          targetId: (targetSess && targetSess.id) || targetId,
+          targetName: finalTargetName,
+          targetUid,
+          targetAnonId,
+          targetToken,
           text: reportedText,
+          recentChats: serverChatHistory || reportedText,
           space: session.space || 'public',
           createdAt: now
         });
@@ -1826,6 +1957,9 @@ export class MulseomRoom extends DurableObject {
         message: cleanMsg,
         author: cleanMsg ? session.name : '',
         authorKey: session.visitToken || session.id,
+        authorUid: session.memberUid || '',
+        authorAnonId: session.anonymousId || '',
+        authorIp: session.ipKey || '',
         hidden: false,
         reports: [],
         createdAt: now
@@ -2203,10 +2337,36 @@ export default {
         body = {};
       }
       const action = String(body.action || 'list');
-      if (action === 'reset_visitors' || action === 'kick') {
+      if (action === 'ban_user') {
+        await banUserInDb(env, {
+          userId: body.userId || '',
+          anonymousId: body.anonymousId || '',
+          visitToken: body.visitToken || '',
+          ipKey: body.ipKey || '',
+          nickname: body.name || body.nickname || '차단 대상',
+          reason: body.reason || '비매너 채팅/행위 신고 처리',
+          reportId: body.reportId || ''
+        });
+      } else if (action === 'unban_user') {
+        await unbanUserInDb(env, body.banId || '');
+      } else if (action === 'delete_report') {
+        await deleteUserReportInDb(env, body.reportId || '', false);
+      } else if (action === 'clear_reports') {
+        await deleteUserReportInDb(env, '', true);
+      } else if (action === 'kick' && body.reportId) {
+        await updateUserReportStatusInDb(env, body.reportId, 'kicked');
+      }
+
+      if (action === 'reset_visitors' || action === 'kick' || action === 'ban_user') {
         if (action === 'reset_visitors') {
           await resetDailyVisitorsInDb(env, getKstDateKey(), body.scope || 'today');
         }
+        const doKickBody =
+          action === 'ban_user'
+            ? Object.assign({}, body, { action: 'kick', isBan: true })
+            : action === 'reset_visitors'
+              ? { action: 'reset_visitors' }
+              : body;
         await Promise.all(
           CHANNEL_DEFS.map(async ch => {
             try {
@@ -2215,7 +2375,7 @@ export default {
               await cstub.fetch('https://internal/internal/admin', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(action === 'reset_visitors' ? { action: 'reset_visitors' } : body)
+                body: JSON.stringify(doKickBody)
               });
             } catch (e) {
               // 무시
@@ -2229,10 +2389,17 @@ export default {
         .slice(0, 32) || 'island-1';
       const id = env.ROOMS.idFromName(rawRoom);
       const stub = env.ROOMS.get(id);
+      const isGlobalAdminAct =
+        action === 'reset_visitors' ||
+        action === 'kick' ||
+        action === 'ban_user' ||
+        action === 'unban_user' ||
+        action === 'delete_report' ||
+        action === 'clear_reports';
       const doRes = await stub.fetch('https://internal/internal/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'reset_visitors' || action === 'kick' ? { action: 'list' } : body)
+        body: JSON.stringify(isGlobalAdminAct ? { action: 'list' } : body)
       });
       const data = await doRes.json();
 
@@ -2265,11 +2432,16 @@ export default {
       data.onlinePeers = allOnlinePeers;
       data.onlineCount = Math.max(Number(data.onlineCount) || 0, allOnlinePeers.length);
 
-      const dbStats = await getAdminDbStats(env, 30, data.onlineTokens);
+      const [dbStats, repAndBan] = await Promise.all([
+        getAdminDbStats(env, 30, data.onlineTokens),
+        listUserReportsAndBansInDb(env)
+      ]);
       if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
         dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
       }
       data.stats = dbStats;
+      data.userReports = (repAndBan && repAndBan.userReports) || [];
+      data.bannedUsers = (repAndBan && repAndBan.bannedUsers) || [];
       return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
     }
 

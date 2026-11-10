@@ -12410,7 +12410,16 @@ class OceanMetaverseApp {
 
     nickInput.addEventListener('input', () => {
       this._nicknameManuallyEdited = true;
-      const name = nickInput.value.trim() || (this.player && this.player.config.name) || '윤슬다이버';
+      const raw = nickInput.value.trim();
+      if (raw && window.Game && window.Game.ChatFilter) {
+        const check = typeof window.Game.ChatFilter.validateName === 'function'
+          ? window.Game.ChatFilter.validateName(raw, 16)
+          : { ok: !window.Game.ChatFilter.hasProfanity(raw) };
+        if (!check.ok) {
+          return;
+        }
+      }
+      const name = raw || (this.player && this.player.config.name) || '윤슬다이버';
       this.player.config.name = name;
       this._setCharacterLabelName(this.playerLabel, name);
     });
@@ -12707,17 +12716,27 @@ class OceanMetaverseApp {
     if (!this.isWardrobeOpen) return;
     const nickInput = document.getElementById('nickname-input');
     const typedName = nickInput ? nickInput.value.trim() : '';
-    if (typedName && window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(typedName)) {
-      nickInput.value = '';
-      if (this.sound) this.sound.playPop();
-      this.showToast('🫧', '고운 별명을 지어 주세요', '욕설·비속어·약어가 포함된 별명은 사용할 수 없어요.');
-      nickInput.focus();
-      return;
+    if (typedName && window.Game && window.Game.ChatFilter) {
+      const nameCheck = typeof window.Game.ChatFilter.validateName === 'function'
+        ? window.Game.ChatFilter.validateName(typedName, 16)
+        : { ok: !window.Game.ChatFilter.hasProfanity(typedName), reason: '욕설·비속어·부적절한 은어가 포함된 별명은 사용할 수 없어요.' };
+      if (!nameCheck.ok) {
+        const snapName = (this._wardrobeEntrySnapshot && this._wardrobeEntrySnapshot.name) || '윤슬다이버';
+        if (this.player && this.player.config) {
+          this.player.config.name = snapName;
+          this._setCharacterLabelName(this.playerLabel, snapName);
+        }
+        nickInput.value = '';
+        if (this.sound) this.sound.playPop();
+        this.showToast('🫧', '고운 별명을 지어 주세요', nameCheck.reason || '욕설·비속어·부적절한 은어가 포함된 별명은 사용할 수 없어요.');
+        nickInput.focus();
+        return;
+      }
     }
 
     const candidateRaw = typedName || (this.player && this.player.config.name) || this.generateUniqueNickname();
     let candidateClean = (window.Game && window.Game.ChatFilter)
-      ? window.Game.ChatFilter.cleanName(candidateRaw)
+      ? window.Game.ChatFilter.cleanName(candidateRaw, '윤슬다이버', 16)
       : candidateRaw;
 
     // 현재 바다(접속 다이버 + NPC)에 이미 같은 별명이 있는 경우:
@@ -17137,6 +17156,9 @@ class OceanMetaverseApp {
             .replace(/바다거북/g, '거북이')
             .slice(0, 6)
         : this._getDefaultBabyFishName(sp);
+      if (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.cleanName === 'function') {
+        cleanName = window.Game.ChatFilter.cleanName(cleanName, this._getDefaultBabyFishName(sp), 6).slice(0, 6);
+      }
       let acc = typeof item.accessory === 'string' ? item.accessory : 'none';
       if (acc === 'pirate_hat') acc = 'sailor_hat';
       if (acc === 'sunglasses') acc = 'duck_buddy';
@@ -17535,7 +17557,12 @@ class OceanMetaverseApp {
         const v = hatchNameInput.value.trim().slice(0, 6);
         const dispName = document.getElementById('my-fish-display-name');
         if (dispName && curFish) {
-          dispName.textContent = v || curFish.name || this._getDefaultBabyFishName(curFish.species);
+          const isValid = !(v && window.Game && window.Game.ChatFilter && (
+            typeof window.Game.ChatFilter.validateName === 'function'
+              ? !window.Game.ChatFilter.validateName(v, 6).ok
+              : window.Game.ChatFilter.hasProfanity(v)
+          ));
+          dispName.textContent = (isValid && v) ? v : (curFish.name || this._getDefaultBabyFishName(curFish.species));
         }
       });
       hatchNameInput.addEventListener('keydown', e => {
@@ -18521,17 +18548,22 @@ class OceanMetaverseApp {
     const hatchInput = document.getElementById('my-fish-hatch-name-input');
     const rawName = (hatchInput ? hatchInput.value : '').trim().slice(0, 6);
     if (rawName) {
-      if (window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(rawName)) {
+      const nameCheck = (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateName === 'function')
+        ? window.Game.ChatFilter.validateName(rawName, 6)
+        : {
+            ok: !(window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(rawName)),
+            text: rawName,
+            reason: '욕설·음담패설·부적절한 은어는 물고기 이름으로 쓸 수 없어요.'
+          };
+      if (!nameCheck.ok) {
         this.sound.ensureReady();
         this.sound.playPop();
-        this.showToast('', '고운 이름을 지어 주세요', '');
+        this.showToast('🫧', '고운 이름을 지어 주세요', nameCheck.reason || '욕설·음담패설·부적절한 은어는 물고기 이름으로 쓸 수 없어요.');
+        if (hatchInput) hatchInput.focus();
         return;
       }
-      const clean = (window.Game && window.Game.ChatFilter)
-        ? window.Game.ChatFilter.cleanName(rawName).slice(0, 6)
-        : rawName;
-      if (clean) {
-        fish.name = clean;
+      if (nameCheck.text) {
+        fish.name = nameCheck.text.slice(0, 6);
       }
     }
     if (!fish.name || fish.name.length > 6) {
@@ -19020,15 +19052,23 @@ class OceanMetaverseApp {
       }
       return false;
     }
-    if (window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(raw)) {
-      if (input) input.value = fish.name || '';
+    const nameCheck = (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateName === 'function')
+      ? window.Game.ChatFilter.validateName(raw, 6)
+      : {
+          ok: !(window.Game && window.Game.ChatFilter && window.Game.ChatFilter.hasProfanity(raw)),
+          text: raw,
+          reason: '욕설·음담패설·부적절한 은어는 물고기 이름으로 쓸 수 없어요.'
+        };
+    if (!nameCheck.ok) {
+      if (input) {
+        input.value = fish.name || '';
+        input.focus();
+      }
       this.sound.playPop();
-      this.showToast('', '고운 이름을 지어 주세요', '');
+      this.showToast('🫧', '고운 이름을 지어 주세요', nameCheck.reason || '욕설·음담패설·부적절한 은어는 물고기 이름으로 쓸 수 없어요.');
       return false;
     }
-    const clean = (window.Game && window.Game.ChatFilter)
-      ? window.Game.ChatFilter.cleanName(raw).slice(0, 6)
-      : raw;
+    const clean = (nameCheck.text || raw).slice(0, 6);
     if (silentIfUnchanged && fish.name === clean) return false;
 
     fish.name = clean;
@@ -19208,6 +19248,26 @@ class OceanMetaverseApp {
   }
 
   handleSaveOrOutingCustomFishClick() {
+    const nameInput = document.getElementById('my-fish-name-input');
+    const rawTypedName = (nameInput ? nameInput.value : '').trim().slice(0, 6);
+    if (rawTypedName && window.Game && window.Game.ChatFilter) {
+      const nameCheck = typeof window.Game.ChatFilter.validateName === 'function'
+        ? window.Game.ChatFilter.validateName(rawTypedName, 6)
+        : {
+            ok: !window.Game.ChatFilter.hasProfanity(rawTypedName),
+            reason: '욕설·음담패설·부적절한 은어는 물고기 이름으로 쓸 수 없어요.'
+          };
+      if (!nameCheck.ok) {
+        const curFish = this.myCustomFishes[this.selectedMyFishIndex];
+        if (nameInput) {
+          nameInput.value = (curFish && curFish.name) || '';
+          nameInput.focus();
+        }
+        this.sound.playPop();
+        this.showToast('🫧', '고운 이름을 지어 주세요', nameCheck.reason || '욕설·음담패설·부적절한 은어는 물고기 이름으로 쓸 수 없어요.');
+        return;
+      }
+    }
     this.saveCurrentCustomFishName(true);
     const fish = this.myCustomFishes[this.selectedMyFishIndex];
     if (fish && this.fishCustomPreviewOverrides && this.fishCustomPreviewOverrides.fishId === fish.id) {
@@ -22066,12 +22126,23 @@ class OceanMetaverseApp {
   _sanitizeSanctuaryGuestbook(rawList) {
     if (!Array.isArray(rawList)) return [];
     const deletedSet = this._getDeletedGuestbookIds();
+    const cf = window.Game && window.Game.ChatFilter;
     return rawList
-      .filter(it => it && typeof it === 'object' && typeof it.fromName === 'string' && it.fromName.trim() && (!it.id || !deletedSet.has(String(it.id))))
+      .filter(it => {
+        if (!it || typeof it !== 'object' || typeof it.fromName !== 'string' || !it.fromName.trim()) return false;
+        if (it.id && deletedSet.has(String(it.id))) return false;
+        const msg = String(it.message || '').trim();
+        if (msg && cf && typeof cf.validateShellLetter === 'function' && !cf.validateShellLetter(msg).ok) {
+          return false;
+        }
+        return true;
+      })
       .slice(0, 30)
       .map(it => ({
         id: String(it.id || `gb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 40),
-        fromName: String(it.fromName || '윤슬다이버').trim().slice(0, 16),
+        fromName: cf && typeof cf.cleanName === 'function'
+          ? cf.cleanName(String(it.fromName || '윤슬다이버').trim(), '윤슬다이버', 16)
+          : String(it.fromName || '윤슬다이버').trim().slice(0, 16),
         fromOwnerId: String(it.fromOwnerId || '').slice(0, 48),
         message: String(it.message || '해변이 너무 예뻐요! 쉬었다 가요').trim().slice(0, 60),
         x: Number.isFinite(Number(it.x)) ? Number(it.x) : null,
@@ -22951,7 +23022,18 @@ class OceanMetaverseApp {
 
   submitNeighborCheerMessage(msgText) {
     if (!this.isLoggedInAccount() || this.activeSpace !== 'my_sanctuary') return;
-    const cleanMsg = String(msgText || '해변이 너무 예뻐요! 쉬었다 가요').trim().slice(0, 60);
+    const rawMsg = String(msgText || '해변이 너무 예뻐요! 쉬었다 가요').replace(/\s+/g, ' ').trim().slice(0, 60);
+    let cleanMsg = rawMsg;
+    if (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateShellLetter === 'function') {
+      const check = window.Game.ChatFilter.validateShellLetter(rawMsg);
+      if (!check.ok) {
+        this.sound.ensureReady();
+        this.sound.playPop();
+        this.showToast('🐚', check.reason || '부적절한 표현은 조개편지에 쓸 수 없어요.', '');
+        return;
+      }
+      cleanMsg = check.text;
+    }
     this.closeNeighborCheerModal();
 
     const nb = this.visitingNeighborSanctuary;
@@ -23168,6 +23250,10 @@ class OceanMetaverseApp {
 
   _handleIncomingSanctuaryCheer(msg) {
     if (!this.isLoggedInAccount() || !msg) return;
+    const rawCheerMsg = String(msg.message || '').trim().slice(0, 60);
+    if (rawCheerMsg && window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateShellLetter === 'function') {
+      if (!window.Game.ChatFilter.validateShellLetter(rawCheerMsg).ok) return;
+    }
     const myName = this._getCurrentOwnerName();
     const myId = this._getCurrentOwnerId();
     const myBaseName = String(myName || '').replace(/\d+$/, '').trim();

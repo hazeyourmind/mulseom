@@ -13,6 +13,12 @@
  * 키가 설정되지 않은 로그인 방식은 자동으로 '준비 중'으로 표시됩니다.
  */
 
+import {
+  filterName,
+  validateName,
+  validateShellLetter
+} from './chat-filter.js';
+
 const SESSION_TTL_SEC = 60 * 24 * 3600; // 60일
 const STATE_TTL_SEC = 10 * 60; // 10분
 const MAX_PROFILE_BYTES = 256 * 1024;
@@ -163,71 +169,545 @@ function withFragment(returnUrl, key, value) {
 }
 
 // ---------------------------------------------------------------------------
-// D1 저장소
+// D1 저장소 (3단계: 회원 user_id · 비회원 anonymous_id · 30분 세션 방문 횟수 · 운영자 제외)
 // ---------------------------------------------------------------------------
+export const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30분 무활동 시 새로운 방문 세션으로 계산
+
 let schemaReady = false;
 export async function ensureSchema(env) {
   if (!env || !env.DB) return;
   if (schemaReady) return;
-  await env.DB.prepare(
-    `CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      provider TEXT NOT NULL,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      last_login_at INTEGER NOT NULL,
-      daily_key TEXT NOT NULL DEFAULT '',
-      welcome_given INTEGER NOT NULL DEFAULT 0,
-      profile_json TEXT,
-      oauth_token TEXT DEFAULT '',
-      oauth_refresh TEXT DEFAULT '',
-      nickname TEXT DEFAULT ''
-    )`
-  ).run();
-  await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_token TEXT DEFAULT ''`).run().catch(() => {});
-  await env.DB.prepare(`ALTER TABLE users ADD COLUMN oauth_refresh TEXT DEFAULT ''`).run().catch(() => {});
-  await env.DB.prepare(`ALTER TABLE users ADD COLUMN nickname TEXT DEFAULT ''`).run().catch(() => {});
-  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_users_nickname ON users(nickname)`).run().catch(() => {});
-  await env.DB.prepare(
-    `CREATE TABLE IF NOT EXISTS daily_visitors (
-      date_key TEXT NOT NULL,
-      visit_token TEXT NOT NULL,
-      first_seen_at INTEGER NOT NULL,
-      last_seen_at INTEGER NOT NULL,
-      room TEXT NOT NULL DEFAULT 'island-1',
-      stay_sec INTEGER NOT NULL DEFAULT 0,
-      nickname TEXT NOT NULL DEFAULT '',
-      is_member INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (date_key, visit_token)
-    )`
-  ).run();
-  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN stay_sec INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
-  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN nickname TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
-  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN is_member INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
-  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_daily_visitors_date ON daily_visitors(date_key)`).run().catch(() => {});
   schemaReady = true;
+  await env.DB.batch([
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        last_login_at INTEGER NOT NULL,
+        daily_key TEXT NOT NULL DEFAULT '',
+        welcome_given INTEGER NOT NULL DEFAULT 0,
+        profile_json TEXT,
+        oauth_token TEXT DEFAULT '',
+        oauth_refresh TEXT DEFAULT '',
+        nickname TEXT DEFAULT '',
+        is_admin INTEGER NOT NULL DEFAULT 0,
+        last_anonymous_id TEXT DEFAULT ''
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS daily_visitors (
+        date_key TEXT NOT NULL,
+        visit_token TEXT NOT NULL,
+        first_seen_at INTEGER NOT NULL,
+        last_seen_at INTEGER NOT NULL,
+        room TEXT NOT NULL DEFAULT 'island-1',
+        stay_sec INTEGER NOT NULL DEFAULT 0,
+        nickname TEXT NOT NULL DEFAULT '',
+        is_member INTEGER NOT NULL DEFAULT 0,
+        user_id TEXT NOT NULL DEFAULT '',
+        anonymous_id TEXT NOT NULL DEFAULT '',
+        session_count INTEGER NOT NULL DEFAULT 1,
+        is_admin INTEGER NOT NULL DEFAULT 0,
+        active_stay_sec INTEGER NOT NULL DEFAULT 0,
+        stay_version INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (date_key, visit_token)
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS visitor_identity_links (
+        anonymous_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        first_linked_at INTEGER NOT NULL,
+        last_linked_at INTEGER NOT NULL,
+        PRIMARY KEY (anonymous_id, user_id)
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS visit_sessions (
+        session_id TEXT PRIMARY KEY,
+        date_key TEXT NOT NULL,
+        visit_token TEXT NOT NULL,
+        user_id TEXT NOT NULL DEFAULT '',
+        anonymous_id TEXT NOT NULL DEFAULT '',
+        is_member INTEGER NOT NULL DEFAULT 0,
+        is_admin INTEGER NOT NULL DEFAULT 0,
+        room TEXT NOT NULL DEFAULT 'island-1',
+        started_at INTEGER NOT NULL,
+        last_active_at INTEGER NOT NULL,
+        active_stay_sec INTEGER NOT NULL DEFAULT 0,
+        stay_version INTEGER NOT NULL DEFAULT 2
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS global_config (
+        key TEXT PRIMARY KEY,
+        value TEXT,
+        updated_at INTEGER
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS user_reports (
+        id TEXT PRIMARY KEY,
+        room TEXT NOT NULL DEFAULT 'island-1',
+        space TEXT NOT NULL DEFAULT 'public',
+        reporter_name TEXT NOT NULL DEFAULT '',
+        reporter_uid TEXT NOT NULL DEFAULT '',
+        reporter_token TEXT NOT NULL DEFAULT '',
+        target_id TEXT NOT NULL DEFAULT '',
+        target_name TEXT NOT NULL DEFAULT '',
+        target_uid TEXT NOT NULL DEFAULT '',
+        target_anon_id TEXT NOT NULL DEFAULT '',
+        target_token TEXT NOT NULL DEFAULT '',
+        target_ip TEXT NOT NULL DEFAULT '',
+        reported_text TEXT NOT NULL DEFAULT '',
+        recent_chats TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at INTEGER NOT NULL
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS banned_users (
+        ban_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT '',
+        anonymous_id TEXT NOT NULL DEFAULT '',
+        visit_token TEXT NOT NULL DEFAULT '',
+        ip_key TEXT NOT NULL DEFAULT '',
+        nickname TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+      )`
+    )
+  ]).catch(() => {});
+}
+
+export function normalizeAnonymousId(raw) {
+  const clean = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+  return clean;
+}
+
+export function buildCanonicalVisitorKey(memberUid = '', anonymousId = '', fallbackToken = '') {
+  const uid = String(memberUid || '').trim();
+  if (uid) {
+    return `u:${uid}`;
+  }
+  const anon = normalizeAnonymousId(anonymousId) || normalizeAnonymousId(fallbackToken);
+  if (anon) {
+    return anon.startsWith('a:') ? anon : `a:${anon}`;
+  }
+  return `a:anon_${Date.now()}`;
+}
+
+export async function isOperatorUserOrSession(env, { memberUid = '', nickname = '', isAdminFlag = false } = {}) {
+  if (isAdminFlag) return true;
+  const cleanNick = String(nickname || '').trim();
+  if (cleanNick === '운영자' || cleanNick === '물섬운영자') return true;
+
+  const uid = String(memberUid || '').trim();
+  if (!uid) return false;
+
+  const envAdminIds = String((env && env.ADMIN_USER_IDS) || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (envAdminIds.includes(uid)) return true;
+
+  if (env && env.DB) {
+    try {
+      const row = await env.DB.prepare(`SELECT is_admin FROM users WHERE id = ?1 LIMIT 1`).bind(uid).first();
+      if (row && Number(row.is_admin) === 1) return true;
+    } catch (e) {}
+  }
+  return false;
+}
+
+// 비회원(anonymous_id)으로 방문 중 로그인(user_id)했을 때 기존 익명 방문 기록과 회원 ID를 연결·병합하여 중복 집계를 최소화
+export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, memberUid, nowMs = Date.now(), meta = {}) {
+  if (!env || !env.DB) return false;
+  const cleanAnon = normalizeAnonymousId(anonymousId);
+  const cleanUid = String(memberUid || '').trim();
+  if (!cleanAnon || !cleanUid) return false;
+
+  try {
+    await ensureSchema(env);
+    const targetDate = String(dateKey || kstDateKey(nowMs));
+    const guestKey = cleanAnon.startsWith('a:') ? cleanAnon : `a:${cleanAnon}`;
+    const memberKey = `u:${cleanUid}`;
+
+    // 1) 익명 ID <-> 회원 ID 연결 이력 저장
+    await env.DB.prepare(
+      `INSERT INTO visitor_identity_links (anonymous_id, user_id, first_linked_at, last_linked_at)
+       VALUES (?1, ?2, ?3, ?3)
+       ON CONFLICT(anonymous_id, user_id) DO UPDATE SET last_linked_at = ?3`
+    ).bind(cleanAnon, cleanUid, nowMs).run().catch(() => {});
+
+    await env.DB.prepare(
+      `UPDATE users SET last_anonymous_id = ?2 WHERE id = ?1`
+    ).bind(cleanUid, cleanAnon).run().catch(() => {});
+
+    // 2) 당일(targetDate)에 비회원(guestKey)으로 먼저 생성된 행이 있는지 확인
+    const guestRow = await env.DB.prepare(
+      `SELECT * FROM daily_visitors WHERE date_key = ?1 AND visit_token = ?2 LIMIT 1`
+    ).bind(targetDate, guestKey).first();
+
+    if (guestRow) {
+      const memberRow = await env.DB.prepare(
+        `SELECT * FROM daily_visitors WHERE date_key = ?1 AND visit_token = ?2 LIMIT 1`
+      ).bind(targetDate, memberKey).first();
+
+      const nick = String((meta && meta.nickname) || guestRow.nickname || '').trim().slice(0, 16);
+      const room = String((meta && meta.room) || guestRow.room || 'island-1');
+      const isAdmin = (meta && meta.isAdmin) || Number(guestRow.is_admin) === 1 ? 1 : 0;
+
+      if (!memberRow) {
+        // 비회원으로 접속 후 같은 날 로그인한 경우:
+        // 비회원 마지막 활동 이후 30분 이내에 로그인했으면 같은 세션 유지, 30분 이후면 새 세션(+1)
+        const elapsed = nowMs - (Number(guestRow.last_seen_at) || nowMs);
+        const baseSessions = Math.max(1, Number(guestRow.session_count) || 1);
+        const nextSessions = elapsed >= SESSION_TIMEOUT_MS ? baseSessions + 1 : baseSessions;
+        const firstSeen = Math.min(Number(guestRow.first_seen_at) || nowMs, nowMs);
+        const lastSeen = Math.max(Number(guestRow.last_seen_at) || nowMs, nowMs);
+        const staySec = Math.max(0, Number(guestRow.stay_sec) || 0);
+        const activeStaySec = Math.max(0, Number(guestRow.active_stay_sec) || 0);
+        const stayVer = Math.max(1, Number(guestRow.stay_version) || 1);
+
+        await env.DB.prepare(
+          `INSERT INTO daily_visitors (
+            date_key, visit_token, first_seen_at, last_seen_at, room,
+            stay_sec, nickname, is_member, user_id, anonymous_id, session_count, is_admin,
+            active_stay_sec, stay_version
+          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, ?10, ?11, ?12, ?13)`
+        ).bind(
+          targetDate,
+          memberKey,
+          firstSeen,
+          lastSeen,
+          room,
+          staySec,
+          nick,
+          cleanUid,
+          cleanAnon,
+          nextSessions,
+          isAdmin,
+          activeStaySec,
+          stayVer
+        ).run();
+      } else {
+        // 이미 다른 기기 등에서 오늘 회원 행이 생성되어 있던 경우:
+        // 체류시간을 합산하고 비회원 임시 행을 제거하여 동일 회원 1명으로 통합
+        const elapsedFromMember = nowMs - (Number(memberRow.last_seen_at) || nowMs);
+        const elapsedFromGuest = nowMs - (Number(guestRow.last_seen_at) || nowMs);
+        const minElapsed = Math.min(elapsedFromMember, elapsedFromGuest);
+        const curMemSessions = Math.max(1, Number(memberRow.session_count) || 1);
+        const extraGuestSessions = Math.max(0, (Number(guestRow.session_count) || 1) - 1);
+        const nextSessions =
+          curMemSessions + extraGuestSessions + (minElapsed >= SESSION_TIMEOUT_MS ? 1 : 0);
+
+        const firstSeen = Math.min(
+          Number(memberRow.first_seen_at) || nowMs,
+          Number(guestRow.first_seen_at) || nowMs
+        );
+        const lastSeen = Math.max(
+          Number(memberRow.last_seen_at) || nowMs,
+          Number(guestRow.last_seen_at) || nowMs,
+          nowMs
+        );
+        const mergedStay = (Number(memberRow.stay_sec) || 0) + (Number(guestRow.stay_sec) || 0);
+        const mergedActiveStay =
+          (Number(memberRow.active_stay_sec) || 0) + (Number(guestRow.active_stay_sec) || 0);
+        const mergedStayVer = Math.max(
+          Number(memberRow.stay_version) || 1,
+          Number(guestRow.stay_version) || 1
+        );
+
+        await env.DB.prepare(
+          `UPDATE daily_visitors SET
+            first_seen_at = ?3,
+            last_seen_at = ?4,
+            room = ?5,
+            stay_sec = ?6,
+            nickname = CASE WHEN ?7 != '' THEN ?7 ELSE nickname END,
+            is_member = 1,
+            user_id = ?8,
+            anonymous_id = ?9,
+            session_count = ?10,
+            is_admin = CASE WHEN ?11 = 1 THEN 1 ELSE is_admin END,
+            active_stay_sec = ?12,
+            stay_version = ?13
+           WHERE date_key = ?1 AND visit_token = ?2`
+        ).bind(
+          targetDate,
+          memberKey,
+          firstSeen,
+          lastSeen,
+          room,
+          mergedStay,
+          nick,
+          cleanUid,
+          cleanAnon,
+          nextSessions,
+          isAdmin,
+          mergedActiveStay,
+          mergedStayVer
+        ).run();
+      }
+
+      // 병합 완료된 당일 비회원 행 삭제 (중복 집계 제거)
+      await env.DB.prepare(
+        `DELETE FROM daily_visitors WHERE date_key = ?1 AND visit_token = ?2`
+      ).bind(targetDate, guestKey).run();
+    }
+
+    // 2-B) visit_sessions 테이블에서도 당일 비회원 세션을 회원 세션으로 연결·통합
+    const guestSessions = await env.DB.prepare(
+      `SELECT session_id, started_at, last_active_at, active_stay_sec, room
+       FROM visit_sessions
+       WHERE date_key = ?1 AND visit_token = ?2
+       ORDER BY started_at ASC`
+    ).bind(targetDate, guestKey).all();
+    const guestSessionRows = (guestSessions && Array.isArray(guestSessions.results)) ? guestSessions.results : [];
+    if (guestSessionRows.length > 0) {
+      const latestMemberSess = await env.DB.prepare(
+        `SELECT session_id, started_at, last_active_at, active_stay_sec
+         FROM visit_sessions
+         WHERE date_key = ?1 AND visit_token = ?2
+         ORDER BY last_active_at DESC
+         LIMIT 1`
+      ).bind(targetDate, memberKey).first();
+
+      for (let i = 0; i < guestSessionRows.length; i++) {
+        const gs = guestSessionRows[i];
+        if (
+          i === guestSessionRows.length - 1 &&
+          latestMemberSess &&
+          Math.abs((Number(gs.last_active_at) || nowMs) - (Number(latestMemberSess.last_active_at) || nowMs)) < SESSION_TIMEOUT_MS
+        ) {
+          await env.DB.prepare(
+            `UPDATE visit_sessions SET
+              started_at = MIN(started_at, ?2),
+              last_active_at = MAX(last_active_at, ?3),
+              active_stay_sec = MIN(86400, COALESCE(active_stay_sec, 0) + ?4),
+              is_member = 1,
+              user_id = ?5,
+              anonymous_id = ?6
+             WHERE session_id = ?1`
+          ).bind(
+            latestMemberSess.session_id,
+            Number(gs.started_at) || nowMs,
+            Math.max(Number(gs.last_active_at) || nowMs, nowMs),
+            Number(gs.active_stay_sec) || 0,
+            cleanUid,
+            cleanAnon
+          ).run().catch(() => {});
+          await env.DB.prepare(`DELETE FROM visit_sessions WHERE session_id = ?1`).bind(gs.session_id).run().catch(() => {});
+        } else {
+          await env.DB.prepare(
+            `UPDATE visit_sessions SET
+              visit_token = ?2,
+              user_id = ?3,
+              anonymous_id = ?4,
+              is_member = 1
+             WHERE session_id = ?1`
+          ).bind(gs.session_id, memberKey, cleanUid, cleanAnon).run().catch(() => {});
+        }
+      }
+    }
+
+    // 3) 만약 이 anonymous_id가 오직 이 user_id 1명에게만 연결된 단독 기기라면,
+    //    과거 날짜의 미연결 비회원 행에도 user_id를 연결하여 기간별(7일/30일/90일) 순방문자 중복을 제거
+    const linkCountRow = await env.DB.prepare(
+      `SELECT COUNT(DISTINCT user_id) AS cnt FROM visitor_identity_links WHERE anonymous_id = ?1`
+    ).bind(cleanAnon).first();
+    if (Number(linkCountRow && linkCountRow.cnt) === 1) {
+      await env.DB.prepare(
+        `UPDATE daily_visitors
+         SET user_id = ?2
+         WHERE visit_token = ?1 AND (user_id = '' OR user_id IS NULL)`
+      ).bind(guestKey, cleanUid).run().catch(() => {});
+    }
+
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function syncVisitSessionRecordInDb(env, {
+  dateKey,
+  canonicalKey,
+  cleanUid,
+  cleanAnon,
+  isMem,
+  isAdmin,
+  room,
+  now,
+  addActiveSec = 0
+}) {
+  if (!env || !env.DB || !dateKey || !canonicalKey) return;
+  const latest = await env.DB.prepare(
+    `SELECT session_id, last_active_at, active_stay_sec
+     FROM visit_sessions
+     WHERE date_key = ?1 AND visit_token = ?2
+     ORDER BY last_active_at DESC
+     LIMIT 1`
+  ).bind(String(dateKey), canonicalKey).first();
+
+  const deltaSec = Math.max(0, Math.min(3600, Math.round(Number(addActiveSec) || 0)));
+
+  if (!latest || (now - (Number(latest.last_active_at) || 0)) >= SESSION_TIMEOUT_MS) {
+    const sessionId = `${dateKey}|${canonicalKey}|${now}`;
+    await env.DB.prepare(
+      `INSERT INTO visit_sessions (
+        session_id, date_key, visit_token, user_id, anonymous_id,
+        is_member, is_admin, room, started_at, last_active_at, active_stay_sec, stay_version
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10, 2)
+      ON CONFLICT(session_id) DO UPDATE SET
+        last_active_at = MAX(visit_sessions.last_active_at, ?9),
+        active_stay_sec = MIN(86400, COALESCE(visit_sessions.active_stay_sec, 0) + ?10)`
+    ).bind(
+      sessionId,
+      String(dateKey),
+      canonicalKey,
+      cleanUid,
+      cleanAnon,
+      isMem,
+      isAdmin,
+      String(room || 'island-1'),
+      now,
+      deltaSec
+    ).run().catch(() => {});
+  } else {
+    await env.DB.prepare(
+      `UPDATE visit_sessions SET
+        last_active_at = MAX(last_active_at, ?2),
+        active_stay_sec = MIN(86400, COALESCE(active_stay_sec, 0) + ?3),
+        room = ?4,
+        is_member = CASE WHEN ?5 = 1 THEN 1 ELSE is_member END,
+        user_id = CASE WHEN ?6 != '' THEN ?6 ELSE user_id END,
+        anonymous_id = CASE WHEN ?7 != '' THEN ?7 ELSE anonymous_id END,
+        is_admin = CASE WHEN ?8 = 1 THEN 1 ELSE is_admin END,
+        stay_version = 2
+       WHERE session_id = ?1`
+    ).bind(
+      latest.session_id,
+      now,
+      deltaSec,
+      String(room || 'island-1'),
+      isMem,
+      cleanUid,
+      cleanAnon,
+      isAdmin
+    ).run().catch(() => {});
+  }
 }
 
 export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'island-1', meta = {}) {
-  if (!env || !env.DB || !dateKey || !visitToken) return null;
-  // 개발계 DB는 방문자 집계를 따로 수집하지 않고 운영계(production)만 수집
-  if (String(env.ENV_NAME || '') !== 'production') return null;
+  if (!env || !env.DB || !dateKey) return null;
   try {
     await ensureSchema(env);
-    const now = Date.now();
+    const now = Number(meta && meta.nowMs) || Date.now();
+    const cleanUid = String((meta && meta.memberUid) || '').trim();
+    const cleanAnon = normalizeAnonymousId((meta && meta.anonymousId) || '');
     const nick = String((meta && meta.nickname) || '').trim().slice(0, 16);
-    const isMem = meta && meta.isMember ? 1 : 0;
+    const isMem = Boolean(cleanUid || (meta && meta.isMember)) ? 1 : 0;
+    const isAdmin = (await isOperatorUserOrSession(env, {
+      memberUid: cleanUid,
+      nickname: nick,
+      isAdminFlag: Boolean(meta && meta.isAdmin)
+    }))
+      ? 1
+      : 0;
+
+    // 비회원으로 방문했다가 로그인한 경우 먼저 당일 익명 행과 회원 행을 병합(중복 집계 방지)
+    if (cleanUid && cleanAnon) {
+      const guestKey = cleanAnon.startsWith('a:') ? cleanAnon : `a:${cleanAnon}`;
+      const existingGuest = await env.DB.prepare(
+        `SELECT visit_token FROM daily_visitors WHERE date_key = ?1 AND visit_token = ?2 LIMIT 1`
+      ).bind(String(dateKey), guestKey).first();
+      if (existingGuest) {
+        await linkAnonymousToMemberInDb(env, dateKey, cleanAnon, cleanUid, now, {
+          room,
+          nickname: nick,
+          isAdmin: isAdmin === 1
+        });
+        const canonicalKeyAfterLink = buildCanonicalVisitorKey(cleanUid, cleanAnon, visitToken);
+        await syncVisitSessionRecordInDb(env, {
+          dateKey,
+          canonicalKey: canonicalKeyAfterLink,
+          cleanUid,
+          cleanAnon,
+          isMem: 1,
+          isAdmin,
+          room,
+          now,
+          addActiveSec: 0
+        });
+        const cntRow = await env.DB.prepare(
+          `SELECT COUNT(*) AS cnt FROM daily_visitors WHERE date_key = ?1 AND COALESCE(is_admin, 0) = 0`
+        ).bind(String(dateKey)).first();
+        return Math.max(1, Number(cntRow && cntRow.cnt) || 1);
+      }
+      // 당일 비회원 행이 없더라도 연결 테이블 및 과거 기록 연결 유지
+      await linkAnonymousToMemberInDb(env, dateKey, cleanAnon, cleanUid, now, {
+        room,
+        nickname: nick,
+        isAdmin: isAdmin === 1
+      });
+    }
+
+    const canonicalKey = buildCanonicalVisitorKey(cleanUid, cleanAnon, visitToken);
+
+    // 원자적(Atomic) 방문 기록 및 30분 세션 판정:
+    // - 최초 접속: session_count = 1
+    // - 마지막 활동(last_seen_at) 이후 30분(1,800,000ms) 미만: 새로고침·페이지 이동·다중 탭·단기 재접속이므로 동일 세션 유지
+    // - 마지막 활동 이후 30분 이상 경과: 새로운 방문 세션으로 계산 (session_count + 1)
     await env.DB.prepare(
-      `INSERT INTO daily_visitors (date_key, visit_token, first_seen_at, last_seen_at, room, stay_sec, nickname, is_member)
-       VALUES (?1, ?2, ?3, ?3, ?4, 0, ?5, ?6)
-       ON CONFLICT(date_key, visit_token) DO UPDATE SET
-         last_seen_at = ?3,
-         room = ?4,
-         nickname = CASE WHEN ?5 != '' THEN ?5 ELSE daily_visitors.nickname END,
-         is_member = CASE WHEN ?6 = 1 THEN 1 ELSE daily_visitors.is_member END`
-    ).bind(String(dateKey), String(visitToken), now, String(room || 'island-1'), nick, isMem).run();
+      `INSERT INTO daily_visitors (
+        date_key, visit_token, first_seen_at, last_seen_at, room,
+        stay_sec, nickname, is_member, user_id, anonymous_id, session_count, is_admin,
+        active_stay_sec, stay_version
+      )
+      VALUES (?1, ?2, ?3, ?3, ?4, 0, ?5, ?6, ?7, ?8, 1, ?9, 0, 2)
+      ON CONFLICT(date_key, visit_token) DO UPDATE SET
+        session_count = CASE
+          WHEN (?3 - daily_visitors.last_seen_at) >= 1800000 THEN COALESCE(daily_visitors.session_count, 1) + 1
+          ELSE COALESCE(daily_visitors.session_count, 1)
+        END,
+        last_seen_at = MAX(daily_visitors.last_seen_at, ?3),
+        room = ?4,
+        nickname = CASE WHEN ?5 != '' THEN ?5 ELSE daily_visitors.nickname END,
+        is_member = CASE WHEN ?6 = 1 THEN 1 ELSE daily_visitors.is_member END,
+        user_id = CASE WHEN ?7 != '' THEN ?7 ELSE COALESCE(daily_visitors.user_id, '') END,
+        anonymous_id = CASE WHEN ?8 != '' THEN ?8 ELSE COALESCE(daily_visitors.anonymous_id, '') END,
+        is_admin = CASE WHEN ?9 = 1 THEN 1 ELSE COALESCE(daily_visitors.is_admin, 0) END,
+        stay_version = 2`
+    ).bind(
+      String(dateKey),
+      canonicalKey,
+      now,
+      String(room || 'island-1'),
+      nick,
+      isMem,
+      cleanUid,
+      cleanAnon,
+      isAdmin
+    ).run();
+
+    await syncVisitSessionRecordInDb(env, {
+      dateKey,
+      canonicalKey,
+      cleanUid,
+      cleanAnon,
+      isMem,
+      isAdmin,
+      room,
+      now,
+      addActiveSec: 0
+    });
+
     const row = await env.DB.prepare(
-      `SELECT COUNT(*) AS cnt FROM daily_visitors WHERE date_key = ?1`
+      `SELECT COUNT(*) AS cnt FROM daily_visitors WHERE date_key = ?1 AND COALESCE(is_admin, 0) = 0`
     ).bind(String(dateKey)).first();
     return Math.max(1, Number(row && row.cnt) || 1);
   } catch (e) {
@@ -236,25 +716,73 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
 }
 
 export async function addDailyStayInDb(env, dateKey, visitToken, addSec = 0, meta = {}) {
-  if (!env || !env.DB || !dateKey || !visitToken) return false;
-  if (String(env.ENV_NAME || '') !== 'production') return false;
+  if (!env || !env.DB || !dateKey) return false;
   const cleanSec = Math.max(0, Math.min(3600, Math.round(Number(addSec) || 0)));
   try {
     await ensureSchema(env);
-    const now = Date.now();
+    const now = Number(meta && meta.nowMs) || Date.now();
     const room = String((meta && meta.room) || 'island-1');
     const nick = String((meta && meta.nickname) || '').trim().slice(0, 16);
-    const isMem = meta && meta.isMember ? 1 : 0;
+    const cleanUid = String((meta && meta.memberUid) || '').trim();
+    const cleanAnon = normalizeAnonymousId((meta && meta.anonymousId) || '');
+    const isMem = Boolean(cleanUid || (meta && meta.isMember)) ? 1 : 0;
+    const isAdmin = (await isOperatorUserOrSession(env, {
+      memberUid: cleanUid,
+      nickname: nick,
+      isAdminFlag: Boolean(meta && meta.isAdmin)
+    }))
+      ? 1
+      : 0;
+
+    const canonicalKey = buildCanonicalVisitorKey(cleanUid, cleanAnon, visitToken);
+
     await env.DB.prepare(
-      `INSERT INTO daily_visitors (date_key, visit_token, first_seen_at, last_seen_at, room, stay_sec, nickname, is_member)
-       VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7)
-       ON CONFLICT(date_key, visit_token) DO UPDATE SET
-         last_seen_at = ?3,
-         room = ?4,
-         stay_sec = daily_visitors.stay_sec + ?5,
-         nickname = CASE WHEN ?6 != '' THEN ?6 ELSE daily_visitors.nickname END,
-         is_member = CASE WHEN ?7 = 1 THEN 1 ELSE daily_visitors.is_member END`
-    ).bind(String(dateKey), String(visitToken), now, room, cleanSec, nick, isMem).run();
+      `INSERT INTO daily_visitors (
+        date_key, visit_token, first_seen_at, last_seen_at, room,
+        stay_sec, nickname, is_member, user_id, anonymous_id, session_count, is_admin,
+        active_stay_sec, stay_version
+      )
+      VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?5, 2)
+      ON CONFLICT(date_key, visit_token) DO UPDATE SET
+        session_count = CASE
+          WHEN (?3 - daily_visitors.last_seen_at) >= 1800000 THEN COALESCE(daily_visitors.session_count, 1) + 1
+          ELSE COALESCE(daily_visitors.session_count, 1)
+        END,
+        last_seen_at = MAX(daily_visitors.last_seen_at, ?3),
+        room = ?4,
+        stay_sec = MIN(86400, daily_visitors.stay_sec + ?5),
+        active_stay_sec = MIN(86400, COALESCE(daily_visitors.active_stay_sec, 0) + ?5),
+        stay_version = 2,
+        nickname = CASE WHEN ?6 != '' THEN ?6 ELSE daily_visitors.nickname END,
+        is_member = CASE WHEN ?7 = 1 THEN 1 ELSE daily_visitors.is_member END,
+        user_id = CASE WHEN ?8 != '' THEN ?8 ELSE COALESCE(daily_visitors.user_id, '') END,
+        anonymous_id = CASE WHEN ?9 != '' THEN ?9 ELSE COALESCE(daily_visitors.anonymous_id, '') END,
+        is_admin = CASE WHEN ?10 = 1 THEN 1 ELSE COALESCE(daily_visitors.is_admin, 0) END`
+    ).bind(
+      String(dateKey),
+      canonicalKey,
+      now,
+      room,
+      cleanSec,
+      nick,
+      isMem,
+      cleanUid,
+      cleanAnon,
+      isAdmin
+    ).run();
+
+    await syncVisitSessionRecordInDb(env, {
+      dateKey,
+      canonicalKey,
+      cleanUid,
+      cleanAnon,
+      isMem,
+      isAdmin,
+      room,
+      now,
+      addActiveSec: cleanSec
+    });
+
     return true;
   } catch (e) {
     return false;
@@ -267,9 +795,12 @@ export async function resetDailyVisitorsInDb(env, dateKey, scope = 'today') {
     await ensureSchema(env);
     if (scope === 'all') {
       await env.DB.prepare(`DELETE FROM daily_visitors`).run();
+      await env.DB.prepare(`DELETE FROM visit_sessions`).run().catch(() => {});
+      await env.DB.prepare(`DELETE FROM visitor_identity_links`).run().catch(() => {});
     } else {
       const targetDate = String(dateKey || kstDateKey());
       await env.DB.prepare(`DELETE FROM daily_visitors WHERE date_key = ?1`).bind(targetDate).run();
+      await env.DB.prepare(`DELETE FROM visit_sessions WHERE date_key = ?1`).bind(targetDate).run().catch(() => {});
     }
     return true;
   } catch (e) {
@@ -443,8 +974,11 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
     const recentVisitorRows = await env.DB.prepare(
       `SELECT date_key, visit_token, first_seen_at, last_seen_at, room,
               COALESCE(stay_sec, 0) AS stay_sec,
+              COALESCE(active_stay_sec, 0) AS active_stay_sec,
               COALESCE(nickname, '') AS nickname,
-              COALESCE(is_member, 0) AS is_member
+              COALESCE(is_member, 0) AS is_member,
+              COALESCE(user_id, '') AS user_id,
+              COALESCE(anonymous_id, '') AS anonymous_id
        FROM daily_visitors
        ORDER BY date_key DESC, last_seen_at DESC
        LIMIT 50`
@@ -453,12 +987,15 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
       const firstAt = Number(v.first_seen_at) || 0;
       const lastAt = Number(v.last_seen_at) || firstAt;
       const spanSec = Math.min(7200, Math.max(0, Math.round((lastAt - firstAt) / 1000)));
-      const staySec = Math.max(Number(v.stay_sec) || 0, spanSec);
+      const staySec = Math.max(Number(v.active_stay_sec) || 0, Number(v.stay_sec) || 0, spanSec);
       const tokenStr = String(v.visit_token || '');
       const isOnline = v.date_key === todayKey && onlineTokenSet.has(tokenStr);
       return {
         dateKey: String(v.date_key || ''),
         visitToken: tokenStr ? tokenStr.slice(0, 8) : '-',
+        visitTokenFull: tokenStr,
+        userId: String(v.user_id || ''),
+        anonymousId: String(v.anonymous_id || ''),
         nickname: String(v.nickname || '').trim() || '바다 여행자',
         isMember: Boolean(Number(v.is_member)),
         room: String(v.room || 'island-1'),
@@ -511,6 +1048,296 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
       dbBound: true,
       error: String((e && e.message) || e)
     };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 채팅·비매너 사용자 신고 기록 및 영구 차단(블랙리스트) DB 헬퍼
+// ---------------------------------------------------------------------------
+export async function recordUserReportInDb(env, report = {}) {
+  if (!hasDb(env)) return null;
+  try {
+    await ensureSchema(env);
+    const now = Number(report.createdAt) || Date.now();
+    const id = String(report.id || `rep_${now}_${Math.random().toString(36).slice(2, 7)}`).slice(0, 64);
+    const room = String(report.room || 'island-1').slice(0, 24);
+    const space = String(report.space || 'public').slice(0, 48);
+    const reporterName = String(report.reporterName || '익명').slice(0, 24);
+    const reporterUid = String(report.reporterUid || '').slice(0, 80);
+    const reporterToken = String(report.reporterToken || '').slice(0, 48);
+    const targetId = String(report.targetId || '').slice(0, 64);
+    const targetName = String(report.targetName || '익명').slice(0, 24);
+    const targetUid = String(report.targetUid || '').slice(0, 80);
+    const targetAnonId = String(report.targetAnonId || '').slice(0, 64);
+    const targetToken = String(report.targetToken || '').slice(0, 48);
+    const targetIp = String(report.targetIp || '').slice(0, 64);
+    const reportedText = String(report.reportedText || '').slice(0, 300);
+    const recentChats = String(report.recentChats || '').slice(0, 600);
+
+    await env.DB.prepare(
+      `INSERT INTO user_reports
+         (id, room, space, reporter_name, reporter_uid, reporter_token,
+          target_id, target_name, target_uid, target_anon_id, target_token, target_ip,
+          reported_text, recent_chats, status, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'pending', ?15)`
+    )
+      .bind(
+        id,
+        room,
+        space,
+        reporterName,
+        reporterUid,
+        reporterToken,
+        targetId,
+        targetName,
+        targetUid,
+        targetAnonId,
+        targetToken,
+        targetIp,
+        reportedText,
+        recentChats,
+        now
+      )
+      .run();
+    return id;
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function updateUserReportStatusInDb(env, reportId, status = 'kicked') {
+  if (!hasDb(env) || !reportId) return false;
+  try {
+    await ensureSchema(env);
+    await env.DB.prepare(`UPDATE user_reports SET status = ?1 WHERE id = ?2`)
+      .bind(String(status || 'kicked').slice(0, 24), String(reportId).slice(0, 64))
+      .run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function deleteUserReportInDb(env, reportId = '', clearAll = false) {
+  if (!hasDb(env)) return false;
+  try {
+    await ensureSchema(env);
+    if (clearAll) {
+      await env.DB.prepare(`DELETE FROM user_reports`).run();
+      return true;
+    }
+    const cleanId = String(reportId || '').trim().slice(0, 64);
+    if (!cleanId) return false;
+    await env.DB.prepare(`DELETE FROM user_reports WHERE id = ?1`).bind(cleanId).run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function banUserInDb(env, opts = {}) {
+  if (!hasDb(env)) return null;
+  try {
+    await ensureSchema(env);
+    const now = Date.now();
+    const userId = String(opts.userId || '').trim().slice(0, 80);
+    const anonymousId = String(opts.anonymousId || '').trim().slice(0, 64);
+    const visitToken = String(opts.visitToken || '').trim().slice(0, 48);
+    const ipKey = String(opts.ipKey || '').trim().slice(0, 64);
+    const nickname = String(opts.nickname || opts.name || '차단 대상').trim().slice(0, 24);
+    const reason = String(opts.reason || '비매너 채팅/행위 신고 처리').trim().slice(0, 240);
+    const reportId = String(opts.reportId || '').trim().slice(0, 64);
+
+    if (!userId && !anonymousId && !visitToken && !ipKey) {
+      return null;
+    }
+
+    // 동일 식별자로 이미 차단된 항목이 있으면 최신 사유와 시간으로 덮어쓰기 위해 기존 중복 정리
+    const conds = [];
+    const params = [];
+    if (userId) {
+      conds.push(`user_id = ?${params.length + 1}`);
+      params.push(userId);
+    }
+    if (anonymousId) {
+      conds.push(`anonymous_id = ?${params.length + 1}`);
+      params.push(anonymousId);
+    }
+    if (visitToken) {
+      conds.push(`visit_token = ?${params.length + 1}`);
+      params.push(visitToken);
+    }
+    if (conds.length > 0) {
+      await env.DB.prepare(`DELETE FROM banned_users WHERE ${conds.join(' OR ')}`)
+        .bind(...params)
+        .run()
+        .catch(() => {});
+    }
+
+    const banId = `ban_${now}_${Math.random().toString(36).slice(2, 7)}`;
+    await env.DB.prepare(
+      `INSERT INTO banned_users (ban_id, user_id, anonymous_id, visit_token, ip_key, nickname, reason, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+    )
+      .bind(banId, userId, anonymousId, visitToken, ipKey, nickname, reason, now)
+      .run();
+
+    if (reportId) {
+      await env.DB.prepare(`UPDATE user_reports SET status = 'banned' WHERE id = ?1`)
+        .bind(reportId)
+        .run()
+        .catch(() => {});
+    }
+    if (userId) {
+      await env.DB.prepare(`UPDATE user_reports SET status = 'banned' WHERE target_uid = ?1`)
+        .bind(userId)
+        .run()
+        .catch(() => {});
+    } else if (visitToken) {
+      await env.DB.prepare(`UPDATE user_reports SET status = 'banned' WHERE target_token = ?1`)
+        .bind(visitToken)
+        .run()
+        .catch(() => {});
+    }
+
+    return banId;
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function unbanUserInDb(env, banId = '') {
+  if (!hasDb(env)) return false;
+  try {
+    await ensureSchema(env);
+    const cleanId = String(banId || '').trim().slice(0, 64);
+    if (!cleanId) return false;
+    await env.DB.prepare(`DELETE FROM banned_users WHERE ban_id = ?1`).bind(cleanId).run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function isUserBannedInDb(env, { userId = '', anonymousId = '', visitToken = '', ipKey = '' } = {}) {
+  if (!hasDb(env)) return null;
+  try {
+    await ensureSchema(env);
+    const uid = String(userId || '').trim();
+    const anon = String(anonymousId || '').trim();
+    const tok = String(visitToken || '').trim();
+    const ip = String(ipKey || '').trim();
+
+    const conds = [];
+    const params = [];
+    if (uid) {
+      conds.push(`(user_id != '' AND user_id = ?${params.length + 1})`);
+      params.push(uid);
+    }
+    if (anon) {
+      conds.push(`(anonymous_id != '' AND anonymous_id = ?${params.length + 1})`);
+      params.push(anon);
+    }
+    if (tok) {
+      conds.push(`(visit_token != '' AND visit_token = ?${params.length + 1})`);
+      params.push(tok);
+    }
+    if (ip && ip !== 'unknown') {
+      conds.push(`(ip_key != '' AND ip_key = ?${params.length + 1})`);
+      params.push(ip);
+    }
+    if (conds.length === 0) return null;
+
+    const row = await env.DB.prepare(
+      `SELECT ban_id, nickname, reason, created_at
+       FROM banned_users
+       WHERE ${conds.join(' OR ')}
+       LIMIT 1`
+    )
+      .bind(...params)
+      .first();
+    return row || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function listUserReportsAndBansInDb(env) {
+  if (!hasDb(env)) return { userReports: [], bannedUsers: [] };
+  try {
+    await ensureSchema(env);
+    const [repRes, banRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, room, space, reporter_name, reporter_uid, reporter_token,
+                target_id, target_name, target_uid, target_anon_id, target_token, target_ip,
+                reported_text, recent_chats, status, created_at
+         FROM user_reports
+         ORDER BY created_at DESC
+         LIMIT 100`
+      )
+        .all()
+        .catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT ban_id, user_id, anonymous_id, visit_token, ip_key, nickname, reason, created_at
+         FROM banned_users
+         ORDER BY created_at DESC
+         LIMIT 200`
+      )
+        .all()
+        .catch(() => ({ results: [] }))
+    ]);
+
+    const bannedList = ((banRes && banRes.results) || []).map(b => ({
+      banId: String(b.ban_id || ''),
+      userId: String(b.user_id || ''),
+      anonymousId: String(b.anonymous_id || ''),
+      visitToken: String(b.visit_token || ''),
+      ipKey: String(b.ip_key || ''),
+      nickname: String(b.nickname || ''),
+      reason: String(b.reason || ''),
+      createdAt: Number(b.created_at) || 0
+    }));
+
+    const bannedUidSet = new Set(bannedList.map(b => b.userId).filter(Boolean));
+    const bannedAnonSet = new Set(bannedList.map(b => b.anonymousId).filter(Boolean));
+    const bannedTokenSet = new Set(bannedList.map(b => b.visitToken).filter(Boolean));
+
+    const userReports = ((repRes && repRes.results) || []).map(r => {
+      const tUid = String(r.target_uid || '');
+      const tAnon = String(r.target_anon_id || '');
+      const tTok = String(r.target_token || '');
+      const isCurrentlyBanned =
+        (tUid && bannedUidSet.has(tUid)) ||
+        (tAnon && bannedAnonSet.has(tAnon)) ||
+        (tTok && bannedTokenSet.has(tTok));
+      const rawStatus = String(r.status || 'pending');
+      return {
+        id: String(r.id || ''),
+        room: String(r.room || 'island-1'),
+        space: String(r.space || 'public'),
+        reporterName: String(r.reporter_name || '익명'),
+        reporterUid: String(r.reporter_uid || ''),
+        reporterToken: String(r.reporter_token || ''),
+        targetId: String(r.target_id || ''),
+        targetName: String(r.target_name || '익명'),
+        targetUid: tUid,
+        targetAnonId: tAnon,
+        targetToken: tTok,
+        targetIp: String(r.target_ip || ''),
+        reportedText: String(r.reported_text || ''),
+        recentChats: String(r.recent_chats || ''),
+        status: isCurrentlyBanned ? 'banned' : rawStatus,
+        isBanned: Boolean(isCurrentlyBanned),
+        createdAt: Number(r.created_at) || 0
+      };
+    });
+
+    return {
+      userReports,
+      bannedUsers: bannedList
+    };
+  } catch (e) {
+    return { userReports: [], bannedUsers: [] };
   }
 }
 
@@ -735,11 +1562,14 @@ async function readSession(request, env) {
   return payload;
 }
 
-// 실시간 서버(WebSocket)에서 '소셜 로그인 회원'인지 서명으로 확인 (가입 대기 토큰은 제외)
+// 실시간 서버(WebSocket)에서 '소셜 로그인 회원'인지 서명으로 확인 (가입 대기 토큰은 제외, 유효 시 고유 uid 반환)
 export async function verifyMemberToken(env, token) {
-  if (!token || typeof token !== 'string' || !authReady(env)) return false;
+  if (!token || typeof token !== 'string' || !authReady(env)) return null;
   const payload = await verifyPayload(token.trim(), env.SESSION_SECRET);
-  return Boolean(payload && payload.uid && !payload.signup);
+  if (payload && payload.uid && !payload.signup) {
+    return String(payload.uid);
+  }
+  return null;
 }
 
 async function handleMe(request, env, cors) {
@@ -750,6 +1580,12 @@ async function handleMe(request, env, cors) {
 
   // 하루 1회 접속 선물 + 최초 가입 환영 선물은 서버 시간(KST) 기준으로만 판정 (기기 날짜 조작 방지)
   const today = kstDateKey();
+  const reqAnonId = normalizeAnonymousId(request.headers.get('X-Anonymous-Id') || '');
+  if (reqAnonId) {
+    await linkAnonymousToMemberInDb(env, today, reqAnonId, sess.uid, Date.now(), {
+      nickname: user.nickname || ''
+    }).catch(() => {});
+  }
   const dailyDue = user.daily_key !== today;
   const welcomeDue = !user.welcome_given;
   if (dailyDue || welcomeDue) {
@@ -766,11 +1602,35 @@ async function handleMe(request, env, cors) {
       profile = null;
     }
   }
+  const dbNick = user.nickname ? String(user.nickname).trim() : '';
+  const profNick = (profile && profile.config && typeof profile.config.name === 'string')
+    ? profile.config.name.trim()
+    : '';
+  const canonicalNick = dbNick || profNick || '';
+  if (canonicalNick) {
+    if (profile && typeof profile === 'object') {
+      if (!profile.config || typeof profile.config !== 'object') profile.config = {};
+      if (!profile.config.name || profile.config.name !== canonicalNick) {
+        profile.config.name = canonicalNick;
+      }
+    }
+    if (!dbNick && profNick) {
+      try {
+        await env.DB.prepare('UPDATE users SET nickname = ?2 WHERE id = ?1').bind(sess.uid, canonicalNick).run();
+      } catch (e) {}
+    }
+  }
   const cfg = PROVIDERS[user.provider] || { label: '간편' };
   return Response.json(
     {
       ok: true,
-      user: { uid: sess.uid, provider: user.provider, providerLabel: cfg.label, createdAt: user.created_at },
+      user: {
+        uid: sess.uid,
+        provider: user.provider,
+        providerLabel: cfg.label,
+        nickname: canonicalNick,
+        createdAt: user.created_at
+      },
       profile,
       grant: { daily: dailyDue ? DAILY_SEAGLASS : 0, welcome: welcomeDue ? WELCOME_SEAGLASS : 0 }
     },
@@ -794,11 +1654,18 @@ async function handleCheckNickname(request, env, cors) {
   if (!rawName) {
     return Response.json({ ok: true, available: false, taken: true }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
   }
+  const nameCheck = validateName(rawName, 16);
+  if (!nameCheck.ok) {
+    return Response.json(
+      { ok: true, name: rawName, available: false, taken: false, blocked: true, reason: nameCheck.reason },
+      { headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
   const sess = await readSession(request, env);
   const myUid = sess && sess.uid ? sess.uid : '';
-  const taken = await isNicknameTakenByOther(env, rawName, myUid);
+  const taken = await isNicknameTakenByOther(env, nameCheck.text, myUid);
   return Response.json(
-    { ok: true, name: rawName, available: !taken, taken },
+    { ok: true, name: nameCheck.text, available: !taken, taken },
     { headers: { ...cors, 'Cache-Control': 'no-store' } }
   );
 }
@@ -820,20 +1687,57 @@ async function handleSaveProfile(request, env, cors) {
   if (!profile) return Response.json({ ok: false, error: 'no_profile' }, { status: 400, headers: cors });
 
   await ensureSchema(env);
-  const desiredNick = (profile.config && typeof profile.config.name === 'string')
+  const existing = await getUser(env, sess.uid);
+  const rawPrevNick = (existing && existing.nickname) ? String(existing.nickname).trim() : '';
+  const prevNick = rawPrevNick && validateName(rawPrevNick, 16).ok ? rawPrevNick : '';
+  let desiredNick = (profile.config && typeof profile.config.name === 'string')
     ? profile.config.name.trim().slice(0, 16)
     : '';
+  if (desiredNick && !validateName(desiredNick, 16).ok) {
+    desiredNick = prevNick || '윤슬다이버';
+    if (profile.config) profile.config.name = desiredNick;
+  }
+  // 방 내 임시 중복 숫자 접미사(예: 물섬주인장2)가 계정 프로필 별명을 덮어쓰지 않도록 원래 계정 별명으로 보호
+  if (prevNick && desiredNick && desiredNick !== prevNick && desiredNick.startsWith(prevNick)) {
+    const tail = desiredNick.slice(prevNick.length);
+    if (/^\d+$/.test(tail)) {
+      desiredNick = prevNick;
+      if (profile.config) profile.config.name = prevNick;
+    }
+  }
   let nicknameTaken = false;
-  let nickToSave = desiredNick;
+  let nickToSave = desiredNick || prevNick;
   if (desiredNick) {
     nicknameTaken = await isNicknameTakenByOther(env, desiredNick, sess.uid);
     if (nicknameTaken) {
-      const existing = await getUser(env, sess.uid);
-      nickToSave = (existing && existing.nickname) ? String(existing.nickname) : '';
+      nickToSave = prevNick;
       if (profile.config && nickToSave) {
         profile.config.name = nickToSave;
       }
     }
+  }
+  if (Array.isArray(profile.myCustomFishes)) {
+    profile.myCustomFishes.forEach(f => {
+      if (f && typeof f === 'object' && typeof f.name === 'string') {
+        f.name = filterName(f.name.trim(), '바다친구', 6);
+      }
+    });
+  }
+  if (Array.isArray(profile.releasedCustomFishes)) {
+    profile.releasedCustomFishes.forEach(f => {
+      if (f && typeof f === 'object' && typeof f.name === 'string') {
+        f.name = filterName(f.name.trim(), '바다친구', 6);
+      }
+    });
+  }
+  if (Array.isArray(profile.sanctuaryGuestbook)) {
+    profile.sanctuaryGuestbook = profile.sanctuaryGuestbook
+      .filter(g => g && typeof g === 'object' && g.message && validateShellLetter(String(g.message)).ok)
+      .map(g => ({
+        ...g,
+        fromName: filterName(String(g.fromName || '윤슬다이버'), '윤슬다이버', 16),
+        message: validateShellLetter(String(g.message)).text
+      }));
   }
 
   const res = await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3, nickname = ?4 WHERE id = ?1')
@@ -867,6 +1771,10 @@ async function handleCompleteSignup(request, env, cors) {
     return Response.json({ ok: false, error: 'invalid_signup_token' }, { status: 401, headers: cors });
   }
   await upsertUserOnLogin(env, payload.uid, payload.p, payload.at || '', payload.rt || '');
+  const signupAnonId = normalizeAnonymousId(request.headers.get('X-Anonymous-Id') || '');
+  if (signupAnonId) {
+    await linkAnonymousToMemberInDb(env, kstDateKey(), signupAnonId, payload.uid, Date.now()).catch(() => {});
+  }
   const token = await signPayload(
     { uid: payload.uid, p: payload.p, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
     env.SESSION_SECRET
@@ -883,6 +1791,488 @@ async function handleCancelSignup(request, env, cors) {
     await unlinkSocialProvider(env, payload.p, payload.at || '', payload.rt || '');
   }
   return Response.json({ ok: true }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
+function buildSanctuaryViewFromUserRow(row) {
+  if (!row || !row.profile_json) return null;
+  let profile = null;
+  try {
+    profile = JSON.parse(row.profile_json);
+  } catch (e) {
+    return null;
+  }
+  if (!profile || typeof profile !== 'object') return null;
+  const dbNick = row.nickname ? String(row.nickname).trim() : '';
+  const profNick = (profile.config && typeof profile.config.name === 'string')
+    ? profile.config.name.trim()
+    : '';
+  const rawOwnerName = (dbNick || profNick).slice(0, 16);
+  if (!rawOwnerName) return null;
+  const ownerName = filterName(rawOwnerName, '윤슬다이버', 16);
+
+  const rawDecors = Array.isArray(profile.sanctuaryDecors)
+    ? profile.sanctuaryDecors
+    : (Array.isArray(profile.sanctuaryDecorations) ? profile.sanctuaryDecorations : []);
+  const decors = [];
+  for (let i = 0; i < Math.min(50, rawDecors.length); i++) {
+    const d = rawDecors[i];
+    if (!d) continue;
+    if (Array.isArray(d)) {
+      const type = String(d[0] || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+      if (!type) continue;
+      decors.push({
+        id: `sd_${i}`,
+        type,
+        x: Math.round((Number(d[1]) || 0) * 100) / 100,
+        z: Math.round((Number(d[2]) || 0) * 100) / 100,
+        rotY: Math.round((Number(d[3]) || 0) * 100) / 100
+      });
+    } else if (typeof d === 'object') {
+      const type = String(d.type || d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+      if (!type) continue;
+      decors.push({
+        id: String(d.id || `sd_${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+        type,
+        x: Math.round((Number(d.x) || 0) * 100) / 100,
+        z: Math.round((Number(d.z) || 0) * 100) / 100,
+        rotY: Math.round((Number(d.rotY) || 0) * 100) / 100
+      });
+    }
+  }
+
+  const rawFishes = Array.isArray(profile.myCustomFishes)
+    ? profile.myCustomFishes
+    : (Array.isArray(profile.myFishes) ? profile.myFishes : []);
+  const fishes = [];
+  for (let i = 0; i < rawFishes.length && fishes.length < 5; i++) {
+    const f = rawFishes[i];
+    if (!f || typeof f !== 'object' || f.stage === 'egg') continue;
+    const rawSp = String(f.species || 'shark');
+    const species = rawSp === 'seadragon' ? 'turtle' : (rawSp === 'sunfish' ? 'seal' : rawSp);
+    fishes.push({
+      id: String(f.id || `cf_${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36),
+      species,
+      name: filterName(String(f.name || '바다친구').trim(), '바다친구', 6),
+      stage: f.stage === 'baby' ? 'baby' : (f.stage === 'youth' ? 'youth' : 'adult'),
+      bodyColor: String(f.bodyColor || '#38bdf8').slice(0, 16),
+      finColor: String(f.finColor || '#bae6fd').slice(0, 16),
+      eyeStyle: String(f.eyeStyle || 'sparkle').slice(0, 24),
+      pattern: String(f.pattern || 'none').slice(0, 24),
+      finShape: String(f.finShape || 'basic').slice(0, 24),
+      accessory: String(f.accessory || 'none').slice(0, 24),
+      aura: String(f.aura || 'none').slice(0, 24),
+      mode: f.publicMode === 'free' ? 'free' : 'buddy',
+      likes: Math.max(0, Math.floor(Number(f.likes) || 0))
+    });
+  }
+
+  const rawGb = Array.isArray(profile.sanctuaryGuestbook) ? profile.sanctuaryGuestbook : [];
+  const guestbook = rawGb
+    .filter(g => g && typeof g === 'object' && g.message && validateShellLetter(String(g.message)).ok)
+    .slice(0, 15)
+    .map((g, idx) => ({
+      id: String(g.id || `gb_${idx}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36),
+      fromName: filterName(String(g.fromName || '윤슬다이버').trim(), '윤슬다이버', 16),
+      fromOwnerId: String(g.fromOwnerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
+      message: validateShellLetter(String(g.message)).text,
+      x: Number.isFinite(Number(g.x)) ? Math.round(Number(g.x) * 100) / 100 : null,
+      z: Number.isFinite(Number(g.z)) ? Math.round(Number(g.z) * 100) / 100 : null,
+      rotY: Number.isFinite(Number(g.rotY)) ? Math.round(Number(g.rotY) * 100) / 100 : 0,
+      likes: Math.max(0, Math.floor(Number(g.likes) || 0)),
+      createdAt: Number(g.createdAt) || Date.now(),
+      isUnread: Boolean(g.isUnread)
+    }));
+
+  const rawCheers = profile.mySanctuaryCheers !== undefined ? profile.mySanctuaryCheers : profile.sanctuaryCheerCount;
+  return {
+    ownerId: `uid_${row.id}`,
+    ownerName,
+    isMember: true,
+    level: Math.max(1, Math.min(5, Math.floor(Number(profile.sanctuaryLevel) || 1))),
+    cheers: Math.max(0, Math.floor(Number(rawCheers) || 0)),
+    decors,
+    fishes,
+    guestbook,
+    updatedAt: Number(row.updated_at) || Number(profile.updatedAt) || Date.now()
+  };
+}
+
+async function findUserRowByOwner(env, ownerId, ownerName) {
+  await ensureSchema(env);
+  const cleanId = String(ownerId || '').trim();
+  const cleanName = String(ownerName || '').trim().slice(0, 16);
+  if (cleanId) {
+    const rawUid = cleanId.startsWith('uid_') ? cleanId.slice(4) : cleanId;
+    if (rawUid) {
+      const byId = await env.DB.prepare(
+        'SELECT id, nickname, profile_json, updated_at FROM users WHERE id = ?1 LIMIT 1'
+      ).bind(rawUid).first();
+      if (byId) return byId;
+    }
+  }
+  if (cleanName) {
+    const byNick = await env.DB.prepare(
+      'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 LIMIT 1'
+    ).bind(cleanName).first();
+    if (byNick) return byNick;
+
+    const baseName = cleanName.replace(/\d+$/, '').trim();
+    if (baseName && baseName !== cleanName) {
+      const byBaseNick = await env.DB.prepare(
+        'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 LIMIT 1'
+      ).bind(baseName).first();
+      if (byBaseNick) return byBaseNick;
+    }
+
+    const recent = await env.DB.prepare(
+      'SELECT id, nickname, profile_json, updated_at FROM users WHERE profile_json IS NOT NULL ORDER BY updated_at DESC LIMIT 60'
+    ).all();
+    const rows = (recent && Array.isArray(recent.results)) ? recent.results : [];
+    for (const r of rows) {
+      if (!r || !r.profile_json) continue;
+      try {
+        const p = JSON.parse(r.profile_json);
+        const pName = (p && p.config && typeof p.config.name === 'string') ? p.config.name.trim() : '';
+        if (pName === cleanName) return r;
+      } catch (e) {}
+    }
+    if (baseName && baseName !== cleanName) {
+      for (const r of rows) {
+        if (!r || !r.profile_json) continue;
+        try {
+          const p = JSON.parse(r.profile_json);
+          const pName = (p && p.config && typeof p.config.name === 'string') ? p.config.name.trim() : '';
+          if (pName === baseName) return r;
+        } catch (e) {}
+      }
+    }
+  }
+  return null;
+}
+
+async function handleGetSanctuaries(request, env, cors) {
+  if (!env.DB) {
+    return Response.json({ ok: false, error: 'no_db' }, { status: 503, headers: cors });
+  }
+  await ensureSchema(env);
+  const url = new URL(request.url);
+  const ownerName = (url.searchParams.get('ownerName') || '').trim().slice(0, 16);
+  const ownerId = (url.searchParams.get('ownerId') || '').trim().slice(0, 48);
+
+  if (ownerName || ownerId) {
+    const row = await findUserRowByOwner(env, ownerId, ownerName);
+    const view = buildSanctuaryViewFromUserRow(row);
+    if (!view) {
+      return Response.json({ ok: false, error: 'not_found' }, { status: 404, headers: { ...cors, 'Cache-Control': 'no-store' } });
+    }
+    return Response.json({ ok: true, sanctuary: view }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+
+  const res = await env.DB.prepare(
+    'SELECT id, nickname, profile_json, updated_at FROM users WHERE profile_json IS NOT NULL ORDER BY updated_at DESC LIMIT 30'
+  ).all();
+  const rows = (res && Array.isArray(res.results)) ? res.results : [];
+  const sanctuaries = [];
+  for (const r of rows) {
+    const v = buildSanctuaryViewFromUserRow(r);
+    if (v) sanctuaries.push(v);
+  }
+  return Response.json({ ok: true, sanctuaries }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
+async function handlePostSanctuaryCheer(request, env, cors) {
+  const sess = await readSession(request, env);
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
+  }
+  if (!body || typeof body !== 'object') {
+    return Response.json({ ok: false, error: 'bad_body' }, { status: 400, headers: cors });
+  }
+
+  const senderRow = await getUser(env, sess.uid);
+  let fromName = (senderRow && senderRow.nickname) ? String(senderRow.nickname).trim() : '';
+  if (!fromName && senderRow && senderRow.profile_json) {
+    try {
+      const sp = JSON.parse(senderRow.profile_json);
+      if (sp && sp.config && typeof sp.config.name === 'string') {
+        fromName = sp.config.name.trim();
+      }
+    } catch (e) {}
+  }
+  fromName = filterName(fromName || '윤슬다이버', '윤슬다이버', 16);
+  const fromOwnerId = `uid_${sess.uid}`;
+
+  const targetOwnerName = String(body.targetOwnerName || '').trim().slice(0, 16);
+  const targetOwnerId = String(body.targetOwnerId || '').trim().slice(0, 48);
+  const targetRow = await findUserRowByOwner(env, targetOwnerId, targetOwnerName);
+  if (!targetRow || !targetRow.profile_json) {
+    return Response.json({ ok: false, error: 'target_not_found' }, { status: 404, headers: cors });
+  }
+
+  let profile;
+  try {
+    profile = JSON.parse(targetRow.profile_json);
+  } catch (e) {
+    return Response.json({ ok: false, error: 'corrupt_profile' }, { status: 500, headers: cors });
+  }
+  if (!profile || typeof profile !== 'object') {
+    return Response.json({ ok: false, error: 'corrupt_profile' }, { status: 500, headers: cors });
+  }
+
+  let modified = false;
+  const rawMsg = String(body.message || '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+
+  if (rawMsg) {
+    const check = validateShellLetter(rawMsg);
+    if (!check.ok) {
+      return Response.json(
+        { ok: false, error: check.code || 'cheer_blocked', reason: check.reason },
+        { status: 400, headers: cors }
+      );
+    }
+    const cleanId = String(body.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) || `gb_${Date.now()}`;
+    if (!Array.isArray(profile.sanctuaryGuestbook)) profile.sanctuaryGuestbook = [];
+    const exists = profile.sanctuaryGuestbook.some(g => g && g.id === cleanId);
+    if (!exists) {
+      profile.mySanctuaryCheers = Math.max(0, Math.floor(Number(profile.mySanctuaryCheers) || 0)) + 1;
+      profile.sanctuaryGuestbook.unshift({
+        id: cleanId,
+        fromName,
+        fromOwnerId,
+        message: check.text,
+        x: Number.isFinite(Number(body.x)) ? Math.round(Number(body.x) * 100) / 100 : null,
+        z: Number.isFinite(Number(body.z)) ? Math.round(Number(body.z) * 100) / 100 : null,
+        rotY: Number.isFinite(Number(body.rotY)) ? Math.round(Number(body.rotY) * 100) / 100 : 0,
+        createdAt: Date.now(),
+        isUnread: true,
+        rewarded: false
+      });
+      profile.sanctuaryGuestbook = profile.sanctuaryGuestbook.slice(0, 30);
+      modified = true;
+    }
+  }
+
+  const fishId = String(body.fishId || '').trim().slice(0, 36);
+  if (fishId && Array.isArray(profile.myCustomFishes)) {
+    const f = profile.myCustomFishes.find(it => it && String(it.id) === fishId);
+    if (f) {
+      const delta = Number(body.delta) === -1 ? -1 : 1;
+      f.likes = Math.max(0, Math.floor(Number(f.likes) || 0) + delta);
+      modified = true;
+    }
+  }
+
+  const guestbookId = String(body.guestbookId || '').trim().slice(0, 36);
+  if (guestbookId && Array.isArray(profile.sanctuaryGuestbook)) {
+    const g = profile.sanctuaryGuestbook.find(it => it && String(it.id) === guestbookId);
+    if (g) {
+      const delta = Number(body.delta) === -1 ? -1 : 1;
+      g.likes = Math.max(0, Math.floor(Number(g.likes) || 0) + delta);
+      modified = true;
+    }
+  }
+
+  if (modified) {
+    const now = Date.now();
+    profile.updatedAt = now;
+    await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3 WHERE id = ?1')
+      .bind(targetRow.id, JSON.stringify(profile), now)
+      .run();
+  }
+
+  return Response.json(
+    { ok: true, cheers: Math.max(0, Math.floor(Number(profile.mySanctuaryCheers) || 0)) },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
+async function handleGetPublicFishes(request, env, cors) {
+  if (!env.DB) {
+    return Response.json({ ok: true, fishes: [] }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+  await ensureSchema(env);
+  const res = await env.DB.prepare(
+    'SELECT id, nickname, profile_json, updated_at FROM users WHERE profile_json IS NOT NULL ORDER BY updated_at DESC LIMIT 40'
+  ).all();
+  const rows = (res && Array.isArray(res.results)) ? res.results : [];
+  const fishes = [];
+  for (const r of rows) {
+    if (!r || !r.profile_json) continue;
+    let profile = null;
+    try {
+      profile = JSON.parse(r.profile_json);
+    } catch (e) {
+      continue;
+    }
+    if (!profile || typeof profile !== 'object') continue;
+    const dbNick = r.nickname ? String(r.nickname).trim() : '';
+    const profNick = (profile.config && typeof profile.config.name === 'string') ? profile.config.name.trim() : '';
+    const ownerName = filterName((dbNick || profNick || '윤슬다이버').slice(0, 12), '윤슬다이버', 12);
+    const list = Array.isArray(profile.myCustomFishes)
+      ? profile.myCustomFishes
+      : (Array.isArray(profile.myFishes) ? profile.myFishes : []);
+    const relList = Array.isArray(profile.releasedCustomFishes) ? profile.releasedCustomFishes : [];
+    const outing =
+      list.find(f => f && f.stage === 'adult' && f.habitat === 'public') ||
+      relList.find(f => f && f.habitat === 'public');
+    if (!outing) continue;
+    const rawSp = String(outing.species || 'shark');
+    const species = rawSp === 'seadragon' ? 'turtle' : (rawSp === 'sunfish' ? 'seal' : rawSp);
+    fishes.push({
+      id: String(outing.id || `pub_${r.id}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36),
+      ownerId: `uid_${r.id}`,
+      ownerName,
+      name: filterName(String(outing.name || '바다친구').trim(), '바다친구', 6),
+      species,
+      bodyColor: String(outing.bodyColor || '#38bdf8').slice(0, 16),
+      finColor: String(outing.finColor || '#bae6fd').slice(0, 16),
+      eyeStyle: String(outing.eyeStyle || 'sparkle').slice(0, 24),
+      pattern: String(outing.pattern || 'none').slice(0, 24),
+      finShape: String(outing.finShape || 'basic').slice(0, 24),
+      accessory: String(outing.accessory || 'none').slice(0, 24),
+      aura: String(outing.aura || 'none').slice(0, 24),
+      likes: Math.max(0, Math.floor(Number(outing.likes) || 0)),
+      publicMode: outing.publicMode === 'free' ? 'free' : 'buddy',
+      updatedAt: Number(r.updated_at) || Number(profile.updatedAt) || Date.now()
+    });
+    if (fishes.length >= 20) break;
+  }
+  return Response.json({ ok: true, fishes }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
+function sanitizeMainBeachLayoutArray(raw) {
+  const arr = Array.isArray(raw)
+    ? raw
+    : (raw && typeof raw === 'object' && Array.isArray(raw.layout)
+      ? raw.layout
+      : (raw && typeof raw === 'object' && Array.isArray(raw.decors) ? raw.decors : []));
+  const out = [];
+  for (let i = 0; i < Math.min(80, arr.length); i++) {
+    const d = arr[i];
+    if (!d) continue;
+    if (Array.isArray(d)) {
+      const type = String(d[0] || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
+      if (!type) continue;
+      out.push([
+        type,
+        Math.round((Number(d[1]) || 0) * 100) / 100,
+        Math.round((Number(d[2]) || 0) * 100) / 100,
+        Math.round((Number(d[3]) || 0) * 100) / 100
+      ]);
+    } else if (typeof d === 'object') {
+      const type = String(d.type || d.kindId || d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
+      if (!type) continue;
+      out.push([
+        type,
+        Math.round((Number(d.x) || 0) * 100) / 100,
+        Math.round((Number(d.z) || 0) * 100) / 100,
+        Math.round((Number(d.rotY) || 0) * 100) / 100
+      ]);
+    }
+  }
+  return out;
+}
+
+async function ensureGlobalConfigTable(env) {
+  if (!env || !env.DB) return;
+  await ensureSchema(env);
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS global_config (
+      key TEXT PRIMARY KEY,
+      value TEXT,
+      updated_at INTEGER
+    )`
+  ).run().catch(() => {});
+}
+
+// 메인 해변(public) 글로벌 레이아웃 조회 (누구나 조회 가능)
+async function handleGetMainBeachLayout(request, env, cors) {
+  if (!env || !env.DB) {
+    return Response.json({ ok: true, layout: null, updatedAt: 0 }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+  await ensureGlobalConfigTable(env);
+  const row = await env.DB.prepare(
+    `SELECT value, updated_at FROM global_config WHERE key = 'main_beach_layout' LIMIT 1`
+  ).first().catch(() => null);
+  let layout = null;
+  if (row && row.value) {
+    try {
+      const parsed = JSON.parse(row.value);
+      if (Array.isArray(parsed)) {
+        layout = sanitizeMainBeachLayoutArray(parsed);
+      } else if (parsed && typeof parsed === 'object') {
+        layout = sanitizeMainBeachLayoutArray(parsed);
+      }
+    } catch (e) {
+      layout = null;
+    }
+  }
+  return Response.json(
+    { ok: true, layout, updatedAt: row ? Number(row.updated_at) || 0 : 0 },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
+// 메인 해변(public) 글로벌 레이아웃 저장 ('물섬주인장' 또는 'uid_kakao:5171804245' 전용)
+async function handlePostMainBeachLayout(request, env, cors, helpers) {
+  if (!env || !env.DB) {
+    return Response.json({ ok: false, error: 'not_configured' }, { status: 503, headers: cors });
+  }
+  const sess = await readSession(request, env);
+  if (!sess || !sess.uid) {
+    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  }
+  await ensureGlobalConfigTable(env);
+  const user = await getUser(env, sess.uid);
+  const rawUid = String(sess.uid || '').trim();
+  const ownerId = rawUid.startsWith('uid_') ? rawUid : `uid_${rawUid}`;
+  const dbNick = user && user.nickname ? String(user.nickname).trim() : '';
+  let profNick = '';
+  if (user && user.profile_json) {
+    try {
+      const p = JSON.parse(user.profile_json);
+      if (p && p.config && typeof p.config.name === 'string') {
+        profNick = p.config.name.trim();
+      }
+    } catch (e) {}
+  }
+  const nick = dbNick || profNick;
+  const isOwner = nick === '물섬주인장' || ownerId === 'uid_kakao:5171804245' || rawUid === 'kakao:5171804245';
+  if (!isOwner) {
+    return Response.json({ ok: false, error: 'forbidden' }, { status: 403, headers: cors });
+  }
+
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
+  }
+  const cleanLayout = sanitizeMainBeachLayoutArray(body && body.layout !== undefined ? body.layout : body);
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO global_config (key, value, updated_at)
+     VALUES ('main_beach_layout', ?1, ?2)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).bind(JSON.stringify(cleanLayout), now).run();
+
+  if (helpers && typeof helpers.broadcastMainBeachLayout === 'function') {
+    await helpers.broadcastMainBeachLayout(cleanLayout, now).catch(() => {});
+  }
+
+  return Response.json(
+    { ok: true, layout: cleanLayout, updatedAt: now },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -951,13 +2341,32 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/account/delete' ||
     path === '/api/auth/signup' ||
     path === '/api/auth/signup/cancel' ||
-    path === '/api/nickname/check'
+    path === '/api/nickname/check' ||
+    path === '/api/sanctuaries' ||
+    path === '/api/sanctuaries/cheer' ||
+    path === '/api/public-fishes' ||
+    path === '/api/main-beach-layout'
   ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
     }
+    if (path === '/api/main-beach-layout' && request.method === 'GET') {
+      return handleGetMainBeachLayout(request, env, cors);
+    }
+    if (path === '/api/public-fishes' && request.method === 'GET') {
+      return handleGetPublicFishes(request, env, cors);
+    }
+    if (path === '/api/sanctuaries' && request.method === 'GET') {
+      return handleGetSanctuaries(request, env, cors);
+    }
     if (!authReady(env)) {
       return Response.json({ ok: false, error: 'not_configured' }, { status: 503, headers: cors });
+    }
+    if (path === '/api/main-beach-layout' && (request.method === 'POST' || request.method === 'PUT')) {
+      return handlePostMainBeachLayout(request, env, cors, helpers);
+    }
+    if (path === '/api/sanctuaries/cheer' && request.method === 'POST') {
+      return handlePostSanctuaryCheer(request, env, cors);
     }
     if (path === '/api/nickname/check' && request.method === 'GET') return handleCheckNickname(request, env, cors);
     if (path === '/api/me' && request.method === 'GET') return handleMe(request, env, cors);
