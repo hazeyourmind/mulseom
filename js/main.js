@@ -6970,33 +6970,11 @@ class OceanMetaverseApp {
       this._syncObservePanelUI();
       return;
     }
-    if (this.waterState === 'land' && !this._isLandInteractableShape(c.spec.shape)) {
-      if (this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary) {
-        this.toggleDiveAction();
-      } else {
-        this.sound.playPop();
-        return;
-      }
-    }
-    const isBuddy = Boolean(
-      (this.creaturesMgr && this.creaturesMgr.buddyCreature === c) ||
-      (c.isMyPublicCustomFish && c.fishRef && c.fishRef.publicMode !== 'free')
-    );
-    const dist = this.playerPos ? c.root.position.distanceTo(this.playerPos) : 0;
-    const reachDist = this._getCreatureReachDist(c);
-    if (!isBuddy && dist > reachDist + 2.5 && this.waterState !== 'land') {
-      this.sound.playPop();
-      if (this.creaturesMgr && c.root) {
-        this.creaturesMgr.spawnHeartBubbles(c.root.position, 6, true);
-      }
-      this._startApproachCreature(c, 'pet');
-      return;
-    }
-    this._faceCreatureSmoothly(c, 1.0);
-    if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
-      this.creaturesMgr.spawnEmoteVFX('heart', c.root.position, this.playerRotY || 0, true);
-    }
     if (c.isMyPublicCustomFish && c.fishRef) {
+      this._faceCreatureSmoothly(c, 1.0);
+      if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
+        this.creaturesMgr.spawnEmoteVFX('heart', c.root.position, this.playerRotY || 0, true);
+      }
       if (c.instanceRef) {
         c.instanceRef.barrelRollTimer = 0.95;
         c.instanceRef.pettingAnimTimer = 2.2;
@@ -7020,6 +6998,27 @@ class OceanMetaverseApp {
       this._syncObservePanelUI();
       return;
     }
+    if (this.waterState === 'land' && !this._isLandInteractableShape(c.spec.shape)) {
+      this.toggleDiveAction();
+    }
+    const isBuddy = Boolean(
+      (this.creaturesMgr && this.creaturesMgr.buddyCreature === c) ||
+      (c.isMyPublicCustomFish && c.fishRef && c.fishRef.publicMode !== 'free')
+    );
+    const dist = this.playerPos ? c.root.position.distanceTo(this.playerPos) : 0;
+    const reachDist = this._getCreatureReachDist(c);
+    if (!isBuddy && dist > reachDist + 2.5 && this.waterState !== 'land') {
+      this.sound.playPop();
+      if (this.creaturesMgr && c.root) {
+        this.creaturesMgr.spawnHeartBubbles(c.root.position, 6, true);
+      }
+      this._startApproachCreature(c, 'pet');
+      return;
+    }
+    this._faceCreatureSmoothly(c, 1.0);
+    if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
+      this.creaturesMgr.spawnEmoteVFX('heart', c.root.position, this.playerRotY || 0, true);
+    }
     const res = this.creaturesMgr.touchCreature(c);
     this._handleCreatureInteractionResult(res, 'pet');
     this._broadcastCreatureAction('pet', c);
@@ -7035,14 +7034,14 @@ class OceanMetaverseApp {
     }
     this.openCreatureObservePanel(creature);
 
-    // 메인 해변 커스텀 물고기(내 물고기 또는 타인의 물고기) 클릭 시: followingCreature를 걸지 않고 거리가 멀 때만 approachingCreature 설정, 가까우면 제자리에서 부드럽게 바라봄!
+    // 메인 해변 커스텀 물고기(내 물고기 또는 타인의 물고기) 클릭 시: 거리가 멀 때만 부드럽게 다가가고, 가까우면 제자리에서 부드럽게 바라봄!
     if (creature.isMyPublicCustomFish || creature.isRemoteCustomFish) {
       const dist = this.playerPos ? creature.root.position.distanceTo(this.playerPos) : 0;
       const reachDist = this._getCreatureReachDist(creature);
-      this.followingCreature = null;
       this.targetWalkPoint = null;
       if (dist > reachDist + 2.5 && this.waterState !== 'land') {
         this.approachingCreature = creature;
+        this.followingCreature = creature;
         this._pendingFollowAction = pendingAction;
         const cPos = creature.root.position;
         if (this.waterState === 'surface' && cPos.y < -1.35) {
@@ -7528,15 +7527,9 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (this.waterState === 'land') {
-      if (this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary) {
-        this.toggleDiveAction();
-      } else {
-        this.sound.playPop();
-        return;
-      }
+    if (this.isLyingOnTowel) {
+      this._standUpFromTowel();
     }
-
     if (this.isPlayerResting) {
       this._standUpFromHotSpring(false);
     }
@@ -7551,6 +7544,11 @@ class OceanMetaverseApp {
       return;
     }
 
+    if (this.waterState === 'land') {
+      this.toggleDiveAction();
+    }
+
+    const isCustomFishTarget = Boolean(c.isRemoteCustomFish || c.isMyPublicCustomFish);
     const isBuddy = Boolean(
       (this.creaturesMgr && this.creaturesMgr.buddyCreature === c) ||
       (c.isMyPublicCustomFish && c.fishRef && c.fishRef.publicMode !== 'free')
@@ -7563,10 +7561,76 @@ class OceanMetaverseApp {
         this._surfaceEnteredAt = performance.now() * 0.001;
         this._setWaterState('surface');
       }
-    } else if (this.waterState === 'surface' && !isBuddy && c.root.position.y < -1.0) {
+    } else if (this.waterState === 'surface' && (isCustomFishTarget || (!isBuddy && c.root.position.y < -0.75))) {
       const gY = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
-      this.swimDepthOffset = Math.max(gY + 0.85, Math.min(-1.6, c.root.position.y));
+      this.swimDepthOffset = Math.max(gY + 0.85, Math.min(-1.35, c.root.position.y));
       this._setWaterState('underwater');
+    }
+
+    const turnDir = Math.random() > 0.5 ? 1 : -1;
+    let customOrbitR = 0;
+    let customSwimAng = 0;
+
+    if (isCustomFishTarget && this.playerPos && c.root) {
+      const isSanct = this.activeSpace === 'my_sanctuary';
+      if (isSanct) {
+        customOrbitR = Math.max(13.2, Math.min(16.2, Math.hypot(c.root.position.x, c.root.position.z) || 14.2));
+        customSwimAng = Math.atan2(c.root.position.z, c.root.position.x);
+        const fx = Math.cos(customSwimAng) * customOrbitR;
+        const fz = Math.sin(customSwimAng) * customOrbitR;
+        const gY = this.world._getRealmGroundHeight('my_sanctuary', fx, fz);
+        const fy = this._clampFishSafeWaterY(Math.min(-1.25, c.root.position.y || -1.45), gY, 0.82, -0.82);
+        c.root.position.set(fx, fy, fz);
+      } else {
+        customOrbitR = Math.max(28.2, Math.min(42.0, Math.hypot(c.root.position.x, c.root.position.z) || 28.5));
+        customSwimAng = Math.atan2(c.root.position.z, c.root.position.x);
+        const safeFish = this._ensurePublicFishDeepWaterPos(
+          Math.cos(customSwimAng) * customOrbitR,
+          Math.sin(customSwimAng) * customOrbitR,
+          28.2
+        );
+        customOrbitR = Math.hypot(safeFish.x, safeFish.z);
+        customSwimAng = Math.atan2(safeFish.z, safeFish.x);
+        const fy = this._clampFishSafeWaterY(Math.min(-1.25, c.root.position.y || -1.45), safeFish.gY, 0.85, -0.82);
+        c.root.position.set(safeFish.x, fy, safeFish.z);
+      }
+      const tanYaw = Math.atan2(-Math.sin(customSwimAng) * turnDir, Math.cos(customSwimAng) * turnDir);
+      c.root.rotation.y = tanYaw;
+
+      const rightX = Math.cos(tanYaw);
+      const rightZ = -Math.sin(tanYaw);
+      const flankSide = 1;
+      this._followSide = flankSide;
+      const flankDist = Math.max(1.18, (c.bodyRadius || 0.45) + 0.80);
+      let px = c.root.position.x + rightX * flankDist * flankSide;
+      let pz = c.root.position.z + rightZ * flankDist * flankSide;
+      const minSafePR = isSanct ? 13.0 : 25.8;
+      const pr = Math.hypot(px, pz);
+      if (pr > 0.01 && pr < minSafePR) {
+        px *= minSafePR / pr;
+        pz *= minSafePR / pr;
+      }
+      const pgY = this.world.getGroundHeight(px, pz);
+      const py = Math.max(pgY + 0.85, Math.min(-0.85, c.root.position.y));
+      this.playerPos.set(px, py, pz);
+      this.playerVelX = 0;
+      this.playerVelZ = 0;
+      this.playerRotY = tanYaw;
+      if (this.player && this.player.group) {
+        this.player.group.position.copy(this.playerPos);
+        this.player.group.rotation.y = this.playerRotY;
+      }
+      this.swimDepthOffset = py;
+      if (this.waterState !== 'underwater') {
+        this._setWaterState('underwater');
+      }
+      if (this.controls) {
+        this.controls.target.set(
+          (this.playerPos.x + c.root.position.x) * 0.5,
+          this.playerPos.y + 0.55,
+          (this.playerPos.z + c.root.position.z) * 0.5
+        );
+      }
     }
 
     // 내가 있던 위치·수심에서 바로 함께 유영을 시작하도록 기준 수심 및 궤도 동기화!
@@ -7582,9 +7646,9 @@ class OceanMetaverseApp {
       this.swimDepthOffset = curStartDepth;
     }
 
-    if (this.playerPos && c.root) {
+    if (this.playerPos && c.root && !isCustomFishTarget) {
+      const curDist = Math.hypot(c.root.position.x - this.playerPos.x, c.root.position.z - this.playerPos.z);
       if (isBuddy) {
-        const curDist = Math.hypot(c.root.position.x - this.playerPos.x, c.root.position.z - this.playerPos.z);
         if (curDist > 3.6 || c.penguinOnIce) {
           const pYaw = this.playerRotY || 0;
           const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
@@ -7599,6 +7663,37 @@ class OceanMetaverseApp {
             : Math.min(-0.82, Math.max(gY + 0.68, curStartDepth));
           c.root.position.set(startX, startY, startZ);
           c.root.rotation.y = pYaw;
+        }
+      } else if (curDist > 4.5 && !c.penguinOnIce) {
+        const cYaw = c.root.rotation.y || 0;
+        const flankDist = Math.max(1.18, (c.bodyRadius || 0.35) + 0.85);
+        let px = c.root.position.x + Math.cos(cYaw) * flankDist;
+        let pz = c.root.position.z - Math.sin(cYaw) * flankDist;
+        const pr = Math.hypot(px, pz);
+        if (pr > 0.01 && pr < 24.2) {
+          px *= 24.2 / pr;
+          pz *= 24.2 / pr;
+        }
+        const pgY = this.world.getGroundHeight(px, pz);
+        const py = isSeabird
+          ? -0.58
+          : Math.max(pgY + 0.85, Math.min(-0.85, c.root.position.y));
+        this.playerPos.set(px, py, pz);
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        this.playerRotY = cYaw;
+        if (this.player && this.player.group) {
+          this.player.group.position.copy(this.playerPos);
+          this.player.group.rotation.y = this.playerRotY;
+        }
+        if (!isSeabird) {
+          this.swimDepthOffset = py;
+          if (this.waterState !== 'underwater') {
+            this._setWaterState('underwater');
+          }
+        }
+        if (this.controls) {
+          this.controls.target.set(this.playerPos.x, this.playerPos.y + 0.65, this.playerPos.z);
         }
       }
       if (c.spec && c.spec.shape !== 'penguin') {
@@ -7628,14 +7723,21 @@ class OceanMetaverseApp {
     this.approachingCreature = c;
     this.followingCreature = c;
     this.targetWalkPoint = null;
-    this._faceCreatureSmoothly(c, 1.0);
+    this._followPrevCreature = c;
+    this._followPrevX = c.root.position.x;
+    this._followPrevZ = c.root.position.z;
+    if (!isCustomFishTarget) {
+      this._faceCreatureSmoothly(c, 1.0);
+    }
 
     this.swimTogetherSession = {
       creature: c,
       remainSec: dur,
       totalSec: dur,
-      startDepth: curStartDepth,
-      turnDir: Math.random() > 0.5 ? 1 : -1
+      startDepth: this.playerPos ? this.playerPos.y : curStartDepth,
+      turnDir,
+      orbitR: customOrbitR,
+      swimAng: customSwimAng
     };
 
     if (c.isRemoteCustomFish || c.isMyPublicCustomFish) {
@@ -13974,10 +14076,11 @@ class OceanMetaverseApp {
           let goalX = cPos.x + rightX * flankDist * side - fwdX * trailBack;
           let goalZ = cPos.z + rightZ * flankDist * side - fwdZ * trailBack;
           // 함께 유영 또는 바다 생물 추종 중 얕은 해변 모래톱에 걸려 강제로 육지 전환되지 않도록 수심 안전 반경 보정!
+          const minSafeSwimR = this.activeSpace === 'my_sanctuary' ? 12.8 : 23.2;
           const gr0 = Math.hypot(goalX, goalZ);
-          if (gr0 > 0.01 && gr0 < 23.2) {
-            goalX *= 23.2 / gr0;
-            goalZ *= 23.2 / gr0;
+          if (gr0 > 0.01 && gr0 < minSafeSwimR) {
+            goalX *= minSafeSwimR / gr0;
+            goalZ *= minSafeSwimR / gr0;
           }
           if (this.world.iceberg && !this._wantsClimbIceberg) {
             const ice = this.world.iceberg;
@@ -14369,9 +14472,17 @@ class OceanMetaverseApp {
       if (groundY < -0.50 && this.waterState === 'land') {
         this._setWaterState('surface');
       } else if (groundY > -0.30 && this.waterState !== 'land') {
-        this._setWaterState('land');
-        const sandBar = document.getElementById('sand-play-bar');
-        if (sandBar) sandBar.classList.add('hidden');
+        if (isSwimTogetherActive || this.sanctuarySwimWithFishSession) {
+          const pr = Math.hypot(this.playerPos.x, this.playerPos.z);
+          const pAng = pr > 0.05 ? Math.atan2(this.playerPos.z, this.playerPos.x) : 0.78;
+          this.playerPos.x = Math.cos(pAng) * Math.max(13.2, pr + 0.8);
+          this.playerPos.z = Math.sin(pAng) * Math.max(13.2, pr + 0.8);
+          groundY = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
+        } else {
+          this._setWaterState('land');
+          const sandBar = document.getElementById('sand-play-bar');
+          if (sandBar) sandBar.classList.add('hidden');
+        }
       }
     }
 
@@ -16873,11 +16984,20 @@ class OceanMetaverseApp {
             cf._swimHeartAcc = 0;
             this.creaturesMgr.spawnHeartBubbles(cf.root.position, 3, true);
           }
-          const curAng = Math.atan2(cf.root.position.z, cf.root.position.x);
-          const turnDir = (this.swimTogetherSession && this.swimTogetherSession.turnDir) || 1;
+          const sess = this.swimTogetherSession;
+          const turnDir = (sess && sess.turnDir) || 1;
+          const curR = (sess && sess.orbitR)
+            ? sess.orbitR
+            : Math.max(28.2, Math.min(42.0, Math.hypot(cf.root.position.x, cf.root.position.z)));
+          const curAng = (sess && typeof sess.swimAng === 'number')
+            ? sess.swimAng
+            : Math.atan2(cf.root.position.z, cf.root.position.x);
           const nextAng = curAng + turnDir * dt * 0.14;
-          const curR = Math.max(25.8, Math.min(42.0, Math.hypot(cf.root.position.x, cf.root.position.z)));
-          const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 25.8);
+          if (sess) {
+            sess.swimAng = nextAng;
+            sess.orbitR = curR;
+          }
+          const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 28.2);
           const tx = safeSwim.x;
           const tz = safeSwim.z;
           const ty = this._clampFishSafeWaterY(
@@ -16886,12 +17006,8 @@ class OceanMetaverseApp {
             0.85,
             -0.58
           );
-          const vx = tx - cf.root.position.x;
-          const vz = tz - cf.root.position.z;
           cf.root.position.set(tx, ty, tz);
-          if (vx * vx + vz * vz > 0.00001) {
-            cf.root.rotation.y = Math.atan2(vx, vz);
-          }
+          cf.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
         } else {
           const hasExactCfPos = st.sw === 'custom' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0);
           let tx = 0;
@@ -21594,21 +21710,35 @@ class OceanMetaverseApp {
           );
 
           if (isSwimmingWithThis) {
-            const pYaw = this.playerRotY || 0;
-            const sideX = Math.cos(pYaw) * 1.45 + Math.sin(pYaw) * 0.45;
-            const sideZ = -Math.sin(pYaw) * 1.45 + Math.cos(pYaw) * 0.45;
-            const tx = this.playerPos.x + sideX;
-            const tz = this.playerPos.z + sideZ;
+            inst._swimHeartAcc = (inst._swimHeartAcc || 0) + dt;
+            if (inst._swimHeartAcc >= 0.72 && this.creaturesMgr) {
+              inst._swimHeartAcc = 0;
+              this.creaturesMgr.spawnHeartBubbles(inst.root.position, 3, true);
+            }
+            const sess = this.swimTogetherSession;
+            const turnDir = (sess && sess.turnDir) || 1;
+            const curR = (sess && sess.orbitR)
+              ? sess.orbitR
+              : Math.max(13.2, Math.min(16.2, Math.hypot(inst.root.position.x, inst.root.position.z)));
+            const curAng = (sess && typeof sess.swimAng === 'number')
+              ? sess.swimAng
+              : Math.atan2(inst.root.position.z, inst.root.position.x);
+            const nextAng = curAng + turnDir * dt * 0.18;
+            if (sess) {
+              sess.swimAng = nextAng;
+              sess.orbitR = curR;
+            }
+            const tx = Math.cos(nextAng) * curR;
+            const tz = Math.sin(nextAng) * curR;
             const gY = this.world._getRealmGroundHeight('my_sanctuary', tx, tz);
-            const ty = this._clampFishSafeWaterY(this.playerPos.y + 0.08, gY, 0.82, -0.78);
-            const lerpR = Math.min(1, dt * 6.0);
-            inst.root.position.x += (tx - inst.root.position.x) * lerpR;
-            inst.root.position.y += (ty - inst.root.position.y) * lerpR;
-            inst.root.position.z += (tz - inst.root.position.z) * lerpR;
-            let diff = pYaw - inst.root.rotation.y;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            inst.root.rotation.y += diff * Math.min(1, dt * 6.5);
+            const ty = this._clampFishSafeWaterY(
+              (this.playerPos ? this.playerPos.y : -1.4) + Math.sin(elapsed * 2.2) * 0.06,
+              gY,
+              0.82,
+              -0.78
+            );
+            inst.root.position.set(tx, ty, tz);
+            inst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
             this.world.animateCustomFishMesh(inst.root, elapsed, 1.35, inst);
             continue;
           }
@@ -21731,11 +21861,20 @@ class OceanMetaverseApp {
           pInst._swimHeartAcc = 0;
           this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 3, true);
         }
-        const curAng = Math.atan2(pInst.root.position.z, pInst.root.position.x);
-        const turnDir = (this.swimTogetherSession && this.swimTogetherSession.turnDir) || 1;
+        const sess = this.swimTogetherSession;
+        const turnDir = (sess && sess.turnDir) || 1;
+        const curR = (sess && sess.orbitR)
+          ? sess.orbitR
+          : Math.max(28.2, Math.min(42.0, Math.hypot(pInst.root.position.x, pInst.root.position.z)));
+        const curAng = (sess && typeof sess.swimAng === 'number')
+          ? sess.swimAng
+          : Math.atan2(pInst.root.position.z, pInst.root.position.x);
         const nextAng = curAng + turnDir * dt * 0.14;
-        const curR = Math.max(25.8, Math.min(42.0, Math.hypot(pInst.root.position.x, pInst.root.position.z)));
-        const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 25.8);
+        if (sess) {
+          sess.swimAng = nextAng;
+          sess.orbitR = curR;
+        }
+        const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 28.2);
         const tx = safeSwim.x;
         const tz = safeSwim.z;
         const ty = this._clampFishSafeWaterY(
@@ -21744,12 +21883,8 @@ class OceanMetaverseApp {
           0.85,
           -0.58
         );
-        const vx = tx - pInst.root.position.x;
-        const vz = tz - pInst.root.position.z;
         pInst.root.position.set(tx, ty, tz);
-        if (vx * vx + vz * vz > 0.00001) {
-          pInst.root.rotation.y = Math.atan2(vx, vz);
-        }
+        pInst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
         this.world.animateCustomFishMesh(pInst.root, elapsed, 1.45, pInst);
       } else if (isBeingObserved) {
         // 메인 해변에서 내 물고기를 클릭해 관찰/교감 중일 때(free 및 buddy 모두): 무한 공전을 막기 위해 제자리 안전 수심에서 차분히 머물며 플레이어를 바라봄!
@@ -21994,11 +22129,20 @@ class OceanMetaverseApp {
             pInst._swimHeartAcc = 0;
             this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 3, true);
           }
-          const curAng = Math.atan2(pInst.root.position.z, pInst.root.position.x);
-          const turnDir = (this.swimTogetherSession && this.swimTogetherSession.turnDir) || 1;
+          const sess = this.swimTogetherSession;
+          const turnDir = (sess && sess.turnDir) || 1;
+          const curR = (sess && sess.orbitR)
+            ? sess.orbitR
+            : Math.max(28.2, Math.min(42.0, Math.hypot(pInst.root.position.x, pInst.root.position.z)));
+          const curAng = (sess && typeof sess.swimAng === 'number')
+            ? sess.swimAng
+            : Math.atan2(pInst.root.position.z, pInst.root.position.x);
           const nextAng = curAng + turnDir * dt * 0.14;
-          const curR = Math.max(25.8, Math.min(42.0, Math.hypot(pInst.root.position.x, pInst.root.position.z)));
-          const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 25.8);
+          if (sess) {
+            sess.swimAng = nextAng;
+            sess.orbitR = curR;
+          }
+          const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 28.2);
           const tx = safeSwim.x;
           const tz = safeSwim.z;
           const ty = this._clampFishSafeWaterY(
@@ -22007,12 +22151,8 @@ class OceanMetaverseApp {
             0.85,
             -0.58
           );
-          const vx = tx - pInst.root.position.x;
-          const vz = tz - pInst.root.position.z;
           pInst.root.position.set(tx, ty, tz);
-          if (vx * vx + vz * vz > 0.00001) {
-            pInst.root.rotation.y = Math.atan2(vx, vz);
-          }
+          pInst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
           this.world.animateCustomFishMesh(pInst.root, elapsed, 1.35, pInst);
         } else if (isBeingObservedOrApproached && this.playerPos) {
           const safeHold = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.5);
