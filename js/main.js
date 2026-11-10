@@ -2710,14 +2710,20 @@ class OceanMetaverseApp {
     return this._ensureLikedCustomFishIds().has(key);
   }
 
-  showCustomFishSpeechBubble(creature, text, duration = 4.0) {
+  _hasBatchim(word) {
+    if (!word || typeof word !== 'string') return false;
+    const ch = word.trim().charCodeAt(word.trim().length - 1);
+    if (ch < 0xAC00 || ch > 0xD7A3) return false;
+    return ((ch - 0xAC00) % 28) !== 0;
+  }
+
+  showCustomFishSpeechBubble(creature, text, duration = 4.5) {
     if (!creature || !creature.root || !text) return;
     if (!this._customFishSpeechBubbleWrap) {
-      const container = document.getElementById('bubbles-layer');
+      const container = document.getElementById('labels-container');
       if (!container) return;
       const wrap = document.createElement('div');
-      wrap.className = 'label-wrap custom-fish-bubble-wrap';
-      wrap.style.display = 'none';
+      wrap.className = 'char-label custom-fish-bubble-wrap hidden';
       const bubble = document.createElement('div');
       bubble.className = 'speech-bubble';
       bubble.style.display = 'block';
@@ -2731,6 +2737,7 @@ class OceanMetaverseApp {
     this._customFishSpeechBubbleEl.style.animation = 'none';
     void this._customFishSpeechBubbleEl.offsetWidth;
     this._customFishSpeechBubbleEl.style.animation = '';
+    this._customFishSpeechBubbleWrap.classList.remove('hidden');
     this._customFishSpeechBubbleWrap.style.display = '';
     this._customFishSpeechBubbleWrap.style.opacity = '1';
     this._customFishSpeechBubbleState = {
@@ -6903,6 +6910,8 @@ class OceanMetaverseApp {
       const fishKey = this._getCustomFishLikeKey(c);
       const likedSet = this._ensureLikedCustomFishIds();
       const wasLiked = fishKey ? likedSet.has(fishKey) : false;
+      const ownerName = c.ownerName || '다이버';
+      const fishName = (c.fishData && c.fishData.name) ? c.fishData.name : '바다친구';
       if (!wasLiked) {
         if (fishKey) {
           likedSet.add(fishKey);
@@ -6911,14 +6920,30 @@ class OceanMetaverseApp {
         if (c.fishData) {
           const curLikes = Math.max(0, Math.floor(Number(c.fishData.likes) || 0));
           c.fishData.likes = Math.max(1, curLikes + 1);
-          this._incrementPersistentFishLikes(c.ownerId || '', c.fishData.id || '', c.fishData.likes, c.ownerName || '');
+          this._incrementPersistentFishLikes(c.ownerId || '', c.fishData.id || '', c.fishData.likes, ownerName);
           this._postSanctuaryCheerToServer({
-            targetOwnerName: c.ownerName || '',
+            targetOwnerName: ownerName,
             targetOwnerId: c.ownerId || '',
             fishId: c.fishData.id || '',
             delta: 1
           });
         }
+        if (typeof this._grantTreasure === 'function') {
+          this._grantTreasure('seaglass', 3);
+        } else if (this.treasures) {
+          this.treasures.seaglass = (Number(this.treasures.seaglass) || 0) + 3;
+          this._saveTreasures();
+          this._updateTreasureUI('seaglass');
+        }
+        this.showCustomFishSpeechBubble(c, `헤헤 간지러워! 고마워서 바다유리 3개를 줄게 💎`, 4.8);
+      } else {
+        const petReplies = [
+          `헤헤 쓰다듬어 줘서 기분 최고야! 💖`,
+          `${ownerName}님께도 내 신난 마음을 전해줄게 🫧`,
+          `반가워! 나랑 나란히 바닷속 산책도 할래? 🌊`
+        ];
+        const pick = petReplies[Math.floor(Math.random() * petReplies.length)];
+        this.showCustomFishSpeechBubble(c, pick, 4.2);
       }
       if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
         this.creaturesMgr.spawnEmoteVFX('heart', c.root.position, this.playerRotY || 0, true);
@@ -6941,9 +6966,6 @@ class OceanMetaverseApp {
       }
       if (c.ownerPeer && this.online && this.online.isConnected && this.online.isConnected()) {
         this.online.sendAction('pet', 'custom_' + c.ownerPeer.id);
-      }
-      if (this.playerLabel && c.fishData) {
-        this.showSpeechBubble(this.playerLabel, `${c.ownerName || '다이버'}님의 '${c.fishData.name}'을 쓰다듬었어요`, 2.8);
       }
       this._syncObservePanelUI();
       return;
@@ -6994,10 +7016,8 @@ class OceanMetaverseApp {
       if (this.online && this.online.isConnected && this.online.isConnected() && this.online.myId) {
         this.online.sendAction('pet', 'custom_' + this.online.myId);
       }
+      this.showCustomFishSpeechBubble(c, '헤헤, 주인님 손길이 제일 따뜻해! 💖', 4.0);
       this._syncObservePanelUI();
-      if (this.playerLabel) {
-        this.showSpeechBubble(this.playerLabel, `'${c.fishRef.name}'가 기분 좋게 한 바퀴 돌아요`, 2.8);
-      }
       return;
     }
     const res = this.creaturesMgr.touchCreature(c);
@@ -7215,8 +7235,14 @@ class OceanMetaverseApp {
       const spMeta = this._getMyFishSpeciesById(creature.fishData.species);
       const ownerName = creature.ownerName || '다이버';
       const fishName = creature.fishData.name || spMeta.name;
-      const introMsg = `저는 ${ownerName}님이 정성껏 키운 ${spMeta.name} ${fishName}이에요`;
-      this.showCustomFishSpeechBubble(creature, introMsg, 4.0);
+      const iya = this._hasBatchim(fishName) ? '이야' : '야';
+      const introMsg = `안녕! 난 ${ownerName}님이 키운 ${spMeta.name} ${fishName}${iya} ✨`;
+      this.showCustomFishSpeechBubble(creature, introMsg, 5.5);
+    } else if (creature.isMyPublicCustomFish && creature.fishRef) {
+      const spMeta = this._getMyFishSpeciesById(creature.fishRef.species);
+      const fishName = creature.fishRef.name || spMeta.name;
+      const introMsg = `헤헤, 넓은 바다에서 헤엄치니까 정말 신나! 🫧`;
+      this.showCustomFishSpeechBubble(creature, introMsg, 4.5);
     }
   }
 
@@ -7368,17 +7394,18 @@ class OceanMetaverseApp {
         affTextEl.title = isLikedByMe ? '하트 취소하기' : '하트 보내기';
       }
       if (descEl) {
-        const fishName = fish.name || spMeta.name;
-        descEl.textContent = `저는 ${ownerName}님이 정성껏 키운 ${spMeta.name} ${fishName}이에요`;
-        descEl.classList.add('custom-fish-intro');
-        descEl.classList.remove('hidden');
+        descEl.textContent = '';
+        descEl.classList.remove('custom-fish-intro');
+        descEl.classList.add('hidden');
       }
       if (actionRow) {
         actionRow.classList.remove('coral-two-cols');
       }
       if (petBtn) {
         petBtn.classList.remove('is-liked-active');
-        petBtn.innerHTML = `<span class="obs-btn-main">쓰다듬기</span>`;
+        petBtn.innerHTML = isLikedByMe
+          ? `<span class="obs-btn-main">쓰다듬기</span>`
+          : `<span class="obs-btn-main">쓰다듬기</span><span class="obs-btn-sub">보석 +3</span>`;
       }
       if (swimBtn) {
         swimBtn.classList.remove('hidden');
@@ -7611,6 +7638,9 @@ class OceanMetaverseApp {
       turnDir: Math.random() > 0.5 ? 1 : -1
     };
 
+    if (c.isRemoteCustomFish || c.isMyPublicCustomFish) {
+      this.showCustomFishSpeechBubble(c, `와아! 나랑 나란히 바닷속 산책하자 🌊`, 4.5);
+    }
     if (typeof this.sound.playSwimTogetherStart === 'function') {
       this.sound.playSwimTogetherStart(c.root.position);
     } else {
@@ -22227,13 +22257,13 @@ class OceanMetaverseApp {
 
     if (this._customFishSpeechBubbleWrap) {
       const bubbleWrap = this._customFishSpeechBubbleWrap;
-      if (!activeBubbleRoot || !activeBubbleRoot.visible) {
+      if (!activeBubbleRoot || !activeBubbleRoot.visible || this.isWardrobeOpen || this.isChillMode) {
         if (!bubbleWrap.classList.contains('hidden')) {
           bubbleWrap.classList.add('hidden');
         }
       } else {
         proj.copy(activeBubbleRoot.position);
-        proj.y += 1.05;
+        proj.y += 0.92;
         proj.project(this.camera);
         if (proj.z > 1 || proj.x < -1.1 || proj.x > 1.1 || proj.y < -1.1 || proj.y > 1.1) {
           if (!bubbleWrap.classList.contains('hidden')) {
@@ -22245,7 +22275,7 @@ class OceanMetaverseApp {
           if (bubbleWrap.classList.contains('hidden')) {
             bubbleWrap.classList.remove('hidden');
           }
-          bubbleWrap.style.transform = `translate3d(${qx.toFixed(1)}px, ${qy.toFixed(1)}px, 0)`;
+          bubbleWrap.style.transform = `translate3d(${qx.toFixed(1)}px, ${qy.toFixed(1)}px, 0) translate(-50%, -100%)`;
         }
       }
     }

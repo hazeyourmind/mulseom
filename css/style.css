@@ -9515,5 +9515,26 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
   }
 }
 
+.custom-fish-bubble-wrap {
+  z-index: 6;
+  pointer-events: none;
+}
+
+.custom-fish-bubble-wrap .speech-bubble {
+  max-width: 240px;
+  padding: 7px 13px;
+  font-size: 12.8px;
+  font-weight: 600;
+  line-height: 1.38;
+  background: rgba(10, 22, 36, 0.78);
+  border: 1.2px solid rgba(153, 246, 228, 0.55);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+.custom-fish-bubble-wrap .speech-bubble::after {
+  border-color: rgba(10, 22, 36, 0.78) transparent transparent;
+}
+
+
 
 
