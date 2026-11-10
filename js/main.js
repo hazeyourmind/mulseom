@@ -3002,7 +3002,7 @@ class OceanMetaverseApp {
       this._lastSyncedBuddyNetSig = netSig;
     }
     if (!chip || !nameEl) return;
-    if (isCustomBuddyActive && this.activeSpace === 'public') {
+    if (isCustomBuddyActive && (this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary')) {
       const spMeta = this._getMyFishSpeciesMeta(outingFish.species);
       nameEl.textContent = `${outingFish.name || spMeta.name}`;
       chip.classList.remove('hidden');
@@ -12907,11 +12907,12 @@ class OceanMetaverseApp {
     if (fish.isCustomFishBookEntry && fish.customFishRef) {
       const cf = fish.customFishRef;
       const spMeta = this._getMyFishSpeciesById(cf.species);
-      const pct = cf.stage === 'adult'
+      const rawGrowth = Math.max(0, Math.min(100, Math.round(Number(cf.growth) || 0)));
+      const pct = (cf.stage === 'adult' || fish.isReleasedCustomFish)
         ? 100
         : cf.stage === 'youth'
-        ? Math.min(99, Math.round(50 + ((cf.growthProgress || 0) / 5) * 50))
-        : Math.min(49, Math.round(15 + ((cf.growthProgress || 0) / 3) * 35));
+        ? Math.min(99, Math.round(50 + (rawGrowth / 100) * 50))
+        : Math.min(49, Math.round(15 + (rawGrowth / 100) * 35));
 
       const card = document.createElement('div');
       card.className = 'book-detail-card';
@@ -12992,22 +12993,31 @@ class OceanMetaverseApp {
       bottomRow.style.flexWrap = 'wrap';
       bottomRow.style.gap = '8px';
 
-      if (fish.isReleasedCustomFish) {
-        const countBadge = document.createElement('span');
-        countBadge.className = 'touch-count-badge';
-        countBadge.textContent = '바다를 자유롭게 여행 중인 친구예요';
-        bottomRow.appendChild(countBadge);
-      } else if (cf.stage === 'adult') {
+      if (cf.stage === 'adult' || fish.isReleasedCustomFish) {
         const isInPublic = cf.habitat === 'public';
         const isBuddyMode = isInPublic && cf.publicMode !== 'free';
+        const isFreePublic = isInPublic && cf.publicMode === 'free';
 
         const summonBtn = document.createElement('button');
         summonBtn.type = 'button';
         summonBtn.className = 'buddy-summon-btn title-font' + (isBuddyMode ? ' active' : '');
-        summonBtn.textContent = isBuddyMode ? '자유유영 전환' : '단짝으로 부르기';
+        summonBtn.textContent = isBuddyMode ? '단짝 보내기' : '단짝으로 부르기';
         summonBtn.addEventListener('click', e => {
           e.stopPropagation();
-          this.setCustomFishHabitat(cf, 'public', isBuddyMode ? 'free' : 'buddy');
+          if (isBuddyMode) {
+            cf.publicMode = 'free';
+            this._syncMyCustomFish3DEntities(false);
+            this._syncActiveBuddyChipUI();
+            this._saveUserProfile(true);
+            this.sound.playPop();
+            this.showToast('', `'${cf.name}'가 자유 유영으로 전환되었어요`, '');
+          } else {
+            const ok = this.setCustomFishHabitat(cf, 'public', 'buddy');
+            if (!ok) return;
+            this.sound.ensureReady();
+            this.sound.playBubbleRing(this.playerPos);
+            this.showToast('', `'${cf.name}'이(가) 내 단짝으로 헤엄쳐 와요!`, '바닷속에서 내 곁을 든든하게 따라다녀요.');
+          }
           this._closeBookDetail();
           const modal = document.getElementById('book-modal');
           if (modal) modal.classList.add('hidden');
@@ -13015,11 +13025,31 @@ class OceanMetaverseApp {
 
         const habitatBtn = document.createElement('button');
         habitatBtn.type = 'button';
-        habitatBtn.className = 'buddy-summon-btn title-font' + (isInPublic ? ' active' : '');
-        habitatBtn.textContent = isInPublic ? '내 해변으로 부르기' : '메인 해변 보내기';
+        habitatBtn.className = 'buddy-summon-btn title-font' + (isFreePublic ? ' active' : '');
+        habitatBtn.textContent = isInPublic
+          ? (fish.isReleasedCustomFish ? '바다로 보내기' : '내 해변으로 부르기')
+          : '메인 해변으로 부르기';
         habitatBtn.addEventListener('click', e => {
           e.stopPropagation();
-          this.setCustomFishHabitat(cf, isInPublic ? 'sanctuary' : 'public', 'buddy');
+          if (isInPublic) {
+            const returnTarget = fish.isReleasedCustomFish ? 'ocean' : 'sanctuary';
+            const ok = this.setCustomFishHabitat(cf, returnTarget, 'buddy');
+            if (!ok) return;
+            this.sound.playPop();
+            this.showToast(
+              '',
+              fish.isReleasedCustomFish
+                ? `'${cf.name}'가 다시 넓은 바다로 여행을 떠났어요`
+                : `'${cf.name}'를 내 해변으로 불렀어요`,
+              ''
+            );
+          } else {
+            const ok = this.setCustomFishHabitat(cf, 'public', 'free');
+            if (!ok) return;
+            this.sound.ensureReady();
+            this.sound.playTreasureChime(this.playerPos);
+            this.showToast('', `'${cf.name}'를 메인 해변으로 불렀어요!`, '메인 해변 앞바다에서 자유롭게 헤엄쳐요.');
+          }
           this._closeBookDetail();
           const modal = document.getElementById('book-modal');
           if (modal) modal.classList.add('hidden');
@@ -17120,30 +17150,51 @@ class OceanMetaverseApp {
   }
 
   _reconcileCustomFishHabitats() {
-    if (!Array.isArray(this.myCustomFishes)) return;
     let foundPublicFish = null;
-    for (let i = 0; i < this.myCustomFishes.length; i++) {
-      const f = this.myCustomFishes[i];
-      if (!f) continue;
-      if (f.stage !== 'adult') {
-        f.habitat = 'sanctuary';
-        f.publicMode = 'buddy';
-        continue;
-      }
-      if (f.habitat === 'public') {
-        if (!foundPublicFish && this.isLoggedInAccount()) {
-          foundPublicFish = f;
-          f.publicMode = f.publicMode === 'free' ? 'free' : 'buddy';
-        } else {
+    if (Array.isArray(this.myCustomFishes)) {
+      for (let i = 0; i < this.myCustomFishes.length; i++) {
+        const f = this.myCustomFishes[i];
+        if (!f) continue;
+        if (f.stage !== 'adult') {
           f.habitat = 'sanctuary';
           f.publicMode = 'buddy';
+          continue;
         }
-      } else {
-        f.habitat = 'sanctuary';
+        if (f.habitat === 'public') {
+          if (!foundPublicFish) {
+            foundPublicFish = f;
+            f.publicMode = f.publicMode === 'free' ? 'free' : 'buddy';
+          } else {
+            f.habitat = 'sanctuary';
+            f.publicMode = 'buddy';
+          }
+        } else {
+          f.habitat = 'sanctuary';
+        }
       }
     }
-    if (!foundPublicFish && this.activeOutingFishId && this.isLoggedInAccount()) {
-      const legacyTarget = this.myCustomFishes.find(f => f && f.id === this.activeOutingFishId && f.stage === 'adult');
+    if (Array.isArray(this.releasedCustomFishes)) {
+      for (let i = 0; i < this.releasedCustomFishes.length; i++) {
+        const rf = this.releasedCustomFishes[i];
+        if (!rf) continue;
+        rf.stage = 'adult';
+        if (rf.habitat === 'public') {
+          if (!foundPublicFish) {
+            foundPublicFish = rf;
+            rf.publicMode = rf.publicMode === 'free' ? 'free' : 'buddy';
+          } else {
+            rf.habitat = 'ocean';
+            rf.publicMode = 'buddy';
+          }
+        } else {
+          rf.habitat = 'ocean';
+        }
+      }
+    }
+    if (!foundPublicFish && this.activeOutingFishId) {
+      const legacyTarget =
+        (Array.isArray(this.myCustomFishes) && this.myCustomFishes.find(f => f && f.id === this.activeOutingFishId && f.stage === 'adult')) ||
+        (Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.find(f => f && f.id === this.activeOutingFishId));
       if (legacyTarget) {
         legacyTarget.habitat = 'public';
         legacyTarget.publicMode = legacyTarget.publicMode === 'free' ? 'free' : 'buddy';
@@ -17154,8 +17205,15 @@ class OceanMetaverseApp {
   }
 
   _getPublicOutingCustomFish() {
-    if (!Array.isArray(this.myCustomFishes) || !this.isLoggedInAccount()) return null;
-    return this.myCustomFishes.find(f => f && f.stage === 'adult' && f.habitat === 'public') || null;
+    if (Array.isArray(this.myCustomFishes)) {
+      const myPub = this.myCustomFishes.find(f => f && f.stage === 'adult' && f.habitat === 'public');
+      if (myPub) return myPub;
+    }
+    if (Array.isArray(this.releasedCustomFishes)) {
+      const relPub = this.releasedCustomFishes.find(f => f && f.habitat === 'public');
+      if (relPub) return relPub;
+    }
+    return null;
   }
 
   _getActiveOutingFish() {
@@ -17163,11 +17221,10 @@ class OceanMetaverseApp {
   }
 
   setCustomFishHabitat(fish, targetHabitat = 'sanctuary', targetPublicMode = 'buddy') {
-    if (!fish || fish.stage !== 'adult') return false;
-    if (targetHabitat === 'public' && !this.isLoggedInAccount()) {
-      this._promptGuestLoginForFishInheritance('로그인하면 다 키운 물고기를 저장하고 메인 해변에 데려갈 수 있어요');
-      return false;
-    }
+    if (!fish) return false;
+    const isReleased = Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.some(rf => rf && rf.id === fish.id);
+    if (fish.stage !== 'adult' && !isReleased) return false;
+    if (isReleased) fish.stage = 'adult';
 
     if (targetHabitat === 'public') {
       (this.myCustomFishes || []).forEach(f => {
@@ -17180,6 +17237,18 @@ class OceanMetaverseApp {
           f.publicMode = 'buddy';
         }
       });
+      (this.releasedCustomFishes || []).forEach(f => {
+        if (!f) return;
+        if (f.id === fish.id) {
+          f.habitat = 'public';
+          f.publicMode = targetPublicMode === 'free' ? 'free' : 'buddy';
+        } else {
+          f.habitat = 'ocean';
+          f.publicMode = 'buddy';
+        }
+      });
+      fish.habitat = 'public';
+      fish.publicMode = targetPublicMode === 'free' ? 'free' : 'buddy';
       this.activeOutingFishId = fish.id;
       this._syncMyFishToPublicOceanRegistry(fish);
       if (fish.publicMode === 'buddy' && this.creaturesMgr && this.creaturesMgr.buddyCreature) {
@@ -17189,7 +17258,7 @@ class OceanMetaverseApp {
         }
       }
     } else {
-      fish.habitat = 'sanctuary';
+      fish.habitat = isReleased ? 'ocean' : 'sanctuary';
       fish.publicMode = 'buddy';
       if (this.activeOutingFishId === fish.id) {
         this.activeOutingFishId = '';
@@ -17204,6 +17273,37 @@ class OceanMetaverseApp {
     }
 
     this._syncMyCustomFish3DEntities(false);
+    if (
+      targetHabitat === 'public' &&
+      this.activeSpace === 'public' &&
+      this._publicOutingFishInstance &&
+      this._publicOutingFishInstance.root &&
+      this.playerPos
+    ) {
+      const pInst = this._publicOutingFishInstance;
+      if (this.waterState !== 'land') {
+        const pYaw = this.playerRotY || 0;
+        const tx = this.playerPos.x + Math.cos(pYaw) * 1.8 - Math.sin(pYaw) * 0.35;
+        const tz = this.playerPos.z - Math.sin(pYaw) * 1.8 - Math.cos(pYaw) * 0.35;
+        const gY = this.world ? this.world.getGroundHeight(tx, tz) : -4.0;
+        const ty = this._clampFishSafeWaterY(this.playerPos.y + 0.12, gY, 0.85, -0.58);
+        pInst.root.position.set(tx, ty, tz);
+        pInst.root.rotation.y = pYaw;
+      } else {
+        const ang = Math.hypot(this.playerPos.x, this.playerPos.z) > 0.5
+          ? Math.atan2(this.playerPos.z, this.playerPos.x)
+          : Math.PI * 0.5;
+        const shoreR = 25.6;
+        const safeShore = this._ensurePublicFishDeepWaterPos(Math.cos(ang) * shoreR, Math.sin(ang) * shoreR, 25.5);
+        pInst.root.position.set(safeShore.x, -1.18, safeShore.z);
+        pInst.root.rotation.y = Math.atan2(this.playerPos.x - safeShore.x, this.playerPos.z - safeShore.z);
+        pInst.wpX = safeShore.x + Math.cos(ang + 0.35) * 2.4;
+        pInst.wpZ = safeShore.z + Math.sin(ang + 0.35) * 2.4;
+      }
+      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+        this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 10, true);
+      }
+    }
     this._syncActiveBuddyChipUI();
     this._saveUserProfile(true);
     this._syncMyOnlineProfile();
@@ -20055,12 +20155,19 @@ class OceanMetaverseApp {
     }
 
     // 2. 내 해변 아지트 앞바다를 헤엄치는 물고기들 (baby / youth / adult) 동기화
-    // 단, 메인 해변에 외출 중인 물고기(habitat === 'public')는 1개체 1공간 원칙에 따라 내 해변 바닷속에서 숨김!
+    // 단, 메인 해변에 자유 유영 외출 중인 물고기(habitat === 'public' && publicMode === 'free')만 내 해변에서 숨기고, 단짝 동행(publicMode !== 'free')은 내 해변에서도 표시!
     const fishGroup = this.world.sanctuaryCustomFishGroup;
     const bubblesLayer = document.getElementById('sanctuary-fish-bubbles-layer');
     if (fishGroup) {
       const activeIds = new Set();
       const swimmingFishes = list.filter(f => f && f.stage !== 'egg');
+      if (Array.isArray(this.releasedCustomFishes)) {
+        this.releasedCustomFishes.forEach(rf => {
+          if (rf && rf.habitat === 'public' && rf.publicMode !== 'free' && !swimmingFishes.some(sf => sf && sf.id === rf.id)) {
+            swimmingFishes.push(rf);
+          }
+        });
+      }
 
       swimmingFishes.forEach((fish, idx) => {
         activeIds.add(fish.id);
@@ -20073,6 +20180,7 @@ class OceanMetaverseApp {
           ? Object.assign({}, fish, this.fishCustomPreviewOverrides)
           : fish;
         const signature = `${renderFishSpec.species}|${renderFishSpec.stage}|${renderFishSpec.bodyColor}|${renderFishSpec.finColor}|${renderFishSpec.eyeStyle || 'sparkle'}|${renderFishSpec.pattern}|${renderFishSpec.finShape}|${renderFishSpec.accessory}|${renderFishSpec.aura}`;
+        const isHiddenInSanctuary = (fish.habitat === 'public' && fish.publicMode === 'free') && !hasPreview;
         let inst = this._sanctFishInstances.get(fish.id);
         if (!inst) {
           const baseAng = 0.78 + ((idx % 3) - 1) * 0.22 + idx * 0.06;
@@ -20089,7 +20197,7 @@ class OceanMetaverseApp {
             startZ = cradle.z;
           }
           mesh.position.set(startX, startY, startZ);
-          mesh.visible = fish.habitat !== 'public' || hasPreview;
+          mesh.visible = !isHiddenInSanctuary;
           fishGroup.add(mesh);
 
           let domPill = null;
@@ -20148,7 +20256,7 @@ class OceanMetaverseApp {
             inst.signature = signature;
           }
           if (inst.root) {
-            inst.root.visible = fish.habitat !== 'public' || hasPreview;
+            inst.root.visible = !isHiddenInSanctuary;
           }
         }
       });
@@ -20986,8 +21094,8 @@ class OceanMetaverseApp {
         if (inst.barrelRollTimer > 0) inst.barrelRollTimer = Math.max(0, inst.barrelRollTimer - dt);
         if (inst.evolvingAnimTimer > 0) inst.evolvingAnimTimer = Math.max(0, inst.evolvingAnimTimer - dt);
 
-        // 메인 해변 외출중(habitat === 'public')인 물고기는 개인 해변에서 숨김 (단, 꾸미기 모드 열람 시 예외)
-        if (inst.fishRef.habitat === 'public' && !(activeCustomFish && activeCustomFish.id === inst.id)) {
+        // 메인 해변 자율 유영 외출중(habitat === 'public' && publicMode === 'free')인 물고기만 개인 해변에서 숨김 (단짝 동행 모드는 내 해변에서도 동행 표시)
+        if (inst.fishRef.habitat === 'public' && inst.fishRef.publicMode === 'free' && !(activeCustomFish && activeCustomFish.id === inst.id)) {
           inst.root.visible = false;
           continue;
         }
@@ -21081,6 +21189,35 @@ class OceanMetaverseApp {
             inst.root.rotation.y += diff * Math.min(1, dt * 4.8);
           }
           this.world.animateCustomFishMesh(inst.root, elapsed, 0.72, inst);
+          continue;
+        }
+
+        // 단짝 동행 모드(habitat === 'public' && publicMode !== 'free')이고 플레이어가 내 해변 물속에 있을 때는 플레이어 곁을 따라다님
+        if (inst.fishRef.habitat === 'public' && inst.fishRef.publicMode !== 'free' && this.playerPos && this.waterState !== 'land') {
+          const pYaw = this.playerRotY || 0;
+          const targetX = this.playerPos.x + Math.cos(pYaw) * 1.45 + Math.sin(pYaw) * 0.45 + Math.cos(elapsed * 0.8 + (inst.phase || 0)) * 0.25;
+          const targetZ = this.playerPos.z - Math.sin(pYaw) * 1.45 + Math.cos(pYaw) * 0.45 + Math.sin(elapsed * 0.8 + (inst.phase || 0)) * 0.25;
+          const gY = this.world._getRealmGroundHeight('my_sanctuary', targetX, targetZ);
+          const targetY = this._clampFishSafeWaterY(
+            this.playerPos.y + 0.12 + Math.sin(elapsed * 1.2 + (inst.phase || 0)) * 0.06,
+            gY,
+            0.82,
+            -0.78
+          );
+          const dx = targetX - inst.root.position.x;
+          const dy = targetY - inst.root.position.y;
+          const dz = targetZ - inst.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          const lerpRate = Math.min(1, dt * (dist > 3.0 ? 5.2 : 3.2));
+          inst.root.position.x += dx * lerpRate;
+          inst.root.position.y += dy * Math.min(1, dt * 3.8);
+          inst.root.position.z += dz * lerpRate;
+          const desiredYaw = dist > 0.35 ? Math.atan2(dx, dz) : pYaw;
+          let diff = desiredYaw - inst.root.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          inst.root.rotation.y += diff * Math.min(1, dt * 4.8);
+          this.world.animateCustomFishMesh(inst.root, elapsed, dist > 1.2 ? 1.25 : 0.85, inst);
           continue;
         }
 
