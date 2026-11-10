@@ -1604,7 +1604,23 @@ class OceanMetaverseApp {
   }
 
   resetToGuestDefaults() {
+    const wasInSanctuary = (this.activeSpace === 'my_sanctuary');
     this.savedProfile = null;
+    this._mySavedSanctuaryDecorsBackup = null;
+    this._movingSanctuaryShellEntry = null;
+
+    if (this.isSanctuaryDecorating) {
+      this.setSanctuaryDecorateMode(false, false, true);
+    }
+    if (this.visitingNeighborSanctuary) {
+      this.visitingNeighborSanctuary = null;
+      this.closeCreatureObservePanel(true);
+      this._clearNeighborSanctuaryFishes3D();
+    }
+    this._clearNeighborCheerShellMeshes();
+    this.closeNeighborCheerModal();
+    this.closeSanctuaryGuestbookModal();
+
     if (this.creaturesMgr) {
       this.creaturesMgr.resetAllProgress();
     }
@@ -1635,12 +1651,10 @@ class OceanMetaverseApp {
     if (typeof this.closeMyFishLiveHUD === 'function') {
       this.closeMyFishLiveHUD(false);
     }
-    if (this.visitingNeighborSanctuary) {
-      this._exitNeighborSanctuaryRestoreMine();
-    }
     this.mySanctuaryCheers = 0;
     this.sanctuaryGuestbook = [];
     this._syncMyCustomFish3DEntities();
+    this._syncSanctuaryCheerShells3D();
     this._syncMyCustomFishBadgeUI();
     this._syncSpaceReturnBarUI();
     if (this.creaturesMgr && this.world) {
@@ -1658,6 +1672,43 @@ class OceanMetaverseApp {
     this._setCharacterLabelName(this.playerLabel, defaultCfg.name);
     const nickInput = document.getElementById('nickname-input');
     if (nickInput) nickInput.value = defaultCfg.name;
+
+    if (wasInSanctuary && this.world && this.world.sanctuary) {
+      const sc = this.world.sanctuary;
+      if (this.isLyingOnTowel) {
+        this.toggleBeachTowelRest(true, true);
+      }
+      this.isPlayerResting = false;
+      this.restingAtSanctuary = false;
+      this.sanctuaryRestMode = null;
+      this.activeSanctuaryRestItem = null;
+      this.currentHotSpringSeatIndex = -1;
+      if (this.player) {
+        this.player.setResting(false);
+        this.player.setTowelLying(false);
+      }
+      this._setSpaceVisibility('my_sanctuary');
+      this._setWaterState('land');
+      const ep = sc.entryPos || { x: 0.0, y: 0.85, z: 5.8 };
+      const gy = this.world.getGroundHeight(ep.x, ep.z);
+      this.playerPos.set(ep.x, gy, ep.z);
+      this.playerRotY = Math.PI;
+      this.targetWalkPoint = null;
+      this.playerVelX = 0;
+      this.playerVelZ = 0;
+      if (this.player && this.player.group) {
+        this.player.group.position.copy(this.playerPos);
+        this.player.group.rotation.y = this.playerRotY;
+      }
+      if (this.controls) {
+        const camDist = this._isMobileLayout() ? 10.4 : 9.2;
+        this.controls.target.set(0, this.playerPos.y + 1.15, 1.0);
+        this.controls.setOrbitState(0.0, 1.34, camDist, true);
+      }
+      this._updateHotSpringContextBtn();
+      this._updateZoneStatusUI(gy);
+      this._triggerSmoothSceneTransition(0.85, -0.04);
+    }
 
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
@@ -2780,6 +2831,9 @@ class OceanMetaverseApp {
     if (raw !== 'my_sanctuary') return raw;
     if (this.visitingNeighborSanctuary && this.visitingNeighborSanctuary.ownerName) {
       return `sanctuary:${this.visitingNeighborSanctuary.ownerName}`;
+    }
+    if (!this.isLoggedInAccount()) {
+      return 'my_sanctuary';
     }
     const myName = this._getCurrentOwnerName();
     return myName ? `sanctuary:${myName}` : 'my_sanctuary';
@@ -4568,15 +4622,18 @@ class OceanMetaverseApp {
   }
 
   async logoutAccountToGuest() {
-    if (this.isSanctuaryDecorating && this.activeSpace === 'public' && this._canEditMainPublicBeach() && this.world && typeof this.world.exportMainBeachCustomLayout === 'function') {
-      const currentMainLayout = this.world.exportMainBeachCustomLayout();
-      this._mainBeachDecorSnapshot = currentMainLayout;
-      try {
-        localStorage.setItem('mulseom_main_beach_layout_v1', JSON.stringify(currentMainLayout));
-      } catch (e) {}
-      try {
-        await this._saveMainBeachLayoutToServer(currentMainLayout);
-      } catch (e) {}
+    const wasInSanctuary = (this.activeSpace === 'my_sanctuary');
+    if (this.isSanctuaryDecorating) {
+      if (this.activeSpace === 'public' && this._canEditMainPublicBeach() && this.world && typeof this.world.exportMainBeachCustomLayout === 'function') {
+        const currentMainLayout = this.world.exportMainBeachCustomLayout();
+        this._mainBeachDecorSnapshot = currentMainLayout;
+        try {
+          localStorage.setItem('mulseom_main_beach_layout_v1', JSON.stringify(currentMainLayout));
+        } catch (e) {}
+        try {
+          await this._saveMainBeachLayoutToServer(currentMainLayout);
+        } catch (e) {}
+      }
       this.setSanctuaryDecorateMode(false, false);
     }
     const auth = this._cloudAuth();
@@ -4598,7 +4655,11 @@ class OceanMetaverseApp {
     this.resetToGuestDefaults();
     this.sound.ensureReady();
     this.sound.playPop();
-    this.showToast('🫧', '로그아웃했어요 · 방문자 모드', '');
+    if (wasInSanctuary) {
+      this.showToast('🏖️', '로그아웃해서 내 개인해변으로 이동했어요', '비회원 방문자 모드로 전환되었습니다.');
+    } else {
+      this.showToast('🫧', '로그아웃했어요 · 방문자 모드', '');
+    }
   }
 
   async deleteAccountPermanently() {
