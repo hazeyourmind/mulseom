@@ -335,12 +335,35 @@ export function validateShellLetter(text) {
 }
 
 export function filterChat(text) {
-  const out = String(text || '').trim();
-  if (!out) return { text: '', flagged: false };
-  if (!ALLOWED_SPEECH_SET.has(out)) {
-    return { text: '', flagged: true };
+  const cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
+  if (!cleaned) return { text: '', flagged: false, blocked: false };
+  if (ALLOWED_SPEECH_SET.has(cleaned)) {
+    return { text: cleaned, flagged: false, blocked: false };
   }
-  return { text: out, flagged: false };
+  if (hasAdOrExternalLink(cleaned)) {
+    return { text: '', flagged: true, blocked: true, code: 'ad_link', reason: '광고나 외부 링크는 대화에 입력할 수 없어요.' };
+  }
+  if (hasContactOrSnsInfo(cleaned)) {
+    return { text: '', flagged: true, blocked: true, code: 'contact', reason: '전화번호·SNS 계정·개인 연락처는 입력할 수 없어요.' };
+  }
+  const cat = detectTextViolationCategory(cleaned);
+  if (cat === 'sexual') {
+    return { text: '', flagged: true, blocked: true, code: 'sexual', reason: '부적절한 성적 표현은 대화에 사용할 수 없어요.' };
+  }
+  if (cat === 'harassment') {
+    return { text: '', flagged: true, blocked: true, code: 'harassment', reason: '혐오·괴롭힘 표현은 대화에 사용할 수 없어요.' };
+  }
+  if (cat) {
+    return { text: '', flagged: true, blocked: true, code: 'profanity', reason: '욕설·비속어는 대화에 사용할 수 없어요.' };
+  }
+  if (hasRepetitiveSpam(cleaned)) {
+    return { text: '', flagged: true, blocked: true, code: 'spam', reason: '반복 도배 표현은 대화에 사용할 수 없어요.' };
+  }
+  return {
+    text: Array.from(cleaned).slice(0, 36).join(''),
+    flagged: false,
+    blocked: false
+  };
 }
 
 export function filterName(name) {

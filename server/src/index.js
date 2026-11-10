@@ -11,8 +11,14 @@ import {
   addDailyStayInDb,
   resetDailyVisitorsInDb,
   getAdminDbStats,
-  verifyMemberToken
+  verifyMemberToken,
+  normalizeAnonymousId,
+  buildCanonicalVisitorKey
 } from './auth.js';
+import {
+  handleAdminAnalyticsRequest,
+  handleAdminModerationRequest
+} from './admin-analytics.js';
 
 const SHELL_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 뒤 자동 삭제
 const VISIT_RESET_EPOCH = 2; // 방문자 카운터 초기화 에포크
@@ -72,6 +78,75 @@ function sanitizeName(raw) {
   return filterName(sliced) || '윤슬다이버';
 }
 
+const VALID_FISH_ACCESSORIES = new Set([
+  'none', 'ribbon', 'flower_crown', 'duck_buddy', 'octopus_buddy', 'sunglasses', 'sailor_hat', 'pirate_hat', 'crown', 'otter_buddy', 'pearl_necklace',
+  'captain_hat', 'wing_jewel', 'moon_cap', 'angel_halo', 'coral_island'
+]);
+const VALID_FISH_AURAS = new Set([
+  'none', 'bubble', 'stardust', 'electric', 'heart',
+  'abyss_storm', 'aurora_wings', 'sun_prism', 'candy_pop', 'emerald_bloom'
+]);
+
+function sanitizeCustomFishCfg(cf) {
+  if (!cf || typeof cf !== 'object') return null;
+  const rawSp = String(cf.species || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
+  if (!rawSp) return null;
+  const species = rawSp === 'seadragon' ? 'turtle' : (rawSp === 'sunfish' ? 'seal' : rawSp);
+  const rawName = String(cf.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim()
+    .replace(/아기\s*개복치|아기개복치/g, '아기물범')
+    .replace(/개복치/g, '물범');
+  const slicedName = Array.from(rawName).slice(0, 6).join('');
+  const cleanName = (slicedName && filterName(slicedName)) || '바다친구';
+  const rawAcc = String(cf.accessory || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  const rawAura = String(cf.aura || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  return {
+    id: String(cf.id || 'cf_1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+    species,
+    name: cleanName,
+    bodyColor: String(cf.bodyColor || '#74c0fc').replace(/[^#a-zA-Z0-9]/g, '').slice(0, 16),
+    finColor: String(cf.finColor || '#a5d8ff').replace(/[^#a-zA-Z0-9]/g, '').slice(0, 16),
+    eyeStyle: String(cf.eyeStyle || 'sparkle').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+    pattern: String(cf.pattern || 'solid').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+    finShape: String(cf.finShape || 'standard').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+    accessory: VALID_FISH_ACCESSORIES.has(rawAcc) ? rawAcc : 'none',
+    aura: VALID_FISH_AURAS.has(rawAura) ? rawAura : 'none',
+    mode: cf.mode === 'free' ? 'free' : 'buddy',
+    likes: Math.max(0, Math.min(999999, Math.floor(Number(cf.likes) || 0))),
+    stage: cf.stage === 'baby' ? 'baby' : cf.stage === 'youth' ? 'youth' : 'adult'
+  };
+}
+
+function sanitizeSanctuarySnapshotCfg(snap) {
+  if (!snap || typeof snap !== 'object' || !snap.isMember) return null;
+  const ownerName = sanitizeName(snap.ownerName);
+  const decors = Array.isArray(snap.decors)
+    ? snap.decors.slice(0, 30).map(d => {
+        if (!d || typeof d !== 'object') return null;
+        const type = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
+        if (!type) return null;
+        return {
+          id: String(d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+          type,
+          x: clampNum(d.x, -40, 40, 0),
+          z: clampNum(d.z, -40, 40, 10),
+          rotY: clampNum(d.rotY, -6.5, 6.5, 0)
+        };
+      }).filter(Boolean)
+    : [];
+  const fishes = Array.isArray(snap.fishes)
+    ? snap.fishes.slice(0, 5).map(sanitizeCustomFishCfg).filter(Boolean)
+    : [];
+  return {
+    ownerId: String(snap.ownerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
+    ownerName,
+    isMember: true,
+    cheers: Math.max(0, Math.min(999999, Math.floor(Number(snap.cheers) || 0))),
+    decors,
+    fishes,
+    updatedAt: Date.now()
+  };
+}
+
 function sanitizeCfg(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
@@ -81,12 +156,18 @@ function sanitizeCfg(raw) {
       if (v || k === 'buddySpeciesId') out[k] = v;
     }
   }
+  if (raw.customFish && typeof raw.customFish === 'object') {
+    const cf = sanitizeCustomFishCfg(raw.customFish);
+    if (cf) out.customFish = cf;
+  }
   return out;
 }
 
 function sanitizeSpace(raw) {
-  const s = String(raw || 'public');
-  return VALID_SPACES.has(s) ? s : 'public';
+  const s = String(raw || 'public').trim();
+  if (VALID_SPACES.has(s)) return s;
+  if (/^sanctuary:[a-zA-Z0-9가-힣_-]{1,16}$/.test(s)) return s;
+  return 'public';
 }
 
 function sanitizePose(raw) {
@@ -121,6 +202,7 @@ function publicPeerView(session) {
   return {
     id: session.id,
     name: session.name,
+    ownerId: session.memberUid ? `uid_${session.memberUid}` : '',
     cfg: session.cfg,
     space: session.space,
     m: session.member ? 1 : 0,
@@ -128,8 +210,13 @@ function publicPeerView(session) {
   };
 }
 
-function publicShellView(sh) {
+function publicShellView(sh, viewerKeys = []) {
   const createdAt = Number(sh.createdAt) || Date.now();
+  const likesArr = Array.isArray(sh.likes) ? sh.likes : [];
+  const likes = Array.isArray(sh.likes) ? likesArr.length : Math.max(0, Math.floor(Number(sh.likeCount) || 0));
+  const likedByMe = Array.isArray(viewerKeys) && viewerKeys.length > 0
+    ? viewerKeys.some(k => k && likesArr.includes(k))
+    : false;
   return {
     id: sh.id,
     kindIndex: Number(sh.kindIndex) || 0,
@@ -138,6 +225,8 @@ function publicShellView(sh) {
     rotY: Number(sh.rotY) || 0,
     message: sh.message ? String(sh.message) : '',
     author: sh.author ? String(sh.author) : '',
+    likes,
+    likedByMe,
     createdAt,
     expiresAt: createdAt + SHELL_TTL_MS
   };
@@ -146,10 +235,12 @@ function publicShellView(sh) {
 function adminShellView(sh, now = Date.now()) {
   const createdAt = Number(sh.createdAt) || now;
   const reports = Array.isArray(sh.reports) ? sh.reports : [];
+  const likes = Array.isArray(sh.likes) ? sh.likes.length : Math.max(0, Math.floor(Number(sh.likeCount) || 0));
   return {
     id: sh.id,
     message: sh.message ? String(sh.message) : '',
     author: sh.author ? String(sh.author) : '익명',
+    likes,
     createdAt,
     expiresAt: createdAt + SHELL_TTL_MS,
     remainMin: Math.max(0, Math.ceil((createdAt + SHELL_TTL_MS - now) / 60000)),
@@ -173,10 +264,7 @@ function safeTimingEqual(a, b) {
 
 const CHANNEL_DEFS = [
   { id: 'island-1', num: 1, name: '채널 1 · 윤슬 해변', desc: '윤슬이 반짝이는 따스한 기본 해변' },
-  { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', desc: '형형색색 산호와 물고기가 모이는 여울' },
-  { id: 'island-3', num: 3, name: '채널 3 · 달빛 파도', desc: '잔잔한 파도 소리와 함께 쉬는 바다' },
-  { id: 'island-4', num: 4, name: '채널 4 · 별모래 만', desc: '별모래와 무지개 자개가 빛나는 해변' },
-  { id: 'island-5', num: 5, name: '채널 5 · 고요한 심해', desc: '조용히 혼자만의 물멍을 즐기는 바다' }
+  { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', desc: '형형색색 산호와 물고기가 모이는 여울' }
 ];
 
 let _channelSnapshotCache = { at: 0, payload: null };
@@ -327,7 +415,7 @@ function corsHeaders(origin, env) {
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Anonymous-Id',
     Vary: 'Origin'
   };
 }
@@ -351,9 +439,10 @@ export class MulseomRoom extends DurableObject {
       }
     }
     const beforeLen = this._roomShells.length;
-    // 생성 후 24시간(SHELL_TTL_MS)이 지난 조개편지·장식은 서버에서 자동 만료 삭제
+    // 생성 후 24시간(SHELL_TTL_MS)이 지난 조개편지 및 메시지 없는 일반 장식 조개는 서버에서 정리
     this._roomShells = this._roomShells.filter(sh => {
       if (!sh || typeof sh.id !== 'string') return false;
+      if (!sh.message || !String(sh.message).trim()) return false;
       const createdAt = Number(sh.createdAt) || now;
       return now - createdAt < SHELL_TTL_MS;
     });
@@ -450,15 +539,43 @@ export class MulseomRoom extends DurableObject {
         onlineCount: joinedCount,
         todayCount: Math.max(1, joinedCount)
       });
+    } else if (action === 'kick') {
+      const kickName = String((body && body.name) || '').trim();
+      const kickId = String((body && body.id) || '').trim();
+      const kickToken = String((body && body.visitToken) || '').trim();
+      for (const peerWs of this.ctx.getWebSockets()) {
+        try {
+          const peerSess = peerWs.deserializeAttachment();
+          if (!peerSess) continue;
+          const matchName = Boolean(kickName && String(peerSess.name || '').trim() === kickName);
+          const matchId = Boolean(kickId && peerSess.id === kickId);
+          const matchToken = Boolean(
+            kickToken && peerSess.visitToken && String(peerSess.visitToken).startsWith(kickToken)
+          );
+          if (matchName || matchId || matchToken) {
+            this._evictGhostSocket(peerWs, peerSess);
+          }
+        } catch (e) {}
+      }
     }
 
     const summary = this._buildAdminSummary(shells, now);
     const joinedSessions = this._getJoinedSessions();
     const joinedNow = joinedSessions.length;
     const onlineTokens = [];
+    const onlinePeers = [];
     for (const { ws: peerWs, session: peerSess } of joinedSessions) {
       if (peerSess && (peerSess.visitToken || peerSess.id)) {
         onlineTokens.push(String(peerSess.visitToken || peerSess.id));
+      }
+      if (peerSess) {
+        onlinePeers.push({
+          id: peerSess.id,
+          name: peerSess.name,
+          space: peerSess.space,
+          visitToken: String(peerSess.visitToken || '').slice(0, 8),
+          member: Boolean(peerSess.member)
+        });
       }
       if (action !== 'reset_visitors') {
         await this._flushSessionStay(peerWs, peerSess, now, true);
@@ -470,51 +587,190 @@ export class MulseomRoom extends DurableObject {
       onlineCount: joinedNow,
       todayCount,
       onlineTokens,
+      onlinePeers,
       shells: summary.letters,
       letters: summary.letters,
       ornamentCount: summary.ornamentCount
     });
   }
 
+  async _commitPendingFgStay(ws, session, now = Date.now()) {
+    if (!session) return;
+    const pendingSec = Math.max(0, Math.min(3600, Math.round(Number(session.pendingFgSec) || 0)));
+    if (pendingSec <= 0) return;
+
+    session.pendingFgSec = 0;
+    session.lastFgDbCommitAt = now;
+    session.lastStayFlushedAt = now;
+    if (ws) {
+      try {
+        ws.serializeAttachment(session);
+      } catch (e) {}
+    }
+
+    const canonicalKey = buildCanonicalVisitorKey(
+      session.memberUid || '',
+      session.anonymousId || '',
+      session.visitToken || session.id
+    );
+    await addDailyStayInDb(
+      this.env,
+      getKstDateKey(),
+      canonicalKey,
+      pendingSec,
+      {
+        nowMs: now,
+        room: session.room || 'island-1',
+        nickname: session.name || '',
+        isMember: Boolean(session.member),
+        memberUid: session.memberUid || '',
+        anonymousId: session.anonymousId || '',
+        isAdmin: Boolean(session.isAdmin)
+      }
+    );
+  }
+
   async _flushSessionStay(ws, session, now = Date.now(), force = false) {
     if (!session || !session.joined) return;
+    // 4단계(v2_fg) 클라이언트는 브라우저 전면(visible) 활성화 시간만 stay_hb 패킷으로 정확히 보고하므로,
+    // 버퍼링된 pendingFgSec만 조건 충족(force 또는 60초 누적) 시 DB에 커밋하고 단순 연결 유지 시간은 합산하지 않습니다.
+    if (session.stayMode === 'v2_fg') {
+      if (force || (Number(session.pendingFgSec) || 0) >= 60) {
+        await this._commitPendingFgStay(ws, session, now);
+      }
+      return;
+    }
     const lastFlush = Number(session.lastStayFlushedAt) || Number(session.connectedAt) || now;
-    const elapsedMs = now - lastFlush;
+    const lastActive = Math.max(
+      Number(session.lastPoseAt) || 0,
+      Number(session.lastProfileAt) || 0,
+      Number(session.lastChatAt) || 0,
+      Number(session.connectedAt) || now
+    );
+    // 장시간 방치 후 탭을 닫거나 새로고침할 때 방치 시간이 활동 시각으로 덮어써지지 않도록 보정
+    const effectiveNow = force && now - lastActive > 120000
+      ? Math.max(lastFlush, lastActive + 60000)
+      : now;
+    const elapsedMs = Math.max(0, effectiveNow - lastFlush);
     if (!force && elapsedMs < 25000) return;
     const deltaSec = Math.max(0, Math.min(600, Math.round(elapsedMs / 1000)));
-    session.lastStayFlushedAt = now;
+    session.lastStayFlushedAt = effectiveNow;
     try {
       ws.serializeAttachment(session);
     } catch (e) {
       // 무시
     }
     if (deltaSec > 0) {
+      const canonicalKey = buildCanonicalVisitorKey(
+        session.memberUid || '',
+        session.anonymousId || '',
+        session.visitToken || session.id
+      );
       await addDailyStayInDb(
         this.env,
         getKstDateKey(),
-        session.visitToken || session.id,
+        canonicalKey,
         deltaSec,
         {
+          nowMs: effectiveNow,
           room: session.room || 'island-1',
           nickname: session.name || '',
-          isMember: Boolean(session.member)
+          isMember: Boolean(session.member),
+          memberUid: session.memberUid || '',
+          anonymousId: session.anonymousId || '',
+          isAdmin: Boolean(session.isAdmin)
         }
       );
     }
   }
 
   _getJoinedSessions(excludeWs = null) {
+    const now = Date.now();
     const list = [];
+    const staleList = [];
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === excludeWs) continue;
       try {
         const s = ws.deserializeAttachment();
-        if (s && s.joined) list.push({ ws, session: s });
+        if (s && s.joined) {
+          const lastSeen = Number(s.lastSeenAt || s.lastPoseAt || s.connectedAt || now);
+          if (now - lastSeen > 58000) {
+            staleList.push({ ws, session: s });
+            continue;
+          }
+          list.push({ ws, session: s });
+        }
       } catch (e) {
         // 무시
       }
     }
+    if (staleList.length > 0) {
+      for (const { ws: staleWs, session: staleSess } of staleList) {
+        this._evictGhostSocket(staleWs, staleSess, list);
+      }
+    }
     return list;
+  }
+
+  _evictGhostSocket(targetWs, targetSess, activeList = null) {
+    if (!targetWs) return;
+    if (targetSess && (Number(targetSess.pendingFgSec) || 0) > 0) {
+      this._commitPendingFgStay(targetWs, targetSess, Date.now()).catch(() => {});
+    }
+    try {
+      if (targetSess) {
+        targetSess.joined = false;
+        targetSess.active = false;
+        targetWs.serializeAttachment(targetSess);
+      }
+    } catch (e) {}
+    try {
+      targetWs.close(4002, 'replaced_or_stale');
+    } catch (e) {}
+    if (targetSess && targetSess.id) {
+      const survivors = activeList || this._getJoinedSessions(targetWs);
+      const leaveMsg = JSON.stringify({
+        t: 'peer_leave',
+        id: targetSess.id,
+        onlineCount: survivors.length,
+        todayCount: Math.max(1, (this._todayStats && this._todayStats.count) || survivors.length, survivors.length)
+      });
+      for (const { ws: peerWs } of survivors) {
+        if (peerWs !== targetWs) this._safeSend(peerWs, leaveMsg);
+      }
+    }
+  }
+
+  _evictDuplicateUserSessions(currentWs, { visitToken = '', memberUid = '', ipKey = '', requestedName = '' } = {}) {
+    const now = Date.now();
+    const cleanBase = sanitizeName(requestedName).replace(/\d+$/, '');
+    const allSockets = this.ctx.getWebSockets();
+    const toEvict = [];
+    for (const ws of allSockets) {
+      if (ws === currentWs) continue;
+      try {
+        const s = ws.deserializeAttachment();
+        if (!s || !s.joined) continue;
+        const sameVisit = Boolean(visitToken && s.visitToken && s.visitToken === visitToken);
+        const sameMember = Boolean(memberUid && s.memberUid && s.memberUid === memberUid);
+        const peerBase = String(s.name || '').trim().replace(/\d+$/, '');
+        const peerIdleMs = now - Number(s.lastSeenAt || s.lastPoseAt || s.connectedAt || 0);
+        const sameIpGhost = Boolean(
+          ipKey &&
+          s.ipKey &&
+          s.ipKey === ipKey &&
+          cleanBase &&
+          (s.name === requestedName || peerBase === cleanBase) &&
+          peerIdleMs > 2500
+        );
+        if (sameVisit || sameMember || sameIpGhost) {
+          toEvict.push({ ws, session: s });
+        }
+      } catch (e) {}
+    }
+    for (const item of toEvict) {
+      this._evictGhostSocket(item.ws, item.session);
+    }
   }
 
   _ensureUniqueRoomName(rawName, excludeWs = null) {
@@ -579,53 +835,145 @@ export class MulseomRoom extends DurableObject {
     return stats;
   }
 
-  async _recordVisitAndGetTodayCount(visitToken, currentOnline, roomName = 'island-1', meta = {}) {
+  async _recordGlobalVisitOnPrimary(visitToken, currentOnline, roomName = 'island-1', meta = {}) {
     const stats = await this._loadTodayStats();
+    const isAdmin = Boolean(meta && meta.isAdmin);
+    const cleanUid = (meta && typeof meta.memberUid === 'string' && meta.memberUid.trim())
+      ? meta.memberUid.trim().slice(0, 48)
+      : '';
+    const cleanAnon = normalizeAnonymousId((meta && meta.anonymousId) || '');
     const cleanToken = typeof visitToken === 'string'
       ? visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
       : '';
-    if (!cleanToken || !stats.tokens.includes(cleanToken)) {
+
+    const canonicalKey = buildCanonicalVisitorKey(cleanUid, cleanAnon, cleanToken);
+    const hasCanonical = Boolean(canonicalKey && stats.tokens.includes(canonicalKey));
+    const hasAnon = Boolean(cleanAnon && stats.tokens.includes(`a:${cleanAnon}`));
+    const isNewVisitorToday = !isAdmin && !hasCanonical && !(cleanUid && hasAnon);
+
+    let changed = false;
+    if (isNewVisitorToday) {
       stats.count += 1;
-      if (cleanToken) {
-        stats.tokens.push(cleanToken);
-        if (stats.tokens.length > 500) {
-          stats.tokens = stats.tokens.slice(-500);
-        }
-      }
-      try {
-        await this.ctx.storage.put('daily_visits', stats);
-      } catch (e) {
-        // 무시
-      }
+      changed = true;
     }
+    if (!isAdmin && canonicalKey && !hasCanonical) {
+      stats.tokens.push(canonicalKey);
+      changed = true;
+    }
+    if (stats.tokens.length > 1000) {
+      stats.tokens = stats.tokens.slice(-1000);
+      changed = true;
+    }
+
     const dbCount = await recordDailyVisitInDb(
       this.env,
       stats.date,
-      cleanToken || `anon_${Date.now()}`,
+      canonicalKey,
       roomName,
-      meta
+      {
+        ...meta,
+        memberUid: cleanUid,
+        anonymousId: cleanAnon,
+        isAdmin
+      }
     );
     if (typeof dbCount === 'number' && dbCount > stats.count) {
       stats.count = dbCount;
+      changed = true;
+    }
+    if (stats.count < currentOnline) {
+      stats.count = currentOnline;
+      changed = true;
+    }
+    if (changed) {
       try {
         await this.ctx.storage.put('daily_visits', stats);
       } catch (e) {
         // 무시
       }
-    }
-    if (stats.count < currentOnline) {
-      stats.count = currentOnline;
     }
     return Math.max(1, stats.count);
   }
 
-  async _getTodayCount(currentOnline) {
+  async _recordVisitAndGetTodayCount(visitToken, currentOnline, roomName = 'island-1', meta = {}) {
+    const cleanRoom = String(roomName || 'island-1').trim() || 'island-1';
+    if (cleanRoom !== 'island-1' && this.env && this.env.ROOMS) {
+      try {
+        const primaryId = this.env.ROOMS.idFromName('island-1');
+        const primaryStub = this.env.ROOMS.get(primaryId);
+        const res = await primaryStub.fetch('https://internal/internal/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            visitToken,
+            currentOnline,
+            roomName: cleanRoom,
+            meta
+          })
+        });
+        const data = await res.json();
+        if (data && typeof data.todayCount === 'number') {
+          const globalCount = Math.max(1, data.todayCount, currentOnline);
+          const localStats = await this._loadTodayStats();
+          localStats.count = globalCount;
+          return globalCount;
+        }
+      } catch (e) {
+        // 기본 방 호출 실패 시 로컬 폴백
+      }
+    }
+    return this._recordGlobalVisitOnPrimary(visitToken, currentOnline, cleanRoom, meta);
+  }
+
+  async _getTodayCount(currentOnline, roomName = 'island-1') {
+    const cleanRoom = String(roomName || 'island-1').trim() || 'island-1';
+    if (cleanRoom !== 'island-1' && this.env && this.env.ROOMS) {
+      try {
+        const primaryId = this.env.ROOMS.idFromName('island-1');
+        const primaryStub = this.env.ROOMS.get(primaryId);
+        const res = await primaryStub.fetch('https://internal/internal/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ queryOnly: true, currentOnline })
+        });
+        const data = await res.json();
+        if (data && typeof data.todayCount === 'number') {
+          const globalCount = Math.max(1, data.todayCount, currentOnline);
+          const localStats = await this._loadTodayStats();
+          localStats.count = globalCount;
+          return globalCount;
+        }
+      } catch (e) {
+        // 무시
+      }
+    }
     const stats = await this._loadTodayStats();
     return Math.max(1, stats.count, currentOnline);
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/internal/visit') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      const joined = this._getJoinedSessions().length;
+      const curOnline = Math.max(joined, Number(body.currentOnline) || 0);
+      if (body.queryOnly) {
+        const stats = await this._loadTodayStats();
+        return Response.json({ ok: true, todayCount: Math.max(1, stats.count, curOnline) });
+      }
+      const todayCount = await this._recordGlobalVisitOnPrimary(
+        body.visitToken || '',
+        curOnline,
+        body.roomName || 'island-1',
+        body.meta || {}
+      );
+      return Response.json({ ok: true, todayCount });
+    }
     if (url.pathname === '/internal/admin') {
       let body = {};
       try {
@@ -634,6 +982,23 @@ export class MulseomRoom extends DurableObject {
         body = {};
       }
       return this._handleAdminAction(body);
+    }
+    if (url.pathname === '/internal/broadcast-main-beach-layout') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      if (body && body.layout !== undefined) {
+        this._broadcast({
+          t: 'main_beach_layout',
+          type: 'main_beach_layout',
+          layout: body.layout,
+          updatedAt: body.updatedAt || Date.now()
+        });
+      }
+      return Response.json({ ok: true });
     }
 
     const upgradeHeader = request.headers.get('Upgrade');
@@ -650,13 +1015,20 @@ export class MulseomRoom extends DurableObject {
     }
 
     const room = (url.searchParams.get('room') || 'island-1').slice(0, 32);
+    const rawIp = request.headers.get('CF-Connecting-IP') || '';
+    const ipKey = rawIp ? rawIp.trim().slice(0, 45) : '';
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
+    const nowInit = Date.now();
     const session = {
       id: crypto.randomUUID().replace(/-/g, '').slice(0, 12),
       visitToken: '',
+      anonymousId: '',
+      memberUid: '',
+      isAdmin: false,
+      ipKey,
       room,
       joined: false,
       active: false,
@@ -666,14 +1038,20 @@ export class MulseomRoom extends DurableObject {
       pose: sanitizePose({}),
       lastPoseAt: 0,
       lastProfileAt: 0,
+      lastSeenAt: nowInit,
       chatTimes: [],
       lastChatText: '',
       lastChatAt: 0,
       shellLetterTimes: [],
       lastShellLetterAt: 0,
       lastShellLetterText: '',
-      connectedAt: Date.now(),
-      lastStayFlushedAt: Date.now()
+      connectedAt: nowInit,
+      lastStayFlushedAt: nowInit,
+      stayMode: 'v1',
+      lastFgHbAt: nowInit,
+      lastFgSeq: 0,
+      pendingFgSec: 0,
+      lastFgDbCommitAt: nowInit
     };
 
     this.ctx.acceptWebSocket(server);
@@ -683,7 +1061,19 @@ export class MulseomRoom extends DurableObject {
   }
 
   async webSocketMessage(ws, rawMessage) {
-    if (typeof rawMessage !== 'string' || rawMessage.length > 2048) return;
+    if (typeof rawMessage !== 'string' || rawMessage.length > 4096) return;
+
+    if (rawMessage === 'ping') {
+      try {
+        const s = ws.deserializeAttachment();
+        if (s) {
+          s.lastSeenAt = Date.now();
+          ws.serializeAttachment(s);
+        }
+      } catch (e) {}
+      this._safeSend(ws, 'pong');
+      return;
+    }
 
     let msg;
     try {
@@ -702,9 +1092,38 @@ export class MulseomRoom extends DurableObject {
     if (!session) return;
 
     const now = Date.now();
+    session.lastSeenAt = now;
     const maxPlayers = Math.max(2, parseInt(this.env.MAX_PLAYERS || '50', 10) || 50);
 
+    if (msg.t === 'leave') {
+      await this._handleDisconnect(ws);
+      try {
+        ws.close(1000, 'client_leave');
+      } catch (e) {}
+      return;
+    }
+
+    if (msg.t === 'ping') {
+      ws.serializeAttachment(session);
+      this._safeSend(ws, JSON.stringify({ t: 'pong', now }));
+      return;
+    }
+
     if (msg.t === 'join') {
+      const verifiedUid = await verifyMemberToken(this.env, msg.auth);
+      const cleanVisitToken = typeof msg.visitToken === 'string'
+        ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
+        : session.id;
+      const requestedName = sanitizeName(msg.name);
+
+      // 같은 유저(동일 visitToken / 동일 소셜 계정 memberUid / 동일 IP 유령 세션)가 재접속·로그인할 때 이전 유령 캐릭터를 먼저 즉시 정리!
+      this._evictDuplicateUserSessions(ws, {
+        visitToken: cleanVisitToken,
+        memberUid: verifiedUid || '',
+        ipKey: session.ipKey || '',
+        requestedName
+      });
+
       const others = this._getJoinedSessions(ws);
       if (others.length >= maxPlayers) {
         this._safeSend(
@@ -726,12 +1145,18 @@ export class MulseomRoom extends DurableObject {
       session.joined = true;
       session.connectedAt = now;
       session.lastStayFlushedAt = now;
-      session.member = await verifyMemberToken(this.env, msg.auth);
-      session.visitToken = typeof msg.visitToken === 'string'
-        ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
-        : session.id;
+      session.lastSeenAt = now;
+      session.memberUid = verifiedUid || '';
+      session.member = Boolean(verifiedUid);
+      session.visitToken = cleanVisitToken;
+      session.anonymousId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
+      session.isAdmin = Boolean(msg.isAdmin);
+      if (msg.stayMode === 'v2_fg') {
+        session.stayMode = 'v2_fg';
+        session.lastFgHbAt = now;
+      }
       session.active = Boolean(msg.active);
-      session.name = this._ensureUniqueRoomName(sanitizeName(msg.name), ws);
+      session.name = this._ensureUniqueRoomName(requestedName, ws);
       session.cfg = sanitizeCfg(msg.cfg);
       session.space = sanitizeSpace(msg.space);
       if (msg.pose) session.pose = sanitizePose(msg.pose);
@@ -742,10 +1167,21 @@ export class MulseomRoom extends DurableObject {
         session.visitToken,
         onlineCount,
         session.room || 'island-1',
-        { nickname: session.name, isMember: Boolean(session.member) }
+        {
+          nickname: session.name,
+          isMember: Boolean(session.member),
+          memberUid: session.memberUid || '',
+          anonymousId: session.anonymousId || '',
+          isAdmin: Boolean(session.isAdmin)
+        }
       );
       const allShells = await this._loadRoomShells(now);
-      const visibleShells = allShells.filter(s => s && !s.hidden).map(publicShellView);
+      const viewerKeys = [
+        session.visitToken,
+        session.memberUid ? `uid_${session.memberUid}` : '',
+        session.id
+      ].filter(Boolean);
+      const visibleShells = allShells.filter(s => s && !s.hidden).map(sh => publicShellView(sh, viewerKeys));
       const peers = [];
       for (const { session: peerSession } of others) {
         if (peerSession.active) {
@@ -787,18 +1223,75 @@ export class MulseomRoom extends DurableObject {
 
     if (!session.joined) return;
 
+    if (msg.t === 'stay_hb') {
+      session.stayMode = 'v2_fg';
+      const seq = Math.floor(Number(msg.seq) || 0);
+      if (seq > 0 && seq <= (Number(session.lastFgSeq) || 0)) {
+        return;
+      }
+      if (seq > 0) {
+        session.lastFgSeq = seq;
+      }
+      const rawSec = Math.max(0, Math.min(120, Math.round(Number(msg.sec) || 0)));
+      const prevHb = Number(session.lastFgHbAt) || Number(session.connectedAt) || now;
+      const maxWallSec = Math.max(1, Math.ceil((now - prevHb) / 1000) + 2);
+      const deltaSec = Math.min(rawSec, maxWallSec);
+      session.lastFgHbAt = now;
+      session.lastSeenAt = now;
+
+      if (deltaSec > 0) {
+        session.pendingFgSec = Math.min(3600, (Number(session.pendingFgSec) || 0) + deltaSec);
+      }
+
+      const reason = String(msg.reason || 'periodic');
+      const isFlushNowReason =
+        reason === 'visibility_hide' ||
+        reason === 'pagehide' ||
+        reason === 'beforeunload' ||
+        reason === 'disconnect' ||
+        reason === 'switch_room' ||
+        Number(msg.vis) === 0;
+      const pendingSec = Number(session.pendingFgSec) || 0;
+      const sinceLastCommitMs = now - (Number(session.lastFgDbCommitAt) || Number(session.connectedAt) || now);
+
+      // 정확도는 1초 단위까지 100% 보존하면서 D1 DB 쓰기 부하를 1/4로 줄이기:
+      // - 평상시(15초 주기 하트비트): Durable Object 영속 어태치먼트(pendingFgSec)에 즉시 저장하고 60초 누적 시마다 D1에 일괄 커밋
+      // - 백그라운드 전환 / 탭 종료 / 새로고침 / 채널 이동 시: 지체 없이 즉시 D1에 커밋
+      if (pendingSec > 0 && (isFlushNowReason || pendingSec >= 60 || sinceLastCommitMs >= 60000)) {
+        await this._commitPendingFgStay(ws, session, now);
+      } else {
+        ws.serializeAttachment(session);
+      }
+      return;
+    }
+
     if (msg.t === 'profile') {
-      if (now - session.lastProfileAt < 300 && session.active === Boolean(msg.active)) {
+      if (now - session.lastProfileAt < 220 && session.active === Boolean(msg.active) && msg.name === session.name) {
         return;
       }
       session.lastProfileAt = now;
       const wasActive = session.active;
+      const prevMemberUid = session.memberUid || '';
+      if (typeof msg.anonymousId === 'string' && msg.anonymousId.trim()) {
+        session.anonymousId = normalizeAnonymousId(msg.anonymousId);
+      }
+      if (typeof msg.isAdmin === 'boolean') {
+        session.isAdmin = msg.isAdmin;
+      }
       if (typeof msg.auth === 'string') {
-        session.member = await verifyMemberToken(this.env, msg.auth);
+        const verifiedUid = await verifyMemberToken(this.env, msg.auth);
+        session.memberUid = verifiedUid || '';
+        session.member = Boolean(verifiedUid);
       }
       if (typeof msg.active === 'boolean') session.active = msg.active;
       if (msg.name !== undefined) {
         const requestedName = sanitizeName(msg.name);
+        this._evictDuplicateUserSessions(ws, {
+          visitToken: session.visitToken || '',
+          memberUid: session.memberUid || '',
+          ipKey: session.ipKey || '',
+          requestedName
+        });
         const assignedName = this._ensureUniqueRoomName(requestedName, ws);
         session.name = assignedName;
         if (assignedName !== requestedName) {
@@ -809,7 +1302,27 @@ export class MulseomRoom extends DurableObject {
       if (msg.space !== undefined) session.space = sanitizeSpace(msg.space);
       if (msg.pose !== undefined) session.pose = sanitizePose(msg.pose);
       ws.serializeAttachment(session);
-      this._flushSessionStay(ws, session, now, false).catch(() => {});
+
+      // 비회원 상태에서 로그인(memberUid 확정)되었거나 계정이 전환된 경우 먼저 미커밋된 비회원 체류시간을 반영한 뒤 즉시 방문 기록 병합·갱신
+      if (session.memberUid && session.memberUid !== prevMemberUid) {
+        if ((Number(session.pendingFgSec) || 0) > 0) {
+          await this._commitPendingFgStay(ws, session, now);
+        }
+        this._recordVisitAndGetTodayCount(
+          session.visitToken,
+          this._getJoinedSessions().length,
+          session.room || 'island-1',
+          {
+            nickname: session.name,
+            isMember: true,
+            memberUid: session.memberUid,
+            anonymousId: session.anonymousId || '',
+            isAdmin: Boolean(session.isAdmin)
+          }
+        ).catch(() => {});
+      } else {
+        this._flushSessionStay(ws, session, now, false).catch(() => {});
+      }
 
       const onlineCount = this._getJoinedSessions().length;
       const todayCount = await this._getTodayCount(onlineCount);
@@ -830,6 +1343,7 @@ export class MulseomRoom extends DurableObject {
             t: 'peer_profile',
             id: session.id,
             name: session.name,
+            ownerId: session.memberUid ? `uid_${session.memberUid}` : '',
             cfg: session.cfg,
             m: session.member ? 1 : 0
           },
@@ -879,29 +1393,31 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
-    // 자유 채팅 폐지: 지정된 7가지 '말하기' 문구 또는 순수 모션(빈 문자열)만 허용
+    // 지정된 7가지 '말하기' 문구(전체 공간) + 근거리(반경 8.5m) 자유 말풍선 대화(최대 36자 · 유해어 필터 적용)
     if (msg.t === 'chat') {
       const recent = (session.chatTimes || []).filter(ts => now - ts < 10000);
       const tooFast = now - (session.lastChatAt || 0) < 900;
       const tooMany = recent.length >= 5;
 
-      const rawText = String(msg.text || '')
-        .replace(/[\u0000-\u001F\u007F]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const rawText = Array.from(
+        String(msg.text || '')
+          .replace(/[\u0000-\u001F\u007F]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+      ).slice(0, 36).join('');
       const isEmote = Boolean(msg.isEmote);
       const emote = VALID_EMOTES.has(msg.emote) ? msg.emote : 'wave';
 
       if (!rawText && !isEmote) return;
 
-      // 지정된 7가지 말하기 문구 외의 자유 입력 문자열은 서버에서 전면 차단
-      if (rawText && !ALLOWED_SPEECH_SET.has(rawText)) {
+      const filtered = filterChat(rawText);
+      if (rawText && !ALLOWED_SPEECH_SET.has(rawText) && (filtered.blocked || filtered.flagged)) {
         this._safeSend(
           ws,
           JSON.stringify({
             t: 'notice',
-            code: 'speech_restricted',
-            msg: '말하기 메뉴의 인사말만 선택할 수 있어요.'
+            code: 'chat_filtered',
+            msg: filtered.reason || '부적절한 표현이 포함되어 전송할 수 없어요.'
           })
         );
         return;
@@ -925,7 +1441,9 @@ export class MulseomRoom extends DurableObject {
         return;
       }
 
-      const filtered = filterChat(rawText);
+      const isPresetSpeech = Boolean(!rawText || ALLOWED_SPEECH_SET.has(rawText));
+      const isProx = !isPresetSpeech;
+
       recent.push(now);
       session.chatTimes = recent;
       session.lastChatAt = now;
@@ -939,6 +1457,7 @@ export class MulseomRoom extends DurableObject {
           text: filtered.text,
           emote,
           isEmote,
+          prox: isProx,
           flagged: false
         })
       );
@@ -952,10 +1471,60 @@ export class MulseomRoom extends DurableObject {
           name: session.name,
           text: filtered.text,
           emote,
-          isEmote
+          isEmote,
+          prox: isProx
         },
-        peer => peer.space === session.space,
+        peer => {
+          if (peer.space !== session.space) return false;
+          if (isPresetSpeech) return true;
+          const sp = session.pose || {};
+          const pp = peer.pose || {};
+          const dist = Math.hypot(
+            (Number(pp.x) || 0) - (Number(sp.x) || 0),
+            (Number(pp.y) || 0) - (Number(sp.y) || 0),
+            (Number(pp.z) || 0) - (Number(sp.z) || 0)
+          );
+          return dist <= 8.5;
+        },
         ws
+      );
+      return;
+    }
+
+    if (msg.t === 'report_chat') {
+      if (now - (session.lastChatReportAt || 0) < 1500) return;
+      session.lastChatReportAt = now;
+      ws.serializeAttachment(session);
+
+      const targetId = String(msg.targetId || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 64);
+      const targetName = sanitizeName(msg.targetName || '');
+      const reportedText = Array.from(
+        String(msg.text || '').replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim()
+      ).slice(0, 80).join('');
+
+      try {
+        const prevReports = (await this.ctx.storage.get('chatReports')) || [];
+        const list = Array.isArray(prevReports) ? prevReports.slice(-199) : [];
+        list.push({
+          id: `cr_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          reporterId: session.id || '',
+          reporterName: session.name || '익명',
+          reporterUid: session.memberUid || null,
+          targetId,
+          targetName,
+          text: reportedText,
+          space: session.space || 'public',
+          createdAt: now
+        });
+        await this.ctx.storage.put('chatReports', list);
+      } catch (e) {}
+
+      this._safeSend(
+        ws,
+        JSON.stringify({
+          t: 'report_chat_ack',
+          ok: true
+        })
       );
       return;
     }
@@ -1030,6 +1599,145 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
+    if (msg.t === 'sanctuary_decor') {
+      if (now - (session.lastDecorAt || 0) < 250) return;
+      session.lastDecorAt = now;
+      ws.serializeAttachment(session);
+      if (!session.member) return;
+
+      const rawDecors = Array.isArray(msg.decors) ? msg.decors : [];
+      const decors = [];
+      for (let i = 0; i < Math.min(60, rawDecors.length); i++) {
+        const d = rawDecors[i];
+        if (!d) continue;
+        if (Array.isArray(d)) {
+          const type = String(d[0] || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+          if (!type) continue;
+          decors.push([
+            type,
+            clampNum(d[1], -15, 15, 0),
+            clampNum(d[2], -15, 15, 3),
+            clampNum(d[3], -7, 7, 0)
+          ]);
+        } else if (typeof d === 'object') {
+          const type = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+          if (!type) continue;
+          decors.push({
+            id: String(d.id || `sd_${i}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+            type,
+            x: clampNum(d.x, -15, 15, 0),
+            z: clampNum(d.z, -15, 15, 3),
+            rotY: clampNum(d.rotY, -7, 7, 0)
+          });
+        }
+      }
+
+      this._broadcast(
+        {
+          t: 'sanctuary_decor_in',
+          fromId: session.id,
+          ownerName: session.name,
+          ownerId: session.memberUid ? `uid_${session.memberUid}` : '',
+          decors
+        },
+        null,
+        ws
+      );
+      return;
+    }
+
+    if (msg.t === 'main_beach_layout' || msg.type === 'main_beach_layout') {
+      if (!session.member) return;
+      const baseName = String(session.name || '').trim().replace(/\d+$/, '');
+      const ownerId = session.memberUid ? (String(session.memberUid).startsWith('uid_') ? String(session.memberUid) : `uid_${session.memberUid}`) : '';
+      const isMainBeachOwner = session.name === '물섬주인장' || baseName === '물섬주인장' || ownerId === 'uid_kakao:5171804245' || session.memberUid === 'kakao:5171804245';
+      if (!isMainBeachOwner) return;
+
+      const rawList = Array.isArray(msg.layout) ? msg.layout : (Array.isArray(msg.decors) ? msg.decors : []);
+      const layout = [];
+      for (let i = 0; i < Math.min(80, rawList.length); i++) {
+        const d = rawList[i];
+        if (!d) continue;
+        if (Array.isArray(d)) {
+          const type = String(d[0] || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+          if (!type) continue;
+          layout.push([
+            type,
+            clampNum(d[1], -22, 22, 0),
+            clampNum(d[2], -22, 22, 0),
+            clampNum(d[3], -7, 7, 0)
+          ]);
+        } else if (typeof d === 'object') {
+          const type = String(d.type || d.kindId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+          if (!type) continue;
+          layout.push([
+            type,
+            clampNum(d.x, -22, 22, 0),
+            clampNum(d.z, -22, 22, 0),
+            clampNum(d.rotY, -7, 7, 0)
+          ]);
+        }
+      }
+
+      this._broadcast(
+        {
+          t: 'main_beach_layout',
+          type: 'main_beach_layout',
+          layout,
+          updatedAt: now
+        },
+        null,
+        ws
+      );
+      return;
+    }
+
+    if (msg.t === 'sanctuary_cheer') {
+      if (now - (session.lastCheerAt || 0) < 1200) return;
+      session.lastCheerAt = now;
+      ws.serializeAttachment(session);
+      if (!session.member) return;
+
+      const rawMsg = String(msg.message || '')
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60);
+      if (!rawMsg) return;
+      const check = validateShellLetter(rawMsg);
+      if (!check.ok) return;
+      const cheerMsg = check.text;
+
+      const targetOwnerName = typeof msg.targetOwnerName === 'string' ? sanitizeName(msg.targetOwnerName) : '';
+      const targetOwnerId = typeof msg.targetOwnerId === 'string' ? msg.targetOwnerId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) : '';
+      if (!targetOwnerName && !targetOwnerId) return;
+
+      const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) || `gb_${now}`;
+      const x = Number.isFinite(Number(msg.x)) ? clampNum(msg.x, -9.5, 9.5, 0) : null;
+      const z = Number.isFinite(Number(msg.z)) ? clampNum(msg.z, -9.5, 9.5, 4.5) : null;
+      const rotY = Number.isFinite(Number(msg.rotY)) ? clampNum(msg.rotY, -6.5, 6.5, 0) : 0;
+
+      this._broadcast(
+        {
+          t: 'sanctuary_cheer_in',
+          id: cleanId,
+          fromId: session.id,
+          fromName: session.name,
+          fromOwnerId: session.memberUid ? `uid_${session.memberUid}` : session.id,
+          targetOwnerName,
+          targetOwnerId,
+          message: cheerMsg,
+          x,
+          z,
+          rotY,
+          createdAt: now
+        },
+        null,
+        ws
+      );
+      return;
+    }
+
     if (msg.t === 'shell_drop') {
       if (now - (session.lastShellAt || 0) < 280) return;
       session.lastShellAt = now;
@@ -1041,6 +1749,8 @@ export class MulseomRoom extends DurableObject {
         .replace(/[\u0000-\u001F\u007F]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
+
+      if (!rawMsg) return;
 
       let cleanMsg = '';
       if (rawMsg) {
@@ -1211,6 +1921,48 @@ export class MulseomRoom extends DurableObject {
       );
       return;
     }
+
+    if (msg.t === 'shell_like') {
+      const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+      if (!cleanId) return;
+
+      const likerKey = session.visitToken || (session.memberUid ? `uid_${session.memberUid}` : '') || session.id;
+      const viewerKeys = [
+        session.visitToken,
+        session.memberUid ? `uid_${session.memberUid}` : '',
+        session.id
+      ].filter(Boolean);
+
+      const shells = await this._loadRoomShells(now);
+      const target = shells.find(s => s && s.id === cleanId && s.message && !s.hidden);
+      if (!target) return;
+
+      if (!Array.isArray(target.likes)) target.likes = [];
+      const currentlyLiked = viewerKeys.some(k => target.likes.includes(k));
+      const shouldLike = typeof msg.liked === 'boolean' ? msg.liked : !currentlyLiked;
+
+      if (shouldLike) {
+        if (!currentlyLiked && likerKey) {
+          target.likes.push(likerKey);
+          await this._saveRoomShells();
+        }
+      } else if (currentlyLiked) {
+        target.likes = target.likes.filter(k => !viewerKeys.includes(k));
+        await this._saveRoomShells();
+      }
+
+      const likeCount = target.likes.length;
+      this._broadcast({
+        t: 'shell_like',
+        id: cleanId,
+        likes: likeCount,
+        liked: shouldLike,
+        byId: session.id,
+        byName: session.name || '다이버',
+        authorName: target.author || ''
+      });
+      return;
+    }
   }
 
   async _handleDisconnect(ws) {
@@ -1229,7 +1981,7 @@ export class MulseomRoom extends DurableObject {
       } catch (e) {
         // 무시
       }
-      const todayCount = await this._getTodayCount(remaining.length);
+      const todayCount = await this._getTodayCount(remaining.length, session.room || 'island-1');
       const msg = JSON.stringify({
         t: 'peer_leave',
         id: session.id,
@@ -1349,10 +2101,74 @@ export default {
       return Response.json({ ok: true });
     }
 
-    // 간편 소셜 로그인(카카오·구글·네이버) + 로그인 유저 클라우드 프로필 저장
+    // 간편 소셜 로그인(카카오·구글·네이버) + 로그인 유저 클라우드 프로필 저장 + 메인 해변 레이아웃
     if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) {
-      const authRes = await handleAuthRoutes(request, env, { isOriginAllowed, corsHeaders });
+      const broadcastMainBeachLayout = async (layout, updatedAt = Date.now()) => {
+        if (!env || !env.ROOMS) return;
+        await Promise.all(
+          CHANNEL_DEFS.map(async ch => {
+            try {
+              const cid = env.ROOMS.idFromName(ch.id);
+              const cstub = env.ROOMS.get(cid);
+              await cstub.fetch('https://internal/internal/broadcast-main-beach-layout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ layout, updatedAt })
+              });
+            } catch (e) {}
+          })
+        );
+      };
+      const authRes = await handleAuthRoutes(request, env, {
+        isOriginAllowed,
+        corsHeaders,
+        broadcastMainBeachLayout
+      });
       if (authRes) return authRes;
+    }
+
+    // 개발계 전용 관리자 데이터 분석(읽기 전용 운영계 DB 조회) API
+    if (url.pathname === '/admin/analytics' && (request.method === 'GET' || request.method === 'POST')) {
+      return handleAdminAnalyticsRequest(request, env, {
+        isOriginAllowed,
+        corsHeaders,
+        safeTimingEqual
+      });
+    }
+
+    // 개발계 전용 조개편지(쪽지) 관리 및 실시간 다이버 강퇴 API
+    if (url.pathname === '/admin/moderation' && (request.method === 'GET' || request.method === 'POST')) {
+      return handleAdminModerationRequest(request, env, {
+        isOriginAllowed,
+        corsHeaders,
+        safeTimingEqual
+      });
+    }
+
+    // 개발계 첫 화면 관리자 암호 검증 API
+    if (url.pathname === '/admin/verify' && request.method === 'POST') {
+      if (!isOriginAllowed(origin, env)) {
+        return Response.json(
+          { ok: false, error: '허용되지 않은 도메인 요청이에요.' },
+          { status: 403, headers: corsHeaders(origin, env) }
+        );
+      }
+      const adminSecret = String(env.ADMIN_PASSWORD || '').trim();
+      if (!adminSecret) {
+        return Response.json(
+          { ok: false, error: '서버에 운영자 비밀번호가 설정되지 않았어요.' },
+          { status: 503, headers: corsHeaders(origin, env) }
+        );
+      }
+      const authHeader = request.headers.get('Authorization') || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!safeTimingEqual(token, adminSecret)) {
+        return Response.json(
+          { ok: false, error: '관리자 암호가 일치하지 않아요.' },
+          { status: 401, headers: corsHeaders(origin, env) }
+        );
+      }
+      return Response.json({ ok: true }, { headers: corsHeaders(origin, env) });
     }
 
     // 1인 운영자용 조개편지 신고 조회 · 숨김 · 삭제 관리 API
@@ -1386,8 +2202,10 @@ export default {
         body = {};
       }
       const action = String(body.action || 'list');
-      if (action === 'reset_visitors') {
-        await resetDailyVisitorsInDb(env, getKstDateKey(), body.scope || 'today');
+      if (action === 'reset_visitors' || action === 'kick') {
+        if (action === 'reset_visitors') {
+          await resetDailyVisitorsInDb(env, getKstDateKey(), body.scope || 'today');
+        }
         await Promise.all(
           CHANNEL_DEFS.map(async ch => {
             try {
@@ -1396,7 +2214,7 @@ export default {
               await cstub.fetch('https://internal/internal/admin', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'reset_visitors' })
+                body: JSON.stringify(action === 'reset_visitors' ? { action: 'reset_visitors' } : body)
               });
             } catch (e) {
               // 무시
@@ -1413,10 +2231,40 @@ export default {
       const doRes = await stub.fetch('https://internal/internal/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'reset_visitors' ? { action: 'list' } : body)
+        body: JSON.stringify(action === 'reset_visitors' || action === 'kick' ? { action: 'list' } : body)
       });
       const data = await doRes.json();
-      const dbStats = await getAdminDbStats(env, 30, Array.isArray(data.onlineTokens) ? data.onlineTokens : []);
+
+      // 전 채널(1~5) 실시간 접속자 목록·토큰 통합 조회
+      const allOnlineTokens = new Set(Array.isArray(data.onlineTokens) ? data.onlineTokens : []);
+      const allOnlinePeers = Array.isArray(data.onlinePeers)
+        ? data.onlinePeers.map(p => Object.assign({ room: rawRoom }, p))
+        : [];
+      await Promise.all(
+        CHANNEL_DEFS.filter(ch => ch.id !== rawRoom).map(async ch => {
+          try {
+            const cid = env.ROOMS.idFromName(ch.id);
+            const cstub = env.ROOMS.get(cid);
+            const r = await cstub.fetch('https://internal/internal/admin', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'list' })
+            });
+            const cd = await r.json();
+            if (Array.isArray(cd.onlineTokens)) {
+              cd.onlineTokens.forEach(t => allOnlineTokens.add(t));
+            }
+            if (Array.isArray(cd.onlinePeers)) {
+              cd.onlinePeers.forEach(p => allOnlinePeers.push(Object.assign({ room: ch.id }, p)));
+            }
+          } catch (e) {}
+        })
+      );
+      data.onlineTokens = Array.from(allOnlineTokens);
+      data.onlinePeers = allOnlinePeers;
+      data.onlineCount = Math.max(Number(data.onlineCount) || 0, allOnlinePeers.length);
+
+      const dbStats = await getAdminDbStats(env, 30, data.onlineTokens);
       if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
         dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
       }
@@ -1444,9 +2292,12 @@ export default {
         return new Response('Forbidden origin', { status: 403 });
       }
       _channelSnapshotCache.at = 0;
-      const rawRoom = (url.searchParams.get('room') || 'island-1')
+      let rawRoom = (url.searchParams.get('room') || 'island-1')
         .replace(/[^a-zA-Z0-9_-]/g, '')
         .slice(0, 32) || 'island-1';
+      if (rawRoom.startsWith('island-') && !CHANNEL_DEFS.some(c => c.id === rawRoom)) {
+        rawRoom = 'island-1';
+      }
       const id = env.ROOMS.idFromName(rawRoom);
       const stub = env.ROOMS.get(id);
       return stub.fetch(request);

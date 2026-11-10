@@ -1481,17 +1481,12 @@ body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
   bottom: calc(168px + var(--safe-bottom));
 }
 
-.sanctuary-rest-btn {
-  background: rgba(94, 234, 212, 0.24);
-  border-color: rgba(153, 246, 228, 0.62) !important;
-  color: #ffffff !important;
-  font-weight: 700 !important;
-}
-
+.sanctuary-rest-btn,
 .sanctuary-rest-btn.standing {
-  background: rgba(251, 191, 36, 0.26);
-  border-color: rgba(253, 230, 138, 0.72) !important;
-  color: #fffbeb !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+  font-weight: 500 !important;
 }
 
 .hotspring-context-btn.standing {
@@ -1617,6 +1612,17 @@ body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
   border-color: rgba(252, 165, 165, 0.75);
 }
 
+.sanct-tool-mini.cancel {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: rgba(255, 255, 255, 0.94);
+  font-weight: 600;
+}
+
+.sanct-tool-mini.cancel:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 .sanct-tool-mini.done {
   background: rgba(94, 234, 212, 0.28);
   border-color: rgba(153, 246, 228, 0.74);
@@ -1624,36 +1630,88 @@ body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
   font-weight: 700;
 }
 
+.sanctuary-deco-cancel-dock-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  color: rgba(255, 255, 255, 0.94);
+}
+
 .sanct-deco-items {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
-  overflow: visible;
+  max-height: 204px;
+  overflow-y: auto;
+  padding: 2px 2px 3px;
 }
 
-.sanct-deco-chip {
-  height: 33px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(255, 255, 255, 0.20);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.sanct-deco-card {
+  position: relative;
+  padding: 5px 4px 6px;
+  border-radius: 13px;
   gap: 3px;
+  min-width: 0;
 }
 
-.sanct-deco-chip.active {
-  background: rgba(94, 234, 212, 0.28);
-  border-color: rgba(94, 234, 212, 0.68);
+.sanct-deco-card .sanct-item-thumb {
+  width: 100%;
+  max-width: 54px;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+}
+
+.sanct-deco-card .sanct-item-label {
+  font-size: 10.5px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.sanct-deco-card.selected,
+.sanct-deco-card.active {
+  background: rgba(94, 234, 212, 0.26);
+  border-color: rgba(94, 234, 212, 0.78);
   color: #ffffff;
   font-weight: 700;
+}
+
+.sanct-deco-card.rare-sanct-card {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: linear-gradient(160deg, rgba(251, 191, 36, 0.12), rgba(244, 114, 182, 0.12));
+}
+
+.sanct-deco-card.rare-sanct-card.selected {
+  border-color: rgba(253, 224, 71, 0.92);
+  background: linear-gradient(160deg, rgba(251, 191, 36, 0.28), rgba(94, 234, 212, 0.28));
+}
+
+.sanct-rare-cost {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  border-radius: 999px;
+  padding: 1px 5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.sanct-rare-badge {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  border-radius: 999px;
+  padding: 1px 4px;
+  line-height: 1.15;
 }
 
 /* 아지트 모래톱에 놓인 소품 클릭 시 소품 머리 위에 가볍게 떠오르는 2버튼 조작 바 */
@@ -1720,11 +1778,11 @@ body.in-sanctuary-space #hotspring-action-btn {
   bottom: calc(120px + var(--safe-bottom));
 }
 
-body.in-sanctuary-space.sanctuary-decorating #hotspring-action-btn {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: none !important;
+body.in-sanctuary-space.sanctuary-decorating #hotspring-action-btn,
+body.in-sanctuary-space.sanctuary-decorating #dive-toggle-btn,
+body.in-sanctuary-space.sanctuary-decorating #bottom-dock .dock-divider,
+body.in-sanctuary-space.sanctuary-decorating #depth-controls {
+  display: none !important;
 }
 
 body.in-sanctuary-space.sanctuary-decorating #control-hint,
@@ -2473,8 +2531,22 @@ body.chill-mode .creature-observe-panel {
   text-overflow: ellipsis;
 }
 
-.obs-behavior-tag {
-  display: none;
+.obs-behavior-tag:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(253, 224, 71, 0.42);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.obs-behavior-tag.hidden {
+  display: none !important;
 }
 
 .obs-head-right {
@@ -2639,7 +2711,8 @@ body.chill-mode .creature-observe-panel {
 #spots-modal,
 #shell-write-modal,
 #shell-read-modal,
-#shell-pickup-confirm-modal {
+#shell-pickup-confirm-modal,
+#my-fish-modal {
   position: fixed;
   inset: 0;
   background: var(--modal-backdrop);
@@ -2651,6 +2724,11 @@ body.chill-mode .creature-observe-panel {
   justify-content: center;
   padding: 14px;
   transition: opacity 0.22s ease;
+  pointer-events: auto;
+}
+
+#my-fish-modal {
+  z-index: 48;
 }
 
 #wardrobe-unlock-modal {
@@ -2755,6 +2833,25 @@ body.chill-mode .creature-observe-panel {
   padding: 12px 16px;
   font-size: 14.5px;
   font-weight: 600;
+}
+
+.wardrobe-footer-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wardrobe-footer-btns .wardrobe-cancel-btn,
+.wardrobe-footer-btns .wardrobe-save-btn {
+  padding: 12px 10px;
+  font-size: 13.8px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+.wardrobe-footer-btns .wardrobe-save-btn {
+  background: rgba(94, 234, 212, 0.24);
+  border-color: rgba(153, 246, 228, 0.65);
 }
 
 /* =========================================================================
@@ -3175,8 +3272,8 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
 
 .unlock-gem-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .unlock-gem-chip {
@@ -3302,7 +3399,7 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
 
 .map-quick-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
@@ -3516,9 +3613,9 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
 }
 
 .book-filter-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   padding: 8px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   overflow-x: visible;
@@ -3527,7 +3624,8 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
 }
 
 .book-tab {
-  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3535,7 +3633,7 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
-  padding: 5px 10px;
+  padding: 6px 8px;
   font-size: 11.8px;
   font-weight: 500;
   line-height: 1.2;
@@ -4614,7 +4712,7 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
   }
 
   .map-quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 7px;
   }
 
@@ -4813,6 +4911,14 @@ textarea,
   word-break: keep-all;
 }
 
+.shell-read-author {
+  margin: 4px 4px 0 0;
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8c6d53;
+}
+
 .shell-wave-rule-note {
   font-size: 11.5px;
   line-height: 1.48;
@@ -4852,6 +4958,27 @@ textarea,
 .shell-btn-secondary:active {
   transform: scale(0.97);
   background: rgba(222, 205, 182, 0.85);
+}
+
+.shell-btn-danger {
+  background: rgba(244, 63, 94, 0.10);
+  border: 1px solid rgba(244, 63, 94, 0.42);
+  color: #be123c;
+  border-radius: 15px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  font-weight: 800;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.shell-btn-danger:active {
+  transform: scale(0.97);
+  background: rgba(244, 63, 94, 0.22);
+}
+
+.shell-btn-secondary.hidden,
+.shell-btn-danger.hidden {
+  display: none !important;
 }
 
 .shell-report-footer-btn {
@@ -4989,6 +5116,51 @@ textarea,
   background: rgba(125, 211, 252, 0.20);
   border-color: rgba(186, 230, 253, 0.60);
   color: #e0f2fe;
+}
+
+.diver-card-safety-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.diver-safety-btn {
+  flex: 1;
+  height: 30px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.diver-safety-btn:active {
+  transform: scale(0.96);
+}
+
+.diver-safety-btn.mute.is-muted {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: rgba(253, 224, 71, 0.64);
+  color: #fef08a;
+}
+
+.diver-safety-btn.report {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(251, 113, 133, 0.42);
+  color: #fecdd3;
+}
+
+.diver-safety-btn.report:hover,
+.diver-safety-btn.report:active {
+  background: rgba(244, 63, 94, 0.28);
+  border-color: rgba(251, 113, 133, 0.68);
+  color: #ffe4e6;
 }
 
 /* 전용 ‘내 친구 · 접속 다이버’ 모달 및 목록 스타일 */
@@ -5937,17 +6109,22 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
-    overflow: visible;
+    max-height: 172px;
+    overflow-y: auto;
+    padding: 2px;
   }
 
-  .sanct-deco-chip {
-    width: 100%;
-    min-width: 0;
-    height: 32px;
-    padding: 0 3px;
-    border-radius: 11px;
-    font-size: 11px;
-    letter-spacing: -0.04em;
+  .sanct-deco-card {
+    padding: 4px 3px 5px;
+    border-radius: 12px;
+  }
+
+  .sanct-deco-card .sanct-item-thumb {
+    max-width: 46px;
+  }
+
+  .sanct-deco-card .sanct-item-label {
+    font-size: 10px;
   }
 
   .creature-observe-panel {
@@ -6020,17 +6197,18 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   }
 
   .book-filter-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
     padding: 6px 8px;
     overflow-x: visible;
   }
 
   .book-tab {
-    flex: 1 1 auto;
-    padding: 4.5px 6.5px;
-    font-size: 10.9px;
+    width: 100%;
+    min-width: 0;
+    padding: 5.5px 6px;
+    font-size: 11px;
     letter-spacing: -0.025em;
   }
 
@@ -6152,12 +6330,16 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   }
 
   .book-filter-tabs {
-    gap: 3.5px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
     padding: 5px 6px;
   }
 
   .book-tab {
-    padding: 4px 5px;
+    width: 100%;
+    min-width: 0;
+    padding: 5px 4px;
     font-size: 10.2px;
     letter-spacing: -0.035em;
   }
@@ -6519,6 +6701,7 @@ a.info-ext-link {
   transform: translateX(-50%);
   z-index: 25;
   width: min(92vw, 344px);
+  max-width: min(320px, calc(100vw - 28px));
   padding: 10px;
   border-radius: 20px;
   background: rgba(10, 18, 28, 0.82);
@@ -6562,6 +6745,89 @@ a.info-ext-link {
   transform: scale(0.96);
   background: rgba(94, 234, 212, 0.26);
   border-color: rgba(153, 246, 228, 0.65);
+}
+
+.proximity-chat-box {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proximity-chat-status {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(224, 242, 254, 0.86);
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.proximity-chat-status.is-active {
+  color: #99f6e4;
+}
+
+.proximity-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.proximity-chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 500;
+  outline: none;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.proximity-chat-input::placeholder {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.proximity-chat-input:focus {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(94, 234, 212, 0.72);
+}
+
+.proximity-chat-input:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.proximity-chat-send-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.88), rgba(14, 165, 233, 0.88));
+  border: 1px solid rgba(153, 246, 228, 0.72);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 0.12s ease, opacity 0.14s ease, filter 0.14s ease;
+}
+
+.proximity-chat-send-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.proximity-chat-send-btn:disabled {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.45);
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 body.wardrobe-open #quick-talk-popover,
@@ -6711,9 +6977,17 @@ body.in-sanctuary-space.sanctuary-decorating #quick-talk-popover {
     bottom: calc(66px + var(--safe-bottom));
   }
 
-  /* 모바일 물고기 교감 카드도 불필요한 설명 줄을 숨겨 간결하게 */
+  /* 모바일 물고기 교감 카드도 불필요한 설명 줄을 숨기되, 타인의 커스텀 물고기 자기소개(.custom-fish-intro)는 선명하게 표시 */
   #obs-fish-desc {
     display: none;
+  }
+
+  #obs-fish-desc.custom-fish-intro {
+    display: block !important;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.38;
+    color: rgba(255, 255, 255, 0.94);
   }
 }
 
@@ -7446,3 +7720,1791 @@ body.in-sanctuary-space.sanctuary-decorating #quick-talk-popover {
 .shell-read-head-flex {
   padding-right: 64px;
 }
+
+
+/* =========================================================================
+   조개편지 왼쪽 하단 인스타그램 스타일 하트 좋아요 버튼 (베이지 편지지 톤 맞춤)
+   ========================================================================= */
+
+.shell-empathy-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2px 4px 0;
+}
+
+.shell-like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: transparent;
+  border: none;
+  color: #5a4332;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease;
+}
+
+.shell-like-btn:active {
+  transform: scale(0.9);
+}
+
+.shell-heart-svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #6b513d;
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.15s ease, stroke 0.15s ease;
+}
+
+.shell-like-btn:hover .shell-heart-svg {
+  stroke: #4a3525;
+}
+
+.shell-like-btn.liked .shell-heart-svg {
+  fill: #ff3040;
+  stroke: #ff3040;
+  transform: scale(1.06);
+}
+
+.shell-like-count {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #4a3728;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+/* 커스텀 물고기 좋아요 하트 + 숫자 배지 (.fish-like-heart-chip) */
+#obs-affinity-text.clickable-fish-heart {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#obs-affinity-text.clickable-fish-heart:active .fish-like-heart-svg {
+  transform: scale(0.86);
+}
+
+.fish-like-heart-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.fish-like-heart-svg {
+  width: 15px;
+  height: 15px;
+  fill: rgba(255, 77, 109, 0.28);
+  stroke: #ff4d6d;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.15s ease, stroke 0.15s ease;
+}
+
+.fish-like-heart-chip.liked .fish-like-heart-svg {
+  fill: #ff3b5c;
+  stroke: #ff3b5c;
+}
+
+.fish-like-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.fish-like-honor {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-right: 3px;
+  line-height: 1;
+}
+
+/* =========================================================================
+   왼쪽 상단 '고운 모래섬 해변' 아래 1줄 미니 미션 알약 (#sea-stroll-pill) + 시안(Cyan) 반짝임 테두리
+   + 미션 활성 시 보석 획득 창(#hud-treasure-stack)을 그 아래로 배치하고, 미션 클리어 시 다시 위로 복귀
+   ========================================================================= */
+
+.sea-stroll-pill {
+  position: fixed;
+  top: calc(86px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  z-index: 20;
+  cursor: pointer;
+  padding: 0 11px;
+  height: 27px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(12, 26, 44, 0.80);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 2px solid #00f5d4 !important;
+  box-shadow:
+    0 0 10px rgba(0, 245, 212, 0.88),
+    0 0 22px rgba(34, 211, 238, 0.52),
+    inset 0 0 8px rgba(103, 232, 249, 0.34);
+  animation: seaStrollCyanSparkle 1.15s ease-in-out infinite;
+  transition: transform 0.14s ease, background 0.2s ease, opacity 0.25s ease;
+  white-space: nowrap;
+}
+
+@keyframes seaStrollCyanSparkle {
+  0%, 100% {
+    border-color: #00e5ff !important;
+    box-shadow:
+      0 0 8px rgba(0, 229, 255, 0.76),
+      0 0 18px rgba(0, 245, 212, 0.40),
+      inset 0 0 6px rgba(34, 211, 238, 0.26);
+    filter: brightness(1);
+  }
+  50% {
+    border-color: #a5f3fc !important;
+    box-shadow:
+      0 0 16px rgba(0, 245, 212, 1),
+      0 0 30px rgba(103, 232, 249, 0.86),
+      inset 0 0 12px rgba(165, 243, 252, 0.52);
+    filter: brightness(1.14);
+  }
+}
+
+.sea-stroll-pill:active {
+  transform: scale(0.95);
+}
+
+.sea-stroll-pill.hidden,
+body.wardrobe-open .sea-stroll-pill,
+body.chill-mode .sea-stroll-pill,
+body.in-secret-spot .sea-stroll-pill,
+body.in-sanctuary-space .sea-stroll-pill {
+  display: none !important;
+}
+
+.sea-stroll-step {
+  color: #67e8f9;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+/* 미션창이 표시 중일 때는 보석 획득 팝업(.hud-treasure-stack)을 미션창 바로 아래에 배치,
+   미션을 모두 클리어해 .sea-stroll-pill이 .hidden이 되면 원래 자리(고운 모래섬 해변 바로 아래)로 자동 복귀 */
+body:not(.wardrobe-open):not(.chill-mode):not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space):has(#sea-stroll-pill:not(.hidden)) .hud-treasure-stack {
+  top: calc(119px + var(--safe-top));
+}
+
+@media (max-width: 768px) {
+  .sea-stroll-pill {
+    top: calc(78px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    height: 25px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  body:not(.wardrobe-open):not(.chill-mode):not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space):has(#sea-stroll-pill:not(.hidden)) .hud-treasure-stack {
+    top: calc(109px + var(--safe-top));
+  }
+}
+
+/* =========================================================================
+   개발계(DEV) 첫 화면 관리자 암호 입력 게이트 (#mulseom-dev-gate)
+   ========================================================================= */
+
+.mulseom-dev-gate {
+  margin-top: 8px;
+  padding: 18px 20px;
+  width: min(320px, 88vw);
+  border-radius: 20px;
+  background: rgba(15, 38, 58, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid rgba(186, 230, 253, 0.45);
+  box-shadow: 0 14px 34px rgba(5, 18, 32, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.mulseom-dev-gate.hidden {
+  display: none !important;
+}
+
+.dev-gate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.24);
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  color: #fed7aa;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.dev-gate-desc {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(240, 249, 255, 0.92);
+  line-height: 1.4;
+}
+
+.dev-gate-row {
+  display: flex;
+  width: 100%;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.dev-gate-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(186, 230, 253, 0.42);
+  background: rgba(8, 22, 36, 0.65);
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+}
+
+.dev-gate-input:focus {
+  border-color: #7dd3fc;
+  box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.25);
+}
+
+.dev-gate-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dev-gate-btn:active {
+  transform: scale(0.96);
+}
+
+.dev-gate-err {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fca5a5;
+}
+
+/* 해변 비밀 바다 이정표 3D 플로팅 안내 뱃지 */
+.beach-map-signpost-pill {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(254, 240, 138, 0.85);
+  background: linear-gradient(135deg, rgba(14, 48, 74, 0.82), rgba(22, 78, 99, 0.86));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fef9c3;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow:
+    0 4px 14px rgba(8, 28, 46, 0.36),
+    0 0 12px rgba(125, 211, 252, 0.38);
+  transition: opacity 0.2s ease;
+  will-change: transform;
+}
+
+.beach-map-signpost-pill:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.beach-map-signpost-pill.hidden {
+  display: none !important;
+}
+
+/* =========================================================================
+   [v187] 내 해변 아지트 '나만의 물고기' 4단계 육성 · 진주 조개 요람 · 일러스트 커스터마이징
+   ========================================================================= */
+.sanctuary-fish-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.86);
+  box-shadow: none;
+}
+
+.sanctuary-fish-dock-btn:hover {
+  background: transparent;
+}
+
+.sanct-fish-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 진주 조개 요람 3D 플로팅 안내 뱃지 */
+.sanct-cradle-floating-pill {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(251, 207, 232, 0.88);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(15, 118, 110, 0.86));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fdf2f8;
+  font-size: 12.2px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(8, 28, 46, 0.38), 0 0 12px rgba(244, 114, 182, 0.35);
+  will-change: transform;
+}
+
+.sanct-cradle-floating-pill.hidden {
+  display: none !important;
+}
+
+/* 아지트 물고기 머리 위 3D 소원 말풍선 레이어 */
+.sanct-fish-bubbles-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sanct-fish-wish-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(153, 246, 228, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 2px 8px rgba(2, 6, 23, 0.28);
+  will-change: transform;
+}
+
+.sanct-fish-wish-pill .fish-pill-name {
+  font-size: 10.5px;
+  color: #f0fdfa;
+}
+
+.sanct-fish-wish-pill .fish-pill-wish {
+  font-size: 10.5px;
+  color: #fde047;
+}
+
+.sanct-fish-wish-pill.hidden {
+  display: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   [나만의 물고기 3D 라이브 교감 HUD & 3D 턴테이블 꾸미기 드로어]
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* [1] 상단 미니 슬롯 바 (1~5번 물고기 전환 & 새 알 맞이 & 빛방울 먹이) */
+.sanct-fish-slots-hud {
+  position: fixed;
+  top: calc(58px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(15, 29, 44, 0.78);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 24px rgba(2, 12, 27, 0.35);
+  max-width: min(96vw, 620px);
+  pointer-events: auto;
+}
+
+.sanct-fish-slots-hud.hidden {
+  display: none !important;
+}
+
+.sanct-fish-mini-slots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sanct-fish-mini-slots::-webkit-scrollbar {
+  display: none;
+}
+
+.my-fish-slot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(241, 245, 249, 0.88);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.my-fish-slot-btn.active {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.34), rgba(56, 189, 248, 0.32));
+  border-color: rgba(153, 246, 228, 0.90);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(20, 184, 166, 0.32);
+}
+
+.my-fish-slot-btn.locked-slot {
+  opacity: 0.50;
+  border-style: dashed;
+}
+
+.my-fish-slot-btn .slot-emoji {
+  font-size: 13px;
+}
+
+.my-fish-slot-btn .slot-name {
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.my-fish-slot-btn .slot-stage {
+  font-size: 9.8px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.52);
+  color: #99f6e4;
+}
+
+.sanct-fish-food-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(253, 224, 71, 0.65);
+  color: #fef08a;
+  font-size: 10.8px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sanct-fish-hud-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* [2] 하단 슬림 3D 라이브 교감 캡슐 (#creature-observe-panel 스타일 그대로 계승) */
+.sanct-fish-observe-panel {
+  width: min(94vw, 456px);
+  z-index: 26;
+}
+
+.sanct-fish-observe-panel.hidden,
+.sanct-fish-subview.hidden,
+.sanct-egg-warm-row.hidden,
+.sanct-live-care-row.hidden,
+.sanct-evolve-inline-bar.hidden,
+.sanct-adult-inline-bar.hidden,
+.sanct-guest-inline-box.hidden {
+  display: none !important;
+}
+
+.sanct-fish-subview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sanct-stage-pill {
+  background: rgba(45, 212, 191, 0.28) !important;
+  color: #99f6e4 !important;
+  border: 1px solid rgba(153, 246, 228, 0.55);
+}
+
+.sanct-3d-rotate-chip {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.sanct-egg-preview-desc {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(241, 245, 249, 0.88);
+  line-height: 1.32;
+}
+
+.sanct-species-pill-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sanct-species-pill-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(241, 245, 249, 0.90);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sanct-species-pill-btn .sp-label {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.sanct-species-pill-btn.active,
+.sanct-species-pill-btn.selected {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.36), rgba(56, 189, 248, 0.36));
+  border-color: #99f6e4;
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(20, 184, 166, 0.30);
+}
+
+.obs-action-row.sanct-egg-confirm-row:not(.hidden),
+.obs-action-row.sanct-egg-warm-row:not(.hidden) {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: 1fr !important;
+  width: 100%;
+}
+
+.sanct-hatch-name-input.hidden,
+.sanct-hatch-random-btn.hidden {
+  display: none !important;
+}
+
+.sanct-hatch-name-input {
+  flex: 1 1 auto;
+  min-width: 84px;
+  height: 38px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  font-size: 12.5px !important;
+}
+
+.sanct-hatch-random-btn {
+  height: 38px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  font-size: 11.5px !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+}
+
+.sanct-egg-warm-row.is-hatch-naming .sanct-warm-egg-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 0 14px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+}
+
+.obs-action-row.sanct-live-care-row:not(.hidden) {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 5px;
+}
+
+.obs-action-row.hidden,
+.sanct-evolve-inline-bar.hidden,
+.sanct-adult-inline-bar.hidden,
+.sanct-outing-away-box.hidden,
+.sanct-fish-quick-slot-bar.hidden,
+.sanct-fish-subview.hidden,
+.sanct-swim-slim-banner.hidden {
+  display: none !important;
+}
+
+.sanct-outing-away-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 4px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(45, 212, 191, 0.20));
+  border: 1px solid rgba(125, 211, 252, 0.65);
+  text-align: center;
+}
+
+.sanct-outing-away-text {
+  margin: 0;
+  font-size: 12.2px;
+  font-weight: 800;
+  color: #e0f2fe;
+}
+
+.sanct-recall-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 8px 14px !important;
+  font-size: 12.2px !important;
+  font-weight: 800 !important;
+  background: linear-gradient(135deg, #0ea5e9, #14b8a6) !important;
+  border: 1px solid #a5f3fc !important;
+  color: #ffffff !important;
+}
+
+.sanct-confirm-egg-btn,
+.sanct-warm-egg-btn {
+  width: 100% !important;
+  flex: 1 1 100%;
+  height: auto !important;
+  min-height: 38px !important;
+  padding: 9px 16px !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.48), rgba(2, 132, 199, 0.48)) !important;
+  border: 1px solid rgba(153, 246, 228, 0.88) !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+}
+
+.sanct-wish-tag {
+  background: rgba(250, 204, 21, 0.16) !important;
+  border: 1px solid rgba(153, 246, 228, 0.55) !important;
+  color: #fef08a !important;
+  font-size: 11px !important;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  white-space: nowrap;
+}
+
+.sanct-wish-speech-bar {
+  display: none !important;
+}
+
+.sanct-live-care-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sanct-live-care-row.is-adult-three-cols {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.sanct-live-care-row .obs-action-btn small:empty {
+  display: none !important;
+}
+
+.sanct-live-care-row .obs-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 4px !important;
+  font-size: 0.77rem !important;
+  letter-spacing: -0.02em;
+  white-space: nowrap !important;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.sanct-live-care-row .obs-action-btn small {
+  font-size: 0.69rem !important;
+  color: #fef08a;
+  font-weight: 800;
+  margin-left: 2px;
+  white-space: nowrap;
+}
+
+.sanct-live-care-row .obs-action-btn.wish-match,
+.sanct-live-care-row .obs-action-btn.wish-bonus,
+.sanct-live-care-row .obs-action-btn.is-wish-target {
+  border: 1.5px solid #fde047 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.26), rgba(45, 212, 191, 0.28)) !important;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.42), inset 0 0 8px rgba(153, 246, 228, 0.28) !important;
+}
+
+.sanct-live-care-row .obs-action-btn.find-food-guide {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.30), rgba(14, 165, 233, 0.24)) !important;
+  border: 1px dashed rgba(125, 211, 252, 0.85) !important;
+  color: #e0f2fe !important;
+}
+
+.sanct-fish-observe-panel.is-swimming-slim {
+  padding: 6px 14px !important;
+  background: rgba(15, 23, 42, 0.56) !important;
+  border-color: rgba(153, 246, 228, 0.55) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+.sanct-swim-slim-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 26px;
+  color: #f0fdfa;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.sanct-open-custom-btn {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(236, 72, 153, 0.34)) !important;
+  border: 1px solid rgba(244, 114, 182, 0.72) !important;
+  color: #ffffff !important;
+  flex: 0.88 !important;
+}
+
+/* 진화 인라인 배너 */
+.sanct-evolve-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(16, 185, 129, 0.28));
+  border: 1px solid rgba(253, 224, 71, 0.85);
+}
+
+.sanct-evolve-inline-bar span {
+  font-size: 11.2px;
+  font-weight: 800;
+  color: #fef08a;
+}
+
+.sanct-evolve-inline-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #10b981);
+  border: 1px solid #fef08a;
+  color: #ffffff;
+  font-size: 11.2px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* 성체 전용 인라인 이름/외출/독립 바 */
+.sanct-adult-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sanct-adult-name-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sanct-adult-name-input {
+  flex: 1;
+  min-width: 0;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 11px;
+}
+
+.sanct-adult-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sanct-adult-btn-group.full-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sanct-adult-mini-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.sanct-adult-mini-btn.save {
+  background: rgba(45, 212, 191, 0.28);
+  border-color: rgba(153, 246, 228, 0.68);
+}
+
+.sanct-adult-mini-btn.outing {
+  background: rgba(14, 165, 233, 0.26);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+.sanct-adult-mini-btn.outing.active {
+  background: rgba(250, 204, 21, 0.30);
+  border-color: #fef08a;
+  color: #fef9c3;
+}
+
+/* 비회원 인라인 로그인 승계 박스 */
+.sanct-guest-inline-box {
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(253, 224, 71, 0.68);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sanct-guest-inline-text {
+  margin: 0;
+  font-size: 10.8px;
+  color: #f8fafc;
+  line-height: 1.35;
+}
+
+.sanct-guest-inline-text strong {
+  color: #fef08a;
+}
+
+.sanct-guest-inline-btns {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 5px;
+}
+
+.my-fish-social-btn {
+  height: 28px;
+  border-radius: 8px;
+  font-size: 10.8px;
+  font-weight: 800;
+  cursor: pointer;
+  border: none;
+}
+
+.my-fish-social-btn.kakao {
+  background: #fee500;
+  color: #191919;
+}
+
+.my-fish-social-btn.naver {
+  background: #03c75a;
+  color: #ffffff;
+}
+
+.my-fish-social-btn.google {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+/* [3] 3D 물고기 라이브 꾸미기 드로어 (#wardrobe-panel 스타일) */
+/* 물고기 꾸미기가 열려 있을 때는 캐릭터 꾸미기(body.wardrobe-open)처럼 주변 HUD를 모두 숨겨 3D 물고기와 꾸미기 창에만 집중! */
+body.fish-custom-open #top-left-hud,
+body.fish-custom-open #exit-space-btn,
+body.fish-custom-open #right-rail,
+body.fish-custom-open #left-quick-rail,
+body.fish-custom-open #action-pad,
+body.fish-custom-open #bottom-dock,
+body.fish-custom-open #chat-popover,
+body.fish-custom-open #social-dock,
+body.fish-custom-open #sanctuary-cradle-floating-pill,
+body.fish-custom-open #sanctuary-fish-bubbles-layer,
+body.fish-custom-open #sanctuary-fish-observe-panel,
+body.fish-custom-open #hotspring-action-btn,
+body.fish-custom-open #sea-stroll-pill,
+body.fish-custom-open #control-hint,
+body.fish-custom-open #sanctuary-decor-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.sanct-fish-custom-drawer {
+  position: fixed;
+  right: max(18px, var(--safe-right));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(372px, 92vw);
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.sanct-fish-custom-drawer.hidden {
+  display: none !important;
+}
+
+.sanct-custom-drawer-card {
+  pointer-events: auto;
+  background: rgba(15, 29, 44, 0.84);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 24px;
+  padding: 13px 14px;
+  color: #ffffff;
+  box-shadow: 0 20px 48px rgba(2, 12, 27, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(74dvh, 570px);
+}
+
+.sanct-custom-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sanct-custom-head-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sanct-custom-head-titles strong {
+  font-size: 14.5px;
+  color: #ffffff;
+}
+
+.sanct-custom-stage-sub {
+  font-size: 10.8px;
+  color: #99f6e4;
+}
+
+/* 캐릭터 꾸미기 상단 별명 입력칸과 동일한 물고기 이름 변경 바 */
+.sanct-custom-name-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(153, 246, 228, 0.35);
+}
+
+.sanct-name-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: #99f6e4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sanct-custom-name-input {
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.sanct-custom-name-input:focus {
+  border-color: #5eead4;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sanct-custom-name-btn {
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.38), rgba(14, 165, 233, 0.38));
+  border: 1px solid rgba(153, 246, 228, 0.78);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sanct-custom-name-btn:active {
+  transform: scale(0.97);
+}
+
+.my-fish-custom-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.my-fish-custom-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+}
+
+.my-fish-custom-tab {
+  flex: 1;
+  height: 31px;
+  padding: 0 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(226, 232, 240, 0.88);
+  font-size: 11.2px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.my-fish-custom-tab.hidden {
+  display: none !important;
+}
+
+.my-fish-custom-tab.active {
+  background: rgba(45, 212, 191, 0.28);
+  border-color: rgba(153, 246, 228, 0.85);
+  color: #ffffff;
+}
+
+.my-fish-custom-tab .tab-new-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.my-fish-custom-quest-hint {
+  font-size: 10.2px;
+  font-weight: 700;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(253, 224, 71, 0.42);
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.my-fish-custom-quest-hint.hidden {
+  display: none !important;
+}
+
+.sanct-custom-options-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-right: 2px;
+  max-height: 315px;
+}
+
+.my-fish-subcat-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.my-fish-subcat-title {
+  font-size: 11.3px;
+  font-weight: 700;
+  color: #bae6fd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.my-fish-subcat-title small {
+  font-size: 10.2px;
+  color: #fef08a;
+  font-weight: 700;
+}
+
+/* 캐릭터 꾸미기(#wardrobe-panel)와 100% 동일한 스타일의 색상 스와치(.color-swatch) & 4열 정사각형 카드(.wardrobe-item-card) */
+.sanct-fish-quick-slot-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  scrollbar-width: none;
+}
+
+.sanct-fish-quick-slot-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.sanct-quick-slot-pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(241, 245, 249, 0.90);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+
+.sanct-quick-slot-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.45);
+}
+
+.sanct-quick-slot-pill:active {
+  transform: scale(0.96);
+}
+
+.sanct-quick-slot-pill.active {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.36), rgba(14, 165, 233, 0.34));
+  border-color: #5eead4;
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(20, 184, 166, 0.28);
+}
+
+.sanct-quick-slot-pill.new-egg {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(253, 224, 71, 0.55);
+  color: #fef08a;
+}
+
+.sanct-quick-slot-pill.new-egg.active {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.38), rgba(16, 185, 129, 0.34));
+  border-color: #fde047;
+  color: #ffffff;
+}
+
+.sanct-quick-slot-pill.locked {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  color: rgba(203, 213, 225, 0.65);
+}
+
+#sanctuary-fish-custom-drawer .color-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 0;
+  justify-items: center;
+}
+
+#sanctuary-fish-custom-drawer .color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.68);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+#sanctuary-fish-custom-drawer .color-swatch.selected {
+  transform: scale(1.14);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2.5px rgba(94, 234, 212, 0.65);
+}
+
+#sanctuary-fish-custom-drawer .color-swatch.selected::after {
+  content: '✓';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+#sanctuary-fish-custom-drawer .option-chips.wardrobe-item-grid.fish-wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#sanctuary-fish-custom-drawer .chip-btn.wardrobe-item-card {
+  padding: 6px 4px 6px;
+  border-radius: 13px;
+}
+
+#sanctuary-fish-custom-drawer .chip-btn.wardrobe-item-card.previewing {
+  background: rgba(250, 204, 21, 0.22);
+  border-color: #fde047;
+  color: #fef08a;
+  font-weight: 700;
+}
+
+#sanctuary-fish-custom-drawer .w-item-thumb.fish-svg-thumb {
+  width: 44px;
+  height: 44px;
+  max-width: 44px;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.20), rgba(15, 23, 42, 0.52));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#sanctuary-fish-custom-drawer .w-item-thumb.fish-svg-thumb svg {
+  width: 38px;
+  height: 38px;
+  display: block;
+}
+
+.sanct-custom-drawer-foot {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sanct-custom-foot-btn {
+  height: 35px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sanct-custom-foot-btn.back {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #e2e8f0;
+}
+
+.sanct-custom-foot-btn.save {
+  background: linear-gradient(135deg, #14b8a6, #0284c7);
+  border: 1px solid rgba(153, 246, 228, 0.85);
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .sanct-fish-custom-drawer {
+    right: 0;
+    left: 0;
+    top: auto;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+  }
+  .sanct-custom-drawer-card {
+    max-height: 44vh;
+    border-radius: 24px 24px 0 0;
+    border-bottom: none;
+    padding: 10px 13px calc(9px + var(--safe-bottom));
+    gap: 6px;
+  }
+  .sanct-custom-options-scroll {
+    max-height: 19.5vh;
+  }
+}
+
+/* [4] 큰 바다로 보내기(영구 작별) 전용 확인 모달 */
+.sanct-release-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(2, 12, 27, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.sanct-release-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.sanct-release-modal-card {
+  width: min(390px, 92vw);
+  border-radius: 24px;
+  background: linear-gradient(165deg, rgba(15, 29, 48, 0.96), rgba(12, 21, 38, 0.98));
+  border: 1px solid rgba(153, 246, 228, 0.38);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
+  padding: 20px 18px 18px;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  text-align: center;
+}
+
+.sanct-release-modal-badge {
+  align-self: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sanct-release-modal-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.35;
+}
+
+.sanct-release-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  text-align: left;
+}
+
+.sanct-release-modal-body p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.48;
+  color: #e2e8f0;
+}
+
+.sanct-release-modal-body .sanct-release-modal-warn {
+  color: #fda4af;
+  font-weight: 700;
+}
+
+.sanct-release-modal-body .sanct-release-modal-sub {
+  font-size: 11.2px;
+  color: #99f6e4;
+}
+
+.sanct-release-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.sanct-release-btn {
+  width: 100%;
+  height: 39px;
+  border-radius: 12px;
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.sanct-release-btn:active {
+  transform: scale(0.98);
+}
+
+.sanct-release-btn.keep {
+  background: linear-gradient(135deg, #14b8a6, #0284c7);
+  border: 1px solid rgba(153, 246, 228, 0.85);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.30);
+}
+
+.sanct-release-btn.farewell {
+  background: rgba(244, 63, 94, 0.18);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  color: #fecdd3;
+}
+
+.sanct-custom-stage-sub,
+.sanct-fish-wish-pill:empty {
+  display: none !important;
+}
+
+body.fish-custom-open #mulseom-env-badge,
+body.fish-observe-open #mulseom-env-badge,
+body.fish-custom-open #sanctuary-cradle-floating-pill,
+body.fish-observe-open #sanctuary-cradle-floating-pill,
+body.fish-custom-open #sanctuary-fish-bubbles-layer,
+body.fish-observe-open #sanctuary-fish-bubbles-layer {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  display: none !important;
+}
+
+/* 이웃 해변 파도타기 · 방명록 · 응원 조개 시스템 */
+.space-neighbor-btn,
+.space-return-mine-btn,
+.space-guestbook-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.space-neighbor-btn {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(20, 184, 166, 0.92));
+  border: 1px solid rgba(186, 230, 253, 0.78);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28);
+}
+
+.space-return-mine-btn {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(153, 246, 228, 0.68);
+  color: #99f6e4;
+}
+
+.space-guestbook-btn {
+  background: rgba(30, 41, 59, 0.82);
+  border: 1px solid rgba(253, 224, 71, 0.62);
+  color: #fef08a;
+}
+
+.space-guestbook-btn.has-unread {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(236, 72, 153, 0.88));
+  border-color: rgba(254, 240, 138, 0.92);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+
+.space-neighbor-btn:hover,
+.space-return-mine-btn:hover,
+.space-guestbook-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.neighbor-cheer-dock-btn {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.diver-action-btn.visit {
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.92), rgba(14, 165, 233, 0.92));
+  border: 1px solid rgba(153, 246, 228, 0.82);
+  color: #ffffff;
+}
+
+.friend-visit-btn {
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.88), rgba(14, 165, 233, 0.88)) !important;
+  border: 1px solid rgba(153, 246, 228, 0.72) !important;
+  color: #ffffff !important;
+}
+
+#neighbor-cheer-modal,
+#sanctuary-guestbook-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 18, 34, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#neighbor-cheer-modal.hidden,
+#sanctuary-guestbook-modal.hidden {
+  display: none !important;
+}
+
+.neighbor-cheer-card,
+.sanctuary-guestbook-card {
+  width: min(420px, calc(100vw - 28px));
+  max-height: min(82vh, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.neighbor-cheer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.neighbor-cheer-opt-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.neighbor-cheer-opt-btn:hover {
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.32), rgba(14, 165, 233, 0.32));
+  border-color: rgba(153, 246, 228, 0.82);
+  transform: translateY(-1px);
+}
+
+.sanctuary-guestbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 330px;
+  padding-right: 2px;
+}
+
+.guestbook-item-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.guestbook-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.guestbook-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guestbook-item-author {
+  font-size: 13px;
+  font-weight: 800;
+  color: #99f6e4;
+}
+
+.guestbook-item-time {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.guestbook-item-msg {
+  font-size: 12.6px;
+  color: #f1f5f9;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.guestbook-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.guestbook-visit-btn {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.9), rgba(14, 165, 233, 0.9));
+  border: 1px solid rgba(153, 246, 228, 0.78);
+  color: #ffffff;
+  font-size: 11.8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.guestbook-delete-btn {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.18);
+  border: 1px solid rgba(251, 113, 133, 0.52);
+  color: #fecdd3;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.guestbook-delete-btn:active {
+  background: rgba(244, 63, 94, 0.34);
+}
+
+.guestbook-empty-box {
+  padding: 28px 14px;
+  text-align: center;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.55;
+  background: rgba(15, 23, 42, 0.45);
+  border-radius: 14px;
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+}
+
+@media (max-width: 640px) {
+  .space-neighbor-btn,
+  .space-return-mine-btn,
+  .space-guestbook-btn {
+    height: 27px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+}
+
+
+

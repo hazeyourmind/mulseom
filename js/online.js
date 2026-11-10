@@ -332,9 +332,51 @@
     return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, 60).join('') };
   }
 
+  function validateProximityChat(text) {
+    var cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
+    if (!cleaned) {
+      return { ok: false, code: 'empty', reason: '전할 말을 입력해 주세요.' };
+    }
+    if (ALLOWED_SPEECH_SET.has(cleaned)) {
+      return { ok: true, code: 'ok', text: cleaned };
+    }
+    if (hasAdOrExternalLink(cleaned)) {
+      return { ok: false, code: 'ad_link', reason: '광고나 외부 링크는 대화에 입력할 수 없어요.' };
+    }
+    if (hasContactOrSnsInfo(cleaned)) {
+      return { ok: false, code: 'contact', reason: '전화번호·SNS 계정·개인 연락처는 입력할 수 없어요.' };
+    }
+    var cat = detectTextViolationCategory(cleaned);
+    if (cat === 'sexual') {
+      return { ok: false, code: 'sexual', reason: '부적절한 성적 표현은 대화에 사용할 수 없어요.' };
+    }
+    if (cat === 'harassment') {
+      return { ok: false, code: 'harassment', reason: '혐오·괴롭힘 표현은 대화에 사용할 수 없어요.' };
+    }
+    if (cat) {
+      return { ok: false, code: 'profanity', reason: '욕설·비속어는 대화에 사용할 수 없어요.' };
+    }
+    if (hasRepetitiveSpam(cleaned)) {
+      return { ok: false, code: 'spam', reason: '반복 도배 표현은 대화에 사용할 수 없어요.' };
+    }
+    return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, 36).join('') };
+  }
+
   G.ChatFilter = {
     hasProfanity: hasProfanity,
     validateShellLetter: validateShellLetter,
+    validateProximityChat: validateProximityChat,
+    check: function (text) {
+      var res = validateProximityChat(text);
+      return {
+        ok: Boolean(res.ok),
+        blocked: !res.ok,
+        flagged: !res.ok,
+        code: res.code,
+        text: res.ok ? res.text : '',
+        reason: res.reason || '바르고 고운 말로 대화해 주세요.'
+      };
+    },
     isAllowedSpeech: function (text) {
       return ALLOWED_SPEECH_SET.has(String(text || '').trim());
     },
@@ -348,9 +390,67 @@
     }
   };
 
+  function sanitizeNetCustomFish(cf) {
+    if (!cf || typeof cf !== 'object') return null;
+    var rawSp = String(cf.species || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
+    if (!rawSp) return null;
+    var sp = rawSp === 'seadragon' ? 'turtle' : (rawSp === 'sunfish' ? 'seal' : rawSp);
+    var rawName = String(cf.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim()
+      .replace(/아기\s*개복치|아기개복치/g, '아기물범')
+      .replace(/개복치/g, '물범');
+    var cleanName = (rawName && G.ChatFilter ? G.ChatFilter.cleanName(rawName) : '바다친구').slice(0, 6) || '바다친구';
+    return {
+      id: String(cf.id || 'cf_1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+      species: sp,
+      name: cleanName,
+      bodyColor: String(cf.bodyColor || '#74c0fc').replace(/[^#a-zA-Z0-9]/g, '').slice(0, 16),
+      finColor: String(cf.finColor || '#a5d8ff').replace(/[^#a-zA-Z0-9]/g, '').slice(0, 16),
+      eyeStyle: String(cf.eyeStyle || 'sparkle').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+      pattern: String(cf.pattern || 'solid').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+      finShape: String(cf.finShape || 'standard').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+      accessory: String(cf.accessory || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+      aura: String(cf.aura || 'none').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
+      mode: cf.mode === 'free' ? 'free' : 'buddy',
+      likes: Math.max(0, Math.min(999999, Math.floor(Number(cf.likes) || 0))),
+      stage: cf.stage === 'baby' ? 'baby' : cf.stage === 'youth' ? 'youth' : 'adult'
+    };
+  }
+
+  function sanitizeNetSanctuarySnapshot(snap) {
+    if (!snap || typeof snap !== 'object' || !snap.isMember) return null;
+    var ownerName = String(snap.ownerName || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 16);
+    if (!ownerName) return null;
+    var decors = Array.isArray(snap.decors)
+      ? snap.decors.slice(0, 30).map(function (d) {
+          if (!d || typeof d !== 'object') return null;
+          var t = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
+          if (!t) return null;
+          return {
+            id: String(d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
+            type: t,
+            x: round2(d.x),
+            z: round2(d.z),
+            rotY: round2(d.rotY)
+          };
+        }).filter(Boolean)
+      : [];
+    var fishes = Array.isArray(snap.fishes)
+      ? snap.fishes.slice(0, 5).map(sanitizeNetCustomFish).filter(Boolean)
+      : [];
+    return {
+      ownerId: String(snap.ownerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
+      ownerName: ownerName,
+      isMember: true,
+      cheers: Math.max(0, Math.min(999999, Math.floor(Number(snap.cheers) || 0))),
+      decors: decors,
+      fishes: fishes,
+      updatedAt: Number(snap.updatedAt) || Date.now()
+    };
+  }
+
   function pickCharacterNetConfig(cfg) {
     var src = cfg || {};
-    return {
+    var out = {
       hairStyle: src.hairStyle || 'bob',
       hairColor: src.hairColor || 'brown',
       eyeStyle: src.eyeStyle || 'jewel',
@@ -362,6 +462,11 @@
         ? src.buddySpeciesId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
         : ''
     };
+    var cleanCustom = sanitizeNetCustomFish(src.customFish);
+    if (cleanCustom) {
+      out.customFish = cleanCustom;
+    }
+    return out;
   }
 
   function round2(n) {
@@ -370,12 +475,50 @@
 
   var CHANNEL_LIST = [
     { id: 'island-1', num: 1, name: '채널 1 · 윤슬 해변', shortLabel: '채널 1', desc: '윤슬이 반짝이는 따스한 기본 해변' },
-    { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', shortLabel: '채널 2', desc: '형형색색 산호와 물고기가 모이는 여울' },
-    { id: 'island-3', num: 3, name: '채널 3 · 달빛 파도', shortLabel: '채널 3', desc: '잔잔한 파도 소리와 함께 쉬는 바다' },
-    { id: 'island-4', num: 4, name: '채널 4 · 별모래 만', shortLabel: '채널 4', desc: '별모래와 무지개 자개가 빛나는 해변' },
-    { id: 'island-5', num: 5, name: '채널 5 · 고요한 심해', shortLabel: '채널 5', desc: '조용히 혼자만의 물멍을 즐기는 바다' }
+    { id: 'island-2', num: 2, name: '채널 2 · 산호 여울', shortLabel: '채널 2', desc: '형형색색 산호와 물고기가 모이는 여울' }
   ];
   G.CHANNEL_LIST = CHANNEL_LIST;
+
+  function normalizeChannelRoomId(rawRoom) {
+    var clean = String(rawRoom || '')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 32);
+    if (!clean) return 'island-1';
+    if (clean.indexOf('island-') === 0) {
+      var isValidIsland = CHANNEL_LIST.some(function (c) { return c.id === clean; });
+      if (!isValidIsland) return 'island-1';
+    }
+    return clean;
+  }
+
+  var ANON_ID_STORAGE_KEY = 'mulseom_anon_id_v1';
+  function getOrCreateAnonymousId() {
+    var saved = '';
+    try {
+      saved = localStorage.getItem(ANON_ID_STORAGE_KEY) || '';
+    } catch (e) {}
+    saved = String(saved || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    if (!saved || saved.length < 8) {
+      var randPart =
+        window.crypto && typeof window.crypto.randomUUID === 'function'
+          ? window.crypto.randomUUID().replace(/-/g, '')
+          : String(Math.random()).slice(2, 12) + String(Date.now());
+      saved = ('anon_' + randPart).slice(0, 40);
+      try {
+        localStorage.setItem(ANON_ID_STORAGE_KEY, saved);
+      } catch (e) {}
+    }
+    return saved;
+  }
+  function isOperatorBrowserFlag() {
+    try {
+      if (localStorage.getItem('mulseom_is_admin_account') === '1') return true;
+      if (sessionStorage.getItem('mulseom_is_admin_account') === '1') return true;
+    } catch (e) {}
+    return false;
+  }
+  G.getAnonymousId = getOrCreateAnonymousId;
+  G.isOperatorAccount = isOperatorBrowserFlag;
 
   // 2) 실시간 멀티플레이 클라이언트
   function MulseomOnlineClient(handlers) {
@@ -385,18 +528,27 @@
     this.httpBaseUrl = this.wsBaseUrl
       ? this.wsBaseUrl.replace(/^ws(s?):\/\//i, 'http$1://').replace(/\/ws(?:\?.*)?$/i, '')
       : '';
-    this.room = String(rt.defaultRoom || 'island-1');
+    this.room = normalizeChannelRoomId(rt.defaultRoom || 'island-1');
 
     this.ws = null;
     this.myId = null;
     this.status = this.wsBaseUrl ? 'disconnected' : 'unconfigured';
     this.onlineCount = 1;
     this.todayCount = 1;
-    this.visitToken =
-      window.crypto && typeof window.crypto.randomUUID === 'function'
-        ? window.crypto.randomUUID().replace(/-/g, '')
-        : String(Math.random()).slice(2, 12) + String(Date.now());
+    this.anonymousId = getOrCreateAnonymousId();
+    var savedVisitToken = '';
+    try {
+      savedVisitToken = sessionStorage.getItem('mulseom_visit_token_v1') || '';
+    } catch (e) {}
+    if (!savedVisitToken || savedVisitToken.length < 8) {
+      savedVisitToken = this.anonymousId;
+      try {
+        sessionStorage.setItem('mulseom_visit_token_v1', savedVisitToken);
+      } catch (e) {}
+    }
+    this.visitToken = savedVisitToken;
     this.closedIntentionally = false;
+    this._evictedByOtherSession = false;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
     this.pingTimer = null;
@@ -427,15 +579,37 @@
     this.serverTimeOffsetMs = 0;
     this._smoothOceanSec = null;
 
+    // 4단계 체류시간 개선: 브라우저 전면(visible) 표시 시간 정밀 측정
+    // - 마우스/키보드 입력이 없어도(ASMR 물멍 포함) 화면이 전면에 표시 중이면 측정
+    // - 다른 탭으로 이동하거나 백그라운드(hidden)로 전환 시 즉시 정산 후 측정 일시정지
+    // - 다시 돌아오면(visible) 측정 재개
+    // - 15초마다 주기적으로 서버에 저장하여 갑작스러운 종료 대비 & 새로고침 시 중복 합산 방지
+    this._fgVisible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+    this._fgAccumStartMs = this._fgVisible ? Date.now() : 0;
+    this._staySeq = 0;
+    this._stayFlushTimer = null;
+
     var self = this;
-    window.addEventListener('pagehide', function () {
+    var onUnloadLeave = function () {
+      self._flushForegroundStay(true, 'unload');
       self.disconnect();
-    });
+    };
+    window.addEventListener('pagehide', onUnloadLeave);
+    window.addEventListener('beforeunload', onUnloadLeave);
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && self.wsBaseUrl && !self.closedIntentionally) {
-        if (!self.ws || self.ws.readyState === WebSocket.CLOSED) {
-          self.reconnectAttempts = 0;
-          self._scheduleReconnect(120);
+      if (document.visibilityState === 'hidden') {
+        self._flushForegroundStay(true, 'hidden');
+        self._fgVisible = false;
+        self._fgAccumStartMs = 0;
+      } else if (document.visibilityState === 'visible') {
+        self._fgVisible = true;
+        self._fgAccumStartMs = Date.now();
+        if (self.wsBaseUrl && !self.closedIntentionally) {
+          self._evictedByOtherSession = false;
+          if (!self.ws || self.ws.readyState === WebSocket.CLOSED) {
+            self.reconnectAttempts = 0;
+            self._scheduleReconnect(120);
+          }
         }
       }
     });
@@ -552,9 +726,15 @@
       self.reconnectAttempts = 0;
       self._lastSentPose = null;
       self._lastSentSpace = null;
+      self.anonymousId = getOrCreateAnonymousId();
+      self._fgVisible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+      self._fgAccumStartMs = self._fgVisible ? Date.now() : 0;
       self._sendRaw({
         t: 'join',
         visitToken: self.visitToken,
+        anonymousId: self.anonymousId,
+        isAdmin: isOperatorBrowserFlag(),
+        stayMode: 'v2_fg',
         auth: self._getAuthToken(),
         active: self.selfState.active,
         name: self.selfState.name,
@@ -592,10 +772,63 @@
         return;
       }
       if (ev && ev.code === 4001) return;
+      if (ev && ev.code === 4002) {
+        self._evictedByOtherSession = true;
+        self._emitStatus('disconnected');
+        return;
+      }
       self._scheduleReconnect();
     };
 
     socket.onerror = function () {};
+  };
+
+  MulseomOnlineClient.prototype._flushForegroundStay = function (isFinalOrPause, reason) {
+    var now = Date.now();
+    if (!this._fgVisible || !this._fgAccumStartMs || this._fgAccumStartMs <= 0) {
+      return 0;
+    }
+    var elapsedMs = Math.max(0, now - this._fgAccumStartMs);
+    var deltaSec = Math.floor(elapsedMs / 1000);
+    if (deltaSec <= 0) {
+      if (isFinalOrPause) {
+        this._fgAccumStartMs = now;
+      }
+      return 0;
+    }
+
+    // 새로고침이나 다중 탭 환경에서 동일 브라우저의 체류시간이 중복 합산되지 않도록 로컬 타임스탬프 체크
+    try {
+      var lockKey = 'mulseom_fg_stay_last_ts_v1';
+      var lastGlobalTs = Number(localStorage.getItem(lockKey)) || 0;
+      if (lastGlobalTs > 0 && now >= lastGlobalTs) {
+        var maxWallSec = Math.floor((now - lastGlobalTs) / 1000);
+        if (maxWallSec < deltaSec) {
+          deltaSec = Math.max(0, maxWallSec);
+        }
+      }
+      if (deltaSec > 0) {
+        localStorage.setItem(lockKey, String(now));
+      }
+    } catch (e) {}
+
+    if (isFinalOrPause) {
+      this._fgAccumStartMs = now;
+    } else {
+      this._fgAccumStartMs += deltaSec * 1000;
+    }
+
+    if (deltaSec > 0 && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this._staySeq += 1;
+      this._sendRaw({
+        t: 'stay_hb',
+        sec: Math.min(120, deltaSec),
+        seq: this._staySeq,
+        vis: this._fgVisible,
+        reason: reason || 'periodic'
+      });
+    }
+    return deltaSec;
   };
 
   MulseomOnlineClient.prototype._startPingLoop = function () {
@@ -604,18 +837,37 @@
     this.pingTimer = setInterval(function () {
       if (self.ws && self.ws.readyState === WebSocket.OPEN) {
         try {
-          self.ws.send('ping');
+          self.ws.send(JSON.stringify({ t: 'ping' }));
         } catch (e) {
           // 무시
         }
       }
-    }, 42000);
+    }, 18000);
+
+    // 15초마다 브라우저 전면 표시 시간을 서버에 주기적으로 저장 (ASMR 정적 감상 시간 포함 · 갑작스러운 종료 대비)
+    this._stayFlushTimer = setInterval(function () {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        self._fgVisible = false;
+        self._fgAccumStartMs = 0;
+        return;
+      }
+      self._fgVisible = true;
+      if (!self._fgAccumStartMs) {
+        self._fgAccumStartMs = Date.now();
+        return;
+      }
+      self._flushForegroundStay(false, 'periodic');
+    }, 15000);
   };
 
   MulseomOnlineClient.prototype._stopPingLoop = function () {
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
+    }
+    if (this._stayFlushTimer) {
+      clearInterval(this._stayFlushTimer);
+      this._stayFlushTimer = null;
     }
   };
 
@@ -645,7 +897,7 @@
   };
 
   MulseomOnlineClient.prototype._handleServerMessage = function (msg) {
-    switch (msg.t) {
+    switch (msg.t || msg.type) {
       case 'room_full': {
         if (msg.nextRoom && msg.nextRoom !== this.room) {
           this.room = msg.nextRoom;
@@ -758,6 +1010,24 @@
         }
         break;
       }
+      case 'sanctuary_cheer_in': {
+        if (typeof this.handlers.onSanctuaryCheer === 'function') {
+          this.handlers.onSanctuaryCheer(msg);
+        }
+        break;
+      }
+      case 'sanctuary_decor_in': {
+        if (typeof this.handlers.onSanctuaryDecor === 'function') {
+          this.handlers.onSanctuaryDecor(msg);
+        }
+        break;
+      }
+      case 'main_beach_layout': {
+        if (typeof this.handlers.onMainBeachLayout === 'function') {
+          this.handlers.onMainBeachLayout(msg);
+        }
+        break;
+      }
       case 'shell_drop': {
         if (msg.shell && typeof this.handlers.onShellDrop === 'function') {
           this.handlers.onShellDrop(msg.shell);
@@ -775,6 +1045,12 @@
           this.handlers.onShellHide(msg.id);
         } else if (msg.id && typeof this.handlers.onShellPickup === 'function') {
           this.handlers.onShellPickup(msg.id);
+        }
+        break;
+      }
+      case 'shell_like': {
+        if (msg.id && typeof this.handlers.onShellLike === 'function') {
+          this.handlers.onShellLike(msg);
         }
         break;
       }
@@ -797,8 +1073,11 @@
     if (o.space !== undefined) this.selfState.space = o.space;
     if (o.pose !== undefined) this.selfState.pose = o.pose;
 
+    this.anonymousId = getOrCreateAnonymousId();
     this._sendRaw({
       t: 'profile',
+      anonymousId: this.anonymousId,
+      isAdmin: isOperatorBrowserFlag(),
       auth: this._getAuthToken(),
       active: this.selfState.active,
       name: this.selfState.name,
@@ -961,19 +1240,27 @@
     });
   };
 
-  MulseomOnlineClient.prototype.prepareAndSendChat = function (rawText, emote, isEmote) {
+  MulseomOnlineClient.prototype.prepareAndSendChat = function (rawText, emote, isEmote, isProximityFreeChat) {
     var now = Date.now();
     this._chatTimes = this._chatTimes.filter(function (ts) {
       return now - ts < 10000;
     });
 
-    var cleaned = String(rawText || '').trim();
-    if (cleaned && !ALLOWED_SPEECH_SET.has(cleaned)) {
-      return {
-        ok: false,
-        blocked: true,
-        reason: '말하기 메뉴의 인사말만 선택할 수 있어요.'
-      };
+    var cleaned = normalizeInput(rawText || '').replace(/\s+/g, ' ').trim();
+    var isPreset = ALLOWED_SPEECH_SET.has(cleaned);
+    var isProx = Boolean(isProximityFreeChat || (cleaned && !isPreset));
+
+    if (cleaned && !isPreset) {
+      var checkRes = validateProximityChat(cleaned);
+      if (!checkRes.ok) {
+        return {
+          ok: false,
+          blocked: true,
+          flagged: true,
+          reason: checkRes.reason || '바르고 고운 말로 대화해 주세요.'
+        };
+      }
+      cleaned = checkRes.text;
     }
 
     var tooFast = now - this._lastChatAt < 900;
@@ -1001,15 +1288,28 @@
         t: 'chat',
         text: cleaned,
         emote: emote || 'wave',
-        isEmote: Boolean(isEmote)
+        isEmote: Boolean(isEmote),
+        prox: isProx
       });
     }
 
     return {
       ok: true,
       text: cleaned,
-      flagged: false
+      flagged: false,
+      prox: isProx
     };
+  };
+
+  MulseomOnlineClient.prototype.reportPeerChat = function (targetPeerId, targetName, reasonText) {
+    if (!this.isConnected()) return false;
+    this._sendRaw({
+      t: 'report_chat',
+      targetId: String(targetPeerId || '').slice(0, 64),
+      targetName: String(targetName || '').slice(0, 24),
+      text: String(reasonText || '').slice(0, 80)
+    });
+    return true;
   };
 
   MulseomOnlineClient.prototype.checkShellLetterRateLimit = function (cleanText) {
@@ -1068,6 +1368,37 @@
     });
   };
 
+  MulseomOnlineClient.prototype.sendSanctuaryDecor = function (decors) {
+    if (!this.isConnected() || !Array.isArray(decors)) return false;
+    return this._sendRaw({
+      t: 'sanctuary_decor',
+      decors: decors.slice(0, 60)
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendMainBeachLayout = function (layout) {
+    if (!this.isConnected() || !Array.isArray(layout)) return false;
+    return this._sendRaw({
+      t: 'main_beach_layout',
+      type: 'main_beach_layout',
+      layout: layout.slice(0, 80)
+    });
+  };
+
+  MulseomOnlineClient.prototype.sendSanctuaryCheer = function (payload) {
+    if (!this.isConnected() || !payload) return false;
+    return this._sendRaw({
+      t: 'sanctuary_cheer',
+      id: String(payload.id || '').slice(0, 36),
+      targetOwnerName: String(payload.targetOwnerName || '').slice(0, 16),
+      targetOwnerId: String(payload.targetOwnerId || '').slice(0, 48),
+      message: String(payload.message || '').slice(0, 60),
+      x: Number.isFinite(Number(payload.x)) ? round2(payload.x) : null,
+      z: Number.isFinite(Number(payload.z)) ? round2(payload.z) : null,
+      rotY: Number.isFinite(Number(payload.rotY)) ? round2(payload.rotY) : 0
+    });
+  };
+
   MulseomOnlineClient.prototype.sendShellDrop = function (item) {
     if (!this.isConnected() || !item) return false;
     var msgStr = item.message ? String(item.message).slice(0, 60) : '';
@@ -1104,23 +1435,33 @@
     });
   };
 
-  MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId, customBaseUrl) {
+  MulseomOnlineClient.prototype.sendShellLike = function (shellId, liked) {
+    if (!this.isConnected() || !shellId) return false;
+    return this._sendRaw({
+      t: 'shell_like',
+      id: String(shellId),
+      liked: liked !== false
+    });
+  };
+
+  MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId, customBaseUrl, extraBody) {
     var base = String(customBaseUrl || this.httpBaseUrl || '').replace(/\/+$/, '');
     if (!base) {
       return Promise.reject(new Error('실시간 서버 주소가 설정되지 않았어요.'));
     }
     var url = base + '/admin/shells';
+    var payload = Object.assign({
+      room: this.room || 'island-1',
+      action: action || 'list',
+      id: shellId || ''
+    }, extraBody || {});
     return fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + String(password || '').trim()
       },
-      body: JSON.stringify({
-        room: this.room || 'island-1',
-        action: action || 'list',
-        id: shellId || ''
-      })
+      body: JSON.stringify(payload)
     }).then(function (res) {
       return res.json().then(function (data) {
         if (!res.ok || !data || !data.ok) {
@@ -1148,10 +1489,9 @@
   };
 
   MulseomOnlineClient.prototype.switchRoom = function (targetRoom) {
-    var cleanRoom = String(targetRoom || '')
-      .replace(/[^a-zA-Z0-9_-]/g, '')
-      .slice(0, 32);
+    var cleanRoom = normalizeChannelRoomId(targetRoom);
     if (!cleanRoom || cleanRoom === this.room) return false;
+    this._flushForegroundStay(true, 'switch_room');
     this.room = cleanRoom;
     this.reconnectAttempts = 0;
     this.closedIntentionally = false;
@@ -1161,6 +1501,7 @@
     this._openSocket();
     return true;
   };
+  MulseomOnlineClient.prototype.switchChannel = MulseomOnlineClient.prototype.switchRoom;
 
   MulseomOnlineClient.prototype.fetchChannels = function (forceRefresh) {
     var self = this;
@@ -1187,26 +1528,29 @@
         if (!data || !Array.isArray(data.channels)) {
           return { ok: true, maxPlayers: 50, channels: fallbackList };
         }
-        var merged = data.channels.map(function (ch) {
-          var meta = CHANNEL_LIST.find(function (c) { return c.id === ch.id; });
-          var count = Math.max(0, Number(ch.onlineCount) || 0);
-          if (ch.id === self.room && self.isConnected()) {
-            count = Math.max(1, self.onlineCount, count);
-          }
-          return {
-            id: ch.id,
-            num: ch.num || (meta ? meta.num : 1),
-            name: (meta && meta.name) || ch.name || ch.id,
-            shortLabel: (meta && meta.shortLabel) || ('채널 ' + (ch.num || 1)),
-            desc: (meta && meta.desc) || ch.desc || '',
-            onlineCount: count,
-            maxPlayers: Number(ch.maxPlayers) || 50
-          };
-        });
+        var validIds = new Set(CHANNEL_LIST.map(function (c) { return c.id; }));
+        var merged = (Array.isArray(data.channels) ? data.channels : [])
+          .filter(function (ch) { return ch && validIds.has(ch.id); })
+          .map(function (ch, idx) {
+            var meta = CHANNEL_LIST.find(function (c) { return c.id === ch.id; }) || CHANNEL_LIST[idx] || {};
+            var count = Math.max(0, Number(ch.onlineCount) || 0);
+            if (ch.id === self.room && self.isConnected()) {
+              count = Math.max(1, self.onlineCount, count);
+            }
+            return {
+              id: ch.id || meta.id || ('island-' + (idx + 1)),
+              num: ch.num || meta.num || (idx + 1),
+              name: meta.name || ch.name || ('채널 ' + (idx + 1)),
+              shortLabel: meta.shortLabel || ('채널 ' + (ch.num || meta.num || (idx + 1))),
+              desc: meta.desc || ch.desc || '',
+              onlineCount: count,
+              maxPlayers: Number(ch.maxPlayers) || Number(data.maxPlayers) || 50
+            };
+          });
         return {
           ok: true,
           maxPlayers: Number(data.maxPlayers) || 50,
-          channels: merged
+          channels: merged.length > 0 ? merged : fallbackList
         };
       })
       .catch(function () {
@@ -1216,6 +1560,7 @@
 
   MulseomOnlineClient.prototype.disconnect = function () {
     this.closedIntentionally = true;
+    this._flushForegroundStay(true, 'disconnect');
     this._stopPingLoop();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -1223,6 +1568,9 @@
     }
     if (this.ws) {
       try {
+        if (this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(JSON.stringify({ t: 'leave' }));
+        }
         this.ws.close(1000, 'leave');
       } catch (e) {
         // 무시
