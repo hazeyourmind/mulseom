@@ -1317,8 +1317,8 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #control-hint {
 }
 
 .chat-input::placeholder {
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 13px;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 12.5px;
 }
 
 .chat-input:focus {
@@ -3769,21 +3769,21 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
   display: none;
 }
 
+.fish-tile-status.custom-fish-like-badge,
 .fish-tile-status.custom-fish-like-pill {
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  right: 6px;
   min-width: 0;
-  height: 18px;
-  padding: 0 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(14, 28, 42, 0.82);
-  border: 1px solid rgba(251, 113, 133, 0.72);
-  color: #fecdd3;
-  font-size: 9.5px;
+  height: auto;
+  padding: 1px 7px;
+  font-size: 10.5px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.35;
+  color: #ffe4e6;
+  background: rgba(14, 28, 42, 0.82);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  border-radius: 999px;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -6038,7 +6038,7 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   .social-popover-dock {
     left: 50%;
     right: auto;
-    bottom: calc(110px + var(--safe-bottom));
+    bottom: calc(112px + var(--safe-bottom));
     transform: translateX(-50%);
     align-items: center;
     max-width: calc(100vw - 20px - var(--safe-left) - var(--safe-right));
@@ -6848,14 +6848,12 @@ a.info-ext-link {
   cursor: not-allowed;
 }
 
-body.wardrobe-open #quick-talk-popover,
-body.chill-mode #quick-talk-popover,
-body.in-sanctuary-space.sanctuary-decorating #quick-talk-popover {
+body.wardrobe-open #chat-popover,
+body.chill-mode #chat-popover,
+body.in-sanctuary-space.sanctuary-decorating #chat-popover,
+body.observe-panel-open #chat-popover,
+body.diver-card-open #chat-popover {
   display: none !important;
-}
-
-.social-popover-dock {
-  bottom: calc(68px + var(--safe-bottom));
 }
 
 /* 3) 옷장 상단 헤더 & 모바일(아이폰·인앱 브라우저) 아이템 영역 대폭 확장 */
@@ -6981,18 +6979,6 @@ body.in-sanctuary-space.sanctuary-decorating #quick-talk-popover {
     padding: 0 14px;
     font-size: 14px;
     border-radius: 12px;
-  }
-
-  .social-popover-dock {
-    bottom: calc(64px + var(--safe-bottom));
-  }
-
-  .quick-talk-popover {
-    bottom: calc(64px + var(--safe-bottom));
-  }
-
-  #control-hint {
-    bottom: calc(66px + var(--safe-bottom));
   }
 
   /* 모바일 물고기 교감 카드도 불필요한 설명 줄을 숨기되, 타인의 커스텀 물고기 자기소개(.custom-fish-intro)는 선명하게 표시 */

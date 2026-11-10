@@ -1122,7 +1122,6 @@
     this.selfState.space = space || 'public';
     this.selfState.pose = pose;
     if (!this.selfState.active || !this.isConnected()) return;
-    if (this.selfState.space === 'my_sanctuary') return;
     this._poseSendAcc = 0;
     this._lastSentSpace = this.selfState.space;
     this._lastSentPose = pose;
@@ -1212,10 +1211,6 @@
     this._lastSentSpace = this.selfState.space;
     this._lastSentPose = pose;
 
-    if (this.selfState.space === 'my_sanctuary' && !spaceChanged) {
-      return;
-    }
-
     this._sendRaw({
       t: 'pose',
       s: this.selfState.space,
@@ -1247,10 +1242,9 @@
     });
 
     var cleaned = normalizeInput(rawText || '').replace(/\s+/g, ' ').trim();
-    var isPreset = ALLOWED_SPEECH_SET.has(cleaned);
-    var isProx = Boolean(isProximityFreeChat || (cleaned && !isPreset));
+    var isProx = Boolean(cleaned || isProximityFreeChat);
 
-    if (cleaned && !isPreset) {
+    if (cleaned) {
       var checkRes = validateProximityChat(cleaned);
       if (!checkRes.ok) {
         return {

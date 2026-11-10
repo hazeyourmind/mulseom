@@ -9015,37 +9015,17 @@ class OceanMetaverseApp {
       });
     }
 
-    const quickTalkBtn = document.getElementById('quick-talk-btn');
-    const quickTalkPop = document.getElementById('quick-talk-popover');
     const socialMenuBtn = document.getElementById('social-menu-btn');
     const socialDock = document.getElementById('social-dock');
-
-    if (quickTalkBtn && quickTalkPop) {
-      quickTalkBtn.addEventListener('click', e => {
-        e.stopPropagation();
-        const willShow = quickTalkPop.classList.contains('hidden');
-        if (willShow && socialDock && !socialDock.classList.contains('hidden')) {
-          socialDock.classList.add('hidden');
-          document.body.classList.remove('social-open');
-          if (socialMenuBtn) {
-            socialMenuBtn.classList.remove('active');
-            socialMenuBtn.setAttribute('aria-expanded', 'false');
-          }
-        }
-        if (willShow) {
-          this._syncProximityChatUI();
-        }
-        quickTalkPop.classList.toggle('hidden', !willShow);
-        quickTalkBtn.classList.toggle('active', willShow);
-        quickTalkBtn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-        this.sound.playPop();
-      });
-    }
-
-    const proxForm = document.getElementById('proximity-chat-form');
+    const chatForm = document.getElementById('chat-popover') || document.getElementById('proximity-chat-form');
     const proxInput = document.getElementById('proximity-chat-input');
-    if (proxForm && proxInput) {
-      proxForm.addEventListener('submit', e => {
+    const proxSendBtn = document.getElementById('proximity-chat-send-btn');
+
+    if (proxInput) proxInput.disabled = false;
+    if (proxSendBtn) proxSendBtn.disabled = false;
+
+    if (chatForm && proxInput) {
+      chatForm.addEventListener('submit', e => {
         e.preventDefault();
         e.stopPropagation();
         const val = String(proxInput.value || '').replace(/\s+/g, ' ').trim();
@@ -9054,14 +9034,12 @@ class OceanMetaverseApp {
         if (sent) {
           proxInput.value = '';
           proxInput.blur();
-          this._closeQuickTalkPopover();
         }
       });
       proxInput.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.key === 'Escape') {
           proxInput.blur();
-          this._closeQuickTalkPopover();
         }
       });
     }
@@ -9422,31 +9400,12 @@ class OceanMetaverseApp {
         }
       });
     });
-
-    document.querySelectorAll('.quick-talk-chip[data-talk]').forEach(chip => {
-      chip.addEventListener('click', e => {
-        e.stopPropagation();
-        const phrase = chip.getAttribute('data-talk') || '';
-        if (!phrase) return;
-        this._closeQuickTalkPopover();
-        this.triggerPlayerChatOrEmote(phrase, false, 'wave');
-      });
-    });
   }
 
   _closeQuickTalkPopover() {
-    const pop = document.getElementById('quick-talk-popover');
-    const btn = document.getElementById('quick-talk-btn');
     const proxInput = document.getElementById('proximity-chat-input');
     if (proxInput && document.activeElement === proxInput) {
       proxInput.blur();
-    }
-    if (pop && !pop.classList.contains('hidden')) {
-      pop.classList.add('hidden');
-    }
-    if (btn) {
-      btn.classList.remove('active');
-      btn.setAttribute('aria-expanded', 'false');
     }
   }
 
@@ -11191,7 +11150,6 @@ class OceanMetaverseApp {
   getNearbyChattablePeers(maxDist = PROXIMITY_CHAT_RADIUS) {
     if (!this.remotePeers || this.remotePeers.size === 0 || !this.playerPos) return [];
     const myNetSpace = this._getMyNetSpaceId();
-    if (myNetSpace === 'my_sanctuary') return [];
     const list = [];
     this.remotePeers.forEach(peer => {
       if (!peer || !peer.char || !peer.char.group) return;
@@ -11211,28 +11169,10 @@ class OceanMetaverseApp {
   }
 
   _syncProximityChatUI() {
-    const statusEl = document.getElementById('proximity-chat-status');
     const inputEl = document.getElementById('proximity-chat-input');
     const sendBtn = document.getElementById('proximity-chat-send-btn');
-    if (!statusEl || !inputEl || !sendBtn) return;
-
-    const nearbyPeers = this.getNearbyChattablePeers(PROXIMITY_CHAT_RADIUS);
-    const nearbyCount = nearbyPeers.length;
-
-    if (nearbyCount > 0) {
-      statusEl.textContent = `가까이에 있는 다이버 ${nearbyCount}명과 대화할 수 있어요`;
-      statusEl.classList.add('is-active');
-      if (inputEl.disabled) inputEl.disabled = false;
-      if (sendBtn.disabled) sendBtn.disabled = false;
-    } else {
-      statusEl.textContent = '모닥불이나 다른 다이버 가까이에 다가가면 대화할 수 있어요';
-      statusEl.classList.remove('is-active');
-      if (!inputEl.disabled) {
-        if (document.activeElement === inputEl) inputEl.blur();
-        inputEl.disabled = true;
-      }
-      if (!sendBtn.disabled) sendBtn.disabled = true;
-    }
+    if (inputEl && inputEl.disabled) inputEl.disabled = false;
+    if (sendBtn && sendBtn.disabled) sendBtn.disabled = false;
   }
 
   openDiverCardPopover(npc) {
@@ -12297,21 +12237,10 @@ class OceanMetaverseApp {
       ? emoteOrWave
       : (emoteOrWave ? 'wave' : 'cheer');
 
-    let cleanText = String(text || '').replace(/\s+/g, ' ').trim();
-    const allowedPhrases = window.Game && Array.isArray(window.Game.ALLOWED_SPEECH_PHRASES)
-      ? window.Game.ALLOWED_SPEECH_PHRASES
-      : null;
-    const isPresetPhrase = Boolean(cleanText && allowedPhrases && allowedPhrases.includes(cleanText));
-    const isProxChat = Boolean(cleanText && (!isPresetPhrase || isProximityFreeChat));
+    let cleanText = Array.from(String(text || '').replace(/\s+/g, ' ').trim()).slice(0, 36).join('');
+    if (!cleanText && !isEmote) return false;
 
-    if (isProxChat) {
-      cleanText = Array.from(cleanText).slice(0, 36).join('');
-      const nearbyPeers = this.getNearbyChattablePeers(PROXIMITY_CHAT_RADIUS);
-      if (nearbyPeers.length === 0) {
-        if (this.sound) this.sound.playPop();
-        this.showToast('', '가까이에 대화할 수 있는 다이버가 없어요', '모닥불이나 다른 다이버 옆(7.5m 이내)으로 다가가 보세요.');
-        return false;
-      }
+    if (cleanText) {
       const chatFilter = window.Game && window.Game.ChatFilter;
       if (chatFilter && typeof chatFilter.check === 'function') {
         const checkRes = chatFilter.check(cleanText);
@@ -12325,7 +12254,7 @@ class OceanMetaverseApp {
     }
 
     if (this.online && mulseomFeatureOn('realtimeChat')) {
-      const sendRes = this.online.prepareAndSendChat(cleanText, emoteType, isEmote, isProxChat);
+      const sendRes = this.online.prepareAndSendChat(cleanText, emoteType, isEmote, Boolean(cleanText || isProximityFreeChat));
       if (!sendRes.ok) {
         if (this.sound) this.sound.playPop();
         this.showToast('', sendRes.reason || '잠시 후 다시 말해 주세요', '');
@@ -12348,7 +12277,7 @@ class OceanMetaverseApp {
       this.player.triggerHappy(1.5);
     }
     if (cleanText) {
-      this.showSpeechBubble(this.playerLabel, cleanText, 4.0);
+      this.showSpeechBubble(this.playerLabel, cleanText, 4.2);
     }
 
     if (!isEmote) return true;
@@ -13421,30 +13350,25 @@ class OceanMetaverseApp {
 
         const img = document.createElement('img');
         img.className = 'fish-tile-img';
-        img.width = 200;
-        img.height = 200;
+        img.width = 384;
+        img.height = 384;
         img.alt = `${cf.name} 3D 모습`;
         img.src = (this.creaturesMgr && typeof this.creaturesMgr.getCustomFishThumbnailUrl === 'function')
           ? this.creaturesMgr.getCustomFishThumbnailUrl(cf, true, this.renderer)
           : placeholderSrc;
 
-        const tagEl = document.createElement('span');
-        tagEl.className = 'fish-tile-korea-tag title-font';
         const cfLikes = Math.max(0, Math.floor(Number(cf.likes) || 0));
-        tagEl.textContent = fish.isReleasedCustomFish
-          ? '독립'
-          : cf.habitat === 'public'
-          ? '외출중'
-          : cf.stage === 'adult'
-          ? '성체'
-          : cf.stage === 'youth'
-          ? '청년'
-          : '아기';
-        sqWrap.appendChild(tagEl);
-
+        const likesBadge = this._formatCustomFishLikesBadge(cfLikes);
+        const stateLabel = fish.isReleasedCustomFish ? '독립' : (cf.habitat === 'public' ? '외출' : '');
+        if (stateLabel) {
+          const tagEl = document.createElement('span');
+          tagEl.className = 'fish-tile-korea-tag title-font';
+          tagEl.textContent = stateLabel;
+          sqWrap.appendChild(tagEl);
+        }
         const status = document.createElement('span');
-        status.className = 'fish-tile-status custom-fish-like-pill title-font';
-        status.textContent = `♥ ${cfLikes}`;
+        status.className = 'fish-tile-status custom-fish-like-badge title-font';
+        status.textContent = likesBadge;
 
         const name = document.createElement('span');
         name.className = 'fish-tile-name';
@@ -15885,7 +15809,6 @@ class OceanMetaverseApp {
   _flushOnlinePoseNow() {
     if (!this.online || typeof this.online.flushPoseNow !== 'function' || !mulseomFeatureOn('positionSync')) return;
     const curSpace = this._getMyNetSpaceId();
-    if (curSpace === 'my_sanctuary') return;
     this.online.flushPoseNow(curSpace, this._buildMyNetPose());
   }
 
@@ -15893,7 +15816,6 @@ class OceanMetaverseApp {
   _broadcastCreatureAction(kind, creature) {
     if (!this.online || typeof this.online.sendAction !== 'function') return;
     const curSpace = this._getMyNetSpaceId();
-    if (curSpace === 'my_sanctuary') return;
     const speciesId = creature && creature.spec ? String(creature.spec.id || '') : '';
     if (!speciesId) return;
     this.online.sendAction(kind, speciesId, curSpace);
@@ -16329,7 +16251,7 @@ class OceanMetaverseApp {
     if (!this.online || !mulseomFeatureOn('positionSync')) return;
     const curSpace = this._getMyNetSpaceId();
     let sameSpacePeerCount = 0;
-    if (this.remotePeers && curSpace !== 'my_sanctuary') {
+    if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (peer && peer.spaceId === curSpace) sameSpacePeerCount += 1;
       });
@@ -16536,13 +16458,9 @@ class OceanMetaverseApp {
     if (!peer || !peer.char) return;
     if (this.isDiverMuted(peer)) return;
     const myNetSpace = this._getMyNetSpaceId();
-    if (myNetSpace === 'my_sanctuary' || peer.spaceId !== myNetSpace) return;
+    if (peer.spaceId !== myNetSpace) return;
 
-    const allowedPhrases = window.Game && Array.isArray(window.Game.ALLOWED_SPEECH_PHRASES)
-      ? window.Game.ALLOWED_SPEECH_PHRASES
-      : [];
-    const isProxChat = Boolean(msg.prox || (msg.text && !allowedPhrases.includes(msg.text)));
-    if (isProxChat) {
+    if (msg.text) {
       if (!this.playerPos || !peer.char.group) return;
       const pPos = peer.char.group.position;
       const dist = Math.hypot(

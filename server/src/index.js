@@ -163,10 +163,16 @@ function sanitizeCfg(raw) {
   return out;
 }
 
-function sanitizeSpace(raw) {
+function sanitizeSpace(raw, fallbackOwnerName = '') {
   const s = String(raw || 'public').trim();
+  if (s === 'my_sanctuary' && fallbackOwnerName) {
+    return `sanctuary:${sanitizeName(fallbackOwnerName)}`;
+  }
   if (VALID_SPACES.has(s)) return s;
-  if (/^sanctuary:[a-zA-Z0-9가-힣_-]{1,16}$/.test(s)) return s;
+  if (s.startsWith('sanctuary:')) {
+    const ownerPart = sanitizeName(s.slice(10));
+    if (ownerPart) return `sanctuary:${ownerPart}`;
+  }
   return 'public';
 }
 
@@ -1158,7 +1164,7 @@ export class MulseomRoom extends DurableObject {
       session.active = Boolean(msg.active);
       session.name = this._ensureUniqueRoomName(requestedName, ws);
       session.cfg = sanitizeCfg(msg.cfg);
-      session.space = sanitizeSpace(msg.space);
+      session.space = sanitizeSpace(msg.space, session.name);
       if (msg.pose) session.pose = sanitizePose(msg.pose);
       ws.serializeAttachment(session);
 
@@ -1299,7 +1305,7 @@ export class MulseomRoom extends DurableObject {
         }
       }
       if (msg.cfg !== undefined) session.cfg = sanitizeCfg(msg.cfg);
-      if (msg.space !== undefined) session.space = sanitizeSpace(msg.space);
+      if (msg.space !== undefined) session.space = sanitizeSpace(msg.space, session.name);
       if (msg.pose !== undefined) session.pose = sanitizePose(msg.pose);
       ws.serializeAttachment(session);
 
@@ -1359,11 +1365,9 @@ export class MulseomRoom extends DurableObject {
       session.lastPoseAt = now;
 
       const prevSpace = session.space;
-      const nextSpace = sanitizeSpace(msg.s || session.space);
+      const nextSpace = sanitizeSpace(msg.s || session.space, session.name);
       session.space = nextSpace;
-      if (nextSpace !== 'my_sanctuary') {
-        session.pose = sanitizePose(msg);
-      }
+      session.pose = sanitizePose(msg);
       ws.serializeAttachment(session);
       this._flushSessionStay(ws, session, now, false).catch(() => {});
 
@@ -1375,15 +1379,13 @@ export class MulseomRoom extends DurableObject {
             t: 'peer_space',
             id: session.id,
             space: nextSpace,
-            pose: nextSpace === 'my_sanctuary' ? null : session.pose
+            pose: session.pose
           },
           null,
           ws
         );
         return;
       }
-
-      if (nextSpace === 'my_sanctuary') return;
 
       this._broadcast(
         Object.assign({ t: 'peer_pose', id: session.id, s: nextSpace }, session.pose),
@@ -1393,7 +1395,7 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
-    // 지정된 7가지 '말하기' 문구(전체 공간) + 근거리(반경 8.5m) 자유 말풍선 대화(최대 36자 · 유해어 필터 적용)
+    // 근거리(반경 8.5m) 자유 말풍선 대화(최대 36자 · 유해어 필터 적용) 및 인사 동작(emote)
     if (msg.t === 'chat') {
       const recent = (session.chatTimes || []).filter(ts => now - ts < 10000);
       const tooFast = now - (session.lastChatAt || 0) < 900;
@@ -1411,7 +1413,7 @@ export class MulseomRoom extends DurableObject {
       if (!rawText && !isEmote) return;
 
       const filtered = filterChat(rawText);
-      if (rawText && !ALLOWED_SPEECH_SET.has(rawText) && (filtered.blocked || filtered.flagged)) {
+      if (rawText && (filtered.blocked || filtered.flagged)) {
         this._safeSend(
           ws,
           JSON.stringify({
@@ -1441,8 +1443,7 @@ export class MulseomRoom extends DurableObject {
         return;
       }
 
-      const isPresetSpeech = Boolean(!rawText || ALLOWED_SPEECH_SET.has(rawText));
-      const isProx = !isPresetSpeech;
+      const isProx = Boolean(rawText);
 
       recent.push(now);
       session.chatTimes = recent;
@@ -1462,7 +1463,7 @@ export class MulseomRoom extends DurableObject {
         })
       );
 
-      if (!session.active || session.space === 'my_sanctuary') return;
+      if (!session.active) return;
 
       this._broadcast(
         {
@@ -1476,7 +1477,7 @@ export class MulseomRoom extends DurableObject {
         },
         peer => {
           if (peer.space !== session.space) return false;
-          if (isPresetSpeech) return true;
+          if (!rawText) return true;
           const sp = session.pose || {};
           const pp = peer.pose || {};
           const dist = Math.hypot(

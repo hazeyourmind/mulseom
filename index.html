@@ -29,7 +29,7 @@
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=253" />
+  <link rel="stylesheet" href="css/style.css?v=254" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -680,13 +680,6 @@
       <span id="friends-rail-label" class="quick-circle-label">친구</span>
     </button>
 
-    <button id="quick-talk-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="말하기 문구 열기">
-      <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-      </svg>
-      <span class="quick-circle-label">말하기</span>
-    </button>
-
     <button id="social-menu-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="인사 동작 열기">
       <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9"></circle>
@@ -714,26 +707,6 @@
         </svg>
         <span id="deeper-label" class="quick-circle-label">깊이</span>
       </button>
-    </div>
-  </div>
-
-  <!-- 말하기 버튼을 눌렀을 때 열리는 7가지 고정 인사말 선택 창 -->
-  <div id="quick-talk-popover" class="quick-talk-popover hidden" role="menu" aria-label="말하기 문구 선택">
-    <div class="quick-talk-grid">
-      <button type="button" class="quick-talk-chip title-font" data-talk="안녕하세요!">안녕하세요!</button>
-      <button type="button" class="quick-talk-chip title-font" data-talk="안녕히계세요~">안녕히계세요~</button>
-      <button type="button" class="quick-talk-chip wide title-font" data-talk="같이 바다 구경할래요?">같이 바다 구경할래요?</button>
-      <button type="button" class="quick-talk-chip wide title-font" data-talk="같이 여기 누울까요?">같이 여기 누울까요?</button>
-      <button type="button" class="quick-talk-chip short title-font" data-talk="네">네</button>
-      <button type="button" class="quick-talk-chip short title-font" data-talk="아니요">아니요</button>
-      <button type="button" class="quick-talk-chip short title-font" data-talk="고마워요!">고마워요!</button>
-    </div>
-    <div id="proximity-chat-box" class="proximity-chat-box">
-      <div id="proximity-chat-status" class="proximity-chat-status">모닥불이나 다른 다이버 가까이에 다가가면 대화할 수 있어요</div>
-      <form id="proximity-chat-form" class="proximity-chat-form" autocomplete="off">
-        <input id="proximity-chat-input" class="proximity-chat-input" type="text" maxlength="36" placeholder="가까운 다이버에게 말 건네기 (최대 36자)" disabled />
-        <button id="proximity-chat-send-btn" class="proximity-chat-send-btn title-font" type="submit" disabled>전송</button>
-      </form>
     </div>
   </div>
 
@@ -771,6 +744,15 @@
       </button>
     </div>
   </footer>
+
+  <!-- 화면 하단 독(#bottom-dock) 바로 위에 상시 배치된 캡슐형 근거리 채팅 입력 바 -->
+  <form id="chat-popover" class="chat-popover hud-exposed-chat" autocomplete="off" role="search" aria-label="근거리 다이버 대화">
+    <svg class="chat-bar-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+    </svg>
+    <input id="proximity-chat-input" class="chat-input" type="text" maxlength="36" placeholder="가까운 다이버에게만 내 말이 보여요" aria-label="가까운 다이버에게만 내 말이 보여요" />
+    <button id="proximity-chat-send-btn" class="chat-send-btn title-font" type="submit">전송</button>
+  </form>
 
   <!-- 후보 1: 하단 중앙 통합 독 (물속·수면에서는 영법 4종 + 잠수 / 섬 해변에서는 조개·타올 + 잠수로 자동 전환) -->
   <div id="bottom-dock" class="bottom-capsule-dock" role="toolbar" aria-label="행동 및 수영 영법 바">
@@ -1750,22 +1732,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=253"></script>
-  <script src="js/online.js?v=253"></script>
-  <script src="js/auth.js?v=253"></script>
-  <script src="js/sound.js?v=253"></script>
+  <script src="js/config.js?v=254"></script>
+  <script src="js/online.js?v=254"></script>
+  <script src="js/auth.js?v=254"></script>
+  <script src="js/sound.js?v=254"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=253"></script>
+  <script src="js/character.js?v=254"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=253"></script>
+  <script src="js/world.js?v=254"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=253"></script>
+  <script src="js/species_data.js?v=254"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=253"></script>
+  <script src="js/creatures.js?v=254"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=253"></script>
+  <script src="js/main.js?v=254"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
