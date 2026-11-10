@@ -20072,9 +20072,9 @@ class OceanMetaverseApp {
     const isSealFish = fishSpKey === 'seal';
     const turtleFinShapes = [
       { id: 'basic', label: '기본 통통 패들발' },
-      { id: 'sharp', label: '날렵 날개발·톱니' },
-      { id: 'veil', label: '물결 라인·물방울' },
-      { id: 'heart', label: '하트 패들·하트방울' }
+      { id: 'sharp', label: '날렵 날개발·제비꼬리' },
+      { id: 'veil', label: '물결 패들·물결꼬리' },
+      { id: 'heart', label: '하트 패들·하트꼬리' }
     ];
     const sealFinShapes = [
       { id: 'basic', label: '기본 통통 물갈퀴' },
