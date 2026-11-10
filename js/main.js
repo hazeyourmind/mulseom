@@ -2111,7 +2111,7 @@ class OceanMetaverseApp {
     }
   }
 
-  showSpeechBubble(labelItem, text, duration = 4.0) {
+  showSpeechBubble(labelItem, text, duration = 5.5) {
     if (!labelItem || !text) return;
     labelItem.bubble.textContent = text;
     labelItem.bubble.style.display = 'block';
@@ -9340,9 +9340,6 @@ class OceanMetaverseApp {
     if (proxInput) proxInput.disabled = false;
     if (proxSendBtn) {
       proxSendBtn.disabled = false;
-      proxSendBtn.addEventListener('mousedown', e => {
-        e.preventDefault();
-      });
     }
 
     if (chatForm && proxInput) {
@@ -9350,11 +9347,17 @@ class OceanMetaverseApp {
         e.preventDefault();
         e.stopPropagation();
         const val = String(proxInput.value || '').replace(/\s+/g, ' ').trim();
-        if (!val) return;
+        if (!val) {
+          proxInput.blur();
+          return;
+        }
         const sent = this.triggerPlayerChatOrEmote(val, false, 'wave', true);
         if (sent) {
           proxInput.value = '';
-          proxInput.focus();
+          proxInput.blur();
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
         }
       });
       proxInput.addEventListener('keydown', e => {
@@ -12623,7 +12626,7 @@ class OceanMetaverseApp {
       this.player.triggerHappy(1.5);
     }
     if (cleanText) {
-      this.showSpeechBubble(this.playerLabel, cleanText, 4.2);
+      this.showSpeechBubble(this.playerLabel, cleanText, 6.0);
     }
 
     if (!isEmote) return true;
@@ -16972,7 +16975,7 @@ class OceanMetaverseApp {
           ts: Date.now()
         });
       }
-      this.showSpeechBubble(peer.label, msg.text, 4.2);
+      this.showSpeechBubble(peer.label, msg.text, 6.0);
     }
 
     if (!msg.isEmote || !this.creaturesMgr) return;
