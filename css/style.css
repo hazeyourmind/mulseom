@@ -5548,7 +5548,6 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #second-bar,
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #today-sea-card,
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #right-rail,
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #left-quick-rail,
-body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #chat-popover,
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #bottom-dock,
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #action-pad,
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #hotspring-action-btn:not(.standing),
@@ -5562,6 +5561,11 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #sanctuary-prop-popov
     transform 1.95s cubic-bezier(0.22, 1, 0.36, 1),
     top 0.28s ease,
     background 0.2s ease;
+}
+
+body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #chat-popover {
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
 body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) #hotspring-action-btn.standing {

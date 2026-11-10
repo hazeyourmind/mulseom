@@ -7888,6 +7888,19 @@ class OceanMetaverseApp {
         if (e.key === 'Escape') document.activeElement.blur();
         return;
       }
+      if (
+        e.key === 'Enter' &&
+        !this.isWardrobeOpen &&
+        !this.isFishCustomizingOpen &&
+        !this._isAnyModalOpenForIdleBreath()
+      ) {
+        const proxChatInput = document.getElementById('proximity-chat-input');
+        if (proxChatInput && !proxChatInput.disabled) {
+          e.preventDefault();
+          proxChatInput.focus();
+          return;
+        }
+      }
       this.keys[e.code] = true;
 
       if (e.code === 'Escape' && this.isChillMode) {
@@ -7961,6 +7974,9 @@ class OceanMetaverseApp {
     dom.addEventListener('pointerdown', e => {
       downX = e.clientX;
       downY = e.clientY;
+      if (document.activeElement && document.activeElement.id === 'proximity-chat-input') {
+        document.activeElement.blur();
+      }
 
       if (
         (this.activeSpace === 'my_sanctuary' || (this.activeSpace === 'public' && this._canEditMainPublicBeach())) &&
@@ -9051,7 +9067,12 @@ class OceanMetaverseApp {
     const proxSendBtn = document.getElementById('proximity-chat-send-btn');
 
     if (proxInput) proxInput.disabled = false;
-    if (proxSendBtn) proxSendBtn.disabled = false;
+    if (proxSendBtn) {
+      proxSendBtn.disabled = false;
+      proxSendBtn.addEventListener('mousedown', e => {
+        e.preventDefault();
+      });
+    }
 
     if (chatForm && proxInput) {
       chatForm.addEventListener('submit', e => {
@@ -9062,15 +9083,27 @@ class OceanMetaverseApp {
         const sent = this.triggerPlayerChatOrEmote(val, false, 'wave', true);
         if (sent) {
           proxInput.value = '';
-          proxInput.blur();
+          proxInput.focus();
         }
       });
       proxInput.addEventListener('keydown', e => {
         e.stopPropagation();
-        if (e.key === 'Escape') {
+        if (
+          e.key === 'Escape' ||
+          (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !String(proxInput.value || '').trim())
+        ) {
+          e.preventDefault();
           proxInput.blur();
         }
       });
+      const joyZoneEl = document.getElementById('joystick-zone');
+      if (joyZoneEl) {
+        joyZoneEl.addEventListener('pointerdown', () => {
+          if (document.activeElement === proxInput) {
+            proxInput.blur();
+          }
+        }, { passive: true });
+      }
     }
 
     if (socialMenuBtn && socialDock) {
@@ -15060,6 +15093,7 @@ class OceanMetaverseApp {
     window.addEventListener('touchstart', wake, { passive: true });
     window.addEventListener('wheel', wake, { passive: true });
     window.addEventListener('keydown', wake, { passive: true });
+    window.addEventListener('input', wake, { passive: true });
     window.addEventListener('pointermove', e => {
       if (this._idleLastPtr.x < 0) {
         this._idleLastPtr.x = e.clientX;
@@ -15142,7 +15176,7 @@ class OceanMetaverseApp {
     }
 
     this.idleRestSec += dt;
-    if (this.idleRestSec >= 7.0 && !this.isIdleBreathing) {
+    if (this.idleRestSec >= 15.0 && !this.isIdleBreathing) {
       this.isIdleBreathing = true;
       document.body.classList.add('idle-breath-fade');
     }
