@@ -1282,7 +1282,22 @@ class OceanMetaverseApp {
   }
 
   onSanctuaryDecorsChanged() {
-    if (this.visitingNeighborSanctuary || this.activeSpace === 'public') return;
+    if (this.visitingNeighborSanctuary) return;
+    if (this.activeSpace === 'public') {
+      if (this._canEditMainPublicBeach() && this.world && typeof this.world.exportMainBeachCustomLayout === 'function') {
+        const layout = this.world.exportMainBeachCustomLayout();
+        this._mainBeachDecorSnapshot = layout;
+        try {
+          localStorage.setItem('mulseom_main_beach_layout_v1', JSON.stringify(layout));
+        } catch (e) {}
+        if (this._mainBeachDecorFlushTimer) clearTimeout(this._mainBeachDecorFlushTimer);
+        this._mainBeachDecorFlushTimer = setTimeout(() => {
+          this._mainBeachDecorFlushTimer = null;
+          this._saveMainBeachLayoutToServer(layout);
+        }, 300);
+      }
+      return;
+    }
     this._saveUserProfile();
     if (this.isLoggedInAccount() && this.online && typeof this.online.sendSanctuaryDecor === 'function' && this.world && typeof this.world.exportSanctuaryDecors === 'function') {
       this.online.sendSanctuaryDecor(this.world.exportSanctuaryDecors());
@@ -1326,6 +1341,7 @@ class OceanMetaverseApp {
       this._syncMyCustomFishBadgeUI();
       this._syncActiveBuddyChipUI();
       this._updateTodaySeaCard(0, true);
+      this._fetchMainBeachLayoutFromServer();
       return;
     }
 
@@ -1337,13 +1353,13 @@ class OceanMetaverseApp {
           !this.savedProfile.sanctuaryTowelSeededV40 &&
           !this.world.placedSanctuaryDecors.some(d => d && d.kindId === 'linen_towel')
         ) {
-          this.world.placeSanctuaryDecor('linen_towel', -3.25, 1.45, 0.22, true);
+          this.world.placeSanctuaryDecor('linen_towel', -3.25, 1.45, 0.22, true, 'my_sanctuary');
           this.world.refreshSanctuarySeat();
         }
       } else if (!this.savedProfile.sanctuaryPhilosophyV2) {
         this.world.applyDefaultSanctuaryStarter(true);
       } else {
-        this.world.clearSanctuaryDecors(true);
+        this.world.clearSanctuaryDecors(true, 'my_sanctuary');
       }
       this._sanctuaryDecorSnapshot = typeof this.world.exportSanctuaryDecors === 'function'
         ? this.world.exportSanctuaryDecors()
@@ -1431,6 +1447,7 @@ class OceanMetaverseApp {
     this._syncMySanctuaryToNeighborRegistry();
     this._syncSwimStyleTabs();
     this._syncActiveBuddyChipUI();
+    this._fetchMainBeachLayoutFromServer();
   }
 
   _applyAccountProfileToLiveSession(profile) {
@@ -1652,6 +1669,7 @@ class OceanMetaverseApp {
     this._refreshAccountUI();
     this._updateSanctuaryHUD();
     this._syncSanctuarySaveHint();
+    this._fetchMainBeachLayoutFromServer();
     if (this.isFirstStart && this.isWardrobeOpen) {
       this._setStartStudioSceneMode(true);
     }
@@ -4550,6 +4568,17 @@ class OceanMetaverseApp {
   }
 
   async logoutAccountToGuest() {
+    if (this.isSanctuaryDecorating && this.activeSpace === 'public' && this._canEditMainPublicBeach() && this.world && typeof this.world.exportMainBeachCustomLayout === 'function') {
+      const currentMainLayout = this.world.exportMainBeachCustomLayout();
+      this._mainBeachDecorSnapshot = currentMainLayout;
+      try {
+        localStorage.setItem('mulseom_main_beach_layout_v1', JSON.stringify(currentMainLayout));
+      } catch (e) {}
+      try {
+        await this._saveMainBeachLayoutToServer(currentMainLayout);
+      } catch (e) {}
+      this.setSanctuaryDecorateMode(false, false);
+    }
     const auth = this._cloudAuth();
     if (this.isLoggedInAccount()) {
       const payload = this._buildCurrentProfilePayload(false);

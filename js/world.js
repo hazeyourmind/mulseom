@@ -11045,13 +11045,13 @@ class IslandOceanWorld {
   }
 
   applyDefaultSanctuaryStarter(skipSave = true) {
-    this.clearSanctuaryDecors(true);
+    this.clearSanctuaryDecors(true, 'my_sanctuary');
     // 산책하며 의자(앉기)와 해변타올(눕기)을 모두 바로 체험할 수 있는 아늑한 기본 5종 배치
-    this.placeSanctuaryDecor('parasol', -0.90, -0.80, 0.25, true);
-    this.placeSanctuaryDecor('beach_chair', 0.42, -0.42, -0.12, true);
-    this.placeSanctuaryDecor('linen_towel', -2.92, 1.30, 0.22, true);
-    this.placeSanctuaryDecor('shell_set', 1.45, 0.65, 0.55, true);
-    this.placeSanctuaryDecor('shell_set', 0.65, 1.55, 1.35, true);
+    this.placeSanctuaryDecor('parasol', -0.90, -0.80, 0.25, true, 'my_sanctuary');
+    this.placeSanctuaryDecor('beach_chair', 0.42, -0.42, -0.12, true, 'my_sanctuary');
+    this.placeSanctuaryDecor('linen_towel', -2.92, 1.30, 0.22, true, 'my_sanctuary');
+    this.placeSanctuaryDecor('shell_set', 1.45, 0.65, 0.55, true, 'my_sanctuary');
+    this.placeSanctuaryDecor('shell_set', 0.65, 1.55, 1.35, true, 'my_sanctuary');
     this.refreshSanctuarySeat();
     if (!skipSave && window.oceanApp && typeof window.oceanApp.onSanctuaryDecorsChanged === 'function') {
       window.oceanApp.onSanctuaryDecorsChanged();
