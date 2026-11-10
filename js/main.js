@@ -13897,8 +13897,35 @@ class OceanMetaverseApp {
       }
       return;
     }
-    if (this.player && this.player.group && !this.player.group.visible && !this.isChillMode) {
-      this.player.group.visible = true;
+    const curEggCheckFish = (this.activeSpace === 'my_sanctuary' && this.isSanctuaryFishObserveOpen)
+      ? ((this.myCustomFishes || [])[this.selectedMyFishIndex] || null)
+      : null;
+    const hideSelfForEggCloseup = Boolean(
+      this.activeSpace === 'my_sanctuary' &&
+      this.isSanctuaryFishObserveOpen &&
+      !this._babySeaJumpAnim &&
+      this.world &&
+      this.world.sanctuaryClamCradle &&
+      ((curEggCheckFish && (curEggCheckFish.stage === 'egg' || curEggCheckFish.justHatchedOnCradle)) || this.selectedMyFishIndex === -1 || (this.myCustomFishes || []).length === 0)
+    );
+    this.isObservingClamCradleEgg = hideSelfForEggCloseup;
+    if (this.player && this.player.group && !this.isFishCustomizingOpen) {
+      this.player.group.visible = !hideSelfForEggCloseup && !this.isChillMode;
+    }
+    if (this.playerLabel && !this.isFishCustomizingOpen && hideSelfForEggCloseup) {
+      if (this.playerLabel.el) this.playerLabel.el.style.display = 'none';
+      if (this.playerLabel.bubble) this.playerLabel.bubble.style.display = 'none';
+    }
+    if (this.remotePeers && hideSelfForEggCloseup) {
+      this.remotePeers.forEach(peer => {
+        if (peer && peer.char && peer.char.group) {
+          peer.char.group.visible = false;
+        }
+        if (peer && peer.label) {
+          if (peer.label.el) peer.label.el.style.display = 'none';
+          if (peer.label.bubble) peer.label.bubble.style.display = 'none';
+        }
+      });
     }
 
     let moveX = this.joyVec.x;
@@ -14689,10 +14716,14 @@ class OceanMetaverseApp {
       : null;
     const camTargetLift = this.waterState === 'land' ? 1.05 : 0.80;
     if (jumpingBabyInst) {
+      const ba = this._babySeaJumpAnim;
+      const uJump = Math.min(1, Math.max(0, ba.elapsed / Math.max(0.2, ba.duration)));
+      const lookAhead = 0.65 * (1 - uJump * 0.5);
+      const jYaw = typeof ba.jumpYaw === 'number' ? ba.jumpYaw : 0;
       desiredTarget.set(
-        jumpingBabyInst.root.position.x,
-        jumpingBabyInst.root.position.y + 0.18,
-        jumpingBabyInst.root.position.z
+        jumpingBabyInst.root.position.x + Math.sin(jYaw) * lookAhead,
+        Math.max(ba.endPos.y, jumpingBabyInst.root.position.y * 0.85),
+        jumpingBabyInst.root.position.z + Math.cos(jYaw) * lookAhead
       );
     } else if (swimPartner) {
       desiredTarget.set(
@@ -14716,13 +14747,7 @@ class OceanMetaverseApp {
     } else if (isObservingClamCradleEgg) {
       // 진주 조개 요람의 알/갓 태어난 아기 물고기 정면 클로즈업 유지 + OrbitControls 자유 시점 회전/줌 100% 허용!
       const cradle = this.world.sanctuaryClamCradle;
-      const cradleFrontYaw = (cradle.root && typeof cradle.root.rotation.y === 'number') ? cradle.root.rotation.y : 0.34;
-      const isMob = this._isMobileLayout();
-      desiredTarget.set(
-        cradle.x - Math.sin(cradleFrontYaw) * 0.12,
-        cradle.y + (isMob ? 0.38 : 0.46),
-        cradle.z - Math.cos(cradleFrontYaw) * 0.12
-      );
+      desiredTarget.set(cradle.x, cradle.y + 0.42, cradle.z);
     } else {
       desiredTarget.set(this.playerPos.x, this.playerPos.y + camTargetLift, this.playerPos.z);
     }
@@ -16978,7 +17003,8 @@ class OceanMetaverseApp {
 
     this.remotePeers.forEach(peer => {
       if (!peer.char || !peer.char.group) return;
-      const showPeer = Boolean(myNetSpace !== 'my_sanctuary' && peer.spaceId === myNetSpace);
+      const hideRemoteForStudio = Boolean((this.isFishCustomizingOpen && this.activeSpace === 'my_sanctuary') || this.isObservingClamCradleEgg);
+      const showPeer = Boolean(!hideRemoteForStudio && myNetSpace !== 'my_sanctuary' && peer.spaceId === myNetSpace);
       if (!showPeer) {
         if (peer.char.group.visible) peer.char.group.visible = false;
         if (peer.buddyObj && peer.buddyObj.root && peer.buddyObj.root.visible) {
@@ -18414,37 +18440,16 @@ class OceanMetaverseApp {
       return;
     }
 
-    const cradle = this.world && this.world.sanctuaryClamCradle;
-    if (!cradle || !this.playerPos) {
-      this._openClamCradleAtArrival(preferNewEgg);
-      return;
-    }
-    const dx = cradle.x - this.playerPos.x;
-    const dz = cradle.z - this.playerPos.z;
-    const cDist = Math.hypot(dx, dz);
-
-    if (cDist <= 2.85) {
-      this.approachingClamCradle = false;
-      this.approachingSanctuaryFishId = null;
-      this.targetWalkPoint = null;
-      this.playerRotY = Math.atan2(dx, dz);
-      if (this.player && this.player.group) {
-        this.player.group.rotation.y = this.playerRotY;
-      }
-      this._openClamCradleAtArrival(preferNewEgg);
-      return;
-    }
-
-    if (this.isSanctuaryFishObserveOpen || this.isFishCustomizingOpen) {
-      this.closeMyFishLiveHUD(false);
-    }
+    // 캐릭터가 이동해서 알을 가리지 않도록 어디서 누르든 즉시 제자리에서 알만 클로즈업
+    this.approachingClamCradle = false;
     this.approachingSanctuaryFishId = null;
-    this.approachingClamCradle = true;
-    this._approachingCradlePreferNewEgg = Boolean(preferNewEgg);
-    this.targetWalkPoint = new window.THREE.Vector3(cradle.x, cradle.y, cradle.z);
+    this.targetWalkPoint = null;
+    this._openClamCradleAtArrival(preferNewEgg);
   }
 
   _openClamCradleAtArrival(preferNewEgg = false) {
+    this.approachingClamCradle = false;
+    this.isObservingClamCradleEgg = true;
     const list = Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [];
     const activeEggIdx = list.findIndex(f => f && (f.stage === 'egg' || f.justHatchedOnCradle));
     if (activeEggIdx >= 0 && !preferNewEgg) {
@@ -18464,49 +18469,41 @@ class OceanMetaverseApp {
     } else {
       this.openMyFishModal(true);
     }
-    this._focusCameraOnClamCradleEgg();
+    if (this.player && this.player.group) {
+      this.player.group.visible = false;
+    }
+    if (this.playerLabel) {
+      if (this.playerLabel.el) this.playerLabel.el.style.display = 'none';
+      if (this.playerLabel.bubble) this.playerLabel.bubble.style.display = 'none';
+    }
+    this._focusCameraOnClamCradleEgg(false);
   }
 
-  _focusCameraOnClamCradleEgg(zoomCloser = false, snapOwnerPose = true) {
+  _focusCameraOnClamCradleEgg(zoomCloser = false) {
     const cradle = this.world && this.world.sanctuaryClamCradle;
     if (!cradle || !this.controls) return;
     this.controls.turntableMode = false;
+    this.isObservingClamCradleEgg = true;
 
-    // 진주 조개 요람이 열려 있는 정면 각도 (기본 0.34 rad)
+    // 알 클로즈업 중에는 내 캐릭터가 카메라와 알 사이를 가리지 않도록 숨김 유지
+    if (this.player && this.player.group) {
+      this.player.group.visible = false;
+    }
+    if (this.playerLabel) {
+      if (this.playerLabel.el) this.playerLabel.el.style.display = 'none';
+      if (this.playerLabel.bubble) this.playerLabel.bubble.style.display = 'none';
+    }
+
+    // 열린 조개 요람의 정면(cradle.root.rotation.y === 0.34 방향)에서 알만 깨끗하게 클로즈업
     const cradleFrontYaw = (cradle.root && typeof cradle.root.rotation.y === 'number')
       ? cradle.root.rotation.y
       : 0.34;
-
-    // 주인이 요람 정면 시야를 등지거나 가리지 않도록, 요람 정면 좌측 앞(반경 1.48m)에 서서 알을 다정하게 바라보도록 배치
-    if (snapOwnerPose && !this.visitingNeighborSanctuary && this.playerPos && this.world) {
-      const ownerStandAng = cradleFrontYaw - 0.58;
-      const standDist = 1.48;
-      const px = cradle.x + Math.sin(ownerStandAng) * standDist;
-      const pz = cradle.z + Math.cos(ownerStandAng) * standDist;
-      const py = this.world._getRealmGroundHeight('my_sanctuary', px, pz);
-      this.playerPos.set(px, py, pz);
-      this.playerVelX = 0;
-      this.playerVelZ = 0;
-      this.targetWalkPoint = null;
-      this.approachingClamCradle = false;
-      this.playerRotY = Math.atan2(cradle.x - px, cradle.z - pz);
-      if (this.player && this.player.group) {
-        this.player.group.position.copy(this.playerPos);
-        this.player.group.rotation.y = this.playerRotY;
-      }
-      if (this.player && typeof this.player.setFishObserveMode === 'function') {
-        this.player.setFishObserveMode(true, 0.12);
-      }
-    }
-
     const isMob = this._isMobileLayout();
-    const camDist = zoomCloser ? (isMob ? 3.85 : 2.75) : (isMob ? 4.55 : 3.45);
-    // 요람과 주인이 함께 예쁘게 담기는 정면 각도
-    const frontTheta = cradleFrontYaw + 0.14;
-    const targetX = cradle.x - Math.sin(cradleFrontYaw) * 0.12;
-    const targetZ = cradle.z - Math.cos(cradleFrontYaw) * 0.12;
-    this.controls.target.set(targetX, cradle.y + (isMob ? 0.38 : 0.46), targetZ);
-    this.controls.setOrbitState(frontTheta, isMob ? 1.20 : 1.23, camDist, false);
+    const targetPhi = zoomCloser ? (isMob ? 1.18 : 1.22) : (isMob ? 1.15 : 1.18);
+    const camDist = zoomCloser ? (isMob ? 2.25 : 1.95) : (isMob ? 2.65 : 2.30);
+
+    this.controls.target.set(cradle.x, cradle.y + 0.42, cradle.z);
+    this.controls.setOrbitState(cradleFrontYaw, targetPhi, camDist, false);
   }
 
   _focusCameraForFishCustomizing(open, inst = null, keepRotation = false) {
@@ -18618,15 +18615,31 @@ class OceanMetaverseApp {
 
     const selFish = list[this.selectedMyFishIndex];
     if (!selFish || selFish.stage === 'egg' || selFish.justHatchedOnCradle || this.selectedMyFishIndex === -1) {
+      this.isObservingClamCradleEgg = true;
       if (this.player && typeof this.player.setFishObserveMode === 'function') {
         this.player.setFishObserveMode(false, 0);
       }
+      if (this.player && this.player.group) {
+        this.player.group.visible = false;
+      }
+      if (this.playerLabel) {
+        if (this.playerLabel.el) this.playerLabel.el.style.display = 'none';
+        if (this.playerLabel.bubble) this.playerLabel.bubble.style.display = 'none';
+      }
       this._focusCameraOnClamCradleEgg(Boolean(selFish && selFish.justHatchedOnCradle));
     } else if (selFish.habitat === 'public') {
+      this.isObservingClamCradleEgg = false;
+      if (!this.isFishCustomizingOpen && !this.isChillMode) {
+        if (this.player && this.player.group) this.player.group.visible = true;
+      }
       if (this.player && typeof this.player.setFishObserveMode === 'function') {
         this.player.setFishObserveMode(false, 0);
       }
     } else {
+      this.isObservingClamCradleEgg = false;
+      if (!this.isFishCustomizingOpen && !this.isChillMode) {
+        if (this.player && this.player.group) this.player.group.visible = true;
+      }
       this._setupTwoShotFishObservePose(selFish);
     }
 
@@ -18640,7 +18653,11 @@ class OceanMetaverseApp {
     const wasCustomizing = this.isFishCustomizingOpen;
     this.fishCustomPreviewOverrides = null;
     this.isSanctuaryFishObserveOpen = false;
+    this.isObservingClamCradleEgg = false;
     this.isFishCustomizingOpen = false;
+    if (this.world && this.world.sanctuaryClamCradle && this.world.sanctuaryClamCradle.root && !this._babySeaJumpAnim) {
+      this.world.sanctuaryClamCradle.root.visible = true;
+    }
     document.body.classList.remove('fish-custom-open');
     document.body.classList.remove('fish-observe-open');
     if (this.player && typeof this.player.setFishObserveMode === 'function') {
@@ -18857,7 +18874,7 @@ class OceanMetaverseApp {
     if (this.player && typeof this.player.triggerFishInteract === 'function') {
       this.player.triggerFishInteract('pet', 1.5);
     }
-    this._focusCameraOnClamCradleEgg(false);
+    this._focusCameraOnClamCradleEgg(true);
     this.sound.playFishTouch(this.playerPos);
     this._syncMyCustomFish3DEntities(true);
     this._saveUserProfile();
@@ -18937,8 +18954,8 @@ class OceanMetaverseApp {
     const hatchedInst = this._sanctFishInstances.get(fish.id);
     if (hatchedInst && hatchedInst.root && cradle) {
       hatchedInst.root.position.set(cradle.x, cradle.y + 0.52, cradle.z);
-      // 갓 태어난 아기 물고기가 정면 카메라와 주인을 바라보며 방긋 인사하도록 회전
-      hatchedInst.root.rotation.y = cradleFrontYaw + 0.14;
+      // 갓 태어난 아기 물고기가 정면 카메라를 바라보며 방긋 인사하도록 회전
+      hatchedInst.root.rotation.y = cradleFrontYaw;
       hatchedInst.pettingAnimTimer = 2.4;
       hatchedInst.excitedTimer = 3.0;
     }
@@ -18952,7 +18969,7 @@ class OceanMetaverseApp {
     if (this.player) {
       this.player.triggerHappy(2.4);
     }
-    this._focusCameraOnClamCradleEgg(true, true);
+    this._focusCameraOnClamCradleEgg(true);
     this._syncMyCustomFishBadgeUI();
     this._refreshBookTabCounts();
     this._saveUserProfile();
@@ -18999,6 +19016,7 @@ class OceanMetaverseApp {
     }
 
     fish.justHatchedOnCradle = false;
+    this.isObservingClamCradleEgg = false;
     this.sound.ensureReady();
     this.sound.playPop();
     this.sound.playBubbleRing(this.playerPos);
@@ -19009,6 +19027,14 @@ class OceanMetaverseApp {
     this.closeMyFishLiveHUD(false);
 
     if (hatchedInst && hatchedInst.root && cradle && THREE) {
+      // ★ 핵심: 조개 요람의 거대한 보라색 상단 뚜껑이 등 뒤 카메라를 가리지 않도록 점프 연출 중 요람을 일시 숨김
+      if (cradle.root) {
+        cradle.root.visible = false;
+      }
+      if (this.player && this.player.group && !this.isChillMode) {
+        this.player.group.visible = true;
+      }
+
       const cAng = Math.atan2(cradle.z, cradle.x);
       const spawnR = 13.6;
       const sx = Math.cos(cAng) * spawnR;
@@ -19019,6 +19045,33 @@ class OceanMetaverseApp {
       const jumpDz = sz - cradle.z;
       const jumpYaw = Math.atan2(jumpDx, jumpDz);
 
+      const startPos = new THREE.Vector3(
+        cradle.x + Math.sin(jumpYaw) * 0.45,
+        cradle.y + 0.58,
+        cradle.z + Math.cos(jumpYaw) * 0.45
+      );
+      const endPos = new THREE.Vector3(sx, sy, sz);
+
+      // 캐릭터는 카메라 시야를 절대 가리지 않도록 왼쪽 뒤편에 배치
+      if (this.playerPos) {
+        const sideAngle = jumpYaw - Math.PI * 0.65;
+        const px = cradle.x + Math.sin(sideAngle) * 1.85;
+        const pz = cradle.z + Math.cos(sideAngle) * 1.85;
+        const py = this.world._getRealmGroundHeight('my_sanctuary', px, pz);
+        this.playerPos.set(px, py, pz);
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        this.targetWalkPoint = null;
+        this.playerRotY = jumpYaw;
+        if (this.player && this.player.group) {
+          this.player.group.position.copy(this.playerPos);
+          this.player.group.rotation.y = jumpYaw;
+        }
+      }
+      if (this.player) {
+        this.player.triggerHappy(2.4);
+      }
+
       hatchedInst.angle = cAng;
       hatchedInst.orbitR = spawnR;
       hatchedInst.aiState = 'hover';
@@ -19026,35 +19079,28 @@ class OceanMetaverseApp {
       hatchedInst.observeAnchorX = sx;
       hatchedInst.observeAnchorY = sy;
       hatchedInst.observeAnchorZ = sz;
-      hatchedInst.root.rotation.y = jumpYaw;
+      hatchedInst.root.position.copy(startPos);
+      hatchedInst.root.rotation.set(-0.32, jumpYaw, 0);
 
-      // 주인 캐릭터도 요람 옆에서 바다로 뛰어드는 아기 물고기 뒷모습을 바라보며 손 흔들어 응원!
-      if (this.playerPos) {
-        this.playerRotY = jumpYaw;
-        if (this.player && this.player.group) {
-          this.player.group.rotation.y = this.playerRotY;
-        }
-      }
-      if (this.player) {
-        this.player.triggerHappy(2.4);
-      }
-
-      // 카메라를 아기 물고기 등 뒤(behindTheta = jumpYaw + Math.PI)로 회전시켜
-      // 물고기의 귀여운 뒷모습이 바다를 향해 포물선으로 날아가 '풍덩!' 입수하는 장면을 연출!
+      // 조개 뚜껑이 숨겨진 상태에서 아기 물고기 등 뒤(behindTheta) 위쪽에서 바다를 향해 시원하게 내려다보는 구도
       if (this.controls) {
         const isMob = this._isMobileLayout();
         const behindTheta = jumpYaw + Math.PI;
         this.controls.turntableMode = false;
-        this.controls.target.set(cradle.x + jumpDx * 0.22, cradle.y + 0.55, cradle.z + jumpDz * 0.22);
-        this.controls.setOrbitState(behindTheta, isMob ? 1.16 : 1.18, isMob ? 4.85 : 3.75, false);
+        this.controls.target.set(
+          startPos.x + Math.sin(jumpYaw) * 0.85,
+          startPos.y + 0.12,
+          startPos.z + Math.cos(jumpYaw) * 0.85
+        );
+        this.controls.setOrbitState(behindTheta, isMob ? 1.04 : 1.08, isMob ? 3.25 : 2.75, false);
       }
 
       this._babySeaJumpAnim = {
         fishId: fish.id,
         fishName: fish.name,
         inst: hatchedInst,
-        startPos: new THREE.Vector3(cradle.x, cradle.y + 0.52, cradle.z),
-        endPos: new THREE.Vector3(sx, sy, sz),
+        startPos,
+        endPos,
         jumpYaw,
         splashTriggered: false,
         elapsed: 0,
@@ -21123,8 +21169,7 @@ class OceanMetaverseApp {
         this.sound.ensureReady();
         this.sound.playPop();
         const eggIdx = (this.myCustomFishes || []).findIndex(f => f && (f.stage === 'egg' || f.justHatchedOnCradle));
-        const cDist = this.playerPos ? Math.hypot(cradle.x - this.playerPos.x, cradle.z - this.playerPos.z) : 99;
-        if (eggIdx >= 0 && cDist <= 2.85) {
+        if (eggIdx >= 0 && this.isSanctuaryFishObserveOpen && this.isObservingClamCradleEgg) {
           this.selectedMyFishIndex = eggIdx;
           this.openMyFishModal(false);
           const targetF = this.myCustomFishes[eggIdx];
@@ -21281,23 +21326,35 @@ class OceanMetaverseApp {
     // 아기 물고기 요람 -> 바다 입수 포물선 점프 연출 (물고기 뒷모습 팔로우 + 수면 통과 시 '풍덩!' 물보라 연출)
     if (this._babySeaJumpAnim) {
       const ba = this._babySeaJumpAnim;
-      ba.elapsed += dt;
-      const u = Math.min(1, ba.elapsed / Math.max(0.2, ba.duration));
-      const easeU = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
       const inst = ba.inst;
-      if (inst && inst.root) {
-        inst.root.position.lerpVectors(ba.startPos, ba.endPos, easeU);
-        inst.root.position.y += Math.sin(u * Math.PI) * 1.48;
+      if (!inst || !inst.root || this.activeSpace !== 'my_sanctuary') {
+        if (this.world && this.world.sanctuaryClamCradle && this.world.sanctuaryClamCradle.root) {
+          this.world.sanctuaryClamCradle.root.visible = true;
+        }
+        this._babySeaJumpAnim = null;
+      } else {
+        ba.elapsed += dt;
+        const u = Math.min(1, Math.max(0, ba.elapsed / Math.max(0.2, ba.duration)));
+        const ease = 1 - Math.pow(1 - u, 2.2);
+        inst.root.position.lerpVectors(ba.startPos, ba.endPos, ease);
+        inst.root.position.y += Math.sin(u * Math.PI) * 1.45;
         const dx = ba.endPos.x - ba.startPos.x;
         const dz = ba.endPos.z - ba.startPos.z;
         const jumpYaw = typeof ba.jumpYaw === 'number' ? ba.jumpYaw : Math.atan2(dx, dz);
-        inst.root.rotation.y = jumpYaw;
-        // 위로 솟구칠 때는 고개를 들고, 바다로 다이빙할 때는 아래로 숙이며 입수하는 역동적인 피치 각도
-        inst.root.rotation.x = (u - 0.45) * 1.15;
+        const pitch = -Math.cos(u * Math.PI) * 0.62;
+        inst.root.rotation.set(pitch, jumpYaw, Math.sin(u * Math.PI * 4) * 0.12);
         this.world.animateCustomFishMesh(inst.root, elapsed, 1.85, inst);
 
-        // 수면 진입 순간(u >= 0.76) 1차 '풍덩!' 수면 물보라 & 입수 사운드
-        if (!ba.splashTriggered && u >= 0.76) {
+        if (this.controls) {
+          const behindTheta = jumpYaw + Math.PI;
+          const isMob = this._isMobileLayout();
+          const curPhi = THREE.MathUtils.lerp(isMob ? 1.04 : 1.08, isMob ? 1.00 : 1.04, u);
+          const curDist = THREE.MathUtils.lerp(isMob ? 3.25 : 2.75, isMob ? 3.85 : 3.20, u);
+          this.controls.setOrbitState(behindTheta, curPhi, curDist, false);
+        }
+
+        // 수면 진입 순간(u >= 0.78) 1차 '풍덩!' 수면 물보라 & 입수 사운드
+        if (!ba.splashTriggered && u >= 0.78) {
           ba.splashTriggered = true;
           const splashPos = { x: inst.root.position.x, y: -0.52, z: inst.root.position.z };
           if (this.creaturesMgr) {
@@ -21320,10 +21377,13 @@ class OceanMetaverseApp {
           this.sound.ensureReady();
           this.sound.playBubbleRing(splashPos);
         }
-      }
-      if (u >= 1) {
-        if (inst && inst.root) {
+
+        if (u >= 1) {
+          if (this.world && this.world.sanctuaryClamCradle && this.world.sanctuaryClamCradle.root) {
+            this.world.sanctuaryClamCradle.root.visible = true;
+          }
           inst.root.rotation.x = 0;
+          inst.root.rotation.z = 0;
           // 입수 완료 후 주인을 향해 반갑게 돌아보며 하트 인사!
           if (this.playerPos) {
             inst.root.rotation.y = Math.atan2(this.playerPos.x - ba.endPos.x, this.playerPos.z - ba.endPos.z);
@@ -21333,19 +21393,19 @@ class OceanMetaverseApp {
           inst.observeAnchorX = ba.endPos.x;
           inst.observeAnchorY = ba.endPos.y;
           inst.observeAnchorZ = ba.endPos.z;
+          if (this.creaturesMgr) {
+            this.creaturesMgr.spawnBubbleRing(ba.endPos, true);
+            this.creaturesMgr.spawnHeartBubbles(ba.endPos, 16, true);
+          }
+          this.sound.ensureReady();
+          this.sound.playBubble();
+          this.showToast(
+            '',
+            `'${ba.fishName}'가 풍덩! 내 해변 바다로 들어갔어요`,
+            ''
+          );
+          this._babySeaJumpAnim = null;
         }
-        if (this.creaturesMgr) {
-          this.creaturesMgr.spawnBubbleRing(ba.endPos, true);
-          this.creaturesMgr.spawnHeartBubbles(ba.endPos, 16, true);
-        }
-        this.sound.ensureReady();
-        this.sound.playBubble();
-        this.showToast(
-          '',
-          `'${ba.fishName}'가 풍덩! 내 해변 바다로 들어갔어요`,
-          ''
-        );
-        this._babySeaJumpAnim = null;
       }
     }
 
@@ -21702,7 +21762,7 @@ class OceanMetaverseApp {
           const cradleFrontYaw = (cradle.root && typeof cradle.root.rotation.y === 'number')
             ? cradle.root.rotation.y
             : 0.34;
-          inst.root.rotation.y = cradleFrontYaw + 0.14;
+          inst.root.rotation.y = cradleFrontYaw;
           this.world.animateCustomFishMesh(inst.root, elapsed, 1.15, inst);
           continue;
         }
