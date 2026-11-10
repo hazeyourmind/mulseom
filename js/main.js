@@ -1570,10 +1570,18 @@ class OceanMetaverseApp {
   }
 
   _isDevOrAdminUser() {
-    if (IS_DEV || Boolean(window.Game && (window.Game.ENV === 'development' || window.Game.ADMIN_TEST_MODE))) {
+    const auth = this._cloudAuth();
+    const uid = String((auth && auth.user && auth.user.id) || this.activeAccountKey || '').trim();
+    const ownerId = typeof this._getSanctuaryOwnerId === 'function' ? String(this._getSanctuaryOwnerId() || '').trim() : '';
+    if (
+      uid === 'kakao:5171804245' ||
+      uid === 'uid_kakao:5171804245' ||
+      ownerId === 'kakao:5171804245' ||
+      ownerId === 'uid_kakao:5171804245'
+    ) {
       return true;
     }
-    const isAdminNick = name => (name === '물섬주인장' || name === '바다주인장');
+    const isAdminNick = name => (name === '물섬주인장');
     const playerName = (this.player && this.player.config && typeof this.player.config.name === 'string')
       ? this.player.config.name.trim()
       : '';
@@ -1582,7 +1590,6 @@ class OceanMetaverseApp {
       ? this.savedProfile.config.name.trim()
       : '';
     if (isAdminNick(savedName)) return true;
-    const auth = this._cloudAuth();
     const authName = (auth && auth.user && typeof auth.user.nickname === 'string')
       ? auth.user.nickname.trim()
       : '';
@@ -1591,7 +1598,26 @@ class OceanMetaverseApp {
   }
 
   _applyDevOrAdminResourceGrant() {
-    if (!this._isDevOrAdminUser()) return false;
+    if (!this._isDevOrAdminUser()) {
+      let reverted = false;
+      if (this.treasures && typeof this.treasures === 'object') {
+        const sg = Math.floor(Number(this.treasures.seaglass) || 0);
+        const pl = Math.floor(Number(this.treasures.pearl) || 0);
+        const ss = Math.floor(Number(this.treasures.starsand) || 0);
+        if (sg >= 200 && pl >= 200 && ss >= 200) {
+          this.treasures = { seaglass: 5, pearl: 3, starsand: 3 };
+          reverted = true;
+        }
+      }
+      if (Math.floor(Number(this.sanctuaryFoodCount) || 0) >= 200) {
+        this.sanctuaryFoodCount = 1;
+        reverted = true;
+      }
+      if (reverted && typeof this.saveProfile === 'function') {
+        this.saveProfile();
+      }
+      return false;
+    }
     if (!this.treasures || typeof this.treasures !== 'object') {
       this.treasures = { seaglass: 300, pearl: 300, starsand: 300 };
     } else {
