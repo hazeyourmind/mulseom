@@ -8805,7 +8805,7 @@ class SeaCreaturesManager {
   getCustomFishThumbnailUrl(fishData, isSquare = true, renderer = null) {
     if (!fishData || typeof fishData !== 'object') return '';
     const sig = [
-      'cf_v3',
+      'cf_v4',
       fishData.species || 'shark',
       fishData.stage || 'adult',
       fishData.bodyColor || '',

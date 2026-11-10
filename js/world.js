@@ -14337,6 +14337,19 @@ class IslandOceanWorld {
     return this._customFinRayTex;
   }
 
+  _getCustomSmoothFinTexture() {
+    if (this._customSmoothFinTex) return this._customSmoothFinTex;
+    this._customSmoothFinTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+      const bg = ctx.createLinearGradient(0, h, w * 0.85, 0);
+      bg.addColorStop(0.00, '#ffffff');
+      bg.addColorStop(0.65, '#f4f9fc');
+      bg.addColorStop(1.00, '#dbeafe');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+    });
+    return this._customSmoothFinTex;
+  }
+
   _getTurtleLimbTexture(bodyHex = '#10b981', finHex = '#fde047') {
     if (!this._turtleLimbTexCache) this._turtleLimbTexCache = new Map();
     const key = `${bodyHex}|${finHex}|turtle_limb_v2`;
@@ -15124,7 +15137,36 @@ class IslandOceanWorld {
         let localChord = chordCenter + sc * halfChord;
         let localThick = st * halfThick * edgeRound;
 
-        if (mode === 'shark_tail') {
+        if (mode === 'shark_dorsal') {
+          const tipRound = u > 0.86 ? Math.sqrt(Math.max(0.001, 1 - Math.pow((u - 0.86) / 0.14, 2))) : 1.0;
+          const leadZ = width * (0.52 * Math.pow(1.0 - u, 0.72) - 0.24 * Math.pow(u, 1.15));
+          const trailNotch = Math.sin(u * Math.PI) * width * 0.16;
+          const trailZ = -width * (0.48 - 0.12 * u) + trailNotch - 0.20 * width * Math.pow(u, 1.15);
+          const midZ = 0.5 * (leadZ + trailZ);
+          const halfC = Math.max(0.012, 0.5 * (leadZ - trailZ) * tipRound);
+          localSpan = spanDist;
+          localChord = midZ + sc * halfC;
+          localThick = st * halfThick * (0.85 + 0.15 * sc) * (1.0 - 0.35 * u) * tipRound;
+        } else if (mode === 'shark_pectoral') {
+          const tipRound = u > 0.86 ? Math.sqrt(Math.max(0.001, 1 - Math.pow((u - 0.86) / 0.14, 2))) : 1.0;
+          const leadZ = width * (0.48 * Math.pow(1.0 - u, 0.68) - 0.32 * Math.pow(u, 1.12));
+          const trailZ = -width * (0.44 - 0.10 * u) + Math.sin(u * Math.PI) * width * 0.10 - 0.26 * width * Math.pow(u, 1.12);
+          const midZ = 0.5 * (leadZ + trailZ);
+          const halfC = Math.max(0.010, 0.5 * (leadZ - trailZ) * tipRound);
+          localSpan = spanDist;
+          localChord = midZ + sc * halfC;
+          localThick = st * halfThick * (1.0 - 0.42 * u) * tipRound - Math.pow(u, 1.6) * 0.024;
+        } else if (mode === 'shark_veil') {
+          const asymScale = sc >= 0 ? (1.0 + 0.42 * sc) : (1.0 + 0.22 * Math.abs(sc));
+          const lobeFork = Math.pow(Math.abs(sc), 1.12) * u * length * 0.56 * asymScale;
+          const centerNotch = (1 - Math.abs(sc) * 0.78) * u * length * 0.28;
+          const softWave = Math.sin(sc * Math.PI * 2.0) * 0.04 * u * length;
+          localSpan = tailRootForward - (u * length * (0.74 * asymScale) + lobeFork - centerNotch + softWave);
+          const asymHeight = sc >= 0 ? (sc * 1.16) : (sc * 0.78);
+          const tipTap = u > 0.88 ? (1.0 - 0.20 * Math.pow((u - 0.88) / 0.12, 2)) : 1.0;
+          localChord = asymHeight * (width * 0.5 * (0.28 + 0.84 * Math.pow(u, 0.74)) * tipTap) + u * 0.05 * length;
+          localThick = st * halfThick * 0.88 + Math.sin(u * Math.PI * 1.5) * camber;
+        } else if (mode === 'shark_tail') {
           // 상어 전용 비대칭(Heterocercal) 꼬리지느러미: 위쪽 로브(sc > 0)는 길고 당당하게 뻗고, 아래쪽 로브(sc < 0)는 날렵하고 아담한 상어 꼬리 실루엣!
           const asymScale = sc >= 0 ? (1.0 + 0.36 * sc) : (1.0 + 0.26 * sc);
           const lobeFork = Math.pow(Math.abs(sc), 1.20) * u * length * 0.54 * asymScale;
@@ -15200,7 +15242,8 @@ class IslandOceanWorld {
           mode === 'crescent' ||
           mode === 'veil' ||
           mode === 'heart' ||
-          mode === 'shark_tail'
+          mode === 'shark_tail' ||
+          mode === 'shark_veil'
         ) {
           // 꼬리지느러미: +Z/-Z가 길이 방향(뒤쪽 -Z로 뻗음), Y가 상하 폭, X가 좌우 두께
           px = localThick;
@@ -15601,51 +15644,65 @@ class IslandOceanWorld {
     // [3] 5대 어종 '2등신 SD 모찌 아쿠아 펫' 체형 & 젤리 지느러미 지오메트리
     // ═══════════════════════════════════════════════════════════════════════════
 
-    // 1) 🦈 아기 상어 (shark) — "2등신 모찌 젤리 상어" (납작하고 넓은 아랫배 + 매끈하게 솟은 등마루 + 살짝 앞으로 돌출된 상어 코끝!)
+    // 1) 🦈 아기 상어 (shark) — "2등신 모찌 젤리 상어" (납작하고 넓은 아랫배 + 매끈하게 솟은 등마루 + 진짜 상어 코끝/아래턱 실루엣!)
     geos.sharkBody = loftCetaceanGeo(46, 32, (u, sm01) => {
-      const z = -0.70 + 1.34 * u; // z: -0.70(꼬리자루) ~ +0.64(상어 코끝)
+      const z = -0.70 + 1.32 * u; // z: -0.70(꼬리자루) ~ +0.62(상어 코끝)
       let topY, botY, halfW;
       if (u <= 0.56) {
         const s = u / 0.56;
         const sinS = Math.sin(s * Math.PI * 0.5);
-        const kv = 0.09 + 0.91 * Math.pow(sinS, 0.78);
-        const kw = 0.08 + 0.92 * Math.pow(sinS, 0.82);
-        topY = 0.228 * kv;
-        botY = -0.155 * kv;
-        halfW = 0.228 * kw;
+        const kv = 0.07 + 0.93 * Math.pow(sinS, 0.82);
+        const kw = 0.06 + 0.94 * Math.pow(sinS, 0.84);
+        topY = 0.224 * kv;
+        botY = -0.152 * kv;
+        halfW = 0.232 * kw;
       } else {
         const ft = (u - 0.56) / 0.44;
-        const arch = Math.cos(ft * Math.PI * 0.47);
-        // 상어 특유의 매끈하게 앞으로 뻗은 주둥이(Snout) + 코끝이 중심보다 살짝 위(+0.028)로 향해 주둥이 아래에 귀여운 상어 미소가 자리잡음!
-        const snoutLift = 0.028 * Math.pow(ft, 1.25);
-        topY = 0.228 * Math.pow(Math.max(0.06, arch), 0.76) + snoutLift;
-        botY = -0.155 * Math.pow(Math.max(0.06, arch), 0.95) + snoutLift * 0.85;
-        const snoutTaper = Math.pow(Math.max(0.10, Math.cos(ft * Math.PI * 0.46)), 0.82);
-        halfW = 0.228 * snoutTaper;
+        const archTop = Math.cos(ft * Math.PI * 0.46);
+        const archBot = Math.cos(ft * Math.PI * 0.48);
+        const jawTuck = Math.sin(ft * Math.PI) * 0.022;
+        topY = 0.224 * Math.pow(Math.max(0.05, archTop), 0.72) - 0.012 * Math.pow(ft, 1.4);
+        botY = -0.152 * Math.pow(Math.max(0.04, archBot), 1.12) + jawTuck - 0.008 * ft;
+        const snoutTaper = Math.pow(Math.max(0.14, Math.cos(ft * Math.PI * 0.44)), 0.68);
+        halfW = 0.232 * snoutTaper;
       }
       return {
         z,
         topY,
         botY,
         halfW,
-        upperWScale: 0.94,
-        lowerWScale: 1.18,
-        ridgeLift: 0.016,
-        crossExp: 0.88,
-        noseCapSpan: 0.16
+        upperWScale: 0.95,
+        lowerWScale: 1.16,
+        ridgeLift: 0.014,
+        crossExp: 0.90,
+        noseCapSpan: 0.14
       };
     });
 
-    // 상어 시그니처 등지느러미 (우뚝 솟은 삼각-라운드 상어 등지느러미) & 공용 지느러미
+    // 상어 시그니처 등지느러미 (삼각-낫 상어 등지느러미) & 상어 가슴지느러미 & 공용 지느러미
     geos.sharkDorsalFin = this.createJellyFinGeo({
-      mode: 'droplet',
-      length: 0.36,
-      width: 0.30,
-      thickness: 0.068,
-      sweep: -0.12,
-      camber: 0.018,
-      tipCurl: 0.012,
-      zTilt: true
+      mode: 'shark_dorsal',
+      length: 0.34,
+      width: 0.32,
+      thickness: 0.054,
+      zTilt: true,
+      embedRatio: 0.18
+    });
+    geos.sharkDorsalSharp = this.createJellyFinGeo({
+      mode: 'shark_dorsal',
+      length: 0.39,
+      width: 0.34,
+      thickness: 0.052,
+      zTilt: true,
+      embedRatio: 0.18
+    });
+    geos.sharkPectoralFin = this.createJellyFinGeo({
+      mode: 'shark_pectoral',
+      length: 0.38,
+      width: 0.26,
+      thickness: 0.048,
+      zTilt: false,
+      embedRatio: 0.18
     });
     geos.falcateDorsal = this.createJellyFinGeo({
       mode: 'droplet',
@@ -15680,17 +15737,24 @@ class IslandOceanWorld {
     // 상어 전용 비대칭(Heterocercal) 상어 꼬리지느러미 (윗꼬리가 길고 당당하게 뻗은 진짜 상어 꼬리!)
     geos.sharkTailBasic = this.createJellyFinGeo({
       mode: 'shark_tail',
-      length: 0.40,
-      width: 0.50,
-      thickness: 0.066,
-      camber: 0.024
+      length: 0.38,
+      width: 0.46,
+      thickness: 0.056,
+      camber: 0.020
     });
     geos.sharkTailSharp = this.createJellyFinGeo({
       mode: 'shark_tail',
-      length: 0.50,
-      width: 0.60,
-      thickness: 0.068,
-      camber: 0.030
+      length: 0.45,
+      width: 0.54,
+      thickness: 0.056,
+      camber: 0.024
+    });
+    geos.sharkTailVeil = this.createJellyFinGeo({
+      mode: 'shark_veil',
+      length: 0.48,
+      width: 0.56,
+      thickness: 0.052,
+      camber: 0.028
     });
 
     // 2) 🛸 만타가오리 (manta) — "하늘 나는 아기 천사 가오리 (타만타 스타일)"
@@ -16786,7 +16850,8 @@ class IslandOceanWorld {
     root.scale.setScalar(stageScale);
 
     const bodyTex = this._getCustomFishTexture(bodyHex, finHex, pattern, species, eyeStyle, stage);
-    const finRayTex = this._getCustomFinRayTexture();
+    const useSmoothFin = (species === 'shark' || species === 'manta' || species === 'turtle' || species === 'seal');
+    const finRayTex = useSmoothFin ? this._getCustomSmoothFinTexture() : this._getCustomFinRayTexture();
 
     // 산리오·포켓몬 감성의 촉촉하고 화사한 모찌 젤리 재질 (동적 PointLight 없이도 화사하게 발색되도록 emissiveIntensity 0.26 유지)
     const bodyMat = new THREE.MeshStandardMaterial({
@@ -16804,7 +16869,7 @@ class IslandOceanWorld {
       roughness: 0.26,
       metalness: 0.03,
       transparent: true,
-      opacity: 0.93,
+      opacity: species === 'shark' ? 0.98 : 0.93,
       side: THREE.DoubleSide
     });
     const finSoftMat = new THREE.MeshStandardMaterial({
@@ -16815,7 +16880,7 @@ class IslandOceanWorld {
       roughness: 0.24,
       metalness: 0.03,
       transparent: true,
-      opacity: 0.85,
+      opacity: species === 'shark' ? 0.95 : 0.85,
       side: THREE.DoubleSide
     });
     const veilGlowColor = new THREE.Color(finHex).lerp(new THREE.Color('#ffffff'), 0.42);
@@ -16879,7 +16944,7 @@ class IslandOceanWorld {
         if (finShape === 'sharp') {
           tGeo = geos.sharkTailSharp || geos.customTailSharp;
         } else if (finShape === 'veil') {
-          tGeo = geos.customTailVeil;
+          tGeo = geos.sharkTailVeil || geos.sharkTailSharp;
           tMat = finSoftMat;
         } else if (finShape === 'heart') {
           tGeo = geos.customTailHeart;
@@ -16896,13 +16961,15 @@ class IslandOceanWorld {
           tGeo = geos.customTailHeart;
         }
       }
-      const finalScale = baseScale * finStageScale;
+      const sharkStageScale = stageNum === 3 ? 1.05 : (stageNum === 2 ? 0.98 : 0.90);
+      const finalScale = isSharkTail
+        ? baseScale * sharkStageScale * (finShape === 'heart' ? 0.78 : 1.0)
+        : baseScale * finStageScale;
       const mesh = new THREE.Mesh(tGeo, tMat);
       mesh.scale.setScalar(finalScale);
-      if (isSharkTail && (finShape === 'veil' || finShape === 'heart')) {
-        // 상어 베일/하트 꼬리도 위쪽 로브가 살짝 들린 상어 특유의 당당한 각도 부여
-        mesh.rotation.x = 0.14;
-        mesh.position.y = 0.03 * finalScale;
+      if (isSharkTail && finShape === 'heart') {
+        mesh.rotation.x = 0.12;
+        mesh.position.y = 0.025 * finalScale;
       }
       tailGrp.add(mesh);
       return tailGrp;
@@ -17107,53 +17174,35 @@ class IslandOceanWorld {
     };
 
     if (species === 'shark') {
-      // 1) 🦈 상어 (shark): 넓고 납작한 아랫배 + 우뚝 솟은 시그니처 상어 등지느러미 + 비대칭 상어 꼬리지느러미 (모든 지느러미 기저부 몸통 내부 완벽 매립!)
+      // 1) 🦈 상어 (shark): 넓고 납작한 아랫배 + 우뚝 솟은 시그니처 삼각-낫 상어 등지느러미 + 날렵한 델타 가슴지느러미 + 비대칭 상어 꼬리지느러미
       const body = new THREE.Mesh(geos.sharkBody, bodyMat);
       body.scale.set(sx, sy, sz);
       animWrap.add(body);
       primaryBodyMesh = body;
 
-      const dorsalScale = finStageScale;
-      const dorsalGeo = (finShape === 'veil')
-        ? geos.ribbonDorsal
-        : (geos.sharkDorsalFin || geos.falcateDorsal);
+      const sharkDorsalScale = stageNum === 3 ? 1.06 : (stageNum === 2 ? 1.0 : 0.92);
+      const dorsalGeo = (finShape === 'sharp' ? geos.sharkDorsalSharp : geos.sharkDorsalFin) || geos.sharkDorsalFin;
       const dorsal1 = new THREE.Mesh(dorsalGeo, finMat);
-      const d1Height = finShape === 'sharp' ? 1.18 : 1.05;
-      dorsal1.scale.set(1.04 * dorsalScale, d1Height * dorsalScale, 1.04 * dorsalScale);
-      // 상어 등마루(topY ≈ 0.228) 안쪽 y = 0.165에 깊숙이 심어 틈새 0%!
-      dorsal1.position.set(0, 0.165 * sy, -0.02 * sz);
+      dorsal1.scale.set(sharkDorsalScale, sharkDorsalScale, sharkDorsalScale);
+      // 상어 등마루 안쪽 y = 0.165에 깊숙이 심어 틈새 0%!
+      dorsal1.position.set(0, 0.165 * sy, -0.04 * sz);
       animWrap.add(dorsal1);
 
-      const dorsal2 = new THREE.Mesh(geos.falcateDorsal, finSoftMat);
-      dorsal2.scale.set(0.46 * dorsalScale, 0.42 * dorsalScale, 0.46 * dorsalScale);
-      dorsal2.position.set(0, 0.095 * sy, -0.42 * sz);
-      animWrap.add(dorsal2);
-
-      const analFin = new THREE.Mesh(geos.falcateDorsal, finSoftMat);
-      analFin.scale.set(0.42 * dorsalScale, -0.36 * dorsalScale, 0.42 * dorsalScale);
-      analFin.position.set(0, -0.085 * sy, -0.43 * sz);
-      animWrap.add(analFin);
-
-      // 가슴지느러미 피벗을 몸통 반폭(0.228) 안쪽인 x = ±0.16에 깊숙이 매립!
+      // 가슴지느러미 피벗을 몸통 반폭(0.232) 안쪽인 x = ±0.16에 깊숙이 매립!
       leftFinPivot.position.set(-0.16 * sx, -0.065 * sy, 0.11 * sz);
       rightFinPivot.position.set(0.16 * sx, -0.065 * sy, 0.11 * sz);
-      const pecSpan = (finShape === 'sharp' ? 1.08 : 0.96) * finStageScale;
-      const pecGeo = finShape === 'heart' ? geos.roundEarFinGeo : geos.sweptPectoral;
+      const pecSpan = (finShape === 'sharp' ? 1.04 : 0.95) * (stageNum === 3 ? 1.06 : (stageNum === 2 ? 0.98 : 0.90));
+      const pecGeo = geos.sharkPectoralFin || geos.sweptPectoral;
       const lPec = new THREE.Mesh(pecGeo, finMat);
-      lPec.scale.set(-pecSpan, 1.08, pecSpan * 0.96);
-      lPec.rotation.set(0.08, 0.16, 0.26);
+      lPec.scale.set(-pecSpan, 1.0, pecSpan);
+      lPec.rotation.set(0.06, 0.12, 0.24);
       leftFinPivot.add(lPec);
 
       const rPec = new THREE.Mesh(pecGeo, finMat);
-      rPec.scale.set(pecSpan, 1.08, pecSpan * 0.96);
-      rPec.rotation.set(0.08, -0.16, -0.26);
+      rPec.scale.set(pecSpan, 1.0, pecSpan);
+      rPec.rotation.set(0.06, -0.12, -0.24);
       rightFinPivot.add(rPec);
       animWrap.add(leftFinPivot, rightFinPivot);
-
-      // 2단계 청년 이상: 몸통 뒤쪽 양옆 배지느러미 위치(몸통 내부 x=±0.11)에 보조 날개 지느러미 매립
-      addYouthWinglets(animWrap, 0.11, -0.075, -0.26, 0.56, 0.34);
-      // 3단계 성체: 등지느러미 앞에 영롱한 로열 크라운 볏 매립
-      addAdultRoyalCrest(animWrap, 0.175, 0.18, 0.65);
 
       // 꼬리지느러미 피벗도 꼬리자루(z = -0.70) 안쪽인 z = -0.56에 깊숙이 매립!
       tailBasePivot.position.set(0, 0.01 * sy, -0.56 * sz);
@@ -17163,7 +17212,7 @@ class IslandOceanWorld {
       animWrap.add(tailBasePivot);
 
       addExpressiveEyes(animWrap, 0.195, 0.065, 0.35, 0.068, 0.34, body);
-      addFlushSmileMouth(animWrap, -0.045, 0.56, 0.095, body);
+      addFlushSmileMouth(animWrap, -0.048, 0.52, 0.095, body);
 
       const snappedHead = snapToSurface(
         body,
