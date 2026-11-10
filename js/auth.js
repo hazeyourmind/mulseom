@@ -53,6 +53,26 @@
     }
   }
 
+  function readAnonymousId() {
+    if (typeof G.getAnonymousId === 'function') {
+      return G.getAnonymousId();
+    }
+    try {
+      var saved = localStorage.getItem('mulseom_anon_id_v1') || '';
+      saved = String(saved).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+      if (saved && saved.length >= 8) return saved;
+      var randPart =
+        window.crypto && typeof window.crypto.randomUUID === 'function'
+          ? window.crypto.randomUUID().replace(/-/g, '')
+          : String(Math.random()).slice(2, 12) + String(Date.now());
+      saved = ('anon_' + randPart).slice(0, 40);
+      localStorage.setItem('mulseom_anon_id_v1', saved);
+      return saved;
+    } catch (e) {
+      return '';
+    }
+  }
+
   function withTimeout(promise, ms) {
     return new Promise(function (resolve, reject) {
       var t = setTimeout(function () {
@@ -149,9 +169,12 @@
           '새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 바다유리 +30개 환영 선물을 드려요!)'
         );
         if (wantSignup) {
+          var signupHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok };
+          var anonForSignup = readAnonymousId();
+          if (anonForSignup) signupHeaders['X-Anonymous-Id'] = anonForSignup;
           signupStep = fetch(apiBase() + '/api/auth/signup', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok },
+            headers: signupHeaders,
             body: '{}'
           })
             .then(function (r) { return r.ok ? r.json() : null; })
@@ -169,6 +192,7 @@
             });
         } else {
           try { sessionStorage.removeItem(CARRY_KEY); } catch (e) {}
+          try { localStorage.removeItem(CARRY_KEY); } catch (e) {}
           writeToken('');
           this.token = '';
           this.bootError = '회원가입을 진행하지 않아 방문자 모드로 시작해요';
@@ -182,44 +206,163 @@
 
       return signupStep.then(function () {
         if (!self.token) {
-          return withTimeout(provReq, 2500).catch(function () {}).then(function () {
+          return withTimeout(provReq, 1800).catch(function () {}).then(function () {
             return null;
           });
         }
 
-        var meReq = fetch(apiBase() + '/api/me', {
-          headers: { Authorization: 'Bearer ' + self.token },
-          cache: 'no-store'
-        })
-          .then(function (r) {
+        function fetchMeOnce() {
+          var meHeaders = { Authorization: 'Bearer ' + self.token };
+          var anonForMe = readAnonymousId();
+          if (anonForMe) meHeaders['X-Anonymous-Id'] = anonForMe;
+          return withTimeout(
+            fetch(apiBase() + '/api/me', {
+              headers: meHeaders,
+              cache: 'no-store'
+            }),
+            3200
+          ).then(function (r) {
             if (r.status === 401) {
               writeToken('');
               self.token = '';
               return null;
             }
             return r.ok ? r.json() : null;
+          });
+        }
+
+        function applyGuestCarryToLoadedUser() {
+          if (!self.profile) {
+            var carry = self._takeGuestCarry();
+            if (carry) {
+              carry.hasCreatedCharacter = true;
+              if (self.user && self.user.nickname) {
+                if (!carry.config || typeof carry.config !== 'object') carry.config = {};
+                carry.config.name = self.user.nickname;
+              }
+              if (Array.isArray(carry.myCustomFishes) && carry.myCustomFishes.length > 0) {
+                var lastNewFish = carry.myCustomFishes[carry.myCustomFishes.length - 1];
+                if (lastNewFish && lastNewFish.name) {
+                  self.inheritedFishName = lastNewFish.name;
+                }
+              }
+              self.profile = carry;
+              self.scheduleSave(self.profile);
+              self.flush(false);
+            }
+          } else {
+            var existingCarry = self._takeGuestCarry();
+            if (existingCarry) {
+              var changedProfile = false;
+              if (existingCarry.hasCreatedCharacter && existingCarry.config && typeof existingCarry.config === 'object') {
+                var keepNick = (self.user && self.user.nickname) || (self.profile.config && self.profile.config.name) || existingCarry.config.name || '';
+                self.profile.config = Object.assign({}, self.profile.config || {}, existingCarry.config);
+                if (keepNick) self.profile.config.name = keepNick;
+                self.profile.hasCreatedCharacter = true;
+                changedProfile = true;
+              }
+              if (Array.isArray(existingCarry.myCustomFishes) && existingCarry.myCustomFishes.length > 0) {
+                if (!Array.isArray(self.profile.myCustomFishes)) {
+                  self.profile.myCustomFishes = [];
+                }
+                for (var fi = 0; fi < existingCarry.myCustomFishes.length; fi++) {
+                  var gFish = existingCarry.myCustomFishes[fi];
+                  if (!gFish || typeof gFish !== 'object') continue;
+                  var dupIdx = -1;
+                  for (var ei = 0; ei < self.profile.myCustomFishes.length; ei++) {
+                    if (self.profile.myCustomFishes[ei] && self.profile.myCustomFishes[ei].id === gFish.id) {
+                      dupIdx = ei;
+                      break;
+                    }
+                  }
+                  if (dupIdx >= 0) {
+                    self.profile.myCustomFishes[dupIdx] = gFish;
+                    changedProfile = true;
+                  } else if (self.profile.myCustomFishes.length < 5) {
+                    self.profile.myCustomFishes.push(gFish);
+                    changedProfile = true;
+                  } else {
+                    var replaceIdx = -1;
+                    for (var ri = 0; ri < self.profile.myCustomFishes.length; ri++) {
+                      if (self.profile.myCustomFishes[ri] && self.profile.myCustomFishes[ri].habitat !== 'public') {
+                        replaceIdx = ri;
+                        break;
+                      }
+                    }
+                    if (replaceIdx < 0) replaceIdx = self.profile.myCustomFishes.length - 1;
+                    self.profile.myCustomFishes[replaceIdx] = gFish;
+                    changedProfile = true;
+                  }
+                  if (gFish.name) {
+                    self.inheritedFishName = gFish.name;
+                  }
+                }
+                if (Number.isFinite(Number(existingCarry.sanctuaryFoodCount))) {
+                  self.profile.sanctuaryFoodCount = Math.max(
+                    Number(self.profile.sanctuaryFoodCount) || 0,
+                    Number(existingCarry.sanctuaryFoodCount) || 0
+                  );
+                }
+                if (existingCarry.activeOutingFishId && !self.profile.activeOutingFishId) {
+                  self.profile.activeOutingFishId = existingCarry.activeOutingFishId;
+                }
+              }
+              if (changedProfile) {
+                self.scheduleSave(self.profile);
+                self.flush(false);
+              }
+            }
+          }
+        }
+
+        function ensureFallbackUserFromToken() {
+          if (self.user || !self.token) return;
+          var tokPayload = parseTokenPayload(self.token);
+          if (tokPayload && tokPayload.uid) {
+            var pKey = tokPayload.p || String(tokPayload.uid).split(':')[0] || 'kakao';
+            self.user = {
+              uid: tokPayload.uid,
+              provider: pKey,
+              providerLabel: PROVIDER_LABELS[pKey] || '간편',
+              nickname: ''
+            };
+            applyGuestCarryToLoadedUser();
+          }
+        }
+
+        var meReq = fetchMeOnce()
+          .catch(function () {
+            return fetchMeOnce();
           })
           .then(function (j) {
             if (j && j.ok && j.user) {
               self.user = j.user;
               self.profile = j.profile || null;
               self.grant = j.grant || null;
-              // 방문자로 플레이하다 로그인한 신규 유저: 직전 방문 기록을 첫 저장 기록으로 이어받기
-              if (!self.profile) {
-                var carry = self._takeGuestCarry();
-                if (carry) self.profile = carry;
-              } else {
-                self._takeGuestCarry();
+              if (self.user.nickname && self.profile && typeof self.profile === 'object') {
+                if (!self.profile.config || typeof self.profile.config !== 'object') {
+                  self.profile.config = {};
+                }
+                self.profile.config.name = self.user.nickname;
               }
+              applyGuestCarryToLoadedUser();
+            } else {
+              ensureFallbackUserFromToken();
             }
-            return self.user;
-          });
-
-        return withTimeout(Promise.all([meReq, provReq]), 5000)
-          .then(function () {
             return self.user;
           })
           .catch(function () {
+            ensureFallbackUserFromToken();
+            return self.user;
+          });
+
+        return withTimeout(Promise.all([meReq, provReq]), 8000)
+          .then(function () {
+            ensureFallbackUserFromToken();
+            return self.user;
+          })
+          .catch(function () {
+            ensureFallbackUserFromToken();
             return self.user;
           });
       });
@@ -229,14 +372,19 @@
       return Boolean(this.token && this.user);
     },
 
-    // 로그인 버튼: 방문 중이던 기록을 잠시(탭 닫으면 사라지는 임시 저장소) 맡겨두고 소셜 로그인 화면으로 이동
+    // 로그인 버튼: 방문 중이던 기록을 잠시(탭 닫으면 사라지는 임시 저장소 + OAuth 리다이렉트 대비 로컬 백업) 맡겨두고 소셜 로그인 화면으로 이동
     startLogin: function (provider, guestProfile) {
       if (!this.enabled) return false;
       if (guestProfile) {
+        var jsonStr = '';
         try {
-          sessionStorage.setItem(CARRY_KEY, JSON.stringify(guestProfile));
+          jsonStr = JSON.stringify(guestProfile);
         } catch (e) {
-          // 무시
+          jsonStr = '';
+        }
+        if (jsonStr) {
+          try { sessionStorage.setItem(CARRY_KEY, jsonStr); } catch (e) {}
+          try { localStorage.setItem(CARRY_KEY, jsonStr); } catch (e) {}
         }
       }
       var reauth = '1';
@@ -257,8 +405,19 @@
 
     _takeGuestCarry: function () {
       try {
-        var raw = sessionStorage.getItem(CARRY_KEY);
-        sessionStorage.removeItem(CARRY_KEY);
+        var raw = '';
+        try {
+          raw = sessionStorage.getItem(CARRY_KEY) || '';
+          sessionStorage.removeItem(CARRY_KEY);
+        } catch (e) {}
+        if (!raw) {
+          try {
+            raw = localStorage.getItem(CARRY_KEY) || '';
+          } catch (e) {}
+        }
+        try {
+          localStorage.removeItem(CARRY_KEY);
+        } catch (e) {}
         if (!raw) return null;
         var p = JSON.parse(raw);
         return p && typeof p === 'object' ? p : null;
@@ -267,7 +426,7 @@
       }
     },
 
-    // 잦은 저장 요청을 묶어서 4초에 한 번만 서버에 저장 (무료 사용량 절약)
+    // 잦은 저장 요청을 묶어서 0.8초에 한 번 서버에 빠르게 반영 (PC·모바일 간 별명·프로필 즉시 동기화)
     scheduleSave: function (profile) {
       if (!this.isLoggedIn() || !profile) return;
       this._pendingProfile = profile;
@@ -276,7 +435,7 @@
       this._saveTimer = setTimeout(function () {
         self._saveTimer = null;
         self.flush(false);
-      }, 4000);
+      }, 800);
     },
 
     flush: function (keepalive) {

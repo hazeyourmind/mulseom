@@ -4594,6 +4594,19 @@ class OceanMetaverseApp {
     }
     let guestCarry = null;
     try {
+      const nickInput = document.getElementById('nickname-input');
+      const typedName = nickInput && nickInput.value ? nickInput.value.trim() : '';
+      if (typedName && this.player && this.player.config) {
+        const cleanTyped = (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.cleanName === 'function')
+          ? window.Game.ChatFilter.cleanName(typedName, this.player.config.name || '윤슬다이버', 16)
+          : typedName.slice(0, 16);
+        if (cleanTyped) {
+          this.player.config.name = cleanTyped;
+        }
+      }
+      if (this.player && this.player.config) {
+        this._wardrobeEntrySnapshot = Object.assign({}, this.player.config);
+      }
       this.saveCurrentCustomFishName(true);
       const curFish = Array.isArray(this.myCustomFishes) ? this.myCustomFishes[this.selectedMyFishIndex] : null;
       if (curFish && this.fishCustomPreviewOverrides && this.fishCustomPreviewOverrides.fishId === curFish.id) {
@@ -4606,13 +4619,39 @@ class OceanMetaverseApp {
         if (ov.accessory) curFish.accessory = ov.accessory;
         if (ov.aura) curFish.aura = ov.aura;
       }
-      guestCarry = this._buildCurrentProfilePayload(!this.isFirstStart);
+      guestCarry = this._buildCurrentProfilePayload(true);
     } catch (e) {
       guestCarry = null;
     }
     this.sound.ensureReady();
     this.sound.playPop();
     return auth.startLogin(provider, guestCarry);
+  }
+
+  applyLateBootLogin() {
+    const auth = this._cloudAuth();
+    if (!auth || !auth.isLoggedIn()) return false;
+    const loaded = this._loadSavedProfile();
+    this.isReturningAccountOnBoot = true;
+    if (this.isWardrobeOpen || this.isFirstStart) {
+      this.isWardrobeOpen = false;
+      this.isFirstStart = false;
+      document.body.classList.remove('wardrobe-open', 'start-studio-mode');
+      const wp = document.getElementById('wardrobe-panel');
+      if (wp) wp.classList.add('hidden');
+      this._setStartStudioSceneMode(false);
+      this._focusCameraForWardrobe(false);
+    }
+    if (loaded) {
+      this._applyAccountProfileToLiveSession(loaded);
+    } else {
+      this._refreshAccountUI();
+      this._updateSanctuaryHUD();
+      this._syncSanctuarySaveHint();
+    }
+    this._applyCloudBootGrant();
+    this._syncMyOnlineProfile();
+    return true;
   }
 
   // 접속 시 서버가 판정한 오늘의 접속 선물(30) · 가입 환영 선물(30)을 지급하고 한 번에 알림
