@@ -13431,19 +13431,20 @@ class OceanMetaverseApp {
         const tagEl = document.createElement('span');
         tagEl.className = 'fish-tile-korea-tag title-font';
         const cfLikes = Math.max(0, Math.floor(Number(cf.likes) || 0));
-        const likesBadge = this._formatCustomFishLikesBadge(cfLikes);
         tagEl.textContent = fish.isReleasedCustomFish
-          ? `독립 · ${likesBadge}`
+          ? '독립'
           : cf.habitat === 'public'
-          ? `외출 · ${likesBadge}`
+          ? '외출중'
           : cf.stage === 'adult'
-          ? likesBadge
-          : (cfLikes > 0 ? likesBadge : '내물고기');
+          ? '성체'
+          : cf.stage === 'youth'
+          ? '청년'
+          : '아기';
         sqWrap.appendChild(tagEl);
 
         const status = document.createElement('span');
-        status.className = 'fish-tile-status empty';
-        status.textContent = '';
+        status.className = 'fish-tile-status custom-fish-like-pill title-font';
+        status.textContent = `♥ ${cfLikes}`;
 
         const name = document.createElement('span');
         name.className = 'fish-tile-name';
