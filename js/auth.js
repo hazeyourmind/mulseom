@@ -109,6 +109,7 @@
     _saveTimer: null,
     _pendingProfile: null,
     _saving: false,
+    _serverProfileLoaded: false,
 
     isEnabled: function () {
       var f = G.FEATURES || {};
@@ -232,12 +233,17 @@
         }
 
         function applyGuestCarryToLoadedUser() {
+          // 1) 신규 가입 계정(!self.profile): 방문자 시절 꾸민 캐릭터 외형과 별명을 그대로 계정에 승계
           if (!self.profile) {
             var carry = self._takeGuestCarry();
             if (carry) {
               carry.hasCreatedCharacter = true;
-              if (self.user && self.user.nickname) {
-                if (!carry.config || typeof carry.config !== 'object') carry.config = {};
+              if (!carry.config || typeof carry.config !== 'object') {
+                carry.config = {};
+              }
+              if (carry.config.name && self.user && !self.user.nickname) {
+                self.user.nickname = String(carry.config.name).trim();
+              } else if (self.user && self.user.nickname) {
                 carry.config.name = self.user.nickname;
               }
               if (Array.isArray(carry.myCustomFishes) && carry.myCustomFishes.length > 0) {
@@ -248,85 +254,63 @@
               }
               self.profile = carry;
               self.scheduleSave(self.profile);
-              self.flush(false);
+              self.flush(true);
             }
           } else {
+            // 2) 기존 회원 계정(self.profile 존재): 서버에 저장된 캐릭터 옷(self.profile.config)과 별명을 절대 덮어쓰지 않고 보존!
+            //    (방문자 상태에서 새로 키우던 물고기가 있을 때만 물고기 목록에 안전하게 병합)
             var existingCarry = self._takeGuestCarry();
-            if (existingCarry) {
-              var changedProfile = false;
-              if (existingCarry.hasCreatedCharacter && existingCarry.config && typeof existingCarry.config === 'object') {
-                var keepNick = (self.user && self.user.nickname) || (self.profile.config && self.profile.config.name) || existingCarry.config.name || '';
-                self.profile.config = Object.assign({}, self.profile.config || {}, existingCarry.config);
-                if (keepNick) self.profile.config.name = keepNick;
-                self.profile.hasCreatedCharacter = true;
-                changedProfile = true;
+            if (existingCarry && Array.isArray(existingCarry.myCustomFishes) && existingCarry.myCustomFishes.length > 0) {
+              if (!Array.isArray(self.profile.myCustomFishes)) {
+                self.profile.myCustomFishes = [];
               }
-              if (Array.isArray(existingCarry.myCustomFishes) && existingCarry.myCustomFishes.length > 0) {
-                if (!Array.isArray(self.profile.myCustomFishes)) {
-                  self.profile.myCustomFishes = [];
+              var changedFish = false;
+              for (var fi = 0; fi < existingCarry.myCustomFishes.length; fi++) {
+                var gFish = existingCarry.myCustomFishes[fi];
+                if (!gFish || typeof gFish !== 'object') continue;
+                var dupIdx = -1;
+                for (var ei = 0; ei < self.profile.myCustomFishes.length; ei++) {
+                  if (self.profile.myCustomFishes[ei] && self.profile.myCustomFishes[ei].id === gFish.id) {
+                    dupIdx = ei;
+                    break;
+                  }
                 }
-                for (var fi = 0; fi < existingCarry.myCustomFishes.length; fi++) {
-                  var gFish = existingCarry.myCustomFishes[fi];
-                  if (!gFish || typeof gFish !== 'object') continue;
-                  var dupIdx = -1;
-                  for (var ei = 0; ei < self.profile.myCustomFishes.length; ei++) {
-                    if (self.profile.myCustomFishes[ei] && self.profile.myCustomFishes[ei].id === gFish.id) {
-                      dupIdx = ei;
+                if (dupIdx >= 0) {
+                  self.profile.myCustomFishes[dupIdx] = gFish;
+                  changedFish = true;
+                } else if (self.profile.myCustomFishes.length < 5) {
+                  self.profile.myCustomFishes.push(gFish);
+                  changedFish = true;
+                } else {
+                  var replaceIdx = -1;
+                  for (var ri = 0; ri < self.profile.myCustomFishes.length; ri++) {
+                    if (self.profile.myCustomFishes[ri] && self.profile.myCustomFishes[ri].habitat !== 'public') {
+                      replaceIdx = ri;
                       break;
                     }
                   }
-                  if (dupIdx >= 0) {
-                    self.profile.myCustomFishes[dupIdx] = gFish;
-                    changedProfile = true;
-                  } else if (self.profile.myCustomFishes.length < 5) {
-                    self.profile.myCustomFishes.push(gFish);
-                    changedProfile = true;
-                  } else {
-                    var replaceIdx = -1;
-                    for (var ri = 0; ri < self.profile.myCustomFishes.length; ri++) {
-                      if (self.profile.myCustomFishes[ri] && self.profile.myCustomFishes[ri].habitat !== 'public') {
-                        replaceIdx = ri;
-                        break;
-                      }
-                    }
-                    if (replaceIdx < 0) replaceIdx = self.profile.myCustomFishes.length - 1;
-                    self.profile.myCustomFishes[replaceIdx] = gFish;
-                    changedProfile = true;
-                  }
-                  if (gFish.name) {
-                    self.inheritedFishName = gFish.name;
-                  }
+                  if (replaceIdx < 0) replaceIdx = self.profile.myCustomFishes.length - 1;
+                  self.profile.myCustomFishes[replaceIdx] = gFish;
+                  changedFish = true;
                 }
-                if (Number.isFinite(Number(existingCarry.sanctuaryFoodCount))) {
-                  self.profile.sanctuaryFoodCount = Math.max(
-                    Number(self.profile.sanctuaryFoodCount) || 0,
-                    Number(existingCarry.sanctuaryFoodCount) || 0
-                  );
-                }
-                if (existingCarry.activeOutingFishId && !self.profile.activeOutingFishId) {
-                  self.profile.activeOutingFishId = existingCarry.activeOutingFishId;
+                if (gFish.name) {
+                  self.inheritedFishName = gFish.name;
                 }
               }
-              if (changedProfile) {
+              if (Number.isFinite(Number(existingCarry.sanctuaryFoodCount))) {
+                self.profile.sanctuaryFoodCount = Math.max(
+                  Number(self.profile.sanctuaryFoodCount) || 0,
+                  Number(existingCarry.sanctuaryFoodCount) || 0
+                );
+              }
+              if (existingCarry.activeOutingFishId && !self.profile.activeOutingFishId) {
+                self.profile.activeOutingFishId = existingCarry.activeOutingFishId;
+              }
+              if (changedFish) {
                 self.scheduleSave(self.profile);
-                self.flush(false);
+                self.flush(true);
               }
             }
-          }
-        }
-
-        function ensureFallbackUserFromToken() {
-          if (self.user || !self.token) return;
-          var tokPayload = parseTokenPayload(self.token);
-          if (tokPayload && tokPayload.uid) {
-            var pKey = tokPayload.p || String(tokPayload.uid).split(':')[0] || 'kakao';
-            self.user = {
-              uid: tokPayload.uid,
-              provider: pKey,
-              providerLabel: PROVIDER_LABELS[pKey] || '간편',
-              nickname: ''
-            };
-            applyGuestCarryToLoadedUser();
           }
         }
 
@@ -336,6 +320,7 @@
           })
           .then(function (j) {
             if (j && j.ok && j.user) {
+              self._serverProfileLoaded = true;
               self.user = j.user;
               self.profile = j.profile || null;
               self.grant = j.grant || null;
@@ -346,23 +331,18 @@
                 self.profile.config.name = self.user.nickname;
               }
               applyGuestCarryToLoadedUser();
-            } else {
-              ensureFallbackUserFromToken();
             }
             return self.user;
           })
           .catch(function () {
-            ensureFallbackUserFromToken();
             return self.user;
           });
 
         return withTimeout(Promise.all([meReq, provReq]), 8000)
           .then(function () {
-            ensureFallbackUserFromToken();
             return self.user;
           })
           .catch(function () {
-            ensureFallbackUserFromToken();
             return self.user;
           });
       });
@@ -428,7 +408,11 @@
 
     // 잦은 저장 요청을 묶어서 0.8초에 한 번 서버에 빠르게 반영 (PC·모바일 간 별명·프로필 즉시 동기화)
     scheduleSave: function (profile) {
-      if (!this.isLoggedIn() || !profile) return;
+      if (!this.isLoggedIn() || !this._serverProfileLoaded || !profile) return;
+      this.profile = profile;
+      if (this.user && profile.config && typeof profile.config.name === 'string' && profile.config.name.trim()) {
+        this.user.nickname = profile.config.name.trim();
+      }
       this._pendingProfile = profile;
       if (this._saveTimer) return;
       var self = this;
@@ -439,8 +423,12 @@
     },
 
     flush: function (keepalive) {
-      if (!this.isLoggedIn() || !this._pendingProfile) return Promise.resolve(false);
-      var body = JSON.stringify({ profile: this._pendingProfile });
+      if (!this.isLoggedIn() || !this._serverProfileLoaded || !this._pendingProfile) return Promise.resolve(false);
+      var savingProfile = this._pendingProfile;
+      if (this.user && savingProfile.config && typeof savingProfile.config.name === 'string' && savingProfile.config.name.trim()) {
+        this.user.nickname = savingProfile.config.name.trim();
+      }
+      var body = JSON.stringify({ profile: savingProfile });
       this._pendingProfile = null;
       if (this._saveTimer) {
         clearTimeout(this._saveTimer);
@@ -458,8 +446,19 @@
             writeToken('');
             self.token = '';
             self.user = null;
+            self._serverProfileLoaded = false;
+            return false;
           }
-          return r.ok;
+          if (!r.ok) return false;
+          return r.json().catch(function () { return null; }).then(function (j) {
+            if (j && j.savedNickname && self.user) {
+              self.user.nickname = String(j.savedNickname).trim();
+              if (self.profile && self.profile.config) {
+                self.profile.config.name = self.user.nickname;
+              }
+            }
+            return true;
+          });
         })
         .catch(function () {
           return false;
@@ -528,28 +527,30 @@
 
     logout: function () {
       var self = this;
-      return this.flush(false).then(function () {
+      return this.flush(true).then(function () {
         writeToken('');
         try {
           sessionStorage.removeItem(CARRY_KEY);
+          localStorage.removeItem(CARRY_KEY);
           localStorage.setItem(REAUTH_KEY, '1');
         } catch (e) {}
         self.token = '';
         self.user = null;
         self.profile = null;
         self.grant = null;
+        self._serverProfileLoaded = false;
       });
     }
   };
 
-  // 탭을 닫거나 다른 앱으로 전환할 때 마지막 기록을 바로 저장 (오디오 무음 전환을 블로킹하지 않도록 비동기 스케줄링)
+  // 탭을 닫거나 화면을 끄거나 다른 앱으로 전환할 때 마지막 기록을 즉시 keepalive로 저장
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
-      setTimeout(function () { CloudAuth.flush(true); }, 0);
+      CloudAuth.flush(true);
     }
   });
   window.addEventListener('pagehide', function () {
-    setTimeout(function () { CloudAuth.flush(true); }, 0);
+    CloudAuth.flush(true);
   });
 
   G.CloudAuth = CloudAuth;

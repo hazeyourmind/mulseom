@@ -1256,7 +1256,7 @@ class OceanMetaverseApp {
               isRead: Boolean(sh.isRead),
               createdAt,
               expiresAt,
-              isRemote: false,
+              isRemote: true,
               isNatural: false
             }
           );
@@ -12936,14 +12936,19 @@ class OceanMetaverseApp {
 
     // 서버 DB에 다른 회원이 먼저 등록한 별명인지는 화면 전환을 막지 않고 비동기로 확인
     const auth = this._cloudAuth();
+    if (auth && auth.user && candidateClean) {
+      auth.user.nickname = candidateClean;
+    }
     if (manuallyEdited && auth && typeof auth.checkNickname === 'function' && mulseomFeatureOn('cloudAuth')) {
       auth.checkNickname(candidateClean).then(checkRes => {
         if (checkRes && checkRes.taken && this.player && this.player.config) {
           const fallbackName = this.generateUniqueNickname(candidateClean);
           this.player.config.name = fallbackName;
+          if (auth && auth.user) auth.user.nickname = fallbackName;
           this._setCharacterLabelName(this.playerLabel, fallbackName);
           if (nickInput) nickInput.value = fallbackName;
           this._saveUserProfile(true);
+          if (typeof auth.flush === 'function') auth.flush(true);
           this._refreshAccountUI();
           this._syncMyOnlineProfile();
           this.showToast('🫧', `'${candidateClean}' 별명은 이미 사용 중이라 '${fallbackName}'(으)로 설정되었어요`, '꾸미기 창에서 언제든 다른 별명으로 바꿀 수 있어요.');
@@ -12974,7 +12979,7 @@ class OceanMetaverseApp {
     this._saveUserProfile(true);
     const flushAuth = this._cloudAuth();
     if (flushAuth && typeof flushAuth.flush === 'function') {
-      flushAuth.flush(false);
+      flushAuth.flush(true);
     }
     this._refreshAccountUI();
 
@@ -15638,12 +15643,12 @@ class OceanMetaverseApp {
         if (typeof data.todayCount === 'number') {
           this.todayVisitorCount = Math.max(this.liveOnlineCount, data.todayCount);
         }
-        if (data.yourName && this.player && this.player.config && data.yourName !== this.player.config.name) {
+        if (data.yourName && this.player && this.player.config && data.yourName !== this.player.config.name && !this.isWardrobeOpen) {
           this._setCharacterLabelName(this.playerLabel, data.yourName);
           if (!this.isLoggedInAccount()) {
             this.player.config.name = data.yourName;
             const nickInput = document.getElementById('nickname-input');
-            if (nickInput && !this.isWardrobeOpen) nickInput.value = data.yourName;
+            if (nickInput) nickInput.value = data.yourName;
           }
           this._refreshAccountUI();
         }
@@ -15659,7 +15664,6 @@ class OceanMetaverseApp {
           const hiddenSet = this._getHiddenShellIds();
           if (this.world && Array.isArray(this.world.droppedShells)) {
             const stale = [];
-            const missingOnServer = [];
             this.world.droppedShells.forEach(s => {
               if (!s || !s.id || hiddenSet.has(String(s.id))) {
                 stale.push(s);
@@ -15671,17 +15675,10 @@ class OceanMetaverseApp {
                 return;
               }
               if (!serverShellIds.has(s.id)) {
-                if (s.message && !s.isRemote) {
-                  missingOnServer.push(s);
-                } else {
-                  stale.push(s);
-                }
+                stale.push(s);
               }
             });
             stale.forEach(s => this.world.pickupShellItem(s));
-            if (this.online && missingOnServer.length > 0) {
-              missingOnServer.forEach(s => this.online.sendShellDrop(s));
-            }
           }
           data.shells.forEach(sh => this._spawnRemoteBeachShell(sh, false));
           this._savePublicBeachShellsCache();
@@ -15692,7 +15689,7 @@ class OceanMetaverseApp {
         this._syncFriendsBadgesUI();
       },
       onNameAssigned: assignedName => {
-        if (!assignedName || !this.player || !this.player.config) return;
+        if (!assignedName || !this.player || !this.player.config || this.isWardrobeOpen) return;
         if (assignedName !== this.player.config.name) {
           this._setCharacterLabelName(this.playerLabel, assignedName);
           if (!this.isLoggedInAccount()) {
@@ -15849,6 +15846,7 @@ class OceanMetaverseApp {
           this.closeShellReadModal();
         }
         this.world.pickupShellItem(target);
+        this._savePublicBeachShellsCache();
       },
       onShellHide: shellId => {
         if (!this.world || !shellId) return;
@@ -15858,6 +15856,7 @@ class OceanMetaverseApp {
           this.closeShellReadModal();
         }
         this.world.pickupShellItem(target);
+        this._savePublicBeachShellsCache();
       },
       onShellLike: msg => {
         if (!this.world || !msg || !msg.id) return;
