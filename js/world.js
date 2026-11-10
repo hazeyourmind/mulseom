@@ -51,14 +51,12 @@ const BEACH_SHELL_KINDS = [
 ];
 window.Game.BEACH_SHELL_KINDS = BEACH_SHELL_KINDS;
 
-// 나만의 해변 만들기: 아기자기한 기본 해변 소품 9종 + 무지개 자개·별모래로 해금하는 레어 해변 아이템 3종 (총 12종)
+// 나만의 해변 만들기: 아기자기한 기본 해변 소품 7종 + 무지개 자개·별모래로 해금하는 레어 해변 아이템 3종 (총 10종)
 const SANCTUARY_DECOR_CATALOG = [
   { id: 'parasol', icon: '🏖️', label: '해변 파라솔', primary: '#e89384', secondary: '#faf4ea', footprintRadius: 1.48, labelHeight: 2.68 },
   { id: 'beach_chair', icon: '🪑', label: '캔버스 의자', primary: '#78c9d8', secondary: '#dfc298', isChair: true, footprintRadius: 0.96, labelHeight: 1.18 },
   { id: 'hammock', icon: '🏝️', label: '해변 해먹', primary: '#f3d8b6', secondary: '#7fd6cb', isChair: true, footprintRadius: 1.38, labelHeight: 1.24 },
   { id: 'linen_towel', icon: '🧺', label: '비치 타올', primary: '#8ad4c8', secondary: '#fffaf2', isChair: true, footprintRadius: 1.16, labelHeight: 0.56 },
-  { id: 'glass_lantern', icon: '🕯️', label: '바다유리 등불', primary: '#80e5de', secondary: '#fff5d6', footprintRadius: 0.56, labelHeight: 0.78 },
-  { id: 'shell_set', icon: '🐚', label: '조개 장식', primary: '#f6a6be', secondary: '#ffe8d6', footprintRadius: 0.62, labelHeight: 0.62 },
   { id: 'palm_tree', icon: '🌴', label: '해변 야자수', primary: '#56c26b', secondary: '#d8b48a', footprintRadius: 1.28, labelHeight: 3.15 },
   { id: 'sandcastle', icon: '🏰', label: '산호 모래성', primary: '#f1d6b0', secondary: '#ff9ebb', footprintRadius: 0.92, labelHeight: 1.05 },
   { id: 'surfboard_rack', icon: '🏄', label: '서핑보드 세트', primary: '#7bdff2', secondary: '#ff9ebb', footprintRadius: 0.95, labelHeight: 1.85 },
@@ -151,14 +149,16 @@ const SANCTUARY_REMOVED_DECOR_IDS = new Set([
   'cooler_basket',
   'sunset_cabana',
   'pearl_arch',
-  'crystal_table'
+  'crystal_table',
+  'glass_lantern',
+  'shell_set',
+  'pearl_lamp',
+  'lantern',
+  'rainbow_coral'
 ]);
 const SANCTUARY_LEGACY_DECOR_MAP = {
   clam_bed: 'beach_chair',
   wood_chair: 'beach_chair',
-  rainbow_coral: 'shell_set',
-  pearl_lamp: 'glass_lantern',
-  lantern: 'glass_lantern',
   fan_arch: 'parasol',
   star_fountain: 'linen_towel',
   bonfire: 'campfire_lounge',
@@ -11046,12 +11046,10 @@ class IslandOceanWorld {
 
   applyDefaultSanctuaryStarter(skipSave = true) {
     this.clearSanctuaryDecors(true, 'my_sanctuary');
-    // 산책하며 의자(앉기)와 해변타올(눕기)을 모두 바로 체험할 수 있는 아늑한 기본 5종 배치
+    // 산책하며 의자(앉기)와 해변타올(눕기)을 모두 바로 체험할 수 있는 아늑한 기본 배치
     this.placeSanctuaryDecor('parasol', -0.90, -0.80, 0.25, true, 'my_sanctuary');
     this.placeSanctuaryDecor('beach_chair', 0.42, -0.42, -0.12, true, 'my_sanctuary');
     this.placeSanctuaryDecor('linen_towel', -2.92, 1.30, 0.22, true, 'my_sanctuary');
-    this.placeSanctuaryDecor('shell_set', 1.45, 0.65, 0.55, true, 'my_sanctuary');
-    this.placeSanctuaryDecor('shell_set', 0.65, 1.55, 1.35, true, 'my_sanctuary');
     this.refreshSanctuarySeat();
     if (!skipSave && window.oceanApp && typeof window.oceanApp.onSanctuaryDecorsChanged === 'function') {
       window.oceanApp.onSanctuaryDecorsChanged();

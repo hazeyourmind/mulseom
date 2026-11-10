@@ -22268,8 +22268,7 @@ class OceanMetaverseApp {
           { id: 'sd_2', type: 'wood_chair', x: -1.1, z: 3.6, rotY: 0.15 },
           { id: 'sd_3', type: 'linen_towel', x: 2.1, z: 4.1, rotY: -0.25 },
           { id: 'sd_4', type: 'palm_tree', x: -4.2, z: 1.5, rotY: 0.8 },
-          { id: 'sd_5', type: 'bonfire', x: 0.4, z: 2.4, rotY: 0.0 },
-          { id: 'sd_6', type: 'lantern', x: 1.9, z: 2.5, rotY: 0.0 }
+          { id: 'sd_5', type: 'bonfire', x: 0.4, z: 2.4, rotY: 0.0 }
         ],
         fishes: [
           { id: 'sf_101', species: 'manta', name: '오로라별', stage: 'adult', bodyColor: '#a78bfa', finColor: '#f472b6', eyeStyle: 'crescent', pattern: 'starlight', finShape: 'wing', accessory: 'wing_jewel', aura: 'aurora_wings', likes: 34 },
@@ -22313,8 +22312,7 @@ class OceanMetaverseApp {
           { id: 'sd_31', type: 'parasol', x: 0.0, z: 3.0, rotY: 0.0 },
           { id: 'sd_32', type: 'linen_towel', x: -1.6, z: 4.0, rotY: 0.18 },
           { id: 'sd_33', type: 'linen_towel', x: 1.6, z: 4.0, rotY: -0.18 },
-          { id: 'sd_34', type: 'palm_tree', x: 3.8, z: 1.8, rotY: -0.6 },
-          { id: 'sd_35', type: 'lantern', x: -0.8, z: 2.6, rotY: 0.0 }
+          { id: 'sd_34', type: 'palm_tree', x: 3.8, z: 1.8, rotY: -0.6 }
         ],
         fishes: [
           { id: 'sf_301', species: 'puffer', name: '솜사탕별', stage: 'adult', bodyColor: '#f472b6', finColor: '#fbcfe8', eyeStyle: 'heart', pattern: 'heart_spot', finShape: 'round', accessory: 'angel_halo', aura: 'candy_pop', likes: 38 },
