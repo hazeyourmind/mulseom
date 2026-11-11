@@ -10061,6 +10061,23 @@ class OceanMetaverseApp {
 
     this._initLiveChatBox();
 
+    const campfireToggleBtn = document.getElementById('campfire-sound-toggle-btn');
+    if (campfireToggleBtn) {
+      campfireToggleBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!this.sound || typeof this.sound.toggleCampfireMuted !== 'function') return;
+        this.sound.ensureReady();
+        const muted = this.sound.toggleCampfireMuted();
+        this.sound.playPop();
+        this._syncCampfireSoundPillUI(true);
+        if (muted) {
+          this.showToast('🌊', '모닥불 소리를 끄고 해변 파도 소리만 들어요', '');
+        } else {
+          this.showToast('🔥', '포근한 모닥불 장작 소리를 다시 켰어요', '');
+        }
+      });
+    }
+
     if (socialMenuBtn && socialDock) {
       socialMenuBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -16615,6 +16632,11 @@ class OceanMetaverseApp {
         cfState.isSitting,
         cfState.pos
       );
+      const showCampfirePill = Boolean(
+        this.waterState === 'land' &&
+        (cfState.isSitting || cfState.dist <= 8.5)
+      );
+      this._syncCampfireSoundPillUI(false, showCampfirePill);
     }
     this._updateLabels(dt);
 
@@ -16678,6 +16700,26 @@ class OceanMetaverseApp {
       };
     }
     return { dist: 999, pos: null, isSitting: isSittingAtCampfire };
+  }
+
+  _syncCampfireSoundPillUI(force = false, visibleOverride = undefined) {
+    const btn = this._campfireSoundBtnEl || (this._campfireSoundBtnEl = document.getElementById('campfire-sound-toggle-btn'));
+    if (!btn) return;
+    let shouldShow = visibleOverride;
+    if (shouldShow === undefined) {
+      const cfState = this._getNearestCampfireState();
+      shouldShow = Boolean(this.waterState === 'land' && (cfState.isSitting || cfState.dist <= 8.5));
+    }
+    const isMuted = Boolean(this.sound && this.sound.campfireMuted);
+    if (!force && this._lastCampfirePillVisible === shouldShow && this._lastCampfirePillMuted === isMuted) {
+      return;
+    }
+    this._lastCampfirePillVisible = shouldShow;
+    this._lastCampfirePillMuted = isMuted;
+    btn.classList.toggle('hidden', !shouldShow);
+    btn.classList.toggle('is-muted', isMuted);
+    btn.textContent = isMuted ? '🌊 모닥불 소리 켜기' : '🔥 모닥불 소리 끄기';
+    btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
   }
 
   // =========================================================================

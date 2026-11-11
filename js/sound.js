@@ -245,6 +245,7 @@ class OceanSoundEngine {
     this.isSittingAtCampfire = false;
     this.nearestCampfirePos = null;
     this._campfireAtten = 0;
+    this.campfireMuted = false;
     this._lastCampfireGainUpdateMs = 0;
     this._nextFlamePuffAt = 0;
     this.shorePanners = [];
@@ -681,7 +682,7 @@ class OceanSoundEngine {
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
-    if (!this.campfireTimer && this.waterMode === 'land' && this.nearestCampfireDist <= 11.5) {
+    if (!this.campfireTimer && !this.campfireMuted && this.waterMode === 'land' && this.nearestCampfireDist <= 11.5) {
       this._scheduleCampfireCrackles(true);
     }
     if (this.currentSpotId && !this.spotThemeTimer) {
@@ -1488,6 +1489,7 @@ class OceanSoundEngine {
       this.ctx &&
       this.enabled &&
       !this.userMuted &&
+      !this.campfireMuted &&
       !this.isLoadingScreenMode &&
       !this._isBackgrounded &&
       this.waterMode === 'land' &&
@@ -1560,6 +1562,61 @@ class OceanSoundEngine {
         this._campfireClusterTimers = [];
       }
     }
+  }
+
+  // 모닥불 소리 개별 음소거/해제 및 해변 파도 소리(wavesBus) 100% 복원
+  setCampfireMuted(muted) {
+    const nextMuted = Boolean(muted);
+    this.campfireMuted = nextMuted;
+    this._lastCampfireGainUpdateMs = 0;
+
+    if (nextMuted) {
+      this._campfireAtten = 0;
+      if (this.campfireTimer) {
+        clearTimeout(this.campfireTimer);
+        this.campfireTimer = null;
+      }
+      if (Array.isArray(this._campfireClusterTimers) && this._campfireClusterTimers.length > 0) {
+        this._campfireClusterTimers.forEach(tid => clearTimeout(tid));
+        this._campfireClusterTimers = [];
+      }
+      if (this.ctx && !this._isBackgrounded) {
+        const now = this.ctx.currentTime;
+        if (this.campfireBus) {
+          try {
+            this.campfireBus.gain.cancelScheduledValues(now);
+            this.campfireBus.gain.setValueAtTime(this.campfireBus.gain.value, now);
+            this.campfireBus.gain.linearRampToValueAtTime(0.0, now + 0.18);
+          } catch (e) {
+            this.campfireBus.gain.value = 0.0;
+          }
+        }
+        if (this.wavesBus && this.waterMode === 'land' && !this.isLoadingScreenMode) {
+          const rawWaves = this.levels ? this.levels.waves : 0.45;
+          const effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72;
+          const baseWaves = typeof this._baseWavesGain === 'number' ? this._baseWavesGain : Math.max(0, effWaves * 0.88);
+          this._targetWavesGain = Math.max(0, baseWaves);
+          try {
+            this.wavesBus.gain.cancelScheduledValues(now);
+            this.wavesBus.gain.setValueAtTime(this.wavesBus.gain.value, now);
+            this.wavesBus.gain.linearRampToValueAtTime(this._targetWavesGain, now + 0.18);
+          } catch (e) {
+            this.wavesBus.gain.value = this._targetWavesGain;
+          }
+        }
+      }
+    } else {
+      this.setNearestCampfireDistance(
+        this.nearestCampfireDist,
+        this.isSittingAtCampfire,
+        this.nearestCampfirePos
+      );
+    }
+    return this.campfireMuted;
+  }
+
+  toggleCampfireMuted() {
+    return this.setCampfireMuted(!this.campfireMuted);
   }
 
   init(options = {}) {
@@ -2324,7 +2381,7 @@ class OceanSoundEngine {
 
     this._targetDeepGain = Math.max(0, effDeep);
     this._baseWavesGain = Math.max(0, effWaves * 0.88);
-    const campfireWaveDuck = (this.waterMode === 'land' && !this.isLoadingScreenMode)
+    const campfireWaveDuck = (this.waterMode === 'land' && !this.isLoadingScreenMode && !this.campfireMuted)
       ? (1.0 - 0.52 * (this._campfireAtten || 0))
       : 1.0;
     this._targetWavesGain = Math.max(0, this._baseWavesGain * campfireWaveDuck);
