@@ -14419,33 +14419,58 @@ class IslandOceanWorld {
 
   _getCustomFinRayTexture() {
     if (this._customFinRayTex) return this._customFinRayTex;
-    this._customFinRayTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+    this._customFinRayTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const bg = ctx.createLinearGradient(0, h, w * 0.85, 0);
       bg.addColorStop(0.00, '#ffffff');
-      bg.addColorStop(0.58, '#eef6fb');
-      bg.addColorStop(1.00, '#cfe2ef');
+      bg.addColorStop(0.54, '#f0f7fc');
+      bg.addColorStop(0.86, '#dcebf7');
+      bg.addColorStop(1.00, '#c8dff0');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // 지느러미 기저부에서 끝단으로 부채꼴처럼 뻗어 나가는 섬세한 연조(Fin Ray) 결 (creatures.js _getFinMat 동일 수식)
-      for (let r = 0; r < 18; r++) {
-        const t = r / 17;
-        const ex = w * (0.08 + t * 0.90);
-        const ey = h * (0.04 + Math.pow(1 - t, 1.3) * 0.24);
-        ctx.strokeStyle = (r % 2 === 0) ? 'rgba(255,255,255,0.68)' : 'rgba(60,95,130,0.22)';
-        ctx.lineWidth = (r === 0 || r === 1) ? 2.2 : 1.15;
+      const webGlow = ctx.createRadialGradient(w * 0.18, h * 0.88, w * 0.05, w * 0.42, h * 0.52, w * 0.82);
+      webGlow.addColorStop(0.00, 'rgba(255,255,255,0.45)');
+      webGlow.addColorStop(0.55, 'rgba(224,242,254,0.18)');
+      webGlow.addColorStop(1.00, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = webGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      // 지느러미 기저부에서 끝단으로 부채꼴처럼 뻗어 나가는 28가닥 듀얼 레이어 연조(Fin Ray) 결 (creatures.js _getFinMat 동일 수식)
+      ctx.lineCap = 'round';
+      for (let r = 0; r < 28; r++) {
+        const t = r / 27;
+        const ex = w * (0.06 + t * 0.90);
+        const ey = h * (0.03 + Math.pow(1 - t, 1.32) * 0.24);
+        const cx = w * (0.16 + t * 0.44);
+        const cy = h * 0.46;
+
+        ctx.strokeStyle = 'rgba(51, 85, 120, 0.20)';
+        ctx.lineWidth = (r <= 1) ? 3.2 : 1.6;
         ctx.beginPath();
-        ctx.moveTo(w * 0.14, h * 0.92);
-        ctx.quadraticCurveTo(w * (0.18 + t * 0.42), h * 0.46, ex, ey);
+        ctx.moveTo(w * 0.13 + 1.2, h * 0.93 + 1.0);
+        ctx.quadraticCurveTo(cx + 1.2, cy + 1.0, ex + 1.0, ey + 0.8);
+        ctx.stroke();
+
+        ctx.strokeStyle = (r % 2 === 0) ? 'rgba(255, 255, 255, 0.78)' : 'rgba(240, 249, 255, 0.52)';
+        ctx.lineWidth = (r <= 1) ? 2.6 : 1.35;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.13, h * 0.93);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
         ctx.stroke();
       }
+
+      const rimGrad = ctx.createLinearGradient(0, 0, w, h * 0.35);
+      rimGrad.addColorStop(0.0, 'rgba(255,255,255,0.34)');
+      rimGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = rimGrad;
+      ctx.fillRect(0, 0, w, h * 0.22);
     });
     return this._customFinRayTex;
   }
 
   _getCustomSmoothFinTexture() {
     if (this._customSmoothFinTex) return this._customSmoothFinTex;
-    this._customSmoothFinTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+    this._customSmoothFinTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const bg = ctx.createLinearGradient(0, h, w * 0.85, 0);
       bg.addColorStop(0.00, '#ffffff');
       bg.addColorStop(0.65, '#f4f9fc');
@@ -15887,14 +15912,24 @@ class IslandOceanWorld {
       const pos = geo.attributes.position;
       const uv = geo.attributes.uv;
       let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+      let maxDist = 0.001;
       for (let i = 0; i < pos.count; i++) {
         const vx = pos.getX(i);
         const vy = pos.getY(i);
-        const vz = pos.getZ(i);
         if (vx < minU) minU = vx;
         if (vx > maxU) maxU = vx;
         if (vy < minV) minV = vy;
         if (vy > maxV) maxV = vy;
+        const d = Math.hypot(vx, vy);
+        if (d > maxDist) maxDist = d;
+      }
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const dist01 = Math.min(1, Math.hypot(vx, vy) / maxDist);
+        const sm = dist01 * dist01 * (3 - 2 * dist01);
+        const taper = Math.max(0.22, 1.04 - sm * 0.82);
+        const vz = pos.getZ(i) * taper;
         if (plane === 'YZ') {
           // 2D shape (vx -> z, vy -> y), extrude 두께 vz -> -x (행렬식 +1 유지)
           pos.setXYZ(i, -vz, vy, vx);
@@ -17143,11 +17178,6 @@ class IslandOceanWorld {
       opacity: species === 'shark' ? 0.95 : 0.85,
       side: THREE.DoubleSide
     });
-    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(bodyMat, { rimColor: '#e6fcff', rimStrength: 0.28, shadowLift: 0.52 });
-      window.Game.applyPastelRimShader(finMat, { rimColor: '#f0fdff', rimStrength: 0.24, shadowLift: 0.50 });
-      window.Game.applyPastelRimShader(finSoftMat, { rimColor: '#f0fdff', rimStrength: 0.24, shadowLift: 0.50 });
-    }
     const veilGlowColor = new THREE.Color(finHex).lerp(new THREE.Color('#ffffff'), 0.42);
     const veilGlowMat = new THREE.MeshStandardMaterial({
       color: veilGlowColor,
@@ -17160,6 +17190,16 @@ class IslandOceanWorld {
       opacity: 0.72,
       side: THREE.DoubleSide
     });
+    if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
+      window.Game.applyMarineBioShader(bodyMat, useSmoothFin ? 'sleek' : 'scales');
+      window.Game.applyMarineBioShader(finMat, 'fin');
+      window.Game.applyMarineBioShader(finSoftMat, 'fin');
+      window.Game.applyMarineBioShader(veilGlowMat, 'fin');
+    } else if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(bodyMat, { rimColor: '#e6fcff', rimStrength: 0.28, shadowLift: 0.52 });
+      window.Game.applyPastelRimShader(finMat, { rimColor: '#f0fdff', rimStrength: 0.24, shadowLift: 0.50 });
+      window.Game.applyPastelRimShader(finSoftMat, { rimColor: '#f0fdff', rimStrength: 0.24, shadowLift: 0.50 });
+    }
     const eyeDarkMat = new THREE.MeshBasicMaterial({ color: 0x2e1a12 });
     const eyeHighlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
