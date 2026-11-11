@@ -2872,6 +2872,7 @@ class SeaCreaturesManager {
       cone: new THREE.ConeGeometry(0.30, 0.68, 12),
       cyl: new THREE.CylinderGeometry(0.22, 0.22, 0.56, 12),
       torus: new THREE.TorusGeometry(0.35, 0.08, 10, 20),
+      bubbleRingTorus: new THREE.TorusGeometry(0.38, 0.028, 18, 64),
 
       // 정밀 조각 생물 몸통 18종
       fusiformBody,
@@ -3915,20 +3916,93 @@ class SeaCreaturesManager {
   }
 
   _buildParticleMaterials() {
-    this.heartTex = window.Game.createBakedTexture(64, 64, (hCtx) => {
-      hCtx.fillStyle = '#ff6b9d';
+    const traceHeartPath = (ctx, cx, cy, size = 1.0) => {
+      const s = size;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 84 * s);
+      ctx.bezierCurveTo(cx - 94 * s, cy + 16 * s, cx - 102 * s, cy - 62 * s, cx - 48 * s, cy - 78 * s);
+      ctx.bezierCurveTo(cx - 16 * s, cy - 86 * s, cx, cy - 54 * s, cx, cy - 38 * s);
+      ctx.bezierCurveTo(cx, cy - 54 * s, cx + 16 * s, cy - 86 * s, cx + 48 * s, cy - 78 * s);
+      ctx.bezierCurveTo(cx + 102 * s, cy - 62 * s, cx + 94 * s, cy + 16 * s, cx, cy + 84 * s);
+      ctx.closePath();
+    };
+
+    this.heartTex = window.Game.createBakedTexture(256, 256, (hCtx) => {
+      const cx = 128, cy = 128;
+      hCtx.clearRect(0, 0, 256, 256);
+
+      // 1) 외곽 픽셀 계단 현상(앨리어싱) 방지를 위한 로즈핑크 소프트 페더링 오라
+      const auraGrad = hCtx.createRadialGradient(cx, cy - 4, 24, cx, cy, 118);
+      auraGrad.addColorStop(0.00, 'rgba(255, 115, 165, 0.18)');
+      auraGrad.addColorStop(0.68, 'rgba(255, 115, 165, 0.08)');
+      auraGrad.addColorStop(1.00, 'rgba(255, 115, 165, 0.0)');
+      hCtx.fillStyle = auraGrad;
       hCtx.beginPath();
-      hCtx.moveTo(32, 54);
-      hCtx.bezierCurveTo(8, 36, 6, 16, 20, 12);
-      hCtx.bezierCurveTo(28, 10, 32, 18, 32, 22);
-      hCtx.bezierCurveTo(32, 18, 36, 10, 44, 12);
-      hCtx.bezierCurveTo(58, 16, 56, 36, 32, 54);
+      hCtx.arc(cx, cy, 118, 0, Math.PI * 2);
       hCtx.fill();
+
+      hCtx.save();
+      hCtx.lineJoin = 'round';
+      hCtx.lineCap = 'round';
+      for (const [lw, alpha] of [[14, 0.06], [9, 0.11], [4.5, 0.18]]) {
+        traceHeartPath(hCtx, cx, cy, 1.0);
+        hCtx.strokeStyle = `rgba(255, 115, 165, ${alpha})`;
+        hCtx.lineWidth = lw;
+        hCtx.stroke();
+      }
+      hCtx.restore();
+
+      // 2) 하트 내부 클리핑 & 3D 말랑 젤리 볼륨 그라데이션
+      hCtx.save();
+      traceHeartPath(hCtx, cx, cy, 1.0);
+      hCtx.clip();
+
+      const baseLinear = hCtx.createLinearGradient(cx - 72, cy - 82, cx + 68, cy + 88);
+      baseLinear.addColorStop(0.00, '#ff9ebb');
+      baseLinear.addColorStop(0.46, '#ff5c93');
+      baseLinear.addColorStop(1.00, '#e63976');
+      hCtx.fillStyle = baseLinear;
+      hCtx.fillRect(0, 0, 256, 256);
+
+      const volumeRadial = hCtx.createRadialGradient(cx - 26, cy - 28, 10, cx, cy + 6, 108);
+      volumeRadial.addColorStop(0.00, 'rgba(255, 198, 218, 0.56)');
+      volumeRadial.addColorStop(0.45, 'rgba(255, 92, 147, 0.18)');
+      volumeRadial.addColorStop(0.82, 'rgba(230, 57, 118, 0.34)');
+      volumeRadial.addColorStop(1.00, 'rgba(198, 34, 94, 0.52)');
+      hCtx.fillStyle = volumeRadial;
+      hCtx.fillRect(0, 0, 256, 256);
+
+      // 3) 하트 안쪽 가장자리 은은한 3D 이너 림 라이트
+      traceHeartPath(hCtx, cx, cy, 0.96);
+      hCtx.strokeStyle = 'rgba(255, 210, 228, 0.45)';
+      hCtx.lineWidth = 7.5;
+      hCtx.lineJoin = 'round';
+      hCtx.stroke();
+
+      // 4) 좌상단 캡슐형 메인 화이트 젤리 하이라이트 + 서브 물방울 광점 + 우상단 보조 윤기
+      hCtx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      hCtx.beginPath();
+      hCtx.ellipse(cx - 42, cy - 42, 22, 11.5, -Math.PI * 0.24, 0, Math.PI * 2);
+      hCtx.fill();
+
+      hCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      hCtx.beginPath();
+      hCtx.arc(cx - 60, cy - 19, 5.8, 0, Math.PI * 2);
+      hCtx.fill();
+
+      hCtx.fillStyle = 'rgba(255, 235, 242, 0.48)';
+      hCtx.beginPath();
+      hCtx.ellipse(cx + 40, cy - 44, 16, 8.5, Math.PI * 0.22, 0, Math.PI * 2);
+      hCtx.fill();
+
+      hCtx.restore();
     });
 
-    this.popTex = window.Game.createBakedTexture(64, 64, (bCtx) => {
+    this.popTex = window.Game.createBakedTexture(128, 128, (bCtx) => {
+      bCtx.save();
+      bCtx.scale(2, 2);
       const cx = 32, cy = 32, r = 25;
-      // 맑고 투명한 속살 + 영롱한 아쿠아 테두리를 가진 입체 공기방울
+      // 맑고 투명한 속살 + 영롱한 아쿠아 테두리를 가진 입체 공기방울 (128x128 고해상도)
       const bodyGrad = bCtx.createRadialGradient(cx - 5, cy - 6, 3, cx, cy, r);
       bodyGrad.addColorStop(0.00, 'rgba(255, 255, 255, 0.22)');
       bodyGrad.addColorStop(0.55, 'rgba(186, 246, 255, 0.30)');
@@ -3951,6 +4025,7 @@ class SeaCreaturesManager {
       bCtx.beginPath();
       bCtx.ellipse(cx + 8.0, cy + 9.0, 4.0, 2.0, -Math.PI * 0.25, 0, Math.PI * 2);
       bCtx.fill();
+      bCtx.restore();
     });
   }
 
@@ -9314,22 +9389,24 @@ class SeaCreaturesManager {
   spawnHeartBubbles(pos, count = 6, includeHearts = true) {
     const THREE = window.THREE;
     if (this.heartParticles.length > 340) return;
+    const heartTints = [0xffffff, 0xffe5ec, 0xffcad4];
     for (let i = 0; i < count; i++) {
       const useHeart = includeHearts && (i % 4 !== 3);
       const mat = new THREE.SpriteMaterial({
         map: useHeart ? this.heartTex : this.popTex,
+        color: useHeart ? heartTints[i % heartTints.length] : 0xffffff,
         transparent: true,
         depthWrite: false,
         depthTest: !useHeart
       });
       const sp = new THREE.Sprite(mat);
       if (useHeart) sp.renderOrder = 15;
-      const scale = useHeart ? 0.42 + Math.random() * 0.22 : 0.14 + Math.random() * 0.14;
+      const scale = useHeart ? 0.28 + Math.random() * 0.16 : 0.14 + Math.random() * 0.14;
       sp.scale.set(scale, scale, 1);
       sp.position.set(
-        pos.x + (Math.random() - 0.5) * 0.90,
-        pos.y + 0.18 + Math.random() * 0.55,
-        pos.z + (Math.random() - 0.5) * 0.90
+        pos.x + (Math.random() - 0.5) * 0.78,
+        pos.y + 0.18 + Math.random() * 0.48,
+        pos.z + (Math.random() - 0.5) * 0.78
       );
       this.scene.add(sp);
       this.heartParticles.push({
@@ -9402,15 +9479,15 @@ class SeaCreaturesManager {
     const mat = new THREE.MeshBasicMaterial({
       color: withHeart ? 0xffafcc : 0x9bf6ff,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.72,
       depthWrite: false
     });
-    const ring = new THREE.Mesh(this._geos.torus, mat);
+    const ring = new THREE.Mesh(this._geos.bubbleRingTorus || this._geos.torus, mat);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(pos.x, pos.y + 0.3, pos.z);
     this.scene.add(ring);
     this.bubbleRings.push({ mesh: ring, life: 1.5 });
-    if (withHeart) this.spawnHeartBubbles(pos, 5, true);
+    if (withHeart) this.spawnHeartBubbles(pos, 4, true);
   }
 
   // 여러 사람과 인사·온천 교류 시 물방울 고리가 합쳐져 하늘로 헤엄쳐 오르는 '합동 대왕 고래 물방울'!
