@@ -1651,6 +1651,7 @@ class CuteCharacter {
     };
 
     const isBobFamily = (style === 'bob' || style === 'dango' || style === 'apple');
+    const isSculptedDrape = isBobFamily || style === 'wolfcut' || style === 'mermaid';
     const isLongFamily = (style === 'wolfcut' || style === 'mediumlayer' || style === 'mermaid');
     const isDraped = isBobFamily || isLongFamily;
 
@@ -1659,9 +1660,27 @@ class CuteCharacter {
       const frontBase = 1.32;
       let thetaRim;
 
-      if (isDraped) {
-        // 단발·롱헤어 계열: 볼 옆(a >= 1.05)부터 뒤통수는 3D 입체 볼륨 파츠가 감싸므로,
-        // 베이스 캡은 W자 굴곡(sideburnDip/earArch) 없이 단조 증가 곡선으로 처리해 볼 옆 사선 주름을 100% 제거!
+      if (isSculptedDrape) {
+        if (isBobFamily) {
+          // 태슬 보브컷 / 내추럴 하프번 / 새싹 포인트컷: 볼 옆에서 턱선 끝(py≈-0.29~-0.31)까지 매끈하게 내려오는 C컬 단발 라인
+          const sideDrop = smoothstep(0.64, 1.36, a) * 0.90;
+          const backCradle = smoothstep(1.32, 2.95, a) * 0.08;
+          thetaRim = frontBase + sideDrop + backCradle;
+        } else if (style === 'wolfcut') {
+          // 레이어드 허쉬컷: (1) 볼 옆 턱선 샤기 레이어(a=1.15~1.46, py≈-0.27) + (2) 귀 뒤 어깨선 허쉬 레이어(a=1.48~PI, py≈-0.37) + U자 페더 팁
+          const cheekLayer = smoothstep(0.64, 1.30, a) * 0.85;
+          const hushLayer = smoothstep(1.40, 1.85, a) * 0.22 + smoothstep(1.75, 3.05, a) * 0.08;
+          const featherTips = Math.cos(a * 5.0) * 0.022 * smoothstep(1.55, 2.05, a);
+          thetaRim = frontBase + cheekLayer + hushLayer + featherTips;
+        } else {
+          // 물결 롱레이어드(mermaid): 볼 옆(py≈-0.29)에서 어깨(py≈-0.35)·등 뒤(py≈-0.41)로 깊은 U자형(\___/)을 그리며 내려오는 롱 레이어드
+          const sideCascade = smoothstep(0.64, 1.38, a) * 0.92;
+          const backUCurve = smoothstep(1.35, 3.02, a) * 0.28;
+          const waveTips = Math.cos(a * 5.0) * 0.015 * smoothstep(1.60, 2.15, a);
+          thetaRim = frontBase + sideCascade + backUCurve + waveTips;
+        }
+      } else if (isDraped) {
+        // 구름 롱웨이브펌(mediumlayer): 구름 컬 구체들이 감싸는 매끈한 베이스 캡
         const sideToBack = smoothstep(0.55, 2.10, a) * 0.64;
         thetaRim = frontBase + sideToBack;
       } else {
@@ -1725,6 +1744,83 @@ class CuteCharacter {
     const sy = 0.96;
     const baseCy = 0.012;
     const cz = -0.010;
+    const thetaPivot = 1.65; // 모찌 두상 캡의 수평 폭·깊이가 정확히 최대(기울기 0)가 되는 적도 변곡점(py ≈ -0.025)
+    const sinP = Math.sin(thetaPivot);
+    const cosP = Math.cos(thetaPivot);
+
+    // isSculptedDrape 스타일(bob, dango, apple, wolfcut, mermaid)의 외피 (rhoX, rhoZ, rawY) 평가 함수
+    const evalSculptedOuterPoint = (az, s, thetaRim, flute) => {
+      const a = Math.abs(az);
+      const theta = s * thetaRim;
+      const hatFluteMask = isFullHat ? smoothstep(1.42, 1.58, theta) : 1.0;
+      const lockProfile = Math.sin(s * Math.PI) * smoothstep(0.18, 0.55, s) * hatFluteMask;
+      let rad = rOut + flute * lockProfile;
+      if (isFullHat) {
+        const hatShrink = (1.0 - smoothstep(1.38, 1.70, theta)) * 0.048;
+        rad *= (1.0 - hatShrink);
+      }
+
+      if (theta <= thetaPivot) {
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const rawY = cosT * rad;
+        const tHead = Math.max(-1, Math.min(1, rawY / 0.45));
+        const headCheek = Math.exp(-Math.pow((tHead + 0.22) / 0.38, 2)) * 0.114;
+        const cheekScale = isFullHat ? (0.78 + 0.22 * smoothstep(1.42, 1.72, theta)) : 1.0;
+        const rhoX = sinT * rad * (1.068 + headCheek * 0.92 * cheekScale);
+        const rhoZ = sinT * rad * (1.032 + headCheek * 0.56 * cheekScale);
+        return { rhoX, rhoZ, rawY, theta };
+      }
+
+      // theta > thetaPivot (py < -0.025): 적도 최대폭 지점(기울기 0)에서 단차·귀마개 돌출 0%로 매끄럽게 이어지는 일체형 드레이프!
+      const rawYP = cosP * rad;
+      const tHeadP = Math.max(-1, Math.min(1, rawYP / 0.45));
+      const headCheekP = Math.exp(-Math.pow((tHeadP + 0.22) / 0.38, 2)) * 0.114;
+      const cheekScaleP = isFullHat ? (0.78 + 0.22 * smoothstep(1.42, 1.72, thetaPivot)) : 1.0;
+      const rhoXP = sinP * rad * (1.068 + headCheekP * 0.92 * cheekScaleP);
+      const rhoZP = sinP * rad * (1.032 + headCheekP * 0.56 * cheekScaleP);
+
+      const d = theta - thetaPivot;
+      const dMax = Math.max(0.14, thetaRim - thetaPivot);
+      const t = Math.min(1.0, d / dMax);
+
+      const rawY = rawYP - d * (sinP * rad * 0.92);
+      const sideMask = smoothstep(1.10, 1.44, a) * (1.0 - smoothstep(1.92, 2.42, a));
+      const backMask = smoothstep(1.85, 2.45, a);
+
+      let scaleX = 1.0;
+      let scaleZ = 1.0;
+
+      if (isBobFamily) {
+        // 태슬 보브컷 / 하프번 / 새싹컷: 상단 돌출 없이 턱선 옆을 포근히 감싸다 끝단이 안쪽으로 동그랗게 말리는 C컬 단발
+        const cCurlX = 0.012 * Math.pow(t, 2) + 0.095 * Math.pow(Math.max(0, (t - 0.32) / 0.68), 2.0);
+        const backTaperX = 0.025 * Math.pow(t, 1.8) * backMask;
+        const tasselFlute = Math.cos(a * 8.0) * 0.004 * Math.pow(t, 1.6) * smoothstep(1.25, 1.65, a);
+        scaleX = 1.0 - cCurlX - backTaperX + tasselFlute;
+        scaleZ = 1.0 - 0.135 * Math.pow(t, 1.85) + tasselFlute * 0.6;
+      } else if (style === 'wolfcut') {
+        // 레이어드 허쉬컷: 뒤통수는 단차/통나무 없이 슬림하게 빠지고, 정면·후면 좌우 윤곽선에서만 가벼운 샤기 레이어드 핏 연출
+        const baseTaperX = 0.112 * Math.pow(t, 1.85);
+        const hushSideFlip = (0.048 * Math.pow(Math.max(0, (t - 0.45) / 0.55), 1.7) - 0.018 * Math.pow(t, 2)) * sideMask;
+        const featherFlute = Math.cos(a * 5.0) * 0.0055 * Math.pow(t, 1.5) * smoothstep(1.45, 1.85, a);
+        scaleX = 1.0 - baseTaperX + hushSideFlip + featherFlute;
+        scaleZ = 1.0 - 0.155 * Math.pow(t, 1.80) + featherFlute * 0.5;
+      } else {
+        // 물결 롱레이어드(mermaid): 어깨선을 따라 유려한 S웨이브로 흐르다 U자형 끝단에서 부드럽게 안쪽으로 감기는 여신 롱헤어
+        const uTaperX = 0.118 * Math.pow(t, 1.85) * (0.65 + 0.35 * backMask);
+        const sideWave = 0.024 * Math.sin(t * Math.PI * 0.88) * Math.pow(t, 0.8) * sideMask;
+        const waveFlute = Math.cos(a * 6.0) * 0.0045 * Math.pow(t, 1.5) * smoothstep(1.35, 1.80, a);
+        scaleX = 1.0 - uTaperX + sideWave + waveFlute;
+        scaleZ = 1.0 - 0.152 * Math.pow(t, 1.80) + waveFlute * 0.5;
+      }
+
+      return {
+        rhoX: rhoXP * scaleX,
+        rhoZ: rhoZP * scaleZ,
+        rawY,
+        theta
+      };
+    };
 
     for (let iv = 0; iv <= nV; iv++) {
       const v = iv / nV;
@@ -1732,6 +1828,57 @@ class CuteCharacter {
         const u = iu / nU;
         const az = (u - 0.5) * Math.PI * 2;
         const { thetaRim, flute } = evalRimAndFlute(az);
+
+        if (isSculptedDrape) {
+          let rhoX, rhoZ, rawY, theta;
+          if (v <= 0.78) {
+            const s = v / 0.78;
+            const pt = evalSculptedOuterPoint(az, s, thetaRim, flute);
+            rhoX = pt.rhoX;
+            rhoZ = pt.rhoZ;
+            rawY = pt.rawY;
+            theta = pt.theta;
+          } else {
+            // s=1 끝단의 실제 접선 벡터(tx, ty)를 따라 180도 둥글게 말려 들어가는 C1-연속 프레네(Frenet) 립 마감 (목깁스 가로줄 0%!)
+            const p1 = evalSculptedOuterPoint(az, 1.0, thetaRim, flute);
+            const p0 = evalSculptedOuterPoint(az, 0.96, thetaRim, flute);
+            const dRho = 0.5 * ((p1.rhoX - p0.rhoX) + (p1.rhoZ - p0.rhoZ));
+            const dY = p1.rawY - p0.rawY;
+            const tLen = Math.hypot(dRho, dY) || 1;
+            const tx = dRho / tLen;
+            const ty = dY / tLen;
+            const nx = ty;  // ty < 0 이므로 nx < 0 (두상 안쪽 방향 법선)
+            const ny = -tx;
+            const rLip = 0.014;
+            theta = p1.theta;
+
+            if (v <= 0.91) {
+              const ur = (v - 0.78) / 0.13;
+              const along = Math.sin(ur * Math.PI) * rLip;
+              const inward = (1.0 - Math.cos(ur * Math.PI)) * rLip;
+              const dr = tx * along + nx * inward;
+              const dy = ty * along + ny * inward;
+              rhoX = p1.rhoX + dr;
+              rhoZ = p1.rhoZ + dr;
+              rawY = p1.rawY + dy;
+            } else {
+              const ui = (v - 0.91) / 0.09;
+              const baseRx = p1.rhoX + 2.0 * nx * rLip;
+              const baseRz = p1.rhoZ + 2.0 * nx * rLip;
+              const baseRy = p1.rawY + 2.0 * ny * rLip;
+              rhoX = baseRx * (1.0 - ui * 0.78);
+              rhoZ = baseRz * (1.0 - ui * 0.78);
+              rawY = baseRy * (1.0 - ui * 0.65) + 0.04 * ui;
+            }
+          }
+
+          const crownCompress = isFullHat ? (1.0 - smoothstep(0.35, 1.35, theta)) * 0.012 : 0;
+          const px = Math.sin(az) * rhoX;
+          const py = rawY * sy + baseCy - crownCompress;
+          const pz = Math.cos(az) * rhoZ + cz;
+          positions.push(px, py, pz);
+          continue;
+        }
 
         let theta, rad;
         if (v <= 0.76) {
@@ -1918,11 +2065,11 @@ class CuteCharacter {
 
   _getCachedHairShellGeometry(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v303_sculpted|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v304_seamless|${style}|${isFullHat ? 1 : 0}|${band}`;
     let geo = _sharedHairShellGeoCache.get(key);
     if (!geo) {
       const nU = band === 0 ? 144 : (band === 1 ? 56 : 28);
-      const nV = band === 0 ? 40 : (band === 1 ? 20 : 12);
+      const nV = band === 0 ? 44 : (band === 1 ? 20 : 12);
       geo = this._createClayHairShellGeometry(style, isFullHat, nU, nV);
       _sharedHairShellGeoCache.set(key, geo);
     }
@@ -1951,7 +2098,7 @@ class CuteCharacter {
 
   _getCachedHairTemplate(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v303_sculpted|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v304_seamless|${style}|${isFullHat ? 1 : 0}|${band}`;
     let tpl = _sharedHairMergedCache.get(key);
     if (tpl) return tpl;
 
@@ -1965,9 +2112,6 @@ class CuteCharacter {
       hairSentinel
     );
     tmpGroup.add(baseShell);
-
-    const lockSegU = band === 0 ? 18 : (band === 1 ? 12 : 8);
-    const lockSegV = band === 0 ? 18 : (band === 1 ? 12 : 8);
 
     if (style === 'twintail') {
       const tieMat = this._makeSoftMaterial('#ff8fab');
@@ -2056,161 +2200,25 @@ class CuteCharacter {
       pony.scale.set(1.05, 1.12, 1.05);
       tmpGroup.add(pony);
 
-    } else if (style === 'bob' || style === 'dango' || style === 'apple') {
-      // 태슬 보브컷 / 하프번 / 새싹컷: 양볼 옆(az=±1.18, z≈+0.04)부터 뒤통수까지 도톰한 인워드 C컬 단발 가닥들이 턱선(y=-0.27)을 포근히 감싸는 조형!
-      const bobLocks = [
-        { az: 1.18, span: 0.30, topY: 0.10, botY: -0.26, rad: 0.452, thick: 0.088, tip: 0.62, cIn: 0.055, sweep: -0.06 },
-        { az: -1.18, span: 0.30, topY: 0.10, botY: -0.26, rad: 0.452, thick: 0.088, tip: 0.62, cIn: 0.055, sweep: 0.06 },
-        { az: 1.62, span: 0.36, topY: 0.11, botY: -0.27, rad: 0.456, thick: 0.094, tip: 0.68, cIn: 0.058, sweep: -0.03 },
-        { az: -1.62, span: 0.36, topY: 0.11, botY: -0.27, rad: 0.456, thick: 0.094, tip: 0.68, cIn: 0.058, sweep: 0.03 },
-        { az: 2.15, span: 0.38, topY: 0.11, botY: -0.28, rad: 0.458, thick: 0.096, tip: 0.72, cIn: 0.060, sweep: 0.0 },
-        { az: -2.15, span: 0.38, topY: 0.11, botY: -0.28, rad: 0.458, thick: 0.096, tip: 0.72, cIn: 0.060, sweep: 0.0 },
-        { az: 2.68, span: 0.38, topY: 0.11, botY: -0.28, rad: 0.458, thick: 0.096, tip: 0.74, cIn: 0.060, sweep: 0.0 },
-        { az: -2.68, span: 0.38, topY: 0.11, botY: -0.28, rad: 0.458, thick: 0.096, tip: 0.74, cIn: 0.060, sweep: 0.0 },
-        { az: Math.PI, span: 0.40, topY: 0.11, botY: -0.28, rad: 0.458, thick: 0.096, tip: 0.74, cIn: 0.060, sweep: 0.0 }
-      ];
-      bobLocks.forEach((lk) => {
-        const lockGeo = this._createSculptedHairLockGeo({
-          topY: lk.topY,
-          botY: lk.botY,
-          azCenter: lk.az,
-          azHalfSpan: lk.span,
-          baseRadius: lk.rad,
-          thickness: lk.thick,
-          tipWidthRatio: lk.tip,
-          taperPow: 1.55,
-          cCurlInward: lk.cIn,
-          azSweep: lk.sweep,
-          ridgeAmp: 0.010,
-          isFullHat,
-          nU: lockSegU,
-          nV: lockSegV
-        });
-        tmpGroup.add(new THREE.Mesh(lockGeo, hairSentinel));
-      });
+    } else if (style === 'dango' && !isFullHat) {
+      const bun = new THREE.Mesh(hp.dangoBun, hairSentinel);
+      bun.position.set(0, 0.54, -0.04);
+      bun.scale.set(1.10, 1.04, 1.06);
+      const tie = new THREE.Mesh(hp.dangoTie, this._makeSoftMaterial('#5cb8f0'));
+      tie.position.set(0, 0.44, -0.02);
+      tie.rotation.x = Math.PI * 0.48;
+      tie.scale.set(1.12, 1.12, 1.20);
+      tmpGroup.add(bun, tie);
 
-      if (style === 'dango' && !isFullHat) {
-        const bun = new THREE.Mesh(hp.dangoBun, hairSentinel);
-        bun.position.set(0, 0.54, -0.04);
-        bun.scale.set(1.10, 1.04, 1.06);
-        const tie = new THREE.Mesh(hp.dangoTie, this._makeSoftMaterial('#5cb8f0'));
-        tie.position.set(0, 0.44, -0.02);
-        tie.rotation.x = Math.PI * 0.48;
-        tie.scale.set(1.12, 1.12, 1.20);
-        tmpGroup.add(bun, tie);
-      } else if (style === 'apple' && !isFullHat) {
-        const applePuff = new THREE.Mesh(hp.appleOrb, hairSentinel);
-        applePuff.position.set(0, 0.56, 0.02);
-        applePuff.scale.set(1.06, 1.20, 0.96);
-        const beadPink = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#ff6b8b'));
-        beadPink.position.set(-0.034, 0.49, 0.065);
-        const beadMint = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99'));
-        beadMint.position.set(0.034, 0.49, 0.065);
-        tmpGroup.add(applePuff, beadMint, beadPink);
-      }
-
-    } else if (style === 'wolfcut') {
-      // 레이어드 허쉬컷: (1) 상단 턱선 샤기 레이어(y=-0.21) + (2) 하단 어깨선 아웃플립 허쉬 레이어(y=-0.39)의 뚜렷한 2단 레이어드!
-      const upperShaggyLocks = [
-        { az: 1.15, span: 0.26, topY: 0.10, botY: -0.21, rad: 0.456, thick: 0.082, tip: 0.28, cIn: 0.042, sweep: -0.08 },
-        { az: -1.15, span: 0.26, topY: 0.10, botY: -0.21, rad: 0.456, thick: 0.082, tip: 0.28, cIn: 0.042, sweep: 0.08 },
-        { az: 1.56, span: 0.28, topY: 0.09, botY: -0.22, rad: 0.462, thick: 0.084, tip: 0.30, cIn: 0.025, sweep: -0.04 },
-        { az: -1.56, span: 0.28, topY: 0.09, botY: -0.22, rad: 0.462, thick: 0.084, tip: 0.30, cIn: 0.025, sweep: 0.04 },
-        { az: 2.12, span: 0.32, topY: 0.08, botY: -0.20, rad: 0.464, thick: 0.086, tip: 0.34, cIn: 0.015, sweep: 0.0 },
-        { az: -2.12, span: 0.32, topY: 0.08, botY: -0.20, rad: 0.464, thick: 0.086, tip: 0.34, cIn: 0.015, sweep: 0.0 },
-        { az: 2.74, span: 0.34, topY: 0.08, botY: -0.20, rad: 0.464, thick: 0.086, tip: 0.35, cIn: 0.015, sweep: 0.0 },
-        { az: -2.74, span: 0.34, topY: 0.08, botY: -0.20, rad: 0.464, thick: 0.086, tip: 0.35, cIn: 0.015, sweep: 0.0 }
-      ];
-      upperShaggyLocks.forEach((lk) => {
-        const geo = this._createSculptedHairLockGeo({
-          topY: lk.topY,
-          botY: lk.botY,
-          azCenter: lk.az,
-          azHalfSpan: lk.span,
-          baseRadius: lk.rad,
-          thickness: lk.thick,
-          tipWidthRatio: lk.tip,
-          taperPow: 1.25,
-          cCurlInward: lk.cIn,
-          azSweep: lk.sweep,
-          ridgeAmp: 0.016,
-          isFullHat,
-          nU: lockSegU,
-          nV: lockSegV
-        });
-        tmpGroup.add(new THREE.Mesh(geo, hairSentinel));
-      });
-
-      const lowerHushLocks = [
-        { az: 1.42, span: 0.26, topY: 0.02, botY: -0.37, rad: 0.436, thick: 0.080, tip: 0.25, flip: 0.048, sweep: 0.05 },
-        { az: -1.42, span: 0.26, topY: 0.02, botY: -0.37, rad: 0.436, thick: 0.080, tip: 0.25, flip: 0.048, sweep: -0.05 },
-        { az: 1.84, span: 0.30, topY: 0.02, botY: -0.39, rad: 0.440, thick: 0.084, tip: 0.28, flip: 0.052, sweep: 0.03 },
-        { az: -1.84, span: 0.30, topY: 0.02, botY: -0.39, rad: 0.440, thick: 0.084, tip: 0.28, flip: 0.052, sweep: -0.03 },
-        { az: 2.30, span: 0.32, topY: 0.02, botY: -0.40, rad: 0.442, thick: 0.086, tip: 0.30, flip: 0.050, sweep: 0.0 },
-        { az: -2.30, span: 0.32, topY: 0.02, botY: -0.40, rad: 0.442, thick: 0.086, tip: 0.30, flip: 0.050, sweep: 0.0 },
-        { az: 2.76, span: 0.32, topY: 0.02, botY: -0.40, rad: 0.442, thick: 0.086, tip: 0.30, flip: 0.046, sweep: 0.0 },
-        { az: -2.76, span: 0.32, topY: 0.02, botY: -0.40, rad: 0.442, thick: 0.086, tip: 0.30, flip: 0.046, sweep: 0.0 },
-        { az: Math.PI, span: 0.34, topY: 0.02, botY: -0.40, rad: 0.442, thick: 0.086, tip: 0.32, flip: 0.045, sweep: 0.0 }
-      ];
-      lowerHushLocks.forEach((lk) => {
-        const geo = this._createSculptedHairLockGeo({
-          topY: lk.topY,
-          botY: lk.botY,
-          azCenter: lk.az,
-          azHalfSpan: lk.span,
-          baseRadius: lk.rad,
-          thickness: lk.thick,
-          tipWidthRatio: lk.tip,
-          taperPow: 1.20,
-          cCurlInward: 0.018,
-          outFlip: lk.flip,
-          azSweep: lk.sweep,
-          ridgeAmp: 0.018,
-          isFullHat,
-          nU: lockSegU,
-          nV: lockSegV
-        });
-        tmpGroup.add(new THREE.Mesh(geo, hairSentinel));
-      });
-
-    } else if (style === 'mermaid') {
-      // 물결 롱레이어드: 양볼 옆(az=±1.16, z≈+0.04)부터 등 뒤(y=-0.45)까지 우아한 S웨이브 곡선으로 길게 흘러내리는 여신 롱헤어!
-      const mermaidLocks = [
-        { az: 1.16, span: 0.28, topY: 0.10, botY: -0.38, rad: 0.454, thick: 0.086, tip: 0.48, wave: 0.026, phase: 0.2, sweep: -0.04 },
-        { az: -1.16, span: 0.28, topY: 0.10, botY: -0.38, rad: 0.454, thick: 0.086, tip: 0.48, wave: 0.026, phase: 0.2, sweep: 0.04 },
-        { az: 1.54, span: 0.34, topY: 0.10, botY: -0.41, rad: 0.458, thick: 0.092, tip: 0.54, wave: 0.030, phase: 0.5, sweep: -0.02 },
-        { az: -1.54, span: 0.34, topY: 0.10, botY: -0.41, rad: 0.458, thick: 0.092, tip: 0.54, wave: 0.030, phase: 0.5, sweep: 0.02 },
-        { az: 1.98, span: 0.38, topY: 0.10, botY: -0.43, rad: 0.460, thick: 0.096, tip: 0.58, wave: 0.032, phase: 0.8, sweep: 0.0 },
-        { az: -1.98, span: 0.38, topY: 0.10, botY: -0.43, rad: 0.460, thick: 0.096, tip: 0.58, wave: 0.032, phase: 0.8, sweep: 0.0 },
-        { az: 2.46, span: 0.40, topY: 0.10, botY: -0.44, rad: 0.462, thick: 0.098, tip: 0.62, wave: 0.032, phase: 1.1, sweep: 0.0 },
-        { az: -2.46, span: 0.40, topY: 0.10, botY: -0.44, rad: 0.462, thick: 0.098, tip: 0.62, wave: 0.032, phase: 1.1, sweep: 0.0 },
-        { az: 2.88, span: 0.40, topY: 0.10, botY: -0.45, rad: 0.462, thick: 0.098, tip: 0.64, wave: 0.030, phase: 1.3, sweep: 0.0 },
-        { az: -2.88, span: 0.40, topY: 0.10, botY: -0.45, rad: 0.462, thick: 0.098, tip: 0.64, wave: 0.030, phase: 1.3, sweep: 0.0 },
-        { az: Math.PI, span: 0.42, topY: 0.10, botY: -0.45, rad: 0.462, thick: 0.100, tip: 0.65, wave: 0.030, phase: 1.4, sweep: 0.0 }
-      ];
-      mermaidLocks.forEach((lk) => {
-        const geo = this._createSculptedHairLockGeo({
-          topY: lk.topY,
-          botY: lk.botY,
-          azCenter: lk.az,
-          azHalfSpan: lk.span,
-          baseRadius: lk.rad,
-          thickness: lk.thick,
-          tipWidthRatio: lk.tip,
-          taperPow: 1.35,
-          cCurlInward: 0.022,
-          sWaveAmp: lk.wave,
-          sWaveFreq: 2.2,
-          sWavePhase: lk.phase,
-          outFlip: 0.024,
-          azSweep: lk.sweep,
-          ridgeAmp: 0.015,
-          isFullHat,
-          nU: lockSegU,
-          nV: lockSegV + 4
-        });
-        tmpGroup.add(new THREE.Mesh(geo, hairSentinel));
-      });
+    } else if (style === 'apple' && !isFullHat) {
+      const applePuff = new THREE.Mesh(hp.appleOrb, hairSentinel);
+      applePuff.position.set(0, 0.56, 0.02);
+      applePuff.scale.set(1.06, 1.20, 0.96);
+      const beadPink = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#ff6b8b'));
+      beadPink.position.set(-0.034, 0.49, 0.065);
+      const beadMint = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99'));
+      beadMint.position.set(0.034, 0.49, 0.065);
+      tmpGroup.add(applePuff, beadMint, beadPink);
     }
 
     const entries = window.Game.BatchUtils
