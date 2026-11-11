@@ -514,8 +514,8 @@ window.Game.applyPastelRimShader = function applyPastelRimShader(mat, opts = {})
   const rimCol = new THREE.Color(opts.rimColor || '#eefaff');
   const rimStrength = opts.rimStrength !== undefined ? opts.rimStrength : 0.24;
   const rimPower = opts.rimPower !== undefined ? opts.rimPower : 2.55;
-  const shadowLift = opts.shadowLift !== undefined ? opts.shadowLift : 0.40;
-  mat.customProgramCacheKey = () => 'mulseom_pastel_rim_v1';
+  const shadowLift = opts.shadowLift !== undefined ? opts.shadowLift : 0.48;
+  mat.customProgramCacheKey = () => 'mulseom_pastel_rim_v282';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uMRimColor = { value: rimCol };
     shader.uniforms.uMRimStrength = { value: rimStrength };
@@ -531,8 +531,12 @@ window.Game.applyPastelRimShader = function applyPastelRimShader(mat, opts = {})
           'vec3 _mRimView = normalize(vViewPosition);',
           'float _mNdotV = clamp(dot(normal, _mRimView), 0.0, 1.0);',
           'float _mTopBias = 0.56 + 0.44 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);',
-          'float _mRim = pow(1.0 - _mNdotV, uMRimPower) * _mTopBias;',
-          'gl_FragColor.rgb = min(vec3(0.99), gl_FragColor.rgb + uMRimColor * (_mRim * uMRimStrength));',
+          'float _mRim = pow(max(0.0001, 1.0 - _mNdotV), uMRimPower) * _mTopBias;',
+          'vec3 _mLightDir = normalize(vec3(0.22, 0.78, 0.58));',
+          'vec3 _mHalf = normalize(_mRimView + _mLightDir);',
+          'float _mNdotH = clamp(dot(normal, _mHalf), 0.0, 1.0);',
+          'float _mMochiSpec = pow(max(0.0001, _mNdotH), 28.0) * 0.16;',
+          'gl_FragColor.rgb = min(vec3(0.99), gl_FragColor.rgb + uMRimColor * (_mRim * uMRimStrength) + vec3(1.0, 0.99, 0.995) * _mMochiSpec);',
           '#include <fog_fragment>'
         ].join('\n')
       );
@@ -574,300 +578,56 @@ window.Game.applyOpalIridescentShader = function applyOpalIridescentShader(mat, 
   return mat;
 };
 
-window.Game.applyCharacterFigureShader = function applyCharacterFigureShader(mat, opts = {}) {
-  if (!mat || mat._hasCharFigureShader) return mat;
-  const THREE = window.THREE;
-  if (!THREE) return mat;
-  mat._hasCharFigureShader = true;
-  const rimCol = new THREE.Color(opts.rimColor || '#f4fbff');
-  const rimStrength = opts.rimStrength !== undefined ? opts.rimStrength : 0.24;
-  const rimPower = opts.rimPower !== undefined ? opts.rimPower : 2.35;
-  const shadowLift = opts.shadowLift !== undefined ? opts.shadowLift : 0.48;
-  const subsurface = opts.subsurface !== undefined ? opts.subsurface : 0.0;
-  const angelRing = opts.angelRing !== undefined ? opts.angelRing : 0.0;
-  const clearcoat = opts.clearcoat !== undefined ? opts.clearcoat : 0.0;
-  const fabricGrain = opts.fabricGrain !== undefined ? opts.fabricGrain : 0.0;
-
-  mat.customProgramCacheKey = () => 'mulseom_char_figure_v280';
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uFRimColor = { value: rimCol };
-    shader.uniforms.uFRimStrength = { value: rimStrength };
-    shader.uniforms.uFRimPower = { value: rimPower };
-    shader.uniforms.uFShadowLift = { value: shadowLift };
-    shader.uniforms.uFSubsurface = { value: subsurface };
-    shader.uniforms.uFAngelRing = { value: angelRing };
-    shader.uniforms.uFClearcoat = { value: clearcoat };
-    shader.uniforms.uFFabricGrain = { value: fabricGrain };
-
-    shader.vertexShader =
-      'varying vec3 vFigLocalPos;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n  vFigLocalPos = transformed;'
-      );
-
-    shader.fragmentShader =
-      [
-        'varying vec3 vFigLocalPos;',
-        'uniform vec3 uFRimColor;',
-        'uniform float uFRimStrength;',
-        'uniform float uFRimPower;',
-        'uniform float uFShadowLift;',
-        'uniform float uFSubsurface;',
-        'uniform float uFAngelRing;',
-        'uniform float uFClearcoat;',
-        'uniform float uFFabricGrain;'
-      ].join('\n') + '\n' +
-      shader.fragmentShader.replace(
-        '#include <fog_fragment>',
-        [
-          'vec3 _fView = normalize(vViewPosition);',
-          'float _fNdotV = clamp(dot(normal, _fView), 0.0, 1.0);',
-          'float _fUpHemi = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);',
-          // 1) 벨벳 랩 소프트 음영 & 따뜻한 바운스 하한선 (거친 플라스틱 음영 단차 제거)
-          'vec3 _fSoftBounce = diffuseColor.rgb * (uFShadowLift + 0.12 * _fUpHemi) * vec3(1.028, 0.996, 1.012);',
-          'gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, _fSoftBounce), 0.85);',
-          // 2) 모찌 피부 복숭아빛 서브서피스 스캐터링(SSS) 혈색 투과광
-          'if (uFSubsurface > 0.001) {',
-          '  float _fBaseLum = max(0.08, dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)));',
-          '  float _fLitRatio = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)) / _fBaseLum;',
-          '  float _fSssBand = smoothstep(0.32, 0.74, _fLitRatio) * (1.0 - smoothstep(0.74, 1.10, _fLitRatio));',
-          '  gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.55, 0.60) * (_fSssBand * uFSubsurface);',
-          '}',
-          // 3) 머리카락 듀얼 실크 엔젤링(Dual Angel-Ring) & 세로 스트랜드 마이크로 하이라이트
-          'if (uFAngelRing > 0.001) {',
-          '  float _fCrownGrad = smoothstep(-0.36, 0.44, vFigLocalPos.y);',
-          '  gl_FragColor.rgb *= (0.92 + 0.12 * _fCrownGrad);',
-          '  float _fRingShift = vFigLocalPos.y - normal.y * 0.065;',
-          '  float _fD1 = (_fRingShift - 0.195) / 0.068;',
-          '  float _fD2 = (_fRingShift + 0.045) / 0.088;',
-          '  float _fBandMain = exp(-_fD1 * _fD1);',
-          '  float _fBandSub = exp(-_fD2 * _fD2) * 0.46;',
-          '  float _fStrandMicro = 0.78 + 0.16 * sin(vFigLocalPos.x * 36.0 + vFigLocalPos.z * 28.0) + 0.08 * cos(vFigLocalPos.x * 74.0 - vFigLocalPos.z * 58.0);',
-          '  float _fNdotVSafe = sqrt(max(0.001, _fNdotV));',
-          '  float _fRingSpec = (_fBandMain + _fBandSub) * _fStrandMicro * _fNdotVSafe * smoothstep(-0.18, 0.35, vFigLocalPos.y);',
-          '  vec3 _fSheenCol = mix(diffuseColor.rgb, vec3(1.0, 0.985, 0.955), 0.70);',
-          '  gl_FragColor.rgb = min(vec3(0.992), gl_FragColor.rgb + _fSheenCol * (_fRingSpec * uFAngelRing));',
-          '}',
-          // 4) 옷·니트 원단 미세 소프트 직조결
-          'if (uFFabricGrain > 0.0005) {',
-          '  float _fWeave = sin(vFigLocalPos.x * 210.0) * sin(vFigLocalPos.y * 210.0 + vFigLocalPos.z * 140.0);',
-          '  gl_FragColor.rgb += diffuseColor.rgb * (_fWeave * uFFabricGrain);',
-          '}',
-          // 5) 아트토이 세라믹·비닐 클리어코트 윤기 하이라이트 (튜브·리본·신발·장식)
-          'if (uFClearcoat > 0.001) {',
-          '  vec3 _fKeyDir = normalize(vec3(0.26, 0.72, 0.64));',
-          '  float _fKdotN = clamp(dot(normal, _fKeyDir), 0.0, 1.0);',
-          '  float _fK2 = _fKdotN * _fKdotN;',
-          '  float _fK4 = _fK2 * _fK2;',
-          '  float _fK8 = _fK4 * _fK4;',
-          '  float _fCoat = (_fK8 * _fK8 * _fK8) * uFClearcoat;',
-          '  gl_FragColor.rgb = min(vec3(0.995), gl_FragColor.rgb + vec3(1.0, 0.995, 0.98) * _fCoat);',
-          '}',
-          // 6) 스튜디오 360도 파스텔 프레넬 림라이트 (모바일 안전 제곱/거듭제곱 근사)
-          'float _fTopBias = 0.54 + 0.46 * _fUpHemi;',
-          'float _fOneMinusN = max(0.0001, 1.0 - _fNdotV);',
-          'float _fRim = pow(_fOneMinusN, uFRimPower) * _fTopBias;',
-          'gl_FragColor.rgb = min(vec3(0.995), gl_FragColor.rgb + uFRimColor * (_fRim * uFRimStrength));',
-          '#include <fog_fragment>'
-        ].join('\n')
-      );
-  };
-  return mat;
-};
-
-const _sharedWovenTexCache = new Map();
-function _getSharedWovenTex(kind = 'straw') {
-  if (_sharedWovenTexCache.has(kind)) return _sharedWovenTexCache.get(kind);
-  if (!window.Game || typeof window.Game.createBakedTexture !== 'function') return null;
-  const tex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    if (kind === 'straw') {
-      for (let y = 0; y < h; y += 8) {
-        for (let x = 0; x < w; x += 8) {
-          const odd = ((x + y) / 8) % 2 === 0;
-          ctx.fillStyle = odd ? 'rgba(180, 136, 78, 0.14)' : 'rgba(255, 250, 235, 0.18)';
-          ctx.fillRect(x, y, odd ? 7 : 4, odd ? 4 : 7);
-        }
-      }
-    } else if (kind === 'knit') {
-      ctx.strokeStyle = 'rgba(60, 95, 125, 0.13)';
-      ctx.lineWidth = 2.0;
-      for (let x = 4; x < w; x += 8) {
-        for (let y = 4; y < h; y += 10) {
-          ctx.beginPath();
-          ctx.moveTo(x - 2.5, y - 2);
-          ctx.lineTo(x, y + 2.5);
-          ctx.lineTo(x + 2.5, y - 2);
-          ctx.stroke();
-        }
-      }
-    } else if (kind === 'cotton') {
-      ctx.fillStyle = '#808080';
-      ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 4) {
-        for (let x = 0; x < w; x += 4) {
-          const checker = ((x + y) / 4) % 2 === 0;
-          ctx.fillStyle = checker ? 'rgba(255, 255, 255, 0.16)' : 'rgba(30, 35, 45, 0.14)';
-          ctx.fillRect(x, y, 2, 2);
-        }
-      }
-    }
-  }, { repeat: true });
-  if (tex) tex.repeat.set(kind === 'cotton' ? 6 : 4, kind === 'cotton' ? 6 : 4);
-  _sharedWovenTexCache.set(kind, tex);
-  return tex;
-}
-
-let _sharedHairStrandTex = null;
-function _getSharedHairStrandTex() {
-  if (_sharedHairStrandTex) return _sharedHairStrandTex;
-  if (!window.Game || typeof window.Game.createBakedTexture !== 'function') return null;
-  _sharedHairStrandTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
-    const baseG = ctx.createLinearGradient(0, 0, 0, h);
-    baseG.addColorStop(0.0, '#969696');
-    baseG.addColorStop(0.5, '#808080');
-    baseG.addColorStop(1.0, '#6e6e6e');
-    ctx.fillStyle = baseG;
-    ctx.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 2) {
-      const u = (x / w) * Math.PI * 2;
-      const wave = Math.sin(u * 14.0) * 0.5 + Math.cos(u * 29.0) * 0.35 + Math.sin(u * 47.0) * 0.15;
-      ctx.fillStyle = wave >= 0
-        ? `rgba(255, 255, 255, ${(0.04 + Math.abs(wave) * 0.08).toFixed(3)})`
-        : `rgba(25, 20, 35, ${(0.04 + Math.abs(wave) * 0.07).toFixed(3)})`;
-      ctx.fillRect(x, 0, 2, h);
-    }
-  }, { repeat: true });
-  if (_sharedHairStrandTex) _sharedHairStrandTex.repeat.set(3, 1);
-  return _sharedHairStrandTex;
-}
-
-function _weldAndSmoothSphereNormals(geo, smoothPasses = 1) {
-  if (!geo || !geo.attributes || !geo.attributes.position || !geo.attributes.normal) return geo;
-  const pos = geo.attributes.position;
-  const norm = geo.attributes.normal;
-  const count = pos.count;
-  const buckets = new Map();
-  const vertToCanon = new Int32Array(count);
-  const canonGroups = [];
-
-  for (let i = 0; i < count; i++) {
-    const kx = Math.round(pos.getX(i) * 5000);
-    const ky = Math.round(pos.getY(i) * 5000);
-    const kz = Math.round(pos.getZ(i) * 5000);
-    const key = `${kx}|${ky}|${kz}`;
-    let gid = buckets.get(key);
-    if (gid === undefined) {
-      gid = canonGroups.length;
-      buckets.set(key, gid);
-      canonGroups.push([i]);
-    } else {
-      canonGroups[gid].push(i);
-    }
-    vertToCanon[i] = gid;
+function _weldSphereSeamNormals(geo, segW, segH) {
+  if (!geo || !geo.attributes || !geo.attributes.normal) return geo;
+  const nAttr = geo.attributes.normal;
+  const stride = segW + 1;
+  if (nAttr.count !== stride * (segH + 1)) return geo;
+  for (let iy = 1; iy < segH; iy++) {
+    const i0 = iy * stride;
+    const i1 = i0 + segW;
+    const nx = nAttr.getX(i0) + nAttr.getX(i1);
+    const ny = nAttr.getY(i0) + nAttr.getY(i1);
+    const nz = nAttr.getZ(i0) + nAttr.getZ(i1);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nAttr.setXYZ(i0, nx / len, ny / len, nz / len);
+    nAttr.setXYZ(i1, nx / len, ny / len, nz / len);
   }
-
-  const numCanon = canonGroups.length;
-  const cx = new Float32Array(numCanon);
-  const cy = new Float32Array(numCanon);
-  const cz = new Float32Array(numCanon);
-
-  for (let g = 0; g < numCanon; g++) {
-    const grp = canonGroups[g];
-    let sx = 0, sy = 0, sz = 0;
-    for (let k = 0; k < grp.length; k++) {
-      const idx = grp[k];
-      sx += norm.getX(idx);
-      sy += norm.getY(idx);
-      sz += norm.getZ(idx);
+  for (const poleRow of [0, segH]) {
+    let px = 0, py = 0, pz = 0;
+    const base = poleRow * stride;
+    for (let ix = 0; ix <= segW; ix++) {
+      px += nAttr.getX(base + ix);
+      py += nAttr.getY(base + ix);
+      pz += nAttr.getZ(base + ix);
     }
-    const len = Math.hypot(sx, sy, sz) || 1;
-    cx[g] = sx / len;
-    cy[g] = sy / len;
-    cz[g] = sz / len;
-  }
-
-  if (smoothPasses > 0 && geo.index) {
-    const idxArr = geo.index.array;
-    const adj = Array.from({ length: numCanon }, () => []);
-    const pushEdge = (a, b) => {
-      if (a !== b && !adj[a].includes(b)) adj[a].push(b);
-    };
-    for (let i = 0; i < idxArr.length; i += 3) {
-      const a = vertToCanon[idxArr[i]];
-      const b = vertToCanon[idxArr[i + 1]];
-      const c = vertToCanon[idxArr[i + 2]];
-      pushEdge(a, b); pushEdge(b, a);
-      pushEdge(b, c); pushEdge(c, b);
-      pushEdge(c, a); pushEdge(a, c);
-    }
-    const nx = new Float32Array(numCanon);
-    const ny = new Float32Array(numCanon);
-    const nz = new Float32Array(numCanon);
-    for (let pass = 0; pass < smoothPasses; pass++) {
-      for (let g = 0; g < numCanon; g++) {
-        const nb = adj[g];
-        if (!nb.length) {
-          nx[g] = cx[g]; ny[g] = cy[g]; nz[g] = cz[g];
-          continue;
-        }
-        let ax = 0, ay = 0, az = 0;
-        for (let j = 0; j < nb.length; j++) {
-          const nIdx = nb[j];
-          ax += cx[nIdx]; ay += cy[nIdx]; az += cz[nIdx];
-        }
-        ax /= nb.length; ay /= nb.length; az /= nb.length;
-        const bx = cx[g] * 0.74 + ax * 0.26;
-        const by = cy[g] * 0.74 + ay * 0.26;
-        const bz = cz[g] * 0.74 + az * 0.26;
-        const l = Math.hypot(bx, by, bz) || 1;
-        nx[g] = bx / l; ny[g] = by / l; nz[g] = bz / l;
-      }
-      cx.set(nx); cy.set(ny); cz.set(nz);
+    const plen = Math.hypot(px, py, pz) || 1;
+    for (let ix = 0; ix <= segW; ix++) {
+      nAttr.setXYZ(base + ix, px / plen, py / plen, pz / plen);
     }
   }
-
-  for (let g = 0; g < numCanon; g++) {
-    const grp = canonGroups[g];
-    const gx = cx[g], gy = cy[g], gz = cz[g];
-    for (let k = 0; k < grp.length; k++) {
-      norm.setXYZ(grp[k], gx, gy, gz);
-    }
-  }
-  norm.needsUpdate = true;
+  nAttr.needsUpdate = true;
   return geo;
 }
 
-function _getSharedSoftMat(colorHex, roughness = 0.72, emissiveIntensity = 0.035, side = null) {
+function _getSharedSoftMat(colorHex, roughness = 0.50, emissiveIntensity = 0.035, side = null) {
   const THREE = window.THREE;
-  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.68) : colorHex;
+  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.65) : colorHex;
   const sideFlag = side || THREE.FrontSide;
-  const key = `fig280|${softHex}|${roughness}|${emissiveIntensity}|${sideFlag}`;
+  const mochiRough = roughness > 0.52 ? 0.50 : roughness;
+  const key = `pr282|${softHex}|${mochiRough}|${emissiveIntensity}|${sideFlag}`;
   let mat = _sharedSoftMatCache.get(key);
   if (!mat) {
     const col = new THREE.Color(softHex);
-    const isGlossy = roughness <= 0.62;
-    const isFabric = roughness >= 0.68;
-    const cottonTex = isFabric ? _getSharedWovenTex('cotton') : null;
     mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: Math.max(0.04, emissiveIntensity),
-      roughness: isGlossy ? Math.max(0.22, roughness * 0.80) : roughness,
+      emissiveIntensity,
+      roughness: mochiRough,
       metalness: 0.0,
-      bumpMap: cottonTex || null,
-      bumpScale: cottonTex ? 0.004 : 0.0,
       side: sideFlag
     });
-    window.Game.applyCharacterFigureShader(mat, {
-      rimColor: '#f3fbff',
-      rimStrength: isGlossy ? 0.26 : 0.22,
-      shadowLift: 0.46,
-      clearcoat: isGlossy ? 0.20 : 0.05,
-      fabricGrain: isGlossy ? 0.0 : 0.013
-    });
+    window.Game.applyPastelRimShader(mat, { rimColor: '#f2fbff', rimStrength: 0.24, shadowLift: 0.48 });
     _sharedSoftMatCache.set(key, mat);
   }
   return mat;
@@ -876,24 +636,18 @@ function _getSharedSoftMat(colorHex, roughness = 0.72, emissiveIntensity = 0.035
 function _getSharedSkinMat(colorHex) {
   const THREE = window.THREE;
   const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.90) : colorHex;
-  const key = `skin_v280|${softHex}`;
+  const key = `skin_v282|${softHex}`;
   let mat = _sharedSoftMatCache.get(key);
   if (!mat) {
     const col = new THREE.Color(softHex);
     mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: 0.068,
-      roughness: 0.68,
+      emissiveIntensity: 0.065,
+      roughness: 0.46,
       metalness: 0.0
     });
-    window.Game.applyCharacterFigureShader(mat, {
-      rimColor: '#fff5f7',
-      rimStrength: 0.25,
-      shadowLift: 0.52,
-      subsurface: 0.16,
-      clearcoat: 0.05
-    });
+    window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f7', rimStrength: 0.24, shadowLift: 0.48 });
     _sharedSoftMatCache.set(key, mat);
   }
   return mat;
@@ -902,27 +656,18 @@ function _getSharedSkinMat(colorHex) {
 function _getSharedClayHairMat(colorHex) {
   const THREE = window.THREE;
   const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.94) : colorHex;
-  const key = `hair_v280|${softHex}`;
+  const key = `hair_v282|${softHex}`;
   let mat = _sharedClayHairMatCache.get(key);
   if (!mat) {
     const col = new THREE.Color(softHex);
-    const hairTex = _getSharedHairStrandTex();
     mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: 0.05,
-      roughness: 0.70,
-      metalness: 0.0,
-      bumpMap: hairTex || null,
-      bumpScale: hairTex ? 0.007 : 0.0
+      emissiveIntensity: 0.045,
+      roughness: 0.48,
+      metalness: 0.0
     });
-    window.Game.applyCharacterFigureShader(mat, {
-      rimColor: '#fff9ee',
-      rimStrength: 0.24,
-      shadowLift: 0.46,
-      angelRing: 0.24,
-      clearcoat: 0.07
-    });
+    window.Game.applyPastelRimShader(mat, { rimColor: '#fff8eb', rimStrength: 0.22, shadowLift: 0.48 });
     _sharedClayHairMatCache.set(key, mat);
   }
   return mat;
@@ -991,7 +736,7 @@ class CuteCharacter {
 
     const upperArmGeo = new THREE.CapsuleGeometry(0.084, 0.095, 14, 22);
     upperArmGeo.translate(0, -0.055, 0);
-    const sleeveGeo = new THREE.CapsuleGeometry(0.093, 0.085, 14, 22);
+    const sleeveGeo = new THREE.CapsuleGeometry(0.092, 0.085, 14, 22);
     sleeveGeo.translate(0, -0.042, 0);
     const forearmGeo = new THREE.CapsuleGeometry(0.078, 0.090, 14, 22);
     forearmGeo.translate(0, -0.052, 0);
@@ -1000,8 +745,8 @@ class CuteCharacter {
     const shinGeo = new THREE.CapsuleGeometry(0.088, 0.080, 14, 22);
     shinGeo.translate(0, -0.050, 0);
 
-    // 신발 갑피 하단을 평평하게 마감하고 발등 아치를 도톰하고 매끈하게 성형!
-    const footGeo = new THREE.SphereGeometry(0.090, 28, 20);
+    // 신발 갑피 하단을 평평하게 마감하여 밑창(아웃솔) 아래로 절대 뚫고 나오지 않도록 정밀 성형!
+    const footGeo = new THREE.SphereGeometry(0.090, 24, 18);
     const fPos = footGeo.attributes.position;
     for (let i = 0; i < fPos.count; i++) {
       let fx = fPos.getX(i);
@@ -1010,57 +755,22 @@ class CuteCharacter {
       if (fy < -0.018) {
         fy = -0.018 + (fy + 0.018) * 0.08;
       }
-      if (fz > 0) fz *= 1.05;
+      if (fz > 0) fz *= 1.04;
       fPos.setXYZ(i, fx, fy, fz);
     }
     footGeo.computeVertexNormals();
-    _weldAndSmoothSphereNormals(footGeo, 1);
-
-    // 손바닥 앞뒤를 살짝 도톰납작하게 다듬고 귀여운 아기 엄지 볼륨 돌기가 융합된 포근한 모찌 벙어리장갑 손 조형
-    const handGeo = new THREE.SphereGeometry(0.088, 24, 20);
-    const hPos = handGeo.attributes.position;
-    for (let i = 0; i < hPos.count; i++) {
-      let hx = hPos.getX(i);
-      let hy = hPos.getY(i);
-      let hz = hPos.getZ(i);
-      const ny = hy / 0.088;
-      const nz = hz / 0.088;
-      hz *= 0.86;
-      if (ny < 0) {
-        hx *= 1.0 + (-ny) * 0.06;
-      }
-      const thumbBulge = Math.exp(-Math.pow((ny - 0.10) / 0.38, 2)) * Math.exp(-Math.pow((nz - 0.55) / 0.48, 2)) * Math.max(0, hx / 0.088);
-      hx += thumbBulge * 0.016;
-      hz += thumbBulge * 0.014;
-      hPos.setXYZ(i, hx, hy, hz);
-    }
-    handGeo.computeVertexNormals();
-    _weldAndSmoothSphereNormals(handGeo, 1);
+    _weldSphereSeamNormals(footGeo, 24, 18);
 
     // 발바닥 구멍 없이 밑면이 100% 꽉 막힌 도톰한 일체형 고무 아웃솔 + 테두리 웰트!
-    const soleGeo = new THREE.CylinderGeometry(0.090, 0.093, 0.026, 28, 1, false);
-    const soleWeltGeo = new THREE.TorusGeometry(0.086, 0.010, 10, 28);
+    const soleGeo = new THREE.CylinderGeometry(0.090, 0.093, 0.026, 20, 1, false);
+    const soleWeltGeo = new THREE.TorusGeometry(0.086, 0.010, 8, 20);
     soleWeltGeo.rotateX(Math.PI / 2);
 
-    const shadowGeo = new THREE.PlaneGeometry(0.92, 0.92);
+    const shadowGeo = new THREE.CircleGeometry(0.42, 20);
     shadowGeo.rotateX(-Math.PI / 2);
-    const softShadowTex = (window.Game && typeof window.Game.createBakedTexture === 'function')
-      ? window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
-          ctx.clearRect(0, 0, w, h);
-          const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 4, w * 0.5, h * 0.5, w * 0.48);
-          g.addColorStop(0.0, 'rgba(14, 42, 68, 0.28)');
-          g.addColorStop(0.48, 'rgba(18, 52, 82, 0.14)');
-          g.addColorStop(1.0, 'rgba(18, 52, 82, 0.0)');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, w, h);
-        })
-      : null;
 
-    const earOuterGeo = new THREE.SphereGeometry(0.096, 24, 18);
-    _weldAndSmoothSphereNormals(earOuterGeo, 1);
-    const earBlushGeo = new THREE.SphereGeometry(0.048, 16, 12);
-    const hipGeo = new THREE.SphereGeometry(0.285, 32, 22);
-    _weldAndSmoothSphereNormals(hipGeo, 1);
+    const earOuterGeo = _weldSphereSeamNormals(new THREE.SphereGeometry(0.096, 20, 16), 20, 16);
+    const earBlushGeo = _weldSphereSeamNormals(new THREE.SphereGeometry(0.048, 16, 12), 16, 12);
     const BU = window.Game.BatchUtils;
     let earsOuterPair = null;
     let earsBlushPair = null;
@@ -1097,23 +807,23 @@ class CuteCharacter {
     }
 
     _sharedCharGeos = {
-      head: this._createMochiHeadGeometry(72, 54),
-      headLod1: this._createMochiHeadGeometry(36, 26),
+      head: this._createMochiHeadGeometry(64, 48),
+      headLod1: this._createMochiHeadGeometry(28, 22),
       headLod2: this._createMochiHeadGeometry(18, 14),
-      torso: this._createChibiTorsoGeometry(56, 42),
-      torsoLod1: this._createChibiTorsoGeometry(26, 20),
+      torso: this._createChibiTorsoGeometry(48, 36),
+      torsoLod1: this._createChibiTorsoGeometry(20, 16),
       torsoLod2: this._createChibiTorsoGeometry(14, 10),
       earOuter: earOuterGeo,
       earBlush: earBlushGeo,
       earsOuterPair,
       earsBlushPair,
-      neck: new THREE.CylinderGeometry(0.09, 0.11, 0.09, 20),
-      hip: hipGeo,
+      neck: new THREE.CylinderGeometry(0.09, 0.11, 0.09, 18),
+      hip: _weldSphereSeamNormals(new THREE.SphereGeometry(0.285, 28, 20), 28, 20),
       upperArm: upperArmGeo,
       sleeve: sleeveGeo,
-      cuff: new THREE.TorusGeometry(0.088, 0.012, 12, 24),
+      cuff: new THREE.TorusGeometry(0.088, 0.011, 10, 20),
       forearm: forearmGeo,
-      hand: handGeo,
+      hand: _weldSphereSeamNormals(new THREE.SphereGeometry(0.088, 22, 18), 22, 18),
       thigh: thighGeo,
       shin: shinGeo,
       foot: footGeo,
@@ -1122,14 +832,13 @@ class CuteCharacter {
       soleSimple,
       soleCombined,
       shadow: shadowGeo,
-      clamBottom: new THREE.SphereGeometry(0.2, 22, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-      clamTop: new THREE.SphereGeometry(0.2, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-      clamPearl: new THREE.SphereGeometry(0.065, 16, 14),
+      clamBottom: new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      clamTop: new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      clamPearl: new THREE.SphereGeometry(0.065, 12, 10),
       shadowMat: new THREE.MeshBasicMaterial({
-        map: softShadowTex,
-        color: softShadowTex ? 0xffffff : 0x0b2538,
+        color: 0x0b2538,
         transparent: true,
-        opacity: softShadowTex ? 0.92 : 0.20,
+        opacity: 0.20,
         depthWrite: false
       })
     };
@@ -1142,7 +851,7 @@ class CuteCharacter {
     const geos = this._ensureSharedGeos();
     if (!geos.clamTpl) {
       const tmp = new THREE.Group();
-      const shellMat = _getSharedSoftMat('#ffc8dd', 0.72, 0.035);
+      const shellMat = _getSharedSoftMat('#ffc8dd', 0.48, 0.035);
       const pearlMat = _getSharedSoftMat('#fffcf2', 0.2, 0.035);
       const bottom = new THREE.Mesh(geos.clamBottom, shellMat);
       bottom.scale.set(1, 0.55, 0.9);
@@ -1168,7 +877,7 @@ class CuteCharacter {
 
   _makeSoftMaterial(colorHex, extra = {}) {
     if (!extra || Object.keys(extra).length === 0) {
-      return _getSharedSoftMat(colorHex, 0.72, 0.035);
+      return _getSharedSoftMat(colorHex, 0.50, 0.035);
     }
     if (
       Object.keys(extra).every(k => k === 'roughness' || k === 'metalness' || k === 'emissiveIntensity' || k === 'side') &&
@@ -1176,7 +885,7 @@ class CuteCharacter {
     ) {
       return _getSharedSoftMat(
         colorHex,
-        extra.roughness !== undefined ? extra.roughness : 0.72,
+        extra.roughness !== undefined ? extra.roughness : 0.50,
         extra.emissiveIntensity !== undefined ? extra.emissiveIntensity : 0.035,
         extra.side || null
       );
@@ -1184,22 +893,14 @@ class CuteCharacter {
     const THREE = window.THREE;
     const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.74) : colorHex;
     const col = new THREE.Color(softHex);
-    const rVal = extra.roughness !== undefined ? extra.roughness : 0.72;
-    const isGlossy = rVal <= 0.62;
     const customMat = new THREE.MeshStandardMaterial(Object.assign({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: 0.04,
-      roughness: rVal,
+      emissiveIntensity: 0.035,
+      roughness: 0.50,
       metalness: 0.0
     }, extra));
-    return window.Game.applyCharacterFigureShader(customMat, {
-      rimColor: '#f3fbff',
-      rimStrength: isGlossy ? 0.26 : 0.22,
-      shadowLift: 0.46,
-      clearcoat: isGlossy ? 0.20 : 0.05,
-      fabricGrain: isGlossy ? 0.0 : 0.013
-    });
+    return window.Game.applyPastelRimShader(customMat, { rimColor: '#f2fbff', rimStrength: 0.22, shadowLift: 0.48 });
   }
 
   // 반짝임(스페큘러) 없이 보송보송하고 부드러운 무광 말랑 모찌 머리카락 재질
@@ -1207,8 +908,8 @@ class CuteCharacter {
     return _getSharedClayHairMat(colorHex);
   }
 
-  // 맨 처음 만들었던 사람형 모찌 얼굴 원형 + 아기형 단턱(하안부 축소)·통통 아랫볼 황금 비율 조형 + 무이음새 도자기 법선 용접
-  _createMochiHeadGeometry(segW = 72, segH = 54) {
+  // 맨 처음 만들었던 사람형 모찌 얼굴 원형 + 아기형 단턱(하안부 축소)·통통 아랫볼 황금 비율 조형
+  _createMochiHeadGeometry(segW = 64, segH = 48) {
     const THREE = window.THREE;
     const geo = new THREE.SphereGeometry(0.45, segW, segH);
     const pos = geo.attributes.position;
@@ -1217,18 +918,15 @@ class CuteCharacter {
       let y = pos.getY(i);
       let z = pos.getZ(i);
       const t = y / 0.45; // -1(턱) ~ +1(정수리): 정수리·앞머리 핏은 그대로 유지하고 아래 턱선만 동글동글 짧게 감싸 올림
-      const frontMask = x > 0 ? Math.min(1.0, x / 0.32) : 0.0;
-      const eyeContour = Math.exp(-Math.pow((t - 0.04) / 0.16, 2)) * 0.010 * frontMask;
-      const cheekPuff = Math.exp(-Math.pow((t + 0.22) / 0.36, 2)) * 0.116;
-      const chinRound = t < -0.55 ? Math.exp(-Math.pow((t + 0.85) / 0.22, 2)) * 0.014 : 0.0;
-      const chinTuck = t < 0 ? (1.0 - Math.pow(-t, 1.38) * 0.145 + chinRound) : 1.0;
-      x *= (1.022 + cheekPuff * 0.54 - eyeContour);
+      const cheekPuff = Math.exp(-Math.pow((t + 0.22) / 0.36, 2)) * 0.114;
+      const chinTuck = t < 0 ? (1.0 - Math.pow(-t, 1.38) * 0.145) : 1.0;
+      x *= (1.022 + cheekPuff * 0.54);
       z *= (1.06 + cheekPuff * 0.90);
       y *= 0.935 * chinTuck;
       pos.setXYZ(i, x, y, z);
     }
     geo.computeVertexNormals();
-    _weldAndSmoothSphereNormals(geo, 1);
+    _weldSphereSeamNormals(geo, segW, segH);
     return geo;
   }
 
@@ -1252,50 +950,23 @@ class CuteCharacter {
     const cx = w * 0.5;
     const cy = h * 0.586; // 단턱(짧은 하안부)에 맞춰 눈·코·입이 오밀조밀 모이는 아기 얼굴 황금 비율
 
-    // 0) 스튜디오 에어브러시 소프트 피부 광채 & 콧잔등·양볼 촉촉 젤리 하이라이트 & 앞머리·턱선 복숭아빛 입체 음영
-    const faceGlow = ctx.createRadialGradient(cx, cy - 6, 12, cx, cy + 4, 215);
-    faceGlow.addColorStop(0.0, 'rgba(255, 255, 255, 0.25)');
-    faceGlow.addColorStop(0.62, 'rgba(255, 250, 248, 0.08)');
-    faceGlow.addColorStop(1.0, hexToRgba(skin.blush, 0.09));
-    ctx.fillStyle = faceGlow;
-    ctx.fillRect(0, 0, w, h);
-
-    // 콧잔등 소프트 세로 하이라이트
-    const noseBridgeGlow = ctx.createRadialGradient(cx, cy - 2, 1, cx, cy - 2, 16);
-    noseBridgeGlow.addColorStop(0.0, 'rgba(255, 255, 255, 0.34)');
-    noseBridgeGlow.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = noseBridgeGlow;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 2, 9, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const foreheadShade = ctx.createLinearGradient(0, h * 0.24, 0, cy - 36);
-    foreheadShade.addColorStop(0.0, hexToRgba(skin.blush, 0.17));
-    foreheadShade.addColorStop(1.0, hexToRgba(skin.blush, 0.0));
-    ctx.fillStyle = foreheadShade;
-    ctx.fillRect(0, 0, w, cy - 34);
-
-    // 1) 부드럽고 사랑스러운 복숭아빛 수채화 볼터치 + 말랑 젤리 윤기 하이라이트 (물방울 스티커 없음)
+    // 1) 부드럽고 사랑스러운 복숭아빛 수채화 볼터치 + 말랑 윤기 하이라이트 (물방울 스티커 없음)
     [-90, 90].forEach((offsetX, sideIdx) => {
       const bx = cx + offsetX;
       const by = cy + 20;
-      const grad = ctx.createRadialGradient(bx, by, 4, bx, by, 47);
-      grad.addColorStop(0, hexToRgba(skin.blush, 0.72));
-      grad.addColorStop(0.55, hexToRgba(skin.blush, 0.30));
+      const grad = ctx.createRadialGradient(bx, by, 4, bx, by, 46);
+      grad.addColorStop(0, hexToRgba(skin.blush, 0.70));
+      grad.addColorStop(0.55, hexToRgba(skin.blush, 0.28));
       grad.addColorStop(1, hexToRgba(skin.blush, 0));
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(bx, by, 46, 0, Math.PI * 2);
+      ctx.arc(bx, by, 45, 0, Math.PI * 2);
       ctx.fill();
 
       const dir = sideIdx === 0 ? -1 : 1;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
       ctx.beginPath();
-      ctx.ellipse(bx - dir * 5, by - 6.5, 6.8, 3.6, dir * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
-      ctx.beginPath();
-      ctx.arc(bx + dir * 4.5, by - 3.5, 2.2, 0, Math.PI * 2);
+      ctx.ellipse(bx - dir * 5, by - 6, 6.2, 3.4, dir * 0.32, 0, Math.PI * 2);
       ctx.fill();
 
       if (eyeStyle === 'bean') {
@@ -1325,30 +996,15 @@ class CuteCharacter {
       ctx.stroke();
     });
 
-    // 3) 눈매 스타일별 그리기 (프리즘 홍채 12가닥 광선 & 은은한 아이홀 쌍꺼풀 음영 & 수정체 링 하이라이트)
+    // 3) 눈매 스타일별 그리기 (과한 흰자위 테두리나 뾰족한 세일러문 속눈썹 없이 초롱초롱 말랑한 눈)
     [-56, 56].forEach((offsetX) => {
       const ex = cx + offsetX;
       const ey = cy - 2;
 
-      // 눈두덩이 위쪽 은은한 살구빛 아이홀 음영
-      const lidGlow = ctx.createRadialGradient(ex, ey - 10, 4, ex, ey - 8, 28);
-      lidGlow.addColorStop(0.0, hexToRgba(skin.blush, 0.22));
-      lidGlow.addColorStop(1.0, hexToRgba(skin.blush, 0.0));
-      ctx.fillStyle = lidGlow;
-      ctx.beginPath();
-      ctx.ellipse(ex, ey - 9, 26, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
-
       if (expression === 'blink') {
-        ctx.strokeStyle = hexToRgba(skin.blush, 0.45);
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(ex, ey - 7, 19.0, 0.20 * Math.PI, 0.80 * Math.PI);
-        ctx.stroke();
-
         ctx.strokeStyle = '#3b2822';
         ctx.lineWidth = 7.2;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(ex, ey - 2, 18.5, 0.18 * Math.PI, 0.82 * Math.PI);
         ctx.stroke();
@@ -1356,15 +1012,9 @@ class CuteCharacter {
       }
 
       if (expression === 'joy') {
-        ctx.strokeStyle = hexToRgba(skin.blush, 0.42);
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(ex, ey + 3, 20.0, 1.18 * Math.PI, 1.82 * Math.PI);
-        ctx.stroke();
-
         ctx.strokeStyle = '#3b2822';
         ctx.lineWidth = 8.0;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(ex, ey + 9, 19.5, 1.16 * Math.PI, 1.84 * Math.PI);
         ctx.stroke();
@@ -1380,53 +1030,23 @@ class CuteCharacter {
         ctx.fillStyle = '#30242e';
         ctx.fillRect(ex - 24, ey - 8, 48, 34);
 
-        const dGrad = ctx.createLinearGradient(ex, ey - 2, ex, ey + 22);
-        dGrad.addColorStop(0.0, '#48bfe3');
-        dGrad.addColorStop(1.0, '#80ffdb');
-        ctx.fillStyle = dGrad;
+        ctx.fillStyle = '#64dfdf';
         ctx.beginPath();
-        ctx.ellipse(ex, ey + 11, 15.2, 11.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 프리즘 홍채 결 (12가닥 소프트 광선)
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = 1.4;
-        for (let r = 0; r < 12; r++) {
-          const ang = (r / 12) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.moveTo(ex + Math.cos(ang) * 5, ey + 8 + Math.sin(ang) * 4);
-          ctx.lineTo(ex + Math.cos(ang) * 14, ey + 8 + Math.sin(ang) * 10);
-          ctx.stroke();
-        }
-
-        ctx.fillStyle = '#231926';
-        ctx.beginPath();
-        ctx.arc(ex, ey + 6, 6.2, 0, Math.PI * 2);
+        ctx.ellipse(ex, ey + 12, 14.5, 10.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(ex - 6, ey + 2, 6.8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.beginPath();
-        ctx.arc(ex + 5.5, ey + 9.5, 2.8, 0, Math.PI * 2);
-        ctx.fill();
 
         ctx.fillStyle = skinHex;
         ctx.fillRect(ex - 25, ey - 25, 50, 20);
         ctx.restore();
 
-        // 쌍꺼풀 아이홀 라인
-        ctx.strokeStyle = 'rgba(120, 72, 68, 0.34)';
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(ex - 18.5, ey - 10);
-        ctx.quadraticCurveTo(ex, ey - 14, ex + 18.5, ey - 10);
-        ctx.stroke();
-
         ctx.strokeStyle = '#3b2822';
         ctx.lineWidth = 6.8;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(ex - 20.5, ey - 4);
         ctx.quadraticCurveTo(ex, ey - 8, ex + 20.5, ey - 4);
@@ -1435,45 +1055,23 @@ class CuteCharacter {
       }
 
       if (eyeStyle === 'bean') {
-        // 은은한 아이홀 쌍꺼풀 라인
-        ctx.strokeStyle = 'rgba(120, 72, 68, 0.32)';
-        ctx.lineWidth = 2.3;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(ex, ey - 3, 17.5, 1.20 * Math.PI, 1.80 * Math.PI);
-        ctx.stroke();
-
         ctx.fillStyle = '#2b1e1a';
         ctx.beginPath();
         ctx.ellipse(ex, ey, 16.0, 20.0, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // 콩알눈 하단 따뜻한 에스프레소 반사광
-        ctx.fillStyle = 'rgba(138, 90, 68, 0.42)';
-        ctx.beginPath();
-        ctx.ellipse(ex, ey + 8.5, 10.5, 6.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(ex - 5.2, ey - 6.5, 6.4, 0, Math.PI * 2);
+        ctx.arc(ex - 5.2, ey - 6.5, 6.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(ex + 5.2, ey + 6.8, 3.0, 0, Math.PI * 2);
+        ctx.arc(ex + 5.2, ey + 6.8, 2.8, 0, Math.PI * 2);
         ctx.fill();
         return;
       }
 
       const rx = eyeStyle === 'cool' ? 20.5 : 21.5;
       const ry = eyeStyle === 'cool' ? 21.5 : 25.0;
-
-      // 윗속눈썹 위 부드러운 쌍꺼풀 아이홀 음영선
-      ctx.strokeStyle = 'rgba(118, 68, 66, 0.34)';
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(ex, ey - 3.5, rx + 1.2, 1.18 * Math.PI, 1.82 * Math.PI);
-      ctx.stroke();
 
       ctx.fillStyle = '#2b212a';
       ctx.beginPath();
@@ -1501,59 +1099,20 @@ class CuteCharacter {
 
       ctx.fillStyle = irisGrad;
       ctx.beginPath();
-      ctx.ellipse(ex, ey + 3, rx * 0.80, ry * 0.78, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 방사형 프리즘 홍채 결 (12가닥 소프트 광선) & 동공 둘레 영롱한 링 하이라이트
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
-      ctx.lineWidth = 1.5;
-      for (let r = 0; r < 12; r++) {
-        const ang = (r / 12) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(ex + Math.cos(ang) * (rx * 0.36), ey + 1.5 + Math.sin(ang) * (ry * 0.36));
-        ctx.lineTo(ex + Math.cos(ang) * (rx * 0.72), ey + 2.5 + Math.sin(ang) * (ry * 0.70));
-        ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(ex, ey + 1, rx * 0.46, ry * 0.47, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 홍채 하단 영롱한 반달 보석 반사광 (유리구슬 투명감)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.54)';
-      ctx.lineWidth = 3.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(ex, ey + 4.5, rx * 0.58, 0.18 * Math.PI, 0.82 * Math.PI);
-      ctx.stroke();
-      ctx.restore();
-
-      // 윗속눈썹 아래 부드러운 소프트 음영
-      const lashShade = ctx.createLinearGradient(ex, ey - ry, ex, ey + 2);
-      lashShade.addColorStop(0.0, 'rgba(28, 18, 32, 0.42)');
-      lashShade.addColorStop(1.0, 'rgba(28, 18, 32, 0.0)');
-      ctx.fillStyle = lashShade;
-      ctx.beginPath();
-      ctx.ellipse(ex, ey + 1, rx * 0.80, ry * 0.76, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, ey + 3, rx * 0.78, ry * 0.76, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#211824';
       ctx.beginPath();
-      ctx.ellipse(ex, ey + 1, rx * 0.42, ry * 0.43, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, ey + 1, rx * 0.43, ry * 0.44, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(ex - 6.8, ey - 7.8, 8.4, 7.6, -0.25, 0, Math.PI * 2);
+      ctx.arc(ex - 7.0, ey - 7.8, 8.0, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(ex + 6.8, ey + 7.8, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.76)';
-      ctx.beginPath();
-      ctx.arc(ex - 11.2, ey + 2.5, 2.3, 0, Math.PI * 2);
+      ctx.arc(ex + 6.8, ey + 7.8, 4.0, 0, Math.PI * 2);
       ctx.fill();
 
       if (eyeStyle === 'starry') {
@@ -1608,33 +1167,21 @@ class CuteCharacter {
     });
 
     // 4) 앙증맞은 아기 코 (입체 돌출 그림자 없이 살구빛 작은 윤기 방울)
-    ctx.fillStyle = hexToRgba(skin.blush, 0.64);
+    ctx.fillStyle = hexToRgba(skin.blush, 0.62);
     ctx.beginPath();
     ctx.ellipse(cx, cy + 8.4, 4.8, 3.4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
     ctx.beginPath();
-    ctx.arc(cx - 1.3, cy + 7.3, 1.6, 0, Math.PI * 2);
+    ctx.arc(cx - 1.3, cy + 7.3, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // 5) 단턱 비율에 맞춰 코와 가깝고 촉촉한 살구코랄 립 틴트 그라데이션이 감도는 아기 입 모양
-    const lipGlow = ctx.createRadialGradient(cx, cy + 20.5, 1, cx, cy + 20.5, 16);
-    lipGlow.addColorStop(0.0, hexToRgba(skin.blush, 0.44));
-    lipGlow.addColorStop(0.6, hexToRgba(skin.blush, 0.16));
-    lipGlow.addColorStop(1.0, hexToRgba(skin.blush, 0.0));
-    ctx.fillStyle = lipGlow;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 20.5, 16, 9.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
+    // 5) 단턱 비율에 맞춰 코와 가깝고 앙증맞게 올라붙은 아기 입 모양
     ctx.strokeStyle = '#6d3b3b';
-    ctx.lineWidth = 4.6;
+    ctx.lineWidth = 4.8;
     ctx.lineCap = 'round';
     if (expression === 'happy' || expression === 'joy') {
-      const mGrad = ctx.createLinearGradient(cx, cy + 16, cx, cy + 30);
-      mGrad.addColorStop(0.0, '#ff6b8b');
-      mGrad.addColorStop(1.0, '#ff8fab');
-      ctx.fillStyle = mGrad;
+      ctx.fillStyle = '#ff758f';
       ctx.beginPath();
       ctx.arc(cx, cy + 17.5, 12.6, 0.04 * Math.PI, 0.96 * Math.PI);
       ctx.closePath();
@@ -1644,10 +1191,6 @@ class CuteCharacter {
       ctx.fillStyle = '#ffadc2';
       ctx.beginPath();
       ctx.arc(cx, cy + 24.2, 6.4, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 26.8, 3.4, 1.3, 0, 0, Math.PI * 2);
       ctx.fill();
     } else if (expression === 'teary') {
       // 울컥하면서도 애틋하게 미소 짓는 물결 입매
@@ -1660,15 +1203,11 @@ class CuteCharacter {
       ctx.beginPath();
       ctx.arc(cx, cy + 14.2, 9.4, 0.18 * Math.PI, 0.82 * Math.PI);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.54)';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 24.8, 3.6, 1.4, 0, 0, Math.PI * 2);
-      ctx.fill();
     }
   }
 
-  // 어깨에서 허리·배로 이어지는 유려한 S라인 곡률 & 무이음새 도자기 법선 용접이 적용된 2등신 물방울 모찌 몸통
-  _createChibiTorsoGeometry(segW = 56, segH = 42) {
+  // 맨 처음 캐릭터의 포동포동하고 아담한 2등신 물방울 모찌 몸통
+  _createChibiTorsoGeometry(segW = 48, segH = 36) {
     const THREE = window.THREE;
     const geo = new THREE.SphereGeometry(0.34, segW, segH);
     const pos = geo.attributes.position;
@@ -1677,17 +1216,14 @@ class CuteCharacter {
       let y = pos.getY(i);
       let z = pos.getZ(i);
       const t = y / 0.34;
-      const waistScale = 1.0 - 0.22 * t + 0.064 * Math.cos(t * Math.PI * 0.82);
-      // torsoMesh는 rotation.y = -Math.PI/2 로 배치되므로 로컬 +x가 정면(가슴·배), -x가 등·허리
-      const frontBelly = x > 0 ? Math.exp(-Math.pow((t + 0.18) / 0.42, 2)) * 0.016 : 0;
-      const backLumbar = x < 0 ? Math.exp(-Math.pow((t - 0.08) / 0.38, 2)) * 0.010 : 0;
-      x = x * (waistScale * 0.96) + frontBelly + backLumbar;
-      z *= waistScale * 1.01;
+      const waistScale = 1.0 - 0.22 * t + 0.06 * Math.cos(t * Math.PI * 0.8);
+      x *= waistScale;
+      z *= waistScale * 0.95;
       y *= 1.06;
       pos.setXYZ(i, x, y, z);
     }
     geo.computeVertexNormals();
-    _weldAndSmoothSphereNormals(geo, 1);
+    _weldSphereSeamNormals(geo, segW, segH);
     return geo;
   }
 
@@ -2034,7 +1570,7 @@ class CuteCharacter {
     const skin = this.config.skin || 'milk';
     const hair = this.config.hairColor || 'brown';
     const eye = this.config.eyeStyle || 'jewel';
-    const key = `v280_mochi|${skin}|${hair}|${eye}|${expr}`;
+    const key = `v282_mochi|${skin}|${hair}|${eye}|${expr}`;
     let tex = _sharedFaceTexCache.get(key);
     if (!tex) {
       tex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => this._paintFace(ctx, w, h, expr), { anisotropy: 8 });
@@ -2047,17 +1583,11 @@ class CuteCharacter {
         map: tex,
         emissive: new THREE.Color('#ffffff'),
         emissiveMap: tex,
-        emissiveIntensity: 0.068,
-        roughness: 0.68,
+        emissiveIntensity: 0.07,
+        roughness: 0.46,
         metalness: 0.0
       });
-      window.Game.applyCharacterFigureShader(mat, {
-        rimColor: '#fff5f7',
-        rimStrength: 0.24,
-        shadowLift: 0.52,
-        subsurface: 0.15,
-        clearcoat: 0.04
-      });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f7', rimStrength: 0.22, shadowLift: 0.48 });
       _sharedFaceMatCache.set(key, mat);
     }
     this.faceTextures[expr] = tex;
@@ -2084,11 +1614,10 @@ class CuteCharacter {
     this._syncExpressionTexture();
   }
 
-  // 정수리·앞머리·관자놀이·뒤통수가 한 덩어리로 매끈하게 이어지고 360도 입체 다발 볼륨 결을 가진 완전 폐곡면 클레이 모찌 헤어 캡
+  // 정수리·앞머리·관자놀이·뒤통수가 한 덩어리로 매끈하게 이어지고 둥근 입체 두께감 테두리를 가진 완전 폐곡면 클레이 모찌 헤어 캡
   _createClayHairShellGeometry(style, isFullHat, nU = 128, nV = 38) {
     const THREE = window.THREE;
     const positions = [];
-    const uvs = [];
     const indices = [];
 
     const smoothstep = (e0, e1, x) => {
@@ -2109,9 +1638,7 @@ class CuteCharacter {
       const backSweep = smoothstep(1.64, 2.75, a) * 0.65; // 귀 뒤부터 뒷목까지 포근하게 감쌈
 
       let thetaRim = frontBase + templeDrop + sideburnDip - earArch + backSweep;
-      // 옆머리·뒷머리(a >= 0.80)까지 이어지는 360도 입체 머리카락 다발 볼륨 결
-      const backSideFlute = (Math.cos(az * 10.0) * 0.0045 + Math.sin(az * 5.0) * 0.003) * smoothstep(0.55, 1.05, a);
-      let flute = backSideFlute;
+      let flute = 0;
 
       // 2) 스타일별 앞머리 디테일 (깨진 톱니 없이 매끄러운 고밀도 클레이 곡선 결!)
       if (a < 0.80) {
@@ -2121,31 +1648,31 @@ class CuteCharacter {
           const centerPart = Math.exp(-Math.pow(az / 0.24, 2)) * 0.22;
           const sideSwoop = Math.exp(-Math.pow((a - 0.44) / 0.20, 2)) * 0.06;
           thetaRim += (-centerPart + sideSwoop) * frontMask;
-          flute += Math.sin(a * 5.5) * 0.0055 * frontMask;
+          flute = Math.sin(a * 5.5) * 0.005 * frontMask;
         } else if (style === 'surfcut') {
           // 한쪽 이마를 자연스럽게 열어준 시스루 가일컷
           const sidePart = Math.exp(-Math.pow((az + 0.22) / 0.24, 2)) * 0.20;
           const sweepDown = Math.exp(-Math.pow((az - 0.26) / 0.26, 2)) * 0.04;
           thetaRim += (-sidePart + sweepDown) * frontMask;
-          flute += Math.cos((az - 0.15) * 5.5) * 0.0055 * frontMask;
+          flute = Math.cos((az - 0.15) * 5.5) * 0.005 * frontMask;
         } else if (style === 'boycut') {
           // 담백하고 깔끔한 비대칭 소년·소녀 공용 라운드 앞머리 + 부드러운 트임
           const tilt = az * 0.045;
           const slit1 = Math.exp(-Math.pow((az + 0.20) / 0.075, 2)) * 0.095;
           const slit2 = Math.exp(-Math.pow((az - 0.24) / 0.070, 2)) * 0.075;
           thetaRim += (tilt - slit1 - slit2 - 0.02) * frontMask;
-          flute += (0.0055 - (slit1 + slit2) * 0.025) * frontMask;
+          flute = (0.005 - (slit1 + slit2) * 0.025) * frontMask;
         } else if (style === 'fluffy') {
           // 구름 뽀글파마: 포근한 몽글 스캘럽 물결 라인
           const wave = Math.cos(az * 8.0) * 0.032;
           thetaRim += (wave - 0.02) * frontMask;
-          flute += (0.007 + Math.cos(az * 8.0) * 0.0055) * frontMask;
+          flute = (0.007 + Math.cos(az * 8.0) * 0.005) * frontMask;
         } else {
           // 시그니처 클레이 풀뱅 앞머리: 매끈한 일체형 돔에 부드러운 앞머리 트임 2곳!
           const slitL = Math.exp(-Math.pow((az + 0.23) / 0.078, 2)) * 0.115;
           const slitR = Math.exp(-Math.pow((az - 0.22) / 0.074, 2)) * 0.095;
           thetaRim += (-slitL - slitR) * frontMask;
-          flute += (0.0065 - (slitL + slitR) * 0.028 + Math.cos(az * 9.0) * 0.0025) * frontMask;
+          flute = (0.006 - (slitL + slitR) * 0.028) * frontMask;
         }
       }
 
@@ -2170,7 +1697,7 @@ class CuteCharacter {
           // 바깥 클레이 헤어 표면 (정수리 극점 -> 헤어라인 직전)
           const s = v / 0.74;
           theta = s * thetaRim;
-          const lockProfile = Math.sin(s * Math.PI) * smoothstep(0.16, 0.52, s);
+          const lockProfile = Math.sin(s * Math.PI) * smoothstep(0.18, 0.55, s);
           rad = rOut + flute * lockProfile;
         } else if (v <= 0.90) {
           // 도톰하고 동글동글하게 말아 들어가는 입체 클레이 테두리 (종이 단면 느낌 완전 제거!)
@@ -2197,7 +1724,6 @@ class CuteCharacter {
         const py = rawY * sy + baseCy - crownCompress;
         const pz = Math.cos(az) * sinT * rad * (1.065 + headCheek * 0.72) + cz;
         positions.push(px, py, pz);
-        uvs.push(u, 1.0 - v);
       }
     }
 
@@ -2214,7 +1740,6 @@ class CuteCharacter {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
     if (typeof geo.setIndex === 'function') {
       geo.setIndex(indices);
     }
@@ -2243,65 +1768,14 @@ class CuteCharacter {
 
   _getCachedHairShellGeometry(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v280|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v282|${style}|${isFullHat ? 1 : 0}|${band}`;
     let geo = _sharedHairShellGeoCache.get(key);
     if (!geo) {
-      const nU = band === 0 ? 160 : (band === 1 ? 64 : 28);
-      const nV = band === 0 ? 48 : (band === 1 ? 22 : 12);
+      const nU = band === 0 ? 144 : (band === 1 ? 56 : 28);
+      const nV = band === 0 ? 44 : (band === 1 ? 20 : 12);
       geo = this._createClayHairShellGeometry(style, isFullHat, nU, nV);
       _sharedHairShellGeoCache.set(key, geo);
     }
-    return geo;
-  }
-
-  // 일자 알약 모양 대신 윗부분은 포동포동하고 끝으로 갈수록 부드러운 C컬·물방울 곡선으로 말리는 피규어 헤어 파츠 조형
-  _createTaperedHairLockGeometry(radius, length, curlZ = 0.035, segU = 28, segV = 22) {
-    const THREE = window.THREE;
-    const halfH = length * 0.5 + radius;
-    const positions = [];
-    const uvs = [];
-    const indices = [];
-    for (let iv = 0; iv <= segV; iv++) {
-      const v = iv / segV;
-      const y = halfH * (1 - 2 * v);
-      let prof;
-      if (v < 0.22) {
-        prof = Math.sin((v / 0.22) * Math.PI * 0.5);
-      } else if (v <= 0.66) {
-        prof = 1.0 + 0.09 * Math.sin(((v - 0.22) / 0.44) * Math.PI);
-      } else {
-        prof = Math.cos(((v - 0.66) / 0.34) * Math.PI * 0.5);
-      }
-      const rCur = Math.max(0.0012, radius * prof);
-      const zCurl = Math.pow(Math.max(0, (v - 0.40) / 0.60), 1.85) * curlZ;
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = iu / segU;
-        const az = u * Math.PI * 2;
-        const flute = 1.0 + (0.036 * Math.cos(az * 5.0) + 0.014 * Math.sin(az * 10.0)) * Math.sin(v * Math.PI);
-        positions.push(
-          Math.sin(az) * rCur * flute,
-          y,
-          Math.cos(az) * rCur * flute + zCurl
-        );
-        uvs.push(u, 1.0 - v);
-      }
-    }
-    const stride = segU + 1;
-    for (let iv = 0; iv < segV; iv++) {
-      for (let iu = 0; iu < segU; iu++) {
-        const a = iv * stride + iu;
-        const b = a + 1;
-        const c = a + stride;
-        const d = c + 1;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    _weldAndSmoothSphereNormals(geo, 1);
     return geo;
   }
 
@@ -2310,28 +1784,28 @@ class CuteCharacter {
     if (!geos.hairParts) {
       const THREE = window.THREE;
       geos.hairParts = {
-        bobSide: this._createTaperedHairLockGeometry(0.148, 0.22, 0.042),
-        bobBack: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.205, 26, 20), 1),
-        bobCenter: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.215, 26, 20), 1),
-        twinBun: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.205, 26, 22), 1),
-        twinTie: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.060, 18, 16), 1),
-        twinPearl: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.048, 18, 16), 1),
-        puff: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(1.0, 22, 18), 1),
-        ponyBand: new THREE.TorusGeometry(0.112, 0.044, 16, 28),
-        ponyTail: this._createTaperedHairLockGeometry(0.158, 0.28, -0.055),
-        nape: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.36, 24, 20), 1),
-        wolfSide: this._createTaperedHairLockGeometry(0.106, 0.24, 0.048),
-        wolfBack: this._createTaperedHairLockGeometry(0.126, 0.26, -0.048),
-        medSide: this._createTaperedHairLockGeometry(0.128, 0.28, 0.045),
-        medBack: this._createTaperedHairLockGeometry(0.150, 0.30, 0.038),
-        dangoBun: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.172, 26, 22), 1),
-        dangoTie: new THREE.TorusGeometry(0.098, 0.032, 14, 26),
-        dangoBack: this._createTaperedHairLockGeometry(0.125, 0.24, 0.036),
-        appleTuft: this._createTaperedHairLockGeometry(0.078, 0.10, -0.025),
-        appleBead: _weldAndSmoothSphereNormals(new THREE.SphereGeometry(0.046, 18, 16), 1),
-        appleSide: this._createTaperedHairLockGeometry(0.120, 0.19, 0.038),
-        mermSide: this._createTaperedHairLockGeometry(0.134, 0.42, 0.055),
-        mermBack: this._createTaperedHairLockGeometry(0.166, 0.48, -0.052)
+        bobSide: new THREE.CapsuleGeometry(0.148, 0.22, 16, 22),
+        bobBack: new THREE.SphereGeometry(0.205, 24, 18),
+        bobCenter: new THREE.SphereGeometry(0.215, 24, 18),
+        twinBun: new THREE.SphereGeometry(0.205, 24, 18),
+        twinTie: new THREE.SphereGeometry(0.060, 16, 14),
+        twinPearl: new THREE.SphereGeometry(0.048, 16, 14),
+        puff: new THREE.SphereGeometry(1.0, 20, 16),
+        ponyBand: new THREE.TorusGeometry(0.112, 0.044, 14, 24),
+        ponyTail: new THREE.CapsuleGeometry(0.155, 0.28, 16, 22),
+        nape: new THREE.SphereGeometry(0.36, 22, 18),
+        wolfSide: new THREE.CapsuleGeometry(0.105, 0.24, 14, 20),
+        wolfBack: new THREE.CapsuleGeometry(0.125, 0.26, 14, 20),
+        medSide: new THREE.CapsuleGeometry(0.128, 0.28, 16, 22),
+        medBack: new THREE.CapsuleGeometry(0.15, 0.30, 16, 22),
+        dangoBun: new THREE.SphereGeometry(0.17, 22, 18),
+        dangoTie: new THREE.TorusGeometry(0.098, 0.030, 12, 22),
+        dangoBack: new THREE.CapsuleGeometry(0.125, 0.24, 16, 22),
+        appleTuft: new THREE.CapsuleGeometry(0.078, 0.10, 14, 20),
+        appleBead: new THREE.SphereGeometry(0.046, 14, 14),
+        appleSide: new THREE.CapsuleGeometry(0.12, 0.19, 14, 20),
+        mermSide: new THREE.CapsuleGeometry(0.132, 0.42, 16, 22),
+        mermBack: new THREE.CapsuleGeometry(0.165, 0.48, 16, 22)
       };
     }
     return geos.hairParts;
@@ -2339,7 +1813,7 @@ class CuteCharacter {
 
   _getCachedHairTemplate(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v280|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v282|${style}|${isFullHat ? 1 : 0}|${band}`;
     let tpl = _sharedHairMergedCache.get(key);
     if (tpl) return tpl;
 
@@ -2373,8 +1847,8 @@ class CuteCharacter {
       tmpGroup.add(centerBob);
 
     } else if (style === 'twintail') {
-      const tieMat = this._makeSoftMaterial('#ff8fab', { roughness: 0.28 });
-      const pearlMat = this._makeSoftMaterial('#fffdf7', { roughness: 0.18 });
+      const tieMat = this._makeSoftMaterial('#ff8fab');
+      const pearlMat = this._makeSoftMaterial('#ffffff');
       const bunY = isFullHat ? 0.02 : 0.30;
       [-1, 1].forEach((dir) => {
         const bun = new THREE.Mesh(hp.twinBun, hairSentinel);
@@ -2406,7 +1880,7 @@ class CuteCharacter {
 
     } else if (style === 'ponytail') {
       const py = isFullHat ? 0.04 : 0.24;
-      const scrunchie = new THREE.Mesh(hp.ponyBand, this._makeSoftMaterial('#ffd166', { roughness: 0.28 }));
+      const scrunchie = new THREE.Mesh(hp.ponyBand, this._makeSoftMaterial('#ffd166'));
       scrunchie.position.set(0, py, -0.44);
       scrunchie.rotation.x = 0.45;
       tmpGroup.add(scrunchie);
@@ -2455,7 +1929,7 @@ class CuteCharacter {
       if (!isFullHat) {
         const bun = new THREE.Mesh(hp.dangoBun, hairSentinel);
         bun.position.set(0, 0.47, -0.14);
-        const tie = new THREE.Mesh(hp.dangoTie, this._makeSoftMaterial('#5cb8f0', { roughness: 0.28 }));
+        const tie = new THREE.Mesh(hp.dangoTie, this._makeSoftMaterial('#5cb8f0'));
         tie.position.set(0, 0.37, -0.12);
         tie.rotation.x = Math.PI * 0.46;
         tmpGroup.add(bun, tie);
@@ -2472,7 +1946,7 @@ class CuteCharacter {
         const tuft = new THREE.Mesh(hp.appleTuft, hairSentinel);
         tuft.position.set(0.02, 0.54, 0.02);
         tuft.rotation.z = -0.22;
-        const bead = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99', { roughness: 0.24 }));
+        const bead = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99'));
         bead.position.set(0, 0.45, 0.04);
         tmpGroup.add(tuft, bead);
       }
@@ -2536,221 +2010,32 @@ class CuteCharacter {
     }
   }
 
-  _draw3DButton(ctx, x, y, r, baseHex = '#ffffff', rimHex = '#dce4ef', threadHex = '#6c7a89') {
-    ctx.save();
-    // 1) 드롭 섀도우
-    ctx.fillStyle = 'rgba(20, 32, 52, 0.20)';
-    ctx.beginPath();
-    ctx.arc(x, y + r * 0.22, r * 1.04, 0, Math.PI * 2);
-    ctx.fill();
-    // 2) 도톰한 외곽 베벨 테두리
-    ctx.fillStyle = rimHex;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    // 3) 오목한 안쪽 디쉬 그라데이션
-    const inGrad = ctx.createLinearGradient(x, y - r * 0.75, x, y + r * 0.75);
-    inGrad.addColorStop(0.0, baseHex);
-    inGrad.addColorStop(1.0, rimHex);
-    ctx.fillStyle = inGrad;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.76, 0, Math.PI * 2);
-    ctx.fill();
-    // 4) 십자(+) 바느질 실밥 4구멍
-    const hr = r * 0.28;
-    ctx.fillStyle = 'rgba(30, 40, 55, 0.35)';
-    [[-hr, -hr], [hr, -hr], [-hr, hr], [hr, hr]].forEach(([hx, hy]) => {
-      ctx.beginPath();
-      ctx.arc(x + hx, y + hy, Math.max(1.2, r * 0.11), 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.strokeStyle = threadHex;
-    ctx.lineWidth = Math.max(1.6, r * 0.18);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - hr, y - hr); ctx.lineTo(x + hr, y + hr);
-    ctx.moveTo(x + hr, y - hr); ctx.lineTo(x - hr, y + hr);
-    ctx.stroke();
-    // 5) 상단 림 스페큘러 광점
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.beginPath();
-    ctx.ellipse(x - r * 0.28, y - r * 0.45, r * 0.28, r * 0.13, -0.45, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  _drawSoftRibbon(ctx, x, y, scale = 1.0, mainHex = '#ff7a85', knotHex = '#ff5c6c') {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    // 드롭 섀도우
-    ctx.fillStyle = 'rgba(25, 30, 48, 0.18)';
-    ctx.beginPath();
-    ctx.ellipse(-18, 3, 18, 11, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(18, 3, 18, 11, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    // 아래로 늘어지는 두 갈래 리본 테일
-    ctx.fillStyle = knotHex;
-    [-1, 1].forEach(dir => {
-      ctx.beginPath();
-      ctx.moveTo(dir * 3, 4);
-      ctx.quadraticCurveTo(dir * 16, 16, dir * 20, 28);
-      ctx.lineTo(dir * 11, 25);
-      ctx.lineTo(dir * 7, 30);
-      ctx.quadraticCurveTo(dir * 4, 16, 0, 6);
-      ctx.closePath();
-      ctx.fill();
-    });
-    // 양옆 리본 날개
-    ctx.fillStyle = mainHex;
-    ctx.beginPath();
-    ctx.ellipse(-19, 0, 18, 11, -0.22, 0, Math.PI * 2);
-    ctx.ellipse(19, 0, 18, 11, 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    // 날개 주름 음영 & 상단 하이라이트
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    [-1, 1].forEach(dir => {
-      ctx.beginPath();
-      ctx.arc(dir * 19, -2, 10, dir < 0 ? Math.PI * 1.1 : Math.PI * 1.2, dir < 0 ? Math.PI * 1.8 : Math.PI * 1.9);
-      ctx.stroke();
-    });
-    ctx.strokeStyle = 'rgba(40, 20, 30, 0.18)';
-    ctx.lineWidth = 2.0;
-    [-1, 1].forEach(dir => {
-      ctx.beginPath();
-      ctx.moveTo(dir * 7, 0);
-      ctx.lineTo(dir * 16, 1);
-      ctx.stroke();
-    });
-    // 중앙 매듭 볼륨
-    ctx.fillStyle = knotHex;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8.5, 9.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
-    ctx.beginPath();
-    ctx.ellipse(-2, -3.5, 3.5, 2.0, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  _applyFabricFinishToOutfitCtx(ctx, w, h) {
-    // 1) 정면 가슴·쇄골 라디얼 볼륨 광채 & 양옆 겨드랑이·옆구리 실린더 음영(Side Cylinder AO)
-    const chestGlow = ctx.createRadialGradient(w * 0.5, h * 0.36, 12, w * 0.5, h * 0.38, w * 0.28);
-    chestGlow.addColorStop(0.0, 'rgba(255, 255, 255, 0.18)');
-    chestGlow.addColorStop(0.6, 'rgba(255, 255, 255, 0.05)');
-    chestGlow.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = chestGlow;
-    ctx.fillRect(0, 0, w, h);
-
-    [w * 0.25, w * 0.75].forEach(sx => {
-      const sideAO = ctx.createLinearGradient(sx - 56, 0, sx + 56, 0);
-      sideAO.addColorStop(0.0, 'rgba(24, 38, 62, 0.0)');
-      sideAO.addColorStop(0.5, 'rgba(24, 38, 62, 0.085)');
-      sideAO.addColorStop(1.0, 'rgba(24, 38, 62, 0.0)');
-      ctx.fillStyle = sideAO;
-      ctx.fillRect(sx - 56, 0, 112, h);
-    });
-
-    // 2) 상단 네크라인 부드러운 바인딩 & 하단 밑단 소프트 입체 음영(Cloth AO)
-    const topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.22);
-    topGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.26)');
-    topGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.07)');
-    topGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, w, h * 0.22);
-
-    const hemGrad = ctx.createLinearGradient(0, h * 0.74, 0, h);
-    hemGrad.addColorStop(0.0, 'rgba(30, 48, 72, 0.0)');
-    hemGrad.addColorStop(1.0, 'rgba(30, 48, 72, 0.11)');
-    ctx.fillStyle = hemGrad;
-    ctx.fillRect(0, h * 0.74, w, h * 0.26);
-
-    // 3) 아랫배 인형 옷 자연스러운 드레이프 주름 곡선 2줄
-    ctx.save();
-    ctx.lineCap = 'round';
-    [h * 0.66, h * 0.74].forEach((fy, idx) => {
-      const span = idx === 0 ? 54 : 68;
-      ctx.strokeStyle = 'rgba(28, 42, 66, 0.065)';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5 - span, fy);
-      ctx.quadraticCurveTo(w * 0.5, fy + 10, w * 0.5 + span, fy);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5 - span, fy - 2.5);
-      ctx.quadraticCurveTo(w * 0.5, fy + 7.5, w * 0.5 + span, fy - 2.5);
-      ctx.stroke();
-    });
-    ctx.restore();
-
-    // 4) 은은한 코튼·니트 마이크로 직조 결
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.048)';
-    for (let y = 0; y < h; y += 6) {
-      ctx.fillRect(0, y, w, 1.5);
-    }
-    ctx.fillStyle = 'rgba(40, 55, 80, 0.026)';
-    for (let x = 0; x < w; x += 6) {
-      ctx.fillRect(x, 0, 1.2, h);
-    }
-
-    // 5) 인형 옷 밑단 & 네크라인 섬세한 더블 스티치(박음질 점선) 디테일
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.46)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.21);
-    ctx.lineTo(w, h * 0.21);
-    ctx.moveTo(0, h * 0.84);
-    ctx.lineTo(w, h * 0.84);
-    ctx.moveTo(0, h * 0.865);
-    ctx.lineTo(w, h * 0.865);
-    ctx.stroke();
-    ctx.restore();
-  }
-
   _bakeOutfitTexture() {
     const THREE = window.THREE;
     const outfitKey = this.config.outfit || 'marine';
-    const cacheKey = `v280|${outfitKey}`;
+    const cacheKey = `v282|${outfitKey}`;
     let tex = _sharedOutfitTexCache.get(cacheKey);
     if (!tex) {
-      tex = window.Game.createBakedTexture(1024, 1024, (ctx, w, h) => {
+      tex = window.Game.createBakedTexture(1024, 1024, (ctx) => {
         ctx.save();
-        ctx.scale(w / 512, h / 512);
+        ctx.scale(2, 2);
         this._renderOutfitToCtx(ctx, 512, 512);
-        this._applyFabricFinishToOutfitCtx(ctx, 512, 512);
         ctx.restore();
       }, { anisotropy: 8 });
       _sharedOutfitTexCache.set(cacheKey, tex);
     }
     let mat = _sharedTorsoMatCache.get(cacheKey);
     if (!mat) {
-      const cottonTex = _getSharedWovenTex('cotton');
       mat = new THREE.MeshStandardMaterial({
         color: new THREE.Color('#ffffff'),
         map: tex,
         emissive: new THREE.Color('#ffffff'),
         emissiveMap: tex,
         emissiveIntensity: 0.055,
-        roughness: 0.68,
-        metalness: 0.0,
-        bumpMap: cottonTex || null,
-        bumpScale: cottonTex ? 0.004 : 0.0
+        roughness: 0.48,
+        metalness: 0.0
       });
-      window.Game.applyCharacterFigureShader(mat, {
-        rimColor: '#f2fbff',
-        rimStrength: 0.24,
-        shadowLift: 0.48,
-        clearcoat: 0.06,
-        fabricGrain: 0.012
-      });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#f0fbff', rimStrength: 0.23, shadowLift: 0.48 });
       _sharedTorsoMatCache.set(cacheKey, mat);
     }
     this.outfitTexture = tex;
@@ -2768,41 +2053,24 @@ class CuteCharacter {
       ctx.fillRect(0, h * 0.30, w, 46);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, h * 0.30 + 46, w, 12);
-      // 스포츠 지퍼 심 & 입체 썬 엠블럼 배지
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.fillRect(w * 0.5 - 2, h * 0.18, 4, h * 0.24);
-      this._draw3DButton(ctx, w * 0.5, h * 0.62, 26, '#ffe07d', '#f4b942', '#ffffff');
+      ctx.fillStyle = '#ffda75';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.62, 26, 0, Math.PI * 2);
+      ctx.fill();
       return true;
     }
     if (id === 'sharkhood') {
       ctx.fillStyle = '#7ec9f7';
       ctx.fillRect(0, 0, w, h);
-      const bellyGrad = ctx.createRadialGradient(w * 0.5, h * 0.58, 10, w * 0.5, h * 0.62, 120);
-      bellyGrad.addColorStop(0.0, '#ffffff');
-      bellyGrad.addColorStop(1.0, '#e6f4fc');
-      ctx.fillStyle = bellyGrad;
+      ctx.fillStyle = '#f7fcff';
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, h * 0.62, 72, 122, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5, h * 0.62, 70, 120, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 아기상어 배 주름 라인 & 입체 이빨 지그재그
-      ctx.strokeStyle = 'rgba(90, 169, 230, 0.32)';
-      ctx.lineWidth = 3;
-      [h * 0.56, h * 0.66].forEach(ry => {
-        ctx.beginPath();
-        ctx.arc(w * 0.5, ry - 40, 68, 0.32 * Math.PI, 0.68 * Math.PI);
-        ctx.stroke();
-      });
+      ctx.fillStyle = '#ffffff';
       for (let i = 0; i < 5; i++) {
-        ctx.fillStyle = 'rgba(30, 65, 100, 0.14)';
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5 - 60 + i * 24, h * 0.305);
-        ctx.lineTo(w * 0.5 - 48 + i * 24, h * 0.372);
-        ctx.lineTo(w * 0.5 - 36 + i * 24, h * 0.305);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.moveTo(w * 0.5 - 60 + i * 24, h * 0.30);
-        ctx.lineTo(w * 0.5 - 48 + i * 24, h * 0.365);
+        ctx.lineTo(w * 0.5 - 48 + i * 24, h * 0.36);
         ctx.lineTo(w * 0.5 - 36 + i * 24, h * 0.30);
         ctx.fill();
       }
@@ -2811,26 +2079,16 @@ class CuteCharacter {
     if (id === 'overalls') {
       ctx.fillStyle = '#f3f7fc';
       ctx.fillRect(0, 0, w, h);
-      // 이너 티셔츠 잔스트라이프
-      ctx.fillStyle = 'rgba(92, 184, 240, 0.16)';
-      for (let y = 0; y < h * 0.44; y += 16) ctx.fillRect(0, y, w, 6);
       ctx.fillStyle = '#ffdc6b';
       ctx.fillRect(0, h * 0.42, w, h * 0.58);
       ctx.fillRect(w * 0.5 - 70, h * 0.30, 140, h * 0.14);
-      // 멜빵 가슴 포켓 & 스티치
-      ctx.fillStyle = 'rgba(180, 120, 20, 0.18)';
-      ctx.fillRect(w * 0.5 - 31, h * 0.50 + 3, 62, 45);
       ctx.fillStyle = '#f2be42';
       ctx.fillRect(w * 0.5 - 30, h * 0.50, 60, 44);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(w * 0.5 - 26, h * 0.50 + 4, 52, 36);
-      ctx.strokeRect(w * 0.5 - 66, h * 0.31, 132, h * 0.48);
-      ctx.restore();
+      ctx.fillStyle = '#f7fafd';
       [w * 0.5 - 52, w * 0.5 + 52].forEach(bx => {
-        this._draw3DButton(ctx, bx, h * 0.34, 10.5, '#ffffff', '#dbe4f0', '#e09f24');
+        ctx.beginPath();
+        ctx.arc(bx, h * 0.34, 9, 0, Math.PI * 2);
+        ctx.fill();
       });
       return true;
     }
@@ -2841,13 +2099,14 @@ class CuteCharacter {
       g.addColorStop(1, '#e3f6ff');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
-      // 중앙 라벤더 플리츠 탭 & 진주 단추
-      ctx.fillStyle = '#9b8cff';
-      ctx.fillRect(w * 0.48, h * 0.2, w * 0.04, h * 0.34);
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.29, 0.82, '#b8abff', '#8b7ae6');
+      ctx.fillStyle = '#ffffff';
       for (let x = 20; x < w; x += 40) {
-        this._draw3DButton(ctx, x, h * 0.58, 8.5, '#fffdf9', '#ebd9f2', '#c8b6e2');
+        ctx.beginPath();
+        ctx.arc(x, h * 0.58, 8, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.fillStyle = '#9b8cff';
+      ctx.fillRect(w * 0.48, h * 0.2, w * 0.04, h * 0.32);
       return true;
     }
     if (id === 'auroradress') {
@@ -2857,7 +2116,7 @@ class CuteCharacter {
       g.addColorStop(1, '#ffc6e8');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(255,255,255,0.80)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.lineWidth = 6;
       for (let y = 90; y < h; y += 90) {
         ctx.beginPath();
@@ -2865,45 +2124,30 @@ class CuteCharacter {
         for (let x = 0; x <= w; x += 32) ctx.lineTo(x, y + Math.sin(x / 40) * 12);
         ctx.stroke();
       }
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.33, 0.90, '#ffe3f5', '#d6b4fc');
       return true;
     }
     if (id === 'frogsuit') {
       ctx.fillStyle = '#6ad47d';
       ctx.fillRect(0, 0, w, h);
       // 동그랗고 크림빛인 귀여운 청개구리 배
-      const bellyG = ctx.createRadialGradient(w * 0.5, h * 0.55, 12, w * 0.5, h * 0.58, 125);
-      bellyG.addColorStop(0.0, '#f8fff2');
-      bellyG.addColorStop(1.0, '#e3f7d4');
-      ctx.fillStyle = bellyG;
+      ctx.fillStyle = '#f2fce8';
       ctx.beginPath();
       ctx.ellipse(w * 0.5, h * 0.58, 76, 125, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 멜빵 3D 단추 & 입체 개구리 발바닥 포켓
+      // 멜빵 단추 & 귀여운 개구리 발바닥 포켓
+      ctx.fillStyle = '#ffda66';
       [w * 0.5 - 48, w * 0.5 + 48].forEach(bx => {
-        this._draw3DButton(ctx, bx, h * 0.34, 11, '#ffe169', '#e5b832', '#4a9e5c');
+        ctx.beginPath();
+        ctx.arc(bx, h * 0.34, 10, 0, Math.PI * 2);
+        ctx.fill();
       });
-      ctx.fillStyle = 'rgba(40, 105, 55, 0.18)';
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.56 + 3, 23, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle = '#53b868';
       ctx.beginPath();
       ctx.arc(w * 0.5, h * 0.56, 22, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.beginPath();
-      ctx.ellipse(w * 0.5 - 6, h * 0.56 - 7, 7, 4, -0.3, 0, Math.PI * 2);
-      ctx.fill();
       [-18, 0, 18].forEach((ox, idx) => {
-        const ty = h * 0.48 - (idx === 1 ? 6 : 0);
-        ctx.fillStyle = '#53b868';
         ctx.beginPath();
-        ctx.arc(w * 0.5 + ox, ty, 7.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.4)';
-        ctx.beginPath();
-        ctx.arc(w * 0.5 + ox - 2, ty - 2, 2.4, 0, Math.PI * 2);
+        ctx.arc(w * 0.5 + ox, h * 0.48 - (idx === 1 ? 6 : 0), 7.5, 0, Math.PI * 2);
         ctx.fill();
       });
       return true;
@@ -2911,81 +2155,62 @@ class CuteCharacter {
     if (id === 'ducksuit') {
       ctx.fillStyle = '#ffe45e';
       ctx.fillRect(0, 0, w, h);
-      const bellyG = ctx.createRadialGradient(w * 0.5, h * 0.56, 10, w * 0.5, h * 0.60, 118);
-      bellyG.addColorStop(0.0, '#fffdf0');
-      bellyG.addColorStop(1.0, '#fff3bf');
-      ctx.fillStyle = bellyG;
+      ctx.fillStyle = '#fff9db';
       ctx.beginPath();
       ctx.ellipse(w * 0.5, h * 0.60, 72, 115, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 귀여운 하얀 물결 스캘럽 카라와 입체 주황 리본
+      // 귀여운 하얀 물결 카라와 주황 리본
+      ctx.fillStyle = '#ffffff';
       for (let x = 20; x < w; x += 36) {
-        ctx.fillStyle = 'rgba(180, 130, 20, 0.14)';
-        ctx.beginPath();
-        ctx.arc(x, h * 0.28 + 3, 18.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(x, h * 0.28, 18, 0, Math.PI * 2);
         ctx.fill();
       }
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.35, 0.96, '#ff922b', '#e86f0c');
+      ctx.fillStyle = '#ff922b';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5 - 18, h * 0.35, 16, 10, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5 + 18, h * 0.35, 16, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
       return true;
     }
     if (id === 'penguin') {
       ctx.fillStyle = '#344966';
       ctx.fillRect(0, 0, w, h);
-      const bellyG = ctx.createRadialGradient(w * 0.5, h * 0.56, 14, w * 0.5, h * 0.60, 130);
-      bellyG.addColorStop(0.0, '#ffffff');
-      bellyG.addColorStop(1.0, '#e8f1fa');
-      ctx.fillStyle = bellyG;
+      ctx.fillStyle = '#f8fbff';
       ctx.beginPath();
       ctx.ellipse(w * 0.5, h * 0.60, 74, 130, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 입체 노란 나비넥타이 & 턱시도 단추 2개
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.33, 0.95, '#ffd166', '#ff9f1c');
-      this._draw3DButton(ctx, w * 0.5, h * 0.49, 8.5, '#ffda66', '#e0a82e', '#344966');
-      this._draw3DButton(ctx, w * 0.5, h * 0.60, 8.5, '#ffda66', '#e0a82e', '#344966');
+      // 노란 나비넥타이 & 단추
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5 - 18, h * 0.33, 17, 10, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5 + 18, h * 0.33, 17, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff9f1c';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.33, 8, 0, Math.PI * 2);
+      ctx.fill();
       return true;
     }
     if (id === 'bunny') {
       ctx.fillStyle = '#ffc8dd';
       ctx.fillRect(0, 0, w, h);
-      const bellyG = ctx.createRadialGradient(w * 0.5, h * 0.55, 12, w * 0.5, h * 0.58, 118);
-      bellyG.addColorStop(0.0, '#fffbfc');
-      bellyG.addColorStop(1.0, '#ffe8f0');
-      ctx.fillStyle = bellyG;
+      ctx.fillStyle = '#fff5f8';
       ctx.beginPath();
       ctx.ellipse(w * 0.5, h * 0.58, 70, 118, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 귀여운 입체 당근 자수 포인트 (그라데이션 + 결 + 하이라이트)
-      ctx.fillStyle = 'rgba(180, 70, 90, 0.16)';
+      // 귀여운 당근 자수 포인트
+      ctx.fillStyle = '#ff922b';
       ctx.beginPath();
-      ctx.moveTo(w * 0.5 - 15, h * 0.48 + 3);
-      ctx.lineTo(w * 0.5 + 15, h * 0.48 + 3);
-      ctx.lineTo(w * 0.5, h * 0.69 + 3);
+      ctx.moveTo(w * 0.5 - 14, h * 0.48);
+      ctx.lineTo(w * 0.5 + 14, h * 0.48);
+      ctx.lineTo(w * 0.5, h * 0.68);
       ctx.closePath();
       ctx.fill();
-      const cGrad = ctx.createLinearGradient(w * 0.5 - 12, h * 0.48, w * 0.5 + 12, h * 0.68);
-      cGrad.addColorStop(0.0, '#ff9f43');
-      cGrad.addColorStop(1.0, '#ee6c29');
-      ctx.fillStyle = cGrad;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5 - 15, h * 0.48);
-      ctx.lineTo(w * 0.5 + 15, h * 0.48);
-      ctx.lineTo(w * 0.5, h * 0.69);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5 - 6, h * 0.53); ctx.lineTo(w * 0.5 + 2, h * 0.53);
-      ctx.moveTo(w * 0.5 - 3, h * 0.59); ctx.lineTo(w * 0.5 + 4, h * 0.59);
-      ctx.stroke();
       ctx.fillStyle = '#52b788';
       ctx.beginPath();
-      ctx.ellipse(w * 0.5 - 7, h * 0.45, 9, 5.5, -0.4, 0, Math.PI * 2);
-      ctx.ellipse(w * 0.5 + 7, h * 0.45, 9, 5.5, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5 - 7, h * 0.45, 8, 5, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5 + 7, h * 0.45, 8, 5, 0.4, 0, Math.PI * 2);
       ctx.fill();
       return true;
     }
@@ -2996,18 +2221,15 @@ class CuteCharacter {
       ctx.beginPath();
       ctx.ellipse(w * 0.5, h * 0.60, 74, 120, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 하늘색 물방울 스카프 & 골드 앵커 브로치 단추
-      ctx.fillStyle = 'rgba(40, 90, 140, 0.14)';
-      ctx.fillRect(0, h * 0.24 + 3, w, 34);
+      // 하늘색 물방울 스카프
       ctx.fillStyle = '#72ddf7';
       ctx.fillRect(0, h * 0.24, w, 34);
       ctx.fillStyle = '#ffffff';
       for (let x = 24; x < w; x += 44) {
         ctx.beginPath();
-        ctx.arc(x, h * 0.24 + 17, 5.5, 0, Math.PI * 2);
+        ctx.arc(x, h * 0.24 + 17, 5, 0, Math.PI * 2);
         ctx.fill();
       }
-      this._draw3DButton(ctx, w * 0.5, h * 0.24 + 28, 10, '#ffd166', '#e09f24', '#ffffff');
       return true;
     }
     if (id === 'starmermaid') {
@@ -3017,39 +2239,27 @@ class CuteCharacter {
       g.addColorStop(1, '#56cfe1');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
-      // 조개 비늘 패턴 & 진주 스파클
-      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+      // 조개 비늘 패턴
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
       ctx.lineWidth = 4;
       for (let y = Math.floor(h * 0.44); y < h; y += 38) {
         for (let x = 20; x < w; x += 40) {
-          const sx = x + ((y / 38) % 2) * 20;
           ctx.beginPath();
-          ctx.arc(sx, y, 16, 0, Math.PI);
+          ctx.arc(x + ((y / 38) % 2) * 20, y, 16, 0, Math.PI);
           ctx.stroke();
         }
       }
-      // 입체 가슴 조개 브라 & 진주 브로치
+      // 가슴 조개 장식
+      ctx.fillStyle = '#ff9ebb';
       [-28, 28].forEach(ox => {
-        const cx = w * 0.5 + ox;
-        const cy = h * 0.36;
-        ctx.fillStyle = 'rgba(180, 60, 100, 0.18)';
         ctx.beginPath();
-        ctx.arc(cx, cy + 3, 21, 0, Math.PI * 2);
+        ctx.arc(w * 0.5 + ox, h * 0.36, 20, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ff9ebb';
-        ctx.beginPath();
-        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 2;
-        [-0.4, 0, 0.4].forEach(ang => {
-          ctx.beginPath();
-          ctx.moveTo(cx, cy + 12);
-          ctx.lineTo(cx + Math.sin(ang) * 18, cy - 12);
-          ctx.stroke();
-        });
       });
-      this._draw3DButton(ctx, w * 0.5, h * 0.36, 9.5, '#fffcf2', '#f3d9fa', '#ff9ebb');
+      ctx.fillStyle = '#fffcf2';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.36, 8, 0, Math.PI * 2);
+      ctx.fill();
       return true;
     }
     return false;
@@ -3068,7 +2278,14 @@ class CuteCharacter {
       for (let y = 0; y < h; y += 44) {
         ctx.fillRect(0, y, w, 22);
       }
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.34, 1.0, '#ff7a85', '#e85363');
+      ctx.fillStyle = '#ff7a85';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.34, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5 - 20, h * 0.34, 18, 11, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5 + 20, h * 0.34, 18, 11, 0.2, 0, Math.PI * 2);
+      ctx.fill();
 
     } else if (id === 'cherry') {
       ctx.fillStyle = '#fce8ef';
@@ -3076,35 +2293,19 @@ class CuteCharacter {
       for (let y = 70; y < h - 60; y += 90) {
         for (let x = 50; x < w; x += 95) {
           const ox = x + ((y / 90) % 2) * 40;
-          ctx.strokeStyle = '#52b788';
-          ctx.lineWidth = 4.2;
-          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#68c493';
+          ctx.lineWidth = 4;
           ctx.beginPath();
           ctx.moveTo(ox - 8, y);
           ctx.lineTo(ox, y - 16);
           ctx.lineTo(ox + 9, y);
           ctx.stroke();
-          // 귀여운 초록 잎사귀
-          ctx.fillStyle = '#74c69d';
-          ctx.beginPath();
-          ctx.ellipse(ox + 5, y - 15, 6, 3.2, 0.35, 0, Math.PI * 2);
-          ctx.fill();
 
-          // 입체 체리 열매 + 광택 하이라이트
-          [ox - 8, ox + 9].forEach(cx => {
-            ctx.fillStyle = 'rgba(160, 30, 60, 0.18)';
-            ctx.beginPath();
-            ctx.arc(cx, y + 5, 9.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ff5d8f';
-            ctx.beginPath();
-            ctx.arc(cx, y + 3, 9.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-            ctx.beginPath();
-            ctx.arc(cx - 2.8, y + 0.2, 2.6, 0, Math.PI * 2);
-            ctx.fill();
-          });
+          ctx.fillStyle = '#ff6b8b';
+          ctx.beginPath();
+          ctx.arc(ox - 8, y + 3, 9, 0, Math.PI * 2);
+          ctx.arc(ox + 9, y + 3, 9, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
 
@@ -3113,67 +2314,29 @@ class CuteCharacter {
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#ffda75';
       ctx.fillRect(w * 0.34, 0, w * 0.32, h);
-      // 웻슈트 네오프렌 솔기 라인 & 입체 지퍼 풀러
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.34, 0); ctx.lineTo(w * 0.34, h);
-      ctx.moveTo(w * 0.66, 0); ctx.lineTo(w * 0.66, h);
-      ctx.stroke();
-      ctx.fillStyle = '#4a6282';
-      ctx.fillRect(w * 0.5 - 6, 36, 12, h * 0.56);
       ctx.fillStyle = '#f3f7fc';
-      ctx.fillRect(w * 0.5 - 3, 36, 6, h * 0.56);
-      this._draw3DButton(ctx, w * 0.5, h * 0.36, 9, '#f8fafc', '#cbd5e1', '#475569');
+      ctx.fillRect(w * 0.49, 40, w * 0.02, h * 0.55);
 
     } else if (id === 'sailor') {
       ctx.fillStyle = '#f3f7fc';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#3b6cc4';
       ctx.fillRect(0, h * 0.62, w, h * 0.38);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, h * 0.62 + 8, w, 5);
-      // 세일러 V넥 라인 & 입체 스카프 매듭
-      ctx.strokeStyle = '#2b59c3';
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.38, h * 0.20);
-      ctx.lineTo(w * 0.50, h * 0.36);
-      ctx.lineTo(w * 0.62, h * 0.20);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(160, 30, 45, 0.18)';
-      ctx.beginPath();
-      ctx.moveTo(w * 0.45, h * 0.27);
-      ctx.lineTo(w * 0.55, h * 0.27);
-      ctx.lineTo(w * 0.50, h * 0.54);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ff6b7a';
+      ctx.fillStyle = '#ff707a';
       ctx.beginPath();
       ctx.moveTo(w * 0.45, h * 0.25);
       ctx.lineTo(w * 0.55, h * 0.25);
       ctx.lineTo(w * 0.50, h * 0.52);
       ctx.closePath();
       ctx.fill();
-      this._draw3DButton(ctx, w * 0.5, h * 0.29, 9.5, '#ff8593', '#e04f5f', '#ffffff');
 
     } else if (id === 'aloha') {
       ctx.fillStyle = '#70d8ed';
       ctx.fillRect(0, 0, w, h);
-      // 알로하 셔츠 나무 단추 플래킷
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.fillRect(w * 0.5 - 9, 0, 18, h);
       const flowerColors = ['#fff7cf', '#ffadc4', '#ffffff'];
       for (let y = 60; y < h - 50; y += 85) {
         for (let x = 45; x < w; x += 90) {
           const c = flowerColors[(x + y) % flowerColors.length];
-          ctx.fillStyle = 'rgba(25, 95, 125, 0.14)';
-          for (let a = 0; a < 5; a++) {
-            const ang = (a / 5) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.arc(x + Math.cos(ang) * 12, y + 2 + Math.sin(ang) * 12, 9.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
           ctx.fillStyle = c;
           for (let a = 0; a < 5; a++) {
             const ang = (a / 5) * Math.PI * 2;
@@ -3181,41 +2344,25 @@ class CuteCharacter {
             ctx.arc(x + Math.cos(ang) * 12, y + Math.sin(ang) * 12, 9, 0, Math.PI * 2);
             ctx.fill();
           }
-          ctx.fillStyle = '#ff9ebb';
-          ctx.beginPath();
-          ctx.arc(x, y, 6.8, 0, Math.PI * 2);
-          ctx.fill();
           ctx.fillStyle = '#ffd15c';
           ctx.beginPath();
-          ctx.arc(x, y, 4.8, 0, Math.PI * 2);
+          ctx.arc(x, y, 6, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-      [h * 0.34, h * 0.50, h * 0.66].forEach(by => {
-        this._draw3DButton(ctx, w * 0.5, by, 7.2, '#f4d5a6', '#c99b60', '#fff8eb');
-      });
 
     } else if (id === 'melon') {
       ctx.fillStyle = '#92f0bc';
       ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
       for (let y = 55; y < h; y += 75) {
         for (let x = 40; x < w; x += 75) {
           const ox = x + ((y / 75) % 2) * 35;
-          ctx.fillStyle = 'rgba(40, 140, 90, 0.12)';
-          ctx.beginPath();
-          ctx.arc(ox, y + 2, 13.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
           ctx.beginPath();
           ctx.arc(ox, y, 13, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-          ctx.beginPath();
-          ctx.arc(ox - 3.5, y - 3.5, 4, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.32, 0.88, '#ffffff', '#dcfce7');
 
     } else if (id === 'jellysuit') {
       // 몽환적인 연보라·분홍 그라데이션 해파리 요정 원피스
@@ -3226,40 +2373,13 @@ class CuteCharacter {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
       for (let x = 30; x < w; x += 64) {
-        this._draw3DButton(ctx, x, h * 0.42, 7.8, '#ffffff', '#f3d9fa', '#d0bfff');
-      }
-      this._drawSoftRibbon(ctx, w * 0.5, h * 0.31, 0.90, '#f3d9fa', '#d0bfff');
-    }
-  }
-
-  _createPleatedSkirtGeometry(rTop = 0.325, rBot = 0.46, height = 0.175, pleats = 12) {
-    const THREE = window.THREE;
-    const segU = 80;
-    const segV = 14;
-    const geo = new THREE.CylinderGeometry(rTop, rBot, height, segU, segV, false);
-    const pos = geo.attributes.position;
-    const halfH = height * 0.5;
-    for (let i = 0; i < pos.count; i++) {
-      let x = pos.getX(i);
-      let y = pos.getY(i);
-      let z = pos.getZ(i);
-      const r = Math.hypot(x, z);
-      if (r > 0.02) {
-        const v = Math.max(0, Math.min(1, (halfH - y) / height));
-        const az = Math.atan2(z, x);
-        const bell = Math.sin(v * Math.PI) * 0.019;
-        const ripple = Math.sin(az * pleats) * 0.023 * Math.pow(v, 1.22);
-        const nr = r + bell + ripple;
-        x = (x / r) * nr;
-        z = (z / r) * nr;
-        y -= Math.cos(az * pleats) * 0.0075 * v;
-        pos.setXYZ(i, x, y, z);
+        ctx.beginPath();
+        ctx.arc(x, h * 0.42, 7, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
-    geo.computeVertexNormals();
-    _weldAndSmoothSphereNormals(geo, 1);
-    return geo;
   }
 
   _buildOutfitExtras() {
@@ -3267,14 +2387,13 @@ class CuteCharacter {
     this._clearGroup(this.outfitExtraGroup);
 
     const outfitId = this.config.outfit || 'marine';
-    const cacheKey = `v280|${outfitId}`;
-    let entries = _sharedOutfitExtraTemplateCache.get(cacheKey);
+    let entries = _sharedOutfitExtraTemplateCache.get(outfitId);
     if (!entries) {
       const tmp = new THREE.Group();
       if (outfitId === 'cherry' || outfitId === 'melon' || outfitId === 'jellysuit') {
         const colorMap = { cherry: '#ff8fab', melon: '#57cc99', jellysuit: '#e0aaff' };
-        const frillMat = this._makeSoftMaterial(colorMap[outfitId], { side: THREE.DoubleSide });
-        const frillGeo = this._createPleatedSkirtGeometry(0.325, 0.46, 0.175, 12);
+        const frillMat = this._makeSoftMaterial(colorMap[outfitId]);
+        const frillGeo = new THREE.CylinderGeometry(0.33, 0.45, 0.17, 24);
         const frill = new THREE.Mesh(frillGeo, frillMat);
         frill.position.y = -0.12;
         tmp.add(frill);
@@ -3356,49 +2475,45 @@ class CuteCharacter {
         tail.rotation.x = -0.85;
         tmp.add(tail);
       } else if (outfitId === 'bunny') {
-        // 토끼 딸기우유복: 물결 플리츠 핑크 스커트 + 뒤쪽 복슬복슬 하얀 토끼 꼬리 방울
-        const frillMat = this._makeSoftMaterial('#ffafcc', { side: THREE.DoubleSide });
+        // 토끼 딸기우유복: 핑크 프릴 스커트 + 뒤쪽 복슬복슬 하얀 토끼 꼬리 방울
+        const frillMat = this._makeSoftMaterial('#ffafcc');
         const tailMat = this._makeSoftMaterial('#ffffff');
-        const frill = new THREE.Mesh(this._createPleatedSkirtGeometry(0.325, 0.46, 0.17, 12), frillMat);
+        const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.45, 0.16, 24), frillMat);
         frill.position.y = -0.12;
         tmp.add(frill);
-        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 18), tailMat);
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), tailMat);
         pom.position.set(0, -0.08, -0.36);
         tmp.add(pom);
       } else if (outfitId === 'sealsuit') {
         // 하프물범 잠수복: 하늘색 물방울 스카프 링 + 귀여운 물범 꼬리
         const scarfMat = this._makeSoftMaterial('#72ddf7');
         const tailMat = this._makeSoftMaterial('#f2f7fc');
-        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 16, 32), scarfMat);
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 12, 24), scarfMat);
         scarf.rotation.x = Math.PI / 2 + 0.08;
         scarf.position.set(0, 0.24, 0.0);
         tmp.add(scarf);
-        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.10, 18, 14), tailMat);
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), tailMat);
         tail.scale.set(1.1, 0.55, 1.35);
         tail.position.set(0, -0.13, -0.34);
         tmp.add(tail);
       } else if (outfitId === 'starmermaid') {
-        // 별빛 인어공주복: 진주 허리띠 + 오팔빛 반투명 에메랄드 시폰 플리츠 페플럼
-        const finMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#84f2d6'),
-          emissive: new THREE.Color('#5ce1e6'),
-          emissiveIntensity: 0.22,
-          roughness: 0.18,
-          metalness: 0.04,
+        // 별빛 인어공주복: 진주 허리띠 + 반투명 에메랄드·코랄 인어 지느러미 페플럼
+        const finMat = new THREE.MeshPhongMaterial({
+          color: '#7ae7c7',
+          emissive: '#226b68',
+          specular: 0xffffff,
+          shininess: 95,
           transparent: true,
-          opacity: 0.82,
+          opacity: 0.78,
           side: THREE.DoubleSide
         });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(finMat, null, { opalStrength: 0.36, shadowFloor: 0.68 });
-        }
-        const pearlMat = this._makeSoftMaterial('#fffcf2', { roughness: 0.18 });
-        const frill = new THREE.Mesh(this._createPleatedSkirtGeometry(0.32, 0.49, 0.19, 10), finMat);
+        const pearlMat = this._makeSoftMaterial('#fffcf2', { roughness: 0.2 });
+        const frill = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.19, 24), finMat);
         frill.position.y = -0.12;
         tmp.add(frill);
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2;
-          const p = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 14), pearlMat);
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), pearlMat);
           p.position.set(Math.cos(a) * 0.32, -0.03, Math.sin(a) * 0.32);
           tmp.add(p);
         }
@@ -3406,52 +2521,12 @@ class CuteCharacter {
       entries = window.Game.BatchUtils
         ? window.Game.BatchUtils.extractGroupTemplate(tmp)
         : tmp.children.filter(c => c.isMesh).map(c => ({ geo: c.geometry, mat: c.material }));
-      _sharedOutfitExtraTemplateCache.set(cacheKey, entries);
+      _sharedOutfitExtraTemplateCache.set(outfitId, entries);
     }
 
     for (let i = 0; i < entries.length; i++) {
       this.outfitExtraGroup.add(new THREE.Mesh(entries[i].geo, entries[i].mat));
     }
-  }
-
-  _createSoftHatBrimGeometry(rInner = 0.38, rOuter = 0.68, thickness = 0.046, droop = 0.032) {
-    const THREE = window.THREE;
-    const segU = 52;
-    const segV = 12;
-    const positions = [];
-    const uvs = [];
-    const indices = [];
-    for (let iv = 0; iv <= segV; iv++) {
-      const p = iv / segV;
-      const ang = p * Math.PI * 2;
-      const tRad = 0.5 - 0.5 * Math.cos(ang);
-      const r = rInner + (rOuter - rInner) * tRad;
-      const archY = Math.sin(tRad * Math.PI) * 0.014 - Math.pow(tRad, 1.65) * droop;
-      const y = archY + Math.sin(ang) * (thickness * 0.5);
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = iu / segU;
-        const az = u * Math.PI * 2;
-        const wave = Math.sin(az * 4.0) * 0.004 * tRad;
-        positions.push(Math.cos(az) * r, y + wave, Math.sin(az) * r);
-        uvs.push(u * 4.0, tRad * 2.0);
-      }
-    }
-    const stride = segU + 1;
-    for (let iv = 0; iv < segV; iv++) {
-      for (let iu = 0; iu < segU; iu++) {
-        const a = iv * stride + iu;
-        const b = a + 1;
-        const c = a + stride;
-        const d = c + 1;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
   }
 
   _buildHeadgear() {
@@ -3462,93 +2537,74 @@ class CuteCharacter {
     const hg = this.config.headgear;
     if (!hg || hg === 'none') return;
 
-    const hgCacheKey = `v280|${hg}`;
-    let tpl = _sharedHeadgearTemplateCache.get(hgCacheKey);
+    let tpl = _sharedHeadgearTemplateCache.get(hg);
     if (!tpl) {
       const tmp = new THREE.Group();
       const isGoggles = hg === 'goggles';
 
       if (hg === 'cap') {
-        // 챙이 아치형으로 매끈하게 구부러진 고밀도 서퍼 야구모자
+        // 챙이 앞으로 나온 서퍼 야구모자
         const capMat = this._makeSoftMaterial('#4ea8de');
-        const brimMat = this._makeSoftMaterial('#ffffff', { roughness: 0.55 });
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.495, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+        const brimMat = this._makeSoftMaterial('#ffffff');
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.495, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
         dome.scale.set(1.05, 0.88, 1.08);
         dome.position.set(0, 0.12, -0.02);
         dome.rotation.x = -0.10;
-        const brimGeo = new THREE.CylinderGeometry(0.31, 0.315, 0.036, 32, 1, false, -Math.PI / 2, Math.PI);
-        const bPos = brimGeo.attributes.position;
-        for (let i = 0; i < bPos.count; i++) {
-          const bx = bPos.getX(i);
-          bPos.setY(i, bPos.getY(i) - (bx * bx) * 0.22);
-        }
-        brimGeo.computeVertexNormals();
-        const brim = new THREE.Mesh(brimGeo, brimMat);
-        brim.scale.set(1.15, 1, 1.22);
-        brim.position.set(0, 0.215, 0.37);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.035, 22, 1, false, -Math.PI / 2, Math.PI), brimMat);
+        brim.scale.set(1.15, 1, 1.2);
+        brim.position.set(0, 0.21, 0.37);
         brim.rotation.x = 0.12;
-        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 14), brimMat);
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), brimMat);
         btn.position.set(0, 0.55, -0.06);
         tmp.add(dome, brim, btn);
 
       } else if (hg === 'buckethat') {
-        const strawTex = _getSharedWovenTex('straw');
-        const hatMat = this._makeSoftMaterial('#d6be96', strawTex ? { map: strawTex, roughness: 0.76 } : { roughness: 0.76 });
+        const hatMat = this._makeSoftMaterial('#c9b28a');
         const bandMat = this._makeSoftMaterial('#5c8d6b');
-        const crownM = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.485, 0.30, 36, 4), hatMat);
-        crownM.position.set(0, 0.38, -0.02);
+        const crownM = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.485, 0.32, 26), hatMat);
+        crownM.position.set(0, 0.39, -0.02);
         crownM.rotation.x = -0.1;
-        const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.39, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.32), hatMat);
-        crownCap.scale.set(1, 0.32, 1);
-        crownCap.position.set(0, 0.50, -0.035);
-        crownCap.rotation.x = -0.1;
-        const brim = new THREE.Mesh(this._createSoftHatBrimGeometry(0.45, 0.67, 0.048, 0.055), hatMat);
-        brim.position.set(0, 0.255, 0);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.67, 0.05, 28), hatMat);
+        brim.position.set(0, 0.25, 0);
         brim.rotation.x = -0.1;
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.468, 0.482, 0.068, 36), bandMat);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.465, 0.48, 0.065, 26), bandMat);
         band.position.set(0, 0.30, -0.01);
         band.rotation.x = -0.1;
-        tmp.add(crownM, crownCap, brim, band);
+        tmp.add(crownM, brim, band);
 
       } else if (hg === 'sharkhat') {
-        // 아기상어가 머리를 앙 무는 귀여운 인형 모자 (매끈한 이빨 + 안구 하이라이트 광점 + 분홍 볼터치)
+        // 아기상어가 머리를 앙 무는 귀여운 인형 모자
         const blueMat = this._makeSoftMaterial('#7cc4ef');
         const bellyMat = this._makeSoftMaterial('#ffffff');
-        const eyeMat = this._makeSoftMaterial('#2b2d42', { roughness: 0.22 });
-        const blushMat = this._makeSoftMaterial('#ff9ebb');
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.505, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.52), blueMat);
+        const eyeMat = this._makeSoftMaterial('#2b2d42');
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.505, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), blueMat);
         dome.scale.set(1.05, 0.92, 1.1);
         dome.position.set(0, 0.11, -0.02);
-        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 18), blueMat);
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 14), blueMat);
         fin.scale.set(0.42, 1, 1);
         fin.position.set(0, 0.63, -0.1);
         fin.rotation.x = -0.4;
         tmp.add(dome, fin);
         for (let i = 0; i < 7; i++) {
           const a = -0.9 + i * 0.3;
-          const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.072, 14), bellyMat);
+          const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 6), bellyMat);
           tooth.position.set(Math.sin(a) * 0.49, 0.14, Math.cos(a) * 0.51);
           tooth.rotation.x = Math.PI;
           tmp.add(tooth);
         }
         [-1, 1].forEach(dir => {
-          const e = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 14), eyeMat);
-          e.position.set(dir * 0.20, 0.43, 0.37);
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), bellyMat);
-          shine.position.set(dir * 0.192, 0.448, 0.408);
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), blushMat);
-          cheek.scale.set(1.25, 0.72, 0.45);
-          cheek.position.set(dir * 0.28, 0.35, 0.39);
-          tmp.add(e, shine, cheek);
+          const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), eyeMat);
+          e.position.set(dir * 0.2, 0.43, 0.37);
+          tmp.add(e);
         });
 
       } else if (hg === 'sprout') {
-        const leafMat = this._makeSoftMaterial('#57cc99', { roughness: 0.48 });
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.16, 12), leafMat);
+        const leafMat = this._makeSoftMaterial('#57cc99');
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.16, 8), leafMat);
         stem.position.set(0, 0.56, 0.02);
         tmp.add(stem);
         [-1, 1].forEach(dir => {
-          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.09, 18, 14), leafMat);
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), leafMat);
           leaf.scale.set(1.2, 0.45, 0.7);
           leaf.position.set(dir * 0.09, 0.65, 0.02);
           leaf.rotation.z = dir * 0.45;
@@ -3556,101 +2612,90 @@ class CuteCharacter {
         });
 
       } else if (hg === 'ribbon') {
-        // 머리 옆머리에 착 밀착되는 포근한 파스텔 클레이 리본핀 + 아래로 귀엽게 뻗는 두 갈래 리본 테일!
+        // 머리 옆머리에 착 밀착되는 포근한 파스텔 클레이 리본핀 (공중에 떠 있는 물방울 구체 0개!)
         const bowGroup = new THREE.Group();
         bowGroup.position.set(-0.36, 0.28, 0.31);
         bowGroup.rotation.set(-0.18, -0.46, 0.34);
 
-        const bowMat = this._makeSoftMaterial('#ff9eb5', { roughness: 0.36 });
-        const knotMat = this._makeSoftMaterial('#ffe5ec', { roughness: 0.32 });
+        const bowMat = this._makeSoftMaterial('#ff9eb5');
+        const knotMat = this._makeSoftMaterial('#ffe5ec');
         [-1, 1].forEach((dir) => {
-          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.082, 20, 16), bowMat);
-          wing.scale.set(1.26, 0.84, 0.46);
+          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), bowMat);
+          wing.scale.set(1.25, 0.82, 0.46);
           wing.position.set(dir * 0.078, 0, 0);
           wing.rotation.z = -dir * 0.18;
           bowGroup.add(wing);
-
-          const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.068, 10, 14), bowMat);
-          tail.scale.set(1.0, 1.0, 0.45);
-          tail.position.set(dir * 0.044, -0.068, -0.006);
-          tail.rotation.z = dir * 0.34;
-          bowGroup.add(tail);
         });
-        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.043, 16, 14), knotMat);
-        knot.scale.set(0.95, 0.95, 0.70);
+        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), knotMat);
+        knot.scale.set(0.95, 0.95, 0.68);
         knot.position.set(0, 0, 0.015);
         bowGroup.add(knot);
         tmp.add(bowGroup);
 
       } else if (hg === 'goggles') {
         const strapMat = this._makeSoftMaterial('#ffd166');
-        const frameMat = this._makeSoftMaterial('#ffb703', { roughness: 0.34 });
-        const glassMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#a8f0ff'),
-          emissive: new THREE.Color('#38bdf8'),
-          emissiveIntensity: 0.24,
-          roughness: 0.12,
-          metalness: 0.08,
+        const frameMat = this._makeSoftMaterial('#ffb703');
+        const glassMat = new THREE.MeshPhongMaterial({
+          color: '#90e0ef',
+          emissive: '#144552',
+          specular: 0xffffff,
+          shininess: 100,
           transparent: true,
-          opacity: 0.68
+          opacity: 0.62
         });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(glassMat, null, { opalStrength: 0.34, shadowFloor: 0.72 });
-        }
 
         // 앞머리·두상 볼륨(z ≈ 0.525) 바깥을 여유 있게 감싸며 머리카락에 파묻히지 않는 입체 스트랩
-        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.512, 0.028, 14, 40), strapMat);
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.512, 0.028, 12, 36), strapMat);
         strap.rotation.x = Math.PI / 2;
         strap.scale.set(1.04, 1.13, 1);
         tmp.add(strap);
 
         [-0.165, 0.165].forEach(gx => {
           const dir = gx < 0 ? -1 : 1;
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.033, 14, 28), frameMat);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.033, 12, 24), frameMat);
           ring.position.set(gx, 0, 0.562);
           ring.rotation.y = dir * 0.14;
           tmp.add(ring);
 
-          const lens = new THREE.Mesh(new THREE.CircleGeometry(0.116, 24), glassMat);
+          const lens = new THREE.Mesh(new THREE.CircleGeometry(0.116, 20), glassMat);
           lens.position.set(gx, 0, 0.576);
           lens.rotation.y = dir * 0.14;
           tmp.add(lens);
         });
 
         // 양쪽 알을 연결하는 앞쪽 노즈 브릿지 (렌즈 뒤로 가로질러 앞머리에 묻히지 않도록 정면 배치)
-        const bridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.065, 8, 12), frameMat);
+        const bridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.065, 8, 10), frameMat);
         bridge.rotation.z = Math.PI / 2;
         bridge.position.set(0, 0.01, 0.588);
         tmp.add(bridge);
 
-        const tubeMat = this._makeSoftMaterial('#4ecdc4', { roughness: 0.36 });
-        const tipMat = this._makeSoftMaterial('#ff758f', { roughness: 0.36 });
+        const tubeMat = this._makeSoftMaterial('#4ecdc4');
+        const tipMat = this._makeSoftMaterial('#ff758f');
         const tube = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.35, 10, 14), tubeMat);
         tube.position.set(0.548, 0.12, 0.09);
         tube.rotation.z = -0.12;
         tmp.add(tube);
 
-        const tubeTop = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 14), tipMat);
+        const tubeTop = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), tipMat);
         tubeTop.position.set(0.572, 0.33, 0.09);
         tmp.add(tubeTop);
 
       } else if (hg === 'strawhat') {
-        const strawTex = _getSharedWovenTex('straw');
-        const strawMat = this._makeSoftMaterial('#f6dc9c', strawTex ? { map: strawTex, roughness: 0.72 } : { roughness: 0.72 });
-        const ribbonMat = this._makeSoftMaterial('#ff758f', { roughness: 0.42 });
+        const strawMat = this._makeSoftMaterial('#f4d58d');
+        const ribbonMat = this._makeSoftMaterial('#ff758f');
 
-        const brim = new THREE.Mesh(this._createSoftHatBrimGeometry(0.40, 0.69, 0.050, 0.026), strawMat);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.67, 0.69, 0.05, 32), strawMat);
         brim.position.set(0, 0.31, 0);
         brim.rotation.x = -0.10;
         tmp.add(brim);
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.428, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.55), strawMat);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.425, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), strawMat);
         dome.scale.set(1.04, 0.92, 1.06);
         dome.position.set(0, 0.31, -0.01);
         dome.rotation.x = -0.10;
         tmp.add(dome);
 
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.432, 0.442, 0.072, 36), ribbonMat);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.44, 0.07, 28), ribbonMat);
         band.position.set(0, 0.35, -0.01);
         band.rotation.x = -0.10;
         tmp.add(band);
@@ -3661,54 +2706,36 @@ class CuteCharacter {
         flGroup.rotation.z = -0.4;
         flGroup.rotation.y = 0.4;
 
-        const petalMat = this._makeSoftMaterial('#ffffff', { roughness: 0.42 });
-        const blushCoreMat = this._makeSoftMaterial('#ff8fab', { roughness: 0.42 });
-        const centerMat = this._makeSoftMaterial('#ffd166', { roughness: 0.32 });
+        const petalMat = this._makeSoftMaterial('#ffffff');
+        const centerMat = this._makeSoftMaterial('#ffd166');
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2;
-          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 16), petalMat);
-          petal.scale.set(0.86, 1.26, 0.42);
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), petalMat);
+          petal.scale.set(0.85, 1.25, 0.4);
           petal.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0);
           petal.rotation.z = a - Math.PI / 2;
           flGroup.add(petal);
         }
-        const innerRing = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 14), blushCoreMat);
-        innerRing.scale.set(1, 1, 0.45);
-        innerRing.position.z = 0.016;
-        const center = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 14), centerMat);
-        center.position.z = 0.028;
-        flGroup.add(innerRing, center);
+        const center = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), centerMat);
+        center.position.z = 0.025;
+        flGroup.add(center);
         tmp.add(flGroup);
 
       } else if (hg === 'crown') {
-        const shellMat = this._makeSoftMaterial('#ffafcc', { roughness: 0.34 });
-        const pearlMat = new THREE.MeshStandardMaterial({
-          color: '#fffdf7',
-          emissive: '#fce7f3',
-          emissiveIntensity: 0.20,
-          roughness: 0.14,
-          metalness: 0.05
-        });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(pearlMat, null, { opalStrength: 0.36, shadowFloor: 0.72 });
-        }
+        const shellMat = this._makeSoftMaterial('#ffafcc');
+        const pearlMat = this._makeSoftMaterial('#fffcf2', { roughness: 0.2 });
         const crown = new THREE.Group();
         crown.position.set(0, 0.44, 0.16);
 
         [-0.14, 0, 0.14].forEach((cx, i) => {
-          const sh = new THREE.Mesh(new THREE.SphereGeometry(i === 1 ? 0.122 : 0.092, 22, 16), shellMat);
-          sh.scale.set(1, 1.16, 0.46);
+          const sh = new THREE.Mesh(new THREE.SphereGeometry(i === 1 ? 0.12 : 0.09, 16, 12), shellMat);
+          sh.scale.set(1, 1.15, 0.45);
           sh.position.set(cx, i === 1 ? 0.04 : 0, -Math.abs(cx) * 0.2);
           crown.add(sh);
         });
-        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.052, 18, 16), pearlMat);
-        pearl.position.set(0, -0.02, 0.062);
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 14), pearlMat);
+        pearl.position.set(0, -0.02, 0.06);
         crown.add(pearl);
-        [-0.11, 0.11].forEach(px => {
-          const subPearl = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 14), pearlMat);
-          subPearl.position.set(px, -0.035, 0.035);
-          crown.add(subPearl);
-        });
         tmp.add(crown);
 
       } else if (hg === 'sailorhat') {
@@ -3717,18 +2744,18 @@ class CuteCharacter {
         const navyMat = this._makeSoftMaterial('#2b59c3');
         const pomMat = this._makeSoftMaterial('#ff5964');
 
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 0.095, 28), navyMat);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 0.095, 24), navyMat);
         band.position.set(0, 0.37, -0.02);
         band.rotation.x = -0.12;
         tmp.add(band);
 
-        const top = new THREE.Mesh(new THREE.SphereGeometry(0.40, 28, 20), whiteMat);
+        const top = new THREE.Mesh(new THREE.SphereGeometry(0.40, 22, 16), whiteMat);
         top.scale.set(1.06, 0.44, 1.06);
         top.position.set(0, 0.45, -0.03);
         top.rotation.x = -0.12;
         tmp.add(top);
 
-        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 14), pomMat);
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), pomMat);
         pom.position.set(0, 0.61, -0.05);
         tmp.add(pom);
 
@@ -3736,132 +2763,129 @@ class CuteCharacter {
         // 왕눈이 개구리모자: 연두색 둥근 후드 돔 위에 초롱초롱 큰 개구리 두 눈과 발그레한 볼터치!
         const frogGreen = this._makeSoftMaterial('#6ad47d');
         const creamMat = this._makeSoftMaterial('#f7fff2');
-        const pupilMat = this._makeSoftMaterial('#222831', { roughness: 0.22 });
+        const pupilMat = this._makeSoftMaterial('#222831');
         const blushMat = this._makeSoftMaterial('#ff9ebb');
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.502, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), frogGreen);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.502, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), frogGreen);
         dome.scale.set(1.05, 0.90, 1.08);
         dome.position.set(0, 0.11, -0.02);
         tmp.add(dome);
 
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.042, 14, 32), frogGreen);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.042, 12, 28), frogGreen);
         rim.rotation.x = Math.PI / 2 - 0.08;
         rim.position.set(0, 0.14, 0.01);
         tmp.add(rim);
 
         [-1, 1].forEach(dir => {
-          const eyeSocket = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 18), frogGreen);
+          const eyeSocket = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 16), frogGreen);
           eyeSocket.position.set(dir * 0.22, 0.51, 0.18);
           tmp.add(eyeSocket);
 
-          const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 16), creamMat);
+          const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), creamMat);
           eyeball.position.set(dir * 0.22, 0.52, 0.235);
           tmp.add(eyeball);
 
-          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 14), pupilMat);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), pupilMat);
           pupil.position.set(dir * 0.21, 0.52, 0.33);
           tmp.add(pupil);
 
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), creamMat);
-          shine.position.set(dir * 0.21 - 0.025, 0.545, 0.376);
+          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), creamMat);
+          shine.position.set(dir * 0.21 - 0.025, 0.545, 0.375);
           tmp.add(shine);
 
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), blushMat);
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), blushMat);
           cheek.scale.set(1.25, 0.72, 0.45);
           cheek.position.set(dir * 0.30, 0.31, 0.42);
           tmp.add(cheek);
         });
 
       } else if (hg === 'duckhat') {
-        // 삐약 오리모자: 노란 아기오리 돔 모자에 매끈한 주황 부리와 초롱초롱 광점 눈, 정수리 잔털!
+        // 삐약 오리모자: 노란 아기오리 돔 모자에 주황 부리와 동그란 눈, 정수리 잔털!
         const duckMat = this._makeSoftMaterial('#ffe14d');
-        const beakMat = this._makeSoftMaterial('#ff922b', { roughness: 0.36 });
-        const eyeMat = this._makeSoftMaterial('#2b2d42', { roughness: 0.22 });
-        const whiteMat = this._makeSoftMaterial('#ffffff', { roughness: 0.22 });
+        const beakMat = this._makeSoftMaterial('#ff922b');
+        const eyeMat = this._makeSoftMaterial('#2b2d42');
         const blushMat = this._makeSoftMaterial('#ff9ebb');
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.50, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), duckMat);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.50, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), duckMat);
         dome.scale.set(1.05, 0.90, 1.08);
         dome.position.set(0, 0.11, -0.02);
         tmp.add(dome);
 
-        const beak = new THREE.Mesh(new THREE.SphereGeometry(0.13, 22, 16), beakMat);
+        const beak = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), beakMat);
         beak.scale.set(1.45, 0.42, 1.05);
         beak.position.set(0, 0.23, 0.49);
         beak.rotation.x = 0.12;
         tmp.add(beak);
 
-        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 14), duckMat);
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 10), duckMat);
         tuft.position.set(0, 0.59, -0.02);
         tuft.rotation.z = 0.22;
         tmp.add(tuft);
 
         [-1, 1].forEach(dir => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 14), eyeMat);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), eyeMat);
           eye.position.set(dir * 0.19, 0.34, 0.44);
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), whiteMat);
-          shine.position.set(dir * 0.182, 0.358, 0.478);
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), blushMat);
+          tmp.add(eye);
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), blushMat);
           cheek.scale.set(1.2, 0.7, 0.45);
           cheek.position.set(dir * 0.28, 0.28, 0.41);
-          tmp.add(eye, shine, cheek);
+          tmp.add(cheek);
         });
 
       } else if (hg === 'catbeanie') {
-        // 고양이 마린비니: 포근한 골지 니트 짜임이 살아있는 고밀도 고양이 비니
-        const knitTex = _getSharedWovenTex('knit');
-        const knitMat = this._makeSoftMaterial('#72c5de', knitTex ? { map: knitTex, roughness: 0.78 } : { roughness: 0.78 });
-        const cuffMat = this._makeSoftMaterial('#f4f8fc', knitTex ? { map: knitTex, roughness: 0.80 } : { roughness: 0.80 });
+        // 고양이 마린비니: 쫑긋 고양이 귀와 핑크 안감, 물고기 배지가 달린 니트 비니
+        const knitMat = this._makeSoftMaterial('#72c5de');
+        const cuffMat = this._makeSoftMaterial('#f4f8fc');
         const pinkMat = this._makeSoftMaterial('#ffafcc');
-        const badgeMat = this._makeSoftMaterial('#ffd166', { roughness: 0.32 });
+        const badgeMat = this._makeSoftMaterial('#ffd166');
 
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.50, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), knitMat);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.50, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), knitMat);
         dome.scale.set(1.05, 0.91, 1.07);
         dome.position.set(0, 0.12, -0.02);
         tmp.add(dome);
 
-        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.052, 14, 32), cuffMat);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.052, 12, 28), cuffMat);
         cuff.rotation.x = Math.PI / 2 - 0.08;
         cuff.position.set(0, 0.16, 0.01);
         tmp.add(cuff);
 
-        const badge = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), badgeMat);
+        const badge = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), badgeMat);
         badge.scale.set(1.35, 0.85, 0.5);
         badge.position.set(0.18, 0.19, 0.46);
         tmp.add(badge);
 
         [-1, 1].forEach(dir => {
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 16), knitMat);
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 14), knitMat);
           ear.position.set(dir * 0.28, 0.53, 0.04);
           ear.rotation.z = -dir * 0.32;
           tmp.add(ear);
 
-          const inner = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.15, 14), pinkMat);
+          const inner = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.15, 12), pinkMat);
           inner.position.set(dir * 0.28, 0.51, 0.10);
           inner.rotation.z = -dir * 0.32;
           tmp.add(inner);
         });
 
       } else if (hg === 'bunnyears') {
-        // 쫑긋 토끼귀 밴드: 푹신한 하얀·분홍 토끼 귀와 귀여운 헤어밴드
+        // 쫑긋 토끼귀 밴드: 푹신한 하얀·분홍 토끼 귀와 귀여운 당근 장식 헤어밴드
         const whiteMat = this._makeSoftMaterial('#fff8fb');
         const pinkMat = this._makeSoftMaterial('#ff9ebb');
-        const bandMat = this._makeSoftMaterial('#ffafcc', { roughness: 0.38 });
+        const bandMat = this._makeSoftMaterial('#ffafcc');
 
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.028, 12, 30, Math.PI), bandMat);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.028, 10, 26, Math.PI), bandMat);
         band.position.set(0, 0.12, 0.02);
         band.rotation.x = -0.15;
         tmp.add(band);
 
         [-1, 1].forEach(dir => {
-          const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.28, 12, 16), whiteMat);
+          const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.28, 10, 14), whiteMat);
           ear.scale.set(1.0, 1.0, 0.52);
           ear.position.set(dir * 0.19, 0.66, 0.05);
           ear.rotation.z = -dir * 0.16;
           ear.rotation.x = 0.08;
           tmp.add(ear);
 
-          const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.21, 10, 14), pinkMat);
+          const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.21, 8, 12), pinkMat);
           inner.scale.set(1.0, 1.0, 0.42);
           inner.position.set(dir * 0.19, 0.65, 0.085);
           inner.rotation.z = -dir * 0.16;
@@ -3870,25 +2894,22 @@ class CuteCharacter {
         });
 
       } else if (hg === 'halo') {
-        // 바다천사 별빛링: 머리 위에서 영롱하게 빛나는 황금·진주 오팔 천사 고리와 매끄러운 별 구슬 클러스터
-        const haloMat = this._makeSoftMaterial('#ffe98a', {
-          emissive: new THREE.Color('#fbbf24'),
-          emissiveIntensity: 0.38,
-          roughness: 0.16
+        // 바다천사 별빛링: 머리 위에서 영롱하게 빛나는 황금·진주 별빛 천사 고리
+        const haloMat = new THREE.MeshPhongMaterial({
+          color: '#ffe885',
+          emissive: '#f5b700',
+          specular: 0xffffff,
+          shininess: 120
         });
-        const starMat = this._makeSoftMaterial('#fffef5', {
-          emissive: new THREE.Color('#fef08a'),
-          emissiveIntensity: 0.34,
-          roughness: 0.12
-        });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 22, 48), haloMat);
+        const starMat = this._makeSoftMaterial('#fffcf2', { roughness: 0.15 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 14, 32), haloMat);
         ring.rotation.x = Math.PI / 2 - 0.12;
         ring.position.set(0, 0.66, -0.02);
         tmp.add(ring);
 
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
-          const gem = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 14), starMat);
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), starMat);
           gem.position.set(Math.cos(a) * 0.32, 0.66 + Math.sin(a) * 0.038, -0.02 + Math.sin(a) * 0.32);
           tmp.add(gem);
         }
@@ -3898,7 +2919,7 @@ class CuteCharacter {
         ? window.Game.BatchUtils.extractGroupTemplate(tmp)
         : tmp.children.filter(c => c.isMesh).map(c => ({ geo: c.geometry, mat: c.material }));
       tpl = { isGoggles, entries };
-      _sharedHeadgearTemplateCache.set(hgCacheKey, tpl);
+      _sharedHeadgearTemplateCache.set(hg, tpl);
     }
 
     if (tpl.isGoggles) {
@@ -3926,41 +2947,36 @@ class CuteCharacter {
     const fl = this.config.floatie;
     if (!fl || fl === 'none') return;
 
-    const flKey = 'v280|' + fl;
-    let tpl = _sharedFloatieTemplateCache.get(flKey);
+    let tpl = _sharedFloatieTemplateCache.get(fl);
     if (!tpl) {
       const tmpBody = new THREE.Group();
       const tmpFin = new THREE.Group();
 
       if (fl === 'orca') {
-        const blackMat = this._makeSoftMaterial('#2b2d42', { roughness: 0.24 });
-        const whiteMat = this._makeSoftMaterial('#ffffff', { roughness: 0.24 });
-        const blushMat = this._makeSoftMaterial('#ff9ebb', { roughness: 0.28 });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), blackMat);
+        const blackMat = this._makeSoftMaterial('#2b2d42');
+        const whiteMat = this._makeSoftMaterial('#ffffff');
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), blackMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.06;
-        const belly = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.1, 24, 64), whiteMat);
+        const belly = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.1, 12, 32), whiteMat);
         belly.rotation.x = Math.PI / 2;
         belly.position.y = -0.11;
-        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 20), blackMat);
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 12), blackMat);
         fin.scale.set(0.4, 1, 1);
         fin.position.set(0, 0.16, -0.42);
         fin.rotation.x = -0.35;
         [-1, 1].forEach(dir => {
-          const spot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 16), whiteMat);
+          const spot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), whiteMat);
           spot.scale.set(1.3, 0.7, 0.5);
           spot.position.set(dir * 0.12, 0.02, 0.53);
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), blushMat);
-          cheek.scale.set(1.2, 0.7, 0.45);
-          cheek.position.set(dir * 0.18, -0.03, 0.52);
-          tmpBody.add(spot, cheek);
+          tmpBody.add(spot);
         });
         tmpBody.add(ring, belly, fin);
 
       } else if (fl === 'surfboard') {
-        const boardMat = this._makeSoftMaterial('#ffd166', { roughness: 0.28 });
-        const stripeMat = this._makeSoftMaterial('#ff6b6b', { roughness: 0.28 });
-        const board = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.62, 16, 28), boardMat);
+        const boardMat = this._makeSoftMaterial('#ffd166');
+        const stripeMat = this._makeSoftMaterial('#ff6b6b');
+        const board = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.62, 10, 16), boardMat);
         board.scale.set(1, 1, 0.22);
         board.position.set(0, 0.12, -0.36);
         board.rotation.z = 0.18;
@@ -3970,9 +2986,9 @@ class CuteCharacter {
         tmpBody.add(board, stripe);
 
       } else if (fl === 'turtleshell') {
-        const shellMat = this._makeSoftMaterial('#57a773', { roughness: 0.38 });
-        const plateMat = this._makeSoftMaterial('#a7d676', { roughness: 0.38 });
-        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 30, 22), shellMat);
+        const shellMat = this._makeSoftMaterial('#57a773');
+        const plateMat = this._makeSoftMaterial('#a7d676');
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), shellMat);
         shell.scale.set(1, 1.05, 0.5);
         shell.position.set(0, 0.06, -0.3);
         tmpBody.add(shell);
@@ -3984,50 +3000,41 @@ class CuteCharacter {
         });
 
       } else if (fl === 'watermelon') {
-        const rindMat = this._makeSoftMaterial('#3fa34d', { roughness: 0.24 });
-        const whiteRindMat = this._makeSoftMaterial('#f4fce3', { roughness: 0.24 });
-        const fleshMat = this._makeSoftMaterial('#ff6b81', { roughness: 0.24 });
-        const seedMat = this._makeSoftMaterial('#2b2d42', { roughness: 0.22 });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), rindMat);
+        const rindMat = this._makeSoftMaterial('#3fa34d');
+        const fleshMat = this._makeSoftMaterial('#ff6b81');
+        const seedMat = this._makeSoftMaterial('#2b2d42');
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), rindMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.08;
-        const whiteRind = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.138, 26, 64), whiteRindMat);
-        whiteRind.rotation.x = Math.PI / 2;
-        whiteRind.scale.set(1, 1, 0.66);
-        whiteRind.position.y = -0.032;
-        const top = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.128, 26, 64), fleshMat);
+        const top = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.13, 14, 32), fleshMat);
         top.rotation.x = Math.PI / 2;
         top.scale.set(1, 1, 0.55);
-        top.position.y = -0.006;
-        tmpBody.add(ring, whiteRind, top);
+        top.position.y = -0.01;
+        tmpBody.add(ring, top);
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
-          const seed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 12), seedMat);
+          const seed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), seedMat);
           seed.scale.set(0.7, 0.5, 1.2);
-          seed.position.set(Math.cos(a) * 0.41, 0.064, Math.sin(a) * 0.41);
+          seed.position.set(Math.cos(a) * 0.41, 0.06, Math.sin(a) * 0.41);
           tmpBody.add(seed);
         }
 
       } else if (fl === 'aurorawings') {
-        const capeMat = new THREE.MeshStandardMaterial({
-          color: '#a8f9f6',
-          emissive: '#a78bfa',
-          emissiveIntensity: 0.28,
-          roughness: 0.14,
-          metalness: 0.04,
+        const capeMat = new THREE.MeshPhongMaterial({
+          color: '#90f1ef',
+          emissive: '#7b5cc4',
+          specular: 0xffffff,
+          shininess: 110,
           transparent: true,
-          opacity: 0.74,
+          opacity: 0.66,
           side: THREE.DoubleSide
         });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(capeMat, null, { opalStrength: 0.42, shadowFloor: 0.72 });
-        }
         [-1, 1].forEach(dir => {
-          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.24, 26, 20), capeMat);
+          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), capeMat);
           wing.scale.set(1.1, 0.75, 0.14);
           wing.position.set(dir * 0.24, 0.16, -0.3);
           wing.rotation.set(0.12, -dir * 0.32, dir * 0.35);
-          const low = new THREE.Mesh(new THREE.SphereGeometry(0.16, 22, 18), capeMat);
+          const low = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), capeMat);
           low.scale.set(1.05, 0.7, 0.14);
           low.position.set(dir * 0.2, -0.04, -0.3);
           low.rotation.set(0.12, -dir * 0.28, -dir * 0.25);
@@ -4035,66 +3042,42 @@ class CuteCharacter {
         });
 
       } else if (fl === 'duck') {
-        const duckYellow = this._makeSoftMaterial('#ffd60a', { roughness: 0.24 });
-        const beakMat = this._makeSoftMaterial('#fb8500', { roughness: 0.26 });
-        const eyeMat = this._makeSoftMaterial('#2b2d42', { roughness: 0.20 });
-        const whiteMat = this._makeSoftMaterial('#ffffff', { roughness: 0.20 });
-        const blushMat = this._makeSoftMaterial('#ff9ebb', { roughness: 0.28 });
+        const duckYellow = this._makeSoftMaterial('#ffd60a');
+        const beakMat = this._makeSoftMaterial('#fb8500');
+        const eyeMat = this._makeSoftMaterial('#2b2d42');
 
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), duckYellow);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), duckYellow);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.06;
         tmpBody.add(ring);
 
-        const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.175, 28, 24), duckYellow);
+        const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 18), duckYellow);
         dHead.position.set(0, 0.14, 0.43);
         tmpBody.add(dHead);
 
-        const beak = new THREE.Mesh(new THREE.SphereGeometry(0.09, 22, 18), beakMat);
+        const beak = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), beakMat);
         beak.scale.set(1.15, 0.55, 1.1);
         beak.position.set(0, 0.12, 0.59);
         tmpBody.add(beak);
 
-        [-1, 1].forEach(dir => {
-          const ex = dir * 0.10;
-          const deye = new THREE.Mesh(new THREE.SphereGeometry(0.027, 16, 14), eyeMat);
+        [-0.10, 0.10].forEach(ex => {
+          const deye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), eyeMat);
           deye.position.set(ex, 0.18, 0.57);
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.010, 10, 10), whiteMat);
-          shine.position.set(ex - dir * 0.005, 0.19, 0.594);
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), blushMat);
-          cheek.scale.set(1.2, 0.7, 0.45);
-          cheek.position.set(dir * 0.135, 0.14, 0.56);
-          tmpBody.add(deye, shine, cheek);
+          tmpBody.add(deye);
         });
 
       } else if (fl === 'donut') {
-        const breadMat = this._makeSoftMaterial('#f4a261', { roughness: 0.30 });
-        const icingMat = this._makeSoftMaterial('#ff70a6', { roughness: 0.22 });
+        const breadMat = this._makeSoftMaterial('#f4a261');
+        const icingMat = this._makeSoftMaterial('#ff70a6');
 
-        const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), breadMat);
+        const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), breadMat);
         baseRing.rotation.x = Math.PI / 2;
         baseRing.position.y = -0.07;
         tmpBody.add(baseRing);
 
-        // 실제 도넛처럼 아이싱이 몽글몽글 흘러내리는 드리즐 스캘럽 조형
-        const icingGeo = new THREE.TorusGeometry(0.41, 0.149, 28, 64);
-        const iPos = icingGeo.attributes.position;
-        for (let i = 0; i < iPos.count; i++) {
-          const ix = iPos.getX(i);
-          const iy = iPos.getY(i);
-          let iz = iPos.getZ(i);
-          const az = Math.atan2(iy, ix);
-          const rXY = Math.hypot(ix, iy);
-          if (iz > 0 && Math.abs(rXY - 0.41) > 0.06) {
-            const drip = (Math.sin(az * 7.0) * 0.5 + 0.5) * 0.042;
-            iz += drip;
-          }
-          iPos.setZ(i, iz);
-        }
-        icingGeo.computeVertexNormals();
-        const topIcing = new THREE.Mesh(icingGeo, icingMat);
+        const topIcing = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.148, 16, 32, Math.PI * 2), icingMat);
         topIcing.rotation.x = Math.PI / 2;
-        topIcing.scale.set(1, 1, 0.56);
+        topIcing.scale.set(1, 1, 0.55);
         topIcing.position.y = -0.01;
         tmpBody.add(topIcing);
 
@@ -4102,30 +3085,26 @@ class CuteCharacter {
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * Math.PI * 2;
           const sp = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.018, 0.05, 8, 12),
-            this._makeSoftMaterial(spColors[i % spColors.length], { roughness: 0.24 })
+            new THREE.CapsuleGeometry(0.018, 0.05, 6, 8),
+            this._makeSoftMaterial(spColors[i % spColors.length])
           );
-          sp.position.set(Math.cos(a) * 0.41, 0.082, Math.sin(a) * 0.41);
+          sp.position.set(Math.cos(a) * 0.41, 0.08, Math.sin(a) * 0.41);
           sp.rotation.set(Math.PI / 2, 0, a + 0.6);
           tmpBody.add(sp);
         }
 
       } else if (fl === 'starring') {
         // 반투명 하늘빛 튜브 안에 노란 별들이 콕콕 박힌 감성 별빛 튜브!
-        const clearTubeMat = new THREE.MeshStandardMaterial({
-          color: '#b8f7ff',
-          emissive: '#38bdf8',
-          emissiveIntensity: 0.22,
-          roughness: 0.12,
-          metalness: 0.05,
+        const clearTubeMat = new THREE.MeshPhongMaterial({
+          color: '#a8f5ff',
+          emissive: '#184e59',
+          specular: 0xffffff,
+          shininess: 95,
           transparent: true,
-          opacity: 0.62
+          opacity: 0.56
         });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(clearTubeMat, null, { opalStrength: 0.36, shadowFloor: 0.70 });
-        }
-        const starMat = this._makeSoftMaterial('#ffd166', { roughness: 0.24 });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), clearTubeMat);
+        const starMat = this._makeSoftMaterial('#ffd166');
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), clearTubeMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.05;
         tmpBody.add(ring);
@@ -4138,24 +3117,24 @@ class CuteCharacter {
         }
 
       } else if (fl === 'fins') {
-        const tankMat = this._makeSoftMaterial('#ffd166', { roughness: 0.30 });
-        const valveMat = this._makeSoftMaterial('#adb5bd', { roughness: 0.34 });
-        const finMat = this._makeSoftMaterial('#4ecdc4', { roughness: 0.28 });
+        const tankMat = this._makeSoftMaterial('#ffd166');
+        const valveMat = this._makeSoftMaterial('#adb5bd');
+        const finMat = this._makeSoftMaterial('#4ecdc4');
 
-        const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.25, 18, 24), tankMat);
+        const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.25, 14, 18), tankMat);
         tank.position.set(0, 0.06, -0.35);
         tmpBody.add(tank);
 
-        const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.08, 16), valveMat);
+        const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.08, 12), valveMat);
         valve.position.set(0, 0.27, -0.35);
         tmpBody.add(valve);
 
-        const blade = new THREE.Mesh(new THREE.SphereGeometry(0.125, 22, 16), finMat);
+        const blade = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 10), finMat);
         blade.scale.set(0.92, 0.22, 1.65);
         blade.position.set(0, -0.01, 0.13);
         tmpFin.add(blade);
         [-1, 1].forEach(side => {
-          const rib = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.24, 8, 12), tankMat);
+          const rib = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.24, 6, 8), tankMat);
           rib.rotation.x = Math.PI / 2;
           rib.rotation.z = side * -0.10;
           rib.position.set(side * 0.095, 0.005, 0.12);
@@ -4163,250 +3142,221 @@ class CuteCharacter {
         });
 
       } else if (fl === 'shellbag') {
-        const shellMat = this._makeSoftMaterial('#ff9ebb', { roughness: 0.32 });
+        const shellMat = this._makeSoftMaterial('#ff9ebb');
         const strapMat = this._makeSoftMaterial('#fff1e6');
 
-        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.21, 28, 22), shellMat);
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), shellMat);
         shell.scale.set(1.1, 1.0, 0.55);
         shell.position.set(0, 0.05, -0.34);
         tmpBody.add(shell);
 
-        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.024, 14, 36), strapMat);
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.024, 10, 28), strapMat);
         strap.rotation.y = Math.PI / 4;
         strap.rotation.x = 0.6;
         tmpBody.add(strap);
 
       } else if (fl === 'frogring') {
-        // 개구리 연잎튜브: 초록 개구리 튜브 정면에 왕눈이 개구리 얼굴과 안구 광점, 분홍 볼, 뒤쪽 연꽃 장식!
-        const frogGreen = this._makeSoftMaterial('#5ec972', { roughness: 0.24 });
-        const bellyMat = this._makeSoftMaterial('#e9fce9', { roughness: 0.24 });
-        const whiteMat = this._makeSoftMaterial('#ffffff', { roughness: 0.20 });
-        const pupilMat = this._makeSoftMaterial('#222831', { roughness: 0.20 });
-        const blushMat = this._makeSoftMaterial('#ff9ebb', { roughness: 0.28 });
+        // 개구리 연잎튜브: 초록 개구리 튜브 정면에 왕눈이 개구리 얼굴과 분홍 볼, 뒤쪽 연꽃 장식!
+        const frogGreen = this._makeSoftMaterial('#5ec972');
+        const bellyMat = this._makeSoftMaterial('#e9fce9');
+        const whiteMat = this._makeSoftMaterial('#ffffff');
+        const pupilMat = this._makeSoftMaterial('#222831');
+        const blushMat = this._makeSoftMaterial('#ff9ebb');
 
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), frogGreen);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), frogGreen);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.06;
         tmpBody.add(ring);
 
-        const bellyRing = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.11, 24, 64), bellyMat);
+        const bellyRing = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.11, 12, 32), bellyMat);
         bellyRing.rotation.x = Math.PI / 2;
         bellyRing.position.y = -0.10;
         tmpBody.add(bellyRing);
 
-        const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 26, 22), frogGreen);
+        const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 16), frogGreen);
         fHead.scale.set(1.25, 0.9, 1.0);
         fHead.position.set(0, 0.10, 0.44);
         tmpBody.add(fHead);
 
         [-1, 1].forEach(dir => {
-          const bump = new THREE.Mesh(new THREE.SphereGeometry(0.072, 18, 16), frogGreen);
+          const bump = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), frogGreen);
           bump.position.set(dir * 0.11, 0.22, 0.45);
           tmpBody.add(bump);
 
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 14), whiteMat);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 12), whiteMat);
           eye.position.set(dir * 0.11, 0.225, 0.48);
           tmpBody.add(eye);
 
-          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 12), pupilMat);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 10), pupilMat);
           pupil.position.set(dir * 0.11, 0.225, 0.525);
           tmpBody.add(pupil);
 
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 10), whiteMat);
-          shine.position.set(dir * 0.104, 0.236, 0.551);
-          tmpBody.add(shine);
-
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), blushMat);
+          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), blushMat);
           cheek.scale.set(1.2, 0.7, 0.5);
           cheek.position.set(dir * 0.15, 0.11, 0.56);
           tmpBody.add(cheek);
         });
 
         // 뒤쪽 연꽃 포인트
-        const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 16), blushMat);
+        const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), blushMat);
         lotus.scale.set(1.2, 0.65, 1.2);
         lotus.position.set(0, 0.08, -0.42);
         tmpBody.add(lotus);
 
       } else if (fl === 'flamingo') {
-        // 핑크 홍학튜브: 우아하게 솟은 목과 귀여운 홍학 얼굴, 안구 광점·볼터치, 양옆 날개 깃털!
-        const pinkMat = this._makeSoftMaterial('#ff8fab', { roughness: 0.24 });
-        const wingMat = this._makeSoftMaterial('#ffb3c6', { roughness: 0.26 });
-        const beakMat = this._makeSoftMaterial('#fff8fb', { roughness: 0.24 });
-        const tipMat = this._makeSoftMaterial('#222831', { roughness: 0.20 });
+        // 핑크 홍학튜브: 우아하게 솟은 목과 귀여운 홍학 얼굴, 양옆 날개 깃털!
+        const pinkMat = this._makeSoftMaterial('#ff8fab');
+        const wingMat = this._makeSoftMaterial('#ffb3c6');
+        const beakMat = this._makeSoftMaterial('#fff8fb');
+        const tipMat = this._makeSoftMaterial('#222831');
 
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), pinkMat);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), pinkMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.06;
         tmpBody.add(ring);
 
-        const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.24, 16, 20), pinkMat);
+        const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.24, 10, 14), pinkMat);
         neck.position.set(0, 0.16, 0.44);
         neck.rotation.x = -0.18;
         tmpBody.add(neck);
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 22, 20), pinkMat);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 14), pinkMat);
         head.position.set(0, 0.31, 0.47);
         tmpBody.add(head);
 
-        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.12, 18), beakMat);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.12, 12), beakMat);
         beak.position.set(0, 0.28, 0.56);
         beak.rotation.x = Math.PI * 0.58;
         tmpBody.add(beak);
 
-        const beakTip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.055, 16), tipMat);
+        const beakTip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.055, 10), tipMat);
         beakTip.position.set(0, 0.26, 0.60);
         beakTip.rotation.x = Math.PI * 0.65;
         tmpBody.add(beakTip);
 
         [-1, 1].forEach(dir => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.021, 14, 12), tipMat);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 8), tipMat);
           eye.position.set(dir * 0.068, 0.32, 0.52);
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), beakMat);
-          shine.position.set(dir * 0.064, 0.328, 0.538);
-          tmpBody.add(eye, shine);
+          tmpBody.add(eye);
 
-          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), wingMat);
+          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), wingMat);
           wing.scale.set(0.45, 0.72, 1.45);
           wing.position.set(dir * 0.48, 0.01, -0.04);
           tmpBody.add(wing);
         });
 
       } else if (fl === 'axolotl') {
-        // 우파루파 튜브: 파스텔 핑크 튜브에 양옆 3쌍의 분홍 아가미 뿔과 초롱초롱 광점 눈, 볼터치!
-        const bodyMat = this._makeSoftMaterial('#ffc8dd', { roughness: 0.24 });
-        const gillMat = this._makeSoftMaterial('#ff5d8f', { roughness: 0.28 });
-        const eyeMat = this._makeSoftMaterial('#2b2d42', { roughness: 0.20 });
-        const whiteMat = this._makeSoftMaterial('#ffffff', { roughness: 0.20 });
+        // 우파루파 튜브: 파스텔 핑크 튜브에 양옆 3쌍의 분홍 아가미 뿔이 달린 귀여운 우파루파!
+        const bodyMat = this._makeSoftMaterial('#ffc8dd');
+        const gillMat = this._makeSoftMaterial('#ff5d8f');
+        const eyeMat = this._makeSoftMaterial('#2b2d42');
 
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 32, 64), bodyMat);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.145, 18, 32), bodyMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = -0.06;
         tmpBody.add(ring);
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 26, 22), bodyMat);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), bodyMat);
         head.scale.set(1.28, 0.88, 1.02);
         head.position.set(0, 0.11, 0.44);
         tmpBody.add(head);
 
         [-1, 1].forEach(dir => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 14), eyeMat);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), eyeMat);
           eye.position.set(dir * 0.10, 0.15, 0.58);
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.010, 10, 10), whiteMat);
-          shine.position.set(dir * 0.095, 0.16, 0.604);
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), gillMat);
-          cheek.scale.set(1.2, 0.7, 0.45);
-          cheek.position.set(dir * 0.145, 0.11, 0.56);
-          tmpBody.add(eye, shine, cheek);
+          tmpBody.add(eye);
 
           [-0.06, 0.02, 0.10].forEach((gy, gi) => {
-            const gill = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.075, 10, 14), gillMat);
+            const gill = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.075, 6, 8), gillMat);
             gill.position.set(dir * 0.23, 0.13 + gy, 0.43 - gi * 0.02);
             gill.rotation.z = -dir * (1.1 - gi * 0.25);
             tmpBody.add(gill);
           });
         });
 
-        const tailFin = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), gillMat);
+        const tailFin = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), gillMat);
         tailFin.scale.set(0.35, 0.85, 1.45);
         tailFin.position.set(0, 0.04, -0.48);
         tmpBody.add(tailFin);
 
       } else if (fl === 'frogfins') {
-        // 개구리 물갈퀴팩: 등에 메는 동그란 왕눈이 개구리 배낭(안구 광점+볼터치) + 양발 초록 물갈퀴 오리발!
-        const frogGreen = this._makeSoftMaterial('#5ec972', { roughness: 0.30 });
-        const bellyMat = this._makeSoftMaterial('#e9fce9', { roughness: 0.30 });
-        const whiteMat = this._makeSoftMaterial('#ffffff', { roughness: 0.22 });
-        const pupilMat = this._makeSoftMaterial('#222831', { roughness: 0.20 });
-        const yellowMat = this._makeSoftMaterial('#ffd166', { roughness: 0.28 });
-        const blushMat = this._makeSoftMaterial('#ff9ebb', { roughness: 0.30 });
+        // 개구리 물갈퀴팩: 등에 메는 동그란 왕눈이 개구리 배낭 + 양발 초록 물갈퀴 오리발!
+        const frogGreen = this._makeSoftMaterial('#5ec972');
+        const bellyMat = this._makeSoftMaterial('#e9fce9');
+        const whiteMat = this._makeSoftMaterial('#ffffff');
+        const pupilMat = this._makeSoftMaterial('#222831');
+        const yellowMat = this._makeSoftMaterial('#ffd166');
 
-        const pack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 28, 22), frogGreen);
+        const pack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16), frogGreen);
         pack.scale.set(1.08, 1.0, 0.58);
         pack.position.set(0, 0.07, -0.33);
         tmpBody.add(pack);
 
-        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.15, 22, 18), bellyMat);
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), bellyMat);
         belly.scale.set(1.05, 0.9, 0.35);
         belly.position.set(0, 0.03, -0.42);
         tmpBody.add(belly);
 
         [-1, 1].forEach(dir => {
-          const eyeBump = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 16), frogGreen);
+          const eyeBump = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), frogGreen);
           eyeBump.position.set(dir * 0.11, 0.26, -0.34);
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 14), whiteMat);
+          tmpBody.add(eyeBump);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.050, 10, 10), whiteMat);
           eye.position.set(dir * 0.11, 0.265, -0.37);
-          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 12), pupilMat);
+          tmpBody.add(eye);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), pupilMat);
           pupil.position.set(dir * 0.11, 0.265, -0.41);
-          const shine = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 8), whiteMat);
-          shine.position.set(dir * 0.105, 0.275, -0.432);
-          const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), blushMat);
-          cheek.scale.set(1.2, 0.7, 0.45);
-          cheek.position.set(dir * 0.16, 0.16, -0.43);
-          tmpBody.add(eyeBump, eye, pupil, shine, cheek);
+          tmpBody.add(pupil);
         });
 
         // 양발 개구리 물갈퀴 오리발
-        const blade = new THREE.Mesh(new THREE.SphereGeometry(0.13, 22, 16), frogGreen);
+        const blade = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), frogGreen);
         blade.scale.set(1.05, 0.22, 1.68);
         blade.position.set(0, -0.01, 0.13);
         tmpFin.add(blade);
         [-1, 0, 1].forEach(side => {
-          const toe = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), yellowMat);
+          const toe = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), yellowMat);
           toe.position.set(side * 0.075, 0.0, 0.31 - Math.abs(side) * 0.02);
           tmpFin.add(toe);
         });
 
       } else if (fl === 'clamfloat') {
         // 진주조개 플로트: 등 뒤에서 영롱하게 빛나는 대형 파스텔 조개와 진주 구슬!
-        const shellMat = this._makeSoftMaterial('#ffb3c6', { roughness: 0.32 });
-        const innerMat = this._makeSoftMaterial('#fff0f5', { roughness: 0.26 });
-        const pearlMat = new THREE.MeshStandardMaterial({
-          color: '#fffdf7',
-          emissive: '#fbcfe8',
-          emissiveIntensity: 0.26,
-          roughness: 0.12,
-          metalness: 0.06
+        const shellMat = this._makeSoftMaterial('#ffb3c6');
+        const innerMat = this._makeSoftMaterial('#fff0f5');
+        const pearlMat = new THREE.MeshPhongMaterial({
+          color: '#fffcf2',
+          emissive: '#ffe5ec',
+          specular: 0xffffff,
+          shininess: 120
         });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(pearlMat, null, { opalStrength: 0.38, shadowFloor: 0.74 });
-        }
 
-        const backShell = new THREE.Mesh(new THREE.SphereGeometry(0.28, 30, 22), shellMat);
+        const backShell = new THREE.Mesh(new THREE.SphereGeometry(0.28, 22, 16), shellMat);
         backShell.scale.set(1.18, 1.08, 0.38);
         backShell.position.set(0, 0.10, -0.34);
         tmpBody.add(backShell);
 
-        const innerShell = new THREE.Mesh(new THREE.SphereGeometry(0.23, 26, 20), innerMat);
+        const innerShell = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 14), innerMat);
         innerShell.scale.set(1.12, 1.02, 0.32);
         innerShell.position.set(0, 0.09, -0.38);
         tmpBody.add(innerShell);
 
-        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 24, 22), pearlMat);
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), pearlMat);
         pearl.position.set(0, 0.06, -0.44);
         tmpBody.add(pearl);
 
       } else if (fl === 'angelwings') {
-        // 아기천사 날개: 등 뒤에서 포근하게 퍼지는 순백색 진주 오팔 3단 날개와 황금 별장식!
-        const featherMat = new THREE.MeshStandardMaterial({
-          color: '#ffffff',
-          emissive: '#f8fafc',
-          emissiveIntensity: 0.16,
-          roughness: 0.18,
-          metalness: 0.02
-        });
-        if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
-          window.Game.applyOpalIridescentShader(featherMat, null, { opalStrength: 0.28, shadowFloor: 0.78 });
-        }
-        const goldMat = this._makeSoftMaterial('#ffd166', { roughness: 0.18 });
+        // 아기천사 날개: 등 뒤에서 포근하게 퍼지는 순백색 3단 날개와 황금 별장식!
+        const featherMat = this._makeSoftMaterial('#ffffff', { roughness: 0.22 });
+        const goldMat = this._makeSoftMaterial('#ffd166', { roughness: 0.2 });
 
-        const centerStar = new THREE.Mesh(new THREE.SphereGeometry(0.056, 18, 16), goldMat);
+        const centerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), goldMat);
         centerStar.position.set(0, 0.14, -0.31);
         tmpBody.add(centerStar);
 
         [-1, 1].forEach(dir => {
           [0, 1, 2].forEach(tier => {
-            const feather = new THREE.Mesh(new THREE.CapsuleGeometry(0.068 - tier * 0.01, 0.22 - tier * 0.04, 18, 24), featherMat);
+            const feather = new THREE.Mesh(new THREE.CapsuleGeometry(0.068 - tier * 0.01, 0.22 - tier * 0.04, 10, 12), featherMat);
             feather.scale.set(1.0, 1.0, 0.38);
             feather.position.set(dir * (0.22 + tier * 0.04), 0.19 - tier * 0.09, -0.31);
             feather.rotation.set(0.10, -dir * 0.26, dir * (0.95 + tier * 0.25));
@@ -4422,7 +3372,7 @@ class CuteCharacter {
         ? window.Game.BatchUtils.extractGroupTemplate(tmpFin)
         : tmpFin.children.filter(c => c.isMesh).map(c => ({ geo: c.geometry, mat: c.material }));
       tpl = { bodyEntries, finEntries };
-      _sharedFloatieTemplateCache.set(flKey, tpl);
+      _sharedFloatieTemplateCache.set(fl, tpl);
     }
 
     for (let i = 0; i < tpl.bodyEntries.length; i++) {
