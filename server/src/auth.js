@@ -1909,31 +1909,43 @@ function buildSanctuaryViewFromUserRow(row) {
   };
 }
 
-async function findUserRowByOwner(env, ownerId, ownerName) {
+async function findUserRowByOwner(env, ownerId, ownerName, excludeOwnerId = '') {
   await ensureSchema(env);
   const cleanId = String(ownerId || '').trim();
   const cleanName = String(ownerName || '').trim().slice(0, 16);
+  const cleanExclude = String(excludeOwnerId || '').trim();
+  const rawExcludeUid = cleanExclude.startsWith('uid_') ? cleanExclude.slice(4) : cleanExclude;
+  const isExcludedRow = r => Boolean(r && rawExcludeUid && String(r.id) === String(rawExcludeUid));
+
   if (cleanId) {
     const rawUid = cleanId.startsWith('uid_') ? cleanId.slice(4) : cleanId;
-    if (rawUid) {
+    if (rawUid && rawUid !== rawExcludeUid) {
       const byId = await env.DB.prepare(
         'SELECT id, nickname, profile_json, updated_at FROM users WHERE id = ?1 LIMIT 1'
       ).bind(rawUid).first();
-      if (byId) return byId;
+      if (byId && !isExcludedRow(byId)) return byId;
     }
   }
   if (cleanName) {
-    const byNick = await env.DB.prepare(
-      'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 LIMIT 1'
-    ).bind(cleanName).first();
-    if (byNick) return byNick;
+    const byNick = rawExcludeUid
+      ? await env.DB.prepare(
+          'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 AND id != ?2 ORDER BY updated_at DESC LIMIT 1'
+        ).bind(cleanName, rawExcludeUid).first()
+      : await env.DB.prepare(
+          'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 ORDER BY updated_at DESC LIMIT 1'
+        ).bind(cleanName).first();
+    if (byNick && !isExcludedRow(byNick)) return byNick;
 
     const baseName = cleanName.replace(/\d+$/, '').trim();
     if (baseName && baseName !== cleanName) {
-      const byBaseNick = await env.DB.prepare(
-        'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 LIMIT 1'
-      ).bind(baseName).first();
-      if (byBaseNick) return byBaseNick;
+      const byBaseNick = rawExcludeUid
+        ? await env.DB.prepare(
+            'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 AND id != ?2 ORDER BY updated_at DESC LIMIT 1'
+          ).bind(baseName, rawExcludeUid).first()
+        : await env.DB.prepare(
+            'SELECT id, nickname, profile_json, updated_at FROM users WHERE nickname = ?1 ORDER BY updated_at DESC LIMIT 1'
+          ).bind(baseName).first();
+      if (byBaseNick && !isExcludedRow(byBaseNick)) return byBaseNick;
     }
 
     const recent = await env.DB.prepare(
@@ -1941,7 +1953,7 @@ async function findUserRowByOwner(env, ownerId, ownerName) {
     ).all();
     const rows = (recent && Array.isArray(recent.results)) ? recent.results : [];
     for (const r of rows) {
-      if (!r || !r.profile_json) continue;
+      if (!r || !r.profile_json || isExcludedRow(r)) continue;
       try {
         const p = JSON.parse(r.profile_json);
         const pName = (p && p.config && typeof p.config.name === 'string') ? p.config.name.trim() : '';
@@ -1950,7 +1962,7 @@ async function findUserRowByOwner(env, ownerId, ownerName) {
     }
     if (baseName && baseName !== cleanName) {
       for (const r of rows) {
-        if (!r || !r.profile_json) continue;
+        if (!r || !r.profile_json || isExcludedRow(r)) continue;
         try {
           const p = JSON.parse(r.profile_json);
           const pName = (p && p.config && typeof p.config.name === 'string') ? p.config.name.trim() : '';
@@ -1970,9 +1982,10 @@ async function handleGetSanctuaries(request, env, cors) {
   const url = new URL(request.url);
   const ownerName = (url.searchParams.get('ownerName') || '').trim().slice(0, 16);
   const ownerId = (url.searchParams.get('ownerId') || '').trim().slice(0, 48);
+  const excludeOwnerId = (url.searchParams.get('excludeOwnerId') || '').trim().slice(0, 48);
 
   if (ownerName || ownerId) {
-    const row = await findUserRowByOwner(env, ownerId, ownerName);
+    const row = await findUserRowByOwner(env, ownerId, ownerName, excludeOwnerId);
     const view = buildSanctuaryViewFromUserRow(row);
     if (!view) {
       return Response.json({ ok: false, error: 'not_found' }, { status: 404, headers: { ...cors, 'Cache-Control': 'no-store' } });

@@ -165,7 +165,9 @@ function sanitizeCfg(raw) {
   }
   if (raw.customFish && typeof raw.customFish === 'object') {
     const cf = sanitizeCustomFishCfg(raw.customFish);
-    if (cf) out.customFish = cf;
+    out.customFish = cf || null;
+  } else {
+    out.customFish = null;
   }
   return out;
 }
@@ -181,6 +183,24 @@ function sanitizeSpace(raw, fallbackOwnerName = '') {
     if (ownerPart) return `sanctuary:${ownerPart}`;
   }
   return 'public';
+}
+
+function isSameNetSpace(spaceA, nameA, spaceB, nameB) {
+  const sa = String(spaceA || 'public');
+  const sb = String(spaceB || 'public');
+  if (sa === sb) return true;
+  const isSanctA = sa === 'my_sanctuary' || sa.startsWith('sanctuary:');
+  const isSanctB = sb === 'my_sanctuary' || sb.startsWith('sanctuary:');
+  if (isSanctA && isSanctB) {
+    const ownerA = (sa === 'my_sanctuary' ? String(nameA || '') : sa.slice(10)).trim();
+    const ownerB = (sb === 'my_sanctuary' ? String(nameB || '') : sb.slice(10)).trim();
+    if (!ownerA || !ownerB) return false;
+    if (ownerA === ownerB) return true;
+    const baseA = ownerA.replace(/\d+$/, '').trim();
+    const baseB = ownerB.replace(/\d+$/, '').trim();
+    if (baseA && baseA === baseB) return true;
+  }
+  return false;
 }
 
 function sanitizePose(raw) {
@@ -219,7 +239,7 @@ function publicPeerView(session) {
     cfg: session.cfg,
     space: session.space,
     m: session.member ? 1 : 0,
-    pose: session.space === 'my_sanctuary' ? null : session.pose
+    pose: session.pose
   };
 }
 
@@ -1455,6 +1475,7 @@ export class MulseomRoom extends DurableObject {
             name: session.name,
             ownerId: session.memberUid ? `uid_${session.memberUid}` : '',
             cfg: session.cfg,
+            space: session.space,
             m: session.member ? 1 : 0
           },
           null,
@@ -1465,11 +1486,11 @@ export class MulseomRoom extends DurableObject {
     }
 
     if (msg.t === 'pose') {
-      if (now - session.lastPoseAt < 70) return;
-      session.lastPoseAt = now;
-
       const prevSpace = session.space;
       const nextSpace = sanitizeSpace(msg.s || session.space, session.name);
+      if (prevSpace === nextSpace && now - session.lastPoseAt < 70) return;
+      session.lastPoseAt = now;
+
       session.space = nextSpace;
       session.pose = sanitizePose(msg);
       ws.serializeAttachment(session);
@@ -1493,7 +1514,7 @@ export class MulseomRoom extends DurableObject {
 
       this._broadcast(
         Object.assign({ t: 'peer_pose', id: session.id, s: nextSpace }, session.pose),
-        peer => peer.space === nextSpace,
+        peer => isSameNetSpace(peer.space, peer.name, nextSpace, session.name),
         ws
       );
       return;
@@ -1585,7 +1606,7 @@ export class MulseomRoom extends DurableObject {
           prox: isProx
         },
         peer => {
-          if (peer.space !== session.space) return false;
+          if (!isSameNetSpace(peer.space, peer.name, session.space, session.name)) return false;
           if (!rawText) return true;
           const sp = session.pose || {};
           const pp = peer.pose || {};

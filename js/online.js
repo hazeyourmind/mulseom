@@ -531,9 +531,7 @@
         : ''
     };
     var cleanCustom = sanitizeNetCustomFish(src.customFish);
-    if (cleanCustom) {
-      out.customFish = cleanCustom;
-    }
+    out.customFish = cleanCustom || null;
     return out;
   }
 
