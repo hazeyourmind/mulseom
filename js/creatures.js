@@ -151,8 +151,11 @@ class SeaCreaturesManager {
     this._skinMatCache = new Map();
     this._thumbUrlCache = new Map();
     this._thumbStudio = null;
+    const isMobileGPU = typeof window !== 'undefined' && (window.innerWidth <= 900 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1));
+    this.isMobileGPU = isMobileGPU;
     this._initSharedGeos();
     this._buildParticleMaterials();
+    this._getScaleBumpTex();
     this._spawnAll100Species();
     this._spawnSecretRealmAmbientCreatures();
   }
@@ -3034,10 +3037,38 @@ class SeaCreaturesManager {
     return mat;
   }
 
+  _getScaleBumpTex() {
+    if (!this._scaleBumpTex) {
+      const isMobileGPU = Boolean(this.isMobileGPU);
+      const texDim = isMobileGPU ? 128 : 256;
+      this._scaleBumpTex = window.Game.createBakedTexture(texDim, texDim, (ctx) => {
+        const w = 256, h = 256;
+        if (isMobileGPU) ctx.scale(0.5, 0.5);
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, w, h);
+        for (let gy = 8; gy < h; gy += 16) {
+          const shift = ((gy / 16) | 0) % 2 === 0 ? 8 : 0;
+          for (let gx = shift; gx < w + 16; gx += 16) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(gx, gy, 7.5, -Math.PI * 0.42, Math.PI * 0.42);
+            ctx.stroke();
+          }
+        }
+      }, { repeat: true, isSRGB: false });
+    }
+    return this._scaleBumpTex;
+  }
+
   // 반투명 부채살 지느러미 연조(Fin Rays) 결이 섬세하게 비치는 실제 어류 지느러미 전용 재질!
   _getFinMat(hex, opts = {}) {
     if (!this._finRayTex) {
-      this._finRayTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+      const isMobileGPU = Boolean(this.isMobileGPU);
+      const texDim = isMobileGPU ? 128 : 256;
+      this._finRayTex = window.Game.createBakedTexture(texDim, texDim, (ctx) => {
+        const w = 256, h = 256;
+        if (isMobileGPU) ctx.scale(0.5, 0.5);
         const bg = ctx.createLinearGradient(0, h, w * 0.85, 0);
         bg.addColorStop(0.00, '#ffffff');
         bg.addColorStop(0.54, '#f0f7fc');
@@ -3160,7 +3191,12 @@ class SeaCreaturesManager {
     const sh = spec.shape || 'fusiform';
     const isGlow = pat === 'glow' || (spec.depthZone === 'deep' && spec.category === 'jelly');
 
-    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
+    const isMobileGPU = Boolean(this.isMobileGPU);
+    const texW = isMobileGPU ? 256 : 512;
+    const texH = isMobileGPU ? 128 : 256;
+    const tex = window.Game.createBakedTexture(texW, texH, (ctx) => {
+      const w = 512, h = 256;
+      if (isMobileGPU) ctx.scale(0.5, 0.5);
       if (uvMode === 'penguin') {
         // 연속 각도 UV: x=0(배 정면 중앙 +Z) -> x=w*0.5(옆구리 ±X) -> x=w(등 뒤 중앙 -Z), y=0(정수리) -> y=h(발끝)
         const isEmperor = spec.id === 'emperorpenguin';
@@ -3678,7 +3714,12 @@ class SeaCreaturesManager {
     const THREE = window.THREE;
     const id = spec.id;
 
-    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
+    const isMobileGPU = Boolean(this.isMobileGPU);
+    const texW = isMobileGPU ? 256 : 512;
+    const texH = isMobileGPU ? 128 : 256;
+    const tex = window.Game.createBakedTexture(texW, texH, (ctx) => {
+      const w = 512, h = 256;
+      if (isMobileGPU) ctx.scale(0.5, 0.5);
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       if (id === 'dokdosealion') {
         // 독도 강치: 햇살 머금은 깊은 밤갈색 등마루 -> 황토빛 호박 갈색 옆구리 -> 따뜻한 황갈색 가슴·배
@@ -4038,7 +4079,12 @@ class SeaCreaturesManager {
     const id = spec.id;
     const isGlow = id === 'galaxy_dolphin' || id === 'legend_rainbow_whale' || id === 'starlight_narwhal';
 
-    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
+    const isMobileGPU = Boolean(this.isMobileGPU);
+    const texW = isMobileGPU ? 256 : 512;
+    const texH = isMobileGPU ? 128 : 256;
+    const tex = window.Game.createBakedTexture(texW, texH, (ctx) => {
+      const w = 512, h = 256;
+      if (isMobileGPU) ctx.scale(0.5, 0.5);
       const drawVentralPleats = (xStartFrac, xEndFrac, yTopFrac, count, strokeCol, lineW = 1.35) => {
         ctx.save();
         ctx.strokeStyle = strokeCol;
@@ -4541,7 +4587,11 @@ class SeaCreaturesManager {
     const isEagle = id === 'spottedeagle';
     const isManta = id === 'manta' || isAurora;
 
-    const tex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+    const isMobileGPU = Boolean(this.isMobileGPU);
+    const texDim = isMobileGPU ? 256 : 512;
+    const tex = window.Game.createBakedTexture(texDim, texDim, (ctx) => {
+      const w = 512, h = 512;
+      if (isMobileGPU) ctx.scale(0.5, 0.5);
       // 참고: flipY=true 이므로 캔버스 상단 절반(y=0..256)이 등면(v=1.0..0.5, y=0이 입/코 앞쪽),
       // 캔버스 하단 절반(y=256..512)이 배면(v=0.5..0.0, y=256이 입/코 앞쪽)!
       const halfH = h * 0.5;
@@ -4735,7 +4785,12 @@ class SeaCreaturesManager {
     const THREE = window.THREE;
     const id = spec.id;
 
-    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
+    const isMobileGPU = Boolean(this.isMobileGPU);
+    const texW = isMobileGPU ? 256 : 512;
+    const texH = isMobileGPU ? 128 : 256;
+    const tex = window.Game.createBakedTexture(texW, texH, (ctx) => {
+      const w = 512, h = 256;
+      if (isMobileGPU) ctx.scale(0.5, 0.5);
       if (id === 'hairtail') {
         // 은갈치(Trichiurus lepturus): 실제 구아닌(Guanine) 은분 코팅 거울 광택! (등마루 청은빛 -> 옆구리 순은 거울광 -> 순백 칼날 배)
         const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -5151,8 +5206,9 @@ class SeaCreaturesManager {
     const key = `octoskin_v63|${spec.id}|${spec.primary}|${spec.secondary}`;
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
 
-    const W = 512;
-    const H = 256;
+    const isMobileGPU = Boolean(this.isMobileGPU);
+    const W = isMobileGPU ? 256 : 512;
+    const H = isMobileGPU ? 128 : 256;
     const data = new Uint8Array(W * H * 4);
     const pCol = this._hexToRgb01(spec.primary || '#e05757');
     const sCol = this._hexToRgb01(spec.secondary || '#ffd6d6');
@@ -9792,11 +9848,16 @@ class SeaCreaturesManager {
       ? this.creatures
       : (this.realmCreatures[this.activeSpace] || []);
 
+    let newlyRevealed = 0;
+    const maxRevealPerFrame = 5;
+
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
       if (!c || !c.root) continue;
+      const wasVisible = (typeof c._wasCulledVisible === 'boolean') ? c._wasCulledVisible : Boolean(c.root.visible);
       if (!c._simActive) {
         c.root.visible = false;
+        c._wasCulledVisible = false;
         continue;
       }
 
@@ -9812,6 +9873,7 @@ class SeaCreaturesManager {
         if (!isSpecial) {
           if (pos.y < -6.8) {
             c.root.visible = false;
+            c._wasCulledVisible = false;
             continue;
           }
           if (pos.y < -2.2) {
@@ -9819,6 +9881,7 @@ class SeaCreaturesManager {
             const dzC = pos.z - camZ;
             if (dxC * dxC + dzC * dzC > 58 * 58) {
               c.root.visible = false;
+              c._wasCulledVisible = false;
               continue;
             }
           }
@@ -9827,7 +9890,16 @@ class SeaCreaturesManager {
 
       sphere.center.copy(pos);
       sphere.radius = Math.max(2.6, sc * 3.2);
-      c.root.visible = frustum.intersectsSphere(sphere);
+      let nextVis = frustum.intersectsSphere(sphere);
+      if (nextVis && !wasVisible && this.buddyCreature !== c && swimPartner !== c) {
+        if (newlyRevealed >= maxRevealPerFrame) {
+          nextVis = false;
+        } else {
+          newlyRevealed++;
+        }
+      }
+      c.root.visible = nextVis;
+      c._wasCulledVisible = nextVis;
     }
   }
 
@@ -9849,8 +9921,11 @@ class SeaCreaturesManager {
 
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
-      if (c && c.root && typeof c._simActive === 'boolean') {
-        c.root.visible = c._simActive;
+      if (c && c.root) {
+        c._wasCulledVisible = Boolean(c.root.visible);
+        if (typeof c._simActive === 'boolean') {
+          c.root.visible = c._simActive;
+        }
       }
     }
 

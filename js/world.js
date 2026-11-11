@@ -8226,7 +8226,6 @@ class IslandOceanWorld {
       const desiredMap = (mapTable && mapTable[moodKey]) || (mapTable && mapTable.day);
       if (desiredMap && this.envDomeMat.map !== desiredMap) {
         this.envDomeMat.map = desiredMap;
-        this.envDomeMat.needsUpdate = true;
       }
     }
 
@@ -8764,7 +8763,12 @@ class IslandOceanWorld {
       }
       const swellT = this.time * 0.62;
       const gustGlobal = 0.78 + 0.28 * Math.sin(this.time * 0.29) + 0.16 * Math.sin(this.time * 0.71 + 1.3);
-      const visDistSq = hasSubmergedFocus ? (148 * 148) : (64 * 64);
+      const targetVisDist = hasSubmergedFocus ? 148 : 64;
+      this._smoothFloraVisDist = (this._smoothFloraVisDist === undefined)
+        ? targetVisDist
+        : (this._smoothFloraVisDist + (targetVisDist - this._smoothFloraVisDist) * Math.min(1, dt * 3.5));
+      const visDistSq = this._smoothFloraVisDist * this._smoothFloraVisDist;
+      let floraRevealedCount = 0;
       for (let i = 0; i < this.seaweeds.length; i++) {
         const sw = this.seaweeds[i];
         if ((sw.spaceId || 'public') !== this.activeSpace) continue;
@@ -8777,6 +8781,13 @@ class IslandOceanWorld {
             this._floraSphere.center.set(sw.x, (sw.root.position ? sw.root.position.y : -4.0) + 1.1, sw.z);
             this._floraSphere.radius = 3.6;
             shouldVis = this._floraFrustum.intersectsSphere(this._floraSphere);
+          }
+          if (shouldVis && !sw.root.visible) {
+            if (floraRevealedCount < 8) {
+              floraRevealedCount++;
+            } else {
+              shouldVis = false;
+            }
           }
           if (sw.root.visible !== shouldVis) sw.root.visible = shouldVis;
           if (!shouldVis) continue;
@@ -8808,6 +8819,13 @@ class IslandOceanWorld {
             this._floraSphere.center.set(kp.x, (kp.root.position ? kp.root.position.y : -5.0) + 1.8, kp.z);
             this._floraSphere.radius = 4.4;
             shouldVis = this._floraFrustum.intersectsSphere(this._floraSphere);
+          }
+          if (shouldVis && !kp.root.visible) {
+            if (floraRevealedCount < 8) {
+              floraRevealedCount++;
+            } else {
+              shouldVis = false;
+            }
           }
           if (kp.root.visible !== shouldVis) kp.root.visible = shouldVis;
           if (!shouldVis) continue;

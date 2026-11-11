@@ -987,6 +987,7 @@ class OceanMetaverseApp {
       this.controls.update(0.016);
     }
     this._updateLabels(0.016);
+    this._prewarmUnderwaterGPU();
     this.renderer.render(this.scene, this.camera);
     this.isSceneReady = true;
     this._completeLoadingScreen();
@@ -1006,6 +1007,82 @@ class OceanMetaverseApp {
     this.lastTime = performance.now();
     this._animate = this._animate.bind(this);
     requestAnimationFrame(this._animate);
+  }
+
+  _prewarmUnderwaterGPU() {
+    if (!this.renderer) return;
+    if (typeof this.renderer.initTexture === 'function') {
+      const uploaded = new Set();
+      const uploadTex = (tex) => {
+        if (!tex || uploaded.has(tex)) return;
+        uploaded.add(tex);
+        try {
+          this.renderer.initTexture(tex);
+        } catch (e) {}
+      };
+      if (this.world) {
+        if (this.world.underDomeMapByMood) {
+          Object.values(this.world.underDomeMapByMood).forEach(uploadTex);
+        }
+        if (this.world.skyDomeMapByMood) {
+          Object.values(this.world.skyDomeMapByMood).forEach(uploadTex);
+        }
+        if (this.world.sunWindowMesh && this.world.sunWindowMesh.material && this.world.sunWindowMesh.material.map) {
+          uploadTex(this.world.sunWindowMesh.material.map);
+        }
+        if (this.world.marineSnow && this.world.marineSnow.material && this.world.marineSnow.material.map) {
+          uploadTex(this.world.marineSnow.material.map);
+        }
+        if (this.world.ambientBubbles && this.world.ambientBubbles.material && this.world.ambientBubbles.material.map) {
+          uploadTex(this.world.ambientBubbles.material.map);
+        }
+      }
+      if (this.creaturesMgr) {
+        if (typeof this.creaturesMgr._getScaleBumpTex === 'function') {
+          this.creaturesMgr._getScaleBumpTex();
+        }
+        uploadTex(this.creaturesMgr._scaleBumpTex);
+        uploadTex(this.creaturesMgr._finRayTex);
+        uploadTex(this.creaturesMgr.heartTex);
+        uploadTex(this.creaturesMgr.popTex);
+        if (this.creaturesMgr._skinMatCache instanceof Map) {
+          this.creaturesMgr._skinMatCache.forEach((mat) => {
+            if (mat && mat.map) uploadTex(mat.map);
+            if (mat && mat.bumpMap) uploadTex(mat.bumpMap);
+          });
+        }
+        if (this.creaturesMgr._matCache instanceof Map) {
+          this.creaturesMgr._matCache.forEach((mat) => {
+            if (mat && mat.map) uploadTex(mat.map);
+            if (mat && mat.bumpMap) uploadTex(mat.bumpMap);
+          });
+        }
+        if (Array.isArray(this.creaturesMgr.creatures)) {
+          for (let i = 0; i < this.creaturesMgr.creatures.length; i++) {
+            const c = this.creaturesMgr.creatures[i];
+            if (!c || !c.root || typeof c.root.traverse !== 'function') continue;
+            c.root.traverse((node) => {
+              const m = node && node.material;
+              if (!m) return;
+              if (Array.isArray(m)) {
+                for (let k = 0; k < m.length; k++) {
+                  if (m[k] && m[k].map) uploadTex(m[k].map);
+                  if (m[k] && m[k].bumpMap) uploadTex(m[k].bumpMap);
+                }
+              } else {
+                if (m.map) uploadTex(m.map);
+                if (m.bumpMap) uploadTex(m.bumpMap);
+              }
+            });
+          }
+        }
+      }
+    }
+    if (typeof this.renderer.compile === 'function') {
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch (e) {}
+    }
   }
 
   _completeLoadingScreen() {
@@ -15754,7 +15831,7 @@ class OceanMetaverseApp {
       pos: this.playerPos,
       rotY: this.playerRotY,
       waterState: this.waterState,
-      isUnderwater: this.waterState !== 'land',
+      isUnderwater: Boolean(viewUnderwater || this.waterState === 'underwater'),
       speed: Math.hypot(this.playerVelX, this.playerVelZ),
       camera: this.camera,
       swimTogetherCreature: (this.activeSpace === 'public' && this.swimTogetherSession)
