@@ -84,8 +84,7 @@
         showNpcs: true,
         cloudAuth: true,
         cloudSave: true,
-        socialLogin: true,
-        naverPendingReview: false // 네이버 검수 및 관리자·테스터 실제 로그인을 위해 운영계에서도 네이버 로그인 버튼 활성화
+        socialLogin: true
       },
       showEnvBadge: false
     }

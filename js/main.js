@@ -5724,12 +5724,6 @@ class OceanMetaverseApp {
     const isProdEnv = Boolean(window.Game && window.Game.ENV === 'production');
     const anyProvReady = Boolean(provReady.kakao || provReady.google || provReady.naver);
     const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
-    let hasNaverTestParam = false;
-    try {
-      hasNaverTestParam = new URLSearchParams(window.location.search || '').get('naver_test') === '1';
-    } catch (e) {
-      hasNaverTestParam = false;
-    }
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
       const provider = btn.getAttribute('data-provider') || '';
       const labelSpan = btn.querySelector('span');
@@ -5739,13 +5733,7 @@ class OceanMetaverseApp {
       if (baseLabel && !btn.getAttribute('data-base-label')) {
         btn.setAttribute('data-base-label', baseLabel);
       }
-      const isNaverLockedOnProd = Boolean(
-        provider === 'naver' &&
-        isProdEnv &&
-        mulseomFeatureOn('naverPendingReview') &&
-        !hasNaverTestParam
-      );
-      const isDisabled = !socialEnabled || provReady[provider] === false || isNaverLockedOnProd;
+      const isDisabled = !socialEnabled || provReady[provider] === false;
       btn.disabled = isDisabled;
       btn.classList.toggle('is-disabled', isDisabled);
       if (isDisabled) {
