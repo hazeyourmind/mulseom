@@ -8954,6 +8954,14 @@ class OceanMetaverseApp {
         return;
       }
 
+      if (this.activeSpace === 'public' && this.world && this.world.underwaterBubbleSpring && this.world.underwaterBubbleSpring.hitMesh) {
+        const stHits = this.raycaster.intersectObject(this.world.underwaterBubbleSpring.hitMesh, false);
+        if (stHits.length > 0 && stHits[0].distance <= 38) {
+          this.triggerMulseomStatueLike(true);
+          return;
+        }
+      }
+
       // 2) 공개 바다 생물 & 산호 (내 외출 커스텀 물고기 및 다른 다이버의 커스텀 물고기 포함!): 해저 노천온천 착석 중이거나 타올 휴식 중에는 일어난 뒤 물고기를 클릭할 수 있도록 버튼 중복 팝업 방지!
       let rawCreature = null;
       const canClickCreatureNow = !this.isPlayerResting && !this.isLyingOnTowel;
@@ -17911,6 +17919,14 @@ class OceanMetaverseApp {
         this.approachClamCradle(activeEggIdx < 0);
       });
     }
+    const statueLikePill = document.getElementById('mulseom-statue-like-pill');
+    if (statueLikePill) {
+      this._initMulseomStatueLikes();
+      statueLikePill.addEventListener('click', e => {
+        e.stopPropagation();
+        this.triggerMulseomStatueLike(true);
+      });
+    }
     if (closeHudBtn) {
       closeHudBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -18412,6 +18428,78 @@ class OceanMetaverseApp {
       this.selectedMyFishIndex = fIdx;
     }
     this.openMyFishModal(false);
+  }
+
+  _initMulseomStatueLikes() {
+    if (typeof this.mulseomStatueLikes === 'number') return;
+    let saved = 0;
+    try {
+      saved = Math.max(0, Math.floor(Number(localStorage.getItem('mulseom_statue_likes_v1')) || 0));
+    } catch (e) {}
+    this.mulseomStatueLikes = saved;
+    const countEl = document.getElementById('mulseom-statue-like-count');
+    if (countEl) countEl.textContent = String(this.mulseomStatueLikes);
+  }
+
+  triggerMulseomStatueLike(fromLocalTap = true, incomingTotal = null) {
+    this._initMulseomStatueLikes();
+    if (typeof incomingTotal === 'number' && Number.isFinite(incomingTotal)) {
+      this.mulseomStatueLikes = Math.max(this.mulseomStatueLikes || 0, Math.floor(incomingTotal));
+    } else {
+      this.mulseomStatueLikes = Math.max(0, Math.floor(Number(this.mulseomStatueLikes) || 0)) + 1;
+    }
+    try {
+      localStorage.setItem('mulseom_statue_likes_v1', String(this.mulseomStatueLikes));
+    } catch (e) {}
+
+    const countEl = document.getElementById('mulseom-statue-like-count');
+    if (countEl) {
+      countEl.textContent = String(this.mulseomStatueLikes);
+    }
+    const pillEl = this._statueLikePillEl || (this._statueLikePillEl = document.getElementById('mulseom-statue-like-pill'));
+    if (pillEl) {
+      pillEl.classList.remove('is-popping');
+      void pillEl.offsetWidth;
+      pillEl.classList.add('is-popping');
+      clearTimeout(this._statuePillPopTimer);
+      this._statuePillPopTimer = setTimeout(() => {
+        if (pillEl) pillEl.classList.remove('is-popping');
+      }, 180);
+    }
+
+    const sp = this.world && this.world.underwaterBubbleSpring;
+    if (sp) {
+      sp.pulseTimer = 0.55;
+      const fxPos = { x: sp.x, y: sp.y + 3.1, z: sp.z };
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnHeartBubbles(fxPos, 8, true);
+        this.creaturesMgr.spawnBubbleRing({ x: sp.x, y: sp.y + 2.4, z: sp.z }, false);
+      }
+      if (fromLocalTap && this.sound) {
+        this.sound.ensureReady();
+        this.sound.playFishTouch(fxPos);
+      }
+    }
+
+    if (fromLocalTap) {
+      if (this.player && !this.isLyingOnTowel && !this.isPlayerResting) {
+        this.player.triggerHappy(1.2);
+      }
+      if (this.online && typeof this.online.sendSanctuaryFishLive === 'function') {
+        this.online.sendSanctuaryFishLive({
+          ownerName: '__mulseom_statue__',
+          ownerId: '__mulseom_statue__',
+          event: 'statue_like',
+          fish: {
+            id: 'statue_puffer',
+            species: 'puffer',
+            name: '물섬동상',
+            stage: 'adult',
+            likes: this.mulseomStatueLikes
+          }
+        });
+      }
+    }
   }
 
   approachClamCradle(preferNewEgg = false) {
@@ -22517,6 +22605,61 @@ class OceanMetaverseApp {
   }
 
   _updateMyCustomFishLabels(proj, viewW, viewH) {
+    const statuePill = this._statueLikePillEl || (this._statueLikePillEl = document.getElementById('mulseom-statue-like-pill'));
+    if (statuePill) {
+      const sp = this.world && this.world.underwaterBubbleSpring;
+      if (sp && sp.statueFish && sp.pulseTimer > 0) {
+        sp.pulseTimer = Math.max(0, sp.pulseTimer - 0.016);
+        const s = 2.1 + Math.sin((sp.pulseTimer / 0.55) * Math.PI) * 0.22;
+        sp.statueFish.scale.setScalar(s);
+        if (sp.statueCrownMat) {
+          sp.statueCrownMat.emissiveIntensity = 0.16 + Math.sin((sp.pulseTimer / 0.55) * Math.PI) * 0.55;
+        }
+      } else if (sp && sp.statueFish && sp.statueFish.scale.x !== 2.1) {
+        sp.statueFish.scale.setScalar(2.1);
+        if (sp.statueCrownMat) sp.statueCrownMat.emissiveIntensity = 0.16;
+      }
+
+      const showStatuePill = Boolean(
+        this.activeSpace === 'public' &&
+        !this.isWardrobeOpen &&
+        !this.isChillMode &&
+        !this.isSanctuaryDecorating &&
+        sp &&
+        sp.group &&
+        sp.group.visible &&
+        this.playerPos
+      );
+      if (!showStatuePill) {
+        if (!this._lastStatuePillHidden) {
+          this._lastStatuePillHidden = true;
+          statuePill.classList.add('hidden');
+        }
+      } else {
+        const distSq = (this.playerPos.x - sp.x) * (this.playerPos.x - sp.x) + (this.playerPos.z - sp.z) * (this.playerPos.z - sp.z);
+        proj.set(sp.x, sp.y + 4.05, sp.z);
+        proj.project(this.camera);
+        if (distSq > 36 * 36 || proj.z > 1 || proj.x < -1.08 || proj.x > 1.08 || proj.y < -1.08 || proj.y > 1.08) {
+          if (!this._lastStatuePillHidden) {
+            this._lastStatuePillHidden = true;
+            statuePill.classList.add('hidden');
+          }
+        } else {
+          const qx = Math.round(((proj.x * 0.5 + 0.5) * viewW) * 2) * 0.5;
+          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
+          if (this._lastStatuePillHidden) {
+            this._lastStatuePillHidden = false;
+            statuePill.classList.remove('hidden');
+          }
+          if (this._lastStatuePillQx !== qx || this._lastStatuePillQy !== qy) {
+            this._lastStatuePillQx = qx;
+            this._lastStatuePillQy = qy;
+            statuePill.style.transform = `translate3d(${qx.toFixed(1)}px, ${qy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          }
+        }
+      }
+    }
+
     const cradlePill = this._cradleFloatingPillEl || (this._cradleFloatingPillEl = document.getElementById('sanctuary-cradle-floating-pill'));
     const inSanct = this.activeSpace === 'my_sanctuary' && !this.isWardrobeOpen && !this.isChillMode && !this.isSanctuaryDecorating;
 
@@ -24065,6 +24208,11 @@ class OceanMetaverseApp {
 
   _handleIncomingSanctuaryFishLive(msg) {
     if (!msg) return;
+    if (msg.event === 'statue_like' || msg.ownerName === '__mulseom_statue__') {
+      const remoteLikes = msg.fish && typeof msg.fish.likes === 'number' ? msg.fish.likes : null;
+      this.triggerMulseomStatueLike(false, remoteLikes);
+      return;
+    }
     const ownerName = String(msg.ownerName || '').trim();
     const ownerId = String(msg.ownerId || '').trim();
     if (!ownerName && !ownerId) return;

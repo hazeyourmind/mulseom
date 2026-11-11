@@ -5056,6 +5056,14 @@ class IslandOceanWorld {
     });
     monumentWrap.add(statueFish);
 
+    const statueHitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.65, 1.85, 3.6, 12),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    statueHitMesh.position.set(0, 1.85, 0);
+    statueHitMesh.userData.isMulseomStatueHit = true;
+    monumentWrap.add(statueHitMesh);
+
     const uwLight = new THREE.PointLight(0x72efdd, 0.42, 12);
     uwLight.position.set(0, 2.2, 0);
     uwGroup.add(uwLight);
@@ -5109,6 +5117,12 @@ class IslandOceanWorld {
       z: hz,
       radius: 3.2,
       group: uwGroup,
+      monumentWrap,
+      statueFish,
+      statueStoneMat,
+      statueCrownMat,
+      hitMesh: statueHitMesh,
+      pulseTimer: 0,
       bubbles: uwBubbles,
       ventOffsets,
       causticCone: null,
