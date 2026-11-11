@@ -382,7 +382,7 @@ const CHARACTER_PRESETS = {
     { id: 'surfcut', label: '시스루 가일컷' },
     { id: 'fluffy', label: '몽글 쉐도우펌' },
     { id: 'wolfcut', label: '레이어드 허쉬컷' },
-    { id: 'mediumlayer', label: '윈드 미디엄컷' },
+    { id: 'mediumlayer', label: '구름 롱웨이브펌' },
     { id: 'bob', label: '태슬 보브컷' },
     { id: 'dango', label: '내추럴 하프번' },
     { id: 'ponytail', label: '산뜻 하이포니' },
@@ -1639,8 +1639,8 @@ class CuteCharacter {
     this._syncExpressionTexture();
   }
 
-  // 정수리·앞머리·관자놀이·뒷머리가 덧대는 조각 없이 한 덩어리로 매끈하게 이어지는 원피스 클레이 헤어 캡
-  _createClayHairShellGeometry(style, isFullHat, nU = 128, nV = 44) {
+  // 정수리·앞머리·옆머리·뒷머리가 덧대는 조각 없이 한 덩어리로 이어지면서 정면에서도 스타일별 실루엣이 선명한 원피스 클레이 헤어
+  _createClayHairShellGeometry(style, isFullHat, nU = 144, nV = 48) {
     const THREE = window.THREE;
     const positions = [];
     const indices = [];
@@ -1651,52 +1651,79 @@ class CuteCharacter {
     };
 
     const isBobFamily = (style === 'bob' || style === 'dango' || style === 'apple');
-    const isMediumFamily = (style === 'mediumlayer' || style === 'wolfcut');
-    const isLongFamily = (style === 'mermaid');
-    const isDraped = isBobFamily || isMediumFamily || isLongFamily;
+    const isWolf = (style === 'wolfcut');
+    const isLongPerm = (style === 'mediumlayer'); // 구름 롱웨이브펌 (긴 파마머리)
+    const isMermaid = (style === 'mermaid');      // 물결 롱레이어드
+    const isDraped = isBobFamily || isWolf || isLongPerm || isMermaid;
 
     // 방위각 az (-PI..+PI, 0 = 정면 +Z, ±PI/2 = 양옆 귀 ±X, ±PI = 뒤통수 -Z)
     const evalRimAndFlute = (az) => {
       const a = Math.abs(az);
 
-      // 1) 앞머리 -> 관자놀이 구렛나루 -> 귀 위 -> 뒷머리로 이어지는 360도 연속 곡선
+      // 1) 앞머리 -> 관자놀이 -> 옆머리(정면에서 보이는 양옆 실루엣!) -> 뒷머리로 이어지는 연속 곡선
       const frontBase = 1.33;
-      const templeDrop = smoothstep(0.55, 1.12, a) * 0.18;
-      const sideburnLen = isDraped ? 0.14 : (style === 'twintail' ? 0.13 : 0.09);
-      const sideburnDip = Math.exp(-Math.pow((a - 1.12) / 0.11, 2)) * sideburnLen;
-      // 귀 위 아치는 아주 살짝만 주어 옆통수 맨살이 절대 비치지 않게 함
-      const earArch = isDraped ? 0.0 : Math.exp(-Math.pow((a - 1.44) / 0.11, 2)) * 0.028;
-      // 귀 앞쪽(1.08)부터 뒤통수 전체까지 부드럽고 깊숙이 내려옴
-      const backSweepAmp = isLongFamily ? 0.92 : (isMediumFamily ? 0.84 : (isBobFamily ? 0.78 : 0.72));
-      const backSweep = smoothstep(1.08, 1.95, a) * backSweepAmp;
+      const templeDrop = smoothstep(0.52, 0.96, a) * 0.18;
+      const sideburnLen = isDraped ? 0.12 : (style === 'twintail' ? 0.14 : 0.09);
+      const sideburnDip = Math.exp(-Math.pow((a - 1.05) / 0.11, 2)) * sideburnLen;
+      const earArch = isDraped ? 0.0 : Math.exp(-Math.pow((a - 1.44) / 0.11, 2)) * 0.025;
+
+      // 핵심: isDraped 스타일은 얼굴 양옆(a = 0.86 ~ 1.22)에서 이미 기장이 100% 내려와야 정면에서 긴머리/허쉬컷/단발이 보임!
+      const backSweepAmp = (isLongPerm || isMermaid) ? 0.94 : (isWolf ? 0.86 : (isBobFamily ? 0.78 : 0.72));
+      const sweepStart = isDraped ? 0.84 : 1.08;
+      const sweepEnd = isDraped ? 1.24 : 1.90;
+      const backSweep = smoothstep(sweepStart, sweepEnd, a) * backSweepAmp;
 
       let thetaRim = frontBase + templeDrop + sideburnDip - earArch + backSweep;
       let flute = 0;
 
-      // 2) 스타일별 앞머리 디테일
-      if (a < 0.80) {
-        const frontMask = 1 - smoothstep(0.56, 0.80, a);
+      // 2) 스타일별 개성 있는 앞머리 디자인
+      if (a < 0.82) {
+        const frontMask = 1 - smoothstep(0.56, 0.82, a);
         if (style === 'leafcut') {
-          const centerPart = Math.exp(-Math.pow(az / 0.24, 2)) * 0.22;
+          // 5:5 가르마 리프컷
+          const centerPart = Math.exp(-Math.pow(az / 0.24, 2)) * 0.23;
           const sideSwoop = Math.exp(-Math.pow((a - 0.44) / 0.20, 2)) * 0.06;
           thetaRim += (-centerPart + sideSwoop) * frontMask;
           flute = Math.sin(a * 5.5) * 0.005 * frontMask;
         } else if (style === 'surfcut') {
-          const sidePart = Math.exp(-Math.pow((az + 0.22) / 0.24, 2)) * 0.20;
+          // 한쪽 이마를 시원하게 연 시스루 가일컷
+          const sidePart = Math.exp(-Math.pow((az + 0.22) / 0.24, 2)) * 0.22;
           const sweepDown = Math.exp(-Math.pow((az - 0.26) / 0.26, 2)) * 0.04;
           thetaRim += (-sidePart + sweepDown) * frontMask;
           flute = Math.cos((az - 0.15) * 5.5) * 0.005 * frontMask;
         } else if (style === 'boycut') {
+          // 담백하고 깔끔한 댄디컷 앞머리
           const tilt = az * 0.045;
           const slit1 = Math.exp(-Math.pow((az + 0.20) / 0.075, 2)) * 0.095;
           const slit2 = Math.exp(-Math.pow((az - 0.24) / 0.070, 2)) * 0.075;
           thetaRim += (tilt - slit1 - slit2 - 0.02) * frontMask;
           flute = (0.005 - (slit1 + slit2) * 0.025) * frontMask;
         } else if (style === 'fluffy') {
-          const wave = Math.cos(az * 8.0) * 0.032;
+          // 몽글 쉐도우펌: 포근한 구름 물결 앞머리
+          const wave = Math.cos(az * 8.0) * 0.036;
           thetaRim += (wave - 0.02) * frontMask;
-          flute = (0.007 + Math.cos(az * 8.0) * 0.005) * frontMask;
+          flute = (0.008 + Math.cos(az * 8.0) * 0.006) * frontMask;
+        } else if (isLongPerm) {
+          // 구름 롱웨이브펌(긴 파마머리): 탱글탱글한 컬이 살아있는 러블리 웨이브 앞머리
+          const permWave = Math.cos(az * 6.8) * 0.030;
+          const centerSlit = Math.exp(-Math.pow(az / 0.09, 2)) * 0.085;
+          thetaRim += (permWave - centerSlit - 0.01) * frontMask;
+          flute = (0.008 + Math.cos(az * 6.8) * 0.006) * frontMask;
+        } else if (isWolf) {
+          // 레이어드 허쉬컷: 가볍고 샤기한 시스루 3트임 앞머리
+          const s0 = Math.exp(-Math.pow(az / 0.075, 2)) * 0.125;
+          const sL = Math.exp(-Math.pow((az + 0.28) / 0.075, 2)) * 0.115;
+          const sR = Math.exp(-Math.pow((az - 0.28) / 0.075, 2)) * 0.115;
+          thetaRim += (0.02 - s0 - sL - sR) * frontMask;
+          flute = (0.007 - (s0 + sL + sR) * 0.03) * frontMask;
+        } else if (isMermaid) {
+          // 물결 롱레이어드: 우아한 사이드 여신 가르마 앞머리
+          const goddessPart = Math.exp(-Math.pow((az - 0.16) / 0.14, 2)) * 0.15;
+          const softSwoop = Math.exp(-Math.pow((a - 0.42) / 0.18, 2)) * 0.04;
+          thetaRim += (-goddessPart + softSwoop) * frontMask;
+          flute = 0.005 * frontMask;
         } else {
+          // 태슬 보브컷 / 하프번 / 하이포니 / 새싹컷 / 트윈번: 사랑스러운 풀뱅 앞머리
           const slitL = Math.exp(-Math.pow((az + 0.23) / 0.078, 2)) * 0.115;
           const slitR = Math.exp(-Math.pow((az - 0.22) / 0.074, 2)) * 0.095;
           thetaRim += (-slitL - slitR) * frontMask;
@@ -1712,7 +1739,7 @@ class CuteCharacter {
     const sy = 0.96;
     const baseCy = 0.026;
     const cz = -0.012;
-    const thetaPivot = 1.46; // 적도 부근(옆통수·뒤통수가 수직 커튼으로 자연스럽게 이어지는 시작각)
+    const thetaPivot = 1.42;
     const sinPivot = Math.sin(thetaPivot);
 
     for (let iv = 0; iv <= nV; iv++) {
@@ -1730,7 +1757,6 @@ class CuteCharacter {
           const lockProfile = Math.sin(s * Math.PI) * smoothstep(0.18, 0.55, s);
           rad = rOut + flute * lockProfile;
         } else if (v <= 0.90) {
-          // 끝단이 종이처럼 날카롭지 않고 통통하게 말려 들어가는 클레이 헴라인
           const ur = (v - 0.76) / 0.14;
           rimCurlT = ur;
           const ang = ur * Math.PI;
@@ -1747,9 +1773,12 @@ class CuteCharacter {
         const cosT = Math.cos(theta);
         let rawY = cosT * rad;
 
-        // 옆머리~뒷머리(a > 1.02) 드레이프 마스크: 별도 구를 붙이지 않고 단일 메쉬를 그대로 부드럽게 내려줌
-        const drapeMask = isDraped ? smoothstep(1.02, 1.48, a) : 0;
+        // 정면에서 보이는 얼굴 양옆(a = 0.86 ~ 1.20)부터 뒷머리 전체를 아우르는 드레이프 마스크
+        const drapeMask = isDraped ? smoothstep(0.84, 1.20, a) : 0;
+        // 정면에서 볼 때 얼굴 양옆(a ≈ 1.15 ~ 1.85) 실루엣이 볼에 가려지지 않고 예쁘게 드러나도록 가로 폭 보강
+        const sideFrameBoost = isDraped ? Math.exp(-Math.pow((a - 1.38) / 0.36, 2)) : 0;
         let effSinT = sinT;
+        let sideWidthAdd = 0;
 
         if (drapeMask > 0 && theta > thetaPivot && innerCapT === 0) {
           const denom = Math.max(0.08, thetaRim - thetaPivot);
@@ -1759,26 +1788,32 @@ class CuteCharacter {
           let extraDropY = 0;
 
           if (isBobFamily) {
-            // 단발 보브 / 반묶음 / 사과머리: 볼 옆에서 동그랗게 볼륨을 주고 끝단이 안쪽으로 살짝 말리는 C컬 원피스 단발
-            const cCurlIn = smoothstep(0.55, 1.0, skirtT) * 0.055 + rimCurlT * 0.04;
-            skirtHoriz = sinPivot + 0.032 * Math.sin(skirtT * Math.PI) - cCurlIn;
-            extraDropY = -skirtT * 0.035;
-          } else if (style === 'mediumlayer') {
-            // 중단발 레이어드: 어깨선까지 매끄럽게 떨어지는 벨 라인
-            const cCurlIn = smoothstep(0.65, 1.0, skirtT) * 0.035 + rimCurlT * 0.035;
-            skirtHoriz = sinPivot + 0.045 * Math.sin(skirtT * Math.PI * 0.85) - cCurlIn;
-            extraDropY = -skirtT * 0.075;
-          } else if (style === 'wolfcut') {
-            // 울프컷: 목선을 따라 내려오다 끝단이 살짝 뻗치는 세련된 일체형 라인
-            const flipOut = Math.pow(skirtT, 1.6) * 0.055 - rimCurlT * 0.03;
-            skirtHoriz = sinPivot - 0.015 * Math.sin(skirtT * Math.PI) + flipOut;
-            extraDropY = -skirtT * 0.080;
-          } else if (isLongFamily) {
-            // 긴머리(머메이드): 가로 주름 없이 한 장으로 찰랑이게 내려오는 A라인 롱 헤어
-            const gentleWave = Math.sin(skirtT * Math.PI * 1.6) * 0.014;
-            const hemTaper = smoothstep(0.75, 1.0, skirtT) * 0.035 + rimCurlT * 0.04;
-            skirtHoriz = sinPivot + 0.048 * skirtT + gentleWave - hemTaper;
-            extraDropY = -skirtT * 0.135;
+            // 태슬 보브컷 / 하프번 / 새싹컷: 턱선 아래에서 깔끔하게 똑 떨어지며 끝단이 살짝 퍼지는 태슬 단발핏
+            const tasselFlare = Math.pow(skirtT, 1.35) * 0.055 - rimCurlT * 0.035;
+            skirtHoriz = sinPivot + 0.025 * Math.sin(skirtT * Math.PI) + tasselFlare;
+            extraDropY = -skirtT * 0.045;
+            sideWidthAdd = sideFrameBoost * skirtT * 0.055;
+          } else if (isWolf) {
+            // 레이어드 허쉬컷: 볼 옆 상단 레이어가 톡 튀어나오고 목선이 잘록하게 들어갔다가 어깨선에서 샤기하게 뻗치는 2단 허쉬컷!
+            const upperFeather = Math.exp(-Math.pow((skirtT - 0.36) / 0.17, 2)) * 0.075;
+            const neckPinch = Math.exp(-Math.pow((skirtT - 0.66) / 0.15, 2)) * 0.055;
+            const lowerFlip = Math.pow(Math.max(0, (skirtT - 0.58) / 0.42), 1.4) * 0.095 - rimCurlT * 0.03;
+            skirtHoriz = sinPivot + upperFeather - neckPinch + lowerFlip;
+            extraDropY = -skirtT * 0.115;
+            sideWidthAdd = sideFrameBoost * (upperFeather * 1.15 - neckPinch * 0.8 + lowerFlip * 1.1);
+          } else if (isLongPerm) {
+            // 구름 롱웨이브펌 (긴 파마머리): 볼 옆부터 어깨 아래까지 탱글탱글한 3단 S컬 파마 물결이 정면·후면에서 선명하게 보임!
+            const sCurlWave = Math.sin(skirtT * Math.PI * 3.2) * 0.058;
+            const permVolume = 0.068 * Math.sin(skirtT * Math.PI * 0.75) + 0.045 * skirtT - rimCurlT * 0.04;
+            skirtHoriz = sinPivot + permVolume + sCurlWave;
+            extraDropY = -skirtT * 0.165;
+            sideWidthAdd = sideFrameBoost * (0.075 * Math.sin(skirtT * Math.PI * 0.8) + sCurlWave * 0.85);
+          } else if (isMermaid) {
+            // 물결 롱레이어드: 엉킴 없이 차분하고 우아하게 어깨 아래로 퍼지며 내려오는 여신 롱헤어
+            const sleekFlare = 0.082 * Math.pow(skirtT, 1.15) - smoothstep(0.82, 1.0, skirtT) * 0.035 - rimCurlT * 0.04;
+            skirtHoriz = sinPivot + sleekFlare;
+            extraDropY = -skirtT * 0.170;
+            sideWidthAdd = sideFrameBoost * (0.078 * skirtT);
           }
 
           effSinT = sinT * (1 - drapeMask) + skirtHoriz * drapeMask;
@@ -1787,10 +1822,10 @@ class CuteCharacter {
 
         const tHead = Math.max(-1, Math.min(1, rawY / 0.45));
         const headCheek = Math.exp(-Math.pow((tHead + 0.26) / 0.38, 2)) * 0.068;
-        const backCover = smoothstep(1.15, 2.05, a) * 0.042;
+        const backCover = smoothstep(1.05, 1.95, a) * 0.042;
 
         const crownCompress = isFullHat ? (1 - smoothstep(0.32, 0.88, theta)) * 0.022 : 0;
-        const px = Math.sin(az) * effSinT * rad * (1.035 + headCheek * 0.38 + backCover * 0.65);
+        const px = Math.sin(az) * effSinT * rad * (1.038 + headCheek * 0.38 + backCover * 0.65 + sideWidthAdd);
         const py = rawY * sy + baseCy - crownCompress;
         const pz = Math.cos(az) * effSinT * rad * (1.062 + headCheek * 0.68 + backCover) + cz;
         positions.push(px, py, pz);
@@ -1837,7 +1872,7 @@ class CuteCharacter {
 
   _getCachedHairShellGeometry(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v290_onepiece|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v292_perm|${style}|${isFullHat ? 1 : 0}|${band}`;
     let geo = _sharedHairShellGeoCache.get(key);
     if (!geo) {
       const nU = band === 0 ? 144 : (band === 1 ? 64 : 32);
@@ -1870,7 +1905,7 @@ class CuteCharacter {
 
   _getCachedHairTemplate(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v290_onepiece|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v292_perm|${style}|${isFullHat ? 1 : 0}|${band}`;
     let tpl = _sharedHairMergedCache.get(key);
     if (tpl) return tpl;
 
@@ -1888,26 +1923,26 @@ class CuteCharacter {
     if (style === 'twintail') {
       const tieMat = this._makeSoftMaterial('#ff8fab');
       const pearlMat = this._makeSoftMaterial('#ffffff');
-      const bunY = isFullHat ? 0.02 : 0.30;
+      const bunY = isFullHat ? 0.04 : 0.34;
       [-1, 1].forEach((dir) => {
         const bun = new THREE.Mesh(hp.twinBun, hairSentinel);
-        bun.position.set(dir * 0.46, bunY, -0.08);
+        bun.position.set(dir * 0.47, bunY, -0.02);
         tmpGroup.add(bun);
 
         const b1 = new THREE.Mesh(hp.twinTie, tieMat);
-        b1.position.set(dir * 0.36, bunY - 0.06, 0.05);
+        b1.position.set(dir * 0.38, bunY - 0.05, 0.14);
         const b2 = new THREE.Mesh(hp.twinPearl, pearlMat);
-        b2.position.set(dir * 0.39, bunY + 0.02, 0.06);
+        b2.position.set(dir * 0.41, bunY + 0.03, 0.15);
         tmpGroup.add(b1, b2);
       });
 
     } else if (style === 'fluffy') {
       const puffs = [
-        [-0.41, 0.12, -0.04, 0.175], [0.41, 0.12, -0.04, 0.175],
-        [-0.42, -0.12, -0.09, 0.170], [0.42, -0.12, -0.09, 0.170],
-        [-0.30, 0.30, -0.14, 0.185], [0.30, 0.30, -0.14, 0.185],
-        [0, 0.35, -0.22, 0.195],
-        [-0.24, -0.17, -0.31, 0.180], [0, -0.19, -0.35, 0.185], [0.24, -0.17, -0.31, 0.180]
+        [-0.43, 0.14, -0.02, 0.180], [0.43, 0.14, -0.02, 0.180],
+        [-0.44, -0.10, -0.06, 0.175], [0.44, -0.10, -0.06, 0.175],
+        [-0.31, 0.32, -0.10, 0.190], [0.31, 0.32, -0.10, 0.190],
+        [0, 0.38, -0.16, 0.200],
+        [-0.24, -0.16, -0.30, 0.180], [0, -0.18, -0.34, 0.185], [0.24, -0.16, -0.30, 0.180]
       ];
       puffs.forEach(([px, py, pz, pr]) => {
         if (isFullHat && py > 0.16) return;
@@ -1918,36 +1953,43 @@ class CuteCharacter {
       });
 
     } else if (style === 'ponytail') {
-      const py = isFullHat ? 0.04 : 0.24;
+      // 정면에서도 아이콘처럼 노란 슈슈와 통통한 하이포니테일이 우측 상단 너머로 귀엽게 보이도록 배치!
+      const py = isFullHat ? 0.08 : 0.36;
+      const px = isFullHat ? 0.12 : 0.20;
       const scrunchie = new THREE.Mesh(hp.ponyBand, this._makeSoftMaterial('#ffd166'));
-      scrunchie.position.set(0, py, -0.44);
-      scrunchie.rotation.x = 0.45;
+      scrunchie.position.set(px, py, -0.32);
+      scrunchie.rotation.set(0.52, -0.35, -0.32);
       tmpGroup.add(scrunchie);
 
       const pony = new THREE.Mesh(hp.ponyTail, hairSentinel);
-      pony.position.set(0, py - 0.14, -0.58);
-      pony.rotation.x = 0.65;
+      pony.position.set(px + 0.12, py - 0.06, -0.44);
+      pony.rotation.set(0.48, -0.30, -0.58);
+      pony.scale.set(1.08, 1.15, 1.08);
       tmpGroup.add(pony);
 
     } else if (style === 'dango') {
       if (!isFullHat) {
+        // 정면에서도 동그란 하프번과 하늘색 머리끈이 정수리 위에 선명하게 보이도록 높이 보정
         const bun = new THREE.Mesh(hp.dangoBun, hairSentinel);
-        bun.position.set(0, 0.47, -0.14);
+        bun.position.set(0, 0.55, -0.04);
+        bun.scale.set(1.12, 1.05, 1.08);
         const tie = new THREE.Mesh(hp.dangoTie, this._makeSoftMaterial('#5cb8f0'));
-        tie.position.set(0, 0.37, -0.12);
-        tie.rotation.x = Math.PI * 0.46;
+        tie.position.set(0, 0.45, -0.02);
+        tie.rotation.x = Math.PI * 0.48;
+        tie.scale.set(1.15, 1.15, 1.25);
         tmpGroup.add(bun, tie);
       }
 
     } else if (style === 'apple') {
       if (!isFullHat) {
+        // 헤어 캡(y=0.49) 밖으로 사과 꼭지와 핑크·민트 방울 머리끈이 완전히 올라오도록 높이 보정
         const applePuff = new THREE.Mesh(hp.appleOrb, hairSentinel);
-        applePuff.position.set(0, 0.50, -0.02);
-        applePuff.scale.set(1.0, 1.15, 0.9);
+        applePuff.position.set(0, 0.57, 0.02);
+        applePuff.scale.set(1.08, 1.22, 0.98);
         const beadPink = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#ff6b8b'));
-        beadPink.position.set(-0.028, 0.44, 0.02);
+        beadPink.position.set(-0.034, 0.495, 0.065);
         const beadMint = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99'));
-        beadMint.position.set(0.028, 0.44, 0.02);
+        beadMint.position.set(0.034, 0.495, 0.065);
         tmpGroup.add(applePuff, beadMint, beadPink);
       }
     }
@@ -4770,22 +4812,35 @@ function _thumbBody(id) {
 function _thumbHair(style, hair, skin) {
   const cap = `<path d="M15 45 Q13 14 40 13 Q67 14 65 45 Q61 24 40 23 Q19 24 15 45 Z" fill="${hair}"/>`;
   const softBangs = `<path d="M19 27 Q22 17 40 16 Q58 17 61 27 L58 34 L53 26 L48 34 L42 33 L40 26 L36 34 L29 33 L26 26 L21 34 Z" fill="${hair}"/>`;
-  const partedBangs = `<path d="M17 35 Q20 16 40 15 Q60 16 63 35 Q55 24 41 21 Q27 24 17 35 Z" fill="${hair}"/>`;
+  const partedBangs = `<path d="M17 35 Q20 16 40 15 Q60 16 63 35 Q55 24 40 20 Q25 24 17 35 Z" fill="${hair}"/>`;
+  const hushBangs = `<path d="M18 28 Q22 16 40 15 Q58 16 62 28 L59 35 L52 25 L46 35 L40 24 L34 35 L28 25 L21 35 Z" fill="${hair}"/>`;
+  const permBangs = `<path d="M18 28 Q22 16 40 15 Q58 16 62 28 Q56 35 50 29 Q45 35 40 26 Q35 35 30 29 Q24 35 18 28 Z" fill="${hair}"/>`;
+  const goddessBangs = `<path d="M16 36 Q20 16 40 15 Q60 16 64 36 Q54 27 45 21 Q32 28 16 36 Z" fill="${hair}"/>`;
   const back = {
-    leafcut: `<path d="M15 40 Q13 52 21 56 L22 40 Z M65 40 Q67 52 59 56 L58 40 Z" fill="${hair}"/>`,
-    boycut: `<path d="M16 40 Q15 49 21 52 L22 40 Z M64 40 Q65 49 59 52 L58 40 Z" fill="${hair}"/>`,
-    surfcut: `<path d="M19 26 Q38 12 61 23 Q50 26 34 29 Z" fill="${hair}"/>`,
-    fluffy: `<circle cx="16" cy="38" r="8" fill="${hair}"/><circle cx="64" cy="38" r="8" fill="${hair}"/><circle cx="24" cy="20" r="8.8" fill="${hair}"/><circle cx="56" cy="20" r="8.8" fill="${hair}"/><circle cx="40" cy="14" r="9" fill="${hair}"/>`,
-    wolfcut: `<path d="M14 38 L10 58 L20 55 L18 65 L26 56 L24 38 Z M66 38 L70 58 L60 55 L62 65 L54 56 L56 38 Z" fill="${hair}"/>`,
-    mediumlayer: `<path d="M15 36 Q11 54 22 63 L25 40 Z M65 36 Q69 54 58 63 L55 40 Z" fill="${hair}"/>`,
-    apple: `<ellipse cx="40" cy="10" rx="5.2" ry="6.8" fill="${hair}"/><circle cx="40" cy="16" r="2.8" fill="#80ed99"/>`,
-    bob: `<path d="M14 35 Q12 56 23 60 L24 36 Z M66 35 Q68 56 57 60 L56 36 Z" fill="${hair}"/>`,
-    dango: `<circle cx="40" cy="11" r="9" fill="${hair}"/><rect x="34" y="17" width="12" height="3.8" rx="1.9" fill="#4ea8de"/>`,
-    ponytail: `<path d="M58 24 Q76 30 70 56 Q63 45 58 34 Z" fill="${hair}"/><circle cx="60" cy="25" r="4" fill="#ffd166"/>`,
-    twintail: `<path d="M16 26 Q5 36 11 58 Q19 48 20 33 Z M64 26 Q75 36 69 58 Q61 48 60 33 Z" fill="${hair}"/><circle cx="19" cy="29" r="3.2" fill="#ff8fab"/><circle cx="61" cy="29" r="3.2" fill="#ff8fab"/>`,
-    mermaid: `<path d="M14 35 Q8 60 20 73 L26 40 Z M66 35 Q72 60 60 73 L54 40 Z" fill="${hair}"/>`
+    leafcut: `<path d="M15 39 Q14 48 19 51 L21 39 Z M65 39 Q66 48 61 51 L59 39 Z" fill="${hair}"/>`,
+    boycut: `<path d="M16 40 Q15 48 20 50 L21 40 Z M64 40 Q65 48 60 50 L59 40 Z" fill="${hair}"/>`,
+    surfcut: `<path d="M18 27 Q38 12 62 24 Q49 27 32 30 Z" fill="${hair}"/>`,
+    fluffy: `<circle cx="15" cy="38" r="8" fill="${hair}"/><circle cx="65" cy="38" r="8" fill="${hair}"/><circle cx="24" cy="20" r="8.8" fill="${hair}"/><circle cx="56" cy="20" r="8.8" fill="${hair}"/><circle cx="40" cy="14" r="9" fill="${hair}"/>`,
+    wolfcut: `<path d="M15 36 Q9 47 11 53 L17 51 Q13 61 15 67 L24 58 L24 38 Z M65 36 Q71 47 69 53 L63 51 Q67 61 65 67 L56 58 L56 38 Z" fill="${hair}"/>`,
+    mediumlayer: `<path d="M15 34 Q7 41 13 49 Q6 57 13 65 Q9 71 19 74 L26 60 L24 38 Z M65 34 Q73 41 67 49 Q74 57 67 65 Q71 71 61 74 L54 60 L56 38 Z" fill="${hair}"/>`,
+    bob: `<path d="M15 35 Q11 53 13 59 L24 58 L24 36 Z M65 35 Q69 53 67 59 L56 58 L56 36 Z" fill="${hair}"/>`,
+    dango: `<path d="M15 35 Q11 53 13 59 L24 58 L24 36 Z M65 35 Q69 53 67 59 L56 58 L56 36 Z" fill="${hair}"/><circle cx="40" cy="10" r="9.2" fill="${hair}"/><rect x="33" y="16" width="14" height="4" rx="2" fill="#5cb8f0"/>`,
+    ponytail: `<path d="M55 20 Q74 22 71 50 Q62 42 56 30 Z" fill="${hair}"/><circle cx="57" cy="22" r="4.5" fill="#ffd166"/>`,
+    apple: `<path d="M15 35 Q11 53 13 59 L24 58 L24 36 Z M65 35 Q69 53 67 59 L56 58 L56 36 Z" fill="${hair}"/><ellipse cx="40" cy="9.5" rx="5.6" ry="7.2" fill="${hair}"/><circle cx="38" cy="16" r="2.6" fill="#ff6b8b"/><circle cx="42" cy="16" r="2.6" fill="#80ed99"/>`,
+    twintail: `<circle cx="13" cy="27" r="9.5" fill="${hair}"/><circle cx="67" cy="27" r="9.5" fill="${hair}"/><circle cx="18" cy="31" r="3.2" fill="#ff8fab"/><circle cx="62" cy="31" r="3.2" fill="#ff8fab"/><circle cx="16" cy="28" r="2.2" fill="#fff"/><circle cx="64" cy="28" r="2.2" fill="#fff"/>`,
+    mermaid: `<path d="M15 35 Q10 56 8 73 L23 73 L25 40 Z M65 35 Q70 56 72 73 L57 73 L55 40 Z" fill="${hair}"/>`
   }[style] || '';
-  const frontLayer = style === 'surfcut' ? '' : (style === 'leafcut' ? partedBangs : softBangs);
+  const frontLayer = style === 'surfcut'
+    ? ''
+    : style === 'leafcut'
+    ? partedBangs
+    : style === 'wolfcut'
+    ? hushBangs
+    : style === 'mediumlayer'
+    ? permBangs
+    : style === 'mermaid'
+    ? goddessBangs
+    : softBangs;
   return back + _thumbFace(skin) + cap + frontLayer;
 }
 
