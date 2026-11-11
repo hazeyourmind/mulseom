@@ -1678,6 +1678,46 @@ async function handleCheckNickname(request, env, cors) {
   );
 }
 
+function sanitizePublicGuestbook(rawList, ownerName = '', ownerId = '') {
+  if (!Array.isArray(rawList)) return [];
+  const cleanOwnerName = String(ownerName || '').trim();
+  const cleanOwnerBase = cleanOwnerName.replace(/\d+$/, '').trim();
+  const cleanOwnerId = String(ownerId || '').trim();
+  const rawUid = cleanOwnerId.startsWith('uid_') ? cleanOwnerId.slice(4) : cleanOwnerId;
+  const uidPrefixed = rawUid ? `uid_${rawUid}` : '';
+  return rawList
+    .filter(g => {
+      if (!g || typeof g !== 'object' || !g.message || !validateShellLetter(String(g.message)).ok) return false;
+      const fromNm = String(g.fromName || '').trim();
+      const fromBase = fromNm.replace(/\d+$/, '').trim();
+      const fromId = String(g.fromOwnerId || '').trim();
+      if (rawUid && fromId && (fromId === rawUid || fromId === uidPrefixed)) return false;
+      if (cleanOwnerName && fromNm && (fromNm === cleanOwnerName || (cleanOwnerBase && fromBase === cleanOwnerBase))) return false;
+      return true;
+    })
+    .slice(0, 30)
+    .map(g => {
+      const fromNm = filterName(String(g.fromName || '윤슬다이버').trim(), '윤슬다이버', 16);
+      const legacyId = `gb_legacy_${fromNm}_${Number(g.createdAt) || 0}_${Math.round((Number(g.x) || 0) * 100)}_${Math.round((Number(g.z) || 0) * 100)}`
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 40);
+      return {
+        ...g,
+        id: String(g.id || legacyId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40),
+        fromName: fromNm,
+        fromOwnerId: String(g.fromOwnerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
+        message: validateShellLetter(String(g.message)).text,
+        x: Number.isFinite(Number(g.x)) ? Math.round(Number(g.x) * 100) / 100 : null,
+        z: Number.isFinite(Number(g.z)) ? Math.round(Number(g.z) * 100) / 100 : null,
+        rotY: Number.isFinite(Number(g.rotY)) ? Math.round(Number(g.rotY) * 100) / 100 : 0,
+        likes: Math.max(0, Math.floor(Number(g.likes) || 0)),
+        createdAt: Number(g.createdAt) || Date.now(),
+        isUnread: Boolean(g.isUnread),
+        rewarded: Boolean(g.rewarded)
+      };
+    });
+}
+
 async function handleSaveProfile(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
@@ -1754,13 +1794,7 @@ async function handleSaveProfile(request, env, cors) {
     });
   }
   if (Array.isArray(profile.sanctuaryGuestbook)) {
-    profile.sanctuaryGuestbook = profile.sanctuaryGuestbook
-      .filter(g => g && typeof g === 'object' && g.message && validateShellLetter(String(g.message)).ok)
-      .map(g => ({
-        ...g,
-        fromName: filterName(String(g.fromName || '윤슬다이버'), '윤슬다이버', 16),
-        message: validateShellLetter(String(g.message)).text
-      }));
+    profile.sanctuaryGuestbook = sanitizePublicGuestbook(profile.sanctuaryGuestbook, nickToSave || prevNick, sess.uid);
   }
 
   const res = await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3, nickname = ?4 WHERE id = ?1')
@@ -1901,21 +1935,7 @@ function buildSanctuaryViewFromUserRow(row) {
   }
 
   const rawGb = Array.isArray(profile.sanctuaryGuestbook) ? profile.sanctuaryGuestbook : [];
-  const guestbook = rawGb
-    .filter(g => g && typeof g === 'object' && g.message && validateShellLetter(String(g.message)).ok)
-    .slice(0, 15)
-    .map((g, idx) => ({
-      id: String(g.id || `gb_${idx}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36),
-      fromName: filterName(String(g.fromName || '윤슬다이버').trim(), '윤슬다이버', 16),
-      fromOwnerId: String(g.fromOwnerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
-      message: validateShellLetter(String(g.message)).text,
-      x: Number.isFinite(Number(g.x)) ? Math.round(Number(g.x) * 100) / 100 : null,
-      z: Number.isFinite(Number(g.z)) ? Math.round(Number(g.z) * 100) / 100 : null,
-      rotY: Number.isFinite(Number(g.rotY)) ? Math.round(Number(g.rotY) * 100) / 100 : 0,
-      likes: Math.max(0, Math.floor(Number(g.likes) || 0)),
-      createdAt: Number(g.createdAt) || Date.now(),
-      isUnread: Boolean(g.isUnread)
-    }));
+  const guestbook = sanitizePublicGuestbook(rawGb, ownerName, row.id).slice(0, 15);
 
   const rawCheers = profile.mySanctuaryCheers !== undefined ? profile.mySanctuaryCheers : profile.sanctuaryCheerCount;
   return {
@@ -2029,7 +2049,6 @@ async function handleGetSanctuaries(request, env, cors) {
 
 async function handlePostSanctuaryCheer(request, env, cors) {
   const sess = await readSession(request, env);
-  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
 
   let body;
   try {
@@ -2040,6 +2059,52 @@ async function handlePostSanctuaryCheer(request, env, cors) {
   if (!body || typeof body !== 'object') {
     return Response.json({ ok: false, error: 'bad_body' }, { status: 400, headers: cors });
   }
+
+  if (body.action === 'delete') {
+    await ensureSchema(env);
+    const targetOwnerName = String(body.targetOwnerName || '').trim().slice(0, 16);
+    const targetOwnerId = String(body.targetOwnerId || (sess && sess.uid ? `uid_${sess.uid}` : '')).trim().slice(0, 48);
+    const targetRow = await findUserRowByOwner(env, targetOwnerId, targetOwnerName);
+    if (!targetRow || !targetRow.profile_json) {
+      return Response.json({ ok: false, error: 'target_not_found' }, { status: 404, headers: cors });
+    }
+    let profile;
+    try {
+      profile = JSON.parse(targetRow.profile_json);
+    } catch (e) {
+      return Response.json({ ok: false, error: 'corrupt_profile' }, { status: 500, headers: cors });
+    }
+    if (!profile || typeof profile !== 'object') {
+      return Response.json({ ok: false, error: 'corrupt_profile' }, { status: 500, headers: cors });
+    }
+    const ownerNick = String(targetRow.nickname || (profile.config && profile.config.name) || targetOwnerName || '').trim();
+    const entryId = String(body.entryId || body.id || '').trim();
+    const delFromName = String(body.fromName || '').trim();
+    const delMsg = String(body.message || '').trim();
+    const sanitized = sanitizePublicGuestbook(profile.sanctuaryGuestbook, ownerNick, targetRow.id);
+    profile.sanctuaryGuestbook = sanitized.filter(g => {
+      if (!g) return false;
+      if (entryId && String(g.id || '') === entryId) return false;
+      if (delFromName && delMsg && String(g.fromName || '').trim() === delFromName && String(g.message || '').trim() === delMsg) {
+        return false;
+      }
+      if (!delFromName && delMsg && String(g.message || '').trim() === delMsg) {
+        return false;
+      }
+      return true;
+    });
+    const now = Date.now();
+    profile.updatedAt = now;
+    await env.DB.prepare('UPDATE users SET profile_json = ?2, updated_at = ?3 WHERE id = ?1')
+      .bind(targetRow.id, JSON.stringify(profile), now)
+      .run();
+    return Response.json(
+      { ok: true, deleted: true, cheers: Math.max(0, Math.floor(Number(profile.mySanctuaryCheers) || 0)) },
+      { headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
 
   const senderRow = await getUser(env, sess.uid);
   let fromName = (senderRow && senderRow.nickname) ? String(senderRow.nickname).trim() : '';
@@ -2103,7 +2168,8 @@ async function handlePostSanctuaryCheer(request, env, cors) {
         isUnread: true,
         rewarded: false
       });
-      profile.sanctuaryGuestbook = profile.sanctuaryGuestbook.slice(0, 30);
+      const targetNick = String(targetRow.nickname || (profile.config && profile.config.name) || targetOwnerName || '').trim();
+      profile.sanctuaryGuestbook = sanitizePublicGuestbook(profile.sanctuaryGuestbook, targetNick, targetRow.id);
       modified = true;
     }
   }
