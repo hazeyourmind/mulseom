@@ -409,12 +409,12 @@ const CHARACTER_PRESETS = {
     { id: 'starry', label: '반짝 구슬눈' }
   ],
   skinColors: [
-    { id: 'milk', hex: '#fff4f2', blush: '#ff8da3', label: '뽀얀 우유빛' },
-    { id: 'peach', hex: '#ffdfc4', blush: '#f77e91', label: '화사한 살구빛' },
-    { id: 'rose', hex: '#ffd0d7', blush: '#f07196', label: '복숭아 쿨로즈' },
-    { id: 'warm', hex: '#ebb586', blush: '#df6c72', label: '골든 허니베이지' },
-    { id: 'tan', hex: '#c68352', blush: '#c9565a', label: '노을 구릿빛' },
-    { id: 'bronze', hex: '#8c5332', blush: '#ad4246', label: '해변 다크브론즈' }
+    { id: 'milk', hex: '#ffe6d4', blush: '#ff8598', label: '뽀얀 크림빛' },
+    { id: 'peach', hex: '#ffd8b8', blush: '#f7798b', label: '화사한 살구빛' },
+    { id: 'rose', hex: '#ffccb6', blush: '#f06e8e', label: '생기 복숭아빛' },
+    { id: 'warm', hex: '#edb788', blush: '#df6c72', label: '골든 허니베이지' },
+    { id: 'tan', hex: '#cc8856', blush: '#c9565a', label: '노을 구릿빛' },
+    { id: 'bronze', hex: '#945937', blush: '#ad4246', label: '해변 다크브론즈' }
   ],
   outfits: [
     { id: 'marine', label: '마린 줄무늬티' },
@@ -523,22 +523,25 @@ window.Game.applyPastelRimShader = function applyPastelRimShader(mat, opts = {})
   const THREE = window.THREE;
   if (!THREE) return mat;
   mat._hasPastelRimShader = true;
-  const rimCol = new THREE.Color(opts.rimColor || '#eefaff');
-  const rimStrength = opts.rimStrength !== undefined ? opts.rimStrength : 0.24;
+  const isWarmSkin = Boolean(opts.warmSkin);
+  const rimCol = new THREE.Color(opts.rimColor || (isWarmSkin ? '#fff3e6' : '#eefaff'));
+  const rimStrength = opts.rimStrength !== undefined ? opts.rimStrength : (isWarmSkin ? 0.16 : 0.24);
   const rimPower = opts.rimPower !== undefined ? opts.rimPower : 2.55;
-  const shadowLift = opts.shadowLift !== undefined ? opts.shadowLift : 0.48;
-  mat.customProgramCacheKey = () => 'mulseom_pastel_rim_v282';
+  const shadowLift = opts.shadowLift !== undefined ? opts.shadowLift : (isWarmSkin ? 0.54 : 0.48);
+  const warmTint = isWarmSkin ? new THREE.Vector3(1.06, 0.99, 0.94) : new THREE.Vector3(1.03, 0.995, 1.015);
+  mat.customProgramCacheKey = () => 'mulseom_pastel_rim_v288';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uMRimColor = { value: rimCol };
     shader.uniforms.uMRimStrength = { value: rimStrength };
     shader.uniforms.uMRimPower = { value: rimPower };
     shader.uniforms.uMShadowLift = { value: shadowLift };
+    shader.uniforms.uMWarmTint = { value: warmTint };
     shader.fragmentShader =
-      'uniform vec3 uMRimColor;\nuniform float uMRimStrength;\nuniform float uMRimPower;\nuniform float uMShadowLift;\n' +
+      'uniform vec3 uMRimColor;\nuniform float uMRimStrength;\nuniform float uMRimPower;\nuniform float uMShadowLift;\nuniform vec3 uMWarmTint;\n' +
       shader.fragmentShader.replace(
         '#include <fog_fragment>',
         [
-          'vec3 _mWarmFloor = diffuseColor.rgb * uMShadowLift * vec3(1.03, 0.995, 1.015);',
+          'vec3 _mWarmFloor = diffuseColor.rgb * uMShadowLift * uMWarmTint;',
           'gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, _mWarmFloor), 0.78);',
           'vec3 _mRimView = normalize(vViewPosition);',
           'float _mNdotV = clamp(dot(normal, _mRimView), 0.0, 1.0);',
@@ -647,8 +650,8 @@ function _getSharedSoftMat(colorHex, roughness = 0.50, emissiveIntensity = 0.035
 
 function _getSharedSkinMat(colorHex) {
   const THREE = window.THREE;
-  const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.90) : colorHex;
-  const key = `skin_v282|${softHex}`;
+  const softHex = colorHex;
+  const key = `skin_v288|${softHex}`;
   let mat = _sharedSoftMatCache.get(key);
   if (!mat) {
     const col = new THREE.Color(softHex);
@@ -659,7 +662,7 @@ function _getSharedSkinMat(colorHex) {
       roughness: 0.46,
       metalness: 0.0
     });
-    window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f7', rimStrength: 0.24, shadowLift: 0.48 });
+    window.Game.applyPastelRimShader(mat, { warmSkin: true, rimColor: '#fff3e6', rimStrength: 0.16, shadowLift: 0.54 });
     _sharedSoftMatCache.set(key, mat);
   }
   return mat;
@@ -954,7 +957,7 @@ class CuteCharacter {
     const legacyEyeMap = { boba: 'bean', gentle: 'smile', heart: 'jewel', emerald: 'cool', wink: 'dreamy', cat: 'smile' };
     const rawEye = this.config.eyeStyle || 'jewel';
     const eyeStyle = legacyEyeMap[rawEye] || rawEye;
-    const skinHex = window.Game.softenHex ? window.Game.softenHex(skin.hex, 0.90) : skin.hex;
+    const skinHex = skin.hex;
 
     const hexToRgba = (hex, a) => {
       const c = (hex && hex.length === 7) ? hex : '#ff8da1';
@@ -1592,7 +1595,7 @@ class CuteCharacter {
     const skin = this.config.skin || 'milk';
     const hair = this.config.hairColor || 'brown';
     const eye = this.config.eyeStyle || 'jewel';
-    const key = `v282_mochi|${skin}|${hair}|${eye}|${expr}`;
+    const key = `v288_mochi|${skin}|${hair}|${eye}|${expr}`;
     let tex = _sharedFaceTexCache.get(key);
     if (!tex) {
       tex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => this._paintFace(ctx, w, h, expr), { anisotropy: 8 });
@@ -1609,7 +1612,7 @@ class CuteCharacter {
         roughness: 0.46,
         metalness: 0.0
       });
-      window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f7', rimStrength: 0.22, shadowLift: 0.48 });
+      window.Game.applyPastelRimShader(mat, { warmSkin: true, rimColor: '#fff3e6', rimStrength: 0.16, shadowLift: 0.54 });
       _sharedFaceMatCache.set(key, mat);
     }
     this.faceTextures[expr] = tex;
@@ -1656,8 +1659,8 @@ class CuteCharacter {
       const templeDrop = smoothstep(0.58, 1.15, a) * 0.18;
       const sideburnLen = (style === 'twintail' || style === 'mermaid' || style === 'bob') ? 0.15 : 0.10;
       const sideburnDip = Math.exp(-Math.pow((a - 1.16) / 0.11, 2)) * sideburnLen;
-      const earArch = Math.exp(-Math.pow((a - 1.52) / 0.19, 2)) * 0.15; // 귀여운 아기 귀 위로 동그랗게 아치 오픈
-      const backSweep = smoothstep(1.64, 2.75, a) * 0.65; // 귀 뒤부터 뒷목까지 포근하게 감쌈
+      const earArch = Math.exp(-Math.pow((a - 1.48) / 0.12, 2)) * 0.055; // 귀여운 아기 귀 위로 동그랗게 아치 오픈
+      const backSweep = smoothstep(1.32, 2.30, a) * 0.74; // 귀 바로 뒤부터 뒷목까지 빈틈없이 깊숙이 감쌈
 
       let thetaRim = frontBase + templeDrop + sideburnDip - earArch + backSweep;
       let flute = 0;
@@ -1739,12 +1742,13 @@ class CuteCharacter {
         const rawY = cosT * rad;
         const tHead = Math.max(-1, Math.min(1, rawY / 0.45));
         const headCheek = Math.exp(-Math.pow((tHead + 0.26) / 0.38, 2)) * 0.072;
+        const backCover = smoothstep(1.30, 2.20, Math.abs(az)) * 0.045;
 
         // 모자 착용 시에도 앞머리·이마는 원래 볼륨을 100% 유지하고 정수리 극점만 두상(0.45) 위로 살짝 낮춰 대머리 현상 원천 차단!
         const crownCompress = isFullHat ? (1 - smoothstep(0.32, 0.88, theta)) * 0.022 : 0;
-        const px = Math.sin(az) * sinT * rad * (1.035 + headCheek * 0.42);
+        const px = Math.sin(az) * sinT * rad * (1.035 + headCheek * 0.42 + backCover);
         const py = rawY * sy + baseCy - crownCompress;
-        const pz = Math.cos(az) * sinT * rad * (1.065 + headCheek * 0.72) + cz;
+        const pz = Math.cos(az) * sinT * rad * (1.065 + headCheek * 0.72 + backCover) + cz;
         positions.push(px, py, pz);
       }
     }
@@ -1790,7 +1794,7 @@ class CuteCharacter {
 
   _getCachedHairShellGeometry(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v282|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v288|${style}|${isFullHat ? 1 : 0}|${band}`;
     let geo = _sharedHairShellGeoCache.get(key);
     if (!geo) {
       const nU = band === 0 ? 144 : (band === 1 ? 56 : 28);
@@ -1806,6 +1810,7 @@ class CuteCharacter {
     if (!geos.hairParts) {
       const THREE = window.THREE;
       geos.hairParts = {
+        backCushion: new THREE.SphereGeometry(0.24, 24, 18),
         bobSide: new THREE.CapsuleGeometry(0.148, 0.22, 16, 22),
         bobBack: new THREE.SphereGeometry(0.205, 24, 18),
         bobCenter: new THREE.SphereGeometry(0.215, 24, 18),
@@ -1816,18 +1821,10 @@ class CuteCharacter {
         ponyBand: new THREE.TorusGeometry(0.112, 0.044, 14, 24),
         ponyTail: new THREE.CapsuleGeometry(0.155, 0.28, 16, 22),
         nape: new THREE.SphereGeometry(0.36, 22, 18),
-        wolfSide: new THREE.CapsuleGeometry(0.105, 0.24, 14, 20),
-        wolfBack: new THREE.CapsuleGeometry(0.125, 0.26, 14, 20),
-        medSide: new THREE.CapsuleGeometry(0.128, 0.28, 16, 22),
-        medBack: new THREE.CapsuleGeometry(0.15, 0.30, 16, 22),
         dangoBun: new THREE.SphereGeometry(0.17, 22, 18),
         dangoTie: new THREE.TorusGeometry(0.098, 0.030, 12, 22),
-        dangoBack: new THREE.CapsuleGeometry(0.125, 0.24, 16, 22),
-        appleTuft: new THREE.CapsuleGeometry(0.078, 0.10, 14, 20),
-        appleBead: new THREE.SphereGeometry(0.046, 14, 14),
-        appleSide: new THREE.CapsuleGeometry(0.12, 0.19, 14, 20),
-        mermSide: new THREE.CapsuleGeometry(0.132, 0.42, 16, 22),
-        mermBack: new THREE.CapsuleGeometry(0.165, 0.48, 16, 22)
+        appleOrb: new THREE.SphereGeometry(0.085, 16, 14),
+        appleBead: new THREE.SphereGeometry(0.042, 14, 14)
       };
     }
     return geos.hairParts;
@@ -1835,7 +1832,7 @@ class CuteCharacter {
 
   _getCachedHairTemplate(style, isFullHat, lodBand = 0) {
     const band = Math.max(0, Math.min(2, lodBand | 0));
-    const key = `v282|${style}|${isFullHat ? 1 : 0}|${band}`;
+    const key = `v288|${style}|${isFullHat ? 1 : 0}|${band}`;
     let tpl = _sharedHairMergedCache.get(key);
     if (tpl) return tpl;
 
@@ -1851,22 +1848,23 @@ class CuteCharacter {
     tmpGroup.add(baseShell);
 
     if (style === 'bob') {
-      [-1, 1].forEach((dir) => {
-        const sideBob = new THREE.Mesh(hp.bobSide, hairSentinel);
-        sideBob.position.set(dir * 0.39, -0.14, -0.11);
-        sideBob.rotation.z = -dir * 0.14;
-        sideBob.rotation.x = 0.08;
-        tmpGroup.add(sideBob);
-
-        const backCurl = new THREE.Mesh(hp.bobBack, hairSentinel);
-        backCurl.position.set(dir * 0.24, -0.20, -0.27);
-        backCurl.scale.set(1.22, 0.88, 1.04);
-        tmpGroup.add(backCurl);
-      });
-      const centerBob = new THREE.Mesh(hp.bobCenter, hairSentinel);
-      centerBob.position.set(0, -0.21, -0.31);
-      centerBob.scale.set(1.28, 0.86, 1.0);
+      const centerBob = new THREE.Mesh(hp.backCushion, hairSentinel);
+      centerBob.position.set(0, -0.17, -0.26);
+      centerBob.scale.set(1.55, 0.88, 1.02);
       tmpGroup.add(centerBob);
+
+      [-1, 1].forEach((dir) => {
+        const backCorner = new THREE.Mesh(hp.backCushion, hairSentinel);
+        backCorner.position.set(dir * 0.25, -0.16, -0.18);
+        backCorner.scale.set(1.18, 0.90, 1.05);
+        tmpGroup.add(backCorner);
+
+        const sideBob = new THREE.Mesh(hp.backCushion, hairSentinel);
+        sideBob.position.set(dir * 0.35, -0.14, -0.08);
+        sideBob.scale.set(0.88, 0.92, 0.98);
+        sideBob.rotation.z = -dir * 0.12;
+        tmpGroup.add(sideBob);
+      });
 
     } else if (style === 'twintail') {
       const tieMat = this._makeSoftMaterial('#ff8fab');
@@ -1919,32 +1917,43 @@ class CuteCharacter {
       tmpGroup.add(nape);
 
     } else if (style === 'wolfcut') {
+      const upperBack = new THREE.Mesh(hp.backCushion, hairSentinel);
+      upperBack.position.set(0, -0.16, -0.25);
+      upperBack.scale.set(1.75, 0.92, 1.04);
+      tmpGroup.add(upperBack);
+
+      const lowerFlare = new THREE.Mesh(hp.backCushion, hairSentinel);
+      lowerFlare.position.set(0, -0.27, -0.29);
+      lowerFlare.scale.set(1.82, 0.78, 0.96);
+      lowerFlare.rotation.x = 0.18;
+      tmpGroup.add(lowerFlare);
+
       [-1, 1].forEach((dir) => {
-        const side = new THREE.Mesh(hp.wolfSide, hairSentinel);
-        side.position.set(dir * 0.40, -0.17, -0.12);
-        side.rotation.z = -dir * 0.20;
-        tmpGroup.add(side);
-      });
-      [-0.22, 0, 0.22].forEach((bx) => {
-        const back = new THREE.Mesh(hp.wolfBack, hairSentinel);
-        back.position.set(bx, -0.23, -0.31);
-        back.rotation.x = 0.22;
-        back.rotation.z = -bx * 0.4;
-        tmpGroup.add(back);
+        const sideLayer = new THREE.Mesh(hp.backCushion, hairSentinel);
+        sideLayer.position.set(dir * 0.34, -0.17, -0.12);
+        sideLayer.scale.set(0.92, 1.02, 1.05);
+        sideLayer.rotation.z = -dir * 0.14;
+        tmpGroup.add(sideLayer);
       });
 
     } else if (style === 'mediumlayer') {
+      const upperBack = new THREE.Mesh(hp.backCushion, hairSentinel);
+      upperBack.position.set(0, -0.17, -0.25);
+      upperBack.scale.set(1.80, 0.95, 1.06);
+      tmpGroup.add(upperBack);
+
+      const lowerCurl = new THREE.Mesh(hp.backCushion, hairSentinel);
+      lowerCurl.position.set(0, -0.28, -0.28);
+      lowerCurl.scale.set(1.88, 0.85, 1.02);
+      lowerCurl.rotation.x = 0.12;
+      tmpGroup.add(lowerCurl);
+
       [-1, 1].forEach((dir) => {
-        const side = new THREE.Mesh(hp.medSide, hairSentinel);
-        side.position.set(dir * 0.40, -0.17, -0.10);
-        side.rotation.z = -dir * 0.08;
-        tmpGroup.add(side);
-      });
-      [-0.22, 0, 0.22].forEach((bx) => {
-        const back = new THREE.Mesh(hp.medBack, hairSentinel);
-        back.position.set(bx, -0.21, -0.29);
-        back.rotation.x = 0.12;
-        tmpGroup.add(back);
+        const sideLayer = new THREE.Mesh(hp.backCushion, hairSentinel);
+        sideLayer.position.set(dir * 0.35, -0.18, -0.11);
+        sideLayer.scale.set(0.96, 1.08, 1.08);
+        sideLayer.rotation.z = -dir * 0.08;
+        tmpGroup.add(sideLayer);
       });
 
     } else if (style === 'dango') {
@@ -1956,41 +1965,77 @@ class CuteCharacter {
         tie.rotation.x = Math.PI * 0.46;
         tmpGroup.add(bun, tie);
       }
+      const centerHalf = new THREE.Mesh(hp.backCushion, hairSentinel);
+      centerHalf.position.set(0, -0.16, -0.25);
+      centerHalf.scale.set(1.52, 0.86, 1.0);
+      tmpGroup.add(centerHalf);
+
       [-1, 1].forEach((dir) => {
-        const halfBack = new THREE.Mesh(hp.dangoBack, hairSentinel);
-        halfBack.position.set(dir * 0.36, -0.16, -0.16);
-        halfBack.rotation.z = -dir * 0.08;
-        tmpGroup.add(halfBack);
+        const cornerHalf = new THREE.Mesh(hp.backCushion, hairSentinel);
+        cornerHalf.position.set(dir * 0.24, -0.15, -0.17);
+        cornerHalf.scale.set(1.15, 0.88, 1.0);
+        tmpGroup.add(cornerHalf);
+
+        const sideHalf = new THREE.Mesh(hp.backCushion, hairSentinel);
+        sideHalf.position.set(dir * 0.34, -0.14, -0.08);
+        sideHalf.scale.set(0.84, 0.88, 0.95);
+        sideHalf.rotation.z = -dir * 0.08;
+        tmpGroup.add(sideHalf);
       });
 
     } else if (style === 'apple') {
       if (!isFullHat) {
-        const tuft = new THREE.Mesh(hp.appleTuft, hairSentinel);
-        tuft.position.set(0.02, 0.54, 0.02);
-        tuft.rotation.z = -0.22;
-        const bead = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99'));
-        bead.position.set(0, 0.45, 0.04);
-        tmpGroup.add(tuft, bead);
+        const applePuff = new THREE.Mesh(hp.appleOrb, hairSentinel);
+        applePuff.position.set(0, 0.50, -0.02);
+        applePuff.scale.set(1.0, 1.15, 0.9);
+        const beadPink = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#ff6b8b'));
+        beadPink.position.set(-0.028, 0.44, 0.02);
+        const beadMint = new THREE.Mesh(hp.appleBead, this._makeSoftMaterial('#80ed99'));
+        beadMint.position.set(0.028, 0.44, 0.02);
+        tmpGroup.add(applePuff, beadMint, beadPink);
       }
+      const centerBob = new THREE.Mesh(hp.backCushion, hairSentinel);
+      centerBob.position.set(0, -0.17, -0.26);
+      centerBob.scale.set(1.55, 0.88, 1.02);
+      tmpGroup.add(centerBob);
+
       [-1, 1].forEach((dir) => {
-        const side = new THREE.Mesh(hp.appleSide, hairSentinel);
-        side.position.set(dir * 0.39, -0.13, -0.10);
-        side.rotation.z = -dir * 0.10;
-        tmpGroup.add(side);
+        const backCorner = new THREE.Mesh(hp.backCushion, hairSentinel);
+        backCorner.position.set(dir * 0.25, -0.16, -0.18);
+        backCorner.scale.set(1.18, 0.90, 1.05);
+        tmpGroup.add(backCorner);
+
+        const sideBob = new THREE.Mesh(hp.backCushion, hairSentinel);
+        sideBob.position.set(dir * 0.35, -0.14, -0.08);
+        sideBob.scale.set(0.88, 0.92, 0.98);
+        sideBob.rotation.z = -dir * 0.10;
+        tmpGroup.add(sideBob);
       });
 
     } else if (style === 'mermaid') {
+      const upperWave = new THREE.Mesh(hp.backCushion, hairSentinel);
+      upperWave.position.set(0, -0.18, -0.26);
+      upperWave.scale.set(1.85, 1.05, 1.10);
+      tmpGroup.add(upperWave);
+
+      const midWave = new THREE.Mesh(hp.backCushion, hairSentinel);
+      midWave.position.set(0, -0.32, -0.29);
+      midWave.scale.set(1.95, 0.98, 1.06);
+      midWave.rotation.x = 0.10;
+      tmpGroup.add(midWave);
+
+      const lowerFlare = new THREE.Mesh(hp.backCushion, hairSentinel);
+      lowerFlare.position.set(0, -0.44, -0.32);
+      lowerFlare.scale.set(1.88, 0.82, 0.98);
+      lowerFlare.rotation.x = 0.16;
+      tmpGroup.add(lowerFlare);
+
       [-1, 1].forEach((dir) => {
-        const sideWave = new THREE.Mesh(hp.mermSide, hairSentinel);
-        sideWave.position.set(dir * 0.40, -0.23, -0.09);
+        const sideWave = new THREE.Mesh(hp.backCushion, hairSentinel);
+        sideWave.position.set(dir * 0.36, -0.24, -0.11);
+        sideWave.scale.set(1.02, 1.38, 1.12);
         sideWave.rotation.z = -dir * 0.06;
         tmpGroup.add(sideWave);
-      });
-      [-0.24, 0, 0.24].forEach((bx) => {
-        const backWave = new THREE.Mesh(hp.mermBack, hairSentinel);
-        backWave.position.set(bx, -0.27, -0.30);
-        backWave.rotation.x = 0.14;
-        tmpGroup.add(backWave);
       });
     }
 
