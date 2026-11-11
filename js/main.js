@@ -750,9 +750,9 @@ class OceanMetaverseApp {
     this.savedProfile = this._loadSavedProfile();
     this.isReturningAccountOnBoot = Boolean(this.isLoggedInAccount());
 
-    // 로그인 유저는 꾸미기 창 없이 해변에서 바로 산책을 시작하고, 비로그인 방문자만 시작 스튜디오에서 출발!
-    this.isWardrobeOpen = !this.isReturningAccountOnBoot;
-    this.isFirstStart = !this.isReturningAccountOnBoot;
+    // 로그인 유저와 비로그인 방문자 모두 첫 입장 즉시 해변 한가운데에 스폰되어 바로 산책·입수 가능!
+    this.isWardrobeOpen = false;
+    this.isFirstStart = false;
     this.isChillMode = false;
     this.isUnderwater = false;
     this.waterState = 'land'; // 'land'(해변 산책) | 'surface'(수면 위 동동 부유) | 'underwater'(바닷속 잠수)
@@ -994,11 +994,25 @@ class OceanMetaverseApp {
 
     if (this.isReturningAccountOnBoot) {
       setTimeout(() => {
-        if (!this.player) return;
-        this.player.triggerWave(2.0);
-        const nick = (this.player.config && this.player.config.name) ? this.player.config.name : '다이버';
-        this.showToast('🌴', `다시 돌아오셨군요 ${nick}님!`, '');
-      }, 360);
+        if (this.player && !this.isWardrobeOpen) {
+          this.player.triggerWave(2.0);
+        }
+        this._showToast('🌊 다시 오신 걸 환영해요!', `${this.myNickname}님, 저장된 캐릭터로 바로 해변에 입장했어요`, '🏖️');
+      }, 450);
+    } else {
+      setTimeout(() => {
+        if (this.player && !this.isWardrobeOpen) {
+          this.player.triggerWave(2.2);
+        }
+        if (this.sound && typeof this.sound.playShoreWaveWelcome === 'function') {
+          this.sound.playShoreWaveWelcome();
+        }
+        this._showToast(
+          '🌊 물섬 해변에 오신 걸 환영해요!',
+          '바닷가로 걸어가 풍덩 다이빙하거나 우측 [꾸미기]에서 캐릭터를 바꿀 수 있어요 ✨',
+          '🏖️'
+        );
+      }, 500);
     }
 
     // 소셜 로그인 유저: 서버가 판정한 오늘의 접속 선물·가입 환영 선물 지급 (로그인 실패 안내 포함)
@@ -1982,6 +1996,12 @@ class OceanMetaverseApp {
       const pool = avail.length > 0 ? avail : arr;
       return pool[Math.floor(Math.random() * pool.length)].id || fallback;
     };
+    const skins = ['milk', 'peach', 'rose', 'warm'];
+    const isPeperoEvent = Boolean(
+      window.Game &&
+      typeof window.Game.isPeperoEventActive === 'function' &&
+      window.Game.isPeperoEventActive()
+    );
     const name = (customName && String(customName).trim())
       ? String(customName).trim()
       : this.generateUniqueNickname();
@@ -1990,10 +2010,11 @@ class OceanMetaverseApp {
       hairStyle: pickUnlocked(presets.hairStyles, 'bob'),
       hairColor: pickUnlocked(presets.hairColors, 'brown'),
       eyeStyle: pickUnlocked(presets.eyeStyles, 'jewel'),
-      skin: pickUnlocked(presets.skinColors, 'milk'),
-      outfit: pickUnlocked(presets.outfits, 'marine'),
-      headgear: pickUnlocked(presets.headgears, 'none'),
-      floatie: pickUnlocked(presets.floaties, 'duck')
+      skin: skins[Math.floor(Math.random() * skins.length)],
+      outfit: isPeperoEvent ? 'peperosuit' : pickUnlocked(presets.outfits, 'marine'),
+      headgear: isPeperoEvent ? 'peperopin' : pickUnlocked(presets.headgears, 'none'),
+      floatie: isPeperoEvent ? 'peperotube' : pickUnlocked(presets.floaties, 'duck'),
+      ...(isPeperoEvent ? { hairAcc: 'pepero_stick', tube: 'pepero_cookie' } : {})
     };
   }
 
@@ -12751,6 +12772,20 @@ class OceanMetaverseApp {
       .replace(/[\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
+  }
+
+  get myNickname() {
+    if (this.player && this.player.config && this.player.config.name) {
+      return this.player.config.name;
+    }
+    if (this.savedProfile && this.savedProfile.config && this.savedProfile.config.name) {
+      return this.savedProfile.config.name;
+    }
+    return '다이버';
+  }
+
+  _showToast(title, desc = '', icon = '') {
+    this.showToast(icon, title, desc);
   }
 
   showToast(icon, title, desc = '') {
