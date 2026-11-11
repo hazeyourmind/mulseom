@@ -235,8 +235,10 @@
             5000
           ).then(function (r) {
             if (r.status === 401) {
-              writeToken('');
-              self.token = '';
+              self.forceLocalLogout();
+              if (window.oceanApp && typeof window.oceanApp.handleForceLogoutByOtherDevice === 'function') {
+                try { window.oceanApp.handleForceLogoutByOtherDevice(); } catch (e) {}
+              }
               return null;
             }
             return r.ok ? r.json() : null;
@@ -596,10 +598,10 @@
       })
         .then(function (r) {
           if (r.status === 401) {
-            writeToken('');
-            self.token = '';
-            self.user = null;
-            self._serverProfileLoaded = false;
+            self.forceLocalLogout();
+            if (window.oceanApp && typeof window.oceanApp.handleForceLogoutByOtherDevice === 'function') {
+              try { window.oceanApp.handleForceLogoutByOtherDevice(); } catch (e) {}
+            }
             return false;
           }
           if (!r.ok) return false;
@@ -676,6 +678,25 @@
         .catch(function () {
           return false;
         });
+    },
+
+    forceLocalLogout: function () {
+      if (this._saveTimer) {
+        clearTimeout(this._saveTimer);
+        this._saveTimer = null;
+      }
+      this._pendingProfile = null;
+      writeToken('');
+      try {
+        sessionStorage.removeItem(CARRY_KEY);
+        localStorage.removeItem(CARRY_KEY);
+        localStorage.setItem(REAUTH_KEY, '1');
+      } catch (e) {}
+      this.token = '';
+      this.user = null;
+      this.profile = null;
+      this.grant = null;
+      this._serverProfileLoaded = false;
     },
 
     logout: function () {

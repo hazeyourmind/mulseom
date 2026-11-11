@@ -849,12 +849,44 @@ export class MulseomRoom extends DurableObject {
           peerIdleMs > 2500
         );
         if (sameVisit || sameMember || sameIpGhost) {
-          toEvict.push({ ws, session: s });
+          toEvict.push({ ws, session: s, sameMember });
         }
       } catch (e) {}
     }
     for (const item of toEvict) {
-      this._evictGhostSocket(item.ws, item.session);
+      if (item.sameMember) {
+        this._safeSend(
+          item.ws,
+          JSON.stringify({
+            t: 'session_replaced',
+            code: 'session_replaced',
+            msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
+          })
+        );
+        this._evictGhostSocket(item.ws, item.session, null, 4002, 'session_replaced');
+      } else {
+        this._evictGhostSocket(item.ws, item.session);
+      }
+    }
+  }
+
+  _evictMemberAcrossOtherChannels(memberUid, excludeSessionId = '', currentRoom = '') {
+    const cleanUid = String(memberUid || '').trim();
+    if (!cleanUid || !this.env || !this.env.ROOMS) return;
+    for (const ch of CHANNEL_DEFS) {
+      if (!ch || !ch.id || ch.id === currentRoom) continue;
+      try {
+        const id = this.env.ROOMS.idFromName(ch.id);
+        const stub = this.env.ROOMS.get(id);
+        stub.fetch('https://internal/internal/evict-member', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            memberUid: cleanUid,
+            excludeSessionId: String(excludeSessionId || '').trim()
+          })
+        }).catch(() => {});
+      } catch (e) {}
     }
   }
 
@@ -1085,6 +1117,37 @@ export class MulseomRoom extends DurableObject {
       }
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/internal/evict-member') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      const targetUid = String(body.memberUid || '').trim();
+      const excludeSid = String(body.excludeSessionId || '').trim();
+      let evicted = 0;
+      if (targetUid) {
+        for (const ws of this.ctx.getWebSockets()) {
+          try {
+            const s = ws.deserializeAttachment();
+            if (s && s.joined && s.memberUid === targetUid && s.id !== excludeSid) {
+              this._safeSend(
+                ws,
+                JSON.stringify({
+                  t: 'session_replaced',
+                  code: 'session_replaced',
+                  msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
+                })
+              );
+              this._evictGhostSocket(ws, s, null, 4002, 'session_replaced');
+              evicted++;
+            }
+          } catch (e) {}
+        }
+      }
+      return Response.json({ ok: true, evicted });
+    }
 
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
@@ -1232,6 +1295,9 @@ export class MulseomRoom extends DurableObject {
         ipKey: session.ipKey || '',
         requestedName
       });
+      if (verifiedUid) {
+        this._evictMemberAcrossOtherChannels(verifiedUid, session.id, session.room);
+      }
 
       const others = this._getJoinedSessions(ws);
       if (others.length >= maxPlayers) {
@@ -1388,7 +1454,18 @@ export class MulseomRoom extends DurableObject {
         session.isAdmin = msg.isAdmin;
       }
       if (typeof msg.auth === 'string') {
-        const verifiedUid = await verifyMemberToken(this.env, msg.auth);
+        const cleanAuth = msg.auth.trim();
+        const verifiedUid = cleanAuth ? await verifyMemberToken(this.env, cleanAuth) : null;
+        if (cleanAuth && prevMemberUid && !verifiedUid) {
+          this._safeSend(
+            ws,
+            JSON.stringify({
+              t: 'session_replaced',
+              code: 'session_replaced',
+              msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
+            })
+          );
+        }
         session.memberUid = verifiedUid || '';
         session.member = Boolean(verifiedUid);
       }
@@ -1427,6 +1504,16 @@ export class MulseomRoom extends DurableObject {
         if (assignedName !== requestedName) {
           this._safeSend(ws, JSON.stringify({ t: 'name_assigned', name: assignedName }));
         }
+      } else if (session.memberUid && session.memberUid !== prevMemberUid) {
+        this._evictDuplicateUserSessions(ws, {
+          visitToken: session.visitToken || '',
+          memberUid: session.memberUid || '',
+          ipKey: session.ipKey || '',
+          requestedName: session.name || ''
+        });
+      }
+      if (session.memberUid) {
+        this._evictMemberAcrossOtherChannels(session.memberUid, session.id, session.room);
       }
       if (msg.cfg !== undefined) session.cfg = sanitizeCfg(msg.cfg);
       if (msg.space !== undefined) session.space = sanitizeSpace(msg.space, session.name);

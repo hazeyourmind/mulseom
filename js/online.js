@@ -838,6 +838,19 @@
         return;
       }
       if (ev && ev.code === 4001) return;
+      if (ev && ev.code === 4002 && ev.reason === 'session_replaced') {
+        if (!self._handledSessionReplaced && typeof self.handlers.onSessionReplaced === 'function') {
+          self.handlers.onSessionReplaced({
+            t: 'session_replaced',
+            code: 'session_replaced',
+            msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
+          });
+        }
+        self._handledSessionReplaced = false;
+        self._evictedByOtherSession = false;
+        self._scheduleReconnect(600);
+        return;
+      }
       if (ev && (ev.code === 4002 || ev.code === 4003)) {
         self._evictedByOtherSession = true;
         self._emitStatus('disconnected');
@@ -1135,6 +1148,13 @@
       case 'notice': {
         if (typeof this.handlers.onNotice === 'function') {
           this.handlers.onNotice(msg);
+        }
+        break;
+      }
+      case 'session_replaced': {
+        this._handledSessionReplaced = true;
+        if (typeof this.handlers.onSessionReplaced === 'function') {
+          this.handlers.onSessionReplaced(msg);
         }
         break;
       }

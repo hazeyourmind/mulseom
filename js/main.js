@@ -5101,6 +5101,33 @@ class OceanMetaverseApp {
     }
   }
 
+  handleForceLogoutByOtherDevice(customMsg) {
+    const auth = this._cloudAuth();
+    const hadSession = this.isLoggedInAccount() || Boolean(auth && auth.token);
+    if (!hadSession) return;
+    if (this.isSanctuaryDecorating) {
+      this.setSanctuaryDecorateMode(false, false, true);
+    }
+    if (auth && typeof auth.forceLocalLogout === 'function') {
+      auth.forceLocalLogout();
+    }
+    this.activeAccountKey = null;
+    this.activeAccountInfo = null;
+    this.linkedProvider = null;
+    this.resetToGuestDefaults();
+    if (typeof this._refreshAccountUI === 'function') {
+      try { this._refreshAccountUI(); } catch (e) {}
+    }
+    this._syncMyOnlineProfile();
+    this.sound.ensureReady();
+    this.sound.playPop();
+    this.showToast(
+      '🔒',
+      customMsg || '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.',
+      '방문자 모드로 전환되었습니다.'
+    );
+  }
+
   async deleteAccountPermanently() {
     const auth = this._cloudAuth();
     if (!auth || !this.isLoggedInAccount()) return;
@@ -16807,6 +16834,9 @@ class OceanMetaverseApp {
         if (msg && msg.msg) {
           this.showToast('', msg.msg, '');
         }
+      },
+      onSessionReplaced: msg => {
+        this.handleForceLogoutByOtherDevice(msg && msg.msg);
       },
       onShellDrop: sh => {
         this._spawnRemoteBeachShell(sh, true);

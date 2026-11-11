@@ -1360,6 +1360,7 @@ async function upsertUserOnLogin(env, uid, provider, accessToken = '', refreshTo
        oauth_token = CASE WHEN ?4 != '' THEN ?4 ELSE users.oauth_token END,
        oauth_refresh = CASE WHEN ?5 != '' THEN ?5 ELSE users.oauth_refresh END`
   ).bind(uid, provider, now, String(accessToken || ''), String(refreshToken || '')).run();
+  return now;
 }
 
 async function getUser(env, uid) {
@@ -1549,9 +1550,9 @@ async function handleCallback(request, env, p, isOriginAllowed) {
       return redirect(withFragment(st.r, 'ms_signup', signupToken));
     }
 
-    await upsertUserOnLogin(env, uid, p, accessToken, refreshToken);
+    const loginAt = await upsertUserOnLogin(env, uid, p, accessToken, refreshToken);
     const token = await signPayload(
-      { uid, p, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
+      { uid, p, lat: loginAt, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
       env.SESSION_SECRET
     );
     return redirect(withFragment(st.r, 'ms_session', token));
@@ -1566,15 +1567,42 @@ async function readSession(request, env) {
   const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!token) return null;
   const payload = await verifyPayload(token, env.SESSION_SECRET);
-  if (!payload || !payload.uid) return null;
+  if (!payload || !payload.uid || payload.signup) return null;
+  try {
+    const user = await getUser(env, String(payload.uid));
+    if (!user) return null;
+    const dbLoginAt = Number(user.last_login_at) || 0;
+    const tokenLat = Number(payload.lat) || 0;
+    const tokenIatMs = (Number(payload.iat) || 0) * 1000;
+    if (
+      (tokenLat > 0 && dbLoginAt > tokenLat + 1000) ||
+      (!tokenLat && dbLoginAt > 0 && tokenIatMs > 0 && dbLoginAt > tokenIatMs + 2000)
+    ) {
+      return { expiredByNewLogin: true, uid: String(payload.uid) };
+    }
+    payload._userRow = user;
+  } catch (e) {}
   return payload;
 }
 
-// 실시간 서버(WebSocket)에서 '소셜 로그인 회원'인지 서명으로 확인 (가입 대기 토큰은 제외, 유효 시 고유 uid 반환)
+// 실시간 서버(WebSocket)에서 '소셜 로그인 회원'인지 서명 및 최신 세션 버전(lat)으로 확인
 export async function verifyMemberToken(env, token) {
   if (!token || typeof token !== 'string' || !authReady(env)) return null;
   const payload = await verifyPayload(token.trim(), env.SESSION_SECRET);
   if (payload && payload.uid && !payload.signup) {
+    try {
+      const user = await getUser(env, String(payload.uid));
+      if (!user) return null;
+      const dbLoginAt = Number(user.last_login_at) || 0;
+      const tokenLat = Number(payload.lat) || 0;
+      const tokenIatMs = (Number(payload.iat) || 0) * 1000;
+      if (
+        (tokenLat > 0 && dbLoginAt > tokenLat + 1000) ||
+        (!tokenLat && dbLoginAt > 0 && tokenIatMs > 0 && dbLoginAt > tokenIatMs + 2000)
+      ) {
+        return null;
+      }
+    } catch (e) {}
     return String(payload.uid);
   }
   return null;
@@ -1583,7 +1611,13 @@ export async function verifyMemberToken(env, token) {
 async function handleMe(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
-  const user = await getUser(env, sess.uid);
+  if (sess.expiredByNewLogin) {
+    return Response.json(
+      { ok: false, error: 'session_replaced', msg: '다른 기기에서 로그인되어 로그아웃되었어요.' },
+      { status: 401, headers: cors }
+    );
+  }
+  const user = sess._userRow || (await getUser(env, sess.uid));
   if (!user) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
 
   // 하루 1회 접속 선물 + 최초 가입 환영 선물은 서버 시간(KST) 기준으로만 판정 (기기 날짜 조작 방지)
@@ -1721,6 +1755,12 @@ function sanitizePublicGuestbook(rawList, ownerName = '', ownerId = '') {
 async function handleSaveProfile(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  if (sess.expiredByNewLogin) {
+    return Response.json(
+      { ok: false, error: 'session_replaced', msg: '다른 기기에서 로그인되어 로그아웃되었어요.' },
+      { status: 401, headers: cors }
+    );
+  }
   const raw = await request.text();
   if (raw.length > MAX_PROFILE_BYTES) {
     return Response.json({ ok: false, error: 'too_large' }, { status: 413, headers: cors });
@@ -1809,7 +1849,7 @@ async function handleSaveProfile(request, env, cors) {
 // 회원 탈퇴: 소셜 공급자 측 앱 연결 해제(Unlink/Revoke) 후 D1에서 계정 행과 게임 기록을 즉시 영구 삭제
 async function handleDeleteAccount(request, env, cors) {
   const sess = await readSession(request, env);
-  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  if (!sess || sess.expiredByNewLogin) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
   await ensureSchema(env);
   const existing = await getUser(env, sess.uid);
   if (existing) {
@@ -1827,13 +1867,13 @@ async function handleCompleteSignup(request, env, cors) {
   if (!payload || !payload.signup || !payload.uid || !payload.p) {
     return Response.json({ ok: false, error: 'invalid_signup_token' }, { status: 401, headers: cors });
   }
-  await upsertUserOnLogin(env, payload.uid, payload.p, payload.at || '', payload.rt || '');
+  const loginAt = await upsertUserOnLogin(env, payload.uid, payload.p, payload.at || '', payload.rt || '');
   const signupAnonId = normalizeAnonymousId(request.headers.get('X-Anonymous-Id') || '');
   if (signupAnonId) {
     await linkAnonymousToMemberInDb(env, kstDateKey(), signupAnonId, payload.uid, Date.now()).catch(() => {});
   }
   const token = await signPayload(
-    { uid: payload.uid, p: payload.p, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
+    { uid: payload.uid, p: payload.p, lat: loginAt, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
     env.SESSION_SECRET
   );
   return Response.json({ ok: true, token }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
