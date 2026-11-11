@@ -17096,8 +17096,23 @@ class OceanMetaverseApp {
       }
     };
     hit.userData.npc = peerObj;
-    this._syncRemotePeerBuddy(peerObj);
+    if (this.remotePeers && this.remotePeers.size > 0) {
+      const stalePeerIds = [];
+      const newOwnerId = peerObj.ownerId ? String(peerObj.ownerId) : '';
+      const newName = (peerObj.cfg && peerObj.cfg.name) ? String(peerObj.cfg.name).trim() : '';
+      this.remotePeers.forEach((p, pid) => {
+        if (!p || pid === peerData.id) return;
+        const pOwnerId = p.ownerId ? String(p.ownerId) : '';
+        const pName = (p.cfg && p.cfg.name) ? String(p.cfg.name).trim() : '';
+        if ((newOwnerId && pOwnerId && newOwnerId === pOwnerId) || (newName && pName && newName === pName)) {
+          stalePeerIds.push(pid);
+        }
+      });
+      stalePeerIds.forEach(pid => this._removeRemotePeer(pid));
+    }
+
     this.remotePeers.set(peerData.id, peerObj);
+    this._syncRemotePeerBuddy(peerObj);
     this._syncRemotePeerSwimPartner(peerObj);
   }
 
@@ -18568,7 +18583,7 @@ class OceanMetaverseApp {
   }
 
   approachSanctuaryFish(fishId) {
-    if (!fishId) return;
+    if (!fishId || this._babySeaJumpAnim) return;
     const fIdx = (this.myCustomFishes || []).findIndex(f => f && f.id === fishId);
     if (fIdx < 0) return;
     const fish = this.myCustomFishes[fIdx];
@@ -19376,6 +19391,8 @@ class OceanMetaverseApp {
     const cradle = this.world && this.world.sanctuaryClamCradle;
     const hatchedInst = this._sanctFishInstances.get(fish.id);
     this.closeMyFishLiveHUD(false);
+    this.approachingSanctuaryFishId = null;
+    this.approachingClamCradle = false;
 
     if (hatchedInst && hatchedInst.root && cradle && THREE) {
       // ★ 핵심: 조개 요람의 거대한 보라색 상단 뚜껑이 등 뒤 카메라를 가리지 않도록 점프 연출 중 요람을 일시 숨김
@@ -19403,8 +19420,8 @@ class OceanMetaverseApp {
       );
       const endPos = new THREE.Vector3(sx, sy, sz);
 
-      // 캐릭터는 카메라 시야를 절대 가리지 않도록 왼쪽 뒤편에 배치
-      if (this.playerPos) {
+      // 캐릭터는 육지 상태일 때만 요람 옆으로 이동하고, 수중/수면 상태일 때는 제자리에서 바라보도록 정렬
+      if (this.playerPos && this.waterState === 'land') {
         const sideAngle = jumpYaw - Math.PI * 0.65;
         const px = cradle.x + Math.sin(sideAngle) * 1.85;
         const pz = cradle.z + Math.cos(sideAngle) * 1.85;
@@ -19418,6 +19435,14 @@ class OceanMetaverseApp {
           this.player.group.position.copy(this.playerPos);
           this.player.group.rotation.y = jumpYaw;
         }
+      } else if (this.playerPos) {
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        this.targetWalkPoint = null;
+        this.playerRotY = Math.atan2(sx - this.playerPos.x, sz - this.playerPos.z);
+        if (this.player && this.player.group) {
+          this.player.group.rotation.y = this.playerRotY;
+        }
       }
       if (this.player) {
         this.player.triggerHappy(2.4);
@@ -19425,8 +19450,16 @@ class OceanMetaverseApp {
 
       hatchedInst.angle = cAng;
       hatchedInst.orbitR = spawnR;
-      hatchedInst.aiState = 'hover';
-      hatchedInst.aiTimer = 5.0;
+      hatchedInst.aiState = 'glide';
+      hatchedInst.aiTimer = 4.2;
+      const initWp = this._ensureSanctuaryFishDeepWaterPos(
+        sx + Math.cos(cAng + 0.55) * 2.8,
+        sz + Math.sin(cAng + 0.55) * 2.8,
+        12.6,
+        16.4
+      );
+      hatchedInst.wpX = initWp.x;
+      hatchedInst.wpZ = initWp.z;
       hatchedInst.observeAnchorX = sx;
       hatchedInst.observeAnchorY = sy;
       hatchedInst.observeAnchorZ = sz;
@@ -21351,11 +21384,26 @@ class OceanMetaverseApp {
     const myOwnerId = this.isLoggedInAccount() ? this._getCurrentOwnerId() : '';
     const livePeerFishIds = new Set();
     const livePeerOwnerNames = new Set();
+    const livePeerOwnerIds = new Set();
     if (this.remotePeers && this.remotePeers.size > 0) {
       this.remotePeers.forEach(peer => {
-        if (!peer || !peer.customFishObj || !peer.customFishObj.fishData) return;
-        if (peer.customFishObj.fishData.id) livePeerFishIds.add(String(peer.customFishObj.fishData.id));
-        if (peer.customFishObj.ownerName) livePeerOwnerNames.add(String(peer.customFishObj.ownerName));
+        if (!peer) return;
+        if (peer.ownerId) livePeerOwnerIds.add(String(peer.ownerId));
+        if (peer.cfg && peer.cfg.name) livePeerOwnerNames.add(String(peer.cfg.name));
+        if (peer.cfg && peer.cfg.customFish && peer.cfg.customFish.id) {
+          livePeerFishIds.add(String(peer.cfg.customFish.id));
+        }
+        if (peer.customFishObj) {
+          if (peer.customFishObj.fishData && peer.customFishObj.fishData.id) {
+            livePeerFishIds.add(String(peer.customFishObj.fishData.id));
+          }
+          if (peer.customFishObj.ownerName) {
+            livePeerOwnerNames.add(String(peer.customFishObj.ownerName));
+          }
+          if (peer.customFishObj.ownerId) {
+            livePeerOwnerIds.add(String(peer.customFishObj.ownerId));
+          }
+        }
       });
     }
 
@@ -21367,6 +21415,7 @@ class OceanMetaverseApp {
       if (myOutingFish && entry.id === myOutingFish.id) return;
       if (myOwnerId && entry.ownerId && entry.ownerId === myOwnerId) return;
       if (livePeerFishIds.has(String(entry.id))) return;
+      if (entry.ownerId && livePeerOwnerIds.has(String(entry.ownerId))) return;
       if (entry.ownerName && livePeerOwnerNames.has(String(entry.ownerName))) return;
       if (activeIds.size >= 12) return;
 
@@ -21486,7 +21535,7 @@ class OceanMetaverseApp {
   }
 
   _handleSanctuaryCustomFishRaycastTap(raycaster) {
-    if (!this.world || !raycaster) return false;
+    if (!this.world || !raycaster || this._babySeaJumpAnim) return false;
     // 이웃 해변 방문 중일 때: 요람 클릭은 비활성화하고, 이웃 물고기 클릭 시 관찰·교감 캡슐 오픈!
     if (this.visitingNeighborSanctuary) {
       const nbHitMeshes = [];
@@ -21735,10 +21784,18 @@ class OceanMetaverseApp {
           }
           inst.root.rotation.x = 0;
           inst.root.rotation.z = 0;
-          // 입수 완료 후 주인을 향해 반갑게 돌아보며 하트 인사!
-          if (this.playerPos) {
-            inst.root.rotation.y = Math.atan2(this.playerPos.x - ba.endPos.x, this.playerPos.z - ba.endPos.z);
-          }
+          const endAng = Math.atan2(ba.endPos.z, ba.endPos.x);
+          const nextWp = this._ensureSanctuaryFishDeepWaterPos(
+            ba.endPos.x + Math.cos(endAng + 0.55) * 3.0,
+            ba.endPos.z + Math.sin(endAng + 0.55) * 3.0,
+            12.6,
+            16.4
+          );
+          inst.aiState = 'glide';
+          inst.aiTimer = 4.2;
+          inst.wpX = nextWp.x;
+          inst.wpZ = nextWp.z;
+          inst.root.rotation.y = Math.atan2(nextWp.x - ba.endPos.x, nextWp.z - ba.endPos.z);
           inst.pettingAnimTimer = 1.8;
           inst.excitedTimer = 2.2;
           inst.observeAnchorX = ba.endPos.x;
@@ -21755,7 +21812,14 @@ class OceanMetaverseApp {
             `'${ba.fishName}'가 풍덩! 내 해변 바다로 들어갔어요`,
             ''
           );
+          const jumpedFishId = ba.fishId;
           this._babySeaJumpAnim = null;
+          if (this.isSanctuaryFishObserveOpen) {
+            const fish = (this.myCustomFishes || []).find(f => f && f.id === jumpedFishId);
+            if (fish) {
+              this._setupTwoShotFishObservePose(fish);
+            }
+          }
         }
       }
     }
