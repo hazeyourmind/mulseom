@@ -29,10 +29,11 @@ const SAFE_PATTERNS = [
   /자지\s*(?:마|말|않|못|만|요|그래|도|러)/g,
   /(?:불|소리|음악|화면|조명|전원|촛불|거품|파도)[이가은는도]?\s*꺼져/g,
   /(?:가방|주머니|모래|서랍|바닥|상자)[을를도]?\s*뒤져/g,
-  /ㅗㅜㅑ/g
+  /ㅗㅜㅑ/g,
+  /ㅂㅈㄷㄱ/g
 ];
 
-const SAFE_JAMO_GREETING = /([ㄱ-ㅎ]?)(ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅂㅂ|ㅎㅇ|ㅇㅈ|ㄹㅇ|ㅇㅋ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ)(?![ㄱ-ㅎ])/g;
+const SAFE_JAMO_GREETING = /([ㄱ-ㅎ]?)(?:ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅂㅂ|ㅎㅇ|ㅇㅈ|ㄹㅇ|ㅇㅋ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ|ㅇㅇ|ㄴㄴ|ㄷㄷ){1,2}(?![ㄱ-ㅊㅌ-ㅍ])/g;
 
 // 2) 욕설·비속어·초성 약어
 const KOR_PROFANITY_WORDS = [
@@ -317,16 +318,20 @@ export function hasRepetitiveSpam(text) {
   const norm = normalizeInput(text).replace(/\s+/g, ' ').trim();
   if (!norm) return false;
   const compact = norm.replace(/\s+/g, '');
-  // 같은 글자 6회 이상 연속 (ㅋㅋㅋㅋㅋㅋ, 아아아아아아, !!!!!!)
-  if (/(.)\1{5,}/u.test(compact)) return true;
-  // 2~5글자 토막 4회 이상 반복 (안녕안녕안녕안녕)
-  if (/(.{2,5})\1{3,}/u.test(compact)) return true;
-  // 단독 자모 6개 이상 연속 또는 대부분이 단독 자모인 의미 없는 도배
-  if (/[ㄱ-ㅎㅏ-ㅣ]{6,}/.test(compact)) return true;
-  const chars = Array.from(compact);
+  // 같은 글자 5회 이상 연속 (ㅋㅋㅋㅋㅋ, ㅎㅎㅎㅎㅎ, ㅠㅠㅠㅠㅠ, ㅜㅜㅜㅜㅜ, 아아아아아, !!!!!)
+  if (/(.)\1{4,}/u.test(compact)) return true;
+  // 2~5글자 토막 3회 이상 반복 (ㅎㅇㅎㅇㅎㅇ, 안녕안녕안녕) — 2회 반복(ㅎㅇㅎㅇ, ㄱㅅㄱㅅ 등)은 허용
+  if (/(.{2,5})\1{2,}/u.test(compact)) return true;
+  // 일상 초성 인사(최대 2회 반복) 및 1~4개 감정 표현 자모(ㅋ,ㅎ,ㅠ,ㅜ)를 제외한 무의미 자모 도배 검사
+  const strippedNorm = norm
+    .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅎㅇ|ㅂㅂ|ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅇㅋ|ㅇㅈ|ㄹㅇ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ|ㅇㅇ|ㄴㄴ|ㄷㄷ){1,2}(?:ㅋ{1,4}|ㅎ{1,4}|ㅠ{1,4}|ㅜ{1,4})?(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1')
+    .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅋ{1,4}|ㅎ{1,4}|ㅠ{1,4}|ㅜ{1,4})(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1');
+  const stripped = strippedNorm.replace(/\s+/g, '');
+  if (/[ㄱ-ㅎㅏ-ㅣ]{5,}/.test(stripped)) return true;
+  const chars = Array.from(stripped);
   if (chars.length >= 4) {
     const jamoCount = chars.filter(c => /[ㄱ-ㅎㅏ-ㅣ]/.test(c)).length;
-    if (jamoCount / chars.length >= 0.75) return true;
+    if (jamoCount >= 4 && jamoCount / chars.length >= 0.75) return true;
   }
   return false;
 }

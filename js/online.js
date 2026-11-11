@@ -46,10 +46,11 @@
     /자지\s*(?:마|말|않|못|만|요|그래|도|러)/g,
     /(?:불|소리|음악|화면|조명|전원|촛불|거품|파도)[이가은는도]?\s*꺼져/g,
     /(?:가방|주머니|모래|서랍|바닥|상자)[을를도]?\s*뒤져/g,
-    /ㅗㅜㅑ/g
+    /ㅗㅜㅑ/g,
+    /ㅂㅈㄷㄱ/g
   ];
 
-  var SAFE_JAMO_GREETING = /([ㄱ-ㅎ]?)(ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅂㅂ|ㅎㅇ|ㅇㅈ|ㄹㅇ|ㅇㅋ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ)(?![ㄱ-ㅎ])/g;
+  var SAFE_JAMO_GREETING = /([ㄱ-ㅎ]?)(?:ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅂㅂ|ㅎㅇ|ㅇㅈ|ㄹㅇ|ㅇㅋ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ|ㅇㅇ|ㄴㄴ|ㄷㄷ){1,2}(?![ㄱ-ㅊㅌ-ㅍ])/g;
 
   var KOR_PROFANITY_WORDS = [
     '시발', '씨발', '시바', '씨바', '시빨', '씨빨', '시팔', '씨팔', '십팔', '십발', '씹발', '씹팔',
@@ -327,13 +328,17 @@
     var norm = normalizeInput(text).replace(/\s+/g, ' ').trim();
     if (!norm) return false;
     var compact = norm.replace(/\s+/g, '');
-    if (/(.)\1{5,}/u.test(compact)) return true;
-    if (/(.{2,5})\1{3,}/u.test(compact)) return true;
-    if (/[ㄱ-ㅎㅏ-ㅣ]{6,}/.test(compact)) return true;
-    var chars = Array.from(compact);
+    if (/(.)\1{4,}/u.test(compact)) return true;
+    if (/(.{2,5})\1{2,}/u.test(compact)) return true;
+    var strippedNorm = norm
+      .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅎㅇ|ㅂㅂ|ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅇㅋ|ㅇㅈ|ㄹㅇ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ|ㅇㅇ|ㄴㄴ|ㄷㄷ){1,2}(?:ㅋ{1,4}|ㅎ{1,4}|ㅠ{1,4}|ㅜ{1,4})?(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1')
+      .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅋ{1,4}|ㅎ{1,4}|ㅠ{1,4}|ㅜ{1,4})(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1');
+    var stripped = strippedNorm.replace(/\s+/g, '');
+    if (/[ㄱ-ㅎㅏ-ㅣ]{5,}/.test(stripped)) return true;
+    var chars = Array.from(stripped);
     if (chars.length >= 4) {
       var jamoCount = chars.filter(function (c) { return /[ㄱ-ㅎㅏ-ㅣ]/.test(c); }).length;
-      if (jamoCount / chars.length >= 0.75) return true;
+      if (jamoCount >= 4 && jamoCount / chars.length >= 0.75) return true;
     }
     return false;
   }
@@ -427,6 +432,7 @@
 
   G.ChatFilter = {
     hasProfanity: hasProfanity,
+    hasRepetitiveSpam: hasRepetitiveSpam,
     validateName: validateName,
     validateShellLetter: validateShellLetter,
     validateProximityChat: validateProximityChat,
