@@ -779,7 +779,7 @@ export class MulseomRoom extends DurableObject {
         const s = ws.deserializeAttachment();
         if (s && s.joined) {
           const lastSeen = Number(s.lastSeenAt || s.lastPoseAt || s.connectedAt || now);
-          if (now - lastSeen > 58000) {
+          if (now - lastSeen > 180000) {
             staleList.push({ ws, session: s });
             continue;
           }
@@ -791,13 +791,13 @@ export class MulseomRoom extends DurableObject {
     }
     if (staleList.length > 0) {
       for (const { ws: staleWs, session: staleSess } of staleList) {
-        this._evictGhostSocket(staleWs, staleSess, list);
+        this._evictGhostSocket(staleWs, staleSess, list, 4000, 'idle_stale');
       }
     }
     return list;
   }
 
-  _evictGhostSocket(targetWs, targetSess, activeList = null, closeCode = 4002, closeReason = 'replaced_or_stale') {
+  _evictGhostSocket(targetWs, targetSess, activeList = null, closeCode = 4000, closeReason = 'idle_stale') {
     if (!targetWs) return;
     if (targetSess && (Number(targetSess.pendingFgSec) || 0) > 0) {
       this._commitPendingFgStay(targetWs, targetSess, Date.now()).catch(() => {});
@@ -841,12 +841,13 @@ export class MulseomRoom extends DurableObject {
         const peerBase = String(s.name || '').trim().replace(/\d+$/, '');
         const peerIdleMs = now - Number(s.lastSeenAt || s.lastPoseAt || s.connectedAt || 0);
         const sameIpGhost = Boolean(
+          (!visitToken || !s.visitToken || s.visitToken === visitToken) &&
           ipKey &&
           s.ipKey &&
           s.ipKey === ipKey &&
           cleanBase &&
           (s.name === requestedName || peerBase === cleanBase) &&
-          peerIdleMs > 2500
+          peerIdleMs > 120000
         );
         if (sameVisit || sameMember || sameIpGhost) {
           toEvict.push({ ws, session: s, sameMember });
@@ -865,7 +866,7 @@ export class MulseomRoom extends DurableObject {
         );
         this._evictGhostSocket(item.ws, item.session, null, 4002, 'session_replaced');
       } else {
-        this._evictGhostSocket(item.ws, item.session);
+        this._evictGhostSocket(item.ws, item.session, null, 4000, 'idle_stale');
       }
     }
   }

@@ -638,6 +638,7 @@
 
     this._poseSendAcc = 0;
     this._idleKeepAcc = 0;
+    this._lastRawSendAt = 0;
     this._lastSentPose = null;
     this._lastSentSpace = null;
 
@@ -676,15 +677,35 @@
       } else if (document.visibilityState === 'visible') {
         self._fgVisible = true;
         self._fgAccumStartMs = Date.now();
-        if (self.wsBaseUrl && !self.closedIntentionally) {
+        if (self.wsBaseUrl && !self.closedIntentionally && !self._permanentlyBanned) {
           self._evictedByOtherSession = false;
-          if (!self.ws || self.ws.readyState === WebSocket.CLOSED) {
-            self.reconnectAttempts = 0;
-            self._scheduleReconnect(120);
+          if (!self.ws || self.ws.readyState === WebSocket.CLOSED || self.status !== 'connected') {
+            if (!self.ws || (self.ws.readyState !== WebSocket.CONNECTING && self.ws.readyState !== WebSocket.OPEN)) {
+              self.reconnectAttempts = 0;
+              self._scheduleReconnect(80);
+            }
           }
         }
       }
     });
+    var lastWakeCheckAt = 0;
+    var onWakeActivity = function () {
+      var now = Date.now();
+      if (now - lastWakeCheckAt < 1500) return;
+      lastWakeCheckAt = now;
+      if (!self.wsBaseUrl || self.closedIntentionally || self._permanentlyBanned) return;
+      if (!self.ws || self.ws.readyState === WebSocket.CLOSED || (self.status !== 'connected' && self.ws.readyState !== WebSocket.CONNECTING)) {
+        self._evictedByOtherSession = false;
+        self.reconnectAttempts = 0;
+        self._scheduleReconnect(80);
+      }
+    };
+    window.addEventListener('focus', onWakeActivity);
+    window.addEventListener('pageshow', onWakeActivity);
+    window.addEventListener('online', onWakeActivity);
+    window.addEventListener('pointerdown', onWakeActivity, { passive: true });
+    window.addEventListener('touchstart', onWakeActivity, { passive: true });
+    window.addEventListener('keydown', onWakeActivity, { passive: true });
   }
 
   MulseomOnlineClient.prototype.isConfigured = function () {
@@ -844,6 +865,12 @@
         return;
       }
       if (ev && ev.code === 4001) return;
+      if (ev && ev.code === 4003) {
+        self._permanentlyBanned = true;
+        self._evictedByOtherSession = true;
+        self._emitStatus('disconnected');
+        return;
+      }
       if (ev && ev.code === 4002 && ev.reason === 'session_replaced') {
         if (!self._handledSessionReplaced && typeof self.handlers.onSessionReplaced === 'function') {
           self.handlers.onSessionReplaced({
@@ -854,15 +881,11 @@
         }
         self._handledSessionReplaced = false;
         self._evictedByOtherSession = false;
-        self._scheduleReconnect(600);
+        self._scheduleReconnect(400);
         return;
       }
-      if (ev && (ev.code === 4002 || ev.code === 4003)) {
-        self._evictedByOtherSession = true;
-        self._emitStatus('disconnected');
-        return;
-      }
-      self._scheduleReconnect();
+      self._evictedByOtherSession = false;
+      self._scheduleReconnect(ev && (ev.code === 4000 || ev.code === 4002) ? 400 : undefined);
     };
 
     socket.onerror = function () {};
@@ -921,13 +944,9 @@
     var self = this;
     this.pingTimer = setInterval(function () {
       if (self.ws && self.ws.readyState === WebSocket.OPEN) {
-        try {
-          self.ws.send(JSON.stringify({ t: 'ping' }));
-        } catch (e) {
-          // 무시
-        }
+        self._sendRaw({ t: 'ping' });
       }
-    }, 18000);
+    }, 12000);
 
     // 15초마다 브라우저 전면 표시 시간을 서버에 주기적으로 저장 (ASMR 정적 감상 시간 포함 · 갑작스러운 종료 대비)
     this._stayFlushTimer = setInterval(function () {
@@ -975,6 +994,7 @@
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
     try {
       this.ws.send(JSON.stringify(obj));
+      this._lastRawSendAt = Date.now();
       return true;
     } catch (e) {
       return false;
@@ -1244,6 +1264,7 @@
     this.selfState.pose = pose;
     if (!this.selfState.active || !this.isConnected()) return;
     this._poseSendAcc = 0;
+    this._idleKeepAcc = 0;
     this._lastSentSpace = this.selfState.space;
     this._lastSentPose = pose;
     this._sendRaw({
@@ -1277,10 +1298,17 @@
     this.selfState.pose = pose;
 
     if (!this.selfState.active || !this.isConnected()) return;
+    var nowMs = Date.now();
+    if (nowMs - (this._lastRawSendAt || 0) >= 12000) {
+      this._sendRaw({ t: 'ping' });
+    }
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
+    var stepDt = typeof dt === 'number' && dt > 0 ? Math.min(dt, 1.0) : 0.016;
     var spaceChanged = this._lastSentSpace !== this.selfState.space;
-    this._poseSendAcc += dt;
+    this._poseSendAcc += stepDt;
+    this._idleKeepAcc += stepDt;
+    var forceIdleKeep = this._idleKeepAcc >= 20.0;
 
     var prev = this._lastSentPose;
     var stateChanged =
@@ -1307,7 +1335,7 @@
             ? 0.16
             : 0.30;
 
-    if (this._poseSendAcc < minInterval) return;
+    if (this._poseSendAcc < minInterval && !forceIdleKeep) return;
 
     var changed = stateChanged;
     if (!changed && prev) {
@@ -1325,10 +1353,11 @@
       }
     }
 
-    // 제자리에 멈춰 쉬고 있을 때는 추가 패킷을 전혀 보내지 않음 (요청 한도 100% 절약)
-    if (!changed) return;
+    // 제자리에 멈춰 쉬고 있을 때도 20초마다 1회씩은 생존·위치 유지 패킷을 전송해 유령 세션 오탐 방지
+    if (!changed && !forceIdleKeep) return;
 
     this._poseSendAcc = 0;
+    this._idleKeepAcc = 0;
     this._lastSentSpace = this.selfState.space;
     this._lastSentPose = pose;
 
