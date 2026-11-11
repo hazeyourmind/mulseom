@@ -733,6 +733,7 @@ const MUTED_DIVERS_STORAGE_KEY = 'mulseom_muted_divers_v1';
 
 class OceanMetaverseApp {
   constructor() {
+    window.oceanApp = this;
     this._cleanupLegacyGuestStorage();
 
     if (window.Game && window.Game._loadingSoundEngine) {
@@ -982,15 +983,15 @@ class OceanMetaverseApp {
     }
     this._focusCameraForWardrobe(this.isWardrobeOpen);
 
-    // 실제 첫 입체 WebGL 프레임 렌더링이 완료된 직후에만 물섬 로딩 화면을 전환!
+    // 실제 첫 입체 WebGL 프레임 렌더링이 완료된 직후에만 물섬 로딩 화면을 즉시 전환!
     if (this.controls && typeof this.controls.update === 'function') {
       this.controls.update(0.016);
     }
     this._updateLabels(0.016);
-    this._prewarmUnderwaterGPU();
     this.renderer.render(this.scene, this.camera);
     this.isSceneReady = true;
     this._completeLoadingScreen();
+    this._scheduleBackgroundUnderwaterPrewarm(350);
 
     if (this.isReturningAccountOnBoot) {
       setTimeout(() => {
@@ -1023,52 +1024,63 @@ class OceanMetaverseApp {
     requestAnimationFrame(this._animate);
   }
 
-  _prewarmUnderwaterGPU() {
-    if (!this.renderer) return;
-    if (typeof this.renderer.initTexture === 'function') {
-      const uploaded = new Set();
-      const uploadTex = (tex) => {
+  _scheduleBackgroundUnderwaterPrewarm(delayMs = 350) {
+    if (!this.renderer || typeof this.renderer.initTexture !== 'function') return;
+    if (!this._uploadedPrewarmTexSet) {
+      this._uploadedPrewarmTexSet = new Set();
+    }
+    if (!this._prewarmTexQueue) {
+      this._prewarmTexQueue = [];
+    }
+    if (this._prewarmDelayTimer) {
+      clearTimeout(this._prewarmDelayTimer);
+    }
+    this._prewarmDelayTimer = setTimeout(() => {
+      this._prewarmDelayTimer = null;
+      const uploaded = this._uploadedPrewarmTexSet;
+      const queue = this._prewarmTexQueue;
+      const enqueueTex = (tex) => {
         if (!tex || uploaded.has(tex)) return;
         uploaded.add(tex);
-        try {
-          this.renderer.initTexture(tex);
-        } catch (e) {}
+        queue.push(tex);
       };
+
       if (this.world) {
         if (this.world.underDomeMapByMood) {
-          Object.values(this.world.underDomeMapByMood).forEach(uploadTex);
+          Object.values(this.world.underDomeMapByMood).forEach(enqueueTex);
         }
         if (this.world.skyDomeMapByMood) {
-          Object.values(this.world.skyDomeMapByMood).forEach(uploadTex);
+          Object.values(this.world.skyDomeMapByMood).forEach(enqueueTex);
         }
         if (this.world.sunWindowMesh && this.world.sunWindowMesh.material && this.world.sunWindowMesh.material.map) {
-          uploadTex(this.world.sunWindowMesh.material.map);
+          enqueueTex(this.world.sunWindowMesh.material.map);
         }
         if (this.world.marineSnow && this.world.marineSnow.material && this.world.marineSnow.material.map) {
-          uploadTex(this.world.marineSnow.material.map);
+          enqueueTex(this.world.marineSnow.material.map);
         }
         if (this.world.ambientBubbles && this.world.ambientBubbles.material && this.world.ambientBubbles.material.map) {
-          uploadTex(this.world.ambientBubbles.material.map);
+          enqueueTex(this.world.ambientBubbles.material.map);
         }
       }
+
       if (this.creaturesMgr) {
         if (typeof this.creaturesMgr._getScaleBumpTex === 'function') {
           this.creaturesMgr._getScaleBumpTex();
         }
-        uploadTex(this.creaturesMgr._scaleBumpTex);
-        uploadTex(this.creaturesMgr._finRayTex);
-        uploadTex(this.creaturesMgr.heartTex);
-        uploadTex(this.creaturesMgr.popTex);
+        enqueueTex(this.creaturesMgr._scaleBumpTex);
+        enqueueTex(this.creaturesMgr._finRayTex);
+        enqueueTex(this.creaturesMgr.heartTex);
+        enqueueTex(this.creaturesMgr.popTex);
         if (this.creaturesMgr._skinMatCache instanceof Map) {
           this.creaturesMgr._skinMatCache.forEach((mat) => {
-            if (mat && mat.map) uploadTex(mat.map);
-            if (mat && mat.bumpMap) uploadTex(mat.bumpMap);
+            if (mat && mat.map) enqueueTex(mat.map);
+            if (mat && mat.bumpMap) enqueueTex(mat.bumpMap);
           });
         }
         if (this.creaturesMgr._matCache instanceof Map) {
           this.creaturesMgr._matCache.forEach((mat) => {
-            if (mat && mat.map) uploadTex(mat.map);
-            if (mat && mat.bumpMap) uploadTex(mat.bumpMap);
+            if (mat && mat.map) enqueueTex(mat.map);
+            if (mat && mat.bumpMap) enqueueTex(mat.bumpMap);
           });
         }
         if (Array.isArray(this.creaturesMgr.creatures)) {
@@ -1080,23 +1092,45 @@ class OceanMetaverseApp {
               if (!m) return;
               if (Array.isArray(m)) {
                 for (let k = 0; k < m.length; k++) {
-                  if (m[k] && m[k].map) uploadTex(m[k].map);
-                  if (m[k] && m[k].bumpMap) uploadTex(m[k].bumpMap);
+                  if (m[k] && m[k].map) enqueueTex(m[k].map);
+                  if (m[k] && m[k].bumpMap) enqueueTex(m[k].bumpMap);
                 }
               } else {
-                if (m.map) uploadTex(m.map);
-                if (m.bumpMap) uploadTex(m.bumpMap);
+                if (m.map) enqueueTex(m.map);
+                if (m.bumpMap) enqueueTex(m.bumpMap);
               }
             });
           }
         }
       }
-    }
-    if (typeof this.renderer.compile === 'function') {
-      try {
-        this.renderer.compile(this.scene, this.camera);
-      } catch (e) {}
-    }
+
+      if (this._prewarmPumpRunning) return;
+      this._prewarmPumpRunning = true;
+      const pumpStep = () => {
+        if (!this.renderer || queue.length === 0) {
+          this._prewarmPumpRunning = false;
+          return;
+        }
+        const batchCount = 4;
+        for (let b = 0; b < batchCount && queue.length > 0; b++) {
+          const nextTex = queue.shift();
+          if (!nextTex) continue;
+          try {
+            this.renderer.initTexture(nextTex);
+          } catch (e) {}
+        }
+        if (queue.length > 0) {
+          requestAnimationFrame(pumpStep);
+        } else {
+          this._prewarmPumpRunning = false;
+        }
+      };
+      requestAnimationFrame(pumpStep);
+    }, delayMs);
+  }
+
+  _prewarmUnderwaterGPU() {
+    this._scheduleBackgroundUnderwaterPrewarm(350);
   }
 
   _completeLoadingScreen() {

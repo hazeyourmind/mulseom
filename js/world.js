@@ -1215,13 +1215,13 @@ class IslandOceanWorld {
     return mesh;
   }
 
-  // 살아 숨 쉬는 하늘(구름·태양·노을해·보름달·별빛·은하수)과 바닷속 수직 빛창 그라데이션 환경 돔!
-  _buildEnvironmentDome() {
-    const THREE = window.THREE;
-    const backSide = THREE.BackSide !== undefined ? THREE.BackSide : THREE.DoubleSide;
+  _ensureSkyDomeTex(moodId = 'day') {
+    if (!this.skyDomeMapByMood) this.skyDomeMapByMood = {};
+    const key = (moodId === 'sunset' || moodId === 'moonlight') ? moodId : 'day';
+    if (this.skyDomeMapByMood[key]) return this.skyDomeMapByMood[key];
 
-    this.skyDomeMapByMood = {
-      day: window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
+    if (key === 'day') {
+      this.skyDomeMapByMood.day = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0.00, '#3688df');
         g.addColorStop(0.16, '#5eb3ef');
@@ -1234,7 +1234,6 @@ class IslandOceanWorld {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 수평선 위를 감싸는 맑고 청량한 에메랄드·크림빛 대기 산란 빛띠
         const hz = ctx.createLinearGradient(0, h * 0.40, 0, h * 0.55);
         hz.addColorStop(0.0, 'rgba(255, 254, 246, 0.0)');
         hz.addColorStop(0.45, 'rgba(255, 253, 240, 0.44)');
@@ -1243,7 +1242,6 @@ class IslandOceanWorld {
         ctx.fillStyle = hz;
         ctx.fillRect(0, h * 0.40, w, h * 0.15);
 
-        // 높은 하늘에 실크처럼 결이 살아있는 상층 새털구름(권운) 베일
         for (let i = 0; i < 28; i++) {
           const cx = (i * 97 + 31) % w;
           const cy = h * (0.16 + (i % 7) * 0.038);
@@ -1264,8 +1262,9 @@ class IslandOceanWorld {
             ctx.restore();
           }
         }
-      }),
-      sunset: window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
+      });
+    } else if (key === 'sunset') {
+      this.skyDomeMapByMood.sunset = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0.00, '#364578');
         g.addColorStop(0.15, '#6b5b96');
@@ -1279,7 +1278,6 @@ class IslandOceanWorld {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 수평선을 물들이는 따스한 코랄·피치·골드 매직아워 노을 후광
         const sg = ctx.createLinearGradient(0, h * 0.35, 0, h * 0.54);
         sg.addColorStop(0.0, 'rgba(255, 168, 140, 0.0)');
         sg.addColorStop(0.5, 'rgba(255, 212, 158, 0.38)');
@@ -1287,7 +1285,6 @@ class IslandOceanWorld {
         ctx.fillStyle = sg;
         ctx.fillRect(0, h * 0.35, w, h * 0.19);
 
-        // 노을빛 수평선 살구·금빛 번짐과 코랄 핑크 상층 구름결
         for (let i = 0; i < 26; i++) {
           const cx = (i * 103 + 29) % w;
           const cy = h * (0.21 + (i % 6) * 0.040);
@@ -1308,8 +1305,9 @@ class IslandOceanWorld {
             ctx.restore();
           }
         }
-      }),
-      moonlight: window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
+      });
+    } else {
+      this.skyDomeMapByMood.moonlight = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0.00, '#020612');
         g.addColorStop(0.16, '#050d21');
@@ -1322,7 +1320,6 @@ class IslandOceanWorld {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        // 수평선 위로 은은하게 피어오르는 달빛 바다 안개 후광
         const mHz = ctx.createLinearGradient(0, h * 0.38, 0, h * 0.53);
         mHz.addColorStop(0.0, 'rgba(96, 156, 220, 0.0)');
         mHz.addColorStop(0.55, 'rgba(96, 156, 220, 0.10)');
@@ -1330,7 +1327,6 @@ class IslandOceanWorld {
         ctx.fillStyle = mHz;
         ctx.fillRect(0, h * 0.38, w, h * 0.15);
 
-        // 밤하늘을 우아한 아치 곡선으로 가로지르는 부드러운 민트·라벤더 은하수 성운 (경계선 없이 자연스러운 그라데이션)
         for (let i = 0; i < 44; i++) {
           const t = i / 44;
           const cx = t * w;
@@ -1363,72 +1359,89 @@ class IslandOceanWorld {
             ctx.restore();
           }
         }
-      })
-    };
+      });
+    }
+    return this.skyDomeMapByMood[key];
+  }
 
-    // 수중 돔(512x512): 각진 사각 줄무늬 없이 위쪽 수면 빛창(스넬의 창)에서 비단결처럼 부드럽게 번져 내리는 맑은 에메랄드 수중 대기 그라데이션!
-    const paintUnderwaterDome = (ctx, w, h, stops, zenithRgba, curtainRgb) => {
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      stops.forEach(([p, col]) => g.addColorStop(p, col));
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+  _paintUnderwaterDomeCanvas(ctx, w, h, stops, zenithRgba, curtainRgb) {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    stops.forEach(([p, col]) => g.addColorStop(p, col));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
 
-      // 머리 위 해수면 중앙에서 둥글게 퍼지는 부드러운 스넬의 빛창 후광 (수평선 아래로 침범하지 않도록 상반구 한정)
-      const zg = ctx.createRadialGradient(w * 0.5, 0, w * 0.02, w * 0.5, 0, h * 0.46);
-      zg.addColorStop(0.0, zenithRgba);
-      zg.addColorStop(0.48, `rgba(${curtainRgb}, 0.085)`);
-      zg.addColorStop(1.0, `rgba(${curtainRgb}, 0.0)`);
-      ctx.fillStyle = zg;
-      ctx.fillRect(0, 0, w, h * 0.48);
+    const zg = ctx.createRadialGradient(w * 0.5, 0, w * 0.02, w * 0.5, 0, h * 0.46);
+    zg.addColorStop(0.0, zenithRgba);
+    zg.addColorStop(0.48, `rgba(${curtainRgb}, 0.085)`);
+    zg.addColorStop(1.0, `rgba(${curtainRgb}, 0.0)`);
+    ctx.fillStyle = zg;
+    ctx.fillRect(0, 0, w, h * 0.48);
 
-      // 원주 전체가 2π 주기로 매끄럽게 이어지는 실크 윤슬 커튼
-      const maxH = h * 0.47;
-      for (let x = 0; x < w; x += 2) {
-        const th = (x / w) * Math.PI * 2;
-        const wave =
-          Math.pow(0.5 + 0.5 * Math.sin(th * 3 + 0.4), 2.6) * 0.52 +
-          Math.pow(0.5 + 0.5 * Math.cos(th * 5 - 1.1), 3.2) * 0.34 +
-          Math.pow(0.5 + 0.5 * Math.sin(th * 8 + 2.0), 4.0) * 0.14;
-        const aTop = (0.032 + wave * 0.095).toFixed(4);
-        const aMid = (0.010 + wave * 0.036).toFixed(4);
-        const rg = ctx.createLinearGradient(0, 0, 0, maxH);
-        rg.addColorStop(0.00, `rgba(${curtainRgb}, ${aTop})`);
-        rg.addColorStop(0.45, `rgba(${curtainRgb}, ${aMid})`);
-        rg.addColorStop(1.00, `rgba(${curtainRgb}, 0.0)`);
-        ctx.fillStyle = rg;
-        ctx.fillRect(x, 0, 2, maxH);
-      }
-    };
+    const maxH = h * 0.47;
+    for (let x = 0; x < w; x += 2) {
+      const th = (x / w) * Math.PI * 2;
+      const wave =
+        Math.pow(0.5 + 0.5 * Math.sin(th * 3 + 0.4), 2.6) * 0.52 +
+        Math.pow(0.5 + 0.5 * Math.cos(th * 5 - 1.1), 3.2) * 0.34 +
+        Math.pow(0.5 + 0.5 * Math.sin(th * 8 + 2.0), 4.0) * 0.14;
+      const aTop = (0.032 + wave * 0.095).toFixed(4);
+      const aMid = (0.010 + wave * 0.036).toFixed(4);
+      const rg = ctx.createLinearGradient(0, 0, 0, maxH);
+      rg.addColorStop(0.00, `rgba(${curtainRgb}, ${aTop})`);
+      rg.addColorStop(0.45, `rgba(${curtainRgb}, ${aMid})`);
+      rg.addColorStop(1.00, `rgba(${curtainRgb}, 0.0)`);
+      ctx.fillStyle = rg;
+      ctx.fillRect(x, 0, 2, maxH);
+    }
+  }
 
-    this.underDomeMapByMood = {
-      day: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
-        paintUnderwaterDome(ctx, w, h, [
+  _ensureUnderDomeTex(moodId = 'day') {
+    if (!this.underDomeMapByMood) this.underDomeMapByMood = {};
+    const key = (moodId === 'sunset' || moodId === 'moonlight') ? moodId : 'day';
+    if (this.underDomeMapByMood[key]) return this.underDomeMapByMood[key];
+
+    if (key === 'day') {
+      this.underDomeMapByMood.day = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+        this._paintUnderwaterDomeCanvas(ctx, w, h, [
           [0.00, '#c0fcf8'],
           [0.16, '#5cd6e2'],
           [0.36, '#2daec6'],
           [0.48, '#239ab8'],
           [1.00, '#239ab8']
         ], 'rgba(222, 255, 252, 0.24)', '200, 252, 248');
-      }),
-      sunset: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
-        paintUnderwaterDome(ctx, w, h, [
+      });
+    } else if (key === 'sunset') {
+      this.underDomeMapByMood.sunset = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+        this._paintUnderwaterDomeCanvas(ctx, w, h, [
           [0.00, '#f5d9c4'],
           [0.17, '#58b4cc'],
           [0.36, '#2b90b4'],
           [0.48, '#2482a8'],
           [1.00, '#2482a8']
         ], 'rgba(255, 236, 212, 0.18)', '246, 228, 206');
-      }),
-      moonlight: window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
-        paintUnderwaterDome(ctx, w, h, [
+      });
+    } else {
+      this.underDomeMapByMood.moonlight = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+        this._paintUnderwaterDomeCanvas(ctx, w, h, [
           [0.00, '#2b6e99'],
           [0.18, '#123e66'],
           [0.36, '#0a2747'],
           [0.48, '#071d38'],
           [1.00, '#071d38']
         ], 'rgba(120, 188, 232, 0.14)', '110, 178, 224');
-      })
-    };
+      });
+    }
+    return this.underDomeMapByMood[key];
+  }
+
+  // 살아 숨 쉬는 하늘(구름·태양·노을해·보름달·별빛·은하수)과 바닷속 수직 빛창 그라데이션 환경 돔! (초기 무드 1개만 즉시 생성 후 나머지는 백그라운드 지연 생성)
+  _buildEnvironmentDome() {
+    const THREE = window.THREE;
+    const backSide = THREE.BackSide !== undefined ? THREE.BackSide : THREE.DoubleSide;
+
+    this.skyDomeMapByMood = {};
+    this.underDomeMapByMood = {};
+    this._ensureSkyDomeTex('day');
 
     const domeGeo = new THREE.SphereGeometry(215, 32, 22);
     this.envDomeMat = new THREE.MeshBasicMaterial({
@@ -1441,6 +1454,29 @@ class IslandOceanWorld {
     this.envDomeMesh = new THREE.Mesh(domeGeo, this.envDomeMat);
     this.envDomeMesh.renderOrder = -100;
     this.scene.add(this.envDomeMesh);
+
+    // 로딩 종료 후 백그라운드에서 프레임당 1개씩 나머지 하늘·수중 돔 텍스처를 여유 있게 생성
+    const deferredJobs = [
+      () => this._ensureUnderDomeTex('day'),
+      () => this._ensureSkyDomeTex('sunset'),
+      () => this._ensureSkyDomeTex('moonlight'),
+      () => this._ensureUnderDomeTex('sunset'),
+      () => this._ensureUnderDomeTex('moonlight')
+    ];
+    setTimeout(() => {
+      const stepJob = () => {
+        const fn = deferredJobs.shift();
+        if (fn) {
+          try { fn(); } catch (e) {}
+        }
+        if (deferredJobs.length > 0 && typeof requestAnimationFrame === 'function') {
+          setTimeout(() => requestAnimationFrame(stepJob), 120);
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(stepJob);
+      }
+    }, 900);
 
     // 물 밖(해변·수면·내 해변 아지트)에서 올려다볼 때 마음을 탁 트이게 해주는 심리스 3D 볼륨 뭉게구름 16점과 고해상도 태양·노을해·보름달!
     this.skySceneryGroup = new THREE.Group();
@@ -8222,8 +8258,9 @@ class IslandOceanWorld {
     if (this.envDomeMesh && this.envDomeMat) {
       this.envDomeMesh.position.set(px, 0, pz);
       this.envDomeMesh.scale.setScalar(isOpenSkySpace ? 1.0 : 0.40);
-      const mapTable = isOpenSkySpace ? this.skyDomeMapByMood : this.underDomeMapByMood;
-      const desiredMap = (mapTable && mapTable[moodKey]) || (mapTable && mapTable.day);
+      const desiredMap = isOpenSkySpace
+        ? (this._ensureSkyDomeTex(moodKey) || this._ensureSkyDomeTex('day'))
+        : (this._ensureUnderDomeTex(moodKey) || this._ensureUnderDomeTex('day'));
       if (desiredMap && this.envDomeMat.map !== desiredMap) {
         this.envDomeMat.map = desiredMap;
       }

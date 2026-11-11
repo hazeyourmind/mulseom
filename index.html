@@ -220,7 +220,7 @@
         if (hideTimer) clearTimeout(hideTimer);
         hideTimer = setTimeout(function () {
           if (loaderEl) loaderEl.classList.add('hidden');
-        }, 600);
+        }, 320);
       }
 
       function showDevPasswordGate() {
@@ -384,34 +384,19 @@
         return false;
       }
 
-      function finish(immediate) {
+      function finish() {
         if (state.finished) return;
         state.finished = true;
         state.isGameReady = true;
         state.targetProgress = 100;
-        if (immediate) {
-          state.progress = 100;
-          renderProgressUI(100);
-          if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
-          if (cycleTimer) { clearInterval(cycleTimer); cycleTimer = null; }
-          if (swapTimer) { clearTimeout(swapTimer); swapTimer = null; }
-          if (doneHoldTimer) { clearTimeout(doneHoldTimer); doneHoldTimer = null; }
-          triggerFadeOutAndHide();
-          return;
-        }
-        if (!progressTimer) {
-          progressTimer = setInterval(tickProgress, 28);
-        }
-        // 탭 백그라운드나 모바일 저전력 모드 등으로 인터벌이 지연되더라도 최대 800ms 내에 반드시 전환
-        setTimeout(function () {
-          if (!state.fadingOut && !state.hasError) {
-            state.progress = 100;
-            renderProgressUI(100);
-            if (progWrapEl) progWrapEl.classList.add('is-complete');
-            if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
-            triggerFadeOutAndHide();
-          }
-        }, 800);
+        state.progress = 100;
+        renderProgressUI(100);
+        if (progWrapEl) progWrapEl.classList.add('is-complete');
+        if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+        if (cycleTimer) { clearInterval(cycleTimer); cycleTimer = null; }
+        if (swapTimer) { clearTimeout(swapTimer); swapTimer = null; }
+        if (doneHoldTimer) { clearTimeout(doneHoldTimer); doneHoldTimer = null; }
+        triggerFadeOutAndHide();
       }
 
       function showError(msg) {
@@ -1739,22 +1724,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=290"></script>
-  <script src="js/online.js?v=290"></script>
-  <script src="js/auth.js?v=290"></script>
-  <script src="js/sound.js?v=290"></script>
+  <script src="js/config.js?v=291"></script>
+  <script src="js/online.js?v=291"></script>
+  <script src="js/auth.js?v=291"></script>
+  <script src="js/sound.js?v=291"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=290"></script>
+  <script src="js/character.js?v=291"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=290"></script>
+  <script src="js/world.js?v=291"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=290"></script>
+  <script src="js/species_data.js?v=291"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=290"></script>
+  <script src="js/creatures.js?v=291"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=290"></script>
+  <script src="js/main.js?v=291"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
@@ -1822,7 +1807,7 @@
           }
         }
         if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-          var timer = setTimeout(proceed, 650);
+          var timer = setTimeout(proceed, 180);
           document.fonts.ready.then(function () {
             clearTimeout(timer);
             proceed();

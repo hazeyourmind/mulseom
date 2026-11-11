@@ -141,7 +141,7 @@
       }
     },
 
-    // 게임 시작 전에 로그인 상태와 저장된 기록을 미리 불러옴 (최대 timeoutMs 대기 후 방문자로 시작)
+    // 게임 시작 전에 로그인 상태와 저장된 기록을 미리 불러옴 (비로그인 방문자는 0ms 즉시 시작!)
     boot: function (timeoutMs) {
       var self = this;
       this.enabled = this.isEnabled();
@@ -149,7 +149,8 @@
       this._consumeRedirectFragment();
       this.token = readToken();
 
-      var provReq = fetch(apiBase() + '/auth/providers', { cache: 'no-store' })
+      // 제공자 목록은 백그라운드에서 비동기로 갱신 (부팅 차단 안 함)
+      fetch(apiBase() + '/auth/providers', { cache: 'no-store' })
         .then(function (r) {
           return r.json();
         })
@@ -157,6 +158,11 @@
           if (j && j.providers) self.providers = j.providers;
         })
         .catch(function () {});
+
+      // 비로그인 방문자(!self.token & !this._pendingSignupToken)는 네트워크 응답을 기다리지 않고 0ms 즉시 부팅!
+      if (!this.token && !this._pendingSignupToken) {
+        return Promise.resolve(null);
+      }
 
       // 탈퇴한 계정이거나 미가입 소셜 계정인 경우: 자동 로그인하지 않고 반드시 회원가입 진행 여부를 먼저 물어봄
       var signupStep = Promise.resolve();
@@ -207,9 +213,7 @@
 
       return signupStep.then(function () {
         if (!self.token) {
-          return withTimeout(provReq, 1800).catch(function () {}).then(function () {
-            return null;
-          });
+          return null;
         }
 
         function fetchMeOnce() {
@@ -221,7 +225,7 @@
               headers: meHeaders,
               cache: 'no-store'
             }),
-            3200
+            1800
           ).then(function (r) {
             if (r.status === 401) {
               writeToken('');
@@ -315,9 +319,6 @@
         }
 
         var meReq = fetchMeOnce()
-          .catch(function () {
-            return fetchMeOnce();
-          })
           .then(function (j) {
             if (j && j.ok && j.user) {
               self._serverProfileLoaded = true;
@@ -338,7 +339,7 @@
             return self.user;
           });
 
-        return withTimeout(Promise.all([meReq, provReq]), 8000)
+        return withTimeout(meReq, 1800)
           .then(function () {
             return self.user;
           })

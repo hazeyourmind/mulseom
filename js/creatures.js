@@ -155,7 +155,6 @@ class SeaCreaturesManager {
     this.isMobileGPU = isMobileGPU;
     this._initSharedGeos();
     this._buildParticleMaterials();
-    this._getScaleBumpTex();
     this._spawnAll100Species();
     this._spawnSecretRealmAmbientCreatures();
   }
@@ -7833,7 +7832,7 @@ class SeaCreaturesManager {
       spermwhale: 2
     };
 
-    catalog.forEach((spec) => {
+    const spawnSingleSpec = (spec) => {
       const zKey = spec.depthZone || 'reef';
       zoneIndexMap[zKey] = (zoneIndexMap[zKey] || 0) + 1;
       const slot = zoneIndexMap[zKey];
@@ -7935,10 +7934,50 @@ class SeaCreaturesManager {
           schoolGroup.members.push(created);
         }
       }
-    });
+    };
 
-    // 정착 산호·해초·해저 은신처가 모두 생성된 직후 생태계 서식지(은신 굴·항아리·게 둥지 / 산호 군집 / 해초 군집) 매칭!
-    this._assignEcologicalHabitats();
+    // 부팅 첫 프레임에는 해변(물 밖)에서 보이지 않는 바닷속 생물을 동기 생성하지 않고,
+    // 매 프레임 9종씩 비동기 분할 생성(Time-Sliced Background Spawning)하여 초기 로딩을 초고속화!
+    let cursor = 0;
+    const batchSize = 9;
+    const finishSpawning = () => {
+      this._assignEcologicalHabitats();
+      if (window.oceanApp && typeof window.oceanApp._applyRestoredProgress === 'function') {
+        window.oceanApp._applyRestoredProgress();
+      }
+      if (window.oceanApp && typeof window.oceanApp._updateBookBadge === 'function') {
+        window.oceanApp._updateBookBadge();
+      }
+      if (window.oceanApp && typeof window.oceanApp._syncActiveBuddyChipUI === 'function') {
+        window.oceanApp._syncActiveBuddyChipUI();
+      }
+      if (window.oceanApp && typeof window.oceanApp._scheduleBackgroundUnderwaterPrewarm === 'function') {
+        window.oceanApp._scheduleBackgroundUnderwaterPrewarm(120);
+      }
+    };
+
+    const stepSpawnBatch = () => {
+      const end = Math.min(catalog.length, cursor + batchSize);
+      for (; cursor < end; cursor++) {
+        const spec = catalog[cursor];
+        if (spec) spawnSingleSpec(spec);
+      }
+      if (cursor < catalog.length) {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(stepSpawnBatch);
+        } else {
+          setTimeout(stepSpawnBatch, 16);
+        }
+      } else {
+        finishSpawning();
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(stepSpawnBatch);
+    } else {
+      stepSpawnBatch();
+    }
   }
 
   _assignEcologicalHabitats() {
@@ -8177,6 +8216,7 @@ class SeaCreaturesManager {
       ? (spaceId === 'my_sanctuary' ? Math.min(1.48, rawScale) : Math.min(3.5, rawScale))
       : Number((rawScale * indivScaleMult).toFixed(3));
     root.scale.setScalar(effectiveScale);
+    root.visible = false;
     const parentGroup = (realmOpts && realmOpts.parentGroup) ? realmOpts.parentGroup : this.publicCreaturesGroup;
     parentGroup.add(root);
 
