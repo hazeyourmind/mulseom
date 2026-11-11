@@ -235,6 +235,18 @@ class OceanSoundEngine {
     this.hotSpringSpatialGain = null;
     this.hotSpringPanner = null;
     this._lastHotSpringUpdateMs = 0;
+    this.campfireBus = null;
+    this.campfirePanner = null;
+    this.campfireInput = null;
+    this.campfireBedGain = null;
+    this.campfireTimer = null;
+    this._campfireClusterTimers = [];
+    this.nearestCampfireDist = 999;
+    this.isSittingAtCampfire = false;
+    this.nearestCampfirePos = null;
+    this._campfireAtten = 0;
+    this._lastCampfireGainUpdateMs = 0;
+    this._nextFlamePuffAt = 0;
     this.shorePanners = [];
     this.sfxBus = null;
 
@@ -346,7 +358,8 @@ class OceanSoundEngine {
           this.bubblesBus,
           this.bowlBus,
           this.whaleBus,
-          this.sfxBus
+          this.sfxBus,
+          this.campfireBus
         ].forEach(bus => {
           if (bus) bus.connect(this.masterGain);
         });
@@ -552,6 +565,14 @@ class OceanSoundEngine {
       clearTimeout(this.caveDropTimer);
       this.caveDropTimer = null;
     }
+    if (this.campfireTimer) {
+      clearTimeout(this.campfireTimer);
+      this.campfireTimer = null;
+    }
+    if (Array.isArray(this._campfireClusterTimers) && this._campfireClusterTimers.length > 0) {
+      this._campfireClusterTimers.forEach(tid => clearTimeout(tid));
+      this._campfireClusterTimers = [];
+    }
     if (this._html5UnlockAudio) {
       try { this._html5UnlockAudio.pause(); } catch (e) {}
     }
@@ -580,6 +601,7 @@ class OceanSoundEngine {
         this.bowlBus,
         this.whaleBus,
         this.sfxBus,
+        this.campfireBus,
         this.immersionFilter,
         this.spotThemeFilter,
         this.meditationReverbWet
@@ -659,6 +681,9 @@ class OceanSoundEngine {
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
+    if (!this.campfireTimer && this.waterMode === 'land' && this.nearestCampfireDist <= 9.5) {
+      this._scheduleCampfireCrackles(true);
+    }
     if (this.currentSpotId && !this.spotThemeTimer) {
       const spotToRestore = this.currentSpotId;
       this.currentSpotId = null;
@@ -1417,7 +1442,7 @@ class OceanSoundEngine {
   }
 
   // 매 프레임 캐릭터·카메라 위치만 가볍게 갱신 (iOS WebKit에서 화면 잠금 시 버퍼 링잉을 유발하는 AudioListener 60fps 자동화 완전 제거!)
-  updateSpatialListener(cameraPos, playerPos) {
+  updateSpatialListener(cameraPos, playerPos, nearestCampfireDist = undefined, isSittingAtCampfire = false, campfirePos = null) {
     if (!this.ctx || !this.enabled || this._isBackgrounded) return;
     const pos = playerPos || (cameraPos && cameraPos.position) || cameraPos;
     if (!pos) return;
@@ -1438,6 +1463,85 @@ class OceanSoundEngine {
         const dist = Math.hypot(dx, dy, dz);
         const atten = 5.5 / (5.5 + 1.15 * Math.max(0, dist - 5.5));
         this.hotSpringSpatialGain.gain.value = 0.14 * Math.max(0, Math.min(1, atten));
+      }
+    }
+
+    if (nearestCampfireDist !== undefined) {
+      this.setNearestCampfireDistance(nearestCampfireDist, isSittingAtCampfire, campfirePos);
+    }
+  }
+
+  // 모닥불 최근접 거리 및 착석 상태에 따른 불멍 ASMR 볼륨·공간 패닝·스케줄러 제어
+  setNearestCampfireDistance(dist, isSittingAtCampfire = false, campfirePos = null) {
+    const safeDist = Number.isFinite(Number(dist)) ? Math.max(0, Number(dist)) : 999;
+    this.nearestCampfireDist = safeDist;
+    this.isSittingAtCampfire = Boolean(isSittingAtCampfire);
+    if (campfirePos && Number.isFinite(Number(campfirePos.x)) && Number.isFinite(Number(campfirePos.z))) {
+      this.nearestCampfirePos = {
+        x: Number(campfirePos.x),
+        y: Number.isFinite(Number(campfirePos.y)) ? Number(campfirePos.y) : 0.25,
+        z: Number(campfirePos.z)
+      };
+    }
+
+    const canPlayCampfire = Boolean(
+      this.ctx &&
+      this.enabled &&
+      !this.userMuted &&
+      !this.isLoadingScreenMode &&
+      !this._isBackgrounded &&
+      this.waterMode === 'land' &&
+      safeDist <= 9.5
+    );
+
+    let atten = 0.0;
+    if (canPlayCampfire) {
+      if (this.isSittingAtCampfire || safeDist <= 3.8) {
+        atten = 1.0;
+      } else {
+        const norm = Math.max(0, Math.min(1, (safeDist - 3.8) / (9.5 - 3.8)));
+        atten = 0.5 * (1 + Math.cos(Math.PI * norm));
+      }
+    }
+
+    const prevAtten = this._campfireAtten || 0;
+    this._campfireAtten = atten;
+
+    if (this.ctx && this.campfireBus && !this._isBackgrounded) {
+      const nowMs = Date.now();
+      const crossedZero = (prevAtten <= 0.005 && atten > 0.005) || (prevAtten > 0.005 && atten <= 0.005);
+      if (crossedZero || nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90) {
+        this._lastCampfireGainUpdateMs = nowMs;
+        const now = this.ctx.currentTime;
+        const targetBusGain = 0.88 * atten;
+        try {
+          this.campfireBus.gain.cancelScheduledValues(now);
+          this.campfireBus.gain.setValueAtTime(this.campfireBus.gain.value, now);
+          this.campfireBus.gain.linearRampToValueAtTime(targetBusGain, now + 0.14);
+        } catch (e) {
+          this.campfireBus.gain.value = targetBusGain;
+        }
+        if (this.campfirePanner && this.nearestCampfirePos && this.listenerPos) {
+          const dx = this.nearestCampfirePos.x - (this.listenerPos.x || 0);
+          const maxPan = (this.isSittingAtCampfire || safeDist <= 2.8) ? 0.22 : 0.52;
+          const panVal = Math.max(-maxPan, Math.min(maxPan, dx / Math.max(4.2, safeDist)));
+          this.campfirePanner.pan.value = panVal;
+        }
+      }
+    }
+
+    if (canPlayCampfire && atten > 0.01) {
+      if (!this.campfireTimer) {
+        this._scheduleCampfireCrackles(true);
+      }
+    } else {
+      if (this.campfireTimer) {
+        clearTimeout(this.campfireTimer);
+        this.campfireTimer = null;
+      }
+      if (Array.isArray(this._campfireClusterTimers) && this._campfireClusterTimers.length > 0) {
+        this._campfireClusterTimers.forEach(tid => clearTimeout(tid));
+        this._campfireClusterTimers = [];
       }
     }
   }
@@ -1535,6 +1639,18 @@ class OceanSoundEngine {
     this.whaleBus.gain.value = 0.0001;
     this.sfxBus = this.ctx.createGain();
     this.sfxBus.gain.value = 0.74;
+    this.campfireBus = this.ctx.createGain();
+    this.campfireBus.gain.value = 0.0;
+    this.campfirePanner = typeof this.ctx.createStereoPanner === 'function'
+      ? this.ctx.createStereoPanner()
+      : null;
+    if (this.campfirePanner) {
+      this.campfirePanner.pan.value = 0.0;
+      this.campfirePanner.connect(this.campfireBus);
+      this.campfireInput = this.campfirePanner;
+    } else {
+      this.campfireInput = this.campfireBus;
+    }
 
     // 명상용 6탭 비순환(Feed-Forward) 벨벳 리버브 네트워크 구축
     this._setupMeditationReverbBus();
@@ -1571,7 +1687,8 @@ class OceanSoundEngine {
       this.bubblesBus,
       this.bowlBus,
       this.whaleBus,
-      this.sfxBus
+      this.sfxBus,
+      this.campfireBus
     ].forEach(bus => bus.connect(this.masterGain));
     this._busesConnected = true;
 
@@ -1737,6 +1854,43 @@ class OceanSoundEngine {
     hsSrc.start(this.ctx.currentTime, 2.4);
     this._loopSources.push(hsSrc);
 
+    // =========================================================================
+    // 3) 해변 모닥불 포근한 온기 베이스(Warm Hearth Bed):
+    //    모닥불 앞에 다가갔을 때만 90~240Hz 대역의 아늑한 저역 온기가 은은하게 감싸줍니다.
+    // =========================================================================
+    if (this.velvetBuffer && this.campfireInput) {
+      const cfBedSrc = this.ctx.createBufferSource();
+      cfBedSrc.buffer = this.velvetBuffer;
+      cfBedSrc.loop = true;
+      cfBedSrc.playbackRate.value = 0.86;
+
+      const cfBedHp = this.ctx.createBiquadFilter();
+      cfBedHp.type = 'highpass';
+      cfBedHp.frequency.value = 90;
+      cfBedHp.Q.value = 0.45;
+
+      const cfBedBp = this.ctx.createBiquadFilter();
+      cfBedBp.type = 'bandpass';
+      cfBedBp.frequency.value = 158;
+      cfBedBp.Q.value = 0.85;
+
+      const cfBedLp = this.ctx.createBiquadFilter();
+      cfBedLp.type = 'lowpass';
+      cfBedLp.frequency.value = 240;
+      cfBedLp.Q.value = 0.45;
+
+      this.campfireBedGain = this.ctx.createGain();
+      this.campfireBedGain.gain.value = 0.036;
+
+      cfBedSrc.connect(cfBedHp);
+      cfBedHp.connect(cfBedBp);
+      cfBedBp.connect(cfBedLp);
+      cfBedLp.connect(this.campfireBedGain);
+      this.campfireBedGain.connect(this.campfireInput);
+      cfBedSrc.start(this.ctx.currentTime, 1.7);
+      this._loopSources.push(cfBedSrc);
+    }
+
     // 물속에서 바람 소리처럼 들리던 중고역 glideSrc / rainSrc 연속 노이즈 루프를 완전히 제거!
     this.glideGain = null;
     this.rainToneFilter = null;
@@ -1749,6 +1903,220 @@ class OceanSoundEngine {
     this._scheduleDeepBubbles();
     this._scheduleSurfaceLapping();
     this._scheduleWhaleSong();
+    if (this.waterMode === 'land' && this.nearestCampfireDist <= 9.5) {
+      this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
+    }
+  }
+
+  // =========================================================================
+  // 포근한 '타닥타닥 장작 타는 소리(불멍 ASMR)' 스케줄러 및 합성기
+  // - 거친 백색소음·치찰음 제로!
+  // - 나무 몸통 공명(650~1,350Hz, Q 2.2~3.8) + 가는 잔가지 불티(1,800~2,900Hz + Lowpass 3,400Hz)
+  // - 간헐적으로 피어오르는 작은 불길 숨결(Flame Puff, 3~6초 간격 140~220Hz 소프트 스윕)
+  // =========================================================================
+  _scheduleCampfireCrackles(immediate = false) {
+    if (this.campfireTimer) {
+      clearTimeout(this.campfireTimer);
+      this.campfireTimer = null;
+    }
+
+    const tickCrackle = () => {
+      this.campfireTimer = null;
+      if (
+        this._isBackgrounded ||
+        this._isBackgroundSuspended ||
+        !this.ctx ||
+        !this.enabled ||
+        this.userMuted ||
+        this.isLoadingScreenMode ||
+        this.waterMode !== 'land' ||
+        this.nearestCampfireDist > 9.5 ||
+        (this._campfireAtten || 0) <= 0.01
+      ) {
+        return;
+      }
+
+      const roll = Math.random();
+      if (roll < 0.36) {
+        // 2~4연속 빠른 '타닥-탁' 장작 스냅 클러스터
+        const clusterCount = 2 + Math.floor(Math.random() * 3); // 2 ~ 4
+        let delayAcc = 0;
+        for (let i = 0; i < clusterCount; i++) {
+          const snapStrength = i === 0
+            ? (0.78 + Math.random() * 0.26)
+            : (0.45 + Math.random() * 0.38);
+          if (i === 0) {
+            this._triggerCampfireSnap(snapStrength);
+          } else {
+            delayAcc += Math.round(32 + Math.random() * 68);
+            const dMs = delayAcc;
+            const tid = setTimeout(() => {
+              if (Array.isArray(this._campfireClusterTimers)) {
+                const idx = this._campfireClusterTimers.indexOf(tid);
+                if (idx >= 0) this._campfireClusterTimers.splice(idx, 1);
+              }
+              this._triggerCampfireSnap(snapStrength);
+            }, dMs);
+            this._campfireClusterTimers.push(tid);
+          }
+        }
+      } else {
+        // 단독 '톡 / 타닥' 장작 불티
+        this._triggerCampfireSnap(0.62 + Math.random() * 0.38);
+      }
+
+      // 3~6초 간격으로 장작 사이로 불길이 부드럽게 일렁이는 저중역 숨결(Flame Puff)
+      const nowMs = Date.now();
+      if (!this._nextFlamePuffAt) {
+        this._nextFlamePuffAt = nowMs + 2400 + Math.random() * 2400;
+      } else if (nowMs >= this._nextFlamePuffAt) {
+        this._nextFlamePuffAt = nowMs + 3000 + Math.random() * 3000;
+        this._triggerCampfireFlamePuff();
+      }
+
+      // 120ms ~ 850ms 불규칙 간격 (클러스터 직후에는 잔잔한 여백 부여)
+      const nextMs = roll < 0.36
+        ? Math.round(420 + Math.random() * 430)
+        : Math.round(120 + Math.random() * 540);
+      this.campfireTimer = setTimeout(tickCrackle, nextMs);
+    };
+
+    if (immediate) {
+      this.campfireTimer = setTimeout(tickCrackle, 90);
+    } else {
+      this.campfireTimer = setTimeout(tickCrackle, Math.round(180 + Math.random() * 320));
+    }
+  }
+
+  _triggerCampfireSnap(strength = 0.8) {
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      this._isBackgrounded ||
+      !this.enabled ||
+      this.userMuted ||
+      this.isLoadingScreenMode ||
+      this.waterMode !== 'land' ||
+      !this.campfireInput ||
+      !this.velvetBuffer ||
+      (this._campfireAtten || 0) <= 0.01
+    ) {
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    const safeStrength = Math.max(0.25, Math.min(1.15, Number(strength) || 0.8));
+    // 3ms ~ 14ms의 짧고 깔끔한 감쇠 엔벨로프
+    const decaySec = 0.003 + Math.random() * 0.011;
+    const stopDur = decaySec + 0.016;
+    const bufOffset = Math.random() * Math.max(0.5, this.velvetBuffer.duration - 0.15);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.velvetBuffer;
+    src.loop = false;
+    src.playbackRate.setValueAtTime(0.95 + Math.random() * 0.35, now);
+
+    // 1) 나무 몸통 공명 필터 (Bandpass 650~1,350Hz, Q 2.2~3.8): 묵직하고 따뜻한 '톡/탁' 나무 결 소리
+    const woodBp = this.ctx.createBiquadFilter();
+    woodBp.type = 'bandpass';
+    woodBp.frequency.setValueAtTime(650 + Math.random() * 700, now);
+    woodBp.Q.setValueAtTime(2.2 + Math.random() * 1.6, now);
+
+    const woodGain = this.ctx.createGain();
+    const woodPeak = (0.11 + Math.random() * 0.05) * safeStrength;
+    woodGain.gain.setValueAtTime(0.0001, now);
+    woodGain.gain.linearRampToValueAtTime(woodPeak, now + 0.0008);
+    woodGain.gain.exponentialRampToValueAtTime(0.0001, now + decaySec + 0.006);
+
+    // 2) 가는 잔가지 불티 필터 (Bandpass 1,800~2,900Hz + 부드러운 Lowpass 3,400Hz 마감): 따갑지 않은 포근한 '타닥/바스락'
+    const twigBp = this.ctx.createBiquadFilter();
+    twigBp.type = 'bandpass';
+    twigBp.frequency.setValueAtTime(1800 + Math.random() * 1100, now);
+    twigBp.Q.setValueAtTime(2.4 + Math.random() * 1.4, now);
+
+    const twigSilkLp = this.ctx.createBiquadFilter();
+    twigSilkLp.type = 'lowpass';
+    twigSilkLp.frequency.setValueAtTime(3400, now);
+    twigSilkLp.Q.setValueAtTime(0.48, now);
+
+    const twigGain = this.ctx.createGain();
+    const twigPeak = (0.068 + Math.random() * 0.038) * safeStrength;
+    twigGain.gain.setValueAtTime(0.0001, now);
+    twigGain.gain.linearRampToValueAtTime(twigPeak, now + 0.0006);
+    twigGain.gain.exponentialRampToValueAtTime(0.0001, now + decaySec);
+
+    src.connect(woodBp);
+    woodBp.connect(woodGain);
+
+    src.connect(twigBp);
+    twigBp.connect(twigSilkLp);
+    twigSilkLp.connect(twigGain);
+
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const microPan = this.ctx.createStereoPanner();
+      microPan.pan.setValueAtTime((Math.random() - 0.5) * 0.24, now);
+      woodGain.connect(microPan);
+      twigGain.connect(microPan);
+      microPan.connect(this.campfireInput);
+    } else {
+      woodGain.connect(this.campfireInput);
+      twigGain.connect(this.campfireInput);
+    }
+
+    src.start(now, bufOffset, stopDur);
+  }
+
+  _triggerCampfireFlamePuff() {
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      this._isBackgrounded ||
+      !this.enabled ||
+      this.userMuted ||
+      this.isLoadingScreenMode ||
+      this.waterMode !== 'land' ||
+      !this.campfireInput ||
+      !this.velvetBuffer ||
+      (this._campfireAtten || 0) <= 0.01
+    ) {
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    const dur = 0.30 + Math.random() * 0.14;
+    const startFreq = 140 + Math.random() * 24;
+    const peakFreq = 188 + Math.random() * 32; // 140~220Hz 소프트 스윕
+    const bufOffset = Math.random() * Math.max(0.5, this.velvetBuffer.duration - 0.6);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.velvetBuffer;
+    src.loop = false;
+    src.playbackRate.setValueAtTime(0.84, now);
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(1.35, now);
+    bp.frequency.setValueAtTime(startFreq, now);
+    bp.frequency.exponentialRampToValueAtTime(peakFreq, now + dur * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(startFreq * 0.96, now + dur);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(290, now);
+    lp.Q.setValueAtTime(0.45, now);
+
+    const env = this.ctx.createGain();
+    const peakGain = 0.026 + Math.random() * 0.010;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peakGain, now + dur * 0.38);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(bp);
+    bp.connect(lp);
+    lp.connect(env);
+    env.connect(this.campfireInput);
+
+    src.start(now, bufOffset, dur + 0.04);
   }
 
   // 복잡한 겹파도나 배경 잡음 없이, 오직 잔잔한 파도 한 번씩만 평화롭게 밀려왔다 스며드는 단순·청정 스케줄러
@@ -2055,6 +2423,8 @@ class OceanSoundEngine {
       this._lastShoreWaveAt = 0;
       this._scheduleNaturalShoreWaves(true);
     }
+    this._lastCampfireGainUpdateMs = 0;
+    this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
   }
 
   // 수면 경계를 넘나들 때(잠수·부상 약 0.62초) 바람 소리 없이 깊고 부드러운 물결 전환음과 맑은 기포음만 재생
@@ -2815,1107 +3185,8 @@ class OceanSoundEngine {
   }
 
   setSecretSpotAudio(spotId) {
-    const next = spotId || null;
-    if (this.currentSpotId === next) return;
-    this.currentSpotId = next;
-    this._lastOcarinaFreq = 0;
-    this._lastCelloFreq = 0;
-
-    if (this.caveDropTimer) {
-      clearTimeout(this.caveDropTimer);
-      this.caveDropTimer = null;
-    }
-    if (this.spotThemeTimer) {
-      clearTimeout(this.spotThemeTimer);
-      this.spotThemeTimer = null;
-    }
-
-    // =========================================================================
-    // 4대 비밀명소 전용 — 각각 완전히 다른 악기 편성과 잔잔·차분하고 신비로운 물속 힐링 연주곡
-    //   1) coral_garden : 어쿠스틱 펠트 피아노 + 앤티크 실버 오르골 + 따뜻한 체임버 스트링 (16마디 서정 왈츠)
-    //   2) blue_cave    : 수중 크리스탈 셀레스타 + 달빛 콘서트 하프 + 아쿠아 빛무리 패드 (F Lydian 신비 수중 자장가)
-    //   3) kelp_forest  : 따뜻한 수중 일렉트릭 피아노(Rhodes) + 우드 칼림바 + 햇살 해류 패드 & 나일론 하프기타 (G Lydian 수중 정원)
-    //   4) sea_of_light : D Kurd 명상 핸드팬(행드럼) + 무중력 성운 코러스 패드 + 은하수 별빛 쉬머 사운드배스
-    // =========================================================================
-    const themeConfigs = {
-      coral_garden: {
-        id: 'coral_garden',
-        style: 'felt_piano_waltz',
-        title: '윤슬 산호 정원의 펠트 피아노와 오르골 왈츠',
-        stepMs: 800, // 3/4박자 서정 피아노 왈츠 (48박 = 16마디 A·B 파트 완결형 연주곡)
-        filterHz: 3500,
-        jitterMs: 22,
-        // 16마디 코드 진행: A파트(맑은 햇살 윤슬) -> B파트(체임버 스트링 합류 & 아련한 Bbm6 감성 클라이맥스)
-        waltzBars: [
-          // [A파트: 1~8마디]
-          { bass: 174.61, mid: 261.63, top: 329.63, strings: null },                           // 1. FMaj9
-          { bass: 164.81, mid: 261.63, top: 392.00, strings: null },                           // 2. Cadd9/E
-          { bass: 146.83, mid: 220.00, top: 349.23, strings: null },                           // 3. Dm11
-          { bass: 130.81, mid: 220.00, top: 329.63, strings: null },                           // 4. Am7/C
-          { bass: 116.54, mid: 220.00, top: 293.66, strings: null },                           // 5. BbMaj9
-          { bass: 110.00, mid: 220.00, top: 349.23, strings: null },                           // 6. FMaj7/A
-          { bass: 98.00,  mid: 196.00, top: 293.66, strings: null },                           // 7. Gm9
-          { bass: 130.81, mid: 233.08, top: 349.23, strings: null },                           // 8. C13sus4
-          // [B파트: 9~16마디 — 따뜻한 실내악 현악 앙상블 협연]
-          { bass: 116.54, mid: 220.00, top: 349.23, strings: [233.08, 293.66, 349.23] },       // 9. BbMaj9
-          { bass: 130.81, mid: 233.08, top: 329.63, strings: [233.08, 329.63, 392.00] },       // 10. C9/Bb
-          { bass: 110.00, mid: 196.00, top: 329.63, strings: [220.00, 261.63, 329.63] },       // 11. Am7
-          { bass: 146.83, mid: 220.00, top: 329.63, strings: [220.00, 293.66, 349.23] },       // 12. Dm9
-          { bass: 98.00,  mid: 220.00, top: 293.66, strings: [196.00, 261.63, 349.23] },       // 13. Gm11
-          { bass: 116.54, mid: 207.65, top: 293.66, strings: [233.08, 277.18, 349.23] },       // 14. Bbm6 (서정적 노스탤지어)
-          { bass: 130.81, mid: 261.63, top: 349.23, strings: [261.63, 329.63, 440.00] },       // 15. FMaj9/C
-          { bass: 174.61, mid: 261.63, top: 329.63, strings: [174.61, 261.63, 349.23] }        // 16. FMaj9
-        ],
-        // 오른손 펠트 피아노 서정 주선율 (48박, 0은 여운 유지)
-        pianoMelody: [
-          // A파트 (1~8마디)
-          523.25, 0,      659.25,   // 1: C5 - - E5
-          783.99, 659.25, 587.33,   // 2: G5 - E5 - D5
-          523.25, 0,      440.00,   // 3: C5 - - A4
-          523.25, 587.33, 659.25,   // 4: C5 - D5 - E5
-          587.33, 0,      523.25,   // 5: D5 - - C5
-          440.00, 523.25, 698.46,   // 6: A4 - C5 - F5
-          659.25, 587.33, 440.00,   // 7: E5 - D5 - A4
-          587.33, 0,      523.25,   // 8: D5 - - C5
-          // B파트 (9~16마디: 한 옥타브 위로 비상했다가 따스하게 내려앉는 클라이맥스)
-          698.46, 0,      880.00,   // 9: F5 - - A5
-          783.99, 698.46, 659.25,   // 10: G5 - F5 - E5
-          659.25, 0,      783.99,   // 11: E5 - - G5
-          698.46, 659.25, 587.33,   // 12: F5 - E5 - D5
-          587.33, 698.46, 880.00,   // 13: D5 - F5 - A5
-          830.61, 698.46, 587.33,   // 14: Ab5(G#5, Bbm6의 7음 감성!) - F5 - D5
-          523.25, 659.25, 587.33,   // 15: C5 - E5 - D5
-          523.25, 0,      0         // 16: C5 여운
-        ],
-        // 여백에서 영롱하게 화답하는 앤티크 오르골 대선율 (48박)
-        musicBoxSparkle: [
-          0,      1046.50, 0,       0,      0,       0,
-          0,      880.00,  1046.50, 0,      0,       0,
-          0,      880.00,  0,       0,      0,       1046.50,
-          0,      0,       0,       0,      783.99,  880.00,
-          0,      1174.66, 0,       0,      1046.50, 0,
-          0,      1046.50, 0,       0,      880.00,  0,
-          0,      0,       0,       0,      0,       830.61,
-          0,      783.99,  0,       1046.50, 1318.51, 0
-        ]
-      },
-
-      blue_cave: {
-        id: 'blue_cave',
-        style: 'crystal_aqua_lullaby',
-        title: '달빛 수정 신전의 투명한 수중 셀레스타와 달빛 하프',
-        stepMs: 1320, // 잔잔하고 차분하게 유영하는 32스텝(8마디 × 4박) F Lydian 신비 물속 자장가 (단조·슬픈 느낌 0%)
-        filterHz: 3100,
-        jitterMs: 32,
-        sanctuarySteps: [
-          // 1마디: FMaj9 (맑은 물속으로 포근히 스며드는 달빛 윤슬)
-          { pad: [87.31, 174.61, 261.63, 329.63],  harp: [261.63, 392.00], celesta: 659.25, drop: 0 },
-          { pad: null,                             harp: [329.63, 440.00], celesta: 0,      drop: 0 },
-          { pad: null,                             harp: [392.00],         celesta: 783.99, drop: 0 },
-          { pad: null,                             harp: [329.63],         celesta: 0,      drop: 1046.50 },
-          // 2마디: Cadd9/E (투명한 수정 기둥 사이를 흐르는 고요한 물결)
-          { pad: [82.41, 164.81, 261.63, 392.00],  harp: [261.63, 392.00], celesta: 587.33, drop: 0 },
-          { pad: null,                             harp: [293.66, 440.00], celesta: 0,      drop: 0 },
-          { pad: null,                             harp: [392.00],         celesta: 659.25, drop: 0 },
-          { pad: null,                             harp: [293.66],         celesta: 0,      drop: 0 },
-          // 3마디: BbMaj7(#11) (신비롭고 몽환적인 리디안 수중 빛무리)
-          { pad: [116.54, 174.61, 293.66, 329.63], harp: [233.08, 349.23], celesta: 880.00, drop: 0 },
-          { pad: null,                             harp: [293.66, 440.00], celesta: 0,      drop: 1318.51 },
-          { pad: null,                             harp: [329.63],         celesta: 783.99, drop: 0 },
-          { pad: null,                             harp: [293.66],         celesta: 659.25, drop: 0 },
-          // 4마디: F6/9 (차분하고 평화롭게 감싸 안는 물의 호흡)
-          { pad: [87.31, 220.00, 293.66, 392.00],  harp: [261.63, 349.23], celesta: 587.33, drop: 0 },
-          { pad: null,                             harp: [392.00, 523.25], celesta: 0,      drop: 0 },
-          { pad: null,                             harp: [349.23],         celesta: 0,      drop: 880.00 },
-          { pad: null,                             harp: [293.66],         celesta: 0,      drop: 0 },
-          // 5마디: BbMaj9 (따뜻하고 영롱하게 떠오르는 진주빛 거품)
-          { pad: [116.54, 220.00, 293.66, 349.23], harp: [233.08, 349.23], celesta: 698.46, drop: 0 },
-          { pad: null,                             harp: [293.66, 440.00], celesta: 0,      drop: 0 },
-          { pad: null,                             harp: [349.23],         celesta: 880.00, drop: 0 },
-          { pad: null,                             harp: [440.00],         celesta: 783.99, drop: 0 },
-          // 6마디: FMaj9/A (부드럽게 부유하는 무중력 평온)
-          { pad: [110.00, 261.63, 329.63, 392.00], harp: [261.63, 392.00], celesta: 659.25, drop: 0 },
-          { pad: null,                             harp: [329.63, 523.25], celesta: 0,      drop: 1046.50 },
-          { pad: null,                             harp: [392.00],         celesta: 587.33, drop: 0 },
-          { pad: null,                             harp: [329.63],         celesta: 0,      drop: 0 },
-          // 7마디: G6add9 (밝고 투명하게 빛나는 수중 프리즘)
-          { pad: [98.00, 196.00, 246.94, 329.63],  harp: [246.94, 392.00], celesta: 659.25, drop: 0 },
-          { pad: null,                             harp: [293.66, 440.00], celesta: 0,      drop: 0 },
-          { pad: null,                             harp: [392.00],         celesta: 783.99, drop: 0 },
-          { pad: null,                             harp: [329.63],         celesta: 0,      drop: 1174.66 },
-          // 8마디: C9sus4 (고요하고 아늑한 수중 메아리 마무리)
-          { pad: [130.81, 196.00, 233.08, 293.66], harp: [261.63, 392.00], celesta: 587.33, drop: 0 },
-          { pad: null,                             harp: [293.66, 440.00], celesta: 0,      drop: 0 },
-          { pad: null,                             harp: [349.23],         celesta: 523.25, drop: 0 },
-          { pad: null,                             harp: [261.63],         celesta: 0,      drop: 0 }
-        ]
-      },
-
-      kelp_forest: {
-        id: 'kelp_forest',
-        style: 'sunlit_kelp_ambient',
-        title: '햇살 해초 숲의 수중 일렉트릭 피아노와 칼림바 물결',
-        stepMs: 1240, // 32스텝(8마디 × 4박) 슬픔 0%의 따뜻하고 신비로운 G Lydian 수중 아쿠아리움 힐링곡
-        filterHz: 3000,
-        jitterMs: 26,
-        forestSteps: [
-          // 1마디: GMaj9 (초록 해초 잎사귀 위로 부드럽게 쏟아지는 물속 햇살)
-          { pad: [98.00, 196.00, 293.66],  epChord: [246.94, 369.99, 440.00], epMel: 587.33, kalimba: 0,      guitar: 196.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 783.99, guitar: 293.66 },
-          { pad: null,                     epChord: null,                     epMel: 659.25, kalimba: 0,      guitar: 369.99 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 880.00, guitar: 293.66 },
-          // 2마디: Dadd9/F# (잔잔한 해류를 따라 천천히 살랑이는 수중 정원)
-          { pad: [92.50, 185.00, 293.66],  epChord: [220.00, 329.63, 369.99], epMel: 739.99, kalimba: 0,      guitar: 220.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 880.00, guitar: 293.66 },
-          { pad: null,                     epChord: null,                     epMel: 659.25, kalimba: 0,      guitar: 369.99 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 0,      guitar: 293.66 },
-          // 3마디: CMaj7(#11) (신비롭고 평온한 에메랄드 수중 공간감)
-          { pad: [130.81, 196.00, 293.66], epChord: [246.94, 329.63, 369.99], epMel: 587.33, kalimba: 0,      guitar: 196.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 783.99, guitar: 246.94 },
-          { pad: null,                     epChord: null,                     epMel: 739.99, kalimba: 0,      guitar: 329.63 },
-          { pad: null,                     epChord: null,                     epMel: 659.25, kalimba: 987.77, guitar: 246.94 },
-          // 4마디: G6/9 (마음이 편안하게 가라앉는 따스한 물멍 호흡)
-          { pad: [98.00, 196.00, 246.94],  epChord: [220.00, 293.66, 329.63], epMel: 587.33, kalimba: 0,      guitar: 196.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 659.25, guitar: 293.66 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 783.99, guitar: 329.63 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 0,      guitar: 246.94 },
-          // 5마디: CMaj9 (투명한 산소 방울이 빛을 머금고 피어오르는 순간)
-          { pad: [130.81, 196.00, 246.94], epChord: [246.94, 293.66, 392.00], epMel: 659.25, kalimba: 0,      guitar: 196.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 880.00, guitar: 293.66 },
-          { pad: null,                     epChord: null,                     epMel: 783.99, kalimba: 0,      guitar: 392.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 987.77, guitar: 293.66 },
-          // 6마디: Gadd9/B (포근하고 부드럽게 유영하는 물고기 떼)
-          { pad: [123.47, 196.00, 293.66], epChord: [246.94, 369.99, 392.00], epMel: 739.99, kalimba: 0,      guitar: 196.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 783.99, guitar: 293.66 },
-          { pad: null,                     epChord: null,                     epMel: 587.33, kalimba: 0,      guitar: 369.99 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 0,      guitar: 246.94 },
-          // 7마디: A6sus2 (슬픔 없이 맑고 몽환적으로 열리는 수중 오솔길)
-          { pad: [110.00, 164.81, 246.94], epChord: [220.00, 329.63, 369.99], epMel: 659.25, kalimba: 0,      guitar: 220.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 739.99, guitar: 329.63 },
-          { pad: null,                     epChord: null,                     epMel: 587.33, kalimba: 0,      guitar: 369.99 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 880.00, guitar: 246.94 },
-          // 8마디: D9sus4 (차분하고 잔잔한 여운과 자연스러운 순환)
-          { pad: [146.83, 220.00, 293.66], epChord: [196.00, 261.63, 329.63], epMel: 587.33, kalimba: 0,      guitar: 196.00 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 659.25, guitar: 261.63 },
-          { pad: null,                     epChord: null,                     epMel: 493.88, kalimba: 0,      guitar: 329.63 },
-          { pad: null,                     epChord: null,                     epMel: 0,      kalimba: 0,      guitar: 220.00 }
-        ]
-      },
-
-      sea_of_light: {
-        id: 'sea_of_light',
-        style: 'handpan_nebula_meditation',
-        title: '심해 은하수의 명상 핸드팬과 성운 코러스',
-        stepMs: 1200, // 32스텝(8마디 × 4박) D Kurd 명상 핸드팬 & 성운 보컬 패드 사운드배스
-        filterHz: 3400,
-        jitterMs: 36,
-        nebulaSteps: [
-          // 1마디: Dm9 (D Kurd 핸드팬 중앙 'Ding' 울림과 성운의 탄생)
-          { pad: { sub: 73.42, voices: [146.83, 220.00, 261.63, 329.63] }, panNotes: [146.83, 349.23], shimmer: 1046.50 },
-          { pad: null,                                                     panNotes: [220.00, 440.00], shimmer: 0 },
-          { pad: null,                                                     panNotes: [293.66, 523.25], shimmer: 0 },
-          { pad: null,                                                     panNotes: [349.23],         shimmer: 1174.66 },
-          // 2마디: BbMaj9 (생체발광 해파리 떼의 무중력 유영)
-          { pad: { sub: 58.27, voices: [116.54, 174.61, 220.00, 293.66] }, panNotes: [233.08, 440.00], shimmer: 0 },
-          { pad: null,                                                     panNotes: [293.66, 523.25], shimmer: 1318.51 },
-          { pad: null,                                                     panNotes: [349.23, 587.33], shimmer: 0 },
-          { pad: null,                                                     panNotes: [440.00],         shimmer: 0 },
-          // 3마디: FMaj9 (어둠 속 따뜻한 은하수 빛줄기)
-          { pad: { sub: 87.31, voices: [174.61, 261.63, 329.63, 392.00] }, panNotes: [174.61, 523.25], shimmer: 1046.50 },
-          { pad: null,                                                     panNotes: [261.63, 440.00], shimmer: 0 },
-          { pad: null,                                                     panNotes: [329.63, 587.33], shimmer: 0 },
-          { pad: null,                                                     panNotes: [392.00],         shimmer: 1318.51 },
-          // 4마디: C6/9 (광활한 심해 우주의 호흡)
-          { pad: { sub: 65.41, voices: [130.81, 196.00, 220.00, 293.66] }, panNotes: [261.63, 523.25], shimmer: 0 },
-          { pad: null,                                                     panNotes: [329.63, 392.00], shimmer: 1174.66 },
-          { pad: null,                                                     panNotes: [293.66],         shimmer: 0 },
-          { pad: null,                                                     panNotes: [220.00],         shimmer: 880.00 },
-          // 5마디: Gm11 (깊은 내면으로 침잠하는 명상)
-          { pad: { sub: 98.00, voices: [196.00, 233.08, 293.66, 349.23] }, panNotes: [196.00, 466.16], shimmer: 0 },
-          { pad: null,                                                     panNotes: [293.66, 587.33], shimmer: 1174.66 },
-          { pad: null,                                                     panNotes: [349.23, 523.25], shimmer: 0 },
-          { pad: null,                                                     panNotes: [440.00],         shimmer: 0 },
-          // 6마디: Dm9/A (별빛 파동의 공명)
-          { pad: { sub: 55.00, voices: [146.83, 220.00, 293.66, 329.63] }, panNotes: [146.83, 659.25], shimmer: 1318.51 },
-          { pad: null,                                                     panNotes: [293.66, 587.33], shimmer: 0 },
-          { pad: null,                                                     panNotes: [349.23, 523.25], shimmer: 1046.50 },
-          { pad: null,                                                     panNotes: [440.00],         shimmer: 0 },
-          // 7마디: BbMaj7(#11) (초월적인 오로라 커튼)
-          { pad: { sub: 58.27, voices: [116.54, 220.00, 261.63, 329.63] }, panNotes: [233.08, 523.25], shimmer: 0 },
-          { pad: null,                                                     panNotes: [329.63, 440.00], shimmer: 1046.50 },
-          { pad: null,                                                     panNotes: [349.23, 587.33], shimmer: 0 },
-          { pad: null,                                                     panNotes: [329.63],         shimmer: 0 },
-          // 8마디: A7sus4 -> Dm 귀환 여백 (고요한 성운의 여운)
-          { pad: { sub: 55.00, voices: [110.00, 220.00, 293.66, 329.63] }, panNotes: [220.00, 440.00], shimmer: 880.00 },
-          { pad: null,                                                     panNotes: [293.66, 349.23], shimmer: 0 },
-          { pad: null,                                                     panNotes: [220.00],         shimmer: 1174.66 },
-          { pad: null,                                                     panNotes: [],               shimmer: 0 }
-        ]
-      }
-    };
-
-    const chosenTheme = next ? themeConfigs[next] : null;
-    this.activeSpotThemeId = chosenTheme ? chosenTheme.id : null;
-    this.spotThemeStep = 0;
-
-    if (this.ctx) {
-      if (this.spotThemeFilter && chosenTheme) {
-        const now = this.ctx.currentTime;
-        this.spotThemeFilter.frequency.cancelScheduledValues(now);
-        this.spotThemeFilter.frequency.setValueAtTime(this.spotThemeFilter.frequency.value || 3200, now);
-        this.spotThemeFilter.frequency.linearRampToValueAtTime(chosenTheme.filterHz || 3400, now + 0.85);
-      }
-      this._applyMixGains(0.85);
-    }
-
-    if (chosenTheme) {
-      const cycleLen = chosenTheme.style === 'felt_piano_waltz'
-        ? chosenTheme.pianoMelody.length
-        : (chosenTheme.style === 'crystal_aqua_lullaby'
-            ? chosenTheme.sanctuarySteps.length
-            : (chosenTheme.style === 'sunlit_kelp_ambient'
-                ? chosenTheme.forestSteps.length
-                : chosenTheme.nebulaSteps.length));
-
-      const tickSpotTheme = () => {
-        if (this.currentSpotId !== chosenTheme.id) return;
-        if (!this._isBackgrounded && this.ctx && this.enabled && !this.userMuted && this.spotThemeBus) {
-          this._playSecretSpotThemeStep(chosenTheme, this.spotThemeStep);
-          this.spotThemeStep = (this.spotThemeStep + 1) % cycleLen;
-        }
-        const jitter = (Math.random() - 0.5) * (chosenTheme.jitterMs || 24);
-        this.spotThemeTimer = setTimeout(tickSpotTheme, Math.max(420, chosenTheme.stepMs + jitter));
-      };
-      if (!this._isBackgrounded && this.ctx && this.enabled && !this.userMuted && this.spotThemeBus) {
-        this._playSecretSpotThemeStep(chosenTheme, 0);
-        this.spotThemeStep = 1 % cycleLen;
-      }
-      this.spotThemeTimer = setTimeout(tickSpotTheme, chosenTheme.stepMs);
-    }
-
-    if (next === 'blue_cave') {
-      const scheduleCaveDrop = () => {
-        if (this.currentSpotId !== 'blue_cave') return;
-        if (this.ctx && this.enabled && this.waterMode === 'underwater') {
-          this._playCaveWaterDrop();
-        }
-        this.caveDropTimer = setTimeout(scheduleCaveDrop, 6800 + Math.random() * 4400);
-      };
-      this.caveDropTimer = setTimeout(scheduleCaveDrop, 1600);
-    }
+    this.currentSpotId = null;
   }
-
-  _playSecretSpotThemeStep(theme, stepIdx) {
-    if (!this.ctx || !this.enabled || !this.spotThemeBus) return;
-
-    if (theme.style === 'felt_piano_waltz') {
-      // =======================================================================
-      // [1. 산호 정원] 어쿠스틱 펠트 피아노 왈츠 + 앤티크 실버 오르골 + 체임버 스트링
-      // =======================================================================
-      const beatInBar = stepIdx % 3;
-      const barIdx = Math.floor(stepIdx / 3) % theme.waltzBars.length;
-      const bar = theme.waltzBars[barIdx];
-
-      if (beatInBar === 0) {
-        // 1박: 따뜻한 피아노 왼손 베이스 현 울림 (+ B파트에서는 실내악 현악 앙상블 스웰)
-        this._playFeltPianoNote(bar.bass, 0.042, 2.55, -0.22, 0.0);
-        if (Array.isArray(bar.strings)) {
-          this._playWarmChamberStrings(bar.strings, 2.55);
-        }
-      } else if (beatInBar === 1) {
-        // 2박: 왼손 내성 화음 터치
-        this._playFeltPianoNote(bar.mid, 0.026, 1.75, -0.08, 0.02);
-      } else {
-        // 3박: 왼손 상성 텐션 터치
-        this._playFeltPianoNote(bar.top, 0.024, 1.55, 0.06, 0.02);
-      }
-
-      // 오른손 서정 피아노 주선율 (연주자의 미세한 루바토 감정 표현 반영)
-      const melFreq = theme.pianoMelody[stepIdx % theme.pianoMelody.length];
-      if (melFreq && melFreq > 0) {
-        const vel = beatInBar === 0 ? 0.048 : 0.038;
-        const rubato = beatInBar === 0 ? 0.045 : 0.02;
-        this._playFeltPianoNote(melFreq, vel, 2.25, 0.16 + Math.sin(stepIdx * 0.6) * 0.12, rubato);
-      }
-
-      // 여백에서 반짝이며 대답하는 앤티크 실버 오르골 대선율
-      const boxFreq = theme.musicBoxSparkle[stepIdx % theme.musicBoxSparkle.length];
-      if (boxFreq && boxFreq > 0) {
-        this._playAntiqueMusicBoxNote(boxFreq, 0.022, 1.95, (stepIdx % 2 === 0 ? 0.34 : -0.32), 0.14);
-      }
-
-    } else if (theme.style === 'crystal_aqua_lullaby') {
-      // =======================================================================
-      // [2. 달빛 수정 신전] 수중 크리스탈 셀레스타 + 달빛 하프 아르페지오 + 아쿠아 빛무리 패드
-      // =======================================================================
-      const st = theme.sanctuarySteps[stepIdx % theme.sanctuarySteps.length];
-      if (Array.isArray(st.pad)) {
-        this._playAquaSanctuaryPad(st.pad, 5.20);
-      }
-      if (Array.isArray(st.harp)) {
-        st.harp.forEach((hFreq, idx) => {
-          const pan = -0.26 + idx * 0.34;
-          this._playMoonlightHarpNote(hFreq, 0.024 - idx * 0.003, 2.75, pan, idx * 0.32);
-        });
-      }
-      if (st.celesta && st.celesta > 0) {
-        this._playUnderwaterCelestaNote(st.celesta, 0.036, 2.85, Math.sin(stepIdx * 0.55) * 0.18, 0.08);
-      }
-      if (st.drop && st.drop > 0) {
-        this._triggerCrystalDropletEcho(st.drop, 0.56);
-      }
-
-    } else if (theme.style === 'sunlit_kelp_ambient') {
-      // =======================================================================
-      // [3. 해초 숲] 따뜻한 수중 일렉트릭 피아노(Rhodes) + 우드 칼림바 + 햇살 해류 패드 & 하프기타
-      // =======================================================================
-      const st = theme.forestSteps[stepIdx % theme.forestSteps.length];
-      if (Array.isArray(st.pad)) {
-        this._playSunlitCurrentPad(st.pad, 4.85);
-      }
-      if (Array.isArray(st.epChord)) {
-        st.epChord.forEach((cFreq, idx) => {
-          this._playUnderwaterRhodesNote(cFreq, 0.022 - idx * 0.002, 2.95, -0.22 + idx * 0.16, idx * 0.045);
-        });
-      }
-      if (st.epMel && st.epMel > 0) {
-        this._playUnderwaterRhodesNote(st.epMel, 0.035, 2.55, 0.15, 0.08);
-      }
-      if (st.guitar && st.guitar > 0) {
-        this._playNylonGuitarPluck(st.guitar, 0.020, 2.15, -0.20, 0.32);
-      }
-      if (st.kalimba && st.kalimba > 0) {
-        this._playGentleKalimbaNote(st.kalimba, 0.022, 1.85, (stepIdx % 2 === 0 ? 0.30 : -0.30), 0.54);
-      }
-
-    } else if (theme.style === 'handpan_nebula_meditation') {
-      // =======================================================================
-      // [4. 빛의 바다] D Kurd 명상 핸드팬(행드럼) + 무중력 성운 코러스 패드 + 별빛 쉬머
-      // =======================================================================
-      const st = theme.nebulaSteps[stepIdx % theme.nebulaSteps.length];
-      if (st.pad) {
-        this._playNebulaChoirPad(st.pad.sub, st.pad.voices, 5.10);
-      }
-      if (Array.isArray(st.panNotes) && st.panNotes.length > 0) {
-        st.panNotes.forEach((hFreq, idx) => {
-          const isDing = hFreq < 210;
-          const gain = isDing ? 0.044 : (0.032 - idx * 0.004);
-          const pan = isDing ? 0.0 : ((stepIdx + idx) % 2 === 0 ? -0.28 : 0.28);
-          this._playHandpanTone(hFreq, gain, isDing ? 3.45 : 2.55, pan, idx * 0.34);
-        });
-      }
-      if (st.shimmer && st.shimmer > 0) {
-        this._playCelestialShimmer(st.shimmer, 0.016, 2.65, (stepIdx % 2 === 0 ? 0.38 : -0.38), 0.42);
-      }
-    }
-
-    this.spotThemeNoteCount = (this.spotThemeNoteCount || 0) + 1;
-  }
-
-  // ---------------------------------------------------------------------------
-  // [산호 정원 전용 악기 1] 어쿠스틱 펠트 피아노 (순음 우드 해머 터치 + 인하모니시티 현 배음 + 향판 울림)
-  // ---------------------------------------------------------------------------
-  _playFeltPianoNote(freq, peakGain = 0.040, decaySec = 2.2, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-
-    // 1) 부드러운 양모 펠트 해머가 현에 닿는 포근한 우드 터치 (노이즈 없이 순수 저역 사인 썸프)
-    const hammerOsc = this.ctx.createOscillator();
-    const hG = this.ctx.createGain();
-    hammerOsc.type = 'sine';
-    hammerOsc.frequency.setValueAtTime(Math.min(320, Math.max(110, freq * 0.5)), t0);
-    hammerOsc.frequency.exponentialRampToValueAtTime(75, t0 + 0.024);
-    hG.gain.setValueAtTime(0.0001, t0);
-    hG.gain.linearRampToValueAtTime(peakGain * 0.26, t0 + 0.004);
-    hG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
-    hammerOsc.connect(hG);
-    this._connectToBusWithPan(hG, this.spotThemeBus, pan);
-    hammerOsc.start(t0);
-    hammerOsc.stop(t0 + 0.035);
-
-    // 2) 실제 피아노 현의 미세 인하모니시티 배음 구조 (1 : 2.0007 : 3.0024) + 이중 현 디튠
-    const oscFundA = this.ctx.createOscillator();
-    const oscFundB = this.ctx.createOscillator();
-    const oscHarm2 = this.ctx.createOscillator();
-    const oscHarm3 = this.ctx.createOscillator();
-
-    oscFundA.type = 'sine';
-    oscFundB.type = 'triangle';
-    oscHarm2.type = 'sine';
-    oscHarm3.type = 'sine';
-
-    oscFundA.frequency.setValueAtTime(freq * 0.9995, t0);
-    oscFundB.frequency.setValueAtTime(freq * 1.0006, t0);
-    oscHarm2.frequency.setValueAtTime(freq * 2.0007, t0);
-    oscHarm3.frequency.setValueAtTime(freq * 3.0024, t0);
-
-    const gFundB = this.ctx.createGain();
-    gFundB.gain.value = 0.28;
-    const gH2 = this.ctx.createGain();
-    gH2.gain.setValueAtTime(0.24, t0);
-    gH2.gain.exponentialRampToValueAtTime(0.03, t0 + decaySec * 0.55);
-    const gH3 = this.ctx.createGain();
-    gH3.gain.setValueAtTime(0.08, t0);
-    gH3.gain.exponentialRampToValueAtTime(0.005, t0 + Math.min(0.55, decaySec * 0.32));
-
-    // 피아노 향판(Soundboard) 우드 바디 온기 필터 + 펠트 댐핑 로우패스
-    const bodyWarmth = this.ctx.createBiquadFilter();
-    bodyWarmth.type = 'peaking';
-    bodyWarmth.frequency.value = 285;
-    bodyWarmth.Q.value = 0.75;
-    bodyWarmth.gain.value = 2.6;
-
-    const feltLp = this.ctx.createBiquadFilter();
-    feltLp.type = 'lowpass';
-    feltLp.Q.value = 0.42;
-    feltLp.frequency.setValueAtTime(Math.min(2900, freq * 4.4), t0);
-    feltLp.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.35), t0 + decaySec * 0.78);
-
-    // 투-스테이지 피아노 현 감쇠 (타건 직후 맑은 울림 -> 서스테인 페달 여운)
-    const outG = this.ctx.createGain();
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.014);
-    outG.gain.exponentialRampToValueAtTime(peakGain * 0.44, t0 + Math.min(0.42, decaySec * 0.26));
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    oscFundA.connect(bodyWarmth);
-    oscFundB.connect(gFundB);
-    gFundB.connect(bodyWarmth);
-    oscHarm2.connect(gH2);
-    gH2.connect(bodyWarmth);
-    oscHarm3.connect(gH3);
-    gH3.connect(bodyWarmth);
-
-    bodyWarmth.connect(feltLp);
-    feltLp.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    const stopT = t0 + decaySec + 0.08;
-    oscFundA.start(t0);
-    oscFundB.start(t0);
-    oscHarm2.start(t0);
-    oscHarm3.start(t0);
-    oscFundA.stop(stopT);
-    oscFundB.stop(stopT);
-    oscHarm2.stop(stopT);
-    oscHarm3.stop(t0 + Math.min(0.65, decaySec * 0.40) + 0.05);
-  }
-
-  // ---------------------------------------------------------------------------
-  // [산호 정원 전용 악기 2] 앤티크 실버 오르골 (영롱한 틴 실린더 공명)
-  // ---------------------------------------------------------------------------
-  _playAntiqueMusicBoxNote(freq, peakGain = 0.022, decaySec = 1.9, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-    const oscFund = this.ctx.createOscillator();
-    const oscTine = this.ctx.createOscillator();
-    const gTine = this.ctx.createGain();
-    const lpf = this.ctx.createBiquadFilter();
-    const outG = this.ctx.createGain();
-
-    oscFund.type = 'sine';
-    oscFund.frequency.setValueAtTime(freq, t0);
-    // 오르골 강철 빗살(Comb tine) 특유의 영롱한 고차 배음 비율 (~3.98배)
-    oscTine.type = 'sine';
-    oscTine.frequency.setValueAtTime(freq * 3.98, t0);
-
-    gTine.gain.setValueAtTime(0.18, t0);
-    gTine.gain.exponentialRampToValueAtTime(0.004, t0 + 0.16);
-
-    lpf.type = 'lowpass';
-    lpf.frequency.value = Math.min(3400, freq * 3.6);
-    lpf.Q.value = 0.38;
-
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.008);
-    outG.gain.exponentialRampToValueAtTime(peakGain * 0.35, t0 + 0.28);
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    oscFund.connect(lpf);
-    oscTine.connect(gTine);
-    gTine.connect(lpf);
-    lpf.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    oscFund.start(t0);
-    oscTine.start(t0);
-    oscFund.stop(t0 + decaySec + 0.06);
-    oscTine.stop(t0 + 0.22);
-  }
-
-  // ---------------------------------------------------------------------------
-  // [산호 정원 전용 악기 3] 따뜻한 체임버 스트링 앙상블 (B파트 감성 보잉 현악 스웰)
-  // ---------------------------------------------------------------------------
-  _playWarmChamberStrings(freqs, durationSec = 2.6) {
-    if (!this.ctx || !this.spotThemeBus || !Array.isArray(freqs)) return;
-    const t0 = this.ctx.currentTime;
-    freqs.forEach((f, idx) => {
-      const oscA = this.ctx.createOscillator();
-      const oscB = this.ctx.createOscillator();
-      const vib = this.ctx.createOscillator();
-      const vibG = this.ctx.createGain();
-      const bodyLp = this.ctx.createBiquadFilter();
-      const g = this.ctx.createGain();
-
-      oscA.type = 'sawtooth';
-      oscB.type = 'triangle';
-      oscA.frequency.setValueAtTime(f * 0.9985, t0);
-      oscB.frequency.setValueAtTime(f * 1.0018, t0);
-
-      vib.type = 'sine';
-      vib.frequency.value = 4.9 + idx * 0.25;
-      vibG.gain.value = f * 0.0032;
-      vib.connect(vibG);
-      vibG.connect(oscA.frequency);
-
-      bodyLp.type = 'lowpass';
-      bodyLp.Q.value = 0.48;
-      bodyLp.frequency.setValueAtTime(f * 2.0, t0);
-      bodyLp.frequency.linearRampToValueAtTime(Math.min(1850, f * 3.4), t0 + durationSec * 0.42);
-      bodyLp.frequency.linearRampToValueAtTime(f * 1.8, t0 + durationSec);
-
-      const mixA = this.ctx.createGain();
-      mixA.gain.value = 0.36;
-
-      const peak = 0.015 - idx * 0.0018;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(Math.max(0.008, peak), t0 + durationSec * 0.38);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
-
-      oscA.connect(mixA);
-      mixA.connect(bodyLp);
-      oscB.connect(bodyLp);
-      bodyLp.connect(g);
-      this._connectToBusWithPan(g, this.spotThemeBus, (idx - 1) * 0.32);
-
-      const stopT = t0 + durationSec + 0.08;
-      oscA.start(t0);
-      oscB.start(t0);
-      vib.start(t0);
-      oscA.stop(stopT);
-      oscB.stop(stopT);
-      vib.stop(stopT);
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // [달빛 수정 신전 전용 악기 1] 수중 크리스탈 셀레스타 (동글동글하고 투명하게 피어나는 벨-피아노 순음)
-  // ---------------------------------------------------------------------------
-  _playUnderwaterCelestaNote(freq, peakGain = 0.036, decaySec = 2.8, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-
-    const oscFund = this.ctx.createOscillator();
-    const oscOct = this.ctx.createOscillator();
-    const oscBell = this.ctx.createOscillator();
-    const gOct = this.ctx.createGain();
-    const gBell = this.ctx.createGain();
-    const lpf = this.ctx.createBiquadFilter();
-    const outG = this.ctx.createGain();
-
-    oscFund.type = 'sine';
-    oscOct.type = 'sine';
-    oscBell.type = 'sine';
-
-    oscFund.frequency.setValueAtTime(freq, t0);
-    oscOct.frequency.setValueAtTime(freq * 2.0, t0);
-    // 셀레스타 금속 음판 특유의 맑고 부드러운 초기 반짝임 후 순수 물방울 톤으로 수렴
-    oscBell.frequency.setValueAtTime(freq * 4.0, t0);
-
-    gOct.gain.setValueAtTime(0.24, t0);
-    gOct.gain.exponentialRampToValueAtTime(0.02, t0 + decaySec * 0.55);
-
-    gBell.gain.setValueAtTime(0.11, t0);
-    gBell.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-
-    lpf.type = 'lowpass';
-    lpf.frequency.value = Math.min(2700, freq * 3.6);
-    lpf.Q.value = 0.42;
-
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.018);
-    outG.gain.exponentialRampToValueAtTime(peakGain * 0.45, t0 + 0.42);
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    oscFund.connect(lpf);
-    oscOct.connect(gOct);
-    gOct.connect(lpf);
-    oscBell.connect(gBell);
-    gBell.connect(lpf);
-    lpf.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    const stopT = t0 + decaySec + 0.06;
-    oscFund.start(t0);
-    oscOct.start(t0);
-    oscBell.start(t0);
-    oscFund.stop(stopT);
-    oscOct.stop(stopT);
-    oscBell.stop(t0 + 0.26);
-  }
-
-  // ---------------------------------------------------------------------------
-  // [달빛 수정 신전 전용 악기 2] 달빛 수중 콘서트 하프 (부드러운 물결 현 울림)
-  // ---------------------------------------------------------------------------
-  _playMoonlightHarpNote(freq, peakGain = 0.024, decaySec = 2.7, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-
-    const oscTri = this.ctx.createOscillator();
-    const oscSine = this.ctx.createOscillator();
-    const gSine = this.ctx.createGain();
-    const lpf = this.ctx.createBiquadFilter();
-    const outG = this.ctx.createGain();
-
-    oscTri.type = 'triangle';
-    oscSine.type = 'sine';
-    oscTri.frequency.setValueAtTime(freq, t0);
-    oscSine.frequency.setValueAtTime(freq * 2.0, t0);
-
-    gSine.gain.setValueAtTime(0.22, t0);
-    gSine.gain.exponentialRampToValueAtTime(0.01, t0 + 0.55);
-
-    lpf.type = 'lowpass';
-    lpf.frequency.setValueAtTime(Math.min(2400, freq * 4.2), t0);
-    lpf.frequency.exponentialRampToValueAtTime(Math.max(300, freq * 1.35), t0 + decaySec * 0.72);
-    lpf.Q.value = 0.45;
-
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.016);
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    oscTri.connect(lpf);
-    oscSine.connect(gSine);
-    gSine.connect(lpf);
-    lpf.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    const stopT = t0 + decaySec + 0.06;
-    oscTri.start(t0);
-    oscSine.start(t0);
-    oscTri.stop(stopT);
-    oscSine.stop(t0 + 0.62);
-  }
-
-  // ---------------------------------------------------------------------------
-  // [달빛 수정 신전 전용 악기 3] 아쿠아 달빛 웜 패드 & 수정 물방울 메아리
-  // ---------------------------------------------------------------------------
-  _playAquaSanctuaryPad(freqs, durationSec = 5.2) {
-    if (!this.ctx || !this.spotThemeBus || !Array.isArray(freqs)) return;
-    const t0 = this.ctx.currentTime;
-    freqs.forEach((f, idx) => {
-      const osc1 = this.ctx.createOscillator();
-      const osc2 = this.ctx.createOscillator();
-      const lpf = this.ctx.createBiquadFilter();
-      const g = this.ctx.createGain();
-
-      osc1.type = 'sine';
-      osc2.type = 'triangle';
-      osc1.frequency.setValueAtTime(f * 0.9988, t0);
-      osc2.frequency.setValueAtTime(f * 1.0012, t0);
-
-      lpf.type = 'lowpass';
-      lpf.frequency.value = Math.min(1150, f * 2.6);
-      lpf.Q.value = 0.42;
-
-      const gTri = this.ctx.createGain();
-      gTri.gain.value = 0.32;
-
-      const peak = 0.016 - idx * 0.002;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(Math.max(0.008, peak), t0 + 1.55);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
-
-      osc1.connect(lpf);
-      osc2.connect(gTri);
-      gTri.connect(lpf);
-      lpf.connect(g);
-      this._connectToBusWithPan(g, this.spotThemeBus, (idx - 1.5) * 0.26);
-
-      const stopT = t0 + durationSec + 0.08;
-      osc1.start(t0);
-      osc2.start(t0);
-      osc1.stop(stopT);
-      osc2.stop(stopT);
-    });
-  }
-
-  _triggerCrystalDropletEcho(freq, startOffsetSec = 0.45) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const taps = [
-      { delay: 0.0,  gain: 0.017, pan: -0.38, ratio: 1.0 },
-      { delay: 0.46, gain: 0.010, pan:  0.38, ratio: 1.498 },
-      { delay: 0.94, gain: 0.005, pan: -0.18, ratio: 2.0 }
-    ];
-    taps.forEach(tap => {
-      const t0 = this.ctx.currentTime + startOffsetSec + tap.delay;
-      const osc = this.ctx.createOscillator();
-      const lpf = this.ctx.createBiquadFilter();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq * tap.ratio * 0.97, t0);
-      osc.frequency.exponentialRampToValueAtTime(freq * tap.ratio, t0 + 0.032);
-      lpf.type = 'lowpass';
-      lpf.frequency.value = 1950;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(tap.gain, t0 + 0.014);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
-      osc.connect(lpf);
-      lpf.connect(g);
-      this._connectToBusWithPan(g, this.spotThemeBus, tap.pan);
-      osc.start(t0);
-      osc.stop(t0 + 1.42);
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // [해초 숲 전용 악기 1] 따뜻한 수중 일렉트릭 피아노 (Rhodes 벨-타인 공명, 아쿠아리움 감성)
-  // ---------------------------------------------------------------------------
-  _playUnderwaterRhodesNote(freq, peakGain = 0.032, decaySec = 2.7, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-
-    const carrier = this.ctx.createOscillator();
-    const tine = this.ctx.createOscillator();
-    const tineMod = this.ctx.createGain();
-    const bodyWarm = this.ctx.createOscillator();
-    const gBody = this.ctx.createGain();
-    const lpf = this.ctx.createBiquadFilter();
-    const outG = this.ctx.createGain();
-
-    carrier.type = 'sine';
-    carrier.frequency.setValueAtTime(freq, t0);
-
-    // Rhodes 특유의 몽글몽글하고 맑은 FM 벨-타인 어택 (부드럽게 피어나고 둥근 정현파로 안착)
-    tine.type = 'sine';
-    tine.frequency.setValueAtTime(freq * 2.0, t0);
-    tineMod.gain.setValueAtTime(freq * 0.52, t0);
-    tineMod.gain.exponentialRampToValueAtTime(freq * 0.03, t0 + 0.34);
-    tine.connect(tineMod);
-    tineMod.connect(carrier.frequency);
-
-    bodyWarm.type = 'triangle';
-    bodyWarm.frequency.setValueAtTime(freq * 1.001, t0);
-    gBody.gain.value = 0.22;
-
-    lpf.type = 'lowpass';
-    lpf.frequency.value = Math.min(2200, freq * 3.4);
-    lpf.Q.value = 0.42;
-
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.018);
-    outG.gain.exponentialRampToValueAtTime(peakGain * 0.52, t0 + 0.38);
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    carrier.connect(lpf);
-    bodyWarm.connect(gBody);
-    gBody.connect(lpf);
-    lpf.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    const stopT = t0 + decaySec + 0.06;
-    carrier.start(t0);
-    tine.start(t0);
-    bodyWarm.start(t0);
-    carrier.stop(stopT);
-    tine.stop(t0 + 0.42);
-    bodyWarm.stop(stopT);
-  }
-
-  // ---------------------------------------------------------------------------
-  // [해초 숲 전용 악기 2] 핑거스타일 어쿠스틱 나일론 하프기타 (손끝 플럭 + 사운드홀 바디 공명)
-  // ---------------------------------------------------------------------------
-  _playNylonGuitarPluck(freq, peakGain = 0.022, decaySec = 2.1, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    osc1.type = 'triangle';
-    osc2.type = 'sine';
-
-    osc1.frequency.setValueAtTime(freq, t0);
-    osc2.frequency.setValueAtTime(freq * 2.0, t0);
-
-    const gOct = this.ctx.createGain();
-    gOct.gain.setValueAtTime(0.18, t0);
-    gOct.gain.exponentialRampToValueAtTime(0.01, t0 + decaySec * 0.42);
-
-    const bodyHole = this.ctx.createBiquadFilter();
-    bodyHole.type = 'peaking';
-    bodyHole.frequency.value = 205;
-    bodyHole.Q.value = 0.85;
-    bodyHole.gain.value = 2.6;
-
-    const strLp = this.ctx.createBiquadFilter();
-    strLp.type = 'lowpass';
-    strLp.Q.value = 0.42;
-    strLp.frequency.setValueAtTime(Math.min(2100, freq * 4.2), t0);
-    strLp.frequency.exponentialRampToValueAtTime(Math.max(250, freq * 1.35), t0 + decaySec * 0.65);
-
-    const outG = this.ctx.createGain();
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.014);
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    osc1.connect(bodyHole);
-    osc2.connect(gOct);
-    gOct.connect(bodyHole);
-    bodyHole.connect(strLp);
-    strLp.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    const stopT = t0 + decaySec + 0.06;
-    osc1.start(t0);
-    osc2.start(t0);
-    osc1.stop(stopT);
-    osc2.stop(stopT);
-  }
-
-  // ---------------------------------------------------------------------------
-  // [해초 숲 전용 악기 3] 수중 우드 칼림바 & 햇살 해류 패드
-  // ---------------------------------------------------------------------------
-  _playGentleKalimbaNote(freq, peakGain = 0.022, decaySec = 1.85, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-    const oscFund = this.ctx.createOscillator();
-    const oscTine = this.ctx.createOscillator();
-    const gTine = this.ctx.createGain();
-    const lpf = this.ctx.createBiquadFilter();
-    const outG = this.ctx.createGain();
-
-    oscFund.type = 'sine';
-    oscFund.frequency.setValueAtTime(freq, t0);
-    // 칼림바 엄지 금속 건반 특유의 영롱하고 둥근 초기 오버톤(6.2배음 순간 반짝임)
-    oscTine.type = 'sine';
-    oscTine.frequency.setValueAtTime(freq * 6.2, t0);
-
-    gTine.gain.setValueAtTime(0.08, t0);
-    gTine.gain.exponentialRampToValueAtTime(0.001, t0 + 0.045);
-
-    lpf.type = 'lowpass';
-    lpf.frequency.value = Math.min(2400, freq * 3.2);
-
-    outG.gain.setValueAtTime(0.0001, t0);
-    outG.gain.linearRampToValueAtTime(peakGain, t0 + 0.010);
-    outG.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    oscFund.connect(lpf);
-    oscTine.connect(gTine);
-    gTine.connect(lpf);
-    lpf.connect(outG);
-    this._connectToBusWithPan(outG, this.spotThemeBus, pan);
-
-    oscFund.start(t0);
-    oscTine.start(t0);
-    oscFund.stop(t0 + decaySec + 0.05);
-    oscTine.stop(t0 + 0.06);
-  }
-
-  _playSunlitCurrentPad(freqs, durationSec = 4.85) {
-    if (!this.ctx || !this.spotThemeBus || !Array.isArray(freqs)) return;
-    const t0 = this.ctx.currentTime;
-    freqs.forEach((f, idx) => {
-      const oscA = this.ctx.createOscillator();
-      const oscB = this.ctx.createOscillator();
-      const lpf = this.ctx.createBiquadFilter();
-      const g = this.ctx.createGain();
-
-      oscA.type = 'sine';
-      oscB.type = 'sine';
-      oscA.frequency.setValueAtTime(f * 0.9985, t0);
-      oscB.frequency.setValueAtTime(f * 2.0015, t0);
-
-      const gOct = this.ctx.createGain();
-      gOct.gain.value = 0.18;
-
-      lpf.type = 'lowpass';
-      lpf.frequency.value = 980;
-
-      const peak = 0.015 - idx * 0.002;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(Math.max(0.008, peak), t0 + 1.40);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
-
-      oscA.connect(lpf);
-      oscB.connect(gOct);
-      gOct.connect(lpf);
-      lpf.connect(g);
-      this._connectToBusWithPan(g, this.spotThemeBus, (idx - 1) * 0.25);
-
-      const stopT = t0 + durationSec + 0.08;
-      oscA.start(t0);
-      oscB.start(t0);
-      oscA.stop(stopT);
-      oscB.stop(stopT);
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // [빛의 바다 전용 악기 1] D Kurd 명상 핸드팬 / 행드럼 (소프트 돔 터치 + 1 : 2 : 2.998 배음 공명)
-  // ---------------------------------------------------------------------------
-  _playHandpanTone(freq, peakGain = 0.034, decaySec = 2.7, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-
-    // 1) 손끝 살이 핸드팬 돔을 스치듯 두드리는 부드러운 웜 터치(Dome touch thump)
-    const touchOsc = this.ctx.createOscillator();
-    const touchG = this.ctx.createGain();
-    touchOsc.type = 'sine';
-    touchOsc.frequency.setValueAtTime(freq * 1.45, t0);
-    touchOsc.frequency.exponentialRampToValueAtTime(freq * 0.72, t0 + 0.032);
-    touchG.gain.setValueAtTime(0.0001, t0);
-    touchG.gain.linearRampToValueAtTime(peakGain * 0.34, t0 + 0.005);
-    touchG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.038);
-    touchOsc.connect(touchG);
-    this._connectToBusWithPan(touchG, this.spotThemeBus, pan);
-    touchOsc.start(t0);
-    touchOsc.stop(t0 + 0.05);
-
-    // 2) 핸드팬 고유의 3중 조율 배음 공명 (기본음 1.0 + 옥타브 2.0 + 옥타브 5도 2.998 + 미세 맥놀이)
-    const partials = [
-      { ratio: 1.0,    vol: 0.62, rel: decaySec },
-      { ratio: 1.0014, vol: 0.24, rel: decaySec * 0.92 },
-      { ratio: 2.0,    vol: 0.32, rel: decaySec * 0.74 },
-      { ratio: 2.998,  vol: 0.16, rel: decaySec * 0.56 }
-    ];
-
-    const masterNode = this.ctx.createBiquadFilter();
-    masterNode.type = 'lowpass';
-    masterNode.frequency.value = Math.min(2800, freq * 4.2);
-    masterNode.Q.value = 0.42;
-    this._connectToBusWithPan(masterNode, this.spotThemeBus, pan);
-
-    partials.forEach(p => {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq * p.ratio, t0);
-
-      const v = Math.max(0.0004, peakGain * p.vol);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(v, t0 + 0.016);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + p.rel);
-
-      osc.connect(g);
-      g.connect(masterNode);
-      osc.start(t0);
-      osc.stop(t0 + p.rel + 0.06);
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // [빛의 바다 전용 악기 2] 무중력 성운 보컬 포먼트 코러스 패드 (우주 허밍 공명)
-  // ---------------------------------------------------------------------------
-  _playNebulaChoirPad(subFreq, voices, durationSec = 5.1) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime;
-
-    if (subFreq) {
-      const sub = this.ctx.createOscillator();
-      const sg = this.ctx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(subFreq, t0);
-      sg.gain.setValueAtTime(0.0001, t0);
-      sg.gain.linearRampToValueAtTime(0.026, t0 + 1.45);
-      sg.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
-      sub.connect(sg);
-      this._connectToBusWithPan(sg, this.spotThemeBus, 0);
-      sub.start(t0);
-      sub.stop(t0 + durationSec + 0.08);
-    }
-
-    if (!Array.isArray(voices)) return;
-    voices.forEach((pFreq, idx) => {
-      const oscL = this.ctx.createOscillator();
-      const oscR = this.ctx.createOscillator();
-      oscL.type = 'sawtooth';
-      oscR.type = 'triangle';
-      oscL.frequency.setValueAtTime(pFreq * 0.9972, t0);
-      oscR.frequency.setValueAtTime(pFreq * 1.0028, t0);
-
-      // '우~ / 아~' 천상의 허밍 모음 포먼트 필터링
-      const formant1 = this.ctx.createBiquadFilter();
-      formant1.type = 'bandpass';
-      formant1.Q.value = 1.35;
-      formant1.frequency.setValueAtTime(380 + idx * 45, t0);
-      formant1.frequency.linearRampToValueAtTime(560 + idx * 55, t0 + durationSec * 0.48);
-      formant1.frequency.linearRampToValueAtTime(360 + idx * 40, t0 + durationSec);
-
-      const velvetLp = this.ctx.createBiquadFilter();
-      velvetLp.type = 'lowpass';
-      velvetLp.frequency.value = 1450;
-
-      const sawTrim = this.ctx.createGain();
-      sawTrim.gain.value = 0.42;
-
-      const g = this.ctx.createGain();
-      const peak = 0.019 - idx * 0.002;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(Math.max(0.009, peak), t0 + 1.55);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
-
-      oscL.connect(sawTrim);
-      sawTrim.connect(formant1);
-      oscR.connect(formant1);
-      formant1.connect(velvetLp);
-      velvetLp.connect(g);
-      this._connectToBusWithPan(g, this.spotThemeBus, (idx - 1.5) * 0.30);
-
-      const stopT = t0 + durationSec + 0.08;
-      oscL.start(t0);
-      oscR.start(t0);
-      oscL.stop(stopT);
-      oscR.stop(stopT);
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // [빛의 바다 전용 악기 3] 생체발광 은하수 별빛 쉬머 차임
-  // ---------------------------------------------------------------------------
-  _playCelestialShimmer(freq, peakGain = 0.016, decaySec = 2.6, pan = 0, offsetSec = 0) {
-    if (!this.ctx || !this.spotThemeBus) return;
-    const t0 = this.ctx.currentTime + Math.max(0, offsetSec);
-    const oscA = this.ctx.createOscillator();
-    const oscB = this.ctx.createOscillator();
-    const lpf = this.ctx.createBiquadFilter();
-    const g = this.ctx.createGain();
-
-    oscA.type = 'sine';
-    oscB.type = 'sine';
-    oscA.frequency.setValueAtTime(freq * 0.9985, t0);
-    oscB.frequency.setValueAtTime(freq * 1.0015, t0);
-
-    lpf.type = 'lowpass';
-    lpf.frequency.value = Math.min(2800, freq * 2.2);
-
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peakGain, t0 + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
-
-    oscA.connect(lpf);
-    oscB.connect(lpf);
-    lpf.connect(g);
-    this._connectToBusWithPan(g, this.spotThemeBus, pan);
-
-    const stopT = t0 + decaySec + 0.06;
-    oscA.start(t0);
-    oscB.start(t0);
-    oscA.stop(stopT);
-    oscB.stop(stopT);
-  }
-
-  _playCaveWaterDrop() {
-    if (!this.ctx || !this.enabled) return;
-    const scalePool = [523.25, 587.33, 659.25, 783.99, 880.00];
-    const base = scalePool[Math.floor(Math.random() * scalePool.length)];
-    this._playWarmChimeNote(base, 0.022, 0.62, (Math.random() - 0.5) * 0.52);
-    setTimeout(() => {
-      if (!this.ctx || !this.enabled || this.currentSpotId !== 'blue_cave') return;
-      this._playWarmChimeNote(base * 1.498, 0.010, 0.72, (Math.random() - 0.5) * 0.58);
-    }, 430);
-  }
-
   // 채팅 4종 캐릭터 동작(손인사·하트·만세·율동)마다 완전히 다른 전용 효과음 합성!
   playEmoteEffect(emoteType = 'wave', worldPos = null) {
     if (!this.ensureReady()) return;
@@ -4032,6 +3303,68 @@ class OceanSoundEngine {
     } else {
       this._playWarmChimeNote(440.0 + Math.random() * 50, 0.048, 0.38, 0, this.sfxBus, worldPos);
     }
+  }
+
+  // 알 부화 전용 사운드 시퀀스: 톡.. 토독! 알 금 가는 소리 -> 퐁! 껍질 깨짐 -> 탄생 축하 크리스탈 차임벨!
+  playEggHatchSound(worldPos = null) {
+    if (!this.ensureReady()) return;
+    const crackSteps = [
+      { ms: 40, freq: 540, pan: -0.15 },
+      { ms: 380, freq: 680, pan: 0.15 },
+      { ms: 700, freq: 820, pan: -0.10 },
+      { ms: 960, freq: 980, pan: 0.12 }
+    ];
+    crackSteps.forEach((step) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled) return;
+        const t = this.ctx.currentTime;
+        // 톡! 조개·알 껍질에 금이 가는 경쾌한 우드·셸 스냅음
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(step.freq, t);
+        osc.frequency.exponentialRampToValueAtTime(step.freq * 1.45, t + 0.055);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.068, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+        osc.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, step.pan, worldPos);
+        osc.start(t);
+        osc.stop(t + 0.09);
+      }, step.ms);
+    });
+
+    // 1.18초: 톡! 껍질이 열리며 아기 물고기가 뿅 태어나는 버블 팝 + 탄생 벨 팡파르
+    setTimeout(() => {
+      if (!this.ctx || !this.enabled) return;
+      const t = this.ctx.currentTime;
+      const popOsc = this.ctx.createOscillator();
+      const popGain = this.ctx.createGain();
+      popOsc.type = 'sine';
+      popOsc.frequency.setValueAtTime(520, t);
+      popOsc.frequency.exponentialRampToValueAtTime(1380, t + 0.14);
+      popGain.gain.setValueAtTime(0.001, t);
+      popGain.gain.linearRampToValueAtTime(0.082, t + 0.02);
+      popGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      popOsc.connect(popGain);
+      this._connectToBusWithPan(popGain, this.sfxBus, 0, worldPos);
+      popOsc.start(t);
+      popOsc.stop(t + 0.20);
+
+      this.playSoftBubble(0.14, worldPos);
+      const birthChord = [523.25, 659.25, 783.99, 987.77, 1046.50];
+      birthChord.forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled) return;
+          this._playWarmChimeNote(freq, 0.062 - idx * 0.005, 0.65, (idx - 2) * 0.15, this.sfxBus, worldPos);
+        }, idx * 80);
+      });
+      this._playSingingBowlTone(261.63, 0.024);
+    }, 1180);
+  }
+
+  playBubble(worldPos = null) {
+    this.playBubbleRing(worldPos);
   }
 }
 

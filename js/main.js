@@ -16601,7 +16601,14 @@ class OceanMetaverseApp {
     }
 
     if (this.sound && typeof this.sound.updateSpatialListener === 'function') {
-      this.sound.updateSpatialListener(this.camera, this.playerPos);
+      const cfState = this._getNearestCampfireState();
+      this.sound.updateSpatialListener(
+        this.camera,
+        this.playerPos,
+        cfState.dist,
+        cfState.isSitting,
+        cfState.pos
+      );
     }
     this._updateLabels(dt);
 
@@ -16642,6 +16649,29 @@ class OceanMetaverseApp {
       }
       this._drawVideoCompositeFrame();
     }
+  }
+
+  _getNearestCampfireState() {
+    if (!this.world || !this.playerPos) {
+      return { dist: 999, pos: null, isSitting: false };
+    }
+    const restItem = this.activeSanctuaryRestItem;
+    const restKind = restItem ? (restItem.kindId || restItem.seatKindId || '') : '';
+    const isSittingAtCampfire = Boolean(
+      this.isPlayerResting && (
+        (!this.restingAtSanctuary && this.currentHotSpringSeatIndex >= 0) ||
+        (this.restingAtSanctuary && (restKind === 'campfire_lounge' || restKind === 'campfire_main'))
+      )
+    );
+    if (typeof this.world.getNearestCampfire === 'function') {
+      const cf = this.world.getNearestCampfire(this.playerPos, this.activeSpace);
+      return {
+        dist: cf && Number.isFinite(cf.dist) ? cf.dist : 999,
+        pos: (cf && cf.pos) || null,
+        isSitting: isSittingAtCampfire
+      };
+    }
+    return { dist: 999, pos: null, isSitting: isSittingAtCampfire };
   }
 
   // =========================================================================

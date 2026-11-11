@@ -5767,6 +5767,57 @@ class IslandOceanWorld {
     ring.visible = true;
   }
 
+  // 현재 활성 공간(본섬 또는 개인섬/친구섬)의 모닥불들과 플레이어 간 최근접 3D 거리 및 위치 계산
+  getNearestCampfire(playerPos, spaceOverride = null) {
+    if (!playerPos) return { dist: 999, pos: null };
+    const px = Number(playerPos.x) || 0;
+    const py = Number(playerPos.y) || 0;
+    const pz = Number(playerPos.z) || 0;
+    const space = spaceOverride || this.activeSpace || 'public';
+
+    let bestDist = 999;
+    let bestPos = null;
+    const checkPoint = (cx, cy, cz) => {
+      if (!Number.isFinite(cx) || !Number.isFinite(cz)) return;
+      const safeY = Number.isFinite(cy) ? cy : 0.25;
+      const d = Math.hypot(cx - px, safeY - py, cz - pz);
+      if (d < bestDist) {
+        bestDist = d;
+        bestPos = { x: cx, y: safeY, z: cz };
+      }
+    };
+
+    if (space === 'public') {
+      if (this.hotSpring && (!this.hotSpring.group || this.hotSpring.group.visible !== false)) {
+        const hy = (this.hotSpring.group && this.hotSpring.group.position)
+          ? this.hotSpring.group.position.y
+          : (this.hotSpring.y || 0.3);
+        checkPoint(this.hotSpring.x, hy, this.hotSpring.z);
+      }
+      if (Array.isArray(this.placedMainBeachDecors)) {
+        for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
+          const d = this.placedMainBeachDecors[i];
+          if (!d || (d.kindId !== 'campfire_main' && d.kindId !== 'campfire_lounge')) continue;
+          const cx = Number.isFinite(d.x) ? d.x : (d.mesh && d.mesh.position ? d.mesh.position.x : NaN);
+          const cy = Number.isFinite(d.y) ? d.y : (d.mesh && d.mesh.position ? d.mesh.position.y : 0.25);
+          const cz = Number.isFinite(d.z) ? d.z : (d.mesh && d.mesh.position ? d.mesh.position.z : NaN);
+          checkPoint(cx, cy, cz);
+        }
+      }
+    } else if (Array.isArray(this.placedSanctuaryDecors)) {
+      for (let i = 0; i < this.placedSanctuaryDecors.length; i++) {
+        const d = this.placedSanctuaryDecors[i];
+        if (!d || (d.kindId !== 'campfire_lounge' && d.kindId !== 'campfire_main')) continue;
+        const cx = Number.isFinite(d.x) ? d.x : (d.mesh && d.mesh.position ? d.mesh.position.x : NaN);
+        const cy = Number.isFinite(d.y) ? d.y : (d.mesh && d.mesh.position ? d.mesh.position.y : 0.25);
+        const cz = Number.isFinite(d.z) ? d.z : (d.mesh && d.mesh.position ? d.mesh.position.z : NaN);
+        checkPoint(cx, cy, cz);
+      }
+    }
+
+    return { dist: bestDist, pos: bestPos };
+  }
+
   // 화사한 파스텔 산호 화단과 싱그러운 초록 미역·해초 숲, 탁 트인 모래 물길이 조화롭게 어우러진 바닷속 생태 풍경!
   _buildUnderwaterProps() {
     const THREE = window.THREE;
