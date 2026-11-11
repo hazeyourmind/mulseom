@@ -794,8 +794,8 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  max-height: 600px;
+  gap: 6.5px;
+  max-height: 640px;
   opacity: 1;
   transition: max-height 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease, transform 0.24s ease;
   overflow: visible;
@@ -5937,8 +5937,8 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   }
 
   .right-rail-items {
-    gap: 4px;
-    max-height: 520px;
+    gap: 3.5px;
+    max-height: 560px;
   }
 
   .rail-btn {
@@ -6384,8 +6384,8 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   }
 
   .right-rail-items {
-    gap: 3px;
-    max-height: 460px;
+    gap: 2.5px;
+    max-height: 500px;
   }
 
   .rail-btn {
@@ -9599,16 +9599,16 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
 .live-chat-box {
   position: fixed;
   left: calc(12px + var(--safe-left));
-  bottom: calc(184px + var(--safe-bottom));
+  bottom: calc(128px + var(--safe-bottom));
   width: 248px;
   max-width: calc(100vw - 84px - var(--safe-left) - var(--safe-right));
   z-index: 18;
-  background: rgba(10, 18, 28, 0.48);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
-  border: 1px solid rgba(255, 255, 255, 0.20);
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid var(--hud-border);
   border-radius: 14px;
-  box-shadow: 0 8px 22px rgba(4, 14, 28, 0.20);
+  box-shadow: 0 4px 14px rgba(4, 14, 28, 0.08);
   color: #ffffff;
   pointer-events: auto;
   display: flex;
@@ -9622,16 +9622,16 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
 }
 
 .live-chat-box.is-idle-dim {
-  opacity: 0.48;
-  background: rgba(10, 18, 28, 0.26);
-  border-color: rgba(255, 255, 255, 0.11);
+  opacity: 0.72;
+  background: rgba(10, 18, 28, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .live-chat-box:hover,
 .live-chat-box:focus-within {
   opacity: 1;
-  background: rgba(10, 18, 28, 0.62);
-  border-color: rgba(153, 246, 228, 0.36);
+  background: var(--hud-bg-hover);
+  border-color: var(--hud-border);
 }
 
 .live-chat-header {
@@ -9639,7 +9639,7 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
   align-items: center;
   justify-content: space-between;
   padding: 5px 9px 5px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   user-select: none;
 }
 
@@ -9673,13 +9673,13 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #5eead4;
-  box-shadow: 0 0 6px rgba(94, 234, 212, 0.75);
+  background: rgba(167, 243, 208, 0.95);
+  box-shadow: 0 0 4px rgba(167, 243, 208, 0.45);
   flex-shrink: 0;
 }
 
 .live-chat-unread-badge {
-  background: #38bdf8;
+  background: rgba(186, 230, 253, 0.95);
   color: #062032;
   font-size: 10px;
   font-weight: 800;
@@ -9756,12 +9756,12 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
 
 .live-chat-author {
   font-weight: 700;
-  color: #7dd3fc;
+  color: rgba(224, 242, 254, 0.95);
   margin-right: 4px;
 }
 
 .live-chat-line.is-me .live-chat-author {
-  color: #5eead4;
+  color: rgba(167, 243, 208, 0.95);
 }
 
 .live-chat-text {
@@ -9785,7 +9785,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
 @media (max-width: 768px) {
   .live-chat-box {
     left: calc(10px + var(--safe-left));
-    bottom: calc(162px + var(--safe-bottom));
+    bottom: calc(116px + var(--safe-bottom));
     width: min(216px, calc(100vw - 76px - var(--safe-left) - var(--safe-right)));
   }
 
