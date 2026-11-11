@@ -1274,6 +1274,7 @@ class OceanMetaverseApp {
       activeOutingFishId: this.activeOutingFishId || '',
       sanctuaryFoodCount: Number.isFinite(Number(this.sanctuaryFoodCount)) ? Math.max(0, Math.floor(Number(this.sanctuaryFoodCount))) : 0,
       mySanctuaryCheers: Number.isFinite(Number(this.mySanctuaryCheers)) ? Math.max(0, Math.floor(Number(this.mySanctuaryCheers))) : 0,
+      mulseomStatueLikes: Number.isFinite(Number(this.mulseomStatueLikes)) ? Math.max(0, Math.floor(Number(this.mulseomStatueLikes))) : 0,
       sanctuaryGuestbook: Array.isArray(this.sanctuaryGuestbook) ? this._sanitizeSanctuaryGuestbook(this.sanctuaryGuestbook) : [],
       updatedAt: Date.now()
     };
@@ -1581,6 +1582,21 @@ class OceanMetaverseApp {
     if (Number.isFinite(Number(this.savedProfile.mySanctuaryCheers))) {
       this.mySanctuaryCheers = Math.max(0, Math.floor(Number(this.savedProfile.mySanctuaryCheers)));
     }
+    if (Number.isFinite(Number(this.savedProfile.mulseomStatueLikes))) {
+      this._initMulseomStatueLikes();
+      const mergedStatueLikes = Math.max(
+        this.mulseomStatueLikes || 0,
+        Math.max(0, Math.floor(Number(this.savedProfile.mulseomStatueLikes)))
+      );
+      if (mergedStatueLikes !== this.mulseomStatueLikes) {
+        this.mulseomStatueLikes = mergedStatueLikes;
+        try {
+          localStorage.setItem('mulseom_statue_likes_v1', String(this.mulseomStatueLikes));
+        } catch (e) {}
+        const statueCountEl = document.getElementById('mulseom-statue-like-count');
+        if (statueCountEl) statueCountEl.textContent = String(this.mulseomStatueLikes);
+      }
+    }
     if (Array.isArray(this.savedProfile.sanctuaryGuestbook)) {
       this.sanctuaryGuestbook = this._sanitizeSanctuaryGuestbook(this.savedProfile.sanctuaryGuestbook);
     }
@@ -1655,6 +1671,21 @@ class OceanMetaverseApp {
     }
     if (Number.isFinite(Number(profile.mySanctuaryCheers))) {
       this.mySanctuaryCheers = Math.max(0, Math.floor(Number(profile.mySanctuaryCheers)));
+    }
+    if (Number.isFinite(Number(profile.mulseomStatueLikes))) {
+      this._initMulseomStatueLikes();
+      const mergedStatueLikes = Math.max(
+        this.mulseomStatueLikes || 0,
+        Math.max(0, Math.floor(Number(profile.mulseomStatueLikes)))
+      );
+      if (mergedStatueLikes !== this.mulseomStatueLikes) {
+        this.mulseomStatueLikes = mergedStatueLikes;
+        try {
+          localStorage.setItem('mulseom_statue_likes_v1', String(this.mulseomStatueLikes));
+        } catch (e) {}
+        const statueCountEl = document.getElementById('mulseom-statue-like-count');
+        if (statueCountEl) statueCountEl.textContent = String(this.mulseomStatueLikes);
+      }
     }
     if (Array.isArray(profile.sanctuaryGuestbook)) {
       this.sanctuaryGuestbook = this._sanitizeSanctuaryGuestbook(profile.sanctuaryGuestbook);
@@ -16657,6 +16688,40 @@ class OceanMetaverseApp {
         if (typeof this._renderLivePresenceCounts === 'function') {
           this._renderLivePresenceCounts();
         }
+        this._initMulseomStatueLikes();
+        const localStatueLikes = Math.max(0, Math.floor(Number(this.mulseomStatueLikes) || 0));
+        const hasServerStatueLikes = typeof data.statueLikes === 'number' && Number.isFinite(data.statueLikes);
+        const serverStatueLikes = hasServerStatueLikes ? Math.max(0, Math.floor(data.statueLikes)) : 0;
+        const mergedStatueLikes = Math.max(localStatueLikes, serverStatueLikes);
+        if (mergedStatueLikes !== this.mulseomStatueLikes) {
+          this.mulseomStatueLikes = mergedStatueLikes;
+          try {
+            localStorage.setItem('mulseom_statue_likes_v1', String(this.mulseomStatueLikes));
+          } catch (e) {}
+        }
+        const statueCountEl = document.getElementById('mulseom-statue-like-count');
+        if (statueCountEl) {
+          statueCountEl.textContent = String(this.mulseomStatueLikes);
+        }
+        if (
+          hasServerStatueLikes &&
+          localStatueLikes > serverStatueLikes &&
+          this.online &&
+          typeof this.online.sendSanctuaryFishLive === 'function'
+        ) {
+          this.online.sendSanctuaryFishLive({
+            ownerName: '__mulseom_statue__',
+            ownerId: '__mulseom_statue__',
+            event: 'statue_like_sync',
+            fish: {
+              id: 'statue_puffer',
+              species: 'puffer',
+              name: '물섬동상',
+              stage: 'adult',
+              likes: localStatueLikes
+            }
+          });
+        }
         this._syncFriendsBadgesUI();
       },
       onNameAssigned: assignedName => {
@@ -19651,10 +19716,11 @@ class OceanMetaverseApp {
 
   triggerMulseomStatueLike(fromLocalTap = true, incomingTotal = null) {
     this._initMulseomStatueLikes();
+    const prevLikes = Math.max(0, Math.floor(Number(this.mulseomStatueLikes) || 0));
     if (typeof incomingTotal === 'number' && Number.isFinite(incomingTotal)) {
-      this.mulseomStatueLikes = Math.max(this.mulseomStatueLikes || 0, Math.floor(incomingTotal));
+      this.mulseomStatueLikes = Math.max(prevLikes, Math.floor(incomingTotal));
     } else {
-      this.mulseomStatueLikes = Math.max(0, Math.floor(Number(this.mulseomStatueLikes) || 0)) + 1;
+      this.mulseomStatueLikes = prevLikes + 1;
     }
     try {
       localStorage.setItem('mulseom_statue_likes_v1', String(this.mulseomStatueLikes));
@@ -19664,6 +19730,15 @@ class OceanMetaverseApp {
     if (countEl) {
       countEl.textContent = String(this.mulseomStatueLikes);
     }
+
+    const nowMs = Date.now();
+    if (!fromLocalTap && this.mulseomStatueLikes <= prevLikes && nowMs - (this._lastLocalStatueTapAt || 0) < 600) {
+      return;
+    }
+    if (fromLocalTap) {
+      this._lastLocalStatueTapAt = nowMs;
+    }
+
     const pillEl = this._statueLikePillEl || (this._statueLikePillEl = document.getElementById('mulseom-statue-like-pill'));
     if (pillEl) {
       pillEl.classList.remove('is-popping');
@@ -19692,6 +19767,9 @@ class OceanMetaverseApp {
     if (fromLocalTap) {
       if (this.player && !this.isLyingOnTowel && !this.isPlayerResting) {
         this.player.triggerHappy(1.2);
+      }
+      if (this.isLoggedInAccount()) {
+        this._saveUserProfile();
       }
       if (this.online && typeof this.online.sendSanctuaryFishLive === 'function') {
         this.online.sendSanctuaryFishLive({

@@ -464,7 +464,108 @@ export class MulseomRoom extends DurableObject {
     this._todayStats = null;
     this._roomShells = null;
     this._deletedShellIds = null;
+    this._statueLikes = null;
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  async _loadStatueLikes() {
+    let best = typeof this._statueLikes === 'number' && Number.isFinite(this._statueLikes)
+      ? Math.max(0, Math.floor(this._statueLikes))
+      : 0;
+    try {
+      const doVal = await this.ctx.storage.get('statue_likes');
+      if (Number.isFinite(Number(doVal))) {
+        best = Math.max(best, Math.max(0, Math.floor(Number(doVal))));
+      }
+    } catch (e) {}
+    if (this.env && this.env.DB) {
+      try {
+        const row1 = await this.env.DB.prepare(
+          `SELECT value FROM global_config WHERE key = 'mulseom_statue_likes' LIMIT 1`
+        ).first().catch(() => null);
+        if (row1 && Number.isFinite(Number(row1.value))) {
+          best = Math.max(best, Math.max(0, Math.floor(Number(row1.value))));
+        }
+      } catch (e) {}
+      try {
+        const row2 = await this.env.DB.prepare(
+          `SELECT value FROM app_meta WHERE key = 'mulseom_statue_likes' LIMIT 1`
+        ).first().catch(() => null);
+        if (row2 && Number.isFinite(Number(row2.value))) {
+          best = Math.max(best, Math.max(0, Math.floor(Number(row2.value))));
+        }
+      } catch (e) {}
+    }
+    this._statueLikes = best;
+    return best;
+  }
+
+  async _saveStatueLikes(nextLikes, syncOtherChannels = true, currentRoom = '') {
+    const cur = await this._loadStatueLikes();
+    const finalLikes = Math.max(0, cur, Math.min(9999999, Math.floor(Number(nextLikes) || 0)));
+    this._statueLikes = finalLikes;
+    const now = Date.now();
+    try {
+      await this.ctx.storage.put('statue_likes', finalLikes);
+    } catch (e) {}
+    if (this.env && this.env.DB) {
+      const valStr = String(finalLikes);
+      try {
+        await this.env.DB.prepare(
+          `CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT,
+            updated_at INTEGER
+          )`
+        ).run().catch(() => {});
+        await this.env.DB.prepare(
+          `INSERT INTO app_meta (key, value, updated_at)
+           VALUES ('mulseom_statue_likes', ?1, ?2)
+           ON CONFLICT(key) DO UPDATE SET
+             value = CASE
+               WHEN CAST(excluded.value AS INTEGER) > CAST(COALESCE(app_meta.value, '0') AS INTEGER)
+               THEN excluded.value
+               ELSE app_meta.value
+             END,
+             updated_at = excluded.updated_at`
+        ).bind(valStr, now).run().catch(() => {});
+      } catch (e) {}
+      try {
+        await this.env.DB.prepare(
+          `CREATE TABLE IF NOT EXISTS global_config (
+            key TEXT PRIMARY KEY,
+            value TEXT,
+            updated_at INTEGER
+          )`
+        ).run().catch(() => {});
+        await this.env.DB.prepare(
+          `INSERT INTO global_config (key, value, updated_at)
+           VALUES ('mulseom_statue_likes', ?1, ?2)
+           ON CONFLICT(key) DO UPDATE SET
+             value = CASE
+               WHEN CAST(excluded.value AS INTEGER) > CAST(COALESCE(global_config.value, '0') AS INTEGER)
+               THEN excluded.value
+               ELSE global_config.value
+             END,
+             updated_at = excluded.updated_at`
+        ).bind(valStr, now).run().catch(() => {});
+      } catch (e) {}
+    }
+    if (syncOtherChannels && this.env && this.env.ROOMS) {
+      for (const ch of CHANNEL_DEFS) {
+        if (!ch || !ch.id || ch.id === currentRoom) continue;
+        try {
+          const id = this.env.ROOMS.idFromName(ch.id);
+          const stub = this.env.ROOMS.get(id);
+          stub.fetch('https://internal/internal/sync-statue-likes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ likes: finalLikes })
+          }).catch(() => {});
+        } catch (e) {}
+      }
+    }
+    return finalLikes;
   }
 
   async _loadDeletedShellIds() {
@@ -1149,6 +1250,39 @@ export class MulseomRoom extends DurableObject {
       }
       return Response.json({ ok: true, evicted });
     }
+    if (url.pathname === '/internal/sync-statue-likes') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      const incoming = Math.max(0, Math.min(9999999, Math.floor(Number(body.likes) || 0)));
+      if (incoming > 0) {
+        const cur = typeof this._statueLikes === 'number' ? this._statueLikes : 0;
+        const merged = Math.max(cur, incoming);
+        this._statueLikes = merged;
+        try {
+          await this.ctx.storage.put('statue_likes', merged);
+        } catch (e) {}
+        this._broadcast({
+          t: 'sanctuary_fish_live_in',
+          fromPeerId: '__server__',
+          ownerName: '__mulseom_statue__',
+          ownerId: '__mulseom_statue__',
+          event: 'statue_like',
+          fish: {
+            id: 'statue_puffer',
+            species: 'puffer',
+            name: '물섬동상',
+            stage: 'adult',
+            likes: merged
+          },
+          fishes: null
+        });
+      }
+      return Response.json({ ok: true, statueLikes: this._statueLikes || 0 });
+    }
 
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
@@ -1352,6 +1486,7 @@ export class MulseomRoom extends DurableObject {
         }
       );
       const allShells = await this._loadRoomShells(now);
+      const statueLikes = await this._loadStatueLikes();
       const viewerKeys = [
         session.visitToken,
         session.memberUid ? `uid_${session.memberUid}` : '',
@@ -1375,6 +1510,7 @@ export class MulseomRoom extends DurableObject {
           serverNow: now,
           onlineCount,
           todayCount,
+          statueLikes,
           peers,
           shells: visibleShells
         })
@@ -2025,10 +2161,54 @@ export class MulseomRoom extends DurableObject {
     }
 
     if (msg.t === 'sanctuary_fish_live') {
+      const rawEvent = String(msg.event || 'sync').slice(0, 32);
+      const rawOwnerName = String(msg.ownerName || session.name || '').slice(0, 24);
+      const isStatueLike =
+        rawEvent === 'statue_like' ||
+        rawEvent === 'statue_like_sync' ||
+        rawOwnerName === '__mulseom_statue__';
+
+      if (isStatueLike) {
+        if (now - (session.lastStatueLikeAt || 0) < 120) return;
+        session.lastStatueLikeAt = now;
+        ws.serializeAttachment(session);
+
+        const curLikes = await this._loadStatueLikes();
+        const incomingLikes = Math.max(
+          0,
+          Math.min(9999999, Math.floor(Number(msg.fish && msg.fish.likes) || 0))
+        );
+        const targetLikes =
+          rawEvent === 'statue_like_sync'
+            ? Math.max(curLikes, incomingLikes)
+            : Math.max(curLikes + 1, incomingLikes);
+        const savedLikes = await this._saveStatueLikes(
+          targetLikes,
+          true,
+          session.room || 'island-1'
+        );
+        this._broadcast({
+          t: 'sanctuary_fish_live_in',
+          fromPeerId: session.id,
+          ownerName: '__mulseom_statue__',
+          ownerId: '__mulseom_statue__',
+          event: 'statue_like',
+          fish: {
+            id: 'statue_puffer',
+            species: 'puffer',
+            name: '물섬동상',
+            stage: 'adult',
+            likes: savedLikes
+          },
+          fishes: null
+        });
+        return;
+      }
+
       if (!session.member) return;
-      const ownerName = String(msg.ownerName || session.name || '').slice(0, 24);
+      const ownerName = rawOwnerName;
       const ownerId = String(msg.ownerId || (session.memberUid ? `uid_${session.memberUid}` : session.id) || '').slice(0, 64);
-      const event = String(msg.event || 'sync').slice(0, 32);
+      const event = rawEvent;
       const fish = msg.fish && typeof msg.fish === 'object' ? msg.fish : null;
       const fishes = Array.isArray(msg.fishes) ? msg.fishes.slice(0, 10) : null;
       this._broadcast(

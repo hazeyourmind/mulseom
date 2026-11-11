@@ -1027,6 +1027,9 @@
             room: this.room,
             onlineCount: this.onlineCount,
             todayCount: this.todayCount,
+            statueLikes: typeof msg.statueLikes === 'number' && Number.isFinite(msg.statueLikes)
+              ? Math.max(0, Math.floor(msg.statueLikes))
+              : null,
             peers: Array.isArray(msg.peers) ? msg.peers : [],
             shells: Array.isArray(msg.shells) ? msg.shells : []
           });
