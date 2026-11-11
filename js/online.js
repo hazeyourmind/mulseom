@@ -1278,7 +1278,7 @@
         : stateChanged
           ? 0.09
           : pose.sw
-            ? 0.24
+            ? 0.16
             : 0.30;
 
     if (this._poseSendAcc < minInterval) return;
