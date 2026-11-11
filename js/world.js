@@ -4073,7 +4073,11 @@ class IslandOceanWorld {
     for (let i = 0; i < this.publicSunbeds.length; i++) {
       const sb = this.publicSunbeds[i];
       if (!sb) continue;
-      const d = Math.hypot(px - sb.worldX, pz - sb.worldZ);
+      const dWorld = Math.hypot(px - sb.worldX, pz - sb.worldZ);
+      const dProp = (Number.isFinite(sb.propX) && Number.isFinite(sb.propZ))
+        ? Math.hypot(px - sb.propX, pz - sb.propZ)
+        : dWorld;
+      const d = Math.min(dWorld, dProp);
       if (d <= bestD) {
         bestD = d;
         best = sb;
@@ -12019,6 +12023,8 @@ class IslandOceanWorld {
         seatKindId: desc.seatKindId,
         mode: desc.mode || 'lie',
         buttonLabel: desc.buttonLabel,
+        propX: desc.propX ?? desc.worldX,
+        propZ: desc.propZ ?? desc.worldZ,
         worldX: desc.worldX,
         worldY: desc.worldY,
         worldZ: desc.worldZ,

@@ -3458,6 +3458,15 @@ class OceanMetaverseApp {
       return;
     }
 
+    const sandTowelBtn = this._sandTowelBtnEl || (this._sandTowelBtnEl = document.getElementById('beach-towel-btn'));
+    const syncSandTowelBtn = (label, active) => {
+      if (!sandTowelBtn) return;
+      if (sandTowelBtn.textContent !== label) sandTowelBtn.textContent = label;
+      if (sandTowelBtn.classList.contains('active') !== Boolean(active)) {
+        sandTowelBtn.classList.toggle('active', Boolean(active));
+      }
+    };
+
     if (this.isPlayerResting) {
       if (this.observingCreature) {
         this.closeCreatureObservePanel();
@@ -3472,6 +3481,7 @@ class OceanMetaverseApp {
       } else {
         applyBtnState(btn, false, '자리에서 일어나기', true, 'hotspring');
         applyBtnState(sanctDockRestBtn, true);
+        syncSandTowelBtn('일어나기', true);
       }
       return;
     }
@@ -3485,15 +3495,18 @@ class OceanMetaverseApp {
       if (this.waterState === 'land') {
         if (this.isLyingOnTowel) {
           applyBtnState(btn, false, '일어나기', true, 'towel');
+          syncSandTowelBtn('일어나기', true);
           return;
         }
         const nearBed = typeof this.world.findNearestPublicSunbed === 'function'
-          ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 2.75)
+          ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 2.85)
           : null;
         this._nearPublicSunbed = nearBed;
         if (nearBed) {
           const cleanBedLabel = nearBed.buttonLabel ? this._stripTextEmojis(nearBed.buttonLabel) : '';
-          applyBtnState(btn, false, cleanBedLabel || (nearBed.mode === 'sit' ? '의자에 앉기' : '선베드에 눕기'), false, 'sunbed');
+          const fallbackLabel = nearBed.mode === 'sit' ? '의자에 앉기' : '선베드에 눕기';
+          applyBtnState(btn, false, cleanBedLabel || fallbackLabel, false, 'sunbed');
+          syncSandTowelBtn(cleanBedLabel || fallbackLabel, false);
           return;
         }
       } else {
@@ -3507,9 +3520,11 @@ class OceanMetaverseApp {
             ? '별빛 해변 모닥불 앉기'
             : '모닥불 앉기';
           applyBtnState(btn, false, sitLabel, false, 'hotspring');
+          syncSandTowelBtn('모닥불 앉기', false);
           return;
         }
       }
+      syncSandTowelBtn('타올눕기', false);
     } else if (this.activeSpace === 'my_sanctuary') {
       if (this.isSanctuaryDecorating) {
         this._nearSanctuaryRestTarget = null;
@@ -9245,9 +9260,12 @@ class OceanMetaverseApp {
       this.closeDiverCardPopover();
 
       // 4-A) 해변 모닥불 라운지 개별 통나무·조개방석 터치 시: 착석 중이면 자리 이동 바 표시, 서 있을 때는 해당 좌석으로 걸어가 착석!
-      if (!this.isLyingOnTowel && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
+      if (this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
         const pickedSeat = this.world.pickHotSpringSeat(this.raycaster, 58);
         if (pickedSeat) {
+          if (this.isLyingOnTowel) {
+            this.toggleBeachTowelRest(true, true);
+          }
           const occupiedNpc = this.npcs.find(n => n.restSeat && n.restSeat.index === pickedSeat.index);
           if (occupiedNpc || (this.isPlayerResting && !this.restingAtSanctuary)) {
             this.selectHotSpringSeatForMove(pickedSeat);
@@ -9264,9 +9282,12 @@ class OceanMetaverseApp {
       }
 
       // 4-B) 해변 모닥불 중앙 화덕 터치 시 가장 가까운 빈 통나무·조개방석에 착석!
-      if (!this.isLyingOnTowel && this.world.hotSpring && this.world.hotSpring.hitMesh && !this.isPlayerResting) {
+      if (this.world.hotSpring && this.world.hotSpring.hitMesh && !this.isPlayerResting) {
         const hsHits = this.raycaster.intersectObject(this.world.hotSpring.hitMesh, false);
         if (hsHits.length > 0) {
+          if (this.isLyingOnTowel) {
+            this.toggleBeachTowelRest(true, true);
+          }
           this.sitAtHotSpringShelter();
           return;
         }
@@ -12422,6 +12443,10 @@ class OceanMetaverseApp {
 
   toggleBeachTowelRest(forceStand = false, silent = false) {
     const btn = document.getElementById('beach-towel-btn');
+    if (this.isPlayerResting && !this.restingAtSanctuary && !this.isLyingOnTowel) {
+      this._standUpFromHotSpring(!silent);
+      return;
+    }
     if (this.isLyingOnTowel || forceStand) {
       const wasLying = this.isLyingOnTowel;
       const wasSunbed = Boolean(this.lyingOnPublicSunbed);
@@ -12468,10 +12493,16 @@ class OceanMetaverseApp {
     }
 
     const nearBed = (this.world && typeof this.world.findNearestPublicSunbed === 'function')
-      ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 2.35)
+      ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 2.85)
       : null;
     if (nearBed) {
       this.lieOnPublicSunbed(nearBed);
+      return;
+    }
+
+    const hs = this.world && this.world.hotSpring;
+    if (hs && Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) <= (hs.proximityRadius || 6.8)) {
+      this.sitAtHotSpringShelter();
       return;
     }
 
@@ -17567,16 +17598,18 @@ class OceanMetaverseApp {
         }
       }
 
+      const isRemoteSit = Boolean(st.rs);
+      const isRemoteLie = Boolean(st.tw) && !isRemoteSit;
       const onPublicBed = (
         this.activeSpace === 'public' &&
         this.world &&
         typeof this.world.findNearestPublicSunbed === 'function' &&
-        (Boolean(st.tw) || Boolean(st.rs))
+        (isRemoteLie || isRemoteSit)
       )
-        ? this.world.findNearestPublicSunbed(pos.x, pos.z, 0.95)
+        ? this.world.findNearestPublicSunbed(pos.x, pos.z, 1.65)
         : null;
 
-      if (Boolean(st.tw) && !onPublicBed && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {
+      if (isRemoteLie && !onPublicBed && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {
         const sandY = Math.max(0.08, this.world.getGroundHeight(pos.x, pos.z));
         pos.y = sandY;
         peer.targetPos.y = sandY;
@@ -17591,15 +17624,15 @@ class OceanMetaverseApp {
           peer.towelGroup.visible = false;
         }
         if (onPublicBed && Number.isFinite(onPublicBed.worldY)) {
-          if ((Boolean(st.tw) && onPublicBed.mode !== 'sit') || (Boolean(st.rs) && onPublicBed.mode === 'sit')) {
+          if ((isRemoteLie && onPublicBed.mode !== 'sit') || (isRemoteSit && onPublicBed.mode === 'sit')) {
             pos.y = onPublicBed.worldY;
             peer.targetPos.y = onPublicBed.worldY;
           }
         }
       }
 
-      if (typeof peer.char.setResting === 'function') peer.char.setResting(Boolean(st.rs));
-      if (typeof peer.char.setTowelLying === 'function') peer.char.setTowelLying(Boolean(st.tw));
+      if (typeof peer.char.setResting === 'function') peer.char.setResting(isRemoteSit);
+      if (typeof peer.char.setTowelLying === 'function') peer.char.setTowelLying(isRemoteLie);
       if (typeof peer.char.setOtterFloat === 'function') peer.char.setOtterFloat(Boolean(st.ot));
 
       const stillInterpolating = Math.hypot(dx, dz) > 0.08;
@@ -17607,8 +17640,8 @@ class OceanMetaverseApp {
         isMoving: Boolean(st.mv) || stillInterpolating,
         isUnderwater: Boolean(st.uw),
         isSurface: Boolean(st.sf),
-        isResting: Boolean(st.rs),
-        isTowelLying: Boolean(st.tw),
+        isResting: isRemoteSit,
+        isTowelLying: isRemoteLie,
         isOtterFloating: Boolean(st.ot),
         speedRatio: st.mv ? Math.max(0.35, st.sp || 0.75) : (stillInterpolating ? 0.55 : 0),
         swimStyle: st.st || 'breaststroke'
