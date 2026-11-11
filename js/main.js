@@ -1936,6 +1936,11 @@ class OceanMetaverseApp {
     if (initialConfig.headgear === 'bubblecrown' || initialConfig.headgear === 'droplet') {
       initialConfig.headgear = 'none';
     }
+    if (!window.Game.isPeperoEventActive || !window.Game.isPeperoEventActive()) {
+      if (initialConfig.outfit === 'peperosuit') initialConfig.outfit = 'marine';
+      if (initialConfig.headgear === 'peperopin') initialConfig.headgear = 'none';
+      if (initialConfig.floatie === 'peperotube') initialConfig.floatie = 'duck';
+    }
     if (!initialConfig.name || !String(initialConfig.name).trim()) {
       initialConfig.name = this.generateUniqueNickname();
     }
