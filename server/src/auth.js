@@ -1718,7 +1718,22 @@ async function handleSaveProfile(request, env, cors) {
   if (desiredNick) {
     nicknameTaken = await isNicknameTakenByOther(env, desiredNick, sess.uid);
     if (nicknameTaken) {
-      nickToSave = prevNick;
+      if (prevNick) {
+        nickToSave = prevNick;
+      } else {
+        const baseCand = desiredNick.replace(/\d+$/, '').trim().slice(0, 12) || '윤슬다이버';
+        let foundUnique = '';
+        for (let suffix = 2; suffix <= 99; suffix++) {
+          const cand = `${baseCand}${suffix}`;
+          const candTaken = await isNicknameTakenByOther(env, cand, sess.uid);
+          if (!candTaken) {
+            foundUnique = cand;
+            break;
+          }
+        }
+        nickToSave = foundUnique || `${baseCand}${Math.floor(100 + Math.random() * 899)}`;
+        nicknameTaken = false;
+      }
       if (profile.config && nickToSave) {
         profile.config.name = nickToSave;
       }
@@ -1846,6 +1861,13 @@ function buildSanctuaryViewFromUserRow(row) {
         rotY: Math.round((Number(d.rotY) || 0) * 100) / 100
       });
     }
+  }
+  if (decors.length === 0 && !profile.sanctuaryExplicitlyCleared) {
+    decors.push(
+      { id: 'sd_0', type: 'parasol', x: -0.9, z: -0.8, rotY: 0.25 },
+      { id: 'sd_1', type: 'beach_chair', x: 0.42, z: -0.42, rotY: -0.12 },
+      { id: 'sd_2', type: 'linen_towel', x: -2.92, z: 1.3, rotY: 0.22 }
+    );
   }
 
   const rawFishes = Array.isArray(profile.myCustomFishes)

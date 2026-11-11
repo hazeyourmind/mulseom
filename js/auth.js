@@ -243,8 +243,21 @@
           });
         }
 
+        function isDefaultStarterDecors(decors) {
+          if (!Array.isArray(decors) || decors.length === 0) return true;
+          if (decors.length !== 3) return false;
+          var kinds = decors.map(function (d) {
+            return Array.isArray(d) ? d[0] : (d && (d.type || d.kindId || d.id));
+          });
+          return (
+            kinds.indexOf('parasol') >= 0 &&
+            kinds.indexOf('beach_chair') >= 0 &&
+            kinds.indexOf('linen_towel') >= 0
+          );
+        }
+
         function applyGuestCarryToLoadedUser() {
-          // 1) 신규 가입 계정(!self.profile): 방문자 시절 꾸민 캐릭터 외형과 별명을 그대로 계정에 승계
+          // 1) 신규 가입 계정(!self.profile): 방문자 시절 꾸민 개인 해변·캐릭터 외형·별명·물고기·도감을 그대로 계정에 승계
           if (!self.profile) {
             var carry = self._takeGuestCarry();
             if (carry) {
@@ -257,6 +270,16 @@
               } else if (self.user && self.user.nickname) {
                 carry.config.name = self.user.nickname;
               }
+              if (
+                (!Array.isArray(carry.sanctuaryDecors) || carry.sanctuaryDecors.length === 0) &&
+                !carry.sanctuaryExplicitlyCleared
+              ) {
+                carry.sanctuaryDecors = [
+                  ['parasol', -0.9, -0.8, 0.25],
+                  ['beach_chair', 0.42, -0.42, -0.12],
+                  ['linen_towel', -2.92, 1.3, 0.22]
+                ];
+              }
               if (Array.isArray(carry.myCustomFishes) && carry.myCustomFishes.length > 0) {
                 var lastNewFish = carry.myCustomFishes[carry.myCustomFishes.length - 1];
                 if (lastNewFish && lastNewFish.name) {
@@ -268,56 +291,165 @@
               self.flush(true);
             }
           } else {
-            // 2) 기존 회원 계정(self.profile 존재): 서버에 저장된 캐릭터 옷(self.profile.config)과 별명을 절대 덮어쓰지 않고 보존!
-            //    (방문자 상태에서 새로 키우던 물고기가 있을 때만 물고기 목록에 안전하게 병합)
+            // 2) 기존 회원 계정(self.profile 존재): 서버에 저장된 캐릭터 옷(self.profile.config)과 별명은 보존하되,
+            //    방문자 상태에서 키우던 물고기·새로 꾸민 개인 해변(기존 해변이 비어 있거나 기본 상태일 때)·해금 아이템·도감 진행도를 안전하게 병합!
             var existingCarry = self._takeGuestCarry();
-            if (existingCarry && Array.isArray(existingCarry.myCustomFishes) && existingCarry.myCustomFishes.length > 0) {
-              if (!Array.isArray(self.profile.myCustomFishes)) {
-                self.profile.myCustomFishes = [];
+            if (existingCarry && typeof existingCarry === 'object') {
+              var changedProfile = false;
+
+              // 2-1) 개인 해변 가구 배치: 기존 계정에 저장된 가구가 없거나 기본 스타터(3종) 그대로인데, 방문자 때 해변을 새로 꾸몄다면 승계
+              if (
+                Array.isArray(existingCarry.sanctuaryDecors) &&
+                existingCarry.sanctuaryDecors.length > 0
+              ) {
+                var curDecors = Array.isArray(self.profile.sanctuaryDecors) ? self.profile.sanctuaryDecors : [];
+                if (
+                  curDecors.length === 0 ||
+                  (isDefaultStarterDecors(curDecors) && !isDefaultStarterDecors(existingCarry.sanctuaryDecors))
+                ) {
+                  self.profile.sanctuaryDecors = existingCarry.sanctuaryDecors;
+                  changedProfile = true;
+                }
+              } else if (
+                (!Array.isArray(self.profile.sanctuaryDecors) || self.profile.sanctuaryDecors.length === 0) &&
+                !self.profile.sanctuaryExplicitlyCleared
+              ) {
+                self.profile.sanctuaryDecors = [
+                  ['parasol', -0.9, -0.8, 0.25],
+                  ['beach_chair', 0.42, -0.42, -0.12],
+                  ['linen_towel', -2.92, 1.3, 0.22]
+                ];
+                changedProfile = true;
               }
-              var changedFish = false;
-              for (var fi = 0; fi < existingCarry.myCustomFishes.length; fi++) {
-                var gFish = existingCarry.myCustomFishes[fi];
-                if (!gFish || typeof gFish !== 'object') continue;
-                var dupIdx = -1;
-                for (var ei = 0; ei < self.profile.myCustomFishes.length; ei++) {
-                  if (self.profile.myCustomFishes[ei] && self.profile.myCustomFishes[ei].id === gFish.id) {
-                    dupIdx = ei;
-                    break;
+
+              // 2-2) 개인 해변 레벨 보존
+              var carryLv = Number(existingCarry.sanctuaryLevel) || 1;
+              var curLv = Number(self.profile.sanctuaryLevel) || 1;
+              if (carryLv > curLv) {
+                self.profile.sanctuaryLevel = Math.min(5, Math.floor(carryLv));
+                changedProfile = true;
+              }
+
+              // 2-3) 방문자 때 해금한 가구·의상·물고기 꾸미기 아이템 병합
+              if (Array.isArray(existingCarry.unlockedCraftIds) && existingCarry.unlockedCraftIds.length > 0) {
+                if (!Array.isArray(self.profile.unlockedCraftIds)) self.profile.unlockedCraftIds = [];
+                for (var ci = 0; ci < existingCarry.unlockedCraftIds.length; ci++) {
+                  var cid = existingCarry.unlockedCraftIds[ci];
+                  if (typeof cid === 'string' && self.profile.unlockedCraftIds.indexOf(cid) < 0) {
+                    self.profile.unlockedCraftIds.push(cid);
+                    changedProfile = true;
                   }
                 }
-                if (dupIdx >= 0) {
-                  self.profile.myCustomFishes[dupIdx] = gFish;
-                  changedFish = true;
-                } else if (self.profile.myCustomFishes.length < 5) {
-                  self.profile.myCustomFishes.push(gFish);
-                  changedFish = true;
-                } else {
-                  var replaceIdx = -1;
-                  for (var ri = 0; ri < self.profile.myCustomFishes.length; ri++) {
-                    if (self.profile.myCustomFishes[ri] && self.profile.myCustomFishes[ri].habitat !== 'public') {
-                      replaceIdx = ri;
+              }
+              if (Array.isArray(existingCarry.unlockedFishItems) && existingCarry.unlockedFishItems.length > 0) {
+                if (!Array.isArray(self.profile.unlockedFishItems)) self.profile.unlockedFishItems = [];
+                for (var ufi = 0; ufi < existingCarry.unlockedFishItems.length; ufi++) {
+                  var ufid = existingCarry.unlockedFishItems[ufi];
+                  if (typeof ufid === 'string' && self.profile.unlockedFishItems.indexOf(ufid) < 0) {
+                    self.profile.unlockedFishItems.push(ufid);
+                    changedProfile = true;
+                  }
+                }
+              }
+
+              // 2-4) 방문자 때 발견한 해양생물 도감·친밀도·명소 병합
+              if (existingCarry.discoveredCounts && typeof existingCarry.discoveredCounts === 'object') {
+                if (!self.profile.discoveredCounts || typeof self.profile.discoveredCounts !== 'object') {
+                  self.profile.discoveredCounts = {};
+                }
+                Object.keys(existingCarry.discoveredCounts).forEach(function (k) {
+                  var gv = Number(existingCarry.discoveredCounts[k]) || 0;
+                  var ev = Number(self.profile.discoveredCounts[k]) || 0;
+                  if (gv > ev) {
+                    self.profile.discoveredCounts[k] = gv;
+                    changedProfile = true;
+                  }
+                });
+              }
+              if (existingCarry.affinityMap && typeof existingCarry.affinityMap === 'object') {
+                if (!self.profile.affinityMap || typeof self.profile.affinityMap !== 'object') {
+                  self.profile.affinityMap = {};
+                }
+                Object.keys(existingCarry.affinityMap).forEach(function (k) {
+                  var gv = Number(existingCarry.affinityMap[k]) || 0;
+                  var ev = Number(self.profile.affinityMap[k]) || 0;
+                  if (gv > ev) {
+                    self.profile.affinityMap[k] = gv;
+                    changedProfile = true;
+                  }
+                });
+              }
+              if (existingCarry.metMap && typeof existingCarry.metMap === 'object') {
+                if (!self.profile.metMap || typeof self.profile.metMap !== 'object') {
+                  self.profile.metMap = {};
+                }
+                Object.keys(existingCarry.metMap).forEach(function (k) {
+                  if (existingCarry.metMap[k] && !self.profile.metMap[k]) {
+                    self.profile.metMap[k] = true;
+                    changedProfile = true;
+                  }
+                });
+              }
+              if (Array.isArray(existingCarry.visitedSpots) && existingCarry.visitedSpots.length > 0) {
+                if (!Array.isArray(self.profile.visitedSpots)) self.profile.visitedSpots = [];
+                for (var vsi = 0; vsi < existingCarry.visitedSpots.length; vsi++) {
+                  var spId = existingCarry.visitedSpots[vsi];
+                  if (typeof spId === 'string' && self.profile.visitedSpots.indexOf(spId) < 0) {
+                    self.profile.visitedSpots.push(spId);
+                    changedProfile = true;
+                  }
+                }
+              }
+
+              // 2-5) 방문자 상태에서 새로 키우던 물고기 병합
+              if (Array.isArray(existingCarry.myCustomFishes) && existingCarry.myCustomFishes.length > 0) {
+                if (!Array.isArray(self.profile.myCustomFishes)) {
+                  self.profile.myCustomFishes = [];
+                }
+                for (var fi = 0; fi < existingCarry.myCustomFishes.length; fi++) {
+                  var gFish = existingCarry.myCustomFishes[fi];
+                  if (!gFish || typeof gFish !== 'object') continue;
+                  var dupIdx = -1;
+                  for (var ei = 0; ei < self.profile.myCustomFishes.length; ei++) {
+                    if (self.profile.myCustomFishes[ei] && self.profile.myCustomFishes[ei].id === gFish.id) {
+                      dupIdx = ei;
                       break;
                     }
                   }
-                  if (replaceIdx < 0) replaceIdx = self.profile.myCustomFishes.length - 1;
-                  self.profile.myCustomFishes[replaceIdx] = gFish;
-                  changedFish = true;
+                  if (dupIdx >= 0) {
+                    self.profile.myCustomFishes[dupIdx] = gFish;
+                    changedProfile = true;
+                  } else if (self.profile.myCustomFishes.length < 5) {
+                    self.profile.myCustomFishes.push(gFish);
+                    changedProfile = true;
+                  } else {
+                    var replaceIdx = -1;
+                    for (var ri = 0; ri < self.profile.myCustomFishes.length; ri++) {
+                      if (self.profile.myCustomFishes[ri] && self.profile.myCustomFishes[ri].habitat !== 'public') {
+                        replaceIdx = ri;
+                        break;
+                      }
+                    }
+                    if (replaceIdx < 0) replaceIdx = self.profile.myCustomFishes.length - 1;
+                    self.profile.myCustomFishes[replaceIdx] = gFish;
+                    changedProfile = true;
+                  }
+                  if (gFish.name) {
+                    self.inheritedFishName = gFish.name;
+                  }
                 }
-                if (gFish.name) {
-                  self.inheritedFishName = gFish.name;
+                if (Number.isFinite(Number(existingCarry.sanctuaryFoodCount))) {
+                  self.profile.sanctuaryFoodCount = Math.max(
+                    Number(self.profile.sanctuaryFoodCount) || 0,
+                    Number(existingCarry.sanctuaryFoodCount) || 0
+                  );
+                }
+                if (existingCarry.activeOutingFishId && !self.profile.activeOutingFishId) {
+                  self.profile.activeOutingFishId = existingCarry.activeOutingFishId;
                 }
               }
-              if (Number.isFinite(Number(existingCarry.sanctuaryFoodCount))) {
-                self.profile.sanctuaryFoodCount = Math.max(
-                  Number(self.profile.sanctuaryFoodCount) || 0,
-                  Number(existingCarry.sanctuaryFoodCount) || 0
-                );
-              }
-              if (existingCarry.activeOutingFishId && !self.profile.activeOutingFishId) {
-                self.profile.activeOutingFishId = existingCarry.activeOutingFishId;
-              }
-              if (changedFish) {
+
+              if (changedProfile) {
                 self.scheduleSave(self.profile);
                 self.flush(true);
               }
