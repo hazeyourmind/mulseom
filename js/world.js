@@ -5038,7 +5038,7 @@ class IslandOceanWorld {
     if (ud.animWrap) {
       const geos = this._ensureCustomFishGeos();
       ud.animWrap.children.forEach((ch) => {
-        if (ch && ch.isGroup && ch.position.y > 0.35 && ch.children.length > 0) {
+        if (ch && ch.isGroup && ch.position.y > 0.18 && ch.children.length > 0) {
           ch.clear();
           const crownGrp = new THREE.Group();
           const band = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.122, 0.058, 16), statueCrownMat);
@@ -13668,9 +13668,11 @@ class IslandOceanWorld {
       const ubsSkip = new Set();
       if (ubs.causticCone) ubsSkip.add(ubs.causticCone);
       if (ubs.light) ubsSkip.add(ubs.light);
+      if (ubs.statueFish) ubsSkip.add(ubs.statueFish);
+      if (ubs.hitMesh) ubsSkip.add(ubs.hitMesh);
       BU.compactStaticGroup(ubs.group, {
         minBatchSize: 2,
-        freezeStatic: true,
+        freezeStatic: false,
         skipSubtreeSet: ubsSkip
       });
     }

@@ -9106,11 +9106,22 @@ class OceanMetaverseApp {
         return;
       }
 
-      if (this.activeSpace === 'public' && this.waterState === 'underwater' && this.world && this.world.underwaterBubbleSpring && this.world.underwaterBubbleSpring.hitMesh) {
-        const stHits = this.raycaster.intersectObject(this.world.underwaterBubbleSpring.hitMesh, false);
-        if (stHits.length > 0 && stHits[0].distance <= 38) {
-          this.triggerMulseomStatueLike(true);
-          return;
+      if (
+        this.activeSpace === 'public' &&
+        (this.waterState === 'underwater' || this._isViewUnderwater()) &&
+        this.world &&
+        this.world.underwaterBubbleSpring
+      ) {
+        const ubs = this.world.underwaterBubbleSpring;
+        const stTargets = [];
+        if (ubs.hitMesh) stTargets.push(ubs.hitMesh);
+        if (ubs.statueFish) stTargets.push(ubs.statueFish);
+        if (stTargets.length > 0) {
+          const stHits = this.raycaster.intersectObjects(stTargets, true);
+          if (stHits.length > 0 && stHits[0].distance <= 95) {
+            this.triggerMulseomStatueLike(true);
+            return;
+          }
         }
       }
 
@@ -22788,8 +22799,7 @@ class OceanMetaverseApp {
 
       const showStatuePill = Boolean(
         this.activeSpace === 'public' &&
-        this.waterState === 'underwater' &&
-        this._isViewUnderwater() &&
+        (this.waterState === 'underwater' || this._isViewUnderwater()) &&
         !this.isWardrobeOpen &&
         !this.isChillMode &&
         !this.isSanctuaryDecorating &&
@@ -22807,7 +22817,7 @@ class OceanMetaverseApp {
         const distSq = (this.playerPos.x - sp.x) * (this.playerPos.x - sp.x) + (this.playerPos.z - sp.z) * (this.playerPos.z - sp.z);
         proj.set(sp.x, sp.y + 3.52, sp.z);
         proj.project(this.camera);
-        if (distSq > 36 * 36 || proj.z > 1 || proj.x < -1.08 || proj.x > 1.08 || proj.y < -1.08 || proj.y > 1.08) {
+        if (distSq > 95 * 95 || proj.z > 1 || proj.x < -1.08 || proj.x > 1.08 || proj.y < -1.08 || proj.y > 1.08) {
           if (!this._lastStatuePillHidden) {
             this._lastStatuePillHidden = true;
             statuePill.classList.add('hidden');
