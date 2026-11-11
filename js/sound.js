@@ -681,7 +681,7 @@ class OceanSoundEngine {
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
-    if (!this.campfireTimer && this.waterMode === 'land' && this.nearestCampfireDist <= 9.5) {
+    if (!this.campfireTimer && this.waterMode === 'land' && this.nearestCampfireDist <= 11.5) {
       this._scheduleCampfireCrackles(true);
     }
     if (this.currentSpotId && !this.spotThemeTimer) {
@@ -1471,7 +1471,7 @@ class OceanSoundEngine {
     }
   }
 
-  // 모닥불 최근접 거리 및 착석 상태에 따른 불멍 ASMR 볼륨·공간 패닝·스케줄러 제어
+  // 모닥불 최근접 거리 및 착석 상태에 따른 불멍 ASMR 볼륨·공간 패닝·파도 덕킹·스케줄러 제어
   setNearestCampfireDistance(dist, isSittingAtCampfire = false, campfirePos = null) {
     const safeDist = Number.isFinite(Number(dist)) ? Math.max(0, Number(dist)) : 999;
     this.nearestCampfireDist = safeDist;
@@ -1491,15 +1491,15 @@ class OceanSoundEngine {
       !this.isLoadingScreenMode &&
       !this._isBackgrounded &&
       this.waterMode === 'land' &&
-      safeDist <= 9.5
+      safeDist <= 11.5
     );
 
     let atten = 0.0;
     if (canPlayCampfire) {
-      if (this.isSittingAtCampfire || safeDist <= 3.8) {
+      if (this.isSittingAtCampfire || safeDist <= 4.5) {
         atten = 1.0;
       } else {
-        const norm = Math.max(0, Math.min(1, (safeDist - 3.8) / (9.5 - 3.8)));
+        const norm = Math.max(0, Math.min(1, (safeDist - 4.5) / (11.5 - 4.5)));
         atten = 0.5 * (1 + Math.cos(Math.PI * norm));
       }
     }
@@ -1510,10 +1510,11 @@ class OceanSoundEngine {
     if (this.ctx && this.campfireBus && !this._isBackgrounded) {
       const nowMs = Date.now();
       const crossedZero = (prevAtten <= 0.005 && atten > 0.005) || (prevAtten > 0.005 && atten <= 0.005);
-      if (crossedZero || nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90) {
+      const attenDiff = Math.abs(atten - prevAtten);
+      if (crossedZero || attenDiff >= 0.02 || nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90) {
         this._lastCampfireGainUpdateMs = nowMs;
         const now = this.ctx.currentTime;
-        const targetBusGain = 0.88 * atten;
+        const targetBusGain = 1.35 * atten;
         try {
           this.campfireBus.gain.cancelScheduledValues(now);
           this.campfireBus.gain.setValueAtTime(this.campfireBus.gain.value, now);
@@ -1521,9 +1522,24 @@ class OceanSoundEngine {
         } catch (e) {
           this.campfireBus.gain.value = targetBusGain;
         }
+        // 모닥불 근접 시 해변 파도 소리 자동 덕킹 (최대 52% 감소)
+        if (this.wavesBus && this.waterMode === 'land' && !this.isLoadingScreenMode && (crossedZero || attenDiff >= 0.015)) {
+          const rawWaves = this.levels ? this.levels.waves : 0.45;
+          const effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72;
+          const baseWaves = typeof this._baseWavesGain === 'number' ? this._baseWavesGain : Math.max(0, effWaves * 0.88);
+          const campfireWaveDuck = 1.0 - 0.52 * atten;
+          this._targetWavesGain = Math.max(0, baseWaves * campfireWaveDuck);
+          try {
+            this.wavesBus.gain.cancelScheduledValues(now);
+            this.wavesBus.gain.setValueAtTime(this.wavesBus.gain.value, now);
+            this.wavesBus.gain.linearRampToValueAtTime(this._targetWavesGain, now + 0.18);
+          } catch (e) {
+            this.wavesBus.gain.value = this._targetWavesGain;
+          }
+        }
         if (this.campfirePanner && this.nearestCampfirePos && this.listenerPos) {
           const dx = this.nearestCampfirePos.x - (this.listenerPos.x || 0);
-          const maxPan = (this.isSittingAtCampfire || safeDist <= 2.8) ? 0.22 : 0.52;
+          const maxPan = (this.isSittingAtCampfire || safeDist <= 3.2) ? 0.22 : 0.52;
           const panVal = Math.max(-maxPan, Math.min(maxPan, dx / Math.max(4.2, safeDist)));
           this.campfirePanner.pan.value = panVal;
         }
@@ -1856,11 +1872,11 @@ class OceanSoundEngine {
 
     // =========================================================================
     // 3) 해변 모닥불 포근한 온기 베이스(Warm Hearth Bed):
-    //    모닥불 앞에 다가갔을 때만 90~240Hz 대역의 아늑한 저역 온기가 은은하게 감싸줍니다.
+    //    모닥불 앞에 다가갔을 때만 90~380Hz 대역의 아늑한 불길 온기가 포근하게 감싸줍니다.
     // =========================================================================
-    if (this.velvetBuffer && this.campfireInput) {
+    if ((this.noiseBuffer || this.velvetBuffer) && this.campfireInput) {
       const cfBedSrc = this.ctx.createBufferSource();
-      cfBedSrc.buffer = this.velvetBuffer;
+      cfBedSrc.buffer = this.noiseBuffer || this.velvetBuffer;
       cfBedSrc.loop = true;
       cfBedSrc.playbackRate.value = 0.86;
 
@@ -1871,16 +1887,16 @@ class OceanSoundEngine {
 
       const cfBedBp = this.ctx.createBiquadFilter();
       cfBedBp.type = 'bandpass';
-      cfBedBp.frequency.value = 158;
-      cfBedBp.Q.value = 0.85;
+      cfBedBp.frequency.value = 185;
+      cfBedBp.Q.value = 0.72;
 
       const cfBedLp = this.ctx.createBiquadFilter();
       cfBedLp.type = 'lowpass';
-      cfBedLp.frequency.value = 240;
+      cfBedLp.frequency.value = 380;
       cfBedLp.Q.value = 0.45;
 
       this.campfireBedGain = this.ctx.createGain();
-      this.campfireBedGain.gain.value = 0.036;
+      this.campfireBedGain.gain.value = 0.15;
 
       cfBedSrc.connect(cfBedHp);
       cfBedHp.connect(cfBedBp);
@@ -1903,16 +1919,17 @@ class OceanSoundEngine {
     this._scheduleDeepBubbles();
     this._scheduleSurfaceLapping();
     this._scheduleWhaleSong();
-    if (this.waterMode === 'land' && this.nearestCampfireDist <= 9.5) {
+    if (this.waterMode === 'land' && this.nearestCampfireDist <= 11.5) {
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
     }
   }
 
   // =========================================================================
-  // 포근한 '타닥타닥 장작 타는 소리(불멍 ASMR)' 스케줄러 및 합성기
-  // - 거친 백색소음·치찰음 제로!
-  // - 나무 몸통 공명(650~1,350Hz, Q 2.2~3.8) + 가는 잔가지 불티(1,800~2,900Hz + Lowpass 3,400Hz)
-  // - 간헐적으로 피어오르는 작은 불길 숨결(Flame Puff, 3~6초 간격 140~220Hz 소프트 스윕)
+  // 포근한 '타닥타닥 장작 타는 소리(불멍 ASMR)' 스케줄러 및 3레이어 합성기
+  // - 레이어 A (Woody Snap Body): 삼각/사인파 피치 드롭(750~1,450Hz -> 180~320Hz, 18~32ms)
+  // - 레이어 B (Wood Crack Resonance): noiseBuffer -> Bandpass(700~1,500Hz, Q 1.6~2.6, 16~38ms)
+  // - 레이어 C (Warm Ember Crisp): noiseBuffer -> Bandpass(1,900~3,100Hz) + Lowpass(3,800Hz, 10~24ms)
+  // - 간헐적으로 피어오르는 불길 일렁임(Flame Puff, 2.5~4.5초 간격 140~220Hz 소프트 스윕)
   // =========================================================================
   _scheduleCampfireCrackles(immediate = false) {
     if (this.campfireTimer) {
@@ -1930,25 +1947,25 @@ class OceanSoundEngine {
         this.userMuted ||
         this.isLoadingScreenMode ||
         this.waterMode !== 'land' ||
-        this.nearestCampfireDist > 9.5 ||
+        this.nearestCampfireDist > 11.5 ||
         (this._campfireAtten || 0) <= 0.01
       ) {
         return;
       }
 
       const roll = Math.random();
-      if (roll < 0.36) {
-        // 2~4연속 빠른 '타닥-탁' 장작 스냅 클러스터
-        const clusterCount = 2 + Math.floor(Math.random() * 3); // 2 ~ 4
+      if (roll < 0.55) {
+        // 2~5연타 빠른 '타닥-타닥-탁' 장작 스냅 클러스터 (확률 55%)
+        const clusterCount = 2 + Math.floor(Math.random() * 4); // 2 ~ 5
         let delayAcc = 0;
         for (let i = 0; i < clusterCount; i++) {
           const snapStrength = i === 0
-            ? (0.78 + Math.random() * 0.26)
-            : (0.45 + Math.random() * 0.38);
+            ? (0.85 + Math.random() * 0.28)
+            : (0.52 + Math.random() * 0.42);
           if (i === 0) {
             this._triggerCampfireSnap(snapStrength);
           } else {
-            delayAcc += Math.round(32 + Math.random() * 68);
+            delayAcc += Math.round(28 + Math.random() * 64);
             const dMs = delayAcc;
             const tid = setTimeout(() => {
               if (Array.isArray(this._campfireClusterTimers)) {
@@ -1962,33 +1979,34 @@ class OceanSoundEngine {
         }
       } else {
         // 단독 '톡 / 타닥' 장작 불티
-        this._triggerCampfireSnap(0.62 + Math.random() * 0.38);
+        this._triggerCampfireSnap(0.72 + Math.random() * 0.38);
       }
 
-      // 3~6초 간격으로 장작 사이로 불길이 부드럽게 일렁이는 저중역 숨결(Flame Puff)
+      // 2.5~4.5초 간격으로 장작 사이로 불길이 부드럽게 일렁이는 저중역 숨결(Flame Puff)
       const nowMs = Date.now();
       if (!this._nextFlamePuffAt) {
-        this._nextFlamePuffAt = nowMs + 2400 + Math.random() * 2400;
+        this._nextFlamePuffAt = nowMs + 1800 + Math.random() * 1800;
       } else if (nowMs >= this._nextFlamePuffAt) {
-        this._nextFlamePuffAt = nowMs + 3000 + Math.random() * 3000;
+        this._nextFlamePuffAt = nowMs + 2500 + Math.random() * 2000;
         this._triggerCampfireFlamePuff();
       }
 
-      // 120ms ~ 850ms 불규칙 간격 (클러스터 직후에는 잔잔한 여백 부여)
-      const nextMs = roll < 0.36
-        ? Math.round(420 + Math.random() * 430)
-        : Math.round(120 + Math.random() * 540);
+      // 기본 간격 85ms ~ 420ms (쉼 없이 아늑하게 타닥거리는 불멍 리듬)
+      const nextMs = roll < 0.55
+        ? Math.round(210 + Math.random() * 210)
+        : Math.round(85 + Math.random() * 335);
       this.campfireTimer = setTimeout(tickCrackle, nextMs);
     };
 
     if (immediate) {
-      this.campfireTimer = setTimeout(tickCrackle, 90);
+      this.campfireTimer = setTimeout(tickCrackle, 60);
     } else {
-      this.campfireTimer = setTimeout(tickCrackle, Math.round(180 + Math.random() * 320));
+      this.campfireTimer = setTimeout(tickCrackle, Math.round(110 + Math.random() * 220));
     }
   }
 
-  _triggerCampfireSnap(strength = 0.8) {
+  _triggerCampfireSnap(strength = 0.9) {
+    const snapBuf = this.noiseBuffer || this.velvetBuffer;
     if (
       !this.ctx ||
       this.ctx.state !== 'running' ||
@@ -1998,75 +2016,103 @@ class OceanSoundEngine {
       this.isLoadingScreenMode ||
       this.waterMode !== 'land' ||
       !this.campfireInput ||
-      !this.velvetBuffer ||
+      !snapBuf ||
       (this._campfireAtten || 0) <= 0.01
     ) {
       return;
     }
 
     const now = this.ctx.currentTime;
-    const safeStrength = Math.max(0.25, Math.min(1.15, Number(strength) || 0.8));
-    // 3ms ~ 14ms의 짧고 깔끔한 감쇠 엔벨로프
-    const decaySec = 0.003 + Math.random() * 0.011;
-    const stopDur = decaySec + 0.016;
-    const bufOffset = Math.random() * Math.max(0.5, this.velvetBuffer.duration - 0.15);
+    const safeStrength = Math.max(0.35, Math.min(1.25, Number(strength) || 0.9));
+    const outTarget = typeof this.ctx.createStereoPanner === 'function'
+      ? (() => {
+          const mp = this.ctx.createStereoPanner();
+          mp.pan.setValueAtTime((Math.random() - 0.5) * 0.28, now);
+          mp.connect(this.campfireInput);
+          return mp;
+        })()
+      : this.campfireInput;
+
+    // -------------------------------------------------------------------------
+    // 레이어 A (Woody Snap Body, 나무 결 갈라지는 통통한 핵심음):
+    // 삼각파/사인파 오실레이터 (750~1,450Hz -> 18~32ms 동안 180~320Hz 급속 피치 드롭)
+    // -------------------------------------------------------------------------
+    const bodyDur = 0.018 + Math.random() * 0.014;
+    const bodyOsc = this.ctx.createOscillator();
+    bodyOsc.type = Math.random() < 0.68 ? 'triangle' : 'sine';
+    const startFreq = 750 + Math.random() * 700;
+    const endFreq = 180 + Math.random() * 140;
+    bodyOsc.frequency.setValueAtTime(startFreq, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(endFreq, now + bodyDur);
+
+    const bodyGain = this.ctx.createGain();
+    const bodyPeak = (0.28 + Math.random() * 0.14) * safeStrength;
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.linearRampToValueAtTime(bodyPeak, now + 0.0012);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + bodyDur);
+
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(outTarget);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + bodyDur + 0.004);
+
+    // -------------------------------------------------------------------------
+    // 레이어 B (Wood Crack Resonance) & 레이어 C (Warm Ember Crisp):
+    // 중·고역 에너지가 살아 있는 this.noiseBuffer 버스트 사용
+    // -------------------------------------------------------------------------
+    const crackDur = 0.016 + Math.random() * 0.022; // 16~38ms
+    const emberDur = 0.010 + Math.random() * 0.014; // 10~24ms
+    const stopDur = Math.max(crackDur, emberDur) + 0.018;
+    const bufOffset = Math.random() * Math.max(0.5, snapBuf.duration - 0.15);
 
     const src = this.ctx.createBufferSource();
-    src.buffer = this.velvetBuffer;
+    src.buffer = snapBuf;
     src.loop = false;
-    src.playbackRate.setValueAtTime(0.95 + Math.random() * 0.35, now);
+    src.playbackRate.setValueAtTime(0.96 + Math.random() * 0.28, now);
 
-    // 1) 나무 몸통 공명 필터 (Bandpass 650~1,350Hz, Q 2.2~3.8): 묵직하고 따뜻한 '톡/탁' 나무 결 소리
+    // 레이어 B: 참나무 몸통 파열음 (Bandpass 700~1,500Hz, Q 1.6~2.6)
     const woodBp = this.ctx.createBiquadFilter();
     woodBp.type = 'bandpass';
-    woodBp.frequency.setValueAtTime(650 + Math.random() * 700, now);
-    woodBp.Q.setValueAtTime(2.2 + Math.random() * 1.6, now);
+    woodBp.frequency.setValueAtTime(700 + Math.random() * 800, now);
+    woodBp.Q.setValueAtTime(1.6 + Math.random() * 1.0, now);
 
     const woodGain = this.ctx.createGain();
-    const woodPeak = (0.11 + Math.random() * 0.05) * safeStrength;
+    const woodPeak = (0.45 + Math.random() * 0.20) * safeStrength;
     woodGain.gain.setValueAtTime(0.0001, now);
-    woodGain.gain.linearRampToValueAtTime(woodPeak, now + 0.0008);
-    woodGain.gain.exponentialRampToValueAtTime(0.0001, now + decaySec + 0.006);
+    woodGain.gain.linearRampToValueAtTime(woodPeak, now + 0.0010);
+    woodGain.gain.exponentialRampToValueAtTime(0.0001, now + crackDur);
 
-    // 2) 가는 잔가지 불티 필터 (Bandpass 1,800~2,900Hz + 부드러운 Lowpass 3,400Hz 마감): 따갑지 않은 포근한 '타닥/바스락'
+    // 레이어 C: 바삭한 불티 타닥음 (Bandpass 1,900~3,100Hz, Q 1.8~2.8 + Lowpass 3,800Hz)
     const twigBp = this.ctx.createBiquadFilter();
     twigBp.type = 'bandpass';
-    twigBp.frequency.setValueAtTime(1800 + Math.random() * 1100, now);
-    twigBp.Q.setValueAtTime(2.4 + Math.random() * 1.4, now);
+    twigBp.frequency.setValueAtTime(1900 + Math.random() * 1200, now);
+    twigBp.Q.setValueAtTime(1.8 + Math.random() * 1.0, now);
 
     const twigSilkLp = this.ctx.createBiquadFilter();
     twigSilkLp.type = 'lowpass';
-    twigSilkLp.frequency.setValueAtTime(3400, now);
-    twigSilkLp.Q.setValueAtTime(0.48, now);
+    twigSilkLp.frequency.setValueAtTime(3800, now);
+    twigSilkLp.Q.setValueAtTime(0.5, now);
 
     const twigGain = this.ctx.createGain();
-    const twigPeak = (0.068 + Math.random() * 0.038) * safeStrength;
+    const twigPeak = (0.32 + Math.random() * 0.16) * safeStrength;
     twigGain.gain.setValueAtTime(0.0001, now);
-    twigGain.gain.linearRampToValueAtTime(twigPeak, now + 0.0006);
-    twigGain.gain.exponentialRampToValueAtTime(0.0001, now + decaySec);
+    twigGain.gain.linearRampToValueAtTime(twigPeak, now + 0.0008);
+    twigGain.gain.exponentialRampToValueAtTime(0.0001, now + emberDur);
 
     src.connect(woodBp);
     woodBp.connect(woodGain);
+    woodGain.connect(outTarget);
 
     src.connect(twigBp);
     twigBp.connect(twigSilkLp);
     twigSilkLp.connect(twigGain);
-
-    if (typeof this.ctx.createStereoPanner === 'function') {
-      const microPan = this.ctx.createStereoPanner();
-      microPan.pan.setValueAtTime((Math.random() - 0.5) * 0.24, now);
-      woodGain.connect(microPan);
-      twigGain.connect(microPan);
-      microPan.connect(this.campfireInput);
-    } else {
-      woodGain.connect(this.campfireInput);
-      twigGain.connect(this.campfireInput);
-    }
+    twigGain.connect(outTarget);
 
     src.start(now, bufOffset, stopDur);
   }
 
   _triggerCampfireFlamePuff() {
+    const puffBuf = this.noiseBuffer || this.velvetBuffer;
     if (
       !this.ctx ||
       this.ctx.state !== 'running' ||
@@ -2076,37 +2122,37 @@ class OceanSoundEngine {
       this.isLoadingScreenMode ||
       this.waterMode !== 'land' ||
       !this.campfireInput ||
-      !this.velvetBuffer ||
+      !puffBuf ||
       (this._campfireAtten || 0) <= 0.01
     ) {
       return;
     }
 
     const now = this.ctx.currentTime;
-    const dur = 0.30 + Math.random() * 0.14;
+    const dur = 0.32 + Math.random() * 0.16;
     const startFreq = 140 + Math.random() * 24;
-    const peakFreq = 188 + Math.random() * 32; // 140~220Hz 소프트 스윕
-    const bufOffset = Math.random() * Math.max(0.5, this.velvetBuffer.duration - 0.6);
+    const peakFreq = 190 + Math.random() * 30; // 140~220Hz 소프트 스윕
+    const bufOffset = Math.random() * Math.max(0.5, puffBuf.duration - 0.6);
 
     const src = this.ctx.createBufferSource();
-    src.buffer = this.velvetBuffer;
+    src.buffer = puffBuf;
     src.loop = false;
-    src.playbackRate.setValueAtTime(0.84, now);
+    src.playbackRate.setValueAtTime(0.86, now);
 
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.Q.setValueAtTime(1.35, now);
+    bp.Q.setValueAtTime(1.25, now);
     bp.frequency.setValueAtTime(startFreq, now);
     bp.frequency.exponentialRampToValueAtTime(peakFreq, now + dur * 0.45);
     bp.frequency.exponentialRampToValueAtTime(startFreq * 0.96, now + dur);
 
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(290, now);
+    lp.frequency.setValueAtTime(360, now);
     lp.Q.setValueAtTime(0.45, now);
 
     const env = this.ctx.createGain();
-    const peakGain = 0.026 + Math.random() * 0.010;
+    const peakGain = 0.11 + Math.random() * 0.03;
     env.gain.setValueAtTime(0.0001, now);
     env.gain.linearRampToValueAtTime(peakGain, now + dur * 0.38);
     env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
@@ -2277,7 +2323,11 @@ class OceanSoundEngine {
     }
 
     this._targetDeepGain = Math.max(0, effDeep);
-    this._targetWavesGain = Math.max(0, effWaves * 0.88);
+    this._baseWavesGain = Math.max(0, effWaves * 0.88);
+    const campfireWaveDuck = (this.waterMode === 'land' && !this.isLoadingScreenMode)
+      ? (1.0 - 0.52 * (this._campfireAtten || 0))
+      : 1.0;
+    this._targetWavesGain = Math.max(0, this._baseWavesGain * campfireWaveDuck);
     this._targetBubblesGain = Math.max(0, effBubbles * 0.92);
     this._targetWhaleGain = Math.max(0, effWhale);
 
