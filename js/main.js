@@ -2302,9 +2302,30 @@ class OceanMetaverseApp {
     }
   }
 
-  showSpeechBubble(labelItem, text, duration = 5.5) {
+  showSpeechBubble(labelItem, text, duration = 5.5, options = null) {
     if (!labelItem || !text) return;
-    labelItem.bubble.textContent = text;
+    const canStackPrev = Boolean(
+      options &&
+      options.stackPrev &&
+      mulseomFeatureOn('liveChatBox') &&
+      labelItem.bubbleTimer >= 3.0 &&
+      labelItem._lastMainText &&
+      labelItem._lastMainText !== text
+    );
+    if (canStackPrev) {
+      labelItem.bubble.innerHTML = '';
+      const prevEl = document.createElement('span');
+      prevEl.className = 'speech-bubble-prev';
+      prevEl.textContent = labelItem._lastMainText;
+      const currEl = document.createElement('span');
+      currEl.className = 'speech-bubble-curr';
+      currEl.textContent = text;
+      labelItem.bubble.appendChild(prevEl);
+      labelItem.bubble.appendChild(currEl);
+    } else {
+      labelItem.bubble.textContent = text;
+    }
+    labelItem._lastMainText = text;
     labelItem.bubble.style.display = 'block';
     labelItem.bubble.style.animation = 'none';
     void labelItem.bubble.offsetWidth;
@@ -10032,6 +10053,8 @@ class OceanMetaverseApp {
       }
     }
 
+    this._initLiveChatBox();
+
     if (socialMenuBtn && socialDock) {
       socialMenuBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -13337,7 +13360,22 @@ class OceanMetaverseApp {
       this.player.triggerHappy(1.5);
     }
     if (cleanText) {
-      this.showSpeechBubble(this.playerLabel, cleanText, 6.0);
+      const useLiveChat = mulseomFeatureOn('liveChatBox');
+      this.showSpeechBubble(
+        this.playerLabel,
+        cleanText,
+        useLiveChat ? 9.0 : 6.0,
+        useLiveChat ? { stackPrev: true } : null
+      );
+      if (useLiveChat) {
+        const myDispName = (this.player && this.player.config && this.player.config.name) || '나';
+        this._appendLiveChatLogEntry({
+          peerId: (this.online && this.online.myId) || 'me',
+          name: myDispName,
+          text: cleanText,
+          isMe: true
+        });
+      }
     }
 
     if (!isEmote) return true;
@@ -18088,13 +18126,131 @@ class OceanMetaverseApp {
     }
   }
 
+  _initLiveChatBox() {
+    if (!mulseomFeatureOn('liveChatBox')) return;
+    const box = document.getElementById('live-chat-box');
+    const msgWrap = document.getElementById('live-chat-messages');
+    const toggleBtn = document.getElementById('live-chat-toggle-btn');
+    const unreadBadge = document.getElementById('live-chat-unread-badge');
+    const proxInput = document.getElementById('proximity-chat-input');
+    if (proxInput) {
+      proxInput.setAttribute('placeholder', '이 해변의 모든 다이버와 대화해요');
+      proxInput.setAttribute('aria-label', '이 해변의 모든 다이버와 대화해요');
+    }
+    if (!box || !msgWrap) return;
+    box.classList.remove('hidden');
+    this._liveChatUnreadCount = 0;
+
+    ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart', 'touchmove', 'click'].forEach(evName => {
+      box.addEventListener(evName, e => {
+        e.stopPropagation();
+        this._resetLiveChatIdleTimer();
+      }, { passive: true });
+    });
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const collapsed = box.classList.toggle('is-collapsed');
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggleBtn.textContent = collapsed ? '펼치기 ▴' : '접기 ▾';
+        if (!collapsed) {
+          this._liveChatUnreadCount = 0;
+          if (unreadBadge) unreadBadge.classList.add('hidden');
+          msgWrap.scrollTop = msgWrap.scrollHeight;
+        }
+        if (this.sound) this.sound.playPop();
+        this._resetLiveChatIdleTimer();
+      });
+    }
+
+    this._resetLiveChatIdleTimer();
+  }
+
+  _resetLiveChatIdleTimer() {
+    const box = document.getElementById('live-chat-box');
+    if (!box) return;
+    box.classList.remove('is-idle-dim');
+    if (this._liveChatIdleTimer) clearTimeout(this._liveChatIdleTimer);
+    this._liveChatIdleTimer = setTimeout(() => {
+      if (box) box.classList.add('is-idle-dim');
+    }, 10000);
+  }
+
+  _appendLiveChatLogEntry({ peerId = '', name = '다이버', text = '', isMe = false } = {}) {
+    if (!mulseomFeatureOn('liveChatBox') || !text) return;
+    const box = document.getElementById('live-chat-box');
+    const msgWrap = document.getElementById('live-chat-messages');
+    const unreadBadge = document.getElementById('live-chat-unread-badge');
+    if (!box || !msgWrap) return;
+
+    const emptyEl = msgWrap.querySelector('.live-chat-empty');
+    if (emptyEl) emptyEl.remove();
+
+    const wasNearBottom =
+      isMe ||
+      msgWrap.scrollHeight - msgWrap.scrollTop - msgWrap.clientHeight <= 28;
+
+    const line = document.createElement('div');
+    line.className = 'live-chat-line ' + (isMe ? 'is-me' : 'is-peer');
+
+    const authorSpan = document.createElement('span');
+    authorSpan.className = 'live-chat-author';
+    authorSpan.textContent = `[${name}]:`;
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'live-chat-text';
+    textSpan.textContent = text;
+
+    line.appendChild(authorSpan);
+    line.appendChild(textSpan);
+
+    if (!isMe) {
+      line.title = `${name}님 정보 보기 · 대화 신고`;
+      line.addEventListener('click', e => {
+        e.stopPropagation();
+        let targetPeer = peerId && this.remotePeers ? this.remotePeers.get(peerId) : null;
+        if (!targetPeer && this.remotePeers) {
+          this.remotePeers.forEach(p => {
+            if (!targetPeer && p && p.cfg && p.cfg.name === name) {
+              targetPeer = p;
+            }
+          });
+        }
+        if (targetPeer) {
+          this.openDiverCardPopover(targetPeer);
+        } else {
+          this.showToast('🫧', `${name}님은 현재 다른 공간으로 이동했어요`, '');
+        }
+      });
+    }
+
+    msgWrap.appendChild(line);
+    while (msgWrap.children.length > 40) {
+      msgWrap.removeChild(msgWrap.firstElementChild);
+    }
+
+    if (box.classList.contains('is-collapsed') && !isMe) {
+      this._liveChatUnreadCount = (this._liveChatUnreadCount || 0) + 1;
+      if (unreadBadge) {
+        unreadBadge.textContent = String(Math.min(99, this._liveChatUnreadCount));
+        unreadBadge.classList.remove('hidden');
+      }
+    } else if (wasNearBottom) {
+      msgWrap.scrollTop = msgWrap.scrollHeight;
+    }
+
+    this._resetLiveChatIdleTimer();
+  }
+
   _handleRemotePeerChat(msg) {
     const peer = this.remotePeers.get(msg.id);
     if (!peer || !peer.char) return;
     if (this.isDiverMuted(peer)) return;
     if (!this._isPeerInSameSpace(peer)) return;
 
-    if (msg.text) {
+    const useLiveChat = mulseomFeatureOn('liveChatBox');
+    if (msg.text && !useLiveChat) {
       if (!this.playerPos || !peer.char.group) return;
       const pPos = peer.char.group.position;
       const dist = Math.hypot(
@@ -18115,14 +18271,28 @@ class OceanMetaverseApp {
       peer.char.triggerHappy(1.5);
     }
     if (msg.text) {
+      const peerDispName = (peer.cfg && peer.cfg.name) || msg.name || '다이버';
       if (this.recentPeerChatLog) {
         this.recentPeerChatLog.set(msg.id, {
           text: String(msg.text),
-          name: (peer.cfg && peer.cfg.name) || msg.name || '',
+          name: peerDispName,
           ts: Date.now()
         });
       }
-      this.showSpeechBubble(peer.label, msg.text, 6.0);
+      this.showSpeechBubble(
+        peer.label,
+        msg.text,
+        useLiveChat ? 9.0 : 6.0,
+        useLiveChat ? { stackPrev: true } : null
+      );
+      if (useLiveChat) {
+        this._appendLiveChatLogEntry({
+          peerId: msg.id,
+          name: peerDispName,
+          text: String(msg.text),
+          isMe: false
+        });
+      }
     }
 
     if (!msg.isEmote || !this.creaturesMgr) return;

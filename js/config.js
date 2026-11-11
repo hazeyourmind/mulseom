@@ -62,6 +62,7 @@
         realtimePresence: true,  // 실시간 접속자 수 표시
         positionSync: true,      // 캐릭터 실시간 위치·모션 동기화
         realtimeChat: true,      // 실시간 말풍선 채팅·이모션 동기화
+        liveChatBox: true,       // 실시간 전체 채팅 공유 + 라이브 채팅창 (개발계 선적용)
         showNpcs: true,          // 배경 NPC 캐릭터 유지 (상단 배지 미표시 · 친구 추가 불가)
         cloudAuth: true,         // 간편 소셜 로그인 (개발계 우선 적용)
         cloudSave: true,         // 로그인 유저 클라우드 저장 (개발계 우선 적용)
@@ -81,6 +82,7 @@
         realtimePresence: true,
         positionSync: true,
         realtimeChat: true,
+        liveChatBox: false,
         showNpcs: true,
         cloudAuth: true,
         cloudSave: true,

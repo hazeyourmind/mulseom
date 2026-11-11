@@ -1819,6 +1819,8 @@ export class MulseomRoom extends DurableObject {
 
       if (!session.active) return;
 
+      const isDevEnv = String((this.env && this.env.ENV_NAME) || '') === 'development';
+
       this._broadcast(
         {
           t: 'peer_chat',
@@ -1831,7 +1833,7 @@ export class MulseomRoom extends DurableObject {
         },
         peer => {
           if (!isSameNetSpace(peer.space, peer.name, session.space, session.name)) return false;
-          if (!rawText) return true;
+          if (!rawText || isDevEnv) return true;
           const sp = session.pose || {};
           const pp = peer.pose || {};
           const dist = Math.hypot(
