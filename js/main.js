@@ -3304,18 +3304,32 @@ class OceanMetaverseApp {
       this._lastSyncedBuddyNetSig = netSig;
     }
     if (!chip || !nameEl) return;
-    if (isCustomBuddyActive && this.activeSpace === 'public') {
-      const spMeta = this._getMyFishSpeciesMeta(outingFish.species);
-      nameEl.textContent = `${outingFish.name || spMeta.name}`;
-      chip.classList.remove('hidden');
-      return;
-    }
-    if (!buddy || !buddy.spec || this.activeSpace !== 'public') {
+    const subEl = chip.querySelector('.buddy-dismiss-sub');
+    if (this.activeSpace !== 'public') {
       chip.classList.add('hidden');
       return;
     }
-    nameEl.textContent = `${buddy.spec.name}`;
-    chip.classList.remove('hidden');
+    if (isCustomBuddyActive) {
+      const spMeta = this._getMyFishSpeciesMeta(outingFish.species);
+      nameEl.textContent = `${outingFish.name || spMeta.name}`;
+      if (subEl) subEl.textContent = '· 자유유영';
+      chip.classList.remove('hidden');
+      return;
+    }
+    if (buddy && buddy.spec) {
+      nameEl.textContent = `${buddy.spec.name}`;
+      if (subEl) subEl.textContent = '· 보내기';
+      chip.classList.remove('hidden');
+      return;
+    }
+    if (outingFish && outingFish.habitat === 'public' && outingFish.publicMode === 'free') {
+      const spMeta = this._getMyFishSpeciesMeta(outingFish.species);
+      nameEl.textContent = `🌊 ${outingFish.name || spMeta.name}`;
+      if (subEl) subEl.textContent = '· 단짝 부르기';
+      chip.classList.remove('hidden');
+      return;
+    }
+    chip.classList.add('hidden');
   }
 
   dismissActiveBuddy(showNotice = true) {
@@ -6456,6 +6470,38 @@ class OceanMetaverseApp {
     if (activeBuddyChip) {
       activeBuddyChip.addEventListener('click', e => {
         e.stopPropagation();
+        const outingFish = this._getActiveOutingFish();
+        const hasWildBuddy = Boolean(this.creaturesMgr && this.creaturesMgr.buddyCreature);
+        if (
+          this.activeSpace === 'public' &&
+          !hasWildBuddy &&
+          outingFish &&
+          outingFish.habitat === 'public' &&
+          outingFish.publicMode === 'free'
+        ) {
+          let preRecallSwimmerPeer = null;
+          if (this.online && this.online.myId) {
+            const myCleanPeerKey = `rcf_${String(this.online.myId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
+            preRecallSwimmerPeer = this._findRemotePeerSwimmingWithCustomFish(myCleanPeerKey);
+          }
+          this.setCustomFishHabitat(outingFish, 'public', 'buddy');
+          const recalled = this._consumeLastRecalledSwimmerInfo(outingFish);
+          const swimmerName =
+            (preRecallSwimmerPeer && preRecallSwimmerPeer.cfg && preRecallSwimmerPeer.cfg.name) ||
+            (recalled && recalled.swimmerName) ||
+            '';
+          this.sound.ensureReady();
+          this.sound.playBubbleRing(this.playerPos);
+          if (swimmerName) {
+            this.showToast('', `'${swimmerName}'님과 유영 중이던 '${outingFish.name}'를 내 단짝으로 불렀어요`, '');
+          } else {
+            this.showToast('', `'${outingFish.name}'가 내 곁으로 헤엄쳐 와요`, '');
+          }
+          if (this._publicOutingFishInstance && this._publicOutingFishInstance.creatureAdapter) {
+            this.openCreatureObservePanel(this._publicOutingFishInstance.creatureAdapter);
+          }
+          return;
+        }
         this.dismissActiveBuddy(true);
       });
     }
@@ -6973,6 +7019,11 @@ class OceanMetaverseApp {
     if (obsBuddyBtn) {
       obsBuddyBtn.addEventListener('click', e => {
         e.stopPropagation();
+        if (this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary) {
+          this.sound.playPop();
+          this.showToast('', '이웃의 해변에서는 단짝을 부를 수 없어요', '');
+          return;
+        }
         if (!this.observingCreature || this.activeSpace !== 'public') return;
         const c = this.observingCreature;
         if (c.isRemoteCustomFish) return;
@@ -7076,6 +7127,23 @@ class OceanMetaverseApp {
     if (!c.ownerPeer || c.ownerPeer.spaceId !== 'public') return false;
     const mode = (c.fishData && (c.fishData.mode || c.fishData.publicMode)) || 'buddy';
     return mode !== 'free';
+  }
+
+  _isRemoteCustomFishOwnerOnLand(c) {
+    if (!c || !c.ownerPeer || !c.ownerPeer.animState) return false;
+    return Boolean(!c.ownerPeer.animState.uw && !c.ownerPeer.animState.sf);
+  }
+
+  _getRemoteBuddyLockedNoticeText(c) {
+    const ownerName = (c && c.ownerName) || (c && c.ownerPeer && c.ownerPeer.cfg && c.ownerPeer.cfg.name) || '주인';
+    if (this._isRemoteCustomFishOwnerOnLand(c)) {
+      return `해변에서 쉬고 있는 주인 ${ownerName}님을 기다리는 단짝이라 좋아요만 누를 수 있어요`;
+    }
+    return `지금은 ${ownerName}님의 단짝이라 좋아요만 누를 수 있어요`;
+  }
+
+  _isRemoteCradleRestingBabyFish(c) {
+    return Boolean(c && c.isRemoteCustomFish && c.fishData && c.fishData.stage === 'baby' && c.fishData.justHatchedOnCradle);
   }
 
   _getRemoteCustomFishOtherSwimmerPeer(c) {
@@ -7628,7 +7696,8 @@ class OceanMetaverseApp {
       const ownerName = c.ownerName || '다이버';
       const likesCnt = Math.max(0, Math.floor(Number(fish.likes) || 0));
       const isBuddyLocked = this._isRemoteCustomFishLockedAsBuddy(c);
-      const otherSwimmerPeer = !isBuddyLocked ? this._getRemoteCustomFishOtherSwimmerPeer(c) : null;
+      const isCradleBaby = this._isRemoteCradleRestingBabyFish(c);
+      const otherSwimmerPeer = (!isBuddyLocked && !isCradleBaby) ? this._getRemoteCustomFishOtherSwimmerPeer(c) : null;
       if (rarityBadge) {
         rarityBadge.className = 'obs-rarity-badge title-font rarity-legendary';
         rarityBadge.textContent = `${ownerName}님이 키운 ${spMeta.name}`;
@@ -7662,7 +7731,11 @@ class OceanMetaverseApp {
       }
       if (descEl) {
         if (isBuddyLocked) {
-          descEl.textContent = `지금은 ${ownerName}님의 단짝이라 좋아요만 누를 수 있어요`;
+          descEl.textContent = this._getRemoteBuddyLockedNoticeText(c);
+          descEl.classList.add('custom-fish-intro');
+          descEl.classList.remove('hidden');
+        } else if (isCradleBaby) {
+          descEl.textContent = '조개 요람에서 막 태어나 쉬고 있는 아기 물고기예요 (쓰다듬기만 가능)';
           descEl.classList.add('custom-fish-intro');
           descEl.classList.remove('hidden');
         } else {
@@ -7672,7 +7745,7 @@ class OceanMetaverseApp {
         }
       }
       if (actionRow) {
-        actionRow.classList.toggle('coral-two-cols', isBuddyLocked);
+        actionRow.classList.toggle('coral-two-cols', Boolean(isBuddyLocked || isCradleBaby));
       }
       if (petBtn) {
         if (isBuddyLocked) {
@@ -7686,7 +7759,7 @@ class OceanMetaverseApp {
         }
       }
       if (swimBtn) {
-        if (isBuddyLocked) {
+        if (isBuddyLocked || isCradleBaby) {
           swimBtn.classList.add('hidden');
           swimBtn.classList.remove('active');
         } else {
@@ -7790,8 +7863,9 @@ class OceanMetaverseApp {
         giftBtn.style.opacity = seaglassCount >= giftCost ? '1' : '0.64';
       }
     }
+    const isVisitingNeighbor = Boolean(this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary);
     if (buddyBtn) {
-      if (discovered && !spec.isStaticCoral) {
+      if (discovered && !spec.isStaticCoral && !isVisitingNeighbor) {
         buddyBtn.classList.remove('hidden');
         buddyBtn.classList.toggle('dismiss', isBuddy);
         buddyBtn.textContent = isBuddy ? '보내기' : '단짝';
@@ -7814,9 +7888,14 @@ class OceanMetaverseApp {
     }
 
     if (c.isRemoteCustomFish) {
+      if (this._isRemoteCradleRestingBabyFish(c)) {
+        this.sound.playPop();
+        this.showToast('', '아직 조개 요람에서 쉬고 있는 아기 물고기예요', '');
+        return;
+      }
       if (this._isRemoteCustomFishLockedAsBuddy(c)) {
         this.sound.playPop();
-        this.showToast('', `지금은 ${c.ownerName || '주인'}님의 단짝이라 좋아요만 누를 수 있어요`, '');
+        this.showToast('', this._getRemoteBuddyLockedNoticeText(c), '');
         return;
       }
       const isAlreadySwimmingWithThis = Boolean(this.swimTogetherSession && this.swimTogetherSession.creature === c);
@@ -17109,7 +17188,10 @@ class OceanMetaverseApp {
       this.swimTogetherSession.creature &&
       this.swimTogetherSession.creature.instanceRef === cf
     );
-    if (this.observingCreature && this.observingCreature.instanceRef === cf) {
+    const wasObservingCf = Boolean(this.observingCreature && this.observingCreature.instanceRef === cf);
+    const ownerName = cf.ownerName || (peer.cfg && peer.cfg.name) || '다이버';
+    const fishName = (cf.fishData && cf.fishData.name) || '바다친구';
+    if (wasObservingCf) {
       this.stopObserveCreature();
     }
     if (wasSwimmingWithCf) {
@@ -17118,9 +17200,12 @@ class OceanMetaverseApp {
         this.creaturesMgr.spawnBubbleRing(cf.root.position, false);
       }
       this.stopSwimTogether();
-      const ownerName = cf.ownerName || (peer.cfg && peer.cfg.name) || '다이버';
-      const fishName = (cf.fishData && cf.fishData.name) || '바다친구';
       this.showToast('🫧', `주인 ${ownerName}님이 불러서 '${fishName}'가 인사하고 돌아갔어요!`, '');
+    } else if (wasObservingCf) {
+      if (cf.root && this.creaturesMgr) {
+        this.creaturesMgr.spawnHeartBubbles(cf.root.position, 8, true);
+      }
+      this.showToast('🫧', `주인 ${ownerName}님이 '${fishName}'이를 불러 돌아갔어요!`, '');
     }
     if (cf.labelEl && cf.labelEl.parentNode) {
       cf.labelEl.parentNode.removeChild(cf.labelEl);
@@ -22022,11 +22107,29 @@ class OceanMetaverseApp {
 
     for (const [fid, inst] of this._persistentPublicFishes.entries()) {
       if (!activeIds.has(fid)) {
-        if (this.observingCreature && this.observingCreature.instanceRef === inst) {
+        const wasObserving = Boolean(this.observingCreature && this.observingCreature.instanceRef === inst);
+        const wasSwimming = Boolean(
+          this.swimTogetherSession &&
+          this.swimTogetherSession.creature &&
+          this.swimTogetherSession.creature.instanceRef === inst
+        );
+        const dispOwner = (inst && inst.creatureAdapter && inst.creatureAdapter.ownerName) || (inst && inst.fishData && inst.fishData.ownerName) || '다이버';
+        const dispFish = (inst && inst.fishData && inst.fishData.name) || '바다친구';
+        if (wasObserving) {
           this.stopObserveCreature();
         }
-        if (this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.instanceRef === inst) {
+        if (wasSwimming) {
+          if (inst && inst.root && this.creaturesMgr) {
+            this.creaturesMgr.spawnHeartBubbles(inst.root.position, 10, true);
+            this.creaturesMgr.spawnBubbleRing(inst.root.position, false);
+          }
           this.stopSwimTogether();
+          this.showToast('🫧', `주인 ${dispOwner}님이 불러서 '${dispFish}'가 인사하고 돌아갔어요!`, '');
+        } else if (wasObserving) {
+          if (inst && inst.root && this.creaturesMgr) {
+            this.creaturesMgr.spawnHeartBubbles(inst.root.position, 8, true);
+          }
+          this.showToast('🫧', `주인 ${dispOwner}님이 '${dispFish}'이를 불러 돌아갔어요!`, '');
         }
         if (inst && inst.root) {
           pubGroup.remove(inst.root);
@@ -25219,7 +25322,10 @@ class OceanMetaverseApp {
           this.swimTogetherSession.creature &&
           this.swimTogetherSession.creature.instanceRef === recalledPersistentInst
         );
-        if (this.observingCreature && this.observingCreature.instanceRef === recalledPersistentInst) {
+        const wasObserving = Boolean(this.observingCreature && this.observingCreature.instanceRef === recalledPersistentInst);
+        const dispOwner = ownerName || (recalledPersistentInst.creatureAdapter && recalledPersistentInst.creatureAdapter.ownerName) || '다이버';
+        const dispFish = incomingFish.name || (recalledPersistentInst.fishData && recalledPersistentInst.fishData.name) || '바다친구';
+        if (wasObserving) {
           this.stopObserveCreature();
         }
         if (wasSwimming) {
@@ -25228,9 +25334,12 @@ class OceanMetaverseApp {
             this.creaturesMgr.spawnBubbleRing(recalledPersistentInst.root.position, false);
           }
           this.stopSwimTogether();
-          const dispOwner = ownerName || recalledPersistentInst.ownerName || '다이버';
-          const dispFish = incomingFish.name || (recalledPersistentInst.fishData && recalledPersistentInst.fishData.name) || '바다친구';
           this.showToast('🫧', `주인 ${dispOwner}님이 불러서 '${dispFish}'가 인사하고 돌아갔어요!`, '');
+        } else if (wasObserving) {
+          if (recalledPersistentInst.root && this.creaturesMgr) {
+            this.creaturesMgr.spawnHeartBubbles(recalledPersistentInst.root.position, 8, true);
+          }
+          this.showToast('🫧', `주인 ${dispOwner}님이 '${dispFish}'이를 불러 돌아갔어요!`, '');
         }
       }
       const pubList = this._loadPublicOceanFishesRegistry();
@@ -25261,10 +25370,40 @@ class OceanMetaverseApp {
       else v.fishes.push(Object.assign({}, incomingFish));
     }
 
+    const ev = String(msg.event || 'sync');
+    if (
+      this.swimTogetherSession &&
+      this.swimTogetherSession.creature &&
+      this.swimTogetherSession.creature.isRemoteCustomFish
+    ) {
+      const swimC = this.swimTogetherSession.creature;
+      const swimFid = swimC.fishData && swimC.fishData.id;
+      const isTargetChanged = Boolean(
+        incomingFish &&
+        swimFid &&
+        incomingFish.id === swimFid &&
+        (ev === 'fish_evolve' || incomingFish.habitat === 'public' || incomingFish.stage === 'egg' || incomingFish.justHatchedOnCradle)
+      );
+      const isRemovedFromSanctuary = Boolean(
+        swimFid &&
+        Array.isArray(v.fishes) &&
+        !v.fishes.some(f => f && f.id === swimFid && f.habitat !== 'public' && f.stage !== 'egg')
+      );
+      if (isTargetChanged || isRemovedFromSanctuary) {
+        if (swimC.root && this.creaturesMgr) {
+          this.creaturesMgr.spawnHeartBubbles(swimC.root.position, 10, true);
+          this.creaturesMgr.spawnBubbleRing(swimC.root.position, false);
+        }
+        const fName = (swimC.fishData && swimC.fishData.name) || (incomingFish && incomingFish.name) || '바다친구';
+        this.stopSwimTogether();
+        this.closeCreatureObservePanel(true);
+        this.showToast('🫧', `주인 ${v.ownerName}님이 '${fName}'이를 돌봐주러 불러 인사하고 돌아갔어요!`, '');
+      }
+    }
+
     this._syncNeighborSanctuaryFishes3D();
 
     const cradle = this.world.sanctuaryClamCradle;
-    const ev = String(msg.event || 'sync');
     const meta = incomingFish ? this._getMyFishSpeciesMeta(incomingFish.species) : null;
 
     if (ev === 'egg_adopt' && cradle && cradle.root) {
