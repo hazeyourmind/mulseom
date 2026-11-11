@@ -85,7 +85,7 @@
         cloudAuth: true,
         cloudSave: true,
         socialLogin: true,
-        naverPendingReview: true // 네이버 검수 승인 전까지 운영계 일반 접속자에게는 '네이버 로그인 (준비 중)'으로 표시
+        naverPendingReview: false // 네이버 검수 및 관리자·테스터 실제 로그인을 위해 운영계에서도 네이버 로그인 버튼 활성화
       },
       showEnvBadge: false
     }
