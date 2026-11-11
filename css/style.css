@@ -9727,11 +9727,13 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
   border-radius: 999px;
 }
 
-.live-chat-empty {
+.live-chat-empty,
+.live-chat-system-notice {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.56);
-  padding: 6px 2px;
+  color: rgba(226, 248, 255, 0.72);
+  padding: 4px 4px;
   text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .live-chat-line {

@@ -2473,6 +2473,7 @@ class OceanMetaverseApp {
     this._syncDiveDockLabels();
     this._syncActiveBuddyChipUI();
     this._syncMyCustomFishBadgeUI();
+    this._syncLiveChatSpaceChange();
   }
 
   _updateSanctuaryHUD() {
@@ -5581,6 +5582,11 @@ class OceanMetaverseApp {
         this._renderLivePresenceCounts();
       }
       const label = channelName || (this.online.getCurrentChannelInfo && this.online.getCurrentChannelInfo().name) || channelId;
+      const chMatch = String(targetRoom).match(/(\d+)$/);
+      const chNum = chMatch ? chMatch[1] : String(label).replace(/[^0-9]/g, '') || '1';
+      if (this.activeSpace === 'public' || !this.activeSpace) {
+        this._syncLiveChatSpaceChange(`🌊 메인 해변(채널 ${chNum})에 왔어요`);
+      }
       this.showToast('🌊', `${label}(으)로 이동했어요`, '');
     }
   }
@@ -18194,7 +18200,111 @@ class OceanMetaverseApp {
       });
     }
 
+    this._syncLiveChatSpaceChange();
     this._resetLiveChatIdleTimer();
+  }
+
+  _getCurrentNetSpaceKey() {
+    const next = this.activeSpace || 'public';
+    if (next === 'public') {
+      const chId = (this.online && this.online.room) ? String(this.online.room) : 'island-1';
+      return `public:${chId}`;
+    }
+    if (next === 'my_sanctuary') {
+      if (this.visitingNeighborSanctuary) {
+        const ownerName = String(
+          this.visitingNeighborSanctuary.ownerName ||
+          this.visitingNeighborSanctuary.name ||
+          'neighbor'
+        ).trim();
+        return `neighbor_sanctuary:${ownerName}`;
+      }
+      const myName = String(
+        (this.userProfile && this.userProfile.name) ||
+        this._getCurrentOwnerName() ||
+        (this.player && this.player.config && this.player.config.name) ||
+        'me'
+      ).trim();
+      return `my_sanctuary:${myName}`;
+    }
+    return `spot:${next}`;
+  }
+
+  _resetLiveChatForSpaceChange(spaceNoticeText = '') {
+    if (!mulseomFeatureOn('liveChatBox')) return;
+    const msgWrap = document.getElementById('live-chat-messages');
+    const unreadBadge = document.getElementById('live-chat-unread-badge');
+    this._liveChatUnreadCount = 0;
+    if (unreadBadge) {
+      unreadBadge.textContent = '0';
+      unreadBadge.classList.add('hidden');
+    }
+    if (!msgWrap) return;
+    msgWrap.innerHTML = '';
+    if (spaceNoticeText) {
+      const noticeEl = document.createElement('div');
+      noticeEl.className = 'live-chat-system-notice';
+      noticeEl.textContent = spaceNoticeText;
+      msgWrap.appendChild(noticeEl);
+    }
+    this._resetLiveChatIdleTimer();
+  }
+
+  _syncLiveChatSpaceChange(customNoticeText = '') {
+    if (!mulseomFeatureOn('liveChatBox')) return;
+    const curKey = this._getCurrentNetSpaceKey();
+    if (!customNoticeText && this._lastLiveChatSpaceKey === curKey) return;
+    this._lastLiveChatSpaceKey = curKey;
+
+    const next = this.activeSpace || 'public';
+    let noticeText = customNoticeText;
+    let titleText = '바다 대화';
+    let placeholderText = '이 해변의 모든 다이버와 대화해요';
+
+    if (next === 'public') {
+      if (!noticeText) noticeText = '🌊 메인 해변에 왔어요';
+      titleText = '바다 대화';
+      placeholderText = '이 해변의 모든 다이버와 대화해요';
+    } else if (next === 'my_sanctuary') {
+      if (this.visitingNeighborSanctuary) {
+        const ownerName = String(
+          this.visitingNeighborSanctuary.ownerName ||
+          this.visitingNeighborSanctuary.name ||
+          '이웃'
+        ).trim();
+        if (!noticeText) noticeText = `🏝️ ${ownerName}님의 해변에 왔어요`;
+        titleText = '바다 대화';
+        placeholderText = `${ownerName}님의 해변 다이버들과 대화해요`;
+      } else {
+        const myName = String(
+          (this.userProfile && this.userProfile.name) ||
+          this._getCurrentOwnerName() ||
+          (this.player && this.player.config && this.player.config.name) ||
+          '나'
+        ).trim();
+        if (!noticeText) noticeText = `🏝️ ${myName}님의 해변에 왔어요`;
+        titleText = '바다 대화';
+        placeholderText = '이 해변의 모든 다이버와 대화해요';
+      }
+    } else {
+      const spotObj = (this.world && Array.isArray(this.world.secretSpots))
+        ? this.world.secretSpots.find(s => s && s.id === next)
+        : null;
+      const spotName = (spotObj && spotObj.name) || next;
+      if (!noticeText) noticeText = `✨ ${spotName}에 왔어요`;
+      titleText = '바다 대화';
+      placeholderText = '이 공간의 다이버들과 대화해요';
+    }
+
+    const titleEl = document.getElementById('live-chat-title-text');
+    if (titleEl) titleEl.textContent = titleText;
+    const proxInput = document.getElementById('proximity-chat-input');
+    if (proxInput) {
+      proxInput.setAttribute('placeholder', placeholderText);
+      proxInput.setAttribute('aria-label', placeholderText);
+    }
+
+    this._resetLiveChatForSpaceChange(noticeText);
   }
 
   _resetLiveChatIdleTimer() {
