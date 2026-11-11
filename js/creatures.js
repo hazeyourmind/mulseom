@@ -2871,6 +2871,9 @@ class SeaCreaturesManager {
         side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide
       });
     }
+    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(mat, { rimColor: '#e8fbff', rimStrength: 0.23, shadowLift: 0.44 });
+    }
     this._matCache.set(key, mat);
     return mat;
   }
@@ -4973,6 +4976,9 @@ class SeaCreaturesManager {
           shininess: 62
         });
     mat.skinning = true;
+    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(mat, { rimColor: '#e8fbff', rimStrength: 0.25, shadowLift: 0.46 });
+    }
     this._skinMatCache.set(key, mat);
     return mat;
   }

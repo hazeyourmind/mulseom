@@ -505,11 +505,80 @@ const _sharedHeadgearTemplateCache = new Map();
 const _sharedFloatieTemplateCache = new Map();
 let _sharedCharGeos = null;
 
+window.Game = window.Game || {};
+window.Game.applyPastelRimShader = function applyPastelRimShader(mat, opts = {}) {
+  if (!mat || mat._hasPastelRimShader) return mat;
+  const THREE = window.THREE;
+  if (!THREE) return mat;
+  mat._hasPastelRimShader = true;
+  const rimCol = new THREE.Color(opts.rimColor || '#eefaff');
+  const rimStrength = opts.rimStrength !== undefined ? opts.rimStrength : 0.24;
+  const rimPower = opts.rimPower !== undefined ? opts.rimPower : 2.55;
+  const shadowLift = opts.shadowLift !== undefined ? opts.shadowLift : 0.40;
+  mat.customProgramCacheKey = () => 'mulseom_pastel_rim_v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uMRimColor = { value: rimCol };
+    shader.uniforms.uMRimStrength = { value: rimStrength };
+    shader.uniforms.uMRimPower = { value: rimPower };
+    shader.uniforms.uMShadowLift = { value: shadowLift };
+    shader.fragmentShader =
+      'uniform vec3 uMRimColor;\nuniform float uMRimStrength;\nuniform float uMRimPower;\nuniform float uMShadowLift;\n' +
+      shader.fragmentShader.replace(
+        '#include <fog_fragment>',
+        [
+          'vec3 _mWarmFloor = diffuseColor.rgb * uMShadowLift * vec3(1.03, 0.995, 1.015);',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, _mWarmFloor), 0.78);',
+          'vec3 _mRimView = normalize(vViewPosition);',
+          'float _mNdotV = clamp(dot(normal, _mRimView), 0.0, 1.0);',
+          'float _mTopBias = 0.56 + 0.44 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);',
+          'float _mRim = pow(1.0 - _mNdotV, uMRimPower) * _mTopBias;',
+          'gl_FragColor.rgb = min(vec3(0.99), gl_FragColor.rgb + uMRimColor * (_mRim * uMRimStrength));',
+          '#include <fog_fragment>'
+        ].join('\n')
+      );
+  };
+  return mat;
+};
+
+window.Game.applyOpalIridescentShader = function applyOpalIridescentShader(mat, timeUniform, opts = {}) {
+  if (!mat || mat._hasOpalShader) return mat;
+  const THREE = window.THREE;
+  if (!THREE) return mat;
+  mat._hasOpalShader = true;
+  const opalStrength = opts.opalStrength !== undefined ? opts.opalStrength : 0.34;
+  const shadowFloor = opts.shadowFloor !== undefined ? opts.shadowFloor : 0.62;
+  const uTimeRef = timeUniform || { value: 0.0 };
+  mat.customProgramCacheKey = () => 'mulseom_opal_pearl_v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uMOpalTime = uTimeRef;
+    shader.uniforms.uMOpalStrength = { value: opalStrength };
+    shader.uniforms.uMOpalFloor = { value: shadowFloor };
+    shader.fragmentShader =
+      'uniform float uMOpalTime;\nuniform float uMOpalStrength;\nuniform float uMOpalFloor;\n' +
+      shader.fragmentShader.replace(
+        '#include <fog_fragment>',
+        [
+          'vec3 _mOpalFloorCol = diffuseColor.rgb * uMOpalFloor * vec3(1.03, 0.99, 1.02);',
+          'gl_FragColor.rgb = max(gl_FragColor.rgb, _mOpalFloorCol);',
+          'vec3 _mOpalView = normalize(vViewPosition);',
+          'float _mOpalNdotV = clamp(dot(normal, _mOpalView), 0.0, 1.0);',
+          'float _mOpalFresnel = pow(1.0 - _mOpalNdotV, 1.75);',
+          'float _mOpalPhase = (1.0 - _mOpalNdotV) * 3.8 + normal.x * 1.15 + normal.y * 0.85 + uMOpalTime * 0.42;',
+          'vec3 _mOpalTint = vec3(0.86, 0.93, 0.99) + 0.14 * cos(6.28318 * (_mOpalPhase * 0.32 + vec3(0.0, 0.33, 0.67)));',
+          'float _mPearlSpec = pow(clamp(normal.y * 0.45 + _mOpalNdotV * 0.55, 0.0, 1.0), 10.0) * 0.16;',
+          'gl_FragColor.rgb = min(vec3(0.995), gl_FragColor.rgb + _mOpalTint * (_mOpalFresnel * uMOpalStrength) + vec3(_mPearlSpec));',
+          '#include <fog_fragment>'
+        ].join('\n')
+      );
+  };
+  return mat;
+};
+
 function _getSharedSoftMat(colorHex, roughness = 0.76, emissiveIntensity = 0.03, side = null) {
   const THREE = window.THREE;
   const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.65) : colorHex;
   const sideFlag = side || THREE.FrontSide;
-  const key = `${softHex}|${roughness}|${emissiveIntensity}|${sideFlag}`;
+  const key = `pr278|${softHex}|${roughness}|${emissiveIntensity}|${sideFlag}`;
   let mat = _sharedSoftMatCache.get(key);
   if (!mat) {
     const col = new THREE.Color(softHex);
@@ -521,6 +590,7 @@ function _getSharedSoftMat(colorHex, roughness = 0.76, emissiveIntensity = 0.03,
       metalness: 0.0,
       side: sideFlag
     });
+    window.Game.applyPastelRimShader(mat, { rimColor: '#f2fbff', rimStrength: 0.22, shadowLift: 0.42 });
     _sharedSoftMatCache.set(key, mat);
   }
   return mat;
@@ -529,17 +599,18 @@ function _getSharedSoftMat(colorHex, roughness = 0.76, emissiveIntensity = 0.03,
 function _getSharedSkinMat(colorHex) {
   const THREE = window.THREE;
   const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.90) : colorHex;
-  const key = `skin_v31|${softHex}`;
+  const key = `skin_v278|${softHex}`;
   let mat = _sharedSoftMatCache.get(key);
   if (!mat) {
     const col = new THREE.Color(softHex);
     mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: 0.055,
-      roughness: 0.76,
+      emissiveIntensity: 0.065,
+      roughness: 0.74,
       metalness: 0.0
     });
+    window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f7', rimStrength: 0.24, shadowLift: 0.48 });
     _sharedSoftMatCache.set(key, mat);
   }
   return mat;
@@ -554,10 +625,11 @@ function _getSharedClayHairMat(colorHex) {
     mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col.clone(),
-      emissiveIntensity: 0.04,
-      roughness: 0.82,
+      emissiveIntensity: 0.045,
+      roughness: 0.80,
       metalness: 0.0
     });
+    window.Game.applyPastelRimShader(mat, { rimColor: '#fff8eb', rimStrength: 0.20, shadowLift: 0.40 });
     _sharedClayHairMatCache.set(softHex, mat);
   }
   return mat;
@@ -782,13 +854,14 @@ class CuteCharacter {
     const THREE = window.THREE;
     const softHex = window.Game.softenHex ? window.Game.softenHex(colorHex, 0.74) : colorHex;
     const col = new THREE.Color(softHex);
-    return new THREE.MeshStandardMaterial(Object.assign({
+    const customMat = new THREE.MeshStandardMaterial(Object.assign({
       color: col,
       emissive: col.clone(),
       emissiveIntensity: 0.035,
       roughness: 0.72,
       metalness: 0.0
     }, extra));
+    return window.Game.applyPastelRimShader(customMat, { rimColor: '#f2fbff', rimStrength: 0.22, shadowLift: 0.42 });
   }
 
   // 반짝임(스페큘러) 없이 보송보송하고 부드러운 무광 말랑 모찌 머리카락 재질
@@ -871,8 +944,15 @@ class CuteCharacter {
     ctx.lineWidth = 5.4;
     ctx.lineCap = 'round';
     [-56, 56].forEach((offsetX) => {
+      const dir = offsetX < 0 ? -1 : 1;
       ctx.beginPath();
-      ctx.arc(cx + offsetX, cy - 26, 16.5, 1.22 * Math.PI, 1.78 * Math.PI);
+      if (expression === 'teary') {
+        // 뭉클하고 애틋한 팔(八)자 눈썹
+        ctx.moveTo(cx + offsetX - dir * 13, cy - 39);
+        ctx.quadraticCurveTo(cx + offsetX, cy - 37, cx + offsetX + dir * 14, cy - 30);
+      } else {
+        ctx.arc(cx + offsetX, cy - 26, 16.5, 1.22 * Math.PI, 1.78 * Math.PI);
+      }
       ctx.stroke();
     });
 
@@ -1016,6 +1096,34 @@ class CuteCharacter {
       ctx.beginPath();
       ctx.arc(ex, ey + 2, rx + 0.5, 1.15 * Math.PI, 1.85 * Math.PI);
       ctx.stroke();
+
+      if (expression === 'teary') {
+        // 눈가에 그렁그렁 맺힌 영롱한 눈물방울과 촉촉한 하이라이트
+        const dir = offsetX < 0 ? -1 : 1;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.arc(ex + dir * 4.5, ey - 2.0, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const tx = ex + dir * (rx * 0.72);
+        const ty = ey + ry * 0.74;
+        const tearGrad = ctx.createRadialGradient(tx - 2, ty - 2, 1, tx, ty, 11);
+        tearGrad.addColorStop(0, 'rgba(224, 251, 255, 0.96)');
+        tearGrad.addColorStop(0.55, 'rgba(114, 239, 221, 0.88)');
+        tearGrad.addColorStop(1, 'rgba(72, 191, 227, 0.72)');
+        ctx.fillStyle = tearGrad;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - 9);
+        ctx.quadraticCurveTo(tx + dir * 8.5, ty + 2, tx + dir * 2.5, ty + 9.5);
+        ctx.quadraticCurveTo(tx - dir * 6.0, ty + 9.5, tx, ty - 9);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+        ctx.beginPath();
+        ctx.arc(tx + dir * 1.5, ty + 2.2, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
 
     // 4) 앙증맞은 아기 코 (입체 돌출 그림자 없이 살구빛 작은 윤기 방울)
@@ -1044,6 +1152,13 @@ class CuteCharacter {
       ctx.beginPath();
       ctx.arc(cx, cy + 24.2, 6.4, Math.PI, Math.PI * 2);
       ctx.fill();
+    } else if (expression === 'teary') {
+      // 울컥하면서도 애틋하게 미소 짓는 물결 입매
+      ctx.beginPath();
+      ctx.moveTo(cx - 9.5, cy + 20.5);
+      ctx.quadraticCurveTo(cx - 3.5, cy + 17.2, cx, cy + 19.5);
+      ctx.quadraticCurveTo(cx + 3.5, cy + 21.8, cx + 9.5, cy + 18.8);
+      ctx.stroke();
     } else {
       ctx.beginPath();
       ctx.arc(cx, cy + 14.2, 9.4, 0.18 * Math.PI, 0.82 * Math.PI);
@@ -1427,10 +1542,11 @@ class CuteCharacter {
         map: tex,
         emissive: new THREE.Color('#ffffff'),
         emissiveMap: tex,
-        emissiveIntensity: 0.06,
-        roughness: 0.76,
+        emissiveIntensity: 0.07,
+        roughness: 0.74,
         metalness: 0.0
       });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f7', rimStrength: 0.22, shadowLift: 0.48 });
       _sharedFaceMatCache.set(key, mat);
     }
     this.faceTextures[expr] = tex;
@@ -1448,8 +1564,8 @@ class CuteCharacter {
   }
 
   _bakeFaceTextures() {
-    this.faceTextures = { normal: null, blink: null, happy: null, joy: null };
-    this.faceMaterials = { normal: null, blink: null, happy: null, joy: null };
+    this.faceTextures = { normal: null, blink: null, happy: null, joy: null, teary: null };
+    this.faceMaterials = { normal: null, blink: null, happy: null, joy: null, teary: null };
     this._ensureFaceExpression('normal');
     if (this.expression && this.expression !== 'normal') {
       this._ensureFaceExpression(this.expression);
@@ -1870,10 +1986,11 @@ class CuteCharacter {
         map: tex,
         emissive: new THREE.Color('#ffffff'),
         emissiveMap: tex,
-        emissiveIntensity: 0.045,
-        roughness: 0.72,
+        emissiveIntensity: 0.055,
+        roughness: 0.70,
         metalness: 0.0
       });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#f0fbff', rimStrength: 0.23, shadowLift: 0.44 });
       _sharedTorsoMatCache.set(outfitKey, mat);
     }
     this.outfitTexture = tex;
@@ -3254,6 +3371,45 @@ class CuteCharacter {
     this.triggerEmote('wave', duration);
   }
 
+  // 나만의 물고기 투샷 교감 대기 모드 설정 (물고기와 눈을 맞추며 다정한 미소 & 인사 자세 유지)
+  setFishObserveMode(active, targetPitch = 0.08) {
+    const next = Boolean(active);
+    const wasActive = Boolean(this.fishObserveMode);
+    this.fishObserveMode = next;
+    this.fishObserveTargetPitch = typeof targetPitch === 'number' ? targetPitch : 0.08;
+    if (next) {
+      if (!this.fishInteractTimer || this.fishInteractTimer <= 0) {
+        if (this.expression !== 'happy' && this.expression !== 'joy') {
+          this.expression = 'happy';
+          this._syncExpressionTexture();
+        }
+        this.happyTimer = Math.max(this.happyTimer || 0, 0.5);
+      }
+    } else if (wasActive && (!this.fishInteractTimer || this.fishInteractTimer <= 0)) {
+      this.expression = 'normal';
+      this._syncExpressionTexture();
+    }
+  }
+
+  // 물고기 입체 교감 전용 다관절 모션 트리거 ('pet': 쓰다듬기 / 'feed': 양손 빛방울 건네기 / 'swim': 물방울 고리 불기 & 돌핀 유영 / 'evolve': 진화 만세 축하 / 'farewell': 눈물 맺힌 작별 손인사)
+  triggerFishInteract(type = 'pet', duration = 2.2) {
+    this.fishInteractType = type || 'pet';
+    this.fishInteractDuration = Math.max(0.5, duration);
+    this.fishInteractTimer = this.fishInteractDuration;
+    this.happyTimer = this.fishInteractDuration + 0.4;
+    this.expression = type === 'farewell'
+      ? 'teary'
+      : (type === 'pet' || type === 'feed' || type === 'evolve')
+      ? 'joy'
+      : 'happy';
+    this._syncExpressionTexture();
+  }
+
+  // 먼 대양으로 물고기를 독립시킬 때 눈가에 눈물이 맺힌 채 천천히 손을 흔드는 6초 감동 작별 인사!
+  triggerFarewellCry(duration = 6.0) {
+    this.triggerFishInteract('farewell', duration);
+  }
+
   setResting(resting) {
     this.isResting = resting;
   }
@@ -3412,12 +3568,29 @@ class CuteCharacter {
         this.emoteType = null;
       }
     }
-
-    if (this.happyTimer > 0) {
+    if (this.fishInteractTimer > 0) {
+      this.fishInteractTimer = Math.max(0, this.fishInteractTimer - dt);
+      if (this.fishInteractTimer <= 0) {
+        this.fishInteractType = null;
+        if (this.fishObserveMode) {
+          if (this.expression !== 'happy') {
+            this.expression = 'happy';
+            this._syncExpressionTexture();
+          }
+        }
+      }
+    } else if (this.fishObserveMode) {
+      if (this.expression !== 'happy' && this.expression !== 'joy') {
+        this.expression = 'happy';
+        this._syncExpressionTexture();
+      }
+    } else if (this.happyTimer > 0) {
       this.happyTimer -= dt;
       if (this.happyTimer <= 0) {
-        this.expression = 'normal';
-        this._syncExpressionTexture();
+        if (this.expression !== 'normal') {
+          this.expression = 'normal';
+          this._syncExpressionTexture();
+        }
       }
     } else if (this._crowdLODTier < 2) {
       this.blinkTimer -= dt;
@@ -3427,8 +3600,10 @@ class CuteCharacter {
           this._syncExpressionTexture();
           this.blinkTimer = 0.11;
         } else {
-          this.expression = 'normal';
-          this._syncExpressionTexture();
+          if (this.expression !== 'normal') {
+            this.expression = 'normal';
+            this._syncExpressionTexture();
+          }
           this.blinkTimer = 3.0 + Math.random() * 3.8;
         }
       }
@@ -4077,6 +4252,160 @@ class CuteCharacter {
             rKneeX = Math.max(0, -sway) * 0.62 * envFade;
           }
         }
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // [나만의 물고기 양방향 입체 교감 전용 다관절 모션]
+    // 1) 투샷 아이컨택 대기 자세 (fishObserveMode)
+    // 2) 쓰다듬기('pet') / 먹이주기('feed') / 같이 수영 물방울 고리('swim') / 진화 축하('evolve')
+    // ═══════════════════════════════════════════════════════════════════════════
+    const activeFishInteract = (this.fishInteractTimer > 0 && this.fishInteractType) ? this.fishInteractType : null;
+    if ((this.fishObserveMode || activeFishInteract) && !isTowelLying && !isOtterFloating) {
+      const fDur = Math.max(0.5, this.fishInteractDuration || 2.2);
+      const fProg = activeFishInteract ? Math.max(0, Math.min(1, 1 - this.fishInteractTimer / fDur)) : 0;
+
+      if (activeFishInteract === 'pet') {
+        // [교감 ① 쓰다듬기]: 오른팔(rightArmPivot + 팔꿈치 rElbowX)을 앞으로 다정하게 뻗어 물고기 머리 높이에 맞추고,
+        // 손바닥(rHandX/Z)을 부드럽게 위아래·좌우로 흔들며 물고기 이마와 등을 토닥토닥 쓰다듬음 (반달눈 'joy' + 고개 갸웃)
+        const patWave = Math.sin(idleT * 9.5);
+        const sideStroke = Math.cos(idleT * 6.4);
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.20, 12);
+        this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, -0.16, 12);
+        this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, 0.05 * sideStroke, 10);
+
+        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, 0.10 + patWave * 0.03, 12);
+        this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, 0.12, 12);
+        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.14 + sideStroke * 0.06, 12);
+
+        // 왼팔은 가슴 옆에서 부드럽게 균형 물타기
+        this.leftArmPivot.rotation.set(-0.62 + Math.sin(idleT * 2.4) * 0.10, 0.15, -0.44);
+        lElbowX = -0.52;
+        lElbowZ = -0.18;
+
+        // 오른팔을 물고기 이마 앞으로 뻗어 다정하게 토닥토닥
+        this.rightArmPivot.rotation.x = -1.52 + patWave * 0.15;
+        this.rightArmPivot.rotation.y = -0.22 + sideStroke * 0.14;
+        this.rightArmPivot.rotation.z = 0.22 + sideStroke * 0.08;
+        rElbowX = -0.26 + patWave * 0.12;
+        rElbowZ = 0.12;
+        rHandX = 0.28 + patWave * 0.30;
+        rHandZ = sideStroke * 0.26;
+
+      } else if (activeFishInteract === 'feed') {
+        // [교감 ② 먹이주기]: 전반부 양손을 가슴 앞에 모아 빛방울 먹이를 소중히 감싸 쥐었다가 물고기 앞으로 두 손을 부드럽게 펼쳐 띄워줌 ->
+        // 후반부 물고기가 먹이를 삼키는 순간 기쁘게 손뼉을 치듯 두 손을 모으며 환하게 웃음('joy')
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.22, 12);
+        this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, -0.12, 12);
+        if (fProg < 0.48) {
+          const offerP = Math.min(1, fProg / 0.42);
+          const spread = Math.max(0, (fProg - 0.18) / 0.30);
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, 0.14 - spread * 0.08, 12);
+          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.06, 10);
+
+          this.leftArmPivot.rotation.set(-1.28 - offerP * 0.34, 0.36 * (1 - spread * 0.65), -0.08 - spread * 0.32);
+          this.rightArmPivot.rotation.set(-1.28 - offerP * 0.34, -0.36 * (1 - spread * 0.65), 0.08 + spread * 0.32);
+          lElbowX = -0.58 + spread * 0.32;
+          rElbowX = -0.58 + spread * 0.32;
+          lElbowZ = 0.22 * (1 - spread);
+          rElbowZ = -0.22 * (1 - spread);
+          lHandX = -0.38;
+          rHandX = -0.38;
+        } else {
+          const clapPhase = (fProg - 0.48) / 0.52;
+          const clapOsc = Math.abs(Math.sin(clapPhase * Math.PI * 3.5));
+          this.bodyPivot.position.y += clapOsc * 0.045;
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -0.06, 12);
+          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, Math.sin(clapPhase * Math.PI * 2) * 0.12, 12);
+
+          this.leftArmPivot.rotation.set(-1.38, 0.28, -0.10 - clapOsc * 0.18);
+          this.rightArmPivot.rotation.set(-1.38, -0.28, 0.10 + clapOsc * 0.18);
+          lElbowX = -0.48;
+          rElbowX = -0.48;
+          lHandX = 0.16;
+          rHandX = 0.16;
+        }
+
+      } else if (activeFishInteract === 'swim' && fProg < 0.18) {
+        // [교감 ③ 같이 수영 시작]: 전방에 커다란 물방울 고리(Bubble Ring)를 후~ 불어 만들어 띄워주는 모션!
+        const blowP = Math.sin((fProg / 0.18) * Math.PI);
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.32 * blowP, 12);
+        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -0.12 * blowP, 12);
+        this.leftArmPivot.rotation.set(-1.85 * blowP, 0.32 * blowP, -0.22);
+        this.rightArmPivot.rotation.set(-1.85 * blowP, -0.32 * blowP, 0.22);
+        lElbowX = -0.75 * blowP;
+        rElbowX = -0.75 * blowP;
+
+      } else if (activeFishInteract === 'evolve') {
+        // [진화 축하]: 양팔을 높이 들어 반짝이는 진주빛 진화를 축하해주며 기쁘게 환호!
+        const cheerWave = Math.sin(idleT * 10.0) * 0.15;
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.08, 12);
+        this.bodyPivot.position.y += Math.abs(Math.sin(fProg * Math.PI * 3)) * 0.065;
+        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -0.14, 12);
+        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, Math.sin(fProg * Math.PI * 4) * 0.10, 12);
+        this.leftArmPivot.rotation.set(-2.62, 0.12, -0.46 - cheerWave);
+        this.rightArmPivot.rotation.set(-2.62, -0.12, 0.46 + cheerWave);
+        lElbowX = -0.14;
+        rElbowX = -0.14;
+
+      } else if (activeFishInteract === 'farewell') {
+        // [먼 대양 작별 인사]: 왼손은 가슴 위에 애틋하게 얹고, 오른팔을 높이 들어 떠나는 물고기에게 천천히 손 흔들기 ('teary' 눈물 표정)
+        const slowWave = Math.sin(idleT * 3.8);
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.10, 10);
+        this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, -0.08, 10);
+        this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, -0.04 + slowWave * 0.025, 10);
+
+        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -0.06, 10);
+        this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, 0.06, 10);
+        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.10 + slowWave * 0.05, 10);
+
+        // 왼손은 가슴(마음) 위에 소중히 얹음
+        this.leftArmPivot.rotation.set(-1.18, 0.42, -0.16);
+        lElbowX = -0.88;
+        lElbowZ = 0.24;
+        lHandX = -0.22;
+
+        // 오른팔을 들어 천천히 애틋하게 손 흔들기
+        this.rightArmPivot.rotation.x = -2.82;
+        this.rightArmPivot.rotation.y = 0.08;
+        this.rightArmPivot.rotation.z = 0.96 + slowWave * 0.16;
+        rElbowX = -0.12;
+        rElbowZ = 0.30 + slowWave * 0.22;
+        rHandZ = 0.10 + Math.sin(idleT * 3.8 + 0.4) * 0.20;
+
+      } else if (this.fishObserveMode && (!activeFishInteract || activeFishInteract !== 'swim')) {
+        // [교감 대기 자세]: 물속에서 엎드리지 않고 상체를 세워 물고기와 다정하게 아이컨택하며 한 손으로 반갑게 인사!
+        const bobWave = Math.sin(idleT * 1.9);
+        this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, 0.16 + bobWave * 0.035, 9);
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.15, 10);
+        this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, -0.12, 10);
+        this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, Math.sin(idleT * 1.2) * 0.03, 9);
+
+        const lookPitch = typeof this.fishObserveTargetPitch === 'number' ? this.fishObserveTargetPitch : 0.08;
+        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, lookPitch, 10);
+        this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, 0.12, 10);
+        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.07 + Math.sin(idleT * 1.6) * 0.04, 10);
+
+        // 왼손은 부드럽게 제자리 입영 물타기, 오른손은 물고기 쪽으로 살짝 내밀어 다정하게 손짓
+        this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, -0.58 + Math.sin(idleT * 2.1) * 0.12, 10);
+        this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0.12, 10);
+        this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -0.46 - Math.cos(idleT * 2.1) * 0.10, 10);
+        lElbowX = -0.48;
+        lElbowZ = -0.16;
+
+        this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.16 + Math.sin(idleT * 2.6) * 0.09, 11);
+        this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.16, 11);
+        this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.30 + Math.cos(idleT * 2.6) * 0.08, 11);
+        rElbowX = -0.42;
+        rElbowZ = 0.16;
+        rHandX = 0.18 + Math.sin(idleT * 3.4) * 0.14;
+        rHandZ = Math.cos(idleT * 3.4) * 0.15;
+
+        const tread = Math.sin(idleT * 2.0);
+        this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, -0.08 + tread * 0.22, 11);
+        this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, -0.08 - tread * 0.22, 11);
+        lKneeX = 0.32 + Math.max(0, -tread) * 0.30;
+        rKneeX = 0.32 + Math.max(0, tread) * 0.30;
       }
     }
 

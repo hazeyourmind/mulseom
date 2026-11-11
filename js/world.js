@@ -2522,26 +2522,52 @@ class IslandOceanWorld {
             '  gl_FragColor.rgb = clamp(mix(gl_FragColor.rgb, topCol, 0.58), vec3(0.0), vec3(0.92));',
             '  gl_FragColor.a = clamp(0.46 + crestFactor * 0.10 + rippleRibbon * 0.08 * nearDetailFade, 0.44, 0.66);',
             '}',
-            '#include <fog_fragment>',
             'float wR = length(vWaterXZ);',
             'float wAng = atan(vWaterXZ.y, vWaterXZ.x);',
             'float shoreAlpha = 1.0;',
+            'float shoreFoamBoost = 0.0;',
             'if (uSpaceMode < 1.5) {',
+            '  float shoreEdgeR = 0.0;',
+            '  float shoreSpan = 1.0;',
+            '  float rMapped = wR;',
+            '  float angFreq = 38.0;',
             '  if (uSpaceMode < 0.5) {',
             '    float cWave = sin(wAng * 3.0) * 0.85 + cos(wAng * 5.0 - 0.8) * 0.42;',
-            '    float rEffW = wR + cWave;',
-            '    shoreAlpha = smoothstep(19.12, 23.10, rEffW);',
+            '    rMapped = wR + cWave;',
+            '    shoreEdgeR = 19.06;',
+            '    shoreSpan = 4.15;',
+            '    shoreAlpha = smoothstep(19.06, 23.10, rMapped);',
             '  } else {',
             '    float cvWave = sin(wAng * 3.0 + 0.5) * 0.31 + cos(wAng * 4.0 - 0.4) * 0.18;',
-            '    float rCoveW = wR + cvWave;',
-            '    shoreAlpha = smoothstep(9.05, 11.10, rCoveW);',
+            '    rMapped = wR + cvWave;',
+            '    shoreEdgeR = 9.00;',
+            '    shoreSpan = 2.25;',
+            '    angFreq = 22.0;',
+            '    shoreAlpha = smoothstep(9.00, 11.10, rMapped);',
+            '  }',
+            '  if (uIsUnderwater < 0.5) {',
+            '    float swashSurge = sin(uTime * 1.32 + sin(wAng * 3.0) * 0.75) * 0.085;',
+            '    float sNorm = (rMapped - shoreEdgeR) / shoreSpan + swashSurge;',
+            '    if (sNorm > -0.02 && sNorm < 1.08) {',
+            '      float scallop = sin(wAng * angFreq + uTime * 1.15 + wA * 1.8) * 0.032 + cos(wAng * (angFreq * 0.62) - uTime * 0.92) * 0.022;',
+            '      float sPos = sNorm + scallop;',
+            '      float leadFoam = smoothstep(0.01, 0.08, sPos) * (1.0 - smoothstep(0.11, 0.29, sPos));',
+            '      float trailWave = fract(sPos * 1.85 + uTime * 0.26);',
+            '      float secondBand = smoothstep(0.18, 0.34, sPos) * (1.0 - smoothstep(0.46, 0.84, sPos)) * smoothstep(0.54, 0.88, sin(trailWave * 6.28318));',
+            '      float laceWeb = 0.62 + 0.38 * smoothstep(-0.25, 0.65, sin(wAng * (angFreq * 1.45) - uTime * 1.5) * cos(sPos * 24.0 + uTime * 2.1));',
+            '      float foamMask = clamp((leadFoam * 0.92 + secondBand * 0.56 * laceWeb) * nearDetailFade, 0.0, 0.92);',
+            '      vec3 foamCol = uMood > 1.5 ? vec3(0.68, 0.93, 1.0) : (uMood > 0.5 ? vec3(1.0, 0.94, 0.88) : vec3(0.97, 0.996, 1.0));',
+            '      gl_FragColor.rgb = mix(gl_FragColor.rgb, foamCol, foamMask * 0.86);',
+            '      shoreFoamBoost = foamMask * 0.76;',
+            '    }',
             '  }',
             '}',
+            '#include <fog_fragment>',
             'float rimInner = mix(154.0, 78.0, uIsUnderwater);',
             'float rimOuter = mix(213.0, 136.0, uIsUnderwater);',
             'float outerAlpha = 1.0 - smoothstep(rimInner, rimOuter, wR);',
             'float camNearFade = smoothstep(0.32, 1.45, vWaterCamDist);',
-            'gl_FragColor.a *= shoreAlpha * outerAlpha * camNearFade;'
+            'gl_FragColor.a = clamp(gl_FragColor.a * shoreAlpha + shoreFoamBoost, 0.0, 0.92) * outerAlpha * camNearFade;'
           ].join('\n')
         );
     };
@@ -9016,9 +9042,15 @@ class IslandOceanWorld {
       }
       if (sc.coveCausticRing && sc.coveCausticMat) {
         const cBase = isUnderwater
-          ? (moodKey === 'moonlight' ? 0.18 : moodKey === 'sunset' ? 0.24 : 0.32)
-          : (moodKey === 'moonlight' ? 0.12 : moodKey === 'sunset' ? 0.16 : 0.20);
-        sc.coveCausticMat.opacity = cBase + Math.sin(this.time * 1.1) * 0.024;
+          ? (moodKey === 'moonlight' ? 0.20 : moodKey === 'sunset' ? 0.27 : 0.35)
+          : (moodKey === 'moonlight' ? 0.14 : moodKey === 'sunset' ? 0.19 : 0.24);
+        sc.coveCausticMat.opacity = cBase + Math.sin(this.time * 1.1) * 0.026;
+      }
+      if (sc.coveCausticRing2 && sc.coveCausticMat2) {
+        const cBase2 = isUnderwater
+          ? (moodKey === 'moonlight' ? 0.13 : moodKey === 'sunset' ? 0.17 : 0.22)
+          : (moodKey === 'moonlight' ? 0.09 : moodKey === 'sunset' ? 0.12 : 0.15);
+        sc.coveCausticMat2.opacity = cBase2 + Math.cos(this.time * 0.95 + 0.8) * 0.020;
       }
     }
 
@@ -10524,31 +10556,71 @@ class IslandOceanWorld {
       skipRimRocks: true
     });
 
-    // 아지트 앞바다 수중 해저 바닥 윤슬 링 (모래사장 위는 비우고 수중 바닥 반경 10.2m ~ 28.5m에만 표시)
+    // 아지트 앞바다 수중 해저 바닥 2겹 교차 윤슬 링 (여울 8.8m부터 수중 35.0m까지 절단선 없이 영롱하게 일렁임)
     let coveCausticRing = null;
     let coveCausticMat = null;
+    let coveCausticRing2 = null;
+    let coveCausticMat2 = null;
     if (this.causticTex) {
-      const cGeo = new THREE.RingGeometry(10.2, 28.5, 56, 8);
+      const cInR = 8.8;
+      const cOutR = 35.0;
+      const cGeo = new THREE.RingGeometry(cInR, cOutR, 92, 28);
       cGeo.rotateX(-Math.PI / 2);
       const cp = cGeo.attributes.position;
+      const cUv = cGeo.attributes.uv;
+      const cColors = new Float32Array(cp.count * 3);
       for (let i = 0; i < cp.count; i++) {
         const cx = cp.getX(i);
         const cz = cp.getZ(i);
-        cp.setY(i, this._getRealmGroundHeight('my_sanctuary', cx, cz) + 0.06);
+        const gy = this._getRealmGroundHeight('my_sanctuary', cx, cz);
+        cp.setY(i, gy + 0.048);
+        if (cUv) {
+          cUv.setXY(i, cx * 0.092, cz * 0.092);
+        }
+        const r = Math.hypot(cx, cz);
+        const depthBelow = Math.max(0, -gy);
+        const shoreT = Math.max(0, Math.min(1, (depthBelow - 0.16) / 1.45));
+        const shoreFade = shoreT * shoreT * (3 - 2 * shoreT);
+        const outerT = Math.max(0, Math.min(1, (cOutR - r) / 8.5));
+        const outerFade = outerT * outerT * (3 - 2 * outerT);
+        const depthFade = Math.max(0.10, Math.min(1, 1.0 - Math.max(0, depthBelow - 1.6) / 18.0));
+        const fade = shoreFade * outerFade * depthFade;
+        cColors[i * 3] = fade;
+        cColors[i * 3 + 1] = fade;
+        cColors[i * 3 + 2] = fade;
       }
+      cGeo.setAttribute('color', new THREE.BufferAttribute(cColors, 3));
+
       coveCausticMat = new THREE.MeshBasicMaterial({
         map: this.causticTex,
-        color: 0xbaf4ff,
+        color: 0xdffaff,
+        vertexColors: true,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.30,
+        blending: THREE.AdditiveBlending,
         depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -3,
         side: THREE.DoubleSide
       });
       coveCausticRing = new THREE.Mesh(cGeo, coveCausticMat);
+      coveCausticRing.renderOrder = 1;
       sanctRealm.add(coveCausticRing);
+
+      if (this.causticTex2) {
+        coveCausticMat2 = new THREE.MeshBasicMaterial({
+          map: this.causticTex2,
+          color: 0xb8f4ff,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.19,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        coveCausticRing2 = new THREE.Mesh(cGeo, coveCausticMat2);
+        coveCausticRing2.position.y = 0.02;
+        coveCausticRing2.renderOrder = 1;
+        sanctRealm.add(coveCausticRing2);
+      }
     }
 
     // 시크릿존에서도 공용으로 쓰는 빛기둥 텍스처 준비
@@ -10848,6 +10920,8 @@ class IslandOceanWorld {
       coveWaveRing,
       coveCausticRing,
       coveCausticMat,
+      coveCausticRing2,
+      coveCausticMat2,
       entryPos: { x: 0.0, y: 0.85, z: 4.68, lookX: 0.0, lookZ: -1.5 },
       seat: {
         seatKindId: 'beach_chair',
@@ -13693,31 +13767,37 @@ class IslandOceanWorld {
       cradleRoot.add(starGroup);
     });
 
-    // 진주 조개 껍데기 재질 (DoubleSide 적용으로 정면/후면 컬링 완벽 방지)
+    // 진주 조개 껍데기 재질 (그늘에서도 칙칙해지지 않는 화사한 사쿠라·크림 진주층 + 오팔 자개 홀로그램 광택)
+    const opalTimeUniform = (this._waterBoundaryUniforms && this._waterBoundaryUniforms.uTime) || { value: 0.0 };
     const shellOuterMat = new THREE.MeshStandardMaterial({
-      color: 0xffcce0,
-      emissive: 0x4a1d3d,
-      emissiveIntensity: 0.18,
+      color: 0xffdfee,
+      emissive: 0xf9a8d4,
+      emissiveIntensity: 0.20,
       roughness: 0.24,
-      metalness: 0.18,
+      metalness: 0.04,
       side: THREE.DoubleSide
     });
     const shellInnerMat = new THREE.MeshStandardMaterial({
-      color: 0xfff5fa,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.18,
-      roughness: 0.14,
-      metalness: 0.28,
+      color: 0xfff8fc,
+      emissive: 0xbae6fd,
+      emissiveIntensity: 0.24,
+      roughness: 0.16,
+      metalness: 0.05,
       side: THREE.DoubleSide
     });
     const shellRibMat = new THREE.MeshStandardMaterial({
-      color: 0xffe4ef,
-      emissive: 0x831843,
-      emissiveIntensity: 0.15,
-      roughness: 0.22,
-      metalness: 0.20,
+      color: 0xffeef6,
+      emissive: 0xfbcfe8,
+      emissiveIntensity: 0.22,
+      roughness: 0.20,
+      metalness: 0.04,
       side: THREE.DoubleSide
     });
+    if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
+      window.Game.applyOpalIridescentShader(shellOuterMat, opalTimeUniform, { opalStrength: 0.30, shadowFloor: 0.66 });
+      window.Game.applyOpalIridescentShader(shellInnerMat, opalTimeUniform, { opalStrength: 0.36, shadowFloor: 0.72 });
+      window.Game.applyOpalIridescentShader(shellRibMat, opalTimeUniform, { opalStrength: 0.32, shadowFloor: 0.68 });
+    }
 
     // 하단 진주 조개 껍데기 (그릇 형태)
     const bottomShell = new THREE.Mesh(
@@ -13862,15 +13942,18 @@ class IslandOceanWorld {
     const eggCoreMesh = new THREE.Mesh(eggCoreGeo, eggCoreMat);
     eggGroup.add(eggCoreMesh);
 
-    // 2) 어종별 고유 무늬가 그려진 메인 신비의 알 메쉬 (기존 0.26 -> 0.38로 약 1.46배 확대)
+    // 2) 어종별 고유 무늬가 그려진 메인 신비의 알 메쉬 (기존 0.26 -> 0.38로 약 1.46배 확대 + 오팔 진주 광택)
     const eggMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0x0284c7,
       emissiveIntensity: 0.42,
       roughness: 0.14,
-      metalness: 0.18,
+      metalness: 0.05,
       map: this._getCustomEggTexture('shark')
     });
+    if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
+      window.Game.applyOpalIridescentShader(eggMat, opalTimeUniform, { opalStrength: 0.38, shadowFloor: 0.68 });
+    }
     const eggGeo = new THREE.SphereGeometry(0.38, 28, 24);
     eggGeo.scale(0.90, 1.22, 0.90);
     const eggMesh = new THREE.Mesh(eggGeo, eggMat);
@@ -13880,13 +13963,16 @@ class IslandOceanWorld {
     const eggOuterMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0x7dd3fc,
-      emissiveIntensity: 0.28,
+      emissiveIntensity: 0.32,
       roughness: 0.08,
-      metalness: 0.32,
+      metalness: 0.08,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.36,
       depthWrite: false
     });
+    if (window.Game && typeof window.Game.applyOpalIridescentShader === 'function') {
+      window.Game.applyOpalIridescentShader(eggOuterMat, opalTimeUniform, { opalStrength: 0.45, shadowFloor: 0.72 });
+    }
     const eggOuterGeo = new THREE.SphereGeometry(0.405, 28, 24);
     eggOuterGeo.scale(0.91, 1.23, 0.91);
     const eggOuterShell = new THREE.Mesh(eggOuterGeo, eggOuterMat);
@@ -17057,6 +17143,11 @@ class IslandOceanWorld {
       opacity: species === 'shark' ? 0.95 : 0.85,
       side: THREE.DoubleSide
     });
+    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(bodyMat, { rimColor: '#e6fcff', rimStrength: 0.28, shadowLift: 0.52 });
+      window.Game.applyPastelRimShader(finMat, { rimColor: '#f0fdff', rimStrength: 0.24, shadowLift: 0.50 });
+      window.Game.applyPastelRimShader(finSoftMat, { rimColor: '#f0fdff', rimStrength: 0.24, shadowLift: 0.50 });
+    }
     const veilGlowColor = new THREE.Color(finHex).lerp(new THREE.Color('#ffffff'), 0.42);
     const veilGlowMat = new THREE.MeshStandardMaterial({
       color: veilGlowColor,
