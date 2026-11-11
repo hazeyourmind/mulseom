@@ -8954,7 +8954,7 @@ class OceanMetaverseApp {
         return;
       }
 
-      if (this.activeSpace === 'public' && this.world && this.world.underwaterBubbleSpring && this.world.underwaterBubbleSpring.hitMesh) {
+      if (this.activeSpace === 'public' && this.waterState === 'underwater' && this.world && this.world.underwaterBubbleSpring && this.world.underwaterBubbleSpring.hitMesh) {
         const stHits = this.raycaster.intersectObject(this.world.underwaterBubbleSpring.hitMesh, false);
         if (stHits.length > 0 && stHits[0].distance <= 38) {
           this.triggerMulseomStatueLike(true);
@@ -22622,6 +22622,8 @@ class OceanMetaverseApp {
 
       const showStatuePill = Boolean(
         this.activeSpace === 'public' &&
+        this.waterState === 'underwater' &&
+        this._isViewUnderwater() &&
         !this.isWardrobeOpen &&
         !this.isChillMode &&
         !this.isSanctuaryDecorating &&
@@ -22637,7 +22639,7 @@ class OceanMetaverseApp {
         }
       } else {
         const distSq = (this.playerPos.x - sp.x) * (this.playerPos.x - sp.x) + (this.playerPos.z - sp.z) * (this.playerPos.z - sp.z);
-        proj.set(sp.x, sp.y + 4.05, sp.z);
+        proj.set(sp.x, sp.y + 3.52, sp.z);
         proj.project(this.camera);
         if (distSq > 36 * 36 || proj.z > 1 || proj.x < -1.08 || proj.x > 1.08 || proj.y < -1.08 || proj.y > 1.08) {
           if (!this._lastStatuePillHidden) {
