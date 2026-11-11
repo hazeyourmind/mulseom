@@ -155,7 +155,14 @@
           return r.json();
         })
         .then(function (j) {
-          if (j && j.providers) self.providers = j.providers;
+          if (j && j.providers) {
+            self.providers = j.providers;
+            if (window.oceanApp && typeof window.oceanApp._syncSocialLoginButtonsUI === 'function') {
+              try {
+                window.oceanApp._syncSocialLoginButtonsUI();
+              } catch (e) {}
+            }
+          }
         })
         .catch(function () {});
 
@@ -225,7 +232,7 @@
               headers: meHeaders,
               cache: 'no-store'
             }),
-            1800
+            5000
           ).then(function (r) {
             if (r.status === 401) {
               writeToken('');
@@ -319,6 +326,10 @@
         }
 
         var meReq = fetchMeOnce()
+          .catch(function () {
+            if (!self.token) return null;
+            return fetchMeOnce();
+          })
           .then(function (j) {
             if (j && j.ok && j.user) {
               self._serverProfileLoaded = true;
@@ -332,6 +343,15 @@
                 self.profile.config.name = self.user.nickname;
               }
               applyGuestCarryToLoadedUser();
+              if (
+                window.oceanApp &&
+                typeof window.oceanApp.applyLateBootLogin === 'function' &&
+                !window.oceanApp.isLoggedInAccount()
+              ) {
+                try {
+                  window.oceanApp.applyLateBootLogin();
+                } catch (e) {}
+              }
             }
             return self.user;
           })
@@ -339,7 +359,7 @@
             return self.user;
           });
 
-        return withTimeout(meReq, 1800)
+        return withTimeout(meReq, 8500)
           .then(function () {
             return self.user;
           })

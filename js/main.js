@@ -998,7 +998,8 @@ class OceanMetaverseApp {
         if (this.player && !this.isWardrobeOpen) {
           this.player.triggerWave(2.0);
         }
-        this._showToast('🌊 다시 오신 걸 환영해요!', `${this.myNickname}님, 저장된 캐릭터로 바로 해변에 입장했어요`, '🏖️');
+        const myNick = (this.player && this.player.config && this.player.config.name) || '윤슬다이버';
+        this.showToast('🌊', '다시 오신 걸 환영해요!', `${myNick}님, 저장된 캐릭터로 바로 해변에 입장했어요`);
       }, 450);
     } else {
       setTimeout(() => {
@@ -1008,10 +1009,10 @@ class OceanMetaverseApp {
         if (this.sound && typeof this.sound.playShoreWaveWelcome === 'function') {
           this.sound.playShoreWaveWelcome();
         }
-        this._showToast(
-          '🌊 물섬 해변에 오신 걸 환영해요!',
-          '바닷가로 걸어가 풍덩 다이빙하거나 우측 [꾸미기]에서 캐릭터를 바꿀 수 있어요 ✨',
-          '🏖️'
+        this.showToast(
+          '🌊',
+          '물섬 해변에 오신 걸 환영해요!',
+          '바닷가로 걸어가 풍덩 다이빙하거나 우측 [꾸미기]에서 캐릭터를 바꿀 수 있어요 ✨'
         );
       }, 500);
     }
@@ -1696,10 +1697,11 @@ class OceanMetaverseApp {
 
   _isDevOrAdminUser() {
     const auth = this._cloudAuth();
-    const uid = String((auth && auth.user && auth.user.id) || this.activeAccountKey || '').trim();
+    const uid = String((auth && auth.user && (auth.user.uid || auth.user.id)) || this.activeAccountKey || '').trim();
     const ownerId = typeof this._getSanctuaryOwnerId === 'function' ? String(this._getSanctuaryOwnerId() || '').trim() : '';
     if (
       uid === 'kakao:5171804245' ||
+      uid === 'cloud:kakao:5171804245' ||
       uid === 'uid_kakao:5171804245' ||
       ownerId === 'kakao:5171804245' ||
       ownerId === 'uid_kakao:5171804245'
@@ -4809,12 +4811,25 @@ class OceanMetaverseApp {
     if (loaded) {
       this._applyAccountProfileToLiveSession(loaded);
     } else {
+      const canonicalAuthNick = (auth.user && typeof auth.user.nickname === 'string' && auth.user.nickname.trim())
+        ? auth.user.nickname.trim()
+        : '';
+      if (canonicalAuthNick && this.player && this.player.config) {
+        this.player.config.name = canonicalAuthNick;
+        this._setCharacterLabelName(this.playerLabel, canonicalAuthNick);
+        const nickInput = document.getElementById('nickname-input');
+        if (nickInput) nickInput.value = canonicalAuthNick;
+      }
+      this._applyDevOrAdminResourceGrant();
+      this._syncTreasureHudUI();
       this._refreshAccountUI();
       this._updateSanctuaryHUD();
       this._syncSanctuarySaveHint();
     }
     this._applyCloudBootGrant();
     this._syncMyOnlineProfile();
+    const myNick = (this.player && this.player.config && this.player.config.name) || '윤슬다이버';
+    this.showToast('🌊', '다시 오신 걸 환영해요!', `${myNick}님, 저장된 캐릭터로 바로 해변에 입장했어요`);
     return true;
   }
 
