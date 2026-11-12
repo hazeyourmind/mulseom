@@ -24,10 +24,21 @@ binding = "DB"
 database_name = "mulseom-users-dev"
 database_id = "9f3fa1fb-ff09-4136-bc4b-464b45c18453"
 
+# 개발계 관리자 분석 전용: 운영계 DB 읽기 전용 조회 바인딩 (SELECT 전용 가드 적용)
+[[d1_databases]]
+binding = "PROD_DB_READONLY"
+database_name = "mulseom-users"
+database_id = "f14a1a3d-c5c2-40a7-aea4-6fdb8a6d16ad"
+
+# 개발계 관리자 전용: 운영계 실시간 서버(mulseom-realtime) 내부 서비스 바인딩
+[[services]]
+binding = "PROD_WORKER"
+service = "mulseom-realtime"
+
 [vars]
 ENV_NAME = "development"
 # 접속을 허용할 게임 주소 (다른 사이트가 이 서버를 무단 사용하지 못하게 막음)
-ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,https://dev.mulseom.pages.dev"
+ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,https://dev.mulseom.pages.dev,https://edit.mulseom.pages.dev,https://mulseom.pages.dev,https://playinit.net,https://www.playinit.net"
 # 이 접미사로 끝나는 https 주소도 허용 (Cloudflare Pages 미리보기 주소들)
 ALLOWED_ORIGIN_SUFFIXES = ".mulseom.pages.dev"
 # 바다(방) 하나당 최대 인원 (넘으면 다음 바다로 자동 배정)
@@ -48,8 +59,8 @@ database_id = "f14a1a3d-c5c2-40a7-aea4-6fdb8a6d16ad"
 
 [env.production.vars]
 ENV_NAME = "production"
-ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,https://mulseom.pages.dev,https://dev.mulseom.pages.dev"
-ALLOWED_ORIGIN_SUFFIXES = ".mulseom.pages.dev"
+ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,https://mulseom.pages.dev,https://dev.mulseom.pages.dev,https://playinit.net,https://www.playinit.net"
+ALLOWED_ORIGIN_SUFFIXES = ".mulseom.pages.dev,.playinit.net"
 MAX_PLAYERS = "50"
 METAMOA_SPACE_ID = "mulseom-pages-dev-mw4r8daq"
 

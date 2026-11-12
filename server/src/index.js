@@ -454,6 +454,7 @@ function corsHeaders(origin, env) {
   const allow = isOriginAllowed(origin, env) ? origin : 'null';
   return {
     'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Anonymous-Id',
     Vary: 'Origin'

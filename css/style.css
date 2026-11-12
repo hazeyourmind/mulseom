@@ -10334,7 +10334,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   margin-top: 4px;
   font-size: 12.5px;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.85);
+  color: #6b5340;
 }
 
 .inquiry-category-chips {
@@ -10351,18 +10351,24 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   border-radius: 999px;
   font-size: 12.2px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #5c4433;
+  background: #f3ead8;
+  border: 1px solid rgba(92, 68, 51, 0.24);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 
-.inquiry-cat-chip.active {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.38), rgba(45, 212, 191, 0.36));
-  border-color: rgba(165, 243, 252, 0.85);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.24);
+.inquiry-cat-chip:hover {
+  background: #ede0c8;
+  border-color: rgba(92, 68, 51, 0.36);
+}
+
+.inquiry-cat-chip.active,
+.inquiry-cat-chip.is-active {
+  background: linear-gradient(135deg, #bbf7d0, #99f6e4);
+  border-color: #0d9488;
+  color: #134e4a;
+  box-shadow: 0 3px 10px rgba(13, 148, 136, 0.20);
 }
 
 .inquiry-cat-chip:active {

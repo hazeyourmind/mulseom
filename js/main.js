@@ -11974,10 +11974,16 @@ class OceanMetaverseApp {
     }
 
     const auth = this._cloudAuth();
-    const apiBase = (auth && auth.apiBase) ||
+    const apiBase = (
+      (auth && auth.apiBase) ||
+      (window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase) ||
       (window.Game && window.Game.CONFIG && window.Game.CONFIG.authApiBase) ||
-      'https://mulseom-realtime-dev.hazeyourmind.workers.dev';
-    const userId = (auth && auth.user && auth.user.id) ? String(auth.user.id) : '';
+      'https://mulseom-realtime-dev.hazeyourmind.workers.dev'
+    ).replace(/\/+$/, '');
+    const userId = (auth && auth.user && (auth.user.uid || auth.user.id)) ? String(auth.user.uid || auth.user.id) : '';
+    const sessionToken = (auth && typeof auth.getSessionToken === 'function')
+      ? String(auth.getSessionToken() || '')
+      : (auth && auth.token ? String(auth.token) : '');
     const anonymousId = (this.online && typeof this.online.getOrCreateAnonymousId === 'function')
       ? this.online.getOrCreateAnonymousId()
       : '';
@@ -11992,14 +11998,21 @@ class OceanMetaverseApp {
       submitBtn.textContent = '전송 중...';
     }
 
+    const reqHeaders = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    };
+    if (sessionToken) {
+      reqHeaders.Authorization = `Bearer ${sessionToken}`;
+    }
+    if (anonymousId) {
+      reqHeaders['X-Anonymous-Id'] = String(anonymousId);
+    }
+
     try {
       const res = await fetch(`${apiBase}/api/inquiry`, {
         method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
+        headers: reqHeaders,
         body: JSON.stringify({
           category,
           authorName,
@@ -12012,7 +12025,12 @@ class OceanMetaverseApp {
       const data = await res.json().catch(() => ({ ok: false }));
       if (!res.ok || !data || !data.ok) {
         if (this.sound) this.sound.playPop();
-        this.showToast('💌', (data && data.msg) || '문의 전송 중 오류가 발생했어요.', '잠시 후 다시 시도해 주세요.');
+        const errTitle = (data && data.msg) || (
+          res.status === 403
+            ? '접속 도메인 권한 확인 중 오류가 발생했어요.'
+            : `문의 전송 중 오류가 발생했어요 (${res.status})`
+        );
+        this.showToast('💌', errTitle, '잠시 후 다시 시도해 주세요.');
         return;
       }
 
