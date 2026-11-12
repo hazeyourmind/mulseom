@@ -5641,6 +5641,176 @@ class IslandOceanWorld {
     auroraHalo.visible = false;
     group.add(auroraHalo);
 
+    // 5. 대형 모닥불 라운지 옆 아담한 3D '스파클라 통' (좌석 사이 2.28m 지점 · PointLight 없이 MeshBasicMaterial 자체 발광 포인트 적용)
+    const bucketAngle = (5.5 / seatCount) * Math.PI * 2 + 0.18;
+    const bucketRadius = 2.28;
+    const sbLx = Math.cos(bucketAngle) * bucketRadius;
+    const sbLz = Math.sin(bucketAngle) * bucketRadius;
+    const sbWx = cx + sbLx;
+    const sbWz = cz + sbLz;
+    const sbGroundH = this.getGroundHeight(sbWx, sbWz);
+    const sbLocalY = sbGroundH - baseY;
+
+    const sparklerBucketGroup = new THREE.Group();
+    sparklerBucketGroup.position.set(sbLx, sbLocalY, sbLz);
+    sparklerBucketGroup.rotation.y = Math.atan2(-sbLx, -sbLz) + 0.35;
+
+    const sbShadow = this._createContactShadowDisc(0.42, 0.42, 0.36);
+    sbShadow.position.y = 0.012;
+    sparklerBucketGroup.add(sbShadow);
+
+    // 바닥 은은한 별빛 글로우 링 (MeshBasicMaterial · AdditiveBlending)
+    const sbGlowRingGeo = new THREE.PlaneGeometry(0.76, 0.76);
+    sbGlowRingGeo.rotateX(-Math.PI / 2);
+    const sbGlowRingMat = new THREE.MeshBasicMaterial({
+      map: selRingTex,
+      color: 0xffe066,
+      transparent: true,
+      opacity: 0.58,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sbGlowRing = new THREE.Mesh(sbGlowRingGeo, sbGlowRingMat);
+    sbGlowRing.position.y = 0.018;
+    sparklerBucketGroup.add(sbGlowRing);
+
+    // 파스텔·우드 톤의 귀여운 해변 나무 양동이 본체
+    const bucketWoodMat = this._makeSoftMat('#e6b88a', { roughness: 0.62 });
+    const bucketRimMat = this._makeSoftMat('#fff1d6', { roughness: 0.48 });
+    const bucketBandMat = this._makeSoftMat('#72efdd', {
+      emissive: new THREE.Color('#2ec4b6'),
+      emissiveIntensity: 0.14,
+      roughness: 0.42
+    });
+    const bucketSandMat = this._makeSoftMat('#f7e3c4', { roughness: 0.78 });
+
+    const bucketBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.17, 0.34, 16),
+      bucketWoodMat
+    );
+    bucketBody.position.y = 0.17;
+    bucketBody.castShadow = true;
+    bucketBody.receiveShadow = true;
+    sparklerBucketGroup.add(bucketBody);
+
+    const bucketTopRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.22, 0.018, 8, 20),
+      bucketRimMat
+    );
+    bucketTopRim.rotation.x = Math.PI / 2;
+    bucketTopRim.position.y = 0.335;
+    sparklerBucketGroup.add(bucketTopRim);
+
+    for (const bandY of [0.11, 0.25]) {
+      const bandR = 0.17 + (bandY / 0.34) * 0.05;
+      const bandMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(bandR, 0.013, 8, 20),
+        bucketBandMat
+      );
+      bandMesh.rotation.x = Math.PI / 2;
+      bandMesh.position.y = bandY;
+      sparklerBucketGroup.add(bandMesh);
+    }
+
+    const bucketFill = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.20, 0.19, 0.04, 14),
+      bucketSandMat
+    );
+    bucketFill.position.y = 0.31;
+    sparklerBucketGroup.add(bucketFill);
+
+    // 양동이 정면의 귀여운 별 장식 배지 (자체 발광 MeshBasicMaterial)
+    const starBadgeMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+    const starBadge = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), starBadgeMat);
+    starBadge.scale.set(1.0, 1.0, 0.38);
+    starBadge.position.set(0, 0.18, 0.202);
+    sparklerBucketGroup.add(starBadge);
+
+    // 양동이 안에 꽂혀 있는 7개의 스파클라 막대와 별 장식·발광 포인트
+    const stickWireMat = this._makeSoftMat('#d8e2ec', { roughness: 0.35 });
+    const handleColors = [0xff8fab, 0xffe066, 0x72efdd, 0xc8b6ff];
+    const tipColors = [0xffe066, 0xff8fab, 0x72efdd, 0xffffff];
+    const sparklerTipOrbs = [];
+    const stickConfigs = [
+      { x: 0.00, z: 0.00, rx: 0.04, rz: -0.03, h: 0.44 },
+      { x: -0.07, z: 0.05, rx: 0.18, rz: 0.22, h: 0.42 },
+      { x: 0.08, z: 0.04, rx: 0.15, rz: -0.24, h: 0.43 },
+      { x: -0.08, z: -0.06, rx: -0.20, rz: 0.20, h: 0.40 },
+      { x: 0.07, z: -0.06, rx: -0.18, rz: -0.22, h: 0.41 },
+      { x: -0.02, z: 0.09, rx: 0.25, rz: 0.06, h: 0.39 },
+      { x: 0.02, z: -0.09, rx: -0.24, rz: -0.05, h: 0.42 }
+    ];
+
+    const stickGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.38, 6);
+    const gripGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6);
+    const tipCoreGeo = new THREE.SphereGeometry(0.026, 8, 8);
+    const tipHaloGeo = new THREE.OctahedronGeometry(0.044, 0);
+
+    for (let i = 0; i < stickConfigs.length; i++) {
+      const sc = stickConfigs[i];
+      const wandGrp = new THREE.Group();
+      wandGrp.position.set(sc.x, 0.30, sc.z);
+      wandGrp.rotation.set(sc.rx, i * 0.9, sc.rz);
+
+      const gripMat = new THREE.MeshBasicMaterial({ color: handleColors[i % handleColors.length] });
+      const grip = new THREE.Mesh(gripGeo, gripMat);
+      grip.position.y = 0.07;
+      wandGrp.add(grip);
+
+      const wire = new THREE.Mesh(stickGeo, stickWireMat);
+      wire.position.y = 0.22;
+      wandGrp.add(wire);
+
+      const tipCol = tipColors[i % tipColors.length];
+      const tipCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96
+      });
+      const tipCore = new THREE.Mesh(tipCoreGeo, tipCoreMat);
+      tipCore.position.y = 0.41;
+      wandGrp.add(tipCore);
+
+      const tipHaloMat = new THREE.MeshBasicMaterial({
+        color: tipCol,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const tipHalo = new THREE.Mesh(tipHaloGeo, tipHaloMat);
+      tipHalo.position.y = 0.41;
+      wandGrp.add(tipHalo);
+
+      sparklerTipOrbs.push({ core: tipCore, halo: tipHalo, mat: tipHaloMat, phase: i * 1.15 });
+      sparklerBucketGroup.add(wandGrp);
+    }
+
+    const sbHitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.48, 0.48, 0.92, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    sbHitMesh.position.y = 0.42;
+    sbHitMesh.userData.isSparklerBucket = true;
+    sparklerBucketGroup.add(sbHitMesh);
+
+    group.add(sparklerBucketGroup);
+    this.sparklerBucket = {
+      group: sparklerBucketGroup,
+      hitMesh: sbHitMesh,
+      glowRing: sbGlowRing,
+      glowRingMat: sbGlowRingMat,
+      tipOrbs: sparklerTipOrbs,
+      baseLocalX: sbLx,
+      baseLocalZ: sbLz,
+      localX: sbLx,
+      localY: sbLocalY,
+      localZ: sbLz,
+      worldX: sbWx,
+      worldY: sbGroundH,
+      worldZ: sbWz
+    };
+
     this.scene.add(group);
     this.hotSpring = {
       isBeachCampfire: true,
@@ -5669,7 +5839,8 @@ class IslandOceanWorld {
       auroraHaloMat,
       rainbowActive: false,
       coreGem,
-      warmLight
+      warmLight,
+      sparklerBucket: this.sparklerBucket
     };
     hitDisk.userData.hotSpring = this.hotSpring;
   }
@@ -5723,6 +5894,25 @@ class IslandOceanWorld {
       }
     }
 
+    if (this.sparklerBucket) {
+      const sb = this.sparklerBucket;
+      const lx = Number.isFinite(sb.baseLocalX) ? sb.baseLocalX : sb.localX;
+      const lz = Number.isFinite(sb.baseLocalZ) ? sb.baseLocalZ : sb.localZ;
+      const wx = nx + lx * cosR + lz * sinR;
+      const wz = nz - lx * sinR + lz * cosR;
+      const groundH = this._getPublicGroundHeight(wx, wz);
+      const localGroundY = groundH - baseY;
+      sb.localX = lx;
+      sb.localZ = lz;
+      sb.localY = localGroundY;
+      sb.worldX = wx;
+      sb.worldY = groundH;
+      sb.worldZ = wz;
+      if (sb.group) {
+        sb.group.position.set(lx, localGroundY, lz);
+      }
+    }
+
     const dx = nx - prevX;
     const dy = baseY - prevY;
     const dz = nz - prevZ;
@@ -5735,6 +5925,29 @@ class IslandOceanWorld {
       }
       hPos.needsUpdate = true;
     }
+  }
+
+  getSparklerBucketWorldPos() {
+    if (!this.sparklerBucket) return null;
+    const sb = this.sparklerBucket;
+    return {
+      x: Number.isFinite(sb.worldX) ? sb.worldX : 0,
+      y: Number.isFinite(sb.worldY) ? sb.worldY : 0.3,
+      z: Number.isFinite(sb.worldZ) ? sb.worldZ : 0
+    };
+  }
+
+  pickSparklerBucket(raycaster, maxDist = 48) {
+    if (!this.sparklerBucket || !this.sparklerBucket.hitMesh || this.activeSpace !== 'public' || !raycaster || !raycaster.ray) {
+      return false;
+    }
+    if (typeof raycaster.intersectObject === 'function') {
+      const hits = raycaster.intersectObject(this.sparklerBucket.hitMesh, false);
+      if (hits && hits.length > 0 && hits[0].distance <= maxDist) {
+        return true;
+      }
+    }
+    return false;
   }
 
   pickHotSpringSeat(raycaster, maxDist = 48) {
@@ -9133,6 +9346,18 @@ class IslandOceanWorld {
         if (hs.coreGem) {
           hs.coreGem.rotation.y += dt * 1.4;
           hs.coreGem.position.y = 0.96 + Math.sin(this.time * 3.6) * 0.045;
+        }
+        if (this.sparklerBucket && Array.isArray(this.sparklerBucket.tipOrbs)) {
+          for (let i = 0; i < this.sparklerBucket.tipOrbs.length; i++) {
+            const orb = this.sparklerBucket.tipOrbs[i];
+            const tw = 0.78 + Math.sin(this.time * 7.5 + orb.phase) * 0.28;
+            orb.halo.scale.setScalar(tw);
+            orb.halo.rotation.y = this.time * 2.4 + orb.phase;
+            orb.mat.opacity = 0.62 + Math.sin(this.time * 9.0 + orb.phase) * 0.26;
+          }
+          if (this.sparklerBucket.glowRingMat) {
+            this.sparklerBucket.glowRingMat.opacity = 0.44 + Math.sin(this.time * 3.2) * 0.16;
+          }
         }
       }
 

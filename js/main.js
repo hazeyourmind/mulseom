@@ -3622,7 +3622,115 @@ class OceanMetaverseApp {
     }
   }
 
+  _updateSparklerContextBtn() {
+    const spkBtn = this._sparklerBtnEl || (this._sparklerBtnEl = document.getElementById('sparkler-pickup-btn'));
+    if (!spkBtn) return;
+    if (
+      this.activeSpace !== 'public' ||
+      this.waterState !== 'land' ||
+      this.isLyingOnTowel ||
+      this.observingCreature ||
+      (this._sanctDragState && this._sanctDragState.isDragging) ||
+      !this.world ||
+      typeof this.world.getSparklerBucketWorldPos !== 'function' ||
+      !this.playerPos
+    ) {
+      if (!spkBtn.classList.contains('hidden')) spkBtn.classList.add('hidden');
+      return;
+    }
+    const sbPos = this.world.getSparklerBucketWorldPos();
+    if (!sbPos) {
+      if (!spkBtn.classList.contains('hidden')) spkBtn.classList.add('hidden');
+      return;
+    }
+    const dist = Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z);
+    const maxDist = (this.isPlayerResting && !this.restingAtSanctuary) ? 2.55 : 2.35;
+    if (dist <= maxDist) {
+      const label = (this.player && this.player.sparklerTimer > 0)
+        ? '✨ 스파클라 새로 집기'
+        : '✨ 스파클라 집기';
+      if (spkBtn.textContent !== label) spkBtn.textContent = label;
+      if (spkBtn.classList.contains('hidden')) spkBtn.classList.remove('hidden');
+    } else if (!spkBtn.classList.contains('hidden')) {
+      spkBtn.classList.add('hidden');
+    }
+  }
+
+  pickupSparkler() {
+    if (this.activeSpace !== 'public' || this.waterState !== 'land' || !this.player) return;
+    if (this.isLyingOnTowel) {
+      this.toggleBeachTowelRest(true, true);
+    }
+    this.player.triggerSparkler(15.0);
+    this._wasPlayerSparklerActive = true;
+    if (this.sound) {
+      this.sound.ensureReady();
+      if (typeof this.sound.startSparklerSound === 'function') {
+        this.sound.startSparklerSound(15.0);
+      }
+    }
+    if (this.creaturesMgr && typeof this.creaturesMgr.emitSparklerSparks === 'function') {
+      const tipPos = this.player.getSparklerTipWorldPos(this._sparklerTipVec || (this._sparklerTipVec = new window.THREE.Vector3()));
+      this.creaturesMgr.emitSparklerSparks(tipPos, 0, 12);
+    }
+    this._updateSparklerContextBtn();
+    if (this.online && typeof this.online.sendAction === 'function') {
+      this.online.sendAction('pet', 'sparkler', this._getMyNetSpaceId());
+    }
+    this.showToast(
+      '✨',
+      '스파클라에 반짝이는 불을 붙였어요!',
+      '15초 동안 해변을 산책하거나 모닥불에 앉아 불꽃을 흔들어 보세요.'
+    );
+  }
+
+  _updateSparklerSystem(dt) {
+    if (this.player && this.player.sparklerTimer > 0) {
+      if (this.waterState !== 'land' || this.activeSpace !== 'public' || this.isLyingOnTowel) {
+        this.player.stopSparkler();
+        if (this.sound && typeof this.sound.stopSparklerSound === 'function') {
+          this.sound.stopSparklerSound();
+        }
+        if (this._wasPlayerSparklerActive && this.online && typeof this.online.sendAction === 'function') {
+          this.online.sendAction('pet', 'sparkler_off', this._getMyNetSpaceId());
+        }
+        this._wasPlayerSparklerActive = false;
+        this._updateSparklerContextBtn();
+      } else {
+        this._wasPlayerSparklerActive = true;
+        if (this.creaturesMgr && typeof this.creaturesMgr.emitSparklerSparks === 'function') {
+          const tipPos = this.player.getSparklerTipWorldPos(this._sparklerTipVec || (this._sparklerTipVec = new window.THREE.Vector3()));
+          this.creaturesMgr.emitSparklerSparks(tipPos, dt, 0);
+        }
+      }
+    } else if (this._wasPlayerSparklerActive) {
+      this._wasPlayerSparklerActive = false;
+      if (this.sound && typeof this.sound.stopSparklerSound === 'function') {
+        this.sound.stopSparklerSound();
+      }
+      this._updateSparklerContextBtn();
+    }
+
+    if (this.remotePeers && this.remotePeers.size > 0 && this.creaturesMgr && typeof this.creaturesMgr.emitSparklerSparks === 'function') {
+      const mySpace = this._getMyNetSpaceId();
+      for (const peer of this.remotePeers.values()) {
+        if (
+          peer &&
+          peer.char &&
+          peer.char.sparklerTimer > 0 &&
+          peer.char.group &&
+          peer.char.group.visible &&
+          peer.spaceId === mySpace
+        ) {
+          const pTip = peer.char.getSparklerTipWorldPos(this._sparklerTipVec || (this._sparklerTipVec = new window.THREE.Vector3()));
+          this.creaturesMgr.emitSparklerSparks(pTip, dt, 0);
+        }
+      }
+    }
+  }
+
   _updateHotSpringContextBtn() {
+    this._updateSparklerContextBtn();
     const btn = this._hsContextBtnEl || (this._hsContextBtnEl = document.getElementById('hotspring-action-btn'));
     const sanctDockRestBtn = this._sanctDockRestBtnEl || (this._sanctDockRestBtnEl = document.getElementById('sanctuary-rest-btn'));
     if (!btn || !this.world || !this.playerPos) return;
@@ -9897,6 +10005,30 @@ class OceanMetaverseApp {
         }
       }
 
+      // 4-A2) 해변 모닥불 옆 3D 스파클라 통 터치 시: 가까우면 즉시 집고, 멀면 걸어가서 집기!
+      if (this.activeSpace === 'public' && typeof this.world.pickSparklerBucket === 'function') {
+        const pickedBucket = this.world.pickSparklerBucket(this.raycaster, 58);
+        if (pickedBucket && typeof this.world.getSparklerBucketWorldPos === 'function') {
+          const sbPos = this.world.getSparklerBucketWorldPos();
+          if (sbPos && this.waterState === 'land') {
+            const dist = Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z);
+            if (dist <= 2.65 || (this.isPlayerResting && !this.restingAtSanctuary && dist <= 3.3)) {
+              this.pickupSparkler();
+            } else {
+              if (this.isLyingOnTowel) {
+                this.toggleBeachTowelRest(true, true);
+              } else if (this.isPlayerResting) {
+                this._standUpFromHotSpring(false);
+              }
+              this._pendingSparklerBucket = true;
+              this.targetWalkPoint = new THREE.Vector3(sbPos.x, sbPos.y, sbPos.z);
+              this.sound.playPop();
+            }
+            return;
+          }
+        }
+      }
+
       // 4-B) 해변 모닥불 중앙 화덕 터치 시 가장 가까운 빈 통나무·조개방석에 착석!
       if (this.world.hotSpring && this.world.hotSpring.hitMesh && !this.isPlayerResting) {
         const hsHits = this.raycaster.intersectObject(this.world.hotSpring.hitMesh, false);
@@ -10059,6 +10191,27 @@ class OceanMetaverseApp {
         }
       });
       hsContextBtn.addEventListener('click', triggerHotSpringContextBtn);
+    }
+
+    const sparklerPickupBtn = document.getElementById('sparkler-pickup-btn');
+    if (sparklerPickupBtn) {
+      const triggerSparklerPickup = e => {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        const nowMs = performance.now();
+        if (this._lastSparklerPickMs && nowMs - this._lastSparklerPickMs < 320) return;
+        this._lastSparklerPickMs = nowMs;
+        this.pickupSparkler();
+      };
+      sparklerPickupBtn.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        if (e.button === undefined || e.button === 0) {
+          triggerSparklerPickup(e);
+        }
+      });
+      sparklerPickupBtn.addEventListener('click', triggerSparklerPickup);
     }
 
     // 섬 해변 전용 행동 도구 바(조개편지 남기기 & 타올 깔고 누워 쉬기)
@@ -15072,6 +15225,7 @@ class OceanMetaverseApp {
       this._pendingSanctuaryRestProp = null;
       this._pendingPublicSunbed = null;
       this._pendingCampfireSeat = null;
+      this._pendingSparklerBucket = false;
       this.approachingTreasure = null;
       this.approachingSanctuaryFishId = null;
       this.approachingClamCradle = false;
@@ -15383,6 +15537,15 @@ class OceanMetaverseApp {
             const cs = this._pendingCampfireSeat;
             this._pendingCampfireSeat = null;
             this.sitAtHotSpringShelter(cs);
+            return;
+          }
+          if (
+            this._pendingSparklerBucket &&
+            this.activeSpace === 'public' &&
+            this.waterState === 'land'
+          ) {
+            this._pendingSparklerBucket = false;
+            this.pickupSparkler();
             return;
           }
           if (
@@ -16743,6 +16906,7 @@ class OceanMetaverseApp {
     const viewUnderwater = this._isViewUnderwater();
     this._updateNPCs(dt, elapsed);
     this._updateRemotePeers(dt);
+    this._updateSparklerSystem(dt);
     this.world.update(dt, viewUnderwater, this.playerPos, this.camera, this.isUnderwater);
     if (this.sound && typeof this.sound.setSunshowerAudio === 'function' && this.world && this.world.sunshowerState) {
       const sunInt = (this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary')
@@ -17495,6 +17659,20 @@ class OceanMetaverseApp {
     const peer = this.remotePeers.get(msg.id);
     if (!peer || !peer.char || !peer.char.group) return;
     const kind = msg.a === 'gift' ? 'gift' : 'pet';
+
+    // 다른 다이버가 해변 스파클라를 집거나 껐을 때: 소리는 절대 재생하지 않고 3D 스파클라 불꽃 모션·파티클만 동기화!
+    if (msg.f === 'sparkler') {
+      if (typeof peer.char.triggerSparkler === 'function') {
+        peer.char.triggerSparkler(15.0);
+      }
+      return;
+    }
+    if (msg.f === 'sparkler_off') {
+      if (typeof peer.char.stopSparkler === 'function') {
+        peer.char.stopSparkler();
+      }
+      return;
+    }
 
     if (typeof msg.f === 'string' && msg.f.startsWith('custom_')) {
       const targetOwnerId = msg.f.slice(7);

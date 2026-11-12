@@ -1597,6 +1597,56 @@ body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
   transform: translateX(-50%) scale(0.95);
 }
 
+/* 메인 해변 모닥불 옆 스파클라 통 가까이 다가갔을 때 뜨는 전용 컨텍스트 버튼 */
+.sparkler-context-btn {
+  position: fixed;
+  bottom: calc(122px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 31;
+  pointer-events: auto;
+  touch-action: manipulation;
+  background: linear-gradient(135deg, rgba(44, 28, 16, 0.76), rgba(24, 18, 32, 0.74));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff6d6;
+  border: 1px solid rgba(255, 224, 102, 0.68);
+  border-radius: 999px;
+  padding: 7.5px 17px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: var(--text-shadow-crisp);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), 0 0 14px rgba(255, 224, 102, 0.22);
+  transition: transform 0.15s ease, opacity 0.2s ease, background 0.18s ease, bottom 0.2s ease;
+}
+
+.sparkler-context-btn:active {
+  transform: translateX(-50%) scale(0.95);
+}
+
+body:has(#hotspring-action-btn:not(.hidden)) #sparkler-pickup-btn {
+  bottom: calc(164px + var(--safe-bottom));
+}
+
+body.diver-card-open #sparkler-pickup-btn,
+body:has(#diver-card-popover:not(.hidden)) #sparkler-pickup-btn {
+  bottom: calc(236px + var(--safe-bottom));
+}
+
+body.social-open #sparkler-pickup-btn,
+body:has(#social-dock:not(.hidden)) #sparkler-pickup-btn {
+  bottom: calc(210px + var(--safe-bottom));
+}
+
+body.in-sanctuary-space #sparkler-pickup-btn,
+body.wardrobe-open #sparkler-pickup-btn,
+body.chill-mode #sparkler-pickup-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* 해저 온천 광장 24석 중 다른 좌석 클릭 시 뜨는 자리 옮기기 바 */
 .hotspring-seat-move-bar {
   position: fixed;

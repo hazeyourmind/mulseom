@@ -145,6 +145,9 @@ class SeaCreaturesManager {
     this.bubbleRings = [];
     this.giantWhaleBubbles = [];
     this.emoteEffects = [];
+    this.sparklerParticles = [];
+    this._sparklerMeshPool = [];
+    this._sparklerEmitAccum = 0;
     this.buddyCreature = null;
 
     this._matCache = new Map();
@@ -9828,6 +9831,81 @@ class SeaCreaturesManager {
     return fxRecord;
   }
 
+  // 해변 스파클라(불꽃놀이 막대) 끝단에서 황금·산호핑크·민트·화이트 불티가 톡톡 튀며 중력으로 흩날리는 월드 파티클
+  // (셰이더 재컴파일 방지를 위해 PointLight는 절대 사용하지 않고 공유 지오메트리 + AdditiveBlending MeshBasicMaterial 풀링 사용)
+  emitSparklerSparks(worldPos, dt = 0.016, burstCount = 0) {
+    if (!worldPos || !this.scene) return;
+    const THREE = window.THREE;
+    if (!this._sparklerShared) {
+      const colors = [0xffe066, 0xff8fab, 0x72efdd, 0xffffff];
+      this._sparklerShared = {
+        geo: new THREE.OctahedronGeometry(0.032, 0),
+        mats: colors.map((col) => new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: 0.96,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }))
+      };
+    }
+
+    let spawnCount = burstCount > 0 ? burstCount : 0;
+    if (dt > 0) {
+      this._sparklerEmitAccum = (this._sparklerEmitAccum || 0) + dt * 21.0;
+      const whole = Math.floor(this._sparklerEmitAccum);
+      if (whole > 0) {
+        this._sparklerEmitAccum -= whole;
+        spawnCount += Math.min(4, whole);
+      }
+    }
+    if (spawnCount <= 0) return;
+
+    const sh = this._sparklerShared;
+    for (let i = 0; i < spawnCount; i++) {
+      if (this.sparklerParticles.length >= 160) break;
+      const mat = sh.mats[(Math.random() * sh.mats.length) | 0];
+      let mesh = this._sparklerMeshPool.pop();
+      if (!mesh) {
+        mesh = new THREE.Mesh(sh.geo, mat);
+      } else {
+        mesh.material = mat;
+        mesh.visible = true;
+      }
+
+      const theta = Math.random() * Math.PI * 2;
+      const phi = (Math.random() - 0.32) * Math.PI * 0.85;
+      const speed = 0.75 + Math.random() * 1.45;
+      const cosPhi = Math.cos(phi);
+      const vx = Math.cos(theta) * cosPhi * speed;
+      const vy = Math.sin(phi) * speed + 0.55;
+      const vz = Math.sin(theta) * cosPhi * speed;
+
+      mesh.position.set(
+        worldPos.x + (Math.random() - 0.5) * 0.04,
+        worldPos.y + (Math.random() - 0.5) * 0.04,
+        worldPos.z + (Math.random() - 0.5) * 0.04
+      );
+      const baseScale = 0.65 + Math.random() * 0.65;
+      mesh.scale.set(baseScale * 1.6, baseScale * 0.55, baseScale * 0.55);
+      mesh.rotation.set(Math.random() * 3.14, Math.random() * 3.14, Math.random() * 3.14);
+      this.scene.add(mesh);
+
+      this.sparklerParticles.push({
+        mesh,
+        vx,
+        vy,
+        vz,
+        gravity: 2.85 + Math.random() * 0.85,
+        age: 0,
+        maxLife: 0.34 + Math.random() * 0.28,
+        baseScale,
+        spinX: (Math.random() - 0.5) * 14,
+        spinY: (Math.random() - 0.5) * 14
+      });
+    }
+  }
+
   getSanctuaryBuddySpecs() {
     return [];
   }
@@ -11411,6 +11489,35 @@ class SeaCreaturesManager {
           it.mat.opacity = 0.94 * fade;
         }
       }
+    }
+
+    // 해변 스파클라 월드 불티 파티클 업데이트 (걸어 다닐 때 허공에 반짝이는 불꽃 궤적이 남도록 월드 좌표계에서 낙하·소멸)
+    for (let i = this.sparklerParticles.length - 1; i >= 0; i--) {
+      const sp = this.sparklerParticles[i];
+      sp.age += dt;
+      if (sp.age >= sp.maxLife) {
+        if (sp.mesh) {
+          this.scene.remove(sp.mesh);
+          sp.mesh.visible = false;
+          if (this._sparklerMeshPool.length < 180) {
+            this._sparklerMeshPool.push(sp.mesh);
+          }
+        }
+        this.sparklerParticles.splice(i, 1);
+        continue;
+      }
+      const u = sp.age / sp.maxLife;
+      sp.vy -= sp.gravity * dt;
+      sp.vx *= (1 - 1.5 * dt);
+      sp.vz *= (1 - 1.5 * dt);
+      sp.mesh.position.x += sp.vx * dt;
+      sp.mesh.position.y += sp.vy * dt;
+      sp.mesh.position.z += sp.vz * dt;
+      sp.mesh.rotation.x += sp.spinX * dt;
+      sp.mesh.rotation.y += sp.spinY * dt;
+      const twinkle = (1 - u * u) * (0.72 + 0.38 * Math.abs(Math.sin(sp.age * 38.0 + i)));
+      const s = Math.max(0.05, sp.baseScale * twinkle);
+      sp.mesh.scale.set(s * 1.65, s * 0.55, s * 0.55);
     }
   }
 

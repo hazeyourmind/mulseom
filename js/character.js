@@ -744,6 +744,8 @@ class CuteCharacter {
     this.smoothVertPitch = 0;
     this.isOtterFloating = false;
     this.isTowelLying = false;
+    this.sparklerTimer = 0;
+    this.sparklerDuration = 15.0;
 
     this._buildBaseMeshes();
     this._buildOtterClamProp();
@@ -1399,6 +1401,9 @@ class CuteCharacter {
     this.rightArmMesh = rightArmRig.upperMesh;
     this.rightForearmPivot = rightArmRig.forearmPivot;
     this.rightHandPivot = rightArmRig.handPivot;
+
+    // 3-B. 오른손 해변 스파클라(불꽃놀이 막대) 프롭 (PointLight 없이 순수 자체발광 MeshBasicMaterial 사용)
+    this._buildSparklerProp();
 
     // 4. 포동포동 아담한 모찌 양다리와 밑바닥이 꽉 막힌 일체형 아쿠아 슈즈
     const buildArticulatedLeg = (dir) => {
@@ -4136,6 +4141,106 @@ class CuteCharacter {
     this.triggerEmote('wave', duration);
   }
 
+  _buildSparklerProp() {
+    if (!this.rightHandPivot) return;
+    if (!CuteCharacter._sparklerShared) {
+      CuteCharacter._sparklerShared = {
+        handleGeo: new THREE.CylinderGeometry(0.014, 0.016, 0.11, 8),
+        wireGeo: new THREE.CylinderGeometry(0.006, 0.007, 0.24, 6),
+        coatGeo: new THREE.CylinderGeometry(0.011, 0.011, 0.16, 8),
+        coreGeo: new THREE.SphereGeometry(0.034, 8, 8),
+        haloGeo: new THREE.OctahedronGeometry(0.068, 0),
+        handleMat: new THREE.MeshStandardMaterial({ color: 0xffb3c6, roughness: 0.45, metalness: 0.05 }),
+        wireMat: new THREE.MeshStandardMaterial({ color: 0xd8e2ec, roughness: 0.35, metalness: 0.65 }),
+        coatMat: new THREE.MeshBasicMaterial({ color: 0xffe599 }),
+        coreMat: new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.98,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        }),
+        haloMat: new THREE.MeshBasicMaterial({
+          color: 0xffd166,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      };
+    }
+    const sh = CuteCharacter._sparklerShared;
+    const spkGroup = new THREE.Group();
+    // 오른손이 앞으로 들렸을 때(-1.8rad) 막대가 앞쪽 위로 예쁘게 뻗도록 손목 기준 각도 설정
+    spkGroup.position.set(0.01, -0.025, 0.032);
+    spkGroup.rotation.set(1.92, 0.0, -0.10);
+
+    const handleMesh = new THREE.Mesh(sh.handleGeo, sh.handleMat);
+    handleMesh.position.y = 0.04;
+    spkGroup.add(handleMesh);
+
+    const wireMesh = new THREE.Mesh(sh.wireGeo, sh.wireMat);
+    wireMesh.position.y = 0.19;
+    spkGroup.add(wireMesh);
+
+    const coatMesh = new THREE.Mesh(sh.coatGeo, sh.coatMat);
+    coatMesh.position.y = 0.23;
+    spkGroup.add(coatMesh);
+
+    const tipNode = new THREE.Object3D();
+    tipNode.position.set(0, 0.31, 0);
+    spkGroup.add(tipNode);
+
+    const coreMesh = new THREE.Mesh(sh.coreGeo, sh.coreMat);
+    tipNode.add(coreMesh);
+
+    const haloMesh = new THREE.Mesh(sh.haloGeo, sh.haloMat);
+    tipNode.add(haloMesh);
+
+    spkGroup.visible = false;
+    this.rightHandPivot.add(spkGroup);
+    this.sparklerGroup = spkGroup;
+    this.sparklerTipNode = tipNode;
+    this.sparklerCoreMesh = coreMesh;
+    this.sparklerHaloMesh = haloMesh;
+  }
+
+  triggerSparkler(duration = 15.0) {
+    this.sparklerDuration = Math.max(1.0, duration);
+    this.sparklerTimer = this.sparklerDuration;
+    if (this.sparklerGroup) {
+      this.sparklerGroup.visible = true;
+    }
+    if (this.expression !== 'joy') {
+      this.expression = 'joy';
+      this._syncExpressionTexture();
+    }
+  }
+
+  stopSparkler() {
+    const wasActive = this.sparklerTimer > 0;
+    this.sparklerTimer = 0;
+    if (this.sparklerGroup) {
+      this.sparklerGroup.visible = false;
+    }
+    if (wasActive && this.expression === 'joy' && !this.fishObserveMode && !(this.emoteTimer > 0)) {
+      this.expression = 'normal';
+      this._syncExpressionTexture();
+    }
+  }
+
+  getSparklerTipWorldPos(outVec) {
+    const target = outVec || new THREE.Vector3();
+    if (this.sparklerTipNode && this.sparklerGroup && this.sparklerGroup.visible) {
+      this.sparklerTipNode.updateWorldMatrix(true, false);
+      this.sparklerTipNode.getWorldPosition(target);
+      return target;
+    }
+    this.group.getWorldPosition(target);
+    target.y += 1.05;
+    return target;
+  }
+
   // 나만의 물고기 투샷 교감 대기 모드 설정 (물고기와 눈을 맞추며 다정한 미소 & 인사 자세 유지)
   setFishObserveMode(active, targetPitch = 0.08) {
     const next = Boolean(active);
@@ -4327,6 +4432,31 @@ class CuteCharacter {
     if (this.waveTimer > 0) {
       this.waveTimer = Math.max(0, this.waveTimer - dt);
     }
+    if (this.sparklerTimer > 0) {
+      if (isUnderwater || isSurface || isTowelLying || isOtterFloating) {
+        this.stopSparkler();
+      } else {
+        this.sparklerTimer = Math.max(0, this.sparklerTimer - dt);
+        if (this.sparklerTimer <= 0) {
+          this.stopSparkler();
+        } else {
+          if (this.sparklerGroup && !this.sparklerGroup.visible) {
+            this.sparklerGroup.visible = true;
+          }
+          if (this.sparklerHaloMesh) {
+            const sPulse = 0.85 + 0.38 * Math.abs(Math.sin(this.animTime * 26.0));
+            this.sparklerHaloMesh.scale.setScalar(sPulse);
+            this.sparklerHaloMesh.rotation.y += dt * 9.5;
+            this.sparklerHaloMesh.rotation.z += dt * 7.2;
+          }
+          if (this.expression !== 'joy' && !(this.emoteTimer > 0)) {
+            this.expression = 'joy';
+            this._syncExpressionTexture();
+          }
+        }
+      }
+    }
+
     if (this.emoteTimer > 0) {
       this.emoteTimer = Math.max(0, this.emoteTimer - dt);
       if (this.emoteTimer <= 0) {
@@ -5171,6 +5301,27 @@ class CuteCharacter {
         this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, -0.08 - tread * 0.22, 11);
         lKneeX = 0.32 + Math.max(0, -tread) * 0.30;
         rKneeX = 0.32 + Math.max(0, tread) * 0.30;
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // [해변 스파클라(불꽃놀이) 오른팔 오버레이 모션]
+    // 걷기·서있기·모닥불/의자 착석(isResting) 상태와 무관하게 다리/몸통은 유지한 채
+    // 오른팔만 귀엽게 들어 좌우/8자로 살랑살랑 흔드는 오버레이 애니메이션!
+    // ═══════════════════════════════════════════════════════════════════════════
+    if (this.sparklerTimer > 0 && !activeEmote && !activeFishInteract && !isTowelLying && !isOtterFloating && !isUnderwater && !isSurface) {
+      const spkWave1 = Math.sin(idleT * 5.2);
+      const spkWave2 = Math.sin(idleT * 10.4);
+      const baseLiftX = isResting ? -1.48 : -1.56;
+      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseLiftX + spkWave2 * 0.14, 15);
+      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0.10 + spkWave1 * 0.16, 15);
+      this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.42 + spkWave1 * 0.30, 15);
+      rElbowX = -0.34 + spkWave2 * 0.12;
+      rElbowZ = 0.20 + spkWave1 * 0.24;
+      rHandX = -0.12 + spkWave2 * 0.18;
+      rHandZ = spkWave1 * 0.26;
+      if (!isMoving) {
+        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.05 + spkWave1 * 0.06, 10);
       }
     }
 
