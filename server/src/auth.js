@@ -299,6 +299,10 @@ export function buildCanonicalVisitorKey(memberUid = '', anonymousId = '', fallb
   return `a:anon_${Date.now()}`;
 }
 
+// 운영자 판별 및 익명-회원 병합 인메모리 캐시 (반복 D1 쿼리 제거)
+const _operatorUidCache = new Map();
+const _linkedAnonMemberCache = new Set();
+
 export async function isOperatorUserOrSession(env, { memberUid = '', nickname = '', isAdminFlag = false } = {}) {
   if (isAdminFlag) return true;
   const cleanNick = String(nickname || '').trim();
@@ -313,10 +317,19 @@ export async function isOperatorUserOrSession(env, { memberUid = '', nickname = 
     .filter(Boolean);
   if (envAdminIds.includes(uid)) return true;
 
+  const nowMs = Date.now();
+  const cachedOp = _operatorUidCache.get(uid);
+  if (cachedOp && nowMs - cachedOp.ts < 60000) {
+    return cachedOp.isAdmin;
+  }
+
   if (env && env.DB) {
     try {
       const row = await env.DB.prepare(`SELECT is_admin FROM users WHERE id = ?1 LIMIT 1`).bind(uid).first();
-      if (row && Number(row.is_admin) === 1) return true;
+      const isOp = Boolean(row && Number(row.is_admin) === 1);
+      if (_operatorUidCache.size > 1000) _operatorUidCache.clear();
+      _operatorUidCache.set(uid, { isAdmin: isOp, ts: nowMs });
+      if (isOp) return true;
     } catch (e) {}
   }
   return false;
@@ -329,9 +342,14 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
   const cleanUid = String(memberUid || '').trim();
   if (!cleanAnon || !cleanUid) return false;
 
+  const targetDate = String(dateKey || kstDateKey(nowMs));
+  const linkCacheKey = `${targetDate}|${cleanAnon}|${cleanUid}`;
+  if (_linkedAnonMemberCache.has(linkCacheKey)) {
+    return true;
+  }
+
   try {
     await ensureSchema(env);
-    const targetDate = String(dateKey || kstDateKey(nowMs));
     const guestKey = cleanAnon.startsWith('a:') ? cleanAnon : `a:${cleanAnon}`;
     const memberKey = `u:${cleanUid}`;
 
@@ -527,6 +545,10 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
       ).bind(guestKey, cleanUid).run().catch(() => {});
     }
 
+    if (_linkedAnonMemberCache.size > 2000) {
+      _linkedAnonMemberCache.clear();
+    }
+    _linkedAnonMemberCache.add(linkCacheKey);
     return true;
   } catch (e) {
     return false;
@@ -620,7 +642,9 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
       : 0;
 
     // 비회원으로 방문했다가 로그인한 경우 먼저 당일 익명 행과 회원 행을 병합(중복 집계 방지)
-    if (cleanUid && cleanAnon) {
+    // 이미 오늘 동일 (anonymousId, memberUid) 병합을 완료했다면 반복 SQL 조회를 건너뜁니다.
+    const linkCacheKey = `${String(dateKey)}|${cleanAnon}|${cleanUid}`;
+    if (cleanUid && cleanAnon && !_linkedAnonMemberCache.has(linkCacheKey)) {
       const guestKey = cleanAnon.startsWith('a:') ? cleanAnon : `a:${cleanAnon}`;
       const existingGuest = await env.DB.prepare(
         `SELECT visit_token FROM daily_visitors WHERE date_key = ?1 AND visit_token = ?2 LIMIT 1`
@@ -648,7 +672,7 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
         ).bind(String(dateKey)).first();
         return Math.max(1, Number(cntRow && cntRow.cnt) || 1);
       }
-      // 당일 비회원 행이 없더라도 연결 테이블 및 과거 기록 연결 유지
+      // 당일 비회원 행이 없더라도 연결 테이블 및 과거 기록 연결 유지 (1회 실행 후 _linkedAnonMemberCache에 캐싱됨)
       await linkAnonymousToMemberInDb(env, dateKey, cleanAnon, cleanUid, now, {
         room,
         nickname: nick,
@@ -1143,6 +1167,19 @@ export async function deleteUserReportInDb(env, reportId = '', clearAll = false)
   }
 }
 
+// 차단 유저(banned_users) 30초 TTL 인메모리 캐시 (매 접속마다 D1 쿼리하는 병목 제거)
+const _bannedUsersCache = {
+  loadedAt: 0,
+  rows: null,
+  pending: null
+};
+
+export function invalidateBannedUsersCache() {
+  _bannedUsersCache.loadedAt = 0;
+  _bannedUsersCache.rows = null;
+  _bannedUsersCache.pending = null;
+}
+
 export async function banUserInDb(env, opts = {}) {
   if (!hasDb(env)) return null;
   try {
@@ -1190,6 +1227,8 @@ export async function banUserInDb(env, opts = {}) {
       .bind(banId, userId, anonymousId, visitToken, ipKey, nickname, reason, now)
       .run();
 
+    invalidateBannedUsersCache();
+
     if (reportId) {
       await env.DB.prepare(`UPDATE user_reports SET status = 'banned' WHERE id = ?1`)
         .bind(reportId)
@@ -1221,6 +1260,7 @@ export async function unbanUserInDb(env, banId = '') {
     const cleanId = String(banId || '').trim().slice(0, 64);
     if (!cleanId) return false;
     await env.DB.prepare(`DELETE FROM banned_users WHERE ban_id = ?1`).bind(cleanId).run();
+    invalidateBannedUsersCache();
     return true;
   } catch (e) {
     return false;
@@ -1230,41 +1270,54 @@ export async function unbanUserInDb(env, banId = '') {
 export async function isUserBannedInDb(env, { userId = '', anonymousId = '', visitToken = '', ipKey = '' } = {}) {
   if (!hasDb(env)) return null;
   try {
-    await ensureSchema(env);
     const uid = String(userId || '').trim();
     const anon = String(anonymousId || '').trim();
     const tok = String(visitToken || '').trim();
     const ip = String(ipKey || '').trim();
+    const checkIp = ip && ip !== 'unknown' ? ip : '';
+    if (!uid && !anon && !tok && !checkIp) return null;
 
-    const conds = [];
-    const params = [];
-    if (uid) {
-      conds.push(`(user_id != '' AND user_id = ?${params.length + 1})`);
-      params.push(uid);
+    const nowMs = Date.now();
+    if (!Array.isArray(_bannedUsersCache.rows) || nowMs - _bannedUsersCache.loadedAt > 30000) {
+      if (!_bannedUsersCache.pending) {
+        _bannedUsersCache.pending = (async () => {
+          try {
+            await ensureSchema(env);
+            const res = await env.DB.prepare(
+              `SELECT ban_id, user_id, anonymous_id, visit_token, ip_key, nickname, reason, created_at
+               FROM banned_users`
+            ).all();
+            _bannedUsersCache.rows = (res && Array.isArray(res.results)) ? res.results : [];
+            _bannedUsersCache.loadedAt = Date.now();
+          } catch (err) {
+            if (!Array.isArray(_bannedUsersCache.rows)) _bannedUsersCache.rows = [];
+          } finally {
+            _bannedUsersCache.pending = null;
+          }
+        })();
+      }
+      await _bannedUsersCache.pending;
     }
-    if (anon) {
-      conds.push(`(anonymous_id != '' AND anonymous_id = ?${params.length + 1})`);
-      params.push(anon);
-    }
-    if (tok) {
-      conds.push(`(visit_token != '' AND visit_token = ?${params.length + 1})`);
-      params.push(tok);
-    }
-    if (ip && ip !== 'unknown') {
-      conds.push(`(ip_key != '' AND ip_key = ?${params.length + 1})`);
-      params.push(ip);
-    }
-    if (conds.length === 0) return null;
 
-    const row = await env.DB.prepare(
-      `SELECT ban_id, nickname, reason, created_at
-       FROM banned_users
-       WHERE ${conds.join(' OR ')}
-       LIMIT 1`
-    )
-      .bind(...params)
-      .first();
-    return row || null;
+    const rows = _bannedUsersCache.rows || [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r) continue;
+      if (
+        (uid && r.user_id && r.user_id === uid) ||
+        (anon && r.anonymous_id && r.anonymous_id === anon) ||
+        (tok && r.visit_token && r.visit_token === tok) ||
+        (checkIp && r.ip_key && r.ip_key === checkIp)
+      ) {
+        return {
+          ban_id: r.ban_id,
+          nickname: r.nickname,
+          reason: r.reason,
+          created_at: r.created_at
+        };
+      }
+    }
+    return null;
   } catch (e) {
     return null;
   }

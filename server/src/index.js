@@ -468,33 +468,35 @@ export class MulseomRoom extends DurableObject {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  async _loadStatueLikes() {
+  async _loadStatueLikes(forceRefresh = false) {
+    if (!forceRefresh && typeof this._statueLikes === 'number' && Number.isFinite(this._statueLikes)) {
+      return Math.max(0, Math.floor(this._statueLikes));
+    }
     let best = typeof this._statueLikes === 'number' && Number.isFinite(this._statueLikes)
       ? Math.max(0, Math.floor(this._statueLikes))
       : 0;
-    try {
-      const doVal = await this.ctx.storage.get('statue_likes');
-      if (Number.isFinite(Number(doVal))) {
-        best = Math.max(best, Math.max(0, Math.floor(Number(doVal))));
-      }
-    } catch (e) {}
+    const tasks = [
+      this.ctx.storage.get('statue_likes').catch(() => null)
+    ];
     if (this.env && this.env.DB) {
-      try {
-        const row1 = await this.env.DB.prepare(
+      tasks.push(
+        this.env.DB.prepare(
           `SELECT value FROM global_config WHERE key = 'mulseom_statue_likes' LIMIT 1`
-        ).first().catch(() => null);
-        if (row1 && Number.isFinite(Number(row1.value))) {
-          best = Math.max(best, Math.max(0, Math.floor(Number(row1.value))));
-        }
-      } catch (e) {}
-      try {
-        const row2 = await this.env.DB.prepare(
+        ).first().catch(() => null),
+        this.env.DB.prepare(
           `SELECT value FROM app_meta WHERE key = 'mulseom_statue_likes' LIMIT 1`
-        ).first().catch(() => null);
-        if (row2 && Number.isFinite(Number(row2.value))) {
-          best = Math.max(best, Math.max(0, Math.floor(Number(row2.value))));
-        }
-      } catch (e) {}
+        ).first().catch(() => null)
+      );
+    }
+    const [doVal, row1, row2] = await Promise.all(tasks);
+    if (Number.isFinite(Number(doVal))) {
+      best = Math.max(best, Math.max(0, Math.floor(Number(doVal))));
+    }
+    if (row1 && Number.isFinite(Number(row1.value))) {
+      best = Math.max(best, Math.max(0, Math.floor(Number(row1.value))));
+    }
+    if (row2 && Number.isFinite(Number(row2.value))) {
+      best = Math.max(best, Math.max(0, Math.floor(Number(row2.value))));
     }
     this._statueLikes = best;
     return best;
@@ -609,10 +611,9 @@ export class MulseomRoom extends DurableObject {
       return now - createdAt < SHELL_TTL_MS;
     });
     if (this._roomShells.length !== beforeLen) {
-      try {
-        await this.ctx.storage.put('beach_shells', this._roomShells);
-      } catch (e) {
-        // 무시
+      const saveTask = this.ctx.storage.put('beach_shells', this._roomShells).catch(() => {});
+      if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+        this.ctx.waitUntil(saveTask);
       }
     }
     return this._roomShells;
@@ -1394,12 +1395,18 @@ export class MulseomRoom extends DurableObject {
     }
 
     if (msg.t === 'join') {
-      const verifiedUid = await verifyMemberToken(this.env, msg.auth);
       const cleanVisitToken = typeof msg.visitToken === 'string'
         ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
         : session.id;
       const cleanAnonId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
       const requestedName = sanitizeName(msg.name);
+
+      const [verifiedUid, stats, allShells, statueLikes] = await Promise.all([
+        verifyMemberToken(this.env, msg.auth),
+        this._loadTodayStats(),
+        this._loadRoomShells(now),
+        this._loadStatueLikes()
+      ]);
 
       // 영구 차단(블랙리스트) 여부 즉시 확인: 회원 user_id, 비회원 anonymous_id, visit_token, IP 중 하나라도 차단되어 있으면 접속 거부
       const banRecord = await isUserBannedInDb(this.env, {
@@ -1459,7 +1466,7 @@ export class MulseomRoom extends DurableObject {
       session.memberUid = verifiedUid || '';
       session.member = Boolean(verifiedUid);
       session.visitToken = cleanVisitToken;
-      session.anonymousId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
+      session.anonymousId = cleanAnonId;
       session.isAdmin = Boolean(msg.isAdmin);
       if (msg.stayMode === 'v2_fg') {
         session.stayMode = 'v2_fg';
@@ -1473,20 +1480,17 @@ export class MulseomRoom extends DurableObject {
       ws.serializeAttachment(session);
 
       const onlineCount = others.length + 1;
-      const todayCount = await this._recordVisitAndGetTodayCount(
-        session.visitToken,
-        onlineCount,
-        session.room || 'island-1',
-        {
-          nickname: session.name,
-          isMember: Boolean(session.member),
-          memberUid: session.memberUid || '',
-          anonymousId: session.anonymousId || '',
-          isAdmin: Boolean(session.isAdmin)
-        }
+      const canonicalKey = buildCanonicalVisitorKey(
+        session.memberUid || '',
+        session.anonymousId || '',
+        session.visitToken
       );
-      const allShells = await this._loadRoomShells(now);
-      const statueLikes = await this._loadStatueLikes();
+      const tokenList = stats && Array.isArray(stats.tokens) ? stats.tokens : [];
+      const hasCanonical = Boolean(canonicalKey && tokenList.includes(canonicalKey));
+      const hasAnon = Boolean(session.anonymousId && tokenList.includes(`a:${session.anonymousId}`));
+      const estIncrement = (!session.isAdmin && !hasCanonical && !(session.memberUid && hasAnon)) ? 1 : 0;
+      const todayCount = Math.max(1, (Number(stats && stats.count) || 0) + estIncrement, onlineCount);
+
       const viewerKeys = [
         session.visitToken,
         session.memberUid ? `uid_${session.memberUid}` : '',
@@ -1529,6 +1533,33 @@ export class MulseomRoom extends DurableObject {
         );
       } else {
         this._broadcast({ t: 'presence', onlineCount, todayCount }, null, ws);
+      }
+
+      // D1 DB 방문 기록 및 익명->회원 연결 쿼리는 welcome 응답 후 백그라운드에서 비동기 처리
+      const visitMeta = {
+        nickname: session.name,
+        isMember: Boolean(session.member),
+        memberUid: session.memberUid || '',
+        anonymousId: session.anonymousId || '',
+        isAdmin: Boolean(session.isAdmin)
+      };
+      const bgVisitTask = this._recordVisitAndGetTodayCount(
+        session.visitToken,
+        onlineCount,
+        session.room || 'island-1',
+        visitMeta
+      ).then(confirmedTodayCount => {
+        if (typeof confirmedTodayCount === 'number' && confirmedTodayCount !== todayCount) {
+          const curOnline = this._getJoinedSessions().length;
+          this._broadcast({
+            t: 'presence',
+            onlineCount: curOnline,
+            todayCount: Math.max(1, curOnline, confirmedTodayCount)
+          });
+        }
+      }).catch(() => {});
+      if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+        this.ctx.waitUntil(bgVisitTask);
       }
       return;
     }

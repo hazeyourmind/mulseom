@@ -960,11 +960,12 @@ class OceanMetaverseApp {
     this._setupWorldAndEntities();
     this._syncKoreaTimeMood(true);
     this._applyRestoredProgress();
+    this._setupAccountAndPresenceUI();
+    this._setupRealtimeMultiplayer();
     this._setupControlsAndEvents();
     this._setupMobileJoystick();
     this._buildWardrobeUI();
     this._setupSoundMixerUI();
-    this._setupAccountAndPresenceUI();
     this._setupSanctuaryAndMiracleUI();
     this._setupMyCustomFishSystem();
     this._setupTimerAndAttendanceUI();
@@ -976,7 +977,6 @@ class OceanMetaverseApp {
     this._setupBookFilterTabs();
     this._updateBookBadge();
     this._syncActiveBuddyChipUI();
-    this._setupRealtimeMultiplayer();
 
     if (this.isFirstStart && this.isWardrobeOpen) {
       this._setStartStudioSceneMode(true);
