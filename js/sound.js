@@ -443,6 +443,9 @@ class OceanSoundEngine {
     this._busesConnected = false;
     this._feedbackGainNodes = [];
     this._loopSources = [];
+    this.campfireLoopSource = null;
+    this._campfireAtten = 0;
+    this._lastCampfireGainUpdateMs = 0;
     this.currentSpotId = null;
     this.waterMode = savedMode;
     this.isUnderwater = savedMode === 'underwater';
@@ -692,7 +695,14 @@ class OceanSoundEngine {
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
-    if (!this.campfireLoopSource && !this.campfireMuted && this.waterMode === 'land' && this.nearestCampfireDist <= 9.2) {
+    if (
+      (!this.campfireLoopSource || (this.campfireLoopSource && this.campfireLoopSource.context !== this.ctx)) &&
+      !this.campfireMuted &&
+      this.waterMode === 'land' &&
+      (this.isSittingAtCampfire || this.nearestCampfireDist <= 9.2)
+    ) {
+      this._campfireAtten = 0;
+      this._lastCampfireGainUpdateMs = 0;
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
     }
     if (this.currentSpotId && !this.spotThemeTimer) {
@@ -723,14 +733,11 @@ class OceanSoundEngine {
       // 단, 안드로이드(갤럭시)에서 입력창 터치로 가상 키보드(IME)가 올라올 때 발생하는 window blur는 화면 잠금이 아니므로 무시해 한글 조합 끊김을 방지합니다.
       window.addEventListener('blur', (e) => {
         if (e && e.target && e.target !== window) return;
-        if (typeof document !== 'undefined' && !document.hidden && document.visibilityState !== 'hidden') {
-          const ae = document.activeElement;
-          const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : '';
-          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-          const shellWriteModal = document.getElementById('shell-write-modal');
-          if (shellWriteModal && !shellWriteModal.classList.contains('hidden')) return;
+        // 화면이 실제로 숨겨진 상태(document.hidden)일 때만 백그라운드 정지 수행
+        // 화면이 켜진 채로 단순히 포커스만 빠졌을 때(!document.hidden)는 모닥불·파도 ASMR이 끊기지 않도록 유지합니다.
+        if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
+          this._suspendForBackground();
         }
-        this._suspendForBackground();
       }, { capture: true });
       window.addEventListener('focus', (e) => {
         if (e && e.target && e.target !== window) return;
@@ -1507,7 +1514,7 @@ class OceanSoundEngine {
       !this.isLoadingScreenMode &&
       !this._isBackgrounded &&
       this.waterMode === 'land' &&
-      safeDist <= 9.2
+      (this.isSittingAtCampfire || safeDist <= 9.2)
     );
 
     let atten = 0.0;
@@ -1524,15 +1531,30 @@ class OceanSoundEngine {
     this._campfireAtten = atten;
     const effCampfire = atten * vol;
     const sittingChanged = prevSitting !== this.isSittingAtCampfire;
+    const targetBusGain = 0.52 * effCampfire;
 
     if (this.ctx && this.campfireBus && !this._isBackgrounded) {
       const nowMs = Date.now();
       const crossedZero = (prevAtten <= 0.005 && atten > 0.005) || (prevAtten > 0.005 && atten <= 0.005);
       const attenDiff = Math.abs(atten - prevAtten);
-      if (crossedZero || sittingChanged || attenDiff >= 0.02 || nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90) {
+      const needsImmediateBusRestore = Boolean(
+        canPlayCampfire &&
+        effCampfire > 0.002 &&
+        (
+          this.campfireBus.gain.value < targetBusGain * 0.5 ||
+          !this.campfireLoopSource ||
+          (this.campfireLoopSource && this.campfireLoopSource.context !== this.ctx)
+        )
+      );
+      if (
+        needsImmediateBusRestore ||
+        crossedZero ||
+        sittingChanged ||
+        attenDiff >= 0.02 ||
+        nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90
+      ) {
         this._lastCampfireGainUpdateMs = nowMs;
         const now = this.ctx.currentTime;
-        const targetBusGain = 0.52 * effCampfire;
         try {
           this.campfireBus.gain.cancelScheduledValues(now);
           this.campfireBus.gain.setValueAtTime(this.campfireBus.gain.value, now);
@@ -1545,7 +1567,7 @@ class OceanSoundEngine {
           this.wavesBus &&
           this.waterMode === 'land' &&
           !this.isLoadingScreenMode &&
-          (crossedZero || sittingChanged || attenDiff >= 0.015)
+          (needsImmediateBusRestore || crossedZero || sittingChanged || attenDiff >= 0.015)
         ) {
           const rawWaves = this.levels ? this.levels.waves : 0.45;
           const effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72;
@@ -2053,7 +2075,13 @@ class OceanSoundEngine {
   }
 
   _startCampfireLoopSource() {
-    if (this.campfireLoopSource) return;
+    if (this.campfireLoopSource) {
+      if (this.campfireLoopSource.context !== this.ctx) {
+        this._stopCampfireLoopSource();
+      } else {
+        return;
+      }
+    }
     if (
       !this.ctx ||
       this.ctx.state === 'closed' ||
@@ -2064,10 +2092,32 @@ class OceanSoundEngine {
       this.campfireMuted ||
       this.isLoadingScreenMode ||
       this.waterMode !== 'land' ||
-      this.nearestCampfireDist > 9.2 ||
+      (!this.isSittingAtCampfire && this.nearestCampfireDist > 9.2) ||
       (this._campfireAtten || 0) <= 0.005 ||
       !this.campfireInput
     ) {
+      return;
+    }
+
+    if (this.ctx.state !== 'running') {
+      if (!this._campfireWaitingCtxRunning && typeof this.ctx.addEventListener === 'function') {
+        this._campfireWaitingCtxRunning = true;
+        const targetCtx = this.ctx;
+        const onRun = () => {
+          if (this.ctx !== targetCtx) {
+            this._campfireWaitingCtxRunning = false;
+            return;
+          }
+          if (targetCtx.state === 'running') {
+            this._campfireWaitingCtxRunning = false;
+            targetCtx.removeEventListener('statechange', onRun);
+            this._lastCampfireGainUpdateMs = 0;
+            this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
+            this._startCampfireLoopSource();
+          }
+        };
+        targetCtx.addEventListener('statechange', onRun);
+      }
       return;
     }
 
@@ -2081,14 +2131,16 @@ class OceanSoundEngine {
     try {
       const src = this.ctx.createBufferSource();
       src.buffer = this.campfireAudioBuffer;
+      const dur = Math.max(0.5, this.campfireAudioBuffer.duration || 1);
       src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = dur;
       src.connect(this.campfireInput);
       src.onended = () => {
         if (this.campfireLoopSource === src) {
           this.campfireLoopSource = null;
         }
       };
-      const dur = Math.max(0.5, this.campfireAudioBuffer.duration || 1);
       const startOffset = ((Date.now() * 0.001) % Math.max(0.2, dur - 0.1));
       src.start(this.ctx.currentTime, startOffset);
       this.campfireLoopSource = src;
