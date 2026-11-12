@@ -3375,7 +3375,7 @@ class OceanSoundEngine {
     }, 1180);
   }
 
-  // ── 내 캐릭터가 스파클라를 집었을 때만 로컬에서 실제 스파클라(assets/sparkler.mp3) 사운드 재생 ──
+  // ── 내 캐릭터가 스파클라를 들고 있는 동안에만 로컬에서 실제 스파클라(assets/sparkler.mp3) 사운드 심리스 루프 재생 ──
   _ensureSparklerAudioBuffer() {
     if (!this.ctx) return Promise.resolve(null);
     if (this.sparklerAudioBuffer && this.sparklerAudioBuffer.sampleRate === this.ctx.sampleRate) {
@@ -3387,32 +3387,40 @@ class OceanSoundEngine {
 
     const loadTask = (async () => {
       try {
-        const res = await fetch('assets/sparkler.mp3?v=340');
+        const res = await fetch('assets/sparkler.mp3?v=342');
         if (!res.ok) return null;
         const arrBuf = await res.arrayBuffer();
         if (!this.ctx || this.ctx.state === 'closed') return null;
         const decoded = await this.ctx.decodeAudioData(arrBuf);
         if (!decoded) return null;
 
-        // 앞뒤 자연스러운 페이드 인(0.35초) / 페이드 아웃(0.85초) 적용
+        // 무제한 루프 시 이음매가 전혀 느껴지지 않도록 앞뒤 1.2초 코사인 크로스페이드 버퍼 생성
         const sr = decoded.sampleRate || 24000;
         const numCh = decoded.numberOfChannels || 2;
-        const len = decoded.length;
-        const fadeInSamples = Math.min(Math.floor(sr * 0.35), Math.floor(len * 0.15));
-        const fadeOutSamples = Math.min(Math.floor(sr * 0.85), Math.floor(len * 0.25));
-        for (let ch = 0; ch < numCh; ch++) {
-          const data = decoded.getChannelData(ch);
-          for (let i = 0; i < fadeInSamples; i++) {
-            const u = i / fadeInSamples;
-            data[i] *= Math.sin(u * Math.PI * 0.5);
+        const totalSamples = decoded.length;
+        const xfadeSamples = Math.min(Math.floor(sr * 1.2), Math.floor(totalSamples * 0.2));
+        const finalLen = totalSamples - xfadeSamples;
+
+        if (finalLen > sr * 2) {
+          const seamlessBuf = this.ctx.createBuffer(numCh, finalLen, sr);
+          for (let ch = 0; ch < numCh; ch++) {
+            const srcData = decoded.getChannelData(ch);
+            const dstData = seamlessBuf.getChannelData(ch);
+            for (let i = 0; i < finalLen; i++) {
+              dstData[i] = srcData[xfadeSamples + i];
+            }
+            for (let i = 0; i < xfadeSamples; i++) {
+              const t = i / xfadeSamples;
+              const fadeOut = Math.cos(t * Math.PI * 0.5);
+              const fadeIn = Math.sin(t * Math.PI * 0.5);
+              const tailIdx = finalLen - xfadeSamples + i;
+              dstData[tailIdx] = dstData[tailIdx] * fadeOut + srcData[i] * fadeIn;
+            }
           }
-          for (let i = 0; i < fadeOutSamples; i++) {
-            const u = i / fadeOutSamples;
-            const idx = len - 1 - i;
-            if (idx >= 0) data[idx] *= Math.sin(u * Math.PI * 0.5);
-          }
+          this.sparklerAudioBuffer = seamlessBuf;
+        } else {
+          this.sparklerAudioBuffer = decoded;
         }
-        this.sparklerAudioBuffer = decoded;
         return this.sparklerAudioBuffer;
       } catch (e) {
         return null;
@@ -3425,7 +3433,7 @@ class OceanSoundEngine {
     return loadTask;
   }
 
-  startSparklerSound(durationSec = 15.0) {
+  startSparklerSound() {
     this.stopSparklerSound();
     if (!this.ctx || !this.enabled || this.userMuted) return;
     if (this.ctx.state === 'suspended') {
@@ -3452,26 +3460,15 @@ class OceanSoundEngine {
         gainNode.gain.setValueAtTime(0.0001, now);
         gainNode.gain.linearRampToValueAtTime(targetGain, now + 0.32);
 
-        const fadeOutStart = Math.max(now + 0.5, now + durationSec - 0.85);
-        gainNode.gain.setValueAtTime(targetGain, fadeOutStart);
-        gainNode.gain.linearRampToValueAtTime(0.0001, now + durationSec);
-
         src.connect(gainNode);
         gainNode.connect(outBus);
         src.start(now);
-
-        const endTimer = setTimeout(() => {
-          if (this._sparklerAudioState && this._sparklerAudioState.token === token) {
-            this.stopSparklerSound();
-          }
-        }, Math.max(1000, durationSec * 1000));
 
         this._sparklerAudioState = {
           active: true,
           token,
           src,
-          gainNode,
-          endTimer
+          gainNode
         };
       } catch (e) {}
     };
@@ -3490,7 +3487,6 @@ class OceanSoundEngine {
     const st = this._sparklerAudioState;
     if (!st) return;
     st.active = false;
-    if (st.endTimer) clearTimeout(st.endTimer);
     this._sparklerAudioState = null;
     try {
       if (this.ctx && st.gainNode) {

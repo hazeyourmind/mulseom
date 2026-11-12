@@ -5641,11 +5641,11 @@ class IslandOceanWorld {
     auroraHalo.visible = false;
     group.add(auroraHalo);
 
-    // 5. 모닥불 좌석 반경 바깥의 탁 트인 독립 해변 공간(모닥불 중심에서 약 5.56m 거리)에
+    // 5. 여자애 NPC(소다다이버, seatIndex: 0)의 오른편 바다 쪽(모닥불 좌석 링 바깥 해변가)에
     //    캐릭터 허리~가슴 높이로 2.2배 키운 '별빛 스파클라 배럴 & 미니 별 장식 나무 입간판 세트' 배치!
     //    (PointLight 없이 순수 MeshBasicMaterial AdditiveBlending + 샘플 스파클라 2개 끝단 실제 스파크 방출)
-    const sbLx = -4.15;
-    const sbLz = 3.70;
+    const sbLx = 2.85;
+    const sbLz = 4.15;
     const sbWx = cx + sbLx;
     const sbWz = cz + sbLz;
     const sbGroundH = this.getGroundHeight(sbWx, sbWz);
@@ -5653,7 +5653,7 @@ class IslandOceanWorld {
 
     const sparklerBucketGroup = new THREE.Group();
     sparklerBucketGroup.position.set(sbLx, sbLocalY, sbLz);
-    sparklerBucketGroup.rotation.y = 0.42;
+    sparklerBucketGroup.rotation.y = Math.atan2(-sbLx, -sbLz) + 0.15;
 
     const sbShadow = this._createContactShadowDisc(1.15, 0.92, 0.42);
     sbShadow.position.set(0.14, 0.012, 0);
@@ -6046,16 +6046,7 @@ class IslandOceanWorld {
     };
   }
 
-  pickSparklerBucket(raycaster, maxDist = 48) {
-    if (!this.sparklerBucket || !this.sparklerBucket.hitMesh || this.activeSpace !== 'public' || !raycaster || !raycaster.ray) {
-      return false;
-    }
-    if (typeof raycaster.intersectObject === 'function') {
-      const hits = raycaster.intersectObject(this.sparklerBucket.hitMesh, false);
-      if (hits && hits.length > 0 && hits[0].distance <= maxDist) {
-        return true;
-      }
-    }
+  pickSparklerBucket(_raycaster, _maxDist = 48) {
     return false;
   }
 

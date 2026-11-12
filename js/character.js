@@ -744,8 +744,9 @@ class CuteCharacter {
     this.smoothVertPitch = 0;
     this.isOtterFloating = false;
     this.isTowelLying = false;
+    this.isHoldingSparkler = false;
     this.sparklerTimer = 0;
-    this.sparklerDuration = 15.0;
+    this.sparklerDuration = 999999;
 
     this._buildBaseMeshes();
     this._buildOtterClamProp();
@@ -4283,9 +4284,10 @@ class CuteCharacter {
     this._sparklerCoreNeedles = coreNeedles;
   }
 
-  triggerSparkler(duration = 15.0) {
-    this.sparklerDuration = Math.max(1.0, duration);
-    this.sparklerTimer = this.sparklerDuration;
+  triggerSparkler() {
+    this.isHoldingSparkler = true;
+    this.sparklerDuration = 999999;
+    this.sparklerTimer = 999999;
     if (this.sparklerGroup) {
       this.sparklerGroup.visible = true;
     }
@@ -4296,7 +4298,8 @@ class CuteCharacter {
   }
 
   stopSparkler() {
-    const wasActive = this.sparklerTimer > 0;
+    const wasActive = Boolean(this.isHoldingSparkler || this.sparklerTimer > 0);
+    this.isHoldingSparkler = false;
     this.sparklerTimer = 0;
     if (this.sparklerGroup) {
       this.sparklerGroup.visible = false;
@@ -4510,35 +4513,32 @@ class CuteCharacter {
     if (this.waveTimer > 0) {
       this.waveTimer = Math.max(0, this.waveTimer - dt);
     }
-    if (this.sparklerTimer > 0) {
+    if (this.isHoldingSparkler || this.sparklerTimer > 0) {
       if (isUnderwater || isSurface || isTowelLying || isOtterFloating) {
         this.stopSparkler();
       } else {
-        this.sparklerTimer = Math.max(0, this.sparklerTimer - dt);
-        if (this.sparklerTimer <= 0) {
-          this.stopSparkler();
-        } else {
-          if (this.sparklerGroup && !this.sparklerGroup.visible) {
-            this.sparklerGroup.visible = true;
+        this.isHoldingSparkler = true;
+        this.sparklerTimer = 999999;
+        if (this.sparklerGroup && !this.sparklerGroup.visible) {
+          this.sparklerGroup.visible = true;
+        }
+        if (this.sparklerHaloMesh) {
+          const sPulse = 0.88 + 0.34 * Math.abs(Math.sin(this.animTime * 34.0));
+          this.sparklerHaloMesh.scale.setScalar(sPulse);
+          this.sparklerHaloMesh.rotation.x += dt * 18.5;
+          this.sparklerHaloMesh.rotation.y += dt * 23.0;
+          this.sparklerHaloMesh.rotation.z += dt * 15.2;
+        }
+        if (this._sparklerCoreNeedles) {
+          for (let i = 0; i < this._sparklerCoreNeedles.length; i++) {
+            const cn = this._sparklerCoreNeedles[i];
+            const jitter = 0.45 + 0.95 * Math.abs(Math.sin(this.animTime * 42.0 + cn.phase));
+            cn.mesh.scale.set(0.85 + 0.3 * jitter, cn.baseLen * jitter, 0.85 + 0.3 * jitter);
           }
-          if (this.sparklerHaloMesh) {
-            const sPulse = 0.88 + 0.34 * Math.abs(Math.sin(this.animTime * 34.0));
-            this.sparklerHaloMesh.scale.setScalar(sPulse);
-            this.sparklerHaloMesh.rotation.x += dt * 18.5;
-            this.sparklerHaloMesh.rotation.y += dt * 23.0;
-            this.sparklerHaloMesh.rotation.z += dt * 15.2;
-          }
-          if (this._sparklerCoreNeedles) {
-            for (let i = 0; i < this._sparklerCoreNeedles.length; i++) {
-              const cn = this._sparklerCoreNeedles[i];
-              const jitter = 0.45 + 0.95 * Math.abs(Math.sin(this.animTime * 42.0 + cn.phase));
-              cn.mesh.scale.set(0.85 + 0.3 * jitter, cn.baseLen * jitter, 0.85 + 0.3 * jitter);
-            }
-          }
-          if (this.expression !== 'joy' && !(this.emoteTimer > 0)) {
-            this.expression = 'joy';
-            this._syncExpressionTexture();
-          }
+        }
+        if (this.expression !== 'joy' && !(this.emoteTimer > 0)) {
+          this.expression = 'joy';
+          this._syncExpressionTexture();
         }
       }
     }
@@ -5395,7 +5395,7 @@ class CuteCharacter {
     // 얼굴을 절대 가리지 않도록 오른팔을 몸통 오른쪽 바깥(화면 왼쪽 여백 방향)으로 활짝 벌려
     // 캐릭터 머리 옆 허공에서 시원하게 좌우·8자로 흔드는 오버레이 애니메이션!
     // ═══════════════════════════════════════════════════════════════════════════
-    if (this.sparklerTimer > 0 && !activeEmote && !activeFishInteract && !isTowelLying && !isOtterFloating && !isUnderwater && !isSurface) {
+    if ((this.isHoldingSparkler || this.sparklerTimer > 0) && !activeEmote && !activeFishInteract && !isTowelLying && !isOtterFloating && !isUnderwater && !isSurface) {
       const spkWave1 = Math.sin(idleT * 4.8);
       const spkWave2 = Math.sin(idleT * 9.6);
       const baseLiftX = isResting ? -0.46 : -0.42;
