@@ -10046,13 +10046,15 @@ class SeaCreaturesManager {
     return this._sparklerShared;
   }
 
-  _acquireSparklerMesh(geo, mat) {
+  _acquireSparklerMesh(kind, geo, mat) {
     const THREE = window.THREE;
-    let mesh = this._sparklerMeshPool.pop();
+    const pool = kind === 'starburst'
+      ? (this._sparklerStarPool || (this._sparklerStarPool = []))
+      : (this._sparklerStreakPool || (this._sparklerStreakPool = []));
+    let mesh = pool.pop();
     if (!mesh) {
       mesh = new THREE.Mesh(geo, mat);
     } else {
-      mesh.geometry = geo;
       mesh.material = mat;
       mesh.visible = true;
     }
@@ -10064,7 +10066,7 @@ class SeaCreaturesManager {
     if (!this.scene || this.sparklerParticles.length >= 240) return;
     const sh = this._ensureSparklerVisualShared();
     const mat = sh.starMats[(Math.random() * sh.starMats.length) | 0];
-    const mesh = this._acquireSparklerMesh(sh.starGeo, mat);
+    const mesh = this._acquireSparklerMesh('starburst', sh.starGeo, mat);
     mesh.position.set(x, y, z);
     mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
     const maxScale = 0.16 + Math.random() * 0.18;
@@ -10089,7 +10091,7 @@ class SeaCreaturesManager {
     for (let s = 0; s < splinterCount; s++) {
       if (this.sparklerParticles.length >= 240) break;
       const sMat = sh.streakMats[2 + ((Math.random() * 2) | 0)]; // #ffd166 또는 #ff9f1c
-      const sMesh = this._acquireSparklerMesh(sh.streakGeo, sMat);
+      const sMesh = this._acquireSparklerMesh('streak', sh.streakGeo, sMat);
       const theta = Math.random() * Math.PI * 2;
       const phi = (Math.random() - 0.5) * Math.PI;
       const dx = Math.cos(theta) * Math.cos(phi);
@@ -10163,7 +10165,7 @@ class SeaCreaturesManager {
 
       const matIdx = lenRoll > 0.75 ? 0 : ((Math.random() * sh.streakMats.length) | 0);
       const mat = sh.streakMats[matIdx];
-      const mesh = this._acquireSparklerMesh(sh.streakGeo, mat);
+      const mesh = this._acquireSparklerMesh('streak', sh.streakGeo, mat);
 
       const jx = worldPos.x + (Math.random() - 0.5) * 0.016;
       const jy = worldPos.y + (Math.random() - 0.5) * 0.016;
@@ -11782,7 +11784,7 @@ class SeaCreaturesManager {
     }
 
     // 해변 스파클라 3단 불꽃 파티클 업데이트 (직선 바늘 광선 신축 + 끝단 6~8갈래 별꽃 Starburst 2차 파열)
-    const camQuat = (playerInfo && playerInfo.camera && playerInfo.camera.quaternion) ? playerInfo.camera.quaternion : null;
+    const camQuat = (playerState && playerState.camera && playerState.camera.quaternion) ? playerState.camera.quaternion : null;
     for (let i = this.sparklerParticles.length - 1; i >= 0; i--) {
       const sp = this.sparklerParticles[i];
       sp.age += dt;
@@ -11790,8 +11792,11 @@ class SeaCreaturesManager {
         if (sp.mesh) {
           this.scene.remove(sp.mesh);
           sp.mesh.visible = false;
-          if (this._sparklerMeshPool.length < 260) {
-            this._sparklerMeshPool.push(sp.mesh);
+          const pool = sp.kind === 'starburst'
+            ? (this._sparklerStarPool || (this._sparklerStarPool = []))
+            : (this._sparklerStreakPool || (this._sparklerStreakPool = []));
+          if (pool.length < 200) {
+            pool.push(sp.mesh);
           }
         }
         this.sparklerParticles.splice(i, 1);

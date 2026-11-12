@@ -5756,7 +5756,11 @@ class IslandOceanWorld {
     const sCtx = signCvs.getContext('2d');
     sCtx.fillStyle = '#3b2313';
     sCtx.beginPath();
-    sCtx.roundRect(8, 8, 240, 112, 18);
+    if (typeof sCtx.roundRect === 'function') {
+      sCtx.roundRect(8, 8, 240, 112, 18);
+    } else {
+      sCtx.rect(8, 8, 240, 112);
+    }
     sCtx.fill();
     sCtx.strokeStyle = '#ffd166';
     sCtx.lineWidth = 5;
