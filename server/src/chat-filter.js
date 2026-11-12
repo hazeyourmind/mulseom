@@ -177,13 +177,13 @@ const JAMO_SEXUAL_STEMS = [
 // 5) 전화번호 · SNS 계정 · 개인 연락처 패턴
 const CONTACT_KOR_WORDS = [
   '카톡', '카카오톡', '오픈톡', '오픈채팅', '오픈카톡', '옾챗', '옵챗', '톡디', '카디',
-  '인스타', '인스타그램', '디엠주', '디엠해', '디엠보', '페메', '페이스북', '트위터', '엑스계정',
+  '페메', '페이스북', '트위터', '엑스계정',
   '텔레그램', '텔레방', '라인아이디', '디스코드', '디코방', '틱톡', '스냅챗', '위챗',
   '연락처', '전화번호', '폰번호', '휴대폰번호', '전번', '번따', '번호주', '번호남', '번호따',
-  '연락주', '연락해', '친추해', '맞팔해', '아이디남', '계정남'
+  '연락주', '연락해', '아이디남', '계정남'
 ];
 const CONTACT_KOR_PATTERNS = buildKorPatterns(CONTACT_KOR_WORDS);
-const CONTACT_ENG_PATTERN = /\b(?:kakao|kakaotalk|openchat|insta|instagram|telegram|discord|snapchat|wechat|whatsapp|line\s*id|kakao\s*id|dm\s*me)\b/i;
+const CONTACT_ENG_PATTERN = /\b(?:kakao|kakaotalk|openchat|telegram|discord|snapchat|wechat|whatsapp|line\s*id|kakao\s*id)\b/i;
 const EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+\s*@\s*[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
 const HANDLE_PATTERN = /(?:^|[\s(])@[a-zA-Z0-9_.]{2,}/;
 const PHONE_PATTERN = /(?:01[016789]|02|0[3-6][1-5]?|070|050\d?)[\s.\-_/*~]*\d{3,4}[\s.\-_/*~]*\d{4}/;
@@ -318,14 +318,16 @@ export function hasRepetitiveSpam(text) {
   const norm = normalizeInput(text).replace(/\s+/g, ' ').trim();
   if (!norm) return false;
   const compact = norm.replace(/\s+/g, '');
-  // 같은 글자 5회 이상 연속 (ㅋㅋㅋㅋㅋ, ㅎㅎㅎㅎㅎ, ㅠㅠㅠㅠㅠ, ㅜㅜㅜㅜㅜ, 아아아아아, !!!!!)
-  if (/(.)\1{4,}/u.test(compact)) return true;
-  // 2~5글자 토막 3회 이상 반복 (ㅎㅇㅎㅇㅎㅇ, 안녕안녕안녕) — 2회 반복(ㅎㅇㅎㅇ, ㄱㅅㄱㅅ 등)은 허용
-  if (/(.{2,5})\1{2,}/u.test(compact)) return true;
-  // 일상 초성 인사(최대 2회 반복) 및 1~4개 감정 표현 자모(ㅋ,ㅎ,ㅠ,ㅜ)를 제외한 무의미 자모 도배 검사
+  // ㅋ, ㅎ, ㅠ, ㅜ는 20개까지 허용하고 21개 이상 연속 시 차단, 그 외 일반 글자는 5회 이상 연속 시 차단
+  if (/([ㅋㅎㅠㅜ])\1{20,}/u.test(compact) || /[ㅋㅎㅠㅜ]{21,}/u.test(compact)) return true;
+  if (/([^ㅋㅎㅠㅜ])\1{4,}/u.test(compact)) return true;
+  // 2~5글자 토막 3회 이상 반복 (ㅎㅇㅎㅇㅎㅇ, 안녕안녕안녕) — ㅋ/ㅎ/ㅠ/ㅜ 1~20개 구간 제외 후 검사
+  const compactWithoutLaugh = compact.replace(/[ㅋㅎㅠㅜ]{1,20}/g, '');
+  if (/(.{2,5})\1{2,}/u.test(compactWithoutLaugh)) return true;
+  // 일상 초성 인사(최대 2회 반복) 및 1~20개 감정 표현 자모(ㅋ,ㅎ,ㅠ,ㅜ)를 제외한 무의미 자모 도배 검사
   const strippedNorm = norm
-    .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅎㅇ|ㅂㅂ|ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅇㅋ|ㅇㅈ|ㄹㅇ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ|ㅇㅇ|ㄴㄴ|ㄷㄷ){1,2}(?:ㅋ{1,4}|ㅎ{1,4}|ㅠ{1,4}|ㅜ{1,4})?(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1')
-    .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅋ{1,4}|ㅎ{1,4}|ㅠ{1,4}|ㅜ{1,4})(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1');
+    .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])(?:ㅎㅇ|ㅂㅂ|ㄱㅅ|ㄳ|ㅈㅅ|ㅅㄱ|ㅊㅋ|ㅇㅋ|ㅇㅈ|ㄹㅇ|ㅈㅈ|ㅇㄷ|ㄱㄷ|ㅍㅇㅌ|ㅇㅇ|ㄴㄴ|ㄷㄷ){1,2}(?:[ㅋㅎㅠㅜ]{1,20})?(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1')
+    .replace(/(^|[^ㄱ-ㅎㅏ-ㅣ])[ㅋㅎㅠㅜ]{1,20}(?![ㄱ-ㅎㅏ-ㅣ])/g, '$1');
   const stripped = strippedNorm.replace(/\s+/g, '');
   if (/[ㄱ-ㅎㅏ-ㅣ]{5,}/.test(stripped)) return true;
   const chars = Array.from(stripped);
