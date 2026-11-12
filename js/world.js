@@ -10717,16 +10717,16 @@ class IslandOceanWorld {
 
     this._getStarSandCrystalGeo();
 
-    // 공개 바다·해변 전용 보물 노드 (해변·산호초·심해 모든 구역 보물을 100% 별모래 3D 메쉬로 통일)
-    const publicTotal = 160;
+    // 공개 바다·해변 전용 보물 노드 (해변·산호초·심해 모든 구역 보물을 100% 별모래 3D 메쉬로 통일, 총 50개)
+    const publicTotal = 50;
     const realmExtra = 0;
     const totalNodes = publicTotal + realmExtra;
 
     for (let i = 0; i < totalNodes; i++) {
       const inSeaOfLight = false;
-      const isBeachNode = i < 12;
-      const isReefNode = i >= 12 && i < 96;
-      const isDeepNode = i >= 96;
+      const isBeachNode = i < 6;
+      const isReefNode = i >= 6 && i < 32;
+      const isDeepNode = i >= 32;
 
       const defKey = 'starsand';
       const def = kindDefs[defKey];
@@ -10800,12 +10800,12 @@ class IslandOceanWorld {
     }
 
     if (node && node.preferReef) {
-      // 얕은 바닷속 산호초·암초 지대: 실제 수심 1.5m 이상 바닷속 지점에만 배치 (바다유리·무지개자개·별모래 모두 바닷속 해저에 분포)
+      // 얕은 바닷속 산호초·암초 지대: 실제 수심 1.5m 이상 바닷속 지점에만 배치 (26개 균등 분포)
       let best = null;
-      const reefLocalIdx = seedIdx >= 12 ? (seedIdx - 12) : Math.floor(Math.random() * 84);
+      const reefLocalIdx = seedIdx >= 6 ? (seedIdx - 6) : Math.floor(Math.random() * 26);
       for (let attempt = 0; attempt < 24; attempt++) {
         const a = (seedIdx >= 0 && attempt === 0)
-          ? (reefLocalIdx / 84) * Math.PI * 2 + 0.11 * (reefLocalIdx % 5)
+          ? (reefLocalIdx / 26) * Math.PI * 2 + 0.11 * (reefLocalIdx % 5)
           : Math.random() * Math.PI * 2;
         const dist = attempt < 16 ? (20.5 + Math.random() * 26.5) : (29.0 + Math.random() * 18.0);
         const cx = Math.cos(a) * dist;
@@ -10833,8 +10833,8 @@ class IslandOceanWorld {
       let a;
       if (seedIdx >= 0 && attempt === 0) {
         a = node && node.preferDeepSea
-          ? ((seedIdx - 96) / 64) * Math.PI * 2 + 0.19
-          : (seedIdx / 12) * Math.PI * 2 + 0.32;
+          ? ((seedIdx - 32) / 18) * Math.PI * 2 + 0.19
+          : (seedIdx / 6) * Math.PI * 2 + 0.32;
       } else {
         a = Math.random() * Math.PI * 2;
       }
