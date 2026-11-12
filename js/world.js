@@ -5145,8 +5145,8 @@ class IslandOceanWorld {
     const uwLight = new THREE.PointLight(0x72efdd, 0, 12);
     uwLight.visible = true;
     uwLight.intensity = 0;
-    uwLight.position.set(0, 2.2, 0);
-    uwGroup.add(uwLight);
+    uwLight.position.set(hx, hy + 2.2, hz);
+    this.scene.add(uwLight);
 
     // 5. 기단 주변에서 은은하게 올라오는 잔잔한 해저 기포(uwBubbles) 유지
     const ventOffsets = [
@@ -5375,8 +5375,8 @@ class IslandOceanWorld {
 
     const warmLight = new THREE.PointLight('#ff9248', 1.15, 16);
     warmLight.visible = true;
-    warmLight.position.set(0, 1.12, 0);
-    animGroup.add(warmLight);
+    warmLight.position.set(hx, hy + 1.12, hz);
+    this.scene.add(warmLight);
 
     // 2. 모닥불 뒤편(북동쪽 호) 아늑한 유목 방풍림 파티션 & 웜글로우 유리 랜턴 가랜드 2기
     const spaLanternOrbs = [];
@@ -5690,6 +5690,9 @@ class IslandOceanWorld {
 
     hs.group.position.set(nx, baseY + (hoverLift || 0), nz);
     hs.group.rotation.y = hs.rotY;
+    if (hs.warmLight) {
+      hs.warmLight.position.set(nx, baseY + (hoverLift || 0) + 1.12, nz);
+    }
 
     const cosR = Math.cos(hs.rotY);
     const sinR = Math.sin(hs.rotY);
