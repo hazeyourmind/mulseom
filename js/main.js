@@ -16810,7 +16810,7 @@ class OceanMetaverseApp {
     let shouldShow = visibleOverride;
     if (shouldShow === undefined) {
       const cfState = this._getNearestCampfireState();
-      shouldShow = Boolean(this.waterState === 'land' && (cfState.isSitting || cfState.dist <= 8.5));
+      shouldShow = Boolean(this.waterState === 'land' && (cfState.isSitting || cfState.dist <= 6.8));
     }
     const curPct = Math.round(((this.sound && typeof this.sound.campfireVolume === 'number') ? this.sound.campfireVolume : 0.40) * 100);
     if (!force && this._lastCampfirePillVisible === shouldShow && this._lastCampfirePillPct === curPct) {

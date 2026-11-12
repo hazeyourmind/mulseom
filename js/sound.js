@@ -692,7 +692,7 @@ class OceanSoundEngine {
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
-    if (!this.campfireLoopSource && !this.campfireMuted && this.waterMode === 'land' && this.nearestCampfireDist <= 11.5) {
+    if (!this.campfireLoopSource && !this.campfireMuted && this.waterMode === 'land' && this.nearestCampfireDist <= 9.2) {
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
     }
     if (this.currentSpotId && !this.spotThemeTimer) {
@@ -1505,15 +1505,15 @@ class OceanSoundEngine {
       !this.isLoadingScreenMode &&
       !this._isBackgrounded &&
       this.waterMode === 'land' &&
-      safeDist <= 11.5
+      safeDist <= 9.2
     );
 
     let atten = 0.0;
     if (canPlayCampfire) {
-      if (this.isSittingAtCampfire || safeDist <= 4.5) {
+      if (this.isSittingAtCampfire || safeDist <= 3.6) {
         atten = 1.0;
       } else {
-        const norm = Math.max(0, Math.min(1, (safeDist - 4.5) / (11.5 - 4.5)));
+        const norm = Math.max(0, Math.min(1, (safeDist - 3.6) / (9.2 - 3.6)));
         atten = 0.5 * (1 + Math.cos(Math.PI * norm));
       }
     }
@@ -1957,7 +1957,7 @@ class OceanSoundEngine {
     this._scheduleSurfaceLapping();
     this._scheduleWhaleSong();
     this._ensureCampfireAudioBuffer();
-    if (this.waterMode === 'land' && this.nearestCampfireDist <= 11.5) {
+    if (this.waterMode === 'land' && this.nearestCampfireDist <= 9.2) {
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
     }
   }
@@ -2054,7 +2054,7 @@ class OceanSoundEngine {
       this.campfireMuted ||
       this.isLoadingScreenMode ||
       this.waterMode !== 'land' ||
-      this.nearestCampfireDist > 11.5 ||
+      this.nearestCampfireDist > 9.2 ||
       (this._campfireAtten || 0) <= 0.005 ||
       !this.campfireInput
     ) {
