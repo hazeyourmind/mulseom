@@ -811,18 +811,27 @@ class OceanMetaverseApp {
     const rawSea = (this.savedProfile && this.savedProfile.todaySeaStats && typeof this.savedProfile.todaySeaStats === 'object')
       ? this.savedProfile.todaySeaStats
       : null;
-    this.todaySeaStats = (rawSea && rawSea.dateKey === kstDate.key)
-      ? {
-          dateKey: kstDate.key,
-          staySec: Math.max(0, Number(rawSea.staySec) || 0),
-          shellsLeft: Math.max(0, Math.floor(Number(rawSea.shellsLeft) || 0)),
-          stroll: (rawSea.stroll && typeof rawSea.stroll === 'object') ? { ...rawSea.stroll } : undefined
-        }
-      : {
-          dateKey: kstDate.key,
-          staySec: 0,
-          shellsLeft: 0
-        };
+    const savedStroll = (this.savedProfile && this.savedProfile.seaStrollDone && typeof this.savedProfile.seaStrollDone === 'object')
+      ? this.savedProfile.seaStrollDone
+      : null;
+    const legacyStroll = (rawSea && rawSea.stroll && typeof rawSea.stroll === 'object')
+      ? rawSea.stroll
+      : null;
+    const initStroll = {
+      v: 2,
+      shell: Boolean((savedStroll && savedStroll.shell) || (legacyStroll && legacyStroll.shell)),
+      creature: Boolean((savedStroll && savedStroll.creature) || (legacyStroll && legacyStroll.creature)),
+      treasure: Boolean((savedStroll && savedStroll.treasure) || (legacyStroll && legacyStroll.treasure)),
+      map: Boolean((savedStroll && savedStroll.map) || (legacyStroll && legacyStroll.map)),
+      bonusClaimed: Boolean((savedStroll && savedStroll.bonusClaimed) || (legacyStroll && legacyStroll.bonusClaimed))
+    };
+    const isSameDay = Boolean(rawSea && rawSea.dateKey === kstDate.key);
+    this.todaySeaStats = {
+      dateKey: kstDate.key,
+      staySec: isSameDay ? Math.max(0, Number(rawSea.staySec) || 0) : 0,
+      shellsLeft: isSameDay ? Math.max(0, Math.floor(Number(rawSea.shellsLeft) || 0)) : 0,
+      stroll: initStroll
+    };
     this._todaySeaDomMin = -1;
     this._todaySeaDomShells = -1;
 
@@ -1295,6 +1304,7 @@ class OceanMetaverseApp {
           requestedAt: r.requestedAt || Date.now()
         })),
       todaySeaStats: Object.assign({}, this.todaySeaStats),
+      seaStrollDone: Object.assign({}, (this.todaySeaStats && this.todaySeaStats.stroll) || {}),
       treasures: Object.assign({}, this.treasures),
       sanctuaryLevel: this.sanctuaryLevel,
       sanctuaryExplicitlyCleared: Boolean(this._sanctuaryExplicitlyCleared),
@@ -1766,27 +1776,34 @@ class OceanMetaverseApp {
       : [];
     const kstNow = this._getKstDateInfo();
     const rawSea = (profile.todaySeaStats && typeof profile.todaySeaStats === 'object') ? profile.todaySeaStats : null;
-    if (rawSea && rawSea.dateKey === kstNow.key) {
-      const curStroll = (this.todaySeaStats && this.todaySeaStats.stroll && this.todaySeaStats.stroll.v === 2)
-        ? this.todaySeaStats.stroll
-        : {};
-      const cloudStroll = (rawSea.stroll && typeof rawSea.stroll === 'object' && rawSea.stroll.v === 2)
-        ? rawSea.stroll
-        : {};
-      this.todaySeaStats = {
-        dateKey: kstNow.key,
-        staySec: Math.max(this.todaySeaStats.staySec || 0, Number(rawSea.staySec) || 0),
-        shellsLeft: Math.max(this.todaySeaStats.shellsLeft || 0, Math.floor(Number(rawSea.shellsLeft) || 0)),
-        stroll: {
-          v: 2,
-          shell: Boolean(curStroll.shell || cloudStroll.shell),
-          creature: Boolean(curStroll.creature || cloudStroll.creature),
-          treasure: Boolean(curStroll.treasure || cloudStroll.treasure),
-          map: Boolean(curStroll.map || cloudStroll.map),
-          bonusClaimed: Boolean(curStroll.bonusClaimed || cloudStroll.bonusClaimed)
-        }
-      };
-    }
+    const rawStrollDone = (profile.seaStrollDone && typeof profile.seaStrollDone === 'object') ? profile.seaStrollDone : null;
+    const curStroll = (this.todaySeaStats && this.todaySeaStats.stroll && typeof this.todaySeaStats.stroll === 'object')
+      ? this.todaySeaStats.stroll
+      : {};
+    const cloudStroll = (rawSea && rawSea.stroll && typeof rawSea.stroll === 'object')
+      ? rawSea.stroll
+      : {};
+    const isSameCloudDay = Boolean(rawSea && rawSea.dateKey === kstNow.key);
+    const curSameDay = Boolean(this.todaySeaStats && this.todaySeaStats.dateKey === kstNow.key);
+    this.todaySeaStats = {
+      dateKey: kstNow.key,
+      staySec: Math.max(
+        curSameDay ? (Number(this.todaySeaStats.staySec) || 0) : 0,
+        isSameCloudDay ? (Number(rawSea.staySec) || 0) : 0
+      ),
+      shellsLeft: Math.max(
+        curSameDay ? Math.floor(Number(this.todaySeaStats.shellsLeft) || 0) : 0,
+        isSameCloudDay ? Math.floor(Number(rawSea.shellsLeft) || 0) : 0
+      ),
+      stroll: {
+        v: 2,
+        shell: Boolean(curStroll.shell || cloudStroll.shell || (rawStrollDone && rawStrollDone.shell)),
+        creature: Boolean(curStroll.creature || cloudStroll.creature || (rawStrollDone && rawStrollDone.creature)),
+        treasure: Boolean(curStroll.treasure || cloudStroll.treasure || (rawStrollDone && rawStrollDone.treasure)),
+        map: Boolean(curStroll.map || cloudStroll.map || (rawStrollDone && rawStrollDone.map)),
+        bonusClaimed: Boolean(curStroll.bonusClaimed || cloudStroll.bonusClaimed || (rawStrollDone && rawStrollDone.bonusClaimed))
+      }
+    };
 
     this._applyRestoredProgress();
     this._syncTreasureHudUI();
@@ -1911,6 +1928,21 @@ class OceanMetaverseApp {
     this.unlockedCraftIds = [];
     this.unlockedFishItems = [];
     this.attendance = { lastDate: '', streak: 0 };
+    const kstGuest = this._getKstDateInfo();
+    this.todaySeaStats = {
+      dateKey: kstGuest.key,
+      staySec: 0,
+      shellsLeft: 0,
+      stroll: {
+        v: 2,
+        shell: false,
+        creature: false,
+        treasure: false,
+        map: false,
+        bonusClaimed: false
+      }
+    };
+    this._syncSeaStrollGuideUI();
     this.myCustomFishes = [];
     this.releasedCustomFishes = [];
     this.activeOutingFishId = '';
@@ -11094,30 +11126,23 @@ class OceanMetaverseApp {
     if (!this.todaySeaStats) {
       this.todaySeaStats = { dateKey: '', staySec: 0, shellsLeft: 0 };
     }
+    const prevStroll = (this.todaySeaStats.stroll && typeof this.todaySeaStats.stroll === 'object')
+      ? this.todaySeaStats.stroll
+      : {};
     const kst = this._getKstDateInfo();
     if (this.todaySeaStats.dateKey !== kst.key) {
       this.todaySeaStats.dateKey = kst.key;
       this.todaySeaStats.staySec = 0;
       this.todaySeaStats.shellsLeft = 0;
-      this.todaySeaStats.stroll = {
-        v: 2,
-        shell: false,
-        creature: false,
-        treasure: false,
-        map: false,
-        bonusClaimed: false
-      };
     }
-    if (!this.todaySeaStats.stroll || typeof this.todaySeaStats.stroll !== 'object' || this.todaySeaStats.stroll.v !== 2) {
-      this.todaySeaStats.stroll = {
-        v: 2,
-        shell: false,
-        creature: false,
-        treasure: false,
-        map: false,
-        bonusClaimed: false
-      };
-    }
+    this.todaySeaStats.stroll = {
+      v: 2,
+      shell: Boolean(prevStroll.shell),
+      creature: Boolean(prevStroll.creature),
+      treasure: Boolean(prevStroll.treasure),
+      map: Boolean(prevStroll.map),
+      bonusClaimed: Boolean(prevStroll.bonusClaimed)
+    };
     return this.todaySeaStats.stroll;
   }
 
