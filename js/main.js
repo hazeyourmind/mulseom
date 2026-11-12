@@ -3827,75 +3827,21 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (this.activeSpace === 'public') {
-      applyBtnState(sanctDockRestBtn, true);
+    this._nearPublicSunbed = null;
+    this._nearSanctuaryRestTarget = null;
+    applyBtnState(sanctDockRestBtn, true);
+
+    if (this.activeSpace === 'public' && this.waterState === 'land' && this.isLyingOnTowel) {
       if (this.observingCreature) {
         applyBtnState(btn, true);
         return;
       }
-      if (this.waterState === 'land') {
-        if (this.isLyingOnTowel) {
-          applyBtnState(btn, false, '일어나기', true, 'towel');
-          syncSandTowelBtn('일어나기', true);
-          return;
-        }
-        const nearBed = typeof this.world.findNearestPublicSunbed === 'function'
-          ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 2.85)
-          : null;
-        this._nearPublicSunbed = nearBed;
-        if (nearBed) {
-          const cleanBedLabel = nearBed.buttonLabel ? this._stripTextEmojis(nearBed.buttonLabel) : '';
-          const fallbackLabel = nearBed.mode === 'sit' ? '의자에 앉기' : '선베드에 눕기';
-          applyBtnState(btn, false, cleanBedLabel || fallbackLabel, false, 'sunbed');
-          syncSandTowelBtn(cleanBedLabel || fallbackLabel, false);
-          return;
-        }
-      } else {
-        this._nearPublicSunbed = null;
-      }
-      const hs = this.world.hotSpring;
-      if (hs) {
-        const sbPos = typeof this.world.getSparklerBucketWorldPos === 'function' ? this.world.getSparklerBucketWorldPos() : null;
-        const nearSparklerBarrel = sbPos && Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z) <= 2.65;
-        const dist = Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z);
-        if (!nearSparklerBarrel && dist <= (hs.proximityRadius || 6.8)) {
-          const sitLabel = hs.rainbowActive
-            ? '별빛 해변 모닥불 앉기'
-            : '모닥불 앉기';
-          applyBtnState(btn, false, sitLabel, false, 'hotspring');
-          syncSandTowelBtn('모닥불 앉기', false);
-          return;
-        }
-      }
-      syncSandTowelBtn('타올눕기', false);
-    } else if (this.activeSpace === 'my_sanctuary') {
-      if (this.isSanctuaryDecorating) {
-        this._nearSanctuaryRestTarget = null;
-        applyBtnState(btn, true);
-        applyBtnState(sanctDockRestBtn, true);
-        return;
-      }
-      const nearProp = typeof this.world.findNearestSanctuaryRestProp === 'function'
-        ? this.world.findNearestSanctuaryRestProp(this.playerPos.x, this.playerPos.z, 2.85)
-        : null;
-      this._nearSanctuaryRestTarget = nearProp;
-      if (nearProp) {
-        const cleanPropLabel = nearProp.buttonLabel ? this._stripTextEmojis(nearProp.buttonLabel) : '';
-        const actionLabel = cleanPropLabel || (nearProp.mode === 'lie' ? '눕기' : '앉기');
-        const dockRestLabel = nearProp.mode === 'lie' ? '눕기' : '앉기';
-        const nextMode = nearProp.mode || 'sit';
-        const nextKind = nearProp.seatKindId || '';
-        if (btn.dataset.restMode !== nextMode) btn.dataset.restMode = nextMode;
-        if (btn.dataset.seatKindId !== nextKind) btn.dataset.seatKindId = nextKind;
-        applyBtnState(btn, false, actionLabel, false, 'sanctuary');
-        applyBtnState(sanctDockRestBtn, false, dockRestLabel, false);
-        return;
-      }
-      applyBtnState(sanctDockRestBtn, true);
-    } else {
-      applyBtnState(sanctDockRestBtn, true);
+      applyBtnState(btn, false, '일어나기', true, 'towel');
+      syncSandTowelBtn('일어나기', true);
+      return;
     }
 
+    syncSandTowelBtn('타올눕기', false);
     applyBtnState(btn, true);
   }
 
@@ -9494,12 +9440,9 @@ class OceanMetaverseApp {
           const clickedDecor = typeof this.world.pickPlacedSanctuaryDecor === 'function'
             ? this.world.pickPlacedSanctuaryDecor(this.raycaster, 48, true)
             : null;
-          let clickedRestDesc = (clickedDecor && typeof this.world.getSanctuaryRestDescriptor === 'function')
+          const clickedRestDesc = (clickedDecor && typeof this.world.getSanctuaryRestDescriptor === 'function')
             ? this.world.getSanctuaryRestDescriptor(clickedDecor)
             : null;
-          if (!clickedRestDesc && walkFloorPt && typeof this.world.findNearestSanctuaryRestProp === 'function') {
-            clickedRestDesc = this.world.findNearestSanctuaryRestProp(walkFloorPt.x, walkFloorPt.z, 1.20);
-          }
           if (clickedRestDesc) {
             const targetItem = clickedRestDesc.itemRef || clickedDecor;
             // 이미 누워 있거나 앉아 있는 타올·의자를 다시 클릭하거나 카메라를 돌릴 때 실수로 일어나지 않도록 보호 (일어나기는 전용 버튼·방향키 사용)
@@ -10041,18 +9984,6 @@ class OceanMetaverseApp {
           } else {
             this.sitAtHotSpringShelter(pickedSeat);
           }
-          return;
-        }
-      }
-
-      // 4-B) 해변 모닥불 중앙 화덕 터치 시 가장 가까운 빈 통나무·조개방석에 착석!
-      if (this.world.hotSpring && this.world.hotSpring.hitMesh && !this.isPlayerResting) {
-        const hsHits = this.raycaster.intersectObject(this.world.hotSpring.hitMesh, false);
-        if (hsHits.length > 0) {
-          if (this.isLyingOnTowel) {
-            this.toggleBeachTowelRest(true, true);
-          }
-          this.sitAtHotSpringShelter();
           return;
         }
       }
@@ -13358,20 +13289,6 @@ class OceanMetaverseApp {
       } else {
         return;
       }
-    }
-
-    const nearBed = (this.world && typeof this.world.findNearestPublicSunbed === 'function')
-      ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 2.85)
-      : null;
-    if (nearBed) {
-      this.lieOnPublicSunbed(nearBed);
-      return;
-    }
-
-    const hs = this.world && this.world.hotSpring;
-    if (hs && Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) <= (hs.proximityRadius || 6.8)) {
-      this.sitAtHotSpringShelter();
-      return;
     }
 
     this.sound.ensureReady();

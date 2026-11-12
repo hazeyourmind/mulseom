@@ -5434,7 +5434,7 @@ class IslandOceanWorld {
 
     // 3. 13석 규모의 통나무 벤치 & 파스텔 조개방석 좌석 (모닥불을 둥글게 바라보며 지형 높이에 밀착)
     const shellColors = ['#ff9ebb', '#fde047', '#72efdd', '#c8b6ff', '#ffb599'];
-    const seatHitGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.85, 12);
+    const seatHitGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.45, 12);
     const seatHitMat = new THREE.MeshBasicMaterial({ visible: false });
     const seats = [];
     const seatHitMeshes = [];
@@ -5519,7 +5519,7 @@ class IslandOceanWorld {
       group.add(seatGroup);
 
       const seatHit = new THREE.Mesh(seatHitGeo, seatHitMat);
-      seatHit.position.set(sx, localGroundY + 0.34, sz);
+      seatHit.position.set(sx, localGroundY + 0.22, sz);
       group.add(seatHit);
       seatHitMeshes.push(seatHit);
 
@@ -6063,25 +6063,7 @@ class IslandOceanWorld {
       }
     }
 
-    // 모바일 터치 보정을 위한 광선 근접 좌석 판정 (반경 0.90m)
-    const ray = raycaster.ray;
-    let best = null;
-    let bestSq = 0.90 * 0.90;
-    for (let i = 0; i < hs.seats.length; i++) {
-      const s = hs.seats[i];
-      const pt = { x: s.worldX, y: s.worldY, z: s.worldZ };
-      const dx = pt.x - ray.origin.x;
-      const dy = pt.y - ray.origin.y;
-      const dz = pt.z - ray.origin.z;
-      if (dx * dx + dy * dy + dz * dz > maxDist * maxDist) continue;
-      if (dx * ray.direction.x + dy * ray.direction.y + dz * ray.direction.z < 0) continue;
-      const dSq = ray.distanceSqToPoint(pt);
-      if (dSq <= bestSq) {
-        bestSq = dSq;
-        best = s;
-      }
-    }
-    return best;
+    return null;
   }
 
   setHighlightedHotSpringSeat(seat) {
@@ -12356,10 +12338,10 @@ class IslandOceanWorld {
 
     if (!this._sanctDecorHitGeo) {
       this._sanctDecorHitGeo = new THREE.CylinderGeometry(0.86, 0.86, 1.75, 12);
-      this._sanctTowelHitGeo = new THREE.BoxGeometry(1.42, 0.72, 2.18);
-      this._sanctHammockHitGeo = new THREE.BoxGeometry(2.24, 1.05, 1.24);
-      this._sanctChairHitGeo = new THREE.BoxGeometry(1.26, 1.28, 1.36);
-      this._sanctPicnicHitGeo = new THREE.BoxGeometry(1.88, 0.75, 1.68);
+      this._sanctTowelHitGeo = new THREE.BoxGeometry(0.95, 0.35, 1.65);
+      this._sanctHammockHitGeo = new THREE.BoxGeometry(1.75, 0.75, 0.88);
+      this._sanctChairHitGeo = new THREE.BoxGeometry(0.82, 0.95, 0.88);
+      this._sanctPicnicHitGeo = new THREE.BoxGeometry(1.35, 0.55, 1.25);
       this._sanctDecorHitMat = new THREE.MeshBasicMaterial({ visible: false });
     }
     let hitGeo = this._sanctDecorHitGeo;
@@ -12641,6 +12623,9 @@ class IslandOceanWorld {
           return foundDecor;
         }
       }
+    }
+    if (onlyRestable) {
+      return null;
     }
     const ray = raycaster.ray;
     let best = null;
