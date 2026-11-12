@@ -4204,6 +4204,117 @@ class IslandOceanWorld {
     return y >= 0.04 && y <= 1.40;
   }
 
+  isBlockedForShellLetter(x, z) {
+    const px = Number(x) || 0;
+    const pz = Number(z) || 0;
+
+    // 1) 해변 선베드·의자·돗자리 (worldX/worldZ 및 propX/propZ 반경 1.55m 이내)
+    if (Array.isArray(this.publicSunbeds)) {
+      for (let i = 0; i < this.publicSunbeds.length; i++) {
+        const sb = this.publicSunbeds[i];
+        if (!sb) continue;
+        if (Number.isFinite(sb.worldX) && Number.isFinite(sb.worldZ)) {
+          if (Math.hypot(px - sb.worldX, pz - sb.worldZ) <= 1.55) return true;
+        }
+        if (Number.isFinite(sb.propX) && Number.isFinite(sb.propZ)) {
+          if (Math.hypot(px - sb.propX, pz - sb.propZ) <= 1.55) return true;
+        }
+      }
+    }
+
+    // 2) 해변 모닥불 중심(반경 4.3m 이내) 및 개별 모닥불 통나무/조개방석(반경 1.25m 이내)
+    if (this.hotSpring) {
+      if (Number.isFinite(this.hotSpring.x) && Number.isFinite(this.hotSpring.z)) {
+        if (Math.hypot(px - this.hotSpring.x, pz - this.hotSpring.z) <= 4.3) return true;
+      }
+      if (Array.isArray(this.hotSpring.seats)) {
+        for (let i = 0; i < this.hotSpring.seats.length; i++) {
+          const seat = this.hotSpring.seats[i];
+          if (!seat) continue;
+          if (Number.isFinite(seat.worldX) && Number.isFinite(seat.worldZ)) {
+            if (Math.hypot(px - seat.worldX, pz - seat.worldZ) <= 1.25) return true;
+          }
+        }
+      }
+    }
+
+    // 3) 스파클라 통/푯말 (반경 1.45m 이내)
+    if (typeof this.getSparklerBucketWorldPos === 'function') {
+      const sbPos = this.getSparklerBucketWorldPos();
+      if (sbPos && Number.isFinite(sbPos.x) && Number.isFinite(sbPos.z)) {
+        if (Math.hypot(px - sbPos.x, pz - sbPos.z) <= 1.45) return true;
+      }
+    }
+
+    // 4) 장소 이동 이정표 (반경 1.5m 이내)
+    if (this.mapSignpost) {
+      const mx = Number.isFinite(this.mapSignpost.x)
+        ? this.mapSignpost.x
+        : (this.mapSignpost.group && this.mapSignpost.group.position ? this.mapSignpost.group.position.x : NaN);
+      const mz = Number.isFinite(this.mapSignpost.z)
+        ? this.mapSignpost.z
+        : (this.mapSignpost.group && this.mapSignpost.group.position ? this.mapSignpost.group.position.z : NaN);
+      if (Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(px - mx, pz - mz) <= 1.5) {
+        return true;
+      }
+    }
+    if (Array.isArray(this.mapSignpostGroups)) {
+      for (let i = 0; i < this.mapSignpostGroups.length; i++) {
+        const grp = this.mapSignpostGroups[i];
+        if (grp && grp.position && Math.hypot(px - grp.position.x, pz - grp.position.z) <= 1.5) {
+          return true;
+        }
+      }
+    }
+
+    // 5) 해변 고정 NPC (반경 1.25m 이내)
+    if (window.oceanApp && Array.isArray(window.oceanApp.npcs)) {
+      const npcs = window.oceanApp.npcs;
+      for (let i = 0; i < npcs.length; i++) {
+        const n = npcs[i];
+        if (!n) continue;
+        if (n.restSeat && Number.isFinite(n.restSeat.worldX) && Number.isFinite(n.restSeat.worldZ)) {
+          if (Math.hypot(px - n.restSeat.worldX, pz - n.restSeat.worldZ) <= 1.25) return true;
+        }
+        if (n.residentTowel && n.residentTowel.group) {
+          const tp = n.residentTowel.group.position;
+          if (Math.hypot(px - tp.x, pz - tp.z) <= 1.25) return true;
+        }
+        if (n.char && n.char.group) {
+          const np = n.char.group.position;
+          if (Math.hypot(px - np.x, pz - np.z) <= 1.25) return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  findSafeShellLetterPosition(x, z) {
+    const sx = Number.isFinite(x) ? x : 0;
+    const sz = Number.isFinite(z) ? z : 10.5;
+    if (!this.isBlockedForShellLetter(sx, sz)) {
+      return { x: sx, z: sz };
+    }
+    const baseAng = Math.atan2(sz, sx);
+    for (let dist = 0.6; dist <= 8.5; dist += 0.45) {
+      const steps = 16;
+      for (let s = 0; s < steps; s++) {
+        const offset = (s % 2 === 0 ? 1 : -1) * Math.ceil(s / 2) * ((Math.PI * 2) / steps);
+        const ang = baseAng + offset;
+        const nx = sx + Math.cos(ang) * dist;
+        const nz = sz + Math.sin(ang) * dist;
+        const nr = Math.hypot(nx, nz);
+        if (nr > 17.8 || nr < 1.5) continue;
+        if (this.getGroundHeight(nx, nz) < 0.04) continue;
+        if (!this.isBlockedForShellLetter(nx, nz)) {
+          return { x: nx, z: nz };
+        }
+      }
+    }
+    return { x: sx, z: sz };
+  }
+
   _getUprightHeartGeo() {
     if (this._uprightHeartGeo) return this._uprightHeartGeo;
     const THREE = window.THREE;
@@ -4532,6 +4643,13 @@ class IslandOceanWorld {
       sx = Math.cos(baseAng) * r;
       sz = Math.sin(baseAng) * r;
       guard++;
+    }
+
+    // 의자·돗자리·모닥불·스파클라·이정표 등 상호작용 반경 안에 겹쳐 있다면 반경 바깥의 가장 가까운 빈 모래사장 위치로 자동 보정
+    if (this.isBlockedForShellLetter(sx, sz)) {
+      const safePos = this.findSafeShellLetterPosition(sx, sz);
+      sx = safePos.x;
+      sz = safePos.z;
     }
 
     // 캐릭터 발아래 정확한 위치(sx, sz)에 놓이도록 수평 밀어내기 없이 겹침 수만 계산해 높이(stackLift)로 깜빡임 방지
@@ -12453,6 +12571,23 @@ class IslandOceanWorld {
         this.publicSunbedHitMeshes.push(hitMesh);
       }
       this.publicSunbeds.push(bedInfo);
+    }
+
+    // 기존에 로드된 조개편지가 새로 갱신된 의자/돗자리 반경과 겹치면 안전 위치로 자동 보정
+    if (Array.isArray(this.droppedShells)) {
+      for (let s = 0; s < this.droppedShells.length; s++) {
+        const sh = this.droppedShells[s];
+        if (!sh || !this.isBlockedForShellLetter(sh.x, sh.z)) continue;
+        const safePos = this.findSafeShellLetterPosition(sh.x, sh.z);
+        sh.x = safePos.x;
+        sh.z = safePos.z;
+        const groundY = Math.max(0.02, this.getGroundHeight(sh.x, sh.z));
+        sh.y = groundY + 0.014;
+        sh.baseY = sh.y;
+        if (sh.mesh) {
+          sh.mesh.position.set(sh.x, sh.y, sh.z);
+        }
+      }
     }
   }
 
