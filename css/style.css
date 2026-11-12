@@ -1647,6 +1647,25 @@ body.chill-mode #sparkler-pickup-btn {
   pointer-events: none;
 }
 
+/* 바다 대화 채팅창(#live-chat-box)이 펼쳐져 있을 때 모닥불 앉기 · 스파클라 집기 · 자리 옮기기 버튼을 오른쪽 빈 공간으로 자동 정렬 */
+body.chat-expanded #hotspring-action-btn,
+body.chat-expanded #sparkler-pickup-btn,
+body.chat-expanded #hotspring-seat-move-bar,
+body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #hotspring-action-btn,
+body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #sparkler-pickup-btn,
+body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #hotspring-seat-move-bar {
+  left: auto;
+  right: calc(16px + var(--safe-right));
+  transform: none;
+}
+
+body.chat-expanded #hotspring-action-btn:active,
+body.chat-expanded #sparkler-pickup-btn:active,
+body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #hotspring-action-btn:active,
+body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #sparkler-pickup-btn:active {
+  transform: scale(0.95);
+}
+
 /* 해저 온천 광장 24석 중 다른 좌석 클릭 시 뜨는 자리 옮기기 바 */
 .hotspring-seat-move-bar {
   position: fixed;

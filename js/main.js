@@ -861,20 +861,28 @@ class OceanMetaverseApp {
     this.linkedProvider = this.activeAccountInfo ? this.activeAccountInfo.label : null;
     this.hintHideTimer = 13.0;
 
-    // 보물 수집(별모래 단일화) · 산호 아지트 · 한정 코디 · 출석 도장 · 물멍 시계 · 바다의 기적 상태
-    const rawTr = (this.savedProfile && this.savedProfile.treasures && typeof this.savedProfile.treasures === 'object')
-      ? this.savedProfile.treasures
-      : null;
-    const mergedInitStarsand = rawTr
-      ? Math.max(0, Math.floor(Number(rawTr.starsand) || 0)) +
-        Math.max(0, Math.floor(Number(rawTr.seaglass) || 0)) +
-        Math.max(0, Math.floor(Number(rawTr.pearl) || 0))
-      : 11;
-    this.treasures = {
-      seaglass: 0,
-      pearl: 0,
-      starsand: mergedInitStarsand
-    };
+    // 보물 수집(별모래 단일화 · 회원은 기존 별모래만 유지, 비회원은 0개 리셋) · 산호 아지트 · 한정 코디 · 출석 도장 · 물멍 시계 · 바다의 기적 상태
+    if (!this.isReturningAccountOnBoot) {
+      try {
+        if (localStorage.getItem('mulseom_guest_starsand_reset_v1') !== '1') {
+          localStorage.setItem('mulseom_guest_starsand_reset_v1', '1');
+        }
+      } catch (e) {}
+      this.treasures = {
+        seaglass: 0,
+        pearl: 0,
+        starsand: 0
+      };
+    } else {
+      const rawTr = (this.savedProfile && this.savedProfile.treasures && typeof this.savedProfile.treasures === 'object')
+        ? this.savedProfile.treasures
+        : null;
+      this.treasures = {
+        seaglass: 0,
+        pearl: 0,
+        starsand: rawTr ? Math.max(0, Math.floor(Number(rawTr.starsand) || 0)) : 0
+      };
+    }
     const rawLv = Number(this.savedProfile && this.savedProfile.sanctuaryLevel);
     this.sanctuaryLevel = Number.isFinite(rawLv) ? Math.max(1, Math.min(5, Math.floor(rawLv))) : 1;
     this.unlockedCraftIds = Array.isArray(this.savedProfile && this.savedProfile.unlockedCraftIds)
@@ -1701,15 +1709,10 @@ class OceanMetaverseApp {
 
     this.visitedSpots = Array.isArray(profile.visitedSpots) ? profile.visitedSpots.filter(id => typeof id === 'string') : [];
     const rawTr = (profile.treasures && typeof profile.treasures === 'object') ? profile.treasures : null;
-    const mergedProfStarsand = rawTr
-      ? Math.max(0, Math.floor(Number(rawTr.starsand) || 0)) +
-        Math.max(0, Math.floor(Number(rawTr.seaglass) || 0)) +
-        Math.max(0, Math.floor(Number(rawTr.pearl) || 0))
-      : 11;
     this.treasures = {
       seaglass: 0,
       pearl: 0,
-      starsand: mergedProfStarsand
+      starsand: rawTr ? Math.max(0, Math.floor(Number(rawTr.starsand) || 0)) : 0
     };
     const rawLv = Number(profile.sanctuaryLevel);
     this.sanctuaryLevel = Number.isFinite(rawLv) ? Math.max(1, Math.min(5, Math.floor(rawLv))) : 1;
@@ -1858,10 +1861,10 @@ class OceanMetaverseApp {
         const pl = Math.floor(Number(this.treasures.pearl) || 0);
         const ss = Math.floor(Number(this.treasures.starsand) || 0);
         if ((sg >= 200 && pl >= 200 && ss >= 200) || ss === 900) {
-          this.treasures = { seaglass: 0, pearl: 0, starsand: 11 };
+          this.treasures = { seaglass: 0, pearl: 0, starsand: 0 };
           reverted = true;
         } else if (sg > 0 || pl > 0) {
-          this.treasures = { seaglass: 0, pearl: 0, starsand: Math.max(0, ss + sg + pl) };
+          this.treasures = { seaglass: 0, pearl: 0, starsand: Math.max(0, ss) };
           reverted = true;
         }
       }
@@ -1877,12 +1880,10 @@ class OceanMetaverseApp {
     if (!this.treasures || typeof this.treasures !== 'object') {
       this.treasures = { seaglass: 0, pearl: 0, starsand: 900 };
     } else {
-      const total = Math.floor(Number(this.treasures.starsand) || 0) +
-        Math.floor(Number(this.treasures.seaglass) || 0) +
-        Math.floor(Number(this.treasures.pearl) || 0);
+      const onlyStarsand = Math.max(0, Math.floor(Number(this.treasures.starsand) || 0));
       this.treasures.seaglass = 0;
       this.treasures.pearl = 0;
-      this.treasures.starsand = Math.max(900, total);
+      this.treasures.starsand = Math.max(900, onlyStarsand);
     }
     this.sanctuaryFoodCount = Math.max(300, Math.floor(Number(this.sanctuaryFoodCount) || 0));
     return true;
@@ -1923,7 +1924,7 @@ class OceanMetaverseApp {
     this.visitedSpots = [];
     this.favoriteFriends = [];
     this.pendingFriendRequests = [];
-    this.treasures = { seaglass: 0, pearl: 0, starsand: 11 };
+    this.treasures = { seaglass: 0, pearl: 0, starsand: 0 };
     this.sanctuaryLevel = 1;
     this.unlockedCraftIds = [];
     this.unlockedFishItems = [];
@@ -8074,12 +8075,11 @@ class OceanMetaverseApp {
       if (this.player) this.player.triggerHappy(2.2);
 
       const lockedItem = TREASURE_CRAFT_ITEMS.find(it => !this.unlockedCraftIds.includes(it.id));
-      const gemAmt = lockedItem ? 5 : 8;
       if (lockedItem) {
         this.unlockedCraftIds.push(lockedItem.id);
         this._refreshWardrobeLocks();
       }
-      this.addTreasure('starsand', gemAmt * 3, false);
+      this.addTreasure('starsand', 5, false);
 
       this.sound.playBubbleRing(prop.group.position);
       this.creaturesMgr.spawnBubbleRing(prop.group.position, true);
@@ -19184,6 +19184,14 @@ class OceanMetaverseApp {
     if (!box || !msgWrap) return;
     box.classList.remove('hidden');
     this._liveChatUnreadCount = 0;
+    const syncChatExpandedClass = () => {
+      document.body.classList.toggle(
+        'chat-expanded',
+        Boolean(box && !box.classList.contains('hidden') && !box.classList.contains('is-collapsed'))
+      );
+    };
+    this._syncLiveChatExpandedClass = syncChatExpandedClass;
+    syncChatExpandedClass();
 
     ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart', 'touchmove', 'click'].forEach(evName => {
       box.addEventListener(evName, e => {
@@ -19198,6 +19206,7 @@ class OceanMetaverseApp {
         const collapsed = box.classList.toggle('is-collapsed');
         toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         toggleBtn.textContent = collapsed ? '펼치기 ▴' : '접기 ▾';
+        syncChatExpandedClass();
         if (!collapsed) {
           this._liveChatUnreadCount = 0;
           if (unreadBadge) unreadBadge.classList.add('hidden');

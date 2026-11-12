@@ -8549,6 +8549,39 @@ class IslandOceanWorld {
     this.interactiveProps.push(propObj);
   }
 
+  _getStarSandCrystalGeo() {
+    const THREE = window.THREE;
+    if (!this._starSandCrystalGeo) {
+      if (THREE.Shape && THREE.ExtrudeGeometry) {
+        const starShape = new THREE.Shape();
+        const outerR = 0.255;
+        const innerR = 0.112;
+        for (let pt = 0; pt < 10; pt++) {
+          const ang = (pt / 10) * Math.PI * 2 - Math.PI / 2;
+          const rad = pt % 2 === 0 ? outerR : innerR;
+          const sx = Math.cos(ang) * rad;
+          const sy = -Math.sin(ang) * rad;
+          if (pt === 0) starShape.moveTo(sx, sy);
+          else starShape.lineTo(sx, sy);
+        }
+        starShape.closePath();
+        const extGeo = new THREE.ExtrudeGeometry(starShape, {
+          depth: 0.076,
+          bevelEnabled: true,
+          bevelThickness: 0.032,
+          bevelSize: 0.024,
+          bevelSegments: 3,
+          curveSegments: 4
+        });
+        extGeo.translate(0, 0, -0.038);
+        this._starSandCrystalGeo = extGeo;
+      } else {
+        this._starSandCrystalGeo = new THREE.OctahedronGeometry(0.24, 0);
+      }
+    }
+    return this._starSandCrystalGeo;
+  }
+
   _createTreasureChest(x, z, rotY) {
     const THREE = window.THREE;
     const y = this.getGroundHeight(x, z);
@@ -8585,17 +8618,28 @@ class IslandOceanWorld {
     coins.position.y = 0.25;
     root.add(coins);
 
-    // 상자 속에 가득 담긴 루비·사파이어·에메랄드 보석 결정과 은은한 황금 후광 링!
-    const gemPalette = ['#ff5d8f', '#4cc9f0', '#72efdd', '#c77dff'];
-    gemPalette.forEach((gCol, gIdx) => {
-      const gem = new THREE.Mesh(
-        this._geos.abyssCrystal,
-        new THREE.MeshPhongMaterial({ color: gCol, emissive: gCol, emissiveIntensity: 0.45, specular: 0xffffff, shininess: 120 })
-      );
-      gem.scale.setScalar(0.32);
-      gem.position.set(-0.24 + gIdx * 0.16, 0.36 + (gIdx % 2) * 0.05, (gIdx % 2 === 0 ? 1 : -1) * 0.08);
-      gem.rotation.set(0.3 * gIdx, 0.6 * gIdx, 0.2);
-      root.add(gem);
+    // 상자 속에 옹기종기 모여 반짝이는 황금 별모래 5개 (별무더기 5개 그래픽)
+    const starGeo = this._getStarSandCrystalGeo();
+    const chestStarMat = new THREE.MeshPhongMaterial({
+      color: 0xffdf59,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.52,
+      specular: 0xffffff,
+      shininess: 120
+    });
+    const starClusterLayout = [
+      { pos: [-0.26, 0.36, 0.05], rot: [-0.22, 0.38, -0.18], scale: 0.52 },
+      { pos: [-0.12, 0.40, -0.06], rot: [-0.15, -0.28, 0.12], scale: 0.56 },
+      { pos: [0.0, 0.44, 0.04], rot: [-0.10, 0.0, 0.0], scale: 0.62 },
+      { pos: [0.13, 0.40, -0.05], rot: [-0.16, 0.32, -0.14], scale: 0.56 },
+      { pos: [0.26, 0.36, 0.05], rot: [-0.24, -0.36, 0.18], scale: 0.52 }
+    ];
+    starClusterLayout.forEach(cfg => {
+      const starMesh = new THREE.Mesh(starGeo, chestStarMat);
+      starMesh.scale.setScalar(cfg.scale);
+      starMesh.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+      starMesh.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
+      root.add(starMesh);
     });
 
     const haloGeo = new THREE.RingGeometry(0.62, 0.92, 24);
@@ -10657,40 +10701,9 @@ class IslandOceanWorld {
       });
     });
 
-    if (!this._starSandCrystalGeo) {
-      if (THREE.Shape && THREE.ExtrudeGeometry) {
-        const starShape = new THREE.Shape();
-        const outerR = 0.255;
-        const innerR = 0.112;
-        for (let pt = 0; pt < 10; pt++) {
-          const ang = (pt / 10) * Math.PI * 2 - Math.PI / 2;
-          const rad = pt % 2 === 0 ? outerR : innerR;
-          const sx = Math.cos(ang) * rad;
-          const sy = -Math.sin(ang) * rad;
-          if (pt === 0) starShape.moveTo(sx, sy);
-          else starShape.lineTo(sx, sy);
-        }
-        starShape.closePath();
-        const extGeo = new THREE.ExtrudeGeometry(starShape, {
-          depth: 0.076,
-          bevelEnabled: true,
-          bevelThickness: 0.032,
-          bevelSize: 0.024,
-          bevelSegments: 3,
-          curveSegments: 4
-        });
-        extGeo.translate(0, 0, -0.038);
-        this._starSandCrystalGeo = extGeo;
-      } else {
-        this._starSandCrystalGeo = new THREE.OctahedronGeometry(0.24, 0);
-      }
-    }
+    this._getStarSandCrystalGeo();
 
-    // 공개 바다·해변 전용 보물 노드 (비밀명소에는 바다유리 생성 안 함)
-    // 분포 비율: 바다유리 최다(96개, 60%) > 무지개 자개(32개, 20%) = 별모래(32개, 20%) (총 160개)
-    // - 0~11: 해변·물가 (바다유리 6 + 무지개 자개 3 + 별모래 3)
-    // - 12~95: 얕은 바닷속 산호초·여울 해저 (바다유리 48 + 무지개 자개 18 + 별모래 18 = 84개)
-    // - 96~159: 깊은 바닷속·심해 해저 (심해 바다유리 42 + 무지개 자개 11 + 별모래 11 = 64개)
+    // 공개 바다·해변 전용 보물 노드 (해변·산호초·심해 모든 구역 보물을 100% 별모래 3D 메쉬로 통일)
     const publicTotal = 160;
     const realmExtra = 0;
     const totalNodes = publicTotal + realmExtra;
@@ -10701,47 +10714,16 @@ class IslandOceanWorld {
       const isReefNode = i >= 12 && i < 96;
       const isDeepNode = i >= 96;
 
-      let defKey = 'seaglass';
-      if (isBeachNode) {
-        defKey = i < 6 ? 'seaglass' : (i < 9 ? 'pearl' : 'starsand');
-      } else if (isReefNode) {
-        defKey = i < 60 ? 'seaglass' : (i < 78 ? 'pearl' : 'starsand');
-      } else {
-        defKey = i < 138 ? 'deep_emerald' : (i < 149 ? 'pearl' : 'starsand');
-      }
-      const isDeepEmerald = defKey === 'deep_emerald';
+      const defKey = 'starsand';
       const def = kindDefs[defKey];
       const gemMat = sharedGemMats[defKey];
       const group = new THREE.Group();
 
-      let mesh;
-      if (defKey === 'pearl') {
-        mesh = new THREE.Group();
-        const shell = new THREE.Mesh(sharedShellGeo, gemMat);
-        shell.scale.set(1.2, 0.45, 1.0);
-        mesh.add(shell);
-        const p = new THREE.Mesh(sharedPearlCoreGeo, sharedPearlCoreMat);
-        p.position.y = 0.08;
-        mesh.add(p);
-      } else if (defKey === 'starsand') {
-        mesh = new THREE.Group();
-        const starBody = new THREE.Mesh(this._starSandCrystalGeo, gemMat);
-        mesh.add(starBody);
-        const starCore = new THREE.Mesh(sharedStarCoreGeo, sharedStarCoreMat);
-        mesh.add(starCore);
-      } else if (isDeepEmerald) {
-        // 💎 심해 에메랄드 바다유리: 어두운 심해 속에서도 멀리서 영롱하게 반짝이는 에메랄드 원석 결정!
-        mesh = new THREE.Group();
-        const prism = new THREE.Mesh(sharedEmeraldGeo, gemMat);
-        prism.scale.set(0.95, 1.38, 0.90);
-        mesh.add(prism);
-        const innerGlow = new THREE.Mesh(sharedStarCoreGeo, sharedCoreGlowMat);
-        innerGlow.scale.setScalar(1.35);
-        mesh.add(innerGlow);
-      } else {
-        mesh = new THREE.Mesh(sharedGemGeo, gemMat);
-        mesh.scale.set(0.98, 1.22, 0.78);
-      }
+      const mesh = new THREE.Group();
+      const starBody = new THREE.Mesh(this._starSandCrystalGeo, gemMat);
+      mesh.add(starBody);
+      const starCore = new THREE.Mesh(sharedStarCoreGeo, sharedStarCoreMat);
+      mesh.add(starCore);
       mesh.position.y = 0.22;
       group.add(mesh);
 
