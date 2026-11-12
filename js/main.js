@@ -14533,10 +14533,12 @@ class OceanMetaverseApp {
         btn.type = 'button';
         btn.dataset.val = item.id;
         btn.title = item.label;
-        const isLocked = Boolean(item.specialTreasure && !this.unlockedCraftIds.includes(item.id));
+        const isSpecial = Boolean(item.specialTreasure);
+        const isLocked = Boolean(isSpecial && !this.unlockedCraftIds.includes(item.id));
         btn.className = 'chip-btn wardrobe-item-card'
           + (this.player.config[key] === item.id ? ' selected' : '')
-          + (isLocked ? ' locked-treasure' : '');
+          + (isSpecial ? ' special-treasure-card' : '')
+          + (isLocked ? ' locked-treasure' : (isSpecial ? ' unlocked-treasure' : ''));
 
         const img = document.createElement('img');
         img.className = 'w-item-thumb';
@@ -14548,7 +14550,7 @@ class OceanMetaverseApp {
         label.textContent = item.label.replace(/^[^\s가-힣]+\s/, '');
         const lock = document.createElement('span');
         lock.className = 'w-item-lock';
-        lock.textContent = '';
+        this._renderWardrobeSpecialBadge(lock, item, isLocked);
         btn.appendChild(img);
         btn.appendChild(label);
         btn.appendChild(lock);
@@ -14669,6 +14671,33 @@ class OceanMetaverseApp {
     }
   }
 
+  _renderWardrobeSpecialBadge(lockEl, item, isLocked) {
+    if (!lockEl) return;
+    if (!item || !item.specialTreasure) {
+      lockEl.innerHTML = '';
+      return;
+    }
+    if (isLocked) {
+      const craftDef = (typeof TREASURE_CRAFT_ITEMS !== 'undefined' && Array.isArray(TREASURE_CRAFT_ITEMS))
+        ? TREASURE_CRAFT_ITEMS.find(x => x.id === item.id)
+        : null;
+      const needStarsand = (craftDef && craftDef.cost && Number(craftDef.cost.starsand)) ||
+        (item.specialTreasure && item.specialTreasure.cost && Number(item.specialTreasure.cost.starsand)) ||
+        15;
+      lockEl.innerHTML =
+        `<svg class="w-badge-svg w-lock-svg" viewBox="0 0 16 16" aria-hidden="true">` +
+        `<rect x="3.2" y="7" width="9.6" height="7.2" rx="2" fill="#f8fafc" stroke="#334155" stroke-width="1.1"/>` +
+        `<path d="M5.2 7V5.1a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round"/>` +
+        `</svg>` +
+        `<span class="w-lock-cost title-font">${needStarsand}</span>`;
+    } else {
+      lockEl.innerHTML =
+        `<svg class="w-badge-svg w-star-svg" viewBox="0 0 24 24" aria-hidden="true">` +
+        `<polygon points="12,2.2 15.0,8.4 21.8,9.3 16.9,14.1 18.1,20.9 12,17.6 5.9,20.9 7.1,14.1 2.2,9.3 9.0,8.4" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.6" stroke-linejoin="round"/>` +
+        `</svg>`;
+    }
+  }
+
   _wardrobeThumbOpts() {
     const presets = window.Game.CHARACTER_PRESETS;
     const cfg = this.player ? this.player.config : {};
@@ -14692,11 +14721,18 @@ class OceanMetaverseApp {
       } else {
         reg.box.querySelectorAll('.chip-btn').forEach(el => {
           const item = (reg.list || []).find(x => x.id === el.dataset.val);
-          const locked = Boolean(item && item.specialTreasure && !this.unlockedCraftIds.includes(item.id));
+          const isSpecial = Boolean(item && item.specialTreasure);
+          const locked = Boolean(isSpecial && !this.unlockedCraftIds.includes(item.id));
+          el.classList.toggle('special-treasure-card', isSpecial);
           el.classList.toggle('locked-treasure', locked);
-          if (item && (key === 'hairStyle' || key === 'eyeStyle') && el.querySelector) {
-            const img = el.querySelector('.w-item-thumb');
-            if (img) img.src = window.Game.getWardrobeItemThumbUrl(key, item.id, thumbOpts);
+          el.classList.toggle('unlocked-treasure', Boolean(isSpecial && !locked));
+          if (el.querySelector) {
+            const lockEl = el.querySelector('.w-item-lock');
+            if (lockEl) this._renderWardrobeSpecialBadge(lockEl, item, locked);
+            if (item && (key === 'hairStyle' || key === 'eyeStyle')) {
+              const img = el.querySelector('.w-item-thumb');
+              if (img) img.src = window.Game.getWardrobeItemThumbUrl(key, item.id, thumbOpts);
+            }
           }
           el.classList.toggle('selected', el.dataset.val === this.player.config[key]);
         });
