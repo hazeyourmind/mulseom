@@ -25348,8 +25348,8 @@ class OceanMetaverseApp {
         while (diff < -Math.PI) diff += Math.PI * 2;
         pInst.root.rotation.y += diff * Math.min(1, dt * 5.2);
         this.world.animateCustomFishMesh(pInst.root, elapsed, 0.78, pInst);
-      } else if ((pInst.fishRef && pInst.fishRef.publicMode === 'free') || this.waterState === 'land') {
-        // [자유 유영 모드 ('free') 또는 플레이어가 해변 육지에 있을 때]:
+      } else if (pInst.fishRef && pInst.fishRef.publicMode === 'free') {
+        // [자유 유영 모드 ('free')]:
         // 플레이어 각도를 따라 섬 둘레를 빙빙 돌지 않고, 메인 해변 정면 앞바다 구역에서 차분하고 평화롭게 웨이포인트 유영!
         pInst.affectionLoopPhase = 0;
         pInst.aiTimer = (typeof pInst.aiTimer === 'number' ? pInst.aiTimer : 5.5) - dt;
@@ -25442,82 +25442,138 @@ class OceanMetaverseApp {
         pInst.root.position.y += (targetY - pInst.root.position.y) * Math.min(1, dt * 3.2);
         pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeFreePos.gY, 0.85, -0.58);
       } else {
-        // [내 옆 단짝 모드 ('buddy') & 플레이어가 물속에 있을 때]:
-        // 강제 360도 공전(affectionLoopPhase) 없이 최대 속도를 제한하여 내 캐릭터 곁으로 부드럽게 헤엄쳐 동행!
+        // [내 옆 단짝 모드 ('buddy', publicMode !== 'free')]:
         pInst.affectionLoopPhase = 0;
-        const isInteractingOtherCreature = Boolean(
-          (this.observingCreature && this.observingCreature !== pInst.creatureAdapter) ||
-          (this.swimTogetherSession && this.swimTogetherSession.creature !== pInst.creatureAdapter)
-        );
-        let tx;
-        let tz;
-        if (isInteractingOtherCreature) {
-          tx = this.playerPos.x - Math.cos(this.playerRotY) * 2.0 - Math.sin(this.playerRotY) * 1.4;
-          tz = this.playerPos.z + Math.sin(this.playerRotY) * 2.0 - Math.cos(this.playerRotY) * 1.4;
-        } else {
-          tx = this.playerPos.x + Math.cos(this.playerRotY) * 1.55 - Math.sin(this.playerRotY) * 0.45;
-          tz = this.playerPos.z - Math.sin(this.playerRotY) * 1.55 - Math.cos(this.playerRotY) * 0.45;
-        }
-        const desiredY = this.playerPos.y + 0.15;
+        const pRotY = this.playerRotY || 0;
+        const pSpeed = this.playerCurrentSpeed || 0;
+        if (typeof pInst._buddyFollowYaw !== 'number') pInst._buddyFollowYaw = pRotY;
+        let yawDiff = pRotY - pInst._buddyFollowYaw;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        pInst._buddyFollowYaw += yawDiff * Math.min(1, dt * (pSpeed > 0.22 ? 4.5 : 1.2));
+        const refYaw = pInst._buddyFollowYaw;
 
-        // 주변 야생 바다 생물과 최소 2.2m 거리 유지 (0.25초 주기 경량화 & AABB 사전 필터)
-        pInst._creatureGreetCheckAcc = (pInst._creatureGreetCheckAcc || 0) + dt;
-        if (pInst._creatureGreetCheckAcc >= 0.25) {
-          pInst._creatureGreetCheckAcc = 0;
-          let pushX = 0;
-          let pushZ = 0;
-          if (this.creaturesMgr && Array.isArray(this.creaturesMgr.creatures)) {
-            for (let i = 0; i < this.creaturesMgr.creatures.length; i++) {
-              const c = this.creaturesMgr.creatures[i];
-              if (!c || !c.mesh || !c.mesh.visible) continue;
-              const cdx = tx - c.mesh.position.x;
-              const cdz = tz - c.mesh.position.z;
-              if (Math.abs(cdx) < 2.2 && Math.abs(cdz) < 2.2) {
-                const distSq = cdx * cdx + cdz * cdz;
-                if (distSq > 0.0001 && distSq < 4.84) {
-                  const cDist = Math.sqrt(distSq);
-                  const push = 2.2 - cDist;
-                  pushX += (cdx / cDist) * push;
-                  pushZ += (cdz / cDist) * push;
-                }
-              }
-            }
+        if (this.waterState !== 'land') {
+          // 1) 플레이어가 물속에 있을 때: 야생 단짝 생물처럼 플레이어 수영 속도에 맞춰 뒤처짐 없이 즉각 곁에서 동행!
+          const isInteractingOtherCreature = Boolean(
+            (this.observingCreature && this.observingCreature !== pInst.creatureAdapter) ||
+            (this.swimTogetherSession && this.swimTogetherSession.creature !== pInst.creatureAdapter)
+          );
+          let tx;
+          let tz;
+          if (isInteractingOtherCreature) {
+            tx = this.playerPos.x - Math.cos(refYaw) * 2.0 - Math.sin(refYaw) * 1.4;
+            tz = this.playerPos.z + Math.sin(refYaw) * 2.0 - Math.cos(refYaw) * 1.4;
+          } else {
+            tx = this.playerPos.x + Math.cos(refYaw) * 1.55 - Math.sin(refYaw) * 0.45;
+            tz = this.playerPos.z - Math.sin(refYaw) * 1.55 - Math.cos(refYaw) * 0.45;
           }
-          pInst._cachedSepX = pushX;
-          pInst._cachedSepZ = pushZ;
-        }
-        tx += (pInst._cachedSepX || 0);
-        tz += (pInst._cachedSepZ || 0);
-        const safeTarget = this._ensurePublicFishDeepWaterPos(tx, tz, 25.8);
-        tx = safeTarget.x;
-        tz = safeTarget.z;
-        const ty = this._clampFishSafeWaterY(desiredY, safeTarget.gY, 0.85, -0.55);
+          const safeTarget = this._ensurePublicFishDeepWaterPos(tx, tz, 25.5);
+          tx = safeTarget.x;
+          tz = safeTarget.z;
+          const ty = this._clampFishSafeWaterY(
+            this.playerPos.y + 0.15 + Math.sin(elapsed * 2.2) * 0.08,
+            safeTarget.gY,
+            0.85,
+            -0.55
+          );
+          pInst._lastShoreAng = Math.atan2(tz, tx);
 
-        const dx = tx - pInst.root.position.x;
-        const dy = ty - pInst.root.position.y;
-        const dz = tz - pInst.root.position.z;
-        const distXZ = Math.hypot(dx, dz);
-        const maxStepXZ = 2.4 * dt;
-        if (distXZ > 0.001) {
-          const stepXZ = Math.min(distXZ * Math.min(1, dt * 4.2), maxStepXZ);
-          pInst.root.position.x += (dx / distXZ) * stepXZ;
-          pInst.root.position.z += (dz / distXZ) * stepXZ;
-        }
-        pInst.root.position.y += dy * Math.min(1, dt * 4.5);
+          // 플레이어가 먼 곳에서 바다로 입수했거나 순간이동해 거리가 14m 이상 벌어졌을 때는 시야 근처(4.2m) 안전 수심으로 즉시 당겨 합류
+          const rawDistXZ = Math.hypot(tx - pInst.root.position.x, tz - pInst.root.position.z);
+          if (rawDistXZ >= 14.0) {
+            const pullAng = Math.atan2(pInst.root.position.z - tz, pInst.root.position.x - tx);
+            const snapSafe = this._ensurePublicFishDeepWaterPos(
+              tx + Math.cos(pullAng) * 4.2,
+              tz + Math.sin(pullAng) * 4.2,
+              25.5
+            );
+            pInst.root.position.x = snapSafe.x;
+            pInst.root.position.z = snapSafe.z;
+            pInst.root.position.y = this._clampFishSafeWaterY(ty, snapSafe.gY, 0.85, -0.55);
+          }
 
-        const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.8);
-        pInst.root.position.x = safeNow.x;
-        pInst.root.position.z = safeNow.z;
-        pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeNow.gY, 0.85, -0.55);
+          const dx = tx - pInst.root.position.x;
+          const dy = ty - pInst.root.position.y;
+          const dz = tz - pInst.root.position.z;
+          const distXZ = Math.hypot(dx, dz);
+          const maxStepXZ = Math.max(9.5, pSpeed * 1.6) * dt;
+          if (distXZ > 0.001) {
+            const stepXZ = Math.min(distXZ * Math.min(1, dt * 5.5), maxStepXZ);
+            pInst.root.position.x += (dx / distXZ) * stepXZ;
+            pInst.root.position.z += (dz / distXZ) * stepXZ;
+          }
+          pInst.root.position.y += dy * Math.min(1, dt * 5.5);
 
-        if (distXZ > 0.08) {
-          const desiredYaw = Math.atan2(dx, dz);
+          const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.5);
+          pInst.root.position.x = safeNow.x;
+          pInst.root.position.z = safeNow.z;
+          pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeNow.gY, 0.85, -0.55);
+
+          const desiredYaw = ((distXZ > 0.12 && pSpeed > 0.25) || distXZ > 0.45)
+            ? Math.atan2(dx, dz)
+            : refYaw;
           let diff = desiredYaw - pInst.root.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          pInst.root.rotation.y += diff * Math.min(1, dt * 4.8);
+          pInst.root.rotation.y += diff * Math.min(1, dt * (distXZ > 0.12 ? 6.5 : 4.2));
+          this.world.animateCustomFishMesh(pInst.root, elapsed, pSpeed > 0.25 ? 1.35 : 0.95, pInst);
+        } else {
+          // 2) 플레이어가 육지('land')에 있을 때: 먼 바다로 흩어지지 않고 플레이어와 가장 가까운 해안가 안전 수심(25.8m)에서 대기하며 마중!
+          const pHypot = Math.hypot(this.playerPos.x, this.playerPos.z);
+          if (typeof pInst._lastShoreAng !== 'number') {
+            pInst._lastShoreAng = pHypot > 1.0
+              ? Math.atan2(this.playerPos.z, this.playerPos.x)
+              : Math.atan2(pInst.root.position.z || 26.0, pInst.root.position.x || 0);
+          }
+          if (pHypot > 3.5) {
+            const targetShoreAng = Math.atan2(this.playerPos.z, this.playerPos.x);
+            let angDiff = targetShoreAng - pInst._lastShoreAng;
+            while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+            while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+            pInst._lastShoreAng += angDiff * Math.min(1, dt * 2.2);
+          }
+          const waitAng = pInst._lastShoreAng + Math.sin(elapsed * 0.55) * 0.08;
+          const shoreR = 25.8 + Math.sin(elapsed * 0.8) * 0.45;
+          const safeShore = this._ensurePublicFishDeepWaterPos(
+            Math.cos(waitAng) * shoreR,
+            Math.sin(waitAng) * shoreR,
+            25.8
+          );
+          const tx = safeShore.x;
+          const tz = safeShore.z;
+          const ty = this._clampFishSafeWaterY(
+            -1.35 + Math.sin(elapsed * 1.4) * 0.10,
+            safeShore.gY,
+            0.85,
+            -0.55
+          );
+          const dx = tx - pInst.root.position.x;
+          const dy = ty - pInst.root.position.y;
+          const dz = tz - pInst.root.position.z;
+          const distXZ = Math.hypot(dx, dz);
+          const maxShoreStep = 4.2 * dt;
+          if (distXZ > 0.001) {
+            const stepXZ = Math.min(distXZ * Math.min(1, dt * 3.2), maxShoreStep);
+            pInst.root.position.x += (dx / distXZ) * stepXZ;
+            pInst.root.position.z += (dz / distXZ) * stepXZ;
+          }
+          pInst.root.position.y += dy * Math.min(1, dt * 3.5);
+
+          const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.8);
+          pInst.root.position.x = safeNow.x;
+          pInst.root.position.z = safeNow.z;
+          pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeNow.gY, 0.85, -0.55);
+
+          const desiredYaw = distXZ > 0.35
+            ? Math.atan2(dx, dz)
+            : Math.atan2(this.playerPos.x - pInst.root.position.x, this.playerPos.z - pInst.root.position.z);
+          let diff = desiredYaw - pInst.root.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          pInst.root.rotation.y += diff * Math.min(1, dt * 3.8);
+          this.world.animateCustomFishMesh(pInst.root, elapsed, distXZ > 0.35 ? 1.15 : 0.82, pInst);
         }
-        this.world.animateCustomFishMesh(pInst.root, elapsed, 1.15, pInst);
       }
     } else if (this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
       this._publicOutingFishInstance.root.visible = false;
