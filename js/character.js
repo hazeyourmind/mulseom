@@ -4526,7 +4526,7 @@ class CuteCharacter {
       this.waveTimer = Math.max(0, this.waveTimer - dt);
     }
     if (this.isHoldingSparkler || this.sparklerTimer > 0) {
-      if (isUnderwater || isSurface || isTowelLying || isOtterFloating) {
+      if (isUnderwater || isSurface || isOtterFloating) {
         this.stopSparkler();
       } else {
         this.isHoldingSparkler = true;
@@ -5405,21 +5405,32 @@ class CuteCharacter {
     // ═══════════════════════════════════════════════════════════════════════════
     // [해변 스파클라(불꽃놀이) 오른팔 오버레이 모션]
     // 얼굴을 절대 가리지 않도록 오른팔을 몸통 오른쪽 바깥(화면 왼쪽 여백 방향)으로 활짝 벌려
-    // 캐릭터 머리 옆 허공에서 시원하게 좌우·8자로 흔드는 오버레이 애니메이션!
+    // 서 있거나 걸을 때·모닥불/의자 착석 시·타올/선베드 눕기 시 모두 허공에서 시원하게 흔드는 오버레이 애니메이션!
     // ═══════════════════════════════════════════════════════════════════════════
-    if ((this.isHoldingSparkler || this.sparklerTimer > 0) && !activeEmote && !activeFishInteract && !isTowelLying && !isOtterFloating && !isUnderwater && !isSurface) {
+    if ((this.isHoldingSparkler || this.sparklerTimer > 0) && !activeEmote && !activeFishInteract && !isOtterFloating && !isUnderwater && !isSurface) {
       const spkWave1 = Math.sin(idleT * 4.8);
       const spkWave2 = Math.sin(idleT * 9.6);
-      const baseLiftX = isResting ? -0.46 : -0.42;
-      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseLiftX + spkWave2 * 0.10, 15);
-      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.22 + spkWave1 * 0.10, 15);
-      this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 1.38 + spkWave1 * 0.22, 15);
-      rElbowX = -0.26 + spkWave2 * 0.10;
-      rElbowZ = 0.30 + spkWave1 * 0.18;
-      rHandX = spkWave2 * 0.12;
-      rHandZ = 0.10 + spkWave1 * 0.22;
-      if (!isMoving) {
-        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.05 + spkWave1 * 0.05, 10);
+      if (isTowelLying) {
+        // 타올·선베드에 누워 있을 때(bodyPivot.rotation.x ≈ -1.48): 얼굴을 가리지 않고 오른팔을 몸 바깥쪽 하늘 방향 대각선으로 들어 살랑살랑 흔듦
+        this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.16 + spkWave2 * 0.08, 15);
+        this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.18 + spkWave1 * 0.08, 15);
+        this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.86 + spkWave1 * 0.16, 15);
+        rElbowX = -0.32 + spkWave2 * 0.08;
+        rElbowZ = 0.20 + spkWave1 * 0.14;
+        rHandX = spkWave2 * 0.10;
+        rHandZ = 0.08 + spkWave1 * 0.18;
+      } else {
+        const baseLiftX = isResting ? -0.46 : -0.42;
+        this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseLiftX + spkWave2 * 0.10, 15);
+        this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.22 + spkWave1 * 0.10, 15);
+        this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 1.38 + spkWave1 * 0.22, 15);
+        rElbowX = -0.26 + spkWave2 * 0.10;
+        rElbowZ = 0.30 + spkWave1 * 0.18;
+        rHandX = spkWave2 * 0.12;
+        rHandZ = 0.10 + spkWave1 * 0.22;
+        if (!isMoving) {
+          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.05 + spkWave1 * 0.05, 10);
+        }
       }
     }
 
