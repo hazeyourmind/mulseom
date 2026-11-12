@@ -9831,77 +9831,367 @@ class SeaCreaturesManager {
     return fxRecord;
   }
 
-  // 해변 스파클라(불꽃놀이 막대) 끝단에서 황금·산호핑크·민트·화이트 불티가 톡톡 튀며 중력으로 흩날리는 월드 파티클
-  // (셰이더 재컴파일 방지를 위해 PointLight는 절대 사용하지 않고 공유 지오메트리 + AdditiveBlending MeshBasicMaterial 풀링 사용)
+  // =========================================================================
+  // [실제 스파클라 레퍼런스 기반 3단 불꽃 파티클 시스템]
+  // ① 눈부신 백열 코어(#ffffff -> #fff3c4)
+  // ② 바늘처럼 가늘고 긴 금빛 직선 광선(Primary Needle Streaks: 0.15m ~ 0.65m)
+  // ③ 직선 광선 끝단에서 6~8갈래로 파바박 터지는 별꽃(Starburst Pop: ✦/✳ 솔잎·성게 모양 2차 파열)
+  // (셰이더 재컴파일 방지를 위해 PointLight는 절대 사용하지 않고 AdditiveBlending + depthWrite: false 사용)
+  // =========================================================================
+  _ensureSparklerVisualShared() {
+    if (this._sparklerShared) return this._sparklerShared;
+    const THREE = window.THREE;
+
+    // 1) 직선 바늘 광선(Streak) 전용 64x256 그라데이션 텍스처 (#ffffff -> #fff3c4 -> #ffd166 -> #ff9f1c)
+    const stCvs = document.createElement('canvas');
+    stCvs.width = 64;
+    stCvs.height = 256;
+    const sCtx = stCvs.getContext('2d');
+    for (let y = 0; y < 256; y++) {
+      const v = y / 255; // v=0: 막대 쪽 뿌리, v=1: 뻗어나가는 바늘 끝단
+      const env = Math.sin(Math.pow(v, 0.65) * Math.PI);
+      const halfW = Math.max(1.2, 18 * (1 - v * 0.55) * env);
+      const g = sCtx.createLinearGradient(32 - halfW, y, 32 + halfW, y);
+      let coreCol = 'rgba(255, 255, 255, 0.98)';
+      let midCol = 'rgba(255, 243, 196, 0.85)';
+      let edgeCol = 'rgba(255, 159, 28, 0.0)';
+      if (v > 0.72) {
+        coreCol = 'rgba(255, 243, 196, 0.95)';
+        midCol = 'rgba(255, 209, 102, 0.80)';
+      } else if (v < 0.18) {
+        coreCol = `rgba(255, 255, 255, ${(v / 0.18).toFixed(2)})`;
+        midCol = `rgba(255, 209, 102, ${(v / 0.18 * 0.75).toFixed(2)})`;
+      }
+      g.addColorStop(0.0, edgeCol);
+      g.addColorStop(0.32, midCol);
+      g.addColorStop(0.50, coreCol);
+      g.addColorStop(0.68, midCol);
+      g.addColorStop(1.0, edgeCol);
+      sCtx.fillStyle = g;
+      sCtx.fillRect(32 - halfW, y, halfW * 2, 1.5);
+    }
+    const streakTex = new THREE.CanvasTexture(stCvs);
+
+    // 2) 직선 광선 끝단에서 톡 터지는 6~8갈래 별꽃(Starburst Pop: ✦/✳ 솔잎·성게 모양) 텍스처 3종
+    const buildStarburstTex = (mainSpikes, seedOffset) => {
+      const bCvs = document.createElement('canvas');
+      bCvs.width = 256;
+      bCvs.height = 256;
+      const bCtx = bCvs.getContext('2d');
+      const cx = 128;
+      const cy = 128;
+
+      // 은은한 앰버-골드 배경 후광
+      const glow = bCtx.createRadialGradient(cx, cy, 1, cx, cy, 58);
+      glow.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      glow.addColorStop(0.18, 'rgba(255, 243, 196, 0.85)');
+      glow.addColorStop(0.45, 'rgba(255, 209, 102, 0.28)');
+      glow.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+      bCtx.fillStyle = glow;
+      bCtx.fillRect(0, 0, 256, 256);
+
+      // 솔잎·성게처럼 뾰족하게 뻗은 12~16갈래의 보조 잔가지 침
+      const subSpikes = mainSpikes * 2;
+      for (let i = 0; i < subSpikes; i++) {
+        const ang = (i / subSpikes) * Math.PI * 2 + seedOffset + Math.sin(i * 2.7) * 0.14;
+        const len = 36 + ((i * 19) % 38);
+        bCtx.save();
+        bCtx.translate(cx, cy);
+        bCtx.rotate(ang);
+        const sg = bCtx.createLinearGradient(0, 0, len, 0);
+        sg.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+        sg.addColorStop(0.35, 'rgba(255, 209, 102, 0.82)');
+        sg.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+        bCtx.fillStyle = sg;
+        bCtx.beginPath();
+        bCtx.moveTo(0, -1.1);
+        bCtx.lineTo(len, 0);
+        bCtx.lineTo(0, 1.1);
+        bCtx.closePath();
+        bCtx.fill();
+        bCtx.restore();
+      }
+
+      // 핵심 6~8갈래 길고 날카로운 별꽃 바늘 광선
+      for (let i = 0; i < mainSpikes; i++) {
+        const ang = (i / mainSpikes) * Math.PI * 2 + seedOffset * 0.5 + ((i % 2 === 0) ? 0.06 : -0.05);
+        const len = (i % 2 === 0) ? 120 : 88 + (i % 3) * 12;
+        const w = (i % 2 === 0) ? 2.6 : 1.9;
+        bCtx.save();
+        bCtx.translate(cx, cy);
+        bCtx.rotate(ang);
+        const mg = bCtx.createLinearGradient(0, 0, len, 0);
+        mg.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        mg.addColorStop(0.24, 'rgba(255, 243, 196, 0.96)');
+        mg.addColorStop(0.65, 'rgba(255, 209, 102, 0.82)');
+        mg.addColorStop(0.90, 'rgba(255, 159, 28, 0.45)');
+        mg.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+        bCtx.fillStyle = mg;
+        bCtx.beginPath();
+        bCtx.moveTo(0, -w);
+        bCtx.lineTo(len, 0);
+        bCtx.lineTo(0, w);
+        bCtx.closePath();
+        bCtx.fill();
+        bCtx.restore();
+      }
+
+      // 중심 백열 점 (#ffffff)
+      const cDot = bCtx.createRadialGradient(cx, cy, 0, cx, cy, 14);
+      cDot.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      cDot.addColorStop(0.6, 'rgba(255, 248, 220, 0.95)');
+      cDot.addColorStop(1.0, 'rgba(255, 209, 102, 0.0)');
+      bCtx.fillStyle = cDot;
+      bCtx.beginPath();
+      bCtx.arc(cx, cy, 14, 0, Math.PI * 2);
+      bCtx.fill();
+
+      return new THREE.CanvasTexture(bCvs);
+    };
+
+    // 직선 광선용 2축 직교 리본 지오메트리 (y=0이 시작점, y=1이 바늘 끝단)
+    const buildCrossedRibbonGeo = () => {
+      const g1 = new THREE.PlaneGeometry(0.028, 1.0);
+      g1.translate(0, 0.5, 0);
+      const g2 = new THREE.PlaneGeometry(0.028, 1.0);
+      g2.rotateY(Math.PI * 0.5);
+      g2.translate(0, 0.5, 0);
+      const pos1 = g1.attributes.position.array;
+      const pos2 = g2.attributes.position.array;
+      const uv1 = g1.attributes.uv.array;
+      const uv2 = g2.attributes.uv.array;
+      const idx1 = g1.index.array;
+      const idx2 = g2.index.array;
+
+      const merged = new THREE.BufferGeometry();
+      const positions = new Float32Array(pos1.length + pos2.length);
+      positions.set(pos1, 0);
+      positions.set(pos2, pos1.length);
+      const uvs = new Float32Array(uv1.length + uv2.length);
+      uvs.set(uv1, 0);
+      uvs.set(uv2, uv1.length);
+      const vOffset = pos1.length / 3;
+      const indices = new Uint16Array(idx1.length + idx2.length);
+      indices.set(idx1, 0);
+      for (let i = 0; i < idx2.length; i++) indices[idx1.length + i] = idx2[i] + vOffset;
+
+      merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      merged.setIndex(new THREE.BufferAttribute(indices, 1));
+      return merged;
+    };
+
+    // 끝단 별꽃(Starburst Pop)용 2축 교차 평면 지오메트리
+    const buildCrossedStarGeo = () => {
+      const p1 = new THREE.PlaneGeometry(1.0, 1.0);
+      const p2 = new THREE.PlaneGeometry(1.0, 1.0);
+      p2.rotateY(Math.PI * 0.42);
+      p2.rotateX(0.32);
+      const pos1 = p1.attributes.position.array;
+      const pos2 = p2.attributes.position.array;
+      const uv1 = p1.attributes.uv.array;
+      const uv2 = p2.attributes.uv.array;
+      const idx1 = p1.index.array;
+      const idx2 = p2.index.array;
+
+      const merged = new THREE.BufferGeometry();
+      const positions = new Float32Array(pos1.length + pos2.length);
+      positions.set(pos1, 0);
+      positions.set(pos2, pos1.length);
+      const uvs = new Float32Array(uv1.length + uv2.length);
+      uvs.set(uv1, 0);
+      uvs.set(uv2, uv1.length);
+      const vOffset = pos1.length / 3;
+      const indices = new Uint16Array(idx1.length + idx2.length);
+      indices.set(idx1, 0);
+      for (let i = 0; i < idx2.length; i++) indices[idx1.length + i] = idx2[i] + vOffset;
+
+      merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      merged.setIndex(new THREE.BufferAttribute(indices, 1));
+      return merged;
+    };
+
+    const streakTints = [0xffffff, 0xfff3c4, 0xffd166, 0xff9f1c];
+    const starTexs = [
+      buildStarburstTex(6, 0.12),
+      buildStarburstTex(7, 0.48),
+      buildStarburstTex(8, 0.85)
+    ];
+
+    this._sparklerShared = {
+      upVec: new THREE.Vector3(0, 1, 0),
+      tmpDir: new THREE.Vector3(),
+      streakGeo: buildCrossedRibbonGeo(),
+      starGeo: buildCrossedStarGeo(),
+      streakMats: streakTints.map((col) => new THREE.MeshBasicMaterial({
+        map: streakTex,
+        color: col,
+        transparent: true,
+        opacity: 0.98,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })),
+      starMats: starTexs.map((tex) => new THREE.MeshBasicMaterial({
+        map: tex,
+        color: 0xfff8e1,
+        transparent: true,
+        opacity: 0.98,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      }))
+    };
+    return this._sparklerShared;
+  }
+
+  _acquireSparklerMesh(geo, mat) {
+    const THREE = window.THREE;
+    let mesh = this._sparklerMeshPool.pop();
+    if (!mesh) {
+      mesh = new THREE.Mesh(geo, mat);
+    } else {
+      mesh.geometry = geo;
+      mesh.material = mat;
+      mesh.visible = true;
+    }
+    return mesh;
+  }
+
+  // 광선 끝단에서 6~8갈래 별꽃(✦/✳)이 파바박! 터지는 2차 스파크 생성
+  _spawnSparklerStarburstPop(x, y, z, parentDirX = 0, parentDirY = 0, parentDirZ = 0) {
+    if (!this.scene || this.sparklerParticles.length >= 240) return;
+    const sh = this._ensureSparklerVisualShared();
+    const mat = sh.starMats[(Math.random() * sh.starMats.length) | 0];
+    const mesh = this._acquireSparklerMesh(sh.starGeo, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+    const maxScale = 0.16 + Math.random() * 0.18;
+    mesh.scale.setScalar(maxScale * 0.35);
+    this.scene.add(mesh);
+
+    this.sparklerParticles.push({
+      kind: 'starburst',
+      mesh,
+      vx: parentDirX * 0.25,
+      vy: parentDirY * 0.25 - 0.15,
+      vz: parentDirZ * 0.25,
+      gravity: 1.4,
+      age: 0,
+      maxLife: 0.08 + Math.random() * 0.065,
+      baseScale: maxScale,
+      spinZ: (Math.random() - 0.5) * 8.0
+    });
+
+    // 별꽃이 터질 때 끝단에서 꺾여 튀어나가는 2~3가닥의 잔가지 마이크로 침(Micro-Needle) 연출
+    const splinterCount = 1 + ((Math.random() * 2) | 0);
+    for (let s = 0; s < splinterCount; s++) {
+      if (this.sparklerParticles.length >= 240) break;
+      const sMat = sh.streakMats[2 + ((Math.random() * 2) | 0)]; // #ffd166 또는 #ff9f1c
+      const sMesh = this._acquireSparklerMesh(sh.streakGeo, sMat);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = (Math.random() - 0.5) * Math.PI;
+      const dx = Math.cos(theta) * Math.cos(phi);
+      const dy = Math.sin(phi);
+      const dz = Math.sin(theta) * Math.cos(phi);
+      sh.tmpDir.set(dx, dy, dz).normalize();
+      sMesh.position.set(x, y, z);
+      sMesh.quaternion.setFromUnitVectors(sh.upVec, sh.tmpDir);
+      const sLen = 0.065 + Math.random() * 0.095;
+      sMesh.scale.set(0.65, sLen * 0.5, 0.65);
+      this.scene.add(sMesh);
+
+      this.sparklerParticles.push({
+        kind: 'streak',
+        mesh: sMesh,
+        startX: x,
+        startY: y,
+        startZ: z,
+        dirX: sh.tmpDir.x,
+        dirY: sh.tmpDir.y,
+        dirZ: sh.tmpDir.z,
+        targetLen: sLen,
+        widthScale: 0.65,
+        speed: 0.55 + Math.random() * 0.45,
+        gravity: 1.8,
+        age: 0,
+        maxLife: 0.055 + Math.random() * 0.045,
+        willPopStarburst: false,
+        poppedStarburst: true
+      });
+    }
+  }
+
   emitSparklerSparks(worldPos, dt = 0.016, burstCount = 0) {
     if (!worldPos || !this.scene) return;
-    const THREE = window.THREE;
-    if (!this._sparklerShared) {
-      const colors = [0xffe066, 0xff8fab, 0x72efdd, 0xffffff];
-      this._sparklerShared = {
-        geo: new THREE.OctahedronGeometry(0.032, 0),
-        mats: colors.map((col) => new THREE.MeshBasicMaterial({
-          color: col,
-          transparent: true,
-          opacity: 0.96,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        }))
-      };
-    }
+    const sh = this._ensureSparklerVisualShared();
 
     let spawnCount = burstCount > 0 ? burstCount : 0;
     if (dt > 0) {
-      this._sparklerEmitAccum = (this._sparklerEmitAccum || 0) + dt * 21.0;
+      this._sparklerEmitAccum = (this._sparklerEmitAccum || 0) + dt * 52.0;
       const whole = Math.floor(this._sparklerEmitAccum);
       if (whole > 0) {
         this._sparklerEmitAccum -= whole;
-        spawnCount += Math.min(4, whole);
+        spawnCount += Math.min(7, whole);
       }
     }
     if (spawnCount <= 0) return;
 
-    const sh = this._sparklerShared;
     for (let i = 0; i < spawnCount; i++) {
-      if (this.sparklerParticles.length >= 160) break;
-      const mat = sh.mats[(Math.random() * sh.mats.length) | 0];
-      let mesh = this._sparklerMeshPool.pop();
-      if (!mesh) {
-        mesh = new THREE.Mesh(sh.geo, mat);
+      if (this.sparklerParticles.length >= 230) break;
+
+      // 방사형 3D 방향 벡터 계산
+      const theta = Math.random() * Math.PI * 2;
+      const uRand = Math.random() * 2 - 1;
+      const rHoriz = Math.sqrt(Math.max(0, 1 - uRand * uRand));
+      const dx = Math.cos(theta) * rHoriz;
+      const dy = uRand * 0.92 + 0.08;
+      const dz = Math.sin(theta) * rHoriz;
+      sh.tmpDir.set(dx, dy, dz).normalize();
+
+      // 레퍼런스 사진처럼 짧은 침(0.15~0.28m), 중간 침(0.30~0.45m), 아주 긴 침(0.48~0.66m) 불규칙 혼합
+      const lenRoll = Math.random();
+      let targetLen;
+      if (lenRoll < 0.44) {
+        targetLen = 0.15 + Math.random() * 0.13;
+      } else if (lenRoll < 0.82) {
+        targetLen = 0.29 + Math.random() * 0.16;
       } else {
-        mesh.material = mat;
-        mesh.visible = true;
+        targetLen = 0.46 + Math.random() * 0.20;
       }
 
-      const theta = Math.random() * Math.PI * 2;
-      const phi = (Math.random() - 0.32) * Math.PI * 0.85;
-      const speed = 0.75 + Math.random() * 1.45;
-      const cosPhi = Math.cos(phi);
-      const vx = Math.cos(theta) * cosPhi * speed;
-      const vy = Math.sin(phi) * speed + 0.55;
-      const vz = Math.sin(theta) * cosPhi * speed;
+      const matIdx = lenRoll > 0.75 ? 0 : ((Math.random() * sh.streakMats.length) | 0);
+      const mat = sh.streakMats[matIdx];
+      const mesh = this._acquireSparklerMesh(sh.streakGeo, mat);
 
-      mesh.position.set(
-        worldPos.x + (Math.random() - 0.5) * 0.04,
-        worldPos.y + (Math.random() - 0.5) * 0.04,
-        worldPos.z + (Math.random() - 0.5) * 0.04
-      );
-      const baseScale = 0.65 + Math.random() * 0.65;
-      mesh.scale.set(baseScale * 1.6, baseScale * 0.55, baseScale * 0.55);
-      mesh.rotation.set(Math.random() * 3.14, Math.random() * 3.14, Math.random() * 3.14);
+      const jx = worldPos.x + (Math.random() - 0.5) * 0.016;
+      const jy = worldPos.y + (Math.random() - 0.5) * 0.016;
+      const jz = worldPos.z + (Math.random() - 0.5) * 0.016;
+      mesh.position.set(jx, jy, jz);
+      mesh.quaternion.setFromUnitVectors(sh.upVec, sh.tmpDir);
+
+      const widthScale = targetLen > 0.42 ? 1.15 : 0.88;
+      mesh.scale.set(widthScale, targetLen * 0.35, widthScale);
       this.scene.add(mesh);
 
       this.sparklerParticles.push({
+        kind: 'streak',
         mesh,
-        vx,
-        vy,
-        vz,
-        gravity: 2.85 + Math.random() * 0.85,
+        startX: jx,
+        startY: jy,
+        startZ: jz,
+        dirX: sh.tmpDir.x,
+        dirY: sh.tmpDir.y,
+        dirZ: sh.tmpDir.z,
+        targetLen,
+        widthScale,
+        speed: 1.1 + Math.random() * 1.4,
+        gravity: 1.6 + Math.random() * 0.8,
         age: 0,
-        maxLife: 0.34 + Math.random() * 0.28,
-        baseScale,
-        spinX: (Math.random() - 0.5) * 14,
-        spinY: (Math.random() - 0.5) * 14
+        maxLife: 0.065 + Math.random() * 0.075,
+        willPopStarburst: Math.random() < 0.78,
+        poppedStarburst: false
       });
     }
   }
@@ -11491,7 +11781,8 @@ class SeaCreaturesManager {
       }
     }
 
-    // 해변 스파클라 월드 불티 파티클 업데이트 (걸어 다닐 때 허공에 반짝이는 불꽃 궤적이 남도록 월드 좌표계에서 낙하·소멸)
+    // 해변 스파클라 3단 불꽃 파티클 업데이트 (직선 바늘 광선 신축 + 끝단 6~8갈래 별꽃 Starburst 2차 파열)
+    const camQuat = (playerInfo && playerInfo.camera && playerInfo.camera.quaternion) ? playerInfo.camera.quaternion : null;
     for (let i = this.sparklerParticles.length - 1; i >= 0; i--) {
       const sp = this.sparklerParticles[i];
       sp.age += dt;
@@ -11499,7 +11790,7 @@ class SeaCreaturesManager {
         if (sp.mesh) {
           this.scene.remove(sp.mesh);
           sp.mesh.visible = false;
-          if (this._sparklerMeshPool.length < 180) {
+          if (this._sparklerMeshPool.length < 260) {
             this._sparklerMeshPool.push(sp.mesh);
           }
         }
@@ -11507,17 +11798,41 @@ class SeaCreaturesManager {
         continue;
       }
       const u = sp.age / sp.maxLife;
-      sp.vy -= sp.gravity * dt;
-      sp.vx *= (1 - 1.5 * dt);
-      sp.vz *= (1 - 1.5 * dt);
-      sp.mesh.position.x += sp.vx * dt;
-      sp.mesh.position.y += sp.vy * dt;
-      sp.mesh.position.z += sp.vz * dt;
-      sp.mesh.rotation.x += sp.spinX * dt;
-      sp.mesh.rotation.y += sp.spinY * dt;
-      const twinkle = (1 - u * u) * (0.72 + 0.38 * Math.abs(Math.sin(sp.age * 38.0 + i)));
-      const s = Math.max(0.05, sp.baseScale * twinkle);
-      sp.mesh.scale.set(s * 1.65, s * 0.55, s * 0.55);
+      if (sp.kind === 'streak') {
+        // 직선 광선이 날카롭게 뻗어나가며 끝단 지점에서 2차 별꽃(Starburst Pop) 파열!
+        const reach = Math.min(1.0, u * 1.65);
+        const tailAdvance = Math.max(0, (u - 0.25) * 0.38) * sp.targetLen;
+        const curLen = Math.max(0.03, sp.targetLen * reach * (1 - Math.max(0, u - 0.65) * 1.4));
+        const droopY = 0.5 * sp.gravity * sp.age * sp.age;
+
+        const bx = sp.startX + sp.dirX * tailAdvance;
+        const by = sp.startY + sp.dirY * tailAdvance - droopY;
+        const bz = sp.startZ + sp.dirZ * tailAdvance;
+        sp.mesh.position.set(bx, by, bz);
+        sp.mesh.scale.set(sp.widthScale * (1 - u * 0.35), curLen, sp.widthScale * (1 - u * 0.35));
+
+        if (sp.willPopStarburst && !sp.poppedStarburst && u >= 0.58) {
+          sp.poppedStarburst = true;
+          const tipX = bx + sp.dirX * curLen;
+          const tipY = by + sp.dirY * curLen;
+          const tipZ = bz + sp.dirZ * curLen;
+          this._spawnSparklerStarburstPop(tipX, tipY, tipZ, sp.dirX, sp.dirY, sp.dirZ);
+        }
+      } else {
+        // 2차 별꽃(Starburst Pop): 카메라를 바라보며 순간적으로 파바박! 팽창했다가 사라짐
+        sp.vy -= sp.gravity * dt;
+        sp.mesh.position.x += sp.vx * dt;
+        sp.mesh.position.y += sp.vy * dt;
+        sp.mesh.position.z += sp.vz * dt;
+        if (camQuat) {
+          sp.mesh.quaternion.copy(camQuat);
+          sp.mesh.rotateZ(sp.age * sp.spinZ);
+        } else {
+          sp.mesh.rotation.z += sp.spinZ * dt;
+        }
+        const popCurve = u < 0.32 ? (0.35 + (u / 0.32) * 0.85) : Math.max(0.05, 1.20 * (1 - (u - 0.32) / 0.68));
+        sp.mesh.scale.setScalar(sp.baseScale * popCurve);
+      }
     }
   }
 

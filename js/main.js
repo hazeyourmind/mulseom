@@ -3628,6 +3628,7 @@ class OceanMetaverseApp {
     if (
       this.activeSpace !== 'public' ||
       this.waterState !== 'land' ||
+      this.isPlayerResting ||
       this.isLyingOnTowel ||
       this.observingCreature ||
       (this._sanctDragState && this._sanctDragState.isDragging) ||
@@ -3644,8 +3645,7 @@ class OceanMetaverseApp {
       return;
     }
     const dist = Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z);
-    const maxDist = (this.isPlayerResting && !this.restingAtSanctuary) ? 2.55 : 2.35;
-    if (dist <= maxDist) {
+    if (dist <= 2.65) {
       const label = (this.player && this.player.sparklerTimer > 0)
         ? '✨ 스파클라 새로 집기'
         : '✨ 스파클라 집기';
@@ -3724,6 +3724,31 @@ class OceanMetaverseApp {
         ) {
           const pTip = peer.char.getSparklerTipWorldPos(this._sparklerTipVec || (this._sparklerTipVec = new window.THREE.Vector3()));
           this.creaturesMgr.emitSparklerSparks(pTip, dt, 0);
+        }
+      }
+    }
+
+    // 스파클라 배럴에 꽂힌 샘플 스파클라 2개 끝단에서 실제로 금빛 직선 광선 & 별꽃 스파크가 타닥타닥 튀어 멀리서도 한눈에 보이게 연출!
+    if (
+      this.activeSpace === 'public' &&
+      this.world &&
+      this.world.sparklerBucket &&
+      Array.isArray(this.world.sparklerBucket.sampleTipNodes) &&
+      this.creaturesMgr &&
+      typeof this.creaturesMgr.emitSparklerSparks === 'function' &&
+      this.playerPos
+    ) {
+      const sb = this.world.sparklerBucket;
+      const distSq = (this.playerPos.x - sb.worldX) * (this.playerPos.x - sb.worldX) + (this.playerPos.z - sb.worldZ) * (this.playerPos.z - sb.worldZ);
+      if (distSq <= 34 * 34) {
+        const tmpVec = this._sparklerTipVec || (this._sparklerTipVec = new window.THREE.Vector3());
+        for (let i = 0; i < sb.sampleTipNodes.length; i++) {
+          const node = sb.sampleTipNodes[i];
+          if (node) {
+            node.updateWorldMatrix(true, false);
+            node.getWorldPosition(tmpVec);
+            this.creaturesMgr.emitSparklerSparks(tmpVec, dt * 0.26, 0);
+          }
         }
       }
     }
@@ -3817,8 +3842,10 @@ class OceanMetaverseApp {
       }
       const hs = this.world.hotSpring;
       if (hs) {
+        const sbPos = typeof this.world.getSparklerBucketWorldPos === 'function' ? this.world.getSparklerBucketWorldPos() : null;
+        const nearSparklerBarrel = sbPos && Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z) <= 2.65;
         const dist = Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z);
-        if (dist <= (hs.proximityRadius || 6.8)) {
+        if (!nearSparklerBarrel && dist <= (hs.proximityRadius || 6.8)) {
           const sitLabel = hs.rainbowActive
             ? '별빛 해변 모닥불 앉기'
             : '모닥불 앉기';

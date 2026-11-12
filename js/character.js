@@ -4144,65 +4144,143 @@ class CuteCharacter {
   _buildSparklerProp() {
     if (!this.rightHandPivot) return;
     if (!CuteCharacter._sparklerShared) {
+      // 절차적 256x256 스파클라 중심 화구(Core) 바늘형 광선 텍스처 생성
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      const cx = 128;
+      const cy = 128;
+
+      // 1) 중심부 부드러운 웜골드-화이트 코어 후광
+      const bgGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 96);
+      bgGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      bgGrad.addColorStop(0.14, 'rgba(255, 243, 196, 0.92)');
+      bgGrad.addColorStop(0.32, 'rgba(255, 209, 102, 0.42)');
+      bgGrad.addColorStop(0.65, 'rgba(255, 159, 28, 0.08)');
+      bgGrad.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // 2) 다각도로 뻗은 바늘처럼 날카로운 32갈래 직선 빛살
+      for (let i = 0; i < 32; i++) {
+        const ang = (i / 32) * Math.PI * 2 + (i % 3) * 0.05;
+        const len = (i % 4 === 0) ? 122 : (i % 2 === 0 ? 94 : 62);
+        const w = (i % 4 === 0) ? 2.4 : 1.4;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        const rayGrad = ctx.createLinearGradient(0, 0, len, 0);
+        rayGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        rayGrad.addColorStop(0.28, 'rgba(255, 243, 196, 0.95)');
+        rayGrad.addColorStop(0.68, 'rgba(255, 209, 102, 0.75)');
+        rayGrad.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, -w);
+        ctx.lineTo(len, 0);
+        ctx.lineTo(0, w);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3) 눈부신 백열 중심 핵 (#ffffff)
+      const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 22);
+      coreGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      coreGrad.addColorStop(0.55, 'rgba(255, 250, 225, 0.95)');
+      coreGrad.addColorStop(1.0, 'rgba(255, 209, 102, 0.0)');
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      const coreTex = new THREE.CanvasTexture(cvs);
+      const needleGeo = new THREE.ConeGeometry(0.0042, 1.0, 4);
+      needleGeo.translate(0, 0.5, 0);
+
       CuteCharacter._sparklerShared = {
-        handleGeo: new THREE.CylinderGeometry(0.014, 0.016, 0.11, 8),
-        wireGeo: new THREE.CylinderGeometry(0.006, 0.007, 0.24, 6),
-        coatGeo: new THREE.CylinderGeometry(0.011, 0.011, 0.16, 8),
-        coreGeo: new THREE.SphereGeometry(0.034, 8, 8),
-        haloGeo: new THREE.OctahedronGeometry(0.068, 0),
-        handleMat: new THREE.MeshStandardMaterial({ color: 0xffb3c6, roughness: 0.45, metalness: 0.05 }),
-        wireMat: new THREE.MeshStandardMaterial({ color: 0xd8e2ec, roughness: 0.35, metalness: 0.65 }),
-        coatMat: new THREE.MeshBasicMaterial({ color: 0xffe599 }),
-        coreMat: new THREE.MeshBasicMaterial({
-          color: 0xffffff,
+        wireGeo: new THREE.CylinderGeometry(0.004, 0.0045, 0.55, 6),
+        coatGeo: new THREE.CylinderGeometry(0.0078, 0.0085, 0.32, 8),
+        emberGeo: new THREE.CylinderGeometry(0.0098, 0.009, 0.042, 8),
+        corePlaneGeo: new THREE.PlaneGeometry(0.38, 0.38),
+        needleGeo,
+        wireMat: new THREE.MeshStandardMaterial({ color: 0x2b2d32, roughness: 0.42, metalness: 0.75 }),
+        coatMat: new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.78, metalness: 0.15 }),
+        emberMat: new THREE.MeshBasicMaterial({ color: 0xff9f1c }),
+        corePlaneMat: new THREE.MeshBasicMaterial({
+          map: coreTex,
           transparent: true,
           opacity: 0.98,
           blending: THREE.AdditiveBlending,
-          depthWrite: false
+          depthWrite: false,
+          side: THREE.DoubleSide
         }),
-        haloMat: new THREE.MeshBasicMaterial({
-          color: 0xffd166,
-          transparent: true,
-          opacity: 0.85,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
+        needleMats: [
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }),
+          new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }),
+          new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false }),
+          new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false })
+        ]
       };
     }
     const sh = CuteCharacter._sparklerShared;
     const spkGroup = new THREE.Group();
-    // 오른손이 앞으로 들렸을 때(-1.8rad) 막대가 앞쪽 위로 예쁘게 뻗도록 손목 기준 각도 설정
-    spkGroup.position.set(0.01, -0.025, 0.032);
-    spkGroup.rotation.set(1.92, 0.0, -0.10);
-
-    const handleMesh = new THREE.Mesh(sh.handleGeo, sh.handleMat);
-    handleMesh.position.y = 0.04;
-    spkGroup.add(handleMesh);
+    // 오른팔을 몸통 오른쪽 바깥으로 활짝 벌렸을 때 슬림하고 긴 막대(0.56m)가 머리 옆 바깥 허공으로 시원하게 뻗도록 설정
+    spkGroup.position.set(0.01, -0.025, 0.02);
+    spkGroup.rotation.set(2.75, 0.0, -0.35);
 
     const wireMesh = new THREE.Mesh(sh.wireGeo, sh.wireMat);
-    wireMesh.position.y = 0.19;
+    wireMesh.position.y = 0.275;
     spkGroup.add(wireMesh);
 
     const coatMesh = new THREE.Mesh(sh.coatGeo, sh.coatMat);
-    coatMesh.position.y = 0.23;
+    coatMesh.position.y = 0.38;
     spkGroup.add(coatMesh);
 
+    const emberMesh = new THREE.Mesh(sh.emberGeo, sh.emberMat);
+    emberMesh.position.y = 0.53;
+    spkGroup.add(emberMesh);
+
     const tipNode = new THREE.Object3D();
-    tipNode.position.set(0, 0.31, 0);
+    tipNode.position.set(0, 0.545, 0);
     spkGroup.add(tipNode);
 
-    const coreMesh = new THREE.Mesh(sh.coreGeo, sh.coreMat);
-    tipNode.add(coreMesh);
+    const coreBurstGroup = new THREE.Group();
+    tipNode.add(coreBurstGroup);
 
-    const haloMesh = new THREE.Mesh(sh.haloGeo, sh.haloMat);
-    tipNode.add(haloMesh);
+    // 3축 교차 스타버스트 평면으로 어느 카메라 각도에서나 눈부신 백열 코어 연출
+    const p1 = new THREE.Mesh(sh.corePlaneGeo, sh.corePlaneMat);
+    const p2 = new THREE.Mesh(sh.corePlaneGeo, sh.corePlaneMat);
+    p2.rotation.y = Math.PI * 0.5;
+    const p3 = new THREE.Mesh(sh.corePlaneGeo, sh.corePlaneMat);
+    p3.rotation.x = Math.PI * 0.5;
+    coreBurstGroup.add(p1, p2, p3);
+
+    // 다각도로 뻗은 16개의 3D 바늘형 침 광선 (매 프레임 파르르 떨리며 길이 변조)
+    const coreNeedles = [];
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < 16; i++) {
+      const y = 1 - (i / 15) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = goldenAngle * i;
+      const dir = new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r).normalize();
+      const nMat = sh.needleMats[i % sh.needleMats.length];
+      const nMesh = new THREE.Mesh(sh.needleGeo, nMat);
+      nMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const baseLen = 0.14 + (i % 4) * 0.055;
+      nMesh.scale.set(1.0, baseLen, 1.0);
+      coreBurstGroup.add(nMesh);
+      coreNeedles.push({ mesh: nMesh, baseLen, phase: i * 1.37 });
+    }
 
     spkGroup.visible = false;
     this.rightHandPivot.add(spkGroup);
     this.sparklerGroup = spkGroup;
     this.sparklerTipNode = tipNode;
-    this.sparklerCoreMesh = coreMesh;
-    this.sparklerHaloMesh = haloMesh;
+    this.sparklerCoreMesh = p1;
+    this.sparklerHaloMesh = coreBurstGroup;
+    this._sparklerCoreNeedles = coreNeedles;
   }
 
   triggerSparkler(duration = 15.0) {
@@ -4444,10 +4522,18 @@ class CuteCharacter {
             this.sparklerGroup.visible = true;
           }
           if (this.sparklerHaloMesh) {
-            const sPulse = 0.85 + 0.38 * Math.abs(Math.sin(this.animTime * 26.0));
+            const sPulse = 0.88 + 0.34 * Math.abs(Math.sin(this.animTime * 34.0));
             this.sparklerHaloMesh.scale.setScalar(sPulse);
-            this.sparklerHaloMesh.rotation.y += dt * 9.5;
-            this.sparklerHaloMesh.rotation.z += dt * 7.2;
+            this.sparklerHaloMesh.rotation.x += dt * 18.5;
+            this.sparklerHaloMesh.rotation.y += dt * 23.0;
+            this.sparklerHaloMesh.rotation.z += dt * 15.2;
+          }
+          if (this._sparklerCoreNeedles) {
+            for (let i = 0; i < this._sparklerCoreNeedles.length; i++) {
+              const cn = this._sparklerCoreNeedles[i];
+              const jitter = 0.45 + 0.95 * Math.abs(Math.sin(this.animTime * 42.0 + cn.phase));
+              cn.mesh.scale.set(0.85 + 0.3 * jitter, cn.baseLen * jitter, 0.85 + 0.3 * jitter);
+            }
           }
           if (this.expression !== 'joy' && !(this.emoteTimer > 0)) {
             this.expression = 'joy';
@@ -5306,22 +5392,22 @@ class CuteCharacter {
 
     // ═══════════════════════════════════════════════════════════════════════════
     // [해변 스파클라(불꽃놀이) 오른팔 오버레이 모션]
-    // 걷기·서있기·모닥불/의자 착석(isResting) 상태와 무관하게 다리/몸통은 유지한 채
-    // 오른팔만 귀엽게 들어 좌우/8자로 살랑살랑 흔드는 오버레이 애니메이션!
+    // 얼굴을 절대 가리지 않도록 오른팔을 몸통 오른쪽 바깥(화면 왼쪽 여백 방향)으로 활짝 벌려
+    // 캐릭터 머리 옆 허공에서 시원하게 좌우·8자로 흔드는 오버레이 애니메이션!
     // ═══════════════════════════════════════════════════════════════════════════
     if (this.sparklerTimer > 0 && !activeEmote && !activeFishInteract && !isTowelLying && !isOtterFloating && !isUnderwater && !isSurface) {
-      const spkWave1 = Math.sin(idleT * 5.2);
-      const spkWave2 = Math.sin(idleT * 10.4);
-      const baseLiftX = isResting ? -1.48 : -1.56;
-      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseLiftX + spkWave2 * 0.14, 15);
-      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0.10 + spkWave1 * 0.16, 15);
-      this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.42 + spkWave1 * 0.30, 15);
-      rElbowX = -0.34 + spkWave2 * 0.12;
-      rElbowZ = 0.20 + spkWave1 * 0.24;
-      rHandX = -0.12 + spkWave2 * 0.18;
-      rHandZ = spkWave1 * 0.26;
+      const spkWave1 = Math.sin(idleT * 4.8);
+      const spkWave2 = Math.sin(idleT * 9.6);
+      const baseLiftX = isResting ? -0.46 : -0.42;
+      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseLiftX + spkWave2 * 0.10, 15);
+      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.22 + spkWave1 * 0.10, 15);
+      this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 1.38 + spkWave1 * 0.22, 15);
+      rElbowX = -0.26 + spkWave2 * 0.10;
+      rElbowZ = 0.30 + spkWave1 * 0.18;
+      rHandX = spkWave2 * 0.12;
+      rHandZ = 0.10 + spkWave1 * 0.22;
       if (!isMoving) {
-        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.05 + spkWave1 * 0.06, 10);
+        this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.05 + spkWave1 * 0.05, 10);
       }
     }
 

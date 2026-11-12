@@ -5641,11 +5641,11 @@ class IslandOceanWorld {
     auroraHalo.visible = false;
     group.add(auroraHalo);
 
-    // 5. 대형 모닥불 라운지 옆 아담한 3D '스파클라 통' (좌석 사이 2.28m 지점 · PointLight 없이 MeshBasicMaterial 자체 발광 포인트 적용)
-    const bucketAngle = (5.5 / seatCount) * Math.PI * 2 + 0.18;
-    const bucketRadius = 2.28;
-    const sbLx = Math.cos(bucketAngle) * bucketRadius;
-    const sbLz = Math.sin(bucketAngle) * bucketRadius;
+    // 5. 모닥불 좌석 반경 바깥의 탁 트인 독립 해변 공간(모닥불 중심에서 약 5.56m 거리)에
+    //    캐릭터 허리~가슴 높이로 2.2배 키운 '별빛 스파클라 배럴 & 미니 별 장식 나무 입간판 세트' 배치!
+    //    (PointLight 없이 순수 MeshBasicMaterial AdditiveBlending + 샘플 스파클라 2개 끝단 실제 스파크 방출)
+    const sbLx = -4.15;
+    const sbLz = 3.70;
     const sbWx = cx + sbLx;
     const sbWz = cz + sbLz;
     const sbGroundH = this.getGroundHeight(sbWx, sbWz);
@@ -5653,144 +5653,248 @@ class IslandOceanWorld {
 
     const sparklerBucketGroup = new THREE.Group();
     sparklerBucketGroup.position.set(sbLx, sbLocalY, sbLz);
-    sparklerBucketGroup.rotation.y = Math.atan2(-sbLx, -sbLz) + 0.35;
+    sparklerBucketGroup.rotation.y = 0.42;
 
-    const sbShadow = this._createContactShadowDisc(0.42, 0.42, 0.36);
-    sbShadow.position.y = 0.012;
+    const sbShadow = this._createContactShadowDisc(1.15, 0.92, 0.42);
+    sbShadow.position.set(0.14, 0.012, 0);
     sparklerBucketGroup.add(sbShadow);
 
-    // 바닥 은은한 별빛 글로우 링 (MeshBasicMaterial · AdditiveBlending)
-    const sbGlowRingGeo = new THREE.PlaneGeometry(0.76, 0.76);
+    // 바닥 은은한 황금빛 별빛 글로우 링 (MeshBasicMaterial · AdditiveBlending)
+    const sbGlowRingGeo = new THREE.PlaneGeometry(1.78, 1.78);
     sbGlowRingGeo.rotateX(-Math.PI / 2);
     const sbGlowRingMat = new THREE.MeshBasicMaterial({
       map: selRingTex,
-      color: 0xffe066,
+      color: 0xffd166,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
     const sbGlowRing = new THREE.Mesh(sbGlowRingGeo, sbGlowRingMat);
-    sbGlowRing.position.y = 0.018;
+    sbGlowRing.position.set(0, 0.02, 0);
     sparklerBucketGroup.add(sbGlowRing);
 
-    // 파스텔·우드 톤의 귀여운 해변 나무 양동이 본체
-    const bucketWoodMat = this._makeSoftMat('#e6b88a', { roughness: 0.62 });
-    const bucketRimMat = this._makeSoftMat('#fff1d6', { roughness: 0.48 });
-    const bucketBandMat = this._makeSoftMat('#72efdd', {
-      emissive: new THREE.Color('#2ec4b6'),
-      emissiveIntensity: 0.14,
-      roughness: 0.42
+    // 5-A) 캐릭터 허리 높이의 큼직한 우드 오크 배럴 본체 (기존 대비 약 2.2배 확대)
+    const barrelWoodMat = this._makeSoftMat('#d69e66', { roughness: 0.62 });
+    const barrelDarkWoodMat = this._makeSoftMat('#9c6638', { roughness: 0.68 });
+    const barrelRimMat = this._makeSoftMat('#fff1d0', { roughness: 0.46 });
+    const barrelBrassMat = this._makeSoftMat('#ffd166', {
+      emissive: new THREE.Color('#f59e0b'),
+      emissiveIntensity: 0.22,
+      roughness: 0.35
     });
-    const bucketSandMat = this._makeSoftMat('#f7e3c4', { roughness: 0.78 });
+    const barrelSandMat = this._makeSoftMat('#f7e3c4', { roughness: 0.78 });
 
-    const bucketBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.17, 0.34, 16),
-      bucketWoodMat
+    const barrelBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, 0.38, 0.76, 18),
+      barrelWoodMat
     );
-    bucketBody.position.y = 0.17;
-    bucketBody.castShadow = true;
-    bucketBody.receiveShadow = true;
-    sparklerBucketGroup.add(bucketBody);
+    barrelBody.position.y = 0.38;
+    barrelBody.castShadow = true;
+    barrelBody.receiveShadow = true;
+    sparklerBucketGroup.add(barrelBody);
 
-    const bucketTopRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.22, 0.018, 8, 20),
-      bucketRimMat
+    const barrelTopRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.034, 10, 24),
+      barrelRimMat
     );
-    bucketTopRim.rotation.x = Math.PI / 2;
-    bucketTopRim.position.y = 0.335;
-    sparklerBucketGroup.add(bucketTopRim);
+    barrelTopRim.rotation.x = Math.PI / 2;
+    barrelTopRim.position.y = 0.75;
+    sparklerBucketGroup.add(barrelTopRim);
 
-    for (const bandY of [0.11, 0.25]) {
-      const bandR = 0.17 + (bandY / 0.34) * 0.05;
+    for (const bandY of [0.22, 0.56]) {
+      const bandR = 0.38 + (bandY / 0.76) * 0.08;
       const bandMesh = new THREE.Mesh(
-        new THREE.TorusGeometry(bandR, 0.013, 8, 20),
-        bucketBandMat
+        new THREE.TorusGeometry(bandR, 0.024, 8, 24),
+        barrelBrassMat
       );
       bandMesh.rotation.x = Math.PI / 2;
       bandMesh.position.y = bandY;
       sparklerBucketGroup.add(bandMesh);
     }
 
-    const bucketFill = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.20, 0.19, 0.04, 14),
-      bucketSandMat
+    const barrelFill = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.40, 0.06, 16),
+      barrelSandMat
     );
-    bucketFill.position.y = 0.31;
-    sparklerBucketGroup.add(bucketFill);
+    barrelFill.position.y = 0.71;
+    sparklerBucketGroup.add(barrelFill);
 
-    // 양동이 정면의 귀여운 별 장식 배지 (자체 발광 MeshBasicMaterial)
-    const starBadgeMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
-    const starBadge = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), starBadgeMat);
-    starBadge.scale.set(1.0, 1.0, 0.38);
-    starBadge.position.set(0, 0.18, 0.202);
-    sparklerBucketGroup.add(starBadge);
+    // 배럴 정면 황금 별 엠블럼
+    const starEmblemMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+    const starEmblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), starEmblemMat);
+    starEmblem.scale.set(1.0, 1.0, 0.32);
+    starEmblem.position.set(0, 0.40, 0.43);
+    sparklerBucketGroup.add(starEmblem);
 
-    // 양동이 안에 꽂혀 있는 7개의 스파클라 막대와 별 장식·발광 포인트
-    const stickWireMat = this._makeSoftMat('#d8e2ec', { roughness: 0.35 });
-    const handleColors = [0xff8fab, 0xffe066, 0x72efdd, 0xc8b6ff];
-    const tipColors = [0xffe066, 0xff8fab, 0x72efdd, 0xffffff];
-    const sparklerTipOrbs = [];
-    const stickConfigs = [
-      { x: 0.00, z: 0.00, rx: 0.04, rz: -0.03, h: 0.44 },
-      { x: -0.07, z: 0.05, rx: 0.18, rz: 0.22, h: 0.42 },
-      { x: 0.08, z: 0.04, rx: 0.15, rz: -0.24, h: 0.43 },
-      { x: -0.08, z: -0.06, rx: -0.20, rz: 0.20, h: 0.40 },
-      { x: 0.07, z: -0.06, rx: -0.18, rz: -0.22, h: 0.41 },
-      { x: -0.02, z: 0.09, rx: 0.25, rz: 0.06, h: 0.39 },
-      { x: 0.02, z: -0.09, rx: -0.24, rz: -0.05, h: 0.42 }
+    // 5-B) 배럴 바로 옆 귀여운 '미니 별 장식 나무 입간판' 세트
+    const signGroup = new THREE.Group();
+    signGroup.position.set(0.66, 0, 0.10);
+    signGroup.rotation.y = -0.28;
+
+    const signPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.044, 0.88, 10),
+      barrelDarkWoodMat
+    );
+    signPost.position.y = 0.44;
+    signPost.castShadow = true;
+    signGroup.add(signPost);
+
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.30, 0.045),
+      barrelWoodMat
+    );
+    signBoard.position.set(0, 0.68, 0.03);
+    signBoard.rotation.z = 0.04;
+    signBoard.castShadow = true;
+    signGroup.add(signBoard);
+
+    // 입간판 앞면 캔버스 텍스처 ('✨ 스파클라')
+    const signCvs = document.createElement('canvas');
+    signCvs.width = 256;
+    signCvs.height = 128;
+    const sCtx = signCvs.getContext('2d');
+    sCtx.fillStyle = '#3b2313';
+    sCtx.beginPath();
+    sCtx.roundRect(8, 8, 240, 112, 18);
+    sCtx.fill();
+    sCtx.strokeStyle = '#ffd166';
+    sCtx.lineWidth = 5;
+    sCtx.stroke();
+    sCtx.fillStyle = '#fff3c4';
+    sCtx.font = 'bold 38px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText('✨ 스파클라', 128, 66);
+    const signTex = new THREE.CanvasTexture(signCvs);
+    const signFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.50, 0.26),
+      new THREE.MeshBasicMaterial({ map: signTex, transparent: true })
+    );
+    signFace.position.set(0, 0.68, 0.056);
+    signFace.rotation.z = 0.04;
+    signGroup.add(signFace);
+
+    // 입간판 꼭대기 미니 별 장식
+    const signTopStar = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.085, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+    );
+    signTopStar.scale.set(1.0, 1.0, 0.42);
+    signTopStar.position.set(0, 0.93, 0.02);
+    signGroup.add(signTopStar);
+    sparklerBucketGroup.add(signGroup);
+
+    // 5-C) 배럴 안에 꽂혀 있는 슬림하고 긴 실제 스파클라 막대 9개
+    //      (어색한 하얀 마시멜로 팔면체 완전 제거! + 샘플 2개 끝단에만 눈부신 바늘 광선 코어 및 실제 불꽃 스파크 방출)
+    const wireStemMat = this._makeSoftMat('#2b2d32', { roughness: 0.38, metalness: 0.72 });
+    const pyrotechMat = this._makeSoftMat('#4b5058', { roughness: 0.76 });
+    const goldGripMat = this._makeSoftMat('#e9c46a', { roughness: 0.45 });
+
+    // 샘플 스파클라 끝단용 바늘형 스타버스트 텍스처
+    const sbStarCvs = document.createElement('canvas');
+    sbStarCvs.width = 128;
+    sbStarCvs.height = 128;
+    const sbCtx = sbStarCvs.getContext('2d');
+    const sbGlow = sbCtx.createRadialGradient(64, 64, 1, 64, 64, 48);
+    sbGlow.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    sbGlow.addColorStop(0.22, 'rgba(255, 243, 196, 0.92)');
+    sbGlow.addColorStop(0.55, 'rgba(255, 209, 102, 0.35)');
+    sbGlow.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+    sbCtx.fillStyle = sbGlow;
+    sbCtx.fillRect(0, 0, 128, 128);
+    for (let r = 0; r < 16; r++) {
+      const ang = (r / 16) * Math.PI * 2;
+      const len = (r % 2 === 0) ? 60 : 40;
+      sbCtx.save();
+      sbCtx.translate(64, 64);
+      sbCtx.rotate(ang);
+      const rg = sbCtx.createLinearGradient(0, 0, len, 0);
+      rg.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      rg.addColorStop(0.5, 'rgba(255, 209, 102, 0.85)');
+      rg.addColorStop(1.0, 'rgba(255, 159, 28, 0.0)');
+      sbCtx.fillStyle = rg;
+      sbCtx.beginPath();
+      sbCtx.moveTo(0, -1.5);
+      sbCtx.lineTo(len, 0);
+      sbCtx.lineTo(0, 1.5);
+      sbCtx.closePath();
+      sbCtx.fill();
+      sbCtx.restore();
+    }
+    const sbStarTex = new THREE.CanvasTexture(sbStarCvs);
+
+    const wandConfigs = [
+      { x: 0.00, z: 0.02, rx: 0.04, rz: -0.03, lit: true },
+      { x: -0.14, z: 0.10, rx: 0.16, rz: 0.18, lit: false },
+      { x: 0.15, z: 0.09, rx: 0.14, rz: -0.20, lit: true },
+      { x: -0.16, z: -0.11, rx: -0.18, rz: 0.18, lit: false },
+      { x: 0.14, z: -0.12, rx: -0.16, rz: -0.19, lit: false },
+      { x: -0.05, z: 0.19, rx: 0.22, rz: 0.06, lit: false },
+      { x: 0.05, z: -0.18, rx: -0.21, rz: -0.05, lit: false },
+      { x: -0.22, z: 0.00, rx: 0.02, rz: 0.24, lit: false },
+      { x: 0.22, z: -0.01, rx: -0.03, rz: -0.23, lit: false }
     ];
 
-    const stickGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.38, 6);
-    const gripGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6);
-    const tipCoreGeo = new THREE.SphereGeometry(0.026, 8, 8);
-    const tipHaloGeo = new THREE.OctahedronGeometry(0.044, 0);
+    const wireGeo = new THREE.CylinderGeometry(0.007, 0.008, 0.66, 6);
+    const coatGeo = new THREE.CylinderGeometry(0.013, 0.014, 0.42, 8);
+    const gripGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.18, 8);
+    const starPlaneGeo = new THREE.PlaneGeometry(0.32, 0.32);
 
-    for (let i = 0; i < stickConfigs.length; i++) {
-      const sc = stickConfigs[i];
+    const sparklerTipOrbs = [];
+    const sampleTipNodes = [];
+
+    for (let i = 0; i < wandConfigs.length; i++) {
+      const wc = wandConfigs[i];
       const wandGrp = new THREE.Group();
-      wandGrp.position.set(sc.x, 0.30, sc.z);
-      wandGrp.rotation.set(sc.rx, i * 0.9, sc.rz);
+      wandGrp.position.set(wc.x, 0.68, wc.z);
+      wandGrp.rotation.set(wc.rx, i * 0.7, wc.rz);
 
-      const gripMat = new THREE.MeshBasicMaterial({ color: handleColors[i % handleColors.length] });
-      const grip = new THREE.Mesh(gripGeo, gripMat);
-      grip.position.y = 0.07;
+      const grip = new THREE.Mesh(gripGeo, goldGripMat);
+      grip.position.y = 0.08;
       wandGrp.add(grip);
 
-      const wire = new THREE.Mesh(stickGeo, stickWireMat);
-      wire.position.y = 0.22;
+      const wire = new THREE.Mesh(wireGeo, wireStemMat);
+      wire.position.y = 0.33;
       wandGrp.add(wire);
 
-      const tipCol = tipColors[i % tipColors.length];
-      const tipCoreMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.96
-      });
-      const tipCore = new THREE.Mesh(tipCoreGeo, tipCoreMat);
-      tipCore.position.y = 0.41;
-      wandGrp.add(tipCore);
+      const coat = new THREE.Mesh(coatGeo, pyrotechMat);
+      coat.position.y = 0.45;
+      wandGrp.add(coat);
 
-      const tipHaloMat = new THREE.MeshBasicMaterial({
-        color: tipCol,
-        transparent: true,
-        opacity: 0.82,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const tipHalo = new THREE.Mesh(tipHaloGeo, tipHaloMat);
-      tipHalo.position.y = 0.41;
-      wandGrp.add(tipHalo);
+      if (wc.lit) {
+        const tipNode = new THREE.Object3D();
+        tipNode.position.set(0, 0.66, 0);
+        wandGrp.add(tipNode);
+        sampleTipNodes.push(tipNode);
 
-      sparklerTipOrbs.push({ core: tipCore, halo: tipHalo, mat: tipHaloMat, phase: i * 1.15 });
+        const starMat = new THREE.MeshBasicMaterial({
+          map: sbStarTex,
+          color: 0xfff8e1,
+          transparent: true,
+          opacity: 0.96,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const starCluster = new THREE.Group();
+        const sp1 = new THREE.Mesh(starPlaneGeo, starMat);
+        const sp2 = new THREE.Mesh(starPlaneGeo, starMat);
+        sp2.rotation.y = Math.PI * 0.5;
+        starCluster.add(sp1, sp2);
+        tipNode.add(starCluster);
+
+        sparklerTipOrbs.push({ halo: starCluster, mat: starMat, phase: i * 1.4 });
+      }
+
       sparklerBucketGroup.add(wandGrp);
     }
 
     const sbHitMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.48, 0.48, 0.92, 12),
+      new THREE.CylinderGeometry(0.92, 0.92, 1.55, 14),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    sbHitMesh.position.y = 0.42;
+    sbHitMesh.position.set(0.18, 0.76, 0);
     sbHitMesh.userData.isSparklerBucket = true;
     sparklerBucketGroup.add(sbHitMesh);
 
@@ -5801,6 +5905,7 @@ class IslandOceanWorld {
       glowRing: sbGlowRing,
       glowRingMat: sbGlowRingMat,
       tipOrbs: sparklerTipOrbs,
+      sampleTipNodes,
       baseLocalX: sbLx,
       baseLocalZ: sbLz,
       localX: sbLx,

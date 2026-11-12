@@ -3375,7 +3375,56 @@ class OceanSoundEngine {
     }, 1180);
   }
 
-  // ── 내 캐릭터가 스파클라를 집었을 때만 로컬에서 잔잔하게 들리는 불꽃 타닥임 사운드 ──
+  // ── 내 캐릭터가 스파클라를 집었을 때만 로컬에서 실제 스파클라(assets/sparkler.mp3) 사운드 재생 ──
+  _ensureSparklerAudioBuffer() {
+    if (!this.ctx) return Promise.resolve(null);
+    if (this.sparklerAudioBuffer && this.sparklerAudioBuffer.sampleRate === this.ctx.sampleRate) {
+      return Promise.resolve(this.sparklerAudioBuffer);
+    }
+    if (this._sparklerLoadingPromise) {
+      return this._sparklerLoadingPromise;
+    }
+
+    const loadTask = (async () => {
+      try {
+        const res = await fetch('assets/sparkler.mp3?v=340');
+        if (!res.ok) return null;
+        const arrBuf = await res.arrayBuffer();
+        if (!this.ctx || this.ctx.state === 'closed') return null;
+        const decoded = await this.ctx.decodeAudioData(arrBuf);
+        if (!decoded) return null;
+
+        // 앞뒤 자연스러운 페이드 인(0.35초) / 페이드 아웃(0.85초) 적용
+        const sr = decoded.sampleRate || 24000;
+        const numCh = decoded.numberOfChannels || 2;
+        const len = decoded.length;
+        const fadeInSamples = Math.min(Math.floor(sr * 0.35), Math.floor(len * 0.15));
+        const fadeOutSamples = Math.min(Math.floor(sr * 0.85), Math.floor(len * 0.25));
+        for (let ch = 0; ch < numCh; ch++) {
+          const data = decoded.getChannelData(ch);
+          for (let i = 0; i < fadeInSamples; i++) {
+            const u = i / fadeInSamples;
+            data[i] *= Math.sin(u * Math.PI * 0.5);
+          }
+          for (let i = 0; i < fadeOutSamples; i++) {
+            const u = i / fadeOutSamples;
+            const idx = len - 1 - i;
+            if (idx >= 0) data[idx] *= Math.sin(u * Math.PI * 0.5);
+          }
+        }
+        this.sparklerAudioBuffer = decoded;
+        return this.sparklerAudioBuffer;
+      } catch (e) {
+        return null;
+      } finally {
+        this._sparklerLoadingPromise = null;
+      }
+    })();
+
+    this._sparklerLoadingPromise = loadTask;
+    return loadTask;
+  }
+
   startSparklerSound(durationSec = 15.0) {
     this.stopSparklerSound();
     if (!this.ctx || !this.enabled || this.userMuted) return;
@@ -3383,123 +3432,80 @@ class OceanSoundEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    const now = this.ctx.currentTime;
-    const outBus = this.sfxBus || this.masterGain;
-    if (!outBus) return;
+    const token = (this._sparklerSoundToken = (this._sparklerSoundToken || 0) + 1);
+    this._sparklerSoundWanted = true;
 
-    // 1) 처음 불이 붙을 때 경쾌하고 반짝이는 점화 차임 (슈우욱- 반짝!)
-    const chimeNotes = [1046.5, 1318.5, 1568.0, 2093.0];
-    chimeNotes.forEach((freq, idx) => {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      const t0 = now + idx * 0.045;
-      osc.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.018, t0 + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-      osc.connect(g);
-      g.connect(outBus);
-      osc.start(t0);
-      osc.stop(t0 + 0.30);
-    });
+    const launchSource = (buf) => {
+      if (!buf || !this._sparklerSoundWanted || this._sparklerSoundToken !== token) return;
+      if (!this.ctx || this.ctx.state === 'closed' || !this.enabled || this.userMuted || this.waterMode !== 'land') return;
+      const outBus = this.sfxBus || this.masterGain;
+      if (!outBus) return;
 
-    // 2) 부드러운 '치르르르…' 고음역 화이트노이즈 시즐 루프 (귀가 피로하지 않은 아주 잔잔한 볼륨)
-    if (!this._sparklerNoiseBuf || this._sparklerNoiseBuf.sampleRate !== this.ctx.sampleRate) {
-      const sr = this.ctx.sampleRate;
-      const len = sr * 2;
-      const buf = this.ctx.createBuffer(1, len, sr);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        // 미세한 진폭 변조가 섞인 부드러운 불꽃 시즐 노이즈
-        const env = 0.65 + 0.35 * Math.sin(i * 0.0037) * Math.cos(i * 0.0113);
-        data[i] = (Math.random() * 2 - 1) * env;
-      }
-      this._sparklerNoiseBuf = buf;
+      try {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const gainNode = this.ctx.createGain();
+        const targetGain = 0.42;
+        gainNode.gain.setValueAtTime(0.0001, now);
+        gainNode.gain.linearRampToValueAtTime(targetGain, now + 0.32);
+
+        const fadeOutStart = Math.max(now + 0.5, now + durationSec - 0.85);
+        gainNode.gain.setValueAtTime(targetGain, fadeOutStart);
+        gainNode.gain.linearRampToValueAtTime(0.0001, now + durationSec);
+
+        src.connect(gainNode);
+        gainNode.connect(outBus);
+        src.start(now);
+
+        const endTimer = setTimeout(() => {
+          if (this._sparklerAudioState && this._sparklerAudioState.token === token) {
+            this.stopSparklerSound();
+          }
+        }, Math.max(1000, durationSec * 1000));
+
+        this._sparklerAudioState = {
+          active: true,
+          token,
+          src,
+          gainNode,
+          endTimer
+        };
+      } catch (e) {}
+    };
+
+    if (this.sparklerAudioBuffer && this.sparklerAudioBuffer.sampleRate === this.ctx.sampleRate) {
+      launchSource(this.sparklerAudioBuffer);
+    } else {
+      this._ensureSparklerAudioBuffer().then((buf) => {
+        if (buf) launchSource(buf);
+      });
     }
-
-    try {
-      const noiseSrc = this.ctx.createBufferSource();
-      noiseSrc.buffer = this._sparklerNoiseBuf;
-      noiseSrc.loop = true;
-
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(4800, now);
-      bp.Q.setValueAtTime(1.4, now);
-
-      const hp = this.ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(2600, now);
-
-      const sizzleGain = this.ctx.createGain();
-      sizzleGain.gain.setValueAtTime(0.0001, now);
-      sizzleGain.gain.linearRampToValueAtTime(0.011, now + 0.25);
-
-      noiseSrc.connect(bp);
-      bp.connect(hp);
-      hp.connect(sizzleGain);
-      sizzleGain.connect(outBus);
-      noiseSrc.start(now);
-
-      this._sparklerAudioState = {
-        active: true,
-        noiseSrc,
-        sizzleGain,
-        snapTimer: null,
-        endTimer: null
-      };
-
-      const scheduleSnap = () => {
-        if (!this._sparklerAudioState || !this._sparklerAudioState.active) return;
-        if (this.ctx && this.enabled && !this.userMuted && this.waterMode === 'land' && !this._isBackgrounded) {
-          const t = this.ctx.currentTime;
-          // 타닥! 톡! 유리알처럼 맑고 작은 스파크 팝
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = 'triangle';
-          const baseFreq = 2400 + Math.random() * 2800;
-          osc.frequency.setValueAtTime(baseFreq, t);
-          osc.frequency.exponentialRampToValueAtTime(baseFreq * (0.45 + Math.random() * 0.3), t + 0.028);
-          const amp = 0.006 + Math.random() * 0.009;
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(amp, t + 0.003);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
-          osc.connect(g);
-          g.connect(outBus);
-          osc.start(t);
-          osc.stop(t + 0.036);
-        }
-        const nextMs = 55 + Math.random() * 115;
-        this._sparklerAudioState.snapTimer = setTimeout(scheduleSnap, nextMs);
-      };
-      scheduleSnap();
-
-      this._sparklerAudioState.endTimer = setTimeout(() => {
-        this.stopSparklerSound();
-      }, Math.max(1000, durationSec * 1000));
-    } catch (e) {}
   }
 
   stopSparklerSound() {
+    this._sparklerSoundWanted = false;
     const st = this._sparklerAudioState;
     if (!st) return;
     st.active = false;
-    if (st.snapTimer) clearTimeout(st.snapTimer);
     if (st.endTimer) clearTimeout(st.endTimer);
     this._sparklerAudioState = null;
     try {
-      if (this.ctx && st.sizzleGain) {
+      if (this.ctx && st.gainNode) {
         const now = this.ctx.currentTime;
-        st.sizzleGain.gain.cancelScheduledValues(now);
-        st.sizzleGain.gain.setValueAtTime(st.sizzleGain.gain.value || 0.008, now);
-        st.sizzleGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+        const curVal = Math.max(0.0001, st.gainNode.gain.value || 0.25);
+        st.gainNode.gain.cancelScheduledValues(now);
+        st.gainNode.gain.setValueAtTime(curVal, now);
+        st.gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
       }
-      if (st.noiseSrc) {
+      if (st.src) {
+        const srcRef = st.src;
         setTimeout(() => {
-          try { st.noiseSrc.stop(); } catch (e) {}
-          try { st.noiseSrc.disconnect(); } catch (e) {}
-        }, 170);
+          try { srcRef.stop(); } catch (e) {}
+          try { srcRef.disconnect(); } catch (e) {}
+        }, 240);
       }
     } catch (e) {}
   }
