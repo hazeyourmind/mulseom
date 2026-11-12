@@ -6803,8 +6803,8 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  gap: 10px;
-  padding: 13px 15px;
+  gap: 8px;
+  padding: 12px 14px;
   border-radius: 14px;
   text-decoration: none;
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(45, 212, 191, 0.22));
@@ -6812,21 +6812,6 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   color: #ffffff;
   box-shadow: 0 4px 14px rgba(13, 148, 136, 0.18);
   transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
-}
-
-.info-inquiry-btn.info-insta-btn {
-  background: linear-gradient(135deg, rgba(244, 114, 182, 0.22), rgba(168, 85, 247, 0.20));
-  border-color: rgba(251, 207, 232, 0.52);
-  box-shadow: 0 4px 14px rgba(219, 39, 119, 0.16);
-}
-
-.info-inquiry-btn.info-insta-btn:hover {
-  border-color: rgba(251, 207, 232, 0.84);
-  background: linear-gradient(135deg, rgba(244, 114, 182, 0.30), rgba(168, 85, 247, 0.28));
-}
-
-.info-inquiry-btn.info-insta-btn .info-inquiry-right {
-  color: #fce7f3;
 }
 
 .info-inquiry-btn:hover {
@@ -6839,8 +6824,8 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
 }
 
 .info-inquiry-left {
-  font-size: 13.8px;
-  font-weight: 800;
+  font-size: 13.2px;
+  font-weight: 700;
 }
 
 .info-inquiry-right {
@@ -6848,6 +6833,30 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   font-weight: 600;
   color: #ccfbf1;
   white-space: nowrap;
+}
+
+.info-inquiry-btn.info-share-btn,
+.info-inquiry-btn.info-insta-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f0f9ff;
+  box-shadow: none;
+}
+
+.info-inquiry-btn.info-share-btn:hover,
+.info-inquiry-btn.info-insta-btn:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.info-inquiry-btn.info-share-btn .info-inquiry-left,
+.info-inquiry-btn.info-insta-btn .info-inquiry-left {
+  color: #f0f9ff;
+}
+
+.info-inquiry-btn.info-share-btn .info-inquiry-right,
+.info-inquiry-btn.info-insta-btn .info-inquiry-right {
+  color: rgba(224, 242, 254, 0.72);
 }
 
 .info-legal-acc {
