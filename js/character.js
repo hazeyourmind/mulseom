@@ -4206,8 +4206,20 @@ class CuteCharacter {
         emberGeo: new THREE.CylinderGeometry(0.0098, 0.009, 0.042, 8),
         corePlaneGeo: new THREE.PlaneGeometry(0.38, 0.38),
         needleGeo,
-        wireMat: new THREE.MeshStandardMaterial({ color: 0x2b2d32, roughness: 0.42, metalness: 0.75 }),
-        coatMat: new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.78, metalness: 0.15 }),
+        wireMat: new THREE.MeshStandardMaterial({
+          color: 0xc5ced8,
+          roughness: 0.34,
+          metalness: 0.65,
+          emissive: 0x64748b,
+          emissiveIntensity: 0.25
+        }),
+        coatMat: new THREE.MeshStandardMaterial({
+          color: 0x8d99ae,
+          roughness: 0.72,
+          metalness: 0.12,
+          emissive: 0x64748b,
+          emissiveIntensity: 0.22
+        }),
         emberMat: new THREE.MeshBasicMaterial({ color: 0xff9f1c }),
         corePlaneMat: new THREE.MeshBasicMaterial({
           map: coreTex,

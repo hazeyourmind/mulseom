@@ -5653,10 +5653,10 @@ class IslandOceanWorld {
 
     const sparklerBucketGroup = new THREE.Group();
     sparklerBucketGroup.position.set(sbLx, sbLocalY, sbLz);
-    sparklerBucketGroup.rotation.y = Math.atan2(-sbLx, -sbLz) + 0.15;
+    sparklerBucketGroup.rotation.y = Math.atan2(-2.64, -0.48);
 
-    const sbShadow = this._createContactShadowDisc(1.15, 0.92, 0.42);
-    sbShadow.position.set(0.14, 0.012, 0);
+    const sbShadow = this._createContactShadowDisc(1.28, 0.92, 0.42);
+    sbShadow.position.set(0.24, 0.012, 0);
     sparklerBucketGroup.add(sbShadow);
 
     // 바닥 은은한 황금빛 별빛 글로우 링 (MeshBasicMaterial · AdditiveBlending)
@@ -5727,10 +5727,10 @@ class IslandOceanWorld {
     starEmblem.position.set(0, 0.40, 0.43);
     sparklerBucketGroup.add(starEmblem);
 
-    // 5-B) 배럴 바로 옆 귀여운 '미니 별 장식 나무 입간판' 세트
+    // 5-B) 배럴 바로 옆 귀여운 '미니 별 장식 나무 입간판' 세트 (배럴과 최소 15cm 이상 떨어진 오른쪽 옆 정면 배치)
     const signGroup = new THREE.Group();
-    signGroup.position.set(0.66, 0, 0.10);
-    signGroup.rotation.y = -0.28;
+    signGroup.position.set(0.92, 0, 0.0);
+    signGroup.rotation.y = 0;
 
     const signPost = new THREE.Mesh(
       new THREE.CylinderGeometry(0.036, 0.044, 0.88, 10),
@@ -5790,10 +5790,19 @@ class IslandOceanWorld {
     sparklerBucketGroup.add(signGroup);
 
     // 5-C) 배럴 안에 꽂혀 있는 슬림하고 긴 실제 스파클라 막대 9개
-    //      (어색한 하얀 마시멜로 팔면체 완전 제거! + 샘플 2개 끝단에만 눈부신 바늘 광선 코어 및 실제 불꽃 스파크 방출)
-    const wireStemMat = this._makeSoftMat('#2b2d32', { roughness: 0.38, metalness: 0.72 });
-    const pyrotechMat = this._makeSoftMat('#4b5058', { roughness: 0.76 });
-    const goldGripMat = this._makeSoftMat('#e9c46a', { roughness: 0.45 });
+    //      (브라운 기가 없는 밝은 실버 그레이 철사 + 애쉬 그레이 화약 심지 + 샘플 2개 끝단 스파크 방출)
+    const wireStemMat = this._makeSoftMat('#c5ced8', {
+      roughness: 0.32,
+      metalness: 0.65,
+      emissive: new THREE.Color('#64748b'),
+      emissiveIntensity: 0.25
+    });
+    const pyrotechMat = this._makeSoftMat('#8d99ae', {
+      roughness: 0.72,
+      metalness: 0.12,
+      emissive: new THREE.Color('#64748b'),
+      emissiveIntensity: 0.22
+    });
 
     // 샘플 스파클라 끝단용 바늘형 스타버스트 텍스처
     const sbStarCvs = document.createElement('canvas');
@@ -5842,7 +5851,6 @@ class IslandOceanWorld {
 
     const wireGeo = new THREE.CylinderGeometry(0.007, 0.008, 0.66, 6);
     const coatGeo = new THREE.CylinderGeometry(0.013, 0.014, 0.42, 8);
-    const gripGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.18, 8);
     const starPlaneGeo = new THREE.PlaneGeometry(0.32, 0.32);
 
     const sparklerTipOrbs = [];
@@ -5853,10 +5861,6 @@ class IslandOceanWorld {
       const wandGrp = new THREE.Group();
       wandGrp.position.set(wc.x, 0.68, wc.z);
       wandGrp.rotation.set(wc.rx, i * 0.7, wc.rz);
-
-      const grip = new THREE.Mesh(gripGeo, goldGripMat);
-      grip.position.y = 0.08;
-      wandGrp.add(grip);
 
       const wire = new THREE.Mesh(wireGeo, wireStemMat);
       wire.position.y = 0.33;
@@ -5998,7 +6002,7 @@ class IslandOceanWorld {
           s.seatGroup.position.set(lx, localGroundY, lz);
         }
         if (s.seatHit) {
-          s.seatHit.position.set(lx, localGroundY + 0.34, lz);
+          s.seatHit.position.set(lx, localGroundY + 0.22, lz);
         }
       }
     }
