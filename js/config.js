@@ -133,4 +133,64 @@
       addBadge();
     }
   }
+
+  // 운영계(production) 전용 소스코드 열람 · 우클릭 · 개발자도구 단축키 보호 (개발계/로컬에서는 미작동하여 개발 영향 0%)
+  if (ENV === 'production') {
+    var isEditableTarget = function (el) {
+      if (!el || !el.tagName) return false;
+      var tag = String(el.tagName).toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(el.isContentEditable);
+    };
+
+    // 1) 마우스 우클릭(컨텍스트 메뉴) 차단 (입력창 내부 제외)
+    window.addEventListener(
+      'contextmenu',
+      function (e) {
+        if (isEditableTarget(e.target)) return;
+        e.preventDefault();
+      },
+      { capture: true }
+    );
+
+    // 2) F12 · 개발자 도구(Ctrl/Cmd+Shift+I/J/C/K) · 소스 보기(Ctrl/Cmd+U) · 웹페이지 통째 저장(Ctrl/Cmd+S) 차단
+    window.addEventListener(
+      'keydown',
+      function (e) {
+        var key = String(e.key || '').toUpperCase();
+        var code = Number(e.keyCode || e.which || 0);
+        var ctrlOrCmd = Boolean(e.ctrlKey || e.metaKey);
+        var shiftOrAlt = Boolean(e.shiftKey || e.altKey);
+
+        // F12
+        if (key === 'F12' || code === 123) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+        // Ctrl/Cmd + Shift/Option + I, J, C, K (크롬/사파리/파이어폭스/엣지 개발자 도구)
+        if (ctrlOrCmd && shiftOrAlt && (key === 'I' || key === 'J' || key === 'C' || key === 'K' || code === 73 || code === 74 || code === 67 || code === 75)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+        // Ctrl/Cmd + U (페이지 소스 보기) / Ctrl/Cmd + S (웹페이지 다른 이름으로 저장)
+        if (ctrlOrCmd && !shiftOrAlt && (key === 'U' || key === 'S' || code === 85 || code === 83)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+      },
+      { capture: true }
+    );
+
+    // 3) 이미지·캔버스 무단 드래그 저장 방지
+    window.addEventListener(
+      'dragstart',
+      function (e) {
+        if (isEditableTarget(e.target)) return;
+        e.preventDefault();
+      },
+      { capture: true }
+    );
+  }
 })();
