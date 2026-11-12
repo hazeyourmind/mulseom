@@ -1107,13 +1107,13 @@
         break;
       }
       case 'friend_req_in': {
-        if (msg.fromId && msg.fromId !== this.myId && typeof this.handlers.onFriendRequest === 'function') {
+        if ((msg.fromId || msg.fromName) && msg.fromId !== this.myId && typeof this.handlers.onFriendRequest === 'function') {
           this.handlers.onFriendRequest(msg);
         }
         break;
       }
       case 'friend_res_in': {
-        if (msg.fromId && msg.fromId !== this.myId && typeof this.handlers.onFriendResponse === 'function') {
+        if ((msg.fromId || msg.fromName) && msg.fromId !== this.myId && typeof this.handlers.onFriendResponse === 'function') {
           this.handlers.onFriendResponse(msg);
         }
         break;
@@ -1496,21 +1496,58 @@
     this._lastShellLetterText = cleanText || '';
   };
 
+  MulseomOnlineClient.prototype._resolvePeerTarget = function (toId, toName) {
+    var cleanId = typeof toId === 'string' ? toId.trim() : '';
+    var cleanName = typeof toName === 'string' ? G.ChatFilter.cleanName(toName) : '';
+    var app = G.oceanApp;
+    if (app && app.remotePeers && typeof app.remotePeers.values === 'function') {
+      var matchedById = cleanId && typeof app.remotePeers.get === 'function' ? app.remotePeers.get(cleanId) : null;
+      if (matchedById && (!cleanName || (matchedById.cfg && matchedById.cfg.name === cleanName))) {
+        return {
+          toId: matchedById.id || cleanId,
+          toName: (matchedById.cfg && matchedById.cfg.name) || cleanName
+        };
+      }
+      if (cleanName) {
+        var iter = app.remotePeers.values();
+        for (var step = iter.next(); !step.done; step = iter.next()) {
+          var peer = step.value;
+          if (peer && peer.cfg && peer.cfg.name === cleanName) {
+            return {
+              toId: peer.id || '',
+              toName: cleanName
+            };
+          }
+        }
+        return {
+          toId: '',
+          toName: cleanName
+        };
+      }
+    }
+    return {
+      toId: cleanId,
+      toName: cleanName
+    };
+  };
+
   MulseomOnlineClient.prototype.sendFriendRequest = function (toId, toName) {
     if (!this.isConnected()) return false;
+    var target = this._resolvePeerTarget(toId, toName);
     return this._sendRaw({
       t: 'friend_req',
-      toId: toId || '',
-      toName: toName || ''
+      toId: target.toId || '',
+      toName: target.toName || ''
     });
   };
 
   MulseomOnlineClient.prototype.sendFriendResponse = function (toId, toName, accepted) {
     if (!this.isConnected()) return false;
+    var target = this._resolvePeerTarget(toId, toName);
     return this._sendRaw({
       t: 'friend_res',
-      toId: toId || '',
-      toName: toName || '',
+      toId: target.toId || '',
+      toName: target.toName || '',
       accepted: Boolean(accepted)
     });
   };

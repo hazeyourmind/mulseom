@@ -1059,11 +1059,11 @@ export class MulseomRoom extends DurableObject {
     const stats = await this._loadTodayStats();
     const isAdmin = Boolean(meta && meta.isAdmin);
     const cleanUid = (meta && typeof meta.memberUid === 'string' && meta.memberUid.trim())
-      ? meta.memberUid.trim().slice(0, 48)
+      ? meta.memberUid.trim().slice(0, 80)
       : '';
     const cleanAnon = normalizeAnonymousId((meta && meta.anonymousId) || '');
     const cleanToken = typeof visitToken === 'string'
-      ? visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
+      ? visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)
       : '';
 
     const canonicalKey = buildCanonicalVisitorKey(cleanUid, cleanAnon, cleanToken);
@@ -1996,9 +1996,10 @@ export class MulseomRoom extends DurableObject {
       if (!toId && !toName) return;
 
       const others = this._getJoinedSessions(ws);
-      const target = others.find(
-        ({ session: s }) => (toId && s.id === toId) || (!toId && toName && s.name === toName)
-      );
+      const target =
+        (toId && others.find(({ session: s }) => s.id === toId)) ||
+        (toName && others.find(({ session: s }) => s.name === toName)) ||
+        null;
       if (!target) return;
       if (!target.session.member) return;
 

@@ -5605,12 +5605,44 @@ class OceanMetaverseApp {
     }
     if (goLoginFromFriendsBtn) {
       goLoginFromFriendsBtn.addEventListener('click', () => {
-        this.switchAccountModalTab('profile', true);
+        this.switchAccountTab('register');
       });
     }
     if (accountOpenFriendsBtn) {
       accountOpenFriendsBtn.addEventListener('click', () => {
         this.switchAccountModalTab('friends', true);
+      });
+    }
+
+    const friendAlertAcceptBtn = document.getElementById('friend-req-alert-accept-btn');
+    const friendAlertRejectBtn = document.getElementById('friend-req-alert-reject-btn');
+    const friendAlertCloseBtn = document.getElementById('friend-req-alert-close-btn');
+    if (friendAlertAcceptBtn) {
+      friendAlertAcceptBtn.addEventListener('click', () => {
+        const targetName = this._activeFriendReqBannerName;
+        if (!targetName) {
+          this.hideFriendRequestAlertBanner(false);
+          return;
+        }
+        this.respondIncomingFriendRequest(targetName, true, false);
+        this._syncFriendRequestBannerUI();
+      });
+    }
+    if (friendAlertRejectBtn) {
+      friendAlertRejectBtn.addEventListener('click', () => {
+        const targetName = this._activeFriendReqBannerName;
+        if (!targetName) {
+          this.hideFriendRequestAlertBanner(false);
+          return;
+        }
+        this.respondIncomingFriendRequest(targetName, false, false);
+        this._syncFriendRequestBannerUI();
+      });
+    }
+    if (friendAlertCloseBtn) {
+      friendAlertCloseBtn.addEventListener('click', () => {
+        if (this.sound) this.sound.playPop();
+        this.hideFriendRequestAlertBanner(true);
       });
     }
 
@@ -5638,14 +5670,13 @@ class OceanMetaverseApp {
     if (!socialEnabled) {
       if (socialTitle) socialTitle.classList.add('hidden');
       if (authBoxEl) authBoxEl.classList.add('hidden');
-      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.add('hidden');
       if (authGuideNote) {
         authGuideNote.textContent = '현재 방문자 모드로 플레이 중이며, 새로고침하면 진행 기록이 초기화돼요.';
       }
     } else {
       if (socialTitle) socialTitle.classList.remove('hidden');
-      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
     }
+    if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
       const provider = btn.getAttribute('data-provider') || '';
       const labelSpan = btn.querySelector('span');
@@ -5847,9 +5878,55 @@ class OceanMetaverseApp {
     if (playSound && this.sound) this.sound.playPop();
   }
 
+  switchAccountTab(tab = 'register') {
+    const normalized = String(tab || '').toLowerCase();
+    if (normalized === 'register' || normalized === 'login' || normalized === 'profile') {
+      this.switchAccountModalTab('profile', true);
+      const modal = document.getElementById('account-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        const bodyEl = modal.querySelector('.account-body');
+        if (bodyEl && typeof bodyEl.scrollTo === 'function') {
+          bodyEl.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        const socialSection = modal.querySelector('.social-login-section');
+        const socialTitle = modal.querySelector('.social-login-section .social-section-title');
+        const authBox = document.getElementById('account-auth-box');
+        if (!this.isLoggedInAccount()) {
+          if (socialTitle) socialTitle.classList.remove('hidden');
+          if (authBox) authBox.classList.remove('hidden');
+        }
+        if (socialSection) {
+          socialSection.classList.remove('highlight-pulse');
+          void socialSection.offsetWidth;
+          socialSection.classList.add('highlight-pulse');
+          if (typeof socialSection.scrollIntoView === 'function') {
+            socialSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          const focusTarget = socialSection.querySelector(
+            'input:not([disabled]), .social-login-btn:not([disabled]):not(.is-disabled), button:not([disabled])'
+          );
+          if (focusTarget && typeof focusTarget.focus === 'function') {
+            setTimeout(() => {
+              try {
+                focusTarget.focus({ preventScroll: true });
+              } catch (_e) {
+                focusTarget.focus();
+              }
+            }, 140);
+          }
+        }
+      }
+      return;
+    }
+    this.switchAccountModalTab(normalized, true);
+  }
+
   switchAccountModalTab(tab = 'profile', playSound = false) {
     const targetTab = tab === 'friends' ? 'friends' : tab === 'info' ? 'info' : 'profile';
     this.activeAccountTab = targetTab;
+    const isGuest = !this.isLoggedInAccount();
+    const showFriendsPane = targetTab === 'friends' || (targetTab === 'profile' && isGuest);
     const btnProfile = document.getElementById('account-tab-btn-profile');
     const btnFriends = document.getElementById('account-tab-btn-friends');
     const btnInfo = document.getElementById('account-tab-btn-info');
@@ -5875,7 +5952,7 @@ class OceanMetaverseApp {
       paneProfile.classList.toggle('hidden', targetTab !== 'profile');
     }
     if (paneFriends) {
-      paneFriends.classList.toggle('hidden', targetTab !== 'friends');
+      paneFriends.classList.toggle('hidden', !showFriendsPane);
     }
     if (paneInfo) {
       paneInfo.classList.toggle('hidden', targetTab !== 'info');
@@ -5887,7 +5964,7 @@ class OceanMetaverseApp {
       shortcutBtn.classList.toggle('hidden', targetTab !== 'profile');
     }
 
-    if (targetTab === 'friends') {
+    if (showFriendsPane) {
       this._renderPendingFriendRequestsUI();
       this._renderFriendsListUI();
     }
@@ -6207,7 +6284,7 @@ class OceanMetaverseApp {
       const socialTitleEl = document.querySelector('#account-modal .social-login-section .social-section-title');
       if (socialTitleEl) socialTitleEl.classList.toggle('hidden', !socialEnabled);
       const friendsGoLoginBtn = document.getElementById('friends-go-login-btn');
-      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.toggle('hidden', !socialEnabled);
+      if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
       if (logoutBtn) logoutBtn.classList.add('hidden');
       const delBtnOff = document.getElementById('delete-account-btn');
       if (delBtnOff) delBtnOff.classList.add('hidden');
@@ -12805,9 +12882,73 @@ class OceanMetaverseApp {
     if (playSound && this.sound) this.sound.playPop();
   }
 
+  showFriendRequestAlertBanner(fromName) {
+    if (!fromName || ALL_NPC_NAMES.has(fromName)) return;
+    if (!this._dismissedFriendReqBannerNames) {
+      this._dismissedFriendReqBannerNames = new Set();
+    }
+    this._dismissedFriendReqBannerNames.delete(fromName);
+    this._activeFriendReqBannerName = fromName;
+    const bannerEl = document.getElementById('friend-req-alert-banner');
+    const textEl = document.getElementById('friend-req-alert-text');
+    if (textEl) {
+      textEl.textContent = `💌 ${fromName}님이 바다 친구 요청을 보냈어요!`;
+    }
+    if (bannerEl) {
+      bannerEl.classList.remove('hidden');
+    }
+  }
+
+  hideFriendRequestAlertBanner(markDismissed = false) {
+    if (!this._dismissedFriendReqBannerNames) {
+      this._dismissedFriendReqBannerNames = new Set();
+    }
+    if (markDismissed && this._activeFriendReqBannerName) {
+      this._dismissedFriendReqBannerNames.add(this._activeFriendReqBannerName);
+    }
+    this._activeFriendReqBannerName = '';
+    this._syncFriendRequestBannerUI();
+  }
+
+  _syncFriendRequestBannerUI() {
+    const bannerEl = document.getElementById('friend-req-alert-banner');
+    const textEl = document.getElementById('friend-req-alert-text');
+    if (!bannerEl) return;
+    if (!this._dismissedFriendReqBannerNames) {
+      this._dismissedFriendReqBannerNames = new Set();
+    }
+    const pending = Array.isArray(this.pendingFriendRequests) ? this.pendingFriendRequests : [];
+    const incomingReqs = pending.filter(r => r && r.direction === 'in' && r.name);
+
+    if (
+      this._activeFriendReqBannerName &&
+      incomingReqs.some(r => r.name === this._activeFriendReqBannerName)
+    ) {
+      if (textEl) {
+        textEl.textContent = `💌 ${this._activeFriendReqBannerName}님이 바다 친구 요청을 보냈어요!`;
+      }
+      bannerEl.classList.remove('hidden');
+      return;
+    }
+
+    const nextReq = incomingReqs.find(r => !this._dismissedFriendReqBannerNames.has(r.name));
+    if (nextReq && nextReq.name) {
+      this._activeFriendReqBannerName = nextReq.name;
+      if (textEl) {
+        textEl.textContent = `💌 ${nextReq.name}님이 바다 친구 요청을 보냈어요!`;
+      }
+      bannerEl.classList.remove('hidden');
+    } else {
+      this._activeFriendReqBannerName = '';
+      bannerEl.classList.add('hidden');
+    }
+  }
+
   _syncFriendsBadgesUI() {
     const favs = Array.isArray(this.favoriteFriends) ? this.favoriteFriends : [];
     const pending = Array.isArray(this.pendingFriendRequests) ? this.pendingFriendRequests : [];
+    const incomingReqs = pending.filter(r => r && r.direction === 'in');
+    const incomingCount = incomingReqs.length;
     let onlineFavCount = 0;
     for (let i = 0; i < favs.length; i++) {
       if (this._findDiverByName(favs[i].name)) onlineFavCount++;
@@ -12818,6 +12959,16 @@ class OceanMetaverseApp {
       accFriendsBadge.textContent = pending.length > 0
         ? `${favs.length}명 · 요청 ${pending.length}`
         : `${favs.length}명`;
+    }
+    const profileReqBadge = document.getElementById('account-open-req-badge');
+    if (profileReqBadge) {
+      if (incomingCount > 0) {
+        profileReqBadge.textContent = incomingCount > 99 ? '99+' : String(incomingCount);
+        profileReqBadge.classList.remove('hidden');
+      } else {
+        profileReqBadge.textContent = '0';
+        profileReqBadge.classList.add('hidden');
+      }
     }
     const shortcutBtn = document.getElementById('account-open-friends-btn');
     if (shortcutBtn) {
@@ -12838,6 +12989,11 @@ class OceanMetaverseApp {
     if (guestHint) {
       guestHint.classList.toggle('hidden', this.isLoggedInAccount());
     }
+    const paneFriends = document.getElementById('account-pane-friends');
+    if (paneFriends && this.activeAccountTab === 'profile') {
+      paneFriends.classList.toggle('hidden', this.isLoggedInAccount());
+    }
+    this._syncFriendRequestBannerUI();
   }
 
   // 나와 상대 모두 소셜 로그인 회원일 때만 친구 추가 가능
@@ -12979,6 +13135,7 @@ class OceanMetaverseApp {
 
     if (showNotice) {
       if (this.sound) {
+        this.sound.ensureReady();
         this.sound.playTreasureChime(liveNpc && liveNpc.char ? liveNpc.char.group.position : this.playerPos);
       }
       const guideMsg = this.isLoggedInAccount()
@@ -12986,7 +13143,7 @@ class OceanMetaverseApp {
         : '‘내 바다 친구’ 창에 추가되었으며, 프로필을 만들어 두면 이 브라우저에서 다음 방문 때도 유지돼요.';
       const titleMsg = wasIncoming
         ? `${name}님과 바다 친구가 되었어요!`
-        : `${name}님이 친구 요청을 수락했어요!`;
+        : `${name}님이 바다 친구 요청을 수락했어요!`;
       this.showToast('🤝', titleMsg, guideMsg);
     }
 
@@ -13142,6 +13299,11 @@ class OceanMetaverseApp {
 
     if (favs.length === 0) {
       if (badgeEl) badgeEl.textContent = '내 친구 0명';
+      if (!this.isLoggedInAccount()) {
+        listEl.classList.add('hidden');
+        return;
+      }
+      listEl.classList.remove('hidden');
       const wrap = document.createElement('div');
       wrap.className = 'friend-empty-wrap';
       const empty = document.createElement('div');
@@ -13151,6 +13313,7 @@ class OceanMetaverseApp {
       listEl.appendChild(wrap);
       return;
     }
+    listEl.classList.remove('hidden');
 
     const sortedFavs = favs.slice().sort((a, b) => {
       const aOn = Boolean(this._findDiverByName(a.name)) ? 1 : 0;
@@ -17415,8 +17578,6 @@ class OceanMetaverseApp {
       },
       onFriendRequest: msg => {
         if (!msg || !msg.fromName || ALL_NPC_NAMES.has(msg.fromName)) return;
-        // 방문자(비로그인)는 친구 요청을 받지 않음
-        if (!this.isLoggedInAccount()) return;
         const fromName = msg.fromName;
         if (this.isFriendAccepted(fromName)) {
           if (this.online) this.online.sendFriendResponse(msg.fromId || '', fromName, true);
@@ -17438,13 +17599,20 @@ class OceanMetaverseApp {
             requestedAt: Date.now()
           });
           this._saveUserProfile();
+        } else {
+          if (msg.fromId) existing.peerId = msg.fromId;
+          if (msg.space) existing.spaceId = msg.space;
+          this._saveUserProfile();
         }
-        if (this.sound) this.sound.playPop();
-        this.showToast(
-          '💌',
-          `${fromName}님이 바다 친구 요청을 보냈어요!`,
-          '상단 [프로필] › [내 바다 친구] 탭이나 캐릭터 카드를 눌러 수락해 보세요.'
-        );
+        if (this.sound) {
+          this.sound.ensureReady();
+          if (typeof this.sound.playTreasureChime === 'function') {
+            this.sound.playTreasureChime(this.playerPos);
+          } else {
+            this.sound.playPop();
+          }
+        }
+        this.showFriendRequestAlertBanner(fromName);
         if (this.selectedDiverNpc && this.selectedDiverNpc.cfg && this.selectedDiverNpc.cfg.name === fromName) {
           this.openDiverCardPopover(this.selectedDiverNpc);
         }

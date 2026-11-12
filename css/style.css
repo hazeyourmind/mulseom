@@ -10026,6 +10026,247 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   }
 }
 
+/* =========================================================================
+   실시간 바다 친구 요청 알림 배너 (#friend-req-alert-banner) · 우측 프로필 배지 · 비회원 친구 안내 배너
+   ========================================================================= */
+.friend-req-alert-banner {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 64;
+  max-width: min(92vw, 520px);
+  width: max-content;
+  background: linear-gradient(135deg, rgba(12, 28, 46, 0.90), rgba(15, 38, 58, 0.92));
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1.5px solid rgba(153, 246, 228, 0.65);
+  border-radius: 18px;
+  padding: 10px 14px;
+  box-shadow:
+    0 14px 36px rgba(4, 14, 28, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.10) inset;
+  color: #ffffff;
+  pointer-events: auto;
+  animation: friendReqBannerDrop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.friend-req-alert-banner.hidden {
+  display: none !important;
+}
+
+@keyframes friendReqBannerDrop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.friend-req-alert-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.friend-req-alert-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f0fdfa;
+  line-height: 1.35;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  word-break: keep-all;
+}
+
+.friend-req-alert-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.friend-req-alert-btn {
+  height: 31px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.14s ease, background 0.14s ease;
+}
+
+.friend-req-alert-btn:active {
+  transform: scale(0.95);
+}
+
+.friend-req-alert-btn.accept {
+  background: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 55%, #fbbf24 100%);
+  border: 1px solid rgba(254, 249, 195, 0.85);
+  color: #062232;
+  box-shadow: 0 4px 14px rgba(45, 212, 191, 0.34);
+}
+
+.friend-req-alert-btn.reject {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.friend-req-alert-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.friend-req-alert-close:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* 우측 상단 프로필 버튼 미확인 친구 요청 숫자 배지 */
+.rail-req-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fb7185 0%, #ef4444 100%);
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(239, 68, 68, 0.48);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.rail-req-badge.hidden {
+  display: none !important;
+}
+
+/* 비회원용 [내 바다 친구] 안내 배너 카드 */
+.friends-guest-banner-card {
+  margin-top: 8px;
+  padding: 14px 15px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(20, 184, 166, 0.18), rgba(14, 116, 144, 0.24));
+  border: 1.2px solid rgba(153, 246, 228, 0.48);
+  box-shadow: 0 8px 22px rgba(4, 16, 30, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.friends-guest-banner-card.hidden {
+  display: none !important;
+}
+
+.friends-guest-banner-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.friends-guest-banner-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f0fdfa;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.friends-guest-banner-desc {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.48;
+  color: rgba(224, 242, 254, 0.92);
+  word-break: keep-all;
+}
+
+.friends-guest-register-btn {
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 100%);
+  border: 1px solid rgba(204, 251, 241, 0.85);
+  color: #062232;
+  font-size: 12.8px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(20, 184, 166, 0.28);
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+
+.friends-guest-register-btn:active {
+  transform: scale(0.97);
+}
+
+.social-login-section.highlight-pulse {
+  animation: socialSectionPulse 1.1s ease;
+}
+
+@keyframes socialSectionPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(94, 234, 212, 0.22);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(94, 234, 212, 0);
+  }
+}
+
+@media (max-width: 768px) {
+  .friend-req-alert-banner {
+    top: calc(52px + var(--safe-top));
+    width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
+    max-width: 420px;
+    padding: 9px 12px;
+  }
+
+  .friend-req-alert-text {
+    font-size: 12.6px;
+  }
+
+  .friend-req-alert-btn {
+    height: 29px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .friends-guest-register-btn {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+  }
+}
+
+
 
 
 
