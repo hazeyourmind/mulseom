@@ -10149,19 +10149,33 @@ class OceanMetaverseApp {
 
     this._initLiveChatBox();
 
-    const campfireToggleBtn = document.getElementById('campfire-sound-toggle-btn');
-    if (campfireToggleBtn) {
-      campfireToggleBtn.addEventListener('click', e => {
+    const campfireInlineCtrl = document.getElementById('campfire-sound-inline-ctrl');
+    const campfireInlineSlider = document.getElementById('campfire-sound-inline-slider');
+    const campfireInlineVal = document.getElementById('campfire-sound-inline-val');
+    if (campfireInlineCtrl) {
+      ['pointerdown', 'click'].forEach(evName => {
+        campfireInlineCtrl.addEventListener(evName, e => e.stopPropagation());
+      });
+    }
+    if (campfireInlineSlider) {
+      const initPct = Math.round(((this.sound && typeof this.sound.campfireVolume === 'number') ? this.sound.campfireVolume : 0.40) * 100);
+      campfireInlineSlider.value = String(initPct);
+      if (campfireInlineVal) campfireInlineVal.textContent = `${initPct}%`;
+
+      campfireInlineSlider.addEventListener('input', e => {
         e.stopPropagation();
-        if (!this.sound || typeof this.sound.toggleCampfireMuted !== 'function') return;
-        this.sound.ensureReady();
-        const muted = this.sound.toggleCampfireMuted();
-        this.sound.playPop();
-        this._syncCampfireSoundPillUI(true);
-        if (muted) {
-          this.showToast('🌊', '모닥불 소리를 끄고 해변 파도 소리만 들어요', '');
-        } else {
-          this.showToast('🔥', '포근한 모닥불 장작 소리를 다시 켰어요', '');
+        const pct = Math.max(0, Math.min(100, Number(campfireInlineSlider.value) || 0));
+        if (campfireInlineVal) campfireInlineVal.textContent = `${pct}%`;
+        if (this.sound && typeof this.sound.setCampfireVolume === 'function') {
+          this.sound.ensureReady();
+          this.sound.setCampfireVolume(pct / 100, false);
+        }
+      });
+      campfireInlineSlider.addEventListener('change', e => {
+        e.stopPropagation();
+        const pct = Math.max(0, Math.min(100, Number(campfireInlineSlider.value) || 0));
+        if (this.sound && typeof this.sound.setCampfireVolume === 'function') {
+          this.sound.setCampfireVolume(pct / 100, true);
         }
       });
     }
@@ -16791,23 +16805,28 @@ class OceanMetaverseApp {
   }
 
   _syncCampfireSoundPillUI(force = false, visibleOverride = undefined) {
-    const btn = this._campfireSoundBtnEl || (this._campfireSoundBtnEl = document.getElementById('campfire-sound-toggle-btn'));
-    if (!btn) return;
+    const ctrl = this._campfireSoundCtrlEl || (this._campfireSoundCtrlEl = document.getElementById('campfire-sound-inline-ctrl'));
+    if (!ctrl) return;
     let shouldShow = visibleOverride;
     if (shouldShow === undefined) {
       const cfState = this._getNearestCampfireState();
       shouldShow = Boolean(this.waterState === 'land' && (cfState.isSitting || cfState.dist <= 8.5));
     }
-    const isMuted = Boolean(this.sound && this.sound.campfireMuted);
-    if (!force && this._lastCampfirePillVisible === shouldShow && this._lastCampfirePillMuted === isMuted) {
+    const curPct = Math.round(((this.sound && typeof this.sound.campfireVolume === 'number') ? this.sound.campfireVolume : 0.40) * 100);
+    if (!force && this._lastCampfirePillVisible === shouldShow && this._lastCampfirePillPct === curPct) {
       return;
     }
     this._lastCampfirePillVisible = shouldShow;
-    this._lastCampfirePillMuted = isMuted;
-    btn.classList.toggle('hidden', !shouldShow);
-    btn.classList.toggle('is-muted', isMuted);
-    btn.textContent = isMuted ? '🌊 모닥불 소리 켜기' : '🔥 모닥불 소리 끄기';
-    btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    this._lastCampfirePillPct = curPct;
+    ctrl.classList.toggle('hidden', !shouldShow);
+    const slider = document.getElementById('campfire-sound-inline-slider');
+    const valEl = document.getElementById('campfire-sound-inline-val');
+    if (slider && document.activeElement !== slider) {
+      slider.value = String(curPct);
+    }
+    if (valEl) {
+      valEl.textContent = `${curPct}%`;
+    }
   }
 
   // =========================================================================

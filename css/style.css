@@ -612,29 +612,51 @@ button {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.campfire-sound-pill {
+.campfire-sound-inline-ctrl {
   flex-shrink: 0;
+  height: 24px;
+  padding: 2px 9px;
+  gap: 5px;
+  border-radius: 999px;
   background: var(--hud-bg);
   backdrop-filter: blur(10px) saturate(120%);
   -webkit-backdrop-filter: blur(10px) saturate(120%);
   border: 1px solid var(--hud-border);
+  pointer-events: auto;
+}
+
+.campfire-sound-inline-ctrl .spot-theme-inline-label {
+  font-size: 11px !important;
+  font-weight: 700;
   color: rgba(255, 255, 255, 0.95);
+  text-shadow: var(--text-shadow-crisp);
+  white-space: nowrap;
+}
+
+.campfire-sound-inline-ctrl .spot-theme-inline-label::before {
+  content: none !important;
+}
+
+#campfire-sound-inline-slider {
+  width: 68px;
+  height: 4px;
+  accent-color: #fbbf24;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
 }
 
-.campfire-sound-pill:hover {
-  background: var(--hud-bg-hover);
+.campfire-sound-inline-ctrl .spot-theme-inline-val {
+  font-size: 10.5px;
+  font-weight: 700;
+  min-width: 28px;
+  text-align: right;
+  color: rgba(255, 255, 255, 0.90);
+  text-shadow: var(--text-shadow-crisp);
 }
 
-.campfire-sound-pill:active {
-  transform: scale(0.95);
-}
-
-.campfire-sound-pill.is-muted {
-  opacity: 0.86;
-  border-color: rgba(186, 230, 253, 0.28);
-  color: rgba(224, 242, 254, 0.92);
+@media (max-width: 520px) {
+  #campfire-sound-inline-slider {
+    width: 52px;
+  }
 }
 
 /* 독립 공간(4대 비밀 명소 · 내 산호 아지트) 상단 복귀 바 */
