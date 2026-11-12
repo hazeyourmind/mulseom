@@ -82,7 +82,7 @@
         realtimePresence: true,
         positionSync: true,
         realtimeChat: true,
-        liveChatBox: false,
+        liveChatBox: true,
         showNpcs: true,
         cloudAuth: true,
         cloudSave: true,

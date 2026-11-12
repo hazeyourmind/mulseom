@@ -1034,12 +1034,18 @@ class IslandOceanWorld {
     if (this.hotSpring) {
       this.hotSpring.group.visible = isPublic;
       if (this.hotSpring.bubbles) this.hotSpring.bubbles.visible = isPublic;
-      if (this.hotSpring.warmLight && !isPublic) this.hotSpring.warmLight.visible = false;
+      if (this.hotSpring.warmLight) {
+        this.hotSpring.warmLight.visible = true;
+        if (!isPublic) this.hotSpring.warmLight.intensity = 0;
+      }
     }
     if (this.underwaterBubbleSpring) {
       this.underwaterBubbleSpring.group.visible = isPublic;
       if (this.underwaterBubbleSpring.bubbles) this.underwaterBubbleSpring.bubbles.visible = isPublic;
-      if (this.underwaterBubbleSpring.light && !isPublic) this.underwaterBubbleSpring.light.visible = false;
+      if (this.underwaterBubbleSpring.light) {
+        this.underwaterBubbleSpring.light.visible = true;
+        if (!isPublic) this.underwaterBubbleSpring.light.intensity = 0;
+      }
     }
     if (this.iceberg && this.iceberg.group) {
       this.iceberg.group.visible = isPublic;
@@ -1431,6 +1437,11 @@ class IslandOceanWorld {
         ], 'rgba(120, 188, 232, 0.14)', '110, 178, 224');
       });
     }
+    try {
+      if (window.oceanApp && window.oceanApp.renderer && typeof window.oceanApp.renderer.initTexture === 'function') {
+        window.oceanApp.renderer.initTexture(this.underDomeMapByMood[key]);
+      }
+    } catch (e) {}
     return this.underDomeMapByMood[key];
   }
 
@@ -1457,6 +1468,7 @@ class IslandOceanWorld {
 
     // 로딩 종료 후 백그라운드에서 프레임당 1개씩 나머지 하늘·수중 돔 텍스처를 여유 있게 생성
     const deferredJobs = [
+      () => this._ensureUnderDomeTex(this.currentMoodId || 'day'),
       () => this._ensureUnderDomeTex('day'),
       () => this._ensureSkyDomeTex('sunset'),
       () => this._ensureSkyDomeTex('moonlight'),
@@ -1476,7 +1488,7 @@ class IslandOceanWorld {
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(stepJob);
       }
-    }, 900);
+    }, 180);
 
     // 물 밖(해변·수면·내 해변 아지트)에서 올려다볼 때 마음을 탁 트이게 해주는 심리스 3D 볼륨 뭉게구름 16점과 고해상도 태양·노을해·보름달!
     this.skySceneryGroup = new THREE.Group();
@@ -5130,7 +5142,9 @@ class IslandOceanWorld {
     statueHitMesh.userData.isMulseomStatueHit = true;
     monumentWrap.add(statueHitMesh);
 
-    const uwLight = new THREE.PointLight(0x72efdd, 0.42, 12);
+    const uwLight = new THREE.PointLight(0x72efdd, 0, 12);
+    uwLight.visible = true;
+    uwLight.intensity = 0;
     uwLight.position.set(0, 2.2, 0);
     uwGroup.add(uwLight);
 
@@ -5360,6 +5374,7 @@ class IslandOceanWorld {
     animGroup.add(coreGem);
 
     const warmLight = new THREE.PointLight('#ff9248', 1.15, 16);
+    warmLight.visible = true;
     warmLight.position.set(0, 1.12, 0);
     animGroup.add(warmLight);
 
@@ -8476,7 +8491,11 @@ class IslandOceanWorld {
 
         // 16,641개 수면 정점 파동 연산을 ~45Hz 간격으로 스로틀링하여 찰랑이는 시각 품질은 그대로 유지하면서 프레임 속도를 대폭 향상!
         this._waterWaveStepAcc = (this._waterWaveStepAcc || 0) + dt;
-        const shouldStepWaterVerts = !this._waterWaveInitialized || this._waterWaveStepAcc >= 0.022;
+        const inTransitionGrace = this._waterTransitionGraceFrames > 0;
+        if (inTransitionGrace) {
+          this._waterTransitionGraceFrames--;
+        }
+        const shouldStepWaterVerts = !inTransitionGrace && (!this._waterWaveInitialized || this._waterWaveStepAcc >= 0.022);
         const wPos = this.waterMesh.geometry.attributes.position;
         const wNorm = this.waterMesh.geometry.attributes.normal;
         if (shouldStepWaterVerts && wPos && wNorm && this._waterVertMeta && this._waterVertMeta.length >= wPos.count * 9) {
@@ -9024,7 +9043,12 @@ class IslandOceanWorld {
       const uDz = ubs.z - pz;
       const uDistSq = uDx * uDx + uDz * uDz;
       if (ubs.light) {
-        ubs.light.visible = Boolean(hasSubmergedFocus && uDistSq <= 36 * 36);
+        ubs.light.visible = true;
+        if (hasSubmergedFocus && uDistSq <= 36 * 36) {
+          ubs.light.intensity = 0.42 + Math.sin(this.time * 2.2) * 0.06;
+        } else {
+          ubs.light.intensity = 0;
+        }
       }
       if (uDistSq <= 62 * 62 && ubs.bubbles) {
         const uPos = ubs.bubbles.geometry.attributes.position;
@@ -9047,6 +9071,9 @@ class IslandOceanWorld {
           ubs.causticCone.material.opacity = 0.08 + Math.sin(this.time * 1.5) * 0.025;
         }
       }
+    } else if (this.underwaterBubbleSpring && this.underwaterBubbleSpring.light) {
+      this.underwaterBubbleSpring.light.visible = true;
+      this.underwaterBubbleSpring.light.intensity = 0;
     }
 
     // 메인 해변(9.2, 2.2) 모닥불 & 통나무·조개방석 라운지 불꽃·불티 애니메이션
@@ -9060,11 +9087,13 @@ class IslandOceanWorld {
       const hDz = hs.z - pz;
       const hDistSq = hDx * hDx + hDz * hDz;
       if (hs.warmLight) {
-        hs.warmLight.visible = Boolean(!isUnderwater && hDistSq <= 42 * 42);
-        if (hs.warmLight.visible) {
+        hs.warmLight.visible = true;
+        if (!isUnderwater && hDistSq <= 42 * 42) {
           const baseWarmInt = moodKey === 'moonlight' ? 1.95 : 1.12;
           hs.warmLight.distance = moodKey === 'moonlight' ? 22 : 16;
           hs.warmLight.intensity = baseWarmInt + Math.sin(this.time * 8.5) * 0.14 + Math.cos(this.time * 13.2) * 0.08;
+        } else {
+          hs.warmLight.intensity = 0;
         }
       }
       if (hDistSq <= 58 * 58) {
@@ -9125,6 +9154,9 @@ class IslandOceanWorld {
           hs.auroraHalo.scale.set(hsScale, 1, hsScale);
         }
       }
+    } else if (this.hotSpring && this.hotSpring.warmLight) {
+      this.hotSpring.warmLight.visible = true;
+      this.hotSpring.warmLight.intensity = 0;
     }
 
     // 나만의 작은 해변 아지트(독립 개인 공간) 잔파도 애니메이션

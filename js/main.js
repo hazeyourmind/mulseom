@@ -1063,6 +1063,9 @@ class OceanMetaverseApp {
       };
 
       if (this.world) {
+        if (typeof this.world._ensureUnderDomeTex === 'function') {
+          this.world._ensureUnderDomeTex(this.world.currentMoodId || 'day');
+        }
         if (this.world.underDomeMapByMood) {
           Object.values(this.world.underDomeMapByMood).forEach(enqueueTex);
         }
@@ -1121,11 +1124,39 @@ class OceanMetaverseApp {
         }
       }
 
+      const compileUnderwaterShaders = () => {
+        if (this._prewarmCompiledShaders || !this.renderer || typeof this.renderer.compile !== 'function' || !this.scene || !this.camera) {
+          return;
+        }
+        this._prewarmCompiledShaders = true;
+        const uwNodes = [];
+        if (this.world) {
+          [
+            this.world.sunWindowMesh,
+            this.world.marineSnow,
+            this.world.ambientBubbles,
+            this.world.crossingRippleGroup
+          ].forEach(node => {
+            if (node) {
+              uwNodes.push({ node, prev: node.visible });
+              node.visible = true;
+            }
+          });
+        }
+        try {
+          this.renderer.compile(this.scene, this.camera);
+        } catch (e) {}
+        for (let i = 0; i < uwNodes.length; i++) {
+          uwNodes[i].node.visible = uwNodes[i].prev;
+        }
+      };
+
       if (this._prewarmPumpRunning) return;
       this._prewarmPumpRunning = true;
       const pumpStep = () => {
         if (!this.renderer || queue.length === 0) {
           this._prewarmPumpRunning = false;
+          compileUnderwaterShaders();
           return;
         }
         const batchCount = 4;
@@ -1140,6 +1171,7 @@ class OceanMetaverseApp {
           requestAnimationFrame(pumpStep);
         } else {
           this._prewarmPumpRunning = false;
+          requestAnimationFrame(compileUnderwaterShaders);
         }
       };
       requestAnimationFrame(pumpStep);
@@ -13248,7 +13280,6 @@ class OceanMetaverseApp {
       this.controls.target.set(this.playerPos.x, 0.45, this.playerPos.z);
 
       this._setWaterState('surface');
-      this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
     } else {
       // 수면 위 수영·이동 중에도 멈추거나 튕기지 않고 즉시 바닷속으로 잠수!
       const curR = Math.hypot(this.playerPos.x, this.playerPos.z);
@@ -13322,6 +13353,10 @@ class OceanMetaverseApp {
     const prevState = this.waterState;
     this.waterState = nextState;
     this.isUnderwater = nextState === 'underwater';
+    this._waterTransitionGraceFrames = 2;
+    if (this.world) {
+      this.world._waterTransitionGraceFrames = 2;
+    }
 
     document.getElementById('underwater-overlay').classList.toggle('active', nextState === 'underwater');
     this._updateSanctuaryHUD();
@@ -13338,28 +13373,37 @@ class OceanMetaverseApp {
       }
       if (crossedUnderwaterBoundary && !this.isWardrobeOpen) {
         this._triggerWaterCrossingTransition(nextState === 'underwater');
-        if (this.sound && typeof this.sound.playSubmergeTransition === 'function') {
-          this.sound.playSubmergeTransition(nextState === 'underwater', this.playerPos);
-        }
+        const enteringUw = nextState === 'underwater';
+        requestAnimationFrame(() => {
+          if (this.sound && typeof this.sound.playSubmergeTransition === 'function' && this.playerPos) {
+            this.sound.playSubmergeTransition(enteringUw, this.playerPos);
+          }
+        });
       }
     }
 
     if (prevState === 'land' && (nextState === 'surface' || nextState === 'underwater')) {
       // 해변 모래사장에서 바다로 발을 들여놓거나 풍덩 입수할 때 청량한 '첨벙~!' 물소리 & 물결 파문 연출
       this.sound.playSplash(true, this.playerPos, 'beach_entry');
-      if (this.creaturesMgr && this.playerPos) {
-        this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
-      }
+      requestAnimationFrame(() => {
+        if (this.creaturesMgr && this.playerPos) {
+          this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
+        }
+      });
     } else if (nextState === 'underwater' && prevState !== 'underwater') {
       this.sound.playSplash(true, this.playerPos, 'dive');
-      if (this.creaturesMgr && this.playerPos) {
-        this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
-      }
+      requestAnimationFrame(() => {
+        if (this.creaturesMgr && this.playerPos) {
+          this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
+        }
+      });
     } else if (prevState === 'underwater' && nextState !== 'underwater') {
       this.sound.playSplash(false, this.playerPos, 'emerge');
-      if (this.creaturesMgr && this.playerPos) {
-        this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
-      }
+      requestAnimationFrame(() => {
+        if (this.creaturesMgr && this.playerPos) {
+          this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
+        }
+      });
     } else if (prevState === 'surface' && nextState === 'land') {
       this.sound.playSplash(false, this.playerPos, 'emerge');
     }
@@ -16736,13 +16780,15 @@ class OceanMetaverseApp {
       );
       const showCampfirePill = Boolean(
         this.waterState === 'land' &&
-        (cfState.isSitting || cfState.dist <= 8.5)
+        (cfState.isSitting || cfState.dist <= 6.8)
       );
       this._syncCampfireSoundPillUI(false, showCampfirePill);
     }
     this._updateLabels(dt);
 
-    if (this.renderer.shadowMap && this.renderer.shadowMap.enabled) {
+    if (this._waterTransitionGraceFrames > 0) {
+      this._waterTransitionGraceFrames--;
+    } else if (this.renderer.shadowMap && this.renderer.shadowMap.enabled) {
       this._shadowFrameTick = ((this._shadowFrameTick || 0) + 1) & 1023;
       const inShadowSpace = this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary';
       if (!inShadowSpace) {
