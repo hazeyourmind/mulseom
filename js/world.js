@@ -69,7 +69,7 @@ const SANCTUARY_DECOR_CATALOG = [
     isChair: true,
     rare: true,
     unlockId: 'sanct_picnic_set',
-    cost: { seaglass: 0, pearl: 10, starsand: 6 },
+    cost: { seaglass: 0, pearl: 0, starsand: 16 },
     desc: '핑크 체크 피크닉 매트와 라탄 바구니, 밀짚모자가 놓인 감성 해변 피크닉 존이에요',
     footprintRadius: 1.32,
     labelHeight: 0.88
@@ -82,7 +82,7 @@ const SANCTUARY_DECOR_CATALOG = [
     secondary: '#ffd166',
     rare: true,
     unlockId: 'sanct_flamingo_tube',
-    cost: { seaglass: 0, pearl: 12, starsand: 8 },
+    cost: { seaglass: 0, pearl: 0, starsand: 20 },
     desc: '통통한 핑크 플라밍고 튜브와 알록달록 파스텔 비치볼이 함께 놓인 해변 물놀이 세트예요',
     footprintRadius: 1.08,
     labelHeight: 1.06
@@ -96,7 +96,7 @@ const SANCTUARY_DECOR_CATALOG = [
     isChair: true,
     rare: true,
     unlockId: 'sanct_campfire_lounge',
-    cost: { seaglass: 0, pearl: 15, starsand: 10 },
+    cost: { seaglass: 0, pearl: 0, starsand: 25 },
     desc: '조약돌 화로 속 따스하게 타오르는 모닥불과 유목 통나무 벤치가 어우러진 낭만 쉼터예요',
     footprintRadius: 1.36,
     labelHeight: 1.12
@@ -8506,7 +8506,7 @@ class IslandOceanWorld {
       rewardCooldown: 0,
       icon: '👑',
       title: '황금 보석상자 발견 대박 보상!',
-      desc: '상자 안에서 영롱한 바다유리·무지개자개·별모래 보따리가 쏟아져 나왔어요!'
+      desc: '상자 안에서 반짝이는 별모래 보따리가 쏟아져 나왔어요!'
     };
     const chestHitSphere = new THREE.Mesh(
       new THREE.SphereGeometry(1.55, 8, 8),
@@ -10481,10 +10481,10 @@ class IslandOceanWorld {
   _buildTreasureNodes() {
     const THREE = window.THREE;
     const kindDefs = {
-      seaglass: { kind: 'seaglass', label: '영롱한 바다유리', icon: '💎', color: '#38d9a9', emissive: '#0ca678' },
-      deep_emerald: { kind: 'seaglass', label: '심해 에메랄드 바다유리', icon: '💎', color: '#20c997', emissive: '#099268' },
-      pearl: { kind: 'pearl', label: '무지개 자개', icon: '🦪', color: '#ffafcc', emissive: '#fb6f92' },
-      starsand: { kind: 'starsand', label: '별모양 모래결정', icon: '⭐', color: '#ffd166', emissive: '#f4a261' }
+      seaglass: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#38d9a9', emissive: '#0ca678' },
+      deep_emerald: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#20c997', emissive: '#099268' },
+      pearl: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#ffafcc', emissive: '#fb6f92' },
+      starsand: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#ffd166', emissive: '#f4a261' }
     };
 
     const ringGeo = new THREE.RingGeometry(0.28, 0.42, 20);
@@ -10597,7 +10597,7 @@ class IslandOceanWorld {
       const group = new THREE.Group();
 
       let mesh;
-      if (def.kind === 'pearl') {
+      if (defKey === 'pearl') {
         mesh = new THREE.Group();
         const shell = new THREE.Mesh(sharedShellGeo, gemMat);
         shell.scale.set(1.2, 0.45, 1.0);
@@ -10605,7 +10605,7 @@ class IslandOceanWorld {
         const p = new THREE.Mesh(sharedPearlCoreGeo, sharedPearlCoreMat);
         p.position.y = 0.08;
         mesh.add(p);
-      } else if (def.kind === 'starsand') {
+      } else if (defKey === 'starsand') {
         mesh = new THREE.Group();
         const starBody = new THREE.Mesh(this._starSandCrystalGeo, gemMat);
         mesh.add(starBody);

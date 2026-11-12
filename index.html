@@ -30,7 +30,7 @@
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=346" />
+  <link rel="stylesheet" href="css/style.css?v=347" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -521,29 +521,29 @@
     <button id="exit-space-btn" class="space-exit-btn title-font" type="button">공개 바다로 나가기</button>
   </div>
 
-  <!-- 보물 3종(바다유리 · 무지개 자개 · 별모래) 수량 바: 평소에는 숨김, 획득 시 3초 표시 및 옷장·교감·프로필 창 열림 시 표시 -->
-  <div id="hud-treasure-stack" class="hud-treasure-stack" role="status" aria-label="보유 중인 바다 보물" title="보유 중인 바다유리 · 무지개 자개 · 별모래">
-    <div id="hud-pill-seaglass" class="hud-treasure-row" title="바다유리">
+  <!-- 별모래 수량 바: 평소에는 숨김, 획득 시 3초 표시 및 옷장·교감·프로필 창 열림 시 표시 -->
+  <div id="hud-treasure-stack" class="hud-treasure-stack" role="status" aria-label="보유 중인 별모래" title="보유 중인 별모래">
+    <div id="hud-pill-seaglass" class="hud-treasure-row hidden" title="바다유리">
       <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
         <polygon points="12,2.5 19.5,8.2 16.6,20.5 7.4,20.5 4.5,8.2" fill="#2dd4bf" stroke="#ccfbf1" stroke-width="1.5" stroke-linejoin="round" />
         <polygon points="12,2.5 16.2,9.2 12,15.8 7.8,9.2" fill="#99f6e4" opacity="0.68" />
       </svg>
-      <strong id="hud-count-seaglass" class="hud-treasure-num title-font">5</strong>
+      <strong id="hud-count-seaglass" class="hud-treasure-num title-font">0</strong>
     </div>
-    <div id="hud-pill-pearl" class="hud-treasure-row" title="무지개 자개">
+    <div id="hud-pill-pearl" class="hud-treasure-row hidden" title="무지개 자개">
       <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 3.5C6.8 3.5 3 8.1 3 13.4c0 3.2 2.6 5.4 5.8 6.4L10 21h4l1.2-1.2c3.2-1 5.8-3.2 5.8-6.4C21 8.1 17.2 3.5 12 3.5z" fill="#f4a8d4" stroke="#fdf2f8" stroke-width="1.4" stroke-linejoin="round" />
         <path d="M12 5.5v13M8.2 6.8l2.2 11.7M15.8 6.8l-2.2 11.7" stroke="#e9d5ff" stroke-width="1.15" stroke-linecap="round" opacity="0.85" />
         <circle cx="12" cy="14.2" r="2.5" fill="#fffbeb" stroke="#fde68a" stroke-width="0.9" />
       </svg>
-      <strong id="hud-count-pearl" class="hud-treasure-num title-font">3</strong>
+      <strong id="hud-count-pearl" class="hud-treasure-num title-font">0</strong>
     </div>
     <div id="hud-pill-starsand" class="hud-treasure-row" title="별모래">
       <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
         <polygon points="12,2.4 14.9,8.5 21.5,9.4 16.7,14.1 17.9,20.7 12,17.5 6.1,20.7 7.3,14.1 2.5,9.4 9.1,8.5" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.45" stroke-linejoin="round" />
         <circle cx="12" cy="12.2" r="2.2" fill="#fefce8" opacity="0.72" />
       </svg>
-      <strong id="hud-count-starsand" class="hud-treasure-num title-font">3</strong>
+      <strong id="hud-count-starsand" class="hud-treasure-num title-font">11</strong>
     </div>
   </div>
 
@@ -1258,28 +1258,28 @@
             <p id="profile-summary-stats">수집 도감 0/112종 · 단짝 친구 없음</p>
             <div class="profile-summary-bottom-row">
               <button type="button" id="account-open-friends-btn" class="inline-link-chip account-friends-shortcut title-font">내 바다 친구 목록 보기</button>
-              <div id="profile-treasure-inline" class="profile-treasure-inline" aria-label="보유 중인 바다 보물">
-                <span class="profile-gem-item" title="바다유리">
+              <div id="profile-treasure-inline" class="profile-treasure-inline" aria-label="보유 중인 별모래">
+                <span class="profile-gem-item hidden" title="바다유리">
                   <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
                     <polygon points="12,2.5 19.5,8.2 16.6,20.5 7.4,20.5 4.5,8.2" fill="#2dd4bf" stroke="#ccfbf1" stroke-width="1.5" stroke-linejoin="round" />
                     <polygon points="12,2.5 16.2,9.2 12,15.8 7.8,9.2" fill="#99f6e4" opacity="0.68" />
                   </svg>
-                  <strong id="profile-count-seaglass" class="title-font">5</strong>
+                  <strong id="profile-count-seaglass" class="title-font">0</strong>
                 </span>
-                <span class="profile-gem-item" title="무지개 자개">
+                <span class="profile-gem-item hidden" title="무지개 자개">
                   <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 3.5C6.8 3.5 3 8.1 3 13.4c0 3.2 2.6 5.4 5.8 6.4L10 21h4l1.2-1.2c3.2-1 5.8-3.2 5.8-6.4C21 8.1 17.2 3.5 12 3.5z" fill="#f4a8d4" stroke="#fdf2f8" stroke-width="1.4" stroke-linejoin="round" />
                     <path d="M12 5.5v13M8.2 6.8l2.2 11.7M15.8 6.8l-2.2 11.7" stroke="#e9d5ff" stroke-width="1.15" stroke-linecap="round" opacity="0.85" />
                     <circle cx="12" cy="14.2" r="2.5" fill="#fffbeb" stroke="#fde68a" stroke-width="0.9" />
                   </svg>
-                  <strong id="profile-count-pearl" class="title-font">3</strong>
+                  <strong id="profile-count-pearl" class="title-font">0</strong>
                 </span>
                 <span class="profile-gem-item" title="별모래">
                   <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
                     <polygon points="12,2.4 14.9,8.5 21.5,9.4 16.7,14.1 17.9,20.7 12,17.5 6.1,20.7 7.3,14.1 2.5,9.4 9.1,8.5" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.45" stroke-linejoin="round" />
                     <circle cx="12" cy="12.2" r="2.2" fill="#fefce8" opacity="0.72" />
                   </svg>
-                  <strong id="profile-count-starsand" class="title-font">3</strong>
+                  <strong id="profile-count-starsand" class="title-font">11</strong>
                 </span>
               </div>
             </div>
@@ -1562,54 +1562,54 @@
           <div class="unlock-item-copy">
             <span class="unlock-kicker title-font">바다 보물 한정 아이템</span>
             <strong id="wardrobe-unlock-item-name" class="title-font">진주조개 리조트룩</strong>
-            <p id="wardrobe-unlock-need-line" class="unlock-need-line">무지개 자개 5개 · 별모래 2개가 필요해요</p>
+            <p id="wardrobe-unlock-need-line" class="unlock-need-line">별모래 7개가 필요해요</p>
           </div>
         </div>
 
         <div class="unlock-section-box need">
-          <div class="unlock-section-caption title-font">필요한 바다 보물</div>
+          <div class="unlock-section-caption title-font">필요한 별모래</div>
           <div class="unlock-gem-grid">
             <div id="unlock-req-card-seaglass" class="unlock-gem-chip hidden">
               <span class="unlock-gem-name">바다유리</span>
               <strong id="unlock-req-seaglass" class="title-font">0개</strong>
             </div>
-            <div id="unlock-req-card-pearl" class="unlock-gem-chip">
+            <div id="unlock-req-card-pearl" class="unlock-gem-chip hidden">
               <span class="unlock-gem-name">무지개 자개</span>
               <strong id="unlock-req-pearl" class="title-font">0개</strong>
             </div>
             <div id="unlock-req-card-starsand" class="unlock-gem-chip">
-              <span class="unlock-gem-name">별모래</span>
+              <span class="unlock-gem-name">⭐ 별모래</span>
               <strong id="unlock-req-starsand" class="title-font">0개</strong>
             </div>
           </div>
         </div>
 
         <div class="unlock-section-box owned">
-          <div class="unlock-section-caption title-font">내가 지금 보유하고 있는 보물</div>
+          <div class="unlock-section-caption title-font">내가 지금 보유하고 있는 별모래</div>
           <div class="unlock-gem-grid">
             <div class="unlock-gem-chip owned-chip hidden">
               <span class="unlock-gem-name">바다유리</span>
               <strong id="unlock-own-seaglass" class="title-font">0개</strong>
             </div>
-            <div class="unlock-gem-chip owned-chip">
+            <div class="unlock-gem-chip owned-chip hidden">
               <span class="unlock-gem-name">무지개 자개</span>
               <strong id="unlock-own-pearl" class="title-font">0개</strong>
             </div>
             <div class="unlock-gem-chip owned-chip">
-              <span class="unlock-gem-name">별모래</span>
+              <span class="unlock-gem-name">⭐ 별모래</span>
               <strong id="unlock-own-starsand" class="title-font">0개</strong>
             </div>
           </div>
         </div>
 
         <p id="wardrobe-unlock-status" class="unlock-status-note">
-          바닷속 보물과 황금 보석상자에서 바다 보물을 모을 수 있어요.
+          바닷속 보물과 황금 보석상자에서 별모래를 모을 수 있어요.
         </p>
       </div>
 
       <div class="panel-footer">
         <button id="close-wardrobe-unlock-btn" class="secondary-big-btn title-font" type="button">닫기</button>
-        <button id="confirm-wardrobe-unlock-btn" class="start-big-btn title-font" type="button">보물로 해금하고 착용하기</button>
+        <button id="confirm-wardrobe-unlock-btn" class="start-big-btn title-font" type="button">별모래로 해금하고 착용하기</button>
       </div>
     </div>
   </div>
@@ -1763,22 +1763,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=346"></script>
-  <script src="js/online.js?v=346"></script>
-  <script src="js/auth.js?v=346"></script>
-  <script src="js/sound.js?v=346"></script>
+  <script src="js/config.js?v=347"></script>
+  <script src="js/online.js?v=347"></script>
+  <script src="js/auth.js?v=347"></script>
+  <script src="js/sound.js?v=347"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=346"></script>
+  <script src="js/character.js?v=347"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=346"></script>
+  <script src="js/world.js?v=347"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=346"></script>
+  <script src="js/species_data.js?v=347"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=346"></script>
+  <script src="js/creatures.js?v=347"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=346"></script>
+  <script src="js/main.js?v=347"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>

@@ -180,7 +180,7 @@
         var pLabel = (sPayload && PROVIDER_LABELS[sPayload.p]) || '소셜';
         var wantSignup = window.confirm(
           '[' + pLabel + '] 아직 물섬에 가입되지 않은 계정이에요.\n\n' +
-          '새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 바다유리 +30개 환영 선물을 드려요!)'
+          '새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 별모래 +30개 환영 선물을 드려요!)'
         );
         if (wantSignup) {
           var signupHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok };

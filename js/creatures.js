@@ -49,7 +49,7 @@ const AFFINITY_RULES = {
   swimTogetherDurationSec: 5.5,
   giftGain: 30,
   giftCost: 30,
-  giftResource: 'seaglass'
+  giftResource: 'starsand'
 };
 window.Game.AFFINITY_RULES = AFFINITY_RULES;
 

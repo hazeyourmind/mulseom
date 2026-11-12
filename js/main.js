@@ -126,25 +126,25 @@ const SANCTUARY_STAGES = [
     level: 2,
     title: '잔잔한 윤슬 모래톱',
     desc: '투명한 에메랄드 여울 물결이 모래톱을 감싸고 작은 물고기 친구 4마리가 해변 둘레를 평화롭게 헤엄쳐요.',
-    cost: { seaglass: 3, pearl: 2, starsand: 2 }
+    cost: { seaglass: 0, pearl: 0, starsand: 7 }
   },
   {
     level: 3,
     title: '파도소리 해변 라운지',
     desc: '부드러운 바닷바람과 파도 거품이 스며들며 바다 친구 6마리가 내 해변 여울을 찾아와 노닐어요.',
-    cost: { seaglass: 5, pearl: 4, starsand: 4 }
+    cost: { seaglass: 0, pearl: 0, starsand: 13 }
   },
   {
     level: 4,
     title: '별모래 해변 정원',
     desc: '모래톱 물가에 은은한 별모래 빛깔이 반짝이고 바다 친구 7마리가 잔잔한 여울을 함께 맴돌아요.',
-    cost: { seaglass: 7, pearl: 6, starsand: 6 }
+    cost: { seaglass: 0, pearl: 0, starsand: 19 }
   },
   {
     level: 5,
     title: '영원한 나만의 비밀 해변',
     desc: '언제 다시 돌아와도 마음이 편안해지는 나만의 완성된 비밀 해변이에요! 여울 물고기 8마리가 반겨줘요.',
-    cost: { seaglass: 10, pearl: 8, starsand: 8 }
+    cost: { seaglass: 0, pearl: 0, starsand: 26 }
   }
 ];
 
@@ -154,98 +154,98 @@ const TREASURE_CRAFT_ITEMS = [
     slot: 'outfit',
     label: '🐸 청개구리 우비복',
     desc: '크림빛 동그란 배와 연잎 케이프 카라, 발바닥 무늬가 사랑스러운 청개구리 우비 수영복',
-    cost: { seaglass: 0, pearl: 2, starsand: 2 }
+    cost: { seaglass: 0, pearl: 0, starsand: 4 }
   },
   {
     id: 'bunny',
     slot: 'outfit',
     label: '🐰 토끼 딸기우유복',
     desc: '상큼한 당근 자수와 복슬복슬 하얀 토끼 꼬리 방울이 달린 딸기우유 프릴 수영복',
-    cost: { seaglass: 0, pearl: 3, starsand: 2 }
+    cost: { seaglass: 0, pearl: 0, starsand: 5 }
   },
   {
     id: 'sealsuit',
     slot: 'outfit',
     label: '🦭 하프물범 잠수복',
     desc: '보송보송 하얀 아기물범 슈트에 하늘색 물방울 스카프와 물범 꼬리가 달린 잠수복',
-    cost: { seaglass: 0, pearl: 3, starsand: 3 }
+    cost: { seaglass: 0, pearl: 0, starsand: 6 }
   },
   {
     id: 'starmermaid',
     slot: 'outfit',
     label: '🧜‍♀️ 별빛 인어공주복',
     desc: '에메랄드·코랄 인어 비늘과 진주 조개 장식, 반투명 지느러미 스커트가 빛나는 인어 옷',
-    cost: { seaglass: 0, pearl: 5, starsand: 5 }
+    cost: { seaglass: 0, pearl: 0, starsand: 10 }
   },
   {
     id: 'pearlresort',
     slot: 'outfit',
     label: '🦪 자개 마린정장',
     desc: '진주 단추와 자개빛 벨트가 반짝이는 단정한 리조트 정장',
-    cost: { seaglass: 0, pearl: 4, starsand: 3 }
+    cost: { seaglass: 0, pearl: 0, starsand: 7 }
   },
   {
     id: 'auroradress',
     slot: 'outfit',
     label: '✨ 오로라 물결옷',
     desc: '바닷속에서 오로라빛 물결무늬가 영롱하게 빛나는 옷',
-    cost: { seaglass: 0, pearl: 5, starsand: 4 }
+    cost: { seaglass: 0, pearl: 0, starsand: 9 }
   },
   {
     id: 'froghat',
     slot: 'headgear',
     label: '🐸 왕눈이 개구리모자',
     desc: '머리 위에 초롱초롱 큰 개구리 두 눈과 발그레한 볼터치가 달린 귀여운 청개구리 모자',
-    cost: { seaglass: 0, pearl: 2, starsand: 1 }
+    cost: { seaglass: 0, pearl: 0, starsand: 3 }
   },
   {
     id: 'bunnyears',
     slot: 'headgear',
     label: '🐰 쫑긋 토끼귀 밴드',
     desc: '머리 위에서 귀엽게 쫑긋 솟은 하얀·핑크 토끼 귀 헤어밴드',
-    cost: { seaglass: 0, pearl: 3, starsand: 2 }
+    cost: { seaglass: 0, pearl: 0, starsand: 5 }
   },
   {
     id: 'halo',
     slot: 'headgear',
     label: '💫 바다천사 별빛링',
     desc: '머리 위에서 황금빛과 별모래 보석이 은은하게 빛나는 천사 고리',
-    cost: { seaglass: 0, pearl: 4, starsand: 4 }
+    cost: { seaglass: 0, pearl: 0, starsand: 8 }
   },
   {
     id: 'frogfins',
     slot: 'floatie',
     label: '🐾 개구리 물갈퀴팩',
     desc: '등에 메는 왕눈이 개구리 미니 배낭과 양발 초록 물갈퀴 오리발 세트',
-    cost: { seaglass: 0, pearl: 3, starsand: 2 }
+    cost: { seaglass: 0, pearl: 0, starsand: 5 }
   },
   {
     id: 'axolotl',
     slot: 'floatie',
     label: '🦎 우파루파 튜브',
     desc: '양옆에 분홍 아가미 뿔 3쌍이 달리고 해맑게 웃는 파스텔 우파루파 튜브',
-    cost: { seaglass: 0, pearl: 3, starsand: 3 }
+    cost: { seaglass: 0, pearl: 0, starsand: 6 }
   },
   {
     id: 'clamfloat',
     slot: 'floatie',
     label: '🐚 진주조개 플로트',
     desc: '등 뒤에서 영롱한 진주 구슬과 분홍 조개껍데기가 반짝이는 바다 요정 장비',
-    cost: { seaglass: 0, pearl: 4, starsand: 3 }
+    cost: { seaglass: 0, pearl: 0, starsand: 7 }
   },
   {
     id: 'angelwings',
     slot: 'floatie',
     label: '🪽 아기천사 날개',
     desc: '등 뒤에서 포근하게 퍼지는 순백색 3단 날개와 황금 별장식',
-    cost: { seaglass: 0, pearl: 5, starsand: 5 }
+    cost: { seaglass: 0, pearl: 0, starsand: 10 }
   },
   {
     id: 'aurorawings',
     slot: 'floatie',
     label: '🦋 바다유리 망토',
     desc: '헤엄칠 때마다 물결처럼 하늘거리는 반투명 날개 망토',
-    cost: { seaglass: 0, pearl: 4, starsand: 4 }
+    cost: { seaglass: 0, pearl: 0, starsand: 8 }
   }
 ];
 
@@ -349,7 +349,7 @@ const NPC_CONFIGS = [
     statusLabel: '모래섬 앞바다 · 물살 가르며 수영 중',
     greetings: [
       '해변 바로 앞 에메랄드 물결이 정말 시원하고 맑아요! 🏊',
-      '물속으로 잠수하면 반짝이는 바다유리와 보석상자를 클릭해 모을 수 있어요 💎',
+      '물속으로 잠수하면 반짝이는 별모래와 보석상자를 클릭해 모을 수 있어요 ⭐',
       '물고기를 클릭하면 자동으로 다가가서 쓰다듬거나 함께 헤엄칠 수 있답니다 🐠'
     ]
   },
@@ -396,7 +396,7 @@ const NPC_CONFIGS = [
     statusLabel: '얕은 여울 바다 · 물고기와 유영 중',
     greetings: [
       '보글보글 반가워요! 물고기와 친밀도 100을 채우면 내 단짝으로 함께 다닐 수 있어요 💕',
-      '바닷속에 흩어진 영롱 바다유리를 클릭하면 스르륵 다가가서 주울 수 있어요 💎',
+      '바닷속에 흩어진 반짝이는 별모래를 클릭하면 스르륵 다가가서 주울 수 있어요 ⭐',
       '웃는 돌고래 상괭이랑 펭귄 빙하섬도 꼭 구경해보세요 😊'
     ]
   },
@@ -439,7 +439,7 @@ const NPC_CONFIGS = [
     depth: -12.0,
     statusLabel: '외해 푸른 회유길 · 배영 물멍 중',
     greetings: [
-      '바닷속 별모래와 무지개 자개를 모으면 ‘옷장’에서 예쁜 수영복과 튜브로 바꿀 수 있어요 👗',
+      '바닷속 별모래를 모으면 ‘옷장’에서 예쁜 수영복과 튜브로 바꿀 수 있어요 👗',
       '심해 해구에서 산갈치와 대왕오징어를 만나 도감을 채워보세요 📖',
       '우측 상단 ‘물멍’ 버튼을 누르면 모든 메뉴가 숨겨져 온전히 바다만 감상할 수 있어요 🫧'
     ]
@@ -852,14 +852,19 @@ class OceanMetaverseApp {
     this.linkedProvider = this.activeAccountInfo ? this.activeAccountInfo.label : null;
     this.hintHideTimer = 13.0;
 
-    // 보물 수집 · 산호 아지트 · 한정 코디 · 출석 도장 · 물멍 시계 · 바다의 기적 상태
+    // 보물 수집(별모래 단일화) · 산호 아지트 · 한정 코디 · 출석 도장 · 물멍 시계 · 바다의 기적 상태
     const rawTr = (this.savedProfile && this.savedProfile.treasures && typeof this.savedProfile.treasures === 'object')
       ? this.savedProfile.treasures
-      : {};
+      : null;
+    const mergedInitStarsand = rawTr
+      ? Math.max(0, Math.floor(Number(rawTr.starsand) || 0)) +
+        Math.max(0, Math.floor(Number(rawTr.seaglass) || 0)) +
+        Math.max(0, Math.floor(Number(rawTr.pearl) || 0))
+      : 11;
     this.treasures = {
-      seaglass: Number.isFinite(Number(rawTr.seaglass)) ? Math.max(0, Math.floor(Number(rawTr.seaglass))) : 5,
-      pearl: Number.isFinite(Number(rawTr.pearl)) ? Math.max(0, Math.floor(Number(rawTr.pearl))) : 3,
-      starsand: Number.isFinite(Number(rawTr.starsand)) ? Math.max(0, Math.floor(Number(rawTr.starsand))) : 3
+      seaglass: 0,
+      pearl: 0,
+      starsand: mergedInitStarsand
     };
     const rawLv = Number(this.savedProfile && this.savedProfile.sanctuaryLevel);
     this.sanctuaryLevel = Number.isFinite(rawLv) ? Math.max(1, Math.min(5, Math.floor(rawLv))) : 1;
@@ -1685,11 +1690,16 @@ class OceanMetaverseApp {
     if (nickInput) nickInput.value = cfg.name;
 
     this.visitedSpots = Array.isArray(profile.visitedSpots) ? profile.visitedSpots.filter(id => typeof id === 'string') : [];
-    const rawTr = (profile.treasures && typeof profile.treasures === 'object') ? profile.treasures : {};
+    const rawTr = (profile.treasures && typeof profile.treasures === 'object') ? profile.treasures : null;
+    const mergedProfStarsand = rawTr
+      ? Math.max(0, Math.floor(Number(rawTr.starsand) || 0)) +
+        Math.max(0, Math.floor(Number(rawTr.seaglass) || 0)) +
+        Math.max(0, Math.floor(Number(rawTr.pearl) || 0))
+      : 11;
     this.treasures = {
-      seaglass: Number.isFinite(Number(rawTr.seaglass)) ? Math.max(0, Math.floor(Number(rawTr.seaglass))) : 5,
-      pearl: Number.isFinite(Number(rawTr.pearl)) ? Math.max(0, Math.floor(Number(rawTr.pearl))) : 3,
-      starsand: Number.isFinite(Number(rawTr.starsand)) ? Math.max(0, Math.floor(Number(rawTr.starsand))) : 3
+      seaglass: 0,
+      pearl: 0,
+      starsand: mergedProfStarsand
     };
     const rawLv = Number(profile.sanctuaryLevel);
     this.sanctuaryLevel = Number.isFinite(rawLv) ? Math.max(1, Math.min(5, Math.floor(rawLv))) : 1;
@@ -1830,8 +1840,11 @@ class OceanMetaverseApp {
         const sg = Math.floor(Number(this.treasures.seaglass) || 0);
         const pl = Math.floor(Number(this.treasures.pearl) || 0);
         const ss = Math.floor(Number(this.treasures.starsand) || 0);
-        if (sg >= 200 && pl >= 200 && ss >= 200) {
-          this.treasures = { seaglass: 5, pearl: 3, starsand: 3 };
+        if ((sg >= 200 && pl >= 200 && ss >= 200) || ss === 900) {
+          this.treasures = { seaglass: 0, pearl: 0, starsand: 11 };
+          reverted = true;
+        } else if (sg > 0 || pl > 0) {
+          this.treasures = { seaglass: 0, pearl: 0, starsand: Math.max(0, ss + sg + pl) };
           reverted = true;
         }
       }
@@ -1845,11 +1858,14 @@ class OceanMetaverseApp {
       return false;
     }
     if (!this.treasures || typeof this.treasures !== 'object') {
-      this.treasures = { seaglass: 300, pearl: 300, starsand: 300 };
+      this.treasures = { seaglass: 0, pearl: 0, starsand: 900 };
     } else {
-      this.treasures.seaglass = Math.max(300, Math.floor(Number(this.treasures.seaglass) || 0));
-      this.treasures.pearl = Math.max(300, Math.floor(Number(this.treasures.pearl) || 0));
-      this.treasures.starsand = Math.max(300, Math.floor(Number(this.treasures.starsand) || 0));
+      const total = Math.floor(Number(this.treasures.starsand) || 0) +
+        Math.floor(Number(this.treasures.seaglass) || 0) +
+        Math.floor(Number(this.treasures.pearl) || 0);
+      this.treasures.seaglass = 0;
+      this.treasures.pearl = 0;
+      this.treasures.starsand = Math.max(900, total);
     }
     this.sanctuaryFoodCount = Math.max(300, Math.floor(Number(this.sanctuaryFoodCount) || 0));
     return true;
@@ -1890,7 +1906,7 @@ class OceanMetaverseApp {
     this.visitedSpots = [];
     this.favoriteFriends = [];
     this.pendingFriendRequests = [];
-    this.treasures = { seaglass: 5, pearl: 3, starsand: 3 };
+    this.treasures = { seaglass: 0, pearl: 0, starsand: 11 };
     this.sanctuaryLevel = 1;
     this.unlockedCraftIds = [];
     this.unlockedFishItems = [];
@@ -5249,7 +5265,7 @@ class OceanMetaverseApp {
     auth.grant = null;
     const total = daily + welcome;
     if (total <= 0) return;
-    this.addTreasure('seaglass', total, true);
+    this.addTreasure('starsand', total, true);
   }
 
   async logoutAccountToGuest() {
@@ -6152,12 +6168,15 @@ class OceanMetaverseApp {
   }
 
   addTreasure(kind, amount = 1, silent = false) {
-    if (!this.treasures[kind] && this.treasures[kind] !== 0) {
-      this.treasures[kind] = 0;
+    const targetKind = 'starsand';
+    if (!this.treasures[targetKind] && this.treasures[targetKind] !== 0) {
+      this.treasures[targetKind] = 0;
     }
-    this.treasures[kind] = Math.max(0, this.treasures[kind] + amount);
+    this.treasures[targetKind] = Math.max(0, this.treasures[targetKind] + amount);
+    this.treasures.seaglass = 0;
+    this.treasures.pearl = 0;
     this._saveUserProfile();
-    this._syncTreasureHudUI(amount > 0 ? kind : null);
+    this._syncTreasureHudUI(amount > 0 ? targetKind : null);
     this._refreshSanctuaryButtonLabel();
     this._syncObservePanelUI();
     const unlockModal = document.getElementById('wardrobe-unlock-modal');
@@ -6197,7 +6216,7 @@ class OceanMetaverseApp {
           this._treasureHudRevealTimer = null;
         }, 3200);
       }
-      const pill = document.getElementById(`hud-pill-${bumpedKind}`);
+      const pill = document.getElementById('hud-pill-starsand');
       if (pill) {
         pill.classList.remove('bump');
         void pill.offsetWidth;
@@ -6216,18 +6235,16 @@ class OceanMetaverseApp {
 
   _canAffordCost(cost) {
     if (!cost) return false;
-    return (
-      (this.treasures.seaglass || 0) >= (cost.seaglass || 0) &&
-      (this.treasures.pearl || 0) >= (cost.pearl || 0) &&
-      (this.treasures.starsand || 0) >= (cost.starsand || 0)
-    );
+    const reqTotal = (cost.starsand || 0) + (cost.pearl || 0) + (cost.seaglass || 0);
+    return (this.treasures.starsand || 0) >= reqTotal;
   }
 
   _spendCost(cost) {
     if (!this._canAffordCost(cost)) return false;
-    this.treasures.seaglass -= cost.seaglass || 0;
-    this.treasures.pearl -= cost.pearl || 0;
-    this.treasures.starsand -= cost.starsand || 0;
+    const reqTotal = (cost.starsand || 0) + (cost.pearl || 0) + (cost.seaglass || 0);
+    this.treasures.starsand = Math.max(0, (this.treasures.starsand || 0) - reqTotal);
+    this.treasures.seaglass = 0;
+    this.treasures.pearl = 0;
     this._syncTreasureHudUI();
     return true;
   }
@@ -6255,8 +6272,8 @@ class OceanMetaverseApp {
       craftInfo: {
         id: decorDef.unlockId,
         label: decorDef.label,
-        desc: decorDef.desc || '무지개 자개와 별모래로 영구 해금하는 레어 해변 소품이에요',
-        cost: decorDef.cost || { seaglass: 0, pearl: 12, starsand: 8 }
+        desc: decorDef.desc || '별모래로 영구 해금하는 레어 해변 소품이에요',
+        cost: decorDef.cost || { seaglass: 0, pearl: 0, starsand: 20 }
       }
     };
     this._renderWardrobeUnlockModal();
@@ -6275,12 +6292,8 @@ class OceanMetaverseApp {
     if (!pending || !pending.craftInfo) return;
     const { presetItem, craftInfo, slotKey, isSanctuaryDecor, decorDef } = pending;
     const cost = craftInfo.cost || { seaglass: 0, pearl: 0, starsand: 0 };
-    const ownSg = Math.max(0, Math.floor(Number(this.treasures.seaglass) || 0));
-    const ownPr = Math.max(0, Math.floor(Number(this.treasures.pearl) || 0));
     const ownSs = Math.max(0, Math.floor(Number(this.treasures.starsand) || 0));
-    const reqSg = cost.seaglass || 0;
-    const reqPr = cost.pearl || 0;
-    const reqSs = cost.starsand || 0;
+    const reqSs = (cost.starsand || 0) + (cost.pearl || 0) + (cost.seaglass || 0);
     const canBuy = this._canAffordCost(cost);
 
     const titleEl = document.getElementById('wardrobe-unlock-title');
@@ -6292,7 +6305,7 @@ class OceanMetaverseApp {
     const confirmBtn = document.getElementById('confirm-wardrobe-unlock-btn');
 
     if (titleEl) {
-      titleEl.textContent = isSanctuaryDecor ? '레어 해변 소품 해금' : '바다 보물 한정 코디 해금';
+      titleEl.textContent = isSanctuaryDecor ? '레어 해변 소품 해금' : '별모래 한정 코디 해금';
     }
     if (isSanctuaryDecor && decorDef) {
       if (thumbEl && window.Game && typeof window.Game.getSanctuaryDecorThumbUrl === 'function') {
@@ -6300,9 +6313,9 @@ class OceanMetaverseApp {
         thumbEl.alt = decorDef.label;
       }
       if (nameEl) nameEl.textContent = decorDef.label;
-      if (descEl) descEl.textContent = craftInfo.desc || '무지개 자개와 별모래로 영구 해금하는 레어 해변 소품이에요';
+      if (descEl) descEl.textContent = craftInfo.desc || '별모래로 영구 해금하는 레어 해변 소품이에요';
       if (needLineEl) {
-        needLineEl.textContent = `무지개 자개 ${reqPr}개 · 별모래 ${reqSs}개가 필요해요 (한 번 해금하면 자유 배치 가능)`;
+        needLineEl.textContent = `별모래 ${reqSs}개가 필요해요 (한 번 해금하면 자유 배치 가능)`;
       }
     } else {
       if (thumbEl && window.Game && typeof window.Game.getWardrobeItemThumbUrl === 'function') {
@@ -6311,9 +6324,9 @@ class OceanMetaverseApp {
       }
       const cleanName = (craftInfo.label || (presetItem && presetItem.label) || '').replace(/^[^\s가-힣]+\s/, '');
       if (nameEl) nameEl.textContent = cleanName || craftInfo.label;
-      if (descEl) descEl.textContent = craftInfo.desc || '바다 보물로 영구 해금하는 스페셜 코디예요';
+      if (descEl) descEl.textContent = craftInfo.desc || '별모래로 영구 해금하는 스페셜 코디예요';
       if (needLineEl) {
-        needLineEl.textContent = `무지개 자개 ${reqPr}개 · 별모래 ${reqSs}개가 필요해요 (바다유리는 바다친구 친목 전용)`;
+        needLineEl.textContent = `별모래 ${reqSs}개가 필요해요`;
       }
     }
 
@@ -6328,28 +6341,24 @@ class OceanMetaverseApp {
         reqCard.classList.toggle('sufficient', ownVal >= reqVal);
       }
     };
-    setPair('seaglass', reqSg, ownSg);
-    setPair('pearl', reqPr, ownPr);
     setPair('starsand', reqSs, ownSs);
 
     if (statusEl) {
       if (canBuy) {
         statusEl.textContent = isSanctuaryDecor
-          ? '필요한 자개와 별모래를 모두 모았어요! 지금 바로 영구 해금하고 해변 아지트에 배치할 수 있어요.'
-          : '필요한 자개와 별모래를 모두 모았어요! 지금 바로 영구 해금하고 입어볼 수 있어요.';
+          ? '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 해변 아지트에 배치할 수 있어요.'
+          : '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 입어볼 수 있어요.';
       } else {
-        const lackParts = [];
-        if (ownPr < reqPr) lackParts.push(`무지개 자개 ${reqPr - ownPr}개`);
-        if (ownSs < reqSs) lackParts.push(`별모래 ${reqSs - ownSs}개`);
-        statusEl.textContent = `조금만 더 모아보세요! (${lackParts.join(' · ')} 더 필요 · 바다생물 교감·심해 보물·보석상자에서 획득)`;
+        const lackCnt = Math.max(1, reqSs - ownSs);
+        statusEl.textContent = `조금만 더 모아보세요! (별모래 ${lackCnt}개 더 필요 · 바다생물 교감·심해 보물·보석상자에서 획득)`;
       }
     }
     if (confirmBtn) {
       confirmBtn.classList.toggle('ready', canBuy);
       confirmBtn.classList.toggle('short', !canBuy);
       confirmBtn.textContent = canBuy
-        ? (isSanctuaryDecor ? '보물로 해금하고 선택하기' : '보물로 해금하고 착용하기')
-        : '보물이 조금 더 필요해요';
+        ? (isSanctuaryDecor ? '별모래로 해금하고 선택하기' : '별모래로 해금하고 착용하기')
+        : '별모래가 조금 더 필요해요';
     }
   }
 
@@ -6632,9 +6641,9 @@ class OceanMetaverseApp {
         this.sound.ensureReady();
         this.sound.playPop();
         this.showToast(
-          '💎',
-          `바다유리 ${this.treasures.seaglass || 0} · 무지개 자개 ${this.treasures.pearl || 0} · 별모래 ${this.treasures.starsand || 0}`,
-          '해양생물에게 바다유리를 선물(+30)하거나 캐릭터 꾸미기의 잠금 한정 의상을 해금할 수 있어요!'
+          '⭐',
+          `보유 중인 별모래 ${this.treasures.starsand || 0}개`,
+          '바다생물에게 별모래를 선물(+30)하거나 옷장 코디·해변 소품을 해금할 수 있어요!'
         );
       });
     }
@@ -6679,9 +6688,9 @@ class OceanMetaverseApp {
           this.sound.playPop();
           this._renderWardrobeUnlockModal();
           this.showToast(
-            '💎',
-            '바다 보물이 조금 더 필요해요!',
-            '심해 에메랄드 보물·황금 보석상자·출석 도장으로 바다유리·자개·별모래를 모아보세요!'
+            '⭐',
+            '별모래가 조금 더 필요해요!',
+            '바닷속 보물·황금 보석상자·일일 미션으로 별모래를 모아보세요!'
           );
           return;
         }
@@ -6967,9 +6976,8 @@ class OceanMetaverseApp {
 
         const costTag = document.createElement('span');
         costTag.className = 'sanct-rare-cost';
-        const pr = (item.cost && item.cost.pearl) || 0;
-        const ss = (item.cost && item.cost.starsand) || 0;
-        costTag.textContent = `자개 ${pr} · 별모래 ${ss}`;
+        const ss = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0) + (item.cost.seaglass || 0))) || 0;
+        costTag.textContent = `별모래 ${ss}`;
         btn.appendChild(costTag);
       } else if (isRare) {
         const rareBadge = document.createElement('span');
@@ -7620,8 +7628,8 @@ class OceanMetaverseApp {
             delta: 1
           });
         }
-        this.addTreasure('seaglass', 3);
-        this.showCustomFishSpeechBubble(c, `헤헤 간지러워! 고마워서 바다유리 3개를 줄게 💎`, 4.8);
+        this.addTreasure('starsand', 3);
+        this.showCustomFishSpeechBubble(c, `헤헤 간지러워! 고마워서 별모래 3개를 줄게 ⭐`, 4.8);
       } else {
         const petReplies = [
           `헤헤 쓰다듬어 줘서 기분 최고야! 💖`,
@@ -7858,9 +7866,7 @@ class OceanMetaverseApp {
         this.unlockedCraftIds.push(lockedItem.id);
         this._refreshWardrobeLocks();
       }
-      this.addTreasure('seaglass', gemAmt, true);
-      this.addTreasure('pearl', gemAmt, true);
-      this.addTreasure('starsand', gemAmt, false);
+      this.addTreasure('starsand', gemAmt * 3, false);
 
       this.sound.playBubbleRing(prop.group.position);
       this.creaturesMgr.spawnBubbleRing(prop.group.position, true);
@@ -7875,7 +7881,7 @@ class OceanMetaverseApp {
     this.creaturesMgr.spawnHeartBubbles(prop.group.position, 10, true);
     if (this.propRewardCooldown <= 0) {
       this.propRewardCooldown = 8.0;
-      this.addTreasure('pearl', 2, false);
+      this.addTreasure('starsand', 2, false);
     } else {
       this.sound.playFishTouch(prop.group.position);
     }
@@ -8253,7 +8259,7 @@ class OceanMetaverseApp {
     }
     if (giftBtn) {
       giftBtn.classList.remove('hidden');
-      const seaglassCount = this.treasures.seaglass || 0;
+      const starsandCount = this.treasures.starsand || 0;
       if (this._giftBtnFlashTimer) {
         // 부족 안내 깜빡임 유지
       } else if (discovered) {
@@ -8261,7 +8267,7 @@ class OceanMetaverseApp {
         giftBtn.style.opacity = '0.58';
       } else {
         this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">선물(${giftCost})</span><span class="obs-btn-sub">+${giftGain}</span>`);
-        giftBtn.style.opacity = seaglassCount >= giftCost ? '1' : '0.64';
+        giftBtn.style.opacity = starsandCount >= giftCost ? '1' : '0.64';
       }
     }
     const isVisitingNeighbor = Boolean(this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary);
@@ -8625,13 +8631,13 @@ class OceanMetaverseApp {
     const rules = (window.Game && window.Game.AFFINITY_RULES) || {};
     const giftGain = rules.giftGain || 30;
     const giftCost = rules.giftCost || 30;
-    const seaglassCount = this.treasures.seaglass || 0;
-    if (seaglassCount < giftCost) {
+    const starsandCount = this.treasures.starsand || 0;
+    if (starsandCount < giftCost) {
       this.sound.playPop();
       const giftBtn = document.getElementById('obs-gift-btn');
       if (giftBtn) {
         if (this._giftBtnFlashTimer) clearTimeout(this._giftBtnFlashTimer);
-        this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">부족(${seaglassCount}/${giftCost})</span>`);
+        this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">부족(${starsandCount}/${giftCost})</span>`);
         this._giftBtnFlashTimer = setTimeout(() => {
           this._giftBtnFlashTimer = null;
           this._syncObservePanelUI();
@@ -8641,13 +8647,11 @@ class OceanMetaverseApp {
     }
 
     this._faceCreatureSmoothly(c, 1.0);
-    this.treasures.seaglass = Math.max(0, seaglassCount - giftCost);
+    this.treasures.starsand = Math.max(0, starsandCount - giftCost);
     this._syncTreasureHudUI();
-    const sgEl = document.getElementById('count-seaglass');
-    if (sgEl) sgEl.textContent = String(this.treasures.seaglass);
     this.creaturesMgr.spawnBubbleRing(c.root.position, true);
     const res = this.creaturesMgr.addAffinity(c, giftGain, { incrementInteraction: true, heartCount: 14 });
-    this._handleCreatureInteractionResult(res, 'gift', `영롱 바다유리 ${giftCost}개`);
+    this._handleCreatureInteractionResult(res, 'gift', `별모래 ${giftCost}개`);
     this._broadcastCreatureAction('gift', c);
   }
 
@@ -10894,21 +10898,21 @@ class OceanMetaverseApp {
       if (this.activeSpace === 'public' && this.waterState !== 'underwater') {
         this.openShellWriteModal();
       } else {
-        this.showToast('🐚', '해변으로 올라가 [조개편지]를 남겨보세요!', '편지 쓰기를 완료하면 하트 동작과 함께 바다유리 5개를 드려요.');
+        this.showToast('🐚', '해변으로 올라가 [조개편지]를 남겨보세요!', '편지 쓰기를 완료하면 하트 동작과 함께 별모래 5개를 드려요.');
       }
     } else if (key === 'creature') {
       if (this.waterState === 'land') {
         this.toggleDiveAction();
       }
-      this.showToast('🐠', '바닷속 물고기나 거북이를 눌러 교감해보세요!', '교감 완료 시 만세 동작과 함께 무지개 자개 5개를 드려요.');
+      this.showToast('🐠', '바닷속 물고기나 거북이를 눌러 교감해보세요!', '교감 완료 시 만세 동작과 함께 별모래 5개를 드려요.');
     } else if (key === 'treasure') {
       if (this.waterState === 'land') {
         this.toggleDiveAction();
       }
-      this.showToast('💎', '바닷속 반짝이는 보석이나 보물상자를 주워보세요!', '획득 시 신나는 율동과 함께 별모래 5개를 드려요.');
+      this.showToast('⭐', '바닷속 반짝이는 보석이나 보물상자를 주워보세요!', '획득 시 신나는 율동과 함께 별모래 5개를 드려요.');
     } else if (key === 'map') {
       this.openSpotsModal();
-      this.showToast('🏝️', '[프라이빗 해변]에 놀러 가보세요!', '장소에서 [프라이빗 해변]에 입장하면 무지개 자개 5개와 올클리어 보너스를 드려요.');
+      this.showToast('🏝️', '[프라이빗 해변]에 놀러 가보세요!', '장소에서 [프라이빗 해변]에 입장하면 별모래 5개와 올클리어 보너스를 드려요.');
     }
   }
 
@@ -10968,16 +10972,16 @@ class OceanMetaverseApp {
       : Boolean(stroll.shell && stroll.creature && stroll.treasure);
 
     if (stepKey === 'shell') {
-      this.addTreasure('seaglass', 5, true);
+      this.addTreasure('starsand', 5, true);
       this._playMissionClearCelebration(
         'heart',
-        '바다유리 5개를 얻었어요! 💎 바다친구랑 친해질 때 사용할 수 있어요!'
+        '별모래 5개를 얻었어요! ⭐ 바다친구 선물이나 코디 해금에 사용할 수 있어요!'
       );
     } else if (stepKey === 'creature') {
-      this.addTreasure('pearl', 5, true);
+      this.addTreasure('starsand', 5, true);
       this._playMissionClearCelebration(
         'cheer',
-        '무지개 자개 5개를 얻었어요! 🦪 옷장에서 예쁜 옷을 살 때 쓸 수 있어요!'
+        '별모래 5개를 얻었어요! ⭐ 옷장에서 예쁜 옷을 장만할 때 쓸 수 있어요!'
       );
     } else if (stepKey === 'treasure') {
       this.addTreasure('starsand', 5, true);
@@ -10987,21 +10991,19 @@ class OceanMetaverseApp {
           ? "별모래 5개를 얻었어요! ⭐ 이제 우측 상단 '장소'에서 프라이빗 해변에 가보세요!"
           : (allDoneNow
               ? '별모래 5개를 얻었어요! ⭐ 오늘의 바다 산책 미션 모두 클리어! 🎉'
-              : '별모래 5개를 얻었어요! ⭐ 자개와 별모래로 예쁜 옷을 장만해보세요!')
+              : '별모래 5개를 얻었어요! ⭐ 별모래로 예쁜 옷을 장만해보세요!')
       );
     } else if (stepKey === 'map') {
-      this.addTreasure('pearl', 5, true);
+      this.addTreasure('starsand', 5, true);
       this._playMissionClearCelebration(
         'dance',
-        '무지개 자개 5개를 얻었어요! 🦪 오늘의 바다 산책 미션 모두 클리어! 🎉'
+        '별모래 5개를 얻었어요! ⭐ 오늘의 바다 산책 미션 모두 클리어! 🎉'
       );
     }
 
     if (allDoneNow && !stroll.bonusClaimed) {
       stroll.bonusClaimed = true;
-      this.addTreasure('seaglass', 5, true);
-      this.addTreasure('pearl', 5, true);
-      this.addTreasure('starsand', 5, true);
+      this.addTreasure('starsand', 15, true);
     }
 
     this._syncSeaStrollGuideUI();
@@ -14660,7 +14662,7 @@ class OceanMetaverseApp {
     desc.className = 'fish-edu-box';
     desc.textContent = discovered
       ? fish.eduDesc
-      : `발견 힌트: ${fish.hint} (공개 바다에서 쓰다듬기(+1)·함께 유영(+10)·영롱 바다유리 선물(+30)로 친밀도 ${maxAff}을 채우면 도감에 등록돼요!)`;
+      : `발견 힌트: ${fish.hint} (공개 바다에서 쓰다듬기(+1)·함께 유영(+10)·별모래 선물(+30)로 친밀도 ${maxAff}을 채우면 도감에 등록돼요!)`;
 
     const realPhotoMeta = (isKoreaSpecial && window.Game && window.Game.KOREA_SPECIES_REAL_PHOTOS)
       ? window.Game.KOREA_SPECIES_REAL_PHOTOS[fish.id]
@@ -19428,11 +19430,11 @@ class OceanMetaverseApp {
         { id: 'pearl_necklace', label: '진주 조개 목걸이' }
       ],
       specialAccessories: {
-        shark: { id: 'captain_hat', label: '해적선장 모자', species: 'shark', specialUnlock: true, cost: { pearl: 30, starsand: 30 } },
-        manta: { id: 'wing_jewel', label: '날개 보석 체인', species: 'manta', specialUnlock: true, cost: { pearl: 30, starsand: 30 } },
-        seal: { id: 'moon_cap', label: '달님 방울모자', name: '달님 방울모자', species: 'seal', specialUnlock: true, cost: { pearl: 30, starsand: 30 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
-        puffer: { id: 'angel_halo', label: '천사 헤일로', species: 'puffer', specialUnlock: true, cost: { pearl: 30, starsand: 30 } },
-        turtle: { id: 'coral_island', label: '등 위의 산호섬', species: 'turtle', specialUnlock: true, cost: { pearl: 30, starsand: 30 } }
+        shark: { id: 'captain_hat', label: '해적선장 모자', species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
+        manta: { id: 'wing_jewel', label: '날개 보석 체인', species: 'manta', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
+        seal: { id: 'moon_cap', label: '달님 방울모자', name: '달님 방울모자', species: 'seal', specialUnlock: true, cost: { pearl: 0, starsand: 50 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
+        puffer: { id: 'angel_halo', label: '천사 헤일로', species: 'puffer', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
+        turtle: { id: 'coral_island', label: '등 위의 산호섬', species: 'turtle', specialUnlock: true, cost: { pearl: 0, starsand: 50 } }
       },
       auras: [
         { id: 'none', label: '오라 없음' },
@@ -19442,11 +19444,11 @@ class OceanMetaverseApp {
         { id: 'heart', label: '핑크 하트 버블' }
       ],
       specialAuras: {
-        shark: { id: 'abyss_storm', label: '제왕의 번개폭풍', species: 'shark', specialUnlock: true, cost: { pearl: 30, starsand: 30 } },
-        manta: { id: 'aurora_wings', label: '오로라 은하날개', species: 'manta', specialUnlock: true, cost: { pearl: 30, starsand: 30 } },
-        seal: { id: 'sun_prism', label: '눈꽃 프리즘', name: '눈꽃 프리즘', color: '#7dd3fc', species: 'seal', specialUnlock: true, cost: { pearl: 30, starsand: 30 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
-        puffer: { id: 'candy_pop', label: '별사탕 캔디팝', species: 'puffer', specialUnlock: true, cost: { pearl: 30, starsand: 30 } },
-        turtle: { id: 'emerald_bloom', label: '산호 꽃바람', species: 'turtle', specialUnlock: true, cost: { pearl: 30, starsand: 30 } }
+        shark: { id: 'abyss_storm', label: '제왕의 번개폭풍', species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
+        manta: { id: 'aurora_wings', label: '오로라 은하날개', species: 'manta', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
+        seal: { id: 'sun_prism', label: '눈꽃 프리즘', name: '눈꽃 프리즘', color: '#7dd3fc', species: 'seal', specialUnlock: true, cost: { pearl: 0, starsand: 50 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
+        puffer: { id: 'candy_pop', label: '별사탕 캔디팝', species: 'puffer', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
+        turtle: { id: 'emerald_bloom', label: '산호 꽃바람', species: 'turtle', specialUnlock: true, cost: { pearl: 0, starsand: 50 } }
       }
     };
   }
@@ -22819,7 +22821,7 @@ class OceanMetaverseApp {
         const isUnlocked = !isSpecialUnlock || (Array.isArray(this.unlockedFishItems) && this.unlockedFishItems.includes(item.id));
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.title = isSpecialUnlock && !isUnlocked ? `${item.label} (자개 30 · 별모래 30 해금)` : item.label;
+        btn.title = isSpecialUnlock && !isUnlocked ? `${item.label} (별모래 50 해금)` : item.label;
         btn.className = 'chip-btn wardrobe-item-card title-font'
           + (isSelected ? ' selected' : '')
           + (isSpecialUnlock ? ' special-fish-unlock-card' : '')
@@ -22827,7 +22829,7 @@ class OceanMetaverseApp {
 
         const svgHtml = this._getMyFishItemSvgThumb(thumbCategory, item, fish);
         const subBadgeHtml = isSpecialUnlock
-          ? `<span class="w-item-sub" style="display:block;font-size:10px;margin-top:2px;color:${isUnlocked ? '#fde047' : '#fbcfe8'};font-weight:700;">${isUnlocked ? '전용 스페셜' : '자개30·별모래30'}</span>`
+          ? `<span class="w-item-sub" style="display:block;font-size:10px;margin-top:2px;color:${isUnlocked ? '#fde047' : '#fbcfe8'};font-weight:700;">${isUnlocked ? '전용 스페셜' : '별모래 50'}</span>`
           : '';
         btn.innerHTML = `
           <span class="w-item-thumb fish-svg-thumb">${svgHtml}</span>
@@ -22836,16 +22838,13 @@ class OceanMetaverseApp {
         btn.addEventListener('click', e => {
           e.stopPropagation();
           if (isSpecialUnlock && !isUnlocked) {
-            const reqPearl = (item.cost && item.cost.pearl) || 30;
-            const reqStarsand = (item.cost && item.cost.starsand) || 30;
-            const ownPearl = Math.max(0, Math.floor(Number(this.treasures && this.treasures.pearl) || 0));
+            const reqStarsand = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0))) || 50;
             const ownStarsand = Math.max(0, Math.floor(Number(this.treasures && this.treasures.starsand) || 0));
-            if (ownPearl < reqPearl || ownStarsand < reqStarsand) {
+            if (ownStarsand < reqStarsand) {
               this.sound.playPop();
-              this.showToast('', '자개 30개·별모래 30개가 필요해요', `현재 자개 ${ownPearl}개 · 별모래 ${ownStarsand}개 보유 중`);
+              this.showToast('⭐', `별모래 ${reqStarsand}개가 필요해요`, `현재 별모래 ${ownStarsand}개 보유 중`);
               return;
             }
-            this.treasures.pearl = Math.max(0, ownPearl - reqPearl);
             this.treasures.starsand = Math.max(0, ownStarsand - reqStarsand);
             if (!Array.isArray(this.unlockedFishItems)) this.unlockedFishItems = [];
             if (!this.unlockedFishItems.includes(item.id)) {
@@ -26652,7 +26651,7 @@ class OceanMetaverseApp {
 
     if (inMyOwnSanctuary) {
       this._spawnNeighborCheerShellOnBeach(entry, true);
-      this.addTreasure('seaglass', 5, true);
+      this.addTreasure('starsand', 5, true);
       this._syncMyCustomFishBadgeUI();
       this.sound.ensureReady();
       this.sound.playTreasureChime(this.playerPos);
@@ -26661,7 +26660,7 @@ class OceanMetaverseApp {
       }
       this.showToast(
         '🐚 조개편지 도착!',
-        `${fromName}님이 내 해변에 조개편지를 남겼어요! (바다유리 +5)`,
+        `${fromName}님이 내 해변에 조개편지를 남겼어요! (별모래 +5)`,
         `"${cheerMsg}"`
       );
     }
@@ -26986,7 +26985,7 @@ class OceanMetaverseApp {
     unrewarded.forEach(it => {
       it.rewarded = true;
     });
-    this.addTreasure('seaglass', glassGain, true);
+    this.addTreasure('starsand', glassGain, true);
     this._syncMyCustomFishBadgeUI();
     this._syncSpaceReturnBarUI();
     this._saveUserProfile();
@@ -26997,7 +26996,7 @@ class OceanMetaverseApp {
     this.showToast(
       '🐚 조개편지 도착!',
       `반가운 다이버가 다녀갔어요! ${whoText} 내 해변에 조개편지를 남겼어요`,
-      `선물: 바다유리 +${glassGain} 획득`
+      `선물: 별모래 +${glassGain} 획득`
     );
     return true;
   }
