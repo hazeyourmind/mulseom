@@ -323,7 +323,7 @@ const NPC_CONFIGS = [
     towelRotY: 0.22,
     towelPrimary: '#7ed6cb',
     towelAccent: '#ffc2d1',
-    statusLabel: '모래섬 해변 · 타올에 누워 쉬는 중',
+    statusLabel: '메인 해변 · 타올에 누워 쉬는 중',
     greetings: [
       '해변 타올에 누워 구름 흘러가는 거 보니까 세상 평화로워요 🏖️',
       '옆자리에 타올 깔고 같이 누워서 파도 소리 들어보세요 🌊',
@@ -371,11 +371,11 @@ const NPC_CONFIGS = [
       { x: -4.2, z: -6.4 }
     ],
     walkSpeed: 2.05,
-    statusLabel: '모래섬 해변 · 바닷가 산책 중',
+    statusLabel: '메인 해변 · 바닷가 산책 중',
     greetings: [
       '모래사장에 조개편지로 따뜻한 한마디를 남겨두고 있어요 🐚',
       '반짝이는 조개를 누르면 누군가 남긴 따뜻한 조개편지를 읽을 수 있어요 💌',
-      '하단 ‘맵이동’ 메뉴에서 내 아지트로 가거나 모닥불로 바로 이동할 수 있어요 ✨'
+      '우측 ‘장소’ 메뉴에서 프라이빗 해변으로 가거나 메인 해변으로 바로 이동할 수 있어요 ✨'
     ]
   },
   {
@@ -2870,7 +2870,7 @@ class OceanMetaverseApp {
       this._updateHotSpringContextBtn();
       this._updateZoneStatusUI(this.playerPos.y);
       this._triggerSmoothSceneTransition(0.75, -0.035);
-      this.showToast('', '모래섬 해변으로 이동했어요', '');
+      this.showToast('', '메인 해변으로 이동했어요', '');
       return;
     }
 
@@ -4405,7 +4405,7 @@ class OceanMetaverseApp {
     ctx.restore();
 
     const mood = OCEAN_MOODS[this.moodIndex];
-    const zoneText = document.getElementById('zone-name').textContent || '고운 모래섬 해변';
+    const zoneText = document.getElementById('zone-name')?.textContent || '메인 해변';
     const buddy = this.creaturesMgr.buddyCreature
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
@@ -4660,7 +4660,7 @@ class OceanMetaverseApp {
   _buildVideoOverlayInfo() {
     const mood = OCEAN_MOODS[this.moodIndex] || { label: '' };
     const zoneEl = document.getElementById('zone-name');
-    const zoneText = (zoneEl && zoneEl.textContent) || '고운 모래섬 해변';
+    const zoneText = (zoneEl && zoneEl.textContent) || '메인 해변';
     const kst = this._getKstDateInfo();
     return {
       title: 'MULSEOM · 물섬',
@@ -6371,7 +6371,7 @@ class OceanMetaverseApp {
     const claimedCheerNotice = this._claimUnrewardedSanctuaryGuestbookCheers();
     if (!claimedCheerNotice) {
       const subNote = '모래톱을 클릭해 돌아다니며 의자와 해변타올에서 쉬어보세요! 아래 꾸미기 버튼을 누르면 나만의 해변을 꾸밀 수 있어요.';
-      this.showToast('🏖️', '내 해변 아지트 입장!', subNote);
+      this.showToast('🏖️', '프라이빗 해변 입장!', subNote);
     }
     this._completeSeaStrollStep('map');
   }
@@ -6806,7 +6806,7 @@ class OceanMetaverseApp {
           this._saveUserProfile();
         }
         this.sound.playPop();
-        this.showToast('🏖️', '내 해변 아지트 소품을 모두 가방에 담았어요', '[완료]를 누르면 저장되고, [저장하지 않고 나가기]를 누르면 이전 배치로 돌아가요!');
+        this.showToast('🏖️', '프라이빗 해변 소품을 모두 가방에 담았어요', '[완료]를 누르면 저장되고, [저장하지 않고 나가기]를 누르면 이전 배치로 돌아가요!');
       });
     }
     if (miracleBtn) {
@@ -7348,17 +7348,29 @@ class OceanMetaverseApp {
 
   _refreshSpotsButtonLabel() {
     const lbl = document.getElementById('spots-btn-label');
-    if (lbl) lbl.textContent = '주요 쉼터';
+    if (lbl) lbl.textContent = '장소';
   }
 
   _renderSpotsModal() {
     const sanctBadgeEl = document.getElementById('spots-sanctuary-buddy-badge');
     const sanctVisitorsEl = document.getElementById('spots-sanctuary-visitors');
+    const mainStatusEl = document.getElementById('spots-main-beach-status');
+    const sanctStatusEl = document.getElementById('spots-sanctuary-status');
     if (sanctBadgeEl) {
-      sanctBadgeEl.textContent = '나만의 해변';
+      sanctBadgeEl.textContent = '나만의 공간';
     }
     if (sanctVisitorsEl) {
-      sanctVisitorsEl.textContent = '다양한 해변 소품과 레어 아이템으로 나만의 해변을 꾸며보세요';
+      sanctVisitorsEl.textContent = '다양한 해변 소품으로 꾸미고 나만의 물고기를 돌보세요';
+    }
+    const inMySanctuary = Boolean((this.activeSpace === 'my_sanctuary' || this._inMySanctuary) && !this.visitingNeighborSanctuary);
+    const inMainBeach = Boolean(!inMySanctuary && this.activeSpace === 'public');
+    if (mainStatusEl) {
+      mainStatusEl.textContent = inMainBeach ? '현재 위치' : '입장 ›';
+      mainStatusEl.classList.toggle('is-current-spot', inMainBeach);
+    }
+    if (sanctStatusEl) {
+      sanctStatusEl.textContent = inMySanctuary ? '현재 위치' : '입장 ›';
+      sanctStatusEl.classList.toggle('is-current-spot', inMySanctuary);
     }
   }
 
@@ -7969,7 +7981,8 @@ class OceanMetaverseApp {
       if (giftBtn) {
         giftBtn.classList.remove('hidden');
         giftBtn.style.opacity = '1';
-        this._setHtmlIfChanged(giftBtn, '<span class="obs-btn-main">내 해변 귀환</span>');
+        giftBtn.title = '프라이빗 해변으로 부르기';
+        this._setHtmlIfChanged(giftBtn, '<span class="obs-btn-main">프라이빗 해변 귀환</span>');
       }
       if (buddyBtn) {
         buddyBtn.classList.remove('hidden');
@@ -8490,7 +8503,7 @@ class OceanMetaverseApp {
       if (this.sound) {
         this.sound.playBubbleRing(this.playerPos);
       }
-      this.showToast('', `'${fishName}'를 내 해변으로 불렀어요`, '');
+      this.showToast('', `'${fishName}'를 프라이빗 해변으로 불렀어요`, '');
       return;
     }
     const spec = c.spec;
@@ -10228,11 +10241,11 @@ class OceanMetaverseApp {
       });
     }
 
-    document.getElementById('mood-btn').addEventListener('click', () => {
+    document.getElementById('mood-btn')?.addEventListener('click', () => {
       this.cycleOceanMood();
     });
 
-    document.getElementById('chill-mood-btn').addEventListener('click', () => {
+    document.getElementById('chill-mood-btn')?.addEventListener('click', () => {
       this.cycleOceanMood();
     });
 
@@ -10739,7 +10752,7 @@ class OceanMetaverseApp {
       this.showToast('💎', '바닷속 반짝이는 보석이나 보물상자를 주워보세요!', '획득 시 신나는 율동과 함께 별모래 5개를 드려요.');
     } else if (key === 'map') {
       this.openSpotsModal();
-      this.showToast('🏝️', '[내 해변 아지트]에 놀러 가보세요!', '맵 이동에서 [내 해변 아지트]에 입장하면 무지개 자개 5개와 올클리어 보너스를 드려요.');
+      this.showToast('🏝️', '[프라이빗 해변]에 놀러 가보세요!', '장소에서 [프라이빗 해변]에 입장하면 무지개 자개 5개와 올클리어 보너스를 드려요.');
     }
   }
 
@@ -10815,7 +10828,7 @@ class OceanMetaverseApp {
       this._playMissionClearCelebration(
         'dance',
         includeMapStep
-          ? "별모래 5개를 얻었어요! ⭐ 이제 우측 상단 '맵 이동'에서 내 해변 아지트에 가보세요!"
+          ? "별모래 5개를 얻었어요! ⭐ 이제 우측 상단 '장소'에서 프라이빗 해변에 가보세요!"
           : (allDoneNow
               ? '별모래 5개를 얻었어요! ⭐ 오늘의 바다 산책 미션 모두 클리어! 🎉'
               : '별모래 5개를 얻었어요! ⭐ 자개와 별모래로 예쁜 옷을 장만해보세요!')
@@ -10854,7 +10867,7 @@ class OceanMetaverseApp {
           { key: 'shell', icon: '🐚', label: '조개편지 쓰기' },
           { key: 'creature', icon: '🐠', label: '바다생물 교감' },
           { key: 'treasure', icon: '💎', label: '바닷속 보물 줍기' },
-          { key: 'map', icon: '🏝️', label: '내 해변 아지트 가보기' }
+          { key: 'map', icon: '🏝️', label: '프라이빗 해변 가보기' }
         ]
       : [
           { key: 'shell', icon: '🐚', label: '조개편지 쓰기' },
@@ -12173,7 +12186,7 @@ class OceanMetaverseApp {
     if (!npc || !npc.cfg) return '물멍섬';
     if (npc.isRemotePlayer) {
       if (npc.spaceId === 'my_sanctuary' || (npc.spaceId && npc.spaceId.startsWith('sanctuary:'))) {
-        return '개인 해변 아지트';
+        return '프라이빗 해변';
       }
       if (npc.spaceId && npc.spaceId !== 'public') {
         const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
@@ -12181,10 +12194,10 @@ class OceanMetaverseApp {
       }
       const st = npc.animState || {};
       if (st.rs) return '해변 모닥불 라운지';
-      if (st.tw) return '모래섬 해변';
+      if (st.tw) return '메인 해변';
       if (st.sf) return '해변 앞바다';
       if (st.uw) return '공개 바다';
-      return '모래섬 해변';
+      return '메인 해변';
     }
     if (npc.spaceId && npc.spaceId !== 'public') {
       const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
@@ -12192,7 +12205,7 @@ class OceanMetaverseApp {
     }
     if (npc.restSeat || npc.cfg.mode === 'hotspring') return '해변 모닥불 라운지';
     if (npc.cfg.mode === 'beach_towel' || npc.cfg.mode === 'beach_shell_picker' || npc.cfg.mode === 'walk') {
-      return '모래섬 해변';
+      return '메인 해변';
     }
     if (npc.cfg.mode === 'shore_swim') return '해변 앞바다';
     return '공개 바다';
@@ -12200,7 +12213,7 @@ class OceanMetaverseApp {
 
   _getMyLiveStatusInfo() {
     if (this.activeSpace === 'my_sanctuary') {
-      return { zone: '내 해변 아지트', detail: '개인 해변 모래톱에서 쉬는 중' };
+      return { zone: '프라이빗 해변', detail: '개인 해변 모래톱에서 쉬는 중' };
     }
     if (this.activeSpace && this.activeSpace !== 'public') {
       const sp = (this.world && this.world.secretSpots || []).find(s => s.id === this.activeSpace);
@@ -12211,13 +12224,13 @@ class OceanMetaverseApp {
       return { zone: '해변 모닥불 라운지', detail: '모닥불 통나무 휴식 중' };
     }
     if (this.isLyingOnTowel) {
-      return { zone: '모래섬 해변', detail: '모래섬 해변 타올에 누워 쉬는 중' };
+      return { zone: '메인 해변', detail: '메인 해변 타올에 누워 쉬는 중' };
     }
     if (this.waterState === 'land') {
       if (this._onFloatingIceberg) {
         return { zone: '펭귄 빙하섬', detail: '만년설 유빙 설원 위 산책 중' };
       }
-      return { zone: '모래섬 해변', detail: '고운 모래섬 백사장 산책 중' };
+      return { zone: '메인 해변', detail: '메인 해변 백사장 산책 중' };
     }
     if (this.waterState === 'surface') {
       return { zone: '해변 앞바다', detail: '윤슬 반짝이는 수면 유영 중' };
@@ -12235,7 +12248,7 @@ class OceanMetaverseApp {
         : null;
       const buddySuffix = buddySpec ? ` · 단짝 ${buddySpec.name} 동행` : '';
       if (npc.spaceId === 'my_sanctuary' || (npc.spaceId && npc.spaceId.startsWith('sanctuary:'))) {
-        return `${live} · 개인 해변 아지트에서 쉬는 중${buddySuffix}`;
+        return `${live} · 프라이빗 해변에서 쉬는 중${buddySuffix}`;
       }
       if (npc.spaceId && npc.spaceId !== 'public') {
         const sp = (this.world && this.world.secretSpots || []).find(s => s.id === npc.spaceId);
@@ -12243,10 +12256,10 @@ class OceanMetaverseApp {
       }
       const st = npc.animState || {};
       if (st.rs) return `${live} · 모닥불 통나무 휴식 중${buddySuffix}`;
-      if (st.tw) return `${live} · 모래섬 해변 타올에 누워 쉬는 중${buddySuffix}`;
+      if (st.tw) return `${live} · 메인 해변 타올에 누워 쉬는 중${buddySuffix}`;
       if (st.sf) return `${live} · 해변 앞바다 수면 유영 중${buddySuffix}`;
       if (st.uw) return `${live} · 공개 바닷속 잠수 유영 중${buddySuffix}`;
-      return `${live} · 모래섬 해변 산책 중${buddySuffix}`;
+      return `${live} · 메인 해변 산책 중${buddySuffix}`;
     }
     if (npc.cfg.statusLabel) return `● ${npc.cfg.statusLabel}`;
     if (npc.spaceId && npc.spaceId !== 'public') {
@@ -12254,7 +12267,7 @@ class OceanMetaverseApp {
       return `● ${sp ? sp.title : '비밀 명소'} 유영 중`;
     }
     if (npc.restSeat) return '● 모닥불 통나무 휴식 중';
-    if (npc.cfg.mode === 'beach_towel') return '● 모래섬 해변 타올에 누워 쉬는 중';
+    if (npc.cfg.mode === 'beach_towel') return '● 메인 해변 타올에 누워 쉬는 중';
     if (npc.cfg.mode === 'shore_swim') return '● 해변 앞바다에서 수영 중';
     if (npc.cfg.mode === 'beach_shell_picker') return '● 모래사장에서 조개를 줍는 중';
     return '● 공개 바다 유영 중';
@@ -14136,7 +14149,7 @@ class OceanMetaverseApp {
           : '내가 키운 아기',
         badge: f.stage === 'adult'
           ? this._formatCustomFishLikesBadge(likes)
-          : (f.habitat === 'public' ? '메인 해변 외출중' : '내 해변 서식'),
+          : (f.habitat === 'public' ? '메인 해변 외출중' : '프라이빗 해변 서식'),
         zone: f.habitat === 'public' ? '메인 해변 바다 (외출중)' : '나만의 해변 에메랄드 만',
         eduDesc: `${stageName} · 나만의 해변 조개 요람에서 태어나 정성껏 보살피고 꾸며준 세상에 하나뿐인 바다친구예요.`
       });
@@ -14356,8 +14369,8 @@ class OceanMetaverseApp {
         habitatBtn.type = 'button';
         habitatBtn.className = 'buddy-summon-btn title-font' + (!isVisitingNeighbor && isFreePublic ? ' active' : '');
         habitatBtn.textContent = isInPublic
-          ? (fish.isReleasedCustomFish ? '바다로 보내기' : '내 해변으로 부르기')
-          : '메인 해변으로 부르기';
+          ? (fish.isReleasedCustomFish ? '바다로 보내기' : '프라이빗 해변으로 부르기')
+          : '메인 해변 보내기';
         if (isVisitingNeighbor) {
           habitatBtn.style.opacity = '0.55';
         }
@@ -14378,14 +14391,14 @@ class OceanMetaverseApp {
               this.showToast(
                 '',
                 `'${recalled.swimmerName}'님과 유영 중이던 '${cf.name}'를 불렀어요`,
-                fish.isReleasedCustomFish ? '다시 넓은 바다로 여행을 떠났어요.' : '내 해변 아지트 앞바다로 돌아왔어요.'
+                fish.isReleasedCustomFish ? '다시 넓은 바다로 여행을 떠났어요.' : '프라이빗 해변 앞바다로 돌아왔어요.'
               );
             } else {
               this.showToast(
                 '',
                 fish.isReleasedCustomFish
                   ? `'${cf.name}'가 다시 넓은 바다로 여행을 떠났어요`
-                  : `'${cf.name}'를 내 해변으로 불렀어요`,
+                  : `'${cf.name}'를 프라이빗 해변으로 불렀어요`,
                 ''
               );
             }
@@ -14400,7 +14413,7 @@ class OceanMetaverseApp {
               if (!swapped) {
                 this.sound.ensureReady();
                 this.sound.playTreasureChime(this.playerPos);
-                this.showToast('', `'${cf.name}'를 메인 해변으로 불렀어요!`, '메인 해변 앞바다에서 자유롭게 헤엄쳐요.');
+                this.showToast('', `'${cf.name}'를 메인 해변으로 보냈어요!`, '메인 해변 앞바다에서 자유롭게 헤엄쳐요.');
               }
               this._closeBookDetail();
               const modal = document.getElementById('book-modal');
@@ -15779,10 +15792,10 @@ class OceanMetaverseApp {
       if (this.restingAtSanctuary) {
         if (this.visitingNeighborSanctuary) {
           const nb = this.visitingNeighborSanctuary;
-          nextZoneName = `${nb.ownerName || '이웃'}님의 해변 아지트`;
+          nextZoneName = `${nb.ownerName || '이웃'}님의 프라이빗 해변`;
           nextDepthText = `물고기 ${(nb.fishes || []).length}마리`;
         } else {
-          nextZoneName = '내 해변 아지트';
+          nextZoneName = '프라이빗 해변';
           nextDepthText = '모래톱 휴식';
         }
       } else {
@@ -15794,20 +15807,20 @@ class OceanMetaverseApp {
     } else if (this.activeSpace === 'my_sanctuary') {
       if (this.visitingNeighborSanctuary) {
         const nb = this.visitingNeighborSanctuary;
-        nextZoneName = `${nb.ownerName || '이웃'}님의 해변 아지트`;
+        nextZoneName = `${nb.ownerName || '이웃'}님의 프라이빗 해변`;
         nextDepthText = `물고기 ${(nb.fishes || []).length}마리`;
         nextDotClass = this.waterState === 'land' ? 'zone-dot' : 'zone-dot shallow';
       } else {
-        nextZoneName = '내 해변 아지트';
+        nextZoneName = '프라이빗 해변';
         if (this.isSanctuaryDecorating) {
-          nextDepthText = this.isLoggedInAccount() ? '나만의 해변 꾸미기 중 (자동 저장)' : '나만의 해변 꾸미기 중';
+          nextDepthText = this.isLoggedInAccount() ? '해변 꾸미기 중 (자동 저장)' : '해변 꾸미기 중';
           nextDotClass = 'zone-dot';
         } else if (this.waterState === 'surface') {
-          nextDepthText = '아지트 앞바다 수면 수영';
+          nextDepthText = '앞바다 수영';
           nextDotClass = 'zone-dot surface';
         } else if (this.waterState === 'underwater') {
           const depthM = Math.max(0.6, Math.abs(this.playerPos.y) * 1.4).toFixed(1);
-          nextDepthText = `아지트 앞바다 · 수심 ${depthM}미터`;
+          nextDepthText = `앞바다 · 수심 ${depthM}미터`;
           nextDotClass = 'zone-dot shallow';
         } else {
           nextDepthText = '나만의 모래톱 산책';
@@ -15830,7 +15843,7 @@ class OceanMetaverseApp {
         nextDepthText = `모닥불 통나무 쉼터${buddyTag}`;
         nextDotClass = 'zone-dot hotspring';
       } else {
-        nextZoneName = '고운 모래섬 해변';
+        nextZoneName = '메인 해변';
         nextDepthText = this.isLyingOnTowel
           ? `타올 휴식${buddyTag}`
           : `해변 산책${buddyTag}`;
@@ -19856,9 +19869,9 @@ class OceanMetaverseApp {
         const recalled = this._consumeLastRecalledSwimmerInfo(fish);
         this.approachSanctuaryFish(fish.id);
         if (recalled && recalled.swimmerName) {
-          this.showToast('', `'${recalled.swimmerName}'님과 유영 중이던 '${fish.name}'를 내 해변으로 불렀어요`, '');
+          this.showToast('', `'${recalled.swimmerName}'님과 유영 중이던 '${fish.name}'를 프라이빗 해변으로 불렀어요`, '');
         } else {
-          this.showToast('', `'${fish.name}'를 내 해변으로 불렀어요`, '');
+          this.showToast('', `'${fish.name}'를 프라이빗 해변으로 불렀어요`, '');
         }
       });
     }
@@ -21579,13 +21592,13 @@ class OceanMetaverseApp {
     if (recalled && recalled.swimmerName) {
       this.showToast(
         '',
-        `'${prevName}'이가 내 해변으로 들어오고 '${nextName}'를 메인 해변으로 보냈어요`,
+        `'${prevName}'이가 프라이빗 해변으로 들어오고 '${nextName}'를 메인 해변으로 보냈어요`,
         `'${recalled.swimmerName}'님과 유영 중이던 '${prevName}'이가 인사하고 돌아왔어요.`
       );
     } else {
       this.showToast(
         '',
-        `'${prevName}'이가 내 해변으로 들어오고 '${nextName}'를 메인 해변으로 보냈어요`,
+        `'${prevName}'이가 프라이빗 해변으로 들어오고 '${nextName}'를 메인 해변으로 보냈어요`,
         ''
       );
     }
@@ -21611,9 +21624,9 @@ class OceanMetaverseApp {
       this.setCustomFishHabitat(fish, 'sanctuary', 'buddy');
       const recalled = this._consumeLastRecalledSwimmerInfo(fish);
       if (recalled && recalled.swimmerName) {
-        this.showToast('', `'${recalled.swimmerName}'님과 유영 중이던 '${fish.name}'를 내 해변으로 불렀어요`, '');
+        this.showToast('', `'${recalled.swimmerName}'님과 유영 중이던 '${fish.name}'를 프라이빗 해변으로 불렀어요`, '');
       } else {
-        this.showToast('', `'${fish.name}'를 내 해변으로 불렀어요`, '');
+        this.showToast('', `'${fish.name}'를 프라이빗 해변으로 불렀어요`, '');
       }
     } else {
       this.requestCustomFishOutingWithConfirm(fish, 'buddy', swapped => {
@@ -21632,7 +21645,7 @@ class OceanMetaverseApp {
     }
     if (this.activeSpace !== 'my_sanctuary') {
       this.sound.playPop();
-      this.showToast('', '바다로 독립시키기는 내 해변에서만 할 수 있어요', '');
+      this.showToast('', '바다로 독립시키기는 프라이빗 해변에서만 할 수 있어요', '');
       return;
     }
     const fish = this.myCustomFishes[this.selectedMyFishIndex];
@@ -22486,7 +22499,7 @@ class OceanMetaverseApp {
       if (outingBtn) {
         const isOuting = fish.habitat === 'public';
         outingBtn.classList.toggle('active', isOuting);
-        outingBtn.textContent = isOuting ? '내 해변으로 부르기' : '메인 해변 보내기';
+        outingBtn.textContent = isOuting ? '프라이빗 해변으로 부르기' : '메인 해변 보내기';
       }
       const releaseBtn = document.getElementById('my-fish-release-btn');
       if (releaseBtn) {
@@ -25603,7 +25616,7 @@ class OceanMetaverseApp {
     const fishCount = (target.fishes || []).length;
     this.showToast(
       '',
-      `${target.ownerName}님의 해변 아지트에 놀러 왔어요`,
+      `${target.ownerName}님의 프라이빗 해변에 놀러 왔어요`,
       `바닷속 물고기 ${fishCount}마리와 교감하고 하단 [조개편지 남기기]로 따뜻한 마음을 남겨보세요`
     );
   }

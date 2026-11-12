@@ -30,7 +30,7 @@
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=337" />
+  <link rel="stylesheet" href="css/style.css?v=338" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -477,7 +477,7 @@
   <div id="second-bar">
     <div class="hud-whisper-pill zone-whisper-pill">
       <span id="zone-dot" class="zone-dot"></span>
-      <strong id="zone-name" class="title-font">고운 모래섬 해변</strong>
+      <strong id="zone-name" class="title-font">메인 해변</strong>
       <span class="whisper-sep">·</span>
       <span id="depth-text" class="depth-sub">해변 산책</span>
     </div>
@@ -516,7 +516,7 @@
       <span id="spot-theme-inline-val" class="spot-theme-inline-val title-font">68%</span>
     </div>
     <button id="neighbor-surf-btn" class="space-neighbor-btn title-font hidden" type="button">친구 해변 놀러가기</button>
-    <button id="return-my-sanctuary-btn" class="space-return-mine-btn title-font hidden" type="button">내 해변으로</button>
+    <button id="return-my-sanctuary-btn" class="space-return-mine-btn title-font hidden" type="button">내 프라이빗 해변으로</button>
     <button id="sanctuary-guestbook-btn" class="space-guestbook-btn title-font hidden" type="button">조개편지함 <span id="sanctuary-guestbook-count">0</span></button>
     <button id="exit-space-btn" class="space-exit-btn title-font" type="button">공개 바다로 나가기</button>
   </div>
@@ -574,7 +574,7 @@
         <span class="rail-caption">꾸미기</span>
       </button>
 
-      <button id="spots-btn" class="rail-btn" type="button" aria-label="맵 이동 열기">
+      <button id="spots-btn" class="rail-btn" type="button" aria-label="장소" title="장소">
         <span class="rail-circle">
           <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
             <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
@@ -582,7 +582,7 @@
             <line x1="15" y1="6" x2="15" y2="21"></line>
           </svg>
         </span>
-        <span class="rail-caption">맵 이동</span>
+        <span class="rail-caption">장소</span>
       </button>
 
       <button id="open-book-btn" class="rail-btn" type="button" aria-label="바다 생물 도감 열기">
@@ -806,8 +806,8 @@
     <button id="hotspring-seat-cancel-btn" class="seat-move-cancel-btn" type="button" aria-label="좌석 선택 취소">✕</button>
   </div>
 
-  <!-- 내 해변 아지트(독립 개인 모래톱 공간) 전용 아늑한 해변 소품 배치 바 -->
-  <div id="sanctuary-deco-bar" class="sanctuary-deco-bar hidden" role="toolbar" aria-label="내 해변 아지트 공간 꾸미기">
+  <!-- 프라이빗 해변(독립 개인 모래톱 공간) 전용 아늑한 해변 소품 배치 바 -->
+  <div id="sanctuary-deco-bar" class="sanctuary-deco-bar hidden" role="toolbar" aria-label="프라이빗 해변 꾸미기">
     <div class="sanct-deco-head">
       <span id="sanctuary-save-hint" class="sanct-save-hint">소품을 끌어서 옮기거나 눌러 방향을 돌려보세요</span>
       <div class="sanct-deco-tools">
@@ -930,7 +930,7 @@
       <!-- 메인 해변 외출 중인 물고기 안내 및 개인 해변으로 부르기 박스 -->
       <div id="my-fish-outing-away-box" class="sanct-outing-away-box hidden">
         <p id="my-fish-outing-away-text" class="sanct-outing-away-text title-font">메인 해변에서 헤엄치고 있어요</p>
-        <button id="my-fish-recall-from-public-btn" class="obs-action-btn sanct-recall-btn title-font" type="button">내 해변으로 부르기</button>
+        <button id="my-fish-recall-from-public-btn" class="obs-action-btn sanct-recall-btn title-font" type="button">프라이빗 해변으로 부르기</button>
       </div>
 
       <!-- 비회원(방문자 모드) 성체 달성 / 저장·외출·독립·새 알 맞이 시 소셜 로그인 유도 & 데이터 즉시 승계 바 -->
@@ -1022,7 +1022,7 @@
       </div>
       <button id="diver-card-close" class="obs-close-btn" type="button" aria-label="프로필 닫기">✕</button>
     </div>
-    <div id="diver-card-status" class="diver-card-status">모래섬 해변 · 타올에 누워 쉬는 중</div>
+    <div id="diver-card-status" class="diver-card-status">메인 해변 · 타올에 누워 쉬는 중</div>
     <div class="diver-card-actions">
       <button id="diver-greet-btn" class="diver-action-btn greet title-font" type="button">반갑게 인사</button>
       <button id="diver-fav-btn" class="diver-action-btn fav title-font" type="button">친구 요청 보내기</button>
@@ -1104,42 +1104,40 @@
     <button id="chill-exit-banner" class="chill-exit-btn title-font" type="button">물멍 종료</button>
   </div>
 
-  <!-- [맵 이동] 통합 모달: 해변 · 24인 해저 온천 · 내 해변 아지트 · 바다 빛깔 시간대 -->
+  <!-- [장소] 통합 모달: 메인 해변 · 프라이빗 해변 -->
   <div id="spots-modal" class="hidden">
     <div class="spots-card glass-modal-card">
       <div class="panel-header modal-head-flex spots-head-compact">
         <div class="spots-head-titles">
-          <h2>맵 이동</h2>
-          <p><span id="spots-btn-label">주요 쉼터</span> · 바로 이동</p>
+          <h2>장소</h2>
+          <p class="spots-sub">원하는 해변으로 바로 이동할 수 있어요</p>
         </div>
-        <button id="mood-btn" class="glass-chip-btn title-font" type="button" aria-label="바다 빛깔 시간대 전환">
-          <span id="mood-icon" class="hidden" hidden></span>
-          <span id="mood-label">윤슬낮</span>
-        </button>
       </div>
 
       <div class="spots-scroll-area">
         <div class="map-quick-section">
-          <div class="section-caption-row">
-            <span class="section-caption">주요 쉼터</span>
-          </div>
           <div class="map-quick-grid">
-            <button id="go-beach-hub-btn" class="map-hub-tile" type="button">
-              <strong class="title-font">모래섬 해변</strong>
-              <span>타올 휴식 · 조개 편지</span>
+            <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide" type="button">
+              <div class="spots-sanctuary-top">
+                <div class="spots-sanctuary-title-wrap">
+                  <strong class="map-hub-title title-font">메인 해변</strong>
+                  <span class="spots-main-beach-badge title-font">모두의 광장</span>
+                </div>
+                <span class="spots-hub-enter title-font" id="spots-main-beach-status">입장 ›</span>
+              </div>
+              <p class="map-hub-sub">다이버들과 실시간 대화 · 모닥불 라운지 · 조개편지</p>
+              <span class="spots-main-beach-benefit">외출 보낸 물고기들이 함께 헤엄치는 열린 바다예요</span>
             </button>
             <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide" type="button">
-              <div class="sanctuary-hub-head">
-                <div class="sanctuary-hub-title-group">
-                  <strong class="title-font">내 해변 아지트</strong>
-                  <span id="spots-sanctuary-buddy-badge" class="spots-sanctuary-badge title-font">나만의 해변</span>
+              <div class="spots-sanctuary-top">
+                <div class="spots-sanctuary-title-wrap">
+                  <strong class="map-hub-title title-font">프라이빗 해변</strong>
+                  <span id="spots-sanctuary-buddy-badge" class="spots-sanctuary-badge title-font">나만의 공간</span>
                 </div>
-                <span class="sanctuary-enter-cue title-font">입장 ›</span>
+                <span class="spots-sanctuary-enter title-font" id="spots-sanctuary-status">입장 ›</span>
               </div>
-              <p id="spots-sanctuary-desc" class="spots-sanctuary-desc">
-                파라솔·선베드를 배치하는 나만의 해변 쉼터
-              </p>
-              <span id="spots-sanctuary-visitors" class="spots-sanctuary-visitors">다양한 해변 소품과 레어 아이템으로 나만의 해변을 꾸며보세요</span>
+              <p id="spots-sanctuary-desc" class="map-hub-sub">파라솔·선베드를 배치하는 아늑한 개인 해변</p>
+              <span id="spots-sanctuary-visitors" class="spots-sanctuary-benefit">다양한 해변 소품으로 꾸미고 나만의 물고기를 돌보세요</span>
             </button>
           </div>
         </div>
@@ -1762,22 +1760,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=337"></script>
-  <script src="js/online.js?v=337"></script>
-  <script src="js/auth.js?v=337"></script>
-  <script src="js/sound.js?v=337"></script>
+  <script src="js/config.js?v=338"></script>
+  <script src="js/online.js?v=338"></script>
+  <script src="js/auth.js?v=338"></script>
+  <script src="js/sound.js?v=338"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=337"></script>
+  <script src="js/character.js?v=338"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=337"></script>
+  <script src="js/world.js?v=338"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=337"></script>
+  <script src="js/species_data.js?v=338"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=337"></script>
+  <script src="js/creatures.js?v=338"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=337"></script>
+  <script src="js/main.js?v=338"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>
