@@ -1229,21 +1229,21 @@ class IslandOceanWorld {
     if (key === 'day') {
       this.skyDomeMapByMood.day = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#2b74c7');
-        g.addColorStop(0.18, '#4794de');
-        g.addColorStop(0.34, '#6cb4ee');
-        g.addColorStop(0.45, '#8fd0f5');
-        g.addColorStop(0.50, '#bce8f7');
-        g.addColorStop(0.54, '#82dce8');
-        g.addColorStop(0.62, '#48bcd0');
-        g.addColorStop(1.00, '#2289aa');
+        g.addColorStop(0.00, '#3686c6');
+        g.addColorStop(0.18, '#4fa2d8');
+        g.addColorStop(0.34, '#72c0e6');
+        g.addColorStop(0.44, '#9be0f0');
+        g.addColorStop(0.50, '#ccf2f5');
+        g.addColorStop(0.54, '#8ce6ec');
+        g.addColorStop(0.62, '#4ac4d6');
+        g.addColorStop(1.00, '#2490b0');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
         const hz = ctx.createLinearGradient(0, h * 0.40, 0, h * 0.55);
         hz.addColorStop(0.0, 'rgba(255, 254, 246, 0.0)');
-        hz.addColorStop(0.45, 'rgba(240, 250, 255, 0.14)');
-        hz.addColorStop(0.75, 'rgba(195, 242, 248, 0.10)');
+        hz.addColorStop(0.45, 'rgba(232, 252, 250, 0.22)');
+        hz.addColorStop(0.75, 'rgba(190, 244, 246, 0.14)');
         hz.addColorStop(1.0, 'rgba(190, 248, 246, 0.0)');
         ctx.fillStyle = hz;
         ctx.fillRect(0, h * 0.40, w, h * 0.15);
@@ -1566,9 +1566,9 @@ class IslandOceanWorld {
     });
     this.cloudMistMat = new THREE.MeshBasicMaterial({
       map: cloudMistTex,
-      color: new THREE.Color('#c8e8fa'),
+      color: new THREE.Color('#d4f0f8'),
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.34,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
@@ -8391,8 +8391,8 @@ class IslandOceanWorld {
               this.cloudUniforms.uCloudBot.value.set('#cdebfb');
             }
             if (this.cloudMistMat) {
-              this.cloudMistMat.color.set('#c8e8fa');
-              this.cloudMistMat.opacity = 0.28;
+              this.cloudMistMat.color.set('#d4f0f8');
+              this.cloudMistMat.opacity = 0.34;
             }
             if (this.celestialOrbMat) {
               this.celestialOrbMat.map = this.sunOrbTex;
@@ -8485,7 +8485,7 @@ class IslandOceanWorld {
           this.waterMesh.material.color.set('#0c3454');
           if (this.waterMesh.material.emissive) this.waterMesh.material.emissive.set('#041529');
         } else {
-          this.waterMesh.material.color.set('#28bed0');
+          this.waterMesh.material.color.set('#2eb4d0');
           if (this.waterMesh.material.emissive) this.waterMesh.material.emissive.set('#126c82');
         }
 
