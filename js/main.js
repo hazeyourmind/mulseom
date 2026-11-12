@@ -3548,15 +3548,17 @@ class OceanMetaverseApp {
       seat = this.world.hotSpring.seats[seat];
     }
     if (!seat || this.activeSpace !== 'public') return;
-    const occupiedNpc = this.npcs.find(n => n.restSeat && n.restSeat.index === seat.index);
-    if (occupiedNpc) {
-      this.sound.playPop();
-      this.showToast('🔥', `${occupiedNpc.cfg.name}님이 쉬고 있는 모닥불 좌석이에요`, '바로 옆의 비어 있는 통나무나 조개방석을 눌러 자리를 옮겨보세요!');
-      return;
-    }
     if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === seat.index) {
       this.sound.playPop();
       this.showToast('🔥', '지금 앉아 있는 모닥불 좌석이에요', '다른 비어 있는 통나무나 조개방석을 누르면 자리 이동하기 버튼이 나타납니다.');
+      return;
+    }
+    const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === seat.index);
+    const occ = this._findSeatOccupantAt(seat.worldX, seat.worldZ, 0.78) ||
+      (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || '다이버', npc: occNpcByIndex, isNpc: true } : null);
+    if (occ) {
+      this.sound.playPop();
+      this.showToast('🔥', `${occ.name}님이 쉬고 있는 자리예요`, '비어 있는 다른 통나무나 조개방석을 눌러보세요!');
       return;
     }
 
@@ -3857,21 +3859,61 @@ class OceanMetaverseApp {
     applyBtnState(btn, true);
   }
 
-  _findOccupantAtSanctuarySeat(target) {
-    if (!target || !Number.isFinite(target.worldX) || !Number.isFinite(target.worldZ)) return null;
-    const peers = this._getActiveSpaceRemotePeers();
+  _findSeatOccupantAt(worldX, worldZ, radius = 0.78) {
+    if (!Number.isFinite(worldX) || !Number.isFinite(worldZ)) return null;
+    const peers = typeof this._getActiveSpaceRemotePeers === 'function' ? this._getActiveSpaceRemotePeers() : [];
     for (let i = 0; i < peers.length; i++) {
       const p = peers[i];
-      if (!p || !p.animState || (!p.animState.rs && !p.animState.tw)) continue;
-      const pp = (p.targetPos && Number.isFinite(p.targetPos.x))
+      if (!p) continue;
+      const pp = (p.targetPos && Number.isFinite(p.targetPos.x) && Number.isFinite(p.targetPos.z))
         ? p.targetPos
         : (p.char && p.char.group ? p.char.group.position : null);
       if (!pp) continue;
-      if (Math.hypot(pp.x - target.worldX, pp.z - target.worldZ) <= 0.85) {
-        return p;
+      const d = Math.hypot(pp.x - worldX, pp.z - worldZ);
+      const isRestingOrLying = Boolean(
+        (p.animState && (p.animState.rs || p.animState.tw)) ||
+        (p.char && (p.char.isResting || p.char.isTowelLying))
+      );
+      if ((isRestingOrLying && d <= radius) || d <= 0.52) {
+        return {
+          name: (p.cfg && p.cfg.name) || '다이버',
+          peer: p,
+          cfg: p.cfg,
+          isNpc: false
+        };
+      }
+    }
+    const npcs = this.activeSpace === 'public'
+      ? (Array.isArray(this.npcs) ? this.npcs : [])
+      : (typeof this._getActiveSpaceNpcs === 'function' ? this._getActiveSpaceNpcs() : []);
+    for (let i = 0; i < npcs.length; i++) {
+      const n = npcs[i];
+      if (!n) continue;
+      const npcName = (n.cfg && n.cfg.name) || '다이버';
+      if (n.restSeat && Number.isFinite(n.restSeat.worldX) && Number.isFinite(n.restSeat.worldZ)) {
+        if (Math.hypot(n.restSeat.worldX - worldX, n.restSeat.worldZ - worldZ) <= radius) {
+          return { name: npcName, npc: n, cfg: n.cfg, isNpc: true };
+        }
+      }
+      if (n.residentTowel && n.residentTowel.group) {
+        const tp = n.residentTowel.group.position;
+        if (Math.hypot(tp.x - worldX, tp.z - worldZ) <= radius) {
+          return { name: npcName, npc: n, cfg: n.cfg, isNpc: true };
+        }
+      }
+      if (n.char && n.char.group && (n.char.isResting || n.char.isTowelLying)) {
+        const np = n.char.group.position;
+        if (Math.hypot(np.x - worldX, np.z - worldZ) <= radius) {
+          return { name: npcName, npc: n, cfg: n.cfg, isNpc: true };
+        }
       }
     }
     return null;
+  }
+
+  _findOccupantAtSanctuarySeat(target) {
+    if (!target || !Number.isFinite(target.worldX) || !Number.isFinite(target.worldZ)) return null;
+    return this._findSeatOccupantAt(target.worldX, target.worldZ, 0.82);
   }
 
   _findAlternateFreeSanctuarySeat(excludeTarget) {
@@ -3925,13 +3967,23 @@ class OceanMetaverseApp {
     const occupant = this._findOccupantAtSanctuarySeat(target);
     let switchedToAlternateSeat = false;
     if (occupant) {
+      const occName = occupant.name || (occupant.cfg && occupant.cfg.name) || '다이버';
+      if (explicitTarget) {
+        this.closeSanctuaryPropPopover();
+        this.targetWalkPoint = null;
+        this._pendingSanctuaryRestProp = null;
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        if (this.sound) this.sound.playPop();
+        this.showToast('🪑', `이미 ${occName}님이 쉬고 있는 자리예요`, '비어 있는 다른 의자나 쉼터를 이용해 주세요!');
+        return;
+      }
       const altSeat = this._findAlternateFreeSanctuarySeat(target);
       if (altSeat) {
         target = altSeat;
         switchedToAlternateSeat = true;
       } else {
         this.closeSanctuaryPropPopover();
-        const occName = (occupant.cfg && occupant.cfg.name) || '다이버';
         const sideAngle = (Number(target.faceAngle) || 0) + Math.PI * 0.5;
         const standX = target.worldX + Math.sin(sideAngle) * 0.95;
         const standZ = target.worldZ + Math.cos(sideAngle) * 0.95;
@@ -3948,7 +4000,7 @@ class OceanMetaverseApp {
         }
         this._flushOnlinePoseNow();
         if (this.sound) this.sound.playPop();
-        this.showToast('🫧', `이미 '${occName}'님이 쉬고 있는 자리예요`, '');
+        this.showToast('🪑', `이미 ${occName}님이 쉬고 있는 자리예요`, '비어 있는 다른 의자나 쉼터를 이용해 주세요!');
         return;
       }
     }
@@ -4041,12 +4093,47 @@ class OceanMetaverseApp {
     const occupiedIndices = new Set(
       this.npcs.filter(n => n.restSeat).map(n => n.restSeat.index)
     );
-    const openSeats = hs.seats.filter(s => !occupiedIndices.has(s.index));
+    const isSeatOccupied = (s) => {
+      if (!s) return true;
+      if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === s.index) {
+        return false;
+      }
+      if (occupiedIndices.has(s.index)) return true;
+      return Boolean(this._findSeatOccupantAt(s.worldX, s.worldZ, 0.78));
+    };
+
+    if (explicitSeat) {
+      const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === explicitSeat.index);
+      const occ = (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === explicitSeat.index)
+        ? null
+        : (this._findSeatOccupantAt(explicitSeat.worldX, explicitSeat.worldZ, 0.78) ||
+          (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || '다이버' } : null));
+      if (occ) {
+        this.targetWalkPoint = null;
+        this._pendingCampfireSeat = null;
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        if (this.sound) this.sound.playPop();
+        this.showToast('🔥', `${occ.name}님이 쉬고 있는 자리예요`, '비어 있는 다른 통나무나 조개방석을 눌러보세요!');
+        return;
+      }
+    }
+
+    const openSeats = hs.seats.filter(s => !isSeatOccupied(s));
 
     const wasAlreadySeatedAtHS = Boolean(this.isPlayerResting && !this.restingAtSanctuary);
-    let chosenSeat = (explicitSeat && !occupiedIndices.has(explicitSeat.index)) ? explicitSeat : null;
+    let chosenSeat = (explicitSeat && !isSeatOccupied(explicitSeat)) ? explicitSeat : null;
     if (!chosenSeat) {
-      chosenSeat = openSeats[0] || hs.seats[1];
+      if (openSeats.length === 0) {
+        this.targetWalkPoint = null;
+        this._pendingCampfireSeat = null;
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        if (this.sound) this.sound.playPop();
+        this.showToast('🔥', '현재 모닥불 좌석이 모두 차 있어요', '비어 있는 다른 해변 의자나 쉼터를 이용해 주세요!');
+        return;
+      }
+      chosenSeat = openSeats[0];
       let bestDist = Infinity;
       for (const s of openSeats) {
         const d = Math.hypot(s.worldX - this.playerPos.x, s.worldZ - this.playerPos.z);
@@ -9454,6 +9541,17 @@ class OceanMetaverseApp {
             if (this.isPlayerResting && this.restingAtSanctuary && this.activeSanctuaryRestItem && this.activeSanctuaryRestItem === targetItem) {
               return;
             }
+            const occ = this._findOccupantAtSanctuarySeat(clickedRestDesc);
+            if (occ) {
+              this._pendingSanctuaryRestProp = null;
+              this.targetWalkPoint = null;
+              if (this.sound) {
+                this.sound.ensureReady();
+                this.sound.playPop();
+              }
+              this.showToast('🪑', `이미 ${occ.name}님이 쉬고 있는 자리예요`, '비어 있는 다른 의자나 쉼터를 이용해 주세요!');
+              return;
+            }
             if (this.isPlayerResting && this.restingAtSanctuary) {
               this._standUpFromHotSpring(false);
             }
@@ -9801,12 +9899,24 @@ class OceanMetaverseApp {
             this.toggleBeachTowelRest(true, false);
             return;
           }
+          const sunbedOcc = this._findSeatOccupantAt(pickedSunbed.worldX, pickedSunbed.worldZ, 0.82);
+          if (sunbedOcc) {
+            this._pendingPublicSunbed = null;
+            this.targetWalkPoint = null;
+            this.sound.ensureReady();
+            this.sound.playPop();
+            this.showToast('🪑', `${sunbedOcc.name}님이 쉬고 있는 자리예요`, '비어 있는 다른 의자나 쉼터를 이용해 주세요!');
+            return;
+          }
           const dBed = Math.hypot(this.playerPos.x - pickedSunbed.worldX, this.playerPos.z - pickedSunbed.worldZ);
           if (this.waterState === 'land' && dBed <= 3.1) {
             this.lieOnPublicSunbed(pickedSunbed);
           } else {
             if (this.isLyingOnTowel) {
               this.toggleBeachTowelRest(true, true);
+            }
+            if (this.isPlayerResting) {
+              this._standUpFromHotSpring(false);
             }
             this._pendingPublicSunbed = pickedSunbed;
             this.followingCreature = null;
@@ -10024,11 +10134,25 @@ class OceanMetaverseApp {
         if (pickedSeat) {
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
+          if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === pickedSeat.index) {
+            this.selectHotSpringSeatForMove(pickedSeat);
+            return;
+          }
+          const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === pickedSeat.index);
+          const seatOcc = this._findSeatOccupantAt(pickedSeat.worldX, pickedSeat.worldZ, 0.78) ||
+            (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || '다이버' } : null);
+          if (seatOcc) {
+            this.clearPendingHotSpringSeat();
+            this._pendingCampfireSeat = null;
+            this.targetWalkPoint = null;
+            this.sound.playPop();
+            this.showToast('🔥', `${seatOcc.name}님이 쉬고 있는 자리예요`, '비어 있는 다른 통나무나 조개방석을 눌러보세요!');
+            return;
+          }
           if (this.isLyingOnTowel) {
             this.toggleBeachTowelRest(true, true);
           }
-          const occupiedNpc = this.npcs.find(n => n.restSeat && n.restSeat.index === pickedSeat.index);
-          if (occupiedNpc || (this.isPlayerResting && !this.restingAtSanctuary)) {
+          if (this.isPlayerResting && !this.restingAtSanctuary) {
             this.selectHotSpringSeatForMove(pickedSeat);
           } else if (this.waterState === 'land' && Math.hypot(this.playerPos.x - pickedSeat.worldX, this.playerPos.z - pickedSeat.worldZ) <= 14.5) {
             this.clearPendingHotSpringSeat();
@@ -13166,7 +13290,7 @@ class OceanMetaverseApp {
       let bestDist = Infinity;
       for (let i = 0; i < hs.seats.length; i++) {
         const s = hs.seats[i];
-        if (occupied.has(s.index)) continue;
+        if (occupied.has(s.index) || this._findSeatOccupantAt(s.worldX, s.worldZ, 0.78)) continue;
         const d = Math.hypot(s.worldX - npc.restSeat.worldX, s.worldZ - npc.restSeat.worldZ);
         if (d < bestDist) {
           bestDist = d;
@@ -13246,6 +13370,19 @@ class OceanMetaverseApp {
 
   lieOnPublicSunbed(sunbed) {
     if (!sunbed || !this.world || this.isWardrobeOpen || this.activeSpace !== 'public') return;
+    if (!(this.isLyingOnTowel && this.lyingOnPublicSunbed === sunbed)) {
+      const sunbedOcc = this._findSeatOccupantAt(sunbed.worldX, sunbed.worldZ, 0.82);
+      if (sunbedOcc) {
+        this._pendingPublicSunbed = null;
+        this.targetWalkPoint = null;
+        this.playerVelX = 0;
+        this.playerVelZ = 0;
+        this.sound.ensureReady();
+        this.sound.playPop();
+        this.showToast('🪑', `${sunbedOcc.name}님이 쉬고 있는 자리예요`, '비어 있는 다른 의자나 쉼터를 이용해 주세요!');
+        return;
+      }
+    }
     if (this.waterState !== 'land') {
       if (Math.hypot(this.playerPos.x, this.playerPos.z) <= 21.8) {
         this._setWaterState('land');
