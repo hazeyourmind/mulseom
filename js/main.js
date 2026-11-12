@@ -4081,7 +4081,7 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel();
     this.closeDiverCardPopover();
     this.clearPendingHotSpringSeat();
-    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'shell-read-modal'].forEach(id => {
+    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -5552,6 +5552,8 @@ class OceanMetaverseApp {
     const closeFriendsBtn = document.getElementById('close-friends-btn');
     const goLoginFromFriendsBtn = document.getElementById('friends-go-login-btn');
     const accountOpenFriendsBtn = document.getElementById('account-open-friends-btn');
+    const accountOpenInquiryBtn = document.getElementById('account-open-inquiry-btn');
+    const accountInquiryLink = document.getElementById('account-inquiry-link');
     const accountTabBtnProfile = document.getElementById('account-tab-btn-profile');
     const accountTabBtnFriends = document.getElementById('account-tab-btn-friends');
     const accountTabBtnInfo = document.getElementById('account-tab-btn-info');
@@ -5611,6 +5613,17 @@ class OceanMetaverseApp {
     if (accountOpenFriendsBtn) {
       accountOpenFriendsBtn.addEventListener('click', () => {
         this.switchAccountModalTab('friends', true);
+      });
+    }
+    if (accountOpenInquiryBtn) {
+      accountOpenInquiryBtn.addEventListener('click', () => {
+        this.openInquiryWriteModal();
+      });
+    }
+    if (accountInquiryLink) {
+      accountInquiryLink.addEventListener('click', e => {
+        e.preventDefault();
+        this.openInquiryWriteModal();
       });
     }
 
@@ -5962,6 +5975,10 @@ class OceanMetaverseApp {
     }
     if (shortcutBtn) {
       shortcutBtn.classList.toggle('hidden', targetTab !== 'profile');
+    }
+    const inquiryShortcutBtn = document.getElementById('account-open-inquiry-btn');
+    if (inquiryShortcutBtn) {
+      inquiryShortcutBtn.classList.toggle('hidden', targetTab !== 'profile');
     }
 
     if (showFriendsPane) {
@@ -6548,7 +6565,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -11378,6 +11395,58 @@ class OceanMetaverseApp {
       });
     }
 
+    const inquiryModal = document.getElementById('inquiry-write-modal');
+    const inquiryInput = document.getElementById('inquiry-msg-input');
+    const inquiryCharCountEl = document.getElementById('inquiry-char-count');
+    const inquiryCancelBtn = document.getElementById('inquiry-cancel-btn');
+    const inquirySubmitBtn = document.getElementById('inquiry-submit-btn');
+    const inquiryCatGroup = document.getElementById('inquiry-category-group');
+
+    if (inquiryCatGroup) {
+      inquiryCatGroup.querySelectorAll('.inquiry-cat-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const cat = chip.getAttribute('data-category') || '건의사항';
+          this._selectedInquiryCategory = cat;
+          inquiryCatGroup.querySelectorAll('.inquiry-cat-chip').forEach(c => {
+            const isAct = c === chip;
+            c.classList.toggle('active', isAct);
+            c.setAttribute('aria-checked', isAct ? 'true' : 'false');
+          });
+          if (this.sound) this.sound.playPop();
+        });
+      });
+    }
+
+    if (inquiryInput) {
+      const updateInquiryCount = () => {
+        if (inquiryCharCountEl) {
+          inquiryCharCountEl.textContent = `${inquiryInput.value.length} / 500자`;
+        }
+      };
+      inquiryInput.addEventListener('input', updateInquiryCount);
+      inquiryInput.addEventListener('compositionend', updateInquiryCount);
+    }
+
+    if (inquiryCancelBtn) {
+      inquiryCancelBtn.addEventListener('click', () => {
+        this.closeInquiryWriteModal();
+      });
+    }
+
+    if (inquirySubmitBtn) {
+      inquirySubmitBtn.addEventListener('click', () => {
+        this.submitInquiryMessage();
+      });
+    }
+
+    if (inquiryModal) {
+      inquiryModal.addEventListener('click', e => {
+        if (e.target === inquiryModal) {
+          this.closeInquiryWriteModal();
+        }
+      });
+    }
+
     if (closeReadBtn) {
       closeReadBtn.addEventListener('click', () => {
         this.closeShellReadModal();
@@ -11762,6 +11831,141 @@ class OceanMetaverseApp {
       }
       this._triggerNearbyLivingReaction('shell');
       this.showToast('🐚', '조개편지를 놓았어요 (24시간 뒤 자동 삭제)', '');
+    }
+  }
+
+  openInquiryWriteModal() {
+    const modal = document.getElementById('inquiry-write-modal');
+    const inputEl = document.getElementById('inquiry-msg-input');
+    const charCountEl = document.getElementById('inquiry-char-count');
+    const catGroup = document.getElementById('inquiry-category-group');
+    if (!modal || !inputEl) return;
+
+    this._selectedInquiryCategory = '건의사항';
+    if (catGroup) {
+      catGroup.querySelectorAll('.inquiry-cat-chip').forEach(chip => {
+        const isDefault = chip.getAttribute('data-category') === '건의사항';
+        chip.classList.toggle('active', isDefault);
+        chip.setAttribute('aria-checked', isDefault ? 'true' : 'false');
+      });
+    }
+
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+
+    modal.classList.remove('hidden');
+    void modal.offsetWidth;
+    inputEl.value = '';
+    if (charCountEl) {
+      charCountEl.textContent = '0 / 500자';
+    }
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isDesktopFinePointer = !isTouchDevice && Boolean(
+      window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    );
+    if (isDesktopFinePointer) {
+      inputEl.focus();
+    }
+  }
+
+  closeInquiryWriteModal() {
+    const modal = document.getElementById('inquiry-write-modal');
+    if (modal) modal.classList.add('hidden');
+    if (this.sound) this.sound.playPop();
+  }
+
+  async submitInquiryMessage() {
+    const modal = document.getElementById('inquiry-write-modal');
+    const inputEl = document.getElementById('inquiry-msg-input');
+    const submitBtn = document.getElementById('inquiry-submit-btn');
+    if (!inputEl) return;
+
+    const content = inputEl.value.replace(/\r\n/g, '\n').trim();
+    if (!content) {
+      if (this.sound) this.sound.playPop();
+      this.showToast('💌', '내용을 입력해 주세요', '');
+      inputEl.focus();
+      return;
+    }
+
+    const nowMs = Date.now();
+    let lastAt = Number(this._lastInquirySentAt) || 0;
+    try {
+      const savedLast = Number(localStorage.getItem('mulseom_last_inquiry_at')) || 0;
+      if (savedLast > lastAt) lastAt = savedLast;
+    } catch (e) {}
+    if (nowMs - lastAt < 60000) {
+      const remainSec = Math.max(1, Math.ceil((60000 - (nowMs - lastAt)) / 1000));
+      if (this.sound) this.sound.playPop();
+      this.showToast('⏳', '잠시 후 다시 보내주세요', `${remainSec}초 뒤에 새로운 건의·문의를 보낼 수 있어요.`);
+      return;
+    }
+
+    const auth = this._cloudAuth();
+    const apiBase = (auth && auth.apiBase) ||
+      (window.Game && window.Game.CONFIG && window.Game.CONFIG.authApiBase) ||
+      'https://mulseom-realtime-dev.hazeyourmind.workers.dev';
+    const userId = (auth && auth.user && auth.user.id) ? String(auth.user.id) : '';
+    const anonymousId = (this.online && typeof this.online.getOrCreateAnonymousId === 'function')
+      ? this.online.getOrCreateAnonymousId()
+      : '';
+    const room = (this.online && this.online.room) ? String(this.online.room) : 'island-1';
+    const authorName = (this.player && this.player.config && this.player.config.name)
+      ? String(this.player.config.name)
+      : '윤슬다이버';
+    const category = this._selectedInquiryCategory || '건의사항';
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '전송 중...';
+    }
+
+    try {
+      const res = await fetch(`${apiBase}/api/inquiry`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({
+          category,
+          authorName,
+          userId,
+          anonymousId,
+          room,
+          content
+        })
+      });
+      const data = await res.json().catch(() => ({ ok: false }));
+      if (!res.ok || !data || !data.ok) {
+        if (this.sound) this.sound.playPop();
+        this.showToast('💌', (data && data.msg) || '문의 전송 중 오류가 발생했어요.', '잠시 후 다시 시도해 주세요.');
+        return;
+      }
+
+      this._lastInquirySentAt = Date.now();
+      try {
+        localStorage.setItem('mulseom_last_inquiry_at', String(this._lastInquirySentAt));
+      } catch (e) {}
+
+      if (modal) modal.classList.add('hidden');
+      inputEl.value = '';
+      if (this.sound) {
+        this.sound.ensureReady();
+        this.sound.playTreasureChime();
+      }
+      this.showToast('💌', '💌 소중한 건의·문의가 전달되었어요! 감사합니다.', '');
+    } catch (e) {
+      if (this.sound) this.sound.playPop();
+      this.showToast('💌', '네트워크 연결을 확인해 주세요', '잠시 후 다시 보내주세요.');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '보내기';
+      }
     }
   }
 
@@ -17027,6 +17231,7 @@ class OceanMetaverseApp {
         'sanctuary-modal',
         'admin-shell-modal',
         'shell-write-modal',
+        'inquiry-write-modal',
         'shell-read-modal',
         'shell-pickup-confirm-modal',
         'my-fish-release-confirm-modal',
@@ -26073,7 +26278,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });

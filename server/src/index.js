@@ -20,7 +20,10 @@ import {
   banUserInDb,
   unbanUserInDb,
   isUserBannedInDb,
-  listUserReportsAndBansInDb
+  listUserReportsAndBansInDb,
+  listUserInquiriesInDb,
+  updateUserInquiryStatusInDb,
+  deleteUserInquiryInDb
 } from './auth.js';
 import {
   handleAdminAnalyticsRequest,
@@ -2741,6 +2744,12 @@ export default {
         await deleteUserReportInDb(env, '', true);
       } else if (action === 'kick' && body.reportId) {
         await updateUserReportStatusInDb(env, body.reportId, 'kicked');
+      } else if (action === 'resolve_inquiry') {
+        await updateUserInquiryStatusInDb(env, body.inquiryId || body.id || '', body.status || 'resolved');
+      } else if (action === 'delete_inquiry') {
+        await deleteUserInquiryInDb(env, body.inquiryId || body.id || '', '');
+      } else if (action === 'clear_inquiries') {
+        await deleteUserInquiryInDb(env, '', body.scope || 'resolved');
       }
 
       if (action === 'reset_visitors' || action === 'kick' || action === 'ban_user') {
@@ -2782,7 +2791,10 @@ export default {
         action === 'ban_user' ||
         action === 'unban_user' ||
         action === 'delete_report' ||
-        action === 'clear_reports';
+        action === 'clear_reports' ||
+        action === 'resolve_inquiry' ||
+        action === 'delete_inquiry' ||
+        action === 'clear_inquiries';
       const doRes = await stub.fetch('https://internal/internal/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2823,9 +2835,10 @@ export default {
       data.onlinePeers = allOnlinePeers;
       data.onlineCount = Math.max(Number(data.onlineCount) || 0, allOnlinePeers.length);
 
-      const [dbStats, repAndBan] = await Promise.all([
+      const [dbStats, repAndBan, userInquiries] = await Promise.all([
         getAdminDbStats(env, 30, data.onlineTokens),
-        listUserReportsAndBansInDb(env)
+        listUserReportsAndBansInDb(env),
+        listUserInquiriesInDb(env, 200)
       ]);
       if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
         dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
@@ -2833,6 +2846,7 @@ export default {
       data.stats = dbStats;
       data.userReports = (repAndBan && repAndBan.userReports) || [];
       data.bannedUsers = (repAndBan && repAndBan.bannedUsers) || [];
+      data.userInquiries = Array.isArray(userInquiries) ? userInquiries : [];
       return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
     }
 

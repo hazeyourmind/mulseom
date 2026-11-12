@@ -278,6 +278,20 @@ export async function ensureSchema(env) {
         reason TEXT NOT NULL DEFAULT '',
         created_at INTEGER NOT NULL
       )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS user_inquiries (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL DEFAULT '건의사항',
+        author_name TEXT NOT NULL DEFAULT '',
+        user_id TEXT NOT NULL DEFAULT '',
+        anonymous_id TEXT NOT NULL DEFAULT '',
+        room TEXT NOT NULL DEFAULT 'island-1',
+        ip_key TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at INTEGER NOT NULL
+      )`
     )
   ]).catch(() => {});
 }
@@ -876,7 +890,7 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
     const visitRows = await env.DB.prepare(
       `SELECT date_key,
               COUNT(*) AS cnt,
-              SUM(MAX(COALESCE(stay_sec, 0), MIN(7200, MAX(0, CAST((last_seen_at - first_seen_at) / 1000 AS INTEGER))))) AS total_stay_sec
+              SUM(MAX(COALESCE(active_stay_sec, 0), COALESCE(stay_sec, 0))) AS total_stay_sec
        FROM daily_visitors
        WHERE date_key >= ?1
        GROUP BY date_key`
@@ -894,7 +908,7 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
       `SELECT substr(date_key, 1, 7) AS month_key,
               COUNT(*) AS total_visits,
               COUNT(DISTINCT visit_token) AS unique_visitors,
-              SUM(MAX(COALESCE(stay_sec, 0), MIN(7200, MAX(0, CAST((last_seen_at - first_seen_at) / 1000 AS INTEGER))))) AS total_stay_sec
+              SUM(MAX(COALESCE(active_stay_sec, 0), COALESCE(stay_sec, 0))) AS total_stay_sec
        FROM daily_visitors
        WHERE date_key >= ?1
        GROUP BY month_key`
@@ -994,24 +1008,26 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
       };
     });
 
-    // 4. 최근 방문자 및 머문 시간 목록 (최대 50건)
+    // 4. 최근 방문자 및 머문 시간 목록 (최대 50건 — 실제 전면 체류시간 기준)
     const recentVisitorRows = await env.DB.prepare(
       `SELECT date_key, visit_token, first_seen_at, last_seen_at, room,
               COALESCE(stay_sec, 0) AS stay_sec,
               COALESCE(active_stay_sec, 0) AS active_stay_sec,
+              COALESCE(session_count, 1) AS session_count,
               COALESCE(nickname, '') AS nickname,
               COALESCE(is_member, 0) AS is_member,
               COALESCE(user_id, '') AS user_id,
               COALESCE(anonymous_id, '') AS anonymous_id
        FROM daily_visitors
+       WHERE COALESCE(is_admin, 0) = 0
        ORDER BY date_key DESC, last_seen_at DESC
        LIMIT 50`
     ).all();
     const recentVisitors = ((recentVisitorRows && recentVisitorRows.results) || []).map(v => {
       const firstAt = Number(v.first_seen_at) || 0;
       const lastAt = Number(v.last_seen_at) || firstAt;
-      const spanSec = Math.min(7200, Math.max(0, Math.round((lastAt - firstAt) / 1000)));
-      const staySec = Math.max(Number(v.active_stay_sec) || 0, Number(v.stay_sec) || 0, spanSec);
+      const staySec = Math.max(Number(v.active_stay_sec) || 0, Number(v.stay_sec) || 0);
+      const sessionCount = Math.max(1, Number(v.session_count) || 1);
       const tokenStr = String(v.visit_token || '');
       const isOnline = v.date_key === todayKey && onlineTokenSet.has(tokenStr);
       return {
@@ -1022,6 +1038,7 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
         anonymousId: String(v.anonymous_id || ''),
         nickname: String(v.nickname || '').trim() || '바다 여행자',
         isMember: Boolean(Number(v.is_member)),
+        sessionCount,
         room: String(v.room || 'island-1'),
         firstSeenAt: firstAt,
         lastSeenAt: lastAt,
@@ -1399,6 +1416,126 @@ export async function listUserReportsAndBansInDb(env) {
     };
   } catch (e) {
     return { userReports: [], bannedUsers: [] };
+  }
+}
+
+export async function saveUserInquiryToDb(env, payload = {}) {
+  if (!hasDb(env)) return null;
+  try {
+    await ensureSchema(env);
+    const now = Date.now();
+    const id = 'inq_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    const rawCat = String(payload.category || '건의사항').trim();
+    const allowedCats = ['건의사항', '버그·오류 제보', '기타 문의'];
+    const category = allowedCats.includes(rawCat) ? rawCat : '건의사항';
+    const authorName = String(payload.authorName || '윤슬다이버').trim().slice(0, 24) || '윤슬다이버';
+    const userId = String(payload.userId || '').trim().slice(0, 80);
+    const anonymousId = normalizeAnonymousId(payload.anonymousId || '');
+    const room = String(payload.room || 'island-1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'island-1';
+    const ipKey = String(payload.ipKey || '').trim().slice(0, 64);
+    const content = String(payload.content || '').replace(/\r\n/g, '\n').trim().slice(0, 500);
+    if (!content) return null;
+
+    await env.DB.prepare(
+      `INSERT INTO user_inquiries (id, category, author_name, user_id, anonymous_id, room, ip_key, content, status, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', ?9)`
+    )
+      .bind(id, category, authorName, userId, anonymousId, room, ipKey, content, now)
+      .run();
+
+    // 최대 500건까지만 유지 (오래된 확인완료 건 자동 정리)
+    await env.DB.prepare(
+      `DELETE FROM user_inquiries
+       WHERE id NOT IN (
+         SELECT id FROM user_inquiries ORDER BY created_at DESC LIMIT 500
+       )`
+    )
+      .run()
+      .catch(() => {});
+
+    return {
+      id,
+      category,
+      authorName,
+      userId,
+      anonymousId,
+      room,
+      ipKey,
+      content,
+      status: 'pending',
+      createdAt: now
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function listUserInquiriesInDb(env, limit = 200) {
+  if (!hasDb(env)) return [];
+  try {
+    await ensureSchema(env);
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200));
+    const res = await env.DB.prepare(
+      `SELECT id, category, author_name, user_id, anonymous_id, room, ip_key, content, status, created_at
+       FROM user_inquiries
+       ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END ASC, created_at DESC
+       LIMIT ?1`
+    )
+      .bind(safeLimit)
+      .all()
+      .catch(() => ({ results: [] }));
+
+    return ((res && res.results) || []).map(row => ({
+      id: String(row.id || ''),
+      category: String(row.category || '건의사항'),
+      authorName: String(row.author_name || '윤슬다이버'),
+      userId: String(row.user_id || ''),
+      anonymousId: String(row.anonymous_id || ''),
+      room: String(row.room || 'island-1'),
+      ipKey: String(row.ip_key || ''),
+      content: String(row.content || ''),
+      status: String(row.status || 'pending'),
+      createdAt: Number(row.created_at) || 0
+    }));
+  } catch (e) {
+    return [];
+  }
+}
+
+export async function updateUserInquiryStatusInDb(env, inquiryId = '', status = 'resolved') {
+  if (!hasDb(env)) return false;
+  try {
+    await ensureSchema(env);
+    const cleanId = String(inquiryId || '').trim().slice(0, 64);
+    if (!cleanId) return false;
+    const nextStatus = status === 'pending' ? 'pending' : 'resolved';
+    await env.DB.prepare(`UPDATE user_inquiries SET status = ?1 WHERE id = ?2`)
+      .bind(nextStatus, cleanId)
+      .run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function deleteUserInquiryInDb(env, inquiryId = '', clearScope = '') {
+  if (!hasDb(env)) return false;
+  try {
+    await ensureSchema(env);
+    if (clearScope === 'all') {
+      await env.DB.prepare(`DELETE FROM user_inquiries`).run();
+      return true;
+    }
+    if (clearScope === 'resolved') {
+      await env.DB.prepare(`DELETE FROM user_inquiries WHERE status = 'resolved'`).run();
+      return true;
+    }
+    const cleanId = String(inquiryId || '').trim().slice(0, 64);
+    if (!cleanId) return false;
+    await env.DB.prepare(`DELETE FROM user_inquiries WHERE id = ?1`).bind(cleanId).run();
+    return true;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -2534,6 +2671,73 @@ async function handlePostMainBeachLayout(request, env, cors, helpers) {
   );
 }
 
+const _inquiryRateMap = new Map();
+
+async function handlePostInquiry(request, env, cors) {
+  if (!hasDb(env)) {
+    return Response.json(
+      { ok: false, error: 'db_not_configured', msg: '데이터베이스 연결을 확인할 수 없어요.' },
+      { status: 503, headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json(
+      { ok: false, error: 'bad_json', msg: '잘못된 요청 형식이에요.' },
+      { status: 400, headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+  const content = String((body && body.content) || '').replace(/\r\n/g, '\n').trim().slice(0, 500);
+  if (!content) {
+    return Response.json(
+      { ok: false, error: 'empty_content', msg: '내용을 입력해 주세요.' },
+      { status: 400, headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  const sess = await readSession(request, env).catch(() => null);
+  const sessUid = sess && sess.uid && !sess.expiredByNewLogin ? String(sess.uid) : '';
+  const userId = sessUid || String((body && body.userId) || '').trim().slice(0, 80);
+  const anonymousId = normalizeAnonymousId((body && body.anonymousId) || '');
+  const ipKey = String(request.headers.get('CF-Connecting-IP') || 'unknown').trim().slice(0, 45);
+
+  const rateKey = userId || anonymousId || ipKey || 'anon';
+  const now = Date.now();
+  const lastAt = _inquiryRateMap.get(rateKey) || 0;
+  if (now - lastAt < 50000) {
+    const waitSec = Math.max(1, Math.ceil((50000 - (now - lastAt)) / 1000));
+    return Response.json(
+      { ok: false, error: 'rate_limit', msg: `잠시 후 다시 보내주세요 (${waitSec}초 뒤 가능)` },
+      { status: 429, headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+  _inquiryRateMap.set(rateKey, now);
+
+  const saved = await saveUserInquiryToDb(env, {
+    category: body.category || '건의사항',
+    authorName: body.authorName || '윤슬다이버',
+    userId,
+    anonymousId,
+    room: body.room || 'island-1',
+    ipKey,
+    content
+  });
+
+  if (!saved) {
+    return Response.json(
+      { ok: false, error: 'save_failed', msg: '문의 접수 중 오류가 발생했어요.' },
+      { status: 500, headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  return Response.json(
+    { ok: true, inquiry: saved },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
 // ---------------------------------------------------------------------------
 // 라우터 (index.js 에서 호출) — 처리하지 않는 경로면 null 반환
 // ---------------------------------------------------------------------------
@@ -2604,10 +2808,14 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/sanctuaries' ||
     path === '/api/sanctuaries/cheer' ||
     path === '/api/public-fishes' ||
-    path === '/api/main-beach-layout'
+    path === '/api/main-beach-layout' ||
+    path === '/api/inquiry'
   ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
+    }
+    if (path === '/api/inquiry' && request.method === 'POST') {
+      return handlePostInquiry(request, env, cors);
     }
     if (path === '/api/main-beach-layout' && request.method === 'GET') {
       return handleGetMainBeachLayout(request, env, cors);

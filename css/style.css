@@ -2858,6 +2858,7 @@ body.chill-mode .creature-observe-panel {
 #timer-modal,
 #spots-modal,
 #shell-write-modal,
+#inquiry-write-modal,
 #shell-read-modal,
 #shell-pickup-confirm-modal,
 #my-fish-modal {
@@ -6416,6 +6417,7 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   #timer-modal,
   #spots-modal,
   #shell-write-modal,
+  #inquiry-write-modal,
   #shell-read-modal,
   #shell-pickup-confirm-modal {
     padding:
@@ -10265,6 +10267,75 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   프로필 [문의하기 · 건의사항] 버튼 및 작성 모달 (#inquiry-write-modal)
+   ========================================================================== */
+#inquiry-write-modal {
+  z-index: 56;
+}
+
+.account-inquiry-shortcut {
+  margin-top: 0;
+  align-self: center;
+  background: rgba(244, 114, 182, 0.22);
+  border: 1px solid rgba(251, 207, 232, 0.50);
+  color: #fff1f2;
+}
+
+.account-inquiry-shortcut:hover {
+  background: rgba(244, 114, 182, 0.34);
+}
+
+.inquiry-modal-card {
+  width: min(92vw, 430px);
+}
+
+.inquiry-write-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.inquiry-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.inquiry-cat-chip {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12.2px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.inquiry-cat-chip.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.38), rgba(45, 212, 191, 0.36));
+  border-color: rgba(165, 243, 252, 0.85);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.24);
+}
+
+.inquiry-cat-chip:active {
+  transform: scale(0.97);
+}
+
+.inquiry-textarea {
+  min-height: 110px;
+  max-height: 180px;
+  resize: vertical;
+}
+
 
 
 
