@@ -6798,6 +6798,11 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
   gap: 10px;
   padding: 13px 15px;
   border-radius: 14px;
@@ -6807,6 +6812,21 @@ body.idle-breath-fade:not(.chill-mode):not(.wardrobe-open) .char-name-tag {
   color: #ffffff;
   box-shadow: 0 4px 14px rgba(13, 148, 136, 0.18);
   transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.info-inquiry-btn.info-insta-btn {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.22), rgba(168, 85, 247, 0.20));
+  border-color: rgba(251, 207, 232, 0.52);
+  box-shadow: 0 4px 14px rgba(219, 39, 119, 0.16);
+}
+
+.info-inquiry-btn.info-insta-btn:hover {
+  border-color: rgba(251, 207, 232, 0.84);
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.30), rgba(168, 85, 247, 0.28));
+}
+
+.info-inquiry-btn.info-insta-btn .info-inquiry-right {
+  color: #fce7f3;
 }
 
 .info-inquiry-btn:hover {

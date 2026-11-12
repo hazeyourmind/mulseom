@@ -154,98 +154,98 @@ const TREASURE_CRAFT_ITEMS = [
     slot: 'outfit',
     label: '🐸 청개구리 우비복',
     desc: '크림빛 동그란 배와 연잎 케이프 카라, 발바닥 무늬가 사랑스러운 청개구리 우비 수영복',
-    cost: { seaglass: 0, pearl: 0, starsand: 4 }
+    cost: { seaglass: 0, pearl: 0, starsand: 15 }
   },
   {
     id: 'bunny',
     slot: 'outfit',
     label: '🐰 토끼 딸기우유복',
     desc: '상큼한 당근 자수와 복슬복슬 하얀 토끼 꼬리 방울이 달린 딸기우유 프릴 수영복',
-    cost: { seaglass: 0, pearl: 0, starsand: 5 }
+    cost: { seaglass: 0, pearl: 0, starsand: 17 }
   },
   {
     id: 'sealsuit',
     slot: 'outfit',
     label: '🦭 하프물범 잠수복',
     desc: '보송보송 하얀 아기물범 슈트에 하늘색 물방울 스카프와 물범 꼬리가 달린 잠수복',
-    cost: { seaglass: 0, pearl: 0, starsand: 6 }
-  },
-  {
-    id: 'starmermaid',
-    slot: 'outfit',
-    label: '🧜‍♀️ 별빛 인어공주복',
-    desc: '에메랄드·코랄 인어 비늘과 진주 조개 장식, 반투명 지느러미 스커트가 빛나는 인어 옷',
-    cost: { seaglass: 0, pearl: 0, starsand: 10 }
+    cost: { seaglass: 0, pearl: 0, starsand: 19 }
   },
   {
     id: 'pearlresort',
     slot: 'outfit',
     label: '🦪 자개 마린정장',
     desc: '진주 단추와 자개빛 벨트가 반짝이는 단정한 리조트 정장',
-    cost: { seaglass: 0, pearl: 0, starsand: 7 }
+    cost: { seaglass: 0, pearl: 0, starsand: 21 }
   },
   {
     id: 'auroradress',
     slot: 'outfit',
     label: '✨ 오로라 물결옷',
     desc: '바닷속에서 오로라빛 물결무늬가 영롱하게 빛나는 옷',
-    cost: { seaglass: 0, pearl: 0, starsand: 9 }
+    cost: { seaglass: 0, pearl: 0, starsand: 23 }
+  },
+  {
+    id: 'starmermaid',
+    slot: 'outfit',
+    label: '🧜‍♀️ 별빛 인어공주복',
+    desc: '에메랄드·코랄 인어 비늘과 진주 조개 장식, 반투명 지느러미 스커트가 빛나는 인어 옷',
+    cost: { seaglass: 0, pearl: 0, starsand: 25 }
   },
   {
     id: 'froghat',
     slot: 'headgear',
     label: '🐸 왕눈이 개구리모자',
     desc: '머리 위에 초롱초롱 큰 개구리 두 눈과 발그레한 볼터치가 달린 귀여운 청개구리 모자',
-    cost: { seaglass: 0, pearl: 0, starsand: 3 }
+    cost: { seaglass: 0, pearl: 0, starsand: 15 }
   },
   {
     id: 'bunnyears',
     slot: 'headgear',
     label: '🐰 쫑긋 토끼귀 밴드',
     desc: '머리 위에서 귀엽게 쫑긋 솟은 하얀·핑크 토끼 귀 헤어밴드',
-    cost: { seaglass: 0, pearl: 0, starsand: 5 }
+    cost: { seaglass: 0, pearl: 0, starsand: 18 }
   },
   {
     id: 'halo',
     slot: 'headgear',
     label: '💫 바다천사 별빛링',
     desc: '머리 위에서 황금빛과 별모래 보석이 은은하게 빛나는 천사 고리',
-    cost: { seaglass: 0, pearl: 0, starsand: 8 }
+    cost: { seaglass: 0, pearl: 0, starsand: 22 }
   },
   {
     id: 'frogfins',
     slot: 'floatie',
     label: '🐾 개구리 물갈퀴팩',
     desc: '등에 메는 왕눈이 개구리 미니 배낭과 양발 초록 물갈퀴 오리발 세트',
-    cost: { seaglass: 0, pearl: 0, starsand: 5 }
+    cost: { seaglass: 0, pearl: 0, starsand: 15 }
   },
   {
     id: 'axolotl',
     slot: 'floatie',
     label: '🦎 우파루파 튜브',
     desc: '양옆에 분홍 아가미 뿔 3쌍이 달리고 해맑게 웃는 파스텔 우파루파 튜브',
-    cost: { seaglass: 0, pearl: 0, starsand: 6 }
+    cost: { seaglass: 0, pearl: 0, starsand: 18 }
   },
   {
     id: 'clamfloat',
     slot: 'floatie',
     label: '🐚 진주조개 플로트',
     desc: '등 뒤에서 영롱한 진주 구슬과 분홍 조개껍데기가 반짝이는 바다 요정 장비',
-    cost: { seaglass: 0, pearl: 0, starsand: 7 }
-  },
-  {
-    id: 'angelwings',
-    slot: 'floatie',
-    label: '🪽 아기천사 날개',
-    desc: '등 뒤에서 포근하게 퍼지는 순백색 3단 날개와 황금 별장식',
-    cost: { seaglass: 0, pearl: 0, starsand: 10 }
+    cost: { seaglass: 0, pearl: 0, starsand: 20 }
   },
   {
     id: 'aurorawings',
     slot: 'floatie',
     label: '🦋 바다유리 망토',
     desc: '헤엄칠 때마다 물결처럼 하늘거리는 반투명 날개 망토',
-    cost: { seaglass: 0, pearl: 0, starsand: 8 }
+    cost: { seaglass: 0, pearl: 0, starsand: 22 }
+  },
+  {
+    id: 'angelwings',
+    slot: 'floatie',
+    label: '🪽 아기천사 날개',
+    desc: '등 뒤에서 포근하게 퍼지는 순백색 3단 날개와 황금 별장식',
+    cost: { seaglass: 0, pearl: 0, starsand: 25 }
   }
 ];
 
@@ -2497,7 +2497,21 @@ class OceanMetaverseApp {
     }
     if (this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
       this._publicOutingFishInstance.root.visible = (next === 'public');
-      if (this._publicOutingFishInstance.domPill && next !== 'public') {
+      if (next === 'public') {
+        const pInst = this._publicOutingFishInstance;
+        const safeFront = this._ensurePublicFishDeepWaterPos(2.6, 27.6, 26.8);
+        pInst.root.position.set(
+          safeFront.x,
+          this._clampFishSafeWaterY(-1.35, safeFront.gY, 0.90, -0.65),
+          safeFront.z
+        );
+        const initWp = this._ensurePublicFishDeepWaterPos(safeFront.x + 2.8, safeFront.z + 1.4, 26.8);
+        pInst.wpX = initWp.x;
+        pInst.wpZ = initWp.z;
+        pInst.aiState = 'glide';
+        pInst.aiTimer = 5.5;
+        pInst.affectionLoopPhase = 0;
+      } else if (this._publicOutingFishInstance.domPill) {
         this._publicOutingFishInstance.domPill.classList.add('hidden');
       }
     }
@@ -5659,6 +5673,43 @@ class OceanMetaverseApp {
         this.openInquiryWriteModal();
       });
     }
+    const accountShareLinkBtn = document.getElementById('account-share-link-btn');
+    if (accountShareLinkBtn) {
+      accountShareLinkBtn.addEventListener('click', e => {
+        e.preventDefault();
+        const shareUrl = (window.location && window.location.origin && window.location.origin !== 'null')
+          ? window.location.origin
+          : 'https://mulseom.pages.dev';
+        const onCopied = () => {
+          if (this.sound) {
+            this.sound.ensureReady();
+            this.sound.playTreasureChime();
+          }
+          this.showToast('🔗', '링크복사가 되었어요', '친구에게 물섬 주소를 붙여넣어 공유해 보세요!');
+        };
+        const fallbackCopy = () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            onCopied();
+          } catch (err) {
+            onCopied();
+          }
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(shareUrl).then(onCopied, fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      });
+    }
 
     const friendAlertAcceptBtn = document.getElementById('friend-req-alert-accept-btn');
     const friendAlertRejectBtn = document.getElementById('friend-req-alert-reject-btn');
@@ -8073,12 +8124,6 @@ class OceanMetaverseApp {
       prop.openTimer = 0.85;
       prop.rewardCooldown = 60.0;
       if (this.player) this.player.triggerHappy(2.2);
-
-      const lockedItem = TREASURE_CRAFT_ITEMS.find(it => !this.unlockedCraftIds.includes(it.id));
-      if (lockedItem) {
-        this.unlockedCraftIds.push(lockedItem.id);
-        this._refreshWardrobeLocks();
-      }
       this.addTreasure('starsand', 5, false);
 
       this.sound.playBubbleRing(prop.group.position);
@@ -20318,32 +20363,42 @@ class OceanMetaverseApp {
     this._syncMyCustomFish3DEntities(false);
     if (
       targetHabitat === 'public' &&
-      this.activeSpace === 'public' &&
       this._publicOutingFishInstance &&
-      this._publicOutingFishInstance.root &&
-      this.playerPos
+      this._publicOutingFishInstance.root
     ) {
       const pInst = this._publicOutingFishInstance;
-      if (this.waterState !== 'land') {
+      if (
+        this.activeSpace === 'public' &&
+        this.waterState !== 'land' &&
+        this.playerPos &&
+        Math.hypot(this.playerPos.x, this.playerPos.z) >= 25.5 &&
+        fish.publicMode !== 'free'
+      ) {
         const pYaw = this.playerRotY || 0;
-        const tx = this.playerPos.x + Math.cos(pYaw) * 1.8 - Math.sin(pYaw) * 0.35;
-        const tz = this.playerPos.z - Math.sin(pYaw) * 1.8 - Math.cos(pYaw) * 0.35;
-        const gY = this.world ? this.world.getGroundHeight(tx, tz) : -4.0;
-        const ty = this._clampFishSafeWaterY(this.playerPos.y + 0.12, gY, 0.85, -0.58);
-        pInst.root.position.set(tx, ty, tz);
+        const rawTx = this.playerPos.x + Math.cos(pYaw) * 1.8 - Math.sin(pYaw) * 0.35;
+        const rawTz = this.playerPos.z - Math.sin(pYaw) * 1.8 - Math.cos(pYaw) * 0.35;
+        const safePos = this._ensurePublicFishDeepWaterPos(rawTx, rawTz, 26.2);
+        const ty = this._clampFishSafeWaterY(this.playerPos.y + 0.12, safePos.gY, 0.85, -0.58);
+        pInst.root.position.set(safePos.x, ty, safePos.z);
         pInst.root.rotation.y = pYaw;
+        pInst.wpX = safePos.x;
+        pInst.wpZ = safePos.z;
       } else {
-        const ang = Math.hypot(this.playerPos.x, this.playerPos.z) > 0.5
-          ? Math.atan2(this.playerPos.z, this.playerPos.x)
-          : Math.PI * 0.5;
-        const shoreR = 25.6;
-        const safeShore = this._ensurePublicFishDeepWaterPos(Math.cos(ang) * shoreR, Math.sin(ang) * shoreR, 25.5);
-        pInst.root.position.set(safeShore.x, -1.18, safeShore.z);
-        pInst.root.rotation.y = Math.atan2(this.playerPos.x - safeShore.x, this.playerPos.z - safeShore.z);
-        pInst.wpX = safeShore.x + Math.cos(ang + 0.35) * 2.4;
-        pInst.wpZ = safeShore.z + Math.sin(ang + 0.35) * 2.4;
+        const safeFront = this._ensurePublicFishDeepWaterPos(2.6, 27.6, 26.8);
+        pInst.root.position.set(
+          safeFront.x,
+          this._clampFishSafeWaterY(-1.35, safeFront.gY, 0.90, -0.65),
+          safeFront.z
+        );
+        const initWp = this._ensurePublicFishDeepWaterPos(safeFront.x + 2.8, safeFront.z + 1.4, 26.8);
+        pInst.wpX = initWp.x;
+        pInst.wpZ = initWp.z;
+        pInst.aiState = 'glide';
+        pInst.aiTimer = 5.5;
+        pInst.affectionLoopPhase = 0;
+        pInst.root.rotation.y = Math.atan2(initWp.x - safeFront.x, initWp.z - safeFront.z);
       }
-      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+      if (this.activeSpace === 'public' && this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
         this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 10, true);
       }
     }
@@ -23731,29 +23786,25 @@ class OceanMetaverseApp {
             }
           }
           const mesh = this.world.buildCustomFishMesh(outingFish);
-          if (prevPos) {
-            const safePrev = this._ensurePublicFishDeepWaterPos(prevPos.x, prevPos.z, 25.8);
+          if (prevPos && this.activeSpace === 'public') {
+            const safePrev = this._ensurePublicFishDeepWaterPos(prevPos.x, prevPos.z, 26.2);
             mesh.position.set(
               safePrev.x,
               this._clampFishSafeWaterY(prevPos.y, safePrev.gY, 0.88, -0.58),
               safePrev.z
             );
-          } else if (this.playerPos) {
-            const pAng = Math.hypot(this.playerPos.x, this.playerPos.z) > 0.5
-              ? Math.atan2(this.playerPos.z, this.playerPos.x)
-              : Math.PI * 0.5;
-            const spawnR = Math.max(26.5, Math.hypot(this.playerPos.x, this.playerPos.z) + 1.5);
-            const safeSpawn = this._ensurePublicFishDeepWaterPos(Math.cos(pAng) * spawnR, Math.sin(pAng) * spawnR, 26.5);
-            const spawnY = this._clampFishSafeWaterY(Math.min(-1.15, this.playerPos.y), safeSpawn.gY, 0.90, -0.65);
-            mesh.position.set(safeSpawn.x, spawnY, safeSpawn.z);
           } else {
-            const safeSpawn = this._ensurePublicFishDeepWaterPos(2.0, 27.0, 26.5);
-            mesh.position.set(safeSpawn.x, Math.max(safeSpawn.gY + 0.90, -1.35), safeSpawn.z);
+            const safeSpawn = this._ensurePublicFishDeepWaterPos(2.6, 27.6, 26.8);
+            mesh.position.set(
+              safeSpawn.x,
+              this._clampFishSafeWaterY(-1.35, safeSpawn.gY, 0.90, -0.65),
+              safeSpawn.z
+            );
           }
           mesh.visible = (this.activeSpace === 'public');
           pubGroup.add(mesh);
 
-          const initWp = this._ensurePublicFishDeepWaterPos(mesh.position.x + 3.5, Math.max(26.5, mesh.position.z + 2.5), 26.5);
+          const initWp = this._ensurePublicFishDeepWaterPos(mesh.position.x + 2.8, Math.max(26.8, mesh.position.z + 1.4), 26.8);
           const pInst = {
             fishRef: outingFish,
             signature: sig,
@@ -25160,22 +25211,24 @@ class OceanMetaverseApp {
         while (diff < -Math.PI) diff += Math.PI * 2;
         pInst.root.rotation.y += diff * Math.min(1, dt * 5.2);
         this.world.animateCustomFishMesh(pInst.root, elapsed, 0.78, pInst);
-      } else if (pInst.fishRef && pInst.fishRef.publicMode === 'free') {
-        // [자유 유영 모드 ('free')]: 메인 해변 앞바다 깊은 물(반경 26~38m, 수심 -1.2~-2.5m)을 경쾌하게 스스로 헤엄침
-        pInst.aiTimer = (typeof pInst.aiTimer === 'number' ? pInst.aiTimer : 4.5) - dt;
+      } else if ((pInst.fishRef && pInst.fishRef.publicMode === 'free') || this.waterState === 'land') {
+        // [자유 유영 모드 ('free') 또는 플레이어가 해변 육지에 있을 때]:
+        // 플레이어 각도를 따라 섬 둘레를 빙빙 돌지 않고, 메인 해변 정면 앞바다 구역에서 차분하고 평화롭게 웨이포인트 유영!
+        pInst.affectionLoopPhase = 0;
+        pInst.aiTimer = (typeof pInst.aiTimer === 'number' ? pInst.aiTimer : 5.5) - dt;
         if (pInst.aiTimer <= 0 || typeof pInst.wpX !== 'number' || typeof pInst.wpZ !== 'number') {
           if (pInst.aiState === 'glide') {
             pInst.aiState = 'hover';
-            pInst.aiTimer = 0.8 + Math.random() * 0.7;
+            pInst.aiTimer = 1.0 + Math.random() * 0.5;
           } else {
             pInst.aiState = 'glide';
-            pInst.aiTimer = 4.5 + Math.random() * 2.5;
-            const ang = (Math.PI * 0.16) + Math.random() * (Math.PI * 0.68);
-            const rad = 26.2 + Math.random() * 11.5;
+            pInst.aiTimer = 5.0 + Math.random() * 2.0;
+            const ang = (Math.PI * 0.22) + Math.random() * (Math.PI * 0.56);
+            const rad = 26.5 + Math.random() * 7.0;
             const safeWp = this._ensurePublicFishDeepWaterPos(
               Math.cos(ang) * rad,
-              Math.max(16.5, Math.sin(ang) * rad),
-              26.0
+              Math.max(22.0, Math.sin(ang) * rad),
+              26.5
             );
             pInst.wpX = safeWp.x;
             pInst.wpZ = safeWp.z;
@@ -25186,13 +25239,14 @@ class OceanMetaverseApp {
           let vx = pInst.wpX - pInst.root.position.x;
           let vz = pInst.wpZ - pInst.root.position.z;
           const dist = Math.hypot(vx, vz);
-          if (dist <= 0.48) {
+          if (dist <= 0.55) {
             pInst.aiState = 'hover';
-            pInst.aiTimer = 0.8 + Math.random() * 0.7;
-            this.world.animateCustomFishMesh(pInst.root, elapsed, 0.75, pInst);
+            pInst.aiTimer = 1.0 + Math.random() * 0.5;
+            this.world.animateCustomFishMesh(pInst.root, elapsed, 0.72, pInst);
           } else {
-            vx = (vx / dist) * 1.65;
-            vz = (vz / dist) * 1.65;
+            const swimSpeed = 1.35;
+            vx = (vx / dist) * swimSpeed;
+            vz = (vz / dist) * swimSpeed;
             // 주변 야생 바다 생물 교감/반발 체크 (0.25초 주기 경량화 & AABB 사전 필터)
             pInst._creatureGreetCheckAcc = (pInst._creatureGreetCheckAcc || 0) + dt;
             if (pInst._creatureGreetCheckAcc >= 0.25) {
@@ -25209,7 +25263,7 @@ class OceanMetaverseApp {
                     const distSq = cdx * cdx + cdz * cdz;
                     if (distSq > 0.0001 && distSq < 4.84) {
                       const cDist = Math.sqrt(distSq);
-                      const push = (2.2 - cDist) * 1.15;
+                      const push = (2.2 - cDist) * 0.85;
                       pushX += (cdx / cDist) * push;
                       pushZ += (cdz / cDist) * push;
                     }
@@ -25221,79 +25275,54 @@ class OceanMetaverseApp {
             }
             vx += (pInst._cachedSepVx || 0);
             vz += (pInst._cachedSepVz || 0);
+            const vMag = Math.hypot(vx, vz);
+            if (vMag > 1.45) {
+              vx = (vx / vMag) * 1.45;
+              vz = (vz / vMag) * 1.45;
+            }
             pInst.root.position.x += vx * dt;
             pInst.root.position.z += vz * dt;
             const desiredYaw = Math.atan2(vx, vz);
             let diff = desiredYaw - pInst.root.rotation.y;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
-            pInst.root.rotation.y += diff * Math.min(1, dt * 5.2);
-            this.world.animateCustomFishMesh(pInst.root, elapsed, 1.35, pInst);
+            pInst.root.rotation.y += diff * Math.min(1, dt * 3.8);
+            this.world.animateCustomFishMesh(pInst.root, elapsed, 1.15, pInst);
           }
         } else {
-          this.world.animateCustomFishMesh(pInst.root, elapsed, 0.75, pInst);
+          this.world.animateCustomFishMesh(pInst.root, elapsed, 0.72, pInst);
         }
 
-        const safeFreePos = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.5);
+        const safeFreePos = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 26.0);
         pInst.root.position.x = safeFreePos.x;
         pInst.root.position.z = safeFreePos.z;
         const targetY = this._clampFishSafeWaterY(
-          -1.65 + Math.sin(elapsed * 0.85) * 0.18,
+          -1.45 + Math.sin(elapsed * 0.85) * 0.14,
           safeFreePos.gY,
           0.85,
           -0.58
         );
-        pInst.root.position.y += (targetY - pInst.root.position.y) * Math.min(1, dt * 3.5);
+        pInst.root.position.y += (targetY - pInst.root.position.y) * Math.min(1, dt * 3.2);
         pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeFreePos.gY, 0.85, -0.58);
       } else {
-        // [내 옆 단짝 모드 ('buddy')]: 내 캐릭터 곁을 기민하게 따라다니며 18~20초마다 주인 주변을 빙그르르 도는 애교 유영 연출!
-        const inWater = this.waterState !== 'land';
+        // [내 옆 단짝 모드 ('buddy') & 플레이어가 물속에 있을 때]:
+        // 강제 360도 공전(affectionLoopPhase) 없이 최대 속도를 제한하여 내 캐릭터 곁으로 부드럽게 헤엄쳐 동행!
+        pInst.affectionLoopPhase = 0;
         const isInteractingOtherCreature = Boolean(
           (this.observingCreature && this.observingCreature !== pInst.creatureAdapter) ||
           (this.swimTogetherSession && this.swimTogetherSession.creature !== pInst.creatureAdapter)
         );
-        pInst.affectionLoopTimer = (typeof pInst.affectionLoopTimer === 'number' ? pInst.affectionLoopTimer : 18.0) - dt;
-        if (pInst.affectionLoopTimer <= 0) {
-          pInst.affectionLoopTimer = 18.0 + Math.random() * 4.0;
-          if (inWater && !isInteractingOtherCreature) {
-            pInst.affectionLoopPhase = 2.0;
-            pInst.excitedTimer = 2.0;
-            if (this.creaturesMgr) {
-              this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 6, false);
-            }
-          }
-        }
         let tx;
         let tz;
-        let desiredY;
-        if (inWater) {
-          if (isInteractingOtherCreature) {
-            pInst.affectionLoopPhase = 0;
-            // 다른 바다 생물과 교감/같이 수영 중일 때는 우측 충돌을 피해 좌측 후방(side -2.0m, back -1.4m) 호위 위치로 이동!
-            tx = this.playerPos.x - Math.cos(this.playerRotY) * 2.0 - Math.sin(this.playerRotY) * 1.4;
-            tz = this.playerPos.z + Math.sin(this.playerRotY) * 2.0 - Math.cos(this.playerRotY) * 1.4;
-          } else if (pInst.affectionLoopPhase > 0) {
-            pInst.affectionLoopPhase = Math.max(0, pInst.affectionLoopPhase - dt);
-            const prog = 1.0 - (pInst.affectionLoopPhase / 2.0);
-            const orbitAng = (this.playerRotY || 0) + prog * Math.PI * 2;
-            const orbitR = 1.45;
-            tx = this.playerPos.x + Math.cos(orbitAng) * orbitR;
-            tz = this.playerPos.z - Math.sin(orbitAng) * orbitR;
-          } else {
-            tx = this.playerPos.x + Math.cos(this.playerRotY) * 1.55 - Math.sin(this.playerRotY) * 0.45;
-            tz = this.playerPos.z - Math.sin(this.playerRotY) * 1.55 - Math.cos(this.playerRotY) * 0.45;
-          }
-          desiredY = this.playerPos.y + 0.15 + (pInst.affectionLoopPhase > 0 ? Math.sin(pInst.affectionLoopPhase * Math.PI) * 0.18 : 0);
+        if (isInteractingOtherCreature) {
+          tx = this.playerPos.x - Math.cos(this.playerRotY) * 2.0 - Math.sin(this.playerRotY) * 1.4;
+          tz = this.playerPos.z + Math.sin(this.playerRotY) * 2.0 - Math.cos(this.playerRotY) * 1.4;
         } else {
-          pInst.affectionLoopPhase = 0;
-          const ang = (Math.hypot(this.playerPos.x, this.playerPos.z) > 0.5
-            ? Math.atan2(this.playerPos.z, this.playerPos.x)
-            : Math.PI * 0.5) + Math.sin(elapsed * 0.65) * 0.08;
-          const shoreR = 26.2;
-          tx = Math.cos(ang) * shoreR;
-          tz = Math.sin(ang) * shoreR;
-          desiredY = -1.15 + Math.sin(elapsed * 0.95) * 0.08;
+          tx = this.playerPos.x + Math.cos(this.playerRotY) * 1.55 - Math.sin(this.playerRotY) * 0.45;
+          tz = this.playerPos.z - Math.sin(this.playerRotY) * 1.55 - Math.cos(this.playerRotY) * 0.45;
         }
+        const desiredY = this.playerPos.y + 0.15;
+
         // 주변 야생 바다 생물과 최소 2.2m 거리 유지 (0.25초 주기 경량화 & AABB 사전 필터)
         pInst._creatureGreetCheckAcc = (pInst._creatureGreetCheckAcc || 0) + dt;
         if (pInst._creatureGreetCheckAcc >= 0.25) {
@@ -25322,8 +25351,7 @@ class OceanMetaverseApp {
         }
         tx += (pInst._cachedSepX || 0);
         tz += (pInst._cachedSepZ || 0);
-        // 모래섬 및 얕은 해변 모래톱 진입 원천 차단 (반경 >= 25.5m 및 수심 gY <= -1.25m 보장)
-        const safeTarget = this._ensurePublicFishDeepWaterPos(tx, tz, inWater ? 25.5 : 26.2);
+        const safeTarget = this._ensurePublicFishDeepWaterPos(tx, tz, 25.8);
         tx = safeTarget.x;
         tz = safeTarget.z;
         const ty = this._clampFishSafeWaterY(desiredY, safeTarget.gY, 0.85, -0.55);
@@ -25331,25 +25359,28 @@ class OceanMetaverseApp {
         const dx = tx - pInst.root.position.x;
         const dy = ty - pInst.root.position.y;
         const dz = tz - pInst.root.position.z;
-        const alpha = Math.min(1, dt * (pInst.affectionLoopPhase > 0 ? 7.5 : 6.5));
-        pInst.root.position.x += dx * alpha;
-        pInst.root.position.y += dy * alpha;
-        pInst.root.position.z += dz * alpha;
+        const distXZ = Math.hypot(dx, dz);
+        const maxStepXZ = 2.4 * dt;
+        if (distXZ > 0.001) {
+          const stepXZ = Math.min(distXZ * Math.min(1, dt * 4.2), maxStepXZ);
+          pInst.root.position.x += (dx / distXZ) * stepXZ;
+          pInst.root.position.z += (dz / distXZ) * stepXZ;
+        }
+        pInst.root.position.y += dy * Math.min(1, dt * 4.5);
 
-        // 보간 도중에도 모래섬 중심부를 가로지르거나 해저면 아래로 파고들지 않도록 현재 위치 재클램프
-        const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.5);
+        const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.8);
         pInst.root.position.x = safeNow.x;
         pInst.root.position.z = safeNow.z;
         pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeNow.gY, 0.85, -0.55);
 
-        if (dx * dx + dz * dz > 0.0004) {
+        if (distXZ > 0.08) {
           const desiredYaw = Math.atan2(dx, dz);
           let diff = desiredYaw - pInst.root.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          pInst.root.rotation.y += diff * Math.min(1, dt * (pInst.affectionLoopPhase > 0 ? 8.5 : 6.5));
+          pInst.root.rotation.y += diff * Math.min(1, dt * 4.8);
         }
-        this.world.animateCustomFishMesh(pInst.root, elapsed, pInst.affectionLoopPhase > 0 ? 1.45 : 1.25, pInst);
+        this.world.animateCustomFishMesh(pInst.root, elapsed, 1.15, pInst);
       }
     } else if (this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
       this._publicOutingFishInstance.root.visible = false;
