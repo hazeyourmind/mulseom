@@ -6588,8 +6588,17 @@ class IslandOceanWorld {
     });
 
     const chestSpots = [
-      [0.28, 27.5],
+      // 메인 해변 정면·좌우 산호초 앞바다 (잠수 즉시 발견하기 쉬운 여울·산호초 구간)
+      [0.92, 27.2],
       [1.18, 31.0],
+      [1.36, 26.8],
+      [1.48, 36.5],
+      [1.57, 29.2],
+      [1.78, 27.0],
+      [1.96, 33.0],
+      [2.22, 28.2],
+      // 섬 둘레 중수심·심해 탐험 구간
+      [0.28, 27.5],
       [2.05, 39.5],
       [2.72, 28.5],
       [3.25, 52.0],
@@ -6602,8 +6611,11 @@ class IslandOceanWorld {
     chestSpots.forEach(([ang, dist], idx) => {
       const cx = Math.cos(ang) * dist;
       const cz = Math.sin(ang) * dist;
-      if (isExcluded(cx, cz, 0.15)) return;
-      this._createTreasureChest(cx, cz, idx * 1.15);
+      const cy = this.getGroundHeight(cx, cz);
+      if (cy > -1.5) return;
+      if (this.underwaterBubbleSpring && Math.hypot(cx - this.underwaterBubbleSpring.x, cz - this.underwaterBubbleSpring.z) < 4.5) return;
+      const faceBeachYaw = Math.atan2(-cx, -cz) + ((idx % 3) - 1) * 0.25;
+      this._createTreasureChest(cx, cz, faceBeachYaw);
     });
 
     // 5. 바닷속을 은은하게 부유하는 미세 자연 해양 플랑크톤(Marine Snow & Bioluminescence) 280개
@@ -8586,8 +8598,9 @@ class IslandOceanWorld {
     const THREE = window.THREE;
     const y = this.getGroundHeight(x, z);
     const root = new THREE.Group();
-    root.position.set(x, y + 0.24, z);
+    root.position.set(x, y + 0.28, z);
     root.rotation.y = rotY;
+    root.scale.setScalar(1.22);
 
     const woodMat = this._makeSoftMat('#9c6644');
     const goldMat = new THREE.MeshPhongMaterial({
@@ -8606,6 +8619,7 @@ class IslandOceanWorld {
 
     const lidPivot = new THREE.Group();
     lidPivot.position.set(0, 0.28, -0.36);
+    lidPivot.rotation.x = -0.85;
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.05, 14, 1, false, 0, Math.PI), woodMat);
     lid.rotation.z = Math.PI / 2;
     lid.rotation.x = -Math.PI / 2;
@@ -8618,21 +8632,21 @@ class IslandOceanWorld {
     coins.position.y = 0.25;
     root.add(coins);
 
-    // 상자 속에 옹기종기 모여 반짝이는 황금 별모래 5개 (별무더기 5개 그래픽)
+    // 반쯤 열린 상자 위로 탐스럽게 솟아올라 멀리서도 황금빛으로 반짝이는 별무더기 5개
     const starGeo = this._getStarSandCrystalGeo();
     const chestStarMat = new THREE.MeshPhongMaterial({
-      color: 0xffdf59,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.52,
+      color: 0xffe46b,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.68,
       specular: 0xffffff,
-      shininess: 120
+      shininess: 130
     });
     const starClusterLayout = [
-      { pos: [-0.26, 0.36, 0.05], rot: [-0.22, 0.38, -0.18], scale: 0.52 },
-      { pos: [-0.12, 0.40, -0.06], rot: [-0.15, -0.28, 0.12], scale: 0.56 },
-      { pos: [0.0, 0.44, 0.04], rot: [-0.10, 0.0, 0.0], scale: 0.62 },
-      { pos: [0.13, 0.40, -0.05], rot: [-0.16, 0.32, -0.14], scale: 0.56 },
-      { pos: [0.26, 0.36, 0.05], rot: [-0.24, -0.36, 0.18], scale: 0.52 }
+      { pos: [-0.28, 0.44, 0.06], rot: [-0.22, 0.38, -0.18], scale: 0.68 },
+      { pos: [-0.14, 0.50, -0.05], rot: [-0.15, -0.28, 0.12], scale: 0.74 },
+      { pos: [0.0, 0.56, 0.05], rot: [-0.10, 0.0, 0.0], scale: 0.82 },
+      { pos: [0.14, 0.50, -0.05], rot: [-0.16, 0.32, -0.14], scale: 0.74 },
+      { pos: [0.28, 0.44, 0.06], rot: [-0.24, -0.36, 0.18], scale: 0.68 }
     ];
     starClusterLayout.forEach(cfg => {
       const starMesh = new THREE.Mesh(starGeo, chestStarMat);
@@ -8642,14 +8656,14 @@ class IslandOceanWorld {
       root.add(starMesh);
     });
 
-    const haloGeo = new THREE.RingGeometry(0.62, 0.92, 24);
+    const haloGeo = new THREE.RingGeometry(0.68, 1.08, 28);
     haloGeo.rotateX(-Math.PI / 2);
     const chestHalo = new THREE.Mesh(
       haloGeo,
       new THREE.MeshBasicMaterial({
         color: 0xffe169,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.58,
         side: THREE.DoubleSide,
         depthWrite: false
       })
@@ -9731,19 +9745,19 @@ class IslandOceanWorld {
           if (ready) {
             const hs = 1.0 + Math.sin(this.time * 2.5) * 0.09;
             prop.chestHalo.scale.set(hs, hs, 1);
-            prop.chestHalo.material.opacity = 0.36 + Math.sin(this.time * 2.5) * 0.12;
+            prop.chestHalo.material.opacity = 0.52 + Math.sin(this.time * 2.5) * 0.14;
           }
         }
+        const defaultClosedRot = prop.type === 'clam' ? -0.25 : -0.85;
         if (prop.openTimer > 0) {
           prop.openTimer -= dt;
-          const targetRot = prop.type === 'clam' ? -1.05 : -1.15;
+          const targetRot = prop.type === 'clam' ? -1.05 : -1.35;
           prop.topPivot.rotation.x += (targetRot - prop.topPivot.rotation.x) * Math.min(1, dt * 6);
           if (prop.pearl) {
             prop.pearl.position.y = 0.30 + Math.sin(this.time * 5) * 0.05;
           }
-        } else if (Math.abs(prop.topPivot.rotation.x - (prop.type === 'clam' ? -0.25 : 0)) > 0.005) {
-          const closedRot = prop.type === 'clam' ? -0.25 : 0;
-          prop.topPivot.rotation.x += (closedRot - prop.topPivot.rotation.x) * Math.min(1, dt * 3);
+        } else if (Math.abs(prop.topPivot.rotation.x - defaultClosedRot) > 0.005) {
+          prop.topPivot.rotation.x += (defaultClosedRot - prop.topPivot.rotation.x) * Math.min(1, dt * 3);
         }
       }
     }

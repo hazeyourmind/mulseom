@@ -8207,10 +8207,10 @@ class OceanMetaverseApp {
     if (!prop || !prop.group) return;
     if (prop.type === 'chest') {
       if ((prop.rewardCooldown || 0) > 0 || !prop.group.visible) return;
-      prop.openTimer = 0.85;
+      prop.openTimer = 1.6;
       prop.rewardCooldown = 60.0;
       if (this.player) this.player.triggerHappy(2.2);
-      this.addTreasure('starsand', 5, false);
+      this.addTreasure('starsand', 10, false);
 
       this.sound.playBubbleRing(prop.group.position);
       this.creaturesMgr.spawnBubbleRing(prop.group.position, true);
