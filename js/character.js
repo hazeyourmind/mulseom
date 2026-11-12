@@ -4303,8 +4303,8 @@ class CuteCharacter {
     if (this.sparklerGroup) {
       this.sparklerGroup.visible = true;
     }
-    if (this.expression !== 'joy') {
-      this.expression = 'joy';
+    if (this.expression === 'joy' && !this.fishObserveMode && !(this.emoteTimer > 0)) {
+      this.expression = 'normal';
       this._syncExpressionTexture();
     }
   }
@@ -4547,10 +4547,6 @@ class CuteCharacter {
             const jitter = 0.45 + 0.95 * Math.abs(Math.sin(this.animTime * 42.0 + cn.phase));
             cn.mesh.scale.set(0.85 + 0.3 * jitter, cn.baseLen * jitter, 0.85 + 0.3 * jitter);
           }
-        }
-        if (this.expression !== 'joy' && !(this.emoteTimer > 0)) {
-          this.expression = 'joy';
-          this._syncExpressionTexture();
         }
       }
     }
