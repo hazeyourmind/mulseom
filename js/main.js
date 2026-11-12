@@ -16836,7 +16836,7 @@ class OceanMetaverseApp {
     const isSittingAtCampfire = Boolean(
       this.isPlayerResting && (
         (!this.restingAtSanctuary && this.currentHotSpringSeatIndex >= 0) ||
-        (this.restingAtSanctuary && (restKind === 'campfire_lounge' || restKind === 'campfire_main'))
+        (this.restingAtSanctuary && restKind === 'campfire_main')
       )
     );
     if (typeof this.world.getNearestCampfire === 'function') {

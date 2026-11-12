@@ -5812,7 +5812,7 @@ class IslandOceanWorld {
       if (Array.isArray(this.placedMainBeachDecors)) {
         for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
           const d = this.placedMainBeachDecors[i];
-          if (!d || (d.kindId !== 'campfire_main' && d.kindId !== 'campfire_lounge')) continue;
+          if (!d || d.kindId !== 'campfire_main') continue;
           const cx = Number.isFinite(d.x) ? d.x : (d.mesh && d.mesh.position ? d.mesh.position.x : NaN);
           const cy = Number.isFinite(d.y) ? d.y : (d.mesh && d.mesh.position ? d.mesh.position.y : 0.25);
           const cz = Number.isFinite(d.z) ? d.z : (d.mesh && d.mesh.position ? d.mesh.position.z : NaN);
@@ -5822,7 +5822,7 @@ class IslandOceanWorld {
     } else if (Array.isArray(this.placedSanctuaryDecors)) {
       for (let i = 0; i < this.placedSanctuaryDecors.length; i++) {
         const d = this.placedSanctuaryDecors[i];
-        if (!d || (d.kindId !== 'campfire_lounge' && d.kindId !== 'campfire_main')) continue;
+        if (!d || d.kindId !== 'campfire_main') continue;
         const cx = Number.isFinite(d.x) ? d.x : (d.mesh && d.mesh.position ? d.mesh.position.x : NaN);
         const cy = Number.isFinite(d.y) ? d.y : (d.mesh && d.mesh.position ? d.mesh.position.y : 0.25);
         const cz = Number.isFinite(d.z) ? d.z : (d.mesh && d.mesh.position ? d.mesh.position.z : NaN);

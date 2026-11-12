@@ -1486,7 +1486,9 @@ class OceanSoundEngine {
   setNearestCampfireDistance(dist, isSittingAtCampfire = false, campfirePos = null) {
     const safeDist = Number.isFinite(Number(dist)) ? Math.max(0, Number(dist)) : 999;
     this.nearestCampfireDist = safeDist;
+    const prevSitting = Boolean(this._prevSittingAtCampfire);
     this.isSittingAtCampfire = Boolean(isSittingAtCampfire);
+    this._prevSittingAtCampfire = this.isSittingAtCampfire;
     if (campfirePos && Number.isFinite(Number(campfirePos.x)) && Number.isFinite(Number(campfirePos.z))) {
       this.nearestCampfirePos = {
         x: Number(campfirePos.x),
@@ -1521,12 +1523,13 @@ class OceanSoundEngine {
     const prevAtten = this._campfireAtten || 0;
     this._campfireAtten = atten;
     const effCampfire = atten * vol;
+    const sittingChanged = prevSitting !== this.isSittingAtCampfire;
 
     if (this.ctx && this.campfireBus && !this._isBackgrounded) {
       const nowMs = Date.now();
       const crossedZero = (prevAtten <= 0.005 && atten > 0.005) || (prevAtten > 0.005 && atten <= 0.005);
       const attenDiff = Math.abs(atten - prevAtten);
-      if (crossedZero || attenDiff >= 0.02 || nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90) {
+      if (crossedZero || sittingChanged || attenDiff >= 0.02 || nowMs - (this._lastCampfireGainUpdateMs || 0) >= 90) {
         this._lastCampfireGainUpdateMs = nowMs;
         const now = this.ctx.currentTime;
         const targetBusGain = 0.52 * effCampfire;
@@ -1537,12 +1540,19 @@ class OceanSoundEngine {
         } catch (e) {
           this.campfireBus.gain.value = targetBusGain;
         }
-        // 모닥불 근접 시 해변 파도 소리 자동 덕킹 (effCampfire에 비례해 최대 45% 감소)
-        if (this.wavesBus && this.waterMode === 'land' && !this.isLoadingScreenMode && (crossedZero || attenDiff >= 0.015)) {
+        // 대형 모닥불 라운지 착석 시 해변 파도 소리 72% 축소(0.28), 근접 서 있을 때는 거리 감쇠에 비례해 최대 55% 축소
+        if (
+          this.wavesBus &&
+          this.waterMode === 'land' &&
+          !this.isLoadingScreenMode &&
+          (crossedZero || sittingChanged || attenDiff >= 0.015)
+        ) {
           const rawWaves = this.levels ? this.levels.waves : 0.45;
           const effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72;
           const baseWaves = typeof this._baseWavesGain === 'number' ? this._baseWavesGain : Math.max(0, effWaves * 0.88);
-          const campfireWaveDuck = 1.0 - 0.45 * effCampfire;
+          const campfireWaveDuck = (!this.campfireMuted && vol > 0.001 && atten > 0.005)
+            ? (this.isSittingAtCampfire ? 0.28 : (1.0 - 0.55 * atten))
+            : 1.0;
           this._targetWavesGain = Math.max(0, baseWaves * campfireWaveDuck);
           try {
             this.wavesBus.gain.cancelScheduledValues(now);
@@ -2266,10 +2276,17 @@ class OceanSoundEngine {
 
     this._targetDeepGain = Math.max(0, effDeep);
     this._baseWavesGain = Math.max(0, effWaves * 0.88);
-    const effCampfireMix = (this.waterMode === 'land' && !this.isLoadingScreenMode && !this.campfireMuted)
-      ? ((this._campfireAtten || 0) * (typeof this.campfireVolume === 'number' ? this.campfireVolume : 0.40))
-      : 0;
-    const campfireWaveDuck = 1.0 - 0.45 * effCampfireMix;
+    const cfVol = typeof this.campfireVolume === 'number' ? this.campfireVolume : 0.40;
+    const cfAtten = this._campfireAtten || 0;
+    const campfireWaveDuck = (
+      this.waterMode === 'land' &&
+      !this.isLoadingScreenMode &&
+      !this.campfireMuted &&
+      cfVol > 0.001 &&
+      cfAtten > 0.005
+    )
+      ? (this.isSittingAtCampfire ? 0.28 : (1.0 - 0.55 * cfAtten))
+      : 1.0;
     this._targetWavesGain = Math.max(0, this._baseWavesGain * campfireWaveDuck);
     this._targetBubblesGain = Math.max(0, effBubbles * 0.92);
     this._targetWhaleGain = Math.max(0, effWhale);
