@@ -3656,7 +3656,11 @@ class OceanMetaverseApp {
       return;
     }
     const dist = Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z);
-    if (dist <= 2.65) {
+    if (this._sparklerBucketSelected && !this._approachingSparklerBucket && dist > 3.2) {
+      this._sparklerBucketSelected = false;
+    }
+    if (this._sparklerBucketSelected && dist <= 2.65) {
+      this._approachingSparklerBucket = false;
       const pickLabel = '✨ 스파클라 집기';
       if (spkBtn.textContent !== pickLabel) spkBtn.textContent = pickLabel;
       if (spkBtn.classList.contains('hidden')) spkBtn.classList.remove('hidden');
@@ -3667,6 +3671,8 @@ class OceanMetaverseApp {
 
   pickupSparkler() {
     if (this.activeSpace !== 'public' || this.waterState !== 'land' || !this.player) return;
+    this._sparklerBucketSelected = false;
+    this._approachingSparklerBucket = false;
     this.player.triggerSparkler();
     this._wasPlayerSparklerActive = true;
     if (this.creaturesMgr && typeof this.creaturesMgr.emitSparklerSparks === 'function') {
@@ -3685,6 +3691,8 @@ class OceanMetaverseApp {
   }
 
   stopPlayerSparkler(broadcast = true) {
+    this._sparklerBucketSelected = false;
+    this._approachingSparklerBucket = false;
     if (this.player && typeof this.player.stopSparkler === 'function') {
       this.player.stopSparkler();
     }
@@ -9726,17 +9734,64 @@ class OceanMetaverseApp {
         return;
       }
 
-      // [공개 맵 C] 0) 섬 해변에 놓인 조개 터치 · 비밀 바다 이정표(소라 포털) 터치 · 파라솔 옆 선베드 터치
+      // [공개 맵 C] 0) 섬 해변에 놓인 조개 터치 · 비밀 바다 이정표(소라 포털) 터치 · 스파클라 통/푯말 터치 · 파라솔 옆 선베드 터치
       if (this.waterState !== 'underwater') {
         if (this.world && typeof this.world.pickMapSignpost === 'function' && this.world.pickMapSignpost(this.raycaster, 42)) {
+          this._sparklerBucketSelected = false;
+          this._approachingSparklerBucket = false;
           this.closeDiverCardPopover();
           this.openSpotsModal();
+          return;
+        }
+        if (this.world && typeof this.world.pickSparklerBucket === 'function' && this.world.pickSparklerBucket(this.raycaster, 48)) {
+          this.closeDiverCardPopover();
+          const isHoldingSpk = Boolean(this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0));
+          if (!isHoldingSpk) {
+            if (this.isPlayerResting) {
+              this._standUpFromHotSpring(false);
+            }
+            if (this.isLyingOnTowel) {
+              this.toggleBeachTowelRest(true, true);
+            }
+            this._sparklerBucketSelected = true;
+            const sbPos = typeof this.world.getSparklerBucketWorldPos === 'function' ? this.world.getSparklerBucketWorldPos() : null;
+            if (sbPos) {
+              const dSpk = Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z);
+              this._pendingPublicSunbed = null;
+              this._pendingCampfireSeat = null;
+              this.followingCreature = null;
+              this.approachingCreature = null;
+              this.approachingTreasure = null;
+              this.sound.ensureReady();
+              this.sound.playPop();
+              if (this.waterState === 'land' && dSpk <= 2.65) {
+                this._approachingSparklerBucket = false;
+                this.targetWalkPoint = null;
+                this.playerRotY = Math.atan2(sbPos.x - this.playerPos.x, sbPos.z - this.playerPos.z);
+              } else {
+                this._approachingSparklerBucket = true;
+                this.targetWalkPoint = new THREE.Vector3(
+                  sbPos.x,
+                  this.world.getGroundHeight(sbPos.x, sbPos.z),
+                  sbPos.z
+                );
+                if (this.clickMarker) {
+                  this.clickMarker.position.set(sbPos.x, sbPos.y + 0.06, sbPos.z);
+                  this.clickMarker.visible = true;
+                  this.clickMarkerLife = 1.0;
+                }
+              }
+              this._updateSparklerContextBtn();
+            }
+          }
           return;
         }
         const pickedSunbed = (this.world && typeof this.world.pickPublicSunbed === 'function')
           ? this.world.pickPublicSunbed(this.raycaster, 42)
           : null;
         if (pickedSunbed) {
+          this._sparklerBucketSelected = false;
+          this._approachingSparklerBucket = false;
           this.closeDiverCardPopover();
           if (this.isLyingOnTowel && this.lyingOnPublicSunbed === pickedSunbed) {
             this.toggleBeachTowelRest(true, false);
@@ -9963,6 +10018,8 @@ class OceanMetaverseApp {
       if (this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
         const pickedSeat = this.world.pickHotSpringSeat(this.raycaster, 58);
         if (pickedSeat) {
+          this._sparklerBucketSelected = false;
+          this._approachingSparklerBucket = false;
           if (this.isLyingOnTowel) {
             this.toggleBeachTowelRest(true, true);
           }
@@ -10064,6 +10121,8 @@ class OceanMetaverseApp {
         if (this.isLyingOnTowel) {
           this.toggleBeachTowelRest(true, true);
         }
+        this._sparklerBucketSelected = false;
+        this._approachingSparklerBucket = false;
         this._pendingPublicSunbed = null;
         const r = Math.hypot(targetPt.x, targetPt.z);
         if (r > this.world.MAX_RADIUS) {
@@ -15155,6 +15214,7 @@ class OceanMetaverseApp {
       this._pendingSanctuaryRestProp = null;
       this._pendingPublicSunbed = null;
       this._pendingCampfireSeat = null;
+      this._approachingSparklerBucket = false;
       this.approachingTreasure = null;
       this.approachingSanctuaryFishId = null;
       this.approachingClamCradle = false;
@@ -15429,6 +15489,23 @@ class OceanMetaverseApp {
           return;
         }
       } else if (
+        this._approachingSparklerBucket &&
+        this.activeSpace === 'public' &&
+        this.waterState === 'land' &&
+        this.world &&
+        typeof this.world.getSparklerBucketWorldPos === 'function'
+      ) {
+        const sbPos = this.world.getSparklerBucketWorldPos();
+        if (sbPos) {
+          const dSpk = Math.hypot(this.playerPos.x - sbPos.x, this.playerPos.z - sbPos.z);
+          if (dSpk <= 2.25) {
+            this._approachingSparklerBucket = false;
+            this.targetWalkPoint = null;
+            this.playerRotY = Math.atan2(sbPos.x - this.playerPos.x, sbPos.z - this.playerPos.z);
+            this._updateSparklerContextBtn();
+          }
+        }
+      } else if (
         this._pendingSanctuaryRestProp &&
         this.activeSpace === 'my_sanctuary' &&
         !this.isSanctuaryDecorating &&
@@ -15458,6 +15535,10 @@ class OceanMetaverseApp {
         } else {
           this.targetWalkPoint = null;
           this.approachingTreasure = null;
+          if (this._approachingSparklerBucket) {
+            this._approachingSparklerBucket = false;
+            this._updateSparklerContextBtn();
+          }
           if (
             this._pendingCampfireSeat &&
             this.activeSpace === 'public' &&

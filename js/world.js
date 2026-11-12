@@ -5727,10 +5727,11 @@ class IslandOceanWorld {
     starEmblem.position.set(0, 0.40, 0.43);
     sparklerBucketGroup.add(starEmblem);
 
-    // 5-B) 배럴 바로 옆 귀여운 '미니 별 장식 나무 입간판' 세트 (배럴과 최소 15cm 이상 떨어진 오른쪽 옆 정면 배치)
+    // 5-B) 배럴 바로 옆 귀여운 '미니 별 장식 나무 입간판' 세트 (배럴과 최소 15cm 이상 떨어진 오른쪽 옆 정면 배치 · 5% 확대)
     const signGroup = new THREE.Group();
     signGroup.position.set(0.92, 0, 0.0);
     signGroup.rotation.y = 0;
+    signGroup.scale.setScalar(1.05);
 
     const signPost = new THREE.Mesh(
       new THREE.CylinderGeometry(0.036, 0.044, 0.88, 10),
@@ -5766,7 +5767,7 @@ class IslandOceanWorld {
     sCtx.lineWidth = 5;
     sCtx.stroke();
     sCtx.fillStyle = '#fff3c4';
-    sCtx.font = 'bold 38px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+    sCtx.font = 'bold 40px "Pretendard", "Apple SD Gothic Neo", sans-serif';
     sCtx.textAlign = 'center';
     sCtx.textBaseline = 'middle';
     sCtx.fillText('✨ 스파클라', 128, 66);
@@ -5898,18 +5899,28 @@ class IslandOceanWorld {
       sparklerBucketGroup.add(wandGrp);
     }
 
-    const sbHitMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.92, 0.92, 1.55, 14),
-      new THREE.MeshBasicMaterial({ visible: false })
+    const sbHitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const sbBarrelHitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, 0.39, 1.05, 12),
+      sbHitMat
     );
-    sbHitMesh.position.set(0.18, 0.76, 0);
-    sbHitMesh.userData.isSparklerBucket = true;
-    sparklerBucketGroup.add(sbHitMesh);
+    sbBarrelHitMesh.position.set(0, 0.525, 0);
+    sbBarrelHitMesh.userData.isSparklerBucket = true;
+    sparklerBucketGroup.add(sbBarrelHitMesh);
+
+    const sbSignHitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.92, 0.12),
+      sbHitMat
+    );
+    sbSignHitMesh.position.set(0, 0.48, 0.03);
+    sbSignHitMesh.userData.isSparklerBucket = true;
+    signGroup.add(sbSignHitMesh);
 
     group.add(sparklerBucketGroup);
     this.sparklerBucket = {
       group: sparklerBucketGroup,
-      hitMesh: sbHitMesh,
+      hitMesh: sbBarrelHitMesh,
+      hitMeshes: [sbBarrelHitMesh, sbSignHitMesh],
       glowRing: sbGlowRing,
       glowRingMat: sbGlowRingMat,
       tipOrbs: sparklerTipOrbs,
@@ -6050,7 +6061,18 @@ class IslandOceanWorld {
     };
   }
 
-  pickSparklerBucket(_raycaster, _maxDist = 48) {
+  pickSparklerBucket(raycaster, maxDist = 48) {
+    if (!this.sparklerBucket || this.activeSpace !== 'public' || !raycaster || typeof raycaster.intersectObjects !== 'function') {
+      return false;
+    }
+    const hitMeshes = this.sparklerBucket.hitMeshes;
+    if (!Array.isArray(hitMeshes) || hitMeshes.length === 0) return false;
+    const hits = raycaster.intersectObjects(hitMeshes, false);
+    for (let i = 0; i < hits.length; i++) {
+      if (hits[i].distance <= maxDist) {
+        return true;
+      }
+    }
     return false;
   }
 
