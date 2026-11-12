@@ -6546,6 +6546,33 @@ class OceanMetaverseApp {
     if (modal) modal.classList.remove('hidden');
   }
 
+  openFishCustomItemUnlockModal(fish, propKey, thumbCategory, item) {
+    if (!fish || !item) return;
+    const reqCost = item.cost || { seaglass: 0, pearl: 0, starsand: 18 };
+    this._pendingWardrobeUnlock = {
+      isFishCustomItem: true,
+      fish,
+      propKey,
+      thumbCategory,
+      fishItem: item,
+      craftInfo: {
+        id: item.id,
+        label: item.label,
+        desc: item.species
+          ? '이 물고기 종에게만 특별히 어울리는 전용 스페셜 꾸미기 아이템이에요'
+          : '별모래로 영구 해금하여 내 물고기에게 언제든 꾸며줄 수 있는 스페셜 아이템이에요',
+        cost: {
+          seaglass: 0,
+          pearl: 0,
+          starsand: (reqCost.starsand || 0) + (reqCost.pearl || 0) + (reqCost.seaglass || 0)
+        }
+      }
+    };
+    this._renderWardrobeUnlockModal();
+    const modal = document.getElementById('wardrobe-unlock-modal');
+    if (modal) modal.classList.remove('hidden');
+  }
+
   closeWardrobeUnlockModal() {
     this._pendingWardrobeUnlock = null;
     const modal = document.getElementById('wardrobe-unlock-modal');
@@ -6555,7 +6582,7 @@ class OceanMetaverseApp {
   _renderWardrobeUnlockModal() {
     const pending = this._pendingWardrobeUnlock;
     if (!pending || !pending.craftInfo) return;
-    const { presetItem, craftInfo, slotKey, isSanctuaryDecor, decorDef } = pending;
+    const { presetItem, craftInfo, slotKey, isSanctuaryDecor, decorDef, isFishCustomItem, fish, thumbCategory, fishItem } = pending;
     const cost = craftInfo.cost || { seaglass: 0, pearl: 0, starsand: 0 };
     const ownSs = Math.max(0, Math.floor(Number(this.treasures.starsand) || 0));
     const reqSs = (cost.starsand || 0) + (cost.pearl || 0) + (cost.seaglass || 0);
@@ -6570,9 +6597,25 @@ class OceanMetaverseApp {
     const confirmBtn = document.getElementById('confirm-wardrobe-unlock-btn');
 
     if (titleEl) {
-      titleEl.textContent = isSanctuaryDecor ? '레어 해변 소품 해금' : '별모래 한정 코디 해금';
+      titleEl.textContent = isFishCustomItem
+        ? '내 물고기 스페셜 꾸미기 해금'
+        : (isSanctuaryDecor ? '레어 해변 소품 해금' : '별모래 한정 코디 해금');
     }
-    if (isSanctuaryDecor && decorDef) {
+    if (isFishCustomItem && fishItem) {
+      if (thumbEl && typeof this._getMyFishItemSvgThumb === 'function') {
+        const rawSvg = this._getMyFishItemSvgThumb(thumbCategory, fishItem, fish) || '';
+        const fullSvg = rawSvg.indexOf('xmlns=') >= 0
+          ? rawSvg
+          : rawSvg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+        thumbEl.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(fullSvg);
+        thumbEl.alt = craftInfo.label;
+      }
+      if (nameEl) nameEl.textContent = craftInfo.label;
+      if (descEl) descEl.textContent = craftInfo.desc;
+      if (needLineEl) {
+        needLineEl.textContent = `별모래 ${reqSs}개가 필요해요`;
+      }
+    } else if (isSanctuaryDecor && decorDef) {
       if (thumbEl && window.Game && typeof window.Game.getSanctuaryDecorThumbUrl === 'function') {
         thumbEl.src = window.Game.getSanctuaryDecorThumbUrl(decorDef.id);
         thumbEl.alt = decorDef.label;
@@ -6610,9 +6653,11 @@ class OceanMetaverseApp {
 
     if (statusEl) {
       if (canBuy) {
-        statusEl.textContent = isSanctuaryDecor
-          ? '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 해변 아지트에 배치할 수 있어요.'
-          : '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 입어볼 수 있어요.';
+        statusEl.textContent = isFishCustomItem
+          ? '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 내 물고기에게 꾸며줄 수 있어요.'
+          : (isSanctuaryDecor
+              ? '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 해변 아지트에 배치할 수 있어요.'
+              : '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 입어볼 수 있어요.');
       } else {
         const lackCnt = Math.max(1, reqSs - ownSs);
         statusEl.textContent = `조금만 더 모아보세요! (별모래 ${lackCnt}개 더 필요 · 바다생물 교감·심해 보물·보석상자에서 획득)`;
@@ -6622,7 +6667,7 @@ class OceanMetaverseApp {
       confirmBtn.classList.toggle('ready', canBuy);
       confirmBtn.classList.toggle('short', !canBuy);
       confirmBtn.textContent = canBuy
-        ? (isSanctuaryDecor ? '별모래로 해금하고 선택하기' : '별모래로 해금하고 착용하기')
+        ? (isFishCustomItem ? '별모래로 해금하고 장착하기' : (isSanctuaryDecor ? '별모래로 해금하고 선택하기' : '별모래로 해금하고 착용하기'))
         : '별모래가 조금 더 필요해요';
     }
   }
@@ -6935,7 +6980,48 @@ class OceanMetaverseApp {
         e.stopPropagation();
         const pending = this._pendingWardrobeUnlock;
         if (!pending || !pending.craftInfo) return;
-        const { craftInfo, slotKey, isSanctuaryDecor, decorDef } = pending;
+        const { craftInfo, slotKey, isSanctuaryDecor, decorDef, isFishCustomItem, fish, propKey } = pending;
+        if (isFishCustomItem) {
+          if (!Array.isArray(this.unlockedFishItems)) this.unlockedFishItems = [];
+          if (!this.unlockedFishItems.includes(craftInfo.id)) {
+            if (!this._spendCost(craftInfo.cost)) {
+              this.sound.ensureReady();
+              this.sound.playPop();
+              this._renderWardrobeUnlockModal();
+              this.showToast(
+                '',
+                '별모래가 조금 더 필요해요',
+                '바닷속 보물·황금 보석상자·일일 미션으로 별모래를 모아보세요'
+              );
+              return;
+            }
+            this.unlockedFishItems.push(craftInfo.id);
+          }
+          if (this.fishCustomPreviewOverrides && fish && this.fishCustomPreviewOverrides.fishId === fish.id) {
+            this.fishCustomPreviewOverrides[propKey] = craftInfo.id;
+          }
+          if (fish && propKey) {
+            fish[propKey] = craftInfo.id;
+          }
+          this.sound.ensureReady();
+          this.sound.playTreasureChime();
+          this._syncTreasureHudUI();
+          this._saveUserProfile(true);
+          this._syncMyCustomFish3DEntities(true);
+          if (fish && this._sanctFishInstances) {
+            const inst = this._sanctFishInstances.get(fish.id);
+            if (inst && inst.root && this.isFishCustomizingOpen) {
+              inst.root.rotation.order = 'YXZ';
+              inst.root.rotation.y = this.fishCustomPreviewRotY || 0.55;
+              inst.root.rotation.x = typeof this.fishCustomPreviewRotX === 'number' ? this.fishCustomPreviewRotX : 0.08;
+              inst.root.rotation.z = 0;
+            }
+          }
+          this._renderMyFishModal();
+          this.closeWardrobeUnlockModal();
+          this.showToast('', `${craftInfo.label} 해금 및 장착 완료`, '영구 해금되어 언제든 자유롭게 꾸밀 수 있어요');
+          return;
+        }
         if (this.unlockedCraftIds.includes(craftInfo.id)) {
           if (isSanctuaryDecor && decorDef) {
             this.selectedSanctuaryDecorId = decorDef.id;
@@ -6953,9 +7039,9 @@ class OceanMetaverseApp {
           this.sound.playPop();
           this._renderWardrobeUnlockModal();
           this.showToast(
-            '⭐',
-            '별모래가 조금 더 필요해요!',
-            '바닷속 보물·황금 보석상자·일일 미션으로 별모래를 모아보세요!'
+            '',
+            '별모래가 조금 더 필요해요',
+            '바닷속 보물·황금 보석상자·일일 미션으로 별모래를 모아보세요'
           );
           return;
         }
@@ -6970,13 +7056,13 @@ class OceanMetaverseApp {
           this._syncSanctuarySaveHint();
           this._saveUserProfile();
           this.closeWardrobeUnlockModal();
-          this.showToast('🎉', `${decorDef.label} 해금 완료!`, '모래톱 위 원하는 곳을 눌러 나만의 해변에 자유롭게 배치해보세요!');
+          this.showToast('', `${decorDef.label} 해금 완료`, '모래톱 위 원하는 곳을 눌러 나만의 해변에 자유롭게 배치해보세요');
         } else {
           this.player.applyConfig({ [slotKey]: craftInfo.id });
           this._refreshWardrobeLocks();
           this._saveUserProfile();
           this.closeWardrobeUnlockModal();
-          this.showToast('🎉', `${craftInfo.label} 해금 및 착용 완료!`, '옷장에 영구 등록되어 언제든 자유롭게 갈아입을 수 있어요!');
+          this.showToast('', `${craftInfo.label} 해금 및 착용 완료`, '옷장에 영구 등록되어 언제든 자유롭게 갈아입을 수 있어요');
         }
       });
     }
@@ -14673,7 +14759,7 @@ class OceanMetaverseApp {
 
   _renderWardrobeSpecialBadge(lockEl, item, isLocked) {
     if (!lockEl) return;
-    if (!item || !item.specialTreasure) {
+    if (!item || (!item.specialTreasure && !item.specialUnlock)) {
       lockEl.innerHTML = '';
       return;
     }
@@ -14681,7 +14767,8 @@ class OceanMetaverseApp {
       const craftDef = (typeof TREASURE_CRAFT_ITEMS !== 'undefined' && Array.isArray(TREASURE_CRAFT_ITEMS))
         ? TREASURE_CRAFT_ITEMS.find(x => x.id === item.id)
         : null;
-      const needStarsand = (craftDef && craftDef.cost && Number(craftDef.cost.starsand)) ||
+      const needStarsand = (item.cost && Number(item.cost.starsand)) ||
+        (craftDef && craftDef.cost && Number(craftDef.cost.starsand)) ||
         (item.specialTreasure && item.specialTreasure.cost && Number(item.specialTreasure.cost.starsand)) ||
         15;
       lockEl.innerHTML =
@@ -20131,45 +20218,45 @@ class OceanMetaverseApp {
         { id: 'dots', label: '크림 물방울' },
         { id: 'stripes', label: '산호 줄무늬' },
         { id: 'lightning', label: '오로라 물결' },
-        { id: 'constellation', label: '밤바다 별자리' },
-        { id: 'scales', label: '황금 비늘결' }
+        { id: 'constellation', label: '밤바다 별자리', specialUnlock: true, cost: { pearl: 0, starsand: 15 } },
+        { id: 'scales', label: '황금 비늘결', specialUnlock: true, cost: { pearl: 0, starsand: 18 } }
       ],
       finShapes: [
         { id: 'basic', label: '기본 라운드 핀' },
         { id: 'sharp', label: '날렵 샤프 핀' },
-        { id: 'veil', label: '천사 날개 베일 핀' },
-        { id: 'heart', label: '통통 하트 핀' }
+        { id: 'veil', label: '천사 날개 베일 핀', specialUnlock: true, cost: { pearl: 0, starsand: 15 } },
+        { id: 'heart', label: '통통 하트 핀', specialUnlock: true, cost: { pearl: 0, starsand: 18 } }
       ],
       accessories: [
         { id: 'none', label: '장식 없음' },
         { id: 'ribbon', label: '실크 나비 리본' },
         { id: 'flower_crown', label: '산호 꽃화관' },
         { id: 'duck_buddy', label: '노란 오리 친구' },
-        { id: 'sailor_hat', label: '마린 세일러모' },
-        { id: 'octopus_buddy', label: '복숭아 꼬마문어' },
-        { id: 'otter_buddy', label: '아기 해달 친구' },
-        { id: 'pearl_necklace', label: '진주 조개 목걸이' }
+        { id: 'sailor_hat', label: '마린 세일러모', specialUnlock: true, cost: { pearl: 0, starsand: 15 } },
+        { id: 'octopus_buddy', label: '복숭아 꼬마문어', specialUnlock: true, cost: { pearl: 0, starsand: 18 } },
+        { id: 'otter_buddy', label: '아기 해달 친구', specialUnlock: true, cost: { pearl: 0, starsand: 20 } },
+        { id: 'pearl_necklace', label: '진주 조개 목걸이', specialUnlock: true, cost: { pearl: 0, starsand: 22 } }
       ],
       specialAccessories: {
-        shark: { id: 'captain_hat', label: '해적선장 모자', species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
-        manta: { id: 'wing_jewel', label: '날개 보석 체인', species: 'manta', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
-        seal: { id: 'moon_cap', label: '달님 방울모자', name: '달님 방울모자', species: 'seal', specialUnlock: true, cost: { pearl: 0, starsand: 50 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
-        puffer: { id: 'angel_halo', label: '천사 헤일로', species: 'puffer', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
-        turtle: { id: 'coral_island', label: '등 위의 산호섬', species: 'turtle', specialUnlock: true, cost: { pearl: 0, starsand: 50 } }
+        shark: { id: 'captain_hat', label: '해적선장 모자', species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
+        manta: { id: 'wing_jewel', label: '날개 보석 체인', species: 'manta', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
+        seal: { id: 'moon_cap', label: '달님 방울모자', name: '달님 방울모자', species: 'seal', specialUnlock: true, cost: { pearl: 0, starsand: 25 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
+        puffer: { id: 'angel_halo', label: '천사 헤일로', species: 'puffer', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
+        turtle: { id: 'coral_island', label: '등 위의 산호섬', species: 'turtle', specialUnlock: true, cost: { pearl: 0, starsand: 25 } }
       },
       auras: [
         { id: 'none', label: '오라 없음' },
         { id: 'bubble', label: '무지개 비누방울' },
         { id: 'stardust', label: '은하수 별빛 궤도' },
-        { id: 'electric', label: '푸른 윤슬 스파크' },
-        { id: 'heart', label: '핑크 하트 버블' }
+        { id: 'electric', label: '푸른 윤슬 스파크', specialUnlock: true, cost: { pearl: 0, starsand: 18 } },
+        { id: 'heart', label: '핑크 하트 버블', specialUnlock: true, cost: { pearl: 0, starsand: 20 } }
       ],
       specialAuras: {
-        shark: { id: 'abyss_storm', label: '제왕의 번개폭풍', species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
-        manta: { id: 'aurora_wings', label: '오로라 은하날개', species: 'manta', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
-        seal: { id: 'sun_prism', label: '눈꽃 프리즘', name: '눈꽃 프리즘', color: '#7dd3fc', species: 'seal', specialUnlock: true, cost: { pearl: 0, starsand: 50 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
-        puffer: { id: 'candy_pop', label: '별사탕 캔디팝', species: 'puffer', specialUnlock: true, cost: { pearl: 0, starsand: 50 } },
-        turtle: { id: 'emerald_bloom', label: '산호 꽃바람', species: 'turtle', specialUnlock: true, cost: { pearl: 0, starsand: 50 } }
+        shark: { id: 'abyss_storm', label: '제왕의 번개폭풍', species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
+        manta: { id: 'aurora_wings', label: '오로라 은하날개', species: 'manta', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
+        seal: { id: 'sun_prism', label: '눈꽃 프리즘', name: '눈꽃 프리즘', color: '#7dd3fc', species: 'seal', specialUnlock: true, cost: { pearl: 0, starsand: 25 }, unlockHint: '물범 성체 · 바다 보물 발견 시 해금' },
+        puffer: { id: 'candy_pop', label: '별사탕 캔디팝', species: 'puffer', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
+        turtle: { id: 'emerald_bloom', label: '산호 꽃바람', species: 'turtle', specialUnlock: true, cost: { pearl: 0, starsand: 25 } }
       }
     };
   }
@@ -23549,48 +23636,44 @@ class OceanMetaverseApp {
       items.forEach(item => {
         const isSelected = curVal === item.id;
         const isSpecialUnlock = Boolean(item.specialUnlock);
-        const isUnlocked = !isSpecialUnlock || (Array.isArray(this.unlockedFishItems) && this.unlockedFishItems.includes(item.id));
+        if (!Array.isArray(this.unlockedFishItems)) {
+          this.unlockedFishItems = [];
+        }
+        const alreadyEquipped = (fish && fish[propKey] === item.id) ||
+          (Array.isArray(this.myCustomFishes) && this.myCustomFishes.some(f => f && f[propKey] === item.id));
+        if (isSpecialUnlock && alreadyEquipped && !this.unlockedFishItems.includes(item.id)) {
+          this.unlockedFishItems.push(item.id);
+        }
+        const isUnlocked = !isSpecialUnlock || this.unlockedFishItems.includes(item.id);
+        const reqStarsand = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0))) || 18;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.title = isSpecialUnlock && !isUnlocked ? `${item.label} (별모래 50 해금)` : item.label;
+        btn.title = isSpecialUnlock && !isUnlocked ? `${item.label} (별모래 ${reqStarsand} 해금)` : item.label;
         btn.className = 'chip-btn wardrobe-item-card title-font'
           + (isSelected ? ' selected' : '')
-          + (isSpecialUnlock ? ' special-fish-unlock-card' : '')
-          + (!isUnlocked ? ' locked-special-fish-item' : '');
+          + (isSpecialUnlock ? ' special-treasure-card' : '')
+          + (!isUnlocked ? ' locked-treasure' : (isSpecialUnlock ? ' unlocked-treasure' : ''));
 
         const svgHtml = this._getMyFishItemSvgThumb(thumbCategory, item, fish);
-        const subBadgeHtml = isSpecialUnlock
-          ? `<span class="w-item-sub" style="display:block;font-size:10px;margin-top:2px;color:${isUnlocked ? '#fde047' : '#fbcfe8'};font-weight:700;">${isUnlocked ? '전용 스페셜' : '별모래 50'}</span>`
-          : '';
         btn.innerHTML = `
           <span class="w-item-thumb fish-svg-thumb">${svgHtml}</span>
-          <span class="w-item-label">${item.label}${subBadgeHtml}</span>
+          <span class="w-item-label">${item.label}</span>
         `;
+        const lockEl = document.createElement('span');
+        lockEl.className = 'w-item-lock';
+        this._renderWardrobeSpecialBadge(lockEl, item, !isUnlocked);
+        btn.appendChild(lockEl);
+
         btn.addEventListener('click', e => {
           e.stopPropagation();
-          if (isSpecialUnlock && !isUnlocked) {
-            const reqStarsand = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0))) || 50;
-            const ownStarsand = Math.max(0, Math.floor(Number(this.treasures && this.treasures.starsand) || 0));
-            if (ownStarsand < reqStarsand) {
-              this.sound.playPop();
-              this.showToast('⭐', `별모래 ${reqStarsand}개가 필요해요`, `현재 별모래 ${ownStarsand}개 보유 중`);
-              return;
-            }
-            this.treasures.starsand = Math.max(0, ownStarsand - reqStarsand);
-            if (!Array.isArray(this.unlockedFishItems)) this.unlockedFishItems = [];
-            if (!this.unlockedFishItems.includes(item.id)) {
-              this.unlockedFishItems.push(item.id);
-            }
-            this._syncTreasureHudUI();
-            if (this.sound && typeof this.sound.playLevelUp === 'function') {
-              this.sound.playLevelUp();
-            } else if (this.sound) {
-              this.sound.playPop();
-            }
-            this.showToast('', `${item.label} 해금 완료`, '전용 스페셜 아이템이 영구 해금되어 장착되었어요');
-          } else {
+          const nowUnlocked = !isSpecialUnlock || (Array.isArray(this.unlockedFishItems) && this.unlockedFishItems.includes(item.id));
+          if (isSpecialUnlock && !nowUnlocked) {
+            this.sound.ensureReady();
             this.sound.playPop();
+            this.openFishCustomItemUnlockModal(fish, propKey, thumbCategory, item);
+            return;
           }
+          this.sound.playPop();
           previewState[propKey] = item.id;
           fish[propKey] = item.id;
           this._saveUserProfile(true);
@@ -23620,14 +23703,14 @@ class OceanMetaverseApp {
     const turtleFinShapes = [
       { id: 'basic', label: '기본 통통 패들발' },
       { id: 'sharp', label: '날렵 날개발·제비꼬리' },
-      { id: 'veil', label: '물결 패들·물결꼬리' },
-      { id: 'heart', label: '하트 패들·하트꼬리' }
+      { id: 'veil', label: '물결 패들·물결꼬리', specialUnlock: true, cost: { pearl: 0, starsand: 15 } },
+      { id: 'heart', label: '하트 패들·하트꼬리', specialUnlock: true, cost: { pearl: 0, starsand: 18 } }
     ];
     const sealFinShapes = [
       { id: 'basic', label: '기본 통통 물갈퀴' },
       { id: 'sharp', label: '날렵 유영 물갈퀴' },
-      { id: 'veil', label: '눈꽃 프릴 물갈퀴' },
-      { id: 'heart', label: '러블리 하트 물갈퀴' }
+      { id: 'veil', label: '눈꽃 프릴 물갈퀴', specialUnlock: true, cost: { pearl: 0, starsand: 15 } },
+      { id: 'heart', label: '러블리 하트 물갈퀴', specialUnlock: true, cost: { pearl: 0, starsand: 18 } }
     ];
 
     const renderStage1Section = () => {
