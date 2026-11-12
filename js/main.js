@@ -254,17 +254,17 @@ const OCEAN_MOODS = [
     id: 'day',
     icon: '🌤️',
     label: '윤슬낮',
-    sky: '#76cbf2',
+    sky: '#64bae8',
     under: '#239ab8',
-    hemiSky: '#f8feff',
+    hemiSky: '#d4ecfa',
     underHemiSky: '#b6f6fa',
-    hemiGround: '#a6e4e8',
+    hemiGround: '#92ccd4',
     underHemiGround: '#3298b2',
-    hemiInt: 0.30,
-    dirCol: '#fff9ee',
-    dirInt: 0.48,
-    ambInt: 0.30,
-    exposure: 1.0
+    hemiInt: 0.24,
+    dirCol: '#f7eedc',
+    dirInt: 0.40,
+    ambInt: 0.24,
+    exposure: 0.92
   },
   {
     id: 'sunset',
@@ -4204,14 +4204,15 @@ class OceanMetaverseApp {
     this.targetHemiSky.set(mood.hemiSky);
     this.targetHemiGround.set(mood.hemiGround);
     this.targetDirCol.set(mood.dirCol);
-    this.renderer.toneMappingExposure = mood.exposure;
+    const viewUw = this._isViewUnderwater();
+    const isDayUw = mood.id === 'day' && viewUw;
+    this.renderer.toneMappingExposure = isDayUw ? 1.0 : mood.exposure;
 
     if (this.world && typeof this.world.setMoodId === 'function') {
       this.world.setMoodId(mood.id);
     }
 
     if (instant) {
-      const viewUw = this._isViewUnderwater();
       const targetBg = viewUw ? this.underwaterColor : this.skyColor;
       this.currentBgColor.copy(targetBg);
       this.scene.background = this.currentBgColor;
@@ -4222,7 +4223,7 @@ class OceanMetaverseApp {
         this.world.syncUnderwaterBoundaryColor(this.currentBgColor, viewUw);
       }
       if (this.ambientLight) {
-        this.ambientLight.intensity = viewUw ? (mood.ambInt - 0.045) : (mood.ambInt + 0.035);
+        this.ambientLight.intensity = isDayUw ? 0.265 : (viewUw ? (mood.ambInt - 0.045) : (mood.ambInt + 0.035));
       }
       if (this.hemiLight) {
         if (viewUw && mood.underHemiSky) {
@@ -4235,11 +4236,11 @@ class OceanMetaverseApp {
         } else {
           this.hemiLight.groundColor.copy(this.targetHemiGround);
         }
-        this.hemiLight.intensity = viewUw ? (mood.hemiInt * 0.76) : mood.hemiInt;
+        this.hemiLight.intensity = isDayUw ? 0.24 : (viewUw ? (mood.hemiInt * 0.76) : mood.hemiInt);
       }
       if (this.dirLight) {
         this.dirLight.color.copy(this.targetDirCol);
-        this.dirLight.intensity = viewUw ? (mood.dirInt + 0.16) : mood.dirInt;
+        this.dirLight.intensity = isDayUw ? 0.64 : (viewUw ? (mood.dirInt + 0.16) : mood.dirInt);
       }
     }
 
@@ -16367,9 +16368,14 @@ class OceanMetaverseApp {
       this.world.syncUnderwaterBoundaryColor(this.currentBgColor, viewUnderwater);
     }
 
+    const isDayUw = mood.id === 'day' && viewUnderwater;
+    if (this.renderer) {
+      this.renderer.toneMappingExposure = isDayUw ? 1.0 : mood.exposure;
+    }
+
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
-      const targetAmb = viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035);
+      const targetAmb = isDayUw ? 0.265 : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035));
       this.ambientLight.intensity += (targetAmb - this.ambientLight.intensity) * rate;
     }
 
@@ -16389,13 +16395,13 @@ class OceanMetaverseApp {
       : ((viewUnderwater && mood.underHemiGround)
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
-    const desiredHemiInt = viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt;
+    const desiredHemiInt = isDayUw ? 0.24 : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt);
 
     this.hemiLight.color.lerp(desiredHemiSky, rate);
     this.hemiLight.groundColor.lerp(desiredHemiGround, rate);
     this.hemiLight.intensity += (desiredHemiInt - this.hemiLight.intensity) * rate;
 
-    const targetDirInt = viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt;
+    const targetDirInt = isDayUw ? 0.64 : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt);
     this.dirLight.color.lerp(this.targetDirCol, rate);
     this.dirLight.intensity += (targetDirInt - this.dirLight.intensity) * rate;
 
