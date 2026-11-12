@@ -555,6 +555,22 @@ class CuteCameraController {
       e.preventDefault();
     });
 
+    // 모바일 인앱 브라우저(스레드·인스타그램 등)에서 3D 화면 드래그 시 시트 닫기(Swipe-to-dismiss) 및 바운스 제스처 원천 차단
+    el.addEventListener(
+      'touchstart',
+      e => {
+        if (e.cancelable) e.preventDefault();
+      },
+      { passive: false }
+    );
+    el.addEventListener(
+      'touchmove',
+      e => {
+        if (e.cancelable) e.preventDefault();
+      },
+      { passive: false }
+    );
+
     el.addEventListener('pointerdown', e => {
       if (this.pointers.size === 0) {
         this._gestureDidOrbit = false;
@@ -8862,6 +8878,73 @@ class OceanMetaverseApp {
     });
 
     const dom = this.renderer.domElement;
+    const canvasContainer = document.getElementById('canvas-container');
+    const preventCanvasNativeTouch = e => {
+      if (e.target === dom || e.target === canvasContainer) {
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+    dom.addEventListener('touchstart', preventCanvasNativeTouch, { passive: false });
+    dom.addEventListener('touchmove', preventCanvasNativeTouch, { passive: false });
+    if (canvasContainer) {
+      canvasContainer.addEventListener('touchstart', preventCanvasNativeTouch, { passive: false });
+      canvasContainer.addEventListener('touchmove', preventCanvasNativeTouch, { passive: false });
+    }
+
+    const SCROLLABLE_UI_SELECTOR = [
+      '.live-chat-messages',
+      '.wardrobe-scroll',
+      '.book-grid',
+      '.modal-body',
+      '.friends-list',
+      '.account-tab-body',
+      '.panel-body',
+      '.spots-scroll-area',
+      '.mixer-sliders',
+      '.timer-body',
+      '.admin-shell-list',
+      '.sanct-custom-options-scroll'
+    ].join(', ');
+
+    document.addEventListener(
+      'touchmove',
+      e => {
+        const target = e.target;
+        if (!target || typeof target.closest !== 'function') {
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+        if (target.closest('input[type="range"], input, textarea, select')) {
+          return;
+        }
+        const scrollEl = target.closest(SCROLLABLE_UI_SELECTOR);
+        if (
+          scrollEl &&
+          (scrollEl.scrollHeight > scrollEl.clientHeight + 1 || scrollEl.scrollWidth > scrollEl.clientWidth + 1)
+        ) {
+          return;
+        }
+        let cur = target;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          if (cur instanceof HTMLElement) {
+            const style = window.getComputedStyle(cur);
+            const oy = style ? style.overflowY : '';
+            const ox = style ? style.overflowX : '';
+            if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) {
+              return;
+            }
+            if ((ox === 'auto' || ox === 'scroll') && cur.scrollWidth > cur.clientWidth + 1) {
+              return;
+            }
+          }
+          cur = cur.parentElement;
+        }
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
 
     const raycastSanctuarySandPoint = (clientX, clientY) => {
       this.pointer.x = (clientX / window.innerWidth) * 2 - 1;
@@ -8899,7 +8982,12 @@ class OceanMetaverseApp {
     dom.addEventListener('pointerdown', e => {
       downX = e.clientX;
       downY = e.clientY;
-      if (document.activeElement && document.activeElement.id === 'proximity-chat-input') {
+      if (
+        document.activeElement &&
+        (document.activeElement.id === 'proximity-chat-input' ||
+          document.activeElement.tagName === 'INPUT' ||
+          document.activeElement.tagName === 'TEXTAREA')
+      ) {
         document.activeElement.blur();
       }
 

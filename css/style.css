@@ -32,17 +32,40 @@
 }
 
 html, body {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: none;
   font-family: var(--font-sans);
   font-weight: 500;
   letter-spacing: -0.02em;
   background: #6ebef0;
   color: var(--text-white);
   -webkit-font-smoothing: antialiased;
+}
+
+.live-chat-messages,
+.wardrobe-scroll,
+.book-grid,
+.modal-body,
+.friends-list,
+.account-tab-body,
+.panel-body,
+.spots-scroll-area,
+.mixer-sliders,
+.timer-body,
+.admin-shell-list,
+.sanct-custom-options-scroll {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+input[type="range"] {
+  touch-action: pan-x;
 }
 
 h1, h2, h3, h4, .title-font, button, input, textarea {
