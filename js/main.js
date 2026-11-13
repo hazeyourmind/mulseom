@@ -7872,9 +7872,11 @@ class OceanMetaverseApp {
     this.sound.ensureReady();
     if (this._dalsuDevForceMode) {
       this._dalsuWasActiveForEndCheck = true;
-      const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-        ? this.world.getDalsuSpotWorldPos()
-        : { x: 4.2, y: 1.0, z: 11.2 };
+      const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
+        ? this.world.getDalsuMerchantBodyWorldPos()
+        : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+          ? this.world.getDalsuSpotWorldPos()
+          : { x: 4.2, y: 1.0, z: 11.2 });
       this.sound.playTreasureChime(dmPos);
       if (this.creaturesMgr) {
         this.creaturesMgr.spawnBubbleRing(dmPos, true);
@@ -7992,9 +7994,11 @@ class OceanMetaverseApp {
   }
 
   _countPeersInDalsuZone() {
-    const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-      ? this.world.getDalsuSpotWorldPos()
-      : { x: 4.2, y: 1.0, z: 11.2 };
+    const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
+      ? this.world.getDalsuMerchantBodyWorldPos()
+      : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+        ? this.world.getDalsuSpotWorldPos()
+        : { x: 4.2, y: 1.0, z: 11.2 });
     let count = 0;
     const localEligible = Boolean(
       this.activeSpace === 'public' &&
@@ -8036,9 +8040,11 @@ class OceanMetaverseApp {
       return;
     }
 
-    const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-      ? this.world.getDalsuSpotWorldPos()
-      : { x: 4.2, y: 1.0, z: 11.2 };
+    const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
+      ? this.world.getDalsuMerchantBodyWorldPos()
+      : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+        ? this.world.getDalsuSpotWorldPos()
+        : { x: 4.2, y: 1.0, z: 11.2 });
     this.sound.ensureReady();
     if (!this.isLyingOnTowel && !this.isPlayerResting && this.playerPos) {
       this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
@@ -8287,7 +8293,9 @@ class OceanMetaverseApp {
     this.approachingCreature = null;
     this.approachingTreasure = null;
 
-    const dmPos = this.world.getDalsuSpotWorldPos();
+    const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
+      ? this.world.getDalsuMerchantBodyWorldPos()
+      : this.world.getDalsuSpotWorldPos();
     const curDist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
     if (curDist <= 3.2 && this.waterState === 'land') {
       this.targetWalkPoint = null;
@@ -8301,14 +8309,16 @@ class OceanMetaverseApp {
       return;
     }
 
-    const baseAngle = Math.atan2(this.playerPos.z - dmPos.z, this.playerPos.x - dmPos.x);
-    let tx = dmPos.x - 2.3;
-    let tz = dmPos.z - 1.9;
-    const angles = [baseAngle, -Math.PI * 0.68, -Math.PI * 0.5, -Math.PI * 0.85, -Math.PI * 0.28];
+    // 모찌 앞쪽(명당 원 중심 방향) 모래사장으로 부드럽게 이동
+    const spotPos = this.world.getDalsuSpotWorldPos();
+    const toSpotAngle = Math.atan2(spotPos.z - dmPos.z, spotPos.x - dmPos.x);
+    let tx = spotPos.x;
+    let tz = spotPos.z;
+    const angles = [toSpotAngle, toSpotAngle - 0.35, toSpotAngle + 0.35, -Math.PI * 0.65, -Math.PI * 0.45];
     let found = false;
     for (let i = 0; i < angles.length && !found; i++) {
       const a = angles[i];
-      for (const rad of [2.5, 3.1, 3.7]) {
+      for (const rad of [2.4, 2.9, 3.5]) {
         const cx = dmPos.x + Math.cos(a) * rad;
         const cz = dmPos.z + Math.sin(a) * rad;
         if (this.world.getGroundHeight(cx, cz) >= 0.24 && !this.world.isPointBlockedBySunbed(cx, cz)) {
@@ -8353,9 +8363,11 @@ class OceanMetaverseApp {
 
   _triggerDalsuBundleOpen(sched) {
     if (!sched || !sched.isActive || this.activeSpace !== 'public' || !this.playerPos) return;
-    const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-      ? this.world.getDalsuSpotWorldPos()
-      : { x: 4.2, y: 1.0, z: 11.2 };
+    const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
+      ? this.world.getDalsuMerchantBodyWorldPos()
+      : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+        ? this.world.getDalsuSpotWorldPos()
+        : { x: 4.2, y: 1.0, z: 11.2 });
     const dist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
     const eligible = Boolean(this.isLyingOnTowel || dist <= 7.0);
     const participants = Math.max(1, this._countPeersInDalsuZone());
@@ -8474,48 +8486,26 @@ class OceanMetaverseApp {
     }
 
     const wrap = this._dalsuWrapEl || (this._dalsuWrapEl = document.getElementById('dalsu-event-wrap'));
-    const btn = this._dalsuBtnEl || (this._dalsuBtnEl = document.getElementById('dalsu-event-btn'));
-    const label = this._dalsuBtnLabelEl || (this._dalsuBtnLabelEl = document.getElementById('dalsu-event-label'));
     const devBtn = this._dalsuDevBtnEl || (this._dalsuDevBtnEl = document.getElementById('dalsu-dev-toggle-btn'));
-    if (!wrap || !btn || !label) return;
+    if (!wrap || !devBtn) return;
 
-    const showWrap = Boolean(inPublic && (sched.isActive || sched.canDev));
+    const showWrap = Boolean(inPublic && sched.canDev);
     if (wrap.classList.contains('hidden') === showWrap) {
       wrap.classList.toggle('hidden', !showWrap);
       wrap.hidden = !showWrap;
     }
-
-    if (devBtn) {
-      const showDev = Boolean(inPublic && sched.canDev && sched.isActive);
-      if (devBtn.classList.contains('hidden') === showDev) {
-        devBtn.classList.toggle('hidden', !showDev);
-        devBtn.hidden = !showDev;
-      }
-      if (showDev && devBtn.textContent !== '퇴근') {
-        devBtn.textContent = '퇴근';
-      }
+    if (devBtn.classList.contains('hidden') === showWrap) {
+      devBtn.classList.toggle('hidden', !showWrap);
+      devBtn.hidden = !showWrap;
     }
 
+    this._lastDalsuSecondShown = totalSec;
+    this._dalsuActiveShown = sched.isActive;
     if (!showWrap) return;
 
-    if (
-      forceUi ||
-      this._lastDalsuSecondShown !== totalSec ||
-      this._dalsuActiveShown !== sched.isActive
-    ) {
-      this._lastDalsuSecondShown = totalSec;
-      this._dalsuActiveShown = sched.isActive;
-      btn.classList.toggle('is-sleeping', !sched.isActive);
-      btn.classList.toggle('is-urgent', isUrgent);
-      if (!sched.isActive) {
-        const nextText = '모찌 휴식 중 · 클릭 소환';
-        if (label.textContent !== nextText) label.textContent = nextText;
-      } else {
-        const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
-        const ss = String(remainSec % 60).padStart(2, '0');
-        const nextText = `보따리 오픈 ${mm}:${ss} · 명당 ${zoneCount}명`;
-        if (label.textContent !== nextText) label.textContent = nextText;
-      }
+    const nextDevText = sched.isActive ? '모찌 퇴근' : '모찌 소환';
+    if (devBtn.textContent !== nextDevText) {
+      devBtn.textContent = nextDevText;
     }
   }
 
@@ -17416,9 +17406,11 @@ class OceanMetaverseApp {
         if (dDalsuTarget <= 0.85) {
           this._pendingDalsuTowel = false;
           this.targetWalkPoint = null;
-          const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-            ? this.world.getDalsuSpotWorldPos()
-            : { x: 4.2, z: 11.2 };
+          const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
+            ? this.world.getDalsuMerchantBodyWorldPos()
+            : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+              ? this.world.getDalsuSpotWorldPos()
+              : { x: 4.2, z: 11.2 });
           this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
           if (this.player && this.player.group) {
             this.player.group.rotation.y = this.playerRotY;

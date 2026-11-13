@@ -4248,10 +4248,12 @@ class IslandOceanWorld {
       }
     }
 
-    // 3-B) 보따리 해달 달수 명당 자리 (반경 1.45m 이내 몸통 겹침 방지)
+    // 3-B) 보따리 물범 모찌 명당 자리 (반경 1.45m 이내 몸통 겹침 방지)
     if (this.dalsuMerchant) {
       const dm = this.dalsuMerchant;
-      if (Math.hypot(px - dm.x, pz - dm.z) <= 1.45) return true;
+      const bx = Number.isFinite(dm.bodyX) ? dm.bodyX : dm.x;
+      const bz = Number.isFinite(dm.bodyZ) ? dm.bodyZ : dm.z;
+      if (Math.hypot(px - bx, pz - bz) <= 1.45) return true;
     }
 
     // 4) 장소 이동 이정표 (반경 1.5m 이내)
@@ -6212,6 +6214,15 @@ class IslandOceanWorld {
     const y = this.getGroundHeight(x, z);
     const rotY = Math.atan2(-x, 4.2 - z);
 
+    // 모찌 본체·전자시계·안내판은 명당 원 중심에서 바다 물가 쪽 가장자리(3.4m 뒤)에 배치
+    const edgeDist = 3.4;
+    const bodyX = x - Math.sin(rotY) * edgeDist;
+    const bodyZ = z - Math.cos(rotY) * edgeDist;
+    const bodyY = this.getGroundHeight(bodyX, bodyZ);
+    const localBodyX = bodyX - x;
+    const localBodyY = bodyY - y;
+    const localBodyZ = bodyZ - z;
+
     const rootGroup = new THREE.Group();
     rootGroup.position.set(x, y, z);
     this.publicSpaceGroup.add(rootGroup);
@@ -6287,8 +6298,9 @@ class IslandOceanWorld {
     zoneRim.position.y = 0;
     zoneRingGroup.add(zoneRim);
 
-    // 2) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '달수'
+    // 2) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '모찌'
     const otterRoot = new THREE.Group();
+    otterRoot.position.set(localBodyX, localBodyY, localBodyZ);
     otterRoot.rotation.y = rotY;
     otterRoot.visible = false;
     rootGroup.add(otterRoot);
@@ -6559,14 +6571,20 @@ class IslandOceanWorld {
     otterHitMesh.userData.dalsuMerchant = 'otter';
     otterRoot.add(otterHitMesh);
 
-    // 2-B) 달수 바로 앞쪽 옆에 세워둔 커다란 스탠드형 3D 디지털 LED 전자시계
+    // 2-B) 모찌 바로 앞쪽 옆에 세워둔 커다란 스탠드형 3D 디지털 LED 전자시계
     const clockStandRoot = new THREE.Group();
+    clockStandRoot.position.set(localBodyX, localBodyY, localBodyZ);
     clockStandRoot.rotation.y = rotY;
     clockStandRoot.visible = false;
     rootGroup.add(clockStandRoot);
 
     const clockStandOffset = new THREE.Group();
-    clockStandOffset.position.set(2.35, 0, 0.72);
+    const offX = 2.35;
+    const offZ = 0.72;
+    const clockWX = bodyX + offX * Math.cos(rotY) + offZ * Math.sin(rotY);
+    const clockWZ = bodyZ - offX * Math.sin(rotY) + offZ * Math.cos(rotY);
+    const clockWY = this.getGroundHeight(clockWX, clockWZ);
+    clockStandOffset.position.set(offX, clockWY - bodyY, offZ);
     clockStandOffset.rotation.y = -0.22;
     clockStandRoot.add(clockStandOffset);
 
@@ -6615,6 +6633,7 @@ class IslandOceanWorld {
 
     // 3) 비출현 상태: 나무 출근 예고 푯말 & 작은 보따리
     const signpostRoot = new THREE.Group();
+    signpostRoot.position.set(localBodyX, localBodyY, localBodyZ);
     signpostRoot.rotation.y = rotY;
     signpostRoot.visible = true;
     rootGroup.add(signpostRoot);
@@ -6726,6 +6745,9 @@ class IslandOceanWorld {
       x,
       y,
       z,
+      bodyX,
+      bodyY,
+      bodyZ,
       baseRotY: rotY,
       zoneRadius: 6.2,
       rootGroup,
@@ -6786,29 +6808,39 @@ class IslandOceanWorld {
     ctx.lineWidth = 6;
     ctx.strokeRect(10, 10, w - 20, h - 20);
 
-    // 윗줄: 보따리 오픈까지 + 현재 명당 인원 배지
+    // 윗줄: 보따리 오픈까지 + 크고 선명한 네온 시안 '명당 N명' 캡슐 배지
     ctx.fillStyle = '#a5f3fc';
-    ctx.font = 'bold 30px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = 'bold 28px "Pretendard Variable", Pretendard, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('보따리 오픈까지', 30, 52);
+    ctx.fillText('보따리 오픈까지', 28, 56);
 
     const badgeText = `명당 ${countClamped}명`;
-    ctx.font = 'bold 26px "Pretendard Variable", Pretendard, sans-serif';
-    const bw = Math.max(122, ctx.measureText(badgeText).width + 32);
-    const bx = w - bw - 28;
-    const by = 28;
-    ctx.fillStyle = countClamped >= 3 ? '#06b6d4' : (countClamped === 2 ? '#14b8a6' : '#1e3a5f');
+    ctx.font = 'bold 34px "Pretendard Variable", Pretendard, sans-serif';
+    const bw = Math.max(176, ctx.measureText(badgeText).width + 44);
+    const bh = 58;
+    const bx = w - bw - 24;
+    const by = 24;
+    ctx.save();
+    ctx.shadowColor = 'rgba(34, 211, 238, 0.55)';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = countClamped >= 3 ? '#0891b2' : (countClamped === 2 ? '#0d9488' : '#0f2f4f');
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(bx, by, bw, 46, 23);
+      ctx.roundRect(bx, by, bw, bh, 29);
     } else {
-      ctx.rect(bx, by, bw, 46);
+      ctx.rect(bx, by, bw, bh);
     }
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#ecfeff';
+    ctx.font = 'bold 34px "Pretendard Variable", Pretendard, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(badgeText, bx + bw * 0.5, by + 24);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeText, bx + bw * 0.5, by + bh * 0.5 + 1);
 
     // 아랫줄: 큼직한 LED 디지털 숫자 카운트다운
     const mm = String(Math.floor(secClamped / 60)).padStart(2, '0');
@@ -6817,11 +6849,11 @@ class IslandOceanWorld {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 124px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+    ctx.font = 'bold 118px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
     ctx.shadowColor = urgentFlag ? 'rgba(94, 234, 212, 0.85)' : 'rgba(56, 189, 248, 0.65)';
     ctx.shadowBlur = urgentFlag ? 24 : 16;
     ctx.fillStyle = urgentFlag ? (blinkPhase === 0 ? '#5eead4' : '#ecfeff') : '#67e8f9';
-    ctx.fillText(timeText, w * 0.5, 162);
+    ctx.fillText(timeText, w * 0.5, 168);
     ctx.restore();
 
     dm.clockTex.needsUpdate = true;
@@ -6835,6 +6867,16 @@ class IslandOceanWorld {
 
   getDalsuMerchantWorldPos() {
     return this.getDalsuSpotWorldPos();
+  }
+
+  getDalsuMerchantBodyWorldPos() {
+    if (!this.dalsuMerchant) return this.getDalsuSpotWorldPos();
+    const dm = this.dalsuMerchant;
+    return {
+      x: Number.isFinite(dm.bodyX) ? dm.bodyX : dm.x,
+      y: Number.isFinite(dm.bodyY) ? dm.bodyY : dm.y,
+      z: Number.isFinite(dm.bodyZ) ? dm.bodyZ : dm.z
+    };
   }
 
   setDalsuVisible(isActive) {
@@ -6901,9 +6943,11 @@ class IslandOceanWorld {
 
     // 가까이 온 플레이어를 살짝 바라보는 다정한 시선
     if (Number.isFinite(px) && Number.isFinite(pz)) {
-      const dist = Math.hypot(px - dm.x, pz - dm.z);
+      const bx = Number.isFinite(dm.bodyX) ? dm.bodyX : dm.x;
+      const bz = Number.isFinite(dm.bodyZ) ? dm.bodyZ : dm.z;
+      const dist = Math.hypot(px - bx, pz - bz);
       if (dist < 10.5 && dist > 0.4) {
-        const wantYaw = Math.atan2(px - dm.x, pz - dm.z);
+        const wantYaw = Math.atan2(px - bx, pz - bz);
         let diff = wantYaw - dm.otterRoot.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
