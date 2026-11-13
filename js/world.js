@@ -4248,12 +4248,12 @@ class IslandOceanWorld {
       }
     }
 
-    // 3-B) 보따리 물범 모찌 명당 자리 (반경 1.45m 이내 몸통 겹침 방지)
+    // 3-B) 보따리 물범 모찌 명당 자리 (반경 1.75m 이내 몸통 겹침 방지)
     if (this.dalsuMerchant) {
       const dm = this.dalsuMerchant;
       const bx = Number.isFinite(dm.bodyX) ? dm.bodyX : dm.x;
       const bz = Number.isFinite(dm.bodyZ) ? dm.bodyZ : dm.z;
-      if (Math.hypot(px - bx, pz - bz) <= 1.45) return true;
+      if (Math.hypot(px - bx, pz - bz) <= 1.75) return true;
     }
 
     // 4) 장소 이동 이정표 (반경 1.5m 이내)
@@ -6298,7 +6298,7 @@ class IslandOceanWorld {
     zoneRim.position.y = 0;
     zoneRingGroup.add(zoneRim);
 
-    // 2) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '모찌'
+    // 2) 출현 상태: 2.0배 크기의 뽀송한 순백 아기하프물범 '모찌'
     const otterRoot = new THREE.Group();
     otterRoot.position.set(localBodyX, localBodyY, localBodyZ);
     otterRoot.rotation.y = rotY;
@@ -6306,148 +6306,193 @@ class IslandOceanWorld {
     rootGroup.add(otterRoot);
 
     const otterGroup = new THREE.Group();
-    otterGroup.scale.setScalar(1.45);
+    otterGroup.scale.setScalar(2.0);
     otterRoot.add(otterGroup);
 
-    const otterShadow = this._createContactShadowDisc(0.98, 0.96, 0.36);
+    const otterShadow = this._createContactShadowDisc(1.12, 1.08, 0.36);
     otterShadow.position.set(0, 0.015, 0);
     otterGroup.add(otterShadow);
 
-    const sealWhiteMat = this._makeSoftMat('#f8fbff', { roughness: 0.68, soften: 0.50 });
-    const sealBellyMat = this._makeSoftMat('#eef4fb', { roughness: 0.72, soften: 0.50 });
-    const sealFlipperMat = this._makeSoftMat('#e3edf8', { roughness: 0.70, soften: 0.45 });
+    const sealWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.22,
+      roughness: 0.72,
+      metalness: 0.0
+    });
+    const sealBellyMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0xe0f2fe,
+      emissiveIntensity: 0.16,
+      roughness: 0.76,
+      metalness: 0.0
+    });
+    const sealFlipperMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.18,
+      roughness: 0.72,
+      metalness: 0.0
+    });
     const blushMat = new THREE.MeshBasicMaterial({ color: 0xff9aa2 });
     const noseMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.22 });
-    const whiskerMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.14 });
+    const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xf9a8d4 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12 });
     const eyeShineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const bandanaMat = this._makeSoftMat('#d94f3d', { roughness: 0.62, soften: 0.40 });
-    const hatStrawMat = this._makeSoftMat('#eab66a', { roughness: 0.68, soften: 0.45 });
+    const coralMat = this._makeSoftMat('#fb7185', { roughness: 0.56, soften: 0.45 });
+    const mintMat = this._makeSoftMat('#2dd4bf', { roughness: 0.54, soften: 0.45 });
+    const hatNavyMat = this._makeSoftMat('#1e3a5f', { roughness: 0.58, soften: 0.42 });
+    const hatAquaMat = this._makeSoftMat('#38bdf8', { roughness: 0.52, soften: 0.45 });
     const stickWoodMat = this._makeSoftMat('#8b5a2b', { roughness: 0.75, soften: 0.35 });
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xffd166,
       emissive: 0xf59e0b,
-      emissiveIntensity: 0.38,
-      roughness: 0.28,
+      emissiveIntensity: 0.42,
+      roughness: 0.26,
       metalness: 0.28
     });
     const brightStarMat = new THREE.MeshStandardMaterial({
       color: 0xffe484,
       emissive: 0xffbe0b,
-      emissiveIntensity: 0.62,
-      roughness: 0.22
+      emissiveIntensity: 0.68,
+      roughness: 0.20
     });
 
     const bodyPivot = new THREE.Group();
     otterGroup.add(bodyPivot);
 
-    // 토실토실한 하얀 하프물범 몸통 & 크림화이트 배
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.44, 22, 18), sealWhiteMat);
-    torso.scale.set(1.08, 1.14, 1.02);
-    torso.position.set(0, 0.53, 0);
+    // 토실토실하게 주저앉은 순백 아기물범 체형 (넓고 동글동글한 하체 + 부드러운 상체)
+    const lowerHip = new THREE.Mesh(new THREE.SphereGeometry(0.49, 22, 16), sealWhiteMat);
+    lowerHip.scale.set(1.18, 0.78, 1.12);
+    lowerHip.position.set(0, 0.34, -0.04);
+    lowerHip.castShadow = true;
+    lowerHip.receiveShadow = true;
+    bodyPivot.add(lowerHip);
+
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 22, 18), sealWhiteMat);
+    torso.scale.set(1.06, 1.04, 1.00);
+    torso.position.set(0, 0.62, 0.02);
     torso.castShadow = true;
     torso.receiveShadow = true;
     bodyPivot.add(torso);
 
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), sealBellyMat);
-    belly.scale.set(0.94, 1.02, 0.48);
-    belly.position.set(0, 0.51, 0.26);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 14), sealBellyMat);
+    belly.scale.set(1.02, 0.94, 0.52);
+    belly.position.set(0, 0.44, 0.27);
     bodyPivot.add(belly);
 
-    // 물범 특유의 뒤쪽 둥근 하체 & V자 꼬리 지느러미
-    const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), sealWhiteMat);
-    tailBase.scale.set(0.92, 0.58, 1.35);
-    tailBase.position.set(0, 0.20, -0.36);
-    tailBase.rotation.x = 0.16;
+    // 바닥에 닿은 통통한 뒷꼬리 & V자 꼬리 지느러미
+    const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), sealWhiteMat);
+    tailBase.scale.set(0.96, 0.56, 1.38);
+    tailBase.position.set(0, 0.17, -0.42);
+    tailBase.rotation.x = 0.12;
     tailBase.castShadow = true;
     bodyPivot.add(tailBase);
 
     [-1, 1].forEach(side => {
-      const tailFin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), sealFlipperMat);
-      tailFin.scale.set(0.68, 0.26, 1.38);
-      tailFin.position.set(side * 0.14, 0.10, -0.60);
-      tailFin.rotation.y = side * 0.36;
-      tailFin.rotation.x = -0.10;
+      const tailFin = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 10), sealFlipperMat);
+      tailFin.scale.set(0.72, 0.26, 1.42);
+      tailFin.position.set(side * 0.16, 0.08, -0.68);
+      tailFin.rotation.y = side * 0.38;
+      tailFin.rotation.x = -0.06;
       tailFin.castShadow = true;
       bodyPivot.add(tailFin);
     });
 
-    // 목에 두른 빨간 상인 스카프(두건)
-    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.066, 10, 24), bandanaMat);
-    scarfRing.rotation.x = Math.PI / 2 + 0.12;
+    // 화사한 코랄/민트 배색 머플러 & 앞쪽 매듭 리본 포인트
+    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.068, 10, 24), coralMat);
+    scarfRing.rotation.x = Math.PI / 2 + 0.10;
     scarfRing.position.set(0, 0.87, 0.04);
     bodyPivot.add(scarfRing);
 
-    const scarfKnot = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 8), bandanaMat);
-    scarfKnot.rotation.z = -0.35;
-    scarfKnot.rotation.x = -0.22;
-    scarfKnot.position.set(0.12, 0.77, 0.31);
-    bodyPivot.add(scarfKnot);
+    const scarfMintTrim = new THREE.Mesh(new THREE.TorusGeometry(0.345, 0.024, 8, 24), mintMat);
+    scarfMintTrim.rotation.x = Math.PI / 2 + 0.10;
+    scarfMintTrim.position.set(0, 0.84, 0.045);
+    bodyPivot.add(scarfMintTrim);
 
-    // 물범 앞지느러미(양옆 납작한 패들 지느러미)
+    const scarfCenterKnot = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), coralMat);
+    scarfCenterKnot.position.set(0.06, 0.84, 0.36);
+    bodyPivot.add(scarfCenterKnot);
+
+    const scarfTailA = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.21, 8), coralMat);
+    scarfTailA.rotation.set(-0.24, 0, -0.38);
+    scarfTailA.position.set(0.14, 0.74, 0.34);
+    bodyPivot.add(scarfTailA);
+
+    const scarfTailB = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.18, 8), mintMat);
+    scarfTailB.rotation.set(-0.26, 0, 0.32);
+    scarfTailB.position.set(-0.02, 0.75, 0.35);
+    bodyPivot.add(scarfTailB);
+
+    // 물범 앞지느러미(오른 지느러미는 막대기 앞쪽을 꼭 쥐도록 앞으로 들어올림)
     const makeFlipperPivot = side => {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.39, 0.66, 0.11);
-      const finMesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), sealFlipperMat);
-      finMesh.scale.set(0.56, 1.28, 0.92);
-      finMesh.position.set(side * 0.07, -0.15, 0.11);
-      finMesh.rotation.x = -0.55;
-      finMesh.rotation.z = -side * 0.42;
+      pivot.position.set(side * 0.41, 0.64, 0.12);
+      const finMesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 10), sealFlipperMat);
+      finMesh.scale.set(0.58, 1.26, 0.94);
+      finMesh.position.set(side * 0.06, -0.14, 0.10);
+      finMesh.rotation.x = -0.52;
+      finMesh.rotation.z = -side * 0.36;
       finMesh.castShadow = true;
       pivot.add(finMesh);
       return pivot;
     };
     const leftArmPivot = makeFlipperPivot(-1);
     const rightArmPivot = makeFlipperPivot(1);
+    rightArmPivot.rotation.set(-0.92, 0.18, -0.15);
     bodyPivot.add(leftArmPivot);
     bodyPivot.add(rightArmPivot);
 
-    // 오른손으로 잡고 어깨 뒤로 짊어진 나무 막대기 & 끝에 대롱대롱 매달린 큰 보따리(봇짐)
+    // 오른손으로 꼭 쥔 나무 막대기 & 어깨 위를 지나 뒤로 뻗은 풍성한 별모래 보따리
     const bundleTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#e76f51';
+      ctx.fillStyle = '#fb7185';
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#f4a261';
+      ctx.fillStyle = '#fde047';
       for (let py = 0; py < h; py += 32) {
         for (let px = 0; px < w; px += 32) {
           ctx.beginPath();
-          ctx.arc(px + 16, py + 16, 8, 0, Math.PI * 2);
+          ctx.arc(px + 16, py + 16, 7.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-      ctx.fillStyle = '#ffe8d6';
+      ctx.fillStyle = '#a5f3fc';
       for (let py = 16; py < h; py += 32) {
         for (let px = 16; px < w; px += 32) {
           ctx.beginPath();
-          ctx.arc(px + 16, py + 16, 4, 0, Math.PI * 2);
+          ctx.arc(px + 16, py + 16, 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     });
-    const bundleClothMat = new THREE.MeshStandardMaterial({ map: bundleTex, roughness: 0.72 });
+    const bundleClothMat = new THREE.MeshStandardMaterial({ map: bundleTex, roughness: 0.66 });
 
-    // 오른쪽 앞지느러미가 막대기 앞쪽 끝을 쥐고 어깨 위를 지나 뒤로 뻗음
+    // 오른 앞지느러미 손끝 위치에서 시작해 어깨 위를 자연스럽게 걸쳐 뒤로 뻗음
     const stickAnchor = new THREE.Group();
-    stickAnchor.position.set(0.36, 0.80, 0.16);
+    stickAnchor.position.set(0.41, 0.64, 0.30);
     bodyPivot.add(stickAnchor);
 
     const stickPivot = new THREE.Group();
-    stickPivot.rotation.x = -1.16;
-    stickPivot.rotation.z = -0.10;
+    stickPivot.rotation.x = -1.06;
+    stickPivot.rotation.z = -0.12;
     stickAnchor.add(stickPivot);
 
-    const staffMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.56, 10), stickWoodMat);
-    staffMesh.position.set(0, 0.44, 0);
+    const staffMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.62, 10), stickWoodMat);
+    staffMesh.position.set(0, 0.52, 0);
     staffMesh.castShadow = true;
     stickPivot.add(staffMesh);
 
-    const staffTipKnob = new THREE.Mesh(new THREE.SphereGeometry(0.050, 10, 8), goldMat);
-    staffTipKnob.position.set(0, 1.22, 0);
+    const staffFrontKnob = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), goldMat);
+    staffFrontKnob.position.set(0, -0.28, 0);
+    stickPivot.add(staffFrontKnob);
+
+    const staffTipKnob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), goldMat);
+    staffTipKnob.position.set(0, 1.33, 0);
     stickPivot.add(staffTipKnob);
 
-    // 막대기 뒤쪽 끝에서 중력 방향으로 대롱대롱 매달린 큰 보따리
+    // 막대기 뒤쪽 끝에서 중력 방향으로 매달린 큼직하고 복스러운 보따리 + 황금 방울
     const bundleHangPivot = new THREE.Group();
-    bundleHangPivot.position.set(0, 1.15, 0);
-    bundleHangPivot.rotation.x = 1.16;
+    bundleHangPivot.position.set(0, 1.24, 0);
+    bundleHangPivot.rotation.x = 1.06;
     stickPivot.add(bundleHangPivot);
 
     const bundleCord = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), goldMat);
@@ -6455,38 +6500,45 @@ class IslandOceanWorld {
     bundleHangPivot.add(bundleCord);
 
     const bundleGroup = new THREE.Group();
-    bundleGroup.position.set(0, -0.44, 0);
+    bundleGroup.position.set(0, -0.46, 0);
     bundleHangPivot.add(bundleGroup);
 
-    const sackMesh = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), bundleClothMat);
-    sackMesh.scale.set(1.06, 1.02, 0.98);
+    const sackMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), bundleClothMat);
+    sackMesh.scale.set(1.08, 1.02, 0.98);
     sackMesh.castShadow = true;
     bundleGroup.add(sackMesh);
 
-    const sackTieRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.038, 8, 20), goldMat);
+    const sackTieRing = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.042, 8, 20), goldMat);
     sackTieRing.rotation.x = Math.PI / 2;
-    sackTieRing.position.set(0, 0.29, 0.01);
+    sackTieRing.position.set(0, 0.34, 0.01);
     bundleGroup.add(sackTieRing);
 
+    // 황금빛 방울 장식
+    const goldBell = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), goldMat);
+    goldBell.position.set(0, 0.25, 0.24);
+    bundleGroup.add(goldBell);
+
     [
-      [-0.11, 0.35, 0, 0.28, 0.0],
-      [0.11, 0.35, 0, -0.28, 0.0],
-      [0, 0.35, 0.11, 0.0, -0.28],
-      [0, 0.35, -0.11, 0.0, 0.28]
+      [-0.12, 0.41, 0, 0.30, 0.0],
+      [0.12, 0.41, 0, -0.30, 0.0],
+      [0, 0.41, 0.12, 0.0, -0.30],
+      [0, 0.41, -0.12, 0.0, 0.30]
     ].forEach(([kx, ky, kz, rz, rx]) => {
-      const earTie = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.19, 8), bundleClothMat);
+      const earTie = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.22, 8), bundleClothMat);
       earTie.position.set(kx, ky, kz);
       earTie.rotation.set(rx, 0, rz);
       bundleGroup.add(earTie);
     });
 
-    // 보따리 위로 쏟아질 듯 삐져나온 황금 별모래 결정들
+    // 보따리 윗부분과 옆면에서 크고 영롱하게 삐져나온 황금 별모래 결정들
     const bundleStars = [];
     [
-      [0, 0.37, 0.02, 0.12],
-      [-0.09, 0.35, -0.04, 0.095],
-      [0.09, 0.36, 0.06, 0.10],
-      [0.02, 0.44, -0.03, 0.08]
+      [0, 0.46, 0.02, 0.155],
+      [-0.12, 0.42, -0.05, 0.125],
+      [0.12, 0.43, 0.07, 0.13],
+      [0.02, 0.55, -0.03, 0.11],
+      [-0.26, 0.22, 0.24, 0.105],
+      [0.28, 0.20, -0.18, 0.10]
     ].forEach(([sx, sy, sz, sr], idx) => {
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), brightStarMat);
       star.position.set(sx, sy, sz);
@@ -6495,79 +6547,118 @@ class IslandOceanWorld {
       bundleStars.push({ mesh: star, baseY: sy, phase: idx * 1.4 });
     });
 
-    // 동글동글 귀 없는 하얀 물범 얼굴 & 상인 모자
+    // 동글동글 귀 없는 순백 물범 얼굴 & 초롱초롱한 젤리 눈 + ω 입매
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.07, 0.04);
+    headGroup.position.set(0, 1.06, 0.06);
     bodyPivot.add(headGroup);
 
-    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 18), sealWhiteMat);
-    headSphere.scale.set(1.12, 0.98, 1.04);
+    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.37, 22, 18), sealWhiteMat);
+    headSphere.scale.set(1.14, 0.98, 1.04);
     headSphere.castShadow = true;
     headGroup.add(headSphere);
 
-    // 물범 특유의 통통한 입가 볼록살
+    // 물범 특유의 통통한 양 볼 주둥이 + ω 입매 + 젤리 눈
     [-1, 1].forEach(side => {
-      const cheekPuff = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), sealWhiteMat);
-      cheekPuff.scale.set(1.08, 0.86, 0.82);
-      cheekPuff.position.set(side * 0.095, -0.055, 0.31);
+      const cheekPuff = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), sealWhiteMat);
+      cheekPuff.scale.set(1.06, 0.88, 0.84);
+      cheekPuff.position.set(side * 0.088, -0.055, 0.335);
       headGroup.add(cheekPuff);
 
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), eyeMat);
-      eye.position.set(side * 0.14, 0.065, 0.325);
+      // ω 모양 볼록 입매 곡선
+      const smileCurve = new THREE.Mesh(
+        new THREE.TorusGeometry(0.042, 0.0085, 6, 12, Math.PI),
+        noseMat
+      );
+      smileCurve.rotation.x = Math.PI;
+      smileCurve.position.set(side * 0.046, -0.062, 0.425);
+      headGroup.add(smileCurve);
+
+      // 크고 초롱초롱한 젤리 눈 + 하얀 하이라이트 2점
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), eyeMat);
+      eye.scale.set(0.96, 1.08, 0.88);
+      eye.position.set(side * 0.165, 0.070, 0.315);
       headGroup.add(eye);
 
-      const eyeShine = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), eyeShineMat);
-      eyeShine.position.set(side * 0.14 + 0.015, 0.082, 0.362);
-      headGroup.add(eyeShine);
+      const eyeShineA = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeShineMat);
+      eyeShineA.position.set(side * 0.165 + 0.016, 0.092, 0.358);
+      headGroup.add(eyeShineA);
 
-      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), blushMat);
-      blush.scale.set(1.20, 0.72, 0.32);
-      blush.position.set(side * 0.22, -0.045, 0.30);
+      const eyeShineB = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), eyeShineMat);
+      eyeShineB.position.set(side * 0.165 - 0.014, 0.054, 0.356);
+      headGroup.add(eyeShineB);
+
+      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), blushMat);
+      blush.scale.set(1.24, 0.72, 0.32);
+      blush.position.set(side * 0.235, -0.040, 0.285);
       headGroup.add(blush);
 
-      // 깜찍한 수염 3가닥
-      [-0.025, 0, 0.025].forEach((wy, wIdx) => {
-        const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.15, 4), whiskerMat);
+      // 연한 핑크빛 수염 3가닥
+      [-0.026, 0, 0.026].forEach((wy, wIdx) => {
+        const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.003, 0.16, 4), whiskerMat);
         whisker.rotation.z = Math.PI / 2 + side * (wIdx - 1) * 0.14;
         whisker.rotation.y = -side * 0.25;
-        whisker.position.set(side * 0.20, -0.05 + wy, 0.34);
+        whisker.position.set(side * 0.21, -0.05 + wy, 0.345);
         headGroup.add(whisker);
       });
     });
 
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), noseMat);
-    nose.scale.set(1.22, 0.84, 0.72);
-    nose.position.set(0, 0.005, 0.395);
+    nose.scale.set(1.24, 0.82, 0.72);
+    nose.position.set(0, 0.005, 0.405);
     headGroup.add(nose);
 
-    // 앙증맞은 상인 모자 & 붉은 두건 띠
+    // 시그니처 파스텔 아쿠아/네이비 상인 모자 + 큼직한 황금 별모래 브로치
     const hatGroup = new THREE.Group();
-    hatGroup.position.set(0, 0.30, -0.01);
-    hatGroup.rotation.x = -0.10;
-    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.045, 22), hatStrawMat);
+    hatGroup.position.set(0, 0.31, -0.01);
+    hatGroup.rotation.x = -0.12;
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.39, 0.048, 22), hatAquaMat);
     hatBrim.castShadow = true;
     hatGroup.add(hatBrim);
-    const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.18, 18), hatStrawMat);
-    hatCrown.position.y = 0.095;
+    const hatCrown = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hatNavyMat);
+    hatCrown.scale.set(1.06, 0.92, 1.06);
+    hatCrown.position.y = 0.02;
     hatCrown.castShadow = true;
     hatGroup.add(hatCrown);
-    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.245, 0.055, 18), bandanaMat);
-    hatBand.position.y = 0.055;
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.242, 0.254, 0.055, 20), mintMat);
+    hatBand.position.y = 0.048;
     hatGroup.add(hatBand);
-    const hatCoin = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.025, 14), goldMat);
-    hatCoin.rotation.x = Math.PI / 2;
-    hatCoin.position.set(0, 0.075, 0.235);
-    hatGroup.add(hatCoin);
+
+    const broochRim = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 8, 16), goldMat);
+    broochRim.position.set(0, 0.095, 0.242);
+    hatGroup.add(broochRim);
+    const hatStarBrooch = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), brightStarMat);
+    hatStarBrooch.position.set(0, 0.095, 0.252);
+    hatStarBrooch.rotation.set(0.2, 0.4, 0.2);
+    hatGroup.add(hatStarBrooch);
     headGroup.add(hatGroup);
 
-    // 이름표 앵커 & 클릭 히트박스
+    // 모찌 주변을 천천히 맴도는 은은한 황금/시안 반딧불이 별빛 6개
+    const mochiFireflies = [];
+    const fireflyGoldMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 });
+    const fireflyCyanMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 6; i++) {
+      const fMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.055, 0),
+        i % 2 === 0 ? fireflyGoldMat : fireflyCyanMat
+      );
+      otterRoot.add(fMesh);
+      mochiFireflies.push({
+        mesh: fMesh,
+        radius: 1.18 + (i % 3) * 0.18,
+        baseY: 0.65 + (i % 3) * 0.48,
+        speed: 0.65 + (i % 2) * 0.25,
+        phase: (i / 6) * Math.PI * 2
+      });
+    }
+
+    // 이름표 앵커 & 클릭 히트박스 (2.0배 확대에 맞춰 상향)
     const labelAnchor = new THREE.Object3D();
-    labelAnchor.position.set(0, 2.38, 0);
+    labelAnchor.position.set(0, 3.08, 0);
     otterRoot.add(labelAnchor);
 
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const otterHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 10), hitMat);
-    otterHitMesh.position.set(0, 1.15, 0);
+    const otterHitMesh = new THREE.Mesh(new THREE.SphereGeometry(2.15, 10, 10), hitMat);
+    otterHitMesh.position.set(0, 1.45, 0);
     otterHitMesh.userData.dalsuMerchant = 'otter';
     otterRoot.add(otterHitMesh);
 
@@ -6816,6 +6907,7 @@ class IslandOceanWorld {
       stickPivot,
       bundleHangPivot,
       bundleStars,
+      mochiFireflies,
       clockStandRoot,
       clockCanvas,
       clockCtx,
@@ -6990,8 +7082,8 @@ class IslandOceanWorld {
       dm.headGroup.rotation.x = Math.sin(t * 2.1) * 0.03;
       dm.leftArmPivot.rotation.x = Math.sin(t * 2.2) * 0.06;
       dm.leftArmPivot.rotation.z = 0;
-      dm.rightArmPivot.rotation.x = Math.sin(t * 2.2 + 0.3) * 0.06;
-      dm.rightArmPivot.rotation.z = 0;
+      dm.rightArmPivot.rotation.x = -0.92 + Math.sin(t * 2.2 + 0.3) * 0.04;
+      dm.rightArmPivot.rotation.z = -0.15;
     }
 
     // 가까이 온 플레이어를 살짝 바라보는 다정한 시선
@@ -7013,15 +7105,29 @@ class IslandOceanWorld {
       }
     }
 
-    // 2) 막대기 끝 보따리 흔들림 & 황금 별모래 결정 반짝 회전
+    // 2) 막대기 끝 보따리 흔들림 & 황금 별모래 결정 반짝 회전 & 반딧불이 별빛
     if (dm.bundleHangPivot) {
       dm.bundleHangPivot.rotation.z = Math.sin(t * (dancing ? 7.8 : 2.1)) * (dancing ? 0.22 : 0.06);
-      dm.bundleHangPivot.rotation.x = 1.16 + Math.cos(t * (dancing ? 7.8 : 1.7)) * (dancing ? 0.14 : 0.04);
+      dm.bundleHangPivot.rotation.x = 1.06 + Math.cos(t * (dancing ? 7.8 : 1.7)) * (dancing ? 0.14 : 0.04);
     }
     for (let i = 0; i < dm.bundleStars.length; i++) {
       const bs = dm.bundleStars[i];
       bs.mesh.rotation.y += dt * (dancing ? 2.4 : 0.9);
       bs.mesh.position.y = bs.baseY + Math.sin(t * 2.8 + bs.phase) * 0.025;
+    }
+    if (dm.mochiFireflies) {
+      for (let i = 0; i < dm.mochiFireflies.length; i++) {
+        const ff = dm.mochiFireflies[i];
+        const ang = t * ff.speed + ff.phase;
+        ff.mesh.position.set(
+          Math.cos(ang) * ff.radius,
+          ff.baseY + Math.sin(t * 2.2 + ff.phase) * 0.18,
+          Math.sin(ang) * ff.radius
+        );
+        ff.mesh.rotation.y += dt * 2.0;
+        const sc = 0.75 + 0.35 * Math.sin(t * 3.5 + ff.phase);
+        ff.mesh.scale.setScalar(sc);
+      }
     }
 
     // 3) 반경 6.2m 명당 존 링 은은한 호흡 글로우
