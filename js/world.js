@@ -6659,16 +6659,11 @@ class IslandOceanWorld {
       bodyZ,
       baseRotY: rotY,
       seatIndex: 0,
-      localOffX: -3.80,
-      localOffZ: -2.85,
       clockOffX: offX,
       clockOffZ: offZ,
       clockWorldX: clockWX,
       clockWorldZ: clockWZ,
-      zoneRadius: 3.6,
       rootGroup,
-      zoneRingGroup: null,
-      zoneDiscMat: null,
       otterRoot,
       otterGroup,
       bodyPivot,
@@ -6722,14 +6717,8 @@ class IslandOceanWorld {
       wy = Number.isFinite(seat.worldY) ? seat.worldY : this.getGroundHeight(wx, wz);
       baseRotY = Number.isFinite(seat.faceAngle) ? seat.faceAngle : Math.atan2(hs.x - wx, hs.z - wz);
     } else {
-      const rot = Number.isFinite(hs.rotY) ? hs.rotY : 0;
-      const cosR = Math.cos(rot);
-      const sinR = Math.sin(rot);
-      const lx = Number.isFinite(dm.localOffX) ? dm.localOffX : -3.80;
-      const lz = Number.isFinite(dm.localOffZ) ? dm.localOffZ : -2.85;
-
-      wx = hs.x + lx * cosR + lz * sinR;
-      wz = hs.z - lx * sinR + lz * cosR;
+      wx = hs.x;
+      wz = hs.z - 2.38;
       wy = this.getGroundHeight(wx, wz);
       baseRotY = Math.atan2(hs.x - wx, hs.z - wz);
     }
@@ -6899,7 +6888,6 @@ class IslandOceanWorld {
     const dm = this.dalsuMerchant;
     dm.active = Boolean(isActive);
     if (dm.otterRoot) dm.otterRoot.visible = true;
-    if (dm.zoneRingGroup) dm.zoneRingGroup.visible = dm.active;
     if (dm.clockStandRoot) dm.clockStandRoot.visible = dm.active;
     if (Array.isArray(dm.awakeEyeMeshes)) {
       for (let i = 0; i < dm.awakeEyeMeshes.length; i++) {
@@ -7087,12 +7075,6 @@ class IslandOceanWorld {
       const bs = dm.bundleStars[i];
       bs.mesh.rotation.y += dt * (dancing ? 2.4 : 0.9);
       bs.mesh.position.y = bs.baseY + Math.sin(t * 2.8 + bs.phase) * 0.025;
-    }
-
-    // 3) 바닥 존 링 존재 시 호흡 글로우 (모닥불 연계 후 미생성 시 null-safe 유지)
-    if (dm.zoneDiscMat) {
-      const ringPulse = 0.5 + 0.5 * Math.sin(t * 2.0);
-      dm.zoneDiscMat.opacity = 0.70 + ringPulse * 0.16;
     }
   }
 

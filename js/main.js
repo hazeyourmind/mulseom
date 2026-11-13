@@ -881,7 +881,6 @@ class OceanMetaverseApp {
     this._dalsuTopicTimer = 18.0;
     this._dalsuLastPeriodIdx = Math.floor(Math.floor(Date.now() / 1000) / 180);
     this._dalsuAnnouncedPeriodIdx = -1;
-    this._pendingDalsuTowel = false;
     this._dalsuUiAcc = 0;
     this._lastDalsuSecondShown = -1;
     this._dalsuActiveShown = null;
@@ -1222,6 +1221,18 @@ class OceanMetaverseApp {
   _cleanupLegacyGuestStorage() {
     try {
       LEGACY_GUEST_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
+      const staleIntroKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (
+          (k.startsWith('mulseom_mochi_intro_seen_') && k !== 'mulseom_mochi_intro_seen_v1') ||
+          k.startsWith('mulseom_dalsu_intro_seen_')
+        ) {
+          staleIntroKeys.push(k);
+        }
+      }
+      staleIntroKeys.forEach(k => localStorage.removeItem(k));
       const CURRENT_CACHE_SCHEMA_VER = 'v396_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
@@ -1934,9 +1945,9 @@ class OceanMetaverseApp {
     this._dalsuTransformTimer = 0;
     this._dalsuRewardGlowTimer = 0;
     this._dalsuDevForceMode = null;
-    this._pendingDalsuTowel = false;
     try {
       localStorage.removeItem('mulseom_dalsu_event_v1');
+      localStorage.removeItem('mulseom_mochi_intro_seen_v1');
     } catch (e) {}
     if (typeof this._syncDalsuVisibilityAndClock === 'function') {
       this._syncDalsuVisibilityAndClock(true);
@@ -8165,15 +8176,15 @@ class OceanMetaverseApp {
   _getDalsuIntroSeenStorageKey(sched) {
     const d = (sched && sched.dateKey) ? sched.dateKey : this._getKstDateInfo().key;
     const s = (sched && sched.slotKey) ? sched.slotKey : 'dev_preview';
-    return `mulseom_mochi_intro_seen_${d}_${s}`;
+    return `${d}_${s}`;
   }
 
   _hasSeenDalsuIntroForSlot(sched) {
-    const key = this._getDalsuIntroSeenStorageKey(sched);
-    if (this._dalsuIntroSeenKeyCache === key) return true;
+    const slotToken = this._getDalsuIntroSeenStorageKey(sched);
+    if (this._dalsuIntroSeenKeyCache === slotToken) return true;
     try {
-      if (localStorage.getItem(key) === '1') {
-        this._dalsuIntroSeenKeyCache = key;
+      if (localStorage.getItem('mulseom_mochi_intro_seen_v1') === slotToken) {
+        this._dalsuIntroSeenKeyCache = slotToken;
         return true;
       }
     } catch (e) {}
@@ -8181,10 +8192,10 @@ class OceanMetaverseApp {
   }
 
   _markDalsuIntroSeen(sched) {
-    const key = this._getDalsuIntroSeenStorageKey(sched);
-    this._dalsuIntroSeenKeyCache = key;
+    const slotToken = this._getDalsuIntroSeenStorageKey(sched);
+    this._dalsuIntroSeenKeyCache = slotToken;
     try {
-      localStorage.setItem(key, '1');
+      localStorage.setItem('mulseom_mochi_intro_seen_v1', slotToken);
     } catch (e) {}
   }
 
@@ -8218,77 +8229,6 @@ class OceanMetaverseApp {
       modal.classList.add('hidden');
       modal.hidden = true;
     }
-  }
-
-  _walkToDalsuZoneFront() {
-    if (!this.world || !this.playerPos) return;
-    if (this.activeSpace !== 'public' && typeof this.returnToPublicBeach === 'function') {
-      this.returnToPublicBeach();
-    }
-
-    if (this.isPlayerResting) {
-      this._standUpFromHotSpring(false);
-    }
-    if (this.isLyingOnTowel) {
-      this.toggleBeachTowelRest(true, true);
-    }
-
-    this._pendingDalsuTowel = false;
-    this._sparklerBucketSelected = false;
-    this._approachingSparklerBucket = false;
-    this._pendingPublicSunbed = null;
-    this._pendingCampfireSeat = null;
-    this.followingCreature = null;
-    this.approachingCreature = null;
-    this.approachingTreasure = null;
-
-    const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
-      ? this.world.getDalsuMerchantBodyWorldPos()
-      : this.world.getDalsuSpotWorldPos();
-    const curDist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
-    if (curDist <= 3.2 && this.waterState === 'land') {
-      this.targetWalkPoint = null;
-      this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
-      if (this.player && this.player.group) {
-        this.player.group.rotation.y = this.playerRotY;
-      }
-      this.sound.ensureReady();
-      this.sound.playPop();
-      this.showToast('✧', '보따리 물범 모찌 명당 존에 도착했어요!', '모찌를 클릭해 환영 선물과 요술을 받아보세요.');
-      return;
-    }
-
-    // 모찌 앞쪽(명당 원 중심 방향) 모래사장으로 부드럽게 이동
-    const spotPos = this.world.getDalsuSpotWorldPos();
-    const toSpotAngle = Math.atan2(spotPos.z - dmPos.z, spotPos.x - dmPos.x);
-    let tx = spotPos.x;
-    let tz = spotPos.z;
-    const angles = [toSpotAngle, toSpotAngle - 0.35, toSpotAngle + 0.35, -Math.PI * 0.65, -Math.PI * 0.45];
-    let found = false;
-    for (let i = 0; i < angles.length && !found; i++) {
-      const a = angles[i];
-      for (const rad of [2.4, 2.9, 3.5]) {
-        const cx = dmPos.x + Math.cos(a) * rad;
-        const cz = dmPos.z + Math.sin(a) * rad;
-        if (this.world.getGroundHeight(cx, cz) >= 0.24 && !this.world.isPointBlockedBySunbed(cx, cz)) {
-          tx = cx;
-          tz = cz;
-          found = true;
-          break;
-        }
-      }
-    }
-
-    const gy = this.world.getGroundHeight(tx, tz);
-    this.targetWalkPoint = new THREE.Vector3(tx, gy, tz);
-    if (this.clickMarker) {
-      this.clickMarker.position.set(tx, Math.max(0.05, gy + 0.08), tz);
-      this.clickMarker.visible = true;
-      this.clickMarkerLife = 1.0;
-    }
-    this.sound.ensureReady();
-    this.sound.playPop();
-    this.showToast('✧', '보따리 물범 모찌가 있는 명당 존으로 이동해요!', '도착 후 모찌를 클릭하면 환영 선물과 요술이 걸려요.');
   }
 
   _spawnDalsuGoldenFirework(centerPos) {
@@ -8552,7 +8492,7 @@ class OceanMetaverseApp {
         this._dalsuEndWarnedKey = warnKey;
         this.showSpeechBubble(
           this._dalsuLabel,
-          '이제 5분 뒤면 바다로 돌아갈 시간이유! 곧 요술도 풀리니 마지막 보따리 챙기슈!',
+          '이제 5분 뒤면 낮잠 잘 시간이유! 곧 요술도 풀리니 마지막 보따리 챙기슈!',
           8.0
         );
       }
@@ -11142,7 +11082,6 @@ class OceanMetaverseApp {
         if (this.world && typeof this.world.pickMapSignpost === 'function' && this.world.pickMapSignpost(this.raycaster, 42)) {
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
-          this._pendingDalsuTowel = false;
           this.closeDiverCardPopover();
           this.openSpotsModal();
           return;
@@ -11153,7 +11092,6 @@ class OceanMetaverseApp {
             this.clearPendingHotSpringSeat();
             this._sparklerBucketSelected = false;
             this._approachingSparklerBucket = false;
-            this._pendingDalsuTowel = false;
             this.closeDiverCardPopover();
             this._handleDalsuMerchantClick(dalsuHit);
             return;
@@ -11603,7 +11541,6 @@ class OceanMetaverseApp {
         this._sparklerBucketSelected = false;
         this._approachingSparklerBucket = false;
         this._pendingPublicSunbed = null;
-        this._pendingDalsuTowel = false;
         const r = Math.hypot(targetPt.x, targetPt.z);
         if (r > this.world.MAX_RADIUS) {
           targetPt.x *= this.world.MAX_RADIUS / r;
@@ -17074,7 +17011,6 @@ class OceanMetaverseApp {
       this._pendingSanctuaryRestProp = null;
       this._pendingPublicSunbed = null;
       this._pendingCampfireSeat = null;
-      this._pendingDalsuTowel = false;
       this._approachingSparklerBucket = false;
       this.approachingTreasure = null;
       this.approachingSanctuaryFishId = null;
@@ -19505,7 +19441,7 @@ class OceanMetaverseApp {
       rs: isRestingSit ? 1 : 0,
       tw: isLyingDown ? 1 : 0,
       ot: isOtter ? 1 : 0,
-      tf: (this._dalsuTransformTimer > 0 && (this._dalsuTransformMode === 1 || this._dalsuTransformMode === 2)) ? this._dalsuTransformMode : 0,
+      tf: (this._dalsuTransformTimer > 0 && this._dalsuTransformMode === 2) ? 2 : 0,
       gw: this._dalsuRewardGlowTimer > 0 ? 1 : 0,
       sp: isMoving ? Math.min(1.0, Math.max(0.25, speed / 4.8)) : 0,
       st: swimStyle,
