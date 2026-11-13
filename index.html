@@ -30,7 +30,7 @@
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=367" />
+  <link rel="stylesheet" href="css/style.css?v=368" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -488,7 +488,7 @@
     </button>
 
     <div id="dalsu-event-wrap" class="dalsu-event-wrap hidden" hidden>
-      <button id="dalsu-event-btn" class="hud-whisper-pill dalsu-whisper-btn title-font" type="button" aria-label="보따리 물범 달수 명당 존으로 이동해 타올 눕기">
+      <button id="dalsu-event-btn" class="hud-whisper-pill dalsu-whisper-btn title-font" type="button" aria-label="보따리 물범 모찌 명당 존으로 이동해 타올 눕기">
         <svg class="dalsu-mini-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M6 10c0-3 2.7-5 6-5s6 2 6 5c1.6 1.2 2.5 3 2.5 5.2C20.5 18.8 16.8 21 12 21s-8.5-2.2-8.5-5.8C3.5 13 4.4 11.2 6 10z"/>
           <path d="M9.5 5.5 8 3h8l-1.5 2.5"/>
@@ -496,7 +496,7 @@
         </svg>
         <span id="dalsu-event-label">보따리 오픈 03:00 · 명당 0명</span>
       </button>
-      <button id="dalsu-dev-toggle-btn" class="hud-whisper-pill dalsu-dev-pill title-font hidden" hidden type="button" aria-label="테스트용 달수 소환 또는 퇴근 전환">퇴근</button>
+      <button id="dalsu-dev-toggle-btn" class="hud-whisper-pill dalsu-dev-pill title-font hidden" hidden type="button" aria-label="테스트용 모찌 소환 또는 퇴근 전환">퇴근</button>
     </div>
 
     <button id="active-buddy-chip" class="hud-whisper-pill buddy-whisper-btn hidden title-font" type="button" aria-label="단짝 물고기 보내기">
@@ -1659,6 +1659,51 @@
     </div>
   </div>
 
+  <!-- 보따리 물범 '모찌' 이벤트 시간 입장 안내 팝업 모달 -->
+  <div id="dalsu-event-intro-modal" class="hidden" hidden role="dialog" aria-modal="true" aria-labelledby="dalsu-intro-title">
+    <div class="dalsu-intro-card glass-modal-card">
+      <div class="dalsu-intro-badge-row">
+        <span class="dalsu-intro-kicker title-font">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+          <span>EVENT TIME</span>
+        </span>
+        <span id="dalsu-intro-slot-badge" class="dalsu-intro-slot-badge title-font">점심 12:00 ~ 13:30</span>
+      </div>
+
+      <div class="dalsu-intro-hero">
+        <div class="dalsu-intro-seal-emblem" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="19" r="11.5" fill="#f8fbff" stroke="#fde047" stroke-width="1.8"/>
+            <ellipse cx="18" cy="22.5" rx="7.2" ry="5.5" fill="#eef4fb"/>
+            <circle cx="13.8" cy="16.5" r="1.45" fill="#0f172a"/>
+            <circle cx="22.2" cy="16.5" r="1.45" fill="#0f172a"/>
+            <ellipse cx="18" cy="19.2" rx="1.9" ry="1.35" fill="#1e293b"/>
+            <circle cx="11.8" cy="19.5" r="1.6" fill="#fda4af" opacity="0.75"/>
+            <circle cx="24.2" cy="19.5" r="1.6" fill="#fda4af" opacity="0.75"/>
+            <path d="M12 10.5c1.8-2.6 10.2-2.6 12 0l-1.5 2.3h-9L12 10.5z" fill="#fbbf24" stroke="#92400e" stroke-width="1.1" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 id="dalsu-intro-title" class="title-font">지금은 물섬 이벤트 시간!</h2>
+      </div>
+
+      <div class="dalsu-intro-body">
+        <p class="dalsu-intro-lead">해변에 찾아온 <strong>'보따리 물범 모찌'</strong>를 찾아보세요!</p>
+        <ul class="dalsu-intro-list">
+          <li>모찌를 클릭하면 별모래 선물과 함께 내 캐릭터 몸이 작아졌다 커지는 요술이 걸려요.</li>
+          <li>3분마다 열리는 보따리 카운트다운에 맞춰 모찌 옆에 모이면 추가 별모래도 받을 수 있어요.</li>
+        </ul>
+      </div>
+
+      <div class="dalsu-intro-footer">
+        <button id="dalsu-intro-go-btn" class="start-big-btn title-font" type="button">모찌 만나러 가기</button>
+        <button id="dalsu-intro-close-btn" class="secondary-big-btn title-font" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 해변에서 가리비에 나만의 짧은 편지를 적어 모래사장에 내려놓는 따뜻한 편지지 모달 -->
   <div id="shell-write-modal" class="hidden">
     <div class="shell-modal-card shell-letter-card">
@@ -1845,22 +1890,22 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=367"></script>
-  <script src="js/online.js?v=367"></script>
-  <script src="js/auth.js?v=367"></script>
-  <script src="js/sound.js?v=367"></script>
+  <script src="js/config.js?v=368"></script>
+  <script src="js/online.js?v=368"></script>
+  <script src="js/auth.js?v=368"></script>
+  <script src="js/sound.js?v=368"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=367"></script>
+  <script src="js/character.js?v=368"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=367"></script>
+  <script src="js/world.js?v=368"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=367"></script>
+  <script src="js/species_data.js?v=368"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=367"></script>
+  <script src="js/creatures.js?v=368"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=367"></script>
+  <script src="js/main.js?v=368"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, '해변의 윤슬을 비추는 중');</script>
 
   <script>

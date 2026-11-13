@@ -6614,7 +6614,7 @@ class IslandOceanWorld {
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('보따리 물범 달수', w * 0.5, 36);
+      ctx.fillText('보따리 물범 모찌', w * 0.5, 36);
 
       ctx.fillStyle = '#5a3521';
       ctx.font = 'bold 20px sans-serif';
