@@ -1,5 +1,6 @@
 # macOS
 .DS_Store
+**/.DS_Store
 ._*
 
 # 로컬 비밀값·환경 파일 (절대 커밋 금지)
@@ -20,3 +21,5 @@ node_modules/
 .dev.vars
 music/
 promo/
+promo_videos/
+naver_submit_docs/

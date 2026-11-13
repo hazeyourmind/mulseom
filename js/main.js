@@ -488,6 +488,9 @@ class CuteCameraController {
     // 자연스러운 다각도 감상을 위한 관성 속도 및 클릭·드래그 정밀 분리 플래그
     this.velTheta = 0;
     this.velPhi = 0;
+    this._accumDTheta = 0;
+    this._accumDPhi = 0;
+    this._groundLift = 0;
     this.lastMoveAt = 0;
     this._gestureDidOrbit = false;
 
@@ -507,6 +510,8 @@ class CuteCameraController {
   setOrbitState(theta, phi, distance, instant = true) {
     this.velTheta = 0;
     this.velPhi = 0;
+    this._accumDTheta = 0;
+    this._accumDPhi = 0;
     if (!instant) {
       let diff = theta - this.theta;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -521,6 +526,7 @@ class CuteCameraController {
       this.theta = this.targetTheta;
       this.phi = this.targetPhi;
       this.distance = this.targetDistance;
+      this._groundLift = 0;
     }
   }
 
@@ -559,6 +565,8 @@ class CuteCameraController {
       }
       this.velTheta = 0;
       this.velPhi = 0;
+      this._accumDTheta = 0;
+      this._accumDPhi = 0;
       this.pointers.set(e.pointerId, {
         x: e.clientX,
         y: e.clientY,
@@ -607,14 +615,9 @@ class CuteCameraController {
             this.minPolarAngle,
             Math.min(this.maxPolarAngle, this.targetPhi + dPhi)
           );
-
-          const now = this._nowMs();
-          const dtMove = Math.max(0.008, Math.min(0.06, (now - (this.lastMoveAt || (now - 16))) * 0.001));
-          this.lastMoveAt = now;
-          const instVelTheta = Math.max(-6.2, Math.min(6.2, dTheta / dtMove));
-          const instVelPhi = Math.max(-4.2, Math.min(4.2, dPhi / dtMove));
-          this.velTheta = this.velTheta * 0.45 + instVelTheta * 0.55;
-          this.velPhi = this.velPhi * 0.45 + instVelPhi * 0.55;
+          this._accumDTheta += dTheta;
+          this._accumDPhi += dPhi;
+          this.lastMoveAt = this._nowMs();
         }
       } else if (this.pointers.size === 2) {
         this._gestureDidOrbit = true;
@@ -645,6 +648,8 @@ class CuteCameraController {
       }
       if (this.pointers.size === 0) {
         if (el && el.classList) el.classList.remove('camera-orbiting');
+        this._accumDTheta = 0;
+        this._accumDPhi = 0;
         if (this._nowMs() - this.lastMoveAt > 120) {
           this.velTheta = 0;
           this.velPhi = 0;
@@ -676,16 +681,29 @@ class CuteCameraController {
       return;
     }
 
-    if (this.pointers.size === 0 && (Math.abs(this.velTheta) > 0.0002 || Math.abs(this.velPhi) > 0.0002)) {
-      this.targetTheta += this.velTheta * dt;
-      this.targetPhi += this.velPhi * dt;
-      const decay = Math.exp(-dt * 6.8);
-      this.velTheta *= decay;
-      this.velPhi *= decay;
+    if (this.pointers.size === 1) {
+      const safeDt = Math.max(0.008, Math.min(0.05, dt));
+      const instVelTheta = Math.max(-6.2, Math.min(6.2, this._accumDTheta / safeDt));
+      const instVelPhi = Math.max(-4.2, Math.min(4.2, this._accumDPhi / safeDt));
+      const velBlend = 1 - Math.exp(-safeDt * 18.0);
+      this.velTheta += (instVelTheta - this.velTheta) * velBlend;
+      this.velPhi += (instVelPhi - this.velPhi) * velBlend;
+      this._accumDTheta = 0;
+      this._accumDPhi = 0;
+    } else if (this.pointers.size === 0) {
+      this._accumDTheta = 0;
+      this._accumDPhi = 0;
+      if (Math.abs(this.velTheta) > 0.0002 || Math.abs(this.velPhi) > 0.0002) {
+        this.targetTheta += this.velTheta * dt;
+        this.targetPhi += this.velPhi * dt;
+        const decay = Math.exp(-dt * 5.2);
+        this.velTheta *= decay;
+        this.velPhi *= decay;
+      }
     }
 
     this.targetPhi = Math.max(this.minPolarAngle, Math.min(this.maxPolarAngle, this.targetPhi));
-    const smoothRot = 1 - Math.exp(-dt * 16.5);
+    const smoothRot = 1 - Math.exp(-dt * 20.0);
     const smoothDist = 1 - Math.exp(-dt * 14.0);
     this.theta += (this.targetTheta - this.theta) * smoothRot;
     this.phi += (this.targetPhi - this.phi) * smoothRot;
@@ -696,31 +714,22 @@ class CuteCameraController {
     const sinTheta = Math.sin(this.theta);
     const cosTheta = Math.cos(this.theta);
 
-    this.camera.position.set(
-      this.target.x + this.distance * sinPhi * sinTheta,
-      this.target.y + this.distance * cosPhi,
-      this.target.z + this.distance * sinPhi * cosTheta
-    );
+    const rawX = this.target.x + this.distance * sinPhi * sinTheta;
+    const rawY = this.target.y + this.distance * cosPhi;
+    const rawZ = this.target.z + this.distance * sinPhi * cosTheta;
+
+    let targetLift = 0;
     if (typeof this.groundClampFn === 'function') {
-      const minY = this.groundClampFn(this.camera.position.x, this.camera.position.z);
-      if (Number.isFinite(minY) && this.camera.position.y < minY) {
-        const dy = minY - this.target.y;
-        const safeDist = Math.max(this.minDistance, this.distance);
-        const horizR = Math.sqrt(Math.max(0.25, safeDist * safeDist - dy * dy));
-        this.camera.position.set(
-          this.target.x + horizR * sinTheta,
-          minY,
-          this.target.z + horizR * cosTheta
-        );
-        const clampedCos = Math.max(-0.98, Math.min(0.98, dy / safeDist));
-        const maxSafePhi = Math.acos(clampedCos);
-        if (this.targetPhi > maxSafePhi) {
-          this.targetPhi = maxSafePhi;
-          this.phi = Math.min(this.phi, maxSafePhi);
-          if (this.velPhi > 0) this.velPhi = 0;
-        }
+      const minY = this.groundClampFn(rawX, rawZ);
+      if (Number.isFinite(minY) && rawY < minY) {
+        targetLift = Math.max(0, minY - rawY);
       }
     }
+    const liftBlend = 1 - Math.exp(-dt * 16.0);
+    this._groundLift += (targetLift - this._groundLift) * liftBlend;
+    if (this._groundLift < 0.0005 && targetLift === 0) this._groundLift = 0;
+
+    this.camera.position.set(rawX, rawY + this._groundLift, rawZ);
     this.camera.lookAt(this.target);
   }
 }
@@ -4891,12 +4900,20 @@ class OceanMetaverseApp {
     const compCanvas = document.createElement('canvas');
     compCanvas.width = Math.round(srcW * fit / 2) * 2;
     compCanvas.height = Math.round(srcH * fit / 2) * 2;
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = compCanvas.width;
+    overlayCanvas.height = compCanvas.height;
     this._videoComposite = {
       canvas: compCanvas,
       ctx: compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d'),
+      overlayCanvas,
+      overlayCtx: overlayCanvas.getContext('2d'),
+      overlayKey: '',
       src: glCanvas
     };
     this._videoOverlayInfo = this._buildVideoOverlayInfo();
+    this._renderVideoOverlayLayer(compCanvas.width, compCanvas.height, this._videoOverlayInfo);
+    this._lastVideoCompDrawMs = 0;
     if (this.renderer && this.scene && this.camera) {
       this.renderer.render(this.scene, this.camera);
     }
@@ -4907,7 +4924,11 @@ class OceanMetaverseApp {
     try {
       canvasStream = compCaptureFn ? compCaptureFn.call(compCanvas, 30) : captureFn.call(glCanvas, 30);
     } catch (e) {
-      this._videoComposite = null;
+      if (this._videoComposite) {
+        this._videoComposite.overlayCanvas = null;
+        this._videoComposite.overlayCtx = null;
+        this._videoComposite = null;
+      }
       this.showToast('📷', '영상 스트림을 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
       return;
     }
@@ -5060,21 +5081,17 @@ class OceanMetaverseApp {
     };
   }
 
-  // 매 프레임 렌더 직후 호출: WebGL 화면을 복사하고 상단에 배경 없는 투명 텍스트를 얹음
-  _drawVideoCompositeFrame() {
+  _renderVideoOverlayLayer(w, h, info) {
     const comp = this._videoComposite;
-    if (!comp || !comp.ctx) return;
-    const ctx = comp.ctx;
-    const w = comp.canvas.width;
-    const h = comp.canvas.height;
-    try {
-      ctx.fillStyle = '#0c2d48';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(comp.src, 0, 0, w, h);
-    } catch (e) {
-      return;
-    }
-    const info = this._videoOverlayInfo || this._buildVideoOverlayInfo();
+    if (!comp || !comp.overlayCanvas || !comp.overlayCtx) return;
+    const data = info || this._buildVideoOverlayInfo();
+    const key = `${w}x${h}|${data.title}|${data.sub}|${data.name}|${data.date}`;
+    if (comp.overlayKey === key) return;
+    comp.overlayKey = key;
+
+    const ctx = comp.overlayCtx;
+    ctx.clearRect(0, 0, w, h);
+
     const k = Math.max(0.55, Math.min(w, h) / 900);
     const padX = Math.round(30 * k);
     const topY = Math.round(52 * k);
@@ -5089,12 +5106,12 @@ class OceanMetaverseApp {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 ${Math.round(32 * k)}px ${fontFam}`;
-    ctx.fillText(info.title, padX, topY);
+    ctx.fillText(data.title, padX, topY);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     ctx.font = `500 ${Math.round(20 * k)}px ${fontFam}`;
-    ctx.fillText(info.sub, padX, topY + Math.round(32 * k));
+    ctx.fillText(data.sub, padX, topY + Math.round(32 * k));
 
-    const nameStr = info.name || '윤슬다이버';
+    const nameStr = data.name || '윤슬다이버';
     const nameRightX = w - padX;
     const nameBaseY = topY - Math.round(2 * k);
     ctx.textAlign = 'right';
@@ -5130,8 +5147,23 @@ class OceanMetaverseApp {
 
     ctx.fillStyle = '#99f6e4';
     ctx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
-    ctx.fillText(info.date, w - padX, topY + Math.round(28 * k));
+    ctx.fillText(data.date, w - padX, topY + Math.round(28 * k));
     ctx.restore();
+  }
+
+  // 매 녹화 주기마다 호출: WebGL 화면과 미리 그린 투명 오버레이 캔버스만 빠르게 합성
+  _drawVideoCompositeFrame() {
+    const comp = this._videoComposite;
+    if (!comp || !comp.ctx) return;
+    const ctx = comp.ctx;
+    const w = comp.canvas.width;
+    const h = comp.canvas.height;
+    try {
+      ctx.drawImage(comp.src, 0, 0, w, h);
+      if (comp.overlayCanvas) ctx.drawImage(comp.overlayCanvas, 0, 0);
+    } catch (e) {
+      return;
+    }
   }
 
   stopVideoRecording() {
@@ -5141,7 +5173,12 @@ class OceanMetaverseApp {
       cancelAnimationFrame(this._videoWarmupRaf);
       this._videoWarmupRaf = null;
     }
-    this._videoComposite = null;
+    if (this._videoComposite) {
+      this._videoComposite.overlayCanvas = null;
+      this._videoComposite.overlayCtx = null;
+      this._videoComposite = null;
+    }
+    this._lastVideoCompDrawMs = 0;
     if (this._videoTimerInterval) {
       clearInterval(this._videoTimerInterval);
       this._videoTimerInterval = null;
@@ -18629,12 +18666,10 @@ class OceanMetaverseApp {
 
       const x = (proj.x * 0.5 + 0.5) * viewW;
       const y = (-proj.y * 0.5 + 0.5) * viewH;
-      const qx = Math.round(x * 2) * 0.5;
-      const qy = Math.round(y * 2) * 0.5;
-      if (qx !== item._qx || qy !== item._qy) {
-        item._qx = qx;
-        item._qy = qy;
-        item.wrap.style.transform = `translate3d(${qx.toFixed(1)}px, ${qy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      if (Math.abs(x - (item._qx || 0)) > 0.05 || Math.abs(y - (item._qy || 0)) > 0.05) {
+        item._qx = x;
+        item._qy = y;
+        item.wrap.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -100%)`;
       }
     }
 
@@ -18810,11 +18845,16 @@ class OceanMetaverseApp {
 
     this.renderer.render(this.scene, this.camera);
     if (this.isRecordingVideo && this._videoComposite) {
-      this._videoOverlayTick = (this._videoOverlayTick || 0) + 1;
-      if ((this._videoOverlayTick % 60) === 0) {
-        this._videoOverlayInfo = this._buildVideoOverlayInfo();
+      if (now - (this._lastVideoCompDrawMs || 0) >= 31) {
+        this._lastVideoCompDrawMs = now;
+        this._videoOverlayTick = (this._videoOverlayTick || 0) + 1;
+        if ((this._videoOverlayTick % 60) === 0) {
+          this._videoOverlayInfo = this._buildVideoOverlayInfo();
+          const comp = this._videoComposite;
+          this._renderVideoOverlayLayer(comp.canvas.width, comp.canvas.height, this._videoOverlayInfo);
+        }
+        this._drawVideoCompositeFrame();
       }
-      this._drawVideoCompositeFrame();
     }
   }
 
