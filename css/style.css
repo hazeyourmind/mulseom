@@ -10677,12 +10677,9 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   gap: 9px;
 }
 
-.dalsu-intro-footer .start-big-btn {
-  flex: 1.35;
-}
-
 .dalsu-intro-footer .secondary-big-btn {
-  flex: 0.75;
+  flex: 1;
+  width: 100%;
 }
 
 @media (max-width: 480px) {
@@ -10698,7 +10695,6 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
     flex-direction: column;
   }
 
-  .dalsu-intro-footer .start-big-btn,
   .dalsu-intro-footer .secondary-big-btn {
     width: 100%;
     flex: none;

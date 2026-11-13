@@ -2358,7 +2358,7 @@ class OceanMetaverseApp {
 
     if (this.world && this.world.dalsuMerchant && this.world.dalsuMerchant.otterRoot) {
       this._dalsuLabel = this._createCharacterLabel(
-        '보따리 물범 모찌',
+        '모찌',
         false,
         this.world.dalsuMerchant.otterRoot,
         null,
@@ -6963,7 +6963,6 @@ class OceanMetaverseApp {
     }
     this._syncDalsuVisibilityAndClock(true);
     const dalsuIntroModal = document.getElementById('dalsu-event-intro-modal');
-    const dalsuIntroGoBtn = document.getElementById('dalsu-intro-go-btn');
     const dalsuIntroCloseBtn = document.getElementById('dalsu-intro-close-btn');
     if (dalsuIntroModal) {
       dalsuIntroModal.addEventListener('pointerdown', e => e.stopPropagation());
@@ -6971,13 +6970,6 @@ class OceanMetaverseApp {
         if (e.target === dalsuIntroModal) {
           this._closeDalsuEventIntroModal();
         }
-      });
-    }
-    if (dalsuIntroGoBtn) {
-      dalsuIntroGoBtn.addEventListener('click', e => {
-        e.stopPropagation();
-        this._closeDalsuEventIntroModal();
-        this._walkToDalsuZoneFront();
       });
     }
     if (dalsuIntroCloseBtn) {
