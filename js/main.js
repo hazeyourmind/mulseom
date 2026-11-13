@@ -4822,6 +4822,10 @@ class OceanMetaverseApp {
       imgEl.classList.remove('hidden');
     }
     document.getElementById('photo-modal').classList.remove('hidden');
+    if (!this._shownPhotoHoldTipThisSession) {
+      this._shownPhotoHoldTipThisSession = true;
+      this.showToast('🎬', '촬영 버튼을 꾸욱 누르면 동영상으로도 촬영 가능해요!', '', 3800);
+    }
 
     outCanvas.toBlob(blob => {
       this.lastPhotoBlob = blob;
@@ -4851,6 +4855,7 @@ class OceanMetaverseApp {
   }
 
   startVideoRecording() {
+    this._shownPhotoHoldTipThisSession = true;
     if (this.isRecordingVideo) return;
     if (!this.sound.ctx) {
       this.sound.init();
@@ -11903,6 +11908,7 @@ class OceanMetaverseApp {
     const chillVideoBtn = document.getElementById('chill-video-btn');
     const recStopBtn = document.getElementById('video-rec-stop-btn');
 
+    this._shownPhotoHoldTipThisSession = false;
     this.captureMode = 'photo';
     this.setCaptureMode('photo');
 
@@ -11915,6 +11921,7 @@ class OceanMetaverseApp {
 
     const openCapturePopover = () => {
       if (!capturePopover) return;
+      this._shownPhotoHoldTipThisSession = true;
       this.setCaptureMode(this.captureMode || 'photo');
       capturePopover.classList.remove('hidden');
       this.sound.playPop();
