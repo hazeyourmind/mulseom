@@ -6436,7 +6436,10 @@ class IslandOceanWorld {
     headSphere.castShadow = true;
     headGroup.add(headSphere);
 
-    // 물범 특유의 통통한 입가 볼록살
+    // 물범 특유의 통통한 입가 볼록살 & 깨어있는 눈 / 자는 감은 눈
+    const awakeEyeMeshes = [];
+    const sleepEyeMeshes = [];
+    const sleepEyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
     [-1, 1].forEach(side => {
       const cheekPuff = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), sealWhiteMat);
       cheekPuff.scale.set(1.08, 0.86, 0.82);
@@ -6446,10 +6449,20 @@ class IslandOceanWorld {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), eyeMat);
       eye.position.set(side * 0.14, 0.065, 0.325);
       headGroup.add(eye);
+      awakeEyeMeshes.push(eye);
 
       const eyeShine = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), eyeShineMat);
       eyeShine.position.set(side * 0.14 + 0.015, 0.082, 0.362);
       headGroup.add(eyeShine);
+      awakeEyeMeshes.push(eyeShine);
+
+      // 수면 상태용 포근한 감은 눈 아치
+      const sleepEye = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 14, Math.PI), sleepEyeMat);
+      sleepEye.position.set(side * 0.14, 0.062, 0.352);
+      sleepEye.rotation.z = Math.PI;
+      sleepEye.visible = false;
+      headGroup.add(sleepEye);
+      sleepEyeMeshes.push(sleepEye);
 
       const blush = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), blushMat);
       blush.scale.set(1.20, 0.72, 0.32);
@@ -6491,10 +6504,40 @@ class IslandOceanWorld {
     hatGroup.add(hatCoin);
     headGroup.add(hatGroup);
 
-    // 이름표 앵커 & 클릭 히트박스
+    // 이름표 앵커 & 클릭 히트박스 & 수면 'Zzz' 스프라이트 그룹
     const labelAnchor = new THREE.Object3D();
     labelAnchor.position.set(0, 2.38, 0);
     otterRoot.add(labelAnchor);
+
+    const sleepZGroup = new THREE.Group();
+    sleepZGroup.position.set(0.0, 1.38, 0.18);
+    sleepZGroup.visible = true;
+    otterRoot.add(sleepZGroup);
+
+    const sleepZSprites = [];
+    const makeZTex = (glyph) => window.Game.createBakedTexture(64, 64, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = 'bold 46px "Jua", "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.strokeText(glyph, w * 0.5, h * 0.5);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText(glyph, w * 0.5, h * 0.5);
+    });
+    [
+      { glyph: 'Z', scale: 0.34, phase: 0.0, bx: -0.14 },
+      { glyph: 'z', scale: 0.27, phase: 0.33, bx: 0.08 },
+      { glyph: 'z', scale: 0.22, phase: 0.66, bx: 0.22 }
+    ].forEach(cfg => {
+      const mat = new THREE.SpriteMaterial({ map: makeZTex(cfg.glyph), transparent: true, opacity: 0.9, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(cfg.scale, cfg.scale, 1);
+      sp.position.set(cfg.bx, 0, 0);
+      sleepZGroup.add(sp);
+      sleepZSprites.push({ sprite: sp, mat, baseX: cfg.bx, baseScale: cfg.scale, phase: cfg.phase });
+    });
 
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     const otterHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 10), hitMat);
@@ -6562,169 +6605,6 @@ class IslandOceanWorld {
     clockScreen.position.set(0, 1.48, 0.086);
     clockStandOffset.add(clockScreen);
 
-    // 3) 비출현 상태: 해변 리조트 스타일 우드 아치형 2기둥 입간판
-    const signpostRoot = new THREE.Group();
-    signpostRoot.position.set(bodyX, bodyY, bodyZ);
-    signpostRoot.rotation.y = rotY;
-    signpostRoot.visible = true;
-    rootGroup.add(signpostRoot);
-
-    const signShadow = this._createContactShadowDisc(2.55, 0.95, 0.30);
-    signShadow.position.set(0, 0.015, 0);
-    signpostRoot.add(signShadow);
-
-    const resortWhiteWoodMat = this._makeSoftMat('#f5efe6', { roughness: 0.62, soften: 0.45 });
-    const resortLightWoodMat = this._makeSoftMat('#d6b892', { roughness: 0.68, soften: 0.40 });
-    const resortMintMat = this._makeSoftMat('#7dd3fc', { roughness: 0.52, soften: 0.40 });
-
-    // 양쪽 2개의 튼튼한 화이트우드 기둥 + 상단 리조트 들보
-    [-1.24, 1.24].forEach(lx => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.084, 2.15, 12), resortWhiteWoodMat);
-      post.position.set(lx, 1.075, 0);
-      post.castShadow = true;
-      signpostRoot.add(post);
-
-      const postBase = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.10, 12), resortLightWoodMat);
-      postBase.position.set(lx, 0.05, 0);
-      postBase.castShadow = true;
-      signpostRoot.add(postBase);
-
-      const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10), resortLightWoodMat);
-      postCap.position.set(lx, 2.17, 0);
-      postCap.castShadow = true;
-      signpostRoot.add(postCap);
-    });
-
-    const topBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 2.66, 10), resortLightWoodMat);
-    topBeam.rotation.z = Math.PI / 2;
-    topBeam.position.set(0, 2.10, 0);
-    topBeam.castShadow = true;
-    signpostRoot.add(topBeam);
-
-    // 중앙 상단 조개 & 황금 별모래 장식
-    const shellOrnament = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), resortMintMat);
-    shellOrnament.scale.set(1.25, 0.85, 0.48);
-    shellOrnament.position.set(0, 2.18, 0.05);
-    signpostRoot.add(shellOrnament);
-
-    const starOrnament = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), brightStarMat);
-    starOrnament.position.set(0, 2.27, 0.06);
-    starOrnament.rotation.set(0.3, 0.6, 0.2);
-    signpostRoot.add(starOrnament);
-
-    [-1.24, 1.24].forEach(lx => {
-      const cornerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), brightStarMat);
-      cornerStar.position.set(lx, 2.29, 0);
-      cornerStar.rotation.set(0.2, 0.5, 0.1);
-      signpostRoot.add(cornerStar);
-    });
-
-    // 기둥 발밑 작은 조약돌 & 별모래 포인트
-    const pebbleMat = this._makeSoftMat('#cbd5e1', { roughness: 0.82, soften: 0.35 });
-    [
-      [-1.40, 0.04, 0.14, 0.09],
-      [-1.08, 0.035, 0.18, 0.07],
-      [1.38, 0.04, 0.15, 0.085],
-      [1.06, 0.035, -0.14, 0.075]
-    ].forEach(([px, py, pz, pr]) => {
-      const pebble = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 6), pebbleMat);
-      pebble.scale.set(1.25, 0.65, 1.05);
-      pebble.position.set(px, py, pz);
-      signpostRoot.add(pebble);
-    });
-
-    const signBoardTex = window.Game.createBakedTexture(768, 512, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-
-      // 따뜻한 크림화이트 둥근 입간판 배경
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-      bgGrad.addColorStop(0, '#fffdf8');
-      bgGrad.addColorStop(1, '#f0f9ff');
-      ctx.fillStyle = bgGrad;
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(10, 10, w - 20, h - 20, 44);
-      } else {
-        ctx.rect(10, 10, w - 20, h - 20);
-      }
-      ctx.fill();
-
-      // 은은한 민트·스카이블루 둥근 테두리
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 10;
-      ctx.stroke();
-
-      // 상단 아쿠아 민트 그라데이션 알약 배지
-      const pillW = 470;
-      const pillH = 82;
-      const pillX = (w - pillW) * 0.5;
-      const pillY = 44;
-      const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
-      pillGrad.addColorStop(0, '#38bdf8');
-      pillGrad.addColorStop(1, '#2dd4bf');
-      ctx.fillStyle = pillGrad;
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(pillX, pillY, pillW, pillH, 41);
-      } else {
-        ctx.rect(pillX, pillY, pillW, pillH);
-      }
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 42px "Jua", "Noto Sans KR", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('보따리 물범 모찌', w * 0.5, pillY + pillH * 0.5 + 2);
-
-      // 중앙 연한 하늘빛 시간표 카드 박스
-      const boxX = 64;
-      const boxY = 156;
-      const boxW = w - 128;
-      const boxH = 228;
-      ctx.fillStyle = '#e0f2fe';
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(boxX, boxY, boxW, boxH, 30);
-      } else {
-        ctx.rect(boxX, boxY, boxW, boxH);
-      }
-      ctx.fill();
-      ctx.strokeStyle = '#bae6fd';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 54px "Jua", "Noto Sans KR", sans-serif';
-      ctx.fillText('낮  12:00 ~ 13:30', w * 0.5, boxY + 76);
-      ctx.fillText('밤  22:00 ~ 24:00', w * 0.5, boxY + 158);
-
-      // 하단 안내 문구
-      ctx.fillStyle = '#0369a1';
-      ctx.font = 'bold 31px "Jua", "Noto Sans KR", sans-serif';
-      ctx.fillText('이벤트 시간에 모닥불 옆에서 모찌를 만나보세요', w * 0.5, 442);
-    });
-
-    const signBoardMat = new THREE.MeshStandardMaterial({
-      map: signBoardTex,
-      emissive: 0xffffff,
-      emissiveMap: signBoardTex,
-      emissiveIntensity: 0.42,
-      roughness: 0.48
-    });
-    const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 1.55, 0.09),
-      [resortWhiteWoodMat, resortWhiteWoodMat, resortWhiteWoodMat, resortWhiteWoodMat, signBoardMat, resortWhiteWoodMat]
-    );
-    signBoard.position.set(0, 1.26, 0.02);
-    signBoard.castShadow = true;
-    signpostRoot.add(signBoard);
-
-    const signHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.9, 10, 10), hitMat);
-    signHitMesh.position.set(0, 1.2, 0);
-    signHitMesh.userData.dalsuMerchant = 'signpost';
-    signpostRoot.add(signHitMesh);
-
     this.dalsuMerchant = {
       x,
       y,
@@ -6752,6 +6632,10 @@ class IslandOceanWorld {
       stickPivot,
       bundleHangPivot,
       bundleStars,
+      awakeEyeMeshes,
+      sleepEyeMeshes,
+      sleepZGroup,
+      sleepZSprites,
       clockStandRoot,
       clockStandOffset,
       clockCanvas,
@@ -6760,12 +6644,11 @@ class IslandOceanWorld {
       lastClockKey: '',
       labelAnchor,
       otterHitMesh,
-      signpostRoot,
-      signHitMesh,
       active: false,
       danceTimer: 0
     };
     this._syncDalsuToCampfire();
+    this.setDalsuVisible(false);
     this.updateDalsuClockDisplay(180, 0, false);
   }
 
@@ -6796,10 +6679,6 @@ class IslandOceanWorld {
     if (dm.otterRoot) {
       dm.otterRoot.position.set(wx, wy, wz);
       dm.otterRoot.rotation.y = baseRotY;
-    }
-    if (dm.signpostRoot) {
-      dm.signpostRoot.position.set(wx, wy, wz);
-      dm.signpostRoot.rotation.y = baseRotY;
     }
     if (dm.clockStandRoot) {
       dm.clockStandRoot.position.set(wx, wy, wz);
@@ -6935,10 +6814,23 @@ class IslandOceanWorld {
     if (!this.dalsuMerchant) return;
     const dm = this.dalsuMerchant;
     dm.active = Boolean(isActive);
-    if (dm.otterRoot) dm.otterRoot.visible = dm.active;
+    if (dm.otterRoot) dm.otterRoot.visible = true;
     if (dm.zoneRingGroup) dm.zoneRingGroup.visible = dm.active;
     if (dm.clockStandRoot) dm.clockStandRoot.visible = dm.active;
-    if (dm.signpostRoot) dm.signpostRoot.visible = !dm.active;
+    if (Array.isArray(dm.awakeEyeMeshes)) {
+      for (let i = 0; i < dm.awakeEyeMeshes.length; i++) {
+        dm.awakeEyeMeshes[i].visible = dm.active;
+      }
+    }
+    if (Array.isArray(dm.sleepEyeMeshes)) {
+      for (let i = 0; i < dm.sleepEyeMeshes.length; i++) {
+        dm.sleepEyeMeshes[i].visible = !dm.active;
+      }
+    }
+    if (dm.sleepZGroup) dm.sleepZGroup.visible = !dm.active;
+    if (dm.labelAnchor) dm.labelAnchor.position.y = dm.active ? 2.38 : 1.68;
+    if (dm.otterHitMesh) dm.otterHitMesh.position.y = dm.active ? 1.15 : 0.78;
+    if (!dm.active) dm.danceTimer = 0;
   }
 
   triggerDalsuDance(duration = 4.2) {
@@ -6951,12 +6843,11 @@ class IslandOceanWorld {
       return null;
     }
     const dm = this.dalsuMerchant;
-    const target = dm.active ? dm.otterHitMesh : dm.signHitMesh;
-    if (!target) return null;
-    const hits = raycaster.intersectObjects([target], false);
+    if (!dm.otterHitMesh) return null;
+    const hits = raycaster.intersectObjects([dm.otterHitMesh], false);
     for (let i = 0; i < hits.length; i++) {
       if (hits[i].distance <= maxDist) {
-        return dm.active ? 'otter' : 'signpost';
+        return dm.active ? 'otter' : 'sleeping';
       }
     }
     return null;
@@ -6964,20 +6855,66 @@ class IslandOceanWorld {
 
   _updateDalsuMerchant(dt, px, pz) {
     const dm = this.dalsuMerchant;
-    if (!dm || !dm.active) return;
+    if (!dm) return;
 
     const t = this.time;
+
+    // 플레이어를 따라 몸 방향을 돌리지 않고 원래 정면 방향 고정
+    dm.otterRoot.rotation.y = dm.baseRotY;
+
+    if (!dm.active) {
+      const breath = Math.sin(t * 1.15);
+      dm.bodyPivot.position.y = -0.34 + breath * 0.022;
+      dm.bodyPivot.rotation.x = 0.56 + breath * 0.02;
+      dm.bodyPivot.rotation.z = 0.08 + Math.sin(t * 0.7) * 0.025;
+      dm.headGroup.rotation.x = -0.18 + Math.sin(t * 1.15 + 0.4) * 0.035;
+      dm.headGroup.rotation.z = 0.14 + Math.sin(t * 0.85) * 0.03;
+      dm.leftArmPivot.rotation.x = 0.35;
+      dm.leftArmPivot.rotation.z = 0.18;
+      dm.rightArmPivot.rotation.x = 0.35;
+      dm.rightArmPivot.rotation.z = -0.18;
+      if (dm.stickPivot) {
+        dm.stickPivot.rotation.x = -1.42;
+        dm.stickPivot.rotation.z = -0.22;
+      }
+      if (dm.bundleHangPivot) {
+        dm.bundleHangPivot.rotation.x = 1.42;
+        dm.bundleHangPivot.rotation.z = Math.sin(t * 1.1) * 0.02;
+      }
+      if (Array.isArray(dm.sleepZSprites)) {
+        for (let i = 0; i < dm.sleepZSprites.length; i++) {
+          const zs = dm.sleepZSprites[i];
+          const p = (t * 0.36 + zs.phase) % 1;
+          zs.sprite.position.set(
+            zs.baseX + Math.sin(t * 1.6 + zs.phase * 6.0) * 0.08 + p * 0.14,
+            p * 0.82,
+            0
+          );
+          const sc = zs.baseScale * (0.78 + p * 0.45);
+          zs.sprite.scale.set(sc, sc, 1);
+          zs.mat.opacity = p < 0.2 ? (p / 0.2) * 0.92 : Math.max(0, (1 - p) / 0.8) * 0.92;
+        }
+      }
+      return;
+    }
+
     if (dm.danceTimer > 0) {
       dm.danceTimer = Math.max(0, dm.danceTimer - dt);
     }
     const dancing = dm.danceTimer > 0;
 
     // 1) 몸통 & 머리 통통 리듬 (만세 춤일 때는 흥겹게 폴짝!)
+    dm.bodyPivot.rotation.x = 0;
+    if (dm.stickPivot) {
+      dm.stickPivot.rotation.x = -1.16;
+      dm.stickPivot.rotation.z = -0.10;
+    }
     if (dancing) {
       const hop = Math.abs(Math.sin(t * 7.8));
       dm.bodyPivot.position.y = hop * 0.22;
       dm.bodyPivot.rotation.z = Math.sin(t * 7.8) * 0.14;
       dm.headGroup.rotation.z = Math.sin(t * 7.8 + 0.5) * 0.12;
+      dm.headGroup.rotation.x = 0;
       dm.leftArmPivot.rotation.x = -1.65 + Math.sin(t * 11.0) * 0.25;
       dm.leftArmPivot.rotation.z = -0.65;
       dm.rightArmPivot.rotation.x = -1.65 - Math.sin(t * 11.0) * 0.25;
@@ -6992,9 +6929,6 @@ class IslandOceanWorld {
       dm.rightArmPivot.rotation.x = Math.sin(t * 2.2 + 0.3) * 0.06;
       dm.rightArmPivot.rotation.z = 0;
     }
-
-    // 플레이어를 따라 몸 방향을 돌리지 않고 원래 정면 방향 고정
-    dm.otterRoot.rotation.y = dm.baseRotY;
 
     // 2) 막대기 끝 보따리 흔들림 & 황금 별모래 결정 반짝 회전
     if (dm.bundleHangPivot) {

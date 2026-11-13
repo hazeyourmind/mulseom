@@ -443,24 +443,6 @@ const NPC_CONFIGS = [
       '심해 해구에서 산갈치와 대왕오징어를 만나 도감을 채워보세요 📖',
       '우측 상단 ‘물멍’ 버튼을 누르면 모든 메뉴가 숨겨져 온전히 바다만 감상할 수 있어요 🫧'
     ]
-  },
-  {
-    name: '소다다이버',
-    hairStyle: 'ponytail',
-    hairColor: 'soda',
-    eyeStyle: 'bean',
-    skin: 'tan',
-    outfit: 'melon',
-    headgear: 'flower',
-    floatie: 'shellbag',
-    mode: 'hotspring',
-    seatIndex: 0,
-    statusLabel: '해변 모닥불 라운지 · 통나무 휴식 중',
-    greetings: [
-      '타닥타닥 모닥불 소리와 파도 소리를 듣고 있으면 마음이 고요해져요 🔥',
-      '통나무나 조개방석을 직접 클릭하면 원하는 자리로 옮겨 앉을 수 있어요 ✨',
-      '오늘 하루도 정말 수고 많았어요, 모닥불가에서 천천히 쉬어가요 🤍'
-    ]
   }
 ];
 
@@ -7880,9 +7862,9 @@ class OceanMetaverseApp {
         this.creaturesMgr.spawnBubbleRing(dmPos, true);
       }
       if (this._dalsuLabel) {
-        this.showSpeechBubble(this._dalsuLabel, '보따리 물범 모찌, 해변 명당에 도착했수다!', 4.8);
+        this.showSpeechBubble(this._dalsuLabel, '흐암~ 잘 잤수다! 보따리 물범 모찌 일어났유!', 4.8);
       }
-      this.showToast('✧', '테스트 소환 · 보따리 물범 모찌가 출근했어요!', '배지 또는 모찌 푯말에서 [퇴근]을 눌러 언제든 되돌릴 수 있어요.', 4500);
+      this.showToast('✧', '테스트 소환 · 보따리 물범 모찌가 깨어났어요!', '좌측 상단 [모찌 퇴근] 버튼을 누르면 언제든 다시 낮잠에 듭니다.', 4500);
     } else {
       this._dalsuWasActiveForEndCheck = false;
       if (this._dalsuTransformMode !== 0 || this._dalsuTransformTimer > 0) {
@@ -7895,7 +7877,7 @@ class OceanMetaverseApp {
         this._dalsuLabel.bubbleTimer = 0;
         this._dalsuLabel.bubble.style.display = 'none';
       }
-      this.showToast('✧', '테스트 퇴근 · 모찌가 보따리를 챙겨 쉬러 갔어요!', '출근 예고 푯말이나 상단 배지를 누르면 다시 소환됩니다.', 4000);
+      this.showToast('✧', '테스트 퇴근 · 모찌가 모닥불 옆에서 낮잠에 들었어요!', '좌측 상단 [모찌 소환] 버튼을 누르면 다시 깨어납니다.', 4000);
     }
   }
 
@@ -8028,26 +8010,32 @@ class OceanMetaverseApp {
 
   _handleDalsuMerchantClick(hitKind) {
     const sched = this._getDalsuScheduleStatus();
-    if (hitKind === 'signpost' || !sched.isActive) {
-      if (this._canDevToggleDalsu()) {
-        this._toggleDalsuDevOverride(true);
-        return;
-      }
-      this.sound.ensureReady();
-      this.sound.playPop();
-      this.showToast(
-        '✧',
-        `보따리 물범 모찌 출근 시간 · 점심 12:00~13:30 / 밤 22:00~24:00 (다음 출근까지 ${sched.nextRemainText})`,
-        '출근 시간이 되면 모닥불 옆에 반짝이는 보따리를 들고 찾아와요!'
-      );
-      return;
-    }
-
     const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
       ? this.world.getDalsuMerchantBodyWorldPos()
       : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
         ? this.world.getDalsuSpotWorldPos()
-        : { x: 4.2, y: 1.0, z: 11.2 });
+        : { x: 9.35, y: 1.0, z: -2.42 });
+
+    if (!sched.isActive || hitKind === 'sleeping') {
+      if (!this.isLyingOnTowel && !this.isPlayerResting && this.playerPos) {
+        this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
+        if (this.player && this.player.group) {
+          this.player.group.rotation.y = this.playerRotY;
+        }
+      }
+      this.sound.ensureReady();
+      this.sound.playPop();
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '쿨쿨... 이벤트 시간에만 일어나유 💤 (낮 12:00~13:30 · 밤 22:00~24:00)', 5.2);
+      }
+      this.showToast(
+        '💤',
+        '모찌가 모닥불 옆에서 자고 있어요 · 이벤트 시간에만 일어나요!',
+        `점심 12:00~13:30 / 밤 22:00~24:00에 깨어나요 (다음 기상까지 ${sched.nextRemainText})`
+      );
+      return;
+    }
+
     this.sound.ensureReady();
     if (!this.isLyingOnTowel && !this.isPlayerResting && this.playerPos) {
       this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
@@ -8083,11 +8071,9 @@ class OceanMetaverseApp {
       this.sound.playPop();
     }
 
-    // 2) 180초(3분) 〈모찌의 요술 변신〉 상태 순환 (1.0x -> 거대 1.48x -> 꼬마 0.62x -> 1.0x)
-    const curTf = (this._dalsuTransformTimer > 0 && (this._dalsuTransformMode === 1 || this._dalsuTransformMode === 2))
-      ? this._dalsuTransformMode
-      : 0;
-    const nextTf = curTf === 0 ? 1 : (curTf === 1 ? 2 : 0);
+    // 2) 180초(3분) 〈모찌의 꼬마 요술〉 상태 토글 (1.0x <-> 꼬마 0.62x)
+    const curTf = (this._dalsuTransformTimer > 0 && this._dalsuTransformMode === 2) ? 2 : 0;
+    const nextTf = curTf === 2 ? 0 : 2;
     this._dalsuTransformMode = nextTf;
     this._dalsuTransformTimer = nextTf === 0 ? 0 : 180.0;
     if (nextTf !== 0) {
@@ -8102,17 +8088,7 @@ class OceanMetaverseApp {
       }
     }
 
-    if (nextTf === 1) {
-      if (this._dalsuLabel) {
-        this.showSpeechBubble(this._dalsuLabel, '얍! 보따리 요술이다유~ 우람한 거대 다이버로 변신!', 4.2);
-      }
-      if (!giftedNow) {
-        if (this.playerLabel) {
-          this.showSpeechBubble(this.playerLabel, '모찌의 거대 요술 적용 중!', 8.0);
-        }
-        this.showToast('✧', '모찌의 요술 변신 · 거대 모드 (1.48배)', '이벤트 시간 동안만 유지되며, 시간이 끝나면 원래 크기로 돌아가요.', 7000);
-      }
-    } else if (nextTf === 2) {
+    if (nextTf === 2) {
       if (this._dalsuLabel) {
         this.showSpeechBubble(this._dalsuLabel, '호잇! 앙증맞은 꼬마 요정 다이버로 뾰로롱~!', 4.2);
       }
@@ -8404,7 +8380,7 @@ class OceanMetaverseApp {
       this.world.setDalsuVisible(Boolean(inPublic && sched.isActive));
     }
     if (this._dalsuLabel) {
-      this._dalsuLabel.hiddenSpace = !(inPublic && sched.isActive);
+      this._dalsuLabel.hiddenSpace = !inPublic;
     }
 
     const totalSec = Math.floor(Date.now() / 1000);
@@ -8463,7 +8439,7 @@ class OceanMetaverseApp {
     }
     if (this.player && this.player.group && this.player.group.scale) {
       const activeMode = (this._dalsuTransformTimer > 0) ? this._dalsuTransformMode : 0;
-      const targetScale = activeMode === 1 ? 1.48 : (activeMode === 2 ? 0.62 : 1.0);
+      const targetScale = activeMode === 2 ? 0.62 : 1.0;
       const curScale = this.player.group.scale.x;
       if (Math.abs(targetScale - curScale) > 0.002) {
         const nextScale = curScale + (targetScale - curScale) * Math.min(1, dt * 8.0);
@@ -8493,8 +8469,8 @@ class OceanMetaverseApp {
         this.sound.playPop();
         this.showToast(
           '✧',
-          '이벤트 시간이 종료되어 모찌가 바다로 돌아갔어요!',
-          '다음 이벤트(점심 12:00 / 밤 22:00)에 다시 만나요',
+          '이벤트 시간이 종료되어 모찌가 모닥불 옆에서 낮잠에 들었어요!',
+          '다음 이벤트(점심 12:00 / 밤 22:00)에 다시 깨어나요',
           7000
         );
       }
@@ -8582,7 +8558,7 @@ class OceanMetaverseApp {
   _updateHotSpringRainbowState() {
     if (!this.world || !this.world.hotSpring || !this.playerPos) return;
     const hs = this.world.hotSpring;
-    let gatherCount = 0; // 기본 3명의 NPC가 모닥불에서 휴식 중
+    let gatherCount = 0;
     for (let i = 0, len = this.npcs.length; i < len; i++) {
       if (this.npcs[i] && this.npcs[i].restSeat) gatherCount++;
     }
@@ -8590,6 +8566,19 @@ class OceanMetaverseApp {
     const playerDist = inPublic ? Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) : 999;
     if (inPublic && ((this.isPlayerResting && !this.restingAtSanctuary) || playerDist <= 7.5)) {
       gatherCount += 1;
+    }
+    if (inPublic && this.remotePeers) {
+      this.remotePeers.forEach(peer => {
+        if (!peer || !this._isPeerInSameSpace(peer)) return;
+        const pPos = (peer.char && peer.char.group && peer.char.group.position)
+          ? peer.char.group.position
+          : peer.targetPos;
+        const isSeated = Boolean(peer.animState && peer.animState.rs);
+        const nearCampfire = Boolean(pPos && Math.hypot(pPos.x - hs.x, pPos.z - hs.z) <= 7.5);
+        if (isSeated || nearCampfire) {
+          gatherCount += 1;
+        }
+      });
     }
 
     const rainbowOn = gatherCount >= 4;
@@ -18566,7 +18555,7 @@ class OceanMetaverseApp {
         hideLabelDOM(item, true);
         continue;
       }
-      if (item.isDalsu && (this.activeSpace !== 'public' || !this.world || !this.world.dalsuMerchant || !this.world.dalsuMerchant.active)) {
+      if (item.isDalsu && this.activeSpace !== 'public') {
         hideLabelDOM(item, true);
         continue;
       }
@@ -21035,7 +21024,7 @@ class OceanMetaverseApp {
       if (typeof peer.char.setTowelLying === 'function') peer.char.setTowelLying(isRemoteLie);
       if (typeof peer.char.setOtterFloat === 'function') peer.char.setOtterFloat(Boolean(st.ot));
 
-      const targetTfScale = st.tf === 1 ? 1.48 : (st.tf === 2 ? 0.62 : 1.0);
+      const targetTfScale = st.tf === 2 ? 0.62 : 1.0;
       const curTfScale = grp.scale ? grp.scale.x : 1.0;
       if (Math.abs(targetTfScale - curTfScale) > 0.002) {
         const nextTfScale = curTfScale + (targetTfScale - curTfScale) * Math.min(1, dt * 8.0);
