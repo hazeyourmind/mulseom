@@ -4248,12 +4248,15 @@ class IslandOceanWorld {
       }
     }
 
-    // 3-B) 보따리 물범 모찌 명당 자리 (반경 1.45m 이내 몸통 겹침 방지)
+    // 3-B) 보따리 물범 모찌 & LED 전자시계 (각 반경 1.45m 이내 조개편지 겹침 방지)
     if (this.dalsuMerchant) {
       const dm = this.dalsuMerchant;
       const bx = Number.isFinite(dm.bodyX) ? dm.bodyX : dm.x;
       const bz = Number.isFinite(dm.bodyZ) ? dm.bodyZ : dm.z;
       if (Math.hypot(px - bx, pz - bz) <= 1.45) return true;
+      if (Number.isFinite(dm.clockWorldX) && Number.isFinite(dm.clockWorldZ)) {
+        if (Math.hypot(px - dm.clockWorldX, pz - dm.clockWorldZ) <= 1.45) return true;
+      }
     }
 
     // 4) 장소 이동 이정표 (반경 1.5m 이내)
@@ -6177,6 +6180,10 @@ class IslandOceanWorld {
       }
       hPos.needsUpdate = true;
     }
+
+    if (typeof this._syncDalsuToCampfire === 'function') {
+      this._syncDalsuToCampfire();
+    }
   }
 
   getSparklerBucketWorldPos() {
@@ -6209,74 +6216,22 @@ class IslandOceanWorld {
   // =====================================================================
   _buildDalsuMerchant() {
     const THREE = window.THREE;
-    const x = 4.2;
-    const z = 11.2;
+    const hs = this.hotSpring;
+    const x = (hs && Number.isFinite(hs.x)) ? hs.x : 9.35;
+    const z = (hs && Number.isFinite(hs.z)) ? hs.z : -2.42;
     const y = this.getGroundHeight(x, z);
-    const rotY = Math.atan2(-x, 4.2 - z);
-
-    // 모찌 본체·전자시계·안내판은 명당 원 중심에서 바다 물가 쪽 가장자리(3.4m 뒤)에 배치
-    const edgeDist = 3.4;
-    const bodyX = x - Math.sin(rotY) * edgeDist;
-    const bodyZ = z - Math.cos(rotY) * edgeDist;
+    const bodyX = x - 3.80;
+    const bodyZ = z - 2.85;
     const bodyY = this.getGroundHeight(bodyX, bodyZ);
-    const localBodyX = bodyX - x;
-    const localBodyY = bodyY - y;
-    const localBodyZ = bodyZ - z;
+    const rotY = Math.atan2(x - bodyX, z - bodyZ);
 
     const rootGroup = new THREE.Group();
-    rootGroup.position.set(x, y, z);
+    rootGroup.position.set(0, 0, 0);
     this.publicSpaceGroup.add(rootGroup);
 
-    // 1) 모찌 발아래 반경 6.2m 지형 밀착 네온 시안 명당 존 링
-    const zoneRingGroup = new THREE.Group();
-    zoneRingGroup.visible = false;
-    rootGroup.add(zoneRingGroup);
-
-    const ringTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      const cx = w * 0.5;
-      const cy = h * 0.5;
-      const g = ctx.createRadialGradient(cx, cy, w * 0.08, cx, cy, w * 0.5);
-      g.addColorStop(0.0, 'rgba(34, 211, 238, 0.05)');
-      g.addColorStop(0.76, 'rgba(56, 189, 248, 0.12)');
-      g.addColorStop(0.89, 'rgba(34, 211, 238, 0.36)');
-      g.addColorStop(0.945, 'rgba(45, 212, 191, 0.72)');
-      g.addColorStop(0.985, 'rgba(165, 243, 252, 0.22)');
-      g.addColorStop(1.0, 'rgba(34, 211, 238, 0.0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-
-      // 외곽에 선명한 아쿠아 시안 점선 장식
-      ctx.strokeStyle = 'rgba(165, 243, 252, 0.78)';
-      ctx.lineWidth = 3.5;
-      ctx.setLineDash([12, 14]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, w * 0.465, 0, Math.PI * 2);
-      ctx.stroke();
-    });
-    const zoneDiscGeo = new THREE.PlaneGeometry(12.4, 12.4, 24, 24);
-    zoneDiscGeo.rotateX(-Math.PI / 2);
-    const discPosAttr = zoneDiscGeo.attributes.position;
-    for (let i = 0; i < discPosAttr.count; i++) {
-      const vx = discPosAttr.getX(i);
-      const vz = discPosAttr.getZ(i);
-      const gy = this.getGroundHeight(x + vx, z + vz);
-      discPosAttr.setY(i, gy - y + 0.055);
-    }
-    zoneDiscGeo.computeVertexNormals();
-    const zoneDiscMat = new THREE.MeshBasicMaterial({
-      map: ringTex,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false
-    });
-    const zoneDisc = new THREE.Mesh(zoneDiscGeo, zoneDiscMat);
-    zoneDisc.position.y = 0;
-    zoneRingGroup.add(zoneDisc);
-
-    // 2) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '모찌'
+    // 1) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '모찌'
     const otterRoot = new THREE.Group();
-    otterRoot.position.set(localBodyX, localBodyY, localBodyZ);
+    otterRoot.position.set(bodyX, bodyY, bodyZ);
     otterRoot.rotation.y = rotY;
     otterRoot.visible = false;
     rootGroup.add(otterRoot);
@@ -6542,21 +6497,21 @@ class IslandOceanWorld {
     otterRoot.add(labelAnchor);
 
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const otterHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 10), hitMat);
+    const otterHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.45, 10, 10), hitMat);
     otterHitMesh.position.set(0, 1.15, 0);
     otterHitMesh.userData.dalsuMerchant = 'otter';
     otterRoot.add(otterHitMesh);
 
     // 2-B) 모찌 바로 앞쪽 옆에 세워둔 커다란 스탠드형 3D 디지털 LED 전자시계
     const clockStandRoot = new THREE.Group();
-    clockStandRoot.position.set(localBodyX, localBodyY, localBodyZ);
+    clockStandRoot.position.set(bodyX, bodyY, bodyZ);
     clockStandRoot.rotation.y = rotY;
     clockStandRoot.visible = false;
     rootGroup.add(clockStandRoot);
 
     const clockStandOffset = new THREE.Group();
-    const offX = 2.35;
-    const offZ = 0.72;
+    const offX = 2.15;
+    const offZ = 0.55;
     const clockWX = bodyX + offX * Math.cos(rotY) + offZ * Math.sin(rotY);
     const clockWZ = bodyZ - offX * Math.sin(rotY) + offZ * Math.cos(rotY);
     const clockWY = this.getGroundHeight(clockWX, clockWZ);
@@ -6609,7 +6564,7 @@ class IslandOceanWorld {
 
     // 3) 비출현 상태: 해변 리조트 스타일 우드 아치형 2기둥 입간판
     const signpostRoot = new THREE.Group();
-    signpostRoot.position.set(localBodyX, localBodyY, localBodyZ);
+    signpostRoot.position.set(bodyX, bodyY, bodyZ);
     signpostRoot.rotation.y = rotY;
     signpostRoot.visible = true;
     rootGroup.add(signpostRoot);
@@ -6747,7 +6702,7 @@ class IslandOceanWorld {
       // 하단 안내 문구
       ctx.fillStyle = '#0369a1';
       ctx.font = 'bold 31px "Jua", "Noto Sans KR", sans-serif';
-      ctx.fillText('이벤트 시간에 해변에서 모찌를 만나보세요', w * 0.5, 442);
+      ctx.fillText('이벤트 시간에 모닥불 옆에서 모찌를 만나보세요', w * 0.5, 442);
     });
 
     const signBoardMat = new THREE.MeshStandardMaterial({
@@ -6778,10 +6733,16 @@ class IslandOceanWorld {
       bodyY,
       bodyZ,
       baseRotY: rotY,
-      zoneRadius: 6.2,
+      localOffX: -3.80,
+      localOffZ: -2.85,
+      clockOffX: offX,
+      clockOffZ: offZ,
+      clockWorldX: clockWX,
+      clockWorldZ: clockWZ,
+      zoneRadius: 3.6,
       rootGroup,
-      zoneRingGroup,
-      zoneDiscMat,
+      zoneRingGroup: null,
+      zoneDiscMat: null,
       otterRoot,
       otterGroup,
       bodyPivot,
@@ -6792,6 +6753,7 @@ class IslandOceanWorld {
       bundleHangPivot,
       bundleStars,
       clockStandRoot,
+      clockStandOffset,
       clockCanvas,
       clockCtx,
       clockTex,
@@ -6803,7 +6765,61 @@ class IslandOceanWorld {
       active: false,
       danceTimer: 0
     };
+    this._syncDalsuToCampfire();
     this.updateDalsuClockDisplay(180, 0, false);
+  }
+
+  _syncDalsuToCampfire() {
+    const dm = this.dalsuMerchant;
+    const hs = this.hotSpring;
+    if (!dm || !hs || !Number.isFinite(hs.x) || !Number.isFinite(hs.z)) return;
+
+    const rot = Number.isFinite(hs.rotY) ? hs.rotY : 0;
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const lx = Number.isFinite(dm.localOffX) ? dm.localOffX : -3.80;
+    const lz = Number.isFinite(dm.localOffZ) ? dm.localOffZ : -2.85;
+
+    const wx = hs.x + lx * cosR + lz * sinR;
+    const wz = hs.z - lx * sinR + lz * cosR;
+    const wy = this.getGroundHeight(wx, wz);
+    const baseRotY = Math.atan2(hs.x - wx, hs.z - wz);
+
+    dm.x = hs.x;
+    dm.y = Number.isFinite(hs.baseY) ? hs.baseY : this.getGroundHeight(hs.x, hs.z);
+    dm.z = hs.z;
+    dm.bodyX = wx;
+    dm.bodyY = wy;
+    dm.bodyZ = wz;
+    dm.baseRotY = baseRotY;
+
+    if (dm.otterRoot) {
+      dm.otterRoot.position.set(wx, wy, wz);
+      dm.otterRoot.rotation.y = baseRotY;
+    }
+    if (dm.signpostRoot) {
+      dm.signpostRoot.position.set(wx, wy, wz);
+      dm.signpostRoot.rotation.y = baseRotY;
+    }
+    if (dm.clockStandRoot) {
+      dm.clockStandRoot.position.set(wx, wy, wz);
+      dm.clockStandRoot.rotation.y = baseRotY;
+    }
+
+    const offX = Number.isFinite(dm.clockOffX) ? dm.clockOffX : 2.15;
+    const offZ = Number.isFinite(dm.clockOffZ) ? dm.clockOffZ : 0.55;
+    const clockWX = wx + offX * Math.cos(baseRotY) + offZ * Math.sin(baseRotY);
+    const clockWZ = wz - offX * Math.sin(baseRotY) + offZ * Math.cos(baseRotY);
+    const clockWY = this.getGroundHeight(clockWX, clockWZ);
+    dm.clockWorldX = clockWX;
+    dm.clockWorldZ = clockWZ;
+    if (dm.clockStandOffset) {
+      dm.clockStandOffset.position.set(offX, clockWY - wy, offZ);
+    }
+
+    if (dm.rootGroup) {
+      dm.rootGroup.updateMatrixWorld(true);
+    }
   }
 
   updateDalsuClockDisplay(remainSec = 180, zoneCount = 0, isUrgent = false) {
@@ -6843,7 +6859,7 @@ class IslandOceanWorld {
     ctx.textBaseline = 'middle';
     ctx.fillText('보따리 오픈까지', 28, 56);
 
-    const badgeText = `명당 ${countClamped}명`;
+    const badgeText = `착석 ${countClamped}명`;
     ctx.font = 'bold 34px "Pretendard Variable", Pretendard, sans-serif';
     const bw = Math.max(176, ctx.measureText(badgeText).width + 44);
     const bh = 58;
@@ -6888,7 +6904,15 @@ class IslandOceanWorld {
   }
 
   getDalsuSpotWorldPos() {
-    if (!this.dalsuMerchant) return { x: 4.2, y: this.getGroundHeight(4.2, 11.2), z: 11.2 };
+    if (this.hotSpring && Number.isFinite(this.hotSpring.x) && Number.isFinite(this.hotSpring.z)) {
+      const hs = this.hotSpring;
+      return {
+        x: hs.x,
+        y: Number.isFinite(hs.baseY) ? hs.baseY : this.getGroundHeight(hs.x, hs.z),
+        z: hs.z
+      };
+    }
+    if (!this.dalsuMerchant) return { x: 9.35, y: this.getGroundHeight(9.35, -2.42), z: -2.42 };
     const dm = this.dalsuMerchant;
     return { x: dm.x, y: dm.y, z: dm.z };
   }
@@ -6911,10 +6935,10 @@ class IslandOceanWorld {
     if (!this.dalsuMerchant) return;
     const dm = this.dalsuMerchant;
     dm.active = Boolean(isActive);
-    dm.otterRoot.visible = dm.active;
-    dm.zoneRingGroup.visible = dm.active;
+    if (dm.otterRoot) dm.otterRoot.visible = dm.active;
+    if (dm.zoneRingGroup) dm.zoneRingGroup.visible = dm.active;
     if (dm.clockStandRoot) dm.clockStandRoot.visible = dm.active;
-    dm.signpostRoot.visible = !dm.active;
+    if (dm.signpostRoot) dm.signpostRoot.visible = !dm.active;
   }
 
   triggerDalsuDance(duration = 4.2) {
@@ -6983,9 +7007,11 @@ class IslandOceanWorld {
       bs.mesh.position.y = bs.baseY + Math.sin(t * 2.8 + bs.phase) * 0.025;
     }
 
-    // 3) 반경 6.2m 명당 존 링 은은한 호흡 글로우
-    const ringPulse = 0.5 + 0.5 * Math.sin(t * 2.0);
-    dm.zoneDiscMat.opacity = 0.70 + ringPulse * 0.16;
+    // 3) 바닥 존 링 존재 시 호흡 글로우 (모닥불 연계 후 미생성 시 null-safe 유지)
+    if (dm.zoneDiscMat) {
+      const ringPulse = 0.5 + 0.5 * Math.sin(t * 2.0);
+      dm.zoneDiscMat.opacity = 0.70 + ringPulse * 0.16;
+    }
   }
 
   pickHotSpringSeat(raycaster, maxDist = 48) {

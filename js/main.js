@@ -3721,6 +3721,9 @@ class OceanMetaverseApp {
     this._updateHotSpringContextBtn();
     this._updateHotSpringRainbowState();
     this._flushOnlinePoseNow();
+    if (typeof this._syncDalsuVisibilityAndClock === 'function') {
+      this._syncDalsuVisibilityAndClock(true);
+    }
     if (showNotice) {
       this.sound.ensureReady();
       this.sound.playTowelRustle(this.playerPos);
@@ -4267,6 +4270,9 @@ class OceanMetaverseApp {
     this._updateHotSpringRainbowState();
     this._updateHotSpringContextBtn();
     this._flushOnlinePoseNow();
+    if (typeof this._syncDalsuVisibilityAndClock === 'function') {
+      this._syncDalsuVisibilityAndClock(true);
+    }
 
     const camDist = this._isMobileLayout() ? 8.6 : 7.6;
     this.controls.target.set(hs.x, hs.y + 0.82, hs.z);
@@ -6943,12 +6949,12 @@ class OceanMetaverseApp {
             this.showToast(
               '✧',
               `보따리 물범 모찌 출근 시간 · 점심 12:00~13:30 / 밤 22:00~24:00 (다음 출근까지 ${sched.nextRemainText})`,
-              '출근 시간이 되면 해변 명당에 반짝이는 보따리를 들고 찾아와요!'
+              '출근 시간이 되면 모닥불 옆에 반짝이는 보따리를 들고 찾아와요!'
             );
           }
           return;
         }
-        this._goAndTowelAtDalsuZone();
+        this.sitAtHotSpringShelter();
       });
     }
     if (dalsuDevToggleBtn) {
@@ -7985,27 +7991,34 @@ class OceanMetaverseApp {
     }
   }
 
-  _countPeersInDalsuZone() {
-    const spotPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-      ? this.world.getDalsuSpotWorldPos()
-      : { x: 4.2, y: 1.0, z: 11.2 };
-    let count = 0;
-    const localEligible = Boolean(
+  _isLocalSeatedAtCampfire() {
+    return Boolean(
       this.activeSpace === 'public' &&
-      this.playerPos &&
-      Math.hypot(this.playerPos.x - spotPos.x, this.playerPos.z - spotPos.z) <= 6.35
+      this.isPlayerResting &&
+      !this.restingAtSanctuary &&
+      this.currentHotSpringSeatIndex >= 0 &&
+      this.world &&
+      this.world.hotSpring
     );
-    if (localEligible) count += 1;
+  }
 
-    if (this.activeSpace === 'public' && this.remotePeers) {
+  _countPeersInDalsuZone() {
+    let count = 0;
+    if (this._isLocalSeatedAtCampfire()) {
+      count += 1;
+    }
+
+    const hs = (this.world && this.world.hotSpring) ? this.world.hotSpring : null;
+    if (this.activeSpace === 'public' && hs && this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (!peer || !this._isPeerInSameSpace(peer)) return;
+        if (!peer.animState || !peer.animState.rs) return;
         const pPos = (peer.char && peer.char.group && peer.char.group.position)
           ? peer.char.group.position
           : peer.targetPos;
         if (!pPos) return;
-        const d = Math.hypot(pPos.x - spotPos.x, pPos.z - spotPos.z);
-        if (d <= 6.45 || (peer.animState && peer.animState.tw && d <= 6.6)) {
+        const d = Math.hypot(pPos.x - hs.x, pPos.z - hs.z);
+        if (d <= 3.6) {
           count += 1;
         }
       });
@@ -8025,7 +8038,7 @@ class OceanMetaverseApp {
       this.showToast(
         '✧',
         `보따리 물범 모찌 출근 시간 · 점심 12:00~13:30 / 밤 22:00~24:00 (다음 출근까지 ${sched.nextRemainText})`,
-        '출근 시간이 되면 해변 명당에 반짝이는 보따리를 들고 찾아와요!'
+        '출근 시간이 되면 모닥불 옆에 반짝이는 보따리를 들고 찾아와요!'
       );
       return;
     }
@@ -8063,7 +8076,7 @@ class OceanMetaverseApp {
       this.showToast(
         '★',
         '모찌의 환영 선물! 별모래 +5',
-        '모찌 옆 황금 명당에 타올을 깔고 누우면 3분마다 보따리 보상도 열려요!',
+        '모닥불 주변 통나무·조개방석 의자에 앉아 있으면 3분마다 보따리 보상(별모래 +3~+5)도 열려요!',
         7000
       );
     } else {
@@ -8117,90 +8130,6 @@ class OceanMetaverseApp {
         this.showToast('✧', '모찌의 요술 변신 해제', '원래 크기로 깔끔하게 돌아왔어요!', 7000);
       }
     }
-  }
-
-  _goAndTowelAtDalsuZone() {
-    if (!this.world || !this.playerPos) return;
-    if (this.activeSpace !== 'public') {
-      if (typeof this.returnToPublicBeach === 'function') {
-        this.returnToPublicBeach();
-      }
-    }
-
-    const dmPos = this.world.getDalsuSpotWorldPos();
-    const curDist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
-
-    if (this.isLyingOnTowel && curDist <= 6.2) {
-      this.sound.ensureReady();
-      this.sound.playPop();
-      this.showToast('✧', '이미 모찌의 황금 명당 존에 누워 있어요!', '카운트다운이 0초가 되면 보따리 별모래가 열립니다.');
-      return;
-    }
-
-    if (this.isPlayerResting) {
-      this._standUpFromHotSpring(false);
-    }
-    if (this.isLyingOnTowel) {
-      this.toggleBeachTowelRest(true, true);
-    }
-
-    this._sparklerBucketSelected = false;
-    this._approachingSparklerBucket = false;
-    this._pendingPublicSunbed = null;
-    this._pendingCampfireSeat = null;
-    this.followingCreature = null;
-    this.approachingCreature = null;
-    this.approachingTreasure = null;
-
-    if (this.waterState === 'land' && curDist >= 1.95 && curDist <= 5.4 && !this.world.isPointBlockedBySunbed(this.playerPos.x, this.playerPos.z)) {
-      this._pendingDalsuTowel = false;
-      this.targetWalkPoint = null;
-      this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
-      if (this.player && this.player.group) {
-        this.player.group.rotation.y = this.playerRotY;
-      }
-      this.toggleBeachTowelRest(false, false);
-      return;
-    }
-
-    // 달수 앞/옆 황금 명당 존 안(반경 2.6~3.8m) 비어 있는 모래사장 자리 선택
-    const baseAngle = Math.atan2(this.playerPos.z - dmPos.z, this.playerPos.x - dmPos.x);
-    let tx = dmPos.x - 2.6;
-    let tz = dmPos.z - 2.1;
-    const candidateAngles = [
-      baseAngle,
-      -Math.PI * 0.68,
-      -Math.PI * 0.45,
-      -Math.PI * 0.85,
-      -Math.PI * 0.25,
-      Math.PI * 0.85
-    ];
-    let found = false;
-    for (let i = 0; i < candidateAngles.length && !found; i++) {
-      const a = candidateAngles[i];
-      for (const rad of [2.75, 3.45, 4.15]) {
-        const cx = dmPos.x + Math.cos(a) * rad;
-        const cz = dmPos.z + Math.sin(a) * rad;
-        if (this.world.getGroundHeight(cx, cz) >= 0.24 && !this.world.isPointBlockedBySunbed(cx, cz)) {
-          tx = cx;
-          tz = cz;
-          found = true;
-          break;
-        }
-      }
-    }
-
-    const gy = this.world.getGroundHeight(tx, tz);
-    this._pendingDalsuTowel = true;
-    this.targetWalkPoint = new THREE.Vector3(tx, gy, tz);
-    if (this.clickMarker) {
-      this.clickMarker.position.set(tx, Math.max(0.05, gy + 0.08), tz);
-      this.clickMarker.visible = true;
-      this.clickMarkerLife = 1.0;
-    }
-    this.sound.ensureReady();
-    this.sound.playPop();
-    this.showToast('✧', '모찌의 황금 명당으로 이동해 타올을 펴고 누워요!', '잠시만 기다리면 자동으로 자리에 눕습니다.');
   }
 
   _getDalsuIntroSeenStorageKey(sched) {
@@ -8353,19 +8282,31 @@ class OceanMetaverseApp {
 
   _triggerDalsuBundleOpen(sched) {
     if (!sched || !sched.isActive || this.activeSpace !== 'public' || !this.playerPos) return;
+    const hs = (this.world && this.world.hotSpring) ? this.world.hotSpring : null;
     const spotPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
       ? this.world.getDalsuSpotWorldPos()
-      : { x: 4.2, y: 1.0, z: 11.2 };
+      : { x: 9.35, y: 1.0, z: -2.42 };
     const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
       ? this.world.getDalsuMerchantBodyWorldPos()
       : spotPos;
-    const dist = Math.hypot(this.playerPos.x - spotPos.x, this.playerPos.z - spotPos.z);
-    const eligible = Boolean(dist <= 6.35);
+    const eligible = this._isLocalSeatedAtCampfire();
     const participants = Math.max(1, this._countPeersInDalsuZone());
 
     if (!eligible) {
+      const distToCampfire = hs ? Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) : Infinity;
+      const distToMochi = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
+      if (distToCampfire <= 8.5 || distToMochi <= 7.5) {
+        this.sound.ensureReady();
+        this.sound.playPop();
+        this.showToast(
+          '🔥',
+          '모닥불 의자에 앉아야 보따리를 받을 수 있어요!',
+          '통나무 벤치나 조개방석을 눌러 착석한 상태로 다음 3분 카운트다운을 기다려 주세요.',
+          6500
+        );
+      }
       if (this._dalsuLabel) {
-        this.showSpeechBubble(this._dalsuLabel, '보따리 오픈 시간이다유~! 명당에 모인 분들에게 별모래 나가유!', 5.5);
+        this.showSpeechBubble(this._dalsuLabel, '보따리 오픈 시간이다유~! 모닥불 의자에 앉아 계신 분들께 별모래 나가유!', 5.5);
       }
       if (this.creaturesMgr) {
         this.creaturesMgr.spawnBubbleRing(dmPos, true);
@@ -8412,7 +8353,7 @@ class OceanMetaverseApp {
       this.showToast(
         '★',
         `모찌의 보따리 오픈! 별모래 +3 (${nextCount}/4회)`,
-        '옆에 다른 다이버와 함께 누우면 보상이 최대 +5까지 커져요!',
+        '다른 다이버와 모닥불 의자에 나란히 앉으면 보상이 최대 +5까지 커져요!',
         7000
       );
     } else if (participants === 2) {
@@ -8426,12 +8367,12 @@ class OceanMetaverseApp {
         this.showSpeechBubble(this.playerLabel, '보따리 수령 완료! 별모래 +4 획득', 8.0);
       }
       if (this._dalsuLabel) {
-        this.showSpeechBubble(this._dalsuLabel, '둘이 오붓하게 모였구먼유! 하트 물방울이랑 별모래 +4!', 6.2);
+        this.showSpeechBubble(this._dalsuLabel, '둘이 모닥불 옆에 나란히 앉았구먼유! 하트 물방울이랑 별모래 +4!', 6.2);
       }
       this.showToast(
         '♡',
         `둘이 함께 모찌의 보따리 오픈! 별모래 +4 (${nextCount}/4회)`,
-        '함께 모인 기념으로 모찌가 하트 물방울을 뿜어줬어요!',
+        '함께 나란히 앉은 기념으로 모찌가 하트 물방울을 뿜어줬어요!',
         7000
       );
     } else {
@@ -8596,7 +8537,7 @@ class OceanMetaverseApp {
         if (this._dalsuLabel) {
           this.showSpeechBubble(
             this._dalsuLabel,
-            '자! 15초 뒤에 보따리 열리유! 내 옆에 타올 깔고 눕거나 모여주슈!',
+            '자! 15초 뒤에 보따리 열리유! 어서 모닥불 의자에 앉아주슈!',
             7.2
           );
         }
@@ -17385,28 +17326,6 @@ class OceanMetaverseApp {
           this._pendingSanctuaryRestProp = null;
           this.targetWalkPoint = null;
           this.sitAtSanctuarySeat(pItem);
-          return;
-        }
-      } else if (
-        this._pendingDalsuTowel &&
-        this.activeSpace === 'public' &&
-        this.waterState === 'land' &&
-        this.targetWalkPoint
-      ) {
-        const dDalsuTarget = Math.hypot(this.playerPos.x - this.targetWalkPoint.x, this.playerPos.z - this.targetWalkPoint.z);
-        if (dDalsuTarget <= 0.85) {
-          this._pendingDalsuTowel = false;
-          this.targetWalkPoint = null;
-          const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
-            ? this.world.getDalsuMerchantBodyWorldPos()
-            : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-              ? this.world.getDalsuSpotWorldPos()
-              : { x: 4.2, z: 11.2 });
-          this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
-          if (this.player && this.player.group) {
-            this.player.group.rotation.y = this.playerRotY;
-          }
-          this.toggleBeachTowelRest(false, false);
           return;
         }
       }
