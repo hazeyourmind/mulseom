@@ -7986,16 +7986,14 @@ class OceanMetaverseApp {
   }
 
   _countPeersInDalsuZone() {
-    const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
-      ? this.world.getDalsuMerchantBodyWorldPos()
-      : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-        ? this.world.getDalsuSpotWorldPos()
-        : { x: 4.2, y: 1.0, z: 11.2 });
+    const spotPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+      ? this.world.getDalsuSpotWorldPos()
+      : { x: 4.2, y: 1.0, z: 11.2 };
     let count = 0;
     const localEligible = Boolean(
       this.activeSpace === 'public' &&
       this.playerPos &&
-      (this.isLyingOnTowel || Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z) <= 7.0)
+      Math.hypot(this.playerPos.x - spotPos.x, this.playerPos.z - spotPos.z) <= 6.35
     );
     if (localEligible) count += 1;
 
@@ -8006,8 +8004,8 @@ class OceanMetaverseApp {
           ? peer.char.group.position
           : peer.targetPos;
         if (!pPos) return;
-        const d = Math.hypot(pPos.x - dmPos.x, pPos.z - dmPos.z);
-        if (d <= 7.0 || (peer.animState && peer.animState.tw && d <= 8.2)) {
+        const d = Math.hypot(pPos.x - spotPos.x, pPos.z - spotPos.z);
+        if (d <= 6.45 || (peer.animState && peer.animState.tw && d <= 6.6)) {
           count += 1;
         }
       });
@@ -8355,13 +8353,14 @@ class OceanMetaverseApp {
 
   _triggerDalsuBundleOpen(sched) {
     if (!sched || !sched.isActive || this.activeSpace !== 'public' || !this.playerPos) return;
+    const spotPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+      ? this.world.getDalsuSpotWorldPos()
+      : { x: 4.2, y: 1.0, z: 11.2 };
     const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
       ? this.world.getDalsuMerchantBodyWorldPos()
-      : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
-        ? this.world.getDalsuSpotWorldPos()
-        : { x: 4.2, y: 1.0, z: 11.2 });
-    const dist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
-    const eligible = Boolean(this.isLyingOnTowel || dist <= 7.0);
+      : spotPos;
+    const dist = Math.hypot(this.playerPos.x - spotPos.x, this.playerPos.z - spotPos.z);
+    const eligible = Boolean(dist <= 6.35);
     const participants = Math.max(1, this._countPeersInDalsuZone());
 
     if (!eligible) {
