@@ -4837,8 +4837,15 @@ class OceanMetaverseApp {
     const compCanvas = document.createElement('canvas');
     compCanvas.width = Math.round(srcW * fit / 2) * 2;
     compCanvas.height = Math.round(srcH * fit / 2) * 2;
-    this._videoComposite = { canvas: compCanvas, ctx: compCanvas.getContext('2d'), src: glCanvas };
+    this._videoComposite = {
+      canvas: compCanvas,
+      ctx: compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d'),
+      src: glCanvas
+    };
     this._videoOverlayInfo = this._buildVideoOverlayInfo();
+    if (this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
+    }
     this._drawVideoCompositeFrame();
 
     const compCaptureFn = compCanvas.captureStream || compCanvas.mozCaptureStream || compCanvas.webkitCaptureStream;
@@ -4915,34 +4922,75 @@ class OceanMetaverseApp {
       this._finalizeVideoRecording();
     };
 
-    try {
-      recorder.start(250);
-    } catch (e) {
-      this._videoComposite = null;
-        if (this._videoAudioTapGain) { try { this._videoAudioTapGain.disconnect(); } catch (e3) {} this._videoAudioTapGain = null; }
-        this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
-      return;
-    }
-
     this._mediaRecorder = recorder;
     this.isRecordingVideo = true;
     this._videoStartMs = performance.now();
     this._syncVideoRecordingUI();
 
-    if (this._videoTimerInterval) clearInterval(this._videoTimerInterval);
-    this._videoTimerInterval = setInterval(() => {
-      if (!this.isRecordingVideo) return;
-      const elapsedSec = Math.floor((performance.now() - this._videoStartMs) / 1000);
-      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
-      const ss = String(elapsedSec % 60).padStart(2, '0');
-      const timerEl = document.getElementById('video-rec-timer');
-      if (timerEl) timerEl.textContent = `${mm}:${ss}`;
-      if (elapsedSec >= 30) {
-        this.stopVideoRecording();
-      }
-    }, 250);
+    if (this._videoWarmupRaf) {
+      cancelAnimationFrame(this._videoWarmupRaf);
+      this._videoWarmupRaf = null;
+    }
 
-    this.showToast('🎬', '바다 영상 촬영을 시작했어요', '최대 30초까지 녹화되며 [촬영 완료]를 누르면 저장돼요.');
+    const startTimerInterval = () => {
+      if (this._videoTimerInterval) clearInterval(this._videoTimerInterval);
+      this._videoTimerInterval = setInterval(() => {
+        if (!this.isRecordingVideo) return;
+        const elapsedSec = Math.floor((performance.now() - this._videoStartMs) / 1000);
+        const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+        const ss = String(elapsedSec % 60).padStart(2, '0');
+        const timerEl = document.getElementById('video-rec-timer');
+        if (timerEl) timerEl.textContent = `${mm}:${ss}`;
+        if (elapsedSec >= 30) {
+          this.stopVideoRecording();
+        }
+      }, 250);
+    };
+
+    // 첫 키프레임 검정 화면 방지: 2프레임 연속 3D 렌더 + 합성이 스트림에 올라간 직후 recorder.start(250) 시작
+    let framesLeft = 2;
+    const warmupStep = () => {
+      if (!this.isRecordingVideo || this._mediaRecorder !== recorder) return;
+      if (this.renderer && this.scene && this.camera) {
+        this.renderer.render(this.scene, this.camera);
+      }
+      this._drawVideoCompositeFrame();
+      try {
+        const vTracks = canvasStream && canvasStream.getVideoTracks ? canvasStream.getVideoTracks() : null;
+        if (vTracks && vTracks[0] && typeof vTracks[0].requestFrame === 'function') {
+          vTracks[0].requestFrame();
+        }
+      } catch (e) {}
+
+      framesLeft -= 1;
+      if (framesLeft > 0) {
+        this._videoWarmupRaf = requestAnimationFrame(warmupStep);
+        return;
+      }
+      this._videoWarmupRaf = null;
+
+      try {
+        this._videoStartMs = performance.now();
+        recorder.start(250);
+        startTimerInterval();
+        this.showToast('🎬', '바다 영상 촬영을 시작했어요', '최대 30초까지 녹화되며 [촬영 완료]를 누르면 저장돼요.');
+      } catch (e) {
+        this.isRecordingVideo = false;
+        this._videoComposite = null;
+        this._mediaRecorder = null;
+        if (this._videoTimerInterval) {
+          clearInterval(this._videoTimerInterval);
+          this._videoTimerInterval = null;
+        }
+        if (this._videoAudioTapGain) {
+          try { this._videoAudioTapGain.disconnect(); } catch (e3) {}
+          this._videoAudioTapGain = null;
+        }
+        this._syncVideoRecordingUI();
+        this.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+      }
+    };
+    this._videoWarmupRaf = requestAnimationFrame(warmupStep);
   }
 
   _buildVideoOverlayInfo() {
@@ -4966,6 +5014,8 @@ class OceanMetaverseApp {
     const w = comp.canvas.width;
     const h = comp.canvas.height;
     try {
+      ctx.fillStyle = '#0c2d48';
+      ctx.fillRect(0, 0, w, h);
       ctx.drawImage(comp.src, 0, 0, w, h);
     } catch (e) {
       return;
@@ -5033,6 +5083,10 @@ class OceanMetaverseApp {
   stopVideoRecording() {
     if (!this.isRecordingVideo) return;
     this.isRecordingVideo = false;
+    if (this._videoWarmupRaf) {
+      cancelAnimationFrame(this._videoWarmupRaf);
+      this._videoWarmupRaf = null;
+    }
     this._videoComposite = null;
     if (this._videoTimerInterval) {
       clearInterval(this._videoTimerInterval);
