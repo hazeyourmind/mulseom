@@ -6456,10 +6456,15 @@ class IslandOceanWorld {
     sackTieRing.position.set(0, 0.29, 0.01);
     bundleGroup.add(sackTieRing);
 
-    [[-0.11, 0.35, 0.25], [0.11, 0.35, -0.25]].forEach(([kx, ky, kz]) => {
-      const earTie = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.18, 8), bundleClothMat);
-      earTie.position.set(kx, ky, 0);
-      earTie.rotation.z = kz;
+    [
+      [-0.11, 0.35, 0, 0.28, 0.0],
+      [0.11, 0.35, 0, -0.28, 0.0],
+      [0, 0.35, 0.11, 0.0, -0.28],
+      [0, 0.35, -0.11, 0.0, 0.28]
+    ].forEach(([kx, ky, kz, rz, rx]) => {
+      const earTie = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.19, 8), bundleClothMat);
+      earTie.position.set(kx, ky, kz);
+      earTie.rotation.set(rx, 0, rz);
       bundleGroup.add(earTie);
     });
 
@@ -6614,66 +6619,106 @@ class IslandOceanWorld {
     signpostRoot.visible = true;
     rootGroup.add(signpostRoot);
 
-    const signShadow = this._createContactShadowDisc(0.88, 0.72, 0.32);
-    signShadow.position.set(0.12, 0.015, 0);
+    const signShadow = this._createContactShadowDisc(1.25, 0.96, 0.34);
+    signShadow.position.set(0.16, 0.015, 0.05);
     signpostRoot.add(signShadow);
 
     const signWoodMat = this._makeSoftMat('#b07848', { roughness: 0.72, soften: 0.35 });
     const signDarkWoodMat = this._makeSoftMat('#87562e', { roughness: 0.78, soften: 0.35 });
 
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.072, 1.24, 10), signDarkWoodMat);
-    post.position.set(0, 0.62, 0);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.088, 1.55, 10), signDarkWoodMat);
+    post.position.set(0, 0.775, 0);
     post.castShadow = true;
     signpostRoot.add(post);
 
-    const signBoardTex = window.Game.createBakedTexture(256, 192, (ctx, w, h) => {
-      ctx.fillStyle = '#f5dfc0';
+    const signBoardTex = window.Game.createBakedTexture(512, 340, (ctx, w, h) => {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, '#f8fcff');
+      bgGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#9c6638';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(5, 5, w - 10, h - 10);
 
-      ctx.fillStyle = '#d94f3d';
-      ctx.fillRect(18, 18, w - 36, 36);
-      ctx.fillStyle = '#fff9eb';
-      ctx.font = 'bold 20px sans-serif';
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+
+      ctx.fillStyle = '#0c4a6e';
+      ctx.fillRect(20, 20, w - 40, 76);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 36px "Pretendard Variable", Pretendard, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('보따리 물범 모찌', w * 0.5, 36);
+      ctx.fillText('보따리 물범 모찌', w * 0.5, 59);
 
-      ctx.fillStyle = '#5a3521';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('점심 12:00 ~ 13:30', w * 0.5, 92);
-      ctx.fillText('밤   22:00 ~ 24:00', w * 0.5, 126);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 40px "Pretendard Variable", Pretendard, sans-serif';
+      ctx.fillText('점심 12:00 ~ 13:30', w * 0.5, 162);
+      ctx.fillText('밤   22:00 ~ 24:00', w * 0.5, 222);
 
-      ctx.fillStyle = '#9c6638';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.fillText('해변 명당 출근 시간 안내', w * 0.5, 162);
+      ctx.fillStyle = '#0284c7';
+      ctx.font = 'bold 25px "Pretendard Variable", Pretendard, sans-serif';
+      ctx.fillText('해변 명당 출근 시간 안내', w * 0.5, 290);
     });
-    const signBoardMat = new THREE.MeshStandardMaterial({ map: signBoardTex, roughness: 0.65 });
+    const signBoardMat = new THREE.MeshStandardMaterial({
+      map: signBoardTex,
+      emissive: 0xffffff,
+      emissiveMap: signBoardTex,
+      emissiveIntensity: 0.35,
+      roughness: 0.55
+    });
     const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(1.08, 0.74, 0.07),
+      new THREE.BoxGeometry(1.72, 1.15, 0.08),
       [signWoodMat, signWoodMat, signWoodMat, signWoodMat, signBoardMat, signWoodMat]
     );
-    signBoard.position.set(0, 1.02, 0.05);
-    signBoard.rotation.x = -0.14;
+    signBoard.position.set(0, 1.38, 0.06);
+    signBoard.rotation.x = -0.12;
     signBoard.castShadow = true;
     signpostRoot.add(signBoard);
 
-    // 푯말 옆 작은 보따리
-    const miniBundle = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), bundleClothMat);
-    miniBundle.scale.set(1.08, 0.88, 1.02);
-    miniBundle.position.set(0.46, 0.19, 0.14);
+    // 푯말 옆 모찌의 천 보따리(봇짐)
+    const miniBundleGroup = new THREE.Group();
+    miniBundleGroup.position.set(0.68, 0, 0.22);
+    signpostRoot.add(miniBundleGroup);
+
+    const miniBundle = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), bundleClothMat);
+    miniBundle.scale.set(1.12, 0.86, 1.04);
+    miniBundle.position.set(0, 0.21, 0);
     miniBundle.castShadow = true;
-    signpostRoot.add(miniBundle);
+    miniBundleGroup.add(miniBundle);
 
-    const miniTie = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 14), goldMat);
+    const miniTie = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.026, 8, 16), goldMat);
     miniTie.rotation.x = Math.PI / 2;
-    miniTie.position.set(0.46, 0.37, 0.14);
-    signpostRoot.add(miniTie);
+    miniTie.position.set(0, 0.39, 0);
+    miniBundleGroup.add(miniTie);
 
-    const signHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.28, 10, 10), hitMat);
-    signHitMesh.position.set(0, 0.75, 0);
+    // 매듭 링 위쪽으로 쫑긋 솟아오른 보자기 천 끝자락 4갈래
+    [
+      [-0.075, 0.45, 0.01, 0.34, 0.05],
+      [0.075, 0.45, -0.01, -0.34, -0.05],
+      [0.01, 0.45, 0.075, -0.06, -0.34],
+      [-0.01, 0.45, -0.075, 0.06, 0.34]
+    ].forEach(([ex, ey, ez, rz, rx]) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.078, 0.17, 8), bundleClothMat);
+      ear.scale.set(1.05, 1.0, 0.68);
+      ear.position.set(ex, ey, ez);
+      ear.rotation.set(rx, 0, rz);
+      ear.castShadow = true;
+      miniBundleGroup.add(ear);
+    });
+
+    // 보따리 옆으로 비스듬히 꽂힌 짧은 나무 막대기
+    const miniStick = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.72, 8), signDarkWoodMat);
+    miniStick.position.set(0.06, 0.42, -0.02);
+    miniStick.rotation.set(0.22, 0, -0.68);
+    miniStick.castShadow = true;
+    miniBundleGroup.add(miniStick);
+
+    const miniStickKnob = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), goldMat);
+    miniStickKnob.position.set(0.28, 0.69, 0.06);
+    miniBundleGroup.add(miniStickKnob);
+
+    const signHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55, 10, 10), hitMat);
+    signHitMesh.position.set(0, 1.05, 0);
     signHitMesh.userData.dalsuMerchant = 'signpost';
     signpostRoot.add(signHitMesh);
 
