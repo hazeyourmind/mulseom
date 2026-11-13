@@ -1489,6 +1489,7 @@ class OceanMetaverseApp {
   onSanctuaryDecorsChanged() {
     if (this.visitingNeighborSanctuary) return;
     if (this.activeSpace === 'public') {
+      if (this.isSanctuaryDecorating) return;
       if (this._canEditMainPublicBeach() && this.world && typeof this.world.exportMainBeachCustomLayout === 'function') {
         const layout = this.world.exportMainBeachCustomLayout();
         this._mainBeachDecorSnapshot = layout;
@@ -2717,9 +2718,10 @@ class OceanMetaverseApp {
       if (!wasDecorating) {
         this._editingSanctuarySpace = canEditPublic ? 'public' : 'my_sanctuary';
         if (canEditPublic) {
-          this._mainBeachDecorSnapshot = (this.world && typeof this.world.exportMainBeachCustomLayout === 'function')
+          const snap = (this.world && typeof this.world.exportMainBeachCustomLayout === 'function')
             ? this.world.exportMainBeachCustomLayout()
             : [];
+          this._mainBeachDecorSnapshot = JSON.parse(JSON.stringify(snap));
         } else {
           this._sanctuaryDecorSnapshot = (this.world && typeof this.world.exportSanctuaryDecors === 'function')
             ? this.world.exportSanctuaryDecors()
@@ -2736,15 +2738,24 @@ class OceanMetaverseApp {
         const editedSpace = this._editingSanctuarySpace || curSpace;
         this._editingSanctuarySpace = null;
         if (editedSpace === 'public') {
+          if (this._mainBeachDecorFlushTimer) {
+            clearTimeout(this._mainBeachDecorFlushTimer);
+            this._mainBeachDecorFlushTimer = null;
+          }
           if (revertChanges) {
-            if (this.world && typeof this.world.applyMainBeachCustomLayout === 'function' && Array.isArray(this._mainBeachDecorSnapshot)) {
-              this.world.applyMainBeachCustomLayout(this._mainBeachDecorSnapshot);
+            if (Array.isArray(this._mainBeachDecorSnapshot)) {
+              if (this.world && typeof this.world.applyMainBeachCustomLayout === 'function') {
+                this.world.applyMainBeachCustomLayout(this._mainBeachDecorSnapshot);
+              }
+              try {
+                localStorage.setItem('mulseom_main_beach_layout_v1', JSON.stringify(this._mainBeachDecorSnapshot));
+              } catch (e) {}
             }
           } else {
             const nextMainLayout = (this.world && typeof this.world.exportMainBeachCustomLayout === 'function')
               ? this.world.exportMainBeachCustomLayout()
               : [];
-            this._mainBeachDecorSnapshot = nextMainLayout;
+            this._mainBeachDecorSnapshot = JSON.parse(JSON.stringify(nextMainLayout));
             this._saveMainBeachLayoutToServer(nextMainLayout);
           }
         } else {

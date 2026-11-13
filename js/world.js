@@ -142,6 +142,17 @@ const SANCTUARY_DECOR_CATALOG = [
     isUniqueMainCampfire: true,
     footprintRadius: 3.55,
     labelHeight: 1.45
+  },
+  {
+    id: 'sparkler_bucket',
+    icon: '🎇',
+    label: '스파클러 통',
+    primary: '#ffd166',
+    secondary: '#d69e66',
+    mainBeachOnly: true,
+    isUniqueMainSparkler: true,
+    footprintRadius: 1.15,
+    labelHeight: 1.18
   }
 ];
 const SANCTUARY_REMOVED_DECOR_IDS = new Set([
@@ -210,6 +221,9 @@ window.Game.getSanctuaryDecorThumbUrl = function (decorId) {
     case 'campfire_lounge':
     case 'campfire_main':
       art = `<ellipse cx="40" cy="60" rx="22" ry="6.5" fill="#d9c3a5" opacity="0.65"/><rect x="12" y="42" width="16" height="7" rx="3.5" transform="rotate(-18 20 45)" fill="#cfa97e"/><rect x="52" y="42" width="16" height="7" rx="3.5" transform="rotate(18 60 45)" fill="#cfa97e"/><path d="M40 16 Q52 30 46 46 Q40 52 34 46 Q28 30 40 16 Z" fill="#ff9f1c"/><path d="M40 24 Q47 34 43 45 Q40 49 37 45 Q33 34 40 24 Z" fill="#fff3b0"/><circle cx="29" cy="52" r="4.5" fill="#b8aa98"/><circle cx="36" cy="54" r="4.8" fill="#cfc2b0"/><circle cx="44" cy="54" r="4.8" fill="#b8aa98"/><circle cx="51" cy="52" r="4.5" fill="#cfc2b0"/>`;
+      break;
+    case 'sparkler_bucket':
+      art = `<ellipse cx="40" cy="65" rx="18" ry="4.5" fill="#d9c3a5" opacity="0.58"/><path d="M27 38 L29 63 L51 63 L53 38 Z" fill="#d69e66" stroke="#9c6638" stroke-width="2"/><ellipse cx="40" cy="38" rx="13" ry="4" fill="#fff1d0" stroke="#9c6638" stroke-width="1.5"/><line x1="28" y1="47" x2="52" y2="47" stroke="#ffd166" stroke-width="2.6"/><line x1="29" y1="56" x2="51" y2="56" stroke="#ffd166" stroke-width="2.6"/><line x1="34" y1="38" x2="31" y2="20" stroke="#9aa5b1" stroke-width="2"/><line x1="40" y1="38" x2="40" y2="16" stroke="#9aa5b1" stroke-width="2"/><line x1="46" y1="38" x2="49" y2="21" stroke="#9aa5b1" stroke-width="2"/><circle cx="40" cy="15" r="5" fill="#ffd166" opacity="0.9"/><circle cx="40" cy="15" r="2.2" fill="#fff"/><circle cx="49" cy="20" r="3.6" fill="#ffd166" opacity="0.85"/><circle cx="49" cy="20" r="1.5" fill="#fff"/>`;
       break;
     case 'parasol_sunbed':
       art = `<rect x="34" y="42" width="32" height="22" rx="4" transform="rotate(-10 50 53)" fill="#8ad4c8" stroke="#fffaf2" stroke-width="1.8"/><rect x="28" y="24" width="3.5" height="36" rx="1.8" fill="#d7b388"/><path d="M8 30 Q30 10 52 30 Z" fill="#e89384"/><path d="M18 30 Q30 12 30 18 L30 30 Z" fill="#fffaf2"/>`;
@@ -1040,6 +1054,9 @@ class IslandOceanWorld {
         this.hotSpring.warmLight.visible = true;
         if (!isPublic) this.hotSpring.warmLight.intensity = 0;
       }
+    }
+    if (this.sparklerBucket && this.sparklerBucket.group) {
+      this.sparklerBucket.group.visible = isPublic;
     }
     if (this.underwaterBubbleSpring) {
       this.underwaterBubbleSpring.group.visible = isPublic;
@@ -5781,10 +5798,11 @@ class IslandOceanWorld {
     const sbWz = cz + sbLz;
     const sbGroundH = this.getGroundHeight(sbWx, sbWz);
     const sbLocalY = sbGroundH - baseY;
+    const sbBaseRotY = Math.atan2(-2.64, -0.48);
 
     const sparklerBucketGroup = new THREE.Group();
-    sparklerBucketGroup.position.set(sbLx, sbLocalY, sbLz);
-    sparklerBucketGroup.rotation.y = Math.atan2(-2.64, -0.48);
+    sparklerBucketGroup.position.set(sbWx, sbGroundH, sbWz);
+    sparklerBucketGroup.rotation.y = sbBaseRotY;
 
     const sbShadow = this._createContactShadowDisc(1.28, 0.92, 0.42);
     sbShadow.position.set(0.24, 0.012, 0);
@@ -6047,7 +6065,7 @@ class IslandOceanWorld {
     sbSignHitMesh.userData.isSparklerBucket = true;
     signGroup.add(sbSignHitMesh);
 
-    group.add(sparklerBucketGroup);
+    this.scene.add(sparklerBucketGroup);
     this.sparklerBucket = {
       group: sparklerBucketGroup,
       hitMesh: sbBarrelHitMesh,
@@ -6061,6 +6079,10 @@ class IslandOceanWorld {
       localX: sbLx,
       localY: sbLocalY,
       localZ: sbLz,
+      x: sbWx,
+      y: sbGroundH,
+      z: sbWz,
+      rotY: sbBaseRotY,
       worldX: sbWx,
       worldY: sbGroundH,
       worldZ: sbWz
@@ -6149,25 +6171,6 @@ class IslandOceanWorld {
       }
     }
 
-    if (this.sparklerBucket) {
-      const sb = this.sparklerBucket;
-      const lx = Number.isFinite(sb.baseLocalX) ? sb.baseLocalX : sb.localX;
-      const lz = Number.isFinite(sb.baseLocalZ) ? sb.baseLocalZ : sb.localZ;
-      const wx = nx + lx * cosR + lz * sinR;
-      const wz = nz - lx * sinR + lz * cosR;
-      const groundH = this._getPublicGroundHeight(wx, wz);
-      const localGroundY = groundH - baseY;
-      sb.localX = lx;
-      sb.localZ = lz;
-      sb.localY = localGroundY;
-      sb.worldX = wx;
-      sb.worldY = groundH;
-      sb.worldZ = wz;
-      if (sb.group) {
-        sb.group.position.set(lx, localGroundY, lz);
-      }
-    }
-
     const dx = nx - prevX;
     const dy = baseY - prevY;
     const dz = nz - prevZ;
@@ -6183,6 +6186,30 @@ class IslandOceanWorld {
 
     if (typeof this._syncDalsuToCampfire === 'function') {
       this._syncDalsuToCampfire();
+    }
+  }
+
+  moveSparklerBucket(nx, nz, rotY = 0, hoverLift = 0) {
+    if (!this.sparklerBucket || !this.sparklerBucket.group) return;
+    const sb = this.sparklerBucket;
+    const groundH = this._getPublicGroundHeight(nx, nz);
+    const nextRot = Number.isFinite(rotY) ? rotY : 0;
+
+    sb.x = nx;
+    sb.y = groundH;
+    sb.z = nz;
+    sb.rotY = nextRot;
+    sb.worldX = nx;
+    sb.worldY = groundH;
+    sb.worldZ = nz;
+    sb.localX = nx;
+    sb.localY = groundH;
+    sb.localZ = nz;
+
+    sb.group.position.set(nx, groundH + (hoverLift || 0), nz);
+    sb.group.rotation.y = nextRot;
+    if (typeof sb.group.updateMatrixWorld === 'function') {
+      sb.group.updateMatrixWorld(true);
     }
   }
 
@@ -10161,7 +10188,7 @@ class IslandOceanWorld {
           pd.x += dx * glideRate;
           pd.z += dz * glideRate;
           const gy = Math.max(0.03, this._getRealmGroundHeight(activeDecorSpace, pd.x, pd.z));
-          pd.y = pd.kindId === 'campfire_main' ? gy : (gy + 0.015);
+          pd.y = (pd.kindId === 'campfire_main' || pd.kindId === 'sparkler_bucket') ? gy : (gy + 0.015);
           const desiredY = pd.y + hoverLift;
           pd.mesh.position.set(
             pd.x,
@@ -10184,6 +10211,8 @@ class IslandOceanWorld {
         if (movedOrRotated) {
           if (pd.kindId === 'campfire_main') {
             this.moveHotSpringLounge(pd.x, pd.z, pd.mesh.rotation.y, hoverLift);
+          } else if (pd.kindId === 'sparkler_bucket') {
+            this.moveSparklerBucket(pd.x, pd.z, pd.mesh.rotation.y, hoverLift);
           } else if (activeDecorSpace === 'public' && this.getSanctuaryRestDescriptor(pd)) {
             this.refreshMainBeachSeats();
           }
@@ -13513,10 +13542,46 @@ class IslandOceanWorld {
       return hsItem;
     }
 
+    if (spaceKey === 'public' && def.id === 'sparkler_bucket' && this.sparklerBucket && this.sparklerBucket.group) {
+      for (let i = decorList.length - 1; i >= 0; i--) {
+        if (decorList[i] && decorList[i].kindId === 'sparkler_bucket') {
+          decorList.splice(i, 1);
+        }
+      }
+      this.moveSparklerBucket(clamped.x, clamped.z, rotY, 0);
+      const sbMesh = this.sparklerBucket.group;
+      const sbY = sbMesh.position.y;
+      const sbItem = {
+        spaceId: 'public',
+        kindId: 'sparkler_bucket',
+        icon: def.icon,
+        label: def.label,
+        footprintRadius: def.footprintRadius || 1.15,
+        labelHeight: def.labelHeight || 1.18,
+        x: clamped.x,
+        y: sbY,
+        z: clamped.z,
+        targetX: clamped.x,
+        targetY: sbY,
+        targetZ: clamped.z,
+        rotY,
+        targetRotY: rotY,
+        _isDragging: false,
+        mesh: sbMesh,
+        popTimer: 0
+      };
+      sbMesh.traverse(c => { c.userData.sanctuaryDecor = sbItem; });
+      decorList.push(sbItem);
+      if (!skipSave && window.oceanApp && typeof window.oceanApp.onSanctuaryDecorsChanged === 'function') {
+        window.oceanApp.onSanctuaryDecorsChanged();
+      }
+      return sbItem;
+    }
+
     if (decorList.length >= maxItems) {
-      const oldestIdx = decorList.findIndex(d => d && d.kindId !== 'campfire_main');
+      const oldestIdx = decorList.findIndex(d => d && d.kindId !== 'campfire_main' && d.kindId !== 'sparkler_bucket');
       const oldest = oldestIdx >= 0 ? decorList.splice(oldestIdx, 1)[0] : decorList.shift();
-      if (oldest && oldest.mesh && oldest.kindId !== 'campfire_main') customGroup.remove(oldest.mesh);
+      if (oldest && oldest.mesh && oldest.kindId !== 'campfire_main' && oldest.kindId !== 'sparkler_bucket') customGroup.remove(oldest.mesh);
     }
 
     const mesh = this._buildSanctuaryDecorMesh(def);
@@ -13577,6 +13642,12 @@ class IslandOceanWorld {
           item.y = this.hotSpring.group.position.y;
           item.targetY = item.y;
         }
+      } else if (item.kindId === 'sparkler_bucket') {
+        this.moveSparklerBucket(clamped.x, clamped.z, item.rotY || 0, 0);
+        if (this.sparklerBucket && this.sparklerBucket.group) {
+          item.y = this.sparklerBucket.group.position.y;
+          item.targetY = item.y;
+        }
       } else {
         item.mesh.position.set(clamped.x, clamped.y, clamped.z);
       }
@@ -13601,6 +13672,8 @@ class IslandOceanWorld {
     item.rotY = nextRot;
     if (item.kindId === 'campfire_main') {
       this.moveHotSpringLounge(item.x, item.z, nextRot, item._isDragging ? 0.14 : 0);
+    } else if (item.kindId === 'sparkler_bucket') {
+      this.moveSparklerBucket(item.x, item.z, nextRot, item._isDragging ? 0.14 : 0);
     }
     if (spaceKey === 'public') {
       this.refreshMainBeachSeats();
@@ -13635,6 +13708,12 @@ class IslandOceanWorld {
         this.hotSpring.group.updateMatrixWorld(true);
       }
       pickRoots.push(this.hotSpring.group);
+    }
+    if (isPublic && !onlyRestable && this.sparklerBucket && this.sparklerBucket.group) {
+      if (typeof this.sparklerBucket.group.updateMatrixWorld === 'function') {
+        this.sparklerBucket.group.updateMatrixWorld(true);
+      }
+      pickRoots.push(this.sparklerBucket.group);
     }
     if (pickRoots.length > 0 && typeof raycaster.intersectObjects === 'function') {
       const hits = raycaster.intersectObjects(pickRoots, true);
@@ -13692,6 +13771,13 @@ class IslandOceanWorld {
       this.moveSanctuaryDecor(item, 0.0, -9.8, true, skipSave);
       return item;
     }
+    if (item.kindId === 'sparkler_bucket') {
+      // 스파클러 통은 메인 해변 핵심 상호작용 소품이므로 삭제 시 기본 위치로 복귀
+      item.rotY = -1.75;
+      item.targetRotY = -1.75;
+      this.moveSanctuaryDecor(item, 12.20, 1.73, true, skipSave);
+      return item;
+    }
     const isPublic = item.spaceId === 'public' || this.activeSpace === 'public';
     const decorList = isPublic ? this.placedMainBeachDecors : this.placedSanctuaryDecors;
     const customGroup = isPublic ? this.mainBeachCustomGroup : this.sanctuaryCustomGroup;
@@ -13721,12 +13807,27 @@ class IslandOceanWorld {
     if (this.placedMainBeachDecors && this.placedMainBeachDecors.length > 0) {
       for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
         const it = this.placedMainBeachDecors[i];
-        if (it && it.mesh && it.kindId !== 'campfire_main' && this.mainBeachCustomGroup) {
+        if (it && it.mesh && it.kindId !== 'campfire_main' && it.kindId !== 'sparkler_bucket' && this.mainBeachCustomGroup) {
           this.mainBeachCustomGroup.remove(it.mesh);
         }
       }
     }
     this.placedMainBeachDecors.length = 0;
+    if (!skipSave) {
+      if (this.hotSpring && this.hotSpring.group) {
+        this.placeSanctuaryDecor('campfire_main', this.hotSpring.x || 0.0, this.hotSpring.z || -9.8, this.hotSpring.rotY || 0.0, true, 'public');
+      }
+      if (this.sparklerBucket && this.sparklerBucket.group) {
+        this.placeSanctuaryDecor(
+          'sparkler_bucket',
+          Number.isFinite(this.sparklerBucket.x) ? this.sparklerBucket.x : 12.20,
+          Number.isFinite(this.sparklerBucket.z) ? this.sparklerBucket.z : 1.73,
+          Number.isFinite(this.sparklerBucket.rotY) ? this.sparklerBucket.rotY : -1.75,
+          true,
+          'public'
+        );
+      }
+    }
     this.clearSanctuaryPlacementRing();
     this.refreshMainBeachSeats();
     if (!skipSave && window.oceanApp && typeof window.oceanApp.onSanctuaryDecorsChanged === 'function') {
@@ -13749,6 +13850,7 @@ class IslandOceanWorld {
       ['palm_tree', -12.13, 4.02, 1.99],
       ['palm_tree', 13.79, -1.99, -1.43],
       ['campfire_main', 9.35, -2.42, 0],
+      ['sparkler_bucket', 12.20, 1.73, -1.75],
       ['hammock', 8.17, -14.55, 5.82],
       ['dune_flora', 10.08, -6.03, -0.65],
       ['rock_cluster', 14.34, -2.46, -0.99],
@@ -13801,21 +13903,34 @@ class IslandOceanWorld {
     if (!Array.isArray(list)) return;
     this.clearMainBeachDecors(true);
     let hasCampfireMain = false;
+    let hasSparklerBucket = false;
     list.slice(0, 80).forEach(row => {
       if (Array.isArray(row) && row.length >= 3) {
         const k = String(row[0]).trim();
         if (k === 'campfire_main') hasCampfireMain = true;
+        if (k === 'sparkler_bucket') hasSparklerBucket = true;
         this.placeSanctuaryDecor(k, Number(row[1]) || 0, Number(row[2]) || 0, Number(row[3]) || 0, true, 'public');
       } else if (row && typeof row === 'object') {
         const k = String(row.type || row.kindId || row.id || '').trim();
         if (k) {
           if (k === 'campfire_main') hasCampfireMain = true;
+          if (k === 'sparkler_bucket') hasSparklerBucket = true;
           this.placeSanctuaryDecor(k, Number(row.x) || 0, Number(row.z) || 0, Number(row.rotY) || 0, true, 'public');
         }
       }
     });
     if (!hasCampfireMain && this.hotSpring && this.hotSpring.group) {
       this.placeSanctuaryDecor('campfire_main', this.hotSpring.x || 0.0, this.hotSpring.z || -9.8, this.hotSpring.rotY || 0.0, true, 'public');
+    }
+    if (!hasSparklerBucket && this.sparklerBucket && this.sparklerBucket.group) {
+      const hs = this.hotSpring;
+      const sbLx = Number.isFinite(this.sparklerBucket.baseLocalX) ? this.sparklerBucket.baseLocalX : 2.85;
+      const sbLz = Number.isFinite(this.sparklerBucket.baseLocalZ) ? this.sparklerBucket.baseLocalZ : 4.15;
+      const hsRot = (hs && Number.isFinite(hs.rotY)) ? hs.rotY : 0;
+      const defX = (hs && Number.isFinite(hs.x)) ? (hs.x + sbLx * Math.cos(hsRot) + sbLz * Math.sin(hsRot)) : 12.20;
+      const defZ = (hs && Number.isFinite(hs.z)) ? (hs.z - sbLx * Math.sin(hsRot) + sbLz * Math.cos(hsRot)) : 1.73;
+      const defRot = hsRot + Math.atan2(-2.64, -0.48);
+      this.placeSanctuaryDecor('sparkler_bucket', defX, defZ, defRot, true, 'public');
     }
     this.refreshMainBeachSeats();
   }
