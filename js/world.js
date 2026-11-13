@@ -6301,31 +6301,30 @@ class IslandOceanWorld {
 
     // 토실토실한 하얀 하프물범 몸통 & 크림화이트 배
     const torso = new THREE.Mesh(new THREE.SphereGeometry(0.44, 22, 18), sealWhiteMat);
-    torso.scale.set(1.08, 1.14, 1.02);
-    torso.position.set(0, 0.53, 0);
+    torso.scale.set(1.06, 0.95, 1.00);
+    torso.position.set(0, 0.45, 0.02);
     torso.castShadow = true;
     torso.receiveShadow = true;
     bodyPivot.add(torso);
 
     const belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), sealBellyMat);
-    belly.scale.set(0.94, 1.02, 0.48);
-    belly.position.set(0, 0.51, 0.26);
+    belly.scale.set(0.92, 0.86, 0.48);
+    belly.position.set(0, 0.43, 0.25);
     bodyPivot.add(belly);
 
-    // 물범 특유의 뒤쪽 둥근 하체 & V자 꼬리 지느러미
+    // 물범 특유의 뒤쪽 둥근 하체 & 조개방석 앞쪽으로 가지런히 내민 착석 뒷지느러미(발)
     const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), sealWhiteMat);
-    tailBase.scale.set(0.92, 0.58, 1.35);
-    tailBase.position.set(0, 0.20, -0.36);
-    tailBase.rotation.x = 0.16;
+    tailBase.scale.set(0.84, 0.48, 0.92);
+    tailBase.position.set(0, 0.22, -0.22);
+    tailBase.rotation.x = 0.08;
     tailBase.castShadow = true;
     bodyPivot.add(tailBase);
 
     [-1, 1].forEach(side => {
       const tailFin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), sealFlipperMat);
-      tailFin.scale.set(0.68, 0.26, 1.38);
-      tailFin.position.set(side * 0.14, 0.10, -0.60);
-      tailFin.rotation.y = side * 0.36;
-      tailFin.rotation.x = -0.10;
+      tailFin.scale.set(0.72, 0.38, 1.18);
+      tailFin.position.set(side * 0.19, 0.19, 0.33);
+      tailFin.rotation.set(0.22, side * 0.26, 0);
       tailFin.castShadow = true;
       bodyPivot.add(tailFin);
     });
@@ -6333,19 +6332,19 @@ class IslandOceanWorld {
     // 목에 두른 빨간 상인 스카프(두건)
     const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.066, 10, 24), bandanaMat);
     scarfRing.rotation.x = Math.PI / 2 + 0.12;
-    scarfRing.position.set(0, 0.87, 0.04);
+    scarfRing.position.set(0, 0.76, 0.04);
     bodyPivot.add(scarfRing);
 
     const scarfKnot = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 8), bandanaMat);
     scarfKnot.rotation.z = -0.35;
     scarfKnot.rotation.x = -0.22;
-    scarfKnot.position.set(0.12, 0.77, 0.31);
+    scarfKnot.position.set(0.12, 0.66, 0.30);
     bodyPivot.add(scarfKnot);
 
     // 물범 앞지느러미(양옆 납작한 패들 지느러미)
     const makeFlipperPivot = side => {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.39, 0.66, 0.11);
+      pivot.position.set(side * 0.38, 0.56, 0.11);
       const finMesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), sealFlipperMat);
       finMesh.scale.set(0.56, 1.28, 0.92);
       finMesh.position.set(side * 0.07, -0.15, 0.11);
@@ -6383,14 +6382,14 @@ class IslandOceanWorld {
     });
     const bundleClothMat = new THREE.MeshStandardMaterial({ map: bundleTex, roughness: 0.72 });
 
-    // 오른쪽 앞지느러미가 막대기 앞쪽 끝을 쥐고 어깨 위를 지나 뒤로 뻗음
+    // 왼쪽 어깨(시계 간판 반대쪽)로 메고 뒤로 뻗은 나무 막대기 & 끝에 매달린 큰 보따리(봇짐)
     const stickAnchor = new THREE.Group();
-    stickAnchor.position.set(0.36, 0.80, 0.16);
+    stickAnchor.position.set(-0.38, 0.68, 0.14);
     bodyPivot.add(stickAnchor);
 
     const stickPivot = new THREE.Group();
     stickPivot.rotation.x = -1.16;
-    stickPivot.rotation.z = -0.10;
+    stickPivot.rotation.z = 0.12;
     stickAnchor.add(stickPivot);
 
     const staffMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.56, 10), stickWoodMat);
@@ -6455,7 +6454,7 @@ class IslandOceanWorld {
 
     // 동글동글 귀 없는 하얀 물범 얼굴 & 상인 모자
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.07, 0.04);
+    headGroup.position.set(0, 0.94, 0.04);
     bodyPivot.add(headGroup);
 
     const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 18), sealWhiteMat);
@@ -6548,30 +6547,39 @@ class IslandOceanWorld {
 
     // 이름표 앵커 & 클릭 히트박스 & 수면 'Zzz' 스프라이트 그룹
     const labelAnchor = new THREE.Object3D();
-    labelAnchor.position.set(0, 2.38, 0);
+    labelAnchor.position.set(0, 2.28, 0);
     otterRoot.add(labelAnchor);
 
     const sleepZGroup = new THREE.Group();
-    sleepZGroup.position.set(0.0, 1.62, 0.16);
+    sleepZGroup.position.set(-0.28, 1.28, 0.24);
     sleepZGroup.visible = true;
     otterRoot.add(sleepZGroup);
 
     const sleepZSprites = [];
-    const makeZTex = (glyph) => window.Game.createBakedTexture(64, 64, (ctx, w, h) => {
+    const makeZTex = (glyph) => window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
-      ctx.font = 'bold 46px "Jua", "Noto Sans KR", sans-serif';
+      ctx.font = '900 84px "Jua", "Pretendard", "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.85)';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 16;
+      ctx.strokeStyle = '#0f172a';
       ctx.strokeText(glyph, w * 0.5, h * 0.5);
-      ctx.fillStyle = '#e0f2fe';
+      ctx.restore();
+      const grad = ctx.createLinearGradient(0, h * 0.18, 0, h * 0.82);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(1, '#fef08a');
+      ctx.fillStyle = grad;
       ctx.fillText(glyph, w * 0.5, h * 0.5);
     });
     [
-      { glyph: 'Z', scale: 0.34, phase: 0.0, bx: -0.14 },
-      { glyph: 'z', scale: 0.27, phase: 0.33, bx: 0.08 },
-      { glyph: 'z', scale: 0.22, phase: 0.66, bx: 0.22 }
+      { glyph: 'z', scale: 0.36, phase: 0.0, bx: -0.06 },
+      { glyph: 'z', scale: 0.44, phase: 0.33, bx: -0.18 },
+      { glyph: 'Z', scale: 0.54, phase: 0.66, bx: -0.30 }
     ].forEach(cfg => {
       const mat = new THREE.SpriteMaterial({ map: makeZTex(cfg.glyph), transparent: true, opacity: 0.9, depthWrite: false });
       const sp = new THREE.Sprite(mat);
@@ -6595,13 +6603,13 @@ class IslandOceanWorld {
     rootGroup.add(clockStandRoot);
 
     const clockStandOffset = new THREE.Group();
-    const offX = 1.45;
-    const offZ = -1.10;
+    const offX = 1.32;
+    const offZ = -0.92;
     const clockWX = bodyX + offX * Math.cos(rotY) + offZ * Math.sin(rotY);
     const clockWZ = bodyZ - offX * Math.sin(rotY) + offZ * Math.cos(rotY);
     const clockWY = this.getGroundHeight(clockWX, clockWZ);
     clockStandOffset.position.set(offX, clockWY - bodyY, offZ);
-    clockStandOffset.rotation.y = -0.22;
+    clockStandOffset.rotation.y = -0.20;
     clockStandRoot.add(clockStandOffset);
 
     const clockShadow = this._createContactShadowDisc(1.45, 0.78, 0.36);
@@ -6618,22 +6626,27 @@ class IslandOceanWorld {
     });
     const standWoodMat = this._makeSoftMat('#7c4a26', { roughness: 0.70, soften: 0.35 });
     [-0.78, 0.78].forEach(lx => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.078, 1.38, 10), standWoodMat);
-      leg.position.set(lx, 0.69, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.078, 1.98, 10), standWoodMat);
+      leg.position.set(lx, 0.99, 0);
       leg.castShadow = true;
       clockStandOffset.add(leg);
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 12), clockAccentMat);
       foot.position.set(lx, 0.04, 0);
       clockStandOffset.add(foot);
     });
+    const standCrossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.56, 8), standWoodMat);
+    standCrossBar.rotation.z = Math.PI / 2;
+    standCrossBar.position.set(0, 1.32, 0);
+    standCrossBar.castShadow = true;
+    clockStandOffset.add(standCrossBar);
 
     const boardBezel = new THREE.Mesh(new THREE.BoxGeometry(2.44, 1.34, 0.16), frameDarkMat);
-    boardBezel.position.set(0, 1.48, 0);
+    boardBezel.position.set(0, 2.15, 0);
     boardBezel.castShadow = true;
     clockStandOffset.add(boardBezel);
 
     const bezelTrim = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.40, 0.10), clockAccentMat);
-    bezelTrim.position.set(0, 1.48, -0.02);
+    bezelTrim.position.set(0, 2.15, -0.02);
     clockStandOffset.add(bezelTrim);
 
     const clockCanvas = document.createElement('canvas');
@@ -6644,7 +6657,7 @@ class IslandOceanWorld {
     clockTex.colorSpace = THREE.SRGBColorSpace;
     const clockScreenMat = new THREE.MeshBasicMaterial({ map: clockTex });
     const clockScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.22, 1.14), clockScreenMat);
-    clockScreen.position.set(0, 1.48, 0.086);
+    clockScreen.position.set(0, 2.15, 0.086);
     clockStandOffset.add(clockScreen);
 
     this.dalsuMerchant = {
@@ -6748,8 +6761,8 @@ class IslandOceanWorld {
       dm.clockStandRoot.rotation.y = baseRotY;
     }
 
-    const offX = Number.isFinite(dm.clockOffX) ? dm.clockOffX : 1.45;
-    const offZ = Number.isFinite(dm.clockOffZ) ? dm.clockOffZ : -1.10;
+    const offX = Number.isFinite(dm.clockOffX) ? dm.clockOffX : 1.32;
+    const offZ = Number.isFinite(dm.clockOffZ) ? dm.clockOffZ : -0.92;
     const clockWX = wx + offX * Math.cos(baseRotY) + offZ * Math.sin(baseRotY);
     const clockWZ = wz - offX * Math.sin(baseRotY) + offZ * Math.cos(baseRotY);
     const clockWY = this.getGroundHeight(clockWX, clockWZ);
@@ -6910,24 +6923,24 @@ class IslandOceanWorld {
     }
     if (dm.sleepBubbleMesh) dm.sleepBubbleMesh.visible = !dm.active;
     if (dm.sleepZGroup) dm.sleepZGroup.visible = !dm.active;
-    if (dm.labelAnchor) dm.labelAnchor.position.y = dm.active ? 2.52 : 2.46;
+    if (dm.labelAnchor) dm.labelAnchor.position.y = dm.active ? 2.28 : 2.22;
     if (dm.otterHitMesh) dm.otterHitMesh.position.y = dm.active ? 1.22 : 1.05;
     if (!dm.active) {
       dm.danceTimer = 0;
       if (dm.bodyPivot) {
-        dm.bodyPivot.position.set(0, 0.18, 0);
+        dm.bodyPivot.position.set(0, -0.04, 0);
         dm.bodyPivot.rotation.set(0.03, 0, 0.03);
         dm.bodyPivot.scale.set(1, 1, 1);
       }
       if (dm.headGroup) {
-        dm.headGroup.position.set(0, 1.06, 0.04);
+        dm.headGroup.position.set(0, 0.94, 0.04);
         dm.headGroup.rotation.set(0.06, -0.04, 0.05);
       }
       if (dm.hatGroup) dm.hatGroup.rotation.x = -0.08;
       if (dm.leftArmPivot) dm.leftArmPivot.rotation.set(-0.28, 0.22, -0.32);
       if (dm.rightArmPivot) dm.rightArmPivot.rotation.set(-0.28, -0.22, 0.32);
-      if (dm.stickAnchor) dm.stickAnchor.position.set(0.36, 0.80, 0.16);
-      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, -0.10);
+      if (dm.stickAnchor) dm.stickAnchor.position.set(-0.38, 0.68, 0.14);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, 0.12);
       if (dm.bundleHangPivot) {
         dm.bundleHangPivot.position.set(0, 1.15, 0);
         dm.bundleHangPivot.rotation.set(1.16, 0, 0);
@@ -6936,17 +6949,17 @@ class IslandOceanWorld {
     } else {
       dm.sleepTwitchTimer = 0;
       if (dm.bodyPivot) {
-        dm.bodyPivot.position.set(0, 0, 0);
+        dm.bodyPivot.position.set(0, -0.04, 0);
         dm.bodyPivot.rotation.set(0, 0, 0);
         dm.bodyPivot.scale.set(1, 1, 1);
       }
       if (dm.headGroup) {
-        dm.headGroup.position.set(0, 1.07, 0.04);
+        dm.headGroup.position.set(0, 0.94, 0.04);
         dm.headGroup.rotation.set(0, 0, 0);
       }
       if (dm.hatGroup) dm.hatGroup.rotation.x = -0.10;
-      if (dm.stickAnchor) dm.stickAnchor.position.set(0.36, 0.80, 0.16);
-      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, -0.10);
+      if (dm.stickAnchor) dm.stickAnchor.position.set(-0.38, 0.68, 0.14);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, 0.12);
       if (dm.bundleHangPivot) {
         dm.bundleHangPivot.position.set(0, 1.15, 0);
         dm.bundleHangPivot.rotation.set(1.16, 0, 0);
@@ -6996,16 +7009,16 @@ class IslandOceanWorld {
       if (isTwitching) {
         dm.sleepTwitchTimer = Math.max(0, dm.sleepTwitchTimer - dt);
       }
-      dm.bodyPivot.position.set(0, 0.18 + breath * 0.010, 0);
+      dm.bodyPivot.position.set(0, -0.04 + breath * 0.010, 0);
       dm.bodyPivot.rotation.set(0.03 + breath * 0.012, twitch * 0.05, 0.03 + twitch * 0.04);
       dm.bodyPivot.scale.set(1.0 + breath * 0.016, 1.0 - breath * 0.012, 1.0 + breath * 0.016);
-      dm.headGroup.position.set(0, 1.06, 0.04);
+      dm.headGroup.position.set(0, 0.94, 0.04);
       dm.headGroup.rotation.set(0.06 + breath * 0.025, -0.04 + twitch * 0.08, 0.05 + twitch * 0.06);
       if (dm.hatGroup) dm.hatGroup.rotation.x = -0.08 + twitch * 0.06;
       dm.leftArmPivot.rotation.set(-0.28 + twitch * 0.18, 0.22, -0.32);
       dm.rightArmPivot.rotation.set(-0.28 - twitch * 0.18, -0.22, 0.32);
-      if (dm.stickAnchor) dm.stickAnchor.position.set(0.36, 0.80, 0.16);
-      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, -0.10);
+      if (dm.stickAnchor) dm.stickAnchor.position.set(-0.38, 0.68, 0.14);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, 0.12);
       if (dm.bundleHangPivot) {
         dm.bundleHangPivot.position.set(0, 1.15, 0);
         dm.bundleHangPivot.rotation.set(1.16, 0, 0);
@@ -7021,13 +7034,13 @@ class IslandOceanWorld {
           const zs = dm.sleepZSprites[i];
           const p = (t * 0.36 + zs.phase) % 1;
           zs.sprite.position.set(
-            zs.baseX + Math.sin(t * 1.6 + zs.phase * 6.0) * 0.08 + p * 0.14,
-            p * 0.82,
+            zs.baseX - p * 0.28 + Math.sin(t * 2.2 + zs.phase * 6.0) * 0.06,
+            p * 0.76,
             0
           );
           const sc = zs.baseScale * (0.78 + p * 0.45);
           zs.sprite.scale.set(sc, sc, 1);
-          zs.mat.opacity = p < 0.2 ? (p / 0.2) * 0.92 : Math.max(0, (1 - p) / 0.8) * 0.92;
+          zs.mat.opacity = p < 0.15 ? (p / 0.15) * 0.98 : (p < 0.75 ? 0.98 : Math.max(0, (1 - p) / 0.25) * 0.98);
         }
       }
       return;
@@ -7041,12 +7054,12 @@ class IslandOceanWorld {
     // 1) 몸통 & 머리 통통 리듬 (만세 춤일 때는 흥겹게 폴짝!)
     dm.bodyPivot.scale.set(1, 1, 1);
     dm.bodyPivot.rotation.x = 0;
-    dm.headGroup.position.set(0, 1.07, 0.04);
+    dm.headGroup.position.set(0, 0.94, 0.04);
     dm.headGroup.rotation.y = 0;
     if (dm.hatGroup) dm.hatGroup.rotation.x = -0.10;
-    if (dm.stickAnchor) dm.stickAnchor.position.set(0.36, 0.80, 0.16);
+    if (dm.stickAnchor) dm.stickAnchor.position.set(-0.38, 0.68, 0.14);
     if (dm.stickPivot) {
-      dm.stickPivot.rotation.set(-1.16, 0, -0.10);
+      dm.stickPivot.rotation.set(-1.16, 0, 0.12);
     }
     if (dm.bundleHangPivot) {
       dm.bundleHangPivot.position.set(0, 1.15, 0);
@@ -7054,7 +7067,7 @@ class IslandOceanWorld {
     if (dm.bundleGroup) dm.bundleGroup.position.set(0, -0.44, 0);
     if (dancing) {
       const hop = Math.abs(Math.sin(t * 7.8));
-      dm.bodyPivot.position.y = hop * 0.18 + 0.18;
+      dm.bodyPivot.position.y = hop * 0.18 - 0.04;
       dm.bodyPivot.rotation.x = 0;
       dm.bodyPivot.rotation.z = Math.sin(t * 7.8) * 0.14;
       dm.headGroup.rotation.z = Math.sin(t * 7.8 + 0.5) * 0.12;
@@ -7064,7 +7077,7 @@ class IslandOceanWorld {
       dm.rightArmPivot.rotation.x = -1.65 - Math.sin(t * 11.0) * 0.25;
       dm.rightArmPivot.rotation.z = 0.65;
     } else {
-      dm.bodyPivot.position.y = Math.sin(t * 2.2) * 0.022 + 0.18;
+      dm.bodyPivot.position.y = Math.sin(t * 2.2) * 0.022 - 0.04;
       dm.bodyPivot.rotation.x = -0.05;
       dm.bodyPivot.rotation.z = Math.sin(t * 1.4) * 0.03;
       dm.headGroup.rotation.z = Math.sin(t * 1.8) * 0.045;
