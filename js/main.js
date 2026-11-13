@@ -7871,6 +7871,7 @@ class OceanMetaverseApp {
     this._syncDalsuVisibilityAndClock(true);
     this.sound.ensureReady();
     if (this._dalsuDevForceMode) {
+      this._dalsuWasActiveForEndCheck = true;
       const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
         ? this.world.getDalsuSpotWorldPos()
         : { x: 4.2, y: 1.0, z: 11.2 };
@@ -7883,6 +7884,12 @@ class OceanMetaverseApp {
       }
       this.showToast('✧', '테스트 소환 · 보따리 물범 모찌가 출근했어요!', '배지 또는 모찌 푯말에서 [퇴근]을 눌러 언제든 되돌릴 수 있어요.', 4500);
     } else {
+      this._dalsuWasActiveForEndCheck = false;
+      if (this._dalsuTransformMode !== 0 || this._dalsuTransformTimer > 0) {
+        this._dalsuTransformMode = 0;
+        this._dalsuTransformTimer = 0;
+        this._flushOnlinePoseNow();
+      }
       this.sound.playPop();
       if (this._dalsuLabel) {
         this._dalsuLabel.bubbleTimer = 0;
@@ -7926,29 +7933,33 @@ class OceanMetaverseApp {
     const auraGroup = new THREE.Group();
     auraGroup.visible = false;
 
-    const haloRing = new THREE.Mesh(this._sharedGoldAuraRingGeo, this._sharedGoldAuraRingMat);
+    const ringMat = this._sharedGoldAuraRingMat.clone();
+    const veilMat = this._sharedGoldAuraGlowMat.clone();
+    const sparkMat = this._sharedGoldSparkMat.clone();
+
+    const haloRing = new THREE.Mesh(this._sharedGoldAuraRingGeo, ringMat);
     haloRing.rotation.x = Math.PI / 2;
     haloRing.position.y = 0.08;
     auraGroup.add(haloRing);
 
-    const glowVeil = new THREE.Mesh(this._sharedGoldAuraGlowGeo, this._sharedGoldAuraGlowMat);
+    const glowVeil = new THREE.Mesh(this._sharedGoldAuraGlowGeo, veilMat);
     glowVeil.position.y = 0.96;
     auraGroup.add(glowVeil);
 
     const sparks = [];
     for (let i = 0; i < 8; i++) {
-      const sp = new THREE.Mesh(this._sharedGoldSparkGeo, this._sharedGoldSparkMat);
+      const sp = new THREE.Mesh(this._sharedGoldSparkGeo, sparkMat);
       auraGroup.add(sp);
       sparks.push({ mesh: sp, phase: (i / 8) * Math.PI * 2 });
     }
 
     charGroup.add(auraGroup);
-    const data = { group: auraGroup, haloRing, glowVeil, sparks };
+    const data = { group: auraGroup, haloRing, glowVeil, sparks, ringMat, veilMat, sparkMat };
     charGroup.userData._goldAura = data;
     return data;
   }
 
-  _updateCharacterGoldAura(charGroup, active, dt, t) {
+  _updateCharacterGoldAura(charGroup, active, dt, t, remainSec = -1) {
     if (!charGroup) return;
     if (!active && !charGroup.userData._goldAura) return;
     const aura = this._ensureCharacterGoldAura(charGroup);
@@ -7956,8 +7967,16 @@ class OceanMetaverseApp {
     aura.group.visible = Boolean(active);
     if (!active) return;
 
+    const fade = (Number.isFinite(remainSec) && remainSec >= 0 && remainSec < 0.8)
+      ? Math.max(0, Math.min(1, remainSec / 0.8))
+      : 1.0;
+    if (aura.ringMat) aura.ringMat.opacity = 0.78 * fade;
+    if (aura.veilMat) aura.veilMat.opacity = 0.16 * fade;
+    if (aura.sparkMat) aura.sparkMat.opacity = 0.92 * fade;
+
     const pulse = 0.5 + 0.5 * Math.sin(t * 5.2);
     aura.haloRing.scale.setScalar(0.95 + pulse * 0.12);
+    aura.glowVeil.scale.set(1, 0.86 + 0.14 * fade, 1);
     aura.glowVeil.rotation.y += dt * 0.85;
     for (let i = 0; i < aura.sparks.length; i++) {
       const s = aura.sparks[i];
@@ -7967,15 +7986,15 @@ class OceanMetaverseApp {
       s.mesh.position.set(Math.cos(ang) * rad, 0.20 + lift * 1.75, Math.sin(ang) * rad);
       s.mesh.rotation.y += dt * 3.2;
       s.mesh.rotation.x += dt * 2.1;
-      const sc = Math.sin(lift * Math.PI) * (0.75 + pulse * 0.45);
-      s.mesh.scale.setScalar(Math.max(0.05, sc));
+      const sc = Math.sin(lift * Math.PI) * (0.75 + pulse * 0.45) * (0.35 + 0.65 * fade);
+      s.mesh.scale.setScalar(Math.max(0.03, sc));
     }
   }
 
   _countPeersInDalsuZone() {
     const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
       ? this.world.getDalsuSpotWorldPos()
-      : { x: 4.5, y: 1.0, z: 13.8 };
+      : { x: 4.2, y: 1.0, z: 11.2 };
     let count = 0;
     const localEligible = Boolean(
       this.activeSpace === 'public' &&
@@ -8041,7 +8060,7 @@ class OceanMetaverseApp {
       this._saveDalsuEventState();
       this.addTreasure('starsand', 5, false);
       giftedNow = true;
-      this._dalsuRewardGlowTimer = 20.0;
+      this._dalsuRewardGlowTimer = 3.5;
       if (this.playerLabel) {
         this.showSpeechBubble(this.playerLabel, '보따리 수령 완료! 별모래 +5 획득', 8.0);
       }
@@ -8063,7 +8082,7 @@ class OceanMetaverseApp {
     this._dalsuTransformMode = nextTf;
     this._dalsuTransformTimer = nextTf === 0 ? 0 : 180.0;
     if (nextTf !== 0) {
-      this._dalsuRewardGlowTimer = Math.max(this._dalsuRewardGlowTimer || 0, 20.0);
+      this._dalsuRewardGlowTimer = Math.max(this._dalsuRewardGlowTimer || 0, 3.5);
     }
     this._flushOnlinePoseNow();
 
@@ -8082,7 +8101,7 @@ class OceanMetaverseApp {
         if (this.playerLabel) {
           this.showSpeechBubble(this.playerLabel, '모찌의 거대 요술 적용 중!', 8.0);
         }
-        this.showToast('✧', '모찌의 요술 변신 · 거대 모드 (1.48배 · 3분)', '주변 다이버들에게도 커진 모습이 실시간으로 보여요!', 7000);
+        this.showToast('✧', '모찌의 요술 변신 · 거대 모드 (1.48배)', '이벤트 시간 동안만 유지되며, 시간이 끝나면 원래 크기로 돌아가요.', 7000);
       }
     } else if (nextTf === 2) {
       if (this._dalsuLabel) {
@@ -8092,7 +8111,7 @@ class OceanMetaverseApp {
         if (this.playerLabel) {
           this.showSpeechBubble(this.playerLabel, '모찌의 꼬마 요술 적용 중!', 8.0);
         }
-        this.showToast('✧', '모찌의 요술 변신 · 꼬마 모드 (0.62배 · 3분)', '아담해진 모습으로 보따리 명당을 누벼보세요!', 7000);
+        this.showToast('✧', '모찌의 요술 변신 · 꼬마 모드 (0.62배)', '이벤트 시간 동안만 유지되며, 시간이 끝나면 원래 크기로 돌아가요.', 7000);
       }
     } else {
       if (this._dalsuLabel) {
@@ -8373,7 +8392,7 @@ class OceanMetaverseApp {
     this._saveDalsuEventState();
     this.sound.ensureReady();
 
-    this._dalsuRewardGlowTimer = 20.0;
+    this._dalsuRewardGlowTimer = 3.5;
     this._flushOnlinePoseNow();
 
     if (participants === 1) {
@@ -8509,7 +8528,7 @@ class OceanMetaverseApp {
       }
     }
     if (this.player && this.player.group) {
-      this._updateCharacterGoldAura(this.player.group, this._dalsuRewardGlowTimer > 0, dt, performance.now() * 0.001);
+      this._updateCharacterGoldAura(this.player.group, this._dalsuRewardGlowTimer > 0, dt, performance.now() * 0.001, this._dalsuRewardGlowTimer);
     }
 
     if (this._dalsuTransformTimer > 0) {
@@ -8540,8 +8559,46 @@ class OceanMetaverseApp {
     const remainSec = 180 - secInCycle;
     const sched = this._getDalsuScheduleStatus(nowMs);
 
+    if (this._dalsuWasActiveForEndCheck && !sched.isActive) {
+      this._dalsuWasActiveForEndCheck = false;
+      if (this._dalsuTransformMode !== 0 || this._dalsuTransformTimer > 0) {
+        this._dalsuTransformMode = 0;
+        this._dalsuTransformTimer = 0;
+        this._flushOnlinePoseNow();
+      }
+      if (this.activeSpace === 'public') {
+        this.sound.ensureReady();
+        this.sound.playPop();
+        this.showToast(
+          '✧',
+          '이벤트 시간이 종료되어 모찌가 바다로 돌아갔어요!',
+          '다음 이벤트(점심 12:00 / 밤 22:00)에 다시 만나요',
+          7000
+        );
+      }
+    } else if (sched.isActive) {
+      this._dalsuWasActiveForEndCheck = true;
+    }
+
     if (sched.isActive && this.activeSpace === 'public' && !this.isWardrobeOpen && !this.isFirstStart) {
       this._maybeShowDalsuEventIntroModal(sched);
+    }
+
+    const isEndingSoon5Min = Boolean(
+      sched.isActive &&
+      sched.naturalSlot &&
+      ((sched.mins >= 805 && sched.mins < 810) || (sched.mins >= 1435 && sched.mins < 1440))
+    );
+    if (isEndingSoon5Min && this.activeSpace === 'public' && this._dalsuLabel) {
+      const warnKey = `${sched.dateKey}_${sched.slotKey}`;
+      if (this._dalsuEndWarnedKey !== warnKey) {
+        this._dalsuEndWarnedKey = warnKey;
+        this.showSpeechBubble(
+          this._dalsuLabel,
+          '이제 5분 뒤면 바다로 돌아갈 시간이유! 곧 요술도 풀리니 마지막 보따리 챙기슈!',
+          8.0
+        );
+      }
     }
 
     if (periodIdx !== this._dalsuLastPeriodIdx) {
