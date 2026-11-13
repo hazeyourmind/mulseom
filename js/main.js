@@ -1242,7 +1242,7 @@ class OceanMetaverseApp {
         }
       }
       staleIntroKeys.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v396_clean';
+      const CURRENT_CACHE_SCHEMA_VER = 'v399_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
           'mulseom_neighbor_sanctuaries_v1',
