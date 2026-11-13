@@ -1254,6 +1254,7 @@
       tw: p.tw ? 1 : 0,
       ot: p.ot ? 1 : 0,
       tf: (Number(p.tf) === 1 || Number(p.tf) === 2) ? Number(p.tf) : 0,
+      gw: p.gw ? 1 : 0,
       sp: round2(p.sp),
       st: p.st || 'breaststroke',
       sw: sw,
@@ -1288,6 +1289,7 @@
       tw: pose.tw,
       ot: pose.ot,
       tf: pose.tf,
+      gw: pose.gw,
       sp: pose.sp,
       st: pose.st,
       sw: pose.sw,
@@ -1329,6 +1331,7 @@
       pose.tw !== prev.tw ||
       pose.ot !== prev.ot ||
       pose.tf !== prev.tf ||
+      pose.gw !== prev.gw ||
       pose.st !== prev.st ||
       pose.sw !== prev.sw ||
       pose.sm !== prev.sm;
@@ -1384,6 +1387,7 @@
       tw: pose.tw,
       ot: pose.ot,
       tf: pose.tf,
+      gw: pose.gw,
       sp: pose.sp,
       st: pose.st,
       sw: pose.sw,

@@ -223,6 +223,7 @@ function sanitizePose(raw) {
     tw: p.tw ? 1 : 0,
     ot: p.ot ? 1 : 0,
     tf: (Number(p.tf) === 1 || Number(p.tf) === 2) ? Number(p.tf) : 0,
+    gw: p.gw ? 1 : 0,
     sp: clampNum(p.sp, 0, 1.5, 0),
     st: VALID_SWIM_STYLES.has(st) ? st : 'breaststroke',
     // 함께 유영·동행 중인 바다 생물 종류(id) 및 실시간 물고기 좌표
