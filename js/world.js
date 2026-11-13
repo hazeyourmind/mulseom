@@ -6994,24 +6994,8 @@ class IslandOceanWorld {
       dm.rightArmPivot.rotation.z = 0;
     }
 
-    // 가까이 온 플레이어를 살짝 바라보는 다정한 시선
-    if (Number.isFinite(px) && Number.isFinite(pz)) {
-      const bx = Number.isFinite(dm.bodyX) ? dm.bodyX : dm.x;
-      const bz = Number.isFinite(dm.bodyZ) ? dm.bodyZ : dm.z;
-      const dist = Math.hypot(px - bx, pz - bz);
-      if (dist < 10.5 && dist > 0.4) {
-        const wantYaw = Math.atan2(px - bx, pz - bz);
-        let diff = wantYaw - dm.otterRoot.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        dm.otterRoot.rotation.y += diff * Math.min(1, dt * 3.0);
-      } else {
-        let diff = dm.baseRotY - dm.otterRoot.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        dm.otterRoot.rotation.y += diff * Math.min(1, dt * 2.0);
-      }
-    }
+    // 플레이어를 따라 몸 방향을 돌리지 않고 원래 정면 방향 고정
+    dm.otterRoot.rotation.y = dm.baseRotY;
 
     // 2) 막대기 끝 보따리 흔들림 & 황금 별모래 결정 반짝 회전
     if (dm.bundleHangPivot) {
