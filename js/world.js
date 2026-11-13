@@ -6458,8 +6458,8 @@ class IslandOceanWorld {
 
       // 수면 상태용 포근한 감은 눈 아치
       const sleepEye = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 14, Math.PI), sleepEyeMat);
-      sleepEye.position.set(side * 0.14, 0.062, 0.352);
-      sleepEye.rotation.z = Math.PI;
+      sleepEye.position.set(side * 0.14, 0.058, 0.348);
+      sleepEye.rotation.set(-0.14, side * 0.36, Math.PI - side * 0.08);
       sleepEye.visible = false;
       headGroup.add(sleepEye);
       sleepEyeMeshes.push(sleepEye);
@@ -6483,6 +6483,21 @@ class IslandOceanWorld {
     nose.scale.set(1.22, 0.84, 0.72);
     nose.position.set(0, 0.005, 0.395);
     headGroup.add(nose);
+
+    const sleepBubbleMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0xbae6fd,
+      emissiveIntensity: 0.22,
+      roughness: 0.12,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false
+    });
+    const sleepBubbleMesh = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), sleepBubbleMat);
+    sleepBubbleMesh.position.set(0.042, -0.008, 0.435);
+    sleepBubbleMesh.visible = false;
+    headGroup.add(sleepBubbleMesh);
 
     // 앙증맞은 상인 모자 & 붉은 두건 띠
     const hatGroup = new THREE.Group();
@@ -6627,13 +6642,17 @@ class IslandOceanWorld {
       otterGroup,
       bodyPivot,
       headGroup,
+      hatGroup,
       leftArmPivot,
       rightArmPivot,
+      stickAnchor,
       stickPivot,
       bundleHangPivot,
+      bundleGroup,
       bundleStars,
       awakeEyeMeshes,
       sleepEyeMeshes,
+      sleepBubbleMesh,
       sleepZGroup,
       sleepZSprites,
       clockStandRoot,
@@ -6645,7 +6664,8 @@ class IslandOceanWorld {
       labelAnchor,
       otterHitMesh,
       active: false,
-      danceTimer: 0
+      danceTimer: 0,
+      sleepTwitchTimer: 0
     };
     this._syncDalsuToCampfire();
     this.setDalsuVisible(false);
@@ -6738,17 +6758,35 @@ class IslandOceanWorld {
     ctx.textBaseline = 'middle';
     ctx.fillText('보따리 오픈까지', 28, 56);
 
-    const badgeText = `착석 ${countClamped}명`;
+    const badgeText = countClamped === 0
+      ? '착석 0명'
+      : (countClamped === 1 ? '착석 1명 ★' : (countClamped === 2 ? '착석 2명 ♡' : `착석 ${countClamped}명 ★`));
+    const badgeFill = countClamped === 0
+      ? '#1e293b'
+      : (countClamped === 1 ? '#0284c7' : (countClamped === 2 ? '#0d9488' : '#0891b2'));
+    const badgeStroke = countClamped === 0
+      ? '#64748b'
+      : (countClamped === 1 ? '#38bdf8' : (countClamped === 2 ? '#5eead4' : '#fde047'));
+    const badgeTextColor = countClamped === 0
+      ? '#cbd5e1'
+      : (countClamped >= 3 ? '#fef08a' : '#ffffff');
+    const badgeShadowColor = countClamped === 0
+      ? 'rgba(15, 23, 42, 0.25)'
+      : (countClamped === 1
+        ? 'rgba(56, 189, 248, 0.65)'
+        : (countClamped === 2 ? 'rgba(45, 212, 191, 0.65)' : 'rgba(253, 224, 71, 0.70)'));
+    const badgeShadowBlur = countClamped === 0 ? 4 : (countClamped >= 3 ? 16 : 14);
+
     ctx.font = 'bold 34px "Pretendard Variable", Pretendard, sans-serif';
     const bw = Math.max(176, ctx.measureText(badgeText).width + 44);
     const bh = 58;
     const bx = w - bw - 24;
     const by = 24;
     ctx.save();
-    ctx.shadowColor = 'rgba(34, 211, 238, 0.55)';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = countClamped >= 3 ? '#0891b2' : (countClamped === 2 ? '#0d9488' : '#0f2f4f');
-    ctx.strokeStyle = '#38bdf8';
+    ctx.shadowColor = badgeShadowColor;
+    ctx.shadowBlur = badgeShadowBlur;
+    ctx.fillStyle = badgeFill;
+    ctx.strokeStyle = badgeStroke;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
@@ -6759,7 +6797,7 @@ class IslandOceanWorld {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = '#ecfeff';
+    ctx.fillStyle = badgeTextColor;
     ctx.font = 'bold 34px "Pretendard Variable", Pretendard, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -6827,15 +6865,59 @@ class IslandOceanWorld {
         dm.sleepEyeMeshes[i].visible = !dm.active;
       }
     }
+    if (dm.sleepBubbleMesh) dm.sleepBubbleMesh.visible = !dm.active;
     if (dm.sleepZGroup) dm.sleepZGroup.visible = !dm.active;
     if (dm.labelAnchor) dm.labelAnchor.position.y = dm.active ? 2.38 : 1.68;
     if (dm.otterHitMesh) dm.otterHitMesh.position.y = dm.active ? 1.15 : 0.78;
-    if (!dm.active) dm.danceTimer = 0;
+    if (!dm.active) {
+      dm.danceTimer = 0;
+      if (dm.bodyPivot) {
+        dm.bodyPivot.position.set(0, -0.08, 0.04);
+        dm.bodyPivot.rotation.set(0.16, 0, 0.06);
+        dm.bodyPivot.scale.set(1.14, 0.74, 1.16);
+      }
+      if (dm.headGroup) {
+        dm.headGroup.position.set(0, 0.90, 0.14);
+        dm.headGroup.rotation.set(0.22, -0.08, 0.12);
+      }
+      if (dm.hatGroup) dm.hatGroup.rotation.x = 0.12;
+      if (dm.stickAnchor) dm.stickAnchor.position.set(0.48, 0.14, -0.18);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(1.44, 0.18, -0.28);
+      if (dm.bundleHangPivot) {
+        dm.bundleHangPivot.position.set(0, 1.05, 0);
+        dm.bundleHangPivot.rotation.set(-1.60, -0.18, 0.22);
+      }
+      if (dm.bundleGroup) dm.bundleGroup.position.set(0.06, 0.26, 0.04);
+    } else {
+      dm.sleepTwitchTimer = 0;
+      if (dm.bodyPivot) {
+        dm.bodyPivot.position.set(0, 0, 0);
+        dm.bodyPivot.rotation.set(0, 0, 0);
+        dm.bodyPivot.scale.set(1, 1, 1);
+      }
+      if (dm.headGroup) {
+        dm.headGroup.position.set(0, 1.07, 0.04);
+        dm.headGroup.rotation.set(0, 0, 0);
+      }
+      if (dm.hatGroup) dm.hatGroup.rotation.x = -0.10;
+      if (dm.stickAnchor) dm.stickAnchor.position.set(0.36, 0.80, 0.16);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(-1.16, 0, -0.10);
+      if (dm.bundleHangPivot) {
+        dm.bundleHangPivot.position.set(0, 1.15, 0);
+        dm.bundleHangPivot.rotation.set(1.16, 0, 0);
+      }
+      if (dm.bundleGroup) dm.bundleGroup.position.set(0, -0.44, 0);
+    }
   }
 
   triggerDalsuDance(duration = 4.2) {
     if (!this.dalsuMerchant) return;
     this.dalsuMerchant.danceTimer = Math.max(this.dalsuMerchant.danceTimer || 0, duration);
+  }
+
+  triggerDalsuSleepTwitch(duration = 1.15) {
+    if (!this.dalsuMerchant) return;
+    this.dalsuMerchant.sleepTwitchTimer = Math.max(this.dalsuMerchant.sleepTwitchTimer || 0, duration);
   }
 
   pickDalsuMerchant(raycaster, maxDist = 48) {
@@ -6864,22 +6946,30 @@ class IslandOceanWorld {
 
     if (!dm.active) {
       const breath = Math.sin(t * 1.15);
-      dm.bodyPivot.position.y = -0.34 + breath * 0.022;
-      dm.bodyPivot.rotation.x = 0.56 + breath * 0.02;
-      dm.bodyPivot.rotation.z = 0.08 + Math.sin(t * 0.7) * 0.025;
-      dm.headGroup.rotation.x = -0.18 + Math.sin(t * 1.15 + 0.4) * 0.035;
-      dm.headGroup.rotation.z = 0.14 + Math.sin(t * 0.85) * 0.03;
-      dm.leftArmPivot.rotation.x = 0.35;
-      dm.leftArmPivot.rotation.z = 0.18;
-      dm.rightArmPivot.rotation.x = 0.35;
-      dm.rightArmPivot.rotation.z = -0.18;
-      if (dm.stickPivot) {
-        dm.stickPivot.rotation.x = -1.42;
-        dm.stickPivot.rotation.z = -0.22;
+      const isTwitching = dm.sleepTwitchTimer > 0;
+      const twitch = isTwitching ? Math.sin(t * 24.0) * (dm.sleepTwitchTimer / 1.15) : 0;
+      if (isTwitching) {
+        dm.sleepTwitchTimer = Math.max(0, dm.sleepTwitchTimer - dt);
       }
+      dm.bodyPivot.position.set(0, -0.08 + breath * 0.015, 0.04);
+      dm.bodyPivot.rotation.set(0.16 + breath * 0.018, twitch * 0.06, 0.06 + twitch * 0.05);
+      dm.bodyPivot.scale.set(1.14 + breath * 0.028, 0.74 - breath * 0.022, 1.16 + breath * 0.028);
+      dm.headGroup.position.set(0, 0.90, 0.14);
+      dm.headGroup.rotation.set(0.22 + breath * 0.03, -0.08 + twitch * 0.10, 0.12 + twitch * 0.08);
+      if (dm.hatGroup) dm.hatGroup.rotation.x = 0.12 + twitch * 0.08;
+      dm.leftArmPivot.rotation.set(-0.42 + twitch * 0.22, 0.30, -0.48);
+      dm.rightArmPivot.rotation.set(-0.42 - twitch * 0.22, -0.30, 0.48);
+      if (dm.stickAnchor) dm.stickAnchor.position.set(0.48, 0.14, -0.18);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(1.44, 0.18, -0.28);
       if (dm.bundleHangPivot) {
-        dm.bundleHangPivot.rotation.x = 1.42;
-        dm.bundleHangPivot.rotation.z = Math.sin(t * 1.1) * 0.02;
+        dm.bundleHangPivot.position.set(0, 1.05, 0);
+        dm.bundleHangPivot.rotation.set(-1.60, -0.18, 0.22);
+      }
+      if (dm.bundleGroup) dm.bundleGroup.position.set(0.06, 0.26, 0.04);
+      if (dm.sleepBubbleMesh) {
+        const bScale = isTwitching ? 0.25 : (0.83 + breath * 0.35);
+        dm.sleepBubbleMesh.scale.setScalar(bScale);
+        dm.sleepBubbleMesh.position.set(0.042, -0.008, 0.435 + breath * 0.014);
       }
       if (Array.isArray(dm.sleepZSprites)) {
         for (let i = 0; i < dm.sleepZSprites.length; i++) {
@@ -6904,11 +6994,19 @@ class IslandOceanWorld {
     const dancing = dm.danceTimer > 0;
 
     // 1) 몸통 & 머리 통통 리듬 (만세 춤일 때는 흥겹게 폴짝!)
+    dm.bodyPivot.scale.set(1, 1, 1);
     dm.bodyPivot.rotation.x = 0;
+    dm.headGroup.position.set(0, 1.07, 0.04);
+    dm.headGroup.rotation.y = 0;
+    if (dm.hatGroup) dm.hatGroup.rotation.x = -0.10;
+    if (dm.stickAnchor) dm.stickAnchor.position.set(0.36, 0.80, 0.16);
     if (dm.stickPivot) {
-      dm.stickPivot.rotation.x = -1.16;
-      dm.stickPivot.rotation.z = -0.10;
+      dm.stickPivot.rotation.set(-1.16, 0, -0.10);
     }
+    if (dm.bundleHangPivot) {
+      dm.bundleHangPivot.position.set(0, 1.15, 0);
+    }
+    if (dm.bundleGroup) dm.bundleGroup.position.set(0, -0.44, 0);
     if (dancing) {
       const hop = Math.abs(Math.sin(t * 7.8));
       dm.bodyPivot.position.y = hop * 0.22;

@@ -4239,7 +4239,9 @@ class OceanMetaverseApp {
 
     this.playerPos.set(chosenSeat.worldX, chosenSeat.worldY, chosenSeat.worldZ);
     this.playerRotY = chosenSeat.faceAngle;
-    this.player.group.position.copy(this.playerPos);
+    const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
+    const sitScaleLiftY = (curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
+    this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
     this.player.group.rotation.y = this.playerRotY;
 
     this._lastRestToggleMs = performance.now();
@@ -4268,6 +4270,11 @@ class OceanMetaverseApp {
     this.sound.playTowelRustle(this.playerPos);
     this.player.triggerHappy(2.0);
 
+    const dalsuSched = (typeof this._getDalsuScheduleStatus === 'function') ? this._getDalsuScheduleStatus() : null;
+    if (dalsuSched && dalsuSched.isActive && this._dalsuLabel && (this._dalsuLabel.bubbleTimer || 0) <= 0) {
+      this.showSpeechBubble(this._dalsuLabel, '오~ 모닥불 의자에 잘 앉았수! 시계 0초 될 때까지 편히 쉬고 계슈!', 4.5);
+    }
+
     if (explicitSeat && wasAlreadySeatedAtHS) {
       return;
     }
@@ -4284,7 +4291,15 @@ class OceanMetaverseApp {
       }
     });
 
-    this.showToast('🔥', '해변 모닥불 라운지 착석', '모닥불 통나무에 옹기종기 앉아 파도 소리를 들으며 휴식 중입니다');
+    if (dalsuSched && dalsuSched.isActive) {
+      this.showToast(
+        '🔥',
+        '모닥불 의자 착석 완료! (모찌 보따리 대기 중)',
+        '이 자리에 앉아 계시면 3분 카운트다운마다 모찌의 보따리 별모래(+3~+5)를 받아요!'
+      );
+    } else {
+      this.showToast('🔥', '해변 모닥불 라운지 착석', '모닥불 통나무에 옹기종기 앉아 파도 소리를 들으며 휴식 중입니다');
+    }
   }
 
   _setStartStudioSceneMode(inStudio) {
@@ -7852,6 +7867,9 @@ class OceanMetaverseApp {
     this.sound.ensureReady();
     if (this._dalsuDevForceMode) {
       this._dalsuWasActiveForEndCheck = true;
+      if (this.world && typeof this.world.triggerDalsuDance === 'function') {
+        this.world.triggerDalsuDance(1.6);
+      }
       const dmPos = (this.world && typeof this.world.getDalsuMerchantBodyWorldPos === 'function')
         ? this.world.getDalsuMerchantBodyWorldPos()
         : ((this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
@@ -8023,10 +8041,19 @@ class OceanMetaverseApp {
           this.player.group.rotation.y = this.playerRotY;
         }
       }
+      if (this.world && typeof this.world.triggerDalsuSleepTwitch === 'function') {
+        this.world.triggerDalsuSleepTwitch(1.15);
+      }
       this.sound.ensureReady();
       this.sound.playPop();
+      const sleepTalks = [
+        '쿨쿨... 이벤트 시간에만 일어나유 💤 (낮 12:00~13:30 · 밤 22:00~24:00)',
+        '음냐... 보따리는 낮 12시랑 밤 10시에 열어유... 쿨쿨 💤',
+        '드르렁... 모닥불 옆이 따뜻해서 잠이 솔솔 오네유... 이벤트 때 만나유 💤'
+      ];
+      this._dalsuSleepTalkIdx = ((Number.isInteger(this._dalsuSleepTalkIdx) ? this._dalsuSleepTalkIdx : -1) + 1) % sleepTalks.length;
       if (this._dalsuLabel) {
-        this.showSpeechBubble(this._dalsuLabel, '쿨쿨... 이벤트 시간에만 일어나유 💤 (낮 12:00~13:30 · 밤 22:00~24:00)', 5.2);
+        this.showSpeechBubble(this._dalsuLabel, sleepTalks[this._dalsuSleepTalkIdx], 5.2);
       }
       this.showToast(
         '💤',
@@ -8088,6 +8115,10 @@ class OceanMetaverseApp {
       }
     }
 
+    const seatHint = this._isLocalSeatedAtCampfire()
+      ? '모닥불 의자 착석 중! 그대로 앉아 계시면 카운트다운 0초에 보따리 별모래가 열려요.'
+      : '옆의 모닥불 의자(통나무·조개방석)에 앉아 있어야 3분 보따리 별모래를 받을 수 있어요!';
+
     if (nextTf === 2) {
       if (this._dalsuLabel) {
         this.showSpeechBubble(this._dalsuLabel, '호잇! 앙증맞은 꼬마 요정 다이버로 뾰로롱~!', 4.2);
@@ -8096,14 +8127,14 @@ class OceanMetaverseApp {
         if (this.playerLabel) {
           this.showSpeechBubble(this.playerLabel, '모찌의 꼬마 요술 적용 중!', 8.0);
         }
-        this.showToast('✧', '모찌의 요술 변신 · 꼬마 모드 (0.62배)', '이벤트 시간 동안만 유지되며, 시간이 끝나면 원래 크기로 돌아가요.', 7000);
+        this.showToast('✧', '모찌의 요술 변신 · 꼬마 모드 (0.62배)', seatHint, 7000);
       }
     } else {
       if (this._dalsuLabel) {
         this.showSpeechBubble(this._dalsuLabel, '요술 짠! 원래 다이버 모습으로 돌아왔수~', 3.8);
       }
       if (!giftedNow) {
-        this.showToast('✧', '모찌의 요술 변신 해제', '원래 크기로 깔끔하게 돌아왔어요!', 7000);
+        this.showToast('✧', '모찌의 요술 변신 해제', seatHint, 7000);
       }
     }
   }
@@ -8475,7 +8506,12 @@ class OceanMetaverseApp {
         );
       }
     } else if (sched.isActive) {
-      this._dalsuWasActiveForEndCheck = true;
+      if (!this._dalsuWasActiveForEndCheck) {
+        this._dalsuWasActiveForEndCheck = true;
+        if (this.world && typeof this.world.triggerDalsuDance === 'function') {
+          this.world.triggerDalsuDance(1.6);
+        }
+      }
     }
 
     if (sched.isActive && this.activeSpace === 'public' && !this.isWardrobeOpen && !this.isFirstStart) {
@@ -8573,9 +8609,7 @@ class OceanMetaverseApp {
         const pPos = (peer.char && peer.char.group && peer.char.group.position)
           ? peer.char.group.position
           : peer.targetPos;
-        const isSeated = Boolean(peer.animState && peer.animState.rs);
-        const nearCampfire = Boolean(pPos && Math.hypot(pPos.x - hs.x, pPos.z - hs.z) <= 7.5);
-        if (isSeated || nearCampfire) {
+        if (pPos && Math.hypot(pPos.x - hs.x, pPos.z - hs.z) <= 7.5) {
           gatherCount += 1;
         }
       });
@@ -11093,6 +11127,7 @@ class OceanMetaverseApp {
         if (this.world && typeof this.world.pickDalsuMerchant === 'function') {
           const dalsuHit = this.world.pickDalsuMerchant(this.raycaster, 48);
           if (dalsuHit) {
+            this.clearPendingHotSpringSeat();
             this._sparklerBucketSelected = false;
             this._approachingSparklerBucket = false;
             this._pendingDalsuTowel = false;
@@ -16906,9 +16941,11 @@ class OceanMetaverseApp {
             this.playerRotY = hsSeat.faceAngle;
           }
         }
-        this.player.group.position.copy(this.playerPos);
-        this.player.group.rotation.y = this.playerRotY;
         const isSanctLie = Boolean(this.restingAtSanctuary && this.sanctuaryRestMode === 'lie');
+        const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
+        const sitScaleLiftY = (!isSanctLie && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
+        this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
+        this.player.group.rotation.y = this.playerRotY;
         this.player.update(dt, {
           isMoving: false,
           isUnderwater: false,
@@ -16956,9 +16993,11 @@ class OceanMetaverseApp {
             this.playerRotY = this.lyingOnPublicSunbed.faceAngle;
           }
         }
-        this.player.group.position.copy(this.playerPos);
-        this.player.group.rotation.y = this.playerRotY;
         const isSitMode = Boolean(this.lyingOnPublicSunbed && this.lyingOnPublicSunbed.mode === 'sit');
+        const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
+        const sitScaleLiftY = (isSitMode && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
+        this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
+        this.player.group.rotation.y = this.playerRotY;
         this.player.update(dt, {
           isMoving: false,
           isUnderwater: false,
@@ -21026,11 +21065,17 @@ class OceanMetaverseApp {
 
       const targetTfScale = st.tf === 2 ? 0.62 : 1.0;
       const curTfScale = grp.scale ? grp.scale.x : 1.0;
+      let appliedTfScale = curTfScale;
       if (Math.abs(targetTfScale - curTfScale) > 0.002) {
         const nextTfScale = curTfScale + (targetTfScale - curTfScale) * Math.min(1, dt * 8.0);
         grp.scale.setScalar(nextTfScale);
+        appliedTfScale = nextTfScale;
       } else if (curTfScale !== targetTfScale) {
         grp.scale.setScalar(targetTfScale);
+        appliedTfScale = targetTfScale;
+      }
+      if (isRemoteSit && appliedTfScale < 0.99) {
+        grp.position.y = pos.y + (1.0 - appliedTfScale) * 0.26;
       }
       if (typeof this._updateCharacterGoldAura === 'function') {
         this._updateCharacterGoldAura(grp, Boolean(st.gw), dt, performance.now() * 0.001);
