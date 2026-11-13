@@ -6724,13 +6724,13 @@ class IslandOceanWorld {
     shellOrnament.position.set(0, 2.18, 0.05);
     signpostRoot.add(shellOrnament);
 
-    const starOrnament = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), brightStarMat);
+    const starOrnament = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), goldMat);
     starOrnament.position.set(0, 2.27, 0.06);
     starOrnament.rotation.set(0.3, 0.6, 0.2);
     signpostRoot.add(starOrnament);
 
     [-1.24, 1.24].forEach(lx => {
-      const cornerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), brightStarMat);
+      const cornerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), goldMat);
       cornerStar.position.set(lx, 2.29, 0);
       cornerStar.rotation.set(0.2, 0.5, 0.1);
       signpostRoot.add(cornerStar);
