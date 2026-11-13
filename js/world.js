@@ -6274,30 +6274,6 @@ class IslandOceanWorld {
     zoneDisc.position.y = 0;
     zoneRingGroup.add(zoneDisc);
 
-    const zoneRimMat = new THREE.MeshStandardMaterial({
-      color: 0x22d3ee,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.68,
-      transparent: true,
-      opacity: 0.9,
-      roughness: 0.25,
-      depthWrite: false
-    });
-    const rimPoints = [];
-    const rimRadius = 6.18;
-    const rimSegments = 72;
-    for (let i = 0; i < rimSegments; i++) {
-      const ang = (i / rimSegments) * Math.PI * 2;
-      const px = Math.cos(ang) * rimRadius;
-      const pz = Math.sin(ang) * rimRadius;
-      const gy = this.getGroundHeight(x + px, z + pz);
-      rimPoints.push(new THREE.Vector3(px, gy - y + 0.07, pz));
-    }
-    const rimCurve = new THREE.CatmullRomCurve3(rimPoints, true);
-    const zoneRim = new THREE.Mesh(new THREE.TubeGeometry(rimCurve, 96, 0.065, 8, true), zoneRimMat);
-    zoneRim.position.y = 0;
-    zoneRingGroup.add(zoneRim);
-
     // 2) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '모찌'
     const otterRoot = new THREE.Group();
     otterRoot.position.set(localBodyX, localBodyY, localBodyZ);
@@ -6806,7 +6782,6 @@ class IslandOceanWorld {
       rootGroup,
       zoneRingGroup,
       zoneDiscMat,
-      zoneRimMat,
       otterRoot,
       otterGroup,
       bodyPivot,
@@ -7011,8 +6986,6 @@ class IslandOceanWorld {
     // 3) 반경 6.2m 명당 존 링 은은한 호흡 글로우
     const ringPulse = 0.5 + 0.5 * Math.sin(t * 2.0);
     dm.zoneDiscMat.opacity = 0.70 + ringPulse * 0.16;
-    dm.zoneRimMat.opacity = 0.82 + ringPulse * 0.14;
-    dm.zoneRimMat.emissiveIntensity = 0.58 + ringPulse * 0.24;
   }
 
   pickHotSpringSeat(raycaster, maxDist = 48) {
