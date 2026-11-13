@@ -2100,7 +2100,7 @@ export class MulseomRoom extends DurableObject {
             type,
             clampNum(d[1], -22, 22, 0),
             clampNum(d[2], -22, 22, 0),
-            clampNum(d[3], -7, 7, 0)
+            clampNum(d[3], -100, 100, 0)
           ]);
         } else if (typeof d === 'object') {
           const type = String(d.type || d.kindId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
@@ -2109,7 +2109,7 @@ export class MulseomRoom extends DurableObject {
             type,
             clampNum(d.x, -22, 22, 0),
             clampNum(d.z, -22, 22, 0),
-            clampNum(d.rotY, -7, 7, 0)
+            clampNum(d.rotY, -100, 100, 0)
           ]);
         }
       }

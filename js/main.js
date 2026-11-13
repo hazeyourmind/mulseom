@@ -1222,7 +1222,7 @@ class OceanMetaverseApp {
   _cleanupLegacyGuestStorage() {
     try {
       LEGACY_GUEST_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v245_clean';
+      const CURRENT_CACHE_SCHEMA_VER = 'v396_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
           'mulseom_neighbor_sanctuaries_v1',
