@@ -3640,7 +3640,7 @@ class OceanMetaverseApp {
     if (!seat || this.activeSpace !== 'public') return;
     const dalsuSeatIdx = this.world && this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex)
       ? this.world.dalsuMerchant.seatIndex
-      : 8;
+      : 0;
     if (seat.index === dalsuSeatIdx) {
       this.clearPendingHotSpringSeat();
       const sched = typeof this._getDalsuScheduleStatus === 'function' ? this._getDalsuScheduleStatus() : null;
@@ -4196,7 +4196,7 @@ class OceanMetaverseApp {
     const hs = this.world.hotSpring;
     const dalsuSeatIdx = this.world && this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex)
       ? this.world.dalsuMerchant.seatIndex
-      : 8;
+      : 0;
     const occupiedIndices = new Set(
       this.npcs.filter(n => n.restSeat).map(n => n.restSeat.index)
     );
