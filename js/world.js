@@ -6551,7 +6551,7 @@ class IslandOceanWorld {
     otterRoot.add(labelAnchor);
 
     const sleepZGroup = new THREE.Group();
-    sleepZGroup.position.set(-0.28, 1.28, 0.24);
+    sleepZGroup.position.set(0.24, 1.26, 0.24);
     sleepZGroup.visible = true;
     otterRoot.add(sleepZGroup);
 
@@ -6561,25 +6561,15 @@ class IslandOceanWorld {
       ctx.font = '900 84px "Jua", "Pretendard", "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.save();
-      ctx.shadowColor = 'rgba(15, 23, 42, 0.85)';
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 16;
-      ctx.strokeStyle = '#0f172a';
-      ctx.strokeText(glyph, w * 0.5, h * 0.5);
-      ctx.restore();
-      const grad = ctx.createLinearGradient(0, h * 0.18, 0, h * 0.82);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(1, '#fef08a');
-      ctx.fillStyle = grad;
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.35)';
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = '#ffffff';
       ctx.fillText(glyph, w * 0.5, h * 0.5);
     });
     [
-      { glyph: 'z', scale: 0.36, phase: 0.0, bx: -0.06 },
-      { glyph: 'z', scale: 0.44, phase: 0.33, bx: -0.18 },
-      { glyph: 'Z', scale: 0.54, phase: 0.66, bx: -0.30 }
+      { glyph: 'z', scale: 0.30, phase: 0.0, bx: 0.04 },
+      { glyph: 'z', scale: 0.38, phase: 0.33, bx: 0.14 },
+      { glyph: 'Z', scale: 0.46, phase: 0.66, bx: 0.24 }
     ].forEach(cfg => {
       const mat = new THREE.SpriteMaterial({ map: makeZTex(cfg.glyph), transparent: true, opacity: 0.9, depthWrite: false });
       const sp = new THREE.Sprite(mat);
@@ -7034,8 +7024,8 @@ class IslandOceanWorld {
           const zs = dm.sleepZSprites[i];
           const p = (t * 0.36 + zs.phase) % 1;
           zs.sprite.position.set(
-            zs.baseX - p * 0.28 + Math.sin(t * 2.2 + zs.phase * 6.0) * 0.06,
-            p * 0.76,
+            zs.baseX + p * 0.22 + Math.sin(t * 2.0 + zs.phase * 6.0) * 0.05,
+            p * 0.68,
             0
           );
           const sc = zs.baseScale * (0.78 + p * 0.45);
