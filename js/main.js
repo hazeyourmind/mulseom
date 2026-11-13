@@ -9223,7 +9223,7 @@ class OceanMetaverseApp {
       prop.openTimer = 1.6;
       prop.rewardCooldown = 60.0;
       if (this.player) this.player.triggerHappy(2.2);
-      this.addTreasure('starsand', 10, false);
+      this.addTreasure('starsand', 5, false);
 
       this.sound.playBubbleRing(prop.group.position);
       this.creaturesMgr.spawnBubbleRing(prop.group.position, true);
