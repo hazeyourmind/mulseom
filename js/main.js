@@ -153,42 +153,42 @@ const TREASURE_CRAFT_ITEMS = [
     id: 'frogsuit',
     slot: 'outfit',
     label: '🐸 청개구리 우비복',
-    desc: '크림빛 동그란 배와 연잎 케이프 카라, 발바닥 무늬가 사랑스러운 청개구리 우비 수영복',
+    desc: '연잎 스캘럽 우비 케이프와 왕관 개구리 브로치, 등 뒤 왕눈이 백팩이 귀여운 레인코트',
     cost: { seaglass: 0, pearl: 0, starsand: 15 }
   },
   {
     id: 'bunny',
     slot: 'outfit',
     label: '🐰 토끼 딸기우유복',
-    desc: '상큼한 당근 자수와 복슬복슬 하얀 토끼 꼬리 방울이 달린 딸기우유 프릴 수영복',
+    desc: '슈가 레이스 칼라와 진주 딸기왕리본, 2단 캉캉 프릴에 복슬 토끼꼬리가 사랑스러운 드레스',
     cost: { seaglass: 0, pearl: 0, starsand: 17 }
   },
   {
     id: 'sealsuit',
     slot: 'outfit',
     label: '🦭 하프물범 잠수복',
-    desc: '보송보송 하얀 아기물범 슈트에 하늘색 물방울 스카프와 물범 꼬리가 달린 잠수복',
+    desc: '아이스블루 도트 세일러 케이프와 황금별 마린 브로치, 부채꼴 물범꼬리가 달린 세일러 코트',
     cost: { seaglass: 0, pearl: 0, starsand: 19 }
   },
   {
     id: 'pearlresort',
     slot: 'outfit',
     label: '🦪 자개 마린정장',
-    desc: '진주 단추와 자개빛 벨트가 반짝이는 단정한 리조트 정장',
+    desc: '영롱한 오팔 광택에 황금 자개 견장, 로열 퍼플 크라바트와 진주 체인이 빛나는 마린 정장',
     cost: { seaglass: 0, pearl: 0, starsand: 21 }
   },
   {
     id: 'auroradress',
     slot: 'outfit',
     label: '✨ 오로라 물결옷',
-    desc: '바닷속에서 오로라빛 물결무늬가 영롱하게 빛나는 옷',
+    desc: '반투명 오로라 날개 숄과 별빛 크리스탈 벨트, 3단 쉬폰 물결 치마가 은은하게 빛나는 드레스',
     cost: { seaglass: 0, pearl: 0, starsand: 23 }
   },
   {
     id: 'starmermaid',
     slot: 'outfit',
     label: '🧜‍♀️ 별빛 인어공주복',
-    desc: '에메랄드·코랄 인어 비늘과 진주 조개 장식, 반투명 지느러미 스커트가 빛나는 인어 옷',
+    desc: '입체 진주 조개탑과 2겹 반투명 오로라 지느러미 페플럼, 인어 꼬리 리본이 빛나는 드레스',
     cost: { seaglass: 0, pearl: 0, starsand: 25 }
   },
   {
