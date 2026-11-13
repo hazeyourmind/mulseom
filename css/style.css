@@ -10439,6 +10439,113 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   resize: vertical;
 }
 
+/* =========================================================================
+   보따리 해달 장수 '달수' 상단 서브 배지 & 전용 이름표 스타일
+   ========================================================================= */
+.dalsu-event-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
+.dalsu-event-wrap.hidden,
+.dalsu-event-wrap[hidden],
+.dalsu-dev-pill.hidden,
+.dalsu-dev-pill[hidden] {
+  display: none !important;
+}
+
+.dalsu-whisper-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.72), rgba(180, 83, 9, 0.74));
+  border-color: rgba(253, 224, 71, 0.62);
+  color: #fffbeb;
+  box-shadow: 0 3px 12px rgba(217, 119, 6, 0.28);
+  transition: transform 0.14s ease, filter 0.16s ease, box-shadow 0.2s ease, opacity 0.18s ease;
+}
+
+.dalsu-whisper-btn:hover {
+  filter: brightness(1.07);
+}
+
+.dalsu-whisper-btn:active {
+  transform: scale(0.96);
+}
+
+.dalsu-whisper-btn.is-sleeping {
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
+}
+
+.dalsu-whisper-btn.is-urgent {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.86), rgba(217, 119, 6, 0.88));
+  border-color: rgba(254, 240, 138, 0.88);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.48);
+}
+
+.dalsu-mini-svg {
+  flex-shrink: 0;
+  color: #fde68a;
+}
+
+.dalsu-dev-pill {
+  cursor: pointer;
+  background: rgba(15, 23, 42, 0.68);
+  border-color: rgba(251, 191, 36, 0.56);
+  color: #fde68a;
+  padding: 0 9px;
+  font-size: 10.8px;
+  font-weight: 700;
+}
+
+.dalsu-dev-pill:active {
+  transform: scale(0.95);
+}
+
+.char-name-tag.dalsu {
+  background: linear-gradient(135deg, rgba(92, 52, 24, 0.84), rgba(146, 64, 14, 0.84));
+  border-color: rgba(253, 224, 71, 0.72);
+  color: #fffbeb;
+  padding: 3px 10px 3px 6px;
+  box-shadow: 0 3px 12px rgba(217, 119, 6, 0.30);
+}
+
+.char-dalsu-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #451a03;
+  background: linear-gradient(135deg, #fef08a 0%, #fbbf24 100%);
+  text-shadow: none;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  #second-bar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .dalsu-whisper-btn {
+    max-width: 100%;
+    font-size: 11px;
+    padding-left: 8px;
+    padding-right: 9px;
+  }
+}
+
 
 
 

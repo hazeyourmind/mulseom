@@ -891,6 +891,18 @@ class OceanMetaverseApp {
     this.unlockedFishItems = Array.isArray(this.savedProfile && this.savedProfile.unlockedFishItems)
       ? this.savedProfile.unlockedFishItems.filter(id => typeof id === 'string')
       : [];
+    this.dalsuEventState = this._loadDalsuEventState(this.savedProfile && this.savedProfile.dalsuEventState);
+    this._dalsuTransformMode = 0;
+    this._dalsuTransformTimer = 0;
+    this._dalsuDevForceMode = null;
+    this._dalsuTopicTimer = 18.0;
+    this._dalsuLastPeriodIdx = Math.floor(Math.floor(Date.now() / 1000) / 180);
+    this._dalsuAnnouncedPeriodIdx = -1;
+    this._pendingDalsuTowel = false;
+    this._dalsuUiAcc = 0;
+    this._lastDalsuSecondShown = -1;
+    this._dalsuActiveShown = null;
+    this._dalsuLabel = null;
     const rawAtt = (this.savedProfile && this.savedProfile.attendance && typeof this.savedProfile.attendance === 'object')
       ? this.savedProfile.attendance
       : {};
@@ -1339,6 +1351,7 @@ class OceanMetaverseApp {
         : null,
       unlockedCraftIds: this.unlockedCraftIds.slice(),
       unlockedFishItems: Array.isArray(this.unlockedFishItems) ? this.unlockedFishItems.slice() : [],
+      dalsuEventState: this._normalizeDalsuEventState(this.dalsuEventState),
       attendance: Object.assign({}, this.attendance),
       myCustomFishes: Array.isArray(this.myCustomFishes) ? this.myCustomFishes.map(f => Object.assign({}, f)) : [],
       releasedCustomFishes: Array.isArray(this.releasedCustomFishes) ? this.releasedCustomFishes.slice(0, 30).map(f => Object.assign({}, f)) : [],
@@ -1718,6 +1731,10 @@ class OceanMetaverseApp {
     this.sanctuaryLevel = Number.isFinite(rawLv) ? Math.max(1, Math.min(5, Math.floor(rawLv))) : 1;
     this.unlockedCraftIds = Array.isArray(profile.unlockedCraftIds) ? profile.unlockedCraftIds.filter(id => typeof id === 'string') : [];
     this.unlockedFishItems = Array.isArray(profile.unlockedFishItems) ? profile.unlockedFishItems.filter(id => typeof id === 'string') : [];
+    this.dalsuEventState = this._loadDalsuEventState(profile.dalsuEventState);
+    if (typeof this._syncDalsuVisibilityAndClock === 'function') {
+      this._syncDalsuVisibilityAndClock(true);
+    }
     const rawAtt = (profile.attendance && typeof profile.attendance === 'object') ? profile.attendance : {};
     this.attendance = {
       lastDate: typeof rawAtt.lastDate === 'string' ? rawAtt.lastDate : '',
@@ -1928,6 +1945,17 @@ class OceanMetaverseApp {
     this.sanctuaryLevel = 1;
     this.unlockedCraftIds = [];
     this.unlockedFishItems = [];
+    this.dalsuEventState = this._loadDalsuEventState(null);
+    this._dalsuTransformMode = 0;
+    this._dalsuTransformTimer = 0;
+    this._dalsuDevForceMode = null;
+    this._pendingDalsuTowel = false;
+    try {
+      localStorage.removeItem('mulseom_dalsu_event_v1');
+    } catch (e) {}
+    if (typeof this._syncDalsuVisibilityAndClock === 'function') {
+      this._syncDalsuVisibilityAndClock(true);
+    }
     this.attendance = { lastDate: '', streak: 0 };
     const kstGuest = this._getKstDateInfo();
     this.todaySeaStats = {
@@ -2326,6 +2354,17 @@ class OceanMetaverseApp {
     // 4대 비밀 명소 제거됨
     this.realmNpcs = {};
 
+    if (this.world && this.world.dalsuMerchant && this.world.dalsuMerchant.otterRoot) {
+      this._dalsuLabel = this._createCharacterLabel(
+        '보따리 해달 달수',
+        false,
+        this.world.dalsuMerchant.otterRoot,
+        null,
+        'dalsu'
+      );
+      this._dalsuLabel.customWorldAnchor = this.world.dalsuMerchant.labelAnchor;
+    }
+
     if (this.world && typeof this.world.finalizeStaticBatching === 'function') {
       this.world.finalizeStaticBatching();
     }
@@ -2343,7 +2382,7 @@ class OceanMetaverseApp {
     const role = isMe ? 'me' : (roleKind || 'npc');
     const tag = document.createElement('div');
     tag.className = 'char-name-tag' +
-      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : '');
+      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : role === 'dalsu' ? ' dalsu' : '');
     if (role === 'npc') {
       tag.style.display = 'none';
       tag.hidden = true;
@@ -2359,6 +2398,11 @@ class OceanMetaverseApp {
       peerDot.className = 'char-peer-dot';
       peerDot.setAttribute('aria-hidden', 'true');
       tag.appendChild(peerDot);
+    } else if (role === 'dalsu') {
+      const dalsuBadge = document.createElement('span');
+      dalsuBadge.className = 'char-dalsu-badge';
+      dalsuBadge.textContent = '해달 장수';
+      tag.appendChild(dalsuBadge);
     }
 
     const nameSpan = document.createElement('span');
@@ -2377,6 +2421,7 @@ class OceanMetaverseApp {
       nameSpan,
       isMe: Boolean(isMe),
       isNpc: role === 'npc',
+      isDalsu: role === 'dalsu',
       targetGroup,
       charRef,
       bubbleTimer: 0,
@@ -2470,6 +2515,9 @@ class OceanMetaverseApp {
       npc.char.group.visible = (next === 'public');
       if (npc.label) npc.label.hiddenSpace = (next !== 'public');
     });
+    if (this._dalsuLabel) {
+      this._dalsuLabel.hiddenSpace = (next !== 'public');
+    }
 
     // 4대 독립 비밀 명소 다이버 표시 전환 (내 해변 아지트는 오직 나만의 공간!)
     Object.keys(this.realmNpcs).forEach(sid => {
@@ -6821,7 +6869,43 @@ class OceanMetaverseApp {
     const closeSanctBtn = document.getElementById('close-sanctuary-btn');
     const visitBtn = document.getElementById('visit-sanctuary-btn');
     const miracleBtn = document.getElementById('miracle-btn');
+    const dalsuBtn = document.getElementById('dalsu-event-btn');
+    const dalsuDevToggleBtn = document.getElementById('dalsu-dev-toggle-btn');
     const exitSpaceBtn = document.getElementById('exit-space-btn');
+
+    if (dalsuBtn) {
+      dalsuBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      dalsuBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.sound.ensureReady();
+        const sched = this._getDalsuScheduleStatus();
+        if (!sched.isActive) {
+          if (this._canDevToggleDalsu()) {
+            this._toggleDalsuDevOverride(true);
+          } else {
+            this.sound.playPop();
+            this.showToast(
+              '✧',
+              `보따리 해달 달수 출근 시간 · 점심 12:00~13:30 / 밤 22:00~24:00 (다음 출근까지 ${sched.nextRemainText})`,
+              '출근 시간이 되면 해변 명당에 반짝이는 보따리를 들고 찾아와요!'
+            );
+          }
+          return;
+        }
+        this._goAndTowelAtDalsuZone();
+      });
+    }
+    if (dalsuDevToggleBtn) {
+      dalsuDevToggleBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      dalsuDevToggleBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!this._canDevToggleDalsu()) return;
+        this.sound.ensureReady();
+        const sched = this._getDalsuScheduleStatus();
+        this._toggleDalsuDevOverride(!sched.isActive);
+      });
+    }
+    this._syncDalsuVisibilityAndClock(true);
     const activeBuddyChip = document.getElementById('active-buddy-chip');
     const seatMoveBtn = document.getElementById('hotspring-seat-move-btn');
     const seatCancelBtn = document.getElementById('hotspring-seat-cancel-btn');
@@ -7578,6 +7662,602 @@ class OceanMetaverseApp {
       if (Math.ceil(this.miracleNextTimer) !== prevSec) {
         this._syncMiracleChipUI();
       }
+    }
+  }
+
+  // =====================================================================
+  // 점심(12:00~13:30) & 밤(22:00~24:00) 하루 2회 해변 방문 — 보따리 해달 장수 '달수'
+  // =====================================================================
+  _normalizeDalsuEventState(raw, fallbackDateKey = null) {
+    const kst = this._getKstDateInfo();
+    const dateKey = fallbackDateKey || kst.key;
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {
+      dateKey,
+      welcomeSlots: {},
+      bundleCounts: {}
+    };
+    if (src.dateKey === dateKey) {
+      if (src.welcomeSlots && typeof src.welcomeSlots === 'object') {
+        Object.keys(src.welcomeSlots).forEach(k => {
+          if (src.welcomeSlots[k]) out.welcomeSlots[k] = true;
+        });
+      }
+      if (src.bundleCounts && typeof src.bundleCounts === 'object') {
+        Object.keys(src.bundleCounts).forEach(k => {
+          const n = Math.max(0, Math.min(4, Math.floor(Number(src.bundleCounts[k]) || 0)));
+          if (n > 0) out.bundleCounts[k] = n;
+        });
+      }
+    }
+    return out;
+  }
+
+  _loadDalsuEventState(cloudState = null) {
+    const kst = this._getKstDateInfo();
+    let localRaw = null;
+    try {
+      const saved = localStorage.getItem('mulseom_dalsu_event_v1');
+      if (saved) localRaw = JSON.parse(saved);
+    } catch (e) {}
+    const a = this._normalizeDalsuEventState(localRaw, kst.key);
+    const b = this._normalizeDalsuEventState(cloudState, kst.key);
+    const merged = {
+      dateKey: kst.key,
+      welcomeSlots: Object.assign({}, a.welcomeSlots, b.welcomeSlots),
+      bundleCounts: {}
+    };
+    const keys = new Set([...Object.keys(a.bundleCounts), ...Object.keys(b.bundleCounts)]);
+    keys.forEach(k => {
+      merged.bundleCounts[k] = Math.max(a.bundleCounts[k] || 0, b.bundleCounts[k] || 0);
+    });
+    return merged;
+  }
+
+  _saveDalsuEventState() {
+    const kst = this._getKstDateInfo();
+    this.dalsuEventState = this._normalizeDalsuEventState(this.dalsuEventState, kst.key);
+    try {
+      localStorage.setItem('mulseom_dalsu_event_v1', JSON.stringify(this.dalsuEventState));
+    } catch (e) {}
+    this._saveUserProfile();
+  }
+
+  _canDevToggleDalsu() {
+    if (window.Game && window.Game.ENV === 'development') return true;
+    if (typeof location !== 'undefined') {
+      const h = location.hostname || '';
+      if (h === 'dev.mulseom.pages.dev' || h === 'edit.mulseom.pages.dev' || h === 'localhost' || h === '127.0.0.1') {
+        return true;
+      }
+    }
+    return Boolean(typeof this._isDevOrAdminUser === 'function' && this._isDevOrAdminUser());
+  }
+
+  _getDalsuScheduleStatus(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 3600 * 1000);
+    const yyyy = kst.getUTCFullYear();
+    const mm = String(kst.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(kst.getUTCDate()).padStart(2, '0');
+    const dateKey = `${yyyy}-${mm}-${dd}`;
+    const hour = kst.getUTCHours();
+    const mins = hour * 60 + kst.getUTCMinutes();
+    const secs = kst.getUTCSeconds();
+
+    const isLunch = mins >= 720 && mins < 810; // 12:00 ~ 13:30
+    const isNight = mins >= 1320 && mins < 1440; // 22:00 ~ 24:00
+    const naturalSlot = isLunch ? 'lunch' : (isNight ? 'night' : null);
+    const naturalActive = Boolean(naturalSlot);
+
+    const canDev = this._canDevToggleDalsu();
+    const isActive = (canDev && this._dalsuDevForceMode !== null)
+      ? Boolean(this._dalsuDevForceMode)
+      : naturalActive;
+
+    const nowSec = mins * 60 + secs;
+    let targetSec = 720 * 60;
+    if (mins >= 810 && mins < 1320) {
+      targetSec = 1320 * 60;
+    } else if (mins >= 1320) {
+      targetSec = (24 * 60 + 720) * 60;
+    }
+    const diffMin = Math.max(1, Math.ceil(Math.max(60, targetSec - nowSec) / 60));
+    const remH = Math.floor(diffMin / 60);
+    const remM = diffMin % 60;
+    const nextRemainText = `${remH}시간 ${remM}분`;
+
+    const slotKey = naturalSlot || 'dev_preview';
+    const isNightMoodTime = hour >= 18 || hour < 5;
+    return {
+      dateKey,
+      hour,
+      mins,
+      naturalSlot,
+      naturalActive,
+      isActive,
+      slotKey,
+      isNightMoodTime,
+      nextRemainText,
+      canDev
+    };
+  }
+
+  _toggleDalsuDevOverride(forceActive) {
+    if (!this._canDevToggleDalsu()) return;
+    this._dalsuDevForceMode = Boolean(forceActive);
+    this._dalsuLastPeriodIdx = Math.floor(Math.floor(Date.now() / 1000) / 180);
+    this._dalsuAnnouncedPeriodIdx = -1;
+    this._dalsuTopicTimer = 5.0;
+    this._syncDalsuVisibilityAndClock(true);
+    this.sound.ensureReady();
+    if (this._dalsuDevForceMode) {
+      const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, y: 1.0, z: 13.8 };
+      this.sound.playTreasureChime(dmPos);
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnBubbleRing(dmPos, true);
+      }
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '보따리 해달 달수, 해변 명당에 도착했수다!', 4.8);
+      }
+      this.showToast('✧', '테스트 소환 · 보따리 해달 달수가 출근했어요!', '배지 또는 달수 푯말에서 [퇴근]을 눌러 언제든 되돌릴 수 있어요.');
+    } else {
+      this.sound.playPop();
+      if (this._dalsuLabel) {
+        this._dalsuLabel.bubbleTimer = 0;
+        this._dalsuLabel.bubble.style.display = 'none';
+      }
+      this.showToast('✧', '테스트 퇴근 · 달수가 보따리를 챙겨 쉬러 갔어요!', '출근 예고 푯말이나 상단 배지를 누르면 다시 소환됩니다.');
+    }
+  }
+
+  _countPeersInDalsuZone() {
+    const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+      ? this.world.getDalsuSpotWorldPos()
+      : { x: 4.5, y: 1.0, z: 13.8 };
+    let count = 0;
+    const localEligible = Boolean(
+      this.activeSpace === 'public' &&
+      this.playerPos &&
+      (this.isLyingOnTowel || Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z) <= 7.0)
+    );
+    if (localEligible) count += 1;
+
+    if (this.activeSpace === 'public' && this.remotePeers) {
+      this.remotePeers.forEach(peer => {
+        if (!peer || !this._isPeerInSameSpace(peer)) return;
+        const pPos = (peer.char && peer.char.group && peer.char.group.position)
+          ? peer.char.group.position
+          : peer.targetPos;
+        if (!pPos) return;
+        const d = Math.hypot(pPos.x - dmPos.x, pPos.z - dmPos.z);
+        if (d <= 7.0 || (peer.animState && peer.animState.tw && d <= 8.2)) {
+          count += 1;
+        }
+      });
+    }
+    return count;
+  }
+
+  _handleDalsuMerchantClick(hitKind) {
+    const sched = this._getDalsuScheduleStatus();
+    if (hitKind === 'signpost' || !sched.isActive) {
+      if (this._canDevToggleDalsu()) {
+        this._toggleDalsuDevOverride(true);
+        return;
+      }
+      this.sound.ensureReady();
+      this.sound.playPop();
+      this.showToast(
+        '✧',
+        `보따리 해달 달수 출근 시간 · 점심 12:00~13:30 / 밤 22:00~24:00 (다음 출근까지 ${sched.nextRemainText})`,
+        '출근 시간이 되면 해변 명당에 반짝이는 보따리를 들고 찾아와요!'
+      );
+      return;
+    }
+
+    const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, y: 1.0, z: 13.8 };
+    this.sound.ensureReady();
+    if (!this.isLyingOnTowel && !this.isPlayerResting && this.playerPos) {
+      this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
+      if (this.player && this.player.group) {
+        this.player.group.rotation.y = this.playerRotY;
+      }
+      if (this.player && typeof this.player.triggerHappy === 'function') {
+        this.player.triggerHappy(1.8);
+      }
+    } else if (this.player && typeof this.player.triggerHappy === 'function') {
+      this.player.triggerHappy(1.5);
+    }
+
+    // 1) 시간대별 최초 1회 '달수의 환영 선물! 별모래 +5' 지급
+    this.dalsuEventState = this._normalizeDalsuEventState(this.dalsuEventState, sched.dateKey);
+    let giftedNow = false;
+    if (!this.dalsuEventState.welcomeSlots[sched.slotKey]) {
+      this.dalsuEventState.welcomeSlots[sched.slotKey] = true;
+      this._saveDalsuEventState();
+      this.addTreasure('starsand', 5, false);
+      giftedNow = true;
+      this.showToast(
+        '★',
+        '달수의 환영 선물! 별모래 +5',
+        '달수 옆 황금 명당에 타올을 깔고 누우면 3분마다 보따리 보상도 열려요!'
+      );
+    } else {
+      this.sound.playPop();
+    }
+
+    // 2) 180초(3분) 〈달수의 요술 변신〉 상태 순환 (1.0x -> 거대 1.48x -> 꼬마 0.62x -> 1.0x)
+    const curTf = (this._dalsuTransformTimer > 0 && (this._dalsuTransformMode === 1 || this._dalsuTransformMode === 2))
+      ? this._dalsuTransformMode
+      : 0;
+    const nextTf = curTf === 0 ? 1 : (curTf === 1 ? 2 : 0);
+    this._dalsuTransformMode = nextTf;
+    this._dalsuTransformTimer = nextTf === 0 ? 0 : 180.0;
+    this._flushOnlinePoseNow();
+
+    if (this.creaturesMgr) {
+      this.creaturesMgr.spawnBubbleRing(dmPos, true);
+      if (this.playerPos) {
+        this.creaturesMgr.spawnHeartBubbles(this.playerPos, nextTf === 0 ? 6 : 12, true);
+      }
+    }
+
+    if (nextTf === 1) {
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '얍! 보따리 요술이다유~ 우람한 거대 다이버로 변신!', 4.2);
+      }
+      if (!giftedNow) {
+        this.showToast('✧', '달수의 요술 변신 · 거대 모드 (1.48배 · 3분)', '주변 다이버들에게도 커진 모습이 실시간으로 보여요!');
+      }
+    } else if (nextTf === 2) {
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '호잇! 앙증맞은 꼬마 요정 다이버로 뾰로롱~!', 4.2);
+      }
+      if (!giftedNow) {
+        this.showToast('✧', '달수의 요술 변신 · 꼬마 모드 (0.62배 · 3분)', '아담해진 모습으로 보따리 명당을 누벼보세요!');
+      }
+    } else {
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '요술 짠! 원래 다이버 모습으로 돌아왔수~', 3.8);
+      }
+      if (!giftedNow) {
+        this.showToast('✧', '달수의 요술 변신 해제', '원래 크기로 깔끔하게 돌아왔어요!');
+      }
+    }
+  }
+
+  _goAndTowelAtDalsuZone() {
+    if (!this.world || !this.playerPos) return;
+    if (this.activeSpace !== 'public') {
+      if (typeof this.returnToPublicBeach === 'function') {
+        this.returnToPublicBeach();
+      }
+    }
+
+    const dmPos = this.world.getDalsuSpotWorldPos();
+    const curDist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
+
+    if (this.isLyingOnTowel && curDist <= 6.2) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+      this.showToast('✧', '이미 달수의 황금 명당 존에 누워 있어요!', '카운트다운이 0초가 되면 보따리 별모래가 열립니다.');
+      return;
+    }
+
+    if (this.isPlayerResting) {
+      this._standUpFromHotSpring(false);
+    }
+    if (this.isLyingOnTowel) {
+      this.toggleBeachTowelRest(true, true);
+    }
+
+    this._sparklerBucketSelected = false;
+    this._approachingSparklerBucket = false;
+    this._pendingPublicSunbed = null;
+    this._pendingCampfireSeat = null;
+    this.followingCreature = null;
+    this.approachingCreature = null;
+    this.approachingTreasure = null;
+
+    if (this.waterState === 'land' && curDist >= 1.95 && curDist <= 5.4 && !this.world.isPointBlockedBySunbed(this.playerPos.x, this.playerPos.z)) {
+      this._pendingDalsuTowel = false;
+      this.targetWalkPoint = null;
+      this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
+      if (this.player && this.player.group) {
+        this.player.group.rotation.y = this.playerRotY;
+      }
+      this.toggleBeachTowelRest(false, false);
+      return;
+    }
+
+    // 달수 앞/옆 황금 명당 존 안(반경 2.6~3.8m) 비어 있는 모래사장 자리 선택
+    const baseAngle = Math.atan2(this.playerPos.z - dmPos.z, this.playerPos.x - dmPos.x);
+    let tx = dmPos.x - 2.6;
+    let tz = dmPos.z - 2.1;
+    const candidateAngles = [
+      baseAngle,
+      -Math.PI * 0.68,
+      -Math.PI * 0.45,
+      -Math.PI * 0.85,
+      -Math.PI * 0.25,
+      Math.PI * 0.85
+    ];
+    let found = false;
+    for (let i = 0; i < candidateAngles.length && !found; i++) {
+      const a = candidateAngles[i];
+      for (const rad of [2.75, 3.45, 4.15]) {
+        const cx = dmPos.x + Math.cos(a) * rad;
+        const cz = dmPos.z + Math.sin(a) * rad;
+        if (this.world.getGroundHeight(cx, cz) >= 0.24 && !this.world.isPointBlockedBySunbed(cx, cz)) {
+          tx = cx;
+          tz = cz;
+          found = true;
+          break;
+        }
+      }
+    }
+
+    const gy = this.world.getGroundHeight(tx, tz);
+    this._pendingDalsuTowel = true;
+    this.targetWalkPoint = new THREE.Vector3(tx, gy, tz);
+    if (this.clickMarker) {
+      this.clickMarker.position.set(tx, Math.max(0.05, gy + 0.08), tz);
+      this.clickMarker.visible = true;
+      this.clickMarkerLife = 1.0;
+    }
+    this.sound.ensureReady();
+    this.sound.playPop();
+    this.showToast('✧', '달수의 황금 명당으로 이동해 타올을 펴고 누워요!', '잠시만 기다리면 자동으로 자리에 눕습니다.');
+  }
+
+  _spawnDalsuGoldenFirework(centerPos) {
+    if (!this.creaturesMgr || !centerPos) return;
+    const pos = new window.THREE.Vector3(centerPos.x, (centerPos.y || 1.0) + 0.4, centerPos.z);
+    this.creaturesMgr.spawnBubbleRing(pos, true);
+    this.creaturesMgr.spawnHeartBubbles(pos, 18, true);
+    const offsets = [
+      [1.8, 0.8, 0.9],
+      [-1.8, 1.0, -0.8],
+      [0.9, 1.2, -1.7],
+      [-0.9, 0.9, 1.7]
+    ];
+    for (let i = 0; i < offsets.length; i++) {
+      const o = offsets[i];
+      const burstPos = new window.THREE.Vector3(pos.x + o[0], pos.y + o[1], pos.z + o[2]);
+      this.creaturesMgr.spawnBubbleRing(burstPos, true);
+      this.creaturesMgr.spawnHeartBubbles(burstPos, 8, true);
+    }
+  }
+
+  _triggerDalsuBundleOpen(sched) {
+    if (!sched || !sched.isActive || this.activeSpace !== 'public' || !this.playerPos) return;
+    const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, y: 1.0, z: 13.8 };
+    const dist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
+    const eligible = Boolean(this.isLyingOnTowel || dist <= 7.0);
+    const participants = Math.max(1, this._countPeersInDalsuZone());
+
+    if (!eligible) {
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '보따리 오픈 시간이다유~! 명당에 모인 분들에게 별모래 나가유!', 5.5);
+      }
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnBubbleRing(dmPos, true);
+      }
+      return;
+    }
+
+    this.dalsuEventState = this._normalizeDalsuEventState(this.dalsuEventState, sched.dateKey);
+    const used = Number(this.dalsuEventState.bundleCounts[sched.slotKey]) || 0;
+    if (used >= 4) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '이번 시간대 보따리는 네 번 다 열어봤수! 다음 출근 때 또 오슈!', 6.0);
+      }
+      this.showToast(
+        '✧',
+        '이번 시간대 보따리 보상을 모두 받았어요 (4/4회)',
+        '다음 달수 출근 시간(점심 12:00 / 밤 22:00)에 다시 4회까지 받을 수 있어요!'
+      );
+      return;
+    }
+
+    const nextCount = used + 1;
+    this.dalsuEventState.bundleCounts[sched.slotKey] = nextCount;
+    this._saveDalsuEventState();
+    this.sound.ensureReady();
+
+    if (participants === 1) {
+      this.addTreasure('starsand', 3, false);
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnHeartBubbles(dmPos, 8, true);
+      }
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '보따리 오픈! 혼자여도 반갑수, 별모래 3개 챙겨가유!', 6.0);
+      }
+      this.showToast(
+        '★',
+        `달수의 보따리 오픈! 별모래 +3 (${nextCount}/4회)`,
+        '옆에 다른 다이버와 함께 누우면 보상이 최대 +5까지 커져요!'
+      );
+    } else if (participants === 2) {
+      this.addTreasure('starsand', 4, false);
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnBubbleRing(dmPos, true);
+        this.creaturesMgr.spawnHeartBubbles(dmPos, 18, true);
+        this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
+      }
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, '둘이 오붓하게 모였구먼유! 하트 물방울이랑 별모래 +4!', 6.2);
+      }
+      this.showToast(
+        '♡',
+        `둘이 함께 달수의 보따리 오픈! 별모래 +4 (${nextCount}/4회)`,
+        '함께 모인 기념으로 달수가 하트 물방울을 뿜어줬어요!'
+      );
+    } else {
+      this.addTreasure('starsand', 5, false);
+      if (this.world && typeof this.world.triggerDalsuDance === 'function') {
+        this.world.triggerDalsuDance(4.5);
+      }
+      this._spawnDalsuGoldenFirework(dmPos);
+      if (this._dalsuLabel) {
+        this.showSpeechBubble(this._dalsuLabel, `${participants}명 대박이다유!! 달수 만세 춤 나간다~ 별모래 +5!`, 6.8);
+      }
+      this.showToast(
+        '★',
+        `${participants}명 대박 보따리 오픈! 별모래 +5 (${nextCount}/4회)`,
+        '달수가 신나서 덩실덩실 만세 춤과 황금 물방울 폭죽을 터뜨렸어요!'
+      );
+    }
+  }
+
+  _syncDalsuVisibilityAndClock(forceUi = false) {
+    const sched = this._getDalsuScheduleStatus();
+    const inPublic = this.activeSpace === 'public';
+
+    if (this.world && typeof this.world.setDalsuVisible === 'function') {
+      this.world.setDalsuVisible(Boolean(inPublic && sched.isActive));
+    }
+    if (this._dalsuLabel) {
+      this._dalsuLabel.hiddenSpace = !(inPublic && sched.isActive);
+    }
+
+    const wrap = this._dalsuWrapEl || (this._dalsuWrapEl = document.getElementById('dalsu-event-wrap'));
+    const btn = this._dalsuBtnEl || (this._dalsuBtnEl = document.getElementById('dalsu-event-btn'));
+    const label = this._dalsuBtnLabelEl || (this._dalsuBtnLabelEl = document.getElementById('dalsu-event-label'));
+    const devBtn = this._dalsuDevBtnEl || (this._dalsuDevBtnEl = document.getElementById('dalsu-dev-toggle-btn'));
+    if (!wrap || !btn || !label) return;
+
+    const showWrap = Boolean(inPublic && (sched.isActive || sched.canDev));
+    if (wrap.classList.contains('hidden') === showWrap) {
+      wrap.classList.toggle('hidden', !showWrap);
+      wrap.hidden = !showWrap;
+    }
+
+    if (devBtn) {
+      const showDev = Boolean(inPublic && sched.canDev && sched.isActive);
+      if (devBtn.classList.contains('hidden') === showDev) {
+        devBtn.classList.toggle('hidden', !showDev);
+        devBtn.hidden = !showDev;
+      }
+      if (showDev && devBtn.textContent !== '퇴근') {
+        devBtn.textContent = '퇴근';
+      }
+    }
+
+    if (!showWrap) return;
+
+    const totalSec = Math.floor(Date.now() / 1000);
+    const secInCycle = totalSec % 180;
+    const remainSec = 180 - secInCycle;
+    const isUrgent = Boolean(sched.isActive && remainSec <= 15);
+
+    if (
+      forceUi ||
+      this._lastDalsuSecondShown !== totalSec ||
+      this._dalsuActiveShown !== sched.isActive
+    ) {
+      this._lastDalsuSecondShown = totalSec;
+      this._dalsuActiveShown = sched.isActive;
+      btn.classList.toggle('is-sleeping', !sched.isActive);
+      btn.classList.toggle('is-urgent', isUrgent);
+      if (!sched.isActive) {
+        const nextText = '달수 휴식 중 · 클릭 소환';
+        if (label.textContent !== nextText) label.textContent = nextText;
+      } else {
+        const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
+        const ss = String(remainSec % 60).padStart(2, '0');
+        const zoneCount = this._countPeersInDalsuZone();
+        const nextText = `보따리 오픈 ${mm}:${ss} · 명당 ${zoneCount}명`;
+        if (label.textContent !== nextText) label.textContent = nextText;
+      }
+    }
+  }
+
+  _updateDalsuEvent(dt) {
+    // 1) 로컬 플레이어 180초 요술 변신 타이머 & 부드러운 3D 스케일 보간
+    if (this._dalsuTransformTimer > 0) {
+      this._dalsuTransformTimer = Math.max(0, this._dalsuTransformTimer - dt);
+      if (this._dalsuTransformTimer <= 0 && this._dalsuTransformMode !== 0) {
+        this._dalsuTransformMode = 0;
+        this._flushOnlinePoseNow();
+        this.showToast('✧', '달수의 요술 변신 시간이 끝났어요', '원래 크기로 부드럽게 돌아왔습니다.');
+      }
+    }
+    if (this.player && this.player.group && this.player.group.scale) {
+      const activeMode = (this._dalsuTransformTimer > 0) ? this._dalsuTransformMode : 0;
+      const targetScale = activeMode === 1 ? 1.48 : (activeMode === 2 ? 0.62 : 1.0);
+      const curScale = this.player.group.scale.x;
+      if (Math.abs(targetScale - curScale) > 0.002) {
+        const nextScale = curScale + (targetScale - curScale) * Math.min(1, dt * 8.0);
+        this.player.group.scale.setScalar(nextScale);
+      } else if (curScale !== targetScale) {
+        this.player.group.scale.setScalar(targetScale);
+      }
+    }
+
+    // 2) KST 출현 상태, 글로벌 시계 카운트다운(180초), 15초 예고, 45초 수다 주제
+    const nowMs = Date.now();
+    const totalSec = Math.floor(nowMs / 1000);
+    const periodIdx = Math.floor(totalSec / 180);
+    const secInCycle = totalSec % 180;
+    const remainSec = 180 - secInCycle;
+    const sched = this._getDalsuScheduleStatus(nowMs);
+
+    if (periodIdx !== this._dalsuLastPeriodIdx) {
+      this._dalsuLastPeriodIdx = periodIdx;
+      this._dalsuAnnouncedPeriodIdx = -1;
+      if (sched.isActive && this.activeSpace === 'public') {
+        this._triggerDalsuBundleOpen(sched);
+      }
+    }
+
+    if (sched.isActive && this.activeSpace === 'public') {
+      if (remainSec <= 15 && this._dalsuAnnouncedPeriodIdx !== periodIdx) {
+        this._dalsuAnnouncedPeriodIdx = periodIdx;
+        if (this._dalsuLabel) {
+          this.showSpeechBubble(
+            this._dalsuLabel,
+            '자! 15초 뒤에 보따리 열리유! 내 옆에 타올 깔고 눕거나 모여주슈!',
+            7.2
+          );
+        }
+      }
+
+      this._dalsuTopicTimer -= dt;
+      if (this._dalsuTopicTimer <= 0) {
+        this._dalsuTopicTimer = 45.0;
+        if (remainSec > 18 && this._dalsuLabel && (this._dalsuLabel.bubbleTimer || 0) <= 0) {
+          const lunchTopics = [
+            '오늘 점심 메뉴 뭐 드셨수? 나는 전복 버터구이 생각중이유!',
+            '식후 땡은 역시 얼죽아쥬? 아니면 따뜻한 라떼파슈?',
+            '지금 이 순간 반차 쓴다면 해변에서 제일 먼저 뭐 하겠수?',
+            '점심시간 잠깐 파도 소리 들으면 오후도 거뜬해유~',
+            '밸런스 게임! 바닷속 무제한 숨쉬기 vs 모래사장 24시간 낮잠!'
+          ];
+          const nightTopics = [
+            '야식 타임! 쫀득한 야식 라면 vs 바삭한 치킨, 당신의 선택은?',
+            '오늘 하루 고생 많았수! 기분 좋았던 일 하나만 떠올려보슈~',
+            '밸런스 게임! 밤바다 달빛 산책 vs 따뜻한 모닥불 불멍!',
+            '내일 아침 알람 없이 한 시간만 더 자고 싶쥬? 헤헤',
+            '오늘 밤 물섬 바닷바람 참 포근하쥬? 잠깐 쉬었다 가슈!'
+          ];
+          const pool = sched.isNightMoodTime ? nightTopics : lunchTopics;
+          let pick = pool[Math.floor(Math.random() * pool.length)];
+          if (pool.length > 1 && pick === this._lastDalsuTopicText) {
+            pick = pool[(pool.indexOf(pick) + 1) % pool.length];
+          }
+          this._lastDalsuTopicText = pick;
+          this.showSpeechBubble(this._dalsuLabel, pick, 7.0);
+        }
+      }
+    }
+
+    this._dalsuUiAcc += dt;
+    if (this._dalsuUiAcc >= 0.25 || totalSec !== this._lastDalsuSecondShown) {
+      this._dalsuUiAcc = 0;
+      this._syncDalsuVisibilityAndClock(false);
     }
   }
 
@@ -10098,9 +10778,21 @@ class OceanMetaverseApp {
         if (this.world && typeof this.world.pickMapSignpost === 'function' && this.world.pickMapSignpost(this.raycaster, 42)) {
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
+          this._pendingDalsuTowel = false;
           this.closeDiverCardPopover();
           this.openSpotsModal();
           return;
+        }
+        if (this.world && typeof this.world.pickDalsuMerchant === 'function') {
+          const dalsuHit = this.world.pickDalsuMerchant(this.raycaster, 48);
+          if (dalsuHit) {
+            this._sparklerBucketSelected = false;
+            this._approachingSparklerBucket = false;
+            this._pendingDalsuTowel = false;
+            this.closeDiverCardPopover();
+            this._handleDalsuMerchantClick(dalsuHit);
+            return;
+          }
         }
         if (this.world && typeof this.world.pickSparklerBucket === 'function' && this.world.pickSparklerBucket(this.raycaster, 48)) {
           this.closeDiverCardPopover();
@@ -10546,6 +11238,7 @@ class OceanMetaverseApp {
         this._sparklerBucketSelected = false;
         this._approachingSparklerBucket = false;
         this._pendingPublicSunbed = null;
+        this._pendingDalsuTowel = false;
         const r = Math.hypot(targetPt.x, targetPt.z);
         if (r > this.world.MAX_RADIUS) {
           targetPt.x *= this.world.MAX_RADIUS / r;
@@ -16009,6 +16702,7 @@ class OceanMetaverseApp {
       this._pendingSanctuaryRestProp = null;
       this._pendingPublicSunbed = null;
       this._pendingCampfireSeat = null;
+      this._pendingDalsuTowel = false;
       this._approachingSparklerBucket = false;
       this.approachingTreasure = null;
       this.approachingSanctuaryFishId = null;
@@ -16313,6 +17007,24 @@ class OceanMetaverseApp {
           this._pendingSanctuaryRestProp = null;
           this.targetWalkPoint = null;
           this.sitAtSanctuarySeat(pItem);
+          return;
+        }
+      } else if (
+        this._pendingDalsuTowel &&
+        this.activeSpace === 'public' &&
+        this.waterState === 'land' &&
+        this.targetWalkPoint
+      ) {
+        const dDalsuTarget = Math.hypot(this.playerPos.x - this.targetWalkPoint.x, this.playerPos.z - this.targetWalkPoint.z);
+        if (dDalsuTarget <= 0.85) {
+          this._pendingDalsuTowel = false;
+          this.targetWalkPoint = null;
+          const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, z: 13.8 };
+          this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
+          if (this.player && this.player.group) {
+            this.player.group.rotation.y = this.playerRotY;
+          }
+          this.toggleBeachTowelRest(false, false);
           return;
         }
       }
@@ -17553,12 +18265,18 @@ class OceanMetaverseApp {
         hideLabelDOM(item, true);
         continue;
       }
+      if (item.isDalsu && (this.activeSpace !== 'public' || !this.world || !this.world.dalsuMerchant || !this.world.dalsuMerchant.active)) {
+        hideLabelDOM(item, true);
+        continue;
+      }
       if (this.isWardrobeOpen || this.isFishCustomizingOpen) {
         hideLabelDOM(item, false);
         continue;
       }
 
-      const tPos = item.targetGroup.position;
+      const tPos = (item.isDalsu && item.customWorldAnchor)
+        ? item.customWorldAnchor.getWorldPosition(proj)
+        : item.targetGroup.position;
       const isMe = item.isMe || item === this.playerLabel;
 
       if (!isMe) {
@@ -17571,13 +18289,13 @@ class OceanMetaverseApp {
         const dx = tPos.x - refX;
         const dz = tPos.z - refZ;
         const distSq = dx * dx + dz * dz;
-        const maxDistSq = item.isNpc ? maxRemoteDistSq : (600 * 600);
+        const maxDistSq = item.isDalsu ? (58 * 58) : (item.isNpc ? maxRemoteDistSq : (600 * 600));
         if (distSq > maxDistSq && item.bubbleTimer <= 0) {
           hideLabelDOM(item, false);
           continue;
         }
         const cdx = tPos.x - camPos.x;
-        const cdy = (tPos.y + 1.2) - camPos.y;
+        const cdy = item.isDalsu ? (tPos.y - camPos.y) : ((tPos.y + 1.2) - camPos.y);
         const cdz = tPos.z - camPos.z;
         if (cdx * camDir.x + cdy * camDir.y + cdz * camDir.z <= 0.05) {
           hideLabelDOM(item, false);
@@ -17590,7 +18308,9 @@ class OceanMetaverseApp {
       }
 
       // 배영·타올 눕기 등 어떤 자세에서도 캐릭터 머리 정수리(headGroup 로컬 +Y 꼭대기) 바로 위에 이름표가 위치하도록 계산!
-      if (item.charRef && item.charRef.headGroup) {
+      if (item.isDalsu && item.customWorldAnchor) {
+        item.customWorldAnchor.getWorldPosition(proj);
+      } else if (item.charRef && item.charRef.headGroup) {
         item.charRef.headGroup.updateWorldMatrix(true, false);
         proj.set(0, 0.46, 0);
         item.charRef.headGroup.localToWorld(proj);
@@ -17694,6 +18414,7 @@ class OceanMetaverseApp {
     this._updateWaterCrossingVeil(dt);
     this._updateIdleBreathMode(dt);
     this._updateMiracleSystem(dt);
+    this._updateDalsuEvent(dt);
     this._updateFocusTimer(dt);
     this._updatePlayerMovement(dt);
     this._updateSecretSpotDiscovery(dt);
@@ -18430,6 +19151,7 @@ class OceanMetaverseApp {
       rs: isRestingSit ? 1 : 0,
       tw: isLyingDown ? 1 : 0,
       ot: isOtter ? 1 : 0,
+      tf: (this._dalsuTransformTimer > 0 && (this._dalsuTransformMode === 1 || this._dalsuTransformMode === 2)) ? this._dalsuTransformMode : 0,
       sp: isMoving ? Math.min(1.0, Math.max(0.25, speed / 4.8)) : 0,
       st: swimStyle,
       sw: swimPartner,
@@ -19177,6 +19899,7 @@ class OceanMetaverseApp {
         rs: p.rs ? 1 : 0,
         tw: p.tw ? 1 : 0,
         ot: p.ot ? 1 : 0,
+        tf: (Number(p.tf) === 1 || Number(p.tf) === 2) ? Number(p.tf) : 0,
         sp: Number(p.sp) || 0,
         st: p.st || 'breaststroke',
         sw: initSw,
@@ -19255,6 +19978,7 @@ class OceanMetaverseApp {
       rs: p.rs ? 1 : 0,
       tw: p.tw ? 1 : 0,
       ot: p.ot ? 1 : 0,
+      tf: (Number(p.tf) === 1 || Number(p.tf) === 2) ? Number(p.tf) : 0,
       sp: Number(p.sp) || 0,
       st: p.st || (peer.animState && peer.animState.st) || 'breaststroke',
       sw,
@@ -20006,6 +20730,15 @@ class OceanMetaverseApp {
       if (typeof peer.char.setResting === 'function') peer.char.setResting(isRemoteSit);
       if (typeof peer.char.setTowelLying === 'function') peer.char.setTowelLying(isRemoteLie);
       if (typeof peer.char.setOtterFloat === 'function') peer.char.setOtterFloat(Boolean(st.ot));
+
+      const targetTfScale = st.tf === 1 ? 1.48 : (st.tf === 2 ? 0.62 : 1.0);
+      const curTfScale = grp.scale ? grp.scale.x : 1.0;
+      if (Math.abs(targetTfScale - curTfScale) > 0.002) {
+        const nextTfScale = curTfScale + (targetTfScale - curTfScale) * Math.min(1, dt * 8.0);
+        grp.scale.setScalar(nextTfScale);
+      } else if (curTfScale !== targetTfScale) {
+        grp.scale.setScalar(targetTfScale);
+      }
 
       const stillInterpolating = Math.hypot(dx, dz) > 0.08;
       peer.char.update(dt, {
