@@ -10463,10 +10463,10 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  background: linear-gradient(135deg, rgba(217, 119, 6, 0.72), rgba(180, 83, 9, 0.74));
-  border-color: rgba(253, 224, 71, 0.62);
-  color: #fffbeb;
-  box-shadow: 0 3px 12px rgba(217, 119, 6, 0.28);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.84), rgba(12, 74, 110, 0.88));
+  border-color: rgba(56, 189, 248, 0.68);
+  color: #ecfeff;
+  box-shadow: 0 3px 12px rgba(34, 211, 238, 0.28);
   transition: transform 0.14s ease, filter 0.16s ease, box-shadow 0.2s ease, opacity 0.18s ease;
 }
 
@@ -10479,28 +10479,28 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
 }
 
 .dalsu-whisper-btn.is-sleeping {
-  background: rgba(15, 23, 42, 0.62);
-  border-color: rgba(251, 191, 36, 0.45);
-  color: #fde68a;
+  background: rgba(12, 34, 62, 0.72);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #a5f3fc;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
 }
 
 .dalsu-whisper-btn.is-urgent {
-  background: linear-gradient(135deg, rgba(234, 88, 12, 0.86), rgba(217, 119, 6, 0.88));
-  border-color: rgba(254, 240, 138, 0.88);
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.48);
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.88), rgba(14, 165, 233, 0.90));
+  border-color: rgba(165, 243, 252, 0.92);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.52);
 }
 
 .dalsu-mini-svg {
   flex-shrink: 0;
-  color: #fde68a;
+  color: #a5f3fc;
 }
 
 .dalsu-dev-pill {
   cursor: pointer;
-  background: rgba(15, 23, 42, 0.68);
-  border-color: rgba(251, 191, 36, 0.56);
-  color: #fde68a;
+  background: rgba(12, 34, 62, 0.78);
+  border-color: rgba(56, 189, 248, 0.56);
+  color: #a5f3fc;
   padding: 0 9px;
   font-size: 10.8px;
   font-weight: 700;
@@ -10511,11 +10511,11 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
 }
 
 .char-name-tag.dalsu {
-  background: linear-gradient(135deg, rgba(92, 52, 24, 0.84), rgba(146, 64, 14, 0.84));
-  border-color: rgba(253, 224, 71, 0.72);
-  color: #fffbeb;
+  background: rgba(12, 34, 62, 0.88);
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #ecfeff;
   padding: 3px 10px 3px 6px;
-  box-shadow: 0 3px 12px rgba(217, 119, 6, 0.30);
+  box-shadow: 0 3px 12px rgba(34, 211, 238, 0.28);
 }
 
 .char-dalsu-badge {
@@ -10527,8 +10527,8 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   font-size: 9.5px;
   font-weight: 800;
   line-height: 1.25;
-  color: #451a03;
-  background: linear-gradient(135deg, #fef08a 0%, #fbbf24 100%);
+  color: #082f49;
+  background: linear-gradient(135deg, #38bdf8 0%, #2dd4bf 100%);
   text-shadow: none;
   flex-shrink: 0;
 }

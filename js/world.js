@@ -6207,16 +6207,16 @@ class IslandOceanWorld {
   // =====================================================================
   _buildDalsuMerchant() {
     const THREE = window.THREE;
-    const x = 4.5;
-    const z = 13.8;
+    const x = 4.2;
+    const z = 11.2;
     const y = this.getGroundHeight(x, z);
-    const rotY = Math.atan2(-x, 4.5 - z);
+    const rotY = Math.atan2(-x, 4.2 - z);
 
     const rootGroup = new THREE.Group();
     rootGroup.position.set(x, y, z);
     this.publicSpaceGroup.add(rootGroup);
 
-    // 1) 달수 발아래 반경 6.2m 반짝이는 황금빛 명당 존 링
+    // 1) 모찌 발아래 반경 6.2m 지형 밀착 네온 시안 명당 존 링
     const zoneRingGroup = new THREE.Group();
     zoneRingGroup.visible = false;
     rootGroup.add(zoneRingGroup);
@@ -6226,25 +6226,33 @@ class IslandOceanWorld {
       const cx = w * 0.5;
       const cy = h * 0.5;
       const g = ctx.createRadialGradient(cx, cy, w * 0.08, cx, cy, w * 0.5);
-      g.addColorStop(0.0, 'rgba(255, 224, 130, 0.05)');
-      g.addColorStop(0.76, 'rgba(255, 214, 102, 0.09)');
-      g.addColorStop(0.89, 'rgba(245, 158, 11, 0.34)');
-      g.addColorStop(0.945, 'rgba(255, 223, 107, 0.72)');
-      g.addColorStop(0.985, 'rgba(255, 214, 102, 0.20)');
-      g.addColorStop(1.0, 'rgba(255, 214, 102, 0.0)');
+      g.addColorStop(0.0, 'rgba(34, 211, 238, 0.05)');
+      g.addColorStop(0.76, 'rgba(56, 189, 248, 0.12)');
+      g.addColorStop(0.89, 'rgba(34, 211, 238, 0.36)');
+      g.addColorStop(0.945, 'rgba(45, 212, 191, 0.72)');
+      g.addColorStop(0.985, 'rgba(165, 243, 252, 0.22)');
+      g.addColorStop(1.0, 'rgba(34, 211, 238, 0.0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
 
-      // 외곽에 잔잔한 황금 점선 장식
-      ctx.strokeStyle = 'rgba(255, 244, 194, 0.62)';
-      ctx.lineWidth = 3;
+      // 외곽에 선명한 아쿠아 시안 점선 장식
+      ctx.strokeStyle = 'rgba(165, 243, 252, 0.78)';
+      ctx.lineWidth = 3.5;
       ctx.setLineDash([12, 14]);
       ctx.beginPath();
       ctx.arc(cx, cy, w * 0.465, 0, Math.PI * 2);
       ctx.stroke();
     });
-    const zoneDiscGeo = new THREE.PlaneGeometry(12.4, 12.4);
+    const zoneDiscGeo = new THREE.PlaneGeometry(12.4, 12.4, 24, 24);
     zoneDiscGeo.rotateX(-Math.PI / 2);
+    const discPosAttr = zoneDiscGeo.attributes.position;
+    for (let i = 0; i < discPosAttr.count; i++) {
+      const vx = discPosAttr.getX(i);
+      const vz = discPosAttr.getZ(i);
+      const gy = this.getGroundHeight(x + vx, z + vz);
+      discPosAttr.setY(i, gy - y + 0.055);
+    }
+    zoneDiscGeo.computeVertexNormals();
     const zoneDiscMat = new THREE.MeshBasicMaterial({
       map: ringTex,
       transparent: true,
@@ -6252,21 +6260,31 @@ class IslandOceanWorld {
       depthWrite: false
     });
     const zoneDisc = new THREE.Mesh(zoneDiscGeo, zoneDiscMat);
-    zoneDisc.position.y = 0.032;
+    zoneDisc.position.y = 0;
     zoneRingGroup.add(zoneDisc);
 
     const zoneRimMat = new THREE.MeshStandardMaterial({
-      color: 0xffd166,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.45,
+      color: 0x22d3ee,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.68,
       transparent: true,
-      opacity: 0.72,
-      roughness: 0.35,
+      opacity: 0.9,
+      roughness: 0.25,
       depthWrite: false
     });
-    const zoneRim = new THREE.Mesh(new THREE.TorusGeometry(6.18, 0.042, 8, 72), zoneRimMat);
-    zoneRim.rotation.x = Math.PI / 2;
-    zoneRim.position.y = 0.028;
+    const rimPoints = [];
+    const rimRadius = 6.18;
+    const rimSegments = 72;
+    for (let i = 0; i < rimSegments; i++) {
+      const ang = (i / rimSegments) * Math.PI * 2;
+      const px = Math.cos(ang) * rimRadius;
+      const pz = Math.sin(ang) * rimRadius;
+      const gy = this.getGroundHeight(x + px, z + pz);
+      rimPoints.push(new THREE.Vector3(px, gy - y + 0.07, pz));
+    }
+    const rimCurve = new THREE.CatmullRomCurve3(rimPoints, true);
+    const zoneRim = new THREE.Mesh(new THREE.TubeGeometry(rimCurve, 96, 0.065, 8, true), zoneRimMat);
+    zoneRim.position.y = 0;
     zoneRingGroup.add(zoneRim);
 
     // 2) 출현 상태: 1.45배 크기의 뽀송한 하얀색 3D 보따리 물범 장수 '달수'
@@ -6551,14 +6569,21 @@ class IslandOceanWorld {
     clockShadow.position.set(0, 0.015, 0);
     clockStandOffset.add(clockShadow);
 
-    const frameDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.25 });
+    const frameDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.28 });
+    const clockAccentMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.28,
+      roughness: 0.28,
+      metalness: 0.45
+    });
     const standWoodMat = this._makeSoftMat('#7c4a26', { roughness: 0.70, soften: 0.35 });
     [-0.78, 0.78].forEach(lx => {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.078, 1.38, 10), standWoodMat);
       leg.position.set(lx, 0.69, 0);
       leg.castShadow = true;
       clockStandOffset.add(leg);
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 12), goldMat);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 12), clockAccentMat);
       foot.position.set(lx, 0.04, 0);
       clockStandOffset.add(foot);
     });
@@ -6568,7 +6593,7 @@ class IslandOceanWorld {
     boardBezel.castShadow = true;
     clockStandOffset.add(boardBezel);
 
-    const bezelTrim = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.40, 0.10), goldMat);
+    const bezelTrim = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.40, 0.10), clockAccentMat);
     bezelTrim.position.set(0, 1.48, -0.02);
     clockStandOffset.add(bezelTrim);
 
@@ -6701,7 +6726,7 @@ class IslandOceanWorld {
     const w = dm.clockCanvas.width;
     const h = dm.clockCanvas.height;
 
-    ctx.fillStyle = urgentFlag && blinkPhase === 0 ? '#1f140d' : '#0b1424';
+    ctx.fillStyle = urgentFlag && blinkPhase === 0 ? '#0c233c' : '#08182e';
     ctx.fillRect(0, 0, w, h);
 
     // 은은한 도트 그리드 LED 질감
@@ -6712,12 +6737,12 @@ class IslandOceanWorld {
       }
     }
 
-    ctx.strokeStyle = urgentFlag ? '#fb923c' : '#fbbf24';
+    ctx.strokeStyle = urgentFlag ? '#5eead4' : '#38bdf8';
     ctx.lineWidth = 6;
     ctx.strokeRect(10, 10, w - 20, h - 20);
 
     // 윗줄: 보따리 오픈까지 + 현재 명당 인원 배지
-    ctx.fillStyle = '#fde68a';
+    ctx.fillStyle = '#a5f3fc';
     ctx.font = 'bold 30px "Pretendard Variable", Pretendard, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -6728,7 +6753,7 @@ class IslandOceanWorld {
     const bw = Math.max(122, ctx.measureText(badgeText).width + 32);
     const bx = w - bw - 28;
     const by = 28;
-    ctx.fillStyle = countClamped >= 3 ? '#f59e0b' : (countClamped === 2 ? '#10b981' : '#334155');
+    ctx.fillStyle = countClamped >= 3 ? '#06b6d4' : (countClamped === 2 ? '#14b8a6' : '#1e3a5f');
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
       ctx.roundRect(bx, by, bw, 46, 23);
@@ -6748,9 +6773,9 @@ class IslandOceanWorld {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 124px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-    ctx.shadowColor = urgentFlag ? 'rgba(251, 146, 60, 0.82)' : 'rgba(253, 224, 71, 0.55)';
+    ctx.shadowColor = urgentFlag ? 'rgba(94, 234, 212, 0.85)' : 'rgba(56, 189, 248, 0.65)';
     ctx.shadowBlur = urgentFlag ? 24 : 16;
-    ctx.fillStyle = urgentFlag ? (blinkPhase === 0 ? '#fb923c' : '#fef08a') : '#fde047';
+    ctx.fillStyle = urgentFlag ? (blinkPhase === 0 ? '#5eead4' : '#ecfeff') : '#67e8f9';
     ctx.fillText(timeText, w * 0.5, 162);
     ctx.restore();
 
@@ -6758,9 +6783,13 @@ class IslandOceanWorld {
   }
 
   getDalsuSpotWorldPos() {
-    if (!this.dalsuMerchant) return { x: 4.5, y: this.getGroundHeight(4.5, 13.8), z: 13.8 };
+    if (!this.dalsuMerchant) return { x: 4.2, y: this.getGroundHeight(4.2, 11.2), z: 11.2 };
     const dm = this.dalsuMerchant;
     return { x: dm.x, y: dm.y, z: dm.z };
+  }
+
+  getDalsuMerchantWorldPos() {
+    return this.getDalsuSpotWorldPos();
   }
 
   setDalsuVisible(isActive) {
@@ -6855,9 +6884,9 @@ class IslandOceanWorld {
 
     // 3) 반경 6.2m 명당 존 링 은은한 호흡 글로우
     const ringPulse = 0.5 + 0.5 * Math.sin(t * 2.0);
-    dm.zoneDiscMat.opacity = 0.66 + ringPulse * 0.16;
-    dm.zoneRimMat.opacity = 0.62 + ringPulse * 0.24;
-    dm.zoneRimMat.emissiveIntensity = 0.38 + ringPulse * 0.22;
+    dm.zoneDiscMat.opacity = 0.70 + ringPulse * 0.16;
+    dm.zoneRimMat.opacity = 0.82 + ringPulse * 0.14;
+    dm.zoneRimMat.emissiveIntensity = 0.58 + ringPulse * 0.24;
   }
 
   pickHotSpringSeat(raycaster, maxDist = 48) {

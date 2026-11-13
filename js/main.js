@@ -7871,7 +7871,9 @@ class OceanMetaverseApp {
     this._syncDalsuVisibilityAndClock(true);
     this.sound.ensureReady();
     if (this._dalsuDevForceMode) {
-      const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, y: 1.0, z: 13.8 };
+      const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+        ? this.world.getDalsuSpotWorldPos()
+        : { x: 4.2, y: 1.0, z: 11.2 };
       this.sound.playTreasureChime(dmPos);
       if (this.creaturesMgr) {
         this.creaturesMgr.spawnBubbleRing(dmPos, true);
@@ -8015,7 +8017,9 @@ class OceanMetaverseApp {
       return;
     }
 
-    const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, y: 1.0, z: 13.8 };
+    const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+      ? this.world.getDalsuSpotWorldPos()
+      : { x: 4.2, y: 1.0, z: 11.2 };
     this.sound.ensureReady();
     if (!this.isLyingOnTowel && !this.isPlayerResting && this.playerPos) {
       this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
@@ -8330,7 +8334,9 @@ class OceanMetaverseApp {
 
   _triggerDalsuBundleOpen(sched) {
     if (!sched || !sched.isActive || this.activeSpace !== 'public' || !this.playerPos) return;
-    const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, y: 1.0, z: 13.8 };
+    const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+      ? this.world.getDalsuSpotWorldPos()
+      : { x: 4.2, y: 1.0, z: 11.2 };
     const dist = Math.hypot(this.playerPos.x - dmPos.x, this.playerPos.z - dmPos.z);
     const eligible = Boolean(this.isLyingOnTowel || dist <= 7.0);
     const participants = Math.max(1, this._countPeersInDalsuZone());
@@ -17353,7 +17359,9 @@ class OceanMetaverseApp {
         if (dDalsuTarget <= 0.85) {
           this._pendingDalsuTowel = false;
           this.targetWalkPoint = null;
-          const dmPos = this.world ? this.world.getDalsuSpotWorldPos() : { x: 4.5, z: 13.8 };
+          const dmPos = (this.world && typeof this.world.getDalsuSpotWorldPos === 'function')
+            ? this.world.getDalsuSpotWorldPos()
+            : { x: 4.2, z: 11.2 };
           this.playerRotY = Math.atan2(dmPos.x - this.playerPos.x, dmPos.z - this.playerPos.z);
           if (this.player && this.player.group) {
             this.player.group.rotation.y = this.playerRotY;
