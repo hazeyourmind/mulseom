@@ -8093,11 +8093,6 @@ class OceanMetaverseApp {
       if (this._dalsuLabel) {
         this.showSpeechBubble(this._dalsuLabel, sleepTalks[this._dalsuSleepTalkIdx], 5.2);
       }
-      this.showToast(
-        '💤',
-        '모찌가 모닥불 옆에서 자고 있어요 · 이벤트 시간에만 일어나요!',
-        `점심 12:00~13:30 / 밤 22:00~24:00에 깨어나요 (다음 기상까지 ${sched.nextRemainText})`
-      );
       return;
     }
 
@@ -8153,26 +8148,16 @@ class OceanMetaverseApp {
       }
     }
 
-    const seatHint = this._isLocalSeatedAtCampfire()
-      ? '모닥불 의자 착석 중! 그대로 앉아 계시면 카운트다운 0초에 보따리 별모래가 열려요.'
-      : '옆의 모닥불 의자(통나무·조개방석)에 앉아 있어야 3분 보따리 별모래를 받을 수 있어요!';
-
     if (nextTf === 2) {
       if (this._dalsuLabel) {
         this.showSpeechBubble(this._dalsuLabel, '호잇! 앙증맞은 꼬마 요정 다이버로 뾰로롱~!', 4.2);
       }
-      if (!giftedNow) {
-        if (this.playerLabel) {
-          this.showSpeechBubble(this.playerLabel, '모찌의 꼬마 요술 적용 중!', 8.0);
-        }
-        this.showToast('✧', '모찌의 요술 변신 · 꼬마 모드 (0.62배)', seatHint, 7000);
+      if (!giftedNow && this.playerLabel) {
+        this.showSpeechBubble(this.playerLabel, '모찌의 꼬마 요술 적용 중!', 8.0);
       }
     } else {
       if (this._dalsuLabel) {
         this.showSpeechBubble(this._dalsuLabel, '요술 짠! 원래 다이버 모습으로 돌아왔수~', 3.8);
-      }
-      if (!giftedNow) {
-        this.showToast('✧', '모찌의 요술 변신 해제', seatHint, 7000);
       }
     }
   }
