@@ -6312,19 +6312,19 @@ class IslandOceanWorld {
     belly.position.set(0, 0.43, 0.25);
     bodyPivot.add(belly);
 
-    // 물범 특유의 뒤쪽 둥근 하체 & 조개방석 앞쪽으로 가지런히 내민 착석 뒷지느러미(발)
+    // 물범 특유의 뒤쪽 꼬리지느러미
     const tailBase = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), sealWhiteMat);
-    tailBase.scale.set(0.84, 0.48, 0.92);
-    tailBase.position.set(0, 0.22, -0.22);
-    tailBase.rotation.x = 0.08;
+    tailBase.scale.set(0.92, 0.58, 1.35);
+    tailBase.position.set(0, 0.20, -0.36);
+    tailBase.rotation.x = 0.16;
     tailBase.castShadow = true;
     bodyPivot.add(tailBase);
 
     [-1, 1].forEach(side => {
       const tailFin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), sealFlipperMat);
-      tailFin.scale.set(0.72, 0.38, 1.18);
-      tailFin.position.set(side * 0.19, 0.19, 0.33);
-      tailFin.rotation.set(0.22, side * 0.26, 0);
+      tailFin.scale.set(0.68, 0.26, 1.38);
+      tailFin.position.set(side * 0.14, 0.10, -0.60);
+      tailFin.rotation.set(-0.10, side * 0.36, 0);
       tailFin.castShadow = true;
       bodyPivot.add(tailFin);
     });

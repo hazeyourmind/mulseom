@@ -299,13 +299,15 @@ button {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #ffffff;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-radius: 14px;
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.44;
+  white-space: pre-line;
   border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-  max-width: 195px;
+  max-width: 240px;
   text-align: center;
   word-break: keep-all;
   text-shadow: var(--text-shadow-crisp);

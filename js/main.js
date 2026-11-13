@@ -8085,9 +8085,9 @@ class OceanMetaverseApp {
       this.sound.ensureReady();
       this.sound.playPop();
       const sleepTalks = [
-        '쿨쿨... 이벤트 시간에만 일어나유 💤 (낮 12:00~13:30 · 밤 22:00~24:00)',
-        '음냐... 보따리는 낮 12시랑 밤 10시에 열어유... 쿨쿨 💤',
-        '드르렁... 모닥불 옆이 따뜻해서 잠이 솔솔 오네유... 이벤트 때 만나유 💤'
+        '쿨쿨... 이벤트 시간에만 일어나유\n낮 12:00~13:30 · 밤 22:00~24:00',
+        '음냐... 보따리는 시간에 맞춰 열어유\n낮 12:00~13:30 · 밤 22:00~24:00',
+        '드르렁... 모닥불 옆이라 잠이 솔솔 와유\n낮 12:00~13:30 · 밤 22:00~24:00'
       ];
       this._dalsuSleepTalkIdx = ((Number.isInteger(this._dalsuSleepTalkIdx) ? this._dalsuSleepTalkIdx : -1) + 1) % sleepTalks.length;
       if (this._dalsuLabel) {
