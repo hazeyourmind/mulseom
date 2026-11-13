@@ -3627,6 +3627,17 @@ class OceanMetaverseApp {
       seat = this.world.hotSpring.seats[seat];
     }
     if (!seat || this.activeSpace !== 'public') return;
+    const dalsuSeatIdx = this.world && this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex)
+      ? this.world.dalsuMerchant.seatIndex
+      : 8;
+    if (seat.index === dalsuSeatIdx) {
+      this.clearPendingHotSpringSeat();
+      const sched = typeof this._getDalsuScheduleStatus === 'function' ? this._getDalsuScheduleStatus() : null;
+      if (typeof this._handleDalsuMerchantClick === 'function') {
+        this._handleDalsuMerchantClick(sched && sched.isActive ? 'otter' : 'sleeping');
+      }
+      return;
+    }
     if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === seat.index) {
       this.sound.playPop();
       this.showToast('🔥', '지금 앉아 있는 모닥불 좌석이에요', '다른 비어 있는 통나무나 조개방석을 누르면 자리 이동하기 버튼이 나타납니다.');
@@ -4172,9 +4183,13 @@ class OceanMetaverseApp {
     this._syncSoundButton();
 
     const hs = this.world.hotSpring;
+    const dalsuSeatIdx = this.world && this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex)
+      ? this.world.dalsuMerchant.seatIndex
+      : 8;
     const occupiedIndices = new Set(
       this.npcs.filter(n => n.restSeat).map(n => n.restSeat.index)
     );
+    occupiedIndices.add(dalsuSeatIdx);
     const isSeatOccupied = (s) => {
       if (!s) return true;
       if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === s.index) {
@@ -4185,6 +4200,13 @@ class OceanMetaverseApp {
     };
 
     if (explicitSeat) {
+      if (explicitSeat.index === dalsuSeatIdx) {
+        const sched = typeof this._getDalsuScheduleStatus === 'function' ? this._getDalsuScheduleStatus() : null;
+        if (typeof this._handleDalsuMerchantClick === 'function') {
+          this._handleDalsuMerchantClick(sched && sched.isActive ? 'otter' : 'sleeping');
+        }
+        return;
+      }
       const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === explicitSeat.index);
       const occ = (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === explicitSeat.index)
         ? null

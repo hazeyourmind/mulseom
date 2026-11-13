@@ -6237,11 +6237,11 @@ class IslandOceanWorld {
     rootGroup.add(otterRoot);
 
     const otterGroup = new THREE.Group();
-    otterGroup.scale.setScalar(1.45);
+    otterGroup.scale.setScalar(1.18);
     otterRoot.add(otterGroup);
 
-    const otterShadow = this._createContactShadowDisc(0.98, 0.96, 0.36);
-    otterShadow.position.set(0, 0.015, 0);
+    const otterShadow = this._createContactShadowDisc(0.62, 0.60, 0.32);
+    otterShadow.position.set(0, 0.22, 0);
     otterGroup.add(otterShadow);
 
     const sealWhiteMat = this._makeSoftMat('#f8fbff', { roughness: 0.68, soften: 0.50 });
@@ -6568,13 +6568,13 @@ class IslandOceanWorld {
     rootGroup.add(clockStandRoot);
 
     const clockStandOffset = new THREE.Group();
-    const offX = 2.15;
-    const offZ = 0.55;
+    const offX = 1.65;
+    const offZ = -0.80;
     const clockWX = bodyX + offX * Math.cos(rotY) + offZ * Math.sin(rotY);
     const clockWZ = bodyZ - offX * Math.sin(rotY) + offZ * Math.cos(rotY);
     const clockWY = this.getGroundHeight(clockWX, clockWZ);
     clockStandOffset.position.set(offX, clockWY - bodyY, offZ);
-    clockStandOffset.rotation.y = -0.22;
+    clockStandOffset.rotation.y = -0.18;
     clockStandRoot.add(clockStandOffset);
 
     const clockShadow = this._createContactShadowDisc(1.45, 0.78, 0.36);
@@ -6628,6 +6628,7 @@ class IslandOceanWorld {
       bodyY,
       bodyZ,
       baseRotY: rotY,
+      seatIndex: 8,
       localOffX: -3.80,
       localOffZ: -2.85,
       clockOffX: offX,
@@ -6677,16 +6678,31 @@ class IslandOceanWorld {
     const hs = this.hotSpring;
     if (!dm || !hs || !Number.isFinite(hs.x) || !Number.isFinite(hs.z)) return;
 
-    const rot = Number.isFinite(hs.rotY) ? hs.rotY : 0;
-    const cosR = Math.cos(rot);
-    const sinR = Math.sin(rot);
-    const lx = Number.isFinite(dm.localOffX) ? dm.localOffX : -3.80;
-    const lz = Number.isFinite(dm.localOffZ) ? dm.localOffZ : -2.85;
+    const seatIdx = Number.isInteger(dm.seatIndex) ? dm.seatIndex : 8;
+    const seat = Array.isArray(hs.seats) ? hs.seats[seatIdx] : null;
 
-    const wx = hs.x + lx * cosR + lz * sinR;
-    const wz = hs.z - lx * sinR + lz * cosR;
-    const wy = this.getGroundHeight(wx, wz);
-    const baseRotY = Math.atan2(hs.x - wx, hs.z - wz);
+    let wx;
+    let wy;
+    let wz;
+    let baseRotY;
+
+    if (seat && Number.isFinite(seat.worldX) && Number.isFinite(seat.worldZ)) {
+      wx = seat.worldX;
+      wz = seat.worldZ;
+      wy = Number.isFinite(seat.worldY) ? seat.worldY : this.getGroundHeight(wx, wz);
+      baseRotY = Number.isFinite(seat.faceAngle) ? seat.faceAngle : Math.atan2(hs.x - wx, hs.z - wz);
+    } else {
+      const rot = Number.isFinite(hs.rotY) ? hs.rotY : 0;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      const lx = Number.isFinite(dm.localOffX) ? dm.localOffX : -3.80;
+      const lz = Number.isFinite(dm.localOffZ) ? dm.localOffZ : -2.85;
+
+      wx = hs.x + lx * cosR + lz * sinR;
+      wz = hs.z - lx * sinR + lz * cosR;
+      wy = this.getGroundHeight(wx, wz);
+      baseRotY = Math.atan2(hs.x - wx, hs.z - wz);
+    }
 
     dm.x = hs.x;
     dm.y = Number.isFinite(hs.baseY) ? hs.baseY : this.getGroundHeight(hs.x, hs.z);
@@ -6705,8 +6721,8 @@ class IslandOceanWorld {
       dm.clockStandRoot.rotation.y = baseRotY;
     }
 
-    const offX = Number.isFinite(dm.clockOffX) ? dm.clockOffX : 2.15;
-    const offZ = Number.isFinite(dm.clockOffZ) ? dm.clockOffZ : 0.55;
+    const offX = Number.isFinite(dm.clockOffX) ? dm.clockOffX : 1.65;
+    const offZ = Number.isFinite(dm.clockOffZ) ? dm.clockOffZ : -0.80;
     const clockWX = wx + offX * Math.cos(baseRotY) + offZ * Math.sin(baseRotY);
     const clockWZ = wz - offX * Math.sin(baseRotY) + offZ * Math.cos(baseRotY);
     const clockWY = this.getGroundHeight(clockWX, clockWZ);
@@ -6867,12 +6883,12 @@ class IslandOceanWorld {
     }
     if (dm.sleepBubbleMesh) dm.sleepBubbleMesh.visible = !dm.active;
     if (dm.sleepZGroup) dm.sleepZGroup.visible = !dm.active;
-    if (dm.labelAnchor) dm.labelAnchor.position.y = dm.active ? 2.38 : 1.68;
-    if (dm.otterHitMesh) dm.otterHitMesh.position.y = dm.active ? 1.15 : 0.78;
+    if (dm.labelAnchor) dm.labelAnchor.position.y = dm.active ? 2.52 : 2.28;
+    if (dm.otterHitMesh) dm.otterHitMesh.position.y = dm.active ? 1.22 : 1.05;
     if (!dm.active) {
       dm.danceTimer = 0;
       if (dm.bodyPivot) {
-        dm.bodyPivot.position.set(0, -0.08, 0.04);
+        dm.bodyPivot.position.set(0, 0.16, 0.03);
         dm.bodyPivot.rotation.set(0.16, 0, 0.06);
         dm.bodyPivot.scale.set(1.14, 0.74, 1.16);
       }
@@ -6881,13 +6897,13 @@ class IslandOceanWorld {
         dm.headGroup.rotation.set(0.22, -0.08, 0.12);
       }
       if (dm.hatGroup) dm.hatGroup.rotation.x = 0.12;
-      if (dm.stickAnchor) dm.stickAnchor.position.set(0.48, 0.14, -0.18);
-      if (dm.stickPivot) dm.stickPivot.rotation.set(1.44, 0.18, -0.28);
+      if (dm.stickAnchor) dm.stickAnchor.position.set(0.58, -0.15, -0.14);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(1.42, 0.20, -0.32);
       if (dm.bundleHangPivot) {
         dm.bundleHangPivot.position.set(0, 1.05, 0);
-        dm.bundleHangPivot.rotation.set(-1.60, -0.18, 0.22);
+        dm.bundleHangPivot.rotation.set(-1.62, -0.20, 0.26);
       }
-      if (dm.bundleGroup) dm.bundleGroup.position.set(0.06, 0.26, 0.04);
+      if (dm.bundleGroup) dm.bundleGroup.position.set(0.06, 0.24, 0.04);
     } else {
       dm.sleepTwitchTimer = 0;
       if (dm.bodyPivot) {
@@ -6951,7 +6967,7 @@ class IslandOceanWorld {
       if (isTwitching) {
         dm.sleepTwitchTimer = Math.max(0, dm.sleepTwitchTimer - dt);
       }
-      dm.bodyPivot.position.set(0, -0.08 + breath * 0.015, 0.04);
+      dm.bodyPivot.position.set(0, 0.16 + breath * 0.015, 0.03);
       dm.bodyPivot.rotation.set(0.16 + breath * 0.018, twitch * 0.06, 0.06 + twitch * 0.05);
       dm.bodyPivot.scale.set(1.14 + breath * 0.028, 0.74 - breath * 0.022, 1.16 + breath * 0.028);
       dm.headGroup.position.set(0, 0.90, 0.14);
@@ -6959,13 +6975,13 @@ class IslandOceanWorld {
       if (dm.hatGroup) dm.hatGroup.rotation.x = 0.12 + twitch * 0.08;
       dm.leftArmPivot.rotation.set(-0.42 + twitch * 0.22, 0.30, -0.48);
       dm.rightArmPivot.rotation.set(-0.42 - twitch * 0.22, -0.30, 0.48);
-      if (dm.stickAnchor) dm.stickAnchor.position.set(0.48, 0.14, -0.18);
-      if (dm.stickPivot) dm.stickPivot.rotation.set(1.44, 0.18, -0.28);
+      if (dm.stickAnchor) dm.stickAnchor.position.set(0.58, -0.15, -0.14);
+      if (dm.stickPivot) dm.stickPivot.rotation.set(1.42, 0.20, -0.32);
       if (dm.bundleHangPivot) {
         dm.bundleHangPivot.position.set(0, 1.05, 0);
-        dm.bundleHangPivot.rotation.set(-1.60, -0.18, 0.22);
+        dm.bundleHangPivot.rotation.set(-1.62, -0.20, 0.26);
       }
-      if (dm.bundleGroup) dm.bundleGroup.position.set(0.06, 0.26, 0.04);
+      if (dm.bundleGroup) dm.bundleGroup.position.set(0.06, 0.24, 0.04);
       if (dm.sleepBubbleMesh) {
         const bScale = isTwitching ? 0.25 : (0.83 + breath * 0.35);
         dm.sleepBubbleMesh.scale.setScalar(bScale);
@@ -7009,7 +7025,8 @@ class IslandOceanWorld {
     if (dm.bundleGroup) dm.bundleGroup.position.set(0, -0.44, 0);
     if (dancing) {
       const hop = Math.abs(Math.sin(t * 7.8));
-      dm.bodyPivot.position.y = hop * 0.22;
+      dm.bodyPivot.position.y = hop * 0.18 + 0.18;
+      dm.bodyPivot.rotation.x = 0;
       dm.bodyPivot.rotation.z = Math.sin(t * 7.8) * 0.14;
       dm.headGroup.rotation.z = Math.sin(t * 7.8 + 0.5) * 0.12;
       dm.headGroup.rotation.x = 0;
@@ -7018,7 +7035,8 @@ class IslandOceanWorld {
       dm.rightArmPivot.rotation.x = -1.65 - Math.sin(t * 11.0) * 0.25;
       dm.rightArmPivot.rotation.z = 0.65;
     } else {
-      dm.bodyPivot.position.y = Math.sin(t * 2.2) * 0.028;
+      dm.bodyPivot.position.y = Math.sin(t * 2.2) * 0.022 + 0.18;
+      dm.bodyPivot.rotation.x = -0.05;
       dm.bodyPivot.rotation.z = Math.sin(t * 1.4) * 0.03;
       dm.headGroup.rotation.z = Math.sin(t * 1.8) * 0.045;
       dm.headGroup.rotation.x = Math.sin(t * 2.1) * 0.03;
@@ -7050,11 +7068,16 @@ class IslandOceanWorld {
     if (!this.hotSpring || this.activeSpace !== 'public' || !raycaster || !raycaster.ray) return null;
     const hs = this.hotSpring;
 
+    const dalsuSeatIdx = this.dalsuMerchant && Number.isInteger(this.dalsuMerchant.seatIndex)
+      ? this.dalsuMerchant.seatIndex
+      : 8;
+
     if (hs.seatHitMeshes && hs.seatHitMeshes.length > 0 && typeof raycaster.intersectObjects === 'function') {
       const hits = raycaster.intersectObjects(hs.seatHitMeshes, false);
       for (let i = 0; i < hits.length; i++) {
-        if (hits[i].distance <= maxDist && hits[i].object && hits[i].object.userData.hotSpringSeat) {
-          return hits[i].object.userData.hotSpringSeat;
+        const hitSeat = hits[i].object && hits[i].object.userData.hotSpringSeat;
+        if (hits[i].distance <= maxDist && hitSeat && hitSeat.index !== dalsuSeatIdx) {
+          return hitSeat;
         }
       }
     }
