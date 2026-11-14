@@ -30,9 +30,7 @@ const RAW_SPECIES_100 = [
   ['whiteshark', '백상아리', 'shark', 'shark', 'deep', 2.25, 0.48, '#657384', '#f6f8fb', 'belly', '대양의 카리스마 상어', '심해 외곽 깊은 회유길', '회색 등지느러미와 새하얀 배가 뚜렷한 유선형 상어예요.', '백상아리가 의외로 수줍게 꼬리를 흔들며 스쳐 지나갔어요!', '완벽한 유선형 몸매를 가진 대형 상어예요. 영화 속 모습과 달리 배가 부르면 다른 물고기를 거들떠보지도 않고 유유히 깊은 대양을 순찰해요.'],
   ['makoshark', '청상아리', 'shark', 'shark', 'deep', 1.72, 0.72, '#3468ab', '#f6f9fc', 'belly', '바다에서 가장 빠른 상어', '심해 바깥 빠른 물길', '코발트빛 파란 등이 보석처럼 빛나는 날렵한 상어예요.', '청상아리가 푸른 번개처럼 휙 돌며 멋진 수영 실력을 뽐냈어요!', '시속 70킬로미터 이상으로 헤엄칠 수 있는 가장 빠른 상어예요. 동해와 남해 깊은 먼바다에 살며 등빛이 유난히 맑고 푸르러요.'],
   ['hammerhead', '귀상어', 'shark', 'hammerhead', 'deep', 1.85, 0.42, '#788694', '#f1f5f9', 'belly', '망치 머리 레이더 상어', '심해 중층 바닷길', '양옆으로 넓게 퍼진 망치 모양 머리에 눈이 달려 있어요.', '귀상어가 넓은 머리를 좌우로 까딱이며 호기심 있게 바라봤어요!', '머리가 망치처럼 양옆으로 퍼져 있어 360도 넓은 시야를 볼 수 있고, 깊은 바다 바닥의 미세한 생체 전기도 척척 찾아내요.'],
-  ['bandedhoundshark', '까치상어', 'shark', 'shark', 'reef', 0.86, 0.30, '#8d99ae', '#383b50', 'bands', '우리 연안의 순둥이 상어', '산호초와 모래 바닥 근처', '회색 몸통에 짙은 줄무늬가 있는 작고 순한 상어예요.', '까치상어가 바닥 모래 위에서 꼬리를 살랑살랑 흔들었어요!', '우리나라 서해·남해 연안에 아주 친숙하게 사는 온순한 소형 상어예요. 성질이 순해서 수족관에서도 다른 물고기들과 사이좋게 지내요.'],
   ['thresher', '환도상어', 'shark', 'thresher', 'deep', 1.65, 0.46, '#627cd6', '#eef3ff', 'belly', '긴 꼬리 지느러미의 달인', '심해 푸른 회유길', '몸길이만큼이나 길고 우아한 초승달 꼬리지느러미를 가졌어요.', '환도상어가 긴 리본 같은 꼬리로 물방울 원을 그렸어요!', '꼬리지느러미 윗부분이 몸통만큼 길게 자라난 독특한 상어예요. 커다란 눈망울 덕분에 표정이 무척 순하고 귀여워 보여요.'],
-  ['baskingshark', '돌묵상어', 'shark', 'whaleshark', 'deep', 3.45, 0.16, '#5e6a75', '#dce2e0', 'spots', '플랑크톤만 먹는 온순한 거인', '심해 깊은 회유길', '고래상어 다음으로 크고 커다란 입으로 바닷물을 걸러 마셔요.', '돌묵상어가 느릿느릿 평화로운 유영으로 인사를 받아주었어요!', '고래상어에 이어 세계에서 두 번째로 큰 상어예요. 무섭게 생긴 크기와 달리 이빨이 아주 작아 동물성 플랑크톤만 걸러 먹는 순둥이예요.'],
   ['sawshark', '톱상어', 'shark', 'sawshark', 'deep', 1.38, 0.26, '#b08968', '#faedcd', 'belly', '바닥 탐색가 · 톱주둥이 상어', '깊은 모래 바닥 길목', '길쭉한 톱 모양 주둥이 옆에 수염 두 가닥이 달려 있어요.', '톱상어가 수염을 꼼지락거리며 모래 위를 탐색했어요!', '납작하고 긴 주둥이 양옆에 톱니가 나 있고 가운데 수염으로 모래 속 작은 생물을 느끼는 신기한 바닷속 탐험가예요.'],
   ['manta', '대왕쥐가오리(만타)', 'shark', 'manta', 'deep', 3.45, 0.24, '#325494', '#e4f8fa', 'belly', '바닷속을 나는 거대한 양탄자', '심해 대양 넓은 회유길', '넓고 우아한 삼각 날개를 펄럭이며 바닷속 하늘을 날아요.', '만타가오리가 거대한 날개로 포근한 물결 바람을 보내주었어요!', '양쪽 날개 폭이 7미터까지 자라는 가오리 중의 제왕이에요. 플랑크톤만 먹으며, 가오리 중 뇌가 가장 커서 사람을 알아보고 호기심을 보여요.'],
   ['stingray', '노랑가오리', 'shark', 'ray', 'benthic', 1.05, 0.22, '#dfa550', '#fff4bd', 'belly', '우리 연안 황금빛 가오리', '모래 해저 바닥', '둥근 마름모꼴 몸통 테두리가 노란빛으로 물결치듯 헤엄쳐요.', '노랑가오리가 모래 바닥에서 사르르 날개를 물결쳤어요!', '우리나라 남해와 서해 모래 바닥에 즐겨 사는 가오리예요. 배 쪽에 있는 입과 콧구멍 모양이 마치 방긋 웃는 사람 얼굴처럼 보여요!'],
@@ -54,31 +52,21 @@ const RAW_SPECIES_100 = [
   // === 43~60: 바다뱀장어·갈치·우리 바다 대표 어류 전반부 (18종) ===
   ['congereel', '붕장어(바다뱀장어)', 'fish', 'eel', 'benthic', 1.18, 0.30, '#7f5539', '#ffffff', 'spots', '우리 바다 친숙한 바다뱀장어', '바위 틈과 모래 바닥', '길쭉한 갈색 몸통 옆줄을 따라 하얀 점들이 일렬로 총총 찍혀 있어요!', '바다뱀장어가 리본처럼 부드럽게 물결치며 쏙 얼굴을 내밀었어요!', '흔히 아나고라고도 부르는 우리나라 대표 바닷물 뱀장어예요. 옆구리를 따라 38개 이상의 하얀 감각 구멍 점이 나란히 찍혀 있는 것이 확실한 구별법이에요!'],
   ['morayeel', '곰치', 'fish', 'eel', 'reef', 1.42, 0.21, '#bc6c25', '#faedcd', 'spots', '산호 바위굴의 수문장', '산호초 바위 그늘', '호피 무늬 긴 몸을 S자로 구부리며 바위 사이를 누벼요.', '곰치가 입을 아~ 벌려 숨을 쉬며 의외로 다정하게 인사했어요!', '입을 벌리고 있는 모습이 무서워 보이지만 사실 아가미로 물을 보내 숨을 쉬는 중이랍니다! 제주와 남해 암초 지대 바위 틈에서 조용히 살아가요.'],
-  ['hagfish', '먹장어', 'fish', 'eel', 'deep', 0.92, 0.26, '#9d8189', '#f4acb7', 'none', '태고의 원시 어류 · 심해 청소부', '깊은 바다 바닥', '턱뼈 없이 둥근 입수염을 가진 분홍빛 갈색 긴 물고기예요.', '먹장어가 빙글 매듭을 지으며 미끌미끌 귀엽게 빠져나갔어요!', '척추동물 중 가장 오래된 원시 모습을 간직한 심해의 청소부예요. 몸을 스스로 매듭짓는 놀라운 유연성을 가지고 있어요.'],
-  ['hairtail', '은갈치', 'fish', 'ribbon', 'pelagic', 1.38, 0.32, '#e9ecef', '#caf0f8', 'glow', '은빛 칼날처럼 빛나는 제주 명물', '외해 중층 바닷길', '비늘 대신 반짝이는 은분(구아닌)을 두르고 서서 헤엄쳐요.', '은갈치가 거울처럼 은빛 햇살을 반사하며 우아하게 춤췄어요!', '몸이 긴 은빛 칼 모양이라 도어(刀魚)라고도 불려요. 물속에서 머리를 위로 세우고 등지느러미만 잔잔히 물결치며 선 채로 유영하는 신비한 습성이 있어요!'],
   ['oarfish', '산갈치', 'fish', 'oarfish', 'deep', 2.85, 0.18, '#dee4ec', '#eb6578', 'crest', '심해의 전설 · 용궁의 사자', '심해 해구 깊은 곳', '긴 은빛 비단 몸통 위에 붉은 산호빛 왕관 갈기가 나부껴요!', '전설의 산갈치가 붉은 왕관 지느러미를 우아하게 물결쳤어요!', '머리 위에 붉은 닭벼슬 같은 화려한 등지느러미를 달고 심해를 유영해 예로부터 인어나 용궁에서 온 물고기로 불렸던 신비의 심해어예요!'],
   ['mackerel', '고등어', 'fish', 'fusiform', 'pelagic', 0.68, 0.64, '#3b6bc9', '#5bcfa0', 'stripes', '등푸른 바다의 에너자이저', '외해 빠른 회유길', '청록빛 등에 물결 모양 검은 호랑이 무늬가 선명해요.', '고등어가 반짝이는 청록빛 등을 뽐내며 쌩쌩 달렸어요!', '아가미로 물을 계속 통과시켜야 숨을 쉴 수 있어 태어날 때부터 잠잘 때까지 평생 멈추지 않고 헤엄치는 부지런한 등푸른 물고기예요!'],
-  ['yellowcroaker', '참조기', 'fish', 'fusiform', 'reef', 0.62, 0.38, '#ffd166', '#e09f3e', 'glow', '서해의 황금빛 귀한 손님', '서쪽 모래 여울과 산호길', '배와 지느러미가 고운 개나리 노란빛으로 물들어 있어요.', '참조기가 구구~ 하고 귀엽게 부레 소리를 내며 인사했어요!', '기운을 북돋아 준다는 뜻의 조기(助氣)라는 이름처럼 예로부터 귀하게 여겨진 물고기예요. 이마에 다이아몬드 모양 표시가 있고 부레로 개구리 같은 소리를 내요.'],
   ['redseabream', '참돔', 'fish', 'reeffish', 'reef', 1.08, 0.34, '#ff758f', '#4cc9f0', 'spots', '바다의 여왕 · 벚꽃빛 보석점', '산호초 정원 암초대', '화사한 분홍빛 몸통 위에 푸른 코발트색 별점이 박혀 있어요.', '바다의 여왕 참돔이 푸른 보석 점을 반짝이며 우아하게 돌았어요!', '고운 벚꽃 분홍빛 체색에 파란 보석 같은 점들이 흩뿌려져 있어 바다의 여왕이라 불려요. 수명이 30년 이상으로 물고기 중에서도 장수하는 종이에요.'],
   ['stripedbeakfish', '돌돔', 'fish', 'reeffish', 'reef', 0.88, 0.36, '#dee2e6', '#212529', 'bands', '일곱 줄무늬 암초의 신사', '산호초 바위 정원', '은백색 몸통에 선명한 일곱 줄의 검은 세로 줄무늬가 있어요.', '돌돔이 단단한 입으로 보글 방울을 톡 불어주었어요!', '몸에 선명한 7개의 검은 줄무늬가 멋진 바위 바다의 멋쟁이예요. 이빨이 새 부리처럼 단단해서 소라나 성게 껍데기도 오독오독 깨물 수 있어요.'],
-  ['blackseabream', '감성돔', 'fish', 'reeffish', 'reef', 0.94, 0.32, '#495057', '#ced4da', 'stripes', '은회색 기품이 흐르는 암초 어류', '산호초 바위 그늘', '은빛이 감도는 짙은 흑회색 비늘이 묵직하게 빛나요.', '감성돔이 은빛 비늘을 번쩍이며 바위 옆에서 인사했어요!', '태어날 때는 모두 수컷이었다가 3~4년 자라면 암컷으로 성전환하는 신비로운 생태를 가진 우리나라 남해·서해 대표 돔류예요!'],
   ['yellowtail', '방어', 'fish', 'fusiform', 'pelagic', 1.48, 0.58, '#3a7ca5', '#fae084', 'stripes', '동해·제주의 힘찬 겨울 회유어', '외해 깊은 회유길', '푸른 몸통 한가운데 눈에서 꼬리까지 노란 금줄이 그어져 있어요.', '방어가 시원하게 물살을 가르며 힘찬 기운을 나눠주었어요!', '계절을 따라 동해에서 제주 바다까지 먼 거리를 이동하는 대형 회유어예요. 옆구리를 가로지르는 선명한 노란 띠가 특징이에요.'],
   ['bluefintuna', '참다랑어', 'fish', 'fusiform', 'deep', 2.05, 0.74, '#24365c', '#f5b856', 'belly', '바다의 검은 다이아몬드', '심해 대양 회유길', '남색 로켓 같은 몸매에 노란 작은 꼬리 지느러미들이 반짝여요.', '참다랑어가 대양을 가르는 역동적인 물보라를 선보였어요!', '어류인데도 스스로 체온을 바닷물보다 따뜻하게 유지할 수 있는 대양의 마라토너예요! 깊은 외해와 심해 경계를 따라 힘차게 회유해요.'],
-  ['saury', '꽁치', 'fish', 'fusiform', 'pelagic', 0.56, 0.62, '#0077b6', '#e9ecef', 'belly', '가을 동해의 푸른 화살', '외해 수면 가까운 물길', '날렵하고 길쭉한 청색 몸에 아랫입술 끝이 노란빛을 띠어요.', '꽁치가 은빛 물살을 튀기며 총총 헤엄쳐 갔어요!', '주둥이가 뾰족하고 부리 끝이 노란빛을 띠는 가을 바다의 전령사예요. 천적을 만나면 수면 위로 점프하기도 해요.'],
   ['flyingfish', '날치', 'fish', 'flyingfish', 'surface', 0.60, 0.66, '#0096c7', '#ade8f4', 'belly', '파도 위를 활강하는 날개 물고기', '외해 수면 바로 아래', '잠자리 날개처럼 넓고 투명한 가슴지느러미를 활짝 펴고 다녀요!', '날치가 수면 위로 포르르 날개를 펴며 물방울 무지개를 만들었어요!', '가슴지느러미가 새의 날개처럼 크게 발달해 수면 위로 튀어 올라 수백 미터나 바람을 타고 활강할 수 있는 놀라운 물고기예요!'],
   ['anchovy', '남해 멸치떼', 'fish', 'school', 'reef', 0.42, 0.60, '#a8dadc', '#457b9d', 'glow', '바다 생태계를 지탱하는 은빛 별무리', '산호초와 섬 둘레 물길', '작고 반짝이는 투명 은빛 물고기들이 은하수처럼 뭉쳐 다녀요.', '멸치 떼가 반짝이는 하트 모양 대형을 만들었다가 흩어졌어요!', '작지만 고래와 바닷새, 수많은 큰 물고기들에게 생명을 나누어 주는 바다 생태계의 가장 소중한 기둥이에요. 햇살 아래 은빛 군무가 장관이에요!'],
-  ['sardines', '정어리떼', 'fish', 'school', 'pelagic', 0.56, 0.56, '#cce3de', '#1d3557', 'spots', '한 몸처럼 춤추는 은빛 구름', '외해 중층 바닷길', '옆구리에 작은 점들이 박힌 은빛 물고기 구름이 일사불란하게 움직여요.', '은빛 정어리 떼가 별빛 회오리처럼 반짝이며 감싸주었어요!', '옆줄 감각으로 옆 친구의 움직임을 0.01초 만에 느껴 수천 마리가 한 생명체처럼 우아한 은빛 물결 군무를 펼쳐요.'],
-  ['herring', '동해 청어', 'fish', 'fusiform', 'pelagic', 0.66, 0.52, '#2b6cb0', '#edf2f7', 'belly', '동해 겨울 바다의 푸른 은빛 손님', '외해 서늘한 물길', '푸른 등과 납작하고 눈부신 은백색 배가 보석처럼 빛나요.', '청어가 맑은 은빛 비늘을 반짝이며 경쾌하게 지나갔어요!', '이름 그대로 등이 푸른 물고기의 대명사로, 차가운 동해 영일만 바다를 가득 채우는 풍요의 상징이에요.'],
   ['oliveflounder', '광어(넙치)', 'fish', 'flatfish', 'benthic', 1.08, 0.20, '#8c7a6b', '#f8f9fa', 'spots', '모래 위 카멜레온 · 왼쪽 눈 납작이', '모래 해저 바닥', '납작한 몸을 모래 바닥에 붙이고 두 눈이 왼쪽에 모여 있어요.', '모래 색으로 숨어 있던 광어가 눈을 데굴 굴리며 팔랑 떠올랐어요!', '갓 태어났을 때는 평범한 물고기처럼 헤엄치다가 자라면서 오른쪽 눈이 왼쪽으로 이사해 바닥 생활을 하는 신기한 변신 물고기예요!'],
 
-  // === 61~76: 암초·산호·심해 어류 후반부 (16종) ===
-  ['rockfish', '우럭(조피볼락)', 'fish', 'grouper', 'reef', 0.86, 0.25, '#4a4e69', '#ced4da', 'spots', '우리 연안 바위터의 터줏대감', '산호초 바위 그늘', '거무스름하고 듬직한 몸과 빳빳한 등지느러미로 바위 옆을 지켜요.', '우럭이 큰 눈을 끔뻑이며 바위 그늘에서 반갑게 맞아주었어요!', '알을 낳지 않고 배 속에서 새끼를 부화시켜 낳는 난태생 물고기예요! 우리나라 전 연안의 바위 해안에서 가장 친숙하게 만날 수 있어요.'],
-  ['greenling', '쥐노래미', 'fish', 'grouper', 'reef', 0.78, 0.28, '#9c6644', '#f3d5b5', 'spots', '부성애가 깊은 바위 아빠 물고기', '얕은 바위 해조류 숲', '따뜻한 황갈색 얼룩무늬로 해조류 사이를 누벼요.', '쥐노래미가 해초 사이에서 꼬리를 살랑이며 인사했어요!', '수컷 아빠 물고기가 알이 부화할 때까지 한 달 내내 곁을 지키며 신선한 물결을 부채질해 주는 바다의 대표적인 다정한 아빠예요!'],
+  // === 암초·산호·심해 어류 후반부 ===
   ['kelpgrouper', '다금바리(자바리)', 'fish', 'grouper', 'deep', 1.48, 0.22, '#6c584c', '#dde5b6', 'bands', '제주 깊은 암초의 전설 어류', '깊은 암초 동굴 앞', '묵직한 갈색 몸통에 구름 같은 짙은 무늬가 둘러져 있어요.', '전설의 다금바리가 중후하게 지느러미를 펴며 반겨주었어요!', '제주도 깊은 바위 바다의 왕이라 불리는 귀한 대형 암초 어류예요. 턱 힘이 강하고 단독으로 바위 동굴을 지키며 살아가요.'],
   ['redspottedgrouper', '붉바리', 'fish', 'grouper', 'reef', 0.96, 0.26, '#e63946', '#ffb5a7', 'spots', '남해·제주의 붉은 보석 바리', '남쪽 산호 암초대', '선홍빛 고운 몸에 붉은 주황 별점들이 촘촘히 박혀 있어요.', '붉바리가 화사한 다홍빛 지느러미를 뽐내며 다가왔어요!', '따뜻한 남해와 제주 암초 지대에 사는 붉은빛 고급 어류로, 보석처럼 고운 체색 덕분에 바닷속에서도 단번에 눈에 띄어요.'],
   ['filefish', '말쥐치', 'fish', 'reeffish', 'reef', 0.56, 0.26, '#7f9eb2', '#ffd166', 'stripes', '머리 위 안테나 뿔 물고기', '산호초와 해조류 숲', '머리 위에 뾰족한 뿔 가시 하나가 솟아 있고 작은 입이 귀여워요.', '말쥐치가 머리 위 작은 뿔을 쫑긋 세우며 인사했어요!', '눈 바로 위에 안테나 같은 등지느러미 가시 하나가 돋아 있고, 입을 오물거리며 지느러미만 파르르 떨어 정지 비행하듯 헤엄쳐요.'],
   ['puffer', '복섬(졸복)', 'fish', 'puffer', 'reef', 0.44, 0.34, '#dda15e', '#fefae0', 'spots', '우리 연안의 동글동글 귀염둥이', '얕은 모래와 바위 물가', '갈색 등에 하얀 물방울 무늬가 박힌 작고 통통한 복어예요.', '졸복이 볼을 빵빵하게 부풀리며 애교 가득 인사했어요!', '우리나라 얕은 바닷가에서 무리 지어 몰려다니는 작고 귀여운 복어예요. 깜짝 놀라면 물을 꿀꺽 삼켜 공처럼 동그랗게 변신해요!'],
-  ['tigerpuffer', '자주복', 'fish', 'puffer', 'pelagic', 0.94, 0.30, '#3d405b', '#f4f1de', 'spots', '가슴지느러미 뒤 검은 별무늬 복어', '산호초 바깥 바닷길', '남흑색 등과 하얀 배, 옆구리의 큰 검은 둥근 무늬가 뚜렷해요.', '자주복이 통통한 배를 흔들며 여유롭게 헤엄쳤어요!', '복어 중 가장 늠름하고 당당한 체격을 지닌 우리 바다 복어예요. 가슴지느러미 뒤쪽에 흰 테두리가 둘린 큰 검은 반점이 특징이에요.'],
   ['porcupinefish', '가시복', 'fish', 'puffer', 'reef', 1.28, 0.22, '#e9c46a', '#fffdf7', 'spots', '큰 눈망울의 밤송이 복어', '산호초 정원 바위 옆', '커다랗고 초롱초롱한 눈과 온몸의 짧은 가시가 매력적이에요.', '가시복이 초롱초롱한 큰 눈을 깜빡이며 빙그르르 돌았어요!', '평소에는 가시를 몸에 얌전히 눕히고 헤엄치다가 위급할 때만 밤송이처럼 부풀리는 순하고 호기심 많은 산호초 친구예요!'],
   ['sunfish', '개복치', 'fish', 'sunfish', 'deep', 2.45, 0.14, '#94a8bd', '#e6edf5', 'spots', '동해의 거대한 둥근 달님 물고기', '심해 중층 넓은 물길', '꼬리 없이 둥글넙적한 거대한 몸에 위아래 긴 지느러미를 흔들어요.', '개복치가 깊은 바다에서 천천히 몸을 뉘며 반겨주었어요!', '복어목에서 가장 거대한 물고기로 한 번에 3억 개의 알을 낳아요! 소문과 달리 깊은 동해 바다를 씩씩하게 누비는 튼튼한 거인이랍니다.'],
   ['clownfish', '흰동가리', 'fish', 'reeffish', 'reef', 0.42, 0.38, '#f5924c', '#fffdf9', 'bands', '말미잘 숲의 주황빛 단짝', '산호초 말미잘 정원', '따뜻한 살구주황색 몸에 하얀 세 줄 무늬를 두르고 있어요.', '흰동가리가 말미잘 곁에서 쪼르르 나와 꼬리를 흔들었어요!', '점액질 코팅 덕분에 말미잘 촉수에 쏘이지 않고 서로 지켜주며 공생해요. 제주 남부 따뜻한 바다에서도 실제로 만날 수 있어요!'],
@@ -99,10 +87,8 @@ const RAW_SPECIES_100 = [
   ['kurumaprawn', '서해 대하(보리새우)', 'invert', 'shrimp', 'benthic', 0.56, 0.40, '#f4a261', '#264653', 'bands', '꼬리 끝이 파랗고 노란 우리 큰새우', '얕은 모래 바닥 물길', '반투명 호박빛 몸에 줄무늬가 있고 꼬리 부채 끝이 파랗게 빛나요.', '대하가 수염을 살랑이며 통통 튀어 올랐어요!', '가을 서해 바다를 대표하는 우리나라 토종 큰새우예요. 꼬리지느러미 끝에 노란색과 푸른색 무늬가 곱게 물들어 있어요.'],
   ['octopus', '동해 대왕문어', 'invert', 'octopus', 'deep', 1.56, 0.22, '#e05757', '#ffd6d6', 'spots', '심장 세 개 · 바다 최고의 천재', '깊은 바위 동굴 근처', '둥근 머리와 여덟 개의 유연한 다리를 우아하게 펼치며 유영해요.', '대왕문어가 다리 끝을 하트처럼 말며 똑똑하게 인사했어요!', '심장이 3개이고 피가 푸른색이며, 병뚜껑도 스스로 열 만큼 지능이 높은 무척추동물이에요! 예로부터 글을 아는 선비 물고기(文魚)라 불렸어요.'],
   ['webfootoctopus', '서해 주꾸미', 'invert', 'octopus', 'benthic', 0.52, 0.30, '#d4a373', '#ffd166', 'spots', '눈 아래 황금 고리 반지 문어', '서쪽 모래·조개껍데기 바닥', '작고 동글동글한 머리에 눈 아래 금빛 동그란 고리 무늬가 있어요!', '주꾸미가 소라 껍데기 옆에서 발을 꼼지락이며 반겼어요!', '낙지보다 작고 귀여운 봄 서해의 친구예요. 눈과 다리 사이에 금색 동그라미(황금 반지 무늬)가 선명하게 있는 것이 주꾸미만의 특징이에요!'],
-  ['longarmoctopus', '남해 뻘낙지', 'invert', 'octopus', 'benthic', 0.78, 0.32, '#9d8189', '#f8edeb', 'none', '긴 다리로 춤추는 갯벌의 체조선수', '모래·개펄 바닥 길목', '매끈하고 작은 머리에 길고 날렵한 다리 여덟 개가 하늘거려요.', '낙지가 긴 다리로 물결 리본 춤을 추며 반겨주었어요!', '우리나라 서남해 갯벌과 얕은 바다에 사는 부지런한 두족류예요. 긴 다리를 물결처럼 뻗어 헤엄치는 모습이 무용수처럼 유연해요.'],
   ['dumbooctopus', '심해 덤보문어', 'invert', 'dumbo', 'deep', 1.52, 0.18, '#ffb5c2', '#fff0f3', 'smile', '귀 지느러미를 파닥이는 심해 요정', '심해 해구 중하층', '머리 양옆의 아기 코끼리 귀 같은 지느러미를 파닥이며 날아다녀요!', '덤보문어가 두 귀 지느러미를 파닥파닥 흔들며 웃었어요!', '먹물주머니도 없이 평화로운 깊은 심해에서 아기 코끼리 같은 귀 지느러미를 날개처럼 파닥이며 날아다니는 심해 최고 귀염둥이예요!'],
   ['cuttlefish', '갑오징어', 'invert', 'squid', 'reef', 0.74, 0.30, '#f4d35e', '#ffffff', 'stripes', '순간 색깔 변신의 마술사', '산호초와 모래 경계', '타원형 몸 둘레의 치마 지느러미를 물결치며 호버링해요.', '갑오징어가 몸빛을 무지개 물결처럼 반짝이며 인사했어요!', '등 속에 배 모양의 하얀 석회질 뼈(갑)를 품고 있어 부력을 완벽하게 조절해요. 1초 만에 피부 색과 무늬를 바꾸는 바다의 예술가예요!'],
-  ['flyingsquid', '동해 살오징어', 'invert', 'squid', 'pelagic', 0.86, 0.56, '#e5989b', '#fff1f2', 'spots', '동해 밤바다의 날렵한 제트기', '외해 푸른 물길', '화살촉 같은 삼각형 지느러미로 물을 뿜어 로켓처럼 나아가요.', '살오징어가 물을 뿅 뿜으며 경쾌하게 제트 인사를 했어요!', '바닷물을 들이마셨다가 깔때기로 힘차게 뿜어내는 제트 추진 방식으로 앞뒤 자유자재로 빠르게 헤엄치는 동해 대표 오징어예요.'],
   ['bigfinsquid', '제주 무늬오징어', 'invert', 'squid', 'reef', 0.84, 0.36, '#a8dadc', '#48cae4', 'glow', '에메랄드빛 눈을 가진 산호초 귀공자', '남쪽 맑은 산호 물길', '반투명한 몸 전체를 감싼 넓은 지느러미와 에메랄드빛 눈이 영롱해요.', '무늬오징어가 에메랄드 눈빛을 반짝이며 우아하게 미끄러졌어요!', '정식 이름은 흰꼴뚜기이며, 제주와 남해의 맑고 따뜻한 해조류 숲에서 투명한 지느러미를 드레스처럼 물결치며 유영해요.'],
   ['nautilus', '앵무조개', 'invert', 'nautilus', 'deep', 0.82, 0.16, '#f4a261', '#ffffff', 'stripes', '5억 년을 살아온 황금나선 잠수함', '심해 절벽 길목', '주황·하얀 줄무늬 달팽이 껍데기를 쓰고 뒤로 둥실둥실 떠다녀요.', '앵무조개가 신비로운 나선 껍데기를 반짝이며 다가왔어요!', '고생대부터 5억 년 동안 모습을 그대로 간직한 살아있는 화석이에요! 껍데기 속 수많은 방에 기체를 채워 잠수함처럼 수심을 조절해요.'],
   ['abalone', '완도 참전복', 'invert', 'shell', 'benthic', 0.64, 0.10, '#2a9d8f', '#b7e4c7', 'spots', '바위 위의 청록빛 진주 조개', '바위와 다시마 숲 바닥', '청록빛 타원형 껍데기 위에 작은 숨구멍들이 나란히 뚫려 있어요.', '참전복이 영롱한 진주빛 속살을 살짝 보여주며 인사했어요!', '청정 바다 다시마와 미역을 먹고 자라는 패류의 황제예요. 껍데기 안쪽이 무지갯빛 자개(나전칠기 재료)로 찬란하게 빛난답니다!'],
@@ -189,7 +175,6 @@ const CUSTOM_AFFINITY_TABLE = {
   beluga: { rarity: 'epic', max: 120, spot: null },
   manta: { rarity: 'epic', max: 120, spot: 'coral_garden' },
   leatherback: { rarity: 'epic', max: 115, spot: 'kelp_forest' },
-  baskingshark: { rarity: 'epic', max: 115, spot: null },
   crystal_cave_octopus: { rarity: 'epic', max: 110, spot: 'blue_cave' },
   dokdosealion: { rarity: 'epic', max: 110, spot: null },
   sunfish: { rarity: 'epic', max: 110, spot: null },
@@ -232,18 +217,15 @@ const ECOLOGY_BEHAVIOR_HINTS = {
   porcupinefish: { spot: 'coral_garden', restCoral: true },
   puffer: { spot: 'coral_garden', restCoral: true },
   anchovy: { spot: 'coral_garden', schoolSize: 6 },
-  sardines: { spot: null, schoolSize: 6 },
   mackerel: { spot: null, schoolSize: 5 },
   swiri: { spot: null, schoolSize: 5 },
   gaksibungeo: { spot: null, schoolSize: 4 },
   sweetfish: { spot: null, schoolSize: 4 },
-  yellowcroaker: { spot: null, schoolSize: 4 },
   moon_glass_butterfly: { spot: 'blue_cave', schoolSize: 4 },
   morayeel: { spot: 'blue_cave', restCoral: true },
   kelpgrouper: { spot: 'blue_cave', restCoral: true },
   octopus: { spot: 'blue_cave', restCoral: true },
   bigfinsquid: { spot: 'kelp_forest', schoolSize: 4 },
-  greenling: { spot: 'kelp_forest', restCoral: true },
   filefish: { spot: 'kelp_forest', restCoral: true },
   jellyfish: { spot: 'sea_of_light' },
   moonjelly: { spot: 'coral_garden' },
@@ -255,6 +237,113 @@ const ECOLOGY_BEHAVIOR_HINTS = {
   lavender_plate_coral: { spot: 'blue_cave' },
   mint_lotus_coral: { spot: 'kelp_forest' },
   star_cushion_coral: { spot: 'sea_of_light' }
+};
+
+// v400 통폐합·제거된 구버전 어종 및 하위호환 별칭 -> 대표 어종 안전한 마이그레이션 매핑
+const LEGACY_SPECIES_MIGRATION_MAP = {
+  herring: 'mackerel',
+  saury: 'mackerel',
+  sardines: 'anchovy',
+  yellowcroaker: 'hwangssogari',
+  rockfish: 'kelpgrouper',
+  greenling: 'kelpgrouper',
+  blackseabream: 'redseabream',
+  tigerpuffer: 'puffer',
+  hagfish: 'congereel',
+  hairtail: 'oarfish',
+  cutlassfish: 'oarfish',
+  longarmoctopus: 'webfootoctopus',
+  flyingsquid: 'bigfinsquid',
+  bandedhoundshark: 'makoshark',
+  houndshark: 'makoshark',
+  blueshark: 'makoshark',
+  baskingshark: 'whaleshark',
+  tonguefish: 'oliveflounder',
+  flounder: 'oliveflounder'
+};
+window.Game.LEGACY_SPECIES_MIGRATION_MAP = LEGACY_SPECIES_MIGRATION_MAP;
+
+window.Game.resolveSpeciesId = function (speciesId) {
+  if (typeof speciesId !== 'string' || !speciesId) return '';
+  let cur = speciesId.trim();
+  const seen = new Set();
+  while (LEGACY_SPECIES_MIGRATION_MAP[cur] && !seen.has(cur)) {
+    seen.add(cur);
+    cur = LEGACY_SPECIES_MIGRATION_MAP[cur];
+  }
+  return cur;
+};
+
+window.Game.migrateLegacySpeciesProgress = function (data, getMaxAffinityFn) {
+  if (!data || typeof data !== 'object') return false;
+  let changed = false;
+  const resolveId = window.Game.resolveSpeciesId;
+  const catalog = window.Game.FISH_CATALOG || [];
+  const getMaxAff = (id) => {
+    if (typeof getMaxAffinityFn === 'function') return getMaxAffinityFn(id);
+    const spec = catalog.find(f => f && f.id === id);
+    return spec ? Math.max(10, Number(spec.maxAffinity) || 20) : 20;
+  };
+
+  const metMap = data.metMap && typeof data.metMap === 'object' ? data.metMap : null;
+  const affinityMap = data.affinityMap && typeof data.affinityMap === 'object' ? data.affinityMap : null;
+  const discoveredCounts = data.discoveredCounts && typeof data.discoveredCounts === 'object' ? data.discoveredCounts : null;
+
+  if (metMap) {
+    Object.keys(metMap).forEach(k => {
+      const target = resolveId(k);
+      if (target && target !== k) {
+        if (metMap[k]) metMap[target] = true;
+        delete metMap[k];
+        changed = true;
+      }
+    });
+  }
+
+  if (affinityMap) {
+    Object.keys(affinityMap).forEach(k => {
+      const target = resolveId(k);
+      if (target && target !== k) {
+        const legacyVal = Number(affinityMap[k]);
+        if (Number.isFinite(legacyVal) && legacyVal > 0) {
+          const maxAff = getMaxAff(target);
+          const curVal = Number(affinityMap[target] || 0);
+          affinityMap[target] = Math.min(maxAff, Math.max(curVal, legacyVal, Math.round((curVal + legacyVal) * 10) / 10));
+          if (metMap) metMap[target] = true;
+        }
+        delete affinityMap[k];
+        changed = true;
+      }
+    });
+  }
+
+  if (discoveredCounts) {
+    Object.keys(discoveredCounts).forEach(k => {
+      const target = resolveId(k);
+      if (target && target !== k) {
+        const legacyCount = Number(discoveredCounts[k]);
+        if (Number.isFinite(legacyCount) && legacyCount > 0) {
+          discoveredCounts[target] = Math.max(1, (Number(discoveredCounts[target]) || 0) + Math.floor(legacyCount));
+          if (affinityMap) {
+            const maxAff = getMaxAff(target);
+            affinityMap[target] = Math.max(Number(affinityMap[target] || 0), maxAff);
+          }
+          if (metMap) metMap[target] = true;
+        }
+        delete discoveredCounts[k];
+        changed = true;
+      }
+    });
+  }
+
+  if (typeof data.buddySpeciesId === 'string' && data.buddySpeciesId) {
+    const resolvedBuddy = resolveId(data.buddySpeciesId);
+    if (resolvedBuddy && resolvedBuddy !== data.buddySpeciesId) {
+      data.buddySpeciesId = resolvedBuddy;
+      changed = true;
+    }
+  }
+  return changed;
 };
 
 const KOREA_PROTECTED_IDS = new Set([
@@ -399,15 +488,40 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
     } else if (pat === 'glow') {
       patOverlay = `<ellipse cx="110" cy="76" rx="46" ry="26" fill="url(#auraGlow)" opacity="0.55"/>`;
     }
-    if (fish.id === 'clownfish') {
-      patOverlay = `<g stroke="#1e293b" stroke-width="1.2" fill="#ffffff">
+    if (fish.id === 'clownfish' || fish.id === 'pearl_clownfish') {
+      const bandStroke = fish.id === 'pearl_clownfish' ? '#f472b6' : '#1e293b';
+      patOverlay = `<g stroke="${bandStroke}" stroke-width="1.4" fill="#ffffff">
         <path d="M124 52 Q119 76 124 100 L131 99 Q126 76 131 53 Z"/>
         <path d="M98 49 Q93 76 98 103 L106 103 Q101 76 106 49 Z"/>
         <path d="M74 58 Q71 76 74 94 L80 96 Q77 76 80 56 Z"/>
       </g>`;
-    } else if (fish.id === 'butterfly') {
-      patOverlay = `<path d="M132 52 Q137 74 132 96" stroke="#1e293b" stroke-width="6" fill="none" stroke-linecap="round"/>
-        <circle cx="84" cy="64" r="6" fill="#1e293b" stroke="#ffffff" stroke-width="1.6"/>`;
+    } else if (fish.id === 'butterfly' || fish.id === 'moon_glass_butterfly') {
+      const stripeCol = fish.id === 'moon_glass_butterfly' ? '#1e3a8a' : '#1e293b';
+      patOverlay = `<path d="M132 52 Q137 74 132 96" stroke="${stripeCol}" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+        <circle cx="84" cy="64" r="6" fill="${stripeCol}" stroke="#ffffff" stroke-width="1.6"/>`;
+    } else if (fish.id === 'redseabream') {
+      patOverlay = `<g fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.9" opacity="0.95">
+        <circle cx="84" cy="62" r="2.7"/><circle cx="98" cy="57" r="2.5"/><circle cx="112" cy="60" r="2.8"/>
+        <circle cx="124" cy="64" r="2.4"/><circle cx="92" cy="69" r="2.2"/><circle cx="106" cy="68" r="2.4"/>
+      </g>`;
+    } else if (fish.id === 'stripedbeakfish') {
+      patOverlay = `<g stroke="#18181b" stroke-width="4.4" stroke-linecap="round" opacity="0.90">
+        <path d="M78 60 Q75 76 78 92" fill="none"/>
+        <path d="M90 52 Q87 76 90 99" fill="none"/>
+        <path d="M102 49 Q99 76 102 103" fill="none"/>
+        <path d="M114 49 Q111 76 114 103" fill="none"/>
+        <path d="M126 52 Q123 76 126 100" fill="none"/>
+        <path d="M137 57 Q135 76 137 95" fill="none"/>
+      </g>`;
+    } else if (fish.id === 'cherry_salmon') {
+      patOverlay = `<g fill="#475569" opacity="0.58">
+        <ellipse cx="80" cy="74" rx="3.2" ry="6.2"/><ellipse cx="92" cy="73" rx="3.4" ry="6.8"/>
+        <ellipse cx="105" cy="73" rx="3.5" ry="7.0"/><ellipse cx="118" cy="73" rx="3.4" ry="6.8"/>
+        <ellipse cx="130" cy="74" rx="3.0" ry="5.8"/>
+      </g>
+      <path d="M70 76 Q108 72 146 76" stroke="#f43f5e" stroke-width="3.2" fill="none" stroke-linecap="round" opacity="0.85"/>`;
+    } else if (fish.id === 'sweetfish') {
+      patOverlay = `<ellipse cx="122" cy="72" rx="5.2" ry="3.4" fill="#facc15" opacity="0.95"/>`;
     } else if (fish.id === 'swiri') {
       patOverlay = `<path d="M68 73 Q108 68 148 74" stroke="#3b82f6" stroke-width="4.2" fill="none" stroke-linecap="round"/>
         <path d="M68 78 Q108 73 146 79" stroke="#facc15" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
@@ -562,8 +676,13 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
              <line x1="124" y1="69" x2="138" y2="68"/><line x1="94" y1="76" x2="78" y2="79"/>
            </g>`
         : (!isSilhouette && isLeather)
-          ? `<g stroke="#cbd5e1" stroke-width="1.8" fill="none" opacity="0.65">
-               <path d="M66 66 Q104 55 138 67"/><path d="M64 74 Q104 66 140 75"/><path d="M68 82 Q104 77 136 83"/>
+          ? `<g stroke="#e2e8f0" stroke-width="2.1" fill="none" opacity="0.82" stroke-linecap="round">
+               <path d="M65 60 Q104 49 138 61"/><path d="M64 68 Q104 59 140 69"/>
+               <path d="M64 76 Q104 69 140 77"/><path d="M68 83 Q104 78 136 84"/>
+             </g>
+             <g fill="#f1f5f9" opacity="0.72">
+               <circle cx="86" cy="63" r="1.5"/><circle cx="106" cy="59" r="1.5"/><circle cx="122" cy="65" r="1.4"/>
+               <circle cx="96" cy="72" r="1.5"/><circle cx="116" cy="74" r="1.4"/>
              </g>`
           : '';
       return `
@@ -636,9 +755,13 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
         : isHammer
           ? `<rect x="148" y="54" width="16" height="44" rx="7" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`
           : '';
-      const sturgeonScutes = (!isSilhouette && isSturgeon)
-        ? `<g fill="#f8fafc" opacity="0.88">
-             <polygon points="74,64 79,58 84,64"/><polygon points="90,61 95,55 100,61"/><polygon points="106,60 111,54 116,60"/><polygon points="122,62 127,56 132,62"/>
+      const sturgeonScutes = isSturgeon
+        ? `<g fill="${isSilhouette ? solidS : '#f8fafc'}" stroke="${strokeMain}" stroke-width="0.7" opacity="0.92">
+             <polygon points="74,64 79,57 84,64"/><polygon points="89,61 94,54 99,61"/><polygon points="104,60 109,53 114,60"/><polygon points="119,61 124,54 129,61"/>
+             ${!isSilhouette ? `<polygon points="78,76 82,73 86,76 82,79"/><polygon points="94,75 98,72 102,75 98,78"/><polygon points="110,75 114,72 118,75 114,78"/><polygon points="126,76 130,73 134,76 130,79"/>` : ''}
+           </g>
+           <g stroke="${isSilhouette ? strokeMain : '#e2e8f0'}" stroke-width="1.6" fill="none" stroke-linecap="round">
+             <path d="M156 80 Q153 88 149 91"/><path d="M161 79 Q159 87 156 91"/><path d="M165 78 Q165 86 163 89"/>
            </g>`
         : '';
       return `
@@ -765,7 +888,6 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
 
     case 'puffer': {
       const isSpiky = fish.id === 'porcupinefish';
-      const isTiger = fish.id === 'tigerpuffer';
       const isBullhead = fish.id === 'koreanbullhead';
       const spikes = isSpiky
         ? `<g stroke="${isSilhouette ? strokeMain : '#fef08a'}" stroke-width="2.4" stroke-linecap="round">
@@ -774,17 +896,18 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
              <line x1="120" y1="108" x2="123" y2="116"/><line x1="64" y1="76" x2="55" y2="76"/>
            </g>`
         : '';
+      const finPufCol = (!isSilhouette && isBullhead) ? '#facc15' : fillS;
       return `
-        <path d="M66 76 L44 62 C41 71, 41 81, 44 90 Z" fill="${fillS}" stroke="${strokeMain}" stroke-width="1"/>
+        <path d="M66 76 L44 62 C41 71, 41 81, 44 90 Z" fill="${finPufCol}" stroke="${strokeMain}" stroke-width="1"/>
         ${spikes}
         <ellipse cx="110" cy="76" rx="44" ry="33" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.3"/>
         <path d="M68 80 C84 109, 136 109, 152 80 C138 98, 82 98, 68 80 Z" fill="${isSilhouette ? fillS : '#fffdf7'}"/>
-        ${(!isSilhouette && isTiger) ? `<circle cx="106" cy="74" r="8.5" fill="#1e293b" stroke="#ffffff" stroke-width="2"/>` : ''}
-        ${(!isSilhouette && isBullhead) ? `<path d="M68 78 Q110 83 151 77" stroke="#ffb703" stroke-width="5.5" fill="none" stroke-linecap="round"/>` : ''}
-        ${!isTiger && !isBullhead ? patOverlay : ''}
-        <ellipse cx="112" cy="84" rx="9.5" ry="6" fill="${fillS}" opacity="0.9" stroke="${strokeMain}" stroke-width="0.9"/>
+        ${(!isSilhouette && isBullhead) ? `<path d="M68 78 Q110 83 151 77" stroke="#ffb703" stroke-width="6.0" fill="none" stroke-linecap="round"/>` : ''}
+        ${!isBullhead ? patOverlay : ''}
+        ${(!isSilhouette && !isSpiky && !isBullhead) ? `<ellipse cx="140" cy="78" rx="6.2" ry="3.8" fill="#fda4af" opacity="0.62"/>` : ''}
+        <ellipse cx="112" cy="84" rx="9.5" ry="6" fill="${finPufCol}" opacity="0.92" stroke="${strokeMain}" stroke-width="0.9"/>
         ${eyeMarkup(135, 66, isSpiky ? 5.2 : 4.4)}
-        ${!isSilhouette ? `<ellipse cx="151" cy="76" rx="3.2" ry="2.4" fill="#fb7185" stroke="#1e293b" stroke-width="1.2"/>` : ''}
+        ${!isSilhouette ? `<ellipse cx="152" cy="76" rx="3.4" ry="2.6" fill="#fb7185" stroke="#1e293b" stroke-width="1.2"/>` : ''}
       `;
     }
 
@@ -809,7 +932,7 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
         <path d="M118 46 L138 48 C141 48, 141 53, 138 54 L119 55 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>
         <path d="M112 29 C125 29, 128 44, 118 55 C129 66, 128 87, 112 96 C102 103, 98 118, 110 120 C119 121, 121 111, 113 109 C108 108, 108 115, 113 115" stroke="${fillP}" stroke-width="15" fill="none" stroke-linecap="round"/>
         ${!isSilhouette ? `<g stroke="${solidS}" stroke-width="1.5" opacity="0.72"><line x1="104" y1="64" x2="122" y2="64"/><line x1="104" y1="73" x2="123" y2="73"/><line x1="103" y1="82" x2="120" y2="82"/><line x1="101" y1="91" x2="115" y2="92"/></g>` : ''}
-        ${thorny ? `<g stroke="${isSilhouette ? strokeMain : '#fbcfe8'}" stroke-width="2.2" stroke-linecap="round"><line x1="101" y1="60" x2="95" y2="57"/><line x1="100" y1="72" x2="93" y2="72"/><line x1="100" y1="84" x2="94" y2="86"/></g>` : ''}
+        ${thorny ? `<g stroke="${isSilhouette ? strokeMain : '#fbcfe8'}" stroke-width="2.4" stroke-linecap="round"><line x1="103" y1="36" x2="96" y2="31"/><line x1="120" y1="31" x2="127" y2="25"/><line x1="101" y1="60" x2="93" y2="56"/><line x1="100" y1="72" x2="91" y2="72"/><line x1="100" y1="84" x2="92" y2="87"/><line x1="125" y1="68" x2="133" y2="66"/><line x1="124" y1="80" x2="132" y2="82"/><line x1="102" y1="102" x2="95" y2="106"/><line x1="106" y1="115" x2="100" y2="122"/></g>` : ''}
         ${eyeMarkup(116, 42, 3.5)}
       `;
     }
@@ -923,16 +1046,29 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
           ${eyeMarkup(132, 77, 3.8, false)}
         `;
       }
-      const isBigfin = fish.id === 'bigfinsquid' || fish.id === 'cuttlefish';
+      const isCuttle = fish.id === 'cuttlefish';
+      const isBigfin = fish.id === 'bigfinsquid';
+      if (isCuttle) {
+        return `
+          <g stroke="${fillS}" stroke-width="3.6" fill="none" stroke-linecap="round">
+            <path d="M134 71 Q148 67 158 64"/><path d="M136 76 Q152 76 162 76"/><path d="M134 81 Q148 85 158 88"/><path d="M133 74 Q146 72 154 71"/>
+          </g>
+          <path d="M50 76 C60 44, 114 40, 136 62 L136 90 C114 112, 60 108, 50 76 Z" fill="${fillS}" opacity="0.72" stroke="${strokeMain}" stroke-width="1.1"/>
+          <ellipse cx="96" cy="76" rx="41" ry="23" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
+          ${!isSilhouette ? `<path d="M64 68 Q82 62 98 69 T124 68 M66 80 Q84 74 100 81 T124 80" stroke="#ffffff" stroke-width="2.1" fill="none" opacity="0.82" stroke-linecap="round"/>` : ''}
+          ${eyeMarkup(127, 73, 4.1)}
+        `;
+      }
       return `
         <g stroke="${fillS}" stroke-width="3.8" fill="none" stroke-linecap="round">
           <path d="M134 70 Q156 64 170 58"/><path d="M136 76 Q160 76 174 76"/><path d="M134 82 Q156 88 170 94"/><path d="M132 73 Q150 70 162 67"/>
         </g>
         ${isBigfin
-          ? `<ellipse cx="96" cy="76" rx="44" ry="26" fill="${fillS}" opacity="0.65" stroke="${strokeMain}" stroke-width="1"/>`
+          ? `<ellipse cx="94" cy="76" rx="45" ry="25" fill="${fillS}" opacity="0.62" stroke="${strokeMain}" stroke-width="1"/>`
           : `<polygon points="40,76 66,52 78,76 66,100" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>`}
-        <path d="M52 76 C68 58, 108 56, 138 66 L138 86 C108 96, 68 94, 52 76 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
+        <path d="M52 76 C68 58, 108 56, 138 66 L138 86 C108 96, 68 94, 52 76 Z" fill="${fillP}" opacity="${isBigfin && !isSilhouette ? '0.84' : '1'}" stroke="${strokeMain}" stroke-width="1.2"/>
         ${patOverlay}
+        ${(!isSilhouette && isBigfin) ? `<circle cx="128" cy="73" r="6.2" fill="none" stroke="#34d399" stroke-width="1.8" opacity="0.9"/>` : ''}
         ${eyeMarkup(128, 73, 4.1)}
       `;
     }
@@ -1104,7 +1240,12 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
       const isLion = fish.shape === 'lionfish';
       const isFly = fish.shape === 'flyingfish';
       const isGrouper = fish.shape === 'grouper';
-      const ry = isReef ? 29 : isGrouper ? 24 : 19;
+      const isButterfly = fish.id === 'butterfly' || fish.id === 'moon_glass_butterfly';
+      const isTunaLike = fish.id === 'bluefintuna' || fish.id === 'mackerel' || fish.id === 'yellowtail';
+      const isSalmonid = fish.id === 'koreansalmon' || fish.id === 'cherry_salmon' || fish.id === 'sweetfish';
+      const isBeak = fish.id === 'stripedbeakfish';
+      const isRedSeabream = fish.id === 'redseabream';
+      const ry = isButterfly ? 32 : (isReef ? 29 : isGrouper ? 24 : 19);
       const rx = isReef ? 39 : 46;
 
       const lionPlumes = isLion
@@ -1120,26 +1261,53 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
       const fileHorn = fish.id === 'filefish'
         ? `<line x1="132" y1="52" x2="140" y2="34" stroke="${strokeMain}" stroke-width="3" stroke-linecap="round"/>`
         : '';
+      const butterflySnout = isButterfly
+        ? `<polygon points="145,73 163,76 145,82" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>`
+        : '';
+      const butterflyFilament = isButterfly
+        ? `<path d="M84 ${76 - ry - 4} C70 ${76 - ry - 18}, 52 ${76 - ry - 14}, 42 ${76 - ry - 20}" stroke="${isSilhouette ? strokeMain : solidP}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
+        : '';
+      const beakMouth = isBeak
+        ? `<path d="M145 73 Q155 72 154 77 Q155 81 145 81 Z" fill="${isSilhouette ? fillS : '#f8fafc'}" stroke="${strokeMain}" stroke-width="1.1"/>`
+        : '';
+      const grouperJaw = isGrouper
+        ? `<path d="M148 79 Q158 80 156 84 Q151 86 144 83 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>`
+        : '';
+      const tunaFinlets = isTunaLike
+        ? `<g fill="${isSilhouette ? fillS : '#facc15'}" stroke="${strokeMain}" stroke-width="0.6">
+             <polygon points="82,56 85,50 88,56"/><polygon points="75,58 78,52 81,58"/><polygon points="68,61 71,55 74,61"/><polygon points="62,64 65,59 68,64"/>
+             <polygon points="82,96 85,102 88,96"/><polygon points="75,94 78,100 81,94"/><polygon points="68,91 71,97 74,91"/><polygon points="62,88 65,93 68,88"/>
+           </g>`
+        : '';
+      const adiposeFin = isSalmonid
+        ? `<path d="M71 ${76 - ry + 4} Q75 ${76 - ry - 6} 80 ${76 - ry + 5} Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="0.9"/>`
+        : '';
+      const spinyDorsal = (isRedSeabream || isGrouper || isBeak)
+        ? `<path d="M104 ${76 - ry + 3} L108 ${76 - ry - 11} L113 ${76 - ry} L117 ${76 - ry - 12} L122 ${76 - ry + 1} L126 ${76 - ry - 10} L130 ${76 - ry + 4} Z" fill="${fillS}" stroke="${strokeMain}" stroke-width="0.9"/>`
+        : '';
       const tailMarkup = isGrouper
-        ? `<path d="M64 76 L40 58 C35 70, 35 82, 40 94 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`
-        : `<path d="M68 76 L40 54 L49 76 L40 98 Z" fill="${fish.id === 'bluetang' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`;
+        ? `<path d="M64 76 L40 58 C35 70, 35 82, 40 94 Z" fill="${fish.id === 'hwangssogari' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`
+        : isTunaLike
+          ? `<path d="M66 76 C56 62, 44 50, 38 48 C48 62, 52 70, 52 76 C52 82, 48 90, 38 104 C44 102, 56 90, 66 76 Z" fill="${fish.id === 'bluefintuna' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`
+          : `<path d="M68 76 L40 54 L49 76 L40 98 Z" fill="${fish.id === 'bluetang' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`;
       const dorsalMarkup = !isLion && !isFly
         ? `<path d="M82 ${76 - ry + 3} C94 ${76 - ry - 16}, 120 ${76 - ry - 14}, 128 ${76 - ry + 4} Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>`
         : '';
+      const pecColor = (fish.id === 'bluetang' || fish.id === 'hwangssogari') && !isSilhouette ? '#facc15' : fillS;
 
       return `
-        ${lionPlumes}${fileHorn}${dorsalMarkup}
+        ${lionPlumes}${fileHorn}${butterflyFilament}${tunaFinlets}${adiposeFin}${dorsalMarkup}${spinyDorsal}
         <path d="M88 ${76 + ry - 3} Q100 ${76 + ry + 13} 114 ${76 + ry - 2} Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="0.9"/>
-        ${tailMarkup}
+        ${tailMarkup}${butterflySnout}${beakMouth}${grouperJaw}
         <ellipse cx="110" cy="76" rx="${rx}" ry="${ry}" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.3"/>
         <path d="M72 80 C94 ${76 + ry + 3}, 130 ${76 + ry + 3}, 148 80 C132 ${76 + ry - 2}, 90 ${76 + ry - 2}, 72 80 Z" fill="${fillS}" opacity="0.78"/>
         ${!isSilhouette ? `<path d="M80 ${76 - ry + 8} Q112 ${76 - ry + 2} 138 ${76 - ry + 10}" stroke="url(#sheen)" stroke-width="4.5" stroke-linecap="round" fill="none"/>` : ''}
         ${patOverlay}
         ${!isSilhouette ? `<path d="M128 63 Q123 76 128 89" stroke="${strokeMain}" stroke-width="1.4" fill="none" opacity="0.55"/>` : ''}
         ${flyWings}
-        ${!isFly ? `<ellipse cx="114" cy="84" rx="10" ry="5.5" fill="${fillS}" transform="rotate(20 114 84)" stroke="${strokeMain}" stroke-width="0.9"/>` : ''}
+        ${!isFly ? `<ellipse cx="114" cy="84" rx="10" ry="5.5" fill="${pecColor}" transform="rotate(20 114 84)" stroke="${strokeMain}" stroke-width="0.9"/>` : ''}
         ${eyeMarkup(136, 70, 4.2)}
-        ${!isSilhouette ? `<path d="M146 78 Q151 81 154 77" stroke="#1e293b" stroke-width="1.6" fill="none" stroke-linecap="round"/>` : ''}
+        ${!isSilhouette && !isBeak ? `<path d="M146 78 Q151 81 154 77" stroke="#1e293b" stroke-width="1.6" fill="none" stroke-linecap="round"/>` : ''}
       `;
     }
   }

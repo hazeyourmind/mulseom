@@ -1242,7 +1242,7 @@ class OceanMetaverseApp {
         }
       }
       staleIntroKeys.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v399_clean';
+      const CURRENT_CACHE_SCHEMA_VER = 'v400_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
           'mulseom_neighbor_sanctuaries_v1',
@@ -1603,6 +1603,9 @@ class OceanMetaverseApp {
       this.sound.loadAccountMix(this.savedProfile.soundMix || null);
     }
 
+    if (window.Game && typeof window.Game.migrateLegacySpeciesProgress === 'function') {
+      window.Game.migrateLegacySpeciesProgress(this.savedProfile, (id) => this.creaturesMgr.getMaxAffinity(id));
+    }
     if (this.savedProfile.metMap && typeof this.savedProfile.metMap === 'object') {
       Object.keys(this.savedProfile.metMap).forEach(k => {
         if (this.savedProfile.metMap[k]) this.creaturesMgr.metMap[k] = true;
@@ -14091,7 +14094,10 @@ class OceanMetaverseApp {
     if (!npc || !npc.cfg) return '물멍섬 체류 중';
     if (npc.isRemotePlayer) {
       const live = '● 실시간 다이버';
-      const buddyId = npc.cfg.buddySpeciesId || '';
+      const rawBuddyId = npc.cfg.buddySpeciesId || '';
+      const buddyId = (window.Game && typeof window.Game.resolveSpeciesId === 'function')
+        ? window.Game.resolveSpeciesId(rawBuddyId)
+        : rawBuddyId;
       const buddySpec = buddyId
         ? (window.Game.FISH_CATALOG || []).find(f => f && f.id === buddyId)
         : null;
@@ -19734,13 +19740,19 @@ class OceanMetaverseApp {
       }
     }
     if (swId && swId !== 'custom') {
-      const swSpec = (window.Game.FISH_CATALOG || []).find(f => f && f.id === swId);
+      const resolvedSwId = (window.Game && typeof window.Game.resolveSpeciesId === 'function')
+        ? window.Game.resolveSpeciesId(swId)
+        : swId;
+      const swSpec = (window.Game.FISH_CATALOG || []).find(f => f && f.id === resolvedSwId);
       if (swSpec) {
         this._setCharacterLabelName(peer.label, `${baseName} · 🏊 ${swSpec.name}와 유영 중`);
         return;
       }
     }
-    const buddyId = (peer.cfg && typeof peer.cfg.buddySpeciesId === 'string') ? peer.cfg.buddySpeciesId : '';
+    const rawBuddyId = (peer.cfg && typeof peer.cfg.buddySpeciesId === 'string') ? peer.cfg.buddySpeciesId : '';
+    const buddyId = (window.Game && typeof window.Game.resolveSpeciesId === 'function')
+      ? window.Game.resolveSpeciesId(rawBuddyId)
+      : rawBuddyId;
     const buddySpec = buddyId
       ? (window.Game.FISH_CATALOG || []).find(f => f && f.id === buddyId && !f.isStaticCoral)
       : null;
@@ -20089,9 +20101,12 @@ class OceanMetaverseApp {
       this._mergeRemotePeerSanctuarySnapshot(peer);
     }
     this._syncRemotePeerCustomFish(peer);
-    const buddyId = (peer.cfg && typeof peer.cfg.buddySpeciesId === 'string')
+    const rawBuddyId = (peer.cfg && typeof peer.cfg.buddySpeciesId === 'string')
       ? peer.cfg.buddySpeciesId
       : '';
+    const buddyId = (window.Game && typeof window.Game.resolveSpeciesId === 'function')
+      ? window.Game.resolveSpeciesId(rawBuddyId)
+      : rawBuddyId;
     const buddySpec = buddyId
       ? (window.Game.FISH_CATALOG || []).find(f => f && f.id === buddyId && !f.isStaticCoral)
       : null;
