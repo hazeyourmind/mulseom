@@ -177,7 +177,134 @@ const SANCTUARY_LEGACY_DECOR_MAP = {
   picnic_spot: 'picnic_set',
   float_toys: 'flamingo_tube'
 };
+const _worldT = (key, params, fallback) => {
+  if (window.Game && typeof window.Game.t === 'function') {
+    const val = window.Game.t(key, params, fallback);
+    if (val && val !== key) return val;
+  }
+  return fallback;
+};
+
+const _worldLang = () => (window.Game && window.Game.i18n && typeof window.Game.i18n.getLang === 'function')
+  ? window.Game.i18n.getLang()
+  : 'ko';
+
+const BEACH_SHELL_KINDS_EN = {
+  pinkscallop: 'Pink Scallop',
+  conch: 'Sweet Conch Shell',
+  starfish: 'Coral Sea Star',
+  pearlclam: 'Pearl Clam',
+  seaglass: 'Mint Sea Glass'
+};
+
+const SANCTUARY_DECOR_CATALOG_EN = {
+  parasol: { label: 'Beach Parasol' },
+  beach_chair: { label: 'Canvas Chair' },
+  hammock: { label: 'Beach Hammock' },
+  linen_towel: { label: 'Beach Towel' },
+  palm_tree: { label: 'Beach Palm' },
+  sandcastle: { label: 'Coral Sandcastle' },
+  surfboard_rack: { label: 'Surfboard Set' },
+  picnic_set: {
+    label: 'Picnic Mat',
+    desc: 'A cozy beach picnic spot with a pink gingham mat, rattan basket, and straw hat.'
+  },
+  flamingo_tube: {
+    label: 'Flamingo Float',
+    desc: 'A cheerful beach play set with a plump pink flamingo float and pastel beach ball.'
+  },
+  campfire_lounge: {
+    label: 'Starlight Campfire',
+    desc: 'A romantic beach nook with a warm pebble campfire and driftwood benches.'
+  },
+  parasol_sunbed: { label: 'Parasol & Sunbed' },
+  rock_cluster: { label: 'Coastal Rocks' },
+  dune_flora: { label: 'Dune Flowers' },
+  campfire_main: { label: 'Grand Campfire Lounge' },
+  sparkler_bucket: { label: 'Sparkler Barrel' }
+};
+
+function syncWorldDataLocale(lang, worldInstance = null) {
+  const activeLang = lang === 'en' ? 'en' : 'ko';
+  BEACH_SHELL_KINDS.forEach(k => {
+    if (!k) return;
+    if (typeof k._koLabel !== 'string') k._koLabel = k.label;
+    k.label = (activeLang === 'en' && BEACH_SHELL_KINDS_EN[k.id]) ? BEACH_SHELL_KINDS_EN[k.id] : k._koLabel;
+  });
+  SANCTUARY_DECOR_CATALOG.forEach(d => {
+    if (!d) return;
+    if (typeof d._koLabel !== 'string') d._koLabel = d.label;
+    if (d.desc && typeof d._koDesc !== 'string') d._koDesc = d.desc;
+    const enItem = SANCTUARY_DECOR_CATALOG_EN[d.id];
+    d.label = (activeLang === 'en' && enItem && enItem.label) ? enItem.label : d._koLabel;
+    if (d.desc || d._koDesc) {
+      d.desc = (activeLang === 'en' && enItem && enItem.desc) ? enItem.desc : d._koDesc;
+    }
+  });
+
+  if (worldInstance) {
+    if (Array.isArray(worldInstance.droppedShells)) {
+      worldInstance.droppedShells.forEach(sh => {
+        if (!sh) return;
+        const kindDef = BEACH_SHELL_KINDS.find(k => k.id === sh.kindId);
+        if (kindDef) sh.label = kindDef.label;
+      });
+    }
+    const updateDecorLabels = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(it => {
+        if (!it) return;
+        const def = SANCTUARY_DECOR_CATALOG.find(d => d.id === it.kindId);
+        if (def) it.label = def.label;
+      });
+    };
+    updateDecorLabels(worldInstance.placedSanctuaryDecors);
+    updateDecorLabels(worldInstance.placedMainBeachDecors);
+
+    if (worldInstance.hotSpring && Array.isArray(worldInstance.hotSpring.seats)) {
+      worldInstance.hotSpring.seats.forEach(seat => {
+        if (!seat) return;
+        seat.label = seat.tier === 'inner'
+          ? _worldT('world.hotspring.log_bench', null, '통나무 벤치')
+          : _worldT('world.hotspring.shell_stool', null, '조개방석 스툴');
+      });
+    }
+    if (Array.isArray(worldInstance.interactiveProps)) {
+      worldInstance.interactiveProps.forEach(p => {
+        if (!p) return;
+        if (p.type === 'clam') {
+          p.title = _worldT('world.prop.clam_title', null, '반짝이는 대왕 진주조개!');
+          p.desc = _worldT('world.prop.clam_desc', null, '조개가 살짝 열리며 영롱한 분홍빛 진주가 인사를 건네네요!');
+        } else if (p.type === 'chest') {
+          p.title = _worldT('world.prop.chest_title', null, '황금 보석상자 발견 대박 보상!');
+          p.desc = _worldT('world.prop.chest_desc', null, '상자 안에서 반짝이는 별모래 보따리가 쏟아져 나왔어요!');
+        }
+      });
+    }
+    if (Array.isArray(worldInstance.treasures)) {
+      const starLabel = _worldT('world.treasure.starsand', null, '별모래');
+      worldInstance.treasures.forEach(tr => {
+        if (tr) tr.label = starLabel;
+      });
+    }
+    if (typeof worldInstance.redrawSparklerSign === 'function') {
+      worldInstance.redrawSparklerSign();
+    }
+    if (worldInstance.dalsuMerchant) {
+      worldInstance.dalsuMerchant.lastClockKey = '';
+      if (typeof worldInstance.updateDalsuClockDisplay === 'function' && Number.isFinite(worldInstance._lastClockRemainSec)) {
+        worldInstance.updateDalsuClockDisplay(worldInstance._lastClockRemainSec, worldInstance._lastClockZoneCount || 0, worldInstance._lastClockUrgent);
+      }
+    }
+    if (typeof worldInstance.refreshSanctuarySeat === 'function') {
+      worldInstance.refreshSanctuarySeat();
+    }
+  }
+}
+
 window.Game.SANCTUARY_DECOR_CATALOG = SANCTUARY_DECOR_CATALOG;
+window.Game.syncWorldDataLocale = syncWorldDataLocale;
+syncWorldDataLocale(_worldLang());
 
 const _sanctuaryDecorThumbCache = new Map();
 window.Game.getSanctuaryDecorThumbUrl = function (decorId) {
@@ -4800,7 +4927,7 @@ class IslandOceanWorld {
 
   buildSanctuaryCheerShellMesh(opts = {}) {
     const THREE = window.THREE;
-    const kindDef = BEACH_SHELL_KINDS[0] || { id: 'pink_scallop', icon: '🌸', label: '분홍 가리비' };
+    const kindDef = BEACH_SHELL_KINDS[0] || { id: 'pink_scallop', icon: '🌸', label: _worldT('world.shell.pinkscallop', null, '분홍 가리비') };
     let sx = Number.isFinite(Number(opts.x)) ? Number(opts.x) : 0;
     let sz = Number.isFinite(Number(opts.z)) ? Number(opts.z) : 4.8;
     let r = Math.hypot(sx, sz);
@@ -5678,7 +5805,9 @@ class IslandOceanWorld {
       const seatObj = {
         index: i,
         tier: (i % 2 === 0) ? 'inner' : 'outer',
-        label: (i % 2 === 0) ? '통나무 벤치' : '조개방석 스툴',
+        label: (i % 2 === 0)
+          ? _worldT('world.hotspring.log_bench', null, '통나무 벤치')
+          : _worldT('world.hotspring.shell_stool', null, '조개방석 스툴'),
         baseLocalX: sx,
         baseLocalZ: sz,
         localX: sx,
@@ -5902,28 +6031,14 @@ class IslandOceanWorld {
     signBoard.castShadow = true;
     signGroup.add(signBoard);
 
-    // 입간판 앞면 캔버스 텍스처 ('✨ 스파클라')
+    // 입간판 앞면 캔버스 텍스처 ('✨ 스파클라' / '✨ Sparklers')
     const signCvs = document.createElement('canvas');
     signCvs.width = 256;
     signCvs.height = 128;
-    const sCtx = signCvs.getContext('2d');
-    sCtx.fillStyle = '#3b2313';
-    sCtx.beginPath();
-    if (typeof sCtx.roundRect === 'function') {
-      sCtx.roundRect(8, 8, 240, 112, 18);
-    } else {
-      sCtx.rect(8, 8, 240, 112);
-    }
-    sCtx.fill();
-    sCtx.strokeStyle = '#ffd166';
-    sCtx.lineWidth = 5;
-    sCtx.stroke();
-    sCtx.fillStyle = '#fff3c4';
-    sCtx.font = 'bold 40px "Pretendard", "Apple SD Gothic Neo", sans-serif';
-    sCtx.textAlign = 'center';
-    sCtx.textBaseline = 'middle';
-    sCtx.fillText('✨ 스파클라', 128, 66);
     const signTex = new THREE.CanvasTexture(signCvs);
+    this._sparklerSignCanvas = signCvs;
+    this._sparklerSignTex = signTex;
+    this.redrawSparklerSign();
     const signFace = new THREE.Mesh(
       new THREE.PlaneGeometry(0.50, 0.26),
       new THREE.MeshBasicMaterial({ map: signTex, transparent: true })
@@ -6759,14 +6874,47 @@ class IslandOceanWorld {
     }
   }
 
+  redrawSparklerSign() {
+    const signCvs = this._sparklerSignCanvas;
+    const signTex = this._sparklerSignTex;
+    if (!signCvs || !signTex) return;
+    const sCtx = signCvs.getContext('2d');
+    if (!sCtx) return;
+    sCtx.clearRect(0, 0, signCvs.width, signCvs.height);
+    sCtx.fillStyle = '#3b2313';
+    sCtx.beginPath();
+    if (typeof sCtx.roundRect === 'function') {
+      sCtx.roundRect(8, 8, 240, 112, 18);
+    } else {
+      sCtx.rect(8, 8, 240, 112);
+    }
+    sCtx.fill();
+    sCtx.strokeStyle = '#ffd166';
+    sCtx.lineWidth = 5;
+    sCtx.stroke();
+    sCtx.fillStyle = '#fff3c4';
+    const labelText = _worldT('world.sparkler.sign', null, '✨ 스파클라');
+    sCtx.font = (_worldLang() === 'en')
+      ? 'bold 34px "Pretendard", "Apple SD Gothic Neo", sans-serif'
+      : 'bold 40px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText(labelText, 128, 66);
+    signTex.needsUpdate = true;
+  }
+
   updateDalsuClockDisplay(remainSec = 180, zoneCount = 0, isUrgent = false) {
     const dm = this.dalsuMerchant;
     if (!dm || !dm.clockCtx || !dm.clockTex) return;
     const secClamped = Math.max(0, Math.floor(Number(remainSec) || 0));
     const countClamped = Math.max(0, Math.floor(Number(zoneCount) || 0));
     const urgentFlag = Boolean(isUrgent);
+    this._lastClockRemainSec = secClamped;
+    this._lastClockZoneCount = countClamped;
+    this._lastClockUrgent = urgentFlag;
     const blinkPhase = urgentFlag ? (secClamped % 2 === 0 ? 1 : 0) : 0;
-    const key = `${secClamped}|${countClamped}|${urgentFlag ? 1 : 0}|${blinkPhase}`;
+    const lang = _worldLang();
+    const key = `${lang}|${secClamped}|${countClamped}|${urgentFlag ? 1 : 0}|${blinkPhase}`;
     if (dm.lastClockKey === key) return;
     dm.lastClockKey = key;
 
@@ -6789,16 +6937,22 @@ class IslandOceanWorld {
     ctx.lineWidth = 6;
     ctx.strokeRect(10, 10, w - 20, h - 20);
 
-    // 윗줄: 보따리 오픈까지 + 크고 선명한 네온 시안 '명당 N명' 캡슐 배지
+    // 윗줄: 보따리 오픈까지 + 크고 선명한 네온 시안 '착석 N명' 캡슐 배지
     ctx.fillStyle = '#a5f3fc';
-    ctx.font = 'bold 28px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = lang === 'en'
+      ? 'bold 26px "Pretendard Variable", Pretendard, sans-serif'
+      : 'bold 28px "Pretendard Variable", Pretendard, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('보따리 오픈까지', 28, 56);
+    ctx.fillText(_worldT('dalsu.clock_countdown', null, '보따리 오픈까지'), 28, 56);
 
     const badgeText = countClamped === 0
-      ? '착석 0명'
-      : (countClamped === 1 ? '착석 1명 ★' : (countClamped === 2 ? '착석 2명 ♡' : `착석 ${countClamped}명 ★`));
+      ? _worldT('dalsu.clock_seated_0', null, '착석 0명')
+      : (countClamped === 1
+        ? _worldT('dalsu.clock_seated_1', null, '착석 1명 ★')
+        : (countClamped === 2
+          ? _worldT('dalsu.clock_seated_2', null, '착석 2명 ♡')
+          : _worldT('dalsu.clock_seated_n', { count: countClamped }, `착석 ${countClamped}명 ★`)));
     const badgeFill = countClamped === 0
       ? '#1e293b'
       : (countClamped === 1 ? '#0284c7' : (countClamped === 2 ? '#0d9488' : '#0891b2'));
@@ -9599,8 +9753,8 @@ class IslandOceanWorld {
       pearl,
       openTimer: 0,
       icon: '🦪',
-      title: '반짝이는 대왕 진주조개!',
-      desc: '조개가 살짝 열리며 영롱한 분홍빛 진주가 인사를 건네네요!'
+      title: _worldT('world.prop.clam_title', null, '반짝이는 대왕 진주조개!'),
+      desc: _worldT('world.prop.clam_desc', null, '조개가 살짝 열리며 영롱한 분홍빛 진주가 인사를 건네네요!')
     };
     const clamHitSphere = new THREE.Mesh(
       new THREE.SphereGeometry(1.45, 8, 8),
@@ -9732,8 +9886,8 @@ class IslandOceanWorld {
       openTimer: 0,
       rewardCooldown: 0,
       icon: '👑',
-      title: '황금 보석상자 발견 대박 보상!',
-      desc: '상자 안에서 반짝이는 별모래 보따리가 쏟아져 나왔어요!'
+      title: _worldT('world.prop.chest_title', null, '황금 보석상자 발견 대박 보상!'),
+      desc: _worldT('world.prop.chest_desc', null, '상자 안에서 반짝이는 별모래 보따리가 쏟아져 나왔어요!')
     };
     const chestHitSphere = new THREE.Mesh(
       new THREE.SphereGeometry(1.55, 8, 8),
@@ -11710,11 +11864,12 @@ class IslandOceanWorld {
   // =====================================================================
   _buildTreasureNodes() {
     const THREE = window.THREE;
+    const starSandLabel = _worldT('world.treasure.starsand', null, '별모래');
     const kindDefs = {
-      seaglass: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#38d9a9', emissive: '#0ca678' },
-      deep_emerald: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#20c997', emissive: '#099268' },
-      pearl: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#ffafcc', emissive: '#fb6f92' },
-      starsand: { kind: 'starsand', label: '별모래', icon: '⭐', color: '#ffd166', emissive: '#f4a261' }
+      seaglass: { kind: 'starsand', label: starSandLabel, icon: '⭐', color: '#38d9a9', emissive: '#0ca678' },
+      deep_emerald: { kind: 'starsand', label: starSandLabel, icon: '⭐', color: '#20c997', emissive: '#099268' },
+      pearl: { kind: 'starsand', label: starSandLabel, icon: '⭐', color: '#ffafcc', emissive: '#fb6f92' },
+      starsand: { kind: 'starsand', label: starSandLabel, icon: '⭐', color: '#ffd166', emissive: '#f4a261' }
     };
 
     const ringGeo = new THREE.RingGeometry(0.28, 0.42, 20);
@@ -12568,7 +12723,7 @@ class IslandOceanWorld {
       entryPos: { x: 0.0, y: 0.85, z: 4.68, lookX: 0.0, lookZ: -1.5 },
       seat: {
         seatKindId: 'beach_chair',
-        seatLabel: '해변 의자에 앉아 쉬기',
+        seatLabel: _worldT('world.rest.chair_label', null, '해변 의자에 앉아 쉬기'),
         worldX: 0.35,
         worldY: sy + 0.08,
         worldZ: -0.45,
@@ -12612,11 +12767,12 @@ class IslandOceanWorld {
     const irot = Number.isFinite(item.targetRotY) ? item.targetRotY : item.rotY;
 
     if (item.kindId === 'beach_chair') {
+      const lbl = _worldT('world.rest.chair_sit', null, '🪑 앉기');
       return {
         seatKindId: 'beach_chair',
         mode: 'sit',
-        buttonLabel: '🪑 앉기',
-        seatLabel: '🪑 앉기',
+        buttonLabel: lbl,
+        seatLabel: lbl,
         itemRef: item,
         propX: ix,
         propZ: iz,
@@ -12629,11 +12785,12 @@ class IslandOceanWorld {
     if (item.kindId === 'parasol_sunbed') {
       const towelOffsetX = Math.cos(irot) * 0.45;
       const towelOffsetZ = -Math.sin(irot) * 0.45;
+      const lbl = _worldT('world.rest.sunbed_lie', null, '🏖️ 눕기');
       return {
         seatKindId: 'parasol_sunbed',
         mode: 'lie',
-        buttonLabel: '🏖️ 눕기',
-        seatLabel: '🏖️ 눕기',
+        buttonLabel: lbl,
+        seatLabel: lbl,
         itemRef: item,
         propX: ix + towelOffsetX,
         propZ: iz + towelOffsetZ,
@@ -12644,11 +12801,12 @@ class IslandOceanWorld {
       };
     }
     if (item.kindId === 'linen_towel') {
+      const lbl = _worldT('world.rest.towel_lie', null, '🧺 눕기');
       return {
         seatKindId: 'linen_towel',
         mode: 'lie',
-        buttonLabel: '🧺 눕기',
-        seatLabel: '🧺 눕기',
+        buttonLabel: lbl,
+        seatLabel: lbl,
         itemRef: item,
         propX: ix,
         propZ: iz,
@@ -12659,11 +12817,12 @@ class IslandOceanWorld {
       };
     }
     if (item.kindId === 'hammock') {
+      const lbl = _worldT('world.rest.hammock_lie', null, '🏝️ 눕기');
       return {
         seatKindId: 'hammock',
         mode: 'lie',
-        buttonLabel: '🏝️ 눕기',
-        seatLabel: '🏝️ 눕기',
+        buttonLabel: lbl,
+        seatLabel: lbl,
         itemRef: item,
         propX: ix,
         propZ: iz,
@@ -12674,11 +12833,12 @@ class IslandOceanWorld {
       };
     }
     if (item.kindId === 'picnic_set') {
+      const lbl = _worldT('world.rest.picnic_sit', null, '🧺 앉기');
       return {
         seatKindId: 'picnic_set',
         mode: 'sit',
-        buttonLabel: '🧺 앉기',
-        seatLabel: '🧺 앉기',
+        buttonLabel: lbl,
+        seatLabel: lbl,
         itemRef: item,
         propX: ix,
         propZ: iz,
@@ -12690,11 +12850,12 @@ class IslandOceanWorld {
     }
     if (item.kindId === 'campfire_lounge') {
       const benchDist = 0.72;
+      const lbl = _worldT('world.rest.campfire_sit', null, '🔥 앉기');
       return {
         seatKindId: 'campfire_lounge',
         mode: 'sit',
-        buttonLabel: '🔥 앉기',
-        seatLabel: '🔥 앉기',
+        buttonLabel: lbl,
+        seatLabel: lbl,
         itemRef: item,
         propX: ix,
         propZ: iz,
@@ -12759,11 +12920,12 @@ class IslandOceanWorld {
       this.sanctuary.seat = desc;
     } else {
       const gy = this._getRealmGroundHeight('my_sanctuary', 0, 0);
+      const sandSitLbl = _worldT('world.rest.sand_sit', null, '🏖️ 앉기');
       this.sanctuary.seat = {
         seatKindId: 'sand',
         mode: 'sit',
-        buttonLabel: '🏖️ 앉기',
-        seatLabel: '🏖️ 앉기',
+        buttonLabel: sandSitLbl,
+        seatLabel: sandSitLbl,
         itemRef: null,
         propX: 0.0,
         propZ: 0.0,

@@ -12,6 +12,34 @@
 
   var G = (window.Game = window.Game || {});
 
+  function t(key, vars, fallback) {
+    if (typeof G.t === 'function') return G.t(key, vars, fallback);
+    var text = typeof vars === 'string' ? vars : (fallback || key);
+    if (vars && typeof vars === 'object') {
+      text = String(text).replace(/\{(\w+)\}/g, function (_, k) {
+        return vars[k] !== undefined ? String(vars[k]) : '';
+      });
+    }
+    return text;
+  }
+
+  function getLocalizedChannelMeta(num, base) {
+    var n = Math.max(1, Number(num) || 1);
+    var fb = base || {};
+    if (n === 1 || n === 2) {
+      return {
+        name: t('channel.ch' + n + '_name', fb.name || ('채널 ' + n)),
+        shortLabel: t('channel.ch' + n + '_short', fb.shortLabel || ('채널 ' + n)),
+        desc: t('channel.ch' + n + '_desc', fb.desc || '')
+      };
+    }
+    return {
+      name: t('channel.fallback_name', { num: n }, fb.name || ('채널 ' + n + ' · 윤슬 해변')),
+      shortLabel: t('channel.fallback_short', { num: n }, fb.shortLabel || ('채널 ' + n)),
+      desc: t('channel.fallback_desc', fb.desc || '바다 채널')
+    };
+  }
+
   var ALLOWED_SPEECH_PHRASES = [
     '안녕하세요!',
     '안녕히계세요~',
@@ -349,26 +377,26 @@
   function validateShellLetter(text) {
     var cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
     if (!cleaned) {
-      return { ok: false, code: 'empty', reason: '가리비에 남길 짧은 마음을 적어 주세요.' };
+      return { ok: false, code: 'empty', reason: t('chat.filter_shell_empty', '가리비에 남길 짧은 마음을 적어 주세요.') };
     }
     if (hasAdOrExternalLink(cleaned)) {
-      return { ok: false, code: 'ad_link', reason: '광고·외부 링크는 조개편지에 쓸 수 없어요.' };
+      return { ok: false, code: 'ad_link', reason: t('chat.filter_shell_ad', '광고·외부 링크는 조개편지에 쓸 수 없어요.') };
     }
     if (hasContactOrSnsInfo(cleaned)) {
-      return { ok: false, code: 'contact', reason: '전화번호·SNS 계정·연락처는 쓸 수 없어요.' };
+      return { ok: false, code: 'contact', reason: t('chat.filter_shell_contact', '전화번호·SNS 계정·연락처는 쓸 수 없어요.') };
     }
     var cat = detectTextViolationCategory(cleaned);
     if (cat === 'sexual') {
-      return { ok: false, code: 'sexual', reason: '음담패설·성적 표현은 조개편지에 쓸 수 없어요.' };
+      return { ok: false, code: 'sexual', reason: t('chat.filter_shell_sexual', '음담패설·성적 표현은 조개편지에 쓸 수 없어요.') };
     }
     if (cat === 'harassment') {
-      return { ok: false, code: 'harassment', reason: '성희롱·혐오·괴롭힘 표현은 쓸 수 없어요.' };
+      return { ok: false, code: 'harassment', reason: t('chat.filter_shell_harass', '성희롱·혐오·괴롭힘 표현은 쓸 수 없어요.') };
     }
     if (cat) {
-      return { ok: false, code: 'profanity', reason: '욕설·비속어·약어는 조개편지에 쓸 수 없어요.' };
+      return { ok: false, code: 'profanity', reason: t('chat.filter_shell_profanity', '욕설·비속어·약어는 조개편지에 쓸 수 없어요.') };
     }
     if (hasRepetitiveSpam(cleaned)) {
-      return { ok: false, code: 'spam', reason: '반복 도배 표현은 조개편지에 쓸 수 없어요.' };
+      return { ok: false, code: 'spam', reason: t('chat.filter_shell_spam', '반복 도배 표현은 조개편지에 쓸 수 없어요.') };
     }
     return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, 60).join('') };
   }
@@ -376,29 +404,29 @@
   function validateProximityChat(text) {
     var cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
     if (!cleaned) {
-      return { ok: false, code: 'empty', reason: '전할 말을 입력해 주세요.' };
+      return { ok: false, code: 'empty', reason: t('chat.filter_chat_empty', '전할 말을 입력해 주세요.') };
     }
     if (ALLOWED_SPEECH_SET.has(cleaned)) {
       return { ok: true, code: 'ok', text: cleaned };
     }
     if (hasAdOrExternalLink(cleaned)) {
-      return { ok: false, code: 'ad_link', reason: '광고나 외부 링크는 대화에 입력할 수 없어요.' };
+      return { ok: false, code: 'ad_link', reason: t('chat.filter_chat_ad', '광고나 외부 링크는 대화에 입력할 수 없어요.') };
     }
     if (hasContactOrSnsInfo(cleaned)) {
-      return { ok: false, code: 'contact', reason: '전화번호·SNS 계정·개인 연락처는 입력할 수 없어요.' };
+      return { ok: false, code: 'contact', reason: t('chat.filter_chat_contact', '전화번호·SNS 계정·개인 연락처는 입력할 수 없어요.') };
     }
     var cat = detectTextViolationCategory(cleaned);
     if (cat === 'sexual') {
-      return { ok: false, code: 'sexual', reason: '부적절한 성적 표현은 대화에 사용할 수 없어요.' };
+      return { ok: false, code: 'sexual', reason: t('chat.filter_chat_sexual', '부적절한 성적 표현은 대화에 사용할 수 없어요.') };
     }
     if (cat === 'harassment') {
-      return { ok: false, code: 'harassment', reason: '혐오·괴롭힘 표현은 대화에 사용할 수 없어요.' };
+      return { ok: false, code: 'harassment', reason: t('chat.filter_chat_harass', '혐오·괴롭힘 표현은 대화에 사용할 수 없어요.') };
     }
     if (cat) {
-      return { ok: false, code: 'profanity', reason: '욕설·비속어는 대화에 사용할 수 없어요.' };
+      return { ok: false, code: 'profanity', reason: t('chat.filter_chat_profanity', '욕설·비속어는 대화에 사용할 수 없어요.') };
     }
     if (hasRepetitiveSpam(cleaned)) {
-      return { ok: false, code: 'spam', reason: '반복 도배 표현은 대화에 사용할 수 없어요.' };
+      return { ok: false, code: 'spam', reason: t('chat.filter_chat_spam', '반복 도배 표현은 대화에 사용할 수 없어요.') };
     }
     return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, 36).join('') };
   }
@@ -408,27 +436,27 @@
     var s = normalizeInput(name).replace(/\s+/g, ' ').trim();
     var sliced = Array.from(s).slice(0, limit).join('');
     if (!sliced) {
-      return { ok: false, code: 'empty', reason: '이름을 입력해 주세요.' };
+      return { ok: false, code: 'empty', reason: t('chat.filter_name_empty', '이름을 입력해 주세요.') };
     }
     if (hasAdOrExternalLink(sliced)) {
-      return { ok: false, code: 'ad_link', reason: '광고나 외부 링크는 이름에 사용할 수 없어요.' };
+      return { ok: false, code: 'ad_link', reason: t('chat.filter_name_ad', '광고나 외부 링크는 이름에 사용할 수 없어요.') };
     }
     if (hasContactOrSnsInfo(sliced)) {
-      return { ok: false, code: 'contact', reason: '전화번호·SNS 계정·연락처는 이름에 사용할 수 없어요.' };
+      return { ok: false, code: 'contact', reason: t('chat.filter_name_contact', '전화번호·SNS 계정·연락처는 이름에 사용할 수 없어요.') };
     }
     var cat = detectTextViolationCategory(sliced);
     if (cat === 'sexual') {
-      return { ok: false, code: 'sexual', reason: '음담패설·부적절한 성적 은어는 이름에 사용할 수 없어요.' };
+      return { ok: false, code: 'sexual', reason: t('chat.filter_name_sexual', '음담패설·부적절한 성적 은어는 이름에 사용할 수 없어요.') };
     }
     if (cat === 'harassment') {
-      return { ok: false, code: 'harassment', reason: '성희롱·혐오·괴롭힘 표현은 이름에 사용할 수 없어요.' };
+      return { ok: false, code: 'harassment', reason: t('chat.filter_name_harass', '성희롱·혐오·괴롭힘 표현은 이름에 사용할 수 없어요.') };
     }
     if (cat) {
-      return { ok: false, code: 'profanity', reason: '욕설·비속어·약어는 이름에 사용할 수 없어요.' };
+      return { ok: false, code: 'profanity', reason: t('chat.filter_name_profanity', '욕설·비속어·약어는 이름에 사용할 수 없어요.') };
     }
     var compact = sliced.replace(/\s+/g, '');
     if (hasRepetitiveSpam(sliced) || /^[ㄱ-ㅎㅏ-ㅣ]+$/.test(compact)) {
-      return { ok: false, code: 'spam', reason: '자음·모음만 있거나 반복된 표현은 이름으로 쓸 수 없어요.' };
+      return { ok: false, code: 'spam', reason: t('chat.filter_name_spam', '자음·모음만 있거나 반복된 표현은 이름으로 쓸 수 없어요.') };
     }
     return { ok: true, code: 'ok', text: sliced };
   }
@@ -447,7 +475,7 @@
         flagged: !res.ok,
         code: res.code,
         text: res.ok ? res.text : '',
-        reason: res.reason || '바르고 고운 말로 대화해 주세요.'
+        reason: res.reason || t('chat.filter_default', '바르고 고운 말로 대화해 주세요.')
       };
     },
     isAllowedSpeech: function (text) {
@@ -879,7 +907,7 @@
           self.handlers.onSessionReplaced({
             t: 'session_replaced',
             code: 'session_replaced',
-            msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
+            msg: t('chat.system_session_replaced', '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.')
           });
         }
         self._handledSessionReplaced = false;
@@ -1201,8 +1229,8 @@
             msg:
               msg.msg ||
               (msg.t === 'banned'
-                ? '운영 정책 위반으로 물섬 이용이 영구 제한되었습니다.'
-                : '운영자에 의해 강제 퇴장되었습니다.')
+                ? t('chat.system_banned', '운영 정책 위반으로 물섬 이용이 영구 제한되었습니다.')
+                : t('chat.system_kicked', '운영자에 의해 강제 퇴장되었습니다.'))
           });
         }
         break;
@@ -1415,7 +1443,7 @@
           ok: false,
           blocked: true,
           flagged: true,
-          reason: checkRes.reason || '바르고 고운 말로 대화해 주세요.'
+          reason: checkRes.reason || t('chat.filter_default', '바르고 고운 말로 대화해 주세요.')
         };
       }
       cleaned = checkRes.text;
@@ -1433,7 +1461,7 @@
       return {
         ok: false,
         blocked: false,
-        reason: '조금만 천천히 말해 주세요.'
+        reason: t('chat.chat_rate_limit', '조금만 천천히 말해 주세요.')
       };
     }
 
@@ -1478,20 +1506,20 @@
     if (cleanText && cleanText === this._lastShellLetterText) {
       return {
         ok: false,
-        reason: '같은 내용의 조개편지는 반복해서 남길 수 없어요.'
+        reason: t('chat.shell_dup', '같은 내용의 조개편지는 반복해서 남길 수 없어요.')
       };
     }
     if (now - this._lastShellLetterAt < SHELL_LETTER_COOLDOWN_MS) {
       var remain = Math.max(1, Math.ceil((SHELL_LETTER_COOLDOWN_MS - (now - this._lastShellLetterAt)) / 1000));
       return {
         ok: false,
-        reason: '조개편지는 ' + remain + '초 뒤에 다시 남길 수 있어요.'
+        reason: t('chat.shell_cooldown', { sec: remain }, '조개편지는 ' + remain + '초 뒤에 다시 남길 수 있어요.')
       };
     }
     if (this._shellLetterTimes.length >= SHELL_LETTER_MAX_PER_WINDOW) {
       return {
         ok: false,
-        reason: '조개편지를 너무 자주 남겼어요. 잠시 후 다시 이용해 주세요.'
+        reason: t('chat.shell_window_limit', '조개편지를 너무 자주 남겼어요. 잠시 후 다시 이용해 주세요.')
       };
     }
     return { ok: true };
@@ -1668,7 +1696,7 @@
   MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId, customBaseUrl, extraBody) {
     var base = String(customBaseUrl || this.httpBaseUrl || '').replace(/\/+$/, '');
     if (!base) {
-      return Promise.reject(new Error('실시간 서버 주소가 설정되지 않았어요.'));
+      return Promise.reject(new Error(t('chat.admin_no_url', '실시간 서버 주소가 설정되지 않았어요.')));
     }
     var url = base + '/admin/shells';
     var payload = Object.assign({
@@ -1686,7 +1714,7 @@
     }).then(function (res) {
       return res.json().then(function (data) {
         if (!res.ok || !data || !data.ok) {
-          throw new Error((data && data.error) || '요청을 처리하지 못했어요.');
+          throw new Error((data && data.error) || t('chat.admin_req_fail', '요청을 처리하지 못했어요.'));
         }
         return data;
       });
@@ -1696,16 +1724,27 @@
   MulseomOnlineClient.prototype.getCurrentChannelInfo = function () {
     var curRoom = this.room || 'island-1';
     for (var i = 0; i < CHANNEL_LIST.length; i++) {
-      if (CHANNEL_LIST[i].id === curRoom) return CHANNEL_LIST[i];
+      if (CHANNEL_LIST[i].id === curRoom) {
+        var baseCh = CHANNEL_LIST[i];
+        var loc = getLocalizedChannelMeta(baseCh.num, baseCh);
+        return {
+          id: baseCh.id,
+          num: baseCh.num,
+          name: loc.name,
+          shortLabel: loc.shortLabel,
+          desc: loc.desc
+        };
+      }
     }
     var m = /(\d+)$/.exec(curRoom);
     var num = m ? parseInt(m[1], 10) : 1;
+    var locFb = getLocalizedChannelMeta(num);
     return {
       id: curRoom,
       num: num,
-      name: '채널 ' + num + ' · 윤슬 해변',
-      shortLabel: '채널 ' + num,
-      desc: '바다 채널'
+      name: locFb.name,
+      shortLabel: locFb.shortLabel,
+      desc: locFb.desc
     };
   };
 
@@ -1727,12 +1766,13 @@
   MulseomOnlineClient.prototype.fetchChannels = function (forceRefresh) {
     var self = this;
     var fallbackList = CHANNEL_LIST.map(function (ch) {
+      var loc = getLocalizedChannelMeta(ch.num, ch);
       return {
         id: ch.id,
         num: ch.num,
-        name: ch.name,
-        shortLabel: ch.shortLabel,
-        desc: ch.desc,
+        name: loc.name,
+        shortLabel: loc.shortLabel,
+        desc: loc.desc,
         onlineCount: ch.id === self.room && self.isConnected() ? Math.max(1, self.onlineCount) : 0,
         maxPlayers: 50
       };
@@ -1758,12 +1798,14 @@
             if (ch.id === self.room && self.isConnected()) {
               count = Math.max(1, self.onlineCount, count);
             }
+            var num = Number(ch.num || meta.num || (idx + 1));
+            var loc = getLocalizedChannelMeta(num, meta);
             return {
               id: ch.id || meta.id || ('island-' + (idx + 1)),
-              num: ch.num || meta.num || (idx + 1),
-              name: meta.name || ch.name || ('채널 ' + (idx + 1)),
-              shortLabel: meta.shortLabel || ('채널 ' + (ch.num || meta.num || (idx + 1))),
-              desc: meta.desc || ch.desc || '',
+              num: num,
+              name: loc.name || ch.name,
+              shortLabel: loc.shortLabel,
+              desc: loc.desc || ch.desc || '',
               onlineCount: count,
               maxPlayers: Number(ch.maxPlayers) || Number(data.maxPlayers) || 50
             };

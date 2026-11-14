@@ -10455,7 +10455,10 @@ class SeaCreaturesManager {
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 14px "Jua", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(fishData.name || '내 물고기', tw * 0.5, th * 0.84);
+        const defaultFishName = (window.Game && typeof window.Game.t === 'function')
+          ? window.Game.t('myfish.default_name', {}, '내 물고기')
+          : '내 물고기';
+        ctx.fillText(fishData.name || defaultFishName, tw * 0.5, th * 0.84);
         ctx.restore();
         const url = shared.canvas.toDataURL('image/png');
         this._thumbUrlCache.set(sig, url);

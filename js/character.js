@@ -692,8 +692,11 @@ function _getSharedClayHairMat(colorHex) {
 class CuteCharacter {
   constructor(config = {}) {
     const THREE = window.THREE;
+    const defaultDiverName = (window.Game && typeof window.Game.t === 'function')
+      ? window.Game.t('character.default_name', {}, '윤슬다이버')
+      : '윤슬다이버';
     this.config = Object.assign({
-      name: '윤슬다이버',
+      name: defaultDiverName,
       hairStyle: 'bob',
       hairColor: 'brown',
       eyeStyle: 'jewel',
@@ -764,10 +767,34 @@ class CuteCharacter {
     sleeveGeo.translate(0, -0.042, 0);
     const forearmGeo = new THREE.CapsuleGeometry(0.078, 0.090, 14, 22);
     forearmGeo.translate(0, -0.052, 0);
-    const thighGeo = new THREE.CapsuleGeometry(0.096, 0.082, 14, 22);
-    thighGeo.translate(0, -0.052, 0);
-    const shinGeo = new THREE.CapsuleGeometry(0.088, 0.080, 14, 22);
-    shinGeo.translate(0, -0.050, 0);
+    // 골반~무릎 길이에 맞춘 테이퍼드 허벅지 및 발목 끝이 신발 밑창/뒤꿈치를 절대 관통하지 않는 정밀 성형 종아리!
+    const thighGeo = new THREE.CapsuleGeometry(0.094, 0.072, 14, 22);
+    {
+      const tPos = thighGeo.attributes.position;
+      for (let i = 0; i < tPos.count; i++) {
+        const vx = tPos.getX(i);
+        const vy = tPos.getY(i);
+        const vz = tPos.getZ(i);
+        const u = Math.max(0, Math.min(1, (vy + 0.130) / 0.260));
+        const taper = 0.85 + 0.15 * u;
+        tPos.setXYZ(i, vx * taper, -0.136 + u * 0.191, vz * taper);
+      }
+      thighGeo.computeVertexNormals();
+    }
+    const shinGeo = new THREE.CapsuleGeometry(0.080, 0.068, 14, 22);
+    {
+      const sPos = shinGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const vx = sPos.getX(i);
+        const vy = sPos.getY(i);
+        const vz = sPos.getZ(i);
+        const u = Math.max(0, Math.min(1, (vy + 0.114) / 0.228));
+        const taper = 0.46 + 0.54 * Math.pow(u, 0.88);
+        const zShift = Math.pow(1.0 - u, 0.85) * 0.022;
+        sPos.setXYZ(i, vx * taper, -0.092 + u * 0.136, vz * taper + zShift);
+      }
+      shinGeo.computeVertexNormals();
+    }
 
     // 신발 갑피 하단을 평평하게 마감하여 밑창(아웃솔) 아래로 절대 뚫고 나오지 않도록 정밀 성형!
     const footGeo = new THREE.SphereGeometry(0.090, 24, 18);
@@ -1429,7 +1456,7 @@ class CuteCharacter {
       const footPivot = new THREE.Group();
       footPivot.position.set(0, -0.105, 0.012);
       const footMesh = new THREE.Mesh(geos.foot, this.shoeMat);
-      footMesh.scale.set(0.96, 0.62, 1.18);
+      footMesh.scale.set(0.98, 0.68, 1.18);
       footMesh.position.set(0, -0.010, 0.022);
 
       // 밑창+웰트 일체형 병합 지오메트리로 발바닥 뚫림 현상 원천 차단 + 발당 드로우콜 1회 단축!
@@ -2315,7 +2342,7 @@ class CuteCharacter {
   _bakeOutfitTexture() {
     const THREE = window.THREE;
     const outfitKey = this.config.outfit || 'marine';
-    const cacheKey = `v401|${outfitKey}`;
+    const cacheKey = `v407|${outfitKey}`;
     let tex = _sharedOutfitTexCache.get(cacheKey);
     if (!tex) {
       tex = window.Game.createBakedTexture(1024, 1024, (ctx) => {
@@ -6113,7 +6140,7 @@ window.Game.getWardrobeItemThumbUrl = function (category, itemId, opts) {
   opts = opts || {};
   const hair = opts.hairHex || '#6d4838';
   const skin = opts.skinHex || '#fff2e6';
-  const key = `v401|${category}|${itemId}|${hair}|${skin}`;
+  const key = `v407|${category}|${itemId}|${hair}|${skin}`;
   if (_wardrobeThumbCache.has(key)) return _wardrobeThumbCache.get(key);
   // 눈·이목구비 썸네일은 실제 캐릭터 얼굴 그리기 함수로 그대로 렌더링해 미리보기와 실제 모습이 100% 일치
   if (category === 'eyeStyle' && typeof document !== 'undefined') {
@@ -6170,5 +6197,134 @@ window.Game.getWardrobeItemThumbUrl = function (category, itemId, opts) {
   return url;
 };
 
+const CHARACTER_PRESETS_EN = {
+  hairStyles: {
+    leafcut: 'Parted Leaf Cut',
+    boycut: 'Soft Dandy Cut',
+    surfcut: 'Wispy Guile Cut',
+    fluffy: 'Fluffy Shadow Perm',
+    wolfcut: 'Layered Hush Cut',
+    mediumlayer: 'Cloud Long Waves',
+    bob: 'Tassel Bob',
+    dango: 'Natural Half-Bun',
+    ponytail: 'Fresh High Pony',
+    apple: 'Sprout Apple Cut',
+    twintail: 'Soft Twin Buns',
+    mermaid: 'Twin Braids'
+  },
+  hairColors: {
+    black: 'Storm Black',
+    brown: 'Chestnut Brown',
+    blonde: 'Butter Blonde',
+    ash: 'Moonlight Silver',
+    coral: 'Coral Pink',
+    mint: 'Emerald Mint',
+    soda: 'Soda Blue',
+    lavender: 'Aurora Lavender'
+  },
+  eyeStyles: {
+    jewel: 'Clear Acorn',
+    bean: 'Black Button',
+    cool: 'Calm Classic',
+    smile: 'Warm Chestnut',
+    dreamy: 'Dreamy Clay',
+    starry: 'Starry Bead'
+  },
+  skinColors: {
+    milk: 'Milky Cream',
+    peach: 'Bright Apricot',
+    rose: 'Rosy Peach',
+    warm: 'Golden Honey',
+    tan: 'Sunset Tan',
+    bronze: 'Deep Bronze'
+  },
+  outfits: {
+    marine: 'Marine Stripe Tee',
+    rashguard: 'Surfer Rashguard',
+    sharkhood: 'Baby Shark Poncho',
+    overalls: 'Sunny Overalls',
+    diver: 'Pro Diver Suit',
+    aloha: 'Palm Aloha Shirt',
+    sailor: 'Marine Sailor Suit',
+    melon: 'Melon Soda Dots',
+    cherry: 'Cherry Beach Set',
+    jellysuit: 'Cloud Soda Frills',
+    ducksuit: 'Peep Duckling Suit',
+    penguin: 'Baby Penguin Suit',
+    peperosuit: '🧸 Choco Bear Overalls',
+    frogsuit: '🐸 Tree Frog Raincoat',
+    bunny: '🐰 Bunny Berry Milk Suit',
+    sealsuit: '🦭 Harp Seal Wetsuit',
+    pearlresort: '🦪 Mother-of-Pearl Suit',
+    auroradress: '✨ Aurora Ripple Dress',
+    starmermaid: '🧜‍♀️ Starlight Mermaid Dress'
+  },
+  headgears: {
+    none: 'None',
+    goggles: 'Snorkel Goggles',
+    cap: 'Surfer Cap',
+    buckethat: 'Explorer Bucket Hat',
+    sharkhat: 'Baby Shark Hat',
+    sprout: 'Green Sprout Clip',
+    strawhat: 'Vanilla Bear Beret',
+    sailorhat: 'Marine Sailor Hat',
+    ribbon: 'Cozy Ribbon Clip',
+    crown: 'Pearl Shell Crown',
+    flower: 'Tropical Flower Clip',
+    duckhat: 'Peep Duck Hat',
+    catbeanie: 'Cat Marine Beanie',
+    peperopin: '🧸 Choco Berry Bear Ears',
+    froghat: '🐸 Big-Eyed Frog Hat',
+    bunnyears: '🐰 Perky Bunny Ears',
+    halo: '💫 Sea Angel Halo'
+  },
+  floaties: {
+    none: 'None',
+    duck: 'Yellow Duck Tube',
+    orca: 'Baby Harp Seal Tube',
+    surfboard: 'Mini Surfboard',
+    fins: 'Tank & Flippers',
+    turtleshell: 'Sea Turtle Shell',
+    watermelon: 'Watermelon Tube',
+    starring: 'Clear Starlight Tube',
+    donut: 'Strawberry Donut Tube',
+    shellbag: 'Pearl Shell Bag',
+    frogring: 'Frog Lotus Leaf Tube',
+    flamingo: 'Pink Flamingo Tube',
+    peperotube: '🧸 Choco Bear Fondue Tube',
+    frogfins: '🐾 Frog Flippers Pack',
+    axolotl: '🦎 Axolotl Tube',
+    clamfloat: '🐚 Pearl Clam Float',
+    aurorawings: '🦋 Sea Glass Cape',
+    angelwings: '🪽 Baby Angel Wings'
+  }
+};
+
+function syncCharacterPresetsLocale(lang) {
+  const activeLang = lang === 'en' ? 'en' : 'ko';
+  Object.keys(CHARACTER_PRESETS).forEach(cat => {
+    const list = CHARACTER_PRESETS[cat];
+    if (!Array.isArray(list)) return;
+    const enMap = CHARACTER_PRESETS_EN[cat] || {};
+    list.forEach(item => {
+      if (!item) return;
+      if (typeof item._koLabel !== 'string') {
+        item._koLabel = item.label;
+      }
+      if (activeLang === 'en' && enMap[item.id]) {
+        item.label = enMap[item.id];
+      } else {
+        item.label = item._koLabel;
+      }
+    });
+  });
+}
+
 window.Game.CHARACTER_PRESETS = CHARACTER_PRESETS;
+window.Game.syncCharacterPresetsLocale = syncCharacterPresetsLocale;
+if (window.Game && window.Game.i18n && typeof window.Game.i18n.getLang === 'function') {
+  syncCharacterPresetsLocale(window.Game.i18n.getLang());
+} else {
+  syncCharacterPresetsLocale('ko');
+}
 window.Game.CuteCharacter = CuteCharacter;

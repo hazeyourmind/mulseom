@@ -13,11 +13,24 @@
   var CARRY_KEY = 'mulseom_guest_carry_v1';
   var REAUTH_KEY = 'mulseom_reauth_v1';
 
+  function t(key, vars, fallback) {
+    if (typeof G.t === 'function') return G.t(key, vars, fallback);
+    return typeof vars === 'string' ? vars : (fallback || key);
+  }
+
   var PROVIDER_LABELS = {
     kakao: '카카오',
     google: 'Google',
     naver: '네이버'
   };
+
+  function getProviderLabel(provider) {
+    var key = String(provider || '').toLowerCase();
+    if (key === 'kakao' || key === 'naver' || key === 'google') {
+      return t('auth.provider_' + key, PROVIDER_LABELS[key]);
+    }
+    return t('auth.provider_social', '소셜');
+  }
 
   function parseTokenPayload(tok) {
     try {
@@ -98,6 +111,11 @@
     login_failed: '로그인 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요'
   };
 
+  function getAuthErrorText(errCode) {
+    var code = AUTH_ERROR_TEXT[errCode] ? errCode : 'login_failed';
+    return t('auth.err_' + code, AUTH_ERROR_TEXT[code]);
+  }
+
   var CloudAuth = {
     enabled: false,
     token: '',
@@ -132,7 +150,7 @@
         this._pendingSignupToken = signupTok;
       }
       if (err) {
-        this.bootError = AUTH_ERROR_TEXT[err] || AUTH_ERROR_TEXT.login_failed;
+        this.bootError = getAuthErrorText(err);
       }
       try {
         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -177,10 +195,14 @@
         var sTok = this._pendingSignupToken;
         this._pendingSignupToken = '';
         var sPayload = parseTokenPayload(sTok);
-        var pLabel = (sPayload && PROVIDER_LABELS[sPayload.p]) || '소셜';
+        var pLabel = getProviderLabel(sPayload && sPayload.p);
         var wantSignup = window.confirm(
-          '[' + pLabel + '] 아직 물섬에 가입되지 않은 계정이에요.\n\n' +
-          '새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 별모래 +30개 환영 선물을 드려요!)'
+          t(
+            'auth.signup_confirm',
+            { provider: pLabel },
+            '[' + pLabel + '] 아직 물섬에 가입되지 않은 계정이에요.\n\n' +
+              '새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 별모래 +30개 환영 선물을 드려요!)'
+          )
         );
         if (wantSignup) {
           var signupHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok };
@@ -198,18 +220,18 @@
                 self.token = j.token;
                 try { localStorage.removeItem(REAUTH_KEY); } catch (e) {}
               } else {
-                self.bootError = AUTH_ERROR_TEXT.login_failed;
+                self.bootError = getAuthErrorText('login_failed');
               }
             })
             .catch(function () {
-              self.bootError = AUTH_ERROR_TEXT.login_failed;
+              self.bootError = getAuthErrorText('login_failed');
             });
         } else {
           try { sessionStorage.removeItem(CARRY_KEY); } catch (e) {}
           try { localStorage.removeItem(CARRY_KEY); } catch (e) {}
           writeToken('');
           this.token = '';
-          this.bootError = '회원가입을 진행하지 않아 방문자 모드로 시작해요';
+          this.bootError = t('auth.signup_cancelled', '회원가입을 진행하지 않아 방문자 모드로 시작해요');
           fetch(apiBase() + '/api/auth/signup/cancel', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok },
