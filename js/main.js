@@ -1367,7 +1367,7 @@ class OceanMetaverseApp {
         }
       }
       staleIntroKeys.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v407_clean';
+      const CURRENT_CACHE_SCHEMA_VER = 'v408_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
           'mulseom_neighbor_sanctuaries_v1',
@@ -12796,6 +12796,10 @@ class OceanMetaverseApp {
         this._handleSeaStrollRowClick(nextKey);
       });
     }
+    if (!this._campfireMissionResizeBound) {
+      this._campfireMissionResizeBound = true;
+      window.addEventListener('resize', () => this._syncCampfireAndMissionPillLayout());
+    }
     this._syncSeaStrollGuideUI();
   }
 
@@ -12948,6 +12952,7 @@ class OceanMetaverseApp {
 
     if (!nextStep || doneCount >= totalCount) {
       pillEl.classList.add('hidden');
+      this._syncCampfireAndMissionPillLayout();
       return;
     }
 
@@ -12958,6 +12963,7 @@ class OceanMetaverseApp {
     }
     if (textEl) textEl.textContent = nextStep.label;
     if (stepEl) stepEl.textContent = `${doneCount}/${totalCount}`;
+    this._syncCampfireAndMissionPillLayout();
   }
 
   _updateTodaySeaCard(dt = 0, force = false) {
@@ -19530,6 +19536,137 @@ class OceanMetaverseApp {
     }
     if (valEl) {
       valEl.textContent = `${curPct}%`;
+    }
+    this._syncCampfireAndMissionPillLayout();
+  }
+
+  _syncCampfireAndMissionPillLayout() {
+    const ctrl = this._campfireSoundCtrlEl || (this._campfireSoundCtrlEl = document.getElementById('campfire-sound-inline-ctrl'));
+    if (!ctrl) return;
+    const slider = document.getElementById('campfire-sound-inline-slider');
+    const treasureStack = document.getElementById('hud-treasure-stack');
+
+    const clearCtrlLayout = () => {
+      ctrl.style.position = '';
+      ctrl.style.top = '';
+      ctrl.style.left = '';
+      ctrl.style.zIndex = '';
+      ctrl.style.padding = '';
+      ctrl.style.gap = '';
+      ctrl.style.transition = '';
+      if (slider) slider.style.width = '';
+    };
+
+    const isPublic = this.activeSpace === 'public';
+    const isCampfireVisible = !ctrl.classList.contains('hidden');
+    if (!isPublic || !isCampfireVisible) {
+      this._wasCampfireCtrlShown = false;
+      clearCtrlLayout();
+      if (treasureStack) treasureStack.style.top = '';
+      return;
+    }
+
+    const body = document.body;
+    const isMobile = window.innerWidth <= 768;
+    const secondBar = document.getElementById('second-bar');
+    const sbRect = secondBar ? secondBar.getBoundingClientRect() : null;
+    const baseLeftPx = (sbRect && sbRect.width > 0) ? Math.round(sbRect.left) : (isMobile ? 10 : 12);
+    const baseTopPx = (sbRect && sbRect.height > 0)
+      ? Math.round(sbRect.top + (isMobile ? 30 : 32))
+      : (isMobile ? 78 : 86);
+
+    const wasShown = Boolean(this._wasCampfireCtrlShown);
+    this._wasCampfireCtrlShown = true;
+
+    ctrl.style.position = 'fixed';
+    ctrl.style.zIndex = '20';
+    ctrl.style.transition = wasShown ? 'left 0.22s ease, top 0.22s ease' : 'none';
+
+    const overlayHidden = Boolean(
+      body && (
+        body.classList.contains('wardrobe-open') ||
+        body.classList.contains('chill-mode') ||
+        body.classList.contains('in-subspace') ||
+        body.classList.contains('in-secret-spot') ||
+        body.classList.contains('in-sanctuary-space') ||
+        body.classList.contains('fish-custom-open')
+      )
+    );
+    const pillEl = document.getElementById('sea-stroll-pill');
+    const pillRect = (pillEl && !pillEl.classList.contains('hidden') && !overlayHidden)
+      ? pillEl.getBoundingClientRect()
+      : null;
+    const isMissionVisible = Boolean(pillRect && pillRect.width > 0 && pillRect.height > 0);
+
+    ctrl.style.padding = '';
+    ctrl.style.gap = '';
+    if (slider) slider.style.width = '';
+
+    if (isMissionVisible) {
+      const gap = isMobile ? 5 : 6;
+      let targetLeft = Math.round(pillRect.right + gap);
+      const ctrlH = ctrl.offsetHeight || (isMobile ? 25 : 26);
+      let targetTop = Math.round(pillRect.top + (pillRect.height - ctrlH) / 2);
+
+      const railEl = document.getElementById('right-rail');
+      const railStyle = railEl ? window.getComputedStyle(railEl) : null;
+      const railRect = (railEl && railStyle && railStyle.display !== 'none' && railStyle.opacity !== '0')
+        ? railEl.getBoundingClientRect()
+        : null;
+      const maxRight = (railRect && railRect.width > 0)
+        ? Math.floor(railRect.left - 8)
+        : Math.floor(window.innerWidth - 12);
+      const availW = maxRight - targetLeft;
+      const naturalCtrlW = ctrl.offsetWidth || 0;
+      const naturalSliderW = slider ? (slider.offsetWidth || (window.innerWidth <= 520 ? 60 : 76)) : 0;
+      let stackedBelow = false;
+
+      if (naturalCtrlW > availW) {
+        const needSliderW = Math.floor(naturalSliderW - (naturalCtrlW - availW));
+        if (slider && needSliderW >= 36) {
+          slider.style.width = `${needSliderW}px`;
+        } else {
+          ctrl.style.padding = '2px 7px';
+          ctrl.style.gap = '4px';
+          const compactCtrlW = ctrl.offsetWidth || 0;
+          const compactSliderW = slider ? (slider.offsetWidth || naturalSliderW) : 0;
+          const needCompactSliderW = Math.floor(compactSliderW - (compactCtrlW - availW));
+          if (slider && needCompactSliderW >= 26) {
+            slider.style.width = `${needCompactSliderW}px`;
+          } else {
+            ctrl.style.padding = '';
+            ctrl.style.gap = '';
+            if (slider) slider.style.width = '';
+            targetLeft = Math.round(pillRect.left);
+            targetTop = Math.round(pillRect.bottom + 5);
+            stackedBelow = true;
+          }
+        }
+      }
+
+      ctrl.style.left = `${targetLeft}px`;
+      ctrl.style.top = `${targetTop}px`;
+      if (treasureStack) {
+        treasureStack.style.top = stackedBelow
+          ? `${Math.round(targetTop + ctrlH + 6)}px`
+          : (isMobile ? 'calc(109px + var(--safe-top))' : 'calc(119px + var(--safe-top))');
+      }
+    } else {
+      ctrl.style.left = `${baseLeftPx}px`;
+      ctrl.style.top = `${baseTopPx}px`;
+      if (treasureStack) {
+        treasureStack.style.top = isMobile
+          ? 'calc(109px + var(--safe-top))'
+          : 'calc(119px + var(--safe-top))';
+      }
+    }
+
+    if (!wasShown && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        if (ctrl && !ctrl.classList.contains('hidden')) {
+          ctrl.style.transition = 'left 0.22s ease, top 0.22s ease';
+        }
+      });
     }
   }
 
