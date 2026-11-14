@@ -3210,13 +3210,18 @@ class SeaCreaturesManager {
   }
 
   // 도감·정착 산호 종 전용 산호충 폴립·접시 생장결·미로 뇌산호·산호모래암 재질 (칙칙함 없이 맑고 화사한 파스텔 톤)
-  _getCoralTexMat(hex, mode = 'polyp', glow = false) {
+  _getCoralTexMat(hex, mode = 'polyp', glow = false, opts = {}) {
     const rawHex = hex || '#98ebdc';
-    const key = `CTEX82|${rawHex}|${mode}|${glow ? 1 : 0}`;
+    const keepTone = Boolean(opts && opts.keepTone);
+    const transparent = Boolean(opts && opts.transparent);
+    const opacity = (opts && typeof opts.opacity === 'number') ? opts.opacity : 1.0;
+    const emissiveScale = (opts && typeof opts.emissiveScale === 'number') ? opts.emissiveScale : (glow ? 0.25 : 0.20);
+    const depthWrite = (opts && typeof opts.depthWrite === 'boolean') ? opts.depthWrite : !transparent;
+    const key = `CTEX83|${rawHex}|${mode}|${glow ? 1 : 0}|${keepTone ? 1 : 0}|${transparent ? 1 : 0}|${opacity}|${emissiveScale}|${depthWrite ? 1 : 0}`;
     if (this._matCache.has(key)) return this._matCache.get(key);
     const THREE = window.THREE;
     const col = new THREE.Color(rawHex);
-    if (mode !== 'rock') {
+    if (mode !== 'rock' && !keepTone) {
       const hsl = { h: 0, s: 0, l: 0 };
       col.getHSL(hsl);
       hsl.s = Math.max(0.42, Math.min(0.68, hsl.s));
@@ -3232,15 +3237,21 @@ class SeaCreaturesManager {
     }
     const emCol = mode === 'rock'
       ? new THREE.Color(0x000000)
-      : col.clone().multiplyScalar(glow ? 0.25 : 0.20);
-    const mat = new THREE.MeshStandardMaterial({
+      : col.clone().multiplyScalar(emissiveScale);
+    const matCfg = {
       color: col,
       map: mapTex,
       emissive: emCol,
-      roughness: mode === 'rock' ? 0.80 : (mode === 'glossy' ? 0.36 : (mode === 'plate' ? 0.42 : 0.44)),
+      roughness: mode === 'rock' ? 0.80 : (mode === 'glossy' ? 0.24 : (mode === 'plate' ? 0.42 : 0.44)),
       metalness: 0.0,
       side: (mode === 'plate' || mode === 'tube') ? THREE.DoubleSide : THREE.FrontSide
-    });
+    };
+    if (transparent) {
+      matCfg.transparent = true;
+      matCfg.opacity = opacity;
+      matCfg.depthWrite = depthWrite;
+    }
+    const mat = new THREE.MeshStandardMaterial(matCfg);
     this._matCache.set(key, mat);
     return mat;
   }
@@ -6870,7 +6881,7 @@ class SeaCreaturesManager {
       }
 
     } else if (sh && sh.startsWith('coral_')) {
-      // 도감 수집용 바닷속 정착 산호 16종: 모래 바닥에서 자연스럽게 피어나며 맑고 화사한 파스텔 색감 연출
+      // 도감 수집용 바닷속 정착 산호 16종: 종별 고유 3D 실루엣과 투톤 생장점·반투명 질감 구현
       const isDeepCoral = spec.depthZone === 'deep';
       const rockMat = this._getCoralTexMat(isDeepCoral ? '#9fc5dc' : '#c2dff0', 'rock', false);
       const isPlateType = (sh === 'coral_table' || sh === 'coral_lotus' || sh === 'coral_flowerbed');
@@ -6881,67 +6892,168 @@ class SeaCreaturesManager {
       const shiftFn = (this.world && typeof this.world._shiftCoralHex === 'function')
         ? this.world._shiftCoralHex.bind(this.world)
         : ((hx) => hx);
-      const stalkDarkMat = this._getCoralTexMat(shiftFn(spec.primary, 0.90), 'polyp', false);
-      const tipPearlMat = this._getCoralTexMat(shiftFn(spec.secondary, 1.08), isPlateType ? 'plate' : 'polyp', isGlow);
+      const tipPearlMat = this._getCoralTexMat(shiftFn(spec.secondary, 1.08), isPlateType ? 'plate' : 'polyp', true, {
+        emissiveScale: 0.36
+      });
       const starGeo = this._geos.coralPolypStarGeo || this._geos.sphereLow;
       const roseGeo = this._geos.coralRoseScrollGeo || this._geos.coralScrollPlateGeo;
 
-      if (sh === 'coral_table' || sh === 'coral_fan') {
-        const baseRock = new THREE.Mesh(this._geos.coralRockBaseGeo || this._geos.sphereLow, rockMat);
-        baseRock.scale.set(0.64, 0.28, 0.60);
-        baseRock.position.y = 0.03;
-        root.add(baseRock);
-      }
+      const baseRock = new THREE.Mesh(this._geos.coralRockBaseGeo || this._geos.sphereLow, rockMat);
+      baseRock.scale.set(0.64, 0.28, 0.60);
+      baseRock.position.y = 0.03;
+      root.add(baseRock);
 
       const swayGroup = new THREE.Group();
       swayGroup.position.y = 0.06;
       root.add(swayGroup);
       anim.tailPivot = swayGroup;
 
-      if (sh === 'coral_soft') {
-        // 연산호(Dendronephthya): 깊이감 있는 다크 줄기 위로 보석빛 폴립 부케가 만개
-        const trunks = [
-          [0.00, -0.02, 0.00, 1.12, 0.03, 0.02],
-          [-0.20, -0.03, 0.12, 0.84, 0.24, -0.10],
-          [0.20, -0.03, -0.11, 0.82, -0.22, 0.12]
+      if (spec.id === 'jejublackcoral') {
+        // 제주 해송산호(Sea Pine): 짙은 흑갈색 분재 줄기·가지 + 뽀얀 살구빛 솔잎 클러스터 구름(5~6단)
+        baseRock.scale.set(0.76, 0.32, 0.72);
+        const barkMat = this._getCoralTexMat('#4a2520', 'polyp', false, {
+          keepTone: true,
+          emissiveScale: 0.08
+        });
+        const pineCreamMat = this._getCoralTexMat('#fff1e6', 'polyp', true, {
+          keepTone: true,
+          emissiveScale: 0.34
+        });
+
+        const stem = new THREE.Mesh(this._geos.coralFingerLobeGeo, barkMat);
+        stem.scale.set(0.95, 0.56, 0.90);
+        stem.position.y = -0.02;
+        stem.rotation.z = 0.14;
+        swayGroup.add(stem);
+
+        const limbs = [
+          { pos: [0.00, 0.14, 0.00], rot: [0.06, 0.2, 0.08], sx: 1.0, sc: 1.05, cloudY: 0.62, cloudX: 0.14, cloudZ: 0.02, cr: 1.15 },
+          { pos: [-0.04, 0.16, 0.03], rot: [0.16, 0.9, 0.56], sx: -1.0, sc: 0.88, cloudY: 0.44, cloudX: -0.26, cloudZ: 0.18, cr: 0.96 },
+          { pos: [0.05, 0.18, -0.02], rot: [-0.14, 2.5, -0.52], sx: 1.0, sc: 0.92, cloudY: 0.48, cloudX: 0.28, cloudZ: -0.14, cr: 1.00 },
+          { pos: [-0.03, 0.12, -0.04], rot: [-0.26, 3.8, 0.44], sx: -1.0, sc: 0.76, cloudY: 0.34, cloudX: -0.22, cloudZ: -0.22, cr: 0.84 },
+          { pos: [0.04, 0.13, 0.05], rot: [0.28, 5.2, -0.46], sx: 1.0, sc: 0.78, cloudY: 0.36, cloudX: 0.22, cloudZ: 0.20, cr: 0.86 },
+          { pos: [0.00, 0.24, 0.00], rot: [0.02, 1.4, -0.18], sx: -1.0, sc: 0.74, cloudY: 0.70, cloudX: -0.04, cloudZ: -0.04, cr: 0.92 }
         ];
+        limbs.forEach((lb, lIdx) => {
+          const arm = new THREE.Mesh(this._geos.coralAntlerGeo, barkMat);
+          arm.scale.set(lb.sx * lb.sc * 0.92, lb.sc, lb.sc * 0.92);
+          arm.position.set(lb.pos[0], lb.pos[1], lb.pos[2]);
+          arm.rotation.set(lb.rot[0], lb.rot[1], lb.rot[2]);
+          swayGroup.add(arm);
+
+          // 각 가지 끝단 솔잎 클러스터 구름(Flattened Pine-Needle Tuft Clouds)
+          const tuftOffsets = [
+            [0.00, 0.00, 0.00, 1.00],
+            [-0.075, -0.015, 0.045, 0.76],
+            [0.075, -0.012, -0.040, 0.74],
+            [0.01, 0.038, 0.02, 0.68]
+          ];
+          tuftOffsets.forEach(([ox, oy, oz, tSc], tIdx) => {
+            const mat = tIdx === 3 ? pineCreamMat : ((lIdx + tIdx) % 2 === 0 ? coralMatP : coralMatS);
+            const puff = new THREE.Mesh(this._geos.sphereLow, mat);
+            puff.scale.set(0.145 * lb.cr * tSc, 0.068 * lb.cr * tSc, 0.125 * lb.cr * tSc);
+            puff.position.set(lb.cloudX + ox * lb.cr, lb.cloudY + oy * lb.cr, lb.cloudZ + oz * lb.cr);
+            puff.rotation.y = lIdx * 0.9 + tIdx * 0.7;
+            swayGroup.add(puff);
+          });
+          const crownPad = new THREE.Mesh(starGeo, coralMatS);
+          crownPad.scale.set(0.68 * lb.cr, 0.42 * lb.cr, 0.68 * lb.cr);
+          crownPad.position.set(lb.cloudX, lb.cloudY + 0.025, lb.cloudZ);
+          crownPad.rotation.y = lIdx * 1.1;
+          swayGroup.add(crownPad);
+        });
+
+      } else if (sh === 'coral_soft') {
+        // 연산호 3종 (분홍바다맨드라미 · 제주 자색수지맨드라미 · 남해 밤수지맨드라미):
+        // 반투명 파스텔 수지 기둥 -> 중간 가지 -> 끝단 황금/진주 별꽃 폴립 왕관(3단 색감 대비)
+        const isPlum = spec.id === 'jeju_plum_coral';
+        const isBam = spec.id === 'bamsuji_coral';
+        baseRock.scale.set(isPlum ? 0.86 : 0.72, 0.30, isPlum ? 0.82 : 0.68);
+        const stalkTranslucentMat = this._getCoralTexMat(shiftFn(spec.primary, 0.95), 'polyp', false, {
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: true
+        });
+        const floretMat = this._getCoralTexMat(
+          isPlum ? '#faf5ff' : (isBam ? '#fef08a' : '#fff0f6'),
+          'polyp',
+          true,
+          { keepTone: true, emissiveScale: 0.42 }
+        );
+        const trunks = isPlum
+          ? [
+              [0.00, -0.02, 0.00, 1.18, 0.02, 0.02],
+              [-0.22, -0.03, 0.14, 0.92, 0.24, -0.10],
+              [0.23, -0.03, -0.12, 0.90, -0.22, 0.12],
+              [-0.08, -0.03, -0.22, 0.82, 0.14, 0.22]
+            ]
+          : (isBam
+            ? [
+                [0.00, -0.02, 0.00, 1.06, 0.04, 0.02],
+                [-0.24, -0.03, 0.08, 0.88, 0.32, -0.08],
+                [0.24, -0.03, -0.08, 0.88, -0.32, 0.08],
+                [0.04, -0.03, 0.21, 0.80, -0.12, -0.24],
+                [-0.06, -0.03, -0.21, 0.78, 0.14, 0.24]
+              ]
+            : [
+                [0.00, -0.02, 0.00, 1.12, 0.03, 0.02],
+                [-0.20, -0.03, 0.12, 0.86, 0.24, -0.10],
+                [0.20, -0.03, -0.11, 0.85, -0.22, 0.12]
+              ]);
         trunks.forEach(([tx, ty, tz, tSc, rz, rx], tIdx) => {
           const branchWrap = new THREE.Group();
           branchWrap.position.set(tx, ty, tz);
-          branchWrap.rotation.set(rx, tIdx * 1.2, rz);
+          branchWrap.rotation.set(rx, tIdx * 1.15, rz);
 
-          const stalk = new THREE.Mesh(this._geos.coralFingerLobeGeo, stalkDarkMat);
-          stalk.scale.set(1.36 * tSc, 0.78 * tSc, 1.30 * tSc);
+          const stalk = new THREE.Mesh(this._geos.coralFingerLobeGeo, stalkTranslucentMat);
+          stalk.scale.set(1.32 * tSc, 0.82 * tSc, 1.26 * tSc);
           branchWrap.add(stalk);
 
           const lobes = [
-            [0.00, 0.24, 0.00, 1.06, 0.05, 0.0],
-            [-0.15, 0.20, 0.09, 0.88, 0.34, 0.6],
-            [0.16, 0.21, -0.08, 0.90, -0.32, 2.2],
-            [-0.10, 0.16, -0.14, 0.78, 0.28, 3.8],
-            [0.12, 0.16, 0.14, 0.80, -0.30, 5.1]
+            [0.00, 0.25, 0.00, 1.05, 0.06, 0.0],
+            [-0.14, 0.21, 0.09, 0.88, 0.36, 0.6],
+            [0.15, 0.22, -0.08, 0.90, -0.34, 2.2],
+            [-0.10, 0.17, -0.13, 0.78, 0.28, 3.8],
+            [0.11, 0.17, 0.13, 0.80, -0.30, 5.1]
           ];
           lobes.forEach(([lx, ly, lz, sc, tilt, yaw], idx) => {
-            const lb = new THREE.Mesh(this._geos.coralFingerLobeGeo, (tIdx + idx) % 2 === 0 ? coralMatP : coralMatS);
-            lb.scale.set(sc * tSc * 0.96, sc * tSc * 1.04, sc * tSc * 0.92);
-            lb.position.set(lx * tSc, ly * tSc, lz * tSc);
-            lb.rotation.set(Math.sin(yaw) * Math.abs(tilt) * 0.5, yaw, tilt);
-            branchWrap.add(lb);
+            const lobeWrap = new THREE.Group();
+            lobeWrap.position.set(lx * tSc, ly * tSc, lz * tSc);
+            lobeWrap.rotation.set(Math.sin(yaw) * Math.abs(tilt) * 0.48, yaw, tilt);
 
-            if (idx < 3) {
-              const crown = new THREE.Mesh(starGeo, idx === 0 ? tipPearlMat : coralMatS);
-              crown.scale.setScalar(0.52 * sc * tSc);
-              crown.position.set((lx + Math.sin(tilt) * 0.07) * tSc, (ly + 0.46 * sc) * tSc, lz * tSc);
-              crown.rotation.y = yaw;
-              branchWrap.add(crown);
-            }
+            const lb = new THREE.Mesh(this._geos.coralFingerLobeGeo, (tIdx + idx) % 2 === 0 ? coralMatP : coralMatS);
+            lb.scale.set(sc * tSc * 0.94, sc * tSc * 1.04, sc * tSc * 0.90);
+            lobeWrap.add(lb);
+
+            // 정확한 가지 끝단((0.11, 0.52, 0) * scale)에 별꽃 폴립 왕관 2단 꽃송이 + 중심 보석 구슬 배치
+            const tipX = 0.105 * sc * tSc * 0.94;
+            const tipY = 0.505 * sc * tSc * 1.04;
+            const crown = new THREE.Mesh(starGeo, floretMat);
+            crown.scale.setScalar(0.56 * sc * tSc);
+            crown.position.set(tipX, tipY, 0);
+            crown.rotation.y = yaw;
+            lobeWrap.add(crown);
+
+            const secCrown = new THREE.Mesh(starGeo, idx % 2 === 0 ? coralMatS : tipPearlMat);
+            secCrown.scale.setScalar(0.42 * sc * tSc);
+            secCrown.position.set(tipX, tipY + 0.018, 0);
+            secCrown.rotation.y = yaw + 0.4;
+            lobeWrap.add(secCrown);
+
+            const pearlBead = new THREE.Mesh(this._geos.sphereLow, tipPearlMat);
+            pearlBead.scale.setScalar(0.036 * sc * tSc);
+            pearlBead.position.set(tipX, tipY + 0.03, 0);
+            lobeWrap.add(pearlBead);
+
+            branchWrap.add(lobeWrap);
           });
           swayGroup.add(branchWrap);
         });
+
       } else if (sh === 'coral_fan') {
-        // 해송·왕부채산호(Gorgonian Sea Fan): 9갈래 유려한 S자 주맥 + 서로 교차하는 섬세한 레이스 부채망 + 미세 꽃망울 폴립
+        // 홍산호 부채산호(Gorgonian Sea Fan): 9갈래 S자 주맥 + 이중 교차 레이스 망 + 진주빛 꽃망울 폴립
         const holdfast = new THREE.Mesh(this._geos.coralFingerLobeGeo, coralMatP);
-        holdfast.scale.set(0.65, 0.38, 0.52);
+        holdfast.scale.set(0.68, 0.38, 0.54);
         holdfast.position.y = -0.02;
         swayGroup.add(holdfast);
 
@@ -6969,6 +7081,13 @@ class SeaCreaturesManager {
             swayGroup.add(crossB);
           }
 
+          // 진주빛 미세 폴립 꽃봉오리 점찍기 + 가장자리 별꽃
+          const budR = 0.56 * hScale;
+          const tipBud = new THREE.Mesh(this._geos.sphereLow, tipPearlMat);
+          tipBud.scale.setScalar(0.028);
+          tipBud.position.set(Math.sin(ang) * budR, 0.08 + Math.cos(ang) * budR, (idx % 2 === 0 ? 1 : -1) * 0.016);
+          swayGroup.add(tipBud);
+
           if (idx % 2 === 0) {
             const blossom = new THREE.Mesh(starGeo, tipPearlMat);
             blossom.scale.setScalar(0.38);
@@ -6978,8 +7097,13 @@ class SeaCreaturesManager {
             swayGroup.add(blossom);
           }
         });
+
       } else if (sh === 'coral_stag') {
-        // 사슴뿔산호(Acropora cervicornis): 9갈래 곡선 주가지 + 상·중단 비대칭 Y자 분지와 진주 생장점 새순
+        // 에메랄드 사슴뿔산호(Acropora): 9갈래 곡선 주가지 + 끝단 크림·아이스 민트 빛나는 축 생장점 팁(#ecfdf5)!
+        const axialTipMat = this._getCoralTexMat('#ecfdf5', 'polyp', true, {
+          keepTone: true,
+          emissiveScale: 0.46
+        });
         const antlers = [
           [0.00, 0.00, 0.00, 0.05, 0.0, 1.22],
           [-0.14, 0.02, 0.09, 0.36, 0.6, 1.06],
@@ -6992,28 +7116,57 @@ class SeaCreaturesManager {
           [0.05, 0.01, -0.22, -0.44, 3.1, 0.80]
         ];
         antlers.forEach(([ax, ay, az, tilt, yaw, sc], idx) => {
-          const mainBr = new THREE.Mesh(this._geos.coralAntlerGeo, coralMatP);
-          mainBr.scale.set((idx % 2 === 0 ? 1 : -1) * sc, sc, sc);
-          mainBr.position.set(ax, ay, az);
-          mainBr.rotation.set(Math.sin(yaw) * 0.20, yaw, tilt);
-          swayGroup.add(mainBr);
+          const sxSign = idx % 2 === 0 ? 1 : -1;
+          const mainWrap = new THREE.Group();
+          mainWrap.position.set(ax, ay, az);
+          mainWrap.rotation.set(Math.sin(yaw) * 0.20, yaw, tilt);
 
-          const upperTine = new THREE.Mesh(this._geos.coralAntlerGeo, idx % 2 === 0 ? coralMatS : tipPearlMat);
-          upperTine.scale.set((idx % 2 === 0 ? -0.64 : 0.64) * sc, 0.58 * sc, 0.64 * sc);
-          upperTine.position.set(ax - Math.sin(tilt) * 0.21 * sc, ay + 0.24 * sc, az + Math.cos(yaw) * 0.08 * sc);
-          upperTine.rotation.set(0.24, yaw + 0.85, tilt * 1.42);
-          swayGroup.add(upperTine);
+          const mainBr = new THREE.Mesh(this._geos.coralAntlerGeo, coralMatP);
+          mainBr.scale.set(sxSign * sc, sc, sc);
+          mainWrap.add(mainBr);
+
+          const mainTip = new THREE.Mesh(this._geos.sphereLow, axialTipMat);
+          mainTip.scale.set(0.032 * sc, 0.042 * sc, 0.032 * sc);
+          mainTip.position.set(0.16 * sxSign * sc, 0.515 * sc, 0.04 * sc);
+          mainWrap.add(mainTip);
+          swayGroup.add(mainWrap);
+
+          const tineWrap = new THREE.Group();
+          const tineSign = idx % 2 === 0 ? -1 : 1;
+          tineWrap.position.set(ax - Math.sin(tilt) * 0.21 * sc, ay + 0.24 * sc, az + Math.cos(yaw) * 0.08 * sc);
+          tineWrap.rotation.set(0.24, yaw + 0.85, tilt * 1.42);
+          const upperTine = new THREE.Mesh(this._geos.coralAntlerGeo, idx % 2 === 0 ? coralMatS : coralMatP);
+          upperTine.scale.set(tineSign * 0.64 * sc, 0.58 * sc, 0.64 * sc);
+          tineWrap.add(upperTine);
+
+          const tineTip = new THREE.Mesh(this._geos.sphereLow, axialTipMat);
+          tineTip.scale.set(0.025 * sc, 0.034 * sc, 0.025 * sc);
+          tineTip.position.set(0.16 * tineSign * 0.64 * sc, 0.515 * 0.58 * sc, 0.04 * 0.64 * sc);
+          tineWrap.add(tineTip);
+          swayGroup.add(tineWrap);
 
           if (idx < 6) {
-            const sideSprout = new THREE.Mesh(this._geos.coralAntlerGeo, tipPearlMat);
+            const sproutWrap = new THREE.Group();
+            sproutWrap.position.set(ax - Math.sin(tilt) * 0.12 * sc, ay + 0.14 * sc, az - Math.sin(yaw) * 0.06 * sc);
+            sproutWrap.rotation.set(-0.22, yaw - 0.9, -tilt * 0.85);
+            const sideSprout = new THREE.Mesh(this._geos.coralAntlerGeo, coralMatS);
             sideSprout.scale.set(0.46 * sc, 0.42 * sc, 0.46 * sc);
-            sideSprout.position.set(ax - Math.sin(tilt) * 0.12 * sc, ay + 0.14 * sc, az - Math.sin(yaw) * 0.06 * sc);
-            sideSprout.rotation.set(-0.22, yaw - 0.9, -tilt * 0.85);
-            swayGroup.add(sideSprout);
+            sproutWrap.add(sideSprout);
+
+            const sproutTip = new THREE.Mesh(this._geos.sphereLow, axialTipMat);
+            sproutTip.scale.set(0.022 * sc, 0.028 * sc, 0.022 * sc);
+            sproutTip.position.set(0.16 * 0.46 * sc, 0.515 * 0.42 * sc, 0.04 * 0.46 * sc);
+            sproutWrap.add(sproutTip);
+            swayGroup.add(sproutWrap);
           }
         });
+
       } else if (sh === 'coral_table') {
-        // 테이블산호·판상 빛산호(Acropora hyacinthus / Montipora): 석회 받침기둥 위로 4단 나선 프릴 테라스 + 장미 스크롤 코어 & 어린 새순!
+        // 비취 층층테이블산호(Acropora hyacinthus): 4단 나선 테라스 + 밝은 레이스 성장 테두리 + 표면에 솟은 작은 생장 뿔
+        const rimGlowMat = this._getCoralTexMat('#ecfeff', 'plate', true, {
+          keepTone: true,
+          emissiveScale: 0.40
+        });
         const ped = new THREE.Mesh(this._geos.coralFingerLobeGeo, rockMat);
         ped.scale.set(1.02, 0.92, 0.98);
         ped.position.y = -0.02;
@@ -7031,45 +7184,102 @@ class SeaCreaturesManager {
           plate.position.set(tx, ty, tz);
           plate.rotation.set((lv - 1.5) * 0.05, yaw, (lv % 2 === 0 ? 1 : -1) * 0.06);
           swayGroup.add(plate);
+
+          if (!useRose && lv >= 1) {
+            const laceRim = new THREE.Mesh(this._geos.coralScrollPlateGeo, rimGlowMat);
+            laceRim.scale.set(sc * 1.11, 0.52, sc * 0.99);
+            laceRim.position.set(tx, ty - 0.012, tz);
+            laceRim.rotation.copy(plate.rotation);
+            swayGroup.add(laceRim);
+          }
         });
 
-        for (let b = 0; b < 5; b++) {
-          const ba = b * 1.256 + 0.4;
-          const br = 0.14 + (b % 2) * 0.16;
-          const sprout = new THREE.Mesh(this._geos.coralAntlerGeo, b % 2 === 0 ? tipPearlMat : coralMatS);
-          sprout.scale.setScalar(0.38);
-          sprout.position.set(-0.04 + Math.cos(ba) * br, 0.41 + (b % 2) * 0.05, 0.03 + Math.sin(ba) * br);
-          sprout.rotation.y = ba;
-          swayGroup.add(sprout);
+        for (let b = 0; b < 7; b++) {
+          const ba = b * 0.90 + 0.4;
+          const br = 0.12 + (b % 3) * 0.13;
+          const twigWrap = new THREE.Group();
+          twigWrap.position.set(-0.04 + Math.cos(ba) * br, 0.41 + (b % 2) * 0.05, 0.03 + Math.sin(ba) * br);
+          twigWrap.rotation.y = ba;
+          const sprout = new THREE.Mesh(this._geos.coralAntlerGeo, coralMatS);
+          sprout.scale.setScalar(0.32);
+          twigWrap.add(sprout);
+
+          const twigTip = new THREE.Mesh(this._geos.sphereLow, rimGlowMat);
+          twigTip.scale.setScalar(0.018);
+          twigTip.position.set(0.16 * 0.32, 0.515 * 0.32, 0.04 * 0.32);
+          twigWrap.add(twigTip);
+          swayGroup.add(twigWrap);
         }
+
       } else if (sh === 'coral_bubble') {
-        // 거품산호(Plerogyra sinuosa): 영롱한 진주 반광택 타원 포도송이 기포 15알 + 중앙 별꽃 청소촉수 포인트
-        const coreDome = new THREE.Mesh(this._geos.coralBrainDomeGeo, coralMatP);
-        coreDome.scale.set(0.74, 0.58, 0.72);
-        coreDome.position.y = 0.04;
+        // 자수정 거품산호(Plerogyra sinuosa): 반투명 포도알 거품 막 + 내부 짙은 자수정 석회 코어 구슬 겹층!
+        const darkCoreMat = this._getCoralTexMat('#7c3aed', 'brain', false, {
+          keepTone: true,
+          emissiveScale: 0.16
+        });
+        const outerVesicleMatP = this._getCoralTexMat(spec.primary, 'glossy', true, {
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          emissiveScale: 0.24
+        });
+        const outerVesicleMatS = this._getCoralTexMat(spec.secondary, 'glossy', true, {
+          transparent: true,
+          opacity: 0.76,
+          depthWrite: false,
+          emissiveScale: 0.28
+        });
+
+        const coreDome = new THREE.Mesh(this._geos.coralBrainDomeGeo, darkCoreMat);
+        coreDome.scale.set(0.76, 0.56, 0.74);
+        coreDome.position.y = 0.03;
         swayGroup.add(coreDome);
 
         for (let i = 0; i < 15; i++) {
           const phi = Math.acos(1 - (i + 0.5) / 15);
           const theta = i * 2.39996;
-          const vesicle = new THREE.Mesh(this._geos.sphere, i % 3 === 0 ? coralMatS : coralMatP);
           const rx = 0.15 + (i % 3) * 0.042;
+          const px = Math.sin(phi) * Math.cos(theta) * 0.31;
+          const py = 0.14 + Math.abs(Math.cos(phi)) * 0.26;
+          const pz = Math.sin(phi) * Math.sin(theta) * 0.29;
+          const rotX = (i % 3 - 1) * 0.15;
+
+          // 내부 불투명 짙은 보라 핵(Nucleus) 먼저 추가
+          const innerNucleus = new THREE.Mesh(this._geos.sphereLow, darkCoreMat);
+          innerNucleus.scale.set(rx * 0.98, rx * 0.70, rx * 0.80);
+          innerNucleus.position.set(px, py - 0.01, pz);
+          innerNucleus.rotation.set(rotX, -theta, 0.10);
+          swayGroup.add(innerNucleus);
+
+          // 바깥 반투명 영롱한 물방울 껍질
+          const vesicle = new THREE.Mesh(this._geos.sphere, i % 3 === 0 ? outerVesicleMatS : outerVesicleMatP);
           vesicle.scale.set(rx * 2.15, rx * 1.48, rx * 1.72);
-          vesicle.position.set(
-            Math.sin(phi) * Math.cos(theta) * 0.31,
-            0.14 + Math.abs(Math.cos(phi)) * 0.26,
-            Math.sin(phi) * Math.sin(theta) * 0.29
-          );
-          vesicle.rotation.set((i % 3 - 1) * 0.15, -theta, 0.10);
+          vesicle.position.set(px, py, pz);
+          vesicle.rotation.set(rotX, -theta, 0.10);
           swayGroup.add(vesicle);
         }
 
+        // 틈새 작은 위성 버블 8알
+        for (let m = 0; m < 8; m++) {
+          const ma = (m / 8) * Math.PI * 2 + 0.38;
+          const mb = new THREE.Mesh(this._geos.sphereLow, outerVesicleMatS);
+          const mr = 0.07 + (m % 2) * 0.025;
+          mb.scale.set(mr * 1.2, mr * 0.95, mr * 1.1);
+          mb.position.set(Math.cos(ma) * 0.38, 0.10 + (m % 3) * 0.05, Math.sin(ma) * 0.35);
+          swayGroup.add(mb);
+        }
+
         const innerCrown = new THREE.Mesh(starGeo, tipPearlMat);
-        innerCrown.scale.setScalar(0.82);
-        innerCrown.position.y = 0.38;
+        innerCrown.scale.setScalar(0.68);
+        innerCrown.position.y = 0.37;
         swayGroup.add(innerCrown);
+
       } else if (sh === 'coral_tube') {
-        // 태양 튜브산호·굴뚝해면(Tubastraea / Aplysina): 세로 골주름 나팔관 8송이 + 입구마다 활짝 피어난 황금·진주 별꽃 촉수 화관!
+        // 황금 태양산호(Tubastraea): 주름 나팔관 8송이 + 입구마다 2단 겹별꽃 촉수 왕관 & 중심 진주 구슬!
+        const mouthPearlMat = this._getCoralTexMat('#fffbeb', 'glossy', true, {
+          keepTone: true,
+          emissiveScale: 0.44
+        });
         const tubes = [
           [0.00, 0.00, 1.12, 0.03, 0.02],
           [-0.22, 0.12, 0.90, 0.16, -0.10],
@@ -7091,91 +7301,299 @@ class SeaCreaturesManager {
           pipeWrap.add(tube);
 
           const crown = new THREE.Mesh(starGeo, idx % 2 === 0 ? tipPearlMat : coralMatS);
-          crown.scale.setScalar(wSc * 0.82);
+          crown.scale.setScalar(wSc * 0.84);
           crown.position.y = 0.56 * sc;
           pipeWrap.add(crown);
 
+          const upperCrown = new THREE.Mesh(starGeo, coralMatS);
+          upperCrown.scale.setScalar(wSc * 0.62);
+          upperCrown.position.y = 0.58 * sc;
+          upperCrown.rotation.y = Math.PI * 0.125;
+          pipeWrap.add(upperCrown);
+
+          const pearl = new THREE.Mesh(this._geos.sphereLow, mouthPearlMat);
+          pearl.scale.setScalar(0.048 * wSc);
+          pearl.position.y = 0.575 * sc;
+          pipeWrap.add(pearl);
+
           swayGroup.add(pipeWrap);
         });
-      } else if (sh === 'coral_flowerbed') {
-        // 조안시드·리코르데아 보석 산호 화단(Zoanthid / Ricordea): 프릴 원반 + 별꽃 구강 디스크 9송이 군락!
-        baseRock.scale.set(1.26, 0.94, 1.18);
-        const polyps = [
-          [0.00, 0.17, 0.00, 0.46],
-          [-0.28, 0.14, 0.16, 0.37],
-          [0.29, 0.15, -0.12, 0.39],
-          [-0.18, 0.13, -0.25, 0.34],
-          [0.20, 0.12, 0.24, 0.35],
-          [-0.42, 0.09, -0.08, 0.30],
-          [0.40, 0.10, 0.12, 0.31],
-          [0.02, 0.11, -0.35, 0.29],
-          [-0.04, 0.11, 0.36, 0.28]
-        ];
-        polyps.forEach(([px, py, pz, sc], idx) => {
-          const disc = new THREE.Mesh(this._geos.coralScrollPlateGeo, idx % 2 === 0 ? coralMatP : coralMatS);
-          disc.scale.set(sc * 1.18, 0.82, sc * 1.10);
-          disc.position.set(px, py, pz);
-          disc.rotation.set(pz * 0.32, idx * 0.95, -px * 0.32);
-          swayGroup.add(disc);
 
-          const starMouth = new THREE.Mesh(starGeo, idx % 3 === 0 ? tipPearlMat : (idx % 2 === 0 ? coralMatS : coralMatP));
-          starMouth.scale.setScalar(sc * 0.96);
-          starMouth.position.set(px, py + 0.042, pz);
-          starMouth.rotation.set(pz * 0.32, idx * 0.95 + 0.4, -px * 0.32);
-          swayGroup.add(starMouth);
-        });
-      } else if (sh === 'coral_anemone') {
-        // 버블팁 말미잘 군락(Entacmaea quadricolor): 주름 기둥 + 구강 별꽃 코어 + 내·외륜 22촉수 풍성한 꽃다발
+      } else if (spec.id === 'pearl_anemone_bed') {
+        // 홍옥 말미잘 꽃밭(Entacmaea quadricolor): 주름 기둥 + 구강 링 + 22개 촉수 끝마다 진주·네온핑크 버블팁 구슬!
         baseRock.scale.set(1.18, 0.92, 1.12);
+        const oralRingMat = this._getCoralTexMat('#fb7185', 'polyp', true, {
+          keepTone: true,
+          emissiveScale: 0.34
+        });
+        const pearlBubbleMat = this._getCoralTexMat('#ffe4f2', 'glossy', true, {
+          keepTone: true,
+          emissiveScale: 0.45
+        });
+        const neonBubbleMat = this._getCoralTexMat('#ff85b3', 'glossy', true, {
+          keepTone: true,
+          emissiveScale: 0.40
+        });
+
         const column = new THREE.Mesh(this._geos.coralBrainDomeGeo, coralMatP);
         column.scale.set(0.94, 0.56, 0.90);
         column.position.y = 0.02;
         swayGroup.add(column);
 
-        const coreStar = new THREE.Mesh(starGeo, tipPearlMat);
-        coreStar.scale.setScalar(0.88);
-        coreStar.position.y = 0.24;
+        const coreStar = new THREE.Mesh(starGeo, oralRingMat);
+        coreStar.scale.setScalar(0.86);
+        coreStar.position.y = 0.23;
         swayGroup.add(coreStar);
 
         for (let i = 0; i < 22; i++) {
           const isInner = i < 8;
           const subIdx = isInner ? i : (i - 8);
-          const ringR = isInner ? 0.13 : 0.29;
+          const ringR = isInner ? 0.125 : 0.285;
           const ang = (subIdx / (isInner ? 8 : 14)) * Math.PI * 2 + (isInner ? 0.22 : 0);
           const tx = Math.cos(ang) * ringR;
           const tz = Math.sin(ang) * ringR;
-          const sc = isInner ? 0.82 : 0.68;
+          const sc = isInner ? 0.84 : 0.68;
+
+          const tentWrap = new THREE.Group();
+          tentWrap.position.set(tx, isInner ? 0.16 : 0.13, tz);
+          tentWrap.rotation.set(tz * (isInner ? 0.62 : 1.02), -ang, -tx * (isInner ? 0.62 : 1.02));
+
           const tent = new THREE.Mesh(this._geos.coralFingerLobeGeo, (i % 2 === 0 || isInner) ? coralMatS : coralMatP);
-          tent.scale.set(0.56 * sc, sc, 0.56 * sc);
-          tent.position.set(tx, isInner ? 0.16 : 0.13, tz);
-          tent.rotation.set(tz * (isInner ? 0.65 : 1.05), -ang, -tx * (isInner ? 0.65 : 1.05));
-          swayGroup.add(tent);
+          tent.scale.set(0.54 * sc, sc, 0.54 * sc);
+          tentWrap.add(tent);
+
+          // 촉수 정확한 끝점((0.11 * 0.54 * sc, 0.52 * sc, 0))에 통통한 버블팁 구슬 배치!
+          const tipBubble = new THREE.Mesh(this._geos.sphereLow, (i % 2 === 0) ? pearlBubbleMat : neonBubbleMat);
+          tipBubble.scale.setScalar((isInner ? 0.056 : 0.048) * sc);
+          tipBubble.position.set(0.11 * 0.54 * sc, 0.505 * sc, 0);
+          tentWrap.add(tipBubble);
+
+          swayGroup.add(tentWrap);
         }
-      } else if (sh === 'coral_lotus') {
-        // 별빛 크리스탈 연꽃 스크롤 산호(Turbinaria / Montipora foliosa): 3단 장미 나선 엽상체 + 중앙 별꽃 산호충 보석!
-        baseRock.scale.set(1.22, 0.92, 1.16);
-        const layers = [
-          { cnt: 6, r: 0.26, y: 0.08, tilt: 0.28, sc: 0.68, rose: false },
-          { cnt: 6, r: 0.16, y: 0.19, tilt: 0.42, sc: 0.66, rose: true },
-          { cnt: 5, r: 0.07, y: 0.30, tilt: 0.55, sc: 0.48, rose: true }
+
+      } else if (spec.id === 'star_cushion_coral') {
+        // 은하수 별쿠션산호 꽃밭(Clavularia / Star-polyp Cushion): 포근한 쿠션 덩어리 + 작은 8각 별꽃 폴립 16송이 & 별빛 핵!
+        baseRock.scale.set(1.22, 0.90, 1.16);
+        const starGoldMat = this._getCoralTexMat('#fef08a', 'polyp', true, {
+          keepTone: true,
+          emissiveScale: 0.44
+        });
+        const cushions = [
+          [0.00, 0.04, 0.00, 0.96, 0.66, 0.90, coralMatP],
+          [-0.28, 0.03, 0.14, 0.72, 0.52, 0.68, coralMatS],
+          [0.27, 0.03, -0.11, 0.74, 0.54, 0.68, coralMatP],
+          [0.06, 0.02, 0.25, 0.58, 0.44, 0.56, coralMatS]
         ];
-        layers.forEach((ly, lIdx) => {
-          for (let k = 0; k < ly.cnt; k++) {
-            const a = (k / ly.cnt) * Math.PI * 2 + lIdx * 0.62;
-            const mat = lIdx === 2 ? tipPearlMat : ((k + lIdx) % 2 === 0 ? coralMatP : coralMatS);
-            const folia = new THREE.Mesh(ly.rose ? roseGeo : this._geos.coralScrollPlateGeo, mat);
-            folia.scale.set(ly.sc, 1.06, ly.sc * 0.90);
-            folia.position.set(Math.cos(a) * ly.r, ly.y + (k % 2) * 0.018, Math.sin(a) * ly.r);
-            folia.rotation.set(Math.sin(a) * ly.tilt, -a + 0.3, -Math.cos(a) * ly.tilt);
-            swayGroup.add(folia);
+        cushions.forEach(([cx, cy, cz, sx, sy, sz, mat]) => {
+          const mound = new THREE.Mesh(this._geos.coralBrainDomeGeo, mat);
+          mound.scale.set(sx, sy, sz);
+          mound.position.set(cx, cy, cz);
+          swayGroup.add(mound);
+        });
+
+        for (let k = 0; k < 16; k++) {
+          const ring = k < 6 ? 0.14 : (k < 12 ? 0.28 : 0.39);
+          const ang = k * 2.39996;
+          const px = Math.cos(ang) * ring;
+          const pz = Math.sin(ang) * ring * 0.92;
+          const py = k < 6 ? 0.30 : (k < 12 ? 0.22 : 0.14);
+
+          const floretWrap = new THREE.Group();
+          floretWrap.position.set(px, py, pz);
+          floretWrap.rotation.set(pz * 0.9, ang, -px * 0.9);
+
+          const polyp = new THREE.Mesh(starGeo, k % 2 === 0 ? tipPearlMat : coralMatS);
+          polyp.scale.setScalar(k < 6 ? 0.42 : 0.34);
+          floretWrap.add(polyp);
+
+          const starGem = new THREE.Mesh(this._geos.sphereLow, starGoldMat);
+          starGem.scale.setScalar(0.025);
+          starGem.position.y = 0.026;
+          floretWrap.add(starGem);
+
+          swayGroup.add(floretWrap);
+        }
+
+      } else if (spec.id === 'pastel_carnation_coral') {
+        // 다홍 카네이션산호 꽃밭(Capnella / Sinularia): 반투명 줄기 위 프릴 꽃잎 부케 다발 5송이!
+        baseRock.scale.set(1.18, 0.90, 1.12);
+        const carnationStalkMat = this._getCoralTexMat(shiftFn(spec.primary, 0.93), 'polyp', false, {
+          transparent: true,
+          opacity: 0.80,
+          depthWrite: true
+        });
+        const bouquets = [
+          [0.00, 0.00, 0.00, 1.00, 0.02, 0.04],
+          [-0.25, -0.01, 0.14, 0.80, 0.22, -0.10],
+          [0.25, -0.01, -0.12, 0.82, -0.20, 0.10],
+          [-0.12, -0.02, -0.23, 0.72, 0.14, 0.18],
+          [0.14, -0.02, 0.22, 0.74, -0.14, -0.16]
+        ];
+        bouquets.forEach(([bx, by, bz, sc, rz, rx], bIdx) => {
+          const bWrap = new THREE.Group();
+          bWrap.position.set(bx, by, bz);
+          bWrap.rotation.set(rx, bIdx * 1.1, rz);
+
+          const stem = new THREE.Mesh(this._geos.coralFingerLobeGeo, carnationStalkMat);
+          stem.scale.set(1.15 * sc, 0.64 * sc, 1.10 * sc);
+          bWrap.add(stem);
+
+          // 겹겹이 모인 프릴 카네이션 꽃잎 컵 2단 + 끝단 화사한 꽃술
+          const ruffleA = new THREE.Mesh(roseGeo, bIdx % 2 === 0 ? coralMatP : coralMatS);
+          ruffleA.scale.set(0.46 * sc, 1.35 * sc, 0.44 * sc);
+          ruffleA.position.set(0.05 * sc, 0.25 * sc, 0);
+          bWrap.add(ruffleA);
+
+          const ruffleB = new THREE.Mesh(roseGeo, tipPearlMat);
+          ruffleB.scale.set(0.32 * sc, 1.45 * sc, 0.30 * sc);
+          ruffleB.position.set(0.06 * sc, 0.31 * sc, 0);
+          ruffleB.rotation.set(0.18, bIdx * 0.9 + 0.7, -0.12);
+          bWrap.add(ruffleB);
+
+          const starHead = new THREE.Mesh(starGeo, coralMatS);
+          starHead.scale.setScalar(0.55 * sc);
+          starHead.position.set(0.06 * sc, 0.35 * sc, 0);
+          bWrap.add(starHead);
+
+          swayGroup.add(bWrap);
+        });
+
+      } else if (sh === 'coral_flowerbed') {
+        // 별꽃 데이지산호 꽃밭(Daisy Star-Polyp Bed): 짧고 산뜻한 꽃받침 줄기 + 16갈래 이중 데이지 꽃잎 & 노란 꽃술!
+        baseRock.scale.set(1.26, 0.92, 1.18);
+        const daisyGoldMat = this._getCoralTexMat('#fde047', 'polyp', true, {
+          keepTone: true,
+          emissiveScale: 0.45
+        });
+        const stolonMat = this._getCoralTexMat('#99d5e8', 'polyp', false);
+        const polyps = [
+          [0.00, 0.19, 0.00, 0.48],
+          [-0.27, 0.15, 0.15, 0.39],
+          [0.28, 0.16, -0.12, 0.41],
+          [-0.18, 0.14, -0.24, 0.35],
+          [0.20, 0.13, 0.23, 0.36],
+          [-0.41, 0.10, -0.07, 0.31],
+          [0.39, 0.11, 0.12, 0.32],
+          [0.02, 0.12, -0.34, 0.30],
+          [-0.04, 0.12, 0.35, 0.29],
+          [-0.31, 0.11, -0.22, 0.27],
+          [0.30, 0.11, 0.24, 0.27]
+        ];
+        polyps.forEach(([px, py, pz, sc], idx) => {
+          const daisyWrap = new THREE.Group();
+          daisyWrap.position.set(px, py - 0.07, pz);
+          daisyWrap.rotation.set(pz * 0.38, idx * 0.95, -px * 0.38);
+
+          const calyx = new THREE.Mesh(this._geos.coralFlutedTubeGeo, stolonMat);
+          calyx.scale.set(sc * 0.56, 0.16, sc * 0.56);
+          daisyWrap.add(calyx);
+
+          const starLayerA = new THREE.Mesh(starGeo, idx % 2 === 0 ? coralMatP : coralMatS);
+          starLayerA.scale.set(sc * 1.48, 1.12, sc * 1.48);
+          starLayerA.position.y = 0.09;
+          daisyWrap.add(starLayerA);
+
+          const starLayerB = new THREE.Mesh(starGeo, idx % 3 === 0 ? tipPearlMat : coralMatS);
+          starLayerB.scale.set(sc * 1.24, 1.08, sc * 1.24);
+          starLayerB.position.y = 0.105;
+          starLayerB.rotation.y = Math.PI * 0.125;
+          daisyWrap.add(starLayerB);
+
+          const pollen = new THREE.Mesh(this._geos.sphereLow, daisyGoldMat);
+          pollen.scale.set(sc * 0.13, sc * 0.08, sc * 0.13);
+          pollen.position.y = 0.12;
+          daisyWrap.add(pollen);
+
+          swayGroup.add(daisyWrap);
+        });
+
+      } else if (spec.id === 'lavender_plate_coral') {
+        // 자수정 장미꽃잎산호(Montipora foliosa / Rose Coral): 바깥에서 안으로 겹겹이 말려든 동심 겹장미 소용돌이 + 중심 진주알!
+        baseRock.scale.set(1.22, 0.90, 1.16);
+        const rosePearlMat = this._getCoralTexMat('#f5f3ff', 'glossy', true, {
+          keepTone: true,
+          emissiveScale: 0.45
+        });
+        const outerShelf = new THREE.Mesh(this._geos.coralScrollPlateGeo, coralMatP);
+        outerShelf.scale.set(1.16, 0.92, 1.08);
+        outerShelf.position.y = 0.08;
+        swayGroup.add(outerShelf);
+
+        const whorls = [
+          { cnt: 7, r: 0.25, y: 0.11, tilt: 0.30, sc: 0.62, mat: coralMatS },
+          { cnt: 6, r: 0.15, y: 0.20, tilt: 0.46, sc: 0.56, mat: coralMatP },
+          { cnt: 5, r: 0.075, y: 0.29, tilt: 0.64, sc: 0.44, mat: coralMatS },
+          { cnt: 3, r: 0.03, y: 0.36, tilt: 0.82, sc: 0.32, mat: tipPearlMat }
+        ];
+        whorls.forEach((wh, wIdx) => {
+          for (let k = 0; k < wh.cnt; k++) {
+            const a = (k / wh.cnt) * Math.PI * 2 + wIdx * 0.78;
+            const petal = new THREE.Mesh(roseGeo, wh.mat);
+            petal.scale.set(wh.sc, 1.08, wh.sc * 0.88);
+            petal.position.set(Math.cos(a) * wh.r, wh.y + (k % 2) * 0.012, Math.sin(a) * wh.r);
+            petal.rotation.set(Math.sin(a) * wh.tilt, -a + 0.55, -Math.cos(a) * wh.tilt);
+            swayGroup.add(petal);
           }
         });
-        const lotusCore = new THREE.Mesh(starGeo, tipPearlMat);
-        lotusCore.scale.setScalar(0.84);
-        lotusCore.position.y = 0.42;
-        swayGroup.add(lotusCore);
+
+        const centerGem = new THREE.Mesh(this._geos.sphereLow, rosePearlMat);
+        centerGem.scale.setScalar(0.068);
+        centerGem.position.y = 0.38;
+        swayGroup.add(centerGem);
+
+      } else if (sh === 'coral_lotus') {
+        // 비취 연꽃산호 꽃밭(Mint Lotus Coral): 활짝 핀 2단 타원 연꽃잎 왕관 + 중앙 황금 연밥 돔 & 맑은 이슬 구슬!
+        baseRock.scale.set(1.22, 0.90, 1.16);
+        const lotusGoldMat = this._getCoralTexMat('#fde047', 'polyp', true, {
+          keepTone: true,
+          emissiveScale: 0.42
+        });
+        const dewPearlMat = this._getCoralTexMat('#ecfeff', 'glossy', true, {
+          keepTone: true,
+          emissiveScale: 0.46
+        });
+
+        const rings = [
+          { cnt: 8, r: 0.29, y: 0.09, pitch: 0.22, sc: 0.64, mat: coralMatP },
+          { cnt: 6, r: 0.17, y: 0.21, pitch: 0.52, sc: 0.52, mat: coralMatS }
+        ];
+        rings.forEach((rg, rIdx) => {
+          for (let k = 0; k < rg.cnt; k++) {
+            const a = (k / rg.cnt) * Math.PI * 2 + rIdx * 0.52;
+            const petalWrap = new THREE.Group();
+            petalWrap.position.set(Math.cos(a) * rg.r, rg.y, Math.sin(a) * rg.r);
+            petalWrap.rotation.y = -a;
+            const petal = new THREE.Mesh(this._geos.coralScrollPlateGeo, rg.mat);
+            petal.scale.set(rg.sc * 0.92, 1.12, rg.sc * 0.56);
+            petal.rotation.z = rg.pitch;
+            petalWrap.add(petal);
+            swayGroup.add(petalWrap);
+          }
+        });
+
+        // 중앙 황금빛 연밥 암술 돔 + 물방울 이슬 포인트
+        const seedPod = new THREE.Mesh(this._geos.coralBrainDomeGeo, lotusGoldMat);
+        seedPod.scale.set(0.32, 0.28, 0.32);
+        seedPod.position.y = 0.18;
+        swayGroup.add(seedPod);
+
+        for (let d = 0; d < 5; d++) {
+          const da = (d / 5) * Math.PI * 2;
+          const dr = d === 0 ? 0 : 0.085;
+          const dew = new THREE.Mesh(this._geos.sphereLow, dewPearlMat);
+          dew.scale.setScalar(d === 0 ? 0.036 : 0.025);
+          dew.position.set(Math.cos(da) * dr, d === 0 ? 0.31 : 0.27, Math.sin(da) * dr);
+          swayGroup.add(dew);
+        }
+
       } else {
-        // 뇌산호·별산호(Diploria / Favia): 선명한 미로 골짜기 텍스처(brain)가 살아있는 대·중·소 복합 돔 산호!
+        // 청옥 뇌산호(Diploria): 선명한 미로 골짜기 2중 비대칭 돔 + 가장자리 푸른 파도 판상 테두리 선반!
+        const skirtShelf = new THREE.Mesh(this._geos.coralScrollPlateGeo, coralMatS);
+        skirtShelf.scale.set(1.22, 0.85, 1.16);
+        skirtShelf.position.set(0.02, 0.04, 0.02);
+        skirtShelf.rotation.y = 0.7;
+        swayGroup.add(skirtShelf);
+
         const mainDome = new THREE.Mesh(this._geos.coralBrainDomeGeo, coralMatP);
         mainDome.scale.set(1.22, 1.12, 1.16);
         mainDome.position.y = 0.03;

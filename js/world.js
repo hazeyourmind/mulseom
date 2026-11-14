@@ -1106,14 +1106,17 @@ class IslandOceanWorld {
     const emHex = extra.emissive
       ? (typeof extra.emissive.getHexString === 'function' ? extra.emissive.getHexString() : String(extra.emissive))
       : '';
-    const key = `MP82|${isCoralMat ? 1 : 0}|${softHex}|${mapId}|${emHex}|${extra.emissiveIntensity || 0}|${extra.roughness || 0.56}|${extra.side || 0}|${extra.transparent ? 1 : 0}|${extra.opacity !== undefined ? extra.opacity : 1}`;
+    const keepToneFlag = extra.keepTone ? 1 : 0;
+    const depthWriteFlag = extra.depthWrite === false ? 0 : 1;
+    const key = `MP83|${isCoralMat ? 1 : 0}|${keepToneFlag}|${softHex}|${mapId}|${emHex}|${extra.emissiveIntensity || 0}|${extra.roughness || 0.56}|${extra.side || 0}|${extra.transparent ? 1 : 0}|${extra.opacity !== undefined ? extra.opacity : 1}|${depthWriteFlag}`;
     if (this._matCache.has(key)) return this._matCache.get(key);
     const THREE = window.THREE;
     const cleanExtra = Object.assign({}, extra);
     delete cleanExtra.velvet;
     delete cleanExtra.soften;
+    delete cleanExtra.keepTone;
     const c = new THREE.Color(softHex);
-    if (isCoralMat) {
+    if (isCoralMat && !extra.keepTone) {
       const hsl = { h: 0, s: 0, l: 0 };
       c.getHSL(hsl);
       hsl.s = Math.min(0.84, Math.max(0.54, hsl.s));
@@ -7756,7 +7759,7 @@ class IslandOceanWorld {
     }
 
     const midTintHex = tipHex || this._shiftCoralHex(mainHex, 1.08);
-    const tipGemHex = '#fff5cf';
+    const tipGemHex = '#ecfdf5';
     const branchMat = this._makeSoftMat(mainHex, {
       soften: 1.0,
       velvet: false,
@@ -7776,11 +7779,17 @@ class IslandOceanWorld {
     const axialTipMat = this._makeSoftMat(tipGemHex, {
       soften: 1.0,
       velvet: false,
+      keepTone: true,
       map: this._coralPolypTex,
       emissive: new THREE.Color(tipGemHex),
-      emissiveIntensity: 0.24,
-      roughness: 0.40
+      emissiveIntensity: 0.34,
+      roughness: 0.36
     });
+    const tipBulbGeo = this._geos.coralTipBulb;
+    const hasCustomStag = Boolean(this._geos.staghornBranch);
+    const tipLocalX = hasCustomStag ? 0.145 : 0.0;
+    const tipLocalY = hasCustomStag ? 0.605 : 0.32;
+    const tipLocalZ = hasCustomStag ? -0.016 : 0.0;
 
     const mainCount = 9;
     for (let i = 0; i < mainCount; i++) {
@@ -7794,27 +7803,46 @@ class IslandOceanWorld {
       limb.rotation.y = a;
       limb.rotation.z = -tilt;
 
-      // 1차 주가지
+      // 1차 주가지 + 밝은 아이스 민트 생장점 팁 캡
       const mainBr = new THREE.Mesh(brGeo, branchMat);
       mainBr.scale.set(0.96, lenSc, 0.96);
       limb.add(mainBr);
 
-      // 2차 상단 Y자 분지
-      const upperFork = new THREE.Mesh(brGeo, i % 2 === 0 ? axialTipMat : subBranchMat);
-      upperFork.scale.set(0.68, lenSc * 0.64, 0.68);
-      upperFork.position.set(0.06, 0.31 * lenSc, 0.01);
-      upperFork.rotation.z = -0.50;
-      upperFork.rotation.x = (i % 2 === 0 ? 1 : -1) * 0.34;
-      limb.add(upperFork);
+      const mainTipCap = new THREE.Mesh(tipBulbGeo, axialTipMat);
+      mainTipCap.scale.set(0.24, 0.30, 0.24);
+      mainTipCap.position.set(tipLocalX * 0.96, tipLocalY * lenSc, tipLocalZ * 0.96);
+      limb.add(mainTipCap);
 
-      // 3차 반대편 비대칭 곁가지
+      // 2차 상단 Y자 분지 + 생장점 팁 캡
+      const forkWrap = new THREE.Group();
+      forkWrap.position.set(0.06, 0.31 * lenSc, 0.01);
+      forkWrap.rotation.z = -0.50;
+      forkWrap.rotation.x = (i % 2 === 0 ? 1 : -1) * 0.34;
+      const upperFork = new THREE.Mesh(brGeo, subBranchMat);
+      upperFork.scale.set(0.68, lenSc * 0.64, 0.68);
+      forkWrap.add(upperFork);
+
+      const forkTipCap = new THREE.Mesh(tipBulbGeo, axialTipMat);
+      forkTipCap.scale.set(0.19, 0.24, 0.19);
+      forkTipCap.position.set(tipLocalX * 0.68, tipLocalY * lenSc * 0.64, tipLocalZ * 0.68);
+      forkWrap.add(forkTipCap);
+      limb.add(forkWrap);
+
+      // 3차 반대편 비대칭 곁가지 + 생장점 팁 캡
       if (i % 3 !== 2) {
-        const sideTwig = new THREE.Mesh(brGeo, axialTipMat);
+        const twigWrap = new THREE.Group();
+        twigWrap.position.set(0.03, 0.19 * lenSc, -0.01);
+        twigWrap.rotation.z = 0.44;
+        twigWrap.rotation.x = (i % 2 === 0 ? -1 : 1) * 0.38;
+        const sideTwig = new THREE.Mesh(brGeo, subBranchMat);
         sideTwig.scale.set(0.54, lenSc * 0.46, 0.54);
-        sideTwig.position.set(0.03, 0.19 * lenSc, -0.01);
-        sideTwig.rotation.z = 0.44;
-        sideTwig.rotation.x = (i % 2 === 0 ? -1 : 1) * 0.38;
-        limb.add(sideTwig);
+        twigWrap.add(sideTwig);
+
+        const twigTipCap = new THREE.Mesh(tipBulbGeo, axialTipMat);
+        twigTipCap.scale.set(0.16, 0.20, 0.16);
+        twigTipCap.position.set(tipLocalX * 0.54, tipLocalY * lenSc * 0.46, tipLocalZ * 0.54);
+        twigWrap.add(twigTipCap);
+        limb.add(twigWrap);
       }
 
       g.add(limb);
@@ -8650,6 +8678,16 @@ class IslandOceanWorld {
     pedestal.rotation.z = 0.08;
     g.add(pedestal);
 
+    const rimGlowMat = this._makeSoftMat('#ecfeff', {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPlateTex,
+      emissive: new THREE.Color('#ecfeff'),
+      emissiveIntensity: 0.32,
+      roughness: 0.38,
+      side: THREE.DoubleSide
+    });
     const shelves = [
       [-0.26, 0.32, 0.15, 0.82, 0.09, -0.06, false],
       [0.22, 0.50, -0.12, 1.08, -0.07, 0.05, false],
@@ -8662,16 +8700,35 @@ class IslandOceanWorld {
       disc.position.set(sx, sy, sz);
       disc.rotation.set(rx, lv * 1.18, rz);
       g.add(disc);
+
+      if (!isScroll && lv >= 1) {
+        const laceRim = new THREE.Mesh(plateGeo, rimGlowMat);
+        laceRim.scale.set(sc * 1.045, 0.56, sc * 0.96);
+        laceRim.position.set(sx, sy - 0.012, sz);
+        laceRim.rotation.copy(disc.rotation);
+        g.add(laceRim);
+      }
     });
 
-    for (let b = 0; b < 4; b++) {
-      const ba = b * 1.57 + 0.3;
-      const br = 0.16 + (b % 2) * 0.18;
+    const twigTipGeo = this._geos.coralTipBulb;
+    const hasCustomTwig = Boolean(this._geos.staghornBranch);
+    for (let b = 0; b < 6; b++) {
+      const ba = b * 1.047 + 0.3;
+      const br = 0.14 + (b % 3) * 0.14;
+      const twigY = 0.34 + (b % 2) * 0.08;
+      const twigWrap = new THREE.Group();
+      twigWrap.position.set(-0.08 + Math.cos(ba) * br, 0.71 + (b % 2) * 0.06, 0.04 + Math.sin(ba) * br);
+      twigWrap.rotation.set(Math.sin(ba) * 0.18, ba, -Math.cos(ba) * 0.18);
+
       const twig = new THREE.Mesh(brGeo, b % 2 === 0 ? subPlateMat : plateMat);
-      twig.scale.set(0.44, 0.36 + (b % 2) * 0.08, 0.44);
-      twig.position.set(-0.06 + Math.cos(ba) * br, 0.72 + (b % 2) * 0.06, 0.04 + Math.sin(ba) * br);
-      twig.rotation.set(Math.sin(ba) * 0.18, ba, -Math.cos(ba) * 0.18);
-      g.add(twig);
+      twig.scale.set(0.42, twigY, 0.42);
+      twigWrap.add(twig);
+
+      const twigTip = new THREE.Mesh(twigTipGeo, rimGlowMat);
+      twigTip.scale.setScalar(0.14);
+      twigTip.position.set(hasCustomTwig ? 0.145 * 0.42 : 0, (hasCustomTwig ? 0.605 : 0.32) * twigY, hasCustomTwig ? -0.016 * 0.42 : 0);
+      twigWrap.add(twigTip);
+      g.add(twigWrap);
     }
 
     targetTableGrp.add(g);
@@ -8734,6 +8791,17 @@ class IslandOceanWorld {
       g.add(baseRock);
     }
 
+    const tipBudMat = this._makeSoftMat('#fff1f2', {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPolypTex,
+      emissive: new THREE.Color('#fff1f2'),
+      emissiveIntensity: 0.34,
+      roughness: 0.36
+    });
+    const budGeo = this._geos.coralTipBulb;
+    const hasCustomRib = Boolean(this._geos.gorgonianRib);
     const swayWrap = new THREE.Group();
     const stem = new THREE.Mesh(this._geos.coralStem, stemHoldMat);
     stem.scale.set(0.46, 0.56, 0.42);
@@ -8743,12 +8811,21 @@ class IslandOceanWorld {
     for (let r = -4; r <= 4; r++) {
       const ang = r * 0.22;
       const hLen = 1.24 - Math.abs(r) * 0.08;
+      const ribWrap = new THREE.Group();
+      ribWrap.position.set(Math.sin(ang) * 0.14, 0.22 + Math.cos(ang) * 0.06, (r % 2) * 0.014);
+      ribWrap.rotation.z = -ang;
+      ribWrap.rotation.y = (r % 2 === 0 ? 1 : -1) * 0.08;
+
       const rib = new THREE.Mesh(ribGeo, Math.abs(r) % 2 === 1 ? subMat : mat);
       rib.scale.set(0.98, hLen, 0.84);
-      rib.position.set(Math.sin(ang) * 0.14, 0.22 + Math.cos(ang) * 0.06, (r % 2) * 0.014);
-      rib.rotation.z = -ang;
-      rib.rotation.y = (r % 2 === 0 ? 1 : -1) * 0.08;
-      swayWrap.add(rib);
+      ribWrap.add(rib);
+
+      // 각 부채살 끝단에 진주빛 미세 폴립 꽃봉오리 점찍기
+      const tipBud = new THREE.Mesh(budGeo, tipBudMat);
+      tipBud.scale.setScalar(0.18);
+      tipBud.position.set(hasCustomRib ? 0.022 : 0, (hasCustomRib ? 0.76 : 0.44) * hLen, 0);
+      ribWrap.add(tipBud);
+      swayWrap.add(ribWrap);
 
       if (Math.abs(r) <= 3) {
         const crossL = new THREE.Mesh(ribGeo, r % 2 === 0 ? subMat : mat);
@@ -8765,8 +8842,8 @@ class IslandOceanWorld {
       }
 
       if (r % 2 === 0) {
-        const blossom = new THREE.Mesh(crownGeo, subMat);
-        blossom.scale.setScalar(0.34);
+        const blossom = new THREE.Mesh(crownGeo, tipBudMat);
+        blossom.scale.setScalar(0.36);
         const bDist = 0.58 + (Math.abs(r) % 2) * 0.20;
         blossom.position.set(Math.sin(ang) * bDist, 0.26 + Math.cos(ang) * bDist, 0.025);
         blossom.rotation.x = Math.PI * 0.5;
@@ -8854,6 +8931,16 @@ class IslandOceanWorld {
       g.add(mound);
     }
 
+    const mouthPearlMat = this._makeSoftMat('#fffbeb', {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPolypTex,
+      emissive: new THREE.Color('#fffbeb'),
+      emissiveIntensity: 0.36,
+      roughness: 0.32
+    });
+    const beadGeo = this._geos.coralTipBulb;
     for (let t = 0; t < 7; t++) {
       const a = t * 2.39996;
       const rad = t === 0 ? 0.02 : (0.14 + (t % 3) * 0.09);
@@ -8872,10 +8959,21 @@ class IslandOceanWorld {
       pipeWrap.add(cyl);
 
       const crown = new THREE.Mesh(crownGeo, polypCrownMat);
-      crown.scale.setScalar(scXZ * 0.76);
+      crown.scale.setScalar(scXZ * 0.78);
       crown.position.set(0.022 * scXZ, 0.60 * scY, 0);
       crown.rotation.y = a;
       pipeWrap.add(crown);
+
+      const upperCrown = new THREE.Mesh(crownGeo, mat);
+      upperCrown.scale.setScalar(scXZ * 0.58);
+      upperCrown.position.set(0.022 * scXZ, 0.62 * scY, 0);
+      upperCrown.rotation.y = a + Math.PI * 0.125;
+      pipeWrap.add(upperCrown);
+
+      const centerBead = new THREE.Mesh(beadGeo, mouthPearlMat);
+      centerBead.scale.setScalar(scXZ * 0.36);
+      centerBead.position.set(0.022 * scXZ, 0.615 * scY, 0);
+      pipeWrap.add(centerBead);
 
       g.add(pipeWrap);
     }
@@ -8998,6 +9096,26 @@ class IslandOceanWorld {
       roughness: 0.40
     });
     const bodyMat = this._makeSoftMat(colorHex, { soften: 1.0, velvet: false, map: this._coralPolypTex, emissive: new THREE.Color(colorHex), emissiveIntensity: 0.21, roughness: 0.44 });
+    const pearlTipMat = this._makeSoftMat('#ffe4f2', {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPolypTex,
+      emissive: new THREE.Color('#ffe4f2'),
+      emissiveIntensity: 0.36,
+      roughness: 0.28
+    });
+    const neonTipMat = this._makeSoftMat('#ff85b3', {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPolypTex,
+      emissive: new THREE.Color('#ff85b3'),
+      emissiveIntensity: 0.32,
+      roughness: 0.30
+    });
+    const bubbleBulbGeo = this._geos.coralTipBulb;
+    const hasCustomLobe = Boolean(this._geos.alcyonaceanLobe);
 
     const swayHead = new THREE.Group();
     swayHead.position.y = 0.17;
@@ -9015,11 +9133,22 @@ class IslandOceanWorld {
       const r = isInner ? 0.12 : (0.24 + (idx % 2) * 0.045);
       const spread = isInner ? 0.28 : 0.56;
       const tLen = isInner ? (0.80 + (idx % 2) * 0.12) : (0.68 + (idx % 3) * 0.13);
+
+      const tentWrap = new THREE.Group();
+      tentWrap.position.set(Math.cos(a) * r, isInner ? 0.06 : 0.03, Math.sin(a) * r);
+      tentWrap.rotation.set(Math.sin(a) * spread, -a, -Math.cos(a) * spread);
+
       const tent = new THREE.Mesh(lobeGeo, (i % 2 === 0 || isInner) ? tentMat : bodyMat);
       tent.scale.set(0.58, tLen, 0.58);
-      tent.position.set(Math.cos(a) * r, isInner ? 0.06 : 0.03, Math.sin(a) * r);
-      tent.rotation.set(Math.sin(a) * spread, -a, -Math.cos(a) * spread);
-      swayHead.add(tent);
+      tentWrap.add(tent);
+
+      // 버블팁 말미잘(Bubble-Tip Anemone): 18개 촉수 끝단마다 반짝이는 진주·네온 핑크 버블 팁 부착
+      const tipBulb = new THREE.Mesh(bubbleBulbGeo, i % 2 === 0 ? pearlTipMat : neonTipMat);
+      tipBulb.scale.setScalar(isInner ? 0.32 : 0.26);
+      tipBulb.position.set(hasCustomLobe ? 0.095 * 0.58 : 0, (hasCustomLobe ? 0.525 : 0.32) * tLen, 0);
+      tentWrap.add(tipBulb);
+
+      swayHead.add(tentWrap);
     }
 
     const targetAnemGrp = parentGroup || this.publicUnderwaterFloraGroup;
@@ -9076,13 +9205,26 @@ class IslandOceanWorld {
     }
 
     const altOrbHex = subHex || this._shiftCoralHex(colorHex, 1.10);
+    const coreDarkHex = '#6d28d9';
+    const coreMat = this._makeSoftMat(coreDarkHex, {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPolypTex,
+      emissive: new THREE.Color(coreDarkHex),
+      emissiveIntensity: 0.14,
+      roughness: 0.52
+    });
     const matA = this._makeSoftMat(colorHex, {
       soften: 1.0,
       velvet: false,
       map: this._coralPolypTex,
       emissive: new THREE.Color(colorHex),
       emissiveIntensity: 0.21,
-      roughness: 0.34
+      roughness: 0.22,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
     });
     const matB = this._makeSoftMat(altOrbHex, {
       soften: 1.0,
@@ -9090,7 +9232,10 @@ class IslandOceanWorld {
       map: this._coralPolypTex,
       emissive: new THREE.Color(altOrbHex),
       emissiveIntensity: 0.23,
-      roughness: 0.32
+      roughness: 0.20,
+      transparent: true,
+      opacity: 0.76,
+      depthWrite: false
     });
     const orbs = [
       [0.00, 0.44, 0.00, 0.46],
@@ -9104,14 +9249,31 @@ class IslandOceanWorld {
       [0.11, 0.52, -0.07, 0.30]
     ];
     orbs.forEach(([ox, oy, oz, os], idx) => {
+      const innerNucleus = new THREE.Mesh(this._geos.coralDome, coreMat);
+      innerNucleus.scale.set(os * 0.58, os * 0.42, os * 0.48);
+      innerNucleus.position.set(ox, oy - 0.01, oz);
+      innerNucleus.rotation.set((idx % 3 - 1) * 0.14, idx * 1.15, 0.10);
+      g.add(innerNucleus);
+
       const m = new THREE.Mesh(this._geos.coralDome, idx % 2 === 0 ? matB : matA);
       m.scale.set(os * 1.26, os * 0.88, os * 1.04);
       m.position.set(ox, oy, oz);
       m.rotation.set((idx % 3 - 1) * 0.14, idx * 1.15, 0.10);
+      m.renderOrder = 1;
       g.add(m);
     });
 
-    const innerPolyp = new THREE.Mesh(crownGeo, matB);
+    // 가장자리 작은 위성 버블 4알
+    for (let s = 0; s < 4; s++) {
+      const sa = s * 1.57 + 0.5;
+      const miniOrb = new THREE.Mesh(this._geos.coralDome, s % 2 === 0 ? matB : matA);
+      miniOrb.scale.set(0.22, 0.18, 0.20);
+      miniOrb.position.set(Math.cos(sa) * 0.38, 0.24, Math.sin(sa) * 0.36);
+      miniOrb.renderOrder = 1;
+      g.add(miniOrb);
+    }
+
+    const innerPolyp = new THREE.Mesh(crownGeo, coreMat);
     innerPolyp.scale.setScalar(0.68);
     innerPolyp.position.set(0.0, 0.48, 0.0);
     g.add(innerPolyp);

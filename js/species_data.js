@@ -108,7 +108,7 @@ const RAW_SPECIES_100 = [
   ['bubblecoral', '자수정 거품산호', 'coral', 'coral_bubble', 'reef', 1.22, 0.0, '#cba8ff', '#e3d0ff', 'glow', '영롱한 라벤더 주머니 산호', '산호초 꽃밭 위', '몽글몽글 맑은 라벤더 파스텔 산호 주머니들이 바닷속에 포근하게 모여 숨 쉬어요.', '자수정 거품산호가 부드러운 주머니를 통통 흔들었어요!', '낮에는 햇살을 머금기 위해 둥근 산호 주머니를 부풀리는 신비로운 경산호예요.'],
   ['suncoral', '황금 태양산호', 'coral', 'coral_tube', 'reef', 1.24, 0.0, '#ffe08c', '#fff0bf', 'glow', '바닷속에 핀 레몬버터 태양꽃', '산호 정원과 아치 주변', '산뜻한 레몬버터 파스텔 기둥 끝에 고운 크림 꽃송이 촉수가 피어 있어요.', '황금 태양산호가 화사한 꽃망울을 살랑이며 반겨주었어요!', '제주도와 남해 바닷속을 환하게 수놓는 레몬 크림 파스텔빛 관산호예요.'],
   ['braincoral', '청옥 뇌산호', 'coral', 'coral_brain', 'benthic', 1.28, 0.0, '#99d1ff', '#c4e5ff', 'stripes', '천 년을 기억하는 미로 산호', '얕은 모래와 산호초 바닥', '맑은 스카이 블루 파스텔 반구 위에 정교한 미로 주름 골이 새겨져 있어요.', '청옥 뇌산호의 물결 무늬가 맑은 바다빛으로 반짝였어요!', '수백 개의 산호 폴립이 서로 이어져 둥근 미로 무늬를 이루는 튼튼한 산호예요. 파도를 막아주며 수백 년 동안 바다를 지켜요.'],
-  ['jeju_plum_coral', '제주 자색수지맨드라미 꽃밭', 'coral', 'coral_flowerbed', 'reef', 1.40, 0.0, '#dfa8f7', '#f0d1ff', 'glow', '천연기념물 제442호 · 제주 연산호 꽃밭', '제주 서귀포 연산호 정원', '화사한 라일락·오키드 파스텔 수지 가지와 폴립이 피어나 한들거려요.', '자색수지맨드라미 꽃밭이 고운 보랏빛 꽃송이를 피워 반겨주었어요!', '제주 서귀포 문섬·범섬을 사랑스러운 라일락 파스텔 연산호 군락으로 물들이는 천연기념물 산호예요.'],
+  ['jeju_plum_coral', '제주 자색수지맨드라미 꽃밭', 'coral', 'coral_soft', 'reef', 1.40, 0.0, '#dfa8f7', '#f0d1ff', 'glow', '천연기념물 제442호 · 제주 연산호 꽃밭', '제주 서귀포 연산호 정원', '화사한 라일락·오키드 파스텔 수지 가지와 폴립이 피어나 한들거려요.', '자색수지맨드라미 꽃밭이 고운 보랏빛 꽃송이를 피워 반겨주었어요!', '제주 서귀포 문섬·범섬을 사랑스러운 라일락 파스텔 연산호 군락으로 물들이는 천연기념물 산호예요.'],
   ['bamsuji_coral', '남해 밤수지맨드라미 꽃밭', 'coral', 'coral_soft', 'reef', 1.36, 0.0, '#ffb899', '#ffd8c4', 'glow', '해양보호생물 · 살구피치 연산호 꽃밭', '남해·제주 산호 꽃밭', '포근하고 화사한 살구 피치 파스텔 수지 가지마다 고운 폴립이 소복이 피어나요.', '밤수지맨드라미 꽃밭이 따스한 빛깔로 살랑이며 인사했어요!', '우리나라 남해와 제주 바다에 화사한 살구 파스텔 군락을 이루는 해양보호생물 연산호예요.'],
   ['daisy_polyp_bed', '별꽃 데이지산호 꽃밭', 'coral', 'coral_flowerbed', 'reef', 1.42, 0.0, '#8fe3f5', '#c2f2fc', 'spots', '바닷속 아쿠아 별꽃 정원', '산호 정원 화단', '모래 결을 따라 맑은 소다 아쿠아 파스텔 별꽃 폴립이 오밀조밀 깔려 있어요.', '데이지산호 꽃밭의 작은 별꽃들이 물결 따라 일제히 고개를 흔들었어요!', '촘촘한 아쿠아·민트 별꽃 폴립이 피어나 바닷속 꽃밭처럼 살랑이는 산호 군락이에요.'],
   ['pastel_carnation_coral', '다홍 카네이션산호 꽃밭', 'coral', 'coral_flowerbed', 'reef', 1.38, 0.0, '#ff9fb8', '#ffc7d6', 'glow', '수중 연산호 꽃다발', '산호초 꽃밭 중심부', '화사한 피치 로즈 파스텔 주름 연산호 군체가 사랑스러운 꽃다발을 이루어요.', '다홍 카네이션산호가 부드러운 꽃잎 송이를 살랑이며 반겨주었어요!', '맑은 로즈 파스텔빛 연산호 군체가 모여 자라는 나비고기들의 단골 쉼터예요.'],
@@ -1206,34 +1206,296 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
     case 'coral_flowerbed':
     case 'coral_anemone':
     case 'coral_lotus':
-      return `
-        <ellipse cx="110" cy="113" rx="48" ry="12" fill="${fillS}" opacity="0.48"/>
-        <ellipse cx="110" cy="111" rx="38" ry="8.5" fill="${fillP}" opacity="0.72"/>
-        <g stroke="${strokeMain}" stroke-width="1.2">
-          <circle cx="76" cy="86" r="14" fill="${fillP}"/><circle cx="76" cy="86" r="6" fill="${fillS}"/>
-          <circle cx="96" cy="70" r="16" fill="${fillP}"/><circle cx="96" cy="70" r="7" fill="${fillS}"/>
-          <circle cx="122" cy="66" r="18" fill="${fillP}"/><circle cx="122" cy="66" r="8" fill="${fillS}"/>
-          <circle cx="144" cy="84" r="14" fill="${fillP}"/><circle cx="144" cy="84" r="6" fill="${fillS}"/>
-          <circle cx="110" cy="92" r="15" fill="${fillP}"/><circle cx="110" cy="92" r="6.5" fill="${fillS}"/>
-        </g>
-      `;
-
     case 'coral_soft':
     case 'coral_fan':
     case 'coral_stag':
     case 'coral_table':
     case 'coral_bubble':
     case 'coral_tube':
-    case 'coral_brain':
-      return `
-        <ellipse cx="110" cy="112" rx="34" ry="10" fill="${fillS}" opacity="0.55"/>
-        <path d="M98 112 Q92 84 74 62 Q86 58 96 76 Q102 52 110 42 Q118 52 124 76 Q134 58 146 62 Q128 84 122 112 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.6"/>
-        <circle cx="74" cy="60" r="8" fill="${fillS}"/>
-        <circle cx="110" cy="40" r="10" fill="${fillS}"/>
-        <circle cx="146" cy="60" r="8" fill="${fillS}"/>
-        <circle cx="92" cy="70" r="6" fill="${fillS}" opacity="0.85"/>
-        <circle cx="128" cy="70" r="6" fill="${fillS}" opacity="0.85"/>
-      `;
+    case 'coral_brain': {
+      const rockCol = isSilhouette ? solidS : '#a8a29e';
+      const darkWood = isSilhouette ? solidP : '#522923';
+      const starGold = isSilhouette ? solidS : '#fef08a';
+      const creamTip = isSilhouette ? solidS : '#ecfdf5';
+      const pearlCol = isSilhouette ? solidS : '#fff1f2';
+      const rockBase = `<ellipse cx="110" cy="113" rx="40" ry="9" fill="${rockCol}" opacity="${isSilhouette ? 0.65 : 0.45}"/>`;
+
+      switch (fish.id) {
+        case 'jejublackcoral':
+          return `
+            ${rockBase}
+            <g fill="none" stroke="${darkWood}" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M110 113 Q106 94 98 78 Q88 64 76 58" stroke-width="5.2"/>
+              <path d="M107 95 Q118 82 132 70 Q142 62 149 58" stroke-width="4.4"/>
+              <path d="M101 82 Q105 62 110 42" stroke-width="4.2"/>
+              <path d="M98 78 Q84 78 72 80" stroke-width="3.0"/>
+              <path d="M122 76 Q134 78 144 82" stroke-width="2.8"/>
+            </g>
+            <g fill="${fillP}" stroke="${strokeMain}" stroke-width="1.05">
+              <ellipse cx="75" cy="57" rx="18" ry="10"/><ellipse cx="147" cy="57" rx="17" ry="9.5"/>
+              <ellipse cx="110" cy="41" rx="20" ry="11"/><ellipse cx="73" cy="80" rx="14" ry="8"/>
+              <ellipse cx="143" cy="82" rx="14" ry="8"/><ellipse cx="109" cy="60" rx="19" ry="10"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="${fillS}" opacity="0.88">
+                <circle cx="72" cy="54" r="5.5"/><circle cx="80" cy="56" r="4.5"/>
+                <circle cx="105" cy="37" r="6"/><circle cx="116" cy="39" r="5"/>
+                <circle cx="144" cy="54" r="5.2"/><circle cx="109" cy="57" r="5.5"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'seafancoral':
+          return `
+            ${rockBase}
+            <g fill="none" stroke="${fillP}" stroke-linecap="round">
+              <path d="M110 113 Q108 82 110 38" stroke-width="4.2"/>
+              <path d="M110 96 Q92 78 78 52" stroke-width="3.4"/>
+              <path d="M110 96 Q128 78 142 52" stroke-width="3.4"/>
+              <path d="M109 80 Q95 62 90 42" stroke-width="2.6"/>
+              <path d="M111 80 Q125 62 130 42" stroke-width="2.6"/>
+              <path d="M104 94 Q80 86 68 68" stroke-width="2.4"/>
+              <path d="M116 94 Q140 86 152 68" stroke-width="2.4"/>
+            </g>
+            <g fill="none" stroke="${strokeMain}" stroke-width="1.3" opacity="0.72">
+              <path d="M74 68 Q110 56 146 68"/><path d="M82 54 Q110 44 138 54"/><path d="M90 82 Q110 72 130 82"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="${pearlCol}" stroke="${fillS}" stroke-width="0.7">
+                <circle cx="68" cy="68" r="2.8"/><circle cx="78" cy="52" r="3.1"/><circle cx="90" cy="42" r="3.0"/>
+                <circle cx="110" cy="38" r="3.4"/><circle cx="130" cy="42" r="3.0"/><circle cx="142" cy="52" r="3.1"/>
+                <circle cx="152" cy="68" r="2.8"/><circle cx="95" cy="61" r="2.6"/><circle cx="125" cy="61" r="2.6"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'jejusoftcoral':
+        case 'jeju_plum_coral':
+        case 'bamsuji_coral': {
+          const isPlum = fish.id === 'jeju_plum_coral';
+          const isBam = fish.id === 'bamsuji_coral';
+          const floretCol = isSilhouette ? solidS : (isPlum ? '#faf5ff' : (isBam ? '#fffbeb' : '#fff0f6'));
+          const stalkOpacity = isSilhouette ? 0.95 : 0.78;
+          return `
+            ${rockBase}
+            <g opacity="${stalkOpacity}" stroke="${strokeMain}" stroke-width="1.2">
+              <path d="M98 113 Q95 90 82 70 Q92 66 102 80 Q105 56 110 44 Q116 56 118 80 Q128 66 138 70 Q125 90 122 113 Z" fill="${fillP}"/>
+              <path d="M88 112 Q78 96 68 82 Q76 78 88 90 Z" fill="${fillP}"/>
+              <path d="M132 112 Q142 96 152 82 Q144 78 132 90 Z" fill="${fillP}"/>
+            </g>
+            <g fill="${fillS}" stroke="${strokeMain}" stroke-width="1.0">
+              <circle cx="69" cy="80" r="8"/><circle cx="82" cy="66" r="10.5"/><circle cx="110" cy="43" r="12.5"/>
+              <circle cx="138" cy="66" r="10.5"/><circle cx="151" cy="80" r="8"/>
+              <circle cx="96" cy="58" r="9"/><circle cx="124" cy="58" r="9"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="${floretCol}">
+                <circle cx="68" cy="77" r="3"/><circle cx="80" cy="62" r="3.6"/><circle cx="86" cy="67" r="2.8"/>
+                <circle cx="106" cy="39" r="3.8"/><circle cx="114" cy="41" r="3.5"/><circle cx="110" cy="47" r="3.0"/>
+                <circle cx="136" cy="62" r="3.6"/><circle cx="142" cy="67" r="2.8"/><circle cx="151" cy="77" r="3"/>
+                <circle cx="96" cy="56" r="3.2"/><circle cx="124" cy="56" r="3.2"/>
+              </g>
+            ` : ''}
+          `;
+        }
+
+        case 'staghorncoral':
+          return `
+            ${rockBase}
+            <g fill="${fillP}" stroke="${strokeMain}" stroke-width="1.4" stroke-linejoin="round">
+              <path d="M100 113 L95 86 L74 60 Q71 54 77 52 Q83 51 86 57 L101 76 L96 42 Q96 36 102 36 Q108 36 108 42 L110 72 L120 39 Q122 33 128 35 Q134 37 131 43 L118 76 L136 58 Q141 53 146 57 Q150 62 145 66 L121 88 L118 113 Z"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="${creamTip}" stroke="${fillS}" stroke-width="0.9">
+                <circle cx="77" cy="55" r="4.5"/><circle cx="102" cy="39" r="4.8"/>
+                <circle cx="126" cy="38" r="4.8"/><circle cx="143" cy="61" r="4.4"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'tablecoral':
+          return `
+            ${rockBase}
+            <rect x="104" y="88" width="12" height="25" rx="4" fill="${isSilhouette ? solidP : '#78a8a0'}"/>
+            <g stroke="${strokeMain}" stroke-width="1.3">
+              <ellipse cx="110" cy="88" rx="46" ry="12" fill="${fillP}"/>
+              <ellipse cx="110" cy="86" rx="46" ry="12" fill="none" stroke="${isSilhouette ? strokeMain : '#ecfeff'}" stroke-width="2.0" stroke-dasharray="5 3"/>
+              <ellipse cx="96" cy="70" rx="34" ry="9.5" fill="${fillS}"/>
+              <ellipse cx="124" cy="56" rx="26" ry="8" fill="${fillP}"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="#ecfeff" opacity="0.88">
+                <circle cx="88" cy="67" r="2.2"/><circle cx="102" cy="68" r="2.2"/>
+                <circle cx="120" cy="53" r="2.1"/><circle cx="132" cy="54" r="2.1"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'bubblecoral': {
+          const coreCol = isSilhouette ? solidP : '#6d28d9';
+          return `
+            ${rockBase}
+            <g stroke="${strokeMain}" stroke-width="1.15">
+              <circle cx="80" cy="84" r="14" fill="${fillP}" fill-opacity="${isSilhouette ? 1 : 0.72}"/>
+              <circle cx="102" cy="70" r="16.5" fill="${fillS}" fill-opacity="${isSilhouette ? 1 : 0.75}"/>
+              <circle cx="126" cy="72" r="15.5" fill="${fillP}" fill-opacity="${isSilhouette ? 1 : 0.72}"/>
+              <circle cx="142" cy="88" r="13" fill="${fillS}" fill-opacity="${isSilhouette ? 1 : 0.75}"/>
+              <circle cx="110" cy="92" r="15" fill="${fillS}" fill-opacity="${isSilhouette ? 1 : 0.78}"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="${coreCol}" opacity="0.58">
+                <circle cx="81" cy="86" r="6"/><circle cx="102" cy="72" r="7.5"/>
+                <circle cx="125" cy="74" r="6.8"/><circle cx="141" cy="90" r="5.5"/><circle cx="110" cy="94" r="6.5"/>
+              </g>
+              <g fill="#ffffff" opacity="0.65">
+                <ellipse cx="75" cy="78" rx="4" ry="2.2" transform="rotate(-30 75 78)"/>
+                <ellipse cx="95" cy="62" rx="5" ry="2.5" transform="rotate(-30 95 62)"/>
+                <ellipse cx="120" cy="64" rx="4.5" ry="2.2" transform="rotate(-30 120 64)"/>
+              </g>
+            ` : ''}
+          `;
+        }
+
+        case 'suncoral':
+          return `
+            ${rockBase}
+            <g fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2">
+              <path d="M74 110 L78 78 L90 78 L88 110 Z"/>
+              <path d="M102 112 L103 64 L117 64 L118 112 Z"/>
+              <path d="M132 110 L130 78 L142 78 L146 110 Z"/>
+              <path d="M88 112 L90 88 L101 88 L100 112 Z"/>
+            </g>
+            <g fill="${fillS}" stroke="${strokeMain}" stroke-width="1.0">
+              <polygon points="84,65 88,73 96,74 90,79 92,87 84,83 76,87 78,79 72,74 80,73"/>
+              <polygon points="110,48 115,58 126,60 118,67 120,77 110,72 100,77 102,67 94,60 105,58"/>
+              <polygon points="136,65 140,73 148,74 142,79 144,87 136,83 128,87 130,79 124,74 132,73"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="#fff7ed" stroke="#f59e0b" stroke-width="0.9">
+                <circle cx="84" cy="77" r="3.6"/><circle cx="110" cy="64" r="4.6"/><circle cx="136" cy="77" r="3.6"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'braincoral':
+          return `
+            ${rockBase}
+            <path d="M62 108 C62 66, 86 52, 114 52 C142 52, 158 70, 158 108 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.5"/>
+            <path d="M56 110 C56 88, 72 78, 88 80 C98 81, 102 96, 100 110 Z" fill="${fillS}" stroke="${strokeMain}" stroke-width="1.3"/>
+            ${!isSilhouette ? `
+              <g fill="none" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round">
+                <path d="M84 74 Q94 64 106 72 T128 70 T144 82"/>
+                <path d="M90 88 Q102 80 114 88 T136 86"/>
+                <path d="M98 60 Q112 56 126 62"/>
+                <path d="M64 96 Q74 88 84 94"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'pearl_anemone_bed':
+          return `
+            ${rockBase}
+            <ellipse cx="110" cy="108" rx="34" ry="8" fill="${fillP}"/>
+            <g fill="none" stroke="${fillP}" stroke-width="4.5" stroke-linecap="round">
+              <path d="M90 106 Q74 86 68 68"/><path d="M96 104 Q88 78 82 54"/>
+              <path d="M104 102 Q100 72 98 46"/><path d="M112 102 Q114 70 116 44"/>
+              <path d="M120 104 Q128 76 134 54"/><path d="M128 106 Q142 86 150 68"/>
+            </g>
+            <g fill="${isSilhouette ? solidS : '#ffe4f2'}" stroke="${strokeMain}" stroke-width="1.1">
+              <circle cx="68" cy="67" r="5.5"/><circle cx="82" cy="53" r="6"/><circle cx="98" cy="45" r="6.2"/>
+              <circle cx="116" cy="43" r="6.2"/><circle cx="134" cy="53" r="6"/><circle cx="150" cy="67" r="5.5"/>
+            </g>
+            ${!isSilhouette ? `<ellipse cx="110" cy="103" rx="12" ry="4" fill="#fb7185" opacity="0.82"/>` : ''}
+          `;
+
+        case 'star_cushion_coral':
+          return `
+            ${rockBase}
+            <ellipse cx="92" cy="96" rx="28" ry="16" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.3"/>
+            <ellipse cx="128" cy="92" rx="26" ry="18" fill="${fillS}" stroke="${strokeMain}" stroke-width="1.3"/>
+            <ellipse cx="110" cy="86" rx="30" ry="20" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.3"/>
+            <g fill="${starGold}" stroke="${strokeMain}" stroke-width="0.7">
+              <polygon points="88,74 91,80 97,81 92,85 93,91 88,88 83,91 84,85 79,81 85,80"/>
+              <polygon points="110,64 113,70 119,71 114,75 115,81 110,78 105,81 106,75 101,71 107,70"/>
+              <polygon points="131,75 134,81 140,82 135,86 136,92 131,89 126,92 127,86 122,82 128,81"/>
+              <polygon points="100,88 102,93 107,94 103,97 104,102 100,99 96,102 97,97 93,94 98,93"/>
+              <polygon points="122,88 124,93 129,94 125,97 126,102 122,99 118,102 119,97 115,94 120,93"/>
+            </g>
+          `;
+
+        case 'daisy_polyp_bed':
+          return `
+            ${rockBase}
+            <g stroke="${strokeMain}" stroke-width="1.0">
+              <g fill="${fillP}">
+                <circle cx="76" cy="88" r="11"/><circle cx="96" cy="74" r="12.5"/>
+                <circle cx="120" cy="72" r="13"/><circle cx="142" cy="86" r="11.5"/><circle cx="110" cy="92" r="12"/>
+              </g>
+              <g fill="${fillS}">
+                <circle cx="76" cy="88" r="7" stroke-dasharray="2.5 2"/><circle cx="96" cy="74" r="8" stroke-dasharray="2.5 2"/>
+                <circle cx="120" cy="72" r="8.5" stroke-dasharray="2.5 2"/><circle cx="142" cy="86" r="7.5" stroke-dasharray="2.5 2"/>
+              </g>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="${starGold}">
+                <circle cx="76" cy="88" r="3.4"/><circle cx="96" cy="74" r="4"/><circle cx="120" cy="72" r="4.2"/>
+                <circle cx="142" cy="86" r="3.6"/><circle cx="110" cy="92" r="3.8"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'pastel_carnation_coral':
+          return `
+            ${rockBase}
+            <g stroke="${strokeMain}" stroke-width="1.2" fill="${fillP}">
+              <path d="M98 112 Q86 92 72 80 Q92 66 110 74 Q128 66 148 80 Q134 92 122 112 Z"/>
+              <path d="M84 96 C66 86, 68 62, 92 68 C88 50, 114 42, 122 60 C138 48, 156 68, 140 88 Z" fill="${fillS}"/>
+              <path d="M92 84 C84 72, 94 58, 110 62 C126 58, 136 72, 128 84 C120 92, 100 92, 92 84 Z" fill="${fillP}"/>
+            </g>
+            ${!isSilhouette ? `
+              <g fill="#fff1f2" opacity="0.88">
+                <circle cx="88" cy="70" r="3"/><circle cx="106" cy="60" r="3.4"/><circle cx="124" cy="64" r="3.2"/><circle cx="112" cy="76" r="3.6"/>
+              </g>
+            ` : ''}
+          `;
+
+        case 'lavender_plate_coral':
+          return `
+            ${rockBase}
+            <g stroke="${strokeMain}" stroke-width="1.3">
+              <ellipse cx="110" cy="96" rx="44" ry="15" fill="${fillP}"/>
+              <ellipse cx="110" cy="86" rx="34" ry="13" fill="${fillS}"/>
+              <ellipse cx="110" cy="78" rx="23" ry="10.5" fill="${fillP}"/>
+              <ellipse cx="110" cy="72" rx="13" ry="7" fill="${fillS}"/>
+            </g>
+            ${!isSilhouette ? `<circle cx="110" cy="70" r="4.2" fill="${pearlCol}" stroke="${strokeMain}" stroke-width="0.9"/>` : ''}
+          `;
+
+        case 'mint_lotus_coral':
+          return `
+            ${rockBase}
+            <g stroke="${strokeMain}" stroke-width="1.25" stroke-linejoin="round">
+              <path d="M110 104 Q72 102 64 78 Q88 76 110 92 Z" fill="${fillP}"/>
+              <path d="M110 104 Q148 102 156 78 Q132 76 110 92 Z" fill="${fillP}"/>
+              <path d="M110 100 Q76 86 78 58 Q98 68 110 88 Z" fill="${fillS}"/>
+              <path d="M110 100 Q144 86 142 58 Q122 68 110 88 Z" fill="${fillS}"/>
+              <path d="M110 94 Q92 66 110 46 Q128 66 110 94 Z" fill="${fillP}"/>
+            </g>
+            ${!isSilhouette ? `
+              <ellipse cx="110" cy="78" rx="8.5" ry="5.5" fill="#fde047" stroke="#eab308" stroke-width="1"/>
+              <circle cx="105" cy="72" r="2.2" fill="#ffffff" opacity="0.85"/>
+              <circle cx="117" cy="60" r="2.5" fill="#ecfeff" opacity="0.85"/>
+            ` : ''}
+          `;
+
+        default:
+          return `
+            ${rockBase}
+            <path d="M98 112 Q92 84 74 62 Q86 58 96 76 Q102 52 110 42 Q118 52 124 76 Q134 58 146 62 Q128 84 122 112 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.6"/>
+            <circle cx="74" cy="60" r="8" fill="${fillS}"/><circle cx="110" cy="40" r="10" fill="${fillS}"/><circle cx="146" cy="60" r="8" fill="${fillS}"/>
+          `;
+      }
+    }
 
     default: {
       const isReef = fish.shape === 'reeffish' || fish.shape === 'lionfish';
