@@ -2953,22 +2953,31 @@
     }
   }
 
+  // 기기 언어 기준 시작 언어 결정
+  // 1) 첫 번째 언어가 한국어면 한국어  2) 언어 목록에 한국어가 있고 시간대가 Asia/Seoul이면 한국어  3) 그 외 모든 해외 접속자는 영어
   function detectBrowserLang() {
     try {
       var list = [];
-      if (navigator.language) list.push(navigator.language);
-      if (navigator.userLanguage) list.push(navigator.userLanguage);
-      if (Array.isArray(navigator.languages)) {
+      if (Array.isArray(navigator.languages) || (navigator.languages && navigator.languages.length)) {
         for (var i = 0; i < navigator.languages.length; i++) {
           list.push(navigator.languages[i]);
         }
       }
+      var primary = list.length ? list[0] : (navigator.language || navigator.userLanguage || '');
+      if (normalizeLang(primary) === 'ko') return 'ko';
+      var hasKo = normalizeLang(navigator.language) === 'ko' || normalizeLang(navigator.userLanguage) === 'ko';
       for (var j = 0; j < list.length; j++) {
-        var norm = normalizeLang(list[j]);
-        if (norm) return norm;
+        if (normalizeLang(list[j]) === 'ko') hasKo = true;
+      }
+      if (hasKo) {
+        var tz = '';
+        try {
+          tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+        } catch (e2) {}
+        if (tz === 'Asia/Seoul') return 'ko';
       }
     } catch (e) {}
-    return 'ko';
+    return 'en';
   }
 
   function detectInitialLang() {
@@ -3244,7 +3253,7 @@
     if (typeof fetch !== 'function') {
       return Promise.resolve(dicts[target]);
     }
-    return fetch('locales/' + target + '.json?v=408', { cache: 'no-store' })
+    return fetch('locales/' + target + '.json?v=409', { cache: 'no-store' })
       .then(function (res) {
         if (!res || !res.ok) return null;
         return res.json();

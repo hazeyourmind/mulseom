@@ -1367,7 +1367,7 @@ class OceanMetaverseApp {
         }
       }
       staleIntroKeys.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v408_clean';
+      const CURRENT_CACHE_SCHEMA_VER = 'v409_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
           'mulseom_neighbor_sanctuaries_v1',
@@ -5044,49 +5044,66 @@ class OceanMetaverseApp {
       return;
     }
 
-    // 3D 화면 + 사진 프레임과 같은 투명 텍스트 오버레이를 합성하는 영상 전용 캔버스
-    const maxSide = 1280;
-    const srcW = Math.max(2, glCanvas.width);
-    const srcH = Math.max(2, glCanvas.height);
-    const fit = Math.min(1, maxSide / Math.max(srcW, srcH));
-    const compCanvas = document.createElement('canvas');
-    compCanvas.width = Math.round(srcW * fit / 2) * 2;
-    compCanvas.height = Math.round(srcH * fit / 2) * 2;
-    const overlayCanvas = document.createElement('canvas');
-    overlayCanvas.width = compCanvas.width;
-    overlayCanvas.height = compCanvas.height;
-    this._videoComposite = {
-      canvas: compCanvas,
-      ctx: compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d'),
-      overlayCanvas,
-      overlayCtx: overlayCanvas.getContext('2d'),
-      overlayKey: '',
-      src: glCanvas
-    };
-    this._videoOverlayInfo = this._buildVideoOverlayInfo();
-    this._renderVideoOverlayLayer(compCanvas.width, compCanvas.height, this._videoOverlayInfo);
-    this._lastVideoCompDrawMs = 0;
-    if (this.renderer && this.scene && this.camera) {
-      this.renderer.render(this.scene, this.camera);
-    }
-    this._drawVideoCompositeFrame();
+    // 녹화 방식
+    // - 'direct'   : 휴대폰 '화면 기록'처럼 3D 화면 캔버스를 복사 없이 그대로 녹화하고, 워터마크는 3D 화면 맨 위에 직접 덧그림
+    // - 'composite': 직접 녹화가 안 되거나 PC 대형 화면(긴 변 1920px 초과)일 때만 축소 2D 캔버스에 복사·합성
+    const isMobileRec = this._isMobileVideoDevice();
+    const srcLongSide = Math.max(2, glCanvas.width, glCanvas.height);
+    let forcedRecMode = '';
+    try { forcedRecMode = String(localStorage.getItem('mulseom_rec_mode') || '').toLowerCase(); } catch (e) {}
+    let recMode = (forcedRecMode === 'composite' || (forcedRecMode !== 'direct' && srcLongSide > 1920)) ? 'composite' : 'direct';
 
-    const compCaptureFn = compCanvas.captureStream || compCanvas.mozCaptureStream || compCanvas.webkitCaptureStream;
-    let canvasStream = null;
-    try {
-      canvasStream = compCaptureFn ? compCaptureFn.call(compCanvas, 30) : captureFn.call(glCanvas, 30);
-    } catch (e) {
-      if (this._videoComposite) {
-        this._videoComposite.overlayCanvas = null;
-        this._videoComposite.overlayCtx = null;
-        this._videoComposite = null;
+    this._videoOverlayInfo = this._buildVideoOverlayInfo();
+    this._lastVideoCompDrawMs = 0;
+    let captureInfo = null;
+
+    if (recMode === 'direct') {
+      try {
+        this._videoComposite = this._createDirectVideoComposite(glCanvas);
+        this._refreshVideoOverlay();
+        if (this.renderer && this.scene && this.camera) {
+          this.renderer.render(this.scene, this.camera);
+          this._renderVideoOverlayPass();
+        }
+        captureInfo = this._openCanvasCaptureStream(glCanvas, captureFn);
+      } catch (e) {
+        this._disposeVideoComposite();
+        captureInfo = null;
+        recMode = 'composite';
       }
-      this.showToast(
-        '📷',
-        mulseomT('photo.video_stream_err', '영상 스트림을 시작할 수 없어요'),
-        mulseomT('photo.video_err_desc', '기념사진 촬영을 이용해 주세요.')
-      );
-      return;
+    }
+
+    if (!captureInfo) {
+      try {
+        this._videoComposite = this._createCompositeVideoComposite(glCanvas, isMobileRec ? 960 : 1280);
+        this._refreshVideoOverlay();
+        if (this.renderer && this.scene && this.camera) {
+          this.renderer.render(this.scene, this.camera);
+        }
+        this._drawVideoCompositeFrame();
+        const compCanvas = this._videoComposite.canvas;
+        const compCaptureFn = compCanvas.captureStream || compCanvas.mozCaptureStream || compCanvas.webkitCaptureStream;
+        captureInfo = compCaptureFn
+          ? this._openCanvasCaptureStream(compCanvas, compCaptureFn)
+          : this._openCanvasCaptureStream(glCanvas, captureFn);
+      } catch (e) {
+        this._disposeVideoComposite();
+        this.showToast(
+          '📷',
+          mulseomT('photo.video_stream_err', '영상 스트림을 시작할 수 없어요'),
+          mulseomT('photo.video_err_desc', '기념사진 촬영을 이용해 주세요.')
+        );
+        return;
+      }
+    }
+
+    const canvasStream = captureInfo.stream;
+    const firstVideoTrack = (canvasStream && canvasStream.getVideoTracks) ? (canvasStream.getVideoTracks()[0] || null) : null;
+    if (this._videoComposite) {
+      this._videoComposite.track = firstVideoTrack;
+      this._videoComposite.manualFrames = Boolean(captureInfo.manual && firstVideoTrack && typeof firstVideoTrack.requestFrame === 'function');
+      this._videoComposite.nextDueMs = 0;
+      this._videoComposite.stats = null;
     }
 
     const combinedTracks = [...canvasStream.getVideoTracks()];
@@ -5129,13 +5146,14 @@ class OceanMetaverseApp {
 
     let recorder = null;
     try {
-      const opts = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 };
+      const videoBps = isMobileRec ? 2500000 : 4000000;
+      const opts = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: videoBps } : { videoBitsPerSecond: videoBps };
       recorder = new MediaRecorder(recordStream, opts);
     } catch (e) {
       try {
         recorder = new MediaRecorder( canvasStream );
       } catch (e2) {
-        this._videoComposite = null;
+        this._disposeVideoComposite();
         if (this._videoAudioTapGain) { try { this._videoAudioTapGain.disconnect(); } catch (e3) {} this._videoAudioTapGain = null; }
         this.showToast(
           '📷',
@@ -5188,6 +5206,7 @@ class OceanMetaverseApp {
       if (!this.isRecordingVideo || this._mediaRecorder !== recorder) return;
       if (this.renderer && this.scene && this.camera) {
         this.renderer.render(this.scene, this.camera);
+        this._renderVideoOverlayPass();
       }
       this._drawVideoCompositeFrame();
       try {
@@ -5206,7 +5225,18 @@ class OceanMetaverseApp {
 
       try {
         this._videoStartMs = performance.now();
-        recorder.start(250);
+        if (this._videoComposite) {
+          this._videoComposite.nextDueMs = 0;
+          this._videoComposite.stats = {
+            startMs: this._videoStartMs,
+            renders: 0,
+            pushes: 0,
+            lastPushMs: 0,
+            sumGap: 0,
+            maxGap: 0
+          };
+        }
+        recorder.start(1000);
         startTimerInterval();
         this.showToast(
           '🎬',
@@ -5215,7 +5245,7 @@ class OceanMetaverseApp {
         );
       } catch (e) {
         this.isRecordingVideo = false;
-        this._videoComposite = null;
+        this._disposeVideoComposite();
         this._mediaRecorder = null;
         if (this._videoTimerInterval) {
           clearInterval(this._videoTimerInterval);
@@ -5335,6 +5365,253 @@ class OceanMetaverseApp {
     }
   }
 
+  _isMobileVideoDevice() {
+    let ua = '';
+    let touchPoints = 0;
+    try {
+      ua = String((navigator && navigator.userAgent) || '');
+      touchPoints = Number((navigator && navigator.maxTouchPoints) || 0);
+    } catch (e) {}
+    const minSide = Math.min(window.innerWidth || 1024, window.innerHeight || 768);
+    return Boolean(
+      minSide <= 820 ||
+      /iPhone|iPad|iPod|Android/i.test(ua) ||
+      (/Macintosh/i.test(ua) && touchPoints > 1)
+    );
+  }
+
+  // 캔버스 녹화 스트림 열기: 가능하면 captureStream(0) + requestFrame(그린 직후 1장씩 전달), 아니면 captureStream(30)
+  _openCanvasCaptureStream(canvas, captureFn) {
+    let manualSupported = false;
+    try {
+      manualSupported = typeof window.CanvasCaptureMediaStreamTrack !== 'undefined' &&
+        typeof window.CanvasCaptureMediaStreamTrack.prototype.requestFrame === 'function';
+    } catch (e) {}
+    if (manualSupported) {
+      try {
+        const manualStream = captureFn.call(canvas, 0);
+        const track = manualStream && manualStream.getVideoTracks ? manualStream.getVideoTracks()[0] : null;
+        if (track && typeof track.requestFrame === 'function') {
+          return { stream: manualStream, manual: true };
+        }
+        if (manualStream && manualStream.getTracks) {
+          manualStream.getTracks().forEach(t => { try { t.stop(); } catch (e2) {} });
+        }
+      } catch (e) {}
+    }
+    const autoStream = captureFn.call(canvas, 30);
+    if (!autoStream) throw new Error('captureStream unavailable');
+    return { stream: autoStream, manual: false };
+  }
+
+  // 'direct' 녹화: 3D 캔버스를 그대로 녹화, 워터마크는 Three.js 화면 고정 판(정사영 카메라)으로 3D 화면 맨 위에 덧그림
+  _createDirectVideoComposite(glCanvas) {
+    const THREE = window.THREE;
+    if (!THREE || !this.renderer) throw new Error('three unavailable');
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = Math.max(2, glCanvas.width);
+    overlayCanvas.height = Math.max(2, glCanvas.height);
+    const overlayCtx = overlayCanvas.getContext('2d');
+    if (!overlayCtx) throw new Error('2d context unavailable');
+
+    const comp = {
+      mode: 'direct',
+      canvas: glCanvas,
+      ctx: null,
+      overlayCanvas,
+      overlayCtx,
+      overlayKey: '',
+      src: glCanvas,
+      track: null,
+      manualFrames: false,
+      nextDueMs: 0,
+      lastOverlayMs: 0,
+      stats: null,
+      overlayTex: null,
+      overlayMat: null,
+      overlayGeo: null,
+      overlayScene: null,
+      overlayCam: null
+    };
+
+    comp.overlayGeo = new THREE.PlaneGeometry(2, 2);
+    comp.overlayMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false
+    });
+    comp.overlayMat.toneMapped = false;
+    const mesh = new THREE.Mesh(comp.overlayGeo, comp.overlayMat);
+    mesh.position.z = -0.5;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 9999;
+    comp.overlayScene = new THREE.Scene();
+    comp.overlayScene.add(mesh);
+    comp.overlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this._attachDirectOverlayTexture(comp);
+    return comp;
+  }
+
+  _attachDirectOverlayTexture(comp) {
+    const THREE = window.THREE;
+    if (!THREE || !comp || !comp.overlayMat || !comp.overlayCanvas) return;
+    if (comp.overlayTex) {
+      try { comp.overlayTex.dispose(); } catch (e) {}
+    }
+    const tex = new THREE.CanvasTexture(comp.overlayCanvas);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    comp.overlayTex = tex;
+    comp.overlayMat.map = tex;
+    comp.overlayMat.needsUpdate = true;
+  }
+
+  // 'composite' 녹화(안전 장치): 축소 2D 캔버스에 3D 화면을 복사하고 워터마크 합성
+  _createCompositeVideoComposite(glCanvas, maxSide) {
+    const srcW = Math.max(2, glCanvas.width);
+    const srcH = Math.max(2, glCanvas.height);
+    const fit = Math.min(1, maxSide / Math.max(srcW, srcH));
+    const compCanvas = document.createElement('canvas');
+    compCanvas.width = Math.max(2, Math.round(srcW * fit / 2) * 2);
+    compCanvas.height = Math.max(2, Math.round(srcH * fit / 2) * 2);
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = compCanvas.width;
+    overlayCanvas.height = compCanvas.height;
+    const ctx = compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d');
+    if (!ctx) throw new Error('2d context unavailable');
+    return {
+      mode: 'composite',
+      canvas: compCanvas,
+      ctx,
+      overlayCanvas,
+      overlayCtx: overlayCanvas.getContext('2d'),
+      overlayKey: '',
+      src: glCanvas,
+      track: null,
+      manualFrames: false,
+      nextDueMs: 0,
+      lastOverlayMs: 0,
+      stats: null
+    };
+  }
+
+  // 워터마크 내용(장소·시간대·닉네임·날짜)이 바뀐 경우에만 다시 그림
+  _refreshVideoOverlay() {
+    const comp = this._videoComposite;
+    if (!comp || !comp.overlayCanvas) return;
+    if (comp.mode === 'direct' && comp.src) {
+      const needW = Math.max(2, comp.src.width);
+      const needH = Math.max(2, comp.src.height);
+      if (comp.overlayCanvas.width !== needW || comp.overlayCanvas.height !== needH) {
+        comp.overlayCanvas.width = needW;
+        comp.overlayCanvas.height = needH;
+        comp.overlayKey = '';
+        this._attachDirectOverlayTexture(comp);
+      }
+    }
+    const info = this._videoOverlayInfo || this._buildVideoOverlayInfo();
+    const prevKey = comp.overlayKey;
+    this._renderVideoOverlayLayer(comp.overlayCanvas.width, comp.overlayCanvas.height, info);
+    if (comp.overlayTex && comp.overlayKey !== prevKey) {
+      comp.overlayTex.needsUpdate = true;
+    }
+  }
+
+  _renderVideoOverlayPass() {
+    const comp = this._videoComposite;
+    if (!comp || comp.mode !== 'direct' || !comp.overlayScene || !comp.overlayCam || !this.renderer) return;
+    const r = this.renderer;
+    const prevAutoClear = r.autoClear;
+    r.autoClear = false;
+    try {
+      r.render(comp.overlayScene, comp.overlayCam);
+    } catch (e) {}
+    r.autoClear = prevAutoClear;
+  }
+
+  // 매 화면 렌더 직후 호출: 워터마크 덧그리기 + 30fps 누적 시각 스케줄로 프레임을 고르게 전달
+  _tickVideoRecordingFrame(now) {
+    const comp = this._videoComposite;
+    if (!comp) return;
+
+    if (!comp.lastOverlayMs || now - comp.lastOverlayMs >= 2000) {
+      comp.lastOverlayMs = now;
+      this._videoOverlayInfo = this._buildVideoOverlayInfo();
+      this._refreshVideoOverlay();
+    } else if (comp.mode === 'direct' && comp.src &&
+      (comp.overlayCanvas.width !== Math.max(2, comp.src.width) || comp.overlayCanvas.height !== Math.max(2, comp.src.height))) {
+      this._refreshVideoOverlay();
+    }
+
+    if (comp.mode === 'direct') {
+      this._renderVideoOverlayPass();
+    }
+    if (comp.stats) comp.stats.renders += 1;
+
+    const interval = 1000 / 30;
+    if (!comp.nextDueMs) comp.nextDueMs = now;
+    if (now + 2 < comp.nextDueMs) return;
+    comp.nextDueMs += interval;
+    if (now - comp.nextDueMs > interval * 2) {
+      comp.nextDueMs = now + interval;
+    }
+
+    if (comp.mode === 'composite') {
+      this._drawVideoCompositeFrame();
+    }
+    if (comp.manualFrames && comp.track) {
+      try { comp.track.requestFrame(); } catch (e) {}
+    }
+
+    const st = comp.stats;
+    if (st) {
+      if (st.lastPushMs) {
+        const gap = now - st.lastPushMs;
+        st.sumGap += gap;
+        if (gap > st.maxGap) st.maxGap = gap;
+      }
+      st.lastPushMs = now;
+      st.pushes += 1;
+    }
+  }
+
+  // 개발계 전용: 녹화 품질 측정값 (평균·최대 프레임 간격, 프레임 수, 게임 fps, 해상도)
+  _buildVideoRecStatsReport() {
+    const comp = this._videoComposite;
+    if (!comp || !comp.stats) return null;
+    const st = comp.stats;
+    const elapsedMs = Math.max(1, performance.now() - st.startMs);
+    const avgGap = st.pushes > 1 ? st.sumGap / (st.pushes - 1) : 0;
+    const gameFps = st.renders / (elapsedMs / 1000);
+    const outCanvas = comp.mode === 'direct' ? comp.src : comp.canvas;
+    const w = outCanvas ? outCanvas.width : 0;
+    const h = outCanvas ? outCanvas.height : 0;
+    return {
+      title: `REC ${comp.mode} · ${comp.manualFrames ? 'requestFrame' : 'auto30'} · ${w}x${h}`,
+      desc: `avg ${avgGap.toFixed(1)}ms · max ${st.maxGap.toFixed(0)}ms · ${st.pushes} frames / ${(elapsedMs / 1000).toFixed(1)}s · game ${gameFps.toFixed(0)}fps`
+    };
+  }
+
+  _disposeVideoComposite() {
+    const comp = this._videoComposite;
+    if (!comp) return;
+    if (comp.overlayTex) { try { comp.overlayTex.dispose(); } catch (e) {} }
+    if (comp.overlayMat) { try { comp.overlayMat.dispose(); } catch (e) {} }
+    if (comp.overlayGeo) { try { comp.overlayGeo.dispose(); } catch (e) {} }
+    comp.overlayTex = null;
+    comp.overlayMat = null;
+    comp.overlayGeo = null;
+    comp.overlayScene = null;
+    comp.overlayCam = null;
+    comp.overlayCanvas = null;
+    comp.overlayCtx = null;
+    comp.track = null;
+    comp.stats = null;
+    this._videoComposite = null;
+  }
+
   stopVideoRecording() {
     if (!this.isRecordingVideo) return;
     this.isRecordingVideo = false;
@@ -5342,12 +5619,13 @@ class OceanMetaverseApp {
       cancelAnimationFrame(this._videoWarmupRaf);
       this._videoWarmupRaf = null;
     }
-    if (this._videoComposite) {
-      this._videoComposite.overlayCanvas = null;
-      this._videoComposite.overlayCtx = null;
-      this._videoComposite = null;
-    }
+    const devRecReport = IS_DEV ? this._buildVideoRecStatsReport() : null;
+    this._disposeVideoComposite();
     this._lastVideoCompDrawMs = 0;
+    if (devRecReport) {
+      try { console.info('[MULSEOM][REC]', devRecReport.title, devRecReport.desc); } catch (e) {}
+      setTimeout(() => this.showToast('🧪', devRecReport.title, devRecReport.desc), 700);
+    }
     if (this._videoTimerInterval) {
       clearInterval(this._videoTimerInterval);
       this._videoTimerInterval = null;
@@ -19478,16 +19756,7 @@ class OceanMetaverseApp {
 
     this.renderer.render(this.scene, this.camera);
     if (this.isRecordingVideo && this._videoComposite) {
-      if (now - (this._lastVideoCompDrawMs || 0) >= 31) {
-        this._lastVideoCompDrawMs = now;
-        this._videoOverlayTick = (this._videoOverlayTick || 0) + 1;
-        if ((this._videoOverlayTick % 60) === 0) {
-          this._videoOverlayInfo = this._buildVideoOverlayInfo();
-          const comp = this._videoComposite;
-          this._renderVideoOverlayLayer(comp.canvas.width, comp.canvas.height, this._videoOverlayInfo);
-        }
-        this._drawVideoCompositeFrame();
-      }
+      this._tickVideoRecordingFrame(now);
     }
   }
 
