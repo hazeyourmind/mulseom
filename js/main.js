@@ -1367,7 +1367,7 @@ class OceanMetaverseApp {
         }
       }
       staleIntroKeys.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v409_clean';
+      const CURRENT_CACHE_SCHEMA_VER = 'v410_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
         [
           'mulseom_neighbor_sanctuaries_v1',
@@ -7228,23 +7228,6 @@ class OceanMetaverseApp {
     }
     if (typeof syncMainDataLocale === 'function') {
       syncMainDataLocale(lang, this);
-    }
-    const savedNick = this.savedProfile && this.savedProfile.config && typeof this.savedProfile.config.name === 'string'
-      ? this.savedProfile.config.name.trim()
-      : '';
-    if (!this.isLoggedInAccount() && !this._nicknameManuallyEdited && !savedNick && this.player && this.player.config) {
-      const curName = String(this.player.config.name || '').trim();
-      const mismatchEn = lang === 'en' && /[가-힣]/.test(curName);
-      const mismatchKo = lang === 'ko' && /^[A-Za-z0-9]+$/.test(curName);
-      if (!curName || mismatchEn || mismatchKo) {
-        const nextNick = this.generateUniqueNickname(curName);
-        this.player.config.name = nextNick;
-        const nickInput = document.getElementById('nickname-input');
-        if (nickInput) nickInput.value = nextNick;
-        if (this.playerLabel && typeof this._setCharacterLabelName === 'function') {
-          this._setCharacterLabelName(this.playerLabel, nextNick);
-        }
-      }
     }
     document.querySelectorAll('.char-me-badge').forEach(el => {
       el.textContent = mulseomT('photo.watermark_me', null, '나');
