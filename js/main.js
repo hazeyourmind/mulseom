@@ -25,13 +25,28 @@ function mulseomFeatureOn(key) {
   return Boolean(window.Game.FEATURES && window.Game.FEATURES[key]);
 }
 const _MARSHMALLOW_BTN_I18N_MAP = {
-  'campfire.marsh_start_bonus_btn': { ko: '🍡 마시멜로 굽기 ({n}/3)', en: '🍡 Roast Marshmallow ({n}/3)' },
-  'campfire.marsh_eating_btn': { ko: '😋 냠냠 먹는 중...', en: '😋 Munching...' },
-  'campfire.marsh_cooking_sec_btn': { ko: '🔥 굽는 중... {s}초', en: '🔥 Roasting... {s}s' },
-  'campfire.marsh_eat_btn': { ko: '😋 맛있게 먹기!', en: '😋 Eat Now!' },
-  'campfire.marsh_eat_sec_btn': { ko: '😋 맛있게 먹기! ({s}초)', en: '😋 Eat Now! ({s}s)' },
-  'campfire.marsh_burn_btn': { ko: '💨 앗, 탔다! (다시 굽기)', en: '💨 Oops, burnt! (Retry)' },
-  'campfire.marsh_ok_bubble': { ko: '아~ 앙! 오물오물 냠냠! 🍡✨', en: 'Crispy outside, gooey inside! Nom nom! 🍡✨' },
+  'campfire.marsh_start_btn': { ko: '마시멜로 굽기', en: 'Roast Marshmallow' },
+  'campfire.marsh_start_bonus_btn': { ko: '마시멜로 굽기 ({n}/3)', en: 'Roast Marshmallow ({n}/3)' },
+  'campfire.marsh_eating_btn': { ko: '냠냠 먹는 중...', en: 'Munching...' },
+  'campfire.marsh_cooking_sec_btn': { ko: '굽는 중... {s}초', en: 'Roasting... {s}s' },
+  'campfire.marsh_eat_btn': { ko: '맛있게 먹기!', en: 'Eat Now!' },
+  'campfire.marsh_eat_sec_btn': { ko: '맛있게 먹기! ({s}초)', en: 'Eat Now! ({s}s)' },
+  'campfire.marsh_burn_btn': { ko: '앗, 탔다! (다시 굽기)', en: 'Oops, burnt! (Retry)' },
+  'campfire.marsh_ok_bubble': { ko: '아~ 앙! 오물오물 냠냠!', en: 'Crispy outside, gooey inside! Nom nom!' },
+  'campfire.marsh_early_bubble': { ko: '아직 덜 익었지만 말랑달콤해!', en: 'Not quite golden yet, still sweet!' },
+  'campfire.marsh_burn_bubble': { ko: '앗, 홀랑 태워 먹었다...', en: 'Oops, burnt it to a crisp...' },
+  'campfire.marsh_ok_bonus_title': { ko: '겉바속촉 구운 마시멜로 대성공! (+5★ · 먹이 +1)', en: 'Crispy Golden Marshmallow! (+5★ · +1 Food)' },
+  'campfire.marsh_ok_free_title': { ko: '겉바속촉 구운 마시멜로! (+1★)', en: 'Crispy Golden Marshmallow! (+1★)' },
+  'campfire.marsh_ok_free_plain_title': { ko: '겉바속촉 구운 마시멜로!', en: 'Crispy Golden Marshmallow!' },
+  'campfire.npc_burn_1': { ko: '앗 시커멓게 탔다ㅋㅋㅋ', en: 'Oops, burnt to a crisp hehe!' },
+  'campfire.npc_burn_2': { ko: '다음엔 황금 구역에서 딱 멈춰봐!', en: 'Try stopping right in the gold zone next time!' },
+  'campfire.npc_claim_1': { ko: '오 노릇노릇 맛있겠다~', en: 'Ooh, golden and delicious~' },
+  'campfire.npc_claim_2': { ko: '꿀맛 구이 완성 축하해!', en: 'Sweet campfire treat, congrats!' },
+  'campfire.npc_jackpot_1': { ko: '대박!! 황금 마시멜로 잭팟이다!!', en: 'Whoa!! Golden Marshmallow Jackpot!!' },
+  'campfire.npc_jackpot_2': { ko: '한 입만 줘!! 나도 먹고 싶어!!', en: 'Share a bite!! That looks amazing!!' },
+  'campfire.npc_jackpot_3': { ko: '3단 직화 성공! 모닥불 마스터네~', en: 'Grill Master! Campfire legend~' },
+  'campfire.peer_roast1_bubble': { ko: '노릇 마시멜로 구이 냠냠~', en: 'Enjoying toasty marshmallow~' },
+  'campfire.peer_burn_bubble': { ko: '앗! 내 마시멜로가 탔어!!', en: 'Ack! I burnt my marshmallow!!' },
   'campfire.npc_quiz_start_1': { ko: '🧠 모찌가 바다 퀴즈를 낸다! 모찌를 눌러봐!', en: '🧠 Mochi has an ocean quiz! Tap Mochi!' },
   'campfire.npc_quiz_start_2': { ko: '✨ 퀴즈 맞히면 별이랑 대왕 변신 보따리를 준대!', en: '✨ Get Starsand & Giant Magic for right answers!' },
   'campfire.npc_quiz_lose_1': { ko: '😅 앗 아깝다~ 다음 문제는 꼭 맞혀보자!', en: "😅 So close~ Let's get the next one!" },
@@ -10127,25 +10142,25 @@ class OceanMetaverseApp {
 
     if (!rs.active) {
       goBtn.textContent = hasBonus
-        ? mulseomT('campfire.marsh_start_bonus_btn' || '', { n: daily.rewardCount }, `🍡 마시멜로 굽기 (${daily.rewardCount}/3)`)
-        : mulseomT('campfire.marsh_start_btn', null, '🍡 마시멜로 굽기');
+        ? mulseomT('campfire.marsh_start_bonus_btn' || '', { n: daily.rewardCount }, `마시멜로 굽기 (${daily.rewardCount}/3)`)
+        : mulseomT('campfire.marsh_start_btn', null, '마시멜로 굽기');
       goBtn.style.borderColor = 'rgba(255, 224, 102, 0.68)';
       return;
     }
 
     if (rs.phase === 'eating') {
-      goBtn.textContent = mulseomT('campfire.marsh_eating_btn' || '', null, '😋 냠냠 먹는 중...');
+      goBtn.textContent = mulseomT('campfire.marsh_eating_btn' || '', null, '냠냠 먹는 중...');
       goBtn.style.borderColor = 'rgba(255, 224, 102, 0.85)';
     } else if (rs.phase === 'burnt') {
-      goBtn.textContent = mulseomT('campfire.marsh_burn_btn', null, '💨 앗, 탔다! (다시 굽기)');
+      goBtn.textContent = mulseomT('campfire.marsh_burn_btn', null, '앗, 탔다! (다시 굽기)');
       goBtn.style.borderColor = 'rgba(248, 113, 113, 0.78)';
     } else if (rs.phase === 'golden') {
       const goldRemSec = Math.max(1, Math.ceil(10.0 - (Number(rs.elapsed) || 5.0)));
-      goBtn.textContent = mulseomT('campfire.marsh_eat_sec_btn', { s: goldRemSec }, `😋 맛있게 먹기! (${goldRemSec}초)`);
+      goBtn.textContent = mulseomT('campfire.marsh_eat_sec_btn', { s: goldRemSec }, `맛있게 먹기! (${goldRemSec}초)`);
       goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
     } else {
       const remSec = Math.max(1, Math.ceil(5.0 - (Number(rs.elapsed) || 0)));
-      goBtn.textContent = mulseomT('campfire.marsh_cooking_sec_btn' || '', { s: remSec }, `🔥 굽는 중... ${remSec}초`);
+      goBtn.textContent = mulseomT('campfire.marsh_cooking_sec_btn' || '', { s: remSec }, `굽는 중... ${remSec}초`);
       goBtn.style.borderColor = 'rgba(251, 146, 60, 0.78)';
     }
   }
@@ -10239,7 +10254,7 @@ class OceanMetaverseApp {
         this.creaturesMgr.spawnHeartBubbles(this.playerPos, 8, true);
       }
       if (this.playerLabel) {
-        this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_ok_bubble', null, '아~ 앙! 오물오물 냠냠! 🍡✨'), 4.0);
+        this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_ok_bubble', null, '아~ 앙! 오물오물 냠냠!'), 4.0);
       }
 
       const daily = this._getDailyCampfireRoastState();
@@ -10251,8 +10266,8 @@ class OceanMetaverseApp {
         this._saveUserProfile();
         this._syncMyCustomFishBadgeUI();
         this.showToast(
-          '🍡',
-          mulseomT('campfire.marsh_ok_bonus_title', null, '🍡 겉바속촉 구운 마시멜로 대성공! (+5★ · 먹이 +1)'),
+          '',
+          mulseomT('campfire.marsh_ok_bonus_title', null, '겉바속촉 구운 마시멜로 대성공! (+5★ · 먹이 +1)'),
           mulseomT('campfire.marsh_ok_bonus_desc', { n: daily.rewardCount }, `오늘의 모닥불 특식 (${daily.rewardCount}/3회)`),
           4200
         );
@@ -10263,10 +10278,10 @@ class OceanMetaverseApp {
           this.addTreasure('starsand', 1, true);
         }
         this.showToast(
-          '🍡',
+          '',
           canFreeCoin
-            ? mulseomT('campfire.marsh_ok_free_title', null, '🍡 겉바속촉 구운 마시멜로! (+1★)')
-            : mulseomT('campfire.marsh_ok_free_plain_title', null, '🍡 겉바속촉 구운 마시멜로!'),
+            ? mulseomT('campfire.marsh_ok_free_title', null, '겉바속촉 구운 마시멜로! (+1★)')
+            : mulseomT('campfire.marsh_ok_free_plain_title', null, '겉바속촉 구운 마시멜로!'),
           mulseomT('campfire.roast_free_mode_status', null, '오늘의 특식 완료 (3/3) · 자유 구이 모드'),
           3600
         );
@@ -10295,7 +10310,7 @@ class OceanMetaverseApp {
       this.addTreasure('starsand', 1, true);
     }
     if (this.playerLabel) {
-      this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_early_bubble', null, '아직 덜 익었지만 말랑달콤해! 😋'), 3.6);
+      this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_early_bubble', null, '아직 덜 익었지만 말랑달콤해!'), 3.6);
     }
     if (this.online && typeof this.online.sendAction === 'function') {
       this.online.sendAction('pet', 'cf_marsh_ok', this._getMyNetSpaceId());
@@ -10481,9 +10496,6 @@ class OceanMetaverseApp {
       if (this.player && typeof this.player.triggerEmote === 'function') {
         this.player.triggerEmote('cry', 3.2);
       }
-      if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && this.playerPos) {
-        this.creaturesMgr.spawnEmoteVFX('cry', this.playerPos, this.playerRotY || 0, false);
-      }
       const nowBurnMs = Date.now();
       const canBurnCoin = !this._lastRoastBurnCoinAt || (nowBurnMs - this._lastRoastBurnCoinAt >= 30000);
       if (canBurnCoin) {
@@ -10492,7 +10504,7 @@ class OceanMetaverseApp {
         this.addTreasure('starsand', 1, true);
       }
       if (this.playerLabel) {
-        this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_burn_bubble', null, '앗, 홀랑 태워 먹었다... 😭💨'), 4.8);
+        this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_burn_bubble', null, '앗, 홀랑 태워 먹었다...'), 4.8);
       }
       if (this.online && typeof this.online.sendAction === 'function') {
         this.online.sendAction('pet', 'cf_marsh_burn', this._getMyNetSpaceId());
@@ -10515,17 +10527,17 @@ class OceanMetaverseApp {
 
     const poolMap = {
       roast_jackpot: [
-        mulseomT('campfire.npc_jackpot_1', null, '🔥 대박!! 황금 마시멜로 잭팟이다!!'),
-        mulseomT('campfire.npc_jackpot_2', null, '😋 한 입만 줘!! 나도 먹고 싶어!!'),
-        mulseomT('campfire.npc_jackpot_3', null, '👏 3단 직화 성공! 모닥불 마스터네~')
+        mulseomT('campfire.npc_jackpot_1', null, '대박!! 황금 마시멜로 잭팟이다!!'),
+        mulseomT('campfire.npc_jackpot_2', null, '한 입만 줘!! 나도 먹고 싶어!!'),
+        mulseomT('campfire.npc_jackpot_3', null, '3단 직화 성공! 모닥불 마스터네~')
       ],
       roast_burn: [
-        mulseomT('campfire.npc_burn_1', null, '💨 앗 시커멓게 탔다ㅋㅋㅋ'),
-        mulseomT('campfire.npc_burn_2', null, '🔥 다음엔 황금 구역에서 딱 멈춰봐!')
+        mulseomT('campfire.npc_burn_1', null, '앗 시커멓게 탔다ㅋㅋㅋ'),
+        mulseomT('campfire.npc_burn_2', null, '다음엔 황금 구역에서 딱 멈춰봐!')
       ],
       roast_claim: [
-        mulseomT('campfire.npc_claim_1', null, '🍢 오 노릇노릇 맛있겠다~'),
-        mulseomT('campfire.npc_claim_2', null, '😋 꿀맛 구이 완성 축하해!')
+        mulseomT('campfire.npc_claim_1', null, '오 노릇노릇 맛있겠다~'),
+        mulseomT('campfire.npc_claim_2', null, '꿀맛 구이 완성 축하해!')
       ],
       quiz_start: [
         mulseomT('campfire.npc_quiz_start_1', null, '🧠 모찌가 바다 퀴즈를 낸다! 모찌를 눌러봐!'),
@@ -23015,7 +23027,7 @@ class OceanMetaverseApp {
         this.creaturesMgr.spawnHeartBubbles(peer.char.group.position, 6, true);
       }
       if (peer.label) {
-        this.showSpeechBubble(peer.label, mulseomT('campfire.marsh_ok_bubble', null, '아~ 앙! 오물오물 냠냠! 🍡✨'), 4.0);
+        this.showSpeechBubble(peer.label, mulseomT('campfire.marsh_ok_bubble', null, '아~ 앙! 오물오물 냠냠!'), 4.0);
       }
       return;
     }
@@ -23036,11 +23048,8 @@ class OceanMetaverseApp {
       if (typeof peer.char.triggerEmote === 'function') {
         peer.char.triggerEmote('cry', 3.2);
       }
-      if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && peer.char.group) {
-        this.creaturesMgr.spawnEmoteVFX('cry', peer.char.group.position, peer.char.group.rotation.y || 0, false);
-      }
       if (peer.label) {
-        this.showSpeechBubble(peer.label, mulseomT('campfire.marsh_burn_bubble', null, '앗, 홀랑 태워 먹었다... 😭💨'), 4.8);
+        this.showSpeechBubble(peer.label, mulseomT('campfire.marsh_burn_bubble', null, '앗, 홀랑 태워 먹었다...'), 4.8);
       }
       peer._marshBurnOffTimeout = setTimeout(() => {
         peer._marshBurnOffTimeout = null;
@@ -23098,7 +23107,7 @@ class OceanMetaverseApp {
           peer.label,
           msg.f === 'cf_roast_2'
             ? mulseomT('campfire.peer_roast2_bubble', null, '🦪 황금 버터전복 구이 완성!!')
-            : mulseomT('campfire.peer_roast1_bubble', null, '🍡 노릇 마시멜로 구이 냠냠~'),
+            : mulseomT('campfire.peer_roast1_bubble', null, '노릇 마시멜로 구이 냠냠~'),
           3.8
         );
       }
@@ -23111,7 +23120,7 @@ class OceanMetaverseApp {
         this._spawnMarshmallowSmokePuff(peer.char.group.position);
       }
       if (peer.label) {
-        this.showSpeechBubble(peer.label, mulseomT('campfire.peer_burn_bubble', null, '💨 앗! 내 마시멜로가 탔어!!'), 3.6);
+        this.showSpeechBubble(peer.label, mulseomT('campfire.peer_burn_bubble', null, '앗! 내 마시멜로가 탔어!!'), 3.6);
       }
       return;
     }
