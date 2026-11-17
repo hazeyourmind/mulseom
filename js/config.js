@@ -66,7 +66,8 @@
         showNpcs: true,          // 배경 NPC 캐릭터 유지 (상단 배지 미표시 · 친구 추가 불가)
         cloudAuth: true,         // 간편 소셜 로그인 (개발계 우선 적용)
         cloudSave: true,         // 로그인 유저 클라우드 저장 (개발계 우선 적용)
-        socialLogin: true        // 카카오·구글·네이버 로그인 버튼 활성화 (개발계 우선 적용)
+        socialLogin: true,       // 카카오·구글·네이버 로그인 버튼 활성화 (개발계 우선 적용)
+        mochiQuizAndCampfire: true // 모찌 연승 O/X 퀴즈 & 모닥불 직화구이 (개발계 선적용)
       },
       showEnvBadge: true
     },
@@ -86,7 +87,8 @@
         showNpcs: true,
         cloudAuth: true,
         cloudSave: true,
-        socialLogin: true
+        socialLogin: true,
+        mochiQuizAndCampfire: true
       },
       showEnvBadge: false
     }

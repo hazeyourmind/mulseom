@@ -181,6 +181,92 @@ const SOUND_PRESETS = {
   }
 };
 
+// Db Major 크리스마스 오르골 메들리 (업로드 오르골 모티프 오마주 + 고요한 밤 거룩한 밤 + 위 위시 유 어 메리 크리스마스 + 징글벨 자장가)
+const MUSICBOX_SEMITONE_MAP = {
+  C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3,
+  E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8,
+  Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11
+};
+const _musicBoxFreqCache = Object.create(null);
+function getMusicBoxNoteFreq(noteName) {
+  if (_musicBoxFreqCache[noteName]) return _musicBoxFreqCache[noteName];
+  const m = /^([A-G][#b]?)(\d)$/.exec(noteName);
+  if (!m) return 554.37;
+  const midi = (Number(m[2]) + 1) * 12 + (MUSICBOX_SEMITONE_MAP[m[1]] || 0);
+  const hz = 440.0 * Math.pow(2, (midi - 69) / 12);
+  _musicBoxFreqCache[noteName] = hz;
+  return hz;
+}
+
+const MB_Q = 0.40;
+const MB_E = MB_Q * 0.5;
+const MB_DQ = MB_Q * 1.5;
+const MB_H = MB_Q * 2.0;
+const MB_DH = MB_Q * 3.0;
+const XMAS_MUSICBOX_SCORE = [
+  // Intro (업로드 오르골 7.93s ~ 18.94s 실제 음표 진행: 프레이즈 A + 프레이즈 B)
+  // 프레이즈 A (7.93s ~ 12.60s)
+  [['Ab5', 'Db7'], MB_Q, 0.88], [['Eb5', 'Gb6', 'Eb7'], MB_Q, 0.92], [['F5', 'Db7'], MB_Q, 0.84], [['C6', 'C7'], MB_Q, 0.86],
+  [['Eb6', 'Bb6'], MB_Q, 0.90], [['F6', 'Ab6'], MB_E, 0.84], [['Db6'], MB_E, 0.72], [['Ab5'], MB_E, 0.68], [['Db5'], MB_DH + 0.20, 0.86],
+  // 프레이즈 B (12.60s ~ 18.94s)
+  [['Db6'], MB_Q, 0.74], [['Eb6'], MB_Q, 0.76], [['Db5', 'F6'], MB_Q, 0.88], [['Ab5'], MB_Q, 0.68],
+  [['F6', 'F7'], MB_Q, 0.86], [['Db6'], MB_Q, 0.74], [['C6', 'Eb7'], MB_Q, 0.82], [['Eb5', 'Eb6', 'Bb6'], MB_Q, 0.92],
+  [['Ab5'], MB_Q, 0.72], [['Ab5', 'Ab6'], MB_Q, 0.88], [['Db5', 'Db6', 'F6'], MB_DH + 0.40, 0.90],
+
+  // Part 1: 고요한 밤 거룩한 밤 (Silent Night, 24 bars in 3/4)
+  [['Db5', 'Ab6'], MB_DQ, 0.92], [['Bb6'], MB_E, 0.80], [['Ab5', 'Ab6'], MB_Q, 0.84],
+  [['Db6', 'F6'], MB_Q, 0.88], [['Ab5'], MB_Q, 0.56], [['Db6'], MB_Q, 0.60],
+  [['Db5', 'Ab6'], MB_DQ, 0.90], [['Bb6'], MB_E, 0.80], [['Ab5', 'Ab6'], MB_Q, 0.84],
+  [['Db6', 'F6'], MB_Q, 0.88], [['Ab5'], MB_Q, 0.56], [['Db6'], MB_Q, 0.60],
+
+  [['Ab5', 'Eb7'], MB_Q, 0.94], [['Eb6'], MB_Q, 0.62], [['Ab5', 'Eb7'], MB_Q, 0.84],
+  [['Ab5', 'C7'], MB_Q, 0.90], [['Eb6'], MB_Q, 0.62], [['Ab5'], MB_Q, 0.58],
+  [['Db5', 'Db7'], MB_Q, 0.92], [['Ab5'], MB_Q, 0.62], [['Db6', 'Db7'], MB_Q, 0.84],
+  [['Db5', 'Ab6'], MB_Q, 0.88], [['Ab5'], MB_Q, 0.58], [['Db6'], MB_Q, 0.62],
+
+  [['Gb5', 'Bb6'], MB_Q, 0.90], [['Db6'], MB_Q, 0.62], [['Gb6', 'Bb6'], MB_Q, 0.82],
+  [['Gb5', 'Db7'], MB_DQ, 0.92], [['C7'], MB_E, 0.80], [['Db6', 'Bb6'], MB_Q, 0.82],
+  [['Db5', 'Ab6'], MB_DQ, 0.90], [['Bb6'], MB_E, 0.80], [['Ab5', 'Ab6'], MB_Q, 0.82],
+  [['Db6', 'F6'], MB_Q, 0.88], [['Ab5'], MB_Q, 0.56], [['Db6'], MB_Q, 0.60],
+
+  [['Gb5', 'Bb6'], MB_Q, 0.90], [['Db6'], MB_Q, 0.62], [['Gb6', 'Bb6'], MB_Q, 0.82],
+  [['Gb5', 'Db7'], MB_DQ, 0.92], [['C7'], MB_E, 0.80], [['Db6', 'Bb6'], MB_Q, 0.82],
+  [['Db5', 'Ab6'], MB_DQ, 0.90], [['Bb6'], MB_E, 0.80], [['Ab5', 'Ab6'], MB_Q, 0.82],
+  [['Db6', 'F6'], MB_Q, 0.88], [['Ab5'], MB_Q, 0.56], [['Db6'], MB_Q, 0.60],
+
+  [['Ab5', 'Eb7'], MB_Q, 0.94], [['Eb6'], MB_Q, 0.62], [['Ab5', 'Eb7'], MB_Q, 0.84],
+  [['Ab5', 'F7'], MB_DQ, 0.96], [['Eb7'], MB_E, 0.82], [['Eb6', 'C7'], MB_Q, 0.82],
+  [['Db5', 'Db7'], MB_Q, 0.92], [['Ab5'], MB_Q, 0.62], [['Db6'], MB_Q, 0.64],
+  [['Db5', 'F7'], MB_Q, 0.94], [['Ab5'], MB_Q, 0.60], [['Db6'], MB_Q, 0.62],
+
+  [['Db5', 'Db7'], MB_Q, 0.88], [['Ab5', 'Ab6'], MB_Q, 0.78], [['Db6', 'F6'], MB_Q, 0.74],
+  [['Ab5', 'Ab6'], MB_DQ, 0.84], [['Gb6'], MB_E, 0.74], [['Eb6'], MB_Q, 0.72],
+  [['Db5', 'Db6'], MB_Q, 0.86], [['Ab5'], MB_Q, 0.60], [['F6'], MB_Q, 0.72],
+  [['Db6'], MB_DH + 0.14, 0.76],
+
+  // Part 2: 위 위시 유 어 메리 크리스마스 (We Wish You a Merry Christmas, 8 bars in 3/4)
+  [['Ab5'], MB_Q, 0.74],
+  [['Db5', 'Db6'], MB_Q, 0.88], [['Ab5', 'Db6'], MB_E, 0.76], [['Eb6'], MB_E, 0.78], [['Db6'], MB_E, 0.76], [['C6'], MB_E, 0.74],
+  [['Gb5', 'Bb5'], MB_Q, 0.84], [['Db6', 'Bb5'], MB_Q, 0.76], [['Bb5'], MB_Q, 0.72],
+  [['Eb5', 'Eb6'], MB_Q, 0.88], [['Bb5', 'Eb6'], MB_E, 0.78], [['F6'], MB_E, 0.80], [['Eb6'], MB_E, 0.78], [['Db6'], MB_E, 0.76],
+  [['Ab5', 'C6'], MB_Q, 0.84], [['Eb6', 'Ab5'], MB_Q, 0.76], [['Ab5'], MB_Q, 0.72],
+  [['F5', 'F6'], MB_Q, 0.90], [['C6', 'F6'], MB_E, 0.80], [['Gb6'], MB_E, 0.82], [['F6'], MB_E, 0.80], [['Eb6'], MB_E, 0.78],
+  [['Bb5', 'Db6'], MB_Q, 0.86], [['F6', 'Bb5'], MB_Q, 0.76], [['Ab5'], MB_E, 0.70], [['Ab5'], MB_E, 0.70],
+  [['Gb5', 'Bb5'], MB_Q, 0.84], [['Ab5', 'Eb6'], MB_Q, 0.84], [['Eb5', 'C6'], MB_Q, 0.82],
+  [['Db5', 'Db6'], MB_H + 0.14, 0.90], [['Ab5'], MB_Q, 0.64],
+
+  // Part 3: 징글벨 오르골 자장가 & 별빛 코다 (Jingle Bells Lullaby & Coda, 8 bars)
+  [['Db5', 'F6'], MB_Q, 0.86], [['Ab5', 'F6'], MB_Q, 0.78], [['Db6', 'F6'], MB_H, 0.82],
+  [['Ab5', 'F6'], MB_Q, 0.84], [['Eb6', 'F6'], MB_Q, 0.76], [['Ab5', 'F6'], MB_H, 0.80],
+  [['Db5', 'F6'], MB_Q, 0.86], [['Ab6'], MB_Q, 0.84], [['Db6'], MB_DQ, 0.80], [['Eb6'], MB_E, 0.78],
+  [['Db5', 'F6'], MB_H, 0.88], [['Ab5'], MB_Q, 0.62], [['Db6'], MB_Q, 0.64],
+  [['Gb5', 'Gb6'], MB_Q, 0.86], [['Db6', 'Gb6'], MB_Q, 0.80], [['Gb6'], MB_DQ, 0.82], [['Gb6'], MB_E, 0.74],
+  [['Db5', 'Gb6'], MB_Q, 0.82], [['F6'], MB_Q, 0.78], [['Ab5', 'F6'], MB_Q, 0.76], [['F6'], MB_E, 0.72], [['F6'], MB_E, 0.72],
+  [['Ab5', 'Eb6'], MB_Q, 0.84], [['Eb6'], MB_Q, 0.76], [['Db6'], MB_Q, 0.76], [['Eb6'], MB_Q, 0.78],
+  [['Ab5', 'Ab6'], MB_Q, 0.86], [['Db7'], MB_E, 0.88], [['Ab6'], MB_E, 0.78], [['F6'], MB_E, 0.72], [['Db6'], MB_E, 0.66],
+  [['Ab5'], MB_Q, 0.60], [['Db5'], MB_DH + 0.65, 0.68]
+];
+
 // ============================================================================
 // 3D 공간 치유 ASMR & 명상 사운드 엔진
 // - 섬(land): 바람/백색소음 제로! 순수 해변 파도 물결 + 고운 모래 발자국 사각거림
@@ -255,6 +341,34 @@ class OceanSoundEngine {
     } catch (e) {}
     this.campfireMuted = this.campfireVolume <= 0.001;
     this._lastCampfireGainUpdateMs = 0;
+    this.musicBoxBus = null;
+    this.musicBoxRevSend = null;
+    this.musicBoxPanner = null;
+    this.musicBoxInput = null;
+    this.musicBoxFilter = null;
+    this.musicBoxAudioBuffer = null;
+    this._musicBoxRawArrayBuffer = null;
+    this._musicBoxLoadingPromise = null;
+    this._musicBoxBufferTriedFetch = false;
+    this._musicBoxWaitingCtxRunning = false;
+    this.musicBoxLoopSource = null;
+    this.musicBoxTineClips = null;
+    this.musicBoxTimer = null;
+    this.musicBoxStepIdx = 0;
+    this._musicBoxNextNoteTime = 0;
+    this.nearestMusicBoxDist = 999;
+    this.isOnMusicBoxIceberg = false;
+    this.nearestMusicBoxPos = null;
+    this._musicBoxAtten = 0;
+    this.musicBoxVolume = 0.52;
+    try {
+      const savedMbVol = typeof localStorage !== 'undefined' ? localStorage.getItem('mulmeong_musicbox_vol_v1') : null;
+      if (savedMbVol !== null && savedMbVol !== '' && Number.isFinite(Number(savedMbVol))) {
+        this.musicBoxVolume = Math.max(0, Math.min(1, Number(savedMbVol)));
+      }
+    } catch (e) {}
+    this.musicBoxMuted = this.musicBoxVolume <= 0.001;
+    this._lastMusicBoxGainUpdateMs = 0;
     this.shorePanners = [];
     this.sfxBus = null;
 
@@ -317,6 +431,15 @@ class OceanSoundEngine {
         }
       } catch (e) {}
     }
+    if (typeof savedMix.musicBoxVolume === 'number' && Number.isFinite(savedMix.musicBoxVolume)) {
+      this.musicBoxVolume = Math.max(0, Math.min(1, savedMix.musicBoxVolume));
+      this.musicBoxMuted = this.musicBoxVolume <= 0.001;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('mulmeong_musicbox_vol_v1', String(Math.round(this.musicBoxVolume * 100) / 100));
+        }
+      } catch (e) {}
+    }
     if (typeof savedMix.autoEnv === 'boolean') this.autoEnv = savedMix.autoEnv;
     if (savedMix.presetId) this.presetId = savedMix.presetId;
     if (this.ctx) this._applyMixGains(0.25);
@@ -327,6 +450,7 @@ class OceanSoundEngine {
       presetId: this.presetId,
       autoEnv: this.autoEnv,
       campfireVolume: Math.round((typeof this.campfireVolume === 'number' ? this.campfireVolume : 0.40) * 100) / 100,
+      musicBoxVolume: Math.round((typeof this.musicBoxVolume === 'number' ? this.musicBoxVolume : 0.52) * 100) / 100,
       levels: Object.assign({}, this.levels)
     };
   }
@@ -368,7 +492,12 @@ class OceanSoundEngine {
     }
     if (!this._busesConnected) {
       try {
-        if (this.immersionFilter) this.immersionFilter.connect(this.masterGain);
+        if (this.immersionFilter) {
+          this.immersionFilter.connect(this.masterGain);
+          [this.wavesBus, this.breezeBus, this.surfaceLapBus].forEach(bus => {
+            if (bus) bus.connect(this.immersionFilter);
+          });
+        }
         if (this.spotThemeFilter) this.spotThemeFilter.connect(this.masterGain);
         if (this.meditationReverbWet) this.meditationReverbWet.connect(this.masterGain);
         [
@@ -377,10 +506,15 @@ class OceanSoundEngine {
           this.bowlBus,
           this.whaleBus,
           this.sfxBus,
-          this.campfireBus
+          this.campfireBus,
+          this.musicBoxBus
         ].forEach(bus => {
           if (bus) bus.connect(this.masterGain);
         });
+        if (this.musicBoxBus && this.musicBoxRevSend && this.meditationReverbInput) {
+          this.musicBoxBus.connect(this.musicBoxRevSend);
+          this.musicBoxRevSend.connect(this.meditationReverbInput);
+        }
         this._busesConnected = true;
       } catch (e) {}
     }
@@ -446,6 +580,15 @@ class OceanSoundEngine {
     this.campfireLoopSource = null;
     this._campfireAtten = 0;
     this._lastCampfireGainUpdateMs = 0;
+    this._stopMusicBoxLoop();
+    this.musicBoxLoopSource = null;
+    this.musicBoxAudioBuffer = null;
+    this._musicBoxLoadingPromise = null;
+    this._musicBoxBufferTriedFetch = false;
+    this._musicBoxWaitingCtxRunning = false;
+    this.musicBoxRevSend = null;
+    this._musicBoxAtten = 0;
+    this._lastMusicBoxGainUpdateMs = 0;
     this.currentSpotId = null;
     this.waterMode = savedMode;
     this.isUnderwater = savedMode === 'underwater';
@@ -587,6 +730,7 @@ class OceanSoundEngine {
       this.caveDropTimer = null;
     }
     this._stopCampfireLoopSource();
+    this._stopMusicBoxLoop();
     if (this._html5UnlockAudio) {
       try { this._html5UnlockAudio.pause(); } catch (e) {}
     }
@@ -616,6 +760,7 @@ class OceanSoundEngine {
         this.whaleBus,
         this.sfxBus,
         this.campfireBus,
+        this.musicBoxBus,
         this.immersionFilter,
         this.spotThemeFilter,
         this.meditationReverbWet
@@ -704,6 +849,17 @@ class OceanSoundEngine {
       this._campfireAtten = 0;
       this._lastCampfireGainUpdateMs = 0;
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
+    }
+    if (
+      !this.musicBoxTimer &&
+      (!this.musicBoxLoopSource || this.musicBoxLoopSource.context !== this.ctx) &&
+      !this.musicBoxMuted &&
+      (this.waterMode === 'land' || this.waterMode === 'surface') &&
+      (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)
+    ) {
+      this._musicBoxAtten = 0;
+      this._lastMusicBoxGainUpdateMs = 0;
+      this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
     }
     if (this.currentSpotId && !this.spotThemeTimer) {
       const spotToRestore = this.currentSpotId;
@@ -1460,7 +1616,16 @@ class OceanSoundEngine {
   }
 
   // 매 프레임 캐릭터·카메라 위치만 가볍게 갱신 (iOS WebKit에서 화면 잠금 시 버퍼 링잉을 유발하는 AudioListener 60fps 자동화 완전 제거!)
-  updateSpatialListener(cameraPos, playerPos, nearestCampfireDist = undefined, isSittingAtCampfire = false, campfirePos = null) {
+  updateSpatialListener(
+    cameraPos,
+    playerPos,
+    nearestCampfireDist = undefined,
+    isSittingAtCampfire = false,
+    campfirePos = null,
+    nearestMusicBoxDist = undefined,
+    isOnMusicBoxIceberg = false,
+    musicBoxPos = null
+  ) {
     if (!this.ctx || !this.enabled || this._isBackgrounded) return;
     const pos = playerPos || (cameraPos && cameraPos.position) || cameraPos;
     if (!pos) return;
@@ -1486,6 +1651,54 @@ class OceanSoundEngine {
 
     if (nearestCampfireDist !== undefined) {
       this.setNearestCampfireDistance(nearestCampfireDist, isSittingAtCampfire, campfirePos);
+    }
+    if (nearestMusicBoxDist !== undefined) {
+      this.setNearestMusicBoxDistance(nearestMusicBoxDist, isOnMusicBoxIceberg, musicBoxPos);
+    }
+  }
+
+  _computeWaveDuckFactor() {
+    const cfVol = typeof this.campfireVolume === 'number' ? this.campfireVolume : 0.40;
+    const cfAtten = this._campfireAtten || 0;
+    const campfireWaveDuck = (
+      this.waterMode === 'land' &&
+      !this.isLoadingScreenMode &&
+      !this.campfireMuted &&
+      cfVol > 0.001 &&
+      cfAtten > 0.005
+    )
+      ? (this.isSittingAtCampfire ? 0.28 : (1.0 - 0.55 * cfAtten))
+      : 1.0;
+
+    const mbVol = typeof this.musicBoxVolume === 'number' ? this.musicBoxVolume : 0.52;
+    const mbAtten = this._musicBoxAtten || 0;
+    const musicBoxWaveDuck = (
+      (this.waterMode === 'land' || this.waterMode === 'surface') &&
+      !this.isLoadingScreenMode &&
+      !this.musicBoxMuted &&
+      mbVol > 0.001 &&
+      mbAtten > 0.005
+    )
+      ? (this.isOnMusicBoxIceberg ? 0.25 : (1.0 - 0.60 * mbAtten))
+      : 1.0;
+
+    return Math.min(campfireWaveDuck, musicBoxWaveDuck);
+  }
+
+  _applyWavesGainWithDuck(now, rampSec = 0.18) {
+    if (!this.wavesBus || this.waterMode === 'underwater' || this.isLoadingScreenMode) return;
+    const rawWaves = this.levels ? this.levels.waves : 0.45;
+    const effWaves = this.waterMode === 'surface'
+      ? (this.autoEnv ? Math.max(0.28, Math.min(0.46, rawWaves * 0.82)) : rawWaves * 0.68)
+      : (this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72);
+    const baseWaves = typeof this._baseWavesGain === 'number' ? this._baseWavesGain : Math.max(0, effWaves * 0.88);
+    this._targetWavesGain = Math.max(0, baseWaves * this._computeWaveDuckFactor());
+    try {
+      this.wavesBus.gain.cancelScheduledValues(now);
+      this.wavesBus.gain.setValueAtTime(this.wavesBus.gain.value, now);
+      this.wavesBus.gain.linearRampToValueAtTime(this._targetWavesGain, now + rampSec);
+    } catch (e) {
+      this.wavesBus.gain.value = this._targetWavesGain;
     }
   }
 
@@ -1569,20 +1782,7 @@ class OceanSoundEngine {
           !this.isLoadingScreenMode &&
           (needsImmediateBusRestore || crossedZero || sittingChanged || attenDiff >= 0.015)
         ) {
-          const rawWaves = this.levels ? this.levels.waves : 0.45;
-          const effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72;
-          const baseWaves = typeof this._baseWavesGain === 'number' ? this._baseWavesGain : Math.max(0, effWaves * 0.88);
-          const campfireWaveDuck = (!this.campfireMuted && vol > 0.001 && atten > 0.005)
-            ? (this.isSittingAtCampfire ? 0.28 : (1.0 - 0.55 * atten))
-            : 1.0;
-          this._targetWavesGain = Math.max(0, baseWaves * campfireWaveDuck);
-          try {
-            this.wavesBus.gain.cancelScheduledValues(now);
-            this.wavesBus.gain.setValueAtTime(this.wavesBus.gain.value, now);
-            this.wavesBus.gain.linearRampToValueAtTime(this._targetWavesGain, now + 0.18);
-          } catch (e) {
-            this.wavesBus.gain.value = this._targetWavesGain;
-          }
+          this._applyWavesGainWithDuck(now, 0.18);
         }
         if (this.campfirePanner && this.nearestCampfirePos && this.listenerPos) {
           const dx = this.nearestCampfirePos.x - (this.listenerPos.x || 0);
@@ -1630,17 +1830,7 @@ class OceanSoundEngine {
           }
         }
         if (this.wavesBus && this.waterMode === 'land' && !this.isLoadingScreenMode) {
-          const rawWaves = this.levels ? this.levels.waves : 0.45;
-          const effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, rawWaves)) : rawWaves * 0.72;
-          const baseWaves = typeof this._baseWavesGain === 'number' ? this._baseWavesGain : Math.max(0, effWaves * 0.88);
-          this._targetWavesGain = Math.max(0, baseWaves);
-          try {
-            this.wavesBus.gain.cancelScheduledValues(now);
-            this.wavesBus.gain.setValueAtTime(this.wavesBus.gain.value, now);
-            this.wavesBus.gain.linearRampToValueAtTime(this._targetWavesGain, now + 0.18);
-          } catch (e) {
-            this.wavesBus.gain.value = this._targetWavesGain;
-          }
+          this._applyWavesGainWithDuck(now, 0.18);
         }
       }
     } else {
@@ -1666,6 +1856,542 @@ class OceanSoundEngine {
 
   toggleCampfireMuted() {
     return this.setCampfireMuted(!this.campfireMuted);
+  }
+
+  // =========================================================================
+  // 펭귄 빙하섬 크리스마스 트리 오르골: 물리 음판 합성(브라스 핀 클릭 + 나무 공명통 + 음역별 감쇠) & 공간 재생
+  // =========================================================================
+  _createMusicBoxTineClips() {
+    if (!this.ctx) return null;
+    const sampleRate = this.ctx.sampleRate;
+    const twoPi = 2 * Math.PI;
+    const specs = [
+      { key: 'low', baseFreq: 830.61, tau: 0.88, durSec: 2.6, seed: 11 },
+      { key: 'mid', baseFreq: 1244.51, tau: 0.58, durSec: 1.9, seed: 23 },
+      { key: 'high', baseFreq: 1864.66, tau: 0.24, durSec: 1.1, seed: 37 }
+    ];
+
+    const clips = {};
+    specs.forEach(spec => {
+      const cacheKey = `musicbox_tine|${sampleRate}|${spec.key}`;
+      let buf = this._getCachedAudioBuffer(cacheKey);
+      if (!buf) {
+        const len = Math.floor(sampleRate * spec.durSec);
+        buf = this.ctx.createBuffer(2, len, sampleRate);
+        const chL = buf.getChannelData(0);
+        const chR = buf.getChannelData(1);
+
+        const logPos = Math.max(
+          0,
+          Math.min(1, (Math.log2(spec.baseFreq) - Math.log2(554.37)) / (Math.log2(2793.83) - Math.log2(554.37)))
+        );
+        const hScale = Math.max(0.25, 1.0 - logPos * 0.55);
+        const partials = [
+          { mult: 1.0000, amp: 1.00, tau: spec.tau },
+          { mult: 1.0015, amp: 0.19, tau: spec.tau * 0.94 },
+          { mult: 2.0000, amp: 0.022 * hScale, tau: spec.tau * 0.42 },
+          { mult: 2.7600, amp: 0.036 * hScale, tau: spec.tau * 0.18 },
+          { mult: 4.7200, amp: 0.015 * hScale, tau: spec.tau * 0.08 },
+          { mult: 5.4000, amp: 0.017 * hScale, tau: spec.tau * 0.06 }
+        ];
+        const atkSamples = Math.max(8, Math.floor(0.0028 * sampleRate));
+
+        partials.forEach((p, pIdx) => {
+          const f = spec.baseFreq * p.mult;
+          if (f >= sampleRate * 0.44) return;
+          const w = (twoPi * f) / sampleRate;
+          const cStep = Math.cos(w);
+          const sStep = Math.sin(w);
+          let cL = 1.0;
+          let sL = 0.0;
+          const phaseR = pIdx === 0 ? 0.04 : 0.12 * pIdx;
+          let cR = Math.cos(phaseR);
+          let sR = Math.sin(phaseR);
+          const dec = Math.exp(-1.0 / (sampleRate * p.tau));
+          let env = p.amp;
+          for (let i = 0; i < len; i++) {
+            const atk = i < atkSamples ? i / atkSamples : 1.0;
+            const e = env * atk;
+            chL[i] += sL * e;
+            chR[i] += sR * e;
+            env *= dec;
+            const ncL = cL * cStep - sL * sStep;
+            sL = sL * cStep + cL * sStep;
+            cL = ncL;
+            const ncR = cR * cStep - sR * sStep;
+            sR = sR * cStep + cR * sStep;
+            cR = ncR;
+            if (env < 1e-5 && i > atkSamples) break;
+          }
+        });
+
+        // 브라스 핀 클릭 트랜지언트(0~4ms, 2800~4600Hz) + 원목 공명통 바디 울림(0~18ms, 410Hz/760Hz)
+        let rng = (0x85ebca6b ^ (spec.seed * 7919)) >>> 0;
+        const clickLen = Math.min(len, Math.floor(0.018 * sampleRate));
+        const wBox1 = (twoPi * 410.0) / sampleRate;
+        const wBox2 = (twoPi * 760.0) / sampleRate;
+        const wPin = (twoPi * (3200.0 + (spec.seed % 5) * 280.0)) / sampleRate;
+        for (let i = 0; i < clickLen; i++) {
+          const t = i / sampleRate;
+          rng ^= rng << 13;
+          rng ^= rng >>> 17;
+          rng ^= rng << 5;
+          const white = ((rng >>> 0) / 2147483648.0) - 1.0;
+          const pinEnv = Math.exp(-t / 0.0014) * (1.0 - Math.exp(-t / 0.00025));
+          const pinSig = white * 0.35 + Math.sin(wPin * i) * 0.65;
+          const boxEnv = Math.exp(-t / 0.0055) * (1.0 - Math.exp(-t / 0.0008));
+          const boxSig = Math.sin(wBox1 * i) * 0.65 + Math.sin(wBox2 * i) * 0.35;
+          const imp = pinEnv * pinSig * 0.045 + boxEnv * boxSig * 0.042;
+          chL[i] += imp;
+          chR[i] += imp * 0.94;
+        }
+
+        // 끝 36ms 매끄러운 코사인 테이퍼
+        const tailN = Math.min(len, Math.floor(0.036 * sampleRate));
+        for (let k = 0; k < tailN; k++) {
+          const w = 0.5 * (1.0 + Math.cos((Math.PI * k) / tailN));
+          const idx = len - tailN + k;
+          chL[idx] *= w;
+          chR[idx] *= w;
+        }
+        buf = this._saveCachedAudioBuffer(cacheKey, buf);
+      }
+      clips[spec.key] = { buf, baseFreq: spec.baseFreq, durSec: spec.durSec };
+    });
+
+    return clips;
+  }
+
+  _triggerMusicBoxNote(noteName, playAtTime, velocity = 0.85, chordIdx = 0) {
+    if (!this.ctx || !this.musicBoxInput || !this.musicBoxTineClips) return;
+    const freq = getMusicBoxNoteFreq(noteName);
+    const clipEntry = freq < 1020
+      ? this.musicBoxTineClips.low
+      : (freq < 1580 ? this.musicBoxTineClips.mid : this.musicBoxTineClips.high);
+    if (!clipEntry || !clipEntry.buf) return;
+
+    const rate = Math.max(0.5, Math.min(2.0, freq / clipEntry.baseFreq));
+    const t0 = Math.max(this.ctx.currentTime, playAtTime + chordIdx * 0.025);
+    const pan = Math.max(-0.28, Math.min(0.28, ((Math.log2(freq) - Math.log2(1244.51)) / 1.4) * 0.24));
+    const gainVal = Math.max(0.05, Math.min(1.0, velocity)) * 0.44;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = clipEntry.buf;
+    src.playbackRate.setValueAtTime(rate, t0);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(gainVal, t0);
+
+    src.connect(g);
+    this._connectToBusWithPan(g, this.musicBoxInput, pan);
+    src.start(t0);
+  }
+
+  // 실제 크리스마스 오르골 오디오(assets/xmas_musicbox.mp3) 로드·디코딩 및 심리스 루프 버퍼 준비
+  _ensureMusicBoxAudioBuffer() {
+    if (this.musicBoxAudioBuffer && (!this.ctx || this.musicBoxAudioBuffer.sampleRate === this.ctx.sampleRate)) {
+      return Promise.resolve(this.musicBoxAudioBuffer);
+    }
+    if (this._musicBoxLoadingPromise) {
+      return this._musicBoxLoadingPromise;
+    }
+
+    const loadTask = (async () => {
+      try {
+        if (!this._musicBoxRawArrayBuffer && typeof fetch === 'function') {
+          const res = await fetch('assets/xmas_musicbox.mp3?v=436');
+          if (!res.ok) return null;
+          this._musicBoxRawArrayBuffer = await res.arrayBuffer();
+        }
+        if (!this._musicBoxRawArrayBuffer || !this.ctx || this.ctx.state === 'closed') {
+          return null;
+        }
+
+        const rawCopy = this._musicBoxRawArrayBuffer.slice(0);
+        const decoded = await new Promise((resolve, reject) => {
+          try {
+            const p = this.ctx.decodeAudioData(
+              rawCopy,
+              buf => resolve(buf),
+              err => reject(err)
+            );
+            if (p && typeof p.then === 'function') {
+              p.then(resolve).catch(reject);
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+        if (!decoded || !this.ctx || this.ctx.state === 'closed') return null;
+
+        // AAC 인코더 앞뒤 패딩(~44ms) 제거 및 루프 경계 36ms 이퀄파워 크로스페이드
+        const sr = decoded.sampleRate;
+        const trimSamples = Math.min(Math.floor(sr * 0.044), Math.floor(decoded.length * 0.05));
+        const xfadeSamples = Math.min(Math.floor(sr * 0.036), Math.floor(decoded.length * 0.08));
+        const usableLen = decoded.length - trimSamples * 2;
+        const finalLen = usableLen - xfadeSamples;
+
+        if (finalLen > sr) {
+          const numCh = decoded.numberOfChannels || 2;
+          const seamlessBuf = this.ctx.createBuffer(numCh, finalLen, sr);
+          for (let ch = 0; ch < numCh; ch++) {
+            const srcData = decoded.getChannelData(ch);
+            const dstData = seamlessBuf.getChannelData(ch);
+            const bodyStart = trimSamples + xfadeSamples;
+            for (let i = 0; i < finalLen; i++) {
+              dstData[i] = srcData[bodyStart + i];
+            }
+            for (let i = 0; i < xfadeSamples; i++) {
+              const t = i / xfadeSamples;
+              const fadeOut = Math.cos(t * Math.PI * 0.5);
+              const fadeIn = Math.sin(t * Math.PI * 0.5);
+              const tailIdx = finalLen - xfadeSamples + i;
+              dstData[tailIdx] = dstData[tailIdx] * fadeOut + srcData[trimSamples + i] * fadeIn;
+            }
+          }
+          this.musicBoxAudioBuffer = seamlessBuf;
+        } else {
+          this.musicBoxAudioBuffer = decoded;
+        }
+        return this.musicBoxAudioBuffer;
+      } catch (e) {
+        return null;
+      } finally {
+        if (this._musicBoxLoadingPromise === loadTask) {
+          this._musicBoxLoadingPromise = null;
+        }
+      }
+    })();
+
+    this._musicBoxLoadingPromise = loadTask;
+    return loadTask;
+  }
+
+  _startMusicBoxLoopSource() {
+    if (this.musicBoxLoopSource) {
+      if (this.musicBoxLoopSource.context !== this.ctx) {
+        this._stopMusicBoxLoopSource();
+      } else {
+        return true;
+      }
+    }
+    if (!this.ctx || this.ctx.state !== 'running' || !this.musicBoxAudioBuffer || this.musicBoxAudioBuffer.sampleRate !== this.ctx.sampleRate || !this.musicBoxInput) {
+      return false;
+    }
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.musicBoxAudioBuffer;
+      const dur = Math.max(1.0, this.musicBoxAudioBuffer.duration || 1);
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = dur;
+      src.connect(this.musicBoxInput);
+      src.onended = () => {
+        if (this.musicBoxLoopSource === src) {
+          this.musicBoxLoopSource = null;
+        }
+      };
+      src.start(this.ctx.currentTime, 0);
+      this.musicBoxLoopSource = src;
+      if (Array.isArray(this._loopSources)) {
+        this._loopSources.push(src);
+      }
+      return true;
+    } catch (e) {
+      this.musicBoxLoopSource = null;
+      return false;
+    }
+  }
+
+  _stopMusicBoxLoopSource() {
+    const src = this.musicBoxLoopSource;
+    this.musicBoxLoopSource = null;
+    if (!src) return;
+    try {
+      src.onended = null;
+      src.stop(0);
+    } catch (e) {}
+    try {
+      src.disconnect();
+    } catch (e) {}
+    if (Array.isArray(this._loopSources)) {
+      const idx = this._loopSources.indexOf(src);
+      if (idx >= 0) this._loopSources.splice(idx, 1);
+    }
+  }
+
+  _startMusicBoxLoop() {
+    if (this.musicBoxLoopSource && this.musicBoxLoopSource.context === this.ctx) return;
+    if (
+      !this.ctx ||
+      this.ctx.state === 'closed' ||
+      this._isBackgrounded ||
+      this._isBackgroundSuspended ||
+      !this.enabled ||
+      this.userMuted ||
+      this.musicBoxMuted ||
+      this.isLoadingScreenMode ||
+      (this.waterMode !== 'land' && this.waterMode !== 'surface') ||
+      (!this.isOnMusicBoxIceberg && this.nearestMusicBoxDist > 12.5) ||
+      (this._musicBoxAtten || 0) <= 0.005 ||
+      !this.musicBoxInput
+    ) {
+      return;
+    }
+
+    if (this.ctx.state !== 'running') {
+      if (!this._musicBoxWaitingCtxRunning && typeof this.ctx.addEventListener === 'function') {
+        this._musicBoxWaitingCtxRunning = true;
+        const targetCtx = this.ctx;
+        const onRun = () => {
+          if (this.ctx !== targetCtx) {
+            this._musicBoxWaitingCtxRunning = false;
+            return;
+          }
+          if (targetCtx.state === 'running') {
+            this._musicBoxWaitingCtxRunning = false;
+            targetCtx.removeEventListener('statechange', onRun);
+            this._lastMusicBoxGainUpdateMs = 0;
+            this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
+            this._startMusicBoxLoop();
+          }
+        };
+        targetCtx.addEventListener('statechange', onRun);
+      }
+      return;
+    }
+
+    if (this.musicBoxAudioBuffer && this.musicBoxAudioBuffer.sampleRate === this.ctx.sampleRate) {
+      if (this.musicBoxTimer) {
+        clearTimeout(this.musicBoxTimer);
+        this.musicBoxTimer = null;
+      }
+      if (this._startMusicBoxLoopSource()) return;
+    } else {
+      this._ensureMusicBoxAudioBuffer().then(buf => {
+        if (!buf || !this.ctx || this.ctx.state !== 'running' || this._isBackgrounded || !this.enabled || this.userMuted || this.musicBoxMuted) return;
+        if ((this.waterMode === 'land' || this.waterMode === 'surface') && (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)) {
+          if (this.musicBoxTimer) {
+            clearTimeout(this.musicBoxTimer);
+            this.musicBoxTimer = null;
+          }
+          this._lastMusicBoxGainUpdateMs = 0;
+          this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
+          this._startMusicBoxLoopSource();
+        }
+      });
+    }
+
+    if (this.musicBoxTimer) return;
+    if (!this.musicBoxTineClips) {
+      this.musicBoxTineClips = this._createMusicBoxTineClips();
+    }
+
+    this._musicBoxNextNoteTime = this.ctx.currentTime + 0.06;
+    const scheduleAheadSec = 0.24;
+    const tick = () => {
+      if (
+        !this.ctx ||
+        this.ctx.state !== 'running' ||
+        this._isBackgrounded ||
+        this._isBackgroundSuspended ||
+        !this.enabled ||
+        this.userMuted ||
+        this.musicBoxMuted ||
+        this.isLoadingScreenMode ||
+        (this.waterMode !== 'land' && this.waterMode !== 'surface') ||
+        (!this.isOnMusicBoxIceberg && this.nearestMusicBoxDist > 12.5) ||
+        (this._musicBoxAtten || 0) <= 0.005
+      ) {
+        this.musicBoxTimer = null;
+        return;
+      }
+
+      const now = this.ctx.currentTime;
+      if (this._musicBoxNextNoteTime < now - 0.15) {
+        this._musicBoxNextNoteTime = now + 0.04;
+      }
+      while (this._musicBoxNextNoteTime < now + scheduleAheadSec) {
+        const step = XMAS_MUSICBOX_SCORE[this.musicBoxStepIdx % XMAS_MUSICBOX_SCORE.length];
+        if (step) {
+          const [notes, dur, vel] = step;
+          if (Array.isArray(notes)) {
+            for (let j = 0; j < notes.length; j++) {
+              this._triggerMusicBoxNote(notes[j], this._musicBoxNextNoteTime, vel, j);
+            }
+          }
+          this._musicBoxNextNoteTime += dur;
+        } else {
+          this._musicBoxNextNoteTime += 0.40;
+        }
+        this.musicBoxStepIdx = (this.musicBoxStepIdx + 1) % XMAS_MUSICBOX_SCORE.length;
+      }
+      this.musicBoxTimer = setTimeout(tick, 80);
+    };
+    tick();
+  }
+
+  _stopMusicBoxLoop() {
+    if (this.musicBoxTimer) {
+      clearTimeout(this.musicBoxTimer);
+      this.musicBoxTimer = null;
+    }
+    this._stopMusicBoxLoopSource();
+  }
+
+  // 펭귄 빙하섬 크리스마스 트리 거리 및 탑승 여부에 따른 오르골 볼륨·공간 패닝·파도 덕킹 제어
+  setNearestMusicBoxDistance(dist, isOnIceberg = false, musicBoxPos = null) {
+    const safeDist = Number.isFinite(Number(dist)) ? Math.max(0, Number(dist)) : 999;
+    this.nearestMusicBoxDist = safeDist;
+    const prevOnIce = Boolean(this._prevOnMusicBoxIceberg);
+    this.isOnMusicBoxIceberg = Boolean(isOnIceberg);
+    this._prevOnMusicBoxIceberg = this.isOnMusicBoxIceberg;
+    if (musicBoxPos && Number.isFinite(Number(musicBoxPos.x)) && Number.isFinite(Number(musicBoxPos.z))) {
+      this.nearestMusicBoxPos = {
+        x: Number(musicBoxPos.x),
+        y: Number.isFinite(Number(musicBoxPos.y)) ? Number(musicBoxPos.y) : 1.85,
+        z: Number(musicBoxPos.z)
+      };
+    }
+
+    const vol = typeof this.musicBoxVolume === 'number' ? Math.max(0, Math.min(1, this.musicBoxVolume)) : 0.52;
+    const canPlayMusicBox = Boolean(
+      this.ctx &&
+      this.enabled &&
+      !this.userMuted &&
+      !this.musicBoxMuted &&
+      vol > 0.001 &&
+      !this.isLoadingScreenMode &&
+      !this._isBackgrounded &&
+      (this.waterMode === 'land' || this.waterMode === 'surface') &&
+      (this.isOnMusicBoxIceberg || safeDist <= 12.5)
+    );
+
+    let atten = 0.0;
+    if (canPlayMusicBox) {
+      if (this.isOnMusicBoxIceberg || safeDist <= 5.2) {
+        atten = 1.0;
+      } else {
+        const norm = Math.max(0, Math.min(1, (safeDist - 5.2) / (12.5 - 5.2)));
+        atten = 0.5 * (1 + Math.cos(Math.PI * norm));
+      }
+    }
+
+    const prevAtten = this._musicBoxAtten || 0;
+    this._musicBoxAtten = atten;
+    const effMusicBox = atten * vol;
+    const onIceChanged = prevOnIce !== this.isOnMusicBoxIceberg;
+    const targetBusGain = 0.62 * effMusicBox;
+
+    if (this.ctx && this.musicBoxBus && !this._isBackgrounded) {
+      const nowMs = Date.now();
+      const crossedZero = (prevAtten <= 0.005 && atten > 0.005) || (prevAtten > 0.005 && atten <= 0.005);
+      const attenDiff = Math.abs(atten - prevAtten);
+      const needsImmediateBusRestore = Boolean(
+        canPlayMusicBox &&
+        effMusicBox > 0.002 &&
+        (
+          this.musicBoxBus.gain.value < targetBusGain * 0.5 ||
+          (!this.musicBoxTimer && (!this.musicBoxLoopSource || this.musicBoxLoopSource.context !== this.ctx))
+        )
+      );
+      if (
+        needsImmediateBusRestore ||
+        crossedZero ||
+        onIceChanged ||
+        attenDiff >= 0.02 ||
+        nowMs - (this._lastMusicBoxGainUpdateMs || 0) >= 90
+      ) {
+        this._lastMusicBoxGainUpdateMs = nowMs;
+        const now = this.ctx.currentTime;
+        try {
+          this.musicBoxBus.gain.cancelScheduledValues(now);
+          this.musicBoxBus.gain.setValueAtTime(this.musicBoxBus.gain.value, now);
+          this.musicBoxBus.gain.linearRampToValueAtTime(targetBusGain, now + 0.14);
+        } catch (e) {
+          this.musicBoxBus.gain.value = targetBusGain;
+        }
+        // 빙하섬 위에서는 파도 소리를 75% 축소(0.25), 주변 수면에서는 거리 비례 최대 60% 축소
+        if (
+          this.wavesBus &&
+          (this.waterMode === 'land' || this.waterMode === 'surface') &&
+          !this.isLoadingScreenMode &&
+          (needsImmediateBusRestore || crossedZero || onIceChanged || attenDiff >= 0.015)
+        ) {
+          this._applyWavesGainWithDuck(now, 0.18);
+        }
+        if (this.musicBoxPanner && this.nearestMusicBoxPos && this.listenerPos) {
+          const dx = this.nearestMusicBoxPos.x - (this.listenerPos.x || 0);
+          const maxPan = (this.isOnMusicBoxIceberg || safeDist <= 4.0) ? 0.18 : 0.48;
+          const panVal = Math.max(-maxPan, Math.min(maxPan, dx / Math.max(4.8, safeDist)));
+          this.musicBoxPanner.pan.value = panVal;
+        }
+      }
+    }
+
+    if (canPlayMusicBox && effMusicBox > 0.002) {
+      this._startMusicBoxLoop();
+    } else {
+      this._stopMusicBoxLoop();
+    }
+  }
+
+  // 크리스마스 오르골 볼륨(0.0 ~ 1.0) 조절 및 파도 소리 덕킹 실시간 연동
+  setMusicBoxVolume(level0to1, save = true) {
+    const clamped = Math.max(0, Math.min(1, Number(level0to1) || 0));
+    this.musicBoxVolume = clamped;
+    this.musicBoxMuted = clamped <= 0.001;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('mulmeong_musicbox_vol_v1', String(Math.round(clamped * 100) / 100));
+      }
+    } catch (e) {}
+    if (save) {
+      this._saveMix();
+    }
+    this._lastMusicBoxGainUpdateMs = 0;
+
+    if (this.musicBoxMuted) {
+      this._musicBoxAtten = 0;
+      this._stopMusicBoxLoop();
+      if (this.ctx && !this._isBackgrounded) {
+        const now = this.ctx.currentTime;
+        if (this.musicBoxBus) {
+          try {
+            this.musicBoxBus.gain.cancelScheduledValues(now);
+            this.musicBoxBus.gain.setValueAtTime(this.musicBoxBus.gain.value, now);
+            this.musicBoxBus.gain.linearRampToValueAtTime(0.0, now + 0.14);
+          } catch (e) {
+            this.musicBoxBus.gain.value = 0.0;
+          }
+        }
+        if (this.wavesBus && (this.waterMode === 'land' || this.waterMode === 'surface') && !this.isLoadingScreenMode) {
+          this._applyWavesGainWithDuck(now, 0.18);
+        }
+      }
+    } else {
+      this.setNearestMusicBoxDistance(
+        this.nearestMusicBoxDist,
+        this.isOnMusicBoxIceberg,
+        this.nearestMusicBoxPos
+      );
+    }
+    return this.musicBoxVolume;
+  }
+
+  // 크리스마스 오르골 개별 음소거/해제
+  setMusicBoxMuted(muted) {
+    if (muted) {
+      this._prevMusicBoxVolBeforeMute = this.musicBoxVolume > 0.05 ? this.musicBoxVolume : 0.52;
+      this.setMusicBoxVolume(0, true);
+    } else {
+      this.setMusicBoxVolume(this._prevMusicBoxVolBeforeMute || 0.52, true);
+    }
+    return this.musicBoxMuted;
+  }
+
+  toggleMusicBoxMuted() {
+    return this.setMusicBoxMuted(!this.musicBoxMuted);
   }
 
   init(options = {}) {
@@ -1773,6 +2499,23 @@ class OceanSoundEngine {
     } else {
       this.campfireInput = this.campfireBus;
     }
+    this.musicBoxBus = this.ctx.createGain();
+    this.musicBoxBus.gain.value = 0.0;
+    this.musicBoxFilter = this.ctx.createBiquadFilter();
+    this.musicBoxFilter.type = 'lowpass';
+    this.musicBoxFilter.frequency.value = 5600;
+    this.musicBoxFilter.Q.value = 0.38;
+    this.musicBoxFilter.connect(this.musicBoxBus);
+    this.musicBoxPanner = typeof this.ctx.createStereoPanner === 'function'
+      ? this.ctx.createStereoPanner()
+      : null;
+    if (this.musicBoxPanner) {
+      this.musicBoxPanner.pan.value = 0.0;
+      this.musicBoxPanner.connect(this.musicBoxFilter);
+      this.musicBoxInput = this.musicBoxPanner;
+    } else {
+      this.musicBoxInput = this.musicBoxFilter;
+    }
 
     // 명상용 6탭 비순환(Feed-Forward) 벨벳 리버브 네트워크 구축
     this._setupMeditationReverbBus();
@@ -1810,7 +2553,8 @@ class OceanSoundEngine {
       this.bowlBus,
       this.whaleBus,
       this.sfxBus,
-      this.campfireBus
+      this.campfireBus,
+      this.musicBoxBus
     ].forEach(bus => bus.connect(this.masterGain));
     this._busesConnected = true;
 
@@ -1829,6 +2573,12 @@ class OceanSoundEngine {
       sfxRevSend.gain.value = 0.26;
       this.sfxBus.connect(sfxRevSend);
       sfxRevSend.connect(this.meditationReverbInput);
+
+      const musicBoxRevSend = this.ctx.createGain();
+      musicBoxRevSend.gain.value = 0.42;
+      this.musicBoxBus.connect(musicBoxRevSend);
+      musicBoxRevSend.connect(this.meditationReverbInput);
+      this.musicBoxRevSend = musicBoxRevSend;
     }
 
     // 심해 고래 노래용 비순환(Cycle-Free Feed-Forward) 3탭 수중 메아리
@@ -1988,9 +2738,20 @@ class OceanSoundEngine {
     this._scheduleDeepBubbles();
     this._scheduleSurfaceLapping();
     this._scheduleWhaleSong();
+    this.musicBoxTineClips = this._createMusicBoxTineClips();
     this._ensureCampfireAudioBuffer();
+    this._ensureMusicBoxAudioBuffer().then(buf => {
+      if (!buf || !this.ctx || this.ctx.state !== 'running' || this._isBackgrounded || !this.enabled || this.userMuted || this.musicBoxMuted) return;
+      if ((this.waterMode === 'land' || this.waterMode === 'surface') && (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)) {
+        this._lastMusicBoxGainUpdateMs = 0;
+        this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
+      }
+    });
     if (this.waterMode === 'land' && this.nearestCampfireDist <= 9.2) {
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
+    }
+    if ((this.waterMode === 'land' || this.waterMode === 'surface') && (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)) {
+      this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
     }
   }
 
@@ -2328,18 +3089,7 @@ class OceanSoundEngine {
 
     this._targetDeepGain = Math.max(0, effDeep);
     this._baseWavesGain = Math.max(0, effWaves * 0.88);
-    const cfVol = typeof this.campfireVolume === 'number' ? this.campfireVolume : 0.40;
-    const cfAtten = this._campfireAtten || 0;
-    const campfireWaveDuck = (
-      this.waterMode === 'land' &&
-      !this.isLoadingScreenMode &&
-      !this.campfireMuted &&
-      cfVol > 0.001 &&
-      cfAtten > 0.005
-    )
-      ? (this.isSittingAtCampfire ? 0.28 : (1.0 - 0.55 * cfAtten))
-      : 1.0;
-    this._targetWavesGain = Math.max(0, this._baseWavesGain * campfireWaveDuck);
+    this._targetWavesGain = Math.max(0, this._baseWavesGain * this._computeWaveDuckFactor());
     this._targetBubblesGain = Math.max(0, effBubbles * 0.92);
     this._targetWhaleGain = Math.max(0, effWhale);
 
@@ -2456,6 +3206,8 @@ class OceanSoundEngine {
     }
     this._lastCampfireGainUpdateMs = 0;
     this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
+    this._lastMusicBoxGainUpdateMs = 0;
+    this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
     return this.enabled;
   }
 
@@ -2489,6 +3241,8 @@ class OceanSoundEngine {
     }
     this._lastCampfireGainUpdateMs = 0;
     this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
+    this._lastMusicBoxGainUpdateMs = 0;
+    this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
   }
 
   // 수면 경계를 넘나들 때(잠수·부상 약 0.62초) 바람 소리 없이 깊고 부드러운 물결 전환음과 맑은 기포음만 재생

@@ -373,6 +373,8 @@
     var memTV = mv.totalVisits !== null && mv.totalVisits !== undefined ? Number(mv.totalVisits) : memUV;
     var totalReg = Number(mv.totalRegistered) || 0;
     var periodNewMem = Number(mv.periodNewMembers) || 0;
+    var todayNewMem = Number(mv.todayNewMembers) || 0;
+    var yesterdayNewMem = Number(mv.yesterdayNewMembers) || 0;
     setText(
       'val-member-visits',
       formatNumber(memUV) + '명 / ' + formatNumber(memTV) + '회'
@@ -389,7 +391,15 @@
     );
     setText(
       'foot-member-visits',
-      range.label + ' 신규 가입: ' + formatNumber(periodNewMem) + '명 · 내부 user_id 기준 기기 통합 식별'
+      '오늘 신규: ' +
+        formatNumber(todayNewMem) +
+        '명 · 어제 신규: ' +
+        formatNumber(yesterdayNewMem) +
+        '명 · ' +
+        range.label +
+        ' 신규: ' +
+        formatNumber(periodNewMem) +
+        '명'
     );
 
     // 6. 비회원 순 방문자 및 총 방문 횟수
@@ -523,18 +533,19 @@
     var provMap = mbp.providers || {};
     var totalRegAll = Number(mbp.totalRegistered) || 0;
     var providerTbody = document.getElementById('admin-provider-tbody');
+    var pKeys = [
+      { key: 'kakao', badgeClass: 'provider-kakao', icon: '💬', label: '카카오 (Kakao)' },
+      { key: 'naver', badgeClass: 'provider-naver', icon: '📗', label: '네이버 (Naver)' },
+      { key: 'google', badgeClass: 'provider-google', icon: '🌐', label: '구글 (Google)' }
+    ];
     if (providerTbody) {
-      var pKeys = [
-        { key: 'kakao', badgeClass: 'provider-kakao', icon: '💬', label: '카카오 (Kakao)' },
-        { key: 'naver', badgeClass: 'provider-naver', icon: '📗', label: '네이버 (Naver)' },
-        { key: 'google', badgeClass: 'provider-google', icon: '🌐', label: '구글 (Google)' }
-      ];
       var rowsHtml = pKeys
         .map(function (meta) {
           var p = provMap[meta.key] || {};
           var reg = Number(p.totalRegistered) || 0;
           var share = totalRegAll > 0 ? ((reg / totalRegAll) * 100).toFixed(1) : '0.0';
           var tdNew = Number(p.todayNew) || 0;
+          var yNew = Number(p.yesterdayNew) || 0;
           var prNew = Number(p.periodNew) || 0;
           var pUV = Number(p.periodUniqueVisitors) || 0;
           var pTV = Number(p.periodTotalVisits !== null && p.periodTotalVisits !== undefined ? p.periodTotalVisits : pUV) || 0;
@@ -553,9 +564,11 @@
             '명</strong><span class="sub-dim">(' +
             share +
             '%)</span></td>' +
-            '<td class="num">' +
+            '<td class="num">오늘 <strong>' +
             formatNumber(tdNew) +
-            '명</td>' +
+            '명</strong> <span class="sub-dim">(어제 ' +
+            formatNumber(yNew) +
+            '명)</span></td>' +
             '<td class="num">' +
             formatNumber(prNew) +
             '명</td>' +
@@ -571,6 +584,7 @@
         .join('');
 
       var sumTodayNew = Number(mbp.todayNewMembers) || 0;
+      var sumYesterdayNew = Number(mbp.yesterdayNewMembers) || 0;
       var sumPeriodNew = Number(mbp.periodNewMembers) || 0;
       rowsHtml +=
         '<tr style="background:rgba(56,189,248,0.06);font-weight:700;">' +
@@ -578,9 +592,11 @@
         '<td class="num"><strong>' +
         formatNumber(totalRegAll) +
         '명</strong><span class="sub-dim">(100%)</span></td>' +
-        '<td class="num">' +
+        '<td class="num">오늘 <strong>' +
         formatNumber(sumTodayNew) +
-        '명</td>' +
+        '명</strong> <span class="sub-dim">(어제 ' +
+        formatNumber(sumYesterdayNew) +
+        '명)</span></td>' +
         '<td class="num">' +
         formatNumber(sumPeriodNew) +
         '명</td>' +
@@ -593,6 +609,60 @@
         '</tr>';
 
       providerTbody.innerHTML = rowsHtml;
+    }
+
+    // 9-b. 최근 가입 소셜 회원 목록 렌더링
+    var recentMembers = Array.isArray(mbp.recentMembers) ? mbp.recentMembers : [];
+    setText('recent-members-title', '🆕 최근 가입 소셜 회원 목록 (' + formatNumber(totalRegAll) + '명)');
+    var recentMembersTbody = document.getElementById('admin-recent-members-tbody');
+    if (recentMembersTbody) {
+      if (recentMembers.length === 0) {
+        recentMembersTbody.innerHTML =
+          '<tr><td colspan="5" class="admin-table-empty">가입한 소셜 회원이 아직 없습니다.</td></tr>';
+      } else {
+        var provMetaMap = {};
+        pKeys.forEach(function (item) {
+          provMetaMap[item.key] = item;
+        });
+        var todayStr = String(data.todayDate || '');
+        recentMembersTbody.innerHTML = recentMembers
+          .map(function (u) {
+            var meta = provMetaMap[u.provider] || {
+              badgeClass: 'provider-google',
+              icon: '🔑',
+              label: u.provider || '소셜'
+            };
+            var isTodayJoined = todayStr && u.createdDateKst === todayStr;
+            var joinBadge = isTodayJoined
+              ? '<span class="kpi-status-pill pill-ok">오늘 가입</span>'
+              : '<span class="sub-dim">기존 회원</span>';
+
+            return (
+              '<tr>' +
+              '<td>' +
+              escapeHtml(formatKstShortTime(u.createdAt)) +
+              '</td>' +
+              '<td><span class="provider-badge ' +
+              meta.badgeClass +
+              '">' +
+              meta.icon +
+              ' ' +
+              escapeHtml(meta.label) +
+              '</span></td>' +
+              '<td><strong>' +
+              escapeHtml(u.nickname || '별명 미설정') +
+              '</strong></td>' +
+              '<td>' +
+              escapeHtml(formatKstShortTime(u.lastLoginAt)) +
+              '</td>' +
+              '<td>' +
+              joinBadge +
+              '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+      }
     }
 
     // 10. 일별 상세 추이 테이블 렌더링
@@ -761,8 +831,21 @@
     }
 
     // 필터 적용
+    var liveTotal = allLetters.filter(function (l) {
+      return l.isLiveOnBeach !== false;
+    }).length;
+    var archivedTotal = allLetters.filter(function (l) {
+      return l.isLiveOnBeach === false;
+    }).length;
+
     var filteredLetters = allLetters.filter(function (item) {
       if (state.letterChannelFilter !== 'all' && item.room !== state.letterChannelFilter) {
+        return false;
+      }
+      if (state.letterStateFilter === 'live' && item.isLiveOnBeach === false) {
+        return false;
+      }
+      if (state.letterStateFilter === 'archived' && item.isLiveOnBeach !== false) {
         return false;
       }
       if (state.letterStateFilter === 'reported' && (Number(item.reportCount) || 0) <= 0) {
@@ -778,12 +861,14 @@
       'letters-summary-text',
       '조회된 쪽지 ' +
         formatNumber(filteredLetters.length) +
-        '건 (전체 ' +
+        '건 (전체 누적 ' +
         formatNumber(allLetters.length) +
+        '건 · 🌊해변 노출 ' +
+        formatNumber(liveTotal) +
+        '건 · 📚DB 보관 ' +
+        formatNumber(archivedTotal) +
         '건 · 🚨신고 ' +
         formatNumber(reportedTotal) +
-        '건 · 🙈숨김 ' +
-        formatNumber(hiddenTotal) +
         '건)'
     );
 
@@ -795,11 +880,12 @@
     if (lettersTbody) {
       if (filteredLetters.length === 0) {
         lettersTbody.innerHTML =
-          '<tr><td colspan="7" class="admin-table-empty">해당 조건의 해변 조개편지(쪽지)가 없습니다.</td></tr>';
+          '<tr><td colspan="8" class="admin-table-empty">해당 조건의 해변 조개편지(쪽지)가 없습니다.</td></tr>';
       } else {
         lettersTbody.innerHTML = filteredLetters
           .map(function (sh) {
             var rCount = Number(sh.reportCount) || 0;
+            var isLive = sh.isLiveOnBeach !== false;
             var rowClass = rCount > 0 ? 'row-reported' : sh.hidden ? 'row-hidden' : '';
 
             var statusHtml = '';
@@ -819,11 +905,14 @@
                 '</span>';
             } else if (sh.hidden) {
               statusHtml = '<span class="kpi-status-pill pill-partial">🙈 숨김 중</span>';
+            } else if (isLive) {
+              statusHtml = '<span class="kpi-status-pill pill-ok">🌊 해변 노출 중</span>';
             } else {
-              statusHtml = '<span class="kpi-status-pill pill-ok">🌊 노출 중</span>';
+              statusHtml = '<span class="kpi-status-pill pill-partial">📚 DB 영구보관</span>';
             }
 
             var remainH = Math.max(0, Math.ceil(((Number(sh.expiresAt) || 0) - Date.now()) / 3600000));
+            var beachStateText = isLive ? '해변 약 ' + remainH + '시간' : '24h 만료 · 보관됨';
             var likes = Number(sh.likes) || 0;
             var room = String(sh.room || 'island-1');
             var shId = String(sh.id || '');
@@ -843,6 +932,9 @@
               formatChannelBadge(room) +
               '</td>' +
               '<td>' +
+              escapeHtml(formatKstShortTime(sh.createdAt)) +
+              '</td>' +
+              '<td>' +
               statusHtml +
               '</td>' +
               '<td><strong>' +
@@ -854,19 +946,21 @@
               '<td class="num">❤️ ' +
               formatNumber(likes) +
               '</td>' +
-              '<td class="num">약 ' +
-              remainH +
-              '시간</td>' +
               '<td class="num">' +
-              '<button type="button" class="tbl-btn js-letter-act" data-action="' +
-              nextHideAction +
-              '" data-id="' +
-              escapeHtml(shId) +
-              '" data-room="' +
-              escapeHtml(room) +
-              '">' +
-              nextHideLabel +
-              '</button>' +
+              escapeHtml(beachStateText) +
+              '</td>' +
+              '<td class="num">' +
+              (isLive
+                ? '<button type="button" class="tbl-btn js-letter-act" data-action="' +
+                  nextHideAction +
+                  '" data-id="' +
+                  escapeHtml(shId) +
+                  '" data-room="' +
+                  escapeHtml(room) +
+                  '">' +
+                  nextHideLabel +
+                  '</button> '
+                : '') +
               '<button type="button" class="tbl-btn tbl-btn-danger js-letter-act" data-action="delete" data-id="' +
               escapeHtml(shId) +
               '" data-room="' +

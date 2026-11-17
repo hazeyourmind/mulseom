@@ -292,6 +292,24 @@ export async function ensureSchema(env) {
         status TEXT NOT NULL DEFAULT 'pending',
         created_at INTEGER NOT NULL
       )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS shell_letters_archive (
+        id TEXT PRIMARY KEY,
+        room TEXT NOT NULL DEFAULT 'island-1',
+        author TEXT NOT NULL DEFAULT '',
+        author_key TEXT NOT NULL DEFAULT '',
+        author_uid TEXT NOT NULL DEFAULT '',
+        author_anon_id TEXT NOT NULL DEFAULT '',
+        author_ip TEXT NOT NULL DEFAULT '',
+        message TEXT NOT NULL DEFAULT '',
+        likes INTEGER NOT NULL DEFAULT 0,
+        hidden INTEGER NOT NULL DEFAULT 0,
+        report_count INTEGER NOT NULL DEFAULT 0,
+        report_reasons TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`
     )
   ]).catch(() => {});
 }
@@ -1536,6 +1554,136 @@ export async function deleteUserInquiryInDb(env, inquiryId = '', clearScope = ''
     return true;
   } catch (e) {
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 메인 해변 조개편지 영구 보관(아카이브) DB 헬퍼 (운영계 전용)
+// ---------------------------------------------------------------------------
+export async function upsertShellLetterArchiveInDb(env, shell = {}, room = 'island-1') {
+  if (!hasDb(env) || !isProductionEnv(env)) return false;
+  try {
+    await ensureSchema(env);
+    const id = String(shell && shell.id ? shell.id : '').trim().slice(0, 48);
+    const message = String(shell && shell.message ? shell.message : '').trim().slice(0, 400);
+    if (!id || !message) return false;
+
+    const cleanRoom = String(room || shell.room || 'island-1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'island-1';
+    const author = String(shell.author || '익명').trim().slice(0, 24) || '익명';
+    const authorKey = String(shell.authorKey || '').trim().slice(0, 80);
+    const authorUid = String(shell.authorUid || '').trim().slice(0, 80);
+    const authorAnonId = String(shell.authorAnonId || '').trim().slice(0, 64);
+    const authorIp = String(shell.authorIp || '').trim().slice(0, 64);
+    const likes = Array.isArray(shell.likes)
+      ? shell.likes.length
+      : Math.max(0, Math.floor(Number(shell.likes !== undefined ? shell.likes : shell.likeCount) || 0));
+    const hidden = shell.hidden ? 1 : 0;
+    const reportsArr = Array.isArray(shell.reports) ? shell.reports : [];
+    const reportCount = Math.max(reportsArr.length, Math.max(0, Math.floor(Number(shell.reportCount) || 0)));
+    const reasonsArr = reportsArr.length > 0
+      ? Array.from(new Set(reportsArr.map(r => r && (r.label || r.reason)).filter(Boolean)))
+      : (Array.isArray(shell.reasons) ? shell.reasons.filter(Boolean) : []);
+    const reportReasons = JSON.stringify(reasonsArr).slice(0, 400);
+    const createdAt = Number(shell.createdAt) || Date.now();
+    const now = Date.now();
+
+    await env.DB.prepare(
+      `INSERT INTO shell_letters_archive
+         (id, room, author, author_key, author_uid, author_anon_id, author_ip,
+          message, likes, hidden, report_count, report_reasons, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+       ON CONFLICT(id) DO UPDATE SET
+         room = CASE WHEN excluded.room != '' THEN excluded.room ELSE shell_letters_archive.room END,
+         author = CASE WHEN excluded.author != '' THEN excluded.author ELSE shell_letters_archive.author END,
+         likes = MAX(shell_letters_archive.likes, excluded.likes),
+         hidden = excluded.hidden,
+         report_count = MAX(shell_letters_archive.report_count, excluded.report_count),
+         report_reasons = CASE WHEN excluded.report_reasons != '[]' THEN excluded.report_reasons ELSE shell_letters_archive.report_reasons END,
+         updated_at = excluded.updated_at`
+    )
+      .bind(
+        id,
+        cleanRoom,
+        author,
+        authorKey,
+        authorUid,
+        authorAnonId,
+        authorIp,
+        message,
+        likes,
+        hidden,
+        reportCount,
+        reportReasons,
+        createdAt,
+        now
+      )
+      .run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function deleteShellLetterArchiveInDb(env, shellId = '', clearReported = false) {
+  if (!hasDb(env) || !isProductionEnv(env)) return false;
+  try {
+    await ensureSchema(env);
+    if (clearReported) {
+      await env.DB.prepare(`DELETE FROM shell_letters_archive WHERE report_count > 0 OR hidden = 1`).run();
+      return true;
+    }
+    const cleanId = String(shellId || '').trim().slice(0, 48);
+    if (!cleanId) return false;
+    await env.DB.prepare(`DELETE FROM shell_letters_archive WHERE id = ?1`).bind(cleanId).run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function listShellLettersArchiveInDb(env, limit = 300) {
+  if (!hasDb(env) || !isProductionEnv(env)) return [];
+  try {
+    await ensureSchema(env);
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 300));
+    const res = await env.DB.prepare(
+      `SELECT id, room, author, author_key, author_uid, author_anon_id, author_ip,
+              message, likes, hidden, report_count, report_reasons, created_at, updated_at
+       FROM shell_letters_archive
+       ORDER BY created_at DESC
+       LIMIT ?1`
+    )
+      .bind(safeLimit)
+      .all()
+      .catch(() => ({ results: [] }));
+
+    return ((res && res.results) || []).map(row => {
+      let reasons = [];
+      try {
+        const parsed = JSON.parse(String(row.report_reasons || '[]'));
+        if (Array.isArray(parsed)) reasons = parsed.filter(Boolean);
+      } catch (e) {}
+      const createdAt = Number(row.created_at) || 0;
+      return {
+        id: String(row.id || ''),
+        room: String(row.room || 'island-1'),
+        author: String(row.author || '익명'),
+        authorKey: String(row.author_key || ''),
+        authorUid: String(row.author_uid || ''),
+        authorAnonId: String(row.author_anon_id || ''),
+        authorIp: String(row.author_ip || ''),
+        message: String(row.message || ''),
+        likes: Math.max(0, Number(row.likes) || 0),
+        hidden: Boolean(Number(row.hidden)),
+        reportCount: Math.max(0, Number(row.report_count) || 0),
+        reasons,
+        createdAt,
+        expiresAt: createdAt + 24 * 60 * 60 * 1000,
+        updatedAt: Number(row.updated_at) || createdAt
+      };
+    });
+  } catch (e) {
+    return [];
   }
 }
 

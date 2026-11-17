@@ -500,7 +500,7 @@
       .replace(/아기\s*개복치|아기개복치/g, '아기물범')
       .replace(/개복치/g, '물범');
     var cleanName = (rawName && G.ChatFilter ? G.ChatFilter.cleanName(rawName, '바다친구', 6) : '바다친구').slice(0, 6) || '바다친구';
-    return {
+    var out = {
       id: String(cf.id || 'cf_1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
       species: sp,
       name: cleanName,
@@ -518,6 +518,22 @@
       justHatchedOnCradle: Boolean(cf.justHatchedOnCradle),
       habitat: cf.habitat === 'public' ? 'public' : 'sanctuary'
     };
+    if (Number.isFinite(Number(cf.fx)) && Number.isFinite(Number(cf.fy)) && Number.isFinite(Number(cf.fz))) {
+      out.fx = round2(cf.fx);
+      out.fy = round2(cf.fy);
+      out.fz = round2(cf.fz);
+      out.fRotY = round2(cf.fRotY);
+    }
+    if (Number.isFinite(Number(cf.px)) && Number.isFinite(Number(cf.py)) && Number.isFinite(Number(cf.pz))) {
+      out.px = round2(cf.px);
+      out.py = round2(cf.py);
+      out.pz = round2(cf.pz);
+      out.pRotY = round2(cf.pRotY);
+    }
+    if (typeof cf.space === 'string' && cf.space) {
+      out.space = String(cf.space).replace(/[^a-zA-Z0-9_:-]/g, '').slice(0, 32);
+    }
+    return out;
   }
 
   function sanitizeNetSanctuarySnapshot(snap) {
@@ -1268,7 +1284,7 @@
   // 3) 같은 공간에 다른 사람이 있을 때도 방향·속도 보간을 활용해 0.45~0.65초 간격으로 전송량 70% 절감
   MulseomOnlineClient.prototype._normalizeNetPose = function (rawPose) {
     var p = rawPose || {};
-    var sw = typeof p.sw === 'string' ? p.sw : '';
+    var sw = typeof p.sw === 'string' ? p.sw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
     var sm = sw ? (Number(p.sm) === 2 ? 2 : 1) : 0;
     return {
       x: round2(p.x),

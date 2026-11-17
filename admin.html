@@ -111,6 +111,9 @@
           <button type="button" class="admin-range-btn" data-range="90d" role="tab" aria-selected="false">
             최근 90일
           </button>
+          <button type="button" class="admin-range-btn" data-range="all" role="tab" aria-selected="false">
+            전체 누적
+          </button>
         </div>
 
         <div class="admin-filter-row">
@@ -320,7 +323,7 @@
               <tr>
                 <th>로그인 제공자</th>
                 <th class="num">누적 가입 회원 수 (비중)</th>
-                <th class="num">오늘 신규 가입</th>
+                <th class="num">오늘 / 어제 신규 가입</th>
                 <th class="num">조회 기간 신규 가입</th>
                 <th class="num">조회 기간 회원 순 방문자</th>
                 <th class="num">조회 기간 회원 총 방문 횟수</th>
@@ -329,6 +332,36 @@
             <tbody id="admin-provider-tbody">
               <tr>
                 <td colspan="6" class="admin-table-empty">데이터를 불러오는 중입니다...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3-b) 최근 가입 소셜 회원 목록 -->
+      <div class="admin-panel">
+        <div class="admin-panel-head">
+          <div>
+            <h2 id="recent-members-title" class="admin-panel-title">🆕 최근 가입 소셜 회원 목록</h2>
+            <p class="admin-panel-sub">
+              최근 가입한 소셜 회원(카카오·네이버·구글, 운영자 제외)의 가입 일시와 최근 접속 시각입니다.
+            </p>
+          </div>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th style="width:160px;">가입 일시 (KST)</th>
+                <th style="width:140px;">로그인 제공자</th>
+                <th>다이버 별명</th>
+                <th style="width:160px;">최근 접속 일시 (KST)</th>
+                <th style="width:120px;">구분</th>
+              </tr>
+            </thead>
+            <tbody id="admin-recent-members-tbody">
+              <tr>
+                <td colspan="5" class="admin-table-empty">회원 목록을 불러오는 중입니다...</td>
               </tr>
             </tbody>
           </table>
@@ -385,7 +418,9 @@
 
           <label class="admin-filter-label" for="letters-state-select">상태</label>
           <select id="letters-state-select" class="admin-select">
-            <option value="all">전체 쪽지</option>
+            <option value="all">전체 쪽지 (해변 + 보관함)</option>
+            <option value="live">🌊 현재 해변 노출 중만</option>
+            <option value="archived">📚 24시간 경과 DB 보관함만</option>
             <option value="reported">🚨 신고 접수된 쪽지만</option>
             <option value="hidden">🙈 숨김 처리된 쪽지만</option>
           </select>
@@ -402,9 +437,9 @@
       <div class="admin-panel">
         <div class="admin-panel-head">
           <div>
-            <h2 class="admin-panel-title">해변 조개편지(쪽지) 목록</h2>
+            <h2 class="admin-panel-title">해변 조개편지(쪽지) 및 영구 보관함</h2>
             <p class="admin-panel-sub">
-              신고된 쪽지가 상단에 먼저 표시되며, 숨기기·숨김해제·영구삭제가 운영계 해변에 즉시 반영됩니다. (작성 후 24시간 뒤 자동 만료)
+              메인 해변에서는 24시간 뒤 파도에 씻겨 사라지지만, 작성된 모든 조개편지는 D1 DB에 영구 보관됩니다. (영구삭제 버튼으로만 완전히 지울 수 있습니다.)
             </p>
           </div>
         </div>
@@ -413,17 +448,18 @@
             <thead>
               <tr>
                 <th style="width:90px;">채널</th>
+                <th style="width:140px;">작성 시각(KST)</th>
                 <th style="width:140px;">상태 · 신고</th>
                 <th style="width:130px;">작성자 별명</th>
                 <th>쪽지 내용</th>
-                <th class="num" style="width:90px;">공감</th>
-                <th class="num" style="width:120px;">남은 시간</th>
-                <th class="num" style="width:160px;">관리</th>
+                <th class="num" style="width:80px;">공감</th>
+                <th class="num" style="width:125px;">해변 상태</th>
+                <th class="num" style="width:200px;">관리</th>
               </tr>
             </thead>
             <tbody id="admin-letters-tbody">
               <tr>
-                <td colspan="7" class="admin-table-empty">쪽지 목록을 불러오는 중입니다...</td>
+                <td colspan="8" class="admin-table-empty">쪽지 목록을 불러오는 중입니다...</td>
               </tr>
             </tbody>
           </table>

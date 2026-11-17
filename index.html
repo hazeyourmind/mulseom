@@ -30,7 +30,7 @@
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=410" />
+  <link rel="stylesheet" href="css/style.css?v=411" />
 </head>
 <body>
   <!-- 입체 바다 공간 캔버스 -->
@@ -558,7 +558,7 @@
   </div>
 
   <!-- 왼쪽 상단 '고운 모래섬 해변' 바로 아래 1줄 오늘의 바다 산책 미션 알약 (노란 반짝임 테두리) -->
-  <button id="sea-stroll-pill" class="hud-whisper-pill sea-stroll-pill title-font" type="button" aria-label="오늘의 바다 산책 미션 안내" data-i18n-aria="hud.sea_stroll_aria">
+  <button id="sea-stroll-pill" class="hud-whisper-pill sea-stroll-pill title-font hidden" hidden type="button" aria-label="오늘의 바다 산책 미션 안내" data-i18n-aria="hud.sea_stroll_aria">
     <span id="sea-stroll-icon" class="hidden" hidden></span>
     <span id="sea-stroll-text" data-i18n="hud.sea_stroll_default">조개편지 쓰기</span>
     <span class="whisper-sep">·</span>
@@ -576,7 +576,7 @@
     <button id="neighbor-surf-btn" class="space-neighbor-btn title-font hidden" type="button" data-i18n="hud.neighbor_surf">친구 해변 놀러가기</button>
     <button id="return-my-sanctuary-btn" class="space-return-mine-btn title-font hidden" type="button" data-i18n="hud.return_my_sanctuary">내 프라이빗 해변으로</button>
     <button id="sanctuary-guestbook-btn" class="space-guestbook-btn title-font hidden" type="button"><span data-i18n="hud.sanctuary_guestbook">조개편지함</span> <span id="sanctuary-guestbook-count">0</span></button>
-    <button id="exit-space-btn" class="space-exit-btn title-font" type="button" data-i18n="hud.exit_public_sea">공개 바다로 나가기</button>
+    <button id="exit-space-btn" class="space-exit-btn title-font" type="button" data-i18n="hud.exit_public_sea">메인 해변으로 나가기</button>
   </div>
 
   <!-- 별모래 수량 바: 평소에는 숨김, 획득 시 3초 표시 및 옷장·교감·프로필 창 열림 시 표시 -->
@@ -805,6 +805,17 @@
         </svg>
         <span data-i18n="hud.emote_dance">율동</span>
       </button>
+      <button class="emote-btn" type="button" data-emote="cry" title="훌쩍울기" data-i18n-title="hud.emote_cry_title">
+        <svg class="emote-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M8 10h2"></path>
+          <path d="M14 10h2"></path>
+          <path d="M9 11v4"></path>
+          <path d="M15 11v4"></path>
+          <path d="M9.5 16.5c1.3-1.1 3.7-1.1 5 0"></path>
+        </svg>
+        <span data-i18n="hud.emote_cry">울기</span>
+      </button>
     </div>
   </footer>
 
@@ -859,6 +870,7 @@
 
     <span class="dock-divider" aria-hidden="true"></span>
 
+    <button id="jump-action-btn" class="sand-tool-btn title-font" type="button" data-i18n="hud.dock_jump">점프</button>
     <button id="dive-toggle-btn" class="dock-dive-btn title-font" type="button">
       <span id="dive-icon" class="sr-only" data-i18n="hud.dock_dive">잠수</span>
       <span id="dive-label" data-i18n="hud.dock_dive">잠수</span>
@@ -873,9 +885,15 @@
     ✨ 스파클라 집기
   </button>
 
-  <!-- 해변 모닥불 라운지에서 다른 좌석을 눌렀을 때 뜨는 자리 옮기기 버튼 바 -->
-  <div id="hotspring-seat-move-bar" class="hotspring-seat-move-bar hidden" role="region" aria-label="모닥불 좌석 이동" data-i18n-aria="hud.seat_move_aria">
-    <span id="hotspring-seat-label" class="hotspring-seat-label title-font" data-i18n="hud.seat_selected">선택한 모닥불 좌석</span>
+  <!-- 해변 모닥불 3D 마시멜로 굽기 컨텍스트 버튼 (스파클라 버튼과 동일한 우측 캡슐 방식, 채팅창 가림 방지) -->
+  <div id="campfire-roast-bar" class="hidden" role="region" aria-label="모닥불 마시멜로 굽기" data-i18n-aria="campfire.marsh_bar_aria" style="position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); left: auto; bottom: calc(158px + env(safe-area-inset-bottom, 0px)); z-index: 32; pointer-events: none;">
+    <span id="campfire-roast-status" class="sr-only" style="display: none !important;" data-i18n="campfire.marsh_ready"></span>
+    <button id="campfire-roast-go-btn" class="sparkler-context-btn title-font" type="button" data-i18n="campfire.marsh_start_btn" style="position: static; transform: none; pointer-events: auto; margin: 0;">🍡 마시멜로 굽기</button>
+  </div>
+
+  <!-- 해변 모닥불 라운지 좌석 이동 바 비표시 고정 (의자 클릭 시 즉시 착석) -->
+  <div id="hotspring-seat-move-bar" class="hotspring-seat-move-bar hidden" role="region" aria-label="모닥불 좌석 이동" data-i18n-aria="hud.seat_move_aria" style="display: none !important;">
+    <span id="hotspring-seat-label" class="hotspring-seat-label title-font" data-i18n="hud.seat_selected"></span>
     <button id="hotspring-seat-move-btn" class="seat-move-confirm-btn title-font" type="button" data-i18n="hud.seat_move_here">이동하기</button>
     <button id="hotspring-seat-cancel-btn" class="seat-move-cancel-btn" type="button" aria-label="좌석 선택 취소" data-i18n-aria="hud.seat_cancel_aria">✕</button>
   </div>
@@ -900,9 +918,9 @@
     <button id="sanct-prop-stow-btn" class="sanct-pop-btn stow title-font" type="button" data-i18n="sanctuary.prop_stow">가방에 넣기</button>
   </div>
 
-  <!-- 내 해변 아지트 물가 '진주 조개 요람' 3D 플로팅 안내 버튼 & 물고기 미니 이름표 레이어 -->
+  <!-- 내 해변 아지트 물가 '산호 요람' 3D 플로팅 안내 버튼 & 물고기 미니 이름표 레이어 -->
   <button id="sanctuary-cradle-floating-pill" class="sanct-cradle-floating-pill hidden title-font" type="button" data-i18n="myfish.cradle_pill">
-    조개 요람 · 새 알 맞이
+    산호 요람 · 새 알 맞이
   </button>
   <button id="mulseom-statue-like-pill" class="mulseom-statue-like-pill hidden title-font" type="button" aria-label="물섬 동상 좋아요" data-i18n-aria="sanctuary.statue_like_aria">
     <span class="fish-like-heart-chip liked">
@@ -919,11 +937,11 @@
     <!-- 상단 미니 슬롯 바 (슬롯 1~5 빠른 전환 + 새 알 맞이) -->
     <div id="my-fish-quick-slot-bar" class="sanct-fish-quick-slot-bar" role="tablist" aria-label="내 물고기 빠른 전환" data-i18n-aria="myfish.slots_aria"></div>
 
-    <!-- (A) 새 알 맞이 3D 어종 선택 뷰 (진주 조개 요람 중앙에서 영롱한 3D 알만 노출 · 스포일러 제거) -->
+    <!-- (A) 새 알 맞이 3D 어종 선택 뷰 (산호 요람 중앙에서 영롱한 3D 알만 노출 · 스포일러 제거) -->
     <div id="my-fish-egg-select-view" class="sanct-fish-subview hidden">
       <div class="obs-head-row">
         <div class="obs-title-wrap">
-          <span class="obs-rarity-badge sanct-stage-pill title-font" data-i18n="myfish.cradle_badge">조개 요람</span>
+          <span class="obs-rarity-badge sanct-stage-pill title-font" data-i18n="myfish.cradle_badge">산호 요람</span>
           <strong id="sanct-egg-preview-title" class="obs-fish-name title-font">푸른 물결의 알</strong>
         </div>
         <div class="obs-head-right">
@@ -996,7 +1014,9 @@
       <!-- 4단계 [성체 100%] 전용 슬림 바: 메인 해변 외출 + 바다로 독립시키기 -->
       <div id="my-fish-adult-panel" class="sanct-adult-inline-bar hidden">
         <div class="sanct-adult-btn-group full-row">
-          <button id="my-fish-outing-btn" class="sanct-adult-mini-btn outing title-font" type="button" data-i18n="myfish.outing_btn">메인 해변 보내기</button>
+          <button id="my-fish-public-mode-btn" class="sanct-adult-mini-btn outing title-font hidden" type="button" data-i18n="myfish.public_mode_free_btn">🌊 자유 유영으로 두기</button>
+          <button id="my-fish-outing-btn" class="sanct-adult-mini-btn outing title-font" type="button" data-i18n="myfish.outing_btn">메인 해변으로 보내기</button>
+          <button id="my-fish-guest-save-btn" class="sanct-adult-mini-btn outing title-font hidden" type="button" style="border-color: rgba(255, 224, 130, 0.55); color: #ffe89e; background: linear-gradient(180deg, rgba(255, 213, 79, 0.16), rgba(14, 52, 74, 0.72));" data-i18n="myfish.guest_save_btn">🔒 영구 보관 (+30⭐)</button>
           <button id="my-fish-release-btn" class="sanct-adult-mini-btn release title-font" type="button" data-i18n="myfish.release_btn">바다로 독립시키기</button>
         </div>
       </div>
@@ -1004,12 +1024,15 @@
       <!-- 메인 해변 외출 중인 물고기 안내 및 개인 해변으로 부르기 박스 -->
       <div id="my-fish-outing-away-box" class="sanct-outing-away-box hidden">
         <p id="my-fish-outing-away-text" class="sanct-outing-away-text title-font" data-i18n="myfish.outing_away_default">메인 해변에서 헤엄치고 있어요</p>
-        <button id="my-fish-recall-from-public-btn" class="obs-action-btn sanct-recall-btn title-font" type="button" data-i18n="myfish.recall_btn">프라이빗 해변으로 부르기</button>
+        <div class="sanct-adult-btn-group full-row">
+          <button id="my-fish-follow-to-public-btn" class="obs-action-btn swim sanct-follow-public-btn title-font" type="button" data-i18n="myfish.follow_to_public_btn">🌊 메인 해변으로 따라가기</button>
+          <button id="my-fish-recall-from-public-btn" class="obs-action-btn sanct-recall-btn title-font" type="button" data-i18n="myfish.recall_btn">프라이빗 해변으로 부르기</button>
+        </div>
       </div>
 
       <!-- 비회원(방문자 모드) 성체 달성 / 저장·외출·독립·새 알 맞이 시 소셜 로그인 유도 & 데이터 즉시 승계 바 -->
       <div id="my-fish-guest-login-box" class="sanct-guest-inline-box hidden">
-        <p class="sanct-guest-inline-text"><strong data-i18n="account.fish_guest_lead">로그인하면 다 키운 물고기가 계정에 영구 저장돼요</strong></p>
+        <p class="sanct-guest-inline-text"><strong data-i18n="account.fish_guest_lead">소중한 내 단짝, 창을 닫으면 1시간 뒤 사라져요! 로그인하고 평생 단짝으로 등록할까요? (별모래 +30 선물)</strong></p>
         <div class="sanct-guest-inline-btns">
           <button type="button" class="my-fish-social-btn kakao title-font" data-fish-login="kakao" data-i18n="account.fish_login_kakao">카카오 이어받기</button>
           <button type="button" class="my-fish-social-btn naver title-font" data-fish-login="naver" data-i18n="account.fish_login_naver">네이버</button>
@@ -1097,10 +1120,10 @@
       <button id="diver-card-close" class="obs-close-btn" type="button" aria-label="프로필 닫기" data-i18n-aria="diver.close_aria">✕</button>
     </div>
     <div id="diver-card-status" class="diver-card-status" data-i18n="diver.default_status">메인 해변 · 타올에 누워 쉬는 중</div>
-    <div class="diver-card-actions">
-      <button id="diver-greet-btn" class="diver-action-btn greet title-font" type="button" data-i18n="diver.greet_btn">반갑게 인사</button>
-      <button id="diver-fav-btn" class="diver-action-btn fav title-font" type="button" data-i18n="diver.fav_add">친구 요청 보내기</button>
-      <button id="diver-visit-sanctuary-btn" class="diver-action-btn visit title-font hidden" type="button" data-i18n="diver.visit_btn">해변 놀러가기</button>
+    <div class="diver-card-actions" style="flex-wrap: wrap; gap: 6px;">
+      <button id="diver-visit-sanctuary-btn" class="diver-action-btn visit title-font hidden" type="button" data-i18n="diver.visit_btn" style="flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 12px;">해변 놀러가기</button>
+      <button id="diver-fav-btn" class="diver-action-btn fav title-font" type="button" data-i18n="diver.fav_add" style="flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 12px;">친구 요청</button>
+      <button id="diver-greet-btn" class="diver-action-btn greet title-font" type="button" data-i18n="diver.greet_btn" style="flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 12px;">반갑게 인사</button>
     </div>
     <div class="diver-card-safety-row">
       <button id="diver-mute-btn" class="diver-safety-btn mute title-font" type="button" data-i18n="diver.mute_btn">대화 그만하기</button>
@@ -1150,6 +1173,7 @@
       <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button" data-i18n="observe.pet_btn">쓰다듬기</button>
       <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께유영</button>
       <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button" data-i18n="observe.gift_default">선물(30)</button>
+      <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기</button>
     </div>
   </div>
 
@@ -1708,18 +1732,14 @@
     </div>
   </div>
 
-  <!-- 보따리 물범 '모찌' 이벤트 시간 입장 안내 팝업 모달 -->
+  <!-- 보따리 물범 '모찌' 바다 O/X 퀴즈 & 요술 변신 모달 -->
   <div id="dalsu-event-intro-modal" class="hidden" hidden role="dialog" aria-modal="true" aria-labelledby="dalsu-intro-title">
     <div class="dalsu-intro-card glass-modal-card">
       <div class="dalsu-intro-badge-row">
         <span class="dalsu-intro-kicker title-font">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9"/>
-            <path d="M12 7v5l3 2"/>
-          </svg>
-          <span>EVENT TIME</span>
+          <span>🦭 MOCHI OCEAN QUIZ</span>
         </span>
-        <span id="dalsu-intro-slot-badge" class="dalsu-intro-slot-badge title-font">점심 12:00 ~ 13:30</span>
+        <span id="dalsu-intro-slot-badge" class="dalsu-intro-slot-badge title-font" data-i18n="dalsu.quiz_slot_badge_init">오늘의 보따리 0/5회</span>
       </div>
 
       <div class="dalsu-intro-hero">
@@ -1735,20 +1755,25 @@
             <path d="M12 10.5c1.8-2.6 10.2-2.6 12 0l-1.5 2.3h-9L12 10.5z" fill="#fbbf24" stroke="#92400e" stroke-width="1.1" stroke-linejoin="round"/>
           </svg>
         </div>
-        <h2 id="dalsu-intro-title" class="title-font" data-i18n="dalsu.intro_title">지금은 물섬 이벤트 시간!</h2>
+        <h2 id="dalsu-intro-title" class="title-font" data-i18n="dalsu.quiz_modal_title">모찌의 바다 O/X 퀴즈</h2>
       </div>
 
       <div class="dalsu-intro-body">
-        <p class="dalsu-intro-lead" data-i18n-html="dalsu.intro_lead_html">해변 모닥불 곁으로 찾아온 <strong>'보따리 물범 모찌'</strong>를 만나보세요!</p>
-        <ul class="dalsu-intro-list">
-          <li data-i18n-html="dalsu.intro_li1_html">모찌를 클릭하면 별모래 선물과 함께 몸이 아담해지는 <strong>꼬마 요술</strong>이 걸려요.</li>
-          <li data-i18n-html="dalsu.intro_li2_html">3분마다 열리는 보따리 카운트다운에 맞춰 <strong>모닥불 주변 의자(통나무·조개방석)에 앉아 있으면</strong> 추가 별모래를 받을 수 있어요.</li>
-        </ul>
-        <p class="dalsu-intro-note" data-i18n="dalsu.intro_note">모찌와 요술 변신 · 보따리 혜택은 이벤트 시간(점심 12:00~13:30 · 밤 22:00~24:00) 동안만 유지돼요.</p>
+        <p id="mochi-quiz-question-text" class="dalsu-intro-lead" style="font-size:15px; font-weight:700; line-height:1.5; margin:6px 0 12px; color:#f8fafc;" data-i18n="dalsu.ox_q1">문어는 심장이 3개이고 피가 파란색이다!</p>
+        <div id="mochi-quiz-choices-wrap" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <button id="mochi-quiz-choice-o" class="start-big-btn title-font" type="button" style="background:linear-gradient(135deg,#38bdf8,#0284c7);" data-i18n="dalsu.quiz_choice_o">⭕ 맞아요 (O)</button>
+          <button id="mochi-quiz-choice-x" class="start-big-btn title-font" type="button" style="background:linear-gradient(135deg,#fb7185,#e11d48);" data-i18n="dalsu.quiz_choice_x">❌ 아니에요 (X)</button>
+        </div>
+        <div id="mochi-quiz-result-box" class="hidden" style="background:rgba(15,23,42,0.58); border:1px solid rgba(251,191,36,0.45); border-radius:14px; padding:12px; margin-bottom:10px; text-align:center;">
+          <strong id="mochi-quiz-result-title" class="title-font" style="display:block; font-size:15px; color:#fde047; margin-bottom:6px;" data-i18n="dalsu.quiz_result_correct">🎉 정답이에요!</strong>
+          <p id="mochi-quiz-result-desc" style="font-size:13px; line-height:1.45; margin:0 0 10px; color:#e2e8f0;" data-i18n="dalsu.ox_exp1">문어는 심장 3개에 구리 성분 혈액이라 파란 피예요!</p>
+          <button id="mochi-quiz-next-btn" class="seat-move-confirm-btn title-font" type="button" style="padding:6px 16px;" data-i18n="dalsu.quiz_next_btn">다음 문제 풀기 🐚</button>
+        </div>
       </div>
 
-      <div class="dalsu-intro-footer">
-        <button id="dalsu-intro-close-btn" class="secondary-big-btn title-font" type="button" data-i18n="common.confirm">확인</button>
+      <div class="dalsu-intro-footer" style="display:flex; gap:8px; justify-content:space-between;">
+        <button id="mochi-quiz-magic-btn" class="secondary-big-btn title-font hidden" type="button" hidden style="display:none; flex:1;" data-i18n="dalsu.quiz_magic_normal">✨ 요술 변신: 원래 크기</button>
+        <button id="dalsu-intro-close-btn" class="secondary-big-btn title-font" type="button" style="flex:0 0 auto; min-width:84px;" data-i18n="common.close">닫기</button>
       </div>
     </div>
   </div>
@@ -1941,23 +1966,23 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=410"></script>
-  <script src="js/i18n.js?v=410"></script>
-  <script src="js/online.js?v=410"></script>
-  <script src="js/auth.js?v=410"></script>
-  <script src="js/sound.js?v=410"></script>
+  <script src="js/config.js?v=436"></script>
+  <script src="js/i18n.js?v=436"></script>
+  <script src="js/online.js?v=436"></script>
+  <script src="js/auth.js?v=436"></script>
+  <script src="js/sound.js?v=436"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=410"></script>
+  <script src="js/character.js?v=436"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=410"></script>
+  <script src="js/world.js?v=436"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=410"></script>
+  <script src="js/species_data.js?v=436"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=410"></script>
+  <script src="js/creatures.js?v=436"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/main.js?v=410"></script>
+  <script src="js/main.js?v=436"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중');</script>
 
   <script>

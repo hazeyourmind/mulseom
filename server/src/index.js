@@ -23,7 +23,10 @@ import {
   listUserReportsAndBansInDb,
   listUserInquiriesInDb,
   updateUserInquiryStatusInDb,
-  deleteUserInquiryInDb
+  deleteUserInquiryInDb,
+  upsertShellLetterArchiveInDb,
+  deleteShellLetterArchiveInDb,
+  listShellLettersArchiveInDb
 } from './auth.js';
 import {
   handleAdminAnalyticsRequest,
@@ -46,7 +49,7 @@ const VALID_SPACES = new Set([
   'sea_of_light'
 ]);
 
-const VALID_EMOTES = new Set(['wave', 'heart', 'cheer', 'dance']);
+const VALID_EMOTES = new Set(['wave', 'heart', 'cheer', 'dance', 'cry']);
 
 const VALID_SWIM_STYLES = new Set([
   'breaststroke',
@@ -209,7 +212,7 @@ function isSameNetSpace(spaceA, nameA, spaceB, nameB) {
 function sanitizePose(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
   const st = String(p.st || 'breaststroke');
-  const sw = typeof p.sw === 'string' ? p.sw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
+  const sw = typeof p.sw === 'string' ? p.sw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
   const sm = sw ? (Number(p.sm) === 2 ? 2 : 1) : 0;
   return {
     x: clampNum(p.x, -450, 450, 0),
@@ -471,6 +474,7 @@ export class MulseomRoom extends DurableObject {
     this._roomShells = null;
     this._deletedShellIds = null;
     this._statueLikes = null;
+    this._backfilledShellArchive = false;
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -651,13 +655,25 @@ export class MulseomRoom extends DurableObject {
     const now = Date.now();
     const shells = await this._loadRoomShells(now);
     const action = String((body && body.action) || 'list');
+    const roomName = String((body && body.room) || 'island-1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'island-1';
     const targetId = String((body && body.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+
+    if (!this._backfilledShellArchive && action === 'list') {
+      this._backfilledShellArchive = true;
+      const liveMsgShells = shells.filter(s => s && s.message);
+      if (liveMsgShells.length > 0) {
+        await Promise.all(
+          liveMsgShells.map(sh => upsertShellLetterArchiveInDb(this.env, sh, roomName).catch(() => false))
+        );
+      }
+    }
 
     if (action === 'hide' && targetId) {
       const target = shells.find(s => s && s.id === targetId);
       if (target && !target.hidden) {
         target.hidden = true;
         await this._saveRoomShells();
+        await upsertShellLetterArchiveInDb(this.env, target, roomName).catch(() => false);
         this._broadcast({ t: 'shell_hide', id: targetId });
       }
     } else if (action === 'unhide' && targetId) {
@@ -665,6 +681,7 @@ export class MulseomRoom extends DurableObject {
       if (target && target.hidden) {
         target.hidden = false;
         await this._saveRoomShells();
+        await upsertShellLetterArchiveInDb(this.env, target, roomName).catch(() => false);
         this._broadcast({ t: 'shell_drop', shell: publicShellView(target) });
       }
     } else if (action === 'delete' && targetId) {
@@ -673,6 +690,7 @@ export class MulseomRoom extends DurableObject {
         shells.splice(idx, 1);
         await this._saveRoomShells();
       }
+      await deleteShellLetterArchiveInDb(this.env, targetId, false);
       await this._markShellIdDeleted(targetId);
       this._broadcast({ t: 'shell_pickup', id: targetId });
     } else if (action === 'clear_reported') {
@@ -691,6 +709,7 @@ export class MulseomRoom extends DurableObject {
           this._broadcast({ t: 'shell_pickup', id });
         }
       }
+      await deleteShellLetterArchiveInDb(this.env, '', true);
     } else if (action === 'reset_visitors') {
       const joinedCount = this._getJoinedSessions().length;
       const dateKey = getKstDateKey();
@@ -1615,7 +1634,7 @@ export class MulseomRoom extends DurableObject {
     }
 
     if (msg.t === 'profile') {
-      if (now - session.lastProfileAt < 220 && session.active === Boolean(msg.active) && msg.name === session.name) {
+      if (now - session.lastProfileAt < 220 && !msg.cfg && session.active === Boolean(msg.active) && msg.name === session.name) {
         return;
       }
       session.lastProfileAt = now;
@@ -1861,6 +1880,7 @@ export class MulseomRoom extends DurableObject {
           t: 'peer_chat',
           id: session.id,
           name: session.name,
+          s: session.space || 'public',
           text: filtered.text,
           emote,
           isEmote,
@@ -1968,12 +1988,18 @@ export class MulseomRoom extends DurableObject {
       if (now - (session.lastActAt || 0) < 300) return;
       session.lastActAt = now;
       ws.serializeAttachment(session);
-      if (!session.active || session.space === 'my_sanctuary') return;
+      if (!session.active) return;
       const f = typeof msg.f === 'string' ? msg.f.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
       if (!f) return;
       this._broadcast(
-        { t: 'peer_act', id: session.id, a: msg.a === 'gift' ? 'gift' : 'pet', f },
-        peer => peer.space === session.space,
+        {
+          t: 'peer_act',
+          id: session.id,
+          s: session.space || 'public',
+          a: msg.a === 'gift' ? 'gift' : 'pet',
+          f
+        },
+        peer => isSameNetSpace(peer.space, peer.name, session.space, session.name),
         ws
       );
       return;
@@ -2234,7 +2260,7 @@ export class MulseomRoom extends DurableObject {
         return;
       }
 
-      if (!session.member) return;
+      if (!session.active && !session.member) return;
       const ownerName = rawOwnerName;
       const ownerId = String(msg.ownerId || (session.memberUid ? `uid_${session.memberUid}` : session.id) || '').slice(0, 64);
       const event = rawEvent;
@@ -2366,6 +2392,12 @@ export class MulseomRoom extends DurableObject {
       }
       shells.push(shell);
       await this._saveRoomShells();
+      if (cleanMsg) {
+        const archiveTask = upsertShellLetterArchiveInDb(this.env, shell, session.room || 'island-1').catch(() => false);
+        if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+          this.ctx.waitUntil(archiveTask);
+        }
+      }
 
       const pubShell = publicShellView(shell);
       this._safeSend(ws, JSON.stringify({ t: 'shell_drop_ack', shell: pubShell }));
@@ -2435,6 +2467,10 @@ export class MulseomRoom extends DurableObject {
           this._broadcast({ t: 'shell_hide', id: cleanId });
         }
         await this._saveRoomShells();
+        const archiveTask = upsertShellLetterArchiveInDb(this.env, target, session.room || 'island-1').catch(() => false);
+        if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+          this.ctx.waitUntil(archiveTask);
+        }
       }
 
       this._safeSend(
@@ -2472,10 +2508,18 @@ export class MulseomRoom extends DurableObject {
         if (!currentlyLiked && likerKey) {
           target.likes.push(likerKey);
           await this._saveRoomShells();
+          const archiveTask = upsertShellLetterArchiveInDb(this.env, target, session.room || 'island-1').catch(() => false);
+          if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+            this.ctx.waitUntil(archiveTask);
+          }
         }
       } else if (currentlyLiked) {
         target.likes = target.likes.filter(k => !viewerKeys.includes(k));
         await this._saveRoomShells();
+        const archiveTask = upsertShellLetterArchiveInDb(this.env, target, session.room || 'island-1').catch(() => false);
+        if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+          this.ctx.waitUntil(archiveTask);
+        }
       }
 
       const likeCount = target.likes.length;
@@ -2753,6 +2797,10 @@ export default {
         await deleteUserInquiryInDb(env, body.inquiryId || body.id || '', '');
       } else if (action === 'clear_inquiries') {
         await deleteUserInquiryInDb(env, '', body.scope || 'resolved');
+      } else if (action === 'delete' && body.id) {
+        await deleteShellLetterArchiveInDb(env, body.id || '', false);
+      } else if (action === 'clear_reported') {
+        await deleteShellLetterArchiveInDb(env, '', true);
       }
 
       if (action === 'reset_visitors' || action === 'kick' || action === 'ban_user') {
@@ -2801,7 +2849,7 @@ export default {
       const doRes = await stub.fetch('https://internal/internal/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isGlobalAdminAct ? { action: 'list' } : body)
+        body: JSON.stringify(isGlobalAdminAct ? { action: 'list', room: rawRoom } : Object.assign({}, body, { room: rawRoom }))
       });
       const data = await doRes.json();
 
@@ -2822,7 +2870,7 @@ export default {
             const r = await cstub.fetch('https://internal/internal/admin', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'list' })
+              body: JSON.stringify({ action: 'list', room: ch.id })
             });
             const cd = await r.json();
             if (Array.isArray(cd.onlineTokens)) {
@@ -2838,10 +2886,11 @@ export default {
       data.onlinePeers = allOnlinePeers;
       data.onlineCount = Math.max(Number(data.onlineCount) || 0, allOnlinePeers.length);
 
-      const [dbStats, repAndBan, userInquiries] = await Promise.all([
+      const [dbStats, repAndBan, userInquiries, archivedLetters] = await Promise.all([
         getAdminDbStats(env, 30, data.onlineTokens),
         listUserReportsAndBansInDb(env),
-        listUserInquiriesInDb(env, 200)
+        listUserInquiriesInDb(env, 200),
+        listShellLettersArchiveInDb(env, 300)
       ]);
       if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
         dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
@@ -2850,6 +2899,7 @@ export default {
       data.userReports = (repAndBan && repAndBan.userReports) || [];
       data.bannedUsers = (repAndBan && repAndBan.bannedUsers) || [];
       data.userInquiries = Array.isArray(userInquiries) ? userInquiries : [];
+      data.archivedLetters = Array.isArray(archivedLetters) ? archivedLetters : [];
       return Response.json(data, { status: doRes.status, headers: corsHeaders(origin, env) });
     }
 

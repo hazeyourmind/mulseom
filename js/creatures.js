@@ -2849,7 +2849,7 @@ class SeaCreaturesManager {
       const ang = Math.atan2(z, x);
       const lobe = 1.0 + 0.16 * Math.sin(ang * 3.0 + 0.5) + 0.10 * Math.cos(ang * 5.0 - 0.8);
       const terrace = 1.0 + 0.08 * Math.sin(y * 7.5 + ang * 2.0);
-      const squashY = y < 0 ? y * 0.22 : y * 0.46;
+      const squashY = y < 0 ? y * 0.72 : y * 0.46;
       return [x * 0.68 * lobe * terrace, squashY, z * 0.64 * lobe * terrace];
     }, 'top');
 
@@ -4328,6 +4328,19 @@ class SeaCreaturesManager {
       bCtx.fill();
       bCtx.restore();
     });
+
+    if (typeof window !== 'undefined' && window.THREE) {
+      this._sharedCryTearMat = new window.THREE.MeshPhongMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.38,
+        specular: 0xffffff,
+        shininess: 95,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      });
+    }
   }
 
   // 고래·돌고래 14종 전용: 사진·해양도감 기반 고해상도(512x256) 자연 피부 패턴 & 일체형 연속 UV 매핑 재질!
@@ -6356,6 +6369,52 @@ class SeaCreaturesManager {
         }
       }
 
+      if (typeof window !== 'undefined' && window.Game && window.Game.FEATURES && window.Game.FEATURES.mochiQuizAndCampfire) {
+        if (!this._penguinSantaHatShared) {
+          const curvedConeGeo = new THREE.CylinderGeometry(0.012, 0.178, 0.28, 24, 16);
+          const cPos = curvedConeGeo.attributes && curvedConeGeo.attributes.position;
+          if (cPos && typeof cPos.getX === 'function') {
+            for (let vi = 0; vi < cPos.count; vi++) {
+              const vx0 = cPos.getX(vi);
+              const vy0 = cPos.getY(vi) + 0.14; // 바닥 y=0 ~ 꼭대기 y=0.28
+              const vz0 = cPos.getZ(vi);
+              const u = Math.max(0, Math.min(1, vy0 / 0.28));
+              const nextX = vx0 + 0.095 * Math.pow(u, 1.8);
+              const nextY = vy0 - 0.032 * Math.pow(u, 2.2);
+              const nextZ = vz0 - 0.045 * Math.pow(u, 1.6);
+              cPos.setXYZ(vi, nextX, nextY, nextZ);
+            }
+            curvedConeGeo.computeVertexNormals();
+          }
+          this._penguinSantaHatShared = {
+            brimGeo: new THREE.TorusGeometry(0.182, 0.048, 14, 28),
+            curvedConeGeo,
+            pomGeo: new THREE.SphereGeometry(0.058, 14, 12),
+            whiteMat: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 }),
+            redMat: new THREE.MeshStandardMaterial({ color: '#e11d48', emissive: '#9f1239', emissiveIntensity: 0.12, roughness: 0.52 })
+          };
+        }
+        const shHat = this._penguinSantaHatShared;
+        const santaHatGroup = new THREE.Group();
+        santaHatGroup.position.set(0, isRockhopper ? 0.485 : 0.505, isRockhopper ? 0.012 : 0.015);
+        santaHatGroup.rotation.set(-0.10, 0, -0.06);
+
+        const brimMesh = new THREE.Mesh(shHat.brimGeo, shHat.whiteMat);
+        brimMesh.rotation.x = Math.PI / 2;
+        brimMesh.scale.set(1.02, 1.15, 0.92);
+        santaHatGroup.add(brimMesh);
+
+        const hatCone = new THREE.Mesh(shHat.curvedConeGeo, shHat.redMat);
+        santaHatGroup.add(hatCone);
+
+        const pomMesh = new THREE.Mesh(shHat.pomGeo, shHat.whiteMat);
+        pomMesh.position.set(0.098, 0.245, -0.048);
+        santaHatGroup.add(pomMesh);
+
+        santaHatGroup.userData.isSantaHat = true;
+        root.add(santaHatGroup);
+      }
+
       // 3) 물속에서는 수평 수중익으로 활짝 펼쳐 날갯짓하고, 얼음 위에서는 단정히 내리는 플리퍼 날개 & 3발가락 물갈퀴 발
       for (const side of [-1, 1]) {
         const wingPiv = new THREE.Group();
@@ -6899,8 +6958,8 @@ class SeaCreaturesManager {
       const roseGeo = this._geos.coralRoseScrollGeo || this._geos.coralScrollPlateGeo;
 
       const baseRock = new THREE.Mesh(this._geos.coralRockBaseGeo || this._geos.sphereLow, rockMat);
-      baseRock.scale.set(0.64, 0.28, 0.60);
-      baseRock.position.y = 0.03;
+      baseRock.scale.set(0.84, 0.68, 0.80);
+      baseRock.position.y = -0.14;
       root.add(baseRock);
 
       const swayGroup = new THREE.Group();
@@ -6910,7 +6969,7 @@ class SeaCreaturesManager {
 
       if (spec.id === 'jejublackcoral') {
         // 제주 해송산호(Sea Pine): 짙은 흑갈색 분재 줄기·가지 + 뽀얀 살구빛 솔잎 클러스터 구름(5~6단)
-        baseRock.scale.set(0.76, 0.32, 0.72);
+        baseRock.scale.set(0.76, 0.54, 0.72);
         const barkMat = this._getCoralTexMat('#4a2520', 'polyp', false, {
           keepTone: true,
           emissiveScale: 0.08
@@ -9176,6 +9235,8 @@ class SeaCreaturesManager {
         indivScaleMult = schoolInfo.isLeader
           ? 1.12
           : (0.62 + ((seedNum * 7 + copyIdx * 13) % 11) * 0.052);
+      } else if (spec.shape === 'lobster' || spec.shape === 'shrimp') {
+        indivScaleMult = [0.76, 0.84, 0.92, 1.00][(seedNum + copyIdx) % 4];
       } else if (spec.shape !== 'penguin' && rawScale < 2.2) {
         const sizeBand = [0.60, 0.76, 0.95, 1.15, 0.68, 1.26, 0.84];
         indivScaleMult = sizeBand[(seedNum + copyIdx * 3) % sizeBand.length];
@@ -9295,10 +9356,16 @@ class SeaCreaturesManager {
           z: patch.z + Math.sin(subAng) * subR
         };
         orbitR = Math.hypot(customCoralPatchPos.x, customCoralPatchPos.z);
+        if (orbitR > 68.0) {
+          const clampRatio = 68.0 / orbitR;
+          customCoralPatchPos.x *= clampRatio;
+          customCoralPatchPos.z *= clampRatio;
+          orbitR = 68.0;
+        }
         baseAngle = Math.atan2(customCoralPatchPos.z, customCoralPatchPos.x);
       } else {
         if (zKey === 'deep' || copyIdx >= 8) {
-          orbitR = 55.5 + ((seedNum * 3 + copyIdx * 5) % 15) * 2.0;
+          orbitR = 50.0 + ((seedNum * 3 + copyIdx * 5) % 9) * 2.0;
         } else if (copyIdx >= 5) {
           orbitR = 46.0 + ((seedNum + copyIdx * 3) % 9) * 2.4;
         } else {
@@ -9310,6 +9377,7 @@ class SeaCreaturesManager {
         if (Math.hypot(testX - 31.5, testZ - 32.5) < 15.0) {
           orbitR += 15.5;
         }
+        orbitR = Math.min(68.0, orbitR);
       }
     }
 
@@ -9323,9 +9391,16 @@ class SeaCreaturesManager {
       ? this.world._getRealmGroundHeight(spaceId, cx, cz)
       : this.world.getGroundHeight(cx, cz);
 
+    const sampleStaticCoralFloorY = (px, pz) => {
+      if (this.world && typeof this.world._getAnchoredSeabedY === 'function') {
+        return this.world._getAnchoredSeabedY(px, pz, Math.max(0.68, effectiveScale * 0.72), spaceId, 0.16);
+      }
+      return this.world.getGroundHeight(px, pz) - 0.18;
+    };
+
     let baseDepth = -4.2;
     if (isStaticCoral) {
-      baseDepth = Math.min(-0.95, gY + 0.05);
+      baseDepth = Math.min(-1.6, sampleStaticCoralFloorY(cx, cz));
     } else if (isAmbientRealm) {
       if (spaceId === 'my_sanctuary') {
         baseDepth = Math.min(-0.68, Math.max(gY + 0.35, -0.95 - (seedNum % 2) * 0.22));
@@ -9380,7 +9455,7 @@ class SeaCreaturesManager {
       cx = coralCheckPos.x;
       cz = coralCheckPos.z;
       gY = this.world.getGroundHeight(cx, cz);
-      baseDepth = Math.min(-1.6, gY + 0.08);
+      baseDepth = Math.min(-1.6, sampleStaticCoralFloorY(cx, cz));
     }
 
     root.position.set(cx, baseDepth, cz);
@@ -9605,26 +9680,40 @@ class SeaCreaturesManager {
       const vy = pos.y - oy;
       const vz = pos.z - oz;
       const projCenter = vx * dxR + vy * dyR + vz * dzR;
-      const halfL = c.bodyHalfLen || 0.12;
+      const isStandingPenguin = Boolean(
+        c.penguinOnIce ||
+        (c.spec && c.spec.shape === 'penguin' && Math.abs(c.root.rotation.x || 0) < 0.5)
+      );
+      const halfL = isStandingPenguin
+        ? Math.max(c.bodyHalfLen || 0.12, 0.52)
+        : (c.bodyHalfLen || 0.12);
       const basePickR = c.pickRadius || 0.48;
       // 거리에 비례한 화면 각도 판정 보정: 작은 물고기나 헤엄치는 생물도 답답함 없이 쾌적하게 선택되도록 지원!
       const distAssist = c.isCetacean
         ? Math.max(0, projCenter) * 0.012
         : Math.max(0, projCenter) * 0.028;
-      const effPickR = Math.min(c.isCetacean ? 1.85 : 1.58, basePickR + distAssist);
+      const rawEffPickR = Math.min(c.isCetacean ? 1.85 : 1.58, basePickR + distAssist);
+      const effPickR = isStandingPenguin ? Math.max(rawEffPickR, 0.88) : rawEffPickR;
       const boundR = halfL + effPickR;
       if (projCenter < -boundR || projCenter > maxDist + boundR) continue;
 
       const centerPerpSq = (vx * vx + vy * vy + vz * vz) - projCenter * projCenter;
       if (centerPerpSq > boundR * boundR) continue;
 
-      // 몸통 척추 선분(캡슐) 판정 + 조준 정밀도 가중치 정렬
-      const yaw = c.root.rotation.y || 0;
-      const pitch = c.root.rotation.x || 0;
-      const cosP = Math.cos(pitch);
-      const ax = Math.sin(yaw) * cosP;
-      const ay = -Math.sin(pitch);
-      const az = Math.cos(yaw) * cosP;
+      // 몸통 척추 선분(캡슐) 판정 + 조준 정밀도 가중치 정렬 (직립 펭귄은 Y축 수직 척추)
+      let ax, ay, az;
+      if (isStandingPenguin) {
+        ax = 0;
+        ay = 1;
+        az = 0;
+      } else {
+        const yaw = c.root.rotation.y || 0;
+        const pitch = c.root.rotation.x || 0;
+        const cosP = Math.cos(pitch);
+        ax = Math.sin(yaw) * cosP;
+        ay = -Math.sin(pitch);
+        az = Math.cos(yaw) * cosP;
+      }
 
       const p1x = pos.x - ax * halfL;
       const p1y = pos.y - ay * halfL;
@@ -9905,14 +9994,14 @@ class SeaCreaturesManager {
     rimLight.position.set(-3.8, -1.6, 2.6);
     scene.add(amb, hemi, keyLight, rimLight);
 
-    const sqW = 384, sqH = 384;
+    const sqW = 224, sqH = 224;
     const wdW = 512, wdH = 340;
     const rtOpts = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
       stencilBuffer: false,
-      samples: 4
+      samples: 2
     };
     this._thumbStudio = {
       scene,
@@ -9934,9 +10023,19 @@ class SeaCreaturesManager {
     return this._thumbStudio;
   }
 
+  getSpeciesList() {
+    return (window.Game.FISH_CATALOG || []).filter(
+      f => f && !f.isStaticCoral && f.category !== 'coral'
+    );
+  }
+
+  getThumbCacheKey(fish, discovered = true, isSquare = true) {
+    return `v73|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${isSquare ? 1 : 0}`;
+  }
+
   getCreatureThumbnailUrl(fish, discovered = true, isSquare = true, renderer = null) {
     if (!fish) return '';
-    const cacheKey = `v72|${fish.id}|${discovered ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const cacheKey = this.getThumbCacheKey(fish, discovered, isSquare);
     if (this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }
@@ -10222,7 +10321,7 @@ class SeaCreaturesManager {
       }
       ctx.restore();
 
-      const dataUrl = shared.canvas.toDataURL('image/png');
+      const dataUrl = shared.canvas.toDataURL('image/webp', 0.88);
       if (dataUrl && dataUrl.startsWith('data:image/')) {
         this._thumbUrlCache.set(cacheKey, dataUrl);
         return dataUrl;
@@ -10413,7 +10512,7 @@ class SeaCreaturesManager {
                 ctx.putImageData(bgImg, 0, 0);
                 ctx.restore();
 
-                const dataUrl = shared.canvas.toDataURL('image/png');
+                const dataUrl = shared.canvas.toDataURL('image/webp', 0.88);
                 if (dataUrl && dataUrl.startsWith('data:image/')) {
                   this._thumbUrlCache.set(sig, dataUrl);
                   return dataUrl;
@@ -10636,9 +10735,14 @@ class SeaCreaturesManager {
     });
   }
 
-  // 채팅 동작 4종('wave'·'heart'·'cheer'·'dance') 전용 완전히 차별화된 3D 시각 이펙트 생성!
+  // 채팅 동작 5종('wave'·'heart'·'cheer'·'dance'·'cry') 전용 완전히 차별화된 3D 시각 이펙트 생성!
   spawnEmoteVFX(emoteType = 'wave', pos = { x: 0, y: 0, z: 0 }, headingY = 0, isMini = false) {
     const THREE = window.THREE;
+    if (emoteType && typeof emoteType === 'object' && typeof pos === 'string') {
+      const swappedPos = emoteType;
+      emoteType = pos;
+      pos = swappedPos;
+    }
     if (!THREE || !this.scene || !pos) return null;
     if (this.emoteEffects.length >= 24) {
       const oldest = this.emoteEffects.shift();
@@ -10648,7 +10752,7 @@ class SeaCreaturesManager {
       }
     }
 
-    const kind = ['wave', 'heart', 'cheer', 'dance'].includes(emoteType) ? emoteType : 'wave';
+    const kind = ['wave', 'heart', 'cheer', 'dance', 'cry'].includes(emoteType) ? emoteType : 'wave';
     const scaleMul = isMini ? 0.68 : 1.0;
     const group = new THREE.Group();
     group.position.set(pos.x, pos.y, pos.z);
@@ -10770,7 +10874,7 @@ class SeaCreaturesManager {
           phase: i * 0.5
         });
       }
-    } else {
+    } else if (kind === 'dance') {
       // 4) 율동(dance): 발밑 네온파스텔 리듬 이퀄라이저 2중 링 + 캐릭터 둘레를 통통 돌며 춤추는 6개 입체 3D 음표(♪)!
       maxLife = 2.45;
       makeRing(0x72efdd, 0.12, 0.92);
@@ -10805,6 +10909,44 @@ class SeaCreaturesManager {
           baseY: 0.65 + (i % 3) * 0.22,
           baseScale: 1.0,
           phase: i * 1.05
+        });
+      }
+    } else if (kind === 'cry') {
+      // 5) 울기(cry): 물섬의 손인사·하트·율동과 어울리는 파스텔 아쿠아·밀크블루·라벤더 눈물방울 8개가 볼 양옆에서 퐁퐁 피어올라 부드럽게 내려오는 감성 이펙트!
+      maxLife = 1.85;
+      const tearPalette = [0x7dd3fc, 0xbae6fd, 0xa5f3fc, 0xc4b5fd];
+      const count = isMini ? 6 : 8;
+      const rightX = Math.cos(headingY);
+      const rightZ = -Math.sin(headingY);
+      const fwdX = Math.sin(headingY);
+      const fwdZ = Math.cos(headingY);
+      for (let i = 0; i < count; i++) {
+        const col = tearPalette[i % tearPalette.length];
+        const tm = makePhongMat(col, col, 0.88);
+        const drop = new THREE.Mesh(this._geos.sphereLow, tm);
+        const sc = 0.085 + (i % 3) * 0.022;
+        drop.scale.set(sc * 0.92, sc * 1.38, sc * 0.92);
+        const sideSign = i % 2 === 0 ? 1 : -1;
+        const pairIdx = Math.floor(i / 2);
+        const lat = sideSign * (0.26 + pairIdx * 0.05);
+        const fwd = 0.24 + (pairIdx % 2) * 0.06;
+        drop.position.set(
+          rightX * lat + fwdX * fwd,
+          0.96 + (pairIdx % 2) * 0.08,
+          rightZ * lat + fwdZ * fwd
+        );
+        drop.rotation.z = -sideSign * 0.28;
+        group.add(drop);
+        items.push({
+          mesh: drop,
+          mat: tm,
+          vx: rightX * sideSign * (0.48 + pairIdx * 0.12) + fwdX * 0.18,
+          vy: 0.82 + (pairIdx % 3) * 0.18,
+          vz: rightZ * sideSign * (0.48 + pairIdx * 0.12) + fwdZ * 0.18,
+          gravity: 2.1,
+          spin: 0,
+          baseScale: sc,
+          phase: i * 0.55
         });
       }
     }
@@ -11416,8 +11558,8 @@ class SeaCreaturesManager {
           c._buddyFollowYaw = this._lerpAngleY(c._buddyFollowYaw, pRotY, yawFollowRate);
           const refYaw = c._buddyFollowYaw;
 
-          let sideX = px + Math.cos(refYaw) * buddySideDist - Math.sin(refYaw) * 0.48;
-          let sideZ = pz - Math.sin(refYaw) * buddySideDist - Math.cos(refYaw) * 0.48;
+          let sideX = px + Math.cos(refYaw) * buddySideDist - Math.sin(refYaw) * 0.58;
+          let sideZ = pz - Math.sin(refYaw) * buddySideDist - Math.cos(refYaw) * 0.58;
           let gY = this.world.getGroundHeight(sideX, sideZ);
 
           if (this.activeSpace === 'public' && (Math.hypot(sideX, sideZ) < 25.2 || gY > -1.15 - sizeScale * 0.22)) {
@@ -11462,8 +11604,17 @@ class SeaCreaturesManager {
             const scaleY = sizeScale * 0.61;
             const pAng = Math.atan2(pz - ice.z, px - ice.x);
             const walkAng = pAng + 0.75;
-            const sideX = ice.x + Math.cos(walkAng) * 1.45;
-            const sideZ = ice.z + Math.sin(walkAng) * 1.45;
+            let sideX = ice.x + Math.cos(walkAng) * 1.45;
+            let sideZ = ice.z + Math.sin(walkAng) * 1.45;
+            const treeWX = ice.x + (typeof ice.treeLocalX === 'number' ? ice.treeLocalX : -0.72);
+            const treeWZ = ice.z + (typeof ice.treeLocalZ === 'number' ? ice.treeLocalZ : -0.82);
+            const minTreeDist = (typeof ice.treeRadius === 'number' ? ice.treeRadius : 1.78) + 0.08;
+            const tDist = Math.hypot(sideX - treeWX, sideZ - treeWZ);
+            if (tDist < minTreeDist) {
+              const pushA = tDist > 1e-4 ? Math.atan2(sideZ - treeWZ, sideX - treeWX) : 0.78;
+              sideX = treeWX + Math.cos(pushA) * minTreeDist;
+              sideZ = treeWZ + Math.sin(pushA) * minTreeDist;
+            }
             const surfY = (this.world.getIcebergSurfaceY && this.world.getIcebergSurfaceY(sideX, sideZ)) ?? (0.85 + (ice.bobOffset || 0));
             const waddleHop = pSpeed > 0.2 ? Math.abs(Math.sin(elapsed * 7.2 + c.phase)) * 0.05 : 0;
             c.root.position.x += (sideX - c.root.position.x) * Math.min(1, dt * 4.2);
@@ -11553,6 +11704,23 @@ class SeaCreaturesManager {
         c.root.visible = true;
         c.root.rotation.order = 'YXZ';
 
+        const treeWorldX = ice.x + (typeof ice.treeLocalX === 'number' ? ice.treeLocalX : -0.72);
+        const treeWorldZ = ice.z + (typeof ice.treeLocalZ === 'number' ? ice.treeLocalZ : -0.82);
+        const minTreeDist = (typeof ice.treeRadius === 'number' ? ice.treeRadius : 1.78) + 0.08;
+        const pushOutFromIceTree = (pxIn, pzIn) => {
+          const tdx = pxIn - treeWorldX;
+          const tdz = pzIn - treeWorldZ;
+          const td = Math.hypot(tdx, tdz);
+          if (td < minTreeDist) {
+            const pa = td > 1e-4 ? Math.atan2(tdz, tdx) : 0.78;
+            return {
+              x: treeWorldX + Math.cos(pa) * minTreeDist,
+              z: treeWorldZ + Math.sin(pa) * minTreeDist
+            };
+          }
+          return { x: pxIn, z: pzIn };
+        };
+
         const playerOnIceNow = Boolean(
           playerState && playerState.waterState === 'land' &&
           this.world.isOnIceberg && this.world.isOnIceberg(px, pz)
@@ -11569,8 +11737,12 @@ class SeaCreaturesManager {
             c._climbStartZ = c.root.position.z;
             const pAng = Math.atan2(pz - ice.z, px - ice.x);
             const landAng = pAng + 0.65;
-            c._climbLandX = ice.x + Math.cos(landAng) * 1.45;
-            c._climbLandZ = ice.z + Math.sin(landAng) * 1.45;
+            const landed = pushOutFromIceTree(
+              ice.x + Math.cos(landAng) * 1.45,
+              ice.z + Math.sin(landAng) * 1.45
+            );
+            c._climbLandX = landed.x;
+            c._climbLandZ = landed.z;
             this.spawnBubbleRing(c.root.position, true);
           }
           c._climbElapsed = Math.min(1.15, (c._climbElapsed || 0) + dt);
@@ -11636,56 +11808,82 @@ class SeaCreaturesManager {
           c.root.rotation.x += ((1.52 - climbAngle) - c.root.rotation.x) * Math.min(1, dt * 6.5);
           c.root.rotation.z += ((-c.dir * 0.14) - c.root.rotation.z) * Math.min(1, dt * 4.5);
         } else if ((c._stayOnIceElapsedUntil && elapsed < c._stayOnIceElapsedUntil) || (playerOnIceNow && c.penguinOnIce)) {
-          // 빙하섬 위에서 플레이어 곁을 뒤뚱뒤뚱 산책
+          // 빙하섬 위에서 플레이어 곁을 뒤뚱뒤뚱 산책 (트리 충돌 회피 적용)
           c.aiBehavior = 'cruising';
           c.penguinOnIce = true;
           c._penguinAirborne = false;
-          c.angle += dt * 0.34 * c.dir;
-          const walkR = 1.15 + Math.sin(elapsed * 0.65 + c.phase) * 0.72;
-          const wx = ice.x + Math.cos(c.angle) * walkR;
-          const wz = ice.z + Math.sin(c.angle) * walkR;
+          c.angle += dt * 0.24 * c.dir;
+          const walkR = 1.15 + Math.sin(elapsed * 0.65 + c.phase) * 0.65;
+          const wSafe = pushOutFromIceTree(
+            ice.x + Math.cos(c.angle) * walkR,
+            ice.z + Math.sin(c.angle) * walkR
+          );
+          const wx = wSafe.x;
+          const wz = wSafe.z;
           const surfY = sampleIceY(wx, wz);
           const waddleHop = Math.abs(Math.sin(elapsed * 7.4 + c.phase)) * 0.045;
           const nextA = c.angle + c.dir * 0.08;
-          const nx = ice.x + Math.cos(nextA) * walkR;
-          const nz = ice.z + Math.sin(nextA) * walkR;
+          const nSafe = pushOutFromIceTree(
+            ice.x + Math.cos(nextA) * walkR,
+            ice.z + Math.sin(nextA) * walkR
+          );
+          const nx = nSafe.x;
+          const nz = nSafe.z;
 
           c.root.position.x += (wx - c.root.position.x) * Math.min(1, dt * 5.0);
           c.root.position.y += (surfY + scaleY + waddleHop - c.root.position.y) * Math.min(1, dt * 8.0);
           c.root.position.z += (wz - c.root.position.z) * Math.min(1, dt * 5.0);
+          const curPush = pushOutFromIceTree(c.root.position.x, c.root.position.z);
+          c.root.position.x = curPush.x;
+          c.root.position.z = curPush.z;
           c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, Math.atan2(nx - wx, nz - wz), Math.min(1, dt * 5.0));
           c.root.rotation.x = 0.03;
           c.root.rotation.z = Math.sin(elapsed * 7.4 + c.phase) * 0.10;
         } else {
           c.aiBehavior = 'cruising';
-          const cycleDur = 26.0;
-          const cyc = (elapsed + (c.copyIdx || 0) * 13.0 + c.phase * 2.2) % cycleDur;
+          const cycleDur = 72.0;
+          const cyc = (elapsed + (c.copyIdx || 0) * 36.0 + c.phase * 4.0) % cycleDur;
           const edgeR = 3.15;
           const seaSwimR = iceR + 3.1;
 
-          if (cyc < 13.2) {
+          if (cyc < 42.0) {
+            // [0 ~ 42.0초]: 트리 반대쪽 남동쪽 앞마당을 중심으로 여유롭게 산책
             c.penguinOnIce = true;
             c._penguinAirborne = false;
-            c.angle += dt * 0.34 * c.dir;
-            const walkR = 1.05 + Math.sin(elapsed * 0.58 + c.phase) * 0.90;
-            const wx = ice.x + Math.cos(c.angle) * walkR;
-            const wz = ice.z + Math.sin(c.angle) * walkR;
+            c.angle += dt * 0.20 * c.dir;
+            const centerX = ice.x + 0.72;
+            const centerZ = ice.z + 0.82;
+            const walkR = 0.85 + (0.5 + 0.5 * Math.sin(elapsed * 0.42 + c.phase)) * 0.50;
+            const wSafe = pushOutFromIceTree(
+              centerX + Math.cos(c.angle) * walkR,
+              centerZ + Math.sin(c.angle) * walkR
+            );
+            const wx = wSafe.x;
+            const wz = wSafe.z;
             const surfY = sampleIceY(wx, wz);
             const waddleHop = Math.abs(Math.sin(elapsed * 7.2 + c.phase)) * 0.045;
             const nextA = c.angle + c.dir * 0.08;
-            const nx = ice.x + Math.cos(nextA) * walkR;
-            const nz = ice.z + Math.sin(nextA) * walkR;
+            const nSafe = pushOutFromIceTree(
+              centerX + Math.cos(nextA) * walkR,
+              centerZ + Math.sin(nextA) * walkR
+            );
+            const nx = nSafe.x;
+            const nz = nSafe.z;
 
             c.root.position.x += (wx - c.root.position.x) * Math.min(1, dt * 5.0);
             c.root.position.y += (surfY + scaleY + waddleHop - c.root.position.y) * Math.min(1, dt * 6.5);
             c.root.position.z += (wz - c.root.position.z) * Math.min(1, dt * 5.0);
+            const curPush = pushOutFromIceTree(c.root.position.x, c.root.position.z);
+            c.root.position.x = curPush.x;
+            c.root.position.z = curPush.z;
             c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, Math.atan2(nx - wx, nz - wz), Math.min(1, dt * 5.0));
             c.root.rotation.x = 0.03;
             c.root.rotation.z = Math.sin(elapsed * 7.2 + c.phase) * 0.10;
-          } else if (cyc < 14.8) {
+          } else if (cyc < 43.8) {
+            // [42.0 ~ 43.8초]: 빙하섬 가장자리에서 바다로 포물선 다이빙 입수
             c.penguinOnIce = false;
             c._penguinAirborne = true;
-            const u = (cyc - 13.2) / 1.6;
+            const u = (cyc - 42.0) / 1.8;
             const curR = edgeR + u * (seaSwimR - edgeR);
             const wx = ice.x + Math.cos(c.angle) * curR;
             const wz = ice.z + Math.sin(c.angle) * curR;
@@ -11696,10 +11894,11 @@ class SeaCreaturesManager {
             c.root.rotation.y = Math.atan2(Math.cos(c.angle), Math.sin(c.angle));
             c.root.rotation.x = 0.25 + u * 1.28;
             c.root.rotation.z = 0;
-          } else if (cyc < 24.4) {
+          } else if (cyc < 70.2) {
+            // [43.8 ~ 70.2초]: 빙하섬 둘레 바다에서 느긋하게 유영
             c.penguinOnIce = false;
             c._penguinAirborne = false;
-            c.angle += dt * 0.46 * c.dir;
+            c.angle += dt * 0.28 * c.dir;
             const swimR = seaSwimR + Math.sin(elapsed * 0.8 + c.phase) * 1.4;
             const wx = ice.x + Math.cos(c.angle) * swimR;
             const wz = ice.z + Math.sin(c.angle) * swimR;
@@ -11716,12 +11915,17 @@ class SeaCreaturesManager {
             c.root.rotation.x = 1.52 - climbPitch;
             c.root.rotation.z = -c.dir * 0.15;
           } else {
-            const u = (cyc - 24.4) / 1.6;
+            // [70.2 ~ 72.0초]: 바다에서 빙하섬 위로 점프 착지
+            const u = (cyc - 70.2) / 1.8;
             c._penguinAirborne = true;
             c.penguinOnIce = u > 0.65;
             const curR = seaSwimR * (1 - u) + edgeR * u;
-            const wx = ice.x + Math.cos(c.angle) * curR;
-            const wz = ice.z + Math.sin(c.angle) * curR;
+            const landSafe = pushOutFromIceTree(
+              ice.x + Math.cos(c.angle) * curR,
+              ice.z + Math.sin(c.angle) * curR
+            );
+            const wx = landSafe.x;
+            const wz = landSafe.z;
             const landY = sampleIceY(ice.x + Math.cos(c.angle) * edgeR, ice.z + Math.sin(c.angle) * edgeR) + scaleY;
             const arcY = (1 - u) * (-1.55) + u * landY + Math.sin(u * Math.PI) * 1.15;
 
@@ -12198,11 +12402,11 @@ class SeaCreaturesManager {
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
             const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (sizeScale >= 1.55 || specBaseScale >= 1.55);
             const minWildOrbitR = (isSwimmingTogether || c._hasSwumWithPlayer)
-              ? (c.centerOffset ? 5.5 : 18.0)
+              ? (c.centerOffset ? 5.5 : 26.8)
               : (isWildLargeDeep ? (specBaseScale >= 3.0 ? 66.0 : 59.0) : (c.centerOffset ? 5.5 : 25.0));
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
-              ? ((4.55 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
+              ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
               : ((c.speed * curSpeedMult) * c.dir) / Math.max(4.5, c.orbitR * 0.32);
             const denom = Math.max(4.5, c.orbitR * 0.32);
             let meanMult = 0.86;
@@ -12276,7 +12480,18 @@ class SeaCreaturesManager {
             }
             c.root.visible = true;
 
-            const gY = this._getCachedGroundY(c, cx, cz);
+            let gY = this._getCachedGroundY(c, cx, cz);
+            if ((isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.85) {
+              const pushAng = Math.atan2(cz, cx);
+              let testR = Math.max(27.5, Math.hypot(cx, cz));
+              for (let step = 0; step < 5 && gY > -1.85; step++) {
+                testR += 2.2;
+                cx = Math.cos(pushAng) * testR;
+                cz = Math.sin(pushAng) * testR;
+                gY = this._getCachedGroundY(c, cx, cz);
+              }
+              c.orbitR = Math.max(c.orbitR, testR - radWave);
+            }
             const partnerAtSurface = Boolean(isSchoolWithSwimPartner && playerState && playerState.waterState === 'surface');
             const dynYOff = Math.sin(elapsed * (c.ambientVertFreq || 0.50) + c.phase) * (c.wanderY || 0.65)
               + Math.cos(elapsed * 0.26 + c.phase * 2.1) * 0.34
@@ -12287,12 +12502,12 @@ class SeaCreaturesManager {
               cy = 0.06 + Math.sin(elapsed * 2.0 + c.phase) * 0.04;
               c.baseDepth = cy;
             } else if (isSwimmingTogether && !partnerAtSurface) {
-              // 내가 있던 바로 그 수심에서 그대로 나란히 함께 유영 (수면 위로 강제 상승하지 않음)
-              const minFloorClear = 0.65 + (sizeScale > 1.8 ? sizeScale * 0.34 : 0);
+              // 해저 바닥 여유 높이(gY + minFloorClear)가 항상 최우선 적용되도록 Math.max를 바깥쪽에 배치!
+              const minFloorClear = Math.max(0.95, 0.75 + (sizeScale > 1.8 ? sizeScale * 0.34 : sizeScale * 0.15));
               const maxSurfClear = -0.82 - Math.min(0.45, sizeScale * 0.24);
               const holdDepth = Number.isFinite(c._swimStartDepth) ? c._swimStartDepth : (Number.isFinite(py) ? py : c.baseDepth);
               const gentleBob = Math.sin(elapsed * 1.6 + c.phase) * 0.16;
-              cy = Math.min(maxSurfClear, Math.max(gY + minFloorClear, holdDepth + gentleBob));
+              cy = Math.max(gY + minFloorClear, Math.min(maxSurfClear, holdDepth + gentleBob));
               c.baseDepth = cy - dynYOff;
             } else if (partnerAtSurface) {
               const minFloorClear = 0.65 + (sizeScale > 1.8 ? sizeScale * 0.34 : 0);
@@ -12308,7 +12523,7 @@ class SeaCreaturesManager {
               const maxSurfClear = isWildLargeDeep
                 ? (-6.8 - sizeScale * 0.68)
                 : (-0.82 - sizeScale * 0.36);
-              cy = Math.min(maxSurfClear, Math.max(gY + minFloorClear, c.baseDepth + dynYOff));
+              cy = Math.max(gY + minFloorClear, Math.min(maxSurfClear, c.baseDepth + dynYOff));
             }
 
             const prevX = curPos.x;
@@ -12318,6 +12533,13 @@ class SeaCreaturesManager {
             curPos.x += (cx - curPos.x) * moveAlpha;
             curPos.y += (cy - curPos.y) * moveAlpha;
             curPos.z += (cz - curPos.z) * moveAlpha;
+            if (c.spec && c.spec.shape !== 'seabird') {
+              const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
+              const hardFloor = curGY + ((isSwimmingTogether || c._hasSwumWithPlayer) ? 0.85 : 0.34);
+              if (curPos.y < hardFloor) {
+                curPos.y = hardFloor;
+              }
+            }
 
             c.aiBehavior = isSwimmingTogether ? 'swimming_together' : (c.isSchoolLeader ? 'schooling' : 'cruising');
             const mdx = curPos.x - prevX;
@@ -12760,7 +12982,11 @@ class SeaCreaturesManager {
             it.mesh.rotation.z += it.spin * 0.6 * dt;
           }
           const popScale = it.baseScale * Math.min(1.15, 0.45 + u * 1.4) * (u > 0.78 ? Math.max(0.2, fade) : 1.0);
-          it.mesh.scale.setScalar(popScale);
+          if (ef.kind === 'cry') {
+            it.mesh.scale.set(popScale, popScale * 1.45, popScale);
+          } else {
+            it.mesh.scale.setScalar(popScale);
+          }
           it.mat.opacity = 0.94 * fade;
         }
       }
@@ -13165,16 +13391,15 @@ class SeaCreaturesManager {
       return null;
     }
 
+    const isCetacean = ['porpoise', 'dolphin', 'orca', 'whale', 'humpback', 'spermwhale'].includes(spec.shape);
+    const isHorizontalFluke = isCetacean || ['seal', 'sealion', 'otter'].includes(spec.shape);
     const rawScale = spec.sizeScale || 1.0;
-    const effectiveScale = rawScale > 2.2 ? Math.min(2.2, 1.3 + (rawScale - 1.0) * 0.35) : rawScale;
+    const effectiveScale = isCetacean ? Number((rawScale * 1.04).toFixed(3)) : rawScale;
     root.scale.setScalar(effectiveScale);
     if (peerPos) {
       root.position.set(peerPos.x + 1.4, Math.min(-0.6, peerPos.y + 0.3), peerPos.z);
     }
     this.scene.add(root);
-
-    const isCetacean = ['porpoise', 'dolphin', 'orca', 'whale', 'humpback', 'spermwhale'].includes(spec.shape);
-    const isHorizontalFluke = isCetacean || ['seal', 'sealion', 'otter'].includes(spec.shape);
 
     return {
       speciesId: spec.id,
@@ -13219,8 +13444,8 @@ class SeaCreaturesManager {
     const isPenguin = c.spec.shape === 'penguin';
     const isCrab = c.spec.shape === 'crab';
     const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
-    const buddySideDist = Math.max(1.38, 1.05 + sizeScale * 0.62);
-    const minSafeR = Math.max(23.0, 20.2 + sizeScale * 1.65);
+    const buddySideDist = Math.max(1.48, 1.15 + sizeScale * 0.68);
+    const minSafeR = Math.max(25.5, 22.8 + sizeScale * 1.75);
 
     const inWater = Boolean(st.uw);
     const atSurface = Boolean(st.sf);
@@ -13296,18 +13521,22 @@ class SeaCreaturesManager {
       let gY = this.world ? this.world.getGroundHeight(sideX, sideZ) : -4.0;
 
       // 모래사장 위(육지 높이)로 올라가지 않도록 안전 수심 반경(>=25.5m) 및 해저 바닥 클램프 최우선 보장
-      if (this.activeSpace === 'public' && (Math.hypot(sideX, sideZ) < 25.2 || gY > -1.15)) {
+      if (this.activeSpace === 'public' && (Math.hypot(sideX, sideZ) < 25.2 || gY > -1.15 - sizeScale * 0.22)) {
         const ang = Math.atan2(sideZ, sideX);
-        const curR = Math.hypot(sideX, sideZ);
-        const nudgeR = Math.max(curR + 1.2, 26.0);
-        sideX = Math.cos(ang) * nudgeR;
-        sideZ = Math.sin(ang) * nudgeR;
+        const safeR = Math.max(minSafeR, Math.hypot(sideX, sideZ), 26.2);
+        sideX = Math.cos(ang) * safeR;
+        sideZ = Math.sin(ang) * safeR;
         gY = this.world ? this.world.getGroundHeight(sideX, sideZ) : -4.0;
       }
 
-      const targetY = atSurface
-        ? Math.max(gY + 0.75, -0.56 - Math.min(0.45, sizeScale * 0.14) + Math.sin(elapsed * 2.4 + c.phase) * 0.10)
-        : Math.max(gY + 0.78, Math.min(-0.48, py + 0.28 + Math.sin(elapsed * 2.4 + c.phase) * 0.14));
+      const isSeabird = Boolean(c.spec && c.spec.shape === 'seabird');
+      const floorClearY = gY + 0.78 + (sizeScale > 1.8 ? sizeScale * 0.36 : 0);
+      const surfCapY = -0.48 - (sizeScale > 1.8 ? sizeScale * 0.28 : 0);
+      const targetY = isSeabird
+        ? (0.06 + Math.sin(elapsed * 2.0 + c.phase) * 0.04)
+        : atSurface
+        ? Math.max(floorClearY, -0.58 - Math.min(0.55, sizeScale * 0.16) + Math.sin(elapsed * 2.4 + c.phase) * 0.10)
+        : Math.max(floorClearY, Math.min(surfCapY, py + 0.32 + Math.sin(elapsed * 2.4 + c.phase) * 0.14));
 
       const prevBX = c.root.position.x;
       const prevBZ = c.root.position.z;
@@ -13332,8 +13561,17 @@ class SeaCreaturesManager {
       const scaleY = sizeScale * 0.61;
       const pAng = Math.atan2(pz - ice.z, px - ice.x);
       const walkAng = pAng + 0.72;
-      const sideX = ice.x + Math.cos(walkAng) * 1.42;
-      const sideZ = ice.z + Math.sin(walkAng) * 1.42;
+      let sideX = ice.x + Math.cos(walkAng) * 1.42;
+      let sideZ = ice.z + Math.sin(walkAng) * 1.42;
+      const treeWX = ice.x + (typeof ice.treeLocalX === 'number' ? ice.treeLocalX : -0.72);
+      const treeWZ = ice.z + (typeof ice.treeLocalZ === 'number' ? ice.treeLocalZ : -0.82);
+      const minTreeDist = (typeof ice.treeRadius === 'number' ? ice.treeRadius : 1.78) + 0.08;
+      const tDist = Math.hypot(sideX - treeWX, sideZ - treeWZ);
+      if (tDist < minTreeDist) {
+        const pushA = tDist > 1e-4 ? Math.atan2(sideZ - treeWZ, sideX - treeWX) : 0.78;
+        sideX = treeWX + Math.cos(pushA) * minTreeDist;
+        sideZ = treeWZ + Math.sin(pushA) * minTreeDist;
+      }
       const surfY = (this.world.getIcebergSurfaceY && this.world.getIcebergSurfaceY(sideX, sideZ)) ?? (0.85 + (ice.bobOffset || 0));
       const waddleHop = pSpeed > 0.2 ? Math.abs(Math.sin(elapsed * 7.2 + c.phase)) * 0.05 : 0;
       c.root.position.x += (sideX - c.root.position.x) * Math.min(1, dt * 4.2);

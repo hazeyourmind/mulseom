@@ -123,6 +123,7 @@ function normalizeRangeKey(raw) {
   if (s === '7d' || s === '7') return { key: '7d', label: '최근 7일', days: 7 };
   if (s === '30d' || s === '30') return { key: '30d', label: '최근 30일', days: 30 };
   if (s === '90d' || s === '90') return { key: '90d', label: '최근 90일', days: 90 };
+  if (s === 'all' || s === 'alltime' || s === 'total') return { key: 'all', label: '전체 누적 기간', days: 3650 };
   return { key: 'today', label: '오늘', days: 1 };
 }
 
@@ -361,6 +362,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
   const rangeInfo = normalizeRangeKey(rawRange);
   const nowMs = Date.now();
   const todayKey = getKstDateKey(nowMs);
+  const yesterdayKey = shiftKstDateKey(todayKey, -1);
   const startDateKey = shiftKstDateKey(todayKey, -(rangeInfo.days - 1));
   const startEpochMs = kstDateKeyStartEpochMs(startDateKey);
 
@@ -400,12 +402,13 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       ELSE 0
     END`;
 
-    // 7개의 정밀 단일 패스 쿼리로 D1 스캔 부하 최소화 & 정확도 100% 보장
+    // 정밀 단일 패스 쿼리로 D1 스캔 부하 최소화 & 정확도 100% 보장
     const [
       allUsersCanonRows,
       excludedAdminSummary,
       identityLinkSummary,
       userSummaryRow,
+      recentMemberRows,
       dailyUserSignupRows,
       v2SessionRows,
       periodVisitorRows,
@@ -467,13 +470,31 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?1 AND provider = 'kakao' THEN 1 ELSE 0 END) AS todayKakaoNew,
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?1 AND provider = 'naver' THEN 1 ELSE 0 END) AS todayNaverNew,
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?1 AND provider = 'google' THEN 1 ELSE 0 END) AS todayGoogleNew,
+          SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?3 THEN 1 ELSE 0 END) AS yesterdayNewMembers,
+          SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?3 AND provider = 'kakao' THEN 1 ELSE 0 END) AS yesterdayKakaoNew,
+          SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?3 AND provider = 'naver' THEN 1 ELSE 0 END) AS yesterdayNaverNew,
+          SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') = ?3 AND provider = 'google' THEN 1 ELSE 0 END) AS yesterdayGoogleNew,
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') >= ?2 AND strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') <= ?1 THEN 1 ELSE 0 END) AS periodNewMembers,
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') >= ?2 AND strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') <= ?1 AND provider = 'kakao' THEN 1 ELSE 0 END) AS periodKakaoNew,
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') >= ?2 AND strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') <= ?1 AND provider = 'naver' THEN 1 ELSE 0 END) AS periodNaverNew,
           SUM(CASE WHEN strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') >= ?2 AND strftime('%Y-%m-%d', CAST(created_at / 1000 AS INTEGER) + 32400, 'unixepoch') <= ?1 AND provider = 'google' THEN 1 ELSE 0 END) AS periodGoogleNew
         FROM users
         WHERE ${ADMIN_FILTER_USERS}`,
-        [todayKey, startDateKey]
+        [todayKey, startDateKey, yesterdayKey]
+      ),
+
+      // 4-b) 최근 가입한 소셜 회원 목록 (최신 30명, 운영자 제외)
+      roDb.all(
+        `SELECT
+          id,
+          provider,
+          COALESCE(nickname, '') AS nickname,
+          created_at AS createdAt,
+          last_login_at AS lastLoginAt
+        FROM users
+        WHERE ${ADMIN_FILTER_USERS}
+        ORDER BY created_at DESC
+        LIMIT 30`
       ),
 
       // 5) 일자별(KST) 신규 가입자 추이
@@ -718,6 +739,24 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
     const todayNaverNew = Number(userSummaryRow && userSummaryRow.todayNaverNew) || 0;
     const todayGoogleNew = Number(userSummaryRow && userSummaryRow.todayGoogleNew) || 0;
 
+    const yesterdayNewMembers = Number(userSummaryRow && userSummaryRow.yesterdayNewMembers) || 0;
+    const yesterdayKakaoNew = Number(userSummaryRow && userSummaryRow.yesterdayKakaoNew) || 0;
+    const yesterdayNaverNew = Number(userSummaryRow && userSummaryRow.yesterdayNaverNew) || 0;
+    const yesterdayGoogleNew = Number(userSummaryRow && userSummaryRow.yesterdayGoogleNew) || 0;
+
+    const recentMembers = (Array.isArray(recentMemberRows) ? recentMemberRows : []).map(u => {
+      const createdAt = Number(u.createdAt) || 0;
+      const lastLoginAt = Number(u.lastLoginAt) || createdAt;
+      return {
+        id: String(u.id || ''),
+        provider: String(u.provider || ''),
+        nickname: String(u.nickname || '').trim() || '별명 미설정',
+        createdAt,
+        createdDateKst: createdAt > 0 ? getKstDateKey(createdAt) : '',
+        lastLoginAt
+      };
+    });
+
     const periodNewMembers = Number(userSummaryRow && userSummaryRow.periodNewMembers) || 0;
     const periodKakaoNew = Number(userSummaryRow && userSummaryRow.periodKakaoNew) || 0;
     const periodNaverNew = Number(userSummaryRow && userSummaryRow.periodNaverNew) || 0;
@@ -729,7 +768,12 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
     }
 
     const dailySeries = [];
-    for (let i = 0; i < rangeInfo.days; i++) {
+    const effectiveStartDate = rangeInfo.key === 'all' && firstRecordedDate ? firstRecordedDate : startDateKey;
+    const effectiveDays =
+      rangeInfo.key === 'all' && firstRecordedDate
+        ? Math.min(365, Math.max(1, Math.round((kstDateKeyStartEpochMs(todayKey) - kstDateKeyStartEpochMs(firstRecordedDate)) / 86400000) + 1))
+        : rangeInfo.days;
+    for (let i = 0; i < effectiveDays; i++) {
       const dKey = shiftKstDateKey(todayKey, -i);
       const dayCanonMap = dailyCanonAggMap.get(dKey);
       const sRow = signupByDate.get(dKey);
@@ -817,8 +861,8 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
         range: {
           key: rangeInfo.key,
           label: rangeInfo.label,
-          days: rangeInfo.days,
-          startDate: startDateKey,
+          days: effectiveDays,
+          startDate: effectiveStartDate,
           endDate: todayKey
         },
         deduplicationNotice:
@@ -869,6 +913,8 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
             allTimeUniqueVisitors: allTimeMemberUniqueVisitors,
             allTimeTotalVisits: allTimeMemberTotalVisits,
             totalRegistered: totalRegisteredMembers,
+            todayNewMembers,
+            yesterdayNewMembers,
             periodNewMembers,
             note: '내부 user_id 기준 · 여러 기기에서 로그인해도 1명으로 식별'
           },
@@ -885,12 +931,15 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
             status: 'collected',
             totalRegistered: totalRegisteredMembers,
             todayNewMembers,
+            yesterdayNewMembers,
             periodNewMembers,
+            recentMembers,
             providers: {
               kakao: {
                 label: '카카오',
                 totalRegistered: kakaoMembers,
                 todayNew: todayKakaoNew,
+                yesterdayNew: yesterdayKakaoNew,
                 periodNew: periodKakaoNew,
                 periodUniqueVisitors: kakaoUniqueVisitors,
                 periodTotalVisits: kakaoTotalVisits
@@ -899,6 +948,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
                 label: '네이버',
                 totalRegistered: naverMembers,
                 todayNew: todayNaverNew,
+                yesterdayNew: yesterdayNaverNew,
                 periodNew: periodNaverNew,
                 periodUniqueVisitors: naverUniqueVisitors,
                 periodTotalVisits: naverTotalVisits
@@ -907,6 +957,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
                 label: '구글 (Google)',
                 totalRegistered: googleMembers,
                 todayNew: todayGoogleNew,
+                yesterdayNew: yesterdayGoogleNew,
                 periodNew: periodGoogleNew,
                 periodUniqueVisitors: googleUniqueVisitors,
                 periodTotalVisits: googleTotalVisits
@@ -1113,7 +1164,7 @@ export async function handleAdminModerationRequest(request, env, helpers) {
       );
     }
 
-    const allLetters = [];
+    const letterMap = new Map();
     for (const r of roomResults) {
       if (!r.ok || !r.data) continue;
       const list = Array.isArray(r.data.letters)
@@ -1122,15 +1173,37 @@ export async function handleAdminModerationRequest(request, env, helpers) {
           ? r.data.shells
           : [];
       for (const item of list) {
-        if (item && item.message) {
-          allLetters.push({
+        if (item && item.id && item.message) {
+          letterMap.set(String(item.id), {
             ...item,
-            room: r.room
+            room: r.room,
+            isLiveOnBeach: true,
+            expiredOnBeach: false
           });
         }
       }
     }
 
+    const primaryData = firstSuccess.data;
+    const archivedLetters = Array.isArray(primaryData.archivedLetters) ? primaryData.archivedLetters : [];
+    for (const item of archivedLetters) {
+      if (!item || !item.id || !item.message) continue;
+      if (requestedRoom !== 'all' && CHANNEL_IDS.includes(requestedRoom) && item.room !== requestedRoom) {
+        continue;
+      }
+      const key = String(item.id);
+      if (!letterMap.has(key)) {
+        letterMap.set(key, {
+          ...item,
+          room: item.room || 'island-1',
+          remainMin: 0,
+          isLiveOnBeach: false,
+          expiredOnBeach: true
+        });
+      }
+    }
+
+    const allLetters = Array.from(letterMap.values());
     allLetters.sort((a, b) => {
       const ra = Number(a.reportCount) || 0;
       const rb = Number(b.reportCount) || 0;
@@ -1139,7 +1212,6 @@ export async function handleAdminModerationRequest(request, env, helpers) {
       return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
     });
 
-    const primaryData = firstSuccess.data;
     const onlinePeers = Array.isArray(primaryData.onlinePeers) ? primaryData.onlinePeers : [];
     const recentVisitors =
       primaryData.stats && Array.isArray(primaryData.stats.recentVisitors)
@@ -1167,6 +1239,9 @@ export async function handleAdminModerationRequest(request, env, helpers) {
       .slice(0, 200);
     const pendingInquiriesCount = userInquiries.filter(i => i && i.status === 'pending').length;
 
+    const liveCount = allLetters.filter(l => l.isLiveOnBeach).length;
+    const archivedCount = allLetters.filter(l => !l.isLiveOnBeach).length;
+
     return Response.json(
       {
         ok: true,
@@ -1181,6 +1256,8 @@ export async function handleAdminModerationRequest(request, env, helpers) {
         userInquiries,
         pendingInquiriesCount,
         letters: allLetters,
+        liveLettersCount: liveCount,
+        archivedLettersCount: archivedCount,
         reportedCount: allLetters.filter(l => (Number(l.reportCount) || 0) > 0).length
       },
       { status: 200, headers: cors }
