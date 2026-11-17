@@ -5573,18 +5573,34 @@ class CuteCharacter {
 
     } else if (isResting) {
       // 해저 온천 기포 쉼터 방석 또는 해변 아지트 캔버스 의자 위에서 편안히 앉아 쉬는 휴식 포즈!
-      const sway = Math.sin(idleT * 0.75);
+      const isRoastingMarsh = Boolean(
+        !isUnderwater &&
+        this.marshmallowState &&
+        this.marshmallowState !== 'off' &&
+        this.marshmallowState !== 'eating'
+      );
+      const sway = isRoastingMarsh ? 0 : Math.sin(idleT * 0.75);
       const isLandChairSit = !isUnderwater;
       const targetSitY = isLandChairSit ? 0.0 : (0.05 + Math.sin(idleT * 1.1) * 0.028);
-      const targetSitZ = isLandChairSit ? 0.02 : 0.0;
-      const targetReclineX = isLandChairSit ? -0.18 : -0.08;
       this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, targetSitY, 10);
-      this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, targetSitZ, 10);
-      this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, targetReclineX, 8);
       this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 7);
       this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, sway * (isLandChairSit ? 0.025 : 0.045), 7);
-      this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, (isLandChairSit ? 0.12 : 0) + Math.sin(idleT * 0.6) * 0.045, 7);
-      this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, Math.sin(idleT * 0.45) * (isLandChairSit ? 0.06 : 0), 7);
+      if (!isRoastingMarsh) {
+        const targetSitZ = isLandChairSit ? 0.02 : 0.0;
+        const targetReclineX = isLandChairSit ? -0.18 : -0.08;
+        this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, targetSitZ, 10);
+        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, targetReclineX, 8);
+      }
+      this.headGroup.rotation.x = dampRot(
+        this.headGroup.rotation.x,
+        isRoastingMarsh ? 0.14 : ((isLandChairSit ? 0.12 : 0) + Math.sin(idleT * 0.6) * 0.045),
+        7
+      );
+      this.headGroup.rotation.y = dampRot(
+        this.headGroup.rotation.y,
+        isRoastingMarsh ? 0 : Math.sin(idleT * 0.45) * (isLandChairSit ? 0.06 : 0),
+        7
+      );
 
       const legSitX = isLandChairSit ? -1.26 : -1.32;
       this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, legSitX, 8);
@@ -5597,20 +5613,22 @@ class CuteCharacter {
 
       const sitArmZ = hasRingFloatie ? 0.72 : 0.20;
       const sitArmX = hasRingFloatie ? -0.34 : -0.28;
-      this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, sitArmX + Math.sin(idleT * 0.9) * 0.05, 8);
-      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, sitArmX - Math.sin(idleT * 0.9) * 0.05, 8);
+      this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, sitArmX + (isRoastingMarsh ? 0 : Math.sin(idleT * 0.9) * 0.05), 8);
       this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0, 8);
-      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0, 8);
       this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -sitArmZ, 8);
-      this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, sitArmZ, 8);
       lElbowX = hasRingFloatie ? -0.36 : -0.28;
-      rElbowX = hasRingFloatie ? -0.36 : -0.28;
+      if (!isRoastingMarsh) {
+        this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, sitArmX - Math.sin(idleT * 0.9) * 0.05, 8);
+        this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0, 8);
+        this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, sitArmZ, 8);
+        rElbowX = hasRingFloatie ? -0.36 : -0.28;
+      }
       if (hasRingFloatie) {
         lElbowZ = -0.14;
-        rElbowZ = 0.14;
+        if (!isRoastingMarsh) rElbowZ = 0.14;
       }
 
-      const breath = 1 + Math.sin(idleT * 1.0) * 0.015;
+      const breath = isRoastingMarsh ? 1.0 : (1 + Math.sin(idleT * 1.0) * 0.015);
       this.bodyPivot.scale.set(breath, 1 / breath, breath);
       this.blobShadow.visible = false;
 

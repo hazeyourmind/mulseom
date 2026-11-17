@@ -27,11 +27,18 @@ function mulseomFeatureOn(key) {
 const _MARSHMALLOW_BTN_I18N_MAP = {
   'campfire.marsh_start_btn': { ko: '마시멜로 굽기', en: 'Roast Marshmallow' },
   'campfire.marsh_start_bonus_btn': { ko: '마시멜로 굽기 ({n}/3)', en: 'Roast Marshmallow ({n}/3)' },
+  'campfire.marsh_stop_btn': { ko: '지금 멈추기!', en: 'Stop Now!' },
   'campfire.marsh_eating_btn': { ko: '냠냠 먹는 중...', en: 'Munching...' },
   'campfire.marsh_cooking_sec_btn': { ko: '굽는 중... {s}초', en: 'Roasting... {s}s' },
   'campfire.marsh_eat_btn': { ko: '맛있게 먹기!', en: 'Eat Now!' },
   'campfire.marsh_eat_sec_btn': { ko: '맛있게 먹기! ({s}초)', en: 'Eat Now! ({s}s)' },
   'campfire.marsh_burn_btn': { ko: '앗, 탔다! (다시 굽기)', en: 'Oops, burnt! (Retry)' },
+  'campfire.marsh_gauge_hint': { ko: '가운데 황금 구간에서 멈추기', en: 'Stop in the gold center zone' },
+  'campfire.marsh_gauge_streak': { ko: '연속 퍼펙트 {n}콤보', en: 'Perfect Streak {n}x' },
+  'campfire.marsh_perfect_bubble': { ko: '황금 퍼펙트! ({n}연속 성공)', en: 'Golden Perfect! ({n} Streak)' },
+  'campfire.marsh_perfect_single_bubble': { ko: '황금 퍼펙트!', en: 'Golden Perfect!' },
+  'campfire.marsh_perfect_bonus_title': { ko: '황금 퍼펙트! ({n}연속 성공 · +7★ · 먹이 +1)', en: 'Golden Perfect! ({n}x · +7★ · +1 Food)' },
+  'campfire.marsh_perfect_free_title': { ko: '황금 퍼펙트! ({n}연속 성공 · +2★)', en: 'Golden Perfect! ({n}x · +2★)' },
   'campfire.marsh_ok_bubble': { ko: '아~ 앙! 오물오물 냠냠!', en: 'Crispy outside, gooey inside! Nom nom!' },
   'campfire.marsh_early_bubble': { ko: '아직 덜 익었지만 말랑달콤해!', en: 'Not quite golden yet, still sweet!' },
   'campfire.marsh_burn_bubble': { ko: '앗, 홀랑 태워 먹었다...', en: 'Oops, burnt it to a crisp...' },
@@ -1281,6 +1288,7 @@ class OceanMetaverseApp {
 
     // 소셜 로그인 유저: 서버가 판정한 오늘의 접속 선물·가입 환영 선물 지급 (로그인 실패 안내 포함)
     this._applyCloudBootGrant();
+    this._handleBeachInviteUrlOnBoot();
 
     this.lastTime = performance.now();
     this._animate = this._animate.bind(this);
@@ -6622,12 +6630,71 @@ class OceanMetaverseApp {
     }
     this._applyCloudBootGrant();
     this._syncMyOnlineProfile();
+    this._handleBeachInviteUrlOnBoot();
     const myNick = (this.player && this.player.config && this.player.config.name) || mulseomT('common.anonymous_diver', '윤슬다이버');
     this.showToast(
       '🌊',
       mulseomT('auth.welcome_back_title', '다시 오신 걸 환영해요!'),
       mulseomT('auth.welcome_back_desc', { name: myNick }, `${myNick}님, 저장된 캐릭터로 바로 해변에 입장했어요`)
     );
+    return true;
+  }
+
+  _readBeachInviteFromUrlOrSession() {
+    let fromUrl = false;
+    let inviteOwner = '';
+    try {
+      if (window.location && window.location.search) {
+        const sp = new URLSearchParams(window.location.search);
+        const raw = sp.get('beach');
+        if (raw && String(raw).trim()) {
+          inviteOwner = String(raw).trim().slice(0, 24);
+          fromUrl = true;
+          try {
+            sessionStorage.setItem('mulseom_pending_beach_invite', inviteOwner);
+          } catch (e) {}
+          sp.delete('beach');
+          const nextSearch = sp.toString();
+          const nextUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (window.location.hash || '');
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', nextUrl);
+          }
+        }
+      }
+      if (!inviteOwner) {
+        inviteOwner = String(sessionStorage.getItem('mulseom_pending_beach_invite') || '').trim().slice(0, 24);
+      }
+    } catch (e) {}
+    return { inviteOwner, fromUrl };
+  }
+
+  _handleBeachInviteUrlOnBoot() {
+    const { inviteOwner, fromUrl } = this._readBeachInviteFromUrlOrSession();
+    if (!inviteOwner) return false;
+    const isLoggedIn = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
+    // 로그인 후 리다이렉트 복귀 시에만 sessionStorage 초대값을 소모 (단순 새로고침 비회원은 모달 반복 방지)
+    if (!fromUrl && !isLoggedIn) return false;
+
+    if (this._handledBeachInviteTimer) {
+      clearTimeout(this._handledBeachInviteTimer);
+    }
+    this._handledBeachInviteTimer = setTimeout(() => {
+      this._handledBeachInviteTimer = null;
+      if (this.isLoggedInAccount && this.isLoggedInAccount()) {
+        try {
+          sessionStorage.removeItem('mulseom_pending_beach_invite');
+        } catch (e) {}
+        this.visitNeighborSanctuaryByName(inviteOwner);
+      } else if (fromUrl) {
+        this.openAccountModal('profile', true);
+        this.showToast(
+          '🏖️',
+          mulseomT('auth.invite_guest_title', { name: inviteOwner }, `${inviteOwner}님의 해변에 초대받았어요!`),
+          mulseomT('auth.invite_guest_desc', null, '로그인하면 바로 친구의 해변을 구경하고 물고기도 5마리까지 키울 수 있어요!'),
+          5200
+        );
+      }
+    }, 650);
     return true;
   }
 
@@ -6963,9 +7030,17 @@ class OceanMetaverseApp {
     if (accountShareLinkBtn) {
       accountShareLinkBtn.addEventListener('click', e => {
         e.preventDefault();
-        const shareUrl = (window.location && window.location.origin && window.location.origin !== 'null')
+        const originUrl = (window.location && window.location.origin && window.location.origin !== 'null')
           ? window.location.origin
           : 'https://mulseom.pages.dev';
+        const isMember = Boolean(typeof this.isLoggedInAccount === 'function' && this.isLoggedInAccount());
+        const myName = (isMember && typeof this._getCurrentOwnerName === 'function')
+          ? String(this._getCurrentOwnerName() || '').trim()
+          : '';
+        const hasInviteLink = Boolean(isMember && myName);
+        const shareUrl = hasInviteLink
+          ? `${originUrl}/?beach=${encodeURIComponent(myName)}`
+          : originUrl;
         const onCopied = () => {
           if (this.sound) {
             this.sound.ensureReady();
@@ -6973,8 +7048,12 @@ class OceanMetaverseApp {
           }
           this.showToast(
             '🔗',
-            mulseomT('info.share_toast_title', '링크복사가 되었어요'),
-            mulseomT('info.share_toast_desc', '친구에게 물섬 주소를 붙여넣어 공유해 보세요!')
+            hasInviteLink
+              ? mulseomT('info.share_beach_title', null, '내 해변 초대 링크가 복사되었어요')
+              : mulseomT('info.share_toast_title', '링크복사가 되었어요'),
+            hasInviteLink
+              ? mulseomT('info.share_beach_desc', null, '친구에게 링크를 보내 내 프라이빗 해변으로 초대해 보세요!')
+              : mulseomT('info.share_toast_desc', '친구에게 물섬 주소를 붙여넣어 공유해 보세요!')
           );
         };
         const fallbackCopy = () => {
@@ -9986,12 +10065,21 @@ class OceanMetaverseApp {
   }
 
   _ensureCampfireAndOxState() {
+    if (!Number.isFinite(this._marshPerfectStreak)) {
+      this._marshPerfectStreak = 0;
+    }
     if (!this._campfireRoastState) {
       this._campfireRoastState = {
         active: false,
         elapsed: 0,
-        phase: 'raw',
+        phase: 'idle',
+        cursorPos: 0,
+        cursorDir: 1,
+        cursorSpeed: 1.15,
+        visualState: 'raw',
         burnHoldTimer: 0,
+        burnSmokeTimer: 0,
+        eatTimer: 0,
         tipSparkAcc: 0
       };
     }
@@ -10010,8 +10098,20 @@ class OceanMetaverseApp {
       const goBtn = document.getElementById('campfire-roast-go-btn');
       if (goBtn && !goBtn._roastBound) {
         goBtn._roastBound = true;
+        goBtn.addEventListener('pointerdown', (e) => {
+          if (e) e.stopPropagation();
+          if (e && e.button !== undefined && e.button !== 0) return;
+          const rs = this._campfireRoastState;
+          if (rs && rs.active && rs.phase === 'roasting') {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            this._lastRoastBtnActAt = performance.now();
+            this.handleCampfireRoastActionBtn();
+          }
+        });
         goBtn.addEventListener('click', (e) => {
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          const nowPerf = performance.now();
+          if (this._lastRoastBtnActAt && (nowPerf - this._lastRoastBtnActAt) < 350) return;
           this.handleCampfireRoastActionBtn();
         });
       }
@@ -10094,6 +10194,18 @@ class OceanMetaverseApp {
     return state;
   }
 
+  _updateCampfireGaugePointerDOM(cursorPos = 0) {
+    if (typeof document === 'undefined') return;
+    const pointer = this._roastGaugePointerEl || (this._roastGaugePointerEl = document.getElementById('campfire-roast-gauge-pointer'));
+    if (!pointer) return;
+    const track = this._roastGaugeTrackEl || (this._roastGaugeTrackEl = document.getElementById('campfire-roast-gauge-track'));
+    const trackW = (track && track.clientWidth > 0) ? track.clientWidth : 174;
+    const ptrW = (pointer.offsetWidth > 0) ? pointer.offsetWidth : 10;
+    const maxX = Math.max(0, trackW - ptrW);
+    const clamped = Math.max(0, Math.min(1, Number(cursorPos) || 0));
+    pointer.style.transform = `translate3d(${(clamped * maxX).toFixed(1)}px, -50%, 0)`;
+  }
+
   _syncCampfireRoastBarUI() {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('campfire-roast-bar');
@@ -10110,6 +10222,8 @@ class OceanMetaverseApp {
     const hasBonus = daily.rewardCount < 3;
     const statusEl = document.getElementById('campfire-roast-status');
     const goBtn = document.getElementById('campfire-roast-go-btn');
+    const gaugeWrap = this._roastGaugeWrapEl || (this._roastGaugeWrapEl = document.getElementById('campfire-roast-gauge-wrap'));
+    const gaugeLabel = this._roastGaugeLabelEl || (this._roastGaugeLabelEl = document.getElementById('campfire-roast-gauge-label'));
     if (statusEl) {
       statusEl.textContent = '';
       statusEl.style.display = 'none';
@@ -10138,6 +10252,20 @@ class OceanMetaverseApp {
       : 'calc(116px + env(safe-area-inset-bottom, 0px))';
     bar.classList.remove('hidden');
 
+    const showGauge = Boolean(rs.active && (rs.phase === 'roasting' || rs.phase === 'burnt'));
+    if (gaugeWrap) {
+      gaugeWrap.classList.toggle('hidden', !showGauge);
+    }
+    if (gaugeLabel) {
+      const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
+      gaugeLabel.textContent = streak > 0
+        ? mulseomT('campfire.marsh_gauge_streak', { n: streak }, `연속 퍼펙트 ${streak}콤보`)
+        : mulseomT('campfire.marsh_gauge_hint', null, '가운데 황금 구간에서 멈추기');
+    }
+    if (showGauge) {
+      this._updateCampfireGaugePointerDOM(rs.cursorPos || 0);
+    }
+
     if (!goBtn) return;
 
     if (!rs.active) {
@@ -10154,14 +10282,9 @@ class OceanMetaverseApp {
     } else if (rs.phase === 'burnt') {
       goBtn.textContent = mulseomT('campfire.marsh_burn_btn', null, '앗, 탔다! (다시 굽기)');
       goBtn.style.borderColor = 'rgba(248, 113, 113, 0.78)';
-    } else if (rs.phase === 'golden') {
-      const goldRemSec = Math.max(1, Math.ceil(10.0 - (Number(rs.elapsed) || 5.0)));
-      goBtn.textContent = mulseomT('campfire.marsh_eat_sec_btn', { s: goldRemSec }, `맛있게 먹기! (${goldRemSec}초)`);
-      goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
     } else {
-      const remSec = Math.max(1, Math.ceil(5.0 - (Number(rs.elapsed) || 0)));
-      goBtn.textContent = mulseomT('campfire.marsh_cooking_sec_btn' || '', { s: remSec }, `굽는 중... ${remSec}초`);
-      goBtn.style.borderColor = 'rgba(251, 146, 60, 0.78)';
+      goBtn.textContent = mulseomT('campfire.marsh_stop_btn', null, '지금 멈추기!');
+      goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
     }
   }
 
@@ -10184,14 +10307,18 @@ class OceanMetaverseApp {
       this.player.setMarshmallowRoastState('raw');
     }
 
+    const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
     this._campfireRoastState = {
       active: true,
       elapsed: 0,
-      phase: 'raw',
+      phase: 'roasting',
+      cursorPos: 0,
+      cursorDir: 1,
+      cursorSpeed: Math.min(1.65, 1.15 + streak * 0.08),
+      visualState: 'raw',
       burnHoldTimer: 0,
       burnSmokeTimer: 0,
       eatTimer: 0,
-      lastShownSec: 5,
       tipSparkAcc: 0
     };
 
@@ -10210,7 +10337,10 @@ class OceanMetaverseApp {
     if (this._campfireRoastState) {
       this._campfireRoastState.active = false;
       this._campfireRoastState.elapsed = 0;
-      this._campfireRoastState.phase = 'raw';
+      this._campfireRoastState.phase = 'idle';
+      this._campfireRoastState.cursorPos = 0;
+      this._campfireRoastState.cursorDir = 1;
+      this._campfireRoastState.visualState = 'raw';
       this._campfireRoastState.burnHoldTimer = 0;
       this._campfireRoastState.burnSmokeTimer = 0;
       this._campfireRoastState.eatTimer = 0;
@@ -10218,6 +10348,44 @@ class OceanMetaverseApp {
     if (!keepEatingAnim && this.player && typeof this.player.setMarshmallowRoastState === 'function') {
       this.player.setMarshmallowRoastState('off');
     }
+    this._syncCampfireRoastBarUI();
+  }
+
+  _triggerCampfireMarshBurn() {
+    this._ensureCampfireAndOxState();
+    const rs = this._campfireRoastState;
+    this._marshPerfectStreak = 0;
+    rs.phase = 'burnt';
+    rs.visualState = 'burnt';
+    rs.burnHoldTimer = 5.5;
+    rs.burnSmokeTimer = 0;
+
+    if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
+      this.player.setMarshmallowRoastState('burnt');
+    }
+    const tipPos = (this.player && typeof this.player.getMarshmallowTipWorldPos === 'function')
+      ? this.player.getMarshmallowTipWorldPos(this._marshTipVec || (this._marshTipVec = new window.THREE.Vector3()))
+      : this.playerPos;
+    if (tipPos) {
+      this._spawnMarshmallowSmokePuff(tipPos);
+    }
+    if (this.player && typeof this.player.triggerEmote === 'function') {
+      this.player.triggerEmote('cry', 3.2);
+    }
+    const nowBurnMs = Date.now();
+    const canBurnCoin = !this._lastRoastBurnCoinAt || (nowBurnMs - this._lastRoastBurnCoinAt >= 30000);
+    if (canBurnCoin) {
+      this._lastRoastBurnCoinAt = nowBurnMs;
+      // 실패(탄 마시멜로) 시에는 성공 차임벨('도로로롱')이 절대 울리지 않도록 silent = true 전달
+      this.addTreasure('starsand', 1, true);
+    }
+    if (this.playerLabel) {
+      this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_burn_bubble', null, '앗, 홀랑 태워 먹었다...'), 4.8);
+    }
+    if (this.online && typeof this.online.sendAction === 'function') {
+      this.online.sendAction('pet', 'cf_marsh_burn', this._getMyNetSpaceId());
+    }
+    this._triggerCampfireNpcReaction('roast_burn');
     this._syncCampfireRoastBarUI();
   }
 
@@ -10239,82 +10407,87 @@ class OceanMetaverseApp {
 
     this.sound.ensureReady();
     const nowMs = Date.now();
+    const pos = Math.max(0, Math.min(1, Number(rs.cursorPos) || 0));
 
-    if (rs.phase === 'golden') {
-      // 카메라 정면을 바라보며 2.45초 동안 입을 크게 벌려('아~') 마시멜로를 넣고 '오물오물' 씹어 먹는 모션 실행! (도로로롱 차임벨 사운드 미재생)
+    // 양끝(0~0.26, 0.74~1.0)에서 멈추면 즉시 태워 먹음
+    if (pos < 0.26 || pos > 0.74) {
       this.sound.playPop();
-      rs.phase = 'eating';
-      rs.eatTimer = 2.45;
-      if (this.player && typeof this.player.triggerEatMarshmallow === 'function') {
-        this.player.triggerEatMarshmallow(2.45);
-      } else if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-        this.player.setMarshmallowRoastState('off');
-      }
-      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
-        this.creaturesMgr.spawnHeartBubbles(this.playerPos, 8, true);
-      }
-      if (this.playerLabel) {
-        this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_ok_bubble', null, '아~ 앙! 오물오물 냠냠!'), 4.0);
-      }
-
-      const daily = this._getDailyCampfireRoastState();
-      if (daily.rewardCount < 3) {
-        daily.rewardCount += 1;
-        this._saveDailyCampfireRoastState(daily);
-        this.addTreasure('starsand', 5, true);
-        this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + 1);
-        this._saveUserProfile();
-        this._syncMyCustomFishBadgeUI();
-        this.showToast(
-          '',
-          mulseomT('campfire.marsh_ok_bonus_title', null, '겉바속촉 구운 마시멜로 대성공! (+5★ · 먹이 +1)'),
-          mulseomT('campfire.marsh_ok_bonus_desc', { n: daily.rewardCount }, `오늘의 모닥불 특식 (${daily.rewardCount}/3회)`),
-          4200
-        );
-      } else {
-        const canFreeCoin = !this._lastFreeRoastCoinAt || (nowMs - this._lastFreeRoastCoinAt >= 20000);
-        if (canFreeCoin) {
-          this._lastFreeRoastCoinAt = nowMs;
-          this.addTreasure('starsand', 1, true);
-        }
-        this.showToast(
-          '',
-          canFreeCoin
-            ? mulseomT('campfire.marsh_ok_free_title', null, '겉바속촉 구운 마시멜로! (+1★)')
-            : mulseomT('campfire.marsh_ok_free_plain_title', null, '겉바속촉 구운 마시멜로!'),
-          mulseomT('campfire.roast_free_mode_status', null, '오늘의 특식 완료 (3/3) · 자유 구이 모드'),
-          3600
-        );
-      }
-
-      if (this.online && typeof this.online.sendAction === 'function') {
-        this.online.sendAction('pet', 'cf_marsh_ok', this._getMyNetSpaceId());
-      }
-      this._triggerCampfireNpcReaction('roast_claim');
-      this._syncCampfireRoastBarUI();
+      this._triggerCampfireMarshBurn();
       return;
     }
 
-    // 5초 이전에 일찍 건졌을 때: 성공 차임벨(도로로롱) 없이 조용히 팝 사운드만 재생
+    const isPerfect = pos >= 0.42 && pos <= 0.58;
+    // 도로로롱 차임벨 사운드 미재생, 가벼운 팝 효과음만 재생
     this.sound.playPop();
     rs.phase = 'eating';
-    rs.eatTimer = 2.25;
+    rs.eatTimer = 2.45;
     if (this.player && typeof this.player.triggerEatMarshmallow === 'function') {
-      this.player.triggerEatMarshmallow(2.25);
+      this.player.triggerEatMarshmallow(2.45);
     } else if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
       this.player.setMarshmallowRoastState('off');
     }
-    const canEarlyCoin = !this._lastFreeRoastCoinAt || (nowMs - this._lastFreeRoastCoinAt >= 20000);
-    if (canEarlyCoin) {
-      this._lastFreeRoastCoinAt = nowMs;
-      this.addTreasure('starsand', 1, true);
+
+    this._marshPerfectStreak = isPerfect
+      ? Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0)) + 1
+      : 0;
+    const streak = this._marshPerfectStreak;
+
+    if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
+      this.creaturesMgr.spawnHeartBubbles(this.playerPos, isPerfect ? 10 : 7, true);
     }
     if (this.playerLabel) {
-      this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_early_bubble', null, '아직 덜 익었지만 말랑달콤해!'), 3.6);
+      const bubbleMsg = isPerfect
+        ? (streak > 1
+          ? mulseomT('campfire.marsh_perfect_bubble', { n: streak }, `황금 퍼펙트! (${streak}연속 성공)`)
+          : mulseomT('campfire.marsh_perfect_single_bubble', null, '황금 퍼펙트!'))
+        : mulseomT('campfire.marsh_ok_bubble', null, '아~ 앙! 오물오물 냠냠!');
+      this.showSpeechBubble(this.playerLabel, bubbleMsg, isPerfect ? 4.2 : 4.0);
     }
+
+    const daily = this._getDailyCampfireRoastState();
+    if (daily.rewardCount < 3) {
+      daily.rewardCount += 1;
+      this._saveDailyCampfireRoastState(daily);
+      this.addTreasure('starsand', isPerfect ? 7 : 5, true);
+      this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + 1);
+      this._saveUserProfile();
+      this._syncMyCustomFishBadgeUI();
+      this.showToast(
+        '',
+        isPerfect
+          ? mulseomT('campfire.marsh_perfect_bonus_title', { n: streak }, `황금 퍼펙트! (${streak}연속 성공 · +7★ · 먹이 +1)`)
+          : mulseomT('campfire.marsh_ok_bonus_title', null, '겉바속촉 구운 마시멜로 대성공! (+5★ · 먹이 +1)'),
+        mulseomT('campfire.marsh_ok_bonus_desc', { n: daily.rewardCount }, `오늘의 모닥불 특식 (${daily.rewardCount}/3회)`),
+        4200
+      );
+    } else if (isPerfect) {
+      this.addTreasure('starsand', 2, true);
+      this.showToast(
+        '',
+        mulseomT('campfire.marsh_perfect_free_title', { n: streak }, `황금 퍼펙트! (${streak}연속 성공 · +2★)`),
+        mulseomT('campfire.roast_free_mode_status', null, '오늘의 특식 완료 (3/3) · 자유 구이 모드'),
+        3600
+      );
+    } else {
+      const canFreeCoin = !this._lastFreeRoastCoinAt || (nowMs - this._lastFreeRoastCoinAt >= 20000);
+      if (canFreeCoin) {
+        this._lastFreeRoastCoinAt = nowMs;
+        this.addTreasure('starsand', 1, true);
+      }
+      this.showToast(
+        '',
+        canFreeCoin
+          ? mulseomT('campfire.marsh_ok_free_title', null, '겉바속촉 구운 마시멜로! (+1★)')
+          : mulseomT('campfire.marsh_ok_free_plain_title', null, '겉바속촉 구운 마시멜로!'),
+        mulseomT('campfire.roast_free_mode_status', null, '오늘의 특식 완료 (3/3) · 자유 구이 모드'),
+        3600
+      );
+    }
+
     if (this.online && typeof this.online.sendAction === 'function') {
       this.online.sendAction('pet', 'cf_marsh_ok', this._getMyNetSpaceId());
     }
+    this._triggerCampfireNpcReaction('roast_claim');
     this._syncCampfireRoastBarUI();
   }
 
@@ -10448,69 +10621,32 @@ class OceanMetaverseApp {
     }
 
     rs.elapsed += dt;
-
-    if (rs.phase === 'raw') {
-      const remSec = Math.max(1, Math.ceil(5.0 - rs.elapsed));
-      if (rs.lastShownSec !== remSec && rs.elapsed < 5.0) {
-        rs.lastShownSec = remSec;
-        this._syncCampfireRoastBarUI();
-      }
-      if (rs.elapsed >= 5.0) {
-        rs.phase = 'golden';
-        rs._lastGoldRemSec = Math.max(1, Math.ceil(10.0 - rs.elapsed));
-        if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-          this.player.setMarshmallowRoastState('golden');
-        }
-        if (this.sound) {
-          this.sound.ensureReady();
-          this.sound.playPop();
-        }
-        if (this.creaturesMgr && tipPos && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
-          this.creaturesMgr.spawnHeartBubbles(tipPos, 3, true);
-        }
-        this._syncCampfireRoastBarUI();
+    if (rs.phase === 'roasting') {
+      if (rs.elapsed >= 12.0) {
+        this._triggerCampfireMarshBurn();
         return;
       }
-    }
+      const speed = Number(rs.cursorSpeed) || 1.15;
+      let dir = Number(rs.cursorDir) || 1;
+      let pos = (Number(rs.cursorPos) || 0) + dir * speed * dt;
+      if (pos >= 1) {
+        pos = Math.max(0, 2 - pos);
+        dir = -1;
+      } else if (pos <= 0) {
+        pos = Math.min(1, -pos);
+        dir = 1;
+      }
+      rs.cursorPos = pos;
+      rs.cursorDir = dir;
 
-    if (rs.phase === 'golden' && rs.elapsed < 10.0) {
-      const goldRemSec = Math.max(1, Math.ceil(10.0 - rs.elapsed));
-      if (rs._lastGoldRemSec !== goldRemSec) {
-        rs._lastGoldRemSec = goldRemSec;
-        this._syncCampfireRoastBarUI();
+      const nextVisual = (pos >= 0.26 && pos <= 0.74) ? 'golden' : 'raw';
+      if (rs.visualState !== nextVisual) {
+        rs.visualState = nextVisual;
+        if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
+          this.player.setMarshmallowRoastState(nextVisual);
+        }
       }
-      return;
-    }
-
-    if (rs.phase !== 'burnt' && rs.elapsed >= 10.0) {
-      rs.phase = 'burnt';
-      // 탄 마시멜로를 충분히 볼 수 있도록 5.5초 동안 유지!
-      rs.burnHoldTimer = 5.5;
-      rs.burnSmokeTimer = 0;
-      if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-        this.player.setMarshmallowRoastState('burnt');
-      }
-      if (tipPos) {
-        this._spawnMarshmallowSmokePuff(tipPos);
-      }
-      if (this.player && typeof this.player.triggerEmote === 'function') {
-        this.player.triggerEmote('cry', 3.2);
-      }
-      const nowBurnMs = Date.now();
-      const canBurnCoin = !this._lastRoastBurnCoinAt || (nowBurnMs - this._lastRoastBurnCoinAt >= 30000);
-      if (canBurnCoin) {
-        this._lastRoastBurnCoinAt = nowBurnMs;
-        // 실패(탄 마시멜로) 시에는 성공 차임벨('도로로롱')이 절대 울리지 않도록 silent = true 전달!
-        this.addTreasure('starsand', 1, true);
-      }
-      if (this.playerLabel) {
-        this.showSpeechBubble(this.playerLabel, mulseomT('campfire.marsh_burn_bubble', null, '앗, 홀랑 태워 먹었다...'), 4.8);
-      }
-      if (this.online && typeof this.online.sendAction === 'function') {
-        this.online.sendAction('pet', 'cf_marsh_burn', this._getMyNetSpaceId());
-      }
-      this._triggerCampfireNpcReaction('roast_burn');
-      this._syncCampfireRoastBarUI();
+      this._updateCampfireGaugePointerDOM(pos);
     }
   }
 
