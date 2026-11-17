@@ -10226,7 +10226,8 @@ class OceanMetaverseApp {
     const nowMs = Date.now();
 
     if (rs.phase === 'golden') {
-      // 카메라 정면을 바라보며 2.45초 동안 입을 크게 벌려('아~') 마시멜로를 넣고 '오물오물' 씹어 먹는 모션 실행!
+      // 카메라 정면을 바라보며 2.45초 동안 입을 크게 벌려('아~') 마시멜로를 넣고 '오물오물' 씹어 먹는 모션 실행! (도로로롱 차임벨 사운드 미재생)
+      this.sound.playPop();
       rs.phase = 'eating';
       rs.eatTimer = 2.45;
       if (this.player && typeof this.player.triggerEatMarshmallow === 'function') {
@@ -10245,7 +10246,7 @@ class OceanMetaverseApp {
       if (daily.rewardCount < 3) {
         daily.rewardCount += 1;
         this._saveDailyCampfireRoastState(daily);
-        this.addTreasure('starsand', 5, false);
+        this.addTreasure('starsand', 5, true);
         this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + 1);
         this._saveUserProfile();
         this._syncMyCustomFishBadgeUI();
@@ -10259,7 +10260,7 @@ class OceanMetaverseApp {
         const canFreeCoin = !this._lastFreeRoastCoinAt || (nowMs - this._lastFreeRoastCoinAt >= 20000);
         if (canFreeCoin) {
           this._lastFreeRoastCoinAt = nowMs;
-          this.addTreasure('starsand', 1, false);
+          this.addTreasure('starsand', 1, true);
         }
         this.showToast(
           '🍡',
