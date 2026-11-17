@@ -4665,16 +4665,27 @@ class IslandOceanWorld {
     return y >= 0.04 && y <= 1.40;
   }
 
+  /**
+   * activeSpace 상태와 무관하게 펭귄 빙하섬 영역 여부를 판정 (조개편지 배치·유지용)
+   */
+  _isIcebergShellArea(x, z) {
+    if (!this.iceberg || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (typeof this.getIcebergSurfaceY === 'function' && this.getIcebergSurfaceY(x, z) !== null) {
+      return true;
+    }
+    return Math.hypot(x - this.iceberg.x, z - this.iceberg.z) <= (this.iceberg.radius || 4.65) + 1.5;
+  }
+
   isBlockedForShellLetter(x, z) {
     const px = Number(x) || 0;
     const pz = Number(z) || 0;
 
-    // 0) 펭귄 빙하섬 크리스마스 트리 충돌 반경 이내
-    if (this.iceberg && this.isOnIceberg && this.isOnIceberg(px, pz)) {
+    // 0) 펭귄 빙하섬 위인 경우 크리스마스 트리 충돌 반경만 검사 (메인 해변 선베드·NPC와 무관하게 처리)
+    if (this._isIcebergShellArea(px, pz)) {
       const treeWX = this.iceberg.x + (typeof this.iceberg.treeLocalX === 'number' ? this.iceberg.treeLocalX : -0.72);
       const treeWZ = this.iceberg.z + (typeof this.iceberg.treeLocalZ === 'number' ? this.iceberg.treeLocalZ : -0.82);
       const treeR = (this.iceberg.treeRadius || 1.78) + 0.35;
-      if (Math.hypot(px - treeWX, pz - treeWZ) <= treeR) return true;
+      return Math.hypot(px - treeWX, pz - treeWZ) <= treeR;
     }
 
     // 1) 해변 선베드·의자·돗자리 (worldX/worldZ 및 propX/propZ 반경 1.55m 이내)
@@ -4774,7 +4785,7 @@ class IslandOceanWorld {
   findSafeShellLetterPosition(x, z) {
     const sx = Number.isFinite(x) ? x : 0;
     const sz = Number.isFinite(z) ? z : 10.5;
-    if (this.iceberg && this.isOnIceberg && this.isOnIceberg(sx, sz)) {
+    if (this._isIcebergShellArea(sx, sz)) {
       const ice = this.iceberg;
       const treeWX = ice.x + (typeof ice.treeLocalX === 'number' ? ice.treeLocalX : -0.72);
       const treeWZ = ice.z + (typeof ice.treeLocalZ === 'number' ? ice.treeLocalZ : -0.82);
@@ -5129,12 +5140,11 @@ class IslandOceanWorld {
 
     let sx = Number.isFinite(x) ? x : 0;
     let sz = Number.isFinite(z) ? z : 10.5;
-    const onIceberg = Boolean(
-      this.iceberg && (
-        (this.isOnIceberg && this.isOnIceberg(sx, sz)) ||
-        Math.hypot(sx - this.iceberg.x, sz - this.iceberg.z) <= (this.iceberg.radius || 4.65) + 1.2
-      )
-    );
+    if (this.iceberg && sx <= -24 && sz <= -24 && !this._isIcebergShellArea(sx, sz)) {
+      sx = this.iceberg.x + 0.6;
+      sz = this.iceberg.z + 0.6;
+    }
+    const onIceberg = this._isIcebergShellArea(sx, sz);
     if (onIceberg) {
       const ice = this.iceberg;
       const idx = sx - ice.x;
@@ -15794,11 +15804,14 @@ class IslandOceanWorld {
       this.publicSunbeds.push(bedInfo);
     }
 
-    // 기존에 로드된 조개편지가 새로 갱신된 의자/돗자리 반경과 겹치면 안전 위치로 자동 보정
+    // 기존에 로드된 조개편지가 새로 갱신된 의자/돗자리 반경과 겹치면 안전 위치로 자동 보정 (펭귄섬 조개편지는 제외)
     if (Array.isArray(this.droppedShells)) {
       for (let s = 0; s < this.droppedShells.length; s++) {
         const sh = this.droppedShells[s];
-        if (!sh || !this.isBlockedForShellLetter(sh.x, sh.z)) continue;
+        if (!sh || sh.onIceberg || this._isIcebergShellArea(sh.x, sh.z)) {
+          continue;
+        }
+        if (!this.isBlockedForShellLetter(sh.x, sh.z)) continue;
         const safePos = this.findSafeShellLetterPosition(sh.x, sh.z);
         sh.x = safePos.x;
         sh.z = safePos.z;

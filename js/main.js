@@ -13154,7 +13154,14 @@ class OceanMetaverseApp {
       ) {
         document.activeElement.blur();
       }
-      if (e.button === 0 && !this.isWardrobeOpen && !this.isSanctuaryDecorating && this.waterState === 'land') {
+      if (
+        e.button === 0 &&
+        !this.isWardrobeOpen &&
+        !this.isSanctuaryDecorating &&
+        !this.isPlayerResting &&
+        !this.isLyingOnTowel &&
+        this.waterState === 'land'
+      ) {
         this._holdingWalkPointerId = e.pointerId;
         this._holdingWalkClientX = e.clientX;
         this._holdingWalkClientY = e.clientY;
@@ -13471,12 +13478,12 @@ class OceanMetaverseApp {
             }
           }
         }
-        if (!this.isSanctuaryDecorating && this._handleSanctuaryCustomFishRaycastTap(this.raycaster)) {
+        if (!this.isSanctuaryDecorating && !this.isPlayerResting && !this.isLyingOnTowel && this._handleSanctuaryCustomFishRaycastTap(this.raycaster)) {
           return;
         }
         // 비꾸미기(자유 산책) 모드에서는 모래톱 위의 의자·해변타올·해먹 클릭을 최우선으로 판별(파라솔·조개·뒤편 물가 친구에게 가려지지 않음!)
-        const walkFloorPt = !this.isSanctuaryDecorating ? this.world.pickRealmFloorPoint(this.raycaster) : null;
-        if (!this.isSanctuaryDecorating) {
+        const walkFloorPt = (!this.isSanctuaryDecorating && !this.isPlayerResting && !this.isLyingOnTowel) ? this.world.pickRealmFloorPoint(this.raycaster) : null;
+        if (!this.isSanctuaryDecorating && !this.isPlayerResting && !this.isLyingOnTowel) {
           const clickedDecor = typeof this.world.pickPlacedSanctuaryDecor === 'function'
             ? this.world.pickPlacedSanctuaryDecor(this.raycaster, 48, true)
             : null;
@@ -13646,8 +13653,8 @@ class OceanMetaverseApp {
           }
         }
         if (floorPt) {
-          // 내 해변 아지트에서 타올·의자에 누워/앉아 구도를 돌리거나 클릭할 때 단 한 번의 클릭으로 일어나지 않도록 보호
-          if (this.isPlayerResting && this.restingAtSanctuary) {
+          // 내 해변 아지트에서 타올·의자에 누워/앉아 구도를 돌리거나 빈 공간을 클릭할 때 일어나지 않도록 보호 (일어나기 버튼으로만 일어남)
+          if ((this.isPlayerResting && this.restingAtSanctuary) || this.isLyingOnTowel) {
             return;
           }
           this._pendingSanctuaryRestProp = null;
@@ -13722,7 +13729,7 @@ class OceanMetaverseApp {
         }
 
         this.closeDiverCardPopover();
-        if (this.isPlayerResting) return;
+        if (this.isPlayerResting || this.isLyingOnTowel) return;
 
         let realmPt = null;
         if (this.raycaster.ray) {
@@ -13818,7 +13825,7 @@ class OceanMetaverseApp {
             return;
           }
         }
-        if (mulseomFeatureOn('mochiQuizAndCampfire') && this.world && typeof this.world.pickCampfireFirepit === 'function' && this.world.pickCampfireFirepit(this.raycaster, 48)) {
+        if (!this.isLyingOnTowel && mulseomFeatureOn('mochiQuizAndCampfire') && this.world && typeof this.world.pickCampfireFirepit === 'function' && this.world.pickCampfireFirepit(this.raycaster, 48)) {
           this.clearPendingHotSpringSeat();
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
@@ -13826,7 +13833,7 @@ class OceanMetaverseApp {
           this.startCampfireRoastGame();
           return;
         }
-        if (this.world && typeof this.world.pickSparklerBucket === 'function' && this.world.pickSparklerBucket(this.raycaster, 48)) {
+        if (!this.isPlayerResting && !this.isLyingOnTowel && this.world && typeof this.world.pickSparklerBucket === 'function' && this.world.pickSparklerBucket(this.raycaster, 48)) {
           this.closeDiverCardPopover();
           const isHoldingSpk = Boolean(this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0));
           if (!isHoldingSpk) {
@@ -13869,10 +13876,10 @@ class OceanMetaverseApp {
           }
           return;
         }
-        const pickedSunbed = (this.world && typeof this.world.pickPublicSunbed === 'function')
+        const pickedSunbed = (!this.isPlayerResting && !this.isLyingOnTowel && this.world && typeof this.world.pickPublicSunbed === 'function')
           ? this.world.pickPublicSunbed(this.raycaster, 42)
           : null;
-        if (pickedSunbed) {
+        if (pickedSunbed && !this.isPlayerResting && !this.isLyingOnTowel) {
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
           this.closeDiverCardPopover();
@@ -13918,7 +13925,7 @@ class OceanMetaverseApp {
           }
           return;
         }
-        if (this.world && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
+        if (!this.isPlayerResting && !this.isLyingOnTowel && this.world && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
           const pickedSeat = this.world.pickHotSpringSeat(this.raycaster, 58);
           if (pickedSeat) {
             this.clearPendingHotSpringSeat();
@@ -13962,10 +13969,10 @@ class OceanMetaverseApp {
         : Infinity;
 
       // 1-A) 황금 보석모둠상자 & 대왕 진주조개 클릭 시 주변 산호·물고기에 가리지 않고 최우선으로 상자가 있는 곳으로 다가가서 보석 획득!
-      const clickedProp = (this.world && typeof this.world.findInteractiveProp === 'function')
+      const clickedProp = (!this.isPlayerResting && !this.isLyingOnTowel && this.world && typeof this.world.findInteractiveProp === 'function')
         ? this.world.findInteractiveProp(this.raycaster, Math.min(62, solidSandDist + 0.8))
         : null;
-      if (clickedProp && clickedProp.group && !(solidSandDist < Infinity && clickedProp.group.position.y < -0.35)) {
+      if (clickedProp && !this.isPlayerResting && !this.isLyingOnTowel && clickedProp.group && !(solidSandDist < Infinity && clickedProp.group.position.y < -0.35)) {
         this.closeDiverCardPopover();
         const pPos = clickedProp.group.position;
         const hDist = Math.hypot(pPos.x - this.playerPos.x, pPos.z - this.playerPos.z);
@@ -13981,10 +13988,10 @@ class OceanMetaverseApp {
       }
 
       // 1-B) 바다유리 · 무지개 자개 · 별모래 클릭 시 물고기처럼 해당 보물이 있는 곳으로 헤엄쳐/걸어가서 획득!
-      const clickedTreasure = (this.world && typeof this.world.findTreasureNode === 'function')
+      const clickedTreasure = (!this.isPlayerResting && !this.isLyingOnTowel && this.world && typeof this.world.findTreasureNode === 'function')
         ? this.world.findTreasureNode(this.raycaster, Math.min(62, solidSandDist + 0.8))
         : null;
-      if (clickedTreasure && !(solidSandDist < Infinity && clickedTreasure.y < -0.35)) {
+      if (clickedTreasure && !this.isPlayerResting && !this.isLyingOnTowel && !(solidSandDist < Infinity && clickedTreasure.y < -0.35)) {
         this.closeDiverCardPopover();
         const hDist = Math.hypot(clickedTreasure.x - this.playerPos.x, clickedTreasure.z - this.playerPos.z);
         const vDist = Math.abs((clickedTreasure.y + 0.2) - this.playerPos.y);
@@ -14007,7 +14014,7 @@ class OceanMetaverseApp {
       }
 
       // 1-C) 메인 해변 앞바다 반짝이 먹이(빛방울) 클릭 판정
-      if (this.activeSpace === 'public' && this._handlePublicFoodOrbRaycastTap(this.raycaster, solidSandDist)) {
+      if (this.activeSpace === 'public' && !this.isPlayerResting && !this.isLyingOnTowel && this._handlePublicFoodOrbRaycastTap(this.raycaster, solidSandDist)) {
         return;
       }
 
@@ -14146,8 +14153,8 @@ class OceanMetaverseApp {
 
       this.closeDiverCardPopover();
 
-      // 4-A) 해변 모닥불 라운지 개별 의자 터치 시: 하단 이동 바 없이 클릭한 의자에 즉시 착석!
-      if (this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
+      // 4-A) 해변 모닥불 라운지 개별 의자 터치 시: 휴식/타올 중에는 자동으로 일어나지 않고, 서 있을 때만 즉시 착석!
+      if (!this.isPlayerResting && !this.isLyingOnTowel && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
         const pickedSeat = this.world.pickHotSpringSeat(this.raycaster, 58);
         if (pickedSeat) {
           this.clearPendingHotSpringSeat();
@@ -17926,7 +17933,7 @@ class OceanMetaverseApp {
     this.showToast(
       sunbed.toastIcon || (isSitMode ? '🪑' : '🛏️'),
       sunbed.toastTitle || (isSitMode ? mulseomT('hud.rested_chair', null, '해변 의자에 앉았어요') : mulseomT('hud.rested_sunbed', null, '파라솔 옆 선베드에 누웠어요')),
-      mulseomT('hud.rested_howto_desc', null, '일어나기 버튼을 누르거나 해변 바닥을 터치해 걸어가면 일어날 수 있어요.')
+      mulseomT('hud.rested_howto_desc', null, '일어나기 버튼을 눌러 언제든 일어날 수 있어요.')
     );
   }
 
@@ -20086,6 +20093,8 @@ class OceanMetaverseApp {
       this.waterState === 'land' &&
       !this.isWardrobeOpen &&
       !this.isSanctuaryDecorating &&
+      !this.isPlayerResting &&
+      !this.isLyingOnTowel &&
       !(this.controls && typeof this.controls.didGestureOrbit === 'function' && this.controls.didGestureOrbit()) &&
       (performance.now() - (this._holdingWalkStartedAt || 0) > 120)
     ) {
@@ -20095,106 +20104,98 @@ class OceanMetaverseApp {
       moveZ += -ny;
     }
 
-    // 해변 모닥불 라운지 또는 내 해변 아지트 가구(의자 앉기 / 해변타올·해먹 눕기)에서 휴식 중일 때
+    // 해변 모닥불 라운지 또는 내 해변 아지트 가구(의자 앉기 / 해변타올·해먹 눕기)에서 휴식 중일 때 (오직 일어나기 버튼으로만 일어남)
     if (this.isPlayerResting) {
-      if (Math.hypot(moveX, moveZ) > 0.14) {
-        this._standUpFromHotSpring(true);
-      } else {
-        this.sound.setMovingActivity(false);
-        if (!this.restingAtSanctuary && this.currentHotSpringSeatIndex >= 0 && this.world.hotSpring && Array.isArray(this.world.hotSpring.seats)) {
-          const hsSeat = this.world.hotSpring.seats[this.currentHotSpringSeatIndex];
-          if (hsSeat) {
-            this.playerPos.set(hsSeat.worldX, hsSeat.worldY, hsSeat.worldZ);
-            let targetSeatYaw = hsSeat.faceAngle;
-            // 마시멜로를 먹는 동안에는 카메라(플레이어 화면) 정면을 바라보도록 회전하여 입 벌리고 오물오물 씹는 얼굴이 선명히 보이게 함!
-            if (this.player && this.player.marshmallowState === 'eating' && this.camera) {
-              targetSeatYaw = Math.atan2(
-                this.camera.position.x - this.playerPos.x,
-                this.camera.position.z - this.playerPos.z
-              );
-            }
-            let diffYaw = targetSeatYaw - (this.playerRotY || 0);
-            while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
-            while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
-            this.playerRotY = (this.playerRotY || 0) + diffYaw * Math.min(1, dt * 10.0);
+      this.sound.setMovingActivity(false);
+      if (!this.restingAtSanctuary && this.currentHotSpringSeatIndex >= 0 && this.world.hotSpring && Array.isArray(this.world.hotSpring.seats)) {
+        const hsSeat = this.world.hotSpring.seats[this.currentHotSpringSeatIndex];
+        if (hsSeat) {
+          this.playerPos.set(hsSeat.worldX, hsSeat.worldY, hsSeat.worldZ);
+          let targetSeatYaw = hsSeat.faceAngle;
+          // 마시멜로를 먹는 동안에는 카메라(플레이어 화면) 정면을 바라보도록 회전하여 입 벌리고 오물오물 씹는 얼굴이 선명히 보이게 함!
+          if (this.player && this.player.marshmallowState === 'eating' && this.camera) {
+            targetSeatYaw = Math.atan2(
+              this.camera.position.x - this.playerPos.x,
+              this.camera.position.z - this.playerPos.z
+            );
           }
+          let diffYaw = targetSeatYaw - (this.playerRotY || 0);
+          while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+          while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+          this.playerRotY = (this.playerRotY || 0) + diffYaw * Math.min(1, dt * 10.0);
         }
-        const isSanctLie = Boolean(this.restingAtSanctuary && this.sanctuaryRestMode === 'lie');
-        const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
-        const sitScaleLiftY = (!isSanctLie && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
-        this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
-        this.player.group.rotation.y = this.playerRotY;
-        this.player.update(dt, {
-          isMoving: false,
-          isUnderwater: false,
-          isResting: !isSanctLie,
-          isTowelLying: isSanctLie,
-          speedRatio: 0
-        });
-
-        const restHub = this.restingAtSanctuary ? this.world.sanctuary : this.world.hotSpring;
-        if (this.restingAtSanctuary) {
-          desiredTarget.set(this.playerPos.x, this.playerPos.y + (isSanctLie ? 0.88 : 1.02), this.playerPos.z);
-        } else if (restHub) {
-          desiredTarget.set(
-            (this.playerPos.x + restHub.x) * 0.5,
-            this.playerPos.y + 0.80,
-            (this.playerPos.z + restHub.z) * 0.5
-          );
-        } else {
-          desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.80, this.playerPos.z);
-        }
-        this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6));
-
-        this._updateHotSpringRainbowState();
-        this._updateHotSpringContextBtn();
-        this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
-        return;
       }
+      const isSanctLie = Boolean(this.restingAtSanctuary && this.sanctuaryRestMode === 'lie');
+      const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
+      const sitScaleLiftY = (!isSanctLie && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
+      this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
+      this.player.group.rotation.y = this.playerRotY;
+      this.player.update(dt, {
+        isMoving: false,
+        isUnderwater: false,
+        isResting: !isSanctLie,
+        isTowelLying: isSanctLie,
+        speedRatio: 0
+      });
+
+      const restHub = this.restingAtSanctuary ? this.world.sanctuary : this.world.hotSpring;
+      if (this.restingAtSanctuary) {
+        desiredTarget.set(this.playerPos.x, this.playerPos.y + (isSanctLie ? 0.88 : 1.02), this.playerPos.z);
+      } else if (restHub) {
+        desiredTarget.set(
+          (this.playerPos.x + restHub.x) * 0.5,
+          this.playerPos.y + 0.80,
+          (this.playerPos.z + restHub.z) * 0.5
+        );
+      } else {
+        desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.80, this.playerPos.z);
+      }
+      this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6));
+
+      this._updateHotSpringRainbowState();
+      this._updateHotSpringContextBtn();
+      this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
+      return;
     }
 
-    // 섬 해변 타올 위에 편안히 누워 쉬는 중일 때 (조이스틱·방향키를 밀면 자연스럽게 타올을 개고 일어남)
+    // 섬 해변 타올·선베드·의자에 누워/앉아 쉬는 중일 때 (오직 일어나기 버튼으로만 일어남)
     if (this.isLyingOnTowel && this.waterState === 'land') {
-      if (Math.hypot(moveX, moveZ) > 0.14) {
-        this.toggleBeachTowelRest(true, true);
-      } else {
-        this.sound.setMovingActivity(false);
-        if (this.lyingOnPublicSunbed) {
-          if (this.lyingOnPublicSunbed.itemRef && this.world && typeof this.world.getSanctuaryRestDescriptor === 'function') {
-            const desc = this.world.getSanctuaryRestDescriptor(this.lyingOnPublicSunbed.itemRef);
-            if (desc && Number.isFinite(desc.worldX) && Number.isFinite(desc.worldZ)) {
-              this.playerPos.set(desc.worldX, desc.worldY, desc.worldZ);
-              this.playerRotY = desc.faceAngle;
-            }
-          } else if (Number.isFinite(this.lyingOnPublicSunbed.worldX) && Number.isFinite(this.lyingOnPublicSunbed.worldZ)) {
-            this.playerPos.set(this.lyingOnPublicSunbed.worldX, this.lyingOnPublicSunbed.worldY, this.lyingOnPublicSunbed.worldZ);
-            this.playerRotY = this.lyingOnPublicSunbed.faceAngle;
+      this.sound.setMovingActivity(false);
+      if (this.lyingOnPublicSunbed) {
+        if (this.lyingOnPublicSunbed.itemRef && this.world && typeof this.world.getSanctuaryRestDescriptor === 'function') {
+          const desc = this.world.getSanctuaryRestDescriptor(this.lyingOnPublicSunbed.itemRef);
+          if (desc && Number.isFinite(desc.worldX) && Number.isFinite(desc.worldZ)) {
+            this.playerPos.set(desc.worldX, desc.worldY, desc.worldZ);
+            this.playerRotY = desc.faceAngle;
           }
+        } else if (Number.isFinite(this.lyingOnPublicSunbed.worldX) && Number.isFinite(this.lyingOnPublicSunbed.worldZ)) {
+          this.playerPos.set(this.lyingOnPublicSunbed.worldX, this.lyingOnPublicSunbed.worldY, this.lyingOnPublicSunbed.worldZ);
+          this.playerRotY = this.lyingOnPublicSunbed.faceAngle;
         }
-        if (!this.lyingOnPublicSunbed && this._onFloatingIceberg && this.world && typeof this.world.getIcebergSurfaceY === 'function') {
-          const iceY = this.world.getIcebergSurfaceY(this.playerPos.x, this.playerPos.z);
-          if (iceY !== null) {
-            this.playerPos.y = iceY;
-          }
-        }
-        const isSitMode = Boolean(this.lyingOnPublicSunbed && this.lyingOnPublicSunbed.mode === 'sit');
-        const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
-        const sitScaleLiftY = (isSitMode && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
-        this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
-        this.player.group.rotation.y = this.playerRotY;
-        this.player.update(dt, {
-          isMoving: false,
-          isUnderwater: false,
-          isResting: isSitMode,
-          isTowelLying: !isSitMode,
-          speedRatio: 0
-        });
-        desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
-        this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6.5));
-        this._updateHotSpringContextBtn();
-        this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
-        return;
       }
+      if (!this.lyingOnPublicSunbed && this._onFloatingIceberg && this.world && typeof this.world.getIcebergSurfaceY === 'function') {
+        const iceY = this.world.getIcebergSurfaceY(this.playerPos.x, this.playerPos.z);
+        if (iceY !== null) {
+          this.playerPos.y = iceY;
+        }
+      }
+      const isSitMode = Boolean(this.lyingOnPublicSunbed && this.lyingOnPublicSunbed.mode === 'sit');
+      const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
+      const sitScaleLiftY = (isSitMode && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
+      this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
+      this.player.group.rotation.y = this.playerRotY;
+      this.player.update(dt, {
+        isMoving: false,
+        isUnderwater: false,
+        isResting: isSitMode,
+        isTowelLying: !isSitMode,
+        speedRatio: 0
+      });
+      desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
+      this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6.5));
+      this._updateHotSpringContextBtn();
+      this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
+      return;
     }
 
     if (this.waterState === 'underwater' && (this.keys['KeyQ'] || this.keys['KeyE'])) {
@@ -22389,7 +22390,7 @@ class OceanMetaverseApp {
                 stale.push(s);
                 return;
               }
-              if (!serverShellIds.has(s.id)) {
+              if (!serverShellIds.has(s.id) && (s.isNatural || (nowMs - (Number(s.createdAt) || 0) >= 15000))) {
                 stale.push(s);
               }
             });

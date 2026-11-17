@@ -2368,8 +2368,8 @@ export class MulseomRoom extends DurableObject {
       const shell = {
         id: cleanId,
         kindIndex,
-        x: clampNum(msg.x, -25, 25, 0),
-        z: clampNum(msg.z, -25, 25, 10),
+        x: clampNum(msg.x, -60, 60, 0),
+        z: clampNum(msg.z, -60, 60, 10),
         rotY: clampNum(msg.rotY, -6.5, 6.5, 0),
         message: cleanMsg,
         author: cleanMsg ? session.name : '',
