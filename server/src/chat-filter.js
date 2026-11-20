@@ -338,7 +338,8 @@ export function hasRepetitiveSpam(text) {
   return false;
 }
 
-export function validateShellLetter(text) {
+export function validateShellLetter(text, opts = null) {
+  const maxLen = (opts && Number(opts.maxLen) > 0) ? Math.floor(Number(opts.maxLen)) : 100;
   const cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
   if (!cleaned) {
     return { ok: false, code: 'empty', reason: '가리비에 남길 짧은 마음을 적어 주세요.' };
@@ -371,7 +372,11 @@ export function validateShellLetter(text) {
     return { ok: false, code: 'spam', reason: '반복 도배 표현은 조개편지에 쓸 수 없어요.' };
   }
 
-  return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, 60).join('') };
+  return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, maxLen).join('') };
+}
+
+export function validateShellReply(text) {
+  return validateShellLetter(text, { maxLen: 80 });
 }
 
 export function filterChat(text) {

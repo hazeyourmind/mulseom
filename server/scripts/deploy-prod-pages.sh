@@ -18,14 +18,15 @@ trap 'rm -rf "$TMP_PROD_DIR"' EXIT
 
 echo "📦 1/3. 운영계 배포용 임시 디렉토리 준비 중..."
 cp index.html privacy.html terms.html _headers .cfignore "$TMP_PROD_DIR/"
-for opt_html in privacy_en.html terms_en.html metamoa-*.html; do
-  if [ -f "$opt_html" ]; then
-    cp "$opt_html" "$TMP_PROD_DIR/"
+for opt_asset in privacy_en.html terms_en.html manifest.json sw.js robots.txt sitemap.xml favicon.svg favicon.ico metamoa-*.html; do
+  if [ -f "$opt_asset" ]; then
+    cp "$opt_asset" "$TMP_PROD_DIR/"
   fi
 done
 
-mkdir -p "$TMP_PROD_DIR/css" "$TMP_PROD_DIR/js" "$TMP_PROD_DIR/assets" "$TMP_PROD_DIR/locales" "$TMP_PROD_DIR/functions"
+mkdir -p "$TMP_PROD_DIR/css" "$TMP_PROD_DIR/js" "$TMP_PROD_DIR/js/features" "$TMP_PROD_DIR/js/vendor" "$TMP_PROD_DIR/assets" "$TMP_PROD_DIR/locales" "$TMP_PROD_DIR/functions"
 cp css/style.css "$TMP_PROD_DIR/css/"
+cp -R js/vendor/* "$TMP_PROD_DIR/js/vendor/" 2>/dev/null || true
 cp -R locales/* "$TMP_PROD_DIR/locales/" 2>/dev/null || true
 cp -R assets/* "$TMP_PROD_DIR/assets/" 2>/dev/null || true
 cp -R functions/* "$TMP_PROD_DIR/functions/" 2>/dev/null || true
@@ -62,6 +63,21 @@ for f in "${TARGET_JS[@]}"; do
       --outfile="$TMP_PROD_DIR/js/$f"
     AFTER_SIZE=$(wc -c < "$TMP_PROD_DIR/js/$f" | tr -d ' ')
     echo "  ✅ js/$f : ${BEFORE_SIZE}B -> ${AFTER_SIZE}B"
+  fi
+done
+
+for feat_path in js/features/*.js; do
+  if [ -f "$feat_path" ]; then
+    feat_name="$(basename "$feat_path")"
+    BEFORE_SIZE=$(wc -c < "$feat_path" | tr -d ' ')
+    $ESBUILD_CMD "$feat_path" \
+      --minify \
+      --legal-comments=none \
+      --charset=utf8 \
+      --target=es2020 \
+      --outfile="$TMP_PROD_DIR/js/features/$feat_name"
+    AFTER_SIZE=$(wc -c < "$TMP_PROD_DIR/js/features/$feat_name" | tr -d ' ')
+    echo "  ✅ $feat_path : ${BEFORE_SIZE}B -> ${AFTER_SIZE}B"
   fi
 done
 

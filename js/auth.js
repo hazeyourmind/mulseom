@@ -189,55 +189,109 @@
         return Promise.resolve(null);
       }
 
-      // 탈퇴한 계정이거나 미가입 소셜 계정인 경우: 자동 로그인하지 않고 반드시 회원가입 진행 여부를 먼저 물어봄
+      // 탈퇴한 계정이거나 미가입 소셜 계정인 경우: 인앱 브라우저에서도 차단되지 않는 커스텀 모달로 회원가입 여부 확인
+      function askSignupConfirm(providerLabel) {
+        window.__mulseomWaitingSignupConfirm = true;
+        return new Promise(function (resolve) {
+          function openConfirmModal() {
+            var modal = document.getElementById('mulseom-signup-confirm-modal');
+            var titleEl = document.getElementById('ms-signup-modal-title');
+            var descEl = document.getElementById('ms-signup-modal-desc');
+            var okBtn = document.getElementById('ms-signup-confirm-ok');
+            var cancelBtn = document.getElementById('ms-signup-confirm-cancel');
+            if (!modal || !okBtn || !cancelBtn) {
+              window.__mulseomWaitingSignupConfirm = false;
+              resolve(true);
+              return;
+            }
+            if (titleEl) {
+              titleEl.textContent = t(
+                'auth.signup_modal_title',
+                { provider: providerLabel },
+                '[' + providerLabel + '] 물섬을 새로 시작할까요?'
+              );
+            }
+            if (descEl) {
+              descEl.textContent = t(
+                'auth.signup_modal_desc',
+                '아직 가입되지 않은 계정이에요. 가입하면 캐릭터·해변·물고기가 안전하게 저장되고 별모래 +30 환영 선물을 드려요!'
+              );
+            }
+            okBtn.textContent = t('auth.signup_modal_ok', '가입하고 시작하기');
+            cancelBtn.textContent = t('auth.signup_modal_cancel', '방문자로 둘러보기');
+
+            var settled = false;
+            function finish(accepted) {
+              if (settled) return;
+              settled = true;
+              okBtn.removeEventListener('click', onOk);
+              cancelBtn.removeEventListener('click', onCancel);
+              modal.removeEventListener('click', onBackdrop);
+              modal.classList.add('hidden');
+              window.__mulseomWaitingSignupConfirm = false;
+              resolve(Boolean(accepted));
+            }
+            function onOk() { finish(true); }
+            function onCancel() { finish(false); }
+            function onBackdrop(e) {
+              if (e && e.target === modal) finish(false);
+            }
+
+            okBtn.addEventListener('click', onOk);
+            cancelBtn.addEventListener('click', onCancel);
+            modal.addEventListener('click', onBackdrop);
+            modal.classList.remove('hidden');
+          }
+
+          if (document.getElementById('mulseom-signup-confirm-modal') || document.readyState !== 'loading') {
+            openConfirmModal();
+          } else {
+            document.addEventListener('DOMContentLoaded', openConfirmModal, { once: true });
+          }
+        });
+      }
+
       var signupStep = Promise.resolve();
       if (this._pendingSignupToken) {
         var sTok = this._pendingSignupToken;
         this._pendingSignupToken = '';
         var sPayload = parseTokenPayload(sTok);
         var pLabel = getProviderLabel(sPayload && sPayload.p);
-        var wantSignup = window.confirm(
-          t(
-            'auth.signup_confirm',
-            { provider: pLabel },
-            '[' + pLabel + '] 아직 물섬에 가입되지 않은 계정이에요.\n\n' +
-              '새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 별모래 +30개 환영 선물을 드려요!)'
-          )
-        );
-        if (wantSignup) {
-          var signupHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok };
-          var anonForSignup = readAnonymousId();
-          if (anonForSignup) signupHeaders['X-Anonymous-Id'] = anonForSignup;
-          signupStep = fetch(apiBase() + '/api/auth/signup', {
-            method: 'POST',
-            headers: signupHeaders,
-            body: '{}'
-          })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (j) {
-              if (j && j.ok && j.token) {
-                writeToken(j.token);
-                self.token = j.token;
-                try { localStorage.removeItem(REAUTH_KEY); } catch (e) {}
-              } else {
-                self.bootError = getAuthErrorText('login_failed');
-              }
+        signupStep = askSignupConfirm(pLabel).then(function (wantSignup) {
+          if (wantSignup) {
+            var signupHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok };
+            var anonForSignup = readAnonymousId();
+            if (anonForSignup) signupHeaders['X-Anonymous-Id'] = anonForSignup;
+            return fetch(apiBase() + '/api/auth/signup', {
+              method: 'POST',
+              headers: signupHeaders,
+              body: '{}'
             })
-            .catch(function () {
-              self.bootError = getAuthErrorText('login_failed');
-            });
-        } else {
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (j) {
+                if (j && j.ok && j.token) {
+                  writeToken(j.token);
+                  self.token = j.token;
+                  try { localStorage.removeItem(REAUTH_KEY); } catch (e) {}
+                } else {
+                  self.bootError = getAuthErrorText('login_failed');
+                }
+              })
+              .catch(function () {
+                self.bootError = getAuthErrorText('login_failed');
+              });
+          }
           try { sessionStorage.removeItem(CARRY_KEY); } catch (e) {}
           try { localStorage.removeItem(CARRY_KEY); } catch (e) {}
           writeToken('');
-          this.token = '';
-          this.bootError = t('auth.signup_cancelled', '회원가입을 진행하지 않아 방문자 모드로 시작해요');
+          self.token = '';
+          self.bootError = t('auth.signup_cancelled', '회원가입을 진행하지 않아 방문자 모드로 시작해요');
           fetch(apiBase() + '/api/auth/signup/cancel', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok },
             body: '{}'
           }).catch(function () {});
-        }
+        });
       }
 
       return signupStep.then(function () {

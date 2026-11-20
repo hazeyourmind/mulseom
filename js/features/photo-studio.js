@@ -1,0 +1,415 @@
+// [v482] 물섬 바다 네컷 감성 공유 카드 스튜디오 독립 모듈
+(function () {
+  window.Game = window.Game || {};
+
+  const THEMES = {
+    cream: {
+      bg: '#faf6ef',
+      border: '#e7dccb',
+      photoBorder: '#e2d5c3',
+      title: '#3b4a59',
+      sub: '#64748b',
+      accent: '#7aa7c7',
+      quote: '#526577'
+    },
+    ocean: {
+      bg: '#102438',
+      border: 'rgba(186, 230, 253, 0.28)',
+      photoBorder: 'rgba(255, 255, 255, 0.18)',
+      title: '#f0f9ff',
+      sub: '#bae6fd',
+      accent: '#7dd3fc',
+      quote: '#e0f2fe'
+    },
+    rose: {
+      bg: '#fdf2f6',
+      border: '#f5d0de',
+      photoBorder: '#f1c4d5',
+      title: '#5c3c4c',
+      sub: '#9d6b80',
+      accent: '#e295b3',
+      quote: '#7a4f63'
+    }
+  };
+
+  const QUOTES_KO = [
+    '파도 소리 사이로 잠깐 쉬어간 오늘의 바다',
+    '반짝이는 윤슬을 주워 담은 작은 기억',
+    '아무 걱정 없이 물멍하기 좋은 날',
+    '우리만의 비밀 해변에서 보낸 포근한 순간',
+    '별모래처럼 반짝였던 바다 산책 기록'
+  ];
+  const QUOTES_EN = [
+    'A gentle pause between soft ocean waves',
+    'Gathering sunlit ripples in a tiny sea',
+    'A calm moment by our secret beach',
+    'Warm breeze, drifting shells, and stardust'
+  ];
+
+  let initialized = false;
+  let boundApp = null;
+  let currentMode = 'fourcut';
+  let currentTheme = 'cream';
+  let capturedFrames = []; // HTMLCanvasElement[]
+  let currentQuote = '';
+  let currentBlob = null;
+  let currentDataUrl = '';
+  let isShootingFourCut = false;
+  let fourCutTimers = [];
+
+  function getLang() {
+    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+  }
+
+  function getKstDateLabel() {
+    const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const y = now.getUTCFullYear();
+    const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(now.getUTCDate()).padStart(2, '0');
+    return `${y}.${m}.${d}`;
+  }
+
+  function getContextMeta(app) {
+    const isEn = getLang() === 'en';
+    const myName = (app && app.player && app.player.config && app.player.config.name)
+      ? app.player.config.name
+      : (isEn ? 'Ocean Diver' : '윤슬다이버');
+
+    let placeLabel = isEn ? 'MULSEOM Main Beach' : '물섬 메인 해변';
+    let peopleLabel = myName;
+
+    if (app && app.activeSpace === 'my_sanctuary') {
+      if (app.visitingNeighborSanctuary && app.visitingNeighborSanctuary.ownerName) {
+        const host = app.visitingNeighborSanctuary.ownerName;
+        placeLabel = isEn ? `${host}'s Secret Beach` : `${host}님의 비밀 해변`;
+        peopleLabel = isEn ? `${myName} & ${host}` : `${myName} · ${host}님과 함께`;
+      } else {
+        placeLabel = isEn ? `${myName}'s Secret Beach` : `${myName}의 비밀 해변`;
+      }
+    }
+    return { myName, placeLabel, peopleLabel, dateLabel: getKstDateLabel() };
+  }
+
+  function grabWebGLFrame(app) {
+    if (!app || !app.renderer || !app.scene || !app.camera) return null;
+    app.renderer.render(app.scene, app.camera);
+    const glCanvas = app.renderer.domElement;
+    if (!glCanvas || !glCanvas.width || !glCanvas.height) return null;
+
+    const snap = document.createElement('canvas');
+    snap.width = glCanvas.width;
+    snap.height = glCanvas.height;
+    const sctx = snap.getContext('2d');
+    sctx.drawImage(glCanvas, 0, 0);
+    return snap;
+  }
+
+  function drawCoverImage(ctx, src, dx, dy, dw, dh, radius = 14) {
+    const srcAspect = src.width / Math.max(1, src.height);
+    const dstAspect = dw / Math.max(1, dh);
+    let sx = 0, sy = 0, sw = src.width, sh = src.height;
+    if (srcAspect > dstAspect) {
+      sw = src.height * dstAspect;
+      sx = (src.width - sw) / 2;
+    } else {
+      sh = src.width / dstAspect;
+      sy = (src.height - sh) / 2;
+    }
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(dx, dy, dw, dh, radius);
+    else ctx.rect(dx, dy, dw, dh);
+    ctx.clip();
+    ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
+  function triggerShutterFlash(app) {
+    if (app && app.sound) {
+      app.sound.ensureReady();
+      app.sound.playPop();
+    }
+    const flash = document.createElement('div');
+    flash.className = 'pstudio-flash-overlay';
+    document.body.appendChild(flash);
+    setTimeout(() => {
+      if (flash.parentNode) flash.parentNode.removeChild(flash);
+    }, 240);
+  }
+
+  function composeCanvas() {
+    if (!boundApp || !capturedFrames.length) return null;
+    const theme = THEMES[currentTheme] || THEMES.cream;
+    const meta = getContextMeta(boundApp);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const W = 760;
+    const H = 1660;
+    canvas.width = W;
+    canvas.height = H;
+
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
+
+    // 상단 헤더
+    ctx.fillStyle = theme.accent;
+    ctx.font = '800 22px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MULSEOM · 바다 네컷', W / 2, 64);
+
+    const padX = 48;
+    const topY = 92;
+    const gap = 22;
+    const shotW = W - padX * 2;
+    const shotH = 330;
+
+    for (let i = 0; i < 4; i++) {
+      const frame = capturedFrames[i] || capturedFrames[capturedFrames.length - 1];
+      const y = topY + i * (shotH + gap);
+      drawCoverImage(ctx, frame, padX, y, shotW, shotH, 16);
+      ctx.strokeStyle = theme.photoBorder;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(padX, y, shotW, shotH, 16);
+      else ctx.rect(padX, y, shotW, shotH);
+      ctx.stroke();
+    }
+
+    // 하단 감성 푸터
+    const footY = topY + 4 * shotH + 3 * gap + 58;
+    ctx.fillStyle = theme.title;
+    ctx.font = '800 26px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(meta.peopleLabel, W / 2, footY);
+
+    ctx.fillStyle = theme.sub;
+    ctx.font = '600 19px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.fillText(`${meta.placeLabel} · ${meta.dateLabel}`, W / 2, footY + 34);
+
+    ctx.fillStyle = theme.quote;
+    ctx.font = '500 18px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.fillText(`“${currentQuote}”`, W / 2, footY + 70);
+
+    ctx.fillStyle = theme.accent;
+    ctx.font = '700 15px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.fillText('mulseom.pages.dev', W / 2, H - 30);
+
+    return canvas;
+  }
+
+  function renderPreview() {
+    const outCanvas = composeCanvas();
+    if (!outCanvas) return;
+    currentDataUrl = outCanvas.toDataURL('image/png');
+    outCanvas.toBlob(blob => { currentBlob = blob; }, 'image/png');
+
+    const img = document.getElementById('pstudio-preview-img');
+    if (img) img.src = currentDataUrl;
+
+    document.querySelectorAll('.pstudio-theme-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.theme === currentTheme);
+    });
+  }
+
+  function openPreviewModal() {
+    const modal = document.getElementById('photo-studio-modal');
+    if (!modal) return;
+    const isEn = getLang() === 'en';
+    const titleEl = document.getElementById('pstudio-title');
+    if (titleEl) {
+      titleEl.textContent = isEn ? 'MULSEOM 4-Cut Strip' : '물섬 바다 네컷';
+    }
+    renderPreview();
+    modal.classList.remove('hidden');
+  }
+
+  function closePreviewModal() {
+    const modal = document.getElementById('photo-studio-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function pickQuote() {
+    const list = getLang() === 'en' ? QUOTES_EN : QUOTES_KO;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function cancelFourCut() {
+    for (let i = 0; i < fourCutTimers.length; i++) {
+      clearTimeout(fourCutTimers[i]);
+    }
+    fourCutTimers = [];
+    isShootingFourCut = false;
+    const badge = document.getElementById('photo-studio-countdown');
+    if (badge) badge.classList.add('hidden');
+  }
+
+  function captureFourCut(app) {
+    boundApp = app || boundApp;
+    if (!boundApp || isShootingFourCut) return;
+    const pop = document.getElementById('capture-mode-popover');
+    if (pop) pop.classList.add('hidden');
+
+    cancelFourCut();
+    isShootingFourCut = true;
+    currentMode = 'fourcut';
+    currentQuote = pickQuote();
+    capturedFrames = [];
+
+    const badge = document.getElementById('photo-studio-countdown');
+    const isEn = getLang() === 'en';
+    let shotIdx = 0;
+
+    const showBadge = (text) => {
+      if (!badge) return;
+      badge.textContent = text;
+      badge.classList.remove('hidden');
+    };
+
+    const runShot = () => {
+      if (!boundApp || !isShootingFourCut) {
+        cancelFourCut();
+        return;
+      }
+      const num = shotIdx + 1;
+      showBadge(isEn ? `Shot ${num}/4 · Pose!` : `바다 네컷 ${num}/4 · 포즈를 잡아보세요!`);
+      fourCutTimers.push(setTimeout(() => {
+        if (!boundApp || !isShootingFourCut) {
+          cancelFourCut();
+          return;
+        }
+        showBadge(isEn ? `Shot ${num}/4 · 1` : `바다 네컷 ${num}/4 · 찰칵!`);
+        triggerShutterFlash(boundApp);
+        const frame = grabWebGLFrame(boundApp);
+        if (frame) capturedFrames.push(frame);
+        shotIdx++;
+        if (shotIdx < 4) {
+          fourCutTimers.push(setTimeout(runShot, 900));
+        } else {
+          cancelFourCut();
+          if (capturedFrames.length > 0) {
+            openPreviewModal();
+          }
+        }
+      }, 650));
+    };
+
+    showBadge(isEn ? '4-Cut Ready! Move camera or emote!' : '바다 네컷 시작! 각도나 표정을 바꿔보세요');
+    fourCutTimers.push(setTimeout(runShot, 750));
+  }
+
+  function isMobileDevice() {
+    if (typeof navigator === 'undefined') return false;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function downloadCurrentImage(showMobileHint = false) {
+    if (!currentDataUrl) return;
+    const isEn = getLang() === 'en';
+    const a = document.createElement('a');
+    a.href = currentDataUrl;
+    a.download = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
+    document.body.appendChild(a);
+    a.click();
+    if (a.parentNode) a.parentNode.removeChild(a);
+    if (boundApp && typeof boundApp.showToast === 'function') {
+      boundApp.showToast(
+        '',
+        isEn ? 'Photo downloaded!' : '사진을 다운로드했어요!',
+        showMobileHint
+          ? (isEn ? 'Tip: Long-press the preview image to save directly to Photos.' : '앨범에 바로 넣으려면 위 사진을 길게 눌러 [사진에 저장]해 보세요')
+          : '',
+        3200
+      );
+    }
+  }
+
+  async function saveCurrentImage() {
+    if (!currentDataUrl) return;
+    const isEn = getLang() === 'en';
+    const fileName = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
+    // 모바일(iOS Safari / Android)에서는 Web Share API로 사진첩(앨범) 직접 저장 시트 호출
+    if (isMobileDevice() && currentBlob && navigator.share && navigator.canShare) {
+      try {
+        const file = new File([currentBlob], fileName, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          if (boundApp && typeof boundApp.showToast === 'function') {
+            boundApp.showToast('', isEn ? 'Saved to Photos!' : '앨범 저장이 완료되었어요!', '', 2400);
+          }
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    downloadCurrentImage(isMobileDevice());
+  }
+
+  async function shareCurrentImage() {
+    const isEn = getLang() === 'en';
+    try {
+      if (currentBlob && navigator.share && navigator.canShare) {
+        const file = new File([currentBlob], `mulseom-${currentMode}.png`, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: isEn ? 'MULSEOM Ocean Moment' : '물섬 바다 네컷',
+            text: isEn ? 'Dive into MULSEOM with me!' : '파도 소리가 흐르는 나만의 작은 바다, 물섬에서 찍었어요',
+            files: [file]
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    downloadCurrentImage(isMobileDevice());
+  }
+
+  window.Game.PhotoStudio = {
+    init(app) {
+      boundApp = app || boundApp;
+      if (initialized) return;
+      initialized = true;
+
+      const fourBtn = document.getElementById('capture-choice-fourcut');
+      if (fourBtn) {
+        fourBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          captureFourCut(boundApp);
+        });
+      }
+
+      const modal = document.getElementById('photo-studio-modal');
+      const closeBtn = document.getElementById('pstudio-close-btn');
+      const saveBtn = document.getElementById('pstudio-save-btn');
+      const shareBtn = document.getElementById('pstudio-share-btn');
+      if (closeBtn) closeBtn.addEventListener('click', closePreviewModal);
+      if (modal) {
+        modal.addEventListener('pointerdown', (e) => e.stopPropagation());
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closePreviewModal();
+        });
+      }
+      if (saveBtn) saveBtn.addEventListener('click', saveCurrentImage);
+      if (shareBtn) shareBtn.addEventListener('click', shareCurrentImage);
+
+      document.querySelectorAll('.pstudio-theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.theme;
+          if (THEMES[next]) {
+            currentTheme = next;
+            renderPreview();
+          }
+        });
+      });
+    },
+    captureFourCut,
+    cancelFourCut,
+    close: closePreviewModal
+  };
+})();

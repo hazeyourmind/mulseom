@@ -67,7 +67,13 @@
         cloudAuth: true,         // 간편 소셜 로그인 (개발계 우선 적용)
         cloudSave: true,         // 로그인 유저 클라우드 저장 (개발계 우선 적용)
         socialLogin: true,       // 카카오·구글·네이버 로그인 버튼 활성화 (개발계 우선 적용)
-        mochiQuizAndCampfire: true // 모찌 연승 O/X 퀴즈 & 모닥불 직화구이 (개발계 선적용)
+        mochiQuizAndCampfire: true, // 모찌 연승 O/X 퀴즈 & 모닥불 직화구이 (개발계 선적용)
+        marshEnhanceAndFortune: true, // 마시멜로 연속 강화·해변 왕관 & 우파루파 점술사 (개발계 선적용)
+        marshCrown: true,             // 마시멜로 해변 1등 왕관 (개발계 선적용)
+        axolotlFortune: true,         // 분홍 우파루파 점술사 바다 궁합·전생 카드 (개발계 선적용)
+        bookRevealAndMilestones: true, // 도감 88종 전면 공개·스탬프·마일스톤 칭호 (개발계 선적용)
+        uiDietV443: true,             // 모바일·PC 화면 시야 확보 UI 다이어트 (개발계 선적용)
+        jellyfishTrampoline: true     // 대왕 분홍 해파리 5단 스카이 트램펄린 & 28m 별구름 (개발계 선적용)
       },
       showEnvBadge: true
     },
@@ -88,7 +94,13 @@
         cloudAuth: true,
         cloudSave: true,
         socialLogin: true,
-        mochiQuizAndCampfire: true
+        mochiQuizAndCampfire: true,
+        marshEnhanceAndFortune: true,
+        marshCrown: true,
+        axolotlFortune: true,
+        bookRevealAndMilestones: true,
+        uiDietV443: true,
+        jellyfishTrampoline: true
       },
       showEnvBadge: false
     }

@@ -412,6 +412,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       dailyUserSignupRows,
       v2SessionRows,
       periodVisitorRows,
+      recentVisitorActivityRows,
       realtimeSnap
     ] = await Promise.all([
       // 1) 전체 누적 및 조회 구간 통합 이용자별(canonKey) 집계 (1회 스캔으로 All-time + Period 동시 산출)
@@ -537,6 +538,27 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
         FROM daily_visitors dv
         ${JOIN_LINKS_SQL}
         WHERE ${ADMIN_FILTER_DV} AND dv.date_key >= ?1 AND dv.date_key <= ?2`,
+        [startDateKey, todayKey]
+      ),
+
+      // 8) 조회 구간 최근 방문자 이탈 지점 · 체험 콘텐츠 요약 (최신 30명)
+      roDb.all(
+        `SELECT
+          dv.date_key AS dateKey,
+          dv.visit_token AS visitToken,
+          dv.last_seen_at AS lastSeenAt,
+          dv.room AS room,
+          COALESCE(dv.nickname, '') AS nickname,
+          ${EFF_MEMBER_EXPR} AS isMember,
+          ${EFF_STAY_EXPR} AS staySec,
+          ${SESSION_EXPR} AS sessionCount,
+          COALESCE(dv.last_action, '') AS lastAction,
+          COALESCE(dv.activity_summary, '') AS activitySummary
+        FROM daily_visitors dv
+        ${JOIN_LINKS_SQL}
+        WHERE ${ADMIN_FILTER_DV} AND dv.date_key >= ?1 AND dv.date_key <= ?2
+        ORDER BY dv.date_key DESC, dv.last_seen_at DESC
+        LIMIT 30`,
         [startDateKey, todayKey]
       ),
 
@@ -849,9 +871,55 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       });
     }
 
+    const recentVisitorActivities = (Array.isArray(recentVisitorActivityRows) ? recentVisitorActivityRows : []).map(r => ({
+      dateKey: String(r.dateKey || ''),
+      visitToken: String(r.visitToken || '').slice(0, 10),
+      lastSeenAt: Number(r.lastSeenAt) || 0,
+      room: String(r.room || 'island-1'),
+      nickname: String(r.nickname || '').trim() || '바다 여행자',
+      isMember: Number(r.isMember) === 1,
+      staySec: Math.max(0, Number(r.staySec) || 0),
+      sessionCount: Math.max(1, Number(r.sessionCount) || 1),
+      lastAction: String(r.lastAction || ''),
+      activitySummary: String(r.activitySummary || '')
+    }));
+
+    // 홍보 채널별 유입 경로 (visit_inflow) — 테이블이 아직 없거나 조회 실패 시 빈 목록 (기존 지표에 영향 없음)
+    let inflowSources = { status: 'not_collected', bySessionRef: [], byFirstRef: [], totalVisitors: 0 };
+    try {
+      const [bySession, byFirst] = await Promise.all([
+        roDb.all(
+          `SELECT session_ref AS ref, COUNT(*) AS visitors
+           FROM visit_inflow
+           WHERE COALESCE(is_admin, 0) = 0 AND date_key >= ?1 AND date_key <= ?2
+           GROUP BY session_ref ORDER BY visitors DESC LIMIT 30`,
+          [startDateKey, todayKey]
+        ),
+        roDb.all(
+          `SELECT first_ref AS ref, COUNT(DISTINCT visitor_key) AS visitors
+           FROM visit_inflow
+           WHERE COALESCE(is_admin, 0) = 0 AND date_key >= ?1 AND date_key <= ?2
+           GROUP BY first_ref ORDER BY visitors DESC LIMIT 30`,
+          [startDateKey, todayKey]
+        )
+      ]);
+      const toList = rows => rows.map(r => ({ ref: String(r.ref || 'direct'), visitors: Math.max(0, Number(r.visitors) || 0) }));
+      const sessionList = toList(bySession);
+      inflowSources = {
+        status: 'collected',
+        bySessionRef: sessionList,
+        byFirstRef: toList(byFirst),
+        totalVisitors: sessionList.reduce((acc, r) => acc + r.visitors, 0),
+        note: 'bySessionRef: 그날 들어온 경로(일자·방문자당 1회) · byFirstRef: 그 브라우저가 물섬을 처음 알게 된 경로 · direct = 링크 표시 없음'
+      };
+    } catch (e) {
+      // visit_inflow 테이블이 아직 생성되지 않음 (서버 배포 후 첫 접속부터 기록)
+    }
+
     return Response.json(
       {
         ok: true,
+        inflowSources,
         sourceEnv: 'production',
         schemaVersion: 'v4_foreground_stay',
         v3Capabilities: cap,
@@ -1010,7 +1078,8 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
             channels: realtimeSnap.channels
           }
         },
-        dailySeries
+        dailySeries,
+        recentVisitorActivities
       },
       { status: 200, headers: cors }
     );

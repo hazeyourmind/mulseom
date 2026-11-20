@@ -14,13 +14,35 @@
   var SESSION_STORAGE_KEY = 'mulseom_admin_analytics_pw_v1';
 
   var SPACE_LABELS = {
-    public: '윤슬 해변 (바다)',
-    my_sanctuary: '개인 산호 아지트',
-    jelly_haven: '해파리 안식처',
-    turtle_cove: '바다거북 만',
-    coral_garden: '산호 정원',
-    star_abyss: '별빛 심해'
+    public: '🌊 윤슬 해변 (메인 해변)',
+    my_sanctuary: '🏝️ 내 섬 (개인 아지트)',
+    jelly_haven: '🪼 해파리 안식처',
+    turtle_cove: '🐢 바다거북 만',
+    coral_garden: '🪸 산호 정원',
+    star_abyss: '🌌 별빛 심해',
+    blue_cave: '💙 푸른 동굴',
+    kelp_forest: '🌿 해초 숲',
+    sea_of_light: '✨ 빛의 바다'
   };
+
+  function formatSpaceLabel(rawSpace, peerName) {
+    var s = String(rawSpace || 'public').trim();
+    if (SPACE_LABELS[s]) return SPACE_LABELS[s];
+    if (s.indexOf('sanctuary:') === 0) {
+      var owner = s.slice(10).trim();
+      var pName = String(peerName || '').trim();
+      var ownerBase = owner.replace(/\d+$/, '').trim();
+      var pBase = pName.replace(/\d+$/, '').trim();
+      if (!owner || !pName || owner === pName || (ownerBase && ownerBase === pBase)) {
+        return '🏝️ 내 섬 (개인 아지트)';
+      }
+      return '🏝️ 이웃 섬 (' + owner + ')';
+    }
+    if (s.indexOf('visit_') === 0) {
+      return '🏝️ 이웃 섬';
+    }
+    return s || '🌊 윤슬 해변 (메인 해변)';
+  }
 
   var REPORT_REASON_LABELS = {
     profanity: '욕설·비속어',
@@ -137,6 +159,81 @@
     return '<span class="tag-channel">채널 ' + escapeHtml(num) + '</span>';
   }
 
+  function formatActivitySummaryHtml(summaryText) {
+    var s = String(summaryText || '').trim();
+    if (!s) {
+      return '<span class="sub-dim">수집 이전 또는 기록 없음</span>';
+    }
+    if (s.indexOf('이동 없음') === 0 || /→\s*이동 없음$/.test(s)) {
+      return '<div class="act-flow-wrap"><span class="kpi-status-pill pill-alert">' + escapeHtml(s) + '</span></div>';
+    }
+    if (s.indexOf('→') >= 0) {
+      var tokens = s
+        .split('→')
+        .map(function (t) { return t.trim(); })
+        .filter(Boolean);
+      if (tokens.length === 0) {
+        return '<span class="sub-dim">기록 없음</span>';
+      }
+      var stepsHtml = tokens
+        .map(function (tok, idx) {
+          if (tok === '…') {
+            return '<span class="act-step-ellipsis">…</span>';
+          }
+          var cls = idx === tokens.length - 1 ? 'act-step act-step-last' : 'act-step';
+          return '<span class="' + cls + '">' + escapeHtml(tok) + '</span>';
+        })
+        .join('<span class="act-arrow">→</span>');
+      return '<div class="act-flow-wrap"><span class="act-flow-label">순서</span>' + stepsHtml + '</div>';
+    }
+    if (s === '해변산책만 함' || s === '해변산책 · 바다수영만 함') {
+      return '<div class="act-flow-wrap"><span class="kpi-status-pill pill-partial">' + escapeHtml(s) + '</span></div>';
+    }
+    if (s.indexOf('·') >= 0) {
+      var legacyParts = s
+        .split('·')
+        .map(function (t) { return t.trim(); })
+        .filter(Boolean);
+      var shown = legacyParts.slice(0, 5).map(function (tok) {
+        return '<span class="act-step">' + escapeHtml(tok) + '</span>';
+      }).join('');
+      var extraCount = legacyParts.length - 5;
+      var extraHtml = extraCount > 0
+        ? '<span class="sub-dim" title="' + escapeHtml(s) + '">외 ' + extraCount + '개 (구형식)</span>'
+        : '';
+      return '<div class="act-flow-wrap" title="' + escapeHtml(s) + '">' + shown + extraHtml + '</div>';
+    }
+    return '<div class="act-flow-wrap"><span class="act-step">' + escapeHtml(s) + '</span></div>';
+  }
+
+  function formatLastActionHtml(actionText, opts) {
+    var a = String(actionText || '').trim();
+    if (!a) {
+      return '<span class="sub-dim">-</span>';
+    }
+    var options = opts || {};
+    var m = /^\[([^\]]+)\]\s*(.*)$/.exec(a);
+    var spaceTag = m ? m[1].trim() : '';
+    var body = m ? String(m[2] || '').trim() : a;
+    var parts = ['<div class="act-status-line">'];
+    if (options.prefixBadge === '현재') {
+      parts.push('<span class="act-badge-now">현재</span>');
+    } else if (options.prefixBadge === '이탈 직전') {
+      parts.push('<span class="act-badge-exit">이탈 직전</span>');
+    }
+    if (!options.hideSpacePrefix && spaceTag) {
+      parts.push('<span class="act-badge-space">' + escapeHtml(spaceTag) + '</span>');
+    }
+    var displayBody = body || spaceTag;
+    if (displayBody.indexOf('이동 없이 대기') >= 0 || displayBody.indexOf('이동 없이 이탈') >= 0) {
+      parts.push('<span style="color:#fda4af;font-weight:700;">' + escapeHtml(displayBody) + '</span>');
+    } else {
+      parts.push('<strong>' + escapeHtml(displayBody) + '</strong>');
+    }
+    parts.push('</div>');
+    return parts.join('');
+  }
+
   function setText(id, text) {
     var el = document.getElementById(id);
     if (el) el.textContent = text;
@@ -241,9 +338,49 @@
   // -------------------------------------------------------------------------
   // 1) 이용자 통계 (DB) 렌더링
   // -------------------------------------------------------------------------
+  // 홍보 채널별 유입 경로 카드 (?ref= 링크 집계) — admin.html 수정 없이 조회 구간 요약 아래에 동적으로 붙임
+  function renderInflowSources(inflow, rangeLabel) {
+    var anchor = document.getElementById('admin-range-summary');
+    if (!anchor || !anchor.parentNode) return;
+    var box = document.getElementById('admin-inflow-sources');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'admin-inflow-sources';
+      box.style.cssText = 'margin:12px 0 4px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:13px;line-height:1.6;';
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    }
+    var esc = function (s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    };
+    if (!inflow || inflow.status !== 'collected') {
+      box.innerHTML = '<strong>📣 유입 경로 (홍보 링크 ?ref=)</strong><br />아직 수집된 데이터가 없어요. 서버(Worker) 배포 후 접속부터 기록됩니다.';
+      return;
+    }
+    var rows = Array.isArray(inflow.bySessionRef) ? inflow.bySessionRef : [];
+    var total = Math.max(1, Number(inflow.totalVisitors) || 0);
+    var html = '<strong>📣 유입 경로 · ' + esc(rangeLabel || '') + '</strong> <span style="opacity:.7">(일자·방문자당 1회, 운영자 제외)</span>';
+    if (rows.length === 0) {
+      html += '<br />이 구간에 기록된 유입이 없어요.';
+    } else {
+      html += '<table style="width:100%;margin-top:6px;border-collapse:collapse">';
+      rows.forEach(function (r) {
+        var pct = Math.round((Number(r.visitors) || 0) / total * 1000) / 10;
+        html += '<tr><td style="padding:2px 0">' + esc(r.ref) + '</td>' +
+          '<td style="text-align:right;padding:2px 0;white-space:nowrap">' + formatNumber(Number(r.visitors) || 0) + '명 · ' + pct + '%</td></tr>';
+      });
+      html += '</table>';
+    }
+    box.innerHTML = html;
+  }
+
   function renderAnalytics(data) {
     if (!data || !data.metrics) return;
     var range = data.range || { key: 'today', label: '오늘', days: 1, startDate: '-', endDate: '-' };
+    try {
+      renderInflowSources(data.inflowSources, range.label);
+    } catch (e) {}
     var m = data.metrics;
     var schemaVer = String(data.schemaVersion || '');
     var isV4 = schemaVer === 'v4_foreground_stay';
@@ -657,6 +794,55 @@
               '</td>' +
               '<td>' +
               joinBadge +
+              '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+      }
+    }
+
+    // 9-c. 최근 방문자 이탈 지점 · 체험 콘텐츠 분석 렌더링 (최신 30명)
+    var recentActs = Array.isArray(data.recentVisitorActivities) ? data.recentVisitorActivities : [];
+    setText(
+      'recent-activity-title',
+      '🧭 최근 방문자 이탈 지점 · 체험 콘텐츠 분석 (최신 ' + formatNumber(recentActs.length) + '명)'
+    );
+    var recentActTbody = document.getElementById('admin-recent-activity-tbody');
+    if (recentActTbody) {
+      if (recentActs.length === 0) {
+        recentActTbody.innerHTML =
+          '<tr><td colspan="6" class="admin-table-empty">조회 기간 내 최근 방문자 활동 기록이 없습니다.</td></tr>';
+      } else {
+        recentActTbody.innerHTML = recentActs
+          .map(function (v) {
+            var memBadge = v.isMember
+              ? '<span class="tag-member">회원</span>'
+              : '<span class="tag-guest">비회원</span>';
+            var sessCnt = Math.max(1, Number(v.sessionCount) || 1);
+            return (
+              '<tr>' +
+              '<td>' +
+              escapeHtml(formatKstShortTime(v.lastSeenAt)) +
+              '</td>' +
+              '<td>' +
+              formatChannelBadge(v.room) +
+              ' <strong>' +
+              escapeHtml(v.nickname || '바다 여행자') +
+              '</strong></td>' +
+              '<td>' +
+              memBadge +
+              '</td>' +
+              '<td class="num">' +
+              formatDurationKo(v.staySec) +
+              ' <span class="sub-dim">(' +
+              formatNumber(sessCnt) +
+              '회)</span></td>' +
+              '<td class="letter-msg-cell">' +
+              formatLastActionHtml(v.lastAction, { prefixBadge: '이탈 직전' }) +
+              '</td>' +
+              '<td class="letter-msg-cell">' +
+              formatActivitySummaryHtml(v.activitySummary) +
               '</td>' +
               '</tr>'
             );
@@ -1151,7 +1337,9 @@
             var pIp = String(p.ipKey || '');
             var pLastChat = String(p.lastChatText || '');
             var pRoom = String(p.room || 'island-1');
-            var pSpace = SPACE_LABELS[p.space] || p.space || '윤슬 해변';
+            var pSpace = formatSpaceLabel(p.space, pName);
+            var pLastAction = String(p.lastAction || '');
+            var pActivitySummary = String(p.activitySummary || '');
             var memBadge = p.member
               ? '<span class="tag-member">회원</span>'
               : '<span class="tag-guest">비회원</span>';
@@ -1167,8 +1355,16 @@
               '<td>' +
               memBadge +
               '</td>' +
-              '<td>' +
+              '<td class="letter-msg-cell">' +
+              '<div style="margin-bottom:4px;"><span class="kpi-status-pill pill-ok">' +
               escapeHtml(pSpace) +
+              '</span></div>' +
+              (pLastAction
+                ? formatLastActionHtml(pLastAction, { hideSpacePrefix: true, prefixBadge: '현재' })
+                : '') +
+              (pActivitySummary
+                ? formatActivitySummaryHtml(pActivitySummary)
+                : '') +
               '</td>' +
               '<td class="letter-msg-cell">' +
               (pLastChat ? escapeHtml(pLastChat) : '<span class="sub-dim">-</span>') +
@@ -1219,7 +1415,7 @@
     if (recentTbody) {
       if (recentVisitors.length === 0) {
         recentTbody.innerHTML =
-          '<tr><td colspan="6" class="admin-table-empty">집계된 최근 방문 기록이 없습니다.</td></tr>';
+          '<tr><td colspan="7" class="admin-table-empty">집계된 최근 방문 기록이 없습니다.</td></tr>';
       } else {
         recentTbody.innerHTML = recentVisitors
           .map(function (v) {
@@ -1257,6 +1453,9 @@
               '" data-reason="최근 방문 기록에서 운영자 영구차단">영구차단</button>';
 
             var vSessionCount = Math.max(1, Number(v.sessionCount) || 1);
+            var actCellHtml =
+              formatLastActionHtml(v.lastAction, { prefixBadge: v.isOnline ? '현재' : '이탈 직전' }) +
+              formatActivitySummaryHtml(v.activitySummary);
             return (
               '<tr>' +
               '<td>' +
@@ -1276,6 +1475,9 @@
               ' <span class="sub-dim">(' +
               formatNumber(vSessionCount) +
               '회)</span></td>' +
+              '<td class="letter-msg-cell">' +
+              actCellHtml +
+              '</td>' +
               '<td class="num">' +
               actBtnsHtml +
               '</td>' +

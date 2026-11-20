@@ -733,10 +733,90 @@ body {
 }
 
 .letter-msg-cell {
-  max-width: 420px;
+  max-width: 440px;
   white-space: normal;
   word-break: break-word;
   line-height: 1.45;
+}
+
+.act-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.act-badge-now,
+.act-badge-exit,
+.act-badge-space {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.act-badge-now {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.act-badge-exit {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+}
+
+.act-badge-space {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+}
+
+.act-flow-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 4px;
+  margin-top: 5px;
+}
+
+.act-flow-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-right: 2px;
+  font-weight: 600;
+}
+
+.act-step {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
+.act-step-last {
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-weight: 700;
+}
+
+.act-step-ellipsis {
+  font-size: 11px;
+  color: #64748b;
+  padding: 0 2px;
+}
+
+.act-arrow {
+  font-size: 11px;
+  color: #64748b;
+  user-select: none;
 }
 
 @media (max-width: 640px) {

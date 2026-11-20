@@ -1,0 +1,201 @@
+// [v524] 물섬 PWA('홈 화면에 추가') 프로필 메뉴 버튼 & 설치 안내 모달 독립 모듈 (자동 플로팅 배너 제거)
+(function () {
+  window.Game = window.Game || {};
+
+  let deferredPrompt = null;
+  let initialized = false;
+  let boundApp = null;
+
+  function getLang() {
+    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+  }
+
+  function isStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (typeof window.navigator !== 'undefined' && window.navigator.standalone === true) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function detectEnv() {
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    const isKakao = /KAKAOTALK/i.test(ua);
+    const isNaver = /NAVER\(/i.test(ua) || /NAVER/i.test(ua);
+    const isLine = /Line\//i.test(ua);
+    const isInsta = /Instagram/i.test(ua);
+    const isInApp = isKakao || isNaver || isLine || isInsta;
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isMobile = isIOS || isAndroid || (window.innerWidth <= 900);
+    return { isKakao, isNaver, isInApp, isIOS, isAndroid, isMobile };
+  }
+
+  function syncProfileButtonVisibility() {
+    const btn = document.getElementById('account-pwa-install-btn');
+    if (!btn) return;
+    if (isStandalone()) {
+      btn.classList.add('hidden');
+      btn.hidden = true;
+      return;
+    }
+    btn.classList.remove('hidden');
+    btn.hidden = false;
+    btn.textContent = getLang() === 'en' ? 'Add to Home' : '홈 화면에 추가';
+  }
+
+  function closeGuideModal() {
+    const modal = document.getElementById('pwa-install-guide-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function openGuideModal() {
+    const modal = document.getElementById('pwa-install-guide-modal');
+    if (!modal) return;
+    const isEn = getLang() === 'en';
+    const env = detectEnv();
+
+    const pillEl = document.getElementById('pwa-guide-pill');
+    const titleEl = document.getElementById('pwa-guide-title');
+    const subEl = document.getElementById('pwa-guide-sub');
+    const stepsEl = document.getElementById('pwa-guide-steps');
+    const actionBtn = document.getElementById('pwa-guide-action-btn');
+
+    if (pillEl) pillEl.textContent = isEn ? 'Quick Access' : '바로 입장 아이콘';
+    if (titleEl) titleEl.textContent = isEn ? 'Add MULSEOM to Home Screen' : '홈 화면에 물섬 꺼내두기';
+    if (subEl) {
+      subEl.textContent = isEn
+        ? 'Open your private beach in one tap without searching the link again.'
+        : '주소를 다시 찾지 않고 아이콘 한 번으로 바로 내 해변에 들어올 수 있어요.';
+    }
+
+    let steps = [];
+    if (env.isKakao) {
+      steps = isEn
+        ? [
+            '1. Tap the <strong>⋮ (More)</strong> menu at the bottom right of KakaoTalk.',
+            '2. Select <strong>Open in Safari / Chrome</strong>.',
+            '3. Tap <strong>Share / Menu → Add to Home Screen</strong>.'
+          ]
+        : [
+            '1. 카카오톡 화면 우측 하단의 <strong>⋮ (더보기)</strong> 버튼을 눌러 주세요.',
+            '2. <strong>다른 브라우저로 열기</strong>(사파리·크롬)를 선택해 주세요.',
+            '3. 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르면 완료돼요!'
+          ];
+    } else if (env.isInApp) {
+      steps = isEn
+        ? [
+            '1. Open the in-app browser menu and choose <strong>Open in Default Browser</strong>.',
+            '2. Tap the browser menu and select <strong>Add to Home Screen</strong>.'
+          ]
+        : [
+            '1. 현재 앱 브라우저 메뉴에서 <strong>기본 브라우저로 열기</strong>를 선택해 주세요.',
+            '2. 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르면 바로 아이콘이 생겨요!'
+          ];
+    } else if (env.isIOS) {
+      steps = isEn
+        ? [
+            '1. Tap the <strong>Share (↑)</strong> icon at the bottom of Safari.',
+            '2. Scroll down and tap <strong>Add to Home Screen</strong>.',
+            '3. Tap <strong>Add</strong> at the top right to finish.'
+          ]
+        : [
+            '1. 사파리 하단 가운데의 <strong>공유 버튼(□↑)</strong>을 눌러 주세요.',
+            '2. 아래로 내려 <strong>홈 화면에 추가</strong>를 선택해 주세요.',
+            '3. 우측 상단 <strong>추가</strong>를 누르면 바탕화면에 물섬 아이콘이 생겨요!'
+          ];
+    } else {
+      steps = isEn
+        ? [
+            '1. Tap the browser menu (<strong>⋮</strong>) at the top right.',
+            '2. Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.',
+            '3. Confirm to launch MULSEOM like a standalone app.'
+          ]
+        : [
+            '1. 브라우저 우측 상단 메뉴(<strong>⋮</strong>) 또는 주소창 우측 설치 아이콘을 눌러 주세요.',
+            '2. <strong>홈 화면에 추가</strong> 또는 <strong>앱 설치</strong>를 선택해 주세요.',
+            '3. 바탕화면 아이콘으로 설치 없이 바로 물섬에 입장할 수 있어요!'
+          ];
+    }
+
+    if (stepsEl) {
+      stepsEl.innerHTML = steps.map(s => `<div class="pwa-guide-step">${s}</div>`).join('');
+    }
+    if (actionBtn) {
+      actionBtn.textContent = isEn ? 'Got it' : '알겠어요';
+    }
+
+    const accountModal = document.getElementById('account-modal');
+    if (accountModal) accountModal.classList.add('hidden');
+    modal.classList.remove('hidden');
+  }
+
+  async function triggerInstallOrGuide() {
+    if (isStandalone()) return;
+    if (deferredPrompt && typeof deferredPrompt.prompt === 'function') {
+      try {
+        const promptEvent = deferredPrompt;
+        deferredPrompt = null;
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          syncProfileButtonVisibility();
+          if (boundApp && typeof boundApp.showToast === 'function') {
+            boundApp.showToast(
+              '🌊',
+              getLang() === 'en' ? 'Added to Home Screen!' : '홈 화면에 물섬을 추가했어요!',
+              getLang() === 'en' ? 'Tap the MULSEOM icon anytime to dive right in.' : '이제 아이콘 한 번으로 바로 해변에 들어올 수 있어요.'
+            );
+          }
+        }
+        return;
+      } catch (e) {}
+    }
+    openGuideModal();
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    syncProfileButtonVisibility();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    syncProfileButtonVisibility();
+  });
+
+  window.Game.PwaInstall = {
+    init(app) {
+      boundApp = app || boundApp;
+      if (!initialized) {
+        initialized = true;
+
+        const profBtn = document.getElementById('account-pwa-install-btn');
+        if (profBtn) {
+          profBtn.addEventListener('click', () => {
+            triggerInstallOrGuide();
+          });
+        }
+
+        const guideModal = document.getElementById('pwa-install-guide-modal');
+        const guideClose = document.getElementById('pwa-guide-close-btn');
+        const guideAction = document.getElementById('pwa-guide-action-btn');
+        if (guideClose) guideClose.addEventListener('click', closeGuideModal);
+        if (guideAction) guideAction.addEventListener('click', closeGuideModal);
+        if (guideModal) {
+          guideModal.addEventListener('click', (e) => {
+            if (e.target === guideModal) closeGuideModal();
+          });
+        }
+
+        syncProfileButtonVisibility();
+      } else {
+        syncProfileButtonVisibility();
+      }
+    },
+    syncUI: syncProfileButtonVisibility,
+    closeModal: closeGuideModal,
+    openOrInstall: triggerInstallOrGuide
+  };
+})();

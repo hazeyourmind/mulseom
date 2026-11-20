@@ -8968,8 +8968,14 @@ class SeaCreaturesManager {
     // 부팅 첫 프레임에는 해변(물 밖)에서 보이지 않는 바닷속 생물을 동기 생성하지 않고,
     // 매 프레임 9종씩 비동기 분할 생성(Time-Sliced Background Spawning)하여 초기 로딩을 초고속화!
     let cursor = 0;
-    const batchSize = 9;
+    this._spawnComplete = false;
+    this._spawnAccelerated = false;
+    this._spawnStarted = false;
+    this._spawnDelayTimer = null;
+
     const finishSpawning = () => {
+      this._spawnComplete = true;
+      this._kickSpawnNow = null;
       this._assignEcologicalHabitats();
       if (window.oceanApp && typeof window.oceanApp._applyRestoredProgress === 'function') {
         window.oceanApp._applyRestoredProgress();
@@ -8981,16 +8987,35 @@ class SeaCreaturesManager {
         window.oceanApp._syncActiveBuddyChipUI();
       }
       if (window.oceanApp && typeof window.oceanApp._scheduleBackgroundUnderwaterPrewarm === 'function') {
-        window.oceanApp._scheduleBackgroundUnderwaterPrewarm(120);
+        window.oceanApp._scheduleBackgroundUnderwaterPrewarm(120, true);
       }
     };
 
     const stepSpawnBatch = () => {
-      const end = Math.min(catalog.length, cursor + batchSize);
-      for (; cursor < end; cursor++) {
-        const spec = catalog[cursor];
-        if (spec) spawnSingleSpec(spec);
+      this._spawnStarted = true;
+      if (this._spawnDelayTimer) {
+        clearTimeout(this._spawnDelayTimer);
+        this._spawnDelayTimer = null;
       }
+      if (this.world && !this.world._underwaterPropsBuilt && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
+        this.world.ensureUnderwaterPropsBuilt();
+      }
+      const isPublicNow = this.activeSpace === 'public' || this._spawnAccelerated;
+      // 개인 해변 등 비공개 공간에서는 프레임당 6.5ms 이하(최대 4종)만 사용해 60fps 유지,
+      // 메인 해변(public)에서는 프레임당 13ms(최대 8종)로 빠르게 스폰 완료!
+      const budgetMs = isPublicNow ? 13.0 : 6.5;
+      const maxPerFrame = isPublicNow ? 8 : 4;
+      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      let spawnedThisFrame = 0;
+
+      while (cursor < catalog.length && spawnedThisFrame < maxPerFrame) {
+        const spec = catalog[cursor++];
+        if (spec) spawnSingleSpec(spec);
+        spawnedThisFrame++;
+        const elapsed = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
+        if (elapsed >= budgetMs) break;
+      }
+
       if (cursor < catalog.length) {
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(stepSpawnBatch);
@@ -9002,11 +9027,30 @@ class SeaCreaturesManager {
       }
     };
 
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(stepSpawnBatch);
-    } else {
-      stepSpawnBatch();
-    }
+    this._kickSpawnNow = () => {
+      if (this._spawnComplete || this._spawnStarted) return;
+      if (this._spawnDelayTimer) {
+        clearTimeout(this._spawnDelayTimer);
+        this._spawnDelayTimer = null;
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(stepSpawnBatch);
+      } else {
+        stepSpawnBatch();
+      }
+    };
+
+    // 첫 WebGL 프레임과 초기 공간 전환(개인 해변 등)이 안정화된 280ms 후 백그라운드 점진 스폰 시작
+    this._spawnDelayTimer = setTimeout(() => {
+      this._spawnDelayTimer = null;
+      if (!this._spawnStarted && !this._spawnComplete) {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(stepSpawnBatch);
+        } else {
+          stepSpawnBatch();
+        }
+      }
+    }, 280);
   }
 
   _assignEcologicalHabitats() {
@@ -9635,11 +9679,19 @@ class SeaCreaturesManager {
     this._sanctuaryVisitorKey = '';
   }
 
-  setActiveSpace(spaceId = 'public') {
+  setActiveSpace(spaceId = 'public', opts = null) {
     const next = spaceId || 'public';
     this.activeSpace = next;
+    if (next === 'public' && !this._spawnComplete) {
+      this._spawnAccelerated = true;
+      const isSceneReadyNow = Boolean(window.oceanApp && window.oceanApp.isSceneReady);
+      if (isSceneReadyNow && typeof this._kickSpawnNow === 'function') {
+        this._kickSpawnNow();
+      }
+    }
     if (this.publicCreaturesGroup) {
-      this.publicCreaturesGroup.visible = (next === 'public');
+      const deferPublicShow = Boolean(next === 'public' && opts && opts.deferShow);
+      this.publicCreaturesGroup.visible = deferPublicShow ? false : (next === 'public');
     }
     Object.keys(this.realmCreatureGroups).forEach(k => {
       if (this.realmCreatureGroups[k]) {
@@ -10029,12 +10081,29 @@ class SeaCreaturesManager {
     );
   }
 
+  _shouldRenderColorThumbnail(fish, discovered = true) {
+    if (discovered) return true;
+    if (!fish) return false;
+    const devOn = Boolean(
+      typeof window !== 'undefined' &&
+      window.Game &&
+      window.Game.FEATURES &&
+      (window.Game.FEATURES.bookRevealAndMilestones || window.Game.FEATURES.marshEnhanceAndFortune)
+    );
+    if (devOn && fish.rarity !== 'legend') {
+      return true;
+    }
+    return false;
+  }
+
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
-    return `v73|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const showColor = this._shouldRenderColorThumbnail(fish, discovered);
+    return `v74|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getCreatureThumbnailUrl(fish, discovered = true, isSquare = true, renderer = null) {
     if (!fish) return '';
+    const showColor = this._shouldRenderColorThumbnail(fish, discovered);
     const cacheKey = this.getThumbCacheKey(fish, discovered, isSquare);
     if (this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
@@ -10047,12 +10116,12 @@ class SeaCreaturesManager {
       typeof renderer.setRenderTarget !== 'function' ||
       !window.Game.getShared2DCanvas
     ) {
-      return fallbackFn ? fallbackFn(fish, discovered, isSquare) : '';
+      return fallbackFn ? fallbackFn(fish, showColor, isSquare) : '';
     }
 
     const studio = this._ensureThumbStudio();
     if (!studio) {
-      return fallbackFn ? fallbackFn(fish, discovered, isSquare) : '';
+      return fallbackFn ? fallbackFn(fish, showColor, isSquare) : '';
     }
 
     const THREE = window.THREE;
@@ -10171,7 +10240,7 @@ class SeaCreaturesManager {
 
       studio.tmpBox.setFromObject(poseGroup);
       if (studio.tmpBox.isEmpty()) {
-        return fallbackFn ? fallbackFn(fish, discovered, isSquare) : '';
+        return fallbackFn ? fallbackFn(fish, showColor, isSquare) : '';
       }
       studio.tmpBox.getCenter(studio.tmpCenter);
       studio.tmpBox.getSize(studio.tmpSize);
@@ -10225,13 +10294,13 @@ class SeaCreaturesManager {
         if (pixelBuf[i] > 10) { nonZeroAlpha++; break; }
       }
       if (nonZeroAlpha === 0) {
-        return fallbackFn ? fallbackFn(fish, discovered, isSquare) : '';
+        return fallbackFn ? fallbackFn(fish, showColor, isSquare) : '';
       }
 
       const shared = window.Game.getShared2DCanvas(tw, th);
       const ctx = shared.ctx;
       if (!ctx || !ctx.getImageData || !ctx.putImageData) {
-        return fallbackFn ? fallbackFn(fish, discovered, isSquare) : '';
+        return fallbackFn ? fallbackFn(fish, showColor, isSquare) : '';
       }
 
       ctx.save();
@@ -10240,7 +10309,7 @@ class SeaCreaturesManager {
       // 서식 수심별 맑고 화사한 파랑 하늘빛 수족관 도감 배경 그라데이션
       const zKey = fish.depthZone || 'reef';
       const grad = ctx.createLinearGradient(0, 0, 0, th);
-      if (!discovered) {
+      if (!showColor) {
         grad.addColorStop(0, '#234263');
         grad.addColorStop(1, '#152b45');
       } else if (zKey === 'deep') {
@@ -10260,12 +10329,12 @@ class SeaCreaturesManager {
       ctx.fillRect(0, 0, tw, th);
 
       // 은은한 햇살 윤슬 아치 & 물방울 장식
-      ctx.fillStyle = discovered ? 'rgba(255, 255, 255, 0.12)' : 'rgba(148, 197, 238, 0.06)';
+      ctx.fillStyle = showColor ? 'rgba(255, 255, 255, 0.12)' : 'rgba(148, 197, 238, 0.06)';
       ctx.beginPath();
       ctx.ellipse(tw * 0.5, -th * 0.08, tw * 0.65, th * 0.34, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = discovered ? 'rgba(255, 255, 255, 0.24)' : 'rgba(148, 197, 238, 0.12)';
+      ctx.fillStyle = showColor ? 'rgba(255, 255, 255, 0.24)' : 'rgba(148, 197, 238, 0.12)';
       [[0.84, 0.22, 3.2], [0.89, 0.32, 2.0], [0.16, 0.72, 2.4]].forEach(([bx, by, br]) => {
         ctx.beginPath();
         ctx.arc(tw * bx, th * by, br, 0, Math.PI * 2);
@@ -10285,12 +10354,12 @@ class SeaCreaturesManager {
           const di = dstRow + x * 4;
           const alpha = a / 255;
           const inv = 1 - alpha;
-          if (discovered) {
+          if (showColor) {
             dst[di] = Math.min(255, Math.round(pixelBuf[si] + dst[di] * inv));
             dst[di + 1] = Math.min(255, Math.round(pixelBuf[si + 1] + dst[di + 1] * inv));
             dst[di + 2] = Math.min(255, Math.round(pixelBuf[si + 2] + dst[di + 2] * inv));
           } else {
-            // 미발견 생물도 맵의 실제 3D 모델 실루엣 그대로 신비롭게 표현!
+            // 미발견 전설 생물도 맵의 실제 3D 모델 실루엣 그대로 신비롭게 표현!
             dst[di] = Math.round(36 * alpha + dst[di] * inv);
             dst[di + 1] = Math.round(68 * alpha + dst[di + 1] * inv);
             dst[di + 2] = Math.round(102 * alpha + dst[di + 2] * inv);
@@ -10308,13 +10377,13 @@ class SeaCreaturesManager {
       if (ctx.roundRect) ctx.roundRect(7 * uiSc, 7 * uiSc, 42 * uiSc, 20 * uiSc, 10 * uiSc);
       else ctx.rect(7 * uiSc, 7 * uiSc, 42 * uiSc, 20 * uiSc);
       ctx.fill();
-      ctx.fillStyle = discovered ? '#e0f2fe' : '#94a3b8';
+      ctx.fillStyle = showColor ? '#e0f2fe' : '#94a3b8';
       ctx.font = `bold ${Math.round(11 * uiSc)}px "Jua", "Apple SD Gothic Neo", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(noStr, 28 * uiSc, 17.5 * uiSc);
 
-      if (!discovered) {
+      if (!showColor) {
         ctx.fillStyle = 'rgba(226, 240, 255, 0.88)';
         ctx.font = `bold ${Math.round((isSquare ? 30 : 34) * uiSc)}px "Jua", "Apple SD Gothic Neo", sans-serif`;
         ctx.fillText('?', tw * 0.5, th * (isSquare ? 0.46 : 0.50));
@@ -10329,7 +10398,7 @@ class SeaCreaturesManager {
     } catch (thumbErr) {
       // 오프스크린 촬영 실패 시 일러스트로 안전 폴백
     }
-    return fallbackFn ? fallbackFn(fish, discovered, isSquare) : '';
+    return fallbackFn ? fallbackFn(fish, showColor, isSquare) : '';
   }
 
   getCustomFishThumbnailUrl(fishData, isSquare = true, renderer = null) {

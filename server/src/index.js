@@ -8,6 +8,8 @@ import {
 import {
   handleAuthRoutes,
   recordDailyVisitInDb,
+  recordVisitInflowInDb,
+  sanitizeInflowRef,
   addDailyStayInDb,
   resetDailyVisitorsInDb,
   getAdminDbStats,
@@ -33,7 +35,7 @@ import {
   handleAdminModerationRequest
 } from './admin-analytics.js';
 
-const SHELL_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 뒤 자동 삭제
+const SHELL_TTL_MS = 72 * 60 * 60 * 1000; // 72시간(3일) 해변 유지
 const VISIT_RESET_EPOCH = 2; // 방문자 카운터 초기화 에포크
 const SHELL_LETTER_COOLDOWN_MS = 20 * 1000; // 편지 작성 최소 간격 20초
 const SHELL_LETTER_WINDOW_MS = 10 * 60 * 1000; // 10분 내 최대 5회
@@ -73,7 +75,8 @@ const CFG_KEYS = [
   'outfit',
   'headgear',
   'floatie',
-  'buddySpeciesId'
+  'buddySpeciesId',
+  'bookTitle'
 ];
 
 function clampNum(v, min, max, fallback = 0) {
@@ -89,6 +92,527 @@ function sanitizeName(raw) {
   const sliced = Array.from(cleaned).slice(0, 16).join('');
   if (Array.from(sliced).length < 1) return '윤슬다이버';
   return filterName(sliced) || '윤슬다이버';
+}
+
+function sanitizeSessionLastAction(raw) {
+  return String(raw || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 60);
+}
+
+function sanitizeSessionActSummary(raw) {
+  return String(raw || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 140);
+}
+
+const SERVER_SPACE_LABELS = {
+  public: '윤슬 해변',
+  my_sanctuary: '내 섬',
+  jelly_haven: '해파리 안식처',
+  turtle_cove: '바다거북 만',
+  coral_garden: '산호 정원',
+  star_abyss: '별빛 심해',
+  blue_cave: '푸른 동굴',
+  kelp_forest: '해초 숲',
+  sea_of_light: '빛의 바다'
+};
+
+const SERVER_SPACE_SHORT_LABELS = {
+  public: '메인해변',
+  my_sanctuary: '내섬',
+  jelly_haven: '해파리안식처',
+  turtle_cove: '바다거북만',
+  coral_garden: '산호정원',
+  star_abyss: '별빛심해',
+  blue_cave: '푸른동굴',
+  kelp_forest: '해초숲',
+  sea_of_light: '빛의바다'
+};
+
+const MAX_SERVER_ACT_STEPS = 6;
+
+function isOwnSanctuarySpace(space, selfName = '') {
+  const s = String(space || 'public').trim();
+  if (s === 'my_sanctuary') return true;
+  if (!s.startsWith('sanctuary:')) return false;
+  const owner = s.slice(10).trim();
+  const me = String(selfName || '').trim();
+  if (!owner || !me) return true;
+  if (owner === me) return true;
+  const ownerBase = owner.replace(/\d+$/, '').trim();
+  const meBase = me.replace(/\d+$/, '').trim();
+  return Boolean(ownerBase && ownerBase === meBase);
+}
+
+function getServerSpaceLabel(space, selfName = '') {
+  const s = String(space || 'public').trim();
+  if (SERVER_SPACE_LABELS[s]) return SERVER_SPACE_LABELS[s];
+  if (s.startsWith('sanctuary:')) {
+    const owner = s.slice(10).trim();
+    return isOwnSanctuarySpace(s, selfName) ? '내 섬' : (owner ? `이웃 섬(${owner})` : '이웃 섬');
+  }
+  if (s.startsWith('visit_')) return '이웃 섬';
+  return '윤슬 해변';
+}
+
+function getServerSpaceShortTag(space, selfName = '') {
+  const s = String(space || 'public').trim();
+  if (SERVER_SPACE_SHORT_LABELS[s]) return SERVER_SPACE_SHORT_LABELS[s];
+  if (s.startsWith('sanctuary:')) {
+    return isOwnSanctuarySpace(s, selfName) ? '내섬' : '이웃섬';
+  }
+  if (s.startsWith('visit_')) return '이웃섬';
+  return '메인해변';
+}
+
+function isServerSpaceStep(step) {
+  if (!step) return false;
+  if (step === '이웃섬') return true;
+  return Object.values(SERVER_SPACE_SHORT_LABELS).includes(step);
+}
+
+function normalizeActionSpacePrefix(lastAction, space, selfName = '') {
+  const text = sanitizeSessionLastAction(lastAction);
+  if (!text) return '';
+  const correctLabel = getServerSpaceLabel(space, selfName);
+  const body = text.replace(/^\[[^\]]+\]\s*/, '').trim();
+  return sanitizeSessionLastAction(body ? `[${correctLabel}] ${body}` : `[${correctLabel}]`);
+}
+
+function ensureSessionTrailState(session) {
+  if (!session) return;
+  if (!Array.isArray(session.actTrail)) {
+    session.actTrail = [];
+    session.actTrailTruncated = false;
+  }
+}
+
+function pushServerActStep(session, stepLabel, { isFiller = false, isChat = false } = {}) {
+  if (!session) return false;
+  ensureSessionTrailState(session);
+  const step = String(stepLabel || '').trim().slice(0, 24);
+  if (!step) return false;
+  const trail = session.actTrail;
+  const last = trail.length > 0 ? trail[trail.length - 1] : '';
+
+  if (isChat) {
+    if (last === '채팅') {
+      trail[trail.length - 1] = '채팅(2)';
+      session.lastWalkWasFiller = false;
+      return true;
+    }
+    const chatMatch = /^채팅\((\d+)\)$/.exec(last);
+    if (chatMatch) {
+      const nextCnt = Math.min(999, (Number(chatMatch[1]) || 1) + 1);
+      trail[trail.length - 1] = `채팅(${nextCnt})`;
+      session.lastWalkWasFiller = false;
+      return true;
+    }
+  }
+
+  if (step === '편지작성' && last === '편지창(미작성)') {
+    trail[trail.length - 1] = '편지작성';
+    session.lastWalkWasFiller = false;
+    return true;
+  }
+
+  if (isFiller) {
+    if (last && !isServerSpaceStep(last)) {
+      return false;
+    }
+  } else if (step === '산책' && last === '산책') {
+    session.lastWalkWasFiller = false;
+    return false;
+  } else if (!isServerSpaceStep(step) && last === '산책' && session.lastWalkWasFiller) {
+    trail[trail.length - 1] = step;
+    session.lastWalkWasFiller = false;
+    return true;
+  }
+
+  if (last === step) return false;
+
+  session.lastWalkWasFiller = Boolean(isFiller);
+  trail.push(step);
+  while (trail.length > MAX_SERVER_ACT_STEPS) {
+    trail.shift();
+    session.actTrailTruncated = true;
+  }
+  return true;
+}
+
+function formatServerActTrail(session, now = Date.now()) {
+  if (!session) return '';
+  ensureSessionTrailState(session);
+  const trail = session.actTrail;
+  const spaceShort = session.lastTrailSpace || getServerSpaceShortTag(session.space, session.name);
+  const connectedAgo = now - (Number(session.connectedAt) || now);
+  if (
+    !session.actTrailTruncated &&
+    !session.hasAnyMeaningfulActivity &&
+    !session.sawMovingOnce &&
+    (trail.length === 0 || (trail.length === 1 && isServerSpaceStep(trail[0])))
+  ) {
+    // 배포 직후 재시작 등으로 이력이 초기화된 장기 접속자(2분 초과)는 가짜 '이동 없음'으로 DB를 덮지 않음
+    if (connectedAgo > 120000) return '';
+    return `${trail[0] || spaceShort} → 이동 없음`;
+  }
+  if (trail.length === 0) {
+    if (connectedAgo > 120000) return '';
+    return `${spaceShort} → 이동 없음`;
+  }
+  const prefix = session.actTrailTruncated ? '… → ' : '';
+  return sanitizeSessionActSummary(`${prefix}${trail.join(' → ')}`);
+}
+
+function parseLegacyModalAction(body) {
+  const b = String(body || '').trim();
+  if (!b) return null;
+  if (b.includes('조개편지 읽는 중')) return { step: '편지열람', meaningful: '조개편지 열람' };
+  if (b.includes('조개편지 작성 창')) return { step: '편지창(미작성)', meaningful: '편지창 열람(미작성)' };
+  if (b.includes('캐릭터 코디')) return { step: '코디', meaningful: '캐릭터 코디' };
+  if (b.includes('모찌 상점')) return { step: '모찌상점', meaningful: '모찌 상점 구경' };
+  if (b.includes('사진 촬영')) return { step: '사진촬영', meaningful: '사진 촬영' };
+  if (b.includes('모찌 O/X')) return { step: '모찌퀴즈', meaningful: '모찌 O/X 퀴즈' };
+  if (b.includes('NPC 운세')) return { step: 'NPC대화', meaningful: 'NPC 대화' };
+  if (b.includes('내 섬 꾸미기')) return { step: '섬꾸미기', meaningful: '내 섬 꾸미기' };
+  if (b.includes('물고기 돌보기')) return { step: '내물고기', meaningful: '내 물고기 돌보기' };
+  if (b.includes('바다 도감')) return { step: '도감', meaningful: '바다 도감 열람' };
+  if (b.includes('방명록 열람')) return { step: '방명록', meaningful: '방명록 열람' };
+  if (b.includes('프로필·로그인')) return { isUtilityModal: true, meaningful: '프로필·로그인 창' };
+  if (
+    b.includes('섬 지도') ||
+    b.includes('소리 믹서') ||
+    b.includes('(ASMR) 믹서') ||
+    b.includes('출석 도장판') ||
+    b.includes('바다 채널 선택') ||
+    b.includes('문의·건의')
+  ) {
+    return { ignore: true };
+  }
+  return null;
+}
+
+function resolveIdleLastActionText(session, spaceLabel, now) {
+  if (!session.hasAnyMeaningfulActivity && !session.sawMovingOnce && !session.lastMeaningfulAction) {
+    if (now - (Number(session.connectedAt) || now) > 120000) {
+      return '';
+    }
+    return sanitizeSessionLastAction(`[${spaceLabel}] 입장 직후 이동 없이 대기`);
+  }
+  if (session.lastMeaningfulAction) {
+    const idleSec = session.idleStartAt ? Math.floor(Math.max(0, now - session.idleStartAt) / 1000) : 0;
+    const suffix = idleSec < 60 ? '직후' : '후 대기 중';
+    return sanitizeSessionLastAction(`[${spaceLabel}] ${session.lastMeaningfulAction} ${suffix}`);
+  }
+  return sanitizeSessionLastAction(`[${spaceLabel}] 머무르며 풍경·파도 감상 중`);
+}
+
+function applyClientActivityReport(session, msg, now = Date.now()) {
+  if (!session || !msg || typeof msg !== 'object') return;
+  ensureSessionTrailState(session);
+  const space = String(session.space || 'public').trim();
+  const selfName = String(session.name || '').trim();
+  const spaceLabel = getServerSpaceLabel(space, selfName);
+  const spaceShort = getServerSpaceShortTag(space, selfName);
+
+  if (session.lastTrailSpace !== spaceShort) {
+    session.lastTrailSpace = spaceShort;
+    session.walkStartAt = 0;
+    pushServerActStep(session, spaceShort);
+  } else if (session.actTrail.length === 0) {
+    pushServerActStep(session, spaceShort);
+  }
+
+  const hasLa = typeof msg.la === 'string' && msg.la.trim().length > 0;
+  const hasAs = typeof msg.as === 'string' && msg.as.trim().length > 0;
+  const isV2 = Number(msg.av) >= 2 || (hasAs && msg.as.includes('→'));
+
+  if (isV2) {
+    session.clientActVersion = 2;
+    session.clientActActive = true;
+    if (hasLa) {
+      session.lastAction = normalizeActionSpacePrefix(msg.la, space, selfName);
+      const body = sanitizeSessionLastAction(msg.la).replace(/^\[[^\]]+\]\s*/, '').trim();
+      const isIdleEntrance = body.includes('입장 직후 이동 없이 대기');
+      const isIdleGeneric = body.includes('풍경·파도 감상 중');
+      const isWalkBody = body.includes('산책') || body.includes('둘러보는 중');
+      const isModalOpenBody = /(?:읽는 중|열람 중|코디\(옷장\) 중|퀴즈 중|대화 중|꾸미기 중|돌보기·꾸미기 중|촬영·저장 중|구경 중|설정 중|확인 중|작성 중)$/.test(body);
+      session.clientModalAt = isModalOpenBody ? now : 0;
+
+      if (!isIdleEntrance && !isIdleGeneric) {
+        let stripped = body.replace(/\s*(?:직후|후 대기 중)$/, '').trim();
+
+        if (isWalkBody) {
+          session.sawMovingOnce = true;
+          session.hasAnyMeaningfulActivity = true;
+          session.idleStartAt = 0;
+          if (!session.lastMeaningfulAction || now - (session.lastCoreActionAt || 0) >= 10000) {
+            session.lastMeaningfulAction = spaceShort === '내섬' ? '내 섬 산책' : '해변 산책';
+            session.lastMeaningfulAt = now;
+          }
+        } else if (stripped) {
+          session.hasAnyMeaningfulActivity = true;
+          if (!body.includes('직후') && !body.includes('대기 중')) {
+            session.idleStartAt = 0;
+            if (!body.includes('프로필·로그인')) {
+              session.lastCoreActionAt = now;
+            }
+          }
+          session.lastMeaningfulAction = stripped.slice(0, 32);
+          session.lastMeaningfulAt = now;
+        }
+      }
+    }
+    if (hasAs) {
+      session.activitySummary = sanitizeSessionActSummary(msg.as);
+      const tokens = msg.as
+        .split('→')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const hadEllipsis = tokens[0] === '…';
+      const cleaned = (hadEllipsis ? tokens.slice(1) : tokens).filter(t => t !== '이동 없음');
+      if (cleaned.length > 0) {
+        session.actTrail = cleaned.slice(-MAX_SERVER_ACT_STEPS);
+        session.actTrailTruncated = hadEllipsis || tokens.length - (hadEllipsis ? 1 : 0) > MAX_SERVER_ACT_STEPS;
+        if (cleaned.length >= 2 || !isServerSpaceStep(cleaned[0])) {
+          session.hasAnyMeaningfulActivity = true;
+        }
+      }
+    }
+    return;
+  }
+
+  // 구버전(v1) 클라이언트 하위 호환: 구식 고정 나열(·) 대신 서버 시간순 타임라인으로 정제
+  session.clientActVersion = 1;
+  if (hasLa) {
+    const body = sanitizeSessionLastAction(msg.la).replace(/^\[[^\]]+\]\s*/, '').trim();
+    const modalInfo = parseLegacyModalAction(body);
+    if (modalInfo) {
+      if (modalInfo.ignore) {
+        // 부수 유틸 창(지도/ASMR/출석/채널/문의)은 노이즈이므로 저장하지 않고 무시
+      } else {
+        session.idleStartAt = 0;
+        session.walkStartAt = 0;
+        if (modalInfo.isUtilityModal) {
+          session.clientModalAt = now;
+          if (modalInfo.meaningful) {
+            session.lastMeaningfulAction = modalInfo.meaningful;
+            session.lastMeaningfulAt = now;
+          }
+          session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] ${body}`);
+        } else {
+          session.hasAnyMeaningfulActivity = true;
+          session.clientModalAt = now;
+          session.lastCoreActionAt = now;
+          session.lastMeaningfulAction = modalInfo.meaningful;
+          session.lastMeaningfulAt = now;
+          pushServerActStep(session, modalInfo.step);
+          session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] ${body}`);
+        }
+      }
+    } else if (body.includes('풍경·파도 감상 중')) {
+      session.clientModalAt = 0;
+      session.walkStartAt = 0;
+      session.idleStartAt = session.idleStartAt || now;
+      session.lastAction = resolveIdleLastActionText(session, spaceLabel, now);
+    } else if (body.includes('입장 직후 이동 없이 대기')) {
+      session.clientModalAt = 0;
+      session.idleStartAt = session.idleStartAt || now;
+      session.lastAction = resolveIdleLastActionText(session, spaceLabel, now);
+    } else if (body) {
+      session.clientModalAt = 0;
+      session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] ${body}`);
+      if (!body.includes('산책') && !body.includes('둘러보는 중')) {
+        session.hasAnyMeaningfulActivity = true;
+        session.lastCoreActionAt = now;
+        session.lastMeaningfulAction = body.slice(0, 32);
+        session.lastMeaningfulAt = now;
+      }
+    }
+  }
+  session.activitySummary = formatServerActTrail(session, now);
+}
+
+function updateSessionActivityFallback(session, eventType, detail = '') {
+  if (!session) return;
+  const now = Date.now();
+  ensureSessionTrailState(session);
+
+  const pose = session.pose || {};
+  const space = String(session.space || 'public').trim();
+  const selfName = String(session.name || '').trim();
+  const spaceLabel = getServerSpaceLabel(space, selfName);
+  const spaceShort = getServerSpaceShortTag(space, selfName);
+
+  if (session.lastTrailSpace !== spaceShort) {
+    session.lastTrailSpace = spaceShort;
+    session.walkStartAt = 0;
+    pushServerActStep(session, spaceShort);
+  } else if (session.actTrail.length === 0) {
+    pushServerActStep(session, spaceShort);
+  }
+
+  let explicitState = '';
+  let explicitMeaningful = '';
+  let explicitStep = '';
+  let isChatStep = false;
+
+  if (eventType === 'chat') {
+    explicitState = '말풍선 채팅 대화';
+    explicitMeaningful = '채팅 대화';
+    explicitStep = '채팅';
+    isChatStep = true;
+  } else if (eventType === 'emote') {
+    explicitState = '인사·감정표현';
+    explicitMeaningful = '인사·감정표현';
+    explicitStep = '감정표현';
+  } else if (eventType === 'act') {
+    const actId = String(detail || '');
+    if (actId.startsWith('cf_marsh_') || actId.startsWith('cf_roast_') || actId === 'cf_jackpot') {
+      explicitState = '모닥불 마시멜로 굽기';
+      explicitMeaningful = '모닥불 마시멜로 굽기';
+      explicitStep = '마시멜로';
+    } else if (actId === 'cf_jelly_jackpot' || actId.startsWith('jelly_jump_')) {
+      explicitState = '해파리 트램펄린 점프';
+      explicitMeaningful = '해파리 트램펄린 점프';
+      explicitStep = '해파리점프';
+    } else if (actId.startsWith('mochi_quiz_')) {
+      explicitState = '모찌 바다 O/X 퀴즈';
+      explicitMeaningful = '모찌 바다 O/X 퀴즈';
+      explicitStep = '모찌퀴즈';
+    } else if (actId && actId !== 'jump') {
+      explicitState = '바다생물 교감·쓰다듬기';
+      explicitMeaningful = '바다생물 교감·쓰다듬기';
+      explicitStep = '생물교감';
+    }
+  } else if (eventType === 'letterWrite') {
+    explicitState = '조개편지 작성 완료';
+    explicitMeaningful = '조개편지 작성';
+    explicitStep = '편지작성';
+  } else if (eventType === 'shellDrop') {
+    explicitState = '해변 조개 놓기';
+    explicitMeaningful = '해변 조개 놓기';
+    explicitStep = '해변조개';
+  } else if (eventType === 'letterLike') {
+    explicitState = '조개편지 공감(하트)';
+    explicitMeaningful = '조개편지 공감';
+    explicitStep = '편지공감';
+  } else if (eventType === 'decor') {
+    explicitState = '내 섬 꾸미기';
+    explicitMeaningful = '내 섬 꾸미기';
+    explicitStep = '섬꾸미기';
+  } else if (eventType === 'cheer') {
+    explicitState = '이웃 섬 방명록 작성';
+    explicitMeaningful = '이웃 섬 방명록 작성';
+    explicitStep = '방명록';
+  } else if (eventType === 'statue') {
+    explicitState = '물섬 동상 하트 누르기';
+    explicitMeaningful = '물섬 동상 공감';
+    explicitStep = '동상공감';
+  } else if (eventType === 'myFish') {
+    explicitState = '나만의 물고기 돌보기';
+    explicitMeaningful = '내 물고기 돌보기';
+    explicitStep = '내물고기';
+  } else if (eventType === 'friend') {
+    explicitState = '친구 신청·교류';
+    explicitMeaningful = '친구 신청·교류';
+    explicitStep = '친구교류';
+  }
+
+  if (explicitState) {
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.walkStartAt = 0;
+    session.lastCoreActionAt = now;
+    session.clientModalAt = 0;
+    session.lastMeaningfulAction = explicitMeaningful || explicitState;
+    session.lastMeaningfulAt = now;
+    if (explicitStep) {
+      pushServerActStep(session, explicitStep, { isChat: isChatStep });
+    }
+    session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] ${explicitState}`);
+    session.activitySummary = formatServerActTrail(session);
+    return;
+  }
+
+  if (pose.sw && Number(pose.sm) === 2) {
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.walkStartAt = 0;
+    session.lastCoreActionAt = now;
+    session.clientModalAt = 0;
+    session.lastMeaningfulAction = '바다생물 유영';
+    session.lastMeaningfulAt = now;
+    pushServerActStep(session, '생물유영');
+    session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] 바다생물과 함께 유영 중`);
+  } else if (pose.uw) {
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.walkStartAt = 0;
+    session.lastCoreActionAt = now;
+    session.clientModalAt = 0;
+    session.lastMeaningfulAction = '바다수영';
+    session.lastMeaningfulAt = now;
+    pushServerActStep(session, '바다수영');
+    session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] 바닷속 잠수 수영 중`);
+  } else if (pose.sf) {
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.walkStartAt = 0;
+    session.lastCoreActionAt = now;
+    session.clientModalAt = 0;
+    session.lastMeaningfulAction = '바다수영';
+    session.lastMeaningfulAt = now;
+    pushServerActStep(session, '바다수영');
+    session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] 수면 위 헤엄치는 중`);
+  } else if (pose.ot || pose.tw) {
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.walkStartAt = 0;
+    session.lastCoreActionAt = now;
+    session.clientModalAt = 0;
+    session.lastMeaningfulAction = 'ASMR 누워 휴식';
+    session.lastMeaningfulAt = now;
+    pushServerActStep(session, '휴식·ASMR');
+    session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] 누워서 파도소리(ASMR) 휴식 중`);
+  } else if (pose.rs) {
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.walkStartAt = 0;
+    session.lastCoreActionAt = now;
+    session.clientModalAt = 0;
+    session.lastMeaningfulAction = '앉아서 휴식';
+    session.lastMeaningfulAt = now;
+    pushServerActStep(session, '휴식·ASMR');
+    session.lastAction = sanitizeSessionLastAction(`[${spaceLabel}] 모닥불·의자에 앉아 쉬는 중`);
+  } else if (pose.mv) {
+    session.sawMovingOnce = true;
+    session.hasAnyMeaningfulActivity = true;
+    session.idleStartAt = 0;
+    session.clientModalAt = 0;
+    if (!session.walkStartAt) session.walkStartAt = now;
+    const walkDurMs = now - session.walkStartAt;
+    if (walkDurMs >= 4000) {
+      pushServerActStep(session, '산책', { isFiller: walkDurMs < 20000 });
+    }
+    if (!session.lastMeaningfulAction || now - (session.lastCoreActionAt || 0) >= 10000) {
+      session.lastMeaningfulAction = spaceShort === '내섬' ? '내 섬 산책' : '해변 산책';
+      session.lastMeaningfulAt = now;
+    }
+    session.lastAction = sanitizeSessionLastAction(
+      `[${spaceLabel}] ${spaceShort === '내섬' ? '내 섬 둘러보는 중' : '해변 산책·이동 중'}`
+    );
+  } else if (eventType === 'pose') {
+    session.walkStartAt = 0;
+    const modalRecentlyActive = Boolean(session.clientModalAt && now - session.clientModalAt <= 20000);
+    if (modalRecentlyActive && session.lastAction) {
+      session.lastAction = normalizeActionSpacePrefix(session.lastAction, space, selfName);
+    } else {
+      session.idleStartAt = session.idleStartAt || now;
+      session.lastAction = resolveIdleLastActionText(session, spaceLabel, now);
+    }
+  } else if (!session.lastAction) {
+    session.lastAction = resolveIdleLastActionText(session, spaceLabel, now);
+  }
+
+  session.activitySummary = formatServerActTrail(session, now);
 }
 
 const VALID_FISH_ACCESSORIES = new Set([
@@ -166,7 +690,7 @@ function sanitizeCfg(raw) {
   for (const k of CFG_KEYS) {
     if (typeof raw[k] === 'string') {
       const v = raw[k].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-      if (v || k === 'buddySpeciesId') out[k] = v;
+      if (v || k === 'buddySpeciesId' || k === 'bookTitle') out[k] = v;
     }
   }
   if (raw.customFish && typeof raw.customFish === 'object') {
@@ -265,6 +789,7 @@ function publicShellView(sh, viewerKeys = []) {
     z: Number(sh.z) || 0,
     rotY: Number(sh.rotY) || 0,
     message: sh.message ? String(sh.message) : '',
+    topic: sh.topic ? String(sh.topic) : '',
     author: sh.author ? String(sh.author) : '',
     likes,
     likedByMe,
@@ -474,8 +999,127 @@ export class MulseomRoom extends DurableObject {
     this._roomShells = null;
     this._deletedShellIds = null;
     this._statueLikes = null;
+    this._marshKing = null;
+    this._marshKingLoaded = false;
+    this._lanternState = null;
+    this._lanternStateLoaded = false;
     this._backfilledShellArchive = false;
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  async _ensureMarshKingLoaded() {
+    const todayKey = getKstDateKey();
+    if (!this._marshKingLoaded) {
+      this._marshKingLoaded = true;
+      try {
+        const saved = await this.ctx.storage.get('marsh_king');
+        if (saved && typeof saved === 'object' && saved.dateKey === todayKey && Number(saved.level) >= 1) {
+          this._marshKing = {
+            id: String(saved.id || ''),
+            name: sanitizeName(saved.name),
+            ownerId: String(saved.ownerId || ''),
+            level: Math.max(1, Math.min(10, Math.floor(Number(saved.level) || 1))),
+            updatedAt: Number(saved.updatedAt) || Date.now(),
+            dateKey: todayKey
+          };
+        } else {
+          this._marshKing = null;
+        }
+      } catch (e) {
+        this._marshKing = null;
+      }
+    } else if (this._marshKing && this._marshKing.dateKey !== todayKey) {
+      this._marshKing = null;
+    }
+    return this._marshKing;
+  }
+
+  async _tryClaimMarshKing(session, rawLevel) {
+    if (!session || !session.joined) return null;
+    const lv = Math.floor(Number(rawLevel) || 0);
+    if (lv < 1 || lv > 10) return null;
+    const cur = await this._ensureMarshKingLoaded();
+    const todayKey = getKstDateKey();
+    if (cur && cur.dateKey === todayKey && lv < Number(cur.level || 0)) {
+      return null;
+    }
+    const nextKing = {
+      id: String(session.id || ''),
+      name: sanitizeName(session.name),
+      ownerId: String(session.memberUid || session.anonymousId || session.visitToken || ''),
+      level: lv,
+      updatedAt: Date.now(),
+      dateKey: todayKey
+    };
+    this._marshKing = nextKing;
+    this._marshKingLoaded = true;
+    try {
+      await this.ctx.storage.put('marsh_king', nextKing);
+    } catch (e) {}
+    this._broadcast({
+      t: 'marsh_king',
+      marshKing: nextKing
+    });
+    return nextKing;
+  }
+
+  async _ensureLanternStateLoaded(now = Date.now()) {
+    if (!this._lanternStateLoaded) {
+      this._lanternStateLoaded = true;
+      try {
+        const saved = await this.ctx.storage.get('lantern_state');
+        if (saved && typeof saved === 'object') {
+          this._lanternState = {
+            count: Math.max(0, Math.min(4, Math.floor(Number(saved.count) || 0))),
+            goal: 5,
+            festivalEndsAt: Number(saved.festivalEndsAt) || 0,
+            festivalSeq: Math.max(0, Math.floor(Number(saved.festivalSeq) || 0))
+          };
+        }
+      } catch (e) {
+        this._lanternState = null;
+      }
+    }
+    if (!this._lanternState) {
+      this._lanternState = { count: 0, goal: 5, festivalEndsAt: 0, festivalSeq: 0 };
+    }
+    if (this._lanternState.festivalEndsAt > 0 && this._lanternState.festivalEndsAt <= now) {
+      this._lanternState.festivalEndsAt = 0;
+    }
+    return {
+      count: this._lanternState.festivalEndsAt > now ? 0 : Math.max(0, Math.min(4, this._lanternState.count)),
+      goal: 5,
+      festivalEndsAt: this._lanternState.festivalEndsAt > now ? this._lanternState.festivalEndsAt : 0,
+      festivalSeq: this._lanternState.festivalSeq
+    };
+  }
+
+  async _recordLanternLaunch(now = Date.now()) {
+    await this._ensureLanternStateLoaded(now);
+    const st = this._lanternState;
+    const isFestivalActive = st.festivalEndsAt > now;
+    let festivalTriggered = false;
+    if (!isFestivalActive) {
+      st.count = Math.max(0, Math.floor(Number(st.count) || 0)) + 1;
+      if (st.count >= 5) {
+        st.count = 0;
+        st.festivalSeq = Math.max(0, Math.floor(Number(st.festivalSeq) || 0)) + 1;
+        st.festivalEndsAt = now + 45000;
+        festivalTriggered = true;
+      }
+    }
+    try {
+      await this.ctx.storage.put('lantern_state', st);
+    } catch (e) {}
+    return {
+      state: {
+        count: st.festivalEndsAt > now ? 0 : st.count,
+        goal: 5,
+        festivalEndsAt: st.festivalEndsAt > now ? st.festivalEndsAt : 0,
+        festivalSeq: st.festivalSeq
+      },
+      festivalTriggered
+    };
   }
 
   async _loadStatueLikes(forceRefresh = false) {
@@ -773,7 +1417,13 @@ export class MulseomRoom extends DurableObject {
     const onlinePeers = [];
     for (const { ws: peerWs, session: peerSess } of joinedSessions) {
       if (peerSess && (peerSess.visitToken || peerSess.id)) {
+        const canonicalKey = buildCanonicalVisitorKey(
+          peerSess.memberUid || '',
+          peerSess.anonymousId || '',
+          peerSess.visitToken || peerSess.id
+        );
         onlineTokens.push(String(peerSess.visitToken || peerSess.id));
+        if (canonicalKey) onlineTokens.push(canonicalKey);
       }
       if (peerSess) {
         onlinePeers.push({
@@ -786,6 +1436,8 @@ export class MulseomRoom extends DurableObject {
           anonymousId: String(peerSess.anonymousId || ''),
           ipKey: String(peerSess.ipKey || ''),
           lastChatText: String(peerSess.lastChatText || ''),
+          lastAction: normalizeActionSpacePrefix(peerSess.lastAction || '', peerSess.space, peerSess.name),
+          activitySummary: String(peerSess.activitySummary || ''),
           member: Boolean(peerSess.member)
         });
       }
@@ -806,14 +1458,18 @@ export class MulseomRoom extends DurableObject {
     });
   }
 
-  async _commitPendingFgStay(ws, session, now = Date.now()) {
+  async _commitPendingFgStay(ws, session, now = Date.now(), allowZeroSec = false) {
     if (!session) return;
     const pendingSec = Math.max(0, Math.min(3600, Math.round(Number(session.pendingFgSec) || 0)));
-    if (pendingSec <= 0) return;
+    const hasAction = Boolean(session.lastAction || session.activitySummary);
+    const actionSig = hasAction ? `${session.lastAction || ''}|${session.activitySummary || ''}` : '';
+    const actionChanged = Boolean(allowZeroSec && actionSig && actionSig !== (session.lastCommittedActionSig || ''));
+    if (pendingSec <= 0 && !actionChanged) return;
 
     session.pendingFgSec = 0;
     session.lastFgDbCommitAt = now;
     session.lastStayFlushedAt = now;
+    if (actionSig) session.lastCommittedActionSig = actionSig;
     if (ws) {
       try {
         ws.serializeAttachment(session);
@@ -837,7 +1493,9 @@ export class MulseomRoom extends DurableObject {
         isMember: Boolean(session.member),
         memberUid: session.memberUid || '',
         anonymousId: session.anonymousId || '',
-        isAdmin: Boolean(session.isAdmin)
+        isAdmin: Boolean(session.isAdmin),
+        lastAction: normalizeActionSpacePrefix(session.lastAction || '', session.space, session.name),
+        activitySummary: session.activitySummary || ''
       }
     );
   }
@@ -848,7 +1506,7 @@ export class MulseomRoom extends DurableObject {
     // 버퍼링된 pendingFgSec만 조건 충족(force 또는 60초 누적) 시 DB에 커밋하고 단순 연결 유지 시간은 합산하지 않습니다.
     if (session.stayMode === 'v2_fg') {
       if (force || (Number(session.pendingFgSec) || 0) >= 60) {
-        await this._commitPendingFgStay(ws, session, now);
+        await this._commitPendingFgStay(ws, session, now, Boolean(force));
       }
       return;
     }
@@ -866,13 +1524,19 @@ export class MulseomRoom extends DurableObject {
     const elapsedMs = Math.max(0, effectiveNow - lastFlush);
     if (!force && elapsedMs < 25000) return;
     const deltaSec = Math.max(0, Math.min(600, Math.round(elapsedMs / 1000)));
+    const hasAction = Boolean(session.lastAction || session.activitySummary);
+    const actionSig = hasAction ? `${session.lastAction || ''}|${session.activitySummary || ''}` : '';
+    const actionChanged = Boolean(force && actionSig && actionSig !== (session.lastCommittedActionSig || ''));
     session.lastStayFlushedAt = effectiveNow;
+    if ((deltaSec > 0 || actionChanged) && actionSig) {
+      session.lastCommittedActionSig = actionSig;
+    }
     try {
       ws.serializeAttachment(session);
     } catch (e) {
       // 무시
     }
-    if (deltaSec > 0) {
+    if (deltaSec > 0 || actionChanged) {
       const canonicalKey = buildCanonicalVisitorKey(
         session.memberUid || '',
         session.anonymousId || '',
@@ -890,7 +1554,9 @@ export class MulseomRoom extends DurableObject {
           isMember: Boolean(session.member),
           memberUid: session.memberUid || '',
           anonymousId: session.anonymousId || '',
-          isAdmin: Boolean(session.isAdmin)
+          isAdmin: Boolean(session.isAdmin),
+          lastAction: session.lastAction || '',
+          activitySummary: session.activitySummary || ''
         }
       );
     }
@@ -953,7 +1619,7 @@ export class MulseomRoom extends DurableObject {
     }
   }
 
-  _evictDuplicateUserSessions(currentWs, { visitToken = '', memberUid = '', ipKey = '', requestedName = '' } = {}) {
+  _evictDuplicateUserSessions(currentWs, { visitToken = '', anonymousId = '', memberUid = '', ipKey = '', requestedName = '' } = {}) {
     const now = Date.now();
     const cleanBase = sanitizeName(requestedName).replace(/\d+$/, '');
     const allSockets = this.ctx.getWebSockets();
@@ -964,7 +1630,9 @@ export class MulseomRoom extends DurableObject {
         const s = ws.deserializeAttachment();
         if (!s || !s.joined) continue;
         const sameVisit = Boolean(visitToken && s.visitToken && s.visitToken === visitToken);
+        const sameAnon = Boolean(anonymousId && s.anonymousId && s.anonymousId === anonymousId);
         const sameMember = Boolean(memberUid && s.memberUid && s.memberUid === memberUid);
+        const sameBrowser = Boolean(sameVisit || sameAnon);
         const peerBase = String(s.name || '').trim().replace(/\d+$/, '');
         const peerIdleMs = now - Number(s.lastSeenAt || s.lastPoseAt || s.connectedAt || 0);
         const sameIpGhost = Boolean(
@@ -977,12 +1645,12 @@ export class MulseomRoom extends DurableObject {
           peerIdleMs > 120000
         );
         if (sameVisit || sameMember || sameIpGhost) {
-          toEvict.push({ ws, session: s, sameMember });
+          toEvict.push({ ws, session: s, sameMember, sameBrowser });
         }
       } catch (e) {}
     }
     for (const item of toEvict) {
-      if (item.sameMember) {
+      if (item.sameMember && !item.sameBrowser) {
         this._safeSend(
           item.ws,
           JSON.stringify({
@@ -991,14 +1659,12 @@ export class MulseomRoom extends DurableObject {
             msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
           })
         );
-        this._evictGhostSocket(item.ws, item.session, null, 4002, 'session_replaced');
-      } else {
-        this._evictGhostSocket(item.ws, item.session, null, 4000, 'idle_stale');
       }
+      this._evictGhostSocket(item.ws, item.session, null, 4001, 'duplicate_session');
     }
   }
 
-  _evictMemberAcrossOtherChannels(memberUid, excludeSessionId = '', currentRoom = '') {
+  _evictMemberAcrossOtherChannels(memberUid, excludeSessionId = '', currentRoom = '', anonymousId = '') {
     const cleanUid = String(memberUid || '').trim();
     if (!cleanUid || !this.env || !this.env.ROOMS) return;
     for (const ch of CHANNEL_DEFS) {
@@ -1011,7 +1677,8 @@ export class MulseomRoom extends DurableObject {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             memberUid: cleanUid,
-            excludeSessionId: String(excludeSessionId || '').trim()
+            excludeSessionId: String(excludeSessionId || '').trim(),
+            anonymousId: String(anonymousId || '').trim()
           })
         }).catch(() => {});
       } catch (e) {}
@@ -1254,21 +1921,25 @@ export class MulseomRoom extends DurableObject {
       }
       const targetUid = String(body.memberUid || '').trim();
       const excludeSid = String(body.excludeSessionId || '').trim();
+      const targetAnonId = String(body.anonymousId || '').trim();
       let evicted = 0;
       if (targetUid) {
         for (const ws of this.ctx.getWebSockets()) {
           try {
             const s = ws.deserializeAttachment();
             if (s && s.joined && s.memberUid === targetUid && s.id !== excludeSid) {
-              this._safeSend(
-                ws,
-                JSON.stringify({
-                  t: 'session_replaced',
-                  code: 'session_replaced',
-                  msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
-                })
-              );
-              this._evictGhostSocket(ws, s, null, 4002, 'session_replaced');
+              const sameBrowser = Boolean(targetAnonId && s.anonymousId && s.anonymousId === targetAnonId);
+              if (!sameBrowser) {
+                this._safeSend(
+                  ws,
+                  JSON.stringify({
+                    t: 'session_replaced',
+                    code: 'session_replaced',
+                    msg: '다른 기기에서 같은 계정으로 로그인되어 현재 기기에서는 로그아웃되었어요.'
+                  })
+                );
+              }
+              this._evictGhostSocket(ws, s, null, 4001, 'duplicate_session');
               evicted++;
             }
           } catch (e) {}
@@ -1361,7 +2032,22 @@ export class MulseomRoom extends DurableObject {
       lastFgHbAt: nowInit,
       lastFgSeq: 0,
       pendingFgSec: 0,
-      lastFgDbCommitAt: nowInit
+      lastFgDbCommitAt: nowInit,
+      lastAction: '[윤슬 해변] 입장 직후 이동 없이 대기',
+      activitySummary: '메인해변 → 이동 없음',
+      actTrail: [],
+      actTrailTruncated: false,
+      lastTrailSpace: '',
+      lastMeaningfulAction: '',
+      lastMeaningfulAt: 0,
+      lastCoreActionAt: 0,
+      idleStartAt: 0,
+      walkStartAt: 0,
+      lastWalkWasFiller: false,
+      clientModalAt: 0,
+      clientActVersion: 0,
+      lastCommittedActionSig: '',
+      clientActActive: false
     };
 
     this.ctx.acceptWebSocket(server);
@@ -1406,6 +2092,7 @@ export class MulseomRoom extends DurableObject {
     const maxPlayers = Math.max(2, parseInt(this.env.MAX_PLAYERS || '50', 10) || 50);
 
     if (msg.t === 'leave') {
+      applyClientActivityReport(session, msg, now);
       await this._handleDisconnect(ws);
       try {
         ws.close(1000, 'client_leave');
@@ -1426,11 +2113,13 @@ export class MulseomRoom extends DurableObject {
       const cleanAnonId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
       const requestedName = sanitizeName(msg.name);
 
-      const [verifiedUid, stats, allShells, statueLikes] = await Promise.all([
+      const [verifiedUid, stats, allShells, statueLikes, marshKing, lanternState] = await Promise.all([
         verifyMemberToken(this.env, msg.auth),
         this._loadTodayStats(),
         this._loadRoomShells(now),
-        this._loadStatueLikes()
+        this._loadStatueLikes(),
+        this._ensureMarshKingLoaded(),
+        this._ensureLanternStateLoaded(now)
       ]);
 
       // 영구 차단(블랙리스트) 여부 즉시 확인: 회원 user_id, 비회원 anonymous_id, visit_token, IP 중 하나라도 차단되어 있으면 접속 거부
@@ -1458,12 +2147,13 @@ export class MulseomRoom extends DurableObject {
       // 같은 유저(동일 visitToken / 동일 소셜 계정 memberUid / 동일 IP 유령 세션)가 재접속·로그인할 때 이전 유령 캐릭터를 먼저 즉시 정리!
       this._evictDuplicateUserSessions(ws, {
         visitToken: cleanVisitToken,
+        anonymousId: cleanAnonId,
         memberUid: verifiedUid || '',
         ipKey: session.ipKey || '',
         requestedName
       });
       if (verifiedUid) {
-        this._evictMemberAcrossOtherChannels(verifiedUid, session.id, session.room);
+        this._evictMemberAcrossOtherChannels(verifiedUid, session.id, session.room, cleanAnonId);
       }
 
       const others = this._getJoinedSessions(ws);
@@ -1493,6 +2183,8 @@ export class MulseomRoom extends DurableObject {
       session.visitToken = cleanVisitToken;
       session.anonymousId = cleanAnonId;
       session.isAdmin = Boolean(msg.isAdmin);
+      session.inflowFirstRef = sanitizeInflowRef(msg.ref);
+      session.inflowSessionRef = sanitizeInflowRef(msg.sref);
       if (msg.stayMode === 'v2_fg') {
         session.stayMode = 'v2_fg';
         session.lastFgHbAt = now;
@@ -1502,6 +2194,11 @@ export class MulseomRoom extends DurableObject {
       session.cfg = sanitizeCfg(msg.cfg);
       session.space = sanitizeSpace(msg.space, session.name);
       if (msg.pose) session.pose = sanitizePose(msg.pose);
+      ensureSessionTrailState(session);
+      if (typeof msg.la === 'string' || typeof msg.as === 'string') {
+        applyClientActivityReport(session, msg, now);
+      }
+      updateSessionActivityFallback(session, 'join');
       ws.serializeAttachment(session);
 
       const onlineCount = others.length + 1;
@@ -1540,6 +2237,8 @@ export class MulseomRoom extends DurableObject {
           onlineCount,
           todayCount,
           statueLikes,
+          marshKing: marshKing || null,
+          lanternState: lanternState || { count: 0, goal: 5, festivalEndsAt: 0, festivalSeq: 0 },
           peers,
           shells: visibleShells
         })
@@ -1566,7 +2265,9 @@ export class MulseomRoom extends DurableObject {
         isMember: Boolean(session.member),
         memberUid: session.memberUid || '',
         anonymousId: session.anonymousId || '',
-        isAdmin: Boolean(session.isAdmin)
+        isAdmin: Boolean(session.isAdmin),
+        lastAction: normalizeActionSpacePrefix(session.lastAction || '', session.space, session.name),
+        activitySummary: session.activitySummary || ''
       };
       const bgVisitTask = this._recordVisitAndGetTodayCount(
         session.visitToken,
@@ -1586,6 +2287,21 @@ export class MulseomRoom extends DurableObject {
       if (this.ctx && typeof this.ctx.waitUntil === 'function') {
         this.ctx.waitUntil(bgVisitTask);
       }
+      // 홍보 채널 유입 경로(?ref=) 기록 — 별도 테이블, 실패해도 무시
+      const inflowVisitorKey = session.memberUid
+        ? `u:${session.memberUid}`
+        : (session.anonymousId ? `a:${session.anonymousId}` : `t:${session.visitToken || session.id}`);
+      const inflowTask = recordVisitInflowInDb(this.env, {
+        dateKey: stats && stats.date,
+        visitorKey: inflowVisitorKey,
+        firstRef: session.inflowFirstRef,
+        sessionRef: session.inflowSessionRef,
+        isAdmin: Boolean(session.isAdmin),
+        nowMs: now
+      });
+      if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+        this.ctx.waitUntil(inflowTask);
+      }
       return;
     }
 
@@ -1600,6 +2316,7 @@ export class MulseomRoom extends DurableObject {
       if (seq > 0) {
         session.lastFgSeq = seq;
       }
+      applyClientActivityReport(session, msg, now);
       const rawSec = Math.max(0, Math.min(120, Math.round(Number(msg.sec) || 0)));
       const prevHb = Number(session.lastFgHbAt) || Number(session.connectedAt) || now;
       const maxWallSec = Math.max(1, Math.ceil((now - prevHb) / 1000) + 2);
@@ -1614,19 +2331,24 @@ export class MulseomRoom extends DurableObject {
       const reason = String(msg.reason || 'periodic');
       const isFlushNowReason =
         reason === 'visibility_hide' ||
+        reason === 'hidden' ||
         reason === 'pagehide' ||
+        reason === 'unload' ||
         reason === 'beforeunload' ||
         reason === 'disconnect' ||
         reason === 'switch_room' ||
         Number(msg.vis) === 0;
       const pendingSec = Number(session.pendingFgSec) || 0;
       const sinceLastCommitMs = now - (Number(session.lastFgDbCommitAt) || Number(session.connectedAt) || now);
+      const hasAction = Boolean(session.lastAction || session.activitySummary);
+      const actionSig = hasAction ? `${session.lastAction || ''}|${session.activitySummary || ''}` : '';
+      const actionChangedOnFlush = Boolean(isFlushNowReason && actionSig && actionSig !== (session.lastCommittedActionSig || ''));
 
       // 정확도는 1초 단위까지 100% 보존하면서 D1 DB 쓰기 부하를 1/4로 줄이기:
       // - 평상시(15초 주기 하트비트): Durable Object 영속 어태치먼트(pendingFgSec)에 즉시 저장하고 60초 누적 시마다 D1에 일괄 커밋
       // - 백그라운드 전환 / 탭 종료 / 새로고침 / 채널 이동 시: 지체 없이 즉시 D1에 커밋
-      if (pendingSec > 0 && (isFlushNowReason || pendingSec >= 60 || sinceLastCommitMs >= 60000)) {
-        await this._commitPendingFgStay(ws, session, now);
+      if ((pendingSec > 0 || actionChangedOnFlush) && (isFlushNowReason || pendingSec >= 60 || sinceLastCommitMs >= 60000)) {
+        await this._commitPendingFgStay(ws, session, now, isFlushNowReason);
       } else {
         ws.serializeAttachment(session);
       }
@@ -1727,7 +2449,9 @@ export class MulseomRoom extends DurableObject {
             isMember: true,
             memberUid: session.memberUid,
             anonymousId: session.anonymousId || '',
-            isAdmin: Boolean(session.isAdmin)
+            isAdmin: Boolean(session.isAdmin),
+            lastAction: session.lastAction || '',
+            activitySummary: session.activitySummary || ''
           }
         ).catch(() => {});
       } else {
@@ -1773,6 +2497,7 @@ export class MulseomRoom extends DurableObject {
 
       session.space = nextSpace;
       session.pose = sanitizePose(msg);
+      updateSessionActivityFallback(session, 'pose');
       ws.serializeAttachment(session);
       this._flushSessionStay(ws, session, now, false).catch(() => {});
 
@@ -1859,6 +2584,7 @@ export class MulseomRoom extends DurableObject {
         chatHist.push(rawText);
         session.recentChats = chatHist;
       }
+      updateSessionActivityFallback(session, rawText ? 'chat' : 'emote');
       ws.serializeAttachment(session);
 
       this._safeSend(
@@ -1985,29 +2711,99 @@ export class MulseomRoom extends DurableObject {
 
     // 쓰다듬기·선물 같은 순간 행동을 같은 공간 다이버에게 실시간 공유
     if (msg.t === 'act') {
-      if (now - (session.lastActAt || 0) < 300) return;
-      session.lastActAt = now;
+      const rawF = typeof msg.f === 'string' ? msg.f.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
+      const isWishLanternAct = /^wish_lantern(?:_([0-3])_([0-3]))?$/.test(rawF);
+      if (isWishLanternAct) {
+        if (now - (session.lastLanternActAt || 0) < 120) return;
+        session.lastLanternActAt = now;
+      } else {
+        if (now - (session.lastActAt || 0) < 300) return;
+        session.lastActAt = now;
+      }
+      const f = rawF;
+      if (!f) {
+        ws.serializeAttachment(session);
+        return;
+      }
+      updateSessionActivityFallback(session, 'act', f);
       ws.serializeAttachment(session);
       if (!session.active) return;
-      const f = typeof msg.f === 'string' ? msg.f.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
-      if (!f) return;
+
+      if (isWishLanternAct) {
+        const effSpace = sanitizeSpace(msg.s || session.space, session.name);
+        if (effSpace !== 'public') return;
+        const lm = /^wish_lantern(?:_([0-3])_([0-3]))?$/.exec(f);
+        const shapeIdx = lm && lm[1] !== undefined ? Number(lm[1]) : 0;
+        const colorIdx = lm && lm[2] !== undefined ? Number(lm[2]) : 0;
+        let safeWishTxt = '';
+        if (typeof msg.txt === 'string') {
+          const rawWish = msg.txt.replace(/[\x00-\x1F\x7F<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+          if (rawWish) {
+            const checked = filterChat(rawWish);
+            if (checked && !checked.blocked && checked.text) {
+              safeWishTxt = String(checked.text).trim().slice(0, 18);
+            }
+          }
+        }
+        const rawX = Number(msg.x);
+        const rawY = Number(msg.y);
+        const rawZ = Number(msg.z);
+        const pose = session.pose || {};
+        const lx = Number.isFinite(rawX) ? clampNum(rawX, -200, 200, 0) : (Number.isFinite(Number(pose.x)) ? clampNum(pose.x, -200, 200, 0) : null);
+        const ly = Number.isFinite(rawY) ? clampNum(rawY, -10, 40, 0.5) : (Number.isFinite(Number(pose.y)) ? clampNum(pose.y, -10, 40, 0.5) : 0.5);
+        const lz = Number.isFinite(rawZ) ? clampNum(rawZ, -200, 200, 0) : (Number.isFinite(Number(pose.z)) ? clampNum(pose.z, -200, 200, 0) : null);
+        const { state: nextLanternState, festivalTriggered } = await this._recordLanternLaunch(now);
+        this._broadcast({
+          t: 'lantern_event',
+          fromId: session.id,
+          fromName: session.name,
+          space: 'public',
+          shapeIdx,
+          colorIdx,
+          wishText: safeWishTxt,
+          x: lx,
+          y: ly,
+          z: lz,
+          serverNow: now,
+          lanternState: nextLanternState,
+          festivalTriggered
+        });
+        return;
+      }
+
+      const marshOkMatch = /^cf_marsh_ok_(\d+)$/.exec(f);
+      if (marshOkMatch) {
+        await this._tryClaimMarshKing(session, Number(marshOkMatch[1]));
+      }
+      const actPayload = {
+        t: 'peer_act',
+        id: session.id,
+        s: session.space || 'public',
+        a: msg.a === 'gift' ? 'gift' : 'pet',
+        f
+      };
       this._broadcast(
-        {
-          t: 'peer_act',
-          id: session.id,
-          s: session.space || 'public',
-          a: msg.a === 'gift' ? 'gift' : 'pet',
-          f
-        },
+        actPayload,
         peer => isSameNetSpace(peer.space, peer.name, session.space, session.name),
         ws
       );
       return;
     }
 
+    if (msg.t === 'marsh_king_claim') {
+      if (!session.active) return;
+      if (now - (session.lastMarshClaimAt || 0) < 400) return;
+      session.lastMarshClaimAt = now;
+      updateSessionActivityFallback(session, 'act', 'cf_marsh_ok');
+      ws.serializeAttachment(session);
+      await this._tryClaimMarshKing(session, msg.level);
+      return;
+    }
+
     if (msg.t === 'friend_req' || msg.t === 'friend_res') {
       if (now - (session.lastFriendAt || 0) < 600) return;
       session.lastFriendAt = now;
+      updateSessionActivityFallback(session, 'friend');
       ws.serializeAttachment(session);
 
       // 친구 추가는 소셜 로그인 회원끼리만 가능 (방문자는 보내지도 받지도 못함)
@@ -2063,6 +2859,7 @@ export class MulseomRoom extends DurableObject {
     if (msg.t === 'sanctuary_decor') {
       if (now - (session.lastDecorAt || 0) < 250) return;
       session.lastDecorAt = now;
+      updateSessionActivityFallback(session, 'decor');
       ws.serializeAttachment(session);
       if (!session.member) return;
 
@@ -2124,8 +2921,8 @@ export class MulseomRoom extends DurableObject {
           if (!type) continue;
           layout.push([
             type,
-            clampNum(d[1], -22, 22, 0),
-            clampNum(d[2], -22, 22, 0),
+            clampNum(d[1], -28, 28, 0),
+            clampNum(d[2], -28, 28, 0),
             clampNum(d[3], -100, 100, 0)
           ]);
         } else if (typeof d === 'object') {
@@ -2133,8 +2930,8 @@ export class MulseomRoom extends DurableObject {
           if (!type) continue;
           layout.push([
             type,
-            clampNum(d.x, -22, 22, 0),
-            clampNum(d.z, -22, 22, 0),
+            clampNum(d.x, -28, 28, 0),
+            clampNum(d.z, -28, 28, 0),
             clampNum(d.rotY, -100, 100, 0)
           ]);
         }
@@ -2156,6 +2953,7 @@ export class MulseomRoom extends DurableObject {
     if (msg.t === 'sanctuary_cheer') {
       if (now - (session.lastCheerAt || 0) < 1200) return;
       session.lastCheerAt = now;
+      updateSessionActivityFallback(session, 'cheer');
       ws.serializeAttachment(session);
       if (!session.member) return;
 
@@ -2226,6 +3024,9 @@ export class MulseomRoom extends DurableObject {
       if (isStatueLike) {
         if (now - (session.lastStatueLikeAt || 0) < 120) return;
         session.lastStatueLikeAt = now;
+        if (rawEvent === 'statue_like') {
+          updateSessionActivityFallback(session, 'statue');
+        }
         ws.serializeAttachment(session);
 
         const curLikes = await this._loadStatueLikes();
@@ -2261,6 +3062,10 @@ export class MulseomRoom extends DurableObject {
       }
 
       if (!session.active && !session.member) return;
+      if (rawEvent && rawEvent !== 'sync') {
+        updateSessionActivityFallback(session, 'myFish');
+        ws.serializeAttachment(session);
+      }
       const ownerName = rawOwnerName;
       const ownerId = String(msg.ownerId || (session.memberUid ? `uid_${session.memberUid}` : session.id) || '').slice(0, 64);
       const event = rawEvent;
@@ -2362,9 +3167,12 @@ export class MulseomRoom extends DurableObject {
         cleanMsg = validation.text;
       }
 
+      updateSessionActivityFallback(session, cleanMsg ? 'letterWrite' : 'shellDrop');
       ws.serializeAttachment(session);
 
       const kindIndex = cleanMsg ? 0 : Math.max(0, Math.min(4, Math.floor(Number(msg.kindIndex) || 0)));
+      const rawTopic = typeof msg.topic === 'string' ? msg.topic.trim().toLowerCase() : '';
+      const cleanTopic = (cleanMsg && (rawTopic === 'worry' || rawTopic === 'wish' || rawTopic === 'comfort' || rawTopic === 'record')) ? rawTopic : '';
       const shell = {
         id: cleanId,
         kindIndex,
@@ -2372,6 +3180,7 @@ export class MulseomRoom extends DurableObject {
         z: clampNum(msg.z, -60, 60, 10),
         rotY: clampNum(msg.rotY, -6.5, 6.5, 0),
         message: cleanMsg,
+        topic: cleanTopic,
         author: cleanMsg ? session.name : '',
         authorKey: session.visitToken || session.id,
         authorUid: session.memberUid || '',
@@ -2507,6 +3316,8 @@ export class MulseomRoom extends DurableObject {
       if (shouldLike) {
         if (!currentlyLiked && likerKey) {
           target.likes.push(likerKey);
+          updateSessionActivityFallback(session, 'letterLike');
+          ws.serializeAttachment(session);
           await this._saveRoomShells();
           const archiveTask = upsertShellLetterArchiveInDb(this.env, target, session.room || 'island-1').catch(() => false);
           if (this.ctx && typeof this.ctx.waitUntil === 'function') {
@@ -2894,6 +3705,30 @@ export default {
       ]);
       if (dbStats && typeof dbStats.todayVisitors === 'number' && typeof data.todayCount === 'number') {
         dbStats.todayVisitors = Math.max(dbStats.todayVisitors, action === 'reset_visitors' ? 0 : data.todayCount);
+      }
+      if (dbStats && Array.isArray(dbStats.recentVisitors) && Array.isArray(allOnlinePeers) && allOnlinePeers.length > 0) {
+        const liveByKey = new Map();
+        for (const lp of allOnlinePeers) {
+          if (!lp) continue;
+          const ck = buildCanonicalVisitorKey(lp.userId || '', lp.anonymousId || '', lp.visitTokenFull || '');
+          if (ck) liveByKey.set(ck, lp);
+          if (lp.visitTokenFull) liveByKey.set(String(lp.visitTokenFull), lp);
+          if (lp.userId) liveByKey.set(`uid:${lp.userId}`, lp);
+          if (lp.anonymousId) liveByKey.set(`anon:${lp.anonymousId}`, lp);
+        }
+        for (const rv of dbStats.recentVisitors) {
+          if (!rv) continue;
+          const matchedLive =
+            liveByKey.get(rv.visitTokenFull) ||
+            (rv.userId && liveByKey.get(`uid:${rv.userId}`)) ||
+            (rv.anonymousId && liveByKey.get(`anon:${rv.anonymousId}`)) ||
+            null;
+          if (matchedLive) {
+            rv.isOnline = true;
+            if (matchedLive.lastAction) rv.lastAction = matchedLive.lastAction;
+            if (matchedLive.activitySummary) rv.activitySummary = matchedLive.activitySummary;
+          }
+        }
       }
       data.stats = dbStats;
       data.userReports = (repAndBan && repAndBan.userReports) || [];

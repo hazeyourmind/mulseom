@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>물섬(MULSEOM) 관리자 페이지 (개발계 전용)</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="css/admin.css?v=353" />
+  <link rel="stylesheet" href="css/admin.css?v=356" />
 </head>
 <body>
   <!-- 1) 운영계 도메인 접근 차단 안내 (개발계에서만 허용) -->
@@ -368,6 +368,37 @@
         </div>
       </div>
 
+      <!-- 3-c) 최근 방문자 이탈 지점 · 체험 콘텐츠 분석 (최신 30명) -->
+      <div class="admin-panel">
+        <div class="admin-panel-head">
+          <div>
+            <h2 id="recent-activity-title" class="admin-panel-title">🧭 최근 방문자 이탈 지점 · 행동 순서 분석 (최신 30명)</h2>
+            <p class="admin-panel-sub">
+              방문자가 어떤 순서(최신 6단계)로 무엇을 체험하고, 나가기 직전 마지막으로 무엇을 하다가 이탈했는지 보여줍니다. (기존 체류시간 신호에 실어 저장되어 DB 추가 부하 없음)
+            </p>
+          </div>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th style="width:135px;">최근 활동(KST)</th>
+                <th style="width:155px;">채널 · 다이버 별명</th>
+                <th style="width:80px;">구분</th>
+                <th class="num" style="width:120px;">체류 (방문)</th>
+                <th style="width:240px;">마지막 행동 (이탈 지점)</th>
+                <th>행동 순서 (최신 6단계)</th>
+              </tr>
+            </thead>
+            <tbody id="admin-recent-activity-tbody">
+              <tr>
+                <td colspan="6" class="admin-table-empty">활동 데이터를 불러오는 중입니다...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- 4) 기간 내 일별 추이 테이블 -->
       <div class="admin-panel">
         <div class="admin-panel-head">
@@ -525,7 +556,7 @@
                 <th style="width:105px;">접속 채널</th>
                 <th style="width:150px;">다이버 별명</th>
                 <th style="width:95px;">구분</th>
-                <th style="width:140px;">현재 위치(공간)</th>
+                <th style="min-width:290px;">현재 위치 · 마지막 행동 · 순서</th>
                 <th>최근 말풍선 대화</th>
                 <th style="width:110px;">식별 토큰</th>
                 <th class="num" style="width:170px;">강퇴 · 영구차단</th>
@@ -554,17 +585,18 @@
           <table class="admin-table">
             <thead>
               <tr>
-                <th style="width:145px;">최근 활동 시각(KST)</th>
-                <th>다이버 별명</th>
-                <th style="width:95px;">구분</th>
-                <th style="width:105px;">상태</th>
-                <th class="num" style="width:150px;">해당일 누적 체류 (방문)</th>
-                <th class="num" style="width:170px;">강퇴 · 영구차단</th>
+                <th style="width:135px;">최근 활동 시각(KST)</th>
+                <th style="width:140px;">다이버 별명</th>
+                <th style="width:80px;">구분</th>
+                <th style="width:95px;">상태</th>
+                <th class="num" style="width:135px;">해당일 누적 체류 (방문)</th>
+                <th>마지막 행동 (현재 / 이탈 직전) · 진행 순서</th>
+                <th class="num" style="width:165px;">강퇴 · 영구차단</th>
               </tr>
             </thead>
             <tbody id="admin-recent-visitors-tbody">
               <tr>
-                <td colspan="6" class="admin-table-empty">최근 방문 기록을 불러오는 중입니다...</td>
+                <td colspan="7" class="admin-table-empty">최근 방문 기록을 불러오는 중입니다...</td>
               </tr>
             </tbody>
           </table>
@@ -667,6 +699,6 @@
     </section>
   </main>
 
-  <script src="js/admin.js?v=353"></script>
+  <script src="js/admin.js?v=357"></script>
 </body>
 </html>

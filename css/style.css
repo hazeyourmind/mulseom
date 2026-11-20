@@ -20,6 +20,12 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  /* 레이어 z-index 표준 토큰 (모바일 HUD · 모달 겹침 방지) */
+  --z-canvas: 1;
+  --z-hud: 20;
+  --z-floating: 30;
+  --z-modal: 50;
+  --z-toast: 80;
 }
 
 * {
@@ -116,7 +122,7 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 1;
+  z-index: var(--z-canvas);
   touch-action: none;
 }
 
@@ -125,7 +131,7 @@ button {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 1;
+  z-index: var(--z-canvas);
   opacity: 0;
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.85s ease;
   background:
@@ -154,7 +160,7 @@ button {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 28;
+  z-index: calc(var(--z-floating) - 2);
   opacity: 0;
   will-change: opacity;
   background:
@@ -185,7 +191,7 @@ button {
   top: -35%;
   bottom: -35%;
   pointer-events: none;
-  z-index: 2;
+  z-index: calc(var(--z-canvas) + 1);
   opacity: var(--veil-op, 0);
   transform: translate3d(0, var(--veil-y, 44%), 0) scaleY(var(--veil-scale, 1));
   will-change: transform, opacity;
@@ -235,7 +241,7 @@ button {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 3;
+  z-index: calc(var(--z-canvas) + 2);
   overflow: hidden;
 }
 
@@ -365,7 +371,7 @@ button {
   left: calc(12px + var(--safe-left));
   right: auto;
   max-width: calc(100vw - 76px - var(--safe-left) - var(--safe-right));
-  z-index: 20;
+  z-index: var(--z-hud);
   display: flex;
   justify-content: flex-start;
   align-items: center;
@@ -494,7 +500,7 @@ button {
   top: calc(54px + var(--safe-top));
   left: calc(12px + var(--safe-left));
   max-width: calc(100vw - 82px - var(--safe-left) - var(--safe-right));
-  z-index: 18;
+  z-index: calc(var(--z-hud) - 2);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -699,7 +705,7 @@ button {
   position: fixed;
   top: calc(86px + var(--safe-top));
   left: calc(12px + var(--safe-left));
-  z-index: 22;
+  z-index: calc(var(--z-hud) + 2);
   background: var(--hud-bg);
   backdrop-filter: blur(14px) saturate(135%);
   -webkit-backdrop-filter: blur(14px) saturate(135%);
@@ -850,7 +856,7 @@ button {
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100vw - 148px - var(--safe-left) - var(--safe-right));
-  z-index: 15;
+  z-index: calc(var(--z-hud) - 5);
   background: var(--hud-whisper);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -880,7 +886,7 @@ button {
   position: fixed;
   top: calc(10px + var(--safe-top));
   right: calc(12px + var(--safe-right));
-  z-index: 21;
+  z-index: calc(var(--z-hud) + 1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -995,7 +1001,7 @@ button {
   top: 50%;
   right: calc(100% + 10px);
   transform: translateY(-50%);
-  z-index: 36;
+  z-index: calc(var(--z-floating) + 6);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1036,7 +1042,7 @@ button {
   top: calc(54px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 35;
+  z-index: calc(var(--z-floating) + 5);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1100,7 +1106,7 @@ button {
   position: fixed;
   left: calc(12px + var(--safe-left));
   bottom: calc(74px + var(--safe-bottom));
-  z-index: 19;
+  z-index: calc(var(--z-hud) - 1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1112,7 +1118,7 @@ button {
   position: fixed;
   right: calc(12px + var(--safe-right));
   bottom: calc(74px + var(--safe-bottom));
-  z-index: 19;
+  z-index: calc(var(--z-hud) - 1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1171,7 +1177,7 @@ button {
   position: fixed;
   top: calc(82px + var(--safe-top));
   left: calc(12px + var(--safe-left));
-  z-index: 44;
+  z-index: calc(var(--z-hud) + 2);
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -1266,7 +1272,7 @@ body:has(#account-modal:not(.hidden)) .hud-treasure-stack {
   right: auto;
   bottom: calc(68px + var(--safe-bottom));
   transform: translateX(-50%);
-  z-index: 20;
+  z-index: var(--z-hud);
   background: rgba(10, 18, 28, 0.56);
   backdrop-filter: blur(14px) saturate(130%);
   -webkit-backdrop-filter: blur(14px) saturate(130%);
@@ -1324,7 +1330,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #control-hint {
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  z-index: 23;
+  z-index: calc(var(--z-floating) - 7);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1451,7 +1457,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #control-hint {
   bottom: calc(12px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 26;
+  z-index: calc(var(--z-hud) + 6);
   height: 48px;
   max-width: calc(100vw - 18px - var(--safe-left) - var(--safe-right));
   background: var(--hud-bg);
@@ -1552,7 +1558,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #control-hint {
   bottom: calc(122px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 31;
+  z-index: calc(var(--z-floating) + 1);
   pointer-events: auto;
   touch-action: manipulation;
   background: rgba(10, 18, 28, 0.62);
@@ -1605,7 +1611,7 @@ body:has(#social-dock:not(.hidden)) #hotspring-action-btn {
   bottom: calc(122px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 31;
+  z-index: calc(var(--z-floating) + 1);
   pointer-events: auto;
   touch-action: manipulation;
   background: linear-gradient(135deg, rgba(44, 28, 16, 0.76), rgba(24, 18, 32, 0.74));
@@ -1674,7 +1680,7 @@ body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #sparkler-pickup-btn:ac
   bottom: calc(168px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 23;
+  z-index: calc(var(--z-hud) + 3);
   background: rgba(10, 18, 28, 0.72);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -1727,7 +1733,7 @@ body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #sparkler-pickup-btn:ac
   bottom: calc(68px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 22;
+  z-index: calc(var(--z-hud) + 2);
   width: min(95vw, 680px);
   background: rgba(10, 18, 28, 0.74);
   backdrop-filter: blur(16px) saturate(130%);
@@ -1888,7 +1894,7 @@ body:has(#live-chat-box:not(.hidden):not(.is-collapsed)) #sparkler-pickup-btn:ac
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 23;
+  z-index: calc(var(--z-floating) - 7);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2039,7 +2045,7 @@ body.chill-mode #sanctuary-prop-popover {
   bottom: calc(16px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 24;
+  z-index: calc(var(--z-floating) - 6);
   display: none;
   align-items: center;
   justify-content: center;
@@ -2084,7 +2090,7 @@ body.chill-mode #chill-bar {
   top: calc(90px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%) translateY(-12px);
-  z-index: 80;
+  z-index: var(--z-toast);
   background: rgba(10, 18, 28, 0.68);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -2144,7 +2150,7 @@ body.chill-mode #chill-bar {
   top: calc(90px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 25;
+  z-index: calc(var(--z-floating) - 5);
   background: rgba(10, 18, 30, 0.66);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -2202,7 +2208,7 @@ body.chill-mode #chill-bar {
   position: fixed;
   top: calc(178px + var(--safe-top));
   left: calc(12px + var(--safe-left));
-  z-index: 21;
+  z-index: calc(var(--z-hud) + 1);
   background: rgba(10, 18, 28, 0.56);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -2234,7 +2240,7 @@ body.chill-mode #chill-bar {
 #loading-indicator.mulseom-loading-screen {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: calc(var(--z-toast) + 40);
   display: flex;
   align-items: stretch;
   justify-content: center;
@@ -2636,7 +2642,7 @@ body.chill-mode #chill-bar {
   bottom: calc(66px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 23;
+  z-index: calc(var(--z-floating) - 7);
   width: min(90vw, 356px);
   background: rgba(10, 18, 28, 0.72);
   backdrop-filter: blur(18px) saturate(135%);
@@ -2889,7 +2895,7 @@ body.chill-mode .creature-observe-panel {
   background: var(--modal-backdrop);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
-  z-index: 42;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2899,11 +2905,11 @@ body.chill-mode .creature-observe-panel {
 }
 
 #my-fish-modal {
-  z-index: 48;
+  z-index: calc(var(--z-modal) + 2);
 }
 
 #wardrobe-unlock-modal {
-  z-index: 52;
+  z-index: calc(var(--z-modal) + 4);
 }
 
 .glass-modal-card,
@@ -3032,7 +3038,7 @@ body.chill-mode .creature-observe-panel {
   position: fixed;
   top: calc(24px + var(--safe-top));
   left: calc(24px + var(--safe-left));
-  z-index: 33;
+  z-index: calc(var(--z-floating) + 3);
   max-width: min(440px, calc(100vw - 430px));
   padding: 14px 18px 15px;
   border-radius: 22px;
@@ -3091,7 +3097,7 @@ body.start-studio-mode.wardrobe-open #start-studio-hero {
   transform: translateY(-50%);
   width: min(92vw, 392px);
   max-height: 86dvh;
-  z-index: 34;
+  z-index: calc(var(--z-floating) + 4);
   transition: opacity 0.26s ease, transform 0.26s ease;
 }
 
@@ -5332,7 +5338,7 @@ textarea,
   bottom: calc(68px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 24;
+  z-index: calc(var(--z-floating) - 6);
   width: min(90vw, 340px);
   background: rgba(10, 18, 28, 0.72);
   backdrop-filter: blur(16px) saturate(135%);
@@ -7057,7 +7063,7 @@ a.info-ext-link {
   left: 50%;
   bottom: calc(68px + var(--safe-bottom));
   transform: translateX(-50%);
-  z-index: 25;
+  z-index: calc(var(--z-floating) - 5);
   width: min(92vw, 344px);
   max-width: min(320px, calc(100vw - 28px));
   padding: 10px;
@@ -7423,7 +7429,7 @@ body.diver-card-open #chat-popover {
 #admin-shell-modal {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: calc(var(--z-modal) + 10);
   background: rgba(4, 12, 24, 0.62);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -7867,7 +7873,7 @@ body.diver-card-open #chat-popover {
 #channel-modal {
   position: fixed;
   inset: 0;
-  z-index: 65;
+  z-index: calc(var(--z-modal) + 15);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8183,7 +8189,7 @@ body.diver-card-open #chat-popover {
   position: fixed;
   top: calc(86px + var(--safe-top));
   left: calc(12px + var(--safe-left));
-  z-index: 20;
+  z-index: var(--z-hud);
   cursor: pointer;
   padding: 0 11px;
   height: 27px;
@@ -8545,7 +8551,7 @@ body:not(.wardrobe-open):not(.chill-mode):not(.in-subspace):not(.in-secret-spot)
   top: calc(58px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 26;
+  z-index: calc(var(--z-hud) + 6);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -8659,7 +8665,7 @@ body:not(.wardrobe-open):not(.chill-mode):not(.in-subspace):not(.in-secret-spot)
 /* [2] 하단 슬림 3D 라이브 교감 캡슐 (#creature-observe-panel 스타일 그대로 계승) */
 .sanct-fish-observe-panel {
   width: min(94vw, 456px);
-  z-index: 26;
+  z-index: calc(var(--z-floating) - 4);
 }
 
 .sanct-fish-observe-panel.hidden,
@@ -9120,7 +9126,7 @@ body.fish-custom-open #sanctuary-decor-bar {
   top: 50%;
   transform: translateY(-50%);
   width: min(372px, 92vw);
-  z-index: 42;
+  z-index: calc(var(--z-floating) + 12);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -9526,7 +9532,7 @@ body.fish-custom-open #sanctuary-decor-bar {
 .sanct-release-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 65;
+  z-index: calc(var(--z-modal) + 15);
   background: rgba(2, 12, 27, 0.72);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -9718,7 +9724,7 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
 #sanctuary-guestbook-modal {
   position: fixed;
   inset: 0;
-  z-index: 9500;
+  z-index: calc(var(--z-modal) + 16);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -9929,7 +9935,7 @@ body.fish-observe-open #sanctuary-fish-bubbles-layer {
   bottom: calc(128px + var(--safe-bottom));
   width: 248px;
   max-width: calc(100vw - 84px - var(--safe-left) - var(--safe-right));
-  z-index: 18;
+  z-index: calc(var(--z-hud) - 2);
   background: var(--hud-bg);
   backdrop-filter: blur(10px) saturate(120%);
   -webkit-backdrop-filter: blur(10px) saturate(120%);
@@ -10136,7 +10142,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
   top: calc(14px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 64;
+  z-index: calc(var(--z-toast) - 5);
   max-width: min(92vw, 520px);
   width: max-content;
   background: linear-gradient(135deg, rgba(12, 28, 46, 0.90), rgba(15, 38, 58, 0.92));
@@ -10372,7 +10378,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
    프로필 [문의하기 · 건의사항] 버튼 및 작성 모달 (#inquiry-write-modal)
    ========================================================================== */
 #inquiry-write-modal {
-  z-index: 56;
+  z-index: calc(var(--z-modal) + 6);
 }
 
 .account-inquiry-shortcut {
@@ -10553,7 +10559,7 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
    보따리 물범 '모찌' 이벤트 시간 입장 안내 팝업 모달 (#dalsu-event-intro-modal)
    ========================================================================= */
 #dalsu-event-intro-modal {
-  z-index: 54;
+  z-index: calc(var(--z-modal) + 4);
 }
 
 #dalsu-event-intro-modal.hidden,
@@ -10701,6 +10707,88 @@ body:has(#sanctuary-deco-bar:not(.hidden)) #live-chat-box {
     width: 100%;
     flex: none;
   }
+}
+
+/* ===== 모바일 발열 완화 · 절전 모드 토글 & 상시 플로팅 HUD backdrop-filter 경량화 ===== */
+#eco-mode-btn.is-active .rail-circle {
+  background: rgba(16, 185, 129, 0.34);
+  border-color: rgba(110, 231, 183, 0.85);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+}
+
+#eco-mode-btn.is-active .rail-caption {
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+/* 모바일 터치 환경(pointer: coarse): WebGL 3D 캔버스 위 상시 노출 HUD 캡슐의 GPU blur 발열 제거
+   (모달 백드롭/카드 글래스모피즘 디자인 퀄리티는 그대로 유지) */
+@media (pointer: coarse) {
+  .hud-pill,
+  .top-pill,
+  .space-tab-btn,
+  .space-tabs-wrap,
+  .presence-pill,
+  .zone-pill,
+  .hud-status-pill,
+  .rail-circle,
+  .quick-circle-btn,
+  .hud-treasure-chip,
+  .hud-treasure-stack .treasure-pill,
+  .bottom-capsule-dock,
+  .chat-popover.hud-exposed-chat,
+  .live-chat-box,
+  .space-return-bar,
+  .sea-stroll-pill,
+  .sanct-fish-slots-hud,
+  .sanctuary-deco-bar,
+  .hotspring-context-btn,
+  .sparkler-context-btn,
+  .hotspring-seat-move-bar,
+  .depth-btn,
+  .swim-action-btn,
+  #control-hint,
+  .char-name-tag {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .hud-pill,
+  .top-pill,
+  .space-tabs-wrap,
+  .presence-pill,
+  .zone-pill,
+  .hud-status-pill,
+  .rail-circle,
+  .quick-circle-btn,
+  .hud-treasure-chip,
+  .hud-treasure-stack .treasure-pill,
+  .bottom-capsule-dock,
+  .chat-popover.hud-exposed-chat,
+  .live-chat-box,
+  .space-return-bar,
+  .sea-stroll-pill,
+  .sanct-fish-slots-hud,
+  .sanctuary-deco-bar,
+  .hotspring-seat-move-bar,
+  .depth-btn,
+  #control-hint {
+    background-color: rgba(10, 22, 36, 0.78);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+}
+
+/* ===== 영상 워터마크 토글 ===== */
+.capture-choice-btn.capture-wm-toggle {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin-top: 2px;
+  padding-top: 7px;
+  font-size: 11.5px;
+  color: #a5f3fc;
+}
+
+.capture-choice-btn.capture-wm-toggle.is-off {
+  color: rgba(226, 232, 240, 0.65);
 }
 
 

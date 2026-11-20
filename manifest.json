@@ -1,0 +1,32 @@
+{
+  "name": "물섬 (MULSEOM)",
+  "short_name": "물섬",
+  "description": "파도 소리가 흐르는 나만의 작은 바다, 물고기 단짝과 프라이빗 해변 힐링 공간",
+  "lang": "ko",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1e30",
+  "theme_color": "#c5e6f6",
+  "icons": [
+    {
+      "src": "assets/mulseom-logo-500.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/mulseom-logo-500.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/mulseom-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

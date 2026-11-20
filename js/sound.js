@@ -291,8 +291,13 @@ class OceanSoundEngine {
     this.currentSpotId = null;
 
     this.masterGain = null;
+    this.masterPreBus = null;
+    this.masterLimiter = null;
     this._masterConnected = false;
     this._busesConnected = false;
+    this.moodId = 'day'; // 'day' | 'sunset' | 'moonlight'
+    this.shoreProximity = 0.75; // 0(섬 깊은 안쪽) ~ 1(발목 해안선 바로 앞)
+    this._activeMiracleId = null;
     this._isBackgrounded = false;
     this._isBackgroundSuspended = false;
     this._needsHardwareRestore = false;
@@ -377,12 +382,26 @@ class OceanSoundEngine {
     this.waterBuffer = null;
     this.gentleWaveClips = [];
     this.sandStepClips = [];
+    this.snowStepClips = [];
+    this.shallowWaterStepClips = [];
     this._sandStepVariant = 0;
+    this._snowStepVariant = 0;
+    this._shallowStepVariant = 0;
     this._lastSandStepAt = 0;
     this._lastShoreWaveAt = 0;
+    this._lastWaveClipIdx = -1;
+    this._waveSetIdx = 0;
 
     this.shoreWaveTimer = null;
     this.shoreWaveCycleIdx = 0;
+    this.campfireCrackleTimer = null;
+    this.sparklerTimer = null;
+    this._sparklerActive = false;
+    this.sunshowerTimer = null;
+    this.natureAmbienceTimer = null;
+    this._lastShootingStarAt = 0;
+    this._lastChatSfxAt = 0;
+    this._lastWhaleSplashAt = 0;
     this.bubbleTimer = null;
     this.surfaceLapTimer = null;
     this.bowlTimer = null;
@@ -398,6 +417,8 @@ class OceanSoundEngine {
 
     this.hotSpringPos = { x: 26.0, y: -5.5, z: 27.0 };
     this.listenerPos = { x: 0, y: 2, z: 10 };
+    this.listenerRight = { x: 1, y: 0, z: 0 };
+    this.listenerForward = { x: 0, y: 0, z: -1 };
 
     this.presetId = 'auto';
     this.autoEnv = true;
@@ -492,14 +513,23 @@ class OceanSoundEngine {
     }
     if (!this._busesConnected) {
       try {
+        const busTarget = this.masterPreBus || this.masterGain;
+        if (this.masterPreBus) {
+          if (this.masterLimiter) {
+            this.masterPreBus.connect(this.masterLimiter);
+            this.masterLimiter.connect(this.masterGain);
+          } else {
+            this.masterPreBus.connect(this.masterGain);
+          }
+        }
         if (this.immersionFilter) {
-          this.immersionFilter.connect(this.masterGain);
+          this.immersionFilter.connect(busTarget);
           [this.wavesBus, this.breezeBus, this.surfaceLapBus].forEach(bus => {
             if (bus) bus.connect(this.immersionFilter);
           });
         }
-        if (this.spotThemeFilter) this.spotThemeFilter.connect(this.masterGain);
-        if (this.meditationReverbWet) this.meditationReverbWet.connect(this.masterGain);
+        if (this.spotThemeFilter) this.spotThemeFilter.connect(busTarget);
+        if (this.meditationReverbWet) this.meditationReverbWet.connect(busTarget);
         [
           this.deepWaterBus,
           this.bubblesBus,
@@ -509,7 +539,7 @@ class OceanSoundEngine {
           this.campfireBus,
           this.musicBoxBus
         ].forEach(bus => {
-          if (bus) bus.connect(this.masterGain);
+          if (bus) bus.connect(busTarget);
         });
         if (this.musicBoxBus && this.musicBoxRevSend && this.meditationReverbInput) {
           this.musicBoxBus.connect(this.musicBoxRevSend);
@@ -573,8 +603,23 @@ class OceanSoundEngine {
 
     this.ctx = null;
     this.masterGain = null;
+    this.masterPreBus = null;
+    this.masterLimiter = null;
     this._masterConnected = false;
     this._busesConnected = false;
+    this._stopCampfireCrackles();
+    if (this.sparklerTimer) {
+      clearTimeout(this.sparklerTimer);
+      this.sparklerTimer = null;
+    }
+    if (this.sunshowerTimer) {
+      clearTimeout(this.sunshowerTimer);
+      this.sunshowerTimer = null;
+    }
+    if (this.natureAmbienceTimer) {
+      clearTimeout(this.natureAmbienceTimer);
+      this.natureAmbienceTimer = null;
+    }
     this._feedbackGainNodes = [];
     this._loopSources = [];
     this.campfireLoopSource = null;
@@ -729,6 +774,19 @@ class OceanSoundEngine {
       clearTimeout(this.caveDropTimer);
       this.caveDropTimer = null;
     }
+    this._stopCampfireCrackles();
+    if (this.sparklerTimer) {
+      clearTimeout(this.sparklerTimer);
+      this.sparklerTimer = null;
+    }
+    if (this.sunshowerTimer) {
+      clearTimeout(this.sunshowerTimer);
+      this.sunshowerTimer = null;
+    }
+    if (this.natureAmbienceTimer) {
+      clearTimeout(this.natureAmbienceTimer);
+      this.natureAmbienceTimer = null;
+    }
     this._stopCampfireLoopSource();
     this._stopMusicBoxLoop();
     if (this._html5UnlockAudio) {
@@ -763,7 +821,9 @@ class OceanSoundEngine {
         this.musicBoxBus,
         this.immersionFilter,
         this.spotThemeFilter,
-        this.meditationReverbWet
+        this.meditationReverbWet,
+        this.masterPreBus,
+        this.masterLimiter
       ].forEach(node => {
         if (node) {
           try { node.disconnect(); } catch (e) {}
@@ -840,6 +900,8 @@ class OceanSoundEngine {
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
+    if (!this.natureAmbienceTimer) this._scheduleNatureAmbience();
+    if (this.campfireLoopSource && !this.campfireCrackleTimer) this._scheduleCampfireCrackles();
     if (
       (!this.campfireLoopSource || (this.campfireLoopSource && this.campfireLoopSource.context !== this.ctx)) &&
       !this.campfireMuted &&
@@ -1542,6 +1604,169 @@ class OceanSoundEngine {
     return this._saveCachedAudioBuffer(cacheKey, buf);
   }
 
+  // 펭귄 빙하섬 눈 위를 걸을 때 발밑에서 들리는 '뽀드득~ 포슬!' 눈 결정 압축 발자국 샘플 합성기
+  _createSoftSnowStepClip(variantIdx = 0) {
+    const sampleRate = this.ctx.sampleRate;
+    const cacheKey = `snow|${sampleRate}|${variantIdx}`;
+    const cached = this._getCachedAudioBuffer(cacheKey);
+    if (cached) return cached;
+
+    const durationSec = 0.165;
+    const len = Math.floor(sampleRate * durationSec);
+    const buf = this.ctx.createBuffer(1, len, sampleRate);
+    const out = buf.getChannelData(0);
+
+    let rng = (0x517cc1b7 ^ ((variantIdx + 1) * 15485863)) >>> 0;
+    const nextRand = () => {
+      rng ^= rng << 13;
+      rng ^= rng >>> 17;
+      rng ^= rng << 5;
+      return (rng >>> 0) / 4294967296.0;
+    };
+
+    let lp1 = 0, lp2 = 0, hp1 = 0, hp2 = 0;
+    let crunchCluster = 0.45;
+    const twoPi = 2 * Math.PI;
+    const squeakFreq = 1120 + (variantIdx % 4) * 95;
+    let sqPh = 0;
+
+    for (let i = 0; i < len; i++) {
+      const u = i / len;
+      // 2단 압착 포락선: 앞꿈치 첫 눌림(u~0.18) + 눈 결정 뽀드득 결착(u~0.52)
+      const p1 = Math.exp(-Math.pow((u - 0.18) / 0.12, 2));
+      const p2 = 0.88 * Math.exp(-Math.pow((u - 0.50) / 0.20, 2));
+      let env = Math.min(1.0, p1 + p2);
+      if (u < 0.04) env *= 0.5 - 0.5 * Math.cos((u / 0.04) * Math.PI);
+      if (u > 0.84) env *= 0.5 + 0.5 * Math.cos(((u - 0.84) / 0.16) * Math.PI);
+
+      // 얼음 미세 결정이 톡톡 부서지며 눌리는 불규칙 클러스터(딱딱한 자갈이 아닌 폭신한 눈 결정)
+      if ((i & 11) === 0) {
+        const snap = Math.pow(nextRand(), 2.2);
+        crunchCluster = crunchCluster * 0.48 + (0.28 + snap * 1.45) * 0.52;
+      }
+
+      const w = (nextRand() * 2.0 - 1.0) * crunchCluster;
+      // 520Hz ~ 1950Hz 눈 압착 대역 (치찰음 배제)
+      const lpCut = 0.26 - 0.09 * u;
+      lp1 += lpCut * (w - lp1);
+      lp2 += lpCut * (lp1 - lp2);
+      hp1 += 0.072 * (lp2 - hp1);
+      const band = lp2 - hp1;
+      hp2 += 0.072 * (band - hp2);
+      const crystalCrunch = band - hp2;
+
+      // 아주 미세하고 귀여운 '뽀드득' 마찰 공명(눈 온도가 낮을 때 특유의 부드러운 공명)
+      sqPh += (twoPi * (squeakFreq * (1.0 - 0.14 * u))) / sampleRate;
+      const squeakEnv = Math.exp(-Math.pow((u - 0.34) / 0.14, 2));
+      const softSqueak = Math.sin(sqPh) * squeakEnv * 0.032 * crunchCluster;
+
+      // 폭신한 눈밭 저역 쿠션감(135Hz -> 88Hz)
+      const cushion = u < 0.35
+        ? Math.sin((i / sampleRate) * twoPi * (135 - u * 120)) * Math.exp(-u * 9.5) * 0.12
+        : 0;
+
+      out[i] = crystalCrunch * env + softSqueak + cushion;
+    }
+
+    let maxAbs = 0.0001;
+    for (let i = 0; i < len; i++) {
+      const a = Math.abs(out[i]);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const scale = 0.72 / maxAbs;
+    for (let i = 0; i < len; i++) {
+      out[i] = Math.tanh(out[i] * scale * 1.12) * 0.84;
+    }
+    return this._saveCachedAudioBuffer(cacheKey, buf);
+  }
+
+  // 발목 깊이의 얕은 바닷물가를 걸을 때 '찰박~ 퐁!' 맑은 물장구 발자국 샘플 합성기 (바람 노이즈 0%)
+  _createShallowWaterStepClip(variantIdx = 0) {
+    const sampleRate = this.ctx.sampleRate;
+    const cacheKey = `wade|${sampleRate}|${variantIdx}`;
+    const cached = this._getCachedAudioBuffer(cacheKey);
+    if (cached) return cached;
+
+    const durationSec = 0.21;
+    const len = Math.floor(sampleRate * durationSec);
+    const buf = this.ctx.createBuffer(1, len, sampleRate);
+    const out = buf.getChannelData(0);
+
+    let rng = (0x9e3779b9 ^ ((variantIdx + 1) * 2654435761)) >>> 0;
+    const nextRand = () => {
+      rng ^= rng << 13;
+      rng ^= rng >>> 17;
+      rng ^= rng << 5;
+      return (rng >>> 0) / 4294967296.0;
+    };
+
+    const twoPiOverSr = (2 * Math.PI) / sampleRate;
+
+    // 1) 순수 Minnaert 물방울 그레인 160개로 맑은 찰박임 형성
+    for (let g = 0; g < 160; g++) {
+      const uCenter = 0.04 + Math.pow(nextRand(), 1.45) * 0.76;
+      const startIdx = Math.floor(uCenter * len);
+      const fStart = 380 + Math.pow(nextRand(), 1.3) * 1280;
+      const durSec = 0.005 + nextRand() * 0.015;
+      const gLen = Math.max(18, Math.floor(durSec * sampleRate));
+      if (startIdx + gLen >= len) continue;
+
+      const amp = (0.045 + nextRand() * 0.055) * Math.sin(uCenter * Math.PI) * (fStart > 1250 ? 0.65 : 1.0);
+      let wStep = twoPiOverSr * fStart;
+      const chirpMul = 1.0 + (0.16 / gLen);
+      let c = 1.0, s = 0.0;
+      for (let k = 0; k < gLen; k++) {
+        const u = k / gLen;
+        const win = Math.sin(u * Math.PI) * (1.0 - 0.38 * u);
+        wStep *= chirpMul;
+        const sc = 1.0 - 0.5 * wStep * wStep;
+        const nc = c * sc - s * wStep;
+        s = c * wStep + s * sc;
+        c = nc;
+        out[startIdx + k] += s * win * amp;
+      }
+    }
+
+    // 2) 발이 수면을 가르는 둥근 '찰-박' 저중역 물결 공명 2개
+    const plops = [
+      { t0: 0.006, f0: 210 + variantIdx * 18, f1: 420 + variantIdx * 24, dur: 0.068, amp: 0.24 },
+      { t0: 0.052, f0: 320 + variantIdx * 22, f1: 590 + variantIdx * 30, dur: 0.056, amp: 0.15 }
+    ];
+    plops.forEach(p => {
+      const sIdx = Math.floor(p.t0 * sampleRate);
+      const pLen = Math.floor(p.dur * sampleRate);
+      let ph = 0;
+      for (let k = 0; k < pLen && sIdx + k < len; k++) {
+        const u = k / pLen;
+        const freq = p.f0 * Math.pow(p.f1 / p.f0, u);
+        ph += twoPiOverSr * freq;
+        const env = Math.sin(u * Math.PI) * Math.exp(-1.5 * u);
+        out[sIdx + k] += Math.sin(ph) * env * p.amp;
+      }
+    });
+
+    // 3) 260Hz 이하 제거 + 2150Hz 실크 마감 + 정규화
+    let hp = 0, lp = 0, maxAbs = 0.0001;
+    for (let i = 0; i < len; i++) {
+      hp += 0.036 * (out[i] - hp);
+      const hi = out[i] - hp;
+      lp += 0.26 * (hi - lp);
+      out[i] = lp;
+      const a = Math.abs(lp);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const scale = 0.72 / maxAbs;
+    const tailN = Math.floor(sampleRate * 0.025);
+    for (let i = 0; i < len; i++) {
+      let v = Math.tanh(out[i] * scale * 1.1) * 0.85;
+      if (i > len - tailN) {
+        v *= 0.5 + 0.5 * Math.cos(((i - (len - tailN)) / tailN) * Math.PI);
+      }
+      out[i] = v;
+    }
+    return this._saveCachedAudioBuffer(cacheKey, buf);
+  }
+
   // 명상 연주곡·물종이 메마르지 않고 투명한 수중 성소 홀처럼 포근히 퍼지는 비순환(Cycle-Free Feed-Forward) 6탭 벨벳 리버브 네트워크
   // (iOS WebKit 화면 잠금 시 피드백 루프 DelayDSPKernel이 375Hz/750Hz로 발진하며 '삑' 소리를 내는 현상을 100% 원천 차단!)
   _setupMeditationReverbBus() {
@@ -1564,7 +1789,7 @@ class OceanSoundEngine {
 
     const wetOut = this.ctx.createGain();
     wetOut.gain.value = 0.48;
-    wetOut.connect(this.masterGain);
+    wetOut.connect(this.masterPreBus || this.masterGain);
     this.meditationReverbWet = wetOut;
 
     const tapSpecs = [
@@ -1615,7 +1840,46 @@ class OceanSoundEngine {
     };
   }
 
-  // 매 프레임 캐릭터·카메라 위치만 가볍게 갱신 (iOS WebKit에서 화면 잠금 시 버퍼 링잉을 유발하는 AudioListener 60fps 자동화 완전 제거!)
+  setMood(moodId = 'day') {
+    const next = (moodId === 'sunset' || moodId === 'moonlight') ? moodId : 'day';
+    this.moodId = next;
+  }
+
+  setShoreProximity(proximity0to1 = 0.75) {
+    const clamped = Math.max(0, Math.min(1, Number(proximity0to1)));
+    if (Number.isFinite(clamped)) {
+      this.shoreProximity = clamped;
+    }
+  }
+
+  setActiveMiracle(miracleId = null) {
+    this._activeMiracleId = miracleId || null;
+  }
+
+  // 카메라의 실제 오른쪽 방향 벡터(listenerRight) 기준으로 좌우 패닝을 정확히 계산!
+  // (카메라를 180도 돌려도 화면에 보이는 음원 방향과 왼쪽/오른쪽 귀가 100% 일치)
+  _computeCameraPan(worldPos, maxPan = 0.72, refDist = 5.5) {
+    if (!worldPos || !this.listenerPos) return 0;
+    const wx = Number(worldPos.x);
+    const wz = Number(worldPos.z);
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return 0;
+    const lx = Number(this.listenerPos.x) || 0;
+    const ly = Number(this.listenerPos.y) || 0;
+    const lz = Number(this.listenerPos.z) || 0;
+    const dx = wx - lx;
+    const dy = (Number(worldPos.y) || 0) - ly;
+    const dz = wz - lz;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist <= 0.08) return 0;
+    const rx = this.listenerRight ? (Number(this.listenerRight.x) || 0) : 1;
+    const rz = this.listenerRight ? (Number(this.listenerRight.z) || 0) : 0;
+    const rLen = Math.hypot(rx, rz);
+    const dotRight = rLen > 0.001 ? ((dx * rx + dz * rz) / rLen) : dx;
+    const denom = Math.max(refDist, dist);
+    return Math.max(-maxPan, Math.min(maxPan, dotRight / denom));
+  }
+
+  // 매 프레임 캐릭터·카메라 위치 및 방향 벡터만 가볍게 갱신 (iOS WebKit 발진을 유발하는 AudioListener 60fps 자동화 없이 완벽한 카메라 기준 스테레오 구현!)
   updateSpatialListener(
     cameraPos,
     playerPos,
@@ -1627,6 +1891,26 @@ class OceanSoundEngine {
     musicBoxPos = null
   ) {
     if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+    if (cameraPos && cameraPos.matrixWorld && cameraPos.matrixWorld.elements && cameraPos.matrixWorld.elements.length >= 11) {
+      const e = cameraPos.matrixWorld.elements;
+      const rx = Number(e[0]);
+      const ry = Number(e[1]);
+      const rz = Number(e[2]);
+      const rNorm = Math.hypot(rx, rz);
+      if (Number.isFinite(rNorm) && rNorm > 0.001) {
+        this.listenerRight.x = rx / rNorm;
+        this.listenerRight.y = Number.isFinite(ry) ? ry : 0;
+        this.listenerRight.z = rz / rNorm;
+      }
+      const fx = -Number(e[8]);
+      const fz = -Number(e[10]);
+      const fNorm = Math.hypot(fx, fz);
+      if (Number.isFinite(fNorm) && fNorm > 0.001) {
+        this.listenerForward.x = fx / fNorm;
+        this.listenerForward.y = 0;
+        this.listenerForward.z = fz / fNorm;
+      }
+    }
     const pos = playerPos || (cameraPos && cameraPos.position) || cameraPos;
     if (!pos) return;
     const px = Number.isFinite(Number(pos.x)) ? Number(pos.x) : 0;
@@ -1785,9 +2069,8 @@ class OceanSoundEngine {
           this._applyWavesGainWithDuck(now, 0.18);
         }
         if (this.campfirePanner && this.nearestCampfirePos && this.listenerPos) {
-          const dx = this.nearestCampfirePos.x - (this.listenerPos.x || 0);
-          const maxPan = (this.isSittingAtCampfire || safeDist <= 3.2) ? 0.22 : 0.52;
-          const panVal = Math.max(-maxPan, Math.min(maxPan, dx / Math.max(4.2, safeDist)));
+          const maxPan = (this.isSittingAtCampfire || safeDist <= 3.2) ? 0.22 : 0.56;
+          const panVal = this._computeCameraPan(this.nearestCampfirePos, maxPan, 4.2);
           this.campfirePanner.pan.value = panVal;
         }
       }
@@ -2321,9 +2604,8 @@ class OceanSoundEngine {
           this._applyWavesGainWithDuck(now, 0.18);
         }
         if (this.musicBoxPanner && this.nearestMusicBoxPos && this.listenerPos) {
-          const dx = this.nearestMusicBoxPos.x - (this.listenerPos.x || 0);
-          const maxPan = (this.isOnMusicBoxIceberg || safeDist <= 4.0) ? 0.18 : 0.48;
-          const panVal = Math.max(-maxPan, Math.min(maxPan, dx / Math.max(4.8, safeDist)));
+          const maxPan = (this.isOnMusicBoxIceberg || safeDist <= 4.0) ? 0.18 : 0.52;
+          const panVal = this._computeCameraPan(this.nearestMusicBoxPos, maxPan, 4.8);
           this.musicBoxPanner.pan.value = panVal;
         }
       }
@@ -2471,6 +2753,30 @@ class OceanSoundEngine {
     this.masterGain.connect(this.ctx.destination);
     this._masterConnected = true;
 
+    // 멀티플레이 동시 효과음 피크에서도 모바일 스피커 찢어짐·클리핑을 100% 방지하는 투명 마스터 보호 리미터
+    // (masterGain은 여전히 destination 직전 노드로 유지되어 iOS 백그라운드 무음 플러시 및 녹화 탭과 100% 호환!)
+    this.masterPreBus = this.ctx.createGain();
+    this.masterPreBus.gain.value = 1.0;
+    if (typeof this.ctx.createDynamicsCompressor === 'function') {
+      try {
+        const lim = this.ctx.createDynamicsCompressor();
+        lim.threshold.value = -3.5;
+        lim.knee.value = 10.0;
+        lim.ratio.value = 8.0;
+        lim.attack.value = 0.004;
+        lim.release.value = 0.12;
+        this.masterPreBus.connect(lim);
+        lim.connect(this.masterGain);
+        this.masterLimiter = lim;
+      } catch (e) {
+        this.masterLimiter = null;
+        this.masterPreBus.connect(this.masterGain);
+      }
+    } else {
+      this.masterLimiter = null;
+      this.masterPreBus.connect(this.masterGain);
+    }
+
     this.deepWaterBus = this.ctx.createGain();
     this.deepWaterBus.gain.value = 0.0001;
     this.wavesBus = this.ctx.createGain();
@@ -2528,7 +2834,7 @@ class OceanSoundEngine {
     this.spotThemeFilter.frequency.value = 3600;
     this.spotThemeFilter.Q.value = 0.35;
     this.spotThemeBus.connect(this.spotThemeFilter);
-    this.spotThemeFilter.connect(this.masterGain);
+    this.spotThemeFilter.connect(this.masterPreBus || this.masterGain);
     if (this.meditationReverbInput) {
       const spotRevSend = this.ctx.createGain();
       spotRevSend.gain.value = 0.58;
@@ -2541,12 +2847,13 @@ class OceanSoundEngine {
     this.immersionFilter.type = 'lowpass';
     this.immersionFilter.frequency.value = this.waterMode === 'underwater' ? 980 : 8000;
     this.immersionFilter.Q.value = 0.38;
-    this.immersionFilter.connect(this.masterGain);
+    this.immersionFilter.connect(this.masterPreBus || this.masterGain);
 
     [this.wavesBus, this.breezeBus, this.surfaceLapBus].forEach(bus => {
       bus.connect(this.immersionFilter);
     });
 
+    const busDest = this.masterPreBus || this.masterGain;
     [
       this.deepWaterBus,
       this.bubblesBus,
@@ -2555,7 +2862,7 @@ class OceanSoundEngine {
       this.sfxBus,
       this.campfireBus,
       this.musicBoxBus
-    ].forEach(bus => bus.connect(this.masterGain));
+    ].forEach(bus => bus.connect(busDest));
     this._busesConnected = true;
 
     if (this.meditationReverbInput) {
@@ -2641,6 +2948,8 @@ class OceanSoundEngine {
     if (cachedWave1) this.gentleWaveClips.push(cachedWave1);
     if (cachedWave2) this.gentleWaveClips.push(cachedWave2);
     this.sandStepClips = [0, 1, 2, 3].map(idx => this._createSoftSandStepClip(idx));
+    this.snowStepClips = [0, 1, 2, 3].map(idx => this._createSoftSnowStepClip(idx));
+    this.shallowWaterStepClips = [0, 1, 2].map(idx => this._createShallowWaterStepClip(idx));
     if (!cachedWave1) {
       setTimeout(() => {
         if (this.ctx && this.gentleWaveClips && this.gentleWaveClips.length === 1) {
@@ -2738,6 +3047,7 @@ class OceanSoundEngine {
     this._scheduleDeepBubbles();
     this._scheduleSurfaceLapping();
     this._scheduleWhaleSong();
+    this._scheduleNatureAmbience();
     this.musicBoxTineClips = this._createMusicBoxTineClips();
     this._ensureCampfireAudioBuffer();
     this._ensureMusicBoxAudioBuffer().then(buf => {
@@ -2908,12 +3218,77 @@ class OceanSoundEngine {
       if (Array.isArray(this._loopSources)) {
         this._loopSources.push(src);
       }
+      this._scheduleCampfireCrackles();
     } catch (e) {
       this.campfireLoopSource = null;
     }
   }
 
+  // 7.6초 모닥불 루프의 반복감을 완전히 지워주는 프로시저럴 원목 장작 불똥('톡·타닥') 레이어 (지속 노이즈 0%)
+  _scheduleCampfireCrackles() {
+    if (this.campfireCrackleTimer) return;
+    const tickCrackle = () => {
+      this.campfireCrackleTimer = null;
+      if (
+        !this.ctx ||
+        this.ctx.state !== 'running' ||
+        this._isBackgrounded ||
+        !this.enabled ||
+        this.userMuted ||
+        this.campfireMuted ||
+        !this.campfireLoopSource ||
+        !this.campfireInput ||
+        this.waterMode !== 'land' ||
+        (this._campfireAtten || 0) <= 0.08
+      ) {
+        return;
+      }
+
+      const now = this.ctx.currentTime;
+      const bursts = Math.random() < 0.34 ? 2 : 1;
+      for (let b = 0; b < bursts; b++) {
+        const t0 = now + b * (0.045 + Math.random() * 0.085);
+        const f0 = 1450 + Math.random() * 2150;
+        const dur = 0.008 + Math.random() * 0.011;
+        const osc = this.ctx.createOscillator();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f0, t0);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(420, f0 * 0.42), t0 + dur);
+
+        bp.type = 'bandpass';
+        bp.frequency.value = f0 * 0.95;
+        bp.Q.value = 1.6;
+
+        const peak = (0.022 + Math.random() * 0.024) * (b === 0 ? 1.0 : 0.68);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(peak, t0 + 0.0014);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(bp);
+        bp.connect(g);
+        this._connectToBusWithPan(g, this.campfireInput, (Math.random() - 0.5) * 0.36);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.006);
+      }
+
+      const nextMs = 580 + Math.random() * 1650;
+      this.campfireCrackleTimer = setTimeout(tickCrackle, nextMs);
+    };
+    this.campfireCrackleTimer = setTimeout(tickCrackle, 650 + Math.random() * 900);
+  }
+
+  _stopCampfireCrackles() {
+    if (this.campfireCrackleTimer) {
+      clearTimeout(this.campfireCrackleTimer);
+      this.campfireCrackleTimer = null;
+    }
+  }
+
   _stopCampfireLoopSource() {
+    this._stopCampfireCrackles();
     const src = this.campfireLoopSource;
     this.campfireLoopSource = null;
     if (!src) return;
@@ -3299,10 +3674,14 @@ class OceanSoundEngine {
     });
   }
 
-  // 여우비 소리: 바람 소음처럼 들리지 않도록 비활성화 유지
+  // 여우비 소리: 인위적인 합성 빗방울·노이즈 없이 비활성화 유지 (필요 시 실제 녹음 빗소리 샘플로 대체 가능)
   setSunshowerAudio(intensity = 0) {
     const clamped = Math.max(0, Math.min(1, Number(intensity) || 0));
     this._sunshowerAudioLevel = clamped;
+    if (this.sunshowerTimer) {
+      clearTimeout(this.sunshowerTimer);
+      this.sunshowerTimer = null;
+    }
   }
 
   setMovingActivity(isMoving) {
@@ -3333,7 +3712,7 @@ class OceanSoundEngine {
       const dist = Math.hypot(dx, dy, dz);
       distAtten = 5.0 / (5.0 + 0.9 * Math.max(0, dist - 5.0));
       if (Math.abs(finalPan) < 0.01 && dist > 0.1) {
-        finalPan = Math.max(-0.75, Math.min(0.75, dx / Math.max(6.0, dist)));
+        finalPan = this._computeCameraPan(worldPos, 0.75, 6.0);
       }
     }
 
@@ -3909,21 +4288,75 @@ class OceanSoundEngine {
     src.start(now, Math.random() * 4.0, 0.30);
   }
 
-  // 해변 모래사장을 걸을 때 작고 보드랍게 들리는 '사각.. 사각..' 모래 발자국 소리 (리버브 없는 드라이 연결)
-  playSandFootstep(isLeftFoot = true, speedRatio = 1.0, isDampSand = false) {
-    if (!this.ctx || !this.enabled || this.userMuted || !this.masterGain) return;
-    if (!this.sandStepClips || this.sandStepClips.length === 0) return;
+  // 지형별 발자국 소리 통합기 ('sand' | 'damp_sand' | 'shallow_water' | 'snow')
+  playFootstep(surfaceType = 'sand', isLeftFoot = true, speedRatio = 1.0) {
+    if (!this.ctx || !this.enabled || this.userMuted || this._isBackgrounded) return;
+    const destBus = this.masterPreBus || this.masterGain;
+    if (!destBus) return;
 
     const nowMs = Date.now();
     if (nowMs - (this._lastSandStepAt || 0) < 175) return;
     this._lastSandStepAt = nowMs;
 
     const now = this.ctx.currentTime;
+    const clampedSpeed = Math.max(0.35, Math.min(1.0, Number(speedRatio) || 1.0));
+    const pan = isLeftFoot ? -0.08 : 0.08;
+
+    // 1) 펭귄 빙하섬 눈 발자국 ('뽀드득~ 포슬!')
+    if (surfaceType === 'snow' && this.snowStepClips && this.snowStepClips.length > 0) {
+      const clipIdx = (this._snowStepVariant++) % this.snowStepClips.length;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.snowStepClips[clipIdx];
+      const baseRate = isLeftFoot ? 0.96 : 1.05;
+      src.playbackRate.setValueAtTime(baseRate + (Math.random() - 0.5) * 0.06, now);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2150;
+      lp.Q.value = 0.42;
+
+      const stepVol = (0.032 + clampedSpeed * 0.016) * (0.92 + Math.random() * 0.14);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(stepVol, now);
+
+      src.connect(lp);
+      lp.connect(gain);
+      this._connectToBusWithPan(gain, destBus, pan);
+      src.start(now);
+      return;
+    }
+
+    // 2) 발목 깊이의 얕은 바닷물가 발걸음 ('찰박~ 퐁!')
+    if (surfaceType === 'shallow_water' && this.shallowWaterStepClips && this.shallowWaterStepClips.length > 0) {
+      const clipIdx = (this._shallowStepVariant++) % this.shallowWaterStepClips.length;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.shallowWaterStepClips[clipIdx];
+      const baseRate = isLeftFoot ? 0.95 : 1.06;
+      src.playbackRate.setValueAtTime(baseRate + (Math.random() - 0.5) * 0.08, now);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2250;
+      lp.Q.value = 0.40;
+
+      const stepVol = (0.042 + clampedSpeed * 0.022) * (0.90 + Math.random() * 0.16);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(stepVol, now);
+
+      src.connect(lp);
+      lp.connect(gain);
+      this._connectToBusWithPan(gain, destBus, pan * 1.3);
+      src.start(now);
+      return;
+    }
+
+    // 3) 보송한 모래('sand') · 젖은 물가 모래('damp_sand')
+    if (!this.sandStepClips || this.sandStepClips.length === 0) return;
+    const isDampSand = surfaceType === 'damp_sand';
     const clipIdx = (this._sandStepVariant++) % this.sandStepClips.length;
     const src = this.ctx.createBufferSource();
     src.buffer = this.sandStepClips[clipIdx];
 
-    // 왼발·오른발 미세 피치 교차 및 젖은 물가 모래/보송한 모래 질감 차이 반영
     const baseRate = isLeftFoot ? 0.96 : 1.04;
     const dampOffset = isDampSand ? -0.07 : 0.0;
     src.playbackRate.setValueAtTime(baseRate + dampOffset + (Math.random() - 0.5) * 0.06, now);
@@ -3933,16 +4366,20 @@ class OceanSoundEngine {
     toneFilter.frequency.value = isDampSand ? 1950 : 2250;
     toneFilter.Q.value = 0.42;
 
-    // 부드러워진 파도 소리와 조화되도록 은은하고 보드라운 볼륨(0.020 ~ 0.032)으로 재생
-    const clampedSpeed = Math.max(0.35, Math.min(1.0, speedRatio));
     const stepVol = (0.020 + clampedSpeed * 0.011) * (0.92 + Math.random() * 0.14);
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(stepVol, now);
 
     src.connect(toneFilter);
     toneFilter.connect(gain);
-    this._connectToBusWithPan(gain, this.masterGain, isLeftFoot ? -0.07 : 0.07);
+    this._connectToBusWithPan(gain, destBus, pan);
     src.start(now);
+  }
+
+  // 기존 호출부 100% 하위 호환 래퍼
+  playSandFootstep(isLeftFoot = true, speedRatio = 1.0, isDampSand = false, surfaceOverride = null) {
+    const surf = surfaceOverride || (isDampSand ? 'damp_sand' : 'sand');
+    this.playFootstep(surf, isLeftFoot, speedRatio);
   }
 
   // UI 버튼 터치 시: 물방울 보글거림 없이 아주 정갈하고 포근한 우드 마림바 터치음
@@ -3972,21 +4409,112 @@ class OceanSoundEngine {
     this._playDistantWhaleCall(0.058);
   }
 
-  // 바다의 기적 시작 시: 해변에서는 순수 파도 소리만 유지하고, 물 위·물속에서만 은은한 차임벨 1회 재생
+  // 바다의 기적 시작 시: 해변·수면·바닷속 모두에서 각 기적에 어울리는 은은하고 감동적인 전용 연출음 재생
   playMiracleSound(type = 'bluetears') {
-    if (!this.ensureReady() || this.waterMode === 'land') return;
-    const chords = type === 'whalebreach'
-      ? [440.00, 554.37, 659.25]
-      : type === 'jellyparade'
-      ? [493.88, 622.25, 739.99]
-      : [523.25, 659.25, 783.99];
-    chords.forEach((freq, idx) => {
+    this._activeMiracleId = type || null;
+    if (!this.ensureReady()) return;
+    const isLand = this.waterMode === 'land';
+    const scaleMul = isLand ? 0.78 : 1.0;
+
+    if (type === 'whalebreach') {
+      // 대왕 혹등고래 도약: 깊은 고래 울림 + 따뜻한 5도 화음
+      this._playDistantWhaleCall(0.072 * scaleMul, false, this.sfxBus);
+      [293.66, 440.00, 554.37, 659.25].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, (0.036 - idx * 0.004) * scaleMul, 0.72, (idx - 1.5) * 0.16, this.sfxBus);
+        }, 160 + idx * 120);
+      });
+      return;
+    }
+
+    if (type === 'jellyparade') {
+      // 발광 해파리 은하수 승천: 몽글몽글 떠오르는 몽환적 셀레스타 5화음
+      [392.00, 493.88, 622.25, 739.99, 987.77].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, (0.034 - idx * 0.003) * scaleMul, 0.68, (idx - 2) * 0.16, this.sfxBus);
+        }, idx * 105);
+      });
+      return;
+    }
+
+    // 야광 플랑크톤 푸른 눈물: 에메랄드 유리알 반짝임 아르페지오
+    [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((freq, idx) => {
       setTimeout(() => {
-        if (!this.ctx || !this.enabled) return;
-        this._playWarmChimeNote(freq, 0.034 - idx * 0.005, 0.48, (idx - 1) * 0.12, this.sfxBus);
-      }, idx * 85);
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        this._playWarmChimeNote(freq, (0.032 - idx * 0.003) * scaleMul, 0.60, (idx - 2) * 0.18, this.sfxBus);
+      }, idx * 90);
     });
-    this._playSingingBowlTone(type === 'whalebreach' ? 220.0 : 246.94, 0.018);
+  }
+
+  // 대왕 혹등고래 도약('jump') 및 수면 낙하 물보라('land') 원거리 웅장한 해양 스웰 (바람 소리 0%)
+  playWhaleBreachSplash(worldPos = null, phase = 'land') {
+    if (!this.ctx || !this.enabled || this.userMuted || this._isBackgrounded || this.isLoadingScreenMode) return;
+    if (this.waterMode === 'underwater') return;
+    const nowMs = Date.now();
+    if (nowMs - (this._lastWhaleSplashAt || 0) < 1600) return;
+    this._lastWhaleSplashAt = nowMs;
+
+    const now = this.ctx.currentTime;
+    const pan = worldPos ? this._computeCameraPan(worldPos, 0.55, 16.0) : 0;
+
+    if (phase === 'jump') {
+      // 수면을 박차고 오르는 은은한 고래 노래 + 수면 가름 물결
+      this._playDistantWhaleCall(0.048, true, this.sfxBus);
+      if (this.gentleWaveClips && this.gentleWaveClips.length > 0) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.gentleWaveClips[0];
+        src.playbackRate.value = 0.86;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 980;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.085, now + 0.22);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+        src.connect(lp);
+        lp.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, pan);
+        src.start(now, 0.25, 1.5);
+      }
+      return;
+    }
+
+    // 낙하 스플래시('land'): 멀리서 묵직하게 울리는 '풍덩-' 저역 수압 스웰 + 순수 물보라 클립
+    const thumpOsc = this.ctx.createOscillator();
+    const thumpLp = this.ctx.createBiquadFilter();
+    const thumpGain = this.ctx.createGain();
+    thumpOsc.type = 'sine';
+    thumpOsc.frequency.setValueAtTime(118, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(46, now + 0.42);
+    thumpLp.type = 'lowpass';
+    thumpLp.frequency.value = 220;
+    thumpGain.gain.setValueAtTime(0.0001, now);
+    thumpGain.gain.linearRampToValueAtTime(0.115, now + 0.045);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+    thumpOsc.connect(thumpLp);
+    thumpLp.connect(thumpGain);
+    this._connectToBusWithPan(thumpGain, this.sfxBus, pan);
+    thumpOsc.start(now);
+    thumpOsc.stop(now + 0.58);
+
+    if (this.gentleWaveClips && this.gentleWaveClips.length > 0) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.gentleWaveClips[0];
+      src.playbackRate.value = 0.78;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1150;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + 0.04);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.26);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
+      src.connect(lp);
+      lp.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, pan);
+      src.start(now + 0.04, 0.30, 2.35);
+    }
   }
 
   playTimerComplete(isSleepMode = false) {
@@ -4181,9 +4709,608 @@ class OceanSoundEngine {
     }, 1180);
   }
 
-  startSparklerSound() {}
+  // 스파클라 소리 비활성화
+  startSparklerSound() {
+    this._sparklerActive = false;
+  }
 
-  stopSparklerSound() {}
+  stopSparklerSound() {
+    this._sparklerActive = false;
+    if (this.sparklerTimer) {
+      clearTimeout(this.sparklerTimer);
+      this.sparklerTimer = null;
+    }
+  }
+
+  // =========================================================================
+  // 펭귄 빙하섬 절제된 자연 앰비언스 (해변에서는 주기적 차임/벌레/갈매기 없이 순수 파도·모닥불만 유지)
+  // =========================================================================
+  _scheduleNatureAmbience() {
+    if (this.natureAmbienceTimer) {
+      clearTimeout(this.natureAmbienceTimer);
+      this.natureAmbienceTimer = null;
+    }
+    const loop = () => {
+      this.natureAmbienceTimer = null;
+      if (this._isBackgrounded) {
+        this.natureAmbienceTimer = setTimeout(loop, 5000);
+        return;
+      }
+
+      const canPlay = Boolean(
+        this.ctx &&
+        this.ctx.state === 'running' &&
+        this.enabled &&
+        !this.userMuted &&
+        !this.isLoadingScreenMode &&
+        (this.waterMode === 'land' || this.waterMode === 'surface')
+      );
+
+      let nextDelayMs = 18000 + Math.random() * 10000;
+
+      if (canPlay) {
+        const mbLoud = (this._musicBoxAtten || 0) > 0.25 && !this.musicBoxMuted;
+
+        if (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 13.5) {
+          // 펭귄 빙하섬: 아기 펭귄 짹 소리 또는 맑은 얼음 결정 공명음
+          if (Math.random() < 0.56) {
+            this._playSoftPenguinChirp(mbLoud ? 0.62 : 1.0);
+          } else {
+            this._playIceCrystalCreak(mbLoud ? 0.55 : 1.0);
+          }
+          nextDelayMs = 14500 + Math.random() * 13000;
+        }
+      }
+
+      this.natureAmbienceTimer = setTimeout(loop, nextDelayMs);
+    };
+    this.natureAmbienceTimer = setTimeout(loop, 8500 + Math.random() * 4500);
+  }
+
+  // 펭귄 빙하섬의 귀엽고 작은 아기 펭귄 짹/꾸엑 1~2음절
+  _playSoftPenguinChirp(gainScale = 1.0) {
+    if (!this.ctx || !this.enabled || this._isBackgrounded || !this.sfxBus) return;
+    const now = this.ctx.currentTime;
+    const pan = this.nearestMusicBoxPos
+      ? this._computeCameraPan(this.nearestMusicBoxPos, 0.45, 5.0)
+      : (Math.random() - 0.5) * 0.45;
+    const chirps = Math.random() < 0.55 ? 2 : 1;
+
+    for (let c = 0; c < chirps; c++) {
+      const t0 = now + c * 0.16;
+      const dur = 0.115;
+      const fStart = 760 + Math.random() * 140 + c * 70;
+
+      const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(fStart, t0);
+      osc.frequency.exponentialRampToValueAtTime(fStart * 1.38, t0 + 0.042);
+      osc.frequency.exponentialRampToValueAtTime(fStart * 0.92, t0 + dur);
+
+      lp.type = 'lowpass';
+      lp.frequency.value = 1750;
+      lp.Q.value = 0.7;
+
+      const peak = 0.018 * gainScale * (c === 0 ? 1.0 : 0.82);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(peak, t0 + 0.016);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      osc.connect(lp);
+      lp.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, pan);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    }
+  }
+
+  // 빙하 얼음이 수면에 둥실 흔들리며 내는 투명한 얼음 결정 울림
+  _playIceCrystalCreak(gainScale = 1.0) {
+    if (!this.ctx || !this.enabled || this._isBackgrounded || !this.sfxBus) return;
+    const pan = (Math.random() - 0.5) * 0.58;
+    const notes = [1108.73, 1396.91, 1661.22]; // Db 장조(오르골과 화성 통일!)
+    const f = notes[Math.floor(Math.random() * notes.length)];
+    this._playWarmChimeNote(f, 0.016 * gainScale, 0.72, pan, this.sfxBus);
+  }
+
+  // 별똥별 주기적 쉬머(도로롱) 소리 비활성화
+  playShootingStarShimmer() {}
+
+  // =========================================================================
+  // [3순위 손맛] 대왕 해파리 트램펄린 1~10단 전용 효과음 세트
+  // =========================================================================
+  playJellyBounce(stage = 1, worldPos = null) {
+    if (!this.ensureReady()) return;
+    const stg = Math.max(1, Math.min(10, Math.floor(Number(stage) || 1)));
+    const now = this.ctx.currentTime;
+
+    // 1) 해파리 젤리 특유의 탄성 '보잉~ 탱글!' 저중역 탄력 바운스
+    const boingOsc = this.ctx.createOscillator();
+    const boingLp = this.ctx.createBiquadFilter();
+    const boingGain = this.ctx.createGain();
+    const fBase = 115 + stg * 14;
+    boingOsc.type = 'sine';
+    boingOsc.frequency.setValueAtTime(fBase * 0.78, now);
+    boingOsc.frequency.exponentialRampToValueAtTime(fBase * 2.15, now + 0.095);
+    boingOsc.frequency.exponentialRampToValueAtTime(fBase * 1.42, now + 0.22);
+
+    boingLp.type = 'lowpass';
+    boingLp.frequency.value = 920 + stg * 85;
+
+    boingGain.gain.setValueAtTime(0.0001, now);
+    boingGain.gain.linearRampToValueAtTime(0.072 + stg * 0.003, now + 0.014);
+    boingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+    boingOsc.connect(boingLp);
+    boingLp.connect(boingGain);
+    this._connectToBusWithPan(boingGain, this.sfxBus, 0, worldPos);
+    boingOsc.start(now);
+    boingOsc.stop(now + 0.26);
+
+    // 2) 1단 -> 10단으로 치솟는 맑은 펜타토닉 상승 음계 (C5 -> C7!)
+    const scaleHz = [
+      523.25, // 1단 C5
+      587.33, // 2단 D5
+      659.25, // 3단 E5
+      783.99, // 4단 G5
+      880.00, // 5단 A5
+      1046.50, // 6단 C6
+      1174.66, // 7단 D6
+      1318.51, // 8단 E6
+      1567.98, // 9단 G6
+      2093.00  // 10단 C7
+    ];
+    const mainHz = scaleHz[stg - 1];
+    this._playWarmChimeNote(mainHz, 0.048 + stg * 0.0022, 0.36 + stg * 0.025, 0, this.sfxBus, worldPos);
+
+    // 5단 이상에서는 5도 위 반짝임 화음 동반으로 도약 쾌감 증폭
+    if (stg >= 5) {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        this._playWarmChimeNote(Math.min(2637, mainHz * 1.498), 0.032, 0.42, 0.14, this.sfxBus, worldPos);
+      }, 55);
+    }
+  }
+
+  playJellyLand(stage = 1, worldPos = null) {
+    if (!this.ensureReady()) return;
+    const stg = Math.max(1, Math.min(10, Math.floor(Number(stage) || 1)));
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(165 + stg * 6, now);
+    osc.frequency.exponentialRampToValueAtTime(88, now + 0.12);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.056, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+    osc.connect(g);
+    this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  playJellyMiss(worldPos = null) {
+    if (!this.ensureReady()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(168, now + 0.16);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 620;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.048, now + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    osc.connect(lp);
+    lp.connect(g);
+    this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+    osc.start(now);
+    osc.stop(now + 0.20);
+  }
+
+  playJellyJackpot(worldPos = null) {
+    if (!this.ensureReady()) return;
+    const harp = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.00];
+    harp.forEach((freq, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        this._playWarmChimeNote(freq, 0.058 - idx * 0.004, 0.74, (idx - 3) * 0.16, this.sfxBus, worldPos);
+      }, idx * 62);
+    });
+  }
+
+  // =========================================================================
+  // [3순위 손맛] 모닥불 마시멜로 굽기 · 1~10단 연속 강화 · 타기 · 먹기 전용 효과음
+  // =========================================================================
+  playMarshStart(targetLevel = 1, worldPos = null) {
+    if (!this.ensureReady()) return;
+    const lv = Math.max(1, Math.min(10, Math.floor(Number(targetLevel) || 1)));
+    const now = this.ctx.currentTime;
+    // 꼬치를 불 위로 내미는 경쾌한 우드 톡
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(360 + lv * 22, now);
+    osc.frequency.exponentialRampToValueAtTime(480 + lv * 28, now + 0.065);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1180;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.009);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    osc.connect(lp);
+    lp.connect(g);
+    this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  // 마시멜로 굽기·강화 성공 (보물 '도로로롱' 차임과 전혀 다른 따뜻한 우드 마림바 + 캐러멜 핑, 1~10단 음정 상승!)
+  playMarshSuccess(level = 1, isPerfect = false, worldPos = null) {
+    if (!this.ensureReady()) return;
+    const lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
+    const baseHz = 349.23 * Math.pow(1.06, lv - 1); // F4 -> 약 F5까지 단계별 상승
+    const notes = isPerfect
+      ? [baseHz, baseHz * 1.25, baseHz * 1.5]
+      : [baseHz, baseHz * 1.25];
+
+    notes.forEach((f, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(f * 3.0, t);
+        lp.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.16);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.056 - idx * 0.006, t + 0.010);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        osc.connect(lp);
+        lp.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, (idx - 0.5) * 0.12, worldPos);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      }, idx * 65);
+    });
+
+    // 10단 [마시멜로 신] 달성 시에만 특별한 황금 왕관 팡파르
+    if (lv >= 10) {
+      [587.33, 739.99, 880.00, 1174.66].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, 0.055, 0.65, (idx - 1.5) * 0.16, this.sfxBus, worldPos);
+        }, 160 + idx * 80);
+      });
+    }
+  }
+
+  // 마시멜로 새까맣게 탔을 때: 귀여운 '푸쉬익-' 연기 소멸음 + 살짝 힘 빠지는 코믹 2음 하강
+  playMarshBurn(failedLevel = 1, worldPos = null) {
+    if (!this.ensureReady()) return;
+    const now = this.ctx.currentTime;
+    // 1) 짧은 '푸쉬익-' 연기 빠지는 소리
+    if (this.velvetBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.velvetBuffer;
+      src.playbackRate.value = 1.22;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1650, now);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.24);
+      bp.Q.value = 0.9;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(failedLevel >= 4 ? 0.068 : 0.052, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+      src.connect(bp);
+      bp.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+      src.start(now, Math.random() * 4.0, 0.28);
+    }
+
+    // 2) 귀엽게 힘 빠지는 코믹 2음 하강 (F4 -> Db4)
+    [
+      { f0: 349.23, f1: 318.0, ms: 40, dur: 0.14 },
+      { f0: 277.18, f1: 238.0, ms: 175, dur: 0.22 }
+    ].forEach(step => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(step.f0, t);
+        osc.frequency.exponentialRampToValueAtTime(step.f1, t + step.dur);
+        lp.type = 'lowpass';
+        lp.frequency.value = 780;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.048, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + step.dur);
+        osc.connect(lp);
+        lp.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+        osc.start(t);
+        osc.stop(t + step.dur + 0.02);
+      }, step.ms);
+    });
+  }
+
+  // 마시멜로 냠냠 먹기: 겉바속촉 2박자 '바삭! 냠~' 식감 Foley + 만족 1음
+  playMarshEat(level = 1, worldPos = null) {
+    if (!this.ensureReady()) return;
+    const lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
+    // 2박자 아삭·폭신 식감(0ms, 190ms)
+    [0, 195].forEach((ms, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        const t = this.ctx.currentTime;
+        // 겉바속촉 짧은 캐러멜 크런치(35ms)
+        if (this.velvetBuffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.velvetBuffer;
+          src.playbackRate.value = idx === 0 ? 1.45 : 1.28;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = idx === 0 ? 1550 : 1250;
+          bp.Q.value = 1.25;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.052, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
+          src.connect(bp);
+          bp.connect(g);
+          this._connectToBusWithPan(g, this.sfxBus, idx === 0 ? -0.06 : 0.06, worldPos);
+          src.start(t, Math.random() * 4.0, 0.08);
+        }
+        // 귀여운 '냠!' 볼륨 저역 톡
+        const osc = this.ctx.createOscillator();
+        const g2 = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 270 : 330, t);
+        osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 390 : 490, t + 0.075);
+        g2.gain.setValueAtTime(0.0001, t);
+        g2.gain.linearRampToValueAtTime(0.044, t + 0.012);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
+        osc.connect(g2);
+        this._connectToBusWithPan(g2, this.sfxBus, 0, worldPos);
+        osc.start(t);
+        osc.stop(t + 0.11);
+      }, ms);
+    });
+
+    // 마지막 달콤한 만족 마림바 1음
+    setTimeout(() => {
+      if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+      const sweetHz = 523.25 * Math.pow(1.045, Math.min(9, lv - 1));
+      this._playWarmChimeNote(sweetHz, 0.042, 0.36, 0, this.sfxBus, worldPos);
+    }, 360);
+  }
+
+  // =========================================================================
+  // [3순위 손맛] NPC 시그니처 보이스 · 모찌 퀴즈 변신 · 우파 점술 공개 · 소셜 디테일
+  // =========================================================================
+  playNpcVoice(npcId = 'mochi', worldPos = null) {
+    if (!this.ensureReady()) return;
+    if (npcId === 'axolotl') {
+      // 우파(분홍 우파루파 점술사): 신비로운 수정구슬 셀레스타 3음
+      [659.25, 880.00, 1174.66].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, 0.036 - idx * 0.004, 0.48, (idx - 1) * 0.14, this.sfxBus, worldPos);
+        }, idx * 68);
+      });
+      return;
+    }
+
+    if (npcId === 'coco') {
+      // 코코(퀘스트 수달): 경쾌한 아기 수달 물방울 2음절 인사
+      [
+        { ms: 0, f0: 440, f1: 660, pan: -0.08 },
+        { ms: 105, f0: 520, f1: 780, pan: 0.08 }
+      ].forEach(s => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this.playOrganicBubble({
+            baseFreq: s.f0,
+            endMult: s.f1 / s.f0,
+            duration: 0.095,
+            volume: 0.048,
+            pan: s.pan,
+            cutoff: 1750,
+            bus: this.sfxBus,
+            worldPos
+          });
+        }, s.ms);
+      });
+      return;
+    }
+
+    // 모찌(상인·퀴즈 NPC): 포근한 우드 마림바 2음 인사
+    [392.00, 523.25].forEach((f, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        lp.type = 'lowpass';
+        lp.frequency.value = f * 2.6;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.048, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+        osc.connect(lp);
+        lp.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, idx === 0 ? -0.07 : 0.07, worldPos);
+        osc.start(t);
+        osc.stop(t + 0.21);
+      }, idx * 95);
+    });
+  }
+
+  // 모찌 O/X 퀴즈 결과: 정답(띵동 + 대왕 거인 웅장 상승 화음) / 오답(다정한 2음 + 꼬마 요정 반짝임)
+  playQuizResult(isCorrect = true, worldPos = null) {
+    if (!this.ensureReady()) return;
+    if (isCorrect) {
+      // 정답 띵동 + 대왕 거인 변신 묵직한 상승 화음
+      [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, 0.052 - idx * 0.005, 0.56, (idx - 1.5) * 0.14, this.sfxBus, worldPos);
+        }, idx * 80);
+      });
+      // 거인화 든든한 저역 포근 상승(130Hz -> 261Hz)
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(130.81, t);
+        osc.frequency.exponentialRampToValueAtTime(261.63, t + 0.34);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.058, t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+        osc.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+        osc.start(t);
+        osc.stop(t + 0.45);
+      }, 150);
+    } else {
+      // 오답 아차상 다정한 2음 + 꼬마 요정 뾰롱뾰롱 변신 차임
+      [440.00, 349.23].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, 0.042, 0.34, (idx - 0.5) * 0.12, this.sfxBus, worldPos);
+        }, idx * 120);
+      });
+      [1174.66, 1396.91, 1760.00].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, 0.032 - idx * 0.004, 0.32, (idx - 1) * 0.16, this.sfxBus, worldPos);
+        }, 260 + idx * 62);
+      });
+    }
+  }
+
+  // 우파 점술사 바다 궁합·전생 카드 공개: 종이 카드 뒤집기 + 수정구슬 신비 화음
+  playFortuneReveal(score = 80) {
+    if (!this.ensureReady()) return;
+    const now = this.ctx.currentTime;
+    // 1) 카드가 사각- 뒤집히는 부드러운 종이 스침음
+    if (this.velvetBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.velvetBuffer;
+      src.playbackRate.value = 1.25;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, now);
+      bp.frequency.linearRampToValueAtTime(1450, now + 0.15);
+      bp.Q.value = 0.85;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.054, now + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(now, Math.random() * 4.0, 0.19);
+    }
+
+    // 2) 궁합 점수에 따른 수정구슬 신비 코드 (90%+ 환상 메이저9 화음 / 일반 신비 화음)
+    const chord = Number(score) >= 90
+      ? [523.25, 659.25, 783.99, 987.77, 1174.66]
+      : [440.00, 554.37, 659.25, 880.00];
+    chord.forEach((freq, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        this._playWarmChimeNote(freq, 0.044 - idx * 0.004, 0.68, (idx - (chord.length - 1) * 0.5) * 0.14, this.sfxBus);
+      }, 95 + idx * 78);
+    });
+  }
+
+  // 다른 다이버의 실시간 채팅 도착 시 아주 가볍고 투명한 초소형 물방울 톡 (연속 채팅 스팸 방어 쿨다운 포함)
+  playChatReceive(worldPos = null) {
+    if (!this.ctx || !this.enabled || this.userMuted || this._isBackgrounded || this.isLoadingScreenMode) return;
+    const nowMs = Date.now();
+    if (nowMs - (this._lastChatSfxAt || 0) < 380) return;
+    this._lastChatSfxAt = nowMs;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    const base = 660 + Math.random() * 70;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.24, now + 0.058);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.022, now + 0.010);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.072);
+    osc.connect(g);
+    this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  // 조개편지 열기·쓰기 시 조개껍데기 달그락 클릭 + 편지지 펼치는 부드러운 종이 사각거림
+  playShellLetterOpen(isWrite = false) {
+    if (!this.ensureReady()) return;
+    const now = this.ctx.currentTime;
+    // 1) 조개껍데기 달그락 2회 셸 클릭
+    const shellFreqs = isWrite ? [520, 660] : [640, 500];
+    shellFreqs.forEach((f, idx) => {
+      const t0 = now + idx * 0.048;
+      const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t0);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.28, t0 + 0.042);
+      lp.type = 'lowpass';
+      lp.frequency.value = 1480;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.042 - idx * 0.008, t0 + 0.007);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.062);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(t0);
+      osc.stop(t0 + 0.075);
+    });
+
+    // 2) 편지지 펼치는 부드러운 종이 사각거림
+    if (this.velvetBuffer) {
+      const t1 = now + 0.055;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.velvetBuffer;
+      src.playbackRate.value = isWrite ? 1.18 : 1.08;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(840, t1);
+      bp.frequency.linearRampToValueAtTime(1180, t1 + 0.16);
+      bp.Q.value = 0.80;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t1);
+      g.gain.linearRampToValueAtTime(0.046, t1 + 0.040);
+      g.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.19);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxBus);
+      src.start(t1, Math.random() * 4.0, 0.21);
+    }
+  }
 
   playBubble(worldPos = null) {
     this.playBubbleRing(worldPos);
