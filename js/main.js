@@ -7499,6 +7499,17 @@ class OceanMetaverseApp {
     return h >>> 0;
   }
 
+  // 해시 하위 비트 쏠림 보정 (murmur3 fmix32). 결과 선택용 인덱스 계산에만 사용
+  _mixHash32(h) {
+    h >>>= 0;
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x7feb352d) >>> 0;
+    h ^= h >>> 15;
+    h = Math.imul(h, 0x846ca68b) >>> 0;
+    h ^= h >>> 16;
+    return h >>> 0;
+  }
+
   _pickPastLifeCreature(rawName, salt = 0) {
     const isEn = mulseomLang() === 'en';
     const modifiers = isEn ? [
@@ -7562,8 +7573,8 @@ class OceanMetaverseApp {
       { emoji: '🐟', name: isEn ? 'Ocean Sunfish' : '개복치', el: 'coral' },
       { emoji: '🐋', name: isEn ? 'Orca' : '범고래', el: 'deep' }
     ];
-    const h1 = this._hashFortuneText(rawName + '|mod|' + salt);
-    const h2 = this._hashFortuneText(rawName + '|cre|' + (salt * 7 + 13));
+    const h1 = this._mixHash32(this._hashFortuneText(rawName + '|mod|' + salt));
+    const h2 = this._mixHash32(this._hashFortuneText(rawName + '|cre|' + (salt * 7 + 13)));
     const mod = modifiers[h1 % modifiers.length];
     const cre = creatures[h2 % creatures.length];
     const elMeta = elements[cre.el] || elements.sunlit;
@@ -7653,7 +7664,7 @@ class OceanMetaverseApp {
       { title: 'Vibrant Synergy of Independent Spirits', desc: '{A} and {B} each possess clear individuality, inspiring one another without losing your own center. Even when strong opinions briefly collide, deep loyalty brings you back into sync—stronger and brighter together.', advice: 'Respect each other\'s independence while aligning early at key crossroads. Distinct strengths shine brightest in harmony.' }
     ];
 
-    const idx = pairHash % scenarios.length;
+    const idx = this._mixHash32(pairHash) % scenarios.length;
     const sc = scenarios[idx];
     const scEn = scenariosEn[idx] || sc;
     const span = Math.max(1, (sc.maxPct - sc.minPct + 1));
@@ -7918,9 +7929,9 @@ class OceanMetaverseApp {
     const dateKey = this._getKstDateKey(0);
     const seedBase = `mulseom_daily_v1|${dateKey}|${cleanName.toLowerCase()}`;
     const h1 = this._hashStr32(seedBase + '|score');
-    const h2 = this._hashStr32(seedBase + '|overall');
-    const h3 = this._hashStr32(seedBase + '|love');
-    const h4 = this._hashStr32(seedBase + '|work');
+    const h2 = this._mixHash32(this._hashStr32(seedBase + '|overall'));
+    const h3 = this._mixHash32(this._hashStr32(seedBase + '|love'));
+    const h4 = this._mixHash32(this._hashStr32(seedBase + '|work'));
     const h5 = this._hashStr32(seedBase + '|lucky');
 
     const score = 48 + (h1 % 51); // 48 ~ 98
@@ -8086,7 +8097,7 @@ class OceanMetaverseApp {
       { ko: '혼자 끙끙대기', en: 'Bottling things up' }
     ];
 
-    const luckyColor = colorPool[h5 % colorPool.length];
+    const luckyColor = colorPool[this._mixHash32(h5) % colorPool.length];
     const luckyTime = timePool[(h5 >>> 4) % timePool.length];
     const luckyAvoid = avoidPool[(h5 >>> 8) % avoidPool.length];
 
