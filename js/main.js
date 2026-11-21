@@ -10320,12 +10320,87 @@ class OceanMetaverseApp {
     );
   }
 
+  _askCustomConfirmModal({ badge, title, desc, okText, cancelText, danger = false } = {}) {
+    const modal = document.getElementById('mulseom-signup-confirm-modal');
+    const okBtn = document.getElementById('ms-signup-confirm-ok');
+    const cancelBtn = document.getElementById('ms-signup-confirm-cancel');
+    if (!modal || !okBtn || !cancelBtn) return Promise.resolve(false);
+
+    const badgeEl = modal.querySelector('.ms-signup-badge');
+    const titleEl = document.getElementById('ms-signup-modal-title');
+    const descEl = document.getElementById('ms-signup-modal-desc');
+
+    const prevBadge = badgeEl ? badgeEl.textContent : '';
+    const prevTitle = titleEl ? titleEl.textContent : '';
+    const prevDesc = descEl ? descEl.textContent : '';
+    const prevOk = okBtn.textContent;
+    const prevCancel = cancelBtn.textContent;
+
+    if (badgeEl && badge != null) badgeEl.textContent = badge;
+    if (titleEl && title != null) titleEl.textContent = title;
+    if (descEl && desc != null) descEl.textContent = desc;
+    if (okText != null) okBtn.textContent = okText;
+    if (cancelText != null) cancelBtn.textContent = cancelText;
+    modal.classList.toggle('is-danger', Boolean(danger));
+    modal.classList.remove('hidden');
+
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = accepted => {
+        if (settled) return;
+        settled = true;
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBackdrop);
+        window.removeEventListener('keydown', onKeydown);
+        modal.classList.add('hidden');
+        modal.classList.remove('is-danger');
+        if (badgeEl) badgeEl.textContent = prevBadge;
+        if (titleEl) titleEl.textContent = prevTitle;
+        if (descEl) descEl.textContent = prevDesc;
+        okBtn.textContent = prevOk;
+        cancelBtn.textContent = prevCancel;
+        resolve(Boolean(accepted));
+      };
+      const onOk = () => finish(true);
+      const onCancel = () => finish(false);
+      const onBackdrop = e => {
+        if (e && e.target === modal) finish(false);
+      };
+      const onKeydown = e => {
+        if (e && e.key === 'Escape') {
+          e.preventDefault();
+          finish(false);
+        }
+      };
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBackdrop);
+      window.addEventListener('keydown', onKeydown);
+    });
+  }
+
   async deleteAccountPermanently() {
     const auth = this._cloudAuth();
     if (!auth || !this.isLoggedInAccount()) return;
-    const ok1 = window.confirm(mulseomT('auth.delete_confirm_1', '정말 탈퇴할까요?\n\n코디·도감·친밀도·아지트·바다 보물 등 저장된 모든 기록이 즉시 영구 삭제되며 되돌릴 수 없어요.'));
+    const isEn = mulseomLang() === 'en';
+    const ok1 = await this._askCustomConfirmModal({
+      badge: isEn ? 'Delete Account (1/2)' : '회원 탈퇴 (1/2)',
+      title: isEn ? 'Delete your account?' : '정말 탈퇴할까요?',
+      desc: mulseomT('auth.delete_confirm_1', '코디·도감·친밀도·아지트·바다 보물 등 저장된 모든 기록이 즉시 영구 삭제되며 되돌릴 수 없어요.'),
+      okText: isEn ? 'Continue' : '계속 진행',
+      cancelText: isEn ? 'Cancel' : '취소',
+      danger: true
+    });
     if (!ok1) return;
-    const ok2 = window.confirm(mulseomT('auth.delete_confirm_2', '마지막 확인이에요. 탈퇴하면 같은 계정으로 다시 로그인해도 기록이 복구되지 않아요.\n탈퇴를 진행할까요?'));
+    const ok2 = await this._askCustomConfirmModal({
+      badge: isEn ? 'Final Confirmation (2/2)' : '최종 확인 (2/2)',
+      title: isEn ? 'This cannot be undone' : '정말 영구 삭제할까요?',
+      desc: mulseomT('auth.delete_confirm_2', '탈퇴하면 같은 계정으로 다시 로그인해도 기록이 복구되지 않아요. 탈퇴를 진행할까요?'),
+      okText: isEn ? 'Delete Permanently' : '영구 탈퇴하기',
+      cancelText: isEn ? 'Keep Account' : '계정 유지하기',
+      danger: true
+    });
     if (!ok2) return;
     const done = await auth.deleteAccount();
     if (!done) {

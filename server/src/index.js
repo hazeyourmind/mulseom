@@ -28,7 +28,8 @@ import {
   deleteUserInquiryInDb,
   upsertShellLetterArchiveInDb,
   deleteShellLetterArchiveInDb,
-  listShellLettersArchiveInDb
+  listShellLettersArchiveInDb,
+  pruneOldOperationalDataInDb
 } from './auth.js';
 import {
   handleAdminAnalyticsRequest,
@@ -3777,7 +3778,10 @@ export default {
 
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(
-      pushLiveCountToMetamoa(env).catch(() => {})
+      Promise.allSettled([
+        pushLiveCountToMetamoa(env),
+        pruneOldOperationalDataInDb(env)
+      ])
     );
   }
 };

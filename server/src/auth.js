@@ -337,9 +337,55 @@ export async function ensureSchema(env) {
     ),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_shell_replies_sender ON shell_letter_replies (reply_uid, reply_anon_id, created_at DESC)`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_shell_letters_created ON shell_letters_archive (hidden, created_at DESC)`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_shell_letters_author ON shell_letters_archive (author_uid, author_anon_id, created_at DESC)`
     )
   ]).catch(() => {});
   await env.DB.prepare(`ALTER TABLE shell_letters_archive ADD COLUMN topic TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+}
+
+export async function pruneOldOperationalDataInDb(env) {
+  if (!hasDb(env)) return { skipped: 'no_db' };
+  await ensureSchema(env);
+  const now = Date.now();
+  const todayKst = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  try {
+    const row = await env.DB.prepare(
+      `SELECT value FROM global_config WHERE key = 'last_operational_prune_date' LIMIT 1`
+    ).first();
+    if (row && row.value === todayKst) {
+      return { skipped: 'already_pruned_today', date: todayKst };
+    }
+  } catch (e) {}
+
+  await env.DB.prepare(
+    `INSERT OR REPLACE INTO global_config (key, value, updated_at) VALUES ('last_operational_prune_date', ?1, ?2)`
+  ).bind(todayKst, now).run().catch(() => {});
+
+  const cutoff30d = now - 30 * 86400 * 1000;
+  const cutoff90d = now - 90 * 86400 * 1000;
+
+  await env.DB.prepare(
+    `DELETE FROM shell_letters_archive WHERE created_at < ?1`
+  ).bind(cutoff30d).run().catch(() => {});
+
+  await env.DB.prepare(
+    `DELETE FROM shell_letter_replies WHERE created_at < ?1`
+  ).bind(cutoff30d).run().catch(() => {});
+
+  await env.DB.prepare(
+    `DELETE FROM metamoa_webhooks WHERE received_at < ?1`
+  ).bind(cutoff30d).run().catch(() => {});
+
+  await env.DB.prepare(
+    `DELETE FROM visit_sessions WHERE started_at < ?1`
+  ).bind(cutoff90d).run().catch(() => {});
+
+  return { ok: true, date: todayKst };
 }
 
 export function normalizeAnonymousId(raw) {
