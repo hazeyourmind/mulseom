@@ -2568,6 +2568,7 @@ class OceanMetaverseApp {
       this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, 1);
     }
     const guestName = this.generateUniqueNickname();
+    this._saveGuestNickname(guestName);
     const defaultCfg = this._generateRandomStarterAppearance(guestName);
     this.swimStyleIndex = 0;
     if (this.player) {
@@ -2837,15 +2838,29 @@ class OceanMetaverseApp {
     this.creaturesMgr = new window.Game.SeaCreaturesManager(this.scene, this.world);
 
     const savedCfg = (this.savedProfile && this.savedProfile.config) || {};
-    const initialGuestName = (savedCfg.name && String(savedCfg.name).trim())
+    let initialGuestName = (savedCfg.name && String(savedCfg.name).trim())
       ? String(savedCfg.name).trim()
-      : this.generateUniqueNickname();
+      : '';
+    if (!initialGuestName) {
+      if (!this.isReturningAccountOnBoot) {
+        initialGuestName = this._getSavedGuestNickname();
+        if (!initialGuestName) {
+          initialGuestName = this.generateUniqueNickname();
+          this._saveGuestNickname(initialGuestName);
+        }
+      } else {
+        initialGuestName = this.generateUniqueNickname();
+      }
+    }
     const initialConfig = Object.assign(this._generateRandomStarterAppearance(initialGuestName), savedCfg);
     if (initialConfig.headgear === 'bubblecrown' || initialConfig.headgear === 'droplet') {
       initialConfig.headgear = 'none';
     }
     if (!initialConfig.name || !String(initialConfig.name).trim()) {
       initialConfig.name = this.generateUniqueNickname();
+      if (!this.isReturningAccountOnBoot) {
+        this._saveGuestNickname(initialConfig.name);
+      }
     }
 
     this.player = new window.Game.CuteCharacter(initialConfig);
@@ -7391,21 +7406,7 @@ class OceanMetaverseApp {
     if (!modal || !listEl || !claimBtn) return false;
 
     const pendingGift = this._getPendingFishOutingGift();
-    const canClaimAttToday = typeof this._canClaimDailyAttendanceToday === 'function'
-      ? this._canClaimDailyAttendanceToday()
-      : false;
-    const gbList = Array.isArray(this.sanctuaryGuestbook) ? this.sanctuaryGuestbook : [];
-    const unreadGbCount = gbList.filter(it => it && it.isUnread).length;
-    const unreadWaveCount = Math.max(0, Number(this._unreadWaveReplyCount) || 0);
-    const fishLikesTotal = (Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [])
-      .reduce((acc, f) => acc + Math.max(0, Math.floor(Number(f && f.likes) || 0)), 0);
-    const beachCheers = Math.max(0, Math.floor(Number(this.mySanctuaryCheers) || 0));
-    const totalHearts = fishLikesTotal + beachCheers;
-
-    // 받을 선물·출석·새 방명록·새 파도 답장이 모두 없으면 띄우지 않음
-    if (!pendingGift && !canClaimAttToday && unreadGbCount === 0 && unreadWaveCount === 0) {
-      return false;
-    }
+    if (!pendingGift) return false;
 
     this._welcomeBriefShownThisSession = true;
     const isEn = mulseomLang() === 'en';
@@ -7426,126 +7427,23 @@ class OceanMetaverseApp {
     }
     if (subEl) {
       subEl.textContent = isEn
-        ? 'Here is what happened in your ocean while you were away.'
-        : '자리를 비운 사이 물섬에 도착한 소식이에요.';
+        ? 'Your fish brought back a gift from the sea.'
+        : '내 물고기가 바다에서 선물을 물어왔어요.';
     }
 
     listEl.innerHTML = '';
+    const row = document.createElement('div');
+    row.className = 'wb-row';
+    row.innerHTML = `
+      <div class="wb-row-left">
+        <div class="wb-row-title">${isEn ? `${escWb(pendingGift.fishName)} brought an ocean gift!` : `${escWb(withKoSubject(pendingGift.fishName))} 바다에서 선물을 물어왔어요!`}</div>
+        <div class="wb-row-desc">${isEn ? 'A shiny gift found while swimming around the sea' : '넓은 바다를 헤엄치다 주워온 반짝이는 선물이에요'}</div>
+      </div>
+      <span class="wb-row-badge title-font">${isEn ? `+${pendingGift.starsand}★ · +${pendingGift.food} Food` : `별모래 +${pendingGift.starsand} · 먹이 +${pendingGift.food}`}</span>
+    `;
+    listEl.appendChild(row);
 
-    if (unreadWaveCount > 0) {
-      const row = document.createElement('div');
-      row.className = 'wb-row clickable';
-      row.innerHTML = `
-        <div class="wb-row-left">
-          <div class="wb-row-title">${isEn ? `${unreadWaveCount} wave reply(ies) arrived!` : `파도 조개편지에 답장 ${unreadWaveCount}통이 도착했어요`}</div>
-          <div class="wb-row-desc">${isEn ? 'Tap to read warm replies in your shell inbox' : '눌러서 조개편지함에서 따뜻한 답장을 확인해 보세요'}</div>
-        </div>
-        <span class="wb-row-badge title-font">${isEn ? 'Read' : '답장 보기'}</span>
-      `;
-      row.addEventListener('click', () => {
-        modal.classList.add('hidden');
-        if (typeof this.openSanctuaryGuestbookModal === 'function') {
-          this.openSanctuaryGuestbookModal('wave');
-        }
-      });
-      listEl.appendChild(row);
-    }
-
-    if (pendingGift) {
-      const row = document.createElement('div');
-      row.className = 'wb-row';
-      row.innerHTML = `
-        <div class="wb-row-left">
-          <div class="wb-row-title">${isEn ? `${escWb(pendingGift.fishName)} brought an ocean gift!` : `${escWb(withKoSubject(pendingGift.fishName))} 바다에서 선물을 물어왔어요!`}</div>
-          <div class="wb-row-desc">${isEn ? 'A shiny gift found while swimming around the sea' : '넓은 바다를 헤엄치다 주워온 반짝이는 선물이에요'}</div>
-        </div>
-        <span class="wb-row-badge title-font">${isEn ? `+${pendingGift.starsand}★ · +${pendingGift.food} Food` : `별모래 +${pendingGift.starsand} · 먹이 +${pendingGift.food}`}</span>
-      `;
-      listEl.appendChild(row);
-    }
-
-    if (canClaimAttToday) {
-      const nextDay = typeof this._getNextAttendanceDayNumber === 'function' ? this._getNextAttendanceDayNumber() : 1;
-      const row = document.createElement('div');
-      row.className = 'wb-row clickable';
-      row.innerHTML = `
-        <div class="wb-row-left">
-          <div class="wb-row-title">${isEn ? `Day ${nextDay} Attendance Stamp Ready` : `오늘의 7일 출석 도장 (${nextDay}일차)`}</div>
-          <div class="wb-row-desc">${isEn ? 'Tap to stamp and claim daily starsand & food' : '눌러서 도장 찍고 별모래와 먹이를 받아가세요'}</div>
-        </div>
-        <span class="wb-row-badge title-font">${isEn ? 'Stamp' : '도장 찍기'}</span>
-      `;
-      row.addEventListener('click', () => {
-        modal.classList.add('hidden');
-        if (typeof this.openAttendanceStampModal === 'function') {
-          this.openAttendanceStampModal();
-        }
-      });
-      listEl.appendChild(row);
-    }
-
-    if (unreadGbCount > 0) {
-      const row = document.createElement('div');
-      row.className = 'wb-row clickable';
-      row.innerHTML = `
-        <div class="wb-row-left">
-          <div class="wb-row-title">${isEn ? `${unreadGbCount} new shell letter(s) arrived` : `읽지 않은 조개편지 ${unreadGbCount}개가 도착했어요`}</div>
-          <div class="wb-row-desc">${isEn ? 'Tap to read your beach guestbook' : '눌러서 내 해변 방명록을 바로 확인해 보세요'}</div>
-        </div>
-        <span class="wb-row-badge title-font">${isEn ? 'Read' : '보기'}</span>
-      `;
-      row.addEventListener('click', () => {
-        modal.classList.add('hidden');
-        if (typeof this.openSanctuaryGuestbookModal === 'function') {
-          this.openSanctuaryGuestbookModal();
-        }
-      });
-      listEl.appendChild(row);
-    }
-
-    if (totalHearts > 0) {
-      const fishHeartItems = (Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [])
-        .map(f => ({
-          name: String((f && f.name) || (isEn ? 'My Fish' : '내 물고기')).trim(),
-          likes: Math.max(0, Math.floor(Number(f && f.likes) || 0))
-        }))
-        .filter(it => it.likes > 0)
-        .sort((a, b) => b.likes - a.likes);
-
-      const chipHtmlList = [];
-      if (beachCheers > 0) {
-        chipHtmlList.push(`<span class="wb-heart-chip is-beach">${isEn ? 'Private Beach' : '개인 해변'} ♥ ${beachCheers}</span>`);
-      }
-      const maxFishChips = 3;
-      fishHeartItems.slice(0, maxFishChips).forEach(item => {
-        chipHtmlList.push(`<span class="wb-heart-chip">${escWb(item.name)} ♥ ${item.likes}</span>`);
-      });
-      if (fishHeartItems.length > maxFishChips) {
-        const rest = fishHeartItems.slice(maxFishChips);
-        const restLikes = rest.reduce((s, it) => s + it.likes, 0);
-        chipHtmlList.push(`<span class="wb-heart-chip">${isEn ? `+${rest.length} more` : `외 ${rest.length}마리`} ♥ ${restLikes}</span>`);
-      }
-
-      const row = document.createElement('div');
-      row.className = 'wb-row wb-row-stack';
-      row.innerHTML = `
-        <div class="wb-row-top">
-          <div class="wb-row-left">
-            <div class="wb-row-title">${isEn ? 'Total hearts on your fish & beach' : '내 물고기 · 개인 해변 누적 하트'}</div>
-            <div class="wb-row-desc">${isEn ? 'Warm cheers from visiting divers' : '다른 다이버들이 남긴 따뜻한 응원이에요'}</div>
-          </div>
-          <span class="wb-row-badge title-font">♥ ${totalHearts}</span>
-        </div>
-        ${chipHtmlList.length ? `<div class="wb-heart-chips">${chipHtmlList.join('')}</div>` : ''}
-      `;
-      listEl.appendChild(row);
-    }
-
-    claimBtn.textContent = pendingGift
-      ? (isEn ? 'Claim Ocean Gift' : '외출 선물 받기')
-      : (canClaimAttToday
-        ? (isEn ? 'Open 7-Day Stamp' : '출석 도장 찍으러 가기')
-        : (isEn ? 'Got it' : '확인'));
+    claimBtn.textContent = isEn ? 'Claim Ocean Gift' : '바다 선물 받기';
 
     const closeBrief = () => {
       modal.classList.add('hidden');
@@ -7556,32 +7454,25 @@ class OceanMetaverseApp {
         this.sound.ensureReady();
         this.sound.playPop();
       }
-      if (pendingGift) {
-        const kst = this._getKstDateInfo();
-        this._saveFishOutingGiftState({ lastClaimAt: Date.now(), lastDateKey: kst.key });
-        this.addTreasure('starsand', pendingGift.starsand, true);
-        this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + pendingGift.food);
-        this._saveUserProfile();
-        this._syncMyCustomFishBadgeUI();
-        if (this.sound && typeof this.sound.playTreasureChime === 'function') {
-          this.sound.playTreasureChime(this.playerPos);
-        }
-        if (this.player && typeof this.player.triggerEmote === 'function') {
-          this.player.triggerEmote('heart', 2.2);
-        }
-        this.showToast(
-          '🎁',
-          isEn ? `Received ${pendingGift.fishName}'s gift!` : `${pendingGift.fishName}의 바다 선물을 받았어요!`,
-          isEn ? `Starsand +${pendingGift.starsand} · Fish Food +${pendingGift.food}` : `별모래 +${pendingGift.starsand} · 물고기 먹이 +${pendingGift.food}`,
-          4400
-        );
-        closeBrief();
-        return;
+      const kst = this._getKstDateInfo();
+      this._saveFishOutingGiftState({ lastClaimAt: Date.now(), lastDateKey: kst.key });
+      this.addTreasure('starsand', pendingGift.starsand, true);
+      this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + pendingGift.food);
+      this._saveUserProfile();
+      this._syncMyCustomFishBadgeUI();
+      if (this.sound && typeof this.sound.playTreasureChime === 'function') {
+        this.sound.playTreasureChime(this.playerPos);
       }
+      if (this.player && typeof this.player.triggerEmote === 'function') {
+        this.player.triggerEmote('heart', 2.2);
+      }
+      this.showToast(
+        '🎁',
+        isEn ? `Received ${pendingGift.fishName}'s gift!` : `${pendingGift.fishName}의 바다 선물을 받았어요!`,
+        isEn ? `Starsand +${pendingGift.starsand} · Fish Food +${pendingGift.food}` : `별모래 +${pendingGift.starsand} · 물고기 먹이 +${pendingGift.food}`,
+        4400
+      );
       closeBrief();
-      if (canClaimAttToday && typeof this.openAttendanceStampModal === 'function') {
-        this.openAttendanceStampModal();
-      }
     };
 
     if (closeBtn) {
@@ -11037,6 +10928,7 @@ class OceanMetaverseApp {
       this._renderLivePresenceCounts();
     }
     this._refreshAccountUI();
+    this._syncProfileShellInboxBtn();
     this.switchAccountModalTab(tab, false);
     modal.classList.remove('hidden');
     if (playSound && this.sound) this.sound.playPop();
@@ -15504,14 +15396,20 @@ class OceanMetaverseApp {
       }
     } catch (e) {}
 
-    const openBtn = document.getElementById('account-open-attendance-btn');
-    if (openBtn && !openBtn.dataset.bound) {
-      openBtn.dataset.bound = '1';
-      openBtn.addEventListener('click', e => {
+    const openShellInboxBtn = document.getElementById('account-open-shell-inbox-btn');
+    if (openShellInboxBtn && !openShellInboxBtn.dataset.bound) {
+      openShellInboxBtn.dataset.bound = '1';
+      openShellInboxBtn.addEventListener('click', e => {
         e.stopPropagation();
+        if (this.sound) {
+          if (typeof this.sound.ensureReady === 'function') this.sound.ensureReady();
+          if (typeof this.sound.playPop === 'function') this.sound.playPop();
+        }
         const accModal = document.getElementById('account-modal');
         if (accModal) accModal.classList.add('hidden');
-        this.openAttendanceStampModal();
+        if (typeof this.openSanctuaryGuestbookModal === 'function') {
+          this.openSanctuaryGuestbookModal('wave');
+        }
       });
     }
     const modal = document.getElementById('attendance-stamp-modal');
@@ -15565,22 +15463,31 @@ class OceanMetaverseApp {
     return (curStreak % 7) + 1;
   }
 
+  _syncProfileShellInboxBtn() {
+    const btn = document.getElementById('account-open-shell-inbox-btn');
+    if (!btn) return;
+    const unreadWave = Math.max(0, Number(this._unreadWaveReplyCount) || 0)
+      + Math.max(0, Number(this._newWaveThanksCount) || 0);
+    const unreadGb = this.isLoggedInAccount()
+      ? (Array.isArray(this.sanctuaryGuestbook) ? this.sanctuaryGuestbook : []).filter(it => it && it.isUnread).length
+      : 0;
+    const totalUnread = unreadWave + unreadGb;
+    const isEn = mulseomLang() === 'en';
+    btn.textContent = totalUnread > 0
+      ? (isEn ? `Shell Inbox · ${totalUnread}` : `조개편지함 · ${totalUnread}`)
+      : (isEn ? 'Shell Inbox' : '조개편지함');
+  }
+
   _refreshAttendanceDot() {
-    const canClaim = this._canClaimDailyAttendanceToday();
     const dot = document.getElementById('account-attendance-dot');
     if (dot) {
-      dot.classList.toggle('hidden', !canClaim);
+      dot.classList.add('hidden');
     }
-    const profBtn = document.getElementById('account-open-attendance-btn');
-    if (profBtn) {
-      const isEn = mulseomLang() === 'en';
-      profBtn.textContent = canClaim
-        ? (isEn ? 'Stamp · Ready' : '출석 도장 · 받기')
-        : (isEn ? 'Stamp ✓' : '출석 도장 ✓');
-    }
+    this._syncProfileShellInboxBtn();
   }
 
   openAttendanceStampModal() {
+    return;
     const modal = document.getElementById('attendance-stamp-modal');
     if (!modal) return;
     if (this.sound) {
@@ -24855,6 +24762,38 @@ class OceanMetaverseApp {
     return this._getTakenWorldNicknames().has(clean);
   }
 
+  _getSavedGuestNickname() {
+    try {
+      const raw = localStorage.getItem('mulseom_guest_nick_v1');
+      const clean = String(raw || '').trim();
+      if (!clean || clean.length < 1 || clean.length > 16) return '';
+      if (window.Game && window.Game.ChatFilter) {
+        const check = typeof window.Game.ChatFilter.validateName === 'function'
+          ? window.Game.ChatFilter.validateName(clean, 16)
+          : { ok: !window.Game.ChatFilter.hasProfanity(clean) };
+        if (!check.ok) return '';
+      }
+      return clean;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  _saveGuestNickname(name) {
+    if (this.isLoggedInAccount()) return;
+    const clean = String(name || '').trim();
+    if (!clean || clean.length < 1 || clean.length > 16) return;
+    if (window.Game && window.Game.ChatFilter) {
+      const check = typeof window.Game.ChatFilter.validateName === 'function'
+        ? window.Game.ChatFilter.validateName(clean, 16)
+        : { ok: !window.Game.ChatFilter.hasProfanity(clean) };
+      if (!check.ok) return;
+    }
+    try {
+      localStorage.setItem('mulseom_guest_nick_v1', clean);
+    } catch (e) {}
+  }
+
   generateUniqueNickname(excludeName = '') {
     const taken = this._getTakenWorldNicknames();
     if (excludeName) taken.add(String(excludeName).trim());
@@ -24896,6 +24835,9 @@ class OceanMetaverseApp {
       const name = raw || (this.player && this.player.config.name) || mulseomT('common.anonymous_diver');
       this.player.config.name = name;
       this._setCharacterLabelName(this.playerLabel, name);
+      if (raw && !this.isLoggedInAccount()) {
+        this._saveGuestNickname(name);
+      }
     });
 
     nickInput.addEventListener('keydown', e => {
@@ -24912,6 +24854,9 @@ class OceanMetaverseApp {
       nickInput.value = pick;
       this.player.config.name = pick;
       this._setCharacterLabelName(this.playerLabel, pick);
+      if (!this.isLoggedInAccount()) {
+        this._saveGuestNickname(pick);
+      }
       this.sound.playPop();
     });
 
@@ -25342,6 +25287,9 @@ class OceanMetaverseApp {
       this._assignedRoomName = candidateClean;
       this._setCharacterLabelName(this.playerLabel, candidateClean);
       nickInput.value = candidateClean;
+      if (!this.isLoggedInAccount()) {
+        this._saveGuestNickname(candidateClean);
+      }
       if (document.activeElement === nickInput && typeof nickInput.blur === 'function') {
         try {
           nickInput.blur();
@@ -39004,6 +38952,7 @@ class OceanMetaverseApp {
         exitBtn.classList.remove('outing-waiting');
       }
     }
+    this._syncProfileShellInboxBtn();
   }
 
   _buildMySanctuarySnapshot() {
@@ -40999,9 +40948,15 @@ class OceanMetaverseApp {
         sanctListEl.style.display = 'none';
       }
       if (subEl) {
-        subEl.textContent = isEn
-          ? 'Replies to your main-beach shell letters · Kept for 7 days'
-          : '메인 해변에 띄운 조개편지에 돌아온 답장 · 7일간 보관돼요';
+        if (this.isLoggedInAccount()) {
+          subEl.textContent = isEn
+            ? 'Replies to your main-beach shell letters · Kept for 7 days'
+            : '메인 해변에 띄운 조개편지에 돌아온 답장 · 7일간 보관돼요';
+        } else {
+          subEl.textContent = isEn
+            ? 'Replies to letters sent on this device · Kept for 7 days (Sign in to sync across devices)'
+            : '이 기기에서 띄운 편지의 답장 · 7일간 보관돼요 (로그인하면 다른 기기에서도 이어져요)';
+        }
       }
       this._loadAndRenderWaveReplies();
     } else {
@@ -41289,6 +41244,7 @@ class OceanMetaverseApp {
     if (typeof this._syncSpaceReturnBarUI === 'function') {
       this._syncSpaceReturnBarUI();
     }
+    this._syncProfileShellInboxBtn();
   }
 
   async _refreshMyWaveRepliesBadge(silent = true) {
