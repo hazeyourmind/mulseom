@@ -21209,7 +21209,8 @@ class OceanMetaverseApp {
       const base = this._getShellApiBase();
       if (base) {
         try {
-          const res = await fetch(`${base}/api/shell-letters/drift`, {
+          const langParam = mulseomLang() === 'en' ? 'en' : 'ko';
+          const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}`, {
             method: 'GET',
             headers: this._buildShellApiHeaders(false),
             cache: 'no-store'
@@ -41282,7 +41283,8 @@ class OceanMetaverseApp {
     if (!base) return;
 
     try {
-      const res = await fetch(`${base}/api/shell-letters/drift`, {
+      const langParam = mulseomLang() === 'en' ? 'en' : 'ko';
+      const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}`, {
         method: 'GET',
         headers: this._buildShellApiHeaders(false),
         cache: 'no-store'

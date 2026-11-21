@@ -3765,14 +3765,30 @@ async function handleGetDriftShellLetters(request, env, cors) {
       LIMIT 60`
   ).bind(since, uid, anonId).all();
 
+  const reqUrl = new URL(request.url);
+  const preferLang = reqUrl.searchParams.get('lang') === 'en' ? 'en' : 'ko';
+  const isEnLetter = msg => {
+    const s = String(msg || '');
+    return !/[가-힣]/.test(s) && /[a-zA-Z]/.test(s);
+  };
+
   const rows = Array.isArray(res && res.results) ? res.results : [];
-  const zeroHuman = [];
-  const hasHuman = [];
+  const sameLangZeroHuman = [];
+  const sameLangHasHuman = [];
+  const otherLangZeroHuman = [];
+  const otherLangHasHuman = [];
+
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    if (Number(r.human_reply_count) === 0) zeroHuman.push(r);
-    else hasHuman.push(r);
+    const rowLang = isEnLetter(r.message) ? 'en' : 'ko';
+    const isSameLang = rowLang === preferLang;
+    const isZeroHuman = Number(r.human_reply_count) === 0;
+    if (isSameLang && isZeroHuman) sameLangZeroHuman.push(r);
+    else if (isSameLang) sameLangHasHuman.push(r);
+    else if (isZeroHuman) otherLangZeroHuman.push(r);
+    else otherLangHasHuman.push(r);
   }
+
   const shuffle = arr => {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -3782,7 +3798,13 @@ async function handleGetDriftShellLetters(request, env, cors) {
     }
     return arr;
   };
-  const prioritized = [...shuffle(zeroHuman), ...shuffle(hasHuman)];
+
+  const prioritized = [
+    ...shuffle(sameLangZeroHuman),
+    ...shuffle(sameLangHasHuman),
+    ...shuffle(otherLangZeroHuman),
+    ...shuffle(otherLangHasHuman)
+  ];
   const picked = prioritized.slice(0, 8).map(r => ({
     id: r.id,
     author: r.author || '익명',
