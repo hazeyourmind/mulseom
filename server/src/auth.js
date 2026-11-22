@@ -343,6 +343,25 @@ export async function ensureSchema(env) {
     ),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_shell_letters_author ON shell_letters_archive (author_uid, author_anon_id, created_at DESC)`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS feature_daily_stats (
+        date_key TEXT NOT NULL,
+        feature_key TEXT NOT NULL,
+        uses_count INTEGER NOT NULL DEFAULT 0,
+        unique_users INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (date_key, feature_key)
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS feature_daily_actors (
+        date_key TEXT NOT NULL,
+        feature_key TEXT NOT NULL,
+        actor_key TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (date_key, feature_key, actor_key)
+      )`
     )
   ]).catch(() => {});
   await env.DB.prepare(`ALTER TABLE shell_letters_archive ADD COLUMN topic TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
@@ -366,8 +385,13 @@ export async function pruneOldOperationalDataInDb(env) {
     `INSERT OR REPLACE INTO global_config (key, value, updated_at) VALUES ('last_operational_prune_date', ?1, ?2)`
   ).bind(todayKst, now).run().catch(() => {});
 
+  const cutoff7d = now - 7 * 86400 * 1000;
   const cutoff30d = now - 30 * 86400 * 1000;
   const cutoff90d = now - 90 * 86400 * 1000;
+
+  await env.DB.prepare(
+    `DELETE FROM feature_daily_actors WHERE created_at < ?1`
+  ).bind(cutoff7d).run().catch(() => {});
 
   await env.DB.prepare(
     `DELETE FROM shell_letters_archive WHERE created_at < ?1`
@@ -386,6 +410,74 @@ export async function pruneOldOperationalDataInDb(env) {
   ).bind(cutoff90d).run().catch(() => {});
 
   return { ok: true, date: todayKst };
+}
+
+const ALLOWED_FEATURE_KEYS = new Set([
+  'shell_write',
+  'shell_reply',
+  'fish_care',
+  'sanctuary_visit',
+  'upa_fortune',
+  'zen_mode',
+  'dive_explore',
+  'social_signup'
+]);
+const CLIENT_FEATURE_KEYS = new Set([
+  'fish_care',
+  'sanctuary_visit',
+  'upa_fortune',
+  'zen_mode',
+  'dive_explore'
+]);
+
+async function recordFeatureUsageInDb(env, featureKey, actor = {}) {
+  if (!ALLOWED_FEATURE_KEYS.has(featureKey) || !hasDb(env)) return;
+  await ensureSchema(env);
+  const uid = String((actor && actor.uid) || '').trim();
+  const anonId = String((actor && actor.anonId) || '').trim();
+  if (uid) {
+    try {
+      const uRow = await env.DB.prepare(`SELECT is_admin FROM users WHERE id = ?1 LIMIT 1`).bind(uid).first();
+      if (uRow && Number(uRow.is_admin) === 1) return;
+    } catch (e) {}
+  }
+  const actorKey = uid ? ('u:' + uid) : (anonId ? ('a:' + anonId) : '');
+  if (!actorKey) return;
+
+  const now = Date.now();
+  const dateKey = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const ins = await env.DB.prepare(
+    `INSERT OR IGNORE INTO feature_daily_actors (date_key, feature_key, actor_key, created_at)
+     VALUES (?1, ?2, ?3, ?4)`
+  ).bind(dateKey, featureKey, actorKey, now).run();
+  const isNewActor = Number(ins && ins.meta && ins.meta.changes || 0) > 0 ? 1 : 0;
+
+  await env.DB.prepare(
+    `INSERT INTO feature_daily_stats (date_key, feature_key, uses_count, unique_users, updated_at)
+     VALUES (?1, ?2, 1, ?3, ?4)
+     ON CONFLICT(date_key, feature_key) DO UPDATE SET
+       uses_count = feature_daily_stats.uses_count + 1,
+       unique_users = feature_daily_stats.unique_users + excluded.unique_users,
+       updated_at = excluded.updated_at`
+  ).bind(dateKey, featureKey, isNewActor, now).run();
+}
+
+async function handlePostFeatureMetric(request, env, cors) {
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json({ ok: false, error: 'invalid_json' }, { status: 400, headers: cors });
+  }
+  const feature = String((body && body.feature) || '').trim();
+  if (!CLIENT_FEATURE_KEYS.has(feature)) {
+    return Response.json({ ok: false, error: 'invalid_feature' }, { status: 400, headers: cors });
+  }
+  const actor = await resolveShellActor(request, env);
+  if (actor) {
+    await recordFeatureUsageInDb(env, feature, actor).catch(() => {});
+  }
+  return Response.json({ ok: true }, { headers: cors });
 }
 
 export function normalizeAnonymousId(raw) {
@@ -2451,6 +2543,7 @@ async function handleCompleteSignup(request, env, cors) {
   if (signupAnonId) {
     await linkAnonymousToMemberInDb(env, kstDateKey(), signupAnonId, payload.uid, Date.now()).catch(() => {});
   }
+  recordFeatureUsageInDb(env, 'social_signup', { uid: payload.uid, anonId: signupAnonId }).catch(() => {});
   const token = await signPayload(
     { uid: payload.uid, p: payload.p, lat: loginAt, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
     env.SESSION_SECRET
@@ -3245,6 +3338,9 @@ const SHELL_DRIFT_TTL_MS = 72 * 60 * 60 * 1000;
 const SHELL_INBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SHELL_UPA_FALLBACK_MS = 4 * 60 * 60 * 1000;
 const SHELL_REPLY_COOLDOWN_MS = 15 * 1000;
+const SHELL_WRITE_COOLDOWN_MS = 30 * 1000;
+const SHELL_WRITE_DAILY_LIMIT = 10;
+const SHELL_AI_DAILY_LIMIT = 400;
 
 function hashShellText(str) {
   const s = String(str || '');
@@ -3738,7 +3834,44 @@ async function handlePostShellLetter(request, env, cors) {
   }
 
   await ensureSchema(env);
+  const ban = await isUserBannedInDb(env, { userId: actor.uid, anonymousId: actor.anonId, ipKey: actor.ip });
+  if (ban) {
+    return Response.json({ ok: false, error: 'banned_user', reason: '이용이 제한된 계정에서는 조개편지를 이용할 수 없어요.' }, { status: 403, headers: cors });
+  }
   const now = Date.now();
+  const checkIp = (actor.ip && actor.ip !== 'unknown') ? actor.ip : '';
+
+  const recentWrite = await env.DB.prepare(
+    `SELECT created_at FROM shell_letters_archive
+      WHERE ((?1 != '' AND author_uid = ?1) OR (?2 != '' AND author_anon_id = ?2) OR (?3 != '' AND author_ip = ?3))
+      ORDER BY created_at DESC LIMIT 1`
+  ).bind(actor.uid, actor.anonId, checkIp).first();
+  if (recentWrite && (now - (Number(recentWrite.created_at) || 0)) < SHELL_WRITE_COOLDOWN_MS) {
+    return Response.json({ ok: false, error: 'cooldown', reason: '잠시 숨을 고른 뒤 새 편지를 띄워 주세요.' }, { status: 429, headers: cors });
+  }
+
+  const todayKst = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const todayStartMs = Date.parse(`${todayKst}T00:00:00+09:00`);
+  const dailyRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS cnt FROM shell_letters_archive
+      WHERE created_at >= ?1
+        AND ((?2 != '' AND author_uid = ?2) OR (?3 != '' AND author_anon_id = ?3) OR (?4 != '' AND author_ip = ?4))`
+  ).bind(todayStartMs, actor.uid, actor.anonId, checkIp).first();
+  if (Number(dailyRow && dailyRow.cnt) >= SHELL_WRITE_DAILY_LIMIT) {
+    return Response.json({ ok: false, error: 'daily_limit', reason: '오늘은 이미 10통의 조개편지를 띄웠어요. 내일 다시 띄워 보세요.' }, { status: 429, headers: cors });
+  }
+
+  const dupMsg = await env.DB.prepare(
+    `SELECT id FROM shell_letters_archive
+      WHERE created_at >= ?1
+        AND message = ?2
+        AND ((?3 != '' AND author_uid = ?3) OR (?4 != '' AND author_anon_id = ?4) OR (?5 != '' AND author_ip = ?5))
+      LIMIT 1`
+  ).bind(now - 10 * 60 * 1000, validation.text, actor.uid, actor.anonId, checkIp).first();
+  if (dupMsg) {
+    return Response.json({ ok: false, error: 'duplicate_message', reason: '방금 띄운 편지와 같은 내용이에요.' }, { status: 409, headers: cors });
+  }
+
   const rawTopic = String((body && body.topic) || '').trim().toLowerCase();
   const topic = (rawTopic === 'worry' || rawTopic === 'wish' || rawTopic === 'comfort' || rawTopic === 'record') ? rawTopic : '';
   let cleanId = String((body && body.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
@@ -3764,6 +3897,8 @@ async function handlePostShellLetter(request, env, cors) {
   if (!ok) {
     return Response.json({ ok: false, error: 'save_failed', reason: '편지를 바다에 띄우지 못했어요. 다시 시도해 주세요.' }, { status: 500, headers: cors });
   }
+
+  recordFeatureUsageInDb(env, 'shell_write', actor).catch(() => {});
 
   return Response.json(
     {
@@ -3932,20 +4067,41 @@ async function handleGetMyShellLetters(request, env, cors) {
     ).bind(lr.id).all();
     let repRows = Array.isArray(repRes && repRes.results) ? repRes.results : [];
 
-    // 4시간 경과 무답장 안전망 (개발계 ?force_npc=1 테스트 지원): 6인 주민 로테이션 + Workers AI 맞춤 답장
+    // 4시간 경과 무답장 안전망 (개발계 ?force_npc=1 테스트 지원): 6인 주민 로테이션 + Workers AI 맞춤 답장 (하루 400건 상한)
     const createdAt = Number(lr.created_at) || now;
     if (repRows.length === 0 && (forceNpc || (now - createdAt) >= SHELL_UPA_FALLBACK_MS)) {
       const msgStr = String(lr.message || '');
       const isEn = !/[가-힣]/.test(msgStr) && /[a-zA-Z]/.test(msgStr);
       const persona = pickNextNpcPersona(usedNpcAuthorsHistory, `${lr.id}|${msgStr}`);
-      const aiAttempt = await generateAiResidentReply(env, lr, persona, isEn, usedNpcMessages);
+      const todayKst = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      const aiCapKey = 'ai_reply_daily_' + todayKst;
+      let aiDailyCount = 0;
+      try {
+        const capRow = await env.DB.prepare(
+          `SELECT value FROM global_config WHERE key = ?1 LIMIT 1`
+        ).bind(aiCapKey).first();
+        aiDailyCount = Math.max(0, Math.floor(Number(capRow && capRow.value) || 0));
+      } catch (e) {}
+
       let npcPick = null;
-      if (aiAttempt && aiAttempt.ok) {
-        npcPick = aiAttempt;
-        if (debugAi) aiDebug.push({ letterId: lr.id, aiGenerated: true, model: aiAttempt.model, elapsedMs: aiAttempt.elapsedMs, author: npcPick.author });
+      if (aiDailyCount < SHELL_AI_DAILY_LIMIT) {
+        const aiAttempt = await generateAiResidentReply(env, lr, persona, isEn, usedNpcMessages);
+        if (aiAttempt && aiAttempt.ok) {
+          npcPick = aiAttempt;
+          await env.DB.prepare(
+            `INSERT INTO global_config (key, value, updated_at) VALUES (?1, '1', ?2)
+             ON CONFLICT(key) DO UPDATE SET
+               value = CAST(CAST(COALESCE(global_config.value, '0') AS INTEGER) + 1 AS TEXT),
+               updated_at = excluded.updated_at`
+          ).bind(aiCapKey, now).run().catch(() => {});
+          if (debugAi) aiDebug.push({ letterId: lr.id, aiGenerated: true, model: aiAttempt.model, elapsedMs: aiAttempt.elapsedMs, author: npcPick.author });
+        } else {
+          npcPick = pickFallbackResidentReply(lr, persona, usedNpcMessages, isEn);
+          if (debugAi) aiDebug.push({ letterId: lr.id, aiGenerated: false, attempts: aiAttempt ? aiAttempt.attempts : [], author: npcPick.author });
+        }
       } else {
         npcPick = pickFallbackResidentReply(lr, persona, usedNpcMessages, isEn);
-        if (debugAi) aiDebug.push({ letterId: lr.id, aiGenerated: false, attempts: aiAttempt ? aiAttempt.attempts : [], author: npcPick.author });
+        if (debugAi) aiDebug.push({ letterId: lr.id, aiGenerated: false, reason: 'daily_cap_reached', author: npcPick.author });
       }
       usedNpcAuthorsHistory.push(npcPick.author);
       usedNpcMessages.add(npcPick.message);
@@ -4019,7 +4175,33 @@ async function handleGetMyShellLetters(request, env, cors) {
     createdAt: Number(tr.created_at) || now
   }));
 
-  const payload = { ok: true, letters, unreadReplyCount, newThanksCount, thankedReplies };
+  let sentReplies = [];
+  try {
+    const sentRes = await env.DB.prepare(
+      `SELECT r.id, r.letter_id, r.message AS reply_message, r.thanked, r.created_at,
+              a.topic AS letter_topic, a.message AS letter_message, a.hidden AS letter_hidden
+         FROM shell_letter_replies r
+         LEFT JOIN shell_letters_archive a ON a.id = r.letter_id
+        WHERE r.hidden = 0
+          AND r.is_npc = 0
+          AND r.created_at >= ?1
+          AND ((?2 != '' AND r.reply_uid = ?2) OR (?3 != '' AND r.reply_anon_id = ?3))
+        ORDER BY r.created_at DESC
+        LIMIT 15`
+    ).bind(since7d, actor.uid, actor.anonId).all();
+    const sentRows = Array.isArray(sentRes && sentRes.results) ? sentRes.results : [];
+    sentReplies = sentRows.map(sr => ({
+      id: sr.id,
+      letterId: sr.letter_id,
+      letterTopic: sr.letter_topic || '',
+      letterMessage: Number(sr.letter_hidden) === 1 ? '' : String(sr.letter_message || ''),
+      replyMessage: String(sr.reply_message || ''),
+      thanked: Boolean(Number(sr.thanked)),
+      createdAt: Number(sr.created_at) || now
+    }));
+  } catch (e) {}
+
+  const payload = { ok: true, letters, unreadReplyCount, newThanksCount, thankedReplies, sentReplies };
   if (debugAi) payload.aiDebug = aiDebug;
   return Response.json(payload, { headers: cors });
 }
@@ -4045,6 +4227,10 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
   }
 
   await ensureSchema(env);
+  const ban = await isUserBannedInDb(env, { userId: actor.uid, anonymousId: actor.anonId, ipKey: actor.ip });
+  if (ban) {
+    return Response.json({ ok: false, error: 'banned_user', reason: '이용이 제한된 계정에서는 조개편지를 이용할 수 없어요.' }, { status: 403, headers: cors });
+  }
   const now = Date.now();
   const since7d = now - SHELL_INBOX_TTL_MS;
 
@@ -4098,6 +4284,8 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
        (id, letter_id, reply_author, reply_uid, reply_anon_id, reply_ip, is_npc, message, thanked, thanked_notified, is_read, hidden, report_count, created_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, 0, 0, 0, 0, 0, ?8)`
   ).bind(replyId, cleanLetterId, cleanAuthor, actor.uid, actor.anonId, actor.ip, validation.text, now).run();
+
+  recordFeatureUsageInDb(env, 'shell_reply', actor).catch(() => {});
 
   return Response.json(
     {
@@ -4256,7 +4444,8 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/public-fishes' ||
     path === '/api/main-beach-layout' ||
     path === '/api/inquiry' ||
-    path === '/api/fortune-card'
+    path === '/api/fortune-card' ||
+    path === '/api/metrics/feature'
   ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
@@ -4293,6 +4482,9 @@ export async function handleAuthRoutes(request, env, helpers) {
     }
     if (path === '/api/fortune-card' && request.method === 'POST') {
       return handlePostFortuneCard(request, env, cors);
+    }
+    if (path === '/api/metrics/feature' && request.method === 'POST') {
+      return handlePostFeatureMetric(request, env, cors);
     }
     if (path === '/api/main-beach-layout' && request.method === 'GET') {
       return handleGetMainBeachLayout(request, env, cors);

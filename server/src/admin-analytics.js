@@ -916,10 +916,71 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       // visit_inflow 테이블이 아직 생성되지 않음 (서버 배포 후 첫 접속부터 기록)
     }
 
+    let featureUsage = {
+      status: 'not_collected',
+      items: [],
+      shellReplyStats: {
+        totalLetters: 0,
+        humanRepliedLetters: 0,
+        npcRepliedLetters: 0,
+        humanReplyRatePct: 0
+      }
+    };
+    try {
+      const [featRows, shellStatsRow] = await Promise.all([
+        roDb.all(
+          `SELECT feature_key AS featureKey, SUM(uses_count) AS uses, SUM(unique_users) AS dailyUsers
+           FROM feature_daily_stats
+           WHERE date_key >= ?1 AND date_key <= ?2
+           GROUP BY feature_key
+           ORDER BY uses DESC`,
+          [startDateKey, todayKey]
+        ),
+        roDb.first(
+          `SELECT
+             COUNT(*) AS totalLetters,
+             SUM(CASE WHEN EXISTS (
+               SELECT 1 FROM shell_letter_replies r
+               WHERE r.letter_id = a.id AND r.is_npc = 0 AND r.hidden = 0
+             ) THEN 1 ELSE 0 END) AS humanRepliedLetters,
+             SUM(CASE WHEN EXISTS (
+               SELECT 1 FROM shell_letter_replies r
+               WHERE r.letter_id = a.id AND r.is_npc = 1 AND r.hidden = 0
+             ) THEN 1 ELSE 0 END) AS npcRepliedLetters
+           FROM shell_letters_archive a
+           WHERE a.hidden = 0 AND a.created_at >= ?1 AND a.created_at <= ?2`,
+          [startEpochMs, nowMs]
+        )
+      ]);
+      const items = (Array.isArray(featRows) ? featRows : []).map(r => ({
+        featureKey: String(r.featureKey || ''),
+        uses: Math.max(0, Number(r.uses) || 0),
+        dailyUsers: Math.max(0, Number(r.dailyUsers) || 0)
+      }));
+      const totalLetters = Math.max(0, Number(shellStatsRow && shellStatsRow.totalLetters) || 0);
+      const humanRepliedLetters = Math.max(0, Number(shellStatsRow && shellStatsRow.humanRepliedLetters) || 0);
+      const npcRepliedLetters = Math.max(0, Number(shellStatsRow && shellStatsRow.npcRepliedLetters) || 0);
+      const humanReplyRatePct = totalLetters > 0
+        ? Math.round((humanRepliedLetters / totalLetters) * 1000) / 10
+        : 0;
+      featureUsage = {
+        status: 'collected',
+        items,
+        shellReplyStats: {
+          totalLetters,
+          humanRepliedLetters,
+          npcRepliedLetters,
+          humanReplyRatePct
+        },
+        note: '회원 user_id · 비회원 기기(anonymous_id) 통합 일별 순 사용자 합계 기준 (운영자 제외)'
+      };
+    } catch (e) {}
+
     return Response.json(
       {
         ok: true,
         inflowSources,
+        featureUsage,
         sourceEnv: 'production',
         schemaVersion: 'v4_foreground_stay',
         v3Capabilities: cap,

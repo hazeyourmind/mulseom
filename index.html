@@ -28,14 +28,14 @@
   <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=145" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=532" />
+  <link rel="manifest" href="manifest.json?v=533" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
-  <link rel="stylesheet" href="css/style.css?v=532" />
+  <link rel="stylesheet" href="css/style.css?v=533" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=532" />
+  <link rel="preload" as="script" href="js/config.js?v=533" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/world.js?v=532" />
-  <link rel="preload" as="script" href="js/main.js?v=532" />
+  <link rel="preload" as="script" href="js/world.js?v=533" />
+  <link rel="preload" as="script" href="js/main.js?v=533" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -3383,6 +3383,77 @@
     #sanctuary-guestbook-modal .panel-footer {
       justify-content: flex-end;
     }
+    .wave-sent-section {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(125, 211, 252, 0.22);
+    }
+    .wave-sent-heading {
+      font-size: 12px;
+      font-weight: 800;
+      color: #bae6fd;
+      margin: 0 0 8px 2px;
+      text-align: left;
+    }
+    .wave-sent-card {
+      padding: 11px 13px;
+      margin-bottom: 8px;
+      border-radius: 14px;
+      background: rgba(12, 34, 58, 0.56);
+      border: 1px solid rgba(125, 211, 252, 0.18);
+      text-align: left;
+    }
+    .wave-sent-origin {
+      font-size: 11.5px;
+      color: rgba(186, 230, 253, 0.72);
+      margin-bottom: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wave-sent-reply {
+      font-size: 12.8px;
+      line-height: 1.5;
+      color: #f8fafc;
+      font-weight: 600;
+      word-break: keep-all;
+    }
+    .wave-sent-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 7px;
+      font-size: 11px;
+      color: rgba(186, 230, 253, 0.68);
+    }
+    .wave-sent-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #cbd5e1;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .wave-sent-status.is-thanked {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(2, 132, 199, 0.34));
+      border-color: rgba(125, 211, 252, 0.56);
+      color: #e0f2fe;
+    }
+    .my-fish-bond-meta {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(186, 230, 253, 0.88);
+      letter-spacing: -0.01em;
+    }
+    .my-fish-bond-meta.hidden {
+      display: none !important;
+    }
 
     /* 좌측 상단 새 답장 알림 칩 (딥오션 글래스) */
     #wave-reply-alert-chip {
@@ -4562,6 +4633,7 @@
         <div class="obs-title-wrap">
           <span id="my-fish-stage-badge" class="obs-rarity-badge sanct-stage-pill title-font">1단계 · 아기</span>
           <strong id="my-fish-display-name" class="obs-fish-name title-font">아기 상어</strong>
+          <span id="my-fish-bond-meta" class="my-fish-bond-meta hidden"></span>
         </div>
         <div class="obs-head-right">
           <div class="obs-affinity-wrap sanct-growth-wrap">
@@ -5917,10 +5989,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=532"></script>
-  <script src="js/i18n.js?v=532"></script>
-  <script src="js/online.js?v=532"></script>
-  <script src="js/auth.js?v=532"></script>
+  <script src="js/config.js?v=533"></script>
+  <script src="js/i18n.js?v=533"></script>
+  <script src="js/online.js?v=533"></script>
+  <script src="js/auth.js?v=533"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -5943,24 +6015,24 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=532"></script>
+  <script src="js/sound.js?v=533"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=532"></script>
+  <script src="js/character.js?v=533"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=532"></script>
+  <script src="js/world.js?v=533"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=532"></script>
+  <script src="js/species_data.js?v=533"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=532"></script>
+  <script src="js/creatures.js?v=533"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/features/pwa-install.js?v=532"></script>
-  <script src="js/features/mochi-shop.js?v=532"></script>
-  <script src="js/features/photo-studio.js?v=532"></script>
-  <script src="js/features/wish-lantern.js?v=532"></script>
-  <script src="js/features/cinematic-intro.js?v=532"></script>
-  <script src="js/main.js?v=532"></script>
+  <script src="js/features/pwa-install.js?v=533"></script>
+  <script src="js/features/mochi-shop.js?v=533"></script>
+  <script src="js/features/photo-studio.js?v=533"></script>
+  <script src="js/features/wish-lantern.js?v=533"></script>
+  <script src="js/features/cinematic-intro.js?v=533"></script>
+  <script src="js/main.js?v=533"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중');</script>
 
   <script>

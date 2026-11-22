@@ -8183,6 +8183,7 @@ class OceanMetaverseApp {
     const streakHeaderText = streakInfo.count >= 2
       ? (isEn ? `${res.dateLabel} · ${res.name} · Day ${streakInfo.count}` : `${res.dateLabel} · ${res.name} · ${streakInfo.count}일 연속`)
       : `${res.dateLabel} · ${res.name}`;
+    this._trackFeatureMetric('upa_fortune');
     setEl('fortune-daily-date', streakHeaderText);
     setEl('fortune-daily-streak', streakHeaderText);
     setEl('fortune-daily-score', isEn ? `${res.score}` : `${res.score}점`);
@@ -8552,6 +8553,7 @@ class OceanMetaverseApp {
   _renderAxolotlFortuneResult(rawNameA, rawNameB) {
     const res = this._computeAxolotlFortuneResult(rawNameA, rawNameB);
     this._lastFortuneResult = res;
+    this._trackFeatureMetric('upa_fortune');
 
     const inSec = document.getElementById('fortune-input-section');
     const resSec = document.getElementById('fortune-result-section');
@@ -11969,6 +11971,9 @@ class OceanMetaverseApp {
 
     this.closeSanctuaryPropPopover();
     this.world.setSanctuaryLevel(this.sanctuaryLevel);
+    if (!(opts && opts.silentToast) && this.isSceneReady) {
+      this._trackFeatureMetric('sanctuary_visit');
+    }
     if (!this._hasVisitedSanctuaryOnce && this.world.placedSanctuaryDecors.length === 0 && !this._sanctuaryExplicitlyCleared) {
       this._hasVisitedSanctuaryOnce = true;
       this.world.applyDefaultSanctuaryStarter(true);
@@ -15874,12 +15879,9 @@ class OceanMetaverseApp {
         this.addTreasure('starsand', 3);
         this.showCustomFishSpeechBubble(c, mulseomT('observe.remote_pet_starsand', null, '헤헤 간지러워! 고마워서 별모래 3개를 줄게 ⭐'), 4.8);
       } else {
-        const petReplies = [
-          mulseomT('observe.remote_pet_reply_1', null, '헤헤 쓰다듬어 줘서 기분 최고야! 💖'),
-          mulseomT('observe.remote_pet_reply_2', { owner: ownerName }, `${ownerName}님께도 내 신난 마음을 전해줄게 🫧`),
-          mulseomT('observe.remote_pet_reply_3', null, '반가워! 나랑 나란히 바닷속 산책도 할래? 🌊')
-        ];
-        const pick = petReplies[Math.floor(Math.random() * petReplies.length)];
+        const pick = c.fishData
+          ? this._pickCustomFishLine(c.fishData, 'remotePet')
+          : mulseomT('observe.remote_pet_reply_1', null, '헤헤 쓰다듬어 줘서 기분 최고야! 💖');
         this.showCustomFishSpeechBubble(c, pick, 4.2);
       }
       if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
@@ -15931,7 +15933,7 @@ class OceanMetaverseApp {
       if (this.online && this.online.isConnected && this.online.isConnected() && this.online.myId) {
         this.online.sendAction('pet', 'custom_' + this.online.myId);
       }
-      this.showCustomFishSpeechBubble(c, mulseomT('observe.own_pet_reply', null, '헤헤, 주인님 손길이 제일 따뜻해! 💖'), 4.0);
+      this.showCustomFishSpeechBubble(c, this._pickCustomFishLine(c.fishRef, 'pet'), 4.0);
       this._syncObservePanelUI();
       return;
     }
@@ -16231,9 +16233,7 @@ class OceanMetaverseApp {
         : `안녕! 난 ${ownerName}님이 키운 ${spMeta.name} ${fishName}${iya} ✨`;
       this.showCustomFishSpeechBubble(creature, introMsg, 5.5);
     } else if (creature.isMyPublicCustomFish && creature.fishRef) {
-      const spMeta = this._getMyFishSpeciesById(creature.fishRef.species);
-      const fishName = creature.fishRef.name || spMeta.name;
-      const introMsg = mulseomT('observe.own_fish_intro', null, '헤헤, 넓은 바다에서 헤엄치니까 정말 신나! 🫧');
+      const introMsg = this._pickCustomFishLine(creature.fishRef, 'intro');
       this.showCustomFishSpeechBubble(creature, introMsg, 4.5);
     }
   }
@@ -16943,7 +16943,11 @@ class OceanMetaverseApp {
     };
 
     if (c.isRemoteCustomFish || c.isMyPublicCustomFish) {
-      this.showCustomFishSpeechBubble(c, mulseomT('observe.swim_start_bubble', null, '와아! 나랑 나란히 바닷속 산책하자 🌊'), 4.5);
+      const swimTarget = c.fishRef || c.fishData;
+      const swimMsg = swimTarget
+        ? this._pickCustomFishLine(swimTarget, 'swim')
+        : mulseomT('observe.swim_start_bubble', null, '와아! 나랑 나란히 바닷속 산책하자 🌊');
+      this.showCustomFishSpeechBubble(c, swimMsg, 4.5);
     }
     if (typeof this.sound.playSwimTogetherStart === 'function') {
       this.sound.playSwimTogetherStart(c.root.position);
@@ -19646,6 +19650,7 @@ class OceanMetaverseApp {
       }
       this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
       this._syncSoundButton();
+      this._trackFeatureMetric('zen_mode');
       this.showToast('🫧', mulseomT('hud.chill_on_toast', '물멍 모드 켜짐'), '');
     }
   }
@@ -21214,6 +21219,23 @@ class OceanMetaverseApp {
       if (tok) headers['Authorization'] = `Bearer ${tok}`;
     } catch (e) {}
     return headers;
+  }
+
+  _trackFeatureMetric(featureKey) {
+    if (!featureKey) return;
+    if (!this._featureMetricCooldowns) this._featureMetricCooldowns = new Map();
+    const now = Date.now();
+    const lastAt = Number(this._featureMetricCooldowns.get(featureKey)) || 0;
+    if (now - lastAt < 15000) return;
+    this._featureMetricCooldowns.set(featureKey, now);
+    const base = this._getShellApiBase();
+    if (!base) return;
+    fetch(`${base}/api/metrics/feature`, {
+      method: 'POST',
+      headers: this._buildShellApiHeaders(true),
+      body: JSON.stringify({ feature: featureKey }),
+      keepalive: true
+    }).catch(() => {});
   }
 
   _getRepliedShellIds() {
@@ -24227,6 +24249,9 @@ class OceanMetaverseApp {
         }
       });
     } else if (nextState === 'underwater' && prevState !== 'underwater') {
+      if (prevState === 'land' && !this.isWardrobeOpen && this.isSceneReady) {
+        this._trackFeatureMetric('dive_explore');
+      }
       this.sound.playSplash(true, this.playerPos, 'dive');
       requestAnimationFrame(() => {
         if (this.creaturesMgr && this.playerPos) {
@@ -34214,6 +34239,139 @@ class OceanMetaverseApp {
     );
   }
 
+  _getCustomFishPersonality(fishOrId) {
+    const idStr = (fishOrId && typeof fishOrId === 'object')
+      ? String(fishOrId.id || fishOrId.fishId || fishOrId.name || 'cf_1')
+      : String(fishOrId || 'cf_1');
+    const idx = this._hashStr32('fish_persona|' + idStr) % 4;
+    const defs = [
+      {
+        id: 'shy',
+        labelKo: '수줍음',
+        labelEn: 'Shy',
+        speedMul: 0.82,
+        hoverMul: 1.35,
+        glideMul: 0.90,
+        lines: {
+          ko: {
+            pet: ['조금 부끄럽지만... 손길이 따뜻해서 좋아요', '살짝 간지러워요... 그래도 좋아요', '다정하게 쓰다듬어 줘서 고마워요...'],
+            feed: ['고마워요... 천천히 맛있게 먹을게요', '어, 제가 먹어도 되나요? 정말 맛있어요...'],
+            swim: ['저, 옆에서 조용히 같이 헤엄쳐도 될까요?', '조금 느려도 같이 가 주실 거죠?'],
+            intro: ['바다가 넓어서 조금 떨리지만 같이 있어서 괜찮아요', '안녕... 저랑 잠깐 같이 있어 주실래요?'],
+            remotePet: ['어, 안녕하세요... 쓰다듬어 줘서 고마워요', '조금 부끄럽지만 반가워요...']
+          },
+          en: {
+            pet: ["I'm a bit shy... but your hand feels so warm.", "That tickles a little... I like it though."],
+            feed: ["Thank you... I'll eat it slowly.", "Oh, is this for me? It's delicious..."],
+            swim: ["May I quietly swim beside you?", "I'll follow right behind you..."],
+            intro: ["The sea is big, but I feel safe with you.", "Hi... thanks for coming to say hello."],
+            remotePet: ["Oh, hello... thank you for the gentle pat.", "I'm a little shy, but nice to meet you..."]
+          }
+        }
+      },
+      {
+        id: 'playful',
+        labelKo: '장난꾸러기',
+        labelEn: 'Playful',
+        speedMul: 1.22,
+        hoverMul: 0.65,
+        glideMul: 0.85,
+        lines: {
+          ko: {
+            pet: ['헤헤 간지러워! 한 번만 더 쓰다듬어 줘!', '우와 기분 최고야! 한 바퀴 돌고 올게!', '히히 좋아 좋아! 지느러미가 절로 흔들려!'],
+            feed: ['와아 맛있다! 하나 더 던져 주면 안 돼?', '냠냠! 힘이 불끈 솟아나는 맛이야!'],
+            swim: ['출발~! 누가 먼저 물방울 고리 통과하나 시합하자!', '야호! 나 따라올 수 있어? 같이 가자!'],
+            intro: ['야호! 넓은 바다다, 나랑 같이 신나게 놀자!', '안녕! 오늘 나랑 수영 시합할래?'],
+            remotePet: ['헤헤 반가워! 한 번만 더 쓰다듬어 줘!', '우와 신난다! 우리 주인님한테도 자랑해야지!']
+          },
+          en: {
+            pet: ["Hehe that tickles! Pat me one more time!", "Woohoo, I'm so happy! Watch me spin!"],
+            feed: ["Yum!! Can you toss one more?", "Nom nom! That gave me tons of energy!"],
+            swim: ["Let's go! Race you through the bubble rings!", "Yay, swim time! Try to keep up!"],
+            intro: ["Woohoo, the big sea! Come play with me!", "Hey there! Wanna race across the reef?"],
+            remotePet: ["Hehe nice to meet you! Pat me again!", "Yay! I'm gonna tell my owner we played!"]
+          }
+        }
+      },
+      {
+        id: 'chill',
+        labelKo: '느긋함',
+        labelEn: 'Chill',
+        speedMul: 0.76,
+        hoverMul: 1.55,
+        glideMul: 1.15,
+        lines: {
+          ko: {
+            pet: ['음~ 이 손길... 졸릴 만큼 포근하네...', '느긋하게 떠 있는 게 제일 좋아~', '아~ 아무 생각 없이 쉬니까 딱 좋다~'],
+            feed: ['오... 맛있네. 천천히 음미하면서 먹을게~', '배도 부르고 파도도 잔잔하고... 완벽해~'],
+            swim: ['서두르지 말고 파도 따라 둥실둥실 가자~', '천천히~ 바다 구경하면서 산책하자~'],
+            intro: ['오늘 바닷물 온도 딱 좋다... 쉬엄쉬엄 놀자~', '여긴 파도가 참 포근하네... 같이 물멍할래?'],
+            remotePet: ['오~ 손길이 꽤 포근한데... 고마워~', '반가워~ 여기서 잠깐 쉬다 가~']
+          },
+          en: {
+            pet: ["Mmm... so cozy I could drift right off...", "Just floating here with you is the best~"],
+            feed: ["Ooh, tasty... gonna savor this slowly~", "Full belly, gentle waves... pure bliss~"],
+            swim: ["No rush~ let's just drift along with the tide.", "Nice and easy... let's take a slow swim~"],
+            intro: ["Water feels just right today... take it easy~", "Such calm waves... wanna chill here together?"],
+            remotePet: ["Ooh, gentle hands... appreciate it~", "Hey~ feel free to take a breather here~"]
+          }
+        }
+      },
+      {
+        id: 'curious',
+        labelKo: '호기심 많음',
+        labelEn: 'Curious',
+        speedMul: 1.08,
+        hoverMul: 0.85,
+        glideMul: 1.05,
+        lines: {
+          ko: {
+            pet: ['어? 방금 손에서 반짝이는 거 났어! 신기해!', '오늘 바닷물 냄새가 좀 달라진 것 같지 않아?', '헤에, 내 지느러미 색깔 가까이서 보니까 예쁘지?'],
+            feed: ['우와 이건 무슨 맛이지? 반짝반짝해!', '오! 이런 먹이는 어디서 구해 온 거야?'],
+            swim: ['저쪽 산호 너머엔 뭐가 있을까? 같이 가보자!', '어! 저기 반짝이는 거 보여? 같이 보러 가자!'],
+            intro: ['우와 다이버가 엄청 많아! 다들 어디서 왔을까?', '어? 저 멀리 산호초가 반짝여! 같이 탐험할래?'],
+            remotePet: ['어? 새로운 다이버다! 어느 해변에서 왔어?', '우와 반가워! 이 바다에서 재밌는 거 봤어?']
+          },
+          en: {
+            pet: ["Ooh, did your hand just sparkle? Cool!", "Doesn't the sea smell extra fresh today?"],
+            feed: ["Whoa, what flavor is this? It sparkles!", "Ooh! Where did you find this snack?"],
+            swim: ["What's past that coral reef? Let's go see!", "Ooh look over there! Let's check it out!"],
+            intro: ["Whoa, so many divers! Wonder where they're from!", "Ooh, something shiny is over there! Let's explore!"],
+            remotePet: ["Ooh, a new diver! Which beach are you from?", "Hey! Spotted anything cool in this sea?"]
+          }
+        }
+      }
+    ];
+    return defs[idx] || defs[0];
+  }
+
+  _pickCustomFishLine(fishOrId, sceneKey) {
+    const p = this._getCustomFishPersonality(fishOrId);
+    const langKey = mulseomLang() === 'en' ? 'en' : 'ko';
+    const pool = (p.lines[langKey] && p.lines[langKey][sceneKey]) || p.lines.ko.pet;
+    if (!Array.isArray(pool) || pool.length === 0) return '';
+    if (pool.length === 1) return pool[0];
+    if (!this._lastCustomFishLineMap) this._lastCustomFishLineMap = new Map();
+    const idStr = (fishOrId && typeof fishOrId === 'object')
+      ? String(fishOrId.id || fishOrId.fishId || fishOrId.name || 'cf_1')
+      : String(fishOrId || 'cf_1');
+    const cacheKey = `${idStr}|${sceneKey}`;
+    const prevIdx = this._lastCustomFishLineMap.get(cacheKey);
+    let idx = Math.floor(Math.random() * pool.length);
+    if (idx === prevIdx) idx = (idx + 1) % pool.length;
+    this._lastCustomFishLineMap.set(cacheKey, idx);
+    return pool[idx];
+  }
+
+  _getCustomFishDaysTogether(fish) {
+    const rawTs = Number(fish && fish.createdAt);
+    if (!Number.isFinite(rawTs) || rawTs <= 0) return 1;
+    const kstOffsetMs = 9 * 3600 * 1000;
+    const createdDay = Math.floor((rawTs + kstOffsetMs) / 86400000);
+    const todayDay = Math.floor((Date.now() + kstOffsetMs) / 86400000);
+    return Math.max(1, todayDay - createdDay + 1);
+  }
+
   careCurrentCustomFish(actionType = 'pet') {
     const fish = this.myCustomFishes[this.selectedMyFishIndex];
     const isPublicHere = Boolean(this.activeSpace === 'public' && fish && fish.habitat === 'public');
@@ -34270,6 +34428,10 @@ class OceanMetaverseApp {
         }
       }
       this._applyCustomFishGrowthGain(fish, 8, 'pet', mulseomT('myfish.action_pet'));
+      if (inst && inst.root) {
+        this.showCustomFishSpeechBubble(inst, this._pickCustomFishLine(fish, 'pet'), 4.0);
+      }
+      this._trackFeatureMetric('fish_care');
       this._flushOnlinePoseNow();
       this._broadcastSanctuaryFishLive('fish_pet', fish);
       return;
@@ -34300,6 +34462,10 @@ class OceanMetaverseApp {
         }
       }
       this._applyCustomFishGrowthGain(fish, 12, 'feed', mulseomT('myfish.action_feed'));
+      if (inst && inst.root) {
+        this.showCustomFishSpeechBubble(inst, this._pickCustomFishLine(fish, 'feed'), 4.0);
+      }
+      this._trackFeatureMetric('fish_care');
       this._flushOnlinePoseNow();
       this._broadcastSanctuaryFishLive('fish_feed', fish);
       return;
@@ -34316,6 +34482,10 @@ class OceanMetaverseApp {
       if (inst && inst.root && this.creaturesMgr) {
         this.creaturesMgr.spawnBubbleRing(inst.root.position, false);
       }
+      if (inst && inst.root) {
+        this.showCustomFishSpeechBubble(inst, this._pickCustomFishLine(fish, 'swim'), 4.2);
+      }
+      this._trackFeatureMetric('fish_care');
       this._flushOnlinePoseNow();
       this._broadcastSanctuaryFishLive('fish_swim', fish);
       this._renderMyFishModal();
@@ -35609,6 +35779,20 @@ class OceanMetaverseApp {
     if (stageBadge) stageBadge.textContent = stageLabels[fish.stage] || '';
     const dispName = document.getElementById('my-fish-display-name');
     if (dispName) dispName.textContent = fish.stage === 'egg' ? meta.eggName : (fish.name || this._getDefaultBabyFishName(fish.species));
+    const bondMetaEl = document.getElementById('my-fish-bond-meta');
+    if (bondMetaEl) {
+      if (fish.stage === 'egg') {
+        bondMetaEl.classList.add('hidden');
+      } else {
+        const days = this._getCustomFishDaysTogether(fish);
+        const p = this._getCustomFishPersonality(fish);
+        const isEnMeta = mulseomLang() === 'en';
+        bondMetaEl.textContent = isEnMeta
+          ? `Day ${days} together · ${p.labelEn}`
+          : `함께한 지 ${days}일째 · ${p.labelKo}`;
+        bondMetaEl.classList.remove('hidden');
+      }
+    }
 
     const gaugePct = document.getElementById('my-fish-gauge-pct');
     const gaugeFill = document.getElementById('my-fish-gauge-fill');
@@ -37523,14 +37707,15 @@ class OceanMetaverseApp {
         }
 
         // 평상시 자유 유영 AI: 진주 조개 요람 앞바다 구역을 경쾌하고 생동감 있게 유영(glide 4.5~7.0초, 짧은 호흡 hover 0.7~1.4초)!
+        const fishPersona = this._getCustomFishPersonality(inst.fishRef);
         inst.aiTimer = (typeof inst.aiTimer === 'number' ? inst.aiTimer : 4.5) - dt;
         if (inst.aiTimer <= 0) {
           if (inst.aiState === 'glide') {
             inst.aiState = 'hover';
-            inst.aiTimer = 0.7 + Math.random() * 0.7;
+            inst.aiTimer = (0.7 + Math.random() * 0.7) * fishPersona.hoverMul;
           } else {
             inst.aiState = 'glide';
-            inst.aiTimer = 4.5 + Math.random() * 2.5;
+            inst.aiTimer = (4.5 + Math.random() * 2.5) * fishPersona.glideMul;
             const cAng = cradle ? Math.atan2(cradle.z, cradle.x) : 0.785;
             const targetAng = cAng + (Math.random() - 0.5) * 0.68;
             const targetR = 13.0 + Math.random() * 3.4;
@@ -37571,10 +37756,10 @@ class OceanMetaverseApp {
           const dist = Math.hypot(dx, dz);
           if (dist <= 0.35) {
             inst.aiState = 'hover';
-            inst.aiTimer = 0.7 + Math.random() * 0.7;
+            inst.aiTimer = (0.7 + Math.random() * 0.7) * fishPersona.hoverMul;
             this.world.animateCustomFishMesh(inst.root, elapsed, 0.75, inst);
           } else {
-            const glideSpeed = Math.min(1.75, 1.35 + (inst.speed || 0.25) * 0.55);
+            const glideSpeed = Math.min(2.15, (1.35 + (inst.speed || 0.25) * 0.55) * fishPersona.speedMul);
             const moveStep = Math.min(dist, glideSpeed * dt);
             inst.root.position.x += (dx / dist) * moveStep;
             inst.root.position.z += (dz / dist) * moveStep;
@@ -37589,7 +37774,7 @@ class OceanMetaverseApp {
               while (diff < -Math.PI) diff += Math.PI * 2;
               inst.root.rotation.y += diff * Math.min(1, dt * 5.2);
             }
-            this.world.animateCustomFishMesh(inst.root, elapsed, 1.35, inst);
+            this.world.animateCustomFishMesh(inst.root, elapsed, 1.35 * (0.65 + fishPersona.speedMul * 0.35), inst);
           }
         } else {
           // 제자리 짧은 호흡(Hover): 탄력 있게 지느러미를 살랑이며 다음 유영 준비
@@ -39351,6 +39536,7 @@ class OceanMetaverseApp {
 
     this._setSpaceVisibility('my_sanctuary');
     this._setWaterState('land');
+    this._trackFeatureMetric('sanctuary_visit');
     const sandBar = document.getElementById('sand-play-bar');
     if (sandBar) sandBar.classList.add('hidden');
     this._syncDiveDockLabels();
@@ -40985,7 +41171,8 @@ class OceanMetaverseApp {
     }
 
     const letters = Array.isArray(data && data.letters) ? data.letters : [];
-    if (letters.length === 0) {
+    const sentReplies = Array.isArray(data && data.sentReplies) ? data.sentReplies : [];
+    if (letters.length === 0 && sentReplies.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'guestbook-empty-box';
       empty.textContent = isEn
@@ -41110,6 +41297,50 @@ class OceanMetaverseApp {
 
       listEl.appendChild(card);
     });
+
+    if (sentReplies.length > 0) {
+      const sentSection = document.createElement('div');
+      sentSection.className = 'wave-sent-section';
+      const heading = document.createElement('div');
+      heading.className = 'wave-sent-heading title-font';
+      heading.textContent = isEn
+        ? `Warmth You Sent (${sentReplies.length})`
+        : `내가 건넨 위로 (${sentReplies.length})`;
+      sentSection.appendChild(heading);
+
+      sentReplies.forEach(sr => {
+        const sCard = document.createElement('div');
+        sCard.className = 'wave-sent-card';
+
+        const originEl = document.createElement('div');
+        originEl.className = 'wave-sent-origin';
+        originEl.textContent = sr.letterMessage
+          ? (isEn ? `Their letter: ${sr.letterMessage}` : `누군가의 편지: ${sr.letterMessage}`)
+          : (isEn ? 'Wave-drifted shell letter' : '파도에 띄워진 편지');
+        sCard.appendChild(originEl);
+
+        const repEl = document.createElement('div');
+        repEl.className = 'wave-sent-reply';
+        repEl.textContent = sr.replyMessage || '';
+        sCard.appendChild(repEl);
+
+        const footEl = document.createElement('div');
+        footEl.className = 'wave-sent-foot';
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = this._formatRelativeTimeKor(sr.createdAt);
+        const statusSpan = document.createElement('span');
+        statusSpan.className = 'wave-sent-status' + (sr.thanked ? ' is-thanked' : '');
+        statusSpan.textContent = sr.thanked
+          ? (isEn ? 'Thanked ♥' : '고마워요 ♡ 받음')
+          : (isEn ? 'Delivered' : '전달 완료');
+        footEl.appendChild(timeSpan);
+        footEl.appendChild(statusSpan);
+        sCard.appendChild(footEl);
+
+        sentSection.appendChild(sCard);
+      });
+      listEl.appendChild(sentSection);
+    }
   }
 
   _syncWaveReplyBadgeUI() {

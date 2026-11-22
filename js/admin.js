@@ -375,11 +375,74 @@
     box.innerHTML = html;
   }
 
+  function renderFeatureUsage(featureUsage, rangeLabel) {
+    var inflowBox = document.getElementById('admin-inflow-sources');
+    var anchor = inflowBox || document.getElementById('admin-range-summary');
+    if (!anchor || !anchor.parentNode) return;
+    var box = document.getElementById('admin-feature-usage');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'admin-feature-usage';
+      box.style.cssText = 'margin:12px 0 4px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:13px;line-height:1.6;';
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    }
+    var esc = function (s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    };
+    if (!featureUsage || featureUsage.status !== 'collected') {
+      box.innerHTML = '<strong>📊 기능별 이용량 · ' + esc(rangeLabel || '') + '</strong><br />아직 수집된 데이터가 없어요.';
+      return;
+    }
+    var labels = {
+      shell_write: '조개편지 쓰기',
+      shell_reply: '조개편지 답장',
+      fish_care: '물고기 돌봄',
+      sanctuary_visit: '개인 해변 방문',
+      upa_fortune: '우파 운세·궁합',
+      zen_mode: '물멍 모드',
+      dive_explore: '수중 잠수 탐험',
+      social_signup: '소셜 회원가입'
+    };
+    var st = featureUsage.shellReplyStats || {};
+    var html = '<strong>📊 기능별 이용량 · ' + esc(rangeLabel || '') + '</strong>';
+    html += '<div style="margin-top:4px;font-size:12.5px;opacity:.9;">조개편지 사람 답장률: <strong>' +
+      esc(String(st.humanReplyRatePct != null ? st.humanReplyRatePct : 0)) + '%</strong> (전체 ' +
+      formatNumber(Number(st.totalLetters) || 0) + '통 중 사람 답장 ' +
+      formatNumber(Number(st.humanRepliedLetters) || 0) + '통 · 주민 안전망 ' +
+      formatNumber(Number(st.npcRepliedLetters) || 0) + '통)</div>';
+    var items = Array.isArray(featureUsage.items) ? featureUsage.items : [];
+    if (items.length === 0) {
+      html += '<div style="margin-top:6px;opacity:.75;">이 구간에 기록된 기능 사용 내역이 없어요.</div>';
+    } else {
+      html += '<table style="width:100%;margin-top:8px;border-collapse:collapse">';
+      html += '<tr style="border-bottom:1px solid rgba(255,255,255,0.12);opacity:.75;font-size:12px;">' +
+        '<th style="text-align:left;padding:3px 0;">기능</th>' +
+        '<th style="text-align:right;padding:3px 8px;">사용 횟수</th>' +
+        '<th style="text-align:right;padding:3px 0;">일별 이용자 합</th></tr>';
+      items.forEach(function (it) {
+        var name = labels[it.featureKey] || it.featureKey;
+        html += '<tr><td style="padding:3px 0;">' + esc(name) + '</td>' +
+          '<td style="text-align:right;padding:3px 8px;white-space:nowrap;">' + formatNumber(Number(it.uses) || 0) + '회</td>' +
+          '<td style="text-align:right;padding:3px 0;white-space:nowrap;">' + formatNumber(Number(it.dailyUsers) || 0) + '명</td></tr>';
+      });
+      html += '</table>';
+    }
+    if (featureUsage.note) {
+      html += '<div style="margin-top:6px;font-size:11.5px;opacity:.68;">' + esc(featureUsage.note) + '</div>';
+    }
+    box.innerHTML = html;
+  }
+
   function renderAnalytics(data) {
     if (!data || !data.metrics) return;
     var range = data.range || { key: 'today', label: '오늘', days: 1, startDate: '-', endDate: '-' };
     try {
       renderInflowSources(data.inflowSources, range.label);
+    } catch (e) {}
+    try {
+      renderFeatureUsage(data.featureUsage, range.label);
     } catch (e) {}
     var m = data.metrics;
     var schemaVer = String(data.schemaVersion || '');
