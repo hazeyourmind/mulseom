@@ -1302,15 +1302,17 @@ class OceanMetaverseApp {
     this._updateLabels(0.016);
     this.renderer.render(this.scene, this.camera);
     this.isSceneReady = true;
+    this._sceneReadyAtMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     this._completeLoadingScreen();
+    const underwaterPropsDelayMs = this.activeSpace === 'public' ? 220 : 2200;
     setTimeout(() => {
       if (this.world && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
         const built = this.world.ensureUnderwaterPropsBuilt();
         if (built && typeof this._scheduleBackgroundUnderwaterPrewarm === 'function') {
-          this._scheduleBackgroundUnderwaterPrewarm(120, true);
+          this._scheduleBackgroundUnderwaterPrewarm(120, this.activeSpace === 'public');
         }
       }
-    }, 220);
+    }, underwaterPropsDelayMs);
     this._scheduleBackgroundUnderwaterPrewarm(350);
     this._startBookThumbnailPrewarm(800);
     if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.init === 'function') {
@@ -1605,8 +1607,19 @@ class OceanMetaverseApp {
           ]);
         }
 
-        // 2단계(다음 프레임): 메인 해변 소품 및 NPC 셰이더 컴파일
+        // 2단계(다음 프레임): 메인 해변 소품 및 NPC 셰이더 컴파일 (공개 해변일 때만 실행해 개인 해변 프레임 드롭 방지)
+        if (this.activeSpace !== 'public') {
+          this._prewarmCompiledShaders = false;
+          this._pendingPublicPrewarm = true;
+          return;
+        }
+        this._pendingPublicPrewarm = false;
         requestAnimationFrame(() => {
+          if (this.activeSpace !== 'public') {
+            this._prewarmCompiledShaders = false;
+            this._pendingPublicPrewarm = true;
+            return;
+          }
           const step2Nodes = [];
           if (this.world && this.world.publicSpaceGroup) {
             step2Nodes.push(this.world.publicSpaceGroup);
@@ -1620,6 +1633,11 @@ class OceanMetaverseApp {
 
           // 3단계(그다음 프레임): 공개 바다 생물 셰이더 컴파일
           requestAnimationFrame(() => {
+            if (this.activeSpace !== 'public') {
+              this._prewarmCompiledShaders = false;
+              this._pendingPublicPrewarm = true;
+              return;
+            }
             if (this.creaturesMgr && this.creaturesMgr.publicCreaturesGroup) {
               compileNodeGroupStep([this.creaturesMgr.publicCreaturesGroup]);
             }
@@ -1635,7 +1653,7 @@ class OceanMetaverseApp {
           compileUnderwaterShaders();
           return;
         }
-        const batchCount = 4;
+        const batchCount = 2;
         for (let b = 0; b < batchCount && queue.length > 0; b++) {
           const nextTex = queue.shift();
           if (!nextTex) continue;
@@ -2662,8 +2680,13 @@ class OceanMetaverseApp {
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 0.85 ? 56 : 48;
     this.camera.updateProjectionMatrix();
-    const maxDpr = this.isEcoMode ? 1.0 : (w > 1280 ? 1.25 : 1.35);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    const maxDpr = this.isEcoMode ? 1.0 : (w >= 1100 ? 1.1 : 1.25);
+    this._baseMaxDpr = maxDpr;
+    const rawCapDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    if (!this._adaptiveDpr || this._adaptiveDpr > rawCapDpr || this.isEcoMode) {
+      this._adaptiveDpr = rawCapDpr;
+    }
+    this.renderer.setPixelRatio(this._adaptiveDpr);
     this.renderer.setSize(w, h);
   }
 
@@ -2695,8 +2718,10 @@ class OceanMetaverseApp {
         this.renderer = new THREE.WebGLRenderer();
       }
     }
-    const initMaxDpr = this.isEcoMode ? 1.0 : ((window.innerWidth || 1024) > 1280 ? 1.25 : 1.35);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initMaxDpr));
+    const initMaxDpr = this.isEcoMode ? 1.0 : ((window.innerWidth || 1024) >= 1100 ? 1.1 : 1.25);
+    this._baseMaxDpr = initMaxDpr;
+    this._adaptiveDpr = Math.min(window.devicePixelRatio || 1, initMaxDpr);
+    this.renderer.setPixelRatio(this._adaptiveDpr);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -3229,7 +3254,12 @@ class OceanMetaverseApp {
 
     this.activeSpace = next;
     if (next === 'public' && this.isSceneReady && this.world && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
-      this.world.ensureUnderwaterPropsBuilt();
+      const built = this.world.ensureUnderwaterPropsBuilt();
+      if ((built || this._pendingPublicPrewarm) && typeof this._scheduleBackgroundUnderwaterPrewarm === 'function') {
+        this._scheduleBackgroundUnderwaterPrewarm(150, true);
+      }
+    } else if (next === 'public' && this.isSceneReady && this._pendingPublicPrewarm && typeof this._scheduleBackgroundUnderwaterPrewarm === 'function') {
+      this._scheduleBackgroundUnderwaterPrewarm(150, true);
     }
     if (this.world && typeof this.world.setActiveSpace === 'function') {
       this.world.setActiveSpace(next);
@@ -4491,11 +4521,18 @@ class OceanMetaverseApp {
     }
   }
 
-  _savePublicOceanFishesRegistry(list) {
+  _savePublicOceanFishesRegistry(list, immediate = false) {
     const clean = Array.isArray(list) ? list.slice(0, 20) : [];
     this._publicOceanFishesCache = clean;
     if (this._savePublicFishesDebounceTimer) {
       clearTimeout(this._savePublicFishesDebounceTimer);
+      this._savePublicFishesDebounceTimer = null;
+    }
+    if (immediate) {
+      try {
+        localStorage.setItem('mulseom_public_ocean_fishes_v1', JSON.stringify(clean));
+      } catch (e) {}
+      return;
     }
     this._savePublicFishesDebounceTimer = setTimeout(() => {
       this._savePublicFishesDebounceTimer = null;
@@ -4510,7 +4547,8 @@ class OceanMetaverseApp {
     const ownerId = this._getCurrentOwnerId();
     const ownerName = this._getCurrentOwnerName();
     const list = this._loadPublicOceanFishesRegistry();
-    const existing = list.find(it => it.id === fish.id || (ownerId && it.ownerId === ownerId));
+    // likes 병합은 반드시 동일 물고기 ID 완전 일치일 때만 수행 (다른 물고기 간 좋아요 복제 차단)
+    const existing = list.find(it => it && it.id === fish.id);
     const mergedLikes = Math.max(
       Math.max(0, Math.floor(Number(fish.likes) || 0)),
       existing ? Math.max(0, Math.floor(Number(existing.likes) || 0)) : 0
@@ -4546,8 +4584,8 @@ class OceanMetaverseApp {
       if (!fishId && ownerId && it.ownerId === ownerId) return false;
       return true;
     });
-    if (next.length !== list.length) {
-      this._savePublicOceanFishesRegistry(next);
+    if (next.length !== list.length || this._savePublicFishesDebounceTimer) {
+      this._savePublicOceanFishesRegistry(next, true);
     }
   }
 
@@ -4558,9 +4596,13 @@ class OceanMetaverseApp {
     try {
       const fishes = Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [];
       localStorage.setItem('mulseom_my_custom_fishes_v1__' + ownerId, JSON.stringify(fishes));
-      const outing = fishes.find(f => this._isCustomFishOutingEligible(f) && f.habitat === 'public');
+      const outing = typeof this._getPublicOutingCustomFish === 'function'
+        ? this._getPublicOutingCustomFish()
+        : fishes.find(f => this._isCustomFishOutingEligible(f) && f.habitat === 'public');
       if (outing) {
         this._syncMyFishToPublicOceanRegistry(outing);
+      } else {
+        this._removeMyFishFromPublicOceanRegistry('');
       }
     } catch (e) {}
   }
@@ -4582,15 +4624,19 @@ class OceanMetaverseApp {
     this.myCustomFishes.forEach(f => {
       if (!f) return;
       const localMatch = localFishes.find(lf => lf && lf.id === f.id);
-      const regMatch = regList.find(rf => rf && (rf.id === f.id || (ownerId && rf.ownerId === ownerId && this._isCustomFishOutingEligible(f) && f.habitat === 'public')));
+      const regMatch = regList.find(rf => rf && rf.id === f.id);
       const localLikes = localMatch ? Math.max(0, Math.floor(Number(localMatch.likes) || 0)) : 0;
-      const regLikes = (regMatch && regMatch.id === f.id) ? Math.max(0, Math.floor(Number(regMatch.likes) || 0)) : 0;
+      const regLikes = regMatch ? Math.max(0, Math.floor(Number(regMatch.likes) || 0)) : 0;
       f.likes = Math.max(Math.max(0, Math.floor(Number(f.likes) || 0)), localLikes, regLikes);
-      if (this._isCustomFishOutingEligible(f) && regMatch && regMatch.id === f.id) {
-        f.habitat = 'public';
-        this.activeOutingFishId = f.id;
-      }
     });
+    if (Array.isArray(this.releasedCustomFishes)) {
+      this.releasedCustomFishes.forEach(rfItem => {
+        if (!rfItem) return;
+        const regMatch = regList.find(rf => rf && rf.id === rfItem.id);
+        const regLikes = regMatch ? Math.max(0, Math.floor(Number(regMatch.likes) || 0)) : 0;
+        rfItem.likes = Math.max(Math.max(0, Math.floor(Number(rfItem.likes) || 0)), regLikes);
+      });
+    }
   }
 
   _incrementPersistentFishLikes(ownerId, fishId, nextLikes, ownerName = '') {
@@ -17015,10 +17061,16 @@ class OceanMetaverseApp {
         }
       }
       if (giftBtn) {
+        const isReleased = Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.some(rf => rf && rf.id === fish.id);
         giftBtn.classList.remove('hidden');
         giftBtn.style.opacity = '1';
-        giftBtn.title = mulseomT('observe.btn_recall_sanctuary_title', null, '프라이빗 해변으로 부르기');
-        this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.btn_recall_sanctuary', null, '프라이빗 해변 귀환')}</span>`);
+        if (isReleased) {
+          giftBtn.title = mulseomT('observe.btn_return_ocean', null, '도감 바다로 보내기');
+          this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.btn_return_ocean', null, '도감 바다로 보내기')}</span>`);
+        } else {
+          giftBtn.title = mulseomT('observe.btn_recall_sanctuary_title', null, '프라이빗 해변으로 부르기');
+          this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.btn_recall_sanctuary', null, '프라이빗 해변 귀환')}</span>`);
+        }
       }
       if (customBtn) {
         customBtn.classList.remove('hidden');
@@ -17628,12 +17680,19 @@ class OceanMetaverseApp {
     }
     if (c.isMyPublicCustomFish && c.fishRef) {
       const fishName = c.fishRef.name || mulseomT('myfish.default_name', null, '내 물고기');
-      this.setCustomFishHabitat(c.fishRef, 'sanctuary');
+      const isReleased = Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.some(rf => rf && rf.id === c.fishRef.id);
+      this.setCustomFishHabitat(c.fishRef, isReleased ? 'ocean' : 'sanctuary');
       this.closeCreatureObservePanel(true);
       if (this.sound) {
         this.sound.playBubbleRing(this.playerPos);
       }
-      this.showToast('', mulseomT('observe.called_to_sanctuary_toast', { fish: fishName }, `'${fishName}'를 프라이빗 해변으로 불렀어요`), '');
+      this.showToast(
+        '',
+        isReleased
+          ? mulseomT('observe.called_to_ocean_toast', { fish: fishName }, `'${fishName}'를 도감 바다로 돌려보냈어요`)
+          : mulseomT('observe.called_to_sanctuary_toast', { fish: fishName }, `'${fishName}'를 프라이빗 해변으로 불렀어요`),
+        ''
+      );
       return;
     }
     const spec = c.spec;
@@ -19114,6 +19173,12 @@ class OceanMetaverseApp {
           }
           return;
         }
+        const pickedShell = !this.isOnJellyfishTrampoline ? this.world.pickDroppedShell(this.raycaster, 52) : null;
+        if (pickedShell) {
+          this.closeDiverCardPopover();
+          this._handlePickedBeachShell(pickedShell);
+          return;
+        }
         const pickedSunbed = (!this.isPlayerResting && !this.isLyingOnTowel && !this.isOnJellyfishTrampoline && this.world && typeof this.world.pickPublicSunbed === 'function')
           ? this.world.pickPublicSunbed(this.raycaster, 42)
           : null;
@@ -19210,12 +19275,6 @@ class OceanMetaverseApp {
             }
             return;
           }
-        }
-        const pickedShell = !this.isOnJellyfishTrampoline ? this.world.pickDroppedShell(this.raycaster, 36) : null;
-        if (pickedShell) {
-          this.closeDiverCardPopover();
-          this._handlePickedBeachShell(pickedShell);
-          return;
         }
       }
 
@@ -20107,11 +20166,13 @@ class OceanMetaverseApp {
 
     document.getElementById('close-book-btn').addEventListener('click', () => {
       this.sound.playPop();
+      if (typeof this._cancelBookThumbWork === 'function') this._cancelBookThumbWork();
       document.getElementById('book-modal').classList.add('hidden');
     });
 
     document.getElementById('book-modal').addEventListener('click', e => {
       if (e.target.id === 'book-modal') {
+        if (typeof this._cancelBookThumbWork === 'function') this._cancelBookThumbWork();
         document.getElementById('book-modal').classList.add('hidden');
       }
     });
@@ -26504,12 +26565,7 @@ class OceanMetaverseApp {
             return;
           }
           if (isBuddyMode) {
-            cf.publicMode = 'free';
-            this._syncMyCustomFish3DEntities(false);
-            this._syncActiveBuddyChipUI();
-            this._saveUserProfile(true);
-            this._syncMyOnlineProfile();
-            this._broadcastSanctuaryFishLive('sync', cf);
+            this.setCustomFishHabitat(cf, 'public', 'free');
             this.sound.playPop();
             this.showToast(
               '',
@@ -26880,14 +26936,36 @@ class OceanMetaverseApp {
     spot.appendChild(card);
   }
 
-  // 정사각형 타일 도감 (데스크톱 4칸 · 모바일 3칸) — 맵에 등장하는 실제 3D 바다생물 모델 그대로 촬영!
-  _renderBookModal(filterTag = 'all') {
-    const grid = document.getElementById('book-grid');
-    const subEl = document.getElementById('book-subtitle');
+  _cancelBookThumbWork() {
     if (this._bookThumbRafId) {
       cancelAnimationFrame(this._bookThumbRafId);
       this._bookThumbRafId = 0;
     }
+    if (this._bookThumbTimer) {
+      clearTimeout(this._bookThumbTimer);
+      this._bookThumbTimer = 0;
+    }
+    if (this._bookThumbObserver) {
+      try { this._bookThumbObserver.disconnect(); } catch (e) {}
+      this._bookThumbObserver = null;
+    }
+    if (this._bookScrollTarget && this._bookScrollHandler) {
+      try { this._bookScrollTarget.removeEventListener('scroll', this._bookScrollHandler); } catch (e) {}
+    }
+    this._bookScrollTarget = null;
+    this._bookScrollHandler = null;
+  }
+
+  _isBookModalVisible() {
+    const modal = this._bookModalEl || (this._bookModalEl = document.getElementById('book-modal'));
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  // 정사각형 타일 도감 (데스크톱 4칸 · 모바일 3칸) — 맵에 등장하는 실제 3D 바다생물 모델 그대로 촬영!
+  _renderBookModal(filterTag = 'all') {
+    const grid = document.getElementById('book-grid');
+    const subEl = document.getElementById('book-subtitle');
+    this._cancelBookThumbWork();
     grid.innerHTML = '';
     this._refreshBookTabCounts();
     this._closeBookDetail();
@@ -27054,7 +27132,7 @@ class OceanMetaverseApp {
         img.src = (window.Game && typeof window.Game.getSpeciesIllustrationUrl === 'function')
           ? window.Game.getSpeciesIllustrationUrl(fish, showColoredThumb, true)
           : placeholderSrc;
-        pendingQueue.push({ img, fish, showColoredThumb });
+        pendingQueue.push({ card, img, fish, showColoredThumb, queued: false, done: false });
       }
 
       if (!discovered && affPct > 0) {
@@ -27102,22 +27180,95 @@ class OceanMetaverseApp {
     });
 
     if (pendingQueue.length > 0) {
-      let cursor = 0;
-      const pump = () => {
-        const batchEnd = Math.min(pendingQueue.length, cursor + 3);
-        for (; cursor < batchEnd; cursor++) {
-          const job = pendingQueue[cursor];
+      const visibleQueue = [];
+      let scrollPauseUntil = 0;
+      const scrollHandler = () => {
+        scrollPauseUntil = performance.now() + 140;
+      };
+      grid.addEventListener('scroll', scrollHandler, { passive: true });
+      this._bookScrollTarget = grid;
+      this._bookScrollHandler = scrollHandler;
+
+      const schedulePump = (delayMs = 0) => {
+        if (this._bookThumbRafId || this._bookThumbTimer) return;
+        const fireRaf = () => {
+          this._bookThumbTimer = 0;
+          if (!this._isBookModalVisible()) {
+            this._cancelBookThumbWork();
+            return;
+          }
+          this._bookThumbRafId = requestAnimationFrame(flushOne);
+        };
+        if (delayMs > 0) {
+          this._bookThumbTimer = setTimeout(fireRaf, delayMs);
+        } else {
+          this._bookThumbRafId = requestAnimationFrame(flushOne);
+        }
+      };
+
+      const flushOne = () => {
+        this._bookThumbRafId = 0;
+        if (!this._isBookModalVisible()) {
+          this._cancelBookThumbWork();
+          return;
+        }
+        const nowMs = performance.now();
+        if (nowMs < scrollPauseUntil) {
+          schedulePump(Math.max(16, Math.ceil(scrollPauseUntil - nowMs)));
+          return;
+        }
+        while (visibleQueue.length > 0) {
+          const job = visibleQueue.shift();
+          if (!job || job.done) continue;
+          job.done = true;
+          if (job.card && this._bookThumbObserver) {
+            try { this._bookThumbObserver.unobserve(job.card); } catch (e) {}
+          }
           if (job.img && job.img.isConnected) {
             job.img.src = this.creaturesMgr.getCreatureThumbnailUrl(job.fish, job.showColoredThumb, true, this.renderer);
           }
+          break;
         }
-        if (cursor < pendingQueue.length) {
-          this._bookThumbRafId = requestAnimationFrame(pump);
-        } else {
-          this._bookThumbRafId = 0;
+        if (visibleQueue.length > 0) {
+          schedulePump(28);
         }
       };
-      this._bookThumbRafId = requestAnimationFrame(pump);
+
+      if (typeof IntersectionObserver === 'function') {
+        const pendingMap = new Map();
+        for (let i = 0; i < pendingQueue.length; i++) {
+          pendingMap.set(pendingQueue[i].card, pendingQueue[i]);
+        }
+        const obs = new IntersectionObserver(entries => {
+          if (!this._isBookModalVisible()) {
+            this._cancelBookThumbWork();
+            return;
+          }
+          let added = false;
+          for (let i = 0; i < entries.length; i++) {
+            const ent = entries[i];
+            if (!ent.isIntersecting && ent.intersectionRatio <= 0) continue;
+            const job = pendingMap.get(ent.target);
+            if (!job || job.done || job.queued) continue;
+            job.queued = true;
+            visibleQueue.push(job);
+            added = true;
+          }
+          if (added && visibleQueue.length > 0) {
+            schedulePump(0);
+          }
+        }, { root: grid, rootMargin: '120px 0px', threshold: 0.01 });
+        this._bookThumbObserver = obs;
+        for (let i = 0; i < pendingQueue.length; i++) {
+          obs.observe(pendingQueue[i].card);
+        }
+      } else {
+        for (let i = 0; i < pendingQueue.length; i++) {
+          pendingQueue[i].queued = true;
+          visibleQueue.push(pendingQueue[i]);
+        }
+        schedulePump(0);
+      }
     }
   }
 
@@ -29579,13 +29730,15 @@ class OceanMetaverseApp {
       this.lastTime = now;
       return;
     }
+    let modalThrottleMs = 0;
     if (!this.isRecordingVideo) {
-      const modalThrottleMs = this._getModalThrottleIntervalMs();
+      modalThrottleMs = this._getModalThrottleIntervalMs();
       const targetIntervalMs = modalThrottleMs > 0 ? modalThrottleMs : (this.isEcoMode ? 33.3 : 0);
       if (targetIntervalMs > 0 && this._lastRenderTickMs > 0 && (now - this._lastRenderTickMs) < targetIntervalMs) {
         return;
       }
     }
+    const rawTickDtMs = this._lastRenderTickMs > 0 ? Math.min(250, Math.max(0, now - this._lastRenderTickMs)) : 0;
     this._lastRenderTickMs = now;
     const dt = Math.min(0.08, Math.max(0, (now - this.lastTime) / 1000));
     this.lastTime = now;
@@ -29784,6 +29937,52 @@ class OceanMetaverseApp {
     this.renderer.render(this.scene, this.camera);
     if (this.isRecordingVideo && this._videoComposite) {
       this._tickVideoRecordingFrame(now);
+    }
+
+    if (
+      this.isSceneReady &&
+      !this.isRecordingVideo &&
+      !this.isEcoMode &&
+      modalThrottleMs === 0 &&
+      !this.isWardrobeOpen &&
+      rawTickDtMs > 0 &&
+      (!this._sceneReadyAtMs || (now - this._sceneReadyAtMs) > 2500)
+    ) {
+      this._perfAccumMs = (this._perfAccumMs || 0) + rawTickDtMs;
+      this._perfFrameCount = (this._perfFrameCount || 0) + 1;
+      if (this._perfAccumMs >= 2000) {
+        const fps = (this._perfFrameCount / this._perfAccumMs) * 1000;
+        this._perfAccumMs = 0;
+        this._perfFrameCount = 0;
+        const vw = window.innerWidth || 1024;
+        const minDpr = vw >= 1100 ? 0.80 : 0.90;
+        const baseMax = this._baseMaxDpr || (vw >= 1100 ? 1.1 : 1.25);
+        const curDpr = this._adaptiveDpr || baseMax;
+        if (fps < 26) {
+          this._perfHighStreak = 0;
+          if (curDpr > minDpr + 0.001 && this.renderer) {
+            const nextDpr = Math.max(minDpr, Number((curDpr - 0.12).toFixed(2)));
+            if (nextDpr !== curDpr) {
+              this._adaptiveDpr = nextDpr;
+              this.renderer.setPixelRatio(nextDpr);
+            }
+          }
+        } else if (fps > 48) {
+          this._perfHighStreak = (this._perfHighStreak || 0) + 1;
+          if (this._perfHighStreak >= 2 && curDpr < baseMax - 0.001 && this.renderer) {
+            const nextDpr = Math.min(baseMax, Number((curDpr + 0.10).toFixed(2)));
+            if (nextDpr !== curDpr) {
+              this._adaptiveDpr = nextDpr;
+              this.renderer.setPixelRatio(nextDpr);
+            }
+          }
+        } else {
+          this._perfHighStreak = 0;
+        }
+      }
+    } else {
+      this._perfAccumMs = 0;
+      this._perfFrameCount = 0;
     }
   }
 
@@ -32674,9 +32873,17 @@ class OceanMetaverseApp {
         : null;
 
       if (isRemoteLie && !onPublicBed && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {
-        const sandY = Math.max(0.08, this.world.getGroundHeight(pos.x, pos.z));
-        pos.y = sandY;
-        peer.targetPos.y = sandY;
+        const onIceberg = Boolean(
+          typeof this.world.isOnIceberg === 'function' &&
+          typeof this.world.getIcebergSurfaceY === 'function' &&
+          this.world.isOnIceberg(pos.x, pos.z)
+        );
+        const iceY = onIceberg ? this.world.getIcebergSurfaceY(pos.x, pos.z) : null;
+        const surfaceY = onIceberg
+          ? (Number.isFinite(iceY) ? iceY : 1.88)
+          : Math.max(0.08, this.world.getGroundHeight(pos.x, pos.z));
+        pos.y = surfaceY;
+        peer.targetPos.y = surfaceY;
         if (!peer.towelGroup) {
           peer.towelGroup = this.world.createRemoteBeachTowel();
         }
@@ -33956,11 +34163,18 @@ class OceanMetaverseApp {
 
   _openPublicMyFishFromBadgeOrBubble(fish) {
     if (!fish || this.activeSpace !== 'public' || fish.habitat !== 'public') return;
+    const fIdx = (this.myCustomFishes || []).findIndex(f => f && f.id === fish.id);
+    if (fIdx < 0) {
+      const adapter = this._publicOutingFishInstance && this._publicOutingFishInstance.creatureAdapter;
+      if (adapter && typeof this.openCreatureObservePanel === 'function') {
+        this.openCreatureObservePanel(adapter);
+      }
+      return;
+    }
     if (typeof this._openPublicMyGrowingFishCarePanel === 'function') {
       this._openPublicMyGrowingFishCarePanel(fish);
     } else {
-      const fIdx = (this.myCustomFishes || []).findIndex(f => f && f.id === fish.id);
-      if (fIdx >= 0) this.selectedMyFishIndex = fIdx;
+      this.selectedMyFishIndex = fIdx;
       this.openMyFishModal(false);
     }
   }
@@ -34621,7 +34835,7 @@ class OceanMetaverseApp {
       this._renderMyFishModal();
       this.showToast(
         '',
-        mulseomT('myfish.egg_quiz_prompt_toast', null, '아래 질문에 답해서 알을 품어주세요'),
+        mulseomT('myfish.egg_quiz_prompt_toast', null, '아래 질문에 답해 아기 물고기의 성격을 정해주세요'),
         '',
         3600
       );
@@ -34652,9 +34866,12 @@ class OceanMetaverseApp {
     this._renderMyFishModal();
 
     if (fish.eggWarmCount < 3) {
+      const warmMsg = fish.eggWarmCount === 2
+        ? mulseomT('myfish.egg_warmed_last', { growth: fish.growth }, `마지막 답변으로 아기 성격이 완성돼요! (${fish.growth}%)`)
+        : mulseomT('myfish.egg_warmed', { growth: fish.growth }, `따뜻한 기운이 스며들며 아기 성격이 자라고 있어요 (${fish.growth}%)`);
       this.showToast(
         '',
-        mulseomT('myfish.egg_warmed', { growth: fish.growth }),
+        warmMsg,
         '',
         5500
       );
@@ -36883,7 +37100,7 @@ class OceanMetaverseApp {
           bondMetaEl,
           '',
           '',
-          mulseomT('myfish.egg_cradle_meta', { count: warmCnt }, `산호 요람 · 알 품기 (${warmCnt}/3)`)
+          mulseomT('myfish.egg_cradle_meta', { count: warmCnt }, `대답에 따라 아기 성격이 정해져요 (${warmCnt}/3)`)
         );
       } else {
         const days = this._getCustomFishDaysTogether(fish);
@@ -36936,7 +37153,7 @@ class OceanMetaverseApp {
         const renderKey = `${fish.id}|${warmCnt}|${qObj.id}|${curLang}`;
         if (eggQuizBox.dataset.renderKey !== renderKey) {
           eggQuizBox.dataset.renderKey = renderKey;
-          if (eggQuizStep) eggQuizStep.textContent = `Q${warmCnt + 1}/3`;
+          if (eggQuizStep) eggQuizStep.textContent = curLang === 'en' ? `Trait ${warmCnt + 1}/3` : `성격 ${warmCnt + 1}/3`;
           eggQuizQ.textContent = curLang === 'en' ? qObj.en : qObj.ko;
           const orderedChoices = qObj.choices.slice().sort((a, b) => (
             this._hashStr32(`${fish.id}|${qObj.id}|${a.persona}`) -
@@ -41225,7 +41442,7 @@ class OceanMetaverseApp {
     this._neighborCheerShellMeshes = [];
   }
 
-  _pickSanctuaryCheerShell(raycaster, maxDist = 38) {
+  _pickSanctuaryCheerShell(raycaster, maxDist = 48) {
     if (!Array.isArray(this._neighborCheerShellMeshes) || this._neighborCheerShellMeshes.length === 0) return null;
     const hitTargets = [];
     for (let i = 0; i < this._neighborCheerShellMeshes.length; i++) {
@@ -41239,12 +41456,47 @@ class OceanMetaverseApp {
     }
     if (hitTargets.length === 0) return null;
     const hits = raycaster.intersectObjects(hitTargets, true);
-    if (!hits || hits.length === 0 || hits[0].distance > maxDist) return null;
-    let obj = hits[0].object;
-    while (obj && (!obj.userData || !obj.userData.sanctuaryCheerEntry)) {
-      obj = obj.parent;
+    if (hits && hits.length > 0 && hits[0].distance <= maxDist) {
+      let obj = hits[0].object;
+      while (obj && (!obj.userData || !obj.userData.sanctuaryCheerEntry)) {
+        obj = obj.parent;
+      }
+      if (obj) return obj;
     }
-    return obj || null;
+
+    // 보조 근접 판정: 작은 응원 조개 주변 탭 시 중심(y + 0.24) 기준 거리 비례 반경으로 최단거리 조개 반환
+    const THREE = window.THREE;
+    const ray = raycaster && raycaster.ray;
+    if (!ray || !THREE) return null;
+    const centerPt = this._cheerShellPickTmpPt || (this._cheerShellPickTmpPt = new THREE.Vector3());
+    let best = null;
+    let bestPerpSq = Infinity;
+    for (let i = 0; i < this._neighborCheerShellMeshes.length; i++) {
+      const g = this._neighborCheerShellMeshes[i];
+      if (!g || !g.visible || !g.userData || !g.userData.sanctuaryCheerEntry) continue;
+      if (typeof g.getWorldPosition === 'function') {
+        g.getWorldPosition(centerPt);
+      } else if (g.position) {
+        centerPt.copy(g.position);
+      } else {
+        continue;
+      }
+      centerPt.y += 0.24;
+      const dx = centerPt.x - ray.origin.x;
+      const dy = centerPt.y - ray.origin.y;
+      const dz = centerPt.z - ray.origin.z;
+      const camDistSq = dx * dx + dy * dy + dz * dz;
+      if (camDistSq > maxDist * maxDist) continue;
+      if (dx * ray.direction.x + dy * ray.direction.y + dz * ray.direction.z < 0) continue;
+      const camDist = Math.sqrt(camDistSq);
+      const pickR = Math.min(1.05, 0.50 + camDist * 0.02);
+      const perpSq = ray.distanceSqToPoint(centerPt);
+      if (perpSq <= pickR * pickR && perpSq < bestPerpSq) {
+        bestPerpSq = perpSq;
+        best = g;
+      }
+    }
+    return best;
   }
 
   async _postSanctuaryCheerToServer(payload) {

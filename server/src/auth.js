@@ -3425,17 +3425,19 @@ async function handleGetPublicFishes(request, env, cors) {
       : (Array.isArray(profile.myFishes) ? profile.myFishes : []);
     const relList = Array.isArray(profile.releasedCustomFishes) ? profile.releasedCustomFishes : [];
     const outing =
-      list.find(f => f && f.stage === 'adult' && f.habitat === 'public') ||
+      list.find(f => f && f.stage !== 'egg' && f.habitat === 'public') ||
       relList.find(f => f && f.habitat === 'public');
     if (!outing) continue;
     const rawSp = String(outing.species || 'shark');
     const species = rawSp === 'seadragon' ? 'turtle' : (rawSp === 'sunfish' ? 'seal' : rawSp);
+    const fishStage = (outing.stage === 'baby' || outing.stage === 'youth' || outing.stage === 'adult') ? outing.stage : 'adult';
     fishes.push({
       id: String(outing.id || `pub_${r.id}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36),
       ownerId: `uid_${r.id}`,
       ownerName,
       name: filterName(String(outing.name || '바다친구').trim(), '바다친구', 6),
       species,
+      stage: fishStage,
       bodyColor: String(outing.bodyColor || '#38bdf8').slice(0, 16),
       finColor: String(outing.finColor || '#bae6fd').slice(0, 16),
       eyeStyle: String(outing.eyeStyle || 'sparkle').slice(0, 24),

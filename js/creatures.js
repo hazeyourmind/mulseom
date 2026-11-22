@@ -8841,20 +8841,20 @@ class SeaCreaturesManager {
     const dolphinPodSet = new Set(['finlessporpoise', 'indo_dolphin', 'commondolphin']);
     const cetaceanPairSet = new Set(['beluga', 'orca', 'pink_sakura_dolphin', 'minkewhale', 'humpback', 'graywhale', 'spermwhale']);
 
-    // 심해(deep) 생태계 전용 풍성한 개체 수 테이블: 깊은 바다 잠수 시 심해 생물들이 다채롭게 반겨줌!
+    // 심해(deep) 생태계 전용 개체 수 테이블: 심해 탐험 종을 유지하면서 중복 과밀만 정돈
     const deepAbundanceMap = {
-      angler: 7,
-      dumbooctopus: 7,
-      nautilus: 7,
-      skate: 6,
-      kelpgrouper: 6,
-      snowcrab: 6,
-      redkingcrab: 6,
-      octopus: 5,
-      sawshark: 4,
-      oarfish: 4,
-      sturgeon: 4,
-      phantom_queen_jelly: 4,
+      angler: 4,
+      dumbooctopus: 4,
+      nautilus: 4,
+      skate: 3,
+      kelpgrouper: 3,
+      snowcrab: 3,
+      redkingcrab: 3,
+      octopus: 3,
+      sawshark: 2,
+      oarfish: 2,
+      sturgeon: 2,
+      phantom_queen_jelly: 2,
       leatherback: 2,
       aurora_emperor_manta: 2,
       galaxy_dolphin: 2,
@@ -8872,18 +8872,18 @@ class SeaCreaturesManager {
       const isSmallReefSchooler = !isJellyLike && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 0.58 && (zKey === 'reef' || zKey === 'estuary' || zKey === 'pelagic');
       const isMultiSchoolSpecies = !isJellyLike && (schoolCnt >= 3 || isSmallReefSchooler) && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
       const boostedSchoolCnt = schoolCnt > 1
-        ? Math.min(13, Math.max(schoolCnt + 3, Math.round(schoolCnt * 1.75)))
+        ? Math.min(7, Math.max(schoolCnt + 1, Math.round(schoolCnt * 1.15)))
         : 1;
 
       if (isMultiSchoolSpecies) {
-        // 중층 산호초(sIdx=0), 외곽 경사면(sIdx=1), 그리고 해저 깊은 산호 화원(sIdx=2) 세 수심대에 작은 물고기 떼를 입체적으로 군영 배치!
-        const perSchoolCount = Math.min(10, Math.max(6, Math.round(Math.max(4, schoolCnt) * 1.45)));
+        // 중층 산호초/라군(sIdx=0)과 외곽/심해 산호 화원(sIdx=1) 2개 수심대에 어군을 분산 배치
+        const perSchoolCount = Math.min(6, Math.max(4, Math.round(Math.max(3, schoolCnt) * 1.0)));
         const allowLagoonShoal = (spec.sizeScale || 1) <= 0.50 && (zKey === 'reef' || zKey === 'estuary') && (slot % 2 === 1);
-        for (let sIdx = 0; sIdx < 3; sIdx++) {
+        for (let sIdx = 0; sIdx < 2; sIdx++) {
           const isLagoon = sIdx === 0 && allowLagoonShoal;
-          const isOuterSlope = sIdx === 1;
-          const isDeepReef = sIdx === 2;
-          const curSchoolSize = isDeepReef ? Math.max(6, Math.round(perSchoolCount * 0.9)) : perSchoolCount;
+          const isOuterSlope = sIdx === 0 && !allowLagoonShoal;
+          const isDeepReef = sIdx === 1;
+          const curSchoolSize = isDeepReef ? Math.max(4, Math.round(perSchoolCount * 0.9)) : perSchoolCount;
           const schoolGroup = {
             id: `school_${spec.id}_${sIdx}`,
             speciesId: spec.id,
@@ -8920,7 +8920,7 @@ class SeaCreaturesManager {
       }
 
       const count = spec.isStaticCoral
-        ? (zKey === 'deep' ? 24 : 20)
+        ? (zKey === 'deep' ? 12 : 10)
         : deepAbundanceMap[spec.id]
         ? deepAbundanceMap[spec.id]
         : spec.shape === 'penguin'
@@ -8930,15 +8930,15 @@ class SeaCreaturesManager {
         : cetaceanPairSet.has(spec.id)
         ? 2
         : isJellyLike
-        ? (spec.id === 'moonjelly' || spec.id === 'clione' ? 6 : (spec.sizeScale <= 1.25 ? 5 : 2))
+        ? (spec.id === 'moonjelly' || spec.id === 'clione' ? 4 : (spec.sizeScale <= 1.25 ? 3 : 2))
         : boostedSchoolCnt > 1
         ? boostedSchoolCnt
         : hideoutDwellerSet.has(spec.id)
-        ? 4
+        ? 2
         : livelyReefOrKelpSet.has(spec.id)
-        ? (spec.sizeScale <= 0.72 ? 8 : 5)
+        ? (spec.sizeScale <= 0.72 ? 4 : 3)
         : (spec.sizeScale <= 1.25 && !spec.preferredSpot)
-        ? 4
+        ? 2
         : (spec.sizeScale <= 1.65 && (zKey === 'reef' || zKey === 'pelagic'))
         ? 2
         : 1;
@@ -9001,10 +9001,10 @@ class SeaCreaturesManager {
         this.world.ensureUnderwaterPropsBuilt();
       }
       const isPublicNow = this.activeSpace === 'public' || this._spawnAccelerated;
-      // 개인 해변 등 비공개 공간에서는 프레임당 6.5ms 이하(최대 4종)만 사용해 60fps 유지,
-      // 메인 해변(public)에서는 프레임당 13ms(최대 8종)로 빠르게 스폰 완료!
-      const budgetMs = isPublicNow ? 13.0 : 6.5;
-      const maxPerFrame = isPublicNow ? 8 : 4;
+      // 비공개 공간에서는 프레임당 3.2ms 이하(최대 2종)로 스파이크를 억제하고,
+      // 메인 해변(public)에서는 프레임당 10ms(최대 6종)로 빠르게 스폰 완료
+      const budgetMs = isPublicNow ? 10.0 : 3.2;
+      const maxPerFrame = isPublicNow ? 6 : 2;
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       let spawnedThisFrame = 0;
 
@@ -9040,7 +9040,7 @@ class SeaCreaturesManager {
       }
     };
 
-    // 첫 WebGL 프레임과 초기 공간 전환(개인 해변 등)이 안정화된 280ms 후 백그라운드 점진 스폰 시작
+    // 첫 WebGL 프레임과 초기 공간 전환·워밍업이 안정화된 1400ms 후 백그라운드 점진 스폰 시작
     this._spawnDelayTimer = setTimeout(() => {
       this._spawnDelayTimer = null;
       if (!this._spawnStarted && !this._spawnComplete) {
@@ -9050,7 +9050,7 @@ class SeaCreaturesManager {
           stepSpawnBatch();
         }
       }
-    }, 280);
+    }, 1400);
   }
 
   _assignEcologicalHabitats() {
@@ -10037,23 +10037,21 @@ class SeaCreaturesManager {
     const holder = new THREE.Group();
     scene.add(holder);
 
-    const amb = new THREE.AmbientLight('#ffffff', 0.58);
-    const hemi = new THREE.HemisphereLight('#f5fcff', '#62a8d9', 0.32);
+    const amb = new THREE.AmbientLight('#ffffff', 0.64);
+    const hemi = new THREE.HemisphereLight('#f5fcff', '#62a8d9', 0.36);
     hemi.position.set(0, 8, 0);
-    const keyLight = new THREE.DirectionalLight('#fffaf0', 0.38);
+    const keyLight = new THREE.DirectionalLight('#fffaf0', 0.44);
     keyLight.position.set(3.2, 4.4, 5.2);
-    const rimLight = new THREE.DirectionalLight('#d8f3ff', 0.14);
-    rimLight.position.set(-3.8, -1.6, 2.6);
-    scene.add(amb, hemi, keyLight, rimLight);
+    scene.add(amb, hemi, keyLight);
 
-    const sqW = 224, sqH = 224;
+    const sqW = 160, sqH = 160;
     const wdW = 512, wdH = 340;
     const rtOpts = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
       stencilBuffer: false,
-      samples: 2
+      samples: 0
     };
     this._thumbStudio = {
       scene,
@@ -11492,6 +11490,8 @@ class SeaCreaturesManager {
     const sphere = this._cullSphere;
     const camX = camera.position.x;
     const camZ = camera.position.z;
+    const px = playerPos ? playerPos.x : camX;
+    const pz = playerPos ? playerPos.z : camZ;
     const inPublicAboveWater = !isUnderwater && this.activeSpace === 'public';
 
     const activeList = this.activeSpace === 'public'
@@ -11499,7 +11499,7 @@ class SeaCreaturesManager {
       : (this.realmCreatures[this.activeSpace] || []);
 
     let newlyRevealed = 0;
-    const maxRevealPerFrame = 5;
+    const maxRevealPerFrame = 8;
 
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
@@ -11513,27 +11513,41 @@ class SeaCreaturesManager {
 
       const sc = c.effectiveScale || (c.spec && c.spec.sizeScale) || 1.0;
       const pos = c.root.position;
+      const isSpecial = (this.buddyCreature === c)
+        || (swimPartner === c)
+        || Boolean(c._hasSwumWithPlayer);
 
-      if (inPublicAboveWater && sc < 1.75 && !c.isCetacean) {
-        const isSpecial = (this.buddyCreature === c)
-          || (swimPartner === c)
-          || Boolean(c._hasSwumWithPlayer)
-          || (c.depthZone === 'surface')
-          || (c.spec && c.spec.shape === 'penguin');
-        if (!isSpecial) {
-          if (pos.y < -6.8) {
-            c.root.visible = false;
-            c._wasCulledVisible = false;
-            continue;
-          }
-          if (pos.y < -2.2) {
-            const dxC = pos.x - camX;
-            const dzC = pos.z - camZ;
-            if (dxC * dxC + dzC * dzC > 58 * 58) {
+      if (this.activeSpace === 'public' && !isSpecial) {
+        const dxP = pos.x - px;
+        const dzP = pos.z - pz;
+        const distSqP = dxP * dxP + dzP * dzP;
+        const shape = c.spec && c.spec.shape;
+        if (inPublicAboveWater) {
+          if (shape === 'penguin' || shape === 'seabird') {
+            if (distSqP > 85 * 85) {
               c.root.visible = false;
               c._wasCulledVisible = false;
               continue;
             }
+          } else if (c.isCetacean || sc >= 1.75) {
+            if (pos.y < -9.0 || distSqP > 82 * 82) {
+              c.root.visible = false;
+              c._wasCulledVisible = false;
+              continue;
+            }
+          } else {
+            if (pos.y < -4.5 || distSqP > 44 * 44) {
+              c.root.visible = false;
+              c._wasCulledVisible = false;
+              continue;
+            }
+          }
+        } else {
+          const maxD = c.isStaticCoral ? 56 : ((c.isCetacean || sc >= 1.75) ? 82 : 52);
+          if (distSqP > maxD * maxD) {
+            c.root.visible = false;
+            c._wasCulledVisible = false;
+            continue;
           }
         }
       }
@@ -11615,12 +11629,12 @@ class SeaCreaturesManager {
         const dx = c.root.position.x - px;
         const dz = c.root.position.z - pz;
         const distSq = dx * dx + dz * dz;
-        if (distSq > 148 * 148) {
+        if (distSq > 56 * 56) {
           c.root.visible = false;
           continue;
         }
         c.root.visible = true;
-        if (distSq > 48 * 48 && c.excitedTimer <= 0) continue;
+        if (distSq > 32 * 32 && c.excitedTimer <= 0) continue;
 
         const swayP = c.anim.tailPivot || c.root;
         swayP.rotation.z = Math.sin(elapsed * 1.45 + c.phase) * 0.085;
@@ -11632,6 +11646,26 @@ class SeaCreaturesManager {
           c.root.scale.set(baseS * pop, baseS / Math.sqrt(pop), baseS * pop);
         }
         continue;
+      }
+
+      if (
+        this.activeSpace === 'public' &&
+        c._wasCulledVisible === false &&
+        !isBuddy &&
+        !isSwimmingTogether &&
+        !isSchoolWithSwimPartner &&
+        !c.penguinOnIce &&
+        !c._climbOntoIceRequest &&
+        c.excitedTimer <= 0
+      ) {
+        const dxFar = c.root.position.x - px;
+        const dzFar = c.root.position.z - pz;
+        if (dxFar * dxFar + dzFar * dzFar > 32 * 32) {
+          const isLeader = Boolean(c.isSchoolLeader);
+          if (isLeader ? ((this._frameStamp + i) & 1) !== 0 : ((this._frameStamp + i) & 3) !== 0) {
+            continue;
+          }
+        }
       }
 
       // 함께 유영하기 진행 중에는 하트·물방울을 피워 올리며 시원한 유영 속도로 바다를 활기차게 가르며 나아감!
@@ -12712,6 +12746,11 @@ class SeaCreaturesManager {
         }
       }
 
+      // 화면 밖(프러스텀 컬링됨) 생물은 불필요한 지느러미·척추·촉수 삼각함수 연산 생략
+      if (this.activeSpace === 'public' && c._wasCulledVisible === false && !isBuddy && !isSwimmingTogether) {
+        continue;
+      }
+
       // 추진 속도와 유기적으로 맞물리는 꼬리·척추 파동·날개·해파리 갓·장어 파동·촉수 애니메이션!
       const anim = c.anim;
       const baseSwimFreq = c.isCetacean
@@ -12911,7 +12950,10 @@ class SeaCreaturesManager {
     }
 
     // 해양 생물 간 몸통 관통 방지(3D 캡슐 비충돌 분리 및 부드러운 회피 조향)
-    this._resolveCreatureCollisions(activeList, dt, playerState);
+    const colStride = this.activeSpace === 'public' ? (pUnderwater ? 2 : 3) : 1;
+    if (colStride === 1 || (this._frameStamp % colStride) === 0) {
+      this._resolveCreatureCollisions(activeList, Math.min(0.12, dt * colStride), playerState);
+    }
 
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
@@ -13240,13 +13282,23 @@ class SeaCreaturesManager {
     const list = st.list;
     list.length = 0;
 
+    const pPosCol = playerState && playerState.pos ? playerState.pos : null;
+    const cpx = pPosCol ? pPosCol.x : 0;
+    const cpz = pPosCol ? pPosCol.z : 0;
+    const checkRadiusSq = pPosCol ? (42 * 42) : Infinity;
+
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
       if (!c || !c.root || !c.root.visible) continue;
       if (c.penguinOnIce || c._penguinAirborne) continue;
       if (c.spec && c.spec.shape === 'seabird') continue;
+      if (pPosCol) {
+        const dx = c.root.position.x - cpx;
+        const dz = c.root.position.z - cpz;
+        if (dx * dx + dz * dz > checkRadiusSq) continue;
+      }
       list.push(c);
-      if (list.length >= 590) break;
+      if (list.length >= 160) break;
     }
 
     const n = list.length;
@@ -13298,8 +13350,9 @@ class SeaCreaturesManager {
       }
     }
 
-    // 2회 반복 이완으로 다중 개체 밀집 구간에서도 몸통 겹침 0 보장
-    for (let pass = 0; pass < 2; pass++) {
+    // 밀집 구간 1~2회 이완으로 겹침 방지와 CPU 효율 균형 유지
+    const maxPass = n > 85 ? 1 : 2;
+    for (let pass = 0; pass < maxPass; pass++) {
       for (let i = 0; i < n; i++) {
         const a = list[i];
         const posA = a.root.position;

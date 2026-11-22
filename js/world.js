@@ -649,6 +649,9 @@ class IslandOceanWorld {
     this.seabedHideouts = [];
     this.underwaterObstacles = [];
     this._uwObsGrid = new Map();
+    this._uwObsGridBySpace = new Map();
+    this._publicCoralBatchedDone = false;
+    this._publicCoralCullItems = [];
     this.sandPuffRings = [];
     this.beachSwayFloras = [];
     this.seaOfLightState = null;
@@ -705,11 +708,73 @@ class IslandOceanWorld {
     return 'moonlight';
   }
 
+  _compactPublicUnderwaterCoralGroup() {
+    if (this._publicCoralBatchedDone) return false;
+    const grp = this.publicUnderwaterCoralGroup;
+    const THREE = window.THREE;
+    if (!grp || !grp.children || grp.children.length === 0) return false;
+    this._publicCoralBatchedDone = true;
+    const BU = window.Game && window.Game.BatchUtils;
+    if (BU && typeof BU.compactStaticGroup === 'function') {
+      BU.compactStaticGroup(grp, {
+        sectorSize: 36,
+        minBatchSize: 1,
+        flattenSingle: true,
+        freezeStatic: true
+      });
+    }
+    const items = [];
+    if (THREE) {
+      const box = new THREE.Box3();
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      for (let i = 0; i < grp.children.length; i++) {
+        const ch = grp.children[i];
+        if (!ch) continue;
+        if (ch.isMesh && ch.geometry) {
+          if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+          if (!ch.geometry.boundingSphere) ch.geometry.computeBoundingSphere();
+          const bb = ch.geometry.boundingBox;
+          const bs = ch.geometry.boundingSphere;
+          if (bb && bs) {
+            bb.getCenter(center);
+            bb.getSize(size);
+            items.push({
+              mesh: ch,
+              cx: center.x,
+              cy: center.y,
+              cz: center.z,
+              maxY: bb.max.y,
+              r: bs.radius || (Math.hypot(size.x, size.y, size.z) * 0.5)
+            });
+            continue;
+          }
+        }
+        box.setFromObject(ch);
+        if (!box.isEmpty()) {
+          box.getCenter(center);
+          box.getSize(size);
+          items.push({
+            mesh: ch,
+            cx: center.x,
+            cy: center.y,
+            cz: center.z,
+            maxY: box.max.y,
+            r: Math.hypot(size.x, size.y, size.z) * 0.5
+          });
+        }
+      }
+    }
+    this._publicCoralCullItems = items;
+    return true;
+  }
+
   ensureUnderwaterPropsBuilt() {
     if (this._underwaterPropsBuilt) return false;
     this._underwaterPropsBuilt = true;
     try {
       this._buildUnderwaterProps();
+      this._compactPublicUnderwaterCoralGroup();
     } catch (e) {
       console.warn('Underwater props build warning:', e);
     }
@@ -1573,13 +1638,18 @@ class IslandOceanWorld {
     const maxCX = Math.floor((obs.x + obs.r + 0.5) / CELL);
     const minCZ = Math.floor((obs.z - obs.r - 0.5) / CELL);
     const maxCZ = Math.floor((obs.z + obs.r + 0.5) / CELL);
+    let spMap = this._uwObsGridBySpace.get(obs.spaceId);
+    if (!spMap) {
+      spMap = new Map();
+      this._uwObsGridBySpace.set(obs.spaceId, spMap);
+    }
     for (let cz = minCZ; cz <= maxCZ; cz++) {
       for (let cx = minCX; cx <= maxCX; cx++) {
-        const gKey = `${obs.spaceId}|${cx}|${cz}`;
-        let bucket = this._uwObsGrid.get(gKey);
+        const iKey = ((cx + 512) << 11) | (cz + 512);
+        let bucket = spMap.get(iKey);
         if (!bucket) {
           bucket = [];
-          this._uwObsGrid.set(gKey, bucket);
+          spMap.set(iKey, bucket);
         }
         bucket.push(idx);
       }
@@ -1587,16 +1657,19 @@ class IslandOceanWorld {
   }
 
   resolveUnderwaterObstacles(pos, bodyRadius = 0.34, spaceId = 'public', skipRef = null) {
-    if (!pos || !this._uwObsGrid || this._uwObsGrid.size === 0) return false;
+    if (!pos || !this._uwObsGridBySpace || this._uwObsGridBySpace.size === 0) return false;
+    const sp = spaceId || 'public';
+    const spMap = this._uwObsGridBySpace.get(sp);
+    if (!spMap || spMap.size === 0) return false;
     const CELL = 6.0;
     const cx = Math.floor(pos.x / CELL);
     const cz = Math.floor(pos.z / CELL);
-    const sp = spaceId || 'public';
     let pushed = false;
 
     for (let dzCell = -1; dzCell <= 1; dzCell++) {
       for (let dxCell = -1; dxCell <= 1; dxCell++) {
-        const bucket = this._uwObsGrid.get(`${sp}|${cx + dxCell}|${cz + dzCell}`);
+        const iKey = ((cx + dxCell + 512) << 11) | (cz + dzCell + 512);
+        const bucket = spMap.get(iKey);
         if (!bucket) continue;
         for (let b = 0; b < bucket.length; b++) {
           const obs = this.underwaterObstacles[bucket[b]];
@@ -2304,7 +2377,7 @@ class IslandOceanWorld {
   _buildTerrain() {
     const THREE = window.THREE;
     const diskRadius = 216;
-    const segs = 192;
+    const segs = 144;
     const geo = new THREE.PlaneGeometry(diskRadius * 2, diskRadius * 2, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -2382,9 +2455,9 @@ class IslandOceanWorld {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    // 고운 석영·산호 모래알 입자와 부드러운 사구 결이 살아있는 고해상도 천연 해변 모래 알베도 & 범프 텍스처 베이크!
+    // 고운 석영·산호 모래알 입자와 부드러운 사구 결이 살아있는 천연 해변 모래 알베도 & 범프 텍스처 베이크 (1회 베이크 후 클론 재사용)
     const bakeNaturalSandTextures = (repeatCount) => {
-      const albedoTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      const albedoTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
         const img = ctx.createImageData(w, h);
         const d = img.data;
         const TAU = Math.PI * 2;
@@ -2430,7 +2503,7 @@ class IslandOceanWorld {
       }, { repeat: true, isSRGB: true });
       albedoTex.repeat.set(repeatCount, repeatCount);
 
-      const bumpTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      const bumpTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
         const img = ctx.createImageData(w, h);
         const d = img.data;
         const TAU = Math.PI * 2;
@@ -2463,9 +2536,12 @@ class IslandOceanWorld {
     this._naturalSandAlbedoTex = mainSandTex.albedoTex;
     this._naturalSandBumpTex = mainSandTex.bumpTex;
 
-    const sanctSandTex = bakeNaturalSandTextures(28);
-    this._sanctSandAlbedoTex = sanctSandTex.albedoTex;
-    this._sanctSandBumpTex = sanctSandTex.bumpTex;
+    this._sanctSandAlbedoTex = mainSandTex.albedoTex.clone();
+    this._sanctSandAlbedoTex.repeat.set(28, 28);
+    this._sanctSandAlbedoTex.needsUpdate = true;
+    this._sanctSandBumpTex = mainSandTex.bumpTex.clone();
+    this._sanctSandBumpTex.repeat.set(28, 28);
+    this._sanctSandBumpTex.needsUpdate = true;
 
     this._terrainBoundaryUniforms = {
       uIsUnderwater: { value: 0.0 }
@@ -2597,19 +2673,19 @@ class IslandOceanWorld {
       ctx.putImageData(img, 0, 0);
     };
 
-    this.causticTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+    this.causticTex = window.Game.createBakedTexture(160, 160, (ctx, w, h) => {
       bakeVoronoiCausticWeb(ctx, w, h, 5, 1.37, 0.036);
     }, { repeat: true });
     this.causticTex.repeat.set(1, 1);
 
-    this.causticTex2 = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+    this.causticTex2 = window.Game.createBakedTexture(160, 160, (ctx, w, h) => {
       bakeVoronoiCausticWeb(ctx, w, h, 4, 4.82, 0.042);
     }, { repeat: true });
     this.causticTex2.repeat.set(1.34, 1.34);
 
     const causticInR = 17.0;
     const causticOutR = 96.0;
-    const causticGeo = new THREE.RingGeometry(causticInR, causticOutR, 128, 72);
+    const causticGeo = new THREE.RingGeometry(causticInR, causticOutR, 72, 36);
     causticGeo.rotateX(-Math.PI / 2);
     const cPos = causticGeo.attributes.position;
     const cUv = causticGeo.attributes.uv;
@@ -2924,10 +3000,10 @@ class IslandOceanWorld {
     }, { repeat: true });
     this.waterTex2.repeat.set(8, 8);
 
-    // 반지름 216m 고밀도(84x84) 원형 입체 해수면 격자 + 실시간 해석적 파동 법선(Analytic Wave Normals) 사전 메타 캐싱!
+    // 반지름 216m 원형 입체 해수면 격자 + 실시간 해석적 파동 법선 사전 메타 캐싱
     const waterDiskR = 216;
     this._isMobileWater = typeof window !== 'undefined' && Math.min(window.innerWidth || 1024, window.innerHeight || 768) <= 820;
-    const waterGeo = new THREE.PlaneGeometry(waterDiskR * 2, waterDiskR * 2, 84, 84);
+    const waterGeo = new THREE.PlaneGeometry(waterDiskR * 2, waterDiskR * 2, 56, 56);
     waterGeo.rotateX(-Math.PI / 2);
     const wPos = waterGeo.attributes.position;
     this._waterOrigXZ = new Float32Array(wPos.count * 2);
@@ -5381,16 +5457,16 @@ class IslandOceanWorld {
       g.add(gemSub);
     }
 
-    // 조개편지는 1.65배 커진 외형에 맞춰 넉넉한 히트 구체(반경 0.32m), 일반 조개는 반경 0.20m 적용
+    // 조개편지는 공중 하트까지 감싸는 넉넉한 히트 구체(반경 0.62m), 일반 조개는 반경 0.20m 적용
     if (!this._shellHitGeo) {
       this._shellHitGeo = new THREE.SphereGeometry(0.20, 8, 8);
       this._shellHitMat = new THREE.MeshBasicMaterial({ visible: false });
     }
     if (!this._shellLetterHitGeo) {
-      this._shellLetterHitGeo = new THREE.SphereGeometry(0.32, 8, 8);
+      this._shellLetterHitGeo = new THREE.SphereGeometry(0.62, 10, 10);
     }
     const hitSphere = new THREE.Mesh(isLetter ? this._shellLetterHitGeo : this._shellHitGeo, this._shellHitMat);
-    hitSphere.position.y = isLetter ? 0.14 : 0.08;
+    hitSphere.position.y = isLetter ? 0.28 : 0.08;
     g.add(hitSphere);
     g.userData.hitMesh = hitSphere;
 
@@ -5670,7 +5746,7 @@ class IslandOceanWorld {
     return mesh;
   }
 
-  pickDroppedShell(raycaster, maxDist = 32) {
+  pickDroppedShell(raycaster, maxDist = 52) {
     if (!raycaster || !raycaster.ray || this.droppedShells.length === 0) return null;
 
     // 1순위: 투명 히트 구체 및 조개 메쉬 직접 교차 판정
@@ -5688,24 +5764,33 @@ class IslandOceanWorld {
       }
     }
 
-    // 2순위: 광선 근접 반경(0.22m) 정밀 판정으로 주변 모래 터치 시 오선택 방지
+    // 2순위: 중심(pos.y + 0.26) 기준 카메라 거리 비례 근접 판정으로 광선에 가장 가까운 조개편지 선택
+    const THREE = window.THREE;
     const ray = raycaster.ray;
+    const centerPt = this._shellPickTmpPt || (this._shellPickTmpPt = THREE ? new THREE.Vector3() : { x: 0, y: 0, z: 0 });
     let best = null;
-    let bestPerpSq = 0.22 * 0.22;
+    let bestPerpSq = Infinity;
 
     for (let i = this.droppedShells.length - 1; i >= 0; i--) {
       const item = this.droppedShells[i];
       if (!item || !item.mesh || !item.message) continue;
       const pos = item.mesh.position;
-      const dx = pos.x - ray.origin.x;
-      const dy = pos.y - ray.origin.y;
-      const dz = pos.z - ray.origin.z;
+      const cx = pos.x;
+      const cy = pos.y + 0.26;
+      const cz = pos.z;
+      const dx = cx - ray.origin.x;
+      const dy = cy - ray.origin.y;
+      const dz = cz - ray.origin.z;
       const camDistSq = dx * dx + dy * dy + dz * dz;
       if (camDistSq > maxDist * maxDist) continue;
       if (dx * ray.direction.x + dy * ray.direction.y + dz * ray.direction.z < 0) continue;
 
-      const perpSq = ray.distanceSqToPoint(pos);
-      if (perpSq <= bestPerpSq) {
+      const camDist = Math.sqrt(camDistSq);
+      const pickR = Math.min(1.15, 0.52 + camDist * 0.022);
+      if (typeof centerPt.set === 'function') centerPt.set(cx, cy, cz);
+      else { centerPt.x = cx; centerPt.y = cy; centerPt.z = cz; }
+      const perpSq = ray.distanceSqToPoint(centerPt);
+      if (perpSq <= pickR * pickR && perpSq < bestPerpSq) {
         bestPerpSq = perpSq;
         best = item;
       }
@@ -14038,7 +14123,7 @@ class IslandOceanWorld {
         if (inTransitionGrace) {
           this._waterTransitionGraceFrames--;
         }
-        const waterWaveInterval = this._isMobileWater ? 0.045 : 0.033;
+        const waterWaveInterval = this._isMobileWater ? 0.055 : 0.042;
         const shouldStepWaterVerts = !inTransitionGrace && !this._isSkyViewActive && (!this._waterWaveInitialized || this._waterWaveStepAcc >= waterWaveInterval);
         const wPos = this.waterMesh.geometry.attributes.position;
         const wNorm = this.waterMesh.geometry.attributes.normal;
@@ -14148,11 +14233,9 @@ class IslandOceanWorld {
       }
     }
     if (this.causticFloorMesh2 && this.causticFloorMat2) {
-      this.causticFloorMesh2.visible = Boolean(isPublic);
-      if (isPublic) {
-        const cBase2 = isUnderwater
-          ? (moodKey === 'moonlight' ? 0.12 : moodKey === 'sunset' ? 0.16 : 0.21)
-          : (moodKey === 'moonlight' ? 0.09 : moodKey === 'sunset' ? 0.12 : 0.14);
+      this.causticFloorMesh2.visible = Boolean(isPublic && isUnderwater);
+      if (isPublic && isUnderwater) {
+        const cBase2 = moodKey === 'moonlight' ? 0.12 : moodKey === 'sunset' ? 0.16 : 0.21;
         this.causticFloorMat2.opacity = cBase2 + Math.cos(this.time * 0.95 + 0.8) * 0.020;
       }
     }
@@ -14662,9 +14745,36 @@ class IslandOceanWorld {
         this._floraFrustum.setFromProjectionMatrix(this._floraProjMat);
         hasFrustum = true;
       }
+      if (this.publicUnderwaterCoralGroup) {
+        this.publicUnderwaterCoralGroup.visible = Boolean(isPublic && !this._isSkyViewActive);
+        if (isPublic && !this._isSkyViewActive && Array.isArray(this._publicCoralCullItems)) {
+          const coralItems = this._publicCoralCullItems;
+          const baseMax = hasSubmergedFocus ? 86 : 58;
+          for (let i = 0; i < coralItems.length; i++) {
+            const item = coralItems[i];
+            if (!item || !item.mesh) continue;
+            let shouldVis = true;
+            if (!hasSubmergedFocus && item.maxY < -7.5) {
+              shouldVis = false;
+            } else {
+              const dx = item.cx - px;
+              const dz = item.cz - pz;
+              const maxD = baseMax + item.r;
+              if (dx * dx + dz * dz > maxD * maxD) {
+                shouldVis = false;
+              } else if (hasFrustum) {
+                this._floraSphere.center.set(item.cx, item.cy, item.cz);
+                this._floraSphere.radius = item.r + 1.5;
+                shouldVis = this._floraFrustum.intersectsSphere(this._floraSphere);
+              }
+            }
+            if (item.mesh.visible !== shouldVis) item.mesh.visible = shouldVis;
+          }
+        }
+      }
       const swellT = this.time * 0.62;
       const gustGlobal = 0.78 + 0.28 * Math.sin(this.time * 0.29) + 0.16 * Math.sin(this.time * 0.71 + 1.3);
-      const targetVisDist = hasSubmergedFocus ? 148 : 64;
+      const targetVisDist = hasSubmergedFocus ? 76 : 44;
       this._smoothFloraVisDist = (this._smoothFloraVisDist === undefined)
         ? targetVisDist
         : (this._smoothFloraVisDist + (targetVisDist - this._smoothFloraVisDist) * Math.min(1, dt * 3.5));
@@ -14693,7 +14803,7 @@ class IslandOceanWorld {
           if (sw.root.visible !== shouldVis) sw.root.visible = shouldVis;
           if (!shouldVis) continue;
         }
-        if (d2 > 50 * 50) continue;
+        if (d2 > 36 * 36) continue;
         const spatialLag = sw.x * 0.085 + sw.z * 0.062;
         const localRate = sw.speed * (0.68 + ((i * 7) % 9) * 0.07);
         const w1 = this.time * localRate + sw.phase + spatialLag;
@@ -14731,7 +14841,7 @@ class IslandOceanWorld {
           if (kp.root.visible !== shouldVis) kp.root.visible = shouldVis;
           if (!shouldVis) continue;
         }
-        if (d2 > 52 * 52) continue;
+        if (d2 > 38 * 38) continue;
         const spatialLag = kp.x * 0.075 + kp.z * 0.055;
         const localSpeed = kp.speed * (0.64 + ((i * 5) % 7) * 0.085);
         const baseT = this.time * localSpeed + kp.phase + spatialLag;
@@ -21983,15 +22093,8 @@ class IslandOceanWorld {
     const BU = window.Game && window.Game.BatchUtils;
     if (!BU) return;
 
-    // 1. 공개 바다 해저 산호초 & 68개 해저 보금자리(최종 생태 스케일 반영 완료): 48m 섹터 그리드 정적 배칭 + 매트릭스 동결!
-    if (this.publicUnderwaterCoralGroup) {
-      BU.compactStaticGroup(this.publicUnderwaterCoralGroup, {
-        sectorSize: 48,
-        minBatchSize: 1,
-        flattenSingle: true,
-        freezeStatic: true
-      });
-    }
+    // 1. 공개 바다 해저 산호초 & 해저 보금자리: 36m 섹터 그리드 정적 배칭 + 프러스텀 컬링 메타 캐싱
+    this._compactPublicUnderwaterCoralGroup();
 
     // 2. 해변 바닷바람 풀포기 내부 잎사귀 병합
     if (this.beachSwayFloras) {
