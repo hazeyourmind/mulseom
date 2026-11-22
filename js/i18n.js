@@ -3876,7 +3876,7 @@
       return Promise.resolve(dicts[target]);
     }
     // [v539] ?v= 버전 쿼리로 캐시 버스팅되므로 no-store 대신 브라우저 캐시 재사용 (재방문 113KB 재다운로드 제거)
-    return fetch('locales/' + target + '.json?v=542')
+    return fetch('locales/' + target + '.json?v=543')
       .then(function (res) {
         if (!res || !res.ok) return null;
         return res.json();

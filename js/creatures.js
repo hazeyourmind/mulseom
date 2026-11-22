@@ -154,6 +154,7 @@ class SeaCreaturesManager {
     this._skinMatCache = new Map();
     this._thumbUrlCache = new Map();
     this._thumbStudio = null;
+    this._failedStaticThumbs = new Set();
     const isMobileGPU = typeof window !== 'undefined' && (window.innerWidth <= 900 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1));
     this.isMobileGPU = isMobileGPU;
     this._initSharedGeos();
@@ -10027,10 +10028,15 @@ class SeaCreaturesManager {
   }
 
   // 맵에서 헤엄치는 실제 3D 해양생물 모델을 그대로 오프스크린 스튜디오에서 촬영하여 도감 썸네일로 반환!
-  _ensureThumbStudio() {
-    if (this._thumbStudio) return this._thumbStudio;
+  _ensureThumbStudio(opts = null) {
+    if (this._thumbStudio && !opts) return this._thumbStudio;
     const THREE = window.THREE;
     if (!THREE || !THREE.WebGLRenderTarget) return null;
+    if (this._thumbStudio && opts) {
+      try { if (this._thumbStudio.rtSquare) this._thumbStudio.rtSquare.dispose(); } catch (e) {}
+      try { if (this._thumbStudio.rtWide) this._thumbStudio.rtWide.dispose(); } catch (e) {}
+      this._thumbStudio = null;
+    }
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 80);
@@ -10044,8 +10050,10 @@ class SeaCreaturesManager {
     keyLight.position.set(3.2, 4.4, 5.2);
     scene.add(amb, hemi, keyLight);
 
-    const sqW = 160, sqH = 160;
-    const wdW = 512, wdH = 340;
+    const sqW = (opts && opts.sqW) ? opts.sqW : 160;
+    const sqH = (opts && opts.sqH) ? opts.sqH : 160;
+    const wdW = (opts && opts.wdW) ? opts.wdW : 512;
+    const wdH = (opts && opts.wdH) ? opts.wdH : 340;
     const rtOpts = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -10099,11 +10107,28 @@ class SeaCreaturesManager {
     return `v75|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
-  getCreatureThumbnailUrl(fish, discovered = true, isSquare = true, renderer = null) {
+  getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
+    if (!fish || !fish.id) return '';
+    if (!showColor && fish.rarity !== 'legend') return '';
+    const dir = isSquare ? 'sq' : 'wide';
+    const suffix = showColor ? '' : '_sil';
+    const url = `assets/book_thumbs/${dir}/${fish.id}${suffix}.webp?v=543`;
+    if (this._failedStaticThumbs && this._failedStaticThumbs.has(url)) return '';
+    return url;
+  }
+
+  getCreatureThumbnailUrl(fish, discovered = true, isSquare = true, renderer = null, opts = null) {
     if (!fish) return '';
-    const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    const cacheKey = this.getThumbCacheKey(fish, discovered, isSquare);
-    if (this._thumbUrlCache.has(cacheKey)) {
+    const showColor = (opts && typeof opts.overrideShowColor === 'boolean')
+      ? opts.overrideShowColor
+      : this._shouldRenderColorThumbnail(fish, discovered);
+    const forceLive = Boolean(opts && opts.forceLiveRender);
+    if (!forceLive) {
+      const staticUrl = this.getStaticBookThumbUrl(fish, showColor, isSquare);
+      if (staticUrl) return staticUrl;
+    }
+    const cacheKey = this.getThumbCacheKey(fish, showColor, isSquare);
+    if (!forceLive && !(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }
 
@@ -10436,7 +10461,9 @@ class SeaCreaturesManager {
 
       const dataUrl = shared.canvas.toDataURL('image/webp', 0.88);
       if (dataUrl && dataUrl.startsWith('data:image/')) {
-        this._thumbUrlCache.set(cacheKey, dataUrl);
+        if (!(opts && opts.skipCache)) {
+          this._thumbUrlCache.set(cacheKey, dataUrl);
+        }
         return dataUrl;
       }
     } catch (thumbErr) {

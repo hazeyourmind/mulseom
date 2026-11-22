@@ -16,8 +16,9 @@ const IS_DEV = Boolean(
   ))
 );
 
-const MIRACLE_INTERVAL_SEC = 30 * 60; // 30분(1800초) 간격 순환
-const MIRACLE_DURATION_SEC = 90.0;    // 한 번 발생할 때 90초 동안 웅장하게 지속!
+const MIRACLE_INTERVAL_SEC = 20 * 60; // 20분(1200초) 간격 순환 (매시 00·20·40분)
+const MIRACLE_DURATION_SEC = 120.0;   // 한 번 발생할 때 2분(120초) 동안 서막·본편·여운 시네마틱 지속!
+const MIRACLE_PREVIEW_LEAD_SEC = 90.0; // 시작 90초 전부터 상단 보조 줄에 1줄 예고 표시
 
 // 신규 기능 스위치 (js/config.js 의 features 값을 따름. 없으면 모두 꺼짐)
 window.Game.FEATURES = window.Game.FEATURES || {};
@@ -207,6 +208,10 @@ const MIRACLE_EVENTS = [
   {
     id: 'bluetears',
     icon: '✨',
+    accentHex: '#5eead4',
+    cinemaTag: 'OCEAN MIRACLE · BLUE TEARS',
+    cinemaLine: '푸른 눈물의 바다가 열립니다',
+    posterLine: '푸른 눈물이 피어난 바다에서',
     shortLabel: '푸른눈물',
     title: '야광 플랑크톤 푸른 눈물 대물결!',
     desc: '섬을 둘러싼 바다 전체에 수백 개의 에메랄드·사파이어 야광 플랑크톤과 네온 파문이 황홀하게 출렁이고 있어요!'
@@ -214,6 +219,10 @@ const MIRACLE_EVENTS = [
   {
     id: 'whalebreach',
     icon: '🐋',
+    accentHex: '#fde68a',
+    cinemaTag: 'OCEAN MIRACLE · HUMPBACK SYMPHONY',
+    cinemaLine: '남쪽 바다에 혹등고래 가족이 찾아왔습니다',
+    posterLine: '혹등고래가 하늘로 뛰어오른 순간',
     shortLabel: '고래점프',
     title: '초대형 어미·아기 혹등고래 윤슬 빛기둥 대도약!',
     desc: '남쪽 해변 정면 바다 한곳에서 버블넷·배럴롤 대도약·가슴지느러미 인사와 윤슬 빛기둥이 집중 연출되어 촬영하기 편해요!'
@@ -221,6 +230,10 @@ const MIRACLE_EVENTS = [
   {
     id: 'jellyparade',
     icon: '🪼',
+    accentHex: '#f5b7ff',
+    cinemaTag: 'OCEAN MIRACLE · JELLYFISH GALAXY',
+    cinemaLine: '발광 해파리 은하수가 떠오릅니다',
+    posterLine: '발광 해파리 은하수 아래서',
     shortLabel: '해파리은하',
     title: '발광 해파리 은하수 승천 대행진!',
     desc: '섬 둘레 바다 전체에서 오색 발광 해파리들과 별빛 포자들이 은하수처럼 물결치며 하늘로 떠오르고 있어요!'
@@ -548,6 +561,8 @@ function _snapshotMainLocaleOriginals() {
     if (!ev._koShortLabel) ev._koShortLabel = ev.shortLabel;
     if (!ev._koTitle) ev._koTitle = ev.title;
     if (!ev._koDesc) ev._koDesc = ev.desc;
+    if (!ev._koCinemaLine) ev._koCinemaLine = ev.cinemaLine;
+    if (!ev._koPosterLine) ev._koPosterLine = ev.posterLine;
   });
   SANCTUARY_STAGES.forEach(st => {
     if (!st._koTitle) st._koTitle = st.title;
@@ -578,6 +593,8 @@ function syncMainDataLocale(lang, app = null) {
     ev.shortLabel = mulseomT(`miracle.${ev.id}_short`, ev._koShortLabel);
     ev.title = mulseomT(`miracle.${ev.id}_title`, ev._koTitle);
     ev.desc = mulseomT(`miracle.${ev.id}_desc`, ev._koDesc);
+    ev.cinemaLine = mulseomT(`miracle.${ev.id}_cinema`, ev._koCinemaLine);
+    ev.posterLine = mulseomT(`miracle.${ev.id}_poster`, ev._koPosterLine);
   });
   SANCTUARY_STAGES.forEach(st => {
     st.title = mulseomT(`sanctuary.stage${st.level}_title`, st._koTitle);
@@ -1183,8 +1200,15 @@ class OceanMetaverseApp {
     this.activeMiracleIndex = -1;
     this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
     this.miracleRemainTimer = 0.0;
-    this.lastHalfHourSlotKey = Math.floor(Date.now() / (MIRACLE_INTERVAL_SEC * 1000));
+    this.lastHalfHourSlotKey = -1;
     this.lastTriggeredMiracleIdx = -1;
+    this.miracleManualTestActive = false;
+    this._miracleCinemaTimer = null;
+    this._miracleSoundSyncAcc = 0;
+    this._miracleBgTmp = null;
+    this._miracleHemiSkyTmp = null;
+    this._miracleHemiGroundTmp = null;
+    this._miracleDirColTmp = null;
 
     this.focusTimer = {
       active: false,
@@ -1330,7 +1354,10 @@ class OceanMetaverseApp {
       if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
         this.world.ensureMiraclePhenomenaBuilt();
       }
-    }, 2400);
+      if (typeof this._syncOngoingScheduledMiracleOnBoot === 'function') {
+        this._syncOngoingScheduledMiracleOnBoot();
+      }
+    }, 900);
 
     // 소셜 로그인 유저: 서버가 판정한 오늘의 접속 선물·가입 환영 선물 지급 (로그인 실패 안내 포함)
     this._applyCloudBootGrant();
@@ -6033,6 +6060,116 @@ class OceanMetaverseApp {
     } else {
       sh = glCanvas.width / fullAspect;
       sy = (glCanvas.height - sh) / 2;
+    }
+
+    const activeMiracleEv = (this.miracleRemainTimer > 0 && MIRACLE_EVENTS[this.activeMiracleIndex])
+      ? MIRACLE_EVENTS[this.activeMiracleIndex]
+      : null;
+
+    if (activeMiracleEv) {
+      // [v543] 바다의 기적 진행 중 촬영 시: UI 없는 풀프레임 3D + 영화 포스터 스타일 1줄 타이포 자동 완성!
+      const pW = isPortrait ? 960 : 1200;
+      const pH = isPortrait ? 1320 : 900;
+      const pShared = window.Game.getShared2DCanvas(pW, pH);
+      const pCanvas = pShared ? pShared.canvas : document.createElement('canvas');
+      if (!pShared) {
+        pCanvas.width = pW;
+        pCanvas.height = pH;
+      }
+      const pCtx = pShared ? pShared.ctx : pCanvas.getContext('2d');
+      const pAspect = pW / pH;
+      let psx = 0, psy = 0, psw = glCanvas.width, psh = glCanvas.height;
+      if (srcAspect > pAspect) {
+        psw = glCanvas.height * pAspect;
+        psx = (glCanvas.width - psw) / 2;
+      } else {
+        psh = glCanvas.width / pAspect;
+        psy = (glCanvas.height - psh) / 2;
+      }
+      pCtx.clearRect(0, 0, pW, pH);
+      pCtx.drawImage(glCanvas, psx, psy, psw, psh, 0, 0, pW, pH);
+
+      // 상·하단에만 아주 은은한 영화 시네마 그라데이션 (중앙 80% 바다 장관은 100% 선명하게 보존)
+      const topScrim = pCtx.createLinearGradient(0, 0, 0, pH * 0.17);
+      topScrim.addColorStop(0, 'rgba(6, 14, 28, 0.56)');
+      topScrim.addColorStop(1, 'rgba(6, 14, 28, 0.0)');
+      pCtx.fillStyle = topScrim;
+      pCtx.fillRect(0, 0, pW, pH * 0.17);
+
+      const botScrim = pCtx.createLinearGradient(0, pH * 0.68, 0, pH);
+      botScrim.addColorStop(0, 'rgba(5, 12, 24, 0.0)');
+      botScrim.addColorStop(0.58, 'rgba(5, 12, 24, 0.44)');
+      botScrim.addColorStop(1, 'rgba(5, 12, 24, 0.80)');
+      pCtx.fillStyle = botScrim;
+      pCtx.fillRect(0, pH * 0.68, pW, pH * 0.32);
+
+      // 기적 시그니처 컬러 헤어라인 프레임
+      pCtx.save();
+      pCtx.strokeStyle = activeMiracleEv.accentHex || '#7dd3fc';
+      pCtx.globalAlpha = 0.42;
+      pCtx.lineWidth = 2;
+      pCtx.strokeRect(28, 28, pW - 56, pH - 56);
+      pCtx.restore();
+
+      const kstP = this._getKstDateInfo();
+      const diverName = (this.player && this.player.config && this.player.config.name) || mulseomT('common.anonymous_diver', '윤슬다이버');
+
+      pCtx.save();
+      pCtx.textAlign = 'center';
+      pCtx.shadowColor = 'rgba(4, 10, 22, 0.72)';
+      pCtx.shadowBlur = 12;
+      pCtx.shadowOffsetY = 2;
+
+      // 상단 절제된 영문 포스터 헤더
+      pCtx.fillStyle = activeMiracleEv.accentHex || '#bae6fd';
+      pCtx.font = '700 17px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(activeMiracleEv.cinemaTag || 'MULSEOM · OCEAN MIRACLE', pW / 2, 72);
+
+      // 하단 영화 포스터 메인 카피 1줄
+      pCtx.fillStyle = '#ffffff';
+      pCtx.font = '700 36px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(activeMiracleEv.posterLine || activeMiracleEv.cinemaLine || activeMiracleEv.title, pW / 2, pH - 114);
+
+      // 얇은 구분선
+      pCtx.fillStyle = activeMiracleEv.accentHex || '#7dd3fc';
+      pCtx.globalAlpha = 0.65;
+      pCtx.fillRect(pW / 2 - 28, pH - 92, 56, 2);
+      pCtx.globalAlpha = 1.0;
+
+      // 메타 정보 & 미니 각인
+      pCtx.fillStyle = 'rgba(232, 246, 255, 0.90)';
+      pCtx.font = '600 20px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(`${diverName} · ${kstP.label}`, pW / 2, pH - 60);
+
+      pCtx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+      pCtx.font = '600 15px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText('mulseom.pages.dev', pW / 2, pH - 34);
+      pCtx.restore();
+
+      const pDataUrl = pCanvas.toDataURL('image/png');
+      this.lastPhotoDataUrl = pDataUrl;
+      this.lastCapturedMediaType = 'photo';
+
+      const titleEl = document.getElementById('photo-modal-title');
+      const descEl = document.getElementById('photo-modal-desc');
+      if (titleEl) titleEl.textContent = mulseomT('miracle.poster_modal_title', null, 'MULSEOM · 바다의 기적 포스터');
+      if (descEl) descEl.textContent = mulseomT('miracle.poster_modal_desc', null, '지금 이 순간의 바다를 저장하거나 친구에게 공유해보세요');
+
+      const vidEl = document.getElementById('photo-preview-video');
+      if (vidEl) {
+        try { vidEl.pause(); } catch (e) {}
+        vidEl.classList.add('hidden');
+      }
+      const imgEl = document.getElementById('photo-preview-img');
+      if (imgEl) {
+        imgEl.src = pDataUrl;
+        imgEl.classList.remove('hidden');
+      }
+      document.getElementById('photo-modal').classList.remove('hidden');
+      pCanvas.toBlob(blob => {
+        this.lastPhotoBlob = blob;
+      }, 'image/png');
+      return;
     }
 
     // 1) 바다 촬영 원본 이미지를 카드 전체 영역에 꽉 차게 그림
@@ -13542,50 +13679,180 @@ class OceanMetaverseApp {
     return rem > 0 ? rem : MIRACLE_INTERVAL_SEC;
   }
 
+  _getCurrentScheduledMiracleWindow(nowMs = Date.now()) {
+    const slotLenMs = MIRACLE_INTERVAL_SEC * 1000;
+    const slotKey = Math.floor(nowMs / slotLenMs);
+    const elapsedSec = (nowMs - slotKey * slotLenMs) / 1000;
+    const isActive = elapsedSec >= 0 && elapsedSec < MIRACLE_DURATION_SEC;
+    return {
+      slotKey,
+      elapsedSec,
+      isActive,
+      remainSec: isActive ? Math.max(0, MIRACLE_DURATION_SEC - elapsedSec) : 0,
+      scheduledIdx: slotKey % MIRACLE_EVENTS.length
+    };
+  }
+
+  _syncOngoingScheduledMiracleOnBoot() {
+    if (this.miracleManualTestActive || this.miracleRemainTimer > 0) return;
+    let urlMiracleParam = '';
+    try {
+      const qs = new URLSearchParams(window.location.search || '');
+      urlMiracleParam = String(qs.get('miracle') || '').trim().toLowerCase();
+    } catch (e) {}
+
+    const win = this._getCurrentScheduledMiracleWindow();
+    this.lastHalfHourSlotKey = win.slotKey;
+
+    if (win.isActive && win.remainSec > 3.0) {
+      this.cycleMiracleEvent(win.scheduledIdx, false, win.elapsedSec, true);
+      if (urlMiracleParam && this.activeSpace === 'my_sanctuary') {
+        this._focusCameraOnMiracleStage(MIRACLE_EVENTS[win.scheduledIdx].id);
+      }
+      return;
+    }
+
+    // 개발계/관리자 모드에서만 ?miracle=bluetears|whalebreach|jellyparade 직행 미리보기 허용
+    if (window.Game.ADMIN_TEST_MODE && urlMiracleParam) {
+      const idx = MIRACLE_EVENTS.findIndex(e => e.id === urlMiracleParam);
+      if (idx >= 0) {
+        if (this.activeSpace !== 'public') {
+          this.enterSpace('public', { silentToast: true });
+        }
+        this.cycleMiracleEvent(idx, true, 0, false);
+      }
+    }
+  }
+
+  _showMiracleCinemaTitle(ev, isMidJoin = false) {
+    const wrap = document.getElementById('miracle-cinema-title');
+    const tagEl = document.getElementById('miracle-cinema-tag');
+    const lineEl = document.getElementById('miracle-cinema-line');
+    if (!wrap || !ev) return;
+
+    if (this._miracleCinemaTimer) {
+      clearTimeout(this._miracleCinemaTimer);
+      this._miracleCinemaTimer = null;
+    }
+    if (tagEl) tagEl.textContent = ev.cinemaTag || 'OCEAN MIRACLE';
+    if (lineEl) lineEl.textContent = ev.cinemaLine || ev.title;
+    wrap.dataset.miracle = ev.id || '';
+    wrap.classList.remove('hidden', 'is-visible');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-visible');
+
+    const holdMs = isMidJoin ? 3200 : 4200;
+    this._miracleCinemaTimer = setTimeout(() => {
+      wrap.classList.remove('is-visible');
+      this._miracleCinemaTimer = setTimeout(() => {
+        wrap.classList.add('hidden');
+        this._miracleCinemaTimer = null;
+      }, 1350);
+    }, holdMs);
+  }
+
+  _syncMiracleVisualOverlays(evId = null) {
+    const vig = document.getElementById('miracle-cinema-vignette');
+    if (vig) {
+      if (evId) {
+        vig.dataset.miracle = evId;
+        vig.classList.remove('hidden');
+        requestAnimationFrame(() => vig.classList.add('is-active'));
+      } else {
+        vig.classList.remove('is-active');
+        setTimeout(() => {
+          if (!vig.classList.contains('is-active')) {
+            vig.classList.add('hidden');
+            vig.dataset.miracle = '';
+          }
+        }, 1200);
+      }
+    }
+    ['snap-btn', 'chill-snap-btn', 'sky-view-snap-btn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.toggle('miracle-capture-glow', Boolean(evId));
+      if (evId) el.dataset.miracle = evId;
+      else delete el.dataset.miracle;
+    });
+  }
+
+  _focusCameraOnMiracleStage(evId = 'whalebreach') {
+    if (this.activeSpace !== 'public') {
+      this.enterSpace('public', { silentToast: true });
+      if (this.playerPos && this.world) {
+        const vx = 0.0;
+        const vz = 16.4;
+        const gy = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(vx, vz) : 0.45;
+        this.playerPos.set(vx, Math.max(0.18, gy), vz);
+        this.playerRotY = 0;
+        if (this.player && this.player.group) {
+          this.player.group.position.copy(this.playerPos);
+          this.player.group.rotation.y = 0;
+        }
+      }
+    }
+    if (!this.controls || !this.playerPos || this.isSkyViewMode) return;
+    const stage = (this.world && this.world.miracleStageCenter) ? this.world.miracleStageCenter : { x: 0.0, z: 35.8 };
+    const dx = stage.x - this.playerPos.x;
+    const dz = stage.z - this.playerPos.z;
+    const camTheta = Math.atan2(-dx, -dz);
+    const isMob = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const camPhi = evId === 'whalebreach' ? (isMob ? 1.44 : 1.40) : (isMob ? 1.38 : 1.34);
+    const camDist = isMob ? 12.6 : 11.2;
+    this.controls.setOrbitState(camTheta, camPhi, camDist, false);
+  }
+
   handleMiracleButtonClick() {
     this.sound.ensureReady();
     this._syncSoundButton();
 
-    // 정식 배포 모드(ADMIN_TEST_MODE === false)일 때는 플레이어가 임의로 이벤트를 바꿀 수 없음!
+    // 정식 배포 모드(ADMIN_TEST_MODE === false): 진행 중이면 명당 시점/메인 해변으로 바로 이동, 예고 중이면 안내 + 시선 유도
     if (!window.Game.ADMIN_TEST_MODE) {
       this.sound.playPop();
       if (this.miracleRemainTimer > 0 && MIRACLE_EVENTS[this.activeMiracleIndex]) {
         const cur = MIRACLE_EVENTS[this.activeMiracleIndex];
+        const wasSanctuary = this.activeSpace !== 'public';
+        this._focusCameraOnMiracleStage(cur.id);
         const sec = Math.max(1, Math.ceil(this.miracleRemainTimer));
         this.showToast(
           cur.icon,
-          mulseomT('miracle.active_toast_title', { title: cur.title, sec }, `지금 ‘${cur.title}’ 진행 중! (${sec}초 남음)`),
-          mulseomT('miracle.active_toast_desc', null, '바다의 기적은 30분에 한 번씩(매시 정각·30분) 서로 다른 자연 현상으로 찾아와요!')
+          wasSanctuary
+            ? mulseomT('miracle.goto_toast_title', { label: cur.shortLabel }, `${cur.shortLabel} 명당 해변으로 이동했어요!`)
+            : mulseomT('miracle.focus_toast_title', { label: cur.shortLabel, sec }, `‘${cur.shortLabel}’ 관람 시점으로 맞췄어요 (${sec}초 남음)`),
+          mulseomT('miracle.poster_tip_desc', null, '지금 촬영 버튼을 누르면 바다의 기적 영화 포스터가 완성돼요!')
         );
       } else {
+        this._focusCameraOnMiracleStage('whalebreach');
         const waitTotal = Math.max(1, Math.ceil(this.miracleNextTimer));
         const mm = Math.floor(waitTotal / 60);
         const ss = waitTotal % 60;
         this.showToast(
-          '🕒',
+          '✧',
           mulseomT('miracle.wait_toast_title', { mm, ss: String(ss).padStart(2, '0') }, `다음 바다의 기적까지 ${mm}분 ${String(ss).padStart(2, '0')}초 남았어요`),
-          mulseomT('miracle.wait_toast_desc', null, '30분에 한 번씩 푸른눈물 · 고래점프 · 해파리은하 기적이 순서대로 펼쳐집니다!')
+          mulseomT('miracle.wait_toast_desc', null, '20분마다 푸른눈물 · 고래점프 · 해파리은하 기적이 2분간 펼쳐집니다!')
         );
       }
       return;
     }
 
     // 관리자 테스트 모드(ADMIN_TEST_MODE === true)일 때는 클릭할 때마다 즉시 순환 테스트 가능!
-    this.cycleMiracleEvent(null, true);
+    this.cycleMiracleEvent(null, true, 0, false);
   }
 
-  cycleMiracleEvent(forceIdx = null, isAdminManual = false) {
+  cycleMiracleEvent(forceIdx = null, isAdminManual = false, elapsedSec = 0, isMidJoin = false) {
     this.sound.ensureReady();
     this._syncSoundButton();
 
     let nextIdx;
     if (typeof forceIdx === 'number') {
       nextIdx = ((forceIdx % MIRACLE_EVENTS.length) + MIRACLE_EVENTS.length) % MIRACLE_EVENTS.length;
-      if (nextIdx === this.lastTriggeredMiracleIdx && MIRACLE_EVENTS.length > 1) {
+      if (!isMidJoin && nextIdx === this.lastTriggeredMiracleIdx && MIRACLE_EVENTS.length > 1) {
         nextIdx = (nextIdx + 1) % MIRACLE_EVENTS.length;
       }
     } else if (isAdminManual && this.miracleRemainTimer > 0 && this.activeMiracleIndex === MIRACLE_EVENTS.length - 1) {
-      // 관리자 테스트 중 3가지를 모두 확인한 뒤 한 번 더 누르면 평온한 기본 바다로 종료 테스트 가능
+      // 관리자 테스트 중 3가지를 모두 확인한 뒤 한 번 더 누르면 평온한 기본 바다로 부드럽게 종료 테스트
+      this.miracleManualTestActive = false;
       this.activeMiracleIndex = -1;
       this.miracleRemainTimer = 0;
       this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
@@ -13593,9 +13860,10 @@ class OceanMetaverseApp {
       if (this.sound && typeof this.sound.setActiveMiracle === 'function') {
         this.sound.setActiveMiracle(null);
       }
+      this._syncMiracleVisualOverlays(null);
       this._syncMiracleChipUI();
       this.sound.playPop();
-      this.showToast('🌊', mulseomT('miracle.admin_off_title', null, '[관리자 테스트] 기적 연출을 껐어요'), mulseomT('miracle.admin_off_desc', null, '다시 누르면 1번 기적부터 테스트하거나 30분 자동 스케줄로 동작합니다.'));
+      this.showToast('🌊', mulseomT('miracle.admin_off_title', null, '[관리자 테스트] 기적 연출을 껐어요'), mulseomT('miracle.admin_off_desc', null, '다시 누르면 1번 기적부터 테스트하거나 20분 자동 스케줄로 동작합니다.'));
       return;
     } else {
       const base = this.activeMiracleIndex >= 0 ? this.activeMiracleIndex : this.lastTriggeredMiracleIdx;
@@ -13603,15 +13871,26 @@ class OceanMetaverseApp {
     }
 
     const ev = MIRACLE_EVENTS[nextIdx];
+    const cleanElapsed = Math.max(0, Math.min(MIRACLE_DURATION_SEC - 1, Number(elapsedSec) || 0));
+    this.miracleManualTestActive = Boolean(isAdminManual);
     this.activeMiracleIndex = nextIdx;
     this.lastTriggeredMiracleIdx = nextIdx;
-    this.miracleRemainTimer = MIRACLE_DURATION_SEC;
+    this.miracleRemainTimer = Math.max(1.0, MIRACLE_DURATION_SEC - cleanElapsed);
     this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
-    this.world.setMiracleEvent(ev.id);
-    this.sound.playMiracleSound(ev.id);
-    this._syncMiracleChipUI();
+    this.world.setMiracleEvent(ev.id, cleanElapsed, MIRACLE_DURATION_SEC);
 
-    // 기적 시작 시 모든 NPC가 각 이벤트에 맞는 귀여운 감탄사 말풍선을 1회 띄우고 환호 모션을 연출!
+    const initSoundIntensity = cleanElapsed >= 4.5 ? 0.92 : 0.42;
+    this.sound.playMiracleSound(ev.id, initSoundIntensity);
+    this._syncMiracleVisualOverlays(ev.id);
+    this._syncMiracleChipUI();
+    this._showMiracleCinemaTitle(ev, isMidJoin);
+
+    // 고래 도약은 남쪽 해변 정면 무대에서 펼쳐지므로, 메인 해변에 있을 때 관리자가 직접 눌렀다면 부드럽게 남쪽 바다로 시선 유도
+    if (isAdminManual && ev.id === 'whalebreach' && this.activeSpace === 'public') {
+      this._focusCameraOnMiracleStage(ev.id);
+    }
+
+    // 기적 시작(또는 입장 합류) 시 모든 NPC가 각 이벤트에 맞는 감탄사 말풍선 + 환호 모션 연출
     const miracleExclamations = {
       bluetears: [
         mulseomT('miracle.npc_bluetears_1', null, '우와~ 지금 바다에 푸른 눈물 야광 물결이 반짝이고 있어요! ✨'),
@@ -13641,7 +13920,6 @@ class OceanMetaverseApp {
       : (this.npcs || []);
     allActiveNpcs.forEach((npc, idx) => {
       if (!npc) return;
-      // 일반 순환 대사가 기적 감탄사 말풍선을 덮어쓰지 않도록 쿨다운 연장
       npc.chatCooldown = Math.max(npc.chatCooldown || 0, 10.5);
       setTimeout(() => {
         if (!npc) return;
@@ -13662,65 +13940,100 @@ class OceanMetaverseApp {
     const labelEl = document.getElementById('miracle-label');
     const bannerEl = document.getElementById('miracle-banner');
 
-    // 이벤트 진행 중 지속적으로 뜨던 상단 배너 팝업은 항상 숨김 처리
+    // 기존 게임 스타일 대형 배너는 숨김 유지 (대신 3초 영화 자막 #miracle-cinema-title 사용)
     if (bannerEl) {
       bannerEl.classList.add('hidden');
     }
 
     const isAdmin = Boolean(window.Game.ADMIN_TEST_MODE);
+    const isActive = this.miracleRemainTimer > 0 && Boolean(MIRACLE_EVENTS[this.activeMiracleIndex]);
+    const isPreviewSoon = !isActive && this.miracleNextTimer > 0 && this.miracleNextTimer <= MIRACLE_PREVIEW_LEAD_SEC;
+    const shouldShowBtn = isAdmin || isActive || isPreviewSoon;
+
     if (btn) {
+      btn.classList.toggle('hidden', !shouldShowBtn);
+      btn.hidden = !shouldShowBtn;
+      btn.classList.toggle('is-preview-soon', !isActive && isPreviewSoon);
       if (isAdmin) {
-        btn.classList.remove('hidden');
-        btn.hidden = false;
         btn.title = mulseomT('miracle.admin_btn_title', null, '관리자 테스트 모드: 클릭하여 바다의 기적 3종 즉시 전환 (배포 시 ADMIN_TEST_MODE = false)');
+      } else if (isActive) {
+        btn.title = mulseomT('miracle.user_active_title', null, '눌러서 바다의 기적 명당 시점으로 보기');
       } else {
-        btn.classList.add('hidden');
-        btn.hidden = true;
+        btn.title = mulseomT('miracle.user_preview_title', null, '잠시 뒤 바다의 기적이 시작돼요');
       }
     }
 
-    if (this.miracleRemainTimer > 0 && MIRACLE_EVENTS[this.activeMiracleIndex]) {
+    if (!btn || !iconEl || !labelEl || !shouldShowBtn) return;
+
+    if (isActive) {
       const ev = MIRACLE_EVENTS[this.activeMiracleIndex];
       const sec = Math.max(0, Math.ceil(this.miracleRemainTimer));
-      if (isAdmin && btn && iconEl && labelEl) {
-        btn.classList.add('active-miracle');
-        iconEl.textContent = ev.icon;
-        labelEl.textContent = mulseomT('miracle.admin_active_chip', { label: ev.shortLabel, sec }, `${ev.shortLabel} ${sec}초·관리자`);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      btn.classList.add('active-miracle');
+      btn.dataset.miracle = ev.id;
+      iconEl.textContent = ev.icon;
+      if (isAdmin) {
+        labelEl.textContent = mulseomT('miracle.admin_active_chip', { label: ev.shortLabel, sec }, `${ev.shortLabel} ${mm}:${ss}·테스트`);
+      } else if (this.activeSpace !== 'public') {
+        labelEl.textContent = mulseomT('miracle.sanctuary_goto_chip', { label: ev.shortLabel }, `${ev.shortLabel} 보러가기`);
+      } else {
+        labelEl.textContent = mulseomT('miracle.user_active_chip', { label: ev.shortLabel, mm, ss }, `${ev.shortLabel} · ${mm}:${ss}`);
       }
     } else {
-      if (isAdmin && btn && iconEl && labelEl) {
-        btn.classList.remove('active-miracle');
-        iconEl.textContent = '✧';
-        const total = Math.max(0, Math.ceil(this.miracleNextTimer));
-        const mm = String(Math.floor(total / 60)).padStart(2, '0');
-        const ss = String(total % 60).padStart(2, '0');
+      btn.classList.remove('active-miracle');
+      delete btn.dataset.miracle;
+      iconEl.textContent = '✧';
+      const total = Math.max(0, Math.ceil(this.miracleNextTimer));
+      const mm = String(Math.floor(total / 60)).padStart(2, '0');
+      const ss = String(total % 60).padStart(2, '0');
+      if (isAdmin) {
         labelEl.textContent = mulseomT('miracle.admin_wait_chip', { mm, ss }, `기적 ${mm}:${ss} · 테스트`);
+      } else {
+        labelEl.textContent = mulseomT('miracle.user_preview_chip', { mm, ss }, `곧 바다의 기적 · ${mm}:${ss}`);
       }
     }
   }
 
   _updateMiracleSystem(dt) {
-    // 30분 간격(매시 00분, 30분 정각 슬롯)마다 직전과 다른 바다의 기적을 자동으로 발생시킴!
-    // (바다의 기적 알림음은 시작 시 1회만 울리며, 진행 중 반복 경고음은 절대 재생하지 않음)
-    const curSlot = Math.floor(Date.now() / (MIRACLE_INTERVAL_SEC * 1000));
-    if (curSlot !== this.lastHalfHourSlotKey) {
-      this.lastHalfHourSlotKey = curSlot;
-      if (this.miracleRemainTimer <= 0) {
-        const scheduledIdx = curSlot % MIRACLE_EVENTS.length;
-        this.cycleMiracleEvent(scheduledIdx, false);
+    // [v543] 20분 간격(매시 00·20·40분) · 2분 지속 글로벌 시각 동기화 (중간 입장·탭 복귀 시에도 전 유저 동일 타이밍!)
+    const win = this._getCurrentScheduledMiracleWindow();
+    if (!this.miracleManualTestActive) {
+      if (win.slotKey !== this.lastHalfHourSlotKey) {
+        this.lastHalfHourSlotKey = win.slotKey;
+        if (win.isActive && win.remainSec > 2.0) {
+          this.cycleMiracleEvent(win.scheduledIdx, false, win.elapsedSec, win.elapsedSec > 5.0);
+        }
+      } else if (win.isActive && this.miracleRemainTimer <= 0 && win.remainSec > 3.0) {
+        // 탭 복귀 등 예외 케이스에서도 진행 중인 기적에 즉시 재합류
+        this.cycleMiracleEvent(win.scheduledIdx, false, win.elapsedSec, true);
       }
     }
 
     const prevSec = Math.ceil(this.miracleRemainTimer > 0 ? this.miracleRemainTimer : this.miracleNextTimer);
     if (this.miracleRemainTimer > 0) {
-      this.miracleRemainTimer -= dt;
+      if (!this.miracleManualTestActive && win.isActive) {
+        this.miracleRemainTimer = win.remainSec;
+      } else {
+        this.miracleRemainTimer -= dt;
+      }
+      // 5초 서막 / 6초 여운 사운드 인벨로프를 약 4Hz 간격으로 부드럽게 동기화 (매 프레임 호출 방지)
+      this._miracleSoundSyncAcc = (this._miracleSoundSyncAcc || 0) + dt;
+      if (this._miracleSoundSyncAcc >= 0.25) {
+        this._miracleSoundSyncAcc = 0;
+        if (this.sound && typeof this.sound.setMiracleIntensity === 'function' && this.world) {
+          this.sound.setMiracleIntensity(this.world.miracleBlend || 0);
+        }
+      }
       if (this.miracleRemainTimer <= 0) {
         this.miracleRemainTimer = 0;
+        this.miracleManualTestActive = false;
         this.activeMiracleIndex = -1;
         this.world.setMiracleEvent(null);
         if (this.sound && typeof this.sound.setActiveMiracle === 'function') {
           this.sound.setActiveMiracle(null);
         }
+        this._syncMiracleVisualOverlays(null);
         this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
         this._syncMiracleChipUI();
       } else if (Math.ceil(this.miracleRemainTimer) !== prevSec) {
@@ -26751,9 +27064,22 @@ class OceanMetaverseApp {
     img.className = 'spotlight-illust';
     img.width = 288;
     img.height = 192;
-    img.src = this.creaturesMgr && typeof this.creaturesMgr.getCreatureThumbnailUrl === 'function'
+    img.decoding = 'async';
+    const spotUrl = this.creaturesMgr && typeof this.creaturesMgr.getCreatureThumbnailUrl === 'function'
       ? this.creaturesMgr.getCreatureThumbnailUrl(fish, discovered || isRevealedUnowned, false, this.renderer)
-      : window.Game.getSpeciesIllustrationUrl(fish, discovered || isRevealedUnowned, false);
+      : '';
+    img.src = spotUrl || 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=';
+    if (spotUrl && spotUrl.indexOf('assets/book_thumbs/') === 0) {
+      img.onerror = () => {
+        img.onerror = null;
+        if (this.creaturesMgr && this.creaturesMgr._failedStaticThumbs) {
+          this.creaturesMgr._failedStaticThumbs.add(spotUrl);
+        }
+        if (this.creaturesMgr && typeof this.creaturesMgr.getCreatureThumbnailUrl === 'function') {
+          img.src = this.creaturesMgr.getCreatureThumbnailUrl(fish, discovered || isRevealedUnowned, false, this.renderer, { forceLiveRender: true });
+        }
+      };
+    }
     img.alt = (discovered || isRevealedUnowned) ? mulseomT('book.species_3d_alt', { name: fish.name }) : mulseomT('book.undiscovered_alt');
 
     const title = document.createElement('h3');
@@ -27156,25 +27482,39 @@ class OceanMetaverseApp {
 
       const img = document.createElement('img');
       img.className = 'fish-tile-img';
-      img.width = 200;
-      img.height = 200;
+      img.width = 256;
+      img.height = 256;
       img.alt = (discovered || isRevealedUnowned) ? mulseomT('book.species_3d_alt', { name: fish.name }) : mulseomT('book.undiscovered_alt');
 
       const showColoredThumb = Boolean(discovered || isRevealedUnowned);
+      const staticUrl = (this.creaturesMgr && typeof this.creaturesMgr.getStaticBookThumbUrl === 'function')
+        ? this.creaturesMgr.getStaticBookThumbUrl(fish, showColoredThumb, true)
+        : '';
       const cacheKey = (this.creaturesMgr && typeof this.creaturesMgr.getThumbCacheKey === 'function')
         ? this.creaturesMgr.getThumbCacheKey(fish, showColoredThumb, true)
         : `v75|${fish.id}|${showColoredThumb ? 1 : 0}|1`;
       const isCached = has3DThumb && this.creaturesMgr._thumbUrlCache && this.creaturesMgr._thumbUrlCache.has(cacheKey);
 
-      if (!has3DThumb) {
-        img.src = window.Game.getSpeciesIllustrationUrl(fish, showColoredThumb, true);
+      if (staticUrl) {
+        img.loading = idx < 12 ? 'eager' : 'lazy';
+        img.decoding = 'async';
+        img.src = staticUrl;
+        img.onerror = () => {
+          img.onerror = null;
+          if (this.creaturesMgr && this.creaturesMgr._failedStaticThumbs) {
+            this.creaturesMgr._failedStaticThumbs.add(staticUrl);
+          }
+          if (has3DThumb) {
+            img.src = this.creaturesMgr.getCreatureThumbnailUrl(fish, showColoredThumb, true, this.renderer, { forceLiveRender: true });
+          }
+        };
       } else if (isCached) {
         img.src = this.creaturesMgr._thumbUrlCache.get(cacheKey);
-      } else {
-        img.src = (window.Game && typeof window.Game.getSpeciesIllustrationUrl === 'function')
-          ? window.Game.getSpeciesIllustrationUrl(fish, showColoredThumb, true)
-          : placeholderSrc;
+      } else if (has3DThumb) {
+        img.src = placeholderSrc;
         pendingQueue.push({ card, img, fish, showColoredThumb, queued: false, done: false });
+      } else {
+        img.src = placeholderSrc;
       }
 
       if (!discovered && affPct > 0) {
@@ -27267,7 +27607,7 @@ class OceanMetaverseApp {
             try { this._bookThumbObserver.unobserve(job.card); } catch (e) {}
           }
           if (job.img && job.img.isConnected) {
-            job.img.src = this.creaturesMgr.getCreatureThumbnailUrl(job.fish, job.showColoredThumb, true, this.renderer);
+            job.img.src = this.creaturesMgr.getCreatureThumbnailUrl(job.fish, job.showColoredThumb, true, this.renderer, { forceLiveRender: true });
           }
           break;
         }
@@ -29356,9 +29696,41 @@ class OceanMetaverseApp {
     if (!this._realmBgTmp) {
       this._realmBgTmp = new window.THREE.Color();
     }
-    const targetBg = realmTint
+    const baseTargetBg = realmTint
       ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
       : (viewUnderwater ? this.underwaterColor : this.skyColor);
+
+    // [v543] 바다의 기적 시네마틱 조명·안개·하늘 색보정 (사전 할당 임시 색상으로 GC 0건)
+    const isMiracleSpace = this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary';
+    const mState = (isMiracleSpace && this.world && typeof this.world.getMiracleAtmosphereState === 'function')
+      ? this.world.getMiracleAtmosphereState()
+      : null;
+    const mId = mState && mState.blend > 0.002 ? mState.id : null;
+    const mBlend = mId ? (this.activeSpace === 'my_sanctuary' ? mState.blend * 0.72 : mState.blend) : 0;
+
+    let targetBg = baseTargetBg;
+    if (mBlend > 0.002 && mId) {
+      if (!this._miracleBgTmp) this._miracleBgTmp = new window.THREE.Color();
+      if (!this._miracleHemiSkyTmp) this._miracleHemiSkyTmp = new window.THREE.Color();
+      if (!this._miracleHemiGroundTmp) this._miracleHemiGroundTmp = new window.THREE.Color();
+      if (!this._miracleDirColTmp) this._miracleDirColTmp = new window.THREE.Color();
+
+      this._miracleBgTmp.copy(baseTargetBg);
+      if (mId === 'bluetears') {
+        const bgMix = viewUnderwater ? 0.62 : (mood.id === 'day' ? 0.78 : (mood.id === 'sunset' ? 0.62 : 0.36));
+        this._miracleBgTmp.lerp(this._miracleDirColTmp.set(viewUnderwater ? '#072a46' : '#0c2344'), bgMix * mBlend);
+      } else if (mId === 'whalebreach') {
+        const wBgHex = viewUnderwater
+          ? '#165a78'
+          : (mood.id === 'moonlight' ? '#132a4a' : (mood.id === 'sunset' ? '#d8907c' : '#7ec2de'));
+        this._miracleBgTmp.lerp(this._miracleDirColTmp.set(wBgHex), 0.46 * mBlend);
+      } else {
+        const jMix = viewUnderwater ? 0.56 : (mood.id === 'day' ? 0.70 : (mood.id === 'sunset' ? 0.56 : 0.38));
+        this._miracleBgTmp.lerp(this._miracleDirColTmp.set(viewUnderwater ? '#1b1a46' : '#241c48'), jMix * mBlend);
+      }
+      targetBg = this._miracleBgTmp;
+    }
+
     this.currentBgColor.lerp(targetBg, rate);
     this.scene.background = this.currentBgColor;
     this.scene.fog.color.copy(this.currentBgColor);
@@ -29374,7 +29746,11 @@ class OceanMetaverseApp {
 
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
-      const targetAmb = isDayUw ? 0.265 : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035));
+      let targetAmb = isDayUw ? 0.265 : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035));
+      if (mBlend > 0.002 && mId && mood.id === 'day' && !viewUnderwater) {
+        if (mId === 'bluetears') targetAmb *= (1 - 0.26 * mBlend);
+        else if (mId === 'jellyparade') targetAmb *= (1 - 0.18 * mBlend);
+      }
       this.ambientLight.intensity += (targetAmb - this.ambientLight.intensity) * rate;
     }
 
@@ -29384,24 +29760,62 @@ class OceanMetaverseApp {
     if (!this._underHemiSkyTmp) {
       this._underHemiSkyTmp = new window.THREE.Color();
     }
-    const desiredHemiSky = realmTint
+    let desiredHemiSky = realmTint
       ? this._underHemiSkyTmp.set(realmTint.hemiSky)
       : ((viewUnderwater && mood.underHemiSky)
           ? this._underHemiSkyTmp.set(mood.underHemiSky)
           : this.targetHemiSky);
-    const desiredHemiGround = realmTint
+    let desiredHemiGround = realmTint
       ? this._underHemiGroundTmp.set(realmTint.hemiGround)
       : ((viewUnderwater && mood.underHemiGround)
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
-    const desiredHemiInt = isDayUw ? 0.24 : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt);
+    let desiredHemiInt = isDayUw ? 0.24 : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt);
+
+    let desiredDirCol = this.targetDirCol;
+    let targetDirInt = isDayUw ? 0.64 : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt);
+
+    if (mBlend > 0.002 && mId) {
+      this._miracleHemiSkyTmp.copy(desiredHemiSky);
+      this._miracleHemiGroundTmp.copy(desiredHemiGround);
+      this._miracleDirColTmp.copy(desiredDirCol);
+      if (mId === 'bluetears') {
+        this._miracleHemiSkyTmp.lerp(this._realmBgTmp.set('#58c8eb'), 0.72 * mBlend);
+        this._miracleHemiGroundTmp.lerp(this._realmBgTmp.set('#143558'), 0.72 * mBlend);
+        this._miracleDirColTmp.lerp(this._realmBgTmp.set('#8ceaff'), 0.68 * mBlend);
+        if (mood.id === 'day' && !viewUnderwater) {
+          desiredHemiInt *= (1 - 0.30 * mBlend);
+          targetDirInt *= (1 - 0.30 * mBlend);
+        }
+      } else if (mId === 'whalebreach') {
+        const wSky = mood.id === 'moonlight' ? '#a4d4ff' : '#ffebca';
+        const wDir = mood.id === 'moonlight' ? '#c8e6ff' : '#ffdea8';
+        this._miracleHemiSkyTmp.lerp(this._realmBgTmp.set(wSky), 0.56 * mBlend);
+        this._miracleHemiGroundTmp.lerp(this._realmBgTmp.set('#3d7a96'), 0.42 * mBlend);
+        this._miracleDirColTmp.lerp(this._realmBgTmp.set(wDir), 0.64 * mBlend);
+        if (!viewUnderwater) {
+          desiredHemiInt += 0.08 * mBlend;
+          targetDirInt += 0.16 * mBlend;
+        }
+      } else {
+        this._miracleHemiSkyTmp.lerp(this._realmBgTmp.set('#e2b6ff'), 0.68 * mBlend);
+        this._miracleHemiGroundTmp.lerp(this._realmBgTmp.set('#3b2a66'), 0.68 * mBlend);
+        this._miracleDirColTmp.lerp(this._realmBgTmp.set('#f5c8ff'), 0.64 * mBlend);
+        if (mood.id === 'day' && !viewUnderwater) {
+          desiredHemiInt *= (1 - 0.22 * mBlend);
+          targetDirInt *= (1 - 0.22 * mBlend);
+        }
+      }
+      desiredHemiSky = this._miracleHemiSkyTmp;
+      desiredHemiGround = this._miracleHemiGroundTmp;
+      desiredDirCol = this._miracleDirColTmp;
+    }
 
     this.hemiLight.color.lerp(desiredHemiSky, rate);
     this.hemiLight.groundColor.lerp(desiredHemiGround, rate);
     this.hemiLight.intensity += (desiredHemiInt - this.hemiLight.intensity) * rate;
 
-    const targetDirInt = isDayUw ? 0.64 : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt);
-    this.dirLight.color.lerp(this.targetDirCol, rate);
+    this.dirLight.color.lerp(desiredDirCol, rate);
     this.dirLight.intensity += (targetDirInt - this.dirLight.intensity) * rate;
 
     if (this.scene.fog && typeof this.scene.fog.near === 'number') {
