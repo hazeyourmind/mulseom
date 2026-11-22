@@ -2371,7 +2371,7 @@ class OceanMetaverseApp {
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
     this._refreshSpotsButtonLabel();
-    this._refreshAttendanceDot();
+    this._syncProfileShellInboxBtn();
     this._updateBookBadge();
     this._refreshAccountUI();
     this._updateSanctuaryHUD();
@@ -2624,7 +2624,7 @@ class OceanMetaverseApp {
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
     this._refreshSpotsButtonLabel();
-    this._refreshAttendanceDot();
+    this._syncProfileShellInboxBtn();
     this._updateBookBadge();
     this._syncActiveBuddyChipUI();
     this._syncMyOnlineProfile();
@@ -5432,7 +5432,7 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel();
     this.closeDiverCardPopover();
     this.clearPendingHotSpringSeat();
-    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'attendance-stamp-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -11953,7 +11953,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'attendance-stamp-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -15466,21 +15466,6 @@ class OceanMetaverseApp {
       this.focusTimer.poseActive = false;
       this.focusTimer.remainSec = 0;
     }
-    // 로컬 출석 캐시 보조 복원
-    try {
-      const raw = localStorage.getItem('mulseom_attendance_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.lastDate) {
-          if (!this.attendance || !this.attendance.lastDate || parsed.lastDate > this.attendance.lastDate) {
-            this.attendance = {
-              lastDate: String(parsed.lastDate || ''),
-              streak: Math.max(0, Math.floor(Number(parsed.streak) || 0))
-            };
-          }
-        }
-      }
-    } catch (e) {}
 
     const openShellInboxBtn = document.getElementById('account-open-shell-inbox-btn');
     if (openShellInboxBtn && !openShellInboxBtn.dataset.bound) {
@@ -15498,55 +15483,7 @@ class OceanMetaverseApp {
         }
       });
     }
-    const modal = document.getElementById('attendance-stamp-modal');
-    const closeBtn = document.getElementById('att-close-btn');
-    const claimBtn = document.getElementById('att-claim-btn');
-    if (closeBtn && !closeBtn.dataset.bound) {
-      closeBtn.dataset.bound = '1';
-      closeBtn.addEventListener('click', () => {
-        if (this.sound) this.sound.playPop();
-        if (modal) modal.classList.add('hidden');
-      });
-    }
-    if (modal && !modal.dataset.bound) {
-      modal.dataset.bound = '1';
-      modal.addEventListener('click', e => {
-        if (e.target === modal) modal.classList.add('hidden');
-      });
-    }
-    if (claimBtn && !claimBtn.dataset.bound) {
-      claimBtn.dataset.bound = '1';
-      claimBtn.addEventListener('click', () => {
-        this.claimDailyAttendanceStamp();
-      });
-    }
-    this._refreshAttendanceDot();
-  }
-
-  _getAttendanceRewardDefs() {
-    return [
-      { day: 1, starsand: 10, food: 0 },
-      { day: 2, starsand: 10, food: 2 },
-      { day: 3, starsand: 20, food: 3 },
-      { day: 4, starsand: 15, food: 2 },
-      { day: 5, starsand: 20, food: 3 },
-      { day: 6, starsand: 25, food: 3 },
-      { day: 7, starsand: 50, food: 5 }
-    ];
-  }
-
-  _canClaimDailyAttendanceToday() {
-    const kst = this._getKstDateInfo();
-    const last = String((this.attendance && this.attendance.lastDate) || '');
-    return last !== kst.key;
-  }
-
-  _getNextAttendanceDayNumber() {
-    const curStreak = Math.max(0, Math.floor(Number(this.attendance && this.attendance.streak) || 0));
-    if (!this._canClaimDailyAttendanceToday()) {
-      return Math.max(1, Math.min(7, curStreak || 1));
-    }
-    return (curStreak % 7) + 1;
+    this._syncProfileShellInboxBtn();
   }
 
   _syncProfileShellInboxBtn() {
@@ -15562,126 +15499,6 @@ class OceanMetaverseApp {
     btn.textContent = totalUnread > 0
       ? (isEn ? `Shell Inbox · ${totalUnread}` : `조개편지함 · ${totalUnread}`)
       : (isEn ? 'Shell Inbox' : '조개편지함');
-  }
-
-  _refreshAttendanceDot() {
-    const dot = document.getElementById('account-attendance-dot');
-    if (dot) {
-      dot.classList.add('hidden');
-    }
-    this._syncProfileShellInboxBtn();
-  }
-
-  openAttendanceStampModal() {
-    return;
-    const modal = document.getElementById('attendance-stamp-modal');
-    if (!modal) return;
-    if (this.sound) {
-      this.sound.ensureReady();
-      this.sound.playPop();
-    }
-    this._renderAttendanceStampModal();
-    modal.classList.remove('hidden');
-  }
-
-  _renderAttendanceStampModal() {
-    const grid = document.getElementById('att-stamp-grid');
-    const claimBtn = document.getElementById('att-claim-btn');
-    const titleEl = document.getElementById('att-modal-title');
-    const subEl = document.getElementById('att-modal-sub');
-    if (!grid || !claimBtn) return;
-
-    const isEn = mulseomLang() === 'en';
-    const defs = this._getAttendanceRewardDefs();
-    const canClaim = this._canClaimDailyAttendanceToday();
-    const curStreak = Math.max(0, Math.floor(Number(this.attendance && this.attendance.streak) || 0));
-    const completedDays = canClaim ? (curStreak % 7) : (curStreak > 0 ? ((curStreak - 1) % 7) + 1 : 0);
-    const todayTargetDay = canClaim ? (completedDays + 1) : 0;
-
-    if (titleEl) {
-      titleEl.textContent = isEn ? '7-Day Attendance Stamp' : '7일 출석 도장판';
-    }
-    if (subEl) {
-      subEl.textContent = canClaim
-        ? (isEn ? `Stamp Day ${todayTargetDay} today to collect your reward!` : `오늘 ${todayTargetDay}일차 도장을 찍고 보상을 받아가세요.`)
-        : (isEn ? `Day ${completedDays} stamped! Come back tomorrow for the next stamp.` : `오늘 ${completedDays}일차 출석 완료! 내일 또 만나요.`);
-    }
-
-    grid.innerHTML = '';
-    defs.forEach(d => {
-      const isStamped = d.day <= completedDays;
-      const isToday = canClaim && d.day === todayTargetDay;
-      const cell = document.createElement('div');
-      cell.className = 'att-day-cell'
-        + (d.day === 7 ? ' day-7' : '')
-        + (isStamped ? ' stamped' : '')
-        + (isToday ? ' is-today' : '');
-      const rewardStr = d.food > 0
-        ? (isEn ? `★${d.starsand} · Food ${d.food}` : `별모래 ${d.starsand} · 먹이 ${d.food}`)
-        : (isEn ? `★${d.starsand}` : `별모래 ${d.starsand}`);
-      const markStr = isStamped
-        ? (isEn ? '✓ Stamped' : '✓ 완료')
-        : (isToday ? (isEn ? 'Today!' : '오늘 받기') : '');
-      cell.innerHTML = `
-        <div class="att-day-num title-font">${isEn ? `Day ${d.day}` : `${d.day}일차`}</div>
-        <div class="att-day-reward">${rewardStr}</div>
-        ${markStr ? `<div class="att-day-mark title-font">${markStr}</div>` : ''}
-      `;
-      grid.appendChild(cell);
-    });
-
-    claimBtn.disabled = !canClaim;
-    claimBtn.textContent = canClaim
-      ? (isEn ? `Stamp Day ${todayTargetDay}` : `${todayTargetDay}일차 출석 도장 찍기`)
-      : (isEn ? 'Stamped Today ✓' : '오늘 출석 완료 ✓');
-  }
-
-  claimDailyAttendanceStamp() {
-    if (!this._canClaimDailyAttendanceToday()) return;
-    const kst = this._getKstDateInfo();
-    const defs = this._getAttendanceRewardDefs();
-    const prevStreak = Math.max(0, Math.floor(Number(this.attendance && this.attendance.streak) || 0));
-    const nextDay = (prevStreak % 7) + 1;
-    const def = defs[nextDay - 1] || defs[0];
-
-    this.attendance = {
-      lastDate: kst.key,
-      streak: nextDay
-    };
-    try {
-      localStorage.setItem('mulseom_attendance_v1', JSON.stringify(this.attendance));
-    } catch (e) {}
-
-    this.addTreasure('starsand', def.starsand, true);
-    if (def.food > 0) {
-      this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + def.food);
-      this._syncMyCustomFishBadgeUI();
-    }
-    this._saveUserProfile();
-    this._refreshAttendanceDot();
-    this._renderAttendanceStampModal();
-
-    if (this.sound) {
-      this.sound.ensureReady();
-      if (typeof this.sound.playTreasureChime === 'function') {
-        this.sound.playTreasureChime(this.playerPos);
-      } else {
-        this.sound.playPop();
-      }
-    }
-    if (this.player && typeof this.player.triggerEmote === 'function') {
-      this.player.triggerEmote(nextDay === 7 ? 'dance' : 'cheer', 2.4);
-    }
-    const isEn = mulseomLang() === 'en';
-    const desc = def.food > 0
-      ? (isEn ? `Starsand +${def.starsand} · Fish Food +${def.food}` : `별모래 +${def.starsand} · 물고기 먹이 +${def.food}`)
-      : (isEn ? `Starsand +${def.starsand}` : `별모래 +${def.starsand}`);
-    this.showToast(
-      '📅',
-      isEn ? `Day ${nextDay} Attendance Stamped!` : `${nextDay}일차 출석 도장 완료!`,
-      desc,
-      4400
-    );
   }
 
   _renderTimerModal() {}
@@ -28724,7 +28541,6 @@ class OceanMetaverseApp {
         'mochi-npc-dialog',
         'coco-npc-dialog',
         'welcome-brief-modal',
-        'attendance-stamp-modal',
         'pwa-install-guide-modal',
         'mochi-shop-modal',
         'photo-studio-modal'
@@ -28976,7 +28792,6 @@ class OceanMetaverseApp {
         'sound-mixer-modal',
         'channel-modal',
         'welcome-brief-modal',
-        'attendance-stamp-modal',
         'mochi-shop-modal',
         'photo-studio-modal'
       ];
@@ -39485,7 +39300,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'attendance-stamp-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
