@@ -12761,7 +12761,7 @@ class OceanMetaverseApp {
       if (isLocked) {
         const lock = document.createElement('span');
         lock.className = 'w-item-lock';
-        lock.textContent = '';
+        lock.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
         btn.appendChild(lock);
 
         const costTag = document.createElement('span');
@@ -17346,6 +17346,12 @@ class OceanMetaverseApp {
       if (this.isWardrobeOpen) {
         this._focusCameraForWardrobe(true);
       }
+      if (this._resizeUiSyncTimer) clearTimeout(this._resizeUiSyncTimer);
+      this._resizeUiSyncTimer = setTimeout(() => {
+        if (typeof this._syncSpaceReturnBarUI === 'function') {
+          this._syncSpaceReturnBarUI();
+        }
+      }, 120);
     });
 
     window.addEventListener('keydown', e => {
@@ -28654,6 +28660,8 @@ class OceanMetaverseApp {
     let remoteVisibleCount = 0;
     const maxRemoteLabels = 22;
     const maxRemoteDistSq = 34 * 34;
+    const placedBubbles = [];
+    const isMob = this._isMobileLayout();
 
     for (let i = 0, len = this.labelItems.length; i < len; i++) {
       const item = this.labelItems[i];
@@ -28739,7 +28747,7 @@ class OceanMetaverseApp {
       }
       proj.project(this.camera);
 
-      if (proj.z > 1 || proj.x < -1.15 || proj.x > 1.15 || proj.y < -1.15 || proj.y > 1.15) {
+      if (proj.z > 1 || proj.x < -1.06 || proj.x > 1.06 || proj.y < -1.08 || proj.y > 1.08) {
         hideLabelDOM(item, false);
         continue;
       }
@@ -28755,8 +28763,23 @@ class OceanMetaverseApp {
         item._domOpacity = '1';
       }
 
-      const x = (proj.x * 0.5 + 0.5) * viewW;
-      const y = (-proj.y * 0.5 + 0.5) * viewH;
+      let x = (proj.x * 0.5 + 0.5) * viewW;
+      let y = (-proj.y * 0.5 + 0.5) * viewH;
+      const hasBubble = Boolean(item.bubbleTimer > 0 && item.bubble && item.bubble.style.display !== 'none');
+      if (hasBubble) {
+        const halfW = Math.min(viewW * 0.44, isMob ? 92 : 102);
+        x = Math.max(halfW + 8, Math.min(viewW - halfW - 8, x));
+        y = Math.max(isMob ? 128 : 96, Math.min(viewH - 86, y));
+        for (let k = 0; k < placedBubbles.length; k++) {
+          const pb = placedBubbles[k];
+          if (Math.abs(x - pb.x) < 156 && Math.abs(y - pb.y) < 42) {
+            y = Math.max(76, pb.y - 46);
+          }
+        }
+        placedBubbles.push({ x, y });
+      } else {
+        x = Math.max(44, Math.min(viewW - 44, x));
+      }
       if (Math.abs(x - (item._qx || 0)) > 0.05 || Math.abs(y - (item._qy || 0)) > 0.05) {
         item._qx = x;
         item._qy = y;

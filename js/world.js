@@ -1846,6 +1846,7 @@ class IslandOceanWorld {
       color: new THREE.Color('#ffffff'),
       fog: false
     });
+    this.cloudVolumeMat.customProgramCacheKey = () => 'mulseom_cloud_v1';
     this.cloudVolumeMat.onBeforeCompile = (shader) => {
       shader.uniforms.uCloudTop = this.cloudUniforms.uCloudTop;
       shader.uniforms.uCloudMid = this.cloudUniforms.uCloudMid;
@@ -2455,6 +2456,7 @@ class IslandOceanWorld {
       metalness: 0.0,
       dithering: true
     });
+    mat.customProgramCacheKey = () => 'mulseom_terrain_v1';
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uIsUnderwater = terrainBoundaryUniforms.uIsUnderwater;
       shader.vertexShader = 'varying vec2 vTerrainXZ;\nvarying float vTerrainY;\n' + shader.vertexShader.replace(
@@ -2955,6 +2957,7 @@ class IslandOceanWorld {
       depthWrite: false,
       dithering: true
     });
+    waterMat.customProgramCacheKey = () => 'mulseom_water_v1';
     waterMat.onBeforeCompile = (shader) => {
       shader.uniforms.uIsUnderwater = waterBoundaryUniforms.uIsUnderwater;
       shader.uniforms.uSpaceMode = waterBoundaryUniforms.uSpaceMode;
@@ -3170,6 +3173,7 @@ class IslandOceanWorld {
       side: THREE.DoubleSide,
       depthWrite: false
     });
+    this.waterSubMat.customProgramCacheKey = () => 'mulseom_watersub_v1';
     this.waterSubMat.onBeforeCompile = (shader) => {
       shader.uniforms.uIsUnderwater = waterBoundaryUniforms.uIsUnderwater;
       shader.uniforms.uSpaceMode = waterBoundaryUniforms.uSpaceMode;
@@ -3243,6 +3247,7 @@ class IslandOceanWorld {
       side: THREE.FrontSide,
       depthWrite: false
     });
+    sunWinMat.customProgramCacheKey = () => 'mulseom_sunwin_v1';
     sunWinMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = waterBoundaryUniforms.uTime;
       shader.vertexShader =

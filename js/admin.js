@@ -338,6 +338,48 @@
   // -------------------------------------------------------------------------
   // 1) 이용자 통계 (DB) 렌더링
   // -------------------------------------------------------------------------
+  var DEVICE_ENV_LABELS = {
+    inapp_ig: '📱 인스타 인앱',
+    inapp_threads: '🧵 스레드 인앱',
+    inapp_kakao: '💬 카톡 인앱',
+    inapp_naver: '🟢 네이버 인앱',
+    inapp_fb: '📘 페북 인앱',
+    inapp_line: '💚 라인 인앱',
+    inapp_other: '📱 기타 인앱',
+    pwa: '📲 PWA 앱',
+    mobile_web: '🌐 모바일 웹',
+    pc: '💻 PC 웹',
+    unknown: '미수집(이전)'
+  };
+
+  function formatDeviceEnvTag(env, loadMs) {
+    var e = String(env || '').trim();
+    var ms = Number(loadMs) || 0;
+    if (!e && ms <= 0) return '';
+    var label = DEVICE_ENV_LABELS[e] || (e || '환경');
+    var loadText = ms > 0 ? ' · ' + (ms / 1000).toFixed(1) + '초' : '';
+    return '<div class="sub-dim" style="margin-top:2px;">' + escapeHtml(label + loadText) + '</div>';
+  }
+
+  function formatInflowRefLabel(ref) {
+    var r = String(ref || 'direct');
+    var map = {
+      direct: 'direct (일반 웹 직접)',
+      'inapp:ig': '📱 inapp:ig (인스타 인앱)',
+      'inapp:kakao': '💬 inapp:kakao (카톡 인앱)',
+      'inapp:threads': '🧵 inapp:threads (스레드 인앱)',
+      'inapp:naver': '🟢 inapp:naver (네이버 인앱)',
+      'inapp:fb': '📘 inapp:fb (페북 인앱)',
+      'inapp:line': '💚 inapp:line (라인 인앱)',
+      'inapp:other': '📱 inapp:other (기타 인앱)',
+      pwa: '📲 pwa (설치 앱)',
+      seo_asmr: '🔎 seo_asmr (검색/ASMR)',
+      seo_guide: '🔎 seo_guide (검색/가이드)',
+      itch: '🕹️ itch (itch.io)'
+    };
+    return map[r] || r;
+  }
+
   // 홍보 채널별 유입 경로 카드 (?ref= 링크 집계) — admin.html 수정 없이 조회 구간 요약 아래에 동적으로 붙임
   function renderInflowSources(inflow, rangeLabel) {
     var anchor = document.getElementById('admin-range-summary');
@@ -360,15 +402,78 @@
     }
     var rows = Array.isArray(inflow.bySessionRef) ? inflow.bySessionRef : [];
     var total = Math.max(1, Number(inflow.totalVisitors) || 0);
-    var html = '<strong>📣 유입 경로 · ' + esc(rangeLabel || '') + '</strong> <span style="opacity:.7">(일자·방문자당 1회, 운영자 제외)</span>';
+    var html = '<strong>📣 유입 경로별 규모 · 체류 · 전환 · ' + esc(rangeLabel || '') + '</strong> <span style="opacity:.7">(일자·방문자당 1회, 운영자 제외)</span>';
     if (rows.length === 0) {
       html += '<br />이 구간에 기록된 유입이 없어요.';
     } else {
-      html += '<table style="width:100%;margin-top:6px;border-collapse:collapse">';
+      html += '<table style="width:100%;margin-top:8px;border-collapse:collapse">';
+      html += '<tr style="border-bottom:1px solid rgba(255,255,255,0.12);opacity:.75;font-size:12px;">' +
+        '<th style="text-align:left;padding:3px 0;">유입 경로</th>' +
+        '<th style="text-align:right;padding:3px 6px;">방문자(비중)</th>' +
+        '<th style="text-align:right;padding:3px 6px;">평균체류</th>' +
+        '<th style="text-align:right;padding:3px 6px;">3분+ 몰입</th>' +
+        '<th style="text-align:right;padding:3px 0;">회원</th></tr>';
       rows.forEach(function (r) {
-        var pct = Math.round((Number(r.visitors) || 0) / total * 1000) / 10;
-        html += '<tr><td style="padding:2px 0">' + esc(r.ref) + '</td>' +
-          '<td style="text-align:right;padding:2px 0;white-space:nowrap">' + formatNumber(Number(r.visitors) || 0) + '명 · ' + pct + '%</td></tr>';
+        var vis = Number(r.visitors) || 0;
+        var pct = Math.round(vis / total * 1000) / 10;
+        var avgStay = Number(r.avgStaySec) || 0;
+        var over3mPct = Number(r.over3mPct) || 0;
+        var members = Number(r.members) || 0;
+        html += '<tr><td style="padding:3px 0;">' + esc(formatInflowRefLabel(r.ref)) + '</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + formatNumber(vis) + '명 <span style="opacity:.65">(' + pct + '%)</span></td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + formatDurationKo(avgStay) + '</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + over3mPct + '%</td>' +
+          '<td style="text-align:right;padding:3px 0;white-space:nowrap;">' + formatNumber(members) + '명</td></tr>';
+      });
+      html += '</table>';
+    }
+    if (inflow.note) {
+      html += '<div style="margin-top:6px;font-size:11.5px;opacity:.68;">' + esc(inflow.note) + '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  function renderDeviceBreakdown(deviceBreakdown, rangeLabel) {
+    var inflowBox = document.getElementById('admin-inflow-sources');
+    var anchor = inflowBox || document.getElementById('admin-range-summary');
+    if (!anchor || !anchor.parentNode) return;
+    var box = document.getElementById('admin-device-breakdown');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'admin-device-breakdown';
+      box.style.cssText = 'margin:12px 0 4px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:13px;line-height:1.6;';
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    }
+    if (!deviceBreakdown || deviceBreakdown.status !== 'collected') {
+      box.innerHTML = '<strong>📱 실행 환경별 이탈 · 로딩 진단</strong><br /><span style="opacity:.75">새 버전 접속부터 환경과 3D 로딩 시간이 수집됩니다.</span>';
+      return;
+    }
+    var items = Array.isArray(deviceBreakdown.items) ? deviceBreakdown.items : [];
+    var html = '<strong>📱 실행 환경별 이탈 · 로딩 진단 · ' + escapeHtml(rangeLabel || '') + '</strong> <span style="opacity:.7">(인앱 3D 랙 vs 일반 웹 비교)</span>';
+    if (items.length === 0) {
+      html += '<div style="margin-top:6px;opacity:.75;">이 구간에 기록된 환경 데이터가 없어요.</div>';
+    } else {
+      html += '<table style="width:100%;margin-top:8px;border-collapse:collapse">' +
+        '<tr style="border-bottom:1px solid rgba(255,255,255,0.12);opacity:.75;font-size:12px;">' +
+        '<th style="text-align:left;padding:3px 0;">실행 환경</th>' +
+        '<th style="text-align:right;padding:3px 6px;">방문자</th>' +
+        '<th style="text-align:right;padding:3px 6px;">평균 로딩</th>' +
+        '<th style="text-align:right;padding:3px 6px;">15초 이탈</th>' +
+        '<th style="text-align:right;padding:3px 6px;">무이동 이탈</th>' +
+        '<th style="text-align:right;padding:3px 6px;">3분+ 몰입</th>' +
+        '<th style="text-align:right;padding:3px 0;">평균 체류</th></tr>';
+      items.forEach(function (it) {
+        var envLabel = DEVICE_ENV_LABELS[it.deviceEnv] || it.deviceEnv;
+        var loadStr = it.avgLoadMs > 0 ? (it.avgLoadMs / 1000).toFixed(1) + '초' : '-';
+        html += '<tr>' +
+          '<td style="padding:3px 0;">' + escapeHtml(envLabel) + '</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + formatNumber(it.visitors) + '명</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + escapeHtml(loadStr) + '</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + escapeHtml(String(it.bounce15sPct)) + '%</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + escapeHtml(String(it.zeroMovePct)) + '%</td>' +
+          '<td style="text-align:right;padding:3px 6px;white-space:nowrap;">' + escapeHtml(String(it.over3mPct)) + '%</td>' +
+          '<td style="text-align:right;padding:3px 0;white-space:nowrap;">' + formatDurationKo(it.avgStaySec) + '</td>' +
+          '</tr>';
       });
       html += '</table>';
     }
@@ -376,8 +481,9 @@
   }
 
   function renderFeatureUsage(featureUsage, rangeLabel) {
+    var deviceBox = document.getElementById('admin-device-breakdown');
     var inflowBox = document.getElementById('admin-inflow-sources');
-    var anchor = inflowBox || document.getElementById('admin-range-summary');
+    var anchor = deviceBox || inflowBox || document.getElementById('admin-range-summary');
     if (!anchor || !anchor.parentNode) return;
     var box = document.getElementById('admin-feature-usage');
     if (!box) {
@@ -440,6 +546,9 @@
     var range = data.range || { key: 'today', label: '오늘', days: 1, startDate: '-', endDate: '-' };
     try {
       renderInflowSources(data.inflowSources, range.label);
+    } catch (e) {}
+    try {
+      renderDeviceBreakdown(data.deviceBreakdown, range.label);
     } catch (e) {}
     try {
       renderFeatureUsage(data.featureUsage, range.label);
@@ -892,7 +1001,9 @@
               formatChannelBadge(v.room) +
               ' <strong>' +
               escapeHtml(v.nickname || '바다 여행자') +
-              '</strong></td>' +
+              '</strong>' +
+              formatDeviceEnvTag(v.deviceEnv, v.loadMs) +
+              '</td>' +
               '<td>' +
               memBadge +
               '</td>' +
@@ -1526,7 +1637,9 @@
               '</td>' +
               '<td><strong>' +
               escapeHtml(vName) +
-              '</strong></td>' +
+              '</strong>' +
+              formatDeviceEnvTag(v.deviceEnv, v.loadMs) +
+              '</td>' +
               '<td>' +
               memBadge +
               '</td>' +

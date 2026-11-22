@@ -214,6 +214,8 @@ export async function ensureSchema(env) {
         stay_version INTEGER NOT NULL DEFAULT 1,
         last_action TEXT NOT NULL DEFAULT '',
         activity_summary TEXT NOT NULL DEFAULT '',
+        device_env TEXT NOT NULL DEFAULT '',
+        load_ms INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (date_key, visit_token)
       )`
     ),
@@ -365,6 +367,8 @@ export async function ensureSchema(env) {
     )
   ]).catch(() => {});
   await env.DB.prepare(`ALTER TABLE shell_letters_archive ADD COLUMN topic TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN device_env TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN load_ms INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
 }
 
 export async function pruneOldOperationalDataInDb(env) {
@@ -587,6 +591,30 @@ function mergeActivitySummaries(a, b, c = '') {
   return nonWalkOnly.length > 0 ? nonWalkOnly[nonWalkOnly.length - 1] : nonEmpty[nonEmpty.length - 1];
 }
 
+const ALLOWED_DEVICE_ENVS = new Set([
+  'inapp_ig',
+  'inapp_threads',
+  'inapp_kakao',
+  'inapp_naver',
+  'inapp_fb',
+  'inapp_line',
+  'inapp_other',
+  'pwa',
+  'mobile_web',
+  'pc'
+]);
+
+export function sanitizeDeviceEnv(raw) {
+  const s = String(raw || '').trim().toLowerCase().slice(0, 24);
+  return ALLOWED_DEVICE_ENVS.has(s) ? s : '';
+}
+
+export function sanitizeLoadMs(raw) {
+  const n = Math.round(Number(raw) || 0);
+  if (!Number.isFinite(n) || n < 50 || n > 120000) return 0;
+  return n;
+}
+
 export function buildCanonicalVisitorKey(memberUid = '', anonymousId = '', fallbackToken = '') {
   const uid = String(memberUid || '').trim();
   if (uid) {
@@ -691,13 +719,15 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
         const stayVer = Math.max(1, Number(guestRow.stay_version) || 1);
         const lastAction = pickPreferredActionText(meta && meta.lastAction, guestRow.last_action);
         const activitySummary = mergeActivitySummaries(guestRow.activity_summary, meta && meta.activitySummary);
+        const deviceEnv = sanitizeDeviceEnv((meta && meta.deviceEnv) || guestRow.device_env);
+        const loadMs = sanitizeLoadMs((meta && meta.loadMs) || guestRow.load_ms);
 
         await env.DB.prepare(
           `INSERT INTO daily_visitors (
             date_key, visit_token, first_seen_at, last_seen_at, room,
             stay_sec, nickname, is_member, user_id, anonymous_id, session_count, is_admin,
-            active_stay_sec, stay_version, last_action, activity_summary
-          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`
+            active_stay_sec, stay_version, last_action, activity_summary, device_env, load_ms
+          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`
         ).bind(
           targetDate,
           memberKey,
@@ -713,7 +743,9 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
           activeStaySec,
           stayVer,
           lastAction,
-          activitySummary
+          activitySummary,
+          deviceEnv,
+          loadMs
         ).run();
       } else {
         // 이미 다른 기기 등에서 오늘 회원 행이 생성되어 있던 경우:
@@ -751,6 +783,8 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
           memberRow.activity_summary,
           meta && meta.activitySummary
         );
+        const mergedDeviceEnv = sanitizeDeviceEnv((meta && meta.deviceEnv) || guestRow.device_env || memberRow.device_env);
+        const mergedLoadMs = sanitizeLoadMs((meta && meta.loadMs) || guestRow.load_ms || memberRow.load_ms);
 
         await env.DB.prepare(
           `UPDATE daily_visitors SET
@@ -767,7 +801,9 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
             active_stay_sec = ?12,
             stay_version = ?13,
             last_action = CASE WHEN ?14 != '' THEN ?14 ELSE COALESCE(last_action, '') END,
-            activity_summary = CASE WHEN ?15 != '' THEN ?15 ELSE COALESCE(activity_summary, '') END
+            activity_summary = CASE WHEN ?15 != '' THEN ?15 ELSE COALESCE(activity_summary, '') END,
+            device_env = CASE WHEN ?16 != '' THEN ?16 ELSE COALESCE(device_env, '') END,
+            load_ms = CASE WHEN ?17 > 0 AND COALESCE(load_ms, 0) = 0 THEN ?17 ELSE COALESCE(load_ms, 0) END
            WHERE date_key = ?1 AND visit_token = ?2`
         ).bind(
           targetDate,
@@ -784,7 +820,9 @@ export async function linkAnonymousToMemberInDb(env, dateKey, anonymousId, membe
           mergedActiveStay,
           mergedStayVer,
           mergedLastAction,
-          mergedActivitySummary
+          mergedActivitySummary,
+          mergedDeviceEnv,
+          mergedLoadMs
         ).run();
       }
 
@@ -970,7 +1008,9 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
         await linkAnonymousToMemberInDb(env, dateKey, cleanAnon, cleanUid, now, {
           room,
           nickname: nick,
-          isAdmin: isAdmin === 1
+          isAdmin: isAdmin === 1,
+          deviceEnv: sanitizeDeviceEnv(meta && meta.deviceEnv),
+          loadMs: sanitizeLoadMs(meta && meta.loadMs)
         });
         const canonicalKeyAfterLink = buildCanonicalVisitorKey(cleanUid, cleanAnon, visitToken);
         await syncVisitSessionRecordInDb(env, {
@@ -993,7 +1033,9 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
       await linkAnonymousToMemberInDb(env, dateKey, cleanAnon, cleanUid, now, {
         room,
         nickname: nick,
-        isAdmin: isAdmin === 1
+        isAdmin: isAdmin === 1,
+        deviceEnv: sanitizeDeviceEnv(meta && meta.deviceEnv),
+        loadMs: sanitizeLoadMs(meta && meta.loadMs)
       });
     }
 
@@ -1002,6 +1044,8 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
     const activitySummary = sanitizeActivitySummary(meta && meta.activitySummary);
     const isIdleAction = isIdleActionText(lastAction) ? 1 : 0;
     const isIdleSummary = isIdleSummaryText(activitySummary) ? 1 : 0;
+    const deviceEnv = sanitizeDeviceEnv(meta && meta.deviceEnv);
+    const loadMs = sanitizeLoadMs(meta && meta.loadMs);
 
     // 원자적(Atomic) 방문 기록 및 30분 세션 판정:
     // - 최초 접속: session_count = 1
@@ -1011,9 +1055,9 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
       `INSERT INTO daily_visitors (
         date_key, visit_token, first_seen_at, last_seen_at, room,
         stay_sec, nickname, is_member, user_id, anonymous_id, session_count, is_admin,
-        active_stay_sec, stay_version, last_action, activity_summary
+        active_stay_sec, stay_version, last_action, activity_summary, device_env, load_ms
       )
-      VALUES (?1, ?2, ?3, ?3, ?4, 0, ?5, ?6, ?7, ?8, 1, ?9, 0, 2, ?10, ?11)
+      VALUES (?1, ?2, ?3, ?3, ?4, 0, ?5, ?6, ?7, ?8, 1, ?9, 0, 2, ?10, ?11, ?14, ?15)
       ON CONFLICT(date_key, visit_token) DO UPDATE SET
         session_count = CASE
           WHEN (?3 - daily_visitors.last_seen_at) >= 1800000 THEN COALESCE(daily_visitors.session_count, 1) + 1
@@ -1038,6 +1082,12 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
             THEN daily_visitors.activity_summary
           ELSE ?11
         END,
+        device_env = CASE WHEN ?14 != '' THEN ?14 ELSE COALESCE(daily_visitors.device_env, '') END,
+        load_ms = CASE
+          WHEN ?15 > 0 AND (COALESCE(daily_visitors.load_ms, 0) = 0 OR (?3 - daily_visitors.last_seen_at) >= 1800000)
+            THEN ?15
+          ELSE COALESCE(daily_visitors.load_ms, 0)
+        END,
         stay_version = 2`
     ).bind(
       String(dateKey),
@@ -1052,7 +1102,9 @@ export async function recordDailyVisitInDb(env, dateKey, visitToken, room = 'isl
       lastAction,
       activitySummary,
       isIdleAction,
-      isIdleSummary
+      isIdleSummary,
+      deviceEnv,
+      loadMs
     ).run();
 
     await syncVisitSessionRecordInDb(env, {
@@ -1100,14 +1152,16 @@ export async function addDailyStayInDb(env, dateKey, visitToken, addSec = 0, met
     const activitySummary = sanitizeActivitySummary(meta && meta.activitySummary);
     const isIdleAction = isIdleActionText(lastAction) ? 1 : 0;
     const isIdleSummary = isIdleSummaryText(activitySummary) ? 1 : 0;
+    const deviceEnv = sanitizeDeviceEnv(meta && meta.deviceEnv);
+    const loadMs = sanitizeLoadMs(meta && meta.loadMs);
 
     await env.DB.prepare(
       `INSERT INTO daily_visitors (
         date_key, visit_token, first_seen_at, last_seen_at, room,
         stay_sec, nickname, is_member, user_id, anonymous_id, session_count, is_admin,
-        active_stay_sec, stay_version, last_action, activity_summary
+        active_stay_sec, stay_version, last_action, activity_summary, device_env, load_ms
       )
-      VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?5, 2, ?11, ?12)
+      VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?5, 2, ?11, ?12, ?15, ?16)
       ON CONFLICT(date_key, visit_token) DO UPDATE SET
         session_count = CASE
           WHEN (?3 - daily_visitors.last_seen_at) >= 1800000 THEN COALESCE(daily_visitors.session_count, 1) + 1
@@ -1134,6 +1188,12 @@ export async function addDailyStayInDb(env, dateKey, visitToken, addSec = 0, met
           WHEN ?14 = 1 AND COALESCE(daily_visitors.activity_summary, '') != '' AND (?3 - daily_visitors.last_seen_at) < 1800000
             THEN daily_visitors.activity_summary
           ELSE ?12
+        END,
+        device_env = CASE WHEN ?15 != '' THEN ?15 ELSE COALESCE(daily_visitors.device_env, '') END,
+        load_ms = CASE
+          WHEN ?16 > 0 AND (COALESCE(daily_visitors.load_ms, 0) = 0 OR (?3 - daily_visitors.last_seen_at) >= 1800000)
+            THEN ?16
+          ELSE COALESCE(daily_visitors.load_ms, 0)
         END`
     ).bind(
       String(dateKey),
@@ -1149,7 +1209,9 @@ export async function addDailyStayInDb(env, dateKey, visitToken, addSec = 0, met
       lastAction,
       activitySummary,
       isIdleAction,
-      isIdleSummary
+      isIdleSummary,
+      deviceEnv,
+      loadMs
     ).run();
 
     await syncVisitSessionRecordInDb(env, {
@@ -1362,7 +1424,9 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
               COALESCE(user_id, '') AS user_id,
               COALESCE(anonymous_id, '') AS anonymous_id,
               COALESCE(last_action, '') AS last_action,
-              COALESCE(activity_summary, '') AS activity_summary
+              COALESCE(activity_summary, '') AS activity_summary,
+              COALESCE(device_env, '') AS device_env,
+              COALESCE(load_ms, 0) AS load_ms
        FROM daily_visitors
        WHERE COALESCE(is_admin, 0) = 0
        ORDER BY date_key DESC, last_seen_at DESC
@@ -1390,7 +1454,9 @@ export async function getAdminDbStats(env, days = 30, liveOnlineTokens = []) {
         staySec,
         isOnline,
         lastAction: String(v.last_action || ''),
-        activitySummary: String(v.activity_summary || '')
+        activitySummary: String(v.activity_summary || ''),
+        deviceEnv: String(v.device_env || ''),
+        loadMs: Math.max(0, Number(v.load_ms) || 0)
       };
     });
 

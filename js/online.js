@@ -615,12 +615,46 @@
   }
 
   var ANON_ID_STORAGE_KEY = 'mulseom_anon_id_v1';
+  var INAPP_REF_MAP = {
+    inapp_ig: 'inapp:ig',
+    inapp_threads: 'inapp:threads',
+    inapp_kakao: 'inapp:kakao',
+    inapp_naver: 'inapp:naver',
+    inapp_fb: 'inapp:fb',
+    inapp_line: 'inapp:line',
+    inapp_other: 'inapp:other',
+    pwa: 'pwa'
+  };
+
+  function detectDeviceEnvClient() {
+    var ua = '';
+    try {
+      ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    } catch (e) {}
+    if (/Instagram/i.test(ua)) return 'inapp_ig';
+    if (/Barcelona|Threads/i.test(ua)) return 'inapp_threads';
+    if (/KAKAOTALK/i.test(ua)) return 'inapp_kakao';
+    if (/NAVER\(|NaverApp/i.test(ua)) return 'inapp_naver';
+    if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'inapp_fb';
+    if (/Line\//i.test(ua)) return 'inapp_line';
+    if (/DaumApps|Everytime|Band\/|\bwv\b/i.test(ua)) return 'inapp_other';
+    try {
+      var isStandalone =
+        (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        (typeof navigator !== 'undefined' && navigator.standalone === true);
+      if (isStandalone) return 'pwa';
+    } catch (e) {}
+    if (/Mobi|Android|iPhone|iPad|iPod/i.test(ua)) return 'mobile_web';
+    return 'pc';
+  }
+
   // 홍보 채널별 유입 경로 기록 (?ref=threads / ig / yt / fortune_share ...)
   // - firstRef: 이 브라우저가 처음 물섬에 들어온 경로 (localStorage, 덮어쓰지 않음)
   // - sessionRef: 이번 방문의 경로 (sessionStorage)
   // - ref 파라미터가 없으면 외부 사이트에서 넘어온 경우 'site:도메인' 으로 기록
+  // - ref/referrer가 모두 비어 있고 인앱·PWA 환경이면 'inapp:ig', 'inapp:kakao', 'pwa' 등으로 자동 세분화
   // - 기록 후 주소창에서 ref 만 지워서, 유저가 주소를 복사해 퍼뜨려도 경로가 섞이지 않게 함
-  function captureInflowSource() {
+  function captureInflowSource(deviceEnv) {
     var clean = function (v) {
       return String(v || '').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 40);
     };
@@ -643,6 +677,9 @@
         if (refHost && window.location && refHost !== window.location.hostname) {
           refNow = clean('site:' + refHost);
         }
+      }
+      if (!refNow && deviceEnv && INAPP_REF_MAP[deviceEnv]) {
+        refNow = clean(INAPP_REF_MAP[deviceEnv]);
       }
     } catch (e) {}
 
@@ -770,7 +807,9 @@
       } catch (e) {}
     }
     this.visitToken = savedVisitToken;
-    this.inflow = captureInflowSource();
+    this.deviceEnv = detectDeviceEnvClient();
+    this._initialLoadMs = 0;
+    this.inflow = captureInflowSource(this.deviceEnv);
     this.closedIntentionally = false;
     this._evictedByOtherSession = false;
     this.reconnectAttempts = 0;
@@ -1418,12 +1457,23 @@
       self._fgVisible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
       self._fgAccumStartMs = self._fgVisible ? Date.now() : 0;
       var sampledJoin = self._sampleUserActivityState(true);
+      if (!self._initialLoadMs) {
+        var rawReady = typeof window !== 'undefined' && typeof window.__mulseomReadyMs === 'number' && window.__mulseomReadyMs > 0
+          ? window.__mulseomReadyMs
+          : (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
+        var clampedMs = Math.round(Number(rawReady) || 0);
+        if (clampedMs >= 50 && clampedMs <= 120000) {
+          self._initialLoadMs = clampedMs;
+        }
+      }
       self._sendRaw({
         t: 'join',
         visitToken: self.visitToken,
         anonymousId: self.anonymousId,
         isAdmin: isOperatorBrowserFlag(),
         stayMode: 'v2_fg',
+        env: self.deviceEnv || '',
+        lms: self._initialLoadMs || 0,
         ref: self.inflow ? self.inflow.firstRef : '',
         sref: self.inflow ? self.inflow.sessionRef : '',
         la: sampledJoin.lastAction,

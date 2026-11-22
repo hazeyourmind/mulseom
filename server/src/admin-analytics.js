@@ -553,7 +553,9 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           ${EFF_STAY_EXPR} AS staySec,
           ${SESSION_EXPR} AS sessionCount,
           COALESCE(dv.last_action, '') AS lastAction,
-          COALESCE(dv.activity_summary, '') AS activitySummary
+          COALESCE(dv.activity_summary, '') AS activitySummary,
+          COALESCE(dv.device_env, '') AS deviceEnv,
+          COALESCE(dv.load_ms, 0) AS loadMs
         FROM daily_visitors dv
         ${JOIN_LINKS_SQL}
         WHERE ${ADMIN_FILTER_DV} AND dv.date_key >= ?1 AND dv.date_key <= ?2
@@ -881,18 +883,29 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       staySec: Math.max(0, Number(r.staySec) || 0),
       sessionCount: Math.max(1, Number(r.sessionCount) || 1),
       lastAction: String(r.lastAction || ''),
-      activitySummary: String(r.activitySummary || '')
+      activitySummary: String(r.activitySummary || ''),
+      deviceEnv: String(r.deviceEnv || ''),
+      loadMs: Math.max(0, Number(r.loadMs) || 0)
     }));
 
-    // 홍보 채널별 유입 경로 (visit_inflow) — 테이블이 아직 없거나 조회 실패 시 빈 목록 (기존 지표에 영향 없음)
+    // 홍보 채널별 유입 경로 (visit_inflow) — 채널별 체류·몰입·회원 전환율까지 함께 산출
     let inflowSources = { status: 'not_collected', bySessionRef: [], byFirstRef: [], totalVisitors: 0 };
     try {
       const [bySession, byFirst] = await Promise.all([
         roDb.all(
-          `SELECT session_ref AS ref, COUNT(*) AS visitors
-           FROM visit_inflow
-           WHERE COALESCE(is_admin, 0) = 0 AND date_key >= ?1 AND date_key <= ?2
-           GROUP BY session_ref ORDER BY visitors DESC LIMIT 30`,
+          `SELECT
+             vi.session_ref AS ref,
+             COUNT(*) AS visitors,
+             SUM(CASE WHEN dv.date_key IS NOT NULL THEN 1 ELSE 0 END) AS matchedCnt,
+             SUM(CASE WHEN COALESCE(dv.is_member, 0) = 1 THEN 1 ELSE 0 END) AS members,
+             SUM(CASE WHEN dv.date_key IS NOT NULL AND (${EFF_STAY_EXPR}) < 15 THEN 1 ELSE 0 END) AS under15s,
+             SUM(CASE WHEN dv.date_key IS NOT NULL AND (${EFF_STAY_EXPR}) >= 180 THEN 1 ELSE 0 END) AS over3m,
+             ROUND(AVG(CASE WHEN dv.date_key IS NOT NULL THEN (${EFF_STAY_EXPR}) END)) AS avgStaySec
+           FROM visit_inflow vi
+           LEFT JOIN daily_visitors dv
+             ON dv.date_key = vi.date_key AND dv.visit_token = vi.visitor_key
+           WHERE COALESCE(vi.is_admin, 0) = 0 AND vi.date_key >= ?1 AND vi.date_key <= ?2
+           GROUP BY vi.session_ref ORDER BY visitors DESC LIMIT 30`,
           [startDateKey, todayKey]
         ),
         roDb.all(
@@ -903,18 +916,80 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           [startDateKey, todayKey]
         )
       ]);
-      const toList = rows => rows.map(r => ({ ref: String(r.ref || 'direct'), visitors: Math.max(0, Number(r.visitors) || 0) }));
-      const sessionList = toList(bySession);
+      const sessionList = (Array.isArray(bySession) ? bySession : []).map(r => {
+        const visitors = Math.max(0, Number(r.visitors) || 0);
+        const matched = Math.max(0, Number(r.matchedCnt) || 0);
+        const members = Math.max(0, Number(r.members) || 0);
+        const under15s = Math.max(0, Number(r.under15s) || 0);
+        const over3m = Math.max(0, Number(r.over3m) || 0);
+        const denom = matched > 0 ? matched : visitors;
+        return {
+          ref: String(r.ref || 'direct'),
+          visitors,
+          members,
+          under15s,
+          over3m,
+          over3mPct: denom > 0 ? Math.round((over3m / denom) * 1000) / 10 : 0,
+          avgStaySec: Math.max(0, Math.round(Number(r.avgStaySec) || 0))
+        };
+      });
+      const firstList = (Array.isArray(byFirst) ? byFirst : []).map(r => ({
+        ref: String(r.ref || 'direct'),
+        visitors: Math.max(0, Number(r.visitors) || 0)
+      }));
       inflowSources = {
         status: 'collected',
         bySessionRef: sessionList,
-        byFirstRef: toList(byFirst),
+        byFirstRef: firstList,
         totalVisitors: sessionList.reduce((acc, r) => acc + r.visitors, 0),
-        note: 'bySessionRef: 그날 들어온 경로(일자·방문자당 1회) · byFirstRef: 그 브라우저가 물섬을 처음 알게 된 경로 · direct = 링크 표시 없음'
+        note: 'bySessionRef: 그날 들어온 경로(일자·방문자당 1회) · inapp:*는 리퍼러 없는 인앱 브라우저 자동 분류 · direct = 일반 웹 직접 유입'
       };
     } catch (e) {
-      // visit_inflow 테이블이 아직 생성되지 않음 (서버 배포 후 첫 접속부터 기록)
+      // visit_inflow 테이블이 아직 생성되지 않음
     }
+
+    // 실행 환경별 이탈 · 로딩 시간 진단 (device_env / load_ms)
+    let deviceBreakdown = { status: 'not_collected', items: [], totalVisitors: 0 };
+    try {
+      const devRows = await roDb.all(
+        `SELECT
+           CASE WHEN COALESCE(dv.device_env, '') != '' THEN dv.device_env ELSE 'unknown' END AS deviceEnv,
+           COUNT(*) AS visitors,
+           SUM(CASE WHEN (${EFF_STAY_EXPR}) < 15 THEN 1 ELSE 0 END) AS bounce15s,
+           SUM(CASE WHEN COALESCE(dv.activity_summary, '') LIKE '%이동 없음%' OR COALESCE(dv.last_action, '') LIKE '%이동 없이 대기%' THEN 1 ELSE 0 END) AS zeroMove,
+           SUM(CASE WHEN (${EFF_STAY_EXPR}) >= 180 THEN 1 ELSE 0 END) AS over3m,
+           ROUND(AVG(${EFF_STAY_EXPR})) AS avgStaySec,
+           ROUND(AVG(CASE WHEN COALESCE(dv.load_ms, 0) > 0 THEN dv.load_ms END)) AS avgLoadMs
+         FROM daily_visitors dv
+         WHERE ${ADMIN_FILTER_DV} AND dv.date_key >= ?1 AND dv.date_key <= ?2
+         GROUP BY deviceEnv
+         ORDER BY visitors DESC`,
+        [startDateKey, todayKey]
+      );
+      const devItems = (Array.isArray(devRows) ? devRows : []).map(r => {
+        const vis = Math.max(0, Number(r.visitors) || 0);
+        const bounce15s = Math.max(0, Number(r.bounce15s) || 0);
+        const zeroMove = Math.max(0, Number(r.zeroMove) || 0);
+        const over3m = Math.max(0, Number(r.over3m) || 0);
+        return {
+          deviceEnv: String(r.deviceEnv || 'unknown'),
+          visitors: vis,
+          bounce15s,
+          bounce15sPct: vis > 0 ? Math.round((bounce15s / vis) * 1000) / 10 : 0,
+          zeroMove,
+          zeroMovePct: vis > 0 ? Math.round((zeroMove / vis) * 1000) / 10 : 0,
+          over3m,
+          over3mPct: vis > 0 ? Math.round((over3m / vis) * 1000) / 10 : 0,
+          avgStaySec: Math.max(0, Math.round(Number(r.avgStaySec) || 0)),
+          avgLoadMs: Math.max(0, Math.round(Number(r.avgLoadMs) || 0))
+        };
+      });
+      deviceBreakdown = {
+        status: 'collected',
+        items: devItems,
+        totalVisitors: devItems.reduce((acc, r) => acc + r.visitors, 0)
+      };
+    } catch (e) {}
 
     let featureUsage = {
       status: 'not_collected',
@@ -980,6 +1055,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       {
         ok: true,
         inflowSources,
+        deviceBreakdown,
         featureUsage,
         sourceEnv: 'production',
         schemaVersion: 'v4_foreground_stay',

@@ -10,6 +10,8 @@ import {
   recordDailyVisitInDb,
   recordVisitInflowInDb,
   sanitizeInflowRef,
+  sanitizeDeviceEnv,
+  sanitizeLoadMs,
   addDailyStayInDb,
   resetDailyVisitorsInDb,
   getAdminDbStats,
@@ -1439,6 +1441,8 @@ export class MulseomRoom extends DurableObject {
           lastChatText: String(peerSess.lastChatText || ''),
           lastAction: normalizeActionSpacePrefix(peerSess.lastAction || '', peerSess.space, peerSess.name),
           activitySummary: String(peerSess.activitySummary || ''),
+          deviceEnv: String(peerSess.deviceEnv || ''),
+          loadMs: Number(peerSess.loadMs) || 0,
           member: Boolean(peerSess.member)
         });
       }
@@ -1496,7 +1500,9 @@ export class MulseomRoom extends DurableObject {
         anonymousId: session.anonymousId || '',
         isAdmin: Boolean(session.isAdmin),
         lastAction: normalizeActionSpacePrefix(session.lastAction || '', session.space, session.name),
-        activitySummary: session.activitySummary || ''
+        activitySummary: session.activitySummary || '',
+        deviceEnv: session.deviceEnv || '',
+        loadMs: Number(session.loadMs) || 0
       }
     );
   }
@@ -1557,7 +1563,9 @@ export class MulseomRoom extends DurableObject {
           anonymousId: session.anonymousId || '',
           isAdmin: Boolean(session.isAdmin),
           lastAction: session.lastAction || '',
-          activitySummary: session.activitySummary || ''
+          activitySummary: session.activitySummary || '',
+          deviceEnv: session.deviceEnv || '',
+          loadMs: Number(session.loadMs) || 0
         }
       );
     }
@@ -2008,6 +2016,8 @@ export class MulseomRoom extends DurableObject {
       visitToken: '',
       anonymousId: '',
       memberUid: '',
+      deviceEnv: '',
+      loadMs: 0,
       isAdmin: false,
       ipKey,
       room,
@@ -2184,6 +2194,8 @@ export class MulseomRoom extends DurableObject {
       session.visitToken = cleanVisitToken;
       session.anonymousId = cleanAnonId;
       session.isAdmin = Boolean(msg.isAdmin);
+      session.deviceEnv = sanitizeDeviceEnv(msg.env) || session.deviceEnv || '';
+      session.loadMs = sanitizeLoadMs(msg.lms) || Number(session.loadMs) || 0;
       session.inflowFirstRef = sanitizeInflowRef(msg.ref);
       session.inflowSessionRef = sanitizeInflowRef(msg.sref);
       if (msg.stayMode === 'v2_fg') {
@@ -2268,7 +2280,9 @@ export class MulseomRoom extends DurableObject {
         anonymousId: session.anonymousId || '',
         isAdmin: Boolean(session.isAdmin),
         lastAction: normalizeActionSpacePrefix(session.lastAction || '', session.space, session.name),
-        activitySummary: session.activitySummary || ''
+        activitySummary: session.activitySummary || '',
+        deviceEnv: session.deviceEnv || '',
+        loadMs: Number(session.loadMs) || 0
       };
       const bgVisitTask = this._recordVisitAndGetTodayCount(
         session.visitToken,
@@ -2452,7 +2466,9 @@ export class MulseomRoom extends DurableObject {
             anonymousId: session.anonymousId || '',
             isAdmin: Boolean(session.isAdmin),
             lastAction: session.lastAction || '',
-            activitySummary: session.activitySummary || ''
+            activitySummary: session.activitySummary || '',
+            deviceEnv: session.deviceEnv || '',
+            loadMs: Number(session.loadMs) || 0
           }
         ).catch(() => {});
       } else {

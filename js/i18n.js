@@ -3785,7 +3785,7 @@
     if (typeof fetch !== 'function') {
       return Promise.resolve(dicts[target]);
     }
-    return fetch('locales/' + target + '.json?v=533', { cache: 'no-store' })
+    return fetch('locales/' + target + '.json?v=535', { cache: 'no-store' })
       .then(function (res) {
         if (!res || !res.ok) return null;
         return res.json();
