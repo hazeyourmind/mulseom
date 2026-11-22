@@ -1051,12 +1051,56 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       };
     } catch (e) {}
 
+    // [v539] 첫 방문일 코호트 기준 D1 · D7 재방문율 (운영자 제외, 회원 user_id 우선 · 비회원 anonymous_id)
+    let retention = { status: 'not_collected' };
+    try {
+      const yesterdayKey = shiftKstDateKey(todayKey, -1);
+      const retRow = await roDb.first(
+        `SELECT
+           COUNT(*) AS cohort,
+           SUM(CASE WHEN EXISTS (
+             SELECT 1 FROM daily_visitors v2
+             WHERE COALESCE(NULLIF(v2.user_id, ''), NULLIF(v2.anonymous_id, ''), v2.visit_token) = f.k
+               AND v2.date_key = date(f.fd, '+1 day')
+           ) THEN 1 ELSE 0 END) AS d1,
+           SUM(CASE WHEN f.fd <= date(?2, '-6 day') THEN 1 ELSE 0 END) AS cohort7,
+           SUM(CASE WHEN f.fd <= date(?2, '-6 day') AND EXISTS (
+             SELECT 1 FROM daily_visitors v3
+             WHERE COALESCE(NULLIF(v3.user_id, ''), NULLIF(v3.anonymous_id, ''), v3.visit_token) = f.k
+               AND v3.date_key > f.fd AND v3.date_key <= date(f.fd, '+7 day')
+           ) THEN 1 ELSE 0 END) AS d7
+         FROM (
+           SELECT COALESCE(NULLIF(user_id, ''), NULLIF(anonymous_id, ''), visit_token) AS k, MIN(date_key) AS fd
+           FROM daily_visitors
+           WHERE COALESCE(is_admin, 0) = 0
+           GROUP BY k
+         ) f
+         WHERE f.fd >= ?1 AND f.fd <= ?2`,
+        [startDateKey, yesterdayKey]
+      );
+      const cohort = Math.max(0, Number(retRow && retRow.cohort) || 0);
+      const d1 = Math.max(0, Number(retRow && retRow.d1) || 0);
+      const cohort7 = Math.max(0, Number(retRow && retRow.cohort7) || 0);
+      const d7 = Math.max(0, Number(retRow && retRow.d7) || 0);
+      retention = {
+        status: 'collected',
+        cohort,
+        d1Returners: d1,
+        d1RatePct: cohort > 0 ? Math.round((d1 / cohort) * 1000) / 10 : 0,
+        cohort7,
+        d7Returners: d7,
+        d7RatePct: cohort7 > 0 ? Math.round((d7 / cohort7) * 1000) / 10 : 0,
+        note: '기간 내 첫 방문자 코호트 · D1=다음날 재방문 · D7=7일 이내 1회 이상 재방문 (7일 경과 코호트만)'
+      };
+    } catch (e) {}
+
     return Response.json(
       {
         ok: true,
         inflowSources,
         deviceBreakdown,
         featureUsage,
+        retention,
         sourceEnv: 'production',
         schemaVersion: 'v4_foreground_stay',
         v3Capabilities: cap,

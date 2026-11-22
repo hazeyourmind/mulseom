@@ -352,13 +352,19 @@
 
   async function shareCurrentImage() {
     const isEn = getLang() === 'en';
+    const shareUrl = (boundApp && typeof boundApp.getMyInviteShareUrl === 'function')
+      ? boundApp.getMyInviteShareUrl('photo')
+      : 'https://mulseom.pages.dev/?ref=photo_share';
+    const baseText = isEn
+      ? 'Dive into MULSEOM with me!'
+      : '파도 소리가 흐르는 나만의 작은 바다, 물섬에서 찍었어요';
     try {
       if (currentBlob && navigator.share && navigator.canShare) {
         const file = new File([currentBlob], `mulseom-${currentMode}.png`, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
             title: isEn ? 'MULSEOM Ocean Moment' : '물섬 바다 네컷',
-            text: isEn ? 'Dive into MULSEOM with me!' : '파도 소리가 흐르는 나만의 작은 바다, 물섬에서 찍었어요',
+            text: `${baseText}\n${shareUrl}`,
             files: [file]
           });
           return;

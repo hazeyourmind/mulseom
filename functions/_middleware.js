@@ -36,6 +36,7 @@ export async function onRequest(context) {
 
   // 1) 프라이빗 해변 초대 링크 (?beach=닉네임)
   // 2) 우파 릴스·공유 다이렉트 링크 (?upa=1, 구 ?fortune= 폴백 포함)
+  // 3) 파도 조개편지 (?shell=1) / 친구 초대 (?inv=코드)
   let pageTitle = '';
   let ogTitle = '';
   let ogDesc = '';
@@ -45,6 +46,9 @@ export async function onRequest(context) {
   const rawFortune = url.searchParams.get('fortune');
   const rawUpa = url.searchParams.get('upa');
   const rawShell = url.searchParams.get('shell') || url.searchParams.get('letter');
+  const rawInv = url.searchParams.get('inv');
+  const cleanInv = String(rawInv || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  const invQuery = cleanInv.length >= 4 ? `&inv=${encodeURIComponent(cleanInv)}` : '';
 
   if (rawBeach) {
     const ownerName = sanitizeOwnerName(rawBeach);
@@ -54,22 +58,27 @@ export async function onRequest(context) {
     pageTitle = `${ownerName}님의 비밀 해변 — 물섬 (MULSEOM)`;
     ogTitle = `🌊 ${ownerName}님의 비밀 해변에 초대받았어요!`;
     ogDesc = `설치 없이 3초 만에 입수 ✨ ${ownerName}님이 꾸민 프라이빗 해변에 놀러 가서 아기 물고기를 만나고 조개편지를 남겨보세요.`;
-    shareUrl = `${url.origin}/?beach=${encodeURIComponent(ownerName)}`;
+    shareUrl = `${url.origin}/?beach=${encodeURIComponent(ownerName)}${invQuery}`;
   } else if (rawShell) {
     pageTitle = '파도 조개편지 — 물섬 (MULSEOM)';
     ogTitle = '🐚 바다에 고민을 띄웠더니 모르는 사람에게 답장이 왔다 — 물섬';
     ogDesc = '설치 없이 3초 만에 입수 🌊 해변에 마음을 띄워두면 파도를 타고 따뜻한 익명 답장이 돌아와요.';
-    shareUrl = `${url.origin}/?shell=1`;
+    shareUrl = `${url.origin}/?shell=1${invQuery}`;
   } else if (rawUpa && rawUpa.toLowerCase() === 'daily') {
     pageTitle = '점술사 우파의 오늘의 바다 운세 — 물섬 (MULSEOM)';
     ogTitle = '🔮 점술사 우파의 오늘의 바다 운세 — 물섬';
     ogDesc = '매일 자정 바뀌는 나만의 사주 바다 운세 🫧 오늘의 물결 지수와 행운의 색, 한 줄 처방을 우파에게 물어보세요!';
-    shareUrl = `${url.origin}/?upa=daily`;
+    shareUrl = `${url.origin}/?upa=daily${invQuery}`;
   } else if (rawUpa || rawFortune) {
     pageTitle = '점술사 우파의 전생 바다 궁합 — 물섬 (MULSEOM)';
     ogTitle = '🔮 점술사 우파의 전생 바다 궁합 — 물섬';
     ogDesc = '설치 없이 3초 만에 입수 🫧 해변의 분홍 우파루파 점술사 우파에게 전생 바다생물과 궁합을 물어보세요!';
-    shareUrl = `${url.origin}/?upa=1`;
+    shareUrl = `${url.origin}/?upa=1${invQuery}`;
+  } else if (cleanInv.length >= 4) {
+    pageTitle = '친구의 물섬 초대장 — 물섬 (MULSEOM)';
+    ogTitle = '🌊 친구가 물섬 바다로 초대했어요! 지금 들어오면 환영 선물 ✨';
+    ogDesc = '설치 없이 3초 만에 입수 🫧 파도 소리 들으며 나만의 해변과 물고기를 키우고, 친구와 함께 별모래 환영 선물도 받아보세요.';
+    shareUrl = `${url.origin}/?inv=${encodeURIComponent(cleanInv)}`;
   } else {
     return next();
   }

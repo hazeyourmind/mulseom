@@ -10098,7 +10098,7 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v74|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v75|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getCreatureThumbnailUrl(fish, discovered = true, isSquare = true, renderer = null) {
@@ -10310,8 +10310,8 @@ class SeaCreaturesManager {
       const zKey = fish.depthZone || 'reef';
       const grad = ctx.createLinearGradient(0, 0, 0, th);
       if (!showColor) {
-        grad.addColorStop(0, '#234263');
-        grad.addColorStop(1, '#152b45');
+        grad.addColorStop(0, '#244c78');
+        grad.addColorStop(1, '#122a49');
       } else if (zKey === 'deep') {
         grad.addColorStop(0, '#2d629c');
         grad.addColorStop(1, '#1b4070');
@@ -10328,13 +10328,21 @@ class SeaCreaturesManager {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, tw, th);
 
+      if (!showColor) {
+        const spotGrad = ctx.createRadialGradient(tw * 0.5, th * 0.48, tw * 0.04, tw * 0.5, th * 0.48, tw * 0.48);
+        spotGrad.addColorStop(0, 'rgba(110, 200, 255, 0.28)');
+        spotGrad.addColorStop(1, 'rgba(110, 200, 255, 0)');
+        ctx.fillStyle = spotGrad;
+        ctx.fillRect(0, 0, tw, th);
+      }
+
       // 은은한 햇살 윤슬 아치 & 물방울 장식
-      ctx.fillStyle = showColor ? 'rgba(255, 255, 255, 0.12)' : 'rgba(148, 197, 238, 0.06)';
+      ctx.fillStyle = showColor ? 'rgba(255, 255, 255, 0.12)' : 'rgba(148, 210, 255, 0.10)';
       ctx.beginPath();
       ctx.ellipse(tw * 0.5, -th * 0.08, tw * 0.65, th * 0.34, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = showColor ? 'rgba(255, 255, 255, 0.24)' : 'rgba(148, 197, 238, 0.12)';
+      ctx.fillStyle = showColor ? 'rgba(255, 255, 255, 0.24)' : 'rgba(148, 210, 255, 0.16)';
       [[0.84, 0.22, 3.2], [0.89, 0.32, 2.0], [0.16, 0.72, 2.4]].forEach(([bx, by, br]) => {
         ctx.beginPath();
         ctx.arc(tw * bx, th * by, br, 0, Math.PI * 2);
@@ -10344,14 +10352,39 @@ class SeaCreaturesManager {
       // 3D 렌더 픽셀(상하 반전 보정)을 공용 캔버스 배경 위에 정밀 알파 합성!
       const bgImg = ctx.getImageData(0, 0, tw, th);
       const dst = bgImg.data;
+      const rimOffsets = !showColor
+        ? [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [-2, 0], [2, 0], [0, -2], [0, 2]]
+        : null;
       for (let y = 0; y < th; y++) {
         const srcRow = (th - 1 - y) * tw * 4;
         const dstRow = y * tw * 4;
         for (let x = 0; x < tw; x++) {
           const si = srcRow + x * 4;
           const a = pixelBuf[si + 3];
-          if (a === 0) continue;
           const di = dstRow + x * 4;
+          if (a === 0) {
+            if (rimOffsets) {
+              let edgeHit = false;
+              for (let k = 0; k < rimOffsets.length; k++) {
+                const nx = x + rimOffsets[k][0];
+                const ny = y + rimOffsets[k][1];
+                if (nx >= 0 && nx < tw && ny >= 0 && ny < th) {
+                  if (pixelBuf[((th - 1 - ny) * tw + nx) * 4 + 3] > 20) {
+                    edgeHit = true;
+                    break;
+                  }
+                }
+              }
+              if (edgeHit) {
+                const rimA = 0.55;
+                dst[di] = Math.round(138 * rimA + dst[di] * (1 - rimA));
+                dst[di + 1] = Math.round(212 * rimA + dst[di + 1] * (1 - rimA));
+                dst[di + 2] = Math.round(255 * rimA + dst[di + 2] * (1 - rimA));
+                dst[di + 3] = 255;
+              }
+            }
+            continue;
+          }
           const alpha = a / 255;
           const inv = 1 - alpha;
           if (showColor) {
@@ -10359,10 +10392,10 @@ class SeaCreaturesManager {
             dst[di + 1] = Math.min(255, Math.round(pixelBuf[si + 1] + dst[di + 1] * inv));
             dst[di + 2] = Math.min(255, Math.round(pixelBuf[si + 2] + dst[di + 2] * inv));
           } else {
-            // 미발견 전설 생물도 맵의 실제 3D 모델 실루엣 그대로 신비롭게 표현!
-            dst[di] = Math.round(36 * alpha + dst[di] * inv);
-            dst[di + 1] = Math.round(68 * alpha + dst[di + 1] * inv);
-            dst[di + 2] = Math.round(102 * alpha + dst[di + 2] * inv);
+            // 미발견 전설 생물은 고대비 미드나잇 실루엣 + 외곽 림 라이트로 윤곽 식별!
+            dst[di] = Math.round(10 * alpha + dst[di] * inv);
+            dst[di + 1] = Math.round(25 * alpha + dst[di + 1] * inv);
+            dst[di + 2] = Math.round(46 * alpha + dst[di + 2] * inv);
           }
           dst[di + 3] = 255;
         }
@@ -10377,16 +10410,29 @@ class SeaCreaturesManager {
       if (ctx.roundRect) ctx.roundRect(7 * uiSc, 7 * uiSc, 42 * uiSc, 20 * uiSc, 10 * uiSc);
       else ctx.rect(7 * uiSc, 7 * uiSc, 42 * uiSc, 20 * uiSc);
       ctx.fill();
-      ctx.fillStyle = showColor ? '#e0f2fe' : '#94a3b8';
+      ctx.fillStyle = showColor ? '#e0f2fe' : '#cbd5e1';
       ctx.font = `bold ${Math.round(11 * uiSc)}px "Jua", "Apple SD Gothic Neo", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(noStr, 28 * uiSc, 17.5 * uiSc);
 
       if (!showColor) {
-        ctx.fillStyle = 'rgba(226, 240, 255, 0.88)';
-        ctx.font = `bold ${Math.round((isSquare ? 30 : 34) * uiSc)}px "Jua", "Apple SD Gothic Neo", sans-serif`;
-        ctx.fillText('?', tw * 0.5, th * (isSquare ? 0.46 : 0.50));
+        const cx = tw * 0.5;
+        const cy = th * (isSquare ? 0.46 : 0.50);
+        const rad = (isSquare ? 18 : 20) * uiSc;
+        ctx.fillStyle = 'rgba(8, 22, 42, 0.72)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.52)';
+        ctx.lineWidth = Math.max(1, 1.5 * uiSc);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f0f9ff';
+        ctx.font = `bold ${Math.round((isSquare ? 26 : 30) * uiSc)}px "Jua", "Apple SD Gothic Neo", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', cx, cy + 1 * uiSc);
       }
       ctx.restore();
 

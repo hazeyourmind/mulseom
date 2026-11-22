@@ -188,6 +188,24 @@ const SANCTUARY_DECOR_CATALOG = [
     labelHeight: 2.25
   },
   {
+    id: 'invite_bottle_lamp',
+    icon: '✨',
+    label: '별빛 병편지 등불',
+    primary: '#9ad9e8',
+    secondary: '#f6d38b',
+    rare: true,
+    inviteOnly: true,
+    inviteReqCount: 1,
+    privateBeachOnly: true,
+    maxCount: 1,
+    interactiveKind: 'bottle_lamp',
+    unlockId: 'sanct_invite_bottle_lamp',
+    cost: { seaglass: 0, pearl: 0, starsand: 0 },
+    desc: '친구 1명을 초대하면 해금되는 한정 등불이에요. 누를 때마다 유리병 속 별편지가 은하수·노을·윤슬 빛으로 물들어요',
+    footprintRadius: 0.82,
+    labelHeight: 2.15
+  },
+  {
     id: 'parasol_sunbed',
     icon: '🏖️',
     label: '파라솔&선베드',
@@ -347,6 +365,10 @@ const SANCTUARY_DECOR_CATALOG_EN = {
   star_lantern_post: {
     label: 'Woven Rattan Garden Lantern',
     desc: 'Tap to switch the candle glow between warm amber, moonlight ivory, and sunset peach.'
+  },
+  invite_bottle_lamp: {
+    label: 'Starlight Bottle Lantern',
+    desc: 'Exclusive reward for inviting 1 friend. Tap to switch the starlight bottle between Aurora, Sunset, and Moonlight.'
   },
   parasol_sunbed: { label: 'Parasol & Sunbed' },
   rock_cluster: { label: 'Coastal Rocks' },
@@ -565,6 +587,9 @@ window.Game.getSanctuaryDecorThumbUrl = function (decorId, opts) {
       break;
     case 'star_lantern_post':
       art = `<ellipse cx="40" cy="65" rx="14" ry="4.5" fill="#d9c3a5" opacity="0.55"/><path d="M33 64 Q32 36 35 20 Q38 14 46 18" stroke="#b5835a" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="47" cy="31" r="12" fill="#f6c478" opacity="0.28"/><rect x="40" y="22" width="14" height="17" rx="6" fill="#dfc298" stroke="#b5835a" stroke-width="1.5"/><rect x="43" y="25" width="8" height="11" rx="3.5" fill="#fff6e0"/><circle cx="47" cy="31" r="2.6" fill="#f6c478"/>`;
+      break;
+    case 'invite_bottle_lamp':
+      art = `<ellipse cx="40" cy="65" rx="15" ry="4.5" fill="#d9c3a5" opacity="0.52"/><path d="M29 64 Q26 36 33 20 Q39 12 49 18" stroke="#cbbba4" stroke-width="4.2" fill="none" stroke-linecap="round"/><circle cx="48" cy="35" r="13" fill="#7dd3fc" opacity="0.24"/><rect x="44.5" y="19" width="7" height="4" rx="1.6" fill="#b5835a"/><rect x="41.5" y="23" width="13" height="20" rx="5.5" fill="#d8f5ff" fill-opacity="0.88" stroke="#7dd3fc" stroke-width="1.5"/><path d="M44 37 Q48 33 52 37" stroke="#f5ecd7" stroke-width="2.2" stroke-linecap="round" fill="none"/><polygon points="48,26 49.6,30.2 54,31 49.6,32.5 48,36.5 46.4,32.5 42,31 46.4,30.2" fill="#fde047"/><circle cx="36" cy="28" r="1.8" fill="#fef08a"/><circle cx="58" cy="24" r="1.5" fill="#bae6fd"/>`;
       break;
     default:
       art = `<circle cx="40" cy="40" r="16" fill="#80e5de"/>`;
@@ -14490,6 +14515,55 @@ class IslandOceanWorld {
             if (da.lanternPivot) {
               da.lanternPivot.rotation.z = Math.sin(this.time * 1.5 + (pd.x || 0)) * 0.055;
             }
+          } else if (da.kind === 'invite_bottle_lamp') {
+            const bottlePresets = [
+              { glass: 0xc8f7ff, star: 0x7dd3fc, halo: 0xa5f3fc, pool: 0x7dd3fc }, // 1) 은하수 아쿠아
+              { glass: 0xffe6e6, star: 0xfda4af, halo: 0xfbcfe8, pool: 0xfda4af }, // 2) 노을 로즈골드
+              { glass: 0xfff6d6, star: 0xfcd34d, halo: 0xfde68a, pool: 0xfde68a }  // 3) 별빛 샴페인골드
+            ];
+            const bIdx = (pd._bottleColorIdx || 0) % bottlePresets.length;
+            if (pd._appliedBottleIdx !== bIdx) {
+              pd._appliedBottleIdx = bIdx;
+              const bp = bottlePresets[bIdx];
+              if (da.bottleMat) {
+                da.bottleMat.color.setHex(bp.glass);
+                da.bottleMat.emissive.setHex(bp.star);
+              }
+              if (da.starCoreMat) {
+                da.starCoreMat.color.setHex(0xffffff);
+                da.starCoreMat.emissive.setHex(bp.star);
+              }
+              if (da.haloMat) da.haloMat.color.setHex(bp.halo);
+              if (da.groundPoolMat) da.groundPoolMat.color.setHex(bp.pool);
+              if (da.moteMat) da.moteMat.color.setHex(bp.halo);
+            }
+            const pulse = 0.90 + Math.sin(this.time * 3.6 + (pd.x || 0)) * 0.08 + Math.sin(this.time * 7.1) * 0.04;
+            if (da.haloSprite) {
+              const hs = 0.94 * pulse;
+              da.haloSprite.scale.set(hs, hs, 1);
+            }
+            if (da.haloMat) da.haloMat.opacity = 0.58 * pulse;
+            if (da.groundPoolMat) da.groundPoolMat.opacity = 0.28 * pulse;
+            if (da.starCore) {
+              da.starCore.rotation.y = this.time * 1.45;
+              da.starCore.rotation.z = Math.sin(this.time * 1.2) * 0.22;
+              da.starCore.scale.setScalar(0.95 + Math.sin(this.time * 4.2) * 0.12);
+            }
+            if (Array.isArray(da.motes)) {
+              for (let mi = 0; mi < da.motes.length; mi++) {
+                const mt = da.motes[mi];
+                const ang = this.time * 1.05 + mt.phase;
+                mt.mesh.position.set(
+                  Math.cos(ang) * mt.r,
+                  -0.30 + Math.sin(this.time * 2.1 + mt.phase) * 0.12,
+                  Math.sin(ang) * mt.r
+                );
+              }
+            }
+            if (da.bottlePivot) {
+              da.bottlePivot.rotation.z = Math.sin(this.time * 1.35 + (pd.x || 0)) * 0.065;
+              da.bottlePivot.rotation.x = Math.cos(this.time * 1.05 + (pd.z || 0)) * 0.035;
+            }
           }
         }
       }
@@ -19466,6 +19540,149 @@ class IslandOceanWorld {
 
       g.add(lanternPivot);
       g.userData.decorAnim = { kind: 'star_lantern_post', lanternPivot, glassMat, haloMat, haloSprite, groundPoolMat, flameCore, moteMat, motes };
+    } else if (kindDef.id === 'invite_bottle_lamp') {
+      // ✨ 별빛 병편지 등불: 친구 1명 초대 한정 유목 스탠드 + 매달린 투명 유리병 + 병 속 별편지 & 은하수 빛 웅덩이
+      const bShade = this._createContactShadowDisc(0.78, 0.78, 0.52);
+      bShade.position.y = 0.012;
+      g.add(bShade);
+
+      const driftMat = this._makeSoftMat('#cbbba4', { roughness: 0.78 });
+      const stoneMat = this._makeSoftMat('#e4dccf', { roughness: 0.86 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: '#d4af68', roughness: 0.34, metalness: 0.56 });
+      const corkMat = this._makeSoftMat('#b8895a', { roughness: 0.82 });
+      const scrollMat = this._makeSoftMat('#faf2e1', { roughness: 0.65 });
+      const shellPinkMat = this._makeSoftMat('#f9c6d7', { roughness: 0.58 });
+      const shellMintMat = this._makeSoftMat('#bae6fd', { roughness: 0.58 });
+
+      const baseStone = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 0.11, 14), stoneMat);
+      baseStone.position.y = 0.055;
+      baseStone.receiveShadow = true;
+      g.add(baseStone);
+
+      // 받침돌 옆 장식 조개껍질 2개
+      const shell1 = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), shellPinkMat);
+      shell1.scale.set(1.2, 0.55, 1.0);
+      shell1.position.set(0.22, 0.08, 0.14);
+      g.add(shell1);
+      const shell2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 8), shellMintMat);
+      shell2.rotation.z = -1.15;
+      shell2.rotation.y = 0.6;
+      shell2.position.set(-0.22, 0.06, 0.16);
+      g.add(shell2);
+
+      // 휘어진 표백 유목 스탠드
+      const bCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.10, 0.07, 0),
+        new THREE.Vector3(-0.14, 1.05, 0.02),
+        new THREE.Vector3(-0.04, 1.88, -0.02),
+        new THREE.Vector3(0.20, 2.14, 0),
+        new THREE.Vector3(0.45, 2.02, 0)
+      ]);
+      const postMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 22, 0.044, 10, false), driftMat);
+      postMesh.castShadow = true;
+      g.add(postMesh);
+
+      if (!this._lanternGlowTex) {
+        this._lanternGlowTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          const gRad = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, w * 0.5);
+          gRad.addColorStop(0.00, 'rgba(255, 252, 236, 0.92)');
+          gRad.addColorStop(0.22, 'rgba(255, 224, 160, 0.54)');
+          gRad.addColorStop(0.55, 'rgba(255, 198, 118, 0.16)');
+          gRad.addColorStop(1.00, 'rgba(255, 198, 118, 0.00)');
+          ctx.fillStyle = gRad;
+          ctx.fillRect(0, 0, w, h);
+        });
+      }
+
+      const bottlePivot = new THREE.Group();
+      bottlePivot.position.set(0.45, 1.98, 0);
+
+      const hangRing = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 8, 16), brassMat);
+      hangRing.position.y = -0.04;
+      bottlePivot.add(hangRing);
+
+      const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.07, 10), corkMat);
+      cork.position.y = -0.10;
+      bottlePivot.add(cork);
+
+      const bottleMat = new THREE.MeshStandardMaterial({
+        color: '#c8f7ff',
+        emissive: '#7dd3fc',
+        emissiveIntensity: 0.44,
+        roughness: 0.22,
+        transparent: true,
+        opacity: 0.72
+      });
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.072, 0.10, 14), bottleMat);
+      neck.position.y = -0.16;
+      bottlePivot.add(neck);
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.112, 0.28, 16), bottleMat);
+      body.position.y = -0.33;
+      body.castShadow = true;
+      bottlePivot.add(body);
+
+      const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.17, 10), scrollMat);
+      scroll.position.set(-0.025, -0.36, 0.015);
+      scroll.rotation.z = 0.28;
+      bottlePivot.add(scroll);
+
+      const starCoreMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#7dd3fc',
+        emissiveIntensity: 1.35,
+        roughness: 0.2,
+        toneMapped: false
+      });
+      const starCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.046, 0), starCoreMat);
+      starCore.position.set(0.022, -0.30, -0.01);
+      bottlePivot.add(starCore);
+
+      const haloMat = new THREE.SpriteMaterial({
+        map: this._lanternGlowTex,
+        color: '#a5f3fc',
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.position.set(0, -0.31, 0);
+      haloSprite.scale.set(0.94, 0.94, 1);
+      bottlePivot.add(haloSprite);
+
+      const moteMat = new THREE.MeshBasicMaterial({
+        color: '#a5f3fc',
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const motes = [];
+      for (let m = 0; m < 4; m++) {
+        const mote = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), moteMat);
+        mote.position.set(Math.cos(m * 1.57) * 0.22, -0.30 + m * 0.05, Math.sin(m * 1.57) * 0.22);
+        bottlePivot.add(mote);
+        motes.push({ mesh: mote, phase: m * 1.57, r: 0.20 + m * 0.03 });
+      }
+
+      const groundPoolMat = new THREE.MeshBasicMaterial({
+        map: this._lanternGlowTex,
+        color: '#7dd3fc',
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const groundPoolGeo = new THREE.PlaneGeometry(1.80, 1.80);
+      groundPoolGeo.rotateX(-Math.PI / 2);
+      const groundPool = new THREE.Mesh(groundPoolGeo, groundPoolMat);
+      groundPool.position.set(0.43, 0.022, 0);
+      g.add(groundPool);
+
+      g.add(bottlePivot);
+      g.userData.decorAnim = { kind: 'invite_bottle_lamp', bottlePivot, bottleMat, starCoreMat, starCore, haloMat, haloSprite, groundPoolMat, moteMat, motes };
     } else {
       // 🕯️ 바다유리 작은등: 노을·달빛 아래 은은하게 켜지는 반투명 바다유리 소품등
       const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.05, 16), woodMat);
@@ -25987,6 +26204,7 @@ class IslandOceanWorld {
       });
     }
     geos.sunBurstUnitGeo = _mergeSubGeos(sunBurstParts);
+    geos.galaxyOrbitRingGeo = new THREE.TorusGeometry(0.68, 0.011, 8, 44);
 
     // 모든 캐싱된 공용 지오메트리에 보호 플래그 설정 (disposeCustomFishMesh 호출 시 절대 파괴되지 않도록 보호)
     Object.values(geos).forEach(g => {
@@ -28051,7 +28269,7 @@ class IslandOceanWorld {
     // ── 성체 헤엄 오라 이펙트 (aura): 기본 4종 + 5종 개체별 보물 해금 각성 오라 5종! ──
     const auraGroup = new THREE.Group();
     const auraNodes = [];
-    const specialAuraIds = new Set(['abyss_storm', 'aurora_wings', 'sun_prism', 'candy_pop', 'emerald_bloom']);
+    const specialAuraIds = new Set(['abyss_storm', 'aurora_wings', 'sun_prism', 'candy_pop', 'emerald_bloom', 'galaxy_starlight']);
 
     if (aura !== 'none' && specialAuraIds.has(aura)) {
       const makeVividAuraMat = (hex, opacity = 0.94, emissiveBoost = 1.15) => new THREE.MeshStandardMaterial({
@@ -28391,6 +28609,64 @@ class IslandOceanWorld {
             phase: (i / totalBloomNodes),
             speed: 0.44 + (i % 5) * 0.06,
             yOffset: ((i % 5) - 2) * 0.08
+          });
+        }
+      } else if (aura === 'galaxy_starlight') {
+        // 6) ✨ 친구 3명 초대 한정 오라 — '은하수 별빛 오라'(galaxy_starlight):
+        // 이중 기울어진 은하수 별자리 링 2개 + 26개 샴페인골드·아쿠아·라벤더 십자 별결정!
+        const champagneMat = makeVividAuraMat(0xfde047, 0.95);
+        const aquaStarMat = makeVividAuraMat(0x38bdf8, 0.94);
+        const lavenderStarMat = makeVividAuraMat(0xd8b4fe, 0.94);
+        const orbitRingMatCyan = makeSilkRibbonMat(0x38bdf8, 0.42);
+        const orbitRingMatViolet = makeSilkRibbonMat(0xc084fc, 0.38);
+
+        if (geos.galaxyOrbitRingGeo) {
+          const ringSpecs = [
+            { mat: orbitRingMatCyan, tiltX: 1.18, tiltZ: 0.36, baseScale: 0.96, dir: 1 },
+            { mat: orbitRingMatViolet, tiltX: -1.12, tiltZ: -0.42, baseScale: 1.08, dir: -1 }
+          ];
+          ringSpecs.forEach((rs, rIdx) => {
+            const rMesh = new THREE.Mesh(geos.galaxyOrbitRingGeo, rs.mat);
+            rMesh.rotation.set(rs.tiltX, 0, rs.tiltZ);
+            rMesh.scale.setScalar(rs.baseScale);
+            auraGroup.add(rMesh);
+            auraNodes.push({
+              mesh: rMesh,
+              auraType: 'galaxy_starlight',
+              isGalaxyRing: true,
+              tiltX: rs.tiltX,
+              tiltZ: rs.tiltZ,
+              baseScale: rs.baseScale,
+              dir: rs.dir,
+              phase: rIdx * Math.PI * 0.5
+            });
+          });
+        }
+
+        const galaxyStarCount = 26;
+        const gStarGeo = geos.starburstUnitGeo || geos.unitOcta0;
+        for (let i = 0; i < galaxyStarCount; i++) {
+          const mod = i % 3;
+          const sMat = mod === 0 ? champagneMat : (mod === 1 ? aquaStarMat : lavenderStarMat);
+          const haloHex = mod === 0 ? 0xfde047 : (mod === 1 ? 0x38bdf8 : 0xd8b4fe);
+          const sMesh = new THREE.Mesh(gStarGeo, sMat);
+          const baseScale = mod === 0 ? 0.068 : 0.056;
+          sMesh.scale.setScalar(baseScale);
+          if (i % 2 === 0) {
+            attachSoftColorGlow(sMesh, haloHex, 0.98, 0.44);
+          }
+          auraGroup.add(sMesh);
+          auraNodes.push({
+            mesh: sMesh,
+            mat: sMat,
+            auraType: 'galaxy_starlight',
+            isGalaxyRing: false,
+            strand: (i % 2 === 0) ? 1 : -1,
+            radius: 0.56 + (i % 4) * 0.075,
+            baseScale,
+            phase: (i / galaxyStarCount) * Math.PI * 2,
+            speed: 0.72 + (i % 5) * 0.11,
+            ySlope: ((i % 2 === 0) ? 0.34 : -0.34)
           });
         }
       }
@@ -28877,6 +29153,26 @@ class IslandOceanWorld {
               elapsed * 2.2 + i,
               Math.cos(elapsed * 2.0 + i) * 0.6
             );
+          }
+          continue;
+        }
+
+        if (aType === 'galaxy_starlight') {
+          if (an.isGalaxyRing) {
+            an.mesh.rotation.x = an.tiltX + Math.sin(elapsed * 0.75 + an.phase) * 0.08;
+            an.mesh.rotation.y = elapsed * 0.85 * an.dir + an.phase;
+            an.mesh.rotation.z = an.tiltZ + Math.cos(elapsed * 0.65 + an.phase) * 0.08;
+            an.mesh.scale.setScalar(an.baseScale * (0.96 + 0.05 * Math.sin(elapsed * 1.8 + an.phase)));
+          } else {
+            const ang = elapsed * an.speed * an.strand + an.phase;
+            const px = Math.cos(ang) * an.radius;
+            const pz = Math.sin(ang) * an.radius * 0.92;
+            const py = Math.sin(ang + an.phase) * an.radius * an.ySlope;
+            an.mesh.position.set(px, py, pz);
+            an.mesh.rotation.y = elapsed * 2.1 + i;
+            an.mesh.rotation.z = elapsed * 1.6 * an.strand + i;
+            const twinkle = 0.76 + 0.32 * Math.sin(elapsed * 4.2 + an.phase * 2.0);
+            an.mesh.scale.setScalar(an.baseScale * twinkle);
           }
           continue;
         }

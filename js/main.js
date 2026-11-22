@@ -1162,6 +1162,10 @@ class OceanMetaverseApp {
     this._neighborSanctFishInstances = new Map();
     this._neighborCheerShellMeshes = [];
     this._lastVisitedNeighborKey = '';
+    this.inviteStatus = null;
+    this._inviteStatusLoading = false;
+    this._inviteRewardModalBound = false;
+    this._invitePendingNotifiedOnce = false;
     this._applyDevOrAdminResourceGrant();
     this.selectedMyFishIndex = 0;
     this.pendingEggSpecies = 'shark';
@@ -1243,6 +1247,7 @@ class OceanMetaverseApp {
     this._buildWardrobeUI();
     this._setupSoundMixerUI();
     this._setupSanctuaryAndMiracleUI();
+    this._setupInviteRewardModalUI();
     this._setupMyCustomFishSystem();
     this._setupTimerAndAttendanceUI();
     this._setupSpotsAndObserveUI();
@@ -1311,14 +1316,13 @@ class OceanMetaverseApp {
     if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.init === 'function') {
       window.Game.PwaInstall.init(this);
     }
-    if (window.Game && window.Game.MochiShop && typeof window.Game.MochiShop.init === 'function') {
-      window.Game.MochiShop.init(this);
-    }
-    if (window.Game && window.Game.PhotoStudio && typeof window.Game.PhotoStudio.init === 'function') {
-      window.Game.PhotoStudio.init(this);
-    }
+    // [v539] 첫 화면 입수에 불필요한 모찌 상점 · 바다 네컷은 첫 3D 프레임 이후 유휴 시간에 지연 로드
+    this._loadDeferredFeatureModules();
     if (window.Game && window.Game.WishLantern && typeof window.Game.WishLantern.init === 'function') {
       window.Game.WishLantern.init(this);
+    }
+    if (window.Game && window.Game.Retention && typeof window.Game.Retention.init === 'function') {
+      window.Game.Retention.init(this);
     }
     setTimeout(() => {
       if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
@@ -1372,13 +1376,13 @@ class OceanMetaverseApp {
         if (this._restoredGuestTempFishOnBoot) {
           const restoredName = this._restoredGuestTempFishOnBoot.name || this._getDefaultBabyFishName(this._restoredGuestTempFishOnBoot.species);
           this.showToast('', mulseomT('myfish.guest_temp_restored_toast', { name: restoredName }), '');
-        } else if (!hasAnyCustomFishOnBoot && this.activeSpace === 'my_sanctuary') {
+        } else if (!hasInviteOnBoot && !this.visitingNeighborSanctuary && !hasAnyCustomFishOnBoot && this.activeSpace === 'my_sanctuary') {
           if (this.isWardrobeOpen) {
             this._pendingStarterSanctuaryOnboarding = true;
           } else {
             this._tryTriggerStarterPrivateBeachOnboarding(false);
           }
-        } else {
+        } else if (!hasInviteOnBoot && !this.visitingNeighborSanctuary) {
           this.showToast(
             '🌊',
             mulseomT('auth.welcome_back_title', '다시 오신 걸 환영해요!'),
@@ -1398,13 +1402,13 @@ class OceanMetaverseApp {
         if (this._restoredGuestTempFishOnBoot) {
           const restoredName = this._restoredGuestTempFishOnBoot.name || this._getDefaultBabyFishName(this._restoredGuestTempFishOnBoot.species);
           this.showToast('', mulseomT('myfish.guest_temp_restored_toast', { name: restoredName }), '');
-        } else if (!hasAnyCustomFishOnBoot && this.activeSpace === 'my_sanctuary') {
+        } else if (!hasInviteOnBoot && !this.visitingNeighborSanctuary && !hasAnyCustomFishOnBoot && this.activeSpace === 'my_sanctuary') {
           if (this.isWardrobeOpen) {
             this._pendingStarterSanctuaryOnboarding = true;
           } else {
             this._tryTriggerStarterPrivateBeachOnboarding(false);
           }
-        } else {
+        } else if (!hasInviteOnBoot && !this.visitingNeighborSanctuary) {
           this.showToast(
             '🌊',
             mulseomT('auth.welcome_guest_title', mulseomLang() === 'en' ? 'Welcome to MULSEOM Beach!' : '물섬 해변에 오신 걸 환영해요!'),
@@ -2494,6 +2498,10 @@ class OceanMetaverseApp {
     this.unlockedCraftIds = [];
     this.unlockedFishItems = [];
     this.claimedBookMilestones = [];
+    this.inviteStatus = null;
+    this._invitePendingNotifiedOnce = false;
+    this.closeInviteRewardModal();
+    this._syncInviteBadgesUI();
     this.equippedBookTitle = '';
     if (this.player && this.player.config) {
       this.player.config.bookTitle = '';
@@ -3475,7 +3483,7 @@ class OceanMetaverseApp {
 
     const neighborCheerBtn = document.getElementById('neighbor-cheer-btn');
     if (neighborCheerBtn) {
-      const canShowCheerBtn = this.isLoggedInAccount() && isNeighborVisit && !isDecorating;
+      const canShowCheerBtn = isNeighborVisit && !isDecorating;
       neighborCheerBtn.classList.toggle('hidden', !canShowCheerBtn);
     }
 
@@ -4227,6 +4235,7 @@ class OceanMetaverseApp {
       finShape: String(fish.finShape || 'basic'),
       accessory: String(fish.accessory || 'none'),
       aura: String(fish.aura || 'none'),
+      personality: (typeof fish.personality === 'string' && ['shy', 'playful', 'chill', 'curious'].includes(fish.personality)) ? fish.personality : '',
       mode: fish.publicMode === 'free' ? 'free' : 'buddy',
       likes: Math.max(0, Math.floor(Number(fish.likes) || 0))
     };
@@ -4720,6 +4729,7 @@ class OceanMetaverseApp {
         }
       }
       this._syncActiveBuddyChipUI();
+      if (typeof this._refreshAccountUI === 'function') this._refreshAccountUI();
       this._syncObservePanelUI();
       this._saveUserProfile();
       if (this.sound) this.sound.playPop();
@@ -4752,6 +4762,7 @@ class OceanMetaverseApp {
       }
     }
     this._syncActiveBuddyChipUI();
+    if (typeof this._refreshAccountUI === 'function') this._refreshAccountUI();
     this._syncObservePanelUI();
     this._saveUserProfile();
 
@@ -5432,7 +5443,7 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel();
     this.closeDiverCardPopover();
     this.clearPendingHotSpringSeat();
-    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -6876,9 +6887,10 @@ class OceanMetaverseApp {
         try {
           const file = new File([this.lastVideoBlob], fileName, { type: mime });
           if (navigator.canShare({ files: [file] })) {
+            const shareUrl = this.getMyInviteShareUrl('photo');
             await navigator.share({
               title: mulseomT('photo.share_title', 'MULSEOM · 물섬'),
-              text: mulseomT('photo.share_video_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 영상 🫧`),
+              text: `${mulseomT('photo.share_video_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 영상 🫧`)}\n${shareUrl}`,
               files: [file]
             });
             return;
@@ -6909,9 +6921,10 @@ class OceanMetaverseApp {
       try {
         const file = new File([this.lastPhotoBlob], fileName, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
+          const shareUrl = this.getMyInviteShareUrl('photo');
           await navigator.share({
             title: mulseomT('photo.share_title', 'MULSEOM · 물섬'),
-            text: mulseomT('photo.share_photo_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`),
+            text: `${mulseomT('photo.share_photo_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`)}\n${shareUrl}`,
             files: [file]
           });
           return;
@@ -7288,7 +7301,7 @@ class OceanMetaverseApp {
     const origin = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
       ? window.location.origin
       : 'https://mulseom.pages.dev';
-    const inviteUrl = `${origin}/?beach=${encodeURIComponent(myName)}`;
+    const inviteUrl = this.getMyInviteShareUrl('beach');
     const shareTitle = isEn
       ? `🏝️ Visit ${myName}'s Private Beach in MULSEOM!`
       : `🏝️ [물섬] ${myName}님의 프라이빗 해변에 놀러 오세요!`;
@@ -7342,6 +7355,580 @@ class OceanMetaverseApp {
       isEn ? 'Paste it in a chat to invite your friends right to your beach.' : '카톡이나 메시지에 붙여넣으면 친구가 바로 내 해변에 놀러 와요!',
       4600
     );
+  }
+
+  getMyInviteCode() {
+    const auth = this._cloudAuth();
+    const raw = (auth && auth.inviteCode) || (this.inviteStatus && this.inviteStatus.inviteCode) || '';
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  }
+
+  getMyInviteShareUrl(kind = 'general') {
+    const origin = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+      ? window.location.origin
+      : 'https://mulseom.pages.dev';
+    const isMember = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
+    const myName = isMember
+      ? String((typeof this._getCurrentOwnerName === 'function' ? this._getCurrentOwnerName() : '') || (this.player && this.player.config && this.player.config.name) || '').trim()
+      : '';
+    const code = isMember ? this.getMyInviteCode() : '';
+    const invPart = code ? `&inv=${encodeURIComponent(code)}` : '';
+    if (kind === 'beach') {
+      if (myName) return `${origin}/?beach=${encodeURIComponent(myName)}${invPart}`;
+      return code ? `${origin}/?ref=beach_share&inv=${encodeURIComponent(code)}` : `${origin}/?ref=beach_share`;
+    }
+    if (kind === 'upa_daily') {
+      return `${origin}/?upa=daily&ref=daily_share${invPart}`;
+    }
+    if (kind === 'upa_pair') {
+      return `${origin}/?upa=1&ref=fortune_share${invPart}`;
+    }
+    if (kind === 'shell') {
+      return `${origin}/?shell=1&ref=shell_share${invPart}`;
+    }
+    if (kind === 'photo') {
+      return `${origin}/?ref=photo_share${invPart}`;
+    }
+    if (myName) {
+      return `${origin}/?beach=${encodeURIComponent(myName)}${invPart}`;
+    }
+    return code ? `${origin}/?inv=${encodeURIComponent(code)}` : `${origin}/`;
+  }
+
+  async copyMyInviteLinkOnly() {
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    const isEn = mulseomLang() === 'en';
+    const url = this.getMyInviteShareUrl('general');
+    const isMember = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
+    const myName = (isMember && typeof this._getCurrentOwnerName === 'function')
+      ? String(this._getCurrentOwnerName() || '').trim()
+      : '';
+    const text = myName
+      ? (isEn
+          ? `Come visit ${myName}'s secret beach in MULSEOM and claim your welcome gift!\n${url}`
+          : `🌊 ${myName}님의 물섬 해변에 놀러 오세요! 가입하면 우리 둘 다 환영 별모래 +30 선물 받아요 ✨\n${url}`)
+      : (isEn
+          ? `A peaceful 3D ocean in your browser, MULSEOM 🌊\n${url}`
+          : `🌊 파도 소리가 흐르는 나만의 작은 바다, 물섬(MULSEOM)\n설치 없이 3초 만에 입수해 보세요 🐚✨\n${url}`);
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch (e) {}
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+    }
+    if (this.sound && typeof this.sound.playTreasureChime === 'function') {
+      this.sound.playTreasureChime();
+    }
+    this.showToast(
+      '🐚',
+      copied
+        ? (isEn ? 'Invite link copied!' : '초대 문구와 링크가 복사되었어요!')
+        : (isEn ? 'Invite link ready!' : '초대 링크가 준비되었어요!'),
+      isEn ? 'Paste it in any chat to invite a friend.' : '카톡이나 메시지에 붙여넣어 친구를 물섬으로 초대해 보세요!'
+    );
+  }
+
+  async shareShellLetterInviteLink() {
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    const isEn = mulseomLang() === 'en';
+    const shareUrl = this.getMyInviteShareUrl('shell');
+    const title = isEn ? 'Wave Shell Letter — MULSEOM' : '파도 조개편지 — 물섬';
+    const body = isEn
+      ? 'Float an anonymous worry or wish on MULSEOM Beach and receive warm replies across the waves 🐚'
+      : '방금 물섬 바다에 조개편지를 띄웠어요 🐚 너도 고민이나 소원을 띄워보면 파도를 타고 따뜻한 답장이 와요!';
+    const textWithUrl = `${body}\n${shareUrl}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text: body, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(textWithUrl);
+        copied = true;
+      }
+    } catch (e) {}
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = textWithUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+    }
+    this.showToast(
+      '🐚',
+      isEn ? (copied ? 'Shell letter invite copied!' : 'Link ready!') : (copied ? '조개편지 초대 링크를 복사했어요!' : '공유 링크가 준비되었어요!'),
+      shareUrl,
+      4000
+    );
+  }
+
+  _getDismissedAutoFriendsSet() {
+    const set = new Set();
+    try {
+      const raw = localStorage.getItem('mulseom_dismissed_auto_friends_v1');
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach(n => {
+            if (typeof n === 'string' && n.trim()) set.add(n.trim());
+          });
+        }
+      }
+    } catch (e) {}
+    return set;
+  }
+
+  _markAutoFriendDismissed(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return;
+    const set = this._getDismissedAutoFriendsSet();
+    set.add(clean);
+    try {
+      localStorage.setItem('mulseom_dismissed_auto_friends_v1', JSON.stringify(Array.from(set).slice(-100)));
+    } catch (e) {}
+  }
+
+  _syncInviteBadgesUI() {
+    const claimable = Array.isArray(this.inviteStatus && this.inviteStatus.claimableTiers)
+      ? this.inviteStatus.claimableTiers
+      : [];
+    const isLogged = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
+    const hasRewardUnread = Boolean(
+      isLogged && (claimable.includes('inviter_1') || claimable.includes('inviter_3'))
+    );
+    const sanctBtn = document.getElementById('sanctuary-invite-btn');
+    const accBtn = document.getElementById('account-share-link-btn');
+    if (sanctBtn) sanctBtn.classList.toggle('has-unread', hasRewardUnread);
+    if (accBtn) accBtn.classList.toggle('has-unread', hasRewardUnread);
+
+    const profileInviteCard = document.getElementById('profile-invite-shortcut-card');
+    const profileInviteDot = document.getElementById('profile-invite-unread-dot');
+    const profileInvitePill = document.getElementById('profile-invite-count-pill');
+    const profileInviteSub = document.getElementById('profile-invite-sub');
+    const invitedCount = isLogged && this.inviteStatus ? Math.max(0, Number(this.inviteStatus.invitedCount) || 0) : 0;
+    const cappedCount = Math.min(3, invitedCount);
+    if (profileInviteCard) {
+      profileInviteCard.classList.toggle('hidden', !isLogged);
+      profileInviteCard.classList.toggle('has-unread', hasRewardUnread);
+    }
+    if (profileInviteDot) {
+      profileInviteDot.classList.toggle('hidden', !hasRewardUnread);
+    }
+    if (profileInvitePill) {
+      profileInvitePill.textContent = `${cappedCount}/3`;
+    }
+    if (profileInviteSub) {
+      profileInviteSub.textContent = hasRewardUnread
+        ? mulseomT('invite.profile_shortcut_ready', null, '받을 선물이 있어요! · 지금 열어보기')
+        : mulseomT('invite.profile_shortcut_sub', { count: cappedCount }, `초대한 친구 ${cappedCount}/3명 · 한정 등불 & 오라 받기`);
+    }
+  }
+
+  async _applyInviteStatusSnapshot(status, opts = {}) {
+    if (!status || !status.ok) return;
+    this.inviteStatus = status;
+    const auth = this._cloudAuth();
+    if (auth && status.inviteCode) {
+      auth.inviteCode = status.inviteCode;
+    }
+    const isEn = mulseomLang() === 'en';
+    const claimed = Array.isArray(status.claimedTiers) ? status.claimedTiers : [];
+    const claimable = Array.isArray(status.claimableTiers) ? status.claimableTiers : [];
+    const autoFriends = Array.isArray(status.autoFriends) ? status.autoFriends : [];
+
+    let profileChanged = false;
+    if (!Array.isArray(this.unlockedCraftIds)) this.unlockedCraftIds = [];
+    if (!Array.isArray(this.unlockedFishItems)) this.unlockedFishItems = [];
+    if (claimed.includes('inviter_1') && !this.unlockedCraftIds.includes('sanct_invite_bottle_lamp')) {
+      this.unlockedCraftIds.push('sanct_invite_bottle_lamp');
+      profileChanged = true;
+    }
+    if (claimed.includes('inviter_3') && !this.unlockedFishItems.includes('galaxy_starlight')) {
+      this.unlockedFishItems.push('galaxy_starlight');
+      profileChanged = true;
+    }
+
+    const myName = typeof this._getCurrentOwnerName === 'function' ? String(this._getCurrentOwnerName() || '').trim() : '';
+    const dismissed = this._getDismissedAutoFriendsSet();
+    if (!Array.isArray(this.favoriteFriends)) this.favoriteFriends = [];
+    let friendsChanged = false;
+    for (let i = 0; i < autoFriends.length; i++) {
+      const af = autoFriends[i];
+      const fname = String((af && af.name) || '').trim();
+      if (!fname || fname === myName || ALL_NPC_NAMES.has(fname) || dismissed.has(fname)) continue;
+      if (!this.isFriendAccepted(fname)) {
+        this.favoriteFriends.push({
+          name: fname,
+          spaceId: 'public',
+          addedAt: Date.now(),
+          fromInvite: true
+        });
+        if (Array.isArray(this.pendingFriendRequests)) {
+          this.pendingFriendRequests = this.pendingFriendRequests.filter(r => r && r.name !== fname);
+        }
+        friendsChanged = true;
+        profileChanged = true;
+      }
+    }
+
+    if (profileChanged) {
+      this._saveUserProfile(true);
+      if (friendsChanged) {
+        if (typeof this._renderFriendsListUI === 'function') this._renderFriendsListUI();
+        if (typeof this._syncFriendsBadgesUI === 'function') this._syncFriendsBadgesUI();
+      }
+      if (typeof this._refreshWardrobeLocks === 'function') this._refreshWardrobeLocks();
+    }
+
+    this._syncInviteBadgesUI();
+
+    if (opts.autoClaimWelcome && claimable.includes('invitee_welcome')) {
+      await this._claimInviteReward('invitee_welcome', { silentToast: true });
+      const inviterName = (status.invitedBy && status.invitedBy.name) ? String(status.invitedBy.name).trim() : '';
+      if (this.sound && typeof this.sound.playTreasureChime === 'function') {
+        this.sound.playTreasureChime(this.playerPos);
+      }
+      this.showToast(
+        '🎉',
+        inviterName
+          ? (isEn ? `Arrived via ${inviterName}'s invite!` : `${inviterName}님의 초대로 물섬에 도착했어요!`)
+          : (isEn ? 'Arrived via a friend invite!' : '친구 초대로 물섬에 도착했어요!'),
+        isEn
+          ? 'Welcome gift: +30 Starsand & automatically linked as Ocean Friends!'
+          : '환영 별모래 +30과 바다 친구 연결 선물을 받았어요!',
+        5600
+      );
+    }
+
+    const latestClaimable = Array.isArray(this.inviteStatus && this.inviteStatus.claimableTiers)
+      ? this.inviteStatus.claimableTiers
+      : [];
+    if (
+      opts.notifyPending &&
+      !this._invitePendingNotifiedOnce &&
+      (latestClaimable.includes('inviter_1') || latestClaimable.includes('inviter_3'))
+    ) {
+      this._invitePendingNotifiedOnce = true;
+      this.showToast(
+        '🎁',
+        isEn ? 'Your invited friend joined MULSEOM!' : '초대한 친구가 물섬에 도착했어요!',
+        isEn ? 'Open Invite Gift Box to claim your exclusive reward!' : '초대 선물함에서 한정 보상을 받아보세요!',
+        5200
+      );
+    }
+
+    const modal = document.getElementById('invite-reward-modal');
+    if (modal && !modal.classList.contains('hidden')) {
+      this._renderInviteRewardModal();
+    }
+  }
+
+  async _refreshInviteStatus(opts = {}) {
+    if (!this.isLoggedInAccount()) {
+      this.inviteStatus = null;
+      this._syncInviteBadgesUI();
+      return null;
+    }
+    const auth = this._cloudAuth();
+    if (!auth || typeof auth.getInviteStatus !== 'function') return null;
+    if (this._inviteStatusLoading) return this.inviteStatus;
+    this._inviteStatusLoading = true;
+    try {
+      const status = await auth.getInviteStatus();
+      if (status && status.ok) {
+        await this._applyInviteStatusSnapshot(status, opts);
+      }
+      return status;
+    } catch (e) {
+      return null;
+    } finally {
+      this._inviteStatusLoading = false;
+    }
+  }
+
+  async _claimInviteReward(tierKey, opts = {}) {
+    if (!this.isLoggedInAccount()) {
+      this.openAccountModal('profile', true);
+      return null;
+    }
+    const auth = this._cloudAuth();
+    if (!auth || typeof auth.claimInviteReward !== 'function') return null;
+    const isEn = mulseomLang() === 'en';
+    const res = await auth.claimInviteReward(tierKey);
+    if (!res || !res.ok) {
+      if (!opts.silentToast) {
+        this.showToast('🎁', isEn ? 'Reward condition not met yet.' : '아직 초대 조건이 채워지지 않았어요.', '', 3200);
+      }
+      return res;
+    }
+
+    if (res.granted && res.reward) {
+      const rw = res.reward;
+      if (Number(rw.starsand) > 0) {
+        this.addTreasure('starsand', Number(rw.starsand), true);
+      }
+      if (rw.unlockCraftId) {
+        if (!Array.isArray(this.unlockedCraftIds)) this.unlockedCraftIds = [];
+        if (!this.unlockedCraftIds.includes(rw.unlockCraftId)) {
+          this.unlockedCraftIds.push(rw.unlockCraftId);
+        }
+      }
+      if (rw.unlockFishItemId) {
+        if (!Array.isArray(this.unlockedFishItems)) this.unlockedFishItems = [];
+        if (!this.unlockedFishItems.includes(rw.unlockFishItemId)) {
+          this.unlockedFishItems.push(rw.unlockFishItemId);
+        }
+      }
+      this._saveUserProfile(true);
+      if (typeof this._refreshWardrobeLocks === 'function') this._refreshWardrobeLocks();
+      if (typeof this._renderMyFishModal === 'function') this._renderMyFishModal();
+      if (typeof this._syncTreasureHudUI === 'function') this._syncTreasureHudUI();
+
+      if (!opts.silentToast) {
+        if (this.sound && typeof this.sound.playTreasureChime === 'function') {
+          this.sound.playTreasureChime(this.playerPos);
+        }
+        if (tierKey === 'inviter_1') {
+          this.showToast(
+            '✨',
+            isEn ? 'Unlocked Starlight Bottle Lantern + 30 Starsand!' : '별빛 병편지 등불 + 별모래 30개를 받았어요!',
+            isEn ? 'Place it in Decorate mode on your Private Beach.' : '내 해변 [꾸미기]에서 한정 등불을 바로 배치해 보세요!',
+            4800
+          );
+        } else if (tierKey === 'inviter_3') {
+          this.showToast(
+            '🌌',
+            isEn ? 'Unlocked Milky Way Starlight Aura!' : '은하수 별빛 오라를 해금했어요!',
+            isEn ? 'Equip it on your adult fish in My Fish Style!' : '성체 물고기 [꾸미기]에서 은하수 별빛 오라를 입혀보세요!',
+            4800
+          );
+        }
+      }
+    }
+
+    if (this.inviteStatus) {
+      const claimed = Array.isArray(this.inviteStatus.claimedTiers) ? this.inviteStatus.claimedTiers : [];
+      if (!claimed.includes(tierKey)) claimed.push(tierKey);
+      this.inviteStatus.claimedTiers = claimed;
+      if (Array.isArray(this.inviteStatus.claimableTiers)) {
+        this.inviteStatus.claimableTiers = this.inviteStatus.claimableTiers.filter(t => t !== tierKey);
+      }
+    }
+    this._syncInviteBadgesUI();
+    this._renderInviteRewardModal();
+    return res;
+  }
+
+  _setupInviteRewardModalUI() {
+    if (typeof document === 'undefined' || this._inviteRewardModalBound) return;
+    const modal = document.getElementById('invite-reward-modal');
+    if (!modal) return;
+    this._inviteRewardModalBound = true;
+
+    const closeBtn = document.getElementById('close-invite-reward-btn');
+    const sendBtn = document.getElementById('invite-send-btn');
+    const copyBtn = document.getElementById('invite-copy-btn');
+    const guestLoginBtn = document.getElementById('invite-guest-login-btn');
+
+    if (closeBtn) closeBtn.addEventListener('click', () => this.closeInviteRewardModal());
+    modal.addEventListener('click', e => {
+      if (e.target === modal) this.closeInviteRewardModal();
+    });
+    if (sendBtn) sendBtn.addEventListener('click', () => this.shareMySanctuaryInviteLink());
+    if (copyBtn) copyBtn.addEventListener('click', () => this.copyMyInviteLinkOnly());
+    if (guestLoginBtn) {
+      guestLoginBtn.addEventListener('click', () => {
+        this.closeInviteRewardModal();
+        this.openAccountModal('profile', true);
+      });
+    }
+  }
+
+  _renderInviteRewardModal() {
+    const isEn = mulseomLang() === 'en';
+    const isLoggedIn = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
+    const st = this.inviteStatus || {};
+    const invitedCount = isLoggedIn ? Math.max(0, Number(st.invitedCount) || 0) : 0;
+    const claimed = Array.isArray(st.claimedTiers) ? st.claimedTiers : [];
+    const unlockedCraft = Array.isArray(this.unlockedCraftIds) ? this.unlockedCraftIds : [];
+    const unlockedFish = Array.isArray(this.unlockedFishItems) ? this.unlockedFishItems : [];
+
+    const subEl = document.getElementById('invite-reward-sub');
+    if (subEl) {
+      subEl.textContent = isLoggedIn
+        ? mulseomT('invite.sub_default', null, '내 링크로 친구가 처음 가입하면 둘 다 선물을 받아요!')
+        : mulseomT('invite.guest_note', null, '로그인하면 나만의 초대 코드가 발급되어 친구 초대 보상을 모을 수 있어요.');
+    }
+
+    const progLabelEl = document.getElementById('invite-progress-label');
+    const progCountEl = document.getElementById('invite-progress-count');
+    const progFillEl = document.getElementById('invite-progress-fill');
+    if (progLabelEl) {
+      progLabelEl.textContent = mulseomT('invite.progress_label', { count: invitedCount }, `현재 초대한 친구 ${invitedCount}명`);
+    }
+    if (progCountEl) {
+      progCountEl.textContent = `${Math.min(3, invitedCount)} / 3`;
+    }
+    if (progFillEl) {
+      progFillEl.style.width = `${Math.min(100, Math.round((Math.min(3, invitedCount) / 3) * 100))}%`;
+    }
+
+    const tierListEl = document.getElementById('invite-tier-list');
+    if (tierListEl) {
+      tierListEl.innerHTML = '';
+      const bottleThumb = (window.Game && typeof window.Game.getSanctuaryDecorThumbUrl === 'function')
+        ? window.Game.getSanctuaryDecorThumbUrl('invite_bottle_lamp', { cacheOnly: false })
+        : '';
+      const auraSvg = typeof this._getMyFishItemSvgThumb === 'function'
+        ? this._getMyFishItemSvgThumb('aura', { id: 'galaxy_starlight' }, null)
+        : '';
+
+      const tiers = [
+        {
+          key: 'inviter_1',
+          req: 1,
+          claimed: isLoggedIn && (claimed.includes('inviter_1') || unlockedCraft.includes('sanct_invite_bottle_lamp')),
+          badge: mulseomT('invite.tier1_title', null, '친구 1명 초대 선물'),
+          name: mulseomT('invite.tier1_name', null, '별빛 병편지 등불 + 별모래 30'),
+          desc: mulseomT('invite.tier1_desc', null, '누르면 은하수·노을·별빛 3색으로 물드는 한정 해변 등불'),
+          thumbUrl: bottleThumb,
+          thumbSvg: ''
+        },
+        {
+          key: 'inviter_3',
+          req: 3,
+          claimed: isLoggedIn && (claimed.includes('inviter_3') || unlockedFish.includes('galaxy_starlight')),
+          badge: mulseomT('invite.tier3_title', null, '친구 3명 초대 선물'),
+          name: mulseomT('invite.tier3_name', null, '은하수 별빛 오라'),
+          desc: mulseomT('invite.tier3_desc', null, '성체 물고기 주변을 도는 이중 은하수 별자리 오라'),
+          thumbUrl: '',
+          thumbSvg: auraSvg
+        }
+      ];
+
+      tiers.forEach(t => {
+        const ready = Boolean(isLoggedIn && !t.claimed && invitedCount >= t.req);
+        const row = document.createElement('div');
+        row.className = 'invite-tier-item' + (t.claimed ? ' is-claimed' : (ready ? ' is-ready' : ''));
+
+        const thumb = document.createElement('div');
+        thumb.className = 'invite-tier-thumb';
+        if (t.thumbUrl) {
+          const img = document.createElement('img');
+          img.src = t.thumbUrl;
+          img.alt = t.name;
+          thumb.appendChild(img);
+        } else if (t.thumbSvg) {
+          thumb.innerHTML = t.thumbSvg;
+        }
+        row.appendChild(thumb);
+
+        const info = document.createElement('div');
+        info.className = 'invite-tier-info';
+        const bEl = document.createElement('div');
+        bEl.className = 'invite-tier-badge title-font';
+        bEl.textContent = t.badge;
+        const nEl = document.createElement('div');
+        nEl.className = 'invite-tier-name title-font';
+        nEl.textContent = t.name;
+        const dEl = document.createElement('div');
+        dEl.className = 'invite-tier-desc';
+        dEl.textContent = t.desc;
+        info.appendChild(bEl);
+        info.appendChild(nEl);
+        info.appendChild(dEl);
+        row.appendChild(info);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'invite-tier-btn title-font' + (t.claimed ? ' is-claimed' : (ready ? ' is-ready' : ''));
+        if (t.claimed) {
+          btn.textContent = mulseomT('invite.btn_claimed', null, '✓ 수령 완료');
+          btn.disabled = true;
+        } else if (ready) {
+          btn.textContent = mulseomT('invite.btn_claim', null, '선물 받기');
+          btn.addEventListener('click', () => this._claimInviteReward(t.key));
+        } else {
+          btn.textContent = mulseomT('invite.btn_wait', { cur: Math.min(invitedCount, t.req), req: t.req }, `${Math.min(invitedCount, t.req)}/${t.req} 대기`);
+          btn.disabled = true;
+        }
+        row.appendChild(btn);
+        tierListEl.appendChild(row);
+      });
+    }
+
+    const memberActEl = document.getElementById('invite-member-actions');
+    const guestActEl = document.getElementById('invite-guest-actions');
+    if (memberActEl) memberActEl.classList.toggle('hidden', !isLoggedIn);
+    if (guestActEl) guestActEl.classList.toggle('hidden', isLoggedIn);
+
+    const joinedBox = document.getElementById('invite-joined-box');
+    const joinedChips = document.getElementById('invite-joined-chips');
+    const invitees = (isLoggedIn && Array.isArray(st.invitees)) ? st.invitees : [];
+    if (joinedBox && joinedChips) {
+      joinedChips.innerHTML = '';
+      if (invitees.length > 0) {
+        invitees.forEach(item => {
+          const chip = document.createElement('span');
+          chip.className = 'invite-joined-chip title-font';
+          chip.textContent = (item && item.name) ? item.name : (isEn ? 'New Ocean Friend' : '새 바다 친구');
+          joinedChips.appendChild(chip);
+        });
+        joinedBox.classList.remove('hidden');
+      } else {
+        joinedBox.classList.add('hidden');
+      }
+    }
+  }
+
+  openInviteRewardModal(playSound = true) {
+    this._setupInviteRewardModalUI();
+    const modal = document.getElementById('invite-reward-modal');
+    if (!modal) return;
+    if (playSound && this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    this._renderInviteRewardModal();
+    modal.classList.remove('hidden');
+    if (this.isLoggedInAccount()) {
+      this._refreshInviteStatus({ autoClaimWelcome: true, notifyPending: false });
+    }
+  }
+
+  closeInviteRewardModal() {
+    const modal = document.getElementById('invite-reward-modal');
+    if (modal) modal.classList.add('hidden');
   }
 
   _getFishOutingGiftState() {
@@ -7855,6 +8442,13 @@ class OceanMetaverseApp {
     if (dailyExploreBtn) {
       dailyExploreBtn.addEventListener('click', () => this.closeAxolotlFortuneModal());
     }
+    modal.querySelectorAll('.fortune-invite-hint-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.closeAxolotlFortuneModal();
+        this.openInviteRewardModal(true);
+      });
+    });
   }
 
   _getKstDateKey(offsetDays = 0) {
@@ -8497,7 +9091,7 @@ class OceanMetaverseApp {
     const baseOrigin = (typeof window !== 'undefined' && window.location && window.location.origin)
       ? window.location.origin
       : 'https://mulseom.pages.dev';
-    const dailyUrl = `${baseOrigin}/?upa=daily&ref=daily_share`;
+    const dailyUrl = this.getMyInviteShareUrl('upa_daily');
     const shareText = isEn
       ? `${cur.name}'s Ocean Fortune today: ${cur.score} (${cur.grade})! Check yours with Upa in MULSEOM:`
       : `${cur.name}님의 오늘의 바다 운세는 ${cur.score}점 · ${cur.grade}! 물섬 우파에게 내 오늘의 운세도 물어봐요`;
@@ -8900,7 +9494,7 @@ class OceanMetaverseApp {
       ? window.location.origin
       : 'https://mulseom.pages.dev';
     // [통일] 공유 = 결과 카드 이미지(파일) + 우파 앞으로 떨어지는 링크. 결과 보기 링크(?fortune=A,B)는 더 이상 만들지 않음
-    const upaUrl = `${origin}/?upa=1&ref=fortune_share`;
+    const upaUrl = this.getMyInviteShareUrl('upa_pair');
     const shareTitle = isEn
       ? `[MULSEOM] ${cur.nameA} ♥ ${cur.nameB} Past-Life Ocean Match: ${cur.score}%!`
       : `[물섬] ${cur.nameA} ♥ ${cur.nameB} 전생 바다 궁합은 ${cur.score}%!`;
@@ -10251,6 +10845,13 @@ class OceanMetaverseApp {
         );
       }, 650);
     }
+    if (this.isLoggedInAccount() && typeof this._refreshInviteStatus === 'function') {
+      setTimeout(() => {
+        try {
+          this._refreshInviteStatus({ autoClaimWelcome: true, notifyPending: true });
+        } catch (e) {}
+      }, 450);
+    }
     if (!this.isLoggedInAccount() || !auth.grant) return;
     const daily = Math.max(0, Math.floor(Number(auth.grant.daily) || 0));
     const welcome = Math.max(0, Math.floor(Number(auth.grant.welcome) || 0));
@@ -10645,56 +11246,14 @@ class OceanMetaverseApp {
     if (accountShareLinkBtn) {
       accountShareLinkBtn.addEventListener('click', e => {
         e.preventDefault();
-        const originUrl = (window.location && window.location.origin && window.location.origin !== 'null')
-          ? window.location.origin
-          : 'https://mulseom.pages.dev';
-        const isMember = Boolean(typeof this.isLoggedInAccount === 'function' && this.isLoggedInAccount());
-        const myName = (isMember && typeof this._getCurrentOwnerName === 'function')
-          ? String(this._getCurrentOwnerName() || '').trim()
-          : '';
-        const hasInviteLink = Boolean(isMember && myName);
-        const shareUrl = hasInviteLink
-          ? `${originUrl}/?beach=${encodeURIComponent(myName)}`
-          : originUrl;
-        const shareText = hasInviteLink
-          ? `🌊 ${myName}님의 프라이빗 해변에 초대해요!\n잠시 파도 소리 들으며 모닥불 앞에서 같이 쉬어갈래요? 🐚✨\n${shareUrl}`
-          : `🌊 파도 소리가 흐르는 나만의 작은 바다, 물섬(MULSEOM)\n설치 없이 3초 만에 입수해 물고기 단짝을 만나보세요 🐠✨\n${shareUrl}`;
-        const onCopied = () => {
-          if (this.sound) {
-            this.sound.ensureReady();
-            this.sound.playTreasureChime();
-          }
-          this.showToast(
-            '🐚',
-            hasInviteLink
-              ? mulseomT('info.share_beach_title', null, '프라이빗 해변 초대장이 복사되었어요')
-              : mulseomT('info.share_toast_title', '감성 초대 문구와 링크가 복사되었어요'),
-            hasInviteLink
-              ? mulseomT('info.share_beach_desc', null, '카톡이나 메신저에 그대로 붙여넣어 친구를 초대해 보세요!')
-              : mulseomT('info.share_toast_desc', '카톡이나 SNS에 그대로 붙여넣어 물섬을 공유해 보세요!')
-          );
-        };
-        const fallbackCopy = () => {
-          try {
-            const ta = document.createElement('textarea');
-            ta.value = shareText;
-            ta.setAttribute('readonly', '');
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            onCopied();
-          } catch (err) {
-            onCopied();
-          }
-        };
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(shareText).then(onCopied, fallbackCopy);
-        } else {
-          fallbackCopy();
-        }
+        this.openInviteRewardModal(true);
+      });
+    }
+    const profileInviteShortcutBtn = document.getElementById('profile-invite-shortcut-card');
+    if (profileInviteShortcutBtn) {
+      profileInviteShortcutBtn.addEventListener('click', e => {
+        e.preventDefault();
+        this.openInviteRewardModal(true);
       });
     }
 
@@ -11010,6 +11569,11 @@ class OceanMetaverseApp {
   openAccountModal(tab = 'profile', playSound = true) {
     const modal = document.getElementById('account-modal');
     if (!modal) return;
+    if (!this.isLoggedInAccount() && this.visitingNeighborSanctuary && this.visitingNeighborSanctuary.ownerName) {
+      try {
+        sessionStorage.setItem('mulseom_pending_beach_invite', String(this.visitingNeighborSanctuary.ownerName).trim().slice(0, 24));
+      } catch (e) {}
+    }
     const legacyFriendsModal = document.getElementById('friends-modal');
     if (legacyFriendsModal) legacyFriendsModal.classList.add('hidden');
     if (typeof this._renderLivePresenceCounts === 'function') {
@@ -11371,14 +11935,21 @@ class OceanMetaverseApp {
     if (!summaryName || !this.player || !this.creaturesMgr) return;
 
     const { found, total } = this.creaturesMgr.getDiscoveredSummary();
-    const buddy = this.creaturesMgr.buddyCreature
+    const outingFish = typeof this._getActiveOutingFish === 'function' ? this._getActiveOutingFish() : null;
+    const isCustomBuddyActive = Boolean(outingFish && outingFish.habitat === 'public' && outingFish.publicMode !== 'free');
+    const buddy = (!isCustomBuddyActive && this.creaturesMgr.buddyCreature)
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
 
     summaryName.textContent = this.player.config.name;
-    const buddyPart = buddy
-      ? mulseomT('account.stats_buddy', { name: buddy.name }, `단짝 ${buddy.name}`)
-      : mulseomT('account.stats_no_buddy', '단짝 친구 없음');
+    let buddyPart = mulseomT('account.stats_no_buddy', '단짝 친구 없음');
+    if (isCustomBuddyActive && outingFish) {
+      const spMeta = typeof this._getMyFishSpeciesMeta === 'function' ? this._getMyFishSpeciesMeta(outingFish.species) : null;
+      const customBuddyName = String(outingFish.name || (spMeta && spMeta.name) || mulseomT('myfish.sea_friend_fallback', '바다친구'));
+      buddyPart = mulseomT('account.stats_my_fish_buddy', { name: customBuddyName }, `내 물고기 단짝 ${customBuddyName}`);
+    } else if (buddy) {
+      buddyPart = mulseomT('account.stats_book_buddy', { name: buddy.name }, `도감 단짝 ${buddy.name}`);
+    }
     summaryStats.textContent = mulseomT(
       'account.stats_line',
       { found, total, buddyPart },
@@ -11425,9 +11996,18 @@ class OceanMetaverseApp {
         loginBadge.classList.remove('guest');
       }
       if (authBox) authBox.classList.add('hidden');
+      const socialTitleOn = document.querySelector('#account-modal .social-login-section .social-section-title');
+      if (socialTitleOn) {
+        socialTitleOn.textContent = mulseomT('account.cloud_section_title', '내 계정 · 클라우드 동기화');
+        socialTitleOn.classList.remove('hidden');
+      }
       if (logoutBtn) logoutBtn.classList.remove('hidden');
       const delBtnOn = document.getElementById('delete-account-btn');
       if (delBtnOn) delBtnOn.classList.remove('hidden');
+      if (!this.inviteStatus && !this._inviteStatusPrefetched && typeof this._refreshInviteStatus === 'function') {
+        this._inviteStatusPrefetched = true;
+        this._refreshInviteStatus({ autoClaimWelcome: false, notifyPending: false });
+      }
     } else {
       if (miniBadge) {
         miniBadge.textContent = profileChipLabel;
@@ -11451,7 +12031,10 @@ class OceanMetaverseApp {
       const socialEnabled = Boolean(authObj && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
       if (authBox) authBox.classList.toggle('hidden', !socialEnabled);
       const socialTitleEl = document.querySelector('#account-modal .social-login-section .social-section-title');
-      if (socialTitleEl) socialTitleEl.classList.toggle('hidden', !socialEnabled);
+      if (socialTitleEl) {
+        socialTitleEl.textContent = mulseomT('account.social_title', '간편 소셜 로그인');
+        socialTitleEl.classList.toggle('hidden', !socialEnabled);
+      }
       const friendsGoLoginBtn = document.getElementById('friends-go-login-btn');
       if (friendsGoLoginBtn) friendsGoLoginBtn.classList.remove('hidden');
       if (logoutBtn) logoutBtn.classList.add('hidden');
@@ -11459,6 +12042,9 @@ class OceanMetaverseApp {
       if (delBtnOff) delBtnOff.classList.add('hidden');
     }
     this._syncSocialLoginButtonsUI();
+    if (typeof this._syncInviteBadgesUI === 'function') {
+      this._syncInviteBadgesUI();
+    }
     this._renderPendingFriendRequestsUI();
     this._renderFriendsListUI();
     this._syncFriendsBadgesUI();
@@ -11522,9 +12108,14 @@ class OceanMetaverseApp {
 
     const authGuideNote = document.getElementById('auth-guide-note');
     if (authGuideNote) {
-      authGuideNote.textContent = socialEnabled
-        ? mulseomT('account.guide_note_enabled', '로그인하면 내 다이버 코디·수집 도감·친구 목록·개인해변 꾸미기·별모래·물고기 단짝이 계정에 안전하게 저장돼요.')
-        : mulseomT('account.guide_note_disabled', '현재 방문자 모드로 플레이 중이며, 새로고침하면 진행 기록이 초기화돼요.');
+      const isLogged = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
+      if (isLogged) {
+        authGuideNote.textContent = mulseomT('account.guide_note_logged_in', '카카오/네이버/구글 계정으로 코디·도감·해변·물고기가 안전하게 동기화되고 있어요.');
+      } else {
+        authGuideNote.textContent = socialEnabled
+          ? mulseomT('account.guide_note_enabled', '로그인하지 않으면 방문자 모드로 플레이하며, 새로고침하면 기록이 초기화돼요. 소셜 로그인하면 코디·도감·친밀도·아지트·바다 보물이 안전하게 저장되어 다른 기기에서도 이어서 할 수 있어요.')
+          : mulseomT('account.guide_note_disabled', '현재 방문자 모드로 플레이 중이며, 새로고침하면 진행 기록이 초기화돼요.');
+      }
     }
   }
 
@@ -11955,7 +12546,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -12141,6 +12732,16 @@ class OceanMetaverseApp {
         ? ['Warm Candle Amber', 'Moonlight Ivory', 'Sunset Peach Glow']
         : ['웜 캔들 앰버', '문라이트 아이보리', '선셋 피치 글로우'];
       this.showToast('🏮', colorNames[item._lanternColorIdx], '', 1800);
+      return;
+    }
+
+    if (item.kindId === 'invite_bottle_lamp') {
+      item._bottleColorIdx = ((item._bottleColorIdx || 0) + 1) % 3;
+      if (shop && typeof shop.playLanternSwitchSound === 'function') shop.playLanternSwitchSound(this);
+      const bottleColors = isEn
+        ? ['Galaxy Aqua', 'Sunset Rose Gold', 'Starlight Champagne']
+        : ['은하수 아쿠아', '노을 로즈골드', '별빛 샴페인골드'];
+      this.showToast('✨', bottleColors[item._bottleColorIdx], '', 1800);
     }
   }
 
@@ -12530,7 +13131,7 @@ class OceanMetaverseApp {
     if (sanctInviteBtn) {
       sanctInviteBtn.addEventListener('click', e => {
         e.stopPropagation();
-        this.shareMySanctuaryInviteLink();
+        this.openInviteRewardModal(true);
       });
     }
     const sanctGuestbookBtn = document.getElementById('sanctuary-guestbook-btn');
@@ -12767,9 +13368,11 @@ class OceanMetaverseApp {
         const costTag = document.createElement('span');
         costTag.className = 'sanct-rare-cost';
         const ss = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0) + (item.cost.seaglass || 0))) || 0;
-        costTag.textContent = item.mochiShopOnly
-          ? (mulseomLang() === 'en' ? `Bundle ★${ss}` : `보따리 ★${ss}`)
-          : mulseomT('sanctuary.rare_cost_tag', { count: ss }, `별모래 ${ss}`);
+        costTag.textContent = item.inviteOnly
+          ? (mulseomLang() === 'en' ? `Invite ${item.inviteReqCount || 1}` : `친구 ${item.inviteReqCount || 1}명 초대`)
+          : (item.mochiShopOnly
+            ? (mulseomLang() === 'en' ? `Bundle ★${ss}` : `보따리 ★${ss}`)
+            : mulseomT('sanctuary.rare_cost_tag', { count: ss }, `별모래 ${ss}`));
         btn.appendChild(costTag);
       } else if (isMaxedOut) {
         const rareBadge = document.createElement('span');
@@ -12792,6 +13395,10 @@ class OceanMetaverseApp {
         if (stillLocked) {
           this.sound.ensureReady();
           this.sound.playPop();
+          if (item.inviteOnly) {
+            this.openInviteRewardModal(true);
+            return;
+          }
           if (item.mochiShopOnly && window.Game && window.Game.MochiShop && typeof window.Game.MochiShop.open === 'function') {
             window.Game.MochiShop.open(this, 'bundle');
             return;
@@ -16289,6 +16896,26 @@ class OceanMetaverseApp {
     }
   }
 
+  _renderObsMetaSpans(el, firstClass, firstText, nowrapText) {
+    if (!el) return;
+    const key = `${firstClass || ''}|${firstText || ''}|${nowrapText || ''}`;
+    if (el._lastMetaKey === key) return;
+    el._lastMetaKey = key;
+    el.textContent = '';
+    if (firstText) {
+      const s1 = document.createElement('span');
+      if (firstClass) s1.className = firstClass;
+      s1.textContent = firstText;
+      el.appendChild(s1);
+    }
+    if (nowrapText) {
+      const s2 = document.createElement('span');
+      s2.className = 'obs-meta-nowrap';
+      s2.textContent = nowrapText;
+      el.appendChild(s2);
+    }
+  }
+
   _syncObservePanelUI() {
     const panel = document.getElementById('creature-observe-panel');
     if (!panel || !this.observingCreature) return;
@@ -16298,6 +16925,7 @@ class OceanMetaverseApp {
     const rarityBadge = document.getElementById('obs-rarity-badge');
     const nameEl = document.getElementById('obs-fish-name');
     const behEl = document.getElementById('obs-behavior-tag');
+    const customMetaEl = document.getElementById('obs-custom-meta');
     const fillEl = document.getElementById('obs-affinity-fill');
     const affTextEl = document.getElementById('obs-affinity-text');
     const descEl = document.getElementById('obs-fish-desc');
@@ -16310,19 +16938,32 @@ class OceanMetaverseApp {
     if (customBtn) customBtn.classList.add('hidden');
     if (actionRow) actionRow.style.gridTemplateColumns = '';
 
+    const isCustomObs = Boolean((c.isMyPublicCustomFish && c.fishRef) || (c.isRemoteCustomFish && c.fishData));
+    panel.classList.toggle('is-custom-fish-header', isCustomObs);
+
     if (c.isMyPublicCustomFish && c.fishRef) {
       const fish = c.fishRef;
       const spMeta = this._getMyFishSpeciesById(fish.species);
-      const myNick = (this.player && this.player.config && this.player.config.name)
-        ? String(this.player.config.name).trim()
-        : mulseomT('common.me_short', null, '나');
       const likesCnt = Math.max(0, Math.floor(Number(fish.likes) || 0));
+      const shortStageLabel = fish.stage === 'baby'
+        ? mulseomT('myfish.stage_baby_word', null, '아기')
+        : (fish.stage === 'youth'
+          ? mulseomT('myfish.stage_youth_word', null, '청년')
+          : mulseomT('myfish.stage_adult_word', null, '성체'));
       if (rarityBadge) {
         rarityBadge.className = 'obs-rarity-badge title-font rarity-legendary';
-        this._setTextIfChanged(rarityBadge, mulseomT('observe.raised_by_badge', { owner: myNick, species: spMeta.name }, `${myNick}님이 키운 ${spMeta.name}`));
+        this._setTextIfChanged(rarityBadge, shortStageLabel);
       }
       if (nameEl) {
         this._setTextIfChanged(nameEl, `${fish.name || spMeta.name}`);
+      }
+      if (customMetaEl) {
+        const mySpText = mulseomT('observe.my_adult_species', { species: spMeta.name }, `내가 키운 ${spMeta.name}`);
+        const days = this._getCustomFishDaysTogether(fish);
+        const p = this._getCustomFishPersonality(fish);
+        const personaLabel = mulseomLang() === 'en' ? p.labelEn : p.labelKo;
+        this._renderObsMetaSpans(customMetaEl, 'obs-meta-species', mySpText, ` · D+${days} · ${personaLabel}`);
+        customMetaEl.classList.remove('hidden');
       }
       if (behEl) {
         let swimmerPeer = null;
@@ -16399,12 +17040,24 @@ class OceanMetaverseApp {
       const isBuddyLocked = this._isRemoteCustomFishLockedAsBuddy(c);
       const isCradleBaby = this._isRemoteCradleRestingBabyFish(c);
       const otherSwimmerPeer = (!isBuddyLocked && !isCradleBaby) ? this._getRemoteCustomFishOtherSwimmerPeer(c) : null;
+      const remoteStage = fish.stage === 'baby'
+        ? mulseomT('myfish.stage_baby_word', null, '아기')
+        : (fish.stage === 'youth'
+          ? mulseomT('myfish.stage_youth_word', null, '청년')
+          : mulseomT('myfish.stage_adult_word', null, '성체'));
       if (rarityBadge) {
         rarityBadge.className = 'obs-rarity-badge title-font rarity-legendary';
-        this._setTextIfChanged(rarityBadge, mulseomT('observe.raised_by_badge', { owner: ownerName, species: spMeta.name }, `${ownerName}님이 키운 ${spMeta.name}`));
+        this._setTextIfChanged(rarityBadge, remoteStage);
       }
       if (nameEl) {
         this._setTextIfChanged(nameEl, `${fish.name || spMeta.name}`);
+      }
+      if (customMetaEl) {
+        const ownerSpText = mulseomT('observe.remote_owner_species', { owner: ownerName, species: spMeta.name }, `${ownerName}님의 ${spMeta.name}`);
+        const p = this._getCustomFishPersonality(fish);
+        const personaLabel = mulseomLang() === 'en' ? p.labelEn : p.labelKo;
+        this._renderObsMetaSpans(customMetaEl, 'obs-meta-owner', ownerSpText, ` · ${personaLabel}`);
+        customMetaEl.classList.remove('hidden');
       }
       if (behEl) {
         const honorTitle = this._getCustomFishHonorTitle(likesCnt);
@@ -16464,7 +17117,7 @@ class OceanMetaverseApp {
             petBtn,
             isLikedByMe
               ? `<span class="obs-btn-main">${mulseomT('observe.pet_btn', null, '쓰다듬기')}</span>`
-              : `<span class="obs-btn-main">${mulseomT('observe.pet_btn', null, '쓰다듬기')}</span><span class="obs-btn-sub">${mulseomT('observe.pet_sub_gem3', null, '보석 +3')}</span>`
+              : `<span class="obs-btn-main">${mulseomT('observe.pet_btn', null, '쓰다듬기')}</span><span class="obs-btn-sub">${mulseomT('observe.pet_sub_gem3', null, '별모래 +3')}</span>`
           );
         }
       }
@@ -16513,6 +17166,11 @@ class OceanMetaverseApp {
     }
     if (nameEl) {
       this._setTextIfChanged(nameEl, `${spec.name}`);
+    }
+    if (customMetaEl) {
+      customMetaEl.classList.add('hidden');
+      customMetaEl._lastMetaKey = '';
+      customMetaEl.textContent = '';
     }
     if (behEl) {
       this._setTextIfChanged(behEl, this._getBehaviorLabelText(c));
@@ -17948,7 +18606,7 @@ class OceanMetaverseApp {
           }
           if (!clickedRestDesc && typeof this.world.pickPlacedSanctuaryDecor === 'function') {
             const clickedAny = this.world.pickPlacedSanctuaryDecor(this.raycaster, 48, false);
-            if (clickedAny && ['shell_orgel', 'glow_fountain', 'glass_windchime', 'star_lantern_post'].includes(clickedAny.kindId)) {
+            if (clickedAny && ['shell_orgel', 'glow_fountain', 'glass_windchime', 'star_lantern_post', 'invite_bottle_lamp'].includes(clickedAny.kindId)) {
               this._triggerInteractiveSanctuaryDecor(clickedAny);
               return;
             }
@@ -20073,7 +20731,7 @@ class OceanMetaverseApp {
       if (this.waterState === 'land') {
         this.toggleDiveAction();
       }
-      this.showToast('⭐', mulseomT('stroll.guide_treasure_title', null, '바닷속 반짝이는 보석이나 보물상자를 주워보세요!'), mulseomT('stroll.guide_treasure_desc', null, '획득 시 신나는 율동과 함께 별모래 5개를 드려요.'));
+      this.showToast('⭐', mulseomT('stroll.guide_treasure_title', null, '바닷속 반짝이는 별모래나 보물상자를 주워보세요!'), mulseomT('stroll.guide_treasure_desc', null, '획득 시 신나는 율동과 함께 별모래 5개를 드려요.'));
     } else if (key === 'map') {
       this.openSpotsModal();
       this.showToast('🏝️', mulseomT('stroll.guide_map_title', null, '[프라이빗 해변]에 놀러 가보세요!'), mulseomT('stroll.guide_map_desc', null, '장소에서 [프라이빗 해변]에 입장하면 별모래 5개와 올클리어 보너스를 드려요.'));
@@ -20236,6 +20894,12 @@ class OceanMetaverseApp {
         this.sound?.playPop?.();
         this.closeShellWriteModal(true);
         this.openRandomDriftShellLetter();
+      });
+    }
+    const doneShareBtn = document.getElementById('shell-done-share-btn');
+    if (doneShareBtn) {
+      doneShareBtn.addEventListener('click', () => {
+        this.shareShellLetterInviteLink();
       });
     }
     const doneCloseBtn = document.getElementById('shell-done-close-btn');
@@ -20614,7 +21278,7 @@ class OceanMetaverseApp {
       if (labelSpan) labelSpan.textContent = mulseomT('shell.badge', null, '조개편지');
     }
     if (titleEl) {
-      titleEl.textContent = mulseomT('shell.write_heading', null, '가리비에 마음을 남겨볼까요?');
+      titleEl.textContent = mulseomT('shell.write_heading', null, '파도 조개편지 남기기');
     }
     if (subEl) {
       subEl.classList.add('hidden');
@@ -20622,7 +21286,7 @@ class OceanMetaverseApp {
     }
     const signEl = modal.querySelector('.shell-letter-sign');
     if (signEl) {
-      signEl.textContent = mulseomT('shell.ttl_note', null, '3일간 해변에 머물고 답장은 7일간 보관');
+      signEl.textContent = mulseomT('shell.ttl_note', null, '해변에 3일 머물며, 답장은 7일간 보관돼요');
     }
     inputEl.placeholder = mulseomT('shell.msg_placeholder', null, '해변에 남길 따뜻한 한마디를 적어보세요 (최대 100자)');
     this._selectedShellTopic = '';
@@ -20638,7 +21302,7 @@ class OceanMetaverseApp {
     }
     const submitBtn = document.getElementById('shell-write-submit-btn');
     if (submitBtn) {
-      submitBtn.textContent = mulseomT('shell.write_submit', null, '모래사장에 내려놓기');
+      submitBtn.textContent = mulseomT('shell.write_submit', null, '바다에 편지 띄우기');
     }
 
     // 이전 버튼 포커스를 먼저 해제하고, 모달을 먼저 화면에 표시·레이아웃 확정한 뒤 텍스트를 비워야
@@ -21225,6 +21889,44 @@ class OceanMetaverseApp {
       if (tok) headers['Authorization'] = `Bearer ${tok}`;
     } catch (e) {}
     return headers;
+  }
+
+  // [v539] 모찌 상점 · 바다 네컷 모듈 지연 로드 (첫 3D 프레임 이후 유휴 시간 · 실패 시 1회 재시도)
+  _loadDeferredFeatureModules() {
+    if (this._deferredFeaturesRequested) return;
+    this._deferredFeaturesRequested = true;
+    let ver = '';
+    try {
+      const mainTag = document.querySelector('script[src*="js/main.js"]');
+      const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
+      ver = m ? m[1] : '';
+    } catch (e) {}
+    const mods = [
+      { src: 'js/features/mochi-shop.js', key: 'MochiShop' },
+      { src: 'js/features/photo-studio.js', key: 'PhotoStudio' }
+    ];
+    const initMod = (key) => {
+      const mod = window.Game && window.Game[key];
+      if (mod && typeof mod.init === 'function' && !mod.__v539Inited) {
+        mod.__v539Inited = true;
+        try { mod.init(this); } catch (e) { console.warn('[deferred-feature] init failed:', key, e); }
+      }
+    };
+    const loadOne = (mod, retry) => {
+      if (window.Game && window.Game[mod.key]) { initMod(mod.key); return; }
+      const s = document.createElement('script');
+      s.src = mod.src + (ver ? `?v=${ver}` : '');
+      s.async = true;
+      s.onload = () => initMod(mod.key);
+      s.onerror = () => { if (retry) setTimeout(() => loadOne(mod, false), 3000); };
+      document.head.appendChild(s);
+    };
+    const run = () => mods.forEach(mod => loadOne(mod, true));
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      setTimeout(run, 600);
+    }
   }
 
   _trackFeatureMetric(featureKey) {
@@ -23110,6 +23812,7 @@ class OceanMetaverseApp {
       rmBtn.setAttribute('aria-label', mulseomT('friends.btn_remove_aria', { name: f.name }, `${f.name} 친구 해제`));
       rmBtn.textContent = '✕';
       rmBtn.addEventListener('click', () => {
+        this._markAutoFriendDismissed(f.name);
         this.favoriteFriends = this.favoriteFriends.filter(item => item.name !== f.name);
         this._saveUserProfile();
         this._renderPendingFriendRequestsUI();
@@ -24952,6 +25655,17 @@ class OceanMetaverseApp {
       return;
     }
     if (isLocked) {
+      if (item.inviteOnly) {
+        const reqInv = Number(item.inviteReqCount) || 3;
+        const badgeTxt = mulseomLang() === 'en' ? `Invite ${reqInv}` : `초대 ${reqInv}`;
+        lockEl.innerHTML =
+          `<svg class="w-badge-svg w-lock-svg" viewBox="0 0 16 16" aria-hidden="true">` +
+          `<rect x="3.2" y="7" width="9.6" height="7.2" rx="2" fill="#f8fafc" stroke="#334155" stroke-width="1.1"/>` +
+          `<path d="M5.2 7V5.1a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round"/>` +
+          `</svg>` +
+          `<span class="w-lock-cost title-font">${badgeTxt}</span>`;
+        return;
+      }
       const craftDef = (typeof TREASURE_CRAFT_ITEMS !== 'undefined' && Array.isArray(TREASURE_CRAFT_ITEMS))
         ? TREASURE_CRAFT_ITEMS.find(x => x.id === item.id)
         : null;
@@ -25940,7 +26654,7 @@ class OceanMetaverseApp {
     img.width = 288;
     img.height = 192;
     img.src = this.creaturesMgr && typeof this.creaturesMgr.getCreatureThumbnailUrl === 'function'
-      ? this.creaturesMgr.getCreatureThumbnailUrl(fish, discovered, false, this.renderer)
+      ? this.creaturesMgr.getCreatureThumbnailUrl(fish, discovered || isRevealedUnowned, false, this.renderer)
       : window.Game.getSpeciesIllustrationUrl(fish, discovered || isRevealedUnowned, false);
     img.alt = (discovered || isRevealedUnowned) ? mulseomT('book.species_3d_alt', { name: fish.name }) : mulseomT('book.undiscovered_alt');
 
@@ -26219,7 +26933,7 @@ class OceanMetaverseApp {
       const legHideA = (!discA && isBookRevealOn && a.rarity === 'legend') ? 1 : 0;
       const legHideB = (!discB && isBookRevealOn && b.rarity === 'legend') ? 1 : 0;
       if (legHideA !== legHideB) return legHideA - legHideB;
-      return 0;
+      return (Number(a.no) || 0) - (Number(b.no) || 0);
     });
 
     const list = (filterTag === 'my_custom') ? customEntries : catalogList;
@@ -26326,18 +27040,21 @@ class OceanMetaverseApp {
       img.height = 200;
       img.alt = (discovered || isRevealedUnowned) ? mulseomT('book.species_3d_alt', { name: fish.name }) : mulseomT('book.undiscovered_alt');
 
+      const showColoredThumb = Boolean(discovered || isRevealedUnowned);
       const cacheKey = (this.creaturesMgr && typeof this.creaturesMgr.getThumbCacheKey === 'function')
-        ? this.creaturesMgr.getThumbCacheKey(fish, discovered, true)
-        : `v73|${fish.id}|${discovered ? 1 : 0}|1`;
+        ? this.creaturesMgr.getThumbCacheKey(fish, showColoredThumb, true)
+        : `v75|${fish.id}|${showColoredThumb ? 1 : 0}|1`;
       const isCached = has3DThumb && this.creaturesMgr._thumbUrlCache && this.creaturesMgr._thumbUrlCache.has(cacheKey);
 
       if (!has3DThumb) {
-        img.src = window.Game.getSpeciesIllustrationUrl(fish, discovered || isRevealedUnowned, true);
+        img.src = window.Game.getSpeciesIllustrationUrl(fish, showColoredThumb, true);
       } else if (isCached) {
         img.src = this.creaturesMgr._thumbUrlCache.get(cacheKey);
       } else {
-        img.src = placeholderSrc;
-        pendingQueue.push({ img, fish, discovered });
+        img.src = (window.Game && typeof window.Game.getSpeciesIllustrationUrl === 'function')
+          ? window.Game.getSpeciesIllustrationUrl(fish, showColoredThumb, true)
+          : placeholderSrc;
+        pendingQueue.push({ img, fish, showColoredThumb });
       }
 
       if (!discovered && affPct > 0) {
@@ -26387,11 +27104,11 @@ class OceanMetaverseApp {
     if (pendingQueue.length > 0) {
       let cursor = 0;
       const pump = () => {
-        const batchEnd = Math.min(pendingQueue.length, cursor + 1);
+        const batchEnd = Math.min(pendingQueue.length, cursor + 3);
         for (; cursor < batchEnd; cursor++) {
           const job = pendingQueue[cursor];
           if (job.img && job.img.isConnected) {
-            job.img.src = this.creaturesMgr.getCreatureThumbnailUrl(job.fish, job.discovered, true, this.renderer);
+            job.img.src = this.creaturesMgr.getCreatureThumbnailUrl(job.fish, job.showColoredThumb, true, this.renderer);
           }
         }
         if (cursor < pendingQueue.length) {
@@ -30768,6 +31485,7 @@ class OceanMetaverseApp {
         finShape: String(cfData.finShape || 'basic'),
         accessory: String(cfData.accessory || 'none'),
         aura: String(cfData.aura || 'none'),
+        personality: (typeof cfData.personality === 'string' && ['shy', 'playful', 'chill', 'curious'].includes(cfData.personality)) ? cfData.personality : '',
         likes: mergedLikes,
         publicMode: cfData.mode === 'free' ? 'free' : 'buddy',
         updatedAt: Date.now()
@@ -32241,7 +32959,8 @@ class OceanMetaverseApp {
         { id: 'bubble', label: mulseomT('myfish.aura_bubble') },
         { id: 'stardust', label: mulseomT('myfish.aura_stardust') },
         { id: 'electric', label: mulseomT('myfish.aura_electric'), specialUnlock: true, cost: { pearl: 0, starsand: 18 } },
-        { id: 'heart', label: mulseomT('myfish.aura_heart'), specialUnlock: true, cost: { pearl: 0, starsand: 20 } }
+        { id: 'heart', label: mulseomT('myfish.aura_heart'), specialUnlock: true, cost: { pearl: 0, starsand: 20 } },
+        { id: 'galaxy_starlight', label: mulseomT('myfish.aura_galaxy_starlight', null, '은하수 별빛 오라'), specialUnlock: true, inviteOnly: true, inviteReqCount: 3 }
       ],
       specialAuras: {
         shark: { id: 'abyss_storm', label: mulseomT('myfish.aura_abyss_storm'), species: 'shark', specialUnlock: true, cost: { pearl: 0, starsand: 25 } },
@@ -32311,6 +33030,20 @@ class OceanMetaverseApp {
         : (item.habitat === 'ocean' ? 'ocean' : 'sanctuary');
       const publicMode = item.publicMode === 'free' ? 'free' : 'buddy';
       const justHatchedOnCradle = stage === 'baby' && Boolean(item.justHatchedOnCradle);
+      const validPersonalities = new Set(['shy', 'playful', 'chill', 'curious']);
+      const cleanPersonality = (typeof item.personality === 'string' && validPersonalities.has(item.personality))
+        ? item.personality
+        : '';
+      const cleanEggQuizPickedIds = Array.isArray(item.eggQuizPickedIds)
+        ? item.eggQuizPickedIds.filter(q => typeof q === 'string' && q.length > 0 && q.length <= 32).slice(0, 3)
+        : [];
+      const rawQScores = (item.eggQuizScores && typeof item.eggQuizScores === 'object') ? item.eggQuizScores : null;
+      const cleanEggQuizScores = {
+        shy: rawQScores ? Math.max(0, Math.min(9, Math.floor(Number(rawQScores.shy) || 0))) : 0,
+        playful: rawQScores ? Math.max(0, Math.min(9, Math.floor(Number(rawQScores.playful) || 0))) : 0,
+        chill: rawQScores ? Math.max(0, Math.min(9, Math.floor(Number(rawQScores.chill) || 0))) : 0,
+        curious: rawQScores ? Math.max(0, Math.min(9, Math.floor(Number(rawQScores.curious) || 0))) : 0
+      };
 
       out.push({
         id: typeof item.id === 'string' && item.id ? item.id : `fish_${Date.now()}_${i}`,
@@ -32331,6 +33064,9 @@ class OceanMetaverseApp {
         finShape: typeof item.finShape === 'string' ? item.finShape : 'basic',
         accessory: acc,
         aura: typeof item.aura === 'string' ? item.aura : 'none',
+        personality: cleanPersonality,
+        eggQuizPickedIds: cleanEggQuizPickedIds,
+        eggQuizScores: cleanEggQuizScores,
         wish: ['pet', 'swim', 'feed'].includes(item.wish) ? item.wish : 'pet',
         habitat,
         publicMode,
@@ -32541,6 +33277,7 @@ class OceanMetaverseApp {
       }
     }
     this._syncActiveBuddyChipUI();
+    if (typeof this._refreshAccountUI === 'function') this._refreshAccountUI();
     this._saveUserProfile(true);
     this._syncMyOnlineProfile();
     this._broadcastSanctuaryFishLive('sync', fish);
@@ -33649,6 +34386,9 @@ class OceanMetaverseApp {
   }
 
   closeMyFishLiveHUD(playSound = false) {
+    if (typeof this._cancelEggHatchSlotOverlay === 'function') {
+      this._cancelEggHatchSlotOverlay();
+    }
     const hadPreview = Boolean(this.fishCustomPreviewOverrides);
     const fish = (this.myCustomFishes || [])[this.selectedMyFishIndex];
     const inst = fish ? this._getActiveCustomFish3DInstance(fish) : null;
@@ -33825,6 +34565,9 @@ class OceanMetaverseApp {
       finShape: 'basic',
       accessory: 'none',
       aura: 'none',
+      personality: '',
+      eggQuizPickedIds: this._pickEggQuizQuestionIds(),
+      eggQuizScores: { shy: 0, playful: 0, chill: 0, curious: 0 },
       wish: 'pet',
       habitat: 'sanctuary',
       publicMode: 'buddy',
@@ -33855,7 +34598,7 @@ class OceanMetaverseApp {
     );
   }
 
-  warmCurrentEgg() {
+  warmCurrentEgg(selectedPersona = '') {
     const fish = this.myCustomFishes[this.selectedMyFishIndex];
     if (!fish) return;
     if (fish.stage === 'baby' && fish.justHatchedOnCradle) {
@@ -33869,6 +34612,25 @@ class OceanMetaverseApp {
     if ((Number(fish.eggWarmCount) || 0) >= 3) {
       this.hatchCurrentEggOnCradle();
       return;
+    }
+
+    const validPersona = (typeof selectedPersona === 'string' && ['shy', 'playful', 'chill', 'curious'].includes(selectedPersona))
+      ? selectedPersona
+      : '';
+    if (!validPersona) {
+      this._renderMyFishModal();
+      this.showToast(
+        '',
+        mulseomT('myfish.egg_quiz_prompt_toast', null, '아래 질문에 답해서 알을 품어주세요'),
+        '',
+        3600
+      );
+      return;
+    }
+
+    if (typeof this._ensureEggQuizState === 'function') {
+      this._ensureEggQuizState(fish);
+      fish.eggQuizScores[validPersona] = (Number(fish.eggQuizScores[validPersona]) || 0) + 1;
     }
 
     fish.eggWarmCount = Math.min(3, (Number(fish.eggWarmCount) || 0) + 1);
@@ -33907,15 +34669,136 @@ class OceanMetaverseApp {
     }
   }
 
+  _cancelEggHatchSlotOverlay() {
+    if (Array.isArray(this._hatchSlotTimers)) {
+      this._hatchSlotTimers.forEach(t => clearTimeout(t));
+      this._hatchSlotTimers = [];
+    }
+    if (this._eggHatchingSeq && this._eggHatchingSeq.managedBySlot) {
+      this._eggHatchingSeq = null;
+    }
+    const overlay = document.getElementById('my-fish-hatch-slot-overlay');
+    const card = document.getElementById('my-fish-hatch-slot-card');
+    if (card) card.classList.remove('is-revealed');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  _playEggHatchPersonalitySlot(fish, finalPersonaId) {
+    this._cancelEggHatchSlotOverlay();
+    const overlay = document.getElementById('my-fish-hatch-slot-overlay');
+    const card = document.getElementById('my-fish-hatch-slot-card');
+    const kickerEl = document.getElementById('my-fish-hatch-slot-kicker');
+    const iconEl = document.getElementById('my-fish-hatch-slot-icon');
+    const labelEl = document.getElementById('my-fish-hatch-slot-label');
+    const subEl = document.getElementById('my-fish-hatch-slot-sub');
+    if (!overlay || !card || !iconEl || !labelEl) {
+      this._eggHatchingSeq = null;
+      this._completeEggHatchOnCradle(fish);
+      return;
+    }
+
+    if (!overlay.dataset.tapDismissBound) {
+      overlay.dataset.tapDismissBound = '1';
+      overlay.addEventListener('click', () => {
+        if (card.classList.contains('is-revealed')) {
+          this._cancelEggHatchSlotOverlay();
+        }
+      });
+    }
+
+    const isEn = mulseomLang() === 'en';
+    const order = ['shy', 'playful', 'chill', 'curious'];
+    const pMap = new Map();
+    order.forEach(pid => {
+      pMap.set(pid, this._getCustomFishPersonality({ personality: pid }));
+    });
+    const finalP = pMap.get(finalPersonaId) || pMap.get('shy');
+    const targetIdx = Math.max(0, order.indexOf(finalP.id));
+
+    // 고속(65ms) -> 감속(110ms -> 180ms -> 260ms), 총 1,470ms 회전 후 15번째 착지 프레임에 확정 성격 정지
+    const stepDelays = [65, 65, 65, 65, 65, 65, 65, 65, 110, 110, 110, 180, 180, 260];
+    const startIdx = (targetIdx - (stepDelays.length % 4) + 4) % 4;
+
+    const applyCardPersona = (pObj) => {
+      card.style.setProperty('--slot-accent', pObj.color || '#7dd3fc');
+      card.style.setProperty('--slot-glow', pObj.glow || 'rgba(125, 211, 252, 0.48)');
+      iconEl.textContent = pObj.icon || '🫧';
+      labelEl.textContent = isEn ? pObj.labelEn : pObj.labelKo;
+    };
+
+    card.classList.remove('is-revealed');
+    if (kickerEl) kickerEl.textContent = mulseomT('myfish.hatch_slot_rolling', null, '내 대답을 듣고 성격이 깨어나고 있어요...');
+    if (subEl) subEl.textContent = '';
+    applyCardPersona(pMap.get(order[startIdx]));
+    overlay.classList.remove('hidden');
+
+    this._hatchSlotTimers = [];
+    let accMs = 0;
+    stepDelays.forEach((delayMs, i) => {
+      accMs += delayMs;
+      const stepNum = i + 1;
+      const isFinalReveal = stepNum === stepDelays.length;
+      const tid = setTimeout(() => {
+        if (!isFinalReveal) {
+          const idx = (startIdx + stepNum) % 4;
+          const curP = pMap.get(order[idx]);
+          applyCardPersona(curP);
+          if (this.sound) {
+            if (stepNum >= 8 && typeof this.sound.playPop === 'function') {
+              this.sound.playPop();
+            } else if (stepNum % 2 === 0 && typeof this.sound.playSoftBubble === 'function') {
+              this.sound.playSoftBubble(0.06);
+            }
+          }
+          return;
+        }
+
+        // 최종 성격 확정 순간: 차임벨 + 빛 강조 테두리 + 탄생 축하 문구 + 아기 물고기 탄생 & 성격 첫인사 말풍선
+        applyCardPersona(finalP);
+        card.classList.add('is-revealed');
+        const finalLabel = isEn ? finalP.labelEn : finalP.labelKo;
+        if (kickerEl) {
+          kickerEl.textContent = mulseomT('myfish.hatch_slot_born_title', { persona: finalLabel }, `✨ 성격 탄생 · ${finalLabel}`);
+        }
+        if (subEl) {
+          subEl.textContent = mulseomT('myfish.hatch_slot_born_sub', { persona: finalLabel }, `내 다정한 대답을 듣고 ${finalLabel} 성격으로 태어났어요!`);
+        }
+        if (this.sound && typeof this.sound.playTreasureChime === 'function') {
+          this.sound.playTreasureChime(this.playerPos);
+        }
+
+        this._eggHatchingSeq = null;
+        this._completeEggHatchOnCradle(fish);
+
+        const hatchedInst = this._sanctFishInstances ? this._sanctFishInstances.get(fish.id) : null;
+        if (hatchedInst && typeof this.showCustomFishSpeechBubble === 'function') {
+          const birthText = isEn ? finalP.birthEn : finalP.birthKo;
+          this.showCustomFishSpeechBubble(hatchedInst.creatureAdapter || hatchedInst, birthText, 7.0);
+        }
+
+        const closeTid = setTimeout(() => {
+          this._cancelEggHatchSlotOverlay();
+        }, 1700);
+        this._hatchSlotTimers.push(closeTid);
+      }, accMs);
+      this._hatchSlotTimers.push(tid);
+    });
+  }
+
   hatchCurrentEggOnCradle() {
     const fish = this.myCustomFishes[this.selectedMyFishIndex];
     if (!fish || fish.stage !== 'egg' || this._eggHatchingSeq) return;
     this.sound.ensureReady();
 
+    const finalPersonaId = (typeof this._resolveEggQuizPersonality === 'function')
+      ? this._resolveEggQuizPersonality(fish)
+      : 'shy';
+    fish.personality = finalPersonaId;
+
     const cradle = this.world && this.world.sanctuaryClamCradle;
     this._focusCameraOnClamCradleEgg(true);
     if (cradle) {
-      cradle.wobbleTimer = 1.3;
+      cradle.wobbleTimer = 1.6;
     }
     if (this.sound && typeof this.sound.playEggHatchSound === 'function') {
       this.sound.playEggHatchSound(cradle && cradle.root ? cradle.root.position : this.playerPos);
@@ -33927,10 +34810,12 @@ class OceanMetaverseApp {
     }
     this._eggHatchingSeq = {
       fishId: fish.id,
-      remainSec: 1.22
+      remainSec: 2.5,
+      managedBySlot: true
     };
     this._broadcastSanctuaryFishLive('egg_hatch_start', fish);
     this._renderMyFishModal();
+    this._playEggHatchPersonalitySlot(fish, finalPersonaId);
   }
 
   _completeEggHatchOnCradle(fish) {
@@ -34262,16 +35147,173 @@ class OceanMetaverseApp {
     );
   }
 
+  _getEggQuizQuestionPool() {
+    return [
+      {
+        id: 'q_first_sea',
+        ko: '알에서 나오면 가장 먼저 하고 싶은 일은?',
+        en: 'What do you want to do first after hatching?',
+        choices: [
+          { persona: 'shy', ko: '산호 뒤에 숨어 몰래 구경하기', en: 'Peek quietly from behind coral' },
+          { persona: 'playful', ko: '물방울 고리 사이로 신나게 점프!', en: 'Jump excitedly through bubble rings!' },
+          { persona: 'chill', ko: '따뜻한 해초 위에서 느긋하게 둥실', en: 'Float softly over warm kelp' },
+          { persona: 'curious', ko: '반짝이는 바닷속 구석구석 탐험!', en: 'Explore every shiny corner of the sea!' }
+        ]
+      },
+      {
+        id: 'q_wave_sound',
+        ko: '밤바다 파도 소리가 들리면 어떤 기분일까?',
+        en: 'How does the sound of night waves feel?',
+        choices: [
+          { persona: 'shy', ko: '네 곁에 꼭 붙어 있으면 안심돼', en: 'Safe when tucked right beside you' },
+          { persona: 'playful', ko: '파도 타고 숨바꼭질하고 싶어져!', en: 'Makes me wanna play tag with waves!' },
+          { persona: 'chill', ko: '자장가 같아서 스르르 눈이 감겨~', en: 'Like a lullaby that makes me sleepy~' },
+          { persona: 'curious', ko: '저 파도 너머엔 뭐가 있는지 궁금해!', en: "Makes me wonder what's past the waves!" }
+        ]
+      },
+      {
+        id: 'q_shiny_shell',
+        ko: '모래밭에서 반짝이는 조개를 발견했다면?',
+        en: 'If you spot a glowing shell on the sand?',
+        choices: [
+          { persona: 'shy', ko: '조심조심 네 손바닥에 몰래 놓아둘래', en: 'Gently tuck it into your hand' },
+          { persona: 'playful', ko: '물보라 튀기며 멋지게 자랑해야지!', en: 'Splash around and show it off!' },
+          { persona: 'chill', ko: '옆에 나란히 누워 반짝임만 바라볼래', en: 'Lie beside it and watch it shimmer' },
+          { persona: 'curious', ko: '어디서 흘러왔는지 요리조리 살펴봐!', en: 'Inspect it up close to find its secret!' }
+        ]
+      },
+      {
+        id: 'q_new_friend',
+        ko: '낯선 바다친구가 먼저 인사해 온다면?',
+        en: 'If a new sea friend says hello first?',
+        choices: [
+          { persona: 'shy', ko: '얼굴 붉히며 작게 지느러미를 흔들어', en: 'Blush and give a tiny fin wave' },
+          { persona: 'playful', ko: '당장 같이 수영 시합하자고 외쳐!', en: 'Challenge them to a swim race!' },
+          { persona: 'chill', ko: '미소 지으며 옆자리에서 같이 쉬어', en: 'Smile and invite them to lounge nearby' },
+          { persona: 'curious', ko: '어느 산호초에서 왔는지 물어봐!', en: 'Ask all about where they came from!' }
+        ]
+      },
+      {
+        id: 'q_sunbeam',
+        ko: '바닷속으로 따스한 햇살이 쏟아질 때?',
+        en: 'When warm sunbeams pour underwater?',
+        choices: [
+          { persona: 'shy', ko: '빛이 스치는 그늘에서 가만히 미소 지어', en: 'Smile softly from the gentle shade' },
+          { persona: 'playful', ko: '햇살 줄기 사이로 빙글빙글 춤출래!', en: 'Spin and dance through the light beams!' },
+          { persona: 'chill', ko: '등에 햇살 받으며 가만히 물멍할래~', en: 'Soak in the warmth and drift along~' },
+          { persona: 'curious', ko: '빛이 닿는 깊은 바닥까지 따라가 봐!', en: 'Follow the rays down to the seabed!' }
+        ]
+      },
+      {
+        id: 'q_snack',
+        ko: '가장 먹고 싶은 바다 간식은?',
+        en: 'Which ocean treat sounds best?',
+        choices: [
+          { persona: 'shy', ko: '네가 손수 건네주는 작은 별사탕', en: 'A tiny star candy handed right by you' },
+          { persona: 'playful', ko: '입안에서 톡톡 터지는 탄산 거품!', en: 'Fizzy bubbles that pop in my mouth!' },
+          { persona: 'chill', ko: '천천히 녹여 먹는 달콤한 해초 젤리', en: 'Sweet kelp jelly to savor slowly' },
+          { persona: 'curious', ko: '처음 보는 무지갯빛 신비의 열매!', en: "A mysterious rainbow fruit I've never seen!" }
+        ]
+      },
+      {
+        id: 'q_rain',
+        ko: '바다 위로 보슬비가 내리는 날엔?',
+        en: 'On a day with soft rain on the sea?',
+        choices: [
+          { persona: 'shy', ko: '조개 요람 안에서 둘이 소곤소곤', en: 'Whisper softly together in the cradle' },
+          { persona: 'playful', ko: '수면 위로 퐁당퐁당 빗방울 잡기!', en: 'Splash up to catch raindrops!' },
+          { persona: 'chill', ko: '빗방울 소리 들으며 낮잠 자기~', en: 'Take a cozy nap to the rain sounds~' },
+          { persona: 'curious', ko: '빗방울이 만드는 물결 무늬를 관찰해!', en: 'Watch the ripple patterns rain makes!' }
+        ]
+      },
+      {
+        id: 'q_wish',
+        ko: '별똥별이 떨어지면 빌고 싶은 소원은?',
+        en: 'What would you wish on a shooting star?',
+        choices: [
+          { persona: 'shy', ko: '앞으로도 조용히 오래오래 함께하기', en: 'To stay quietly by your side forever' },
+          { persona: 'playful', ko: '매일매일 웃음 넘치는 신나는 모험!', en: 'Fun-filled adventures every single day!' },
+          { persona: 'chill', ko: '늘 포근하고 평온한 바닷바람 불기', en: 'Warm, peaceful ocean breezes always' },
+          { persona: 'curious', ko: '아직 아무도 못 본 비밀 섬 찾기!', en: 'To discover a secret uncharted island!' }
+        ]
+      },
+      {
+        id: 'q_lullaby',
+        ko: '알 속에서 가장 듣기 좋았던 소리는?',
+        en: 'What sound felt nicest inside the egg?',
+        choices: [
+          { persona: 'shy', ko: '나를 불러주는 너의 다정한 목소리', en: 'Your gentle voice calling out to me' },
+          { persona: 'playful', ko: '첨벙첨벙 신나게 헤엄치는 물소리!', en: 'Joyful splashing sounds in the water!' },
+          { persona: 'chill', ko: '일렁일렁 잔잔하게 흔들리는 조류 소리', en: 'The soft swaying hush of the tide' },
+          { persona: 'curious', ko: '저 멀리 고래가 부르는 신비한 노래!', en: 'A mysterious whale song from afar!' }
+        ]
+      }
+    ];
+  }
+
+  _pickEggQuizQuestionIds() {
+    const ids = this._getEggQuizQuestionPool().map(q => q.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = ids[i];
+      ids[i] = ids[j];
+      ids[j] = tmp;
+    }
+    return ids.slice(0, 3);
+  }
+
+  _ensureEggQuizState(fish) {
+    if (!fish || typeof fish !== 'object') return;
+    const validIds = new Set(this._getEggQuizQuestionPool().map(q => q.id));
+    if (
+      !Array.isArray(fish.eggQuizPickedIds) ||
+      fish.eggQuizPickedIds.length < 3 ||
+      fish.eggQuizPickedIds.some(id => !validIds.has(id))
+    ) {
+      fish.eggQuizPickedIds = this._pickEggQuizQuestionIds();
+    }
+    if (!fish.eggQuizScores || typeof fish.eggQuizScores !== 'object') {
+      fish.eggQuizScores = { shy: 0, playful: 0, chill: 0, curious: 0 };
+    } else {
+      ['shy', 'playful', 'chill', 'curious'].forEach(k => {
+        fish.eggQuizScores[k] = Math.max(0, Math.floor(Number(fish.eggQuizScores[k]) || 0));
+      });
+    }
+  }
+
+  _resolveEggQuizPersonality(fish) {
+    const order = ['shy', 'playful', 'chill', 'curious'];
+    if (fish && typeof fish.personality === 'string' && order.includes(fish.personality)) {
+      return fish.personality;
+    }
+    const scores = (fish && fish.eggQuizScores && typeof fish.eggQuizScores === 'object') ? fish.eggQuizScores : null;
+    if (!scores) {
+      const idStr = String((fish && (fish.id || fish.fishId || fish.name)) || 'cf_1');
+      return order[this._hashStr32('fish_persona|' + idStr) % 4];
+    }
+    const vals = order.map(k => Math.max(0, Number(scores[k]) || 0));
+    const total = vals.reduce((a, b) => a + b, 0);
+    if (total <= 0) {
+      const idStr = String((fish && (fish.id || fish.fishId || fish.name)) || 'cf_1');
+      return order[this._hashStr32('fish_persona|' + idStr) % 4];
+    }
+    const maxScore = Math.max(...vals);
+    const tied = order.filter((k, idx) => vals[idx] === maxScore);
+    if (tied.length <= 1) return tied[0] || 'shy';
+    return tied[Math.floor(Math.random() * tied.length)];
+  }
+
   _getCustomFishPersonality(fishOrId) {
-    const idStr = (fishOrId && typeof fishOrId === 'object')
-      ? String(fishOrId.id || fishOrId.fishId || fishOrId.name || 'cf_1')
-      : String(fishOrId || 'cf_1');
-    const idx = this._hashStr32('fish_persona|' + idStr) % 4;
     const defs = [
       {
         id: 'shy',
         labelKo: '수줍음',
         labelEn: 'Shy',
+        icon: '🫧',
+        color: '#f9a8d4',
+        glow: 'rgba(249, 168, 212, 0.55)',
+        birthKo: '안녕... 조심스럽게 인사해도 될까? 만나서 반가워요!',
+        birthEn: "Hi... is it okay if I say hello softly? So nice to meet you!",
         speedMul: 0.82,
         hoverMul: 1.35,
         glideMul: 0.90,
@@ -34296,6 +35338,11 @@ class OceanMetaverseApp {
         id: 'playful',
         labelKo: '장난꾸러기',
         labelEn: 'Playful',
+        icon: '✨',
+        color: '#fde047',
+        glow: 'rgba(253, 224, 71, 0.55)',
+        birthKo: '야호! 드디어 세상에 나왔다! 우리 신나게 놀자!',
+        birthEn: "Woohoo! I'm finally here! Let's go play!",
         speedMul: 1.22,
         hoverMul: 0.65,
         glideMul: 0.85,
@@ -34320,6 +35367,11 @@ class OceanMetaverseApp {
         id: 'chill',
         labelKo: '느긋함',
         labelEn: 'Chill',
+        icon: '🌊',
+        color: '#7dd3fc',
+        glow: 'rgba(125, 211, 252, 0.55)',
+        birthKo: '후아암~ 포근하게 품어줘서 잘 잤어... 반가워~',
+        birthEn: "Yaaawn~ thanks for keeping me warm... nice to meet you~",
         speedMul: 0.76,
         hoverMul: 1.55,
         glideMul: 1.15,
@@ -34344,6 +35396,11 @@ class OceanMetaverseApp {
         id: 'curious',
         labelKo: '호기심 많음',
         labelEn: 'Curious',
+        icon: '🔭',
+        color: '#c4b5fd',
+        glow: 'rgba(196, 181, 253, 0.55)',
+        birthKo: '우와! 바깥세상은 반짝이는 게 엄청 많네! 같이 구경하자!',
+        birthEn: "Whoa! The outside world is so sparkly! Let's explore!",
         speedMul: 1.08,
         hoverMul: 0.85,
         glideMul: 1.05,
@@ -34365,6 +35422,14 @@ class OceanMetaverseApp {
         }
       }
     ];
+    if (fishOrId && typeof fishOrId === 'object' && typeof fishOrId.personality === 'string') {
+      const found = defs.find(d => d.id === fishOrId.personality);
+      if (found) return found;
+    }
+    const idStr = (fishOrId && typeof fishOrId === 'object')
+      ? String(fishOrId.id || fishOrId.fishId || fishOrId.name || 'cf_1')
+      : String(fishOrId || 'cf_1');
+    const idx = this._hashStr32('fish_persona|' + idStr) % 4;
     return defs[idx] || defs[0];
   }
 
@@ -34895,6 +35960,7 @@ class OceanMetaverseApp {
     }
     this._syncMyCustomFish3DEntities(false);
     this._syncActiveBuddyChipUI();
+    if (typeof this._refreshAccountUI === 'function') this._refreshAccountUI();
     this._saveUserProfile(true);
     this._syncMyOnlineProfile();
     this._broadcastSanctuaryFishLive('sync', fish);
@@ -35574,6 +36640,16 @@ class OceanMetaverseApp {
         <ellipse cx="36" cy="16" rx="4.5" ry="2.3" transform="rotate(-28 36 16)" fill="#34d399"/>
       </svg>`;
     }
+    if (id === 'galaxy_starlight') {
+      return `<svg viewBox="0 0 48 44" aria-hidden="true">
+        <ellipse cx="24" cy="22" rx="17" ry="7.5" transform="rotate(-22 24 22)" fill="none" stroke="#38bdf8" stroke-width="1.8" opacity="0.85"/>
+        <ellipse cx="24" cy="22" rx="17" ry="7.5" transform="rotate(24 24 22)" fill="none" stroke="#c084fc" stroke-width="1.6" opacity="0.82"/>
+        <path d="M24 10 L26.5 18.5 L35 21 L26.5 23.5 L24 32 L21.5 23.5 L13 21 L21.5 18.5 Z" fill="#fde047" stroke="#ffffff" stroke-width="1.1"/>
+        <circle cx="11" cy="15" r="2.2" fill="#38bdf8"/>
+        <circle cx="37" cy="29" r="2.3" fill="#d8b4fe"/>
+        <circle cx="35" cy="13" r="1.7" fill="#fef08a"/>
+      </svg>`;
+    }
 
     if (id === 'electric') {
       return `<svg viewBox="0 0 48 44" aria-hidden="true">
@@ -35788,33 +36864,37 @@ class OceanMetaverseApp {
       }
     }
 
-    const myNick = (this.player && this.player.config && this.player.config.name)
-      ? String(this.player.config.name).trim()
-      : mulseomT('common.me_short');
     const speciesLabel = (meta && meta.name) ? meta.name : mulseomT('myfish.species_generic');
     const stageLabels = {
-      egg: mulseomT('myfish.stage_egg'),
-      baby: isJustHatched ? mulseomT('myfish.stage_baby_born', { species: speciesLabel }) : (isAwayInOtherSpace ? mulseomT('myfish.stage_adult_outing', { species: speciesLabel }) : mulseomT('myfish.stage_baby', { species: speciesLabel })),
-      youth: isAwayInOtherSpace ? mulseomT('myfish.stage_adult_outing', { species: speciesLabel }) : mulseomT('myfish.stage_youth', { species: speciesLabel }),
-      adult: isAwayInOtherSpace ? mulseomT('myfish.stage_adult_outing', { species: speciesLabel }) : mulseomT('myfish.stage_adult_raised', { nick: myNick, species: speciesLabel })
+      egg: mulseomT('myfish.stage_egg_short', null, '알'),
+      baby: mulseomT('myfish.stage_baby_word', null, '아기'),
+      youth: mulseomT('myfish.stage_youth_word', null, '청년'),
+      adult: mulseomT('myfish.stage_adult_word', null, '성체')
     };
     const stageBadge = document.getElementById('my-fish-stage-badge');
     if (stageBadge) stageBadge.textContent = stageLabels[fish.stage] || '';
     const dispName = document.getElementById('my-fish-display-name');
     if (dispName) dispName.textContent = fish.stage === 'egg' ? meta.eggName : (fish.name || this._getDefaultBabyFishName(fish.species));
+    const warmCnt = Math.max(0, Math.min(3, Number(fish.eggWarmCount) || 0));
     const bondMetaEl = document.getElementById('my-fish-bond-meta');
     if (bondMetaEl) {
       if (fish.stage === 'egg') {
-        bondMetaEl.classList.add('hidden');
+        this._renderObsMetaSpans(
+          bondMetaEl,
+          '',
+          '',
+          mulseomT('myfish.egg_cradle_meta', { count: warmCnt }, `산호 요람 · 알 품기 (${warmCnt}/3)`)
+        );
       } else {
         const days = this._getCustomFishDaysTogether(fish);
         const p = this._getCustomFishPersonality(fish);
-        const isEnMeta = mulseomLang() === 'en';
-        bondMetaEl.textContent = isEnMeta
-          ? `Day ${days} together · ${p.labelEn}`
-          : `함께한 지 ${days}일째 · ${p.labelKo}`;
-        bondMetaEl.classList.remove('hidden');
+        const personaLabel = mulseomLang() === 'en' ? p.labelEn : p.labelKo;
+        const firstText = fish.stage === 'adult'
+          ? mulseomT('myfish.stage_adult_my', { species: speciesLabel }, `내가 키운 ${speciesLabel}`)
+          : speciesLabel;
+        this._renderObsMetaSpans(bondMetaEl, 'obs-meta-species', firstText, ` · D+${days} · ${personaLabel}`);
       }
+      bondMetaEl.classList.remove('hidden');
     }
 
     const gaugePct = document.getElementById('my-fish-gauge-pct');
@@ -35824,7 +36904,7 @@ class OceanMetaverseApp {
       gaugeBar.classList.toggle('hidden', fish.stage === 'adult' || isJustHatched);
     }
     if (fish.stage === 'egg') {
-      const warmPct = Math.round(((Number(fish.eggWarmCount) || 0) / 3) * 100);
+      const warmPct = Math.round((warmCnt / 3) * 100);
       if (gaugePct) gaugePct.textContent = `${warmPct}%`;
       if (gaugeFill) gaugeFill.style.width = `${warmPct}%`;
     } else if (isJustHatched) {
@@ -35837,6 +36917,45 @@ class OceanMetaverseApp {
       const pct = Math.max(0, Math.min(100, Number(fish.growth) || 0));
       if (gaugePct) gaugePct.textContent = `${pct}%`;
       if (gaugeFill) gaugeFill.style.width = `${pct}%`;
+    }
+
+    const eggQuizBox = document.getElementById('my-fish-egg-quiz-box');
+    const eggQuizStep = document.getElementById('my-fish-egg-quiz-step');
+    const eggQuizQ = document.getElementById('my-fish-egg-quiz-q');
+    const eggQuizChoices = document.getElementById('my-fish-egg-quiz-choices');
+    const isHatchingThis = Boolean(this._eggHatchingSeq && this._eggHatchingSeq.fishId === fish.id);
+    const showEggQuiz = Boolean(fish.stage === 'egg' && warmCnt < 3 && !isHatchingThis);
+    if (eggQuizBox) {
+      eggQuizBox.classList.toggle('hidden', !showEggQuiz);
+      if (showEggQuiz && eggQuizQ && eggQuizChoices) {
+        this._ensureEggQuizState(fish);
+        const curLang = mulseomLang() === 'en' ? 'en' : 'ko';
+        const qPool = this._getEggQuizQuestionPool();
+        const pickedId = (fish.eggQuizPickedIds || [])[warmCnt] || (qPool[warmCnt] && qPool[warmCnt].id);
+        const qObj = qPool.find(q => q.id === pickedId) || qPool[0];
+        const renderKey = `${fish.id}|${warmCnt}|${qObj.id}|${curLang}`;
+        if (eggQuizBox.dataset.renderKey !== renderKey) {
+          eggQuizBox.dataset.renderKey = renderKey;
+          if (eggQuizStep) eggQuizStep.textContent = `Q${warmCnt + 1}/3`;
+          eggQuizQ.textContent = curLang === 'en' ? qObj.en : qObj.ko;
+          const orderedChoices = qObj.choices.slice().sort((a, b) => (
+            this._hashStr32(`${fish.id}|${qObj.id}|${a.persona}`) -
+            this._hashStr32(`${fish.id}|${qObj.id}|${b.persona}`)
+          ));
+          eggQuizChoices.textContent = '';
+          orderedChoices.forEach(ch => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'sanct-egg-quiz-choice title-font';
+            btn.textContent = curLang === 'en' ? ch.en : ch.ko;
+            btn.addEventListener('click', e => {
+              e.stopPropagation();
+              this.warmCurrentEgg(ch.persona);
+            });
+            eggQuizChoices.appendChild(btn);
+          });
+        }
+      }
     }
 
     const eggPanel = document.getElementById('my-fish-egg-care-panel');
@@ -35853,7 +36972,7 @@ class OceanMetaverseApp {
     }
 
     if (eggPanel) {
-      eggPanel.classList.toggle('hidden', !(fish.stage === 'egg' || isJustHatched));
+      eggPanel.classList.toggle('hidden', showEggQuiz || !(fish.stage === 'egg' || isJustHatched));
       eggPanel.classList.toggle('is-hatch-naming', isJustHatched);
     }
     if (growthPanel) {
@@ -36182,7 +37301,13 @@ class OceanMetaverseApp {
         const reqStarsand = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0))) || 18;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.title = isSpecialUnlock && !isUnlocked ? mulseomT('myfish.unlock_tooltip', { label: item.label, starsand: reqStarsand }) : item.label;
+        btn.title = isSpecialUnlock && !isUnlocked
+          ? (item.inviteOnly
+              ? (mulseomLang() === 'en'
+                  ? `${item.label} · Unlock by inviting ${item.inviteReqCount || 3} friends`
+                  : `${item.label} · 친구 ${item.inviteReqCount || 3}명 초대 시 영구 해금`)
+              : mulseomT('myfish.unlock_tooltip', { label: item.label, starsand: reqStarsand }))
+          : item.label;
         btn.className = 'chip-btn wardrobe-item-card title-font'
           + (isSelected ? ' selected' : '')
           + (isSpecialUnlock ? ' special-treasure-card' : '')
@@ -36204,6 +37329,10 @@ class OceanMetaverseApp {
           if (isSpecialUnlock && !nowUnlocked) {
             this.sound.ensureReady();
             this.sound.playPop();
+            if (item.inviteOnly) {
+              this.openInviteRewardModal(true);
+              return;
+            }
             this.openFishCustomItemUnlockModal(fish, propKey, thumbCategory, item);
             return;
           }
@@ -37226,8 +38355,8 @@ class OceanMetaverseApp {
       }
     }
 
-    // 알 부화 1.3초 알 깨짐 카운트다운 처리
-    if (this._eggHatchingSeq) {
+    // 알 부화 1.3초 알 깨짐 카운트다운 처리 (슬롯 연출 미사용 레거시 경로 전용)
+    if (this._eggHatchingSeq && !this._eggHatchingSeq.managedBySlot) {
       this._eggHatchingSeq.remainSec -= dt;
       if (this._eggHatchingSeq.remainSec <= 0) {
         const seqFishId = this._eggHatchingSeq.fishId;
@@ -39030,6 +40159,11 @@ class OceanMetaverseApp {
     }
     if (retMineBtn) {
       retMineBtn.classList.toggle('hidden', !isVisiting);
+      if (isVisiting) {
+        retMineBtn.textContent = !this.isLoggedInAccount()
+          ? (isEn ? 'My Beach' : '내 해변 가기')
+          : mulseomT('hud.return_my_sanctuary', '내 프라이빗 해변으로');
+      }
     }
     if (inviteBtn) {
       inviteBtn.classList.toggle('hidden', !(inSanct && !isVisiting));
@@ -39092,6 +40226,7 @@ class OceanMetaverseApp {
         finShape: String(f.finShape || 'basic'),
         accessory: String(f.accessory || 'none'),
         aura: String(f.aura || 'none'),
+        personality: (typeof f.personality === 'string' && ['shy', 'playful', 'chill', 'curious'].includes(f.personality)) ? f.personality : '',
         mode: f.publicMode === 'free' ? 'free' : 'buddy',
         likes: Math.max(0, Math.floor(Number(f.likes) || 0))
       }));
@@ -39338,7 +40473,7 @@ class OceanMetaverseApp {
       peer.isRemotePlayer &&
       (!myOwnerId || !peer.ownerId || String(peer.ownerId) !== String(myOwnerId))
     );
-    if (!isExplicitRemotePeer && cleanName === myName) {
+    if (!isExplicitRemotePeer && cleanName === myName && (!allowGuestInvite || this.isLoggedInAccount())) {
       this.visitCoralSanctuary(false);
       return;
     }
@@ -39432,7 +40567,7 @@ class OceanMetaverseApp {
         updatedAt: Date.now()
       };
     }
-    this.visitNeighborSanctuary(target, peer);
+    this.visitNeighborSanctuary(target, peer, allowGuestInvite);
     if (window.Game && window.Game.CinematicIntro && typeof window.Game.CinematicIntro.refreshBaseView === 'function') {
       window.Game.CinematicIntro.refreshBaseView(this);
     }
@@ -39482,12 +40617,12 @@ class OceanMetaverseApp {
     this.visitNeighborSanctuary(picked);
   }
 
-  visitNeighborSanctuary(target, livePeer = null) {
+  visitNeighborSanctuary(target, livePeer = null, allowGuestInvite = false) {
     if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0)) {
       this.showToast('✨', mulseomT('sanctuary.sparkler_block_title', '스파클라를 들고는 프라이빗 해변에 갈 수 없어요'), mulseomT('sanctuary.sparkler_block_desc', '먼저 [스파클라 그만하기]를 눌러 불꽃을 꺼주세요'));
       return;
     }
-    if (!this.isLoggedInAccount()) {
+    if (!allowGuestInvite && !this.isLoggedInAccount()) {
       this.showToast('', mulseomT('guestbook.login_req_visit', '로그인하면 이웃 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
       this.openAccountModal('profile', true);
       return;
@@ -39508,7 +40643,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -39716,6 +40851,7 @@ class OceanMetaverseApp {
         finShape: String(f.finShape || 'basic'),
         accessory: String(f.accessory || 'none'),
         aura: String(f.aura || 'none'),
+        personality: (typeof f.personality === 'string' && ['shy', 'playful', 'chill', 'curious'].includes(f.personality)) ? f.personality : '',
         likes: Math.max(0, Math.floor(Number(f.likes) || 0))
       };
       activeIds.add(fishCfg.id);
@@ -39944,7 +41080,7 @@ class OceanMetaverseApp {
     }
     const submitBtn = document.getElementById('shell-write-submit-btn');
     if (submitBtn) {
-      submitBtn.textContent = mulseomT('shell.write_submit', '모래사장에 내려놓기');
+      submitBtn.textContent = mulseomT('guestbook.write_submit', '조개편지 남기기');
     }
 
     if (document.activeElement && document.activeElement !== inputEl && typeof document.activeElement.blur === 'function') {

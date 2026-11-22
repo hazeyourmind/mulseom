@@ -364,11 +364,41 @@ export async function ensureSchema(env) {
         created_at INTEGER NOT NULL,
         PRIMARY KEY (date_key, feature_key, actor_key)
       )`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS friend_invites (
+        id TEXT PRIMARY KEY,
+        inviter_uid TEXT NOT NULL,
+        invitee_uid TEXT NOT NULL UNIQUE,
+        invite_code TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'link',
+        invitee_ip TEXT NOT NULL DEFAULT '',
+        inviter_name TEXT NOT NULL DEFAULT '',
+        invitee_name TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_friend_invites_inviter ON friend_invites (inviter_uid, created_at DESC)`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_friend_invites_inviter_ip ON friend_invites (inviter_uid, invitee_ip)`
+    ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS invite_reward_claims (
+        user_id TEXT NOT NULL,
+        tier_key TEXT NOT NULL,
+        claimed_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, tier_key)
+      )`
     )
   ]).catch(() => {});
   await env.DB.prepare(`ALTER TABLE shell_letters_archive ADD COLUMN topic TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN device_env TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN load_ms INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE users ADD COLUMN invite_code TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE users ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_users_invite_code ON users (invite_code)`).run().catch(() => {});
 }
 
 export async function pruneOldOperationalDataInDb(env) {
@@ -424,7 +454,8 @@ const ALLOWED_FEATURE_KEYS = new Set([
   'upa_fortune',
   'zen_mode',
   'dive_explore',
-  'social_signup'
+  'social_signup',
+  'friend_invite_signup'
 ]);
 const CLIENT_FEATURE_KEYS = new Set([
   'fish_care',
@@ -481,6 +512,80 @@ async function handlePostFeatureMetric(request, env, cors) {
   if (actor) {
     await recordFeatureUsageInDb(env, feature, actor).catch(() => {});
   }
+  return Response.json({ ok: true }, { headers: cors });
+}
+
+// ---------------------------------------------------------------------------
+// [v539] 로딩 퍼널(boot_start / boot_ready / boot_abandon) · 재방문 고리 경량 계측
+// - sendBeacon(text/plain) 수신 → feature_daily_stats 에 화이트리스트 키로만 누적
+// - actor 는 브라우저 로컬 방문 ID(vid) 기준 일별 순 사용자
+// ---------------------------------------------------------------------------
+const BOOT_STAGES = new Set(['boot_start', 'boot_ready', 'boot_abandon']);
+const BOOT_ENVS = new Set(['insta', 'kakao', 'naver', 'threads', 'facebook', 'line', 'tiktok', 'ios_safari', 'android_chrome', 'pwa', 'desktop', 'other']);
+const RETENTION_METRIC_KEYS = new Set([
+  'return_card_shown',
+  'return_card_click',
+  'promise_shown',
+  'pwa_prompt_shown',
+  'pwa_prompt_accept',
+  'pwa_launch'
+]);
+
+async function recordMetricKeyInDb(env, featureKey, actorKey) {
+  if (!hasDb(env) || !featureKey || !actorKey) return;
+  await ensureSchema(env);
+  const now = Date.now();
+  const dateKey = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const ins = await env.DB.prepare(
+    `INSERT OR IGNORE INTO feature_daily_actors (date_key, feature_key, actor_key, created_at)
+     VALUES (?1, ?2, ?3, ?4)`
+  ).bind(dateKey, featureKey, actorKey, now).run();
+  const isNewActor = Number(ins && ins.meta && ins.meta.changes || 0) > 0 ? 1 : 0;
+  await env.DB.prepare(
+    `INSERT INTO feature_daily_stats (date_key, feature_key, uses_count, unique_users, updated_at)
+     VALUES (?1, ?2, 1, ?3, ?4)
+     ON CONFLICT(date_key, feature_key) DO UPDATE SET
+       uses_count = feature_daily_stats.uses_count + 1,
+       unique_users = feature_daily_stats.unique_users + excluded.unique_users,
+       updated_at = excluded.updated_at`
+  ).bind(dateKey, featureKey, isNewActor, now).run();
+}
+
+function bootAbandonBucket(ms) {
+  const sec = Math.max(0, Number(ms) || 0) / 1000;
+  if (sec < 3) return '0_3s';
+  if (sec < 6) return '3_6s';
+  if (sec < 10) return '6_10s';
+  return '10s_plus';
+}
+
+async function handlePostBootMetric(request, env, cors) {
+  let body = null;
+  try {
+    const raw = await request.text();
+    if (raw && raw.length <= 2000) body = JSON.parse(raw);
+  } catch (e) {}
+  if (!body || typeof body !== 'object') {
+    return Response.json({ ok: false, error: 'invalid_body' }, { status: 400, headers: cors });
+  }
+  const stage = String(body.stage || '').trim();
+  const vid = normalizeAnonymousId(body.vid);
+  if (!vid || (!BOOT_STAGES.has(stage) && !RETENTION_METRIC_KEYS.has(stage))) {
+    return Response.json({ ok: false, error: 'invalid_metric' }, { status: 400, headers: cors });
+  }
+  if (body.admin === 1 || body.admin === true) {
+    return Response.json({ ok: true, skipped: 'admin' }, { headers: cors });
+  }
+  const envTag = BOOT_ENVS.has(String(body.env || '')) ? String(body.env) : 'other';
+  const keys = [];
+  if (BOOT_STAGES.has(stage)) {
+    keys.push(stage, `${stage}:${envTag}`);
+    if (stage === 'boot_abandon') keys.push(`boot_abandon_t:${bootAbandonBucket(body.ms)}`);
+  } else {
+    keys.push(stage, `${stage}:${envTag}`);
+  }
+  const actorKey = 'b:' + vid;
+  await Promise.allSettled(keys.map(k => recordMetricKeyInDb(env, k, actorKey)));
   return Response.json({ ok: true }, { headers: cors });
 }
 
@@ -2345,6 +2450,271 @@ export async function verifyMemberToken(env, token) {
   return null;
 }
 
+const INVITE_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const INVITE_REWARD_SPECS = {
+  invitee_welcome: { starsand: 30 },
+  inviter_1: { starsand: 30, unlockCraftId: 'sanct_invite_bottle_lamp' },
+  inviter_3: { unlockFishItemId: 'galaxy_starlight' }
+};
+
+function normalizeInviteCode(raw) {
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+}
+
+function normalizeInviteSource(raw) {
+  const s = String(raw || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+  return s || 'link';
+}
+
+function generateInviteCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < 8; i++) {
+    out += INVITE_CODE_CHARS[bytes[i] % INVITE_CODE_CHARS.length];
+  }
+  return out;
+}
+
+function getRequestIpKey(request) {
+  if (!request || !request.headers) return '';
+  return String(request.headers.get('CF-Connecting-IP') || '').trim().slice(0, 64);
+}
+
+async function updateUserLastIp(env, uid, ipKey) {
+  if (!hasDb(env) || !uid || !ipKey || ipKey === 'unknown') return;
+  try {
+    await env.DB.prepare('UPDATE users SET last_ip = ?2 WHERE id = ?1').bind(String(uid), String(ipKey).slice(0, 64)).run();
+  } catch (e) {}
+}
+
+async function ensureUserInviteCode(env, uid) {
+  if (!hasDb(env) || !uid) return '';
+  await ensureSchema(env);
+  try {
+    const existingRow = await env.DB.prepare('SELECT invite_code FROM users WHERE id = ?1 LIMIT 1').bind(String(uid)).first();
+    const cur = existingRow ? normalizeInviteCode(existingRow.invite_code) : '';
+    if (cur.length >= 4) return cur;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const cand = generateInviteCode();
+      const dup = await env.DB.prepare('SELECT id FROM users WHERE invite_code = ?1 LIMIT 1').bind(cand).first();
+      if (dup && dup.id) continue;
+      await env.DB.prepare(
+        `UPDATE users SET invite_code = ?2 WHERE id = ?1 AND (invite_code IS NULL OR invite_code = '')`
+      ).bind(String(uid), cand).run();
+      const verifyRow = await env.DB.prepare('SELECT invite_code FROM users WHERE id = ?1 LIMIT 1').bind(String(uid)).first();
+      const finalCode = verifyRow ? normalizeInviteCode(verifyRow.invite_code) : '';
+      if (finalCode.length >= 4) return finalCode;
+    }
+  } catch (e) {}
+  return '';
+}
+
+async function recordFriendInviteOnSignup(env, { inviteCode, inviteeUid, inviteeIp = '', inviteeAnonId = '', source = 'link' } = {}) {
+  if (!hasDb(env)) return { accepted: false, reason: 'no_db' };
+  const cleanCode = normalizeInviteCode(inviteCode);
+  const cleanInviteeUid = String(inviteeUid || '').trim();
+  if (!cleanCode || !cleanInviteeUid) return { accepted: false, reason: 'invalid' };
+  await ensureSchema(env);
+
+  const inviter = await env.DB.prepare(
+    `SELECT id, nickname, last_ip, last_anonymous_id FROM users WHERE invite_code = ?1 LIMIT 1`
+  ).bind(cleanCode).first();
+  if (!inviter || !inviter.id) {
+    return { accepted: false, reason: 'not_found' };
+  }
+  const inviterUid = String(inviter.id);
+  if (inviterUid === cleanInviteeUid) {
+    return { accepted: false, reason: 'self' };
+  }
+
+  const cleanAnon = String(inviteeAnonId || '').trim();
+  if (cleanAnon && inviter.last_anonymous_id && String(inviter.last_anonymous_id) === cleanAnon) {
+    return { accepted: false, reason: 'same_device' };
+  }
+
+  const cleanIp = (inviteeIp && inviteeIp !== 'unknown') ? String(inviteeIp).trim().slice(0, 64) : '';
+  if (cleanIp) {
+    if (inviter.last_ip && String(inviter.last_ip) === cleanIp) {
+      return { accepted: false, reason: 'same_ip_inviter' };
+    }
+    const dupIpRow = await env.DB.prepare(
+      `SELECT id FROM friend_invites WHERE inviter_uid = ?1 AND invitee_ip = ?2 LIMIT 1`
+    ).bind(inviterUid, cleanIp).first();
+    if (dupIpRow && dupIpRow.id) {
+      return { accepted: false, reason: 'same_ip_dup' };
+    }
+  }
+
+  const now = Date.now();
+  const inviterName = String(inviter.nickname || '').trim().slice(0, 16);
+  const inviteId = `inv_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const insRes = await env.DB.prepare(
+    `INSERT INTO friend_invites (id, inviter_uid, invitee_uid, invite_code, source, invitee_ip, inviter_name, invitee_name, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, '', ?8)
+     ON CONFLICT(invitee_uid) DO NOTHING`
+  ).bind(
+    inviteId,
+    inviterUid,
+    cleanInviteeUid,
+    cleanCode,
+    normalizeInviteSource(source),
+    cleanIp,
+    inviterName,
+    now
+  ).run();
+
+  const accepted = Boolean(insRes && insRes.meta && insRes.meta.changes > 0);
+  if (!accepted) {
+    return { accepted: false, reason: 'already_invited' };
+  }
+  recordFeatureUsageInDb(env, 'friend_invite_signup', { uid: cleanInviteeUid, anonId: cleanAnon }).catch(() => {});
+  return {
+    accepted: true,
+    inviterUid,
+    inviterName
+  };
+}
+
+async function handleGetInviteStatus(request, env, cors) {
+  const sess = await readSession(request, env);
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  if (sess.expiredByNewLogin) {
+    return Response.json(
+      { ok: false, error: 'session_replaced', msg: '다른 기기에서 로그인되어 로그아웃되었어요.' },
+      { status: 401, headers: cors }
+    );
+  }
+  await ensureSchema(env);
+  const myUser = sess._userRow || (await getUser(env, sess.uid));
+  if (!myUser) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+
+  const ipKey = getRequestIpKey(request);
+  if (ipKey) await updateUserLastIp(env, sess.uid, ipKey);
+  const inviteCode = await ensureUserInviteCode(env, sess.uid);
+  const myNick = String(myUser.nickname || '').trim();
+
+  const [inviteesRes, countRow, invitedByRow, claimsRes] = await Promise.all([
+    env.DB.prepare(
+      `SELECT fi.id, fi.invitee_uid AS uid, fi.source, fi.created_at,
+              COALESCE(NULLIF(TRIM(u.nickname), ''), fi.invitee_name, '') AS nickname
+       FROM friend_invites fi
+       LEFT JOIN users u ON u.id = fi.invitee_uid
+       WHERE fi.inviter_uid = ?1
+       ORDER BY fi.created_at DESC
+       LIMIT 30`
+    ).bind(sess.uid).all(),
+    env.DB.prepare(`SELECT COUNT(*) AS cnt FROM friend_invites WHERE inviter_uid = ?1`).bind(sess.uid).first(),
+    env.DB.prepare(
+      `SELECT fi.id, fi.inviter_uid AS uid, fi.source, fi.created_at,
+              COALESCE(NULLIF(TRIM(u.nickname), ''), fi.inviter_name, '') AS nickname
+       FROM friend_invites fi
+       LEFT JOIN users u ON u.id = fi.inviter_uid
+       WHERE fi.invitee_uid = ?1
+       LIMIT 1`
+    ).bind(sess.uid).first(),
+    env.DB.prepare(`SELECT tier_key, claimed_at FROM invite_reward_claims WHERE user_id = ?1`).bind(sess.uid).all()
+  ]);
+
+  const invitees = ((inviteesRes && Array.isArray(inviteesRes.results)) ? inviteesRes.results : []).map(r => ({
+    uid: String(r.uid || ''),
+    name: String(r.nickname || '').trim(),
+    source: String(r.source || 'link'),
+    createdAt: Number(r.created_at) || 0
+  }));
+  const invitedCount = Math.max(invitees.length, Number(countRow && countRow.cnt) || 0);
+  const invitedBy = (invitedByRow && invitedByRow.uid)
+    ? {
+        uid: String(invitedByRow.uid),
+        name: String(invitedByRow.nickname || '').trim(),
+        source: String(invitedByRow.source || 'link'),
+        createdAt: Number(invitedByRow.created_at) || 0
+      }
+    : null;
+
+  const claimedTiers = ((claimsRes && Array.isArray(claimsRes.results)) ? claimsRes.results : [])
+    .map(r => String(r.tier_key || '').trim())
+    .filter(Boolean);
+  const claimedSet = new Set(claimedTiers);
+
+  const claimableTiers = [];
+  if (invitedBy && !claimedSet.has('invitee_welcome')) claimableTiers.push('invitee_welcome');
+  if (invitedCount >= 1 && !claimedSet.has('inviter_1')) claimableTiers.push('inviter_1');
+  if (invitedCount >= 3 && !claimedSet.has('inviter_3')) claimableTiers.push('inviter_3');
+
+  const autoFriends = [];
+  const seenNames = new Set();
+  const pushAutoFriend = (entry, role) => {
+    const nm = String((entry && entry.name) || '').trim();
+    if (!nm || (myNick && nm === myNick) || seenNames.has(nm)) return;
+    seenNames.add(nm);
+    autoFriends.push({ name: nm, uid: String(entry.uid || ''), role });
+  };
+  invitees.forEach(e => pushAutoFriend(e, 'invitee'));
+  if (invitedBy) pushAutoFriend(invitedBy, 'inviter');
+
+  return Response.json(
+    {
+      ok: true,
+      inviteCode,
+      invitedCount,
+      invitees,
+      invitedBy,
+      claimedTiers,
+      claimableTiers,
+      autoFriends
+    },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
+async function handleClaimInviteReward(request, env, cors) {
+  const sess = await readSession(request, env);
+  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  if (sess.expiredByNewLogin) {
+    return Response.json(
+      { ok: false, error: 'session_replaced', msg: '다른 기기에서 로그인되어 로그아웃되었어요.' },
+      { status: 401, headers: cors }
+    );
+  }
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
+  }
+  const tierKey = String((body && body.tierKey) || '').trim();
+  const reward = INVITE_REWARD_SPECS[tierKey];
+  if (!reward) {
+    return Response.json({ ok: false, error: 'invalid_tier' }, { status: 400, headers: cors });
+  }
+
+  await ensureSchema(env);
+  let eligible = false;
+  if (tierKey === 'invitee_welcome') {
+    const row = await env.DB.prepare(`SELECT id FROM friend_invites WHERE invitee_uid = ?1 LIMIT 1`).bind(sess.uid).first();
+    eligible = Boolean(row && row.id);
+  } else {
+    const reqCount = tierKey === 'inviter_3' ? 3 : 1;
+    const cntRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM friend_invites WHERE inviter_uid = ?1`).bind(sess.uid).first();
+    eligible = (Number(cntRow && cntRow.cnt) || 0) >= reqCount;
+  }
+  if (!eligible) {
+    return Response.json({ ok: false, error: 'not_eligible' }, { status: 400, headers: cors });
+  }
+
+  const insRes = await env.DB.prepare(
+    `INSERT INTO invite_reward_claims (user_id, tier_key, claimed_at)
+     VALUES (?1, ?2, ?3)
+     ON CONFLICT(user_id, tier_key) DO NOTHING`
+  ).bind(sess.uid, tierKey, Date.now()).run();
+  const granted = Boolean(insRes && insRes.meta && insRes.meta.changes > 0);
+  return Response.json(
+    { ok: true, granted, alreadyClaimed: !granted, tierKey, reward },
+    { headers: { ...cors, 'Cache-Control': 'no-store' } }
+  );
+}
+
 async function handleMe(request, env, cors) {
   const sess = await readSession(request, env);
   if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
@@ -2365,6 +2735,11 @@ async function handleMe(request, env, cors) {
       nickname: user.nickname || ''
     }).catch(() => {});
   }
+  const ipKey = getRequestIpKey(request);
+  if (ipKey) {
+    await updateUserLastIp(env, sess.uid, ipKey);
+  }
+  const inviteCode = await ensureUserInviteCode(env, sess.uid);
   const dailyDue = user.daily_key !== today;
   const welcomeDue = !user.welcome_given;
   if (dailyDue || welcomeDue) {
@@ -2408,6 +2783,7 @@ async function handleMe(request, env, cors) {
         provider: user.provider,
         providerLabel: cfg.label,
         nickname: canonicalNick,
+        inviteCode,
         createdAt: user.created_at
       },
       profile,
@@ -2580,6 +2956,8 @@ async function handleSaveProfile(request, env, cors) {
   if (!res || !res.meta || res.meta.changes === 0) {
     return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
   }
+  const ipKey = getRequestIpKey(request);
+  if (ipKey) await updateUserLastIp(env, sess.uid, ipKey);
   return Response.json({ ok: true, savedAt: Date.now(), nicknameTaken, savedNickname: nickToSave }, { headers: cors });
 }
 
@@ -2604,17 +2982,50 @@ async function handleCompleteSignup(request, env, cors) {
   if (!payload || !payload.signup || !payload.uid || !payload.p) {
     return Response.json({ ok: false, error: 'invalid_signup_token' }, { status: 401, headers: cors });
   }
+  await ensureSchema(env);
+  const existedBefore = await getUser(env, payload.uid);
   const loginAt = await upsertUserOnLogin(env, payload.uid, payload.p, payload.at || '', payload.rt || '');
   const signupAnonId = normalizeAnonymousId(request.headers.get('X-Anonymous-Id') || '');
+  const ipKey = getRequestIpKey(request);
+
+  let reqBody = {};
+  try {
+    const rawBody = await request.text();
+    if (rawBody) {
+      const parsed = JSON.parse(rawBody);
+      if (parsed && typeof parsed === 'object') reqBody = parsed;
+    }
+  } catch (e) {}
+
   if (signupAnonId) {
     await linkAnonymousToMemberInDb(env, kstDateKey(), signupAnonId, payload.uid, Date.now()).catch(() => {});
   }
+  if (ipKey) {
+    await updateUserLastIp(env, payload.uid, ipKey);
+  }
+  await ensureUserInviteCode(env, payload.uid).catch(() => '');
+
+  let inviteResult = null;
+  const rawInviteCode = normalizeInviteCode(reqBody && reqBody.inviteCode);
+  const inviteSource = normalizeInviteSource(reqBody && reqBody.inviteSource);
+  if (!existedBefore && rawInviteCode) {
+    inviteResult = await recordFriendInviteOnSignup(env, {
+      inviteCode: rawInviteCode,
+      inviteeUid: payload.uid,
+      inviteeIp: ipKey,
+      inviteeAnonId: signupAnonId,
+      source: inviteSource
+    }).catch(() => ({ accepted: false, reason: 'error' }));
+  } else if (existedBefore && rawInviteCode) {
+    inviteResult = { accepted: false, reason: 'existing_user' };
+  }
+
   recordFeatureUsageInDb(env, 'social_signup', { uid: payload.uid, anonId: signupAnonId }).catch(() => {});
   const token = await signPayload(
     { uid: payload.uid, p: payload.p, lat: loginAt, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC },
     env.SESSION_SECRET
   );
-  return Response.json({ ok: true, token }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  return Response.json({ ok: true, token, inviteResult }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
 // 신규 회원가입 취소: 소셜 공급자 측 앱 연결도 함께 해제하여 자동 로그인 방지
@@ -2707,6 +3118,7 @@ function buildSanctuaryViewFromUserRow(row) {
       finShape: String(f.finShape || 'basic').slice(0, 24),
       accessory: String(f.accessory || 'none').slice(0, 24),
       aura: String(f.aura || 'none').slice(0, 24),
+      personality: (f.personality === 'shy' || f.personality === 'playful' || f.personality === 'chill' || f.personality === 'curious') ? f.personality : '',
       mode: f.publicMode === 'free' ? 'free' : 'buddy',
       likes: Math.max(0, Math.floor(Number(f.likes) || 0))
     });
@@ -3031,6 +3443,7 @@ async function handleGetPublicFishes(request, env, cors) {
       finShape: String(outing.finShape || 'basic').slice(0, 24),
       accessory: String(outing.accessory || 'none').slice(0, 24),
       aura: String(outing.aura || 'none').slice(0, 24),
+      personality: (outing.personality === 'shy' || outing.personality === 'playful' || outing.personality === 'chill' || outing.personality === 'curious') ? outing.personality : '',
       likes: Math.max(0, Math.floor(Number(outing.likes) || 0)),
       publicMode: outing.publicMode === 'free' ? 'free' : 'buddy',
       updatedAt: Number(r.updated_at) || Number(profile.updatedAt) || Date.now()
@@ -4507,11 +4920,14 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/nickname/check' ||
     path === '/api/sanctuaries' ||
     path === '/api/sanctuaries/cheer' ||
+    path === '/api/invite/status' ||
+    path === '/api/invite/claim' ||
     path === '/api/public-fishes' ||
     path === '/api/main-beach-layout' ||
     path === '/api/inquiry' ||
     path === '/api/fortune-card' ||
-    path === '/api/metrics/feature'
+    path === '/api/metrics/feature' ||
+    path === '/api/metrics/boot'
   ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
@@ -4552,6 +4968,9 @@ export async function handleAuthRoutes(request, env, helpers) {
     if (path === '/api/metrics/feature' && request.method === 'POST') {
       return handlePostFeatureMetric(request, env, cors);
     }
+    if (path === '/api/metrics/boot' && request.method === 'POST') {
+      return handlePostBootMetric(request, env, cors);
+    }
     if (path === '/api/main-beach-layout' && request.method === 'GET') {
       return handleGetMainBeachLayout(request, env, cors);
     }
@@ -4572,6 +4991,8 @@ export async function handleAuthRoutes(request, env, helpers) {
     }
     if (path === '/api/nickname/check' && request.method === 'GET') return handleCheckNickname(request, env, cors);
     if (path === '/api/me' && request.method === 'GET') return handleMe(request, env, cors);
+    if (path === '/api/invite/status' && request.method === 'GET') return handleGetInviteStatus(request, env, cors);
+    if (path === '/api/invite/claim' && request.method === 'POST') return handleClaimInviteReward(request, env, cors);
     if (path === '/api/account/delete' && request.method === 'POST') return handleDeleteAccount(request, env, cors);
     if (path === '/api/auth/signup' && request.method === 'POST') return handleCompleteSignup(request, env, cors);
     if (path === '/api/auth/signup/cancel' && request.method === 'POST') return handleCancelSignup(request, env, cors);

@@ -650,6 +650,7 @@ function sanitizeCustomFishCfg(cf) {
     finShape: String(cf.finShape || 'standard').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20),
     accessory: VALID_FISH_ACCESSORIES.has(rawAcc) ? rawAcc : 'none',
     aura: VALID_FISH_AURAS.has(rawAura) ? rawAura : 'none',
+    personality: (cf.personality === 'shy' || cf.personality === 'playful' || cf.personality === 'chill' || cf.personality === 'curious') ? cf.personality : '',
     mode: cf.mode === 'free' ? 'free' : 'buddy',
     likes: Math.max(0, Math.min(999999, Math.floor(Number(cf.likes) || 0))),
     stage: cf.stage === 'baby' ? 'baby' : cf.stage === 'youth' ? 'youth' : 'adult'

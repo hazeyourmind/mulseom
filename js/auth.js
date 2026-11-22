@@ -12,6 +12,77 @@
   var TOKEN_KEY = 'mulseom_session_v1';
   var CARRY_KEY = 'mulseom_guest_carry_v1';
   var REAUTH_KEY = 'mulseom_reauth_v1';
+  var PENDING_INVITE_KEY = 'mulseom_pending_invite_v1';
+  var INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  function normalizeInviteCode(raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  }
+
+  function readPendingInviteFromStorage() {
+    try {
+      var raw = localStorage.getItem(PENDING_INVITE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        localStorage.removeItem(PENDING_INVITE_KEY);
+        return null;
+      }
+      var code = normalizeInviteCode(parsed.code);
+      var savedAt = Number(parsed.savedAt) || 0;
+      if (code.length < 4 || !savedAt || Date.now() - savedAt > INVITE_TTL_MS) {
+        localStorage.removeItem(PENDING_INVITE_KEY);
+        return null;
+      }
+      return {
+        code: code,
+        source: String(parsed.source || 'link').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'link',
+        savedAt: savedAt
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearPendingInviteStorage() {
+    try {
+      localStorage.removeItem(PENDING_INVITE_KEY);
+    } catch (e) {}
+  }
+
+  function capturePendingInviteFromUrl() {
+    try {
+      var sp = new URLSearchParams(window.location.search || '');
+      var rawInv = sp.get('inv');
+      if (rawInv) {
+        var cleanCode = normalizeInviteCode(rawInv);
+        if (cleanCode.length >= 4) {
+          var source = 'link';
+          if (sp.get('beach')) source = 'beach';
+          else if (sp.get('upa') || sp.get('fortune')) source = 'upa';
+          else if (sp.get('shell') || sp.get('letter')) source = 'shell';
+          else if (sp.get('ref')) {
+            source = String(sp.get('ref') || 'link').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'link';
+          }
+          try {
+            localStorage.setItem(PENDING_INVITE_KEY, JSON.stringify({
+              code: cleanCode,
+              source: source,
+              savedAt: Date.now()
+            }));
+          } catch (e) {}
+        }
+        sp.delete('inv');
+        var nextSearch = sp.toString();
+        var nextUrl = window.location.pathname + (nextSearch ? '?' + nextSearch : '') + (window.location.hash || '');
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      } else {
+        readPendingInviteFromStorage();
+      }
+    } catch (e) {}
+  }
 
   function t(key, vars, fallback) {
     if (typeof G.t === 'function') return G.t(key, vars, fallback);
@@ -122,12 +193,22 @@
     user: null,
     profile: null,
     grant: null,
+    inviteCode: '',
+    lastSignupInviteResult: null,
     bootError: '',
     providers: { kakao: true, google: true, naver: true },
     _saveTimer: null,
     _pendingProfile: null,
     _saving: false,
     _serverProfileLoaded: false,
+
+    readPendingInvite: function () {
+      return readPendingInviteFromStorage();
+    },
+
+    clearPendingInvite: function () {
+      clearPendingInviteStorage();
+    },
 
     isEnabled: function () {
       var f = G.FEATURES || {};
@@ -162,6 +243,7 @@
     // 게임 시작 전에 로그인 상태와 저장된 기록을 미리 불러옴 (비로그인 방문자는 0ms 즉시 시작!)
     boot: function (timeoutMs) {
       var self = this;
+      capturePendingInviteFromUrl();
       this.enabled = this.isEnabled();
       if (!this.enabled) return Promise.resolve(null);
       this._consumeRedirectFragment();
@@ -212,10 +294,19 @@
               );
             }
             if (descEl) {
-              descEl.textContent = t(
+              var baseDesc = t(
                 'auth.signup_modal_desc',
                 '아직 가입되지 않은 계정이에요. 가입하면 캐릭터·해변·물고기가 안전하게 저장되고 별모래 +30 환영 선물을 드려요!'
               );
+              var pendingInviteForDesc = readPendingInviteFromStorage();
+              if (pendingInviteForDesc && pendingInviteForDesc.code) {
+                descEl.textContent = baseDesc + t(
+                  'auth.signup_modal_invite_bonus',
+                  ' (+ 친구 초대 환영 별모래 +30 & 자동 바다 친구 연결!)'
+                );
+              } else {
+                descEl.textContent = baseDesc;
+              }
             }
             okBtn.textContent = t('auth.signup_modal_ok', '가입하고 시작하기');
             cancelBtn.textContent = t('auth.signup_modal_cancel', '방문자로 둘러보기');
@@ -262,16 +353,22 @@
             var signupHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sTok };
             var anonForSignup = readAnonymousId();
             if (anonForSignup) signupHeaders['X-Anonymous-Id'] = anonForSignup;
+            var pendingInvite = readPendingInviteFromStorage();
+            var signupBody = pendingInvite && pendingInvite.code
+              ? JSON.stringify({ inviteCode: pendingInvite.code, inviteSource: pendingInvite.source || 'link' })
+              : '{}';
             return fetch(apiBase() + '/api/auth/signup', {
               method: 'POST',
               headers: signupHeaders,
-              body: '{}'
+              body: signupBody
             })
               .then(function (r) { return r.ok ? r.json() : null; })
               .then(function (j) {
                 if (j && j.ok && j.token) {
                   writeToken(j.token);
                   self.token = j.token;
+                  self.lastSignupInviteResult = j.inviteResult || null;
+                  clearPendingInviteStorage();
                   try { localStorage.removeItem(REAUTH_KEY); } catch (e) {}
                 } else {
                   self.bootError = getAuthErrorText('login_failed');
@@ -544,6 +641,7 @@
             if (j && j.ok && j.user) {
               self._serverProfileLoaded = true;
               self.user = j.user;
+              self.inviteCode = normalizeInviteCode(j.user.inviteCode || '');
               self.profile = j.profile || null;
               self.grant = j.grant || null;
               if (self.user.nickname && self.profile && typeof self.profile === 'object') {
@@ -747,12 +845,61 @@
               self.user = null;
               self.profile = null;
               self.grant = null;
+              self.inviteCode = '';
+              self.lastSignupInviteResult = null;
             }
             return Boolean(ok || r.status === 401);
           });
         })
         .catch(function () {
           return false;
+        });
+    },
+
+    getInviteStatus: function () {
+      if (!this.isLoggedIn() || !apiBase()) return Promise.resolve(null);
+      var self = this;
+      return withTimeout(
+        fetch(apiBase() + '/api/invite/status', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + this.token },
+          cache: 'no-store'
+        }),
+        6000
+      )
+        .then(function (r) {
+          if (r.status === 401) return null;
+          return r.ok ? r.json().catch(function () { return null; }) : null;
+        })
+        .then(function (j) {
+          if (j && j.ok && j.inviteCode) {
+            self.inviteCode = normalizeInviteCode(j.inviteCode);
+          }
+          return j && j.ok ? j : null;
+        })
+        .catch(function () {
+          return null;
+        });
+    },
+
+    claimInviteReward: function (tierKey) {
+      if (!this.isLoggedIn() || !apiBase() || !tierKey) return Promise.resolve(null);
+      return withTimeout(
+        fetch(apiBase() + '/api/invite/claim', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + this.token
+          },
+          body: JSON.stringify({ tierKey: String(tierKey || '').trim() })
+        }),
+        6000
+      )
+        .then(function (r) {
+          return r.ok ? r.json().catch(function () { return null; }) : null;
+        })
+        .catch(function () {
+          return null;
         });
     },
 
@@ -772,6 +919,8 @@
       this.user = null;
       this.profile = null;
       this.grant = null;
+      this.inviteCode = '';
+      this.lastSignupInviteResult = null;
       this._serverProfileLoaded = false;
     },
 
@@ -788,10 +937,14 @@
         self.user = null;
         self.profile = null;
         self.grant = null;
+        self.inviteCode = '';
+        self.lastSignupInviteResult = null;
         self._serverProfileLoaded = false;
       });
     }
   };
+
+  capturePendingInviteFromUrl();
 
   // 탭을 닫거나 화면을 끄거나 다른 앱으로 전환할 때 마지막 기록을 즉시 keepalive로 저장
   document.addEventListener('visibilitychange', function () {

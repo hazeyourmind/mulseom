@@ -563,7 +563,7 @@
       });
     });
     decorCatalog.forEach(d => {
-      if (!d || !d.rare || !d.unlockId || d.mochiShopOnly || unlocked.includes(d.unlockId)) return;
+      if (!d || !d.rare || !d.unlockId || d.mochiShopOnly || d.inviteOnly || unlocked.includes(d.unlockId)) return;
       const base = (d.cost && d.cost.starsand) ? d.cost.starsand : 20;
       discountPool.push({
         kind: 'decor',

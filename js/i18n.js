@@ -18,6 +18,7 @@
       "badge_cloud": "{provider} 로그인 · 클라우드 저장 중 ✓",
       "badge_guest": "방문자 모드 (저장되지 않음)",
       "badge_guest_init": "방문자 모드 (재접속 시 초기화)",
+      "cloud_section_title": "내 계정 · 클라우드 동기화",
       "delete_btn": "회원 탈퇴",
       "existing_kr_hide": "카카오 · 네이버 로그인 닫기",
       "existing_kr_show": "기존 카카오 · 네이버 계정으로 로그인",
@@ -27,6 +28,7 @@
       "fish_login_naver": "네이버",
       "guide_note_disabled": "현재 방문자 모드로 플레이 중이며, 새로고침하면 진행 기록이 초기화돼요.",
       "guide_note_enabled": "로그인하지 않으면 방문자 모드로 플레이하며, 새로고침하면 기록이 초기화돼요. 소셜 로그인하면 코디·도감·친밀도·아지트·바다 보물이 안전하게 저장되어 다른 기기에서도 이어서 할 수 있어요.",
+      "guide_note_logged_in": "카카오/네이버/구글 계정으로 코디·도감·해변·물고기가 안전하게 동기화되고 있어요.",
       "lang_en": "English",
       "lang_ko": "한국어",
       "login_google": "Google 계정으로 로그인",
@@ -40,8 +42,10 @@
       "saved_chip": "✓ 저장됨",
       "simple_login": "간편",
       "social_title": "간편 소셜 로그인",
+      "stats_book_buddy": "도감 단짝 {name}",
       "stats_buddy": "단짝 {name}",
       "stats_line": "수집 도감 {found}/{total}종 · {buddyPart}",
+      "stats_my_fish_buddy": "내 물고기 단짝 {name}",
       "stats_no_buddy": "단짝 친구 없음",
       "tab_friends": "내 친구",
       "tab_info": "문의 & 정보",
@@ -76,6 +80,7 @@
       "provider_social": "소셜",
       "signup_cancelled": "회원가입을 진행하지 않아 방문자 모드로 시작해요",
       "signup_confirm": "[{provider}] 아직 물섬에 가입되지 않은 계정이에요.\n\n새로 회원가입을 진행하고 시작할까요?\n(신규 가입 시 별모래 +30개 환영 선물을 드려요!)",
+      "signup_modal_invite_bonus": " (+ 친구 초대 환영 별모래 +30 & 자동 바다 친구 연결!)",
       "social_preparing": "간편 로그인은 준비 중이에요",
       "welcome_back_desc": "{name}님, 저장된 캐릭터로 바로 해변에 입장했어요",
       "welcome_back_title": "다시 오신 걸 환영해요!",
@@ -689,7 +694,8 @@
       "who_multi": "[{first}]님 외 {extra}명이",
       "who_single": "[{first}]님이",
       "write_mine_title": "내 해변에 조개편지 남기기",
-      "write_neighbor_title": "{owner}님의 해변에 조개편지 남기기"
+      "write_neighbor_title": "{owner}님의 해변에 조개편지 남기기",
+      "write_submit": "조개편지 남기기"
     },
     "hud": {
       "buddy_aria": "단짝 물고기 보내기",
@@ -1040,6 +1046,7 @@
       "aura_candy_pop": "별사탕 캔디팝",
       "aura_electric": "푸른 윤슬 스파크",
       "aura_emerald_bloom": "산호 꽃바람",
+      "aura_galaxy_starlight": "은하수 별빛 오라",
       "aura_heart": "핑크 하트 버블",
       "aura_none": "오라 없음",
       "aura_stardust": "은하수 별빛 궤도",
@@ -1274,14 +1281,22 @@
       "species_turtle_egg_name": "초록 윤슬의 알",
       "species_turtle_egg_short": "초록 윤슬",
       "species_turtle_name": "바다거북",
+      "stage_adult_my": "내가 키운 {species}",
       "stage_adult_outing": "외출중 · {species}",
       "stage_adult_raised": "{nick}님이 키운 {species}",
       "stage_adult_word": "성체",
       "stage_baby": "1단계 · 아기 {species}",
       "stage_baby_born": "탄생 완료 · {species}",
+      "stage_baby_word": "아기",
       "stage_egg": "알 단계",
+      "stage_egg_short": "알",
       "stage_youth": "2단계 · 청년 {species}",
       "stage_youth_word": "청년",
+      "egg_cradle_meta": "산호 요람 · 알 품기 ({count}/3)",
+      "egg_quiz_prompt_toast": "아래 질문에 답해서 알을 품어주세요",
+      "hatch_slot_rolling": "내 대답을 듣고 성격이 깨어나고 있어요...",
+      "hatch_slot_born_title": "✨ 성격 탄생 · {persona}",
+      "hatch_slot_born_sub": "내 다정한 대답을 듣고 {persona} 성격으로 태어났어요!",
       "swap_badge": "메인 해변 보내기 안내",
       "swap_confirm_btn": "내보내기",
       "swap_confirm_desc": "'{prev}'이를 들어오라고 하고 '{next}'를 내보낼까요?",
@@ -1382,8 +1397,10 @@
       "owner_fallback": "주인",
       "panel_aria": "바다 생물 친밀도 교감",
       "pet_btn": "쓰다듬기",
-      "pet_sub_gem3": "보석 +3",
+      "pet_sub_gem3": "별모래 +3",
+      "my_adult_species": "내가 키운 {species}",
       "raised_by_badge": "{owner}님이 키운 {species}",
+      "remote_owner_species": "{owner}님의 {species}",
       "remote_fish_intro": "안녕! 난 {owner}님이 키운 {species} {fish} ✨",
       "remote_pet_reply_1": "헤헤 쓰다듬어 줘서 기분 최고야! 💖",
       "remote_pet_reply_2": "{owner}님께도 내 신난 마음을 전해줄게 🫧",
@@ -1498,11 +1515,11 @@
       "msg_placeholder": "해변에 남길 따뜻한 한마디를 적어보세요 (최대 100자)",
       "note_my_perm": "내 해변에 영구 보관되는 편지예요. 원하는 위치로 옮기거나 삭제할 수 있어요.",
       "note_neighbor_perm": "해변 주인이 소중히 간직하고 있는 조개편지예요.",
-      "placed_public_toast": "조개편지를 놓았어요 (24시간 뒤 자동 삭제)",
+      "placed_public_toast": "조개편지를 띄웠어요 (3일간 해변에 머물고 답장은 7일간 보관돼요)",
       "profanity_fallback": "부적절한 표현은 조개편지에 쓸 수 없어요.",
       "ratelimit_fallback": "잠시 후 다시 남겨 주세요.",
       "read_kind_default": "해변의 작은 편지",
-      "read_wave_note": "작성된 지 24시간이 지나면 파도에 씻겨 자동 삭제돼요.",
+      "read_wave_note": "해변에 3일 머물며, 받은 답장은 조개편지함에 7일간 보관돼요.",
       "report_aria": "이 편지 신고",
       "report_btn": "신고",
       "report_caption": "신고 사유를 선택하면 즉시 내 화면에서 숨겨져요",
@@ -1513,12 +1530,12 @@
       "reported_toast": "신고 접수 · 내 화면에서 숨겼어요",
       "rule_note": "비속어·음담패설·성희롱·연락처·SNS·외부 링크·반복 도배는 차단돼요.",
       "ttl_hours_left": "약 {hours}시간 뒤 파도에 씻겨 자동 삭제돼요.",
-      "ttl_note": "3일간 해변에 머물고 답장은 7일간 보관",
+      "ttl_note": "해변에 3일 머물며, 답장은 7일간 보관돼요",
       "ttl_soon": "잠시 후 파도에 씻겨 자동 삭제돼요.",
       "visit_btn": "답방 가기",
-      "write_heading": "가리비에 마음을 남겨볼까요?",
-      "write_submit": "모래사장에 내려놓기",
-      "write_title_default": "가리비에 마음 남기기"
+      "write_heading": "파도 조개편지 남기기",
+      "write_submit": "바다에 편지 띄우기",
+      "write_title_default": "파도 조개편지 남기기"
     },
     "sound": {
       "apply_close": "적용 후 닫기",
@@ -1561,7 +1578,7 @@
       "guide_shell_desc": "편지 쓰기를 완료하면 하트 동작과 함께 별모래 5개를 드려요.",
       "guide_shell_title": "해변으로 올라가 [조개편지]를 남겨보세요!",
       "guide_treasure_desc": "획득 시 신나는 율동과 함께 별모래 5개를 드려요.",
-      "guide_treasure_title": "바닷속 반짝이는 보석이나 보물상자를 주워보세요!",
+      "guide_treasure_title": "바닷속 반짝이는 별모래나 보물상자를 주워보세요!",
       "reward_all_clear_desc": "별모래 5개를 얻었어요! ⭐ 오늘의 바다 산책 미션 모두 클리어! 🎉",
       "reward_creature_desc": "별모래 5개를 얻었어요! ⭐ 옷장에서 예쁜 옷을 장만할 때 쓸 수 있어요!",
       "reward_shell_desc": "별모래 5개를 얻었어요! ⭐ 바다친구 선물이나 코디 해금에 사용할 수 있어요!",
@@ -1725,6 +1742,31 @@
       "peer_jackpot_watch_toast": "{name}님이 해파리 5단 점프로 하늘 별구름을 터뜨렸어요!",
       "stage_miss_desc": "착지 타이밍이 어긋나 1단부터 다시 시작해요!",
       "stage_up_bubble": "{n}단 스카이 점프!"
+    },
+    "invite": {
+      "title": "친구 초대 선물함",
+      "close_aria": "친구 초대 선물함 닫기",
+      "sub_default": "내 링크로 친구가 처음 가입하면 둘 다 선물을 받아요!",
+      "progress_label": "현재 초대한 친구 {count}명",
+      "tier1_title": "친구 1명 초대 선물",
+      "tier1_name": "별빛 병편지 등불 + 별모래 30",
+      "tier1_desc": "누르면 은하수·노을·별빛 3색으로 물드는 한정 해변 등불",
+      "tier3_title": "친구 3명 초대 선물",
+      "tier3_name": "은하수 별빛 오라",
+      "tier3_desc": "성체 물고기 주변을 도는 이중 은하수 별자리 오라",
+      "mutual_note": "내 링크로 처음 가입한 친구에게도 환영 별모래 +30과 자동 바다 친구 연결 선물이 전해져요!",
+      "btn_claim": "선물 받기",
+      "btn_claimed": "✓ 수령 완료",
+      "btn_wait": "{cur}/{req} 대기",
+      "btn_send": "내 해변 초대장 보내기",
+      "btn_copy": "초대 링크만 복사",
+      "btn_login": "3초 만에 로그인하고 초대장 만들기",
+      "guest_note": "로그인하면 나만의 초대 코드가 발급되어 친구 초대 보상을 모을 수 있어요.",
+      "joined_title": "함께 물섬에 도착한 친구",
+      "fortune_hint": "✨ 친구 1명이 내 링크로 가입하면 한정 등불 해금 · 선물함 보기",
+      "profile_shortcut_ready": "받을 선물이 있어요! · 지금 열어보기",
+      "profile_shortcut_sub": "초대한 친구 {count}/3명 · 한정 등불 & 오라 받기",
+      "shell_done_share": "친구도 바다에 편지 띄우게 초대하기"
     }
   },
   "en": {
@@ -1733,6 +1775,7 @@
       "badge_cloud": "{provider} Signed In · Cloud Sync ✓",
       "badge_guest": "Guest Mode (Not saved)",
       "badge_guest_init": "Guest Mode (Resets on refresh)",
+      "cloud_section_title": "Account & Cloud Sync",
       "delete_btn": "Delete Account",
       "existing_kr_hide": "Hide Kakao / Naver sign-in",
       "existing_kr_show": "Sign in with existing Kakao / Naver account",
@@ -1742,6 +1785,7 @@
       "fish_login_naver": "Naver",
       "guide_note_disabled": "Currently playing in Guest mode. Progress resets if you refresh the page.",
       "guide_note_enabled": "Guest mode does not save progress and resets on refresh. Sign in with a social account to securely save your outfits, Field Guide, affinity, beach spot, and treasures across devices.",
+      "guide_note_logged_in": "Your diver style, field guide, private beach, and custom fish are safely synced to your account.",
       "lang_en": "English",
       "lang_ko": "한국어",
       "login_google": "Sign in with Google",
@@ -1755,8 +1799,10 @@
       "saved_chip": "✓ Saved",
       "simple_login": "Quick",
       "social_title": "Quick Social Sign-In",
+      "stats_book_buddy": "Guide Buddy: {name}",
       "stats_buddy": "Buddy: {name}",
       "stats_line": "Guide {found}/{total} · {buddyPart}",
+      "stats_my_fish_buddy": "My Fish Buddy: {name}",
       "stats_no_buddy": "No buddy set",
       "tab_friends": "Friends",
       "tab_info": "Info & Help",
@@ -1791,6 +1837,7 @@
       "provider_social": "Social",
       "signup_cancelled": "Sign-up cancelled. Continuing in Guest mode",
       "signup_confirm": "[{provider}] This account isn't registered with MULSEOM yet.\n\nCreate a new account and begin?\n(New members receive a +30 Stardust welcome gift!)",
+      "signup_modal_invite_bonus": " (+ Friend Invite Welcome Starsand +30 & Auto Ocean Friend link!)",
       "social_preparing": "Social sign-in is coming soon",
       "welcome_back_desc": "{name}, you entered the beach with your saved diver",
       "welcome_back_title": "Welcome back!",
@@ -2404,7 +2451,8 @@
       "who_multi": "{first} & {extra} others",
       "who_single": "{first}",
       "write_mine_title": "Leave a Shell Letter Here",
-      "write_neighbor_title": "Leave a Shell Letter for {owner}"
+      "write_neighbor_title": "Leave a Shell Letter for {owner}",
+      "write_submit": "Leave Shell Letter"
     },
     "hud": {
       "buddy_aria": "Dismiss buddy fish",
@@ -2755,6 +2803,7 @@
       "aura_candy_pop": "Star Candy Pop",
       "aura_electric": "Blue Sunlight Sparks",
       "aura_emerald_bloom": "Coral Petal Breeze",
+      "aura_galaxy_starlight": "Milky Way Starlight Aura",
       "aura_heart": "Pink Heart Bubbles",
       "aura_none": "None",
       "aura_stardust": "Galaxy Orbit",
@@ -2989,14 +3038,22 @@
       "species_turtle_egg_name": "Egg of Jade Ripples",
       "species_turtle_egg_short": "Jade Ripple",
       "species_turtle_name": "Sea Turtle",
+      "stage_adult_my": "My {species}",
       "stage_adult_outing": "At Main Beach · {species}",
       "stage_adult_raised": "Raised by {nick} · {species}",
       "stage_adult_word": "Adult",
       "stage_baby": "Stage 1 · Baby {species}",
       "stage_baby_born": "Just Hatched · {species}",
+      "stage_baby_word": "Baby",
       "stage_egg": "Egg Stage",
+      "stage_egg_short": "Egg",
       "stage_youth": "Stage 2 · Young {species}",
       "stage_youth_word": "Youth",
+      "egg_cradle_meta": "Coral Cradle · Warm Egg ({count}/3)",
+      "egg_quiz_prompt_toast": "Answer the question below to warm the egg",
+      "hatch_slot_rolling": "Awakening a personality from your answers...",
+      "hatch_slot_born_title": "✨ Personality Born · {persona}",
+      "hatch_slot_born_sub": "Listening to your gentle answers, I was born {persona}!",
       "swap_badge": "Main Beach Outing Notice",
       "swap_confirm_btn": "Send Out",
       "swap_confirm_desc": "Bring '{prev}' home and send '{next}' out?",
@@ -3097,8 +3154,10 @@
       "owner_fallback": "Owner",
       "panel_aria": "Ocean creature bonding panel",
       "pet_btn": "Pet",
-      "pet_sub_gem3": "⭐ +3",
+      "pet_sub_gem3": "★ +3",
+      "my_adult_species": "My {species}",
       "raised_by_badge": "{owner}'s {species}",
+      "remote_owner_species": "{owner}'s {species}",
       "remote_fish_intro": "Hi! I'm {fish}, {owner}'s {species} ✨",
       "remote_pet_reply_1": "Hehe thanks for the pets, I feel great! 💖",
       "remote_pet_reply_2": "I'll tell {owner} how happy you made me 🫧",
@@ -3213,11 +3272,11 @@
       "msg_placeholder": "Write a warm note for the beach (max 60 chars)",
       "note_my_perm": "Kept permanently on your beach. Tap to move or remove anytime.",
       "note_neighbor_perm": "A cherished Shell Letter saved by the beach owner.",
-      "placed_public_toast": "Placed a Shell Letter (auto-clears in 24h)",
+      "placed_public_toast": "Shell letter sent! (Stays 3 days · Replies kept 7 days)",
       "profanity_fallback": "Inappropriate words cannot be used in Shell Letters.",
       "ratelimit_fallback": "Please wait a moment before leaving another note.",
       "read_kind_default": "Little Letter on the Sand",
-      "read_wave_note": "Washes away with the tide 24 hours after being written.",
+      "read_wave_note": "Stays on the beach for 3 days, and replies are kept in your inbox for 7 days.",
       "report_aria": "Report this letter",
       "report_btn": "Report",
       "report_caption": "Select a reason to hide it immediately from your view",
@@ -3228,12 +3287,12 @@
       "reported_toast": "Reported · Hidden from your view",
       "rule_note": "Profanity, harassment, contacts, links, and spam are blocked.",
       "ttl_hours_left": "Washes away naturally in ~{hours}h.",
-      "ttl_note": "Auto-deletes after 24h",
+      "ttl_note": "Stays on the beach for 3 days · replies kept for 7 days",
       "ttl_soon": "Washes away with the tide shortly.",
       "visit_btn": "Visit Beach",
-      "write_heading": "Leave a warm note in this scallop?",
-      "write_submit": "Place on Sand",
-      "write_title_default": "Leave a Note on the Shell"
+      "write_heading": "Write a Wave Shell Letter",
+      "write_submit": "Float Letter to Sea",
+      "write_title_default": "Write a Wave Shell Letter"
     },
     "sound": {
       "apply_close": "Apply & Close",
@@ -3276,7 +3335,7 @@
       "guide_shell_desc": "Earn 5 Starsand and a heart emote when you leave one.",
       "guide_shell_title": "Head to the beach and leave a [Shell Letter]!",
       "guide_treasure_desc": "Earn 5 Starsand and a joyful dance when collected.",
-      "guide_treasure_title": "Pick up glowing gems or treasure chests underwater!",
+      "guide_treasure_title": "Pick up glowing Starsand or treasure chests underwater!",
       "reward_all_clear_desc": "Got 5 Starsand! ⭐ Today's Ocean Stroll missions all cleared! 🎉",
       "reward_creature_desc": "Got 5 Starsand! ⭐ Save up for wardrobe outfits!",
       "reward_shell_desc": "Got 5 Starsand! ⭐ Use it for creature gifts or outfit unlocks!",
@@ -3440,6 +3499,31 @@
       "peer_jackpot_watch_toast": "{name} popped the 28m Sky Star Cloud with a 5-tier jellyfish bounce!",
       "stage_miss_desc": "Missed the timing — resetting back to Tier 1!",
       "stage_up_bubble": "Tier {n} Sky Jump!"
+    },
+    "invite": {
+      "title": "Friend Invite Gift Box",
+      "close_aria": "Close Friend Invite Gift Box",
+      "sub_default": "When a friend joins for the first time via your link, you both get gifts!",
+      "progress_label": "Friends Invited: {count}",
+      "tier1_title": "Invite 1 Friend",
+      "tier1_name": "Starlight Bottle Lantern + 30 Starsand",
+      "tier1_desc": "Exclusive beach lantern cycling Aurora, Sunset & Moonlight glow",
+      "tier3_title": "Invite 3 Friends",
+      "tier3_name": "Milky Way Starlight Aura",
+      "tier3_desc": "Dual orbiting star rings & constellation aura for adult fish",
+      "mutual_note": "Friends who sign up through your link also receive +30 Welcome Starsand & auto ocean friend connection!",
+      "btn_claim": "Claim Gift",
+      "btn_claimed": "✓ Claimed",
+      "btn_wait": "{cur}/{req}",
+      "btn_send": "Send Beach Invite",
+      "btn_copy": "Copy Link",
+      "btn_login": "Sign in in 3s to Get Your Invite Link",
+      "guest_note": "Sign in to unlock your personal invite code and collect friend invite rewards.",
+      "joined_title": "Friends Who Joined via Your Link",
+      "fortune_hint": "✨ Invite 1 friend to unlock an exclusive beach lantern · Gift Box",
+      "profile_shortcut_ready": "You have an unclaimed gift! · Tap to open",
+      "profile_shortcut_sub": "{count}/3 friends invited · Unlock Lantern & Aura",
+      "shell_done_share": "Invite a friend to float a letter too"
     }
   }
 };
@@ -3785,7 +3869,8 @@
     if (typeof fetch !== 'function') {
       return Promise.resolve(dicts[target]);
     }
-    return fetch('locales/' + target + '.json?v=535', { cache: 'no-store' })
+    // [v539] ?v= 버전 쿼리로 캐시 버스팅되므로 no-store 대신 브라우저 캐시 재사용 (재방문 113KB 재다운로드 제거)
+    return fetch('locales/' + target + '.json?v=539')
       .then(function (res) {
         if (!res || !res.ok) return null;
         return res.json();
@@ -3883,5 +3968,10 @@
   } else {
     applyI18n(document);
   }
-  loadLocale(currentLang);
+  // [v539] 내장 사전으로 즉시 표시되므로 보충 사전(locales/*.json)은 3D 스크립트 다운로드와 경쟁하지 않게 load 이후 조회
+  if (document.readyState === 'complete') {
+    loadLocale(currentLang);
+  } else {
+    window.addEventListener('load', function () { loadLocale(currentLang); }, { once: true });
+  }
 })();
