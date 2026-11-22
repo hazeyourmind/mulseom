@@ -2251,6 +2251,7 @@ class OceanMetaverseApp {
 
   _applyAccountProfileToLiveSession(profile) {
     this.savedProfile = profile || null;
+    this._pastLifeEggHint = null;
     if (!profile) return;
 
     if (this.creaturesMgr) {
@@ -2481,6 +2482,9 @@ class OceanMetaverseApp {
     this.savedProfile = null;
     this._mySavedSanctuaryDecorsBackup = null;
     this._movingSanctuaryShellEntry = null;
+    this._clearPastLifeEggHint();
+    this.pendingEggSpecies = null;
+    this._eggSpeciesUserPicked = false;
 
     if (this.isSanctuaryDecorating) {
       this.setSanctuaryDecorateMode(false, false, true);
@@ -10513,26 +10517,64 @@ class OceanMetaverseApp {
     return map[String(emoji || '')] || '';
   }
 
+  _getPastLifeHintOwnerKey() {
+    if (typeof this.isLoggedInAccount === 'function' && this.isLoggedInAccount()) {
+      const ownerId = typeof this._getCurrentOwnerId === 'function' ? this._getCurrentOwnerId() : '';
+      return String(this.activeAccountKey || ownerId || 'member');
+    }
+    return 'guest';
+  }
+
+  _clearPastLifeEggHint() {
+    this._pastLifeEggHint = null;
+    try { localStorage.removeItem('mulseom_pastlife_egg_v1'); } catch (e) {}
+  }
+
   _savePastLifeEggHint(res) {
     if (!res || !res.creatureA) return;
     const species = this._getPastLifeEggSpecies(res.creatureA.emoji);
     if (!species) return;
-    const hint = { species, emoji: res.creatureA.emoji, fullName: res.creatureA.fullName, savedAt: Date.now() };
+    const hint = {
+      species,
+      emoji: res.creatureA.emoji,
+      fullName: res.creatureA.fullName,
+      ownerKey: this._getPastLifeHintOwnerKey(),
+      savedAt: Date.now()
+    };
     this._pastLifeEggHint = hint;
     try { localStorage.setItem('mulseom_pastlife_egg_v1', JSON.stringify(hint)); } catch (e) {}
   }
 
   _loadPastLifeEggHint() {
-    if (this._pastLifeEggHint && this._pastLifeEggHint.species) return this._pastLifeEggHint;
+    const TTL_MS = 24 * 60 * 60 * 1000;
+    const currentOwnerKey = this._getPastLifeHintOwnerKey();
+    const isValidHint = (hint) => {
+      if (!hint || typeof hint !== 'object') return false;
+      if (!hint.species || !this._getMyFishSpeciesMeta(hint.species)) return false;
+      if (!hint.ownerKey || hint.ownerKey !== currentOwnerKey) return false;
+      const savedAt = Number(hint.savedAt);
+      if (!Number.isFinite(savedAt) || savedAt <= 0 || (Date.now() - savedAt) > TTL_MS) return false;
+      return true;
+    };
+
+    if (this._pastLifeEggHint) {
+      if (isValidHint(this._pastLifeEggHint)) return this._pastLifeEggHint;
+      this._clearPastLifeEggHint();
+      return null;
+    }
+
     try {
       const raw = localStorage.getItem('mulseom_pastlife_egg_v1');
       if (!raw) return null;
       const hint = JSON.parse(raw);
-      if (hint && hint.species && this._getMyFishSpeciesMeta(hint.species)) {
+      if (isValidHint(hint)) {
         this._pastLifeEggHint = hint;
         return hint;
       }
-    } catch (e) {}
+      this._clearPastLifeEggHint();
+    } catch (e) {
+      this._clearPastLifeEggHint();
+    }
     return null;
   }
 
