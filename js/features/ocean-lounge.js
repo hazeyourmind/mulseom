@@ -1,5 +1,5 @@
 // =====================================================================
-// [물섬 v6.10] 오션뷰 1열 명당 라운지 — 초미니멀 2알약 UI · 반투명 로그아웃 잔상 다이버 · 물수제비
+// [물섬 v6.12] 오션뷰 1열 명당 라운지 — 초미니멀 [상태 한마디] 1알약 UI · 공개 흔적 분리 · 반투명 로그아웃 잔상 다이버
 // =====================================================================
 (function () {
   'use strict';
@@ -33,7 +33,6 @@
     { skin: '#ffe6d5', suit: '#a78bfa', fins: '#c4b5fd', hair: 'ponytail', hairColor: '#27272a' }
   ];
 
-  const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v1';
   const STORAGE_KEY_KNOWN_SHELL_LIKES = 'mulseom_last_known_shell_likes_v1';
   const STORAGE_KEY_DAILY_REWARD = 'mulseom_ocean_lounge_daily_reward_v1';
   const DAILY_REWARD_CAP = 20;
@@ -60,58 +59,23 @@
     _pendingSeatParam: null,
     memoDrawerOpen: false,
 
-    // 현생 상태표 & 방치 보상 타이머 (보상 타이머와 물고기 마중 타이머 완전 분리)
+    // 현생 상태표 & 90초 휴식 보상 타이머 (하루 최대 20개 상한)
     activeStatusText: '',
     statusElapsedSec: 0,
     statusLastRenderedMin: 0,
     lastSavedTraceText: '',
     afkRewardTimer: 0,
-    fishVisitTimer: 0,
-    nextFishVisitInterval: 180,
     _ghostSeatCheckTimer: 0,
     dailyReward: {
       dateKey: '',
       earnedCount: 0
     },
-    _shoreFishJump: null,
 
-    // 실제 조개편지 기반 로그아웃 잔상 다이버 (최대 2명)
+    // 실제 조개편지 기반 로그아웃 잔상 다이버 (최근 48시간 이내, 최대 2명)
     ghostDivers: [],
     selectedGhost: null,
     _ghostHitGeo: null,
     _ghostHitMat: null,
-
-    // 물수제비 미니게임 & 오늘 해변 1위 기록
-    dailyRecord: {
-      dateKey: '',
-      holderName: '윤슬다이버',
-      bestCombo: 6,
-      isMeHolder: false
-    },
-    skipGame: {
-      active: false,
-      closingGaugeTimer: null,
-      combo: 0,
-      arcElapsed: 0,
-      arcDuration: 0.84,
-      startX: 0,
-      startY: 0.7,
-      startZ: 12.2,
-      endX: 0,
-      endZ: 16.8,
-      peakY: 1.45,
-      pointerPos: 0,
-      goldStart: 0.58,
-      goldEnd: 0.88,
-      perfectStart: 0.69,
-      perfectEnd: 0.79,
-      hitConsumedThisArc: false,
-      sinking: false,
-      sinkTimer: 0,
-      stoneMesh: null,
-      ripples: [],
-      celebDolphin: null
-    },
 
     init(app) {
       if (!app) return;
@@ -120,11 +84,8 @@
         window.Game.Character = window.Game.CuteCharacter;
       }
       this._parseSeatUrlIntent();
-      this._loadDailySkipRecord();
       this._getSyncedDailyRewardState();
-      this.nextFishVisitInterval = this._rollNextFishVisitInterval();
       this._ensureDOM();
-      this._ensurePlayerSkipKingBadge();
       this._bindEvents();
       this._initialized = true;
 
@@ -170,38 +131,6 @@
           window.history.replaceState(null, '', nextUrl);
         }
       } catch (e) {}
-    },
-
-    _loadDailySkipRecord() {
-      const todayKey = getKstDateKey();
-      const defaultHolder = isEnLang() ? 'OceanDiver' : '윤슬다이버';
-      this.dailyRecord = {
-        dateKey: todayKey,
-        holderName: defaultHolder,
-        bestCombo: 6,
-        isMeHolder: false
-      };
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_SKIP_DAILY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.dateKey === todayKey && Number(parsed.bestCombo) >= 6) {
-            this.dailyRecord.holderName = String(parsed.holderName || defaultHolder).slice(0, 16);
-            this.dailyRecord.bestCombo = Math.floor(Number(parsed.bestCombo) || 6);
-            this.dailyRecord.isMeHolder = Boolean(parsed.isMeHolder);
-          }
-        }
-      } catch (e) {}
-    },
-
-    _saveDailySkipRecord() {
-      try {
-        localStorage.setItem(STORAGE_KEY_SKIP_DAILY, JSON.stringify(this.dailyRecord));
-      } catch (e) {}
-    },
-
-    _rollNextFishVisitInterval() {
-      return 150 + Math.random() * 90;
     },
 
     _getSyncedDailyRewardState() {
@@ -283,40 +212,6 @@
         try {
           localStorage.setItem(STORAGE_KEY_KNOWN_SHELL_LIKES, String(bestLikes));
         } catch (e) {}
-      }
-    },
-
-    _ensurePlayerSkipKingBadge() {
-      const app = this.app;
-      if (!app || !app.playerLabel || !app.playerLabel.wrap) return;
-      let badge = app.playerLabel.wrap.querySelector('.char-skip-king-badge');
-      if (!badge) {
-        badge = document.createElement('div');
-        badge.className = 'char-skip-king-badge title-font hidden';
-        if (app.playerLabel.tag) {
-          app.playerLabel.wrap.insertBefore(badge, app.playerLabel.tag);
-        } else {
-          app.playerLabel.wrap.appendChild(badge);
-        }
-      }
-      app.playerLabel.skipKingBadge = badge;
-      this._syncPlayerSkipKingBadgeUI();
-    },
-
-    _syncPlayerSkipKingBadgeUI() {
-      const app = this.app;
-      if (!app || !app.playerLabel) return;
-      const badge = app.playerLabel.skipKingBadge || (app.playerLabel.wrap && app.playerLabel.wrap.querySelector('.char-skip-king-badge'));
-      if (!badge) return;
-      if (this.dailyRecord && this.dailyRecord.isMeHolder && this.dailyRecord.bestCombo >= 7) {
-        const isEn = isEnLang();
-        badge.textContent = isEn
-          ? `[Today Skip #1 · ${this.dailyRecord.bestCombo} Hits]`
-          : `[오늘 물수제비 1위 · ${this.dailyRecord.bestCombo}연타]`;
-        badge.classList.remove('hidden');
-      } else {
-        badge.textContent = '';
-        badge.classList.add('hidden');
       }
     },
 
@@ -408,27 +303,6 @@
           </div>
         </div>
 
-        <div id="ol-skip-gauge-wrap" class="ol-skip-gauge-wrap hidden">
-          <div class="ol-skip-gauge-head">
-            <span id="ol-skip-combo-badge" class="ol-skip-combo-badge title-font">${isEn ? 'Stone Skipping · Golden Zone!' : '물수제비 · 황금 구간에서 톡!'}</span>
-            <span id="ol-top-record-text" class="ol-skip-record-inline"></span>
-          </div>
-          <div class="ol-skip-gauge-row">
-            <div id="ol-skip-track" class="ol-skip-track">
-              <div id="ol-skip-gold-zone" class="ol-skip-gold-zone"></div>
-              <div id="ol-skip-perfect-zone" class="ol-skip-perfect-zone"></div>
-              <div id="ol-skip-pointer" class="ol-skip-pointer"></div>
-            </div>
-            <button id="ol-skip-hit-btn" class="ol-skip-hit-btn title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"></circle>
-                <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
-              </svg>
-              <span>${isEn ? 'Skip!' : '톡! 튕기기'}</span>
-            </button>
-          </div>
-        </div>
-
         <div id="ol-pill-row" class="ol-pill-row">
           <button id="ol-toggle-memo-btn" class="ol-floating-pill title-font" type="button" aria-expanded="false">
             <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
@@ -436,17 +310,8 @@
             </svg>
             <span id="ol-toggle-memo-label">${this._getMemoBtnLabelText()}</span>
           </button>
-
-          <button id="ol-stone-skip-btn" class="ol-floating-pill primary title-font" type="button">
-            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-              <ellipse cx="12" cy="17" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"></ellipse>
-              <path d="M5 10c2.5-3.5 6-3.5 8.5 0 2-2.2 4.5-2.2 6.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
-            </svg>
-            <span id="ol-stone-skip-label">${isEn ? 'Skip Stone' : '물수제비'}</span>
-          </button>
         </div>
       `;
-      this._syncRecordBoardText();
     },
 
     _bindEvents() {
@@ -476,15 +341,6 @@
               this.saveOceanLoungeTrace(textToLeave, true);
               this.toggleMemoDrawer(false);
             }
-            return;
-          }
-          if (e.target.closest('#ol-stone-skip-btn')) {
-            this.toggleMemoDrawer(false);
-            this.startStoneSkip();
-            return;
-          }
-          if (e.target.closest('#ol-skip-hit-btn')) {
-            this.tryHitStoneSkip();
             return;
           }
         });
@@ -531,20 +387,6 @@
           }
         });
       }
-
-      if (!this._keyListenerBound && typeof window !== 'undefined') {
-        this._keyListenerBound = true;
-        window.addEventListener('keydown', e => {
-          if (!this.skipGame.active || this.skipGame.sinking) return;
-          const activeTag = document.activeElement ? document.activeElement.tagName : '';
-          if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
-          if (e.code === 'Space') {
-            e.preventDefault();
-            e.stopPropagation();
-            this.tryHitStoneSkip();
-          }
-        });
-      }
     },
 
     toggleMemoDrawer(forceState = undefined) {
@@ -569,7 +411,6 @@
       if (bar) {
         this._renderBarContents(bar);
       }
-      this._syncPlayerSkipKingBadgeUI();
       this._refreshGhostOfflineTagTexts();
       const ghostLikeLabel = document.getElementById('ol-ghost-like-label');
       const ghostReplyLabel = document.getElementById('ol-ghost-reply-label');
@@ -594,8 +435,6 @@
       if (!sunbed || !this.app) return;
       this.yieldSeatForPlayer(sunbed);
       this.afkRewardTimer = 0;
-      this.fishVisitTimer = 0;
-      this.nextFishVisitInterval = this._rollNextFishVisitInterval();
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       this.toggleMemoDrawer(false);
@@ -607,10 +446,8 @@
     },
 
     onPlayerStand() {
-      this._stopStoneSkip(true);
       this.toggleMemoDrawer(false);
       this.afkRewardTimer = 0;
-      this.fishVisitTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       if (this.app && this.app.playerLabel && this.app.playerLabel.bubble && this._showingPersistentStatusBubble) {
@@ -623,7 +460,6 @@
 
     onSpaceChanged(nextSpace) {
       if (nextSpace !== 'public') {
-        this._stopStoneSkip(true);
         this.toggleMemoDrawer(false);
         this.closeGhostPopover();
       }
@@ -654,9 +490,6 @@
       bar.classList.toggle('hidden', !shouldShow);
       if (typeof document !== 'undefined' && document.body) {
         document.body.classList.toggle('ocean-lounge-seated', shouldShow);
-      }
-      if (shouldShow) {
-        this._syncRecordBoardText();
       }
     },
 
@@ -735,9 +568,7 @@
       const text = String(statusText || this.activeStatusText || '').trim().slice(0, 18);
       if (!text) return;
       if (this.lastSavedTraceText === text && !isManualClick) return;
-      const alreadySavedSameText = (this.lastSavedTraceText === text);
       this.lastSavedTraceText = text;
-      if (alreadySavedSameText) return;
 
       const isEn = isEnLang();
       const myName = String(
@@ -870,32 +701,8 @@
       return true;
     },
 
-    async _copyTextToClipboard(text) {
-      let copied = false;
-      try {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        }
-      } catch (e) {}
-      if (!copied && typeof document !== 'undefined') {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          copied = document.execCommand('copy');
-          document.body.removeChild(ta);
-        } catch (e) {}
-      }
-      return copied;
-    },
-
     // =====================================================================
-    // 실제 조개편지 기반 반투명 '로그아웃 잔상 다이버(최대 2명)' · 터치 시에만 말풍선 표시
+    // 실제 조개편지 기반 반투명 '로그아웃 잔상 다이버(최근 48시간 이내, 최대 2명)' · 터치 시에만 말풍선 표시
     // =====================================================================
     refreshGhostDivers() {
       const app = this.app;
@@ -923,7 +730,6 @@
         return true;
       });
 
-      // 가짜 시드 다이버 보충 없이 실제 조개편지 데이터에서 최대 2명까지만 배치
       const maxGhostCount = Math.max(0, Math.min(2, availableSeats.length - 2));
       if (maxGhostCount === 0) {
         this._clearAllGhostDivers();
@@ -979,7 +785,6 @@
 
       const chosenLetters = rawLetters.slice(0, maxGhostCount);
 
-      // 양끝 좌석(0, 4)을 우선 선택해 정중앙(1, 2, 3) 시야와 빈자리가 시원하게 비어 있도록 배치
       const slotPriority = [0, 4, 1, 3, 2];
       availableSeats.sort((a, b) => {
         const pa = slotPriority.indexOf(a.oceanRowSlot);
@@ -1031,7 +836,6 @@
           char.group.add(hitMesh);
         }
 
-        // 3D 캐릭터 메쉬 전체 반투명 홀로그램 잔상 처리 (transparent: true, opacity: 0.42, depthWrite: false)
         const cloneAsGhostMat = (mat) => {
           if (!mat || typeof mat.clone !== 'function') return mat;
           const c = mat.clone();
@@ -1088,7 +892,6 @@
       }
       this._setGhostOfflineNameDOM(ghostObj);
 
-      // 상시 검은 말풍선 비표시 (클릭 시에만 4.5초 표시)
       if (label.bubble && label.bubble.style) {
         label.bubble.style.display = 'none';
       }
@@ -1219,10 +1022,6 @@
       if (!this.app || this.app.activeSpace !== 'public') return false;
       if (this.memoDrawerOpen) {
         this.toggleMemoDrawer(false);
-      }
-      if (this.skipGame.active && !this.skipGame.sinking) {
-        this.tryHitStoneSkip();
-        return true;
       }
       if (!raycaster || this.ghostDivers.length === 0) return false;
       const hitMeshes = this.ghostDivers.map(g => g && g.hitMesh).filter(Boolean);
@@ -1415,7 +1214,6 @@
         localStorage.setItem(STORAGE_KEY_KNOWN_SHELL_LIKES, String(nextKnown));
       } catch (e) {}
 
-      // 최초 로드 시(기준값이 한 번도 없었던 경우)에는 기존 누적 좋아요 전체에 대해 보상이 잘못 지급되지 않도록 기준값만 먼저 동기화
       if (!hasAnyBaseline) {
         if (typeof app._saveUserProfile === 'function') {
           app._saveUserProfile();
@@ -1445,376 +1243,6 @@
       }
     },
 
-    // =====================================================================
-    // 오션뷰 물수제비 튕기기(Stone Skipping) & 1줄 게이지 자동 전환
-    // =====================================================================
-    _syncRecordBoardText() {
-      const el = document.getElementById('ol-top-record-text');
-      if (!el) return;
-      const todayKey = getKstDateKey();
-      if (this.dailyRecord.dateKey !== todayKey) {
-        this._loadDailySkipRecord();
-      }
-      const isEn = isEnLang();
-      el.textContent = isEn
-        ? `Best: ${this.dailyRecord.holderName} ${this.dailyRecord.bestCombo}`
-        : `오늘 1위: ${this.dailyRecord.holderName} ${this.dailyRecord.bestCombo}연타`;
-    },
-
-    startStoneSkip() {
-      const app = this.app;
-      if (!app || !app.world || !app.scene || !this.isSeatedInLounge()) return;
-      const THREE = window.THREE;
-      if (!THREE) return;
-
-      if (this.skipGame.closingGaugeTimer) {
-        clearTimeout(this.skipGame.closingGaugeTimer);
-        this.skipGame.closingGaugeTimer = null;
-      }
-
-      this._stopStoneSkip(true);
-      if (app.sound) {
-        app.sound.ensureReady();
-        app.sound.playPop();
-      }
-
-      const sg = this.skipGame;
-      sg.active = true;
-      sg.combo = 0;
-      sg.sinking = false;
-      sg.sinkTimer = 0;
-      sg.hitConsumedThisArc = false;
-      sg.arcElapsed = 0;
-      sg.arcDuration = 0.86;
-
-      const px = app.playerPos ? app.playerPos.x : 0;
-      const py = app.playerPos ? app.playerPos.y : 0.35;
-      const pz = app.playerPos ? app.playerPos.z : 11.75;
-
-      sg.startX = px;
-      sg.startY = py + 0.55;
-      sg.startZ = pz + 0.45;
-      sg.endX = px + (Math.random() - 0.5) * 0.4;
-      sg.endZ = 16.5;
-      sg.peakY = 1.38;
-
-      this._configureGaugeForCombo(0);
-
-      const stoneGroup = new THREE.Group();
-      const pebbleGeo = new THREE.CylinderGeometry(0.18, 0.20, 0.065, 16);
-      const pebbleMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
-        roughness: 0.42,
-        metalness: 0.08,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.22
-      });
-      const pebbleMesh = new THREE.Mesh(pebbleGeo, pebbleMat);
-      stoneGroup.add(pebbleMesh);
-      stoneGroup.position.set(sg.startX, sg.startY, sg.startZ);
-      app.scene.add(stoneGroup);
-      sg.stoneMesh = stoneGroup;
-
-      const pillRow = document.getElementById('ol-pill-row');
-      const gaugeWrap = document.getElementById('ol-skip-gauge-wrap');
-      if (pillRow) pillRow.classList.add('hidden');
-      if (gaugeWrap) gaugeWrap.classList.remove('hidden');
-      this._syncRecordBoardText();
-      this._updateSkipGaugeDOM();
-    },
-
-    _configureGaugeForCombo(combo) {
-      const sg = this.skipGame;
-      const center = 0.74;
-      const halfWidth = Math.max(0.062, 0.165 - combo * 0.0095);
-      const perfHalf = Math.max(0.024, halfWidth * 0.36);
-      sg.goldStart = Math.max(0.45, center - halfWidth);
-      sg.goldEnd = Math.min(0.94, center + halfWidth);
-      sg.perfectStart = center - perfHalf;
-      sg.perfectEnd = center + perfHalf;
-      sg.pointerPos = 0;
-
-      const goldEl = document.getElementById('ol-skip-gold-zone');
-      const perfEl = document.getElementById('ol-skip-perfect-zone');
-      if (goldEl) {
-        goldEl.style.left = `${(sg.goldStart * 100).toFixed(1)}%`;
-        goldEl.style.width = `${((sg.goldEnd - sg.goldStart) * 100).toFixed(1)}%`;
-      }
-      if (perfEl) {
-        perfEl.style.left = `${(sg.perfectStart * 100).toFixed(1)}%`;
-        perfEl.style.width = `${((sg.perfectEnd - sg.perfectStart) * 100).toFixed(1)}%`;
-      }
-    },
-
-    _updateSkipGaugeDOM() {
-      const sg = this.skipGame;
-      const pointerEl = document.getElementById('ol-skip-pointer');
-      const badgeEl = document.getElementById('ol-skip-combo-badge');
-      if (pointerEl) {
-        const pct = Math.max(0, Math.min(100, sg.pointerPos * 100));
-        pointerEl.style.left = `${pct.toFixed(1)}%`;
-      }
-      if (badgeEl && !sg.sinking) {
-        const isEn = isEnLang();
-        if (sg.combo === 0) {
-          badgeEl.textContent = isEn ? 'Stone Skipping · Golden Zone!' : '물수제비 · 황금 구간에서 톡!';
-        } else {
-          badgeEl.textContent = isEn ? `${sg.combo} Hits!` : `${sg.combo}연타 진행 중!`;
-        }
-      }
-    },
-
-    tryHitStoneSkip() {
-      const sg = this.skipGame;
-      const app = this.app;
-      if (!sg.active || sg.sinking || sg.hitConsumedThisArc || !app) return;
-
-      const p = sg.pointerPos;
-      if (p >= sg.goldStart && p <= sg.goldEnd) {
-        sg.hitConsumedThisArc = true;
-        const isPerfect = (p >= sg.perfectStart && p <= sg.perfectEnd);
-        const addHits = isPerfect ? 2 : 1;
-        sg.combo += addHits;
-
-        const hitX = sg.endX;
-        const hitZ = sg.endZ;
-        this._spawnWaterSkipRipple(hitX, hitZ, isPerfect);
-        if (isPerfect) {
-          setTimeout(() => {
-            this._spawnWaterSkipRipple(hitX, hitZ + 0.9, true);
-          }, 90);
-        }
-
-        if (app.sound) {
-          app.sound.ensureReady();
-          if (typeof app.sound.playSoftBubble === 'function') {
-            app.sound.playSoftBubble(0.24, { x: hitX, y: 0.05, z: hitZ });
-          }
-          app.sound.playPop();
-        }
-
-        const isEn = isEnLang();
-        const bubbleMsg = isPerfect
-          ? (isEn ? `Perfect! ${sg.combo} Hits!` : `퍼펙트! ${sg.combo}연타!`)
-          : (isEn ? `${sg.combo} Hits!` : `${sg.combo}연타!`);
-        if (app.playerLabel) {
-          app.showSpeechBubble(app.playerLabel, bubbleMsg, 1.8);
-        }
-
-        sg.startX = hitX;
-        sg.startY = 0.04;
-        sg.startZ = hitZ;
-        const stepZ = Math.max(1.85, 3.4 - sg.combo * 0.12);
-        sg.endX = hitX + (Math.random() - 0.5) * 0.55;
-        sg.endZ = Math.min(44.5, hitZ + stepZ);
-        sg.peakY = Math.max(0.32, 0.96 - sg.combo * 0.045);
-        sg.arcElapsed = 0;
-        sg.arcDuration = Math.max(0.45, 0.84 - sg.combo * 0.032);
-        sg.hitConsumedThisArc = false;
-        this._configureGaugeForCombo(sg.combo);
-        this._updateSkipGaugeDOM();
-      } else {
-        this._triggerStoneSink();
-      }
-    },
-
-    _triggerStoneSink() {
-      const sg = this.skipGame;
-      const app = this.app;
-      if (!sg.active || sg.sinking) return;
-      sg.sinking = true;
-      sg.sinkTimer = 0.35;
-      const sx = sg.stoneMesh ? sg.stoneMesh.position.x : sg.endX;
-      const sz = sg.stoneMesh ? sg.stoneMesh.position.z : sg.endZ;
-      this._spawnWaterSkipRipple(sx, sz, false);
-      if (app && app.sound && typeof app.sound.playSoftBubble === 'function') {
-        app.sound.playSoftBubble(0.18, { x: sx, y: 0.02, z: sz });
-      }
-      const badgeEl = document.getElementById('ol-skip-combo-badge');
-      if (badgeEl) {
-        const isEn = isEnLang();
-        badgeEl.textContent = sg.combo > 0
-          ? (isEn ? `Plop! ${sg.combo} Hits` : `퐁당! ${sg.combo}연타 달성`)
-          : (isEn ? 'Plop! Missed timing' : '퐁당! 아깝다');
-      }
-    },
-
-    _spawnWaterSkipRipple(x, z, isGolden = false) {
-      const app = this.app;
-      const THREE = window.THREE;
-      if (!app || !app.scene || !THREE) return;
-      const geo = new THREE.RingGeometry(0.12, 0.25, 28);
-      geo.rotateX(-Math.PI / 2);
-      const mat = new THREE.MeshBasicMaterial({
-        color: isGolden ? 0xfef08a : 0xffffff,
-        transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, 0.04, z);
-      app.scene.add(mesh);
-      this.skipGame.ripples.push({
-        mesh,
-        mat,
-        age: 0,
-        maxAge: isGolden ? 0.95 : 0.78
-      });
-    },
-
-    _finishStoneSkipRound() {
-      const sg = this.skipGame;
-      const app = this.app;
-      const finalCombo = sg.combo;
-      const finalX = sg.stoneMesh ? sg.stoneMesh.position.x : sg.endX;
-      const finalZ = sg.stoneMesh ? sg.stoneMesh.position.z : sg.endZ;
-
-      sg.active = false;
-      sg.sinking = false;
-      if (sg.stoneMesh && app && app.scene) {
-        app.scene.remove(sg.stoneMesh);
-      }
-      sg.stoneMesh = null;
-
-      // 라운드 종료 1.2초 뒤 게이지가 자동으로 닫히고 원래 알약 버튼 2개로 복귀
-      if (sg.closingGaugeTimer) clearTimeout(sg.closingGaugeTimer);
-      sg.closingGaugeTimer = setTimeout(() => {
-        sg.closingGaugeTimer = null;
-        if (!sg.active) {
-          const gaugeWrap = document.getElementById('ol-skip-gauge-wrap');
-          const pillRow = document.getElementById('ol-pill-row');
-          if (gaugeWrap) gaugeWrap.classList.add('hidden');
-          if (pillRow) pillRow.classList.remove('hidden');
-        }
-      }, 1200);
-
-      if (!app) return;
-
-      const isEn = isEnLang();
-      if (finalCombo >= 1) {
-        const rewardStarsand = finalCombo >= 7 ? 4 : (finalCombo >= 4 ? 2 : 1);
-        if (typeof app.addTreasure === 'function') {
-          app.addTreasure('starsand', rewardStarsand, true);
-        }
-
-        if (finalCombo >= 7) {
-          this._spawnCelebrationSeaFriendJump(finalX, Math.min(35.0, Math.max(20.5, finalZ + 1.5)));
-        }
-
-        const todayKey = getKstDateKey();
-        if (this.dailyRecord.dateKey !== todayKey) {
-          this._loadDailySkipRecord();
-        }
-
-        const myName = String(
-          (app.player && app.player.config && app.player.config.name) ||
-          (isEn ? 'Ocean Diver' : '윤슬다이버')
-        ).trim().slice(0, 16);
-
-        if (finalCombo > this.dailyRecord.bestCombo) {
-          this.dailyRecord.dateKey = todayKey;
-          this.dailyRecord.holderName = myName;
-          this.dailyRecord.bestCombo = finalCombo;
-          this.dailyRecord.isMeHolder = true;
-          this._saveDailySkipRecord();
-          this._syncRecordBoardText();
-          this._syncPlayerSkipKingBadgeUI();
-
-          if (app.online && typeof app.online.sendAction === 'function') {
-            const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
-            app.online.sendAction('pet', `stone_skip_rec_${finalCombo}`, curSpace, myName);
-          }
-          if (app.sound && typeof app.sound.playTreasureChime === 'function') {
-            app.sound.playTreasureChime(app.playerPos);
-          }
-          app.showToast(
-            '',
-            isEn
-              ? `New Today's Beach Skip #1! (${finalCombo} Hits · Starsand +${rewardStarsand})`
-              : `오늘 해변 물수제비 1위 등극! (${finalCombo}연타 · 별모래 +${rewardStarsand})`,
-            isEn
-              ? 'Tap here to share your #1 record!'
-              : '여기를 눌러 내 기록 깨보라고 공유하기',
-            5600,
-            () => {
-              this.shareTopSkipRecord();
-            }
-          );
-        }
-      }
-
-      if (this.activeStatusText && this.isSeatedInLounge()) {
-        setTimeout(() => {
-          this._renderPlayerStatusOverhead(true);
-        }, 1400);
-      }
-    },
-
-    _stopStoneSkip(clearRipples = false) {
-      const sg = this.skipGame;
-      const app = this.app;
-      if (sg.closingGaugeTimer) {
-        clearTimeout(sg.closingGaugeTimer);
-        sg.closingGaugeTimer = null;
-      }
-      sg.active = false;
-      sg.sinking = false;
-      if (sg.stoneMesh && app && app.scene) {
-        app.scene.remove(sg.stoneMesh);
-      }
-      sg.stoneMesh = null;
-      const gaugeWrap = document.getElementById('ol-skip-gauge-wrap');
-      const pillRow = document.getElementById('ol-pill-row');
-      if (gaugeWrap) gaugeWrap.classList.add('hidden');
-      if (pillRow) pillRow.classList.remove('hidden');
-
-      if (clearRipples) {
-        for (let i = 0; i < sg.ripples.length; i++) {
-          const r = sg.ripples[i];
-          if (r && r.mesh && app && app.scene) {
-            app.scene.remove(r.mesh);
-          }
-        }
-        sg.ripples = [];
-      }
-    },
-
-    async shareTopSkipRecord() {
-      const app = this.app;
-      if (!app) return;
-      if (app.sound) {
-        app.sound.ensureReady();
-        app.sound.playPop();
-      }
-      const combo = Math.max(7, Number(this.dailyRecord.bestCombo) || 7);
-      const isEn = isEnLang();
-      const shareText = isEn
-        ? `Today's MULSEOM Beach Stone Skipping #1 is ${combo} Hits! Come beat my record -> https://mulseom.pages.dev`
-        : `오늘 물섬 해변 물수제비 1위는 ${combo}연타! 기록 깨러 오기 -> https://mulseom.pages.dev`;
-
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        try {
-          await navigator.share({
-            title: isEn ? 'MULSEOM Beach Stone Skipping #1' : '물섬 해변 물수제비 1위 도전',
-            text: shareText,
-            url: 'https://mulseom.pages.dev'
-          });
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-      }
-
-      await this._copyTextToClipboard(shareText);
-      app.showToast(
-        '',
-        isEn ? 'Copied your #1 Stone Skipping record!' : '물수제비 1위 도발 문구와 링크를 복사했어요!',
-        shareText,
-        4200
-      );
-    },
-
     onRemoteAction(peer, actionCode, extraText) {
       if (!actionCode) return false;
       if (actionCode === 'ol_status') {
@@ -1827,136 +1255,7 @@
         }
         return true;
       }
-      const recMatch = /^stone_skip_rec_(\d+)$/.exec(actionCode);
-      if (recMatch) {
-        const remoteCombo = Math.floor(Number(recMatch[1]) || 0);
-        const peerName = String(
-          extraText || (peer && peer.cfg && peer.cfg.name) || (isEnLang() ? 'Ocean Diver' : '윤슬다이버')
-        ).trim().slice(0, 16);
-        const todayKey = getKstDateKey();
-        if (this.dailyRecord.dateKey !== todayKey) {
-          this._loadDailySkipRecord();
-        }
-        if (remoteCombo > this.dailyRecord.bestCombo) {
-          this.dailyRecord.dateKey = todayKey;
-          this.dailyRecord.holderName = peerName;
-          this.dailyRecord.bestCombo = remoteCombo;
-          this.dailyRecord.isMeHolder = false;
-          this._saveDailySkipRecord();
-          this._syncRecordBoardText();
-          this._syncPlayerSkipKingBadgeUI();
-        }
-        return true;
-      }
       return false;
-    },
-
-    // =====================================================================
-    // 7연타 이상 바다 친구(돌고래) 축하 점프 & 90초 방치 내 물고기 물가 마중 점프
-    // =====================================================================
-    _spawnCelebrationSeaFriendJump(x, z) {
-      const app = this.app;
-      const THREE = window.THREE;
-      if (!app || !app.scene || !THREE) return;
-
-      if (this.skipGame.celebDolphin && this.skipGame.celebDolphin.group) {
-        app.scene.remove(this.skipGame.celebDolphin.group);
-      }
-
-      const group = new THREE.Group();
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        roughness: 0.28,
-        metalness: 0.12,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.25
-      });
-      const bellyMat = new THREE.MeshStandardMaterial({
-        color: 0xf0f9ff,
-        roughness: 0.35
-      });
-
-      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.95, 8, 14), bodyMat);
-      torso.rotation.x = Math.PI / 2;
-      group.add(torso);
-
-      const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.82, 6, 12), bellyMat);
-      belly.rotation.x = Math.PI / 2;
-      belly.position.y = -0.07;
-      group.add(belly);
-
-      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 6), bodyMat);
-      dorsal.position.set(0, 0.32, -0.08);
-      dorsal.rotation.x = -0.35;
-      group.add(dorsal);
-
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.36, 4), bodyMat);
-      tail.position.set(0, 0, -0.72);
-      tail.rotation.x = Math.PI / 2;
-      tail.scale.set(1.4, 0.35, 1.0);
-      group.add(tail);
-
-      group.position.set(x - 1.8, -0.6, z);
-      app.scene.add(group);
-
-      if (app.creaturesMgr) {
-        if (typeof app.creaturesMgr.spawnBubbleRing === 'function') {
-          app.creaturesMgr.spawnBubbleRing({ x, y: 0.15, z }, true);
-        }
-        if (typeof app.creaturesMgr.spawnHeartBubbles === 'function') {
-          app.creaturesMgr.spawnHeartBubbles({ x, y: 0.8, z }, 12, true);
-        }
-      }
-      if (app.sound && typeof app.sound.playTreasureChime === 'function') {
-        app.sound.playTreasureChime({ x, y: 0.5, z });
-      }
-
-      this.skipGame.celebDolphin = {
-        group,
-        startX: x - 1.8,
-        endX: x + 1.8,
-        z,
-        age: 0,
-        duration: 1.45
-      };
-    },
-
-    _triggerAfkMyFishShoreVisit() {
-      const app = this.app;
-      if (!app || !app.playerPos) return;
-      const hasAnyCustomFish =
-        (Array.isArray(app.myCustomFishes) && app.myCustomFishes.length > 0) ||
-        (Array.isArray(app.releasedCustomFishes) && app.releasedCustomFishes.length > 0);
-      if (!hasAnyCustomFish) return;
-
-      const targetX = app.playerPos.x;
-      const targetZ = 17.8;
-
-      if (app._publicOutingFishInstance && app._publicOutingFishInstance.root) {
-        const inst = app._publicOutingFishInstance;
-        inst.wpX = targetX;
-        inst.wpZ = targetZ;
-        this._shoreFishJump = {
-          root: inst.root,
-          baseX: targetX,
-          baseZ: targetZ,
-          baseY: inst.root.position.y || -0.75,
-          age: 0,
-          duration: 1.35,
-          isTempMesh: false
-        };
-      } else {
-        this._spawnCelebrationSeaFriendJump(targetX, targetZ);
-      }
-
-      if (app.creaturesMgr) {
-        if (typeof app.creaturesMgr.spawnHeartBubbles === 'function') {
-          app.creaturesMgr.spawnHeartBubbles({ x: targetX, y: 0.45, z: targetZ }, 9, true);
-        }
-        if (typeof app.creaturesMgr.spawnBubbleRing === 'function') {
-          app.creaturesMgr.spawnBubbleRing({ x: targetX, y: 0.12, z: targetZ }, true);
-        }
-      }
     },
 
     // =====================================================================
@@ -1966,7 +1265,7 @@
       if (!this._initialized || !this.app) return;
       this._syncLoungeBarVisibility();
 
-      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 방치 별모래(하루 최대 20개 상한) + 내 물고기 랜덤 마중(150~240초) 분리
+      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 휴식 별모래 자동 보상(하루 최대 20개 상한 · 조용한 물방울 사운드만 표시)
       if (this.isSeatedInLounge()) {
         if (this.activeStatusText) {
           this.statusElapsedSec += dt;
@@ -2008,13 +1307,6 @@
             }
           }
         }
-
-        this.fishVisitTimer += dt;
-        if (this.fishVisitTimer >= this.nextFishVisitInterval) {
-          this.fishVisitTimer = 0;
-          this.nextFishVisitInterval = this._rollNextFishVisitInterval();
-          this._triggerAfkMyFishShoreVisit();
-        }
       }
 
       // 2) 잔상 다이버 숨쉬기 애니메이션 & 실제 접속자/플레이어 접근 시 좌석 동적 양보
@@ -2048,88 +1340,6 @@
             isTowelLying: false,
             speedRatio: 0
           });
-        }
-      }
-
-      // 3) 물수제비 포물선 & 게이지 업데이트
-      const sg = this.skipGame;
-      if (sg.active) {
-        if (sg.sinking) {
-          sg.sinkTimer -= dt;
-          if (sg.stoneMesh) {
-            sg.stoneMesh.position.y -= dt * 1.1;
-          }
-          if (sg.sinkTimer <= 0) {
-            this._finishStoneSkipRound();
-          }
-        } else {
-          sg.arcElapsed += dt;
-          const t = Math.min(1.05, sg.arcElapsed / Math.max(0.25, sg.arcDuration));
-          sg.pointerPos = Math.min(1.0, t);
-          this._updateSkipGaugeDOM();
-
-          if (sg.stoneMesh) {
-            const clampedT = Math.min(1.0, t);
-            const curX = sg.startX + (sg.endX - sg.startX) * clampedT;
-            const curZ = sg.startZ + (sg.endZ - sg.startZ) * clampedT;
-            const linearY = sg.startY + (0.03 - sg.startY) * clampedT;
-            const arcLift = 4.0 * sg.peakY * clampedT * (1.0 - clampedT);
-            sg.stoneMesh.position.set(curX, linearY + arcLift, curZ);
-            sg.stoneMesh.rotation.y += dt * 14.0;
-          }
-
-          if (t >= 1.0 && !sg.hitConsumedThisArc) {
-            this._triggerStoneSink();
-          }
-        }
-      }
-
-      // 4) 수면 파문 링 확산 애니메이션
-      if (sg.ripples.length > 0) {
-        for (let i = sg.ripples.length - 1; i >= 0; i--) {
-          const r = sg.ripples[i];
-          r.age += dt;
-          const p = r.age / r.maxAge;
-          if (p >= 1.0) {
-            if (r.mesh && this.app.scene) this.app.scene.remove(r.mesh);
-            sg.ripples.splice(i, 1);
-            continue;
-          }
-          const scale = 1.0 + p * 6.2;
-          r.mesh.scale.setScalar(scale);
-          r.mat.opacity = (1.0 - p) * 0.88;
-        }
-      }
-
-      // 5) 7연타 축하 돌고래 도약 애니메이션
-      if (sg.celebDolphin) {
-        const cd = sg.celebDolphin;
-        cd.age += dt;
-        const p = cd.age / cd.duration;
-        if (p >= 1.0) {
-          if (cd.group && this.app.scene) this.app.scene.remove(cd.group);
-          sg.celebDolphin = null;
-        } else if (cd.group) {
-          const cx = cd.startX + (cd.endX - cd.startX) * p;
-          const cy = -0.6 + Math.sin(p * Math.PI) * 2.95;
-          cd.group.position.set(cx, cy, cd.z);
-          cd.group.rotation.y = Math.PI * 0.5;
-          cd.group.rotation.x = -(0.5 - p) * 1.45;
-        }
-      }
-
-      // 6) 90초 방치 내 물고기 물가 마중 점프 애니메이션
-      if (this._shoreFishJump) {
-        const sj = this._shoreFishJump;
-        sj.age += dt;
-        const p = sj.age / sj.duration;
-        if (p >= 1.0) {
-          if (sj.root) sj.root.position.y = sj.baseY;
-          this._shoreFishJump = null;
-        } else if (sj.root) {
-          sj.root.position.x = sj.baseX;
-          sj.root.position.z = sj.baseZ;
-          sj.root.position.y = sj.baseY + Math.sin(p * Math.PI) * 1.65;
         }
       }
     }

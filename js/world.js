@@ -724,7 +724,7 @@ class IslandOceanWorld {
     try { this._buildTreasureNodes(); } catch (e) { console.warn('Treasure build warning:', e); }
     // [v478] 바다의 기적 3종 대형 메쉬는 첫 화면 렌더 이후 유휴 시점 또는 기적 발동 직전에 지연 빌드하여 초기 부팅 속도 가속
     this._miraclePhenomenaBuilt = false;
-    this.miracleStageCenter = { x: 0.0, z: 33.2 };
+    this.miracleStageCenter = { x: 0.0, z: 58.5 };
     // [v520] 바닷속 프롭(산호초·해초·은신처·텍스처)은 첫 프레임 이후 ensureUnderwaterPropsBuilt()로 지연 빌드하여 초기 진입 속도 가속
     this._buildGodRaysAndParticles();
     this._buildCrossingAndNatureFX();
@@ -21706,7 +21706,7 @@ class IslandOceanWorld {
     });
     this._miracleGaussianGlowTex = gaussianGlowTex;
 
-    this.miracleStageCenter = { x: 0.0, z: 35.8 };
+    this.miracleStageCenter = { x: 0.0, z: 58.5 };
 
     // ===================================================================
     // 1) 기적 1: '푸른 눈물 야광해변' (bluetears) — 초기 원본 에메랄드-아쿠아 감성 복원 (도넛 링 제외 + 880개 단방향 차분한 해류)
@@ -22972,12 +22972,12 @@ class IslandOceanWorld {
       const period = 8.4;
       const breachIdx = Math.floor(this.miracleTime / period) % 6;
       const spots = [
-        [0.0, 32.8, 1],
-        [-2.0, 33.4, -1],
-        [2.0, 32.8, 1],
-        [-1.2, 33.6, -1],
-        [1.2, 33.0, 1],
-        [0.0, 33.2, -1]
+        [0.0, 58.0, 1],
+        [-3.2, 59.5, -1],
+        [3.2, 58.0, 1],
+        [-2.0, 60.2, -1],
+        [2.0, 58.8, 1],
+        [0.0, 59.2, -1]
       ];
       const sp = spots[breachIdx] || spots[0];
       mw.wrap.visible = this.activeMiracle === 'whalebreach';
@@ -23316,12 +23316,12 @@ class IslandOceanWorld {
         mw._entryBurst3Done = false;
         mw._calfEntryBurstDone = false;
         const spots = [
-          [0.0, 32.8, 1],
-          [-2.0, 33.4, -1],
-          [2.0, 32.8, 1],
-          [-1.2, 33.6, -1],
-          [1.2, 33.0, 1],
-          [0.0, 33.2, -1]
+          [0.0, 58.0, 1],
+          [-3.2, 59.5, -1],
+          [3.2, 58.0, 1],
+          [-2.0, 60.2, -1],
+          [2.0, 58.8, 1],
+          [0.0, 59.2, -1]
         ];
         const sp = spots[mw.breachIndex];
         mw.wrap.position.set(sp[0], 0, sp[1]);

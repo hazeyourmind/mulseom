@@ -170,7 +170,7 @@
   <link rel="preload" as="script" href="js/i18n.js?v=583" />
   <link rel="preload" as="script" href="js/online.js?v=583" />
   <link rel="preload" as="script" href="js/auth.js?v=583" />
-  <link rel="preload" as="script" href="js/sound.js?v=583" />
+  <link rel="preload" as="script" href="js/sound.js?v=584" />
   <link rel="preload" as="script" href="js/character.js?v=583" />
   <link rel="preload" as="script" href="js/species_data.js?v=583" />
   <link rel="preload" as="script" href="js/creatures.js?v=583" />
@@ -1040,16 +1040,14 @@
       flex-shrink: 0;
       color: #fbcfe8;
     }
-    /* [v6.10] 오션뷰 1열 라운지 1줄 초미니멀 2알약 바 (#ocean-lounge-bar) & 로그아웃 잔상 다이버 시각 구분 */
+    /* [v6.12] 오션뷰 1열 라운지 1줄 초미니멀 1알약 바 (#ocean-lounge-bar) & 로그아웃 잔상 다이버 시각 구분 */
     body.ocean-lounge-seated #chat-popover,
     body.sky-view-mode #ocean-lounge-bar,
     body.wardrobe-open #ocean-lounge-bar,
     #ocean-lounge-bar.hidden,
     #ocean-ghost-popover.hidden,
     #ol-memo-drawer.hidden,
-    #ol-pill-row.hidden,
-    .char-skip-king-badge.hidden,
-    .ol-skip-gauge-wrap.hidden {
+    #ol-pill-row.hidden {
       display: none !important;
     }
     .ghost-offline-label {
@@ -1232,114 +1230,6 @@
       color: rgba(203, 213, 225, 0.78);
       text-align: center;
       line-height: 1.25;
-    }
-    .ol-skip-gauge-wrap {
-      width: min(350px, calc(100vw - 24px));
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      padding: 7px 11px;
-      border-radius: 16px;
-      background: rgba(8, 20, 38, 0.82);
-      border: 1px solid rgba(125, 211, 252, 0.52);
-      box-shadow: 0 8px 22px rgba(2, 12, 27, 0.36);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      pointer-events: auto;
-    }
-    .ol-skip-gauge-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 11px;
-    }
-    .ol-skip-combo-badge {
-      color: #fef08a;
-      font-weight: 800;
-    }
-    .ol-skip-record-inline {
-      color: rgba(226, 232, 240, 0.85);
-      font-size: 10.5px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .ol-skip-gauge-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .ol-skip-track {
-      position: relative;
-      flex: 1 1 auto;
-      height: 14px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      overflow: hidden;
-    }
-    .ol-skip-gold-zone {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 58%;
-      width: 30%;
-      background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), rgba(253, 224, 71, 0.72), rgba(56, 189, 248, 0.45));
-      border-radius: 999px;
-    }
-    .ol-skip-perfect-zone {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 69%;
-      width: 10%;
-      background: rgba(254, 249, 195, 0.96);
-      box-shadow: 0 0 8px rgba(253, 224, 71, 0.9);
-    }
-    .ol-skip-pointer {
-      position: absolute;
-      top: -2px;
-      bottom: -2px;
-      left: 0%;
-      width: 7px;
-      border-radius: 4px;
-      background: #ffffff;
-      border: 1.5px solid #0284c7;
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.95);
-      transform: translateX(-50%);
-      pointer-events: none;
-    }
-    .ol-skip-hit-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 28px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid rgba(253, 224, 71, 0.85);
-      background: linear-gradient(135deg, rgba(250, 204, 21, 0.36), rgba(14, 165, 233, 0.42));
-      color: #ffffff;
-      font-size: 11.5px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .ol-skip-hit-btn:active {
-      transform: scale(0.95);
-    }
-    .char-skip-king-badge {
-      display: inline-block;
-      margin-bottom: 3px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(253, 224, 71, 0.78);
-      color: #fef08a;
-      font-size: 10.5px;
-      font-weight: 800;
-      white-space: nowrap;
-      pointer-events: none;
     }
     .ocean-ghost-popover {
       position: fixed;
@@ -7750,7 +7640,7 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=583"></script>
+  <script src="js/sound.js?v=584"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중');</script>
@@ -7765,7 +7655,7 @@
   <script src="js/features/pwa-install.js?v=583"></script>
   <script src="js/features/retention.js?v=583"></script>
   <script src="js/features/fish-bond.js?v=583"></script>
-  <script src="js/features/ocean-lounge.js?v=583"></script>
+  <script src="js/features/ocean-lounge.js?v=584"></script>
   <script src="js/features/wish-lantern.js?v=583"></script>
   <!-- [v539] mochi-shop · photo-studio 는 첫 3D 프레임 이후 main.js 의 _loadDeferredFeatureModules()로 지연 로드 -->
   <script src="js/features/cinematic-intro.js?v=583"></script>
