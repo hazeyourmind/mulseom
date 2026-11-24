@@ -1040,24 +1040,15 @@
       flex-shrink: 0;
       color: #fbcfe8;
     }
-    /* [v6.13] 오션뷰 1열 라운지 1줄 초미니멀 2알약 바 (#ocean-lounge-bar) · 1줄 슬림 유리 캡슐 물수제비 바 (#ol-skip-capsule) & 로그아웃 잔상 다이버 시각 구분 */
+    /* [v6.13] 오션뷰 1열 라운지 1줄 초미니멀 2알약 바 (#ocean-lounge-bar) · 1줄 슬림 유리 캡슐 물수제비 바 (#ol-skip-capsule) */
     body.ocean-lounge-seated #chat-popover,
     body.sky-view-mode #ocean-lounge-bar,
     body.wardrobe-open #ocean-lounge-bar,
     #ocean-lounge-bar.hidden,
-    #ocean-ghost-popover.hidden,
     #ol-memo-drawer.hidden,
     #ol-pill-row.hidden,
     #ol-skip-capsule.hidden {
       display: none !important;
-    }
-    .ghost-offline-label {
-      opacity: 0.78 !important;
-    }
-    .ghost-offline-tag-sub {
-      color: rgba(203, 213, 225, 0.78);
-      font-weight: 600;
-      font-size: 0.92em;
     }
     .ocean-lounge-bar {
       position: fixed;
@@ -1320,95 +1311,6 @@
     }
     .ol-skip-hit-btn:active {
       transform: scale(0.95);
-    }
-    .ocean-ghost-popover {
-      position: fixed;
-      left: 50%;
-      bottom: calc(116px + env(safe-area-inset-bottom, 0px));
-      transform: translateX(-50%);
-      z-index: 44;
-      width: min(320px, calc(100vw - 28px));
-      padding: 12px 14px;
-      border-radius: 18px;
-      background: rgba(15, 23, 42, 0.86);
-      border: 1px solid rgba(125, 211, 252, 0.48);
-      box-shadow: 0 16px 38px rgba(2, 12, 27, 0.48);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      color: #f8fafc;
-      pointer-events: auto;
-    }
-    .ol-ghost-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 6px;
-    }
-    .ol-ghost-author {
-      font-size: 12px;
-      font-weight: 800;
-      color: #7dd3fc;
-    }
-    .ol-ghost-close-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(255, 255, 255, 0.10);
-      color: #cbd5e1;
-      cursor: pointer;
-    }
-    .ol-ghost-msg {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: #ffffff;
-      line-height: 1.4;
-      margin-bottom: 11px;
-      word-break: keep-all;
-    }
-    .ol-ghost-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .ol-ghost-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      height: 30px;
-      padding: 0 11px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.13);
-      color: #ffffff;
-      font-size: 11.5px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .ol-ghost-btn.primary {
-      background: rgba(244, 114, 182, 0.28);
-      border-color: rgba(251, 207, 232, 0.72);
-      color: #fff1f2;
-    }
-    .ol-ghost-btn.primary.liked {
-      background: rgba(244, 114, 182, 0.45);
-      border-color: #f472b6;
-    }
-    .ol-ghost-btn.subtle {
-      margin-left: auto;
-      font-size: 11px;
-      color: #bae6fd;
-    }
-    .ol-ghost-like-count {
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.45);
-      font-size: 10.5px;
     }
     @media (max-width: 640px) {
       .ocean-lounge-bar {

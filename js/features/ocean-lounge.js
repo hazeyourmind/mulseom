@@ -1,6 +1,7 @@
 // =====================================================================
 // [물섬 v6.13] 오션뷰 1열 명당 라운지 — 2알약 바([상태 한마디] · [물수제비]) · 1줄 슬림 유리 캡슐 바
-// 자연 조약돌 3D 스컬프팅 + 물방울 트레일 + 수면 물결 과녁 타이밍 링 + 2중 파문·스플래시 (돌발 물고기 점프 영구 제외)
+// 로그아웃 잔상(유령) 3D 캐릭터 완전 제거 (해변 의자에는 실제 실시간 접속자만 착석 · 공개 흔적은 3D 조개편지만 배치)
+// 자연 조약돌 3D 스컬프팅 + 물방울 트레일 + 수면 물결 과녁 타이밍 링 + 2중 파문·스플래시
 // =====================================================================
 (function () {
   'use strict';
@@ -27,18 +28,10 @@
     'Manifesting luck'
   ];
 
-  const GHOST_STYLE_PALETTES = [
-    { skin: '#ffe2ce', suit: '#38bdf8', fins: '#7dd3fc', hair: 'short', hairColor: '#1e293b' },
-    { skin: '#ffeadb', suit: '#f472b6', fins: '#f9a8d4', hair: 'bob', hairColor: '#3f2314' },
-    { skin: '#ffd8be', suit: '#34d399', fins: '#6ee7b7', hair: 'parted', hairColor: '#334155' },
-    { skin: '#ffe6d5', suit: '#a78bfa', fins: '#c4b5fd', hair: 'ponytail', hairColor: '#27272a' }
-  ];
-
   const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v2';
   const STORAGE_KEY_KNOWN_SHELL_LIKES = 'mulseom_last_known_shell_likes_v1';
   const STORAGE_KEY_DAILY_REWARD = 'mulseom_ocean_lounge_daily_reward_v1';
   const DAILY_REWARD_CAP = 20;
-  const GHOST_MAX_AGE_MS = 48 * 3600 * 1000;
 
   function isEnLang() {
     if (typeof window.mulseomLang === 'function') {
@@ -67,17 +60,13 @@
     statusLastRenderedMin: 0,
     lastSavedTraceText: '',
     afkRewardTimer: 0,
-    _ghostSeatCheckTimer: 0,
     dailyReward: {
       dateKey: '',
       earnedCount: 0
     },
 
-    // 실제 조개편지 기반 로그아웃 잔상 다이버 (최근 48시간 이내, 최대 2명)
+    // 로그아웃 잔상 다이버 3D 캐릭터 스폰 완전 비활성화 (항상 빈 배열 유지)
     ghostDivers: [],
-    selectedGhost: null,
-    _ghostHitGeo: null,
-    _ghostHitMat: null,
 
     // 오늘 내 물수제비 최고 연타 기록 & 3D 조약돌 물수제비 상태
     myDailyBestCombo: {
@@ -122,21 +111,13 @@
     init(app) {
       if (!app) return;
       this.app = app;
-      if (window.Game.CuteCharacter && !window.Game.Character) {
-        window.Game.Character = window.Game.CuteCharacter;
-      }
       this._parseSeatUrlIntent();
       this._loadMyDailySkipBest();
       this._getSyncedDailyRewardState();
+      this._clearAllGhostDivers();
       this._ensureDOM();
       this._bindEvents();
       this._initialized = true;
-
-      setTimeout(() => {
-        if (this.app && this.app.activeSpace === 'public') {
-          this.refreshGhostDivers();
-        }
-      }, 1100);
 
       if (this._pendingSeatParam !== null) {
         const targetSlot = this._pendingSeatParam;
@@ -303,6 +284,11 @@
 
     _ensureDOM() {
       if (typeof document === 'undefined') return;
+      const staleGhostPop = document.getElementById('ocean-ghost-popover');
+      if (staleGhostPop && staleGhostPop.parentNode) {
+        staleGhostPop.parentNode.removeChild(staleGhostPop);
+      }
+
       let bar = document.getElementById('ocean-lounge-bar');
       if (!bar) {
         bar = document.createElement('div');
@@ -313,44 +299,6 @@
         document.body.appendChild(bar);
       }
       this._renderBarContents(bar);
-
-      let ghostPop = document.getElementById('ocean-ghost-popover');
-      if (!ghostPop) {
-        ghostPop = document.createElement('div');
-        ghostPop.id = 'ocean-ghost-popover';
-        ghostPop.className = 'ocean-ghost-popover hidden';
-        ghostPop.innerHTML = `
-          <div class="ol-ghost-head">
-            <span id="ol-ghost-author" class="ol-ghost-author title-font">From. 다이버</span>
-            <button id="ol-ghost-close-btn" class="ol-ghost-close-btn" type="button" aria-label="닫기">
-              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
-                <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
-              </svg>
-            </button>
-          </div>
-          <div id="ol-ghost-msg" class="ol-ghost-msg"></div>
-          <div class="ol-ghost-actions">
-            <button id="ol-ghost-like-btn" class="ol-ghost-btn primary title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <path d="M12 20.5l-1.35-1.23C5.4 14.5 2 11.4 2 7.7 2 4.7 4.4 2.3 7.4 2.3c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.4 5.4 5.4 0 3.7-3.4 6.8-8.65 11.57L12 20.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"></path>
-              </svg>
-              <span id="ol-ghost-like-label">공감하기</span>
-              <span id="ol-ghost-like-count" class="ol-ghost-like-count">0</span>
-            </button>
-            <button id="ol-ghost-reply-btn" class="ol-ghost-btn title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"></path>
-              </svg>
-              <span id="ol-ghost-reply-label">파도 답장 남기기</span>
-            </button>
-            <button id="ol-ghost-sit-btn" class="ol-ghost-btn subtle title-font" type="button">
-              <span id="ol-ghost-sit-label">이 자리에 앉기</span>
-            </button>
-          </div>
-        `;
-        document.body.appendChild(ghostPop);
-      }
     },
 
     _getMemoBtnLabelText() {
@@ -483,35 +431,6 @@
         });
       }
 
-      const ghostPop = document.getElementById('ocean-ghost-popover');
-      if (ghostPop && !ghostPop._olBound) {
-        ghostPop._olBound = true;
-        ghostPop.addEventListener('pointerdown', e => e.stopPropagation());
-        ghostPop.addEventListener('click', e => {
-          e.stopPropagation();
-          if (e.target.closest('#ol-ghost-close-btn')) {
-            this.closeGhostPopover();
-            return;
-          }
-          if (e.target.closest('#ol-ghost-like-btn')) {
-            this.likeSelectedGhostDiver();
-            return;
-          }
-          if (e.target.closest('#ol-ghost-reply-btn')) {
-            this.openReplyForSelectedGhostDiver();
-            return;
-          }
-          if (e.target.closest('#ol-ghost-sit-btn')) {
-            const g = this.selectedGhost;
-            this.closeGhostPopover();
-            if (g && g.seat && this.app) {
-              this.yieldSeatForPlayer(g.seat);
-              this.app.lieOnPublicSunbed(g.seat);
-            }
-          }
-        });
-      }
-
       if (!this._keyListenerBound && typeof window !== 'undefined') {
         this._keyListenerBound = true;
         window.addEventListener('keydown', e => {
@@ -549,14 +468,6 @@
       if (bar) {
         this._renderBarContents(bar);
       }
-      this._refreshGhostOfflineTagTexts();
-      const ghostLikeLabel = document.getElementById('ol-ghost-like-label');
-      const ghostReplyLabel = document.getElementById('ol-ghost-reply-label');
-      const ghostSitLabel = document.getElementById('ol-ghost-sit-label');
-      const isEn = isEnLang();
-      if (ghostLikeLabel) ghostLikeLabel.textContent = isEn ? 'Empathize' : '공감하기';
-      if (ghostReplyLabel) ghostReplyLabel.textContent = isEn ? 'Send Wave Reply' : '파도 답장 남기기';
-      if (ghostSitLabel) ghostSitLabel.textContent = isEn ? 'Sit Here' : '이 자리에 앉기';
     },
 
     isSeatedInLounge() {
@@ -571,12 +482,10 @@
 
     onPlayerSit(sunbed) {
       if (!sunbed || !this.app) return;
-      this.yieldSeatForPlayer(sunbed);
       this.afkRewardTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       this.toggleMemoDrawer(false);
-      this.closeGhostPopover();
       this._syncSkipBtnLabelText();
       this._syncLoungeBarVisibility();
       if (this.activeStatusText) {
@@ -602,20 +511,16 @@
       if (nextSpace !== 'public') {
         this._stopStoneSkip(true);
         this.toggleMemoDrawer(false);
-        this.closeGhostPopover();
       }
-      this._syncGhostDiversVisibility();
+      this._clearAllGhostDivers();
       this._syncLoungeBarVisibility();
     },
 
     onDecorateModeChanged(isDecorating) {
       if (isDecorating) {
         this._stopStoneSkip(true);
-        this.closeGhostPopover();
-        this._clearAllGhostDivers();
-      } else {
-        this.refreshGhostDivers();
       }
+      this._clearAllGhostDivers();
       this._syncLoungeBarVisibility();
     },
 
@@ -704,6 +609,7 @@
       }
     },
 
+    // [과제 1] 공개 흔적 남기기는 유령 캐릭터가 아니라 의자 앞 모래사장에 3D 조개편지만 깔끔하게 배치
     saveOceanLoungeTrace(statusText, isManualClick = false) {
       const app = this.app;
       if (!app || !app.world) return;
@@ -789,7 +695,7 @@
       if (typeof app.showToast === 'function') {
         app.showToast(
           '',
-          isEn ? 'Left your trace letter on the beach!' : '이 자리에 내 한마디 흔적 편지를 남겼어요',
+          isEn ? 'Left your trace shell letter on the sand!' : '의자 앞 모래사장에 내 흔적 조개편지를 남겼어요',
           '',
           2800
         );
@@ -838,266 +744,34 @@
       }
       if (!chosen) return false;
 
-      this.yieldSeatForPlayer(chosen);
       app.lieOnPublicSunbed(chosen);
       return true;
     },
 
     // =====================================================================
-    // 실제 조개편지 기반 반투명 '로그아웃 잔상 다이버(최근 48시간 이내, 최대 2명)' · 터치 시에만 말풍선 표시
+    // [과제 1] 반투명 유령 잔상 다이버(ghostDivers) 3D 캐릭터 스폰 완전 제거
     // =====================================================================
     refreshGhostDivers() {
-      const app = this.app;
-      if (!app || !app.world || !app.scene) return;
-      if (app.isSanctuaryDecorating) {
-        this._clearAllGhostDivers();
-        return;
-      }
-      const CharClass = window.Game.CuteCharacter || window.Game.Character;
-      if (!CharClass) return;
-
-      const seats = this.getOceanViewFirstRowSeats();
-      if (seats.length === 0) return;
-
-      const myName = String(
-        (app.player && app.player.config && app.player.config.name) || ''
-      ).trim();
-
-      const availableSeats = seats.filter(seat => {
-        if (app.isLyingOnTowel && app.lyingOnPublicSunbed === seat) return false;
-        if (app.playerPos && Math.hypot(app.playerPos.x - seat.worldX, app.playerPos.z - seat.worldZ) <= 0.85) return false;
-        if (typeof app._findSeatOccupantAt === 'function' && app._findSeatOccupantAt(seat.worldX, seat.worldZ, 0.85)) {
-          return false;
-        }
-        return true;
-      });
-
-      const maxGhostCount = Math.max(0, Math.min(2, availableSeats.length - 2));
-      if (maxGhostCount === 0) {
-        this._clearAllGhostDivers();
-        return;
-      }
-
-      const rawLetters = [];
-      const seenIds = new Set();
-      const nowMs = Date.now();
-      const cutoffMs = nowMs - GHOST_MAX_AGE_MS;
-      const pushCandidate = (it) => {
-        if (!it || !it.message || it.isSeed) return;
-        const createdAt = Number(it.createdAt) || 0;
-        if (!createdAt || createdAt < cutoffMs) return;
-        const msgText = String(it.message).trim();
-        if (!msgText) return;
-        const id = String(it.id || `${it.author}_${msgText}`);
-        if (seenIds.has(id)) return;
-        const author = String(it.author || it.authorName || (isEnLang() ? 'Ocean Diver' : '바다 여행자')).trim();
-        if (myName && author === myName) return;
-        seenIds.add(id);
-        rawLetters.push({
-          id: String(it.id || id),
-          author,
-          message: msgText.slice(0, 28),
-          topic: String(it.topic || ''),
-          likes: Math.max(0, Math.floor(Number(it.likes) || 0)),
-          createdAt,
-          shellRef: it
-        });
-      };
-
-      if (Array.isArray(app._driftShellQueue)) {
-        app._driftShellQueue.forEach(pushCandidate);
-      }
-      if (Array.isArray(app.world.droppedShells)) {
-        app.world.droppedShells.forEach(s => {
-          if (s && s.message) pushCandidate(s);
-        });
-      }
-
-      if (rawLetters.length === 0) {
-        this._clearAllGhostDivers();
-        return;
-      }
-
-      rawLetters.sort((a, b) => {
-        const aLounge = a.topic === 'ocean_lounge' ? 1 : 0;
-        const bLounge = b.topic === 'ocean_lounge' ? 1 : 0;
-        if (aLounge !== bLounge) return bLounge - aLounge;
-        return (b.createdAt || 0) - (a.createdAt || 0);
-      });
-
-      const chosenLetters = rawLetters.slice(0, maxGhostCount);
-
-      const slotPriority = [0, 4, 1, 3, 2];
-      availableSeats.sort((a, b) => {
-        const pa = slotPriority.indexOf(a.oceanRowSlot);
-        const pb = slotPriority.indexOf(b.oceanRowSlot);
-        return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
-      });
-      const chosenSeats = availableSeats.slice(0, chosenLetters.length);
-
       this._clearAllGhostDivers();
-      const THREE = window.THREE;
-      if (!this._ghostHitGeo && THREE) {
-        this._ghostHitGeo = new THREE.SphereGeometry(1.18, 8, 8);
-        this._ghostHitMat = new THREE.MeshBasicMaterial({ visible: false });
-      }
-
-      for (let i = 0; i < chosenLetters.length; i++) {
-        const entry = chosenLetters[i];
-        const seat = chosenSeats[i];
-        if (!entry || !seat) continue;
-
-        const pal = GHOST_STYLE_PALETTES[i % GHOST_STYLE_PALETTES.length];
-        const cfg = {
-          name: entry.author,
-          skin: pal.skin,
-          suit: pal.suit,
-          fins: pal.fins,
-          hair: pal.hair,
-          hairColor: pal.hairColor,
-          goggles: 'none'
-        };
-        const char = new CharClass(cfg);
-        char.setTowelLying(false);
-        char.setResting(true);
-        char.group.position.set(seat.worldX, seat.worldY, seat.worldZ);
-        char.group.rotation.y = seat.faceAngle;
-        char.group.visible = (app.activeSpace === 'public');
-        char.update(0.016, {
-          isMoving: false,
-          isUnderwater: false,
-          isResting: true,
-          isTowelLying: false,
-          speedRatio: 0
-        });
-
-        let hitMesh = null;
-        if (this._ghostHitGeo && this._ghostHitMat) {
-          hitMesh = new THREE.Mesh(this._ghostHitGeo, this._ghostHitMat);
-          hitMesh.position.y = 0.85;
-          char.group.add(hitMesh);
-        }
-
-        const cloneAsGhostMat = (mat) => {
-          if (!mat || typeof mat.clone !== 'function') return mat;
-          const c = mat.clone();
-          c.transparent = true;
-          c.opacity = 0.42;
-          c.depthWrite = false;
-          return c;
-        };
-        char.group.traverse(node => {
-          if (!node || !node.isMesh || node === hitMesh || !node.material) return;
-          if (Array.isArray(node.material)) {
-            node.material = node.material.map(cloneAsGhostMat);
-          } else {
-            node.material = cloneAsGhostMat(node.material);
-          }
-        });
-
-        app.scene.add(char.group);
-
-        const label = typeof app._createCharacterLabel === 'function'
-          ? app._createCharacterLabel(entry.author, false, char.group, char, 'remote')
-          : null;
-
-        const ghostObj = {
-          id: entry.id,
-          author: entry.author,
-          message: entry.message,
-          likes: entry.likes,
-          shellRef: entry.shellRef,
-          seat,
-          char,
-          hitMesh,
-          label
-        };
-        if (hitMesh) {
-          hitMesh.userData.ghostDiver = ghostObj;
-        }
-        this._configureGhostOfflineLabel(ghostObj);
-        this.ghostDivers.push(ghostObj);
-      }
-    },
-
-    _configureGhostOfflineLabel(ghostObj) {
-      if (!ghostObj || !ghostObj.label) return;
-      const label = ghostObj.label;
-      label.isGhostOffline = true;
-      if (label.wrap && label.wrap.classList) {
-        label.wrap.classList.add('ghost-offline-label');
-      }
-      if (label.peerDot && label.peerDot.style) {
-        label.peerDot.style.background = '#94a3b8';
-        label.peerDot.style.boxShadow = 'none';
-        label.peerDot.style.opacity = '0.7';
-      }
-      this._setGhostOfflineNameDOM(ghostObj);
-
-      if (label.bubble && label.bubble.style) {
-        label.bubble.style.display = 'none';
-      }
-      label.bubbleTimer = 0;
-
-      if (label.tag && label.tag.style) {
-        label.tag.style.pointerEvents = 'auto';
-        label.tag.style.cursor = 'pointer';
-        label.tag.onpointerdown = (ev) => {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        };
-        label.tag.onclick = (ev) => {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          this.onGhostDiverTapped(ghostObj);
-        };
-      }
-    },
-
-    _setGhostOfflineNameDOM(ghostObj) {
-      if (!ghostObj || !ghostObj.label || !ghostObj.label.nameSpan) return;
-      const isEn = isEnLang();
-      const suffixText = isEn ? ' · Offline' : ' · 로그아웃';
-      const nameSpan = ghostObj.label.nameSpan;
-      nameSpan.innerHTML = '';
-      nameSpan.appendChild(document.createTextNode(ghostObj.author));
-      const sub = document.createElement('span');
-      sub.className = 'ghost-offline-tag-sub';
-      sub.textContent = suffixText;
-      nameSpan.appendChild(sub);
-    },
-
-    _refreshGhostOfflineTagTexts() {
-      for (let i = 0; i < this.ghostDivers.length; i++) {
-        this._setGhostOfflineNameDOM(this.ghostDivers[i]);
-      }
-    },
-
-    onGhostDiverTapped(ghostObj) {
-      if (!ghostObj || !this.app) return;
-      if (ghostObj.label) {
-        const isEn = isEnLang();
-        const likeSuffix = ghostObj.likes > 0
-          ? (isEn ? ` · Like ${ghostObj.likes}` : ` · 공감 ${ghostObj.likes}`)
-          : '';
-        this.app.showSpeechBubble(ghostObj.label, `${ghostObj.message}${likeSuffix}`, 4.5);
-      }
-      this.openGhostPopover(ghostObj);
     },
 
     _clearAllGhostDivers() {
       const app = this.app;
-      for (let i = 0; i < this.ghostDivers.length; i++) {
-        const g = this.ghostDivers[i];
-        if (!g) continue;
-        if (g.char && g.char.group && app && app.scene) {
-          app.scene.remove(g.char.group);
-        }
-        if (g.label) {
-          if (g.label.wrap && g.label.wrap.parentNode) {
-            g.label.wrap.parentNode.removeChild(g.label.wrap);
+      if (Array.isArray(this.ghostDivers) && this.ghostDivers.length > 0) {
+        for (let i = 0; i < this.ghostDivers.length; i++) {
+          const g = this.ghostDivers[i];
+          if (!g) continue;
+          if (g.char && g.char.group && app && app.scene) {
+            app.scene.remove(g.char.group);
           }
-          if (app && Array.isArray(app.labelItems)) {
-            const idx = app.labelItems.indexOf(g.label);
-            if (idx >= 0) app.labelItems.splice(idx, 1);
+          if (g.label) {
+            if (g.label.wrap && g.label.wrap.parentNode) {
+              g.label.wrap.parentNode.removeChild(g.label.wrap);
+            }
+            if (app && Array.isArray(app.labelItems)) {
+              const idx = app.labelItems.indexOf(g.label);
+              if (idx >= 0) app.labelItems.splice(idx, 1);
+            }
           }
         }
       }
@@ -1105,62 +779,16 @@
     },
 
     _syncGhostDiversVisibility() {
-      const app = this.app;
-      const visible = Boolean(app && app.activeSpace === 'public' && !app.isWardrobeOpen && !app.isSanctuaryDecorating);
-      for (let i = 0; i < this.ghostDivers.length; i++) {
-        const g = this.ghostDivers[i];
-        if (!g) continue;
-        if (g.char && g.char.group) {
-          g.char.group.visible = visible;
-        }
-        if (g.label) {
-          g.label.hiddenSpace = !visible;
-        }
-      }
+      this._clearAllGhostDivers();
     },
 
-    yieldSeatForPlayer(targetSunbed) {
-      if (!targetSunbed || !this.app) return;
-      const hitGhost = this.ghostDivers.find(g => g && (
-        g.seat === targetSunbed ||
-        Math.hypot((g.seat ? g.seat.worldX : 0) - targetSunbed.worldX, (g.seat ? g.seat.worldZ : 0) - targetSunbed.worldZ) <= 0.65
-      ));
-      if (!hitGhost) return;
-
-      const seats = this.getOceanViewFirstRowSeats();
-      const emptySeat = seats.find(s => {
-        if (s === targetSunbed) return false;
-        if (Math.hypot(s.worldX - targetSunbed.worldX, s.worldZ - targetSunbed.worldZ) <= 0.65) return false;
-        if (this.app.isLyingOnTowel && this.app.lyingOnPublicSunbed === s) return false;
-        if (typeof this.app._findSeatOccupantAt === 'function' && this.app._findSeatOccupantAt(s.worldX, s.worldZ, 0.82)) return false;
-        if (this.ghostDivers.some(other => other && other !== hitGhost && other.seat === s)) return false;
-        return true;
-      });
-
-      if (emptySeat) {
-        hitGhost.seat = emptySeat;
-        if (hitGhost.char && hitGhost.char.group) {
-          hitGhost.char.group.position.set(emptySeat.worldX, emptySeat.worldY, emptySeat.worldZ);
-          hitGhost.char.group.rotation.y = emptySeat.faceAngle;
-        }
-      } else {
-        if (hitGhost.char && hitGhost.char.group && this.app.scene) {
-          this.app.scene.remove(hitGhost.char.group);
-        }
-        if (hitGhost.label) {
-          if (hitGhost.label.wrap && hitGhost.label.wrap.parentNode) {
-            hitGhost.label.wrap.parentNode.removeChild(hitGhost.label.wrap);
-          }
-          if (Array.isArray(this.app.labelItems)) {
-            const idx = this.app.labelItems.indexOf(hitGhost.label);
-            if (idx >= 0) this.app.labelItems.splice(idx, 1);
-          }
-        }
-        this.ghostDivers = this.ghostDivers.filter(g => g !== hitGhost);
-      }
+    yieldSeatForPlayer() {
+      this._clearAllGhostDivers();
     },
 
-    handleCanvasTap(raycaster) {
+    closeGhostPopover() {},
+
+    handleCanvasTap() {
       if (!this.app || this.app.activeSpace !== 'public') return false;
       if (this.memoDrawerOpen) {
         this.toggleMemoDrawer(false);
@@ -1169,154 +797,7 @@
         this.tryHitStoneSkip();
         return true;
       }
-      if (!raycaster || this.ghostDivers.length === 0) return false;
-      const hitMeshes = this.ghostDivers.map(g => g && g.hitMesh).filter(Boolean);
-      if (hitMeshes.length === 0) return false;
-      const hits = raycaster.intersectObjects(hitMeshes, false);
-      if (hits && hits.length > 0 && hits[0].distance <= 45) {
-        const ghost = hits[0].object && hits[0].object.userData && hits[0].object.userData.ghostDiver;
-        if (ghost) {
-          this.onGhostDiverTapped(ghost);
-          return true;
-        }
-      }
       return false;
-    },
-
-    openGhostPopover(ghost) {
-      if (!ghost || !this.app) return;
-      this.selectedGhost = ghost;
-      const pop = document.getElementById('ocean-ghost-popover');
-      if (!pop) return;
-      if (this.app.sound) {
-        this.app.sound.ensureReady();
-        this.app.sound.playPop();
-      }
-      const isEn = isEnLang();
-      const authorEl = document.getElementById('ol-ghost-author');
-      const msgEl = document.getElementById('ol-ghost-msg');
-      const likeCountEl = document.getElementById('ol-ghost-like-count');
-      const likeBtn = document.getElementById('ol-ghost-like-btn');
-      const likeLabel = document.getElementById('ol-ghost-like-label');
-
-      if (authorEl) authorEl.textContent = isEn ? `From. ${ghost.author} (Offline)` : `From. ${ghost.author} · 로그아웃`;
-      if (msgEl) msgEl.textContent = ghost.message;
-      if (likeCountEl) likeCountEl.textContent = String(ghost.likes || 0);
-
-      const likedSet = typeof this.app._ensureLikedShellIds === 'function' ? this.app._ensureLikedShellIds() : new Set();
-      const alreadyLiked = likedSet.has(String(ghost.id));
-      if (likeBtn) likeBtn.classList.toggle('liked', alreadyLiked);
-      if (likeLabel) {
-        likeLabel.textContent = alreadyLiked
-          ? (isEn ? 'Empathized' : '공감 완료')
-          : (isEn ? 'Empathize' : '공감하기');
-      }
-
-      pop.classList.remove('hidden');
-    },
-
-    closeGhostPopover() {
-      this.selectedGhost = null;
-      const pop = document.getElementById('ocean-ghost-popover');
-      if (pop) pop.classList.add('hidden');
-    },
-
-    async likeSelectedGhostDiver() {
-      const ghost = this.selectedGhost;
-      const app = this.app;
-      if (!ghost || !app) return;
-      const likedSet = typeof app._ensureLikedShellIds === 'function' ? app._ensureLikedShellIds() : new Set();
-      const key = String(ghost.id);
-      const isEn = isEnLang();
-
-      if (likedSet.has(key)) {
-        if (app.sound) app.sound.playPop();
-        app.showToast('', isEn ? 'You already sent empathy to this trace.' : '이미 공감을 보낸 흔적이에요', '');
-        return;
-      }
-
-      likedSet.add(key);
-      if (typeof app._saveLikedShellIds === 'function') {
-        app._saveLikedShellIds();
-      }
-      ghost.likes = Math.max(0, Number(ghost.likes) || 0) + 1;
-      if (ghost.shellRef) {
-        ghost.shellRef.likes = ghost.likes;
-      }
-
-      const likeCountEl = document.getElementById('ol-ghost-like-count');
-      const likeBtn = document.getElementById('ol-ghost-like-btn');
-      const likeLabel = document.getElementById('ol-ghost-like-label');
-      if (likeCountEl) likeCountEl.textContent = String(ghost.likes);
-      if (likeBtn) likeBtn.classList.add('liked');
-      if (likeLabel) likeLabel.textContent = isEn ? 'Empathized' : '공감 완료';
-
-      if (ghost.label) {
-        const likeSuffix = isEn ? ` · Like ${ghost.likes}` : ` · 공감 ${ghost.likes}`;
-        app.showSpeechBubble(ghost.label, `${ghost.message}${likeSuffix}`, 4.5);
-      }
-
-      if (app.sound && typeof app.sound.playTreasureChime === 'function') {
-        app.sound.playTreasureChime(ghost.char ? ghost.char.group.position : app.playerPos);
-      }
-      if (app.creaturesMgr && ghost.char && ghost.char.group) {
-        app.creaturesMgr.spawnHeartBubbles(ghost.char.group.position, 8, true);
-      }
-      if (typeof app.addTreasure === 'function') {
-        app.addTreasure('starsand', 1, true);
-      }
-      app.showToast(
-        '',
-        isEn ? 'Sent warm empathy! (Starsand +1)' : '공감을 전하고 별모래 +1개를 받았어요',
-        '',
-        3000
-      );
-
-      if (ghost.id) {
-        const base = typeof app._getShellApiBase === 'function' ? app._getShellApiBase() : '';
-        if (base && typeof app._buildShellApiHeaders === 'function') {
-          fetch(`${base}/api/shell-letters/${encodeURIComponent(ghost.id)}/like`, {
-            method: 'POST',
-            headers: app._buildShellApiHeaders(true),
-            body: JSON.stringify({ like: true })
-          }).catch(() => {});
-        }
-        if (app.online && typeof app.online.sendShellLike === 'function') {
-          app.online.sendShellLike(ghost.id, true);
-        }
-      }
-    },
-
-    openReplyForSelectedGhostDiver() {
-      const ghost = this.selectedGhost;
-      const app = this.app;
-      if (!ghost || !app) return;
-      this.closeGhostPopover();
-
-      let shellObj = (app.world && Array.isArray(app.world.droppedShells))
-        ? app.world.droppedShells.find(s => s && String(s.id) === String(ghost.id))
-        : null;
-      if (!shellObj) {
-        shellObj = {
-          id: ghost.id,
-          author: ghost.author,
-          message: ghost.message,
-          topic: 'ocean_lounge',
-          likes: ghost.likes || 0,
-          isRemote: true,
-          isRead: false,
-          createdAt: Date.now()
-        };
-      }
-      if (typeof app.openShellReadModal === 'function') {
-        app.openShellReadModal(shellObj);
-        setTimeout(() => {
-          const replyInput = document.getElementById('shell-reply-input');
-          if (replyInput && replyInput.style.display !== 'none') {
-            replyInput.focus();
-          }
-        }, 120);
-      }
     },
 
     onMyShellLettersLoaded(data) {
@@ -1958,41 +1439,7 @@
         }
       }
 
-      // 2) 잔상 다이버 숨쉬기 애니메이션 & 실제 접속자/플레이어 접근 시 좌석 동적 양보
-      if (this.app.activeSpace === 'public' && this.ghostDivers.length > 0) {
-        this._ghostSeatCheckTimer += dt;
-        const doSeatCheck = this._ghostSeatCheckTimer >= 1.2;
-        if (doSeatCheck) {
-          this._ghostSeatCheckTimer = 0;
-        }
-        for (let i = this.ghostDivers.length - 1; i >= 0; i--) {
-          const g = this.ghostDivers[i];
-          if (!g || !g.char) continue;
-          if (doSeatCheck && g.seat) {
-            const playerNear = Boolean(
-              (this.app.isLyingOnTowel && this.app.lyingOnPublicSunbed === g.seat) ||
-              (this.app.playerPos && Math.hypot(this.app.playerPos.x - g.seat.worldX, this.app.playerPos.z - g.seat.worldZ) <= 0.85)
-            );
-            const peerNear = Boolean(
-              typeof this.app._findSeatOccupantAt === 'function' &&
-              this.app._findSeatOccupantAt(g.seat.worldX, g.seat.worldZ, 0.85)
-            );
-            if (playerNear || peerNear) {
-              this.yieldSeatForPlayer(g.seat);
-              continue;
-            }
-          }
-          g.char.update(dt, {
-            isMoving: false,
-            isUnderwater: false,
-            isResting: true,
-            isTowelLying: false,
-            speedRatio: 0
-          });
-        }
-      }
-
-      // 3) 물수제비 자연 조약돌 포물선 & 물방울 트레일 & 수면 물결 과녁 링 업데이트
+      // 2) 물수제비 자연 조약돌 포물선 & 물방울 트레일 & 수면 물결 과녁 링 업데이트
       const sg = this.skipGame;
       if (sg.active) {
         if (sg.sinking) {
@@ -2084,7 +1531,7 @@
         }
       }
 
-      // 4) 2중 동심원 수면 파문 링 확산 애니메이션
+      // 3) 2중 동심원 수면 파문 링 확산 애니메이션
       if (sg.ripples.length > 0) {
         for (let i = sg.ripples.length - 1; i >= 0; i--) {
           const r = sg.ripples[i];
@@ -2101,7 +1548,7 @@
         }
       }
 
-      // 5) 착수 물방울 스플래시 입자 6개 포물선 낙하 애니메이션
+      // 4) 착수 물방울 스플래시 입자 6개 포물선 낙하 애니메이션
       if (sg.splashDrops.length > 0) {
         for (let i = sg.splashDrops.length - 1; i >= 0; i--) {
           const sd = sg.splashDrops[i];
