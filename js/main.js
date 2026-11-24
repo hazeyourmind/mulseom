@@ -30882,42 +30882,9 @@ class OceanMetaverseApp {
   }
 
   _updateIdleBreathMode(dt) {
-    const hasJoy = Boolean(this.joyVec && Math.hypot(this.joyVec.x, this.joyVec.y) > 0.05);
-    const hasKeys = Boolean(
-      this.keys && (
-        this.keys['ArrowUp'] || this.keys['ArrowDown'] || this.keys['ArrowLeft'] || this.keys['ArrowRight'] ||
-        this.keys['KeyW'] || this.keys['KeyA'] || this.keys['KeyS'] || this.keys['KeyD'] ||
-        this.keys['KeyQ'] || this.keys['KeyE']
-      )
-    );
-    const curSpeed = Math.hypot(this.playerVelX || 0, this.playerVelZ || 0);
-    const curSwimId = (SWIM_STYLES[this.swimStyleIndex] && SWIM_STYLES[this.swimStyleIndex].id) || 'breaststroke';
-    const isBackfloatPose =
-      this.waterState !== 'land' &&
-      (curSwimId === 'backfloat' || Boolean(this.focusTimer && this.focusTimer.active && this.focusTimer.poseActive !== false)) &&
-      curSpeed <= 0.22 &&
-      !this.swimTogetherSession &&
-      !this.targetWalkPoint;
-
-    const isQualifiedRest = Boolean(this.isLyingOnTowel || this.isPlayerResting || isBackfloatPose);
-    const canIdleBreathe =
-      isQualifiedRest &&
-      !this.isWardrobeOpen &&
-      !this.isChillMode &&
-      !hasJoy &&
-      !hasKeys &&
-      !this._isAnyModalOpenForIdleBreath();
-
-    if (!canIdleBreathe) {
-      this._wakeIdleBreath();
-      return;
-    }
-
-    this.idleRestSec += dt;
-    if (this.idleRestSec >= 15.0 && !this.isIdleBreathing) {
-      this.isIdleBreathing = true;
-      document.body.classList.add('idle-breath-fade');
-    }
+    // 15초 무조작 시 상단바·하단 독이 어중간하게 흐려져 잔상처럼 보이는 현상 완전 비활성화
+    this._wakeIdleBreath();
+    return;
   }
 
   _updateLabels(dt) {
@@ -33640,6 +33607,7 @@ class OceanMetaverseApp {
     }
     if (!box || !msgWrap) return;
     box.classList.remove('hidden');
+    box.classList.add('is-collapsed');
     this._liveChatUnreadCount = 0;
     const syncChatExpandedClass = () => {
       document.body.classList.toggle(
@@ -33648,7 +33616,23 @@ class OceanMetaverseApp {
       );
     };
     this._syncLiveChatExpandedClass = syncChatExpandedClass;
-    syncChatExpandedClass();
+    this.setLiveChatCollapsed = (shouldCollapse = true) => {
+      const collapsed = Boolean(shouldCollapse);
+      box.classList.toggle('is-collapsed', collapsed);
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggleBtn.textContent = collapsed
+          ? mulseomT('chat.live_expand', '펼치기 ▴')
+          : mulseomT('chat.live_fold', '접기 ▾');
+      }
+      syncChatExpandedClass();
+      if (!collapsed) {
+        this._liveChatUnreadCount = 0;
+        if (unreadBadge) unreadBadge.classList.add('hidden');
+        msgWrap.scrollTop = msgWrap.scrollHeight;
+      }
+    };
+    this.setLiveChatCollapsed(true);
 
     ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart', 'touchmove', 'click'].forEach(evName => {
       box.addEventListener(evName, e => {
@@ -33656,6 +33640,19 @@ class OceanMetaverseApp {
         this._resetLiveChatIdleTimer();
       }, { passive: true });
     });
+
+    const headerEl = box.querySelector('.live-chat-header');
+    if (headerEl && !headerEl._headerToggleBound) {
+      headerEl._headerToggleBound = true;
+      headerEl.style.cursor = 'pointer';
+      headerEl.addEventListener('click', e => {
+        if (e.target && e.target.closest('#live-chat-toggle-btn')) return;
+        e.stopPropagation();
+        const nextCollapsed = !box.classList.contains('is-collapsed');
+        this.setLiveChatCollapsed(nextCollapsed);
+        if (this.sound) this.sound.playPop();
+      });
+    }
 
     const chatForm = document.getElementById('chat-popover');
     if (proxInput && !proxInput._liveIdleBound) {
@@ -33839,16 +33836,10 @@ class OceanMetaverseApp {
     const box = document.getElementById('live-chat-box');
     if (!box) return;
     box.classList.remove('is-idle-dim');
-    if (this._liveChatIdleTimer) clearTimeout(this._liveChatIdleTimer);
-    const delayMs = mulseomFeatureOn('uiDietV443') ? 12000 : 10000;
-    this._liveChatIdleTimer = setTimeout(() => {
-      const activeEl = document.activeElement;
-      if (activeEl && activeEl.id === 'proximity-chat-input') {
-        this._resetLiveChatIdleTimer();
-        return;
-      }
-      if (box) box.classList.add('is-idle-dim');
-    }, delayMs);
+    if (this._liveChatIdleTimer) {
+      clearTimeout(this._liveChatIdleTimer);
+      this._liveChatIdleTimer = null;
+    }
   }
 
   _appendLiveChatLogEntry({ peerId = '', name = mulseomT('common.diver_fallback'), text = '', isMe = false } = {}) {

@@ -486,6 +486,9 @@
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       this.toggleMemoDrawer(false);
+      if (typeof this.app.setLiveChatCollapsed === 'function') {
+        this.app.setLiveChatCollapsed(true);
+      }
       this._syncSkipBtnLabelText();
       this._syncLoungeBarVisibility();
       if (this.activeStatusText) {
