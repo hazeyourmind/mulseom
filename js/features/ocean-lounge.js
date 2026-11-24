@@ -35,6 +35,9 @@
 
   const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v1';
   const STORAGE_KEY_KNOWN_SHELL_LIKES = 'mulseom_last_known_shell_likes_v1';
+  const STORAGE_KEY_DAILY_REWARD = 'mulseom_ocean_lounge_daily_reward_v1';
+  const DAILY_REWARD_CAP = 20;
+  const GHOST_MAX_AGE_MS = 48 * 3600 * 1000;
 
   function isEnLang() {
     if (typeof window.mulseomLang === 'function') {
@@ -57,12 +60,19 @@
     _pendingSeatParam: null,
     memoDrawerOpen: false,
 
-    // 현생 상태표 & 방치 보상 타이머
+    // 현생 상태표 & 방치 보상 타이머 (보상 타이머와 물고기 마중 타이머 완전 분리)
     activeStatusText: '',
     statusElapsedSec: 0,
     statusLastRenderedMin: 0,
     lastSavedTraceText: '',
     afkRewardTimer: 0,
+    fishVisitTimer: 0,
+    nextFishVisitInterval: 180,
+    _ghostSeatCheckTimer: 0,
+    dailyReward: {
+      dateKey: '',
+      earnedCount: 0
+    },
     _shoreFishJump: null,
 
     // 실제 조개편지 기반 로그아웃 잔상 다이버 (최대 2명)
@@ -111,6 +121,8 @@
       }
       this._parseSeatUrlIntent();
       this._loadDailySkipRecord();
+      this._getSyncedDailyRewardState();
+      this.nextFishVisitInterval = this._rollNextFishVisitInterval();
       this._ensureDOM();
       this._ensurePlayerSkipKingBadge();
       this._bindEvents();
@@ -186,6 +198,92 @@
       try {
         localStorage.setItem(STORAGE_KEY_SKIP_DAILY, JSON.stringify(this.dailyRecord));
       } catch (e) {}
+    },
+
+    _rollNextFishVisitInterval() {
+      return 150 + Math.random() * 90;
+    },
+
+    _getSyncedDailyRewardState() {
+      const todayKey = getKstDateKey();
+      let maxEarned = 0;
+
+      if (this.dailyReward && this.dailyReward.dateKey === todayKey) {
+        maxEarned = Math.max(maxEarned, Math.floor(Number(this.dailyReward.earnedCount) || 0));
+      }
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DAILY_REWARD);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.dateKey === todayKey) {
+            maxEarned = Math.max(maxEarned, Math.floor(Number(parsed.earnedCount) || 0));
+          }
+        }
+      } catch (e) {}
+
+      const app = this.app;
+      if (app) {
+        const appRec = app.oceanLoungeDailyReward;
+        if (appRec && appRec.dateKey === todayKey) {
+          maxEarned = Math.max(maxEarned, Math.floor(Number(appRec.earnedCount) || 0));
+        }
+        const profRec = app.savedProfile && app.savedProfile.oceanLoungeDailyReward;
+        if (profRec && profRec.dateKey === todayKey) {
+          maxEarned = Math.max(maxEarned, Math.floor(Number(profRec.earnedCount) || 0));
+        }
+      }
+
+      const clamped = Math.max(0, Math.min(DAILY_REWARD_CAP, maxEarned));
+      this.dailyReward = {
+        dateKey: todayKey,
+        earnedCount: clamped
+      };
+      if (app) {
+        app.oceanLoungeDailyReward = {
+          dateKey: todayKey,
+          earnedCount: clamped
+        };
+        if (app.savedProfile && typeof app.savedProfile === 'object') {
+          app.savedProfile.oceanLoungeDailyReward = {
+            dateKey: todayKey,
+            earnedCount: clamped
+          };
+        }
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_DAILY_REWARD, JSON.stringify(this.dailyReward));
+      } catch (e) {}
+      return this.dailyReward;
+    },
+
+    syncProfileState() {
+      this._getSyncedDailyRewardState();
+      const app = this.app;
+      if (!app) return;
+      let localLikes = -1;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_KNOWN_SHELL_LIKES);
+        if (raw !== null) {
+          localLikes = Math.max(0, Math.floor(Number(raw) || 0));
+        }
+      } catch (e) {}
+      const profLikes = (app.savedProfile && Number.isFinite(Number(app.savedProfile.lastKnownShellLikes)))
+        ? Math.max(0, Math.floor(Number(app.savedProfile.lastKnownShellLikes)))
+        : -1;
+      const appLikes = Number.isFinite(Number(app.lastKnownShellLikes))
+        ? Math.max(0, Math.floor(Number(app.lastKnownShellLikes)))
+        : -1;
+      const bestLikes = Math.max(localLikes, profLikes, appLikes);
+      if (bestLikes >= 0) {
+        app.lastKnownShellLikes = bestLikes;
+        if (app.savedProfile && typeof app.savedProfile === 'object') {
+          app.savedProfile.lastKnownShellLikes = bestLikes;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY_KNOWN_SHELL_LIKES, String(bestLikes));
+        } catch (e) {}
+      }
     },
 
     _ensurePlayerSkipKingBadge() {
@@ -297,8 +395,17 @@
           </div>
           <form id="ol-status-form" class="ol-status-form" autocomplete="off">
             <input id="ol-status-input" class="ol-status-input" type="text" maxlength="18" placeholder="${isEn ? 'Direct input (18 chars)' : '직접 입력 (18자)'}" value="${this.activeStatusText.replace(/"/g, '&quot;')}" />
-            <button id="ol-memo-confirm-btn" class="ol-memo-confirm-btn title-font" type="submit">${isEn ? 'OK' : '확인'}</button>
+            <button id="ol-memo-confirm-btn" class="ol-memo-confirm-btn title-font" type="submit">${isEn ? 'Apply' : '적용'}</button>
           </form>
+          <div class="ol-trace-action-box">
+            <button id="ol-leave-trace-btn" class="ol-leave-trace-btn title-font" type="button">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+                <path d="M12 3C7.03 3 3 7.03 3 12c0 2.8 1.28 5.3 3.29 6.95L12 22l5.71-3.05C19.72 17.3 21 14.8 21 12c0-4.97-4.03-9-9-9zm0 4v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <span>${isEn ? 'Leave Public Trace Here' : '이 자리에 공개 흔적 남기기'}</span>
+            </button>
+            <p class="ol-trace-notice-sub">${isEn ? 'Your nickname and memo will be shared on the beach as a trace letter' : '내 닉네임과 한마디가 해변에 잔상 편지로 공개됩니다'}</p>
+          </div>
         </div>
 
         <div id="ol-skip-gauge-wrap" class="ol-skip-gauge-wrap hidden">
@@ -357,7 +464,16 @@
           if (chipBtn) {
             const text = String(chipBtn.textContent || '').trim();
             if (text) {
-              this.setPlayerStatusMemo(text, true);
+              this.setPlayerStatusMemo(text);
+            }
+            return;
+          }
+          if (e.target.closest('#ol-leave-trace-btn')) {
+            const input = document.getElementById('ol-status-input');
+            const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
+            const textToLeave = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[3] : PRESET_CHIPS_KO[3]);
+            if (this.setPlayerStatusMemo(textToLeave) !== false) {
+              this.saveOceanLoungeTrace(textToLeave, true);
               this.toggleMemoDrawer(false);
             }
             return;
@@ -379,9 +495,10 @@
             e.stopPropagation();
             const input = document.getElementById('ol-status-input');
             const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
-            const textToSave = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[3] : PRESET_CHIPS_KO[3]);
-            this.setPlayerStatusMemo(textToSave, true);
-            this.toggleMemoDrawer(false);
+            const textToApply = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[3] : PRESET_CHIPS_KO[3]);
+            if (this.setPlayerStatusMemo(textToApply) !== false) {
+              this.toggleMemoDrawer(false);
+            }
           }
         });
       }
@@ -477,6 +594,8 @@
       if (!sunbed || !this.app) return;
       this.yieldSeatForPlayer(sunbed);
       this.afkRewardTimer = 0;
+      this.fishVisitTimer = 0;
+      this.nextFishVisitInterval = this._rollNextFishVisitInterval();
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       this.toggleMemoDrawer(false);
@@ -491,6 +610,7 @@
       this._stopStoneSkip(true);
       this.toggleMemoDrawer(false);
       this.afkRewardTimer = 0;
+      this.fishVisitTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       if (this.app && this.app.playerLabel && this.app.playerLabel.bubble && this._showingPersistentStatusBubble) {
@@ -508,6 +628,16 @@
         this.closeGhostPopover();
       }
       this._syncGhostDiversVisibility();
+      this._syncLoungeBarVisibility();
+    },
+
+    onDecorateModeChanged(isDecorating) {
+      if (isDecorating) {
+        this.closeGhostPopover();
+        this._clearAllGhostDivers();
+      } else {
+        this.refreshGhostDivers();
+      }
       this._syncLoungeBarVisibility();
     },
 
@@ -530,18 +660,18 @@
       }
     },
 
-    setPlayerStatusMemo(rawText, autoSaveTrace = true) {
+    setPlayerStatusMemo(rawText) {
       const app = this.app;
-      if (!app) return;
+      if (!app) return false;
       const clean = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, 18);
-      if (!clean) return;
+      if (!clean) return false;
 
       if (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateShellLetter === 'function') {
         const chk = window.Game.ChatFilter.validateShellLetter(clean, { maxLen: 18 });
         if (chk && !chk.ok) {
           if (app.sound) app.sound.playPop();
           app.showToast('', chk.reason || '사용할 수 없는 표현이 포함되어 있어요', '');
-          return;
+          return false;
         }
       }
 
@@ -575,10 +705,7 @@
         const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
         app.online.sendAction('pet', 'ol_status', curSpace, clean);
       }
-
-      if (autoSaveTrace) {
-        this.saveOceanLoungeTrace(clean, true);
-      }
+      return true;
     },
 
     _renderPlayerStatusOverhead(force = false) {
@@ -686,22 +813,27 @@
       if (app.creaturesMgr && app.playerPos) {
         app.creaturesMgr.spawnHeartBubbles(app.playerPos, 5, true);
       }
+      if (typeof app.showToast === 'function') {
+        app.showToast(
+          '',
+          isEn ? 'Left your trace letter on the beach!' : '이 자리에 내 한마디 흔적 편지를 남겼어요',
+          '',
+          2800
+        );
+      }
     },
 
     // =====================================================================
-    // 오션뷰 1열 좌석 조회 & ?seat= 자동 착석
+    // 오션뷰 좌석 조회 (강제 자동 배치 없이 현재 배치된 publicSunbeds 그대로 참조) & ?seat= 자동 착석
     // =====================================================================
     getOceanViewFirstRowSeats() {
       const app = this.app;
       if (!app || !app.world) return [];
-      if (typeof app.world.ensureOceanViewFirstRowSeats === 'function') {
-        if (!Array.isArray(app.world.publicSunbeds) || app.world.publicSunbeds.filter(s => s && s.isOceanViewFirstRow).length < 5) {
-          app.world.ensureOceanViewFirstRowSeats();
-        }
-      }
-      const list = Array.isArray(app.world.publicSunbeds)
-        ? app.world.publicSunbeds.filter(s => s && s.isOceanViewFirstRow)
+      const allSunbeds = Array.isArray(app.world.publicSunbeds)
+        ? app.world.publicSunbeds.filter(Boolean)
         : [];
+      const firstRow = allSunbeds.filter(s => s && s.isOceanViewFirstRow);
+      const list = firstRow.length > 0 ? firstRow.slice() : allSunbeds.slice();
       list.sort((a, b) => (a.oceanRowSlot ?? 0) - (b.oceanRowSlot ?? 0));
       return list;
     },
@@ -768,6 +900,10 @@
     refreshGhostDivers() {
       const app = this.app;
       if (!app || !app.world || !app.scene) return;
+      if (app.isSanctuaryDecorating) {
+        this._clearAllGhostDivers();
+        return;
+      }
       const CharClass = window.Game.CuteCharacter || window.Game.Character;
       if (!CharClass) return;
 
@@ -796,8 +932,12 @@
 
       const rawLetters = [];
       const seenIds = new Set();
+      const nowMs = Date.now();
+      const cutoffMs = nowMs - GHOST_MAX_AGE_MS;
       const pushCandidate = (it) => {
         if (!it || !it.message || it.isSeed) return;
+        const createdAt = Number(it.createdAt) || 0;
+        if (!createdAt || createdAt < cutoffMs) return;
         const msgText = String(it.message).trim();
         if (!msgText) return;
         const id = String(it.id || `${it.author}_${msgText}`);
@@ -811,7 +951,7 @@
           message: msgText.slice(0, 28),
           topic: String(it.topic || ''),
           likes: Math.max(0, Math.floor(Number(it.likes) || 0)),
-          createdAt: Number(it.createdAt) || Date.now(),
+          createdAt,
           shellRef: it
         });
       };
@@ -1021,7 +1161,7 @@
 
     _syncGhostDiversVisibility() {
       const app = this.app;
-      const visible = Boolean(app && app.activeSpace === 'public' && !app.isWardrobeOpen);
+      const visible = Boolean(app && app.activeSpace === 'public' && !app.isWardrobeOpen && !app.isSanctuaryDecorating);
       for (let i = 0; i < this.ghostDivers.length; i++) {
         const g = this.ghostDivers[i];
         if (!g) continue;
@@ -1236,30 +1376,63 @@
 
     onMyShellLettersLoaded(data) {
       if (!data || !this.app) return;
+      const app = this.app;
       const letters = Array.isArray(data.letters) ? data.letters : [];
       const totalLikes = letters.reduce((acc, it) => acc + Math.max(0, Math.floor(Number(it && it.likes) || 0)), 0);
-      let prevKnown = 0;
-      let hasPrevRecord = false;
+
+      let localKnown = -1;
+      let hasLocalRecord = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY_KNOWN_SHELL_LIKES);
         if (raw !== null) {
-          hasPrevRecord = true;
-          prevKnown = Math.max(0, Math.floor(Number(raw) || 0));
+          hasLocalRecord = true;
+          localKnown = Math.max(0, Math.floor(Number(raw) || 0));
         }
       } catch (e) {}
 
+      let profileKnown = -1;
+      let hasProfileRecord = false;
+      if (app.savedProfile && Number.isFinite(Number(app.savedProfile.lastKnownShellLikes))) {
+        hasProfileRecord = true;
+        profileKnown = Math.max(0, Math.floor(Number(app.savedProfile.lastKnownShellLikes)));
+      }
+      let appKnown = -1;
+      let hasAppRecord = false;
+      if (Number.isFinite(Number(app.lastKnownShellLikes))) {
+        hasAppRecord = true;
+        appKnown = Math.max(0, Math.floor(Number(app.lastKnownShellLikes)));
+      }
+
+      const hasAnyBaseline = hasLocalRecord || hasProfileRecord || hasAppRecord;
+      const prevKnown = Math.max(0, localKnown, profileKnown, appKnown);
+      const nextKnown = Math.max(prevKnown, totalLikes);
+
+      app.lastKnownShellLikes = nextKnown;
+      if (app.savedProfile && typeof app.savedProfile === 'object') {
+        app.savedProfile.lastKnownShellLikes = nextKnown;
+      }
       try {
-        localStorage.setItem(STORAGE_KEY_KNOWN_SHELL_LIKES, String(totalLikes));
+        localStorage.setItem(STORAGE_KEY_KNOWN_SHELL_LIKES, String(nextKnown));
       } catch (e) {}
 
-      if (hasPrevRecord && totalLikes > prevKnown) {
+      // 최초 로드 시(기준값이 한 번도 없었던 경우)에는 기존 누적 좋아요 전체에 대해 보상이 잘못 지급되지 않도록 기준값만 먼저 동기화
+      if (!hasAnyBaseline) {
+        if (typeof app._saveUserProfile === 'function') {
+          app._saveUserProfile();
+        }
+        return;
+      }
+
+      if (totalLikes > prevKnown) {
         const delta = totalLikes - prevKnown;
-        const bonus = Math.min(12, delta * 2);
-        if (typeof this.app.addTreasure === 'function') {
-          this.app.addTreasure('starsand', bonus, true);
+        const bonus = Math.min(10, delta * 2);
+        if (typeof app.addTreasure === 'function') {
+          app.addTreasure('starsand', bonus, true);
+        } else if (typeof app._saveUserProfile === 'function') {
+          app._saveUserProfile();
         }
         const isEn = isEnLang();
-        this.app.showToast(
+        app.showToast(
           '',
           isEn
             ? `While you were away, ${delta} divers empathized with your trace! (Starsand +${bonus})`
@@ -1267,6 +1440,8 @@
           '',
           4800
         );
+      } else if (nextKnown > profileKnown && typeof app._saveUserProfile === 'function') {
+        app._saveUserProfile();
       }
     },
 
@@ -1791,7 +1966,7 @@
       if (!this._initialized || !this.app) return;
       this._syncLoungeBarVisibility();
 
-      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 방치 별모래/내 물고기 보상
+      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 방치 별모래(하루 최대 20개 상한) + 내 물고기 랜덤 마중(150~240초) 분리
       if (this.isSeatedInLounge()) {
         if (this.activeStatusText) {
           this.statusElapsedSec += dt;
@@ -1801,21 +1976,71 @@
         this.afkRewardTimer += dt;
         if (this.afkRewardTimer >= 90.0) {
           this.afkRewardTimer = 0;
-          if (typeof this.app.addTreasure === 'function') {
-            this.app.addTreasure('starsand', 2, true);
+          const dailyState = this._getSyncedDailyRewardState();
+          if (dailyState.earnedCount < DAILY_REWARD_CAP) {
+            const grant = Math.min(2, DAILY_REWARD_CAP - dailyState.earnedCount);
+            if (grant > 0) {
+              dailyState.earnedCount += grant;
+              this.dailyReward = {
+                dateKey: dailyState.dateKey,
+                earnedCount: dailyState.earnedCount
+              };
+              this.app.oceanLoungeDailyReward = {
+                dateKey: dailyState.dateKey,
+                earnedCount: dailyState.earnedCount
+              };
+              if (this.app.savedProfile && typeof this.app.savedProfile === 'object') {
+                this.app.savedProfile.oceanLoungeDailyReward = {
+                  dateKey: dailyState.dateKey,
+                  earnedCount: dailyState.earnedCount
+                };
+              }
+              try {
+                localStorage.setItem(STORAGE_KEY_DAILY_REWARD, JSON.stringify(this.dailyReward));
+              } catch (e) {}
+
+              if (typeof this.app.addTreasure === 'function') {
+                this.app.addTreasure('starsand', grant, true);
+              }
+              if (this.app.sound && typeof this.app.sound.playSoftBubble === 'function') {
+                this.app.sound.playSoftBubble(0.08, this.app.playerPos);
+              }
+            }
           }
-          if (this.app.sound && typeof this.app.sound.playSoftBubble === 'function') {
-            this.app.sound.playSoftBubble(0.14, this.app.playerPos);
-          }
+        }
+
+        this.fishVisitTimer += dt;
+        if (this.fishVisitTimer >= this.nextFishVisitInterval) {
+          this.fishVisitTimer = 0;
+          this.nextFishVisitInterval = this._rollNextFishVisitInterval();
           this._triggerAfkMyFishShoreVisit();
         }
       }
 
-      // 2) 잔상 다이버 숨쉬기 애니메이션 (상시 말풍선 도배 없음)
+      // 2) 잔상 다이버 숨쉬기 애니메이션 & 실제 접속자/플레이어 접근 시 좌석 동적 양보
       if (this.app.activeSpace === 'public' && this.ghostDivers.length > 0) {
-        for (let i = 0; i < this.ghostDivers.length; i++) {
+        this._ghostSeatCheckTimer += dt;
+        const doSeatCheck = this._ghostSeatCheckTimer >= 1.2;
+        if (doSeatCheck) {
+          this._ghostSeatCheckTimer = 0;
+        }
+        for (let i = this.ghostDivers.length - 1; i >= 0; i--) {
           const g = this.ghostDivers[i];
           if (!g || !g.char) continue;
+          if (doSeatCheck && g.seat) {
+            const playerNear = Boolean(
+              (this.app.isLyingOnTowel && this.app.lyingOnPublicSunbed === g.seat) ||
+              (this.app.playerPos && Math.hypot(this.app.playerPos.x - g.seat.worldX, this.app.playerPos.z - g.seat.worldZ) <= 0.85)
+            );
+            const peerNear = Boolean(
+              typeof this.app._findSeatOccupantAt === 'function' &&
+              this.app._findSeatOccupantAt(g.seat.worldX, g.seat.worldZ, 0.85)
+            );
+            if (playerNear || peerNear) {
+              this.yieldSeatForPlayer(g.seat);
+              continue;
+            }
+          }
           g.char.update(dt, {
             isMoving: false,
             isUnderwater: false,

@@ -288,6 +288,17 @@ const SANCTUARY_DECOR_CATALOG = [
     isUniqueMainLanternStall: true,
     footprintRadius: 1.85,
     labelHeight: 2.45
+  },
+  {
+    id: 'resident_towel_npc',
+    icon: '🏖️',
+    label: '타올 휴식 다이버',
+    primary: '#7ed6cb',
+    secondary: '#ffc2d1',
+    mainBeachOnly: true,
+    isUniqueResidentTowel: true,
+    footprintRadius: 1.35,
+    labelHeight: 1.25
   }
 ];
 const SANCTUARY_REMOVED_DECOR_IDS = new Set([
@@ -572,6 +583,9 @@ window.Game.getSanctuaryDecorThumbUrl = function (decorId, opts) {
       break;
     case 'lantern_stall':
       art = `<ellipse cx="40" cy="65" rx="22" ry="5" fill="#d9c3a5" opacity="0.58"/><rect x="18" y="22" width="4" height="40" rx="1.5" fill="#9c6b43"/><rect x="58" y="22" width="4" height="40" rx="1.5" fill="#9c6b43"/><polygon points="12,24 40,12 68,24 64,28 16,28" fill="#faf3e4" stroke="#c89c6e" stroke-width="1.6"/><rect x="20" y="42" width="40" height="20" rx="2" fill="#c89f6d" stroke="#8d5b34" stroke-width="1.4"/><rect x="17" y="40" width="46" height="4.5" rx="1.5" fill="#9c6b43"/><circle cx="29" cy="33" r="3.4" fill="#ffe0a3"/><circle cx="40" cy="33" r="3.4" fill="#fff3d4"/><circle cx="51" cy="33" r="3.4" fill="#f8c8b0"/>`;
+      break;
+    case 'resident_towel_npc':
+      art = `<ellipse cx="40" cy="62" rx="22" ry="6" fill="#d9c3a5" opacity="0.55"/><rect x="22" y="24" width="36" height="38" rx="6" fill="#7ed6cb" stroke="#fffaf2" stroke-width="2"/><rect x="28" y="24" width="8" height="38" fill="#fffaf2"/><rect x="44" y="24" width="8" height="38" fill="#ffc2d1"/><rect x="29" y="27" width="22" height="8" rx="4" fill="#fffdf9"/><circle cx="40" cy="34" r="6" fill="#ffe0cc"/><path d="M33 44 Q40 40 47 44 L46 56 L34 56 Z" fill="#38bdf8"/>`;
       break;
     case 'parasol_sunbed':
       art = `<rect x="34" y="42" width="32" height="22" rx="4" transform="rotate(-10 50 53)" fill="#8ad4c8" stroke="#fffaf2" stroke-width="1.8"/><rect x="28" y="24" width="3.5" height="36" rx="1.8" fill="#d7b388"/><path d="M8 30 Q30 10 52 30 Z" fill="#e89384"/><path d="M18 30 Q30 12 30 18 L30 30 Z" fill="#fffaf2"/>`;
@@ -3678,6 +3692,7 @@ class IslandOceanWorld {
     this.mainBeachPlacementRing.visible = false;
     this.publicSpaceGroup.add(this.mainBeachPlacementRing);
 
+    this.createResidentBeachTowel(-3.6, -0.6, 0.22, '#7ed6cb', '#ffc2d1');
     this.applyDefaultMainBeachStarter(true);
 
     // 4) 모래 물가 곳곳의 별불가사리와 파스텔 조개껍데기는 모두 실제로 주울 수 있는(droppedShells) 인터랙티브 오브젝트로 배치됨 (_seedAndSyncBeachShells)
@@ -4202,6 +4217,18 @@ class IslandOceanWorld {
 
   // 해변에서 이미 타올을 펴고 누워 쉬고 있는 이웃 다이버용 아늑한 전용 비치타올 생성기 (사진 1 파스텔 민트·핑크 + 선명도 살짝 업)
   createResidentBeachTowel(x, z, rotY = 0, stripePrimary = '#6ed0c2', stripeAccent = '#ff9bb5') {
+    if (this.residentTowelObj && this.residentTowelObj.group) {
+      const existingDecor = Array.isArray(this.placedMainBeachDecors)
+        ? this.placedMainBeachDecors.find(d => d && d.kindId === 'resident_towel_npc')
+        : null;
+      if (existingDecor) {
+        this.moveResidentBeachTowel(existingDecor.x, existingDecor.z, existingDecor.rotY || 0, 0);
+        this.residentTowelObj.group.traverse(c => { c.userData.sanctuaryDecor = existingDecor; });
+      } else {
+        this.moveResidentBeachTowel(x, z, rotY, 0);
+      }
+      return this.residentTowelObj;
+    }
     const THREE = window.THREE;
     const tg = new THREE.Group();
     const ty = Math.max(0.08, this.getGroundHeight(x, z));
@@ -4251,14 +4278,43 @@ class IslandOceanWorld {
     pillow.castShadow = true;
     tg.add(pillow);
 
+    if (!this._sanctDecorHitMat) {
+      this._sanctDecorHitMat = new THREE.MeshBasicMaterial({ visible: false });
+    }
+    const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 2.15), this._sanctDecorHitMat);
+    hitBox.position.y = 0.45;
+    tg.add(hitBox);
+
     tg.position.set(x, ty + 0.015, z);
     tg.rotation.set(slopeX, rotY, 0);
-    tg.updateMatrix();
-    tg.matrixAutoUpdate = false;
     if (!this.residentTowels) this.residentTowels = [];
     this.residentTowels.push(tg);
     this.publicSpaceGroup.add(tg);
-    return { x, y: ty, z, rotY, group: tg };
+    this.residentTowelObj = { x, y: ty, z, rotY, group: tg, hitMesh: hitBox };
+    return this.residentTowelObj;
+  }
+
+  moveResidentBeachTowel(x, z, rotY = 0, hoverLift = 0) {
+    if (!this.residentTowelObj || !this.residentTowelObj.group) return;
+    const ty = Math.max(0.08, this.getGroundHeight(x, z));
+    const hF = this.getGroundHeight(x + Math.sin(rotY) * 0.5, z + Math.cos(rotY) * 0.5);
+    const hB = this.getGroundHeight(x - Math.sin(rotY) * 0.5, z - Math.cos(rotY) * 0.5);
+    const slopeX = Math.atan2(hB - hF, 1.0) * 0.65;
+    this.residentTowelObj.x = x;
+    this.residentTowelObj.y = ty;
+    this.residentTowelObj.z = z;
+    this.residentTowelObj.rotY = rotY;
+    this.residentTowelObj.group.position.set(x, ty + 0.015 + hoverLift, z);
+    this.residentTowelObj.group.rotation.set(slopeX, rotY, 0);
+    if (typeof window !== 'undefined' && window.oceanApp && Array.isArray(window.oceanApp.npcs)) {
+      for (let i = 0; i < window.oceanApp.npcs.length; i++) {
+        const npc = window.oceanApp.npcs[i];
+        if (npc && npc.cfg && npc.cfg.mode === 'beach_towel' && npc.char && npc.char.group) {
+          npc.char.group.position.set(x, ty + hoverLift, z);
+          npc.char.group.rotation.y = rotY;
+        }
+      }
+    }
   }
 
   _createCoastalRockCluster(x, z, scale = 1) {
@@ -15030,7 +15086,7 @@ class IslandOceanWorld {
           const gy = pd.kindId === 'jellyfish_trampoline'
             ? Math.max(waterY, rawGy)
             : Math.max(0.03, rawGy);
-          pd.y = (pd.kindId === 'campfire_main' || pd.kindId === 'sparkler_bucket' || pd.kindId === 'jellyfish_trampoline' || pd.kindId === 'lantern_stall') ? gy : (gy + 0.015);
+          pd.y = (pd.kindId === 'campfire_main' || pd.kindId === 'sparkler_bucket' || pd.kindId === 'jellyfish_trampoline' || pd.kindId === 'lantern_stall' || pd.kindId === 'resident_towel_npc') ? gy : (gy + 0.015);
           const desiredY = pd.y + hoverLift;
           pd.mesh.position.set(
             pd.x,
@@ -15059,6 +15115,8 @@ class IslandOceanWorld {
             this.moveJellyfishTrampoline(pd.x, pd.z, pd.mesh.rotation.y, hoverLift);
           } else if (pd.kindId === 'lantern_stall') {
             this.moveLanternShopStall(pd.x, pd.z, pd.mesh.rotation.y, hoverLift);
+          } else if (pd.kindId === 'resident_towel_npc') {
+            this.moveResidentBeachTowel(pd.x, pd.z, pd.mesh.rotation.y, hoverLift);
           } else if (activeDecorSpace === 'public' && this.getSanctuaryRestDescriptor(pd)) {
             this.refreshMainBeachSeats();
           }
@@ -20682,6 +20740,7 @@ class IslandOceanWorld {
     this.publicSunbeds = [];
     this.publicSunbedHitMeshes = [];
     if (!Array.isArray(this.placedMainBeachDecors)) return;
+    let chairSlotCounter = 0;
     for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
       const it = this.placedMainBeachDecors[i];
       if (!it || !it.mesh) continue;
@@ -20693,6 +20752,10 @@ class IslandOceanWorld {
           hitMesh = c;
         }
       });
+      const isChair = (desc.seatKindId === 'beach_chair');
+      const slotIdx = isChair ? (chairSlotCounter++) : this.publicSunbeds.length;
+      it.isOceanViewFirstRow = isChair;
+      it.oceanRowSlot = slotIdx;
       const bedInfo = {
         group: it.mesh,
         hitMesh,
@@ -20708,8 +20771,8 @@ class IslandOceanWorld {
         faceAngle: desc.faceAngle,
         x: desc.worldX,
         z: desc.worldZ,
-        isOceanViewFirstRow: Boolean(it.isOceanViewFirstRow),
-        oceanRowSlot: Number.isInteger(it.oceanRowSlot) ? it.oceanRowSlot : -1
+        isOceanViewFirstRow: isChair,
+        oceanRowSlot: slotIdx
       };
       if (hitMesh) {
         hitMesh.userData.publicSunbed = bedInfo;
@@ -20906,6 +20969,54 @@ class IslandOceanWorld {
       return jfItem;
     }
 
+    if (def.id === 'resident_towel_npc') {
+      if (spaceKey !== 'public') return null;
+      if (!this.residentTowelObj || !this.residentTowelObj.group) {
+        this.createResidentBeachTowel(clamped.x, clamped.z, fixedRotY !== null ? Number(fixedRotY) : 0.22);
+      }
+      for (let i = decorList.length - 1; i >= 0; i--) {
+        if (decorList[i] && decorList[i].kindId === 'resident_towel_npc') {
+          decorList.splice(i, 1);
+        }
+      }
+      const rtRot = fixedRotY !== null ? Number(fixedRotY) : 0.22;
+      this.moveResidentBeachTowel(clamped.x, clamped.z, rtRot, 0);
+      const rtMesh = this.residentTowelObj.group;
+      const rtY = this.residentTowelObj.y;
+      const rtItem = {
+        spaceId: 'public',
+        kindId: 'resident_towel_npc',
+        icon: def.icon,
+        label: def.label,
+        footprintRadius: def.footprintRadius || 1.35,
+        labelHeight: def.labelHeight || 1.25,
+        x: clamped.x,
+        y: rtY,
+        z: clamped.z,
+        targetX: clamped.x,
+        targetY: rtY,
+        targetZ: clamped.z,
+        rotY: rtRot,
+        targetRotY: rtRot,
+        _isDragging: false,
+        mesh: rtMesh,
+        popTimer: 0
+      };
+      rtMesh.traverse(c => { c.userData.sanctuaryDecor = rtItem; });
+      if (typeof window !== 'undefined' && window.oceanApp && Array.isArray(window.oceanApp.npcs)) {
+        window.oceanApp.npcs.forEach(npc => {
+          if (npc && npc.cfg && npc.cfg.mode === 'beach_towel' && npc.char && npc.char.group) {
+            npc.char.group.traverse(c => { c.userData.sanctuaryDecor = rtItem; });
+          }
+        });
+      }
+      decorList.push(rtItem);
+      if (!skipSave && window.oceanApp && typeof window.oceanApp.onSanctuaryDecorsChanged === 'function') {
+        window.oceanApp.onSanctuaryDecorsChanged();
+      }
+      return rtItem;
+    }
+
     if (spaceKey !== 'public' && Number(def.maxCount) > 0) {
       const existingCount = decorList.filter(d => d && d.kindId === def.id).length;
       if (existingCount >= Number(def.maxCount)) {
@@ -20914,9 +21025,9 @@ class IslandOceanWorld {
     }
 
     if (decorList.length >= maxItems) {
-      const oldestIdx = decorList.findIndex(d => d && d.kindId !== 'campfire_main' && d.kindId !== 'sparkler_bucket' && d.kindId !== 'jellyfish_trampoline' && d.kindId !== 'lantern_stall');
+      const oldestIdx = decorList.findIndex(d => d && d.kindId !== 'campfire_main' && d.kindId !== 'sparkler_bucket' && d.kindId !== 'jellyfish_trampoline' && d.kindId !== 'lantern_stall' && d.kindId !== 'resident_towel_npc');
       const oldest = oldestIdx >= 0 ? decorList.splice(oldestIdx, 1)[0] : decorList.shift();
-      if (oldest && oldest.mesh && oldest.kindId !== 'campfire_main' && oldest.kindId !== 'sparkler_bucket' && oldest.kindId !== 'jellyfish_trampoline' && oldest.kindId !== 'lantern_stall') customGroup.remove(oldest.mesh);
+      if (oldest && oldest.mesh && oldest.kindId !== 'campfire_main' && oldest.kindId !== 'sparkler_bucket' && oldest.kindId !== 'jellyfish_trampoline' && oldest.kindId !== 'lantern_stall' && oldest.kindId !== 'resident_towel_npc') customGroup.remove(oldest.mesh);
     }
 
     const mesh = this._buildSanctuaryDecorMesh(def, spaceKey);
@@ -20995,6 +21106,12 @@ class IslandOceanWorld {
           item.y = this.lanternShopStall.group.position.y;
           item.targetY = item.y;
         }
+      } else if (item.kindId === 'resident_towel_npc') {
+        this.moveResidentBeachTowel(clamped.x, clamped.z, item.rotY || 0, 0);
+        if (this.residentTowelObj) {
+          item.y = this.residentTowelObj.y;
+          item.targetY = item.y;
+        }
       } else {
         item.mesh.position.set(clamped.x, clamped.y, clamped.z);
       }
@@ -21025,6 +21142,8 @@ class IslandOceanWorld {
       this.moveJellyfishTrampoline(item.x, item.z, nextRot, item._isDragging ? 0.14 : 0);
     } else if (item.kindId === 'lantern_stall') {
       this.moveLanternShopStall(item.x, item.z, nextRot, item._isDragging ? 0.14 : 0);
+    } else if (item.kindId === 'resident_towel_npc') {
+      this.moveResidentBeachTowel(item.x, item.z, nextRot, item._isDragging ? 0.045 : 0);
     }
     if (spaceKey === 'public') {
       this.refreshMainBeachSeats();
@@ -21077,6 +21196,22 @@ class IslandOceanWorld {
         this.lanternShopStall.group.updateMatrixWorld(true);
       }
       pickRoots.push(this.lanternShopStall.group);
+    }
+    if (isPublic && !onlyRestable && this.residentTowelObj && this.residentTowelObj.group) {
+      if (typeof this.residentTowelObj.group.updateMatrixWorld === 'function') {
+        this.residentTowelObj.group.updateMatrixWorld(true);
+      }
+      pickRoots.push(this.residentTowelObj.group);
+      if (typeof window !== 'undefined' && window.oceanApp && Array.isArray(window.oceanApp.npcs)) {
+        window.oceanApp.npcs.forEach(npc => {
+          if (npc && npc.cfg && npc.cfg.mode === 'beach_towel' && npc.char && npc.char.group) {
+            if (typeof npc.char.group.updateMatrixWorld === 'function') {
+              npc.char.group.updateMatrixWorld(true);
+            }
+            pickRoots.push(npc.char.group);
+          }
+        });
+      }
     }
     if (pickRoots.length > 0 && typeof raycaster.intersectObjects === 'function') {
       const hits = raycaster.intersectObjects(pickRoots, true);
@@ -21154,6 +21289,12 @@ class IslandOceanWorld {
       this.moveSanctuaryDecor(item, 7.8, 1.2, true, skipSave);
       return item;
     }
+    if (item.kindId === 'resident_towel_npc') {
+      item.rotY = 0.22;
+      item.targetRotY = 0.22;
+      this.moveSanctuaryDecor(item, -3.6, -0.6, true, skipSave);
+      return item;
+    }
     const isPublic = item.spaceId === 'public' || this.activeSpace === 'public';
     const decorList = isPublic ? this.placedMainBeachDecors : this.placedSanctuaryDecors;
     const customGroup = isPublic ? this.mainBeachCustomGroup : this.sanctuaryCustomGroup;
@@ -21183,7 +21324,7 @@ class IslandOceanWorld {
     if (this.placedMainBeachDecors && this.placedMainBeachDecors.length > 0) {
       for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
         const it = this.placedMainBeachDecors[i];
-        if (it && it.mesh && it.kindId !== 'campfire_main' && it.kindId !== 'sparkler_bucket' && it.kindId !== 'jellyfish_trampoline' && it.kindId !== 'lantern_stall' && this.mainBeachCustomGroup) {
+        if (it && it.mesh && it.kindId !== 'campfire_main' && it.kindId !== 'sparkler_bucket' && it.kindId !== 'jellyfish_trampoline' && it.kindId !== 'lantern_stall' && it.kindId !== 'resident_towel_npc' && this.mainBeachCustomGroup) {
           this.mainBeachCustomGroup.remove(it.mesh);
         }
       }
@@ -21219,6 +21360,16 @@ class IslandOceanWorld {
           Number.isFinite(this.lanternShopStall.x) ? this.lanternShopStall.x : 7.8,
           Number.isFinite(this.lanternShopStall.z) ? this.lanternShopStall.z : 1.2,
           Number.isFinite(this.lanternShopStall.rotY) ? this.lanternShopStall.rotY : -1.15,
+          true,
+          'public'
+        );
+      }
+      if (this.residentTowelObj && this.residentTowelObj.group) {
+        this.placeSanctuaryDecor(
+          'resident_towel_npc',
+          Number.isFinite(this.residentTowelObj.x) ? this.residentTowelObj.x : -3.6,
+          Number.isFinite(this.residentTowelObj.z) ? this.residentTowelObj.z : -0.6,
+          Number.isFinite(this.residentTowelObj.rotY) ? this.residentTowelObj.rotY : 0.22,
           true,
           'public'
         );
@@ -21289,20 +21440,13 @@ class IslandOceanWorld {
       ['dune_flora', 2.12, -3.53, 1.71],
       ['dune_flora', 0.38, 0.28, -2.13],
       ['parasol', 15.22, -4.47, -1.42],
-      // [v6.9] 오션뷰 1열 명당 라운지 비치체어 5석 + 양옆 파라솔
-      ['beach_chair', -5.0, 11.2, 0.10],
-      ['beach_chair', -2.5, 11.55, 0.05],
-      ['beach_chair', 0.0, 11.75, 0.0],
-      ['beach_chair', 2.5, 11.55, -0.05],
-      ['beach_chair', 5.0, 11.2, -0.10],
-      ['parasol', -6.4, 10.8, 0.25],
-      ['parasol', 6.4, 10.8, -0.25]
+      ['resident_towel_npc', -3.6, -0.6, 0.22]
     ];
     defaults.forEach(([k, x, z, r]) => {
       this.placeSanctuaryDecor(k, x, z, r, true, 'public');
     });
     this._lastMainBeachLayoutSig = JSON.stringify(defaults);
-    this.ensureOceanViewFirstRowSeats();
+    this.refreshMainBeachSeats();
     if (!skipSave && window.oceanApp && typeof window.oceanApp.onSanctuaryDecorsChanged === 'function') {
       window.oceanApp.onSanctuaryDecorsChanged();
     }
@@ -21310,75 +21454,6 @@ class IslandOceanWorld {
 
   applyDefaultMainBeachLayout(skipSave = true) {
     return this.applyDefaultMainBeachStarter(skipSave);
-  }
-
-  ensureOceanViewFirstRowSeats() {
-    if (!Array.isArray(this.placedMainBeachDecors)) {
-      this.placedMainBeachDecors = [];
-    }
-    const targetChairs = [
-      { slot: 0, x: -5.0, z: 11.2, rotY: 0.10 },
-      { slot: 1, x: -2.5, z: 11.55, rotY: 0.05 },
-      { slot: 2, x: 0.0, z: 11.75, rotY: 0.0 },
-      { slot: 3, x: 2.5, z: 11.55, rotY: -0.05 },
-      { slot: 4, x: 5.0, z: 11.2, rotY: -0.10 }
-    ];
-    const targetParasols = [
-      { x: -6.4, z: 10.8, rotY: 0.25 },
-      { x: 6.4, z: 10.8, rotY: -0.25 }
-    ];
-
-    // 기존 isOceanViewFirstRow 태그 초기화
-    for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
-      const it = this.placedMainBeachDecors[i];
-      if (!it) continue;
-      it.isOceanViewFirstRow = false;
-      it.oceanRowSlot = -1;
-    }
-
-    // 물가 1열 구간(z: 9.5 ~ 13.5, x: -6.0 ~ 6.0) 내 beach_chair 검색 및 5석 보장
-    const usedItems = new Set();
-    for (let s = 0; s < targetChairs.length; s++) {
-      const tc = targetChairs[s];
-      let matched = null;
-      let bestDist = 1.35;
-      for (let i = 0; i < this.placedMainBeachDecors.length; i++) {
-        const it = this.placedMainBeachDecors[i];
-        if (!it || it.kindId !== 'beach_chair' || usedItems.has(it)) continue;
-        const ix = Number.isFinite(it.targetX) ? it.targetX : it.x;
-        const iz = Number.isFinite(it.targetZ) ? it.targetZ : it.z;
-        if (iz < 9.5 || iz > 13.5 || ix < -6.0 || ix > 6.0) continue;
-        const d = Math.hypot(ix - tc.x, iz - tc.z);
-        if (d <= bestDist) {
-          bestDist = d;
-          matched = it;
-        }
-      }
-      if (!matched) {
-        matched = this.placeSanctuaryDecor('beach_chair', tc.x, tc.z, tc.rotY, true, 'public');
-      }
-      if (matched) {
-        usedItems.add(matched);
-        matched.isOceanViewFirstRow = true;
-        matched.oceanRowSlot = tc.slot;
-      }
-    }
-
-    // 양옆 파라솔 2개 보장
-    for (let p = 0; p < targetParasols.length; p++) {
-      const tp = targetParasols[p];
-      const hasNearbyParasol = this.placedMainBeachDecors.some(it => {
-        if (!it || it.kindId !== 'parasol') return false;
-        const ix = Number.isFinite(it.targetX) ? it.targetX : it.x;
-        const iz = Number.isFinite(it.targetZ) ? it.targetZ : it.z;
-        return Math.hypot(ix - tp.x, iz - tp.z) <= 2.1;
-      });
-      if (!hasNearbyParasol) {
-        this.placeSanctuaryDecor('parasol', tp.x, tp.z, tp.rotY, true, 'public');
-      }
-    }
-
-    this.refreshMainBeachSeats();
   }
 
   exportMainBeachCustomLayout() {
@@ -21399,7 +21474,7 @@ class IslandOceanWorld {
     if (!Array.isArray(list)) return;
     const normalizedSig = JSON.stringify(list.slice(0, 80));
     if (this._lastMainBeachLayoutSig === normalizedSig && Array.isArray(this.placedMainBeachDecors) && this.placedMainBeachDecors.length > 0) {
-      this.ensureOceanViewFirstRowSeats();
+      this.refreshMainBeachSeats();
       return;
     }
     this._lastMainBeachLayoutSig = normalizedSig;
@@ -21408,6 +21483,7 @@ class IslandOceanWorld {
     let hasSparklerBucket = false;
     let hasJellyfishTrampoline = false;
     let hasLanternStall = false;
+    let hasResidentTowelNpc = false;
     const privateOnlySet = new Set(
       SANCTUARY_DECOR_CATALOG.filter(d => d && d.privateBeachOnly).map(d => d.id)
     );
@@ -21419,6 +21495,7 @@ class IslandOceanWorld {
         if (k === 'sparkler_bucket') hasSparklerBucket = true;
         if (k === 'jellyfish_trampoline') hasJellyfishTrampoline = true;
         if (k === 'lantern_stall') hasLanternStall = true;
+        if (k === 'resident_towel_npc') hasResidentTowelNpc = true;
         this.placeSanctuaryDecor(k, Number(row[1]) || 0, Number(row[2]) || 0, Number(row[3]) || 0, true, 'public');
       } else if (row && typeof row === 'object') {
         const k = String(row.type || row.kindId || row.id || '').trim();
@@ -21428,6 +21505,7 @@ class IslandOceanWorld {
           if (k === 'sparkler_bucket') hasSparklerBucket = true;
           if (k === 'jellyfish_trampoline') hasJellyfishTrampoline = true;
           if (k === 'lantern_stall') hasLanternStall = true;
+          if (k === 'resident_towel_npc') hasResidentTowelNpc = true;
           this.placeSanctuaryDecor(k, Number(row.x) || 0, Number(row.z) || 0, Number(row.rotY) || 0, true, 'public');
         }
       }
@@ -21465,7 +21543,17 @@ class IslandOceanWorld {
         'public'
       );
     }
-    this.ensureOceanViewFirstRowSeats();
+    if (!hasResidentTowelNpc) {
+      this.placeSanctuaryDecor(
+        'resident_towel_npc',
+        (this.residentTowelObj && Number.isFinite(this.residentTowelObj.x)) ? this.residentTowelObj.x : -3.6,
+        (this.residentTowelObj && Number.isFinite(this.residentTowelObj.z)) ? this.residentTowelObj.z : -0.6,
+        (this.residentTowelObj && Number.isFinite(this.residentTowelObj.rotY)) ? this.residentTowelObj.rotY : 0.22,
+        true,
+        'public'
+      );
+    }
+    this.refreshMainBeachSeats();
   }
 
   clearSanctuaryDecors(skipSave = true, targetSpace = null) {
@@ -23702,7 +23790,6 @@ class IslandOceanWorld {
           const rt = this.residentTowels[i];
           if (rt) {
             pubSkip.add(rt);
-            BU.compactStaticGroup(rt, { minBatchSize: 2, freezeStatic: true });
           }
         }
       }

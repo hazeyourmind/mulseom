@@ -1219,6 +1219,18 @@ class OceanMetaverseApp {
     this.sanctuaryGuestbook = (this.isReturningAccountOnBoot && this.savedProfile && Array.isArray(this.savedProfile.sanctuaryGuestbook))
       ? this._sanitizeSanctuaryGuestbook(this.savedProfile.sanctuaryGuestbook)
       : [];
+    const rawOlDaily = (this.savedProfile && this.savedProfile.oceanLoungeDailyReward && typeof this.savedProfile.oceanLoungeDailyReward === 'object')
+      ? this.savedProfile.oceanLoungeDailyReward
+      : null;
+    this.oceanLoungeDailyReward = rawOlDaily
+      ? {
+          dateKey: typeof rawOlDaily.dateKey === 'string' ? rawOlDaily.dateKey : '',
+          earnedCount: Number.isFinite(Number(rawOlDaily.earnedCount)) ? Math.max(0, Math.min(20, Math.floor(Number(rawOlDaily.earnedCount)))) : 0
+        }
+      : null;
+    this.lastKnownShellLikes = (this.savedProfile && Number.isFinite(Number(this.savedProfile.lastKnownShellLikes)))
+      ? Math.max(0, Math.floor(Number(this.savedProfile.lastKnownShellLikes)))
+      : null;
     this.visitingNeighborSanctuary = null;
     this._mySavedSanctuaryDecorsBackup = null;
     this._neighborSanctFishInstances = new Map();
@@ -2020,6 +2032,17 @@ class OceanMetaverseApp {
       mySanctuaryCheers: Number.isFinite(Number(this.mySanctuaryCheers)) ? Math.max(0, Math.floor(Number(this.mySanctuaryCheers))) : 0,
       mulseomStatueLikes: Number.isFinite(Number(this.mulseomStatueLikes)) ? Math.max(0, Math.floor(Number(this.mulseomStatueLikes))) : 0,
       sanctuaryGuestbook: Array.isArray(this.sanctuaryGuestbook) ? this._sanitizeSanctuaryGuestbook(this.sanctuaryGuestbook) : [],
+      oceanLoungeDailyReward: (this.oceanLoungeDailyReward && typeof this.oceanLoungeDailyReward === 'object')
+        ? {
+            dateKey: String(this.oceanLoungeDailyReward.dateKey || ''),
+            earnedCount: Math.max(0, Math.min(20, Math.floor(Number(this.oceanLoungeDailyReward.earnedCount) || 0)))
+          }
+        : ((this.savedProfile && this.savedProfile.oceanLoungeDailyReward) || null),
+      lastKnownShellLikes: Number.isFinite(Number(this.lastKnownShellLikes))
+        ? Math.max(0, Math.floor(Number(this.lastKnownShellLikes)))
+        : (this.savedProfile && Number.isFinite(Number(this.savedProfile.lastKnownShellLikes))
+            ? Math.max(0, Math.floor(Number(this.savedProfile.lastKnownShellLikes)))
+            : null),
       updatedAt: Date.now()
     };
   }
@@ -2410,6 +2433,25 @@ class OceanMetaverseApp {
     }
     if (Array.isArray(this.savedProfile.sanctuaryGuestbook)) {
       this.sanctuaryGuestbook = this._sanitizeSanctuaryGuestbook(this.savedProfile.sanctuaryGuestbook);
+    }
+    if (this.savedProfile.oceanLoungeDailyReward && typeof this.savedProfile.oceanLoungeDailyReward === 'object') {
+      const cloudOl = this.savedProfile.oceanLoungeDailyReward;
+      const cloudDate = typeof cloudOl.dateKey === 'string' ? cloudOl.dateKey : '';
+      const cloudEarned = Number.isFinite(Number(cloudOl.earnedCount)) ? Math.max(0, Math.min(20, Math.floor(Number(cloudOl.earnedCount)))) : 0;
+      if (this.oceanLoungeDailyReward && this.oceanLoungeDailyReward.dateKey === cloudDate) {
+        this.oceanLoungeDailyReward.earnedCount = Math.max(this.oceanLoungeDailyReward.earnedCount || 0, cloudEarned);
+      } else if (cloudDate) {
+        this.oceanLoungeDailyReward = { dateKey: cloudDate, earnedCount: cloudEarned };
+      }
+    }
+    if (Number.isFinite(Number(this.savedProfile.lastKnownShellLikes))) {
+      const cloudLikes = Math.max(0, Math.floor(Number(this.savedProfile.lastKnownShellLikes)));
+      this.lastKnownShellLikes = Number.isFinite(Number(this.lastKnownShellLikes))
+        ? Math.max(this.lastKnownShellLikes, cloudLikes)
+        : cloudLikes;
+    }
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.syncProfileState === 'function') {
+      window.Game.OceanLounge.syncProfileState();
     }
     this._mergeLocalNeighborGuestbookInbox();
     this._applyDevOrAdminResourceGrant();
@@ -3178,6 +3220,15 @@ class OceanMetaverseApp {
         char.group.position.set(residentTowel.x, residentTowel.y, residentTowel.z);
         char.group.rotation.y = residentTowel.rotY;
         char.setTowelLying(true);
+        const rtDecor = (this.world && Array.isArray(this.world.placedMainBeachDecors))
+          ? this.world.placedMainBeachDecors.find(d => d && d.kindId === 'resident_towel_npc')
+          : null;
+        if (rtDecor) {
+          hit.userData.sanctuaryDecor = rtDecor;
+          char.group.traverse(c => {
+            c.userData.sanctuaryDecor = rtDecor;
+          });
+        }
       } else if (cfg.mode === 'beach_shell_picker' && Array.isArray(cfg.waypoints) && cfg.waypoints.length > 0) {
         const wp0 = cfg.waypoints[0];
         const wy = this.world.getGroundHeight(wp0.x, wp0.z);
@@ -3862,6 +3913,12 @@ class OceanMetaverseApp {
 
     this.isSanctuaryDecorating = next;
     document.body.classList.toggle('sanctuary-decorating', next);
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onDecorateModeChanged === 'function') {
+      if (!next && this.world && typeof this.world.refreshMainBeachSeats === 'function') {
+        this.world.refreshMainBeachSeats();
+      }
+      window.Game.OceanLounge.onDecorateModeChanged(next);
+    }
     if (!next && wasDecorating && !revertChanges && this.currentSanctuaryMode === 'my') {
       this._saveUserProfile(true);
       const flushAuth = this._cloudAuth();
@@ -4509,7 +4566,6 @@ class OceanMetaverseApp {
   }
 
   _canEditMainPublicBeach() {
-    if (!window.Game || window.Game.ENV !== 'development') return false;
     if (!this.isLoggedInAccount || !this.isLoggedInAccount()) return false;
     const ownerName = (typeof this._getCurrentOwnerName === 'function' ? this._getCurrentOwnerName() : '').trim();
     const ownerId = (typeof this._getCurrentOwnerId === 'function' ? this._getCurrentOwnerId() : '').trim();
@@ -13531,6 +13587,9 @@ class OceanMetaverseApp {
     this.selectedSanctuaryProp = item;
     if (this.world) {
       this.world.refreshSanctuarySeat(item);
+      if (this.activeSpace === 'public' && typeof this.world.refreshMainBeachSeats === 'function') {
+        this.world.refreshMainBeachSeats();
+      }
       this.world.setSanctuaryPlacementRing(item, false);
     }
     const pop = document.getElementById('sanctuary-prop-popover');
@@ -19545,6 +19604,9 @@ class OceanMetaverseApp {
         if (this.world) {
           this.world.clearSanctuaryPlacementRing();
           this.world.refreshSanctuarySeat(st.prop);
+          if (this.activeSpace === 'public' && typeof this.world.refreshMainBeachSeats === 'function') {
+            this.world.refreshMainBeachSeats();
+          }
         }
         this._updateHotSpringContextBtn();
         this.onSanctuaryDecorsChanged();
@@ -19555,7 +19617,12 @@ class OceanMetaverseApp {
         this.sound.ensureReady();
         this._syncSoundButton();
         this.sound.playPop();
-        if (this.world) this.world.refreshSanctuarySeat(st.prop);
+        if (this.world) {
+          this.world.refreshSanctuarySeat(st.prop);
+          if (this.activeSpace === 'public' && typeof this.world.refreshMainBeachSeats === 'function') {
+            this.world.refreshMainBeachSeats();
+          }
+        }
         if (this.selectedSanctuaryProp === st.prop) {
           this.closeSanctuaryPropPopover();
         } else {
@@ -20039,6 +20106,7 @@ class OceanMetaverseApp {
               faceCenterRot
             );
             if (placed) {
+              this._renderSanctuaryDecorItems();
               this._updateHotSpringContextBtn();
               const fxPos = placed.mesh ? placed.mesh.position : new THREE.Vector3(placed.x, placed.y, placed.z);
               this.sound.playShellDrop(false, fxPos);
@@ -30233,6 +30301,23 @@ class OceanMetaverseApp {
       // [살아 있는 공간 1] 해변 모래사장 위 비치타올에 편안히 누워 하늘과 파도를 즐기는 다이버
       if (inPublic && cfg.mode === 'beach_towel' && npc.residentTowel) {
         const tw = npc.residentTowel;
+        const rtDecor = (this.world && Array.isArray(this.world.placedMainBeachDecors))
+          ? this.world.placedMainBeachDecors.find(d => d && d.kindId === 'resident_towel_npc')
+          : null;
+        if (rtDecor && npc.hitMesh && npc.hitMesh.userData.sanctuaryDecor !== rtDecor) {
+          npc.hitMesh.userData.sanctuaryDecor = rtDecor;
+          if (npc.char && npc.char.group) {
+            npc.char.group.traverse(c => {
+              c.userData.sanctuaryDecor = rtDecor;
+            });
+          }
+        }
+        const towelPlaced = Boolean(rtDecor && tw.group && tw.group.visible !== false);
+        const shouldShowNpc = towelPlaced && !npc._densityHidden;
+        if (grp.visible !== shouldShowNpc) grp.visible = shouldShowNpc;
+        if (npc.hitMesh && npc.hitMesh.visible !== shouldShowNpc) npc.hitMesh.visible = shouldShowNpc;
+        if (npc.label) npc.label.hiddenSpace = !shouldShowNpc;
+        if (!shouldShowNpc) continue;
         pos.set(tw.x, tw.y, tw.z);
         grp.rotation.y = tw.rotY;
         if (runJointAnim) {
