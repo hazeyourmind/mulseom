@@ -36,7 +36,7 @@
   <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=145" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=544" />
+  <link rel="manifest" href="manifest.json?v=579" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -160,20 +160,20 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=544" />
+  <link rel="stylesheet" href="css/style.css?v=579" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=544" />
+  <link rel="preload" as="script" href="js/config.js?v=579" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/world.js?v=544" />
-  <link rel="preload" as="script" href="js/main.js?v=544" />
+  <link rel="preload" as="script" href="js/world.js?v=579" />
+  <link rel="preload" as="script" href="js/main.js?v=579" />
   <!-- [v539] 나머지 동기 스크립트도 즉시 병렬 다운로드 시작 (실행 순서는 기존 그대로 유지) -->
-  <link rel="preload" as="script" href="js/i18n.js?v=544" />
-  <link rel="preload" as="script" href="js/online.js?v=544" />
-  <link rel="preload" as="script" href="js/auth.js?v=544" />
-  <link rel="preload" as="script" href="js/sound.js?v=544" />
-  <link rel="preload" as="script" href="js/character.js?v=544" />
-  <link rel="preload" as="script" href="js/species_data.js?v=544" />
-  <link rel="preload" as="script" href="js/creatures.js?v=544" />
+  <link rel="preload" as="script" href="js/i18n.js?v=579" />
+  <link rel="preload" as="script" href="js/online.js?v=579" />
+  <link rel="preload" as="script" href="js/auth.js?v=579" />
+  <link rel="preload" as="script" href="js/sound.js?v=579" />
+  <link rel="preload" as="script" href="js/character.js?v=579" />
+  <link rel="preload" as="script" href="js/species_data.js?v=579" />
+  <link rel="preload" as="script" href="js/creatures.js?v=579" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -983,9 +983,62 @@
         max-width: calc(100vw - 64px - var(--safe-left) - var(--safe-right));
       }
     }
-    /* [v472 · v474] 하단 기본 조작 힌트 숨김 + 상단 바 버튼 원본 반투명 화이트 유리 톤 100% 통일 */
-    #control-hint {
+    /* [v472 · v474 · v6.8] 신규 방문자 첫 조작 전 하단 조작 힌트 표시 + 첫 이동 시 페이드아웃 & 아기 물고기 깨우기 알약 */
+    body:not(.show-starter-control-hint) #control-hint,
+    #control-hint.hidden {
       display: none !important;
+    }
+    body.show-starter-control-hint #control-hint {
+      display: block !important;
+      position: fixed;
+      bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 32;
+      pointer-events: none;
+      padding: 7px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      white-space: nowrap;
+      opacity: 1;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    body.show-starter-control-hint #control-hint.fade-out {
+      opacity: 0;
+      transform: translateX(-50%) translateY(6px);
+    }
+    .starter-egg-whisper-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid rgba(255, 228, 236, 0.72) !important;
+      background: rgba(15, 23, 42, 0.46) !important;
+      color: #fff7ed !important;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .starter-egg-whisper-btn:hover {
+      background: rgba(15, 23, 42, 0.62) !important;
+      border-color: rgba(251, 207, 232, 0.92) !important;
+    }
+    .starter-egg-whisper-btn:active {
+      transform: scale(0.96);
+    }
+    .starter-egg-whisper-btn.hidden,
+    .starter-egg-whisper-btn[hidden] {
+      display: none !important;
+    }
+    .starter-egg-svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      color: #fbcfe8;
     }
     .space-exit-btn.outing-waiting {
       border-color: rgba(255, 255, 255, 0.62);
@@ -4219,19 +4272,24 @@
       }
     }
 
-    /* [v537] 물고기 교감 패널 2단 헤더 · 토스트 위치 보정 · 알 품기 퀴즈 & 부화 슬롯 */
-    #sanctuary-fish-observe-panel .obs-head-row-v537,
+    /* [v537] 물고기 교감 패널 1줄 통합 헤더 · 토스트 위치 보정 · 알 품기 퀴즈 & 부화 슬롯 */
+    #sanctuary-fish-observe-panel .obs-head-row-v537 {
+      align-items: center;
+      gap: 8px;
+    }
     #creature-observe-panel.is-custom-fish-header .obs-head-row {
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
     }
     #sanctuary-fish-observe-panel .obs-head-col-left,
     #creature-observe-panel.is-custom-fish-header .obs-title-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 3px;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: baseline !important;
+      gap: 8px !important;
+      flex-wrap: nowrap !important;
       min-width: 0;
+      overflow: hidden;
       flex: 1 1 auto;
     }
     #creature-observe-panel:not(.is-custom-fish-header) .obs-title-row-1 {
@@ -4241,38 +4299,42 @@
       min-width: 0;
       flex-shrink: 1;
     }
-    #sanctuary-fish-observe-panel .obs-head-row-v537 .obs-title-row-1,
-    #creature-observe-panel.is-custom-fish-header .obs-title-row-1 {
-      display: flex;
-      align-items: center;
-      gap: 6px;
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .obs-title-row-1 {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: baseline !important;
+      gap: 8px !important;
       min-width: 0;
       width: 100%;
+      flex-wrap: nowrap !important;
+      overflow: hidden;
+    }
+    #creature-observe-panel.is-custom-fish-header .obs-title-row-1 {
+      display: flex !important;
+      align-items: baseline !important;
+      gap: 6px;
+      min-width: 0;
+      width: auto;
+      flex: 0 0 auto;
       flex-wrap: nowrap;
     }
     #sanctuary-fish-observe-panel .obs-head-row-v537 #my-fish-display-name,
     #creature-observe-panel.is-custom-fish-header #obs-fish-name {
       order: 1;
-      font-size: 15px !important;
+      font-size: 16px !important;
       font-weight: 800;
       line-height: 1.24;
-      color: #ffffff;
+      color: #f8fafc;
       white-space: nowrap;
       overflow: visible !important;
       text-overflow: clip !important;
       flex: 0 0 auto !important;
+      flex-shrink: 0 !important;
       letter-spacing: -0.02em;
     }
     #sanctuary-fish-observe-panel .obs-head-row-v537 #my-fish-stage-badge,
     #creature-observe-panel.is-custom-fish-header #obs-rarity-badge {
-      order: 2;
-      flex-shrink: 0;
-      padding: 2px 7px;
-      font-size: 10.5px;
-      font-weight: 800;
-      line-height: 1.2;
-      white-space: nowrap;
-      word-break: keep-all;
+      display: none !important;
     }
     #creature-observe-panel.is-custom-fish-header #obs-rarity-badge {
       background: rgba(45, 212, 191, 0.28) !important;
@@ -4291,7 +4353,21 @@
       flex-shrink: 0;
       align-self: center;
     }
-    #sanctuary-fish-observe-panel .obs-head-row-v537 .my-fish-bond-meta,
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .my-fish-bond-meta {
+      order: 2;
+      display: inline-block;
+      min-width: 0;
+      max-width: 100%;
+      margin-top: 0 !important;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: rgba(203, 213, 225, 0.88);
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     #creature-observe-panel .obs-custom-meta {
       display: flex;
       align-items: center;
@@ -4658,7 +4734,7 @@
     #book-modal .fish-entry.fish-tile.undiscovered:not(.revealed-unowned) .fish-tile-square {
       background: linear-gradient(180deg, #244c78 0%, #122a49 100%) !important;
     }
-    /* [v544] 바다의 기적 시네마틱 자막 · 미세 비네트 · 예고/진행 알약 · 촬영 빛 링 (GPU opacity/transform 전용) */
+    /* [v546] 바다의 기적 시네마틱 자막 · 미세 비네트 · 예고/진행 알약 · 촬영 빛 링 (GPU opacity/transform 전용) */
     #miracle-cinema-vignette {
       position: fixed;
       inset: 0;
@@ -5356,6 +5432,14 @@
       <span id="depth-text" class="depth-sub" data-i18n="hud.zone_beach_walk">해변 산책</span>
     </div>
 
+    <button id="starter-egg-pill" class="hud-whisper-pill starter-egg-whisper-btn title-font hidden" hidden type="button" aria-label="내 프라이빗 해변에서 첫 아기 물고기 깨우기">
+      <svg class="starter-egg-svg" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3.2C8.2 3.2 5.5 8.1 5.5 13.3a6.5 6.5 0 0 0 13 0C18.5 8.1 15.8 3.2 12 3.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
+        <path d="M8.5 13.5c1.2-1.1 2.4-1.1 3.5 0s2.3 1.1 3.5 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+      </svg>
+      <span id="starter-egg-pill-label">내 아기 물고기 깨우기</span>
+    </button>
+
     <button id="miracle-btn" class="hud-whisper-pill miracle-whisper-btn title-font hidden" hidden type="button" aria-label="바다의 기적 자연 현상 보기" data-i18n-aria="hud.miracle_aria">
       <span id="miracle-icon" class="miracle-mini-icon">✧</span>
       <span id="miracle-label" data-i18n="hud.miracle_default">기적 03:30</span>
@@ -5798,9 +5882,9 @@
         <div class="obs-title-wrap obs-head-col-left">
           <div class="obs-title-row-1">
             <strong id="my-fish-display-name" class="obs-fish-name title-font">아기 상어</strong>
-            <span id="my-fish-stage-badge" class="obs-rarity-badge sanct-stage-pill title-font">아기</span>
+            <span id="my-fish-stage-badge" class="obs-rarity-badge sanct-stage-pill title-font hidden" style="display: none;">아기</span>
+            <div id="my-fish-bond-meta" class="my-fish-bond-meta hidden"></div>
           </div>
-          <div id="my-fish-bond-meta" class="my-fish-bond-meta hidden"></div>
         </div>
         <div class="obs-head-right">
           <div class="obs-affinity-wrap sanct-growth-wrap">
@@ -7237,10 +7321,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=544"></script>
-  <script src="js/i18n.js?v=544"></script>
-  <script src="js/online.js?v=544"></script>
-  <script src="js/auth.js?v=544"></script>
+  <script src="js/config.js?v=579"></script>
+  <script src="js/i18n.js?v=579"></script>
+  <script src="js/online.js?v=579"></script>
+  <script src="js/auth.js?v=579"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -7263,24 +7347,25 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=544"></script>
+  <script src="js/sound.js?v=579"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중'); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중');</script>
-  <script src="js/character.js?v=544"></script>
+  <script src="js/character.js?v=579"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중');</script>
-  <script src="js/world.js?v=544"></script>
+  <script src="js/world.js?v=579"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중');</script>
-  <script src="js/species_data.js?v=544"></script>
+  <script src="js/species_data.js?v=579"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중');</script>
-  <script src="js/creatures.js?v=544"></script>
+  <script src="js/creatures.js?v=579"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중');</script>
-  <script src="js/features/pwa-install.js?v=544"></script>
-  <script src="js/features/retention.js?v=544"></script>
-  <script src="js/features/wish-lantern.js?v=544"></script>
+  <script src="js/features/pwa-install.js?v=579"></script>
+  <script src="js/features/retention.js?v=579"></script>
+  <script src="js/features/fish-bond.js?v=579"></script>
+  <script src="js/features/wish-lantern.js?v=579"></script>
   <!-- [v539] mochi-shop · photo-studio 는 첫 3D 프레임 이후 main.js 의 _loadDeferredFeatureModules()로 지연 로드 -->
-  <script src="js/features/cinematic-intro.js?v=544"></script>
-  <script src="js/main.js?v=544"></script>
+  <script src="js/features/cinematic-intro.js?v=579"></script>
+  <script src="js/main.js?v=579"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중');</script>
 
   <script>
