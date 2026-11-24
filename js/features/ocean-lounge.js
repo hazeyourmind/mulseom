@@ -1,5 +1,5 @@
 // =====================================================================
-// [물섬 v6.9] 오션뷰 1열 명당 라운지 · 인스타 메모식 현생 상태표 & 잔상 다이버 · 물수제비 튕기기
+// [물섬 v6.10] 오션뷰 1열 명당 라운지 — 초미니멀 2알약 UI · 반투명 로그아웃 잔상 다이버 · 물수제비
 // =====================================================================
 (function () {
   'use strict';
@@ -26,84 +26,11 @@
     'Manifesting luck'
   ];
 
-  const SEED_GHOSTS_KO = [
-    {
-      id: 'ghost_seed_mon',
-      author: '판교불나방',
-      message: '월요일 실화냐...',
-      likes: 4,
-      isSeed: true,
-      skin: '#ffe0cc',
-      suit: '#38bdf8',
-      hair: 'short',
-      hairColor: '#1e293b'
-    },
-    {
-      id: 'ghost_seed_coffee',
-      author: '아아수혈러',
-      message: '바다 소리 들으며 작업 중',
-      likes: 7,
-      isSeed: true,
-      skin: '#ffeadb',
-      suit: '#f472b6',
-      hair: 'bob',
-      hairColor: '#451a03'
-    },
-    {
-      id: 'ghost_seed_job',
-      author: '취준생다이버',
-      message: '오늘 면접 붙게 해주세요',
-      likes: 12,
-      isSeed: true,
-      skin: '#ffd8be',
-      suit: '#34d399',
-      hair: 'parted',
-      hairColor: '#334155'
-    }
-  ];
-
-  const SEED_GHOSTS_EN = [
-    {
-      id: 'ghost_seed_mon',
-      author: 'OfficeDiver',
-      message: 'Is it really Monday...',
-      likes: 4,
-      isSeed: true,
-      skin: '#ffe0cc',
-      suit: '#38bdf8',
-      hair: 'short',
-      hairColor: '#1e293b'
-    },
-    {
-      id: 'ghost_seed_coffee',
-      author: 'IcedLatte',
-      message: 'Working with ocean waves',
-      likes: 7,
-      isSeed: true,
-      skin: '#ffeadb',
-      suit: '#f472b6',
-      hair: 'bob',
-      hairColor: '#451a03'
-    },
-    {
-      id: 'ghost_seed_job',
-      author: 'DreamSeeker',
-      message: 'Hope I pass my interview today',
-      likes: 12,
-      isSeed: true,
-      skin: '#ffd8be',
-      suit: '#34d399',
-      hair: 'parted',
-      hairColor: '#334155'
-    }
-  ];
-
   const GHOST_STYLE_PALETTES = [
     { skin: '#ffe2ce', suit: '#38bdf8', fins: '#7dd3fc', hair: 'short', hairColor: '#1e293b' },
     { skin: '#ffeadb', suit: '#f472b6', fins: '#f9a8d4', hair: 'bob', hairColor: '#3f2314' },
     { skin: '#ffd8be', suit: '#34d399', fins: '#6ee7b7', hair: 'parted', hairColor: '#334155' },
-    { skin: '#ffe6d5', suit: '#a78bfa', fins: '#c4b5fd', hair: 'ponytail', hairColor: '#27272a' },
-    { skin: '#ffdfc8', suit: '#fb923c', fins: '#fdba74', hair: 'short', hairColor: '#431407' }
+    { skin: '#ffe6d5', suit: '#a78bfa', fins: '#c4b5fd', hair: 'ponytail', hairColor: '#27272a' }
   ];
 
   const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v1';
@@ -128,17 +55,17 @@
     app: null,
     _initialized: false,
     _pendingSeatParam: null,
+    memoDrawerOpen: false,
 
     // 현생 상태표 & 방치 보상 타이머
     activeStatusText: '',
     statusElapsedSec: 0,
     statusLastRenderedMin: 0,
-    traceAutoSaveTimer: 0,
     lastSavedTraceText: '',
     afkRewardTimer: 0,
     _shoreFishJump: null,
 
-    // 잔상 다이버 (최대 3명)
+    // 실제 조개편지 기반 로그아웃 잔상 다이버 (최대 2명)
     ghostDivers: [],
     selectedGhost: null,
     _ghostHitGeo: null,
@@ -153,6 +80,7 @@
     },
     skipGame: {
       active: false,
+      closingGaugeTimer: null,
       combo: 0,
       arcElapsed: 0,
       arcDuration: 0.84,
@@ -188,14 +116,12 @@
       this._bindEvents();
       this._initialized = true;
 
-      // 부팅 직후 기본 잔상 다이버 선배치 (이후 _fetchAndSpawnDriftShells 완료 시 실제 유저 흔적으로 즉시 갱신)
       setTimeout(() => {
         if (this.app && this.app.activeSpace === 'public') {
           this.refreshGhostDivers();
         }
-      }, 950);
+      }, 1100);
 
-      // ?seat=0..4 옆자리 초대 링크 자동 착석 처리
       if (this._pendingSeatParam !== null) {
         const targetSlot = this._pendingSeatParam;
         this._pendingSeatParam = null;
@@ -324,7 +250,7 @@
               </svg>
             </button>
           </div>
-          <div id="ol-ghost-msg" class="ol-ghost-msg">바다 소리 들으며 작업 중</div>
+          <div id="ol-ghost-msg" class="ol-ghost-msg"></div>
           <div class="ol-ghost-actions">
             <button id="ol-ghost-like-btn" class="ol-ghost-btn primary title-font" type="button">
               <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
@@ -348,6 +274,14 @@
       }
     },
 
+    _getMemoBtnLabelText() {
+      const isEn = isEnLang();
+      if (this.activeStatusText) {
+        return isEn ? `Status: ${this.activeStatusText}` : `상태: ${this.activeStatusText}`;
+      }
+      return isEn ? 'Status Memo' : '상태 한마디';
+    },
+
     _renderBarContents(bar) {
       const isEn = isEnLang();
       const chips = isEn ? PRESET_CHIPS_EN : PRESET_CHIPS_KO;
@@ -357,10 +291,20 @@
       }).join('');
 
       bar.innerHTML = `
+        <div id="ol-memo-drawer" class="ol-memo-drawer hidden" role="dialog" aria-label="${isEn ? 'Choose status memo' : '상태 한마디 선택'}">
+          <div class="ol-chip-grid">
+            ${chipsHtml}
+          </div>
+          <form id="ol-status-form" class="ol-status-form" autocomplete="off">
+            <input id="ol-status-input" class="ol-status-input" type="text" maxlength="18" placeholder="${isEn ? 'Direct input (18 chars)' : '직접 입력 (18자)'}" value="${this.activeStatusText.replace(/"/g, '&quot;')}" />
+            <button id="ol-memo-confirm-btn" class="ol-memo-confirm-btn title-font" type="submit">${isEn ? 'OK' : '확인'}</button>
+          </form>
+        </div>
+
         <div id="ol-skip-gauge-wrap" class="ol-skip-gauge-wrap hidden">
           <div class="ol-skip-gauge-head">
-            <span id="ol-skip-combo-badge" class="ol-skip-combo-badge title-font">${isEn ? 'Stone Skipping · Ready' : '물수제비 · 황금 구간에서 톡!'}</span>
-            <span id="ol-skip-hint-sub" class="ol-skip-hint-sub">${isEn ? 'Space or Tap button' : '스페이스바 또는 버튼 터치'}</span>
+            <span id="ol-skip-combo-badge" class="ol-skip-combo-badge title-font">${isEn ? 'Stone Skipping · Golden Zone!' : '물수제비 · 황금 구간에서 톡!'}</span>
+            <span id="ol-top-record-text" class="ol-skip-record-inline"></span>
           </div>
           <div class="ol-skip-gauge-row">
             <div id="ol-skip-track" class="ol-skip-track">
@@ -378,69 +322,21 @@
           </div>
         </div>
 
-        <div class="ol-top-row">
-          <div id="ol-chip-scroll" class="ol-chip-scroll" role="group" aria-label="${isEn ? 'Current status presets' : '현생 상태 프리셋'}">
-            ${chipsHtml}
-          </div>
-          <form id="ol-status-form" class="ol-status-form" autocomplete="off">
-            <input id="ol-status-input" class="ol-status-input" type="text" maxlength="18" placeholder="${isEn ? 'Your status memo (18 chars)' : '지금 내 상태 한마디 (18자)'}" value="${this.activeStatusText.replace(/"/g, '&quot;')}" />
-            <button id="ol-leave-trace-btn" class="ol-action-btn trace-btn title-font" type="submit">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <path d="M12 20h9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"></path>
-                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
-              </svg>
-              <span id="ol-leave-trace-label">${isEn ? 'Leave Trace' : '흔적 남기기'}</span>
-            </button>
-          </form>
-        </div>
+        <div id="ol-pill-row" class="ol-pill-row">
+          <button id="ol-toggle-memo-btn" class="ol-floating-pill title-font" type="button" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"></path>
+            </svg>
+            <span id="ol-toggle-memo-label">${this._getMemoBtnLabelText()}</span>
+          </button>
 
-        <div class="ol-bottom-row">
-          <div class="ol-record-wrap">
-            <span class="ol-record-badge title-font">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
-                <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-              <span id="ol-top-record-text"></span>
-            </span>
-            <button id="ol-share-record-btn" class="ol-mini-share-btn title-font hidden" type="button">
-              <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-                <circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
-                <circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
-                <circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
-                <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" stroke="currentColor" stroke-width="1.8"></line>
-                <line x1="15.4" y1="6.5" x2="8.6" y2="10.5" stroke="currentColor" stroke-width="1.8"></line>
-              </svg>
-              <span id="ol-share-record-label">${isEn ? 'Brag #1' : '내 기록 공유'}</span>
-            </button>
-          </div>
-
-          <div class="ol-actions-right">
-            <button id="ol-stone-skip-btn" class="ol-action-btn primary title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <ellipse cx="12" cy="17" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"></ellipse>
-                <path d="M5 10c2.5-3.5 6-3.5 8.5 0 2-2.2 4.5-2.2 6.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
-              </svg>
-              <span id="ol-stone-skip-label">${isEn ? 'Skip Stone' : '물수제비'}</span>
-            </button>
-
-            <button id="ol-invite-seat-btn" class="ol-action-btn title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
-                <circle cx="9" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
-                <line x1="19" y1="8" x2="19" y2="14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
-                <line x1="22" y1="11" x2="16" y2="11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
-              </svg>
-              <span id="ol-invite-seat-label">${isEn ? 'Invite Next Seat' : '옆자리 초대'}</span>
-            </button>
-
-            <button id="ol-stand-up-btn" class="ol-action-btn stand-btn title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <polyline points="18 15 12 9 6 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
-              </svg>
-              <span id="ol-stand-up-label">${isEn ? 'Stand Up' : '일어나기'}</span>
-            </button>
-          </div>
+          <button id="ol-stone-skip-btn" class="ol-floating-pill primary title-font" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+              <ellipse cx="12" cy="17" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"></ellipse>
+              <path d="M5 10c2.5-3.5 6-3.5 8.5 0 2-2.2 4.5-2.2 6.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+            </svg>
+            <span id="ol-stone-skip-label">${isEn ? 'Skip Stone' : '물수제비'}</span>
+          </button>
         </div>
       `;
       this._syncRecordBoardText();
@@ -453,34 +349,26 @@
         bar.addEventListener('pointerdown', e => e.stopPropagation());
         bar.addEventListener('click', e => {
           e.stopPropagation();
+          if (e.target.closest('#ol-toggle-memo-btn')) {
+            this.toggleMemoDrawer();
+            return;
+          }
           const chipBtn = e.target.closest('.ol-status-chip');
           if (chipBtn) {
             const text = String(chipBtn.textContent || '').trim();
             if (text) {
-              this.setPlayerStatusMemo(text, false);
+              this.setPlayerStatusMemo(text, true);
+              this.toggleMemoDrawer(false);
             }
             return;
           }
           if (e.target.closest('#ol-stone-skip-btn')) {
+            this.toggleMemoDrawer(false);
             this.startStoneSkip();
             return;
           }
           if (e.target.closest('#ol-skip-hit-btn')) {
             this.tryHitStoneSkip();
-            return;
-          }
-          if (e.target.closest('#ol-invite-seat-btn')) {
-            this.shareAdjacentSeatInviteLink();
-            return;
-          }
-          if (e.target.closest('#ol-share-record-btn')) {
-            this.shareTopSkipRecord();
-            return;
-          }
-          if (e.target.closest('#ol-stand-up-btn')) {
-            if (this.app && typeof this.app.toggleBeachTowelRest === 'function') {
-              this.app.toggleBeachTowelRest(true, false);
-            }
             return;
           }
         });
@@ -493,6 +381,7 @@
             const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
             const textToSave = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[3] : PRESET_CHIPS_KO[3]);
             this.setPlayerStatusMemo(textToSave, true);
+            this.toggleMemoDrawer(false);
           }
         });
       }
@@ -541,12 +430,30 @@
       }
     },
 
+    toggleMemoDrawer(forceState = undefined) {
+      const drawer = document.getElementById('ol-memo-drawer');
+      const btn = document.getElementById('ol-toggle-memo-btn');
+      if (!drawer) return;
+      const next = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+      this.memoDrawerOpen = next;
+      drawer.classList.toggle('hidden', !next);
+      if (btn) {
+        btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+        btn.classList.toggle('active', next);
+      }
+      if (next && this.app && this.app.sound) {
+        this.app.sound.ensureReady();
+        this.app.sound.playPop();
+      }
+    },
+
     onLanguageChange() {
       const bar = document.getElementById('ocean-lounge-bar');
       if (bar) {
         this._renderBarContents(bar);
       }
       this._syncPlayerSkipKingBadgeUI();
+      this._refreshGhostOfflineTagTexts();
       const ghostLikeLabel = document.getElementById('ol-ghost-like-label');
       const ghostReplyLabel = document.getElementById('ol-ghost-reply-label');
       const ghostSitLabel = document.getElementById('ol-ghost-sit-label');
@@ -570,9 +477,9 @@
       if (!sunbed || !this.app) return;
       this.yieldSeatForPlayer(sunbed);
       this.afkRewardTimer = 0;
-      this.traceAutoSaveTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
+      this.toggleMemoDrawer(false);
       this.closeGhostPopover();
       this._syncLoungeBarVisibility();
       if (this.activeStatusText) {
@@ -582,8 +489,8 @@
 
     onPlayerStand() {
       this._stopStoneSkip(true);
+      this.toggleMemoDrawer(false);
       this.afkRewardTimer = 0;
-      this.traceAutoSaveTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       if (this.app && this.app.playerLabel && this.app.playerLabel.bubble && this._showingPersistentStatusBubble) {
@@ -597,6 +504,7 @@
     onSpaceChanged(nextSpace) {
       if (nextSpace !== 'public') {
         this._stopStoneSkip(true);
+        this.toggleMemoDrawer(false);
         this.closeGhostPopover();
       }
       this._syncGhostDiversVisibility();
@@ -622,7 +530,7 @@
       }
     },
 
-    setPlayerStatusMemo(rawText, immediateSaveTrace = false) {
+    setPlayerStatusMemo(rawText, autoSaveTrace = true) {
       const app = this.app;
       if (!app) return;
       const clean = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, 18);
@@ -647,12 +555,15 @@
       if (changed) {
         this.statusElapsedSec = 0;
         this.statusLastRenderedMin = 0;
-        this.traceAutoSaveTimer = 0;
       }
 
       const input = document.getElementById('ol-status-input');
       if (input && input.value !== clean) {
         input.value = clean;
+      }
+      const memoBtnLabel = document.getElementById('ol-toggle-memo-label');
+      if (memoBtnLabel) {
+        memoBtnLabel.textContent = this._getMemoBtnLabelText();
       }
       document.querySelectorAll('#ocean-lounge-bar .ol-status-chip').forEach(btn => {
         btn.classList.toggle('active', String(btn.textContent || '').trim() === clean);
@@ -665,7 +576,7 @@
         app.online.sendAction('pet', 'ol_status', curSpace, clean);
       }
 
-      if (immediateSaveTrace) {
+      if (autoSaveTrace) {
         this.saveOceanLoungeTrace(clean, true);
       }
     },
@@ -696,8 +607,10 @@
       if (!app || !app.world) return;
       const text = String(statusText || this.activeStatusText || '').trim().slice(0, 18);
       if (!text) return;
-      if (!isManualClick && this.lastSavedTraceText === text) return;
+      if (this.lastSavedTraceText === text && !isManualClick) return;
+      const alreadySavedSameText = (this.lastSavedTraceText === text);
       this.lastSavedTraceText = text;
+      if (alreadySavedSameText) return;
 
       const isEn = isEnLang();
       const myName = String(
@@ -771,20 +684,12 @@
         app.sound.playTreasureChime(app.playerPos);
       }
       if (app.creaturesMgr && app.playerPos) {
-        app.creaturesMgr.spawnHeartBubbles(app.playerPos, 6, true);
+        app.creaturesMgr.spawnHeartBubbles(app.playerPos, 5, true);
       }
-      app.showToast(
-        '',
-        isEn
-          ? 'Left your trace in the 1st-row Ocean Lounge! Your diver will guard the beach even after you leave.'
-          : '오션뷰 1열에 내 흔적을 남겼어요! 창을 닫아도 내 캐릭터가 잠시 해변을 지켜요',
-        '',
-        4200
-      );
     },
 
     // =====================================================================
-    // 오션뷰 1열 좌석 조회 & 옆자리 초대 & ?seat= 자동 착석
+    // 오션뷰 1열 좌석 조회 & ?seat= 자동 착석
     // =====================================================================
     getOceanViewFirstRowSeats() {
       const app = this.app;
@@ -812,7 +717,6 @@
 
       let chosen = seats.find(s => s.oceanRowSlot === preferredSlot) || seats[Math.min(seats.length - 1, Math.max(0, preferredSlot))];
       if (chosen && typeof app._findSeatOccupantAt === 'function' && app._findSeatOccupantAt(chosen.worldX, chosen.worldZ, 0.82)) {
-        // 해당 슬롯에 실제 다른 접속자가 앉아 있으면 가장 가까운 빈 오션뷰 1열 좌석 선택
         let bestAlt = null;
         let bestDiff = 99;
         for (let i = 0; i < seats.length; i++) {
@@ -832,54 +736,6 @@
       this.yieldSeatForPlayer(chosen);
       app.lieOnPublicSunbed(chosen);
       return true;
-    },
-
-    async shareAdjacentSeatInviteLink() {
-      const app = this.app;
-      if (!app) return;
-      if (app.sound) {
-        app.sound.ensureReady();
-        app.sound.playPop();
-      }
-      const seats = this.getOceanViewFirstRowSeats();
-      const curSeat = app.lyingOnPublicSunbed;
-      const curSlot = (curSeat && Number.isInteger(curSeat.oceanRowSlot) && curSeat.oceanRowSlot >= 0)
-        ? curSeat.oceanRowSlot
-        : 2;
-
-      const candidateSlots = [curSlot + 1, curSlot - 1, 2, 1, 3, 0, 4].filter(s => s >= 0 && s <= 4);
-      let targetSlot = (curSlot + 1) <= 4 ? (curSlot + 1) : (curSlot - 1);
-      for (let i = 0; i < candidateSlots.length; i++) {
-        const slotNum = candidateSlots[i];
-        if (slotNum === curSlot) continue;
-        const seatObj = seats.find(s => s.oceanRowSlot === slotNum);
-        const occupiedByPeer = seatObj && typeof app._findSeatOccupantAt === 'function'
-          ? Boolean(app._findSeatOccupantAt(seatObj.worldX, seatObj.worldZ, 0.82))
-          : false;
-        if (!occupiedByPeer) {
-          targetSlot = slotNum;
-          break;
-        }
-      }
-
-      const origin = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
-        ? window.location.origin
-        : 'https://mulseom.pages.dev';
-      const pathname = (typeof window !== 'undefined' && window.location && window.location.pathname)
-        ? window.location.pathname
-        : '/';
-      const inviteUrl = `${origin}${pathname}?seat=${targetSlot}`;
-
-      await this._copyTextToClipboard(inviteUrl);
-      const isEn = isEnLang();
-      app.showToast(
-        '',
-        isEn
-          ? 'Copied the next-seat invite link! Send it to a friend to sit side by side.'
-          : '옆자리 초대 링크를 복사했어요! 친구에게 보내 나란히 앉아보세요',
-        inviteUrl,
-        4200
-      );
     },
 
     async _copyTextToClipboard(text) {
@@ -907,7 +763,7 @@
     },
 
     // =====================================================================
-    // 잔상 다이버(Ghost Diver) 스폰 · 자리 양보 · 원클릭 공감 콕 · 재방문 알림
+    // 실제 조개편지 기반 반투명 '로그아웃 잔상 다이버(최대 2명)' · 터치 시에만 말풍선 표시
     // =====================================================================
     refreshGhostDivers() {
       const app = this.app;
@@ -922,7 +778,6 @@
         (app.player && app.player.config && app.player.config.name) || ''
       ).trim();
 
-      // 플레이어나 실제 접속 다이버(remotePeers)가 앉지 않은 빈 오션뷰 좌석 계산
       const availableSeats = seats.filter(seat => {
         if (app.isLyingOnTowel && app.lyingOnPublicSunbed === seat) return false;
         if (app.playerPos && Math.hypot(app.playerPos.x - seat.worldX, app.playerPos.z - seat.worldZ) <= 0.85) return false;
@@ -932,19 +787,20 @@
         return true;
       });
 
-      // 항상 최소 2석(좌석이 부족하면 최소 1석)은 플레이어가 바로 앉을 수 있게 빈자리로 남겨두고 최대 3석에만 잔상 다이버 배치
-      const maxGhostCount = Math.max(0, Math.min(3, availableSeats.length - 2));
+      // 가짜 시드 다이버 보충 없이 실제 조개편지 데이터에서 최대 2명까지만 배치
+      const maxGhostCount = Math.max(0, Math.min(2, availableSeats.length - 2));
       if (maxGhostCount === 0) {
         this._clearAllGhostDivers();
         return;
       }
 
-      // 1순위: 서버/월드 조개편지 (topic === 'ocean_lounge' 우선, 그다음 최신 표류 조개편지)
       const rawLetters = [];
       const seenIds = new Set();
       const pushCandidate = (it) => {
-        if (!it || !it.message) return;
-        const id = String(it.id || `${it.author}_${it.message}`);
+        if (!it || !it.message || it.isSeed) return;
+        const msgText = String(it.message).trim();
+        if (!msgText) return;
+        const id = String(it.id || `${it.author}_${msgText}`);
         if (seenIds.has(id)) return;
         const author = String(it.author || it.authorName || (isEnLang() ? 'Ocean Diver' : '바다 여행자')).trim();
         if (myName && author === myName) return;
@@ -952,11 +808,10 @@
         rawLetters.push({
           id: String(it.id || id),
           author,
-          message: String(it.message).trim().slice(0, 28),
+          message: msgText.slice(0, 28),
           topic: String(it.topic || ''),
           likes: Math.max(0, Math.floor(Number(it.likes) || 0)),
           createdAt: Number(it.createdAt) || Date.now(),
-          isSeed: Boolean(it.isSeed),
           shellRef: it
         });
       };
@@ -970,6 +825,11 @@
         });
       }
 
+      if (rawLetters.length === 0) {
+        this._clearAllGhostDivers();
+        return;
+      }
+
       rawLetters.sort((a, b) => {
         const aLounge = a.topic === 'ocean_lounge' ? 1 : 0;
         const bLounge = b.topic === 'ocean_lounge' ? 1 : 0;
@@ -977,14 +837,9 @@
         return (b.createdAt || 0) - (a.createdAt || 0);
       });
 
-      const seeds = isEnLang() ? SEED_GHOSTS_EN : SEED_GHOSTS_KO;
-      for (let i = 0; i < seeds.length && rawLetters.length < maxGhostCount; i++) {
-        pushCandidate(seeds[i]);
-      }
-
       const chosenLetters = rawLetters.slice(0, maxGhostCount);
 
-      // 좌석 배치: 양끝과 징검다리 슬롯(예: 0, 3, 4 또는 0, 1, 4)을 선택하여 정중앙(slot 2) 근처 빈자리가 자연스럽게 남도록 정렬
+      // 양끝 좌석(0, 4)을 우선 선택해 정중앙(1, 2, 3) 시야와 빈자리가 시원하게 비어 있도록 배치
       const slotPriority = [0, 4, 1, 3, 2];
       availableSeats.sort((a, b) => {
         const pa = slotPriority.indexOf(a.oceanRowSlot);
@@ -1008,11 +863,11 @@
         const pal = GHOST_STYLE_PALETTES[i % GHOST_STYLE_PALETTES.length];
         const cfg = {
           name: entry.author,
-          skin: entry.skin || pal.skin,
-          suit: entry.suit || pal.suit,
+          skin: pal.skin,
+          suit: pal.suit,
           fins: pal.fins,
-          hair: entry.hair || pal.hair,
-          hairColor: entry.hairColor || pal.hairColor,
+          hair: pal.hair,
+          hairColor: pal.hairColor,
           goggles: 'none'
         };
         const char = new CharClass(cfg);
@@ -1028,7 +883,6 @@
           isTowelLying: false,
           speedRatio: 0
         });
-        app.scene.add(char.group);
 
         let hitMesh = null;
         if (this._ghostHitGeo && this._ghostHitMat) {
@@ -1036,6 +890,26 @@
           hitMesh.position.y = 0.85;
           char.group.add(hitMesh);
         }
+
+        // 3D 캐릭터 메쉬 전체 반투명 홀로그램 잔상 처리 (transparent: true, opacity: 0.42, depthWrite: false)
+        const cloneAsGhostMat = (mat) => {
+          if (!mat || typeof mat.clone !== 'function') return mat;
+          const c = mat.clone();
+          c.transparent = true;
+          c.opacity = 0.42;
+          c.depthWrite = false;
+          return c;
+        };
+        char.group.traverse(node => {
+          if (!node || !node.isMesh || node === hitMesh || !node.material) return;
+          if (Array.isArray(node.material)) {
+            node.material = node.material.map(cloneAsGhostMat);
+          } else {
+            node.material = cloneAsGhostMat(node.material);
+          }
+        });
+
+        app.scene.add(char.group);
 
         const label = typeof app._createCharacterLabel === 'function'
           ? app._createCharacterLabel(entry.author, false, char.group, char, 'remote')
@@ -1046,35 +920,82 @@
           author: entry.author,
           message: entry.message,
           likes: entry.likes,
-          isSeed: entry.isSeed,
           shellRef: entry.shellRef,
           seat,
           char,
           hitMesh,
-          label,
-          bubbleMaintainTimer: 0
+          label
         };
         if (hitMesh) {
           hitMesh.userData.ghostDiver = ghostObj;
         }
+        this._configureGhostOfflineLabel(ghostObj);
         this.ghostDivers.push(ghostObj);
-        this._applyGhostBubble(ghostObj);
       }
     },
 
-    _applyGhostBubble(ghostObj) {
-      const app = this.app;
-      if (!app || !ghostObj || !ghostObj.label) return;
+    _configureGhostOfflineLabel(ghostObj) {
+      if (!ghostObj || !ghostObj.label) return;
+      const label = ghostObj.label;
+      label.isGhostOffline = true;
+      if (label.wrap && label.wrap.classList) {
+        label.wrap.classList.add('ghost-offline-label');
+      }
+      if (label.peerDot && label.peerDot.style) {
+        label.peerDot.style.background = '#94a3b8';
+        label.peerDot.style.boxShadow = 'none';
+        label.peerDot.style.opacity = '0.7';
+      }
+      this._setGhostOfflineNameDOM(ghostObj);
+
+      // 상시 검은 말풍선 비표시 (클릭 시에만 4.5초 표시)
+      if (label.bubble && label.bubble.style) {
+        label.bubble.style.display = 'none';
+      }
+      label.bubbleTimer = 0;
+
+      if (label.tag && label.tag.style) {
+        label.tag.style.pointerEvents = 'auto';
+        label.tag.style.cursor = 'pointer';
+        label.tag.onpointerdown = (ev) => {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        };
+        label.tag.onclick = (ev) => {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          this.onGhostDiverTapped(ghostObj);
+        };
+      }
+    },
+
+    _setGhostOfflineNameDOM(ghostObj) {
+      if (!ghostObj || !ghostObj.label || !ghostObj.label.nameSpan) return;
       const isEn = isEnLang();
-      const likeSuffix = ghostObj.likes > 0
-        ? (isEn ? ` · Like ${ghostObj.likes}` : ` · 공감 ${ghostObj.likes}`)
-        : '';
-      const bubbleText = `${ghostObj.message}${likeSuffix}`;
-      app.showSpeechBubble(ghostObj.label, bubbleText, 120.0, {
-        onClick: () => {
-          this.openGhostPopover(ghostObj);
-        }
-      });
+      const suffixText = isEn ? ' · Offline' : ' · 로그아웃';
+      const nameSpan = ghostObj.label.nameSpan;
+      nameSpan.innerHTML = '';
+      nameSpan.appendChild(document.createTextNode(ghostObj.author));
+      const sub = document.createElement('span');
+      sub.className = 'ghost-offline-tag-sub';
+      sub.textContent = suffixText;
+      nameSpan.appendChild(sub);
+    },
+
+    _refreshGhostOfflineTagTexts() {
+      for (let i = 0; i < this.ghostDivers.length; i++) {
+        this._setGhostOfflineNameDOM(this.ghostDivers[i]);
+      }
+    },
+
+    onGhostDiverTapped(ghostObj) {
+      if (!ghostObj || !this.app) return;
+      if (ghostObj.label) {
+        const isEn = isEnLang();
+        const likeSuffix = ghostObj.likes > 0
+          ? (isEn ? ` · Like ${ghostObj.likes}` : ` · 공감 ${ghostObj.likes}`)
+          : '';
+        this.app.showSpeechBubble(ghostObj.label, `${ghostObj.message}${likeSuffix}`, 4.5);
+      }
+      this.openGhostPopover(ghostObj);
     },
 
     _clearAllGhostDivers() {
@@ -1137,24 +1058,7 @@
           hitGhost.char.group.position.set(emptySeat.worldX, emptySeat.worldY, emptySeat.worldZ);
           hitGhost.char.group.rotation.y = emptySeat.faceAngle;
         }
-        if (hitGhost.label) {
-          const isEn = isEnLang();
-          this.app.showSpeechBubble(
-            hitGhost.label,
-            isEn ? 'Here, take this seat! Enjoy the ocean view' : '자리 양보할게요, 오션뷰 편히 쉬세요',
-            3.6,
-            {
-              onClick: () => this.openGhostPopover(hitGhost)
-            }
-          );
-          setTimeout(() => {
-            if (this.ghostDivers.includes(hitGhost)) {
-              this._applyGhostBubble(hitGhost);
-            }
-          }, 3700);
-        }
       } else {
-        // 빈자리가 없으면 해당 잔상 다이버를 제거해 플레이어 착석을 100% 보장
         if (hitGhost.char && hitGhost.char.group && this.app.scene) {
           this.app.scene.remove(hitGhost.char.group);
         }
@@ -1173,7 +1077,9 @@
 
     handleCanvasTap(raycaster) {
       if (!this.app || this.app.activeSpace !== 'public') return false;
-      // 물수제비 진행 중이면 화면 탭으로 즉시 타이밍 타격!
+      if (this.memoDrawerOpen) {
+        this.toggleMemoDrawer(false);
+      }
       if (this.skipGame.active && !this.skipGame.sinking) {
         this.tryHitStoneSkip();
         return true;
@@ -1185,7 +1091,7 @@
       if (hits && hits.length > 0 && hits[0].distance <= 45) {
         const ghost = hits[0].object && hits[0].object.userData && hits[0].object.userData.ghostDiver;
         if (ghost) {
-          this.openGhostPopover(ghost);
+          this.onGhostDiverTapped(ghost);
           return true;
         }
       }
@@ -1208,7 +1114,7 @@
       const likeBtn = document.getElementById('ol-ghost-like-btn');
       const likeLabel = document.getElementById('ol-ghost-like-label');
 
-      if (authorEl) authorEl.textContent = `From. ${ghost.author}`;
+      if (authorEl) authorEl.textContent = isEn ? `From. ${ghost.author} (Offline)` : `From. ${ghost.author} · 로그아웃`;
       if (msgEl) msgEl.textContent = ghost.message;
       if (likeCountEl) likeCountEl.textContent = String(ghost.likes || 0);
 
@@ -1260,7 +1166,10 @@
       if (likeBtn) likeBtn.classList.add('liked');
       if (likeLabel) likeLabel.textContent = isEn ? 'Empathized' : '공감 완료';
 
-      this._applyGhostBubble(ghost);
+      if (ghost.label) {
+        const likeSuffix = isEn ? ` · Like ${ghost.likes}` : ` · 공감 ${ghost.likes}`;
+        app.showSpeechBubble(ghost.label, `${ghost.message}${likeSuffix}`, 4.5);
+      }
 
       if (app.sound && typeof app.sound.playTreasureChime === 'function') {
         app.sound.playTreasureChime(ghost.char ? ghost.char.group.position : app.playerPos);
@@ -1278,7 +1187,7 @@
         3000
       );
 
-      if (!ghost.isSeed && ghost.id) {
+      if (ghost.id) {
         const base = typeof app._getShellApiBase === 'function' ? app._getShellApiBase() : '';
         if (base && typeof app._buildShellApiHeaders === 'function') {
           fetch(`${base}/api/shell-letters/${encodeURIComponent(ghost.id)}/like`, {
@@ -1299,7 +1208,6 @@
       if (!ghost || !app) return;
       this.closeGhostPopover();
 
-      // 실제 조개편지 또는 시드 편지를 조개편지 읽기/답장 모달로 연결
       let shellObj = (app.world && Array.isArray(app.world.droppedShells))
         ? app.world.droppedShells.find(s => s && String(s.id) === String(ghost.id))
         : null;
@@ -1363,11 +1271,10 @@
     },
 
     // =====================================================================
-    // 오션뷰 물수제비 튕기기(Stone Skipping) & 오늘 해변 1위
+    // 오션뷰 물수제비 튕기기(Stone Skipping) & 1줄 게이지 자동 전환
     // =====================================================================
     _syncRecordBoardText() {
       const el = document.getElementById('ol-top-record-text');
-      const shareBtn = document.getElementById('ol-share-record-btn');
       if (!el) return;
       const todayKey = getKstDateKey();
       if (this.dailyRecord.dateKey !== todayKey) {
@@ -1375,11 +1282,8 @@
       }
       const isEn = isEnLang();
       el.textContent = isEn
-        ? `Today Skip #1: ${this.dailyRecord.holderName} ${this.dailyRecord.bestCombo} Hits`
-        : `오늘 물수제비 1위: ${this.dailyRecord.holderName} ${this.dailyRecord.bestCombo}연타`;
-      if (shareBtn) {
-        shareBtn.classList.toggle('hidden', !(this.dailyRecord.isMeHolder && this.dailyRecord.bestCombo >= 7));
-      }
+        ? `Best: ${this.dailyRecord.holderName} ${this.dailyRecord.bestCombo}`
+        : `오늘 1위: ${this.dailyRecord.holderName} ${this.dailyRecord.bestCombo}연타`;
     },
 
     startStoneSkip() {
@@ -1387,6 +1291,11 @@
       if (!app || !app.world || !app.scene || !this.isSeatedInLounge()) return;
       const THREE = window.THREE;
       if (!THREE) return;
+
+      if (this.skipGame.closingGaugeTimer) {
+        clearTimeout(this.skipGame.closingGaugeTimer);
+        this.skipGame.closingGaugeTimer = null;
+      }
 
       this._stopStoneSkip(true);
       if (app.sound) {
@@ -1416,7 +1325,6 @@
 
       this._configureGaugeForCombo(0);
 
-      // 납작한 조약돌 3D 메쉬 생성
       const stoneGroup = new THREE.Group();
       const pebbleGeo = new THREE.CylinderGeometry(0.18, 0.20, 0.065, 16);
       const pebbleMat = new THREE.MeshStandardMaterial({
@@ -1432,8 +1340,11 @@
       app.scene.add(stoneGroup);
       sg.stoneMesh = stoneGroup;
 
+      const pillRow = document.getElementById('ol-pill-row');
       const gaugeWrap = document.getElementById('ol-skip-gauge-wrap');
+      if (pillRow) pillRow.classList.add('hidden');
       if (gaugeWrap) gaugeWrap.classList.remove('hidden');
+      this._syncRecordBoardText();
       this._updateSkipGaugeDOM();
     },
 
@@ -1468,12 +1379,12 @@
         const pct = Math.max(0, Math.min(100, sg.pointerPos * 100));
         pointerEl.style.left = `${pct.toFixed(1)}%`;
       }
-      if (badgeEl) {
+      if (badgeEl && !sg.sinking) {
         const isEn = isEnLang();
         if (sg.combo === 0) {
-          badgeEl.textContent = isEn ? 'Stone Skipping · Hit the Golden Zone!' : '물수제비 · 황금 구간에서 톡!';
+          badgeEl.textContent = isEn ? 'Stone Skipping · Golden Zone!' : '물수제비 · 황금 구간에서 톡!';
         } else {
-          badgeEl.textContent = isEn ? `${sg.combo} Hits! Keep going!` : `${sg.combo}연타 진행 중!`;
+          badgeEl.textContent = isEn ? `${sg.combo} Hits!` : `${sg.combo}연타 진행 중!`;
         }
       }
     },
@@ -1515,7 +1426,6 @@
           app.showSpeechBubble(app.playerLabel, bubbleMsg, 1.8);
         }
 
-        // 다음 포물선 도약 세팅 (z = 16.5 -> 42.0 방향으로 점점 빠르고 낮게 통통 도약)
         sg.startX = hitX;
         sg.startY = 0.04;
         sg.startZ = hitZ;
@@ -1529,7 +1439,6 @@
         this._configureGaugeForCombo(sg.combo);
         this._updateSkipGaugeDOM();
       } else {
-        // 너무 일찍 또는 너무 늦게 누름 -> 퐁당!
         this._triggerStoneSink();
       }
     },
@@ -1539,7 +1448,7 @@
       const app = this.app;
       if (!sg.active || sg.sinking) return;
       sg.sinking = true;
-      sg.sinkTimer = 0.45;
+      sg.sinkTimer = 0.35;
       const sx = sg.stoneMesh ? sg.stoneMesh.position.x : sg.endX;
       const sz = sg.stoneMesh ? sg.stoneMesh.position.z : sg.endZ;
       this._spawnWaterSkipRipple(sx, sz, false);
@@ -1550,8 +1459,8 @@
       if (badgeEl) {
         const isEn = isEnLang();
         badgeEl.textContent = sg.combo > 0
-          ? (isEn ? `Plop! Finished at ${sg.combo} Hits` : `퐁당! ${sg.combo}연타 달성`)
-          : (isEn ? 'Plop! Try timing the golden zone' : '퐁당! 황금 구간에 맞춰 눌러보세요');
+          ? (isEn ? `Plop! ${sg.combo} Hits` : `퐁당! ${sg.combo}연타 달성`)
+          : (isEn ? 'Plop! Missed timing' : '퐁당! 아깝다');
       }
     },
 
@@ -1586,7 +1495,25 @@
       const finalX = sg.stoneMesh ? sg.stoneMesh.position.x : sg.endX;
       const finalZ = sg.stoneMesh ? sg.stoneMesh.position.z : sg.endZ;
 
-      this._stopStoneSkip(false);
+      sg.active = false;
+      sg.sinking = false;
+      if (sg.stoneMesh && app && app.scene) {
+        app.scene.remove(sg.stoneMesh);
+      }
+      sg.stoneMesh = null;
+
+      // 라운드 종료 1.2초 뒤 게이지가 자동으로 닫히고 원래 알약 버튼 2개로 복귀
+      if (sg.closingGaugeTimer) clearTimeout(sg.closingGaugeTimer);
+      sg.closingGaugeTimer = setTimeout(() => {
+        sg.closingGaugeTimer = null;
+        if (!sg.active) {
+          const gaugeWrap = document.getElementById('ol-skip-gauge-wrap');
+          const pillRow = document.getElementById('ol-pill-row');
+          if (gaugeWrap) gaugeWrap.classList.add('hidden');
+          if (pillRow) pillRow.classList.remove('hidden');
+        }
+      }, 1200);
+
       if (!app) return;
 
       const isEn = isEnLang();
@@ -1632,23 +1559,12 @@
               ? `New Today's Beach Skip #1! (${finalCombo} Hits · Starsand +${rewardStarsand})`
               : `오늘 해변 물수제비 1위 등극! (${finalCombo}연타 · 별모래 +${rewardStarsand})`,
             isEn
-              ? 'Tap here to share your #1 record and challenge friends!'
+              ? 'Tap here to share your #1 record!'
               : '여기를 눌러 내 기록 깨보라고 공유하기',
-            6200,
+            5600,
             () => {
               this.shareTopSkipRecord();
             }
-          );
-        } else {
-          app.showToast(
-            '',
-            isEn
-              ? `Stone Skip ${finalCombo} Hits! (Starsand +${rewardStarsand})`
-              : `물수제비 ${finalCombo}연타 성공! (별모래 +${rewardStarsand})`,
-            finalCombo >= 7
-              ? (isEn ? 'A sea friend jumped out to celebrate with you!' : '앞바다에서 바다 친구가 축하 점프를 해줬어요!')
-              : '',
-            3200
           );
         }
       }
@@ -1663,6 +1579,10 @@
     _stopStoneSkip(clearRipples = false) {
       const sg = this.skipGame;
       const app = this.app;
+      if (sg.closingGaugeTimer) {
+        clearTimeout(sg.closingGaugeTimer);
+        sg.closingGaugeTimer = null;
+      }
       sg.active = false;
       sg.sinking = false;
       if (sg.stoneMesh && app && app.scene) {
@@ -1670,7 +1590,9 @@
       }
       sg.stoneMesh = null;
       const gaugeWrap = document.getElementById('ol-skip-gauge-wrap');
+      const pillRow = document.getElementById('ol-pill-row');
       if (gaugeWrap) gaugeWrap.classList.add('hidden');
+      if (pillRow) pillRow.classList.remove('hidden');
 
       if (clearRipples) {
         for (let i = 0; i < sg.ripples.length; i++) {
@@ -1869,19 +1791,11 @@
       if (!this._initialized || !this.app) return;
       this._syncLoungeBarVisibility();
 
-      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 10초 자동 흔적 보관 + 90초 방치 별모래/내 물고기 보상
+      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 방치 별모래/내 물고기 보상
       if (this.isSeatedInLounge()) {
         if (this.activeStatusText) {
           this.statusElapsedSec += dt;
           this._renderPlayerStatusOverhead(false);
-
-          if (this.lastSavedTraceText !== this.activeStatusText) {
-            this.traceAutoSaveTimer += dt;
-            if (this.traceAutoSaveTimer >= 10.0) {
-              this.traceAutoSaveTimer = 0;
-              this.saveOceanLoungeTrace(this.activeStatusText, false);
-            }
-          }
         }
 
         this.afkRewardTimer += dt;
@@ -1897,7 +1811,7 @@
         }
       }
 
-      // 2) 잔상 다이버 숨쉬기 애니메이션 및 말풍선 유지
+      // 2) 잔상 다이버 숨쉬기 애니메이션 (상시 말풍선 도배 없음)
       if (this.app.activeSpace === 'public' && this.ghostDivers.length > 0) {
         for (let i = 0; i < this.ghostDivers.length; i++) {
           const g = this.ghostDivers[i];
@@ -1909,9 +1823,6 @@
             isTowelLying: false,
             speedRatio: 0
           });
-          if (g.label && g.label.bubbleTimer < 30.0) {
-            this._applyGhostBubble(g);
-          }
         }
       }
 

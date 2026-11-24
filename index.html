@@ -1040,56 +1040,105 @@
       flex-shrink: 0;
       color: #fbcfe8;
     }
-    /* [v6.9] 오션뷰 1열 명당 라운지 컨트롤 바 (#ocean-lounge-bar) & 잔상 다이버 공감 팝오버 & 물수제비 1위 배지 */
+    /* [v6.10] 오션뷰 1열 라운지 1줄 초미니멀 2알약 바 (#ocean-lounge-bar) & 로그아웃 잔상 다이버 시각 구분 */
     body.ocean-lounge-seated #chat-popover,
     body.sky-view-mode #ocean-lounge-bar,
     body.wardrobe-open #ocean-lounge-bar,
     #ocean-lounge-bar.hidden,
     #ocean-ghost-popover.hidden,
+    #ol-memo-drawer.hidden,
+    #ol-pill-row.hidden,
     .char-skip-king-badge.hidden,
-    .ol-skip-gauge-wrap.hidden,
-    .ol-mini-share-btn.hidden {
+    .ol-skip-gauge-wrap.hidden {
       display: none !important;
+    }
+    .ghost-offline-label {
+      opacity: 0.78 !important;
+    }
+    .ghost-offline-tag-sub {
+      color: rgba(203, 213, 225, 0.78);
+      font-weight: 600;
+      font-size: 0.92em;
     }
     .ocean-lounge-bar {
       position: fixed;
       left: 50%;
-      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(66px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
       z-index: 33;
-      width: min(720px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-      padding: 9px 12px;
-      border-radius: 20px;
-      background: rgba(15, 23, 42, 0.62);
+      width: auto;
+      max-width: calc(100vw - 20px);
+      padding: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .ol-pill-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .ol-floating-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      background: rgba(15, 23, 42, 0.56);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(2, 12, 27, 0.26);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+    .ol-floating-pill:hover {
+      background: rgba(15, 23, 42, 0.72);
+    }
+    .ol-floating-pill:active {
+      transform: scale(0.95);
+    }
+    .ol-floating-pill.active {
+      border-color: rgba(125, 211, 252, 0.90);
+      background: rgba(15, 23, 42, 0.78);
+    }
+    .ol-floating-pill.primary {
+      background: rgba(14, 165, 233, 0.38);
+      border-color: rgba(125, 211, 252, 0.80);
+      color: #f0f9ff;
+    }
+    .ol-memo-drawer {
+      width: min(350px, calc(100vw - 24px));
+      padding: 10px 11px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 12px 32px rgba(2, 12, 27, 0.36);
+      box-shadow: 0 12px 28px rgba(2, 12, 27, 0.42);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
       pointer-events: auto;
     }
-    .ol-top-row {
+    .ol-chip-grid {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-    }
-    .ol-chip-scroll {
-      display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       gap: 5px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-      flex: 1 1 auto;
-      min-width: 0;
-      padding: 1px 0;
-    }
-    .ol-chip-scroll::-webkit-scrollbar {
-      display: none;
+      justify-content: center;
     }
     .ol-status-chip {
       height: 27px;
@@ -1097,11 +1146,10 @@
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.24);
       background: rgba(255, 255, 255, 0.11);
-      color: rgba(255, 255, 255, 0.92);
+      color: rgba(255, 255, 255, 0.94);
       font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
-      flex-shrink: 0;
       cursor: pointer;
       transition: all 0.14s ease;
     }
@@ -1109,24 +1157,24 @@
       background: rgba(255, 255, 255, 0.20);
     }
     .ol-status-chip.active {
-      background: rgba(56, 189, 248, 0.30);
-      border-color: rgba(125, 211, 252, 0.85);
+      background: rgba(56, 189, 248, 0.32);
+      border-color: rgba(125, 211, 252, 0.88);
       color: #ffffff;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.28);
     }
     .ol-status-form {
       display: flex;
       align-items: center;
-      gap: 5px;
-      flex-shrink: 0;
+      gap: 6px;
+      width: 100%;
     }
     .ol-status-input {
-      width: 148px;
-      height: 28px;
-      padding: 0 10px;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 30px;
+      padding: 0 11px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(15, 23, 42, 0.56);
+      background: rgba(15, 23, 42, 0.62);
       color: #ffffff;
       font-size: 11.5px;
       outline: none;
@@ -1134,119 +1182,49 @@
     .ol-status-input::placeholder {
       color: rgba(226, 232, 240, 0.68);
     }
-    .ol-status-input:focus {
-      border-color: rgba(125, 211, 252, 0.85);
-      background: rgba(15, 23, 42, 0.76);
-    }
-    .ol-bottom-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-      flex-wrap: wrap;
-    }
-    .ol-record-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-    .ol-record-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
+    .ol-memo-confirm-btn {
+      height: 30px;
+      padding: 0 13px;
       border-radius: 999px;
-      background: rgba(253, 224, 71, 0.14);
-      border: 1px solid rgba(253, 224, 71, 0.42);
-      color: #fef08a;
-      font-size: 11.5px;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-    .ol-mini-share-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      height: 25px;
-      padding: 0 9px;
-      border-radius: 999px;
-      border: 1px solid rgba(253, 224, 71, 0.65);
-      background: rgba(253, 224, 71, 0.22);
-      color: #fef9c3;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .ol-actions-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-left: auto;
-    }
-    .ol-action-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      height: 28px;
-      padding: 0 11px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.30);
-      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.78);
+      background: rgba(14, 165, 233, 0.38);
       color: #ffffff;
       font-size: 11.5px;
       font-weight: 800;
       white-space: nowrap;
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
-    }
-    .ol-action-btn:hover {
-      background: rgba(255, 255, 255, 0.22);
-    }
-    .ol-action-btn:active {
-      transform: scale(0.95);
-    }
-    .ol-action-btn.primary {
-      background: rgba(14, 165, 233, 0.34);
-      border-color: rgba(125, 211, 252, 0.78);
-      color: #f0f9ff;
-    }
-    .ol-action-btn.trace-btn {
-      background: rgba(244, 114, 182, 0.26);
-      border-color: rgba(251, 207, 232, 0.72);
-      color: #fff1f2;
-    }
-    .ol-action-btn.stand-btn {
-      background: rgba(255, 255, 255, 0.10);
-      border-color: rgba(255, 255, 255, 0.24);
-      color: #e2e8f0;
+      flex-shrink: 0;
     }
     .ol-skip-gauge-wrap {
+      width: min(350px, calc(100vw - 24px));
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 8px 10px;
-      border-radius: 14px;
-      background: rgba(8, 20, 38, 0.86);
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 16px;
+      background: rgba(8, 20, 38, 0.82);
       border: 1px solid rgba(125, 211, 252, 0.52);
+      box-shadow: 0 8px 22px rgba(2, 12, 27, 0.36);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      pointer-events: auto;
     }
     .ol-skip-gauge-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 11.5px;
+      font-size: 11px;
     }
     .ol-skip-combo-badge {
       color: #fef08a;
       font-weight: 800;
     }
-    .ol-skip-hint-sub {
-      color: rgba(226, 232, 240, 0.78);
+    .ol-skip-record-inline {
+      color: rgba(226, 232, 240, 0.85);
       font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
     }
     .ol-skip-gauge-row {
       display: flex;
@@ -1256,7 +1234,7 @@
     .ol-skip-track {
       position: relative;
       flex: 1 1 auto;
-      height: 15px;
+      height: 14px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.25);
@@ -1297,13 +1275,13 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      height: 29px;
-      padding: 0 13px;
+      height: 28px;
+      padding: 0 12px;
       border-radius: 999px;
       border: 1px solid rgba(253, 224, 71, 0.85);
       background: linear-gradient(135deg, rgba(250, 204, 21, 0.36), rgba(14, 165, 233, 0.42));
       color: #ffffff;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
       white-space: nowrap;
@@ -1328,11 +1306,11 @@
     .ocean-ghost-popover {
       position: fixed;
       left: 50%;
-      bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(116px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
       z-index: 44;
-      width: min(330px, calc(100vw - 32px));
-      padding: 13px 15px;
+      width: min(320px, calc(100vw - 28px));
+      padding: 12px 14px;
       border-radius: 18px;
       background: rgba(15, 23, 42, 0.86);
       border: 1px solid rgba(125, 211, 252, 0.48);
@@ -1416,27 +1394,12 @@
     }
     @media (max-width: 640px) {
       .ocean-lounge-bar {
-        padding: 8px 10px;
-        gap: 6px;
-        bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px));
       }
-      .ol-top-row {
-        flex-wrap: wrap;
-      }
-      .ol-status-form {
-        width: 100%;
-      }
-      .ol-status-input {
-        flex: 1 1 auto;
-        width: auto;
-      }
-      .ol-bottom-row {
-        gap: 6px;
-      }
-      .ol-action-btn {
-        height: 27px;
-        padding: 0 9px;
-        font-size: 11px;
+      .ol-floating-pill {
+        height: 33px;
+        padding: 0 12px;
+        font-size: 11.5px;
       }
     }
     .space-exit-btn.outing-waiting {
