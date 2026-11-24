@@ -710,7 +710,7 @@ class IslandOceanWorld {
     try { this._buildTreasureNodes(); } catch (e) { console.warn('Treasure build warning:', e); }
     // [v478] 바다의 기적 3종 대형 메쉬는 첫 화면 렌더 이후 유휴 시점 또는 기적 발동 직전에 지연 빌드하여 초기 부팅 속도 가속
     this._miraclePhenomenaBuilt = false;
-    this.miracleStageCenter = { x: 0.0, z: 35.8 };
+    this.miracleStageCenter = { x: 0.0, z: 33.2 };
     // [v520] 바닷속 프롭(산호초·해초·은신처·텍스처)은 첫 프레임 이후 ensureUnderwaterPropsBuilt()로 지연 빌드하여 초기 진입 속도 가속
     this._buildGodRaysAndParticles();
     this._buildCrossingAndNatureFX();
@@ -2424,7 +2424,7 @@ class IslandOceanWorld {
     this.celestialOrbMesh.position.z = 0.25;
     this.celestialGroup.add(this.celestialOrbMesh);
 
-    this.celestialGroup.position.set(42, 36, -138);
+    this.celestialGroup.position.set(18, 28, 138);
     this.celestialGroup.lookAt(0, 4, 0);
     this.skySceneryGroup.add(this.celestialGroup);
   }
@@ -14415,7 +14415,8 @@ class IslandOceanWorld {
               this.celestialOuterGlowMat.color.set('#ff7b6b');
               this.celestialOuterGlowMat.opacity = 0.42;
             }
-            this.celestialGroup.position.set(-38, 17, -142);
+            this.celestialGroup.position.set(-14, 15.5, 142);
+            this.celestialGroup.lookAt(0, 4, 0);
           } else if (moodKey === 'moonlight') {
             if (this.cloudUniforms) {
               this.cloudUniforms.uCloudTop.value.set('#304b75');
@@ -14435,7 +14436,8 @@ class IslandOceanWorld {
               this.celestialOuterGlowMat.color.set('#4c7ec4');
               this.celestialOuterGlowMat.opacity = 0.28;
             }
-            this.celestialGroup.position.set(36, 35, -136);
+            this.celestialGroup.position.set(12, 23.5, 136);
+            this.celestialGroup.lookAt(0, 4, 0);
           } else {
             if (this.cloudUniforms) {
               this.cloudUniforms.uCloudTop.value.set('#ffffff');
@@ -14455,7 +14457,8 @@ class IslandOceanWorld {
               this.celestialOuterGlowMat.color.set('#ffe8b8');
               this.celestialOuterGlowMat.opacity = 0.36;
             }
-            this.celestialGroup.position.set(42, 36, -138);
+            this.celestialGroup.position.set(18, 28, 138);
+            this.celestialGroup.lookAt(0, 4, 0);
           }
 
           if (mSpaceBlend > 0.001 && mId) {
@@ -22292,9 +22295,9 @@ class IslandOceanWorld {
 
     this.auroraCurtains = [];
     const curtainSpecs = [
-      { baseY: 31.0, baseZ: 34.0, maxOp: 0.72, speedMul: 1.00 },
-      { baseY: 36.5, baseZ: 47.0, maxOp: 0.58, speedMul: 0.86 },
-      { baseY: 41.5, baseZ: 60.0, maxOp: 0.46, speedMul: 1.14 }
+      { baseY: 19.5, baseZ: 42.0, maxOp: 0.74, speedMul: 1.00 },
+      { baseY: 24.0, baseZ: 53.0, maxOp: 0.60, speedMul: 0.86 },
+      { baseY: 28.5, baseZ: 64.0, maxOp: 0.48, speedMul: 1.14 }
     ];
     for (let layerIdx = 0; layerIdx < 3; layerIdx++) {
       const cs = curtainSpecs[layerIdx];
@@ -22665,10 +22668,9 @@ class IslandOceanWorld {
   }
 
   _evalMantaLeaderCurve(theta) {
-    // 인위적인 벽 클램프 없이도 해변과 앞바다 상공을 매끄러운 연속 곡선으로 유영하는 8자·타원 복합 궤적
-    const x = Math.sin(theta) * 20.0;
-    const z = 19.5 + Math.sin(theta * 2.0) * 8.2;
-    const y = 10.5 + Math.cos(theta) * 2.4;
+    const x = Math.sin(theta) * 16.5;
+    const z = 31.5 + Math.sin(theta * 2.0) * 6.5;
+    const y = 6.4 + Math.cos(theta) * 2.0;
     return { x, y, z };
   }
 
@@ -22882,12 +22884,12 @@ class IslandOceanWorld {
       const period = 8.4;
       const breachIdx = Math.floor(this.miracleTime / period) % 6;
       const spots = [
-        [0.0, 35.6, 1],
-        [-2.2, 36.0, -1],
-        [2.2, 35.6, 1],
-        [-1.4, 36.2, -1],
-        [1.4, 35.8, 1],
-        [0.0, 36.0, -1]
+        [0.0, 32.8, 1],
+        [-2.0, 33.4, -1],
+        [2.0, 32.8, 1],
+        [-1.2, 33.6, -1],
+        [1.2, 33.0, 1],
+        [0.0, 33.2, -1]
       ];
       const sp = spots[breachIdx] || spots[0];
       mw.wrap.visible = this.activeMiracle === 'whalebreach';
@@ -23226,12 +23228,12 @@ class IslandOceanWorld {
         mw._entryBurst3Done = false;
         mw._calfEntryBurstDone = false;
         const spots = [
-          [0.0, 35.6, 1],
-          [-2.2, 36.0, -1],
-          [2.2, 35.6, 1],
-          [-1.4, 36.2, -1],
-          [1.4, 35.8, 1],
-          [0.0, 36.0, -1]
+          [0.0, 32.8, 1],
+          [-2.0, 33.4, -1],
+          [2.0, 32.8, 1],
+          [-1.2, 33.6, -1],
+          [1.2, 33.0, 1],
+          [0.0, 33.2, -1]
         ];
         const sp = spots[mw.breachIndex];
         mw.wrap.position.set(sp[0], 0, sp[1]);

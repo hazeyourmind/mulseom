@@ -14363,11 +14363,34 @@ class OceanMetaverseApp {
       }
     }
     if (!this.controls || !this.playerPos || this.isSkyViewMode) return;
-    const stage = (this.world && this.world.miracleStageCenter) ? this.world.miracleStageCenter : { x: 0.0, z: 35.8 };
+    const isMob = typeof window !== 'undefined' && window.innerWidth <= 768;
+
+    // 메인 해변에서 의자·선베드·모닥불 등에 착석 중인 상태는 절대 캐릭터를 일으키거나 이동시키지 않고 착석 구도 유지
+    const isOceanViewSeated = Boolean(
+      this.activeSpace === 'public' &&
+      this.isLyingOnTowel &&
+      this.lyingOnPublicSunbed &&
+      (this.lyingOnPublicSunbed.isOceanViewFirstRow || this.lyingOnPublicSunbed.mode === 'sit')
+    );
+    if (isOceanViewSeated) {
+      this._miracleSeatedFocusEvId = evId;
+      this._miracleSeatedFocusUntil = performance.now() + 25000;
+      this.controls.target.set(
+        this.playerPos.x * 0.35,
+        this.playerPos.y + (evId === 'jellyparade' ? 2.1 : 1.35),
+        this.playerPos.z + 3.5
+      );
+      const camTheta = Math.PI;
+      const camPhi = evId === 'jellyparade' ? (isMob ? 1.34 : 1.31) : (isMob ? 1.33 : 1.29);
+      const camDist = isMob ? 9.6 : 8.4;
+      this.controls.setOrbitState(camTheta, camPhi, camDist, false);
+      return;
+    }
+
+    const stage = (this.world && this.world.miracleStageCenter) ? this.world.miracleStageCenter : { x: 0.0, z: 33.2 };
     const dx = stage.x - this.playerPos.x;
     const dz = stage.z - this.playerPos.z;
     const camTheta = Math.atan2(-dx, -dz);
-    const isMob = typeof window !== 'undefined' && window.innerWidth <= 768;
     // 수면 클리핑이 절대 일어나지 않는 안전 황금 각도 (모바일 1.36 / 데스크톱 1.32)
     const camPhi = isMob ? 1.36 : 1.32;
     const camDist = isMob ? 12.6 : 11.2;
@@ -14456,8 +14479,14 @@ class OceanMetaverseApp {
     this._syncMiracleChipUI();
     this._showMiracleCinemaTitle(ev, isMidJoin);
 
-    // 고래 도약은 남쪽 해변 정면 무대에서 펼쳐지므로, 메인 해변에서 관리자가 직접 눌렀다면 부드럽게 남쪽 바다로 시선 유도
-    if (isAdminManual && ev.id === 'whalebreach' && this.activeSpace === 'public') {
+    // 고래 도약·오로라 만타가오리는 남쪽 해변 정면 무대에서 펼쳐지므로, 관리자가 직접 눌렀거나 오션뷰 1열에 앉아 있다면 부드럽게 남쪽 바다로 시선 유도
+    const isSeatedOnOceanRow = Boolean(
+      this.activeSpace === 'public' &&
+      this.isLyingOnTowel &&
+      this.lyingOnPublicSunbed &&
+      (this.lyingOnPublicSunbed.isOceanViewFirstRow || this.lyingOnPublicSunbed.mode === 'sit')
+    );
+    if ((isAdminManual && ev.id === 'whalebreach' && this.activeSpace === 'public') || (isSeatedOnOceanRow && (ev.id === 'whalebreach' || ev.id === 'jellyparade'))) {
       this._focusCameraOnMiracleStage(ev.id);
     }
 
@@ -28721,7 +28750,22 @@ class OceanMetaverseApp {
         speedRatio: 0
       });
       if (isOceanViewSit) {
-        desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.95, this.playerPos.z + 1.6);
+        const activeMiracleEv = (this.miracleRemainTimer > 0 && MIRACLE_EVENTS[this.activeMiracleIndex])
+          ? MIRACLE_EVENTS[this.activeMiracleIndex]
+          : null;
+        const focusActive = Boolean(
+          activeMiracleEv || (this._miracleSeatedFocusUntil && performance.now() < this._miracleSeatedFocusUntil)
+        );
+        if (focusActive) {
+          const evId = (activeMiracleEv && activeMiracleEv.id) || this._miracleSeatedFocusEvId || 'whalebreach';
+          desiredTarget.set(
+            this.playerPos.x * 0.35,
+            this.playerPos.y + (evId === 'jellyparade' ? 2.1 : 1.35),
+            this.playerPos.z + 3.5
+          );
+        } else {
+          desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.95, this.playerPos.z + 1.6);
+        }
       } else {
         desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
       }
