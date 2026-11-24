@@ -1414,6 +1414,9 @@ class OceanMetaverseApp {
     if (window.Game && window.Game.FishBond && typeof window.Game.FishBond.init === 'function') {
       window.Game.FishBond.init(this);
     }
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.init === 'function') {
+      window.Game.OceanLounge.init(this);
+    }
     setTimeout(() => {
       if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
         this.world.ensureMiraclePhenomenaBuilt();
@@ -3676,6 +3679,9 @@ class OceanMetaverseApp {
     this._syncMyCustomFishBadgeUI();
     this._syncStarterEggPillUI();
     this._syncLiveChatSpaceChange();
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onSpaceChanged === 'function') {
+      window.Game.OceanLounge.onSpaceChanged(next);
+    }
     if (this.isSceneReady && prevSpaceForStage && prevSpaceForStage !== next) {
       this._dismissStarterControlHint();
     }
@@ -12924,6 +12930,9 @@ class OceanMetaverseApp {
     if (typeof this._syncActiveBuddyChipUI === 'function') this._syncActiveBuddyChipUI();
     if (typeof this._syncMyCustomFishBadgeUI === 'function') this._syncMyCustomFishBadgeUI();
     if (typeof this._syncStarterEggPillUI === 'function') this._syncStarterEggPillUI();
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onLanguageChange === 'function') {
+      window.Game.OceanLounge.onLanguageChange(lang);
+    }
     if (this._starterControlHintActive) {
       const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
       if (hintEl) {
@@ -20234,16 +20243,25 @@ class OceanMetaverseApp {
           this._handlePickedBeachShell(pickedShell);
           return;
         }
-        const pickedSunbed = (!this.isPlayerResting && !this.isLyingOnTowel && !this.isOnJellyfishTrampoline && this.world && typeof this.world.pickPublicSunbed === 'function')
+        if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.handleCanvasTap === 'function') {
+          if (window.Game.OceanLounge.handleCanvasTap(this.raycaster)) {
+            this.closeDiverCardPopover();
+            return;
+          }
+        }
+        const pickedSunbed = (!this.isPlayerResting && !this.isOnJellyfishTrampoline && this.world && typeof this.world.pickPublicSunbed === 'function')
           ? this.world.pickPublicSunbed(this.raycaster, 42)
           : null;
-        if (pickedSunbed && !this.isPlayerResting && !this.isLyingOnTowel) {
+        if (pickedSunbed && !this.isPlayerResting) {
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
           this.closeDiverCardPopover();
           if (this.isLyingOnTowel && this.lyingOnPublicSunbed === pickedSunbed) {
             this.toggleBeachTowelRest(true, false);
             return;
+          }
+          if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.yieldSeatForPlayer === 'function') {
+            window.Game.OceanLounge.yieldSeatForPlayer(pickedSunbed);
           }
           const sunbedOcc = this._findSeatOccupantAt(pickedSunbed.worldX, pickedSunbed.worldZ, 0.82);
           if (sunbedOcc) {
@@ -25215,6 +25233,9 @@ class OceanMetaverseApp {
 
   lieOnPublicSunbed(sunbed) {
     if (!sunbed || !this.world || this.isWardrobeOpen || this.activeSpace !== 'public') return;
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.yieldSeatForPlayer === 'function') {
+      window.Game.OceanLounge.yieldSeatForPlayer(sunbed);
+    }
     if (!(this.isLyingOnTowel && this.lyingOnPublicSunbed === sunbed)) {
       const sunbedOcc = this._findSeatOccupantAt(sunbed.worldX, sunbed.worldZ, 0.82);
       if (sunbedOcc) {
@@ -25259,6 +25280,11 @@ class OceanMetaverseApp {
       this.player.setResting(false);
       this.player.setTowelLying(true);
     }
+    if ((isSitMode || sunbed.isOceanViewFirstRow) && this.controls) {
+      this.controls.target.set(sunbed.worldX, sunbed.worldY + 0.95, sunbed.worldZ + 1.6);
+      const camDist = this._isMobileLayout() ? 8.2 : 7.2;
+      this.controls.setOrbitState((Number(sunbed.faceAngle) || 0) + Math.PI, 1.27, camDist, false);
+    }
     this.sound.setMovingActivity(false);
     this.sound.playTowelRustle(this.playerPos);
 
@@ -25271,6 +25297,9 @@ class OceanMetaverseApp {
     this._updateHotSpringContextBtn();
     this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
     this._flushOnlinePoseNow();
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onPlayerSit === 'function') {
+      window.Game.OceanLounge.onPlayerSit(sunbed);
+    }
     if (typeof this._notifyCocoQuestProgress === 'function') this._notifyCocoQuestProgress('rest');
     const isDiet = mulseomFeatureOn('uiDietV443');
     this.showToast(
@@ -25297,6 +25326,9 @@ class OceanMetaverseApp {
       this.isLyingOnTowel = false;
       this.lyingOnPublicSunbed = null;
       this._pendingPublicSunbed = null;
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onPlayerStand === 'function') {
+        window.Game.OceanLounge.onPlayerStand();
+      }
       if (this.player) {
         this.player.setTowelLying(false);
         if (!this.isPlayerResting) {
@@ -28674,6 +28706,9 @@ class OceanMetaverseApp {
         }
       }
       const isSitMode = Boolean(this.lyingOnPublicSunbed && this.lyingOnPublicSunbed.mode === 'sit');
+      const isOceanViewSit = Boolean(
+        isSitMode || (this.lyingOnPublicSunbed && this.lyingOnPublicSunbed.isOceanViewFirstRow)
+      );
       const curSeatScale = (this.player && this.player.group && this.player.group.scale) ? this.player.group.scale.x : 1.0;
       const sitScaleLiftY = (isSitMode && curSeatScale < 0.99) ? (1.0 - curSeatScale) * 0.26 : 0;
       this.player.group.position.set(this.playerPos.x, this.playerPos.y + sitScaleLiftY, this.playerPos.z);
@@ -28685,7 +28720,11 @@ class OceanMetaverseApp {
         isTowelLying: !isSitMode,
         speedRatio: 0
       });
-      desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
+      if (isOceanViewSit) {
+        desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.95, this.playerPos.z + 1.6);
+      } else {
+        desiredTarget.set(this.playerPos.x, this.playerPos.y + 0.88, this.playerPos.z);
+      }
       this.controls.target.lerp(desiredTarget, Math.min(1, dt * 6.5));
       this._updateHotSpringContextBtn();
       this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
@@ -31177,6 +31216,9 @@ class OceanMetaverseApp {
     if (window.Game && window.Game.FishBond && typeof window.Game.FishBond.update === 'function') {
       window.Game.FishBond.update(dt);
     }
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.update === 'function') {
+      window.Game.OceanLounge.update(dt);
+    }
     this._updateLabels(dt);
 
     if (this._waterTransitionGraceFrames > 0) {
@@ -31236,6 +31278,13 @@ class OceanMetaverseApp {
 
   _getNearestCampfireState() {
     if (!this.world || !this.playerPos) {
+      return { dist: 999, pos: null, isSitting: false };
+    }
+    if (
+      this.isLyingOnTowel &&
+      this.lyingOnPublicSunbed &&
+      (this.lyingOnPublicSunbed.mode === 'sit' || this.lyingOnPublicSunbed.isOceanViewFirstRow)
+    ) {
       return { dist: 999, pos: null, isSitting: false };
     }
     const restItem = this.activeSanctuaryRestItem;
@@ -32214,6 +32263,11 @@ class OceanMetaverseApp {
         window.Game.WishLantern.onRemoteAction(peer, msg.f, msg.txt || '');
       }
       return;
+    }
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onRemoteAction === 'function') {
+      if (window.Game.OceanLounge.onRemoteAction(peer, msg.f || '', msg.txt || '')) {
+        return;
+      }
     }
     const jellyJumpMatch = /^jelly_jump_([1-9]|10)$/.exec(msg.f || '');
     if (jellyJumpMatch) {
@@ -44156,6 +44210,9 @@ class OceanMetaverseApp {
       this._unreadWaveReplyCount = Math.max(0, unreadNum);
       this._newWaveThanksCount = Math.max(0, Number(data.newThanksCount) || 0);
       this._syncWaveReplyBadgeUI();
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onMyShellLettersLoaded === 'function') {
+        window.Game.OceanLounge.onMyShellLettersLoaded(data);
+      }
     } catch (e) {
       if (!silent) console.warn('[wave-replies] refresh error:', e);
     }
@@ -44168,7 +44225,12 @@ class OceanMetaverseApp {
 
     const existing = Array.isArray(this.world.droppedShells) ? this.world.droppedShells : [];
     const activeMsgShells = existing.filter(s => s && s.message && (!s.expiresAt || s.expiresAt > nowMs));
-    if (activeMsgShells.length >= 5) return;
+    if (activeMsgShells.length >= 5) {
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.refreshGhostDivers === 'function') {
+        window.Game.OceanLounge.refreshGhostDivers();
+      }
+      return;
+    }
 
     this._lastDriftShellFetchAt = nowMs;
     const base = this._getShellApiBase();
@@ -44191,11 +44253,11 @@ class OceanMetaverseApp {
       let needed = Math.max(0, 5 - activeMsgShells.length);
       let currentMsgCount = activeMsgShells.length;
       const frontShoreCandidates = [
-        [-1.8, 13.4],
+        [-1.8, 13.8],
         [-2.5, 14.6],
         [1.4, 14.2],
-        [-1.2, 11.8],
-        [2.2, 13.0]
+        [-0.9, 13.7],
+        [2.2, 13.9]
       ];
       for (let i = 0; i < list.length && needed > 0; i++) {
         const item = list[i];
@@ -44253,6 +44315,9 @@ class OceanMetaverseApp {
       }
       if (typeof this._syncSharedUnreadMessageShellsFromWorld === 'function') {
         this._syncSharedUnreadMessageShellsFromWorld();
+      }
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.refreshGhostDivers === 'function') {
+        window.Game.OceanLounge.refreshGhostDivers();
       }
     } catch (e) {}
   }
