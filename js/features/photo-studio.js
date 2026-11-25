@@ -45,6 +45,13 @@
     'A calm moment by our secret beach',
     'Warm breeze, drifting shells, and stardust'
   ];
+  const QUOTES_JA = [
+    '波音のあいだで少しひと休みした今日の海',
+    'きらめく波光を集めて閉じ込めた小さな記憶',
+    '何も考えずに海ぼーっとするのにぴったりの日',
+    '私たちだけの秘密のビーチで過ごした温かい瞬間',
+    '星の砂のようにきらめいた海のお散歩記録'
+  ];
 
   let initialized = false;
   let boundApp = null;
@@ -58,7 +65,15 @@
   let fourCutTimers = [];
 
   function getLang() {
-    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    if (typeof window.mulseomLang === 'function') {
+      const l = window.mulseomLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    return 'ko';
   }
 
   function getKstDateLabel() {
@@ -70,21 +85,23 @@
   }
 
   function getContextMeta(app) {
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const myName = (app && app.player && app.player.config && app.player.config.name)
       ? app.player.config.name
-      : (isEn ? 'Ocean Diver' : '윤슬다이버');
+      : (isEn ? 'Ocean Diver' : (isJa ? 'きらめきダイバー' : '윤슬다이버'));
 
-    let placeLabel = isEn ? 'MULSEOM Main Beach' : '물섬 메인 해변';
+    let placeLabel = isEn ? 'MULSEOM Main Beach' : (isJa ? '水の島 メインビーチ' : '물섬 메인 해변');
     let peopleLabel = myName;
 
     if (app && app.activeSpace === 'my_sanctuary') {
       if (app.visitingNeighborSanctuary && app.visitingNeighborSanctuary.ownerName) {
         const host = app.visitingNeighborSanctuary.ownerName;
-        placeLabel = isEn ? `${host}'s Secret Beach` : `${host}님의 비밀 해변`;
-        peopleLabel = isEn ? `${myName} & ${host}` : `${myName} · ${host}님과 함께`;
+        placeLabel = isEn ? `${host}'s Secret Beach` : (isJa ? `${host}さんの秘密のビーチ` : `${host}님의 비밀 해변`);
+        peopleLabel = isEn ? `${myName} & ${host}` : (isJa ? `${myName} · ${host}さんと一緒` : `${myName} · ${host}님과 함께`);
       } else {
-        placeLabel = isEn ? `${myName}'s Secret Beach` : `${myName}의 비밀 해변`;
+        placeLabel = isEn ? `${myName}'s Secret Beach` : (isJa ? `${myName}の秘密のビーチ` : `${myName}의 비밀 해변`);
       }
     }
     return { myName, placeLabel, peopleLabel, dateLabel: getKstDateLabel() };
@@ -137,12 +154,47 @@
     }, 240);
   }
 
+  function getActiveMiracleStudioMeta(app) {
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const worldMiracle = app && app.world && app.world.activeMiracle;
+    const activeByTimer = app && app.miracleRemainTimer > 0 && worldMiracle;
+    const mId = activeByTimer ? worldMiracle : null;
+    if (!mId) return null;
+    if (mId === 'bluetears') {
+      return {
+        header: isEn ? 'MULSEOM · Blue Tears Sea' : (isJa ? 'MULSEOM · 青い涙の海' : 'MULSEOM · 푸른 눈물의 바다'),
+        quote: isEn ? 'Where blue tears bloomed across the sea' : (isJa ? '青い涙が咲き誇った海で' : '푸른 눈물이 피어난 바다에서')
+      };
+    }
+    if (mId === 'whalebreach') {
+      return {
+        header: isEn ? 'MULSEOM · Humpback Breach' : (isJa ? 'MULSEOM · ザトウクジラの大ジャンプ' : 'MULSEOM · 혹등고래 대도약'),
+        quote: isEn ? 'The moment a humpback leapt skyward' : (isJa ? 'ザトウクジラが空へ跳び上がった瞬間' : '혹등고래가 하늘로 뛰어오른 순간')
+      };
+    }
+    if (mId === 'jellyparade') {
+      return {
+        header: isEn ? 'MULSEOM · Aurora Starlight Manta' : (isJa ? 'MULSEOM · オーロラ星光マンタ' : 'MULSEOM · 오로라 별빛 가오리'),
+        quote: isEn
+          ? 'Beneath the aurora curtain, a family of starlight manta rays glides across the sky'
+          : (isJa ? '夜空のオーロラの幕の下、星光マンタが泳いでいた夜' : '밤하늘의 오로라 장막 아래, 별빛 만타가오리가 유영하던 밤')
+      };
+    }
+    return null;
+  }
+
   function composeCanvas() {
     if (!boundApp || !capturedFrames.length) return null;
     const theme = THEMES[currentTheme] || THEMES.cream;
     const meta = getContextMeta(boundApp);
+    const miracleMeta = getActiveMiracleStudioMeta(boundApp);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
 
     const W = 760;
     const H = 1660;
@@ -157,9 +209,10 @@
 
     // 상단 헤더
     ctx.fillStyle = theme.accent;
-    ctx.font = '800 22px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = '800 22px "Pretendard Variable", Pretendard, "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('MULSEOM · 바다 네컷', W / 2, 64);
+    const defaultHeader = isEn ? 'MULSEOM · Ocean 4-Cut' : (isJa ? 'MULSEOM · 海の4コマ写真' : 'MULSEOM · 바다 네컷');
+    ctx.fillText(miracleMeta ? miracleMeta.header : defaultHeader, W / 2, 64);
 
     const padX = 48;
     const topY = 92;
@@ -218,10 +271,12 @@
   function openPreviewModal() {
     const modal = document.getElementById('photo-studio-modal');
     if (!modal) return;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const titleEl = document.getElementById('pstudio-title');
     if (titleEl) {
-      titleEl.textContent = isEn ? 'MULSEOM 4-Cut Strip' : '물섬 바다 네컷';
+      titleEl.textContent = isEn ? 'MULSEOM 4-Cut Strip' : (isJa ? '水の島 海の4コマ写真' : '물섬 바다 네컷');
     }
     renderPreview();
     modal.classList.remove('hidden');
@@ -233,7 +288,8 @@
   }
 
   function pickQuote() {
-    const list = getLang() === 'en' ? QUOTES_EN : QUOTES_KO;
+    const lang = getLang();
+    const list = lang === 'en' ? QUOTES_EN : (lang === 'ja' ? QUOTES_JA : QUOTES_KO);
     return list[Math.floor(Math.random() * list.length)];
   }
 
@@ -256,11 +312,14 @@
     cancelFourCut();
     isShootingFourCut = true;
     currentMode = 'fourcut';
-    currentQuote = pickQuote();
+    const miracleMeta = getActiveMiracleStudioMeta(boundApp);
+    currentQuote = miracleMeta ? miracleMeta.quote : pickQuote();
     capturedFrames = [];
 
     const badge = document.getElementById('photo-studio-countdown');
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     let shotIdx = 0;
 
     const showBadge = (text) => {
@@ -275,13 +334,21 @@
         return;
       }
       const num = shotIdx + 1;
-      showBadge(isEn ? `Shot ${num}/4 · Pose!` : `바다 네컷 ${num}/4 · 포즈를 잡아보세요!`);
+      showBadge(
+        isEn
+          ? `Shot ${num}/4 · Pose!`
+          : (isJa ? `海の4コマ ${num}/4 · ポーズをとってみましょう！` : `바다 네컷 ${num}/4 · 포즈를 잡아보세요!`)
+      );
       fourCutTimers.push(setTimeout(() => {
         if (!boundApp || !isShootingFourCut) {
           cancelFourCut();
           return;
         }
-        showBadge(isEn ? `Shot ${num}/4 · 1` : `바다 네컷 ${num}/4 · 찰칵!`);
+        showBadge(
+          isEn
+            ? `Shot ${num}/4 · 1`
+            : (isJa ? `海の4コマ ${num}/4 · パシャッ！` : `바다 네컷 ${num}/4 · 찰칵!`)
+        );
         triggerShutterFlash(boundApp);
         const frame = grabWebGLFrame(boundApp);
         if (frame) capturedFrames.push(frame);
@@ -297,7 +364,11 @@
       }, 650));
     };
 
-    showBadge(isEn ? '4-Cut Ready! Move camera or emote!' : '바다 네컷 시작! 각도나 표정을 바꿔보세요');
+    showBadge(
+      isEn
+        ? '4-Cut Ready! Move camera or emote!'
+        : (isJa ? '海の4コマ開始！角度や表情を変えてみましょう' : '바다 네컷 시작! 각도나 표정을 바꿔보세요')
+    );
     fourCutTimers.push(setTimeout(runShot, 750));
   }
 
@@ -309,7 +380,9 @@
 
   function downloadCurrentImage(showMobileHint = false) {
     if (!currentDataUrl) return;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const a = document.createElement('a');
     a.href = currentDataUrl;
     a.download = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
@@ -319,9 +392,11 @@
     if (boundApp && typeof boundApp.showToast === 'function') {
       boundApp.showToast(
         '',
-        isEn ? 'Photo downloaded!' : '사진을 다운로드했어요!',
+        isEn ? 'Photo downloaded!' : (isJa ? '写真をダウンロードしました！' : '사진을 다운로드했어요!'),
         showMobileHint
-          ? (isEn ? 'Tip: Long-press the preview image to save directly to Photos.' : '앨범에 바로 넣으려면 위 사진을 길게 눌러 [사진에 저장]해 보세요')
+          ? (isEn
+            ? 'Tip: Long-press the preview image to save directly to Photos.'
+            : (isJa ? 'アルバムに直接保存するには上の写真を長押しして［写真に保存］してください' : '앨범에 바로 넣으려면 위 사진을 길게 눌러 [사진에 저장]해 보세요'))
           : '',
         3200
       );
@@ -330,7 +405,9 @@
 
   async function saveCurrentImage() {
     if (!currentDataUrl) return;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const fileName = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
     // 모바일(iOS Safari / Android)에서는 Web Share API로 사진첩(앨범) 직접 저장 시트 호출
     if (isMobileDevice() && currentBlob && navigator.share && navigator.canShare) {
@@ -339,7 +416,7 @@
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file] });
           if (boundApp && typeof boundApp.showToast === 'function') {
-            boundApp.showToast('', isEn ? 'Saved to Photos!' : '앨범 저장이 완료되었어요!', '', 2400);
+            boundApp.showToast('', isEn ? 'Saved to Photos!' : (isJa ? 'アルバムに保存しました！' : '앨범 저장이 완료되었어요!'), '', 2400);
           }
           return;
         }
@@ -351,19 +428,21 @@
   }
 
   async function shareCurrentImage() {
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const shareUrl = (boundApp && typeof boundApp.getMyInviteShareUrl === 'function')
       ? boundApp.getMyInviteShareUrl('photo')
       : 'https://mulseom.pages.dev/?ref=photo_share';
     const baseText = isEn
       ? 'Dive into MULSEOM with me!'
-      : '파도 소리가 흐르는 나만의 작은 바다, 물섬에서 찍었어요';
+      : (isJa ? '波音が流れるちいさな海、水の島で撮りました' : '파도 소리가 흐르는 나만의 작은 바다, 물섬에서 찍었어요');
     try {
       if (currentBlob && navigator.share && navigator.canShare) {
         const file = new File([currentBlob], `mulseom-${currentMode}.png`, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: isEn ? 'MULSEOM Ocean Moment' : '물섬 바다 네컷',
+            title: isEn ? 'MULSEOM Ocean Moment' : (isJa ? '水の島 海の4コマ写真' : '물섬 바다 네컷'),
             text: `${baseText}\n${shareUrl}`,
             files: [file]
           });

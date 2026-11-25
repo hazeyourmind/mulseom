@@ -30,16 +30,46 @@
     'Do Not Disturb'
   ];
 
+  const PRESET_CHIPS_JA = [
+    '作業・コーディング中',
+    '集中モード',
+    'おしゃべり歓迎',
+    'コーヒー補給中',
+    '退勤待ち',
+    'ぼーっと中',
+    '定時退勤祈願',
+    'そっとしておいて'
+  ];
+
   const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v2';
   const STORAGE_KEY_KNOWN_SHELL_LIKES = 'mulseom_last_known_shell_likes_v1';
   const STORAGE_KEY_DAILY_REWARD = 'mulseom_ocean_lounge_daily_reward_v1';
   const DAILY_REWARD_CAP = 20;
 
-  function isEnLang() {
+  function getLang() {
     if (typeof window.mulseomLang === 'function') {
-      return window.mulseomLang() === 'en';
+      const l = window.mulseomLang();
+      if (l === 'en' || l === 'ja') return l;
     }
-    return window.__mulseomLang === 'en';
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    const g = window.__mulseomLang;
+    return (g === 'en' || g === 'ja') ? g : 'ko';
+  }
+
+  function localizePresetStatusMemo(rawMemo) {
+    const clean = String(rawMemo || '').trim();
+    if (!clean) return '';
+    let idx = PRESET_CHIPS_KO.indexOf(clean);
+    if (idx < 0) idx = PRESET_CHIPS_EN.indexOf(clean);
+    if (idx < 0) idx = PRESET_CHIPS_JA.indexOf(clean);
+    if (idx < 0) return clean;
+    const lang = getLang();
+    if (lang === 'en') return PRESET_CHIPS_EN[idx] || clean;
+    if (lang === 'ja') return PRESET_CHIPS_JA[idx] || clean;
+    return PRESET_CHIPS_KO[idx] || clean;
   }
 
   function getKstDateKey() {
@@ -194,16 +224,18 @@
       if (this.myDailyBestCombo.dateKey !== todayKey) {
         this._loadMyDailySkipBest();
       }
-      const isEn = isEnLang();
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       const best = Math.max(0, Math.floor(Number(this.myDailyBestCombo.bestCombo) || 0));
       const isCompactMobile = typeof window !== 'undefined' && (window.innerWidth || 1024) <= 430;
       if (best >= 1) {
         if (isCompactMobile) {
-          return isEn ? `Skip · ${best}` : `물수제비 · ${best}`;
+          return isEn ? `Skip · ${best}` : (isJa ? `水切り · ${best}` : `물수제비 · ${best}`);
         }
-        return isEn ? `Skip Stone · Best ${best}` : `물수제비 · 최고 ${best}연타`;
+        return isEn ? `Skip Stone · Best ${best}` : (isJa ? `水切り · 最高 ${best}連打` : `물수제비 · 최고 ${best}연타`);
       }
-      return isEn ? (isCompactMobile ? 'Skip' : 'Skip Stone') : '물수제비';
+      return isEn ? (isCompactMobile ? 'Skip' : 'Skip Stone') : (isJa ? '水切り' : '물수제비');
     },
 
     _syncSkipBtnLabelText() {
@@ -315,35 +347,41 @@
     },
 
     _getMemoBtnLabelText() {
-      const isEn = isEnLang();
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       if (this.activeStatusText) {
-        return isEn ? `Status: ${this.activeStatusText}` : `상태: ${this.activeStatusText}`;
+        const localMemo = localizePresetStatusMemo(this.activeStatusText);
+        return isEn ? `Status: ${localMemo}` : (isJa ? `状態: ${localMemo}` : `상태: ${localMemo}`);
       }
-      return isEn ? 'Status Memo' : '상태 한마디';
+      return isEn ? 'Status Memo' : (isJa ? 'ひとこと状態' : '상태 한마디');
     },
 
     _renderBarContents(bar) {
-      const isEn = isEnLang();
-      const chips = isEn ? PRESET_CHIPS_EN : PRESET_CHIPS_KO;
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
+      const chips = isEn ? PRESET_CHIPS_EN : (isJa ? PRESET_CHIPS_JA : PRESET_CHIPS_KO);
+      const localActiveMemo = localizePresetStatusMemo(this.activeStatusText);
       const chipsHtml = chips.map((c, idx) => {
-        const activeCls = this.activeStatusText === c ? ' active' : '';
+        const activeCls = localActiveMemo === c ? ' active' : '';
         return `<button type="button" class="ol-status-chip title-font${activeCls}" data-chip-idx="${idx}">${c}</button>`;
       }).join('');
 
       bar.innerHTML = `
-        <div id="ol-memo-drawer" class="ol-memo-drawer hidden" role="dialog" aria-label="${isEn ? 'Choose status memo' : '상태 한마디 선택'}">
+        <div id="ol-memo-drawer" class="ol-memo-drawer hidden" role="dialog" aria-label="${isEn ? 'Choose status memo' : (isJa ? 'ひとこと状態を選択' : '상태 한마디 선택')}">
           <div class="ol-chip-grid">
             ${chipsHtml}
           </div>
           <form id="ol-status-form" class="ol-status-form" autocomplete="off">
-            <input id="ol-status-input" class="ol-status-input" type="text" maxlength="18" placeholder="${isEn ? 'Direct input (18 chars)' : '직접 입력 (18자)'}" value="${this.activeStatusText.replace(/"/g, '&quot;')}" />
-            <button id="ol-memo-confirm-btn" class="ol-memo-confirm-btn title-font" type="submit">${isEn ? 'Apply' : '적용'}</button>
-            <button id="ol-memo-clear-btn" class="ol-memo-clear-btn title-font${this.activeStatusText ? '' : ' hidden'}" type="button">${isEn ? 'Clear' : '해제'}</button>
+            <input id="ol-status-input" class="ol-status-input" type="text" maxlength="18" placeholder="${isEn ? 'Direct input (18 chars)' : (isJa ? '直接入力 (18文字)' : '직접 입력 (18자)')}" value="${localActiveMemo.replace(/"/g, '&quot;')}" />
+            <button id="ol-memo-confirm-btn" class="ol-memo-confirm-btn title-font" type="submit">${isEn ? 'Apply' : (isJa ? '適用' : '적용')}</button>
+            <button id="ol-memo-clear-btn" class="ol-memo-clear-btn title-font${this.activeStatusText ? '' : ' hidden'}" type="button">${isEn ? 'Clear' : (isJa ? '解除' : '해제')}</button>
           </form>
         </div>
 
-        <div id="ol-skip-capsule" class="ol-skip-capsule hidden" role="group" aria-label="${isEn ? 'Stone skipping timing capsule' : '물수제비 타이밍 캡슐'}">
-          <span id="ol-skip-combo-badge" class="ol-skip-combo-badge title-font">${isEn ? 'Ready' : '준비'}</span>
+        <div id="ol-skip-capsule" class="ol-skip-capsule hidden" role="group" aria-label="${isEn ? 'Stone skipping timing capsule' : (isJa ? '水切りタイミングカプセル' : '물수제비 타이밍 캡슐')}">
+          <span id="ol-skip-combo-badge" class="ol-skip-combo-badge title-font">${isEn ? 'Ready' : (isJa ? '準備' : '준비')}</span>
           <div id="ol-skip-track" class="ol-skip-track">
             <div id="ol-skip-gold-zone" class="ol-skip-gold-zone"></div>
             <div id="ol-skip-perfect-zone" class="ol-skip-perfect-zone"></div>
@@ -354,7 +392,7 @@
               <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"></circle>
               <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
             </svg>
-            <span>${isEn ? 'Tap! Skip' : '톡! 튕기기'}</span>
+            <span>${isEn ? 'Tap! Skip' : (isJa ? 'タップ！水切り' : '톡! 튕기기')}</span>
           </button>
         </div>
 
@@ -372,7 +410,7 @@
               <path d="M8 13.2c1.3-1.2 2.7-1.2 4 0s2.7 1.2 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
               <path d="M12 7.2v3.3l2 1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
-            <span id="ol-chill-label">${isEn ? 'Chill' : '물멍'}</span>
+            <span id="ol-chill-label">${isEn ? 'Chill' : (isJa ? '海ぼーっと' : '물멍')}</span>
           </button>
 
           <button id="ol-stone-skip-btn" class="ol-floating-pill primary title-font" type="button">
@@ -387,7 +425,7 @@
             <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
               <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
-            <span id="ol-stand-label">${isEn ? 'Stand' : '일어나기'}</span>
+            <span id="ol-stand-label">${isEn ? 'Stand' : (isJa ? '立つ' : '일어나기')}</span>
           </button>
         </div>
       `;
@@ -468,7 +506,9 @@
             e.stopPropagation();
             const input = document.getElementById('ol-status-input');
             const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
-            const textToApply = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[5] : PRESET_CHIPS_KO[5]);
+            const lang = getLang();
+            const defaultChip = lang === 'en' ? PRESET_CHIPS_EN[5] : (lang === 'ja' ? PRESET_CHIPS_JA[5] : PRESET_CHIPS_KO[5]);
+            const textToApply = raw || this.activeStatusText || defaultChip;
             if (this.setPlayerStatusMemo(textToApply) !== false) {
               this.toggleMemoDrawer(false);
             }
@@ -512,9 +552,15 @@
     },
 
     onLanguageChange() {
+      if (this.activeStatusText) {
+        this.activeStatusText = localizePresetStatusMemo(this.activeStatusText);
+      }
       const bar = document.getElementById('ocean-lounge-bar');
       if (bar) {
         this._renderBarContents(bar);
+      }
+      if (this.isSeatedInLounge() && this.activeStatusText) {
+        this._renderPlayerStatusOverhead(true);
       }
     },
 
@@ -668,7 +714,11 @@
         const chk = window.Game.ChatFilter.validateShellLetter(clean, { maxLen: 18 });
         if (chk && !chk.ok) {
           if (app.sound) app.sound.playPop();
-          app.showToast('', chk.reason || '사용할 수 없는 표현이 포함되어 있어요', '');
+          const lang = getLang();
+          const fallbackMsg = lang === 'en'
+            ? 'Contains words that cannot be used.'
+            : (lang === 'ja' ? '使用できない表現が含まれています' : '사용할 수 없는 표현이 포함되어 있어요');
+          app.showToast('', chk.reason || fallbackMsg, '');
           return false;
         }
       }
@@ -756,10 +806,13 @@
         return;
       }
       this.statusLastRenderedMin = mins;
-      const isEn = isEnLang();
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
+      const localMemo = localizePresetStatusMemo(this.activeStatusText);
       const formatted = isEn
-        ? `[${this.activeStatusText} · ${mins}m]`
-        : `[${this.activeStatusText} · ${mins}분째]`;
+        ? `[${localMemo} · ${mins}m]`
+        : (isJa ? `[${localMemo} · ${mins}分目]` : `[${localMemo} · ${mins}분째]`);
 
       this._showingPersistentStatusBubble = true;
       if (force || app.playerLabel._lastMainText !== formatted) {
@@ -778,10 +831,12 @@
       if (this.lastSavedTraceText === text && !isManualClick) return;
       this.lastSavedTraceText = text;
 
-      const isEn = isEnLang();
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       const myName = String(
         (app.player && app.player.config && app.player.config.name) ||
-        (isEn ? 'Ocean Diver' : '윤슬다이버')
+        (isEn ? 'Ocean Diver' : (isJa ? 'きらめきダイバー' : '윤슬다이버'))
       ).trim().slice(0, 16);
 
       const nowMs = Date.now();
@@ -855,7 +910,9 @@
       if (typeof app.showToast === 'function') {
         app.showToast(
           '',
-          isEn ? 'Left your trace shell letter on the sand!' : '의자 앞 모래사장에 내 흔적 조개편지를 남겼어요',
+          isEn
+            ? 'Left your trace shell letter on the sand!'
+            : (isJa ? 'チェアの前の砂浜に痕跡の貝殻の手紙を残しました' : '의자 앞 모래사장에 내 흔적 조개편지를 남겼어요'),
           '',
           2800
         );
@@ -1016,12 +1073,16 @@
         } else if (typeof app._saveUserProfile === 'function') {
           app._saveUserProfile();
         }
-        const isEn = isEnLang();
+        const lang = getLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
         app.showToast(
           '',
           isEn
             ? `While you were away, ${delta} divers empathized with your trace! (Starsand +${bonus})`
-            : `자리 비운 사이 다이버 ${delta}명이 내 흔적에 공감하고 갔어요! (별모래 +${bonus})`,
+            : (isJa
+              ? `席を外している間にダイバー${delta}人があなたの痕跡に共感しました！（星の砂 +${bonus}）`
+              : `자리 비운 사이 다이버 ${delta}명이 내 흔적에 공감하고 갔어요! (별모래 +${bonus})`),
           '',
           4800
         );
@@ -1052,15 +1113,18 @@
         return true;
       }
 
-      const isEn = isEnLang();
-      const memo = String(extraText || '').trim().slice(0, 18);
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
+      const rawMemo = String(extraText || '').trim().slice(0, 18);
+      const memo = localizePresetStatusMemo(rawMemo);
 
       const chillMatch = /^ol_chill_(\d+)$/.exec(actionCode);
       if (chillMatch) {
         const remMin = Math.max(1, Number(chillMatch[1]) || 1);
         const text = memo
-          ? (isEn ? `[${memo} · Chill ${remMin}m]` : `[${memo} · 물멍 ${remMin}분]`)
-          : (isEn ? `[Quietly Chilling · ${remMin}m]` : `[조용히 물멍 중 · ${remMin}분]`);
+          ? (isEn ? `[${memo} · Chill ${remMin}m]` : (isJa ? `[${memo} · 海ぼーっと ${remMin}分]` : `[${memo} · 물멍 ${remMin}분]`))
+          : (isEn ? `[Quietly Chilling · ${remMin}m]` : (isJa ? `[静かに海ぼーっと中 · ${remMin}分]` : `[조용히 물멍 중 · ${remMin}분]`));
         this.app.showSpeechBubble(peer.label, text, 65.0);
         return true;
       }
@@ -1068,8 +1132,8 @@
       const chillFreeMatch = /^ol_chillf_(\d+)$/.exec(actionCode);
       if (chillFreeMatch) {
         const text = memo
-          ? (isEn ? `[${memo} · Chilling]` : `[${memo} · 물멍 중]`)
-          : (isEn ? `[Quietly Chilling]` : `[조용히 물멍 중]`);
+          ? (isEn ? `[${memo} · Chilling]` : (isJa ? `[${memo} · 海ぼーっと中]` : `[${memo} · 물멍 중]`))
+          : (isEn ? `[Quietly Chilling]` : (isJa ? `[静かに海ぼーっと中]` : `[조용히 물멍 중]`));
         this.app.showSpeechBubble(peer.label, text, 65.0);
         return true;
       }
@@ -1079,7 +1143,11 @@
           ? Math.max(1, Number(actionCode.slice(6)) || 1)
           : 1;
         if (memo) {
-          this.app.showSpeechBubble(peer.label, isEn ? `[${memo} · ${mins}m]` : `[${memo} · ${mins}분째]`, 65.0);
+          this.app.showSpeechBubble(
+            peer.label,
+            isEn ? `[${memo} · ${mins}m]` : (isJa ? `[${memo} · ${mins}分目]` : `[${memo} · ${mins}분째]`),
+            65.0
+          );
         }
         return true;
       }
@@ -1331,11 +1399,13 @@
         pointerEl.style.left = `${pct.toFixed(1)}%`;
       }
       if (badgeEl && !sg.sinking) {
-        const isEn = isEnLang();
+        const lang = getLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
         if (sg.combo === 0) {
-          badgeEl.textContent = isEn ? 'Ready' : '준비';
+          badgeEl.textContent = isEn ? 'Ready' : (isJa ? '準備' : '준비');
         } else {
-          badgeEl.textContent = isEn ? `${sg.combo} Hits!` : `${sg.combo}연타!`;
+          badgeEl.textContent = isEn ? `${sg.combo} Hits!` : (isJa ? `${sg.combo}連打！` : `${sg.combo}연타!`);
         }
       }
     },
@@ -1367,10 +1437,12 @@
           }
         }
 
-        const isEn = isEnLang();
+        const lang = getLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
         const bubbleMsg = isPerfect
-          ? (isEn ? `Perfect! ${sg.combo} Hits!` : `퍼펙트! ${sg.combo}연타!`)
-          : (isEn ? `${sg.combo} Hits!` : `${sg.combo}연타!`);
+          ? (isEn ? `Perfect! ${sg.combo} Hits!` : (isJa ? `パーフェクト！ ${sg.combo}連打！` : `퍼펙트! ${sg.combo}연타!`))
+          : (isEn ? `${sg.combo} Hits!` : (isJa ? `${sg.combo}連打！` : `${sg.combo}연타!`));
         if (app.playerLabel) {
           app.showSpeechBubble(app.playerLabel, bubbleMsg, 1.6);
         }
@@ -1417,10 +1489,12 @@
       }
       const badgeEl = document.getElementById('ol-skip-combo-badge');
       if (badgeEl) {
-        const isEn = isEnLang();
+        const lang = getLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
         badgeEl.textContent = sg.combo > 0
-          ? (isEn ? `${sg.combo} Hits!` : `${sg.combo}연타!`)
-          : (isEn ? 'Plop!' : '퐁당!');
+          ? (isEn ? `${sg.combo} Hits!` : (isJa ? `${sg.combo}連打！` : `${sg.combo}연타!`))
+          : (isEn ? 'Plop!' : (isJa ? 'ぽちゃん！' : '퐁당!'));
       }
     },
 
@@ -1535,7 +1609,9 @@
 
       if (!app) return;
 
-      const isEn = isEnLang();
+      const lang = getLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       if (finalCombo >= 1) {
         const rewardStarsand = finalCombo >= 7 ? 4 : (finalCombo >= 4 ? 2 : 1);
         if (typeof app.addTreasure === 'function') {
@@ -1555,7 +1631,9 @@
             '',
             isEn
               ? `New personal best today: ${finalCombo} Hits! (Starsand +${rewardStarsand})`
-              : `오늘 내 물수제비 최고 기록 경신! (${finalCombo}연타 · 별모래 +${rewardStarsand})`,
+              : (isJa
+                ? `今日の水切り自己ベスト更新！ (${finalCombo}連打 · 星の砂 +${rewardStarsand})`
+                : `오늘 내 물수제비 최고 기록 경신! (${finalCombo}연타 · 별모래 +${rewardStarsand})`),
             '',
             3400
           );

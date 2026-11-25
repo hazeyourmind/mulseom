@@ -81,7 +81,15 @@
   ];
 
   function getLang() {
-    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    if (typeof window.mulseomLang === 'function') {
+      const l = window.mulseomLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    return 'ko';
   }
 
   function getKstDateKey() {
@@ -92,13 +100,16 @@
     return `${y}-${m}-${d}`;
   }
 
-  function getTimeUntilKstMidnightText(isEn) {
+  function getTimeUntilKstMidnightText(langOrIsEn) {
     const kstMs = Date.now() + 9 * 60 * 60 * 1000;
     const dayMs = 24 * 60 * 60 * 1000;
     const remainSec = Math.max(60, Math.floor((dayMs - (kstMs % dayMs)) / 1000));
     const h = Math.floor(remainSec / 3600);
     const m = Math.floor((remainSec % 3600) / 60);
-    return isEn ? `Refreshes in ${h}h ${m}m` : `다음 보따리까지 ${h}시간 ${m}분`;
+    const lang = langOrIsEn === true ? 'en' : (langOrIsEn === 'en' || langOrIsEn === 'ja' ? langOrIsEn : getLang());
+    if (lang === 'en') return `Refreshes in ${h}h ${m}m`;
+    if (lang === 'ja') return `次の包みまで ${h}時間${m}分`;
+    return `다음 보따리까지 ${h}시간 ${m}분`;
   }
 
   function hashSeed(str) {
@@ -509,7 +520,9 @@
   }
 
   function buildTodayOfferList(app) {
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const dateKey = getKstDateKey();
     const seed = hashSeed('mochi_shop_v479_' + dateKey);
     const decorCatalog = (window.Game && Array.isArray(window.Game.SANCTUARY_DECOR_CATALOG))
@@ -536,7 +549,7 @@
         key: def.id,
         unlockId: def.unlockId,
         decorId: def.id,
-        badge: isEn ? 'Interactive Decor' : '인터랙티브 가구',
+        badge: isEn ? 'Interactive Decor' : (isJa ? '体験デコ家具' : '인터랙티브 가구'),
         title: def.label,
         desc: def.desc || '',
         thumbUrl: (window.Game && typeof window.Game.getSanctuaryDecorThumbUrl === 'function')
@@ -584,7 +597,7 @@
         unlockId: pick.kind === 'decor' ? pick.unlockId : pick.id,
         decorId: pick.kind === 'decor' ? pick.id : null,
         craftSlot: pick.slot || null,
-        badge: isEn ? 'Today 20% OFF' : '오늘 20% 특가',
+        badge: isEn ? 'Today 20% OFF' : (isJa ? '本日20%セール' : '오늘 20% 특가'),
         title: pick.label,
         desc: pick.desc,
         thumbUrl: pick.kind === 'decor' && window.Game && typeof window.Game.getSanctuaryDecorThumbUrl === 'function'
@@ -610,7 +623,7 @@
           key: bDef.id,
           unlockId: bDef.unlockId,
           decorId: bDef.id,
-          badge: isEn ? 'Bonus Pick' : '보너스 진열',
+          badge: isEn ? 'Bonus Pick' : (isJa ? 'ボーナス展示' : '보너스 진열'),
           title: bDef.label,
           desc: bDef.desc || '',
           thumbUrl: (window.Game && typeof window.Game.getSanctuaryDecorThumbUrl === 'function')
@@ -636,7 +649,9 @@
 
   function handleBuyOffer(app, offer, dateKey) {
     if (!app || !offer || offer.owned) return;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const costObj = { seaglass: 0, pearl: 0, starsand: offer.price };
     if (typeof app._spendCost !== 'function' || !app._spendCost(costObj)) {
       flashBalanceShort();
@@ -647,8 +662,10 @@
       if (typeof app.showToast === 'function') {
         app.showToast(
           '',
-          isEn ? 'Not enough Starsand yet' : '별모래가 조금 더 필요해요',
-          isEn ? 'Collect Starsand from Coco, quizzes, campfire, or sea treasures.' : '코코 심부름·모찌 퀴즈·마시멜로·바다 보물로 별모래를 모아보세요.'
+          isEn ? 'Not enough Starsand yet' : (isJa ? '星の砂がもう少し必要です' : '별모래가 조금 더 필요해요'),
+          isEn
+            ? 'Collect Starsand from Coco, quizzes, campfire, or sea treasures.'
+            : (isJa ? 'ココのお使い・モチのクイズ・焚き火・海の宝物で星の砂を集めてみましょう。' : '코코 심부름·모찌 퀴즈·마시멜로·바다 보물로 별모래를 모아보세요.')
         );
       }
       return;
@@ -671,8 +688,10 @@
       if (typeof app.showToast === 'function') {
         app.showToast(
           '',
-          isEn ? `Unlocked ${offer.title}!` : `${offer.title} 구매 완료!`,
-          isEn ? 'Open [Decorate] on your private beach to place and play with it.' : '개인 해변 [꾸미기]에서 바로 모래톱에 놓고 놀아보세요!'
+          isEn ? `Unlocked ${offer.title}!` : (isJa ? `${offer.title}を購入しました！` : `${offer.title} 구매 완료!`),
+          isEn
+            ? 'Open [Decorate] on your private beach to place and play with it.'
+            : (isJa ? 'プライベートビーチの［飾る］ですぐ砂浜に置いて遊んでみましょう！' : '개인 해변 [꾸미기]에서 바로 모래톱에 놓고 놀아보세요!')
         );
       }
     } else if (offer.slotType === 'sale_craft') {
@@ -689,8 +708,10 @@
       if (typeof app.showToast === 'function') {
         app.showToast(
           '',
-          isEn ? `Unlocked ${offer.title}!` : `${offer.title} 특가 해금 완료!`,
-          isEn ? 'You can equip it anytime in [Style].' : '우측 [꾸미기] 옷장에서 언제든 착용할 수 있어요!'
+          isEn ? `Unlocked ${offer.title}!` : (isJa ? `${offer.title}をセール解放しました！` : `${offer.title} 특가 해금 완료!`),
+          isEn
+            ? 'You can equip it anytime in [Style].'
+            : (isJa ? '右側の［着せ替え］クローゼットでいつでも着用できます！' : '우측 [꾸미기] 옷장에서 언제든 착용할 수 있어요!')
         );
       }
     }
@@ -764,7 +785,9 @@
     const targetApp = app || boundApp;
     const wl = window.Game && window.Game.WishLantern;
     if (!targetApp || !wl) return;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const shapes = wl.SHAPES || [];
     const colors = wl.COLORS || [];
 
@@ -778,13 +801,14 @@
         const thumbUrl = typeof wl.getThumbUrl === 'function'
           ? wl.getThumbUrl(targetApp, sh.id, selectedColorIdx, { cacheOnly: true })
           : '';
+        const shName = isEn ? sh.en : (isJa ? (sh.ja || sh.ko) : sh.ko);
         btn.innerHTML = `
           <div class="mshop-shape-thumb-wrap">
             <img class="mshop-shape-thumb" ${thumbUrl ? `src="${thumbUrl}"` : ''} alt="" draggable="false" />
           </div>
           <div class="mshop-shape-info">
-            <div class="mshop-shape-name title-font">${isEn ? sh.en : sh.ko}</div>
-            <div class="mshop-shape-cost">${isEn ? `${sh.cost} Sand` : `별모래 ${sh.cost}`}</div>
+            <div class="mshop-shape-name title-font">${shName}</div>
+            <div class="mshop-shape-cost">${isEn ? `${sh.cost} Sand` : (isJa ? `星の砂 ${sh.cost}` : `별모래 ${sh.cost}`)}</div>
           </div>
         `;
         if (!thumbUrl && typeof wl.queueThumb === 'function') {
@@ -808,7 +832,8 @@
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'mshop-color-chip title-font' + (selectedColorIdx === idx ? ' selected' : '');
-        chip.innerHTML = `<span class="mshop-color-dot" style="background:${col.hex}"></span><span>${isEn ? col.en : col.ko}</span>`;
+        const colName = isEn ? col.en : (isJa ? (col.ja || col.ko) : col.ko);
+        chip.innerHTML = `<span class="mshop-color-dot" style="background:${col.hex}"></span><span>${colName}</span>`;
         chip.addEventListener('click', (e) => {
           e.stopPropagation();
           selectedColorIdx = idx;
@@ -821,7 +846,9 @@
 
     const inputEl = document.getElementById('mshop-wish-input');
     if (inputEl) {
-      inputEl.placeholder = isEn ? 'Leave blank to use your nickname' : '비워두면 닉네임이 달려요';
+      inputEl.placeholder = isEn
+        ? 'Leave blank to use your nickname'
+        : (isJa ? '空欄の場合はニックネームが入ります' : '비워두면 닉네임이 달려요');
     }
 
     const prevCanvas = document.getElementById('mshop-preview-canvas');
@@ -836,11 +863,15 @@
       if (st.festivalRemain > 0) {
         hintEl.textContent = isEn
           ? `Wish Lantern Festival active! (${Math.ceil(st.festivalRemain)}s left)`
-          : `지금 소원 풍등 축제 진행 중! (${Math.ceil(st.festivalRemain)}초 남음)`;
+          : (isJa
+            ? `ただいま願いのランタン祭り開催中！（残り${Math.ceil(st.festivalRemain)}秒）`
+            : `지금 소원 풍등 축제 진행 중! (${Math.ceil(st.festivalRemain)}초 남음)`);
       } else {
         hintEl.textContent = isEn
           ? `Beach lanterns ${st.count}/${st.goal} · Reach 5 for the Lantern Festival!`
-          : `현재 해변 풍등 ${st.count}/${st.goal} · 5개 모이면 풍등 축제!`;
+          : (isJa
+            ? `現在のビーチランタン ${st.count}/${st.goal} · 5個集まるとランタン祭り！`
+            : `현재 해변 풍등 ${st.count}/${st.goal} · 5개 모이면 풍등 축제!`);
       }
     }
 
@@ -854,18 +885,20 @@
       if (isShort) {
         launchBtn.textContent = isEn
           ? `Need ${curShape.cost} Starsand (${shortfall} short)`
-          : `별모래 ${curShape.cost} 필요 (${shortfall}개 부족)`;
+          : (isJa ? `星の砂 ${curShape.cost} 必要 (${shortfall}個不足)` : `별모래 ${curShape.cost} 필요 (${shortfall}개 부족)`);
         showLanternNotice(
           isEn
             ? `You need ${shortfall} more Starsand · Collect from sea treasures, Mochi quiz, or Coco.`
-            : `별모래가 ${shortfall}개 부족해요 · 바닷속 보물·모찌 퀴즈·코코 심부름으로 모아보세요`,
+            : (isJa
+              ? `星の砂が${shortfall}個不足しています · 海の宝物・モチのクイズ・ココのお使いで集めてみましょう`
+              : `별모래가 ${shortfall}개 부족해요 · 바닷속 보물·모찌 퀴즈·코코 심부름으로 모아보세요`),
           false,
           false
         );
       } else {
         launchBtn.textContent = isEn
           ? `Launch Lantern (${curShape.cost} Starsand)`
-          : `별모래 ${curShape.cost} · 소원 풍등 띄우기`;
+          : (isJa ? `星の砂 ${curShape.cost} · 願いのランタンを飛ばす` : `별모래 ${curShape.cost} · 소원 풍등 띄우기`);
         showLanternNotice('', false, false);
       }
     }
@@ -876,7 +909,9 @@
     const grid = document.getElementById('mochi-shop-grid');
     if (!grid || !targetApp) return;
 
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const { dateKey, offers } = buildTodayOfferList(targetApp);
     const curStarsand = Math.max(0, Math.floor(Number(targetApp.treasures && targetApp.treasures.starsand) || 0));
 
@@ -886,15 +921,15 @@
     const balEl = document.getElementById('mochi-shop-balance');
     const timerEl = document.getElementById('mochi-shop-timer');
 
-    if (pillEl) pillEl.textContent = isEn ? 'Beach Craft Workshop' : '바다 공방';
-    if (titleEl) titleEl.textContent = isEn ? "Wish Lanterns & Today's Bundle" : '소원 풍등 & 오늘의 보따리';
+    if (pillEl) pillEl.textContent = isEn ? 'Beach Craft Workshop' : (isJa ? '海の工房' : '바다 공방');
+    if (titleEl) titleEl.textContent = isEn ? "Wish Lanterns & Today's Bundle" : (isJa ? '願いのランタン＆今日の包み' : '소원 풍등 & 오늘의 보따리');
     if (subEl) {
       subEl.textContent = isEn
         ? 'Craft custom sky lanterns or browse daily refreshed beach treasures.'
-        : '나만의 풍등을 띄우거나 매일 바뀌는 해변 보따리를 구경해 보세요.';
+        : (isJa ? '自分だけのランタンを飛ばしたり、毎日変わるビーチの包みを見てみましょう。' : '나만의 풍등을 띄우거나 매일 바뀌는 해변 보따리를 구경해 보세요.');
     }
-    if (balEl) balEl.textContent = isEn ? `Starsand ${curStarsand}` : `보유 별모래 ${curStarsand}`;
-    if (timerEl) timerEl.textContent = getTimeUntilKstMidnightText(isEn);
+    if (balEl) balEl.textContent = isEn ? `Starsand ${curStarsand}` : (isJa ? `所持 星の砂 ${curStarsand}` : `보유 별모래 ${curStarsand}`);
+    if (timerEl) timerEl.textContent = getTimeUntilKstMidnightText(lang);
 
     renderLanternPane(targetApp);
 
@@ -907,16 +942,18 @@
         ? `<img class="mshop-thumb" src="${offer.thumbUrl}" alt="" />`
         : '';
 
+      const origPriceTxt = isEn ? `${offer.origPrice} Sand` : (isJa ? `星の砂 ${offer.origPrice}` : `별모래 ${offer.origPrice}`);
+      const nowPriceTxt = isEn ? `${offer.price} Sand` : (isJa ? `星の砂 ${offer.price}` : `별모래 ${offer.price}`);
       const priceHtml = offer.origPrice > offer.price
-        ? `<span class="mshop-price-orig">${isEn ? `${offer.origPrice} Sand` : `별모래 ${offer.origPrice}`}</span> <span class="mshop-price-now">${isEn ? `${offer.price} Sand` : `별모래 ${offer.price}`}</span>`
-        : `<span class="mshop-price-now">${isEn ? `${offer.price} Sand` : `별모래 ${offer.price}`}</span>`;
+        ? `<span class="mshop-price-orig">${origPriceTxt}</span> <span class="mshop-price-now">${nowPriceTxt}</span>`
+        : `<span class="mshop-price-now">${nowPriceTxt}</span>`;
 
       const canAfford = curStarsand >= offer.price;
       const btnText = offer.owned
         ? (offer.slotType.startsWith('daily_')
-          ? (isEn ? 'Bought Today' : '오늘 구매 완료')
-          : (isEn ? 'Owned' : '보유 중'))
-        : (isEn ? `Buy (${offer.price})` : `별모래 ${offer.price} 구매`);
+          ? (isEn ? 'Bought Today' : (isJa ? '本日購入済み' : '오늘 구매 완료'))
+          : (isEn ? 'Owned' : (isJa ? '所持中' : '보유 중')))
+        : (isEn ? `Buy (${offer.price})` : (isJa ? `星の砂 ${offer.price}で購入` : `별모래 ${offer.price} 구매`));
 
       card.innerHTML = `
         <div class="mshop-card-top">

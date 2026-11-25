@@ -81,10 +81,14 @@ const _MARSHMALLOW_BTN_I18N_MAP = {
   'dalsu.bubble_quiz_tiny_note': { ko: '3분 동안 꼬마 요정(0.62x) 변신 유지', en: 'Staying Tiny Fairy (0.62x) for 3 minutes' }
 };
 function mulseomT(key, vars, fallback) {
+  const lang = mulseomLang();
+  if (lang === 'ja' && window.Game && typeof window.Game.t === 'function') {
+    const res = window.Game.t(key, vars, fallback);
+    if (res && res !== key) return res;
+  }
   const inlineEntry = key ? _MARSHMALLOW_BTN_I18N_MAP[key] : null;
   if (inlineEntry) {
-    const lang = mulseomLang();
-    let txt = lang === 'en' ? inlineEntry.en : inlineEntry.ko;
+    let txt = lang === 'en' ? inlineEntry.en : (lang === 'ja' && inlineEntry.ja ? inlineEntry.ja : inlineEntry.ko);
     if (vars && typeof vars === 'object') {
       txt = String(txt).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
     }
@@ -167,11 +171,35 @@ const NICK_SUFFIXES_EN = [
   'Beach', 'Cove', 'Snorkel', 'Glider', 'Napper'
 ];
 
+const RANDOM_NICKNAMES_JA = [
+  'さざ波ダイバー', '泡の探検隊', '波間のお散歩', 'サンゴ収集家', '月光スイマー',
+  'わたあめフロート', '貝殻探検家', 'ソーダ海ぼーっと', '夕凪スイマー', 'ぷくぷく旅人',
+  'ちびサーファー', '子ザメ団', 'ラッコの相棒', 'クジラの歌', '天の川クラゲ',
+  'エメラルドあざらし', 'ピーチサンゴ', '星砂の妖精', '虹色の貝殻', 'シーグラス集め',
+  '青いマンタ', 'ミントウミガメ', '雲の波乗り', '小石スイマー', '陽だまりエイ',
+  '真珠貝の夢', 'コーラルドリーマー', 'カクレクマノミ相棒', '三日月クジラ', 'ラベンダーの波',
+  'シャーベット波', '潮風の守り手', '深海の星', '紫タツノオトシゴ', 'ぷるぷるクラゲ'
+];
+
+const NICK_PREFIXES_JA = [
+  'さざ波', '水玉', '波間', 'サンゴ', '月光', 'わたあめ', 'ソーダ', '夕凪', 'ぷくぷく', '星砂',
+  'エメラルド', 'シーグラス', '虹色', '天の川', '三日月', 'ミント', 'ピーチ', 'ラベンダー', '陽だまり', '真珠',
+  'コーラル', '青い', 'ふわふわ', 'ぽかぽか', 'きらきら', '潮風', 'ちび', '夢見る', '歌う', '星明かり'
+];
+
+const NICK_SUFFIXES_JA = [
+  'ダイバー', '探検家', '散歩者', 'コレクター', 'スイマー', '旅人', 'サーファー', 'お友だち',
+  'ラッコ', 'イルカ', 'ウミガメ', 'クラゲ', 'マンタ', 'エイ', 'タツノオトシゴ', 'ペンギン', 'ベルーガ',
+  'クジラ', 'アザラシ', 'フグ', 'ヒトデ', '貝殻', 'サンゴ礁', '妖精', '隊長', 'キャプテン', '相棒'
+];
+
 function generateUniqueOceanNickname(excludeSet = null, langOverride = null) {
-  const isEn = (langOverride || mulseomLang()) === 'en';
-  const presets = isEn ? RANDOM_NICKNAMES_EN : RANDOM_NICKNAMES;
-  const prefixes = isEn ? NICK_PREFIXES_EN : NICK_PREFIXES;
-  const suffixes = isEn ? NICK_SUFFIXES_EN : NICK_SUFFIXES;
+  const activeLang = langOverride || mulseomLang();
+  const isEn = activeLang === 'en';
+  const isJa = activeLang === 'ja';
+  const presets = isEn ? RANDOM_NICKNAMES_EN : (isJa ? RANDOM_NICKNAMES_JA : RANDOM_NICKNAMES);
+  const prefixes = isEn ? NICK_PREFIXES_EN : (isJa ? NICK_PREFIXES_JA : NICK_PREFIXES);
+  const suffixes = isEn ? NICK_SUFFIXES_EN : (isJa ? NICK_SUFFIXES_JA : NICK_SUFFIXES);
   const maxLen = isEn ? 10 : 12;
   const isExcluded = name => {
     if (!name || name.length > maxLen) return true;
@@ -546,8 +574,9 @@ const SECRET_SPOT_DIVER_CONFIGS = {};
 
 const ALL_NPC_NAMES = new Set([
   ...NPC_CONFIGS.map(c => c.name),
-  '파도', '윤슬', '조개', '마시', '젤리', '달빛',
-  'Pado', 'Yoonseul', 'Jogae', 'Marshi', 'Jelly', 'Dalbit',
+  '파도', '윤슬', '조개', '마시', '젤리', '달빛', '우파', '모찌', '코코',
+  'Pado', 'Yoonseul', 'Jogae', 'Marshi', 'Jelly', 'Dalbit', 'Upa', 'Mochi', 'Coco',
+  'パド', 'ユンスル', 'カイ', 'マシ', 'ジェリー', 'ツキアカリ', 'ウパ', 'モチ', 'ココ',
   '파도멍낮잠러', '에메랄드수영러', '조개수집산책러', '윤슬친구', '보글서퍼', '달빛몽상가',
   'WaveNap', 'EmeraldFin', 'ShellWalker', 'RippleMate', 'BubbleSurf', 'MoonDreamer'
 ]);
@@ -584,7 +613,7 @@ function _snapshotMainLocaleOriginals() {
 
 function syncMainDataLocale(lang, app = null) {
   _snapshotMainLocaleOriginals();
-  const targetLang = lang === 'en' ? 'en' : 'ko';
+  const targetLang = (lang === 'en' || lang === 'ja') ? lang : 'ko';
   SWIM_STYLES.forEach(s => {
     s.label = mulseomT(`swim.${s.id}_btn`, s._koLabel);
     s.desc = mulseomT(`swim.${s.id}_desc`, s._koDesc);
@@ -1566,10 +1595,12 @@ class OceanMetaverseApp {
       runWhenEntered(() => {
         if (this.activeSpace !== 'public' || !this._axolotlLabel || this.isWardrobeOpen) return;
         if (typeof this._getModalThrottleIntervalMs === 'function' && this._getModalThrottleIntervalMs() > 0) return;
-        const isEn = mulseomLang() === 'en';
-        const welcomeBubbleText = isEn
+        const lang = mulseomLang();
+        const welcomeBubbleText = lang === 'en'
           ? 'Welcome! Want me to read your ocean fortune today?'
-          : '안녕! 처음 왔구나, 오늘 네 바다 운세 뽑아줄까?';
+          : (lang === 'ja'
+            ? 'ようこそ！初めて来たんだね、今日の海みくじを引いてみる？'
+            : '안녕! 처음 왔구나, 오늘 네 바다 운세 뽑아줄까?');
         this.showSpeechBubble(this._axolotlLabel, welcomeBubbleText, 9.5, {
           onClick: () => {
             this._dismissStarterControlHint();
@@ -3362,7 +3393,7 @@ class OceanMetaverseApp {
     }
     if (this.world && this.world.cocoQuestOtter && this.world.cocoQuestOtter.group) {
       this._cocoLabel = this._createCharacterLabel(
-        mulseomLang() === 'en' ? 'Coco' : '코코',
+        mulseomLang() === 'en' ? 'Coco' : (mulseomLang() === 'ja' ? 'ココ' : '코코'),
         false,
         this.world.cocoQuestOtter.group,
         null,
@@ -4242,12 +4273,14 @@ class OceanMetaverseApp {
       }
       if (pInst && pInst.root) {
         const target = pInst.creatureAdapter || pInst;
-        const isEn = mulseomLang() === 'en';
+        const lang = mulseomLang();
         this.showCustomFishSpeechBubble(
           target,
-          isEn
-            ? 'Here I am! Help Coco on the beach or collect sea treasures to grow me up! 🌊'
-            : '여기야! 해변의 수달 코코 부탁이나 바닷속 보물을 모으면 내가 쑥쑥 자랄 먹이랑 별모래를 얻을 수 있대! 🌊',
+          lang === 'en'
+            ? 'Here I am! Help Coco on the beach or collect sea treasures to grow me up!'
+            : (lang === 'ja'
+              ? 'ここだよ！浜辺のラッコ「ココ」のお願いや海の宝物を集めると、私が育つエサや星の砂がもらえるよ！'
+              : '여기야! 해변의 수달 코코 부탁이나 바닷속 보물을 모으면 내가 쑥쑥 자랄 먹이랑 별모래를 얻을 수 있대!'),
           7.5,
           () => {
             this._openPublicMyFishFromBadgeOrBubble(outingFish);
@@ -4257,11 +4290,11 @@ class OceanMetaverseApp {
       if (!(opts && opts.silentToast) && !this.isLoggedInAccount() && !this._hasShownGuestFirstOutingToast) {
         this._hasShownGuestFirstOutingToast = true;
         const outName = outingFish.name || this._getDefaultBabyFishName(outingFish.species);
-        const isEn = mulseomLang() === 'en';
+        const lang = mulseomLang();
         this.showToast(
-          '✨',
-          isEn ? `Save ${outName} so you don't lose them?` : `방금 태어난 ${outName}, 사라지지 않게 저장해 둘까요?`,
-          isEn ? 'Tap here to sign in in 3 seconds and keep your fish & starsand!' : '여기를 눌러 3초 만에 로그인하면 내 물고기와 별모래가 영구 보관돼요!',
+          '',
+          lang === 'en' ? `Save ${outName} so you don't lose them?` : (lang === 'ja' ? `生まれたばかりの${outName}、消えないように保存しますか？` : `방금 태어난 ${outName}, 사라지지 않게 저장해 둘까요?`),
+          lang === 'en' ? 'Tap here to sign in in 3 seconds and keep your fish & starsand!' : (lang === 'ja' ? 'ここをタップして3秒でGoogleログインすると、お魚と星の砂が永久保管されます！' : '여기를 눌러 3초 만에 로그인하면 내 물고기와 별모래가 영구 보관돼요!'),
           7800,
           () => {
             if (typeof this.openAccountModal === 'function') {
@@ -4302,11 +4335,11 @@ class OceanMetaverseApp {
         if (!this.isLoggedInAccount() && outingFishNow && !this._hasShownGuestFirstOutingToast) {
           this._hasShownGuestFirstOutingToast = true;
           const outName = outingFishNow.name || this._getDefaultBabyFishName(outingFishNow.species);
-          const isEn = mulseomLang() === 'en';
+          const lang = mulseomLang();
           this.showToast(
-            '✨',
-            isEn ? `Save ${outName} so you don't lose them?` : `방금 태어난 ${outName}, 사라지지 않게 저장해 둘까요?`,
-            isEn ? 'Tap here to sign in in 3 seconds and keep your fish & starsand!' : '여기를 눌러 3초 만에 로그인하면 내 물고기와 별모래가 영구 보관돼요!',
+            '',
+            lang === 'en' ? `Save ${outName} so you don't lose them?` : (lang === 'ja' ? `生まれたばかりの${outName}、消えないように保存しますか？` : `방금 태어난 ${outName}, 사라지지 않게 저장해 둘까요?`),
+            lang === 'en' ? 'Tap here to sign in in 3 seconds and keep your fish & starsand!' : (lang === 'ja' ? 'ここをタップして3秒でGoogleログインすると、お魚と星の砂が永久保管されます！' : '여기를 눌러 3초 만에 로그인하면 내 물고기와 별모래가 영구 보관돼요!'),
             7800,
             () => {
               if (typeof this.openAccountModal === 'function') {
@@ -4373,11 +4406,11 @@ class OceanMetaverseApp {
       if (!(opts && opts.silentToast) && !this.isLoggedInAccount() && outingFishNow && !this._hasShownGuestFirstOutingToast) {
         this._hasShownGuestFirstOutingToast = true;
         const outName = outingFishNow.name || this._getDefaultBabyFishName(outingFishNow.species);
-        const isEn = mulseomLang() === 'en';
+        const lang = mulseomLang();
         this.showToast(
-          '✨',
-          isEn ? `Save ${outName} so you don't lose them?` : `방금 태어난 ${outName}, 사라지지 않게 저장해 둘까요?`,
-          isEn ? 'Tap here to sign in in 3 seconds and keep your fish & starsand!' : '여기를 눌러 3초 만에 로그인하면 내 물고기와 별모래가 영구 보관돼요!',
+          '',
+          lang === 'en' ? `Save ${outName} so you don't lose them?` : (lang === 'ja' ? `生まれたばかりの${outName}、消えないように保存しますか？` : `방금 태어난 ${outName}, 사라지지 않게 저장해 둘까요?`),
+          lang === 'en' ? 'Tap here to sign in in 3 seconds and keep your fish & starsand!' : (lang === 'ja' ? 'ここをタップして3秒でGoogleログインすると、お魚と星の砂が永久保管されます！' : '여기를 눌러 3초 만에 로그인하면 내 물고기와 별모래가 영구 보관돼요!'),
           7800,
           () => {
             if (typeof this.openAccountModal === 'function') {
@@ -5938,7 +5971,9 @@ class OceanMetaverseApp {
           ? '🏝️'
           : (target.seatKindId === 'linen_towel' ? '🧺' : (isCanopyBedLie ? '🛏️' : '🪑')));
       const toastTitle = isMoonSwing
-        ? (mulseomLang() === 'en' ? 'Swaying on the Bali Rattan Crescent Swing' : '발리 라탄 초승달 그네에 앉았어요')
+        ? (mulseomLang() === 'en'
+          ? 'Swaying on the Bali Rattan Crescent Swing'
+          : (mulseomLang() === 'ja' ? 'バリラタン三日月ブランコに座りました' : '발리 라탄 초승달 그네에 앉았어요'))
         : (target.seatKindId === 'hammock'
           ? mulseomT('hud.rested_hammock', null, '해변 해먹에 누웠어요')
           : (target.seatKindId === 'linen_towel'
@@ -8000,12 +8035,14 @@ class OceanMetaverseApp {
       this.sound.ensureReady();
       this.sound.playPop();
     }
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     if (!this.isLoggedInAccount()) {
       this.showToast(
-        '🏝️',
-        isEn ? 'Sign in to create your private beach invite link!' : '로그인하면 나만의 해변 초대 링크를 만들 수 있어요!',
-        isEn ? 'Log in in 3 seconds and invite friends to your beach.' : '3초 만에 로그인하고 친구를 내 해변에 초대해 보세요.',
+        '',
+        isEn ? 'Sign in to create your private beach invite link!' : (isJa ? 'ログインするとマイビーチの招待リンクを作成できます！' : '로그인하면 나만의 해변 초대 링크를 만들 수 있어요!'),
+        isEn ? 'Log in in 3 seconds and invite friends to your beach.' : (isJa ? '3秒でGoogleログインしてお友だちをビーチに招待しましょう。' : '3초 만에 로그인하고 친구를 내 해변에 초대해 보세요.'),
         4600
       );
       if (typeof this.openAccountModal === 'function') {
@@ -8027,11 +8064,11 @@ class OceanMetaverseApp {
       : 'https://mulseom.pages.dev';
     const inviteUrl = this.getMyInviteShareUrl('beach');
     const shareTitle = isEn
-      ? `🏝️ Visit ${myName}'s Private Beach in MULSEOM!`
-      : `🏝️ [물섬] ${myName}님의 프라이빗 해변에 놀러 오세요!`;
+      ? `Visit ${myName}'s Private Beach in MULSEOM!`
+      : (isJa ? `[水の島] ${myName}さんのプライベートビーチに遊びに来ませんか！` : `[물섬] ${myName}님의 프라이빗 해변에 놀러 오세요!`);
     const shareText = isEn
-      ? `Come visit ${myName}'s secret beach and leave a shell message! 🫧`
-      : `${myName}님이 꾸민 비밀 해변에 놀러 와서 물고기도 구경하고 조개편지도 남겨줘! 🫧`;
+      ? `Come visit ${myName}'s secret beach and leave a shell message!`
+      : (isJa ? `${myName}さんが飾った秘密のビーチに遊びに来て、お魚を見たり貝殻の手紙を残したりしてね！` : `${myName}님이 꾸민 비밀 해변에 놀러 와서 물고기도 구경하고 조개편지도 남겨줘!`);
 
     let sharedNative = false;
     let userCancelled = false;
@@ -8072,11 +8109,11 @@ class OceanMetaverseApp {
       } catch (e) {}
     }
     this.showToast(
-      '🔗',
+      '',
       copied
-        ? (isEn ? 'Beach invite link copied!' : '내 해변 초대 링크를 복사했어요!')
-        : (isEn ? 'Ready to invite friends!' : '초대 링크가 준비되었어요!'),
-      isEn ? 'Paste it in a chat to invite your friends right to your beach.' : '카톡이나 메시지에 붙여넣으면 친구가 바로 내 해변에 놀러 와요!',
+        ? (isEn ? 'Beach invite link copied!' : (isJa ? 'マイビーチの招待リンクをコピーしました！' : '내 해변 초대 링크를 복사했어요!'))
+        : (isEn ? 'Ready to invite friends!' : (isJa ? '招待リンクが準備できました！' : '초대 링크가 준비되었어요!')),
+      isEn ? 'Paste it in a chat to invite your friends right to your beach.' : (isJa ? 'LINEやメッセージに貼り付けると、お友だちがすぐマイビーチに遊びに来られます！' : '카톡이나 메시지에 붙여넣으면 친구가 바로 내 해변에 놀러 와요!'),
       4600
     );
   }
@@ -8124,7 +8161,9 @@ class OceanMetaverseApp {
       this.sound.ensureReady();
       this.sound.playPop();
     }
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const url = this.getMyInviteShareUrl('general');
     const isMember = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
     const myName = (isMember && typeof this._getCurrentOwnerName === 'function')
@@ -8133,10 +8172,14 @@ class OceanMetaverseApp {
     const text = myName
       ? (isEn
           ? `Come visit ${myName}'s secret beach in MULSEOM and claim your welcome gift!\n${url}`
-          : `🌊 ${myName}님의 물섬 해변에 놀러 오세요! 가입하면 우리 둘 다 환영 별모래 +30 선물 받아요 ✨\n${url}`)
+          : (isJa
+              ? `${myName}さんの水の島ビーチに遊びに来ませんか！登録するとお互いに歓迎の星の砂 +30 がもらえます\n${url}`
+              : `${myName}님의 물섬 해변에 놀러 오세요! 가입하면 우리 둘 다 환영 별모래 +30 선물 받아요\n${url}`))
       : (isEn
-          ? `A peaceful 3D ocean in your browser, MULSEOM 🌊\n${url}`
-          : `🌊 파도 소리가 흐르는 나만의 작은 바다, 물섬(MULSEOM)\n설치 없이 3초 만에 입수해 보세요 🐚✨\n${url}`);
+          ? `A peaceful 3D ocean in your browser, MULSEOM\n${url}`
+          : (isJa
+              ? `波音が流れるちいさな海、水の島(MULSEOM)\nインストール不要で3秒で海に入れます\n${url}`
+              : `파도 소리가 흐르는 나만의 작은 바다, 물섬(MULSEOM)\n설치 없이 3초 만에 입수해 보세요\n${url}`));
     let copied = false;
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -8161,11 +8204,11 @@ class OceanMetaverseApp {
       this.sound.playTreasureChime();
     }
     this.showToast(
-      '🐚',
+      '',
       copied
-        ? (isEn ? 'Invite link copied!' : '초대 문구와 링크가 복사되었어요!')
-        : (isEn ? 'Invite link ready!' : '초대 링크가 준비되었어요!'),
-      isEn ? 'Paste it in any chat to invite a friend.' : '카톡이나 메시지에 붙여넣어 친구를 물섬으로 초대해 보세요!'
+        ? (isEn ? 'Invite link copied!' : (isJa ? '招待メッセージとリンクをコピーしました！' : '초대 문구와 링크가 복사되었어요!'))
+        : (isEn ? 'Invite link ready!' : (isJa ? '招待リンクが準備できました！' : '초대 링크가 준비되었어요!')),
+      isEn ? 'Paste it in any chat to invite a friend.' : (isJa ? 'LINEやメッセージに貼り付けてお友だちを水の島に招待しましょう！' : '카톡이나 메시지에 붙여넣어 친구를 물섬으로 초대해 보세요!')
     );
   }
 
@@ -8174,12 +8217,16 @@ class OceanMetaverseApp {
       this.sound.ensureReady();
       this.sound.playPop();
     }
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const shareUrl = this.getMyInviteShareUrl('shell');
-    const title = isEn ? 'Wave Shell Letter — MULSEOM' : '파도 조개편지 — 물섬';
+    const title = isEn ? 'Wave Shell Letter — MULSEOM' : (isJa ? '波の貝殻の手紙 — 水の島' : '파도 조개편지 — 물섬');
     const body = isEn
-      ? 'Float an anonymous worry or wish on MULSEOM Beach and receive warm replies across the waves 🐚'
-      : '방금 물섬 바다에 조개편지를 띄웠어요 🐚 너도 고민이나 소원을 띄워보면 파도를 타고 따뜻한 답장이 와요!';
+      ? 'Float an anonymous worry or wish on MULSEOM Beach and receive warm replies across the waves'
+      : (isJa
+          ? '水の島の海に貝殻の手紙を流しました。悩みや願いを流すと、波に乗って温かい返事が届きます！'
+          : '방금 물섬 바다에 조개편지를 띄웠어요. 너도 고민이나 소원을 띄워보면 파도를 타고 따뜻한 답장이 와요!');
     const textWithUrl = `${body}\n${shareUrl}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -8209,8 +8256,8 @@ class OceanMetaverseApp {
       } catch (e) {}
     }
     this.showToast(
-      '🐚',
-      isEn ? (copied ? 'Shell letter invite copied!' : 'Link ready!') : (copied ? '조개편지 초대 링크를 복사했어요!' : '공유 링크가 준비되었어요!'),
+      '',
+      isEn ? (copied ? 'Shell letter invite copied!' : 'Link ready!') : (isJa ? (copied ? '貝殻の手紙の招待リンクをコピーしました！' : '共有リンクが準備できました！') : (copied ? '조개편지 초대 링크를 복사했어요!' : '공유 링크가 준비되었어요!')),
       shareUrl,
       4000
     );
@@ -8285,7 +8332,9 @@ class OceanMetaverseApp {
     if (auth && status.inviteCode) {
       auth.inviteCode = status.inviteCode;
     }
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const claimed = Array.isArray(status.claimedTiers) ? status.claimedTiers : [];
     const claimable = Array.isArray(status.claimableTiers) ? status.claimableTiers : [];
     const autoFriends = Array.isArray(status.autoFriends) ? status.autoFriends : [];
@@ -8343,13 +8392,13 @@ class OceanMetaverseApp {
         this.sound.playTreasureChime(this.playerPos);
       }
       this.showToast(
-        '🎉',
+        '',
         inviterName
-          ? (isEn ? `Arrived via ${inviterName}'s invite!` : `${inviterName}님의 초대로 물섬에 도착했어요!`)
-          : (isEn ? 'Arrived via a friend invite!' : '친구 초대로 물섬에 도착했어요!'),
+          ? (isEn ? `Arrived via ${inviterName}'s invite!` : (isJa ? `${inviterName}さんの招待で水の島に到着しました！` : `${inviterName}님의 초대로 물섬에 도착했어요!`))
+          : (isEn ? 'Arrived via a friend invite!' : (isJa ? 'お友だちの招待で水の島に到着しました！' : '친구 초대로 물섬에 도착했어요!')),
         isEn
           ? 'Welcome gift: +30 Starsand & automatically linked as Ocean Friends!'
-          : '환영 별모래 +30과 바다 친구 연결 선물을 받았어요!',
+          : (isJa ? '歓迎の星の砂 +30 と海のお友だち登録プレゼントを受け取りました！' : '환영 별모래 +30과 바다 친구 연결 선물을 받았어요!'),
         5600
       );
     }
@@ -8368,8 +8417,8 @@ class OceanMetaverseApp {
       this._invitePendingNotifiedOnce = true;
       this.showToast(
         '',
-        isEn ? 'Your invited friend joined MULSEOM!' : '초대한 친구가 물섬에 도착했어요!',
-        isEn ? 'Open Invite Gift Box to claim your exclusive reward!' : '초대 선물함에서 한정 보상을 받아보세요!',
+        isEn ? 'Your invited friend joined MULSEOM!' : (isJa ? '招待したお友だちが水の島に到着しました！' : '초대한 친구가 물섬에 도착했어요!'),
+        isEn ? 'Open Invite Gift Box to claim your exclusive reward!' : (isJa ? '招待ギフトボックスから限定報酬を受け取りましょう！' : '초대 선물함에서 한정 보상을 받아보세요!'),
         5200
       );
     }
@@ -8410,11 +8459,13 @@ class OceanMetaverseApp {
     }
     const auth = this._cloudAuth();
     if (!auth || typeof auth.claimInviteReward !== 'function') return null;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const res = await auth.claimInviteReward(tierKey);
     if (!res || !res.ok) {
       if (!opts.silentToast) {
-        this.showToast('🎁', isEn ? 'Reward condition not met yet.' : '아직 초대 조건이 채워지지 않았어요.', '', 3200);
+        this.showToast('', isEn ? 'Reward condition not met yet.' : (isJa ? 'まだ招待条件を満たしていません。' : '아직 초대 조건이 채워지지 않았어요.'), '', 3200);
       }
       return res;
     }
@@ -8447,16 +8498,16 @@ class OceanMetaverseApp {
         }
         if (tierKey === 'inviter_1') {
           this.showToast(
-            '✨',
-            isEn ? 'Unlocked Starlight Bottle Lantern + 30 Starsand!' : '별빛 병편지 등불 + 별모래 30개를 받았어요!',
-            isEn ? 'Place it in Decorate mode on your Private Beach.' : '내 해변 [꾸미기]에서 한정 등불을 바로 배치해 보세요!',
+            '',
+            isEn ? 'Unlocked Starlight Bottle Lantern + 30 Starsand!' : (isJa ? '星明かりのボトルランタン＋星の砂30個を受け取りました！' : '별빛 병편지 등불 + 별모래 30개를 받았어요!'),
+            isEn ? 'Place it in Decorate mode on your Private Beach.' : (isJa ? 'マイビーチの［模様替え］から限定ランタンを配置してみましょう！' : '내 해변 [꾸미기]에서 한정 등불을 바로 배치해 보세요!'),
             4800
           );
         } else if (tierKey === 'inviter_3') {
           this.showToast(
-            '🌌',
-            isEn ? 'Unlocked Milky Way Starlight Aura!' : '은하수 별빛 오라를 해금했어요!',
-            isEn ? 'Equip it on your adult fish in My Fish Style!' : '성체 물고기 [꾸미기]에서 은하수 별빛 오라를 입혀보세요!',
+            '',
+            isEn ? 'Unlocked Milky Way Starlight Aura!' : (isJa ? '天の川の星光オーラを解放しました！' : '은하수 별빛 오라를 해금했어요!'),
+            isEn ? 'Equip it on your adult fish in My Fish Style!' : (isJa ? '成魚のお魚［着せ替え］で天の川の星光オーラをまとわせてみましょう！' : '성체 물고기 [꾸미기]에서 은하수 별빛 오라를 입혀보세요!'),
             4800
           );
         }
@@ -8502,7 +8553,9 @@ class OceanMetaverseApp {
   }
 
   _renderInviteRewardModal() {
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const isLoggedIn = Boolean(this.isLoggedInAccount && this.isLoggedInAccount());
     const st = this.inviteStatus || {};
     const invitedCount = isLoggedIn ? Math.max(0, Number(st.invitedCount) || 0) : 0;
@@ -8628,7 +8681,7 @@ class OceanMetaverseApp {
         invitees.forEach(item => {
           const chip = document.createElement('span');
           chip.className = 'invite-joined-chip title-font';
-          chip.textContent = (item && item.name) ? item.name : (isEn ? 'New Ocean Friend' : '새 바다 친구');
+          chip.textContent = (item && item.name) ? item.name : (isEn ? 'New Ocean Friend' : (isJa ? '新しい海のお友だち' : '새 바다 친구'));
           joinedChips.appendChild(chip);
         });
         joinedBox.classList.remove('hidden');
@@ -8739,8 +8792,10 @@ class OceanMetaverseApp {
     const returnItems = Array.isArray(rawReturnItems) ? rawReturnItems.slice(0, 2) : [];
 
     this._welcomeBriefShownThisSession = true;
-    const isEn = mulseomLang() === 'en';
-    const myNick = String((this.player && this.player.config && this.player.config.name) || '다이버').trim();
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const myNick = String((this.player && this.player.config && this.player.config.name) || (isEn ? 'Diver' : (isJa ? 'ダイバー' : '다이버'))).trim();
     const escWb = s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const withKoSubject = word => {
       const s = String(word || '').trim();
@@ -8753,17 +8808,17 @@ class OceanMetaverseApp {
     };
 
     if (titleEl) {
-      titleEl.textContent = isEn ? `Welcome back, ${myNick}!` : `${myNick}님, 다시 오셨군요!`;
+      titleEl.textContent = isEn ? `Welcome back, ${myNick}!` : (isJa ? `${myNick}さん、おかえりなさい！` : `${myNick}님, 다시 오셨군요!`);
     }
     if (subEl) {
       if (pendingGift) {
         subEl.textContent = isEn
           ? 'Your fish brought back a gift from the sea.'
-          : '내 물고기가 바다에서 선물을 물어왔어요.';
+          : (isJa ? 'お魚が海からプレゼントを運んできてくれました。' : '내 물고기가 바다에서 선물을 물어왔어요.');
       } else {
         subEl.textContent = isEn
           ? 'New ocean news arrived while you were away.'
-          : '내가 없던 사이 바다에 새로운 소식이 도착했어요.';
+          : (isJa ? '留守の間に海へ新しいお知らせが届きました。' : '내가 없던 사이 바다에 새로운 소식이 도착했어요.');
       }
     }
 
@@ -8786,8 +8841,8 @@ class OceanMetaverseApp {
       if (showGiftToast) {
         this.showToast(
           '',
-          isEn ? `Received ${pendingGift.fishName}'s gift!` : `${pendingGift.fishName}의 바다 선물을 받았어요!`,
-          isEn ? `Starsand +${pendingGift.starsand} · Fish Food +${pendingGift.food}` : `별모래 +${pendingGift.starsand} · 물고기 먹이 +${pendingGift.food}`,
+          isEn ? `Received ${pendingGift.fishName}'s gift!` : (isJa ? `${pendingGift.fishName}からの海のプレゼントを受け取りました！` : `${pendingGift.fishName}의 바다 선물을 받았어요!`),
+          isEn ? `Starsand +${pendingGift.starsand} · Fish Food +${pendingGift.food}` : (isJa ? `星の砂 +${pendingGift.starsand} · お魚のエサ +${pendingGift.food}` : `별모래 +${pendingGift.starsand} · 물고기 먹이 +${pendingGift.food}`),
           4400
         );
       }
@@ -8803,10 +8858,10 @@ class OceanMetaverseApp {
       row.className = 'wb-row';
       row.innerHTML = `
         <div class="wb-row-left">
-          <div class="wb-row-title">${isEn ? `${escWb(pendingGift.fishName)} brought an ocean gift!` : `${escWb(withKoSubject(pendingGift.fishName))} 바다에서 선물을 물어왔어요!`}</div>
-          <div class="wb-row-desc">${isEn ? 'A shiny gift found while swimming around the sea' : '넓은 바다를 헤엄치다 주워온 반짝이는 선물이에요'}</div>
+          <div class="wb-row-title">${isEn ? `${escWb(pendingGift.fishName)} brought an ocean gift!` : (isJa ? `${escWb(pendingGift.fishName)}が海からプレゼントを運んできました！` : `${escWb(withKoSubject(pendingGift.fishName))} 바다에서 선물을 물어왔어요!`)}</div>
+          <div class="wb-row-desc">${isEn ? 'A shiny gift found while swimming around the sea' : (isJa ? '広い海を泳ぎながら見つけてきたキラキラの贈り物です' : '넓은 바다를 헤엄치다 주워온 반짝이는 선물이에요')}</div>
         </div>
-        <span class="wb-row-badge title-font">${isEn ? `+${pendingGift.starsand} · +${pendingGift.food} Food` : `별모래 +${pendingGift.starsand} · 먹이 +${pendingGift.food}`}</span>
+        <span class="wb-row-badge title-font">${isEn ? `+${pendingGift.starsand} · +${pendingGift.food} Food` : (isJa ? `星の砂 +${pendingGift.starsand} · エサ +${pendingGift.food}` : `별모래 +${pendingGift.starsand} · 먹이 +${pendingGift.food}`)}</span>
       `;
       listEl.appendChild(row);
     }
@@ -8821,7 +8876,7 @@ class OceanMetaverseApp {
         <div class="wb-row-left">
           <div class="wb-row-title">${it.html || ''}</div>
         </div>
-        <span class="wb-row-badge title-font">${escWb(it.go || (isEn ? 'Open' : '보기'))} ›</span>
+        <span class="wb-row-badge title-font">${escWb(it.go || (isEn ? 'Open' : (isJa ? '見る' : '보기')))} ›</span>
       `;
       itemRow.addEventListener('click', () => {
         if (this.sound) {
@@ -8840,9 +8895,9 @@ class OceanMetaverseApp {
     });
 
     if (pendingGift) {
-      claimBtn.textContent = isEn ? 'Claim Ocean Gift' : '바다 선물 받기';
+      claimBtn.textContent = isEn ? 'Claim Ocean Gift' : (isJa ? '海のプレゼントを受け取る' : '바다 선물 받기');
     } else {
-      claimBtn.textContent = isEn ? 'OK' : '확인';
+      claimBtn.textContent = isEn ? 'OK' : (isJa ? '確認' : '확인');
     }
 
     claimBtn.onclick = () => {
@@ -8892,67 +8947,84 @@ class OceanMetaverseApp {
   }
 
   _pickPastLifeCreature(rawName, salt = 0) {
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const modifiers = isEn ? [
       'Serene Dawn', 'Deep Current', 'Clear Sunlit', 'Steadfast Coral', 'Warm Tide',
       'Silver Moonlit', 'Calm Ripple', 'Unbridled Wave', 'Gentle Breeze', 'Starlight-Bearing',
       'Azure Abyssal', 'Morning Mist', 'Unhurried High-Tide', 'True Channel', 'Crystal Shallows',
       'Steady Sea-Wind', 'Still Horizon', 'Lustrous Pearl', 'Mild Sunbeam', 'Open-Ocean'
+    ] : (isJa ? [
+      '静かな夜明けの', '深い海流の', '澄んださざ波の', '揺るぎないサンゴの', '温かな潮流の',
+      '銀色の月光の', '穏やかな波間の', '自由な荒波の', 'やさしい潮風の', '星明かりを宿す',
+      '蒼い深海の', '朝霧の', 'ゆったり満潮の', 'まっすぐな水路の', '透明な浅瀬の',
+      '頼もしい海風の', '静온な水平線の', '輝く真珠色の', '柔らかな陽だまりの', '果てしない外洋の'
     ] : [
       '고요한 새벽빛', '깊은 해류의', '맑은 윤슬의', '단단한 산호의', '따스한 조류의',
       '은빛 달빛의', '잔잔한 물결의', '거침없는 파도의', '포근한 갯바람의', '별빛을 품은',
       '푸른 심해의', '새벽 물안개의', '여유로운 만조의', '곧은 물길의', '투명한 여울의',
       '묵직한 해풍의', '차분한 수평선의', '빛나는 진주빛', '온화한 햇살의', '자유로운 원양의'
-    ];
+    ]);
     const elements = {
       deep: {
         ko: '심해 · 水(깊음)',
         en: 'Abyss · Water (Depth)',
+        ja: '深海 · 水(深み)',
         traitKo: '겉으로는 차분하고 말을 아끼지만 속마음이 깊고 한 번 정을 주면 오래 품는 신중한 기운입니다.',
-        traitEn: 'Calm and measured on the surface, yet deeply thoughtful and quietly devoted once trust is formed.'
+        traitEn: 'Calm and measured on the surface, yet deeply thoughtful and quietly devoted once trust is formed.',
+        traitJa: '表向きは落ち着いて言葉少なですが、心の奥が深く、一度信頼した相手を長く大切にする慎重な気質です。'
       },
       current: {
         ko: '해류 · 風(추진)',
         en: 'Current · Wind (Momentum)',
+        ja: '海流 · 風(推進)',
         traitKo: '직감이 빠르고 마음이 끌리는 방향이 보이면 망설임 없이 먼저 다가서는 시원한 추진력의 기운입니다.',
-        traitEn: 'Guided by sharp intuition and clear momentum, moving forward honestly whenever the heart aligns.'
+        traitEn: 'Guided by sharp intuition and clear momentum, moving forward honestly whenever the heart aligns.',
+        traitJa: '直感が鋭く、心が惹かれる方向が見えると迷わず一歩を踏み出す爽やかな推進力の気質です。'
       },
       sunlit: {
         ko: '윤슬 · 光(온기)',
         en: 'Sunlit · Light (Warmth)',
+        ja: 'さざ波 · 光(ぬくもり)',
         traitKo: '곁에 있는 사람의 긴장을 자연스럽게 풀어 주고 따뜻한 배려로 분위기를 밝히는 온화한 기운입니다.',
-        traitEn: 'Naturally eases tension around others, bringing quiet warmth and steady kindness to every shared space.'
+        traitEn: 'Naturally eases tension around others, bringing quiet warmth and steady kindness to every shared space.',
+        traitJa: 'そばにいる人の緊張を自然にほぐし、温かい気遣いで場を明るくする穏やかな気質です。'
       },
       coral: {
         ko: '산호 · 土(안정)',
         en: 'Coral · Earth (Steadiness)',
+        ja: 'サンゴ · 土(安定)',
         traitKo: '쉽게 흔들리지 않는 단단한 중심을 지니고, 한 번 맺은 인연을 묵묵히 지켜 내는 신뢰의 기운입니다.',
-        traitEn: 'Anchored by a grounded inner core, cherishing loyalty and standing firm beside the people they value.'
+        traitEn: 'Anchored by a grounded inner core, cherishing loyalty and standing firm beside the people they value.',
+        traitJa: '簡単には揺らがない芯を持ち、一度結んだ縁を黙々と守り抜く信頼の気質です。'
       },
       moon: {
         ko: '달빛 · 靈(감성)',
         en: 'Moonlight · Spirit (Sensitivity)',
+        ja: '月光 · 霊(感性)',
         traitKo: '말로 다 표현되지 않는 미세한 감정과 분위기의 결까지 섬세하게 읽어 내는 깊은 감성의 기운입니다.',
-        traitEn: 'Finely attuned to unspoken feelings and subtle shifts in mood, carrying a gentle and perceptive heart.'
+        traitEn: 'Finely attuned to unspoken feelings and subtle shifts in mood, carrying a gentle and perceptive heart.',
+        traitJa: '言葉にならない微細な感情や空気の揺らぎまで繊細に読み取る、深い感性の気質です。'
       }
     };
     const creatures = [
-      { emoji: '🦦', name: isEn ? 'Baby Sea Otter' : '아기해달', el: 'sunlit' },
-      { emoji: '🦈', name: isEn ? 'Hammerhead Shark' : '귀상어', el: 'current' },
-      { emoji: '🐡', name: isEn ? 'Spiny Pufferfish' : '가시복어', el: 'moon' },
-      { emoji: '🐙', name: isEn ? 'Octopus' : '문어', el: 'deep' },
-      { emoji: '🐬', name: isEn ? 'Dolphin' : '돌고래', el: 'current' },
-      { emoji: '🐳', name: isEn ? 'Blue Whale' : '흰수염고래', el: 'deep' },
-      { emoji: '🐢', name: isEn ? 'Sea Turtle' : '바다거북', el: 'coral' },
-      { emoji: '🦀', name: isEn ? 'Blue Crab' : '꽃게', el: 'coral' },
-      { emoji: '🪼', name: isEn ? 'Moon Jellyfish' : '보름달해파리', el: 'moon' },
-      { emoji: '🐧', name: isEn ? 'Baby Penguin' : '아기펭귄', el: 'sunlit' },
-      { emoji: '🦭', name: isEn ? 'Harp Seal' : '하프물범', el: 'sunlit' },
-      { emoji: '🐠', name: isEn ? 'Clownfish' : '흰동가리', el: 'sunlit' },
-      { emoji: '🦑', name: isEn ? 'Squid' : '오징어', el: 'deep' },
-      { emoji: '🦞', name: isEn ? 'Lobster' : '바닷가재', el: 'current' },
-      { emoji: '🐟', name: isEn ? 'Ocean Sunfish' : '개복치', el: 'coral' },
-      { emoji: '🐋', name: isEn ? 'Orca' : '범고래', el: 'deep' }
+      { emoji: '🦦', name: isEn ? 'Baby Sea Otter' : (isJa ? '赤ちゃんラッコ' : '아기해달'), el: 'sunlit' },
+      { emoji: '🦈', name: isEn ? 'Hammerhead Shark' : (isJa ? 'シュモクザメ' : '귀상어'), el: 'current' },
+      { emoji: '🐡', name: isEn ? 'Spiny Pufferfish' : (isJa ? 'ハリセンボン' : '가시복어'), el: 'moon' },
+      { emoji: '🐙', name: isEn ? 'Octopus' : (isJa ? 'マダコ' : '문어'), el: 'deep' },
+      { emoji: '🐬', name: isEn ? 'Dolphin' : (isJa ? 'ハンドウイルカ' : '돌고래'), el: 'current' },
+      { emoji: '🐳', name: isEn ? 'Blue Whale' : (isJa ? 'シロナガスクジラ' : '흰수염고래'), el: 'deep' },
+      { emoji: '🐢', name: isEn ? 'Sea Turtle' : (isJa ? 'アオウミガメ' : '바다거북'), el: 'coral' },
+      { emoji: '🦀', name: isEn ? 'Blue Crab' : (isJa ? 'ワタリガニ' : '꽃게'), el: 'coral' },
+      { emoji: '🪼', name: isEn ? 'Moon Jellyfish' : (isJa ? 'ミズクラゲ' : '보름달해파리'), el: 'moon' },
+      { emoji: '🐧', name: isEn ? 'Baby Penguin' : (isJa ? '赤ちゃんペンギン' : '아기펭귄'), el: 'sunlit' },
+      { emoji: '🦭', name: isEn ? 'Harp Seal' : (isJa ? 'タテゴトアザラシ' : '하프물범'), el: 'sunlit' },
+      { emoji: '🐠', name: isEn ? 'Clownfish' : (isJa ? 'カクレクマノミ' : '흰동가리'), el: 'sunlit' },
+      { emoji: '🦑', name: isEn ? 'Squid' : (isJa ? 'スルメイカ' : '오징어'), el: 'deep' },
+      { emoji: '🦞', name: isEn ? 'Lobster' : (isJa ? 'ロブスター' : '바닷가재'), el: 'current' },
+      { emoji: '🐟', name: isEn ? 'Ocean Sunfish' : (isJa ? 'マンボウ' : '개복치'), el: 'coral' },
+      { emoji: '🐋', name: isEn ? 'Orca' : (isJa ? 'シャチ' : '범고래'), el: 'deep' }
     ];
     const h1 = this._mixHash32(this._hashFortuneText(rawName + '|mod|' + salt));
     const h2 = this._mixHash32(this._hashFortuneText(rawName + '|cre|' + (salt * 7 + 13)));
@@ -8963,16 +9035,18 @@ class OceanMetaverseApp {
       emoji: cre.emoji,
       name: cre.name,
       mod,
-      fullName: `${mod} ${cre.name}`,
-      element: isEn ? elMeta.en : elMeta.ko,
-      trait: isEn ? elMeta.traitEn : elMeta.traitKo
+      fullName: isJa ? `${mod}${cre.name}` : `${mod} ${cre.name}`,
+      element: isEn ? elMeta.en : (isJa ? elMeta.ja : elMeta.ko),
+      trait: isEn ? elMeta.traitEn : (isJa ? elMeta.traitJa : elMeta.traitKo)
     };
   }
 
   _computeAxolotlFortuneResult(rawNameA, rawNameB) {
-    const isEn = mulseomLang() === 'en';
-    const nameA = String(rawNameA || '').trim().slice(0, 16) || (isEn ? 'Ocean Diver' : '윤슬다이버');
-    const nameB = String(rawNameB || '').trim().slice(0, 16) || (isEn ? 'Ocean Friend' : '바다친구');
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const nameA = String(rawNameA || '').trim().slice(0, 16) || (isEn ? 'Ocean Diver' : (isJa ? 'さざ波ダイバー' : '윤슬다이버'));
+    const nameB = String(rawNameB || '').trim().slice(0, 16) || (isEn ? 'Ocean Friend' : (isJa ? '海のお友だち' : '바다친구'));
     const creatureA = this._pickPastLifeCreature(nameA, 1);
     const creatureB = this._pickPastLifeCreature(nameB, nameA.toLowerCase() === nameB.toLowerCase() ? 2 : 1);
 
@@ -9045,9 +9119,18 @@ class OceanMetaverseApp {
       { title: 'Vibrant Synergy of Independent Spirits', desc: '{A} and {B} each possess clear individuality, inspiring one another without losing your own center. Even when strong opinions briefly collide, deep loyalty brings you back into sync—stronger and brighter together.', advice: 'Respect each other\'s independence while aligning early at key crossroads. Distinct strengths shine brightest in harmony.' }
     ];
 
+    const scenariosJa = [
+      { title: '荒波も共に越える相生の絆', desc: '{A}さんと{B}さんは、穏やかな時以上に思いがけない変化が訪れた時に真価が輝く深い相生の縁で結ばれています。片方が揺らぐ時はもう片方が自然と支えになり、前世の海流も並んで渡ってきた強い信頼の跡が残っています。', advice: '大切な決断の前ほど一人で抱えず、素直に考えを分かち合ってみてください。二人の視点が重なる時に最良の道が開けます。' },
+      { title: '言葉がなくても通じ合う天性の水路', desc: '{A}さんと{B}さんの間には、長い説明がなくても表情や呼吸だけで気持ちを察し合える希少な調和の気が流れています。一緒にいる時の沈黙さえ心地よい安らぎになる天性の相性です。', advice: '親しくなるほど当たり前になりがちな小さな感謝を、時々言葉にして伝えてみましょう。絆にさらなる温もりが加わります。' },
+      { title: '本音のやり取りで情が深まる相補の縁', desc: '{A}さんと{B}さんは感情を隠さず素直に表すため小さな意見の違いが表に出やすいですが、心の奥では誰よりも相手の味方でいようとする厚い情があります。ぶつかり合いが本音を確かめる通路となり、時間とともに強固になる相性です。', advice: '感情が高ぶった瞬間は一呼吸おいてから本心を伝えてみてください。素直さを活かしつつ不要な誤解を減らせます。' },
+      { title: '互いの角を磨き合う鏡のような縁', desc: '{A}さんと{B}さんは生まれ持った気の向きが異なり、最初は優先順位の違いに緊張感を覚えやすい関係です。相手のやり方を直すのではなく異なる世界の秩序として見つめる時、自分では見えなかった死角を照らす深い敬意が芽生えます。', advice: 'すべてを無理に合わせようとせず、心地よい距離感と礼儀を大切にしてください。適度な余白が二人の関係を最も美しく守ります。' },
+      { title: '静かな夜に本音を分かち合う月光の縁', desc: '昼の慌ただしさよりも静かな夜の対話の中で、二人の気が最も澄んで調和します。{A}さんが心の奥の悩みを打ち明けると{B}さんが急かさず穏やかに受け止める、心の拠り所のような相性です。', advice: '忙しい日々が続く時ほど、短い近況報告や静かな会話の時間を意識して残しておきましょう。' },
+      { title: '疲れた心を休ませる安らぎの港', desc: '{A}さんと{B}さんが共に過ごす場所には、無理に何かを 증명しなくても大丈夫だという穏やかな余裕が流れています。互いの日常の疲れが自然と癒やされる休息所のような相性です。', advice: '心地よい安心感の中に、時々新しい景色を一緒に見に行く小さな新鮮さを添えてみてください。' }
+    ];
     const idx = this._mixHash32(pairHash) % scenarios.length;
     const sc = scenarios[idx];
     const scEn = scenariosEn[idx] || sc;
+    const scJa = scenariosJa[idx % scenariosJa.length] || scEn;
     const span = Math.max(1, (sc.maxPct - sc.minPct + 1));
     const score = ((pairHash >>> 8) % 3 === 0)
       ? sc.defPct
@@ -9055,18 +9138,24 @@ class OceanMetaverseApp {
 
     const withHonorific = (name, hasHonorific) => {
       if (!hasHonorific) return name;
+      if (isJa) {
+        const baseJa = String(name).replace(/\s*さん$/, '');
+        return (baseJa || name) + 'さん';
+      }
       const base = String(name).replace(/\s*님$/, '');
       return (base || name) + '님';
     };
     const fillNames = txt => String(txt || '')
-      .replace(/\{A\}(님)?/g, (m, h) => withHonorific(nameA, Boolean(h)))
-      .replace(/\{B\}(님)?/g, (m, h) => withHonorific(nameB, Boolean(h)));
+      .replace(/\{A\}(님|さん)?/g, (m, h) => withHonorific(nameA, Boolean(h)))
+      .replace(/\{B\}(님|さん)?/g, (m, h) => withHonorific(nameB, Boolean(h)));
 
     const temperamentText = isEn
       ? `${nameA}'s '${creatureA.fullName}' (${creatureA.element}) meets ${nameB}'s '${creatureB.fullName}' (${creatureB.element}). ${creatureA.trait} ${creatureB.trait}`
-      : `${withHonorific(nameA, true)}의 '${creatureA.fullName}'(${creatureA.element}) 기운과 ${withHonorific(nameB, true)}의 '${creatureB.fullName}'(${creatureB.element}) 기운이 만났어요. ${creatureA.trait} ${creatureB.trait}`;
-    const bondText = fillNames(isEn ? scEn.desc : sc.desc);
-    const adviceText = fillNames(isEn ? scEn.advice : sc.advice);
+      : (isJa
+          ? `${withHonorific(nameA, true)}の「${creatureA.fullName}」（${creatureA.element}）の気と、${withHonorific(nameB, true)}の「${creatureB.fullName}」（${creatureB.element}）の気が出会いました。${creatureA.trait} ${creatureB.trait}`
+          : `${withHonorific(nameA, true)}의 '${creatureA.fullName}'(${creatureA.element}) 기운과 ${withHonorific(nameB, true)}의 '${creatureB.fullName}'(${creatureB.element}) 기운이 만났어요. ${creatureA.trait} ${creatureB.trait}`);
+    const bondText = fillNames(isEn ? scEn.desc : (isJa ? scJa.desc : sc.desc));
+    const adviceText = fillNames(isEn ? scEn.advice : (isJa ? scJa.advice : sc.advice));
     const desc = `${temperamentText}\n${bondText}\n${adviceText}`;
 
     return {
@@ -9075,7 +9164,7 @@ class OceanMetaverseApp {
       creatureA,
       creatureB,
       score,
-      title: isEn ? scEn.title : sc.title,
+      title: isEn ? scEn.title : (isJa ? scJa.title : sc.title),
       temperamentText,
       bondText,
       adviceText,
@@ -9099,14 +9188,16 @@ class OceanMetaverseApp {
     const friendInput = document.getElementById('fortune-friend-name-input');
 
     const triggerSubmit = () => {
-      const isEn = mulseomLang() === 'en';
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       const a = (myInput && myInput.value.trim()) || '';
       const b = (friendInput && friendInput.value.trim()) || '';
       if (!a) {
         this.showToast(
           '',
-          isEn ? 'Please enter your name!' : '내 이름을 입력해주세요!',
-          isEn ? 'Enter both names to reveal your past-life sea creatures and ocean match.' : '내 이름과 친구 이름을 넣으면 전생 바다생물 궁합이 나와요.'
+          isEn ? 'Please enter your name!' : (isJa ? 'あなたの名前を入力してください！' : '내 이름을 입력해주세요!'),
+          isEn ? 'Enter both names to reveal your past-life sea creatures and ocean match.' : (isJa ? '二人の名前を入力すると前世の海の生き物と相性がわかります。' : '내 이름과 친구 이름을 넣으면 전생 바다생물 궁합이 나와요.')
         );
         if (myInput) myInput.focus();
         return;
@@ -9114,8 +9205,8 @@ class OceanMetaverseApp {
       if (!b) {
         this.showToast(
           '',
-          isEn ? "Please enter your friend's name!" : '친구 이름을 입력해주세요!',
-          isEn ? 'Enter both names to reveal your past-life sea creatures and ocean match.' : '내 이름과 친구 이름을 넣으면 전생 바다생물 궁합이 나와요.'
+          isEn ? "Please enter your friend's name!" : (isJa ? 'お友だちの名前を入力してください！' : '친구 이름을 입력해주세요!'),
+          isEn ? 'Enter both names to reveal your past-life sea creatures and ocean match.' : (isJa ? '二人の名前を入力すると前世の海の生き物と相性がわかります。' : '내 이름과 친구 이름을 넣으면 전생 바다생물 궁합이 나와요.')
         );
         if (friendInput) friendInput.focus();
         return;
@@ -9192,13 +9283,15 @@ class OceanMetaverseApp {
     const dailyExploreBtn = document.getElementById('fortune-daily-explore-btn');
 
     const triggerDailySubmit = () => {
-      const isEn = mulseomLang() === 'en';
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       const nm = (dailyInput && dailyInput.value.trim()) || '';
       if (!nm) {
         this.showToast(
           '',
-          isEn ? 'Please enter your name!' : '이름을 입력해주세요!',
-          isEn ? 'Upa remembers it once so you can check daily with 1 tap.' : '한 번만 적어두면 다음부터는 1탭으로 오늘의 운세가 열려요.'
+          isEn ? 'Please enter your name!' : (isJa ? '名前を入力してください！' : '이름을 입력해주세요!'),
+          isEn ? 'Upa remembers it once so you can check daily with 1 tap.' : (isJa ? '一度入力しておくと、次からはワンタップで今日の運勢が開きます。' : '한 번만 적어두면 다음부터는 1탭으로 오늘의 운세가 열려요.')
         );
         if (dailyInput) dailyInput.focus();
         return;
@@ -9267,7 +9360,9 @@ class OceanMetaverseApp {
   _switchAxolotlFortuneTab(tab = 'pair') {
     const activeTab = tab === 'daily' ? 'daily' : 'pair';
     this._activeAxolotlFortuneTab = activeTab;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
 
     const modeTabs = document.getElementById('fortune-mode-tabs');
     if (modeTabs) {
@@ -9284,10 +9379,10 @@ class OceanMetaverseApp {
     const pairPane = document.getElementById('fortune-pair-pane');
 
     if (activeTab === 'daily') {
-      if (titleEl) titleEl.textContent = isEn ? "Today's Ocean Fortune" : '오늘의 바다 운세';
+      if (titleEl) titleEl.textContent = isEn ? "Today's Ocean Fortune" : (isJa ? '今日の海みくじ' : '오늘의 바다 운세');
       if (subEl) subEl.textContent = isEn
         ? 'Refreshes every midnight (KST) — your ocean tide, guardian creature & daily reading'
-        : '매일 자정 새롭게 열리는 사주·명리식 물때 운세와 럭키 부적';
+        : (isJa ? '毎日0時に新しく開く潮汐運勢とラッキーお守り' : '매일 자정 새롭게 열리는 사주·명리식 물때 운세와 럭키 부적');
       if (dailyPane) dailyPane.style.display = 'block';
       if (pairPane) pairPane.style.display = 'none';
 
@@ -9304,16 +9399,18 @@ class OceanMetaverseApp {
         if (dailyInput) dailyInput.value = '';
       }
     } else {
-      if (titleEl) titleEl.textContent = mulseomT('fortune.title', null, isEn ? 'What Sea Creatures Were We in Our Past Life?' : '우리 전생엔 무슨 바다생물이었을까?');
-      if (subEl) subEl.textContent = mulseomT('fortune.sub', null, isEn ? 'Enter two names to reveal your past-life sea creatures and ocean match!' : '두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합 카드를 뽑아드려요!');
+      if (titleEl) titleEl.textContent = mulseomT('fortune.title', null, isEn ? 'What Sea Creatures Were We in Our Past Life?' : (isJa ? '前世で私たちはどんな海の生き物だった？' : '우리 전생엔 무슨 바다생물이었을까?'));
+      if (subEl) subEl.textContent = mulseomT('fortune.sub', null, isEn ? 'Enter two names to reveal your past-life sea creatures and ocean match!' : (isJa ? '二人の名前を入れると前世の海の生き物と相性カードを引けます！' : '두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합 카드를 뽑아드려요!'));
       if (dailyPane) dailyPane.style.display = 'none';
       if (pairPane) pairPane.style.display = 'block';
     }
   }
 
   _computeAxolotlDailyFortune(rawName) {
-    const isEn = mulseomLang() === 'en';
-    const cleanName = String(rawName || '').trim().slice(0, 16) || (isEn ? 'Diver' : '다이버');
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const cleanName = String(rawName || '').trim().slice(0, 16) || (isEn ? 'Diver' : (isJa ? 'ダイバー' : '다이버'));
     const dateKey = this._getKstDateKey(0);
     const seedBase = `mulseom_daily_v1|${dateKey}|${cleanName.toLowerCase()}`;
     const h1 = this._hashStr32(seedBase + '|score');
@@ -9325,10 +9422,11 @@ class OceanMetaverseApp {
     const score = 48 + (h1 % 51); // 48 ~ 98
     let gradeKo = '고요한 심해의 날';
     let gradeEn = 'Calm Deep-Sea Day';
-    if (score >= 88) { gradeKo = '만조(滿潮)의 날'; gradeEn = 'High Tide Day'; }
-    else if (score >= 76) { gradeKo = '밀물의 날'; gradeEn = 'Rising Tide Day'; }
-    else if (score >= 64) { gradeKo = '윤슬의 날'; gradeEn = 'Sunlit Ripple Day'; }
-    else if (score >= 54) { gradeKo = '썰물의 날'; gradeEn = 'Ebb Tide Day'; }
+    let gradeJa = '静かな深海の日';
+    if (score >= 88) { gradeKo = '만조(滿潮)의 날'; gradeEn = 'High Tide Day'; gradeJa = '満潮の日'; }
+    else if (score >= 76) { gradeKo = '밀물의 날'; gradeEn = 'Rising Tide Day'; gradeJa = '上げ潮の日'; }
+    else if (score >= 64) { gradeKo = '윤슬의 날'; gradeEn = 'Sunlit Ripple Day'; gradeJa = 'きらめくさざ波の日'; }
+    else if (score >= 54) { gradeKo = '썰물의 날'; gradeEn = 'Ebb Tide Day'; gradeJa = '引き潮の日'; }
 
     const guardian = this._pickPastLifeCreature(`${cleanName}|${dateKey}`, 3);
 
@@ -9485,35 +9583,64 @@ class OceanMetaverseApp {
       { ko: '혼자 끙끙대기', en: 'Bottling things up' }
     ];
 
-    const luckyColor = colorPool[this._mixHash32(h5) % colorPool.length];
-    const luckyTime = timePool[(h5 >>> 4) % timePool.length];
-    const luckyAvoid = avoidPool[(h5 >>> 8) % avoidPool.length];
+    const overallPoolJa = [
+      '澄んだ水の気が満ちてくる日です。迷っていたことを軽く始めてみると、思った以上にスムーズに道が開けます。',
+      '穏やかなさざ波のように心の波長が整う流れです。急ぐより今手にあるものを丁寧に磨くほど輝きます。',
+      '満ち潮が浜辺を包むように、嬉しい知らせが外からゆっくり届きやすい日です。小さな提案にも耳を傾けてみて。',
+      '潮流が静かに向きを変える転換の一日です。いつもと少し違う道や順番を選ぶと新鮮な活力が湧いてきます。',
+      '深い海のように内面の軸がしっかり定まる日です。周りの声に流されず自分のペースを守ると良い結果がついてきます。',
+      '波が陽光を浴びてきらめくように、小さな親切が大きな好意となって返ってくる気운です。自分からの挨拶が一日の温度を高めます。'
+    ];
+    const lovePoolJa = [
+      '長い言葉よりも優しい眼差しや短い近況報告が心に響く日です。思い浮かんだ人に軽いメッセージを送ってみましょう。',
+      'お互いのペースを尊重するほど関係がいっそう柔らかくなります。助言よりも「そうだったんだね」の一言が最高の鍵です。',
+      '長く 알고 지낸縁から思いがけない温かい慰めを受け取れる流れです。感謝の気持ちはすぐ伝えてみて。',
+      '軽やかなユーモアと笑顔が空気を和ませてくれます。重い話題よりも日常の小さな出来事から会話を始めてみましょう。'
+    ];
+    const workPoolJa = [
+      '大切な作業は午前中に集中し、午後は点検に充てるとミスが減ります。今日の処方箋：一番小さな課題から10分だけ始めてみて。',
+      '支出を一度見直すと思わぬ無駄を防げる日です。今日の処方箋：カートに入れた物は明日もう一度確認してみて。',
+      '丁寧なメモと整理があなたの実力を引き立てます。今日の処方箋：やることを3つだけ書き出して一つずつ消していきましょう。',
+      '完璧主義を少し手放すと、かえって自然で素早く仕上がります。今日の処方箋：まずは80点の下書きを完成させることを目標に。'
+    ];
+    const colorPoolJa = ['さざ波スカイブルー', 'コーラルピーチピンク', 'パールクリームホワイト', 'エメラルドシー', 'ラベンダー海霧', '夕凪アプリコット', 'ミントウェーブ', '星砂ゴールド', '深海インディゴ', '桜シェルピンク', '翡翠リップル', '月光シルバーブルー'];
+    const timePoolJa = ['午前7時〜9時', '午前10時〜12時', '午後1時〜3時', '午後3時〜5時', '午後5時〜7時', '夜7時〜9時', '夜9時〜11時', '0時ごろ'];
+    const avoidPoolJa = ['急ぎの返信・結論', '衝動買い', '人と比べること', '夜遅くのカフェイン', '無理な予定詰め', '先延ばしと自己嫌悪', '空腹での焦り', '些細な焦り', '過度な完璧主義', '未確認の送信', '睡眠不足', '一人で抱え込むこと'];
 
-    const overallText = isEn ? overallPoolEn[h2 % overallPoolEn.length] : overallPoolKo[h2 % overallPoolKo.length];
-    const loveText = isEn ? lovePoolEn[h3 % lovePoolEn.length] : lovePoolKo[h3 % lovePoolKo.length];
-    const workText = isEn ? workPoolEn[h4 % workPoolEn.length] : workPoolKo[h4 % workPoolKo.length];
+    const colorIdx = this._mixHash32(h5) % colorPool.length;
+    const timeIdx = (h5 >>> 4) % timePool.length;
+    const avoidIdx = (h5 >>> 8) % avoidPool.length;
+    const luckyColor = colorPool[colorIdx];
+    const luckyTime = timePool[timeIdx];
+    const luckyAvoid = avoidPool[avoidIdx];
+
+    const overallText = isEn ? overallPoolEn[h2 % overallPoolEn.length] : (isJa ? overallPoolJa[h2 % overallPoolJa.length] : overallPoolKo[h2 % overallPoolKo.length]);
+    const loveText = isEn ? lovePoolEn[h3 % lovePoolEn.length] : (isJa ? lovePoolJa[h3 % lovePoolJa.length] : lovePoolKo[h3 % lovePoolKo.length]);
+    const workText = isEn ? workPoolEn[h4 % workPoolEn.length] : (isJa ? workPoolJa[h4 % workPoolJa.length] : workPoolKo[h4 % workPoolKo.length]);
 
     const [yyyy, mm, dd] = dateKey.split('-');
-    const dateLabel = isEn ? `${yyyy}.${mm}.${dd} (KST)` : `${yyyy}년 ${Number(mm)}월 ${Number(dd)}일`;
+    const dateLabel = isEn ? `${yyyy}.${mm}.${dd} (KST)` : (isJa ? `${yyyy}年${Number(mm)}月${Number(dd)}日` : `${yyyy}년 ${Number(mm)}월 ${Number(dd)}일`);
 
     return {
       name: cleanName,
       dateKey,
       dateLabel,
       score,
-      grade: isEn ? gradeEn : gradeKo,
+      grade: isEn ? gradeEn : (isJa ? gradeJa : gradeKo),
       guardian,
       overallText,
       loveText,
       workText,
-      luckyColor: { label: isEn ? luckyColor.en : luckyColor.ko, hex: luckyColor.hex },
-      luckyTime: isEn ? luckyTime.en : luckyTime.ko,
-      luckyAvoid: isEn ? luckyAvoid.en : luckyAvoid.ko
+      luckyColor: { label: isEn ? luckyColor.en : (isJa ? colorPoolJa[colorIdx] : luckyColor.ko), hex: luckyColor.hex },
+      luckyTime: isEn ? luckyTime.en : (isJa ? timePoolJa[timeIdx] : luckyTime.ko),
+      luckyAvoid: isEn ? luckyAvoid.en : (isJa ? avoidPoolJa[avoidIdx] : luckyAvoid.ko)
     };
   }
 
   _updateDailyFortuneStreakAndReward(dateKey) {
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const yesterdayKey = this._getKstDateKey(-1);
     let streak = { lastDate: '', count: 0 };
     try {
@@ -9539,9 +9666,9 @@ class OceanMetaverseApp {
         this.addTreasure('starsand', 5, true);
       }
       this.showToast(
-        '✨',
-        isEn ? "Today's Fortune Reward: Starsand +5" : '오늘의 바다 운세 확인 선물: 별모래 +5',
-        isEn ? `${streak.count}-day streak with Upa!` : `우파와 ${streak.count}일째 함께 운세를 보고 있어요!`,
+        '',
+        isEn ? "Today's Fortune Reward: Starsand +5" : (isJa ? '今日の海みくじ確認プレゼント：星の砂 +5' : '오늘의 바다 운세 확인 선물: 별모래 +5'),
+        isEn ? `${streak.count}-day streak with Upa!` : (isJa ? `ウパと${streak.count}日連続でおみくじを見ています！` : `우파와 ${streak.count}일째 함께 운세를 보고 있어요!`),
         3200
       );
     }
@@ -9558,7 +9685,9 @@ class OceanMetaverseApp {
     const streakInfo = this._updateDailyFortuneStreakAndReward(res.dateKey);
     res.streakCount = streakInfo.count;
 
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const inSec = document.getElementById('fortune-daily-input-section');
     const resSec = document.getElementById('fortune-daily-result-section');
     const dailyInput = document.getElementById('fortune-daily-name-input');
@@ -9569,23 +9698,23 @@ class OceanMetaverseApp {
       if (el) el.textContent = text;
     };
     const streakHeaderText = streakInfo.count >= 2
-      ? (isEn ? `${res.dateLabel} · ${res.name} · Day ${streakInfo.count}` : `${res.dateLabel} · ${res.name} · ${streakInfo.count}일 연속`)
+      ? (isEn ? `${res.dateLabel} · ${res.name} · Day ${streakInfo.count}` : (isJa ? `${res.dateLabel} · ${res.name} · ${streakInfo.count}日連続` : `${res.dateLabel} · ${res.name} · ${streakInfo.count}일 연속`))
       : `${res.dateLabel} · ${res.name}`;
     this._trackFeatureMetric('upa_fortune');
     setEl('fortune-daily-date', streakHeaderText);
     setEl('fortune-daily-streak', streakHeaderText);
-    setEl('fortune-daily-score', isEn ? `${res.score}` : `${res.score}점`);
+    setEl('fortune-daily-score', isEn ? `${res.score}` : (isJa ? `${res.score}点` : `${res.score}점`));
     setEl('fortune-daily-grade', res.grade);
     setEl('fortune-daily-guardian-emoji', res.guardian.emoji);
-    setEl('fortune-daily-guardian-name', isEn ? `Today's Guardian: ${res.guardian.fullName}` : `오늘의 수호생물 · ${res.guardian.fullName}`);
+    setEl('fortune-daily-guardian-name', isEn ? `Today's Guardian: ${res.guardian.fullName}` : (isJa ? `今日の守護生き物 · ${res.guardian.fullName}` : `오늘의 수호생물 · ${res.guardian.fullName}`));
 
     const descEl = document.getElementById('fortune-daily-desc');
     if (descEl) {
       const esc = v => String(v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const sections = [
-        { label: isEn ? 'Overall Ocean Flow' : '오늘의 총운', text: res.overallText },
-        { label: isEn ? 'Relationships & Affection' : '인간관계 · 애정운', text: res.loveText },
-        { label: isEn ? "Work, Wealth & Upa's Prescription" : '일 · 재물운 & 한 줄 처방', text: res.workText }
+        { label: isEn ? 'Overall Ocean Flow' : (isJa ? '今日の総合運' : '오늘의 총운'), text: res.overallText },
+        { label: isEn ? 'Relationships & Affection' : (isJa ? '対人関係・愛情運' : '인간관계 · 애정운'), text: res.loveText },
+        { label: isEn ? "Work, Wealth & Upa's Prescription" : (isJa ? '仕事・金運＆ウパの一言処方' : '일 · 재물운 & 한 줄 처방'), text: res.workText }
       ];
       descEl.innerHTML = sections.map(s =>
         `<div class="axolotl-saju-section">` +
@@ -9634,8 +9763,10 @@ class OceanMetaverseApp {
         const ctx = canvas.getContext('2d');
         if (!ctx) { resolve(null); return; }
 
-        const isEn = mulseomLang() === 'en';
-        const fontFamily = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif';
+        const lang = mulseomLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
+        const fontFamily = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif';
         const roundRectPath = (x, y, w, h, r) => {
           const rr = Math.min(r, w * 0.5, h * 0.5);
           ctx.beginPath();
@@ -9701,7 +9832,7 @@ class OceanMetaverseApp {
 
         // 3) 상단 배지
         ctx.font = `700 20px ${fontFamily}`;
-        const pillText = isEn ? "Upa's Daily Ocean Talisman" : '신비한 점술사 우파의 오늘의 부적';
+        const pillText = isEn ? "Upa's Daily Ocean Talisman" : (isJa ? '神秘の占い師ウパの今日のお守り' : '신비한 점술사 우파의 오늘의 부적');
         const pillW = Math.min(W - 140, Math.max(260, ctx.measureText(pillText).width + 44));
         roundRectPath(70, 64, pillW, 42, 21);
         ctx.fillStyle = '#fce7f3';
@@ -9719,7 +9850,7 @@ class OceanMetaverseApp {
         ctx.textBaseline = 'top';
         ctx.font = `800 34px ${fontFamily}`;
         ctx.fillStyle = '#831843';
-        ctx.fillText(isEn ? `${cur.name}'s Ocean Fortune` : `${cur.name}님의 오늘의 바다 운세`, 70, 122, W - 140);
+        ctx.fillText(isEn ? `${cur.name}'s Ocean Fortune` : (isJa ? `${cur.name}さんの今日の海みくじ` : `${cur.name}님의 오늘의 바다 운세`), 70, 122, W - 140);
         ctx.font = `600 19px ${fontFamily}`;
         ctx.fillStyle = '#9d174d';
         ctx.fillText(cur.dateLabel, 70, 168, W - 140);
@@ -9739,14 +9870,14 @@ class OceanMetaverseApp {
         ctx.textBaseline = 'top';
         ctx.font = `900 54px ${fontFamily}`;
         ctx.fillStyle = '#db2777';
-        ctx.fillText(isEn ? `${cur.score}` : `${cur.score}점`, W * 0.5, 228);
+        ctx.fillText(isEn ? `${cur.score}` : (isJa ? `${cur.score}点` : `${cur.score}점`), W * 0.5, 228);
         ctx.font = `800 24px ${fontFamily}`;
         ctx.fillStyle = '#831843';
         ctx.fillText(cur.grade, W * 0.5, 294);
         ctx.font = `700 20px ${fontFamily}`;
         ctx.fillStyle = '#9d174d';
         ctx.fillText(
-          `${cur.guardian.emoji} ${isEn ? 'Guardian' : '오늘의 수호생물'} · ${cur.guardian.fullName}`,
+          `${cur.guardian.emoji} ${isEn ? 'Guardian' : (isJa ? '今日の守護生き物' : '오늘의 수호생물')} · ${cur.guardian.fullName}`,
           W * 0.5, 338
         );
 
@@ -9759,9 +9890,9 @@ class OceanMetaverseApp {
         ctx.stroke();
 
         const sections = [
-          { label: isEn ? 'Overall Ocean Flow' : '오늘의 총운', text: cur.overallText },
-          { label: isEn ? 'Relationships & Affection' : '인간관계 · 애정운', text: cur.loveText },
-          { label: isEn ? "Work, Wealth & Upa's Prescription" : '일 · 재물운 & 한 줄 처방', text: cur.workText }
+          { label: isEn ? 'Overall Ocean Flow' : (isJa ? '今日の総合運' : '오늘의 총운'), text: cur.overallText },
+          { label: isEn ? 'Relationships & Affection' : (isJa ? '対人関係・愛情運' : '인간관계 · 애정운'), text: cur.loveText },
+          { label: isEn ? "Work, Wealth & Upa's Prescription" : (isJa ? '仕事・金運＆ウパの一言処方' : '일 · 재물운 & 한 줄 처방'), text: cur.workText }
         ];
         ctx.textAlign = 'left';
         let ty = 438;
@@ -9793,9 +9924,9 @@ class OceanMetaverseApp {
         const chipY = 892;
         const chipW = Math.floor((W - 128 - 24) / 3);
         const chips = [
-          { k: isEn ? 'Lucky Color' : '행운의 색', v: cur.luckyColor.label, dot: cur.luckyColor.hex },
-          { k: isEn ? 'Lucky Time' : '행운의 시간대', v: cur.luckyTime, dot: '' },
-          { k: isEn ? 'Avoid Today' : '오늘 피할 것', v: cur.luckyAvoid, dot: '' }
+          { k: isEn ? 'Lucky Color' : (isJa ? 'ラッキーカラー' : '행운의 색'), v: cur.luckyColor.label, dot: cur.luckyColor.hex },
+          { k: isEn ? 'Lucky Time' : (isJa ? 'ラッキータイム' : '행운의 시간대'), v: cur.luckyTime, dot: '' },
+          { k: isEn ? 'Avoid Today' : (isJa ? '今日控えること' : '오늘 피할 것'), v: cur.luckyAvoid, dot: '' }
         ];
         chips.forEach((c, idx) => {
           const cx = 64 + idx * (chipW + 12);
@@ -9836,7 +9967,9 @@ class OceanMetaverseApp {
   async _saveAxolotlDailyCardImage() {
     const cur = this._lastDailyFortuneResult;
     if (!cur) return;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     let cardBlob = this._cachedDailyCardBlob || null;
     if (!cardBlob) {
       try {
@@ -9844,7 +9977,7 @@ class OceanMetaverseApp {
       } catch (e) { cardBlob = null; }
     }
     if (!cardBlob) {
-      this.showToast('', isEn ? 'Could not create the daily fortune card.' : '오늘의 운세 부적 카드를 만들지 못했어요.', '', 2800);
+      this.showToast('', isEn ? 'Could not create the daily fortune card.' : (isJa ? '今日のお守りカードを作成できませんでした。' : '오늘의 운세 부적 카드를 만들지 못했어요.'), '', 2800);
       return;
     }
     const isCoarse = Boolean(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
@@ -9856,7 +9989,7 @@ class OceanMetaverseApp {
       try {
         await navigator.share({
           files: [cardFile],
-          title: isEn ? `MULSEOM Daily Fortune (${cur.name})` : `물섬 오늘의 바다 운세 (${cur.name})`
+          title: isEn ? `MULSEOM Daily Fortune (${cur.name})` : (isJa ? `水の島 今日の海みくじ (${cur.name})` : `물섬 오늘의 바다 운세 (${cur.name})`)
         });
         return;
       } catch (err) {
@@ -9872,23 +10005,27 @@ class OceanMetaverseApp {
       a.click();
       document.body.removeChild(a);
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 3000);
-      this.showToast('', isEn ? 'Saved your daily fortune talisman!' : '오늘의 바다 운세 부적 카드를 저장했어요!', '', 3200);
+      this.showToast('', isEn ? 'Saved your daily fortune talisman!' : (isJa ? '今日の海みくじお守りカードを保存しました！' : '오늘의 바다 운세 부적 카드를 저장했어요!'), '', 3200);
     } catch (e) {
-      this.showToast('', isEn ? 'Could not save the card image.' : '카드 이미지를 저장하지 못했어요.', '', 2800);
+      this.showToast('', isEn ? 'Could not save the card image.' : (isJa ? 'カード画像を保存できませんでした。' : '카드 이미지를 저장하지 못했어요.'), '', 2800);
     }
   }
 
   async _shareAxolotlDailyFortune() {
     const cur = this._lastDailyFortuneResult;
     if (!cur) return;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const baseOrigin = (typeof window !== 'undefined' && window.location && window.location.origin)
       ? window.location.origin
       : 'https://mulseom.pages.dev';
     const dailyUrl = this.getMyInviteShareUrl('upa_daily');
     const shareText = isEn
       ? `${cur.name}'s Ocean Fortune today: ${cur.score} (${cur.grade})! Check yours with Upa in MULSEOM:`
-      : `${cur.name}님의 오늘의 바다 운세는 ${cur.score}점 · ${cur.grade}! 물섬 우파에게 내 오늘의 운세도 물어봐요`;
+      : (isJa
+          ? `${cur.name}さんの今日の海みくじは ${cur.score}点 · ${cur.grade}！水の島のウパに今日の運勢を聞いてみよう`
+          : `${cur.name}님의 오늘의 바다 운세는 ${cur.score}점 · ${cur.grade}! 물섬 우파에게 내 오늘의 운세도 물어봐요`);
     const textWithUrl = `${shareText}\n${dailyUrl}`;
 
     let cardBlob = this._cachedDailyCardBlob || null;
@@ -9907,13 +10044,13 @@ class OceanMetaverseApp {
         if (cardFile && typeof navigator.canShare === 'function' && navigator.canShare({ files: [cardFile] })) {
           await navigator.share({
             files: [cardFile],
-            title: isEn ? "MULSEOM Today's Ocean Fortune" : '물섬 오늘의 바다 운세',
+            title: isEn ? "MULSEOM Today's Ocean Fortune" : (isJa ? '水の島 今日の海みくじ' : '물섬 오늘의 바다 운세'),
             text: textWithUrl
           });
           return;
         }
         await navigator.share({
-          title: isEn ? "MULSEOM Today's Ocean Fortune" : '물섬 오늘의 바다 운세',
+          title: isEn ? "MULSEOM Today's Ocean Fortune" : (isJa ? '水の島 今日の海みくじ' : '물섬 오늘의 바다 운세'),
           text: shareText,
           url: dailyUrl
         });
@@ -9932,7 +10069,7 @@ class OceanMetaverseApp {
     } catch (e) {}
     this.showToast(
       '',
-      isEn ? (copied ? 'Daily fortune link copied!' : 'Link ready!') : (copied ? '오늘의 운세 링크를 복사했어요!' : '공유 링크가 준비되었어요!'),
+      isEn ? (copied ? 'Daily fortune link copied!' : 'Link ready!') : (isJa ? (copied ? '今日の海みくじリンクをコピーしました！' : '共有リンクが準備できました！') : (copied ? '오늘의 운세 링크를 복사했어요!' : '공유 링크가 준비되었어요!')),
       dailyUrl,
       3600
     );
@@ -9964,12 +10101,14 @@ class OceanMetaverseApp {
     setEl('fortune-score-title', res.title);
     const descEl = document.getElementById('fortune-scenario-desc');
     if (descEl) {
-      const isEn = mulseomLang() === 'en';
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       const esc = v => String(v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const sections = [
-        { label: isEn ? 'Innate Ocean Energy' : '두 사람의 기운', text: res.temperamentText },
-        { label: isEn ? 'Bond Reading' : '인연의 풀이', text: res.bondText },
-        { label: isEn ? 'Key to Lasting Harmony' : '관계가 깊어지는 비결', text: res.adviceText }
+        { label: isEn ? 'Innate Ocean Energy' : (isJa ? '二人の海の気質' : '두 사람의 기운'), text: res.temperamentText },
+        { label: isEn ? 'Bond Reading' : (isJa ? 'ご縁の読み解き' : '인연의 풀이'), text: res.bondText },
+        { label: isEn ? 'Key to Lasting Harmony' : (isJa ? '絆が深まる秘訣' : '관계가 깊어지는 비결'), text: res.adviceText }
       ].filter(s => s.text);
       descEl.innerHTML = sections.map(s =>
         `<div class="axolotl-saju-section">` +
@@ -10108,11 +10247,13 @@ class OceanMetaverseApp {
         ctx.fillStyle = '#831843';
         ctx.fillText(mulseomT('fortune.title', null, '우리 전생엔 무슨 바다생물이었을까?'), 70, 126, W - 140);
 
-        const isCardEn = mulseomLang() === 'en';
+        const cardLang = mulseomLang();
+        const isCardEn = cardLang === 'en';
+        const isCardJa = cardLang === 'ja';
         ctx.font = `500 18px ${fontFamily}`;
         ctx.fillStyle = '#9d174d';
         ctx.fillText(
-          isCardEn ? `${cur.nameA} ♥ ${cur.nameB} Past-Life & Ocean Match Card` : `${cur.nameA} ♥ ${cur.nameB} 전생 바다생물 & 궁합 카드`,
+          isCardEn ? `${cur.nameA} ♥ ${cur.nameB} Past-Life & Ocean Match Card` : (isCardJa ? `${cur.nameA} ♥ ${cur.nameB} 前世の海の生き物＆相性カード` : `${cur.nameA} ♥ ${cur.nameB} 전생 바다생물 & 궁합 카드`),
           70, 174, W - 140
         );
 
@@ -10206,9 +10347,9 @@ class OceanMetaverseApp {
         ctx.textBaseline = 'top';
         const maxTextW = boxW - 96;
         const sajuSections = [
-          { label: isCardEn ? 'Innate Ocean Energy' : '두 사람의 기운', text: cur.temperamentText || '' },
-          { label: isCardEn ? 'Bond Reading' : '인연의 풀이', text: cur.bondText || cur.desc || '' },
-          { label: isCardEn ? 'Key to Lasting Harmony' : '관계가 깊어지는 비결', text: cur.adviceText || '' }
+          { label: isCardEn ? 'Innate Ocean Energy' : (isCardJa ? '二人の海の気質' : '두 사람의 기운'), text: cur.temperamentText || '' },
+          { label: isCardEn ? 'Bond Reading' : (isCardJa ? 'ご縁の読み解き' : '인연의 풀이'), text: cur.bondText || cur.desc || '' },
+          { label: isCardEn ? 'Key to Lasting Harmony' : (isCardJa ? '絆が深まる秘訣' : '관계가 깊어지는 비결'), text: cur.adviceText || '' }
         ].filter(s => s.text);
 
         const fitLevels = [
@@ -10265,7 +10406,7 @@ class OceanMetaverseApp {
         ctx.font = `700 18px ${fontFamily}`;
         ctx.fillStyle = '#9d174d';
         ctx.fillText(
-          isCardEn ? `MULSEOM · My Little Ocean · ${hostLabel}` : `물섬(MULSEOM) · 나만의 작은 바다 · ${hostLabel}`,
+          isCardEn ? `MULSEOM · My Little Ocean · ${hostLabel}` : (isCardJa ? `水の島(MULSEOM) · 波音が流れるちいさな海 · ${hostLabel}` : `물섬(MULSEOM) · 나만의 작은 바다 · ${hostLabel}`),
           W * 0.5, H - 66
         );
 
@@ -10283,18 +10424,21 @@ class OceanMetaverseApp {
   async _shareAxolotlFortuneLink() {
     const cur = this._lastFortuneResult;
     if (!cur) return;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const origin = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
       ? window.location.origin
       : 'https://mulseom.pages.dev';
-    // [통일] 공유 = 결과 카드 이미지(파일) + 우파 앞으로 떨어지는 링크. 결과 보기 링크(?fortune=A,B)는 더 이상 만들지 않음
     const upaUrl = this.getMyInviteShareUrl('upa_pair');
     const shareTitle = isEn
       ? `[MULSEOM] ${cur.nameA} ♥ ${cur.nameB} Past-Life Ocean Match: ${cur.score}%!`
-      : `[물섬] ${cur.nameA} ♥ ${cur.nameB} 전생 바다 궁합은 ${cur.score}%!`;
+      : (isJa ? `[水の島] ${cur.nameA} ♥ ${cur.nameB} 前世の海相性は ${cur.score}%！` : `[물섬] ${cur.nameA} ♥ ${cur.nameB} 전생 바다 궁합은 ${cur.score}%!`);
     const shareBody = isEn
-      ? `Upa the fortune-teller says ${cur.nameA} ♥ ${cur.nameB} is a ${cur.score}% past-life ocean match! 🔮\nAsk Upa about yours on MULSEOM Beach:`
-      : `우파 점술사가 본 ${cur.nameA} ♥ ${cur.nameB} 전생 바다 궁합은 ${cur.score}%! 🔮\n너도 물섬 해변에서 우파한테 궁합 물어봐!`;
+      ? `Upa the fortune-teller says ${cur.nameA} ♥ ${cur.nameB} is a ${cur.score}% past-life ocean match!\nAsk Upa about yours on MULSEOM Beach:`
+      : (isJa
+          ? `占い師ウパが見た ${cur.nameA} ♥ ${cur.nameB} の前世の海相性は ${cur.score}%！\n水の島ビーチでウパに相性を占ってもらおう！`
+          : `우파 점술사가 본 ${cur.nameA} ♥ ${cur.nameB} 전생 바다 궁합은 ${cur.score}%!\n너도 물섬 해변에서 우파한테 궁합 물어봐!`);
     const textWithUrl = `${shareBody}\n${upaUrl}`;
 
     // 결과 카드는 결과가 뜰 때 미리 만들어 둠 → 탭 직후 바로 공유창을 열 수 있게(모바일 사용자 제스처 유지)
@@ -10347,15 +10491,14 @@ class OceanMetaverseApp {
       if (!sharedWithImage && cardBlob) {
         this.showToast(
           '',
-          isEn ? 'This browser sent the link only.' : '이 브라우저에서는 링크만 보내졌어요.',
-          isEn ? "Tap 'Save Card Image' to send the result card too!" : "결과 카드는 '카드 이미지 저장'으로 받아서 함께 보내주세요!",
+          isEn ? 'This browser sent the link only.' : (isJa ? 'このブラウザではリンクのみ送信されました。' : '이 브라우저에서는 링크만 보내졌어요.'),
+          isEn ? "Tap 'Save Card Image' to send the result card too!" : (isJa ? '結果カードは「カード画像を保存」から保存して一緒に送ってください！' : "결과 카드는 '카드 이미지 저장'으로 받아서 함께 보내주세요!"),
           4200
         );
       }
       return;
     }
 
-    // 3순위(PC 등 공유창이 없는 환경): 문구+링크 복사 + 결과 카드 이미지 내려받기
     let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -10393,9 +10536,9 @@ class OceanMetaverseApp {
       '',
       isEn
         ? (copied ? 'Message & Upa link copied!' : 'Upa link is ready to share!')
-        : (copied ? '궁합 메시지와 우파 링크를 복사했어요!' : '공유할 우파 링크가 준비되었어요!'),
+        : (isJa ? (copied ? '相性メッセージとウパのリンクをコピーしました！' : '共有するウパのリンクが準備できました！') : (copied ? '궁합 메시지와 우파 링크를 복사했어요!' : '공유할 우파 링크가 준비되었어요!')),
       downloaded
-        ? (isEn ? 'The result card image was saved too — send them together!' : '결과 카드 이미지도 저장했어요. 함께 보내주세요!')
+        ? (isEn ? 'The result card image was saved too — send them together!' : (isJa ? '結果カード画像も保存しました。一緒に送ってみましょう！' : '결과 카드 이미지도 저장했어요. 함께 보내주세요!'))
         : upaUrl,
       4600
     );
@@ -10404,7 +10547,9 @@ class OceanMetaverseApp {
   async _saveAxolotlFortuneCardImage() {
     const cur = this._lastFortuneResult;
     if (!cur) return;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
 
     let cardBlob = this._cachedFortuneCardBlob || null;
     if (!cardBlob) {
@@ -10415,7 +10560,7 @@ class OceanMetaverseApp {
       }
     }
     if (!cardBlob) {
-      this.showToast('', isEn ? 'Could not create the result card image.' : '결과 카드 이미지를 만들지 못했어요.', '', 2800);
+      this.showToast('', isEn ? 'Could not create the result card image.' : (isJa ? '結果カード画像を作成できませんでした。' : '결과 카드 이미지를 만들지 못했어요.'), '', 2800);
       return;
     }
 
@@ -10433,7 +10578,7 @@ class OceanMetaverseApp {
       try {
         await navigator.share({
           files: [cardFile],
-          title: isEn ? `MULSEOM Fortune Card (${cur.nameA} ♥ ${cur.nameB})` : `물섬 우파 궁합 카드 (${cur.nameA} ♥ ${cur.nameB})`
+          title: isEn ? `MULSEOM Fortune Card (${cur.nameA} ♥ ${cur.nameB})` : (isJa ? `水の島 ウパの相性カード (${cur.nameA} ♥ ${cur.nameB})` : `물섬 우파 궁합 카드 (${cur.nameA} ♥ ${cur.nameB})`)
         });
         return;
       } catch (err) {
@@ -10452,12 +10597,12 @@ class OceanMetaverseApp {
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 3000);
       this.showToast(
         '',
-        isEn ? 'Saved your fortune result card image!' : '우파 궁합 결과 카드 이미지를 저장했어요!',
+        isEn ? 'Saved your fortune result card image!' : (isJa ? 'ウパの相性結果カード画像を保存しました！' : '우파 궁합 결과 카드 이미지를 저장했어요!'),
         '',
         3200
       );
     } catch (e) {
-      this.showToast('', isEn ? 'Could not save the result card image.' : '결과 카드 이미지를 저장하지 못했어요.', '', 2800);
+      this.showToast('', isEn ? 'Could not save the result card image.' : (isJa ? '結果カード画像を保存できませんでした。' : '결과 카드 이미지를 저장하지 못했어요.'), '', 2800);
     }
   }
 
@@ -10533,21 +10678,26 @@ class OceanMetaverseApp {
       this.world.faceAxolotlToward(this.playerPos.x, this.playerPos.z, 25.0);
     }
 
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const nameTag = dialog.querySelector('.axolotl-npc-name-tag');
     const dailyBtn = document.getElementById('axolotl-npc-daily-btn');
     const yesBtn = document.getElementById('axolotl-npc-yes-btn');
     const noBtn = document.getElementById('axolotl-npc-no-btn');
-    if (nameTag) nameTag.textContent = mulseomT('fortune.npc_name', null, isEn ? 'Upa' : '우파');
-    if (dailyBtn) dailyBtn.textContent = mulseomT('fortune.tab_daily', null, isEn ? "Today's Ocean Fortune" : '오늘의 바다 운세');
-    if (yesBtn) yesBtn.textContent = mulseomT('fortune.tab_pair', null, isEn ? 'Past-Life Ocean Match' : '전생 바다 궁합');
-    if (noBtn) noBtn.textContent = mulseomT('fortune.npc_later', null, isEn ? 'Maybe later' : '다음에 볼게');
+    if (nameTag) nameTag.textContent = mulseomT('fortune.npc_name', null, isEn ? 'Upa' : (isJa ? 'ウパ' : '우파'));
+    if (dailyBtn) dailyBtn.textContent = mulseomT('fortune.tab_daily', null, isEn ? "Today's Ocean Fortune" : (isJa ? '今日の海みくじ' : '오늘의 바다 운세'));
+    if (yesBtn) yesBtn.textContent = mulseomT('fortune.tab_pair', null, isEn ? 'Past-Life Ocean Match' : (isJa ? '前世の海相性' : '전생 바다 궁합'));
+    if (noBtn) noBtn.textContent = mulseomT('fortune.npc_later', null, isEn ? 'Maybe later' : (isJa ? 'また今度' : '다음에 볼게'));
 
-    const rawMyName = String((this.player && this.player.config && this.player.config.name) || (isEn ? 'Ocean Diver' : '윤슬다이버')).trim().slice(0, 16);
-    const myName = rawMyName || (isEn ? 'Ocean Diver' : '윤슬다이버');
+    const defName = isEn ? 'Ocean Diver' : (isJa ? 'さざ波ダイバー' : '윤슬다이버');
+    const rawMyName = String((this.player && this.player.config && this.player.config.name) || defName).trim().slice(0, 16);
+    const myName = rawMyName || defName;
     const fullText = isEn
       ? `Hi, ${myName}! Today's ocean tide and your past-life bond are both shimmering in my crystal orb~ Which one would you like to see first?`
-      : `안녕, ${myName}! 수정구슬에 오늘의 파도와 전생의 인연이 함께 비치고 있어~ 무엇부터 볼래?`;
+      : (isJa
+          ? `こんにちは、${myName}！水晶玉に今日の潮の流れと前世のご縁が一緒に映っているよ〜 どっちから見てみる？`
+          : `안녕, ${myName}! 수정구슬에 오늘의 파도와 전생의 인연이 함께 비치고 있어~ 무엇부터 볼래?`);
     this._axolotlNpcFullText = fullText;
 
     textEl.textContent = '';
@@ -10645,85 +10795,87 @@ class OceanMetaverseApp {
   // 🦦 아기 수달 '코코(Coco)' 하루 3회 동물의 숲 스타일 심부름 미션 시스템
   // =====================================================================
   _getCocoQuestCatalog() {
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     return [
       {
         id: 'creature',
-        title: isEn ? 'Pet an Ocean Friend' : '바다 친구 쓰다듬기',
+        title: isEn ? 'Pet an Ocean Friend' : (isJa ? '海の生き物をなでる' : '바다 친구 쓰다듬기'),
         askText: isEn
-          ? 'Could you dive into the sea and gently pet any fish or sea turtle once? 🐠'
-          : '바닷속 물고기나 거북이 친구를 한 번 쓰다듬어 줄래? 🐠',
+          ? 'Could you dive into the sea and gently pet any fish or sea turtle once?'
+          : (isJa ? '海に潜って、お魚やウミガメのお友だちを一度なでてきてくれない？' : '바닷속 물고기나 거북이 친구를 한 번 쓰다듬어 줄래?'),
         remindText: isEn
-          ? 'Dive into the sea and click any fish or sea turtle to pet them! 🐠'
-          : '바닷속 물고기나 거북이를 클릭해 한 번 쓰다듬고 오면 돼! 🐠',
+          ? 'Dive into the sea and click any fish or sea turtle to pet them!'
+          : (isJa ? '海の中のお魚やウミガメをタップして一度なでてくればOKだよ！' : '바닷속 물고기나 거북이를 클릭해 한 번 쓰다듬고 오면 돼!'),
         clearToast: isEn
           ? 'Errand complete! Return to Coco on the beach!'
-          : '코코의 부탁 달성! 해변의 코코에게 돌아가 보세요!'
+          : (isJa ? 'ココのお願い達成！浜辺のココのところへ戻ってみましょう！' : '코코의 부탁 달성! 해변의 코코에게 돌아가 보세요!')
       },
       {
         id: 'treasure',
-        title: isEn ? 'Pick Up 1 Sea Treasure' : '바다 보물 1개 줍기',
+        title: isEn ? 'Pick Up 1 Sea Treasure' : (isJa ? '海の宝物を1個拾う' : '바다 보물 1개 줍기'),
         askText: isEn
-          ? 'Could you dive underwater and pick up 1 sparkling Starsand or treasure chest? ✨'
-          : '바닷속에서 반짝이는 별모래나 보물상자를 1개만 주워다 줄래? ✨',
+          ? 'Could you dive underwater and pick up 1 sparkling Starsand or treasure chest?'
+          : (isJa ? '海の中でキラキラ光る星の砂や宝箱を1個だけ拾ってきてくれない？' : '바닷속에서 반짝이는 별모래나 보물상자를 1개만 주워다 줄래?'),
         remindText: isEn
-          ? 'Pick up 1 sparkling Starsand or treasure chest underwater! ✨'
-          : '바닷속 바닥에서 별모래나 보물상자 1개만 주워 오면 돼! ✨',
+          ? 'Pick up 1 sparkling Starsand or treasure chest underwater!'
+          : (isJa ? '海底で星の砂か宝箱を1個拾ってくればOKだよ！' : '바닷속 바닥에서 별모래나 보물상자 1개만 주워 오면 돼!'),
         clearToast: isEn
           ? 'Found a shiny treasure! Return to Coco!'
-          : '반짝이는 보물 발견! 해변의 코코에게 돌아가 보세요!'
+          : (isJa ? 'キラキラの宝物発見！浜辺のココのところへ戻ってみましょう！' : '반짝이는 보물 발견! 해변의 코코에게 돌아가 보세요!')
       },
       {
         id: 'trampoline',
-        title: isEn ? 'Jump on Jellyfish Trampoline' : '해파리 트램펄린 점프',
+        title: isEn ? 'Jump on Jellyfish Trampoline' : (isJa ? 'クラゲトランポリンでジャンプ' : '해파리 트램펄린 점프'),
         askText: isEn
-          ? 'Could you hop onto the pink jellyfish trampoline and show me a jump? 🪼'
-          : '물가의 분홍 해파리 트램펄린 위에서 신나게 점프해 보여줄래? 🪼',
+          ? 'Could you hop onto the pink jellyfish trampoline and show me a jump?'
+          : (isJa ? '波打ち際のピンクのクラゲトランポリンで楽しくジャンプを見せてくれない？' : '물가의 분홍 해파리 트램펄린 위에서 신나게 점프해 보여줄래?'),
         remindText: isEn
-          ? 'Click the pink jellyfish trampoline by the shore and jump! 🪼'
-          : '물가의 분홍 해파리 트램펄린에 올라가 한 번 점프해 봐! 🪼',
+          ? 'Click the pink jellyfish trampoline by the shore and jump!'
+          : (isJa ? '波打ち際のピンクのクラゲトランポリンに乗って一度ジャンプしてみて！' : '물가의 분홍 해파리 트램펄린에 올라가 한 번 점프해 봐!'),
         clearToast: isEn
           ? 'Awesome bounce! Return to Coco!'
-          : '해파리 점프 성공! 해변의 코코에게 돌아가 보세요!'
+          : (isJa ? 'クラゲジャンプ成功！浜辺のココのところへ戻ってみましょう！' : '해파리 점프 성공! 해변의 코코에게 돌아가 보세요!')
       },
       {
         id: 'marshmallow',
-        title: isEn ? 'Taste a Campfire Marshmallow' : '마시멜로 구워 먹기',
+        title: isEn ? 'Taste a Campfire Marshmallow' : (isJa ? 'マシュマロを焼いて食べる' : '마시멜로 구워 먹기'),
         askText: isEn
-          ? 'Could you roast and taste 1 sweet marshmallow at the campfire? 🔥'
-          : '모닥불에서 달콤한 마시멜로를 하나 구워 맛봐 줄래? 🔥',
+          ? 'Could you roast and taste 1 sweet marshmallow at the campfire?'
+          : (isJa ? '焚き火で甘いマシュマロを1個焼いて味わってみてくれない？' : '모닥불에서 달콤한 마시멜로를 하나 구워 맛봐 줄래?'),
         remindText: isEn
-          ? 'Click the campfire logs to roast a marshmallow and press [Eat]! 🔥'
-          : '모닥불 장작을 눌러 마시멜로를 구운 뒤 [먹기]를 눌러봐! 🔥',
+          ? 'Click the campfire logs to roast a marshmallow and press [Eat]!'
+          : (isJa ? '焚き火の丸太をタップしてマシュマロを焼き、［食べる］を押してみて！' : '모닥불 장작을 눌러 마시멜로를 구운 뒤 [먹기]를 눌러봐!'),
         clearToast: isEn
           ? 'Yummy marshmallow tasted! Return to Coco!'
-          : '달콤한 마시멜로 시식 완료! 해변의 코코에게 돌아가 보세요!'
+          : (isJa ? '甘いマシュマロの試食完了！浜辺のココのところへ戻ってみましょう！' : '달콤한 마시멜로 시식 완료! 해변의 코코에게 돌아가 보세요!')
       },
       {
         id: 'shell',
-        title: isEn ? 'Read or Leave a Shell Letter' : '조개편지 읽기·남기기',
+        title: isEn ? 'Read or Leave a Shell Letter' : (isJa ? '貝殻の手紙を読む・残す' : '조개편지 읽기·남기기'),
         askText: isEn
-          ? 'Could you read a shell letter on the sand or leave a new one? 🐚'
-          : '모래사장의 조개편지를 읽거나 새 조개편지를 하나 남겨줄래? 🐚',
+          ? 'Could you read a shell letter on the sand or leave a new one?'
+          : (isJa ? '砂浜の貝殻の手紙を読むか、新しい貝殻の手紙を1つ残してくれない？' : '모래사장의 조개편지를 읽거나 새 조개편지를 하나 남겨줄래?'),
         remindText: isEn
-          ? 'Click a shell on the sand to read it, or press [Shell Letter]! 🐚'
-          : '모래사장의 조개편지를 읽거나 하단 [조개편지]를 눌러 남겨봐! 🐚',
+          ? 'Click a shell on the sand to read it, or press [Shell Letter]!'
+          : (isJa ? '砂浜の貝殻の手紙を読むか、下の［貝殻の手紙］から手紙を残してみて！' : '모래사장의 조개편지를 읽거나 하단 [조개편지]를 눌러 남겨봐!'),
         clearToast: isEn
           ? 'Warm shell letter shared! Return to Coco!'
-          : '따뜻한 조개편지 완료! 해변의 코코에게 돌아가 보세요!'
+          : (isJa ? '温かい貝殻の手紙完了！浜辺のココのところへ戻ってみましょう！' : '따뜻한 조개편지 완료! 해변의 코코에게 돌아가 보세요!')
       },
       {
         id: 'rest',
-        title: isEn ? 'Rest on the Beach' : '해변에서 휴식하기',
+        title: isEn ? 'Rest on the Beach' : (isJa ? 'ビーチでひと休み' : '해변에서 휴식하기'),
         askText: isEn
           ? 'Could you lie down on a beach chair, hammock, or towel for a moment?'
-          : '해변 의자나 해먹, 타올에 누워 잠깐 파도 소리를 들어볼래?',
+          : (isJa ? 'ビーチチェアやハンモック、タオルに寝転んで少し波の音を聞いてみてくれない？' : '해변 의자나 해먹, 타올에 누워 잠깐 파도 소리를 들어볼래?'),
         remindText: isEn
           ? 'Click any beach chair, hammock, or [Lie] to rest!'
-          : '해변 의자·해먹을 클릭하거나 [눕기]를 눌러 잠깐 쉬어봐!',
+          : (isJa ? 'ビーチチェアやハンモックをタップするか、［寝転ぶ］を押して少し休んでみて！' : '해변 의자·해먹을 클릭하거나 [눕기]를 눌러 잠깐 쉬어봐!'),
         clearToast: isEn
           ? 'Cozy beach rest complete! Return to Coco!'
-          : '평화로운 해변 휴식 완료! 해변의 코코에게 돌아가 보세요!'
+          : (isJa ? '穏やかなビーチ休憩完了！浜辺のココのところへ戻ってみましょう！' : '평화로운 해변 휴식 완료! 해변의 코코에게 돌아가 보세요!')
       }
     ];
   }
@@ -10771,8 +10923,8 @@ class OceanMetaverseApp {
 
   _syncCocoLabelBadge() {
     if (!this._cocoLabel || typeof this._setCharacterLabelName !== 'function') return;
-    const isEn = mulseomLang() === 'en';
-    this._setCharacterLabelName(this._cocoLabel, isEn ? 'Coco' : '코코');
+    const lang = mulseomLang();
+    this._setCharacterLabelName(this._cocoLabel, lang === 'en' ? 'Coco' : (lang === 'ja' ? 'ココ' : '코코'));
   }
 
   _notifyCocoQuestProgress(actionKey) {
@@ -10792,11 +10944,13 @@ class OceanMetaverseApp {
       this.sound.ensureReady();
       this.sound.playTreasureChime(this.playerPos);
     }
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     this.showToast(
-      '🦦',
-      qDef ? qDef.clearToast : (isEn ? 'Coco errand complete!' : '코코의 부탁 달성!'),
-      isEn ? 'Talk to Coco on the beach for +10 Starsand!' : '해변의 코코에게 말을 걸어 별모래 +10개를 받아보세요!',
+      '',
+      qDef ? qDef.clearToast : (isEn ? 'Coco errand complete!' : (isJa ? 'ココのお願い達成！' : '코코의 부탁 달성!')),
+      isEn ? 'Talk to Coco on the beach for +10 Starsand!' : (isJa ? '浜辺のココに話しかけて星の砂 +10個 を受け取りましょう！' : '해변의 코코에게 말을 걸어 별모래 +10개를 받아보세요!'),
       4200
     );
   }
@@ -10896,8 +11050,10 @@ class OceanMetaverseApp {
       this._cocoNpcTypeTimer = null;
     }
 
-    const isEn = mulseomLang() === 'en';
-    if (nameEl) nameEl.textContent = isEn ? 'Coco' : '코코';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    if (nameEl) nameEl.textContent = isEn ? 'Coco' : (isJa ? 'ココ' : '코코');
 
     const st = this._ensureCocoQuestState();
     const catalog = this._getCocoQuestCatalog();
@@ -10910,15 +11066,15 @@ class OceanMetaverseApp {
 
     if (st.stepIndex >= 3 || st.status === 'all_done') {
       if (badgeEl) {
-        badgeEl.textContent = isEn ? "Today's Errands Done (3/3) ✨" : '오늘의 부탁 모두 완료 (3/3) ✨';
+        badgeEl.textContent = isEn ? "Today's Errands Done (3/3)" : (isJa ? '今日のお願いすべて完了 (3/3)' : '오늘의 부탁 모두 완료 (3/3)');
       }
       fullText = isEn
-        ? 'Thank you for helping with all 3 errands today! 💕\nCome see me again tomorrow!'
-        : '오늘 내 부탁 세 가지를 다 들어줘서 정말 고마워! 💕\n내일 또 새로운 부탁 준비해 둘게!';
+        ? 'Thank you for helping with all 3 errands today!\nCome see me again tomorrow!'
+        : (isJa ? '今日のお願いを3つとも叶えてくれて本当にありがとう！\n明日もまた新しいお願いを用意して待ってるね！' : '오늘 내 부탁 세 가지를 다 들어줘서 정말 고마워!\n내일 또 새로운 부탁 준비해 둘게!');
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      closeBtn.textContent = isEn ? 'See you tomorrow!' : '내일 또 만나!';
+      closeBtn.textContent = isEn ? 'See you tomorrow!' : (isJa ? 'また明日ね！' : '내일 또 만나!');
       closeBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -10926,7 +11082,6 @@ class OceanMetaverseApp {
       });
       choicesEl.appendChild(closeBtn);
     } else if (st.status === 'completed') {
-      // 부탁 달성 후 말을 걸었을 때 코코가 즉시 반달 눈웃음으로 기뻐함
       if (this.world && typeof this.world.triggerCocoHappy === 'function') {
         this.world.triggerCocoHappy(4.5);
       }
@@ -10936,15 +11091,15 @@ class OceanMetaverseApp {
       if (badgeEl) {
         badgeEl.textContent = isEn
           ? `Errand (${stepNum}/3) Clear! · +10 Starsand`
-          : `부탁 달성! (${stepNum}/3) · 별모래 +10`;
+          : (isJa ? `お願い達成！ (${stepNum}/3) · 星の砂 +10` : `부탁 달성! (${stepNum}/3) · 별모래 +10`);
       }
       fullText = isEn
-        ? `Yay, thank you so much for helping me! 💕\nHere is +10 sparkling Starsand for you!`
-        : `우와, 부탁 들어줘서 정말 고마워! 💕\n답례로 반짝이는 별모래 10개를 줄게!`;
+        ? `Yay, thank you so much for helping me!\nHere is +10 sparkling Starsand for you!`
+        : (isJa ? `わあ、お願いを叶えてくれて本当にありがとう！\nお礼にキラキラの星の砂を10個あげるね！` : `우와, 부탁 들어줘서 정말 고마워!\n답례로 반짝이는 별모래 10개를 줄게!`);
       const claimBtn = document.createElement('button');
       claimBtn.type = 'button';
       claimBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      claimBtn.textContent = isEn ? 'Claim +10 Starsand!' : '별모래 +10 받기!';
+      claimBtn.textContent = isEn ? 'Claim +10 Starsand!' : (isJa ? '星の砂 +10 を受け取る！' : '별모래 +10 받기!');
       claimBtn.addEventListener('click', e => {
         e.stopPropagation();
         this._claimCocoQuestReward();
@@ -10954,13 +11109,13 @@ class OceanMetaverseApp {
       if (badgeEl) {
         badgeEl.textContent = isEn
           ? `In Progress (${stepNum}/3) · ${qDef.title}`
-          : `진행 중 (${stepNum}/3) · ${qDef.title}`;
+          : (isJa ? `進行中 (${stepNum}/3) · ${qDef.title}` : `진행 중 (${stepNum}/3) · ${qDef.title}`);
       }
       fullText = qDef.remindText;
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
       okBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      okBtn.textContent = isEn ? "I'm on it!" : '금방 해올게!';
+      okBtn.textContent = isEn ? "I'm on it!" : (isJa ? 'すぐやってくるね！' : '금방 해올게!');
       okBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -10968,20 +11123,19 @@ class OceanMetaverseApp {
       });
       choicesEl.appendChild(okBtn);
     } else if (promptNext) {
-      // 이전 부탁 보상 수령 직후: 다음 미션이 있는데 또 들어줄 수 있는지 먼저 물어보는 단계!
       if (badgeEl) {
         badgeEl.textContent = isEn
           ? `Next Errand (${stepNum}/3) · +10 Starsand`
-          : `코코의 다음 부탁 (${stepNum}/3) · 별모래 +10`;
+          : (isJa ? `ココの次のお願い (${stepNum}/3) · 星の砂 +10` : `코코의 다음 부탁 (${stepNum}/3) · 별모래 +10`);
       }
       fullText = isEn
         ? `Hehe, I actually have another errand (${stepNum}/3) today!\nCould you help me with the next one too?`
-        : `헤헤, 사실 오늘 부탁이 하나 더 남았는데(${stepNum}/3)\n다음 부탁도 들어줄 수 있어?`;
+        : (isJa ? `えへへ、実は今日のお願いがあと1つ残っているんだ(${stepNum}/3)\n次のお願いも聞いてくれる？` : `헤헤, 사실 오늘 부탁이 하나 더 남았는데(${stepNum}/3)\n다음 부탁도 들어줄 수 있어?`);
 
       const askBtn = document.createElement('button');
       askBtn.type = 'button';
       askBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      askBtn.textContent = isEn ? 'Sure, what is it?' : '응, 뭔데?';
+      askBtn.textContent = isEn ? 'Sure, what is it?' : (isJa ? 'うん、なに？' : '응, 뭔데?');
       askBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -10991,7 +11145,7 @@ class OceanMetaverseApp {
       const laterBtn = document.createElement('button');
       laterBtn.type = 'button';
       laterBtn.className = 'axolotl-npc-choice-btn title-font';
-      laterBtn.textContent = isEn ? 'Maybe later' : '이따가 들를게';
+      laterBtn.textContent = isEn ? 'Maybe later' : (isJa ? 'あとで寄るね' : '이따가 들를게');
       laterBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -11001,18 +11155,17 @@ class OceanMetaverseApp {
       choicesEl.appendChild(askBtn);
       choicesEl.appendChild(laterBtn);
     } else if (!skipIntro && st.stepIndex === 0 && st.status === 'idle' && !introSeen && introStage === 0) {
-      // [시나리오 1-A] 최초 만남 자기소개 1스텝
       if (badgeEl) {
-        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : '해변의 아기 수달 · 코코';
+        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : (isJa ? '浜辺の赤ちゃんラッコ · ココ' : '해변의 아기 수달 · 코코');
       }
       fullText = isEn
         ? "Hi there~! We haven't met before, right?\nI'm Coco, a baby otter who collects shiny shells and treasures on this beach!"
-        : '안녕~! 나 처음 보지?\n난 이 해변에서 반짝이는 조개랑 보물을 모으는 아기 수달 코코야!';
+        : (isJa ? 'こんにちは〜！初めて会うよね？\nぼくはこの浜辺でキラキラの貝殻や宝物を集めている赤ちゃんラッコのココだよ！' : '안녕~! 나 처음 보지?\n난 이 해변에서 반짝이는 조개랑 보물을 모으는 아기 수달 코코야!');
 
       const hiBtn = document.createElement('button');
       hiBtn.type = 'button';
       hiBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      hiBtn.textContent = isEn ? 'Hi Coco! Nice to meet you' : '안녕 코코! 반가워';
+      hiBtn.textContent = isEn ? 'Hi Coco! Nice to meet you' : (isJa ? 'こんにちはココ！よろしくね' : '안녕 코코! 반가워');
       hiBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -11020,18 +11173,17 @@ class OceanMetaverseApp {
       });
       choicesEl.appendChild(hiBtn);
     } else if (!skipIntro && st.stepIndex === 0 && st.status === 'idle' && introStage === 2) {
-      // [시나리오 1-B] 최초 만남 자기소개 2스텝 → 부탁 자연 연결
       if (badgeEl) {
-        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : '해변의 아기 수달 · 코코';
+        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : (isJa ? '浜辺の赤ちゃんラッコ · ココ' : '해변의 아기 수달 · 코코');
       }
       fullText = isEn
         ? "Hehe, nice to meet you! My little paws are too short to do everything alone...\nIf you have a moment, could you help with my errand today? I'll gift you shiny Starsand!"
-        : '헤헤, 반가워! 사실 내가 앞발이 너무 짧아서 혼자 하기 힘든 일이 몇 가지 있거든…\n시간 괜찮으면 오늘 내 부탁 하나만 들어줄래? 고마운 마음으로 반짝이는 별모래를 챙겨줄게!';
+        : (isJa ? 'えへへ、よろしくね！実はぼく前足が短くて、ひとりでは難しいことがいくつかあるんだ…\n時間があったら今日のお願いを1つ聞いてくれない？お礼にキラキラの星の砂をプレゼントするよ！' : '헤헤, 반가워! 사실 내가 앞발이 너무 짧아서 혼자 하기 힘든 일이 몇 가지 있거든…\n시간 괜찮으면 오늘 내 부탁 하나만 들어줄래? 고마운 마음으로 반짝이는 별모래를 챙겨줄게!');
 
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
       okBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      okBtn.textContent = isEn ? 'Sure, what is it?' : '응, 무슨 부탁인데?';
+      okBtn.textContent = isEn ? 'Sure, what is it?' : (isJa ? 'うん、どんなお願い？' : '응, 무슨 부탁인데?');
       okBtn.addEventListener('click', e => {
         e.stopPropagation();
         try { localStorage.setItem('mulseom_coco_intro_seen_v1', '1'); } catch (err) {}
@@ -11044,7 +11196,7 @@ class OceanMetaverseApp {
       const laterBtn = document.createElement('button');
       laterBtn.type = 'button';
       laterBtn.className = 'axolotl-npc-choice-btn title-font';
-      laterBtn.textContent = isEn ? 'Maybe later' : '다음에 들를게';
+      laterBtn.textContent = isEn ? 'Maybe later' : (isJa ? 'また今度ね' : '다음에 들를게');
       laterBtn.addEventListener('click', e => {
         e.stopPropagation();
         try { localStorage.setItem('mulseom_coco_intro_seen_v1', '1'); } catch (err) {}
@@ -11055,18 +11207,17 @@ class OceanMetaverseApp {
       choicesEl.appendChild(okBtn);
       choicesEl.appendChild(laterBtn);
     } else if (!skipIntro && st.stepIndex === 0 && st.status === 'idle' && introSeen && !st.todayGreeted) {
-      // [시나리오 2] 이미 아는 사이 · 오늘의 첫 인사
       if (badgeEl) {
-        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : '해변의 아기 수달 · 코코';
+        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : (isJa ? '浜辺の赤ちゃんラッコ · ココ' : '해변의 아기 수달 · 코코');
       }
       fullText = isEn
         ? "Oh, you're back! Isn't the sea breeze lovely today?\nHehe, I actually have a small errand I wanted to ask you. Want to hear it?"
-        : '어, 또 왔구나! 오늘 해변 바람 엄청 시원하지 않아?\n헤헤, 마침 너한테 부탁하고 싶은 게 생겼는데 한번 들어볼래?';
+        : (isJa ? 'あ、また来てくれたんだね！今日の潮風とっても気持ちいいよね？\nえへへ、ちょうどお願いしたいことができたんだけど聞いてくれる？' : '어, 또 왔구나! 오늘 해변 바람 엄청 시원하지 않아?\n헤헤, 마침 너한테 부탁하고 싶은 게 생겼는데 한번 들어볼래?');
 
       const hearBtn = document.createElement('button');
       hearBtn.type = 'button';
       hearBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      hearBtn.textContent = isEn ? 'Sure, tell me!' : '응, 말해봐!';
+      hearBtn.textContent = isEn ? 'Sure, tell me!' : (isJa ? 'うん、教えて！' : '응, 말해봐!');
       hearBtn.addEventListener('click', e => {
         e.stopPropagation();
         st.todayGreeted = true;
@@ -11078,7 +11229,7 @@ class OceanMetaverseApp {
       const laterBtn = document.createElement('button');
       laterBtn.type = 'button';
       laterBtn.className = 'axolotl-npc-choice-btn title-font';
-      laterBtn.textContent = isEn ? 'In a bit' : '조금 있다가 올게';
+      laterBtn.textContent = isEn ? 'In a bit' : (isJa ? 'またあとで来るね' : '조금 있다가 올게');
       laterBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -11091,14 +11242,14 @@ class OceanMetaverseApp {
       if (badgeEl) {
         badgeEl.textContent = isEn
           ? `Today's Errand (${stepNum}/3) · +10 Starsand`
-          : `오늘의 부탁 (${stepNum}/3) · 별모래 +10`;
+          : (isJa ? `今日のお願い (${stepNum}/3) · 星の砂 +10` : `오늘의 부탁 (${stepNum}/3) · 별모래 +10`);
       }
       fullText = qDef.askText;
 
       const acceptBtn = document.createElement('button');
       acceptBtn.type = 'button';
       acceptBtn.className = 'axolotl-npc-choice-btn primary title-font';
-      acceptBtn.textContent = isEn ? 'Leave it to me!' : '맡겨만 줘!';
+      acceptBtn.textContent = isEn ? 'Leave it to me!' : (isJa ? 'まかせて！' : '맡겨만 줘!');
       acceptBtn.addEventListener('click', e => {
         e.stopPropagation();
         st.status = 'accepted';
@@ -11107,8 +11258,8 @@ class OceanMetaverseApp {
         this.sound.playPop();
         this.closeCocoNpcDialogue(true);
         this.showToast(
-          '🦦',
-          isEn ? `Accepted: [${qDef.title}]` : `코코의 부탁 수락: [${qDef.title}]`,
+          '',
+          isEn ? `Accepted: [${qDef.title}]` : (isJa ? `ココのお願いを受諾: [${qDef.title}]` : `코코의 부탁 수락: [${qDef.title}]`),
           qDef.remindText,
           3600
         );
@@ -11117,7 +11268,7 @@ class OceanMetaverseApp {
       const laterBtn = document.createElement('button');
       laterBtn.type = 'button';
       laterBtn.className = 'axolotl-npc-choice-btn title-font';
-      laterBtn.textContent = isEn ? 'Maybe later' : '다음에 할게';
+      laterBtn.textContent = isEn ? 'Maybe later' : (isJa ? 'また今度にする' : '다음에 할게');
       laterBtn.addEventListener('click', e => {
         e.stopPropagation();
         this.sound.playPop();
@@ -11170,8 +11321,8 @@ class OceanMetaverseApp {
       }
     }
     if (this._playMissionClearCelebration) {
-      const isEn = mulseomLang() === 'en';
-      this._playMissionClearCelebration('cheer', isEn ? "Completed Coco's errand! +10 Starsand!" : '코코의 부탁 완료! 별모래 +10!');
+      const lang = mulseomLang();
+      this._playMissionClearCelebration('cheer', lang === 'en' ? "Completed Coco's errand! +10 Starsand!" : (lang === 'ja' ? 'ココのお願い達成！星の砂 +10！' : '코코의 부탁 완료! 별모래 +10!'));
     }
 
     st.stepIndex = Math.min(3, (st.stepIndex || 0) + 1);
@@ -11343,7 +11494,9 @@ class OceanMetaverseApp {
       row.innerHTML = '';
       return;
     }
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const meta = this._getMyFishSpeciesMeta(species) || {};
     const spName = meta.name || species;
     const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11356,36 +11509,36 @@ class OceanMetaverseApp {
     if (fishes.length === 0) {
       text = isEn
         ? `Past-life egg match: <b>Baby ${esc(spName)}</b>`
-        : `전생과 닮은 알: <b>아기 ${esc(spName)}</b>`;
-      btnLabel = isEn ? 'Welcome Egg on My Beach' : '내 해변에서 알 맞이하기';
+        : (isJa ? `前世に似たタマゴ: <b>赤ちゃん${esc(spName)}</b>` : `전생과 닮은 알: <b>아기 ${esc(spName)}</b>`);
+      btnLabel = isEn ? 'Welcome Egg on My Beach' : (isJa ? 'マイビーチでタマゴを迎える' : '내 해변에서 알 맞이하기');
       action = 'cradle';
     } else if (kin) {
       const kinName = kin.name || spName;
       text = isEn
         ? `Past-life companion: <b>${esc(kinName)}</b>`
-        : `전생 인연 물고기: <b>${esc(kinName)}</b>`;
-      btnLabel = isEn ? 'Visit on My Beach' : '내 해변에서 만나기';
+        : (isJa ? `前世ご縁のお魚: <b>${esc(kinName)}</b>` : `전생 인연 물고기: <b>${esc(kinName)}</b>`);
+      btnLabel = isEn ? 'Visit on My Beach' : (isJa ? 'マイビーチで会う' : '내 해변에서 만나기');
       action = 'sanctuary';
     } else if (fishes.length < 5) {
       const canNew = typeof this._canWelcomeNewEgg === 'function' ? this._canWelcomeNewEgg().allowed : true;
       if (canNew) {
         text = isEn
           ? `Next past-life egg: <b>Baby ${esc(spName)}</b>`
-          : `다음 전생 추천 알: <b>아기 ${esc(spName)}</b>`;
-        btnLabel = isEn ? 'Welcome New Egg' : '내 해변에서 새 알 맞이하기';
+          : (isJa ? `次の前世おすすめタマゴ: <b>赤ちゃん${esc(spName)}</b>` : `다음 전생 추천 알: <b>아기 ${esc(spName)}</b>`);
+        btnLabel = isEn ? 'Welcome New Egg' : (isJa ? 'マイビーチで新しいタマゴを迎える' : '내 해변에서 새 알 맞이하기');
         action = 'cradle';
       } else {
         text = isEn
           ? `Next past-life egg: <b>Baby ${esc(spName)}</b> (after current grows)`
-          : `다음 전생 추천 알: <b>아기 ${esc(spName)}</b> (성장 후 맞이 가능)`;
-        btnLabel = isEn ? 'Go to My Beach' : '내 해변으로 가기';
+          : (isJa ? `次の前世おすすめタマゴ: <b>赤ちゃん${esc(spName)}</b>（成長後に迎えられます）` : `다음 전생 추천 알: <b>아기 ${esc(spName)}</b> (성장 후 맞이 가능)`);
+        btnLabel = isEn ? 'Go to My Beach' : (isJa ? 'マイビーチへ行く' : '내 해변으로 가기');
         action = 'sanctuary';
       }
     } else {
       text = isEn
         ? `Past-life match: <b>Baby ${esc(spName)}</b>`
-        : `전생과 닮은 종: <b>아기 ${esc(spName)}</b>`;
-      btnLabel = isEn ? 'Go to My Beach' : '내 해변으로 가기';
+        : (isJa ? `前世に似た種類: <b>赤ちゃん${esc(spName)}</b>` : `전생과 닮은 종: <b>아기 ${esc(spName)}</b>`);
+      btnLabel = isEn ? 'Go to My Beach' : (isJa ? 'マイビーチへ行く' : '내 해변으로 가기');
       action = 'sanctuary';
     }
     row.style.display = 'block';
@@ -11428,8 +11581,8 @@ class OceanMetaverseApp {
   _syncFortuneExploreButtonLabel() {
     const btn = document.getElementById('fortune-explore-beach-btn');
     if (!btn) return;
-    const isEn = mulseomLang() === 'en';
-    btn.textContent = mulseomT('fortune.explore_btn', null, isEn ? 'Explore MULSEOM Beach' : '물섬 해변 구경하기');
+    const lang = mulseomLang();
+    btn.textContent = mulseomT('fortune.explore_btn', null, lang === 'en' ? 'Explore MULSEOM Beach' : (lang === 'ja' ? '水の島ビーチを散策する' : '물섬 해변 구경하기'));
   }
 
   closeAxolotlFortuneModal() {
@@ -11440,10 +11593,10 @@ class OceanMetaverseApp {
       this.world.resumeAxolotlWalk();
     }
     if (wasOpen && this.activeSpace === 'public' && this._axolotlLabel) {
-      const isEn = mulseomLang() === 'en';
+      const lang = mulseomLang();
       this.showSpeechBubble(
         this._axolotlLabel,
-        isEn ? 'Fun, right? Tap me anytime to try another name~' : '재밌었지? 또 궁금한 이름 있으면 나를 눌러줘~',
+        lang === 'en' ? 'Fun, right? Tap me anytime to try another name~' : (lang === 'ja' ? '楽しかったでしょ？また気になる名前があったら私をタップしてね〜' : '재밌었지? 또 궁금한 이름 있으면 나를 눌러줘~'),
         4.2
       );
     }
@@ -11652,17 +11805,21 @@ class OceanMetaverseApp {
     btn.hidden = !shouldShow;
     if (!shouldShow) return;
 
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 480;
     const labelText = isEn
       ? (isNarrow ? 'Hatch Baby Fish' : 'Hatch My Baby Fish')
-      : (isNarrow ? '아기 물고기 깨우기' : '내 아기 물고기 깨우기');
+      : (isJa
+          ? (isNarrow ? '初めてのお魚を孵す' : '私のお魚を孵す')
+          : (isNarrow ? '아기 물고기 깨우기' : '내 아기 물고기 깨우기'));
     if (labelEl) {
       labelEl.textContent = labelText;
     }
     btn.setAttribute(
       'aria-label',
-      isEn ? 'Hatch your first baby fish at your private beach' : '내 프라이빗 해변에서 첫 아기 물고기 깨우기'
+      isEn ? 'Hatch your first baby fish at your private beach' : (isJa ? 'プライベートビーチで最初のお魚を孵す' : '내 프라이빗 해변에서 첫 아기 물고기 깨우기')
     );
   }
 
@@ -11963,22 +12120,24 @@ class OceanMetaverseApp {
   async deleteAccountPermanently() {
     const auth = this._cloudAuth();
     if (!auth || !this.isLoggedInAccount()) return;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const ok1 = await this._askCustomConfirmModal({
-      badge: isEn ? 'Delete Account (1/2)' : '회원 탈퇴 (1/2)',
-      title: isEn ? 'Delete your account?' : '정말 탈퇴할까요?',
+      badge: isEn ? 'Delete Account (1/2)' : (isJa ? '退会手続き (1/2)' : '회원 탈퇴 (1/2)'),
+      title: isEn ? 'Delete your account?' : (isJa ? '本当に退会しますか？' : '정말 탈퇴할까요?'),
       desc: mulseomT('auth.delete_confirm_1', '코디·도감·친밀도·아지트·바다 보물 등 저장된 모든 기록이 즉시 영구 삭제되며 되돌릴 수 없어요.'),
-      okText: isEn ? 'Continue' : '계속 진행',
-      cancelText: isEn ? 'Cancel' : '취소',
+      okText: isEn ? 'Continue' : (isJa ? '次へ進む' : '계속 진행'),
+      cancelText: isEn ? 'Cancel' : (isJa ? 'キャンセル' : '취소'),
       danger: true
     });
     if (!ok1) return;
     const ok2 = await this._askCustomConfirmModal({
-      badge: isEn ? 'Final Confirmation (2/2)' : '최종 확인 (2/2)',
-      title: isEn ? 'This cannot be undone' : '정말 영구 삭제할까요?',
+      badge: isEn ? 'Final Confirmation (2/2)' : (isJa ? '最終確認 (2/2)' : '최종 확인 (2/2)'),
+      title: isEn ? 'This cannot be undone' : (isJa ? '本当に永久削除しますか？' : '정말 영구 삭제할까요?'),
       desc: mulseomT('auth.delete_confirm_2', '탈퇴하면 같은 계정으로 다시 로그인해도 기록이 복구되지 않아요. 탈퇴를 진행할까요?'),
-      okText: isEn ? 'Delete Permanently' : '영구 탈퇴하기',
-      cancelText: isEn ? 'Keep Account' : '계정 유지하기',
+      okText: isEn ? 'Delete Permanently' : (isJa ? '永久退会する' : '영구 탈퇴하기'),
+      cancelText: isEn ? 'Keep Account' : (isJa ? 'アカウントを残す' : '계정 유지하기'),
       danger: true
     });
     if (!ok2) return;
@@ -12039,7 +12198,8 @@ class OceanMetaverseApp {
         window.Game.REALTIME_CONFIG &&
         window.Game.REALTIME_CONFIG.wsUrl
       );
-      const numLocale = mulseomLang() === 'en' ? 'en-US' : 'ko-KR';
+      const curLangForNum = mulseomLang();
+      const numLocale = curLangForNum === 'en' ? 'en-US' : (curLangForNum === 'ja' ? 'ja-JP' : 'ko-KR');
       const isUiDiet = mulseomFeatureOn('uiDietV443');
 
       if (!isOnlineConfigured) {
@@ -13041,13 +13201,15 @@ class OceanMetaverseApp {
     const isProdEnv = Boolean(window.Game && window.Game.ENV === 'production');
     const anyProvReady = Boolean(provReady.kakao || provReady.google || provReady.naver);
     const socialEnabled = Boolean(auth && mulseomFeatureOn('socialLogin') && (!isProdEnv || anyProvReady));
-    const isEn = mulseomLang() === 'en';
+    const curLang = mulseomLang();
+    const isEn = curLang === 'en';
+    const isJa = curLang === 'ja';
     const showKrInEn = Boolean(this._showExistingKrProvidersInEn);
 
     modal.querySelectorAll('.social-login-btn').forEach(btn => {
       const provider = btn.getAttribute('data-provider') || '';
-      const hideForEn = isEn && (provider === 'kakao' || provider === 'naver') && !showKrInEn;
-      btn.classList.toggle('hidden', hideForEn);
+      const hideKrProvider = (provider === 'kakao' || provider === 'naver') && (isJa || (isEn && !showKrInEn));
+      btn.classList.toggle('hidden', hideKrProvider);
       const labelSpan = btn.querySelector('span');
       const baseLabel = mulseomT('account.login_' + provider, provider);
       const isDisabled = !socialEnabled || provReady[provider] === false;
@@ -13078,8 +13240,8 @@ class OceanMetaverseApp {
     if (fishGuestBox) {
       fishGuestBox.querySelectorAll('.my-fish-social-btn[data-fish-login]').forEach(btn => {
         const p = btn.getAttribute('data-fish-login') || '';
-        const hideForEn = isEn && (p === 'kakao' || p === 'naver') && !showKrInEn;
-        btn.classList.toggle('hidden', hideForEn);
+        const hideKrProvider = (p === 'kakao' || p === 'naver') && (isJa || (isEn && !showKrInEn));
+        btn.classList.toggle('hidden', hideKrProvider);
         const fishLabel = mulseomT('account.fish_login_' + p, btn.textContent);
         if (fishLabel) btn.textContent = fishLabel;
       });
@@ -13124,13 +13286,13 @@ class OceanMetaverseApp {
       this._syncCocoLabelBadge();
     }
     const axNpcTag = document.querySelector('#axolotl-npc-dialog .axolotl-npc-name-tag');
-    if (axNpcTag) axNpcTag.textContent = mulseomT('fortune.npc_name', null, lang === 'en' ? 'Upa' : '우파');
+    if (axNpcTag) axNpcTag.textContent = mulseomT('fortune.npc_name', null, lang === 'en' ? 'Upa' : (lang === 'ja' ? 'ウパ' : '우파'));
     const axYesBtn = document.getElementById('axolotl-npc-yes-btn');
-    if (axYesBtn) axYesBtn.textContent = lang === 'en' ? 'Yes!' : '응!';
+    if (axYesBtn) axYesBtn.textContent = lang === 'en' ? 'Yes!' : (lang === 'ja' ? 'うん！' : '응!');
     const axNoBtn = document.getElementById('axolotl-npc-no-btn');
-    if (axNoBtn) axNoBtn.textContent = lang === 'en' ? 'No' : '아니';
+    if (axNoBtn) axNoBtn.textContent = lang === 'en' ? 'No' : (lang === 'ja' ? 'ううん' : '아니');
     const mochiNpcTag = document.getElementById('mochi-npc-name-tag');
-    if (mochiNpcTag) mochiNpcTag.textContent = mulseomT('dalsu.name', null, lang === 'en' ? 'Mochi' : '모찌');
+    if (mochiNpcTag) mochiNpcTag.textContent = mulseomT('dalsu.name', null, lang === 'en' ? 'Mochi' : (lang === 'ja' ? 'モチ' : '모찌'));
     if (this._lastFortuneResult && typeof this._renderAxolotlFortuneResult === 'function') {
       this._fortuneRenderIsOwn = Boolean(this._lastFortuneWasOwn);
       this._renderAxolotlFortuneResult(this._lastFortuneResult.nameA, this._lastFortuneResult.nameB);
@@ -13161,7 +13323,7 @@ class OceanMetaverseApp {
       if (hintEl) {
         hintEl.textContent = lang === 'en'
           ? 'Tap sand or sea to move · Drag to look around'
-          : '모래사장이나 바다를 터치해 이동 · 드래그로 시점 회전';
+          : (lang === 'ja' ? '砂浜や海をタップして移動 · ドラッグで視点回転' : '모래사장이나 바다를 터치해 이동 · 드래그로 시점 회전');
       }
     }
     if (typeof this._updateTodaySeaCard === 'function') this._updateTodaySeaCard(0, true);
@@ -13677,7 +13839,9 @@ class OceanMetaverseApp {
 
   _triggerInteractiveSanctuaryDecor(item) {
     if (!item || !item.kindId) return;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const shop = window.Game && window.Game.MochiShop;
     if (this.sound) this.sound.ensureReady();
 
@@ -13688,11 +13852,11 @@ class OceanMetaverseApp {
         if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
           this.creaturesMgr.spawnHeartBubbles({ x: item.x, y: (item.y || 0) + 0.65, z: item.z }, 8, true);
         }
-        this.showToast('🐚', isEn ? 'Mother-of-Pearl Music Box Playing' : '자개 조개 오르골이 열렸어요', isEn ? 'Enjoy the gentle seaside melody.' : '잔잔한 바다 오르골 멜로디가 흘러나와요.', 2400);
+        this.showToast('', isEn ? 'Mother-of-Pearl Music Box Playing' : (isJa ? '真珠貝のオルゴールが開きました' : '자개 조개 오르골이 열렸어요'), isEn ? 'Enjoy the gentle seaside melody.' : (isJa ? '穏やかな海のオルゴールメロディが流れています。' : '잔잔한 바다 오르골 멜로디가 흘러나와요.'), 2400);
       } else {
         if (shop && typeof shop.stopOrgelMelody === 'function') shop.stopOrgelMelody();
         if (this.sound) this.sound.playPop();
-        this.showToast('🐚', isEn ? 'Music Box Closed' : '조개 오르골을 조용히 닫았어요', '', 1800);
+        this.showToast('', isEn ? 'Music Box Closed' : (isJa ? '貝のオルゴールをそっと閉じました' : '조개 오르골을 조용히 닫았어요'), '', 1800);
       }
       return;
     }
@@ -13709,11 +13873,11 @@ class OceanMetaverseApp {
       }
       const isNeighborFountain = Boolean(this.visitingNeighborSanctuary);
       this.showToast(
-        '⛲',
-        isEn ? 'Limestone Fountain Shimmering!' : '라임스톤 수반 분수가 반짝여요!',
+        '',
+        isEn ? 'Limestone Fountain Shimmering!' : (isJa ? 'ライムストーンの水盤噴水がきらめいています！' : '라임스톤 수반 분수가 반짝여요!'),
         isNeighborFountain
-          ? (isEn ? 'Gentle water droplets and ripples dance over the stone basin.' : '맑은 물방울과 잔잔한 파문이 피어올라요.')
-          : (isEn ? 'Your sanctuary fish are swimming over to dance for 15s!' : '15초 동안 내 해변의 물고기들이 분수 앞바다로 모여들어 춤춰요!'),
+          ? (isEn ? 'Gentle water droplets and ripples dance over the stone basin.' : (isJa ? '澄んだ水滴と穏やかな波紋が広がります。' : '맑은 물방울과 잔잔한 파문이 피어올라요.'))
+          : (isEn ? 'Your sanctuary fish are swimming over to dance for 15s!' : (isJa ? '15秒間マイビーチのお魚たちが噴水の前の海へ集まって踊ります！' : '15초 동안 내 해변의 물고기들이 분수 앞바다로 모여들어 춤춰요!')),
         2800
       );
       return;
@@ -13725,7 +13889,7 @@ class OceanMetaverseApp {
       if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
         this.creaturesMgr.spawnHeartBubbles({ x: item.x, y: (item.y || 0) + 1.75, z: item.z }, 5, false);
       }
-      this.showToast('🎐', isEn ? 'Clear Sea-Glass Chime' : '유목 씨글래스 풍경이 맑게 울려요', '', 1900);
+      this.showToast('', isEn ? 'Clear Sea-Glass Chime' : (isJa ? '流木シーグラスの風鈴が澄んだ音を響かせます' : '유목 씨글래스 풍경이 맑게 울려요'), '', 1900);
       return;
     }
 
@@ -13734,8 +13898,8 @@ class OceanMetaverseApp {
       if (shop && typeof shop.playLanternSwitchSound === 'function') shop.playLanternSwitchSound(this);
       const colorNames = isEn
         ? ['Warm Candle Amber', 'Moonlight Ivory', 'Sunset Peach Glow']
-        : ['웜 캔들 앰버', '문라이트 아이보리', '선셋 피치 글로우'];
-      this.showToast('🏮', colorNames[item._lanternColorIdx], '', 1800);
+        : (isJa ? ['ウォームキャンドルアンバー', 'ムーンライトアイボリー', 'サンセットピーチグロウ'] : ['웜 캔들 앰버', '문라이트 아이보리', '선셋 피치 글로우']);
+      this.showToast('', colorNames[item._lanternColorIdx], '', 1800);
       return;
     }
 
@@ -13744,8 +13908,8 @@ class OceanMetaverseApp {
       if (shop && typeof shop.playLanternSwitchSound === 'function') shop.playLanternSwitchSound(this);
       const bottleColors = isEn
         ? ['Galaxy Aqua', 'Sunset Rose Gold', 'Starlight Champagne']
-        : ['은하수 아쿠아', '노을 로즈골드', '별빛 샴페인골드'];
-      this.showToast('✨', bottleColors[item._bottleColorIdx], '', 1800);
+        : (isJa ? ['天の川アクア', '夕焼けローズゴールド', '星明かりシャンパンゴールド'] : ['은하수 아쿠아', '노을 로즈골드', '별빛 샴페인골드']);
+      this.showToast('', bottleColors[item._bottleColorIdx], '', 1800);
     }
   }
 
@@ -14389,22 +14553,25 @@ class OceanMetaverseApp {
         const costTag = document.createElement('span');
         costTag.className = 'sanct-rare-cost';
         const ss = (item.cost && ((item.cost.starsand || 0) + (item.cost.pearl || 0) + (item.cost.seaglass || 0))) || 0;
+        const dLang = mulseomLang();
         costTag.textContent = item.inviteOnly
-          ? (mulseomLang() === 'en' ? `Invite ${item.inviteReqCount || 1}` : `친구 ${item.inviteReqCount || 1}명 초대`)
+          ? (dLang === 'en' ? `Invite ${item.inviteReqCount || 1}` : (dLang === 'ja' ? `友だち${item.inviteReqCount || 1}人招待` : `친구 ${item.inviteReqCount || 1}명 초대`))
           : (item.mochiShopOnly
-            ? (mulseomLang() === 'en' ? `Bundle ★${ss}` : `보따리 ★${ss}`)
+            ? (dLang === 'en' ? `Bundle ★${ss}` : (dLang === 'ja' ? `包み ★${ss}` : `보따리 ★${ss}`))
             : mulseomT('sanctuary.rare_cost_tag', { count: ss }, `별모래 ${ss}`));
         btn.appendChild(costTag);
       } else if (isMaxedOut) {
         const rareBadge = document.createElement('span');
         rareBadge.className = 'sanct-rare-badge';
-        rareBadge.textContent = mulseomLang() === 'en' ? 'Placed 1/1' : '배치됨 1/1';
+        const dLang = mulseomLang();
+        rareBadge.textContent = dLang === 'en' ? 'Placed 1/1' : (dLang === 'ja' ? '配置済 1/1' : '배치됨 1/1');
         btn.appendChild(rareBadge);
       } else if (isRare) {
         const rareBadge = document.createElement('span');
         rareBadge.className = 'sanct-rare-badge';
+        const dLang = mulseomLang();
         rareBadge.textContent = Number(item.maxCount) === 1
-          ? (mulseomLang() === 'en' ? '0/1 Owned' : '보유 1개')
+          ? (dLang === 'en' ? '0/1 Owned' : (dLang === 'ja' ? '所持 1個' : '보유 1개'))
           : mulseomT('sanctuary.rare_badge', null, '레어');
         btn.appendChild(rareBadge);
       }
@@ -16432,11 +16599,13 @@ class OceanMetaverseApp {
     }
     this._syncMarshKingLabels();
     this._syncMyOnlineProfile();
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     this.showToast(
-      '👑',
-      isEn ? '10-Stage Clear! You are the Marshmallow God!' : '10단 마시멜로 성공! 마시멜로 신 등극!',
-      isEn ? 'Your Marshmallow God crown is now visible to everyone on the beach!' : '현재 접속 중인 다이버들 사이에서 마시멜로 신 왕관을 차지했어요!',
+      '',
+      isEn ? '10-Stage Clear! You are the Marshmallow God!' : (isJa ? '10段マシュマロ成功！マシュマロ神に君臨！' : '10단 마시멜로 성공! 마시멜로 신 등극!'),
+      isEn ? 'Your Marshmallow God crown is now visible to everyone on the beach!' : (isJa ? '現在接続中のダイバーたちの間でマシュマロ神の王冠を獲得しました！' : '현재 접속 중인 다이버들 사이에서 마시멜로 신 왕관을 차지했어요!'),
       4800
     );
   }
@@ -16477,10 +16646,10 @@ class OceanMetaverseApp {
     this._syncMarshKingLabels();
     if (stoleMine) this._syncMyOnlineProfile();
     const peerName = (peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver', null, '윤슬다이버');
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
     this.showToast(
-      '👑',
-      isEn ? `${peerName} cleared 10-Stage Marshmallow and claimed Marshmallow God!` : `${peerName}님이 10단 마시멜로에 성공해 마시멜로 신 칭호를 차지했습니다!`,
+      '',
+      lang === 'en' ? `${peerName} cleared 10-Stage Marshmallow and claimed Marshmallow God!` : (lang === 'ja' ? `${peerName}さんが10段マシュマロに成功し、マシュマロ神の称号を獲得しました！` : `${peerName}님이 10단 마시멜로에 성공해 마시멜로 신 칭호를 차지했습니다!`),
       '',
       4600
     );
@@ -16511,9 +16680,11 @@ class OceanMetaverseApp {
   _syncMarshKingLabels() {
     const marshEnabled = Boolean(mulseomFeatureOn('marshEnhanceAndFortune') || mulseomFeatureOn('marshCrown'));
     const trampEnabled = Boolean(mulseomFeatureOn('jellyfishTrampoline'));
-    const isEn = mulseomLang() === 'en';
-    const marshBadgeText = isEn ? 'Marshmallow God' : '마시멜로 신';
-    const trampBadgeText = isEn ? 'Trampoline God' : '트램펄린 신';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const marshBadgeText = isEn ? 'Marshmallow God' : (isJa ? 'マシュマロ神' : '마시멜로 신');
+    const trampBadgeText = isEn ? 'Trampoline God' : (isJa ? 'トランポリン神' : '트램펄린 신');
 
     let bestMarshAt = marshEnabled ? Math.max(0, Number(this.myMarshGodAt) || 0) : 0;
     let marshWinner = bestMarshAt > 0 ? 'me' : null;
@@ -17099,18 +17270,19 @@ class OceanMetaverseApp {
       if (dialog) dialog.classList.remove('hidden');
       if (choices) choices.innerHTML = '';
 
-      const isEn = mulseomLang() === 'en';
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       const showWelcome = Boolean(giftedWelcomeNow && (used >= 5 || !skipGreeting));
       if (welcomeBadge) {
-        welcomeBadge.textContent = mulseomT('dalsu.welcome_inline_badge' || '', null, isEn ? "Mochi's Welcome Gift · +5 Starsand Sent" : '모찌의 첫 인사 선물 · 별모래 +5 지급 완료');
+        welcomeBadge.textContent = mulseomT('dalsu.welcome_inline_badge' || '', null, isEn ? "Mochi's Welcome Gift · +5 Starsand Sent" : (isJa ? 'モチの初挨拶プレゼント · 星の砂 +5 配布完了' : '모찌의 첫 인사 선물 · 별모래 +5 지급 완료'));
         welcomeBadge.classList.toggle('hidden', !showWelcome);
       }
 
       if (used >= 5) {
-        // 3단계: 5문제 완료 상태 안내
         qs.currentQuestion = null;
         qs.answered = true;
-        if (nameTag) nameTag.textContent = mulseomT('dalsu.name', null, isEn ? 'Mochi' : '모찌');
+        if (nameTag) nameTag.textContent = mulseomT('dalsu.name', null, isEn ? 'Mochi' : (isJa ? 'モチ' : '모찌'));
         if (subNote) subNote.classList.add('hidden');
         const curMode = (this._dalsuTransformTimer > 0) ? this._dalsuTransformMode : 0;
         const remMin = Math.max(1, Math.ceil((this._dalsuTransformTimer || 0) / 60));
@@ -17120,45 +17292,51 @@ class OceanMetaverseApp {
             : curMode === 2
             ? `Currently transformed into Tiny Fairy (0.62x)! (~${remMin} min left)`
             : '5 new bundle quizzes open at the next shift (12 PM / 10 PM KST)!')
-          : (curMode === 1
-            ? `현재 대왕 거인(1.42x) 변신 중유! (남은 시간 약 ${remMin}분)`
-            : curMode === 2
-            ? `현재 꼬마 요정(0.62x) 변신 중유! (남은 시간 약 ${remMin}분)`
-            : '다음 모찌 출근 시간(낮 12시 / 밤 10시)에 새 보따리 퀴즈 5문제가 열려유!');
+          : (isJa
+              ? (curMode === 1
+                ? `現在大王巨人(1.42x)に変身中だよ！（残り約${remMin}分）`
+                : curMode === 2
+                ? `現在ちび妖精(0.62x)に変身中だよ！（残り約${remMin}分）`
+                : '次のモチの出勤時間（昼12時／夜10時）に新しい包みクイズ5問が開くよ！')
+              : (curMode === 1
+                ? `현재 대왕 거인(1.42x) 변신 중유! (남은 시간 약 ${remMin}분)`
+                : curMode === 2
+                ? `현재 꼬마 요정(0.62x) 변신 중유! (남은 시간 약 ${remMin}분)`
+                : '다음 모찌 출근 시간(낮 12시 / 밤 10시)에 새 보따리 퀴즈 5문제가 열려유!'));
         this._typeMochiNpcText(
           isEn
             ? `All 5 quizzes for this shift are complete! ${doneStateText}`
-            : `이번 시간대 5문제를 모두 완료했수! ${doneStateText}`
+            : (isJa ? `この時間帯の5問をすべて完了したよ！ ${doneStateText}` : `이번 시간대 5문제를 모두 완료했수! ${doneStateText}`)
         );
 
         this._appendMochiChoiceBtn(
           choices,
-          mulseomT('dalsu.quiz_magic_toggle_btn' || '', null, isEn ? 'Switch Magic Size' : '요술 변신 바꾸기'),
+          mulseomT('dalsu.quiz_magic_toggle_btn' || '', null, isEn ? 'Switch Magic Size' : (isJa ? '魔法サイズ切替' : '요술 변신 바꾸기')),
           'choice-magic',
           () => {
             this.cycleMochiMagicTransformFromModal();
             this.openMochiQuizBubble(curSched, false, true);
           }
         );
-        this._appendMochiChoiceBtn(choices, mulseomT('common.close', null, isEn ? 'Close' : '닫기'), '', () => this.closeMochiQuizBubble());
+        this._appendMochiChoiceBtn(choices, mulseomT('common.close', null, isEn ? 'Close' : (isJa ? '閉じる' : '닫기')), '', () => this.closeMochiQuizBubble());
       } else if (!skipGreeting) {
-        // 1단계: 인사 & 퀴즈 시작 여부 묻기
         qs.currentQuestion = null;
         qs.answered = false;
-        if (nameTag) nameTag.textContent = mulseomT('dalsu.name', null, isEn ? 'Mochi' : '모찌');
+        if (nameTag) nameTag.textContent = mulseomT('dalsu.name', null, isEn ? 'Mochi' : (isJa ? 'モチ' : '모찌'));
         if (subNote) subNote.classList.add('hidden');
         this._typeMochiNpcText(
           isEn
             ? `Welcome! Want to try Mochi's Ocean O/X Quiz? Right answers turn you into a Giant, wrong answers into a Tiny Fairy! (Today's Bundle ${used}/5)`
-            : `어서 오슈~! 맞히면 대왕 거인, 틀리면 꼬마 요정이 되는 신비한 바다 보따리 O/X 퀴즈 풀어볼텨? (오늘의 보따리 ${used}/5회)`
+            : (isJa
+                ? `いらっしゃい〜！正解で大王巨人、不正解でちび妖精になる不思議な海の包み◯✕クイズに挑戦してみる？（今日の包み ${used}/5回）`
+                : `어서 오슈~! 맞히면 대왕 거인, 틀리면 꼬마 요정이 되는 신비한 바다 보따리 O/X 퀴즈 풀어볼텨? (오늘의 보따리 ${used}/5회)`)
         );
 
-        this._appendMochiChoiceBtn(choices, isEn ? "Yes, let's play!" : '응, 풀래!', 'primary', () => {
+        this._appendMochiChoiceBtn(choices, isEn ? "Yes, let's play!" : (isJa ? 'うん、挑戦する！' : '응, 풀래!'), 'primary', () => {
           this.openMochiQuizBubble(curSched, false, true);
         });
-        this._appendMochiChoiceBtn(choices, isEn ? 'No' : '아니', '', () => this.closeMochiQuizBubble());
+        this._appendMochiChoiceBtn(choices, isEn ? 'No' : (isJa ? 'また今度' : '아니'), '', () => this.closeMochiQuizBubble());
       } else {
-        // 2단계: O/X 문제 출제
         const pool = this._getMochiOceanOxQuizPool();
         const candidates = pool.filter(item => item.id !== qs.lastQuestionId);
         const q = (candidates.length > 0 ? candidates : pool)[Math.floor(Math.random() * (candidates.length || pool.length))];
@@ -17167,22 +17345,22 @@ class OceanMetaverseApp {
         qs.lastQuestionId = q.id;
         qs.answered = false;
 
-        if (nameTag) nameTag.textContent = mulseomT('dalsu.name', null, isEn ? 'Mochi' : '모찌');
+        if (nameTag) nameTag.textContent = mulseomT('dalsu.name', null, isEn ? 'Mochi' : (isJa ? 'モチ' : '모찌'));
         if (subNote) {
           subNote.textContent = isEn
             ? `Right = Giant · Wrong = Tiny Fairy (Bundle ${used}/5)`
-            : `맞히면 대왕 거인 · 틀리면 꼬마 요정 (보따리 ${used}/5회)`;
+            : (isJa ? `正解＝大王巨人 · 不正解＝ちび妖精（包み ${used}/5回）` : `맞히면 대왕 거인 · 틀리면 꼬마 요정 (보따리 ${used}/5회)`);
           subNote.classList.remove('hidden');
         }
         this._typeMochiNpcText(`Q${used + 1}. ${mulseomT(q.qKey, null, q.qFb)}`);
 
-        this._appendMochiChoiceBtn(choices, mulseomT('dalsu.quiz_choice_o', null, isEn ? 'True (O)' : '맞아요 (O)'), 'choice-o', () => {
+        this._appendMochiChoiceBtn(choices, mulseomT('dalsu.quiz_choice_o', null, isEn ? 'True (O)' : (isJa ? 'そうだよ (O)' : '맞아요 (O)')), 'choice-o', () => {
           this.submitMochiQuizAnswer(0);
         });
-        this._appendMochiChoiceBtn(choices, mulseomT('dalsu.quiz_choice_x', null, isEn ? 'False (X)' : '아니에요 (X)'), 'choice-x', () => {
+        this._appendMochiChoiceBtn(choices, mulseomT('dalsu.quiz_choice_x', null, isEn ? 'False (X)' : (isJa ? 'ちがうよ (X)' : '아니에요 (X)')), 'choice-x', () => {
           this.submitMochiQuizAnswer(1);
         });
-        this._appendMochiChoiceBtn(choices, mulseomT('common.close', null, isEn ? 'Close' : '닫기'), '', () => this.closeMochiQuizBubble());
+        this._appendMochiChoiceBtn(choices, mulseomT('common.close', null, isEn ? 'Close' : (isJa ? '閉じる' : '닫기')), '', () => this.closeMochiQuizBubble());
       }
     }
 
@@ -17328,27 +17506,29 @@ class OceanMetaverseApp {
         subNote.classList.remove('hidden');
       }
       if (choices) {
-        const isEnRes = mulseomLang() === 'en';
+        const resLang = mulseomLang();
+        const isEnRes = resLang === 'en';
+        const isJaRes = resLang === 'ja';
         choices.innerHTML = '';
         if (!isAllFiveDone) {
           this._appendMochiChoiceBtn(
             choices,
-            isEnRes ? `Next (${usedAfter + 1}/5)` : `다음 문제 (${usedAfter + 1}/5)`,
+            isEnRes ? `Next (${usedAfter + 1}/5)` : (isJaRes ? `次の問題 (${usedAfter + 1}/5)` : `다음 문제 (${usedAfter + 1}/5)`),
             'primary',
             () => this.openMochiQuizBubble(curSched, false, true)
           );
-          this._appendMochiChoiceBtn(choices, isEnRes ? 'Quit' : '그만하기', '', () => this.closeMochiQuizBubble());
+          this._appendMochiChoiceBtn(choices, isEnRes ? 'Quit' : (isJaRes ? 'やめる' : '그만하기'), '', () => this.closeMochiQuizBubble());
         } else {
           this._appendMochiChoiceBtn(
             choices,
-            mulseomT('dalsu.quiz_magic_toggle_btn' || '', null, isEnRes ? 'Switch Magic Size' : '요술 변신 바꾸기'),
+            mulseomT('dalsu.quiz_magic_toggle_btn' || '', null, isEnRes ? 'Switch Magic Size' : (isJaRes ? '魔法サイズ切替' : '요술 변신 바꾸기')),
             'choice-magic',
             () => {
               this.cycleMochiMagicTransformFromModal();
               this.openMochiQuizBubble(curSched, false, true);
             }
           );
-          this._appendMochiChoiceBtn(choices, mulseomT('common.close', null, isEnRes ? 'Close' : '닫기'), '', () => this.closeMochiQuizBubble());
+          this._appendMochiChoiceBtn(choices, mulseomT('common.close', null, isEnRes ? 'Close' : (isJaRes ? '閉じる' : '닫기')), '', () => this.closeMochiQuizBubble());
         }
       }
     }
@@ -17469,10 +17649,12 @@ class OceanMetaverseApp {
       ? (Array.isArray(this.sanctuaryGuestbook) ? this.sanctuaryGuestbook : []).filter(it => it && it.isUnread).length
       : 0;
     const totalUnread = unreadWave + unreadGb;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     btn.textContent = totalUnread > 0
-      ? (isEn ? `Shell Inbox · ${totalUnread}` : `조개편지함 · ${totalUnread}`)
-      : (isEn ? 'Shell Inbox' : '조개편지함');
+      ? (isEn ? `Shell Inbox · ${totalUnread}` : (isJa ? `貝殻ポスト · ${totalUnread}` : `조개편지함 · ${totalUnread}`))
+      : (isEn ? 'Shell Inbox' : (isJa ? '貝殻ポスト' : '조개편지함'));
   }
 
   _renderTimerModal() {}
@@ -18197,9 +18379,12 @@ class OceanMetaverseApp {
       const ownerName = creature.ownerName || mulseomT('common.diver_fallback', null, '다이버');
       const fishName = creature.fishData.name || spMeta.name;
       const iya = this._hasBatchim(fishName) ? '이야' : '야';
-      const introMsg = mulseomLang() === 'en'
-        ? mulseomT('observe.remote_fish_intro', { owner: ownerName, species: spMeta.name, fish: fishName }, `Hi! I'm ${fishName}, ${ownerName}'s ${spMeta.name} ✨`)
-        : `안녕! 난 ${ownerName}님이 키운 ${spMeta.name} ${fishName}${iya} ✨`;
+      const introLang = mulseomLang();
+      const introMsg = introLang === 'en'
+        ? mulseomT('observe.remote_fish_intro', { owner: ownerName, species: spMeta.name, fish: fishName }, `Hi! I'm ${fishName}, ${ownerName}'s ${spMeta.name}`)
+        : (introLang === 'ja'
+            ? mulseomT('observe.remote_fish_intro', { owner: ownerName, species: spMeta.name, fish: fishName }, `こんにちは！私は${ownerName}さんが育てた${spMeta.name}の${fishName}だよ`)
+            : `안녕! 난 ${ownerName}님이 키운 ${spMeta.name} ${fishName}${iya}`);
       this.showCustomFishSpeechBubble(creature, introMsg, 5.5);
     } else if (creature.isMyPublicCustomFish && creature.fishRef) {
       const introMsg = this._pickCustomFishLine(creature.fishRef, 'intro');
@@ -18323,7 +18508,8 @@ class OceanMetaverseApp {
         const mySpText = mulseomT('observe.my_adult_species', { species: spMeta.name }, `나의 ${spMeta.name}`);
         const days = this._getCustomFishDaysTogether(fish);
         const p = this._getCustomFishPersonality(fish);
-        const personaLabel = mulseomLang() === 'en' ? p.labelEn : p.labelKo;
+        const pLang = mulseomLang();
+        const personaLabel = pLang === 'en' ? p.labelEn : (pLang === 'ja' ? (p.labelJa || p.labelKo) : p.labelKo);
         this._renderObsMetaSpans(customMetaEl, 'obs-meta-species', mySpText, ` · D+${days} · ${personaLabel}`);
         customMetaEl.classList.remove('hidden');
       }
@@ -18423,7 +18609,8 @@ class OceanMetaverseApp {
       if (customMetaEl) {
         const ownerSpText = mulseomT('observe.remote_owner_species', { owner: ownerName, species: spMeta.name }, `${ownerName}님의 ${spMeta.name}`);
         const p = this._getCustomFishPersonality(fish);
-        const personaLabel = mulseomLang() === 'en' ? p.labelEn : p.labelKo;
+        const pLang = mulseomLang();
+        const personaLabel = pLang === 'en' ? p.labelEn : (pLang === 'ja' ? (p.labelJa || p.labelKo) : p.labelKo);
         this._renderObsMetaSpans(customMetaEl, 'obs-meta-owner', ownerSpText, ` · ${personaLabel}`);
         customMetaEl.classList.remove('hidden');
       }
@@ -20058,11 +20245,13 @@ class OceanMetaverseApp {
                 if (curCnt >= Number(selDef.maxCount)) {
                   this.sound.ensureReady();
                   this.sound.playPop();
-                  const isEn = mulseomLang() === 'en';
+                  const lang = mulseomLang();
+                  const isEn = lang === 'en';
+                  const isJa = lang === 'ja';
                   this.showToast(
                     '',
-                    isEn ? `${selDef.label} is already placed (1/1)` : `${selDef.label}은(는) 이미 1개 배치되어 있어요`,
-                    isEn ? 'Move or stow the existing one to place it elsewhere.' : '기존 가구를 옮기거나 회수한 뒤 다시 놓을 수 있어요'
+                    isEn ? `${selDef.label} is already placed (1/1)` : (isJa ? `${selDef.label}はすでに1個配置されています` : `${selDef.label}은(는) 이미 1개 배치되어 있어요`),
+                    isEn ? 'Move or stow the existing one to place it elsewhere.' : (isJa ? '既存の家具を移動または回収してから置き直せます' : '기존 가구를 옮기거나 회수한 뒤 다시 놓을 수 있어요')
                   );
                   return;
                 }
@@ -21968,10 +22157,12 @@ class OceanMetaverseApp {
       this.addTreasure('starsand', grant, true);
     }
 
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const titleMsg = grant > 0
-      ? (isEn ? `${completedMin}m Chill Focus Complete! Starsand +${grant}` : `물멍 ${completedMin}분 집중 완료! 별모래 +${grant}`)
-      : (isEn ? `${completedMin}m Chill Focus Complete! Hope you had a peaceful rest` : `물멍 ${completedMin}분 집중 완료! 편안한 휴식이 되었길 바라요`);
+      ? (isEn ? `${completedMin}m Chill Focus Complete! Starsand +${grant}` : (isJa ? `海ぼーっと ${completedMin}分集中完了！ 星の砂 +${grant}` : `물멍 ${completedMin}분 집중 완료! 별모래 +${grant}`))
+      : (isEn ? `${completedMin}m Chill Focus Complete! Hope you had a peaceful rest` : (isJa ? `海ぼーっと ${completedMin}分集中完了！ 穏やかな休息になりましたように` : `물멍 ${completedMin}분 집중 완료! 편안한 휴식이 되었길 바라요`));
     this.showToast('', titleMsg, '', 4200);
   }
 
@@ -23431,7 +23622,9 @@ class OceanMetaverseApp {
   }
 
   async openRandomDriftShellLetter(excludeId = '') {
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const cleanExclude = String(excludeId || '').trim();
     const repliedSet = this._getRepliedShellIds();
     const pickNextFrom = list => {
@@ -23444,7 +23637,7 @@ class OceanMetaverseApp {
       const base = this._getShellApiBase();
       if (base) {
         try {
-          const langParam = mulseomLang() === 'en' ? 'en' : 'ko';
+          const langParam = isEn ? 'en' : (isJa ? 'ja' : 'ko');
           const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}`, {
             method: 'GET',
             headers: this._buildShellApiHeaders(false),
@@ -23460,7 +23653,6 @@ class OceanMetaverseApp {
     }
 
     if (!candidate) {
-      // 서버 큐에 없더라도 월드에 아직 안 읽은 타인 remote 조개가 있으면 활용
       const worldShells = Array.isArray(this.world && this.world.droppedShells) ? this.world.droppedShells : [];
       const fallback = worldShells.find(s =>
         s && s.id && s.message && s.isRemote && !s.isSeedVisitor &&
@@ -23471,8 +23663,8 @@ class OceanMetaverseApp {
         return true;
       }
       this.showToast(
-        '🐚',
-        isEn ? 'No new letters have drifted ashore yet.' : '아직 파도에 새로 밀려온 편지가 없어요. 잠시 뒤 다시 열어보세요',
+        '',
+        isEn ? 'No new letters have drifted ashore yet.' : (isJa ? 'まだ波に新しく流れ着いた手紙がありません。少しあとでまた開いてみてください' : '아직 파도에 새로 밀려온 편지가 없어요. 잠시 뒤 다시 열어보세요'),
         ''
       );
       return false;
@@ -23485,7 +23677,7 @@ class OceanMetaverseApp {
     const nowMs = Date.now();
     const shellObj = worldMatch || {
       id: String(candidate.id),
-      author: candidate.author || (isEn ? 'Ocean Traveler' : '바다 여행자'),
+      author: candidate.author || (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자')),
       topic: candidate.topic || '',
       message: candidate.message || '',
       likes: Math.max(0, Number(candidate.likes) || 0),
@@ -23499,11 +23691,13 @@ class OceanMetaverseApp {
 
   _getShellTopicLabel(topic) {
     const t = String(topic || '').trim().toLowerCase();
-    const isEn = mulseomLang() === 'en';
-    if (t === 'worry') return mulseomT('shell.topic_worry', null, isEn ? '#ShareAWorry' : '#고민털기');
-    if (t === 'wish') return mulseomT('shell.topic_wish', null, isEn ? '#SmallWish' : '#작은소원');
-    if (t === 'comfort') return mulseomT('shell.topic_comfort', null, isEn ? '#NeedComfort' : '#위로해줘');
-    if (t === 'record') return mulseomT('shell.topic_record', null, isEn ? '#DailyNote' : '#오늘의기록');
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    if (t === 'worry') return mulseomT('shell.topic_worry', null, isEn ? '#ShareAWorry' : (isJa ? '#お悩み相談' : '#고민털기'));
+    if (t === 'wish') return mulseomT('shell.topic_wish', null, isEn ? '#SmallWish' : (isJa ? '#小さな願い' : '#작은소원'));
+    if (t === 'comfort') return mulseomT('shell.topic_comfort', null, isEn ? '#NeedComfort' : (isJa ? '#励まして' : '#위로해줘'));
+    if (t === 'record') return mulseomT('shell.topic_record', null, isEn ? '#DailyNote' : (isJa ? '#今日の記録' : '#오늘의기록'));
     return '';
   }
 
@@ -23652,11 +23846,13 @@ class OceanMetaverseApp {
     const replySentNote = document.getElementById('shell-reply-sent-note');
     if (!shell || !shell.id || !replyInput || this._submittingShellReply) return;
 
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const rawMsg = replyInput.value.replace(/\s+/g, ' ').trim();
     if (!rawMsg) {
       this.sound?.playPop?.();
-      this.showToast('🐚', isEn ? 'Please write a short reply.' : '따뜻한 답장을 적어주세요.', '');
+      this.showToast('', isEn ? 'Please write a short reply.' : (isJa ? '温かいお返事を書いてください。' : '따뜻한 답장을 적어주세요.'), '');
       replyInput.focus();
       return;
     }
@@ -23664,10 +23860,10 @@ class OceanMetaverseApp {
     const validator = window.Game && window.Game.ChatFilter && window.Game.ChatFilter.validateShellLetter;
     const check = typeof validator === 'function'
       ? validator(rawMsg, { maxLen: 80 })
-      : { ok: rawMsg.length <= 80, text: rawMsg, reason: isEn ? 'Reply is too long (max 80 chars).' : '답장은 80자 이하로 적어주세요.' };
+      : { ok: rawMsg.length <= 80, text: rawMsg, reason: isEn ? 'Reply is too long (max 80 chars).' : (isJa ? 'お返事は80文字以内で書いてください。' : '답장은 80자 이하로 적어주세요.') };
     if (!check.ok) {
       this.sound?.playPop?.();
-      this.showToast('🐚', check.reason || (isEn ? 'Cannot send this reply.' : '부적절한 표현은 답장에 쓸 수 없어요.'), '');
+      this.showToast('', check.reason || (isEn ? 'Cannot send this reply.' : (isJa ? '不適切な表現はお返事に使えません。' : '부적절한 표현은 답장에 쓸 수 없어요.')), '');
       replyInput.focus();
       return;
     }
@@ -23678,7 +23874,7 @@ class OceanMetaverseApp {
     if (replySubmitBtn) replySubmitBtn.disabled = true;
 
     try {
-      const authorName = String((this.player && this.player.config && this.player.config.name) || (isEn ? 'Ocean Traveler' : '바다 여행자')).trim().slice(0, 16);
+      const authorName = String((this.player && this.player.config && this.player.config.name) || (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자'))).trim().slice(0, 16);
       const res = await fetch(`${base}/api/shell-letters/${encodeURIComponent(shell.id)}/reply`, {
         method: 'POST',
         headers: this._buildShellApiHeaders(true),
@@ -23687,7 +23883,7 @@ class OceanMetaverseApp {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
         this.sound?.playPop?.();
-        this.showToast('🐚', data.reason || data.error || (isEn ? 'Could not send reply.' : '답장을 보내지 못했어요.'), '');
+        this.showToast('', data.reason || data.error || (isEn ? 'Could not send reply.' : (isJa ? 'お返事を送れませんでした。' : '답장을 보내지 못했어요.')), '');
         return;
       }
 
@@ -23700,10 +23896,10 @@ class OceanMetaverseApp {
       const rewarded = this._tryGrantShellReplyDailyReward();
       this.sound?.playTreasureChime?.(this.playerPos);
       this.showToast(
-        '💌',
+        '',
         rewarded
-          ? (isEn ? 'Sent your warm reply on the wave! (Starsand +3)' : '따뜻한 답장을 파도에 실어 보냈어요! (별모래 +3)')
-          : (isEn ? 'Sent your warm reply on the wave!' : '따뜻한 답장을 파도에 실어 보냈어요!'),
+          ? (isEn ? 'Sent your warm reply on the wave! (Starsand +3)' : (isJa ? '温かいお返事を波に乗せて送りました！（星の砂 +3）' : '따뜻한 답장을 파도에 실어 보냈어요! (별모래 +3)'))
+          : (isEn ? 'Sent your warm reply on the wave!' : (isJa ? '温かいお返事を波に乗せて送りました！' : '따뜻한 답장을 파도에 실어 보냈어요!')),
         '',
         3200
       );
@@ -25979,7 +26175,7 @@ class OceanMetaverseApp {
           this.activeSanctuaryRestItem.kindId === 'moon_swing'
         );
         const defLbl = isSwingNow
-          ? (mulseomLang() === 'en' ? 'Swing!' : '그네 밀기')
+          ? (mulseomLang() === 'en' ? 'Swing!' : (mulseomLang() === 'ja' ? 'こぐ！' : '그네 밀기'))
           : mulseomT('hud.dock_jump', null, '점프');
         if (jumpBtn.textContent !== defLbl) jumpBtn.textContent = defLbl;
         jumpBtn.classList.remove('jelly-timing-ready', 'jelly-stage-active');
@@ -27094,10 +27290,10 @@ class OceanMetaverseApp {
       (Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.length > 0);
     if (hasAnyFish) return false;
     this._starterOnboardingShown = true;
-    const isEn = mulseomLang() === 'en';
+    const lang = mulseomLang();
     this.showToast(
-      '🥚',
-      isEn ? 'Tap the glowing Coral Cradle to hatch your first baby fish!' : '산호 요람을 눌러 첫 아기 물고기를 깨워보세요!',
+      '',
+      lang === 'en' ? 'Tap the glowing Coral Cradle to hatch your first baby fish!' : (lang === 'ja' ? 'サンゴのゆりかごをタップして最初のお魚を孵してみましょう！' : '산호 요람을 눌러 첫 아기 물고기를 깨워보세요!'),
       '',
       4600
     );
@@ -27399,7 +27595,8 @@ class OceanMetaverseApp {
     if (isLocked) {
       if (item.inviteOnly) {
         const reqInv = Number(item.inviteReqCount) || 3;
-        const badgeTxt = mulseomLang() === 'en' ? `Invite ${reqInv}` : `초대 ${reqInv}`;
+        const wLang = mulseomLang();
+        const badgeTxt = wLang === 'en' ? `Invite ${reqInv}` : (wLang === 'ja' ? `招待 ${reqInv}` : `초대 ${reqInv}`);
         lockEl.innerHTML =
           `<svg class="w-badge-svg w-lock-svg" viewBox="0 0 16 16" aria-hidden="true">` +
           `<rect x="3.2" y="7" width="9.6" height="7.2" rx="2" fill="#f8fafc" stroke="#334155" stroke-width="1.1"/>` +
@@ -27490,22 +27687,24 @@ class OceanMetaverseApp {
     if (typeof this._refreshWardrobeLocaleUI === 'function') {
       this._refreshWardrobeLocaleUI();
     }
-    const isEn = mulseomLang() === 'en';
+    const wLang = mulseomLang();
+    const isEn = wLang === 'en';
+    const isJa = wLang === 'ja';
     const wTitle = document.getElementById('wardrobe-title');
     const nickInput = document.getElementById('nickname-input');
-    if (wTitle) wTitle.textContent = mulseomT('wardrobe.title', null, isEn ? 'Style Diver' : '캐릭터 꾸미기');
+    if (wTitle) wTitle.textContent = mulseomT('wardrobe.title', null, isEn ? 'Style Diver' : (isJa ? 'キャラクター着せ替え' : '캐릭터 꾸미기'));
     if (nickInput && this.player && this.player.config.name) {
       nickInput.value = this.player.config.name;
     }
     const cancelBtn = document.getElementById('cancel-wardrobe-btn');
     if (cancelBtn) {
       cancelBtn.disabled = false;
-      cancelBtn.textContent = mulseomT('wardrobe.cancel_exit', null, isEn ? 'Discard & Exit' : '저장하지 않고 나가기');
+      cancelBtn.textContent = mulseomT('wardrobe.cancel_exit', null, isEn ? 'Discard & Exit' : (isJa ? '保存せずに出る' : '저장하지 않고 나가기'));
     }
     const startBtn = document.getElementById('start-play-btn');
     if (startBtn) {
       startBtn.disabled = false;
-      startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : '저장하고 나가기');
+      startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : (isJa ? '保存して出る' : '저장하고 나가기'));
     }
     this.sound.playPop();
     this._focusCameraForWardrobe(true);
@@ -27553,13 +27752,15 @@ class OceanMetaverseApp {
     if (wardrobePanel && window.Game && typeof window.Game.applyI18n === 'function') {
       window.Game.applyI18n(wardrobePanel);
     }
-    const isEn = mulseomLang() === 'en';
+    const wLang = mulseomLang();
+    const isEn = wLang === 'en';
+    const isJa = wLang === 'ja';
     const wTitle = document.getElementById('wardrobe-title');
-    if (wTitle) wTitle.textContent = mulseomT('wardrobe.title', null, isEn ? 'Style Diver' : '캐릭터 꾸미기');
+    if (wTitle) wTitle.textContent = mulseomT('wardrobe.title', null, isEn ? 'Style Diver' : (isJa ? 'キャラクター着せ替え' : '캐릭터 꾸미기'));
     const cancelBtn = document.getElementById('cancel-wardrobe-btn');
-    if (cancelBtn) cancelBtn.textContent = mulseomT('wardrobe.cancel_exit', null, isEn ? 'Discard & Exit' : '저장하지 않고 나가기');
+    if (cancelBtn) cancelBtn.textContent = mulseomT('wardrobe.cancel_exit', null, isEn ? 'Discard & Exit' : (isJa ? '保存せずに出る' : '저장하지 않고 나가기'));
     const startBtn = document.getElementById('start-play-btn');
-    if (startBtn) startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : '저장하고 나가기');
+    if (startBtn) startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : (isJa ? '保存して出る' : '저장하고 나가기'));
   }
 
   cancelWardrobe() {
@@ -27955,7 +28156,12 @@ class OceanMetaverseApp {
       if (found < def.count) {
         this.sound?.playPop?.();
         const need = def.count - found;
-        this.showToast('🐚', `${def.count}종 달성까지 ${need}종 남았어요!`, '바닷속에서 생물들과 교감해 단짝 도장을 모아보세요.');
+        const bLang = mulseomLang();
+        this.showToast(
+          '',
+          bLang === 'en' ? `${need} more species needed for ${def.count}!` : (bLang === 'ja' ? `${def.count}種達成まであと${need}種です！` : `${def.count}종 달성까지 ${need}종 남았어요!`),
+          bLang === 'en' ? 'Bond with sea creatures underwater to collect Buddy stamps.' : (bLang === 'ja' ? '海の中で生き物たちと触れ合って相棒スタンプを集めましょう。' : '바닷속에서 생물들과 교감해 단짝 도장을 모아보세요.')
+        );
         return;
       }
       this.claimedBookMilestones.push(def.id);
@@ -27997,16 +28203,22 @@ class OceanMetaverseApp {
     this._syncBookTitleLabels();
     this._syncMyOnlineProfile();
 
-    const isEn = mulseomLang() === 'en';
+    const bLang = mulseomLang();
+    const isEn = bLang === 'en';
+    const isJa = bLang === 'ja';
     const titleText = mulseomT(def.titleKey, null, def.fallbackTitle);
     this.showToast(
-      this.equippedBookTitle ? '✨' : '🫧',
+      '',
       isEn
         ? (this.equippedBookTitle ? `Title ${titleText} equipped!` : `Title ${titleText} removed.`)
-        : (this.equippedBookTitle ? `칭호 ${titleText} 장착 완료!` : `칭호 ${titleText} 장착을 해제했어요.`),
+        : (isJa
+            ? (this.equippedBookTitle ? `称号 ${titleText} を装着しました！` : `称号 ${titleText} を外しました。`)
+            : (this.equippedBookTitle ? `칭호 ${titleText} 장착 완료!` : `칭호 ${titleText} 장착을 해제했어요.`)),
       isEn
         ? (this.equippedBookTitle ? 'All divers on the beach and underwater can now see your title!' : 'You can equip it again anytime in the Field Guide.')
-        : (this.equippedBookTitle ? '해변과 바닷속 모든 다이버에게 내 칭호가 보여요!' : '원할 때 도감에서 다시 장착할 수 있어요.')
+        : (isJa
+            ? (this.equippedBookTitle ? '浜辺や海中のすべてのダイバーにあなたの称号が表示されます！' : 'いつでも図鑑から再装着できます。')
+            : (this.equippedBookTitle ? '해변과 바닷속 모든 다이버에게 내 칭호가 보여요!' : '원할 때 도감에서 다시 장착할 수 있어요.'))
     );
     this._renderBookModal(this.activeBookFilter || 'all');
   }
@@ -28020,7 +28232,9 @@ class OceanMetaverseApp {
       return;
     }
 
-    const isEn = mulseomLang() === 'en';
+    const bLang = mulseomLang();
+    const isEn = bLang === 'en';
+    const isJa = bLang === 'ja';
     const safeTotal = Math.max(1, Number(total) || 98);
     const safeFound = Math.max(0, Number(found) || 0);
     const pct = Math.min(100, Math.round((safeFound / safeTotal) * 100));
@@ -28042,14 +28256,16 @@ class OceanMetaverseApp {
     const left = document.createElement('span');
     left.textContent = isEn
       ? `Collected ${safeFound}/${safeTotal} (${pct}%)`
-      : `수집 ${safeFound}/${safeTotal}종 (${pct}%)`;
+      : (isJa ? `収集 ${safeFound}/${safeTotal}種 (${pct}%)` : `수집 ${safeFound}/${safeTotal}종 (${pct}%)`);
 
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
     toggleBtn.className = 'book-ms-toggle-btn title-font' + (!this._bookMilestoneExpanded && hasReady ? ' has-ready' : '');
     toggleBtn.textContent = isEn
       ? (hasReady && !this._bookMilestoneExpanded ? 'Claim ▾' : `Rewards ${this._bookMilestoneExpanded ? '▴' : '▾'}`)
-      : (hasReady && !this._bookMilestoneExpanded ? '보상 받기 ▾' : `보상·칭호 ${this._bookMilestoneExpanded ? '▴' : '▾'}`);
+      : (isJa
+          ? (hasReady && !this._bookMilestoneExpanded ? '報酬受取 ▾' : `報酬・称号 ${this._bookMilestoneExpanded ? '▴' : '▾'}`)
+          : (hasReady && !this._bookMilestoneExpanded ? '보상 받기 ▾' : `보상·칭호 ${this._bookMilestoneExpanded ? '▴' : '▾'}`));
 
     head.appendChild(left);
     head.appendChild(toggleBtn);
@@ -28084,13 +28300,13 @@ class OceanMetaverseApp {
 
       const tLine = document.createElement('div');
       tLine.className = 'book-ms-title-line title-font';
-      tLine.textContent = isEn ? `${targetCnt} · ${titleLabel}` : `${targetCnt}종 · ${titleLabel}`;
+      tLine.textContent = isEn ? `${targetCnt} · ${titleLabel}` : (isJa ? `${targetCnt}種 · ${titleLabel}` : `${targetCnt}종 · ${titleLabel}`);
 
       const rLine = document.createElement('div');
       rLine.className = 'book-ms-reward-line';
       rLine.textContent = isEn
         ? `Starsand +${def.starsand} · Feed +${def.food}`
-        : `별모래 +${def.starsand} · 먹이 +${def.food}`;
+        : (isJa ? `星の砂 +${def.starsand} · エサ +${def.food}` : `별모래 +${def.starsand} · 먹이 +${def.food}`);
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -28098,12 +28314,12 @@ class OceanMetaverseApp {
         (!isClaimed && isReached ? ' can-claim' : isEquipped ? ' is-equipped' : isClaimed ? ' can-equip' : '');
       if (!isClaimed) {
         btn.textContent = isReached
-          ? mulseomT('book.milestone_claim_btn', null, isEn ? 'Claim' : '보상 받기')
-          : mulseomT('book.milestone_locked_btn', { need: Math.max(1, targetCnt - safeFound) }, isEn ? `${Math.max(1, targetCnt - safeFound)} left` : `${Math.max(1, targetCnt - safeFound)}종 남음`);
+          ? mulseomT('book.milestone_claim_btn', null, isEn ? 'Claim' : (isJa ? '報酬を受け取る' : '보상 받기'))
+          : mulseomT('book.milestone_locked_btn', { need: Math.max(1, targetCnt - safeFound) }, isEn ? `${Math.max(1, targetCnt - safeFound)} left` : (isJa ? `あと${Math.max(1, targetCnt - safeFound)}種` : `${Math.max(1, targetCnt - safeFound)}종 남음`));
       } else {
         btn.textContent = isEquipped
-          ? mulseomT('book.milestone_equipped_btn', null, isEn ? 'Equipped' : '장착중 · 해제')
-          : mulseomT('book.milestone_equip_btn', null, isEn ? 'Equip Title' : '칭호 장착');
+          ? mulseomT('book.milestone_equipped_btn', null, isEn ? 'Equipped' : (isJa ? '装着中 · 解除' : '장착중 · 해제'))
+          : mulseomT('book.milestone_equip_btn', null, isEn ? 'Equip Title' : (isJa ? '称号を装着' : '칭호 장착'));
       }
       btn.addEventListener('click', e => {
         e.stopPropagation();
@@ -28866,7 +29082,7 @@ class OceanMetaverseApp {
       if (isBookRevealOn && discovered && !fish.isStaticCoral) {
         const stampEl = document.createElement('span');
         stampEl.className = 'book-buddy-stamp title-font';
-        stampEl.textContent = mulseomLang() === 'en' ? 'Buddy ✓' : '단짝 ✓';
+        stampEl.textContent = mulseomLang() === 'en' ? 'Buddy ✓' : (mulseomLang() === 'ja' ? '相棒 ✓' : '단짝 ✓');
         sqWrap.appendChild(stampEl);
       }
 
@@ -30189,7 +30405,8 @@ class OceanMetaverseApp {
       if (this.restingAtSanctuary) {
         if (this.visitingNeighborSanctuary) {
           const nb = this.visitingNeighborSanctuary;
-          const ownerFallback = mulseomLang() === 'en' ? 'Neighbor' : '이웃';
+          const zLang = mulseomLang();
+          const ownerFallback = zLang === 'en' ? 'Neighbor' : (zLang === 'ja' ? 'お隣さん' : '이웃');
           nextZoneName = mulseomT('hud.zone_neighbor_beach', { owner: nb.ownerName || ownerFallback }, `${nb.ownerName || '이웃'}님의 프라이빗 해변`);
           nextDepthText = mulseomT('hud.zone_neighbor_fish_count', { count: (nb.fishes || []).length }, `물고기 ${(nb.fishes || []).length}마리`);
         } else {
@@ -30207,7 +30424,8 @@ class OceanMetaverseApp {
     } else if (this.activeSpace === 'my_sanctuary') {
       if (this.visitingNeighborSanctuary) {
         const nb = this.visitingNeighborSanctuary;
-        const ownerFallback = mulseomLang() === 'en' ? 'Neighbor' : '이웃';
+        const zLang = mulseomLang();
+        const ownerFallback = zLang === 'en' ? 'Neighbor' : (zLang === 'ja' ? 'お隣さん' : '이웃');
         nextZoneName = mulseomT('hud.zone_neighbor_beach', { owner: nb.ownerName || ownerFallback }, `${nb.ownerName || '이웃'}님의 프라이빗 해변`);
         nextDepthText = mulseomT('hud.zone_neighbor_fish_count', { count: (nb.fishes || []).length }, `물고기 ${(nb.fishes || []).length}마리`);
         nextDotClass = this.waterState === 'land' ? 'zone-dot' : 'zone-dot shallow';
@@ -30493,7 +30711,9 @@ class OceanMetaverseApp {
 
   _getResidentMoodGreeting(npc) {
     if (!npc || !npc.cfg) return '';
-    const isEn = typeof mulseomLang === 'function' && mulseomLang() === 'en';
+    const rLang = typeof mulseomLang === 'function' ? mulseomLang() : 'ko';
+    const isEn = rLang === 'en';
+    const isJa = rLang === 'ja';
     const mood = (typeof OCEAN_MOODS !== 'undefined' && OCEAN_MOODS[this.moodIndex]) || { id: 'day' };
     const moodId = mood.id || 'day';
     const baseList = Array.isArray(npc.cfg.greetings) ? npc.cfg.greetings.filter(Boolean) : [];
@@ -30508,8 +30728,13 @@ class OceanMetaverseApp {
       sunset: ['The sunset looks like cotton candy', 'Such a lovely evening breeze', 'The sunset sea is so pretty'],
       moonlight: ['The night stars are so clear', 'Maybe I will launch a lantern~', 'The moonlit sea is so calm']
     };
+    const moodPoolJa = {
+      day: ['今日の波の色、とっても綺麗だね〜', '日差しがぽかぽかで気持ちいいよ', '浜辺のお散歩にぴったりだね'],
+      sunset: ['夕焼けがわたあめみたいだね', '夕方の潮風が心地いいね', '夕凪の海がきれいだなあ'],
+      moonlight: ['夜空の星明かりがとっても澄んでるね', '願いのランタンを1つ飛ばしてみようかな〜', '月明かりの夜の海は静かだね']
+    };
 
-    const moodPool = (isEn ? moodPoolEn : moodPoolKo)[moodId] || [];
+    const moodPool = (isEn ? moodPoolEn : (isJa ? moodPoolJa : moodPoolKo))[moodId] || [];
     if (moodPool.length > 0 && (baseList.length === 0 || Math.random() < 0.5)) {
       return moodPool[Math.floor(Math.random() * moodPool.length)];
     }
@@ -31569,16 +31794,6 @@ class OceanMetaverseApp {
     }
     this.controls.update(dt);
     this._updateSkyViewCamera(dt, elapsed);
-    if (this.activeSpace === 'public' && !this.isUnderwater && !this.isSkyViewMode && this.world && this.world.miracleWhaleCameraShake > 0 && this.camera) {
-      const sProg = 1.0 - (this.world.miracleWhaleCameraShake / 0.32);
-      this.camera.position.y += Math.cos(sProg * Math.PI * 3.0) * (1.0 - sProg) * 0.06;
-      if (this.controls && typeof this.controls.groundClampFn === 'function') {
-        const minShakeY = this.controls.groundClampFn(this.camera.position.x, this.camera.position.z);
-        if (Number.isFinite(minShakeY) && this.camera.position.y < minShakeY) {
-          this.camera.position.y = minShakeY;
-        }
-      }
-    }
     const viewUnderwater = this._isViewUnderwater();
     this._updateNPCs(dt, elapsed);
     this._updateRemotePeers(dt);
@@ -34149,14 +34364,15 @@ class OceanMetaverseApp {
       placeholderText = mulseomT('chat.prox_live_placeholder', '이 해변의 모든 다이버와 대화해요');
     } else if (next === 'my_sanctuary') {
       if (this.visitingNeighborSanctuary) {
-        const ownerFallback = mulseomLang() === 'en' ? 'Neighbor' : '이웃';
+        const cLang = mulseomLang();
+        const ownerFallback = cLang === 'en' ? 'Neighbor' : (cLang === 'ja' ? 'お隣さん' : '이웃');
         const ownerName = String(
           this.visitingNeighborSanctuary.ownerName ||
           this.visitingNeighborSanctuary.name ||
           ownerFallback
         ).trim();
         if (!noticeText) {
-          noticeText = mulseomT('chat.notice_beach_visit', { name: ownerName }, `🏝️ ${ownerName}님의 해변에 왔어요`);
+          noticeText = mulseomT('chat.notice_beach_visit', { name: ownerName }, `${ownerName}님의 해변에 왔어요`);
         }
         placeholderText = mulseomT(
           'chat.prox_neighbor_placeholder',
@@ -34164,7 +34380,8 @@ class OceanMetaverseApp {
           `${ownerName}님의 해변 다이버들과 대화해요`
         );
       } else {
-        const meFallback = mulseomLang() === 'en' ? 'My' : '나';
+        const cLang = mulseomLang();
+        const meFallback = cLang === 'en' ? 'My' : (cLang === 'ja' ? '私' : '나');
         const myName = String(
           (this.userProfile && this.userProfile.name) ||
           this._getCurrentOwnerName() ||
@@ -34282,11 +34499,12 @@ class OceanMetaverseApp {
         if (targetPeer) {
           this.openDiverCardPopover(targetPeer);
         } else {
+          const cLang = mulseomLang();
           this.showToast(
-            '🫧',
-            mulseomLang() === 'en'
+            '',
+            cLang === 'en'
               ? `${name} has moved to another space`
-              : `${name}님은 현재 다른 공간으로 이동했어요`,
+              : (cLang === 'ja' ? `${name}さんは現在ほかの空間へ移動しました` : `${name}님은 현재 다른 공간으로 이동했어요`),
             ''
           );
         }
@@ -34880,21 +35098,36 @@ class OceanMetaverseApp {
       speciesId = arg2;
     }
 
+    const fLang = mulseomLang();
+    const isEn = fLang === 'en';
+    const isJa = fLang === 'ja';
     // 공용 귀여운 이름 25종 + 5대 어종별 특색 이름 각 5종(총 50종)
-    const commonPool = [
-      ...(mulseomLang() === 'en' ? ['Ripple', 'Bubble', 'Starry', 'Pebble', 'Pearl'] : ['윤슬이', '물방울', '별모래', '은하수', '초승달']),
-      ...(mulseomLang() === 'en' ? ['Conch', 'Aurora', 'Azure', 'Splash', 'Cloudy'] : ['조약돌', '진주알', '소라링', '오로라', '하늘빛']),
-      ...(mulseomLang() === 'en' ? ['Mochi', 'Sunny', 'Breeze', 'Coral', 'Misty'] : ['퐁퐁이', '방울이', '몽글이', '말랑이', '포근이']),
-      ...(mulseomLang() === 'en' ? ['Coco', 'Tide', 'Spark', 'Clover', 'Lumi'] : ['뽀짝이', '콩알이', '동글이', '솜사탕', '햇살이']),
-      ...(mulseomLang() === 'en' ? ['Nori', 'Yuzu', 'Kiko', 'Boba', 'Milo'] : ['별사탕', '달콩이', '꼬물이', '보송이', '반짝이'])
-    ];
+    const commonPool = isEn ? [
+      'Ripple', 'Bubble', 'Starry', 'Pebble', 'Pearl',
+      'Conch', 'Aurora', 'Azure', 'Splash', 'Cloudy',
+      'Mochi', 'Sunny', 'Breeze', 'Coral', 'Misty',
+      'Coco', 'Tide', 'Spark', 'Clover', 'Lumi',
+      'Nori', 'Yuzu', 'Kiko', 'Boba', 'Milo'
+    ] : (isJa ? [
+      'プク', 'ポニョ', 'ルリ', 'モモ', 'ソラ',
+      'マル', 'ココ', 'ピコ', 'ナノ', 'ウミ',
+      'キラ', 'フワ', 'チビ', 'ユメ', 'ホシ',
+      'ナミ', '하늘', 'サンゴ', 'シンジュ', '아와',
+      'モチ', 'ヒカリ', '미즈', '라무네', '콘페'
+    ].map(x => ({ '하늘': 'ス즈', '아와': 'アワ', '미즈': 'ミズ', '라무네': 'ラムネ', '콘페': 'コンペ' }[x] || x)) : [
+      '윤슬이', '물방울', '별모래', '은하수', '초승달',
+      '조약돌', '진주알', '소라링', '오로라', '하늘빛',
+      '퐁퐁이', '방울이', '몽글이', '말랑이', '포근이',
+      '뽀짝이', '콩알이', '동글이', '솜사탕', '햇살이',
+      '별사탕', '달콩이', '꼬물이', '보송이', '반짝이'
+    ]);
 
     const speciesPools = {
-      shark: mulseomLang() === 'en' ? ['Aqua', 'Blu', 'Finny', 'Wave', 'Sailor'] : ['아쿠아', '청파도', '샤크링', '푸른핀', '세일러'],
-      manta: mulseomLang() === 'en' ? ['Star', 'Sky', 'Violet', 'Kite', 'Luna'] : ['별날개', '만타링', '밤하늘', '보라꿈', '달빛연'],
-      seal: mulseomLang() === 'en' ? ['Fluff', 'Snowy', 'Puff', 'Pom', 'Cotton'] : ['모찌', '찹쌀', '뽀송', '솜뭉치', '눈송이'],
-      puffer: mulseomLang() === 'en' ? ['Puff', 'Roly', 'Poppy', 'Spiky', 'Plump'] : ['복실이', '말랑볼', '폼폼이', '산호볼', '풍선이'],
-      turtle: mulseomLang() === 'en' ? ['Squirt', 'Mossy', 'Jade', 'Leafy', 'Shell'] : ['꼬부기', '산호등', '초록별', '비취등', '클로버']
+      shark: isEn ? ['Aqua', 'Blu', 'Finny', 'Wave', 'Sailor'] : (isJa ? ['アクア', 'アオバ', 'サメリン', 'マ린', 'セーラー'].map(x => x === 'マ린' ? 'マリン' : x) : ['아쿠아', '청파도', '샤크링', '푸른핀', '세일러']),
+      manta: isEn ? ['Star', 'Sky', 'Violet', 'Kite', 'Luna'] : (isJa ? ['ツバサ', 'マンタ', 'ヨゾラ', 'スミレ', 'ツキミ'] : ['별날개', '만타링', '밤하늘', '보라꿈', '달빛연']),
+      seal: isEn ? ['Fluff', 'Snowy', 'Puff', 'Pom', 'Cotton'] : (isJa ? ['ダイフク', 'シロタマ', 'モフ', 'ポム', 'ユキミ'] : ['모찌', '찹쌀', '뽀송', '솜뭉치', '눈송이']),
+      puffer: isEn ? ['Puff', 'Roly', 'Poppy', 'Spiky', 'Plump'] : (isJa ? ['プクマル', 'モチタマ', 'ポンポン', 'フグタ', 'フーセン'] : ['복실이', '말랑볼', '폼폼이', '산호볼', '풍선이']),
+      turtle: isEn ? ['Squirt', 'Mossy', 'Jade', 'Leafy', 'Shell'] : (isJa ? ['カメ吉', 'サンゴ', 'ミドリ', 'ヒスイ', 'クローバー'] : ['꼬부기', '산호등', '초록별', '비취등', '클로버'])
     };
 
     const normSp = speciesId === 'seadragon' ? 'turtle' : (speciesId === 'sunfish' ? 'seal' : speciesId);
@@ -34933,7 +35166,7 @@ class OceanMetaverseApp {
     const finalPool = (spCandidates.length > 0 && Math.random() < 0.30) ? spCandidates : candidates;
 
     const randIdx = Math.floor(Math.random() * finalPool.length);
-    const picked = String(finalPool[randIdx] || (mulseomLang() === 'en' ? 'Ripple' : '윤슬이')).slice(0, 6);
+    const picked = String(finalPool[randIdx] || (isEn ? 'Ripple' : (isJa ? 'プク' : '윤슬이'))).slice(0, 6);
     this._lastPickedRandomFishName = picked;
     this._recentRandomFishNames.push(picked);
     if (this._recentRandomFishNames.length > 15) {
@@ -36811,7 +37044,9 @@ class OceanMetaverseApp {
       });
     }
 
-    const isEn = mulseomLang() === 'en';
+    const hLang = mulseomLang();
+    const isEn = hLang === 'en';
+    const isJa = hLang === 'ja';
     const order = ['shy', 'playful', 'chill', 'curious'];
     const pMap = new Map();
     order.forEach(pid => {
@@ -36820,7 +37055,6 @@ class OceanMetaverseApp {
     const finalP = pMap.get(finalPersonaId) || pMap.get('shy');
     const targetIdx = Math.max(0, order.indexOf(finalP.id));
 
-    // 고속(65ms) -> 감속(110ms -> 180ms -> 260ms), 총 1,470ms 회전 후 15번째 착지 프레임에 확정 성격 정지
     const stepDelays = [65, 65, 65, 65, 65, 65, 65, 65, 110, 110, 110, 180, 180, 260];
     const startIdx = (targetIdx - (stepDelays.length % 4) + 4) % 4;
 
@@ -36828,7 +37062,7 @@ class OceanMetaverseApp {
       card.style.setProperty('--slot-accent', pObj.color || '#7dd3fc');
       card.style.setProperty('--slot-glow', pObj.glow || 'rgba(125, 211, 252, 0.48)');
       iconEl.textContent = pObj.icon || '🫧';
-      labelEl.textContent = isEn ? pObj.labelEn : pObj.labelKo;
+      labelEl.textContent = isEn ? pObj.labelEn : (isJa ? (pObj.labelJa || pObj.labelKo) : pObj.labelKo);
     };
 
     card.classList.remove('is-revealed');
@@ -36861,9 +37095,9 @@ class OceanMetaverseApp {
         // 최종 성격 확정 순간: 차임벨 + 빛 강조 테두리 + 탄생 축하 문구 + 아기 물고기 탄생 & 성격 첫인사 말풍선
         applyCardPersona(finalP);
         card.classList.add('is-revealed');
-        const finalLabel = isEn ? finalP.labelEn : finalP.labelKo;
+        const finalLabel = isEn ? finalP.labelEn : (isJa ? (finalP.labelJa || finalP.labelKo) : finalP.labelKo);
         if (kickerEl) {
-          kickerEl.textContent = mulseomT('myfish.hatch_slot_born_title', { persona: finalLabel }, `✨ 성격 탄생 · ${finalLabel}`);
+          kickerEl.textContent = mulseomT('myfish.hatch_slot_born_title', { persona: finalLabel }, `성격 탄생 · ${finalLabel}`);
         }
         if (subEl) {
           subEl.textContent = mulseomT('myfish.hatch_slot_born_sub', { persona: finalLabel }, `내 다정한 대답을 듣고 ${finalLabel} 성격으로 태어났어요!`);
@@ -36877,7 +37111,7 @@ class OceanMetaverseApp {
 
         const hatchedInst = this._sanctFishInstances ? this._sanctFishInstances.get(fish.id) : null;
         if (hatchedInst && typeof this.showCustomFishSpeechBubble === 'function') {
-          const birthText = isEn ? finalP.birthEn : finalP.birthKo;
+          const birthText = isEn ? finalP.birthEn : (isJa ? (finalP.birthJa || finalP.birthKo) : finalP.birthKo);
           this.showCustomFishSpeechBubble(hatchedInst.creatureAdapter || hatchedInst, birthText, 7.0);
         }
 
@@ -37261,99 +37495,108 @@ class OceanMetaverseApp {
         id: 'q_first_sea',
         ko: '알에서 나오면 가장 먼저 하고 싶은 일은?',
         en: 'What do you want to do first after hatching?',
+        ja: 'タマゴから出たら一番最初にしたいことは？',
         choices: [
-          { persona: 'shy', ko: '산호 뒤에 숨어 몰래 구경하기', en: 'Peek quietly from behind coral' },
-          { persona: 'playful', ko: '물방울 고리 사이로 신나게 점프!', en: 'Jump excitedly through bubble rings!' },
-          { persona: 'chill', ko: '따뜻한 해초 위에서 느긋하게 둥실', en: 'Float softly over warm kelp' },
-          { persona: 'curious', ko: '반짝이는 바닷속 구석구석 탐험!', en: 'Explore every shiny corner of the sea!' }
+          { persona: 'shy', ko: '산호 뒤에 숨어 몰래 구경하기', en: 'Peek quietly from behind coral', ja: 'サンゴの後ろに隠れてそっと覗く' },
+          { persona: 'playful', ko: '물방울 고리 사이로 신나게 점프!', en: 'Jump excitedly through bubble rings!', ja: '泡のリングをくぐって楽しくジャンプ！' },
+          { persona: 'chill', ko: '따뜻한 해초 위에서 느긋하게 둥실', en: 'Float softly over warm kelp', ja: '温かい海藻の上でのんびりぷかぷか' },
+          { persona: 'curious', ko: '반짝이는 바닷속 구석구석 탐험!', en: 'Explore every shiny corner of the sea!', ja: 'キラキラの海の中を隅々まで探検！' }
         ]
       },
       {
         id: 'q_wave_sound',
         ko: '밤바다 파도 소리가 들리면 어떤 기분일까?',
         en: 'How does the sound of night waves feel?',
+        ja: '夜の海の波音が聞こえるとどんな気分？',
         choices: [
-          { persona: 'shy', ko: '네 곁에 꼭 붙어 있으면 안심돼', en: 'Safe when tucked right beside you' },
-          { persona: 'playful', ko: '파도 타고 숨바꼭질하고 싶어져!', en: 'Makes me wanna play tag with waves!' },
-          { persona: 'chill', ko: '자장가 같아서 스르르 눈이 감겨~', en: 'Like a lullaby that makes me sleepy~' },
-          { persona: 'curious', ko: '저 파도 너머엔 뭐가 있는지 궁금해!', en: "Makes me wonder what's past the waves!" }
+          { persona: 'shy', ko: '네 곁에 꼭 붙어 있으면 안심돼', en: 'Safe when tucked right beside you', ja: 'あなたのそばにぴたっと寄り添うと安心する' },
+          { persona: 'playful', ko: '파도 타고 숨바꼭질하고 싶어져!', en: 'Makes me wanna play tag with waves!', ja: '波に乗ってかくれんぼしたくなる！' },
+          { persona: 'chill', ko: '자장가 같아서 스르르 눈이 감겨~', en: 'Like a lullaby that makes me sleepy~', ja: '子守唄みたいでうとうと眠くなる〜' },
+          { persona: 'curious', ko: '저 파도 너머엔 뭐가 있는지 궁금해!', en: "Makes me wonder what's past the waves!", ja: 'あの波の向こうに何があるのか気になる！' }
         ]
       },
       {
         id: 'q_shiny_shell',
         ko: '모래밭에서 반짝이는 조개를 발견했다면?',
         en: 'If you spot a glowing shell on the sand?',
+        ja: '砂浜でキラキラ光る貝殻を見つけたら？',
         choices: [
-          { persona: 'shy', ko: '조심조심 네 손바닥에 몰래 놓아둘래', en: 'Gently tuck it into your hand' },
-          { persona: 'playful', ko: '물보라 튀기며 멋지게 자랑해야지!', en: 'Splash around and show it off!' },
-          { persona: 'chill', ko: '옆에 나란히 누워 반짝임만 바라볼래', en: 'Lie beside it and watch it shimmer' },
-          { persona: 'curious', ko: '어디서 흘러왔는지 요리조리 살펴봐!', en: 'Inspect it up close to find its secret!' }
+          { persona: 'shy', ko: '조심조심 네 손바닥에 몰래 놓아둘래', en: 'Gently tuck it into your hand', ja: 'そっとあなたの手のひらに置いておくね' },
+          { persona: 'playful', ko: '물보라 튀기며 멋지게 자랑해야지!', en: 'Splash around and show it off!', ja: '水しぶきを上げてかっこよく自慢しちゃう！' },
+          { persona: 'chill', ko: '옆에 나란히 누워 반짝임만 바라볼래', en: 'Lie beside it and watch it shimmer', ja: '隣に並んで寝転んで輝きを眺めていたい' },
+          { persona: 'curious', ko: '어디서 흘러왔는지 요리조리 살펴봐!', en: 'Inspect it up close to find its secret!', ja: 'どこから流れてきたのかじっくり観察する！' }
         ]
       },
       {
         id: 'q_new_friend',
         ko: '낯선 바다친구가 먼저 인사해 온다면?',
         en: 'If a new sea friend says hello first?',
+        ja: '初めての海のお友だちが挨拶してくれたら？',
         choices: [
-          { persona: 'shy', ko: '얼굴 붉히며 작게 지느러미를 흔들어', en: 'Blush and give a tiny fin wave' },
-          { persona: 'playful', ko: '당장 같이 수영 시합하자고 외쳐!', en: 'Challenge them to a swim race!' },
-          { persona: 'chill', ko: '미소 지으며 옆자리에서 같이 쉬어', en: 'Smile and invite them to lounge nearby' },
-          { persona: 'curious', ko: '어느 산호초에서 왔는지 물어봐!', en: 'Ask all about where they came from!' }
+          { persona: 'shy', ko: '얼굴 붉히며 작게 지느러미를 흔들어', en: 'Blush and give a tiny fin wave', ja: '頬を赤らめながら小さくヒレを振る' },
+          { persona: 'playful', ko: '당장 같이 수영 시합하자고 외쳐!', en: 'Challenge them to a swim race!', ja: 'すぐ一緒に泳ぎ競争しようって誘う！' },
+          { persona: 'chill', ko: '미소 지으며 옆자리에서 같이 쉬어', en: 'Smile and invite them to lounge nearby', ja: '微笑んで隣で一緒にのんびり休む' },
+          { persona: 'curious', ko: '어느 산호초에서 왔는지 물어봐!', en: 'Ask all about where they came from!', ja: 'どこのサンゴ礁から来たのか聞いてみる！' }
         ]
       },
       {
         id: 'q_sunbeam',
         ko: '바닷속으로 따스한 햇살이 쏟아질 때?',
         en: 'When warm sunbeams pour underwater?',
+        ja: '海の中へ温かい日差しが降り注ぐ時は？',
         choices: [
-          { persona: 'shy', ko: '빛이 스치는 그늘에서 가만히 미소 지어', en: 'Smile softly from the gentle shade' },
-          { persona: 'playful', ko: '햇살 줄기 사이로 빙글빙글 춤출래!', en: 'Spin and dance through the light beams!' },
-          { persona: 'chill', ko: '등에 햇살 받으며 가만히 물멍할래~', en: 'Soak in the warmth and drift along~' },
-          { persona: 'curious', ko: '빛이 닿는 깊은 바닥까지 따라가 봐!', en: 'Follow the rays down to the seabed!' }
+          { persona: 'shy', ko: '빛이 스치는 그늘에서 가만히 미소 지어', en: 'Smile softly from the gentle shade', ja: '光がかすめる木陰でそっと微笑む' },
+          { persona: 'playful', ko: '햇살 줄기 사이로 빙글빙글 춤출래!', en: 'Spin and dance through the light beams!', ja: '光の筋の間をくるくる回って踊りたい！' },
+          { persona: 'chill', ko: '등에 햇살 받으며 가만히 물멍할래~', en: 'Soak in the warmth and drift along~', ja: '背中に日差しを浴びながら海ぼーっとする〜' },
+          { persona: 'curious', ko: '빛이 닿는 깊은 바닥까지 따라가 봐!', en: 'Follow the rays down to the seabed!', ja: '光が届く深い海底まで追いかけてみる！' }
         ]
       },
       {
         id: 'q_snack',
         ko: '가장 먹고 싶은 바다 간식은?',
         en: 'Which ocean treat sounds best?',
+        ja: '一番食べてみたい海のおやつは？',
         choices: [
-          { persona: 'shy', ko: '네가 손수 건네주는 작은 별사탕', en: 'A tiny star candy handed right by you' },
-          { persona: 'playful', ko: '입안에서 톡톡 터지는 탄산 거품!', en: 'Fizzy bubbles that pop in my mouth!' },
-          { persona: 'chill', ko: '천천히 녹여 먹는 달콤한 해초 젤리', en: 'Sweet kelp jelly to savor slowly' },
-          { persona: 'curious', ko: '처음 보는 무지갯빛 신비의 열매!', en: "A mysterious rainbow fruit I've never seen!" }
+          { persona: 'shy', ko: '네가 손수 건네주는 작은 별사탕', en: 'A tiny star candy handed right by you', ja: 'あなたが手渡してくれる小さな金平糖' },
+          { persona: 'playful', ko: '입안에서 톡톡 터지는 탄산 거품!', en: 'Fizzy bubbles that pop in my mouth!', ja: 'お口の中でパチパチ弾けるソーダの泡！' },
+          { persona: 'chill', ko: '천천히 녹여 먹는 달콤한 해초 젤리', en: 'Sweet kelp jelly to savor slowly', ja: 'ゆっくり溶かして味わう甘い海藻ゼリー' },
+          { persona: 'curious', ko: '처음 보는 무지갯빛 신비의 열매!', en: "A mysterious rainbow fruit I've never seen!", ja: '初めて見る虹色の不思議な木の実！' }
         ]
       },
       {
         id: 'q_rain',
         ko: '바다 위로 보슬비가 내리는 날엔?',
         en: 'On a day with soft rain on the sea?',
+        ja: '海の上に優しい雨が降る日には？',
         choices: [
-          { persona: 'shy', ko: '조개 요람 안에서 둘이 소곤소곤', en: 'Whisper softly together in the cradle' },
-          { persona: 'playful', ko: '수면 위로 퐁당퐁당 빗방울 잡기!', en: 'Splash up to catch raindrops!' },
-          { persona: 'chill', ko: '빗방울 소리 들으며 낮잠 자기~', en: 'Take a cozy nap to the rain sounds~' },
-          { persona: 'curious', ko: '빗방울이 만드는 물결 무늬를 관찰해!', en: 'Watch the ripple patterns rain makes!' }
+          { persona: 'shy', ko: '조개 요람 안에서 둘이 소곤소곤', en: 'Whisper softly together in the cradle', ja: '貝のゆりかごの中で二人でひそひそお話' },
+          { persona: 'playful', ko: '수면 위로 퐁당퐁당 빗방울 잡기!', en: 'Splash up to catch raindrops!', ja: '水面へぴょんと跳ねて雨粒キャッチ！' },
+          { persona: 'chill', ko: '빗방울 소리 들으며 낮잠 자기~', en: 'Take a cozy nap to the rain sounds~', ja: '雨音を聞きながらお昼寝する〜' },
+          { persona: 'curious', ko: '빗방울이 만드는 물결 무늬를 관찰해!', en: 'Watch the ripple patterns rain makes!', ja: '雨粒が作る波紋の模様を観察する！' }
         ]
       },
       {
         id: 'q_wish',
         ko: '별똥별이 떨어지면 빌고 싶은 소원은?',
         en: 'What would you wish on a shooting star?',
+        ja: '流れ星が落ちたらお願いしたいことは？',
         choices: [
-          { persona: 'shy', ko: '앞으로도 조용히 오래오래 함께하기', en: 'To stay quietly by your side forever' },
-          { persona: 'playful', ko: '매일매일 웃음 넘치는 신나는 모험!', en: 'Fun-filled adventures every single day!' },
-          { persona: 'chill', ko: '늘 포근하고 평온한 바닷바람 불기', en: 'Warm, peaceful ocean breezes always' },
-          { persona: 'curious', ko: '아직 아무도 못 본 비밀 섬 찾기!', en: 'To discover a secret uncharted island!' }
+          { persona: 'shy', ko: '앞으로도 조용히 오래오래 함께하기', en: 'To stay quietly by your side forever', ja: 'これからも静かにずっと一緒にいられますように' },
+          { persona: 'playful', ko: '매일매일 웃음 넘치는 신나는 모험!', en: 'Fun-filled adventures every single day!', ja: '毎日笑顔あふれる楽しい冒険！' },
+          { persona: 'chill', ko: '늘 포근하고 평온한 바닷바람 불기', en: 'Warm, peaceful ocean breezes always', ja: 'いつも穏やかで優しい潮風が吹きますように' },
+          { persona: 'curious', ko: '아직 아무도 못 본 비밀 섬 찾기!', en: 'To discover a secret uncharted island!', ja: 'まだ誰も見たことのない秘密の島を見つける！' }
         ]
       },
       {
         id: 'q_lullaby',
         ko: '알 속에서 가장 듣기 좋았던 소리는?',
         en: 'What sound felt nicest inside the egg?',
+        ja: 'タマゴの中で一番心地よかった音は？',
         choices: [
-          { persona: 'shy', ko: '나를 불러주는 너의 다정한 목소리', en: 'Your gentle voice calling out to me' },
-          { persona: 'playful', ko: '첨벙첨벙 신나게 헤엄치는 물소리!', en: 'Joyful splashing sounds in the water!' },
-          { persona: 'chill', ko: '일렁일렁 잔잔하게 흔들리는 조류 소리', en: 'The soft swaying hush of the tide' },
-          { persona: 'curious', ko: '저 멀리 고래가 부르는 신비한 노래!', en: 'A mysterious whale song from afar!' }
+          { persona: 'shy', ko: '나를 불러주는 너의 다정한 목소리', en: 'Your gentle voice calling out to me', ja: '私を呼んでくれるあなたの優しい声' },
+          { persona: 'playful', ko: '첨벙첨벙 신나게 헤엄치는 물소리!', en: 'Joyful splashing sounds in the water!', ja: 'ちゃぷちゃぷ楽しく泳ぐ水の音！' },
+          { persona: 'chill', ko: '일렁일렁 잔잔하게 흔들리는 조류 소리', en: 'The soft swaying hush of the tide', ja: 'ゆらゆら穏やかに揺れる潮の音' },
+          { persona: 'curious', ko: '저 멀리 고래가 부르는 신비한 노래!', en: 'A mysterious whale song from afar!', ja: '遠くでクジラが歌う神秘的な歌声！' }
         ]
       }
     ];
@@ -37417,11 +37660,13 @@ class OceanMetaverseApp {
         id: 'shy',
         labelKo: '수줍음',
         labelEn: 'Shy',
+        labelJa: 'はずかしがり',
         icon: '🫧',
         color: '#f9a8d4',
         glow: 'rgba(249, 168, 212, 0.55)',
         birthKo: '안녕... 조심스럽게 인사해도 될까? 만나서 반가워요!',
         birthEn: "Hi... is it okay if I say hello softly? So nice to meet you!",
+        birthJa: 'こんにちは…そっと挨拶してもいいかな？会えてうれしいです！',
         speedMul: 0.82,
         hoverMul: 1.35,
         glideMul: 0.90,
@@ -37439,6 +37684,13 @@ class OceanMetaverseApp {
             swim: ["May I quietly swim beside you?", "No words needed—I'll just swim softly by your side."],
             intro: ["The sea is big, but I feel safe with you.", "Beside you feels so warm and peaceful."],
             remotePet: ["Oh, hello... thank you for the gentle pat.", "I'm a little shy, but nice to meet you..."]
+          },
+          ja: {
+            pet: ['少し照れちゃうけど…温かい手でうれしいです', 'あなたの隣が一番あたたかくて落ち着きます', '今日もお疲れさまでした。少し波だけを眺めていましょう'],
+            feed: ['ありがとうございます…ゆっくり味わって食べますね', 'あ、私が食べてもいいんですか？とってもおいしいです…'],
+            swim: ['あの、隣で静かに一緒に泳いでもいいですか？', '言葉はなくても大丈夫です。こうしてそばで一緒に泳ぎますね'],
+            intro: ['海が広くて少しドキドキするけど、一緒なら安心です', 'あなたのそばが一番穏やかであたたかいです'],
+            remotePet: ['あ、こんにちは…なでてくれてありがとうございます', '少し恥ずかしいけれど、会えてうれしいです…']
           }
         }
       },
@@ -37446,11 +37698,13 @@ class OceanMetaverseApp {
         id: 'playful',
         labelKo: '장난꾸러기',
         labelEn: 'Playful',
+        labelJa: 'わんぱく',
         icon: '✨',
         color: '#fde047',
         glow: 'rgba(253, 224, 71, 0.55)',
         birthKo: '야호! 드디어 세상에 나왔다! 우리 신나게 놀자!',
         birthEn: "Woohoo! I'm finally here! Let's go play!",
+        birthJa: 'やったー！ついに外の世界に出られたよ！いっぱい遊ぼうね！',
         speedMul: 1.22,
         hoverMul: 0.65,
         glideMul: 0.85,
@@ -37468,6 +37722,13 @@ class OceanMetaverseApp {
             swim: ["Let's go! Race you through the bubble rings!", "Yay, swim time! Try to keep up!"],
             intro: ["Woohoo, the big sea! Come play with me!", "Hey there! Wanna race across the reef?"],
             remotePet: ["Hehe nice to meet you! Pat me again!", "Yay! I'm gonna tell my owner we played!"]
+          },
+          ja: {
+            pet: ['えへへ、くすぐったいよ！もう一回なでて！', 'わあ最高！くるっと一周回ってくるね！', 'ひひっ嬉しいな！ヒレが勝手に揺れちゃう！'],
+            feed: ['わあ、おいしい！もう1個投げてくれない？', 'もぐもぐ！元気モリモリ湧いてくる味だよ！'],
+            swim: ['しゅっぱーつ！どっちが先に泡のリングをくぐれるか競争しよう！', 'やっほー！ついてこられる？一緒に行こう！'],
+            intro: ['やったー！広い海だ、一緒に思いっきり遊ぼう！', 'こんにちは！今日私と泳ぎ競争しない？'],
+            remotePet: ['えへへ、よろしくね！もう一回なでて！', 'わあい楽しい！飼い主さんにも自慢しちゃおう！']
           }
         }
       },
@@ -37475,11 +37736,13 @@ class OceanMetaverseApp {
         id: 'chill',
         labelKo: '느긋함',
         labelEn: 'Chill',
+        labelJa: 'のんびり',
         icon: '🌊',
         color: '#7dd3fc',
         glow: 'rgba(125, 211, 252, 0.55)',
         birthKo: '후아암~ 포근하게 품어줘서 잘 잤어... 반가워~',
         birthEn: "Yaaawn~ thanks for keeping me warm... nice to meet you~",
+        birthJa: 'ふわぁ〜温かく包んでくれてよく眠れたよ…よろしくね〜',
         speedMul: 0.76,
         hoverMul: 1.55,
         glideMul: 1.15,
@@ -37497,6 +37760,13 @@ class OceanMetaverseApp {
             swim: ["No rush~ let's just drift along with the tide.", "Nice and easy... let's take a slow swim~"],
             intro: ["Water feels just right today... take it easy~", "Such calm waves... wanna chill here together?"],
             remotePet: ["Ooh, gentle hands... appreciate it~", "Hey~ feel free to take a breather here~"]
+          },
+          ja: {
+            pet: ['ん〜この手のぬくもり…眠くなるくらい心地いいね…', 'のんびり浮かんでいるのが一番好きだな〜', 'ああ〜何も考えずに休むの最高だね〜'],
+            feed: ['おお…おいしいね。ゆっくり味わって食べるよ〜', 'お腹もいっぱいだし波も穏やかだし…完璧だね〜'],
+            swim: ['急がずに波に揺られてぷかぷか行こう〜', 'ゆっくり〜海を眺めながらお散歩しよう〜'],
+            intro: ['今日の水温ちょうどいいね…のんびり遊ぼう〜', 'ここは波がやさしいね…一緒に海ぼーっとする？'],
+            remotePet: ['おお〜やさしい手だね…ありがとう〜', 'こんにちは〜ここで少し休んでいきなよ〜']
           }
         }
       },
@@ -37504,11 +37774,13 @@ class OceanMetaverseApp {
         id: 'curious',
         labelKo: '호기심 많음',
         labelEn: 'Curious',
+        labelJa: '好奇心旺盛',
         icon: '🔭',
         color: '#c4b5fd',
         glow: 'rgba(196, 181, 253, 0.55)',
         birthKo: '우와! 바깥세상은 반짝이는 게 엄청 많네! 같이 구경하자!',
         birthEn: "Whoa! The outside world is so sparkly! Let's explore!",
+        birthJa: 'わあ！外の世界はキラキラがいっぱいだね！一緒に探検しよう！',
         speedMul: 1.08,
         hoverMul: 0.85,
         glideMul: 1.05,
@@ -37526,6 +37798,13 @@ class OceanMetaverseApp {
             swim: ["What's past that coral reef? Let's go see!", "Ooh look over there! Let's check it out!"],
             intro: ["Whoa, so many divers! Wonder where they're from!", "Ooh, something shiny is over there! Let's explore!"],
             remotePet: ["Ooh, a new diver! Which beach are you from?", "Hey! Spotted anything cool in this sea?"]
+          },
+          ja: {
+            pet: ['あれ？いま手からキラキラが出たよ！不思議！', '今日の海の匂い、なんだかいつもと違わない？', 'へへっ、私のヒレの色、近くで見ると綺麗でしょ？'],
+            feed: ['わあ、これどんな味だろう？キラキラしてる！', 'おお！こんなエサどこで見つけてきたの？'],
+            swim: ['あっちのサンゴの向こうには何があるのかな？一緒に行ってみよう！', 'あっ！あそこに光ってるもの見える？見に行こうよ！'],
+            intro: ['わあ、ダイバーがいっぱい！みんなはどこから来たのかな？', 'あれ？遠くのサンゴ礁が光ってるよ！一緒に探検する？'],
+            remotePet: ['あっ、新しいダイバーだ！どこのビーチから来たの？', 'わあこんにちは！この海で面白いもの見つけた？']
           }
         }
       }
@@ -37543,7 +37822,8 @@ class OceanMetaverseApp {
 
   _pickCustomFishLine(fishOrId, sceneKey) {
     const p = this._getCustomFishPersonality(fishOrId);
-    const langKey = mulseomLang() === 'en' ? 'en' : 'ko';
+    const curLang = mulseomLang();
+    const langKey = curLang === 'en' ? 'en' : (curLang === 'ja' ? 'ja' : 'ko');
     const pool = (p.lines[langKey] && p.lines[langKey][sceneKey]) || p.lines.ko.pet;
     if (!Array.isArray(pool) || pool.length === 0) return '';
     if (pool.length === 1) return pool[0];
@@ -38931,9 +39211,10 @@ class OceanMetaverseApp {
         if (pastLifeHint && pastLifeHint.species === this.pendingEggSpecies) {
           const pl = document.createElement('span');
           pl.className = 'sanct-egg-pastlife-note';
-          pl.textContent = mulseomLang() === 'en'
+          const plLang = mulseomLang();
+          pl.textContent = plLang === 'en'
             ? `Upa's reading: carries the spirit of '${pastLifeHint.fullName}'`
-            : `우파가 본 전생 '${pastLifeHint.fullName}'의 기운을 닮은 알이에요`;
+            : (plLang === 'ja' ? `ウパが見た前世「${pastLifeHint.fullName}」の気に似たタマゴです` : `우파가 본 전생 '${pastLifeHint.fullName}'의 기운을 닮은 알이에요`);
           eggDescEl.appendChild(pl);
         }
       }
@@ -39004,7 +39285,8 @@ class OceanMetaverseApp {
       } else {
         const days = this._getCustomFishDaysTogether(fish);
         const p = this._getCustomFishPersonality(fish);
-        const personaLabel = mulseomLang() === 'en' ? p.labelEn : p.labelKo;
+        const pLang = mulseomLang();
+        const personaLabel = pLang === 'en' ? p.labelEn : (pLang === 'ja' ? (p.labelJa || p.labelKo) : p.labelKo);
         const firstText = fish.stage === 'adult'
           ? mulseomT('myfish.stage_adult_my', { species: speciesLabel }, `나의 ${speciesLabel}`)
           : speciesLabel;
@@ -39045,15 +39327,16 @@ class OceanMetaverseApp {
       eggQuizBox.classList.toggle('hidden', !showEggQuiz);
       if (showEggQuiz && eggQuizQ && eggQuizChoices) {
         this._ensureEggQuizState(fish);
-        const curLang = mulseomLang() === 'en' ? 'en' : 'ko';
+        const rawLang = mulseomLang();
+        const curLang = rawLang === 'en' ? 'en' : (rawLang === 'ja' ? 'ja' : 'ko');
         const qPool = this._getEggQuizQuestionPool();
         const pickedId = (fish.eggQuizPickedIds || [])[warmCnt] || (qPool[warmCnt] && qPool[warmCnt].id);
         const qObj = qPool.find(q => q.id === pickedId) || qPool[0];
         const renderKey = `${fish.id}|${warmCnt}|${qObj.id}|${curLang}`;
         if (eggQuizBox.dataset.renderKey !== renderKey) {
           eggQuizBox.dataset.renderKey = renderKey;
-          if (eggQuizStep) eggQuizStep.textContent = curLang === 'en' ? `Trait ${warmCnt + 1}/3` : `성격 ${warmCnt + 1}/3`;
-          eggQuizQ.textContent = curLang === 'en' ? qObj.en : qObj.ko;
+          if (eggQuizStep) eggQuizStep.textContent = curLang === 'en' ? `Trait ${warmCnt + 1}/3` : (curLang === 'ja' ? `性格 ${warmCnt + 1}/3` : `성격 ${warmCnt + 1}/3`);
+          eggQuizQ.textContent = curLang === 'en' ? qObj.en : (curLang === 'ja' ? (qObj.ja || qObj.ko) : qObj.ko);
           const orderedChoices = qObj.choices.slice().sort((a, b) => (
             this._hashStr32(`${fish.id}|${qObj.id}|${a.persona}`) -
             this._hashStr32(`${fish.id}|${qObj.id}|${b.persona}`)
@@ -39063,7 +39346,7 @@ class OceanMetaverseApp {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'sanct-egg-quiz-choice title-font';
-            btn.textContent = curLang === 'en' ? ch.en : ch.ko;
+            btn.textContent = curLang === 'en' ? ch.en : (curLang === 'ja' ? (ch.ja || ch.ko) : ch.ko);
             btn.addEventListener('click', e => {
               e.stopPropagation();
               this.warmCurrentEgg(ch.persona);
@@ -39429,7 +39712,7 @@ class OceanMetaverseApp {
           ? (item.inviteOnly
               ? (mulseomLang() === 'en'
                   ? `${item.label} · Unlock by inviting ${item.inviteReqCount || 3} friends`
-                  : `${item.label} · 친구 ${item.inviteReqCount || 3}명 초대 시 영구 해금`)
+                  : (mulseomLang() === 'ja' ? `${item.label} · お友だち${item.inviteReqCount || 3}人招待で永久解放` : `${item.label} · 친구 ${item.inviteReqCount || 3}명 초대 시 영구 해금`))
               : mulseomT('myfish.unlock_tooltip', { label: item.label, starsand: reqStarsand }))
           : item.label;
         btn.className = 'chip-btn wardrobe-item-card title-font'
@@ -42282,25 +42565,27 @@ class OceanMetaverseApp {
     const isVisiting = Boolean(inSanct && this.visitingNeighborSanctuary);
 
     const isNarrowMob = typeof window !== 'undefined' && window.innerWidth <= 480;
-    const isEn = mulseomLang() === 'en';
+    const sLang = mulseomLang();
+    const isEn = sLang === 'en';
+    const isJa = sLang === 'ja';
     if (surfBtn) {
       surfBtn.classList.toggle('hidden', !inSanct);
       surfBtn.textContent = isNarrowMob
-        ? (isEn ? 'Neighbors' : '친구 해변')
+        ? (isEn ? 'Neighbors' : (isJa ? '友だちのビーチ' : '친구 해변'))
         : mulseomT('hud.neighbor_surf', '친구 해변 놀러가기');
     }
     if (retMineBtn) {
       retMineBtn.classList.toggle('hidden', !isVisiting);
       if (isVisiting) {
         retMineBtn.textContent = !this.isLoggedInAccount()
-          ? (isEn ? 'My Beach' : '내 해변 가기')
+          ? (isEn ? 'My Beach' : (isJa ? 'マイビーチへ' : '내 해변 가기'))
           : mulseomT('hud.return_my_sanctuary', '내 프라이빗 해변으로');
       }
     }
     if (inviteBtn) {
       const showInvite = Boolean(inSanct && !isVisiting && this.isLoggedInAccount());
       inviteBtn.classList.toggle('hidden', !showInvite);
-      inviteBtn.textContent = isEn ? 'Invite' : (isNarrowMob ? '초대' : '내 해변 초대');
+      inviteBtn.textContent = isEn ? 'Invite' : (isJa ? (isNarrowMob ? '招待' : 'ビーチに招待') : (isNarrowMob ? '초대' : '내 해변 초대'));
     }
     if (gbBtn) {
       gbBtn.classList.toggle('hidden', !(inSanct && !isVisiting));
@@ -42320,11 +42605,13 @@ class OceanMetaverseApp {
         const outName = outingFish.name || this._getDefaultBabyFishName(outingFish.species);
         exitBtn.textContent = isEn
           ? (isNarrowMob ? `Meet ${outName}` : `Meet ${outName} at Main Beach`)
-          : (isNarrowMob ? `${outName} 만나러 가기` : `${outName} 만나러 메인 해변 가기`);
+          : (isJa
+              ? (isNarrowMob ? `${outName}に会いに行く` : `${outName}に会いにメインビーチへ`)
+              : (isNarrowMob ? `${outName} 만나러 가기` : `${outName} 만나러 메인 해변 가기`));
         exitBtn.classList.add('outing-waiting');
       } else {
         exitBtn.textContent = isNarrowMob
-          ? (isEn ? 'Main Beach' : '메인 해변')
+          ? (isEn ? 'Main Beach' : (isJa ? 'メインビーチ' : '메인 해변'))
           : mulseomT('hud.exit_public_sea', null, '메인 해변으로 나가기');
         exitBtn.classList.remove('outing-waiting');
       }
@@ -44342,7 +44629,9 @@ class OceanMetaverseApp {
   _switchGuestbookTab(tab = 'wave') {
     const activeTab = tab === 'sanctuary' ? 'sanctuary' : 'wave';
     this._activeGuestbookTab = activeTab;
-    const isEn = mulseomLang() === 'en';
+    const gLang = mulseomLang();
+    const isEn = gLang === 'en';
+    const isJa = gLang === 'ja';
 
     const tabsEl = document.getElementById('guestbook-tabs');
     if (tabsEl) {
@@ -44370,11 +44659,11 @@ class OceanMetaverseApp {
         if (this.isLoggedInAccount()) {
           subEl.textContent = isEn
             ? 'Replies to your main-beach shell letters · Kept for 7 days'
-            : '메인 해변에 띄운 조개편지에 돌아온 답장 · 7일간 보관돼요';
+            : (isJa ? 'メインビーチに流した貝殻の手紙に届いたお返事 · 7日間保管されます' : '메인 해변에 띄운 조개편지에 돌아온 답장 · 7일간 보관돼요');
         } else {
           subEl.textContent = isEn
             ? 'Replies to letters sent on this device · Kept for 7 days (Sign in to sync across devices)'
-            : '이 기기에서 띄운 편지의 답장 · 7일간 보관돼요 (로그인하면 다른 기기에서도 이어져요)';
+            : (isJa ? 'この端末から流した手紙のお返事 · 7日間保管されます（ログインすると他端末でも引き継げます）' : '이 기기에서 띄운 편지의 답장 · 7일간 보관돼요 (로그인하면 다른 기기에서도 이어져요)');
         }
       }
       this._loadAndRenderWaveReplies();
@@ -44392,7 +44681,7 @@ class OceanMetaverseApp {
         if (subEl) {
           subEl.textContent = isEn
             ? 'Sign in to keep a permanent beach guestbook on your island.'
-            : '로그인하면 내 해변 방명록에 이웃들의 인사가 영구 보관돼요.';
+            : (isJa ? 'ログインするとマイビーチのゲストブックにお友だちの挨拶が永久保管されます。' : '로그인하면 내 해변 방명록에 이웃들의 인사가 영구 보관돼요.');
         }
         if (sanctListEl) {
           sanctListEl.innerHTML = '';
@@ -44400,14 +44689,14 @@ class OceanMetaverseApp {
           box.className = 'gb-guest-box';
           box.innerHTML = isEn
             ? '<div>Sign in to receive permanent shell letters on your own beach!</div>'
-            : '<div>로그인하면 내 해변에 놀러 온 친구들의 방명록을 영구 보관할 수 있어요!</div>';
+            : (isJa ? '<div>ログインするとマイビーチに遊びに来たお友だちのゲストブックを永久保管できます！</div>' : '<div>로그인하면 내 해변에 놀러 온 친구들의 방명록을 영구 보관할 수 있어요!</div>');
           const loginBtn = document.createElement('button');
           loginBtn.type = 'button';
           loginBtn.className = 'wave-thank-btn title-font';
           loginBtn.style.marginTop = '12px';
           loginBtn.style.padding = '8px 16px';
           loginBtn.style.fontSize = '13px';
-          loginBtn.textContent = isEn ? 'Sign In' : '로그인하기';
+          loginBtn.textContent = isEn ? 'Sign In' : (isJa ? 'ログインする' : '로그인하기');
           loginBtn.addEventListener('click', () => {
             this.closeSanctuaryGuestbookModal();
             this.openAccountModal('profile', true);
@@ -44445,12 +44734,14 @@ class OceanMetaverseApp {
   async _loadAndRenderWaveReplies() {
     const listEl = document.getElementById('wave-reply-list');
     if (!listEl) return;
-    const isEn = mulseomLang() === 'en';
-    listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'Listening for replies on the waves...' : '파도에 실려 온 답장을 불러오고 있어요...'}</div>`;
+    const gLang = mulseomLang();
+    const isEn = gLang === 'en';
+    const isJa = gLang === 'ja';
+    listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'Listening for replies on the waves...' : (isJa ? '波に乗って届いたお返事を読み込んでいます...' : '파도에 실려 온 답장을 불러오고 있어요...')}</div>`;
 
     const base = this._getShellApiBase();
     if (!base) {
-      listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'No wave shell letters yet.' : '아직 띄운 파도 조개편지가 없어요.'}</div>`;
+      listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'No wave shell letters yet.' : (isJa ? 'まだ流した波の貝殻の手紙がありません。' : '아직 띄운 파도 조개편지가 없어요.')}</div>`;
       return;
     }
 
@@ -44462,13 +44753,12 @@ class OceanMetaverseApp {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || !data.ok) {
-        listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'Could not load wave replies right now.' : '잠시 후 다시 확인해 주세요.'}</div>`;
+        listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'Could not load wave replies right now.' : (isJa ? '少しあとでもう一度確認してください。' : '잠시 후 다시 확인해 주세요.')}</div>`;
         return;
       }
       this._waveReplyData = data;
       this._renderWaveReplyList(data);
 
-      // 미읽음 답장/감사가 있으면 읽음 처리
       const unreadNum = Number(data.unreadReplyCount != null ? data.unreadReplyCount : data.unreadCount) || 0;
       if (unreadNum > 0 || (data.newThanksCount || 0) > 0) {
         this._unreadWaveReplyCount = 0;
@@ -44480,7 +44770,7 @@ class OceanMetaverseApp {
         }).catch(() => {});
       }
     } catch (e) {
-      listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'Could not load wave replies right now.' : '네트워크 상태로 답장을 불러오지 못했어요.'}</div>`;
+      listEl.innerHTML = `<div class="guestbook-empty-box">${isEn ? 'Could not load wave replies right now.' : (isJa ? '通信状態によりお返事を読み込めませんでした。' : '네트워크 상태로 답장을 불러오지 못했어요.')}</div>`;
     }
   }
 
@@ -44488,7 +44778,9 @@ class OceanMetaverseApp {
     const listEl = document.getElementById('wave-reply-list');
     if (!listEl) return;
     listEl.innerHTML = '';
-    const isEn = mulseomLang() === 'en';
+    const gLang = mulseomLang();
+    const isEn = gLang === 'en';
+    const isJa = gLang === 'ja';
     const base = this._getShellApiBase();
 
     const thanked = Array.isArray(data && data.thankedReplies) ? data.thankedReplies : [];
@@ -44497,7 +44789,7 @@ class OceanMetaverseApp {
       banner.className = 'wave-thanks-banner';
       banner.textContent = isEn
         ? `Someone sent "Thank you ♡" to ${thanked.length} of your warm replies!`
-        : `내가 보낸 답장에 '고마워요 ♡'가 ${thanked.length}건 도착했어요!`;
+        : (isJa ? `あなたが送ったお返事に「ありがとう ♡」が${thanked.length}件届きました！` : `내가 보낸 답장에 '고마워요 ♡'가 ${thanked.length}건 도착했어요!`);
       listEl.appendChild(banner);
     }
 
@@ -44508,7 +44800,7 @@ class OceanMetaverseApp {
       empty.className = 'guestbook-empty-box';
       empty.textContent = isEn
         ? 'No wave shell letters yet. Drop a shell letter on the main beach sand and wait for warm replies!'
-        : '아직 띄운 파도 조개편지가 없어요. 메인 해변 모래사장에 조개편지를 놓아보세요!';
+        : (isJa ? 'まだ流した波の貝殻の手紙がありません。メインビーチの砂浜に貝殻の手紙を置いてみましょう！' : '아직 띄운 파도 조개편지가 없어요. 메인 해변 모래사장에 조개편지를 놓아보세요!');
       listEl.appendChild(empty);
       return;
     }
@@ -44524,7 +44816,7 @@ class OceanMetaverseApp {
       const topicLabel = this._getShellTopicLabel(letter.topic);
       const remainDays = Math.max(1, Math.ceil(Math.max(0, (Number(letter.createdAt) + 7 * 86400 * 1000) - nowMs) / (86400 * 1000)));
       head.innerHTML = `<span>${topicLabel ? `<span class="wave-letter-topic">${esc(topicLabel)}</span>` : ''}${esc(this._formatRelativeTimeKor(letter.createdAt))}</span>` +
-        `<span>${isEn ? `${remainDays}d left` : `${remainDays}일 보관`}</span>`;
+        `<span>${isEn ? `${remainDays}d left` : (isJa ? `あと${remainDays}日保管` : `${remainDays}일 보관`)}</span>`;
       card.appendChild(head);
 
       const msgEl = document.createElement('div');
@@ -44538,7 +44830,7 @@ class OceanMetaverseApp {
         waitEl.className = 'wave-waiting-note';
         waitEl.textContent = isEn
           ? 'The waves are carrying your shell letter. Replies will arrive here soon.'
-          : '파도가 누군가에게 편지를 전하고 있어요. 답장이 오면 여기에 도착해요.';
+          : (isJa ? '波が誰かへ手紙を運んでいます。お返事が届くとここに表示されます。' : '파도가 누군가에게 편지를 전하고 있어요. 답장이 오면 여기에 도착해요.');
         card.appendChild(waitEl);
       } else {
         replies.forEach(rep => {
@@ -44547,8 +44839,8 @@ class OceanMetaverseApp {
 
           const rMeta = document.createElement('div');
           rMeta.className = 'wave-reply-head';
-          const rawRepAuthor = rep.author || rep.replyAuthor || (rep.isNpc ? (isEn ? 'Fortune Teller Upa' : '점술사 우파') : (isEn ? 'Ocean Traveler' : '바다 여행자'));
-          const npcTagHtml = rep.isNpc ? `<span class="wave-npc-tag">${isEn ? 'Resident' : '물섬 주민'}</span>` : '';
+          const rawRepAuthor = rep.author || rep.replyAuthor || (rep.isNpc ? (isEn ? 'Fortune Teller Upa' : (isJa ? '占い師ウパ' : '점술사 우파')) : (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자')));
+          const npcTagHtml = rep.isNpc ? `<span class="wave-npc-tag">${isEn ? 'Resident' : (isJa ? '水の島住民' : '물섬 주민')}</span>` : '';
           rMeta.innerHTML = `<span class="wave-reply-author">From. ${esc(rawRepAuthor)}${npcTagHtml}</span><span>${esc(this._formatRelativeTimeKor(rep.createdAt))}</span>`;
           rItem.appendChild(rMeta);
 
@@ -44564,8 +44856,8 @@ class OceanMetaverseApp {
           thankBtn.type = 'button';
           thankBtn.className = 'wave-thank-btn title-font' + (rep.thanked ? ' thanked' : '');
           thankBtn.textContent = rep.thanked
-            ? (isEn ? 'Thanked ♥' : '고마워요 ♥')
-            : (isEn ? 'Thank you ♡' : '고마워요 ♡');
+            ? (isEn ? 'Thanked ♥' : (isJa ? 'ありがとう ♥' : '고마워요 ♥'))
+            : (isEn ? 'Thank you ♡' : (isJa ? 'ありがとう ♡' : '고마워요 ♡'));
           thankBtn.disabled = Boolean(rep.thanked);
           thankBtn.addEventListener('click', async () => {
             if (rep.thanked || !base) return;
@@ -44581,8 +44873,8 @@ class OceanMetaverseApp {
               if (res.ok && jd.ok) {
                 rep.thanked = true;
                 thankBtn.classList.add('thanked');
-                thankBtn.textContent = isEn ? 'Thanked ♥' : '고마워요 ♥';
-                this.showToast('💗', isEn ? 'Sent your thanks!' : '고마운 마음을 전했어요!', '');
+                thankBtn.textContent = isEn ? 'Thanked ♥' : (isJa ? 'ありがとう ♥' : '고마워요 ♥');
+                this.showToast('', isEn ? 'Sent your thanks!' : (isJa ? '感謝の気持ちを伝えました！' : '고마운 마음을 전했어요!'), '');
               } else {
                 thankBtn.disabled = false;
               }
@@ -44596,7 +44888,7 @@ class OceanMetaverseApp {
             const reportBtn = document.createElement('button');
             reportBtn.type = 'button';
             reportBtn.className = 'wave-report-btn';
-            reportBtn.textContent = isEn ? 'Report' : '신고';
+            reportBtn.textContent = isEn ? 'Report' : (isJa ? '通報' : '신고');
             reportBtn.addEventListener('click', async () => {
               if (!base) return;
               this.sound?.playPop?.();
@@ -44610,7 +44902,7 @@ class OceanMetaverseApp {
                 const jd = await res.json().catch(() => ({}));
                 if (res.ok && jd.ok) {
                   rItem.remove();
-                  this.showToast('🐚', isEn ? 'Reply reported and hidden.' : '답장을 신고하고 숨겼어요.', '');
+                  this.showToast('', isEn ? 'Reply reported and hidden.' : (isJa ? 'お返事を通報して非表示にしました。' : '답장을 신고하고 숨겼어요.'), '');
                 } else {
                   reportBtn.disabled = false;
                 }
@@ -44636,7 +44928,7 @@ class OceanMetaverseApp {
       heading.className = 'wave-sent-heading title-font';
       heading.textContent = isEn
         ? `Warmth You Sent (${sentReplies.length})`
-        : `내가 건넨 위로 (${sentReplies.length})`;
+        : (isJa ? `あなたが届けた励まし (${sentReplies.length})` : `내가 건넨 위로 (${sentReplies.length})`);
       sentSection.appendChild(heading);
 
       sentReplies.forEach(sr => {
@@ -44646,8 +44938,8 @@ class OceanMetaverseApp {
         const originEl = document.createElement('div');
         originEl.className = 'wave-sent-origin';
         originEl.textContent = sr.letterMessage
-          ? (isEn ? `Their letter: ${sr.letterMessage}` : `누군가의 편지: ${sr.letterMessage}`)
-          : (isEn ? 'Wave-drifted shell letter' : '파도에 띄워진 편지');
+          ? (isEn ? `Their letter: ${sr.letterMessage}` : (isJa ? `誰かの手紙: ${sr.letterMessage}` : `누군가의 편지: ${sr.letterMessage}`))
+          : (isEn ? 'Wave-drifted shell letter' : (isJa ? '波に流された貝殻の手紙' : '파도에 띄워진 편지'));
         sCard.appendChild(originEl);
 
         const repEl = document.createElement('div');
@@ -44662,8 +44954,8 @@ class OceanMetaverseApp {
         const statusSpan = document.createElement('span');
         statusSpan.className = 'wave-sent-status' + (sr.thanked ? ' is-thanked' : '');
         statusSpan.textContent = sr.thanked
-          ? (isEn ? 'Thanked ♥' : '고마워요 ♡ 받음')
-          : (isEn ? 'Delivered' : '전달 완료');
+          ? (isEn ? 'Thanked ♥' : (isJa ? 'ありがとう ♡ 受信' : '고마워요 ♡ 받음'))
+          : (isEn ? 'Delivered' : (isJa ? '送信完了' : '전달 완료'));
         footEl.appendChild(timeSpan);
         footEl.appendChild(statusSpan);
         sCard.appendChild(footEl);
@@ -44678,7 +44970,9 @@ class OceanMetaverseApp {
     const unread = Math.max(0, Number(this._unreadWaveReplyCount) || 0);
     const thanks = Math.max(0, Number(this._newWaveThanksCount) || 0);
     const total = unread + thanks;
-    const isEn = mulseomLang() === 'en';
+    const gLang = mulseomLang();
+    const isEn = gLang === 'en';
+    const isJa = gLang === 'ja';
 
     const chip = document.getElementById('wave-reply-alert-chip');
     const chipText = document.getElementById('wave-reply-alert-text');
@@ -44686,8 +44980,8 @@ class OceanMetaverseApp {
       if (total > 0) {
         if (chipText) {
           chipText.textContent = unread > 0
-            ? (isEn ? `Wave Reply +${unread}` : `파도 답장 ${unread}통 도착`)
-            : (isEn ? `Thanks ♡ +${thanks}` : `고마워요 ♡ ${thanks}건`);
+            ? (isEn ? `Wave Reply +${unread}` : (isJa ? `波のお返事 ${unread}通到着` : `파도 답장 ${unread}통 도착`))
+            : (isEn ? `Thanks ♡ +${thanks}` : (isJa ? `ありがとう ♡ ${thanks}件` : `고마워요 ♡ ${thanks}건`));
         }
         chip.classList.remove('hidden');
       } else {
@@ -44754,7 +45048,8 @@ class OceanMetaverseApp {
     if (!base) return;
 
     try {
-      const langParam = mulseomLang() === 'en' ? 'en' : 'ko';
+      const dLang = mulseomLang();
+      const langParam = dLang === 'en' ? 'en' : (dLang === 'ja' ? 'ja' : 'ko');
       const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}`, {
         method: 'GET',
         headers: this._buildShellApiHeaders(false),

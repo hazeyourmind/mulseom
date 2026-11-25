@@ -7610,18 +7610,117 @@ const CHARACTER_PRESETS_EN = {
   }
 };
 
+const CHARACTER_PRESETS_JA = {
+  hairStyles: {
+    leafcut: 'センターパートリーフ',
+    boycut: 'ソフトダンディカット',
+    surfcut: 'シースルーガイルカット',
+    fluffy: 'ふんわりシャドウパーマ',
+    wolfcut: 'レイヤードハッシュカット',
+    mediumlayer: 'クラウドロングウェーブ',
+    bob: 'タッセルボブ',
+    dango: 'ナチュラルハーフお団子',
+    ponytail: 'さわやかハイポニー',
+    apple: '新芽ちょんまげカット',
+    twintail: 'ソフトツインお団子',
+    mermaid: 'ツイン三つ編み'
+  },
+  hairColors: {
+    black: '雨雲ブラック',
+    brown: 'マロンブラウン',
+    blonde: 'バターブロンド',
+    ash: 'ムーンライトシルバー',
+    coral: 'コーラルピンク',
+    mint: 'エメラルドミント',
+    soda: 'ソーダブルー',
+    lavender: 'オーロララベンダー'
+  },
+  eyeStyles: {
+    jewel: '澄んだどんぐり瞳',
+    bean: '黒豆ボタン瞳',
+    cool: 'すっきり少年瞳',
+    dreamy: 'まどろみクレイ瞳',
+    starry: 'きらきらビー玉瞳'
+  },
+  skinColors: {
+    milk: 'ミルキークリーム',
+    peach: 'ブライトアプリコット',
+    rose: 'ロージーピーチ',
+    warm: 'ゴールデンハニーベージュ',
+    tan: 'サンセットタン',
+    bronze: 'ビーチダークブロンズ'
+  },
+  outfits: {
+    marine: 'マリンボーダーTシャツ',
+    rashguard: 'サーファーラッシュガード',
+    sharkhood: 'ちびサメポンチョ',
+    overalls: '菜の花オーバーオール',
+    diver: 'プロダイバースーツ',
+    aloha: '🧸 ミルクティくまカーディガン',
+    sailor: 'マリンセーラー服',
+    melon: '🧥 スカイデニムシャツジャケット',
+    cherry: 'チェリービーチセット',
+    jellysuit: 'クラウドソーダフリル',
+    ducksuit: 'ぴよぴよアヒルスーツ',
+    penguin: '🦌 トナカイ着ぐるみスーツ',
+    frogsuit: '🐸 アマガエルレインコート',
+    sealsuit: '🌙 夜空の星明かり魔法ローブ',
+    auroradress: '✨ オーロラウェーブドレス',
+    starmermaid: '👑 ロイヤルパール白鳥ドレス'
+  },
+  headgears: {
+    none: 'なし',
+    goggles: 'シュノーケルゴーグル',
+    cap: '🕶️ シックブラックサングラス',
+    buckethat: '探検バケットハット',
+    sharkhat: 'ちびサメ帽子',
+    sprout: '新芽ヘアピン',
+    strawhat: 'バニラくまベレー帽',
+    sailorhat: 'マリンセーラー帽',
+    ribbon: 'ふんわりリボンピン',
+    crown: '真珠貝のティアラ',
+    flower: '🦌 トナカイ角フード',
+    duckhat: 'ぴよぴよアヒル帽',
+    catbeanie: 'ねこ耳マリンビーニー',
+    froghat: '🐸 まんまるカエル帽',
+    bunnyears: '🐰 うさ耳ヘアバンド',
+    halo: '💫 海の天使スターリング'
+  },
+  floaties: {
+    none: 'なし',
+    duck: '黄色いアヒル浮き輪',
+    orca: '赤ちゃんアザラシ浮き輪',
+    surfboard: '🧸 くまさんぬいぐるみリュック',
+    fins: 'ボンベ＆フィン',
+    turtleshell: 'ウミガメの甲羅',
+    watermelon: 'スイカ浮き輪',
+    starring: 'クリア星明かり浮き輪',
+    donut: 'いちごドーナツ浮き輪',
+    shellbag: '🦌 トナカイプレゼントバッグ',
+    frogring: 'カエル蓮の葉浮き輪',
+    frogfins: '🐾 カエル水かきパック',
+    axolotl: '🦎 ウーパールーパー浮き輪',
+    clamfloat: '🎈 パステルハート・雲バルーン',
+    aurorawings: '🦋 シーグラスマント',
+    angelwings: '🪽 ベビーエンジェルの翼'
+  }
+};
+
 function syncCharacterPresetsLocale(lang) {
-  const activeLang = lang === 'en' ? 'en' : 'ko';
+  const activeLang = (lang === 'en' || lang === 'ja') ? lang : 'ko';
   Object.keys(CHARACTER_PRESETS).forEach(cat => {
     const list = CHARACTER_PRESETS[cat];
     if (!Array.isArray(list)) return;
     const enMap = CHARACTER_PRESETS_EN[cat] || {};
+    const jaMap = CHARACTER_PRESETS_JA[cat] || {};
     list.forEach(item => {
       if (!item) return;
       if (typeof item._koLabel !== 'string') {
         item._koLabel = item.label;
       }
-      if (activeLang === 'en' && enMap[item.id]) {
+      if (activeLang === 'ja' && jaMap[item.id]) {
+        item.label = jaMap[item.id];
+      } else if (activeLang === 'en' && enMap[item.id]) {
         item.label = enMap[item.id];
       } else {
         item.label = item._koLabel;

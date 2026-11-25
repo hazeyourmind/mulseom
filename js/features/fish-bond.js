@@ -29,18 +29,50 @@
   // ---------------------------------------------------------------------------
   // 다국어 헬퍼 & 날짜 키
   // ---------------------------------------------------------------------------
-  function isEn() {
+  function getLang() {
     try {
-      if (typeof window.mulseomLang === 'function') return window.mulseomLang() === 'en';
+      if (typeof window.mulseomLang === 'function') {
+        const l = window.mulseomLang();
+        if (l === 'en' || l === 'ja') return l;
+      }
       if (window.Game && window.Game.I18n && typeof window.Game.I18n.getLang === 'function') {
-        return window.Game.I18n.getLang() === 'en';
+        const l = window.Game.I18n.getLang();
+        if (l === 'en' || l === 'ja') return l;
       }
     } catch (e) {}
-    return false;
+    return 'ko';
   }
 
-  function T(ko, en) {
-    return isEn() ? en : ko;
+  function isEn() {
+    return getLang() === 'en';
+  }
+
+  function isJa() {
+    return getLang() === 'ja';
+  }
+
+  const FISH_BOND_JA_MAP = {
+    '바다 위를 톡톡 탭하면 황금 먹이가 떨어지고 물고기들이 몰려와요!': '水面をトントンとタップすると黄金のエサが落ちてお魚たちが集まってきます！',
+    '완료': '完了',
+    '물속/수면을 톡톡 탭해 먹이를 뿌려보세요 (최대 5개)': '水中や水面をタップしてエサをまいてみましょう（最大5個）',
+    '톡톡 먹이주기': 'トントンエサやり',
+    '앙! 반짝이는 먹이 정말 맛있어요!': 'パクッ！きらめくエサ、とってもおいしいです！',
+    '왕비눗방울 공을 불어주었어요! 물고기들이 넓게 대형을 이뤄 공을 주고받으며 놀아요': 'ジャンボシャボン玉を吹いてあげました！お魚たちが大きな輪になってパスし合って遊びます',
+    '톡! 비눗방울 공이다! 받아라~': 'ポン！シャボン玉ボールだよ！受け取って〜',
+    '우와! 이 바다의 빛깔이 내 지느러미에 스며들었어요!': 'わあ！この海の色がヒレに染み込みました！',
+    '내 물고기': '私のお魚',
+    '비눗방울': 'シャボン玉'
+  };
+
+  function T(ko, en, ja) {
+    const lang = getLang();
+    if (lang === 'en') return en;
+    if (lang === 'ja') {
+      if (ja !== undefined) return ja;
+      if (FISH_BOND_JA_MAP[ko]) return FISH_BOND_JA_MAP[ko];
+      return en;
+    }
+    return ko;
   }
 
   function kstDayKey(ts) {
@@ -62,6 +94,11 @@
         'You worked hard today. Let your thoughts drift and just watch the ripples.',
         'No need for words. I will just stay softly by your side.',
         'It feels so warm near you... may I stay like this a little longer?'
+      ],
+      ja: [
+        '今日一日もお疲れさまでした。少し何も考えずに波だけを見ていましょう。',
+        '言葉にしなくても大丈夫です。ただこうしてそばに寄り添っていますね。',
+        'ダイバーさんの近くは本当に温かいです。もう少しだけこのままいてもいいですか？'
       ]
     },
     playful: {
@@ -74,6 +111,11 @@
         'Right beside you is the warmest, calmest place! I will keep you company.',
         'Busy day, right? Out here, let us just ride the gentle waves together!',
         'You stayed still, so I swam over to say hello!'
+      ],
+      ja: [
+        'ダイバーさんの隣が一番温かくて穏やかです！ずっとそばにいますね。',
+        '忙しい一日でしたよね？ここでは心配事を忘れて一緒に波に乗りましょう！',
+        'じっとされていたので、嬉しくなってご挨拶に泳いできました。'
       ]
     },
     chill: {
@@ -86,6 +128,11 @@
         'You did plenty today. Take a slow breath and just watch the water~',
         'Nothing to rush here. Breathe easy with the rhythm of the tide.',
         'Floating quietly beside you feels like the most peaceful place in the world~'
+      ],
+      ja: [
+        '今日も一日よく頑張りましたね。少し何も考えずに波を眺めましょう〜',
+        '急ぐことは何もありません。この波のようにゆっくり深呼吸してみましょう。',
+        'ダイバーさんの隣でぷかぷか浮かんでいると、世界で一番穏やかな気持ちになります〜'
       ]
     },
     curious: {
@@ -98,6 +145,11 @@
         'Beside you is so warm and calm. What color is your heart today?',
         'Listen closely—the waves are whispering that you did well today.',
         'You worked so hard today. Can you feel my warmth nearby?'
+      ],
+      ja: [
+        'ダイバーさんの隣はとても温かくて穏やかです。今日の心はどんな色ですか？',
+        'そっと耳を澄ませてみてください。波がダイバーさんにお疲れさまと囁いていますよ。',
+        '今日一日も本当にお疲れさまでした。私のぬくもりが伝わっていますか？'
       ]
     }
   };
@@ -113,10 +165,13 @@
       space: 'public',
       titleKo: '산호 꽃물결 기억',
       titleEn: 'Coral Blossom Memory',
+      titleJa: 'サンゴの花波の記憶',
       tagKo: '산호정원',
       tagEn: 'Coral Garden',
+      tagJa: 'サンゴ庭園',
       descKo: '산호초 정원 바다를 함께 여행하며 코랄 핑크 꽃잎 빛깔이 스며들었어요',
       descEn: 'Traveled the Coral Garden together—imbued with coral pink blossom light',
+      descJa: 'サンゴ礁の庭園を一緒に旅して、コーラルピンクの花びら色が染み込みました',
       colorHex: 0xf472b6,
       subHex: 0xfbcfe8
     },
@@ -127,10 +182,13 @@
       space: 'public',
       titleKo: '따스한 온천 거품 기억',
       titleEn: 'Warm Bubble Spring Memory',
+      titleJa: '温かい温泉泡の記憶',
       tagKo: '버블샘',
       tagEn: 'Bubble Spring',
+      tagJa: 'バブルの泉',
       descKo: '자연 해저 버블 샘에서 뽀글거리는 진주 물방울 오라가 피어났어요',
       descEn: 'Rested at the Underwater Bubble Spring—blessed with a pearl bubble aura',
+      descJa: '海底のバブルの泉でぷくぷく輝く真珠の泡オーラが咲きました',
       colorHex: 0xe0f2fe,
       subHex: 0x7dd3fc
     },
@@ -141,10 +199,13 @@
       space: 'public',
       titleKo: '투명한 유빙의 기억',
       titleEn: 'Crystal Iceberg Memory',
+      titleJa: '透明な流氷の記憶',
       tagKo: '빙하바다',
       tagEn: 'Ice Sea',
+      tagJa: '氷河の海',
       descKo: '북쪽 빙하섬 아래 바다를 누비며 크리스탈 아이스 광택이 맺혔어요',
       descEn: 'Swam beneath the Northern Iceberg—shimmering with crystal ice luster',
+      descJa: '北の氷河島の下を泳ぎ、クリスタルアイスの輝きが宿りました',
       colorHex: 0x7dd3fc,
       subHex: 0xe0f2fe
     },
@@ -155,10 +216,13 @@
       space: 'public',
       titleKo: '심해 은하수 기억',
       titleEn: 'Deep Trench Galaxy Memory',
+      titleJa: '深海天の川の記憶',
       tagKo: '심해해구',
       tagEn: 'Deep Trench',
+      tagJa: '深海海溝',
       descKo: '신비의 심해 해구 깊은 어둠 속에서 네온 시안 은하수 야광을 품었어요',
       descEn: 'Explored the Deep Trench together—glowing with neon cyan bioluminescence',
+      descJa: '神秘の深海海溝の暗闇の中で、ネオンシアンの天の川の光を宿しました',
       colorHex: 0x22d3ee,
       subHex: 0xa5f3fc
     },
@@ -169,10 +233,13 @@
       space: 'my_sanctuary',
       titleKo: '달빛 자장가 기억',
       titleEn: 'Moonlight Lullaby Memory',
+      titleJa: '月明かりの子守唄の記憶',
       tagKo: '달빛오르골',
       tagEn: 'Music Box',
+      tagJa: '月光オルゴール',
       descKo: '내 해변에서 조개 오르골 선율을 함께 들으며 샴페인 골드 빛깔이 머물렀어요',
       descEn: 'Listened to the shell music box together—wrapped in champagne gold notes',
+      descJa: 'プライベートビーチで貝殻オルゴールの音色を一緒に聴き、シャンパンゴールドの光が宿りました',
       colorHex: 0xfde047,
       subHex: 0xfef08a
     }
@@ -575,8 +642,8 @@
         if (p && p.id && NUZZLE_LINES[p.id]) personaId = p.id;
       }
     } catch (e) {}
-    const lang = isEn() ? 'en' : 'ko';
-    const arr = (NUZZLE_LINES[personaId] && NUZZLE_LINES[personaId][lang]) || NUZZLE_LINES.chill[lang];
+    const lang = getLang();
+    const arr = (NUZZLE_LINES[personaId] && NUZZLE_LINES[personaId][lang]) || NUZZLE_LINES.chill[lang] || NUZZLE_LINES.chill.ko;
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
@@ -1515,12 +1582,17 @@
         if (typeof app.sound.playTreasureChime === 'function') app.sound.playTreasureChime(app.playerPos);
       }
       if (app && typeof app.showToast === 'function') {
-        const fishName = fish.name || T('내 물고기', 'My Fish');
-        const traitTitle = isEn() ? trait.titleEn : trait.titleKo;
+        const fishName = fish.name || T('내 물고기', 'My Fish', '私のお魚');
+        const traitTitle = isEn() ? trait.titleEn : (isJa() ? (trait.titleJa || trait.titleKo) : trait.titleKo);
+        const traitDesc = isEn() ? trait.descEn : (isJa() ? (trait.descJa || trait.descKo) : trait.descKo);
         app.showToast(
           '',
-          T(`${fishName}에게 「${traitTitle}」이 영구 각인되었어요!`, `「${traitTitle}」 is permanently imprinted on ${fishName}!`),
-          isEn() ? trait.descEn : trait.descKo,
+          T(
+            `${fishName}에게 「${traitTitle}」이 영구 각인되었어요!`,
+            `「${traitTitle}」 is permanently imprinted on ${fishName}!`,
+            `${fishName}に「${traitTitle}」が永久に刻まれました！`
+          ),
+          traitDesc,
           5200
         );
       }
@@ -1608,7 +1680,7 @@
     const petSub = document.getElementById('my-fish-pet-sub');
     if (petSub) {
       const pTxt = (petSub.textContent || '').trim();
-      if (!pTxt || /^\+\d+%$/.test(pTxt) || pTxt === '온기 나누기' || pTxt === 'Gentle Pat') {
+      if (!pTxt || /^\+\d+%$/.test(pTxt) || pTxt === '온기 나누기' || pTxt === 'Gentle Pat' || pTxt === 'ぬくもり分け') {
         petSub.textContent = '';
         petSub.style.display = 'none';
       } else {
@@ -1618,7 +1690,7 @@
     const swimSub = document.getElementById('my-fish-swim-sub');
     if (swimSub) {
       const sTxt = (swimSub.textContent || '').trim();
-      if (!sTxt || /^\+\d+%$/.test(sTxt) || sTxt === '물결 산책' || sTxt === 'Wave Walk') {
+      if (!sTxt || /^\+\d+%$/.test(sTxt) || sTxt === '물결 산책' || sTxt === 'Wave Walk' || sTxt === '波のお散歩') {
         swimSub.textContent = '';
         swimSub.style.display = 'none';
       } else {

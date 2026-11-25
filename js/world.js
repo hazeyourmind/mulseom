@@ -325,7 +325,8 @@ const SANCTUARY_LEGACY_DECOR_MAP = {
 };
 const _worldT = (key, params, fallback) => {
   if (key === 'world.hotspring.stone_stool') {
-    return _worldLang() === 'en' ? 'Stone Stool' : '자연석 바위 의자';
+    const l = _worldLang();
+    return l === 'ja' ? '天然石の岩椅子' : (l === 'en' ? 'Stone Stool' : '자연석 바위 의자');
   }
   if (window.Game && typeof window.Game.t === 'function') {
     const val = window.Game.t(key, params, fallback);
@@ -344,6 +345,14 @@ const BEACH_SHELL_KINDS_EN = {
   starfish: 'Coral Sea Star',
   pearlclam: 'Pearl Clam',
   seaglass: 'Mint Sea Glass'
+};
+
+const BEACH_SHELL_KINDS_JA = {
+  pinkscallop: 'ピンクのホタテ貝',
+  conch: 'スイートサザエの殻',
+  starfish: 'サンゴの星ヒトデ',
+  pearlclam: '真珠を抱いた貝',
+  seaglass: 'ミントのシーグラス'
 };
 
 const SANCTUARY_DECOR_CATALOG_EN = {
@@ -396,24 +405,98 @@ const SANCTUARY_DECOR_CATALOG_EN = {
   campfire_main: { label: 'Grand Campfire Lounge' },
   sparkler_bucket: { label: 'Sparkler Barrel' },
   jellyfish_trampoline: { label: 'Jellyfish Trampoline' },
-  lantern_stall: { label: 'Sea Craft Lantern Stall' }
+  lantern_stall: { label: 'Sea Craft Lantern Stall' },
+  resident_towel_npc: { label: 'Towel-Resting Diver' }
+};
+
+const SANCTUARY_DECOR_CATALOG_JA = {
+  parasol: { label: 'ラタンタッセルパラソル' },
+  beach_chair: { label: 'ホワイトキャノピーデイベッド' },
+  hammock: { label: 'マクラメレースのハンモック' },
+  linen_towel: { label: '円形ラタンラグ＆ココナッツ' },
+  palm_tree: { label: 'ビーチのヤシの木' },
+  sandcastle: { label: 'サンゴ石のミニ灯台ガーデン' },
+  surfboard_rack: { label: 'ウッドロングボード＆プルメリア' },
+  picnic_set: {
+    label: 'バリ風ローティーテーブル',
+    desc: 'ラタンクッションと木製ローテーブルに南国フルーツプレートが並ぶリゾートティータイム席です'
+  },
+  flamingo_tube: {
+    label: 'ホワイトスワン＆真珠フロート',
+    desc: '優雅な白鳥の浮き輪と真珠貝のビーチボールが揃ったリゾート水遊びセットです'
+  },
+  campfire_lounge: {
+    label: '星明かりの焚き火',
+    desc: '小石の炉であたたかく燃える焚き火と流木ベンチが調和したロマンチックな休憩所です'
+  },
+  shell_orgel: {
+    label: '螺鈿（らでん）の真珠貝オルゴール',
+    desc: 'タップすると貝が開き、穏やかな海のオルゴールの音色と真珠の光が流れるリゾートオルゴールです'
+  },
+  moon_swing: {
+    label: 'バリ風ラタン三日月ブランコ',
+    desc: '曲線のチークアーチに吊るされたラタンの三日月チェアに座り、ゆらゆら休めるリゾートブランコです'
+  },
+  glow_fountain: {
+    label: 'ライムストーン2段水盤噴水',
+    desc: 'タップすると澄んだ水滴と波紋が広がり、15秒間マイビーチの魚たちが集まって踊ります'
+  },
+  glass_windchime: {
+    label: '流木シーグラス風鈴アーチ',
+    desc: 'タップすると白い流木に吊るされたフロストシーグラスが揺れ、涼やかな風鈴の音を響かせます'
+  },
+  star_lantern_post: {
+    label: 'ラタンガーデンランタンポスト',
+    desc: 'タップするたびにキャンドルアンバー・ムーンライトアイボリー・サンセットピーチへ光色が変わる灯籠です'
+  },
+  invite_bottle_lamp: {
+    label: '星明かりのボトルレター灯籠',
+    desc: 'フレンド1人招待で解放される限定灯籠です。タップするたびにボトルの中の星の手紙が天の川・夕焼け・波光色に染まります'
+  },
+  parasol_sunbed: { label: 'パラソル＆サンベッド' },
+  rock_cluster: { label: '海岸の岩' },
+  dune_flora: { label: '浜辺の草花' },
+  campfire_main: { label: '大型焚き火ラウンジ' },
+  sparkler_bucket: { label: '手持ち花火バケツ' },
+  jellyfish_trampoline: { label: 'クラゲトランポリン' },
+  lantern_stall: { label: '海工房のランタン屋台' },
+  resident_towel_npc: { label: 'タオル休憩ダイバー' }
 };
 
 function syncWorldDataLocale(lang, worldInstance = null) {
-  const activeLang = lang === 'en' ? 'en' : 'ko';
+  const activeLang = (lang === 'en' || lang === 'ja') ? lang : 'ko';
   BEACH_SHELL_KINDS.forEach(k => {
     if (!k) return;
     if (typeof k._koLabel !== 'string') k._koLabel = k.label;
-    k.label = (activeLang === 'en' && BEACH_SHELL_KINDS_EN[k.id]) ? BEACH_SHELL_KINDS_EN[k.id] : k._koLabel;
+    if (activeLang === 'ja' && BEACH_SHELL_KINDS_JA[k.id]) {
+      k.label = BEACH_SHELL_KINDS_JA[k.id];
+    } else if (activeLang === 'en' && BEACH_SHELL_KINDS_EN[k.id]) {
+      k.label = BEACH_SHELL_KINDS_EN[k.id];
+    } else {
+      k.label = k._koLabel;
+    }
   });
   SANCTUARY_DECOR_CATALOG.forEach(d => {
     if (!d) return;
     if (typeof d._koLabel !== 'string') d._koLabel = d.label;
     if (d.desc && typeof d._koDesc !== 'string') d._koDesc = d.desc;
+    const jaItem = SANCTUARY_DECOR_CATALOG_JA[d.id];
     const enItem = SANCTUARY_DECOR_CATALOG_EN[d.id];
-    d.label = (activeLang === 'en' && enItem && enItem.label) ? enItem.label : d._koLabel;
+    if (activeLang === 'ja' && jaItem && jaItem.label) {
+      d.label = jaItem.label;
+    } else if (activeLang === 'en' && enItem && enItem.label) {
+      d.label = enItem.label;
+    } else {
+      d.label = d._koLabel;
+    }
     if (d.desc || d._koDesc) {
-      d.desc = (activeLang === 'en' && enItem && enItem.desc) ? enItem.desc : d._koDesc;
+      if (activeLang === 'ja' && jaItem && jaItem.desc) {
+        d.desc = jaItem.desc;
+      } else if (activeLang === 'en' && enItem && enItem.desc) {
+        d.desc = enItem.desc;
+      } else {
+        d.desc = d._koDesc;
+      }
     }
   });
 
@@ -440,7 +523,7 @@ function syncWorldDataLocale(lang, worldInstance = null) {
       worldInstance.hotSpring.seats.forEach(seat => {
         if (!seat) return;
         seat.label = seat.tier === 'inner'
-          ? (activeLang === 'en' ? 'Stone Stool' : _worldT('world.hotspring.stone_stool' || '', null, '자연석 바위 의자'))
+          ? (activeLang === 'ja' ? '天然石の岩椅子' : (activeLang === 'en' ? 'Stone Stool' : _worldT('world.hotspring.stone_stool' || '', null, '자연석 바위 의자')))
           : _worldT('world.hotspring.log_bench', null, '통나무 벤치');
       });
     }
@@ -8503,9 +8586,11 @@ class IslandOceanWorld {
 
     // 윗줄: 보따리 오픈까지 + 크고 선명한 네온 시안 '착석 N명' 캡슐 배지
     ctx.fillStyle = '#a5f3fc';
-    ctx.font = lang === 'en'
-      ? 'bold 26px "Pretendard Variable", Pretendard, sans-serif'
-      : 'bold 28px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = lang === 'ja'
+      ? 'bold 26px "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif'
+      : (lang === 'en'
+        ? 'bold 26px "Pretendard Variable", Pretendard, sans-serif'
+        : 'bold 28px "Pretendard Variable", Pretendard, sans-serif');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(_worldT('dalsu.clock_countdown', null, '보따리 오픈까지'), 28, 56);
@@ -23341,7 +23426,7 @@ class IslandOceanWorld {
       }
       const splashTime = (mw.actType || 0) === 0 ? 5.45 : ((mw.actType || 0) === 2 ? 4.35 : -1);
       if (splashTime > 0 && prevT < splashTime && mw.cycleTimer >= splashTime) {
-        this.miracleWhaleCameraShake = 0.32;
+        this.miracleWhaleCameraShake = 0;
         if (window.oceanApp && window.oceanApp.sound && typeof window.oceanApp.sound.playWhaleBreachSplash === 'function') {
           window.oceanApp.sound.playWhaleBreachSplash(mw.wrap.position, 'land');
         }

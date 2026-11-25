@@ -6,18 +6,18 @@
   const FESTIVAL_DURATION_SEC = 45.0;
 
   const LANTERN_SHAPES = [
-    { id: 0, key: 'classic', cost: 3, ko: '전통 한지 풍등', en: 'Classic Paper Lantern', descKo: '따뜻한 속광과 금빛 술이 달린 한지 풍등', descEn: 'Classic paper sky lantern with tassel' },
-    { id: 1, key: 'jellyfish', cost: 5, ko: '해파리 풍등', en: 'Jellyfish Lantern', descKo: '물결 프릴 갓과 살랑이는 빛의 촉수 풍등', descEn: 'Frilled bell lantern with flowing tentacles' },
-    { id: 2, key: 'fish', cost: 8, ko: '물고기 풍등', en: 'Fish Lantern', descKo: '하늘거리는 베일 지느러미의 바다 물고기 풍등', descEn: 'Veil-finned sea fish lantern drifting skyward' },
-    { id: 3, key: 'whale', cost: 10, ko: '아기 고래 풍등', en: 'Baby Whale Lantern', descKo: '우아한 꼬리치기로 밤하늘을 헤엄치는 고래 풍등', descEn: 'Sculpted luminous whale gliding across the sky' }
+    { id: 0, key: 'classic', cost: 3, ko: '전통 한지 풍등', en: 'Classic Paper Lantern', ja: '伝統の和紙ランタン', descKo: '따뜻한 속광과 금빛 술이 달린 한지 풍등', descEn: 'Classic paper sky lantern with tassel', descJa: '温かい内光と金の房が付いた伝統ランタン' },
+    { id: 1, key: 'jellyfish', cost: 5, ko: '해파리 풍등', en: 'Jellyfish Lantern', ja: 'クラゲランタン', descKo: '물결 프릴 갓과 살랑이는 빛의 촉수 풍등', descEn: 'Frilled bell lantern with flowing tentacles', descJa: '波フリルの傘と揺れる光の触手ランタン' },
+    { id: 2, key: 'fish', cost: 8, ko: '물고기 풍등', en: 'Fish Lantern', ja: 'お魚ランタン', descKo: '하늘거리는 베일 지느러미의 바다 물고기 풍등', descEn: 'Veil-finned sea fish lantern drifting skyward', descJa: 'ひらひら揺れるベールヒレの海魚ランタン' },
+    { id: 3, key: 'whale', cost: 10, ko: '아기 고래 풍등', en: 'Baby Whale Lantern', ja: '子クジラランタン', descKo: '우아한 꼬리치기로 밤하늘을 헤엄치는 고래 풍등', descEn: 'Sculpted luminous whale gliding across the sky', descJa: '優雅に尾を振り夜空を泳ぐクジラランタン' }
   ];
 
   // 확실하게 대비되는 4가지 색상 팔레트 (크림 · 핑크 · 블루 · 연두)
   const LANTERN_COLORS = [
-    { id: 0, ko: '크림', en: 'Cream', hex: '#f3d285', top: '#b88842', mid: '#e8c474', bot: '#faebc4', accent: '#dfb458', emissive: '#b57c24', glow: 0xffe094 },
-    { id: 1, ko: '핑크', en: 'Pink', hex: '#f07ba6', top: '#b83568', mid: '#ea72a2', bot: '#fbc8dd', accent: '#e0588d', emissive: '#a82c5e', glow: 0xff9bc4 },
-    { id: 2, ko: '블루', en: 'Blue', hex: '#4eb6f0', top: '#145894', mid: '#3da4e6', bot: '#b2e3ff', accent: '#2c93d8', emissive: '#146aa8', glow: 0x7dd3fc },
-    { id: 3, ko: '연두', en: 'Lime', hex: '#68d47c', top: '#227a44', mid: '#58c96e', bot: '#c4f5cb', accent: '#3eb858', emissive: '#1e8042', glow: 0x86efac }
+    { id: 0, ko: '크림', en: 'Cream', ja: 'クリーム', hex: '#f3d285', top: '#b88842', mid: '#e8c474', bot: '#faebc4', accent: '#dfb458', emissive: '#b57c24', glow: 0xffe094 },
+    { id: 1, ko: '핑크', en: 'Pink', ja: 'ピンク', hex: '#f07ba6', top: '#b83568', mid: '#ea72a2', bot: '#fbc8dd', accent: '#e0588d', emissive: '#a82c5e', glow: 0xff9bc4 },
+    { id: 2, ko: '블루', en: 'Blue', ja: 'ブルー', hex: '#4eb6f0', top: '#145894', mid: '#3da4e6', bot: '#b2e3ff', accent: '#2c93d8', emissive: '#146aa8', glow: 0x7dd3fc },
+    { id: 3, ko: '연두', en: 'Lime', ja: 'ライム', hex: '#68d47c', top: '#227a44', mid: '#58c96e', bot: '#c4f5cb', accent: '#3eb858', emissive: '#1e8042', glow: 0x86efac }
   ];
 
   let initialized = false;
@@ -71,7 +71,15 @@
   };
 
   function getLang() {
-    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    if (typeof window.mulseomLang === 'function') {
+      const l = window.mulseomLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    return 'ko';
   }
 
   function ensureTagLayer() {
@@ -1044,7 +1052,9 @@
     const txt = document.getElementById('wish-coop-text');
     const fill = document.getElementById('wish-coop-fill');
     const isPublic = Boolean(boundApp && boundApp.activeSpace === 'public');
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
 
     if (pill) {
       const shouldShowPill = isPublic && festivalRemain > 0;
@@ -1053,7 +1063,9 @@
     }
     if (txt && fill && festivalRemain > 0) {
       const sec = Math.max(1, Math.ceil(festivalRemain));
-      txt.textContent = isEn ? `Wish Lantern Festival ${sec}s` : `소원 풍등 축제 ${sec}초`;
+      txt.textContent = isEn
+        ? `Wish Lantern Festival ${sec}s`
+        : (isJa ? `願いのランタン祭り ${sec}秒` : `소원 풍등 축제 ${sec}초`);
       fill.style.width = `${Math.max(4, Math.min(100, (festivalRemain / FESTIVAL_DURATION_SEC) * 100))}%`;
     }
     const hintEl = document.getElementById('mshop-coop-hint');
@@ -1061,11 +1073,15 @@
       if (festivalRemain > 0) {
         hintEl.textContent = isEn
           ? `Wish Lantern Festival active! (${Math.ceil(festivalRemain)}s left)`
-          : `지금 소원 풍등 축제 진행 중! (${Math.ceil(festivalRemain)}초 남음)`;
+          : (isJa
+            ? `ただいま願いのランタン祭り開催中！（残り${Math.ceil(festivalRemain)}秒）`
+            : `지금 소원 풍등 축제 진행 중! (${Math.ceil(festivalRemain)}초 남음)`);
       } else {
         hintEl.textContent = isEn
           ? `Beach lanterns ${coopCount}/${COOP_GOAL} · Reach 5 for the Lantern Festival!`
-          : `현재 해변 풍등 ${coopCount}/${COOP_GOAL} · 5개 모이면 풍등 축제!`;
+          : (isJa
+            ? `現在のビーチランタン ${coopCount}/${COOP_GOAL} · 5個集まるとランタン祭り！`
+            : `현재 해변 풍등 ${coopCount}/${COOP_GOAL} · 5개 모이면 풍등 축제!`);
       }
     }
   }
@@ -1142,12 +1158,18 @@
         if (targetApp.player && typeof targetApp.player.triggerEmote === 'function') {
           targetApp.player.triggerEmote('cheer', 2.8);
         }
-        const isEn = getLang() === 'en';
+        const lang = getLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
         if (typeof targetApp.showToast === 'function') {
           targetApp.showToast(
             '',
-            isEn ? 'Wish Lantern & Meteor Festival!' : '소원 풍등 & 별똥별 축제가 열렸어요!',
-            isEn ? 'All divers received Starsand +15 & Fish Food +2!' : '소원 풍등 5개가 하늘에 닿았어요! (별모래 +15 · 먹이 +2)',
+            isEn
+              ? 'Wish Lantern & Meteor Festival!'
+              : (isJa ? '願いのランタン＆流れ星祭りが始まりました！' : '소원 풍등 & 별똥별 축제가 열렸어요!'),
+            isEn
+              ? 'All divers received Starsand +15 & Fish Food +2!'
+              : (isJa ? '願いのランタン5個が空に届きました！（星の砂 +15 · エサ +2）' : '소원 풍등 5개가 하늘에 닿았어요! (별모래 +15 · 먹이 +2)'),
             5000
           );
         }
@@ -1178,20 +1200,32 @@
     lastFailReason = null;
     const targetApp = app || boundApp;
     if (!targetApp) return false;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const suppressToast = Boolean(opts && opts.suppressToast);
     if (targetApp.activeSpace !== 'public') {
       lastFailReason = {
         code: 'space',
-        message: isEn ? 'Wish lanterns can only be launched on the Main Beach.' : '소원 풍등은 메인 해변에서 띄울 수 있어요.'
+        message: isEn
+          ? 'Wish lanterns can only be launched on the Main Beach.'
+          : (isJa ? '願いのランタンはメインビーチで飛ばせます。' : '소원 풍등은 메인 해변에서 띄울 수 있어요.')
       };
       if (!suppressToast && typeof targetApp.showToast === 'function') {
-        targetApp.showToast('', isEn ? 'Launch lanterns on the Main Beach!' : '소원 풍등은 메인 해변에서 띄울 수 있어요', '', 2400);
+        targetApp.showToast(
+          '',
+          isEn
+            ? 'Launch lanterns on the Main Beach!'
+            : (isJa ? '願いのランタンはメインビーチで飛ばせます' : '소원 풍등은 메인 해변에서 띄울 수 있어요'),
+          '',
+          2400
+        );
       }
       return false;
     }
 
-    const myNick = (targetApp.player && targetApp.player.config && targetApp.player.config.name) || (isEn ? 'Diver' : '다이버');
+    const myNick = (targetApp.player && targetApp.player.config && targetApp.player.config.name) ||
+      (isEn ? 'Diver' : (isJa ? 'ダイバー' : '다이버'));
     const rawTrimmed = String(rawWish || '').replace(/[\x00-\x1F\x7F<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
     let cleanWish = rawTrimmed || myNick;
 
@@ -1204,22 +1238,30 @@
         if (res && !res.ok) blockedReason = res.reason || '';
         else if (res && typeof res.text === 'string' && res.text.trim()) cleanWish = res.text.trim().slice(0, 18);
       } else if (typeof cf.hasProfanity === 'function' && cf.hasProfanity(rawTrimmed)) {
-        blockedReason = isEn ? 'Inappropriate words cannot be written on lanterns.' : '부적절한 표현은 소원 풍등에 적을 수 없어요';
+        blockedReason = isEn
+          ? 'Inappropriate words cannot be written on lanterns.'
+          : (isJa ? '不適切な表現は願いのランタンに書けません' : '부적절한 표현은 소원 풍등에 적을 수 없어요');
       }
       if (blockedReason) {
         lastFailReason = {
           code: 'profanity',
-          message: blockedReason || (isEn ? 'Please edit your wish text.' : '소원 문구를 다시 확인해 주세요.')
+          message: blockedReason || (isEn ? 'Please edit your wish text.' : (isJa ? '願いの文言をもう一度ご確認ください。' : '소원 문구를 다시 확인해 주세요.'))
         };
         if (targetApp.sound) { targetApp.sound.ensureReady(); targetApp.sound.playPop(); }
         if (!suppressToast && typeof targetApp.showToast === 'function') {
-          targetApp.showToast('', isEn ? 'Please edit your wish text' : '소원 문구를 다시 확인해 주세요', blockedReason, 2800);
+          targetApp.showToast(
+            '',
+            isEn ? 'Please edit your wish text' : (isJa ? '願いの文言をもう一度ご確認ください' : '소원 문구를 다시 확인해 주세요'),
+            blockedReason,
+            2800
+          );
         }
         return false;
       }
     }
 
     const shape = LANTERN_SHAPES[shapeIdx] || LANTERN_SHAPES[0];
+    const shapeLabel = isEn ? shape.en : (isJa ? (shape.ja || shape.ko) : shape.ko);
     const costObj = { seaglass: 0, pearl: 0, starsand: shape.cost };
     if (typeof targetApp._spendCost !== 'function' || !targetApp._spendCost(costObj)) {
       const haveSand = Math.max(0, Math.floor(Number(targetApp.treasures && targetApp.treasures.starsand) || 0));
@@ -1231,11 +1273,18 @@
         shortfall: shortSand,
         message: isEn
           ? `You need ${shortSand} more Starsand · Collect from sea treasures, Mochi quiz, or Coco.`
-          : `별모래가 ${shortSand}개 더 필요해요 · 바닷속 보물·모찌 퀴즈·코코 심부름으로 모아보세요.`
+          : (isJa
+            ? `星の砂があと${shortSand}個必要です · 海の宝物・モチのクイズ・ココのお使いで集めてみましょう。`
+            : `별모래가 ${shortSand}개 더 필요해요 · 바닷속 보물·모찌 퀴즈·코코 심부름으로 모아보세요.`)
       };
       if (targetApp.sound) { targetApp.sound.ensureReady(); targetApp.sound.playPop(); }
       if (!suppressToast && typeof targetApp.showToast === 'function') {
-        targetApp.showToast('', isEn ? 'Not enough Starsand yet' : '별모래가 조금 더 필요해요', '', 2200);
+        targetApp.showToast(
+          '',
+          isEn ? 'Not enough Starsand yet' : (isJa ? '星の砂がもう少し必要です' : '별모래가 조금 더 필요해요'),
+          '',
+          2200
+        );
       }
       return false;
     }
@@ -1282,8 +1331,12 @@
       if (festivalRemain <= 0 && predictedCount < COOP_GOAL && typeof targetApp.showToast === 'function') {
         targetApp.showToast(
           '',
-          isEn ? `Launched ${shape.en}! (${predictedCount}/${COOP_GOAL})` : `${shape.ko}을 하늘로 띄웠어요! (${predictedCount}/${COOP_GOAL})`,
-          isEn ? 'Reach 5 lanterns together for the Lantern Festival!' : '해변에 풍등 5개가 모이면 풍등 축제가 열려요',
+          isEn
+            ? `Launched ${shape.en}! (${predictedCount}/${COOP_GOAL})`
+            : (isJa ? `${shapeLabel}を空へ飛ばしました！ (${predictedCount}/${COOP_GOAL})` : `${shape.ko}을 하늘로 띄웠어요! (${predictedCount}/${COOP_GOAL})`),
+          isEn
+            ? 'Reach 5 lanterns together for the Lantern Festival!'
+            : (isJa ? 'ビーチにランタンが5個集まるとランタン祭りが始まります' : '해변에 풍등 5개가 모이면 풍등 축제가 열려요'),
           3200
         );
       }
@@ -1309,8 +1362,12 @@
           if (typeof targetApp.showToast === 'function') {
             targetApp.showToast(
               '',
-              isEn ? `Launched ${shape.en}! (${coopCount}/${COOP_GOAL})` : `${shape.ko}을 하늘로 띄웠어요! (${coopCount}/${COOP_GOAL})`,
-              isEn ? 'Reach 5 lanterns together for the Lantern Festival!' : '해변에 풍등 5개가 모이면 풍등 축제가 열려요',
+              isEn
+                ? `Launched ${shape.en}! (${coopCount}/${COOP_GOAL})`
+                : (isJa ? `${shapeLabel}を空へ飛ばしました！ (${coopCount}/${COOP_GOAL})` : `${shape.ko}을 하늘로 띄웠어요! (${coopCount}/${COOP_GOAL})`),
+              isEn
+                ? 'Reach 5 lanterns together for the Lantern Festival!'
+                : (isJa ? 'ビーチにランタンが5個集まるとランタン祭りが始まります' : '해변에 풍등 5개가 모이면 풍등 축제가 열려요'),
               3200
             );
           }
@@ -1426,7 +1483,8 @@
       const pos = peer.char && peer.char.group ? peer.char.group.position : null;
       const peerName = (peer.cfg && peer.cfg.name) || '';
       const cleanRemote = String(remoteWishTxt || '').replace(/[\x00-\x1F\x7F<>"'`]/g, '').trim().slice(0, 18);
-      const wishLabel = cleanRemote || (peerName ? (getLang() === 'en' ? `${peerName}'s wish` : `${peerName}님의 소원`) : '');
+      const lang = getLang();
+      const wishLabel = cleanRemote || (peerName ? (lang === 'en' ? `${peerName}'s wish` : (lang === 'ja' ? `${peerName}さんの願い` : `${peerName}님의 소원`)) : '');
       addCoopContribution(boundApp, pos, { shapeIdx, colorIdx, wishText: wishLabel });
     },
     applyServerState(state, serverNow, opts = null) {
@@ -1494,7 +1552,8 @@
         }
         const fromName = typeof msg.fromName === 'string' ? msg.fromName.trim() : '';
         const cleanRemote = String(msg.wishText || '').replace(/[\x00-\x1F\x7F<>"'`]/g, '').trim().slice(0, 18);
-        const wishLabel = cleanRemote || (fromName ? (getLang() === 'en' ? `${fromName}'s wish` : `${fromName}님의 소원`) : '');
+        const lang = getLang();
+        const wishLabel = cleanRemote || (fromName ? (lang === 'en' ? `${fromName}'s wish` : (lang === 'ja' ? `${fromName}さんの願い` : `${fromName}님의 소원`)) : '');
         spawnLantern3D(boundApp, originPos, {
           shapeIdx,
           colorIdx,
