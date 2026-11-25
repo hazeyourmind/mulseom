@@ -73,9 +73,14 @@
       dateKey: '',
       bestCombo: 0
     },
+    _barEl: null,
+    _lastShouldShowBar: null,
     _pebbleBakedTex: null,
     _pebbleGeo: null,
+    _sharedPebbleMat: null,
     _trailDropGeo: null,
+    _sharedInnerRippleGeo: null,
+    _sharedOuterRippleGeo: null,
     skipGame: {
       active: false,
       closingGaugeTimer: null,
@@ -380,6 +385,12 @@
           e.stopPropagation();
           if (e.target.closest('#ol-skip-capsule') || e.target.closest('#ol-skip-hit-btn')) {
             e.preventDefault();
+            if (!this.skipGame.active && this.skipGame.closingGaugeTimer) {
+              clearTimeout(this.skipGame.closingGaugeTimer);
+              this.skipGame.closingGaugeTimer = null;
+              this.startStoneSkip();
+              return;
+            }
             this.tryHitStoneSkip();
           }
         });
@@ -528,7 +539,7 @@
     },
 
     _syncLoungeBarVisibility() {
-      const bar = document.getElementById('ocean-lounge-bar');
+      const bar = this._barEl || (this._barEl = document.getElementById('ocean-lounge-bar'));
       if (!bar || !this.app) return;
       const modalOpen = (typeof this.app._getModalThrottleIntervalMs === 'function' && this.app._getModalThrottleIntervalMs() > 0) ||
         Boolean(this.app.isWardrobeOpen);
@@ -537,6 +548,8 @@
         !this.app.isSkyViewMode &&
         !modalOpen
       );
+      if (this._lastShouldShowBar === shouldShow) return;
+      this._lastShouldShowBar = shouldShow;
       bar.classList.toggle('hidden', !shouldShow);
       if (typeof document !== 'undefined' && document.body) {
         document.body.classList.toggle('ocean-lounge-seated', shouldShow);
@@ -942,6 +955,25 @@
       if (!this._trailDropGeo) {
         this._trailDropGeo = new THREE.SphereGeometry(0.045, 8, 8);
       }
+
+      if (!this._sharedPebbleMat) {
+        this._sharedPebbleMat = new THREE.MeshStandardMaterial({
+          color: 0xf5ebe0,
+          map: this._pebbleBakedTex || null,
+          roughness: 0.34,
+          metalness: 0.04
+        });
+      }
+
+      if (!this._sharedInnerRippleGeo) {
+        this._sharedInnerRippleGeo = new THREE.RingGeometry(0.10, 0.22, 32);
+        this._sharedInnerRippleGeo.rotateX(-Math.PI / 2);
+      }
+
+      if (!this._sharedOuterRippleGeo) {
+        this._sharedOuterRippleGeo = new THREE.RingGeometry(0.18, 0.28, 32);
+        this._sharedOuterRippleGeo.rotateX(-Math.PI / 2);
+      }
     },
 
     _ensureTargetRingsOnWater(x, z) {
@@ -1012,7 +1044,11 @@
 
       if (app.sound) {
         app.sound.ensureReady();
-        app.sound.playPop();
+        if (typeof app.sound.playStoneSkipThrow === 'function') {
+          app.sound.playStoneSkipThrow(0);
+        } else {
+          app.sound.playPop();
+        }
       }
 
       const sg = this.skipGame;
@@ -1039,13 +1075,7 @@
       this._configureGaugeForCombo(0);
 
       const stoneGroup = new THREE.Group();
-      const pebbleMat = new THREE.MeshStandardMaterial({
-        color: 0xf5ebe0,
-        map: this._pebbleBakedTex || null,
-        roughness: 0.34,
-        metalness: 0.04
-      });
-      const pebbleMesh = new THREE.Mesh(this._pebbleGeo, pebbleMat);
+      const pebbleMesh = new THREE.Mesh(this._pebbleGeo, this._sharedPebbleMat);
       pebbleMesh.rotation.z = 0.07;
       stoneGroup.add(pebbleMesh);
       stoneGroup.position.set(sg.startX, sg.startY, sg.startZ);
@@ -1142,10 +1172,13 @@
 
         if (app.sound) {
           app.sound.ensureReady();
-          if (typeof app.sound.playSoftBubble === 'function') {
-            app.sound.playSoftBubble(0.20, { x: hitX, y: 0.05, z: hitZ });
+          const pxRef = app.playerPos ? app.playerPos.x : 0;
+          const skipPan = Math.max(-0.22, Math.min(0.22, (hitX - pxRef) * 0.10));
+          if (typeof app.sound.playStoneSkipBounce === 'function') {
+            app.sound.playStoneSkipBounce(sg.combo, isPerfect, skipPan);
+          } else {
+            app.sound.playPop();
           }
-          app.sound.playPop();
         }
 
         const isEn = isEnLang();
@@ -1187,8 +1220,14 @@
       const sx = sg.stoneMesh ? sg.stoneMesh.position.x : sg.endX;
       const sz = sg.stoneMesh ? sg.stoneMesh.position.z : sg.endZ;
       this._spawnWaterSkipRippleAndSplash(sx, sz, false);
-      if (app && app.sound && typeof app.sound.playSoftBubble === 'function') {
-        app.sound.playSoftBubble(0.15, { x: sx, y: 0.02, z: sz });
+      if (app && app.sound) {
+        const pxRef = app.playerPos ? app.playerPos.x : 0;
+        const sinkPan = Math.max(-0.22, Math.min(0.22, (sx - pxRef) * 0.10));
+        if (typeof app.sound.playStoneSkipFinish === 'function') {
+          app.sound.playStoneSkipFinish(sg.combo, sinkPan);
+        } else if (typeof app.sound.playSoftBubble === 'function') {
+          app.sound.playSoftBubble(0.15, { x: sx, y: 0.02, z: sz });
+        }
       }
       const badgeEl = document.getElementById('ol-skip-combo-badge');
       if (badgeEl) {
@@ -1205,9 +1244,7 @@
       if (!app || !app.scene || !THREE) return;
       this._ensureNaturalPebbleAssets();
 
-      // 1) 속도와 크기가 다른 2중 동심원 물결 파문 (안쪽 진한 물결 + 바깥쪽 넓은 잔물결)
-      const innerGeo = new THREE.RingGeometry(0.10, 0.22, 32);
-      innerGeo.rotateX(-Math.PI / 2);
+      // 1) 속도와 크기가 다른 2중 동심원 물결 파문 (공유 지오메트리 재사용 + 일회성 머티리얼은 만료 시 dispose)
       const innerMat = new THREE.MeshBasicMaterial({
         color: isGolden ? 0xfef08a : 0xffffff,
         transparent: true,
@@ -1215,7 +1252,7 @@
         side: THREE.DoubleSide,
         depthWrite: false
       });
-      const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+      const innerMesh = new THREE.Mesh(this._sharedInnerRippleGeo, innerMat);
       innerMesh.position.set(x, 0.038, z);
       app.scene.add(innerMesh);
       this.skipGame.ripples.push({
@@ -1226,8 +1263,6 @@
         maxScale: 5.2
       });
 
-      const outerGeo = new THREE.RingGeometry(0.18, 0.28, 32);
-      outerGeo.rotateX(-Math.PI / 2);
       const outerMat = new THREE.MeshBasicMaterial({
         color: isGolden ? 0x7dd3fc : 0xe0f2fe,
         transparent: true,
@@ -1235,7 +1270,7 @@
         side: THREE.DoubleSide,
         depthWrite: false
       });
-      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+      const outerMesh = new THREE.Mesh(this._sharedOuterRippleGeo, outerMat);
       outerMesh.position.set(x, 0.034, z);
       app.scene.add(outerMesh);
       this.skipGame.ripples.push({
@@ -1289,8 +1324,13 @@
       }
       for (let i = 0; i < sg.trailDrops.length; i++) {
         const td = sg.trailDrops[i];
-        if (td && td.mesh && app && app.scene) {
-          app.scene.remove(td.mesh);
+        if (td) {
+          if (td.mesh && app && app.scene) {
+            app.scene.remove(td.mesh);
+          }
+          if (td.mat && typeof td.mat.dispose === 'function') {
+            td.mat.dispose();
+          }
         }
       }
       sg.trailDrops = [];
@@ -1362,8 +1402,13 @@
       }
       for (let i = 0; i < sg.trailDrops.length; i++) {
         const td = sg.trailDrops[i];
-        if (td && td.mesh && app && app.scene) {
-          app.scene.remove(td.mesh);
+        if (td) {
+          if (td.mesh && app && app.scene) {
+            app.scene.remove(td.mesh);
+          }
+          if (td.mat && typeof td.mat.dispose === 'function') {
+            td.mat.dispose();
+          }
         }
       }
       sg.trailDrops = [];
@@ -1376,15 +1421,25 @@
       if (clearRipples) {
         for (let i = 0; i < sg.ripples.length; i++) {
           const r = sg.ripples[i];
-          if (r && r.mesh && app && app.scene) {
-            app.scene.remove(r.mesh);
+          if (r) {
+            if (r.mesh && app && app.scene) {
+              app.scene.remove(r.mesh);
+            }
+            if (r.mat && typeof r.mat.dispose === 'function') {
+              r.mat.dispose();
+            }
           }
         }
         sg.ripples = [];
         for (let i = 0; i < sg.splashDrops.length; i++) {
           const sd = sg.splashDrops[i];
-          if (sd && sd.mesh && app && app.scene) {
-            app.scene.remove(sd.mesh);
+          if (sd) {
+            if (sd.mesh && app && app.scene) {
+              app.scene.remove(sd.mesh);
+            }
+            if (sd.mat && typeof sd.mat.dispose === 'function') {
+              sd.mat.dispose();
+            }
           }
         }
         sg.splashDrops = [];
@@ -1542,6 +1597,7 @@
           const p = r.age / r.maxAge;
           if (p >= 1.0) {
             if (r.mesh && this.app.scene) this.app.scene.remove(r.mesh);
+            if (r.mat && typeof r.mat.dispose === 'function') r.mat.dispose();
             sg.ripples.splice(i, 1);
             continue;
           }
@@ -1559,6 +1615,7 @@
           const p = sd.age / sd.maxAge;
           if (p >= 1.0 || (sd.mesh && sd.mesh.position.y < 0.01 && sd.vy < 0)) {
             if (sd.mesh && this.app.scene) this.app.scene.remove(sd.mesh);
+            if (sd.mat && typeof sd.mat.dispose === 'function') sd.mat.dispose();
             sg.splashDrops.splice(i, 1);
             continue;
           }

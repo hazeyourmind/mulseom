@@ -1401,16 +1401,6 @@ class OceanMetaverseApp {
     this.isSceneReady = true;
     this._sceneReadyAtMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     this._completeLoadingScreen();
-    const underwaterPropsDelayMs = this.activeSpace === 'public' ? 220 : 2200;
-    setTimeout(() => {
-      if (this.world && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
-        const built = this.world.ensureUnderwaterPropsBuilt();
-        if (built && typeof this._scheduleBackgroundUnderwaterPrewarm === 'function') {
-          this._scheduleBackgroundUnderwaterPrewarm(120, this.activeSpace === 'public');
-        }
-      }
-    }, underwaterPropsDelayMs);
-    this._scheduleBackgroundUnderwaterPrewarm(350);
     this._startBookThumbnailPrewarm(800);
     if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.init === 'function') {
       window.Game.PwaInstall.init(this);
@@ -1429,14 +1419,20 @@ class OceanMetaverseApp {
     if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.init === 'function') {
       window.Game.OceanLounge.init(this);
     }
-    setTimeout(() => {
-      if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
-        this.world.ensureMiraclePhenomenaBuilt();
-      }
-      if (typeof this._syncOngoingScheduledMiracleOnBoot === 'function') {
-        this._syncOngoingScheduledMiracleOnBoot();
-      }
-    }, 900);
+    // [v6.15] 정기 바다의 기적 활성 시간대인 경우에만 900ms에 즉시 빌드하고, 평시에는 시네마틱 하강 완료 이후로 순차 분산 빌드
+    const activeMiracleWinOnBoot = (typeof this._getCurrentScheduledMiracleWindow === 'function')
+      ? this._getCurrentScheduledMiracleWindow()
+      : null;
+    if (activeMiracleWinOnBoot && activeMiracleWinOnBoot.isActive) {
+      setTimeout(() => {
+        if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
+          this.world.ensureMiraclePhenomenaBuilt();
+        }
+        if (typeof this._syncOngoingScheduledMiracleOnBoot === 'function') {
+          this._syncOngoingScheduledMiracleOnBoot();
+        }
+      }, 900);
+    }
 
     // 소셜 로그인 유저: 서버가 판정한 오늘의 접속 선물·가입 환영 선물 지급 (로그인 실패 안내 포함)
     this._applyCloudBootGrant();
@@ -1476,6 +1472,34 @@ class OceanMetaverseApp {
       }
     };
 
+    // [v6.15] 시네마틱 하강 완료 후 바닷속 프롭(1100ms) 및 바다의 기적 메쉬(2800ms 유휴 시점) 순차 분산 빌드
+    runWhenEntered(() => {
+      if (this.world && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
+        this.world.ensureUnderwaterPropsBuilt();
+      }
+      if (typeof this._scheduleBackgroundUnderwaterPrewarm === 'function') {
+        this._scheduleBackgroundUnderwaterPrewarm(180, this.activeSpace === 'public');
+      }
+    }, 1100);
+
+    if (!(activeMiracleWinOnBoot && activeMiracleWinOnBoot.isActive)) {
+      runWhenEntered(() => {
+        const buildMiraclesDeferred = () => {
+          if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
+            this.world.ensureMiraclePhenomenaBuilt();
+          }
+          if (typeof this._syncOngoingScheduledMiracleOnBoot === 'function') {
+            this._syncOngoingScheduledMiracleOnBoot();
+          }
+        };
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(buildMiraclesDeferred, { timeout: 2000 });
+        } else {
+          setTimeout(buildMiraclesDeferred, 0);
+        }
+      }, 2800);
+    }
+
     if (this.isReturningAccountOnBoot) {
       runWhenEntered(() => {
         if (this.player && !this.isWardrobeOpen) {
@@ -1507,26 +1531,8 @@ class OceanMetaverseApp {
       }, 260);
     }
 
-    // [v6.8] 신규 방문자 메인 해변 첫 5초 호기심 훅(하단 조작 가이드 & 우파 환영 말풍선) + 16초 환영 고래 대도약 예약
+    // [v6.8 · v6.15] 신규 방문자 메인 해변 첫 5초 호기심 훅(우파 환영 말풍선) + 16초 환영 고래 대도약 예약
     if (this._bootedAsNewVisitorPublic && !hasInviteOnBoot && !this._bootUpaIntent && !this._bootShellIntent) {
-      runWhenEntered(() => {
-        if (this.activeSpace !== 'public' || this.isWardrobeOpen) return;
-        const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
-        if (hintEl) {
-          const isEn = mulseomLang() === 'en';
-          hintEl.textContent = isEn
-            ? 'Tap sand or sea to move · Drag to look around'
-            : '모래사장이나 바다를 터치해 이동 · 드래그로 시점 회전';
-          hintEl.classList.remove('hidden', 'fade-out');
-          hintEl.hidden = false;
-          if (typeof document !== 'undefined' && document.body) {
-            document.body.classList.add('show-starter-control-hint');
-          }
-          this._starterControlHintActive = true;
-          this.hintHideTimer = 14.0;
-        }
-      }, 260);
-
       runWhenEntered(() => {
         if (this.activeSpace !== 'public' || !this._axolotlLabel || this.isWardrobeOpen) return;
         if (typeof this._getModalThrottleIntervalMs === 'function' && this._getModalThrottleIntervalMs() > 0) return;
@@ -1768,7 +1774,18 @@ class OceanMetaverseApp {
         }
       };
 
+      const isCinematicIntroBusy = () => Boolean(
+        window.Game &&
+        window.Game.CinematicIntro &&
+        typeof window.Game.CinematicIntro.isActive === 'function' &&
+        window.Game.CinematicIntro.isActive()
+      );
+
       const compileUnderwaterShaders = () => {
+        if (isCinematicIntroBusy()) {
+          requestAnimationFrame(compileUnderwaterShaders);
+          return;
+        }
         if ((this._prewarmCompiledShaders && !this._prewarmNeedsRecompile) || !this.renderer || typeof this.renderer.compile !== 'function' || !this.scene || !this.camera) {
           return;
         }
@@ -1833,6 +1850,10 @@ class OceanMetaverseApp {
       if (this._prewarmPumpRunning) return;
       this._prewarmPumpRunning = true;
       const pumpStep = () => {
+        if (isCinematicIntroBusy()) {
+          requestAnimationFrame(pumpStep);
+          return;
+        }
         if (!this.renderer || queue.length === 0) {
           this._prewarmPumpRunning = false;
           compileUnderwaterShaders();
@@ -11398,8 +11419,37 @@ class OceanMetaverseApp {
 
   _positionNewVisitorAtGoldenBeachSpot() {
     if (!this.world || !this.playerPos) return false;
-    const px = 0.0;
-    const pz = 4.8;
+    const decors = Array.isArray(this.world.placedMainBeachDecors) ? this.world.placedMainBeachDecors : [];
+    const isClearOfMainBeachDecors = (tx, tz) => {
+      for (let i = 0; i < decors.length; i++) {
+        const d = decors[i];
+        if (!d) continue;
+        const dx = Number.isFinite(d.targetX) ? d.targetX : (Number(d.x) || 0);
+        const dz = Number.isFinite(d.targetZ) ? d.targetZ : (Number(d.z) || 0);
+        const minGap = (Number(d.footprintRadius) || 1.0) + 0.65;
+        if (Math.hypot(tx - dx, tz - dz) < minGap) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const playerCandidates = [
+      [0.0, 4.8],
+      [-1.4, 4.6],
+      [1.4, 4.6],
+      [0.0, 3.2]
+    ];
+    let px = 0.0;
+    let pz = 4.8;
+    for (let i = 0; i < playerCandidates.length; i++) {
+      const [cx, cz] = playerCandidates[i];
+      if (isClearOfMainBeachDecors(cx, cz)) {
+        px = cx;
+        pz = cz;
+        break;
+      }
+    }
     const py = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(px, pz) : 0.36;
     this.playerPos.set(px, py, pz);
     this.waterState = 'land';
@@ -11415,7 +11465,9 @@ class OceanMetaverseApp {
       const candidates = [
         [3.1, 8.6],
         [2.8, 7.8],
-        [3.5, 9.2]
+        [3.5, 9.2],
+        [-3.1, 8.4],
+        [3.8, 6.4]
       ];
       let axX = 3.1;
       let axZ = 8.6;
@@ -11424,7 +11476,7 @@ class OceanMetaverseApp {
         const ok = (typeof this.world._isPublicBeachNpcWalkPointClear === 'function')
           ? this.world._isPublicBeachNpcWalkPointClear(cx, cz, 'axolotl')
           : ((typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(cx, cz) : 0.2) >= 0.12);
-        if (ok) {
+        if (ok && isClearOfMainBeachDecors(cx, cz)) {
           axX = cx;
           axZ = cz;
           break;
@@ -11454,7 +11506,7 @@ class OceanMetaverseApp {
     }
 
     if (this.controls) {
-      this.controls.target.set(0.0, py + 1.05, 5.8);
+      this.controls.target.set(px, py + 1.05, pz + 1.0);
       const camDist = this._isMobileLayout() ? 9.0 : 8.0;
       this.controls.setOrbitState(Math.PI - 0.10, 1.29, camDist, true);
       this.controls.update(0.016);
@@ -11494,27 +11546,8 @@ class OceanMetaverseApp {
   }
 
   _dismissStarterControlHint() {
-    if (!this._starterControlHintActive) return;
     this._starterControlHintActive = false;
     this.hintHideTimer = 0;
-    const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
-    if (hintEl) {
-      hintEl.classList.add('fade-out');
-    }
-    if (this._starterControlHintHideTimeout) {
-      clearTimeout(this._starterControlHintHideTimeout);
-    }
-    this._starterControlHintHideTimeout = setTimeout(() => {
-      this._starterControlHintHideTimeout = null;
-      if (hintEl) {
-        hintEl.classList.add('hidden');
-        hintEl.hidden = true;
-        hintEl.classList.remove('fade-out');
-      }
-      if (typeof document !== 'undefined' && document.body) {
-        document.body.classList.remove('show-starter-control-hint');
-      }
-    }, 480);
   }
 
   _handleFortuneShareUrlOnBoot() {
