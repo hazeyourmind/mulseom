@@ -16,7 +16,13 @@
   let keyHandlerBound = false;
 
   function getLang() {
-    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+      return 'ko';
+    }
+    if (window.__mulseomLang === 'en' || window.__mulseomLang === 'ja') return window.__mulseomLang;
+    return 'ko';
   }
 
   function getInviteOwnerName() {
@@ -69,7 +75,9 @@
   }
 
   function updateGateCopy() {
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const inviteOwner = getInviteOwnerName();
     const subEl = document.getElementById('cinematic-title-sub');
     const btnEl = document.getElementById('cinematic-enter-btn');
@@ -77,27 +85,27 @@
 
     if (inviteOwner) {
       if (subEl) {
-        subEl.textContent = isEn
-          ? `Arrived at ${inviteOwner}'s secret beach.`
-          : `${inviteOwner}님의 비밀 해변에 도착했어요.`;
+        subEl.textContent = isJa
+          ? `${inviteOwner}さんのプライベートビーチに到着しました。`
+          : (isEn ? `Arrived at ${inviteOwner}'s secret beach.` : `${inviteOwner}님의 비밀 해변에 도착했어요.`);
       }
       if (btnEl) {
-        btnEl.textContent = isEn ? 'Enter Secret Beach' : '비밀 해변으로 들어가기';
+        btnEl.textContent = isJa ? '秘密のビーチへ入る' : (isEn ? 'Enter Secret Beach' : '비밀 해변으로 들어가기');
       }
     } else {
       if (subEl) {
-        subEl.textContent = isEn
-          ? 'A quiet little ocean where gentle waves flow.'
-          : '파도 소리가 흐르는 나만의 작은 바다.';
+        subEl.textContent = isJa
+          ? '水の島 — 波音が流れる、わたしだけのちいさな海。'
+          : (isEn ? 'A quiet little ocean where gentle waves flow.' : '파도 소리가 흐르는 나만의 작은 바다.');
       }
       if (btnEl) {
-        btnEl.textContent = isEn ? 'Enter the Ocean' : '바다로 들어가기';
+        btnEl.textContent = isJa ? '海へ入る' : (isEn ? 'Enter the Ocean' : '바다로 들어가기');
       }
     }
     if (hintEl) {
-      hintEl.textContent = isEn
-        ? 'Tap anywhere to turn on ocean waves'
-        : '화면을 누르면 잔잔한 파도 소리가 켜져요';
+      hintEl.textContent = isJa
+        ? '画面をタップすると穏やかな波音が流れます'
+        : (isEn ? 'Tap anywhere to turn on ocean waves' : '화면을 누르면 잔잔한 파도 소리가 켜져요');
     }
   }
 

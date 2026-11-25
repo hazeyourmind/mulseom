@@ -7,7 +7,13 @@
   let boundApp = null;
 
   function getLang() {
-    return (window.Game && typeof window.Game.getLang === 'function' && window.Game.getLang() === 'en') ? 'en' : 'ko';
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+      return 'ko';
+    }
+    if (window.__mulseomLang === 'en' || window.__mulseomLang === 'ja') return window.__mulseomLang;
+    return 'ko';
   }
 
   function isStandalone() {
@@ -41,7 +47,8 @@
     }
     btn.classList.remove('hidden');
     btn.hidden = false;
-    btn.textContent = getLang() === 'en' ? 'Add to Home' : '홈 화면에 추가';
+    const lang = getLang();
+    btn.textContent = lang === 'ja' ? 'ホーム画面に追加' : (lang === 'en' ? 'Add to Home' : '홈 화면에 추가');
   }
 
   function closeGuideModal() {
@@ -52,7 +59,9 @@
   function openGuideModal() {
     const modal = document.getElementById('pwa-install-guide-modal');
     if (!modal) return;
-    const isEn = getLang() === 'en';
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     const env = detectEnv();
 
     const pillEl = document.getElementById('pwa-guide-pill');
@@ -61,68 +70,93 @@
     const stepsEl = document.getElementById('pwa-guide-steps');
     const actionBtn = document.getElementById('pwa-guide-action-btn');
 
-    if (pillEl) pillEl.textContent = isEn ? 'Quick Access' : '바로 입장 아이콘';
-    if (titleEl) titleEl.textContent = isEn ? 'Add MULSEOM to Home Screen' : '홈 화면에 물섬 꺼내두기';
+    if (pillEl) pillEl.textContent = isJa ? 'ワンタップ入場' : (isEn ? 'Quick Access' : '바로 입장 아이콘');
+    if (titleEl) titleEl.textContent = isJa ? 'ホーム画面に水の島を追加する' : (isEn ? 'Add MULSEOM to Home Screen' : '홈 화면에 물섬 꺼내두기');
     if (subEl) {
-      subEl.textContent = isEn
-        ? 'Open your private beach in one tap without searching the link again.'
-        : '주소를 다시 찾지 않고 아이콘 한 번으로 바로 내 해변에 들어올 수 있어요.';
+      subEl.textContent = isJa
+        ? 'URLを探さなくても、アイコンを1回タップするだけで自分のビーチへすぐ入れます。'
+        : (isEn
+          ? 'Open your private beach in one tap without searching the link again.'
+          : '주소를 다시 찾지 않고 아이콘 한 번으로 바로 내 해변에 들어올 수 있어요.');
     }
 
     let steps = [];
     if (env.isKakao) {
-      steps = isEn
+      steps = isJa
         ? [
-            '1. Tap the <strong>⋮ (More)</strong> menu at the bottom right of KakaoTalk.',
-            '2. Select <strong>Open in Safari / Chrome</strong>.',
-            '3. Tap <strong>Share / Menu → Add to Home Screen</strong>.'
+            '1. カカオトーク画面右下の <strong>⋮（メニュー）</strong> をタップしてください。',
+            '2. <strong>他のブラウザで開く</strong>（Safari / Chrome）を選んでください。',
+            '3. ブラウザの共有・メニューから <strong>ホーム画面に追加</strong> を選ぶと完了です！'
           ]
-        : [
-            '1. 카카오톡 화면 우측 하단의 <strong>⋮ (더보기)</strong> 버튼을 눌러 주세요.',
-            '2. <strong>다른 브라우저로 열기</strong>(사파리·크롬)를 선택해 주세요.',
-            '3. 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르면 완료돼요!'
-          ];
+        : (isEn
+          ? [
+              '1. Tap the <strong>⋮ (More)</strong> menu at the bottom right of KakaoTalk.',
+              '2. Select <strong>Open in Safari / Chrome</strong>.',
+              '3. Tap <strong>Share / Menu → Add to Home Screen</strong>.'
+            ]
+          : [
+              '1. 카카오톡 화면 우측 하단의 <strong>⋮ (더보기)</strong> 버튼을 눌러 주세요.',
+              '2. <strong>다른 브라우저로 열기</strong>(사파리·크롬)를 선택해 주세요.',
+              '3. 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르면 완료돼요!'
+            ]);
     } else if (env.isInApp) {
-      steps = isEn
+      steps = isJa
         ? [
-            '1. Open the in-app browser menu and choose <strong>Open in Default Browser</strong>.',
-            '2. Tap the browser menu and select <strong>Add to Home Screen</strong>.'
+            '1. アプリ内ブラウザのメニューから <strong>標準ブラウザで開く</strong> を選んでください。',
+            '2. ブラウザのメニューから <strong>ホーム画面に追加</strong> をタップするとアイコンが作られます！'
           ]
-        : [
-            '1. 현재 앱 브라우저 메뉴에서 <strong>기본 브라우저로 열기</strong>를 선택해 주세요.',
-            '2. 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르면 바로 아이콘이 생겨요!'
-          ];
+        : (isEn
+          ? [
+              '1. Open the in-app browser menu and choose <strong>Open in Default Browser</strong>.',
+              '2. Tap the browser menu and select <strong>Add to Home Screen</strong>.'
+            ]
+          : [
+              '1. 현재 앱 브라우저 메뉴에서 <strong>기본 브라우저로 열기</strong>를 선택해 주세요.',
+              '2. 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 누르면 바로 아이콘이 생겨요!'
+            ]);
     } else if (env.isIOS) {
-      steps = isEn
+      steps = isJa
         ? [
-            '1. Tap the <strong>Share (↑)</strong> icon at the bottom of Safari.',
-            '2. Scroll down and tap <strong>Add to Home Screen</strong>.',
-            '3. Tap <strong>Add</strong> at the top right to finish.'
+            '1. Safari画面下の <strong>共有ボタン（□↑）</strong> をタップしてください。',
+            '2. 下にスクロールして <strong>ホーム画面に追加</strong> を選んでください。',
+            '3. 右上の <strong>追加</strong> をタップすると、ホーム画面に水の島アイコンが並びます！'
           ]
-        : [
-            '1. 사파리 하단 가운데의 <strong>공유 버튼(□↑)</strong>을 눌러 주세요.',
-            '2. 아래로 내려 <strong>홈 화면에 추가</strong>를 선택해 주세요.',
-            '3. 우측 상단 <strong>추가</strong>를 누르면 바탕화면에 물섬 아이콘이 생겨요!'
-          ];
+        : (isEn
+          ? [
+              '1. Tap the <strong>Share (↑)</strong> icon at the bottom of Safari.',
+              '2. Scroll down and tap <strong>Add to Home Screen</strong>.',
+              '3. Tap <strong>Add</strong> at the top right to finish.'
+            ]
+          : [
+              '1. 사파리 하단 가운데의 <strong>공유 버튼(□↑)</strong>을 눌러 주세요.',
+              '2. 아래로 내려 <strong>홈 화면에 추가</strong>를 선택해 주세요.',
+              '3. 우측 상단 <strong>추가</strong>를 누르면 바탕화면에 물섬 아이콘이 생겨요!'
+            ]);
     } else {
-      steps = isEn
+      steps = isJa
         ? [
-            '1. Tap the browser menu (<strong>⋮</strong>) at the top right.',
-            '2. Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.',
-            '3. Confirm to launch MULSEOM like a standalone app.'
+            '1. ブラウザ右上のメニュー（<strong>⋮</strong>）またはアドレスバーのインストールアイコンをタップしてください。',
+            '2. <strong>ホーム画面に追加</strong> または <strong>アプリをインストール</strong> を選んでください。',
+            '3. ホーム画面のアイコンからいつでもすぐに水の島へ入れます！'
           ]
-        : [
-            '1. 브라우저 우측 상단 메뉴(<strong>⋮</strong>) 또는 주소창 우측 설치 아이콘을 눌러 주세요.',
-            '2. <strong>홈 화면에 추가</strong> 또는 <strong>앱 설치</strong>를 선택해 주세요.',
-            '3. 바탕화면 아이콘으로 설치 없이 바로 물섬에 입장할 수 있어요!'
-          ];
+        : (isEn
+          ? [
+              '1. Tap the browser menu (<strong>⋮</strong>) at the top right.',
+              '2. Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.',
+              '3. Confirm to launch MULSEOM like a standalone app.'
+            ]
+          : [
+              '1. 브라우저 우측 상단 메뉴(<strong>⋮</strong>) 또는 주소창 우측 설치 아이콘을 눌러 주세요.',
+              '2. <strong>홈 화면에 추가</strong> 또는 <strong>앱 설치</strong>를 선택해 주세요.',
+              '3. 바탕화면 아이콘으로 설치 없이 바로 물섬에 입장할 수 있어요!'
+            ]);
     }
 
     if (stepsEl) {
       stepsEl.innerHTML = steps.map(s => `<div class="pwa-guide-step">${s}</div>`).join('');
     }
     if (actionBtn) {
-      actionBtn.textContent = isEn ? 'Got it' : '알겠어요';
+      actionBtn.textContent = isJa ? 'わかりました' : (isEn ? 'Got it' : '알겠어요');
     }
 
     const accountModal = document.getElementById('account-modal');
@@ -141,10 +175,11 @@
         if (choice && choice.outcome === 'accepted') {
           syncProfileButtonVisibility();
           if (boundApp && typeof boundApp.showToast === 'function') {
+            const lang = getLang();
             boundApp.showToast(
-              '🌊',
-              getLang() === 'en' ? 'Added to Home Screen!' : '홈 화면에 물섬을 추가했어요!',
-              getLang() === 'en' ? 'Tap the MULSEOM icon anytime to dive right in.' : '이제 아이콘 한 번으로 바로 해변에 들어올 수 있어요.'
+              '',
+              lang === 'ja' ? 'ホーム画面に水の島を追加しました！' : (lang === 'en' ? 'Added to Home Screen!' : '홈 화면에 물섬을 추가했어요!'),
+              lang === 'ja' ? 'アイコンを1回タップするだけで、いつでもすぐ海に入れます。' : (lang === 'en' ? 'Tap the MULSEOM icon anytime to dive right in.' : '이제 아이콘 한 번으로 바로 해변에 들어올 수 있어요.')
             );
           }
         }

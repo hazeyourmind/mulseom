@@ -12266,6 +12266,7 @@ class OceanMetaverseApp {
 
     const langKoBtn = document.getElementById('account-lang-ko-btn');
     const langEnBtn = document.getElementById('account-lang-en-btn');
+    const langJaBtn = document.getElementById('account-lang-ja-btn');
     if (langKoBtn && !langKoBtn._bound) {
       langKoBtn._bound = true;
       langKoBtn.addEventListener('click', () => {
@@ -12283,6 +12284,18 @@ class OceanMetaverseApp {
       langEnBtn.addEventListener('click', () => {
         if (window.Game && typeof window.Game.setLang === 'function') {
           window.Game.setLang('en');
+        }
+        if (this.sound) {
+          this.sound.ensureReady();
+          this.sound.playPop();
+        }
+      });
+    }
+    if (langJaBtn && !langJaBtn._bound) {
+      langJaBtn._bound = true;
+      langJaBtn.addEventListener('click', () => {
+        if (window.Game && typeof window.Game.setLang === 'function') {
+          window.Game.setLang('ja');
         }
         if (this.sound) {
           this.sound.ensureReady();
