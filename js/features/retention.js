@@ -182,10 +182,11 @@
       .ms-ret-daily-chip-txt{flex:1 1 auto;min-width:0;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .ms-ret-daily-chip-btn{flex:0 0 auto;padding:6px 11px;border-radius:999px;border:0;background:linear-gradient(135deg,#38bdf8,#0284c7);color:#fff;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
       .ms-ret-daily-chip-close{flex:0 0 auto;width:22px;height:22px;border-radius:50%;border:0;background:rgba(255,255,255,0.12);color:#bae6fd;font-size:13px;line-height:22px;padding:0;cursor:pointer}
-      .ms-ret-daily-q{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 11px;border-radius:12px;border:1px dashed rgba(56,189,248,0.48);background:rgba(14,116,144,0.14);color:#e0f2fe;font:inherit;font-size:12px;font-weight:700;line-height:1.35;text-align:left;cursor:pointer;transition:background .2s ease,border-color .2s ease}
-      .ms-ret-daily-q:hover,.ms-ret-daily-q.active{background:rgba(14,165,233,0.24);border-color:rgba(125,211,252,0.85)}
-      .ms-ret-daily-q-text{flex:1 1 auto;min-width:0;word-break:keep-all}
-      .ms-ret-daily-q-use{flex:0 0 auto;font-size:11px;font-weight:800;color:#7dd3fc;white-space:nowrap}
+      .ms-ret-daily-q{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;margin:0 0 8px;padding:9px 12px;border-radius:12px;border:1.5px solid rgba(2,132,199,0.36);background:rgba(14,165,233,0.11);color:#0f2f40 !important;font:inherit;font-size:12.5px;font-weight:700;line-height:1.38;text-align:left;cursor:pointer;transition:background .18s ease,border-color .18s ease}
+      .ms-ret-daily-q:hover,.ms-ret-daily-q.active{background:rgba(14,165,233,0.20);border-color:#0284c7;color:#0c2536 !important}
+      .ms-ret-daily-q-text{flex:1 1 auto;min-width:0;color:#0f2f40 !important;word-break:keep-all}
+      .ms-ret-daily-q-use{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#0284c7 !important;white-space:nowrap}
+      html[lang="ja"] .ms-ret-daily-q-text{word-break:normal;overflow-wrap:anywhere}
     `;
     document.head.appendChild(st);
   }
