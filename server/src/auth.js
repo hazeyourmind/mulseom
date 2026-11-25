@@ -4059,10 +4059,13 @@ async function handlePostTranslate(request, env, cors) {
 
   const models = [
     '@cf/google/gemma-3-12b-it',
+    '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    '@cf/meta/llama-3.1-8b-instruct-fast',
     '@cf/qwen/qwen2.5-7b-instruct-awq'
   ];
 
   let translated = '';
+  const debugErrors = [];
   for (let i = 0; i < models.length; i++) {
     let timeoutId = null;
     try {
@@ -4072,7 +4075,7 @@ async function handlePostTranslate(request, env, cors) {
         temperature: 0.1
       });
       const timeoutPromise = new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('translate_timeout')), 5000);
+        timeoutId = setTimeout(() => reject(new Error('translate_timeout')), 6500);
       });
       const aiRes = await Promise.race([aiPromise, timeoutPromise]).finally(() => {
         if (timeoutId) clearTimeout(timeoutId);
@@ -4092,12 +4095,21 @@ async function handlePostTranslate(request, env, cors) {
       if (cleaned) {
         translated = Array.from(cleaned).slice(0, 220).join('');
         break;
+      } else {
+        debugErrors.push({ model: models[i], err: 'empty_output', raw: JSON.stringify(aiRes).slice(0, 120) });
       }
-    } catch (e) {}
+    } catch (e) {
+      debugErrors.push({ model: models[i], err: String((e && e.message) || e || '').slice(0, 120) });
+    }
   }
 
   if (!translated) {
-    return Response.json({ ok: false, error: 'translate_failed' }, { status: 502, headers: cors });
+    return Response.json(
+      body && body.debug
+        ? { ok: false, error: 'translate_failed', debugErrors }
+        : { ok: false, error: 'translate_failed' },
+      { status: 502, headers: cors }
+    );
   }
 
   rememberMemTranslation(cacheKey, translated);
