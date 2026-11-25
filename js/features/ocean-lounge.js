@@ -8,38 +8,20 @@
 
   window.Game = window.Game || {};
 
-  const PRESET_CHIPS_KO = [
-    '코딩·작업 중',
-    '업무 집중 중',
-    '수다 환영',
-    '커피 수혈 중',
-    '퇴근 버티는 중',
-    '멍때리는 중',
-    '칼퇴 기원',
-    '건들면 뭄'
-  ];
+  const PRESET_CHIPS_KO = ['작업중', '업무중', '멍때리는중'];
+  const PRESET_CHIPS_EN = ['Working', 'Focusing', 'Zoning Out'];
+  const PRESET_CHIPS_JA = ['作業中', '仕事中', 'ぼーっと中'];
 
-  const PRESET_CHIPS_EN = [
-    'Coding / Working',
-    'Deep Focus',
-    'Open to Chat',
-    'Need Coffee',
-    'Surviving Work',
-    'Spacing Out',
-    'Leave on Time',
-    'Do Not Disturb'
-  ];
-
-  const PRESET_CHIPS_JA = [
-    '作業・コーディング中',
-    '集中モード',
-    'おしゃべり歓迎',
-    'コーヒー補給中',
-    '退勤待ち',
-    'ぼーっと中',
-    '定時退勤祈願',
-    'そっとしておいて'
-  ];
+  const LEGACY_PRESET_INDEX_MAP = {
+    '코딩·작업 중': 0,
+    'Coding / Working': 0,
+    '作業・コーディング中': 0,
+    '업무 집중 중': 1,
+    'Deep Focus': 1,
+    '集中モード': 1,
+    '멍때리는 중': 2,
+    'Spacing Out': 2
+  };
 
   const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v2';
   const STORAGE_KEY_KNOWN_SHELL_LIKES = 'mulseom_last_known_shell_likes_v1';
@@ -60,11 +42,14 @@
   }
 
   function localizePresetStatusMemo(rawMemo) {
-    const clean = String(rawMemo || '').trim();
+    const clean = String(rawMemo || '').replace(/^\[+|\]+$/g, '').trim();
     if (!clean) return '';
     let idx = PRESET_CHIPS_KO.indexOf(clean);
     if (idx < 0) idx = PRESET_CHIPS_EN.indexOf(clean);
     if (idx < 0) idx = PRESET_CHIPS_JA.indexOf(clean);
+    if (idx < 0 && Object.prototype.hasOwnProperty.call(LEGACY_PRESET_INDEX_MAP, clean)) {
+      idx = LEGACY_PRESET_INDEX_MAP[clean];
+    }
     if (idx < 0) return clean;
     const lang = getLang();
     if (lang === 'en') return PRESET_CHIPS_EN[idx] || clean;
@@ -510,9 +495,9 @@
             e.preventDefault();
             e.stopPropagation();
             const input = document.getElementById('ol-status-input');
-            const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
+            const raw = input ? String(input.value || '').replace(/^\[+|\]+$/g, '').trim().slice(0, 18) : '';
             const lang = getLang();
-            const defaultChip = lang === 'en' ? PRESET_CHIPS_EN[5] : (lang === 'ja' ? PRESET_CHIPS_JA[5] : PRESET_CHIPS_KO[5]);
+            const defaultChip = lang === 'en' ? PRESET_CHIPS_EN[2] : (lang === 'ja' ? PRESET_CHIPS_JA[2] : PRESET_CHIPS_KO[2]);
             const textToApply = raw || this.activeStatusText || defaultChip;
             if (this.setPlayerStatusMemo(textToApply) !== false) {
               this.toggleMemoDrawer(false);
@@ -712,7 +697,7 @@
     setPlayerStatusMemo(rawText) {
       const app = this.app;
       if (!app) return false;
-      const clean = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+      const clean = String(rawText || '').replace(/\s+/g, ' ').replace(/^\[+|\]+$/g, '').trim().slice(0, 18);
       if (!clean) return false;
 
       if (window.Game && window.Game.ChatFilter && typeof window.Game.ChatFilter.validateShellLetter === 'function') {
@@ -816,8 +801,8 @@
       const isJa = lang === 'ja';
       const localMemo = localizePresetStatusMemo(this.activeStatusText);
       const formatted = isEn
-        ? `[${localMemo} · ${mins}m]`
-        : (isJa ? `[${localMemo} · ${mins}分目]` : `[${localMemo} · ${mins}분째]`);
+        ? `${localMemo} · ${mins}m`
+        : (isJa ? `${localMemo} · ${mins}分目` : `${localMemo} · ${mins}분째`);
 
       this._showingPersistentStatusBubble = true;
       if (force || app.playerLabel._lastMainText !== formatted) {
@@ -1128,8 +1113,8 @@
       if (chillMatch) {
         const remMin = Math.max(1, Number(chillMatch[1]) || 1);
         const text = memo
-          ? (isEn ? `[${memo} · Chill ${remMin}m]` : (isJa ? `[${memo} · 海ぼーっと ${remMin}分]` : `[${memo} · 물멍 ${remMin}분]`))
-          : (isEn ? `[Quietly Chilling · ${remMin}m]` : (isJa ? `[静かに海ぼーっと中 · ${remMin}分]` : `[조용히 물멍 중 · ${remMin}분]`));
+          ? (isEn ? `${memo} · Chill ${remMin}m` : (isJa ? `${memo} · 海ぼーっと ${remMin}分` : `${memo} · 물멍 ${remMin}분`))
+          : (isEn ? `Quietly Chilling · ${remMin}m` : (isJa ? `静かに海ぼーっと中 · ${remMin}分` : `조용히 물멍 중 · ${remMin}분`));
         this.app.showSpeechBubble(peer.label, text, 65.0);
         return true;
       }
@@ -1137,8 +1122,8 @@
       const chillFreeMatch = /^ol_chillf_(\d+)$/.exec(actionCode);
       if (chillFreeMatch) {
         const text = memo
-          ? (isEn ? `[${memo} · Chilling]` : (isJa ? `[${memo} · 海ぼーっと中]` : `[${memo} · 물멍 중]`))
-          : (isEn ? `[Quietly Chilling]` : (isJa ? `[静かに海ぼーっと中]` : `[조용히 물멍 중]`));
+          ? (isEn ? `${memo} · Chilling` : (isJa ? `${memo} · 海ぼーっと中` : `${memo} · 물멍 중`))
+          : (isEn ? `Quietly Chilling` : (isJa ? `静かに海ぼーっと中` : `조용히 물멍 중`));
         this.app.showSpeechBubble(peer.label, text, 65.0);
         return true;
       }
@@ -1150,7 +1135,7 @@
         if (memo) {
           this.app.showSpeechBubble(
             peer.label,
-            isEn ? `[${memo} · ${mins}m]` : (isJa ? `[${memo} · ${mins}分目]` : `[${memo} · ${mins}분째]`),
+            isEn ? `${memo} · ${mins}m` : (isJa ? `${memo} · ${mins}分目` : `${memo} · ${mins}분째`),
             65.0
           );
         }
