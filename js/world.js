@@ -2406,24 +2406,26 @@ class IslandOceanWorld {
       map: haloTex,
       color: new THREE.Color('#fff2c6'),
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.50,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
     });
     this.celestialHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), this.celestialHaloMat);
+    this.celestialHaloMesh.renderOrder = 3;
     this.celestialGroup.add(this.celestialHaloMesh);
 
     this.celestialOuterGlowMat = new THREE.MeshBasicMaterial({
       map: haloTex,
       color: new THREE.Color('#ffecc4'),
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.22,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
     });
     this.celestialOuterGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(88, 88), this.celestialOuterGlowMat);
+    this.celestialOuterGlowMesh.renderOrder = 2;
     this.celestialGroup.add(this.celestialOuterGlowMesh);
 
     this.celestialOrbMat = new THREE.MeshBasicMaterial({
@@ -2436,9 +2438,10 @@ class IslandOceanWorld {
     });
     this.celestialOrbMesh = new THREE.Mesh(new THREE.PlaneGeometry(19.5, 19.5), this.celestialOrbMat);
     this.celestialOrbMesh.position.z = 0.25;
+    this.celestialOrbMesh.renderOrder = 5;
     this.celestialGroup.add(this.celestialOrbMesh);
 
-    this.celestialGroup.position.set(18, 28, 138);
+    this.celestialGroup.position.set(24, 28, 138);
     this.celestialGroup.lookAt(0, 4, 0);
     this.skySceneryGroup.add(this.celestialGroup);
   }
@@ -14467,11 +14470,12 @@ class IslandOceanWorld {
               this.celestialOrbMat.color.set('#ffc88a');
             }
             this.celestialHaloMat.color.set('#ff9b73');
+            this.celestialHaloMat.opacity = 0.52;
             if (this.celestialOuterGlowMat) {
               this.celestialOuterGlowMat.color.set('#ff7b6b');
-              this.celestialOuterGlowMat.opacity = 0.42;
+              this.celestialOuterGlowMat.opacity = 0.24;
             }
-            this.celestialGroup.position.set(-14, 15.5, 142);
+            this.celestialGroup.position.set(-22, 16, 140);
             this.celestialGroup.lookAt(0, 4, 0);
           } else if (moodKey === 'moonlight') {
             if (this.cloudUniforms) {
@@ -14488,11 +14492,12 @@ class IslandOceanWorld {
               this.celestialOrbMat.color.set('#ffffff');
             }
             this.celestialHaloMat.color.set('#9ec6f5');
+            this.celestialHaloMat.opacity = 0.46;
             if (this.celestialOuterGlowMat) {
               this.celestialOuterGlowMat.color.set('#4c7ec4');
-              this.celestialOuterGlowMat.opacity = 0.28;
+              this.celestialOuterGlowMat.opacity = 0.18;
             }
-            this.celestialGroup.position.set(12, 23.5, 136);
+            this.celestialGroup.position.set(20, 24, 136);
             this.celestialGroup.lookAt(0, 4, 0);
           } else {
             if (this.cloudUniforms) {
@@ -14509,11 +14514,12 @@ class IslandOceanWorld {
               this.celestialOrbMat.color.set('#fff9e2');
             }
             this.celestialHaloMat.color.set('#fff2c6');
+            this.celestialHaloMat.opacity = 0.50;
             if (this.celestialOuterGlowMat) {
               this.celestialOuterGlowMat.color.set('#ffe8b8');
-              this.celestialOuterGlowMat.opacity = 0.36;
+              this.celestialOuterGlowMat.opacity = 0.22;
             }
-            this.celestialGroup.position.set(18, 28, 138);
+            this.celestialGroup.position.set(24, 28, 138);
             this.celestialGroup.lookAt(0, 4, 0);
           }
 
@@ -14529,11 +14535,11 @@ class IslandOceanWorld {
                 this.cloudMistMat.color.lerp(this._mTmpColA.set('#12395e'), mSpaceBlend);
                 this.cloudMistMat.opacity += (0.20 - this.cloudMistMat.opacity) * mSpaceBlend;
               }
-              if (this.celestialOrbMat) this.celestialOrbMat.color.lerp(this._mTmpColA.set('#e0f4ff'), mSpaceBlend);
               this.celestialHaloMat.color.lerp(this._mTmpColB.set('#67e8f9'), mSpaceBlend);
+              this.celestialHaloMat.opacity += (0.28 - this.celestialHaloMat.opacity) * mSpaceBlend;
               if (this.celestialOuterGlowMat) {
                 this.celestialOuterGlowMat.color.lerp(this._mTmpColC.set('#0284c7'), mSpaceBlend);
-                this.celestialOuterGlowMat.opacity += (0.32 - this.celestialOuterGlowMat.opacity) * mSpaceBlend;
+                this.celestialOuterGlowMat.opacity += (0.14 - this.celestialOuterGlowMat.opacity) * mSpaceBlend;
               }
             } else if (mId === 'whalebreach') {
               if (moodKey === 'day') {
@@ -14563,7 +14569,7 @@ class IslandOceanWorld {
                 }
               }
             } else {
-              // jellyparade (오로라 & 별빛 만타가오리): 노을 주황색 오염 없이 차분하고 신비로운 극지 오로라 민트·슬레이트 네이비로 100% 전환
+              // jellyparade (오로라 & 별빛 만타가오리): 해·달 본체 원반 탈색 없이 후광 광량만 차분히 감쇠해 섬광 방지
               if (this.cloudUniforms) {
                 this.cloudUniforms.uCloudTop.value.lerp(this._mTmpColA.set('#6ee7b7'), mSpaceBlend);
                 this.cloudUniforms.uCloudMid.value.lerp(this._mTmpColB.set('#1e3a5f'), mSpaceBlend);
@@ -14573,11 +14579,11 @@ class IslandOceanWorld {
                 this.cloudMistMat.color.lerp(this._mTmpColA.set('#10243e'), mSpaceBlend);
                 this.cloudMistMat.opacity += (0.18 - this.cloudMistMat.opacity) * mSpaceBlend;
               }
-              if (this.celestialOrbMat) this.celestialOrbMat.color.lerp(this._mTmpColA.set('#e2f2ff'), mSpaceBlend);
               this.celestialHaloMat.color.lerp(this._mTmpColB.set('#5eead4'), mSpaceBlend);
+              this.celestialHaloMat.opacity += (0.16 - this.celestialHaloMat.opacity) * mSpaceBlend;
               if (this.celestialOuterGlowMat) {
                 this.celestialOuterGlowMat.color.lerp(this._mTmpColC.set('#1d4ed8'), mSpaceBlend);
-                this.celestialOuterGlowMat.opacity += (0.30 - this.celestialOuterGlowMat.opacity) * mSpaceBlend;
+                this.celestialOuterGlowMat.opacity += (0.05 - this.celestialOuterGlowMat.opacity) * mSpaceBlend;
               }
             }
           } else if (this._hadMiracleCloudTint) {
@@ -16632,8 +16638,8 @@ class IslandOceanWorld {
         }
         ss.intensity = Math.max(0, ss.intensity - dt * 0.25);
       } else {
-        if (!hasOpenWater || moodKey === 'moonlight') {
-          // 달빛 밤으로 바뀌거나 실내 수중 명소로 들어가면 부드럽게 여우비를 거둠
+        if (!hasOpenWater || moodKey === 'moonlight' || Boolean(this.activeMiracle)) {
+          // 달빛 밤으로 바뀌거나 바다의 기적이 시작되면 부드럽게 여우비를 거둠
           ss.elapsed = Math.max(ss.elapsed, ss.duration - ss.fadeOutSec);
         }
         ss.elapsed += dt;
@@ -16697,7 +16703,7 @@ class IslandOceanWorld {
           this.sunshowerRipplesMat.color.set(moodKey === 'sunset' ? '#ffe9d6' : '#eefdff');
           this.sunshowerRipplesMat.opacity = ss.intensity * (isUnderwater ? 0.32 : 0.52);
           if (this.sunshowerRainbowMesh && this.sunshowerRainbowMat) {
-            const showRainbow = !isUnderwater && moodKey !== 'moonlight' && ss.intensity > 0.03;
+            const showRainbow = !isUnderwater && moodKey !== 'moonlight' && !this.activeMiracle && ss.intensity > 0.03;
             this.sunshowerRainbowMesh.visible = showRainbow;
             if (showRainbow) {
               if (isSanctuary) {
@@ -22383,13 +22389,13 @@ class IslandOceanWorld {
 
     this.auroraCurtains = [];
     const curtainSpecs = [
-      { baseY: 19.5, baseZ: 42.0, maxOp: 0.74, speedMul: 1.00 },
-      { baseY: 24.0, baseZ: 53.0, maxOp: 0.60, speedMul: 0.86 },
-      { baseY: 28.5, baseZ: 64.0, maxOp: 0.48, speedMul: 1.14 }
+      { baseY: 46.0, baseZ: 148.0, width: 280, height: 64, maxOp: 0.56, speedMul: 1.00 },
+      { baseY: 55.0, baseZ: 158.0, width: 300, height: 68, maxOp: 0.44, speedMul: 0.86 },
+      { baseY: 64.0, baseZ: 168.0, width: 320, height: 72, maxOp: 0.34, speedMul: 1.14 }
     ];
     for (let layerIdx = 0; layerIdx < 3; layerIdx++) {
       const cs = curtainSpecs[layerIdx];
-      const cGeo = new THREE.PlaneGeometry(110, 26, 64, 16);
+      const cGeo = new THREE.PlaneGeometry(cs.width, cs.height, 64, 16);
       const posAttr = cGeo.attributes.position;
       const origY = new Float32Array(posAttr.count);
       for (let vi = 0; vi < posAttr.count; vi++) {
@@ -22406,7 +22412,7 @@ class IslandOceanWorld {
       });
       const cMesh = new THREE.Mesh(cGeo, cMat);
       cMesh.position.set(0, cs.baseY, cs.baseZ);
-      cMesh.renderOrder = 2;
+      cMesh.renderOrder = 1;
       auroraMantaGroup.add(cMesh);
       this.auroraCurtains.push({
         mesh: cMesh,
@@ -23696,8 +23702,11 @@ class IslandOceanWorld {
       this._attachMiracleCreatureModels();
       const elapsed = this.time;
 
-      // 1) 밤하늘 3겹 실시간 사인파 오로라 실크 커튼 너울거림
+      // 1) 밤하늘 3겹 실시간 사인파 오로라 실크 커튼 너울거림 (달·해 뒤쪽 z=148~168 레이어, 시간대별 밝기 자동 감쇠)
       if (this.auroraCurtains) {
+        const moodAuroraScale = this.currentMoodId === 'day'
+          ? 0.38
+          : (this.currentMoodId === 'sunset' ? 0.52 : 1.0);
         for (let l = 0; l < this.auroraCurtains.length; l++) {
           const ac = this.auroraCurtains[l];
           const posAttr = ac.geo.attributes.position;
@@ -23710,21 +23719,22 @@ class IslandOceanWorld {
             for (let ix = 0; ix < cols; ix++) {
               const u = ix / 64;
               const idx = iy * cols + ix;
-              const waveZ =
-                Math.sin(u * 4.5 + elapsed * 0.45 * ac.speedMul + layerIdx) * 4.2 +
-                Math.cos(u * 9.0 - elapsed * 0.30 * ac.speedMul + layerIdx * 0.7) * 1.8 -
-                Math.sin(u * Math.PI) * 7.5;
+              const rawWaveZ =
+                Math.sin(u * 4.5 + elapsed * 0.45 * ac.speedMul + layerIdx) * 8.5 +
+                Math.cos(u * 9.0 - elapsed * 0.30 * ac.speedMul + layerIdx * 0.7) * 3.8 +
+                Math.sin(u * Math.PI) * 12.0;
+              const waveZ = Math.max(-4.5, rawWaveZ);
               const waveY =
                 origY[idx] +
-                Math.sin(u * 3.6 - elapsed * 0.35 + layerIdx * 1.1) * 1.65 +
-                Math.cos(u * 7.2 + elapsed * 0.25 + v * 1.2) * 0.75;
+                Math.sin(u * 3.6 - elapsed * 0.35 + layerIdx * 1.1) * 3.6 +
+                Math.cos(u * 7.2 + elapsed * 0.25 + v * 1.2) * 1.65;
               posAttr.setY(idx, waveY);
               posAttr.setZ(idx, waveZ);
             }
           }
           posAttr.needsUpdate = true;
           const shimmer = 0.88 + Math.sin(elapsed * 0.85 + layerIdx * 1.4) * 0.12;
-          ac.mat.opacity = ac.maxOp * shimmer * mBlend;
+          ac.mat.opacity = ac.maxOp * moodAuroraScale * shimmer * mBlend;
         }
       }
 
