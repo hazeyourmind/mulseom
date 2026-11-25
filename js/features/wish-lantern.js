@@ -1267,6 +1267,12 @@
       avoidStall: true
     });
 
+    if (targetApp && targetApp.controls && typeof targetApp.controls.setOrbitState === 'function' && !targetApp.isChillMode) {
+      const nextPhi = Math.max(targetApp.controls.targetPhi || 1.35, Math.PI * 0.68);
+      const nextDist = Math.max(targetApp.controls.targetDistance || 8.0, 12.5);
+      targetApp.controls.setOrbitState(targetApp.controls.targetTheta, nextPhi, nextDist, false);
+    }
+
     if (isOnlineConnected) {
       const sp = typeof targetApp._getMyNetSpaceId === 'function' ? targetApp._getMyNetSpaceId() : 'public';
       targetApp.online.sendAction('pet', `wish_lantern_${shape.id}_${colorIdx}`, sp, cleanWish, targetApp.playerPos);

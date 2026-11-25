@@ -18,7 +18,7 @@ const IS_DEV = Boolean(
 
 const MIRACLE_INTERVAL_SEC = 20 * 60; // 20분(1200초) 간격 순환 (매시 00·20·40분)
 const MIRACLE_DURATION_SEC = 120.0;   // 한 번 발생할 때 2분(120초) 동안 5초 서막·본편·6초 여운 시네마틱 지속!
-const MIRACLE_PREVIEW_LEAD_SEC = 90.0; // 시작 90초 전부터 상단 보조 줄에 1줄 예고 알약 표시
+const MIRACLE_PREVIEW_LEAD_SEC = 60.0; // 시작 60초(1분) 전부터 상단 보조 줄에 1줄 예고 알약 표시
 
 // 신규 기능 스위치 (js/config.js 의 features 값을 따름. 없으면 모두 꺼짐)
 window.Game.FEATURES = window.Game.FEATURES || {};
@@ -642,10 +642,10 @@ class CuteCameraController {
     this.targetPhi = 1.35;
     this.targetDistance = 8.0;
 
-    this.minDistance = 2.6;
-    this.maxDistance = 46.0;
-    this.minPolarAngle = 0.14;
-    this.maxPolarAngle = Math.PI * 0.76;
+    this.minDistance = 1.75;   // 캐릭터 표정·코디 클로즈업 가능
+    this.maxDistance = 58.0;   // 해변 전경과 밤하늘 풍등 무리·오로라·무지개 전체 조망 가능
+    this.minPolarAngle = 0.12;
+    this.maxPolarAngle = Math.PI * 0.86;
     this.groundClampFn = null;
 
     // 어지러움 방지를 위해 자동 회전은 항상 끔(false) 유지!
@@ -814,9 +814,10 @@ class CuteCameraController {
               this.onSkyViewZoom(delta * 0.14);
             }
           } else {
+            const clampedPinch = Math.max(-120, Math.min(120, delta));
             this.targetDistance = Math.max(
               this.minDistance,
-              Math.min(this.maxDistance, this.targetDistance + delta * 0.035)
+              Math.min(this.maxDistance, this.targetDistance * Math.exp(clampedPinch * 0.0065))
             );
           }
         }
@@ -860,9 +861,12 @@ class CuteCameraController {
         return;
       }
       e.preventDefault();
+      const unitMul = e.deltaMode === 1 ? 32 : (e.deltaMode === 2 ? 320 : 1);
+      const clampedDelta = Math.max(-240, Math.min(240, e.deltaY * unitMul));
+      const zoomScale = Math.exp(clampedDelta * 0.0022);
       this.targetDistance = Math.max(
         this.minDistance,
-        Math.min(this.maxDistance, this.targetDistance + e.deltaY * 0.01)
+        Math.min(this.maxDistance, this.targetDistance * zoomScale)
       );
     }, { passive: false });
   }
@@ -895,7 +899,7 @@ class CuteCameraController {
 
     this.targetPhi = Math.max(this.minPolarAngle, Math.min(this.maxPolarAngle, this.targetPhi));
     const smoothRot = 1 - Math.exp(-dt * 20.0);
-    const smoothDist = 1 - Math.exp(-dt * 14.0);
+    const smoothDist = 1 - Math.exp(-dt * 16.0);
     this.theta += (this.targetTheta - this.theta) * smoothRot;
     this.phi += (this.targetPhi - this.phi) * smoothRot;
     this.distance += (this.targetDistance - this.distance) * smoothDist;
@@ -905,9 +909,16 @@ class CuteCameraController {
     const sinTheta = Math.sin(this.theta);
     const cosTheta = Math.cos(this.theta);
 
-    const rawX = this.target.x + this.distance * sinPhi * sinTheta;
+    const appInst = (typeof window !== 'undefined') ? (window.oceanApp || window.app) : null;
+    const appState = appInst ? appInst.waterState : null;
+    const skyTilt = (appState !== 'underwater')
+      ? Math.min(1, Math.max(0, (this.phi - Math.PI * 0.52) / (Math.PI * 0.34)))
+      : 0;
+    const horizDist = this.distance * sinPhi * (1 - skyTilt * 0.55);
+
+    const rawX = this.target.x + horizDist * sinTheta;
     const rawY = this.target.y + this.distance * cosPhi;
-    const rawZ = this.target.z + this.distance * sinPhi * cosTheta;
+    const rawZ = this.target.z + horizDist * cosTheta;
 
     let targetLift = 0;
     if (typeof this.groundClampFn === 'function') {
@@ -932,8 +943,6 @@ class CuteCameraController {
         this.camera.position.y = hardMinY;
       }
     }
-    const appInst = (typeof window !== 'undefined') ? (window.oceanApp || window.app) : null;
-    const appState = appInst ? appInst.waterState : null;
     if (appState !== 'underwater' && this.camera.position.y < 0.48) {
       this.camera.position.y = 0.48;
     }
@@ -943,16 +952,16 @@ class CuteCameraController {
         this.camera.position.y = hardMaxY;
       }
     }
-    // 바닥이나 수면 하한에 의해 카메라가 원래 궤도(rawY)보다 위로 들어 올려졌을 때, 사용자가 아래에서 위로 올려다보는 각도(phi > 1.57)가 막히지 않고 수면과 하늘 위쪽 화면을 시원하게 올려다볼 수 있도록 주시점(lookAt) 높이를 함께 보정
+    // 바닥이나 수면 하한에 의해 카메라가 원래 궤도(rawY)보다 위로 들어 올려졌거나 하늘을 올려다볼 때(skyTilt > 0), 모래언덕에 막히지 않고 밤하늘 꼭대기까지 시원하게 올려다볼 수 있도록 주시점(lookAt) 높이를 함께 보정
     const actualLift = Math.max(0, this.camera.position.y - rawY);
-    if (actualLift > 0.001) {
+    const skyLookBoost = (appState !== 'underwater' && skyTilt > 0) ? (skyTilt * skyTilt * (3.2 + this.distance * 0.24)) : 0;
+    if (actualLift > 0.001 || skyLookBoost > 0.001) {
       if (!this._lookTargetTmp) {
         this._lookTargetTmp = this.target.clone();
       }
-      const liftLookMul = (appState === 'underwater') ? 0.88 : 0.78;
       this._lookTargetTmp.set(
         this.target.x,
-        this.target.y + actualLift * liftLookMul,
+        this.target.y + actualLift * (appState === 'underwater' ? 0.88 : 1.18) + skyLookBoost,
         this.target.z
       );
       this.camera.lookAt(this._lookTargetTmp);
@@ -5677,7 +5686,7 @@ class OceanMetaverseApp {
       return;
     }
 
-    syncSandTowelBtn(mulseomT('hud.dock_beach_towel', null, '타올눕기'), false);
+    syncSandTowelBtn(mulseomT('hud.dock_beach_towel', null, '눕기'), false);
     applyBtnState(btn, true);
     if (typeof this._syncCampfireRoastBarUI === 'function') {
       this._syncCampfireRoastBarUI();
@@ -6429,6 +6438,13 @@ class OceanMetaverseApp {
         chillTimeSvg.innerHTML = '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>';
       }
     }
+
+    const activeMoodMode = this.autoKoreaTimeMood ? 'auto' : mood.id;
+    document.querySelectorAll('#mixer-mood-row .mixer-mood-chip[data-mood-mode]').forEach(chip => {
+      const isAct = chip.getAttribute('data-mood-mode') === activeMoodMode;
+      chip.classList.toggle('active', isAct);
+      chip.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    });
   }
 
   _syncKoreaTimeMood(instant = false) {
@@ -6475,6 +6491,37 @@ class OceanMetaverseApp {
       const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
       this.showToast('', mulseomT('mood.cycle_manual_toast', { short: shortName }, `${shortName} 시간대로 변경했어요 (내 화면에만 적용)`), '');
     }
+  }
+
+  setOceanMoodMode(mode = 'auto') {
+    if (!this.sound.ctx) {
+      this.sound.init();
+      this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
+      this._syncSoundButton();
+    }
+    this.sound.playSoftBubble(0.05);
+
+    const kstInfo = this._getKoreaTimeMoodInfo();
+    if (mode === 'auto') {
+      this.autoKoreaTimeMood = true;
+      this.manualMoodStepCount = 0;
+      this._applyMoodState(kstInfo.index, false, kstInfo);
+      const mood = OCEAN_MOODS[kstInfo.index];
+      const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
+      const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
+      this.showToast('', mulseomT('mood.cycle_auto_toast', { time: kstInfo.timeStr, short: shortName }, `현재 시간(${kstInfo.timeStr} · ${shortName}) 자동 맞춤으로 돌아왔어요`), '');
+      return;
+    }
+
+    const targetIdx = OCEAN_MOODS.findIndex(m => m && m.id === mode);
+    if (targetIdx < 0) return;
+    this.autoKoreaTimeMood = false;
+    this.manualMoodStepCount = (this.manualMoodStepCount || 0) + 1;
+    this._applyMoodState(targetIdx, false, kstInfo);
+    const mood = OCEAN_MOODS[targetIdx];
+    const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
+    const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
+    this.showToast('', mulseomT('mood.cycle_manual_toast', { short: shortName }, `${shortName} 시간대로 변경했어요 (내 화면에만 적용)`), '');
   }
 
   takeSnapshotPhoto() {
@@ -7641,6 +7688,20 @@ class OceanMetaverseApp {
         chip.classList.toggle('active', chip.getAttribute('data-preset') === this.sound.presetId);
       });
 
+      const currentMoodObj = OCEAN_MOODS[this.moodIndex] || OCEAN_MOODS[0];
+      const activeMoodMode = this.autoKoreaTimeMood ? 'auto' : (currentMoodObj ? currentMoodObj.id : 'day');
+      modal.querySelectorAll('#mixer-mood-row .mixer-mood-chip[data-mood-mode]').forEach(chip => {
+        const isAct = chip.getAttribute('data-mood-mode') === activeMoodMode;
+        chip.classList.toggle('active', isAct);
+        chip.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      });
+      const adminMiracleBtn = document.getElementById('mixer-admin-miracle-btn');
+      if (adminMiracleBtn) {
+        const isAdminTest = Boolean(window.Game && window.Game.ADMIN_TEST_MODE);
+        adminMiracleBtn.classList.toggle('hidden', !isAdminTest);
+        adminMiracleBtn.hidden = !isAdminTest;
+      }
+
       if (this.sound.enabled) {
         powerBtn.textContent = mulseomT('common.on', '켜짐');
         powerBtn.classList.add('on');
@@ -7678,6 +7739,29 @@ class OceanMetaverseApp {
         syncMixerControls();
       });
     });
+
+    modal.querySelectorAll('#mixer-mood-row .mixer-mood-chip[data-mood-mode]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const mode = chip.getAttribute('data-mood-mode') || 'auto';
+        this.setOceanMoodMode(mode);
+        syncMixerControls();
+      });
+    });
+
+    const adminMiracleBtn = document.getElementById('mixer-admin-miracle-btn');
+    if (adminMiracleBtn) {
+      const isAdminTest = Boolean(window.Game && window.Game.ADMIN_TEST_MODE);
+      adminMiracleBtn.classList.toggle('hidden', !isAdminTest);
+      adminMiracleBtn.hidden = !isAdminTest;
+      adminMiracleBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!window.Game || !window.Game.ADMIN_TEST_MODE) return;
+        modal.classList.add('hidden');
+        if (typeof this.handleMiracleButtonClick === 'function') {
+          this.handleMiracleButtonClick();
+        }
+      });
+    }
 
     sliders.forEach(sl => {
       sl.addEventListener('input', () => {
@@ -10632,11 +10716,11 @@ class OceanMetaverseApp {
         id: 'rest',
         title: isEn ? 'Rest on the Beach' : '해변에서 휴식하기',
         askText: isEn
-          ? 'Could you lie down on a beach chair, hammock, or towel for a moment? 🏖️'
-          : '해변 의자나 해먹, 타올에 누워 잠깐 파도 소리를 들어볼래? 🏖️',
+          ? 'Could you lie down on a beach chair, hammock, or towel for a moment?'
+          : '해변 의자나 해먹, 타올에 누워 잠깐 파도 소리를 들어볼래?',
         remindText: isEn
-          ? 'Click any beach chair, hammock, or [Beach Towel] to rest! 🏖️'
-          : '해변 의자·해먹을 클릭하거나 [타올눕기]를 눌러 잠깐 쉬어봐! 🏖️',
+          ? 'Click any beach chair, hammock, or [Lie] to rest!'
+          : '해변 의자·해먹을 클릭하거나 [눕기]를 눌러 잠깐 쉬어봐!',
         clearToast: isEn
           ? 'Cozy beach rest complete! Return to Coco!'
           : '평화로운 해변 휴식 완료! 해변의 코코에게 돌아가 보세요!'
@@ -14707,7 +14791,7 @@ class OceanMetaverseApp {
     const isAdmin = Boolean(window.Game.ADMIN_TEST_MODE);
     const isActive = this.miracleRemainTimer > 0 && Boolean(MIRACLE_EVENTS[this.activeMiracleIndex]);
     const isPreviewSoon = !isActive && this.miracleNextTimer > 0 && this.miracleNextTimer <= MIRACLE_PREVIEW_LEAD_SEC;
-    const shouldShowBtn = isAdmin || isActive || isPreviewSoon;
+    const shouldShowBtn = Boolean(isActive || isPreviewSoon);
 
     if (btn) {
       btn.classList.toggle('hidden', !shouldShowBtn);
@@ -22025,156 +22109,19 @@ class OceanMetaverseApp {
   }
 
   enterSkyViewMode() {
-    if (this.isSkyViewMode) return;
-    if (
-      this.waterState !== 'land' ||
-      this.isWardrobeOpen ||
-      this.isSanctuaryDecorating ||
-      this.isFishCustomizingOpen ||
-      this.isOnJellyfishTrampoline
-    ) {
-      return;
-    }
-    const THREE = window.THREE;
-    this.sound.ensureReady();
-    this._syncSoundButton();
-    if (this.isChillMode) {
-      this.toggleChillMode(false);
-    }
-    this._closeQuickTalkPopover();
-    this.closeCreatureObservePanel(true);
-    this.closeDiverCardPopover();
-    this.targetWalkPoint = null;
-    this._holdingWalkPointerId = null;
-    this.playerVelX = 0;
-    this.playerVelZ = 0;
-    if (this.joyVec) { this.joyVec.x = 0; this.joyVec.y = 0; }
-
-    // 1) 눈높이 위치 산출 후, 하늘에 활성 풍등이 있으면 그 풍등 방향을 최우선 조준
-    const eyePosInit = this._computeSkyViewEyePos(new THREE.Vector3(), 0);
-    const camDir = new THREE.Vector3();
-    this.camera.getWorldDirection(camDir);
-    const fallbackYaw = (Math.hypot(camDir.x, camDir.z) > 0.02)
-      ? Math.atan2(camDir.x, camDir.z)
-      : (Number.isFinite(this.playerRotY) ? this.playerRotY : 0);
-    const isLying = Boolean(this.isLyingOnTowel || (this.isPlayerResting && this.sanctuaryRestMode === 'lie'));
-
-    let startYaw = fallbackYaw;
-    let initPitch = isLying ? 1.02 : 0.64;
-    let trackLantern = false;
-
-    const wl = window.Game && window.Game.WishLantern;
-    const focusLantern = (this.activeSpace === 'public' && wl && typeof wl.getFocusLanternPos === 'function')
-      ? wl.getFocusLanternPos()
-      : null;
-
-    if (focusLantern) {
-      const ldx = focusLantern.x - eyePosInit.x;
-      const ldy = focusLantern.y - eyePosInit.y;
-      const ldz = focusLantern.z - eyePosInit.z;
-      const lHoriz = Math.hypot(ldx, ldz);
-      if (lHoriz > 0.08) {
-        startYaw = Math.atan2(ldx, ldz);
-      }
-      initPitch = Math.max(0.28, Math.min(1.32, Math.atan2(ldy, Math.max(0.6, lHoriz))));
-      trackLantern = true;
-    } else if (this.activeSpace === 'public' && this.world && this.world.lanternShopStall && this.playerPos) {
-      // 활성 풍등이 없을 때 가판대 바로 앞(4.8m 이내)이면 지붕 쪽 대신 가판대를 등진 탁 트인 바다·하늘 방향으로 조준
-      const st = this.world.lanternShopStall;
-      const sdx = this.playerPos.x - st.x;
-      const sdz = this.playerPos.z - st.z;
-      const sDist = Math.hypot(sdx, sdz);
-      if (sDist < 4.8) {
-        startYaw = sDist > 0.12
-          ? Math.atan2(sdx, sdz)
-          : (Number.isFinite(st.rotY) ? st.rotY : fallbackYaw);
-        initPitch = isLying ? 1.02 : 0.62;
-      }
-    }
-
-    if (!this._skyViewStartPos) this._skyViewStartPos = new THREE.Vector3();
-    if (!this._skyViewStartLookAt) this._skyViewStartLookAt = new THREE.Vector3();
-    this._skyViewStartPos.copy(this.camera.position);
-    this._skyViewStartLookAt.copy(this.camera.position).addScaledVector(camDir, 12.0);
-
-    this._skyViewYaw = startYaw;
-    this._skyViewTargetYaw = startYaw;
-    this._skyViewPitch = initPitch;
-    this._skyViewTargetPitch = initPitch;
-    this._skyViewVelYaw = 0;
-    this._skyViewVelPitch = 0;
-    const defaultFov = ((window.innerWidth || 1024) / Math.max(1, window.innerHeight || 768)) < 0.85 ? 56 : 48;
-    const curCamFov = (this.camera && Number.isFinite(this.camera.fov)) ? this.camera.fov : defaultFov;
-    this._skyViewBaseFov = defaultFov;
-    this._skyViewFov = curCamFov;
-    this._skyViewTargetFov = curCamFov;
-    this._skyViewBlend = 0;
+    this.isSkyViewMode = false;
     this._skyViewExiting = false;
-    this.isSkyViewMode = true;
-    this._skyViewEnteredAt = performance.now();
-    this._skyViewAutoTrackLantern = trackLantern;
-    this._skyViewHintTimer = 3.4;
-
-    if (this.controls) {
-      this.controls.skyViewMode = true;
-      this.controls.velTheta = 0;
-      this.controls.velPhi = 0;
-      if (this.controls.pointers && typeof this.controls.pointers.clear === 'function') {
-        this.controls.pointers.clear();
-      }
-    }
-
-    document.body.classList.add('sky-view-mode');
-    const hintEl = document.getElementById('sky-view-hint');
-    if (hintEl) hintEl.classList.add('show');
-    const skyMoodBtn = document.getElementById('sky-view-mood-btn');
-    const mood = OCEAN_MOODS[this.moodIndex] || OCEAN_MOODS[0];
-    if (skyMoodBtn && mood) {
-      skyMoodBtn.textContent = mulseomT('mood.' + mood.id, mood.label);
-    }
-    this.sound.playSoftBubble(0.05);
   }
 
   exitSkyViewMode(instant = false) {
-    if (!this.isSkyViewMode && !this._skyViewExiting) return;
-    if (!instant && this.isSkyViewMode && this._skyViewEnteredAt && (performance.now() - this._skyViewEnteredAt < 420)) {
-      return;
-    }
     this.isSkyViewMode = false;
-    this._skyViewAutoTrackLantern = false;
-    this._skyViewVelYaw = 0;
-    this._skyViewVelPitch = 0;
-    this._skyViewHintTimer = 0;
-    this._skyViewEnteredAt = 0;
-    document.body.classList.remove('sky-view-mode');
-    const hintEl = document.getElementById('sky-view-hint');
-    if (hintEl) hintEl.classList.remove('show');
-
+    this._skyViewExiting = false;
     if (this.controls) {
       this.controls.skyViewMode = false;
-      this.controls.velTheta = 0;
-      this.controls.velPhi = 0;
     }
-
-    if (instant) {
-      this._skyViewExiting = false;
-      this._skyViewBlend = 0;
-      if (this.camera) {
-        const restoreFov = this._skyViewBaseFov || (((window.innerWidth || 1024) / Math.max(1, window.innerHeight || 768)) < 0.85 ? 56 : 48);
-        this.camera.fov = restoreFov;
-        this.camera.updateProjectionMatrix();
-      }
-      if (this.player && this.player.group && !this.isFishCustomizingOpen && !this.isObservingClamCradleEgg) {
-        this.player.group.visible = true;
-      }
-      if (this.controls && typeof this.controls.update === 'function') {
-        this.controls.update(0.016);
-      }
-      return;
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('sky-view-mode');
     }
-
-    this._skyViewExiting = true;
-    this.sound.playSoftBubble(0.04);
   }
 
   _updateSkyViewCamera(dt, elapsedSec = 0) {
@@ -25125,6 +25072,11 @@ class OceanMetaverseApp {
     if (railDot) {
       railDot.classList.add('hidden');
     }
+    const openFriendsRailBtn = document.getElementById('open-friends-rail-btn');
+    if (openFriendsRailBtn) {
+      openFriendsRailBtn.classList.add('hidden');
+      openFriendsRailBtn.hidden = true;
+    }
     const guestHint = document.getElementById('friends-guest-save-hint');
     if (guestHint) {
       guestHint.classList.toggle('hidden', this.isLoggedInAccount());
@@ -25873,7 +25825,7 @@ class OceanMetaverseApp {
         }
       }
       if (btn) {
-        btn.textContent = mulseomT('hud.dock_beach_towel', null, '타올눕기');
+        btn.textContent = mulseomT('hud.dock_beach_towel', null, '눕기');
         btn.classList.remove('active');
       }
       this._updateHotSpringContextBtn();
@@ -26774,28 +26726,12 @@ class OceanMetaverseApp {
       const diveText = mulseomT('hud.dock_dive', null, '잠수');
       if (deeperLabel) deeperLabel.textContent = diveText;
       else if (deeperBtn) deeperBtn.textContent = diveText;
-      this.controls.minPolarAngle = 0.14;
-      this.controls.maxPolarAngle = Math.PI * 0.62;
-      if (this.controls.targetPhi > Math.PI * 0.60) {
-        this.controls.setOrbitState(
-          this.controls.targetTheta,
-          Math.min(this.controls.targetPhi, 1.45),
-          this.controls.targetDistance,
-          false
-        );
-      }
+      this.controls.minPolarAngle = 0.12;
+      this.controls.maxPolarAngle = Math.PI * 0.86;
     } else {
       depthControls.classList.add('hidden');
-      this.controls.minPolarAngle = 0.14;
-      this.controls.maxPolarAngle = Math.PI * 0.62;
-      if (this.controls.targetPhi > Math.PI * 0.60) {
-        this.controls.setOrbitState(
-          this.controls.targetTheta,
-          Math.min(this.controls.targetPhi, 1.45),
-          this.controls.targetDistance,
-          false
-        );
-      }
+      this.controls.minPolarAngle = 0.12;
+      this.controls.maxPolarAngle = Math.PI * 0.86;
     }
     this._syncDiveDockLabels();
   }
@@ -30348,6 +30284,19 @@ class OceanMetaverseApp {
       this._lastZoneDotClass = nextDotClass;
       dotEl.className = nextDotClass;
     }
+
+    const shouldShowZonePill = Boolean(
+      this.waterState === 'underwater' ||
+      this.visitingNeighborSanctuary ||
+      this.isSanctuaryDecorating ||
+      (this.activeSpace !== 'public' && this.activeSpace !== 'my_sanctuary')
+    );
+    const zonePillEl = this._zoneStatusPillEl || (this._zoneStatusPillEl = document.getElementById('zone-status-pill'));
+    if (zonePillEl && this._lastShouldShowZonePill !== shouldShowZonePill) {
+      this._lastShouldShowZonePill = shouldShowZonePill;
+      zonePillEl.classList.toggle('hidden', !shouldShowZonePill);
+      zonePillEl.hidden = !shouldShowZonePill;
+    }
   }
 
   // 100~500명 대규모 동시 접속 아바타 시뮬레이션·멀티플레이어 확장 테스트 API
@@ -31850,6 +31799,8 @@ class OceanMetaverseApp {
   _syncCampfireSoundPillUI(force = false, visibleOverride = undefined, modeOverride = undefined) {
     const ctrl = this._campfireSoundCtrlEl || (this._campfireSoundCtrlEl = document.getElementById('campfire-sound-inline-ctrl'));
     if (!ctrl) return;
+    ctrl.classList.add('hidden');
+    return;
     let mode = modeOverride;
     let shouldShow = visibleOverride;
     if (shouldShow === undefined || mode === undefined) {

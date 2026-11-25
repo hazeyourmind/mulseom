@@ -196,10 +196,14 @@
       }
       const isEn = isEnLang();
       const best = Math.max(0, Math.floor(Number(this.myDailyBestCombo.bestCombo) || 0));
+      const isCompactMobile = typeof window !== 'undefined' && (window.innerWidth || 1024) <= 430;
       if (best >= 1) {
+        if (isCompactMobile) {
+          return isEn ? `Skip · ${best}` : `물수제비 · ${best}`;
+        }
         return isEn ? `Skip Stone · Best ${best}` : `물수제비 · 최고 ${best}연타`;
       }
-      return isEn ? 'Skip Stone' : '물수제비';
+      return isEn ? (isCompactMobile ? 'Skip' : 'Skip Stone') : '물수제비';
     },
 
     _syncSkipBtnLabelText() {
@@ -334,16 +338,8 @@
           <form id="ol-status-form" class="ol-status-form" autocomplete="off">
             <input id="ol-status-input" class="ol-status-input" type="text" maxlength="18" placeholder="${isEn ? 'Direct input (18 chars)' : '직접 입력 (18자)'}" value="${this.activeStatusText.replace(/"/g, '&quot;')}" />
             <button id="ol-memo-confirm-btn" class="ol-memo-confirm-btn title-font" type="submit">${isEn ? 'Apply' : '적용'}</button>
+            <button id="ol-memo-clear-btn" class="ol-memo-clear-btn title-font${this.activeStatusText ? '' : ' hidden'}" type="button">${isEn ? 'Clear' : '해제'}</button>
           </form>
-          <div class="ol-trace-action-box">
-            <button id="ol-leave-trace-btn" class="ol-leave-trace-btn title-font" type="button">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                <path d="M12 3C7.03 3 3 7.03 3 12c0 2.8 1.28 5.3 3.29 6.95L12 22l5.71-3.05C19.72 17.3 21 14.8 21 12c0-4.97-4.03-9-9-9zm0 4v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-              <span>${isEn ? 'Leave Public Trace Here' : '이 자리에 공개 흔적 남기기'}</span>
-            </button>
-            <p class="ol-trace-notice-sub">${isEn ? 'Your nickname and memo will be shared on the beach as a trace letter' : '내 닉네임과 한마디가 해변에 잔상 편지로 공개됩니다'}</p>
-          </div>
         </div>
 
         <div id="ol-skip-capsule" class="ol-skip-capsule hidden" role="group" aria-label="${isEn ? 'Stone skipping timing capsule' : '물수제비 타이밍 캡슐'}">
@@ -385,6 +381,13 @@
               <path d="M5 10c2.5-3.5 6-3.5 8.5 0 2-2.2 4.5-2.2 6.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
             </svg>
             <span id="ol-stone-skip-label">${this._getSkipBtnLabelText()}</span>
+          </button>
+
+          <button id="ol-stand-btn" class="ol-floating-pill title-font" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span id="ol-stand-label">${isEn ? 'Stand' : '일어나기'}</span>
           </button>
         </div>
       `;
@@ -434,14 +437,9 @@
             }
             return;
           }
-          if (e.target.closest('#ol-leave-trace-btn')) {
-            const input = document.getElementById('ol-status-input');
-            const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
-            const textToLeave = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[5] : PRESET_CHIPS_KO[5]);
-            if (this.setPlayerStatusMemo(textToLeave) !== false) {
-              this.saveOceanLoungeTrace(textToLeave, true);
-              this.toggleMemoDrawer(false);
-            }
+          if (e.target.closest('#ol-memo-clear-btn')) {
+            this.clearPlayerStatusMemo();
+            this.toggleMemoDrawer(false);
             return;
           }
           if (e.target.closest('#ol-stone-skip-btn')) {
@@ -450,6 +448,16 @@
             }
             this.toggleMemoDrawer(false);
             this.startStoneSkip();
+            return;
+          }
+          if (e.target.closest('#ol-stand-btn')) {
+            if (this.app && typeof this.app.closeChillTimerPopover === 'function') {
+              this.app.closeChillTimerPopover();
+            }
+            this.toggleMemoDrawer(false);
+            if (this.app && typeof this.app.toggleBeachTowelRest === 'function') {
+              this.app.toggleBeachTowelRest(true, false);
+            }
             return;
           }
         });
@@ -479,6 +487,9 @@
             e.stopPropagation();
             this.tryHitStoneSkip();
           }
+        });
+        window.addEventListener('resize', () => {
+          this._syncSkipBtnLabelText();
         });
       }
     },
@@ -682,6 +693,10 @@
       if (memoBtnLabel) {
         memoBtnLabel.textContent = this._getMemoBtnLabelText();
       }
+      const clearBtn = document.getElementById('ol-memo-clear-btn');
+      if (clearBtn) {
+        clearBtn.classList.remove('hidden');
+      }
       document.querySelectorAll('#ocean-lounge-bar .ol-status-chip').forEach(btn => {
         btn.classList.toggle('active', String(btn.textContent || '').trim() === clean);
       });
@@ -690,6 +705,47 @@
       this._statusBroadcastTimer = 0;
       this.broadcastCurrentStatus();
       return true;
+    },
+
+    clearPlayerStatusMemo() {
+      const app = this.app;
+      this.activeStatusText = '';
+      this.statusElapsedSec = 0;
+      this.statusLastRenderedMin = 0;
+      this._statusBroadcastTimer = 0;
+
+      if (app && app.sound) {
+        app.sound.ensureReady();
+        app.sound.playPop();
+      }
+
+      const input = document.getElementById('ol-status-input');
+      if (input) {
+        input.value = '';
+      }
+      const memoBtnLabel = document.getElementById('ol-toggle-memo-label');
+      if (memoBtnLabel) {
+        memoBtnLabel.textContent = this._getMemoBtnLabelText();
+      }
+      const clearBtn = document.getElementById('ol-memo-clear-btn');
+      if (clearBtn) {
+        clearBtn.classList.add('hidden');
+      }
+      document.querySelectorAll('#ocean-lounge-bar .ol-status-chip').forEach(btn => {
+        btn.classList.remove('active');
+      });
+
+      if (app && app.playerLabel && app.playerLabel.bubble && this._showingPersistentStatusBubble) {
+        this._showingPersistentStatusBubble = false;
+        app.playerLabel.bubbleTimer = 0;
+        app.playerLabel.bubble.style.display = 'none';
+      }
+
+      if (app && !app.isChillMode && app.online && typeof app.online.sendAction === 'function') {
+        this._hasBroadcastedStatus = false;
+        const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
+        app.online.sendAction('pet', 'ol_clear', curSpace, '');
+      }
     },
 
     _renderPlayerStatusOverhead(force = false) {

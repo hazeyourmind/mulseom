@@ -740,7 +740,7 @@
       "depth_up": "위로",
       "depth_up_aria": "수면 또는 해변으로 올라가기",
       "dock_aria": "행동 및 수영 영법 바",
-      "dock_beach_towel": "타올눕기",
+      "dock_beach_towel": "눕기",
       "dock_decorate": "꾸미기",
       "dock_discard_exit": "저장하지 않고 나가기",
       "dock_dive": "잠수",
@@ -1040,7 +1040,9 @@
       "day": "윤슬낮",
       "kst_auto_toast_desc": "실제 한국 시각의 흐름에 따라 낮·노을·밤 바다 빛깔이 자연스럽게 바뀝니다.",
       "kst_auto_toast_title": "한국 시간({time})에 맞춰 {label}이 찾아왔어요",
+      "mode_auto": "실시간",
       "moonlight": "달빛밤",
+      "row_label": "하늘 빛깔",
       "short_day": "낮",
       "short_moonlight": "밤",
       "short_sunset": "노을",
@@ -2524,7 +2526,7 @@
       "depth_up": "Up",
       "depth_up_aria": "Swim up toward surface or beach",
       "dock_aria": "Action and Swim Style bar",
-      "dock_beach_towel": "Beach Towel",
+      "dock_beach_towel": "Lie",
       "dock_decorate": "Decorate",
       "dock_discard_exit": "Discard & Exit",
       "dock_dive": "Dive",
@@ -2824,7 +2826,9 @@
       "day": "Sunlit Day",
       "kst_auto_toast_desc": "Sky and ocean colors shift naturally with Korea Standard Time.",
       "kst_auto_toast_title": "{label} has arrived for KST ({time})",
+      "mode_auto": "Live",
       "moonlight": "Moonlit Night",
+      "row_label": "Sky Mood",
       "short_day": "Day",
       "short_moonlight": "Night",
       "short_sunset": "Dusk",
@@ -3924,7 +3928,7 @@
       return Promise.resolve(dicts[target]);
     }
     // [v6.15] index.html의 script[src*="js/i18n.js"] 또는 main.js 쿼리(?v=)를 동적으로 추출해 번역 캐시 버전 동기화
-    var localeVer = '589';
+    var localeVer = '590';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');
