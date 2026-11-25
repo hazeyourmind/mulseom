@@ -398,10 +398,39 @@ class OceanSoundEngine {
     this.sparklerTimer = null;
     this._sparklerActive = false;
     this.sunshowerTimer = null;
+    this.sunshowerAudioBuffer = null;
+    this._sunshowerRawArrayBuffer = null;
+    this._sunshowerLoadingPromise = null;
+    this._sunshowerBufferTriedFetch = false;
+    this._sunshowerWaitingCtxRunning = false;
+    this.sunshowerLoopSource = null;
+    this.sunshowerHp = null;
+    this.sunshowerLp = null;
+    this.sunshowerGain = null;
+    this._sunshowerAudioLevel = 0;
+    this._lastSunshowerGainUpdateMs = 0;
     this.natureAmbienceTimer = null;
     this._lastShootingStarAt = 0;
     this._lastChatSfxAt = 0;
     this._lastWhaleSplashAt = 0;
+    this._lastWhaleJumpAt = 0;
+    this._lastWhaleLandAt = 0;
+    this.whaleSplashLandBuffer = null;
+    this._whaleSplashLandRaw = null;
+    this._whaleSplashLandLoading = null;
+    this._whaleSplashLandTriedFetch = false;
+    this.whaleSplashJumpBuffer = null;
+    this._whaleSplashJumpRaw = null;
+    this._whaleSplashJumpLoading = null;
+    this._whaleSplashJumpTriedFetch = false;
+    this.stoneSkipHitBuffer = null;
+    this._stoneSkipHitRaw = null;
+    this._stoneSkipHitLoading = null;
+    this._stoneSkipHitTriedFetch = false;
+    this.stoneSkipEndBuffer = null;
+    this._stoneSkipEndRaw = null;
+    this._stoneSkipEndLoading = null;
+    this._stoneSkipEndTriedFetch = false;
     this.bubbleTimer = null;
     this.surfaceLapTimer = null;
     this.bowlTimer = null;
@@ -537,7 +566,8 @@ class OceanSoundEngine {
           this.whaleBus,
           this.sfxBus,
           this.campfireBus,
-          this.musicBoxBus
+          this.musicBoxBus,
+          this.sunshowerGain
         ].forEach(bus => {
           if (bus) bus.connect(busTarget);
         });
@@ -616,6 +646,13 @@ class OceanSoundEngine {
       clearTimeout(this.sunshowerTimer);
       this.sunshowerTimer = null;
     }
+    this._stopSunshowerLoopSource();
+    this.sunshowerLoopSource = null;
+    this._sunshowerWaitingCtxRunning = false;
+    this._lastSunshowerGainUpdateMs = 0;
+    this.sunshowerHp = null;
+    this.sunshowerLp = null;
+    this.sunshowerGain = null;
     if (this.natureAmbienceTimer) {
       clearTimeout(this.natureAmbienceTimer);
       this.natureAmbienceTimer = null;
@@ -789,6 +826,8 @@ class OceanSoundEngine {
     }
     this._stopCampfireLoopSource();
     this._stopMusicBoxLoop();
+    this._stopSunshowerLoopSource();
+    this._lastSunshowerGainUpdateMs = 0;
     if (this._html5UnlockAudio) {
       try { this._html5UnlockAudio.pause(); } catch (e) {}
     }
@@ -819,6 +858,7 @@ class OceanSoundEngine {
         this.sfxBus,
         this.campfireBus,
         this.musicBoxBus,
+        this.sunshowerGain,
         this.immersionFilter,
         this.spotThemeFilter,
         this.meditationReverbWet,
@@ -927,6 +967,10 @@ class OceanSoundEngine {
       const spotToRestore = this.currentSpotId;
       this.currentSpotId = null;
       this.setSecretSpotAudio(spotToRestore);
+    }
+    if (this._sunshowerAudioLevel > 0.005 && (!this.sunshowerLoopSource || this.sunshowerLoopSource.context !== this.ctx)) {
+      this._lastSunshowerGainUpdateMs = 0;
+      this.setSunshowerAudio(this._sunshowerAudioLevel, this.waterMode);
     }
   }
 
@@ -3039,7 +3083,22 @@ class OceanSoundEngine {
     this.glideGain = null;
     this.rainToneFilter = null;
     this.rainWhisperGain = null;
-    this._sunshowerAudioLevel = 0;
+    this._sunshowerAudioLevel = this._sunshowerAudioLevel || 0;
+
+    // 여우비(물섬 낮·노을 비 오는 시간) 실제 빗소리 전용 부드러운 필터·버스 체인
+    this.sunshowerHp = this.ctx.createBiquadFilter();
+    this.sunshowerHp.type = 'highpass';
+    this.sunshowerHp.frequency.value = 110;
+    this.sunshowerHp.Q.value = 0.5;
+    this.sunshowerLp = this.ctx.createBiquadFilter();
+    this.sunshowerLp.type = 'lowpass';
+    this.sunshowerLp.frequency.value = this.waterMode === 'underwater' ? 580 : 4200;
+    this.sunshowerLp.Q.value = 0.42;
+    this.sunshowerGain = this.ctx.createGain();
+    this.sunshowerGain.gain.value = 0.0;
+    this.sunshowerHp.connect(this.sunshowerLp);
+    this.sunshowerLp.connect(this.sunshowerGain);
+    this.sunshowerGain.connect(this.masterPreBus || this.masterGain);
 
     this.enabled = true;
     this._applyMixGains(0.05);
@@ -3050,6 +3109,10 @@ class OceanSoundEngine {
     this._scheduleNatureAmbience();
     this.musicBoxTineClips = this._createMusicBoxTineClips();
     this._ensureCampfireAudioBuffer();
+    this._ensureSunshowerAudioBuffer();
+    this._ensureWhaleSplashLandBuffer();
+    this._ensureWhaleSplashJumpBuffer();
+    this._ensureStoneSkipBuffers();
     this._ensureMusicBoxAudioBuffer().then(buf => {
       if (!buf || !this.ctx || this.ctx.state !== 'running' || this._isBackgrounded || !this.enabled || this.userMuted || this.musicBoxMuted) return;
       if ((this.waterMode === 'land' || this.waterMode === 'surface') && (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)) {
@@ -3062,6 +3125,10 @@ class OceanSoundEngine {
     }
     if ((this.waterMode === 'land' || this.waterMode === 'surface') && (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)) {
       this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
+    }
+    if (this._sunshowerAudioLevel > 0.005) {
+      this._lastSunshowerGainUpdateMs = 0;
+      this.setSunshowerAudio(this._sunshowerAudioLevel, this.waterMode);
     }
   }
 
@@ -3583,6 +3650,10 @@ class OceanSoundEngine {
     this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
     this._lastMusicBoxGainUpdateMs = 0;
     this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
+    if (this._sunshowerAudioLevel > 0.003) {
+      this._lastSunshowerGainUpdateMs = 0;
+      this.setSunshowerAudio(this._sunshowerAudioLevel, this.waterMode);
+    }
     return this.enabled;
   }
 
@@ -3674,13 +3745,254 @@ class OceanSoundEngine {
     });
   }
 
-  // 여우비 소리: 인위적인 합성 빗방울·노이즈 없이 비활성화 유지 (필요 시 실제 녹음 빗소리 샘플로 대체 가능)
-  setSunshowerAudio(intensity = 0) {
+  // =========================================================================
+  // 물섬 여우비(비 오는 시간) 전용 실제 빗소리 ASMR (assets/sunshower_rain.mp3)
+  // =========================================================================
+  _ensureSunshowerAudioBuffer() {
+    if (this.sunshowerAudioBuffer) {
+      return Promise.resolve(this.sunshowerAudioBuffer);
+    }
+    if (this._sunshowerLoadingPromise) {
+      return this._sunshowerLoadingPromise;
+    }
+
+    const loadTask = (async () => {
+      try {
+        if (!this._sunshowerRawArrayBuffer && !this._sunshowerBufferTriedFetch && typeof fetch === 'function') {
+          this._sunshowerBufferTriedFetch = true;
+          const res = await fetch('assets/sunshower_rain.mp3?v=548');
+          if (!res.ok) return null;
+          this._sunshowerRawArrayBuffer = await res.arrayBuffer();
+        }
+        if (!this._sunshowerRawArrayBuffer || !this.ctx || this.ctx.state === 'closed') {
+          return null;
+        }
+
+        const rawCopy = this._sunshowerRawArrayBuffer.slice(0);
+        const decoded = await new Promise((resolve, reject) => {
+          try {
+            const p = this.ctx.decodeAudioData(
+              rawCopy,
+              buf => resolve(buf),
+              err => reject(err)
+            );
+            if (p && typeof p.then === 'function') {
+              p.then(resolve).catch(reject);
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+        if (!decoded || !this.ctx || this.ctx.state === 'closed') return null;
+
+        // MP3 앞뒤 패딩(~28ms) 제거 및 1.8초 이퀄파워 크로스페이드로 부드러운 무봉제 루프 생성 (~30.5초)
+        const sr = decoded.sampleRate || 48000;
+        const trimSamples = Math.min(Math.floor(sr * 0.028), Math.floor(decoded.length * 0.04));
+        const xfadeSamples = Math.min(Math.floor(sr * 1.8), Math.floor(decoded.length * 0.12));
+        const usableLen = decoded.length - trimSamples * 2;
+        const finalLen = usableLen - xfadeSamples;
+
+        if (finalLen > sr * 4) {
+          const numCh = decoded.numberOfChannels || 2;
+          const seamlessBuf = this.ctx.createBuffer(numCh, finalLen, sr);
+          for (let ch = 0; ch < numCh; ch++) {
+            const srcData = decoded.getChannelData(ch);
+            const dstData = seamlessBuf.getChannelData(ch);
+            const bodyStart = trimSamples + xfadeSamples;
+            for (let i = 0; i < finalLen; i++) {
+              dstData[i] = srcData[bodyStart + i];
+            }
+            for (let i = 0; i < xfadeSamples; i++) {
+              const t = i / xfadeSamples;
+              const fadeOut = Math.cos(t * Math.PI * 0.5);
+              const fadeIn = Math.sin(t * Math.PI * 0.5);
+              const tailIdx = finalLen - xfadeSamples + i;
+              dstData[tailIdx] = dstData[tailIdx] * fadeOut + srcData[trimSamples + i] * fadeIn;
+            }
+          }
+          this.sunshowerAudioBuffer = seamlessBuf;
+        } else {
+          this.sunshowerAudioBuffer = decoded;
+        }
+        return this.sunshowerAudioBuffer;
+      } catch (e) {
+        return null;
+      } finally {
+        this._sunshowerLoadingPromise = null;
+      }
+    })();
+
+    this._sunshowerLoadingPromise = loadTask;
+    return loadTask;
+  }
+
+  _startSunshowerLoopSource() {
+    if (this.sunshowerLoopSource) {
+      if (this.sunshowerLoopSource.context !== this.ctx) {
+        this._stopSunshowerLoopSource();
+      } else {
+        return;
+      }
+    }
+    if (
+      !this.ctx ||
+      this.ctx.state === 'closed' ||
+      this._isBackgrounded ||
+      this._isBackgroundSuspended ||
+      !this.enabled ||
+      this.userMuted ||
+      this.isLoadingScreenMode ||
+      (this._sunshowerAudioLevel || 0) <= 0.003 ||
+      !this.sunshowerHp
+    ) {
+      return;
+    }
+
+    if (this.ctx.state !== 'running') {
+      if (!this._sunshowerWaitingCtxRunning && typeof this.ctx.addEventListener === 'function') {
+        this._sunshowerWaitingCtxRunning = true;
+        const targetCtx = this.ctx;
+        const onRun = () => {
+          if (this.ctx !== targetCtx) {
+            this._sunshowerWaitingCtxRunning = false;
+            return;
+          }
+          if (targetCtx.state === 'running') {
+            this._sunshowerWaitingCtxRunning = false;
+            targetCtx.removeEventListener('statechange', onRun);
+            this._lastSunshowerGainUpdateMs = 0;
+            this.setSunshowerAudio(this._sunshowerAudioLevel, this.waterMode);
+          }
+        };
+        targetCtx.addEventListener('statechange', onRun);
+      }
+      return;
+    }
+
+    if (!this.sunshowerAudioBuffer) {
+      this._ensureSunshowerAudioBuffer().then(buf => {
+        if (buf && (this._sunshowerAudioLevel || 0) > 0.003) {
+          this._startSunshowerLoopSource();
+        }
+      });
+      return;
+    }
+
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.sunshowerAudioBuffer;
+      const dur = Math.max(0.5, this.sunshowerAudioBuffer.duration || 1);
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = dur;
+      src.connect(this.sunshowerHp);
+      src.onended = () => {
+        if (this.sunshowerLoopSource === src) {
+          this.sunshowerLoopSource = null;
+        }
+      };
+      const startOffset = ((Date.now() * 0.001) % Math.max(0.2, dur - 0.1));
+      src.start(this.ctx.currentTime, startOffset);
+      this.sunshowerLoopSource = src;
+      if (Array.isArray(this._loopSources)) {
+        this._loopSources.push(src);
+      }
+    } catch (e) {
+      this.sunshowerLoopSource = null;
+    }
+  }
+
+  _stopSunshowerLoopSource() {
+    const src = this.sunshowerLoopSource;
+    this.sunshowerLoopSource = null;
+    if (!src) return;
+    try {
+      src.onended = null;
+      src.stop(0);
+    } catch (e) {}
+    try {
+      src.disconnect();
+    } catch (e) {}
+    if (Array.isArray(this._loopSources)) {
+      const idx = this._loopSources.indexOf(src);
+      if (idx >= 0) this._loopSources.splice(idx, 1);
+    }
+  }
+
+  // 비 오는 시간(여우비, world.sunshowerState) 동안에만 업로드된 빗소리 음원을 작고 은은하게 재생
+  setSunshowerAudio(intensity = 0, waterMode = this.waterMode) {
     const clamped = Math.max(0, Math.min(1, Number(intensity) || 0));
+    const prevLevel = this._sunshowerAudioLevel || 0;
     this._sunshowerAudioLevel = clamped;
     if (this.sunshowerTimer) {
       clearTimeout(this.sunshowerTimer);
       this.sunshowerTimer = null;
+    }
+
+    if (clamped <= 0.003 && !this.sunshowerLoopSource && prevLevel <= 0.003) {
+      return;
+    }
+
+    if (!this.ctx || !this.sunshowerGain) return;
+
+    const mode = waterMode || this.waterMode || 'land';
+    const modeChanged = this._lastSunshowerMode !== mode;
+    this._lastSunshowerMode = mode;
+
+    const canPlay = Boolean(
+      this.ctx &&
+      this.ctx.state !== 'closed' &&
+      this.enabled &&
+      !this.userMuted &&
+      !this.isLoadingScreenMode &&
+      !this._isBackgrounded &&
+      clamped > 0.003
+    );
+
+    const now = this.ctx.currentTime;
+    if (!canPlay) {
+      try {
+        this.sunshowerGain.gain.cancelScheduledValues(now);
+        this.sunshowerGain.gain.setTargetAtTime(0.0, now, 0.14);
+      } catch (e) {
+        this.sunshowerGain.gain.value = 0.0;
+      }
+      this._stopSunshowerLoopSource();
+      this._lastSunshowerGainUpdateMs = 0;
+      return;
+    }
+
+    if (!this.sunshowerLoopSource || this.sunshowerLoopSource.context !== this.ctx) {
+      this._startSunshowerLoopSource();
+    }
+
+    const nowMs = Date.now();
+    const crossedZero = prevLevel <= 0.003 && clamped > 0.003;
+    if (!crossedZero && !modeChanged && nowMs - (this._lastSunshowerGainUpdateMs || 0) < 120) {
+      return;
+    }
+    this._lastSunshowerGainUpdateMs = nowMs;
+
+    const duck = typeof this._computeWaveDuckFactor === 'function'
+      ? Math.max(0.45, this._computeWaveDuckFactor())
+      : 1.0;
+    const baseGain = mode === 'underwater' ? 0.09 : 0.28;
+    const targetGain = baseGain * clamped * duck;
+    const targetLp = mode === 'underwater' ? 580 : (this.moodId === 'sunset' ? 3600 : 4200);
+
+    try {
+      this.sunshowerGain.gain.cancelScheduledValues(now);
+      this.sunshowerGain.gain.setTargetAtTime(targetGain, now, crossedZero ? 0.35 : 0.18);
+    } catch (e) {
+      this.sunshowerGain.gain.value = targetGain;
+    }
+    if (this.sunshowerLp) {
+      try {
+        this.sunshowerLp.frequency.cancelScheduledValues(now);
+        this.sunshowerLp.frequency.setTargetAtTime(targetLp, now, modeChanged ? 0.22 : 0.35);
+      } catch (e) {
+        this.sunshowerLp.frequency.value = targetLp;
+      }
     }
   }
 
@@ -4417,8 +4729,11 @@ class OceanSoundEngine {
     const scaleMul = isLand ? 0.78 : 1.0;
 
     if (type === 'whalebreach') {
-      // 대왕 혹등고래 도약: 깊은 고래 울림 + 따뜻한 5도 화음
-      this._playDistantWhaleCall(0.072 * scaleMul, false, this.sfxBus);
+      // 대왕 혹등고래 도약: 수중이면 수중 메아리 버스를 탄 깊은 고래 울림 + 따뜻한 5도 화음
+      const whaleBusTarget = this.waterMode === 'underwater'
+        ? (this.whaleEchoInput || this.sfxBus)
+        : this.sfxBus;
+      this._playDistantWhaleCall(0.072 * scaleMul, false, whaleBusTarget);
       [293.66, 440.00, 554.37, 659.25].forEach((freq, idx) => {
         setTimeout(() => {
           if (!this.ctx || !this.enabled || this._isBackgrounded) return;
@@ -4448,20 +4763,114 @@ class OceanSoundEngine {
     });
   }
 
-  // 대왕 혹등고래 도약('jump') 및 수면 낙하 물보라('land') 원거리 웅장한 해양 스웰 (바람 소리 0%)
+  // 혹등고래 도약·낙하 실사 스플래시 버퍼 공용 로더
+  _ensureWhaleSplashBuffer(kind, assetUrl) {
+    const bufKey = kind === 'jump' ? 'whaleSplashJumpBuffer' : 'whaleSplashLandBuffer';
+    const rawKey = kind === 'jump' ? '_whaleSplashJumpRaw' : '_whaleSplashLandRaw';
+    const loadKey = kind === 'jump' ? '_whaleSplashJumpLoading' : '_whaleSplashLandLoading';
+    const triedKey = kind === 'jump' ? '_whaleSplashJumpTriedFetch' : '_whaleSplashLandTriedFetch';
+
+    if (this[bufKey]) {
+      return Promise.resolve(this[bufKey]);
+    }
+    if (this[loadKey]) {
+      return this[loadKey];
+    }
+
+    const loadTask = (async () => {
+      try {
+        if (!this[rawKey] && !this[triedKey] && typeof fetch === 'function') {
+          this[triedKey] = true;
+          const res = await fetch(assetUrl);
+          if (!res.ok) return null;
+          this[rawKey] = await res.arrayBuffer();
+        }
+        if (!this[rawKey] || !this.ctx || this.ctx.state === 'closed') {
+          return null;
+        }
+        const rawCopy = this[rawKey].slice(0);
+        const decoded = await new Promise((resolve, reject) => {
+          try {
+            const p = this.ctx.decodeAudioData(
+              rawCopy,
+              buf => resolve(buf),
+              err => reject(err)
+            );
+            if (p && typeof p.then === 'function') {
+              p.then(resolve).catch(reject);
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+        if (!decoded || !this.ctx || this.ctx.state === 'closed') return null;
+        this[bufKey] = decoded;
+        return this[bufKey];
+      } catch (e) {
+        return null;
+      } finally {
+        this[loadKey] = null;
+      }
+    })();
+
+    this[loadKey] = loadTask;
+    return loadTask;
+  }
+
+  // 혹등고래 수면 낙하 실사 입수음(assets/whale_splash_land.m4a) 로드·디코딩 및 캐시
+  _ensureWhaleSplashLandBuffer() {
+    return this._ensureWhaleSplashBuffer('land', 'assets/whale_splash_land.m4a?v=550');
+  }
+
+  // 혹등고래 수면 도약 실사 물결음(assets/whale_splash_jump.m4a) 로드·디코딩 및 캐시
+  _ensureWhaleSplashJumpBuffer() {
+    return this._ensureWhaleSplashBuffer('jump', 'assets/whale_splash_jump.m4a?v=550');
+  }
+
+  // 대왕 혹등고래 도약('jump') 및 수면 낙하 물보라('land') 100% 실사 물소리 + 원거리 코사인 거리 감쇠 (수중 시 수중 메아리 고래 울림)
   playWhaleBreachSplash(worldPos = null, phase = 'land') {
     if (!this.ctx || !this.enabled || this.userMuted || this._isBackgrounded || this.isLoadingScreenMode) return;
-    if (this.waterMode === 'underwater') return;
     const nowMs = Date.now();
-    if (nowMs - (this._lastWhaleSplashAt || 0) < 1600) return;
+    if (phase === 'jump') {
+      if (nowMs - (this._lastWhaleJumpAt || 0) < 1200) return;
+      this._lastWhaleJumpAt = nowMs;
+    } else {
+      if (nowMs - (this._lastWhaleLandAt || 0) < 1200) return;
+      this._lastWhaleLandAt = nowMs;
+    }
     this._lastWhaleSplashAt = nowMs;
+    if (this.waterMode === 'underwater') {
+      this._playDistantWhaleCall(phase === 'jump' ? 0.068 : 0.054, true, this.whaleEchoInput || this.sfxBus);
+      return;
+    }
 
     const now = this.ctx.currentTime;
     const pan = worldPos ? this._computeCameraPan(worldPos, 0.55, 16.0) : 0;
+    let distAtten = 1.0;
+    if (worldPos && Number.isFinite(Number(worldPos.x)) && Number.isFinite(Number(worldPos.z))) {
+      const lx = this.listenerPos ? (Number(this.listenerPos.x) || 0) : 0;
+      const ly = this.listenerPos ? (Number(this.listenerPos.y) || 0) : 0;
+      const lz = this.listenerPos ? (Number(this.listenerPos.z) || 0) : 0;
+      const dist = Math.hypot(Number(worldPos.x) - lx, (Number(worldPos.y) || 0) - ly, Number(worldPos.z) - lz);
+      if (dist > 22) {
+        const norm = Math.max(0, Math.min(1, (dist - 22) / 30));
+        distAtten = 0.52 + 0.48 * 0.5 * (1 + Math.cos(Math.PI * norm));
+      }
+    }
 
     if (phase === 'jump') {
-      // 수면을 박차고 오르는 은은한 고래 노래 + 수면 가름 물결
-      this._playDistantWhaleCall(0.048, true, this.sfxBus);
+      if (this.whaleSplashJumpBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.whaleSplashJumpBuffer;
+        src.playbackRate.value = 0.97 + Math.random() * 0.06;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.24 * distAtten, now);
+        src.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, pan);
+        src.start(now);
+        return;
+      }
+      this._ensureWhaleSplashJumpBuffer();
       if (this.gentleWaveClips && this.gentleWaveClips.length > 0) {
         const src = this.ctx.createBufferSource();
         src.buffer = this.gentleWaveClips[0];
@@ -4471,7 +4880,7 @@ class OceanSoundEngine {
         lp.frequency.value = 980;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.085, now + 0.22);
+        g.gain.linearRampToValueAtTime(0.085 * distAtten, now + 0.22);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
         src.connect(lp);
         lp.connect(g);
@@ -4481,24 +4890,20 @@ class OceanSoundEngine {
       return;
     }
 
-    // 낙하 스플래시('land'): 멀리서 묵직하게 울리는 '풍덩-' 저역 수압 스웰 + 순수 물보라 클립
-    const thumpOsc = this.ctx.createOscillator();
-    const thumpLp = this.ctx.createBiquadFilter();
-    const thumpGain = this.ctx.createGain();
-    thumpOsc.type = 'sine';
-    thumpOsc.frequency.setValueAtTime(118, now);
-    thumpOsc.frequency.exponentialRampToValueAtTime(46, now + 0.42);
-    thumpLp.type = 'lowpass';
-    thumpLp.frequency.value = 220;
-    thumpGain.gain.setValueAtTime(0.0001, now);
-    thumpGain.gain.linearRampToValueAtTime(0.115, now + 0.045);
-    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-    thumpOsc.connect(thumpLp);
-    thumpLp.connect(thumpGain);
-    this._connectToBusWithPan(thumpGain, this.sfxBus, pan);
-    thumpOsc.start(now);
-    thumpOsc.stop(now + 0.58);
+    // 낙하 스플래시('land'): 100% 실사 3-A 입수음(assets/whale_splash_land.m4a)
+    if (this.whaleSplashLandBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.whaleSplashLandBuffer;
+      src.playbackRate.value = 0.97 + Math.random() * 0.06;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.26 * distAtten, now);
+      src.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, pan);
+      src.start(now);
+      return;
+    }
 
+    this._ensureWhaleSplashLandBuffer();
     if (this.gentleWaveClips && this.gentleWaveClips.length > 0) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.gentleWaveClips[0];
@@ -4507,13 +4912,13 @@ class OceanSoundEngine {
       lp.type = 'lowpass';
       lp.frequency.value = 1150;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now + 0.04);
-      g.gain.linearRampToValueAtTime(0.14, now + 0.26);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
+      g.gain.setValueAtTime(0.0001, now + 0.02);
+      g.gain.linearRampToValueAtTime(0.14 * distAtten, now + 0.20);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
       src.connect(lp);
       lp.connect(g);
       this._connectToBusWithPan(g, this.sfxBus, pan);
-      src.start(now + 0.04, 0.30, 2.35);
+      src.start(now + 0.02, 0.30, 2.25);
     }
   }
 
@@ -5310,6 +5715,179 @@ class OceanSoundEngine {
       g.connect(this.sfxBus);
       src.start(t1, Math.random() * 4.0, 0.21);
     }
+  }
+
+  // =========================================================================
+  // 오션뷰 라운지 물수제비 전용 우드 실로폰 연타 상승 & 1-C 영롱한 3음 상승 마무리
+  // =========================================================================
+  _ensureStoneSkipBuffer(kind, assetUrl) {
+    const isEnd = kind === 'end';
+    const bufKey = isEnd ? 'stoneSkipEndBuffer' : 'stoneSkipHitBuffer';
+    const rawKey = isEnd ? '_stoneSkipEndRaw' : '_stoneSkipHitRaw';
+    const loadKey = isEnd ? '_stoneSkipEndLoading' : '_stoneSkipHitLoading';
+    const triedKey = isEnd ? '_stoneSkipEndTriedFetch' : '_stoneSkipHitTriedFetch';
+
+    if (this[bufKey]) {
+      return Promise.resolve(this[bufKey]);
+    }
+    if (this[loadKey]) {
+      return this[loadKey];
+    }
+
+    const loadTask = (async () => {
+      try {
+        if (!this[rawKey] && !this[triedKey] && typeof fetch === 'function') {
+          this[triedKey] = true;
+          const res = await fetch(assetUrl);
+          if (!res.ok) return null;
+          this[rawKey] = await res.arrayBuffer();
+        }
+        if (!this[rawKey] || !this.ctx || this.ctx.state === 'closed') {
+          return null;
+        }
+        const rawCopy = this[rawKey].slice(0);
+        const decoded = await new Promise((resolve, reject) => {
+          try {
+            const p = this.ctx.decodeAudioData(
+              rawCopy,
+              buf => resolve(buf),
+              err => reject(err)
+            );
+            if (p && typeof p.then === 'function') {
+              p.then(resolve).catch(reject);
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+        if (!decoded || !this.ctx || this.ctx.state === 'closed') return null;
+        this[bufKey] = decoded;
+        return this[bufKey];
+      } catch (e) {
+        return null;
+      } finally {
+        this[loadKey] = null;
+      }
+    })();
+
+    this[loadKey] = loadTask;
+    return loadTask;
+  }
+
+  _ensureStoneSkipBuffers() {
+    this._ensureStoneSkipBuffer('hit', 'assets/stone_skip_hit.m4a?v=587');
+    this._ensureStoneSkipBuffer('end', 'assets/stone_skip_end.m4a?v=587');
+  }
+
+  // 1~8연타는 C5 -> E6 오음계를 차곡차곡 오르고, 9연타 이상의 고연타는 상단 맑은 음역(G5 ~ G6)을 순환해 귀 시림 방지
+  _getStoneSkipRateForCombo(combo) {
+    const c = Math.max(1, Math.floor(Number(combo) || 1));
+    const baseLadder = [
+      1.00000, // 1연타 C5
+      1.12246, // 2연타 D5
+      1.25992, // 3연타 E5
+      1.49831, // 4연타 G5
+      1.68179, // 5연타 A5
+      2.00000, // 6연타 C6
+      2.24492, // 7연타 D6
+      2.51984  // 8연타 E6
+    ];
+    if (c <= baseLadder.length) {
+      return baseLadder[c - 1];
+    }
+    const highCycle = [
+      2.99661, // G6
+      1.49831, // G5
+      1.68179, // A5
+      2.00000, // C6
+      2.24492, // D6
+      2.51984  // E6
+    ];
+    return highCycle[(c - baseLadder.length - 1) % highCycle.length];
+  }
+
+  _playSingleStoneSkipXylo(rate, gainVal, delaySec = 0, pan = 0) {
+    if (!this.ctx || !this.enabled || this.userMuted || this._isBackgrounded || !this.sfxBus) return;
+    const t0 = this.ctx.currentTime + Math.max(0, delaySec);
+    if (this.stoneSkipHitBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.stoneSkipHitBuffer;
+      src.playbackRate.setValueAtTime(rate, t0);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainVal, t0);
+      if (rate > 2.4) {
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(5200, t0);
+        src.connect(lp);
+        lp.connect(g);
+      } else {
+        src.connect(g);
+      }
+      this._connectToBusWithPan(g, this.sfxBus, pan);
+      src.start(t0);
+      return;
+    }
+    this._ensureStoneSkipBuffers();
+    setTimeout(() => {
+      if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+      this._playWarmChimeNote(523.25 * rate, gainVal * 0.22, 0.34, pan, this.sfxBus);
+    }, Math.round(delaySec * 1000));
+  }
+
+  // 물수제비 첫 투척 준비음: 잔잔하고 가벼운 우드 터치 (G4)
+  playStoneSkipThrow(pan = 0) {
+    if (!this.ensureReady()) return;
+    this._ensureStoneSkipBuffers();
+    this._playSingleStoneSkipXylo(0.74915, 0.14, 0, pan);
+  }
+
+  // 물수제비 수면 튕김 성공: 맑은 우드 실로폰 오음계 상승 (퍼펙트 시 2연속 '토-동↗!')
+  playStoneSkipBounce(combo = 1, isPerfect = false, pan = 0) {
+    if (!this.ensureReady()) return;
+    const c = Math.max(1, Math.floor(Number(combo) || 1));
+    const safePan = Math.max(-0.25, Math.min(0.25, Number(pan) || 0));
+    if (isPerfect && c >= 2) {
+      const r1 = this._getStoneSkipRateForCombo(c - 1);
+      const r2 = this._getStoneSkipRateForCombo(c);
+      this._playSingleStoneSkipXylo(r1, 0.21, 0, safePan - 0.04);
+      this._playSingleStoneSkipXylo(r2, 0.25, 0.068, safePan + 0.04);
+    } else {
+      const r = this._getStoneSkipRateForCombo(c);
+      this._playSingleStoneSkipXylo(r, 0.24, 0, safePan);
+    }
+  }
+
+  // 물수제비 라운드 종료: 1연타 이상 성공 시 1-C 영롱한 3음 상승 반짝임('티리링↗~'), 0연타 입수 시 담백한 물방울 단음
+  playStoneSkipFinish(finalCombo = 0, pan = 0) {
+    if (!this.ensureReady()) return;
+    const c = Math.max(0, Math.floor(Number(finalCombo) || 0));
+    const safePan = Math.max(-0.25, Math.min(0.25, Number(pan) || 0));
+
+    if (c >= 1) {
+      if (this.stoneSkipEndBuffer) {
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.stoneSkipEndBuffer;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.25, now);
+        src.connect(g);
+        this._connectToBusWithPan(g, this.sfxBus, safePan);
+        src.start(now);
+        return;
+      }
+      this._ensureStoneSkipBuffers();
+      [783.99, 1046.50, 1318.51].forEach((freq, idx) => {
+        setTimeout(() => {
+          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+          this._playWarmChimeNote(freq, 0.042 + idx * 0.005, 0.45, safePan + (idx - 1) * 0.05, this.sfxBus);
+        }, idx * 62);
+      });
+      return;
+    }
+
+    // 0연타('퐁당!') 시에는 처지지 않는 부드러운 단음 터치만 가볍게 재생
+    this._playSingleStoneSkipXylo(1.0, 0.13, 0, safePan);
   }
 
   playBubble(worldPos = null) {
