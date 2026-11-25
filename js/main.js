@@ -6459,11 +6459,15 @@ class OceanMetaverseApp {
     const chillTimeLabel = document.getElementById('chill-time-label');
     const chillTimeSvg = document.getElementById('chill-time-svg');
     const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
-    const shortMoodName = mulseomT('mood.short_' + mood.id, fallbackShort);
+    const shortMoodKey = 'mood.short_' + mood.id;
+    const shortMoodName = mulseomT(shortMoodKey, fallbackShort);
     if (chillBtnEl) {
       chillBtnEl.classList.toggle('manual-sky', !this.autoKoreaTimeMood);
     }
-    if (chillTimeLabel) chillTimeLabel.textContent = shortMoodName;
+    if (chillTimeLabel) {
+      chillTimeLabel.setAttribute('data-i18n', shortMoodKey);
+      chillTimeLabel.textContent = shortMoodName;
+    }
     if (chillTimeSvg) {
       if (mood.id === 'sunset') {
         chillTimeSvg.innerHTML = '<path d="M12 3v3M5.64 6.64l2.12 2.12M18.36 6.64l-2.12 2.12M4 14a8 8 0 0 1 16 0M2 18h20M6 21h12"></path>';
@@ -6473,13 +6477,6 @@ class OceanMetaverseApp {
         chillTimeSvg.innerHTML = '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>';
       }
     }
-
-    const activeMoodMode = this.autoKoreaTimeMood ? 'auto' : mood.id;
-    document.querySelectorAll('#mixer-mood-row .mixer-mood-chip[data-mood-mode]').forEach(chip => {
-      const isAct = chip.getAttribute('data-mood-mode') === activeMoodMode;
-      chip.classList.toggle('active', isAct);
-      chip.setAttribute('aria-pressed', isAct ? 'true' : 'false');
-    });
   }
 
   _syncKoreaTimeMood(instant = false) {
@@ -7723,13 +7720,6 @@ class OceanMetaverseApp {
         chip.classList.toggle('active', chip.getAttribute('data-preset') === this.sound.presetId);
       });
 
-      const currentMoodObj = OCEAN_MOODS[this.moodIndex] || OCEAN_MOODS[0];
-      const activeMoodMode = this.autoKoreaTimeMood ? 'auto' : (currentMoodObj ? currentMoodObj.id : 'day');
-      modal.querySelectorAll('#mixer-mood-row .mixer-mood-chip[data-mood-mode]').forEach(chip => {
-        const isAct = chip.getAttribute('data-mood-mode') === activeMoodMode;
-        chip.classList.toggle('active', isAct);
-        chip.setAttribute('aria-pressed', isAct ? 'true' : 'false');
-      });
       const adminMiracleBtn = document.getElementById('mixer-admin-miracle-btn');
       if (adminMiracleBtn) {
         const isAdminTest = Boolean(window.Game && window.Game.ADMIN_TEST_MODE);
@@ -7771,14 +7761,6 @@ class OceanMetaverseApp {
         const presetId = chip.getAttribute('data-preset');
         this.sound.applyPreset(presetId);
         this._saveUserProfile();
-        syncMixerControls();
-      });
-    });
-
-    modal.querySelectorAll('#mixer-mood-row .mixer-mood-chip[data-mood-mode]').forEach(chip => {
-      chip.addEventListener('click', () => {
-        const mode = chip.getAttribute('data-mood-mode') || 'auto';
-        this.setOceanMoodMode(mode);
         syncMixerControls();
       });
     });
