@@ -213,7 +213,7 @@
     }
     if (typeof window !== 'undefined' && window.location) {
       const h = String(window.location.hostname || '');
-      if (h.includes('dev.') || h === 'localhost' || h === '127.0.0.1' || h.endsWith('.mulseom.pages.dev')) {
+      if (/^dev\.[a-z0-9-]+\.pages\.dev$/i.test(h) || h === 'localhost' || h === '127.0.0.1' || h === '[::1]') {
         return 'https://mulseom-realtime-dev.hazeyourmind.workers.dev';
       }
     }

@@ -192,7 +192,7 @@ const KOR_PHONE_PHONETIC = /(?:공일공|영일영|공일영|제로원제로)|(?
 const SAFE_DATE_TIME_STRIP = /\b20\d{2}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일?|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*시\s*\d{1,2}\s*분/g;
 
 // 6) 광고 · 외부 링크 패턴
-const URL_LINK_PATTERN = /https?:\/\/|www\.|(?:^|[^@a-zA-Z0-9._+-])[a-zA-Z0-9-]{2,}\s*\.\s*(?:com|net|org|kr|co\.kr|go\.kr|or\.kr|me|io|gg|xyz|shop|store|site|link|page|app|dev|tv|cc|ly|to|gl|be|fm|ai|club|info|biz)\b|(?:bit\.ly|tinyurl|t\.me|open\.kakao|discord\.gg|naver\.me|forms\.gle|youtu\.be|linktr\.ee)/i;
+const URL_LINK_PATTERN = /https?:\/\/|\bwww\.[a-zA-Z0-9-]|(?:^|[^@a-zA-Z0-9._+-])[a-zA-Z0-9-]{2,}\s*\.\s*(?:com|net|org|kr|co\.kr|go\.kr|or\.kr|me|io|gg|xyz|shop|store|site|link|page|app|dev|tv|cc|ly|to|gl|be|fm|ai|club|info|biz)\b|(?:bit\.ly|tinyurl|t\.me|open\.kakao|discord\.gg|naver\.me|forms\.gle|youtu\.be|linktr\.ee)/i;
 const AD_SPAM_WORDS = [
   '무료나눔', '무료증정', '수익보장', '고수익', '원금보장', '재택부업', '단기알바', '알바모집',
   '투자리딩', '리딩방', '코인리딩', '주식리딩', '급등주', '토토', '바카라', '카지노', '사다리타기',
@@ -318,11 +318,12 @@ export function hasRepetitiveSpam(text) {
   const norm = normalizeInput(text).replace(/\s+/g, ' ').trim();
   if (!norm) return false;
   const compact = norm.replace(/\s+/g, '');
-  // ㅋ, ㅎ, ㅠ, ㅜ는 20개까지 허용하고 21개 이상 연속 시 차단, 그 외 일반 글자는 5회 이상 연속 시 차단
+  // ㅋ, ㅎ, ㅠ, ㅜ는 20개까지 허용(21개 이상 차단), 일본어 웃음(w/W)은 12개까지 허용(13개 이상 차단), 그 외 일반 글자는 5회 이상 연속 시 차단
   if (/([ㅋㅎㅠㅜ])\1{20,}/u.test(compact) || /[ㅋㅎㅠㅜ]{21,}/u.test(compact)) return true;
-  if (/([^ㅋㅎㅠㅜ])\1{4,}/u.test(compact)) return true;
-  // 2~5글자 토막 3회 이상 반복 (ㅎㅇㅎㅇㅎㅇ, 안녕안녕안녕) — ㅋ/ㅎ/ㅠ/ㅜ 1~20개 구간 제외 후 검사
-  const compactWithoutLaugh = compact.replace(/[ㅋㅎㅠㅜ]{1,20}/g, '');
+  if (/[wWｗＷ]{13,}/u.test(compact)) return true;
+  if (/([^ㅋㅎㅠㅜwWｗＷ])\1{4,}/u.test(compact)) return true;
+  // 2~5글자 토막 3회 이상 반복 (ㅎㅇㅎㅇㅎㅇ, 안녕안녕안녕) — ㅋ/ㅎ/ㅠ/ㅜ 1~20개 및 w/W 1~12개 구간 제외 후 검사
+  const compactWithoutLaugh = compact.replace(/[ㅋㅎㅠㅜ]{1,20}/g, '').replace(/[wWｗＷ]{1,12}/g, '');
   if (/(.{2,5})\1{2,}/u.test(compactWithoutLaugh)) return true;
   // 일상 초성 인사(최대 2회 반복) 및 1~20개 감정 표현 자모(ㅋ,ㅎ,ㅠ,ㅜ)를 제외한 무의미 자모 도배 검사
   const strippedNorm = norm

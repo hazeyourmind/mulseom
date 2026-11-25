@@ -19,6 +19,8 @@ window.Game.createBakedTexture = window.Game.createBakedTexture || function (wid
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, width, height);
   drawFn(ctx, width, height);
+  const isPow2 = (width & (width - 1)) === 0 && (height & (height - 1)) === 0;
+  const useMipmaps = isPow2 && (opts.repeat === true || opts.mipmaps === true) && opts.mipmaps !== false;
   let tex = null;
   if (T.DataTexture && ctx.getImageData) {
     try {
@@ -27,12 +29,19 @@ window.Game.createBakedTexture = window.Game.createBakedTexture || function (wid
       bytes.set(img.data);
       tex = new T.DataTexture(bytes, width, height);
       tex.flipY = true;
-      tex.magFilter = T.LinearFilter;
-      tex.minFilter = T.LinearFilter;
-      tex.generateMipmaps = false;
     } catch (e) { tex = null; }
   }
   if (!tex) tex = new T.CanvasTexture(c);
+  if (useMipmaps) {
+    tex.generateMipmaps = true;
+    tex.minFilter = T.LinearMipmapLinearFilter || T.LinearFilter;
+    tex.magFilter = T.LinearFilter;
+    tex.anisotropy = 4;
+  } else {
+    tex.generateMipmaps = false;
+    tex.minFilter = T.LinearFilter;
+    tex.magFilter = T.LinearFilter;
+  }
   if (opts.repeat && T.RepeatWrapping) {
     tex.wrapS = T.RepeatWrapping;
     tex.wrapT = T.RepeatWrapping;
@@ -579,11 +588,11 @@ class SeaCreaturesManager {
     };
     const isManta = mode === 'manta';
     const isEagle = mode === 'eagle';
-    const halfSpan = isManta ? 1.32 : (isEagle ? 1.20 : 0.94);
-    const w1X = isManta ? 0.30 : (isEagle ? 0.27 : 0.21);
-    const w2StepX = isManta ? 0.44 : (isEagle ? 0.40 : 0.31);
-    const xSegs = 46;
-    const cSegs = 22;
+    const halfSpan = isManta ? 1.40 : (isEagle ? 1.20 : 0.94);
+    const w1X = isManta ? 0.32 : (isEagle ? 0.27 : 0.21);
+    const w2StepX = isManta ? 0.46 : (isEagle ? 0.40 : 0.31);
+    const xSegs = isManta ? 64 : 46;
+    const cSegs = isManta ? 28 : 22;
     const ringCnt = xSegs + 1;
     const vCnt = ringCnt * cSegs;
     const positions = new Float32Array(vCnt * 3);
@@ -591,8 +600,8 @@ class SeaCreaturesManager {
     const skinIndices = new Uint16Array(vCnt * 4);
     const skinWeights = new Float32Array(vCnt * 4);
 
-    const zMinTex = isManta ? -0.68 : (isEagle ? -0.66 : -0.60);
-    const zMaxTex = isManta ? 0.58 : (isEagle ? 0.72 : 0.64);
+    const zMinTex = isManta ? -0.66 : (isEagle ? -0.66 : -0.60);
+    const zMaxTex = isManta ? 0.50 : (isEagle ? 0.72 : 0.64);
 
     for (let ix = 0; ix <= xSegs; ix++) {
       // 코사인 보강 분포로 날개 끝단과 입 중앙의 곡률 정밀도 확보
@@ -603,15 +612,10 @@ class SeaCreaturesManager {
 
       let zFront, zBack;
       if (isManta) {
-        // 만타가오리 고유 평면형: 정면 넓은 여과섭식 입(a <= 0.175) -> 양옆 뿔 어깨 -> 날렵하게 후퇴한 매 날개 끝(zTip = -0.22) + 오목한 뒷전!
-        if (a <= 0.175) {
-          const mFrac = a / 0.175;
-          zFront = 0.495 + 0.055 * Math.sin(mFrac * Math.PI * 0.5);
-        } else {
-          const wFrac = (a - 0.175) / 0.825;
-          zFront = 0.550 - 0.770 * Math.pow(wFrac, 1.30);
-        }
-        zBack = -0.67 + 0.43 * Math.pow(a, 0.76);
+        // 우아한 유선형 연(Kite) 형태 만타가오리 실루엣:
+        // 어깨에서 매끄럽게 뻗어나가 날개 끝으로 유려하게 휘어지는 앞전 + 안쪽으로 부드럽게 호를 그리는 활 모양 뒷전
+        zFront = (0.48 - 0.68 * Math.pow(a, 1.28)) - 0.05 * Math.exp(-Math.pow(a / 0.13, 2));
+        zBack = -0.64 + 0.38 * Math.pow(a, 1.35);
       } else if (isEagle) {
         // 매가오리 고유 평면형: 앞으로 돌출된 둥근 오리주둥이 코 + 유려한 후퇴 삼각익!
         const snoutPeak = 0.19 * Math.exp(-Math.pow(a / 0.14, 2));
@@ -628,11 +632,11 @@ class SeaCreaturesManager {
       const midZ = 0.5 * (zFront + zBack);
       const halfChord = Math.max(0.014, 0.5 * (zFront - zBack) * (0.45 + 0.55 * tipRound));
 
-      const baseThick = isManta ? 0.112 : (isEagle ? 0.106 : 0.094);
+      const baseThick = isManta ? 0.108 : (isEagle ? 0.106 : 0.094);
       const spanThick = baseThick * Math.pow(Math.max(0.05, 1 - a * 0.93), 1.48) * tipRound;
       const spineRidge = (isManta || isEagle ? 0.020 : 0.015) * Math.exp(-a * a * 26.0);
-      // 만타 정면 여과섭식 입 안쪽 오목한 입술 윤곽
-      const mouthCup = (isManta && a < 0.16) ? (1 - Math.pow(a / 0.16, 2)) : 0;
+      const mouthCup = (isManta && a < 0.15) ? (1 - Math.pow(a / 0.15, 2)) : 0;
+      const dihedral = isManta ? (Math.pow(a, 1.85) * 0.055) : 0;
 
       // 5-본 가중치 (0: 중앙 척추, 1: 좌측 안쪽 날개, 2: 좌측 날개끝, 3: 우측 안쪽 날개, 4: 우측 날개끝)
       let bi0 = 0, bi1 = 0, bw0 = 1.0, bw1 = 0.0;
@@ -656,7 +660,6 @@ class SeaCreaturesManager {
         const th = (ic / cSegs) * Math.PI * 2;
         const sz = Math.cos(th); // +1 앞전, -1 뒷전
         const sy = Math.sin(th); // +1 등면, -1 배면
-        // 유체역학 익형(NACA camber) 두께 분포: 앞전 30% 지점이 가장 두껍고 뒷전은 칼날처럼 얇게 수렴
         const chordFrac = 0.5 * (1 - sz); // 0(앞전) -> 1(뒷전)
         const foilEnv = Math.pow(Math.max(0.04, 1 - chordFrac * 0.82), 0.72);
         const dorsalLift = sy > 0 ? (spineRidge * Math.sin(chordFrac * Math.PI)) : 0;
@@ -665,9 +668,10 @@ class SeaCreaturesManager {
 
         let vz = midZ + sz * halfChord;
         if (mouthCup > 0 && sz > 0.55) {
-          vz -= mouthCup * (sz - 0.55) * 0.065;
+          vz -= mouthCup * (sz - 0.55) * 0.055;
         }
-        const vy = camberY + sy * spanThick * foilEnv * flatBelly + dorsalLift;
+        // 윗면(sy >= 0)과 아랫면(sy < 0) 모두 동일한 dihedral + camberY 중심 곡선 위에서 두께만 대칭 형성되어 날개 끝이 칼날처럼 매끈하게 닫힘!
+        const vy = dihedral + camberY + sy * spanThick * foilEnv * flatBelly + dorsalLift;
 
         const idx = ix * cSegs + ic;
         positions[idx * 3] = x;
@@ -720,28 +724,27 @@ class SeaCreaturesManager {
     return geo;
   }
 
-  // 만타가오리 전용: 입 양옆에서 안쪽으로 우아하게 말려 앞으로 뻗는 실제 머리지느러미(세팔릭 로브, 음수 스케일 노멀 반전 제로!)
+  // 만타가오리 전용: 머리 양옆에서 앞으로 우아하게 마주 보며 뻗는 매끈한 유선형 세팔릭 로브(두각)
   _buildMantaHornGeo(side = 1) {
     const THREE = window.THREE;
     if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
       return new THREE.CapsuleGeometry(0.035, 0.32, 6, 8);
     }
-    const zSegs = 18;
-    const rSegs = 14;
+    const zSegs = 20;
+    const rSegs = 16;
     const vCnt = (zSegs + 1) * rSegs;
     const posArr = new Float32Array(vCnt * 3);
     const uvArr = new Float32Array(vCnt * 2);
 
     for (let iz = 0; iz <= zSegs; iz++) {
-      const u = iz / zSegs; // 0(어깨 뿌리 z=0.44) -> 1(두각 선단 z=0.85)
-      const z = 0.44 + u * 0.41;
-      // 입 양옆을 괄호 ( ) 모양으로 감싸며 앞으로 유려하게 모이는 곡선
-      const cx = side * (0.228 - Math.sin(u * Math.PI * 0.72) * 0.052 - u * 0.016);
-      const cy = 0.004 - Math.sin(u * Math.PI * 0.85) * 0.018;
-      const tipCap = u > 0.84 ? Math.sqrt(Math.max(0.02, 1 - Math.pow((u - 0.84) / 0.16, 2))) : 1.0;
-      const halfH = (0.052 * (1 - u * 0.42)) * tipCap;
-      const halfW = (0.020 * (1 - u * 0.35)) * tipCap;
-      const rollAngle = side * (0.38 + u * 0.26); // 실제 만타 두각의 안쪽 말림 각도
+      const v = iz / zSegs;
+      const z = 0.40 + v * 0.22;
+      const cx = side * (0.172 + 0.028 * Math.sin(v * Math.PI) - 0.068 * Math.pow(v, 1.35));
+      const cy = -0.002 - Math.sin(v * Math.PI * 0.85) * 0.012;
+      const tipCap = v > 0.82 ? Math.sqrt(Math.max(0.02, 1 - Math.pow((v - 0.82) / 0.18, 2))) : 1.0;
+      const halfH = (0.044 * (1 - v * 0.42)) * tipCap;
+      const halfW = (0.015 * (1 - v * 0.35)) * tipCap;
+      const rollAngle = side * (0.25 + v * 0.15);
       const cosR = Math.cos(rollAngle);
       const sinR = Math.sin(rollAngle);
 
@@ -749,8 +752,7 @@ class SeaCreaturesManager {
         const th = (ir / rSegs) * Math.PI * 2;
         const lx = Math.sin(th) * halfW;
         const ly = Math.cos(th) * halfH;
-        // 안쪽 면을 살짝 오목한 스푼 형태로 성형
-        const scoop = (side * lx < 0) ? -side * 0.006 * (1 - Math.abs(Math.cos(th))) * tipCap : 0;
+        const scoop = (side * lx < 0) ? -side * 0.005 * (1 - Math.abs(Math.cos(th))) * tipCap : 0;
         const rx = (lx + scoop) * cosR - ly * sinR;
         const ry = (lx + scoop) * sinR + ly * cosR;
         const idx = iz * rSegs + ir;
@@ -760,7 +762,7 @@ class SeaCreaturesManager {
 
         const isOuter = (side * Math.sin(th)) >= 0 || Math.cos(th) > 0.25;
         uvArr[idx * 2] = 0.5 + side * 0.12;
-        uvArr[idx * 2 + 1] = isOuter ? (0.86 + u * 0.10) : (0.36 + u * 0.10);
+        uvArr[idx * 2 + 1] = isOuter ? (0.86 + v * 0.10) : (0.36 + v * 0.10);
       }
     }
 
@@ -4871,69 +4873,31 @@ class SeaCreaturesManager {
       const halfH = h * 0.5;
 
       // 1) 등면(Dorsal: y = 0 .. halfH)
-      if (isAurora) {
-        const dg = ctx.createRadialGradient(w * 0.5, halfH * 0.42, 16, w * 0.5, halfH * 0.46, w * 0.52);
-        dg.addColorStop(0.0, '#2a166b');
-        dg.addColorStop(0.55, '#1b0f4a');
-        dg.addColorStop(1.0, '#122b52');
-        ctx.fillStyle = dg;
-        ctx.fillRect(0, 0, w, halfH);
-
-        // 오로라 황제 만타의 영롱한 청록·자수정 어깨 V자 쉐브론 날개 무늬!
-        for (const side of [-1, 1]) {
-          const ag = ctx.createLinearGradient(w * 0.5, halfH * 0.16, w * (0.5 + side * 0.36), halfH * 0.56);
-          ag.addColorStop(0.0, 'rgba(114, 239, 221, 0.88)');
-          ag.addColorStop(0.55, 'rgba(165, 243, 252, 0.52)');
-          ag.addColorStop(1.0, 'rgba(192, 132, 252, 0.0)');
-          ctx.fillStyle = ag;
-          ctx.beginPath();
-          ctx.moveTo(w * (0.5 + side * 0.045), halfH * 0.16);
-          ctx.bezierCurveTo(w * (0.5 + side * 0.18), halfH * 0.18, w * (0.5 + side * 0.34), halfH * 0.34, w * (0.5 + side * 0.42), halfH * 0.56);
-          ctx.bezierCurveTo(w * (0.5 + side * 0.28), halfH * 0.48, w * (0.5 + side * 0.14), halfH * 0.36, w * (0.5 + side * 0.03), halfH * 0.30);
-          ctx.closePath();
-          ctx.fill();
-        }
-        // 앞전 오로라 발광 테두리 & 은하수 발광 플랑크톤 별점
-        ctx.strokeStyle = 'rgba(114, 239, 221, 0.72)';
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.06, halfH * 0.62);
-        ctx.quadraticCurveTo(w * 0.30, halfH * 0.14, w * 0.50, halfH * 0.10);
-        ctx.quadraticCurveTo(w * 0.70, halfH * 0.14, w * 0.94, halfH * 0.62);
-        ctx.stroke();
-
-        for (let i = 0; i < 48; i++) {
-          const sx = w * (0.10 + ((i * 37) % 80) * 0.01);
-          const sy = halfH * (0.14 + ((i * 23) % 68) * 0.01);
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(165, 243, 252, 0.72)' : 'rgba(216, 180, 254, 0.65)';
-          ctx.beginPath();
-          ctx.arc(sx, sy, 1.4 + (i % 3) * 1.1, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else if (id === 'manta') {
-        // 대왕쥐가오리(Mobula birostris): 중후한 심해 슬레이트-흑남색 등 + 상징적인 순백색 어깨 V자(Chevron) 대칭 패치!
+      if (isManta) {
+        // 물속 대왕쥐가오리(manta)와 기적 만타가오리(aurora_emperor_manta) 100% 통일:
+        // 중후하고 어두운 심해 슬레이트-흑남색 등(#0d1b2a -> #132238 -> #1e334e) + 선명한 순백색 어깨 V자(Chevron) 대칭 패치
         const dg = ctx.createRadialGradient(w * 0.5, halfH * 0.40, 18, w * 0.5, halfH * 0.48, w * 0.52);
-        dg.addColorStop(0.0, '#182b47');
+        dg.addColorStop(0.0, '#0d1b2a');
         dg.addColorStop(0.62, '#132238');
-        dg.addColorStop(1.0, '#243b59');
+        dg.addColorStop(1.0, '#1e334e');
         ctx.fillStyle = dg;
         ctx.fillRect(0, 0, w, halfH);
 
-        // 실제 대왕쥐가오리의 트레이드마크인 좌우 대칭 하얀 어깨 패치(Shoulder patches)
+        // 실제 대왕쥐가오리의 트레이드마크인 좌우 대칭 순백색 어깨 V자(Chevron) 패치
         for (const side of [-1, 1]) {
-          const pg = ctx.createLinearGradient(w * (0.5 + side * 0.05), halfH * 0.22, w * (0.5 + side * 0.28), halfH * 0.48);
-          pg.addColorStop(0.0, 'rgba(241, 248, 255, 0.92)');
-          pg.addColorStop(0.62, 'rgba(219, 234, 254, 0.76)');
+          const pg = ctx.createLinearGradient(w * (0.5 + side * 0.045), halfH * 0.18, w * (0.5 + side * 0.34), halfH * 0.52);
+          pg.addColorStop(0.0, 'rgba(248, 250, 252, 0.95)');
+          pg.addColorStop(0.58, 'rgba(226, 241, 255, 0.76)');
           pg.addColorStop(1.0, 'rgba(148, 163, 184, 0.0)');
           ctx.fillStyle = pg;
           ctx.beginPath();
-          ctx.moveTo(w * (0.5 + side * 0.042), halfH * 0.20);
-          ctx.bezierCurveTo(w * (0.5 + side * 0.14), halfH * 0.19, w * (0.5 + side * 0.23), halfH * 0.28, w * (0.5 + side * 0.27), halfH * 0.44);
-          ctx.bezierCurveTo(w * (0.5 + side * 0.18), halfH * 0.42, w * (0.5 + side * 0.10), halfH * 0.35, w * (0.5 + side * 0.032), halfH * 0.34);
+          ctx.moveTo(w * (0.5 + side * 0.042), halfH * 0.18);
+          ctx.bezierCurveTo(w * (0.5 + side * 0.16), halfH * 0.17, w * (0.5 + side * 0.28), halfH * 0.29, w * (0.5 + side * 0.34), halfH * 0.48);
+          ctx.bezierCurveTo(w * (0.5 + side * 0.22), halfH * 0.43, w * (0.5 + side * 0.11), halfH * 0.35, w * (0.5 + side * 0.032), halfH * 0.33);
           ctx.closePath();
           ctx.fill();
         }
-        // 등 중앙 척추 은은한 입체 윤기
+        // 등 중앙 척추의 은은한 실크 하이라이트
         const spineGlow = ctx.createLinearGradient(w * 0.46, 0, w * 0.54, 0);
         spineGlow.addColorStop(0, 'rgba(255,255,255,0)');
         spineGlow.addColorStop(0.5, 'rgba(148, 184, 218, 0.18)');
@@ -4984,12 +4948,12 @@ class SeaCreaturesManager {
         }
       }
 
-      // 2) 배면(Ventral: y = halfH .. h) — 새하얀 진주빛 배 + 날개 끝 음영 + 실제 5쌍의 아가미 슬릿!
-      const bellyBg = ctx.createRadialGradient(w * 0.5, halfH + halfH * 0.44, 24, w * 0.5, halfH + halfH * 0.50, w * 0.50);
-      if (isAurora) {
-        bellyBg.addColorStop(0.0, '#ecfeff');
-        bellyBg.addColorStop(0.68, '#bae6fd');
-        bellyBg.addColorStop(1.0, '#312e81');
+      // 2) 배면(Ventral: y = halfH .. h) — 깨끗한 순백색 진주빛 배면(#f8fafc) & 다크 차콜 날개 뒷전 그라데이션(#182232) & 5쌍 아가미 슬릿!
+      const bellyBg = ctx.createRadialGradient(w * 0.5, halfH + halfH * 0.42, 20, w * 0.5, halfH + halfH * 0.48, w * 0.50);
+      if (isManta) {
+        bellyBg.addColorStop(0.0, '#f8fafc');
+        bellyBg.addColorStop(0.68, '#e2f1ff');
+        bellyBg.addColorStop(1.0, '#182232');
       } else if (spec.id === 'stingray') {
         bellyBg.addColorStop(0.0, '#fffbeb');
         bellyBg.addColorStop(0.76, '#fef3c7');
@@ -4997,14 +4961,14 @@ class SeaCreaturesManager {
       } else {
         bellyBg.addColorStop(0.0, '#ffffff');
         bellyBg.addColorStop(0.72, '#f1f5f9');
-        bellyBg.addColorStop(1.0, isManta ? '#334155' : '#94a3b8');
+        bellyBg.addColorStop(1.0, '#94a3b8');
       }
       ctx.fillStyle = bellyBg;
       ctx.fillRect(0, halfH, w, halfH);
 
       // 배면 5쌍의 유선형 아가미 슬릿(Ventral Gill Slits)
-      ctx.strokeStyle = isAurora ? 'rgba(49, 46, 129, 0.55)' : 'rgba(30, 41, 59, 0.48)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.44)';
+      ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       for (let g = 0; g < 5; g++) {
         const gy = halfH + halfH * (0.24 + g * 0.052);
@@ -5018,7 +4982,7 @@ class SeaCreaturesManager {
         }
       }
 
-      // 가오리류(노랑가오리·참홍어·매가오리) 배면의 앙증맞은 입매 & 만타 배면 고유 반점
+      // 가오리류(노랑가오리·참홍어·매가오리) 배면의 앙증맞은 입매
       if (!isManta) {
         ctx.strokeStyle = 'rgba(30, 41, 59, 0.46)';
         ctx.lineWidth = 2.4;
@@ -5026,22 +4990,16 @@ class SeaCreaturesManager {
         ctx.moveTo(w * 0.465, halfH + halfH * 0.18);
         ctx.quadraticCurveTo(w * 0.50, halfH + halfH * 0.205, w * 0.535, halfH + halfH * 0.18);
         ctx.stroke();
-      } else if (id === 'manta') {
-        ctx.fillStyle = 'rgba(30, 41, 59, 0.26)';
-        [[0.46, 0.58], [0.54, 0.60], [0.49, 0.65], [0.44, 0.67], [0.55, 0.68]].forEach(([bx, by]) => {
-          ctx.beginPath();
-          ctx.ellipse(w * bx, halfH + halfH * by, 5.5, 3.8, 0.2, 0, Math.PI * 2);
-          ctx.fill();
-        });
       }
     });
 
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#ffffff'),
       map: tex,
-      emissive: new THREE.Color(isAurora ? '#38bdf8' : '#1e3a5f').multiplyScalar(isAurora ? 0.24 : 0.02),
-      roughness: isAurora ? 0.22 : 0.28,
-      metalness: isAurora ? 0.10 : 0.05
+      emissive: new THREE.Color(isManta ? '#102038' : '#1e3a5f'),
+      emissiveIntensity: isManta ? 0.08 : 0.04,
+      roughness: isManta ? 0.28 : 0.26,
+      metalness: 0.06
     });
     if ('skinning' in mat) mat.skinning = true;
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
@@ -6756,15 +6714,15 @@ class SeaCreaturesManager {
           headAnchor.add(new THREE.Mesh(this._geos.mantaHornGeoL, raySkin));
           headAnchor.add(new THREE.Mesh(this._geos.mantaHornGeoR, raySkin));
         }
-        // 2) 두각 사이에 넓게 열린 만타가오리 고유의 정면 여과섭식 구강(Terminal Mouth) 입체 디테일
-        const mouthInsideMat = this._getMat(isAurora ? '#0f172a' : '#0b1322');
+        // 2) 두각 사이에 넓게 열린 만타가오리 고유의 정면 여과섭식 구강(Terminal Mouth) — 날개 몸통 안쪽으로 깊숙이 배치해 매끈한 외형 유지
+        const mouthInsideMat = this._getMat('#0b111b');
         const mouthCav = new THREE.Mesh(this._geos.sphereLow, mouthInsideMat);
-        mouthCav.scale.set(0.36, 0.044, 0.065);
-        mouthCav.position.set(0, -0.006, 0.478);
+        mouthCav.scale.set(0.22, 0.022, 0.035);
+        mouthCav.position.set(0, -0.005, 0.39);
         headAnchor.add(mouthCav);
 
-        // 3) 세팔릭 혼 기저부 바깥 옆면에 자연스럽게 자리한 실제 만타 측면 눈매 (등 위에 툭 튀어나온 만화 눈 완전 제거!)
-        this._addCetaceanEyes(headAnchor, wingGeo, 0.012, 0.445, 0.72, 1.0, 1.0, 1.0);
+        // 3) 세팔릭 혼 기저부 바깥 옆면에 자연스럽게 자리한 실제 만타 측면 흑진주 눈매 (단 한 쌍)
+        this._addCetaceanEyes(headAnchor, wingGeo, 0.008, 0.415, 0.68, 1.0, 1.0, 1.0);
       } else if (isEagle) {
         // 매가오리 두상 측면 눈매
         this._addCetaceanEyes(headAnchor, wingGeo, 0.022, 0.48, 0.68, 1.0, 1.0, 1.0);
@@ -6774,9 +6732,7 @@ class SeaCreaturesManager {
       }
 
       // 꼬리 기저부의 단정한 소형 등지느러미 + 한 쌍의 배지느러미(Pelvic lobes) + 바늘처럼 매끈하게 가늘어지는 채찍 꼬리!
-      const tailDarkMat = isAurora
-        ? this._getMat('#38bdf8', { glow: true, shininess: 90 })
-        : this._getMat(sh === 'manta' ? '#162742' : spec.primary);
+      const tailDarkMat = this._getMat(sh === 'manta' ? '#162742' : spec.primary);
       if (sh === 'manta') {
         const dFin = new THREE.Mesh(this._geos.falcateDorsal, tailDarkMat);
         dFin.scale.set(0.28, 0.24, 0.30);
@@ -8835,31 +8791,55 @@ class SeaCreaturesManager {
       'koreanseahorse', 'thornyseahorse', 'redseabream', 'stripedbeakfish',
       'redspottedgrouper',
       'swiri', 'gaksibungeo', 'sweetfish', 'cherry_salmon', 'koreanbullhead',
-      'greenturtle', 'spottedeagle', 'bluedragon', 'pearl_clownfish', 'seabunny',
+      'greenturtle', 'bluedragon', 'pearl_clownfish', 'seabunny',
       'damselfish', 'chromis', 'mandarinfish', 'boxfish', 'cleanerwrasse', 'gobies'
     ]);
 
-    const dolphinPodSet = new Set(['finlessporpoise', 'indo_dolphin', 'commondolphin']);
-    const cetaceanPairSet = new Set(['beluga', 'orca', 'pink_sakura_dolphin', 'minkewhale', 'humpback', 'graywhale', 'spermwhale']);
+    const dolphinPodSet = new Set(['finlessporpoise', 'indo_dolphin', 'commondolphin', 'pink_sakura_dolphin', 'galaxy_dolphin']);
+    const cetaceanPairSet = new Set(['beluga', 'orca', 'minkewhale', 'humpback', 'graywhale', 'spermwhale', 'bluewhale', 'narwhal', 'starlight_narwhal', 'legend_rainbow_whale']);
 
-    // 심해(deep) 생태계 전용 개체 수 테이블: 심해 탐험 종을 유지하면서 중복 과밀만 정돈
+    // 심해(deep) 및 외양 대형종 생태계 개체 수 테이블: 얕은 여울 과밀을 줄이고 심해 고래·만타·상어·심해 생물을 대폭 증원!
     const deepAbundanceMap = {
-      angler: 4,
-      dumbooctopus: 4,
-      nautilus: 4,
-      skate: 3,
+      // 1) 만타가오리 & 대형 가오리 편대
+      manta: 4,                  // 대왕만타가오리: 1마리 -> 4마리
+      aurora_emperor_manta: 3,   // 오로라 황제만타: 2마리 -> 3마리
+      spottedeagle: 3,           // 점박이매가오리: 심해 초입~외양 3마리
+      skate: 4,                  // 심해 홍어: 4마리
+      stingray: 3,               // 노랑가오리: 3마리
+
+      // 2) 고래류 (심해에서 자주 마주치는 웅장한 고래 가족·무리)
+      humpback: 4,               // 혹등고래: 2마리 -> 4마리 (어미+아기 2가족)
+      bluewhale: 3,              // 대왕고래: 1마리 -> 3마리
+      spermwhale: 3,             // 향유고래: 2마리 -> 3마리
+      orca: 3,                   // 범고래: 2마리 -> 3마리
+      minkewhale: 3,             // 밍크고래: 2마리 -> 3마리
+      graywhale: 3,              // 귀신고래: 2마리 -> 3마리
+      beluga: 3,                 // 벨루가: 2마리 -> 3마리
+      narwhal: 3,                // 일각고래: 1마리 -> 3마리
+      starlight_narwhal: 2,      // 별빛일각고래: 1마리 -> 2마리
+      legend_rainbow_whale: 2,   // 전설 무지개고래: 1마리 -> 2마리
+      galaxy_dolphin: 3,         // 은하수 돌고래: 2마리 -> 3마리
+
+      // 3) 고래상어·대형 외양 상어·개복치·산갈치
+      whaleshark: 3,             // 고래상어: 1마리 -> 3마리
+      sunfish: 3,                // 개복치: 1마리 -> 3마리
+      hammerhead: 3,             // 귀상어: 1마리 -> 3마리
+      thresher: 2,               // 환도상어: 1마리 -> 2마리
+      greatwhite: 2,             // 백상아리: 1마리 -> 2마리
+      sawshark: 3,               // 톱상어: 2마리 -> 3마리
+      oarfish: 3,                // 산갈치: 2마리 -> 3마리
+      sturgeon: 2,               // 철갑상어: 2마리
+      leatherback: 3,            // 장수거북: 2마리 -> 3마리
+
+      // 4) 심해 고유 생물 증원
+      angler: 5,                 // 초롱아귀: 4마리 -> 5마리
+      dumbooctopus: 5,           // 덤보문어: 4마리 -> 5마리
+      nautilus: 5,               // 앵무조개: 4마리 -> 5마리
+      phantom_queen_jelly: 3,    // 심해 여왕해파리: 2마리 -> 3마리
       kelpgrouper: 3,
       snowcrab: 3,
       redkingcrab: 3,
-      octopus: 3,
-      sawshark: 2,
-      oarfish: 2,
-      sturgeon: 2,
-      phantom_queen_jelly: 2,
-      leatherback: 2,
-      aurora_emperor_manta: 2,
-      galaxy_dolphin: 2,
-      spermwhale: 2
+      octopus: 3
     };
 
     const spawnSingleSpec = (spec) => {
@@ -8873,18 +8853,18 @@ class SeaCreaturesManager {
       const isSmallReefSchooler = !isJellyLike && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 0.58 && (zKey === 'reef' || zKey === 'estuary' || zKey === 'pelagic');
       const isMultiSchoolSpecies = !isJellyLike && (schoolCnt >= 3 || isSmallReefSchooler) && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
       const boostedSchoolCnt = schoolCnt > 1
-        ? Math.min(7, Math.max(schoolCnt + 1, Math.round(schoolCnt * 1.15)))
+        ? Math.min(5, Math.max(3, Math.round(schoolCnt * 0.85)))
         : 1;
 
       if (isMultiSchoolSpecies) {
-        // 중층 산호초/라군(sIdx=0)과 외곽/심해 산호 화원(sIdx=1) 2개 수심대에 어군을 분산 배치
-        const perSchoolCount = Math.min(6, Math.max(4, Math.round(Math.max(3, schoolCnt) * 1.0)));
-        const allowLagoonShoal = (spec.sizeScale || 1) <= 0.50 && (zKey === 'reef' || zKey === 'estuary') && (slot % 2 === 1);
+        // 어군당 마릿수를 3~4마리로 완화하고 얕은 라군 배치를 25%(slot % 4 === 1)로 줄여 외곽 경사면·심해 산호 화원으로 분산
+        const perSchoolCount = Math.min(4, Math.max(3, Math.round(Math.max(3, schoolCnt) * 0.72)));
+        const allowLagoonShoal = (spec.sizeScale || 1) <= 0.50 && (zKey === 'reef' || zKey === 'estuary') && (slot % 4 === 1);
         for (let sIdx = 0; sIdx < 2; sIdx++) {
           const isLagoon = sIdx === 0 && allowLagoonShoal;
           const isOuterSlope = sIdx === 0 && !allowLagoonShoal;
           const isDeepReef = sIdx === 1;
-          const curSchoolSize = isDeepReef ? Math.max(4, Math.round(perSchoolCount * 0.9)) : perSchoolCount;
+          const curSchoolSize = isDeepReef ? Math.max(3, Math.round(perSchoolCount * 0.9)) : perSchoolCount;
           const schoolGroup = {
             id: `school_${spec.id}_${sIdx}`,
             speciesId: spec.id,
@@ -8937,7 +8917,7 @@ class SeaCreaturesManager {
         : hideoutDwellerSet.has(spec.id)
         ? 2
         : livelyReefOrKelpSet.has(spec.id)
-        ? (spec.sizeScale <= 0.72 ? 4 : 3)
+        ? 2
         : (spec.sizeScale <= 1.25 && !spec.preferredSpot)
         ? 2
         : (spec.sizeScale <= 1.65 && (zKey === 'reef' || zKey === 'pelagic'))
@@ -9313,20 +9293,24 @@ class SeaCreaturesManager {
         const maxSpotR = spaceId === 'blue_cave' ? 12.6 : 17.2;
         orbitR = 5.6 + ((seedNum * 3 + copyIdx * 5) % 9) * ((maxSpotR - 5.6) / 8.2);
       }
+    } else if (spec.shape === 'manta' || spec.id === 'spottedeagle') {
+      // 만타가오리·매가오리 편대는 심해 초입 경사면부터 바로 만날 수 있도록 r = 50.0 ~ 76.4m 구간에 배치!
+      centerOffset = null;
+      orbitR = 50.0 + ((seedNum * 3 + copyIdx * 5) % 13) * 2.2;
     } else if (isLargeSpecies) {
-      // 크기가 큰 어종·고래·상어·대형 가오리·개복치류는 해변/산호초 앞바다 대신 모두 깊은 심해 바깥쪽(r = 60.5 ~ 88.0m)으로 배치!
+      // 고래류·고래상어·대형 상어·개복치류는 심해 초입~외양(r = 51.0 ~ 81.0m)에 고르게 배치!
       centerOffset = null;
       orbitR = isGiantSpecies
-        ? (68.0 + ((seedNum * 3 + copyIdx * 5) % 11) * 1.85)
-        : (60.5 + ((seedNum * 3 + copyIdx * 7) % 14) * 1.85);
+        ? (55.0 + ((seedNum * 3 + copyIdx * 5) % 12) * 2.2)
+        : (51.0 + ((seedNum * 3 + copyIdx * 7) % 14) * 2.1);
     } else if (schoolInfo && schoolInfo.lagoonSchool) {
       orbitR = 28.2 + (seedNum % 6) * 1.35;
     } else if (schoolInfo && schoolInfo.outerSlopeSchool) {
-      // 외곽 산호 경사면~심해 초입 군영
-      orbitR = 47.0 + ((seedNum + copyIdx) % 9) * 2.35;
+      // 외곽 산호 경사면~심해 초입 군영 (r = 48.0 ~ 64.0m)
+      orbitR = 48.0 + ((seedNum + copyIdx) % 9) * 2.0;
     } else if (schoolInfo && schoolInfo.deepReefSchool) {
-      // 해저 깊은 산호 화원 주변을 유영하는 작은 물고기 떼 (r = 57.5 ~ 81.5m)
-      orbitR = 57.5 + ((seedNum * 3 + copyIdx * 5) % 12) * 2.15;
+      // 해저 깊은 산호 화원 주변을 유영하는 작은 물고기 떼 (r = 56.0 ~ 80.0m)
+      orbitR = 56.0 + ((seedNum * 3 + copyIdx * 5) % 12) * 2.15;
     } else if (zKey === 'estuary') {
       orbitR = 26.8 + ((seedNum + copyIdx * 2) % 6) * 2.4;
     } else if (zKey === 'surface') {
@@ -9338,7 +9322,9 @@ class SeaCreaturesManager {
         ? (42.0 + ((seedNum + copyIdx * 3) % 7) * 2.6)
         : isJellyLike
         ? (31.5 + ((seedNum + copyIdx * 5) % 10) * 2.6)
-        : (29.5 + ((seedNum + copyIdx * 5) % 14) * 2.35);
+        : (copyIdx === 1
+            ? (46.0 + ((seedNum + copyIdx * 5) % 8) * 2.0)
+            : (29.5 + ((seedNum + copyIdx * 5) % 14) * 2.35));
     } else if (zKey === 'ice') {
       // 북쪽 펭귄 유빙섬(-42, -38) 주변 차가운 바닷길! (소형 펭귄·클리오네 전용)
       centerOffset = { x: -42.0, z: -38.0 };
@@ -9346,10 +9332,10 @@ class SeaCreaturesManager {
         ? (2.2 + (seedNum % 3) * 0.65)
         : (10.6 + ((seedNum + copyIdx * 2) % 5) * 2.2);
     } else if (zKey === 'pelagic') {
-      orbitR = 45.0 + ((seedNum + copyIdx * 5) % 12) * 2.45;
+      orbitR = 46.0 + ((seedNum + copyIdx * 5) % 12) * 2.45;
     } else if (zKey === 'deep') {
-      // 심해 생태계 구역(r = 57.5 ~ 87.5m): 심해 어종이 깊은 바닷속 전역에 고르게 분포!
-      orbitR = 57.5 + ((seedNum * 3 + copyIdx * 7) % 15) * 2.0;
+      // 심해 생태계 구역(r = 52.5 ~ 82.5m): 심해 어종이 심해 초입부터 깊은 바닷속 전역에 고르게 분포!
+      orbitR = 52.5 + ((seedNum * 3 + copyIdx * 7) % 15) * 2.0;
     }
 
     const dir = (seedNum + copyIdx) % 2 === 0 ? 1 : -1;
@@ -9458,11 +9444,16 @@ class SeaCreaturesManager {
       } else {
         baseDepth = Math.min(-3.2, gY + 1.8 + ((seedNum + copyIdx * 3) % 6) * 2.3);
       }
-    } else if (isLargeSpecies) {
-      // 대형 어종은 해변·수면 근처에 뜨지 않고 심해 중하층(-9.5m ~ -26.5m)에 웅장하게 분포!
-      const minFloorPad = isGiantSpecies ? Math.max(3.2, effectiveScale * 0.62) : Math.max(2.2, effectiveScale * 0.55);
-      const maxDeepCeil = isGiantSpecies ? -11.5 : -9.0;
-      baseDepth = Math.min(maxDeepCeil, Math.max(gY + minFloorPad, -10.8 - ((seedNum + copyIdx * 3) % 7) * 2.15));
+    } else if (isLargeSpecies || spec.shape === 'manta' || spec.id === 'spottedeagle') {
+      // 만타가오리·고래상어·돌고래류 및 대형 고래의 절반(copyIdx % 2 === 0)은 심해 중상층(-6.8m ~ -14.5m),
+      // 나머지 절반(copyIdx % 2 === 1)은 심해 중하층(-13.5m ~ -22.5m)을 입체적으로 유영!
+      const minFloorPad = isGiantSpecies ? Math.max(3.0, effectiveScale * 0.58) : Math.max(2.0, effectiveScale * 0.50);
+      const isUpperPelagicTier = (copyIdx % 2 === 0);
+      const maxDeepCeil = isUpperPelagicTier ? -6.8 : -13.5;
+      const targetDepth = isUpperPelagicTier
+        ? (-7.2 - ((seedNum + copyIdx * 3) % 6) * 1.35)
+        : (-13.8 - ((seedNum + copyIdx * 3) % 6) * 1.65);
+      baseDepth = Math.min(maxDeepCeil, Math.max(gY + minFloorPad, targetDepth));
     } else if (schoolInfo && schoolInfo.lagoonSchool) {
       baseDepth = Math.min(-1.75, Math.max(gY + 0.85, -2.05 - (seedNum % 3) * 0.45));
     } else if (schoolInfo && schoolInfo.outerSlopeSchool) {
@@ -9990,6 +9981,7 @@ class SeaCreaturesManager {
     const found = this.creatures.find(c => c.speciesId === id && !c.isStaticCoral && !c.isAmbientRealmCreature);
     if (!found) return null;
     this.buddyCreature = found;
+    found._buddyNeedsSnap = true;
     found.root.visible = true;
     found._simActive = true;
     this.syncSanctuaryVisitors();
@@ -11570,7 +11562,12 @@ class SeaCreaturesManager {
             }
           }
         } else {
-          const maxD = c.isStaticCoral ? 56 : ((c.isCetacean || sc >= 1.75) ? 82 : 52);
+          const isDeepOrPelagic = c.depthZone === 'deep' || c.depthZone === 'pelagic';
+          const maxD = c.isStaticCoral
+            ? 56
+            : ((c.isCetacean || sc >= 1.55 || shape === 'manta' || c.speciesId === 'spottedeagle')
+                ? 92
+                : (isDeepOrPelagic ? 64 : 52));
           if (distSqP > maxD * maxD) {
             c.root.visible = false;
             c._wasCulledVisible = false;
@@ -11814,9 +11811,15 @@ class SeaCreaturesManager {
               : Math.min(-0.65 - (sizeScale > 1.8 ? sizeScale * 0.28 : 0), Math.max(seaGY + 0.75, -1.25 - sizeScale * 0.22 + Math.sin(elapsed * 1.7 + c.phase) * 0.16));
             const prevX = c.root.position.x;
             const prevZ = c.root.position.z;
-            c.root.position.x += (seaX - prevX) * Math.min(1, dt * 2.8);
-            c.root.position.y += (waitY - c.root.position.y) * Math.min(1, dt * 3.0);
-            c.root.position.z += (seaZ - prevZ) * Math.min(1, dt * 2.8);
+            if (c._buddyNeedsSnap || Math.hypot(seaX - prevX, seaZ - prevZ) >= 22.0) {
+              c._buddyNeedsSnap = false;
+              c._posSyncedOnce = true;
+              c.root.position.set(seaX, waitY, seaZ);
+            } else {
+              c.root.position.x += (seaX - prevX) * Math.min(1, dt * 2.8);
+              c.root.position.y += (waitY - c.root.position.y) * Math.min(1, dt * 3.0);
+              c.root.position.z += (seaZ - prevZ) * Math.min(1, dt * 2.8);
+            }
             const moveDx = c.root.position.x - prevX;
             const moveDz = c.root.position.z - prevZ;
             if (moveDx * moveDx + moveDz * moveDz > 0.00004) {
@@ -11843,9 +11846,22 @@ class SeaCreaturesManager {
 
           const prevX = c.root.position.x;
           const prevZ = c.root.position.z;
-          c.root.position.x += (seaX - prevX) * Math.min(1, dt * 2.6);
-          c.root.position.y += (waitY - c.root.position.y) * Math.min(1, dt * 3.0);
-          c.root.position.z += (seaZ - prevZ) * Math.min(1, dt * 2.6);
+          if (c._buddyNeedsSnap || Math.hypot(seaX - prevX, seaZ - prevZ) >= 22.0) {
+            c._buddyNeedsSnap = false;
+            c._posSyncedOnce = true;
+            c.root.position.set(seaX, waitY, seaZ);
+          } else {
+            c.root.position.x += (seaX - prevX) * Math.min(1, dt * 2.6);
+            c.root.position.y += (waitY - c.root.position.y) * Math.min(1, dt * 3.0);
+            c.root.position.z += (seaZ - prevZ) * Math.min(1, dt * 2.6);
+            const curWaitR = Math.hypot(c.root.position.x, c.root.position.z);
+            const minSafeWaitR = waitR - 1.5;
+            if (curWaitR < minSafeWaitR) {
+              const curAng = curWaitR > 0.01 ? Math.atan2(c.root.position.z, c.root.position.x) : c.buddyWaitAngle;
+              c.root.position.x = Math.cos(curAng) * minSafeWaitR;
+              c.root.position.z = Math.sin(curAng) * minSafeWaitR;
+            }
+          }
 
           const moveDx = c.root.position.x - prevX;
           const moveDz = c.root.position.z - prevZ;
@@ -12576,10 +12592,10 @@ class SeaCreaturesManager {
             c._curSpeedMult = curSpeedMult;
 
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
-            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (sizeScale >= 1.55 || specBaseScale >= 1.55);
+            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta');
             const minWildOrbitR = (isSwimmingTogether || c._hasSwumWithPlayer)
               ? (c.centerOffset ? 5.5 : 26.8)
-              : (isWildLargeDeep ? (specBaseScale >= 3.0 ? 66.0 : 59.0) : (c.centerOffset ? 5.5 : 25.0));
+              : (isWildLargeDeep ? (specBaseScale >= 3.0 ? 54.0 : 49.5) : (c.centerOffset ? 5.5 : 25.0));
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
               ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
@@ -12705,10 +12721,30 @@ class SeaCreaturesManager {
             const prevX = curPos.x;
             const prevY = curPos.y;
             const prevZ = curPos.z;
-            const moveAlpha = Math.min(1, dt * (isSchoolWithSwimPartner ? 7.8 : (style === 'glider' ? 2.4 : (style === 'darter' ? 4.6 : 3.4))));
-            curPos.x += (cx - curPos.x) * moveAlpha;
-            curPos.y += (cy - curPos.y) * moveAlpha;
-            curPos.z += (cz - curPos.z) * moveAlpha;
+            const snapDistSq = (cx - curPos.x) * (cx - curPos.x) + (cz - curPos.z) * (cz - curPos.z);
+            if (!c._posSyncedOnce || snapDistSq > 18.0 * 18.0) {
+              c._posSyncedOnce = true;
+              curPos.set(cx, cy, cz);
+              const initNextA = c.angle + (c.dir > 0 ? 0.05 : -0.05);
+              c.root.rotation.y = Math.atan2(
+                Math.cos(initNextA) - Math.cos(c.angle),
+                Math.sin(initNextA) - Math.sin(c.angle)
+              );
+            } else {
+              const moveAlpha = Math.min(1, dt * (isSchoolWithSwimPartner ? 7.8 : (style === 'glider' ? 2.4 : (style === 'darter' ? 4.6 : 3.4))));
+              curPos.x += (cx - curPos.x) * moveAlpha;
+              curPos.y += (cy - curPos.y) * moveAlpha;
+              curPos.z += (cz - curPos.z) * moveAlpha;
+            }
+            if (this.activeSpace === 'public' && !c.isAmbientRealmCreature && c.spec && c.spec.shape !== 'seabird' && !c.penguinOnIce) {
+              const curR = Math.hypot(curPos.x, curPos.z);
+              const minSeaR = Math.max(25.0, 22.8 + sizeScale * 1.4);
+              if (curR < minSeaR) {
+                const pushA = curR > 0.01 ? Math.atan2(curPos.z, curPos.x) : (c.angle || 0);
+                curPos.x = Math.cos(pushA) * minSeaR;
+                curPos.z = Math.sin(pushA) * minSeaR;
+              }
+            }
             if (c.spec && c.spec.shape !== 'seabird') {
               const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
               const hardFloor = curGY + ((isSwimmingTogether || c._hasSwumWithPlayer) ? 0.85 : 0.34);

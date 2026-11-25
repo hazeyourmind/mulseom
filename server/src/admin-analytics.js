@@ -36,6 +36,29 @@ const ALLOWED_MOD_ACTIONS = new Set([
   'clear_inquiries'
 ]);
 
+const RETENTION_HOOK_KEYS = new Set([
+  'return_card_shown',
+  'return_card_click',
+  'promise_shown',
+  'pwa_prompt_shown',
+  'pwa_prompt_accept',
+  'pwa_launch'
+]);
+const BOOT_ENV_ORDER = [
+  'desktop',
+  'ios_safari',
+  'android_chrome',
+  'insta',
+  'threads',
+  'kakao',
+  'naver',
+  'facebook',
+  'line',
+  'tiktok',
+  'pwa',
+  'other'
+];
+
 // 비밀번호 무차별 대입(Brute-force) 방지용 인메모리 실패 카운터
 const _authFailMap = new Map();
 const AUTH_WINDOW_MS = 60 * 1000;
@@ -550,6 +573,8 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           dv.room AS room,
           COALESCE(dv.nickname, '') AS nickname,
           ${EFF_MEMBER_EXPR} AS isMember,
+          CASE WHEN dv.is_member = 1 OR dv.visit_token LIKE 'u:%' THEN 1 ELSE 0 END AS isLoggedInMember,
+          COALESCE(u_link.nickname, '') AS linkedMemberNickname,
           ${EFF_STAY_EXPR} AS staySec,
           ${SESSION_EXPR} AS sessionCount,
           COALESCE(dv.last_action, '') AS lastAction,
@@ -558,7 +583,8 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           COALESCE(dv.load_ms, 0) AS loadMs
         FROM daily_visitors dv
         ${JOIN_LINKS_SQL}
-        WHERE ${ADMIN_FILTER_DV} AND dv.date_key >= ?1 AND dv.date_key <= ?2
+        LEFT JOIN users u_link ON u_link.id = COALESCE(NULLIF(dv.user_id, ''), vil.linked_user_id)
+        WHERE ${ADMIN_FILTER_DV} AND COALESCE(u_link.is_admin, 0) = 0 AND dv.date_key >= ?1 AND dv.date_key <= ?2
         ORDER BY dv.date_key DESC, dv.last_seen_at DESC
         LIMIT 30`,
         [startDateKey, todayKey]
@@ -880,6 +906,8 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       room: String(r.room || 'island-1'),
       nickname: String(r.nickname || '').trim() || '바다 여행자',
       isMember: Number(r.isMember) === 1,
+      isLoggedInMember: Number(r.isLoggedInMember) === 1,
+      linkedMemberNickname: String(r.linkedMemberNickname || '').trim(),
       staySec: Math.max(0, Number(r.staySec) || 0),
       sessionCount: Math.max(1, Number(r.sessionCount) || 1),
       lastAction: String(r.lastAction || ''),
@@ -991,6 +1019,20 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       };
     } catch (e) {}
 
+    let bootFunnel = {
+      status: 'not_collected',
+      startUses: 0,
+      startUsers: 0,
+      readyUses: 0,
+      readyUsers: 0,
+      abandonUses: 0,
+      abandonUsers: 0,
+      readyRatePct: 0,
+      avgStartsPerUser: 0,
+      abandonBuckets: { u0_3s: 0, u3_6s: 0, u6_10s: 0, u10sPlus: 0 },
+      byEnv: [],
+      retentionHooks: []
+    };
     let featureUsage = {
       status: 'not_collected',
       items: [],
@@ -1027,11 +1069,78 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           [startEpochMs, nowMs]
         )
       ]);
-      const items = (Array.isArray(featRows) ? featRows : []).map(r => ({
-        featureKey: String(r.featureKey || ''),
-        uses: Math.max(0, Number(r.uses) || 0),
-        dailyUsers: Math.max(0, Number(r.dailyUsers) || 0)
-      }));
+      const items = [];
+      const envMap = new Map();
+      const abandonBucketKeyMap = {
+        'boot_abandon_t:0_3s': 'u0_3s',
+        'boot_abandon_t:3_6s': 'u3_6s',
+        'boot_abandon_t:6_10s': 'u6_10s',
+        'boot_abandon_t:10s_plus': 'u10sPlus'
+      };
+      const getEnvEntry = (env) => {
+        let entry = envMap.get(env);
+        if (!entry) {
+          entry = { env, startUses: 0, startUsers: 0, readyUses: 0, readyUsers: 0, abandonUses: 0 };
+          envMap.set(env, entry);
+        }
+        return entry;
+      };
+      for (const r of (Array.isArray(featRows) ? featRows : [])) {
+        const key = String(r.featureKey || '');
+        if (!key) continue;
+        const uses = Math.max(0, Number(r.uses) || 0);
+        const dailyUsers = Math.max(0, Number(r.dailyUsers) || 0);
+        if (key === 'boot_start') {
+          bootFunnel.startUses = uses;
+          bootFunnel.startUsers = dailyUsers;
+        } else if (key === 'boot_ready') {
+          bootFunnel.readyUses = uses;
+          bootFunnel.readyUsers = dailyUsers;
+        } else if (key === 'boot_abandon') {
+          bootFunnel.abandonUses = uses;
+          bootFunnel.abandonUsers = dailyUsers;
+        } else if (abandonBucketKeyMap[key]) {
+          bootFunnel.abandonBuckets[abandonBucketKeyMap[key]] = uses;
+        } else {
+          const envMatch = /^(boot_start|boot_ready|boot_abandon):([a-z0-9_]+)$/.exec(key);
+          if (envMatch) {
+            const entry = getEnvEntry(envMatch[2]);
+            if (envMatch[1] === 'boot_start') {
+              entry.startUses += uses;
+              entry.startUsers += dailyUsers;
+            } else if (envMatch[1] === 'boot_ready') {
+              entry.readyUses += uses;
+              entry.readyUsers += dailyUsers;
+            } else {
+              entry.abandonUses += uses;
+            }
+          } else if (RETENTION_HOOK_KEYS.has(key)) {
+            if (uses > 0) bootFunnel.retentionHooks.push({ key, uses, dailyUsers });
+          } else if (!key.startsWith('boot_') && !key.includes(':')) {
+            items.push({ featureKey: key, uses, dailyUsers });
+          }
+        }
+      }
+      bootFunnel.readyRatePct = bootFunnel.startUses > 0
+        ? Math.round((bootFunnel.readyUses / bootFunnel.startUses) * 1000) / 10
+        : 0;
+      bootFunnel.avgStartsPerUser = bootFunnel.startUsers > 0
+        ? Math.round((bootFunnel.startUses / bootFunnel.startUsers) * 100) / 100
+        : 0;
+      bootFunnel.byEnv = Array.from(envMap.values())
+        .filter(e => e.startUses > 0 || e.readyUses > 0 || e.abandonUses > 0)
+        .map(e => ({
+          ...e,
+          readyRatePct: e.startUses > 0 ? Math.round((e.readyUses / e.startUses) * 1000) / 10 : 0
+        }))
+        .sort((a, b) => {
+          if (b.startUses !== a.startUses) return b.startUses - a.startUses;
+          if (b.readyUses !== a.readyUses) return b.readyUses - a.readyUses;
+          const ai = BOOT_ENV_ORDER.indexOf(a.env);
+          const bi = BOOT_ENV_ORDER.indexOf(b.env);
+          return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+        });
+      bootFunnel.status = 'collected';
       const totalLetters = Math.max(0, Number(shellStatsRow && shellStatsRow.totalLetters) || 0);
       const humanRepliedLetters = Math.max(0, Number(shellStatsRow && shellStatsRow.humanRepliedLetters) || 0);
       const npcRepliedLetters = Math.max(0, Number(shellStatsRow && shellStatsRow.npcRepliedLetters) || 0);
@@ -1099,6 +1208,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
         ok: true,
         inflowSources,
         deviceBreakdown,
+        bootFunnel,
         featureUsage,
         retention,
         sourceEnv: 'production',

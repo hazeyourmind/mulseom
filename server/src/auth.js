@@ -4838,10 +4838,13 @@ async function handleGetDriftShellLetters(request, env, cors) {
   ).bind(since, uid, anonId).all();
 
   const reqUrl = new URL(request.url);
-  const preferLang = reqUrl.searchParams.get('lang') === 'en' ? 'en' : 'ko';
-  const isEnLetter = msg => {
+  const rawLang = String(reqUrl.searchParams.get('lang') || '').trim().toLowerCase();
+  const preferLang = rawLang === 'ja' ? 'ja' : (rawLang === 'en' ? 'en' : 'ko');
+  const detectLetterLang = msg => {
     const s = String(msg || '');
-    return !/[가-힣]/.test(s) && /[a-zA-Z]/.test(s);
+    if (/[ぁ-んァ-ヶ]/.test(s)) return 'ja';
+    if (!/[가-힣]/.test(s) && /[a-zA-Z]/.test(s)) return 'en';
+    return 'ko';
   };
 
   const rows = Array.isArray(res && res.results) ? res.results : [];
@@ -4852,7 +4855,7 @@ async function handleGetDriftShellLetters(request, env, cors) {
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    const rowLang = isEnLetter(r.message) ? 'en' : 'ko';
+    const rowLang = detectLetterLang(r.message);
     const isSameLang = rowLang === preferLang;
     const isZeroHuman = Number(r.human_reply_count) === 0;
     if (isSameLang && isZeroHuman) sameLangZeroHuman.push(r);
