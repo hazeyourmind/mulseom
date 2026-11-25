@@ -5844,7 +5844,7 @@
         '밤이 되면 바다가 빛나기 시작해요.',
         '오늘은 어떤 물고기를 만나게 될까요?',
         '누군가 이곳에서 조용히 쉬고 있어요.'
-      ];
+      ]);
       var loaderEl = document.getElementById('loading-indicator');
       // [v483] 첫 0.1초부터 한국 시간(낮·노을·달빛밤)과 초대 링크 맥락에 맞춘 시작화면 분위기 자동 연동
       try {
@@ -5856,9 +5856,11 @@
           var cleanInvite = String(inviteBeach).replace(/[<>"'`&]/g, '').trim().slice(0, 20);
           var slEl = document.getElementById('mulseom-slogan');
           if (cleanInvite && slEl) {
-            slEl.textContent = IS_EN
-              ? (cleanInvite + "'s Secret Beach")
-              : (cleanInvite + '님의 비밀 해변으로 가는 길');
+            slEl.textContent = IS_JA
+              ? (cleanInvite + 'さんの秘密のビーチへ')
+              : (IS_EN
+                ? (cleanInvite + "'s Secret Beach")
+                : (cleanInvite + '님의 비밀 해변으로 가는 길'));
           }
         }
       } catch (e) {}
