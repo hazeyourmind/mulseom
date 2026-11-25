@@ -6,10 +6,10 @@
   const FESTIVAL_DURATION_SEC = 45.0;
 
   const LANTERN_SHAPES = [
-    { id: 0, key: 'classic', cost: 3, ko: '전통 한지 풍등', en: 'Classic Paper Lantern', ja: '伝統の和紙ランタン', descKo: '따뜻한 속광과 금빛 술이 달린 한지 풍등', descEn: 'Classic paper sky lantern with tassel', descJa: '温かい内光と金の房が付いた伝統ランタン' },
+    { id: 0, key: 'classic', cost: 3, ko: '전통 한지 풍등', en: 'Classic Paper Lantern', ja: '和紙ランタン', descKo: '따뜻한 속광과 금빛 술이 달린 한지 풍등', descEn: 'Classic paper sky lantern with tassel', descJa: '温かい内光と金の房が付いた伝統ランタン' },
     { id: 1, key: 'jellyfish', cost: 5, ko: '해파리 풍등', en: 'Jellyfish Lantern', ja: 'クラゲランタン', descKo: '물결 프릴 갓과 살랑이는 빛의 촉수 풍등', descEn: 'Frilled bell lantern with flowing tentacles', descJa: '波フリルの傘と揺れる光の触手ランタン' },
     { id: 2, key: 'fish', cost: 8, ko: '물고기 풍등', en: 'Fish Lantern', ja: 'お魚ランタン', descKo: '하늘거리는 베일 지느러미의 바다 물고기 풍등', descEn: 'Veil-finned sea fish lantern drifting skyward', descJa: 'ひらひら揺れるベールヒレの海魚ランタン' },
-    { id: 3, key: 'whale', cost: 10, ko: '아기 고래 풍등', en: 'Baby Whale Lantern', ja: '子クジラランタン', descKo: '우아한 꼬리치기로 밤하늘을 헤엄치는 고래 풍등', descEn: 'Sculpted luminous whale gliding across the sky', descJa: '優雅に尾を振り夜空を泳ぐクジラランタン' }
+    { id: 3, key: 'whale', cost: 10, ko: '아기 고래 풍등', en: 'Baby Whale Lantern', ja: 'クジラランタン', descKo: '우아한 꼬리치기로 밤하늘을 헤엄치는 고래 풍등', descEn: 'Sculpted luminous whale gliding across the sky', descJa: '優雅に尾を振り夜空を泳ぐクジラランタン' }
   ];
 
   // 확실하게 대비되는 4가지 색상 팔레트 (크림 · 핑크 · 블루 · 연두)

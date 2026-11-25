@@ -27297,7 +27297,7 @@ class OceanMetaverseApp {
     const lang = mulseomLang();
     this.showToast(
       '',
-      lang === 'en' ? 'Tap the glowing Coral Cradle to hatch your first baby fish!' : (lang === 'ja' ? 'サンゴのゆりかごをタップして最初のお魚を孵してみましょう！' : '산호 요람을 눌러 첫 아기 물고기를 깨워보세요!'),
+      lang === 'en' ? 'Tap the glowing Coral Cradle to hatch your first baby fish!' : (lang === 'ja' ? 'ゆりかごをタップして最初のお魚を迎えよう！' : '산호 요람을 눌러 첫 아기 물고기를 깨워보세요!'),
       '',
       4600
     );
@@ -37521,10 +37521,10 @@ class OceanMetaverseApp {
         en: 'How does the sound of night waves feel?',
         ja: '夜の海の波音が聞こえるとどんな気分？',
         choices: [
-          { persona: 'shy', ko: '네 곁에 꼭 붙어 있으면 안심돼', en: 'Safe when tucked right beside you', ja: 'あなたのそばにぴたっと寄り添うと安心する' },
-          { persona: 'playful', ko: '파도 타고 숨바꼭질하고 싶어져!', en: 'Makes me wanna play tag with waves!', ja: '波に乗ってかくれんぼしたくなる！' },
-          { persona: 'chill', ko: '자장가 같아서 스르르 눈이 감겨~', en: 'Like a lullaby that makes me sleepy~', ja: '子守唄みたいでうとうと眠くなる〜' },
-          { persona: 'curious', ko: '저 파도 너머엔 뭐가 있는지 궁금해!', en: "Makes me wonder what's past the waves!", ja: 'あの波の向こうに何があるのか気になる！' }
+          { persona: 'shy', ko: '네 곁에 꼭 붙어 있으면 안심돼', en: 'Safe when tucked right beside you', ja: 'そばに寄り添うと安心する' },
+          { persona: 'playful', ko: '파도 타고 숨바꼭질하고 싶어져!', en: 'Makes me wanna play tag with waves!', ja: '波とかくれんぼしたい！' },
+          { persona: 'chill', ko: '자장가 같아서 스르르 눈이 감겨~', en: 'Like a lullaby that makes me sleepy~', ja: '子守唄みたいで眠くなる〜' },
+          { persona: 'curious', ko: '저 파도 너머엔 뭐가 있는지 궁금해!', en: "Makes me wonder what's past the waves!", ja: '波の向こうが気になる！' }
         ]
       },
       {
@@ -37533,10 +37533,10 @@ class OceanMetaverseApp {
         en: 'If you spot a glowing shell on the sand?',
         ja: '砂浜でキラキラ光る貝殻を見つけたら？',
         choices: [
-          { persona: 'shy', ko: '조심조심 네 손바닥에 몰래 놓아둘래', en: 'Gently tuck it into your hand', ja: 'そっとあなたの手のひらに置いておくね' },
-          { persona: 'playful', ko: '물보라 튀기며 멋지게 자랑해야지!', en: 'Splash around and show it off!', ja: '水しぶきを上げてかっこよく自慢しちゃう！' },
-          { persona: 'chill', ko: '옆에 나란히 누워 반짝임만 바라볼래', en: 'Lie beside it and watch it shimmer', ja: '隣に並んで寝転んで輝きを眺めていたい' },
-          { persona: 'curious', ko: '어디서 흘러왔는지 요리조리 살펴봐!', en: 'Inspect it up close to find its secret!', ja: 'どこから流れてきたのかじっくり観察する！' }
+          { persona: 'shy', ko: '조심조심 네 손바닥에 몰래 놓아둘래', en: 'Gently tuck it into your hand', ja: 'そっとあなたの手に置くね' },
+          { persona: 'playful', ko: '물보라 튀기며 멋지게 자랑해야지!', en: 'Splash around and show it off!', ja: '水しぶきで楽しく自慢！' },
+          { persona: 'chill', ko: '옆에 나란히 누워 반짝임만 바라볼래', en: 'Lie beside it and watch it shimmer', ja: '隣に寝転んで輝きを眺める' },
+          { persona: 'curious', ko: '어디서 흘러왔는지 요리조리 살펴봐!', en: 'Inspect it up close to find its secret!', ja: 'どこから来たのか観察！' }
         ]
       },
       {
@@ -37545,10 +37545,10 @@ class OceanMetaverseApp {
         en: 'If a new sea friend says hello first?',
         ja: '初めての海のお友だちが挨拶してくれたら？',
         choices: [
-          { persona: 'shy', ko: '얼굴 붉히며 작게 지느러미를 흔들어', en: 'Blush and give a tiny fin wave', ja: '頬を赤らめながら小さくヒレを振る' },
-          { persona: 'playful', ko: '당장 같이 수영 시합하자고 외쳐!', en: 'Challenge them to a swim race!', ja: 'すぐ一緒に泳ぎ競争しようって誘う！' },
-          { persona: 'chill', ko: '미소 지으며 옆자리에서 같이 쉬어', en: 'Smile and invite them to lounge nearby', ja: '微笑んで隣で一緒にのんびり休む' },
-          { persona: 'curious', ko: '어느 산호초에서 왔는지 물어봐!', en: 'Ask all about where they came from!', ja: 'どこのサンゴ礁から来たのか聞いてみる！' }
+          { persona: 'shy', ko: '얼굴 붉히며 작게 지느러미를 흔들어', en: 'Blush and give a tiny fin wave', ja: '照れながら小さくヒレを振る' },
+          { persona: 'playful', ko: '당장 같이 수영 시합하자고 외쳐!', en: 'Challenge them to a swim race!', ja: 'すぐ一緒に泳ぎ競争しよう！' },
+          { persona: 'chill', ko: '미소 지으며 옆자리에서 같이 쉬어', en: 'Smile and invite them to lounge nearby', ja: '微笑んで隣でのんびり休む' },
+          { persona: 'curious', ko: '어느 산호초에서 왔는지 물어봐!', en: 'Ask all about where they came from!', ja: 'どこの海から来たか聞く！' }
         ]
       },
       {
@@ -37557,10 +37557,10 @@ class OceanMetaverseApp {
         en: 'When warm sunbeams pour underwater?',
         ja: '海の中へ温かい日差しが降り注ぐ時は？',
         choices: [
-          { persona: 'shy', ko: '빛이 스치는 그늘에서 가만히 미소 지어', en: 'Smile softly from the gentle shade', ja: '光がかすめる木陰でそっと微笑む' },
-          { persona: 'playful', ko: '햇살 줄기 사이로 빙글빙글 춤출래!', en: 'Spin and dance through the light beams!', ja: '光の筋の間をくるくる回って踊りたい！' },
-          { persona: 'chill', ko: '등에 햇살 받으며 가만히 물멍할래~', en: 'Soak in the warmth and drift along~', ja: '背中に日差しを浴びながら海ぼーっとする〜' },
-          { persona: 'curious', ko: '빛이 닿는 깊은 바닥까지 따라가 봐!', en: 'Follow the rays down to the seabed!', ja: '光が届く深い海底まで追いかけてみる！' }
+          { persona: 'shy', ko: '빛이 스치는 그늘에서 가만히 미소 지어', en: 'Smile softly from the gentle shade', ja: '優しい日陰でそっと微笑む' },
+          { persona: 'playful', ko: '햇살 줄기 사이로 빙글빙글 춤출래!', en: 'Spin and dance through the light beams!', ja: '光の中でくるくる踊りたい！' },
+          { persona: 'chill', ko: '등에 햇살 받으며 가만히 물멍할래~', en: 'Soak in the warmth and drift along~', ja: '日差しを浴びて海ぼーっと〜' },
+          { persona: 'curious', ko: '빛이 닿는 깊은 바닥까지 따라가 봐!', en: 'Follow the rays down to the seabed!', ja: '光が届く海底まで追いかける！' }
         ]
       },
       {
@@ -37569,10 +37569,10 @@ class OceanMetaverseApp {
         en: 'Which ocean treat sounds best?',
         ja: '一番食べてみたい海のおやつは？',
         choices: [
-          { persona: 'shy', ko: '네가 손수 건네주는 작은 별사탕', en: 'A tiny star candy handed right by you', ja: 'あなたが手渡してくれる小さな金平糖' },
-          { persona: 'playful', ko: '입안에서 톡톡 터지는 탄산 거품!', en: 'Fizzy bubbles that pop in my mouth!', ja: 'お口の中でパチパチ弾けるソーダの泡！' },
-          { persona: 'chill', ko: '천천히 녹여 먹는 달콤한 해초 젤리', en: 'Sweet kelp jelly to savor slowly', ja: 'ゆっくり溶かして味わう甘い海藻ゼリー' },
-          { persona: 'curious', ko: '처음 보는 무지갯빛 신비의 열매!', en: "A mysterious rainbow fruit I've never seen!", ja: '初めて見る虹色の不思議な木の実！' }
+          { persona: 'shy', ko: '네가 손수 건네주는 작은 별사탕', en: 'A tiny star candy handed right by you', ja: 'あなたがくれる小さな金平糖' },
+          { persona: 'playful', ko: '입안에서 톡톡 터지는 탄산 거품!', en: 'Fizzy bubbles that pop in my mouth!', ja: 'パチパチ弾けるソーダの泡！' },
+          { persona: 'chill', ko: '천천히 녹여 먹는 달콤한 해초 젤리', en: 'Sweet kelp jelly to savor slowly', ja: 'ゆっくり味わう甘い海藻ゼリー' },
+          { persona: 'curious', ko: '처음 보는 무지갯빛 신비의 열매!', en: "A mysterious rainbow fruit I've never seen!", ja: '初めて見る虹色の不思議な実！' }
         ]
       },
       {
@@ -37581,10 +37581,10 @@ class OceanMetaverseApp {
         en: 'On a day with soft rain on the sea?',
         ja: '海の上に優しい雨が降る日には？',
         choices: [
-          { persona: 'shy', ko: '조개 요람 안에서 둘이 소곤소곤', en: 'Whisper softly together in the cradle', ja: '貝のゆりかごの中で二人でひそひそお話' },
-          { persona: 'playful', ko: '수면 위로 퐁당퐁당 빗방울 잡기!', en: 'Splash up to catch raindrops!', ja: '水面へぴょんと跳ねて雨粒キャッチ！' },
-          { persona: 'chill', ko: '빗방울 소리 들으며 낮잠 자기~', en: 'Take a cozy nap to the rain sounds~', ja: '雨音を聞きながらお昼寝する〜' },
-          { persona: 'curious', ko: '빗방울이 만드는 물결 무늬를 관찰해!', en: 'Watch the ripple patterns rain makes!', ja: '雨粒が作る波紋の模様を観察する！' }
+          { persona: 'shy', ko: '조개 요람 안에서 둘이 소곤소곤', en: 'Whisper softly together in the cradle', ja: 'ゆりかごで二人ひそひそ話' },
+          { persona: 'playful', ko: '수면 위로 퐁당퐁당 빗방울 잡기!', en: 'Splash up to catch raindrops!', ja: '水面へ跳ねて雨粒キャッチ！' },
+          { persona: 'chill', ko: '빗방울 소리 들으며 낮잠 자기~', en: 'Take a cozy nap to the rain sounds~', ja: '雨音を聞きながらお昼寝〜' },
+          { persona: 'curious', ko: '빗방울이 만드는 물결 무늬를 관찰해!', en: 'Watch the ripple patterns rain makes!', ja: '雨粒が作る波紋を観察する！' }
         ]
       },
       {
@@ -37593,10 +37593,10 @@ class OceanMetaverseApp {
         en: 'What would you wish on a shooting star?',
         ja: '流れ星が落ちたらお願いしたいことは？',
         choices: [
-          { persona: 'shy', ko: '앞으로도 조용히 오래오래 함께하기', en: 'To stay quietly by your side forever', ja: 'これからも静かにずっと一緒にいられますように' },
-          { persona: 'playful', ko: '매일매일 웃음 넘치는 신나는 모험!', en: 'Fun-filled adventures every single day!', ja: '毎日笑顔あふれる楽しい冒険！' },
-          { persona: 'chill', ko: '늘 포근하고 평온한 바닷바람 불기', en: 'Warm, peaceful ocean breezes always', ja: 'いつも穏やかで優しい潮風が吹きますように' },
-          { persona: 'curious', ko: '아직 아무도 못 본 비밀 섬 찾기!', en: 'To discover a secret uncharted island!', ja: 'まだ誰も見たことのない秘密の島を見つける！' }
+          { persona: 'shy', ko: '앞으로도 조용히 오래오래 함께하기', en: 'To stay quietly by your side forever', ja: 'ずっと静かに一緒にいたい' },
+          { persona: 'playful', ko: '매일매일 웃음 넘치는 신나는 모험!', en: 'Fun-filled adventures every single day!', ja: '毎日ワクワク楽しい冒険！' },
+          { persona: 'chill', ko: '늘 포근하고 평온한 바닷바람 불기', en: 'Warm, peaceful ocean breezes always', ja: '穏やかで優しい潮風の日々' },
+          { persona: 'curious', ko: '아직 아무도 못 본 비밀 섬 찾기!', en: 'To discover a secret uncharted island!', ja: 'まだ見ぬ秘密の島を探す！' }
         ]
       },
       {
@@ -37605,10 +37605,10 @@ class OceanMetaverseApp {
         en: 'What sound felt nicest inside the egg?',
         ja: 'タマゴの中で一番心地よかった音は？',
         choices: [
-          { persona: 'shy', ko: '나를 불러주는 너의 다정한 목소리', en: 'Your gentle voice calling out to me', ja: '私を呼んでくれるあなたの優しい声' },
-          { persona: 'playful', ko: '첨벙첨벙 신나게 헤엄치는 물소리!', en: 'Joyful splashing sounds in the water!', ja: 'ちゃぷちゃぷ楽しく泳ぐ水の音！' },
-          { persona: 'chill', ko: '일렁일렁 잔잔하게 흔들리는 조류 소리', en: 'The soft swaying hush of the tide', ja: 'ゆらゆら穏やかに揺れる潮の音' },
-          { persona: 'curious', ko: '저 멀리 고래가 부르는 신비한 노래!', en: 'A mysterious whale song from afar!', ja: '遠くでクジラが歌う神秘的な歌声！' }
+          { persona: 'shy', ko: '나를 불러주는 너의 다정한 목소리', en: 'Your gentle voice calling out to me', ja: '私を呼ぶあなたの優しい声' },
+          { persona: 'playful', ko: '첨벙첨벙 신나게 헤엄치는 물소리!', en: 'Joyful splashing sounds in the water!', ja: 'ちゃぷちゃぷ泳ぐ水の音！' },
+          { persona: 'chill', ko: '일렁일렁 잔잔하게 흔들리는 조류 소리', en: 'The soft swaying hush of the tide', ja: 'ゆらゆら穏やかな潮の音' },
+          { persona: 'curious', ko: '저 멀리 고래가 부르는 신비한 노래!', en: 'A mysterious whale song from afar!', ja: '遠くで響くクジラの歌声！' }
         ]
       }
     ];
@@ -37672,7 +37672,7 @@ class OceanMetaverseApp {
         id: 'shy',
         labelKo: '수줍음',
         labelEn: 'Shy',
-        labelJa: 'はずかしがり',
+        labelJa: '照れ屋',
         icon: '🫧',
         color: '#f9a8d4',
         glow: 'rgba(249, 168, 212, 0.55)',
@@ -37786,7 +37786,7 @@ class OceanMetaverseApp {
         id: 'curious',
         labelKo: '호기심 많음',
         labelEn: 'Curious',
-        labelJa: '好奇心旺盛',
+        labelJa: '好奇心',
         icon: '🔭',
         color: '#c4b5fd',
         glow: 'rgba(196, 181, 253, 0.55)',

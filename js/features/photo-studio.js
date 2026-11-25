@@ -234,24 +234,57 @@
 
     // 하단 감성 푸터
     const footY = topY + 4 * shotH + 3 * gap + 58;
+    const cjkFontStack = '"Pretendard Variable", Pretendard, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
     ctx.fillStyle = theme.title;
-    ctx.font = '800 26px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = `800 26px ${cjkFontStack}`;
     ctx.textAlign = 'center';
     ctx.fillText(meta.peopleLabel, W / 2, footY);
 
     ctx.fillStyle = theme.sub;
-    ctx.font = '600 19px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = `600 19px ${cjkFontStack}`;
     ctx.fillText(`${meta.placeLabel} · ${meta.dateLabel}`, W / 2, footY + 34);
 
     ctx.fillStyle = theme.quote;
-    ctx.font = '500 18px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = `500 18px ${cjkFontStack}`;
     ctx.fillText(`“${currentQuote}”`, W / 2, footY + 70);
 
     ctx.fillStyle = theme.accent;
-    ctx.font = '700 15px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.font = `700 15px ${cjkFontStack}`;
     ctx.fillText('mulseom.pages.dev', W / 2, H - 30);
 
     return canvas;
+  }
+
+  function syncStudioLangUI() {
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+
+    const titleEl = document.getElementById('pstudio-title');
+    if (titleEl) {
+      titleEl.textContent = isEn ? 'MULSEOM 4-Cut Strip' : (isJa ? '水の島 海の4コマ写真' : '물섬 바다 네컷');
+    }
+    const closeBtn = document.getElementById('pstudio-close-btn');
+    if (closeBtn) {
+      closeBtn.setAttribute('aria-label', isEn ? 'Close studio' : (isJa ? 'スタジオを閉じる' : '사진 스튜디오 닫기'));
+    }
+    const previewImg = document.getElementById('pstudio-preview-img');
+    if (previewImg) {
+      previewImg.setAttribute('alt', isEn ? 'MULSEOM photo preview' : (isJa ? '水の島 4コマ写真プレビュー' : '물섬 감성 공유 카드 미리보기'));
+    }
+    const creamBtn = document.querySelector('.pstudio-theme-btn[data-theme="cream"]');
+    if (creamBtn) creamBtn.textContent = isEn ? 'Pastel Cream' : (isJa ? 'クリーム' : '파스텔 크림');
+    const oceanBtn = document.querySelector('.pstudio-theme-btn[data-theme="ocean"]');
+    if (oceanBtn) oceanBtn.textContent = isEn ? 'Dark Ocean' : (isJa ? 'オーシャン' : '다크 오션');
+    const roseBtn = document.querySelector('.pstudio-theme-btn[data-theme="rose"]');
+    if (roseBtn) roseBtn.textContent = isEn ? 'Rose Pink' : (isJa ? 'ローズ' : '로즈 핑크');
+
+    const saveBtn = document.getElementById('pstudio-save-btn');
+    if (saveBtn) saveBtn.textContent = isEn ? 'Save Photo' : (isJa ? '画像を保存' : '이미지 저장');
+    const shareBtn = document.getElementById('pstudio-share-btn');
+    if (shareBtn) shareBtn.textContent = isEn ? 'Share' : (isJa ? 'シェアする' : '친구에게 공유');
+    const fourCutMenuSpan = document.querySelector('#capture-choice-fourcut span');
+    if (fourCutMenuSpan) fourCutMenuSpan.textContent = isEn ? '4-Cut Photo' : (isJa ? '4コマ写真' : '바다 네컷');
   }
 
   function renderPreview() {
@@ -271,13 +304,7 @@
   function openPreviewModal() {
     const modal = document.getElementById('photo-studio-modal');
     if (!modal) return;
-    const lang = getLang();
-    const isEn = lang === 'en';
-    const isJa = lang === 'ja';
-    const titleEl = document.getElementById('pstudio-title');
-    if (titleEl) {
-      titleEl.textContent = isEn ? 'MULSEOM 4-Cut Strip' : (isJa ? '水の島 海の4コマ写真' : '물섬 바다 네컷');
-    }
+    syncStudioLangUI();
     renderPreview();
     modal.classList.remove('hidden');
   }
@@ -492,6 +519,17 @@
           }
         });
       });
+
+      syncStudioLangUI();
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('mulseom:langchange', () => {
+          syncStudioLangUI();
+          const m = document.getElementById('photo-studio-modal');
+          if (m && !m.classList.contains('hidden')) {
+            renderPreview();
+          }
+        });
+      }
     },
     captureFourCut,
     cancelFourCut,

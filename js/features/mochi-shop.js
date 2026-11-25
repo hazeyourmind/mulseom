@@ -918,16 +918,30 @@
     const pillEl = document.getElementById('mochi-shop-pill');
     const titleEl = document.getElementById('mochi-shop-title');
     const subEl = document.getElementById('mochi-shop-sub');
+    const closeBtnEl = document.getElementById('mochi-shop-close-btn');
+    const tabLanternEl = document.getElementById('mshop-tab-lantern');
+    const tabBundleEl = document.getElementById('mshop-tab-bundle');
+    const previewHintEl = document.getElementById('mshop-preview-hint') || document.querySelector('#mshop-preview-stage .mshop-preview-hint');
+    const secShapeEl = document.getElementById('mshop-sec-shape');
+    const secColorEl = document.getElementById('mshop-sec-color');
+    const secWishEl = document.getElementById('mshop-sec-wish');
     const balEl = document.getElementById('mochi-shop-balance');
     const timerEl = document.getElementById('mochi-shop-timer');
 
     if (pillEl) pillEl.textContent = isEn ? 'Beach Craft Workshop' : (isJa ? '海の工房' : '바다 공방');
-    if (titleEl) titleEl.textContent = isEn ? "Wish Lanterns & Today's Bundle" : (isJa ? '願いのランタン＆今日の包み' : '소원 풍등 & 오늘의 보따리');
+    if (titleEl) titleEl.textContent = isEn ? "Wish Lanterns & Today's Bundle" : (isJa ? '願いランタン＆今日の包み' : '소원 풍등 & 오늘의 보따리');
     if (subEl) {
       subEl.textContent = isEn
         ? 'Craft custom sky lanterns or browse daily refreshed beach treasures.'
         : (isJa ? '自分だけのランタンを飛ばしたり、毎日変わるビーチの包みを見てみましょう。' : '나만의 풍등을 띄우거나 매일 바뀌는 해변 보따리를 구경해 보세요.');
     }
+    if (closeBtnEl) closeBtnEl.setAttribute('aria-label', isEn ? 'Close workshop' : (isJa ? '工房を閉じる' : '바다 공방 닫기'));
+    if (tabLanternEl) tabLanternEl.textContent = isEn ? 'Wish Lantern' : (isJa ? '願いランタン' : '소원 풍등');
+    if (tabBundleEl) tabBundleEl.textContent = isEn ? 'Daily Bundle' : (isJa ? '今日の包み' : '오늘의 보따리');
+    if (previewHintEl) previewHintEl.textContent = isEn ? 'Drag to rotate' : (isJa ? 'ドラッグで回転' : '드래그해서 돌려보기');
+    if (secShapeEl) secShapeEl.textContent = isEn ? '1. Lantern Shape' : (isJa ? '1. ランタンの形' : '1. 풍등 모양');
+    if (secColorEl) secColorEl.textContent = isEn ? '2. Lantern Color' : (isJa ? '2. ランタンの色' : '2. 풍등 색상');
+    if (secWishEl) secWishEl.textContent = isEn ? '3. Name or Wish (Optional)' : (isJa ? '3. 名前・願い事（任意）' : '3. 새길 이름 · 소원 (선택)');
     if (balEl) balEl.textContent = isEn ? `Starsand ${curStarsand}` : (isJa ? `所持 星の砂 ${curStarsand}` : `보유 별모래 ${curStarsand}`);
     if (timerEl) timerEl.textContent = getTimeUntilKstMidnightText(lang);
 
@@ -1097,6 +1111,15 @@
         const stopDrag = () => { dragging = false; };
         previewStage.addEventListener('pointerup', stopDrag);
         previewStage.addEventListener('pointercancel', stopDrag);
+      }
+
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('mulseom:langchange', () => {
+          const m = document.getElementById('mochi-shop-modal');
+          if (boundApp && m && !m.classList.contains('hidden')) {
+            renderShopModal(boundApp);
+          }
+        });
       }
     },
     open: openModal,
