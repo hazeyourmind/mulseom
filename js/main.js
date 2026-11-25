@@ -33763,6 +33763,22 @@ class OceanMetaverseApp {
         gY = this.world.getGroundHeight(x, z);
       }
     }
+    if (this.world && this.world.iceberg && Number.isFinite(this.world.iceberg.x) && Number.isFinite(this.world.iceberg.z)) {
+      const ix = this.world.iceberg.x;
+      const iz = this.world.iceberg.z;
+      const minIceR = (Number(this.world.iceberg.radius) || 4.65) + 2.4;
+      const dxIce = x - ix;
+      const dzIce = z - iz;
+      const distIce = Math.hypot(dxIce, dzIce);
+      if (distIce < minIceR) {
+        const pushAng = distIce > 0.001 ? Math.atan2(dzIce, dxIce) : 0.6;
+        x = ix + Math.cos(pushAng) * minIceR;
+        z = iz + Math.sin(pushAng) * minIceR;
+        if (typeof this.world.getGroundHeight === 'function') {
+          gY = this.world.getGroundHeight(x, z);
+        }
+      }
+    }
     return { x, z, gY };
   }
 
@@ -35037,12 +35053,15 @@ class OceanMetaverseApp {
             tz = swimmerPos.z + foz;
             tr = Number.isFinite(swimmerSt.fr) ? swimmerSt.fr : grp.rotation.y;
           } else if ((cf.fishData && (cf.fishData.mode === 'free' || cf.fishData.publicMode === 'free')) || peer.spaceId !== 'public') {
-            const ang = nowSec * 0.34 + cf.swimPhase;
-            const r = 28.5 + Math.sin(nowSec * 0.45 + cf.swimPhase) * 5.0;
+            const cfSeed = this._hashStr32(String((cf.fishData && cf.fishData.id) || peer.id || 'rcf'));
+            const turnSign = (cfSeed % 2 === 0) ? 1 : -1;
+            const baseR = 30.5 + (cfSeed % 7) * 2.2;
+            const ang = nowSec * 0.11 * turnSign + cf.swimPhase;
+            const r = baseR + Math.sin(nowSec * 0.38 + cf.swimPhase) * 3.2;
             tx = Math.cos(ang) * r;
-            tz = 18.5 + Math.sin(ang) * (r * 0.58);
-            ty = -1.45 + Math.sin(nowSec * 1.6 + cf.swimPhase) * 0.22;
-            tr = Math.atan2(-Math.sin(ang) * r, Math.cos(ang) * (r * 0.58));
+            tz = Math.sin(ang) * r;
+            ty = -1.50 + Math.sin(nowSec * 1.5 + cf.swimPhase) * 0.22;
+            tr = Math.atan2(-Math.sin(ang) * turnSign, Math.cos(ang) * turnSign);
           } else {
             cf.affectionLoopTimer = (typeof cf.affectionLoopTimer === 'number' ? cf.affectionLoopTimer : 18.0) - dt;
             if (cf.affectionLoopTimer <= 0) {
@@ -40233,25 +40252,30 @@ class OceanMetaverseApp {
             }
           }
           const mesh = this.world.buildCustomFishMesh(renderOutingSpec);
+          const mySeed = this._hashStr32('my_pub_fish|' + String(outingFish.id || 'my'));
+          const isOutingFree = outingFish.publicMode === 'free' || outingFish.mode === 'free';
+          const mySpawnAng = isOutingFree ? ((mySeed % 6283) / 1000) : (Math.PI * 0.46 + ((mySeed % 20) - 10) * 0.015);
+          const mySpawnRad = isOutingFree ? (30.5 + (mySeed % 5) * 3.2) : (28.0 + (mySeed % 4) * 1.3);
           if (prevPos && this.activeSpace === 'public') {
-            const safePrev = this._ensurePublicFishDeepWaterPos(prevPos.x, prevPos.z, 26.2);
+            const safePrev = this._ensurePublicFishDeepWaterPos(prevPos.x, prevPos.z, 27.2);
             mesh.position.set(
               safePrev.x,
               this._clampFishSafeWaterY(prevPos.y, safePrev.gY, 0.88, -0.58),
               safePrev.z
             );
           } else {
-            const safeSpawn = this._ensurePublicFishDeepWaterPos(2.6, 27.6, 26.8);
+            const safeSpawn = this._ensurePublicFishDeepWaterPos(Math.cos(mySpawnAng) * mySpawnRad, Math.sin(mySpawnAng) * mySpawnRad, 27.5);
             mesh.position.set(
               safeSpawn.x,
-              this._clampFishSafeWaterY(-1.35, safeSpawn.gY, 0.90, -0.65),
+              this._clampFishSafeWaterY(-1.42, safeSpawn.gY, 0.90, -0.65),
               safeSpawn.z
             );
           }
           mesh.visible = (this.activeSpace === 'public');
           pubGroup.add(mesh);
 
-          const initWp = this._ensurePublicFishDeepWaterPos(mesh.position.x + 2.8, Math.max(26.8, mesh.position.z + 1.4), 26.8);
+          const initWpAng = mySpawnAng + 0.32;
+          const initWp = this._ensurePublicFishDeepWaterPos(Math.cos(initWpAng) * (mySpawnRad + 2.2), Math.sin(initWpAng) * (mySpawnRad + 2.2), 27.5);
           let pubDomPill = null;
           if (bubblesLayer) {
             pubDomPill = document.createElement('button');
@@ -40449,25 +40473,33 @@ class OceanMetaverseApp {
         });
         if (!mesh) return;
 
+        const sectorHash = this._hashStr32('pub_fish_sector|' + String(entry.id || idx));
+        const homeAng = ((sectorHash % 6283) / 1000 + idx * 2.399963) % (Math.PI * 2);
+        const homeRad = 29.0 + (idx % 5) * 3.8;
+        const orbitDir = (idx % 2 === 0) ? 1 : -1;
+
         if (prevPos) {
-          const safePrev = this._ensurePublicFishDeepWaterPos(prevPos.x, prevPos.z, 26.0);
+          const safePrev = this._ensurePublicFishDeepWaterPos(prevPos.x, prevPos.z, 27.2);
           mesh.position.set(safePrev.x, this._clampFishSafeWaterY(prevPos.y, safePrev.gY, 0.88, -0.60), safePrev.z);
         } else {
-          const ang = (Math.PI * 0.22) + ((idx * 0.41) % (Math.PI * 0.56));
-          const rad = 27.5 + (idx % 4) * 2.4;
-          const safeSpawn = this._ensurePublicFishDeepWaterPos(Math.cos(ang) * rad, Math.max(26.5, Math.sin(ang) * rad), 26.5);
+          const safeSpawn = this._ensurePublicFishDeepWaterPos(Math.cos(homeAng) * homeRad, Math.sin(homeAng) * homeRad, 28.0);
           const spawnY = this._clampFishSafeWaterY(-1.45 - (idx % 3) * 0.22, safeSpawn.gY, 0.90, -0.65);
           mesh.position.set(safeSpawn.x, spawnY, safeSpawn.z);
         }
         mesh.visible = (this.activeSpace === 'public');
         pubGroup.add(mesh);
 
-        const initWp = this._ensurePublicFishDeepWaterPos(mesh.position.x + 3.2, Math.max(26.5, mesh.position.z + 2.2), 26.5);
+        const initWpAng = homeAng + 0.28 * orbitDir;
+        const initWpRad = homeRad + 2.0;
+        const initWp = this._ensurePublicFishDeepWaterPos(Math.cos(initWpAng) * initWpRad, Math.sin(initWpAng) * initWpRad, 28.0);
         inst = {
           id: entry.id,
           fishData: entry,
           signature: sig,
           root: mesh,
+          homeAng,
+          homeRad,
+          orbitDir,
           aiState: 'glide',
           aiTimer: 4.2 + (idx % 3) * 1.1,
           wpX: initWp.x,
@@ -41993,12 +42025,13 @@ class OceanMetaverseApp {
           } else {
             pInst.aiState = 'glide';
             pInst.aiTimer = 5.0 + Math.random() * 2.0;
-            const ang = (Math.PI * 0.22) + Math.random() * (Math.PI * 0.56);
-            const rad = 26.5 + Math.random() * 7.0;
+            const curAng = Math.atan2(pInst.root.position.z || 0, pInst.root.position.x || 28.5);
+            const nextAng = curAng + (Math.random() - 0.42) * 0.85;
+            const rad = 28.5 + Math.random() * 15.5;
             const safeWp = this._ensurePublicFishDeepWaterPos(
-              Math.cos(ang) * rad,
-              Math.max(22.0, Math.sin(ang) * rad),
-              26.5
+              Math.cos(nextAng) * rad,
+              Math.sin(nextAng) * rad,
+              27.2
             );
             pInst.wpX = safeWp.x;
             pInst.wpZ = safeWp.z;
@@ -42017,7 +42050,7 @@ class OceanMetaverseApp {
             const swimSpeed = 1.35;
             vx = (vx / dist) * swimSpeed;
             vz = (vz / dist) * swimSpeed;
-            // 주변 야생 바다 생물 교감/반발 체크 (0.25초 주기 경량화 & AABB 사전 필터)
+            // 주변 야생 바다 생물 및 다른 반려물고기 반발 체크 (0.25초 주기 경량화 & AABB 사전 필터)
             pInst._creatureGreetCheckAcc = (pInst._creatureGreetCheckAcc || 0) + dt;
             if (pInst._creatureGreetCheckAcc >= 0.25) {
               pInst._creatureGreetCheckAcc = 0;
@@ -42039,6 +42072,37 @@ class OceanMetaverseApp {
                     }
                   }
                 }
+              }
+              if (this._persistentPublicFishes) {
+                this._persistentPublicFishes.forEach(other => {
+                  if (!other || !other.root || !other.root.visible) return;
+                  const odx = pInst.root.position.x - other.root.position.x;
+                  const odz = pInst.root.position.z - other.root.position.z;
+                  if (Math.abs(odx) < 4.5 && Math.abs(odz) < 4.5) {
+                    const d = Math.hypot(odx, odz);
+                    if (d > 0.001 && d < 4.5) {
+                      const pushStrength = ((4.5 - d) / 4.5) * 1.15;
+                      pushX += (odx / d) * pushStrength;
+                      pushZ += (odz / d) * pushStrength;
+                    }
+                  }
+                });
+              }
+              if (this.remotePeers) {
+                this.remotePeers.forEach(rp => {
+                  const rcf = rp && rp.customFishObj;
+                  if (!rcf || !rcf.root || !rcf.root.visible) return;
+                  const odx = pInst.root.position.x - rcf.root.position.x;
+                  const odz = pInst.root.position.z - rcf.root.position.z;
+                  if (Math.abs(odx) < 4.5 && Math.abs(odz) < 4.5) {
+                    const d = Math.hypot(odx, odz);
+                    if (d > 0.001 && d < 4.5) {
+                      const pushStrength = ((4.5 - d) / 4.5) * 1.15;
+                      pushX += (odx / d) * pushStrength;
+                      pushZ += (odz / d) * pushStrength;
+                    }
+                  }
+                });
               }
               pInst._cachedSepVx = pushX;
               pInst._cachedSepVz = pushZ;
@@ -42065,7 +42129,7 @@ class OceanMetaverseApp {
           this.world.animateCustomFishMesh(pInst.root, elapsed, 0.72, pInst);
         }
 
-        const safeFreePos = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 26.0);
+        const safeFreePos = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 27.2);
         pInst.root.position.x = safeFreePos.x;
         pInst.root.position.z = safeFreePos.z;
         const targetY = this._clampFishSafeWaterY(
@@ -42179,12 +42243,14 @@ class OceanMetaverseApp {
             while (angDiff < -Math.PI) angDiff += Math.PI * 2;
             pInst._lastShoreAng += angDiff * Math.min(1, dt * 5.5);
           }
-          const waitAng = pInst._lastShoreAng + Math.sin(elapsed * 0.55) * 0.08;
-          const shoreR = 25.8 + Math.sin(elapsed * 0.8) * 0.45;
+          const idHash = this._hashStr32(String((pInst.fishRef && pInst.fishRef.id) || 'my'));
+          const phaseOff = (idHash % 628) * 0.01;
+          const waitAng = pInst._lastShoreAng + Math.sin(elapsed * 0.55 + phaseOff) * 0.18;
+          const shoreR = 27.4 + (idHash % 5) * 1.35 + Math.sin(elapsed * 0.7 + phaseOff) * 0.65;
           const safeShore = this._ensurePublicFishDeepWaterPos(
             Math.cos(waitAng) * shoreR,
             Math.sin(waitAng) * shoreR,
-            25.8
+            27.0
           );
           const tx = safeShore.x;
           const tz = safeShore.z;
@@ -42208,7 +42274,7 @@ class OceanMetaverseApp {
           }
           pInst.root.position.y += dy * Math.min(1, dt * 4.5);
 
-          const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.8);
+          const safeNow = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 27.0);
           pInst.root.position.x = safeNow.x;
           pInst.root.position.z = safeNow.z;
           pInst.root.position.y = this._clampFishSafeWaterY(pInst.root.position.y, safeNow.gY, 0.85, -0.55);
@@ -42342,12 +42408,13 @@ class OceanMetaverseApp {
             } else {
               pInst.aiState = 'glide';
               pInst.aiTimer = 4.5 + Math.random() * 2.5;
-              const ang = (Math.PI * 0.16) + Math.random() * (Math.PI * 0.68);
-              const rad = 26.2 + Math.random() * 11.5;
+              pInst.homeAng = (typeof pInst.homeAng === 'number' ? pInst.homeAng : Math.random() * Math.PI * 2) + (pInst.orbitDir || 1) * (0.14 + Math.random() * 0.22);
+              const nextAng = pInst.homeAng + (Math.random() - 0.5) * 0.52;
+              const nextRad = 28.5 + Math.random() * 18.0;
               const safeWp = this._ensurePublicFishDeepWaterPos(
-                Math.cos(ang) * rad,
-                Math.max(16.5, Math.sin(ang) * rad),
-                26.0
+                Math.cos(nextAng) * nextRad,
+                Math.sin(nextAng) * nextRad,
+                27.8
               );
               pInst.wpX = safeWp.x;
               pInst.wpZ = safeWp.z;
@@ -42364,6 +42431,61 @@ class OceanMetaverseApp {
             } else {
               vx = (vx / dist) * 1.55;
               vz = (vz / dist) * 1.55;
+
+              let sepX = 0;
+              let sepZ = 0;
+              const curX = pInst.root.position.x;
+              const curZ = pInst.root.position.z;
+              this._persistentPublicFishes.forEach(other => {
+                if (!other || other === pInst || !other.root || !other.root.visible) return;
+                const odx = curX - other.root.position.x;
+                const odz = curZ - other.root.position.z;
+                if (Math.abs(odx) < 4.5 && Math.abs(odz) < 4.5) {
+                  const d = Math.hypot(odx, odz);
+                  if (d > 0.001 && d < 4.5) {
+                    const pushStrength = ((4.5 - d) / 4.5) * 1.15;
+                    sepX += (odx / d) * pushStrength;
+                    sepZ += (odz / d) * pushStrength;
+                  }
+                }
+              });
+              const myPub = this._publicOutingFishInstance;
+              if (myPub && myPub.root && myPub.root.visible) {
+                const odx = curX - myPub.root.position.x;
+                const odz = curZ - myPub.root.position.z;
+                if (Math.abs(odx) < 4.5 && Math.abs(odz) < 4.5) {
+                  const d = Math.hypot(odx, odz);
+                  if (d > 0.001 && d < 4.5) {
+                    const pushStrength = ((4.5 - d) / 4.5) * 1.15;
+                    sepX += (odx / d) * pushStrength;
+                    sepZ += (odz / d) * pushStrength;
+                  }
+                }
+              }
+              if (this.remotePeers) {
+                this.remotePeers.forEach(rp => {
+                  const rcf = rp && rp.customFishObj;
+                  if (!rcf || !rcf.root || !rcf.root.visible) return;
+                  const odx = curX - rcf.root.position.x;
+                  const odz = curZ - rcf.root.position.z;
+                  if (Math.abs(odx) < 4.5 && Math.abs(odz) < 4.5) {
+                    const d = Math.hypot(odx, odz);
+                    if (d > 0.001 && d < 4.5) {
+                      const pushStrength = ((4.5 - d) / 4.5) * 1.15;
+                      sepX += (odx / d) * pushStrength;
+                      sepZ += (odz / d) * pushStrength;
+                    }
+                  }
+                });
+              }
+              vx += sepX;
+              vz += sepZ;
+              const vMag = Math.hypot(vx, vz);
+              if (vMag > 1.75) {
+                vx = (vx / vMag) * 1.75;
+                vz = (vz / vMag) * 1.75;
+              }
+
               pInst.root.position.x += vx * dt;
               pInst.root.position.z += vz * dt;
               const desiredYaw = Math.atan2(vx, vz);
@@ -42376,7 +42498,7 @@ class OceanMetaverseApp {
           } else {
             this.world.animateCustomFishMesh(pInst.root, elapsed, 0.75, pInst);
           }
-          const safeFreePos = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 25.5);
+          const safeFreePos = this._ensurePublicFishDeepWaterPos(pInst.root.position.x, pInst.root.position.z, 27.2);
           pInst.root.position.x = safeFreePos.x;
           pInst.root.position.z = safeFreePos.z;
           const targetY = this._clampFishSafeWaterY(
