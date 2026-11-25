@@ -9,23 +9,25 @@
   window.Game = window.Game || {};
 
   const PRESET_CHIPS_KO = [
-    '집 가고 싶다',
-    '퇴근 버티는 중',
+    '코딩·작업 중',
+    '업무 집중 중',
+    '수다 환영',
     '커피 수혈 중',
+    '퇴근 버티는 중',
     '멍때리는 중',
-    '건들면 뭄',
     '칼퇴 기원',
-    '로또 1등 기원'
+    '건들면 뭄'
   ];
 
   const PRESET_CHIPS_EN = [
-    'Wanna go home',
-    'Surviving work',
-    'Need coffee',
-    'Spacing out',
-    'Do not disturb',
-    'Leave on time',
-    'Manifesting luck'
+    'Coding / Working',
+    'Deep Focus',
+    'Open to Chat',
+    'Need Coffee',
+    'Surviving Work',
+    'Spacing Out',
+    'Leave on Time',
+    'Do Not Disturb'
   ];
 
   const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v2';
@@ -60,6 +62,8 @@
     statusLastRenderedMin: 0,
     lastSavedTraceText: '',
     afkRewardTimer: 0,
+    _statusBroadcastTimer: 0,
+    _hasBroadcastedStatus: false,
     dailyReward: {
       dateKey: '',
       earnedCount: 0
@@ -366,6 +370,15 @@
             <span id="ol-toggle-memo-label">${this._getMemoBtnLabelText()}</span>
           </button>
 
+          <button id="ol-chill-btn" class="ol-floating-pill title-font" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+              <path d="M8 13.2c1.3-1.2 2.7-1.2 4 0s2.7 1.2 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+              <path d="M12 7.2v3.3l2 1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span id="ol-chill-label">${isEn ? 'Chill' : '물멍'}</span>
+          </button>
+
           <button id="ol-stone-skip-btn" class="ol-floating-pill primary title-font" type="button">
             <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
               <ellipse cx="12" cy="17" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"></ellipse>
@@ -400,7 +413,17 @@
             return;
           }
           if (e.target.closest('#ol-toggle-memo-btn')) {
+            if (this.app && typeof this.app.closeChillTimerPopover === 'function') {
+              this.app.closeChillTimerPopover();
+            }
             this.toggleMemoDrawer();
+            return;
+          }
+          if (e.target.closest('#ol-chill-btn')) {
+            this.toggleMemoDrawer(false);
+            if (this.app && typeof this.app.toggleChillTimerPopover === 'function') {
+              this.app.toggleChillTimerPopover();
+            }
             return;
           }
           const chipBtn = e.target.closest('.ol-status-chip');
@@ -414,7 +437,7 @@
           if (e.target.closest('#ol-leave-trace-btn')) {
             const input = document.getElementById('ol-status-input');
             const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
-            const textToLeave = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[3] : PRESET_CHIPS_KO[3]);
+            const textToLeave = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[5] : PRESET_CHIPS_KO[5]);
             if (this.setPlayerStatusMemo(textToLeave) !== false) {
               this.saveOceanLoungeTrace(textToLeave, true);
               this.toggleMemoDrawer(false);
@@ -422,6 +445,9 @@
             return;
           }
           if (e.target.closest('#ol-stone-skip-btn')) {
+            if (this.app && typeof this.app.closeChillTimerPopover === 'function') {
+              this.app.closeChillTimerPopover();
+            }
             this.toggleMemoDrawer(false);
             this.startStoneSkip();
             return;
@@ -434,7 +460,7 @@
             e.stopPropagation();
             const input = document.getElementById('ol-status-input');
             const raw = input ? String(input.value || '').trim().slice(0, 18) : '';
-            const textToApply = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[3] : PRESET_CHIPS_KO[3]);
+            const textToApply = raw || this.activeStatusText || (isEnLang() ? PRESET_CHIPS_EN[5] : PRESET_CHIPS_KO[5]);
             if (this.setPlayerStatusMemo(textToApply) !== false) {
               this.toggleMemoDrawer(false);
             }
@@ -494,6 +520,7 @@
     onPlayerSit(sunbed) {
       if (!sunbed || !this.app) return;
       this.afkRewardTimer = 0;
+      this._statusBroadcastTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       this.toggleMemoDrawer(false);
@@ -504,13 +531,18 @@
       this._syncLoungeBarVisibility();
       if (this.activeStatusText) {
         this._renderPlayerStatusOverhead(true);
+        this.broadcastCurrentStatus();
       }
     },
 
     onPlayerStand() {
       this._stopStoneSkip(true);
       this.toggleMemoDrawer(false);
+      if (this.app && typeof this.app.closeChillTimerPopover === 'function') {
+        this.app.closeChillTimerPopover();
+      }
       this.afkRewardTimer = 0;
+      this._statusBroadcastTimer = 0;
       this.statusElapsedSec = 0;
       this.statusLastRenderedMin = 0;
       if (this.app && this.app.playerLabel && this.app.playerLabel.bubble && this._showingPersistentStatusBubble) {
@@ -518,7 +550,65 @@
         this.app.playerLabel.bubbleTimer = 0;
         this.app.playerLabel.bubble.style.display = 'none';
       }
+      if (this._hasBroadcastedStatus && this.app && !this.app.isChillMode && this.app.online && typeof this.app.online.sendAction === 'function') {
+        this._hasBroadcastedStatus = false;
+        const curSpace = typeof this.app._getMyNetSpaceId === 'function' ? this.app._getMyNetSpaceId() : 'public:island-1';
+        this.app.online.sendAction('pet', 'ol_clear', curSpace, '');
+      }
       this._syncLoungeBarVisibility();
+    },
+
+    onChillModeChanged(active) {
+      const app = this.app;
+      if (!app) return;
+      this._statusBroadcastTimer = 0;
+      if (active) {
+        this.toggleMemoDrawer(false);
+        this._stopStoneSkip(false);
+        this._syncLoungeBarVisibility();
+        this.broadcastCurrentStatus();
+      } else {
+        this._syncLoungeBarVisibility();
+        if (this.isSeatedInLounge() && this.activeStatusText) {
+          this._renderPlayerStatusOverhead(true);
+          this.broadcastCurrentStatus();
+        } else {
+          if (app.playerLabel && app.playerLabel.bubble && this._showingPersistentStatusBubble) {
+            this._showingPersistentStatusBubble = false;
+            app.playerLabel.bubbleTimer = 0;
+            app.playerLabel.bubble.style.display = 'none';
+          }
+          if (this._hasBroadcastedStatus && app.online && typeof app.online.sendAction === 'function') {
+            this._hasBroadcastedStatus = false;
+            const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
+            app.online.sendAction('pet', 'ol_clear', curSpace, '');
+          }
+        }
+      }
+    },
+
+    broadcastCurrentStatus() {
+      const app = this.app;
+      if (!app || !app.online || typeof app.online.sendAction !== 'function') return;
+      const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
+
+      if (app.isChillMode) {
+        this._hasBroadcastedStatus = true;
+        if (app.chillTimer && app.chillTimer.durationSec > 0) {
+          const remMin = Math.max(1, Math.ceil((app.chillTimer.remainSec || 60) / 60));
+          app.online.sendAction('pet', `ol_chill_${remMin}`, curSpace, this.activeStatusText || '');
+        } else {
+          const elapMin = Math.max(1, Math.floor((Date.now() - ((app.chillTimer && app.chillTimer.startedAtMs) || Date.now())) / 60000) + 1);
+          app.online.sendAction('pet', `ol_chillf_${elapMin}`, curSpace, this.activeStatusText || '');
+        }
+        return;
+      }
+
+      if (this.isSeatedInLounge() && this.activeStatusText) {
+        this._hasBroadcastedStatus = true;
+        const mins = Math.max(1, Math.floor(this.statusElapsedSec / 60) + 1);
+        app.online.sendAction('pet', `ol_st_${mins}`, curSpace, this.activeStatusText);
+      }
     },
 
     onSpaceChanged(nextSpace) {
@@ -545,6 +635,7 @@
         Boolean(this.app.isWardrobeOpen);
       const shouldShow = Boolean(
         this.isSeatedInLounge() &&
+        !this.app.isChillMode &&
         !this.app.isSkyViewMode &&
         !modalOpen
       );
@@ -596,11 +687,8 @@
       });
 
       this._renderPlayerStatusOverhead(true);
-
-      if (app.online && typeof app.online.sendAction === 'function') {
-        const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
-        app.online.sendAction('pet', 'ol_status', curSpace, clean);
-      }
+      this._statusBroadcastTimer = 0;
+      this.broadcastCurrentStatus();
       return true;
     },
 
@@ -888,16 +976,58 @@
 
     onRemoteAction(peer, actionCode, extraText) {
       if (!actionCode) return false;
-      if (actionCode === 'ol_status') {
-        if (peer && peer.label && extraText) {
-          const clean = String(extraText).trim().slice(0, 18);
-          if (clean && this.app) {
-            const isEn = isEnLang();
-            this.app.showSpeechBubble(peer.label, isEn ? `[${clean} · 1m]` : `[${clean} · 1분째]`, 60.0);
-          }
+      const isOlAction =
+        actionCode === 'ol_clear' ||
+        actionCode === 'ol_status' ||
+        actionCode.indexOf('ol_chill_') === 0 ||
+        actionCode.indexOf('ol_chillf_') === 0 ||
+        actionCode.indexOf('ol_st_') === 0;
+      if (!isOlAction) return false;
+
+      if (!peer || !peer.label || !this.app || (typeof this.app._isPeerInSameSpace === 'function' && !this.app._isPeerInSameSpace(peer))) {
+        return true;
+      }
+
+      if (actionCode === 'ol_clear') {
+        peer.label.bubbleTimer = 0;
+        if (peer.label.bubble) {
+          peer.label.bubble.style.display = 'none';
         }
         return true;
       }
+
+      const isEn = isEnLang();
+      const memo = String(extraText || '').trim().slice(0, 18);
+
+      const chillMatch = /^ol_chill_(\d+)$/.exec(actionCode);
+      if (chillMatch) {
+        const remMin = Math.max(1, Number(chillMatch[1]) || 1);
+        const text = memo
+          ? (isEn ? `[${memo} · Chill ${remMin}m]` : `[${memo} · 물멍 ${remMin}분]`)
+          : (isEn ? `[Quietly Chilling · ${remMin}m]` : `[조용히 물멍 중 · ${remMin}분]`);
+        this.app.showSpeechBubble(peer.label, text, 65.0);
+        return true;
+      }
+
+      const chillFreeMatch = /^ol_chillf_(\d+)$/.exec(actionCode);
+      if (chillFreeMatch) {
+        const text = memo
+          ? (isEn ? `[${memo} · Chilling]` : `[${memo} · 물멍 중]`)
+          : (isEn ? `[Quietly Chilling]` : `[조용히 물멍 중]`);
+        this.app.showSpeechBubble(peer.label, text, 65.0);
+        return true;
+      }
+
+      if (actionCode.indexOf('ol_st_') === 0 || actionCode === 'ol_status') {
+        const mins = actionCode.indexOf('ol_st_') === 0
+          ? Math.max(1, Number(actionCode.slice(6)) || 1)
+          : 1;
+        if (memo) {
+          this.app.showSpeechBubble(peer.label, isEn ? `[${memo} · ${mins}m]` : `[${memo} · ${mins}분째]`, 65.0);
+        }
+        return true;
+      }
+
       return false;
     },
 
@@ -1453,7 +1583,17 @@
       if (!this._initialized || !this.app) return;
       this._syncLoungeBarVisibility();
 
-      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 휴식 별모래 자동 보상(하루 최대 20개 상한 · 조용한 물방울 사운드만 표시)
+      // 1) 오션뷰 착석 중 상태표 분 단위 갱신 + 90초 휴식 별모래 자동 보상(하루 최대 20개 상한 · 조용한 물방울 사운드만 표시) + 45초 상태 하트비트 브로드캐스트
+      if (this.app.isChillMode || (this.isSeatedInLounge() && this.activeStatusText)) {
+        this._statusBroadcastTimer += dt;
+        if (this._statusBroadcastTimer >= 45.0) {
+          this._statusBroadcastTimer = 0;
+          this.broadcastCurrentStatus();
+        }
+      } else {
+        this._statusBroadcastTimer = 0;
+      }
+
       if (this.isSeatedInLounge()) {
         if (this.activeStatusText) {
           this.statusElapsedSec += dt;

@@ -830,8 +830,14 @@
     this._poseSendAcc = 0;
     this._idleKeepAcc = 0;
     this._lastRawSendAt = 0;
+    this._lastServerMsgAt = 0;
     this._lastSentPose = null;
+    this._lastFramePose = null;
     this._lastSentSpace = null;
+    this._pendingProfileSync = false;
+    this._peerReqAt = {};
+    this._wakeProbeTimer = null;
+    this._lastWakeCheckAt = 0;
 
     this._chatTimes = [];
     this._lastChatAt = 0;
@@ -880,6 +886,38 @@
     };
     window.addEventListener('pagehide', onUnloadLeave);
     window.addEventListener('beforeunload', onUnloadLeave);
+    var wakeOrProbeConnection = function (forceNow) {
+      var now = Date.now();
+      if (!forceNow && now - (self._lastWakeCheckAt || 0) < 1200) return;
+      self._lastWakeCheckAt = now;
+      if (!self.wsBaseUrl || self.closedIntentionally || self._permanentlyBanned) return;
+      self._evictedByOtherSession = false;
+      if (!self.ws || self.ws.readyState === WebSocket.CLOSED || self.ws.readyState === WebSocket.CLOSING) {
+        self.reconnectAttempts = 0;
+        self._scheduleReconnect(60);
+        return;
+      }
+      if (self.ws && self.ws.readyState === WebSocket.OPEN) {
+        if (G.oceanApp && typeof G.oceanApp._flushOnlinePoseNow === 'function') {
+          try { G.oceanApp._flushOnlinePoseNow(); } catch (e) {}
+        }
+        var silenceMs = now - (self._lastServerMsgAt || 0);
+        if (silenceMs > 15000) {
+          var probedSocket = self.ws;
+          var preProbeMsgAt = self._lastServerMsgAt || 0;
+          self._sendRaw({ t: 'ping' });
+          if (self._wakeProbeTimer) clearTimeout(self._wakeProbeTimer);
+          self._wakeProbeTimer = setTimeout(function () {
+            self._wakeProbeTimer = null;
+            if (self.closedIntentionally || self._permanentlyBanned) return;
+            if (self.ws === probedSocket && (self._lastServerMsgAt || 0) <= preProbeMsgAt) {
+              self.reconnectAttempts = 0;
+              self._openSocket();
+            }
+          }, 2400);
+        }
+      }
+    };
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
         self._flushForegroundStay(true, 'hidden');
@@ -888,30 +926,15 @@
       } else if (document.visibilityState === 'visible') {
         self._fgVisible = true;
         self._fgAccumStartMs = Date.now();
-        if (self.wsBaseUrl && !self.closedIntentionally && !self._permanentlyBanned) {
-          self._evictedByOtherSession = false;
-          if (!self.ws || self.ws.readyState === WebSocket.CLOSED || self.ws.readyState === WebSocket.CLOSING) {
-            self.reconnectAttempts = 0;
-            self._scheduleReconnect(80);
-          }
-        }
+        wakeOrProbeConnection(true);
       }
     });
-    var lastWakeCheckAt = 0;
     var onWakeActivity = function () {
-      var now = Date.now();
-      if (now - lastWakeCheckAt < 1500) return;
-      lastWakeCheckAt = now;
-      if (!self.wsBaseUrl || self.closedIntentionally || self._permanentlyBanned) return;
-      if (!self.ws || self.ws.readyState === WebSocket.CLOSED || self.ws.readyState === WebSocket.CLOSING) {
-        self._evictedByOtherSession = false;
-        self.reconnectAttempts = 0;
-        self._scheduleReconnect(80);
-      }
+      wakeOrProbeConnection(false);
     };
     window.addEventListener('focus', onWakeActivity);
     window.addEventListener('pageshow', onWakeActivity);
-    window.addEventListener('online', onWakeActivity);
+    window.addEventListener('online', function () { wakeOrProbeConnection(true); });
     window.addEventListener('pointerdown', onWakeActivity, { passive: true });
     window.addEventListener('touchstart', onWakeActivity, { passive: true });
     window.addEventListener('keydown', onWakeActivity, { passive: true });
@@ -1352,6 +1375,8 @@
       this._recordExplicitAct('quiz', '모찌 바다 O/X 퀴즈');
     } else if (isWishLanternAct) {
       this._recordExplicitAct('lantern', '소원 풍등 띄우기');
+    } else if (actId.indexOf('ol_') === 0) {
+      if (actId !== 'ol_clear') this._recordExplicitAct('chill', '해변 휴식·물멍');
     } else if (actId && actId !== 'jump') {
       this._recordExplicitAct('creature', '바다생물 교감·쓰다듬기');
     }
@@ -1451,11 +1476,27 @@
     socket.onopen = function () {
       if (self.ws !== socket) return;
       self.reconnectAttempts = 0;
+      self._lastServerMsgAt = Date.now();
       self._lastSentPose = null;
+      self._lastFramePose = null;
       self._lastSentSpace = null;
       self.anonymousId = getOrCreateAnonymousId();
       self._fgVisible = typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
       self._fgAccumStartMs = self._fgVisible ? Date.now() : 0;
+      if (G.oceanApp) {
+        try {
+          if (typeof G.oceanApp._getMyNetSpaceId === 'function') {
+            self.selfState.space = G.oceanApp._getMyNetSpaceId() || self.selfState.space || 'public';
+          }
+          if (typeof G.oceanApp._buildMyNetPose === 'function') {
+            self.selfState.pose = self._normalizeNetPose(G.oceanApp._buildMyNetPose());
+          }
+          if (G.oceanApp.player && G.oceanApp.player.config) {
+            self.selfState.name = G.ChatFilter.cleanName(G.oceanApp.player.config.name || self.selfState.name);
+            self.selfState.cfg = pickCharacterNetConfig(G.oceanApp.player.config);
+          }
+        } catch (e) {}
+      }
       var sampledJoin = self._sampleUserActivityState(true);
       if (!self._initialLoadMs) {
         var rawReady = typeof window !== 'undefined' && typeof window.__mulseomReadyMs === 'number' && window.__mulseomReadyMs > 0
@@ -1491,6 +1532,7 @@
 
     socket.onmessage = function (ev) {
       if (self.ws !== socket) return;
+      self._lastServerMsgAt = Date.now();
       var data = ev.data;
       if (data === 'pong' || typeof data !== 'string') return;
       var msg;
@@ -1500,12 +1542,18 @@
         return;
       }
       if (!msg || !msg.t) return;
+      if (msg.t === 'pong') return;
       self._handleServerMessage(msg);
     };
 
     socket.onclose = function (ev) {
       if (self.ws !== socket) return;
       self._stopPingLoop();
+      if (self._wakeProbeTimer) {
+        clearTimeout(self._wakeProbeTimer);
+        self._wakeProbeTimer = null;
+      }
+      self._lastWakeCheckAt = 0;
       self.ws = null;
       self.myId = null;
       if (typeof self.handlers.onResetPeers === 'function') {
@@ -1550,7 +1598,19 @@
         }
         return;
       }
-      if (ev && (ev.code === 4000 || ev.code === 4002)) {
+      if (ev && ev.code === 4000) {
+        var isDocVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+        if (isDocVisible) {
+          self._evictedByOtherSession = false;
+          self.reconnectAttempts = 0;
+          self._scheduleReconnect(180);
+          return;
+        }
+        self._evictedByOtherSession = true;
+        self._emitStatus('disconnected');
+        return;
+      }
+      if (ev && ev.code === 4002) {
         self._evictedByOtherSession = true;
         self._emitStatus('disconnected');
         return;
@@ -1651,6 +1711,11 @@
     var self = this;
     this.pingTimer = setInterval(function () {
       if (self.ws && self.ws.readyState === WebSocket.OPEN) {
+        if (self._lastServerMsgAt > 0 && Date.now() - self._lastServerMsgAt > 30000) {
+          self.reconnectAttempts = 0;
+          self._openSocket();
+          return;
+        }
         self._sendRaw({ t: 'ping' });
       }
     }, 12000);
@@ -1721,6 +1786,7 @@
       case 'welcome': {
         this.myId = msg.id;
         this.room = msg.room || this.room;
+        this._peerReqAt = {};
         if (typeof msg.serverNow === 'number' && Number.isFinite(msg.serverNow)) {
           this.serverTimeOffsetMs = msg.serverNow - Date.now();
         }
@@ -1743,6 +1809,10 @@
             peers: Array.isArray(msg.peers) ? msg.peers : [],
             shells: Array.isArray(msg.shells) ? msg.shells : []
           });
+        }
+        if (this._pendingProfileSync) {
+          this._pendingProfileSync = false;
+          this.updateProfile({});
         }
         break;
       }
@@ -1937,9 +2007,16 @@
     if (o.name !== undefined) this.selfState.name = G.ChatFilter.cleanName(o.name);
     if (o.cfg !== undefined) this.selfState.cfg = pickCharacterNetConfig(o.cfg);
     if (o.space !== undefined) this.selfState.space = o.space;
-    if (o.pose !== undefined) this.selfState.pose = o.pose;
+    if (o.pose !== undefined) this.selfState.pose = this._normalizeNetPose(o.pose);
 
     this.anonymousId = getOrCreateAnonymousId();
+    if (!this.isConnected()) {
+      this._pendingProfileSync = true;
+      return;
+    }
+    this._pendingProfileSync = false;
+    this._lastSentSpace = this.selfState.space;
+    this._lastSentPose = this.selfState.pose;
     this._sendRaw({
       t: 'profile',
       anonymousId: this.anonymousId,
@@ -1953,9 +2030,23 @@
     });
   };
 
+  MulseomOnlineClient.prototype.requestPeerSync = function (peerId) {
+    if (!this.isConnected() || !peerId || peerId === this.myId) return false;
+    var cleanId = String(peerId).trim().slice(0, 64);
+    if (!cleanId) return false;
+    var now = Date.now();
+    if (!this._peerReqAt) this._peerReqAt = {};
+    if (now - (this._peerReqAt[cleanId] || 0) < 3000) return false;
+    this._peerReqAt[cleanId] = now;
+    return this._sendRaw({
+      t: 'req_peer',
+      id: cleanId
+    });
+  };
+
   // 무료 요금제(10만 요청/일) 한도를 10배 이상 아끼는 스마트 위치 동기화:
   // 1) 가만히 물멍·휴식 중일 때는 불필요한 5초 주기 패킷 완전 제거(무료 ping/pong으로 연결 유지)
-  // 2) 같은 공간에 다른 사람이 없을 때는 이동 중간 패킷 생략, 멈출 때/공간 이동 시/8초 간격으로만 스냅샷 동기화
+  // 2) 같은 공간에 다른 사람이 없을 때도 멈출 때/상태 변화 시 즉시 동기화하고 이동 중에는 1.2초 간격으로 최신 위치 유지
   // 3) 같은 공간에 다른 사람이 있을 때도 방향·속도 보간을 활용해 0.45~0.65초 간격으로 전송량 70% 절감
   MulseomOnlineClient.prototype._normalizeNetPose = function (rawPose) {
     var p = rawPose || {};
@@ -1989,6 +2080,7 @@
     var pose = this._normalizeNetPose(rawPose);
     this.selfState.space = space || 'public';
     this.selfState.pose = pose;
+    this._lastFramePose = pose;
     if (!this.selfState.active || !this.isConnected()) return;
     this._poseSendAcc = 0;
     this._idleKeepAcc = 0;
@@ -2022,6 +2114,8 @@
 
   MulseomOnlineClient.prototype.tickPose = function (dt, space, rawPose, peerCountInSpace) {
     var pose = this._normalizeNetPose(rawPose);
+    var prevFramePose = this._lastFramePose;
+    this._lastFramePose = pose;
 
     this.selfState.space = space || 'public';
     this.selfState.pose = pose;
@@ -2042,8 +2136,13 @@
     var forceIdleKeep = this._idleKeepAcc >= 20.0;
 
     var prev = this._lastSentPose;
+    var justStoppedMoving = Boolean(
+      (prevFramePose && prevFramePose.mv && !pose.mv) ||
+      (prev && prev.mv && !pose.mv)
+    );
     var stateChanged =
       spaceChanged ||
+      justStoppedMoving ||
       !prev ||
       pose.mv !== prev.mv ||
       pose.uw !== prev.uw ||
@@ -2057,16 +2156,17 @@
       pose.sw !== prev.sw ||
       pose.sm !== prev.sm;
 
+    var jumpedDistance = !prev || ((pose.x - prev.x) * (pose.x - prev.x) + (pose.z - prev.z) * (pose.z - prev.z) > 1.44);
     var hasSameSpacePeers = (Number(peerCountInSpace) || 0) > 0;
     var isSkyAirborne = Number(pose.y) > 2.2;
     var minInterval = spaceChanged
       ? 0
       : !hasSameSpacePeers
-        ? (prev && prev.mv && !pose.mv ? 0.35 : 8.0)
+        ? (stateChanged || justStoppedMoving ? 0.08 : (pose.mv || jumpedDistance ? 1.2 : 8.0))
         : isSkyAirborne
           ? 0.065
           : stateChanged
-            ? 0.09
+            ? 0.06
             : pose.sw
               ? 0.16
               : 0.30;

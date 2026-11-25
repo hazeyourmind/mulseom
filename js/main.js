@@ -990,6 +990,18 @@ class OceanMetaverseApp {
     this.isWardrobeOpen = false;
     this.isFirstStart = false;
     this.isChillMode = false;
+    this.chillTimer = {
+      active: false,
+      durationSec: 0,
+      endTimeMs: 0,
+      startedAtMs: 0,
+      remainSec: 0,
+      lastRenderedSec: -1,
+      lastBroadcastMin: -1,
+      intervalId: null,
+      baseDocTitle: '',
+      wakeLock: null
+    };
     this.isSkyViewMode = false;
     this._skyViewExiting = false;
     this._skyViewBlend = 0;
@@ -1230,6 +1242,15 @@ class OceanMetaverseApp {
       : null;
     this.lastKnownShellLikes = (this.savedProfile && Number.isFinite(Number(this.savedProfile.lastKnownShellLikes)))
       ? Math.max(0, Math.floor(Number(this.savedProfile.lastKnownShellLikes)))
+      : null;
+    const rawChillDaily = (this.savedProfile && this.savedProfile.chillTimerDailyReward && typeof this.savedProfile.chillTimerDailyReward === 'object')
+      ? this.savedProfile.chillTimerDailyReward
+      : null;
+    this.chillTimerDailyReward = rawChillDaily
+      ? {
+          dateKey: typeof rawChillDaily.dateKey === 'string' ? rawChillDaily.dateKey : '',
+          earnedCount: Number.isFinite(Number(rawChillDaily.earnedCount)) ? Math.max(0, Math.min(30, Math.floor(Number(rawChillDaily.earnedCount)))) : 0
+        }
       : null;
     this.visitingNeighborSanctuary = null;
     this._mySavedSanctuaryDecorsBackup = null;
@@ -2064,6 +2085,12 @@ class OceanMetaverseApp {
         : (this.savedProfile && Number.isFinite(Number(this.savedProfile.lastKnownShellLikes))
             ? Math.max(0, Math.floor(Number(this.savedProfile.lastKnownShellLikes)))
             : null),
+      chillTimerDailyReward: (this.chillTimerDailyReward && typeof this.chillTimerDailyReward === 'object')
+        ? {
+            dateKey: String(this.chillTimerDailyReward.dateKey || ''),
+            earnedCount: Math.max(0, Math.min(30, Math.floor(Number(this.chillTimerDailyReward.earnedCount) || 0)))
+          }
+        : ((this.savedProfile && this.savedProfile.chillTimerDailyReward) || null),
       updatedAt: Date.now()
     };
   }
@@ -2470,6 +2497,16 @@ class OceanMetaverseApp {
       this.lastKnownShellLikes = Number.isFinite(Number(this.lastKnownShellLikes))
         ? Math.max(this.lastKnownShellLikes, cloudLikes)
         : cloudLikes;
+    }
+    if (this.savedProfile.chillTimerDailyReward && typeof this.savedProfile.chillTimerDailyReward === 'object') {
+      const cloudChill = this.savedProfile.chillTimerDailyReward;
+      const cloudDate = typeof cloudChill.dateKey === 'string' ? cloudChill.dateKey : '';
+      const cloudEarned = Number.isFinite(Number(cloudChill.earnedCount)) ? Math.max(0, Math.min(30, Math.floor(Number(cloudChill.earnedCount)))) : 0;
+      if (this.chillTimerDailyReward && this.chillTimerDailyReward.dateKey === cloudDate) {
+        this.chillTimerDailyReward.earnedCount = Math.max(this.chillTimerDailyReward.earnedCount || 0, cloudEarned);
+      } else if (cloudDate) {
+        this.chillTimerDailyReward = { dateKey: cloudDate, earnedCount: cloudEarned };
+      }
     }
     if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.syncProfileState === 'function') {
       window.Game.OceanLounge.syncProfileState();
@@ -7624,8 +7661,8 @@ class OceanMetaverseApp {
       this.sound.playPop();
     };
 
-    document.getElementById('sound-btn').addEventListener('click', openMixer);
-    document.getElementById('chill-sound-btn').addEventListener('click', openMixer);
+    document.getElementById('sound-btn')?.addEventListener('click', openMixer);
+    document.getElementById('chill-sound-btn')?.addEventListener('click', openMixer);
 
     powerBtn.addEventListener('click', () => {
       this.sound.toggle();
@@ -19288,8 +19325,14 @@ class OceanMetaverseApp {
         return;
       }
 
-      if (e.code === 'Escape' && this.isChillMode) {
-        this.toggleChillMode(false);
+      const chillPopoverEl = document.getElementById('chill-timer-popover');
+      if (e.code === 'Escape' && !this.isChillMode && chillPopoverEl && !chillPopoverEl.classList.contains('hidden')) {
+        e.preventDefault();
+        this.closeChillTimerPopover();
+        return;
+      }
+      if (this.isChillMode) {
+        return;
       }
       if (
         !this.isWardrobeOpen &&
@@ -19441,6 +19484,7 @@ class OceanMetaverseApp {
     dom.addEventListener('pointerdown', e => {
       downX = e.clientX;
       downY = e.clientY;
+      this.closeChillTimerPopover();
       if (
         document.activeElement &&
         (document.activeElement.id === 'proximity-chat-input' ||
@@ -19452,6 +19496,7 @@ class OceanMetaverseApp {
       if (
         e.button === 0 &&
         !this.isWardrobeOpen &&
+        !this.isChillMode &&
         !this.isSkyViewMode &&
         !this._skyViewExiting &&
         !this.isSanctuaryDecorating &&
@@ -19690,7 +19735,7 @@ class OceanMetaverseApp {
       }
       const tolerance = e.pointerType === 'touch' ? 16 : 11;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > tolerance) return;
-      if (this.isWardrobeOpen || this.isSkyViewMode || this._skyViewExiting) return;
+      if (this.isWardrobeOpen || this.isChillMode || this.isSkyViewMode || this._skyViewExiting) return;
 
       this.sound.ensureReady();
       this._syncSoundButton();
@@ -21380,13 +21425,52 @@ class OceanMetaverseApp {
       }
     });
 
-    document.getElementById('chill-btn').addEventListener('click', () => {
+    document.getElementById('chill-btn')?.addEventListener('click', () => {
       this.cycleOceanMood();
     });
 
-    document.getElementById('chill-exit-banner').addEventListener('click', () => {
-      this.toggleChillMode(false);
-    });
+    const railChillBtnEl = document.getElementById('rail-chill-btn');
+    if (railChillBtnEl) {
+      railChillBtnEl.addEventListener('pointerdown', e => e.stopPropagation());
+      railChillBtnEl.addEventListener('click', e => {
+        e.stopPropagation();
+        this.toggleChillTimerPopover();
+      });
+    }
+
+    const chillPopoverEl = document.getElementById('chill-timer-popover');
+    if (chillPopoverEl) {
+      chillPopoverEl.addEventListener('pointerdown', e => e.stopPropagation());
+      chillPopoverEl.addEventListener('click', e => {
+        e.stopPropagation();
+        if (e.target.closest('#chill-timer-close-btn')) {
+          if (this.sound) {
+            this.sound.ensureReady();
+            this.sound.playPop();
+          }
+          this.closeChillTimerPopover();
+          return;
+        }
+        const durBtn = e.target.closest('.chill-dur-btn');
+        if (durBtn) {
+          const min = Number(durBtn.getAttribute('data-chill-min') || 0);
+          this.startChillModeWithTimer(min);
+        }
+      });
+    }
+
+    const chillBarEl = document.getElementById('chill-bar');
+    if (chillBarEl) {
+      chillBarEl.addEventListener('pointerdown', e => e.stopPropagation());
+    }
+    const chillExitBtnEl = document.getElementById('chill-exit-banner');
+    if (chillExitBtnEl) {
+      chillExitBtnEl.addEventListener('pointerdown', e => e.stopPropagation());
+      chillExitBtnEl.addEventListener('click', e => {
+        e.stopPropagation();
+        this.toggleChillMode(false);
+      });
+    }
 
     const jumpBtnEl = document.getElementById('jump-action-btn');
     const triggerJumpBtnSafely = e => {
@@ -21566,23 +21650,336 @@ class OceanMetaverseApp {
     }
   }
 
+  toggleChillTimerPopover(forceState = undefined) {
+    if (
+      this.isSanctuaryDecorating ||
+      this.isWardrobeOpen ||
+      this.isFishCustomizingOpen ||
+      this.isSkyViewMode ||
+      this._skyViewExiting
+    ) {
+      return;
+    }
+    const pop = document.getElementById('chill-timer-popover');
+    if (!pop) return;
+    const next = typeof forceState === 'boolean' ? forceState : pop.classList.contains('hidden');
+    if (next) {
+      if (window.Game && window.Game.OceanLounge) {
+        if (typeof window.Game.OceanLounge.toggleMemoDrawer === 'function') {
+          window.Game.OceanLounge.toggleMemoDrawer(false);
+        }
+        if (typeof window.Game.OceanLounge._stopStoneSkip === 'function') {
+          window.Game.OceanLounge._stopStoneSkip(false);
+        }
+      }
+      const socialDockEl = document.getElementById('social-dock');
+      const socialMenuBtnEl = document.getElementById('social-menu-btn');
+      if (socialDockEl && !socialDockEl.classList.contains('hidden')) {
+        socialDockEl.classList.add('hidden');
+        document.body.classList.remove('social-open');
+        if (socialMenuBtnEl) {
+          socialMenuBtnEl.classList.remove('active');
+          socialMenuBtnEl.setAttribute('aria-expanded', 'false');
+        }
+      }
+      this._closeQuickTalkPopover();
+      pop.classList.remove('hidden');
+      if (this.sound) {
+        this.sound.ensureReady();
+        this.sound.playPop();
+      }
+    } else {
+      pop.classList.add('hidden');
+    }
+  }
+
+  closeChillTimerPopover() {
+    const pop = document.getElementById('chill-timer-popover');
+    if (pop && !pop.classList.contains('hidden')) {
+      pop.classList.add('hidden');
+    }
+  }
+
+  async _requestChillWakeLock() {
+    if (!this.isChillMode) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+        if (this.chillTimer.wakeLock) {
+          try { await this.chillTimer.wakeLock.release(); } catch (e) {}
+          this.chillTimer.wakeLock = null;
+        }
+        this.chillTimer.wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch (e) {}
+  }
+
+  _releaseChillWakeLock() {
+    if (this.chillTimer && this.chillTimer.wakeLock) {
+      try {
+        this.chillTimer.wakeLock.release().catch(() => {});
+      } catch (e) {}
+      this.chillTimer.wakeLock = null;
+    }
+  }
+
+  startChillModeWithTimer(minutes = 0) {
+    this.closeChillTimerPopover();
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    const durSec = Math.max(0, Math.floor(Number(minutes) || 0)) * 60;
+    const nowMs = Date.now();
+    this.chillTimer.active = true;
+    this.chillTimer.durationSec = durSec;
+    this.chillTimer.startedAtMs = nowMs;
+    this.chillTimer.endTimeMs = durSec > 0 ? (nowMs + durSec * 1000) : 0;
+    this.chillTimer.remainSec = durSec;
+    this.chillTimer.lastRenderedSec = -1;
+    this.chillTimer.lastBroadcastMin = -1;
+    if (!this.chillTimer.baseDocTitle && typeof document !== 'undefined') {
+      this.chillTimer.baseDocTitle = document.title.replace(/^\(\d{2}:\d{2}\)\s*/, '');
+    }
+
+    this.toggleChillMode(true, { silentToast: true, fromTimer: true });
+
+    if (this.chillTimer.intervalId) {
+      clearInterval(this.chillTimer.intervalId);
+      this.chillTimer.intervalId = null;
+    }
+    this.chillTimer.intervalId = setInterval(() => this._tickChillTimer(), 1000);
+    this._tickChillTimer();
+
+    if (this.waterState === 'surface') {
+      if (this.focusTimer) {
+        this.focusTimer.active = true;
+        this.focusTimer.poseActive = true;
+      }
+      if (this.player && typeof this.player.setOtterFloat === 'function') {
+        this.player.setOtterFloat(true);
+      }
+    }
+
+    this._requestChillWakeLock();
+    if (!this._chillVisListenerBound && typeof document !== 'undefined') {
+      this._chillVisListenerBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.isChillMode) {
+          this._requestChillWakeLock();
+          this._tickChillTimer();
+        }
+      });
+    }
+  }
+
+  _tickChillTimer() {
+    if (!this.isChillMode || !this.chillTimer || !this.chillTimer.active) {
+      if (this.chillTimer && this.chillTimer.intervalId) {
+        clearInterval(this.chillTimer.intervalId);
+        this.chillTimer.intervalId = null;
+      }
+      return;
+    }
+    const readoutEl = document.getElementById('chill-timer-readout');
+    if (this.chillTimer.durationSec > 0) {
+      const remain = Math.max(0, Math.ceil((this.chillTimer.endTimeMs - Date.now()) / 1000));
+      this.chillTimer.remainSec = remain;
+      const mm = String(Math.floor(remain / 60)).padStart(2, '0');
+      const ss = String(remain % 60).padStart(2, '0');
+      const timeStr = `${mm}:${ss}`;
+      if (readoutEl) {
+        readoutEl.textContent = timeStr;
+        readoutEl.classList.remove('hidden');
+      }
+      if (typeof document !== 'undefined') {
+        const baseTitle = this.chillTimer.baseDocTitle || document.title.replace(/^\(\d{2}:\d{2}\)\s*/, '');
+        this.chillTimer.baseDocTitle = baseTitle;
+        document.title = `(${timeStr}) ${baseTitle}`;
+      }
+      const curRemMin = Math.max(1, Math.ceil(remain / 60));
+      if (curRemMin !== this.chillTimer.lastBroadcastMin) {
+        this.chillTimer.lastBroadcastMin = curRemMin;
+        if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.broadcastCurrentStatus === 'function') {
+          window.Game.OceanLounge.broadcastCurrentStatus();
+        }
+      }
+      if (remain <= 0) {
+        this._completeChillTimer();
+      }
+    } else {
+      if (readoutEl) {
+        readoutEl.classList.add('hidden');
+      }
+      if (typeof document !== 'undefined' && this.chillTimer.baseDocTitle) {
+        document.title = this.chillTimer.baseDocTitle;
+      }
+    }
+  }
+
+  _getSyncedChillTimerDailyReward() {
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    const todayKey = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}`;
+    let maxEarned = 0;
+
+    if (this.chillTimerDailyReward && this.chillTimerDailyReward.dateKey === todayKey) {
+      maxEarned = Math.max(maxEarned, Math.floor(Number(this.chillTimerDailyReward.earnedCount) || 0));
+    }
+    try {
+      const raw = localStorage.getItem('mulseom_chill_timer_daily_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.dateKey === todayKey) {
+          maxEarned = Math.max(maxEarned, Math.floor(Number(parsed.earnedCount) || 0));
+        }
+      }
+    } catch (e) {}
+    if (this.savedProfile && this.savedProfile.chillTimerDailyReward && this.savedProfile.chillTimerDailyReward.dateKey === todayKey) {
+      maxEarned = Math.max(maxEarned, Math.floor(Number(this.savedProfile.chillTimerDailyReward.earnedCount) || 0));
+    }
+
+    const clamped = Math.max(0, Math.min(30, maxEarned));
+    this.chillTimerDailyReward = { dateKey: todayKey, earnedCount: clamped };
+    if (this.savedProfile && typeof this.savedProfile === 'object') {
+      this.savedProfile.chillTimerDailyReward = { dateKey: todayKey, earnedCount: clamped };
+    }
+    try {
+      localStorage.setItem('mulseom_chill_timer_daily_v1', JSON.stringify(this.chillTimerDailyReward));
+    } catch (e) {}
+    return this.chillTimerDailyReward;
+  }
+
+  _completeChillTimer() {
+    const completedMin = Math.max(1, Math.round((this.chillTimer.durationSec || 0) / 60));
+    this.toggleChillMode(false);
+
+    if (this.sound && this.sound.enabled && typeof this.sound.playTreasureChime === 'function') {
+      this.sound.playTreasureChime(this.playerPos);
+    }
+
+    const baseReward = completedMin >= 60 ? 12 : (completedMin >= 30 ? 6 : 3);
+    const dailyState = this._getSyncedChillTimerDailyReward();
+    const grant = Math.max(0, Math.min(baseReward, 30 - dailyState.earnedCount));
+    if (grant > 0) {
+      dailyState.earnedCount += grant;
+      this.chillTimerDailyReward = { dateKey: dailyState.dateKey, earnedCount: dailyState.earnedCount };
+      if (this.savedProfile && typeof this.savedProfile === 'object') {
+        this.savedProfile.chillTimerDailyReward = { dateKey: dailyState.dateKey, earnedCount: dailyState.earnedCount };
+      }
+      try {
+        localStorage.setItem('mulseom_chill_timer_daily_v1', JSON.stringify(this.chillTimerDailyReward));
+      } catch (e) {}
+      this.addTreasure('starsand', grant, true);
+    }
+
+    const isEn = mulseomLang() === 'en';
+    const titleMsg = grant > 0
+      ? (isEn ? `${completedMin}m Chill Focus Complete! Starsand +${grant}` : `물멍 ${completedMin}분 집중 완료! 별모래 +${grant}`)
+      : (isEn ? `${completedMin}m Chill Focus Complete! Hope you had a peaceful rest` : `물멍 ${completedMin}분 집중 완료! 편안한 휴식이 되었길 바라요`);
+    this.showToast('', titleMsg, '', 4200);
+  }
+
   // 물멍 모드: 어지러운 화면 회전 없이 고요히 멈춘 시선에서 물결·물고기·치유 물소리를 감상!
-  toggleChillMode(active) {
-    if (active && (this.isSkyViewMode || this._skyViewExiting)) {
+  toggleChillMode(active, opts = {}) {
+    const next = Boolean(active);
+    if (next && (this.isSkyViewMode || this._skyViewExiting)) {
       this.exitSkyViewMode(true);
     }
-    this.isChillMode = active;
-    this.controls.autoRotate = false;
-    document.body.classList.toggle('chill-mode', active);
-    this._syncMiracleChipUI();
-    if (active) {
-      if (!this.sound.ctx) {
-        this.sound.init();
+    this.closeChillTimerPopover();
+
+    if (next) {
+      this._closeQuickTalkPopover();
+      this.closeCreatureObservePanel(true);
+      this.closeDiverCardPopover();
+      const socialDockEl = document.getElementById('social-dock');
+      const socialMenuBtnEl = document.getElementById('social-menu-btn');
+      if (socialDockEl && !socialDockEl.classList.contains('hidden')) {
+        socialDockEl.classList.add('hidden');
+        document.body.classList.remove('social-open');
+        if (socialMenuBtnEl) {
+          socialMenuBtnEl.classList.remove('active');
+          socialMenuBtnEl.setAttribute('aria-expanded', 'false');
+        }
       }
-      this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
+      if (window.Game && window.Game.OceanLounge) {
+        if (typeof window.Game.OceanLounge.toggleMemoDrawer === 'function') {
+          window.Game.OceanLounge.toggleMemoDrawer(false);
+        }
+        if (typeof window.Game.OceanLounge._stopStoneSkip === 'function') {
+          window.Game.OceanLounge._stopStoneSkip(false);
+        }
+      }
+      this.targetWalkPoint = null;
+      this._holdingWalkPointerId = null;
+      this.playerVelX = 0;
+      this.playerVelZ = 0;
+      if (this.joyVec) {
+        this.joyVec.x = 0;
+        this.joyVec.y = 0;
+      }
+
+      if (!opts || !opts.fromTimer) {
+        const nowMs = Date.now();
+        this.chillTimer.active = true;
+        this.chillTimer.durationSec = 0;
+        this.chillTimer.startedAtMs = nowMs;
+        this.chillTimer.endTimeMs = 0;
+        this.chillTimer.remainSec = 0;
+        this.chillTimer.lastRenderedSec = -1;
+        this.chillTimer.lastBroadcastMin = -1;
+        if (!this.chillTimer.baseDocTitle && typeof document !== 'undefined') {
+          this.chillTimer.baseDocTitle = document.title.replace(/^\(\d{2}:\d{2}\)\s*/, '');
+        }
+        const readoutEl = document.getElementById('chill-timer-readout');
+        if (readoutEl) readoutEl.classList.add('hidden');
+      }
+    }
+
+    this.isChillMode = next;
+    if (this.controls) {
+      this.controls.autoRotate = false;
+    }
+    document.body.classList.toggle('chill-mode', next);
+    this._syncMiracleChipUI();
+
+    if (next) {
+      if (this.sound && this.sound.enabled) {
+        if (!this.sound.ctx) {
+          this.sound.init();
+        }
+        this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
+      }
       this._syncSoundButton();
       this._trackFeatureMetric('zen_mode');
-      this.showToast('🫧', mulseomT('hud.chill_on_toast', '물멍 모드 켜짐'), '');
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onChillModeChanged === 'function') {
+        window.Game.OceanLounge.onChillModeChanged(true);
+      }
+    } else {
+      if (this.chillTimer) {
+        if (this.chillTimer.intervalId) {
+          clearInterval(this.chillTimer.intervalId);
+          this.chillTimer.intervalId = null;
+        }
+        this.chillTimer.active = false;
+        this.chillTimer.durationSec = 0;
+        this.chillTimer.remainSec = 0;
+        if (typeof document !== 'undefined' && this.chillTimer.baseDocTitle) {
+          document.title = this.chillTimer.baseDocTitle;
+        }
+      }
+      this._releaseChillWakeLock();
+      const readoutEl = document.getElementById('chill-timer-readout');
+      if (readoutEl) readoutEl.classList.add('hidden');
+
+      if (this.focusTimer) {
+        this.focusTimer.active = false;
+        this.focusTimer.poseActive = false;
+      }
+      if (this.player && typeof this.player.setOtterFloat === 'function') {
+        this.player.setOtterFloat(false);
+      }
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.onChillModeChanged === 'function') {
+        window.Game.OceanLounge.onChillModeChanged(false);
+      }
     }
   }
 
@@ -21767,7 +22164,7 @@ class OceanMetaverseApp {
         this.camera.fov = restoreFov;
         this.camera.updateProjectionMatrix();
       }
-      if (this.player && this.player.group && !this.isFishCustomizingOpen && !this.isObservingClamCradleEgg && !this.isChillMode) {
+      if (this.player && this.player.group && !this.isFishCustomizingOpen && !this.isObservingClamCradleEgg) {
         this.player.group.visible = true;
       }
       if (this.controls && typeof this.controls.update === 'function') {
@@ -28667,7 +29064,7 @@ class OceanMetaverseApp {
     this.isObservingClamCradleEgg = hideSelfForEggCloseup;
     const hideSelfForSkyView = this._shouldHideSelfForSkyView();
     if (this.player && this.player.group && !this.isFishCustomizingOpen) {
-      this.player.group.visible = !hideSelfForEggCloseup && !this.isChillMode && !hideSelfForSkyView;
+      this.player.group.visible = !hideSelfForEggCloseup && !hideSelfForSkyView;
     }
     if (this.playerLabel && !this.isFishCustomizingOpen && (hideSelfForEggCloseup || hideSelfForSkyView)) {
       if (this.playerLabel.el) this.playerLabel.el.style.display = 'none';
@@ -28742,7 +29139,7 @@ class OceanMetaverseApp {
       moveZ += -ny;
     }
 
-    if (this.isSkyViewMode || this._skyViewExiting) {
+    if (this.isChillMode || this.isSkyViewMode || this._skyViewExiting) {
       moveX = 0;
       moveZ = 0;
       this.targetWalkPoint = null;
@@ -31819,6 +32216,9 @@ class OceanMetaverseApp {
         this._syncFriendsBadgesUI();
         if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
         if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+        setTimeout(() => {
+          window.Game?.OceanLounge?.broadcastCurrentStatus?.();
+        }, 800);
       },
       onPeerLeave: peerId => {
         this._removeRemotePeer(peerId);
@@ -36073,7 +36473,7 @@ class OceanMetaverseApp {
     if (hadPreview) {
       this._syncMyCustomFish3DEntities(true);
     }
-    if (this.player && this.player.group && !this.isChillMode) {
+    if (this.player && this.player.group) {
       this.player.group.visible = true;
     }
     if (this.controls) {
@@ -36103,7 +36503,7 @@ class OceanMetaverseApp {
       this._focusCameraOnClamCradleEgg(Boolean(selFish && selFish.justHatchedOnCradle));
     } else if (selFish.habitat === 'public' && this.activeSpace !== 'public') {
       this.isObservingClamCradleEgg = false;
-      if (!this.isFishCustomizingOpen && !this.isChillMode) {
+      if (!this.isFishCustomizingOpen) {
         if (this.player && this.player.group) this.player.group.visible = true;
       }
       if (this.player && typeof this.player.setFishObserveMode === 'function') {
@@ -36111,7 +36511,7 @@ class OceanMetaverseApp {
       }
     } else {
       this.isObservingClamCradleEgg = false;
-      if (!this.isFishCustomizingOpen && !this.isChillMode) {
+      if (!this.isFishCustomizingOpen) {
         if (this.player && this.player.group) this.player.group.visible = true;
       }
       this._setupTwoShotFishObservePose(selFish);
@@ -36143,7 +36543,7 @@ class OceanMetaverseApp {
     if (hadPreview) {
       this._syncMyCustomFish3DEntities(true);
     }
-    if (this.player && this.player.group && !this.isChillMode) {
+    if (this.player && this.player.group) {
       this.player.group.visible = true;
     }
     if (wasCustomizing) {
@@ -36231,7 +36631,7 @@ class OceanMetaverseApp {
     document.body.classList.remove('fish-custom-open');
     this._syncMyCustomFish3DEntities(true);
     const updatedInst = fish ? this._getActiveCustomFish3DInstance(fish) : inst;
-    if (this.player && this.player.group && !this.isChillMode) {
+    if (this.player && this.player.group) {
       this.player.group.visible = true;
     }
     this._focusCameraForFishCustomizing(false, updatedInst);
@@ -36678,7 +37078,7 @@ class OceanMetaverseApp {
       if (cradle.root) {
         cradle.root.visible = false;
       }
-      if (this.player && this.player.group && !this.isChillMode) {
+      if (this.player && this.player.group) {
         this.player.group.visible = true;
       }
 

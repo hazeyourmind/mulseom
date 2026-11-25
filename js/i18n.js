@@ -719,7 +719,14 @@
       "capture_menu_aria": "사진 또는 영상 촬영 선택",
       "capture_photo": "사진 촬영",
       "capture_video": "영상 촬영",
-      "chill_exit": "물멍 종료",
+      "chill_exit": "물멍 그만하기",
+      "chill_short": "물멍",
+      "chill_15m": "15분",
+      "chill_30m": "30분",
+      "chill_60m": "1시간",
+      "chill_free": "자유",
+      "chill_picker_aria": "물멍 시간 선택",
+      "rail_chill_timer_aria": "물멍 타이머 열기",
       "chill_on_toast": "물멍 모드 켜짐",
       "chill_photo": "사진",
       "chill_sound": "소리",
@@ -2496,7 +2503,14 @@
       "capture_menu_aria": "Choose photo or video capture",
       "capture_photo": "Take Photo",
       "capture_video": "Record Video",
-      "chill_exit": "Exit Chill",
+      "chill_exit": "Stop Chill",
+      "chill_short": "Chill",
+      "chill_15m": "15m",
+      "chill_30m": "30m",
+      "chill_60m": "1h",
+      "chill_free": "Free",
+      "chill_picker_aria": "Choose chill duration",
+      "rail_chill_timer_aria": "Open chill timer",
       "chill_on_toast": "Chill Mode On",
       "chill_photo": "Photo",
       "chill_sound": "Sound",
@@ -3910,7 +3924,7 @@
       return Promise.resolve(dicts[target]);
     }
     // [v6.15] index.html의 script[src*="js/i18n.js"] 또는 main.js 쿼리(?v=)를 동적으로 추출해 번역 캐시 버전 동기화
-    var localeVer = '587';
+    var localeVer = '589';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');
