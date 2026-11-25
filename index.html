@@ -176,7 +176,7 @@
   <link rel="preload" as="script" href="js/i18n.js?v=599" />
   <link rel="preload" as="script" href="js/online.js?v=599" />
   <link rel="preload" as="script" href="js/auth.js?v=599" />
-  <link rel="preload" as="script" href="js/sound.js?v=599" />
+  <link rel="preload" as="script" href="js/sound.js?v=600" />
   <link rel="preload" as="script" href="js/character.js?v=599" />
   <link rel="preload" as="script" href="js/species_data.js?v=599" />
   <link rel="preload" as="script" href="js/creatures.js?v=599" />
@@ -184,7 +184,8 @@
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
     .char-marsh-king-badge,
-    .char-tramp-king-badge {
+    .char-tramp-king-badge,
+    .char-skip-king-badge {
       display: none;
       align-items: center;
       justify-content: center;
@@ -209,8 +210,15 @@
       border: 1px solid rgba(249, 168, 212, 0.76);
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
     }
+    .char-skip-king-badge {
+      color: #0369a1;
+      background: rgba(224, 242, 254, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.78);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
     .char-marsh-king-badge.active,
-    .char-tramp-king-badge.active {
+    .char-tramp-king-badge.active,
+    .char-skip-king-badge.active {
       display: inline-flex;
     }
     .char-name-tag.dalsu,
@@ -5410,6 +5418,9 @@
     }
 
     /* 1줄 유지가 필수인 배지·숫자 알약은 줄바꿈 예외 유지 */
+    html[lang="ja"] .char-marsh-king-badge,
+    html[lang="ja"] .char-tramp-king-badge,
+    html[lang="ja"] .char-skip-king-badge,
     html[lang="ja"] .sanct-egg-quiz-step,
     html[lang="ja"] .spots-hub-enter,
     html[lang="ja"] .spots-sanctuary-enter,
@@ -8139,7 +8150,7 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=599"></script>
+  <script src="js/sound.js?v=600"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>

@@ -200,7 +200,8 @@
       const todayKey = getKstDateKey();
       this.myDailyBestCombo = {
         dateKey: todayKey,
-        bestCombo: 0
+        bestCombo: 0,
+        savedAt: 0
       };
       try {
         const raw = localStorage.getItem(STORAGE_KEY_SKIP_DAILY);
@@ -208,9 +209,13 @@
           const parsed = JSON.parse(raw);
           if (parsed && parsed.dateKey === todayKey && Number(parsed.bestCombo) > 0) {
             this.myDailyBestCombo.bestCombo = Math.max(0, Math.floor(Number(parsed.bestCombo) || 0));
+            this.myDailyBestCombo.savedAt = Number(parsed.savedAt) || Date.now();
           }
         }
       } catch (e) {}
+      if (this.myDailyBestCombo.bestCombo >= 1 && this.app && typeof this.app.initLocalSkipRecordFromStorage === 'function') {
+        this.app.initLocalSkipRecordFromStorage(this.myDailyBestCombo.bestCombo, todayKey, this.myDailyBestCombo.savedAt);
+      }
     },
 
     _saveMyDailySkipBest() {
@@ -1622,11 +1627,18 @@
         if (this.myDailyBestCombo.dateKey !== todayKey) {
           this._loadMyDailySkipBest();
         }
-        if (finalCombo > this.myDailyBestCombo.bestCombo) {
+        const isNewPersonalBest = finalCombo > this.myDailyBestCombo.bestCombo;
+        if (isNewPersonalBest) {
           this.myDailyBestCombo.dateKey = todayKey;
           this.myDailyBestCombo.bestCombo = finalCombo;
+          this.myDailyBestCombo.savedAt = Date.now();
           this._saveMyDailySkipBest();
           this._syncSkipBtnLabelText();
+        }
+        const crowned = typeof app.reportLocalSkipCombo === 'function'
+          ? app.reportLocalSkipCombo(finalCombo)
+          : false;
+        if (isNewPersonalBest && !crowned) {
           app.showToast(
             '',
             isEn

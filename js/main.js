@@ -3462,12 +3462,16 @@ class OceanMetaverseApp {
     const trampKingBadge = document.createElement('div');
     trampKingBadge.className = 'char-tramp-king-badge title-font';
 
+    const skipKingBadge = document.createElement('div');
+    skipKingBadge.className = 'char-skip-king-badge title-font';
+
     const bookTitleBadge = document.createElement('div');
     bookTitleBadge.className = 'char-book-title-badge title-font';
 
     wrap.appendChild(bubble);
     wrap.appendChild(kingBadge);
     wrap.appendChild(trampKingBadge);
+    wrap.appendChild(skipKingBadge);
     wrap.appendChild(bookTitleBadge);
     wrap.appendChild(tag);
     container.appendChild(wrap);
@@ -3477,6 +3481,7 @@ class OceanMetaverseApp {
       bubble,
       kingBadge,
       trampKingBadge,
+      skipKingBadge,
       bookTitleBadge,
       tag,
       nameSpan,
@@ -13294,6 +13299,9 @@ class OceanMetaverseApp {
     if (this.remotePeers && typeof this._syncRemotePeerLabelText === 'function') {
       this.remotePeers.forEach(peer => this._syncRemotePeerLabelText(peer));
     }
+    if (typeof this._syncMarshKingLabels === 'function') {
+      this._syncMarshKingLabels();
+    }
     if (typeof this._refreshAccountUI === 'function') this._refreshAccountUI();
     if (typeof this._renderLivePresenceCounts === 'function') this._renderLivePresenceCounts();
     if (typeof this._refreshWardrobeLocaleUI === 'function') this._refreshWardrobeLocaleUI();
@@ -16548,27 +16556,66 @@ class OceanMetaverseApp {
     this._syncCampfireRoastBarUI();
   }
 
+  _ensureMySkipGodDateValid() {
+    const todayKey = typeof this._getKstDateKey === 'function' ? this._getKstDateKey(0) : '';
+    if (this.mySkipGodDate && todayKey && this.mySkipGodDate !== todayKey) {
+      this.mySkipGodDate = todayKey;
+      this.mySkipGodCombo = 0;
+      this.mySkipGodAt = 0;
+    }
+  }
+
   _unpackNetBookTitle(raw) {
+    const GOD_TS_EPOCH_100MS = 17672256000;
     const str = String(raw || '').trim();
     if (!str.includes('--')) {
-      return { bookTitle: str, marshGodAt: 0, trampGodAt: 0 };
+      return { bookTitle: str, marshGodAt: 0, trampGodAt: 0, skipGodCombo: 0, skipGodAt: 0 };
     }
     const parts = str.split('--');
     const bookTitle = parts[0] || '';
     const mCode = parts[1] || '0';
     const tCode = parts[2] || '0';
+    const sPart = parts[3] || '';
     const marshGodAt = (mCode && mCode !== '0') ? (parseInt(mCode, 36) * 100 || 0) : 0;
     const trampGodAt = (tCode && tCode !== '0') ? (parseInt(tCode, 36) * 100 || 0) : 0;
-    return { bookTitle, marshGodAt, trampGodAt };
+    let skipGodCombo = 0;
+    let skipGodAt = 0;
+    if (sPart && sPart !== '0') {
+      const sTokens = sPart.split('_');
+      const rawCombo = parseInt(sTokens[0] || '0', 36);
+      if (Number.isFinite(rawCombo) && rawCombo >= 1) {
+        skipGodCombo = Math.min(999, Math.max(1, rawCombo));
+        if (sTokens[1]) {
+          const rel100 = parseInt(sTokens[1], 36);
+          if (Number.isFinite(rel100) && rel100 > 0) {
+            skipGodAt = (rel100 + GOD_TS_EPOCH_100MS) * 100;
+          } else {
+            skipGodAt = 1;
+          }
+        } else {
+          skipGodAt = 1;
+        }
+      }
+    }
+    return { bookTitle, marshGodAt, trampGodAt, skipGodCombo, skipGodAt };
   }
 
   _packMyNetBookTitle() {
+    const GOD_TS_EPOCH_100MS = 17672256000;
+    this._ensureMySkipGodDateValid();
     const baseTitle = this._isBookRevealFeatureOn() ? String(this.equippedBookTitle || '').trim() : '';
     const mAt = Math.max(0, Number(this.myMarshGodAt) || 0);
     const tAt = Math.max(0, Number(this.myTrampGodAt) || 0);
-    if (!mAt && !tAt) return baseTitle;
+    const sCombo = Math.max(0, Math.min(999, Math.floor(Number(this.mySkipGodCombo) || 0)));
+    const sAt = sCombo > 0 ? Math.max(0, Number(this.mySkipGodAt) || 0) : 0;
+    if (!mAt && !tAt && !sCombo) return baseTitle;
     const mCode = mAt > 0 ? Math.floor(mAt / 100).toString(36) : '0';
     const tCode = tAt > 0 ? Math.floor(tAt / 100).toString(36) : '0';
+    if (sCombo > 0) {
+      const rel100 = Math.max(1, Math.floor((sAt || Date.now()) / 100) - GOD_TS_EPOCH_100MS);
+      const sCode = `${sCombo.toString(36)}_${rel100.toString(36)}`;
+      return `${baseTitle}--${mCode}--${tCode}--${sCode}`;
+    }
     return `${baseTitle}--${mCode}--${tCode}`;
   }
 
@@ -16581,6 +16628,17 @@ class OceanMetaverseApp {
     peer.trampGodAt = unpacked.trampGodAt > 0
       ? Math.max(Number(peer.trampGodAt) || 0, unpacked.trampGodAt)
       : (Number(peer._liveTrampGodAt) || 0);
+    if (unpacked.skipGodCombo > 0) {
+      const curCombo = Number(peer.skipGodCombo) || 0;
+      const curAt = Number(peer.skipGodAt) || 0;
+      if (unpacked.skipGodCombo > curCombo || (unpacked.skipGodCombo === curCombo && unpacked.skipGodAt > curAt)) {
+        peer.skipGodCombo = unpacked.skipGodCombo;
+        peer.skipGodAt = unpacked.skipGodAt;
+      }
+    } else {
+      peer.skipGodCombo = Number(peer._liveSkipGodCombo) || 0;
+      peer.skipGodAt = Number(peer._liveSkipGodAt) || 0;
+    }
   }
 
   _claimLocalMarshGod10() {
@@ -16675,6 +16733,7 @@ class OceanMetaverseApp {
   }
 
   _syncMarshKingLabels() {
+    this._ensureMySkipGodDateValid();
     const marshEnabled = Boolean(mulseomFeatureOn('marshEnhanceAndFortune') || mulseomFeatureOn('marshCrown'));
     const trampEnabled = Boolean(mulseomFeatureOn('jellyfishTrampoline'));
     const lang = mulseomLang();
@@ -16689,6 +16748,19 @@ class OceanMetaverseApp {
     let bestTrampAt = trampEnabled ? Math.max(0, Number(this.myTrampGodAt) || 0) : 0;
     let trampWinner = bestTrampAt > 0 ? 'me' : null;
 
+    const isBetterSkip = (comboA, atA, comboB, atB) => {
+      const cA = Math.floor(Number(comboA) || 0);
+      const cB = Math.floor(Number(comboB) || 0);
+      if (cA < 1) return false;
+      if (cA !== cB) return cA > cB;
+      return (Number(atA) || 0) > (Number(atB) || 0);
+    };
+
+    const mySkipCombo = Math.max(0, Math.floor(Number(this.mySkipGodCombo) || 0));
+    let bestSkipCombo = mySkipCombo >= 1 ? mySkipCombo : 0;
+    let bestSkipAt = mySkipCombo >= 1 ? (Number(this.mySkipGodAt) || 1) : 0;
+    let skipWinner = mySkipCombo >= 1 ? 'me' : null;
+
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (!peer) return;
@@ -16701,8 +16773,17 @@ class OceanMetaverseApp {
           bestTrampAt = Number(peer.trampGodAt);
           trampWinner = peer;
         }
+        if (isBetterSkip(peer.skipGodCombo, peer.skipGodAt, bestSkipCombo, bestSkipAt)) {
+          bestSkipCombo = Math.floor(Number(peer.skipGodCombo) || 0);
+          bestSkipAt = Number(peer.skipGodAt) || 1;
+          skipWinner = peer;
+        }
       });
     }
+
+    const skipBadgeText = bestSkipCombo >= 1
+      ? (isEn ? `Skip God · ${bestSkipCombo}x` : (isJa ? `水切り神 · ${bestSkipCombo}連` : `물수제비 신 · ${bestSkipCombo}연타`))
+      : '';
 
     let needProfileSync = false;
     if (marshWinner && marshWinner !== 'me' && this.myMarshGodAt > 0) {
@@ -16719,6 +16800,7 @@ class OceanMetaverseApp {
 
     const isMeMarsh = marshWinner === 'me';
     const isMeTramp = trampWinner === 'me';
+    const isMeSkip = skipWinner === 'me';
     if (this.playerLabel) {
       if (this.playerLabel.kingBadge) {
         this.playerLabel.kingBadge.textContent = isMeMarsh ? marshBadgeText : '';
@@ -16728,9 +16810,13 @@ class OceanMetaverseApp {
         this.playerLabel.trampKingBadge.textContent = isMeTramp ? trampBadgeText : '';
         this.playerLabel.trampKingBadge.classList.toggle('active', isMeTramp);
       }
+      if (this.playerLabel.skipKingBadge) {
+        this.playerLabel.skipKingBadge.textContent = isMeSkip ? skipBadgeText : '';
+        this.playerLabel.skipKingBadge.classList.toggle('active', isMeSkip);
+      }
     }
     if (this.player && typeof this.player.setGodCrownActive === 'function') {
-      this.player.setGodCrownActive(isMeMarsh || isMeTramp);
+      this.player.setGodCrownActive(isMeMarsh || isMeTramp || isMeSkip);
     }
 
     if (this.remotePeers) {
@@ -16738,6 +16824,7 @@ class OceanMetaverseApp {
         if (!peer) return;
         const isPeerMarsh = marshWinner === peer;
         const isPeerTramp = trampWinner === peer;
+        const isPeerSkip = skipWinner === peer;
         if (peer.label) {
           if (peer.label.kingBadge) {
             peer.label.kingBadge.textContent = isPeerMarsh ? marshBadgeText : '';
@@ -16747,12 +16834,107 @@ class OceanMetaverseApp {
             peer.label.trampKingBadge.textContent = isPeerTramp ? trampBadgeText : '';
             peer.label.trampKingBadge.classList.toggle('active', isPeerTramp);
           }
+          if (peer.label.skipKingBadge) {
+            peer.label.skipKingBadge.textContent = isPeerSkip ? skipBadgeText : '';
+            peer.label.skipKingBadge.classList.toggle('active', isPeerSkip);
+          }
         }
         if (peer.char && typeof peer.char.setGodCrownActive === 'function') {
-          peer.char.setGodCrownActive(isPeerMarsh || isPeerTramp);
+          peer.char.setGodCrownActive(isPeerMarsh || isPeerTramp || isPeerSkip);
         }
       });
     }
+  }
+
+  _getCurrentSkipChampionState() {
+    this._ensureMySkipGodDateValid();
+    const isBetterSkip = (comboA, atA, comboB, atB) => {
+      const cA = Math.floor(Number(comboA) || 0);
+      const cB = Math.floor(Number(comboB) || 0);
+      if (cA < 1) return false;
+      if (cA !== cB) return cA > cB;
+      return (Number(atA) || 0) > (Number(atB) || 0);
+    };
+    const mySkipCombo = Math.max(0, Math.floor(Number(this.mySkipGodCombo) || 0));
+    let bestCombo = mySkipCombo >= 1 ? mySkipCombo : 0;
+    let bestAt = mySkipCombo >= 1 ? (Number(this.mySkipGodAt) || 1) : 0;
+    let winner = mySkipCombo >= 1 ? 'me' : null;
+    if (this.remotePeers) {
+      this.remotePeers.forEach(peer => {
+        if (!peer) return;
+        this._syncPeerGodStampsFromCfg(peer);
+        if (isBetterSkip(peer.skipGodCombo, peer.skipGodAt, bestCombo, bestAt)) {
+          bestCombo = Math.floor(Number(peer.skipGodCombo) || 0);
+          bestAt = Number(peer.skipGodAt) || 1;
+          winner = peer;
+        }
+      });
+    }
+    return { winner, bestCombo, bestAt };
+  }
+
+  initLocalSkipRecordFromStorage(combo, dateKey, savedAt) {
+    const todayKey = typeof this._getKstDateKey === 'function' ? this._getKstDateKey(0) : dateKey;
+    const c = Math.max(0, Math.min(999, Math.floor(Number(combo) || 0)));
+    if (dateKey && dateKey === todayKey && c >= 1) {
+      this.mySkipGodDate = dateKey;
+      this.mySkipGodCombo = c;
+      this.mySkipGodAt = Number(savedAt) || Date.now();
+      this._syncMarshKingLabels();
+      this._syncMyOnlineProfile();
+    }
+  }
+
+  reportLocalSkipCombo(combo) {
+    const c = Math.max(0, Math.min(999, Math.floor(Number(combo) || 0)));
+    if (c < 1) return false;
+    this._ensureMySkipGodDateValid();
+    const todayKey = typeof this._getKstDateKey === 'function' ? this._getKstDateKey(0) : '';
+    const prevState = this._getCurrentSkipChampionState();
+    const prevWinner = prevState.winner;
+    const prevBestCombo = prevState.bestCombo;
+    const prevMyCombo = Math.max(0, Math.floor(Number(this.mySkipGodCombo) || 0));
+
+    if (c > prevMyCombo || (c >= prevBestCombo && prevBestCombo >= 0)) {
+      this.mySkipGodDate = todayKey;
+      this.mySkipGodCombo = Math.max(prevMyCombo, c);
+      if (c > prevMyCombo || c >= prevBestCombo) {
+        this.mySkipGodAt = Date.now();
+      }
+      this._syncMarshKingLabels();
+      this._syncMyOnlineProfile();
+      if (this.online && typeof this.online.sendAction === 'function') {
+        this.online.sendAction('pet', 'cf_skip_rec_' + Math.min(999, c), this._getMyNetSpaceId());
+      }
+    }
+
+    const nextState = this._getCurrentSkipChampionState();
+    const newlyCrowned = nextState.winner === 'me' && (prevWinner !== 'me' || c > prevBestCombo);
+    if (newlyCrowned) {
+      if (this.player && typeof this.player.triggerHappy === 'function') {
+        this.player.triggerHappy(1.8);
+      }
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
+      const rewardStarsand = c >= 7 ? 4 : (c >= 4 ? 2 : 1);
+      this.showToast(
+        '',
+        isEn
+          ? `Stone Skip God! (#1 · ${c} Hits · Starsand +${rewardStarsand})`
+          : (isJa
+            ? `水切り神に君臨！（1位・${c}連打・星の砂 +${rewardStarsand}）`
+            : `물수제비 신 등극! (${c}연타 1위 · 별모래 +${rewardStarsand})`),
+        isEn
+          ? 'Claimed the Stone Skip God crown with the top record on the beach!'
+          : (isJa
+            ? '現在接続中のダイバーの中で最高記録を達成し、水切り神の王冠を獲得しました！'
+            : '현재 접속 중인 다이버 중 최고 기록으로 물수제비 신 왕관을 차지했어요!'),
+        4600
+      );
+      return true;
+    }
+    return false;
   }
 
   _applyMarshKingUpdate(nextKing, announce = false) {
@@ -32991,6 +33173,42 @@ class OceanMetaverseApp {
       }
       if (this.world && typeof this.world.triggerJellyBounce === 'function') {
         this.world.triggerJellyBounce(0.75 + stg * 0.14);
+      }
+      return;
+    }
+    const skipRecMatch = /^cf_skip_rec_(\d{1,3})$/.exec(msg.f || '');
+    if (skipRecMatch) {
+      const combo = Math.min(999, Math.max(1, Number(skipRecMatch[1]) || 0));
+      const prevState = this._getCurrentSkipChampionState();
+      const prevWinner = prevState.winner;
+      const prevBestCombo = prevState.bestCombo;
+      peer._liveSkipGodCombo = Math.max(Number(peer._liveSkipGodCombo) || 0, combo);
+      peer._liveSkipGodAt = Date.now();
+      peer.skipGodCombo = peer._liveSkipGodCombo;
+      peer.skipGodAt = peer._liveSkipGodAt;
+      this._syncMarshKingLabels();
+      const nextState = this._getCurrentSkipChampionState();
+      if (
+        nextState.winner === peer &&
+        combo >= prevBestCombo &&
+        (prevWinner !== peer || combo > prevBestCombo) &&
+        this._isPeerInSameSpace(peer)
+      ) {
+        if (peer.char && typeof peer.char.triggerHappy === 'function') {
+          peer.char.triggerHappy(1.8);
+        }
+        const peerName = (peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver', null, '윤슬다이버');
+        const lang = mulseomLang();
+        this.showToast(
+          '',
+          lang === 'en'
+            ? `${peerName} hit ${combo} skips and claimed the Stone Skip God crown!`
+            : (lang === 'ja'
+              ? `${peerName}さんが${combo}連打の新記録で水切り神の王冠を獲得しました！`
+              : `${peerName}님이 ${combo}연타 신기록으로 물수제비 신 왕관을 차지했어요!`),
+          '',
+          4400
+        );
       }
       return;
     }

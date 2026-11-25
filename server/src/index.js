@@ -29,6 +29,7 @@ import {
   updateUserInquiryStatusInDb,
   deleteUserInquiryInDb,
   upsertShellLetterArchiveInDb,
+  syncShellLetterLikeInDb,
   deleteShellLetterArchiveInDb,
   listShellLettersArchiveInDb,
   pruneOldOperationalDataInDb
@@ -693,7 +694,8 @@ function sanitizeCfg(raw) {
   if (!raw || typeof raw !== 'object') return out;
   for (const k of CFG_KEYS) {
     if (typeof raw[k] === 'string') {
-      const v = raw[k].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+      const maxLen = k === 'bookTitle' ? 64 : 32;
+      const v = raw[k].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, maxLen);
       if (v || k === 'buddySpeciesId' || k === 'bookTitle') out[k] = v;
     }
   }
@@ -2069,7 +2071,7 @@ export class MulseomRoom extends DurableObject {
   }
 
   async webSocketMessage(ws, rawMessage) {
-    if (typeof rawMessage !== 'string' || rawMessage.length > 4096) return;
+    if (typeof rawMessage !== 'string' || rawMessage.length > 16384) return;
 
     if (rawMessage === 'ping') {
       try {
@@ -2421,6 +2423,16 @@ export class MulseomRoom extends DurableObject {
           return;
         }
       }
+      try {
+        const latest = ws.deserializeAttachment();
+        if (latest && latest.joined) {
+          if (latest.pose) session.pose = latest.pose;
+          if (latest.space) session.space = latest.space;
+          if (latest.lastPoseAt) session.lastPoseAt = latest.lastPoseAt;
+          if (typeof latest.pendingFgSec === 'number') session.pendingFgSec = latest.pendingFgSec;
+          if (typeof latest.lastFgSeq === 'number') session.lastFgSeq = latest.lastFgSeq;
+        }
+      } catch (e) {}
       if (typeof msg.active === 'boolean') session.active = msg.active;
       if (msg.name !== undefined) {
         const requestedName = sanitizeName(msg.name);
@@ -2498,6 +2510,7 @@ export class MulseomRoom extends DurableObject {
             ownerId: session.memberUid ? `uid_${session.memberUid}` : '',
             cfg: session.cfg,
             space: session.space,
+            pose: session.pose,
             m: session.member ? 1 : 0
           },
           null,
@@ -2507,14 +2520,46 @@ export class MulseomRoom extends DurableObject {
       return;
     }
 
+    if (msg.t === 'req_peer') {
+      const targetId = typeof msg.id === 'string' ? msg.id.trim().slice(0, 64) : '';
+      if (!targetId) return;
+      const others = this._getJoinedSessions(ws);
+      const found = others.find(item => item.session && item.session.id === targetId && item.session.active);
+      if (found && found.session) {
+        this._safeSend(
+          ws,
+          JSON.stringify({
+            t: 'peer_join',
+            peer: publicPeerView(found.session),
+            onlineCount: others.length + 1
+          })
+        );
+      }
+      return;
+    }
+
     if (msg.t === 'pose') {
       const prevSpace = session.space;
       const nextSpace = sanitizeSpace(msg.s || session.space, session.name);
-      if (prevSpace === nextSpace && now - session.lastPoseAt < 70) return;
+      const nextPose = sanitizePose(msg);
+      const prevPose = session.pose || {};
+      const stateOrStopChanged =
+        prevSpace !== nextSpace ||
+        prevPose.mv !== nextPose.mv ||
+        prevPose.uw !== nextPose.uw ||
+        prevPose.sf !== nextPose.sf ||
+        prevPose.rs !== nextPose.rs ||
+        prevPose.tw !== nextPose.tw ||
+        prevPose.ot !== nextPose.ot ||
+        prevPose.tf !== nextPose.tf ||
+        prevPose.sw !== nextPose.sw ||
+        prevPose.sm !== nextPose.sm ||
+        Math.hypot((nextPose.x || 0) - (prevPose.x || 0), (nextPose.z || 0) - (prevPose.z || 0)) > 1.2;
+      if (!stateOrStopChanged && now - session.lastPoseAt < 55) return;
       session.lastPoseAt = now;
 
       session.space = nextSpace;
-      session.pose = sanitizePose(msg);
+      session.pose = nextPose;
       updateSessionActivityFallback(session, 'pose');
       ws.serializeAttachment(session);
       this._flushSessionStay(ws, session, now, false).catch(() => {});
@@ -3313,45 +3358,62 @@ export class MulseomRoom extends DurableObject {
     }
 
     if (msg.t === 'shell_like') {
-      const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+      const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
       if (!cleanId) return;
 
-      const likerKey = session.visitToken || (session.memberUid ? `uid_${session.memberUid}` : '') || session.id;
+      const likerKey = (session.memberUid ? `uid_${session.memberUid}` : '')
+        || (session.anonymousId ? `anon_${session.anonymousId}` : '')
+        || session.visitToken
+        || session.id;
       const viewerKeys = [
-        session.visitToken,
         session.memberUid ? `uid_${session.memberUid}` : '',
+        session.anonymousId ? `anon_${session.anonymousId}` : '',
+        session.visitToken,
         session.id
       ].filter(Boolean);
 
       const shells = await this._loadRoomShells(now);
       const target = shells.find(s => s && s.id === cleanId && s.message && !s.hidden);
-      if (!target) return;
 
-      if (!Array.isArray(target.likes)) target.likes = [];
-      const currentlyLiked = viewerKeys.some(k => target.likes.includes(k));
-      const shouldLike = typeof msg.liked === 'boolean' ? msg.liked : !currentlyLiked;
+      let shouldLike = typeof msg.liked === 'boolean' ? msg.liked : true;
+      let likeCount = 0;
+      let authorName = '';
 
-      if (shouldLike) {
-        if (!currentlyLiked && likerKey) {
-          target.likes.push(likerKey);
+      if (target) {
+        if (!Array.isArray(target.likes)) target.likes = [];
+        const currentlyLiked = viewerKeys.some(k => target.likes.includes(k));
+        shouldLike = typeof msg.liked === 'boolean' ? msg.liked : !currentlyLiked;
+        if (shouldLike) {
+          if (!currentlyLiked && likerKey) {
+            target.likes.push(likerKey);
+          }
           updateSessionActivityFallback(session, 'letterLike');
           ws.serializeAttachment(session);
-          await this._saveRoomShells();
-          const archiveTask = upsertShellLetterArchiveInDb(this.env, target, session.room || 'island-1').catch(() => false);
-          if (this.ctx && typeof this.ctx.waitUntil === 'function') {
-            this.ctx.waitUntil(archiveTask);
-          }
+        } else if (currentlyLiked) {
+          target.likes = target.likes.filter(k => !viewerKeys.includes(k));
         }
-      } else if (currentlyLiked) {
-        target.likes = target.likes.filter(k => !viewerKeys.includes(k));
+        authorName = target.author || '';
+        likeCount = target.likes.length;
+      } else if (shouldLike) {
+        updateSessionActivityFallback(session, 'letterLike');
+        ws.serializeAttachment(session);
+      }
+
+      const dbRes = await syncShellLetterLikeInDb(this.env, cleanId, viewerKeys, shouldLike).catch(() => null);
+      if (dbRes && typeof dbRes.likes === 'number') {
+        likeCount = target ? Math.max(likeCount, dbRes.likes) : dbRes.likes;
+        if (!authorName && dbRes.author) authorName = dbRes.author;
+      }
+
+      if (target) {
+        target.likeCount = likeCount;
         await this._saveRoomShells();
-        const archiveTask = upsertShellLetterArchiveInDb(this.env, target, session.room || 'island-1').catch(() => false);
+        const archiveTask = upsertShellLetterArchiveInDb(this.env, { ...target, likes: likeCount }, session.room || 'island-1').catch(() => false);
         if (this.ctx && typeof this.ctx.waitUntil === 'function') {
           this.ctx.waitUntil(archiveTask);
         }
       }
 
-      const likeCount = target.likes.length;
       this._broadcast({
         t: 'shell_like',
         id: cleanId,
@@ -3359,7 +3421,7 @@ export class MulseomRoom extends DurableObject {
         liked: shouldLike,
         byId: session.id,
         byName: session.name || '다이버',
-        authorName: target.author || ''
+        authorName
       });
       return;
     }

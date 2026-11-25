@@ -5993,7 +5993,7 @@ class OceanSoundEngine {
   }
 
   // =========================================================================
-  // 오션뷰 라운지 물수제비 전용 우드 실로폰 연타 상승 & 1-C 영롱한 3음 상승 마무리
+  // 오션뷰 라운지 물수제비 전용 우드 실로폰 연타 상승 & 짧은 뮤트 나무 2타 실패 마무리
   // =========================================================================
   _ensureStoneSkipBuffer(kind, assetUrl) {
     const isEnd = kind === 'end';
@@ -6051,7 +6051,7 @@ class OceanSoundEngine {
 
   _ensureStoneSkipBuffers() {
     this._ensureStoneSkipBuffer('hit', 'assets/stone_skip_hit.m4a?v=587');
-    this._ensureStoneSkipBuffer('end', 'assets/stone_skip_end.m4a?v=587');
+    this._ensureStoneSkipBuffer('end', 'assets/stone_skip_end.m4a?v=600');
   }
 
   // 1~8연타는 C5 -> E6 오음계를 차곡차곡 오르고, 9연타 이상의 고연타는 상단 맑은 음역(G5 ~ G6)을 순환해 귀 시림 방지
@@ -6133,36 +6133,30 @@ class OceanSoundEngine {
     }
   }
 
-  // 물수제비 라운드 종료: 1연타 이상 성공 시 1-C 영롱한 3음 상승 반짝임('티리링↗~'), 0연타 입수 시 담백한 물방울 단음
+  // 물수제비 라운드 종료(타이밍 놓침/입수 실패): 연타 수와 무관하게 짧은 뮤트 나무 2타 실패음('뚁-툭↘') 재생
   playStoneSkipFinish(finalCombo = 0, pan = 0) {
     if (!this.ensureReady()) return;
-    const c = Math.max(0, Math.floor(Number(finalCombo) || 0));
     const safePan = Math.max(-0.25, Math.min(0.25, Number(pan) || 0));
 
-    if (c >= 1) {
-      if (this.stoneSkipEndBuffer) {
-        const now = this.ctx.currentTime;
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.stoneSkipEndBuffer;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.25, now);
-        src.connect(g);
-        this._connectToBusWithPan(g, this.sfxBus, safePan);
-        src.start(now);
-        return;
-      }
-      this._ensureStoneSkipBuffers();
-      [783.99, 1046.50, 1318.51].forEach((freq, idx) => {
-        setTimeout(() => {
-          if (!this.ctx || !this.enabled || this._isBackgrounded) return;
-          this._playWarmChimeNote(freq, 0.042 + idx * 0.005, 0.45, safePan + (idx - 1) * 0.05, this.sfxBus);
-        }, idx * 62);
-      });
+    if (this.stoneSkipEndBuffer) {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.stoneSkipEndBuffer;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.25, now);
+      src.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, safePan);
+      src.start(now);
       return;
     }
 
-    // 0연타('퐁당!') 시에는 처지지 않는 부드러운 단음 터치만 가볍게 재생
-    this._playSingleStoneSkipXylo(1.0, 0.13, 0, safePan);
+    this._ensureStoneSkipBuffers();
+    [311.13, 261.63].forEach((freq, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled || this._isBackgrounded) return;
+        this._playWarmChimeNote(freq, 0.044, 0.16, safePan + (idx === 0 ? -0.03 : 0.03), this.sfxBus);
+      }, idx * 82);
+    });
   }
 
   playBubble(worldPos = null) {
