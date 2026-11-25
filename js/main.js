@@ -23543,6 +23543,9 @@ class OceanMetaverseApp {
     if (msgEl) {
       msgEl.textContent = shell.message;
     }
+    if (window.Game && window.Game.Translator) {
+      window.Game.Translator.bindShellReadModal(shell.message || '');
+    }
     const topicChipEl = document.getElementById('shell-read-topic-chip');
     if (topicChipEl) {
       const topicLabel = this._getShellTopicLabel(shell.topic);
@@ -24001,8 +24004,12 @@ class OceanMetaverseApp {
     if (authorEl) {
       authorEl.textContent = mulseomT('shell.from_author', { author: fromName }, `From. ${fromName}`);
     }
+    const shownCheerMsg = entry.message || mulseomT('shell.default_cheer_msg', null, '해변이 너무 예뻐요! 쉬었다 가요');
     if (msgEl) {
-      msgEl.textContent = entry.message || mulseomT('shell.default_cheer_msg', null, '해변이 너무 예뻐요! 쉬었다 가요');
+      msgEl.textContent = shownCheerMsg;
+    }
+    if (window.Game && window.Game.Translator) {
+      window.Game.Translator.bindShellReadModal(shownCheerMsg);
     }
     if (noteEl) {
       noteEl.textContent = isMyOwnSanctuary
@@ -34480,6 +34487,15 @@ class OceanMetaverseApp {
     line.appendChild(authorSpan);
     line.appendChild(textSpan);
 
+    if (!isMe && window.Game && window.Game.Translator) {
+      window.Game.Translator.attachChatLineTranslate(line, textSpan, text, () => {
+        if (!box.classList.contains('is-collapsed')) {
+          const nearBottom = msgWrap.scrollHeight - msgWrap.scrollTop - msgWrap.clientHeight <= 64;
+          if (nearBottom) msgWrap.scrollTop = msgWrap.scrollHeight;
+        }
+      });
+    }
+
     if (!isMe) {
       line.title = mulseomT('chat.live_row_title', { name }, `${name}님 정보 보기 · 대화 신고`);
       line.addEventListener('click', e => {
@@ -44842,13 +44858,24 @@ class OceanMetaverseApp {
           rMeta.innerHTML = `<span class="wave-reply-author">From. ${esc(rawRepAuthor)}${npcTagHtml}</span><span>${esc(this._formatRelativeTimeKor(rep.createdAt))}</span>`;
           rItem.appendChild(rMeta);
 
+          const rawReplyMsg = rep.message || rep.replyText || '';
           const rText = document.createElement('div');
           rText.className = 'wave-reply-text';
-          rText.textContent = rep.message || rep.replyText || '';
+          rText.textContent = rawReplyMsg;
           rItem.appendChild(rText);
+
+          const replyTransBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
+            ? window.Game.Translator.createCardTranslateBlock(rawReplyMsg)
+            : null;
+          if (replyTransBlock && replyTransBlock.box) {
+            rItem.appendChild(replyTransBlock.box);
+          }
 
           const rActions = document.createElement('div');
           rActions.className = 'wave-reply-actions';
+          if (replyTransBlock && replyTransBlock.btn) {
+            rActions.appendChild(replyTransBlock.btn);
+          }
 
           const thankBtn = document.createElement('button');
           thankBtn.type = 'button';
@@ -44939,6 +44966,18 @@ class OceanMetaverseApp {
           ? (isEn ? `Their letter: ${sr.letterMessage}` : (isJa ? `誰かの手紙: ${sr.letterMessage}` : `누군가의 편지: ${sr.letterMessage}`))
           : (isEn ? 'Wave-drifted shell letter' : (isJa ? '波に流された貝殻の手紙' : '파도에 띄워진 편지'));
         sCard.appendChild(originEl);
+
+        if (sr.letterMessage && window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function') {
+          const sentTransBlock = window.Game.Translator.createCardTranslateBlock(sr.letterMessage);
+          if (sentTransBlock) {
+            const sentTransWrap = document.createElement('div');
+            sentTransWrap.style.marginTop = '4px';
+            sentTransWrap.style.marginBottom = '4px';
+            if (sentTransBlock.btn) sentTransWrap.appendChild(sentTransBlock.btn);
+            if (sentTransBlock.box) sentTransWrap.appendChild(sentTransBlock.box);
+            sCard.appendChild(sentTransWrap);
+          }
+        }
 
         const repEl = document.createElement('div');
         repEl.className = 'wave-sent-reply';
@@ -45185,11 +45224,21 @@ class OceanMetaverseApp {
       msg.className = 'guestbook-item-msg';
       msg.textContent = entry.message;
 
+      const gbTransBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
+        ? window.Game.Translator.createCardTranslateBlock(entry.message || '')
+        : null;
+
       main.appendChild(head);
       main.appendChild(msg);
+      if (gbTransBlock && gbTransBlock.box) {
+        main.appendChild(gbTransBlock.box);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'guestbook-item-actions';
+      if (gbTransBlock && gbTransBlock.btn) {
+        actions.appendChild(gbTransBlock.btn);
+      }
 
       const visitBtn = document.createElement('button');
       visitBtn.type = 'button';

@@ -1737,6 +1737,14 @@
     "profile_shortcut_sub": "招待したフレンド {count}/3人 · 限定ランタン＆オーラを受け取る",
     "shell_done_share": "友だちも海に手紙を流せるよう招待する"
   },
+  "translate": {
+    "btn": "翻訳を見る",
+    "short": "翻訳",
+    "hide": "翻訳を閉じる",
+    "loading": "翻訳中...",
+    "failed": "翻訳を読み込めませんでした",
+    "daily_limit": "本日の無料翻訳の上限に達しました"
+  },
   "_catalogs": {
     "species": {
       "rarityMeta": {

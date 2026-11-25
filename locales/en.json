@@ -1737,6 +1737,14 @@
     "profile_shortcut_sub": "{count}/3 friends invited · Unlock Lantern & Aura",
     "shell_done_share": "Invite a friend to float a letter too"
   },
+  "translate": {
+    "btn": "Translate",
+    "short": "Translate",
+    "hide": "Hide translation",
+    "loading": "Translating...",
+    "failed": "Could not translate right now",
+    "daily_limit": "Today's free translation limit has been reached"
+  },
   "_catalogs": {
     "species": {
       "rarityMeta": {

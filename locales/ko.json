@@ -1736,5 +1736,13 @@
     "profile_shortcut_ready": "받을 선물이 있어요! · 지금 열어보기",
     "profile_shortcut_sub": "초대한 친구 {count}/3명 · 한정 등불 & 오라 받기",
     "shell_done_share": "친구도 바다에 편지 띄우게 초대하기"
+  },
+  "translate": {
+    "btn": "번역 보기",
+    "short": "번역",
+    "hide": "번역 접기",
+    "loading": "번역 중...",
+    "failed": "번역을 불러오지 못했어요",
+    "daily_limit": "오늘의 무료 번역 한도가 모두 소진되었어요"
   }
 }
