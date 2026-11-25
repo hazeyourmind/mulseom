@@ -158,7 +158,7 @@
     "operatingSystem": "Web Browser",
     "applicationCategory": "Game",
     "genre": ["Simulation", "Casual", "Relaxing"],
-    "inLanguage": ["ko", "en"],
+    "inLanguage": ["ko", "en", "ja"],
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -5542,6 +5542,16 @@
         } catch (e) {}
       }
       window.__mulseomLang = savedLang;
+      try {
+        if (window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
+          window.__mulseomEarlyLocaleFetch = {
+            lang: savedLang,
+            promise: fetch('locales/' + savedLang + '.json?v=596').then(function (r) {
+              return (r && r.ok) ? r.json() : null;
+            }).catch(function () { return null; })
+          };
+        }
+      } catch (e) {}
       var IS_EN = (savedLang === 'en');
       var IS_JA = (savedLang === 'ja');
       if (IS_JA) {
@@ -8030,24 +8040,29 @@
             }, watchdogMs);
             var auth = window.Game && window.Game.CloudAuth;
             var bootPromise = window.__mulseomEarlyAuthBootPromise || (auth && typeof auth.boot === 'function' ? auth.boot() : null);
+            var i18nReady = (window.Game && window.Game.I18n && typeof window.Game.I18n.ready === 'function')
+              ? Promise.race([
+                  window.Game.I18n.ready(),
+                  new Promise(function (r) { setTimeout(r, 1500); })
+                ])
+              : Promise.resolve();
             if (bootPromise && typeof bootPromise.then === 'function') {
-              bootPromise.then(
-                function () {
-                  clearTimeout(bootWatchdog);
-                  if (!launched) {
-                    launch();
-                  } else if (window.oceanApp && typeof window.oceanApp.applyLateBootLogin === 'function') {
-                    window.oceanApp.applyLateBootLogin();
-                  }
-                },
-                function () {
-                  clearTimeout(bootWatchdog);
-                  if (!launched) launch();
+              Promise.all([
+                bootPromise.then(function () { return true; }, function () { return false; }),
+                i18nReady
+              ]).then(function () {
+                clearTimeout(bootWatchdog);
+                if (!launched) {
+                  launch();
+                } else if (window.oceanApp && typeof window.oceanApp.applyLateBootLogin === 'function') {
+                  window.oceanApp.applyLateBootLogin();
                 }
-              );
+              });
             } else {
-              clearTimeout(bootWatchdog);
-              launch();
+              i18nReady.then(function () {
+                clearTimeout(bootWatchdog);
+                if (!launched) launch();
+              });
             }
           });
         });

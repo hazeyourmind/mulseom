@@ -339,139 +339,18 @@ const _worldLang = () => (window.Game && window.Game.i18n && typeof window.Game.
   ? window.Game.i18n.getLang()
   : 'ko';
 
-const BEACH_SHELL_KINDS_EN = {
-  pinkscallop: 'Pink Scallop',
-  conch: 'Sweet Conch Shell',
-  starfish: 'Coral Sea Star',
-  pearlclam: 'Pearl Clam',
-  seaglass: 'Mint Sea Glass'
-};
-
-const BEACH_SHELL_KINDS_JA = {
-  pinkscallop: 'ピンクのホタテ貝',
-  conch: 'スイートサザエの殻',
-  starfish: 'サンゴの星ヒトデ',
-  pearlclam: '真珠を抱いた貝',
-  seaglass: 'ミントのシーグラス'
-};
-
-const SANCTUARY_DECOR_CATALOG_EN = {
-  parasol: { label: 'Rattan Tassel Parasol' },
-  beach_chair: { label: 'White Canopy Daybed' },
-  hammock: { label: 'Macrame Lace Hammock' },
-  linen_towel: { label: 'Round Rattan Rug & Coconut' },
-  palm_tree: { label: 'Beach Palm' },
-  sandcastle: { label: 'Coral Stone Mini Lighthouse' },
-  surfboard_rack: { label: 'Wood Longboard & Plumeria' },
-  picnic_set: {
-    label: 'Bali Low Tea Table',
-    desc: 'A Bali resort tea nook with rattan cushions, a low teak table, and a tropical fruit platter.'
-  },
-  flamingo_tube: {
-    label: 'White Swan & Pearl Float',
-    desc: 'A resort water play set featuring a graceful white swan float and a pearl shell beach ball.'
-  },
-  campfire_lounge: {
-    label: 'Starlight Campfire',
-    desc: 'A romantic beach nook with a warm pebble campfire and driftwood benches.'
-  },
-  shell_orgel: {
-    label: 'Mother-of-Pearl Brass Music Box',
-    desc: 'Tap to open the fluted pearl shell and play a gentle seaside music box melody.'
-  },
-  moon_swing: {
-    label: 'Bali Rattan Crescent Swing',
-    desc: 'Sit on the woven rattan crescent chair with linen cushions and gently sway.'
-  },
-  glow_fountain: {
-    label: 'Limestone Tiered Water Fountain',
-    desc: 'Tap to shimmer calm ripples and gather your sanctuary fish for 15s.'
-  },
-  glass_windchime: {
-    label: 'Driftwood Sea-Glass Chime Arch',
-    desc: 'Tap the bleached driftwood arch to ring frosted sea-glass chimes.'
-  },
-  star_lantern_post: {
-    label: 'Woven Rattan Garden Lantern',
-    desc: 'Tap to switch the candle glow between warm amber, moonlight ivory, and sunset peach.'
-  },
-  invite_bottle_lamp: {
-    label: 'Starlight Bottle Lantern',
-    desc: 'Exclusive reward for inviting 1 friend. Tap to switch the starlight bottle between Aurora, Sunset, and Moonlight.'
-  },
-  parasol_sunbed: { label: 'Parasol & Sunbed' },
-  rock_cluster: { label: 'Coastal Rocks' },
-  dune_flora: { label: 'Dune Flowers' },
-  campfire_main: { label: 'Grand Campfire Lounge' },
-  sparkler_bucket: { label: 'Sparkler Barrel' },
-  jellyfish_trampoline: { label: 'Jellyfish Trampoline' },
-  lantern_stall: { label: 'Sea Craft Lantern Stall' },
-  resident_towel_npc: { label: 'Towel-Resting Diver' }
-};
-
-const SANCTUARY_DECOR_CATALOG_JA = {
-  parasol: { label: 'ラタンタッセルパラソル' },
-  beach_chair: { label: 'ホワイトキャノピーデイベッド' },
-  hammock: { label: 'マクラメレースのハンモック' },
-  linen_towel: { label: '円形ラタンラグ＆ココナッツ' },
-  palm_tree: { label: 'ビーチのヤシの木' },
-  sandcastle: { label: 'サンゴ石のミニ灯台ガーデン' },
-  surfboard_rack: { label: 'ウッドロングボード＆プルメリア' },
-  picnic_set: {
-    label: 'バリ風ローティーテーブル',
-    desc: 'ラタンクッションと木製ローテーブルに南国フルーツプレートが並ぶリゾートティータイム席です'
-  },
-  flamingo_tube: {
-    label: 'ホワイトスワン＆真珠フロート',
-    desc: '優雅な白鳥の浮き輪と真珠貝のビーチボールが揃ったリゾート水遊びセットです'
-  },
-  campfire_lounge: {
-    label: '星明かりの焚き火',
-    desc: '小石の炉であたたかく燃える焚き火と流木ベンチが調和したロマンチックな休憩所です'
-  },
-  shell_orgel: {
-    label: '螺鈿（らでん）の真珠貝オルゴール',
-    desc: 'タップすると貝が開き、穏やかな海のオルゴールの音色と真珠の光が流れるリゾートオルゴールです'
-  },
-  moon_swing: {
-    label: 'バリ風ラタン三日月ブランコ',
-    desc: '曲線のチークアーチに吊るされたラタンの三日月チェアに座り、ゆらゆら休めるリゾートブランコです'
-  },
-  glow_fountain: {
-    label: 'ライムストーン2段水盤噴水',
-    desc: 'タップすると澄んだ水滴と波紋が広がり、15秒間マイビーチの魚たちが集まって踊ります'
-  },
-  glass_windchime: {
-    label: '流木シーグラス風鈴アーチ',
-    desc: 'タップすると白い流木に吊るされたフロストシーグラスが揺れ、涼やかな風鈴の音を響かせます'
-  },
-  star_lantern_post: {
-    label: 'ラタンガーデンランタンポスト',
-    desc: 'タップするたびにキャンドルアンバー・ムーンライトアイボリー・サンセットピーチへ光色が変わる灯籠です'
-  },
-  invite_bottle_lamp: {
-    label: '星明かりのボトルレター灯籠',
-    desc: 'フレンド1人招待で解放される限定灯籠です。タップするたびにボトルの中の星の手紙が天の川・夕焼け・波光色に染まります'
-  },
-  parasol_sunbed: { label: 'パラソル＆サンベッド' },
-  rock_cluster: { label: '海岸の岩' },
-  dune_flora: { label: '浜辺の草花' },
-  campfire_main: { label: '大型焚き火ラウンジ' },
-  sparkler_bucket: { label: '手持ち花火バケツ' },
-  jellyfish_trampoline: { label: 'クラゲトランポリン' },
-  lantern_stall: { label: '海工房のランタン屋台' },
-  resident_towel_npc: { label: 'タオル休憩ダイバー' }
-};
+window.Game._localeCatalogs = window.Game._localeCatalogs || { en: {}, ja: {} };
 
 function syncWorldDataLocale(lang, worldInstance = null) {
   const activeLang = (lang === 'en' || lang === 'ja') ? lang : 'ko';
+  const worldCatalog = (activeLang !== 'ko' && window.Game._localeCatalogs && window.Game._localeCatalogs[activeLang] && window.Game._localeCatalogs[activeLang].world) || null;
+  const shellsMap = (worldCatalog && worldCatalog.shells) || null;
+  const decorsMap = (worldCatalog && worldCatalog.decors) || null;
   BEACH_SHELL_KINDS.forEach(k => {
     if (!k) return;
     if (typeof k._koLabel !== 'string') k._koLabel = k.label;
-    if (activeLang === 'ja' && BEACH_SHELL_KINDS_JA[k.id]) {
-      k.label = BEACH_SHELL_KINDS_JA[k.id];
-    } else if (activeLang === 'en' && BEACH_SHELL_KINDS_EN[k.id]) {
-      k.label = BEACH_SHELL_KINDS_EN[k.id];
+    if (shellsMap && shellsMap[k.id]) {
+      k.label = shellsMap[k.id];
     } else {
       k.label = k._koLabel;
     }
@@ -480,20 +359,15 @@ function syncWorldDataLocale(lang, worldInstance = null) {
     if (!d) return;
     if (typeof d._koLabel !== 'string') d._koLabel = d.label;
     if (d.desc && typeof d._koDesc !== 'string') d._koDesc = d.desc;
-    const jaItem = SANCTUARY_DECOR_CATALOG_JA[d.id];
-    const enItem = SANCTUARY_DECOR_CATALOG_EN[d.id];
-    if (activeLang === 'ja' && jaItem && jaItem.label) {
-      d.label = jaItem.label;
-    } else if (activeLang === 'en' && enItem && enItem.label) {
-      d.label = enItem.label;
+    const item = decorsMap && decorsMap[d.id];
+    if (item && item.label) {
+      d.label = item.label;
     } else {
       d.label = d._koLabel;
     }
     if (d.desc || d._koDesc) {
-      if (activeLang === 'ja' && jaItem && jaItem.desc) {
-        d.desc = jaItem.desc;
-      } else if (activeLang === 'en' && enItem && enItem.desc) {
-        d.desc = enItem.desc;
+      if (item && item.desc) {
+        d.desc = item.desc;
       } else {
         d.desc = d._koDesc;
       }

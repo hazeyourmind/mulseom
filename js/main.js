@@ -1376,6 +1376,18 @@ class OceanMetaverseApp {
         () => this._syncSoundButton()
       );
     }
+    const bootInitialLang = mulseomLang();
+    if (bootInitialLang === 'en' || bootInitialLang === 'ja') {
+      if (window.Game && typeof window.Game.syncCharacterPresetsLocale === 'function') {
+        window.Game.syncCharacterPresetsLocale(bootInitialLang);
+      }
+      if (window.Game && typeof window.Game.syncSpeciesDataLocale === 'function') {
+        window.Game.syncSpeciesDataLocale(bootInitialLang);
+      }
+      if (window.Game && typeof window.Game.syncWorldDataLocale === 'function') {
+        window.Game.syncWorldDataLocale(bootInitialLang, null);
+      }
+    }
     this._setupWorldAndEntities();
     this._syncKoreaTimeMood(true);
     this._applyRestoredProgress();
@@ -13288,7 +13300,10 @@ class OceanMetaverseApp {
     if (typeof this._refreshSanctuaryButtonLabel === 'function') this._refreshSanctuaryButtonLabel();
     if (typeof this._updateSanctuaryHUD === 'function') this._updateSanctuaryHUD();
     if (typeof this._syncSanctuarySaveHint === 'function') this._syncSanctuarySaveHint();
-    if (typeof this._renderSanctuaryDecorItems === 'function') this._renderSanctuaryDecorItems();
+    const decoBarEl = document.getElementById('sanctuary-deco-bar');
+    if ((this.isSanctuaryDecorating || (decoBarEl && !decoBarEl.classList.contains('hidden'))) && typeof this._renderSanctuaryDecorItems === 'function') {
+      this._renderSanctuaryDecorItems();
+    }
     if (typeof this._syncSpaceReturnBarUI === 'function') this._syncSpaceReturnBarUI();
     if (typeof this._syncDiveDockLabels === 'function') this._syncDiveDockLabels();
     if (typeof this._syncSwimStyleTabs === 'function') this._syncSwimStyleTabs();

@@ -7514,214 +7514,22 @@ window.Game.getWardrobeItemThumbUrl = function (category, itemId, opts) {
   return url;
 };
 
-const CHARACTER_PRESETS_EN = {
-  hairStyles: {
-    leafcut: 'Parted Leaf Cut',
-    boycut: 'Soft Dandy Cut',
-    surfcut: 'Wispy Guile Cut',
-    fluffy: 'Fluffy Shadow Perm',
-    wolfcut: 'Layered Hush Cut',
-    mediumlayer: 'Cloud Long Waves',
-    bob: 'Tassel Bob',
-    dango: 'Natural Half-Bun',
-    ponytail: 'Fresh High Pony',
-    apple: 'Sprout Apple Cut',
-    twintail: 'Soft Twin Buns',
-    mermaid: 'Twin Braids'
-  },
-  hairColors: {
-    black: 'Storm Black',
-    brown: 'Chestnut Brown',
-    blonde: 'Butter Blonde',
-    ash: 'Moonlight Silver',
-    coral: 'Coral Pink',
-    mint: 'Emerald Mint',
-    soda: 'Soda Blue',
-    lavender: 'Aurora Lavender'
-  },
-  eyeStyles: {
-    jewel: 'Clear Acorn',
-    bean: 'Black Button',
-    cool: 'Calm Classic',
-    dreamy: 'Dreamy Clay',
-    starry: 'Starry Bead'
-  },
-  skinColors: {
-    milk: 'Milky Cream',
-    peach: 'Bright Apricot',
-    rose: 'Rosy Peach',
-    warm: 'Golden Honey',
-    tan: 'Sunset Tan',
-    bronze: 'Deep Bronze'
-  },
-  outfits: {
-    marine: 'Marine Stripe Tee',
-    rashguard: 'Surfer Rashguard',
-    sharkhood: 'Baby Shark Poncho',
-    overalls: 'Sunny Overalls',
-    diver: 'Pro Diver Suit',
-    aloha: '🧸 Milk Tea Bear Cardigan',
-    sailor: 'Marine Sailor Suit',
-    melon: '🧥 Sky Denim Shirt Jacket',
-    cherry: 'Cherry Beach Set',
-    jellysuit: 'Cloud Soda Frills',
-    ducksuit: 'Peep Duckling Suit',
-    penguin: '🦌 Rudolph Onesie Suit',
-    frogsuit: '🐸 Tree Frog Raincoat',
-    sealsuit: '🌙 Starlight Ocean Mage',
-    auroradress: '✨ Aurora Ripple Dress',
-    starmermaid: '👑 Royal Pearl Swan Gown'
-  },
-  headgears: {
-    none: 'None',
-    goggles: 'Snorkel Goggles',
-    cap: '🕶️ Chic Black Sunglasses',
-    buckethat: 'Explorer Bucket Hat',
-    sharkhat: 'Baby Shark Hat',
-    sprout: 'Green Sprout Clip',
-    strawhat: 'Vanilla Bear Beret',
-    sailorhat: 'Marine Sailor Hat',
-    ribbon: 'Cozy Ribbon Clip',
-    crown: 'Pearl Shell Crown',
-    flower: '🦌 Rudolph Antler Hood',
-    duckhat: 'Peep Duck Hat',
-    catbeanie: 'Cat Marine Beanie',
-    froghat: '🐸 Big-Eyed Frog Hat',
-    bunnyears: '🐰 Perky Bunny Ears',
-    halo: '💫 Sea Angel Halo'
-  },
-  floaties: {
-    none: 'None',
-    duck: 'Yellow Duck Tube',
-    orca: 'Baby Harp Seal Tube',
-    surfboard: '🧸 Plush Bear Backpack',
-    fins: 'Tank & Flippers',
-    turtleshell: 'Sea Turtle Shell',
-    watermelon: 'Watermelon Tube',
-    starring: 'Clear Starlight Tube',
-    donut: 'Strawberry Donut Tube',
-    shellbag: '🦌 Rudolph Gift Bag',
-    frogring: 'Frog Lotus Leaf Tube',
-    frogfins: '🐾 Frog Flippers Pack',
-    axolotl: '🦎 Axolotl Tube',
-    clamfloat: '🎈 Pastel Heart & Cloud Balloons',
-    aurorawings: '🦋 Sea Glass Cape',
-    angelwings: '🪽 Baby Angel Wings'
-  }
-};
-
-const CHARACTER_PRESETS_JA = {
-  hairStyles: {
-    leafcut: 'センターパートリーフ',
-    boycut: 'ソフトダンディカット',
-    surfcut: 'シースルーガイルカット',
-    fluffy: 'ふんわりシャドウパーマ',
-    wolfcut: 'レイヤードハッシュカット',
-    mediumlayer: 'クラウドロングウェーブ',
-    bob: 'タッセルボブ',
-    dango: 'ナチュラルハーフお団子',
-    ponytail: 'さわやかハイポニー',
-    apple: '新芽ちょんまげカット',
-    twintail: 'ソフトツインお団子',
-    mermaid: 'ツイン三つ編み'
-  },
-  hairColors: {
-    black: '雨雲ブラック',
-    brown: 'マロンブラウン',
-    blonde: 'バターブロンド',
-    ash: 'ムーンライトシルバー',
-    coral: 'コーラルピンク',
-    mint: 'エメラルドミント',
-    soda: 'ソーダブルー',
-    lavender: 'オーロララベンダー'
-  },
-  eyeStyles: {
-    jewel: '澄んだどんぐり瞳',
-    bean: '黒豆ボタン瞳',
-    cool: 'すっきり少年瞳',
-    dreamy: 'まどろみクレイ瞳',
-    starry: 'きらきらビー玉瞳'
-  },
-  skinColors: {
-    milk: 'ミルキークリーム',
-    peach: 'ブライトアプリコット',
-    rose: 'ロージーピーチ',
-    warm: 'ゴールデンハニーベージュ',
-    tan: 'サンセットタン',
-    bronze: 'ビーチダークブロンズ'
-  },
-  outfits: {
-    marine: 'マリンボーダーTシャツ',
-    rashguard: 'サーファーラッシュガード',
-    sharkhood: 'ちびサメポンチョ',
-    overalls: '菜の花オーバーオール',
-    diver: 'プロダイバースーツ',
-    aloha: '🧸 ミルクティくまカーディガン',
-    sailor: 'マリンセーラー服',
-    melon: '🧥 スカイデニムシャツジャケット',
-    cherry: 'チェリービーチセット',
-    jellysuit: 'クラウドソーダフリル',
-    ducksuit: 'ぴよぴよアヒルスーツ',
-    penguin: '🦌 トナカイ着ぐるみスーツ',
-    frogsuit: '🐸 アマガエルレインコート',
-    sealsuit: '🌙 夜空の星明かり魔法ローブ',
-    auroradress: '✨ オーロラウェーブドレス',
-    starmermaid: '👑 ロイヤルパール白鳥ドレス'
-  },
-  headgears: {
-    none: 'なし',
-    goggles: 'シュノーケルゴーグル',
-    cap: '🕶️ シックブラックサングラス',
-    buckethat: '探検バケットハット',
-    sharkhat: 'ちびサメ帽子',
-    sprout: '新芽ヘアピン',
-    strawhat: 'バニラくまベレー帽',
-    sailorhat: 'マリンセーラー帽',
-    ribbon: 'ふんわりリボンピン',
-    crown: '真珠貝のティアラ',
-    flower: '🦌 トナカイ角フード',
-    duckhat: 'ぴよぴよアヒル帽',
-    catbeanie: 'ねこ耳マリンビーニー',
-    froghat: '🐸 まんまるカエル帽',
-    bunnyears: '🐰 うさ耳ヘアバンド',
-    halo: '💫 海の天使スターリング'
-  },
-  floaties: {
-    none: 'なし',
-    duck: '黄色いアヒル浮き輪',
-    orca: '赤ちゃんアザラシ浮き輪',
-    surfboard: '🧸 くまさんぬいぐるみリュック',
-    fins: 'ボンベ＆フィン',
-    turtleshell: 'ウミガメの甲羅',
-    watermelon: 'スイカ浮き輪',
-    starring: 'クリア星明かり浮き輪',
-    donut: 'いちごドーナツ浮き輪',
-    shellbag: '🦌 トナカイプレゼントバッグ',
-    frogring: 'カエル蓮の葉浮き輪',
-    frogfins: '🐾 カエル水かきパック',
-    axolotl: '🦎 ウーパールーパー浮き輪',
-    clamfloat: '🎈 パステルハート・雲バルーン',
-    aurorawings: '🦋 シーグラスマント',
-    angelwings: '🪽 ベビーエンジェルの翼'
-  }
-};
+window.Game._localeCatalogs = window.Game._localeCatalogs || { en: {}, ja: {} };
 
 function syncCharacterPresetsLocale(lang) {
   const activeLang = (lang === 'en' || lang === 'ja') ? lang : 'ko';
+  const charCatalog = (activeLang !== 'ko' && window.Game._localeCatalogs && window.Game._localeCatalogs[activeLang] && window.Game._localeCatalogs[activeLang].character) || null;
   Object.keys(CHARACTER_PRESETS).forEach(cat => {
     const list = CHARACTER_PRESETS[cat];
     if (!Array.isArray(list)) return;
-    const enMap = CHARACTER_PRESETS_EN[cat] || {};
-    const jaMap = CHARACTER_PRESETS_JA[cat] || {};
+    const langMap = (charCatalog && charCatalog[cat]) || null;
     list.forEach(item => {
       if (!item) return;
       if (typeof item._koLabel !== 'string') {
         item._koLabel = item.label;
       }
-      if (activeLang === 'ja' && jaMap[item.id]) {
-        item.label = jaMap[item.id];
-      } else if (activeLang === 'en' && enMap[item.id]) {
-        item.label = enMap[item.id];
+      if (langMap && langMap[item.id]) {
+        item.label = langMap[item.id];
       } else {
         item.label = item._koLabel;
       }

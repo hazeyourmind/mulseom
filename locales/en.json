@@ -1736,5 +1736,1231 @@
     "profile_shortcut_ready": "You have an unclaimed gift! · Tap to open",
     "profile_shortcut_sub": "{count}/3 friends invited · Unlock Lantern & Aura",
     "shell_done_share": "Invite a friend to float a letter too"
+  },
+  "_catalogs": {
+    "species": {
+      "rarityMeta": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic",
+        "legend": "Legendary"
+      },
+      "items": {
+        "finlessporpoise": [
+          "Narrow-Ridged Finless Porpoise",
+          "Marine Mammal · Endangered",
+          "West & South Coast Coral Paths",
+          "Swims with a round, smiling face and no dorsal fin.",
+          "The finless porpoise smiled brightly and blew heart bubbles!",
+          "A native dolphin of Korea's West and South Seas. Known as the \"smiling dolphin\" for its upturned mouth and lack of dorsal fin, it is a designated protected marine species."
+        ],
+        "indo_dolphin": [
+          "Jeju Indo-Pacific Bottlenose Dolphin",
+          "Protected Marine Species · Jeju Resident",
+          "Open & Deep Sea Border Blue Trails",
+          "Slices briskly through the waves in playful pods off Jeju.",
+          "The bottlenose dolphin leaped into a joyful somersault!",
+          "A treasured dolphin living in family groups around Jeju Island. Highly intelligent, they communicate with one another using signature whistles."
+        ],
+        "commondolphin": [
+          "East Sea Common Dolphin",
+          "East Sea Signature Marine Mammal",
+          "Deep East Sea Offshore Currents",
+          "Sports a golden hourglass pattern along its sleek flanks.",
+          "The common dolphin zipped swiftly around you through the current!",
+          "A fast-swimming dolphin racing in pods across the deep East Sea. Its crisp criss-cross pattern of creamy gold and slate blue is striking."
+        ],
+        "orca": [
+          "Orca",
+          "Apex Ocean Mammal",
+          "Outer Deep Sea Migration Routes",
+          "Has bold black-and-white markings and a towering dorsal fin.",
+          "The orca waved its pectoral fin proudly in greeting!",
+          "Often called the ruler of the sea, it is the largest member of the dolphin family and is famous for tight-knit lifelong family bonds."
+        ],
+        "minkewhale": [
+          "Minke Whale",
+          "Korean Waters Baleen Whale",
+          "Mid-Depth Deep Sea Lanes",
+          "Wears crisp white armbands across its pectoral flippers.",
+          "The minke whale stirred gentle waves with its mighty body!",
+          "A baleen whale found in the deep East and West Seas of Korea, easily recognized by the bright white band on each flipper."
+        ],
+        "humpback": [
+          "Humpback Whale",
+          "Protected Species · Ocean Vocalist",
+          "Wide Deep Ocean Migration Routes",
+          "Glides gracefully on scalloped white wings while singing.",
+          "The humpback whale shared a peaceful, resonant whale song!",
+          "A gentle giant with long knobby-edged white flippers. It composes haunting, melodic songs that travel far across the deep sea."
+        ],
+        "graywhale": [
+          "Korean Gray Whale",
+          "Natural Monument No. 126 · Endangered",
+          "Deep Sea Migration Lanes",
+          "A legendary gray whale dappled with star-like barnacles.",
+          "The legendary gray whale rose gracefully with a misty spout!",
+          "An iconic Korean whale carved into the prehistoric Bangudae Petroglyphs. This ultra-rare Natural Monument once migrated south along the deep East Sea each winter."
+        ],
+        "bluewhale": [
+          "Blue Whale",
+          "Largest Animal in Earth's History",
+          "Outer Open Ocean & Deep Border",
+          "A luminous blue giant—the largest living creature on Earth.",
+          "The blue whale shared the calm breath of the vast deep sea!",
+          "Growing up to 30 meters long, it is the largest animal ever to live on Earth, yet this gentle giant feeds solely by filtering tiny krill."
+        ],
+        "spermwhale": [
+          "Sperm Whale",
+          "Deep-Dive Champion Mammal",
+          "Upper Deep Sea Trench",
+          "Dives into the abyss with a huge, square-shaped head.",
+          "The sperm whale sent curious clicking echolocation pings!",
+          "A master diver descending 2,000 meters on a single breath to hunt giant squid—even spotted in the deep waters of Korea's East Sea."
+        ],
+        "beluga": [
+          "Beluga Whale",
+          "Canary of the Sea · Arctic Visitor",
+          "Cold Northern Deep Currents",
+          "Sings cheerfully with snow-white skin and a squishy melon.",
+          "The snowy beluga blew playful bubble rings around you!",
+          "Nicknamed the canary of the sea for its expressive chirps and pure white sheen, it drifts serenely on cool northern currents."
+        ],
+        "spottedseal": [
+          "Baengnyeong Spotted Seal",
+          "Natural Monument No. 331 · Endangered",
+          "Shallow Rocky Shoals & Coral Reefs",
+          "Has silver-gray fur dappled with dark spots and big round eyes.",
+          "The spotted seal patted its belly playfully!",
+          "A Natural Monument resting on the rocks of Baengnyeongdo and Garorim Bay from spring to autumn. Every seal's spot pattern is as unique as a fingerprint."
+        ],
+        "dokdosealion": [
+          "Dokdo Sea Lion (Gangchi)",
+          "Beloved Guardian of Korean Seas",
+          "Eastern Rocky Coastline",
+          "A brown sea lion with cute little external ear flaps.",
+          "The Dokdo sea lion waved its strong front flippers warmly!",
+          "Once thriving in great numbers along the rocky shores of Dokdo and Ulleungdo, it always swims joyfully here in the waters of Mulseom."
+        ],
+        "furseal": [
+          "Northern Fur Seal",
+          "Endangered Wildlife · Winter Visitor",
+          "Cool Outer Sea Currents",
+          "Boasts glossy dark-brown fur and long whiskers.",
+          "The fur seal spun playful loops through the waves!",
+          "An agile eared seal visiting the chilly East Sea in winter. Its dense double coat keeps it warm even in icy ocean currents."
+        ],
+        "seaotter": [
+          "Sea Otter",
+          "Shell-Loving Surface Sweetheart",
+          "Near Shallow Sea Surface",
+          "Floats on its back with a favorite shell tucked on its tummy.",
+          "The sea otter showed off its prized seashell with a smile!",
+          "An adorable marine mammal that floats belly-up using a stone on its chest to crack clams, wrapping itself in kelp so it won't drift while napping."
+        ],
+        "emperorpenguin": [
+          "Emperor Penguin",
+          "Special Guest of Drift Ice",
+          "Around Northern Drift Ice Rocks",
+          "Flies underwater in a crisp tuxedo and golden neck patch.",
+          "The emperor penguin flapped its wings happily in greeting!",
+          "A bird that flies beneath the waves instead of the sky! Near the drift ice shelter, it rockets underwater to play alongside passing fish."
+        ],
+        "rockhopperpenguin": [
+          "Rockhopper Penguin",
+          "Dapper Yellow-Crested Penguin",
+          "Around Northern Drift Ice Rocks",
+          "Sports spiky bright-yellow feather eyebrows above its eyes.",
+          "The rockhopper penguin hopped proudly, flashing its yellow crests!",
+          "A small, spirited penguin crowned with vibrant yellow crest feathers, famous for hopping briskly up coastal rocks on both feet."
+        ],
+        "greenturtle": [
+          "Green Sea Turtle",
+          "Globally Endangered Protected Species",
+          "Coral Gardens & Seagrass Meadows",
+          "Flies effortlessly on wing-like flippers with an olive shell.",
+          "The green sea turtle blinked slowly to wish you good luck!",
+          "A gentle visitor to the seagrass beds of Jeju and the South Sea. Adults are peaceful herbivores dining exclusively on seagrass and algae."
+        ],
+        "loggerhead": [
+          "Loggerhead Sea Turtle",
+          "Protected Species · Coastal Nester",
+          "Outer Coral Reef Lanes",
+          "Carries a warm reddish-brown, heart-shaped carapace.",
+          "The loggerhead waved a gentle wake with its big front flipper!",
+          "Named for its large head and reddish-brown shell, this rare turtle has even been documented nesting along Jeju, South, and East Sea beaches."
+        ],
+        "leatherback": [
+          "Leatherback Sea Turtle",
+          "World's Largest Sea Turtle · Endangered",
+          "Open Sea & Deep Trench Crossings",
+          "A majestic dark leathery shell lined with raised ridges.",
+          "The leatherback nodded slowly with deep-ocean wisdom!",
+          "The largest turtle on Earth, clad in smooth leathery skin instead of a hard shell. It dives deep to feast on its favorite meal—jellyfish."
+        ],
+        "blacktailedgull": [
+          "Dokdo Black-Tailed Gull",
+          "Friendly Companion of Korean Seas",
+          "Surface Waters Around Island Shores",
+          "Rests on the waves with a black-and-red tip on its yellow bill.",
+          "The black-tailed gull tilted its head on the waves and called!",
+          "Korea's iconic seabird named for its cat-like mewing cry, easily recognized by the neat black band and red spot at the tip of its yellow beak."
+        ],
+        "whaleshark": [
+          "Whale Shark",
+          "Protected Species · Largest Fish on Earth",
+          "Wide Deep Ocean Migration Routes",
+          "Deep-blue back scattered with starry white constellation spots.",
+          "The whale shark glided peacefully past with gentle tail sweeps!",
+          "Longer than a city bus yet the gentlest giant among fish, it filter-feeds solely on plankton and visits Jeju's deep outer waters each summer."
+        ],
+        "whiteshark": [
+          "Great White Shark",
+          "Charismatic Apex Shark",
+          "Outer Deep Sea Migration Routes",
+          "Torpedo-shaped shark with crisp slate-gray upper and white belly.",
+          "Surprisingly shy, the great white gave a polite tail flick and passed!",
+          "A sleek ocean patroller built for efficiency. Far calmer than movies portray, once full it cruises peacefully without bothering nearby fish."
+        ],
+        "makoshark": [
+          "Shortfin Mako Shark",
+          "Fastest Shark in the Ocean",
+          "Fast Outer Deep Currents",
+          "Jewel-toned cobalt-blue back built like a living dart.",
+          "The mako flashed past like blue lightning showing off its speed!",
+          "The fastest shark in the sea at over 70 km/h, cruising the deep East and South Seas with a strikingly clear cobalt sheen."
+        ],
+        "hammerhead": [
+          "Hammerhead Shark",
+          "Radar-Headed Ocean Cruiser",
+          "Mid-Depth Deep Sea Lanes",
+          "Eyes set on the tips of a wide hammer-shaped head.",
+          "The hammerhead tilted its wide head curiously from side to side!",
+          "Its wide T-shaped head grants full 360-degree vision and detects faint bioelectric signals hidden beneath deep sandy seafloors."
+        ],
+        "thresher": [
+          "Thresher Shark",
+          "Master of the Long Whip Tail",
+          "Deep Blue Migration Lanes",
+          "Waves a crescent upper tail fin nearly as long as its body.",
+          "The thresher drew swirling bubble circles with its ribbon tail!",
+          "Famous for a dramatic upper tail lobe stretching as long as its entire torso—while its huge round eyes give it a surprisingly sweet look."
+        ],
+        "sawshark": [
+          "Sawshark",
+          "Bottom Explorer · Saw-Snout Shark",
+          "Deep Sandy Seafloor Lanes",
+          "Carries a saw-edged snout with two whisker barbels midway.",
+          "The sawshark wiggled its barbels while scanning the sandy floor!",
+          "A quirky deep-sand explorer using sensitive barbels along its flattened toothed snout to feel tiny creatures tucked in the seabed."
+        ],
+        "manta": [
+          "Giant Manta Ray",
+          "Soaring Carpet of the Deep",
+          "Wide Deep Ocean Migration Routes",
+          "Flies through the underwater sky on sweeping triangular wings.",
+          "The manta ray sent a warm, gentle wave from its broad wings!",
+          "Monarch of all rays with wingspans reaching 7 meters. A peaceful plankton feeder with the largest brain among fish—often curious around divers."
+        ],
+        "stingray": [
+          "Red Stingray",
+          "Golden Coastal Ray of Korea",
+          "Sandy Seafloor",
+          "Glides with undulating golden-edged diamond wings.",
+          "The stingray rippled softly across the sunlit sand!",
+          "A familiar ray across Korea's South and West Sea sands—whose underside mouth and nostrils look just like a smiling face!"
+        ],
+        "spottedeagle": [
+          "Spotted Eagle Ray",
+          "White-Dotted Underwater Aviator",
+          "Outer Deep Coral Rim",
+          "Midnight-navy wings sprinkled neatly with white ring spots.",
+          "The eagle ray flapped like a graceful bird to welcome you!",
+          "Flies through blue water like an eagle in the sky, adorned with an intricate constellation of white rings across its dark wings."
+        ],
+        "skate": [
+          "Mottled Skate",
+          "Heuksando Specialty Deep Ray",
+          "Deep Sand & Mud Seafloor",
+          "A pointed-nose brown diamond ray gliding close to the seabed.",
+          "The skate fluttered its wingtips softly along the seafloor!",
+          "A classic Korean deep-bottom ray resting flat on cool sands, famous for laying horned egg cases known as mermaid's purses."
+        ],
+        "swiri": [
+          "Korean Splendid Dace (Swiri)",
+          "Korean Endemic · Crystal Riffle Jewel",
+          "Clear Freshwater Inlet North of Island",
+          "Shimmering golden body striped with vivid blue and yellow.",
+          "The swiri spun like a jewel inside the sparkling stream!",
+          "Found nowhere else outside the Korean Peninsula's cleanest gravel riffles, glittering with blue and gold lengthwise bands."
+        ],
+        "gaksibungeo": [
+          "Korean Rose Bitterling",
+          "Korean Endemic · Rainbow Nuptial Hues",
+          "Clear Freshwater Inlet North of Island",
+          "Dressed in festive pink, violet, and turquoise hues.",
+          "The rose bitterling fanned out its rosy pastel fins!",
+          "An endemic Korean stream fish that glows in bridal pink and violet each spring—and shares a mutual bond raising eggs safely inside river mussels."
+        ],
+        "hwangssogari": [
+          "Golden Mandarin Fish",
+          "Natural Monument No. 190 · Rare Korean Endemic",
+          "Shaded Riffle Rocks",
+          "Radiates pure metallic gold from head to tail.",
+          "The golden mandarin puffed shimmering bubbles of good fortune!",
+          "A Natural Monument of the Han River watershed whose golden glow comes from natural leucism—long treasured in Korean lore as a herald of good luck."
+        ],
+        "koreansalmon": [
+          "East Sea Chum Salmon",
+          "Miracle of Natal Homing · East Sea Migrant",
+          "Stream Mouth & Open Sea Crossing",
+          "Surges upstream with silver back and rosy sunset flanks.",
+          "The chum salmon splashed briskly, sharing lively energy!",
+          "Hatched in Korean rivers like Namdaecheon, it voyages across the North Pacific before following its home scent thousands of kilometers back."
+        ],
+        "sweetfish": [
+          "Seomjingang Sweetfish (Ayu)",
+          "Pure-Stream Migrant with Melon Scent",
+          "Clear Stream Estuary",
+          "Bears a single golden star spot behind the gill on silver scales.",
+          "The sweetfish popped a crisp, watermelon-scented bubble!",
+          "A symbol of Korea's cleanest river-to-sea waters, uniquely carrying a fresh watermelon-like fragrance from grazing on river moss."
+        ],
+        "cherry_salmon": [
+          "Masu Salmon (Cherry Trout)",
+          "Gem-Patterned Link Between Valley & East Sea",
+          "Cool Stream Channel",
+          "Emerald back marked with oval parr bars and a crimson stripe.",
+          "The cherry salmon flashed its jeweled flanks as it darted by!",
+          "Residing in mountain streams as yamame or growing large in the East Sea as cherry salmon, its plum-like flank markings are pure artwork."
+        ],
+        "koreanbullhead": [
+          "Obscure Puffer (Hwangbok)",
+          "Golden Sea-to-River Migrating Puffer",
+          "Sandy Brackish Channel",
+          "Deep olive back belted with a vibrant golden side band.",
+          "The obscure puffer puffed its round belly in cute greeting!",
+          "A prized migrating puffer returning each spring from the ocean to the Han and Imjin estuaries, unmistakable for its bright yellow stripe."
+        ],
+        "sturgeon": [
+          "Sturgeon",
+          "Living Fossil · Endangered Wildlife",
+          "Deep Bottom Trench Crossing",
+          "Armored along its back and flanks with five rows of bony scutes.",
+          "The sturgeon swept its whiskers calmly with ancient dignity!",
+          "Despite its Korean name ending in \"shark,\" it is an ancient bony fish unchanged since dinosaur times, sensing prey with four chin barbels."
+        ],
+        "mudskipper": [
+          "Blue-Spotted Mudskipper",
+          "Suncheon Bay's Star-Dotted Leaper",
+          "Shallow Waters at Island Edge",
+          "Periscope eyes atop its head and sky-blue star specks.",
+          "The mudskipper unfurled its tall dorsal fin like a fan and hopped!",
+          "Able to breathe through wet skin, it walks across tidal flats on muscular pectoral fins speckled with glowing turquoise stars."
+        ],
+        "bluedragon": [
+          "Blue Dragon Sea Slug",
+          "Blue Swallow of the Sea · Mystic Mollusk",
+          "Blue Ripples Near the Surface",
+          "Drifts belly-up on the surface like tiny azure angel wings.",
+          "The blue dragon fluttered its sapphire wing cerata!",
+          "Also called Glaucus atlanticus, this jewel-like nudibranch rides warm currents all the way to Jeju and Korea's southern shores."
+        ],
+        "congereel": [
+          "Whitespotted Conger Eel",
+          "Familiar Sea Eel of Korean Shores",
+          "Rock Crevices & Sandy Bottom",
+          "Long brown body dotted neatly along its flank with white pores.",
+          "The conger peeked gracefully out like a rippling silk ribbon!",
+          "A classic coastal eel of Korea, easily distinguished by the neat row of over 38 bright white sensory dots running along each side."
+        ],
+        "morayeel": [
+          "Moray Eel",
+          "Guardian of Coral Rock Caves",
+          "Shaded Coral Reef Rocks",
+          "Weaves its S-shaped spotted body between reef crevices.",
+          "The moray opened wide—just breathing—and offered a shy hello!",
+          "Opening its mouth might look fierce, yet it is simply pumping water over its gills! It lives quietly tucked inside Jeju and South Sea crevices."
+        ],
+        "oarfish": [
+          "Giant Oarfish",
+          "Deep-Sea Legend · Messenger of the Dragon Palace",
+          "Deepest Trench Waters",
+          "Long silver-silk ribbon crowned with a flowing crimson crest.",
+          "The legendary oarfish rippled its scarlet crown in royal grace!",
+          "Wearing a fiery red plume atop its head, this shimmering silver deep-sea dweller inspired tales of mermaids and Dragon Palace envoys."
+        ],
+        "mackerel": [
+          "Chub Mackerel",
+          "Blue-Backed Energizer of the Sea",
+          "Fast Open-Ocean Migration Lanes",
+          "Vibrant turquoise back etched with wavy dark tiger stripes.",
+          "The mackerel zoomed swiftly, flashing its gleaming blue back!",
+          "To breathe it must swim continuously from hatch to adulthood—making this blue-backed sprinter the most tireless swimmer in Korea's seas."
+        ],
+        "redseabream": [
+          "Red Seabream",
+          "Queen of the Sea · Blossom-Pink Jewels",
+          "Coral Garden Reefs",
+          "Rosy cherry-blossom scales dusted with cobalt-blue specks.",
+          "The queenly red seabream twirled, glittering with sapphire dots!",
+          "Beloved as the Queen of the Sea for its delicate cherry-blossom hue and electric-blue spots, it can live well over 30 years."
+        ],
+        "stripedbeakfish": [
+          "Striped Beakfish",
+          "Seven-Striped Reef Gentleman",
+          "Coral Rock Garden",
+          "Silver-white body wrapped cleanly in seven bold black vertical bars.",
+          "The beakfish puffed crisp little bubbles with its strong beak!",
+          "A dapper reef regular wrapped in seven sharp bands. Its parrot-like beak easily crunches sea urchins and turbans."
+        ],
+        "yellowtail": [
+          "Japanese Amberjack (Yellowtail)",
+          "Spirited Winter Migrant of East Sea & Jeju",
+          "Deep Offshore Migration Lanes",
+          "A crisp golden stripe sweeps from eye to tail down blue flanks.",
+          "The yellowtail sliced cleanly through the waves with brisk vigor!",
+          "A muscular long-distance traveler migrating seasonally from the East Sea down to Jeju, marked by a clean yellow ribbon along its side."
+        ],
+        "bluefintuna": [
+          "Pacific Bluefin Tuna",
+          "Black Diamond of the Ocean",
+          "Deep Ocean Migration Lanes",
+          "Deep-indigo rocket lined with sparkling yellow finlets near the tail.",
+          "The bluefin tore past in a dynamic trail of ocean spray!",
+          "An oceanic marathoner rare among fish for warming its own muscles above sea temperature as it patrols the open blue frontier."
+        ],
+        "flyingfish": [
+          "Flying Fish",
+          "Winged Glider Above the Waves",
+          "Just Beneath the Open Surface",
+          "Spreads broad, translucent dragonfly-like pectoral wings.",
+          "The flying fish skimmed out in a rainbow of sparkling droplets!",
+          "Its oversized wing-fins launch it clear above breaking swells to glide hundreds of meters on the sea breeze."
+        ],
+        "anchovy": [
+          "South Sea Anchovy School",
+          "Silver Starlight Sustaining the Sea",
+          "Coral Reefs & Island Perimeter",
+          "Hundreds of translucent silver fish swirling like the Milky Way.",
+          "The anchovy school formed a sparkling heart before scattering!",
+          "Tiny yet mighty, anchovy schools nourish whales, seabirds, and larger fish while painting sunlit waters in living silver."
+        ],
+        "oliveflounder": [
+          "Olive Flounder",
+          "Sand Chameleon · Left-Eyed Flatfish",
+          "Sandy Seafloor",
+          "Rests flat in camouflage with both eyes settled on the left side.",
+          "Hidden in plain sight, the flounder rolled its eyes and fluttered up!",
+          "Born swimming upright like any fry, one eye slowly migrates over to the left side as it grows into a master of sandy stealth!"
+        ],
+        "kelpgrouper": [
+          "Longtooth Grouper",
+          "Legend of Deep Jeju Reefs",
+          "Before Deep Reef Caves",
+          "Heavy warm-brown body mottled with soft cloudy dark bars.",
+          "The legendary grouper fanned its stately fins in greeting!",
+          "Revered as a monarch of Jeju's deep rocky reefs, this solitary heavyweight guards underwater caverns with quiet power."
+        ],
+        "redspottedgrouper": [
+          "Red-Spotted Grouper",
+          "Crimson Jewel of Southern Reefs",
+          "Southern Coral Reefs",
+          "Vivid scarlet scales sprinkled with bright vermilion spots.",
+          "The red-spotted grouper swam closer, glowing like a ruby!",
+          "A treasured warm-water reef dweller of Jeju and Korea's South Sea whose jewel-bright red tones shine brightly underwater."
+        ],
+        "filefish": [
+          "Threadsail Filefish",
+          "Cute Horn-Crowned Reef Hoverer",
+          "Coral Reefs & Seaweed Forests",
+          "Bears a slender dorsal spine above its eyes and puckered tiny lips.",
+          "The filefish perked up its little head horn to say hello!",
+          "Crowned with a single antenna-like spine above its eye, it hovers delicately like a tiny helicopter fanning its fins."
+        ],
+        "puffer": [
+          "Grass Puffer",
+          "Plump Little Coastal Sweetheart",
+          "Shallow Sand & Rocky Waters",
+          "Round brown-spotted puffer cruising shallow coastal reefs.",
+          "The grass puffer puffed its cheeks into a cute chubby ball!",
+          "A cheerful little coastal puffer often seen schooling near Korean shores—gulping water to inflate into a round sphere when startled!"
+        ],
+        "porcupinefish": [
+          "Porcupinefish",
+          "Big-Eyed Spiny Reef Buddy",
+          "Beside Coral Garden Rocks",
+          "Enormous shining eyes and short spines tucked neatly back.",
+          "The porcupinefish blinked its huge glossy eyes and twirled!",
+          "Usually swimming with spines laid sleekly flat, this gentle, curious reef neighbor only puffs into a spiky orb in emergencies."
+        ],
+        "sunfish": [
+          "Ocean Sunfish (Mola)",
+          "Giant Full-Moon Fish of the East Sea",
+          "Wide Mid-Depth Deep Sea Lanes",
+          "Round tailless giant waving tall dorsal and anal paddles.",
+          "The sunfish tilted calmly in the deep blue to welcome you!",
+          "The heaviest bony fish on Earth, laying up to 300 million eggs at once! Far tougher than rumors claim, it roams the East Sea serenely."
+        ],
+        "clownfish": [
+          "Clownfish",
+          "Orange Best Friend of Sea Anemones",
+          "Coral Reef Anemone Gardens",
+          "Warm apricot-orange body belted in three clean white bands.",
+          "The clownfish darted out from its anemone wagging its tail!",
+          "Coated in protective mucus, it lives safely among stinging anemone tentacles—even naturally found in warm southern Jeju waters!"
+        ],
+        "bluetang": [
+          "Blue Tang",
+          "Cobalt & Sunshine-Tail Stylist",
+          "Mid-Water Coral Garden",
+          "Vivid royal-blue body accented by a sunny yellow tail.",
+          "The blue tang fluttered its bright yellow tail playfully around!",
+          "An indispensable reef caretaker grazing algae off corals—painted in a crisp contrast of cobalt blue and canary yellow."
+        ],
+        "butterfly": [
+          "Spot-Tail Butterflyfish",
+          "Yellow Butterfly of the Coral Garden",
+          "Among Coral Blossoms",
+          "Fan-shaped yellow body with a dark eye-band and tail spot.",
+          "The butterflyfish danced lightly like petals on a breeze!",
+          "Carries a false eye-spot near its tail to confuse predators about which way it will dart—clever beauty of the reef!"
+        ],
+        "lionfish": [
+          "Red Lionfish",
+          "Dazzling Feather-Fin Reef Dancer",
+          "Deep Coral Reef Boulders",
+          "Coral-striped body fanning dramatic peacock-plume fins.",
+          "The lionfish unfurled its flowing feathered fins in full glory!",
+          "Gracing the rocky reefs of Jeju and the South Sea, it drifts effortlessly while spreading extravagant striped plume fins."
+        ],
+        "koreanseahorse": [
+          "Korean Seahorse (Haema)",
+          "Newly Named in Korea · Protected Species",
+          "Among Seagrass Meadows",
+          "Tiny crowned head gripping swaying seagrass blades with its tail.",
+          "The Korean seahorse curled its tail and bowed its little head!",
+          "First discovered to science off Korea's Soando Island! Proudly native to southern seagrass beds, fathers carry developing babies in a pouch."
+        ],
+        "thornyseahorse": [
+          "Thorny Seahorse",
+          "Protected Species · Rose-Spined Crown",
+          "Southern Coral & Seagrass Forests",
+          "Delicate rose-pink armor lined with tiny starry spines.",
+          "The thorny seahorse fluttered its tiny dorsal fin happily!",
+          "A rare protected seahorse along Jeju and southern shores, gently shifting hues to blend with nearby corals and seaweeds."
+        ],
+        "angler": [
+          "Deep-Sea Anglerfish",
+          "Teal Lantern-Bearer of the Abyss",
+          "Near Deep Sea Trench Floor",
+          "Shines a glowing mint-teal lantern dangling before its brow.",
+          "The anglerfish lit the dark deep with its shimmering lure!",
+          "Partnering with glowing bacteria in the pitch-black abyss, this mysterious explorer carries its own living lantern."
+        ],
+        "bluecrab": [
+          "Gazami Swimming Crab",
+          "Korea's Iconic Side-Stepping Swimmer",
+          "Western Sandy Seafloor",
+          "Sharp-tipped blue shell speckled with white stars.",
+          "The swimming crab raised both claws high in a cheerful cheer!",
+          "With paddle-shaped back legs, it doesn't just scuttle sideways across sand—it swims briskly right through open water!"
+        ],
+        "snowcrab": [
+          "Yeongdeok Snow Crab",
+          "Bamboo-Legged Pride of the Deep East Sea",
+          "Deep East Sea Sandy Floor",
+          "Strides tall on slender orange legs jointed like bamboo.",
+          "The snow crab danced a rhythmic sideways step on long legs!",
+          "Named Daege (\"bamboo crab\") in Korean not for size, but for its straight, bamboo-like legs roaming cool East Sea sands."
+        ],
+        "redkingcrab": [
+          "East Sea Red King Crab",
+          "Armored Captain of the Deep",
+          "Deep Trench Rocky Floor",
+          "Spiny crimson carapace and mighty armored claws.",
+          "The king crab snapped its strong claws proudly in greeting!",
+          "A large cold-water crustacean of the deep East Sea—surprisingly sporting three pairs of walking legs rather than the usual four!"
+        ],
+        "hermitcrab": [
+          "Beach Hermit Crab",
+          "Cute Spiral-Shell Backpacker",
+          "Shallow Sandy Shoreline",
+          "Tucks into a spiral turban shell and toddles along the sand.",
+          "The hermit crab peeked two cute stalk eyes out of its shell!",
+          "With a soft abdomen needing protection, hermit crabs carry borrowed shells—even lining up in size order to swap into bigger homes!"
+        ],
+        "spinylobster": [
+          "Jeju Spiny Lobster",
+          "Jeju Reef Gem with Sweeping Whiskers",
+          "Southern Coral Rock Crevices",
+          "Ruby armor waving two proud antennae longer than its body.",
+          "The spiny lobster flicked its long antennae in polite salute!",
+          "Resembling a rooster's crest with its horned brow and sweeping feelers, it is a prized resident of Jeju's rocky caves."
+        ],
+        "mantisshrimp": [
+          "Southern Mantis Shrimp",
+          "16-Color Rainbow-Eyed Explorer",
+          "Sandy & Muddy Seafloor",
+          "Iridescent teal-and-violet body with ever-swiveling stalked eyes.",
+          "The mantis shrimp fanned its rainbow tail brightly at you!",
+          "While humans see only 3 primary colors, mantis shrimp pack 16 color photoreceptors—perceiving ultraviolet and polarized light!"
+        ],
+        "kurumaprawn": [
+          "Kuruma Prawn (West Sea Dae-ha)",
+          "Native Prawn with Blue-and-Gold Tail Fan",
+          "Shallow Sandy Seabed Trails",
+          "Translucent amber stripes ending in a vivid blue-and-yellow tail.",
+          "The kuruma prawn twitched its whiskers and hopped joyfully!",
+          "An autumn icon of Korea's West Sea, admired for its banded amber shell and jewel-like blue and gold tail tips."
+        ],
+        "octopus": [
+          "Giant Pacific Octopus",
+          "Three Hearts · Genius of the Sea",
+          "Near Deep Rocky Caves",
+          "Flows smoothly on eight graceful arms with a dome-shaped mantle.",
+          "The giant octopus curled an arm tip into a heart to greet you!",
+          "With three hearts, blue blood, and enough cleverness to unscrew jars, Koreans traditionally named it \"Muneo\"—the scholarly fish!"
+        ],
+        "webfootoctopus": [
+          "West Sea Webfoot Octopus",
+          "Golden-Ringed Little Octopus",
+          "Western Sand & Shell Bottom",
+          "Tiny round head marked beneath each eye with a glowing gold ring.",
+          "The webfoot octopus wriggled cheerfully beside an empty shell!",
+          "Smaller and cuter than the long-arm octopus, Korea's spring West Sea favorite is uniquely marked with bright golden cheek rings."
+        ],
+        "dumbooctopus": [
+          "Deep-Sea Dumbo Octopus",
+          "Ear-Flapping Fairy of the Abyss",
+          "Lower Deep Sea Trench",
+          "Flies gently by flapping baby-elephant ear fins on its head!",
+          "The dumbo octopus flapped both ear fins with a sweet grin!",
+          "Lacking even an ink sac in its peaceful deep home, this rosy fairy hovers gracefully by flapping its adorable ear-like fins."
+        ],
+        "cuttlefish": [
+          "Cuttlefish",
+          "Quick-Change Magician of Color",
+          "Coral Reef & Sand Border",
+          "Hovers effortlessly by rippling the skirt fin around its oval body.",
+          "The cuttlefish flashed shimmering rainbow waves across its skin!",
+          "Buoyed by an internal chalky cuttlebone, it shifts skin colors and hypnotic wave patterns in under a second!"
+        ],
+        "bigfinsquid": [
+          "Bigfin Reef Squid",
+          "Emerald-Eyed Prince of the Reef",
+          "Clear Southern Coral Paths",
+          "Glowing emerald eyes and wide translucent dress-like fins.",
+          "The reef squid glided by with sparkling emerald eyes!",
+          "Drifting through clear kelp and reefs off Jeju and the South Sea, it ripples a translucent skirt fin spanning its entire body."
+        ],
+        "nautilus": [
+          "Chambered Nautilus",
+          "500-Million-Year Golden-Spiral Submarine",
+          "Deep Trench Cliffside",
+          "Bobs backward inside a striped orange-and-ivory spiral shell.",
+          "The nautilus drifted closer, showing off its pearly spiral!",
+          "A living fossil unchanged for 500 million years, filling chambers inside its logarithmic spiral shell with gas like a real submarine."
+        ],
+        "abalone": [
+          "Wando Pacific Abalone",
+          "Turquoise Mother-of-Pearl Shell",
+          "Rocks & Kelp Forest Floor",
+          "Oval turquoise shell lined neatly with tiny breathing pores.",
+          "The abalone revealed a peek of shimmering pearlescent shine!",
+          "Feasting on kelp and sea mustard in clean waters, its inner shell shimmers with iridescent mother-of-pearl prized in traditional craft."
+        ],
+        "scallop": [
+          "East Sea Japanese Scallop",
+          "Clapping Shell That Flies Through Water",
+          "Clean Sandy Seafloor",
+          "Claps its pink scalloped shells like castanets to leap and glide!",
+          "The scallop clapped its shells playfully and hopped upward!",
+          "Unlike sessile clams, scallops jet water by clapping their ribbed shells—soaring across the seafloor like underwater butterflies!"
+        ],
+        "purpleurchin": [
+          "Purple Sea Urchin",
+          "Velvet-Violet Starry Pincushion",
+          "Coral Reef Rocky Floor",
+          "Tiny tube feet creep softly from between deep-violet spines.",
+          "The purple urchin wiggled its spines gently in shy greeting!",
+          "A quiet reef gardener wandering over rocky kelp beds on hundreds of soft suction-cupped tube feet."
+        ],
+        "seacucumber": [
+          "Jeju Red Sea Cucumber",
+          "Sand-Cleansing Ginseng of the Sea",
+          "Sandy Gaps Between Reefs",
+          "Strolls slowly across clean sand with soft bumped red skin.",
+          "The sea cucumber unfurled flower-like feeding tentacles to wave!",
+          "Nicknamed \"sea ginseng,\" this helpful echinoderm swallows seafloor sand, digests organics, and leaves behind sparkling clean grains."
+        ],
+        "starfish": [
+          "Northern Pacific Seastar",
+          "Cobalt & Tangerine Coastal Star",
+          "Shallow Rocks & Sandy Floor",
+          "Plump five-armed sea star painted in bright blue and orange.",
+          "The seastar lifted one arm tip in a cheerful star salute!",
+          "A vibrant five-pointed star common along Korean coasts, sporting bold orange spots across cool blue skin."
+        ],
+        "jellyfish": [
+          "Curtain Sea Nettle",
+          "Pink Lace-Gown Jellyfish",
+          "Between Mid & Deep Waters",
+          "Translucent rose bell trailing flowing lace-curtain tentacles.",
+          "The jellyfish pulsed softly in dreamy pink bioluminescence!",
+          "Drifting through sunlit water like floating silk petals, its hypnotic pulse melts away every trace of stress."
+        ],
+        "moonjelly": [
+          "Moon Jellyfish",
+          "Clear Full Moon with Four-Leaf Clover",
+          "Shallow Waters & Near Surface",
+          "Glowing violet four-leaf clover heart inside a crystal dome.",
+          "The moon jelly blinked its lucky four-leaf clover glow!",
+          "Over 95% pure water, Korea's most familiar translucent jellyfish wears four violet horseshoe rings like a lucky clover."
+        ],
+        "clione": [
+          "Sea Angel (Clione)",
+          "Winged Crystal Fairy Under the Ice",
+          "Cold Northern Drift Ice Waters",
+          "Clear body cradling a warm crimson heart and fluttering wings.",
+          "The sea angel fluttered its tiny wings with a glowing heart!",
+          "A shell-less swimming sea snail whose wing-like feet beat gracefully beneath icy waters—earning the name Sea Angel."
+        ],
+        "seabunny": [
+          "Sea Bunny",
+          "Fluffy White Nudibranch with Jet-Black Ears",
+          "Coral Rocks & Sponges",
+          "Rice-cake white body with black bunny ears and a flower tail!",
+          "The sea bunny wiggled its little black ear feelers at you!",
+          "Formally Jorunna parva, this tiny fluffy sea slug looks just like a miniature rabbit—adored worldwide for its black ear rhinophores."
+        ],
+        "jejusoftcoral": [
+          "Jeju Pink Soft Coral",
+          "Natural Monument · Jeju Coral Bouquet",
+          "Coral Reef Rock Garden",
+          "Blooms like pastel cherry-blossom bouquets swaying in the tide.",
+          "The pink soft coral opened its rosy polyps to welcome you!",
+          "A protected soft coral painting Seogwipo's reefs in dreamy pink meadows as it sways gently in warm currents."
+        ],
+        "jejublackcoral": [
+          "Jeju Sea Pine Coral",
+          "Natural Monument No. 442 · Underwater Pine",
+          "Deep Coral Reefs & Rock Arches",
+          "Spreads peach-apricot branches like a delicate underwater pine.",
+          "The sea pine coral rustled softly in the calm ocean drift!",
+          "Living for centuries in one spot like an ancient underwater pine tree, offering sheltered branches to tiny reef fish."
+        ],
+        "staghorncoral": [
+          "Emerald Staghorn Coral",
+          "Blue-Green Forest Keeper of the Reef",
+          "Emerald Coral Garden",
+          "Mint-pastel branches reaching upward like graceful deer antlers.",
+          "Crisp oxygen bubbles drifted up from the staghorn branches!",
+          "Branching stony coral forming cozy hideaways where clownfish and blue tangs play hide-and-seek."
+        ],
+        "seafancoral": [
+          "Crimson Sea Fan Coral",
+          "Ocean Fan Greeting the Current",
+          "Around Coral Reef Rock Arches",
+          "Unfolds a pastel coral-pink lattice fan into the gentle flow.",
+          "The sea fan swayed graciously as if fanning cool ripples!",
+          "Gorgonian fan coral aligning its delicate lace fan perpendicular to ocean currents to catch drifting plankton."
+        ],
+        "tablecoral": [
+          "Jade Tiered Table Coral",
+          "Turquoise Loft Shelter for Reef Fish",
+          "Heart of the Coral Garden",
+          "Aqua-mint plates layered in scalloped terraces like lily pads.",
+          "Shimmering sunlit caustics danced across the table coral!",
+          "Layered pastel-mint discs creating cool shaded canopies where small reef fish rest beneath the glow."
+        ],
+        "bubblecoral": [
+          "Amethyst Bubble Coral",
+          "Luminous Lavender Bubble Cluster",
+          "Above Coral Garden Flowerbeds",
+          "Puffs soft lavender vesicles that breathe gently in sunlight.",
+          "The bubble coral wobbled its plump lavender bubbles softly!",
+          "Inflates translucent pastel pouches by day to gather light for its symbiotic algae, glowing softly like sea grapes."
+        ],
+        "suncoral": [
+          "Golden Sun Coral",
+          "Lemon-Butter Sunflowers Under the Sea",
+          "Around Coral Gardens & Arches",
+          "Lemon-cream tubes crowned with sunny floral tentacles.",
+          "The golden sun coral bloomed brightly as you swam past!",
+          "Warm lemon-cream cup coral brightening shaded rocky overhangs off Jeju and the South Sea."
+        ],
+        "braincoral": [
+          "Sapphire Brain Coral",
+          "Millennial Maze Coral",
+          "Shallow Sand & Coral Bottom",
+          "Sky-blue dome etched with intricate labyrinth valleys.",
+          "Rippling sunbeams sparkled along the brain coral maze!",
+          "Hundreds of connected coral polyps sculpt winding grooves across a sturdy dome that shelters reefs for centuries."
+        ],
+        "jeju_plum_coral": [
+          "Jeju Violet Soft Coral Bed",
+          "Natural Monument No. 442 · Jeju Soft Coral",
+          "Jeju Seogwipo Soft Coral Garden",
+          "Lilac-orchid clusters blooming like spring wildflowers underwater.",
+          "The violet coral bed unfolded lush purple polyps in greeting!",
+          "A protected Jeju Natural Monument carpeting Munseom and Beomseom walls in dreamy lilac-pastel coral trees."
+        ],
+        "bamsuji_coral": [
+          "Southern Apricot Soft Coral Bed",
+          "Protected Species · Peach Soft Coral Meadow",
+          "South Sea & Jeju Coral Beds",
+          "Warm peach-apricot branches topped with fluffy flower polyps.",
+          "The apricot soft coral swayed in a warm, cozy glow!",
+          "A protected marine species thriving along southern Jeju coasts, painting rocky slopes in soft apricot blossoms."
+        ],
+        "daisy_polyp_bed": [
+          "Star-Daisy Coral Meadow",
+          "Aqua Star-Flower Underwater Garden",
+          "Coral Garden Flowerbeds",
+          "Soda-aqua star polyps blanketing sandy ridges like spring daisies.",
+          "Rows of tiny star-daisy polyps nodded together in the tide!",
+          "Carpet-like star polyps nodding in unison across sunlit reef terraces like a meadow of ocean wildflowers."
+        ],
+        "pastel_carnation_coral": [
+          "Rose Carnation Coral Bed",
+          "Underwater Soft Coral Bouquet",
+          "Center of Coral Flowerbeds",
+          "Peach-rose ruffled coral heads gathered like fresh bouquets.",
+          "The carnation coral fluttered its soft rose petals happily!",
+          "A lively favorite resting perch for butterflyfish among ruffled rose-pastel coral blooms."
+        ],
+        "pearl_anemone_bed": [
+          "Ruby Anemone Meadow",
+          "Cozy Cradle for Clownfish",
+          "Coral Reef Anemone Beds",
+          "Silky pink-pastel tentacles billowing smoothly in the tide.",
+          "The anemone bed rippled its gentle tentacles around you!",
+          "Swaying cushions of pastel tentacles where clownfish families snuggle safely."
+        ],
+        "lavender_plate_coral": [
+          "Amethyst Rose-Petal Coral",
+          "Spiral-Blooming Plate Coral",
+          "Coral Garden Terraces",
+          "Lavender coral plates spiraling outward like layered rose petals.",
+          "Luminous light pearls rolled across the rose-petal plates!",
+          "Foliose coral growing in delicate spiraled whorls reminiscent of blooming porcelain roses."
+        ],
+        "mint_lotus_coral": [
+          "Jade Lotus Coral Meadow",
+          "Mint Lotus Blossomed on the Tide",
+          "Kelp Forest & Coral Border",
+          "Fresh apple-mint petal plates stacked neatly like water lilies.",
+          "Pure shimmering bubbles rose from the center of the jade lotus!",
+          "Spiral lotus-like tiers bringing cool mint hues to the border between coral reefs and kelp forests."
+        ],
+        "star_cushion_coral": [
+          "Milky Way Star-Cushion Coral",
+          "Periwinkle Star-Flowers of the Deep",
+          "Moonlight Temple & Sea of Light Trail",
+          "Soft periwinkle cushions speckled with glowing star polyps.",
+          "The star-cushion coral shimmered softly in serene ripples!",
+          "Delicate star polyps twinkling gently across quiet sands leading toward the Sea of Light."
+        ],
+        "pearl_clownfish": [
+          "Snow-Pearl Clownfish",
+          "Rare Morph · Pearl Fairy of Coral Garden",
+          "Coral Garden Anemone Beds",
+          "Pure pearly-white scales tipped with blush-apricot fins.",
+          "The snow-pearl clownfish blew glittering pearl bubbles!",
+          "An ultra-rare pearly morph dwelling only in the coziest anemone beds of the Coral Garden—shy until you pause calmly beside it."
+        ],
+        "moon_glass_butterfly": [
+          "Moon-Glass Butterflyfish",
+          "Rare Mystic · Silver Butterfly of the Temple",
+          "Above Moonlight Crystal Temple Mirror",
+          "Shimmers like stained crystal beneath moonlight shafts.",
+          "The moon-glass butterfly sparkled like diamond dust in the light!",
+          "A mystical butterflyfish dancing in silver moonbeams pouring into the Moonlight Crystal Temple."
+        ],
+        "emerald_leafy_dragon": [
+          "Emerald Leafy Seadragon",
+          "Epic Rare · Hide-and-Seek Sprite of Kelp Forest",
+          "Deep Kelp Forest Trails",
+          "Clad in delicate sea-leaf fins that sway like living kelp!",
+          "The leafy seadragon fluttered its leaf fins in a shy hello!",
+          "A wondrous seahorse cousin camouflaged in flowing kelp blades—drifting close to meet patient divers who hold still."
+        ],
+        "crystal_cave_octopus": [
+          "Moonlight Crystal Octopus",
+          "Epic Mystic · Sapphire Sage of the Temple",
+          "Moonlight Crystal Temple Colonade",
+          "Guards marble-white pillars with a glowing aquamarine dome.",
+          "The crystal octopus lit blue starlight along its arms and danced!",
+          "A wise, luminous octopus inhabiting the white columns of the Moonlight Temple—flashing emerald hues in answer to a friendly wave."
+        ],
+        "pink_sakura_dolphin": [
+          "Pink Sakura Dolphin",
+          "Epic Protected · Fortune-Bringing Blossom Dolphin",
+          "Coral Garden & Outer Deep Lanes",
+          "Blush-pink like spring cherry petals leaping through blue water!",
+          "The sakura dolphin spun around you in rosy heart-shaped spray!",
+          "Legend says greeting this playful pink dolphin brings gentle fortune—it loves swimming side by side with calm divers."
+        ],
+        "golden_sun_mola": [
+          "Golden Sun Mola",
+          "Epic Giant · Sunbeam-Kissed Golden Moon",
+          "Coral Garden & Sunlit Deep Lanes",
+          "Carries warm golden scales gathered from sunlit surface ripples.",
+          "The golden mola sent a warm sunlit ripple and blinked serenely!",
+          "A gentle giant bathed in golden caustics that opens its heart to divers who linger beside it in peaceful stillness."
+        ],
+        "starlight_narwhal": [
+          "Star-Sand Rainbow Narwhal",
+          "Legendary Ocean Unicorn · Spiral Horn",
+          "Moonlight Temple & Northern Deep Sea",
+          "Bears a gleaming pearly spiral tusk stretching from its brow!",
+          "The narwhal tipped its rainbow spiral tusk, sparkling with stardust!",
+          "Mythical unicorn of the northern deep and Crystal Temple—sensing subtle ocean currents and kind diver hearts with its spiral tusk."
+        ],
+        "albino_sea_turtle": [
+          "Legendary Albino Sea Turtle",
+          "Legendary Spirit · Snow-White Guardian of Kelp Forest",
+          "Kelp Forest & Deep Ocean Sanctuary",
+          "Dazzling snow-pearl carapace and crystal rose eyes!",
+          "The albino sea turtle waved snowy flippers to bestow a blessing!",
+          "Born once in tens of thousands, this pure-white guardian rests in the tranquil Kelp Forest, befriending only patient, gentle souls."
+        ],
+        "galaxy_dolphin": [
+          "Milky Way Starlight Dolphin",
+          "Legendary Phantasm · Night-Sea Constellation Guide",
+          "Mid-Layer Galaxy Path of Sea of Light",
+          "Midnight-indigo back dotted with glowing Milky Way constellations.",
+          "The starlight dolphin traced a meteor trail of teal stardust!",
+          "Awakening each night in the Sea of Light, swimming alongside it feels like soaring together through outer space."
+        ],
+        "phantom_queen_jelly": [
+          "Abyssal Phantom Queen Jellyfish",
+          "Legendary Deep Queen · Bioluminescent Aurora Veil",
+          "Heart of the Sea of Light",
+          "Vast violet-and-mint royal bell trailing ethereal glowing ribbons.",
+          "The phantom queen bloomed with aurora light across the night sea!",
+          "Ruler of the deepest Sea of Light, lighting the nocturnal water with tranquil bioluminescent curtains."
+        ],
+        "aurora_emperor_manta": [
+          "Aurora Emperor Manta Ray",
+          "Legendary Deep Flyer · Aurora-Wing Monarch",
+          "Sea of Light & Deep Migration Routes",
+          "Teal aurora ribbons ripple along midnight-violet carpet wings!",
+          "The aurora manta wrapped you in a sweeping wake of starlight!",
+          "Monarch of nocturnal rays whose every wingbeat scatters glowing plankton like swirling galaxies."
+        ],
+        "legend_rainbow_whale": [
+          "Legendary Rainbow Guardian Whale",
+          "Supreme Legend · Seven-Color Guardian of the Sea",
+          "Deep Skyway of the Sea of Light",
+          "Seven-color rainbow auroras flow across pearly angel-wing fins!",
+          "The rainbow whale sang a wondrous rainbow blessing across the sea!",
+          "Ancient guardian of Mulseom's waters—granting companionship only to true friends who reach 1,000 affinity through patient care."
+        ]
+      },
+      "realPhotos": {
+        "finlessporpoise": [
+          "Protected Marine Species · Endangered",
+          "Real Finless Porpoise · Smooth back and smiling rounded face"
+        ],
+        "indo_dolphin": [
+          "Protected Marine Species · Jeju Resident",
+          "Real Bottlenose Dolphin · Family pods swimming off Jeju"
+        ],
+        "minkewhale": [
+          "Protected Marine Species · Korean Baleen Whale",
+          "Real Minke Whale · Crisp white band on the flipper"
+        ],
+        "humpback": [
+          "Protected Marine Species · Great Whale",
+          "Real Humpback Whale · Long wing-like white pectoral fins"
+        ],
+        "graywhale": [
+          "Natural Monument No. 126 · Protected Species",
+          "Real Gray Whale · Slate skin patterned with barnacles"
+        ],
+        "spottedseal": [
+          "Natural Monument No. 331 · Endangered",
+          "Real Spotted Seal · Silver-gray spotted coat on Baengnyeong rocks"
+        ],
+        "dokdosealion": [
+          "Endangered Wildlife · Protected Marine Species",
+          "Actual 1934 Dokdo Sea Lion · Historic guardian of Dokdo"
+        ],
+        "furseal": [
+          "Endangered Wildlife · Protected Marine Species",
+          "Real Northern Fur Seal · Dense dark-brown fur and tiny ear flaps"
+        ],
+        "greenturtle": [
+          "Protected Marine Species · Globally Endangered",
+          "Real Green Sea Turtle · Smooth radiating olive carapace"
+        ],
+        "loggerhead": [
+          "Protected Marine Species · Coastal Nester",
+          "Real Loggerhead Turtle · Reddish-brown shell and broad head"
+        ],
+        "leatherback": [
+          "Protected Marine Species · Largest Sea Turtle",
+          "Real Leatherback Turtle · Seven ridges along a leathery shell"
+        ],
+        "blacktailedgull": [
+          "Natural Monument Breeding Site · Korean Seabird",
+          "Real Black-Tailed Gull · Black band and red dot on yellow beak"
+        ],
+        "whaleshark": [
+          "Protected Marine Species · World's Largest Fish",
+          "Real Whale Shark · Starry white spots across a deep-blue back"
+        ],
+        "swiri": [
+          "Korean Endemic · Class-1 Clear Water Fish",
+          "Real Swiri · Gold and blue stripes unique to Korean riffles"
+        ],
+        "gaksibungeo": [
+          "Korean Endemic · Traditional Freshwater Fish",
+          "Real Rose Bitterling · Pink and violet spring breeding hues"
+        ],
+        "hwangssogari": [
+          "Natural Monument No. 190 · Rare Korean Species",
+          "Real Golden Mandarin Fish · Luminous pure gold Natural Monument"
+        ],
+        "koreansalmon": [
+          "Protected East Sea Homing Salmon",
+          "Real Chum Salmon · Silver scales returning to natal Korean rivers"
+        ],
+        "sweetfish": [
+          "Class-1 Clean Water Migrant Fish",
+          "Real Sweetfish · Soft golden blotch gleaming behind the gill"
+        ],
+        "cherry_salmon": [
+          "Native East Sea Salmonid",
+          "Real Cherry Salmon · Crisp oval parr marks along its flanks"
+        ],
+        "koreanbullhead": [
+          "Han & Imjin Estuary Protected Migrant",
+          "Real Obscure Puffer · Olive back belted with a golden stripe"
+        ],
+        "sturgeon": [
+          "Endangered Wildlife · Living Fossil",
+          "Real Sturgeon · Five armor rows of bony scutes"
+        ],
+        "mudskipper": [
+          "Protected Tidal-Flat Indicator Species",
+          "Real Mudskipper · Periscope eyes and sky-blue star specks"
+        ],
+        "koreanseahorse": [
+          "Protected Marine Species · Korean New Species",
+          "Real Korean Seahorse · Crowned head curling its tail on seagrass"
+        ],
+        "thornyseahorse": [
+          "Protected Marine Species · South & Jeju Waters",
+          "Real Thorny Seahorse · Delicate spiky ridges along each segment"
+        ],
+        "jejusoftcoral": [
+          "Natural Monument No. 442 · Protected Species",
+          "Real Pink Soft Coral · Jeju coral bouquets blooming underwater"
+        ],
+        "jejublackcoral": [
+          "Natural Monument No. 442 · Protected Species",
+          "Real Sea Pine Coral · Branching like an underwater pine tree"
+        ],
+        "jeju_plum_coral": [
+          "Natural Monument No. 442 · Protected Species",
+          "Real Violet Soft Coral · Purple coral meadows of Seogwipo"
+        ],
+        "bamsuji_coral": [
+          "Protected Marine Species · South & Jeju Coral",
+          "Real Apricot Soft Coral · Warm coral colonies of southern reefs"
+        ]
+      }
+    },
+    "character": {
+      "hairStyles": {
+        "leafcut": "Parted Leaf Cut",
+        "boycut": "Soft Dandy Cut",
+        "surfcut": "Wispy Guile Cut",
+        "fluffy": "Fluffy Shadow Perm",
+        "wolfcut": "Layered Hush Cut",
+        "mediumlayer": "Cloud Long Waves",
+        "bob": "Tassel Bob",
+        "dango": "Natural Half-Bun",
+        "ponytail": "Fresh High Pony",
+        "apple": "Sprout Apple Cut",
+        "twintail": "Soft Twin Buns",
+        "mermaid": "Twin Braids"
+      },
+      "hairColors": {
+        "black": "Storm Black",
+        "brown": "Chestnut Brown",
+        "blonde": "Butter Blonde",
+        "ash": "Moonlight Silver",
+        "coral": "Coral Pink",
+        "mint": "Emerald Mint",
+        "soda": "Soda Blue",
+        "lavender": "Aurora Lavender"
+      },
+      "eyeStyles": {
+        "jewel": "Clear Acorn",
+        "bean": "Black Button",
+        "cool": "Calm Classic",
+        "dreamy": "Dreamy Clay",
+        "starry": "Starry Bead"
+      },
+      "skinColors": {
+        "milk": "Milky Cream",
+        "peach": "Bright Apricot",
+        "rose": "Rosy Peach",
+        "warm": "Golden Honey",
+        "tan": "Sunset Tan",
+        "bronze": "Deep Bronze"
+      },
+      "outfits": {
+        "marine": "Marine Stripe Tee",
+        "rashguard": "Surfer Rashguard",
+        "sharkhood": "Baby Shark Poncho",
+        "overalls": "Sunny Overalls",
+        "diver": "Pro Diver Suit",
+        "aloha": "🧸 Milk Tea Bear Cardigan",
+        "sailor": "Marine Sailor Suit",
+        "melon": "🧥 Sky Denim Shirt Jacket",
+        "cherry": "Cherry Beach Set",
+        "jellysuit": "Cloud Soda Frills",
+        "ducksuit": "Peep Duckling Suit",
+        "penguin": "🦌 Rudolph Onesie Suit",
+        "frogsuit": "🐸 Tree Frog Raincoat",
+        "sealsuit": "🌙 Starlight Ocean Mage",
+        "auroradress": "✨ Aurora Ripple Dress",
+        "starmermaid": "👑 Royal Pearl Swan Gown"
+      },
+      "headgears": {
+        "none": "None",
+        "goggles": "Snorkel Goggles",
+        "cap": "🕶️ Chic Black Sunglasses",
+        "buckethat": "Explorer Bucket Hat",
+        "sharkhat": "Baby Shark Hat",
+        "sprout": "Green Sprout Clip",
+        "strawhat": "Vanilla Bear Beret",
+        "sailorhat": "Marine Sailor Hat",
+        "ribbon": "Cozy Ribbon Clip",
+        "crown": "Pearl Shell Crown",
+        "flower": "🦌 Rudolph Antler Hood",
+        "duckhat": "Peep Duck Hat",
+        "catbeanie": "Cat Marine Beanie",
+        "froghat": "🐸 Big-Eyed Frog Hat",
+        "bunnyears": "🐰 Perky Bunny Ears",
+        "halo": "💫 Sea Angel Halo"
+      },
+      "floaties": {
+        "none": "None",
+        "duck": "Yellow Duck Tube",
+        "orca": "Baby Harp Seal Tube",
+        "surfboard": "🧸 Plush Bear Backpack",
+        "fins": "Tank & Flippers",
+        "turtleshell": "Sea Turtle Shell",
+        "watermelon": "Watermelon Tube",
+        "starring": "Clear Starlight Tube",
+        "donut": "Strawberry Donut Tube",
+        "shellbag": "🦌 Rudolph Gift Bag",
+        "frogring": "Frog Lotus Leaf Tube",
+        "frogfins": "🐾 Frog Flippers Pack",
+        "axolotl": "🦎 Axolotl Tube",
+        "clamfloat": "🎈 Pastel Heart & Cloud Balloons",
+        "aurorawings": "🦋 Sea Glass Cape",
+        "angelwings": "🪽 Baby Angel Wings"
+      }
+    },
+    "world": {
+      "shells": {
+        "pinkscallop": "Pink Scallop",
+        "conch": "Sweet Conch Shell",
+        "starfish": "Coral Sea Star",
+        "pearlclam": "Pearl Clam",
+        "seaglass": "Mint Sea Glass"
+      },
+      "decors": {
+        "parasol": {
+          "label": "Rattan Tassel Parasol"
+        },
+        "beach_chair": {
+          "label": "White Canopy Daybed"
+        },
+        "hammock": {
+          "label": "Macrame Lace Hammock"
+        },
+        "linen_towel": {
+          "label": "Round Rattan Rug & Coconut"
+        },
+        "palm_tree": {
+          "label": "Beach Palm"
+        },
+        "sandcastle": {
+          "label": "Coral Stone Mini Lighthouse"
+        },
+        "surfboard_rack": {
+          "label": "Wood Longboard & Plumeria"
+        },
+        "picnic_set": {
+          "label": "Bali Low Tea Table",
+          "desc": "A Bali resort tea nook with rattan cushions, a low teak table, and a tropical fruit platter."
+        },
+        "flamingo_tube": {
+          "label": "White Swan & Pearl Float",
+          "desc": "A resort water play set featuring a graceful white swan float and a pearl shell beach ball."
+        },
+        "campfire_lounge": {
+          "label": "Starlight Campfire",
+          "desc": "A romantic beach nook with a warm pebble campfire and driftwood benches."
+        },
+        "shell_orgel": {
+          "label": "Mother-of-Pearl Brass Music Box",
+          "desc": "Tap to open the fluted pearl shell and play a gentle seaside music box melody."
+        },
+        "moon_swing": {
+          "label": "Bali Rattan Crescent Swing",
+          "desc": "Sit on the woven rattan crescent chair with linen cushions and gently sway."
+        },
+        "glow_fountain": {
+          "label": "Limestone Tiered Water Fountain",
+          "desc": "Tap to shimmer calm ripples and gather your sanctuary fish for 15s."
+        },
+        "glass_windchime": {
+          "label": "Driftwood Sea-Glass Chime Arch",
+          "desc": "Tap the bleached driftwood arch to ring frosted sea-glass chimes."
+        },
+        "star_lantern_post": {
+          "label": "Woven Rattan Garden Lantern",
+          "desc": "Tap to switch the candle glow between warm amber, moonlight ivory, and sunset peach."
+        },
+        "invite_bottle_lamp": {
+          "label": "Starlight Bottle Lantern",
+          "desc": "Exclusive reward for inviting 1 friend. Tap to switch the starlight bottle between Aurora, Sunset, and Moonlight."
+        },
+        "parasol_sunbed": {
+          "label": "Parasol & Sunbed"
+        },
+        "rock_cluster": {
+          "label": "Coastal Rocks"
+        },
+        "dune_flora": {
+          "label": "Dune Flowers"
+        },
+        "campfire_main": {
+          "label": "Grand Campfire Lounge"
+        },
+        "sparkler_bucket": {
+          "label": "Sparkler Barrel"
+        },
+        "jellyfish_trampoline": {
+          "label": "Jellyfish Trampoline"
+        },
+        "lantern_stall": {
+          "label": "Sea Craft Lantern Stall"
+        },
+        "resident_towel_npc": {
+          "label": "Towel-Resting Diver"
+        }
+      }
+    }
   }
 }
