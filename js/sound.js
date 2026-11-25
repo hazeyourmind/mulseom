@@ -394,6 +394,16 @@ class OceanSoundEngine {
 
     this.shoreWaveTimer = null;
     this.shoreWaveCycleIdx = 0;
+    this.beachWaveAudioBuffer = null;
+    this._beachWaveRawArrayBuffer = null;
+    this._beachWaveLoadingPromise = null;
+    this._beachWaveFailedAt = 0;
+    this._beachWaveWaitingCtxRunning = false;
+    this._beachWaveLoopStart = 0;
+    this._beachWaveLoopEnd = 23.4;
+    this.beachWaveLoopSource = null;
+    this.beachWaveLoopGain = null;
+    this._beachWaveStopTimer = null;
     this.campfireCrackleTimer = null;
     this.sparklerTimer = null;
     this._sparklerActive = false;
@@ -653,6 +663,10 @@ class OceanSoundEngine {
     this.sunshowerHp = null;
     this.sunshowerLp = null;
     this.sunshowerGain = null;
+    this._stopRealBeachWaveLoop(true);
+    this.beachWaveAudioBuffer = null;
+    this._beachWaveLoadingPromise = null;
+    this._beachWaveWaitingCtxRunning = false;
     if (this.natureAmbienceTimer) {
       clearTimeout(this.natureAmbienceTimer);
       this.natureAmbienceTimer = null;
@@ -827,6 +841,7 @@ class OceanSoundEngine {
     this._stopCampfireLoopSource();
     this._stopMusicBoxLoop();
     this._stopSunshowerLoopSource();
+    this._stopRealBeachWaveLoop(true);
     this._lastSunshowerGainUpdateMs = 0;
     if (this._html5UnlockAudio) {
       try { this._html5UnlockAudio.pause(); } catch (e) {}
@@ -937,6 +952,7 @@ class OceanSoundEngine {
         this._scheduleNaturalShoreWaves();
       }
     }
+    this._syncRealBeachWaveLoop();
     if (!this.bubbleTimer) this._scheduleDeepBubbles();
     if (!this.surfaceLapTimer) this._scheduleSurfaceLapping();
     if (!this.whaleTimer) this._scheduleWhaleSong();
@@ -1103,6 +1119,10 @@ class OceanSoundEngine {
 
   playShoreWaveWelcome() {
     if (!this.ctx || this.userMuted || !this.wavesBus) return;
+    if (!this._beachWaveFailedAt || this.beachWaveAudioBuffer) {
+      this._syncRealBeachWaveLoop();
+      return;
+    }
     if (Date.now() - (this._lastShoreWaveAt || 0) < 2200) return;
     this._triggerOrganicShoreWave({
       pan: 0.0,
@@ -3110,6 +3130,7 @@ class OceanSoundEngine {
     this.musicBoxTineClips = this._createMusicBoxTineClips();
     this._ensureCampfireAudioBuffer();
     this._ensureSunshowerAudioBuffer();
+    this._ensureRealBeachWaveBuffer();
     this._ensureWhaleSplashLandBuffer();
     this._ensureWhaleSplashJumpBuffer();
     this._ensureStoneSkipBuffers();
@@ -3372,7 +3393,244 @@ class OceanSoundEngine {
     }
   }
 
-  // 복잡한 겹파도나 배경 잡음 없이, 오직 잔잔한 파도 한 번씩만 평화롭게 밀려왔다 스며드는 단순·청정 스케줄러
+  // =========================================================================
+  // 24비트 실사 해변 잔파도 연속 숨고르기 순환 루프 (assets/beach_waves.m4a · 1안)
+  // =========================================================================
+  _ensureRealBeachWaveBuffer() {
+    if (this.beachWaveAudioBuffer && (!this.ctx || this.beachWaveAudioBuffer.sampleRate === this.ctx.sampleRate)) {
+      return Promise.resolve(this.beachWaveAudioBuffer);
+    }
+    if (this._beachWaveLoadingPromise) {
+      return this._beachWaveLoadingPromise;
+    }
+
+    const loadTask = (async () => {
+      try {
+        if (!this._beachWaveRawArrayBuffer && typeof fetch === 'function') {
+          const nowMs = Date.now();
+          if (this._beachWaveFailedAt && nowMs - this._beachWaveFailedAt < 8000) {
+            return null;
+          }
+          const res = await fetch('assets/beach_waves.m4a?v=592');
+          if (!res.ok) {
+            this._beachWaveFailedAt = Date.now();
+            return null;
+          }
+          this._beachWaveRawArrayBuffer = await res.arrayBuffer();
+          this._beachWaveFailedAt = 0;
+        }
+        if (!this._beachWaveRawArrayBuffer || !this.ctx || this.ctx.state === 'closed') {
+          return null;
+        }
+
+        const rawCopy = this._beachWaveRawArrayBuffer.slice(0);
+        const decoded = await new Promise((resolve, reject) => {
+          try {
+            const p = this.ctx.decodeAudioData(
+              rawCopy,
+              buf => resolve(buf),
+              err => reject(err)
+            );
+            if (p && typeof p.then === 'function') {
+              p.then(resolve).catch(reject);
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+        if (!decoded || !this.ctx || this.ctx.state === 'closed') return null;
+
+        // 일부 브라우저에서 AAC 앞뒤 패딩이 남더라도 0ms 무봉제 루프를 보장
+        const sr = decoded.sampleRate || 44100;
+        let loopStart = 0;
+        let loopEnd = decoded.duration || 23.4;
+        if (decoded.duration > 23.43 && typeof decoded.getChannelData === 'function') {
+          const ch0 = decoded.getChannelData(0);
+          const maxLead = Math.min(Math.floor(sr * 0.08), ch0.length);
+          let leadIdx = 0;
+          while (leadIdx < maxLead && Math.abs(ch0[leadIdx]) < 0.0005) leadIdx++;
+          loopStart = leadIdx / sr;
+          loopEnd = Math.min(decoded.duration, loopStart + 23.4);
+        }
+        this.beachWaveAudioBuffer = decoded;
+        this._beachWaveLoopStart = loopStart;
+        this._beachWaveLoopEnd = Math.max(loopStart + 1.0, loopEnd);
+        return this.beachWaveAudioBuffer;
+      } catch (e) {
+        this._beachWaveFailedAt = Date.now();
+        return null;
+      } finally {
+        this._beachWaveLoadingPromise = null;
+      }
+    })();
+
+    this._beachWaveLoadingPromise = loadTask;
+    return loadTask;
+  }
+
+  _shouldPlayRealBeachWaves() {
+    if (
+      !this.ctx ||
+      this.ctx.state === 'closed' ||
+      this._isBackgrounded ||
+      this._isBackgroundSuspended ||
+      !this.enabled ||
+      this.userMuted ||
+      !this.wavesBus
+    ) {
+      return false;
+    }
+    const aboveWater = this.isLoadingScreenMode || this.waterMode === 'land' || this.waterMode === 'surface';
+    if (!aboveWater) return false;
+    const baseWaves = typeof this._baseWavesGain === 'number'
+      ? this._baseWavesGain
+      : (this.wavesBus ? this.wavesBus.gain.value : 0);
+    return baseWaves > 0.005 || this.wavesBus.gain.value > 0.005;
+  }
+
+  _startRealBeachWaveLoop() {
+    if (this._beachWaveStopTimer) {
+      clearTimeout(this._beachWaveStopTimer);
+      this._beachWaveStopTimer = null;
+    }
+    if (this.beachWaveLoopSource) {
+      if (this.beachWaveLoopSource.context !== this.ctx) {
+        this._stopRealBeachWaveLoop(true);
+      } else {
+        if (this.beachWaveLoopGain && this.ctx && this.ctx.state === 'running') {
+          const now = this.ctx.currentTime;
+          this.beachWaveLoopGain.gain.cancelScheduledValues(now);
+          this.beachWaveLoopGain.gain.setValueAtTime(Math.max(0.0001, this.beachWaveLoopGain.gain.value), now);
+          this.beachWaveLoopGain.gain.linearRampToValueAtTime(0.82, now + 0.45);
+        }
+        return true;
+      }
+    }
+    if (!this._shouldPlayRealBeachWaves()) return false;
+
+    if (this.ctx.state !== 'running') {
+      this._ensureRealBeachWaveBuffer();
+      if (!this._beachWaveWaitingCtxRunning && typeof this.ctx.addEventListener === 'function') {
+        this._beachWaveWaitingCtxRunning = true;
+        const targetCtx = this.ctx;
+        const onRun = () => {
+          if (this.ctx !== targetCtx) {
+            this._beachWaveWaitingCtxRunning = false;
+            return;
+          }
+          if (targetCtx.state === 'running') {
+            this._beachWaveWaitingCtxRunning = false;
+            targetCtx.removeEventListener('statechange', onRun);
+            this._syncRealBeachWaveLoop();
+          }
+        };
+        targetCtx.addEventListener('statechange', onRun);
+      }
+      return false;
+    }
+
+    if (!this.beachWaveAudioBuffer) {
+      this._ensureRealBeachWaveBuffer().then(buf => {
+        if (buf && this._shouldPlayRealBeachWaves()) {
+          this._startRealBeachWaveLoop();
+        }
+      });
+      return false;
+    }
+
+    try {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.beachWaveAudioBuffer;
+      const lStart = this._beachWaveLoopStart || 0;
+      const lEnd = this._beachWaveLoopEnd || Math.max(1.0, this.beachWaveAudioBuffer.duration || 23.4);
+      src.loop = true;
+      src.loopStart = lStart;
+      src.loopEnd = lEnd;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.82, now + 0.65);
+
+      src.connect(gain);
+      gain.connect(this.wavesBus);
+
+      src.onended = () => {
+        if (this.beachWaveLoopSource === src) {
+          this.beachWaveLoopSource = null;
+          this.beachWaveLoopGain = null;
+        }
+      };
+
+      src.start(now, lStart);
+      this.beachWaveLoopSource = src;
+      this.beachWaveLoopGain = gain;
+      this._lastShoreWaveAt = Date.now();
+      if (Array.isArray(this._loopSources)) {
+        this._loopSources.push(src);
+      }
+      return true;
+    } catch (e) {
+      this.beachWaveLoopSource = null;
+      this.beachWaveLoopGain = null;
+      return false;
+    }
+  }
+
+  _stopRealBeachWaveLoop(immediate = false) {
+    if (this._beachWaveStopTimer) {
+      clearTimeout(this._beachWaveStopTimer);
+      this._beachWaveStopTimer = null;
+    }
+    const src = this.beachWaveLoopSource;
+    const gain = this.beachWaveLoopGain;
+    if (!src) return;
+
+    const finalizeStop = () => {
+      if (this.beachWaveLoopSource === src) {
+        this.beachWaveLoopSource = null;
+        this.beachWaveLoopGain = null;
+      }
+      try { src.onended = null; } catch (e) {}
+      try { src.stop(0); } catch (e) {}
+      try { src.disconnect(); } catch (e) {}
+      if (gain) {
+        try { gain.disconnect(); } catch (e) {}
+      }
+      if (Array.isArray(this._loopSources)) {
+        const idx = this._loopSources.indexOf(src);
+        if (idx >= 0) this._loopSources.splice(idx, 1);
+      }
+    };
+
+    if (immediate || !this.ctx || this.ctx.state !== 'running' || !gain) {
+      finalizeStop();
+      return;
+    }
+
+    try {
+      const now = this.ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.45);
+      this._beachWaveStopTimer = setTimeout(() => {
+        this._beachWaveStopTimer = null;
+        finalizeStop();
+      }, 480);
+    } catch (e) {
+      finalizeStop();
+    }
+  }
+
+  _syncRealBeachWaveLoop(immediateStop = false) {
+    if (this._shouldPlayRealBeachWaves()) {
+      this._startRealBeachWaveLoop();
+    } else if (this.beachWaveLoopSource) {
+      this._stopRealBeachWaveLoop(immediateStop);
+    }
+  }
+
+  // 복잡한 겹파도나 배경 잡음 없이, 24비트 실사 해변 파도 1안 순환 루프를 우선 재생하고 실패 시에만 청정 원샷 폴백
   _scheduleNaturalShoreWaves(immediate = false) {
     if (this.shoreWaveTimer) {
       clearTimeout(this.shoreWaveTimer);
@@ -3384,35 +3642,46 @@ class OceanSoundEngine {
         this.shoreWaveTimer = setTimeout(() => tickWave(false), 3000);
         return;
       }
-      const targetWaves = typeof this._targetWavesGain === 'number'
-        ? this._targetWavesGain
-        : (this.wavesBus ? this.wavesBus.gain.value : 0);
+      this._syncRealBeachWaveLoop();
 
-      const canPlayShore =
-        this.ctx &&
-        this.enabled &&
-        !this.userMuted &&
-        this.wavesBus &&
-        (this.isLoadingScreenMode || this.waterMode === 'land' || this.waterMode === 'surface') &&
-        (targetWaves > 0.02 || this.wavesBus.gain.value > 0.02);
+      // 실사 해변 파도 루프가 정상 재생 중이거나 로드 대기 중이면 기존 합성 파도를 겹쳐 재생하지 않음
+      const needSyntheticFallback = Boolean(
+        this._beachWaveFailedAt &&
+        !this.beachWaveAudioBuffer &&
+        !this._beachWaveLoadingPromise &&
+        !this.beachWaveLoopSource
+      );
 
-      if (canPlayShore) {
-        const sinceLast = Date.now() - (this._lastShoreWaveAt || 0);
-        if (isInitial || sinceLast >= 2800) {
-          const isSurface = !this.isLoadingScreenMode && this.waterMode === 'surface';
-          const strength = isSurface
-            ? (0.44 + Math.random() * 0.12)
-            : (0.54 + Math.random() * 0.12);
-          const gentlePan = (Math.random() - 0.5) * 0.16;
+      if (needSyntheticFallback) {
+        const targetWaves = typeof this._targetWavesGain === 'number'
+          ? this._targetWavesGain
+          : (this.wavesBus ? this.wavesBus.gain.value : 0);
 
-          this._triggerOrganicShoreWave({
-            pan: gentlePan,
-            strength
-          });
+        const canPlayShore =
+          this.ctx &&
+          this.enabled &&
+          !this.userMuted &&
+          this.wavesBus &&
+          (this.isLoadingScreenMode || this.waterMode === 'land' || this.waterMode === 'surface') &&
+          (targetWaves > 0.02 || this.wavesBus.gain.value > 0.02);
+
+        if (canPlayShore) {
+          const sinceLast = Date.now() - (this._lastShoreWaveAt || 0);
+          if (isInitial || sinceLast >= 2800) {
+            const isSurface = !this.isLoadingScreenMode && this.waterMode === 'surface';
+            const strength = isSurface
+              ? (0.44 + Math.random() * 0.12)
+              : (0.54 + Math.random() * 0.12);
+            const gentlePan = (Math.random() - 0.5) * 0.16;
+
+            this._triggerOrganicShoreWave({
+              pan: gentlePan,
+              strength
+            });
+          }
         }
       }
 
-      // 파도 1회(~4.25초)가 스며들며 자연스럽게 이어지도록 4.3~5.4초 간격으로 스케줄링
       const nextIntervalMs = isInitial
         ? (4300 + Math.random() * 900)
         : (4500 + Math.random() * 1100);
@@ -3422,6 +3691,7 @@ class OceanSoundEngine {
     if (immediate) {
       tickWave(true);
     } else {
+      this._syncRealBeachWaveLoop();
       this.shoreWaveTimer = setTimeout(() => tickWave(true), 220);
     }
   }
@@ -3555,6 +3825,7 @@ class OceanSoundEngine {
       ? Math.max(0.0, rawSpotLv * 0.96)
       : 0.0001;
     setSmooth(this.spotThemeBus, effSpotTheme);
+    this._syncRealBeachWaveLoop();
   }
 
   setChannelLevel(channelKey, value, isManualDrag = true) {
@@ -3585,7 +3856,10 @@ class OceanSoundEngine {
       if (channelKey === 'waves' && nowMs - (this._lastWavePreviewTime || 0) > 1200) {
         this._lastWavePreviewTime = nowMs;
         if (this.waterMode !== 'underwater') {
-          this._triggerOrganicShoreWave({ pan: 0, strength: Math.max(0.35, clamped * 0.65) });
+          this._syncRealBeachWaveLoop();
+          if (this._beachWaveFailedAt && !this.beachWaveAudioBuffer && !this.beachWaveLoopSource) {
+            this._triggerOrganicShoreWave({ pan: 0, strength: Math.max(0.35, clamped * 0.65) });
+          }
         }
       } else if (channelKey === 'bubbles' && nowMs - this.lastBubblePreviewTime > 550) {
         this.lastBubblePreviewTime = nowMs;
@@ -3654,6 +3928,7 @@ class OceanSoundEngine {
       this._lastSunshowerGainUpdateMs = 0;
       this.setSunshowerAudio(this._sunshowerAudioLevel, this.waterMode);
     }
+    this._syncRealBeachWaveLoop();
     return this.enabled;
   }
 
@@ -4864,7 +5139,7 @@ class OceanSoundEngine {
         src.buffer = this.whaleSplashJumpBuffer;
         src.playbackRate.value = 0.97 + Math.random() * 0.06;
         const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.24 * distAtten, now);
+        g.gain.setValueAtTime(0.105 * distAtten, now);
         src.connect(g);
         this._connectToBusWithPan(g, this.sfxBus, pan);
         src.start(now);
@@ -4880,7 +5155,7 @@ class OceanSoundEngine {
         lp.frequency.value = 980;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.085 * distAtten, now + 0.22);
+        g.gain.linearRampToValueAtTime(0.042 * distAtten, now + 0.22);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
         src.connect(lp);
         lp.connect(g);
@@ -4896,7 +5171,7 @@ class OceanSoundEngine {
       src.buffer = this.whaleSplashLandBuffer;
       src.playbackRate.value = 0.97 + Math.random() * 0.06;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.26 * distAtten, now);
+      g.gain.setValueAtTime(0.115 * distAtten, now);
       src.connect(g);
       this._connectToBusWithPan(g, this.sfxBus, pan);
       src.start(now);
@@ -4913,7 +5188,7 @@ class OceanSoundEngine {
       lp.frequency.value = 1150;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now + 0.02);
-      g.gain.linearRampToValueAtTime(0.14 * distAtten, now + 0.20);
+      g.gain.linearRampToValueAtTime(0.065 * distAtten, now + 0.20);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
       src.connect(lp);
       lp.connect(g);

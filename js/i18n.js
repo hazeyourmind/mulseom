@@ -5511,7 +5511,7 @@
       return Promise.resolve(dicts[target]);
     }
     // [v6.15] index.html의 script[src*="js/i18n.js"] 또는 main.js 쿼리(?v=)를 동적으로 추출해 번역 캐시 버전 동기화
-    var localeVer = '594';
+    var localeVer = '595';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');
