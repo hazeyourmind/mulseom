@@ -1361,9 +1361,13 @@
     var now = Date.now();
     var isSkyTrampolineAct = actId === 'cf_jelly_jackpot' || actId.indexOf('jelly_jump_') === 0;
     var isWishLanternAct = actId.indexOf('wish_lantern') === 0;
+    var isStoneSkipAct = actId.indexOf('ol_sk_') === 0;
     if (isWishLanternAct) {
       if (now - (this._lastLanternActAt || 0) < 120) return;
       this._lastLanternActAt = now;
+    } else if (isStoneSkipAct) {
+      if (now - (this._lastSkipActAt || 0) < 90) return;
+      this._lastSkipActAt = now;
     } else if (!isSkyTrampolineAct) {
       if (now - (this._lastActAt || 0) < 350) return;
       this._lastActAt = now;

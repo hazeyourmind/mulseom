@@ -65,6 +65,18 @@
     return `${yyyy}-${mm}-${dd}`;
   }
 
+  function encCoord(v) {
+    const n = Math.round((Number(v) || 0) * 10);
+    return (n < 0 ? 'm' : 'p') + Math.abs(n);
+  }
+
+  function decCoord(s) {
+    if (!s || s.length < 2) return 0;
+    const sign = s[0] === 'm' ? -1 : 1;
+    const mag = Number(s.slice(1)) || 0;
+    return (sign * mag) / 10;
+  }
+
   const OceanLounge = {
     app: null,
     _initialized: false,
@@ -100,6 +112,7 @@
     _trailDropGeo: null,
     _sharedInnerRippleGeo: null,
     _sharedOuterRippleGeo: null,
+    remoteSkips: new Map(),
     skipGame: {
       active: false,
       closingGaugeTimer: null,
@@ -419,6 +432,7 @@
           </button>
         </div>
       `;
+      this._syncSkipBtnAvailability();
     },
 
     _bindEvents() {
@@ -564,6 +578,24 @@
       );
     },
 
+    canStoneSkipOnCurrentSeat() {
+      const app = this.app;
+      if (!this.isSeatedInLounge() || !app || !app.lyingOnPublicSunbed) return false;
+      const seat = app.lyingOnPublicSunbed;
+      return Boolean(seat.seatKindId === 'beach_chair' || seat.isOceanViewFirstRow === true);
+    },
+
+    _syncSkipBtnAvailability() {
+      const allowed = this.canStoneSkipOnCurrentSeat();
+      const btn = document.getElementById('ol-stone-skip-btn');
+      if (btn) {
+        btn.classList.toggle('hidden', !allowed);
+      }
+      if (!allowed && this.skipGame && this.skipGame.active) {
+        this._stopStoneSkip(true);
+      }
+    },
+
     onPlayerSit(sunbed) {
       if (!sunbed || !this.app) return;
       this.afkRewardTimer = 0;
@@ -575,6 +607,7 @@
         this.app.setLiveChatCollapsed(true);
       }
       this._syncSkipBtnLabelText();
+      this._syncSkipBtnAvailability();
       this._syncLoungeBarVisibility();
       if (this.activeStatusText) {
         this._renderPlayerStatusOverhead(true);
@@ -661,6 +694,7 @@
     onSpaceChanged(nextSpace) {
       if (nextSpace !== 'public') {
         this._stopStoneSkip(true);
+        this._clearAllRemoteSkips();
         this.toggleMemoDrawer(false);
       }
       this._clearAllGhostDivers();
@@ -678,6 +712,7 @@
     _syncLoungeBarVisibility() {
       const bar = this._barEl || (this._barEl = document.getElementById('ocean-lounge-bar'));
       if (!bar || !this.app) return;
+      this._syncSkipBtnAvailability();
       const modalOpen = (typeof this.app._getModalThrottleIntervalMs === 'function' && this.app._getModalThrottleIntervalMs() > 0) ||
         Boolean(this.app.isWardrobeOpen);
       const shouldShow = Boolean(
@@ -1081,9 +1116,80 @@
       }
     },
 
+    _disposeRemoteSkip(peerId) {
+      if (!peerId || !this.remoteSkips) return;
+      const rsg = this.remoteSkips.get(peerId);
+      if (!rsg) return;
+      const app = this.app;
+      if (rsg.stoneMesh && app && app.scene) {
+        app.scene.remove(rsg.stoneMesh);
+      }
+      rsg.stoneMesh = null;
+      if (Array.isArray(rsg.trailDrops)) {
+        for (let i = 0; i < rsg.trailDrops.length; i++) {
+          const td = rsg.trailDrops[i];
+          if (!td) continue;
+          if (td.mesh && app && app.scene) {
+            app.scene.remove(td.mesh);
+          }
+          if (td.mat && typeof td.mat.dispose === 'function') {
+            td.mat.dispose();
+          }
+        }
+      }
+      rsg.trailDrops = [];
+      this.remoteSkips.delete(peerId);
+    },
+
+    _clearAllRemoteSkips() {
+      if (!this.remoteSkips || this.remoteSkips.size === 0) return;
+      const keys = Array.from(this.remoteSkips.keys());
+      for (let i = 0; i < keys.length; i++) {
+        this._disposeRemoteSkip(keys[i]);
+      }
+    },
+
+    _createRemoteSkipVisuals(startX, startY, startZ) {
+      const app = this.app;
+      const THREE = window.THREE;
+      if (!app || !app.scene || !THREE) return null;
+      this._ensureNaturalPebbleAssets();
+
+      const stoneGroup = new THREE.Group();
+      const pebbleMesh = new THREE.Mesh(this._pebbleGeo, this._sharedPebbleMat);
+      pebbleMesh.rotation.z = 0.07;
+      stoneGroup.add(pebbleMesh);
+      stoneGroup.position.set(startX, startY, startZ);
+      app.scene.add(stoneGroup);
+
+      const trailDrops = [];
+      for (let i = 0; i < 4; i++) {
+        const dropMat = new THREE.MeshBasicMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false
+        });
+        const dropMesh = new THREE.Mesh(this._trailDropGeo, dropMat);
+        dropMesh.visible = false;
+        app.scene.add(dropMesh);
+        trailDrops.push({
+          mesh: dropMesh,
+          mat: dropMat,
+          x: startX,
+          y: startY,
+          z: startZ,
+          active: false
+        });
+      }
+      return { stoneMesh: stoneGroup, trailDrops };
+    },
+
     onRemoteAction(peer, actionCode, extraText) {
       if (!actionCode) return false;
+      const isSkipAction = actionCode.indexOf('ol_sk_') === 0;
       const isOlAction =
+        isSkipAction ||
         actionCode === 'ol_clear' ||
         actionCode === 'ol_status' ||
         actionCode.indexOf('ol_chill_') === 0 ||
@@ -1091,9 +1197,149 @@
         actionCode.indexOf('ol_st_') === 0;
       if (!isOlAction) return false;
 
-      if (!peer || !peer.label || !this.app || (typeof this.app._isPeerInSameSpace === 'function' && !this.app._isPeerInSameSpace(peer))) {
+      if (!peer || !this.app || (typeof this.app._isPeerInSameSpace === 'function' && !this.app._isPeerInSameSpace(peer))) {
         return true;
       }
+
+      if (isSkipAction) {
+        if (this.app.activeSpace !== 'public' || !this.app.scene || !peer.char || !peer.char.group) {
+          return true;
+        }
+        const peerKey = peer.id || (peer.cfg && peer.cfg.name) || 'peer';
+        const peerPos = peer.char.group.position;
+        const myX = this.app.playerPos ? this.app.playerPos.x : 0;
+        const myZ = this.app.playerPos ? this.app.playerPos.z : 0;
+        const distToPeer = Math.hypot((peerPos.x || 0) - myX, (peerPos.z || 0) - myZ);
+
+        const throwMatch = /^ol_sk_t_([mp]\d+)_([mp]\d+)$/.exec(actionCode);
+        if (throwMatch) {
+          this._disposeRemoteSkip(peerKey);
+          const startX = peerPos.x || 0;
+          const startY = (peerPos.y || 0.35) + 0.52;
+          const startZ = (peerPos.z || 14.0) + 0.45;
+          const endX = decCoord(throwMatch[1]);
+          const endZ = decCoord(throwMatch[2]);
+          const visuals = this._createRemoteSkipVisuals(startX, startY, startZ);
+          if (visuals) {
+            this.remoteSkips.set(peerKey, {
+              peerId: peerKey,
+              startX,
+              startY,
+              startZ,
+              endX,
+              endZ,
+              peakY: 1.32,
+              arcElapsed: 0,
+              arcDuration: 0.86,
+              sinking: false,
+              sinkTimer: 0,
+              stoneMesh: visuals.stoneMesh,
+              trailDrops: visuals.trailDrops,
+              trailSampleTimer: 0,
+              lastPacketAt: typeof performance !== 'undefined' ? performance.now() : Date.now()
+            });
+          }
+          if (distToPeer <= 22 && this.app.sound && typeof this.app.sound.playStoneSkipThrow === 'function') {
+            const pan = Math.max(-0.35, Math.min(0.35, (startX - myX) * 0.08));
+            this.app.sound.playStoneSkipThrow(pan);
+          }
+          return true;
+        }
+
+        const bounceMatch = /^ol_sk_b_(\d{1,3})_([01])_([mp]\d+)_([mp]\d+)$/.exec(actionCode);
+        if (bounceMatch) {
+          const combo = Math.max(1, Math.min(999, Number(bounceMatch[1]) || 1));
+          const isPerfect = bounceMatch[2] === '1';
+          const nextEndX = decCoord(bounceMatch[3]);
+          const nextEndZ = decCoord(bounceMatch[4]);
+
+          let rsg = this.remoteSkips.get(peerKey);
+          const hitX = rsg ? rsg.endX : (peerPos.x || 0);
+          const hitZ = rsg ? rsg.endZ : 16.5;
+
+          this._spawnWaterSkipRippleAndSplash(hitX, hitZ, isPerfect);
+
+          if (distToPeer <= 24 && this.app.sound && typeof this.app.sound.playStoneSkipBounce === 'function') {
+            const skipPan = Math.max(-0.35, Math.min(0.35, (hitX - myX) * 0.08));
+            this.app.sound.playStoneSkipBounce(combo, isPerfect, skipPan);
+          }
+
+          if (peer.label && typeof this.app.showSpeechBubble === 'function') {
+            const lang = getLang();
+            const isEn = lang === 'en';
+            const isJa = lang === 'ja';
+            const bubbleMsg = isPerfect
+              ? (isEn ? `Perfect! ${combo} Hits!` : (isJa ? `パーフェクト！ ${combo}連打！` : `퍼펙트! ${combo}연타!`))
+              : (isEn ? `${combo} Hits!` : (isJa ? `${combo}連打！` : `${combo}연타!`));
+            this.app.showSpeechBubble(peer.label, bubbleMsg, 1.6);
+          }
+
+          if (!rsg || !rsg.stoneMesh) {
+            this._disposeRemoteSkip(peerKey);
+            const visuals = this._createRemoteSkipVisuals(hitX, 0.04, hitZ);
+            if (visuals) {
+              rsg = {
+                peerId: peerKey,
+                startX: hitX,
+                startY: 0.04,
+                startZ: hitZ,
+                endX: nextEndX,
+                endZ: nextEndZ,
+                peakY: Math.max(0.32, 0.92 - combo * 0.042),
+                arcElapsed: 0,
+                arcDuration: Math.max(0.45, 0.84 - combo * 0.032),
+                sinking: false,
+                sinkTimer: 0,
+                stoneMesh: visuals.stoneMesh,
+                trailDrops: visuals.trailDrops,
+                trailSampleTimer: 0,
+                lastPacketAt: typeof performance !== 'undefined' ? performance.now() : Date.now()
+              };
+              this.remoteSkips.set(peerKey, rsg);
+            }
+          } else {
+            rsg.startX = hitX;
+            rsg.startY = 0.04;
+            rsg.startZ = hitZ;
+            rsg.endX = nextEndX;
+            rsg.endZ = nextEndZ;
+            rsg.peakY = Math.max(0.32, 0.92 - combo * 0.042);
+            rsg.arcElapsed = 0;
+            rsg.arcDuration = Math.max(0.45, 0.84 - combo * 0.032);
+            rsg.sinking = false;
+            rsg.sinkTimer = 0;
+            rsg.lastPacketAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          }
+          return true;
+        }
+
+        const sinkMatch = /^ol_sk_s_(\d{1,3})_([mp]\d+)_([mp]\d+)$/.exec(actionCode);
+        if (sinkMatch) {
+          const combo = Math.max(0, Math.min(999, Number(sinkMatch[1]) || 0));
+          const sx = decCoord(sinkMatch[2]);
+          const sz = decCoord(sinkMatch[3]);
+          this._spawnWaterSkipRippleAndSplash(sx, sz, false);
+
+          if (distToPeer <= 24 && this.app.sound && typeof this.app.sound.playStoneSkipFinish === 'function') {
+            const sinkPan = Math.max(-0.35, Math.min(0.35, (sx - myX) * 0.08));
+            this.app.sound.playStoneSkipFinish(combo, sinkPan);
+          }
+
+          const rsg = this.remoteSkips.get(peerKey);
+          if (rsg) {
+            if (rsg.stoneMesh) {
+              rsg.stoneMesh.position.set(sx, 0.03, sz);
+            }
+            rsg.sinking = true;
+            rsg.sinkTimer = 0.35;
+          }
+          return true;
+        }
+
+        return true;
+      }
+
+      if (!peer.label) return true;
 
       if (actionCode === 'ol_clear') {
         peer.label.bubbleTimer = 0;
@@ -1273,6 +1519,7 @@
     },
 
     startStoneSkip() {
+      if (!this.canStoneSkipOnCurrentSeat()) return;
       const app = this.app;
       if (!app || !app.world || !app.scene || !this.isSeatedInLounge()) return;
       const THREE = window.THREE;
@@ -1349,6 +1596,11 @@
       }
 
       this._ensureTargetRingsOnWater(sg.endX, sg.endZ);
+
+      if (app.online && typeof app.online.sendAction === 'function') {
+        const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
+        app.online.sendAction('pet', `ol_sk_t_${encCoord(sg.endX)}_${encCoord(sg.endZ)}`, curSpace);
+      }
 
       const pillRow = document.getElementById('ol-pill-row');
       const capsule = document.getElementById('ol-skip-capsule');
@@ -1451,6 +1703,11 @@
         this._ensureTargetRingsOnWater(sg.endX, sg.endZ);
         this._configureGaugeForCombo(sg.combo);
         this._updateSkipGaugeDOM();
+
+        if (app.online && typeof app.online.sendAction === 'function') {
+          const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
+          app.online.sendAction('pet', `ol_sk_b_${Math.min(999, sg.combo)}_${isPerfect ? 1 : 0}_${encCoord(sg.endX)}_${encCoord(sg.endZ)}`, curSpace);
+        }
       } else {
         this._triggerStoneSink();
       }
@@ -1468,6 +1725,10 @@
       const sx = sg.stoneMesh ? sg.stoneMesh.position.x : sg.endX;
       const sz = sg.stoneMesh ? sg.stoneMesh.position.z : sg.endZ;
       this._spawnWaterSkipRippleAndSplash(sx, sz, false);
+      if (app && app.online && typeof app.online.sendAction === 'function') {
+        const curSpace = typeof app._getMyNetSpaceId === 'function' ? app._getMyNetSpaceId() : 'public:island-1';
+        app.online.sendAction('pet', `ol_sk_s_${Math.min(999, sg.combo)}_${encCoord(sx)}_${encCoord(sz)}`, curSpace);
+      }
       if (app && app.sound) {
         const pxRef = app.playerPos ? app.playerPos.x : 0;
         const sinkPan = Math.max(-0.22, Math.min(0.22, (sx - pxRef) * 0.10));
@@ -1856,6 +2117,77 @@
 
           if (t >= 1.0 && !sg.hitConsumedThisArc) {
             this._triggerStoneSink();
+          }
+        }
+      }
+
+      // 2-2) 상대방 화면 원격 물수제비 조약돌 포물선·트레일·입수 애니메이션
+      if (this.remoteSkips && this.remoteSkips.size > 0) {
+        const remoteEntries = Array.from(this.remoteSkips.entries());
+        for (let rIdx = 0; rIdx < remoteEntries.length; rIdx++) {
+          const [peerId, rsg] = remoteEntries[rIdx];
+          if (!rsg || !this.app.remotePeers || !this.app.remotePeers.has(peerId)) {
+            this._disposeRemoteSkip(peerId);
+            continue;
+          }
+          if (rsg.sinking) {
+            rsg.sinkTimer -= dt;
+            if (rsg.stoneMesh) {
+              rsg.stoneMesh.position.y -= dt * 1.1;
+            }
+            for (let i = 0; i < rsg.trailDrops.length; i++) {
+              const td = rsg.trailDrops[i];
+              if (td && td.mesh) td.mesh.visible = false;
+            }
+            if (rsg.sinkTimer <= 0) {
+              this._disposeRemoteSkip(peerId);
+            }
+          } else {
+            rsg.arcElapsed += dt;
+            if (rsg.arcElapsed > Math.max(0.25, rsg.arcDuration) + 0.6) {
+              this._spawnWaterSkipRippleAndSplash(rsg.endX, rsg.endZ, false);
+              this._disposeRemoteSkip(peerId);
+              continue;
+            }
+            const clampedT = Math.min(1.0, rsg.arcElapsed / Math.max(0.25, rsg.arcDuration));
+            const curX = rsg.startX + (rsg.endX - rsg.startX) * clampedT;
+            const curZ = rsg.startZ + (rsg.endZ - rsg.startZ) * clampedT;
+            const linearY = rsg.startY + (0.03 - rsg.startY) * clampedT;
+            const arcLift = 4.0 * rsg.peakY * clampedT * (1.0 - clampedT);
+            const curY = linearY + arcLift;
+
+            if (rsg.stoneMesh) {
+              rsg.stoneMesh.position.set(curX, curY, curZ);
+              rsg.stoneMesh.rotation.y += dt * 15.0;
+            }
+
+            rsg.trailSampleTimer += dt;
+            if (rsg.trailSampleTimer >= 0.032 && rsg.trailDrops.length === 4) {
+              rsg.trailSampleTimer = 0;
+              for (let i = 3; i > 0; i--) {
+                rsg.trailDrops[i].x = rsg.trailDrops[i - 1].x;
+                rsg.trailDrops[i].y = rsg.trailDrops[i - 1].y;
+                rsg.trailDrops[i].z = rsg.trailDrops[i - 1].z;
+                rsg.trailDrops[i].active = rsg.trailDrops[i - 1].active;
+              }
+              rsg.trailDrops[0].x = curX;
+              rsg.trailDrops[0].y = curY;
+              rsg.trailDrops[0].z = curZ;
+              rsg.trailDrops[0].active = true;
+            }
+            for (let i = 0; i < rsg.trailDrops.length; i++) {
+              const td = rsg.trailDrops[i];
+              if (!td || !td.mesh) continue;
+              if (!td.active) {
+                td.mesh.visible = false;
+                continue;
+              }
+              td.mesh.visible = true;
+              td.mesh.position.set(td.x, td.y, td.z);
+              const scaleRatio = Math.max(0.28, 1.0 - i * 0.22);
+              td.mesh.scale.setScalar(scaleRatio);
+              td.mat.opacity = 0.65 * scaleRatio;
+            }
           }
         }
       }

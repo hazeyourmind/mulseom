@@ -2776,9 +2776,13 @@ export class MulseomRoom extends DurableObject {
     if (msg.t === 'act') {
       const rawF = typeof msg.f === 'string' ? msg.f.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : '';
       const isWishLanternAct = /^wish_lantern(?:_([0-3])_([0-3]))?$/.test(rawF);
+      const isStoneSkipAct = /^ol_sk_/.test(rawF);
       if (isWishLanternAct) {
         if (now - (session.lastLanternActAt || 0) < 120) return;
         session.lastLanternActAt = now;
+      } else if (isStoneSkipAct) {
+        if (now - (session.lastSkipActAt || 0) < 90) return;
+        session.lastSkipActAt = now;
       } else {
         if (now - (session.lastActAt || 0) < 300) return;
         session.lastActAt = now;

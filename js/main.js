@@ -4690,7 +4690,7 @@ class OceanMetaverseApp {
   }
 
   _fetchMainBeachLayoutFromServer() {
-    const MIN_SEED_TS = 1795087260099;
+    const MIN_SEED_TS = 1795617600000;
     try {
       const cached = localStorage.getItem('mulseom_main_beach_layout_v1');
       const cachedTs = Number(localStorage.getItem('mulseom_main_beach_layout_ts_v1') || 0);
