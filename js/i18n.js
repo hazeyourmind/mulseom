@@ -5234,6 +5234,106 @@
   }
 };
 
+  function isPlainObject(val) {
+    return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+  }
+
+  function deepClone(obj) {
+    try {
+      return JSON.parse(JSON.stringify(obj));
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function deepMerge(target, source) {
+    if (!isPlainObject(target) || !isPlainObject(source)) return target;
+    Object.keys(source).forEach(function (k) {
+      if (isPlainObject(source[k])) {
+        if (!isPlainObject(target[k])) target[k] = {};
+        deepMerge(target[k], source[k]);
+      } else {
+        target[k] = source[k];
+      }
+    });
+    return target;
+  }
+
+  function normalizeLang(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s === 'en' || s.indexOf('en-') === 0 || s.indexOf('en_') === 0) return 'en';
+    if (s === 'ja' || s.indexOf('ja-') === 0 || s.indexOf('ja_') === 0) return 'ja';
+    if (s === 'ko' || s.indexOf('ko-') === 0 || s.indexOf('ko_') === 0) return 'ko';
+    return '';
+  }
+
+  function readUrlLang() {
+    try {
+      if (typeof window !== 'undefined' && window.location && window.location.search) {
+        var sp = new URLSearchParams(window.location.search);
+        var q = normalizeLang(sp.get('lang'));
+        if (q) {
+          try {
+            localStorage.setItem(LANG_STORAGE_KEY, q);
+          } catch (e0) {}
+          return q;
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function readStoredLang() {
+    try {
+      return normalizeLang(localStorage.getItem(LANG_STORAGE_KEY));
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // 기기 언어·시간대 기준 시작 언어 결정 (ko -> ja -> en)
+  function detectBrowserLang() {
+    try {
+      var list = [];
+      if (Array.isArray(navigator.languages) || (navigator.languages && navigator.languages.length)) {
+        for (var i = 0; i < navigator.languages.length; i++) {
+          list.push(navigator.languages[i]);
+        }
+      }
+      var primary = list.length ? list[0] : (navigator.language || navigator.userLanguage || '');
+      var normPrimary = normalizeLang(primary);
+      if (normPrimary === 'ko') return 'ko';
+
+      var hasKo = normalizeLang(navigator.language) === 'ko' || normalizeLang(navigator.userLanguage) === 'ko';
+      var hasJa = normalizeLang(navigator.language) === 'ja' || normalizeLang(navigator.userLanguage) === 'ja';
+      for (var j = 0; j < list.length; j++) {
+        var nl = normalizeLang(list[j]);
+        if (nl === 'ko') hasKo = true;
+        if (nl === 'ja') hasJa = true;
+      }
+      var tz = '';
+      try {
+        tz = String(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+      } catch (e2) {}
+      if (hasKo && tz === 'Asia/Seoul') return 'ko';
+      if (normPrimary === 'ja' || (hasJa && tz === 'Asia/Tokyo') || (tz === 'Asia/Tokyo' && normPrimary !== 'en')) {
+        return 'ja';
+      }
+    } catch (e) {}
+    return 'en';
+  }
+
+  function detectInitialLang() {
+    var fromUrl = readUrlLang();
+    if (fromUrl) return fromUrl;
+    var stored = readStoredLang();
+    if (stored) return stored;
+    var pre = normalizeLang(window.__mulseomLang);
+    if (pre) return pre;
+    return detectBrowserLang();
+  }
+
   var dicts = {
     ko: deepClone(BUNDLED_LOCALES.ko || {}),
     en: deepClone(BUNDLED_LOCALES.en || {}),
@@ -5511,7 +5611,7 @@
       return Promise.resolve(dicts[target]);
     }
     // [v6.15] index.html의 script[src*="js/i18n.js"] 또는 main.js 쿼리(?v=)를 동적으로 추출해 번역 캐시 버전 동기화
-    var localeVer = '595';
+    var localeVer = '596';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');
