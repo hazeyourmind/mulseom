@@ -133,13 +133,13 @@ const RAW_SPECIES_100 = [
 ];
 
 const CATEGORY_ICON_FALLBACK = {
-  mammal: '🐬',
-  shark: '🦈',
-  korea: '🇰🇷',
-  fish: '🐠',
-  invert: '🦀',
-  jelly: '🪼',
-  coral: '🪸'
+  mammal: '',
+  shark: '',
+  korea: '',
+  fish: '',
+  invert: '',
+  jelly: '',
+  coral: ''
 };
 
 const RARITY_META = {
@@ -399,7 +399,7 @@ window.Game.FISH_CATALOG = RAW_SPECIES_100.map((row, index) => {
     id,
     name,
     _ko: { name, badge, zone, hint, touchMsg, eduDesc },
-    icon: rarity === 'legend' ? '🌟' : (CATEGORY_ICON_FALLBACK[category] || '🐟'),
+    icon: CATEGORY_ICON_FALLBACK[category] || '',
     category,
     isStaticCoral: category === 'coral',
     shape,

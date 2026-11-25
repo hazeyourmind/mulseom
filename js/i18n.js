@@ -1076,10 +1076,10 @@
       "pattern_none": "민무늬",
       "pattern_scales": "황금 비늘결",
       "pattern_stripes": "산호 줄무늬",
-      "peer_creature_swim_suffix": " · 🏊 {name}와 유영 중",
+      "peer_creature_swim_suffix": " · {name}와 유영 중",
       "peer_petted_growth_toast": "💌 {peer}님이 '{fish}'을(를) 예뻐해 주었어요! (친밀도 +5% · ♥ {likes})",
       "peer_petted_toast": "{peer}님이 '{fish}'을 예뻐했어요 (♥ {likes})",
-      "peer_swim_suffix": " · 🏊 {name}님과 유영 중",
+      "peer_swim_suffix": " · {name}님과 유영 중",
       "pet_cooldown_toast": "쓰다듬기 대기시간 {sec}초",
       "prev_fish_fallback": "이전 물고기",
       "public_mode_buddy_btn": "따라오기",
@@ -2816,10 +2816,10 @@
       "pattern_none": "Solid",
       "pattern_scales": "Golden Scales",
       "pattern_stripes": "Coral Stripes",
-      "peer_creature_swim_suffix": " · 🏊 Swimming with {name}",
+      "peer_creature_swim_suffix": " · Swimming with {name}",
       "peer_petted_growth_toast": "💌 {peer} petted '{fish}'! (Bond +5% · ♥ {likes})",
       "peer_petted_toast": "{peer} petted '{fish}' (♥ {likes})",
-      "peer_swim_suffix": " · 🏊 Swimming with {name}",
+      "peer_swim_suffix": " · Swimming with {name}",
       "pet_cooldown_toast": "Pet cooldown: {sec}s",
       "prev_fish_fallback": "Previous Fish",
       "public_mode_buddy_btn": "Follow Me",
@@ -4556,10 +4556,10 @@
       "pattern_none": "無地",
       "pattern_scales": "黄金のうろこ",
       "pattern_stripes": "サンゴのしま模様",
-      "peer_creature_swim_suffix": " · 🏊 {name}と遊泳中",
+      "peer_creature_swim_suffix": " · {name}と遊泳中",
       "peer_petted_growth_toast": "💌 {peer}さんが「{fish}」をなでてくれました！（親密度 +5% · ♥ {likes}）",
       "peer_petted_toast": "{peer}さんが「{fish}」をなでました (♥ {likes})",
-      "peer_swim_suffix": " · 🏊 {name}さんと遊泳中",
+      "peer_swim_suffix": " · {name}さんと遊泳中",
       "pet_cooldown_toast": "なでる待機時間 {sec}秒",
       "prev_fish_fallback": "前の魚",
       "public_mode_buddy_btn": "ついてくる",
@@ -5511,7 +5511,7 @@
       return Promise.resolve(dicts[target]);
     }
     // [v6.15] index.html의 script[src*="js/i18n.js"] 또는 main.js 쿼리(?v=)를 동적으로 추출해 번역 캐시 버전 동기화
-    var localeVer = '593';
+    var localeVer = '594';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');

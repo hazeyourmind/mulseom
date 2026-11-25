@@ -33398,16 +33398,26 @@ class OceanMetaverseApp {
 
   _syncRemotePeerLabelText(peer) {
     if (!peer || !peer.label) return;
-    const baseName = (peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver');
+    const baseName = this._stripTextEmojis((peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver'));
     peer.label.baseName = String(baseName || '').trim();
     const applyLabel = text => {
-      this._setCharacterLabelName(peer.label, text);
+      this._setCharacterLabelName(peer.label, this._stripTextEmojis(text));
       this._syncCharacterLabelMemberBadge(peer.label, peer.isMember);
     };
+    if (peer.targetPos && peer.targetPos.y > 0.15) {
+      applyLabel(baseName);
+      return;
+    }
     const st = peer.animState || {};
     const swId = st.sw || '';
+    const formatSwimLabel = fishName => {
+      const cleanFish = this._stripTextEmojis(fishName);
+      const rawSuffix = mulseomT('myfish.peer_creature_swim_suffix', { name: cleanFish }, ` · ${cleanFish}와 유영 중`);
+      const cleanSuffix = this._stripTextEmojis(rawSuffix);
+      return cleanSuffix ? `${baseName} ${cleanSuffix}` : baseName;
+    };
     if (swId === 'custom' && st.sm === 2 && peer.cfg && peer.cfg.customFish && peer.cfg.customFish.name) {
-      applyLabel(`${baseName}${mulseomT('myfish.peer_creature_swim_suffix', { name: peer.cfg.customFish.name })}`);
+      applyLabel(formatSwimLabel(peer.cfg.customFish.name));
       return;
     }
     if (swId.startsWith('neighbor_custom_')) {
@@ -33417,7 +33427,7 @@ class OceanMetaverseApp {
                       (this._sanctFishInstances && this._sanctFishInstances.get(nFid));
         const nFishName = (nInst && nInst.fishData && nInst.fishData.name) || (nInst && nInst.fishRef && nInst.fishRef.name) || '';
         if (nFishName) {
-          applyLabel(`${baseName}${mulseomT('myfish.peer_creature_swim_suffix', { name: nFishName })}`);
+          applyLabel(formatSwimLabel(nFishName));
           return;
         }
       }
@@ -33437,7 +33447,7 @@ class OceanMetaverseApp {
         }
       }
       if (fishName) {
-        applyLabel(`${baseName}${mulseomT('myfish.peer_creature_swim_suffix', { name: fishName })}`);
+        applyLabel(formatSwimLabel(fishName));
         return;
       }
     }
@@ -33446,7 +33456,7 @@ class OceanMetaverseApp {
       for (const pInst of this._persistentPublicFishes.values()) {
         const cleanId = String((pInst && pInst.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26);
         if (cleanId && cleanId === pcfKey && pInst.fishData && pInst.fishData.name) {
-          applyLabel(`${baseName}${mulseomT('myfish.peer_creature_swim_suffix', { name: pInst.fishData.name })}`);
+          applyLabel(formatSwimLabel(pInst.fishData.name));
           return;
         }
       }
@@ -33457,20 +33467,9 @@ class OceanMetaverseApp {
         : swId;
       const swSpec = (window.Game.FISH_CATALOG || []).find(f => f && f.id === resolvedSwId);
       if (swSpec) {
-        applyLabel(`${baseName}${mulseomT('myfish.peer_creature_swim_suffix', { name: swSpec.name })}`);
+        applyLabel(formatSwimLabel(swSpec.name));
         return;
       }
-    }
-    const rawBuddyId = (peer.cfg && typeof peer.cfg.buddySpeciesId === 'string') ? peer.cfg.buddySpeciesId : '';
-    const buddyId = (window.Game && typeof window.Game.resolveSpeciesId === 'function')
-      ? window.Game.resolveSpeciesId(rawBuddyId)
-      : rawBuddyId;
-    const buddySpec = buddyId
-      ? (window.Game.FISH_CATALOG || []).find(f => f && f.id === buddyId && !f.isStaticCoral)
-      : null;
-    if (buddySpec) {
-      applyLabel(`${baseName} ${buddySpec.icon}`);
-      return;
     }
     applyLabel(baseName);
   }
@@ -42335,7 +42334,8 @@ class OceanMetaverseApp {
       const pctText = f.stage === 'adult' ? '' : ` (${f.growth || 0}%)`;
       const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
       const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
-      const swimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · 🏊 ${swimmerName}님과 유영 중`) : '';
+      const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
+      const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';
       const htmlKey = `${f.name}|${f.stage}|${pctText}|${swimmerName}|${mulseomLang()}`;
       projectDomPill(inst, true, htmlKey, `<span class="fish-pill-name">${f.name}${pctText}${swimSuffix}</span>`);
     }
@@ -42386,7 +42386,8 @@ class OceanMetaverseApp {
         const f = inst.fishData;
         const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
         const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
-        const swimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · 🏊 ${swimmerName}님과 유영 중`) : '';
+        const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
+        const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';
         const htmlKey = `${f.name}|${f.likes || 0}|${swimmerName}|${mulseomLang()}`;
         if (inst._lastPillKey !== htmlKey) {
           inst._lastPillKey = htmlKey;
