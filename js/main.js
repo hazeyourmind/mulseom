@@ -4687,6 +4687,7 @@ class OceanMetaverseApp {
   }
 
   _canEditMainPublicBeach() {
+    if (!window.Game || window.Game.ENV !== 'development') return false;
     if (!this.isLoggedInAccount || !this.isLoggedInAccount()) return false;
     const ownerName = (typeof this._getCurrentOwnerName === 'function' ? this._getCurrentOwnerName() : '').trim();
     const ownerId = (typeof this._getCurrentOwnerId === 'function' ? this._getCurrentOwnerId() : '').trim();
@@ -14977,15 +14978,15 @@ class OceanMetaverseApp {
       bannerEl.classList.add('hidden');
     }
 
-    const isAdmin = Boolean(window.Game.ADMIN_TEST_MODE);
+    const isAdmin = Boolean(window.Game && window.Game.ADMIN_TEST_MODE);
     const isActive = this.miracleRemainTimer > 0 && Boolean(MIRACLE_EVENTS[this.activeMiracleIndex]);
     const isPreviewSoon = !isActive && this.miracleNextTimer > 0 && this.miracleNextTimer <= MIRACLE_PREVIEW_LEAD_SEC;
-    const shouldShowBtn = Boolean(isActive || isPreviewSoon);
+    const shouldShowBtn = Boolean(isAdmin || isActive || isPreviewSoon);
 
     if (btn) {
       btn.classList.toggle('hidden', !shouldShowBtn);
       btn.hidden = !shouldShowBtn;
-      btn.classList.toggle('is-preview-soon', !isActive && isPreviewSoon);
+      btn.classList.toggle('is-preview-soon', !isActive && (isPreviewSoon || isAdmin));
       if (isAdmin) {
         btn.title = mulseomT('miracle.admin_btn_title', null, '관리자 테스트 모드: 클릭하여 바다의 기적 3종 즉시 전환 (배포 시 ADMIN_TEST_MODE = false)');
       } else if (isActive) {
@@ -24038,9 +24039,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '610';
+      ver = m ? m[1] : '611';
     } catch (e) {
-      ver = '610';
+      ver = '611';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },
