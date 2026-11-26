@@ -1417,6 +1417,7 @@ class OceanMetaverseApp {
     }
 
     if (this.isFirstStart && this.isWardrobeOpen) {
+      this._ensureWardrobeThumbsHydrated();
       this._setStartStudioSceneMode(true);
     }
     this._focusCameraForWardrobe(this.isWardrobeOpen);
@@ -1473,20 +1474,8 @@ class OceanMetaverseApp {
     this._sceneReadyAtMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     this._completeLoadingScreen();
     this._startBookThumbnailPrewarm(800);
-    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.init === 'function') {
-      window.Game.PwaInstall.init(this);
-    }
-    // [v539] 첫 화면 입수에 불필요한 모찌 상점 · 바다 네컷은 첫 3D 프레임 이후 유휴 시간에 지연 로드
+    // [v607] 초기 해변 진입에 불필요한 부가 기능 모듈 7종은 첫 3D 프레임 직후 비동기 병렬 로드
     this._loadDeferredFeatureModules();
-    if (window.Game && window.Game.WishLantern && typeof window.Game.WishLantern.init === 'function') {
-      window.Game.WishLantern.init(this);
-    }
-    if (window.Game && window.Game.Retention && typeof window.Game.Retention.init === 'function') {
-      window.Game.Retention.init(this);
-    }
-    if (window.Game && window.Game.FishBond && typeof window.Game.FishBond.init === 'function') {
-      window.Game.FishBond.init(this);
-    }
     if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.init === 'function') {
       window.Game.OceanLounge.init(this);
     }
@@ -1543,13 +1532,10 @@ class OceanMetaverseApp {
       }
     };
 
-    // [v6.15] 시네마틱 하강 완료 후 바닷속 프롭(1100ms) 및 바다의 기적 메쉬(2800ms 유휴 시점) 순차 분산 빌드
+    // [v607] 시네마틱 하강 완료 후 바닷속 프롭 마이크로 분할 빌드 시작 (GPU 프리웜은 creatures.js 스폰 완료 시 1회 일원화)
     runWhenEntered(() => {
-      if (this.world && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
-        this.world.ensureUnderwaterPropsBuilt();
-      }
-      if (typeof this._scheduleBackgroundUnderwaterPrewarm === 'function') {
-        this._scheduleBackgroundUnderwaterPrewarm(180, this.activeSpace === 'public');
+      if (this.world && typeof this.world.startUnderwaterPropsBuildAsync === 'function') {
+        this.world.startUnderwaterPropsBuildAsync();
       }
     }, 1100);
 
@@ -1854,8 +1840,22 @@ class OceanMetaverseApp {
         window.Game.CinematicIntro.isActive()
       );
 
+      const isPlayerMovingNow = () => Boolean(
+        this.isPointerDragging ||
+        (this.joystick && this.joystick.active) ||
+        this.targetWalkPoint ||
+        (this.keys && (
+          this.keys.KeyW || this.keys.KeyA || this.keys.KeyS || this.keys.KeyD ||
+          this.keys.ArrowUp || this.keys.ArrowDown || this.keys.ArrowLeft || this.keys.ArrowRight
+        ))
+      );
+
+      const isMobileGPU = Boolean(this.creaturesMgr && this.creaturesMgr.isMobileGPU);
+
       const compileUnderwaterShaders = () => {
-        if (isCinematicIntroBusy()) {
+        // 모바일·인앱 GPU에서는 숨겨진 대규모 그룹 강제 일괄 renderer.compile로 인한 1초+ 프리즈 방지
+        if (isMobileGPU) return;
+        if (isCinematicIntroBusy() || (!this.isUnderwater && isPlayerMovingNow())) {
           requestAnimationFrame(compileUnderwaterShaders);
           return;
         }
@@ -1923,16 +1923,16 @@ class OceanMetaverseApp {
       if (this._prewarmPumpRunning) return;
       this._prewarmPumpRunning = true;
       const pumpStep = () => {
-        if (isCinematicIntroBusy()) {
+        if (isCinematicIntroBusy() || (!this.isUnderwater && isPlayerMovingNow())) {
           requestAnimationFrame(pumpStep);
           return;
         }
         if (!this.renderer || queue.length === 0) {
           this._prewarmPumpRunning = false;
-          compileUnderwaterShaders();
+          if (!isMobileGPU) compileUnderwaterShaders();
           return;
         }
-        const batchCount = 2;
+        const batchCount = 1;
         for (let b = 0; b < batchCount && queue.length > 0; b++) {
           const nextTex = queue.shift();
           if (!nextTex) continue;
@@ -1944,7 +1944,9 @@ class OceanMetaverseApp {
           requestAnimationFrame(pumpStep);
         } else {
           this._prewarmPumpRunning = false;
-          requestAnimationFrame(compileUnderwaterShaders);
+          if (!isMobileGPU) {
+            requestAnimationFrame(compileUnderwaterShaders);
+          }
         }
       };
       requestAnimationFrame(pumpStep);
@@ -2733,6 +2735,7 @@ class OceanMetaverseApp {
       this._syncDalsuVisibilityAndClock(true);
     }
     if (this.isFirstStart && this.isWardrobeOpen) {
+      this._ensureWardrobeThumbsHydrated();
       this._setStartStudioSceneMode(true);
     }
   }
@@ -2995,6 +2998,7 @@ class OceanMetaverseApp {
       this._syncDalsuVisibilityAndClock(true);
     }
     if (this.isFirstStart && this.isWardrobeOpen) {
+      this._ensureWardrobeThumbsHydrated();
       this._setStartStudioSceneMode(true);
     }
   }
@@ -22682,6 +22686,7 @@ class OceanMetaverseApp {
     this._setupSeaStrollGuideUI();
     this._updateTodaySeaCard(0, true);
     if (this.isFirstStart && this.isWardrobeOpen) {
+      this._ensureWardrobeThumbsHydrated();
       this._setStartStudioSceneMode(true);
     }
   }
@@ -23924,7 +23929,7 @@ class OceanMetaverseApp {
     return headers;
   }
 
-  // [v539] 모찌 상점 · 바다 네컷 모듈 지연 로드 (첫 3D 프레임 이후 유휴 시간 · 실패 시 1회 재시도)
+  // [v607] 부가 기능 모듈 7종 비동기 병렬 지연 로드 (첫 3D 프레임 직후 180ms 시작 · 실패 시 1회 재시도)
   _loadDeferredFeatureModules() {
     if (this._deferredFeaturesRequested) return;
     this._deferredFeaturesRequested = true;
@@ -23932,34 +23937,53 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '';
-    } catch (e) {}
+      ver = m ? m[1] : '607';
+    } catch (e) {
+      ver = '607';
+    }
     const mods = [
+      { src: 'js/features/pwa-install.js', key: 'PwaInstall' },
+      { src: 'js/features/retention.js', key: 'Retention' },
+      { src: 'js/features/fish-bond.js', key: 'FishBond' },
+      { src: 'js/features/wish-lantern.js', key: 'WishLantern' },
+      { src: 'js/features/translator.js', key: 'Translator' },
       { src: 'js/features/mochi-shop.js', key: 'MochiShop' },
       { src: 'js/features/photo-studio.js', key: 'PhotoStudio' }
     ];
+    if (!this._deferredLoadingKeys) this._deferredLoadingKeys = new Set();
     const initMod = (key) => {
       const mod = window.Game && window.Game[key];
-      if (mod && typeof mod.init === 'function' && !mod.__v539Inited) {
-        mod.__v539Inited = true;
+      if (!mod || mod.__v539Inited) return;
+      mod.__v539Inited = true;
+      if (typeof mod.init === 'function') {
         try { mod.init(this); } catch (e) { console.warn('[deferred-feature] init failed:', key, e); }
+      }
+      if (window.Game && typeof window.Game.applyI18n === 'function') {
+        try { window.Game.applyI18n(document); } catch (e) {}
       }
     };
     const loadOne = (mod, retry) => {
-      if (window.Game && window.Game[mod.key]) { initMod(mod.key); return; }
+      if (window.Game && window.Game[mod.key]) {
+        initMod(mod.key);
+        return;
+      }
+      if (this._deferredLoadingKeys.has(mod.key)) return;
+      this._deferredLoadingKeys.add(mod.key);
       const s = document.createElement('script');
       s.src = mod.src + (ver ? `?v=${ver}` : '');
       s.async = true;
-      s.onload = () => initMod(mod.key);
-      s.onerror = () => { if (retry) setTimeout(() => loadOne(mod, false), 3000); };
+      s.onload = () => {
+        this._deferredLoadingKeys.delete(mod.key);
+        initMod(mod.key);
+      };
+      s.onerror = () => {
+        this._deferredLoadingKeys.delete(mod.key);
+        if (retry) setTimeout(() => loadOne(mod, false), 3000);
+      };
       document.head.appendChild(s);
     };
     const run = () => mods.forEach(mod => loadOne(mod, true));
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 1500 });
-    } else {
-      setTimeout(run, 600);
-    }
+    setTimeout(run, 180);
   }
 
   _trackFeatureMetric(featureKey) {
@@ -27624,6 +27648,8 @@ class OceanMetaverseApp {
 
     const chipRegistry = {};
     this._wardrobeChipRegistry = chipRegistry;
+    this._wardrobeThumbsHydrated = Boolean(this.isWardrobeOpen);
+    const TRANSPARENT_THUMB_PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     const makeChips = (containerId, list, key) => {
       const box = document.getElementById(containerId);
       box.innerHTML = '';
@@ -27645,7 +27671,11 @@ class OceanMetaverseApp {
         img.className = 'w-item-thumb';
         img.alt = item.label;
         img.draggable = false;
-        img.src = window.Game.getWardrobeItemThumbUrl(key, item.id, this._wardrobeThumbOpts());
+        img.dataset.thumbKey = key;
+        img.dataset.thumbId = item.id;
+        img.src = this._wardrobeThumbsHydrated
+          ? window.Game.getWardrobeItemThumbUrl(key, item.id, this._wardrobeThumbOpts())
+          : TRANSPARENT_THUMB_PLACEHOLDER;
         const label = document.createElement('span');
         label.className = 'w-item-label';
         label.textContent = item.label.replace(/^[^\s가-힣A-Za-z0-9]+\s/, '');
@@ -27820,11 +27850,30 @@ class OceanMetaverseApp {
     return { hairHex: hairP.hex, skinHex: skinP.hex };
   }
 
+  _ensureWardrobeThumbsHydrated() {
+    if (this._wardrobeThumbsHydrated) return;
+    this._wardrobeThumbsHydrated = true;
+    const regMap = this._wardrobeChipRegistry;
+    if (!regMap || !window.Game || typeof window.Game.getWardrobeItemThumbUrl !== 'function') return;
+    const thumbOpts = this._wardrobeThumbOpts();
+    Object.keys(regMap).forEach(key => {
+      const reg = regMap[key];
+      if (!reg || !reg.box || reg.type === 'swatch') return;
+      reg.box.querySelectorAll('.chip-btn img.w-item-thumb').forEach(img => {
+        const itemKey = img.dataset.thumbKey || key;
+        const itemId = img.dataset.thumbId || (img.closest('.chip-btn') && img.closest('.chip-btn').dataset.val);
+        if (itemId) {
+          img.src = window.Game.getWardrobeItemThumbUrl(itemKey, itemId, thumbOpts);
+        }
+      });
+    });
+  }
+
   _refreshWardrobeLocks() {
     this._renderSanctuaryDecorItems();
     const regMap = this._wardrobeChipRegistry;
     if (!regMap) return;
-    const thumbOpts = this._wardrobeThumbOpts();
+    const thumbOpts = this._wardrobeThumbsHydrated ? this._wardrobeThumbOpts() : null;
     Object.keys(regMap).forEach(key => {
       const reg = regMap[key];
       if (!reg || !reg.box) return;
@@ -27843,7 +27892,7 @@ class OceanMetaverseApp {
           if (el.querySelector) {
             const lockEl = el.querySelector('.w-item-lock');
             if (lockEl) this._renderWardrobeSpecialBadge(lockEl, item, locked);
-            if (item && (key === 'hairStyle' || key === 'eyeStyle')) {
+            if (this._wardrobeThumbsHydrated && item && (key === 'hairStyle' || key === 'eyeStyle')) {
               const img = el.querySelector('.w-item-thumb');
               if (img) img.src = window.Game.getWardrobeItemThumbUrl(key, item.id, thumbOpts);
             }
@@ -27855,6 +27904,7 @@ class OceanMetaverseApp {
   }
 
   openWardrobe() {
+    this._ensureWardrobeThumbsHydrated();
     this._closeQuickTalkPopover();
     if (this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true);

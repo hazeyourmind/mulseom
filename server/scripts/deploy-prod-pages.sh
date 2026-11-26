@@ -18,7 +18,7 @@ trap 'rm -rf "$TMP_PROD_DIR"' EXIT
 
 echo "📦 1/3. 운영계 배포용 임시 디렉토리 준비 중..."
 cp index.html privacy.html terms.html _headers .cfignore "$TMP_PROD_DIR/"
-for opt_asset in privacy_en.html terms_en.html asmr.html guide.html manifest.json sw.js robots.txt sitemap.xml favicon.svg favicon.ico metamoa-*.html; do
+for opt_asset in privacy_en.html terms_en.html privacy_ja.html terms_ja.html asmr.html guide.html manifest.json sw.js robots.txt sitemap.xml favicon.svg favicon.ico metamoa-*.html; do
   if [ -f "$opt_asset" ]; then
     cp "$opt_asset" "$TMP_PROD_DIR/"
   fi
@@ -28,6 +28,21 @@ mkdir -p "$TMP_PROD_DIR/css" "$TMP_PROD_DIR/js" "$TMP_PROD_DIR/js/features" "$TM
 cp css/style.css "$TMP_PROD_DIR/css/"
 cp -R js/vendor/* "$TMP_PROD_DIR/js/vendor/" 2>/dev/null || true
 cp -R locales/* "$TMP_PROD_DIR/locales/" 2>/dev/null || true
+node -e '
+  const fs = require("fs");
+  const path = require("path");
+  const dir = process.argv[1];
+  if (fs.existsSync(dir)) {
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith(".json")) continue;
+      const fp = path.join(dir, name);
+      const raw = fs.readFileSync(fp, "utf8");
+      const min = JSON.stringify(JSON.parse(raw));
+      fs.writeFileSync(fp, min, "utf8");
+      console.log(`  🌐 locales/${name} : ${Buffer.byteLength(raw)}B -> ${Buffer.byteLength(min)}B`);
+    }
+  }
+' "$TMP_PROD_DIR/locales"
 cp -R assets/* "$TMP_PROD_DIR/assets/" 2>/dev/null || true
 cp -R functions/* "$TMP_PROD_DIR/functions/" 2>/dev/null || true
 

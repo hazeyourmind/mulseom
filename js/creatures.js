@@ -8978,14 +8978,32 @@ class SeaCreaturesManager {
         clearTimeout(this._spawnDelayTimer);
         this._spawnDelayTimer = null;
       }
-      if (this.world && !this.world._underwaterPropsBuilt && typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
-        this.world.ensureUnderwaterPropsBuilt();
+      const app = window.oceanApp;
+      const isUnderwaterNow = Boolean(app && app.isUnderwater);
+      if (this.world && !this.world._underwaterPropsBuilt) {
+        if (isUnderwaterNow) {
+          if (typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
+            this.world.ensureUnderwaterPropsBuilt();
+          }
+        } else if (typeof this.world.startUnderwaterPropsBuildAsync === 'function') {
+          this.world.startUnderwaterPropsBuildAsync(() => {
+            if (!this._spawnComplete) {
+              if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(stepSpawnBatch);
+              } else {
+                setTimeout(stepSpawnBatch, 16);
+              }
+            }
+          });
+          return;
+        } else if (typeof this.world.ensureUnderwaterPropsBuilt === 'function') {
+          this.world.ensureUnderwaterPropsBuilt();
+        }
       }
-      const isPublicNow = this.activeSpace === 'public' || this._spawnAccelerated;
-      // 비공개 공간에서는 프레임당 3.2ms 이하(최대 2종)로 스파이크를 억제하고,
-      // 메인 해변(public)에서는 프레임당 10ms(최대 6종)로 빠르게 스폰 완료
-      const budgetMs = isPublicNow ? 10.0 : 3.2;
-      const maxPerFrame = isPublicNow ? 6 : 2;
+      // 물속 잠수 중에는 빠르게 스폰(12.0ms / 최대 8종)하고,
+      // 물 밖 육지 해변에서는 3.0ms / 최대 2종으로 제한하여 해변 산책 60프레임 반응성 유지
+      const budgetMs = isUnderwaterNow ? 12.0 : 3.0;
+      const maxPerFrame = isUnderwaterNow ? 8 : 2;
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       let spawnedThisFrame = 0;
 
@@ -9021,7 +9039,7 @@ class SeaCreaturesManager {
       }
     };
 
-    // 첫 WebGL 프레임과 초기 공간 전환·워밍업이 안정화된 1400ms 후 백그라운드 점진 스폰 시작
+    // 첫 WebGL 프레임 이후 수중 프롭 마이크로 분할 빌드에 이어 650ms 뒤 백그라운드 점진 스폰 시작
     this._spawnDelayTimer = setTimeout(() => {
       this._spawnDelayTimer = null;
       if (!this._spawnStarted && !this._spawnComplete) {
@@ -9031,7 +9049,7 @@ class SeaCreaturesManager {
           stepSpawnBatch();
         }
       }
-    }, 1400);
+    }, 650);
   }
 
   _assignEcologicalHabitats() {

@@ -37,7 +37,7 @@
   <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=145" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=606" />
+  <link rel="manifest" href="manifest.json?v=607" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -47,6 +47,74 @@
         var host = String(L.hostname || '').toLowerCase();
         var isDevHost = L.protocol === 'file:' || !host || host === 'localhost' || host === '127.0.0.1' || /^dev\.[a-z0-9-]+\.pages\.dev$/.test(host);
         var api = isDevHost ? 'https://mulseom-realtime-dev.hazeyourmind.workers.dev' : 'https://mulseom-realtime.hazeyourmind.workers.dev';
+        try {
+          var pc = document.createElement('link');
+          pc.rel = 'preconnect';
+          pc.href = api;
+          pc.crossOrigin = 'anonymous';
+          document.head.appendChild(pc);
+        } catch (e) {}
+        try {
+          var savedLang = '';
+          var urlLang = '';
+          try {
+            var sp = new URLSearchParams(L.search || '');
+            var qLang = String(sp.get('lang') || '').trim().toLowerCase();
+            if (qLang === 'ko' || qLang.indexOf('ko-') === 0 || qLang.indexOf('ko_') === 0) urlLang = 'ko';
+            else if (qLang === 'ja' || qLang.indexOf('ja-') === 0 || qLang.indexOf('ja_') === 0) urlLang = 'ja';
+            else if (qLang === 'en' || qLang.indexOf('en-') === 0 || qLang.indexOf('en_') === 0) urlLang = 'en';
+            if (urlLang) {
+              savedLang = urlLang;
+              try { localStorage.setItem('mulseom_lang', urlLang); } catch (e0) {}
+            }
+          } catch (e1) {}
+          if (!savedLang) {
+            try {
+              var rawStored = (localStorage.getItem('mulseom_lang') || '').toLowerCase();
+              if (rawStored === 'ko' || rawStored.indexOf('ko-') === 0 || rawStored.indexOf('ko_') === 0) savedLang = 'ko';
+              else if (rawStored === 'ja' || rawStored.indexOf('ja-') === 0 || rawStored.indexOf('ja_') === 0) savedLang = 'ja';
+              else if (rawStored === 'en' || rawStored.indexOf('en-') === 0 || rawStored.indexOf('en_') === 0) savedLang = 'en';
+            } catch (e2) {}
+          }
+          if (savedLang !== 'ko' && savedLang !== 'en' && savedLang !== 'ja') {
+            savedLang = 'en';
+            try {
+              var isKoTag = function (s) { s = String(s || '').toLowerCase(); return s === 'ko' || s.indexOf('ko-') === 0 || s.indexOf('ko_') === 0; };
+              var isJaTag = function (s) { s = String(s || '').toLowerCase(); return s === 'ja' || s.indexOf('ja-') === 0 || s.indexOf('ja_') === 0; };
+              var isEnTag = function (s) { s = String(s || '').toLowerCase(); return s === 'en' || s.indexOf('en-') === 0 || s.indexOf('en_') === 0; };
+              var navList = [];
+              if (N.languages && N.languages.length) {
+                for (var li = 0; li < N.languages.length; li++) navList.push(N.languages[li]);
+              }
+              var primaryLang = navList.length ? navList[0] : (N.language || N.userLanguage || '');
+              var hasKo = isKoTag(N.language) || isKoTag(N.userLanguage);
+              var hasJa = isJaTag(N.language) || isJaTag(N.userLanguage);
+              for (var lj = 0; lj < navList.length; lj++) {
+                if (isKoTag(navList[lj])) hasKo = true;
+                if (isJaTag(navList[lj])) hasJa = true;
+              }
+              var tzName = '';
+              try { tzName = String(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (e3) {}
+              if (isKoTag(primaryLang) || (hasKo && tzName === 'Asia/Seoul')) {
+                savedLang = 'ko';
+              } else if (isJaTag(primaryLang) || (hasJa && tzName === 'Asia/Tokyo') || (tzName === 'Asia/Tokyo' && !isEnTag(primaryLang))) {
+                savedLang = 'ja';
+              }
+            } catch (e4) {}
+          }
+          W.__mulseomLang = savedLang;
+          if (savedLang === 'ja' || savedLang === 'en') {
+            try { document.documentElement.lang = savedLang; } catch (e5) {}
+          }
+          if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
+            W.__mulseomEarlyLocaleFetch = {
+              lang: savedLang,
+              promise: fetch('locales/' + savedLang + '.json?v=607').then(function (r) {
+                return (r && r.ok) ? r.json() : null;
+              }).catch(function () { return null; })
+            };
+          }
+        } catch (eLang) {}
         var ua = String(N.userAgent || '');
         var standalone = false;
         try { standalone = (W.matchMedia && W.matchMedia('(display-mode: standalone)').matches) || N.standalone === true; } catch (e) {}
@@ -166,20 +234,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=606" />
+  <link rel="stylesheet" href="css/style.css?v=607" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=606" />
+  <link rel="preload" as="script" href="js/config.js?v=607" />
+  <link rel="preload" as="script" href="js/i18n.js?v=607" />
+  <link rel="preload" as="script" href="js/online.js?v=607" />
+  <link rel="preload" as="script" href="js/auth.js?v=607" />
+  <link rel="preload" as="script" href="js/sound.js?v=607" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/world.js?v=606" />
-  <link rel="preload" as="script" href="js/main.js?v=606" />
-  <!-- [v539] 나머지 동기 스크립트도 즉시 병렬 다운로드 시작 (실행 순서는 기존 그대로 유지) -->
-  <link rel="preload" as="script" href="js/i18n.js?v=606" />
-  <link rel="preload" as="script" href="js/online.js?v=606" />
-  <link rel="preload" as="script" href="js/auth.js?v=606" />
-  <link rel="preload" as="script" href="js/sound.js?v=606" />
-  <link rel="preload" as="script" href="js/character.js?v=606" />
-  <link rel="preload" as="script" href="js/species_data.js?v=606" />
-  <link rel="preload" as="script" href="js/creatures.js?v=606" />
+  <link rel="preload" as="script" href="js/character.js?v=607" />
+  <link rel="preload" as="script" href="js/world.js?v=607" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -5764,10 +5828,10 @@
       }
       window.__mulseomLang = savedLang;
       try {
-        if (window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
+        if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=606').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=607').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -5949,11 +6013,12 @@
           window.Game.CinematicIntro.onLoaderDismissed();
         }
         if (!loaderEl) return;
+        loaderEl.style.pointerEvents = 'none';
         loaderEl.classList.add('fade-out');
         if (hideTimer) clearTimeout(hideTimer);
         hideTimer = setTimeout(function () {
           if (loaderEl) loaderEl.classList.add('hidden');
-        }, 260);
+        }, 160);
       }
 
       function showDevPasswordGate() {
@@ -8129,10 +8194,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=606"></script>
-  <script src="js/i18n.js?v=606"></script>
-  <script src="js/online.js?v=606"></script>
-  <script src="js/auth.js?v=606"></script>
+  <script src="js/config.js?v=607"></script>
+  <script src="js/i18n.js?v=607"></script>
+  <script src="js/online.js?v=607"></script>
+  <script src="js/auth.js?v=607"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -8155,27 +8220,22 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=606"></script>
+  <script src="js/sound.js?v=607"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.startAudioIfAvailable(); window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=606"></script>
+  <script src="js/character.js?v=607"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=606"></script>
+  <script src="js/world.js?v=607"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=606"></script>
+  <script src="js/species_data.js?v=607"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=606"></script>
+  <script src="js/creatures.js?v=607"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/pwa-install.js?v=606"></script>
-  <script src="js/features/retention.js?v=606"></script>
-  <script src="js/features/fish-bond.js?v=606"></script>
-  <script src="js/features/ocean-lounge.js?v=606"></script>
-  <script src="js/features/wish-lantern.js?v=606"></script>
-  <!-- [v539] mochi-shop · photo-studio 는 첫 3D 프레임 이후 main.js 의 _loadDeferredFeatureModules()로 지연 로드 -->
-  <script src="js/features/cinematic-intro.js?v=606"></script>
-  <script src="js/features/translator.js?v=606"></script>
-  <script src="js/main.js?v=606"></script>
+  <script src="js/features/ocean-lounge.js?v=607"></script>
+  <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
+  <script src="js/features/cinematic-intro.js?v=607"></script>
+  <script src="js/main.js?v=607"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -8204,6 +8264,7 @@
         }
         var loaderEl = document.getElementById('loading-indicator');
         if (!loaderEl) return;
+        loaderEl.style.pointerEvents = '';
         loaderEl.classList.remove('hidden', 'fade-out');
         loaderEl.textContent = msg + ' ';
       }
@@ -8265,27 +8326,40 @@
                 showRetryError((isBootJa ? '画面の準備中に問題が発生しました: ' : (isBootEn ? 'Problem preparing the screen: ' : '화면 준비 중 문제가 생겼어요: ')) + (err && err.message ? err.message : err));
               }
             };
-            // 소셜 로그인 리다이렉트(#ms_signup / #ms_session) 포함 시 가입 확인창 응답 시간을 고려해 타임아웃을 15초로 부여하고,
-            // 혹시 워치독으로 먼저 시작되었더라도 부트 완료 즉시 로그인 프로필을 반영하고 시작 스튜디오를 닫음
+
+            // [v607] I18n.ready() 직렬 부트 대기 제거 — 로케일 JSON 도착 시 비블로킹으로 즉시 화면 반영
+            if (window.Game && window.Game.I18n && typeof window.Game.I18n.ready === 'function') {
+              window.Game.I18n.ready().then(function () {
+                if (window.oceanApp) {
+                  if (typeof window.Game.applyI18n === 'function') {
+                    try { window.Game.applyI18n(document); } catch (e) {}
+                  }
+                  if (typeof window.oceanApp.onLanguageChange === 'function' && typeof window.Game.I18n.getLang === 'function') {
+                    try { window.oceanApp.onLanguageChange(window.Game.I18n.getLang()); } catch (e) {}
+                  }
+                }
+              });
+            }
+
             var hasAuthHash = String(window.location.hash || '').indexOf('ms_s') >= 0;
-            var watchdogMs = hasAuthHash ? 15000 : 8500;
+            var auth = window.Game && window.Game.CloudAuth;
+            var bootPromise = window.__mulseomEarlyAuthBootPromise || (auth && typeof auth.boot === 'function' ? auth.boot() : null);
+
+            // 비로그인 일반 방문자는 네트워크 응답을 단 1ms도 기다리지 않고 즉시 3D 해변 시작!
+            if (!hasAuthHash && (!auth || (!auth.token && !auth._pendingSignupToken))) {
+              launch();
+              return;
+            }
+
+            // 소셜 로그인 리다이렉트(#ms_signup / #ms_session)는 15초, 저장 토큰 재방문자는 2.2초 워치독
+            var watchdogMs = hasAuthHash ? 15000 : 2200;
             var bootWatchdog = setTimeout(function () {
               if (window.__mulseomWaitingSignupConfirm) return;
               launch();
             }, watchdogMs);
-            var auth = window.Game && window.Game.CloudAuth;
-            var bootPromise = window.__mulseomEarlyAuthBootPromise || (auth && typeof auth.boot === 'function' ? auth.boot() : null);
-            var i18nReady = (window.Game && window.Game.I18n && typeof window.Game.I18n.ready === 'function')
-              ? Promise.race([
-                  window.Game.I18n.ready(),
-                  new Promise(function (r) { setTimeout(r, 1500); })
-                ])
-              : Promise.resolve();
+
             if (bootPromise && typeof bootPromise.then === 'function') {
-              Promise.all([
-                bootPromise.then(function () { return true; }, function () { return false; }),
-                i18nReady
-              ]).then(function () {
+              bootPromise.then(function () { return true; }, function () { return false; }).then(function () {
                 clearTimeout(bootWatchdog);
                 if (!launched) {
                   launch();
@@ -8294,10 +8368,8 @@
                 }
               });
             } else {
-              i18nReady.then(function () {
-                clearTimeout(bootWatchdog);
-                if (!launched) launch();
-              });
+              clearTimeout(bootWatchdog);
+              launch();
             }
           });
         });

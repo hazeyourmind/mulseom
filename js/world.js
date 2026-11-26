@@ -624,6 +624,11 @@ class IslandOceanWorld {
     this.secretSpots = [];
     this.reefPatchCenters = [];
     this._underwaterPropsBuilt = false;
+    this._underwaterBuildPrepared = false;
+    this._underwaterBuildRunning = false;
+    this._underwaterBuildQueue = [];
+    this._underwaterBuildCallbacks = [];
+    this._sanctuaryUnderwaterFloraBuilt = false;
     this.coralRestAnchors = [];
     this.kelpGatherAnchors = [];
     this.seabedHideouts = [];
@@ -758,19 +763,86 @@ class IslandOceanWorld {
     return true;
   }
 
-  ensureUnderwaterPropsBuilt() {
-    if (this._underwaterPropsBuilt) return false;
-    this._underwaterPropsBuilt = true;
+  _runUnderwaterBuildStep(task) {
+    if (typeof task !== 'function') return;
     const prevSpace = this.activeSpace;
     this.activeSpace = 'public';
     try {
-      this._buildUnderwaterProps();
-      this._compactPublicUnderwaterCoralGroup();
+      task();
     } catch (e) {
       console.warn('Underwater props build warning:', e);
     } finally {
       this.activeSpace = prevSpace;
     }
+  }
+
+  _flushUnderwaterBuildCallbacks() {
+    this._underwaterPropsBuilt = true;
+    this._underwaterBuildRunning = false;
+    const cbs = Array.isArray(this._underwaterBuildCallbacks) ? this._underwaterBuildCallbacks.splice(0) : [];
+    for (let i = 0; i < cbs.length; i++) {
+      if (typeof cbs[i] === 'function') {
+        try { cbs[i](); } catch (e) {}
+      }
+    }
+  }
+
+  startUnderwaterPropsBuildAsync(onDone) {
+    if (this._underwaterPropsBuilt) {
+      if (typeof onDone === 'function') {
+        try { onDone(); } catch (e) {}
+      }
+      return;
+    }
+    if (!Array.isArray(this._underwaterBuildCallbacks)) {
+      this._underwaterBuildCallbacks = [];
+    }
+    if (typeof onDone === 'function') {
+      this._underwaterBuildCallbacks.push(onDone);
+    }
+    this._prepareUnderwaterPropsBuildQueue();
+    if (this._underwaterBuildRunning) return;
+    this._underwaterBuildRunning = true;
+
+    const nowFn = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
+    const scheduleNext = (cb) => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(cb);
+      } else {
+        setTimeout(cb, 16);
+      }
+    };
+
+    const tick = () => {
+      if (this._underwaterPropsBuilt || !Array.isArray(this._underwaterBuildQueue) || this._underwaterBuildQueue.length === 0) {
+        this._flushUnderwaterBuildCallbacks();
+        return;
+      }
+      const budgetMs = 2.6;
+      const t0 = nowFn();
+      do {
+        const task = this._underwaterBuildQueue.shift();
+        if (task) this._runUnderwaterBuildStep(task);
+      } while (this._underwaterBuildQueue.length > 0 && (nowFn() - t0) < budgetMs);
+
+      if (this._underwaterBuildQueue.length > 0 && !this._underwaterPropsBuilt) {
+        scheduleNext(tick);
+      } else {
+        this._flushUnderwaterBuildCallbacks();
+      }
+    };
+
+    scheduleNext(tick);
+  }
+
+  ensureUnderwaterPropsBuilt() {
+    if (this._underwaterPropsBuilt) return false;
+    this._prepareUnderwaterPropsBuildQueue();
+    while (Array.isArray(this._underwaterBuildQueue) && this._underwaterBuildQueue.length > 0) {
+      const task = this._underwaterBuildQueue.shift();
+      if (task) this._runUnderwaterBuildStep(task);
+    }
+    this._flushUnderwaterBuildCallbacks();
     return true;
   }
 
@@ -1470,6 +1542,9 @@ class IslandOceanWorld {
   setActiveSpace(spaceId = 'public') {
     const next = spaceId || 'public';
     this.activeSpace = next;
+    if (next === 'my_sanctuary') {
+      this.ensureSanctuaryUnderwaterFloraBuilt();
+    }
     const isPublic = next === 'public';
     const hasOpenWater = isPublic || next === 'my_sanctuary';
     this.MAX_RADIUS = isPublic
@@ -11655,7 +11730,10 @@ class IslandOceanWorld {
   }
 
   // 화사한 파스텔 산호 화단과 싱그러운 초록 미역·해초 숲, 탁 트인 모래 물길이 조화롭게 어우러진 바닷속 생태 풍경!
-  _buildUnderwaterProps() {
+  _prepareUnderwaterPropsBuildQueue() {
+    if (this._underwaterBuildPrepared || this._underwaterPropsBuilt) return;
+    this._underwaterBuildPrepared = true;
+
     const THREE = window.THREE;
 
     // 칙칙함 없이 맑고 사랑스러운 파스텔 산호초 팔레트 (돌판 남발 제거 & 모래와 어우러지는 밝은 산호모래암)
@@ -11688,7 +11766,7 @@ class IslandOceanWorld {
       return s - Math.floor(s);
     };
 
-    // 1. 과밀하고 복잡했던 배치를 정돈하여 시원한 모래 여백을 살린 24곳 파스텔 산호 화원 패치 (렉 방지 & 개성 강화!)
+    // 1. 과밀하고 복잡했던 배치를 정돈하여 시원한 모래 여백을 살린 파스텔 산호 화원 패치 38곳 (패치당 1개 마이크로 작업)
     const patchDefs = [
       // 안쪽 라군 패치 리프 (r = 26.5 ~ 34.5m, 8곳)
       [0.22, 27.6, 5.2, 'lagoon', 0],
@@ -11735,7 +11813,9 @@ class IslandOceanWorld {
       [3.24, 66.8, 7.8, 'deep', 2]
     ];
 
-    patchDefs.forEach(([ang, dist, patchR, tier, famIdx], pIdx) => {
+    const tasks = [];
+
+    const buildSinglePatch = ([ang, dist, patchR, tier, famIdx], pIdx) => {
       const cx = Math.cos(ang) * dist;
       const cz = Math.sin(ang) * dist;
       if (isExcluded(cx, cz, patchR * 0.42)) return;
@@ -11852,101 +11932,126 @@ class IslandOceanWorld {
           this._createCoralFlowerbedPatch(fx, fy, fz, fam.sub, fam.accent, tier === 'deep' ? 1.04 : 0.92, this.publicUnderwaterCoralGroup, fam.rock);
         }
       }
+    };
+
+    patchDefs.forEach((def, pIdx) => {
+      tasks.push(() => buildSinglePatch(def, pIdx));
     });
 
-    // 1-b. 넓은 모래 물길과 깊은 해저 바닥 사이사이에 피어난 단독 파스텔 산호 꽃송이 34곳
-    for (let sIdx = 0; sIdx < 34; sIdx++) {
-      const isDeepScatter = sIdx >= 14;
-      const sAng = isDeepScatter
-        ? ((sIdx - 14) / 20) * Math.PI * 2 + 0.17
-        : (sIdx / 14) * Math.PI * 2 + 0.24;
-      const sDist = isDeepScatter
-        ? (54.0 + ((sIdx - 14) % 5) * 6.8 + hash01(sIdx * 37) * 3.5)
-        : (25.5 + (sIdx % 3) * 9.5 + hash01(sIdx * 31) * 3.0);
-      const sx = Math.cos(sAng) * sDist;
-      const sz = Math.sin(sAng) * sDist;
-      if (isExcluded(sx, sz, 0.8)) continue;
-      const rawSy = this.getGroundHeight(sx, sz, 'public');
-      if (rawSy > -1.38) continue;
-      const fam = isDeepScatter && sIdx % 2 === 0
-        ? deepFamilies[sIdx % deepFamilies.length]
-        : reefFamilies[sIdx % reefFamilies.length];
-      const sc = isDeepScatter ? 1.12 : 0.92;
-      const sy = this._getAnchoredSeabedY(sx, sz, 0.65 * sc, 'public', 0.12);
-      if (sIdx % 4 === 0) {
-        this._createJejuSoftCoralBouquet(sx, sy, sz, fam.main, fam.sub, sc, this.publicUnderwaterFloraGroup, 'public', fam.rock);
-      } else if (sIdx % 4 === 1) {
-        this._createStaghornThicket(sx, sy, sz, fam.sub, fam.accent, sc * 0.98, this.publicUnderwaterCoralGroup, fam.rock);
-      } else if (sIdx % 4 === 2) {
-        this._createDreamCrystalLotusGarden(sx, sy, sz, fam.main, fam.sub, fam.accent, sc * 0.96, this.publicUnderwaterCoralGroup, fam.rock);
-      } else {
-        this._createSeaFan(sx, sy, sz, fam.main, sc * 1.15, sAng + 0.8, this.publicUnderwaterFloraGroup, 'public', fam.rock);
-      }
-    }
-
-    // 2. 싱그러운 초록 미역·다시마·감태 숲 40곳 & 초록 잘피 풀밭 26곳 & 하늘거리는 리본 해초 26곳 (경사면 바닥 완전 밀착)
-    for (let kIdx = 0; kIdx < 40; kIdx++) {
-      let x, z;
-      if (kIdx < 24 && this.reefPatchCenters.length > 0) {
-        const refPatch = this.reefPatchCenters[kIdx % this.reefPatchCenters.length];
-        const angle = kIdx * 2.39996 + 0.72;
-        const offsetR = refPatch.radius * (0.62 + (kIdx % 3) * 0.22);
-        x = refPatch.x + Math.cos(angle) * offsetR;
-        z = refPatch.z + Math.sin(angle) * offsetR;
-      } else {
-        const angle = (kIdx - 24) * (Math.PI * 2 / 16) + 0.18;
-        const dist = 25.0 + (kIdx % 4) * 5.8;
-        x = Math.cos(angle) * dist;
-        z = Math.sin(angle) * dist;
-      }
-      if (isExcluded(x, z, 1.0)) continue;
-      const rawY = this.getGroundHeight(x, z, 'public');
-      if (rawY > -1.38) continue;
-      const y = this._getAnchoredSeabedY(x, z, 0.55, 'public', 0.12);
-      const kScale = y > -2.6 ? (0.95 + (kIdx % 2) * 0.14) : (1.14 + (kIdx % 3) * 0.15);
-      this._createWavyKelpCluster(x, y, z, this.publicUnderwaterFloraGroup, 'public', kScale);
-      if (Math.hypot(x, z) < 68.0) {
-        this.kelpGatherAnchors.push({
-          spotId: 'public',
-          x,
-          y: Math.min(-1.20, y + 1.25),
-          z
-        });
-      }
-    }
-
-    for (let sg = 0; sg < 26; sg++) {
-      const ang = (sg / 26) * Math.PI * 2 + 0.15;
-      const dist = 24.4 + (sg % 5) * 4.8 + hash01(sg * 13) * 1.8;
-      const sx = Math.cos(ang) * dist;
-      const sz = Math.sin(ang) * dist;
-      if (isExcluded(sx, sz, 0.8)) continue;
-      const rawSy = this.getGroundHeight(sx, sz, 'public');
-      if (rawSy > -1.22) continue;
-      const sy = this._getAnchoredSeabedY(sx, sz, 0.85, 'public', 0.14);
-      this._createSeagrassMeadowPatch(sx, sy, sz, 1.04 + (sg % 3) * 0.12, this.publicUnderwaterFloraGroup, 'public');
-      this.kelpGatherAnchors.push({
-        spotId: 'public',
-        x: sx,
-        y: Math.min(-1.05, sy + 0.78),
-        z: sz
+    // 1-b. 넓은 모래 물길과 깊은 해저 바닥 사이사이에 피어난 단독 파스텔 산호 꽃송이 34곳 (5곳씩 분할)
+    for (let sStart = 0; sStart < 34; sStart += 5) {
+      const sEnd = Math.min(34, sStart + 5);
+      tasks.push(() => {
+        for (let sIdx = sStart; sIdx < sEnd; sIdx++) {
+          const isDeepScatter = sIdx >= 14;
+          const sAng = isDeepScatter
+            ? ((sIdx - 14) / 20) * Math.PI * 2 + 0.17
+            : (sIdx / 14) * Math.PI * 2 + 0.24;
+          const sDist = isDeepScatter
+            ? (54.0 + ((sIdx - 14) % 5) * 6.8 + hash01(sIdx * 37) * 3.5)
+            : (25.5 + (sIdx % 3) * 9.5 + hash01(sIdx * 31) * 3.0);
+          const sx = Math.cos(sAng) * sDist;
+          const sz = Math.sin(sAng) * sDist;
+          if (isExcluded(sx, sz, 0.8)) continue;
+          const rawSy = this.getGroundHeight(sx, sz, 'public');
+          if (rawSy > -1.38) continue;
+          const fam = isDeepScatter && sIdx % 2 === 0
+            ? deepFamilies[sIdx % deepFamilies.length]
+            : reefFamilies[sIdx % reefFamilies.length];
+          const sc = isDeepScatter ? 1.12 : 0.92;
+          const sy = this._getAnchoredSeabedY(sx, sz, 0.65 * sc, 'public', 0.12);
+          if (sIdx % 4 === 0) {
+            this._createJejuSoftCoralBouquet(sx, sy, sz, fam.main, fam.sub, sc, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+          } else if (sIdx % 4 === 1) {
+            this._createStaghornThicket(sx, sy, sz, fam.sub, fam.accent, sc * 0.98, this.publicUnderwaterCoralGroup, fam.rock);
+          } else if (sIdx % 4 === 2) {
+            this._createDreamCrystalLotusGarden(sx, sy, sz, fam.main, fam.sub, fam.accent, sc * 0.96, this.publicUnderwaterCoralGroup, fam.rock);
+          } else {
+            this._createSeaFan(sx, sy, sz, fam.main, sc * 1.15, sAng + 0.8, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+          }
+        }
       });
     }
 
-    for (let i = 0; i < 26; i++) {
-      const angle = i * 2.39996 + 0.45;
-      const dist = 25.6 + (i % 6) * 6.2;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
-      if (isExcluded(x, z, 0.6)) continue;
-      const rawY = this.getGroundHeight(x, z, 'public');
-      if (rawY > -1.32) continue;
-      const y = this._getAnchoredSeabedY(x, z, 0.45, 'public', 0.12);
-      this._createSeaweed(x, y, z, this.publicUnderwaterFloraGroup, 'public');
+    // 2. 싱그러운 초록 미역·다시마·감태 숲 40곳 (6곳씩 분할)
+    for (let kStart = 0; kStart < 40; kStart += 6) {
+      const kEnd = Math.min(40, kStart + 6);
+      tasks.push(() => {
+        for (let kIdx = kStart; kIdx < kEnd; kIdx++) {
+          let x, z;
+          if (kIdx < 24 && this.reefPatchCenters.length > 0) {
+            const refPatch = this.reefPatchCenters[kIdx % this.reefPatchCenters.length];
+            const angle = kIdx * 2.39996 + 0.72;
+            const offsetR = refPatch.radius * (0.62 + (kIdx % 3) * 0.22);
+            x = refPatch.x + Math.cos(angle) * offsetR;
+            z = refPatch.z + Math.sin(angle) * offsetR;
+          } else {
+            const angle = (kIdx - 24) * (Math.PI * 2 / 16) + 0.18;
+            const dist = 25.0 + (kIdx % 4) * 5.8;
+            x = Math.cos(angle) * dist;
+            z = Math.sin(angle) * dist;
+          }
+          if (isExcluded(x, z, 1.0)) continue;
+          const rawY = this.getGroundHeight(x, z, 'public');
+          if (rawY > -1.38) continue;
+          const y = this._getAnchoredSeabedY(x, z, 0.55, 'public', 0.12);
+          const kScale = y > -2.6 ? (0.95 + (kIdx % 2) * 0.14) : (1.14 + (kIdx % 3) * 0.15);
+          this._createWavyKelpCluster(x, y, z, this.publicUnderwaterFloraGroup, 'public', kScale);
+          if (Math.hypot(x, z) < 68.0) {
+            this.kelpGatherAnchors.push({
+              spotId: 'public',
+              x,
+              y: Math.min(-1.20, y + 1.25),
+              z
+            });
+          }
+        }
+      });
     }
 
-    // 4. 바닷속 황금 보석모둠상자 10곳 (얕은 산호초·중수심·심해 골고루 배치 — 구형 분홍 조개 제거)
+    // 초록 잘피 풀밭 26곳 (6곳씩 분할)
+    for (let sgStart = 0; sgStart < 26; sgStart += 6) {
+      const sgEnd = Math.min(26, sgStart + 6);
+      tasks.push(() => {
+        for (let sg = sgStart; sg < sgEnd; sg++) {
+          const ang = (sg / 26) * Math.PI * 2 + 0.15;
+          const dist = 24.4 + (sg % 5) * 4.8 + hash01(sg * 13) * 1.8;
+          const sx = Math.cos(ang) * dist;
+          const sz = Math.sin(ang) * dist;
+          if (isExcluded(sx, sz, 0.8)) continue;
+          const rawSy = this.getGroundHeight(sx, sz, 'public');
+          if (rawSy > -1.22) continue;
+          const sy = this._getAnchoredSeabedY(sx, sz, 0.85, 'public', 0.14);
+          this._createSeagrassMeadowPatch(sx, sy, sz, 1.04 + (sg % 3) * 0.12, this.publicUnderwaterFloraGroup, 'public');
+          this.kelpGatherAnchors.push({
+            spotId: 'public',
+            x: sx,
+            y: Math.min(-1.05, sy + 0.78),
+            z: sz
+          });
+        }
+      });
+    }
 
+    // 하늘거리는 리본 해초 26곳 (8곳씩 분할)
+    for (let swStart = 0; swStart < 26; swStart += 8) {
+      const swEnd = Math.min(26, swStart + 8);
+      tasks.push(() => {
+        for (let i = swStart; i < swEnd; i++) {
+          const angle = i * 2.39996 + 0.45;
+          const dist = 25.6 + (i % 6) * 6.2;
+          const x = Math.cos(angle) * dist;
+          const z = Math.sin(angle) * dist;
+          if (isExcluded(x, z, 0.6)) continue;
+          const rawY = this.getGroundHeight(x, z, 'public');
+          if (rawY > -1.32) continue;
+          const y = this._getAnchoredSeabedY(x, z, 0.45, 'public', 0.12);
+          this._createSeaweed(x, y, z, this.publicUnderwaterFloraGroup, 'public');
+        }
+      });
+    }
+
+    // 4. 바닷속 황금 보석모둠상자 17곳 (단일 마이크로 작업)
     const chestSpots = [
       // 메인 해변 정면·좌우 산호초 앞바다 (잠수 즉시 발견하기 쉬운 여울·산호초 구간)
       [0.92, 27.2],
@@ -11968,93 +12073,115 @@ class IslandOceanWorld {
       [5.25, 44.0],
       [5.95, 76.5]
     ];
-    chestSpots.forEach(([ang, dist], idx) => {
-      const cx = Math.cos(ang) * dist;
-      const cz = Math.sin(ang) * dist;
-      const cy = this.getGroundHeight(cx, cz, 'public');
-      if (cy > -1.5) return;
-      if (this.underwaterBubbleSpring && Math.hypot(cx - this.underwaterBubbleSpring.x, cz - this.underwaterBubbleSpring.z) < 4.5) return;
-      const faceBeachYaw = Math.atan2(-cx, -cz) + ((idx % 3) - 1) * 0.25;
-      this._createTreasureChest(cx, cz, faceBeachYaw);
+    tasks.push(() => {
+      chestSpots.forEach(([ang, dist], idx) => {
+        const cx = Math.cos(ang) * dist;
+        const cz = Math.sin(ang) * dist;
+        const cy = this.getGroundHeight(cx, cz, 'public');
+        if (cy > -1.5) return;
+        if (this.underwaterBubbleSpring && Math.hypot(cx - this.underwaterBubbleSpring.x, cz - this.underwaterBubbleSpring.z) < 4.5) return;
+        const faceBeachYaw = Math.atan2(-cx, -cz) + ((idx % 3) - 1) * 0.25;
+        this._createTreasureChest(cx, cz, faceBeachYaw);
+      });
     });
 
     // 5. 바닷속을 은은하게 부유하는 미세 자연 해양 플랑크톤(Marine Snow & Bioluminescence) 280개
-    const spCount = 280;
-    const spGeo = new THREE.BufferGeometry();
-    const spPos = new Float32Array(spCount * 3);
-    const spCols = new Float32Array(spCount * 3);
-    const spPalette = [
-      new THREE.Color('#cbeff2'),
-      new THREE.Color('#e8f6f8'),
-      new THREE.Color('#b6e6e0'),
-      new THREE.Color('#f4efe4')
-    ];
-    for (let i = 0; i < spCount; i++) {
-      const a = i * 2.39996;
-      const r = 25.0 + (i % 20) * 2.3 + Math.sin(i * 0.7) * 1.4;
-      const sx = Math.cos(a) * r;
-      const sz = Math.sin(a) * r;
-      const gy = this.getGroundHeight(sx, sz, 'public');
-      const sy = Math.min(-0.85, gy + 0.65 + (i % 7) * 0.68);
-      spPos[i * 3] = sx;
-      spPos[i * 3 + 1] = sy;
-      spPos[i * 3 + 2] = sz;
-      const c = spPalette[i % spPalette.length];
-      spCols[i * 3] = c.r;
-      spCols[i * 3 + 1] = c.g;
-      spCols[i * 3 + 2] = c.b;
-    }
-    spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-    spGeo.setAttribute('color', new THREE.BufferAttribute(spCols, 3));
-    const spDotTex = window.Game.createBakedTexture(64, 64, ctx => {
-      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-      g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-      g.addColorStop(0.45, 'rgba(225, 246, 250, 0.55)');
-      g.addColorStop(1.0, 'rgba(225, 246, 250, 0.0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 64);
-    });
-    this.reefStarlightPlankton = new THREE.Points(
-      spGeo,
-      new THREE.PointsMaterial({
-        size: 0.26,
-        map: spDotTex,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.62,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
-    );
-    this.publicSpaceGroup.add(this.reefStarlightPlankton);
-
-    // 6. 문어·꽃게·광어·가오리·붕장어·곰치가 몸을 숨기는 자연 암초 바위틈 굴 · 모래 보금자리 · 해저 단지 56곳 (모래 물길 가장자리에 자연 배치!)
-    const hideoutPattern = ['crevice', 'hollow', 'pot', 'crevice', 'hollow'];
-    for (let hIdx = 0; hIdx < 56; hIdx++) {
-      const ang = hIdx * 2.39996 + 0.19;
-      const dist = hIdx < 42
-        ? (28.5 + (hIdx % 7) * 5.2)
-        : (65.5 + ((hIdx - 42) % 3) * 4.4);
-      let hx = Math.cos(ang) * dist;
-      let hz = Math.sin(ang) * dist;
-      if (isExcluded(hx, hz, 0.9)) continue;
-      let hy = this.getGroundHeight(hx, hz, 'public');
-      if (hy > -2.35) continue;
-      const kind = hideoutPattern[hIdx % hideoutPattern.length];
-      const baseScale = dist > 62 ? 1.20 : (1.04 + (hIdx % 3) * 0.08);
-      const testPos = { x: hx, y: hy + 0.35, z: hz };
-      for (let p = 0; p < 3; p++) {
-        this.resolveUnderwaterObstacles(testPos, 2.25 * baseScale, 'public');
+    tasks.push(() => {
+      if (this.reefStarlightPlankton) return;
+      const spCount = 280;
+      const spGeo = new THREE.BufferGeometry();
+      const spPos = new Float32Array(spCount * 3);
+      const spCols = new Float32Array(spCount * 3);
+      const spPalette = [
+        new THREE.Color('#cbeff2'),
+        new THREE.Color('#e8f6f8'),
+        new THREE.Color('#b6e6e0'),
+        new THREE.Color('#f4efe4')
+      ];
+      for (let i = 0; i < spCount; i++) {
+        const a = i * 2.39996;
+        const r = 25.0 + (i % 20) * 2.3 + Math.sin(i * 0.7) * 1.4;
+        const sx = Math.cos(a) * r;
+        const sz = Math.sin(a) * r;
+        const gy = this.getGroundHeight(sx, sz, 'public');
+        const sy = Math.min(-0.85, gy + 0.65 + (i % 7) * 0.68);
+        spPos[i * 3] = sx;
+        spPos[i * 3 + 1] = sy;
+        spPos[i * 3 + 2] = sz;
+        const c = spPalette[i % spPalette.length];
+        spCols[i * 3] = c.r;
+        spCols[i * 3 + 1] = c.g;
+        spCols[i * 3 + 2] = c.b;
       }
-      hx = testPos.x;
-      hz = testPos.z;
-      if (isExcluded(hx, hz, 0.9)) continue;
-      hy = this._getAnchoredSeabedY(hx, hz, 1.55 * baseScale, 'public', 0.24);
-      if (hy > -2.35) continue;
-      const faceOutwardYaw = Math.atan2(hx, hz);
-      const rotY = faceOutwardYaw + ((hIdx % 5) - 2) * 0.24;
-      this._createSeabedHideout(hx, hy, hz, kind, rotY, baseScale);
+      spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+      spGeo.setAttribute('color', new THREE.BufferAttribute(spCols, 3));
+      const spDotTex = window.Game.createBakedTexture(64, 64, ctx => {
+        const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        g.addColorStop(0.45, 'rgba(225, 246, 250, 0.55)');
+        g.addColorStop(1.0, 'rgba(225, 246, 250, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+      });
+      this.reefStarlightPlankton = new THREE.Points(
+        spGeo,
+        new THREE.PointsMaterial({
+          size: 0.26,
+          map: spDotTex,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      this.publicSpaceGroup.add(this.reefStarlightPlankton);
+    });
+
+    // 6. 문어·꽃게·광어·가오리·붕장어·곰치가 몸을 숨기는 자연 암초 바위틈 굴 · 모래 보금자리 · 해저 단지 56곳 (6곳씩 분할)
+    const hideoutPattern = ['crevice', 'hollow', 'pot', 'crevice', 'hollow'];
+    for (let hStart = 0; hStart < 56; hStart += 6) {
+      const hEnd = Math.min(56, hStart + 6);
+      tasks.push(() => {
+        for (let hIdx = hStart; hIdx < hEnd; hIdx++) {
+          const ang = hIdx * 2.39996 + 0.19;
+          const dist = hIdx < 42
+            ? (28.5 + (hIdx % 7) * 5.2)
+            : (65.5 + ((hIdx - 42) % 3) * 4.4);
+          let hx = Math.cos(ang) * dist;
+          let hz = Math.sin(ang) * dist;
+          if (isExcluded(hx, hz, 0.9)) continue;
+          let hy = this.getGroundHeight(hx, hz, 'public');
+          if (hy > -2.35) continue;
+          const kind = hideoutPattern[hIdx % hideoutPattern.length];
+          const baseScale = dist > 62 ? 1.20 : (1.04 + (hIdx % 3) * 0.08);
+          const testPos = { x: hx, y: hy + 0.35, z: hz };
+          for (let p = 0; p < 3; p++) {
+            this.resolveUnderwaterObstacles(testPos, 2.25 * baseScale, 'public');
+          }
+          hx = testPos.x;
+          hz = testPos.z;
+          if (isExcluded(hx, hz, 0.9)) continue;
+          hy = this._getAnchoredSeabedY(hx, hz, 1.55 * baseScale, 'public', 0.24);
+          if (hy > -2.35) continue;
+          const faceOutwardYaw = Math.atan2(hx, hz);
+          const rotY = faceOutwardYaw + ((hIdx % 5) - 2) * 0.24;
+          this._createSeabedHideout(hx, hy, hz, kind, rotY, baseScale);
+        }
+      });
     }
+
+    // 마지막 작업: 수중 산호 그룹 정적 병합 및 완료 마킹
+    tasks.push(() => {
+      this._compactPublicUnderwaterCoralGroup();
+      this._underwaterPropsBuilt = true;
+    });
+
+    this._underwaterBuildQueue = tasks;
+  }
+
+  _buildUnderwaterProps() {
+    this.ensureUnderwaterPropsBuilt();
   }
 
   // 엽상 스크롤 장미산호(Montipora foliosa / Turbinaria) 3단 나선 소용돌이 화관 & 별꽃 산호충 정원
@@ -17588,12 +17715,123 @@ class IslandOceanWorld {
       sanctRealm.add(rg);
     });
 
-    // 내 해변 아지트 앞바다 수중 산호 화원: 메인 해변(public)과 100% 동일한 산호·해초 생성 함수 & 파스텔 팔레트(reefFamilies) 재사용!
-    // 한곳에 몰리지 않고 앞바다 전역(r = 12.2m ~ 29.5m)에 모래 여백을 두고 듬성듬성 고르게 퍼지도록 배치!
+    // 내 해변 아지트 앞바다 수중 산호 화원: 메인 해변 부팅 시에는 그룹 골격만 두고 개인 해변 진입 시 ensureSanctuaryUnderwaterFloraBuilt()로 지연 생성!
     this.sanctuaryUnderwaterCoralGroup = new THREE.Group();
     this.sanctuaryUnderwaterFloraGroup = new THREE.Group();
     sanctRealm.add(this.sanctuaryUnderwaterCoralGroup);
     sanctRealm.add(this.sanctuaryUnderwaterFloraGroup);
+    this._sanctuaryUnderwaterFloraBuilt = false;
+
+    const sx = 0.0;
+    const sz = 0.0;
+    const sy = this._getRealmGroundHeight('my_sanctuary', sx, sz);
+    const group = new THREE.Group();
+    group.position.set(sx, sy, sz);
+
+    // 기존 단계 호환용 빈 그룹 유지
+    const lv2Group = new THREE.Group();
+    const lv3Group = new THREE.Group();
+    const lv4Group = new THREE.Group();
+    const lv5Group = new THREE.Group();
+    group.add(lv2Group, lv3Group, lv4Group, lv5Group);
+
+    const hitDisk = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.6, 3.6, 2.2, 16),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitDisk.position.y = 0.9;
+    group.add(hitDisk);
+    sanctRealm.add(group);
+
+    // 플레이어가 직접 좋아하는 파라솔·해변의자·해먹·조개 몇 개를 두는 아지트 소품 그룹
+    this.sanctuaryCustomGroup = new THREE.Group();
+    sanctRealm.add(this.sanctuaryCustomGroup);
+    this.placedSanctuaryDecors = [];
+
+    // 소품을 잡고 끌거나 선택했을 때 모래 위에 스르르 피어나는 부드러운 원형 자리 표시
+    if (!this._sanctPlacementRingTex) {
+      this._sanctPlacementRingTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.48);
+        g.addColorStop(0.0, 'rgba(255, 252, 240, 0.16)');
+        g.addColorStop(0.62, 'rgba(165, 243, 235, 0.12)');
+        g.addColorStop(0.80, 'rgba(255, 255, 255, 0.72)');
+        g.addColorStop(0.90, 'rgba(130, 236, 224, 0.55)');
+        g.addColorStop(1.0, 'rgba(130, 236, 224, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+    const placeRingGeo = new THREE.PlaneGeometry(2.0, 2.0);
+    placeRingGeo.rotateX(-Math.PI / 2);
+    this.sanctuaryPlacementRingMat = new THREE.MeshBasicMaterial({
+      map: this._sanctPlacementRingTex,
+      color: 0xf7fffe,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    this.sanctuaryPlacementRing = new THREE.Mesh(placeRingGeo, this.sanctuaryPlacementRingMat);
+    this.sanctuaryPlacementRing.visible = false;
+    sanctRealm.add(this.sanctuaryPlacementRing);
+    this._sanctRingState = {
+      active: false,
+      dragging: false,
+      x: 0,
+      y: sy + 0.03,
+      z: 0,
+      radius: 1.0,
+      opacity: 0
+    };
+
+    // ── [나만의 물고기 시스템] 물가 '진주 조개 요람' + 바닷속 '반짝이 먹이(빛방울)' + 물고기 유영 그룹 ──
+    this._buildSanctuaryClamCradleAndFoodOrbs(sanctRealm, sy);
+
+    this.sanctuary = {
+      isSeparateSpace: true,
+      isBeachCove: true,
+      spaceId: 'my_sanctuary',
+      x: sx,
+      y: sy,
+      z: sz,
+      level: 1,
+      group,
+      hitMesh: hitDisk,
+      lv2Group,
+      lv3Group,
+      lv4Group,
+      lv5Group,
+      crownCrystal: null,
+      bubbles: null,
+      coveFoamRing,
+      coveWaveRing,
+      coveCausticRing,
+      coveCausticMat,
+      coveCausticRing2,
+      coveCausticMat2,
+      entryPos: { x: 0.0, y: 0.85, z: 4.68, lookX: 0.0, lookZ: -1.5 },
+      seat: {
+        seatKindId: 'beach_chair',
+        mode: 'lie',
+        buttonLabel: _worldT('world.rest.canopy_lie', null, '🛏️ 눕기'),
+        seatLabel: _worldT('world.rest.canopy_label', null, '화이트 캐노피 데이베드에 누워 쉬기'),
+        worldX: 0.85,
+        worldY: sy + 0.34,
+        worldZ: -0.42,
+        faceAngle: -0.12
+      }
+    };
+
+    // 첫 방문 시에도 휑하지 않고 포근한 애착이 느껴지도록 기본 아늑 배치(파라솔 1 + 의자 1 + 조개 3) 세팅
+    this.applyDefaultSanctuaryStarter(true);
+  }
+
+  ensureSanctuaryUnderwaterFloraBuilt() {
+    if (this._sanctuaryUnderwaterFloraBuilt) return false;
+    if (!this.sanctuaryUnderwaterCoralGroup || !this.sanctuaryUnderwaterFloraGroup) return false;
+    this._sanctuaryUnderwaterFloraBuilt = true;
 
     const reefFamilies = [
       { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#a8d6ea' }, // 벚꽃 핑크 & 베이비 로즈 & 레몬 버터
@@ -17710,110 +17948,16 @@ class IslandOceanWorld {
       }
     }
 
-    const sx = 0.0;
-    const sz = 0.0;
-    const sy = this._getRealmGroundHeight('my_sanctuary', sx, sz);
-    const group = new THREE.Group();
-    group.position.set(sx, sy, sz);
-
-    // 기존 단계 호환용 빈 그룹 유지
-    const lv2Group = new THREE.Group();
-    const lv3Group = new THREE.Group();
-    const lv4Group = new THREE.Group();
-    const lv5Group = new THREE.Group();
-    group.add(lv2Group, lv3Group, lv4Group, lv5Group);
-
-    const hitDisk = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.6, 3.6, 2.2, 16),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitDisk.position.y = 0.9;
-    group.add(hitDisk);
-    sanctRealm.add(group);
-
-    // 플레이어가 직접 좋아하는 파라솔·해변의자·해먹·조개 몇 개를 두는 아지트 소품 그룹
-    this.sanctuaryCustomGroup = new THREE.Group();
-    sanctRealm.add(this.sanctuaryCustomGroup);
-    this.placedSanctuaryDecors = [];
-
-    // 소품을 잡고 끌거나 선택했을 때 모래 위에 스르르 피어나는 부드러운 원형 자리 표시
-    if (!this._sanctPlacementRingTex) {
-      this._sanctPlacementRingTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
-        ctx.clearRect(0, 0, w, h);
-        const cx = w * 0.5;
-        const cy = h * 0.5;
-        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.48);
-        g.addColorStop(0.0, 'rgba(255, 252, 240, 0.16)');
-        g.addColorStop(0.62, 'rgba(165, 243, 235, 0.12)');
-        g.addColorStop(0.80, 'rgba(255, 255, 255, 0.72)');
-        g.addColorStop(0.90, 'rgba(130, 236, 224, 0.55)');
-        g.addColorStop(1.0, 'rgba(130, 236, 224, 0.0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
+    const BU = window.Game && window.Game.BatchUtils;
+    if (BU && typeof BU.compactStaticGroup === 'function' && this.sanctuaryUnderwaterCoralGroup.children.length > 0) {
+      BU.compactStaticGroup(this.sanctuaryUnderwaterCoralGroup, {
+        sectorSize: 28,
+        minBatchSize: 1,
+        flattenSingle: true,
+        freezeStatic: true
       });
     }
-    const placeRingGeo = new THREE.PlaneGeometry(2.0, 2.0);
-    placeRingGeo.rotateX(-Math.PI / 2);
-    this.sanctuaryPlacementRingMat = new THREE.MeshBasicMaterial({
-      map: this._sanctPlacementRingTex,
-      color: 0xf7fffe,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false
-    });
-    this.sanctuaryPlacementRing = new THREE.Mesh(placeRingGeo, this.sanctuaryPlacementRingMat);
-    this.sanctuaryPlacementRing.visible = false;
-    sanctRealm.add(this.sanctuaryPlacementRing);
-    this._sanctRingState = {
-      active: false,
-      dragging: false,
-      x: 0,
-      y: sy + 0.03,
-      z: 0,
-      radius: 1.0,
-      opacity: 0
-    };
-
-    // ── [나만의 물고기 시스템] 물가 '진주 조개 요람' + 바닷속 '반짝이 먹이(빛방울)' + 물고기 유영 그룹 ──
-    this._buildSanctuaryClamCradleAndFoodOrbs(sanctRealm, sy);
-
-    this.sanctuary = {
-      isSeparateSpace: true,
-      isBeachCove: true,
-      spaceId: 'my_sanctuary',
-      x: sx,
-      y: sy,
-      z: sz,
-      level: 1,
-      group,
-      hitMesh: hitDisk,
-      lv2Group,
-      lv3Group,
-      lv4Group,
-      lv5Group,
-      crownCrystal: null,
-      bubbles: null,
-      coveFoamRing,
-      coveWaveRing,
-      coveCausticRing,
-      coveCausticMat,
-      coveCausticRing2,
-      coveCausticMat2,
-      entryPos: { x: 0.0, y: 0.85, z: 4.68, lookX: 0.0, lookZ: -1.5 },
-      seat: {
-        seatKindId: 'beach_chair',
-        mode: 'lie',
-        buttonLabel: _worldT('world.rest.canopy_lie', null, '🛏️ 눕기'),
-        seatLabel: _worldT('world.rest.canopy_label', null, '화이트 캐노피 데이베드에 누워 쉬기'),
-        worldX: 0.85,
-        worldY: sy + 0.34,
-        worldZ: -0.42,
-        faceAngle: -0.12
-      }
-    };
-
-    // 첫 방문 시에도 휑하지 않고 포근한 애착이 느껴지도록 기본 아늑 배치(파라솔 1 + 의자 1 + 조개 3) 세팅
-    this.applyDefaultSanctuaryStarter(true);
+    return true;
   }
 
   setSanctuaryPlacementRing(item, isDragging = false) {
@@ -23875,7 +24019,7 @@ class IslandOceanWorld {
     }
 
     // 5. 나만의 해변 아지트(기본 지형·식생 + 단계별 확장 그룹 + 수중 산호 화원) 정적 병합
-    if (this.sanctuaryUnderwaterCoralGroup) {
+    if (this.sanctuaryUnderwaterCoralGroup && this.sanctuaryUnderwaterCoralGroup.children.length > 0) {
       BU.compactStaticGroup(this.sanctuaryUnderwaterCoralGroup, {
         sectorSize: 28,
         minBatchSize: 1,

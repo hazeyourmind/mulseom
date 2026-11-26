@@ -362,7 +362,7 @@
   }
 
   function resolveLocaleVersion() {
-    var localeVer = '606';
+    var localeVer = '607';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');
@@ -496,12 +496,21 @@
     initialReadyPromise = loadLocale(currentLang).then(function (dict) {
       if (bootSeq !== langSwitchSeq) return dict;
       syncLoadedCatalogs(currentLang);
+      var notifyBootLocaleApplied = function () {
+        applyI18n(document);
+        if (window.oceanApp && typeof window.oceanApp.onLanguageChange === 'function') {
+          try { window.oceanApp.onLanguageChange(currentLang); } catch (e) {}
+        }
+        try {
+          window.dispatchEvent(new CustomEvent('mulseom:langchange', { detail: { lang: currentLang } }));
+        } catch (e) {}
+      };
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
-          if (bootSeq === langSwitchSeq) applyI18n(document);
+          if (bootSeq === langSwitchSeq) notifyBootLocaleApplied();
         }, { once: true });
       } else {
-        applyI18n(document);
+        notifyBootLocaleApplied();
       }
       return dict;
     });
