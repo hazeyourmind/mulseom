@@ -24038,9 +24038,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '609';
+      ver = m ? m[1] : '610';
     } catch (e) {
-      ver = '609';
+      ver = '610';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },

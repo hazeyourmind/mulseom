@@ -1207,9 +1207,6 @@
         }
         const peerKey = peer.id || (peer.cfg && peer.cfg.name) || 'peer';
         const peerPos = peer.char.group.position;
-        const myX = this.app.playerPos ? this.app.playerPos.x : 0;
-        const myZ = this.app.playerPos ? this.app.playerPos.z : 0;
-        const distToPeer = Math.hypot((peerPos.x || 0) - myX, (peerPos.z || 0) - myZ);
 
         const throwMatch = /^ol_sk_t_([mp]\d+)_([mp]\d+)$/.exec(actionCode);
         if (throwMatch) {
@@ -1239,10 +1236,6 @@
               lastPacketAt: typeof performance !== 'undefined' ? performance.now() : Date.now()
             });
           }
-          if (distToPeer <= 22 && this.app.sound && typeof this.app.sound.playStoneSkipThrow === 'function') {
-            const pan = Math.max(-0.35, Math.min(0.35, (startX - myX) * 0.08));
-            this.app.sound.playStoneSkipThrow(pan);
-          }
           return true;
         }
 
@@ -1258,11 +1251,6 @@
           const hitZ = rsg ? rsg.endZ : 16.5;
 
           this._spawnWaterSkipRippleAndSplash(hitX, hitZ, isPerfect);
-
-          if (distToPeer <= 24 && this.app.sound && typeof this.app.sound.playStoneSkipBounce === 'function') {
-            const skipPan = Math.max(-0.35, Math.min(0.35, (hitX - myX) * 0.08));
-            this.app.sound.playStoneSkipBounce(combo, isPerfect, skipPan);
-          }
 
           if (peer.label && typeof this.app.showSpeechBubble === 'function') {
             const lang = getLang();
@@ -1315,15 +1303,9 @@
 
         const sinkMatch = /^ol_sk_s_(\d{1,3})_([mp]\d+)_([mp]\d+)$/.exec(actionCode);
         if (sinkMatch) {
-          const combo = Math.max(0, Math.min(999, Number(sinkMatch[1]) || 0));
           const sx = decCoord(sinkMatch[2]);
           const sz = decCoord(sinkMatch[3]);
           this._spawnWaterSkipRippleAndSplash(sx, sz, false);
-
-          if (distToPeer <= 24 && this.app.sound && typeof this.app.sound.playStoneSkipFinish === 'function') {
-            const sinkPan = Math.max(-0.35, Math.min(0.35, (sx - myX) * 0.08));
-            this.app.sound.playStoneSkipFinish(combo, sinkPan);
-          }
 
           const rsg = this.remoteSkips.get(peerKey);
           if (rsg) {
