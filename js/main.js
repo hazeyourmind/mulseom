@@ -17954,6 +17954,39 @@ class OceanMetaverseApp {
         this.openFishCustomizingDrawer();
       });
     }
+    const obsRaiseMineBtn = document.getElementById('obs-raise-mine-btn');
+    if (obsRaiseMineBtn) {
+      obsRaiseMineBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (typeof this._dismissStarterControlHint === 'function') {
+          this._dismissStarterControlHint();
+        }
+        if (this.sound) {
+          this.sound.ensureReady();
+          this.sound.playPop();
+        }
+        if (this.swimTogetherSession && typeof this.stopSwimTogether === 'function') {
+          this.stopSwimTogether(true);
+        }
+        this.closeCreatureObservePanel();
+        const openEggCradleNow = () => {
+          if (
+            this.activeSpace === 'my_sanctuary' &&
+            !this.visitingNeighborSanctuary &&
+            this._isFirstFishPending() &&
+            typeof this.approachClamCradle === 'function'
+          ) {
+            this.approachClamCradle(true);
+          }
+        };
+        if ((this.activeSpace !== 'my_sanctuary' || this.visitingNeighborSanctuary) && typeof this.visitCoralSanctuary === 'function') {
+          this.visitCoralSanctuary(false, { spawnNearCradle: true, silentToast: true });
+          setTimeout(openEggCradleNow, 520);
+        } else {
+          setTimeout(openEggCradleNow, 180);
+        }
+      });
+    }
     if (obsBuddyBtn) {
       obsBuddyBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -18664,9 +18697,14 @@ class OceanMetaverseApp {
     const giftBtn = document.getElementById('obs-gift-btn');
     const buddyBtn = document.getElementById('obs-buddy-btn');
     const customBtn = document.getElementById('obs-custom-btn');
+    const raiseMineBtn = document.getElementById('obs-raise-mine-btn');
     const actionRow = document.getElementById('obs-action-row');
     if (customBtn) customBtn.classList.add('hidden');
-    if (actionRow) actionRow.style.gridTemplateColumns = '';
+    if (raiseMineBtn) raiseMineBtn.classList.add('hidden');
+    if (actionRow) {
+      actionRow.classList.remove('remote-three-cols');
+      actionRow.style.gridTemplateColumns = '';
+    }
 
     const isCustomObs = Boolean((c.isMyPublicCustomFish && c.fishRef) || (c.isRemoteCustomFish && c.fishData));
     panel.classList.toggle('is-custom-fish-header', isCustomObs);
@@ -18836,12 +18874,30 @@ class OceanMetaverseApp {
           descEl.classList.add('hidden');
         }
       }
+      const canShowRaiseMine = typeof this._isFirstFishPending === 'function'
+        ? Boolean(this._isFirstFishPending())
+        : !(
+            (Array.isArray(this.myCustomFishes) && this.myCustomFishes.length > 0) ||
+            (Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.length > 0)
+          );
       if (actionRow) {
         if (isBuddyLocked || isCradleBaby) {
+          if (canShowRaiseMine) {
+            actionRow.classList.add('coral-two-cols');
+            actionRow.classList.remove('remote-three-cols');
+            actionRow.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+          } else {
+            actionRow.classList.remove('coral-two-cols');
+            actionRow.classList.remove('remote-three-cols');
+            actionRow.style.gridTemplateColumns = 'minmax(0, 1fr)';
+          }
+        } else if (canShowRaiseMine) {
           actionRow.classList.remove('coral-two-cols');
-          actionRow.style.gridTemplateColumns = 'minmax(0, 1fr)';
+          actionRow.classList.add('remote-three-cols');
+          actionRow.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
         } else {
           actionRow.classList.add('coral-two-cols');
+          actionRow.classList.remove('remote-three-cols');
           actionRow.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
         }
       }
@@ -18874,6 +18930,20 @@ class OceanMetaverseApp {
           } else {
             this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께유영')}</span>`);
           }
+        }
+      }
+      if (raiseMineBtn) {
+        if (canShowRaiseMine) {
+          raiseMineBtn.classList.remove('hidden');
+          const raiseLabel = mulseomT('observe.raise_mine_btn', null, '나도 키우기');
+          const raiseAria = mulseomT('observe.raise_mine_aria', null, '내 프라이빗 해변에서 나만의 아기 물고기 키우기');
+          raiseMineBtn.setAttribute('aria-label', raiseAria);
+          this._setHtmlIfChanged(
+            raiseMineBtn,
+            `<svg class="obs-raise-egg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2C8.2 3.2 5.5 8.1 5.5 13.3a6.5 6.5 0 0 0 13 0C18.5 8.1 15.8 3.2 12 3.2z" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round"></path><path d="M8.5 13.5c1.2-1.1 2.4-1.1 3.5 0s2.3 1.1 3.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg><span class="obs-btn-main">${raiseLabel}</span>`
+          );
+        } else {
+          raiseMineBtn.classList.add('hidden');
         }
       }
       if (giftBtn) {
@@ -23937,9 +24007,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '607';
+      ver = m ? m[1] : '608';
     } catch (e) {
-      ver = '607';
+      ver = '608';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },

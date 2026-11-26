@@ -1263,6 +1263,8 @@
     "remote_pet_reply_3": "반가워! 나랑 나란히 바닷속 산책도 할래? 🌊",
     "remote_pet_starsand": "헤헤 간지러워! 고마워서 별모래 3개를 줄게 ⭐",
     "species_rarity_common": "일반",
+    "raise_mine_btn": "나도 키우기",
+    "raise_mine_aria": "내 프라이빗 해변에서 나만의 아기 물고기 키우기",
     "swim_btn": "함께유영",
     "swim_busy": "유영 중",
     "swim_countdown": "유영 {sec}초",
