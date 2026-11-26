@@ -20351,16 +20351,7 @@ class OceanMetaverseApp {
           if (sanctPeers.length > 0) {
             const pHits = this.raycaster.intersectObjects(sanctPeers.map(n => n.hitMesh).filter(Boolean), false);
             if (pHits.length > 0 && pHits[0].object && pHits[0].object.userData && pHits[0].object.userData.npc) {
-              const npc = pHits[0].object.userData.npc;
-              const dx = npc.char.group.position.x - this.playerPos.x;
-              const dz = npc.char.group.position.z - this.playerPos.z;
-              this.playerRotY = Math.atan2(dx, dz);
-              this.player.group.rotation.y = this.playerRotY;
-              if (!this.isLyingOnTowel && !this.isPlayerResting) {
-                this.player.triggerWave(2.0);
-              }
-              this._spawnPairBubbleRingBetween(this.playerPos, npc.char.group.position);
-              this.openDiverCardPopover(npc);
+              this._interactWithRemotePeer(pHits[0].object.userData.npc);
               return;
             }
           }
@@ -20382,6 +20373,29 @@ class OceanMetaverseApp {
           if (tappedSwing === this.activeSanctuaryRestItem) {
             this._pumpActiveMoonSwing(0);
             return;
+          }
+        }
+        if (!this.isSanctuaryDecorating && (this.isPlayerResting || this.isLyingOnTowel)) {
+          const seatedClickedDecor = typeof this.world.pickPlacedSanctuaryDecor === 'function'
+            ? this.world.pickPlacedSanctuaryDecor(this.raycaster, 48, true)
+            : null;
+          if (seatedClickedDecor && typeof this.world.getSanctuaryRestDescriptor === 'function') {
+            const tapFloor = this.world.pickRealmFloorPoint(this.raycaster);
+            const refX = tapFloor && Number.isFinite(tapFloor.x) ? tapFloor.x : (this.playerPos ? this.playerPos.x : null);
+            const refZ = tapFloor && Number.isFinite(tapFloor.z) ? tapFloor.z : (this.playerPos ? this.playerPos.z : null);
+            const rawSeatDesc = this.world.getSanctuaryRestDescriptor(seatedClickedDecor, refX, refZ);
+            if (rawSeatDesc) {
+              const candSeats = Array.isArray(rawSeatDesc.seats) && rawSeatDesc.seats.length > 0
+                ? rawSeatDesc.seats.slice().sort((a, b) => Math.hypot(a.worldX - (refX || 0), a.worldZ - (refZ || 0)) - Math.hypot(b.worldX - (refX || 0), b.worldZ - (refZ || 0)))
+                : [rawSeatDesc];
+              for (let si = 0; si < candSeats.length; si++) {
+                const seatedOcc = this._findOccupantAtSanctuarySeat(candSeats[si]);
+                if (seatedOcc && seatedOcc.peer && seatedOcc.peer.isRemotePlayer) {
+                  this._interactWithRemotePeer(seatedOcc.peer);
+                  return;
+                }
+              }
+            }
           }
         }
         if (!this.isSanctuaryDecorating && !this.isPlayerResting && !this.isLyingOnTowel) {
@@ -20414,6 +20428,10 @@ class OceanMetaverseApp {
               this._pendingSanctuaryRestProp = null;
               this._pendingSanctuaryRestSeatDesc = null;
               this.targetWalkPoint = null;
+              if (occ.peer && occ.peer.isRemotePlayer) {
+                this._interactWithRemotePeer(occ.peer);
+                return;
+              }
               if (this.sound) {
                 this.sound.ensureReady();
                 this.sound.playPop();
@@ -20742,6 +20760,14 @@ class OceanMetaverseApp {
         return;
       }
 
+      // 물 밖(해변·수면)에서 다각도로 볼 때 불투명한 모래섬 뒤편 바닷속 생물·시설·다이버가 모래를 뚫고 잘못 클릭되지 않도록 차폐 거리 선계산
+      const preTerrainHits = (this.waterState !== 'underwater' && this.world && this.world.terrainMesh)
+        ? this.raycaster.intersectObject(this.world.terrainMesh, false)
+        : [];
+      const solidSandDist = (preTerrainHits.length > 0 && preTerrainHits[0].point && preTerrainHits[0].point.y > -0.18)
+        ? preTerrainHits[0].distance
+        : Infinity;
+
       // [공개 맵 C] 0) 비밀 바다 이정표(소라 포털) 터치 · 스파클라 통/푯말 터치 · 해변 선베드/의자/돗자리 터치 · 모닥불 좌석 터치 · 조개편지 터치
       if (this.waterState !== 'underwater') {
         if (this.world && typeof this.world.pickMapSignpost === 'function' && this.world.pickMapSignpost(this.raycaster, 42)) {
@@ -20963,17 +20989,33 @@ class OceanMetaverseApp {
             return;
           }
         }
-        const pickedSunbed = (!this.isPlayerResting && !this.isOnJellyfishTrampoline && this.world && typeof this.world.pickPublicSunbed === 'function')
+        // [v609] 실제 접속 다이버 클릭을 의자·선베드·모닥불 좌석보다 최우선 판정 (착석 중이든 서 있든 자리 이동 없이 즉시 정보 카드 오픈!)
+        const remotePeersNow = this._getActiveSpaceRemotePeers();
+        if (remotePeersNow.length > 0) {
+          const remoteHits = this.raycaster.intersectObjects(remotePeersNow.map(n => n.hitMesh).filter(Boolean), false);
+          const remoteHit = remoteHits.find(h => h && h.distance <= solidSandDist + 1.6 && h.object && h.object.userData && h.object.userData.npc && h.object.userData.npc.isRemotePlayer);
+          if (remoteHit) {
+            this._interactWithRemotePeer(remoteHit.object.userData.npc);
+            return;
+          }
+        }
+        const pickedSunbed = (!this.isOnJellyfishTrampoline && this.world && typeof this.world.pickPublicSunbed === 'function')
           ? this.world.pickPublicSunbed(this.raycaster, 42)
           : null;
-        if (pickedSunbed && !this.isPlayerResting) {
+        if (pickedSunbed) {
+          const sunbedOccEarly = this._findSeatOccupantAt(pickedSunbed.worldX, pickedSunbed.worldZ, 0.82);
+          if (sunbedOccEarly && sunbedOccEarly.peer && sunbedOccEarly.peer.isRemotePlayer) {
+            this._pendingPublicSunbed = null;
+            this.targetWalkPoint = null;
+            this._interactWithRemotePeer(sunbedOccEarly.peer);
+            return;
+          }
+          if (this.isPlayerResting || this.isLyingOnTowel) {
+            return;
+          }
           this._sparklerBucketSelected = false;
           this._approachingSparklerBucket = false;
           this.closeDiverCardPopover();
-          if (this.isLyingOnTowel && this.lyingOnPublicSunbed === pickedSunbed) {
-            this.toggleBeachTowelRest(true, false);
-            return;
-          }
           if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.yieldSeatForPlayer === 'function') {
             window.Game.OceanLounge.yieldSeatForPlayer(pickedSunbed);
           }
@@ -20981,6 +21023,10 @@ class OceanMetaverseApp {
           if (sunbedOcc) {
             this._pendingPublicSunbed = null;
             this.targetWalkPoint = null;
+            if (sunbedOcc.peer && sunbedOcc.peer.isRemotePlayer) {
+              this._interactWithRemotePeer(sunbedOcc.peer);
+              return;
+            }
             this.sound.ensureReady();
             this.sound.playPop();
             this.showToast('🪑', mulseomT('hud.seat_occupied_title', { name: sunbedOcc.name }, `${sunbedOcc.name}님이 쉬고 있는 자리예요`), mulseomT('hud.seat_occupied_other_desc', null, '비어 있는 다른 의자나 쉼터를 이용해 주세요!'));
@@ -20990,12 +21036,6 @@ class OceanMetaverseApp {
           if (this.waterState === 'land' && dBed <= 3.1) {
             this.lieOnPublicSunbed(pickedSunbed);
           } else {
-            if (this.isLyingOnTowel) {
-              this.toggleBeachTowelRest(true, true);
-            }
-            if (this.isPlayerResting) {
-              this._standUpFromHotSpring(false);
-            }
             this._pendingPublicSunbed = pickedSunbed;
             this.followingCreature = null;
             this.approachingCreature = null;
@@ -21015,28 +21055,31 @@ class OceanMetaverseApp {
           }
           return;
         }
-        if (!this.isPlayerResting && !this.isLyingOnTowel && !this.isOnJellyfishTrampoline && this.world && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
+        if (!this.isOnJellyfishTrampoline && this.world && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
           const pickedSeat = this.world.pickHotSpringSeat(this.raycaster, 58);
           if (pickedSeat) {
+            const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === pickedSeat.index);
+            const seatOcc = this._findSeatOccupantAt(pickedSeat.worldX, pickedSeat.worldZ, 0.78) ||
+              (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || mulseomT('common.diver_fallback', null, '다이버') } : null);
+            if (seatOcc && seatOcc.peer && seatOcc.peer.isRemotePlayer) {
+              this._pendingCampfireSeat = null;
+              this.targetWalkPoint = null;
+              this._interactWithRemotePeer(seatOcc.peer);
+              return;
+            }
+            if (this.isPlayerResting || this.isLyingOnTowel) {
+              return;
+            }
             this.clearPendingHotSpringSeat();
             this._sparklerBucketSelected = false;
             this._approachingSparklerBucket = false;
             this.closeDiverCardPopover();
-            if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === pickedSeat.index) {
-              return;
-            }
-            const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === pickedSeat.index);
-            const seatOcc = this._findSeatOccupantAt(pickedSeat.worldX, pickedSeat.worldZ, 0.78) ||
-              (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || mulseomT('common.diver_fallback', null, '다이버') } : null);
             if (seatOcc) {
               this._pendingCampfireSeat = null;
               this.targetWalkPoint = null;
               this.sound.playPop();
               this.showToast('🔥', mulseomT('hud.seat_occupied_title', { name: seatOcc.name }, `${seatOcc.name}님이 쉬고 있는 자리예요`), mulseomT('hud.seat_occupied_campfire_desc', null, '비어 있는 다른 의자를 눌러보세요!'));
               return;
-            }
-            if (this.isLyingOnTowel) {
-              this.toggleBeachTowelRest(true, true);
             }
             const dSeat = this.playerPos ? Math.hypot(this.playerPos.x - pickedSeat.worldX, this.playerPos.z - pickedSeat.worldZ) : 99;
             if (this.waterState === 'land' && dSeat <= 4.2) {
@@ -21064,14 +21107,6 @@ class OceanMetaverseApp {
           }
         }
       }
-
-      // 물 밖(해변·수면)에서 다각도로 볼 때 불투명한 모래섬 뒤편 바닷속 생물·시설이 모래를 뚫고 잘못 클릭되지 않도록 차폐 거리 계산
-      const preTerrainHits = (this.waterState !== 'underwater' && this.world && this.world.terrainMesh)
-        ? this.raycaster.intersectObject(this.world.terrainMesh, false)
-        : [];
-      const solidSandDist = (preTerrainHits.length > 0 && preTerrainHits[0].point && preTerrainHits[0].point.y > -0.18)
-        ? preTerrainHits[0].distance
-        : Infinity;
 
       // 1-A) 황금 보석모둠상자 & 대왕 진주조개 클릭 시 주변 산호·물고기에 가리지 않고 최우선으로 상자가 있는 곳으로 다가가서 보석 획득!
       const clickedProp = (!this.isPlayerResting && !this.isLyingOnTowel && !this.isOnJellyfishTrampoline && this.world && typeof this.world.findInteractiveProp === 'function')
@@ -21208,83 +21243,79 @@ class OceanMetaverseApp {
       const activePublicNpcs = this.npcs.filter(n => n && !n._densityHidden);
       const publicDivers = activePublicNpcs.concat(this._getActiveSpaceRemotePeers());
       const npcHits = this.raycaster.intersectObjects(publicDivers.map(n => n.hitMesh).filter(Boolean), false);
+      const remotePriorityHit = npcHits.find(h => h && h.distance <= solidSandDist + 1.6 && h.object && h.object.userData && h.object.userData.npc && h.object.userData.npc.isRemotePlayer);
+      if (remotePriorityHit) {
+        this._interactWithRemotePeer(remotePriorityHit.object.userData.npc);
+        return;
+      }
       if (npcHits.length > 0 && npcHits[0].distance <= solidSandDist + 0.5) {
         const npc = npcHits[0].object.userData.npc;
         if (npc) {
+          if (npc.isRemotePlayer) {
+            this._interactWithRemotePeer(npc);
+            return;
+          }
           const dx = npc.char.group.position.x - this.playerPos.x;
           const dz = npc.char.group.position.z - this.playerPos.z;
           if (!this.isLyingOnTowel && !this.isPlayerResting) {
             this.playerRotY = Math.atan2(dx, dz);
             this.player.group.rotation.y = this.playerRotY;
-          }
-
-          if (npc.isRemotePlayer) {
-            if (!this.isLyingOnTowel && !this.isPlayerResting) {
-              this.player.triggerWave(2.0);
-            } else {
-              this.player.triggerHappy(1.6);
-            }
+            this.player.triggerWave(2.2);
           } else {
-            if (!this.isLyingOnTowel && !this.isPlayerResting) {
-              this.player.triggerWave(2.2);
-            } else {
-              this.player.triggerHappy(1.8);
-            }
-            if (npc.cfg.mode === 'beach_towel') {
-              npc.char.triggerHappy(2.0);
-            } else {
-              npc.pauseTimer = 3.0;
-              npc.faceTargetPos = this.playerPos.clone();
-              npc.char.triggerWave(2.4);
-            }
-            const msg = typeof this._getResidentMoodGreeting === 'function'
-              ? this._getResidentMoodGreeting(npc)
-              : ((npc.cfg && Array.isArray(npc.cfg.greetings) && npc.cfg.greetings.length > 0)
-                ? npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)]
-                : '');
-            if (msg) {
-              this.showSpeechBubble(npc.label, msg, 4.2);
-            }
+            this.player.triggerHappy(1.8);
+          }
+          if (npc.cfg.mode === 'beach_towel') {
+            npc.char.triggerHappy(2.0);
+          } else {
+            npc.pauseTimer = 3.0;
+            npc.faceTargetPos = this.playerPos.clone();
+            npc.char.triggerWave(2.4);
+          }
+          const msg = typeof this._getResidentMoodGreeting === 'function'
+            ? this._getResidentMoodGreeting(npc)
+            : ((npc.cfg && Array.isArray(npc.cfg.greetings) && npc.cfg.greetings.length > 0)
+              ? npc.cfg.greetings[Math.floor(Math.random() * npc.cfg.greetings.length)]
+              : '');
+          if (msg) {
+            this.showSpeechBubble(npc.label, msg, 4.2);
           }
 
           this._spawnPairBubbleRingBetween(this.playerPos, npc.char.group.position);
           const mid = new THREE.Vector3().addVectors(this.playerPos, npc.char.group.position).multiplyScalar(0.5);
           this.creaturesMgr.spawnGiantWhaleBubble(mid);
           this.sound.playCoopWhaleBubble(mid);
-
-          if (npc.isRemotePlayer) {
-            this.openDiverCardPopover(npc);
-          } else {
-            this.closeDiverCardPopover();
-          }
+          this.closeDiverCardPopover();
           return;
         }
       }
 
       this.closeDiverCardPopover();
 
-      // 4-A) 해변 모닥불 라운지 개별 의자 터치 시: 휴식/타올 중에는 자동으로 일어나지 않고, 서 있을 때만 즉시 착석!
-      if (!this.isPlayerResting && !this.isLyingOnTowel && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
+      // 4-A) 해변 모닥불 라운지 개별 의자 터치 시: 실제 접속자 점유 시 즉시 카드 오픈, 빈 좌석은 서 있을 때만 착석!
+      if (!this.isOnJellyfishTrampoline && this.world.hotSpring && typeof this.world.pickHotSpringSeat === 'function') {
         const pickedSeat = this.world.pickHotSpringSeat(this.raycaster, 58);
         if (pickedSeat) {
-          this.clearPendingHotSpringSeat();
-          this._sparklerBucketSelected = false;
-          this._approachingSparklerBucket = false;
-          if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === pickedSeat.index) {
-            return;
-          }
           const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === pickedSeat.index);
           const seatOcc = this._findSeatOccupantAt(pickedSeat.worldX, pickedSeat.worldZ, 0.78) ||
             (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || mulseomT('common.diver_fallback', null, '다이버') } : null);
+          if (seatOcc && seatOcc.peer && seatOcc.peer.isRemotePlayer) {
+            this._pendingCampfireSeat = null;
+            this.targetWalkPoint = null;
+            this._interactWithRemotePeer(seatOcc.peer);
+            return;
+          }
+          if (this.isPlayerResting || this.isLyingOnTowel) {
+            return;
+          }
+          this.clearPendingHotSpringSeat();
+          this._sparklerBucketSelected = false;
+          this._approachingSparklerBucket = false;
           if (seatOcc) {
             this._pendingCampfireSeat = null;
             this.targetWalkPoint = null;
             this.sound.playPop();
             this.showToast('🔥', mulseomT('hud.seat_occupied_title', { name: seatOcc.name }, `${seatOcc.name}님이 쉬고 있는 자리예요`), mulseomT('hud.seat_occupied_campfire_desc', null, '비어 있는 다른 의자를 눌러보세요!'));
             return;
-          }
-          if (this.isLyingOnTowel) {
-            this.toggleBeachTowelRest(true, true);
           }
           const dSeat = this.playerPos ? Math.hypot(this.playerPos.x - pickedSeat.worldX, this.playerPos.z - pickedSeat.worldZ) : 99;
           if (this.waterState === 'land' && dSeat <= 4.2) {
@@ -24007,9 +24038,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '608';
+      ver = m ? m[1] : '609';
     } catch (e) {
-      ver = '608';
+      ver = '609';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },
@@ -25291,6 +25322,39 @@ class OceanMetaverseApp {
     const sendBtn = document.getElementById('proximity-chat-send-btn');
     if (inputEl && inputEl.disabled) inputEl.disabled = false;
     if (sendBtn && sendBtn.disabled) sendBtn.disabled = false;
+  }
+
+  _interactWithRemotePeer(peer) {
+    if (!peer || !peer.isRemotePlayer || !peer.char || !peer.char.group) return false;
+    const THREE = window.THREE;
+    const isSeatedNow = Boolean(this.isLyingOnTowel || this.isPlayerResting);
+    if (!isSeatedNow) {
+      if (this.playerPos && this.player && this.player.group) {
+        const dx = peer.char.group.position.x - this.playerPos.x;
+        const dz = peer.char.group.position.z - this.playerPos.z;
+        this.playerRotY = Math.atan2(dx, dz);
+        this.player.group.rotation.y = this.playerRotY;
+      }
+      if (this.player && typeof this.player.triggerWave === 'function') {
+        this.player.triggerWave(2.0);
+      }
+    } else if (this.player && typeof this.player.triggerHappy === 'function') {
+      this.player.triggerHappy(1.6);
+    }
+    if (typeof this._spawnPairBubbleRingBetween === 'function' && this.playerPos) {
+      this._spawnPairBubbleRingBetween(this.playerPos, peer.char.group.position);
+    }
+    if (THREE && this.playerPos) {
+      const mid = new THREE.Vector3().addVectors(this.playerPos, peer.char.group.position).multiplyScalar(0.5);
+      if (this.creaturesMgr && typeof this.creaturesMgr.spawnGiantWhaleBubble === 'function') {
+        this.creaturesMgr.spawnGiantWhaleBubble(mid);
+      }
+      if (this.sound && typeof this.sound.playCoopWhaleBubble === 'function') {
+        this.sound.playCoopWhaleBubble(mid);
+      }
+    }
+    this.openDiverCardPopover(peer);
+    return true;
   }
 
   openDiverCardPopover(npc) {
@@ -34399,6 +34463,44 @@ class OceanMetaverseApp {
       }
     };
     hit.userData.npc = peerObj;
+    if (label && label.tag) {
+      let tagDownX = 0;
+      let tagDownY = 0;
+      let tagDownAt = 0;
+      let lastTagOpenAt = 0;
+      const tryOpenPeerCardFromTag = (e) => {
+        if (this.isWardrobeOpen || this.isChillMode || this.isSkyViewMode || this.isSanctuaryDecorating) return;
+        if (!this.remotePeers || this.remotePeers.get(peerObj.id) !== peerObj) return;
+        if (label.hiddenSpace || !this._isPeerInSameSpace(peerObj) || !peerObj.char || !peerObj.char.group || !peerObj.char.group.visible) return;
+        const nowMs = Date.now();
+        if (nowMs - lastTagOpenAt < 240) return;
+        lastTagOpenAt = nowMs;
+        if (e) e.stopPropagation();
+        if (this.sound && typeof this.sound.ensureReady === 'function') {
+          this.sound.ensureReady();
+        }
+        this._interactWithRemotePeer(peerObj);
+      };
+      label.tag.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        tagDownX = e.clientX;
+        tagDownY = e.clientY;
+        tagDownAt = Date.now();
+      });
+      label.tag.addEventListener('pointerup', e => {
+        e.stopPropagation();
+        if (!tagDownAt) return;
+        const dist = Math.hypot(e.clientX - tagDownX, e.clientY - tagDownY);
+        tagDownAt = 0;
+        if (dist <= 12) {
+          tryOpenPeerCardFromTag(e);
+        }
+      });
+      label.tag.addEventListener('click', e => {
+        e.stopPropagation();
+        tryOpenPeerCardFromTag(e);
+      });
+    }
     if (this.remotePeers && this.remotePeers.size > 0) {
       const stalePeerIds = [];
       const newOwnerId = peerObj.ownerId ? String(peerObj.ownerId) : '';
