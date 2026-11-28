@@ -1299,7 +1299,9 @@
     "watermark_buddy": " · 단짝 {name}",
     "watermark_me": "나",
     "watermark_stats": "머문 시간 {mins}분 · 남긴 조개편지 {shells}개",
-    "watermark_today": "🌊 오늘의 바다 · {date}"
+    "watermark_today": "🌊 오늘의 바다 · {date}",
+    "layout_four": "네컷",
+    "layout_story": "스토리 한 장"
   },
   "sanctuary": {
     "btn_cancel": "저장하지 않고 나가기",

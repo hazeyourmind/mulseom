@@ -1027,7 +1027,13 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       readyUsers: 0,
       abandonUses: 0,
       abandonUsers: 0,
+      firstInputUses: 0,
+      firstInputUsers: 0,
+      firstMoveUses: 0,
+      firstMoveUsers: 0,
       readyRatePct: 0,
+      firstMoveRatePct: 0,
+      postReadyNoMoveUses: 0,
       avgStartsPerUser: 0,
       abandonBuckets: { u0_3s: 0, u3_6s: 0, u6_10s: 0, u10sPlus: 0 },
       byEnv: [],
@@ -1080,7 +1086,18 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       const getEnvEntry = (env) => {
         let entry = envMap.get(env);
         if (!entry) {
-          entry = { env, startUses: 0, startUsers: 0, readyUses: 0, readyUsers: 0, abandonUses: 0 };
+          entry = {
+            env,
+            startUses: 0,
+            startUsers: 0,
+            readyUses: 0,
+            readyUsers: 0,
+            abandonUses: 0,
+            firstInputUses: 0,
+            firstInputUsers: 0,
+            firstMoveUses: 0,
+            firstMoveUsers: 0
+          };
           envMap.set(env, entry);
         }
         return entry;
@@ -1099,10 +1116,16 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
         } else if (key === 'boot_abandon') {
           bootFunnel.abandonUses = uses;
           bootFunnel.abandonUsers = dailyUsers;
+        } else if (key === 'first_input') {
+          bootFunnel.firstInputUses = uses;
+          bootFunnel.firstInputUsers = dailyUsers;
+        } else if (key === 'first_move') {
+          bootFunnel.firstMoveUses = uses;
+          bootFunnel.firstMoveUsers = dailyUsers;
         } else if (abandonBucketKeyMap[key]) {
           bootFunnel.abandonBuckets[abandonBucketKeyMap[key]] = uses;
         } else {
-          const envMatch = /^(boot_start|boot_ready|boot_abandon):([a-z0-9_]+)$/.exec(key);
+          const envMatch = /^(boot_start|boot_ready|boot_abandon|first_input|first_move):([a-z0-9_]+)$/.exec(key);
           if (envMatch) {
             const entry = getEnvEntry(envMatch[2]);
             if (envMatch[1] === 'boot_start') {
@@ -1111,8 +1134,14 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
             } else if (envMatch[1] === 'boot_ready') {
               entry.readyUses += uses;
               entry.readyUsers += dailyUsers;
-            } else {
+            } else if (envMatch[1] === 'boot_abandon') {
               entry.abandonUses += uses;
+            } else if (envMatch[1] === 'first_input') {
+              entry.firstInputUses += uses;
+              entry.firstInputUsers += dailyUsers;
+            } else if (envMatch[1] === 'first_move') {
+              entry.firstMoveUses += uses;
+              entry.firstMoveUsers += dailyUsers;
             }
           } else if (RETENTION_HOOK_KEYS.has(key)) {
             if (uses > 0) bootFunnel.retentionHooks.push({ key, uses, dailyUsers });
@@ -1124,14 +1153,20 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       bootFunnel.readyRatePct = bootFunnel.startUses > 0
         ? Math.round((bootFunnel.readyUses / bootFunnel.startUses) * 1000) / 10
         : 0;
+      bootFunnel.firstMoveRatePct = bootFunnel.readyUses > 0
+        ? Math.round((bootFunnel.firstMoveUses / bootFunnel.readyUses) * 1000) / 10
+        : 0;
+      bootFunnel.postReadyNoMoveUses = Math.max(0, bootFunnel.readyUses - bootFunnel.firstMoveUses);
       bootFunnel.avgStartsPerUser = bootFunnel.startUsers > 0
         ? Math.round((bootFunnel.startUses / bootFunnel.startUsers) * 100) / 100
         : 0;
       bootFunnel.byEnv = Array.from(envMap.values())
-        .filter(e => e.startUses > 0 || e.readyUses > 0 || e.abandonUses > 0)
+        .filter(e => e.startUses > 0 || e.readyUses > 0 || e.abandonUses > 0 || e.firstMoveUses > 0)
         .map(e => ({
           ...e,
-          readyRatePct: e.startUses > 0 ? Math.round((e.readyUses / e.startUses) * 1000) / 10 : 0
+          readyRatePct: e.startUses > 0 ? Math.round((e.readyUses / e.startUses) * 1000) / 10 : 0,
+          firstMoveRatePct: e.readyUses > 0 ? Math.round((e.firstMoveUses / e.readyUses) * 1000) / 10 : 0,
+          postReadyNoMoveUses: Math.max(0, e.readyUses - e.firstMoveUses)
         }))
         .sort((a, b) => {
           if (b.startUses !== a.startUses) return b.startUses - a.startUses;

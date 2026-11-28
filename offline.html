@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1e30" />
+  <title>물섬 (MULSEOM)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Hiragino Sans", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 50% 24%, #1a4766 0%, #0e1e30 68%, #081320 100%);
+      color: #f0f9ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(380px, 100%);
+      padding: 34px 26px 30px;
+      border-radius: 26px;
+      background: rgba(14, 34, 54, 0.82);
+      border: 1px solid rgba(186, 230, 253, 0.24);
+      box-shadow: 0 24px 60px rgba(3, 10, 20, 0.55);
+      text-align: center;
+    }
+    .wave-mark {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 18px;
+      border-radius: 20px;
+      background: rgba(125, 211, 252, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: #7dd3fc;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.4;
+      color: #f8fafc;
+      margin-bottom: 10px;
+      word-break: keep-all;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #bae6fd;
+      margin-bottom: 24px;
+      word-break: keep-all;
+    }
+    button {
+      width: 100%;
+      height: 46px;
+      border-radius: 14px;
+      border: 1px solid rgba(125, 211, 252, 0.55);
+      background: linear-gradient(135deg, #2b8ba3 0%, #1c6b86 100%);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(10, 42, 66, 0.45);
+    }
+    button:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="wave-mark" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="45" cy="17" r="5.5" fill="#fde68a"/>
+        <path d="M14 34C18 22 28 17 36 18C43 19 48 25 50 34H14Z" fill="#f1d9b7"/>
+        <path d="M8 38C14 34 20 34 26 38C32 42 38 42 44 38C48 35.5 52 35.5 56 38" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+        <path d="M13 48C18 45 23 45 28 48C33 51 38 51 43 48C46 46 49 46 51 48" stroke="#7dd3fc" stroke-width="4.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="brand">MULSEOM</div>
+    <h1 id="off-title">지금은 바다에 연결할 수 없어요</h1>
+    <p id="off-desc">인터넷이 돌아오면 다시 눌러 주세요</p>
+    <button id="off-retry" type="button">다시 시도</button>
+  </main>
+  <script>
+    (function () {
+      var lang = 'ko';
+      try {
+        var raw = String((navigator && navigator.language) || '').toLowerCase();
+        if (raw.indexOf('ja') === 0) lang = 'ja';
+        else if (raw.indexOf('en') === 0) lang = 'en';
+        else if (raw.indexOf('ko') === 0) lang = 'ko';
+        else if (raw) lang = 'en';
+      } catch (e) {}
+
+      var copy = {
+        ko: {
+          docTitle: '물섬 (MULSEOM) — 오프라인',
+          title: '지금은 바다에 연결할 수 없어요',
+          desc: '인터넷이 돌아오면 다시 눌러 주세요',
+          btn: '다시 시도'
+        },
+        en: {
+          docTitle: 'MULSEOM — Offline',
+          title: 'Unable to reach the ocean right now',
+          desc: 'Please tap below once your internet connection is back.',
+          btn: 'Try Again'
+        },
+        ja: {
+          docTitle: '水の島 (MULSEOM) — オフライン',
+          title: '今は海に接続できません',
+          desc: 'インターネットがつながったら、もう一度押してください。',
+          btn: 'もう一度試す'
+        }
+      }[lang];
+
+      if (copy) {
+        document.documentElement.lang = lang;
+        document.title = copy.docTitle;
+        var tEl = document.getElementById('off-title');
+        var dEl = document.getElementById('off-desc');
+        var bEl = document.getElementById('off-retry');
+        if (tEl) tEl.textContent = copy.title;
+        if (dEl) dEl.textContent = copy.desc;
+        if (bEl) bEl.textContent = copy.btn;
+      }
+
+      var retryBtn = document.getElementById('off-retry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          window.location.reload();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -18,7 +18,7 @@ trap 'rm -rf "$TMP_PROD_DIR"' EXIT
 
 echo "📦 1/3. 운영계 배포용 임시 디렉토리 준비 중..."
 cp index.html privacy.html terms.html _headers .cfignore "$TMP_PROD_DIR/"
-for opt_asset in privacy_en.html terms_en.html privacy_ja.html terms_ja.html asmr.html guide.html manifest.json sw.js robots.txt sitemap.xml favicon.svg favicon.ico metamoa-*.html; do
+for opt_asset in privacy_en.html terms_en.html privacy_ja.html terms_ja.html asmr.html guide.html manifest.json sw.js offline.html robots.txt sitemap.xml favicon.svg favicon.ico metamoa-*.html; do
   if [ -f "$opt_asset" ]; then
     cp "$opt_asset" "$TMP_PROD_DIR/"
   fi

@@ -2,9 +2,86 @@
 (function () {
   window.Game = window.Game || {};
 
+  const VISIT_COUNT_KEY = 'mulseom_visit_count_v1';
+  const VISIT_DAY_KEY = 'mulseom_visit_day_v1';
+  const PHOTO_PWA_PROMPTED_KEY = 'mulseom_photo_pwa_prompted_v1';
+
   let deferredPrompt = null;
   let initialized = false;
   let boundApp = null;
+  let photoPromptShownThisSession = false;
+
+  function getKstDayKey() {
+    const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return now.toISOString().slice(0, 10);
+  }
+
+  function getVisitCount() {
+    try {
+      const n = parseInt(localStorage.getItem(VISIT_COUNT_KEY) || '0', 10);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function recordDailyVisit() {
+    try {
+      const today = getKstDayKey();
+      const prevDay = localStorage.getItem(VISIT_DAY_KEY) || '';
+      let count = getVisitCount();
+      if (prevDay !== today) {
+        count += 1;
+        localStorage.setItem(VISIT_COUNT_KEY, String(count));
+        localStorage.setItem(VISIT_DAY_KEY, today);
+      } else if (count < 1) {
+        count = 1;
+        localStorage.setItem(VISIT_COUNT_KEY, '1');
+      }
+      return count;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function maybePromptAfterPhotoAction() {
+    if (photoPromptShownThisSession) return false;
+    if (isStandalone()) return false;
+    if (!deferredPrompt || typeof deferredPrompt.prompt !== 'function') return false;
+    if (getVisitCount() < 2) return false;
+    try {
+      if (localStorage.getItem(PHOTO_PWA_PROMPTED_KEY) === '1') return false;
+    } catch (e) {}
+
+    photoPromptShownThisSession = true;
+    try {
+      localStorage.setItem(PHOTO_PWA_PROMPTED_KEY, '1');
+    } catch (e) {}
+
+    const lang = getLang();
+    const title = lang === 'ja'
+      ? 'ホーム画面に追加するとアイコン1回ですぐ入れます'
+      : (lang === 'en'
+        ? 'Add to Home Screen to jump in with one tap'
+        : '홈 화면에 추가하면 아이콘 한 번으로 바로 입장해요');
+    const desc = lang === 'ja'
+      ? 'タップして今すぐホーム画面に追加する'
+      : (lang === 'en'
+        ? 'Tap to add MULSEOM to your Home Screen'
+        : '눌러서 홈 화면에 바로 추가해 보세요');
+
+    if (boundApp && typeof boundApp.showToast === 'function') {
+      boundApp.showToast('', title, desc, 6500, () => {
+        triggerInstallOrGuide();
+      });
+    }
+    setTimeout(() => {
+      if (!isStandalone() && deferredPrompt && typeof deferredPrompt.prompt === 'function') {
+        triggerInstallOrGuide();
+      }
+    }, 450);
+    return true;
+  }
 
   function getLang() {
     if (window.Game && typeof window.Game.getLang === 'function') {
@@ -225,12 +302,15 @@
         }
 
         syncProfileButtonVisibility();
+        recordDailyVisit();
       } else {
         syncProfileButtonVisibility();
       }
     },
     syncUI: syncProfileButtonVisibility,
     closeModal: closeGuideModal,
-    openOrInstall: triggerInstallOrGuide
+    openOrInstall: triggerInstallOrGuide,
+    maybePromptAfterPhotoAction,
+    getVisitCount
   };
 })();

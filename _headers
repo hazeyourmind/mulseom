@@ -33,3 +33,12 @@
 /manifest.json
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=86400, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+
+/offline.html
+  Cache-Control: public, max-age=86400
+
+/offline
+  Cache-Control: public, max-age=86400

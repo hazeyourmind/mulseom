@@ -56,6 +56,7 @@
   let initialized = false;
   let boundApp = null;
   let currentMode = 'fourcut';
+  let currentLayout = 'four'; // 'four' | 'story'
   let currentTheme = 'cream';
   let capturedFrames = []; // HTMLCanvasElement[]
   let currentQuote = '';
@@ -63,6 +64,29 @@
   let currentDataUrl = '';
   let isShootingFourCut = false;
   let fourCutTimers = [];
+  let brandLogoImg = null;
+  let brandLogoLoaded = false;
+
+  (function preloadBrandLogo() {
+    try {
+      if (typeof Image === 'undefined') return;
+      const img = new Image();
+      img.onload = () => {
+        brandLogoLoaded = Boolean(img.naturalWidth > 0 && img.naturalHeight > 0);
+        const modal = document.getElementById('photo-studio-modal');
+        if (modal && !modal.classList.contains('hidden') && capturedFrames.length > 0) {
+          renderPreview();
+        }
+      };
+      img.onerror = () => {
+        brandLogoLoaded = false;
+      };
+      img.src = 'assets/mulseom-logo-500.png';
+      brandLogoImg = img;
+    } catch (e) {
+      brandLogoLoaded = false;
+    }
+  })();
 
   function getLang() {
     if (window.Game && typeof window.Game.getLang === 'function') {
@@ -185,6 +209,64 @@
     return null;
   }
 
+  function getBrandTagline(lang) {
+    if (lang === 'en') return 'MULSEOM · Your own little ocean';
+    if (lang === 'ja') return '水の島 · 波音が流れるちいさな海';
+    return '물섬 · 파도 소리가 흐르는 나만의 작은 바다';
+  }
+
+  function drawBrandFooter(ctx, W, footerTopY, theme, lang, opts = {}) {
+    const cjkFontStack = '"Pretendard Variable", Pretendard, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
+    const logoH = Number(opts.logoHeight) || 44;
+    const taglineSize = Number(opts.taglineSize) || 15;
+    const urlSize = Number(opts.urlSize) || 17;
+    const isDark = currentTheme === 'ocean';
+    let drewLogo = false;
+
+    try {
+      if (brandLogoImg && brandLogoLoaded && brandLogoImg.complete && brandLogoImg.naturalWidth > 0 && brandLogoImg.naturalHeight > 0) {
+        const logoW = Math.round(logoH * (brandLogoImg.naturalWidth / brandLogoImg.naturalHeight));
+        const logoX = Math.round((W - logoW) / 2);
+        const logoY = Math.round(footerTopY);
+        const logoR = Math.max(8, Math.round(logoH * 0.24));
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(logoX, logoY, logoW, logoH, logoR);
+        else ctx.rect(logoX, logoY, logoW, logoH);
+        ctx.clip();
+        ctx.drawImage(brandLogoImg, logoX, logoY, logoW, logoH);
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = isDark ? 'rgba(186, 230, 253, 0.32)' : theme.border;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(logoX, logoY, logoW, logoH, logoR);
+        else ctx.rect(logoX, logoY, logoW, logoH);
+        ctx.stroke();
+        ctx.restore();
+        drewLogo = true;
+      }
+    } catch (e) {
+      drewLogo = false;
+    }
+
+    const textBaseY = drewLogo ? (footerTopY + logoH + (opts.afterLogoGap || 24)) : (footerTopY + (opts.noLogoOffset || 28));
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.sub;
+    ctx.font = `600 ${taglineSize}px ${cjkFontStack}`;
+    ctx.fillText(getBrandTagline(lang), W / 2, textBaseY, W - 72);
+
+    ctx.fillStyle = theme.accent;
+    ctx.font = `700 ${urlSize}px ${cjkFontStack}`;
+    ctx.fillText('mulseom.pages.dev', W / 2, textBaseY + (opts.urlGap || 26), W - 72);
+
+    if (opts.extraNote) {
+      ctx.fillStyle = theme.sub;
+      ctx.font = `500 ${opts.extraNoteSize || 18}px ${cjkFontStack}`;
+      ctx.fillText(opts.extraNote, W / 2, textBaseY + (opts.urlGap || 26) + (opts.extraGap || 32), W - 96);
+    }
+  }
+
   function composeCanvas() {
     if (!boundApp || !capturedFrames.length) return null;
     const theme = THEMES[currentTheme] || THEMES.cream;
@@ -197,7 +279,7 @@
     const isJa = lang === 'ja';
 
     const W = 760;
-    const H = 1660;
+    const H = 1740;
     canvas.width = W;
     canvas.height = H;
 
@@ -232,33 +314,147 @@
       ctx.stroke();
     }
 
-    // 하단 감성 푸터
-    const footY = topY + 4 * shotH + 3 * gap + 58;
+    // 하단 감성 메타
+    const footY = topY + 4 * shotH + 3 * gap + 46;
     const cjkFontStack = '"Pretendard Variable", Pretendard, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
     ctx.fillStyle = theme.title;
-    ctx.font = `800 26px ${cjkFontStack}`;
+    ctx.font = `800 25px ${cjkFontStack}`;
     ctx.textAlign = 'center';
-    ctx.fillText(meta.peopleLabel, W / 2, footY);
+    ctx.fillText(meta.peopleLabel, W / 2, footY, W - 80);
 
     ctx.fillStyle = theme.sub;
-    ctx.font = `600 19px ${cjkFontStack}`;
-    ctx.fillText(`${meta.placeLabel} · ${meta.dateLabel}`, W / 2, footY + 34);
+    ctx.font = `600 18px ${cjkFontStack}`;
+    ctx.fillText(`${meta.placeLabel} · ${meta.dateLabel}`, W / 2, footY + 30, W - 80);
 
     ctx.fillStyle = theme.quote;
-    ctx.font = `500 18px ${cjkFontStack}`;
-    ctx.fillText(`“${currentQuote}”`, W / 2, footY + 70);
+    ctx.font = `500 17px ${cjkFontStack}`;
+    ctx.fillText(`“${currentQuote}”`, W / 2, footY + 60, W - 84);
 
-    ctx.fillStyle = theme.accent;
-    ctx.font = `700 15px ${cjkFontStack}`;
-    ctx.fillText('mulseom.pages.dev', W / 2, H - 30);
+    // 구분선 + 브랜드 워터마크 푸터
+    ctx.save();
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padX + 24, footY + 80);
+    ctx.lineTo(W - padX - 24, footY + 80);
+    ctx.stroke();
+    ctx.restore();
+
+    drawBrandFooter(ctx, W, footY + 94, theme, lang, {
+      logoHeight: 44,
+      taglineSize: 15,
+      urlSize: 17,
+      afterLogoGap: 22,
+      urlGap: 24
+    });
 
     return canvas;
+  }
+
+  function composeStoryCard() {
+    if (!boundApp || !capturedFrames.length) return null;
+    const theme = THEMES[currentTheme] || THEMES.cream;
+    const meta = getContextMeta(boundApp);
+    const miracleMeta = getActiveMiracleStudioMeta(boundApp);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const lang = getLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const cjkFontStack = '"Pretendard Variable", Pretendard, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
+
+    const W = 1080;
+    const H = 1920;
+    canvas.width = W;
+    canvas.height = H;
+
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    // 상단 날짜·장소·헤더
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.accent;
+    ctx.font = `800 28px ${cjkFontStack}`;
+    const defaultHeader = isEn ? 'MULSEOM · Ocean Moment' : (isJa ? 'MULSEOM · 海のひととき' : 'MULSEOM · 바다 한 컷');
+    ctx.fillText(miracleMeta ? miracleMeta.header : defaultHeader, W / 2, 108, W - 120);
+
+    ctx.fillStyle = theme.title;
+    ctx.font = `800 34px ${cjkFontStack}`;
+    ctx.fillText(`${meta.placeLabel} · ${meta.dateLabel}`, W / 2, 166, W - 120);
+
+    ctx.fillStyle = theme.sub;
+    ctx.font = `600 24px ${cjkFontStack}`;
+    ctx.fillText(meta.peopleLabel, W / 2, 212, W - 120);
+
+    // 중앙 큼직한 1장 (가장 마지막 컷)
+    const mainFrame = capturedFrames[capturedFrames.length - 1];
+    const padX = 72;
+    const photoY = 258;
+    const photoW = W - padX * 2;
+    const photoH = 1170;
+    const photoRadius = 32;
+
+    drawCoverImage(ctx, mainFrame, padX, photoY, photoW, photoH, photoRadius);
+    ctx.strokeStyle = theme.photoBorder;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(padX, photoY, photoW, photoH, photoRadius);
+    else ctx.rect(padX, photoY, photoW, photoH);
+    ctx.stroke();
+
+    // 사진 하단 감성 한 줄
+    ctx.fillStyle = theme.quote;
+    ctx.font = `500 26px ${cjkFontStack}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`“${currentQuote}”`, W / 2, photoY + photoH + 64, W - 120);
+
+    // 구분선
+    const divY = photoY + photoH + 110;
+    ctx.save();
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX + 60, divY);
+    ctx.lineTo(W - padX - 60, divY);
+    ctx.stroke();
+    ctx.restore();
+
+    const storySubNote = isEn
+      ? 'Open in browser · Dive in 3 sec, no install'
+      : (isJa ? 'ブラウザですぐ開けます · インストール不要・3秒で入場' : '브라우저에서 바로 열려요 · 설치 없이 3초 만에 입장');
+
+    drawBrandFooter(ctx, W, divY + 38, theme, lang, {
+      logoHeight: 68,
+      taglineSize: 23,
+      urlSize: 26,
+      afterLogoGap: 38,
+      urlGap: 38,
+      extraNote: storySubNote,
+      extraNoteSize: 19,
+      extraGap: 36
+    });
+
+    return canvas;
+  }
+
+  function composeActiveCard() {
+    return currentLayout === 'story' ? composeStoryCard() : composeCanvas();
   }
 
   function syncStudioLangUI() {
     const lang = getLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
+    const tr = (key, fallback) => {
+      if (window.Game && typeof window.Game.t === 'function') {
+        const v = window.Game.t(key);
+        if (typeof v === 'string' && v && v !== key) return v;
+      }
+      return fallback;
+    };
 
     const titleEl = document.getElementById('pstudio-title');
     if (titleEl) {
@@ -271,6 +467,14 @@
     const previewImg = document.getElementById('pstudio-preview-img');
     if (previewImg) {
       previewImg.setAttribute('alt', isEn ? 'MULSEOM photo preview' : (isJa ? '水の島 4コマ写真プレビュー' : '물섬 감성 공유 카드 미리보기'));
+    }
+    const fourLayoutBtn = document.querySelector('.pstudio-layout-btn[data-layout="four"]');
+    if (fourLayoutBtn) {
+      fourLayoutBtn.textContent = tr('photo.layout_four', isEn ? 'Photo Strip' : (isJa ? '4コマ' : '네컷'));
+    }
+    const storyLayoutBtn = document.querySelector('.pstudio-layout-btn[data-layout="story"]');
+    if (storyLayoutBtn) {
+      storyLayoutBtn.textContent = tr('photo.layout_story', isEn ? 'Story Card' : (isJa ? 'ストーリー1枚' : '스토리 한 장'));
     }
     const creamBtn = document.querySelector('.pstudio-theme-btn[data-theme="cream"]');
     if (creamBtn) creamBtn.textContent = isEn ? 'Pastel Cream' : (isJa ? 'クリーム' : '파스텔 크림');
@@ -288,13 +492,19 @@
   }
 
   function renderPreview() {
-    const outCanvas = composeCanvas();
+    const outCanvas = composeActiveCard();
     if (!outCanvas) return;
     currentDataUrl = outCanvas.toDataURL('image/png');
     outCanvas.toBlob(blob => { currentBlob = blob; }, 'image/png');
 
     const img = document.getElementById('pstudio-preview-img');
     if (img) img.src = currentDataUrl;
+
+    document.querySelectorAll('.pstudio-layout-btn').forEach(btn => {
+      const isAct = btn.dataset.layout === currentLayout;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    });
 
     document.querySelectorAll('.pstudio-theme-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === currentTheme);
@@ -405,6 +615,33 @@
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
 
+  function notifyPhotoActionForPwaInstall() {
+    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.maybePromptAfterPhotoAction === 'function') {
+      try {
+        window.Game.PwaInstall.maybePromptAfterPhotoAction();
+      } catch (e) {}
+    }
+  }
+
+  function getActiveFileSlug() {
+    return currentLayout === 'story' ? 'story' : currentMode;
+  }
+
+  function buildPhotoShareUrl(lang) {
+    const shareKind = currentLayout === 'story' ? 'photo_story' : 'photo_four';
+    const refVal = currentLayout === 'story' ? 'photo_share_story' : 'photo_share_four';
+    let url = (boundApp && typeof boundApp.getMyInviteShareUrl === 'function')
+      ? boundApp.getMyInviteShareUrl(shareKind)
+      : `https://mulseom.pages.dev/?ref=${refVal}`;
+    if (!url || typeof url !== 'string') {
+      url = `https://mulseom.pages.dev/?ref=${refVal}`;
+    }
+    if ((lang === 'en' || lang === 'ja') && !/[?&]lang=/i.test(url)) {
+      url += (url.includes('?') ? '&' : '?') + `lang=${lang}`;
+    }
+    return url;
+  }
+
   function downloadCurrentImage(showMobileHint = false) {
     if (!currentDataUrl) return;
     const lang = getLang();
@@ -412,11 +649,17 @@
     const isJa = lang === 'ja';
     const a = document.createElement('a');
     a.href = currentDataUrl;
-    a.download = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
+    a.download = `mulseom-${getActiveFileSlug()}-${getKstDateLabel().replace(/\./g, '')}.png`;
     document.body.appendChild(a);
     a.click();
     if (a.parentNode) a.parentNode.removeChild(a);
-    if (boundApp && typeof boundApp.showToast === 'function') {
+    const pwaPromptShown = Boolean(
+      window.Game &&
+      window.Game.PwaInstall &&
+      typeof window.Game.PwaInstall.maybePromptAfterPhotoAction === 'function' &&
+      window.Game.PwaInstall.maybePromptAfterPhotoAction()
+    );
+    if (!pwaPromptShown && boundApp && typeof boundApp.showToast === 'function') {
       boundApp.showToast(
         '',
         isEn ? 'Photo downloaded!' : (isJa ? '写真をダウンロードしました！' : '사진을 다운로드했어요!'),
@@ -435,14 +678,20 @@
     const lang = getLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
-    const fileName = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
+    const fileName = `mulseom-${getActiveFileSlug()}-${getKstDateLabel().replace(/\./g, '')}.png`;
     // 모바일(iOS Safari / Android)에서는 Web Share API로 사진첩(앨범) 직접 저장 시트 호출
     if (isMobileDevice() && currentBlob && navigator.share && navigator.canShare) {
       try {
         const file = new File([currentBlob], fileName, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file] });
-          if (boundApp && typeof boundApp.showToast === 'function') {
+          const pwaShown = Boolean(
+            window.Game &&
+            window.Game.PwaInstall &&
+            typeof window.Game.PwaInstall.maybePromptAfterPhotoAction === 'function' &&
+            window.Game.PwaInstall.maybePromptAfterPhotoAction()
+          );
+          if (!pwaShown && boundApp && typeof boundApp.showToast === 'function') {
             boundApp.showToast('', isEn ? 'Saved to Photos!' : (isJa ? 'アルバムに保存しました！' : '앨범 저장이 완료되었어요!'), '', 2400);
           }
           return;
@@ -458,21 +707,22 @@
     const lang = getLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
-    const shareUrl = (boundApp && typeof boundApp.getMyInviteShareUrl === 'function')
-      ? boundApp.getMyInviteShareUrl('photo')
-      : 'https://mulseom.pages.dev/?ref=photo_share';
+    const shareUrl = buildPhotoShareUrl(lang);
     const baseText = isEn
-      ? 'Dive into MULSEOM with me!'
-      : (isJa ? '波音が流れるちいさな海、水の島で撮りました' : '파도 소리가 흐르는 나만의 작은 바다, 물섬에서 찍었어요');
+      ? 'Resting by the waves in MULSEOM 🌊 Jump in, no install needed'
+      : (isJa
+        ? '水の島で波音を聴きながら休憩中 🌊 インストール不要で3秒で入れます'
+        : '지금 물섬에서 파도 소리 들으며 쉬는 중 🌊 설치 없이 3초면 들어와요');
     try {
       if (currentBlob && navigator.share && navigator.canShare) {
-        const file = new File([currentBlob], `mulseom-${currentMode}.png`, { type: 'image/png' });
+        const file = new File([currentBlob], `mulseom-${getActiveFileSlug()}.png`, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
             title: isEn ? 'MULSEOM Ocean Moment' : (isJa ? '水の島 海の4コマ写真' : '물섬 바다 네컷'),
             text: `${baseText}\n${shareUrl}`,
             files: [file]
           });
+          notifyPhotoActionForPwaInstall();
           return;
         }
       }
@@ -509,6 +759,16 @@
       }
       if (saveBtn) saveBtn.addEventListener('click', saveCurrentImage);
       if (shareBtn) shareBtn.addEventListener('click', shareCurrentImage);
+
+      document.querySelectorAll('.pstudio-layout-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.layout;
+          if (next === 'four' || next === 'story') {
+            currentLayout = next;
+            renderPreview();
+          }
+        });
+      });
 
       document.querySelectorAll('.pstudio-theme-btn').forEach(btn => {
         btn.addEventListener('click', () => {

@@ -1299,7 +1299,9 @@
     "watermark_buddy": " · 相棒 {name}",
     "watermark_me": "自分",
     "watermark_stats": "滞在 {mins}分 · 残した貝殻の手紙 {shells}通",
-    "watermark_today": "🌊 今日の海 · {date}"
+    "watermark_today": "🌊 今日の海 · {date}",
+    "layout_four": "4コマ",
+    "layout_story": "ストーリー1枚"
   },
   "sanctuary": {
     "btn_cancel": "保存せずに出る",

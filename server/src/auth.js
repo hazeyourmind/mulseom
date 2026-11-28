@@ -528,11 +528,11 @@ async function handlePostFeatureMetric(request, env, cors) {
 }
 
 // ---------------------------------------------------------------------------
-// [v539] 로딩 퍼널(boot_start / boot_ready / boot_abandon) · 재방문 고리 경량 계측
+// [v613] 로딩 퍼널(boot_start / boot_ready / boot_abandon / first_input / first_move) · 재방문 고리 경량 계측
 // - sendBeacon(text/plain) 수신 → feature_daily_stats 에 화이트리스트 키로만 누적
 // - actor 는 브라우저 로컬 방문 ID(vid) 기준 일별 순 사용자
 // ---------------------------------------------------------------------------
-const BOOT_STAGES = new Set(['boot_start', 'boot_ready', 'boot_abandon']);
+const BOOT_STAGES = new Set(['boot_start', 'boot_ready', 'boot_abandon', 'first_input', 'first_move']);
 const BOOT_ENVS = new Set(['insta', 'kakao', 'naver', 'threads', 'facebook', 'line', 'tiktok', 'ios_safari', 'android_chrome', 'pwa', 'desktop', 'other']);
 const RETENTION_METRIC_KEYS = new Set([
   'return_card_shown',

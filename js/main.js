@@ -1473,6 +1473,8 @@ class OceanMetaverseApp {
     this._updateLabels(0.016);
     this.renderer.render(this.scene, this.camera);
     this.isSceneReady = true;
+    this._bootFirstMoveSent = false;
+    this._bootFirstMoveOrigin = this.playerPos ? { x: this.playerPos.x, z: this.playerPos.z } : null;
     this._sceneReadyAtMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     this._completeLoadingScreen();
     this._startBookThumbnailPrewarm(800);
@@ -8145,26 +8147,38 @@ class OceanMetaverseApp {
       : '';
     const code = isMember ? this.getMyInviteCode() : '';
     const invPart = code ? `&inv=${encodeURIComponent(code)}` : '';
+    const withLang = (rawUrl) => {
+      const lang = typeof mulseomLang === 'function' ? mulseomLang() : 'ko';
+      if (lang !== 'en' && lang !== 'ja') return rawUrl;
+      if (/[?&]lang=/i.test(rawUrl)) return rawUrl;
+      return `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}lang=${lang}`;
+    };
     if (kind === 'beach') {
-      if (myName) return `${origin}/?beach=${encodeURIComponent(myName)}${invPart}`;
-      return code ? `${origin}/?ref=beach_share&inv=${encodeURIComponent(code)}` : `${origin}/?ref=beach_share`;
+      if (myName) return withLang(`${origin}/?beach=${encodeURIComponent(myName)}${invPart}`);
+      return withLang(code ? `${origin}/?ref=beach_share&inv=${encodeURIComponent(code)}` : `${origin}/?ref=beach_share`);
     }
     if (kind === 'upa_daily') {
-      return `${origin}/?upa=daily&ref=daily_share${invPart}`;
+      return withLang(`${origin}/?upa=daily&ref=daily_share${invPart}`);
     }
     if (kind === 'upa_pair') {
-      return `${origin}/?upa=1&ref=fortune_share${invPart}`;
+      return withLang(`${origin}/?upa=1&ref=fortune_share${invPart}`);
     }
     if (kind === 'shell') {
-      return `${origin}/?shell=1&ref=shell_share${invPart}`;
+      return withLang(`${origin}/?shell=1&ref=shell_share${invPart}`);
+    }
+    if (kind === 'photo_four') {
+      return withLang(`${origin}/?ref=photo_share_four${invPart}`);
+    }
+    if (kind === 'photo_story') {
+      return withLang(`${origin}/?ref=photo_share_story${invPart}`);
     }
     if (kind === 'photo') {
-      return `${origin}/?ref=photo_share${invPart}`;
+      return withLang(`${origin}/?ref=photo_share${invPart}`);
     }
     if (myName) {
-      return `${origin}/?beach=${encodeURIComponent(myName)}${invPart}`;
+      return withLang(`${origin}/?beach=${encodeURIComponent(myName)}${invPart}`);
     }
-    return code ? `${origin}/?inv=${encodeURIComponent(code)}` : `${origin}/`;
+    return withLang(code ? `${origin}/?inv=${encodeURIComponent(code)}` : `${origin}/`);
   }
 
   async copyMyInviteLinkOnly() {
@@ -11830,6 +11844,9 @@ class OceanMetaverseApp {
     const dzShift = chosenZ - originZ;
 
     this.playerPos.set(chosenX, cy, chosenZ);
+    if (!this._bootFirstMoveSent) {
+      this._bootFirstMoveOrigin = { x: chosenX, z: chosenZ };
+    }
     if (this.player && this.player.group) {
       this.player.group.position.set(chosenX, cy, chosenZ);
     }
@@ -24330,9 +24347,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '612';
+      ver = m ? m[1] : '613';
     } catch (e) {
-      ver = '612';
+      ver = '613';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },
@@ -30137,6 +30154,22 @@ class OceanMetaverseApp {
       this._hasMovedSinceBoot = true;
       if (this._starterControlHintActive) {
         this._dismissStarterControlHint(true);
+      }
+    }
+    if (!this._bootFirstMoveSent && this.isSceneReady) {
+      let didFirstMove = Boolean(this.targetWalkPoint);
+      if (!didFirstMove && this._bootFirstMoveOrigin && this.playerPos) {
+        const dxFirst = this.playerPos.x - this._bootFirstMoveOrigin.x;
+        const dzFirst = this.playerPos.z - this._bootFirstMoveOrigin.z;
+        if (Math.hypot(dxFirst, dzFirst) >= 0.6) {
+          didFirstMove = true;
+        }
+      }
+      if (didFirstMove) {
+        this._bootFirstMoveSent = true;
+        if (window.__mulseomBootMetric && typeof window.__mulseomBootMetric.send === 'function') {
+          window.__mulseomBootMetric.send('first_move');
+        }
       }
     }
 
