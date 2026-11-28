@@ -5693,8 +5693,8 @@
       cursor: pointer;
     }
 
-    /* [v612] 신규 방문자 첫 입장 미니 이동 조작 힌트 (6.5초 자동 소멸 · 첫 조작 시 즉시 소멸) */
-    #control-hint.starter-move-hint-show {
+    /* [v612 · v613] 신규 방문자 첫 입장 미니 이동 조작 힌트 (6.5초 자동 소멸 · 첫 조작 시 즉시 소멸) */
+    body:not(.chill-mode):not(.sky-view-mode) #control-hint.starter-move-hint-show {
       display: inline-flex !important;
       align-items: center;
       justify-content: center;
@@ -5718,7 +5718,7 @@
       animation: starterMoveHintIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
       transition: opacity 0.35s ease, transform 0.35s ease;
     }
-    #control-hint.starter-move-hint-show.starter-move-hint-fading {
+    body:not(.chill-mode):not(.sky-view-mode) #control-hint.starter-move-hint-show.starter-move-hint-fading {
       animation: none;
       opacity: 0;
       transform: translateX(-50%) translateY(6px);
@@ -5728,7 +5728,7 @@
       100% { opacity: 1; transform: translateX(-50%) translateY(0); }
     }
     @media (max-width: 480px) {
-      #control-hint.starter-move-hint-show {
+      body:not(.chill-mode):not(.sky-view-mode) #control-hint.starter-move-hint-show {
         bottom: calc(122px + var(--safe-bottom));
         padding: 5px 11px;
         font-size: 11px;
