@@ -325,6 +325,10 @@ class OceanSoundEngine {
     this.meditationReverbWet = null;
     this.hotSpringSpatialGain = null;
     this.hotSpringPanner = null;
+    this.waterBuffer = null;
+    this._underwaterAmbientNodesReady = false;
+    this._underwaterAmbientIdleTimer = null;
+    this._underwaterAmbientIdleIsRic = false;
     this._lastHotSpringUpdateMs = 0;
     this.campfireBus = null;
     this.campfirePanner = null;
@@ -641,6 +645,10 @@ class OceanSoundEngine {
       }
     } catch (e) {}
 
+    this._clearUnderwaterAmbientIdleTimer();
+    this._underwaterAmbientNodesReady = false;
+    this.waterBuffer = null;
+    this.hotSpringSpatialGain = null;
     this.ctx = null;
     this.masterGain = null;
     this.masterPreBus = null;
@@ -842,6 +850,7 @@ class OceanSoundEngine {
     this._stopMusicBoxLoop();
     this._stopSunshowerLoopSource();
     this._stopRealBeachWaveLoop(true);
+    this._clearUnderwaterAmbientIdleTimer();
     this._lastSunshowerGainUpdateMs = 0;
     if (this._html5UnlockAudio) {
       try { this._html5UnlockAudio.pause(); } catch (e) {}
@@ -910,6 +919,10 @@ class OceanSoundEngine {
             if (p && typeof p.catch === 'function') p.catch(() => {});
           }
           if (this.ctx === ctxToClose) {
+            this._clearUnderwaterAmbientIdleTimer();
+            this._underwaterAmbientNodesReady = false;
+            this.waterBuffer = null;
+            this.hotSpringSpatialGain = null;
             this.ctx = null;
             this.masterGain = null;
           }
@@ -1178,6 +1191,11 @@ class OceanSoundEngine {
     }
 
     this._safeResume();
+    if (this.isUnderwater) {
+      this._ensureUnderwaterAmbientNodes();
+    } else {
+      this._scheduleUnderwaterAmbientNodesIdle();
+    }
     const now = this.ctx ? this.ctx.currentTime : 0;
     if (this.masterGain && this.ctx) {
       const curGain = Math.max(0.0001, this.masterGain.gain.value || this.loadingTargetGain);
@@ -2740,6 +2758,120 @@ class OceanSoundEngine {
     return this.setMusicBoxMuted(!this.musicBoxMuted);
   }
 
+  _clearUnderwaterAmbientIdleTimer() {
+    if (!this._underwaterAmbientIdleTimer) return;
+    try {
+      if (this._underwaterAmbientIdleIsRic && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(this._underwaterAmbientIdleTimer);
+      } else {
+        clearTimeout(this._underwaterAmbientIdleTimer);
+      }
+    } catch (e) {}
+    this._underwaterAmbientIdleTimer = null;
+    this._underwaterAmbientIdleIsRic = false;
+  }
+
+  // [v612] 바닷속 잠수 시에만 쓰이는 12초 수중 하이드로폰 버퍼·루프 노드를 실제 입수 또는 유휴 시간으로 온디맨드 지연 생성
+  _ensureUnderwaterAmbientNodes() {
+    if (!this.ctx || this.ctx.state === 'closed' || !this.deepWaterBus || this._underwaterAmbientNodesReady) {
+      return;
+    }
+    this._clearUnderwaterAmbientIdleTimer();
+    this._underwaterAmbientNodesReady = true;
+
+    if (!this.waterBuffer || this.waterBuffer.sampleRate !== this.ctx.sampleRate) {
+      this.waterBuffer = this._createWarmOceanWaterBuffer(12, 2);
+    }
+
+    const deepConfigs = [
+      { buf: this.waterBuffer, hpFreq: 42, cutoff: 205, rate: 0.94, pan: -0.52, offset: 1.2 },
+      { buf: this.waterBuffer, hpFreq: 48, cutoff: 235, rate: 1.05, pan:  0.52, offset: 5.8 }
+    ];
+    deepConfigs.forEach(cfg => {
+      const subSrc = this.ctx.createBufferSource();
+      subSrc.buffer = cfg.buf;
+      subSrc.loop = true;
+      subSrc.playbackRate.value = cfg.rate;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = cfg.hpFreq;
+      hp.Q.value = 0.42;
+
+      const lp1 = this.ctx.createBiquadFilter();
+      lp1.type = 'lowpass';
+      lp1.frequency.value = cfg.cutoff;
+      lp1.Q.value = 0.45;
+
+      const lp2 = this.ctx.createBiquadFilter();
+      lp2.type = 'lowpass';
+      lp2.frequency.value = 265;
+      lp2.Q.value = 0.38;
+
+      const layerGain = this.ctx.createGain();
+      layerGain.gain.value = 0.78;
+
+      subSrc.connect(hp);
+      hp.connect(lp1);
+      lp1.connect(lp2);
+      lp2.connect(layerGain);
+      this._connectToBusWithPan(layerGain, this.deepWaterBus, cfg.pan);
+
+      subSrc.start(this.ctx.currentTime, cfg.offset);
+      this._loopSources.push(subSrc);
+    });
+
+    // 해저 온천 광장 공간 온기 음원 (수중 전용, 저역 하이드로폰 톤 · 3D PannerNode 없이 순수 Gain 감쇠로 동작)
+    const hsSrc = this.ctx.createBufferSource();
+    hsSrc.buffer = this.waterBuffer;
+    hsSrc.loop = true;
+    hsSrc.playbackRate.value = 0.86;
+    const hsHp = this.ctx.createBiquadFilter();
+    hsHp.type = 'highpass';
+    hsHp.frequency.value = 45;
+    const hsLp = this.ctx.createBiquadFilter();
+    hsLp.type = 'lowpass';
+    hsLp.frequency.value = 210;
+    hsLp.Q.value = 0.42;
+    this.hotSpringSpatialGain = this.ctx.createGain();
+    this.hotSpringSpatialGain.gain.value = 0.08;
+    hsSrc.connect(hsHp);
+    hsHp.connect(hsLp);
+    hsLp.connect(this.hotSpringSpatialGain);
+    this.hotSpringSpatialGain.connect(this.deepWaterBus);
+    hsSrc.start(this.ctx.currentTime, 2.4);
+    this._loopSources.push(hsSrc);
+  }
+
+  _scheduleUnderwaterAmbientNodesIdle() {
+    if (!this.ctx || this.ctx.state === 'closed' || this._underwaterAmbientNodesReady || this._underwaterAmbientIdleTimer) {
+      return;
+    }
+    const targetCtx = this.ctx;
+    this._underwaterAmbientIdleIsRic = false;
+    this._underwaterAmbientIdleTimer = setTimeout(() => {
+      this._underwaterAmbientIdleTimer = null;
+      this._underwaterAmbientIdleIsRic = false;
+      if (!this.ctx || this.ctx !== targetCtx || this.ctx.state === 'closed' || this._underwaterAmbientNodesReady || this._isBackgrounded) {
+        return;
+      }
+      const runBuild = () => {
+        this._underwaterAmbientIdleTimer = null;
+        this._underwaterAmbientIdleIsRic = false;
+        if (!this.ctx || this.ctx !== targetCtx || this.ctx.state === 'closed' || this._underwaterAmbientNodesReady || this._isBackgrounded) {
+          return;
+        }
+        this._ensureUnderwaterAmbientNodes();
+      };
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        this._underwaterAmbientIdleIsRic = true;
+        this._underwaterAmbientIdleTimer = window.requestIdleCallback(runBuild, { timeout: 2500 });
+      } else {
+        runBuild();
+      }
+    }, 4000);
+  }
+
   init(options = {}) {
     const forLoading = Boolean(options && options.forLoading);
     if (forLoading) {
@@ -3003,7 +3135,9 @@ class OceanSoundEngine {
     // 심리스 수류 버퍼(수중용) + 바람 소리 0% 순수 액체 물결 원샷 파도 클립 (캐시 적중 시 0.2ms 만에 즉시 로드!)
     this.noiseBuffer = this._createSeamlessPinkBuffer(10, 0);
     this.velvetBuffer = this._createSeamlessPinkBuffer(10, 1);
-    this.waterBuffer = this._createWarmOceanWaterBuffer(12, 2);
+    this.waterBuffer = null;
+    this.hotSpringSpatialGain = null;
+    this._underwaterAmbientNodesReady = false;
     this.gentleWaveClips = [
       this._createPureGentleWaveClip(4.25, 0)
     ];
@@ -3011,9 +3145,10 @@ class OceanSoundEngine {
     const cachedWave2 = this._getCachedAudioBuffer(`wave|${this.ctx.sampleRate}|4.05|2`);
     if (cachedWave1) this.gentleWaveClips.push(cachedWave1);
     if (cachedWave2) this.gentleWaveClips.push(cachedWave2);
-    this.sandStepClips = [0, 1, 2, 3].map(idx => this._createSoftSandStepClip(idx));
-    this.snowStepClips = [0, 1, 2, 3].map(idx => this._createSoftSnowStepClip(idx));
-    this.shallowWaterStepClips = [0, 1, 2].map(idx => this._createShallowWaterStepClip(idx));
+    // [v612] 발자국 3종(모래·눈·얕은물)은 첫 걸음(playFootstep) 시점 온디맨드 1회 합성으로 부팅 CPU 블로킹 제거
+    this.sandStepClips = [];
+    this.snowStepClips = [];
+    this.shallowWaterStepClips = [];
     if (!cachedWave1) {
       setTimeout(() => {
         if (this.ctx && this.gentleWaveClips && this.gentleWaveClips.length === 1) {
@@ -3038,66 +3173,13 @@ class OceanSoundEngine {
     // =========================================================================
 
     // =========================================================================
-    // 2) 바닷속 잠수 시에만 켜지는 깊고 포근한 수중 하이드로폰 공간음 (바람 소리 필터 스윕 0%)
+    // 2) 바닷속 잠수 시에만 켜지는 깊고 포근한 수중 하이드로폰 공간음 (입수 시 또는 4초 유휴 시 온디맨드 생성)
     // =========================================================================
-    const deepConfigs = [
-      { buf: this.waterBuffer, hpFreq: 42, cutoff: 205, rate: 0.94, pan: -0.52, offset: 1.2 },
-      { buf: this.waterBuffer, hpFreq: 48, cutoff: 235, rate: 1.05, pan:  0.52, offset: 5.8 }
-    ];
-    deepConfigs.forEach(cfg => {
-      const subSrc = this.ctx.createBufferSource();
-      subSrc.buffer = cfg.buf;
-      subSrc.loop = true;
-      subSrc.playbackRate.value = cfg.rate;
-
-      const hp = this.ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = cfg.hpFreq;
-      hp.Q.value = 0.42;
-
-      const lp1 = this.ctx.createBiquadFilter();
-      lp1.type = 'lowpass';
-      lp1.frequency.value = cfg.cutoff;
-      lp1.Q.value = 0.45;
-
-      const lp2 = this.ctx.createBiquadFilter();
-      lp2.type = 'lowpass';
-      lp2.frequency.value = 265;
-      lp2.Q.value = 0.38;
-
-      const layerGain = this.ctx.createGain();
-      layerGain.gain.value = 0.78;
-
-      subSrc.connect(hp);
-      hp.connect(lp1);
-      lp1.connect(lp2);
-      lp2.connect(layerGain);
-      this._connectToBusWithPan(layerGain, this.deepWaterBus, cfg.pan);
-
-      subSrc.start(this.ctx.currentTime, cfg.offset);
-      this._loopSources.push(subSrc);
-    });
-
-    // 해저 온천 광장 공간 온기 음원 (수중 전용, 저역 하이드로폰 톤 · 3D PannerNode 없이 순수 Gain 감쇠로 동작)
-    const hsSrc = this.ctx.createBufferSource();
-    hsSrc.buffer = this.waterBuffer;
-    hsSrc.loop = true;
-    hsSrc.playbackRate.value = 0.86;
-    const hsHp = this.ctx.createBiquadFilter();
-    hsHp.type = 'highpass';
-    hsHp.frequency.value = 45;
-    const hsLp = this.ctx.createBiquadFilter();
-    hsLp.type = 'lowpass';
-    hsLp.frequency.value = 210;
-    hsLp.Q.value = 0.42;
-    this.hotSpringSpatialGain = this.ctx.createGain();
-    this.hotSpringSpatialGain.gain.value = 0.08;
-    hsSrc.connect(hsHp);
-    hsHp.connect(hsLp);
-    hsLp.connect(this.hotSpringSpatialGain);
-    this.hotSpringSpatialGain.connect(this.deepWaterBus);
-    hsSrc.start(this.ctx.currentTime, 2.4);
-    this._loopSources.push(hsSrc);
+    if (this.waterMode === 'underwater') {
+      this._ensureUnderwaterAmbientNodes();
+    } else if (!forLoading) {
+      this._scheduleUnderwaterAmbientNodesIdle();
+    }
 
     // 물속에서 바람 소리처럼 들리던 중고역 glideSrc / rainSrc 연속 노이즈 루프를 완전히 제거!
     this.glideGain = null;
@@ -3127,20 +3209,10 @@ class OceanSoundEngine {
     this._scheduleSurfaceLapping();
     this._scheduleWhaleSong();
     this._scheduleNatureAmbience();
-    this.musicBoxTineClips = this._createMusicBoxTineClips();
-    this._ensureCampfireAudioBuffer();
-    this._ensureSunshowerAudioBuffer();
-    this._ensureRealBeachWaveBuffer();
-    this._ensureWhaleSplashLandBuffer();
-    this._ensureWhaleSplashJumpBuffer();
-    this._ensureStoneSkipBuffers();
-    this._ensureMusicBoxAudioBuffer().then(buf => {
-      if (!buf || !this.ctx || this.ctx.state !== 'running' || this._isBackgrounded || !this.enabled || this.userMuted || this.musicBoxMuted) return;
-      if ((this.waterMode === 'land' || this.waterMode === 'surface') && (this.isOnMusicBoxIceberg || this.nearestMusicBoxDist <= 12.5)) {
-        this._lastMusicBoxGainUpdateMs = 0;
-        this.setNearestMusicBoxDistance(this.nearestMusicBoxDist, this.isOnMusicBoxIceberg, this.nearestMusicBoxPos);
-      }
-    });
+    // [v612] 모닥불·여우비·오르골·고래물보라·물수제비 음원 6종과 오르골 타인 클립은 실제 사용 순간 온디맨드 로드/합성
+    if (this.ctx.state === 'running' && !this.isLoadingScreenMode) {
+      this._ensureRealBeachWaveBuffer();
+    }
     if (this.waterMode === 'land' && this.nearestCampfireDist <= 9.2) {
       this.setNearestCampfireDistance(this.nearestCampfireDist, this.isSittingAtCampfire, this.nearestCampfirePos);
     }
@@ -3509,7 +3581,6 @@ class OceanSoundEngine {
     if (!this._shouldPlayRealBeachWaves()) return false;
 
     if (this.ctx.state !== 'running') {
-      this._ensureRealBeachWaveBuffer();
       if (!this._beachWaveWaitingCtxRunning && typeof this.ctx.addEventListener === 'function') {
         this._beachWaveWaitingCtxRunning = true;
         const targetCtx = this.ctx;
@@ -3939,6 +4010,9 @@ class OceanSoundEngine {
     this.isUnderwater = this.waterMode === 'underwater';
     this.depthRatio = Math.max(0, Math.min(1, depthRatio));
     if (!this.ctx) return;
+    if (this.isUnderwater) {
+      this._ensureUnderwaterAmbientNodes();
+    }
 
     const crossedSubmerge = prevUnder !== this.isUnderwater;
     if (this.immersionFilter) {
@@ -3969,6 +4043,7 @@ class OceanSoundEngine {
   // 수면 경계를 넘나들 때(잠수·부상 약 0.62초) 바람 소리 없이 깊고 부드러운 물결 전환음과 맑은 기포음만 재생
   playSubmergeTransition(enteringUnderwater = true, worldPos = null) {
     if (!this.ensureReady() || this._isBackgrounded) return;
+    this._ensureUnderwaterAmbientNodes();
     const now = this.ctx.currentTime;
     const dur = 0.58;
 
@@ -4890,54 +4965,67 @@ class OceanSoundEngine {
     const pan = isLeftFoot ? -0.08 : 0.08;
 
     // 1) 펭귄 빙하섬 눈 발자국 ('뽀드득~ 포슬!')
-    if (surfaceType === 'snow' && this.snowStepClips && this.snowStepClips.length > 0) {
-      const clipIdx = (this._snowStepVariant++) % this.snowStepClips.length;
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.snowStepClips[clipIdx];
-      const baseRate = isLeftFoot ? 0.96 : 1.05;
-      src.playbackRate.setValueAtTime(baseRate + (Math.random() - 0.5) * 0.06, now);
+    if (surfaceType === 'snow') {
+      if (!this.snowStepClips || this.snowStepClips.length === 0) {
+        this.snowStepClips = [0, 1, 2, 3].map(idx => this._createSoftSnowStepClip(idx));
+      }
+      if (this.snowStepClips.length > 0) {
+        const clipIdx = (this._snowStepVariant++) % this.snowStepClips.length;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.snowStepClips[clipIdx];
+        const baseRate = isLeftFoot ? 0.96 : 1.05;
+        src.playbackRate.setValueAtTime(baseRate + (Math.random() - 0.5) * 0.06, now);
 
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 2150;
-      lp.Q.value = 0.42;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2150;
+        lp.Q.value = 0.42;
 
-      const stepVol = (0.032 + clampedSpeed * 0.016) * (0.92 + Math.random() * 0.14);
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(stepVol, now);
+        const stepVol = (0.032 + clampedSpeed * 0.016) * (0.92 + Math.random() * 0.14);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(stepVol, now);
 
-      src.connect(lp);
-      lp.connect(gain);
-      this._connectToBusWithPan(gain, destBus, pan);
-      src.start(now);
-      return;
+        src.connect(lp);
+        lp.connect(gain);
+        this._connectToBusWithPan(gain, destBus, pan);
+        src.start(now);
+        return;
+      }
     }
 
     // 2) 발목 깊이의 얕은 바닷물가 발걸음 ('찰박~ 퐁!')
-    if (surfaceType === 'shallow_water' && this.shallowWaterStepClips && this.shallowWaterStepClips.length > 0) {
-      const clipIdx = (this._shallowStepVariant++) % this.shallowWaterStepClips.length;
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.shallowWaterStepClips[clipIdx];
-      const baseRate = isLeftFoot ? 0.95 : 1.06;
-      src.playbackRate.setValueAtTime(baseRate + (Math.random() - 0.5) * 0.08, now);
+    if (surfaceType === 'shallow_water') {
+      if (!this.shallowWaterStepClips || this.shallowWaterStepClips.length === 0) {
+        this.shallowWaterStepClips = [0, 1, 2, 3].map(idx => this._createShallowWaterStepClip(idx));
+      }
+      if (this.shallowWaterStepClips.length > 0) {
+        const clipIdx = (this._shallowStepVariant++) % this.shallowWaterStepClips.length;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.shallowWaterStepClips[clipIdx];
+        const baseRate = isLeftFoot ? 0.95 : 1.06;
+        src.playbackRate.setValueAtTime(baseRate + (Math.random() - 0.5) * 0.08, now);
 
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 2250;
-      lp.Q.value = 0.40;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2250;
+        lp.Q.value = 0.40;
 
-      const stepVol = (0.042 + clampedSpeed * 0.022) * (0.90 + Math.random() * 0.16);
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(stepVol, now);
+        const stepVol = (0.042 + clampedSpeed * 0.022) * (0.90 + Math.random() * 0.16);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(stepVol, now);
 
-      src.connect(lp);
-      lp.connect(gain);
-      this._connectToBusWithPan(gain, destBus, pan * 1.3);
-      src.start(now);
-      return;
+        src.connect(lp);
+        lp.connect(gain);
+        this._connectToBusWithPan(gain, destBus, pan * 1.3);
+        src.start(now);
+        return;
+      }
     }
 
     // 3) 보송한 모래('sand') · 젖은 물가 모래('damp_sand')
+    if (!this.sandStepClips || this.sandStepClips.length === 0) {
+      this.sandStepClips = [0, 1, 2, 3].map(idx => this._createSoftSandStepClip(idx));
+    }
     if (!this.sandStepClips || this.sandStepClips.length === 0) return;
     const isDampSand = surfaceType === 'damp_sand';
     const clipIdx = (this._sandStepVariant++) % this.sandStepClips.length;
@@ -5004,6 +5092,9 @@ class OceanSoundEngine {
     const scaleMul = isLand ? 0.78 : 1.0;
 
     if (type === 'whalebreach') {
+      // [v612] 고래 도약 기적 시작 순간에 도약·착수 실사 스플래시 2종을 온디맨드 선로드 보장
+      this._ensureWhaleSplashJumpBuffer();
+      this._ensureWhaleSplashLandBuffer();
       // 대왕 혹등고래 도약: 수중이면 수중 메아리 버스를 탄 깊은 고래 울림 + 따뜻한 5도 화음
       const whaleBusTarget = this.waterMode === 'underwater'
         ? (this.whaleEchoInput || this.sfxBus)

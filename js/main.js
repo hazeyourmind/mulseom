@@ -1167,7 +1167,9 @@ class OceanMetaverseApp {
     this.kstSyncTimer = 0;
     this.swimStyleIndex = 0;
     this.linkedProvider = this.activeAccountInfo ? this.activeAccountInfo.label : null;
-    this.hintHideTimer = 13.0;
+    this.hintHideTimer = 0;
+    this._hasMovedSinceBoot = false;
+    this._spawnOverlapAdjustedOnce = false;
 
     // 보물 수집(별모래 단일화 · 회원은 기존 별모래만 유지, 비회원은 0개 리셋) · 산호 아지트 · 한정 코디 · 출석 도장 · 물멍 시계 · 바다의 기적 상태
     if (!this.isReturningAccountOnBoot) {
@@ -1497,6 +1499,8 @@ class OceanMetaverseApp {
     // 소셜 로그인 유저: 서버가 판정한 오늘의 접속 선물·가입 환영 선물 지급 (로그인 실패 안내 포함)
     this._applyCloudBootGrant();
     const hasInviteOnBoot = this._handleBeachInviteUrlOnBoot();
+    const hasUpaBootIntent = Boolean(this._bootUpaIntent);
+    const hasShellBootIntent = Boolean(this._bootShellIntent);
     this._handleFortuneShareUrlOnBoot();
     this._handleShellBootUrlOnBoot();
     this._initUiDietV443();
@@ -1588,8 +1592,11 @@ class OceanMetaverseApp {
       }, 260);
     }
 
-    // [v6.8 · v6.15] 신규 방문자 메인 해변 첫 5초 호기심 훅(우파 환영 말풍선) + 16초 환영 고래 대도약 예약
-    if (this._bootedAsNewVisitorPublic && !hasInviteOnBoot && !this._bootUpaIntent && !this._bootShellIntent) {
+    // [v6.8 · v6.15 · v612] 신규 방문자 메인 해변 첫 입장 미니 이동 힌트(450ms) + 우파 환영 말풍선(650ms) + 16초 환영 고래 대도약 예약
+    if (this._bootedAsNewVisitorPublic && !hasInviteOnBoot && !hasUpaBootIntent && !hasShellBootIntent && !this._bootedToUpaDirect) {
+      runWhenEntered(() => {
+        this._showStarterControlHint();
+      }, 450);
       runWhenEntered(() => {
         if (this.activeSpace !== 'public' || !this._axolotlLabel || this.isWardrobeOpen) return;
         if (typeof this._getModalThrottleIntervalMs === 'function' && this._getModalThrottleIntervalMs() > 0) return;
@@ -11695,6 +11702,151 @@ class OceanMetaverseApp {
     return true;
   }
 
+  _isMainBeachSpawnSpotClear(tx, tz, minPeerGap = 1.8) {
+    if (!this.world) return false;
+    if (Math.hypot(tx, tz) > 17.5) return false;
+    const gy = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(tx, tz) : 0.3;
+    if (!Number.isFinite(gy) || gy < 0.08) return false;
+
+    const decors = Array.isArray(this.world.placedMainBeachDecors) ? this.world.placedMainBeachDecors : [];
+    for (let i = 0; i < decors.length; i++) {
+      const d = decors[i];
+      if (!d) continue;
+      const dx = Number.isFinite(d.targetX) ? d.targetX : (Number(d.x) || 0);
+      const dz = Number.isFinite(d.targetZ) ? d.targetZ : (Number(d.z) || 0);
+      const minGap = (Number(d.footprintRadius) || 1.0) + 0.65;
+      if (Math.hypot(tx - dx, tz - dz) < minGap) {
+        return false;
+      }
+    }
+
+    if (this.remotePeers && this.remotePeers.size > 0) {
+      for (const peer of this.remotePeers.values()) {
+        if (!peer || !this._isPeerInSameSpace(peer)) continue;
+        const pPos = peer.targetPos || (peer.char && peer.char.group && peer.char.group.position);
+        if (!pPos || !Number.isFinite(pPos.x) || !Number.isFinite(pPos.z)) continue;
+        if (Math.hypot(tx - pPos.x, tz - pPos.z) < minPeerGap) {
+          return false;
+        }
+      }
+    }
+
+    if (Array.isArray(this.npcs)) {
+      const npcGap = Math.min(1.8, minPeerGap);
+      for (let i = 0; i < this.npcs.length; i++) {
+        const npc = this.npcs[i];
+        if (!npc || npc._densityHidden || !npc.char || !npc.char.group || !npc.char.group.visible) continue;
+        const nPos = npc.char.group.position;
+        if (nPos && Math.hypot(tx - nPos.x, tz - nPos.z) < npcGap) {
+          return false;
+        }
+      }
+    }
+
+    const ax = this.world.axolotlFortuneTeller;
+    if (ax) {
+      const axX = ax.pos ? ax.pos.x : ax.x;
+      const axZ = ax.pos ? ax.pos.z : ax.z;
+      if (Number.isFinite(axX) && Number.isFinite(axZ) && Math.hypot(tx - axX, tz - axZ) < 1.6) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  _adjustInitialSpawnOverlapIfNeeded() {
+    if (
+      this._spawnOverlapAdjustedOnce ||
+      this._hasMovedSinceBoot ||
+      this.activeSpace !== 'public' ||
+      this.waterState !== 'land' ||
+      this.isPlayerResting ||
+      this.isLyingOnTowel ||
+      this.isOnJellyfishTrampoline ||
+      this.isWardrobeOpen ||
+      !this.playerPos ||
+      !this.world ||
+      !this.remotePeers ||
+      this.remotePeers.size === 0
+    ) {
+      return false;
+    }
+
+    let nearestOverlapDist = Infinity;
+    for (const peer of this.remotePeers.values()) {
+      if (!peer || !this._isPeerInSameSpace(peer)) continue;
+      const pPos = peer.targetPos || (peer.char && peer.char.group && peer.char.group.position);
+      if (!pPos || !Number.isFinite(pPos.x) || !Number.isFinite(pPos.z)) continue;
+      const d = Math.hypot(this.playerPos.x - pPos.x, this.playerPos.z - pPos.z);
+      if (d < nearestOverlapDist) nearestOverlapDist = d;
+    }
+    if (nearestOverlapDist >= 1.1) {
+      return false;
+    }
+
+    this._spawnOverlapAdjustedOnce = true;
+    const originX = this.playerPos.x;
+    const originZ = this.playerPos.z;
+    const radii = [1.85, 2.2, 2.55];
+    const angleCount = 12;
+    const baseAngle = Math.random() * Math.PI * 2;
+    let chosenX = null;
+    let chosenZ = null;
+
+    for (let ri = 0; ri < radii.length && chosenX === null; ri++) {
+      const rad = radii[ri];
+      for (let ai = 0; ai < angleCount; ai++) {
+        const ang = baseAngle + (ai / angleCount) * Math.PI * 2;
+        const cx = originX + Math.cos(ang) * rad;
+        const cz = originZ + Math.sin(ang) * rad;
+        if (this._isMainBeachSpawnSpotClear(cx, cz, 1.8)) {
+          chosenX = cx;
+          chosenZ = cz;
+          break;
+        }
+      }
+    }
+
+    if (chosenX === null) {
+      for (let ri = 0; ri < radii.length && chosenX === null; ri++) {
+        const rad = radii[ri];
+        for (let ai = 0; ai < angleCount; ai++) {
+          const ang = baseAngle + (ai / angleCount) * Math.PI * 2;
+          const cx = originX + Math.cos(ang) * rad;
+          const cz = originZ + Math.sin(ang) * rad;
+          if (this._isMainBeachSpawnSpotClear(cx, cz, 1.35)) {
+            chosenX = cx;
+            chosenZ = cz;
+            break;
+          }
+        }
+      }
+    }
+
+    if (chosenX === null || chosenZ === null) return false;
+    const cy = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(chosenX, chosenZ) : this.playerPos.y;
+    const dxShift = chosenX - originX;
+    const dyShift = cy - this.playerPos.y;
+    const dzShift = chosenZ - originZ;
+
+    this.playerPos.set(chosenX, cy, chosenZ);
+    if (this.player && this.player.group) {
+      this.player.group.position.set(chosenX, cy, chosenZ);
+    }
+    if (this.controls && this.controls.target) {
+      this.controls.target.x += dxShift;
+      this.controls.target.y += dyShift;
+      this.controls.target.z += dzShift;
+      if (typeof this.controls.update === 'function') {
+        this.controls.update(0.016);
+      }
+    }
+    if (window.Game && window.Game.CinematicIntro && typeof window.Game.CinematicIntro.refreshBaseView === 'function') {
+      window.Game.CinematicIntro.refreshBaseView(this);
+    }
+    return true;
+  }
+
   _positionNewVisitorAtGoldenBeachSpot() {
     if (!this.world || !this.playerPos) return false;
     const decors = Array.isArray(this.world.placedMainBeachDecors) ? this.world.placedMainBeachDecors : [];
@@ -11712,22 +11864,82 @@ class OceanMetaverseApp {
       return true;
     };
 
-    const playerCandidates = [
-      [0.0, 4.8],
-      [-1.4, 4.6],
-      [1.4, 4.6],
-      [0.0, 3.2]
-    ];
-    let px = 0.0;
-    let pz = 4.8;
-    for (let i = 0; i < playerCandidates.length; i++) {
-      const [cx, cz] = playerCandidates[i];
-      if (isClearOfMainBeachDecors(cx, cz)) {
-        px = cx;
-        pz = cz;
-        break;
+    const occupiedActors = [];
+    if (this.remotePeers && this.remotePeers.size > 0) {
+      for (const peer of this.remotePeers.values()) {
+        if (!peer || !this._isPeerInSameSpace(peer)) continue;
+        const pPos = peer.targetPos || (peer.char && peer.char.group && peer.char.group.position);
+        if (pPos && Number.isFinite(pPos.x) && Number.isFinite(pPos.z)) {
+          occupiedActors.push({ x: pPos.x, z: pPos.z });
+        }
       }
     }
+    if (Array.isArray(this.npcs)) {
+      for (let i = 0; i < this.npcs.length; i++) {
+        const npc = this.npcs[i];
+        if (!npc || npc._densityHidden || !npc.char || !npc.char.group || !npc.char.group.visible) continue;
+        const nPos = npc.char.group.position;
+        if (nPos && Number.isFinite(nPos.x) && Number.isFinite(nPos.z)) {
+          occupiedActors.push({ x: nPos.x, z: nPos.z });
+        }
+      }
+    }
+    const isClearOfActors = (tx, tz, minGap = 1.8) => {
+      for (let i = 0; i < occupiedActors.length; i++) {
+        if (Math.hypot(tx - occupiedActors[i].x, tz - occupiedActors[i].z) < minGap) {
+          return false;
+        }
+      }
+      return true;
+    };
+    const isValidSandPos = (tx, tz) => {
+      if (Math.hypot(tx, tz) > 17.5) return false;
+      const gy = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(tx, tz) : 0.36;
+      return Number.isFinite(gy) && gy >= 0.08 && isClearOfMainBeachDecors(tx, tz);
+    };
+
+    // [v612] 신규 방문자 12개 분산 스폰 후보(x: -3.2 ~ +3.2, z: 3.4 ~ 5.8) + 타인/NPC 1.8m 이격 + ±0.32m 지터
+    const playerCandidates = [
+      [ 0.0, 4.8],
+      [-1.6, 4.7],
+      [ 1.6, 4.7],
+      [-3.0, 4.5],
+      [ 3.0, 4.5],
+      [-0.8, 3.6],
+      [ 0.8, 3.6],
+      [-2.4, 3.5],
+      [ 2.4, 3.5],
+      [-1.2, 5.7],
+      [ 1.2, 5.7],
+      [ 0.0, 5.8]
+    ];
+    const safePool = [];
+    const decorPool = [];
+    for (let i = 0; i < playerCandidates.length; i++) {
+      const [cx, cz] = playerCandidates[i];
+      if (!isValidSandPos(cx, cz)) continue;
+      decorPool.push([cx, cz]);
+      if (isClearOfActors(cx, cz, 1.8)) {
+        safePool.push([cx, cz]);
+      }
+    }
+    const activePool = safePool.length > 0 ? safePool : decorPool;
+    for (let i = activePool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = activePool[i];
+      activePool[i] = activePool[j];
+      activePool[j] = tmp;
+    }
+
+    let px = activePool.length > 0 ? activePool[0][0] : 0.0;
+    let pz = activePool.length > 0 ? activePool[0][1] : 4.8;
+    const jx = px + (Math.random() * 2 - 1) * 0.32;
+    const jz = pz + (Math.random() * 2 - 1) * 0.32;
+    if (isValidSandPos(jx, jz) && (safePool.length === 0 || isClearOfActors(jx, jz, 1.55))) {
+      px = jx;
+      pz = jz;
+    }
+
     const py = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(px, pz) : 0.36;
     this.playerPos.set(px, py, pz);
     this.waterState = 'land';
@@ -11827,9 +12039,83 @@ class OceanMetaverseApp {
     );
   }
 
-  _dismissStarterControlHint() {
+  _getStarterControlHintText(langOverride = null) {
+    const lang = langOverride || mulseomLang();
+    const fallback = lang === 'en'
+      ? 'Tap to move · Drag to look around'
+      : (lang === 'ja' ? 'タップで移動 · ドラッグで視点回転' : '터치해 이동 · 드래그로 시점 회전');
+    if (langOverride && langOverride !== mulseomLang()) {
+      return fallback;
+    }
+    return mulseomT('hud.control_hint', null, fallback);
+  }
+
+  _showStarterControlHint() {
+    if (typeof document === 'undefined') return;
+    if (
+      this._hasMovedSinceBoot ||
+      this.activeSpace !== 'public' ||
+      this.isWardrobeOpen ||
+      this.isPlayerResting ||
+      this.isLyingOnTowel ||
+      this.isUnderwater
+    ) {
+      return;
+    }
+    const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
+    if (!hintEl) return;
+
+    if (this._starterHintHideTimeout) {
+      clearTimeout(this._starterHintHideTimeout);
+      this._starterHintHideTimeout = null;
+    }
+    if (this._starterHintRemoveTimeout) {
+      clearTimeout(this._starterHintRemoveTimeout);
+      this._starterHintRemoveTimeout = null;
+    }
+
+    hintEl.textContent = this._getStarterControlHintText();
+    hintEl.hidden = false;
+    hintEl.classList.remove('hidden', 'fade-out', 'starter-move-hint-fading');
+    hintEl.classList.add('starter-move-hint-show');
+    this._starterControlHintActive = true;
+    this.hintHideTimer = 6.5;
+
+    this._starterHintHideTimeout = setTimeout(() => {
+      this._starterHintHideTimeout = null;
+      if (this._starterControlHintActive) {
+        this._dismissStarterControlHint(false);
+      }
+    }, 6500);
+  }
+
+  _dismissStarterControlHint(markMoved = true) {
+    if (markMoved) {
+      this._hasMovedSinceBoot = true;
+    }
+    if (this._starterHintHideTimeout) {
+      clearTimeout(this._starterHintHideTimeout);
+      this._starterHintHideTimeout = null;
+    }
+    const wasActive = Boolean(this._starterControlHintActive);
     this._starterControlHintActive = false;
     this.hintHideTimer = 0;
+
+    const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
+    if (!hintEl) return;
+    if (!wasActive && hintEl.classList.contains('hidden')) return;
+
+    hintEl.classList.add('starter-move-hint-fading');
+    if (this._starterHintRemoveTimeout) {
+      clearTimeout(this._starterHintRemoveTimeout);
+    }
+    this._starterHintRemoveTimeout = setTimeout(() => {
+      this._starterHintRemoveTimeout = null;
+      if (this._starterControlHintActive) return;
+      hintEl.classList.remove('starter-move-hint-show', 'starter-move-hint-fading', 'fade-out');
+      hintEl.classList.add('hidden');
+      hintEl.hidden = true;
+    }, 360);
   }
 
   _handleFortuneShareUrlOnBoot() {
@@ -13331,10 +13617,11 @@ class OceanMetaverseApp {
     if (this._starterControlHintActive) {
       const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
       if (hintEl) {
-        hintEl.textContent = lang === 'en'
-          ? 'Tap sand or sea to move · Drag to look around'
-          : (lang === 'ja' ? '砂浜や海をタップして移動 · ドラッグで視点回転' : '모래사장이나 바다를 터치해 이동 · 드래그로 시점 회전');
+        hintEl.textContent = this._getStarterControlHintText(lang);
       }
+    }
+    if (typeof this._syncWaveReplyBadgeUI === 'function') {
+      this._syncWaveReplyBadgeUI();
     }
     if (typeof this._updateTodaySeaCard === 'function') this._updateTodaySeaCard(0, true);
     if (typeof this._syncDalsuVisibilityAndClock === 'function') this._syncDalsuVisibilityAndClock(true);
@@ -19853,6 +20140,9 @@ class OceanMetaverseApp {
         }
       }
       this.keys[e.code] = true;
+      if (/^(KeyW|KeyA|KeyS|KeyD|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(e.code)) {
+        this._dismissStarterControlHint(true);
+      }
 
       if (e.code === 'Escape' && this.isSkyViewMode) {
         e.preventDefault();
@@ -21450,6 +21740,7 @@ class OceanMetaverseApp {
         this._pendingCampfireSeat = null;
         this._pendingCampfireRoastApproach = false;
         this.targetWalkPoint = targetPt;
+        this._dismissStarterControlHint(true);
         const iceSurfAtTarget = (this._onFloatingIceberg && this.world && this.world.getIcebergSurfaceY)
           ? this.world.getIcebergSurfaceY(targetPt.x, targetPt.z)
           : null;
@@ -24039,9 +24330,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '611';
+      ver = m ? m[1] : '612';
     } catch (e) {
-      ver = '611';
+      ver = '612';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },
@@ -26296,6 +26587,7 @@ class OceanMetaverseApp {
     this.world.removeBeachTowel();
     this._pendingPublicSunbed = null;
     this.isLyingOnTowel = true;
+    this._dismissStarterControlHint(true);
     this.lyingOnPublicSunbed = sunbed;
     this.targetWalkPoint = null;
     this.playerVelX = 0;
@@ -26411,6 +26703,7 @@ class OceanMetaverseApp {
 
     this.isLyingOnTowel = true;
     this.lyingOnPublicSunbed = null;
+    this._dismissStarterControlHint(true);
     this.targetWalkPoint = null;
     this.playerVelX = 0;
     this.playerVelZ = 0;
@@ -27019,6 +27312,7 @@ class OceanMetaverseApp {
     }
     const jumped = typeof this.player.triggerJump === 'function' ? this.player.triggerJump(0.66) : false;
     if (!jumped) return;
+    this._dismissStarterControlHint(true);
 
     // 앞으로 이동 중(방향키·마우스 이동 중) 점프 시 멈추지 않고 전방으로 폴짝 뛰어나가는 탄력 부여!
     const curSpd = Math.hypot(this.playerVelX || 0, this.playerVelZ || 0);
@@ -27056,6 +27350,7 @@ class OceanMetaverseApp {
     }
     this.sound.ensureReady();
     this._syncSoundButton();
+    this._dismissStarterControlHint(true);
 
     if (this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true, true);
@@ -29683,6 +29978,10 @@ class OceanMetaverseApp {
 
     // 해변 모닥불 라운지 또는 내 해변 아지트 가구(의자 앉기 / 해변타올·해먹 눕기)에서 휴식 중일 때 (오직 일어나기 버튼으로만 일어남)
     if (this.isPlayerResting) {
+      this._hasMovedSinceBoot = true;
+      if (this._starterControlHintActive) {
+        this._dismissStarterControlHint(true);
+      }
       this.sound.setMovingActivity(false);
       if (!this.restingAtSanctuary && this.currentHotSpringSeatIndex >= 0 && this.world.hotSpring && Array.isArray(this.world.hotSpring.seats)) {
         const hsSeat = this.world.hotSpring.seats[this.currentHotSpringSeatIndex];
@@ -29834,8 +30133,11 @@ class OceanMetaverseApp {
     }
 
     const inputMag = Math.min(1.0, Math.hypot(moveX, moveZ));
-    if (this._starterControlHintActive && (inputMag > 0.05 || this.targetWalkPoint || this.isUnderwater)) {
-      this._dismissStarterControlHint();
+    if (inputMag > 0.05 || this.targetWalkPoint || this.isUnderwater) {
+      this._hasMovedSinceBoot = true;
+      if (this._starterControlHintActive) {
+        this._dismissStarterControlHint(true);
+      }
     }
 
     const desiredDir = (this._moveDesiredDirVec || (this._moveDesiredDirVec = new THREE.Vector3())).set(0, 0, 0);
@@ -32137,7 +32439,7 @@ class OceanMetaverseApp {
       this.hintHideTimer -= dt;
       if (this.hintHideTimer <= 0) {
         if (this._starterControlHintActive) {
-          this._dismissStarterControlHint();
+          this._dismissStarterControlHint(false);
         } else {
           const hintEl = this._controlHintEl || (this._controlHintEl = document.getElementById('control-hint'));
           if (hintEl) hintEl.classList.add('fade-out');
@@ -32643,6 +32945,7 @@ class OceanMetaverseApp {
         this._clearAllRemotePeers();
         if (mulseomFeatureOn('positionSync') && Array.isArray(data.peers)) {
           data.peers.forEach(p => this._spawnOrUpdateRemotePeer(p));
+          this._adjustInitialSpawnOverlapIfNeeded();
         }
         if (typeof this._flushOnlinePoseNow === 'function') {
           this._flushOnlinePoseNow();
@@ -45577,6 +45880,10 @@ class OceanMetaverseApp {
     const chip = document.getElementById('wave-reply-alert-chip');
     const chipText = document.getElementById('wave-reply-alert-text');
     if (chip) {
+      chip.setAttribute(
+        'aria-label',
+        isEn ? 'Check shell letter replies' : (isJa ? '貝殻の手紙のお返事を確認' : '조개편지 답장 확인')
+      );
       if (total > 0) {
         if (chipText) {
           chipText.textContent = unread > 0
