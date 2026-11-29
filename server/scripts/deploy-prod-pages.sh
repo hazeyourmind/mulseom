@@ -23,6 +23,7 @@ for opt_asset in privacy_en.html terms_en.html privacy_ja.html terms_ja.html asm
     cp "$opt_asset" "$TMP_PROD_DIR/"
   fi
 done
+if [ -d ".well-known" ]; then mkdir -p "$TMP_PROD_DIR/.well-known"; cp -R .well-known/. "$TMP_PROD_DIR/.well-known/"; fi
 
 mkdir -p "$TMP_PROD_DIR/css" "$TMP_PROD_DIR/js" "$TMP_PROD_DIR/js/features" "$TMP_PROD_DIR/js/vendor" "$TMP_PROD_DIR/assets" "$TMP_PROD_DIR/locales" "$TMP_PROD_DIR/functions"
 cp css/style.css "$TMP_PROD_DIR/css/"

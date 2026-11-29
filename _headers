@@ -42,3 +42,7 @@
 
 /offline
   Cache-Control: public, max-age=86400
+
+/.well-known/okiba-verification.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
