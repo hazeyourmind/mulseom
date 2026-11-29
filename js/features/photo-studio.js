@@ -20,15 +20,6 @@
       sub: '#bae6fd',
       accent: '#7dd3fc',
       quote: '#e0f2fe'
-    },
-    rose: {
-      bg: '#fdf2f6',
-      border: '#f5d0de',
-      photoBorder: '#f1c4d5',
-      title: '#5c3c4c',
-      sub: '#9d6b80',
-      accent: '#e295b3',
-      quote: '#7a4f63'
     }
   };
 
@@ -56,7 +47,6 @@
   let initialized = false;
   let boundApp = null;
   let currentMode = 'fourcut';
-  let currentLayout = 'four'; // 'four' | 'story'
   let currentTheme = 'cream';
   let capturedFrames = []; // HTMLCanvasElement[]
   let currentQuote = '';
@@ -259,12 +249,6 @@
     ctx.fillStyle = theme.accent;
     ctx.font = `700 ${urlSize}px ${cjkFontStack}`;
     ctx.fillText('mulseom.pages.dev', W / 2, textBaseY + (opts.urlGap || 26), W - 72);
-
-    if (opts.extraNote) {
-      ctx.fillStyle = theme.sub;
-      ctx.font = `500 ${opts.extraNoteSize || 18}px ${cjkFontStack}`;
-      ctx.fillText(opts.extraNote, W / 2, textBaseY + (opts.urlGap || 26) + (opts.extraGap || 32), W - 96);
-    }
   }
 
   function composeCanvas() {
@@ -351,110 +335,10 @@
     return canvas;
   }
 
-  function composeStoryCard() {
-    if (!boundApp || !capturedFrames.length) return null;
-    const theme = THEMES[currentTheme] || THEMES.cream;
-    const meta = getContextMeta(boundApp);
-    const miracleMeta = getActiveMiracleStudioMeta(boundApp);
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const lang = getLang();
-    const isEn = lang === 'en';
-    const isJa = lang === 'ja';
-    const cjkFontStack = '"Pretendard Variable", Pretendard, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif';
-
-    const W = 1080;
-    const H = 1920;
-    canvas.width = W;
-    canvas.height = H;
-
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(24, 24, W - 48, H - 48);
-
-    // 상단 날짜·장소·헤더
-    ctx.textAlign = 'center';
-    ctx.fillStyle = theme.accent;
-    ctx.font = `800 28px ${cjkFontStack}`;
-    const defaultHeader = isEn ? 'MULSEOM · Ocean Moment' : (isJa ? 'MULSEOM · 海のひととき' : 'MULSEOM · 바다 한 컷');
-    ctx.fillText(miracleMeta ? miracleMeta.header : defaultHeader, W / 2, 108, W - 120);
-
-    ctx.fillStyle = theme.title;
-    ctx.font = `800 34px ${cjkFontStack}`;
-    ctx.fillText(`${meta.placeLabel} · ${meta.dateLabel}`, W / 2, 166, W - 120);
-
-    ctx.fillStyle = theme.sub;
-    ctx.font = `600 24px ${cjkFontStack}`;
-    ctx.fillText(meta.peopleLabel, W / 2, 212, W - 120);
-
-    // 중앙 큼직한 1장 (가장 마지막 컷)
-    const mainFrame = capturedFrames[capturedFrames.length - 1];
-    const padX = 72;
-    const photoY = 258;
-    const photoW = W - padX * 2;
-    const photoH = 1170;
-    const photoRadius = 32;
-
-    drawCoverImage(ctx, mainFrame, padX, photoY, photoW, photoH, photoRadius);
-    ctx.strokeStyle = theme.photoBorder;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(padX, photoY, photoW, photoH, photoRadius);
-    else ctx.rect(padX, photoY, photoW, photoH);
-    ctx.stroke();
-
-    // 사진 하단 감성 한 줄
-    ctx.fillStyle = theme.quote;
-    ctx.font = `500 26px ${cjkFontStack}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(`“${currentQuote}”`, W / 2, photoY + photoH + 64, W - 120);
-
-    // 구분선
-    const divY = photoY + photoH + 110;
-    ctx.save();
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(padX + 60, divY);
-    ctx.lineTo(W - padX - 60, divY);
-    ctx.stroke();
-    ctx.restore();
-
-    const storySubNote = isEn
-      ? 'Open in browser · Dive in 3 sec, no install'
-      : (isJa ? 'ブラウザですぐ開けます · インストール不要・3秒で入場' : '브라우저에서 바로 열려요 · 설치 없이 3초 만에 입장');
-
-    drawBrandFooter(ctx, W, divY + 38, theme, lang, {
-      logoHeight: 68,
-      taglineSize: 23,
-      urlSize: 26,
-      afterLogoGap: 38,
-      urlGap: 38,
-      extraNote: storySubNote,
-      extraNoteSize: 19,
-      extraGap: 36
-    });
-
-    return canvas;
-  }
-
-  function composeActiveCard() {
-    return currentLayout === 'story' ? composeStoryCard() : composeCanvas();
-  }
-
   function syncStudioLangUI() {
     const lang = getLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
-    const tr = (key, fallback) => {
-      if (window.Game && typeof window.Game.t === 'function') {
-        const v = window.Game.t(key);
-        if (typeof v === 'string' && v && v !== key) return v;
-      }
-      return fallback;
-    };
 
     const titleEl = document.getElementById('pstudio-title');
     if (titleEl) {
@@ -468,20 +352,10 @@
     if (previewImg) {
       previewImg.setAttribute('alt', isEn ? 'MULSEOM photo preview' : (isJa ? '水の島 4コマ写真プレビュー' : '물섬 감성 공유 카드 미리보기'));
     }
-    const fourLayoutBtn = document.querySelector('.pstudio-layout-btn[data-layout="four"]');
-    if (fourLayoutBtn) {
-      fourLayoutBtn.textContent = tr('photo.layout_four', isEn ? 'Photo Strip' : (isJa ? '4コマ' : '네컷'));
-    }
-    const storyLayoutBtn = document.querySelector('.pstudio-layout-btn[data-layout="story"]');
-    if (storyLayoutBtn) {
-      storyLayoutBtn.textContent = tr('photo.layout_story', isEn ? 'Story Card' : (isJa ? 'ストーリー1枚' : '스토리 한 장'));
-    }
     const creamBtn = document.querySelector('.pstudio-theme-btn[data-theme="cream"]');
     if (creamBtn) creamBtn.textContent = isEn ? 'Pastel Cream' : (isJa ? 'クリーム' : '파스텔 크림');
     const oceanBtn = document.querySelector('.pstudio-theme-btn[data-theme="ocean"]');
     if (oceanBtn) oceanBtn.textContent = isEn ? 'Dark Ocean' : (isJa ? 'オーシャン' : '다크 오션');
-    const roseBtn = document.querySelector('.pstudio-theme-btn[data-theme="rose"]');
-    if (roseBtn) roseBtn.textContent = isEn ? 'Rose Pink' : (isJa ? 'ローズ' : '로즈 핑크');
 
     const saveBtn = document.getElementById('pstudio-save-btn');
     if (saveBtn) saveBtn.textContent = isEn ? 'Save Photo' : (isJa ? '画像を保存' : '이미지 저장');
@@ -492,19 +366,13 @@
   }
 
   function renderPreview() {
-    const outCanvas = composeActiveCard();
+    const outCanvas = composeCanvas();
     if (!outCanvas) return;
     currentDataUrl = outCanvas.toDataURL('image/png');
     outCanvas.toBlob(blob => { currentBlob = blob; }, 'image/png');
 
     const img = document.getElementById('pstudio-preview-img');
     if (img) img.src = currentDataUrl;
-
-    document.querySelectorAll('.pstudio-layout-btn').forEach(btn => {
-      const isAct = btn.dataset.layout === currentLayout;
-      btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
-    });
 
     document.querySelectorAll('.pstudio-theme-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === currentTheme);
@@ -623,13 +491,9 @@
     }
   }
 
-  function getActiveFileSlug() {
-    return currentLayout === 'story' ? 'story' : currentMode;
-  }
-
   function buildPhotoShareUrl(lang) {
-    const shareKind = currentLayout === 'story' ? 'photo_story' : 'photo_four';
-    const refVal = currentLayout === 'story' ? 'photo_share_story' : 'photo_share_four';
+    const shareKind = 'photo_four';
+    const refVal = 'photo_share_four';
     let url = (boundApp && typeof boundApp.getMyInviteShareUrl === 'function')
       ? boundApp.getMyInviteShareUrl(shareKind)
       : `https://mulseom.pages.dev/?ref=${refVal}`;
@@ -649,7 +513,7 @@
     const isJa = lang === 'ja';
     const a = document.createElement('a');
     a.href = currentDataUrl;
-    a.download = `mulseom-${getActiveFileSlug()}-${getKstDateLabel().replace(/\./g, '')}.png`;
+    a.download = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
     document.body.appendChild(a);
     a.click();
     if (a.parentNode) a.parentNode.removeChild(a);
@@ -678,7 +542,7 @@
     const lang = getLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
-    const fileName = `mulseom-${getActiveFileSlug()}-${getKstDateLabel().replace(/\./g, '')}.png`;
+    const fileName = `mulseom-${currentMode}-${getKstDateLabel().replace(/\./g, '')}.png`;
     // 모바일(iOS Safari / Android)에서는 Web Share API로 사진첩(앨범) 직접 저장 시트 호출
     if (isMobileDevice() && currentBlob && navigator.share && navigator.canShare) {
       try {
@@ -715,7 +579,7 @@
         : '지금 물섬에서 파도 소리 들으며 쉬는 중 🌊 설치 없이 3초면 들어와요');
     try {
       if (currentBlob && navigator.share && navigator.canShare) {
-        const file = new File([currentBlob], `mulseom-${getActiveFileSlug()}.png`, { type: 'image/png' });
+        const file = new File([currentBlob], `mulseom-${currentMode}.png`, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
             title: isEn ? 'MULSEOM Ocean Moment' : (isJa ? '水の島 海の4コマ写真' : '물섬 바다 네컷'),
@@ -759,16 +623,6 @@
       }
       if (saveBtn) saveBtn.addEventListener('click', saveCurrentImage);
       if (shareBtn) shareBtn.addEventListener('click', shareCurrentImage);
-
-      document.querySelectorAll('.pstudio-layout-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const next = btn.dataset.layout;
-          if (next === 'four' || next === 'story') {
-            currentLayout = next;
-            renderPreview();
-          }
-        });
-      });
 
       document.querySelectorAll('.pstudio-theme-btn').forEach(btn => {
         btn.addEventListener('click', () => {

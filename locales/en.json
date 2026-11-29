@@ -1299,9 +1299,7 @@
     "watermark_buddy": " · Buddy: {name}",
     "watermark_me": "Me",
     "watermark_stats": "Time {mins}m · Shell Letters {shells}",
-    "watermark_today": "🌊 Today at Sea · {date}",
-    "layout_four": "Photo Strip",
-    "layout_story": "Story Card"
+    "watermark_today": "🌊 Today at Sea · {date}"
   },
   "sanctuary": {
     "btn_cancel": "Discard & Exit",

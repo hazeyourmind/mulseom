@@ -8169,9 +8169,6 @@ class OceanMetaverseApp {
     if (kind === 'photo_four') {
       return withLang(`${origin}/?ref=photo_share_four${invPart}`);
     }
-    if (kind === 'photo_story') {
-      return withLang(`${origin}/?ref=photo_share_story${invPart}`);
-    }
     if (kind === 'photo') {
       return withLang(`${origin}/?ref=photo_share${invPart}`);
     }
@@ -24347,9 +24344,9 @@ class OceanMetaverseApp {
     try {
       const mainTag = document.querySelector('script[src*="js/main.js"]');
       const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
-      ver = m ? m[1] : '613';
+      ver = m ? m[1] : '614';
     } catch (e) {
-      ver = '613';
+      ver = '614';
     }
     const mods = [
       { src: 'js/features/pwa-install.js', key: 'PwaInstall' },
