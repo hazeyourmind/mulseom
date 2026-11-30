@@ -12106,14 +12106,7 @@ class SeaCreaturesManager {
         }
       }
 
-      // 함께 유영하기 진행 중에는 하트·물방울을 피워 올리며 시원한 유영 속도로 바다를 활기차게 가르며 나아감!
-      if (isSwimmingTogether) {
-        c._swimHeartAcc = (c._swimHeartAcc || 0) + dt;
-        if (c._swimHeartAcc >= 0.72) {
-          c._swimHeartAcc = 0;
-          this.spawnHeartBubbles(c.root.position, 3, true);
-        }
-      }
+      // 동반 유영 및 등에 타고 유영할 때 연속 하트 방출 제거
 
       if (isSwimmingTogether) {
         c._hasSwumWithPlayer = true;
@@ -12130,7 +12123,7 @@ class SeaCreaturesManager {
         c.penguinOnIce = false;
         c._penguinAirborne = false;
         c.root.visible = true;
-        curSpeedMult = c._rideSpeedMult || 1.85;
+        curSpeedMult = c._rideSpeedMult || 1.12;
         c._curSpeedMult = curSpeedMult;
         const ox = c.centerOffset ? c.centerOffset.x : 0;
         const oz = c.centerOffset ? c.centerOffset.z : 0;
@@ -14206,13 +14199,7 @@ class SeaCreaturesManager {
     const exactFishPos = Boolean(opts && opts.exactFishPos);
     const swimTogetherHearts = Boolean(opts && opts.swimTogetherHearts);
 
-    if (swimTogetherHearts) {
-      c._remoteHeartAcc = (c._remoteHeartAcc || 0) + dt;
-      if (c._remoteHeartAcc >= 0.72) {
-        c._remoteHeartAcc = 0;
-        this.spawnHeartBubbles(c.root.position, 3, true);
-      }
-    }
+    // 원격 다이버 동반 유영 및 탑승 시 연속 하트 방출 제거
 
     if (exactFishPos) {
       c.penguinOnIce = false;

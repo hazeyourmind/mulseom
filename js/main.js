@@ -19392,7 +19392,7 @@ class OceanMetaverseApp {
         archetype: 'wing_glide',
         style: 'prone_hug',
         pitchBias: 0.06,
-        speedMult: 1.28,
+        speedMult: 0.84,
         turnRate: 6.0,
         mountDown: 0.32 * effScale + 0.12,
         mountForward: 0.06 * effScale,
@@ -19404,7 +19404,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 1.28,
+        speedMult: 0.80,
         turnRate: 6.0,
         mountDown: 0.56 * effScale + 0.11,
         mountForward: -0.22 * effScale,
@@ -19416,7 +19416,7 @@ class OceanMetaverseApp {
         archetype: 'wing_glide',
         style: 'prone_hug',
         pitchBias: 0.05,
-        speedMult: 1.34,
+        speedMult: 0.88,
         turnRate: 6.4,
         mountDown: 0.145 * effScale + 0.11,
         mountForward: 0.08 * effScale,
@@ -19428,7 +19428,7 @@ class OceanMetaverseApp {
         archetype: 'leviathan_cruise',
         style: 'surf_kneel',
         pitchBias: 0.03,
-        speedMult: 1.30,
+        speedMult: 0.82,
         turnRate: 5.0,
         mountDown: 0.315 * effScale + 0.12,
         mountForward: -0.24 * effScale,
@@ -19440,7 +19440,7 @@ class OceanMetaverseApp {
         archetype: 'leviathan_cruise',
         style: 'surf_kneel',
         pitchBias: 0.03,
-        speedMult: 1.30,
+        speedMult: 0.82,
         turnRate: 5.0,
         mountDown: 0.305 * effScale + 0.12,
         mountForward: -0.18 * effScale,
@@ -19453,7 +19453,7 @@ class OceanMetaverseApp {
         archetype: 'leviathan_cruise',
         style: 'surf_kneel',
         pitchBias: 0.03,
-        speedMult: 1.30,
+        speedMult: 0.82,
         turnRate: 5.0,
         mountDown: (0.24 * by) * effScale + 0.12,
         mountForward: -0.16 * effScale,
@@ -19465,7 +19465,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 1.38,
+        speedMult: 0.90,
         turnRate: 6.6,
         mountDown: 0.278 * effScale + 0.12,
         mountForward: -0.24 * effScale,
@@ -19477,7 +19477,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 1.44,
+        speedMult: 0.96,
         turnRate: 7.6,
         mountDown: 0.248 * effScale + 0.11,
         mountForward: (shape === 'dolphin' ? -0.20 : -0.10) * effScale,
@@ -19489,7 +19489,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 1.38,
+        speedMult: 0.90,
         turnRate: 7.2,
         mountDown: 0.225 * effScale + 0.11,
         mountForward: -0.16 * effScale,
@@ -19501,7 +19501,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 1.38,
+        speedMult: 0.90,
         turnRate: 7.4,
         mountDown: 0.20 * effScale + 0.08,
         mountForward: -0.02 * effScale,
@@ -19514,7 +19514,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 1.42,
+        speedMult: 0.94,
         turnRate: 7.4,
         mountDown: 0.26 * effScale + 0.11,
         mountForward: -0.22 * effScale,
@@ -19526,7 +19526,7 @@ class OceanMetaverseApp {
         archetype: 'wing_glide',
         style: 'prone_hug',
         pitchBias: 0.05,
-        speedMult: 1.36,
+        speedMult: 0.92,
         turnRate: 7.2,
         mountDown: 0.258 * effScale + 0.11,
         mountForward: 0.04 * effScale,
@@ -19537,7 +19537,7 @@ class OceanMetaverseApp {
       archetype: 'dorsal_grip',
       style: 'fin_hold',
       pitchBias: 0.04,
-      speedMult: 1.42,
+      speedMult: shape === 'dolphin' || shape === 'porpoise' ? 0.96 : 0.92,
       turnRate: 7.6,
       mountDown: 0.25 * effScale + 0.11,
       mountForward: -0.18 * effScale,
@@ -19632,11 +19632,10 @@ class OceanMetaverseApp {
       sess.ridePitch = -0.74;
       sess.rideRoll = 0;
       sess.boostTimer = Math.max(sess.boostTimer || 0, sess.breachArc.duration + 0.35);
-      sc._rideSpeedMult = 2.45;
+      sc._rideSpeedMult = 1.72;
       if (this.creaturesMgr) {
         const surfPos = { x: sc.root.position.x, y: -0.08, z: sc.root.position.z };
         this.creaturesMgr.spawnBubbleRing(surfPos, true);
-        this.creaturesMgr.spawnHeartBubbles(sc.root.position, 8, true);
         if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
           this.creaturesMgr.spawnSwimBubbles(surfPos, 16, {
             minScale: 0.10,
@@ -19666,10 +19665,9 @@ class OceanMetaverseApp {
     // [수중 은하수 기포 가속 (Underwater Bubble Surge)]
     sess.boostTimer = 1.75;
     sess.boostCooldown = 0.85;
-    sc._rideSpeedMult = 2.65;
+    sc._rideSpeedMult = 1.72;
     if (this.creaturesMgr) {
       this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
-      this.creaturesMgr.spawnHeartBubbles(sc.root.position, 10, true);
       if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
         this.creaturesMgr.spawnSwimBubbles(sc.root.position, 16, {
           minScale: 0.11,
@@ -31648,14 +31646,19 @@ class OceanMetaverseApp {
     );
     const rideProfile = (isRidingNow && this.swimTogetherSession.rideProfile) ? this.swimTogetherSession.rideProfile : null;
     const isRideBoosting = Boolean(isRidingNow && this.swimTogetherSession.boostTimer > 0);
-    const rideSpeedBonus = rideProfile
-      ? (rideProfile.speedMult * (isRideBoosting ? 1.55 : 1.0))
+    const rideCreature = isRidingNow ? this.swimTogetherSession.creature : null;
+    const rideScale = rideCreature
+      ? (rideCreature.effectiveScale || ((rideCreature.def?.scale || rideCreature.spec?.sizeScale || 1.0) * (rideCreature.sizeScale || 1.0)))
+      : 1.0;
+    const largeFishSlowdown = rideScale >= 2.4 ? 0.85 : (rideScale >= 1.5 ? 0.91 : 1.0);
+    const rideSpeedBonus = isRidingNow
+      ? ((rideProfile ? rideProfile.speedMult : 0.92) * largeFishSlowdown * (isRideBoosting ? 1.48 : 1.0))
       : 1.0;
     const strokeSurge = inWater && this.player ? (this.player.currentStrokeSurge || 0) : 0;
     const baseMaxSpeed = this.waterState === 'underwater'
-      ? (isSwimTogetherActive ? 7.2 : 6.4)
+      ? (isRidingNow ? 5.2 : (isSwimTogetherActive ? 7.2 : 6.4))
       : this.waterState === 'surface'
-      ? (isSwimTogetherActive ? 6.2 : 5.4)
+      ? (isRidingNow ? 4.6 : (isSwimTogetherActive ? 6.2 : 5.4))
       : 6.2;
     const maxSpeed = baseMaxSpeed * (isRidingNow ? rideSpeedBonus : (1.0 + strokeSurge * 0.16));
     let targetVx = desiredDir.x * maxSpeed * desiredStrength + followFeedVx;
@@ -31667,11 +31670,13 @@ class OceanMetaverseApp {
       targetVz *= capScale;
     }
 
-    // 해변 육지에서는 지연 없이 빠릿빠릿하고 부드럽게(19.5 / 15.0) 반응하고, 함께 유영 중에는 시원하게 밀착 추진!
+    // 물속 저항감과 관성이 느껴지는 부드러운 가속/감속 (큰 물고기 탑승 시에는 묵직하고 우아한 유영감!)
     const hasFollowDrive = Math.hypot(followFeedVx, followFeedVz) > 0.05;
-    const responseRate = (desiredStrength > 0.02 || hasFollowDrive)
-      ? (inWater ? (isSwimTogetherActive ? 12.8 : 8.4) : 19.5)
-      : (inWater ? 3.8 : 15.0);
+    const responseRate = isRidingNow
+      ? ((desiredStrength > 0.02 || hasFollowDrive) ? (isRideBoosting ? 11.5 : 7.0) : 5.8)
+      : ((desiredStrength > 0.02 || hasFollowDrive)
+          ? (inWater ? (isSwimTogetherActive ? 12.8 : 8.5) : 19.5)
+          : (inWater ? 5.5 : 15.0));
     const velLerp = Math.min(1, dt * responseRate);
 
     this.playerVelX += (targetVx - this.playerVelX) * velLerp;
@@ -31888,7 +31893,6 @@ class OceanMetaverseApp {
         if (this.creaturesMgr) {
           const splashPos = { x: this.playerPos.x, y: -0.12, z: this.playerPos.z };
           this.creaturesMgr.spawnBubbleRing(splashPos, true);
-          this.creaturesMgr.spawnHeartBubbles(this.playerPos, 10, true);
           if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
             this.creaturesMgr.spawnSwimBubbles(splashPos, 22, {
               minScale: 0.11,
@@ -32062,9 +32066,9 @@ class OceanMetaverseApp {
       sc.root.rotation.x += (targetPitch - sc.root.rotation.x) * Math.min(1, dt * (sess.breachArc ? 16.0 : 10.0));
       sc.root.rotation.z += (targetRoll - sc.root.rotation.z) * Math.min(1, dt * (sess.breachArc ? 14.0 : 9.0));
       sc._isRiddenByLocalPlayer = true;
-      sc._rideSpeedMult = (sess.boostTimer > 0 || sess.breachArc) ? 2.65 : 1.85;
+      sc._rideSpeedMult = (sess.boostTimer > 0 || sess.breachArc) ? 1.72 : 1.12;
 
-      // 수중 기포 부스트 중 생물 꼬리 뒤로 영롱한 에메랄드·하트 나선 기포 뿜어내기
+      // 수중 기포 부스트 중 생물 꼬리 뒤로 영롱한 에메랄드 나선 기포 뿜어내기
       if (sess.boostTimer > 0 && !sess.breachArc && this.creaturesMgr) {
         sess._boostBubbleAcc = (sess._boostBubbleAcc || 0) + dt;
         if (sess._boostBubbleAcc >= 0.085) {
@@ -32090,7 +32094,6 @@ class OceanMetaverseApp {
               life: 1.45
             });
           }
-          this.creaturesMgr.spawnHeartBubbles(tailPos, 1, false);
         }
       }
     }
@@ -36739,11 +36742,7 @@ class OceanMetaverseApp {
         );
 
         if (isLocalSwimWithCf) {
-          cf._swimHeartAcc = (cf._swimHeartAcc || 0) + dt;
-          if (cf._swimHeartAcc >= 0.72 && this.creaturesMgr) {
-            cf._swimHeartAcc = 0;
-            this.creaturesMgr.spawnHeartBubbles(cf.root.position, 3, true);
-          }
+          // 함께 유영 중 연속 하트 방출 제거
           const sess = this.swimTogetherSession;
           const turnDir = (sess && sess.turnDir) || 1;
           const curR = (sess && sess.orbitR)
@@ -36796,13 +36795,7 @@ class OceanMetaverseApp {
             ? activeSwimmerPeer.targetPos
             : peer.targetPos;
           const hasExactCfPos = Boolean(activeSwimmerPeer);
-          if (activeSwimmerPeer && (swimmerSt.sm === 2 || activeSwimmerPeer !== peer)) {
-            cf._swimHeartAcc = (cf._swimHeartAcc || 0) + dt;
-            if (cf._swimHeartAcc >= 0.72 && this.creaturesMgr && distSq < 65 * 65) {
-              cf._swimHeartAcc = 0;
-              this.creaturesMgr.spawnHeartBubbles(cf.root.position, 3, true);
-            }
-          }
+          // 원격 동반 유영 중 연속 하트 방출 제거
           let tx = 0;
           let ty = -1.25;
           let tz = 26.5;
@@ -43202,11 +43195,7 @@ class OceanMetaverseApp {
         const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
         const peerRoot = remoteSwimPeer && (remoteSwimPeer.root || (remoteSwimPeer.char && remoteSwimPeer.char.group));
         if (remoteSwimPeer && peerRoot) {
-          inst._remoteSwimHeartAcc = (inst._remoteSwimHeartAcc || 0) + dt;
-          if (inst._remoteSwimHeartAcc >= 0.85 && this.creaturesMgr) {
-            inst._remoteSwimHeartAcc = 0;
-            this.creaturesMgr.spawnHeartBubbles(inst.root.position, 2, true);
-          }
+          // 함께 유영 중 연속 하트 방출 제거
           const st = remoteSwimPeer.animState || {};
           let rawTx;
           let rawTy;
@@ -43425,11 +43414,7 @@ class OceanMetaverseApp {
           );
 
           if (isSwimmingWithThis) {
-            inst._swimHeartAcc = (inst._swimHeartAcc || 0) + dt;
-            if (inst._swimHeartAcc >= 0.72 && this.creaturesMgr) {
-              inst._swimHeartAcc = 0;
-              this.creaturesMgr.spawnHeartBubbles(inst.root.position, 3, true);
-            }
+            // 함께 유영 중 연속 하트 방출 제거
             const sess = this.swimTogetherSession;
             const turnDir = (sess && sess.turnDir) || 1;
             const curR = (sess && sess.orbitR)
@@ -43482,11 +43467,7 @@ class OceanMetaverseApp {
           const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
           const peerRoot = remoteSwimPeer && (remoteSwimPeer.root || (remoteSwimPeer.char && remoteSwimPeer.char.group));
           if (remoteSwimPeer && peerRoot) {
-            inst._remoteSwimHeartAcc = (inst._remoteSwimHeartAcc || 0) + dt;
-            if (inst._remoteSwimHeartAcc >= 0.85 && this.creaturesMgr) {
-              inst._remoteSwimHeartAcc = 0;
-              this.creaturesMgr.spawnHeartBubbles(inst.root.position, 2, true);
-            }
+            // 원격 동반 유영 중 연속 하트 방출 제거
             const st = remoteSwimPeer.animState || {};
             let rawTx;
             let rawTy;
@@ -43710,12 +43691,7 @@ class OceanMetaverseApp {
         pInst.root.rotation.y += diff * Math.min(1, dt * 7.2);
         this.world.animateCustomFishMesh(pInst.root, elapsed, 1.35, pInst);
       } else if (isSwimmingWithThis) {
-        // 5.5초 함께 유영 진행 중: 하트 방울을 피워 올리며 앞바다 깊은 물 궤도를 유영하고, _updatePlayerMovement에서 플레이어가 옆을 나란히 동행!
-        pInst._swimHeartAcc = (pInst._swimHeartAcc || 0) + dt;
-        if (pInst._swimHeartAcc >= 0.72 && this.creaturesMgr) {
-          pInst._swimHeartAcc = 0;
-          this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 3, true);
-        }
+        // 함께 유영 중 연속 하트 방출 제거
         const sess = this.swimTogetherSession;
         const turnDir = (sess && sess.turnDir) || 1;
         const curR = (sess && sess.orbitR)
@@ -43745,11 +43721,7 @@ class OceanMetaverseApp {
         const rp = remotePeerSwimmingWithMyFish;
         const rpPos = rp.char.group.position;
         const rpSt = rp.animState || {};
-        pInst._swimHeartAcc = (pInst._swimHeartAcc || 0) + dt;
-        if (pInst._swimHeartAcc >= 0.72 && this.creaturesMgr) {
-          pInst._swimHeartAcc = 0;
-          this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 3, true);
-        }
+        // 원격 동반 유영 중 연속 하트 방출 제거
         const fox = Number.isFinite(rpSt.fox) ? rpSt.fox : (rpSt.fx - rp.targetPos.x);
         const foy = Number.isFinite(rpSt.foy) ? rpSt.foy : (rpSt.fy - rp.targetPos.y);
         const foz = Number.isFinite(rpSt.foz) ? rpSt.foz : (rpSt.fz - rp.targetPos.z);
@@ -44097,11 +44069,7 @@ class OceanMetaverseApp {
           : null;
 
         if (isSwimTogetherPartner) {
-          pInst._swimHeartAcc = (pInst._swimHeartAcc || 0) + dt;
-          if (pInst._swimHeartAcc >= 0.72 && this.creaturesMgr) {
-            pInst._swimHeartAcc = 0;
-            this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 3, true);
-          }
+          // 함께 유영 중 연속 하트 방출 제거
           const sess = this.swimTogetherSession;
           const turnDir = (sess && sess.turnDir) || 1;
           const curR = (sess && sess.orbitR)
@@ -44131,11 +44099,7 @@ class OceanMetaverseApp {
           const rp = remotePeerSwimmingWithPcf;
           const rpPos = rp.char.group.position;
           const rpSt = rp.animState || {};
-          pInst._swimHeartAcc = (pInst._swimHeartAcc || 0) + dt;
-          if (pInst._swimHeartAcc >= 0.72 && this.creaturesMgr) {
-            pInst._swimHeartAcc = 0;
-            this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 3, true);
-          }
+          // 원격 동반 유영 중 연속 하트 방출 제거
           const fox = Number.isFinite(rpSt.fox) ? rpSt.fox : (rpSt.fx - rp.targetPos.x);
           const foy = Number.isFinite(rpSt.foy) ? rpSt.foy : (rpSt.fy - rp.targetPos.y);
           const foz = Number.isFinite(rpSt.foz) ? rpSt.foz : (rpSt.fz - rp.targetPos.z);
