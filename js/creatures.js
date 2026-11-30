@@ -10472,12 +10472,24 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v75|${fish ? fish.id : ''}|${discovered ? 1 : 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v76|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
     if (!fish || !fish.id) return '';
     if (!showColor && fish.rarity !== 'legend') return '';
+    // 정적 .webp 파일이 존재하지 않는 신규 한국 토종 5종 및 3D 모델 최신 개편종은 404 네트워크 요청 없이 즉시 3D 라이브 캐시 사용
+    if (!this._liveThumbOnlySpecies) {
+      this._liveThumbOnlySpecies = new Set([
+        'koreanotter',
+        'bluerobinfish',
+        'eoreumchi',
+        'jejudamselfish',
+        'kumgangminnow',
+        'sturgeon'
+      ]);
+    }
+    if (this._liveThumbOnlySpecies.has(fish.id)) return '';
     const dir = isSquare ? 'sq' : 'wide';
     const suffix = showColor ? '' : '_sil';
     const url = `assets/book_thumbs/${dir}/${fish.id}${suffix}.webp?v=543`;
@@ -10491,13 +10503,13 @@ class SeaCreaturesManager {
       ? opts.overrideShowColor
       : this._shouldRenderColorThumbnail(fish, discovered);
     const forceLive = Boolean(opts && opts.forceLiveRender);
+    const cacheKey = `v76|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    if (!(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
+      return this._thumbUrlCache.get(cacheKey);
+    }
     if (!forceLive) {
       const staticUrl = this.getStaticBookThumbUrl(fish, showColor, isSquare);
       if (staticUrl) return staticUrl;
-    }
-    const cacheKey = this.getThumbCacheKey(fish, showColor, isSquare);
-    if (!forceLive && !(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
-      return this._thumbUrlCache.get(cacheKey);
     }
 
     const fallbackFn = window.Game && window.Game.getSpeciesIllustrationUrl;

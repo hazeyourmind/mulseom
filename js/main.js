@@ -1887,8 +1887,6 @@ class OceanMetaverseApp {
   }
 
   _startBookThumbnailPrewarm(delayMs = 800) {
-    // 플레이 중 90ms 간격 동기 gl.readPixels + toDataURL 호출로 인한 PC 브라우저 미세 끊김 방지
-    // (도감 모달 오픈 시 _renderBookModal의 requestAnimationFrame 큐에서 온디맨드로 즉시 렌더링됨)
     if (this._bookThumbPrewarmTimer) {
       clearTimeout(this._bookThumbPrewarmTimer);
       this._bookThumbPrewarmTimer = 0;
@@ -1897,6 +1895,29 @@ class OceanMetaverseApp {
       clearInterval(this._bookThumbPrewarmInterval);
       this._bookThumbPrewarmInterval = 0;
     }
+    // 정적 .webp가 없는 신규 한국 토종 5종 및 개편종만 유휴 프레임에 1마리씩 사전 캐싱하여 도감 오픈 즉시 0ms 표시 보장
+    const liveIds = ['koreanotter', 'bluerobinfish', 'eoreumchi', 'jejudamselfish', 'kumgangminnow', 'sturgeon'];
+    let idx = 0;
+    const stepPrewarm = () => {
+      this._bookThumbPrewarmTimer = 0;
+      if (!this.creaturesMgr || !this.renderer || idx >= liveIds.length) return;
+      const targetId = liveIds[idx++];
+      const catalog = (window.Game && window.Game.FISH_CATALOG) || [];
+      const fish = catalog.find(f => f && f.id === targetId);
+      if (fish) {
+        const disc = this.creaturesMgr.isSpeciesDiscovered(fish.id);
+        const rev = Boolean(!disc && this._isBookRevealFeatureOn() && fish.rarity !== 'legend');
+        this.creaturesMgr.getCreatureThumbnailUrl(fish, disc || rev, true, this.renderer, { forceLiveRender: true });
+      }
+      if (idx < liveIds.length) {
+        this._bookThumbPrewarmTimer = setTimeout(() => {
+          requestAnimationFrame(stepPrewarm);
+        }, 110);
+      }
+    };
+    this._bookThumbPrewarmTimer = setTimeout(() => {
+      requestAnimationFrame(stepPrewarm);
+    }, Math.max(300, delayMs));
   }
 
   _completeLoadingScreen() {
@@ -23131,8 +23152,8 @@ class OceanMetaverseApp {
         toastEl.classList.remove('show');
         toastEl.style.pointerEvents = 'none';
       }
-      this._renderBookModal(this.activeBookFilter);
       document.getElementById('book-modal').classList.remove('hidden');
+      this._renderBookModal(this.activeBookFilter);
     });
 
     document.getElementById('close-book-btn').addEventListener('click', () => {
@@ -30609,13 +30630,15 @@ class OceanMetaverseApp {
         : '';
       const cacheKey = (this.creaturesMgr && typeof this.creaturesMgr.getThumbCacheKey === 'function')
         ? this.creaturesMgr.getThumbCacheKey(fish, showColoredThumb, true)
-        : `v75|${fish.id}|${showColoredThumb ? 1 : 0}|1`;
+        : `v76|${fish.id}|${showColoredThumb ? 1 : 0}|1`;
       const isCached = has3DThumb && this.creaturesMgr._thumbUrlCache && this.creaturesMgr._thumbUrlCache.has(cacheKey);
 
-      if (staticUrl) {
-        img.loading = idx < 12 ? 'eager' : 'lazy';
+      if (isCached) {
+        img.loading = 'eager';
+        img.src = this.creaturesMgr._thumbUrlCache.get(cacheKey);
+      } else if (staticUrl) {
+        img.loading = 'eager';
         img.decoding = 'async';
-        img.src = staticUrl;
         img.onerror = () => {
           img.onerror = null;
           if (this.creaturesMgr && this.creaturesMgr._failedStaticThumbs) {
@@ -30625,11 +30648,18 @@ class OceanMetaverseApp {
             img.src = this.creaturesMgr.getCreatureThumbnailUrl(fish, showColoredThumb, true, this.renderer, { forceLiveRender: true });
           }
         };
-      } else if (isCached) {
-        img.src = this.creaturesMgr._thumbUrlCache.get(cacheKey);
+        img.src = staticUrl;
       } else if (has3DThumb) {
-        img.src = placeholderSrc;
-        pendingQueue.push({ card, img, fish, showColoredThumb, queued: false, done: false });
+        img.loading = 'eager';
+        if (pendingQueue.length < 8) {
+          img.src = this.creaturesMgr.getCreatureThumbnailUrl(fish, showColoredThumb, true, this.renderer, { forceLiveRender: true });
+        } else {
+          const fallbackIllust = (window.Game && typeof window.Game.getSpeciesIllustrationUrl === 'function')
+            ? window.Game.getSpeciesIllustrationUrl(fish, showColoredThumb, true)
+            : placeholderSrc;
+          img.src = fallbackIllust || placeholderSrc;
+          pendingQueue.push({ card, img, fish, showColoredThumb, queued: false, done: false });
+        }
       } else {
         img.src = placeholderSrc;
       }
@@ -30680,94 +30710,38 @@ class OceanMetaverseApp {
 
     if (pendingQueue.length > 0) {
       const visibleQueue = [];
-      let scrollPauseUntil = 0;
-      const scrollHandler = () => {
-        scrollPauseUntil = performance.now() + 140;
-      };
-      grid.addEventListener('scroll', scrollHandler, { passive: true });
-      this._bookScrollTarget = grid;
-      this._bookScrollHandler = scrollHandler;
+      for (let i = 0; i < pendingQueue.length; i++) {
+        pendingQueue[i].queued = true;
+        visibleQueue.push(pendingQueue[i]);
+      }
 
-      const schedulePump = (delayMs = 0) => {
-        if (this._bookThumbRafId || this._bookThumbTimer) return;
-        const fireRaf = () => {
-          this._bookThumbTimer = 0;
-          if (!this._isBookModalVisible()) {
-            this._cancelBookThumbWork();
-            return;
-          }
-          this._bookThumbRafId = requestAnimationFrame(flushOne);
-        };
-        if (delayMs > 0) {
-          this._bookThumbTimer = setTimeout(fireRaf, delayMs);
-        } else {
-          this._bookThumbRafId = requestAnimationFrame(flushOne);
-        }
+      const schedulePump = () => {
+        if (this._bookThumbRafId) return;
+        this._bookThumbRafId = requestAnimationFrame(flushBatch);
       };
 
-      const flushOne = () => {
+      const flushBatch = () => {
         this._bookThumbRafId = 0;
         if (!this._isBookModalVisible()) {
           this._cancelBookThumbWork();
           return;
         }
-        const nowMs = performance.now();
-        if (nowMs < scrollPauseUntil) {
-          schedulePump(Math.max(16, Math.ceil(scrollPauseUntil - nowMs)));
-          return;
-        }
-        while (visibleQueue.length > 0) {
+        let processed = 0;
+        while (visibleQueue.length > 0 && processed < 4) {
           const job = visibleQueue.shift();
           if (!job || job.done) continue;
           job.done = true;
-          if (job.card && this._bookThumbObserver) {
-            try { this._bookThumbObserver.unobserve(job.card); } catch (e) {}
-          }
           if (job.img && job.img.isConnected) {
             job.img.src = this.creaturesMgr.getCreatureThumbnailUrl(job.fish, job.showColoredThumb, true, this.renderer, { forceLiveRender: true });
           }
-          break;
+          processed++;
         }
         if (visibleQueue.length > 0) {
-          schedulePump(28);
+          schedulePump();
         }
       };
 
-      if (typeof IntersectionObserver === 'function') {
-        const pendingMap = new Map();
-        for (let i = 0; i < pendingQueue.length; i++) {
-          pendingMap.set(pendingQueue[i].card, pendingQueue[i]);
-        }
-        const obs = new IntersectionObserver(entries => {
-          if (!this._isBookModalVisible()) {
-            this._cancelBookThumbWork();
-            return;
-          }
-          let added = false;
-          for (let i = 0; i < entries.length; i++) {
-            const ent = entries[i];
-            if (!ent.isIntersecting && ent.intersectionRatio <= 0) continue;
-            const job = pendingMap.get(ent.target);
-            if (!job || job.done || job.queued) continue;
-            job.queued = true;
-            visibleQueue.push(job);
-            added = true;
-          }
-          if (added && visibleQueue.length > 0) {
-            schedulePump(0);
-          }
-        }, { root: grid, rootMargin: '120px 0px', threshold: 0.01 });
-        this._bookThumbObserver = obs;
-        for (let i = 0; i < pendingQueue.length; i++) {
-          obs.observe(pendingQueue[i].card);
-        }
-      } else {
-        for (let i = 0; i < pendingQueue.length; i++) {
-          pendingQueue[i].queued = true;
-          visibleQueue.push(pendingQueue[i]);
-        }
-        schedulePump(0);
-      }
+      schedulePump();
     }
   }
 
