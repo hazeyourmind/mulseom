@@ -2719,13 +2719,15 @@ class IslandOceanWorld {
       );
       shader.fragmentShader = 'uniform float uIsUnderwater;\nvarying vec2 vTerrainXZ;\nvarying float vTerrainY;\n' + shader.fragmentShader.replace(
         '#include <fog_fragment>',
-        `#include <fog_fragment>
-        #ifdef USE_FOG
+        `#ifdef USE_FOG
           if (uIsUnderwater > 0.5 && vTerrainY < -0.25) {
             float depthFactor = clamp((-vTerrainY - 0.25) / 28.0, 0.0, 1.0);
             ${sandLiftGlsl}
             gl_FragColor.rgb = max(gl_FragColor.rgb, sandFloorLift);
           }
+        #endif
+        #include <fog_fragment>
+        #ifdef USE_FOG
           float tAng = atan(vTerrainXZ.y, vTerrainXZ.x);
           float tWave = sin(tAng * 3.0) * 1.8 + cos(tAng * 5.0 - 0.8) * 1.1;
           float tRad = length(vTerrainXZ) + tWave;
@@ -2868,12 +2870,30 @@ class IslandOceanWorld {
     }
     causticGeo.setAttribute('color', new THREE.BufferAttribute(cColors, 3));
 
+    const applyAdditiveCausticFog = (cMat, keyStr) => {
+      cMat.customProgramCacheKey = () => keyStr;
+      cMat.onBeforeCompile = (shader) => {
+        shader.vertexShader = 'varying vec3 vViewPosition;\n' + shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n  vViewPosition = -mvPosition.xyz;'
+        );
+        shader.fragmentShader = 'varying vec3 vViewPosition;\n' + shader.fragmentShader.replace(
+          '#include <fog_fragment>',
+          `#ifdef USE_FOG
+            float _cFogDepth = length(vViewPosition);
+            float _cFogFactor = smoothstep(fogNear, fogFar, _cFogDepth);
+            gl_FragColor.rgb *= (1.0 - _cFogFactor);
+          #endif`
+        );
+      };
+    };
+
     this.causticFloorMat = new THREE.MeshBasicMaterial({
       map: this.causticTex,
-      color: 0xdffaff,
+      color: new THREE.Color(isFantasyBiome ? '#b8f2ff' : '#a5f3fc'),
       vertexColors: true,
       transparent: true,
-      opacity: 0.34,
+      opacity: isFantasyBiome ? 0.52 : 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
@@ -2881,6 +2901,9 @@ class IslandOceanWorld {
       polygonOffsetUnits: -4,
       side: THREE.DoubleSide
     });
+    if (isFantasyBiome) {
+      applyAdditiveCausticFog(this.causticFloorMat, 'mulseom_caustic_add_fog_v1');
+    }
     this.causticMat = this.causticFloorMat;
     this.causticFloorMesh = new THREE.Mesh(causticGeo, this.causticFloorMat);
     this.causticFloorMesh.renderOrder = 1;
@@ -2892,7 +2915,7 @@ class IslandOceanWorld {
       color: 0xb8f4ff,
       vertexColors: true,
       transparent: true,
-      opacity: 0.22,
+      opacity: isFantasyBiome ? 0.28 : 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
@@ -2900,6 +2923,9 @@ class IslandOceanWorld {
       polygonOffsetUnits: -4,
       side: THREE.DoubleSide
     });
+    if (isFantasyBiome) {
+      applyAdditiveCausticFog(this.causticFloorMat2, 'mulseom_caustic_add_fog_v2');
+    }
     this.causticFloorMesh2 = new THREE.Mesh(causticGeo, this.causticFloorMat2);
     this.causticFloorMesh2.position.y = 0.02;
     this.causticFloorMesh2.renderOrder = 1;
@@ -11820,9 +11846,9 @@ class IslandOceanWorld {
       return s - Math.floor(s);
     };
 
-    // 1. 바닷속 전역을 화사하고 풍성하게 수놓는 입체 파스텔 산호 화원 패치 80곳 (라군 22곳 + 중수심 28곳 + 외곽 30곳)
-    const patchDefs = [
-      // 1) 안쪽 에메랄드 라군 산호 화원 벨트 (r = 25.8 ~ 36.2m, 22곳 — 해변 어디서 잠수해도 즉시 눈앞에 펼쳐지는 산호초!)
+    const isRichReefMode = this._isOceanRideAndFantasyBiomeFeatureOn();
+    const defaultPatchDefs = [
+      // 1) 안쪽 에메랄드 라군 산호 화원 벨트 (r = 25.8 ~ 36.2m, 22곳)
       [0.14, 26.8, 5.8, 'lagoon', 0], [0.42, 31.8, 6.2, 'lagoon', 1], [0.70, 27.5, 5.9, 'lagoon', 2],
       [0.98, 34.2, 6.4, 'lagoon', 3], [1.26, 28.0, 6.0, 'lagoon', 4], [1.54, 32.6, 6.3, 'lagoon', 5],
       [1.82, 27.2, 5.9, 'lagoon', 0], [2.10, 35.0, 6.5, 'lagoon', 1], [2.38, 28.4, 6.0, 'lagoon', 2],
@@ -11832,7 +11858,7 @@ class IslandOceanWorld {
       [5.18, 27.2, 5.9, 'lagoon', 0], [5.46, 34.6, 6.4, 'lagoon', 1], [5.74, 28.4, 6.0, 'lagoon', 2],
       [6.02, 32.8, 6.2, 'lagoon', 3],
 
-      // 2) 중수심 산호초 언덕 & 테라스 정원 벨트 (r = 38.8 ~ 52.8m, 28곳 — 비탈길 빈틈을 꽉 채우는 풍성한 산호 군락!)
+      // 2) 중수심 산호초 언덕 & 테라스 정원 벨트 (r = 38.8 ~ 52.8m, 28곳)
       [0.10, 39.8, 7.2, 'slope', 1], [0.32, 46.2, 7.6, 'slope', 2], [0.55, 41.5, 7.4, 'slope', 3],
       [0.78, 50.4, 7.8, 'slope', 4], [1.00, 39.4, 7.2, 'slope', 5], [1.22, 45.8, 7.6, 'slope', 0],
       [1.45, 51.6, 7.9, 'slope', 1], [1.68, 41.2, 7.3, 'slope', 2], [1.90, 47.5, 7.7, 'slope', 3],
@@ -11857,6 +11883,41 @@ class IslandOceanWorld {
       [5.79, 57.8, 7.9, 'deep', 0], [6.00, 63.6, 8.2, 'deep', 1], [6.18, 67.5, 8.4, 'deep', 2]
     ];
 
+    // 개발계(fantasyPatchDefs): 해변 라군(10곳)은 윤슬이 빛나는 넓은 모래 여백을 확보하고, 심해(r = 57.5 ~ 84.5m, 32곳)로 대확장!
+    const fantasyPatchDefs = [
+      // 1) 안쪽 라군 (r = 27.5 ~ 36.5m, 10곳 — 기존 22곳에서 55% 감축하여 윤슬 모래 바닥 여백 확보)
+      [0.24, 28.2, 5.8, 'lagoon', 0], [0.86, 34.4, 6.2, 'lagoon', 1],
+      [1.48, 29.0, 5.9, 'lagoon', 2], [2.12, 35.2, 6.3, 'lagoon', 3],
+      [2.76, 27.8, 5.8, 'lagoon', 4], [3.38, 34.8, 6.2, 'lagoon', 5],
+      [4.02, 28.6, 5.9, 'lagoon', 0], [4.66, 35.6, 6.3, 'lagoon', 1],
+      [5.28, 28.0, 5.8, 'lagoon', 2], [5.90, 34.2, 6.1, 'lagoon', 3],
+
+      // 2) 중수심 비탈길 군도 (r = 40.5 ~ 54.5m, 16곳)
+      [0.18, 41.5, 7.2, 'slope', 0], [0.58, 49.2, 7.6, 'slope', 1],
+      [0.98, 43.2, 7.3, 'slope', 2], [1.38, 52.4, 7.8, 'slope', 3],
+      [1.78, 41.8, 7.2, 'slope', 4], [2.18, 50.6, 7.7, 'slope', 5],
+      [2.58, 44.0, 7.4, 'slope', 0], [2.98, 53.2, 7.8, 'slope', 1],
+      [3.38, 42.2, 7.3, 'slope', 2], [3.78, 51.0, 7.7, 'slope', 3],
+      [4.18, 44.6, 7.4, 'slope', 4], [4.58, 53.8, 7.9, 'slope', 5],
+      [4.98, 41.2, 7.2, 'slope', 0], [5.38, 49.8, 7.6, 'slope', 1],
+      [5.78, 43.8, 7.4, 'slope', 2], [6.14, 52.6, 7.8, 'slope', 3],
+
+      // 3) 심해 및 외해 4대 자연 산호·암초 군락 (r = 57.5 ~ 84.5m, 32곳 — r = 68~84.5m 심해 외곽 20곳 신규 확장!)
+      [0.12, 58.2, 8.2, 'deep', 0], [0.64, 59.4, 8.3, 'deep', 1], [1.16, 57.8, 8.1, 'deep', 2],
+      [1.72, 60.2, 8.4, 'deep', 3], [2.24, 58.6, 8.2, 'deep', 0], [2.78, 61.0, 8.4, 'deep', 1],
+      [3.32, 58.0, 8.2, 'deep', 2], [3.86, 60.4, 8.3, 'deep', 3], [4.40, 58.8, 8.2, 'deep', 0],
+      [4.94, 61.2, 8.4, 'deep', 1], [5.48, 57.9, 8.1, 'deep', 2], [6.02, 60.6, 8.3, 'deep', 3],
+      [0.34, 68.5, 8.6, 'deep', 1], [0.96, 71.2, 8.8, 'deep', 2], [1.58, 69.4, 8.7, 'deep', 3],
+      [2.20, 72.0, 8.9, 'deep', 0], [2.82, 68.8, 8.6, 'deep', 1], [3.44, 71.6, 8.8, 'deep', 2],
+      [4.06, 69.2, 8.7, 'deep', 3], [4.68, 72.4, 8.9, 'deep', 0], [5.30, 68.6, 8.6, 'deep', 1],
+      [5.92, 71.4, 8.8, 'deep', 2],
+      [0.22, 77.5, 9.0, 'deep', 2], [0.85, 83.4, 9.2, 'deep', 3], [1.48, 78.2, 9.0, 'deep', 0],
+      [2.11, 84.0, 9.3, 'deep', 1], [2.74, 77.8, 9.0, 'deep', 2], [3.37, 83.6, 9.2, 'deep', 3],
+      [4.00, 78.6, 9.1, 'deep', 0], [4.63, 84.2, 9.3, 'deep', 1], [5.26, 77.4, 9.0, 'deep', 2],
+      [5.89, 83.2, 9.2, 'deep', 3]
+    ];
+    const patchDefs = isRichReefMode ? fantasyPatchDefs : defaultPatchDefs;
+
     const tasks = [];
 
     const buildSinglePatch = ([ang, dist, patchR, tier, famIdx], pIdx) => {
@@ -11867,7 +11928,7 @@ class IslandOceanWorld {
       if (rawCy > -1.42) return;
       const isRichReef = this._isOceanRideAndFantasyBiomeFeatureOn();
       const coreScale = isRichReef
-        ? (tier === 'lagoon' ? 1.38 : (tier === 'slope' ? 1.62 : 1.76))
+        ? (tier === 'lagoon' ? 1.32 : (tier === 'slope' ? 1.56 : 1.74))
         : (tier === 'lagoon' ? 0.96 : (tier === 'slope' ? 1.12 : 1.24));
       const cy = this._getAnchoredSeabedY(cx, cz, 0.95 * coreScale, 'public', 0.10);
 
@@ -11875,6 +11936,7 @@ class IslandOceanWorld {
         ? (pIdx % 2 === 0 ? deepFamilies[famIdx % deepFamilies.length] : reefFamilies[(famIdx + pIdx) % reefFamilies.length])
         : reefFamilies[famIdx % reefFamilies.length];
       const ridgeYaw = ang + Math.PI * 0.5 + (hash01(pIdx * 3.1) - 0.5) * 0.45;
+      const biomeArchetype = (pIdx + famIdx) % 4;
 
       this.reefPatchCenters.push({
         x: cx,
@@ -11886,12 +11948,106 @@ class IslandOceanWorld {
       });
 
       // (A) 군락 중심 포인트: 패치마다 서로 다른 테마 조합으로 다채롭게 피어나는 중심 산호 군락
-      this._createNaturalReefColony(cx, cy, cz, fam.main, fam.sub, fam.accent, coreScale, fam.rock, pIdx);
+      this._createNaturalReefColony(cx, cy, cz, fam.main, fam.sub, fam.accent, coreScale, fam.rock, isRichReef ? biomeArchetype : pIdx);
 
       if (tier !== 'deep') {
         this.coralRestAnchors.push({ spotId: 'public', isNaturalReef: true, x: cx, y: Math.min(-0.85, cy + 1.05), z: cz });
       } else {
         this.coralRestAnchors.push({ spotId: 'public', isDeepAnchor: true, x: cx, y: Math.min(-8.5, cy + 1.20), z: cz });
+      }
+
+      if (isRichReef) {
+        // 개발계 전용: 4대 자연 해양 바이옴 군락 (도장 찍기식 테이블/튜브/연꽃 산호 배제 & 비균일 스케일·자연 해저 기울기 적용)
+        const subCount = tier === 'deep' ? 6 : (tier === 'slope' ? 5 : 4);
+        const spinyPal = ['#f1f5f9', '#e2e8f0', '#cffafe', '#f8fafc'];
+        for (let m = 0; m < subCount; m++) {
+          const t = (m / subCount) * Math.PI * 2 + hash01(pIdx * 17 + m) * 0.72;
+          const along = Math.cos(t) * patchR * (0.38 + hash01(pIdx * 11 + m * 3) * 0.52);
+          const across = Math.sin(t) * patchR * (0.28 + hash01(pIdx * 19 + m * 5) * 0.42);
+          const mx = cx + Math.cos(ridgeYaw) * along - Math.sin(ridgeYaw) * across;
+          const mz = cz + Math.sin(ridgeYaw) * along + Math.cos(ridgeYaw) * across;
+          if (isExcluded(mx, mz, 0.5)) continue;
+          const rawMy = this.getGroundHeight(mx, mz, 'public');
+          if (rawMy > -1.35) continue;
+
+          const randSc = (0.62 + hash01(pIdx * 29 + m * 7) * 1.15) * (tier === 'deep' ? 1.22 : (tier === 'slope' ? 1.08 : 0.94));
+          const my = this._getAnchoredSeabedY(mx, mz, 0.65 * randSc, 'public', 0.12);
+          const tiltX = (hash01(pIdx * 31 + m * 11) - 0.5) * 0.22;
+          const tiltZ = (hash01(pIdx * 37 + m * 13) - 0.5) * 0.22;
+          const cPrimary = m % 3 === 0 ? fam.main : (m % 3 === 1 ? fam.sub : fam.accent);
+          const cSecondary = m % 2 === 0 ? fam.accent : fam.sub;
+          let spawnedNode = null;
+
+          if (biomeArchetype === 0) {
+            // 군락 테마 0: 가시 성게산호 덤불(Spiny Urchin Coral) & 사슴뿔산호 & 긴 잘피 초원 & 기포 줄기
+            const spCol = spinyPal[(pIdx + m) % spinyPal.length];
+            if (m % 3 !== 2) {
+              spawnedNode = this._createSpinyUrchinCoralBush(mx, my, mz, spCol, '#ffffff', randSc * 1.12, this.publicUnderwaterCoralGroup, fam.rock);
+            } else {
+              spawnedNode = this._createStaghornThicket(mx, my, mz, spCol, cSecondary, randSc * 1.05, this.publicUnderwaterCoralGroup, fam.rock);
+            }
+            if (m < 3) {
+              const swX = mx + (hash01(pIdx * 41 + m) - 0.5) * 1.4;
+              const swZ = mz + (hash01(pIdx * 43 + m) - 0.5) * 1.4;
+              const swY = this._getAnchoredSeabedY(swX, swZ, 0.45, 'public', 0.12);
+              this._createSeaweed(swX, swY, swZ, this.publicUnderwaterFloraGroup, 'public', 1.35 + hash01(pIdx + m * 9) * 0.50);
+            }
+          } else if (biomeArchetype === 1) {
+            // 군락 테마 1: 고르고니안 바다부채 & 해류 덤불 숲
+            const fanSc = 0.85 + hash01(pIdx * 23 + m * 5) * 1.25;
+            if (m % 3 !== 2) {
+              this._createSeaFan(mx, my, mz, cPrimary, fanSc, ridgeYaw + (hash01(pIdx + m) - 0.5) * 0.35, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+            } else if (m % 2 === 0) {
+              spawnedNode = this._createStaghornThicket(mx, my, mz, cPrimary, cSecondary, randSc, this.publicUnderwaterCoralGroup, fam.rock);
+            } else {
+              this._createJejuSoftCoralBouquet(mx, my, mz, cPrimary, cSecondary, randSc * 1.08, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+            }
+          } else if (biomeArchetype === 2) {
+            // 군락 테마 2: 비대칭 해저 자연 암반 & 연산호·말미잘 바위 언덕
+            if (m % 3 === 0) {
+              this._createJejuSoftCoralBouquet(mx, my, mz, cPrimary, cSecondary, randSc * 1.14, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+            } else if (m % 3 === 1) {
+              this._createBrainCoralAndRock(mx, my, mz, cPrimary, randSc * 1.06, this.publicUnderwaterCoralGroup, fam.rock);
+            } else {
+              this._createSoftAnemoneCluster(mx, my, mz, cPrimary, fam.accent, randSc * 1.08, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+            }
+          } else {
+            // 군락 테마 3: 나선형 탑고둥 & 불가사리 & 잘피 모래톱 오아시스
+            if (m < 2) {
+              this._createSpiralTowerConchAndStarfish(mx, my, mz, 0.92 + hash01(pIdx * 19 + m) * 0.45, this.publicUnderwaterCoralGroup, 'public');
+            } else if (m === 2) {
+              this._createSeagrassMeadowPatch(mx, my, mz, 1.12 + hash01(pIdx + m) * 0.25, this.publicUnderwaterFloraGroup, 'public');
+            } else {
+              const spCol = spinyPal[(pIdx + m) % spinyPal.length];
+              spawnedNode = this._createSpinyUrchinCoralBush(mx, my, mz, spCol, '#ffffff', randSc, this.publicUnderwaterCoralGroup, fam.rock);
+            }
+            if (m % 2 === 0) {
+              this._createSeaweed(mx + 0.55, my, mz - 0.45, this.publicUnderwaterFloraGroup, 'public', 1.40 + hash01(pIdx * 7 + m) * 0.45);
+            }
+          }
+
+          if (spawnedNode && spawnedNode.rotation) {
+            spawnedNode.rotation.x += tiltX;
+            spawnedNode.rotation.z += tiltZ;
+          }
+
+          if (m === 0) {
+            this.coralRestAnchors.push({
+              spotId: 'public',
+              isDeepAnchor: tier === 'deep',
+              x: mx,
+              y: Math.min(-0.80, my + 0.88),
+              z: mz
+            });
+          }
+        }
+        if (biomeArchetype === 0 || biomeArchetype === 1 || pIdx % 3 === 0) {
+          const bx = cx + Math.cos(ridgeYaw + 0.4) * 0.65;
+          const bz = cz + Math.sin(ridgeYaw + 0.4) * 0.65;
+          const by = this._getAnchoredSeabedY(bx, bz, 0.35, 'public', 0.08);
+          this._createReefBubbleVentStream(bx, by, bz, tier === 'deep' ? 1.25 : 1.0, this.publicUnderwaterFloraGroup, 'public');
+        }
+        return;
       }
 
       // (B) 주변 산호들도 경사면 최저 바닥(_getAnchoredSeabedY)과 자연 산호모래 받침암(fam.rock)으로 해저에 완벽 밀착!
@@ -11989,21 +12145,23 @@ class IslandOceanWorld {
       tasks.push(() => buildSinglePatch(def, pIdx));
     });
 
-    // 1-b. 넓은 모래 물길과 깊은 해저 바닥 사이사이에 피어난 단독 파스텔 산호 꽃송이 (개발계 64곳 / 기본 34곳)
-    const scatterTotal = this._isOceanRideAndFantasyBiomeFeatureOn() ? 64 : 34;
+    // 1-b. 넓은 모래 물길과 깊은 해저 바닥 사이사이에 피어난 단독 파스텔 산호 꽃송이 (개발계: 해변 20% + 심해 80% 분포)
+    const scatterTotal = isRichReefMode ? 52 : 34;
     for (let sStart = 0; sStart < scatterTotal; sStart += 6) {
       const sEnd = Math.min(scatterTotal, sStart + 6);
       tasks.push(() => {
         for (let sIdx = sStart; sIdx < sEnd; sIdx++) {
-          const shallowCnt = Math.floor(scatterTotal * 0.42);
+          const shallowCnt = Math.floor(scatterTotal * (isRichReefMode ? 0.20 : 0.42));
           const deepCnt = scatterTotal - shallowCnt;
           const isDeepScatter = sIdx >= shallowCnt;
           const sAng = isDeepScatter
             ? ((sIdx - shallowCnt) / deepCnt) * Math.PI * 2 + 0.17
-            : (sIdx / shallowCnt) * Math.PI * 2 + 0.24;
+            : (sIdx / Math.max(1, shallowCnt)) * Math.PI * 2 + 0.24;
           const sDist = isDeepScatter
-            ? (46.0 + ((sIdx - shallowCnt) % 6) * 3.8 + hash01(sIdx * 37) * 2.6)
-            : (25.5 + (sIdx % 4) * 5.2 + hash01(sIdx * 31) * 2.4);
+            ? (isRichReefMode
+                ? (52.0 + ((sIdx - shallowCnt) % 8) * 3.8 + hash01(sIdx * 37) * 2.4)
+                : (46.0 + ((sIdx - shallowCnt) % 6) * 3.8 + hash01(sIdx * 37) * 2.6))
+            : (27.5 + (sIdx % 3) * 5.2 + hash01(sIdx * 31) * 2.2);
           const sx = Math.cos(sAng) * sDist;
           const sz = Math.sin(sAng) * sDist;
           if (isExcluded(sx, sz, 0.8)) continue;
@@ -12012,11 +12170,21 @@ class IslandOceanWorld {
           const fam = isDeepScatter && sIdx % 2 === 0
             ? deepFamilies[sIdx % deepFamilies.length]
             : reefFamilies[sIdx % reefFamilies.length];
-          const sc = this._isOceanRideAndFantasyBiomeFeatureOn()
-            ? (isDeepScatter ? 1.54 : 1.32)
+          const sc = isRichReefMode
+            ? ((0.78 + hash01(sIdx * 19) * 0.92) * (isDeepScatter ? 1.28 : 1.05))
             : (isDeepScatter ? 1.12 : 0.92);
           const sy = this._getAnchoredSeabedY(sx, sz, 0.65 * sc, 'public', 0.12);
-          if (sIdx % 4 === 0) {
+          if (isRichReefMode) {
+            if (sIdx % 4 === 0) {
+              this._createSpinyUrchinCoralBush(sx, sy, sz, '#f1f5f9', '#ffffff', sc * 1.08, this.publicUnderwaterCoralGroup, fam.rock);
+            } else if (sIdx % 4 === 1) {
+              this._createSpiralTowerConchAndStarfish(sx, sy, sz, sc * 0.96, this.publicUnderwaterCoralGroup, 'public');
+            } else if (sIdx % 4 === 2) {
+              this._createStaghornThicket(sx, sy, sz, fam.sub, fam.accent, sc, this.publicUnderwaterCoralGroup, fam.rock);
+            } else {
+              this._createSeaFan(sx, sy, sz, fam.main, sc * 1.24, sAng + 0.8, this.publicUnderwaterFloraGroup, 'public', fam.rock);
+            }
+          } else if (sIdx % 4 === 0) {
             this._createJejuSoftCoralBouquet(sx, sy, sz, fam.main, fam.sub, sc, this.publicUnderwaterFloraGroup, 'public', fam.rock);
           } else if (sIdx % 4 === 1) {
             this._createStaghornThicket(sx, sy, sz, fam.sub, fam.accent, sc * 0.98, this.publicUnderwaterCoralGroup, fam.rock);
@@ -12190,7 +12358,8 @@ class IslandOceanWorld {
           transparent: true,
           opacity: 0.62,
           depthWrite: false,
-          blending: THREE.AdditiveBlending
+          blending: THREE.AdditiveBlending,
+          fog: false
         })
       );
       this.publicSpaceGroup.add(this.reefStarlightPlankton);
@@ -12868,6 +13037,48 @@ class IslandOceanWorld {
 
     // 모든 서브 산호를 각자의 실제 (subX, subZ) 해저 경사면 최저 높이에 맞추고 받침암(rk)을 함께 생성해 공중 부유를 100% 방지!
     const variant = Math.abs(themeSeed) % 4;
+    if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
+      // 개발계: 4대 자연 해양 바이옴 군락 중심부 (도장 찍기식 테이블/튜브/연꽃 산호 배제)
+      if (variant === 0) {
+        const x1 = x - 0.24 * scale, z1 = z + 0.14 * scale;
+        const x2 = x + 0.68 * scale, z2 = z - 0.26 * scale;
+        const x3 = x - 0.52 * scale, z3 = z - 0.48 * scale;
+        this._createSpinyUrchinCoralBush(x1, subY(x1, z1, 0.65), z1, '#f1f5f9', '#ffffff', 1.24 * scale, coralGrp, rk);
+        this._createSpinyUrchinCoralBush(x2, subY(x2, z2, 0.55), z2, '#e2e8f0', '#f8fafc', 0.92 * scale, coralGrp, rk);
+        this._createStaghornThicket(x3, subY(x3, z3, 0.58), z3, '#cffafe', '#ffffff', 1.08 * scale, coralGrp, rk);
+      } else if (variant === 1) {
+        const x1 = x + 0.10 * scale, z1 = z + 0.08 * scale;
+        const x2 = x - 0.68 * scale, z2 = z + 0.30 * scale;
+        const x3 = x + 0.58 * scale, z3 = z + 0.56 * scale;
+        this._createSeaFan(x1, subY(x1, z1, 0.58), z1, colA, 1.52 * scale, x * 0.35, floraGrp, spaceId, rk);
+        this._createSeaFan(x2, subY(x2, z2, 0.52), z2, colB, 1.15 * scale, x * 0.35 + 0.25, floraGrp, spaceId, rk);
+        this._createStaghornThicket(x3, subY(x3, z3, 0.58), z3, colC, colA, 1.12 * scale, coralGrp, rk);
+      } else if (variant === 2) {
+        const extraRocks = [
+          [0.58, 0.14, -0.32, 1.12, 0.72, 0.95, 0.8 + themeSeed * 0.4],
+          [-0.42, 0.18, -0.52, 0.88, 0.64, 0.82, 2.1 + themeSeed * 0.2]
+        ];
+        extraRocks.forEach(([rx, ry, rz, sx, sy, sz, rot]) => {
+          const m = new THREE.Mesh(reefGeo, liveRockMain);
+          m.scale.set(sx, sy, sz);
+          m.position.set(rx, ry, rz);
+          m.rotation.set((rot - 1.0) * 0.12, rot, (1.5 - rot) * 0.10);
+          g.add(m);
+        });
+        const x1 = x - 0.14 * scale, z1 = z + 0.10 * scale;
+        const x2 = x + 0.66 * scale, z2 = z + 0.24 * scale;
+        this._createJejuSoftCoralBouquet(x1, subY(x1, z1, 0.58), z1, colA, colB, 1.22 * scale, floraGrp, spaceId, rk);
+        this._createBrainCoralAndRock(x2, subY(x2, z2, 0.62), z2, colC, 1.08 * scale, coralGrp, rk);
+      } else {
+        const x1 = x - 0.18 * scale, z1 = z + 0.12 * scale;
+        const x2 = x + 0.64 * scale, z2 = z - 0.24 * scale;
+        this._createSpiralTowerConchAndStarfish(x1, subY(x1, z1, 0.52), z1, 1.18 * scale, coralGrp, spaceId);
+        this._createSpinyUrchinCoralBush(x2, subY(x2, z2, 0.56), z2, '#f1f5f9', '#ffffff', 0.96 * scale, coralGrp, rk);
+      }
+      const swX = x + 0.82 * scale, swZ = z - 0.62 * scale;
+      this._createSeaweed(swX, subY(swX, swZ, 0.45), swZ, floraGrp, spaceId, 1.45);
+      return g;
+    }
     if (variant === 0) {
       const x1 = x - 0.28 * scale, z1 = z + 0.16 * scale;
       const x2 = x + 0.72 * scale, z2 = z - 0.28 * scale;
@@ -12900,6 +13111,193 @@ class IslandOceanWorld {
     const swX = x + 0.88 * scale, swZ = z - 0.68 * scale;
     this._createSeaweed(swX, subY(swX, swZ, 0.45), swZ, floraGrp, spaceId);
     return g;
+  }
+
+  // 레퍼런스 사진 감성: 성게 가시처럼 촘촘하고 날렵하게 방사형으로 뻗어 나온 가시산호 덤불(Spiny Urchin Thicket Coral)
+  _createSpinyUrchinCoralBush(x, y, z, mainHex = '#f1f5f9', tipHex = '#ffffff', scale = 1.0, parentGroup = null, rockHex = 'none') {
+    const THREE = window.THREE;
+    const hasRock = Boolean(rockHex && rockHex !== 'none');
+    const g = new THREE.Group();
+    g.position.set(x, y - (hasRock ? 0.05 : 0.10), z);
+    g.scale.setScalar(scale);
+
+    const targetGrp = parentGroup || this.publicUnderwaterCoralGroup;
+    const isPublicCoral = (targetGrp === this.publicUnderwaterCoralGroup);
+    const reefGeo = this._geos.naturalReefRock || this._geos.rockDodec;
+    if (hasRock) {
+      const baseRock = new THREE.Mesh(
+        reefGeo,
+        this._makeSoftMat(rockHex, { soften: 1.0, velvet: false, map: this._liveRockTex, roughness: 0.86 })
+      );
+      baseRock.scale.set(0.78, 0.28, 0.74);
+      baseRock.position.y = 0.05;
+      baseRock.rotation.y = (x + z) * 0.37;
+      g.add(baseRock);
+    }
+
+    const spineGeo = this._geos.staghornBranch || this._geos.coralBranch;
+    const spineMat = this._makeSoftMat(mainHex, {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      map: this._coralPolypTex,
+      emissive: new THREE.Color(tipHex || mainHex),
+      emissiveIntensity: 0.16,
+      roughness: 0.46
+    });
+
+    const spineCount = 24;
+    for (let i = 0; i < spineCount; i++) {
+      const ring = i < 6 ? 0 : (i < 15 ? 1 : 2);
+      const yaw = i * 2.39996 + (x * 0.13 + z * 0.17);
+      const tilt = ring === 0
+        ? (0.12 + (i % 3) * 0.09)
+        : (ring === 1 ? (0.42 + (i % 4) * 0.11) : (0.78 + (i % 3) * 0.12));
+      const lenSc = 1.18 + ((i * 7) % 5) * 0.22 - ring * 0.14;
+      const thickSc = 0.36 + (i % 3) * 0.05;
+
+      const pivot = new THREE.Group();
+      const baseR = ring * 0.085;
+      pivot.position.set(Math.cos(yaw) * baseR, 0.08, Math.sin(yaw) * baseR);
+      pivot.rotation.y = yaw;
+      pivot.rotation.z = -tilt;
+
+      const spine = new THREE.Mesh(spineGeo, spineMat);
+      spine.scale.set(thickSc, lenSc, thickSc);
+      pivot.add(spine);
+      g.add(pivot);
+    }
+
+    targetGrp.add(g);
+    this.registerUnderwaterObstacle(x, y, z, 0.72 * scale, 0.85 * scale, isPublicCoral ? 'public' : this.activeSpace);
+    return g;
+  }
+
+  // 레퍼런스 사진 중앙 모래 바닥 위에 솟은 7단 나선형 하얀 탑고둥(Turritella Conch) & 오각 불가사리
+  _createSpiralTowerConchAndStarfish(x, y, z, scale = 1.0, parentGroup = null, spaceId = 'public') {
+    const THREE = window.THREE;
+    const g = new THREE.Group();
+    g.position.set(x, y - 0.04, z);
+    g.scale.setScalar(scale);
+
+    const targetGrp = parentGroup || this.publicUnderwaterCoralGroup;
+    const shellMat = this._makeSoftMat('#f8fafc', {
+      soften: 1.0,
+      velvet: false,
+      keepTone: true,
+      emissive: new THREE.Color('#e2e8f0'),
+      emissiveIntensity: 0.14,
+      roughness: 0.38
+    });
+    const spireGrp = new THREE.Group();
+    const leanYaw = (x * 1.7 + z * 2.3) % (Math.PI * 2);
+    spireGrp.rotation.set(0.10, leanYaw, -0.08);
+
+    const whorlGeo = this._geos.icosaLow || new THREE.SphereGeometry(0.22, 12, 10);
+    const tiers = 7;
+    for (let t = 0; t < tiers; t++) {
+      const u = t / (tiers - 1);
+      const rWhorl = 0.28 * (1 - u * 0.78);
+      const hWhorl = 0.16 * (1 - u * 0.45);
+      const whorl = new THREE.Mesh(whorlGeo, shellMat);
+      whorl.scale.set(rWhorl / 0.22, hWhorl / 0.22, rWhorl / 0.22);
+      whorl.position.set(Math.cos(t * 1.2) * 0.015 * (1 - u), 0.10 + t * 0.145 * (1 - u * 0.22), Math.sin(t * 1.2) * 0.015 * (1 - u));
+      whorl.rotation.y = t * 0.85;
+      spireGrp.add(whorl);
+    }
+    g.add(spireGrp);
+
+    // 모래 바닥 위 5팔 입체 불가사리 1~2마리
+    const starPalette = ['#e2e8f0', '#fed7aa', '#fbcfe8'];
+    const starCount = ((Math.abs(Math.floor(x * 3 + z * 5))) % 2) + 1;
+    const armGeo = this._geos.staghornBranch || this._geos.coralBranch;
+    for (let s = 0; s < starCount; s++) {
+      const sCol = starPalette[(Math.abs(Math.floor(x + z)) + s) % starPalette.length];
+      const starMat = this._makeSoftMat(sCol, {
+        soften: 1.0,
+        velvet: false,
+        keepTone: true,
+        emissive: new THREE.Color(sCol),
+        emissiveIntensity: 0.12,
+        roughness: 0.55
+      });
+      const starGrp = new THREE.Group();
+      const sAng = leanYaw + 1.4 + s * 2.2;
+      const sDist = 0.52 + s * 0.34;
+      starGrp.position.set(Math.cos(sAng) * sDist, 0.05, Math.sin(sAng) * sDist);
+      starGrp.rotation.y = sAng * 1.3;
+      const starSc = 0.72 + s * 0.18;
+      starGrp.scale.setScalar(starSc);
+      for (let a = 0; a < 5; a++) {
+        const armYaw = (a / 5) * Math.PI * 2;
+        const arm = new THREE.Mesh(armGeo, starMat);
+        arm.rotation.order = 'YXZ';
+        arm.rotation.y = armYaw;
+        arm.rotation.x = Math.PI * 0.46;
+        arm.scale.set(0.32, 0.44, 0.22);
+        starGrp.add(arm);
+      }
+      g.add(starGrp);
+    }
+
+    targetGrp.add(g);
+    this.registerUnderwaterObstacle(x, y, z, 0.48 * scale, 1.05 * scale, spaceId);
+    return g;
+  }
+
+  // 레퍼런스 사진 우측 중경 산호 덤불/잘피 사이에서 수면을 향해 보글보글 줄지어 피어오르는 자연 수중 기포 줄기
+  _createReefBubbleVentStream(x, y, z, scale = 1.0, parentGroup = null, spaceId = 'public') {
+    const THREE = window.THREE;
+    const bubbleGrp = new THREE.Group();
+    bubbleGrp.position.set(x, y, z);
+    const targetGrp = parentGroup || this.publicUnderwaterFloraGroup;
+    const bGeo = this._geos.icosaLow || new THREE.SphereGeometry(0.08, 8, 8);
+    const bMat = new THREE.MeshBasicMaterial({
+      color: 0xe0faff,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const maxH = (3.8 + ((Math.abs(Math.floor(x * 7 + z * 11))) % 4) * 0.55) * scale;
+    const bubbleCount = 10;
+    const bubbles = [];
+    for (let i = 0; i < bubbleCount; i++) {
+      const u = i / bubbleCount;
+      const bm = new THREE.Mesh(bGeo, bMat);
+      const rSc = (0.28 + (i % 3) * 0.11) * scale;
+      bm.scale.setScalar(rSc);
+      const baseH = u * maxH;
+      const baseX = Math.cos(i * 1.1) * 0.12 * scale;
+      const baseZ = Math.sin(i * 1.1) * 0.12 * scale;
+      bm.position.set(baseX, baseH, baseZ);
+      bubbleGrp.add(bm);
+      bubbles.push({
+        mesh: bm,
+        baseH,
+        maxH,
+        baseX,
+        baseZ,
+        riseSpeed: 0.85 + (i % 3) * 0.18,
+        phase: i * 0.75 + x * 0.2
+      });
+    }
+    targetGrp.add(bubbleGrp);
+    this.seaweeds.push({
+      group: bubbleGrp,
+      root: bubbleGrp,
+      mesh: bubbleGrp,
+      x,
+      z,
+      worldY: y + maxH * 0.5,
+      baseY: y,
+      phase: x * 0.5 + z * 0.3,
+      speed: 1.2,
+      spaceId,
+      isBubbleVent: true,
+      bubbles
+    });
+    return bubbleGrp;
   }
 
   // 3단 비대칭 분지와 크림 파스텔 생장점이 살아있는 아크로포라 사슴뿔산호(Acropora cervicornis)
@@ -14680,7 +15078,7 @@ class IslandOceanWorld {
     return root;
   }
 
-  _createSeaweed(x, y, z, parentGroup = null, spaceId = 'public') {
+  _createSeaweed(x, y, z, parentGroup = null, spaceId = 'public', scale = 1.0) {
     const THREE = window.THREE;
     const coastalAlgaePalette = ['#3fd996', '#5ee6ac', '#46c8b6', '#ffa8c8', '#78edb8', '#c8a8ff'];
     const cHex = coastalAlgaePalette[Math.floor(Math.abs(x * 7 + z * 11)) % coastalAlgaePalette.length];
@@ -14697,6 +15095,9 @@ class IslandOceanWorld {
     const frondGeo = this._geos.wakameFrond || this._geos.seaweedBlade;
     const bladeGroup = new THREE.Group();
     bladeGroup.position.set(x, y - 0.05, z);
+    if (scale !== 1.0) {
+      bladeGroup.scale.setScalar(scale);
+    }
 
     const maxH = Math.max(0.55, Math.abs(y) - 0.92);
     const count = 4 + (Math.random() > 0.35 ? 2 : 1);
@@ -15018,7 +15419,8 @@ class IslandOceanWorld {
       map: bubbleTex,
       transparent: true,
       opacity: 0.65,
-      depthWrite: false
+      depthWrite: false,
+      fog: false
     });
 
     this.ambientBubbles = new THREE.Points(pGeo, pMat);
@@ -15045,7 +15447,8 @@ class IslandOceanWorld {
         color: 0xdcf8ff,
         transparent: true,
         opacity: 0.54,
-        depthWrite: false
+        depthWrite: false,
+        fog: false
       })
     );
     this.marineSnow.visible = false;
@@ -16136,6 +16539,16 @@ class IslandOceanWorld {
           if (!shouldVis) continue;
         }
         if (d2 > 36 * 36) continue;
+        if (sw.isBubbleVent && Array.isArray(sw.bubbles)) {
+          for (let bIdx = 0; bIdx < sw.bubbles.length; bIdx++) {
+            const b = sw.bubbles[bIdx];
+            const curH = (b.baseH + this.time * b.riseSpeed) % b.maxH;
+            b.mesh.position.y = curH;
+            b.mesh.position.x = b.baseX + Math.sin(this.time * 2.2 + b.phase) * 0.08;
+            b.mesh.position.z = b.baseZ + Math.cos(this.time * 1.9 + b.phase) * 0.08;
+          }
+          continue;
+        }
         const spatialLag = sw.x * 0.085 + sw.z * 0.062;
         const localRate = sw.speed * (0.68 + ((i * 7) % 9) * 0.07);
         const w1 = this.time * localRate + sw.phase + spatialLag;

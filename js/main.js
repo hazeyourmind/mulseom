@@ -19434,46 +19434,156 @@ class OceanMetaverseApp {
     return rideableShapes.has(sh);
   }
 
+  _getCreatureMountPose(c) {
+    return this._getCreatureRideProfile(c);
+  }
+
   _getCreatureRideProfile(c) {
     const spec = (c && c.spec) || {};
     const shape = spec.shape || '';
+    const sid = spec.id || (c && c.speciesId) || '';
     const effScale = (c && c.effectiveScale) || spec.sizeScale || 1;
-    if (shape === 'manta' || shape === 'ray') {
+    if (shape === 'turtle') {
       return {
         archetype: 'wing_glide',
-        speedMult: 1.34,
-        turnRate: 6.4,
-        mountDown: 0.055 * effScale + 0.04,
-        mountForward: 0.08 * effScale,
-        camDistBonus: 1.5
-      };
-    }
-    if (shape === 'turtle' || shape === 'sunfish') {
-      return {
-        archetype: 'wing_glide',
+        style: 'prone_hug',
+        pitchBias: 0.06,
         speedMult: 1.28,
         turnRate: 6.0,
-        mountDown: 0.12 * effScale + 0.05,
+        mountDown: 0.32 * effScale + 0.12,
         mountForward: 0.06 * effScale,
         camDistBonus: 1.3
       };
     }
-    if (shape === 'whale' || shape === 'humpback' || shape === 'spermwhale' || shape === 'whaleshark' || effScale >= 2.2) {
+    if (shape === 'sunfish') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'fin_hold',
+        pitchBias: 0.04,
+        speedMult: 1.28,
+        turnRate: 6.0,
+        mountDown: 0.56 * effScale + 0.11,
+        mountForward: -0.22 * effScale,
+        camDistBonus: 1.4
+      };
+    }
+    if (shape === 'manta' || shape === 'ray') {
+      return {
+        archetype: 'wing_glide',
+        style: 'prone_hug',
+        pitchBias: 0.05,
+        speedMult: 1.34,
+        turnRate: 6.4,
+        mountDown: 0.145 * effScale + 0.11,
+        mountForward: 0.08 * effScale,
+        camDistBonus: 1.5
+      };
+    }
+    if (shape === 'whaleshark') {
       return {
         archetype: 'leviathan_cruise',
+        style: 'surf_kneel',
+        pitchBias: 0.03,
         speedMult: 1.30,
         turnRate: 5.0,
-        mountDown: 0.165 * effScale + 0.04,
-        mountForward: 0.14 * Math.min(2.4, effScale),
+        mountDown: 0.315 * effScale + 0.12,
+        mountForward: -0.24 * effScale,
         camDistBonus: 2.8
+      };
+    }
+    if (shape === 'spermwhale') {
+      return {
+        archetype: 'leviathan_cruise',
+        style: 'surf_kneel',
+        pitchBias: 0.03,
+        speedMult: 1.30,
+        turnRate: 5.0,
+        mountDown: 0.305 * effScale + 0.12,
+        mountForward: -0.18 * effScale,
+        camDistBonus: 2.8
+      };
+    }
+    if (shape === 'whale' || shape === 'humpback') {
+      const by = sid === 'bluewhale' ? 0.86 : (sid === 'minkewhale' ? 0.90 : 1.02);
+      return {
+        archetype: 'leviathan_cruise',
+        style: 'surf_kneel',
+        pitchBias: 0.03,
+        speedMult: 1.30,
+        turnRate: 5.0,
+        mountDown: (0.24 * by) * effScale + 0.12,
+        mountForward: -0.16 * effScale,
+        camDistBonus: 2.8
+      };
+    }
+    if (shape === 'orca') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'fin_hold',
+        pitchBias: 0.04,
+        speedMult: 1.38,
+        turnRate: 6.6,
+        mountDown: 0.278 * effScale + 0.12,
+        mountForward: -0.24 * effScale,
+        camDistBonus: 2.0
+      };
+    }
+    if (shape === 'dolphin' || shape === 'porpoise') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'fin_hold',
+        pitchBias: 0.04,
+        speedMult: 1.44,
+        turnRate: 7.6,
+        mountDown: 0.248 * effScale + 0.11,
+        mountForward: (shape === 'dolphin' ? -0.20 : -0.10) * effScale,
+        camDistBonus: 1.2
+      };
+    }
+    if (shape === 'sawshark') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'fin_hold',
+        pitchBias: 0.04,
+        speedMult: 1.38,
+        turnRate: 7.2,
+        mountDown: 0.225 * effScale + 0.11,
+        mountForward: -0.16 * effScale,
+        camDistBonus: 1.3
+      };
+    }
+    if (shape === 'shark' || shape === 'hammerhead' || shape === 'thresher') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'fin_hold',
+        pitchBias: 0.04,
+        speedMult: 1.42,
+        turnRate: 7.4,
+        mountDown: 0.26 * effScale + 0.11,
+        mountForward: -0.22 * effScale,
+        camDistBonus: 1.5
+      };
+    }
+    if (shape === 'seal' || shape === 'sealion') {
+      return {
+        archetype: 'wing_glide',
+        style: 'prone_hug',
+        pitchBias: 0.05,
+        speedMult: 1.36,
+        turnRate: 7.2,
+        mountDown: 0.258 * effScale + 0.11,
+        mountForward: 0.04 * effScale,
+        camDistBonus: 1.2
       };
     }
     return {
       archetype: 'dorsal_grip',
+      style: 'fin_hold',
+      pitchBias: 0.04,
       speedMult: 1.42,
       turnRate: 7.6,
-      mountDown: 0.135 * effScale + 0.04,
-      mountForward: 0.10 * effScale,
+      mountDown: 0.25 * effScale + 0.11,
+      mountForward: -0.18 * effScale,
       camDistBonus: 1.2
     };
   }
@@ -33057,9 +33167,23 @@ class OceanMetaverseApp {
     if (!this._realmBgTmp) {
       this._realmBgTmp = new window.THREE.Color();
     }
+    const isOceanRideFeat = this._isOceanRideFeatureOn();
+    const presetKey = mood ? mood.id : 'day';
+    const playerDepth = Math.max(0, -(this.playerPos ? this.playerPos.y : -2.5));
+    const depthT = Math.max(0, Math.min(1, (playerDepth - 1.5) / 18.0));
     const baseTargetBg = realmTint
       ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
-      : (viewUnderwater ? this.underwaterColor : this.skyColor);
+      : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor);
+    if (viewUnderwater && !inRealm && isOceanRideFeat) {
+      this._deepOceanFogScratch = (this._deepOceanFogScratch || new window.THREE.Color()).set(
+        presetKey === 'moonlight' ? '#06284a' : '#095286'
+      );
+      if (presetKey !== 'moonlight') {
+        this._aquaOceanFogScratch = (this._aquaOceanFogScratch || new window.THREE.Color()).set('#157ba6');
+        baseTargetBg.lerp(this._aquaOceanFogScratch, 0.45);
+      }
+      baseTargetBg.lerp(this._deepOceanFogScratch, depthT * 0.68);
+    }
 
     // [v546] 바다의 기적 시네마틱 조명·안개·하늘 색보정 (사전 할당 임시 색상으로 GC 0건 · 프라이빗 해변 70% 강도)
     const isMiracleSpace = this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary';
@@ -33172,12 +33296,20 @@ class OceanMetaverseApp {
     this.dirLight.intensity += (targetDirInt - this.dirLight.intensity) * rate;
 
     if (this.scene.fog && typeof this.scene.fog.near === 'number') {
-      // 물속 시야는 탁하거나 뿌옇지 않게 수정처럼 선명·또렷하게 유지(비밀명소 산호 정원도 끝까지 화사하게 가시거리 확보!)
+      // 개발계(isOceanRideFeat) 수중에서는 근경(0~5.5m) 윤슬·산호는 수정처럼 선명하고 중·원거리(14~41m)는 리얼 수중 안개 공간감 적용
       const isDeepDarkRealm = this.activeSpace === 'sea_of_light';
-      const targetNear = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 32 : 68) : 112) : 135;
-      const targetFar = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 105 : 165) : 224) : 310;
-      this.scene.fog.near += (targetNear - this.scene.fog.near) * rate;
-      this.scene.fog.far += (targetFar - this.scene.fog.far) * rate;
+      let targetNear;
+      let targetFar;
+      if (viewUnderwater && !inRealm && isOceanRideFeat) {
+        targetNear = presetKey === 'moonlight' ? 4.5 : 5.5;
+        targetFar = presetKey === 'moonlight' ? 32.0 : (41.0 - depthT * 5.0);
+      } else {
+        targetNear = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 32 : 68) : 112) : 135;
+        targetFar = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 105 : 165) : 224) : 310;
+      }
+      const fogDistRate = (viewUnderwater && !inRealm && isOceanRideFeat) ? Math.min(1, dt * 9.0) : rate;
+      this.scene.fog.near += (targetNear - this.scene.fog.near) * fogDistRate;
+      this.scene.fog.far += (targetFar - this.scene.fog.far) * fogDistRate;
       if (this.camera) {
         const desiredCamFar = viewUnderwater ? 290 : 360;
         if (Math.abs(this.camera.far - desiredCamFar) >= 2.0) {

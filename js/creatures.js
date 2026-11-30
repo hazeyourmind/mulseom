@@ -62,15 +62,42 @@ const AFFINITY_RULES = {
 };
 window.Game.AFFINITY_RULES = AFFINITY_RULES;
 
+window.Game._bioSwimTimeUniform = window.Game._bioSwimTimeUniform || { value: 0.0 };
+
 window.Game.applyMarineBioShader = function (mat, mode = 'scales') {
   if (!mat) return mat;
-  const validMode = (mode === 'fin' || mode === 'sleek' || mode === 'jelly') ? mode : 'scales';
-  const cacheKey = `marine_${validMode}_v1`;
+  const allowedModes = new Set(['scales', 'scales_swim', 'sleek', 'sleek_swim', 'fin', 'jelly']);
+  const validMode = allowedModes.has(mode) ? mode : 'scales';
+  const baseMode = validMode === 'scales_swim' ? 'scales' : (validMode === 'sleek_swim' ? 'sleek' : validMode);
+  const isFantasyBio = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
+  const cacheKey = isFantasyBio ? `marine_${validMode}_v2_bio` : `marine_${baseMode}_v1`;
   mat.customProgramCacheKey = function () { return cacheKey; };
   mat.onBeforeCompile = function (shader) {
     if (!shader || !shader.fragmentShader) return;
+    if (isFantasyBio && shader.vertexShader) {
+      shader.uniforms.uBioSwimTime = window.Game._bioSwimTimeUniform;
+      const isSwimCurve = (validMode === 'scales_swim' || validMode === 'sleek_swim') && !mat.skinning;
+      const swimCurveGlsl = isSwimCurve
+        ? `
+        float _instSeed = modelMatrix[3].x * 0.43 + modelMatrix[3].z * 0.61 + modelMatrix[3].y * 0.29;
+        float _waistMask = smoothstep(0.16, -0.32, position.z) * smoothstep(-0.78, -0.42, position.z);
+        float _spineWave = sin(uBioSwimTime * 5.8 + _instSeed - position.z * 3.8);
+        transformed.x += _spineWave * _waistMask * 0.052;
+        `
+        : '';
+      shader.vertexShader = 'uniform float uBioSwimTime;\nvarying vec3 vBioWorldPos;\nvarying vec3 vBioLocalPos;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vBioLocalPos = position;
+          ${swimCurveGlsl}
+          vBioWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+      shader.fragmentShader = 'uniform float uBioSwimTime;\nvarying vec3 vBioWorldPos;\nvarying vec3 vBioLocalPos;\n' + shader.fragmentShader;
+    }
+
     let bodyCode = '';
-    if (validMode === 'scales') {
+    if (baseMode === 'scales') {
       bodyCode = `
       vec3 _mViewDir = normalize(vViewPosition);
       float _mNdotV = clamp(dot(normal, _mViewDir), 0.0, 1.0);
@@ -87,7 +114,7 @@ window.Game.applyMarineBioShader = function (mat, mode = 'scales') {
       outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.44);
       outgoingLight += _mPearlTint * (_mFres2 * 0.24) + vec3(0.94, 0.99, 1.0) * (_mSpec16 * 0.20 + _mSpec4 * 0.06);
       `;
-    } else if (validMode === 'fin') {
+    } else if (baseMode === 'fin') {
       bodyCode = `
       vec3 _mViewDir = normalize(vViewPosition);
       float _mNdotV = clamp(abs(dot(normal, _mViewDir)), 0.0, 1.0);
@@ -98,7 +125,7 @@ window.Game.applyMarineBioShader = function (mat, mode = 'scales') {
       outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.52);
       outgoingLight += diffuseColor.rgb * (_mBackLit * 0.32) + vec3(0.90, 0.98, 1.0) * (_mFres2 * _mFres * 0.28);
       `;
-    } else if (validMode === 'sleek') {
+    } else if (baseMode === 'sleek') {
       bodyCode = `
       vec3 _mViewDir = normalize(vViewPosition);
       float _mNdotV = clamp(dot(normal, _mViewDir), 0.0, 1.0);
@@ -125,6 +152,17 @@ window.Game.applyMarineBioShader = function (mat, mode = 'scales') {
       outgoingLight += _mBioTint * (_mFres2 * 0.38);
       `;
     }
+
+    if (isFantasyBio) {
+      bodyCode += `
+      float _dorsalUp = smoothstep(-0.15, 0.65, normal.y);
+      float _c1 = sin(vBioWorldPos.x * 2.7 + vBioWorldPos.z * 1.9 + uBioSwimTime * 2.2);
+      float _c2 = cos(vBioWorldPos.z * 3.1 - vBioWorldPos.x * 2.1 - uBioSwimTime * 1.8);
+      float _caustic = pow(clamp((_c1 * _c2) * 0.5 + 0.5, 0.0, 1.0), 3.0) * _dorsalUp;
+      outgoingLight += vec3(0.45, 0.90, 1.0) * (_caustic * 0.22);
+      `;
+    }
+
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       bodyCode + '\n#include <dithering_fragment>'
@@ -3964,7 +4002,15 @@ class SeaCreaturesManager {
       metalness: (spec.id === 'hwangssogari') ? 0.24 : ((spec.id === 'mackerel' || spec.id === 'bluefintuna' || spec.id === 'sweetfish') ? 0.18 : (isSilveryFish ? 0.08 : 0.02))
     });
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
-      window.Game.applyMarineBioShader(mat, isSleekShark ? 'sleek' : 'scales');
+      const isSwimmingBody = (mode === 'side') &&
+        (spec.category === 'fish' || spec.category === 'korea' || spec.category === 'shark') &&
+        sh !== 'seahorse' && sh !== 'star' && sh !== 'crab' && sh !== 'turtle';
+      window.Game.applyMarineBioShader(
+        mat,
+        isSleekShark
+          ? (isSwimmingBody ? 'sleek_swim' : 'sleek')
+          : (isSwimmingBody ? 'scales_swim' : 'scales')
+      );
     }
     this._skinMatCache.set(key, mat);
     return mat;
@@ -9153,11 +9199,13 @@ class SeaCreaturesManager {
 
     const deepHideouts = hideouts.filter(h => Math.hypot(h.x, h.z) >= 50.0);
     const midHideouts = hideouts.filter(h => Math.hypot(h.x, h.z) < 54.0);
+    const isOceanDiet = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
 
     for (let i = 0; i < this.creatures.length; i++) {
       const c = this.creatures[i];
       if (!c || c.isStaticCoral || c.isAmbientRealmCreature || c.schoolLeader) continue;
       const specScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : 1.0;
+      if (isOceanDiet && this._isPelagicOrDeepSpecies(c.spec, specScale, c.effectiveScale || 1.0)) continue;
       if (specScale >= 1.55 || (c.effectiveScale || 1.0) >= 1.55) continue;
       const sid = c.speciesId;
       const pos = c.root.position;
@@ -9351,10 +9399,13 @@ class SeaCreaturesManager {
     parentGroup.add(root);
 
     const zKey = spec.depthZone || 'reef';
+    const isOceanDiet = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
     const isLargeSpecies = !isStaticCoral && spec.shape !== 'penguin' && (rawScale >= 1.55 || effectiveScale >= 1.55);
     const isGiantSpecies = !isStaticCoral && spec.shape !== 'penguin' && (rawScale >= 3.0 || effectiveScale >= 2.85);
     const isLargeMarine = effectiveScale >= 2.1;
     const isJellyLike = spec.category === 'jelly' || spec.shape === 'jellyfish' || spec.shape === 'clione';
+    const isPelagicOrDeepMover = isOceanDiet && !isStaticCoral && !isAmbientRealm && this._isPelagicOrDeepSpecies(spec, rawScale, effectiveScale);
+    const isDeepGiantMover = isOceanDiet && !isStaticCoral && !isAmbientRealm && this._isDeepGiantSpecies(spec, rawScale, effectiveScale);
     let orbitR = 34;
     let baseAngle = ((seedNum * 2.39996) + (schoolInfo ? copyIdx * 0.14 : copyIdx * 2.199)) % (Math.PI * 2);
     let centerOffset = null;
@@ -9367,6 +9418,14 @@ class SeaCreaturesManager {
         const maxSpotR = spaceId === 'blue_cave' ? 12.6 : 17.2;
         orbitR = 5.6 + ((seedNum * 3 + copyIdx * 5) % 9) * ((maxSpotR - 5.6) / 8.2);
       }
+    } else if (isDeepGiantMover) {
+      // 개발계: 대형 고래류, 고래상어, 백상아리·귀상어·환도상어, 대왕만타가오리, 장수거북, 개복치, 산갈치 등은 심해 전역(r = 58.0 ~ 84.0m) 회유
+      centerOffset = null;
+      orbitR = 58.0 + ((seedNum * 3 + copyIdx * 7) % 14) * 2.0;
+    } else if (isPelagicOrDeepMover) {
+      // 개발계: 바다거북, 물범·강치·물개, 가오리, 돌고래, 중형 상어 및 중대형 어종은 외해·심해(r = 52.0 ~ 77.35m) 전역 회유
+      centerOffset = null;
+      orbitR = 52.0 + ((seedNum * 5 + copyIdx * 7) % 14) * 1.95;
     } else if (spec.shape === 'manta' || spec.id === 'spottedeagle') {
       // 만타가오리·매가오리 편대는 심해 초입 경사면부터 바로 만날 수 있도록 r = 50.0 ~ 76.4m 구간에 배치!
       centerOffset = null;
@@ -9460,12 +9519,13 @@ class SeaCreaturesManager {
           x: patch.x + Math.cos(subAng) * subR,
           z: patch.z + Math.sin(subAng) * subR
         };
+        const maxCoralR = isOceanDiet ? 84.0 : 68.0;
         orbitR = Math.hypot(customCoralPatchPos.x, customCoralPatchPos.z);
-        if (orbitR > 68.0) {
-          const clampRatio = 68.0 / orbitR;
+        if (orbitR > maxCoralR) {
+          const clampRatio = maxCoralR / orbitR;
           customCoralPatchPos.x *= clampRatio;
           customCoralPatchPos.z *= clampRatio;
-          orbitR = 68.0;
+          orbitR = maxCoralR;
         }
         baseAngle = Math.atan2(customCoralPatchPos.z, customCoralPatchPos.x);
       } else {
@@ -9482,7 +9542,7 @@ class SeaCreaturesManager {
         if (Math.hypot(testX - 31.5, testZ - 32.5) < 15.0) {
           orbitR += 15.5;
         }
-        orbitR = Math.min(68.0, orbitR);
+        orbitR = Math.min(isOceanDiet ? 84.0 : 68.0, orbitR);
       }
     }
 
@@ -9517,6 +9577,19 @@ class SeaCreaturesManager {
         baseDepth = Math.min(-3.5, gY + 2.0 + ((seedNum + copyIdx * 3) % 7) * 2.3);
       } else {
         baseDepth = Math.min(-3.2, gY + 1.8 + ((seedNum + copyIdx * 3) % 6) * 2.3);
+      }
+    } else if (isDeepGiantMover) {
+      const minFloorPad = Math.max(2.4, effectiveScale * 0.52);
+      const targetDepth = -8.5 - ((seedNum + copyIdx * 3) % 7) * 1.55;
+      baseDepth = Math.min(-7.5, Math.max(gY + minFloorPad, targetDepth));
+    } else if (isPelagicOrDeepMover) {
+      const isBenthicRay = (spec.shape === 'ray' && spec.id !== 'spottedeagle');
+      if (isBenthicRay) {
+        baseDepth = Math.min(-6.5, gY + 1.15);
+      } else {
+        const minFloorPad = Math.max(1.5, effectiveScale * 0.45);
+        const targetDepth = -6.2 - ((seedNum + copyIdx * 3) % 6) * 1.55;
+        baseDepth = Math.min(-5.8, Math.max(gY + minFloorPad, targetDepth));
       }
     } else if (isLargeSpecies || spec.shape === 'manta' || spec.id === 'spottedeagle') {
       // 만타가오리·고래상어·돌고래류 및 대형 고래의 절반(copyIdx % 2 === 0)은 심해 중상층(-6.8m ~ -14.5m),
@@ -11665,8 +11738,40 @@ class SeaCreaturesManager {
     }
   }
 
+  _isPelagicOrDeepSpecies(spec, rawScale = 1.0, effectiveScale = 1.0) {
+    if (!spec || spec.isStaticCoral || spec.shape === 'penguin' || spec.shape === 'seabird' || spec.shape === 'otter') {
+      return false;
+    }
+    const sh = spec.shape || '';
+    const pelagicShapes = new Set([
+      'turtle', 'seal', 'sealion', 'manta', 'ray',
+      'shark', 'hammerhead', 'thresher', 'sawshark', 'whaleshark',
+      'sunfish', 'dolphin', 'porpoise', 'orca', 'whale', 'humpback', 'spermwhale',
+      'oarfish', 'sturgeon'
+    ]);
+    if (pelagicShapes.has(sh)) return true;
+    return (rawScale >= 1.05 || effectiveScale >= 1.15);
+  }
+
+  _isDeepGiantSpecies(spec, rawScale = 1.0, effectiveScale = 1.0) {
+    if (!spec || spec.isStaticCoral || spec.shape === 'penguin') return false;
+    const sh = spec.shape || '';
+    const sid = spec.id || '';
+    const giantShapes = new Set([
+      'whale', 'humpback', 'spermwhale', 'orca', 'whaleshark',
+      'sunfish', 'oarfish', 'hammerhead', 'thresher'
+    ]);
+    if (giantShapes.has(sh)) return true;
+    if (sid === 'leatherback' || sid === 'greatwhite' || sid === 'giantmanta' || sid === 'auroramanta') return true;
+    if ((sh === 'shark' || sh === 'manta' || sh === 'turtle') && (rawScale >= 1.75 || effectiveScale >= 1.85)) return true;
+    return (rawScale >= 2.1 || effectiveScale >= 2.2);
+  }
+
   update(dt, elapsed, playerState) {
     this._frameStamp = ((this._frameStamp || 0) + 1) | 0;
+    if (window.Game && window.Game._bioSwimTimeUniform) {
+      window.Game._bioSwimTimeUniform.value = (window.Game._bioSwimTimeUniform.value + Math.min(0.1, dt)) % 10000.0;
+    }
     const px = playerState && playerState.pos ? playerState.pos.x : 0;
     const py = playerState && playerState.pos ? playerState.pos.y : 0;
     const pz = playerState && playerState.pos ? playerState.pos.z : 0;
@@ -12693,10 +12798,18 @@ class SeaCreaturesManager {
             c._curSpeedMult = curSpeedMult;
 
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
-            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta');
+            const isOceanDietNow = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
+            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (
+              isOceanDietNow
+                ? this._isPelagicOrDeepSpecies(c.spec, specBaseScale, sizeScale)
+                : (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta')
+            );
+            const isWildDeepGiant = isOceanDietNow && isWildLargeDeep && this._isDeepGiantSpecies(c.spec, specBaseScale, sizeScale);
             const minWildOrbitR = (isSwimmingTogether || c._hasSwumWithPlayer)
               ? (c.centerOffset ? 5.5 : 26.8)
-              : (isWildLargeDeep ? (specBaseScale >= 3.0 ? 54.0 : 49.5) : (c.centerOffset ? 5.5 : 25.0));
+              : (isWildLargeDeep
+                  ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
+                  : (c.centerOffset ? 5.5 : 25.0));
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
               ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
