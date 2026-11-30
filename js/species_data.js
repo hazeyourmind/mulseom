@@ -91,11 +91,11 @@ const RAW_SPECIES_100 = [
   ['cuttlefish', '갑오징어', 'invert', 'squid', 'reef', 0.74, 0.30, '#f4d35e', '#ffffff', 'stripes', '순간 색깔 변신의 마술사', '산호초와 모래 경계', '타원형 몸 둘레의 치마 지느러미를 물결치며 호버링해요.', '갑오징어가 몸빛을 무지개 물결처럼 반짝이며 인사했어요!', '등 속에 배 모양의 하얀 석회질 뼈(갑)를 품고 있어 부력을 완벽하게 조절해요. 1초 만에 피부 색과 무늬를 바꾸는 바다의 예술가예요!'],
   ['bigfinsquid', '제주 무늬오징어', 'invert', 'squid', 'reef', 0.84, 0.36, '#a8dadc', '#48cae4', 'glow', '에메랄드빛 눈을 가진 산호초 귀공자', '남쪽 맑은 산호 물길', '반투명한 몸 전체를 감싼 넓은 지느러미와 에메랄드빛 눈이 영롱해요.', '무늬오징어가 에메랄드 눈빛을 반짝이며 우아하게 미끄러졌어요!', '정식 이름은 흰꼴뚜기이며, 제주와 남해의 맑고 따뜻한 해조류 숲에서 투명한 지느러미를 드레스처럼 물결치며 유영해요.'],
   ['nautilus', '앵무조개', 'invert', 'nautilus', 'deep', 0.82, 0.16, '#f4a261', '#ffffff', 'stripes', '5억 년을 살아온 황금나선 잠수함', '심해 절벽 길목', '주황·하얀 줄무늬 달팽이 껍데기를 쓰고 뒤로 둥실둥실 떠다녀요.', '앵무조개가 신비로운 나선 껍데기를 반짝이며 다가왔어요!', '고생대부터 5억 년 동안 모습을 그대로 간직한 살아있는 화석이에요! 껍데기 속 수많은 방에 기체를 채워 잠수함처럼 수심을 조절해요.'],
-  ['abalone', '완도 참전복', 'invert', 'shell', 'benthic', 0.64, 0.10, '#2a9d8f', '#b7e4c7', 'spots', '바위 위의 청록빛 진주 조개', '바위와 다시마 숲 바닥', '청록빛 타원형 껍데기 위에 작은 숨구멍들이 나란히 뚫려 있어요.', '참전복이 영롱한 진주빛 속살을 살짝 보여주며 인사했어요!', '청정 바다 다시마와 미역을 먹고 자라는 패류의 황제예요. 껍데기 안쪽이 무지갯빛 자개(나전칠기 재료)로 찬란하게 빛난답니다!'],
-  ['scallop', '동해 참가리비', 'invert', 'shell', 'benthic', 0.62, 0.30, '#ff8fab', '#fff0f3', 'stripes', '조개껍데기를 짝짝 치며 날아오르는 조개', '깨끗한 모래 해저 바닥', '부채 모양 분홍 조개껍데기를 캐스터네츠처럼 여닫으며 통통 헤엄쳐요!', '참가리비가 껍데기를 짝짝 여닫으며 신나게 점프했어요!', '바닥에만 붙어 있는 보통 조개와 달리 두 껍데기를 박수치듯 여닫아 물을 뿜으며 물속을 나비처럼 날아다니는 활동적인 조개예요!'],
-  ['purpleurchin', '보라성게', 'invert', 'urchin', 'benthic', 0.56, 0.08, '#5a189a', '#9d4edd', 'glow', '바위 해안의 보라빛 밤송이 별', '산호초 바위 바닥', '짙은 보라색 동그란 밤송이 가시 사이로 작은 관족을 움직여요.', '보라성게가 가시를 살랑살랑 흔들며 수줍게 인사했어요!', '뾰족한 가시 사이로 수백 개의 말랑한 빨판 다리(관족)를 내밀어 천천히 걸어 다니며 바위의 해조류를 먹는 바다의 작은 정원사예요.'],
-  ['seacucumber', '제주 홍해삼', 'invert', 'cucumber', 'benthic', 0.74, 0.10, '#bc4749', '#f28482', 'spots', '모래를 깨끗하게 씻어주는 바다의 인삼', '모래와 암초 사이 바닥', '말랑하고 도돌도돌한 붉은 갈색 몸으로 모래 위를 천천히 산책해요.', '홍해삼이 꽃 모양 입 촉수를 활짝 펴며 인사했어요!', '바다의 인삼이라 불릴 만큼 특별한 극피동물이에요. 바닥의 모래를 삼켜 유기물만 먹고 하얗고 깨끗한 모래를 내보내는 고마운 바다 정화자예요!'],
-  ['starfish', '별불가사리', 'invert', 'starfish', 'benthic', 0.58, 0.11, '#fb8500', '#3a86ff', 'spots', '우리 연안의 파란·주황 별님', '얕은 바위와 모래 바닥', '다섯 갈래 통통한 팔을 펼친 알록달록 귀여운 바다 별이에요.', '별불가사리가 한쪽 팔을 살짝 들어 별빛 인사를 보냈어요!', '우리나라 전 연안에서 가장 흔히 볼 수 있는 오각형 별 모양 불가사리예요. 파란 바탕에 주황색 무늬가 어우러져 무척 알록달록해요.'],
+  ['koreanotter', '한국 수달', 'korea', 'otter', 'reef', 1.06, 0.38, '#6f4528', '#f5ebe0', 'belly', '천연기념물 제330호 · 멸종위기 수달', '섬 여울 바위와 외해 해초 숲', '윤기 나는 밤갈색 털과 크림빛 턱수염, 긴 꼬리로 물속을 날렵하게 잠수하며 유영해요!', '한국 수달이 물속에서 빙그르르 공중제비를 돌며 반갑게 인사했어요!', '우리나라 강과 남해·동해 바위 해안에 살아가는 천연기념물 제330호 수달이에요. 수면 위에 누워 지내는 해달과 달리 물속 깊숙이 잠수해 긴 꼬리와 네 물갈퀴 발로 물고기처럼 유연하게 헤엄치는 수영의 달인이랍니다!'],
+  ['bluerobinfish', '성대(달강어)', 'korea', 'flyingfish', 'reef', 0.86, 0.38, '#e0534c', '#00b4d8', 'spots', '우리 바다의 파란 나비날개 물고기', '산호초 정원과 외해 회유길', '다홍빛 몸통 양옆에 에메랄드와 코발트빛이 수놓아진 커다란 부채 날개 지느러미를 펼치고 날아요!', '성대가 에메랄드빛 나비 날개 지느러미를 활짝 펼치며 유영했어요!', '우리나라 남해와 서해, 제주 바다에 사는 신기한 토종 바닷물고기예요. 가슴지느러미가 영롱한 에메랄드·코발트 파란빛 부채 날개처럼 넓어서 바닷속을 나비처럼 우아하게 활강하고, 부레로 구구 하는 소리도 낼 수 있어요!'],
+  ['eoreumchi', '어름치', 'korea', 'fusiform', 'estuary', 0.68, 0.44, '#d8e2ec', '#334155', 'spots', '천연기념물 제259호 · 한국 고유종', '섬 맑은 자갈 여울과 물길', '은백색 몸통과 등·꼬리지느러미에 검은 별점 무늬들이 줄지어 박혀 있어요.', '어름치가 반짝이는 여울 위를 돌며 맑은 물방울 인사를 건넸어요!', '한강과 금강의 맑은 자갈 여울에만 사는 우리나라 고유종이자 천연기념물 제259호예요. 알을 낳은 뒤 작은 자갈을 입으로 하나씩 물어와 물속에 피라미드 모양의 산란탑을 쌓아 아기 알을 지키는 지혜로운 물고기랍니다!'],
+  ['jejudamselfish', '제주 파랑돔', 'korea', 'reeffish', 'reef', 0.46, 0.46, '#1d4ed8', '#fde047', 'glow', '제주·남해 산호 바위의 사파이어', '산호초 정원 암초대', '온몸이 보석 같은 코발트 사파이어 빛으로 빛나고 꼬리 끝이 샛노랗게 물들어 있어요!', '제주 파랑돔이 푸른 보석 비늘을 반짝이며 경쾌하게 맴돌았어요!', '제주도와 남해의 따뜻한 암초와 연산호 꽃밭 사이에서 무리 지어 사는 우리나라 토종 산호물고기예요. 바닷속 햇살을 받으면 온몸이 사파이어 보석처럼 눈부신 코발트 파란빛으로 반짝여요!'],
+  ['kumgangminnow', '금강모치', 'korea', 'fusiform', 'estuary', 0.48, 0.54, '#e9c46a', '#3b82f6', 'stripes', '한국 고유종 · 금강산 맑은 여울의 보석', '섬 북쪽 맑은 민물 여울', '황금빛 몸통 한가운데 파란색과 주홍빛 줄무늬가 영롱하게 빛나며 무리 지어 달려요!', '금강모치가 황금빛과 푸른빛 줄무늬를 반짝이며 경쾌하게 튀어 올랐어요!', '금강산에서 처음 발견되어 이름이 붙은 우리나라 대표 고유종이에요! 가장 차갑고 깨끗한 1급수 여울에서만 살며, 옆구리의 황금빛·푸른빛·주홍빛 줄무늬가 쉬리와 함께 한국 토종 민물고기의 아름다움을 대표해요.'],
   ['jellyfish', '커튼원양해파리', 'jelly', 'jellyfish', 'pelagic', 1.16, 0.14, '#ff9ebb', '#fde2e4', 'glow', '분홍 레이스 드레스를 입은 해파리', '중층과 깊은 바다 사이', '분홍빛 반투명 우산 아래 하늘하늘한 레이스 커튼 촉수가 나부껴요.', '커튼원양해파리가 몽환적인 분홍빛을 반짝이며 춤췄어요!', '우산 모양 갓을 수축·이완하며 꽃잎이 흩날리듯 우아하게 헤엄쳐요. 물멍할 때 바라보면 마음이 사르르 녹아내리는 환상적인 모습이에요.'],
   ['moonjelly', '보름달물해파리', 'jelly', 'jellyfish', 'surface', 0.78, 0.15, '#caf0f8', '#e0aaff', 'glow', '네잎클로버 무늬 투명 달님', '얕은 바다와 수면 아래', '투명한 둥근 우산 한가운데 보랏빛 네잎클로버 무늬가 떠 있어요!', '보름달물해파리가 네잎클로버 행운 빛을 깜빡여주었어요!', '우리나라 연안에서 가장 친숙하게 만나는 투명한 해파리예요. 몸의 95퍼센트 이상이 물로 이루어져 있고 한가운데 네잎클로버 모양 기관이 보여요.'],
   ['clione', '바다천사 클리오네', 'jelly', 'clione', 'ice', 0.36, 0.20, '#bae6fd', '#fb7185', 'glow', '유빙 아래 날개 치는 투명 천사', '북쪽 차가운 유빙 물길', '투명한 몸 한가운데 빨간 하트 빛을 품고 작은 천사 날개를 파닥여요!', '바다천사 클리오네가 하트 빛을 반짝이며 날개 인사를 했어요!', '껍데기가 없는 투명한 바다달팽이로, 날개처럼 변한 발을 파닥이며 헤엄치는 모습이 천사 같아 유빙의 요정이라 불려요.'],
@@ -203,7 +203,10 @@ const CUSTOM_AFFINITY_TABLE = {
   whiteshark: { rarity: 'rare', max: 75, spot: null },
   hammerhead: { rarity: 'rare', max: 68, spot: null },
   thresher: { rarity: 'rare', max: 68, spot: null },
-  spottedeagle: { rarity: 'rare', max: 60, spot: 'coral_garden' }
+  spottedeagle: { rarity: 'rare', max: 60, spot: 'coral_garden' },
+  koreanotter: { rarity: 'rare', max: 60, spot: 'kelp_forest' },
+  eoreumchi: { rarity: 'rare', max: 58, spot: 'blue_cave', schoolSize: 3 },
+  bluerobinfish: { rarity: 'uncommon', max: 38, spot: 'coral_garden', restCoral: true }
 };
 
 // 명소 및 군집·산호 휴식 생태 보강 테이블
@@ -236,7 +239,12 @@ const ECOLOGY_BEHAVIOR_HINTS = {
   pearl_anemone_bed: { spot: 'coral_garden' },
   lavender_plate_coral: { spot: 'blue_cave' },
   mint_lotus_coral: { spot: 'kelp_forest' },
-  star_cushion_coral: { spot: 'sea_of_light' }
+  star_cushion_coral: { spot: 'sea_of_light' },
+  koreanotter: { spot: 'kelp_forest' },
+  bluerobinfish: { spot: 'coral_garden', restCoral: true },
+  eoreumchi: { spot: 'blue_cave', schoolSize: 3 },
+  jejudamselfish: { spot: 'coral_garden', schoolSize: 5, restCoral: true },
+  kumgangminnow: { spot: null, schoolSize: 5 }
 };
 
 // v400 통폐합·제거된 구버전 어종 및 하위호환 별칭 -> 대표 어종 안전한 마이그레이션 매핑
@@ -259,7 +267,12 @@ const LEGACY_SPECIES_MIGRATION_MAP = {
   blueshark: 'makoshark',
   baskingshark: 'whaleshark',
   tonguefish: 'oliveflounder',
-  flounder: 'oliveflounder'
+  flounder: 'oliveflounder',
+  abalone: 'koreanotter',
+  scallop: 'bluerobinfish',
+  purpleurchin: 'eoreumchi',
+  seacucumber: 'jejudamselfish',
+  starfish: 'kumgangminnow'
 };
 window.Game.LEGACY_SPECIES_MIGRATION_MAP = LEGACY_SPECIES_MIGRATION_MAP;
 
@@ -617,6 +630,23 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
       const isOtter = fish.shape === 'otter';
       const isSeaLion = fish.shape === 'sealion';
       if (isOtter) {
+        if (fish.id === 'koreanotter') {
+          return `
+            <path d="M26 78 C38 70, 54 72, 68 78 C54 86, 38 88, 22 82 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.1"/>
+            <ellipse cx="78" cy="94" rx="11" ry="5.2" fill="${fillP}" transform="rotate(24 78 94)" stroke="${strokeMain}" stroke-width="0.9"/>
+            <path d="M62 78 C74 58, 118 56, 146 64 C156 56, 170 58, 172 72 C173 84, 158 92, 140 92 C114 96, 76 94, 62 78 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
+            <path d="M82 84 C110 94, 148 92, 168 78 C154 88, 116 90, 82 84 Z" fill="${fillS}"/>
+            <ellipse cx="132" cy="92" rx="11.5" ry="5.4" fill="${fillP}" transform="rotate(-18 132 92)" stroke="${strokeMain}" stroke-width="0.9"/>
+            <circle cx="148" cy="57" r="4.2" fill="${fillP}" stroke="${strokeMain}" stroke-width="0.9"/>
+            ${eyeMarkup(158, 67, 3.6)}
+            ${!isSilhouette ? `
+              <ellipse cx="170" cy="72" rx="3.2" ry="2.3" fill="#231915"/>
+              <g stroke="#ffffff" stroke-width="1.2" opacity="0.88">
+                <line x1="164" y1="74" x2="152" y2="73"/><line x1="164" y1="77" x2="153" y2="79"/>
+              </g>
+            ` : ''}
+          `;
+        }
         return `
           <ellipse cx="62" cy="84" rx="20" ry="8.5" fill="${fillP}" transform="rotate(-14 62 84)" stroke="${strokeMain}" stroke-width="1"/>
           <path d="M66 80 C76 62, 118 60, 142 68 C158 73, 164 86, 152 96 C136 106, 82 104, 66 88 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
@@ -1518,8 +1548,24 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
            </g>`
         : '';
       const flyWings = isFly
-        ? `<path d="M122 72 C100 36, 68 28, 52 38 C64 56, 94 70, 118 76 Z" fill="${fillS}" opacity="0.88" stroke="${strokeMain}" stroke-width="1"/>
-           <path d="M118 82 C98 106, 72 114, 58 106 C70 94, 96 84, 116 80 Z" fill="${fillS}" opacity="0.78" stroke="${strokeMain}" stroke-width="1"/>`
+        ? (fish.id === 'bluerobinfish'
+          ? `<path d="M124 74 C106 32, 64 24, 46 42 C58 64, 92 74, 118 78 Z" fill="${isSilhouette ? fillS : '#00b4d8'}" opacity="0.92" stroke="${isSilhouette ? strokeMain : '#1d4ed8'}" stroke-width="1.4"/>
+             <path d="M120 82 C102 110, 68 118, 52 104 C66 90, 96 84, 116 80 Z" fill="${isSilhouette ? fillS : '#00b4d8'}" opacity="0.86" stroke="${isSilhouette ? strokeMain : '#1d4ed8'}" stroke-width="1.3"/>
+             ${!isSilhouette ? `<circle cx="76" cy="48" r="4.2" fill="#1d4ed8"/><circle cx="76" cy="48" r="2.0" fill="#fde047"/><circle cx="88" cy="56" r="3.4" fill="#1d4ed8"/><circle cx="80" cy="98" r="3.6" fill="#1d4ed8"/><circle cx="80" cy="98" r="1.7" fill="#fde047"/>` : ''}
+             <g stroke="${isSilhouette ? strokeMain : '#fb923c'}" stroke-width="1.8" stroke-linecap="round" fill="none">
+               <path d="M124 91 Q128 102 134 107"/><path d="M119 92 Q122 104 127 109"/><path d="M114 92 Q116 103 120 108"/>
+             </g>`
+          : `<path d="M122 72 C100 36, 68 28, 52 38 C64 56, 94 70, 118 76 Z" fill="${fillS}" opacity="0.88" stroke="${strokeMain}" stroke-width="1"/>
+             <path d="M118 82 C98 106, 72 114, 58 106 C70 94, 96 84, 116 80 Z" fill="${fillS}" opacity="0.78" stroke="${strokeMain}" stroke-width="1"/>`)
+        : '';
+      const eoreumchiFinSpots = (fish.id === 'eoreumchi' && !isSilhouette)
+        ? `<g fill="#1e293b" opacity="0.88">
+             <circle cx="96" cy="${76 - ry - 5}" r="2.1"/><circle cx="106" cy="${76 - ry - 7}" r="2.2"/><circle cx="116" cy="${76 - ry - 5}" r="2.1"/>
+             <circle cx="101" cy="${76 - ry - 1}" r="1.9"/><circle cx="111" cy="${76 - ry - 2}" r="1.9"/>
+             <circle cx="52" cy="64" r="2.0"/><circle cx="46" cy="59" r="2.0"/><circle cx="55" cy="72" r="1.9"/>
+             <circle cx="52" cy="88" r="2.0"/><circle cx="46" cy="93" r="2.0"/><circle cx="55" cy="80" r="1.9"/>
+           </g>
+           <path d="M150 80 Q154 86 151 90" stroke="#475569" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
         : '';
       const fileHorn = fish.id === 'filefish'
         ? `<line x1="132" y1="52" x2="140" y2="34" stroke="${strokeMain}" stroke-width="3" stroke-linecap="round"/>`
@@ -1552,7 +1598,7 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
         ? `<path d="M64 76 L40 58 C35 70, 35 82, 40 94 Z" fill="${fish.id === 'hwangssogari' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`
         : isTunaLike
           ? `<path d="M66 76 C56 62, 44 50, 38 48 C48 62, 52 70, 52 76 C52 82, 48 90, 38 104 C44 102, 56 90, 66 76 Z" fill="${fish.id === 'bluefintuna' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`
-          : `<path d="M68 76 L40 54 L49 76 L40 98 Z" fill="${fish.id === 'bluetang' && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`;
+          : `<path d="M68 76 L40 54 L49 76 L40 98 Z" fill="${(fish.id === 'bluetang' || fish.id === 'jejudamselfish') && !isSilhouette ? '#facc15' : fillP}" stroke="${strokeMain}" stroke-width="1.1"/>`;
       const dorsalMarkup = !isLion && !isFly
         ? `<path d="M82 ${76 - ry + 3} C94 ${76 - ry - 16}, 120 ${76 - ry - 14}, 128 ${76 - ry + 4} Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>`
         : '';
@@ -1561,7 +1607,7 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
       return `
         ${lionPlumes}${fileHorn}${butterflyFilament}${tunaFinlets}${adiposeFin}${dorsalMarkup}${spinyDorsal}
         <path d="M88 ${76 + ry - 3} Q100 ${76 + ry + 13} 114 ${76 + ry - 2} Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="0.9"/>
-        ${tailMarkup}${butterflySnout}${beakMouth}${grouperJaw}
+        ${tailMarkup}${eoreumchiFinSpots}${butterflySnout}${beakMouth}${grouperJaw}
         <ellipse cx="110" cy="76" rx="${rx}" ry="${ry}" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.3"/>
         <path d="M72 80 C94 ${76 + ry + 3}, 130 ${76 + ry + 3}, 148 80 C132 ${76 + ry - 2}, 90 ${76 + ry - 2}, 72 80 Z" fill="${fillS}" opacity="0.78"/>
         ${!isSilhouette ? `<path d="M80 ${76 - ry + 8} Q112 ${76 - ry + 2} 138 ${76 - ry + 10}" stroke="url(#sheen)" stroke-width="4.5" stroke-linecap="round" fill="none"/>` : ''}
@@ -1938,11 +1984,28 @@ window.Game.syncSpeciesDataLocale = function (lang) {
     }
   });
   if (Array.isArray(window.Game.FISH_CATALOG)) {
+    const BUILTIN_NEW_SPECIES_I18N = {
+      en: {
+        koreanotter: ['Korean Eurasian Otter', 'Natural Monument No. 330 · Endangered Otter', 'Rocky Shallows & Outer Kelp Forest', 'Dives gracefully underwater with glossy chestnut fur, creamy whiskers, and a long rudder tail!', 'The Korean otter did a joyful underwater somersault and waved its webbed paws!', 'Designated as Natural Monument No. 330 in Korea, this sleek otter dives deep underwater using its long muscular tail and webbed paws.'],
+        bluerobinfish: ['Red Gurnard (Sea Robin)', 'Emerald Butterfly-Winged Coastal Fish', 'Coral Garden & Outer Migration Path', 'Glides above the seabed with huge emerald-and-cobalt fan-shaped pectoral wings!', 'The sea robin spread its dazzling emerald butterfly wings and glided beside you!', 'A famous Korean coastal fish whose large pectoral fins gleam like emerald and sapphire butterfly wings as it glides over sandy reefs.'],
+        eoreumchi: ['Eoreumchi (Korean Spotted Barbel)', 'Natural Monument No. 259 · Korean Endemic', 'Clear Gravel Riffles & Island Streams', 'Silvery body and fins patterned with neat rows of dark star-like spots.', 'The Eoreumchi circled over the clear pebbles and sent a sparkling bubble greeting!', 'An endemic Korean freshwater fish and Natural Monument No. 259, famous for building pyramid-shaped pebble towers to protect its eggs.'],
+        jejudamselfish: ['Jeju Sapphire Damselfish', 'Sapphire Jewel of Jeju Coral Reefs', 'Southern Coral Garden Reefs', 'Shines in brilliant cobalt-sapphire blue with a bright sunny-yellow tail tip!', 'The Jeju damselfish flashed its sapphire scales and danced around the coral!', 'A vibrant native damselfish of Jeju and the southern coast of Korea that schools around soft coral gardens like living sapphires.'],
+        kumgangminnow: ['Kumgang Fat Minnow', 'Korean Endemic · Jewel of Clear Streams', 'Northern Clear Estuary Riffles', 'Dashes in lively schools with golden scales and glowing blue-and-orange side stripes!', 'The Kumgang minnow shimmered its golden and azure stripes with a cheerful leap!', 'First discovered in Mt. Kumgang, this iconic Korean endemic minnow thrives only in the purest waters and gleams with gold and blue stripes.']
+      },
+      ja: {
+        koreanotter: ['韓国カワウソ', '天然記念物第330号 · 絶滅危惧カワウソ', '島の浅瀬の岩場と外海の海藻の森', 'ツヤのある栗色の毛並みと白いヒゲ、長い尻尾で水中を自在に潜水して泳ぎます！', '韓国カワウソが水中でくるんと宙返りして嬉しそうに挨拶しました！', '韓国の川や南海・東海の岩場に生息する天然記念物第330号のカワウソです。ラッコと違って水中深くまで潜り、長い尾と水かきで魚のようにしなやかに泳ぎます。'],
+        bluerobinfish: ['ホウボウ（成代）', '青い蝶の羽を持つ海の飛行魚', 'サンゴ礁の庭園と外海の回遊路', '紅色の体の両側にエメラルドとコバルト色に輝く大きな扇形の胸ビレを広げて滑空します！', 'ホウボウがエメラルド色の蝶の羽のようなヒレを大きく広げて泳ぎました！', 'エメラルドブルーに輝く大きな扇形の胸ビレを蝶の羽のように広げて海中を優雅に滑空する、韓国沿岸の人気魚です。'],
+        eoreumchi: ['オルムチ（韓国固有ニゴイ）', '天然記念物第259号 · 韓国固有種', '島の澄んだ砂利の浅瀬', '銀白色の体と背ビレ・尾ビレに黒い星模様が並んでいます。', 'オルムチが澄んだ水しぶきを上げて挨拶しました！', '漢江と錦江の清流にのみ生息する韓国固有種で天然記念物第259号です。小石を口で運んで産卵塔を築く賢い魚です。'],
+        jejudamselfish: ['済州ソラスズメダイ', '済州・南海のサンゴ礁のサファイア', '南側のサンゴ礁の岩場', '全身が宝石のようなコバルトブルーに輝き、尾ビレの先が鮮やかな黄色に染まっています！', '済州ソラスズメダイが青い宝石のようなウロコをきらめかせて回りました！', '済州島と南海の温かい岩場やソフトコーラルの間で群れを作って暮らす美しい青い魚です。'],
+        kumgangminnow: ['金剛アブラハヤ', '韓国固有種 · 清流の宝石', '北側の澄んだ汽水の浅瀬', '黄金色の体の中央に青と朱色の縦縞が美しく輝き、群れで軽快に泳ぎます！', '金剛アブラハヤが黄金色と青の縞模様をきらめかせて跳ねました！', '金剛山で最初に発見された韓国を代表する固有種です。最も澄んだ清流にのみ生息し、黄金色と青の縞模様が美しい魚です。']
+      }
+    };
+    const fallbackLangMap = (lang && BUILTIN_NEW_SPECIES_I18N[lang]) ? BUILTIN_NEW_SPECIES_I18N[lang] : null;
     window.Game.FISH_CATALOG.forEach(f => {
       if (!f || !f._ko) return;
       const rMeta = RARITY_META[f.rarity] || RARITY_META.common;
       f.rarityLabel = rMeta ? rMeta.label : f.rarityLabel;
-      const entry = itemsMap && itemsMap[f.id];
+      const entry = (itemsMap && itemsMap[f.id]) || (fallbackLangMap && fallbackLangMap[f.id]);
       if (Array.isArray(entry)) {
         f.name = entry[0];
         f.badge = entry[1];

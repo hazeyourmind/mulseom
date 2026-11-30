@@ -19508,7 +19508,7 @@ class OceanMetaverseApp {
         camDistBonus: 1.5
       };
     }
-    if (shape === 'seal' || shape === 'sealion') {
+    if (shape === 'seal' || shape === 'sealion' || sid === 'koreanotter') {
       return {
         archetype: 'wing_glide',
         style: 'prone_hug',
