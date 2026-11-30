@@ -3931,9 +3931,16 @@ class OceanMetaverseApp {
       sandBar.classList.toggle('hidden', !(this.waterState === 'land' && next === 'public' && !isDecorating));
     }
 
+    const isRidingCreatureNow = Boolean(
+      this._isOceanRideFeatureOn() &&
+      this.swimTogetherSession &&
+      this.swimTogetherSession.isRidingControl &&
+      this.waterState !== 'land'
+    );
+
     const jumpBtn = document.getElementById('jump-action-btn');
     if (jumpBtn) {
-      jumpBtn.classList.toggle('hidden', !(this.waterState === 'land' && !isDecorating));
+      jumpBtn.classList.toggle('hidden', !((this.waterState === 'land' || isRidingCreatureNow) && !isDecorating));
     }
 
     const skyViewBtn = document.getElementById('sky-view-btn');
@@ -3944,7 +3951,14 @@ class OceanMetaverseApp {
 
     const waterStrokeBar = document.getElementById('water-stroke-bar');
     if (waterStrokeBar) {
-      waterStrokeBar.classList.toggle('hidden', this.waterState === 'land' || isDecorating);
+      waterStrokeBar.classList.toggle('hidden', this.waterState === 'land' || isDecorating || isRidingCreatureNow);
+    }
+
+    if (isRidingCreatureNow) {
+      this._syncCreatureRideActionBarUI(true);
+    } else {
+      const dismountBtn = document.getElementById('ride-dismount-dock-btn');
+      if (dismountBtn) dismountBtn.classList.add('hidden');
     }
   }
 
@@ -19420,92 +19434,57 @@ class OceanMetaverseApp {
 
   _syncCreatureRideActionBarUI(forceShow = null) {
     if (typeof document === 'undefined') return;
+    const oldBar = document.getElementById('mulseom-ride-action-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+
     const isRiding = forceShow !== null
-      ? Boolean(forceShow && this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl)
-      : Boolean(this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl);
-    let bar = document.getElementById('mulseom-ride-action-bar');
-    if (!isRiding) {
-      if (bar) bar.style.display = 'none';
-      return;
-    }
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'mulseom-ride-action-bar';
-      bar.style.cssText = [
-        'position:fixed',
-        'left:50%',
-        'bottom:calc(env(safe-area-inset-bottom, 0px) + 124px)',
-        'transform:translateX(-50%)',
-        'z-index:1250',
-        'display:flex',
-        'align-items:center',
-        'gap:8px',
-        'padding:6px 10px',
-        'border-radius:999px',
-        'background:rgba(10, 32, 54, 0.82)',
-        'border:1px solid rgba(114, 239, 221, 0.48)',
-        'box-shadow:0 8px 24px rgba(4, 18, 34, 0.42)',
-        'backdrop-filter:blur(10px)',
-        '-webkit-backdrop-filter:blur(10px)',
-        'pointer-events:auto',
-        'user-select:none'
-      ].join(';');
+      ? Boolean(forceShow && this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl && this.waterState !== 'land')
+      : Boolean(this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl && this.waterState !== 'land');
 
-      const boostBtn = document.createElement('button');
-      boostBtn.id = 'mulseom-ride-boost-btn';
-      boostBtn.type = 'button';
-      boostBtn.style.cssText = [
-        'border:none',
-        'outline:none',
-        'cursor:pointer',
-        'padding:7px 14px',
-        'border-radius:999px',
-        'font-size:13px',
-        'font-weight:700',
-        'color:#052838',
-        'background:linear-gradient(135deg, #72efdd 0%, #48cae4 100%)',
-        'box-shadow:0 2px 10px rgba(114, 239, 221, 0.38)',
-        'white-space:nowrap'
-      ].join(';');
-      boostBtn.textContent = '돌핀 점프 / 기포 가속';
-      boostBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.triggerCreatureRideBoostOrBreach();
-      });
+    const bottomDock = document.getElementById('bottom-dock');
+    const waterStrokeBar = document.getElementById('water-stroke-bar');
+    const jumpBtn = document.getElementById('jump-action-btn');
+    let dismountBtn = document.getElementById('ride-dismount-dock-btn');
 
-      const dismountBtn = document.createElement('button');
-      dismountBtn.id = 'mulseom-ride-dismount-btn';
+    if (!dismountBtn && bottomDock) {
+      dismountBtn = document.createElement('button');
+      dismountBtn.id = 'ride-dismount-dock-btn';
       dismountBtn.type = 'button';
-      dismountBtn.style.cssText = [
-        'border:1px solid rgba(255, 255, 255, 0.28)',
-        'outline:none',
-        'cursor:pointer',
-        'padding:7px 12px',
-        'border-radius:999px',
-        'font-size:12.5px',
-        'font-weight:600',
-        'color:#eefbff',
-        'background:rgba(255, 255, 255, 0.12)',
-        'white-space:nowrap'
-      ].join(';');
+      dismountBtn.className = 'sand-tool-btn title-font hidden';
       dismountBtn.textContent = '내리기';
       dismountBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         this.stopSwimTogether();
       });
-
-      bar.appendChild(boostBtn);
-      bar.appendChild(dismountBtn);
-      document.body.appendChild(bar);
+      if (jumpBtn && jumpBtn.parentNode === bottomDock) {
+        bottomDock.insertBefore(dismountBtn, jumpBtn);
+      } else {
+        bottomDock.appendChild(dismountBtn);
+      }
     }
-    const obsPanel = document.getElementById('creature-observe-panel');
-    const isObsOpen = Boolean(obsPanel && obsPanel.classList && typeof obsPanel.classList.contains === 'function' && !obsPanel.classList.contains('hidden'));
-    bar.style.bottom = isObsOpen
-      ? 'calc(env(safe-area-inset-bottom, 0px) + 232px)'
-      : 'calc(env(safe-area-inset-bottom, 0px) + 124px)';
-    bar.style.display = 'flex';
+
+    if (!isRiding) {
+      if (dismountBtn) dismountBtn.classList.add('hidden');
+      this._updateSanctuaryHUD();
+      this._syncJellyfishButtonsUI();
+      return;
+    }
+
+    if (waterStrokeBar) waterStrokeBar.classList.add('hidden');
+    if (dismountBtn) dismountBtn.classList.remove('hidden');
+    if (jumpBtn) {
+      jumpBtn.classList.remove('hidden', 'jelly-timing-ready', 'jelly-stage-active');
+      const isNearSurface = Boolean(
+        this.waterState === 'surface' ||
+        !this.playerPos ||
+        this.playerPos.y >= -2.6
+      );
+      const rideLabel = isNearSurface ? '돌핀 점프' : '기포 가속';
+      if (jumpBtn.textContent !== rideLabel) {
+        jumpBtn.textContent = rideLabel;
+      }
+    }
   }
 
   triggerCreatureRideBoostOrBreach() {
@@ -19974,17 +19953,8 @@ class OceanMetaverseApp {
       if (this._giftBtnFlashTimer) {
         // 부족 안내 깜빡임 유지
       } else if (discovered) {
-        if (isRideFeature) {
-          if (isRidingThis) {
-            this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">점프·가속</span><span class="obs-btn-sub">스페이스바</span>`);
-          } else {
-            this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">타고 유영</span><span class="obs-btn-sub">직접 조종</span>`);
-          }
-          giftBtn.style.opacity = '1';
-        } else {
-          this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.completed', null, '교감완료')}</span>`);
-          giftBtn.style.opacity = '0.58';
-        }
+        this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.completed', null, '교감완료')}</span>`);
+        giftBtn.style.opacity = '0.58';
       } else {
         this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.gift_cost_btn', { cost: giftCost }, `선물(${giftCost})`)}</span><span class="obs-btn-sub">+${giftGain}</span>`);
         giftBtn.style.opacity = starsandCount >= giftCost ? '1' : '0.64';
@@ -20459,14 +20429,6 @@ class OceanMetaverseApp {
     }
 
     if (this.creaturesMgr.isSpeciesDiscovered(spec.id)) {
-      if (this._isRideableCreature(c)) {
-        if (this.swimTogetherSession && this.swimTogetherSession.creature === c && this.swimTogetherSession.isRidingControl) {
-          this.triggerCreatureRideBoostOrBreach();
-        } else {
-          this.startSwimTogetherWithObservedCreature();
-        }
-        return;
-      }
       this.sound.playPop();
       this.creaturesMgr.spawnHeartBubbles(c.root.position, 8, true);
       return;
@@ -20612,6 +20574,7 @@ class OceanMetaverseApp {
         if (sess.isRidingControl) {
           sess.remainSec = 999;
           sc._isRiddenByLocalPlayer = true;
+          this._syncCreatureRideActionBarUI(true);
           if (sess.boostTimer > 0) sess.boostTimer = Math.max(0, sess.boostTimer - dt);
           if (sess.boostCooldown > 0) sess.boostCooldown = Math.max(0, sess.boostCooldown - dt);
           if (!sess.affinityGranted) {
@@ -27555,17 +27518,34 @@ class OceanMetaverseApp {
         this.world.setJellyfishTimingRingState(false, 1);
       }
       if (jumpBtn) {
-        const isSwingNow = Boolean(
-          this.isPlayerResting &&
-          this.restingAtSanctuary &&
-          this.activeSanctuaryRestItem &&
-          this.activeSanctuaryRestItem.kindId === 'moon_swing'
+        const isRidingCreatureNow = Boolean(
+          this._isOceanRideFeatureOn() &&
+          this.swimTogetherSession &&
+          this.swimTogetherSession.isRidingControl &&
+          this.waterState !== 'land'
         );
-        const defLbl = isSwingNow
-          ? (mulseomLang() === 'en' ? 'Swing!' : (mulseomLang() === 'ja' ? 'こぐ！' : '그네 밀기'))
-          : mulseomT('hud.dock_jump', null, '점프');
-        if (jumpBtn.textContent !== defLbl) jumpBtn.textContent = defLbl;
-        jumpBtn.classList.remove('jelly-timing-ready', 'jelly-stage-active');
+        if (isRidingCreatureNow) {
+          const isNearSurface = Boolean(
+            this.waterState === 'surface' ||
+            !this.playerPos ||
+            this.playerPos.y >= -2.6
+          );
+          const rideLbl = isNearSurface ? '돌핀 점프' : '기포 가속';
+          if (jumpBtn.textContent !== rideLbl) jumpBtn.textContent = rideLbl;
+          jumpBtn.classList.remove('hidden', 'jelly-timing-ready', 'jelly-stage-active');
+        } else {
+          const isSwingNow = Boolean(
+            this.isPlayerResting &&
+            this.restingAtSanctuary &&
+            this.activeSanctuaryRestItem &&
+            this.activeSanctuaryRestItem.kindId === 'moon_swing'
+          );
+          const defLbl = isSwingNow
+            ? (mulseomLang() === 'en' ? 'Swing!' : (mulseomLang() === 'ja' ? 'こぐ！' : '그네 밀기'))
+            : mulseomT('hud.dock_jump', null, '점프');
+          if (jumpBtn.textContent !== defLbl) jumpBtn.textContent = defLbl;
+          jumpBtn.classList.remove('jelly-timing-ready', 'jelly-stage-active');
+        }
       }
       if (skyViewBtn) {
         skyViewBtn.classList.toggle('hidden', !(this.waterState === 'land' && !this.isSanctuaryDecorating));
@@ -28044,6 +28024,15 @@ class OceanMetaverseApp {
   }
 
   triggerPlayerJump() {
+    if (
+      this._isOceanRideFeatureOn() &&
+      this.swimTogetherSession &&
+      this.swimTogetherSession.isRidingControl &&
+      this.waterState !== 'land'
+    ) {
+      this.triggerCreatureRideBoostOrBreach();
+      return;
+    }
     if (this.isWardrobeOpen || this.isSanctuaryDecorating || this.waterState !== 'land' || !this.player) return;
     if (this.isOnJellyfishTrampoline) {
       this._triggerJellyfishSkyJump();
@@ -31467,7 +31456,7 @@ class OceanMetaverseApp {
       }
     }
 
-    const inWater = this.waterState !== 'land';
+    const inWater = this.waterState !== 'land' || Boolean(this.swimTogetherSession && this.swimTogetherSession.breachArc);
     const isSwimTogetherActive = Boolean(inWater && this.swimTogetherSession && this.swimTogetherSession.creature);
     const isRidingNow = Boolean(
       inWater &&

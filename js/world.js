@@ -12019,64 +12019,66 @@ class IslandOceanWorld {
       });
     }
 
-    // 2. 싱그러운 초록 미역·다시마·감태 숲 40곳 (6곳씩 분할)
-    for (let kStart = 0; kStart < 40; kStart += 6) {
-      const kEnd = Math.min(40, kStart + 6);
-      tasks.push(() => {
-        for (let kIdx = kStart; kIdx < kEnd; kIdx++) {
-          let x, z;
-          if (kIdx < 24 && this.reefPatchCenters.length > 0) {
-            const refPatch = this.reefPatchCenters[kIdx % this.reefPatchCenters.length];
-            const angle = kIdx * 2.39996 + 0.72;
-            const offsetR = refPatch.radius * (0.62 + (kIdx % 3) * 0.22);
-            x = refPatch.x + Math.cos(angle) * offsetR;
-            z = refPatch.z + Math.sin(angle) * offsetR;
-          } else {
-            const angle = (kIdx - 24) * (Math.PI * 2 / 16) + 0.18;
-            const dist = 25.0 + (kIdx % 4) * 5.8;
-            x = Math.cos(angle) * dist;
-            z = Math.sin(angle) * dist;
+    // 2. 싱그러운 초록 미역·다시마·감태 숲 40곳 및 초록 잘피 풀밭 26곳 (개발계 심해 단일 해초림 모드에서는 해변 앞 기본 미역/잘피 제거)
+    if (!this._isOceanRideAndFantasyBiomeFeatureOn()) {
+      for (let kStart = 0; kStart < 40; kStart += 6) {
+        const kEnd = Math.min(40, kStart + 6);
+        tasks.push(() => {
+          for (let kIdx = kStart; kIdx < kEnd; kIdx++) {
+            let x, z;
+            if (kIdx < 24 && this.reefPatchCenters.length > 0) {
+              const refPatch = this.reefPatchCenters[kIdx % this.reefPatchCenters.length];
+              const angle = kIdx * 2.39996 + 0.72;
+              const offsetR = refPatch.radius * (0.62 + (kIdx % 3) * 0.22);
+              x = refPatch.x + Math.cos(angle) * offsetR;
+              z = refPatch.z + Math.sin(angle) * offsetR;
+            } else {
+              const angle = (kIdx - 24) * (Math.PI * 2 / 16) + 0.18;
+              const dist = 25.0 + (kIdx % 4) * 5.8;
+              x = Math.cos(angle) * dist;
+              z = Math.sin(angle) * dist;
+            }
+            if (isExcluded(x, z, 1.0)) continue;
+            const rawY = this.getGroundHeight(x, z, 'public');
+            if (rawY > -1.38) continue;
+            const y = this._getAnchoredSeabedY(x, z, 0.55, 'public', 0.12);
+            const kScale = y > -2.6 ? (0.95 + (kIdx % 2) * 0.14) : (1.14 + (kIdx % 3) * 0.15);
+            this._createWavyKelpCluster(x, y, z, this.publicUnderwaterFloraGroup, 'public', kScale);
+            if (Math.hypot(x, z) < 68.0) {
+              this.kelpGatherAnchors.push({
+                spotId: 'public',
+                x,
+                y: Math.min(-1.20, y + 1.25),
+                z
+              });
+            }
           }
-          if (isExcluded(x, z, 1.0)) continue;
-          const rawY = this.getGroundHeight(x, z, 'public');
-          if (rawY > -1.38) continue;
-          const y = this._getAnchoredSeabedY(x, z, 0.55, 'public', 0.12);
-          const kScale = y > -2.6 ? (0.95 + (kIdx % 2) * 0.14) : (1.14 + (kIdx % 3) * 0.15);
-          this._createWavyKelpCluster(x, y, z, this.publicUnderwaterFloraGroup, 'public', kScale);
-          if (Math.hypot(x, z) < 68.0) {
+        });
+      }
+
+      // 초록 잘피 풀밭 26곳 (6곳씩 분할)
+      for (let sgStart = 0; sgStart < 26; sgStart += 6) {
+        const sgEnd = Math.min(26, sgStart + 6);
+        tasks.push(() => {
+          for (let sg = sgStart; sg < sgEnd; sg++) {
+            const ang = (sg / 26) * Math.PI * 2 + 0.15;
+            const dist = 24.4 + (sg % 5) * 4.8 + hash01(sg * 13) * 1.8;
+            const sx = Math.cos(ang) * dist;
+            const sz = Math.sin(ang) * dist;
+            if (isExcluded(sx, sz, 0.8)) continue;
+            const rawSy = this.getGroundHeight(sx, sz, 'public');
+            if (rawSy > -1.22) continue;
+            const sy = this._getAnchoredSeabedY(sx, sz, 0.85, 'public', 0.14);
+            this._createSeagrassMeadowPatch(sx, sy, sz, 1.04 + (sg % 3) * 0.12, this.publicUnderwaterFloraGroup, 'public');
             this.kelpGatherAnchors.push({
               spotId: 'public',
-              x,
-              y: Math.min(-1.20, y + 1.25),
-              z
+              x: sx,
+              y: Math.min(-1.05, sy + 0.78),
+              z: sz
             });
           }
-        }
-      });
-    }
-
-    // 초록 잘피 풀밭 26곳 (6곳씩 분할)
-    for (let sgStart = 0; sgStart < 26; sgStart += 6) {
-      const sgEnd = Math.min(26, sgStart + 6);
-      tasks.push(() => {
-        for (let sg = sgStart; sg < sgEnd; sg++) {
-          const ang = (sg / 26) * Math.PI * 2 + 0.15;
-          const dist = 24.4 + (sg % 5) * 4.8 + hash01(sg * 13) * 1.8;
-          const sx = Math.cos(ang) * dist;
-          const sz = Math.sin(ang) * dist;
-          if (isExcluded(sx, sz, 0.8)) continue;
-          const rawSy = this.getGroundHeight(sx, sz, 'public');
-          if (rawSy > -1.22) continue;
-          const sy = this._getAnchoredSeabedY(sx, sz, 0.85, 'public', 0.14);
-          this._createSeagrassMeadowPatch(sx, sy, sz, 1.04 + (sg % 3) * 0.12, this.publicUnderwaterFloraGroup, 'public');
-          this.kelpGatherAnchors.push({
-            spotId: 'public',
-            x: sx,
-            y: Math.min(-1.05, sy + 0.78),
-            z: sz
-          });
-        }
-      });
+        });
+      }
     }
 
     // 하늘거리는 리본 해초 26곳 (8곳씩 분할)
