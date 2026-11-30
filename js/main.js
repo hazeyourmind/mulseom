@@ -19413,7 +19413,7 @@ class OceanMetaverseApp {
         archetype: 'wing_glide',
         style: 'prone_hug',
         pitchBias: 0.06,
-        speedMult: 0.84,
+        speedMult: 1.06,
         turnRate: 6.0,
         mountDown: 0.32 * effScale + 0.12,
         mountForward: 0.06 * effScale,
@@ -19425,7 +19425,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 0.80,
+        speedMult: 1.06,
         turnRate: 6.0,
         mountDown: 0.56 * effScale + 0.11,
         mountForward: -0.22 * effScale,
@@ -19437,7 +19437,7 @@ class OceanMetaverseApp {
         archetype: 'wing_glide',
         style: 'prone_hug',
         pitchBias: 0.05,
-        speedMult: 0.88,
+        speedMult: 1.12,
         turnRate: 6.4,
         mountDown: 0.145 * effScale + 0.11,
         mountForward: 0.08 * effScale,
@@ -19449,7 +19449,7 @@ class OceanMetaverseApp {
         archetype: 'leviathan_cruise',
         style: 'surf_kneel',
         pitchBias: 0.03,
-        speedMult: 0.82,
+        speedMult: 1.08,
         turnRate: 5.0,
         mountDown: 0.315 * effScale + 0.12,
         mountForward: -0.24 * effScale,
@@ -19461,7 +19461,7 @@ class OceanMetaverseApp {
         archetype: 'leviathan_cruise',
         style: 'surf_kneel',
         pitchBias: 0.03,
-        speedMult: 0.82,
+        speedMult: 1.08,
         turnRate: 5.0,
         mountDown: 0.305 * effScale + 0.12,
         mountForward: -0.18 * effScale,
@@ -19474,7 +19474,7 @@ class OceanMetaverseApp {
         archetype: 'leviathan_cruise',
         style: 'surf_kneel',
         pitchBias: 0.03,
-        speedMult: 0.82,
+        speedMult: 1.08,
         turnRate: 5.0,
         mountDown: (0.24 * by) * effScale + 0.12,
         mountForward: -0.16 * effScale,
@@ -19486,7 +19486,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 0.90,
+        speedMult: 1.15,
         turnRate: 6.6,
         mountDown: 0.278 * effScale + 0.12,
         mountForward: -0.24 * effScale,
@@ -19498,7 +19498,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 0.96,
+        speedMult: 1.20,
         turnRate: 7.6,
         mountDown: 0.248 * effScale + 0.11,
         mountForward: (shape === 'dolphin' ? -0.20 : -0.10) * effScale,
@@ -19510,7 +19510,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 0.90,
+        speedMult: 1.15,
         turnRate: 7.2,
         mountDown: 0.225 * effScale + 0.11,
         mountForward: -0.16 * effScale,
@@ -19522,7 +19522,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 0.90,
+        speedMult: 1.15,
         turnRate: 7.4,
         mountDown: 0.20 * effScale + 0.08,
         mountForward: -0.02 * effScale,
@@ -19535,7 +19535,7 @@ class OceanMetaverseApp {
         archetype: 'dorsal_grip',
         style: 'fin_hold',
         pitchBias: 0.04,
-        speedMult: 0.94,
+        speedMult: 1.18,
         turnRate: 7.4,
         mountDown: 0.26 * effScale + 0.11,
         mountForward: -0.22 * effScale,
@@ -19547,7 +19547,7 @@ class OceanMetaverseApp {
         archetype: 'wing_glide',
         style: 'prone_hug',
         pitchBias: 0.05,
-        speedMult: 0.92,
+        speedMult: 1.14,
         turnRate: 7.2,
         mountDown: 0.258 * effScale + 0.11,
         mountForward: 0.04 * effScale,
@@ -19558,7 +19558,7 @@ class OceanMetaverseApp {
       archetype: 'dorsal_grip',
       style: 'fin_hold',
       pitchBias: 0.04,
-      speedMult: shape === 'dolphin' || shape === 'porpoise' ? 0.96 : 0.92,
+      speedMult: shape === 'dolphin' || shape === 'porpoise' ? 1.20 : 1.15,
       turnRate: 7.6,
       mountDown: 0.25 * effScale + 0.11,
       mountForward: -0.18 * effScale,
@@ -31624,15 +31624,15 @@ class OceanMetaverseApp {
     const rideScale = rideCreature
       ? (rideCreature.effectiveScale || ((rideCreature.def?.scale || rideCreature.spec?.sizeScale || 1.0) * (rideCreature.sizeScale || 1.0)))
       : 1.0;
-    const largeFishSlowdown = rideScale >= 2.4 ? 0.85 : (rideScale >= 1.5 ? 0.91 : 1.0);
+    const largeFishSlowdown = rideScale >= 2.6 ? 0.95 : 1.0;
     const rideSpeedBonus = isRidingNow
-      ? ((rideProfile ? rideProfile.speedMult : 0.92) * largeFishSlowdown * (isRideBoosting ? 1.48 : 1.0))
+      ? ((rideProfile ? rideProfile.speedMult : 1.15) * largeFishSlowdown * (isRideBoosting ? 1.38 : 1.0))
       : 1.0;
     const strokeSurge = inWater && this.player ? (this.player.currentStrokeSurge || 0) : 0;
     const baseMaxSpeed = this.waterState === 'underwater'
-      ? (isRidingNow ? 5.2 : (isSwimTogetherActive ? 7.2 : 6.4))
+      ? (isRidingNow ? 6.4 : (isSwimTogetherActive ? 7.2 : 6.4))
       : this.waterState === 'surface'
-      ? (isRidingNow ? 4.6 : (isSwimTogetherActive ? 6.2 : 5.4))
+      ? (isRidingNow ? 5.6 : (isSwimTogetherActive ? 6.2 : 5.4))
       : 6.2;
     const maxSpeed = baseMaxSpeed * (isRidingNow ? rideSpeedBonus : (1.0 + strokeSurge * 0.16));
     let targetVx = desiredDir.x * maxSpeed * desiredStrength + followFeedVx;
@@ -31644,10 +31644,10 @@ class OceanMetaverseApp {
       targetVz *= capScale;
     }
 
-    // 물속 저항감과 관성이 느껴지는 부드러운 가속/감속 (큰 물고기 탑승 시에는 묵직하고 우아한 유영감!)
+    // 물속 저항감과 관성이 느껴지는 부드러운 가속/감속 (답답함 없이 시원하고 매끄러운 유영 추진력!)
     const hasFollowDrive = Math.hypot(followFeedVx, followFeedVz) > 0.05;
     const responseRate = isRidingNow
-      ? ((desiredStrength > 0.02 || hasFollowDrive) ? (isRideBoosting ? 11.5 : 7.0) : 5.8)
+      ? ((desiredStrength > 0.02 || hasFollowDrive) ? (isRideBoosting ? 14.0 : 9.6) : 6.8)
       : ((desiredStrength > 0.02 || hasFollowDrive)
           ? (inWater ? (isSwimTogetherActive ? 12.8 : 8.5) : 19.5)
           : (inWater ? 5.5 : 15.0));
@@ -32040,7 +32040,7 @@ class OceanMetaverseApp {
       sc.root.rotation.x += (targetPitch - sc.root.rotation.x) * Math.min(1, dt * (sess.breachArc ? 16.0 : 10.0));
       sc.root.rotation.z += (targetRoll - sc.root.rotation.z) * Math.min(1, dt * (sess.breachArc ? 14.0 : 9.0));
       sc._isRiddenByLocalPlayer = true;
-      sc._rideSpeedMult = (sess.boostTimer > 0 || sess.breachArc) ? 1.72 : 1.12;
+      sc._rideSpeedMult = (sess.boostTimer > 0 || sess.breachArc) ? 2.15 : 1.42;
 
       // 수중 기포 부스트 중 생물 꼬리 뒤로 영롱한 에메랄드 나선 기포 뿜어내기
       if (sess.boostTimer > 0 && !sess.breachArc && this.creaturesMgr) {
