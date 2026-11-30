@@ -4862,6 +4862,9 @@ class OceanMetaverseApp {
           if (it && it.id) byKey.set(it.id, it);
         });
         const myOwnerId = this.isLoggedInAccount() ? this._getCurrentOwnerId() : '';
+        let seenMapForPublicFetch = null;
+        let seenDirtyForPublicFetch = false;
+        let myFishLikesUpdatedFromPublic = false;
         data.fishes.forEach(rf => {
           if (!rf || !rf.id) return;
           const prev = byKey.get(rf.id);
@@ -4873,10 +4876,23 @@ class OceanMetaverseApp {
           if (myOwnerId && rf.ownerId === myOwnerId && Array.isArray(this.myCustomFishes)) {
             const mine = this.myCustomFishes.find(f => f && f.id === rf.id);
             if (mine && mergedLikes > (Number(mine.likes) || 0)) {
+              if (!seenMapForPublicFetch) seenMapForPublicFetch = this._loadFishSeenLikesMap();
+              const mid = String(mine.id);
+              if (!Object.prototype.hasOwnProperty.call(seenMapForPublicFetch, mid)) {
+                seenMapForPublicFetch[mid] = Math.max(0, Math.floor(Number(mine.likes) || 0));
+                seenDirtyForPublicFetch = true;
+              }
               mine.likes = mergedLikes;
+              myFishLikesUpdatedFromPublic = true;
             }
           }
         });
+        if (seenDirtyForPublicFetch && seenMapForPublicFetch) {
+          this._saveFishSeenLikesMap(seenMapForPublicFetch);
+        }
+        if (myFishLikesUpdatedFromPublic) {
+          this._checkAndRecordAwayFishPets(this.myCustomFishes);
+        }
         const merged = Array.from(byKey.values())
           .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
           .slice(0, 20);
@@ -5013,6 +5029,60 @@ class OceanMetaverseApp {
     } catch (e) {}
   }
 
+  _loadFishSeenLikesMap() {
+    try {
+      const raw = localStorage.getItem('mulseom_fish_seen_likes_v1');
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  _saveFishSeenLikesMap(map) {
+    try {
+      if (!map || typeof map !== 'object') return;
+      localStorage.setItem('mulseom_fish_seen_likes_v1', JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  _checkAndRecordAwayFishPets(fishesList) {
+    if (!Array.isArray(fishesList) || fishesList.length === 0) return;
+    const seenMap = this._loadFishSeenLikesMap();
+    let changed = false;
+    for (let i = 0; i < fishesList.length; i++) {
+      const f = fishesList[i];
+      if (!f || !f.id || f.stage === 'egg') continue;
+      const fid = String(f.id);
+      const curLikes = Math.max(0, Math.floor(Number(f.likes) || 0));
+      if (!Object.prototype.hasOwnProperty.call(seenMap, fid)) {
+        seenMap[fid] = curLikes;
+        changed = true;
+        continue;
+      }
+      const prevSeen = Math.max(0, Math.floor(Number(seenMap[fid]) || 0));
+      if (curLikes > prevSeen) {
+        const added = curLikes - prevSeen;
+        seenMap[fid] = curLikes;
+        changed = true;
+        if (added >= 1) {
+          const prevRep = this._pendingAwayFishPetReport;
+          const prevCount = (prevRep && prevRep.fishId === fid) ? Math.max(0, Number(prevRep.count) || 0) : 0;
+          this._pendingAwayFishPetReport = {
+            fishId: fid,
+            fishName: String(f.name || '내 물고기').trim() || '내 물고기',
+            count: prevCount + added,
+            greeted3D: false
+          };
+        }
+      }
+    }
+    if (changed) {
+      this._saveFishSeenLikesMap(seenMap);
+    }
+  }
+
   _mergeAccountLocalFishBackup() {
     if (!this.isLoggedInAccount() || !Array.isArray(this.myCustomFishes)) return;
     const ownerId = this._getCurrentOwnerId();
@@ -5027,14 +5097,24 @@ class OceanMetaverseApp {
         }
       } catch (e) {}
     }
+    const seenMap = this._loadFishSeenLikesMap();
+    let seenSeeded = false;
     this.myCustomFishes.forEach(f => {
       if (!f) return;
       const localMatch = localFishes.find(lf => lf && lf.id === f.id);
       const regMatch = regList.find(rf => rf && rf.id === f.id);
       const localLikes = localMatch ? Math.max(0, Math.floor(Number(localMatch.likes) || 0)) : 0;
       const regLikes = regMatch ? Math.max(0, Math.floor(Number(regMatch.likes) || 0)) : 0;
+      if (f.id && f.stage !== 'egg' && !Object.prototype.hasOwnProperty.call(seenMap, String(f.id)) && localMatch) {
+        seenMap[String(f.id)] = localLikes;
+        seenSeeded = true;
+      }
       f.likes = Math.max(Math.max(0, Math.floor(Number(f.likes) || 0)), localLikes, regLikes);
     });
+    if (seenSeeded) {
+      this._saveFishSeenLikesMap(seenMap);
+    }
+    this._checkAndRecordAwayFishPets(this.myCustomFishes);
     if (Array.isArray(this.releasedCustomFishes)) {
       this.releasedCustomFishes.forEach(rfItem => {
         if (!rfItem) return;
@@ -8829,11 +8909,30 @@ class OceanMetaverseApp {
       return s + '가';
     };
 
+    const pendingAway = (this._pendingAwayFishPetReport && this._pendingAwayFishPetReport.count >= 1)
+      ? this._pendingAwayFishPetReport
+      : null;
+    const formatAwayPetLine = (forHtml) => {
+      if (!pendingAway) return '';
+      const rawName = String(pendingAway.fishName || '내 물고기').trim() || '내 물고기';
+      const fName = forHtml ? escWb(rawName) : rawName;
+      if (pendingAway.count === 1) {
+        return isEn
+          ? `Someone gently petted ${fName} while you were away!`
+          : (isJa ? `留守の間に誰かが${fName}をそっと撫でてくれました！` : `내가 없던 사이 누군가 ${fName}을(를) 살며시 쓰다듬어 주고 갔어요!`);
+      }
+      return isEn
+        ? `${pendingAway.count} people petted ${fName} while you were away!`
+        : (isJa ? `留守の間に${pendingAway.count}人が${fName}を撫でてくれました！` : `내가 없던 사이 ${pendingAway.count}명이 ${fName}을(를) 쓰다듬어 주고 갔어요!`);
+    };
+
     if (titleEl) {
       titleEl.textContent = isEn ? `Welcome back, ${myNick}!` : (isJa ? `${myNick}さん、おかえりなさい！` : `${myNick}님, 다시 오셨군요!`);
     }
     if (subEl) {
-      if (pendingGift) {
+      if (pendingAway) {
+        subEl.textContent = formatAwayPetLine(false);
+      } else if (pendingGift) {
         subEl.textContent = isEn
           ? 'Your fish brought back a gift from the sea.'
           : (isJa ? 'お魚が海からプレゼントを運んできてくれました。' : '내 물고기가 바다에서 선물을 물어왔어요.');
@@ -8876,12 +8975,15 @@ class OceanMetaverseApp {
 
     listEl.innerHTML = '';
     if (pendingGift) {
+      const giftDescHtml = pendingAway
+        ? formatAwayPetLine(true)
+        : (isEn ? 'A shiny gift found while swimming around the sea' : (isJa ? '広い海を泳ぎながら見つけてきたキラキラの贈り物です' : '넓은 바다를 헤엄치다 주워온 반짝이는 선물이에요'));
       const row = document.createElement('div');
       row.className = 'wb-row';
       row.innerHTML = `
         <div class="wb-row-left">
           <div class="wb-row-title">${isEn ? `${escWb(pendingGift.fishName)} brought an ocean gift!` : (isJa ? `${escWb(pendingGift.fishName)}が海からプレゼントを運んできました！` : `${escWb(withKoSubject(pendingGift.fishName))} 바다에서 선물을 물어왔어요!`)}</div>
-          <div class="wb-row-desc">${isEn ? 'A shiny gift found while swimming around the sea' : (isJa ? '広い海を泳ぎながら見つけてきたキラキラの贈り物です' : '넓은 바다를 헤엄치다 주워온 반짝이는 선물이에요')}</div>
+          <div class="wb-row-desc">${giftDescHtml}</div>
         </div>
         <span class="wb-row-badge title-font">${isEn ? `+${pendingGift.starsand} · +${pendingGift.food} Food` : (isJa ? `星の砂 +${pendingGift.starsand} · エサ +${pendingGift.food}` : `별모래 +${pendingGift.starsand} · 먹이 +${pendingGift.food}`)}</span>
       `;
@@ -18546,11 +18648,29 @@ class OceanMetaverseApp {
           });
         }
         this.addTreasure('starsand', 3);
-        this.showCustomFishSpeechBubble(c, mulseomT('observe.remote_pet_starsand', null, '헤헤 간지러워! 고마워서 별모래 3개를 줄게 ⭐'), 4.8);
+        const lang = mulseomLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
+        const firstPetBubble = isEn
+          ? 'That tickles! When my diver returns, I will tell them you petted me (+3 Starsand)'
+          : (isJa
+            ? 'くすぐったい！飼い主さんが戻ったら、撫でてくれたって必ず伝えるね（星の砂 +3）'
+            : '간지러워요! 다이버님이 돌아오면 쓰다듬어 주셨다고 꼭 전해줄게요 (별모래 +3)');
+        this.showCustomFishSpeechBubble(c, firstPetBubble, 4.8);
       } else {
-        const pick = c.fishData
-          ? this._pickCustomFishLine(c.fishData, 'remotePet')
-          : mulseomT('observe.remote_pet_reply_1', null, '헤헤 쓰다듬어 줘서 기분 최고야! 💖');
+        const lang = mulseomLang();
+        const isEn = lang === 'en';
+        const isJa = lang === 'ja';
+        const useRelayLine = Boolean(c.isPersistentPublicCustomFish) && Math.random() < 0.5;
+        const pick = useRelayLine
+          ? (isEn
+            ? 'I will be sure to tell my diver you came by and petted me!'
+            : (isJa
+              ? '飼い主さんが戻ったら、撫でてくれたってちゃんと伝えるね！'
+              : '우리 다이버님이 돌아오면 쓰다듬어 주셨다고 꼭 전해줄게요!'))
+          : (c.fishData
+            ? this._pickCustomFishLine(c.fishData, 'remotePet')
+            : mulseomT('observe.remote_pet_reply_1', null, '헤헤 쓰다듬어 줘서 기분 최고야! 💖'));
         this.showCustomFishSpeechBubble(c, pick, 4.2);
       }
       if (this.creaturesMgr && typeof this.creaturesMgr.spawnEmoteVFX === 'function' && c.root) {
@@ -33979,6 +34099,14 @@ class OceanMetaverseApp {
         let gainedGrowth = false;
         if (outingFish) {
           outingFish.likes = Math.max(0, Math.floor(Number(outingFish.likes) || 0)) + 1;
+          if (outingFish.id) {
+            const seenMap = this._loadFishSeenLikesMap();
+            seenMap[String(outingFish.id)] = Math.max(
+              Math.max(0, Math.floor(Number(seenMap[String(outingFish.id)]) || 0)),
+              outingFish.likes
+            );
+            this._saveFishSeenLikesMap(seenMap);
+          }
           if ((outingFish.stage === 'baby' || outingFish.stage === 'youth') && (Number(outingFish.growth) || 0) < 100) {
             outingFish.growth = Math.min(100, (Number(outingFish.growth) || 0) + 5);
             outingFish.v2Growth = true;
@@ -43075,6 +43203,71 @@ class OceanMetaverseApp {
     if (this.world && this.world.publicOutingFishGroup) {
       this.world.publicOutingFishGroup.visible = (this.activeSpace === 'public');
     }
+    this._tryDeliverAwayFishPetBubble(dt);
+  }
+
+  _tryDeliverAwayFishPetBubble(dt) {
+    const rep = this._pendingAwayFishPetReport;
+    if (!rep || rep.greeted3D || !(rep.count >= 1)) return;
+    if (this.isWardrobeOpen || this.isFirstStart) return;
+    if (typeof this._getModalThrottleIntervalMs === 'function' && this._getModalThrottleIntervalMs() > 0) return;
+
+    this._awayFishBubbleReadySec = (this._awayFishBubbleReadySec || 0) + (Number(dt) || 0);
+    if (this._awayFishBubbleReadySec < 1.8) return;
+
+    let targetInst = null;
+    if (this.activeSpace === 'public') {
+      if (this._publicOutingFishInstance && this._publicOutingFishInstance.root && this._publicOutingFishInstance.root.visible) {
+        targetInst = this._publicOutingFishInstance;
+      }
+    } else if (this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary && this._sanctFishInstances) {
+      const exact = rep.fishId ? this._sanctFishInstances.get(rep.fishId) : null;
+      if (exact && exact.root && exact.root.visible) {
+        targetInst = exact;
+      } else {
+        for (const inst of this._sanctFishInstances.values()) {
+          if (inst && inst.root && inst.root.visible) {
+            targetInst = inst;
+            break;
+          }
+        }
+      }
+    }
+    if (!targetInst || !targetInst.root || !targetInst.root.visible) return;
+
+    rep.greeted3D = true;
+    if (this.playerPos) {
+      targetInst.root.rotation.y = Math.atan2(
+        this.playerPos.x - targetInst.root.position.x,
+        this.playerPos.z - targetInst.root.position.z
+      );
+    }
+    targetInst.barrelRollTimer = 0.95;
+    targetInst.happySpinTimer = 1.25;
+    targetInst.excitedTimer = 2.2;
+    if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+      this.creaturesMgr.spawnHeartBubbles(targetInst.root.position, 10, true);
+    }
+
+    const n = Math.floor(Number(rep.count) || 0);
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    let bubbleLine = '';
+    if (n === 1) {
+      bubbleLine = isEn
+        ? 'While you were away, someone gently petted me!'
+        : (isJa ? '留守の間に、誰かがそっと撫でてくれましたよ！' : '다이버님 없는 동안 누군가 나를 살며시 쓰다듬어 주고 갔어요!');
+    } else if (n >= 2 && n <= 9) {
+      bubbleLine = isEn
+        ? `While you were away, ${n} people came by and petted me!`
+        : (isJa ? `留守の間に、${n}人が撫でてくれましたよ！` : `다이버님 없는 동안 ${n}명이 나를 쓰다듬어 주고 갔어요!`);
+    } else {
+      bubbleLine = isEn
+        ? `I was so popular in the sea! ${n} people petted me while you were away!`
+        : (isJa ? `今日の海で大人気でした！留守の間に${n}人も撫でてくれましたよ！` : `오늘 바다에서 인기 많았어요! 다이버님 없는 동안 ${n}명이나 만났어요!`);
+    }
+    this.showCustomFishSpeechBubble(targetInst.creatureAdapter || targetInst, bubbleLine, 7.0);
   }
 
   _updateMyCustomFishLabels(proj, viewW, viewH) {

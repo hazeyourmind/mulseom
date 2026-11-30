@@ -3078,17 +3078,44 @@ async function handleSaveProfile(request, env, cors) {
       }
     }
   }
+  const prevFishLikesMap = new Map();
+  if (existing && existing.profile_json) {
+    try {
+      const prevProfile = JSON.parse(existing.profile_json);
+      if (prevProfile && typeof prevProfile === 'object') {
+        const collectPrevLikes = (arr) => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach(pf => {
+            if (!pf || typeof pf !== 'object' || !pf.id) return;
+            const pid = String(pf.id);
+            const pl = Math.max(0, Math.floor(Number(pf.likes) || 0));
+            prevFishLikesMap.set(pid, Math.max(prevFishLikesMap.get(pid) || 0, pl));
+          });
+        };
+        collectPrevLikes(prevProfile.myCustomFishes);
+        collectPrevLikes(prevProfile.releasedCustomFishes);
+      }
+    } catch (e) {}
+  }
   if (Array.isArray(profile.myCustomFishes)) {
     profile.myCustomFishes.forEach(f => {
-      if (f && typeof f === 'object' && typeof f.name === 'string') {
-        f.name = filterName(f.name.trim(), '바다친구', 6);
+      if (f && typeof f === 'object') {
+        if (typeof f.name === 'string') {
+          f.name = filterName(f.name.trim(), '바다친구', 6);
+        }
+        const prevLikes = f.id ? (prevFishLikesMap.get(String(f.id)) || 0) : 0;
+        f.likes = Math.max(Math.max(0, Math.floor(Number(f.likes) || 0)), prevLikes);
       }
     });
   }
   if (Array.isArray(profile.releasedCustomFishes)) {
     profile.releasedCustomFishes.forEach(f => {
-      if (f && typeof f === 'object' && typeof f.name === 'string') {
-        f.name = filterName(f.name.trim(), '바다친구', 6);
+      if (f && typeof f === 'object') {
+        if (typeof f.name === 'string') {
+          f.name = filterName(f.name.trim(), '바다친구', 6);
+        }
+        const prevLikes = f.id ? (prevFishLikesMap.get(String(f.id)) || 0) : 0;
+        f.likes = Math.max(Math.max(0, Math.floor(Number(f.likes) || 0)), prevLikes);
       }
     });
   }
@@ -3440,20 +3467,32 @@ async function handlePostSanctuaryCheer(request, env, cors) {
     );
   }
 
-  if (!sess) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
+  const fishId = String(body.fishId || '').trim().slice(0, 36);
+  const rawMsgTrimmed = String(body.message || '').trim();
+  const guestbookId = String(body.guestbookId || '').trim().slice(0, 36);
+  const isPureFishPet = Boolean(fishId && !rawMsgTrimmed && !guestbookId);
 
-  const senderRow = await getUser(env, sess.uid);
-  let fromName = (senderRow && senderRow.nickname) ? String(senderRow.nickname).trim() : '';
-  if (!fromName && senderRow && senderRow.profile_json) {
-    try {
-      const sp = JSON.parse(senderRow.profile_json);
-      if (sp && sp.config && typeof sp.config.name === 'string') {
-        fromName = sp.config.name.trim();
-      }
-    } catch (e) {}
+  if (!sess && !isPureFishPet) {
+    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
   }
-  fromName = filterName(fromName || '윤슬다이버', '윤슬다이버', 16);
-  const fromOwnerId = `uid_${sess.uid}`;
+
+  await ensureSchema(env);
+  let fromName = '윤슬다이버';
+  let fromOwnerId = '';
+  if (sess) {
+    const senderRow = await getUser(env, sess.uid);
+    fromName = (senderRow && senderRow.nickname) ? String(senderRow.nickname).trim() : '';
+    if (!fromName && senderRow && senderRow.profile_json) {
+      try {
+        const sp = JSON.parse(senderRow.profile_json);
+        if (sp && sp.config && typeof sp.config.name === 'string') {
+          fromName = sp.config.name.trim();
+        }
+      } catch (e) {}
+    }
+    fromName = filterName(fromName || '윤슬다이버', '윤슬다이버', 16);
+    fromOwnerId = `uid_${sess.uid}`;
+  }
 
   const targetOwnerName = String(body.targetOwnerName || '').trim().slice(0, 16);
   const targetOwnerId = String(body.targetOwnerId || '').trim().slice(0, 48);
@@ -3510,17 +3549,27 @@ async function handlePostSanctuaryCheer(request, env, cors) {
     }
   }
 
-  const fishId = String(body.fishId || '').trim().slice(0, 36);
-  if (fishId && Array.isArray(profile.myCustomFishes)) {
-    const f = profile.myCustomFishes.find(it => it && String(it.id) === fishId);
-    if (f) {
-      const delta = Number(body.delta) === -1 ? -1 : 1;
-      f.likes = Math.max(0, Math.floor(Number(f.likes) || 0) + delta);
-      modified = true;
+  let updatedFishLikes = null;
+  if (fishId) {
+    const delta = (!sess || Number(body.delta) !== -1) ? 1 : -1;
+    if (Array.isArray(profile.myCustomFishes)) {
+      const f = profile.myCustomFishes.find(it => it && String(it.id) === fishId);
+      if (f) {
+        f.likes = Math.max(0, Math.floor(Number(f.likes) || 0) + delta);
+        updatedFishLikes = f.likes;
+        modified = true;
+      }
+    }
+    if (Array.isArray(profile.releasedCustomFishes)) {
+      const rf = profile.releasedCustomFishes.find(it => it && String(it.id) === fishId);
+      if (rf) {
+        rf.likes = Math.max(0, Math.floor(Number(rf.likes) || 0) + delta);
+        if (updatedFishLikes === null) updatedFishLikes = rf.likes;
+        modified = true;
+      }
     }
   }
 
-  const guestbookId = String(body.guestbookId || '').trim().slice(0, 36);
   if (guestbookId && Array.isArray(profile.sanctuaryGuestbook)) {
     const g = profile.sanctuaryGuestbook.find(it => it && String(it.id) === guestbookId);
     if (g) {
@@ -3539,7 +3588,11 @@ async function handlePostSanctuaryCheer(request, env, cors) {
   }
 
   return Response.json(
-    { ok: true, cheers: Math.max(0, Math.floor(Number(profile.mySanctuaryCheers) || 0)) },
+    {
+      ok: true,
+      cheers: Math.max(0, Math.floor(Number(profile.mySanctuaryCheers) || 0)),
+      ...(updatedFishLikes !== null ? { fishLikes: updatedFishLikes } : {})
+    },
     { headers: { ...cors, 'Cache-Control': 'no-store' } }
   );
 }
