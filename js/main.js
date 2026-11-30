@@ -19360,12 +19360,48 @@ class OceanMetaverseApp {
   }
 
   stopSwimTogether() {
-    if (this.swimTogetherSession && this.swimTogetherSession.creature) {
-      this.swimTogetherSession.creature._isRiddenByLocalPlayer = false;
+    const sc = (this.swimTogetherSession && this.swimTogetherSession.creature)
+      ? this.swimTogetherSession.creature
+      : null;
+    if (sc) {
+      sc._isRiddenByLocalPlayer = false;
+      if (sc.root) {
+        sc._hasSwumWithPlayer = true;
+        sc._buddyFollowYaw = sc.root.rotation.y;
+        sc.baseDepth = sc.root.position.y;
+        sc._swimStartDepth = sc.root.position.y;
+        sc.root.rotation.x = 0;
+        sc.root.rotation.z = 0;
+        sc.root.visible = true;
+        sc._simActive = true;
+        if (sc.spec && sc.spec.shape !== 'penguin') {
+          sc.centerOffset = null;
+          sc.burrowAnchor = null;
+          sc.kelpClusterAnchor = null;
+          sc.coralClusterAnchor = null;
+          sc.restAnchor = null;
+        }
+        if (sc.schoolLeader) {
+          sc.schoolLeader = null;
+        }
+        const rCur = Math.hypot(sc.root.position.x, sc.root.position.z);
+        if (rCur > 1.0) {
+          sc.angle = Math.atan2(sc.root.position.z, sc.root.position.x);
+          sc.baseAngle = sc.angle;
+          sc.orbitR = Math.max(26.8, Math.min(82.0, rCur));
+          sc._needsOrbitSyncFromPos = true;
+          sc._needsAngleOffsetSync = true;
+        }
+        sc._wasDisplaced = false;
+      }
     }
     this.swimTogetherSession = null;
     this.followingCreature = null;
     this.approachingCreature = null;
+    this._pendingFollowAction = null;
+    this.targetWalkPoint = null;
+    this.playerVelX *= 0.25;
+    this.playerVelZ *= 0.25;
     this._syncCreatureRideActionBarUI(false);
     this._syncObservePanelUI();
     this._flushOnlinePoseNow();
@@ -20239,54 +20275,59 @@ class OceanMetaverseApp {
       }
     }
 
+    const canRideControl = Boolean(this._isRideableCreature(c));
+    const rideProfile = canRideControl ? this._getCreatureRideProfile(c) : null;
+
     if (this.playerPos && c.root && !isCustomFishTarget && !handledIcePenguinDive) {
       const curDist = Math.hypot(c.root.position.x - this.playerPos.x, c.root.position.z - this.playerPos.z);
-      if (isBuddy) {
-        if (curDist > 3.6 || c.penguinOnIce) {
-          const pYaw = this.playerRotY || 0;
-          const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
-          const sideDist = Math.max(1.38, 1.08 + sizeScale * 0.62);
-          const startX = this.playerPos.x + Math.cos(pYaw) * sideDist - Math.sin(pYaw) * 0.45;
-          const startZ = this.playerPos.z - Math.sin(pYaw) * sideDist - Math.cos(pYaw) * 0.45;
-          const gY = this.world.getGroundHeight(startX, startZ);
-          const startY = isSeabird
-            ? 0.06
-            : this.waterState === 'surface'
-            ? Math.max(gY + 0.58, -0.62)
-            : Math.min(-0.82, Math.max(gY + 0.68, curStartDepth));
-          c.root.position.set(startX, startY, startZ);
-          c.root.rotation.y = pYaw;
-        }
-      } else if (curDist > 4.5 && !c.penguinOnIce) {
-        const cYaw = c.root.rotation.y || 0;
-        const flankDist = Math.max(1.18, (c.bodyRadius || 0.35) + 0.85);
-        let px = c.root.position.x + Math.cos(cYaw) * flankDist + Math.sin(cYaw) * 0.42;
-        let pz = c.root.position.z - Math.sin(cYaw) * flankDist + Math.cos(cYaw) * 0.42;
-        const pr = Math.hypot(px, pz);
-        if (pr > 0.01 && pr < 24.2) {
-          px *= 24.2 / pr;
-          pz *= 24.2 / pr;
-        }
-        const pgY = this.world.getGroundHeight(px, pz);
-        const py = isSeabird
-          ? -0.58
-          : Math.max(pgY + 0.85, Math.min(-0.85, c.root.position.y));
-        this.playerPos.set(px, py, pz);
-        this.playerVelX = 0;
-        this.playerVelZ = 0;
-        this.playerRotY = cYaw;
-        if (this.player && this.player.group) {
-          this.player.group.position.copy(this.playerPos);
-          this.player.group.rotation.y = this.playerRotY;
-        }
-        if (!isSeabird) {
-          this.swimDepthOffset = py;
-          if (this.waterState !== 'underwater') {
-            this._setWaterState('underwater');
+      if (!canRideControl) {
+        if (isBuddy) {
+          if (curDist > 3.6 || c.penguinOnIce) {
+            const pYaw = this.playerRotY || 0;
+            const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
+            const sideDist = Math.max(1.38, 1.08 + sizeScale * 0.62);
+            const startX = this.playerPos.x + Math.cos(pYaw) * sideDist - Math.sin(pYaw) * 0.45;
+            const startZ = this.playerPos.z - Math.sin(pYaw) * sideDist - Math.cos(pYaw) * 0.45;
+            const gY = this.world.getGroundHeight(startX, startZ);
+            const startY = isSeabird
+              ? 0.06
+              : this.waterState === 'surface'
+              ? Math.max(gY + 0.58, -0.62)
+              : Math.min(-0.82, Math.max(gY + 0.68, curStartDepth));
+            c.root.position.set(startX, startY, startZ);
+            c.root.rotation.y = pYaw;
           }
-        }
-        if (this.controls) {
-          this.controls.target.set(this.playerPos.x, this.playerPos.y + 0.65, this.playerPos.z);
+        } else if (curDist > 4.5 && !c.penguinOnIce) {
+          const cYaw = c.root.rotation.y || 0;
+          const flankDist = Math.max(1.18, (c.bodyRadius || 0.35) + 0.85);
+          let px = c.root.position.x + Math.cos(cYaw) * flankDist + Math.sin(cYaw) * 0.42;
+          let pz = c.root.position.z - Math.sin(cYaw) * flankDist + Math.cos(cYaw) * 0.42;
+          const pr = Math.hypot(px, pz);
+          if (pr > 0.01 && pr < 24.2) {
+            px *= 24.2 / pr;
+            pz *= 24.2 / pr;
+          }
+          const pgY = this.world.getGroundHeight(px, pz);
+          const py = isSeabird
+            ? -0.58
+            : Math.max(pgY + 0.85, Math.min(-0.85, c.root.position.y));
+          this.playerPos.set(px, py, pz);
+          this.playerVelX = 0;
+          this.playerVelZ = 0;
+          this.playerRotY = cYaw;
+          if (this.player && this.player.group) {
+            this.player.group.position.copy(this.playerPos);
+            this.player.group.rotation.y = this.playerRotY;
+          }
+          if (!isSeabird) {
+            this.swimDepthOffset = py;
+            if (this.waterState !== 'underwater') {
+              this._setWaterState('underwater');
+            }
+          }
+          if (this.controls) {
+            this.controls.target.set(this.playerPos.x, this.playerPos.y + 0.65, this.playerPos.z);
+          }
         }
       }
       if (c.spec && c.spec.shape !== 'penguin') {
@@ -20318,18 +20359,15 @@ class OceanMetaverseApp {
 
     const rules = (window.Game && window.Game.AFFINITY_RULES) || {};
     const dur = rules.swimTogetherDurationSec || 5.5;
-    this.approachingCreature = c;
-    this.followingCreature = c;
+    this.approachingCreature = canRideControl ? null : c;
+    this.followingCreature = canRideControl ? null : c;
     this.targetWalkPoint = null;
     this._followPrevCreature = c;
     this._followPrevX = c.root.position.x;
     this._followPrevZ = c.root.position.z;
-    if (!isCustomFishTarget) {
+    if (!isCustomFishTarget && !canRideControl) {
       this._faceCreatureSmoothly(c, 1.0);
     }
-
-    const canRideControl = Boolean(this._isRideableCreature(c));
-    const rideProfile = canRideControl ? this._getCreatureRideProfile(c) : null;
 
     if (canRideControl && this.playerPos && c.root) {
       const cYaw = c.root.rotation.y || this.playerRotY || 0;
@@ -20341,10 +20379,15 @@ class OceanMetaverseApp {
         rideY,
         c.root.position.z - Math.cos(cYaw) * rideProfile.mountForward
       );
+      this.playerVelX = Math.sin(cYaw) * 4.2;
+      this.playerVelZ = Math.cos(cYaw) * 4.2;
       this.swimDepthOffset = rideY;
       if (this.player && this.player.group) {
         this.player.group.position.copy(this.playerPos);
         this.player.group.rotation.y = this.playerRotY;
+      }
+      if (this.controls && this.controls.target) {
+        this.controls.target.set(this.playerPos.x, this.playerPos.y + 0.58, this.playerPos.z);
       }
       c._isRiddenByLocalPlayer = true;
       c._rideSpeedMult = 1.85;
@@ -20574,7 +20617,11 @@ class OceanMetaverseApp {
         if (sess.isRidingControl) {
           sess.remainSec = 999;
           sc._isRiddenByLocalPlayer = true;
-          this._syncCreatureRideActionBarUI(true);
+          const nearSurfNow = Boolean(this.waterState === 'surface' || !this.playerPos || this.playerPos.y >= -2.6);
+          if (sess._lastNearSurf !== nearSurfNow) {
+            sess._lastNearSurf = nearSurfNow;
+            this._syncCreatureRideActionBarUI(true);
+          }
           if (sess.boostTimer > 0) sess.boostTimer = Math.max(0, sess.boostTimer - dt);
           if (sess.boostCooldown > 0) sess.boostCooldown = Math.max(0, sess.boostCooldown - dt);
           if (!sess.affinityGranted) {
@@ -20591,7 +20638,10 @@ class OceanMetaverseApp {
           sess.remainSec -= dt;
         }
         this._isClimbingIcebergWithPenguin = false;
-        if (!this.followingCreature) {
+        if (sess.isRidingControl) {
+          this.followingCreature = null;
+          this.approachingCreature = null;
+        } else if (!this.followingCreature) {
           this.followingCreature = sc;
         }
         const nowSwimSec = performance.now() * 0.001;
@@ -20660,8 +20710,6 @@ class OceanMetaverseApp {
           }
           this._syncObservePanelUI();
           this._flushOnlinePoseNow();
-        } else if (this.observingCreature === sc) {
-          this._syncObservePanelUI();
         }
       }
     }
@@ -21037,7 +21085,7 @@ class OceanMetaverseApp {
         !this.isSanctuaryDecorating &&
         !this.isPlayerResting &&
         !this.isLyingOnTowel &&
-        this.waterState === 'land'
+        (this.waterState === 'land' || Boolean(this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl))
       ) {
         this._holdingWalkPointerId = e.pointerId;
         this._holdingWalkClientX = e.clientX;
@@ -30694,7 +30742,7 @@ class OceanMetaverseApp {
     if (
       this._holdingWalkPointerId !== null &&
       this._holdingWalkPointerId !== undefined &&
-      this.waterState === 'land' &&
+      (this.waterState === 'land' || Boolean(this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl)) &&
       !this.isWardrobeOpen &&
       !this.isSanctuaryDecorating &&
       !this.isPlayerResting &&
@@ -30952,12 +31000,21 @@ class OceanMetaverseApp {
       this.swimTogetherSession.creature &&
       this.waterState !== 'land'
     ) {
-      // [개발계 선적용] 라이딩 중 방향키/조이스틱에서 손을 떼면 현재 바라보는 방향으로 완만한 바다 원호를 그리며 유영하는 오토 크루즈!
       const sess = this.swimTogetherSession;
       const rCur = Math.hypot(this.playerPos.x, this.playerPos.z);
       const minSafeRideR = this.activeSpace === 'my_sanctuary' ? 13.4 : 25.6;
       const maxSafeRideR = (this.world ? this.world.MAX_RADIUS : 88) - 3.5;
       let cruiseYaw = this.playerRotY || 0;
+      if (this.targetWalkPoint) {
+        const tdx = this.targetWalkPoint.x - this.playerPos.x;
+        const tdz = this.targetWalkPoint.z - this.playerPos.z;
+        const tDist = Math.hypot(tdx, tdz);
+        if (tDist > 1.8) {
+          cruiseYaw = Math.atan2(tdx, tdz);
+        } else {
+          this.targetWalkPoint = null;
+        }
+      }
       if (rCur < minSafeRideR) {
         const outYaw = Math.atan2(this.playerPos.x, this.playerPos.z);
         let diff = outYaw - cruiseYaw;
@@ -30970,11 +31027,9 @@ class OceanMetaverseApp {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         cruiseYaw += diff * Math.min(1, dt * 4.5);
-      } else {
-        cruiseYaw += (sess.turnDir || 1) * dt * 0.14;
       }
       desiredDir.set(Math.sin(cruiseYaw), 0, Math.cos(cruiseYaw)).normalize();
-      desiredStrength = sess.boostTimer > 0 ? 1.0 : 0.62;
+      desiredStrength = sess.boostTimer > 0 ? 1.0 : 0.68;
     } else if (
       this.followingCreature &&
       this.followingCreature.root &&
@@ -31048,11 +31103,17 @@ class OceanMetaverseApp {
           if (this._followPrevCreature === fc && dt > 0.001) {
             const rawVx = Math.max(-7.4, Math.min(7.4, (cPos.x - this._followPrevX) / dt));
             const rawVz = Math.max(-7.4, Math.min(7.4, (cPos.z - this._followPrevZ) / dt));
+            const sm = Math.min(1, dt * 10.0);
+            this._smoothFollowVx = (this._smoothFollowVx || 0) + (rawVx - (this._smoothFollowVx || 0)) * sm;
+            this._smoothFollowVz = (this._smoothFollowVz || 0) + (rawVz - (this._smoothFollowVz || 0)) * sm;
             const blend = isActivelySwimmingTogether
-              ? (remDist < 7.0 ? 1.06 : 0.82)
-              : (remDist < 4.5 ? Math.max(0.45, 1.0 - remDist / 6.0) : 0.45);
-            followFeedVx = rawVx * blend;
-            followFeedVz = rawVz * blend;
+              ? (remDist < 7.0 ? 1.0 : 0.78)
+              : (remDist < 4.5 ? Math.max(0.42, 0.92 - remDist / 6.0) : 0.42);
+            followFeedVx = this._smoothFollowVx * blend;
+            followFeedVz = this._smoothFollowVz * blend;
+          } else {
+            this._smoothFollowVx = 0;
+            this._smoothFollowVz = 0;
           }
           this._followPrevCreature = fc;
           this._followPrevX = cPos.x;
@@ -31911,6 +31972,12 @@ class OceanMetaverseApp {
         Math.max(ba.endPos.y, jumpingBabyInst.root.position.y * 0.85),
         jumpingBabyInst.root.position.z + Math.cos(jYaw) * lookAhead
       );
+    } else if (isRidingNow) {
+      desiredTarget.set(
+        this.playerPos.x,
+        this.playerPos.y + 0.58,
+        this.playerPos.z
+      );
     } else if (swimPartner) {
       desiredTarget.set(
         this.playerPos.x * 0.72 + swimPartner.root.position.x * 0.28,
@@ -31937,7 +32004,10 @@ class OceanMetaverseApp {
     } else {
       desiredTarget.set(this.playerPos.x, this.playerPos.y + camTargetLift, this.playerPos.z);
     }
-    this.controls.target.lerp(desiredTarget, Math.min(1, dt * ((jumpingBabyInst || swimPartner || sanctSwimFishInst || obsSanctFishInst || isObservingClamCradleEgg) ? 7.5 : 8.5)));
+    const camTargetLerpRate = isRidingNow
+      ? 28.0
+      : ((jumpingBabyInst || swimPartner || sanctSwimFishInst || obsSanctFishInst || isObservingClamCradleEgg) ? 10.5 : 9.5);
+    this.controls.target.lerp(desiredTarget, Math.min(1, dt * camTargetLerpRate));
 
     this._updateHotSpringRainbowState();
     this._updateHotSpringContextBtn();
@@ -33424,7 +33494,9 @@ class OceanMetaverseApp {
           : null,
         swimTogetherRemainSec: (this.activeSpace === 'public' && this.swimTogetherSession)
           ? this.swimTogetherSession.remainSec
-          : 0
+          : 0,
+        followingCreature: (this.activeSpace === 'public') ? this.followingCreature : null,
+        observingCreature: (this.activeSpace === 'public') ? this.observingCreature : null
       });
     }
     this._tickOnlinePose(dt);

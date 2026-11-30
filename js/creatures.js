@@ -11756,6 +11756,8 @@ class SeaCreaturesManager {
         !isBuddy &&
         !isSwimmingTogether &&
         !isSchoolWithSwimPartner &&
+        !c._isRiddenByLocalPlayer &&
+        (!playerState || (playerState.followingCreature !== c && playerState.observingCreature !== c)) &&
         !c.penguinOnIce &&
         !c._climbOntoIceRequest &&
         c.excitedTimer <= 0
@@ -13452,6 +13454,7 @@ class SeaCreaturesManager {
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
       if (!c || !c.root || !c.root.visible) continue;
+      if (c._isRiddenByLocalPlayer) continue;
       if (c.penguinOnIce || c._penguinAirborne) continue;
       if (c.spec && c.spec.shape === 'seabird') continue;
       if (pPosCol) {
@@ -13671,11 +13674,20 @@ class SeaCreaturesManager {
 
     for (let i = 0; i < n; i++) {
       const c = list[i];
-      if (c.isStaticCoral) continue;
+      if (c.isStaticCoral || c._isRiddenByLocalPlayer) continue;
       const pos = c.root.position;
       const r = radArr[i];
 
-      if (hasUnderPlayer && c !== this.buddyCreature) {
+      const isPlayerTargetCreature = Boolean(
+        c === this.buddyCreature ||
+        c._isRiddenByLocalPlayer ||
+        (playerState && (
+          playerState.swimTogetherCreature === c ||
+          playerState.followingCreature === c ||
+          playerState.observingCreature === c
+        ))
+      );
+      if (hasUnderPlayer && !isPlayerTargetCreature) {
         const dx = pos.x - ppx;
         const dy = pos.y - ppy;
         const dz = pos.z - ppz;
