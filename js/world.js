@@ -3235,7 +3235,8 @@ class IslandOceanWorld {
       depthWrite: false,
       dithering: true
     });
-    waterMat.customProgramCacheKey = () => 'mulseom_water_v1';
+    const isFantasyBiome = this._isOceanRideAndFantasyBiomeFeatureOn();
+    waterMat.customProgramCacheKey = () => (isFantasyBiome ? 'mulseom_water_v2_fantasy' : 'mulseom_water_v1');
     waterMat.onBeforeCompile = (shader) => {
       shader.uniforms.uIsUnderwater = waterBoundaryUniforms.uIsUnderwater;
       shader.uniforms.uSpaceMode = waterBoundaryUniforms.uSpaceMode;
