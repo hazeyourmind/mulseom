@@ -9408,6 +9408,12 @@ class SeaCreaturesManager {
     const isDeepGiantMover = isOceanDiet && !isStaticCoral && !isAmbientRealm && this._isDeepGiantSpecies(spec, rawScale, effectiveScale);
     let orbitR = 34;
     let baseAngle = ((seedNum * 2.39996) + (schoolInfo ? copyIdx * 0.14 : copyIdx * 2.199)) % (Math.PI * 2);
+    if (isOceanDiet && isJellyLike && !isAmbientRealm) {
+      const angDiff = Math.atan2(Math.sin(baseAngle - 1.58), Math.cos(baseAngle - 1.58));
+      if (Math.abs(angDiff) < 0.52) {
+        baseAngle = (baseAngle + (angDiff >= 0 ? 0.95 : -0.95) + Math.PI * 2) % (Math.PI * 2);
+      }
+    }
     let centerOffset = null;
 
     if (isAmbientRealm) {

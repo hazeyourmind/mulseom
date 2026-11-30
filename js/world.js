@@ -2882,7 +2882,7 @@ class IslandOceanWorld {
           `#ifdef USE_FOG
             float _cFogDepth = length(vViewPosition);
             float _cFogFactor = smoothstep(fogNear, fogFar, _cFogDepth);
-            gl_FragColor.rgb *= (1.0 - _cFogFactor);
+            gl_FragColor.rgb *= (1.0 - _cFogFactor * 0.65);
           #endif`
         );
       };
@@ -12398,7 +12398,7 @@ class IslandOceanWorld {
       });
     }
 
-    // 7. [개발계 선적용] 정면 심해 해구 골짜기 단일 구역 슬림 해초림(14그루) & 심해 야광 해파리 화원(1구역) 마이크로 태스크 분할
+    // 7. [개발계 선적용] 정면 심해 해구 골짜기 단일 구역 슬림 해초림(14그루) 마이크로 태스크 분할
     if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
       const total = 14;
       for (let sIdx = 0; sIdx < total; sIdx += 4) {
@@ -12407,9 +12407,6 @@ class IslandOceanWorld {
           this._buildGiantKelpForestGroves(0, sIdx, eIdx, false);
         });
       }
-      tasks.push(() => {
-        this._buildBioluminescentJellySanctuaries(0);
-      });
     }
 
     // 마지막 작업: 수중 산호 그룹 정적 병합 및 완료 마킹
@@ -12717,9 +12714,9 @@ class IslandOceanWorld {
     return archRecord;
   }
 
-  // [비경 3] 정면 심해 해구 해초림 중상층에서 맥동하며 다이버에게 반응하는 「심해 야광 해파리·별빛 플랑크톤 화원」
+  // [비경 3] 정면 심해 해구 해초림 야광 해파리 화원 (개발계 미역줄기 숲 해파리 제거 지시에 따라 비활성화)
   _buildBioluminescentJellySanctuaries(targetZoneIdx = null) {
-    if (!this._isOceanRideAndFantasyBiomeFeatureOn()) return;
+    return;
     const THREE = window.THREE;
     const zones = [
       { ang: 1.58, dist: 60.0 }

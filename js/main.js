@@ -33176,13 +33176,13 @@ class OceanMetaverseApp {
       : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor);
     if (viewUnderwater && !inRealm && isOceanRideFeat) {
       this._deepOceanFogScratch = (this._deepOceanFogScratch || new window.THREE.Color()).set(
-        presetKey === 'moonlight' ? '#06284a' : '#095286'
+        presetKey === 'moonlight' ? '#06284a' : '#1374a6'
       );
       if (presetKey !== 'moonlight') {
-        this._aquaOceanFogScratch = (this._aquaOceanFogScratch || new window.THREE.Color()).set('#157ba6');
-        baseTargetBg.lerp(this._aquaOceanFogScratch, 0.45);
+        this._aquaOceanFogScratch = (this._aquaOceanFogScratch || new window.THREE.Color()).set('#1e96c8');
+        baseTargetBg.lerp(this._aquaOceanFogScratch, 0.38);
       }
-      baseTargetBg.lerp(this._deepOceanFogScratch, depthT * 0.68);
+      baseTargetBg.lerp(this._deepOceanFogScratch, depthT * 0.28);
     }
 
     // [v546] 바다의 기적 시네마틱 조명·안개·하늘 색보정 (사전 할당 임시 색상으로 GC 0건 · 프라이빗 해변 70% 강도)
@@ -33232,7 +33232,7 @@ class OceanMetaverseApp {
 
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
-      let targetAmb = isDayUw ? 0.265 : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035));
+      let targetAmb = isDayUw ? (isOceanRideFeat ? 0.30 : 0.265) : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035));
       if (mBlend > 0.002 && mId && !viewUnderwater) {
         targetAmb = Math.max(targetAmb, 0.32);
       }
@@ -33255,10 +33255,10 @@ class OceanMetaverseApp {
       : ((viewUnderwater && mood.underHemiGround)
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
-    let desiredHemiInt = isDayUw ? 0.24 : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt);
+    let desiredHemiInt = isDayUw ? (isOceanRideFeat ? 0.30 : 0.24) : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt);
 
     let desiredDirCol = this.targetDirCol;
-    let targetDirInt = isDayUw ? 0.64 : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt);
+    let targetDirInt = isDayUw ? (isOceanRideFeat ? 0.72 : 0.64) : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt);
 
     if (mBlend > 0.002 && mId) {
       this._miracleHemiSkyTmp.copy(desiredHemiSky);
@@ -33301,8 +33301,8 @@ class OceanMetaverseApp {
       let targetNear;
       let targetFar;
       if (viewUnderwater && !inRealm && isOceanRideFeat) {
-        targetNear = presetKey === 'moonlight' ? 4.5 : 5.5;
-        targetFar = presetKey === 'moonlight' ? 32.0 : (41.0 - depthT * 5.0);
+        targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
+        targetFar = presetKey === 'moonlight' ? 94.0 : (118.0 - depthT * 8.0);
       } else {
         targetNear = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 32 : 68) : 112) : 135;
         targetFar = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 105 : 165) : 224) : 310;
