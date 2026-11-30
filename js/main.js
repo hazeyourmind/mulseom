@@ -1470,6 +1470,7 @@ class OceanMetaverseApp {
       this._bootedIntoStarterSanctuary = false;
       this._bootedIntoPublicAsReturning = true;
       this.enterSpace('public', { silentToast: true });
+      this._positionNewVisitorAtGoldenBeachSpot();
     } else {
       this._bootedIntoStarterSanctuary = false;
       this._bootedAsNewVisitorPublic = true;
@@ -4276,7 +4277,7 @@ class OceanMetaverseApp {
       this.playerVelX = 0;
       this.playerVelZ = 0;
       this.targetWalkPoint = null;
-      const landZ = outingFish ? 23.2 : 12;
+      const landZ = 12.0;
       this.playerPos.set(0, this.world.getGroundHeight(0, landZ), landZ);
       this.playerRotY = 0;
       if (this.player && this.player.group) {
@@ -4289,7 +4290,7 @@ class OceanMetaverseApp {
       const camDist = this._isMobileLayout() ? 8.8 : 7.8;
       if (this.controls) {
         this.controls.target.set(this.playerPos.x, this.playerPos.y + 1.05, this.playerPos.z);
-        this.controls.setOrbitState(Math.PI, outingFish ? 1.28 : 1.35, camDist, true);
+        this.controls.setOrbitState(Math.PI, 1.32, camDist, true);
       }
       this._updateHotSpringContextBtn();
       this._updateZoneStatusUI(this.playerPos.y);
@@ -4320,10 +4321,11 @@ class OceanMetaverseApp {
 
     const saved = this.lastPublicReturnState;
     if (saved && saved.waterState === 'land') {
-      const targetX = outingFish ? 0 : saved.x;
-      const targetZ = outingFish ? 23.2 : saved.z;
+      const savedR = Math.hypot(saved.x || 0, saved.z || 0);
+      const targetX = savedR <= 16.5 ? saved.x : 0;
+      const targetZ = savedR <= 16.5 ? saved.z : 12.0;
       this.playerPos.set(targetX, this.world.getGroundHeight(targetX, targetZ), targetZ);
-      this.playerRotY = outingFish ? 0 : (saved.rotY || Math.PI);
+      this.playerRotY = (typeof saved.rotY === 'number') ? saved.rotY : 0;
       this.player.group.position.copy(this.playerPos);
       this.player.group.rotation.y = this.playerRotY;
       this.targetWalkPoint = null;
@@ -4335,8 +4337,8 @@ class OceanMetaverseApp {
       const camDist = this._isMobileLayout() ? 8.8 : 7.8;
       this.controls.target.set(this.playerPos.x, this.playerPos.y + 1.05, this.playerPos.z);
       this.controls.setOrbitState(
-        outingFish ? Math.PI : (this.playerRotY + Math.PI),
-        outingFish ? 1.28 : 1.35,
+        this.playerRotY + Math.PI,
+        1.32,
         camDist,
         true
       );
@@ -16713,14 +16715,25 @@ class OceanMetaverseApp {
       return;
     }
 
-    // 스파클라 버튼(#sparkler-pickup-btn)과 동일한 우측 빈 공간 정렬로 바다 대화 채팅창 가림 완벽 방지
+    // 스파클라 버튼(#sparkler-pickup-btn)과 동일한 우측 빈 공간 정렬 및 바다 대화 채팅창(#live-chat-box) 가림 완벽 방지
     const hsActionBtn = document.getElementById('hotspring-action-btn');
     const hsBtnVisible = Boolean(hsActionBtn && !hsActionBtn.classList.contains('hidden'));
+    let baseBottomPx = hsBtnVisible ? 158 : 116;
+    const liveChatBox = document.getElementById('live-chat-box');
+    if (liveChatBox && !liveChatBox.classList.contains('hidden') && liveChatBox.offsetParent !== null) {
+      const chatRect = liveChatBox.getBoundingClientRect();
+      if (chatRect && chatRect.height > 0 && chatRect.top > 0 && chatRect.top < window.innerHeight) {
+        // 모바일 화면이나 버튼 2개가 나란히 펼쳐지는 선택 단계에서는 채팅창 상단 위로 여유 있게 띄움
+        const isChoiceOrGauge = Boolean(rs && rs.active);
+        if (window.innerWidth <= 768 || isChoiceOrGauge) {
+          const aboveChatPx = Math.round(window.innerHeight - chatRect.top + 10);
+          baseBottomPx = Math.max(baseBottomPx, Math.min(270, aboveChatPx));
+        }
+      }
+    }
     bar.style.left = 'auto';
-    bar.style.right = 'calc(16px + env(safe-area-inset-right, 0px))';
-    bar.style.bottom = hsBtnVisible
-      ? 'calc(158px + env(safe-area-inset-bottom, 0px))'
-      : 'calc(116px + env(safe-area-inset-bottom, 0px))';
+    bar.style.right = 'calc(14px + env(safe-area-inset-right, 0px))';
+    bar.style.bottom = `calc(${baseBottomPx}px + env(safe-area-inset-bottom, 0px))`;
     bar.classList.remove('hidden');
 
     const showGauge = Boolean(rs.active && (rs.phase === 'roasting' || rs.phase === 'burnt'));
@@ -33546,10 +33559,23 @@ class OceanMetaverseApp {
       } else {
         x = Math.max(44, Math.min(viewW - 44, x));
       }
-      if (Math.abs(x - (item._qx || 0)) > 0.05 || Math.abs(y - (item._qy || 0)) > 0.05) {
+
+      // 카메라 거리에 비례한 원근 스케일링: 가까이서는 1.0, 멀리서 보거나 줌아웃할수록 0.38까지 자연스럽게 축소
+      const camDist = Math.hypot(tPos.x - camPos.x, (tPos.y + 0.9) - camPos.y, tPos.z - camPos.z);
+      const refCamDist = isMob ? 8.2 : 7.5;
+      const labelScale = camDist <= refCamDist
+        ? 1.0
+        : Math.max(0.38, Math.min(1.0, Math.pow(refCamDist / camDist, 0.78)));
+
+      if (
+        Math.abs(x - (item._qx || 0)) > 0.05 ||
+        Math.abs(y - (item._qy || 0)) > 0.05 ||
+        Math.abs(labelScale - (item._qScale || 1)) > 0.005
+      ) {
         item._qx = x;
         item._qy = y;
-        item.wrap.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -100%)`;
+        item._qScale = labelScale;
+        item.wrap.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${labelScale.toFixed(3)}) translate(-50%, -100%)`;
       }
     }
 
@@ -36207,6 +36233,9 @@ class OceanMetaverseApp {
         'chat-expanded',
         Boolean(box && !box.classList.contains('hidden') && !box.classList.contains('is-collapsed'))
       );
+      if (typeof this._syncCampfireRoastBarUI === 'function') {
+        this._syncCampfireRoastBarUI();
+      }
     };
     this._syncLiveChatExpandedClass = syncChatExpandedClass;
     this.setLiveChatCollapsed = (shouldCollapse = true) => {
