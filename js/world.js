@@ -1032,32 +1032,65 @@ class IslandOceanWorld {
       }
     });
 
-    // 해저 모래·석회질과 자연스럽게 어우러지는 밝고 깨끗한 수중 산호암·석회암(Reef Limestone) 텍스처
-    this._liveRockTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+    // 사진 속 실제 바닷속 암초처럼 구멍이 숭숭 뚫린 다공성 산호 화석암(Porous Reef Limestone & Live Rock) 고해상도 베이크 텍스처
+    this._liveRockTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0.0, '#edf4f6');
-      bg.addColorStop(0.55, '#d6e3e8');
-      bg.addColorStop(1.0, '#bccdd6');
+      bg.addColorStop(0.00, '#eae3d5');
+      bg.addColorStop(0.32, '#cfc8ba');
+      bg.addColorStop(0.68, '#95a7b0');
+      bg.addColorStop(1.00, '#587382');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      const patches = ['#cbe0dc', '#c3d5de', '#dcd8cf', '#b5cdd6', '#cce0da'];
-      for (let i = 0; i < 54; i++) {
+      // 자연 석회조류·산호석 패치와 바위 결 층리
+      const patches = ['#dfd7c8', '#b8c8cc', '#c7bfa8', '#8da4ad', '#d6cbb8', '#a3b8be'];
+      for (let i = 0; i < 95; i++) {
         ctx.fillStyle = patches[i % patches.length];
-        ctx.globalAlpha = 0.34;
-        const rx = (i * 61 + 17) % w;
-        const ry = (i * 83 + 23) % h;
+        ctx.globalAlpha = 0.36;
+        const rx = (i * 73 + 19) % w;
+        const ry = (i * 97 + 29) % h;
         ctx.beginPath();
-        ctx.ellipse(rx, ry, 15 + (i % 5) * 6, 10 + (i % 4) * 5, i * 0.5, 0, Math.PI * 2);
+        ctx.ellipse(rx, ry, 18 + (i % 6) * 9, 11 + (i % 5) * 6, (i * 0.43) % Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = '#859ca8';
-      for (let p = 0; p < 76; p++) {
-        const px = (p * 37 + 11) % w;
-        const py = (p * 59 + 7) % h;
+
+      // 바위 단층 크랙(균열선)
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = '#2c4757';
+      ctx.lineWidth = 2.2;
+      for (let c = 0; c < 28; c++) {
+        let cx = (c * 89 + 31) % w;
+        let cy = (c * 113 + 17) % h;
         ctx.beginPath();
-        ctx.arc(px, py, 1.2 + (p % 3) * 0.8, 0, Math.PI * 2);
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 5; s++) {
+          cx += 14 + ((c + s) % 4) * 8;
+          cy += ((c * 3 + s) % 5 - 2) * 7;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+
+      // 사진 속 돌산호 암초 특유의 숭숭 뚫린 다공성 구멍(Porous Cavities) 150개 — 위쪽 햇빛 테두리 + 안쪽 깊은 해수 음영
+      for (let p = 0; p < 150; p++) {
+        const px = (p * 67 + (p % 7) * 23 + 13) % w;
+        const py = (p * 101 + (p % 5) * 19 + 11) % h;
+        const rX = 3.2 + (p % 6) * 2.4;
+        const rY = 2.4 + (p % 5) * 1.9;
+        const rot = (p * 0.61) % Math.PI;
+
+        // 구멍 하단·외곽 햇빛 반사 림
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = '#f4efe4';
+        ctx.beginPath();
+        ctx.ellipse(px, py + 1.4, rX * 1.15, rY * 1.15, rot, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 구멍 내부 깊은 다공성 음영
+        ctx.globalAlpha = 0.68;
+        ctx.fillStyle = (p % 3 === 0) ? '#1f3947' : '#2d4d5c';
+        ctx.beginPath();
+        ctx.ellipse(px, py, rX, rY, rot, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1.0;
@@ -1134,19 +1167,21 @@ class IslandOceanWorld {
     ];
     const smoothTableGeo = new THREE.LatheGeometry(tablePts, 24);
 
-    // 자연 침식·산호초 결이 살아 있는 비대칭 라이브락(산호 기반암) 지오메트리
-    const naturalReefRock = new THREE.SphereGeometry(0.56, 12, 9);
+    // 자연 침식·다공성 산호초 선반과 굴곡이 살아 있는 입체 라이브락(산호 기반암) 지오메트리
+    const naturalReefRock = new THREE.SphereGeometry(0.62, 20, 15);
     const nrPos = naturalReefRock.attributes.position;
     for (let i = 0; i < nrPos.count; i++) {
       const rx = nrPos.getX(i);
       const ry = nrPos.getY(i);
       const rz = nrPos.getZ(i);
       const crag = 1.0
-        + Math.sin(rx * 5.4 + rz * 4.2) * 0.18
-        + Math.cos(ry * 6.1 - rx * 4.5) * 0.14
-        + Math.sin(rz * 7.2 + ry * 3.6) * 0.09;
-      const flatBase = ry < -0.14 ? 0.52 : (0.68 + Math.sin(rx * 3.4 + rz * 2.9) * 0.11);
-      nrPos.setXYZ(i, rx * crag * 1.14, ry * flatBase, rz * crag * 1.08);
+        + Math.sin(rx * 5.8 + rz * 4.6) * 0.22
+        + Math.cos(ry * 7.2 - rx * 5.1) * 0.17
+        + Math.sin(rz * 8.5 + ry * 4.4) * 0.12
+        + Math.cos(rx * 11.0 + rz * 9.5) * 0.07;
+      const ledgeShelf = 1.0 + Math.max(0, Math.sin(ry * 9.5 + rx * 3.2)) * 0.16;
+      const flatBase = ry < -0.16 ? 0.56 : (0.82 + Math.sin(rx * 3.8 + rz * 3.2) * 0.14);
+      nrPos.setXYZ(i, rx * crag * ledgeShelf * 1.18, ry * flatBase, rz * crag * ledgeShelf * 1.12);
     }
     naturalReefRock.computeVertexNormals();
 
@@ -11823,18 +11858,18 @@ class IslandOceanWorld {
     const isRichReefMode = this._isOceanRideAndFantasyBiomeFeatureOn();
     // 칙칙함 없이 맑고 사랑스러운 파스텔 산호초 팔레트 (돌판 남발 제거 & 모래와 어우러지는 밝은 산호모래암)
     const reefFamilies = [
-      { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#a8d6ea' }, // 벚꽃 핑크 & 베이비 로즈 & 레몬 버터
-      { main: '#82ebd8', sub: '#b4f5ea', accent: '#9eceff', rock: '#a2d3e8' }, // 아쿠아 민트 & 밀크 민트 & 스카이 블루
-      { main: '#c7a4ff', sub: '#e2ccff', accent: '#ffb0ca', rock: '#a9d5eb' }, // 소프트 라벤더 & 라일락 & 피치 로즈
-      { main: '#ffb599', sub: '#ffd5c2', accent: '#ffe294', rock: '#abd7ea' }, // 살구 피치 & 크림 코랄 & 버터 옐로우
-      { main: '#96c8ff', sub: '#bfe0ff', accent: '#ffa8c5', rock: '#a3d3e8' }, // 스카이 페리윙클 & 베이비 블루 & 벚꽃 핑크
-      { main: '#ffe08c', sub: '#fff0bd', accent: '#8be8d6', rock: '#a7d6ea' }  // 레몬 버터 크림 & 바닐라 & 아쿠아 민트
+      { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#d6cfc2' }, // 벚꽃 핑크 & 베이비 로즈 & 레몬 버터
+      { main: '#82ebd8', sub: '#b4f5ea', accent: '#9eceff', rock: '#c8d2d4' }, // 아쿠아 민트 & 밀크 민트 & 스카이 블루
+      { main: '#c7a4ff', sub: '#e2ccff', accent: '#ffb0ca', rock: '#d2cbc0' }, // 소프트 라벤더 & 라일락 & 피치 로즈
+      { main: '#ffb599', sub: '#ffd5c2', accent: '#ffe294', rock: '#d8d0c0' }, // 살구 피치 & 크림 코랄 & 버터 옐로우
+      { main: '#96c8ff', sub: '#bfe0ff', accent: '#ffa8c5', rock: '#c6cfd2' }, // 스카이 페리윙클 & 베이비 블루 & 벚꽃 핑크
+      { main: '#ffe08c', sub: '#fff0bd', accent: '#8be8d6', rock: '#d4cdc0' }  // 레몬 버터 크림 & 바닐라 & 아쿠아 민트
     ];
 
     const deepFamilies = [
-      { main: '#9ac4ff', sub: '#c4deff', accent: '#ffa8ca', rock: '#89bcd8' },
-      { main: '#c2a3ff', sub: '#dfd0ff', accent: '#88e8d8', rock: '#88bad6' },
-      { main: '#ffa3c4', sub: '#ffc8dd', accent: '#9cc8ff', rock: '#8cbdd8' }
+      { main: '#9ac4ff', sub: '#c4deff', accent: '#ffa8ca', rock: '#a2b4bc' },
+      { main: '#c2a3ff', sub: '#dfd0ff', accent: '#88e8d8', rock: '#9eb0b8' },
+      { main: '#ffa3c4', sub: '#ffc8dd', accent: '#9cc8ff', rock: '#a6b6be' }
     ];
 
     this.publicUnderwaterFloraGroup.visible = true;
@@ -12055,34 +12090,53 @@ class IslandOceanWorld {
       tasks.push(() => buildSinglePatch(def, pIdx));
     });
 
-    // 1-a2. 참고 사진 감성: 하얀 모래 물길 양옆으로 다공성 산호 바위와 가지·판상 돌산호가 마주 보며 물방울이 보글보글 떠오르는 자연 돌산호 암초 회랑 6곳
+    // 1-a2. 참고 사진 감성: 하얀 모래 협곡 물길 양옆으로 다공성 산호 암초 능선이 병풍처럼 이어지고 황금 가지 돌산호·물방울·치어 떼가 살아 숨 쉬는 10대 자연 돌산호 암초 회랑
     const stonyReefCorridors = [
-      { ang: 1.42, dist: 33.5, gap: 2.8, sc: 1.18 },
-      { ang: 1.76, dist: 37.0, gap: 3.0, sc: 1.22 },
-      { ang: 0.88, dist: 42.5, gap: 3.1, sc: 1.25 },
-      { ang: 2.28, dist: 44.0, gap: 3.0, sc: 1.24 },
-      { ang: 0.22, dist: 48.0, gap: 3.2, sc: 1.28 },
-      { ang: 5.58, dist: 46.0, gap: 3.1, sc: 1.25 }
+      { ang: 1.38, dist: 30.5, gap: 3.4, sc: 1.48 },
+      { ang: 1.72, dist: 32.0, gap: 3.5, sc: 1.52 },
+      { ang: 1.12, dist: 35.5, gap: 3.6, sc: 1.56 },
+      { ang: 2.02, dist: 36.5, gap: 3.5, sc: 1.55 },
+      { ang: 1.55, dist: 41.0, gap: 3.8, sc: 1.65 },
+      { ang: 0.82, dist: 42.5, gap: 3.6, sc: 1.58 },
+      { ang: 2.34, dist: 44.0, gap: 3.6, sc: 1.60 },
+      { ang: 0.25, dist: 47.5, gap: 3.7, sc: 1.64 },
+      { ang: 5.58, dist: 46.0, gap: 3.7, sc: 1.62 },
+      { ang: 3.12, dist: 45.0, gap: 3.6, sc: 1.58 }
     ];
     tasks.push(() => {
       stonyReefCorridors.forEach((cor, cIdx) => {
         const cx = Math.cos(cor.ang) * cor.dist;
         const cz = Math.sin(cor.ang) * cor.dist;
-        if (isExcluded(cx, cz, 2.2)) return;
+        if (isExcluded(cx, cz, 2.8)) return;
         const perpAng = cor.ang + Math.PI * 0.5;
         for (const side of [-1, 1]) {
+          // 1단 전경 주 암초 능선
           const ox = cx + Math.cos(perpAng) * (cor.gap * side);
           const oz = cz + Math.sin(perpAng) * (cor.gap * side);
-          const oy = this._getAnchoredSeabedY(ox, oz, 0.95, 'public', 0.14);
-          if (oy > -1.8) continue;
+          const oy = this._getAnchoredSeabedY(ox, oz, 1.15, 'public', 0.16);
+          if (oy > -1.75) continue;
           this._createNaturalStonyCoralReefOutcrop(ox, oy, oz, cor.sc, cIdx * 7 + (side > 0 ? 1 : 2), this.publicUnderwaterCoralGroup, 'public', true);
-          // 암초 뒤쪽에도 작은 돌산호 둔덕을 하나 더 이어 붙여 사진처럼 깊이감 있는 자연 암초 능선 연출
-          const bx = ox + Math.cos(cor.ang + side * 0.18) * (2.15 * cor.sc);
-          const bz = oz + Math.sin(cor.ang + side * 0.18) * (2.15 * cor.sc);
-          const by = this._getAnchoredSeabedY(bx, bz, 0.82, 'public', 0.14);
+
+          // 2단 중경 연속 암초 능선 (하얀 모래 협곡을 따라 병풍처럼 이어지는 구조)
+          const bx = ox + Math.cos(cor.ang + side * 0.14) * (2.45 * cor.sc);
+          const bz = oz + Math.sin(cor.ang + side * 0.14) * (2.45 * cor.sc);
+          const by = this._getAnchoredSeabedY(bx, bz, 1.05, 'public', 0.16);
           if (by <= -1.8) {
-            this._createNaturalStonyCoralReefOutcrop(bx, by, bz, cor.sc * 0.86, cIdx * 11 + (side > 0 ? 3 : 4), this.publicUnderwaterCoralGroup, 'public', side > 0);
+            this._createNaturalStonyCoralReefOutcrop(bx, by, bz, cor.sc * 0.92, cIdx * 11 + (side > 0 ? 3 : 4), this.publicUnderwaterCoralGroup, 'public', side > 0);
           }
+
+          // 3단 후경 암초 어깨 둔덕
+          const tx = ox - Math.cos(cor.ang - side * 0.12) * (2.15 * cor.sc);
+          const tz = oz - Math.sin(cor.ang - side * 0.12) * (2.15 * cor.sc);
+          const ty = this._getAnchoredSeabedY(tx, tz, 0.92, 'public', 0.14);
+          if (ty <= -1.8) {
+            this._createNaturalStonyCoralReefOutcrop(tx, ty, tz, cor.sc * 0.80, cIdx * 13 + (side > 0 ? 5 : 6), this.publicUnderwaterCoralGroup, 'public', false);
+          }
+        }
+        // 협곡 중앙과 암초 상단 사이를 떼 지어 유영하는 산호초 작은 물고기 군집(파랑돔·자리돔·나비고기 치어 떼) 생성!
+        const cy = this.getGroundHeight(cx, cz, 'public');
+        if (cy <= -2.0 && typeof this._createReefMicroFishSchool === 'function') {
+          this._createReefMicroFishSchool(cx, cy, cz, 1.0 + (cIdx % 3) * 0.12, cIdx, this.publicUnderwaterFloraGroup, 'public');
         }
       });
     });
@@ -12358,8 +12412,8 @@ class IslandOceanWorld {
       this.publicSpaceGroup.add(this.reefStarlightPlankton);
     });
 
-    // 6. 문어·꽃게·광어·가오리·붕장어·곰치가 몸을 숨기는 자연 암초 바위틈 굴 · 모래 보금자리 · 해저 단지 56곳 (6곳씩 분할)
-    const hideoutPattern = ['crevice', 'hollow', 'pot', 'crevice', 'hollow'];
+    // 6. 문어·꽃게·광어·가오리·붕장어·곰치가 몸을 숨기는 자연 암초 바위틈 굴 · 모래 보금자리 56곳 (6곳씩 분할)
+    const hideoutPattern = ['crevice', 'hollow', 'crevice', 'hollow', 'crevice'];
     for (let hStart = 0; hStart < 56; hStart += 6) {
       const hEnd = Math.min(56, hStart + 6);
       tasks.push(() => {
@@ -12423,17 +12477,17 @@ class IslandOceanWorld {
       { centerAng: 5.38, rMin: 71.5, rMax: 79.0, count: 18, spreadAng: 0.082 }  // 3. 동북쪽 외해 푸른 회유길 미역숲 (북서쪽 빙하섬 및 정면 기적 해역 완전 회피)
     ];
     const defaultReefFamilies = [
-      { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#a8d6ea' },
-      { main: '#82ebd8', sub: '#b4f5ea', accent: '#9eceff', rock: '#a2d3e8' },
-      { main: '#c7a4ff', sub: '#e2ccff', accent: '#ffb0ca', rock: '#a9d5eb' },
-      { main: '#ffb599', sub: '#ffd5c2', accent: '#ffe294', rock: '#abd7ea' },
-      { main: '#96c8ff', sub: '#bfe0ff', accent: '#ffa8c5', rock: '#a3d3e8' },
-      { main: '#ffe08c', sub: '#fff0bd', accent: '#8be8d6', rock: '#a7d6ea' }
+      { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#d6cfc2' },
+      { main: '#82ebd8', sub: '#b4f5ea', accent: '#9eceff', rock: '#c8d2d4' },
+      { main: '#c7a4ff', sub: '#e2ccff', accent: '#ffb0ca', rock: '#d2cbc0' },
+      { main: '#ffb599', sub: '#ffd5c2', accent: '#ffe294', rock: '#d8d0c0' },
+      { main: '#96c8ff', sub: '#bfe0ff', accent: '#ffa8c5', rock: '#c6cfd2' },
+      { main: '#ffe08c', sub: '#fff0bd', accent: '#8be8d6', rock: '#d4cdc0' }
     ];
     const defaultDeepFamilies = [
-      { main: '#9ac4ff', sub: '#c4deff', accent: '#ffa8ca', rock: '#89bcd8' },
-      { main: '#c2a3ff', sub: '#dfd0ff', accent: '#88e8d8', rock: '#88bad6' },
-      { main: '#ffa3c4', sub: '#ffc8dd', accent: '#9cc8ff', rock: '#8cbdd8' }
+      { main: '#9ac4ff', sub: '#c4deff', accent: '#ffa8ca', rock: '#a2b4bc' },
+      { main: '#c2a3ff', sub: '#dfd0ff', accent: '#88e8d8', rock: '#9eb0b8' },
+      { main: '#ffa3c4', sub: '#ffc8dd', accent: '#9cc8ff', rock: '#a6b6be' }
     ];
     const deepFamilies = Array.isArray(deepFamiliesArg) && deepFamiliesArg.length ? deepFamiliesArg : defaultDeepFamilies;
     const reefFamilies = Array.isArray(reefFamiliesArg) && reefFamiliesArg.length ? reefFamiliesArg : defaultReefFamilies;
@@ -13444,127 +13498,159 @@ class IslandOceanWorld {
     const targetGrp = parentGroup || this.publicUnderwaterCoralGroup;
     const reefGeo = this._geos.naturalReefRock || this._geos.rockDodec || new THREE.DodecahedronGeometry(0.68, 2);
 
-    // 1. 사진 속 자연 암초처럼 다공성 산호석 질감(_liveRockTex)이 살아있는 청회백색·산호석회암 바위 5개가 층층이 이어진 자연 암초 둔덕
-    const rockTones = ['#8ab8ce', '#79a8c0', '#9ac6db', '#6e9cb5', '#85b4ca'];
+    // 1. 사진 속 자연 암초 성벽처럼 구멍이 숭숭 뚫린 다공성 산호석 바위 9개가 2~3층 높이로 묵직하게 쌓인 입체 암초 능선
+    // 상단은 햇살을 받은 따뜻한 석회암/산호석 톤, 하단과 안쪽은 깊은 바다 음영이 진 청회색 암반 톤으로 자연스러운 수중 깊이감 연출
+    const safeUpperTones = ['#d8d1c2', '#cbc5b8', '#d2cbc0', '#c4ccd0', '#dfd8c8'];
+    const lowerRockTones = ['#6e8c9c', '#5d7d8e', '#7b99a8', '#527082'];
     const ledgeLayout = [
-      { px:  0.00, py: 0.28, pz:  0.00, sx: 1.55, sy: 0.72, sz: 1.25, ry: 0.2 },
-      { px:  0.92, py: 0.22, pz:  0.24, sx: 1.22, sy: 0.58, sz: 1.04, ry: 1.1 },
-      { px: -0.88, py: 0.20, pz: -0.18, sx: 1.18, sy: 0.54, sz: 0.98, ry: 2.3 },
-      { px:  0.34, py: 0.56, pz: -0.22, sx: 0.96, sy: 0.52, sz: 0.86, ry: 0.7 },
-      { px: -0.38, py: 0.48, pz:  0.28, sx: 0.88, sy: 0.46, sz: 0.82, ry: 1.8 }
+      // 하단 기저 암반 (넓고 묵직하게 모래에 뿌리내린 바위층)
+      { px:  0.00, py: 0.34, pz:  0.00, sx: 2.15, sy: 0.96, sz: 1.72, ry: 0.2, isUpper: false },
+      { px:  1.32, py: 0.28, pz:  0.34, sx: 1.72, sy: 0.84, sz: 1.44, ry: 1.1, isUpper: false },
+      { px: -1.28, py: 0.26, pz: -0.26, sx: 1.68, sy: 0.80, sz: 1.38, ry: 2.3, isUpper: false },
+      { px:  0.58, py: 0.24, pz: -0.92, sx: 1.48, sy: 0.72, sz: 1.28, ry: 0.8, isUpper: false },
+      { px: -0.64, py: 0.22, pz:  0.86, sx: 1.42, sy: 0.68, sz: 1.22, ry: 1.9, isUpper: false },
+      // 중단 돌출 선반 암반 (오버행과 다공성 동굴 그늘 형성)
+      { px:  0.22, py: 0.82, pz: -0.14, sx: 1.56, sy: 0.82, sz: 1.32, ry: 0.7, isUpper: true },
+      { px: -0.72, py: 0.74, pz:  0.24, sx: 1.36, sy: 0.74, sz: 1.18, ry: 1.8, isUpper: true },
+      { px:  0.94, py: 0.68, pz:  0.18, sx: 1.24, sy: 0.68, sz: 1.08, ry: 2.7, isUpper: true },
+      // 상단 햇빛 받는 산호석 봉우리
+      { px: -0.14, py: 1.22, pz: -0.06, sx: 1.12, sy: 0.66, sz: 0.98, ry: 1.3, isUpper: true }
     ];
     for (let i = 0; i < ledgeLayout.length; i++) {
       const ld = ledgeLayout[i];
-      const rCol = rockTones[(Math.abs(seed) + i) % rockTones.length];
+      const palette = ld.isUpper ? safeUpperTones : lowerRockTones;
+      const rCol = palette[(Math.abs(seed) + i) % palette.length];
       const rMat = this._makeSoftMat(rCol, {
-        soften: 1.0,
+        soften: 0.92,
         velvet: false,
         map: this._liveRockTex || null,
         bumpMap: this._liveRockTex || null,
-        bumpScale: 0.055,
+        bumpScale: 0.085,
         roughness: 0.88
       });
       const rMesh = new THREE.Mesh(reefGeo, rMat);
       rMesh.scale.set(ld.sx, ld.sy, ld.sz);
       rMesh.position.set(ld.px, ld.py, ld.pz);
-      rMesh.rotation.set((i % 2 === 0 ? 0.08 : -0.08), ld.ry + seed * 0.4, (i % 3 - 1) * 0.07);
+      rMesh.rotation.set((i % 2 === 0 ? 0.10 : -0.10), ld.ry + seed * 0.4, (i % 3 - 1) * 0.09);
       g.add(rMesh);
     }
 
-    // 2. 바위 중턱에서 수평 선반처럼 뻗어 나온 자연 판상 돌산호(Plate Stony Coral) 2단
-    const plateCols = ['#8fc9c2', '#b8dce8', '#d6cca2', '#9ad4c6'];
-    const plateMat = this._makeSoftMat(plateCols[Math.abs(seed) % plateCols.length], {
-      soften: 0.9,
-      velvet: false,
-      map: this._liveRockTex || null,
-      roughness: 0.74
-    });
-    const plateGeo = this._geos.pebbleSphere || new THREE.SphereGeometry(0.45, 10, 8);
-    const p1 = new THREE.Mesh(plateGeo, plateMat);
-    p1.scale.set(1.25, 0.18, 0.92);
-    p1.position.set(0.42, 0.52, 0.34);
-    p1.rotation.set(0.06, 0.3 + seed * 0.2, -0.05);
-    g.add(p1);
+    // 2. 바위 중턱과 선반에서 수평으로 뻗어 나온 자연 판상 돌산호(Plate Stony Coral) 4단
+    const plateCols = ['#c8bfa4', '#98c9c0', '#d6cca8', '#a8d0c8'];
+    const plateGeo = this._geos.wavyPlateCoral || this._geos.pebbleSphere || new THREE.SphereGeometry(0.45, 12, 10);
+    const plateSpecs = [
+      { px:  0.68, py: 0.72, pz:  0.54, sx: 1.28, sy: 0.32, sz: 1.04, ry:  0.35 },
+      { px: -0.76, py: 0.62, pz:  0.52, sx: 1.12, sy: 0.28, sz: 0.92, ry: -0.45 },
+      { px:  0.18, py: 1.02, pz:  0.42, sx: 0.96, sy: 0.26, sz: 0.84, ry:  0.85 },
+      { px:  1.24, py: 0.52, pz: -0.32, sx: 1.04, sy: 0.26, sz: 0.88, ry:  1.45 }
+    ];
+    for (let p = 0; p < plateSpecs.length; p++) {
+      const ps = plateSpecs[p];
+      const pMat = this._makeSoftMat(plateCols[(Math.abs(seed) + p) % plateCols.length], {
+        soften: 0.88,
+        velvet: false,
+        map: this._coralPlateTex || this._liveRockTex || null,
+        roughness: 0.72
+      });
+      const pm = new THREE.Mesh(plateGeo, pMat);
+      pm.scale.set(ps.sx, ps.sy, ps.sz);
+      pm.position.set(ps.px, ps.py, ps.pz);
+      pm.rotation.set(0.06, ps.ry + seed * 0.2, -0.05);
+      g.add(pm);
+    }
 
-    const p2 = new THREE.Mesh(plateGeo, plateMat);
-    p2.scale.set(0.95, 0.16, 0.78);
-    p2.position.set(-0.46, 0.44, 0.36);
-    p2.rotation.set(0.05, -0.4 + seed * 0.2, 0.06);
-    g.add(p2);
+    // 3. 바위 능선 위에 자리 잡은 둥근 돔형 뇌산호·별산호(Massive Brain / Star Boulder Stony Coral) 2개
+    const safeDomeCols = ['#c8c2a8', '#b4d6cc', '#dcd2a8', '#9ec6d8'];
+    const domeGeo = this._geos.pebbleSphere || new THREE.SphereGeometry(0.45, 12, 10);
+    const domeSpecs = [
+      { px: -0.22, py: 1.38, pz: -0.04, sx: 0.92, sy: 0.68, sz: 0.86 },
+      { px:  0.88, py: 0.94, pz: -0.18, sx: 0.78, sy: 0.58, sz: 0.74 }
+    ];
+    for (let d = 0; d < domeSpecs.length; d++) {
+      const ds = domeSpecs[d];
+      const domeMat = this._makeSoftMat(safeDomeCols[(Math.abs(seed) + d) % safeDomeCols.length], {
+        soften: 0.85,
+        velvet: false,
+        map: this._coralPolypTex || this._liveRockTex || null,
+        roughness: 0.68
+      });
+      const dome = new THREE.Mesh(domeGeo, domeMat);
+      dome.scale.set(ds.sx, ds.sy, ds.sz);
+      dome.position.set(ds.px, ds.py, ds.pz);
+      g.add(dome);
+    }
 
-    // 3. 바위 위에 자리 잡은 둥근 돔형 돌산호(Massive Brain / Star Boulder Stony Coral)
-    const domeCols = ['#99cde3', '#a8dfd2', '#dcd3aa', '#a4c8e0'];
-    const domeMat = this._makeSoftMat(domeCols[(Math.abs(seed) + 1) % domeCols.length], {
-      soften: 0.85,
-      velvet: false,
-      roughness: 0.68
-    });
-    const dome = new THREE.Mesh(plateGeo, domeMat);
-    dome.scale.set(0.76, 0.56, 0.72);
-    dome.position.set(-0.12, 0.66, -0.08);
-    g.add(dome);
-
-    g.position.set(x, y - 0.06, z);
+    g.position.set(x, y - 0.08, z);
     g.scale.setScalar(scale);
     g.rotation.y = (seed * 0.85) % (Math.PI * 2);
     targetGrp.add(g);
 
-    // 4. 사진 왼쪽 하단처럼 암초 발치와 모래 바닥 경계에 소복하게 솟아난 황금·크림·연두빛 자연 가지형 돌산호(Finger / Staghorn Stony Coral)
+    // 4. 사진 왼쪽 하단과 오른쪽 모래 경계처럼 암초 발치와 바위 턱에 풍성하게 솟아난 황금빛·연두빛·산호석 가지형 돌산호(Finger / Staghorn Stony Coral) 3군락!
     const stonyFingerPalettes = [
-      { main: '#e9c46a', tip: '#fef3c7' }, // 사진 속 따뜻한 황금·호박빛 가지 돌산호
+      { main: '#e2c054', tip: '#fef3c7' }, // 사진 좌측 하단의 따뜻한 황금·겨자빛 가지 돌산호
+      { main: '#c5c96b', tip: '#f7fee7' }, // 자연 올리브·연두빛 가지 돌산호
       { main: '#d9c58b', tip: '#fffbeb' }, // 자연 크림·모래빛 가지 돌산호
-      { main: '#84d9c8', tip: '#e0fbfc' }, // 청량한 비취·민트 가지 돌산호
-      { main: '#f2b59b', tip: '#fff1e6' }  // 은은한 산호석 가지 돌산호
+      { main: '#84d9c8', tip: '#e0fbfc' }  // 청량한 비취·민트 가지 돌산호
     ];
+    const yaw = g.rotation.y;
     const sf1 = stonyFingerPalettes[Math.abs(seed) % stonyFingerPalettes.length];
     const sf2 = stonyFingerPalettes[(Math.abs(seed) + 1) % stonyFingerPalettes.length];
-    const yaw = g.rotation.y;
-    const c1x = x + Math.cos(yaw + 0.65) * 1.18 * scale;
-    const c1z = z + Math.sin(yaw + 0.65) * 1.18 * scale;
-    const c1y = this._getAnchoredSeabedY(c1x, c1z, 0.45, spaceId, 0.10);
-    this._createStaghornThicket(c1x, c1y, c1z, sf1.main, sf1.tip, scale * 0.92, targetGrp, 'none');
+    const sf3 = stonyFingerPalettes[(Math.abs(seed) + 2) % stonyFingerPalettes.length];
 
-    const c2x = x + Math.cos(yaw - 1.15) * 1.05 * scale;
-    const c2z = z + Math.sin(yaw - 1.15) * 1.05 * scale;
-    const c2y = this._getAnchoredSeabedY(c2x, c2z, 0.42, spaceId, 0.10);
-    this._createSpinyUrchinCoralBush(c2x, c2y, c2z, sf2.main, sf2.tip, scale * 0.78, targetGrp, 'none');
+    // (1) 모래 물길 쪽 암초 발치의 큼직한 황금 가지 돌산호 수풀
+    const c1x = x + Math.cos(yaw + 0.58) * 1.42 * scale;
+    const c1z = z + Math.sin(yaw + 0.58) * 1.42 * scale;
+    const c1y = this._getAnchoredSeabedY(c1x, c1z, 0.48, spaceId, 0.10);
+    this._createStaghornThicket(c1x, c1y, c1z, sf1.main, sf1.tip, scale * 1.06, targetGrp, 'none');
 
-    // 5. 돌산호 암초 틈새에서 수면을 향해 보글보글 피어오르는 자연 물방울 줄기!
+    // (2) 반대편 바위 자락의 촘촘한 가시 돌산호 덤불
+    const c2x = x + Math.cos(yaw - 1.12) * 1.32 * scale;
+    const c2z = z + Math.sin(yaw - 1.12) * 1.32 * scale;
+    const c2y = this._getAnchoredSeabedY(c2x, c2z, 0.45, spaceId, 0.10);
+    this._createSpinyUrchinCoralBush(c2x, c2y, c2z, sf2.main, sf2.tip, scale * 0.92, targetGrp, 'none');
+
+    // (3) 암초 중턱 바위 선반 위에 자라난 가지 돌산호 포인트
+    const c3x = x + Math.cos(yaw + 1.85) * 0.65 * scale;
+    const c3z = z + Math.sin(yaw + 1.85) * 0.65 * scale;
+    const c3y = y + 0.62 * scale;
+    this._createStaghornThicket(c3x, c3y, c3z, sf3.main, sf3.tip, scale * 0.76, targetGrp, 'none');
+
+    // 5. 돌산호 암초 틈새에서 수면을 향해 보글보글 피어오르는 다중 크기 자연 물방울 줄기!
     if (withBubbles) {
-      const bx = x + Math.cos(yaw + 0.2) * 0.42 * scale;
-      const bz = z + Math.sin(yaw + 0.2) * 0.42 * scale;
-      this._createReefBubbleVentStream(bx, y + 0.45 * scale, bz, 0.95 + (Math.abs(seed) % 3) * 0.15, this.publicUnderwaterFloraGroup, spaceId);
+      const bx = x + Math.cos(yaw + 0.25) * 0.48 * scale;
+      const bz = z + Math.sin(yaw + 0.25) * 0.48 * scale;
+      this._createReefBubbleVentStream(bx, y + 0.42 * scale, bz, 1.05 + (Math.abs(seed) % 3) * 0.15, this.publicUnderwaterFloraGroup, spaceId);
     }
 
-    this.registerUnderwaterObstacle(x, y, z, 1.35 * scale, 0.88 * scale, spaceId);
+    this.registerUnderwaterObstacle(x, y, z, 1.65 * scale, 1.45 * scale, spaceId);
     return g;
   }
 
-  // 레퍼런스 사진 우측 중경 산호 덤불/잘피 사이에서 수면을 향해 보글보글 줄지어 피어오르는 자연 수중 기포 줄기
+  // 돌산호 암초 틈새와 잘피 사이에서 수면을 향해 크고 작은 투명 공기방울이 흔들리며 보글보글 피어오르는 자연 수중 기포 군집
   _createReefBubbleVentStream(x, y, z, scale = 1.0, parentGroup = null, spaceId = 'public') {
     const THREE = window.THREE;
     const bubbleGrp = new THREE.Group();
     bubbleGrp.position.set(x, y, z);
     const targetGrp = parentGroup || this.publicUnderwaterFloraGroup;
-    const bGeo = this._geos.icosaLow || new THREE.SphereGeometry(0.08, 8, 8);
+    const bGeo = this._geos.icosaLow || new THREE.SphereGeometry(0.08, 10, 10);
     const bMat = new THREE.MeshBasicMaterial({
-      color: 0xe0faff,
+      color: 0xeafcff,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    const maxH = Math.min(Math.max(3.6, Math.abs(y) - 0.85), (4.6 + ((Math.abs(Math.floor(x * 7 + z * 11))) % 4) * 0.75) * scale);
-    const bubbleCount = 14;
+    const maxH = Math.min(Math.max(4.2, Math.abs(y) - 0.65), (5.8 + ((Math.abs(Math.floor(x * 7 + z * 11))) % 4) * 0.85) * scale);
+    const bubbleCount = 22;
     const bubbles = [];
     for (let i = 0; i < bubbleCount; i++) {
       const u = i / bubbleCount;
       const bm = new THREE.Mesh(bGeo, bMat);
-      const rSc = (0.22 + (i % 4) * 0.10) * scale;
+      const rSc = (0.16 + (i % 5) * 0.085) * scale;
       bm.scale.setScalar(rSc);
       const baseH = u * maxH;
-      const baseX = Math.cos(i * 1.1) * 0.28 * scale;
-      const baseZ = Math.sin(i * 1.1) * 0.28 * scale;
+      const baseX = Math.cos(i * 1.35) * (0.18 + (i % 3) * 0.14) * scale;
+      const baseZ = Math.sin(i * 1.35) * (0.18 + (i % 3) * 0.14) * scale;
       bm.position.set(baseX, baseH, baseZ);
       bubbleGrp.add(bm);
       bubbles.push({
@@ -13573,8 +13659,9 @@ class IslandOceanWorld {
         maxH,
         baseX,
         baseZ,
-        riseSpeed: 0.85 + (i % 3) * 0.18,
-        phase: i * 0.75 + x * 0.2
+        baseSc: rSc,
+        riseSpeed: 0.78 + (i % 4) * 0.20,
+        phase: i * 0.85 + x * 0.25
       });
     }
     targetGrp.add(bubbleGrp);
@@ -13593,6 +13680,87 @@ class IslandOceanWorld {
       bubbles
     });
     return bubbleGrp;
+  }
+
+  // 사진 속 돌산호 암초 협곡과 햇빛 기둥 주변을 떼 지어 유영하는 작은 산호초 물고기 군집(파랑돔·자리돔·나비고기 치어 떼 12마리)
+  _createReefMicroFishSchool(x, y, z, scale = 1.0, seed = 0, parentGroup = null, spaceId = 'public') {
+    const THREE = window.THREE;
+    const schoolGrp = new THREE.Group();
+    const swimBaseY = Math.min(-1.25, y + 1.35);
+    schoolGrp.position.set(x, swimBaseY, z);
+    const targetGrp = parentGroup || this.publicUnderwaterFloraGroup;
+
+    if (!this._geos.microReefFishBody) {
+      const bodyGeo = new THREE.SphereGeometry(0.085, 10, 8);
+      bodyGeo.scale(0.45, 0.75, 1.45);
+      this._geos.microReefFishBody = bodyGeo;
+    }
+    if (!this._geos.microReefFishTail) {
+      const tailGeo = new THREE.ConeGeometry(0.065, 0.11, 4);
+      tailGeo.rotateX(Math.PI * 0.5);
+      tailGeo.scale(0.35, 1.0, 1.0);
+      tailGeo.translate(0, 0, -0.05);
+      this._geos.microReefFishTail = tailGeo;
+    }
+
+    const palettes = [
+      { body: '#38bdf8', tail: '#fde047' }, // 제주 파랑돔 (코발트 블루 + 노란 꼬리)
+      { body: '#fde047', tail: '#f8fafc' }, // 노랑 자리돔·나비고기
+      { body: '#67e8f9', tail: '#38bdf8' }, // 아쿠아 크로미스(청록 자리돔)
+      { body: '#fb923c', tail: '#fef08a' }  // 산호 금빛 자리돔
+    ];
+    const palA = palettes[Math.abs(seed) % palettes.length];
+    const palB = palettes[(Math.abs(seed) + 1) % palettes.length];
+
+    const matBodyA = this._makeSoftMat(palA.body, { soften: 0.85, velvet: false, emissive: new THREE.Color(palA.body), emissiveIntensity: 0.18, roughness: 0.35 });
+    const matTailA = this._makeSoftMat(palA.tail, { soften: 0.85, velvet: false, emissive: new THREE.Color(palA.tail), emissiveIntensity: 0.22, roughness: 0.35 });
+    const matBodyB = this._makeSoftMat(palB.body, { soften: 0.85, velvet: false, emissive: new THREE.Color(palB.body), emissiveIntensity: 0.18, roughness: 0.35 });
+    const matTailB = this._makeSoftMat(palB.tail, { soften: 0.85, velvet: false, emissive: new THREE.Color(palB.tail), emissiveIntensity: 0.22, roughness: 0.35 });
+
+    const fishCount = 12;
+    const fishes = [];
+    for (let i = 0; i < fishCount; i++) {
+      const fWrap = new THREE.Group();
+      const useA = (i % 3 !== 2);
+      const bodyMesh = new THREE.Mesh(this._geos.microReefFishBody, useA ? matBodyA : matBodyB);
+      const tailPivot = new THREE.Group();
+      tailPivot.position.z = -0.105;
+      const tailMesh = new THREE.Mesh(this._geos.microReefFishTail, useA ? matTailA : matTailB);
+      tailPivot.add(tailMesh);
+      fWrap.add(bodyMesh);
+      fWrap.add(tailPivot);
+
+      const fSc = (0.78 + (i % 4) * 0.14) * scale;
+      fWrap.scale.setScalar(fSc);
+      schoolGrp.add(fWrap);
+
+      fishes.push({
+        wrap: fWrap,
+        tail: tailPivot,
+        orbitR: (1.15 + (i % 4) * 0.52) * scale,
+        orbitSpeed: (0.55 + (i % 3) * 0.14) * (seed % 2 === 0 ? 1 : -1),
+        phase: (i / fishCount) * Math.PI * 2 + (i % 3) * 0.22,
+        yOffset: ((i % 5) - 2) * 0.26 * scale,
+        bobPhase: i * 1.13
+      });
+    }
+
+    targetGrp.add(schoolGrp);
+    this.seaweeds.push({
+      group: schoolGrp,
+      root: schoolGrp,
+      mesh: schoolGrp,
+      x,
+      z,
+      worldY: swimBaseY,
+      baseY: swimBaseY,
+      phase: seed * 0.7,
+      speed: 1.0,
+      spaceId,
+      isReefFishSchool: true,
+      fishes
+    });
+    return schoolGrp;
   }
 
   // 3단 비대칭 분지와 크림 파스텔 생장점이 살아있는 아크로포라 사슴뿔산호(Acropora cervicornis)
@@ -15689,6 +15857,43 @@ class IslandOceanWorld {
       this.godRays.push({ mesh: ray, mat: rayMat, baseA: a, phase: i * 0.72 });
     }
 
+    // 사진 상단 중앙처럼 수면 위 태양 광원에서 바닷속 모래 협곡을 향해 부채살(방사형 사선)로 쏟아져 내리는 입체 태양 빛내림 커튼!
+    this.underwaterSunbeamFanGroup = new THREE.Group();
+    this.underwaterSunbeamFanGroup.visible = false;
+    this.underwaterSunbeamShafts = [];
+    const fanShaftGeo = new THREE.ConeGeometry(4.2, 16.5, 24, 1, true);
+    fanShaftGeo.translate(0, -8.25, 0);
+    for (let s = 0; s < 9; s++) {
+      const shaftMat = new THREE.MeshBasicMaterial({
+        map: rayTex,
+        color: 0xe6fcff,
+        transparent: true,
+        opacity: 0.085,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const shaft = new THREE.Mesh(fanShaftGeo, shaftMat);
+      const fanAng = (s / 9) * Math.PI * 2;
+      const tilt = 0.16 + (s % 3) * 0.11;
+      shaft.position.set(Math.cos(fanAng) * 0.85, 0, Math.sin(fanAng) * 0.85);
+      shaft.rotation.order = 'YXZ';
+      shaft.rotation.y = fanAng;
+      shaft.rotation.z = tilt;
+      const widthSc = 0.65 + (s % 3) * 0.25;
+      shaft.scale.set(widthSc, 0.92 + (s % 2) * 0.18, widthSc);
+      shaft.renderOrder = 2;
+      this.underwaterSunbeamFanGroup.add(shaft);
+      this.underwaterSunbeamShafts.push({
+        mesh: shaft,
+        mat: shaftMat,
+        baseTilt: tilt,
+        fanAng,
+        phase: s * 0.85
+      });
+    }
+    this.scene.add(this.underwaterSunbeamFanGroup);
+
     const bubbleTex = window.Game.createBakedTexture(64, 64, (bCtx) => {
       const grad = bCtx.createRadialGradient(26, 24, 4, 32, 32, 28);
       grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
@@ -16215,17 +16420,30 @@ class IslandOceanWorld {
     if (this.sunWindowMesh) {
       this.sunWindowMesh.visible = Boolean(isUnderwater);
       if (isUnderwater) {
-        this.sunWindowMesh.position.set(
-          px + Math.sin(this.time * 1.3) * 0.65,
-          this.WATER_LEVEL - 0.035 + Math.cos(this.time * 1.6) * 0.025,
-          pz + Math.cos(this.time * 1.1) * 0.65
-        );
+        const swX = px + Math.sin(this.time * 1.3) * 0.65;
+        const swY = this.WATER_LEVEL - 0.035 + Math.cos(this.time * 1.6) * 0.025;
+        const swZ = pz + Math.cos(this.time * 1.1) * 0.65;
+        this.sunWindowMesh.position.set(swX, swY, swZ);
         this.sunWindowMesh.rotation.z = this.time * 0.055 + Math.sin(this.time * 0.90) * 0.07;
         const winScaleX = 1.0 + Math.sin(this.time * 1.35) * 0.06;
         const winScaleY = 1.0 + Math.cos(this.time * 1.55) * 0.06;
         this.sunWindowMesh.scale.set(winScaleX, winScaleY, 1);
-        const baseWinOp = moodKey === 'moonlight' ? 0.26 : moodKey === 'sunset' ? 0.32 : 0.38;
+        const baseWinOp = moodKey === 'moonlight' ? 0.30 : moodKey === 'sunset' ? 0.38 : 0.46;
         this.sunWindowMesh.material.opacity = (baseWinOp + Math.sin(this.time * 1.6) * 0.04) * surfSafeFade;
+
+        if (this.underwaterSunbeamFanGroup) {
+          this.underwaterSunbeamFanGroup.visible = Boolean(isPublic);
+          this.underwaterSunbeamFanGroup.position.set(swX, this.WATER_LEVEL - 0.05, swZ);
+          this.underwaterSunbeamFanGroup.rotation.y = this.time * 0.022;
+          const fanBaseOp = (moodKey === 'moonlight' ? 0.042 : moodKey === 'sunset' ? 0.064 : 0.088) * surfSafeFade;
+          for (let s = 0; s < this.underwaterSunbeamShafts.length; s++) {
+            const sh = this.underwaterSunbeamShafts[s];
+            sh.mesh.rotation.z = sh.baseTilt + Math.sin(this.time * 0.85 + sh.phase) * 0.035;
+            sh.mat.opacity = fanBaseOp * (0.78 + 0.28 * Math.sin(this.time * 1.15 + sh.phase));
+          }
+        }
+      } else if (this.underwaterSunbeamFanGroup) {
+        this.underwaterSunbeamFanGroup.visible = false;
       }
     }
     if (this.causticTex) {
@@ -16236,14 +16454,14 @@ class IslandOceanWorld {
       this.causticTex2.offset.x = -this.time * 0.013 + Math.cos(this.time * 0.25) * 0.024;
       this.causticTex2.offset.y = this.time * 0.016 + Math.sin(this.time * 0.22) * 0.024;
     }
-    // 물속은 물론 물 바깥(해변·수면 위·빙하섬)에서도 맑은 수면 너머로 해저 햇빛 윤슬 그물망이 자연스럽게 비쳐 보이도록 상시 표시!
+    // 물속에서는 하얀 모래 물길 위로 사진처럼 화사하고 또렷한 태양 윤슬 그물망이 일렁이도록 강화!
     if (this.causticFloorMesh && this.causticFloorMat) {
       this.causticFloorMesh.visible = Boolean(isPublic);
       if (isPublic) {
         const cBase = isUnderwater
-          ? (moodKey === 'moonlight' ? 0.19 : moodKey === 'sunset' ? 0.26 : 0.34)
+          ? (moodKey === 'moonlight' ? 0.24 : moodKey === 'sunset' ? 0.34 : 0.45)
           : (moodKey === 'moonlight' ? 0.11 : moodKey === 'sunset' ? 0.14 : 0.17);
-        let cOp = cBase + Math.sin(this.time * 1.1) * 0.026;
+        let cOp = cBase + Math.sin(this.time * 1.1) * 0.032;
         this.causticFloorMat.color.setHex(0xdffaff);
         if (mId === 'bluetears' && mSpaceBlend > 0.001) {
           this.causticFloorMat.color.lerp(this._mTmpColA.setHex(0x72efdd), mSpaceBlend);
@@ -16255,8 +16473,8 @@ class IslandOceanWorld {
     if (this.causticFloorMesh2 && this.causticFloorMat2) {
       this.causticFloorMesh2.visible = Boolean(isPublic && isUnderwater);
       if (isPublic && isUnderwater) {
-        const cBase2 = moodKey === 'moonlight' ? 0.12 : moodKey === 'sunset' ? 0.16 : 0.21;
-        this.causticFloorMat2.opacity = cBase2 + Math.cos(this.time * 0.95 + 0.8) * 0.020;
+        const cBase2 = moodKey === 'moonlight' ? 0.16 : moodKey === 'sunset' ? 0.22 : 0.30;
+        this.causticFloorMat2.opacity = cBase2 + Math.cos(this.time * 0.95 + 0.8) * 0.025;
       }
     }
 
@@ -16838,15 +17056,36 @@ class IslandOceanWorld {
           if (sw.root.visible !== shouldVis) sw.root.visible = shouldVis;
           if (!shouldVis) continue;
         }
-        if (!sw.isBubbleVent && d2 > 36 * 36) continue;
-        if (sw.isBubbleVent && d2 > 54 * 54) continue;
+        if (!sw.isBubbleVent && !sw.isReefFishSchool && d2 > 36 * 36) continue;
+        if ((sw.isBubbleVent || sw.isReefFishSchool) && d2 > 56 * 56) continue;
         if (sw.isBubbleVent && Array.isArray(sw.bubbles)) {
           for (let bIdx = 0; bIdx < sw.bubbles.length; bIdx++) {
             const b = sw.bubbles[bIdx];
             const curH = (b.baseH + this.time * b.riseSpeed) % b.maxH;
+            const hRatio = curH / Math.max(0.1, b.maxH);
             b.mesh.position.y = curH;
-            b.mesh.position.x = b.baseX + Math.sin(this.time * 2.1 + b.phase + curH * 0.65) * 0.16;
-            b.mesh.position.z = b.baseZ + Math.cos(this.time * 1.85 + b.phase + curH * 0.65) * 0.16;
+            b.mesh.position.x = b.baseX + Math.sin(this.time * 2.2 + b.phase + curH * 0.72) * (0.14 + hRatio * 0.12);
+            b.mesh.position.z = b.baseZ + Math.cos(this.time * 1.95 + b.phase + curH * 0.72) * (0.14 + hRatio * 0.12);
+            if (b.baseSc) {
+              b.mesh.scale.setScalar(b.baseSc * (0.85 + hRatio * 0.35));
+            }
+          }
+          continue;
+        }
+        if (sw.isReefFishSchool && Array.isArray(sw.fishes)) {
+          for (let fIdx = 0; fIdx < sw.fishes.length; fIdx++) {
+            const f = sw.fishes[fIdx];
+            const ang = this.time * f.orbitSpeed + f.phase;
+            const nx = Math.cos(ang) * f.orbitR + Math.sin(ang * 2.0) * 0.32;
+            const nz = Math.sin(ang) * (f.orbitR * 0.72);
+            const ny = f.yOffset + Math.sin(this.time * 1.6 + f.bobPhase) * 0.16;
+            const dxF = -Math.sin(ang) * f.orbitR * f.orbitSpeed + Math.cos(ang * 2.0) * 0.64 * f.orbitSpeed;
+            const dzF = Math.cos(ang) * (f.orbitR * 0.72) * f.orbitSpeed;
+            f.wrap.position.set(nx, ny, nz);
+            f.wrap.rotation.y = Math.atan2(dxF, dzF);
+            if (f.tail) {
+              f.tail.rotation.y = Math.sin(this.time * 11.5 + f.bobPhase) * 0.28;
+            }
           }
           continue;
         }
@@ -16958,7 +17197,7 @@ class IslandOceanWorld {
     const showPublicSubFX = Boolean(isUnderwater && isPublic);
     const showGodRays = Boolean(isPublic);
     const baseRayOp = isUnderwater
-      ? (moodKey === 'moonlight' ? 0.022 : moodKey === 'sunset' ? 0.030 : 0.038)
+      ? (moodKey === 'moonlight' ? 0.038 : moodKey === 'sunset' ? 0.054 : 0.072)
       : (moodKey === 'moonlight' ? 0.018 : moodKey === 'sunset' ? 0.026 : 0.032);
     for (const r of this.godRays) {
       r.mesh.visible = showGodRays;
