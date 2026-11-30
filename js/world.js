@@ -26726,10 +26726,13 @@ class IslandOceanWorld {
 
   _getTurtleLimbTexture(bodyHex = '#10b981', finHex = '#fde047') {
     if (!this._turtleLimbTexCache) this._turtleLimbTexCache = new Map();
-    const key = `${bodyHex}|${finHex}|turtle_limb_v2`;
+    const isFantasy = this._isOceanRideAndFantasyBiomeFeatureOn();
+    const key = `${bodyHex}|${finHex}|turtle_limb_${isFantasy ? 'v3_512' : 'v2'}`;
     if (this._turtleLimbTexCache.has(key)) return this._turtleLimbTexCache.get(key);
 
-    const tex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+    const texSize = isFantasy ? 512 : 256;
+    const tex = window.Game.createBakedTexture(texSize, texSize, (ctx, w, h) => {
+      const s = w / 256;
       // 아기 바다거북 머리·패들 지느러미발 전용 불투명 모찌 피부 텍스처:
       // 상단(v=0.5~1.0)은 부드러운 거북 피부 그라데이션, 앞전(v=0.0~0.5)은 귀여운 둥근 바다거북 앞발 비늘 패치!
       const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -26742,15 +26745,36 @@ class IslandOceanWorld {
 
       // 부드러운 하이라이트 윤기
       const glow = ctx.createRadialGradient(w * 0.45, h * 0.32, w * 0.05, w * 0.45, h * 0.32, w * 0.48);
-      glow.addColorStop(0.0, 'rgba(255, 255, 255, 0.32)');
+      glow.addColorStop(0.0, 'rgba(255, 255, 255, 0.34)');
       glow.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      // 패들 지느러미발 앞전(Leading edge, 캔버스 하단 y=0.58h~0.92h)에 콕콕 박힌 동글동글 귀여운 아기 바다거북 비늘 무늬
+      if (isFantasy) {
+        // 푸른바다거북(Chelonia mydas) 아기 거북 특유의 이마·정수리·볼 가장자리 동글동글 조약돌 비늘 패치 (상단 y=0.08h~0.48h)
+        const headPebbleScales = [
+          [72, 34, 15, 10], [110, 28, 17, 11], [150, 28, 17, 11], [188, 34, 15, 10],
+          [54, 62, 14, 9], [92, 56, 18, 12], [130, 54, 19, 12], [168, 56, 18, 12], [204, 62, 14, 9],
+          [74, 88, 13, 9], [112, 84, 15, 10], [148, 84, 15, 10], [184, 88, 13, 9]
+        ];
+        headPebbleScales.forEach(([cx, cy, rx, ry]) => {
+          ctx.save();
+          ctx.globalAlpha = 0.34;
+          ctx.fillStyle = finHex;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+          ctx.lineWidth = 2.2 * s;
+          ctx.beginPath();
+          ctx.ellipse(cx * s, cy * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 패들 지느러미발 앞전(Leading edge, 캔버스 하단 y=0.58h~0.92h)에 콕콕 박힌 동글동글 귀여운 아기 바다거북 조약돌 비늘 무늬
       ctx.fillStyle = finHex;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-      ctx.lineWidth = 3.0;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 3.0 * s;
       const scaleSpots = [
         [44, 176, 18, 12],
         [88, 172, 20, 13],
@@ -26759,15 +26783,22 @@ class IslandOceanWorld {
         [220, 182, 13, 9],
         [66, 204, 14, 10],
         [114, 204, 15, 10],
-        [160, 206, 13, 9]
+        [160, 206, 13, 9],
+        ...(isFantasy ? [[36, 202, 11, 8], [198, 206, 12, 8], [90, 228, 12, 8], [138, 228, 12, 8]] : [])
       ];
       scaleSpots.forEach(([cx, cy, rx, ry]) => {
         ctx.save();
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = isFantasy ? 0.84 : 0.78;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx * s, cy * s, rx * s, ry * s, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        if (isFantasy) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse((cx - rx * 0.24) * s, (cy - ry * 0.24) * s, rx * 0.35 * s, ry * 0.30 * s, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       });
     });
@@ -26788,9 +26819,10 @@ class IslandOceanWorld {
     const stageKey = (stage === 3 || stage === '3' || stage === 'adult')
       ? 'adult'
       : ((stage === 2 || stage === '2' || stage === 'youth') ? 'youth' : 'baby');
+    const isFantasy = this._isOceanRideAndFantasyBiomeFeatureOn();
 
     if (!this._customFishTexCache) this._customFishTexCache = new Map();
-    const key = `${sp}|${bodyHex}|${finHex}|${patternId}|${eyeStyle}|${stageKey}|sd_mochi_v11`;
+    const key = `${sp}|${bodyHex}|${finHex}|${patternId}|${eyeStyle}|${stageKey}|${isFantasy ? 'sd_mochi_v12_fantasy' : 'sd_mochi_v11'}`;
     if (this._customFishTexCache.has(key)) {
       const cached = this._customFishTexCache.get(key);
       this._customFishTexCache.delete(key);
@@ -26850,7 +26882,29 @@ class IslandOceanWorld {
         ];
         ctx.save();
         scuteCenters.forEach(([cx, cy, rx, ry]) => {
-          drawHex(cx, cy, rx, ry, 'rgba(255, 255, 255, 0.38)', 5.5, 'rgba(255, 255, 255, 0.06)');
+          if (isFantasy) {
+            // 1단계 아기부터 각 육각 갑판 내부에 은은한 방사형 호박·진주 결(Sunburst Rings)과 입체 하이라이트 테두리 기본 베이크
+            const scuteGrad = ctx.createRadialGradient(cx, cy - ry * 0.15, rx * 0.08, cx, cy, rx * 0.95);
+            scuteGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.26)');
+            scuteGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
+            scuteGrad.addColorStop(1.0, 'rgba(15, 23, 42, 0.14)');
+            drawHex(cx, cy, rx, ry, 'rgba(255, 255, 255, 0.48)', 6.0, scuteGrad);
+            drawHex(cx, cy, rx * 0.72, ry * 0.72, 'rgba(255, 255, 255, 0.22)', 2.4, null);
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            for (let s = 0; s < 6; s++) {
+              const a = (s / 6) * Math.PI * 2 + Math.PI / 6;
+              ctx.beginPath();
+              ctx.moveTo(cx + Math.cos(a) * (rx * 0.16), cy + Math.sin(a) * (ry * 0.16));
+              ctx.lineTo(cx + Math.cos(a) * (rx * 0.82), cy + Math.sin(a) * (ry * 0.82));
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else {
+            drawHex(cx, cy, rx, ry, 'rgba(255, 255, 255, 0.38)', 5.5, 'rgba(255, 255, 255, 0.06)');
+          }
         });
 
         // 2단계 청년 이상 바다거북 등껍질 맞춤 무늬 (stripes / lightning / dots / constellation / scales)
@@ -26957,13 +27011,22 @@ class IslandOceanWorld {
       }
 
       // 1) 일체형 소프트 벨리 카운터셰이딩 (UV y=0 등마루 ~ y=h 아기 배):
-      // 상어(shark)는 배 경계를 더욱 칼같이 또렷하고 새하얗게(카운터셰이딩) 잡아 정통 상어 입체감을 살림!
+      // 상어(shark)는 개발계에서 부드러운 파스텔 에어브러시 중간톤(0.46 -> 0.53 -> 0.60)으로 등-배 경계를 매끄럽게 연결!
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       if (sp === 'shark') {
-        grad.addColorStop(0.00, bodyHex);
-        grad.addColorStop(0.50, bodyHex);
-        grad.addColorStop(0.56, '#ffffff');
-        grad.addColorStop(1.00, '#ffffff');
+        if (isFantasy) {
+          const midSharkCol = new THREE.Color(bodyHex).lerp(new THREE.Color('#ffffff'), 0.52).getStyle();
+          grad.addColorStop(0.00, bodyHex);
+          grad.addColorStop(0.46, bodyHex);
+          grad.addColorStop(0.53, midSharkCol);
+          grad.addColorStop(0.60, '#ffffff');
+          grad.addColorStop(1.00, '#ffffff');
+        } else {
+          grad.addColorStop(0.00, bodyHex);
+          grad.addColorStop(0.50, bodyHex);
+          grad.addColorStop(0.56, '#ffffff');
+          grad.addColorStop(1.00, '#ffffff');
+        }
       } else {
         grad.addColorStop(0.00, bodyHex);
         grad.addColorStop(0.48, bodyHex);
@@ -27021,6 +27084,32 @@ class IslandOceanWorld {
         ctx.rect(0, 0, w, h * 0.47);
         ctx.clip();
         const cx = w * 0.5;
+
+        if (isFantasy) {
+          // 실제 대왕쥐가오리(Mobula birostris) 시그니처 우유빛 반달형 어깨 패치(Supra-branchial Shoulder Patches) 기본 베이크
+          ctx.save();
+          [-1, 1].forEach(side => {
+            const patchX = cx + side * 54;
+            const patchY = 78;
+            const patchGrad = ctx.createRadialGradient(patchX, patchY, 4, patchX, patchY, 42);
+            patchGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.42)');
+            patchGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0.20)');
+            patchGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+            ctx.fillStyle = patchGrad;
+            ctx.beginPath();
+            ctx.ellipse(patchX, patchY, 40, 22, side * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+            ctx.lineWidth = 7.0;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx + side * 18, 56);
+            ctx.quadraticCurveTo(cx + side * 52, 64, cx + side * 86, 94);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
 
         if (patternId === 'stripes') {
           // 실제 만타가오리 시그니처 어깨 V-쉐브론 & 양 날개 대칭 3단 스트라이프
@@ -27157,6 +27246,29 @@ class IslandOceanWorld {
           }
         }
       } else if (sp === 'seal' || sp === 'sunfish') {
+        if (isFantasy) {
+          // 아기 하프물범 전용 보송보송 솜털 모피 결(Fluffy Fur Micro-strokes 180개) & 동그란 눈썹 반점(Eyebrow Spot) 기본 베이크
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          for (let f = 0; f < 180; f++) {
+            const fx = 36 + ((f * 73) % 416);
+            const fy = 16 + ((f * 53) % Math.floor(h * 0.68));
+            const flen = 10 + (f % 7);
+            const fang = -0.10 + ((f % 5) - 2) * 0.04;
+            ctx.beginPath();
+            ctx.moveTo(fx, fy);
+            ctx.lineTo(fx - Math.cos(fang) * flen, fy + Math.sin(fang) * flen);
+            ctx.stroke();
+          }
+          // 눈 위쪽 이마(x = w * 0.78, y = h * 0.24)의 귀엽고 동그란 물범 눈썹 반점(Eyebrow Spot)
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(w * 0.78, h * 0.24, 11.5, 9.0, -0.18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         // 하프물범(seal): 얼굴(x > 312)과 하얀 배(y > 0.55h)를 철저히 보호하고 등·옆구리(x = 44~304, y = 0~0.55h)에만 포유류 맞춤 무늬 배치!
         ctx.beginPath();
         ctx.rect(42, 0, 266, h * 0.55);
@@ -27274,6 +27386,38 @@ class IslandOceanWorld {
           });
         }
       } else if (sp === 'puffer') {
+        if (isFantasy) {
+          // 아기 가시복어 전용: 별사탕 가시가 솟아나는 등·옆구리 자리에 은은한 크림·진주빛 가시 뿌리 Halo 반점 & 아랫배 둥근 주름 음영선 3줄 기본 베이크
+          ctx.save();
+          const spineHaloSpots = [
+            [92, 48, 16], [164, 42, 18], [238, 48, 16],
+            [68, 114, 15], [132, 108, 17], [202, 108, 17], [268, 116, 15],
+            [96, 178, 14], [168, 174, 16], [238, 178, 14]
+          ];
+          spineHaloSpots.forEach(([hx, hy, hr]) => {
+            const hg = ctx.createRadialGradient(hx, hy, 2, hx, hy, hr);
+            hg.addColorStop(0.0, 'rgba(255, 255, 255, 0.42)');
+            hg.addColorStop(0.6, 'rgba(255, 255, 255, 0.22)');
+            hg.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+            ctx.fillStyle = hg;
+            ctx.beginPath();
+            ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // 하얀 아랫배(y = h * 0.68 ~ 0.88)에 복어가 통통하게 부풀어 오를 때 생기는 부드러운 둥근 배 주름 음영선 3줄
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          [0.70, 0.78, 0.86].forEach((yf, idx) => {
+            const yBase = h * yf;
+            ctx.beginPath();
+            ctx.moveTo(w * (0.28 + idx * 0.03), yBase - 8);
+            ctx.quadraticCurveTo(w * 0.56, yBase + 12, w * (0.82 - idx * 0.03), yBase - 6);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
         // 가시복어(puffer): 동글동글 풍선 체형에 맞춘 별사탕·도넛·생크림·육각 복어 무늬 (얼굴 x > 322 및 하얀 배 y > 0.55h 보호!)
         ctx.beginPath();
         ctx.rect(32, 0, 288, h * 0.55);
@@ -27520,6 +27664,32 @@ class IslandOceanWorld {
       if (sp === 'shark') {
         ctx.save();
         ctx.lineCap = 'round';
+        if (isFantasy) {
+          // 옆구리 측선(Lateral Line)을 따라 흐르는 은은한 진주빛 수평 윤기 라인
+          const latGrad = ctx.createLinearGradient(w * 0.08, h * 0.44, w * 0.58, h * 0.44);
+          latGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+          latGrad.addColorStop(0.25, 'rgba(255, 255, 255, 0.34)');
+          latGrad.addColorStop(0.85, 'rgba(255, 255, 255, 0.38)');
+          latGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+          ctx.strokeStyle = latGrad;
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.08, h * 0.46);
+          ctx.quadraticCurveTo(w * 0.34, h * 0.42, w * 0.58, h * 0.45);
+          ctx.stroke();
+
+          // 코끝(x = w * 0.88 ~ 0.96, y = h * 0.44 ~ 0.54) 아기 상어 로렌치니 감각공(Ampullae of Lorenzini) 주근깨 점묘 6개
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+          const lorenziniPores = [
+            [0.885, 0.455, 2.4], [0.910, 0.442, 2.2], [0.935, 0.458, 2.0],
+            [0.896, 0.495, 2.3], [0.922, 0.510, 2.1], [0.948, 0.492, 1.9]
+          ];
+          lorenziniPores.forEach(([px, py, pr]) => {
+            ctx.beginPath();
+            ctx.arc(w * px, h * py, pr, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
         for (let g = 0; g < 5; g++) {
           const gx = w * (0.60 + g * 0.0325);
           const yTop = h * (0.34 + g * 0.006);
@@ -27594,7 +27764,8 @@ class IslandOceanWorld {
   _getCustomEyeCapTexture(eyeStyle = 'sparkle', finHex = '#fef08a', bodyHex = '#38bdf8', side = 1) {
     if (!this._customEyeTexCache) this._customEyeTexCache = new Map();
     const normStyle = eyeStyle || 'sparkle';
-    const key = `${normStyle}|${finHex}|${bodyHex}|${side}|v6`;
+    const isFantasy = this._isOceanRideAndFantasyBiomeFeatureOn();
+    const key = `${normStyle}|${finHex}|${bodyHex}|${side}|${isFantasy ? 'v7_fantasy' : 'v6'}`;
     if (this._customEyeTexCache.has(key)) {
       const cached = this._customEyeTexCache.get(key);
       this._customEyeTexCache.delete(key);
@@ -27664,6 +27835,18 @@ class IslandOceanWorld {
         bobaGrad.addColorStop(1.0, '#140910');
         ctx.fillStyle = bobaGrad;
         ctx.fillRect(0, 0, w, h);
+
+        if (isFantasy) {
+          // 동공 하단(cy + r * 0.34)에 은은한 호박·코코아 반사 아치 추가
+          ctx.save();
+          ctx.strokeStyle = 'rgba(180, 120, 145, 0.42)';
+          ctx.lineWidth = 14;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(cx, cy + r * 0.06, r * 0.62, Math.PI * 0.18, Math.PI * 0.82);
+          ctx.stroke();
+          ctx.restore();
+        }
       } else {
         // 투톤 보석 홍채: 위쪽은 깊은 사파이어/코코아, 아래쪽은 영롱하게 빛나는 finHex/아쿠아 보석 그라데이션
         const irisGrad = ctx.createLinearGradient(0, cy - r * 0.9, 0, cy + r * 0.9);
@@ -27683,6 +27866,31 @@ class IslandOceanWorld {
         ctx.beginPath();
         ctx.arc(cx, cy + r * 0.35, r * 0.58, 0, Math.PI * 2);
         ctx.fill();
+
+        if (isFantasy) {
+          // 동공 둘레(r * 0.44 ~ r * 0.78)로 뻗어 나가는 24가닥의 은은한 방사형 홍채 섬유결(Radial Iris Fibers)
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          for (let fb = 0; fb < 24; fb++) {
+            const ang = (fb / 24) * Math.PI * 2;
+            const rIn = r * 0.44;
+            const rOut = r * (fb % 2 === 0 ? 0.78 : 0.68);
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * rIn, (cy - r * 0.04) + Math.sin(ang) * rIn);
+            ctx.lineTo(cx + Math.cos(ang) * rOut, (cy - r * 0.04) + Math.sin(ang) * rOut);
+            ctx.stroke();
+          }
+          // 동공 테두리의 얇은 골드/아쿠아 이너 링
+          ctx.strokeStyle = finHex;
+          ctx.lineWidth = 3.0;
+          ctx.globalAlpha = 0.55;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - r * 0.04, r * 0.48, r * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // 중심 동공
         ctx.fillStyle = '#180d1c';
@@ -27756,15 +27964,17 @@ class IslandOceanWorld {
 
   _getCustomFaceMouthTexture(style = 'w_smile') {
     if (!this._customMouthTexCache) this._customMouthTexCache = new Map();
-    if (this._customMouthTexCache.has(style)) {
-      return this._customMouthTexCache.get(style);
+    const isFantasy = this._isOceanRideAndFantasyBiomeFeatureOn();
+    const cacheKey = `${style}|${isFantasy ? 'v2_fantasy' : 'v1'}`;
+    if (this._customMouthTexCache.has(cacheKey)) {
+      return this._customMouthTexCache.get(cacheKey);
     }
     const texW = style === 'shark_smile' ? 256 : 128;
     const texH = 128;
     const tex = window.Game.createBakedTexture(texW, texH, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
       if (style === 'shark_smile') {
-        // 상어 전용 시그니처 입매: 둥근 반달 입안(#be123c) + 윗입술에 앙증맞게 돋아난 새하얀 상어 톱니 이빨 4개!
+        // 상어 전용 시그니처 입매: 둥근 반달 입안(#be123c) + 코랄핑크 아기 혀 + 윗입술에 앙증맞게 돋아난 새하얀 아기 상어 이빨 4개!
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(w * 0.14, h * 0.36);
@@ -27772,11 +27982,30 @@ class IslandOceanWorld {
         ctx.quadraticCurveTo(w * 0.78, h * 0.80, w * 0.50, h * 0.82);
         ctx.quadraticCurveTo(w * 0.22, h * 0.80, w * 0.14, h * 0.36);
         ctx.closePath();
-        ctx.fillStyle = '#be123c';
+        if (isFantasy) {
+          const mouthGrad = ctx.createLinearGradient(0, h * 0.26, 0, h * 0.82);
+          mouthGrad.addColorStop(0.0, '#881337');
+          mouthGrad.addColorStop(1.0, '#be123c');
+          ctx.fillStyle = mouthGrad;
+        } else {
+          ctx.fillStyle = '#be123c';
+        }
         ctx.fill();
         ctx.clip();
 
-        // 귀여운 삼각 상어 이빨 4개 (#ffffff)
+        if (isFantasy) {
+          // 입안 아랫부분(y = h * 0.58 ~ 0.82)에 귀여운 코랄핑크 아기 혀(Coral Baby Tongue, #fb7185) 반원 아치
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(w * 0.50, h * 0.78, w * 0.24, h * 0.20, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.ellipse(w * 0.46, h * 0.71, w * 0.10, h * 0.06, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 귀여운 상어 이빨 4개 (#ffffff)
         ctx.fillStyle = '#ffffff';
         const teethX = [0.28, 0.43, 0.57, 0.72];
         teethX.forEach(tx => {
@@ -27785,11 +28014,26 @@ class IslandOceanWorld {
           const tipY = h * 0.58;
           const halfToothW = w * 0.058;
           ctx.beginPath();
-          ctx.moveTo(cx - halfToothW, topY);
-          ctx.lineTo(cx + halfToothW, topY);
-          ctx.lineTo(cx, tipY);
-          ctx.closePath();
-          ctx.fill();
+          if (isFantasy) {
+            // 끝을 살짝 둥글린 귀여운 아기 상어 이빨 + 진주 광택 하이라이트
+            ctx.moveTo(cx - halfToothW, topY);
+            ctx.lineTo(cx + halfToothW, topY);
+            ctx.quadraticCurveTo(cx + halfToothW * 0.45, tipY - 4, cx, tipY);
+            ctx.quadraticCurveTo(cx - halfToothW * 0.45, tipY - 4, cx - halfToothW, topY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+            ctx.beginPath();
+            ctx.ellipse(cx - halfToothW * 0.22, topY + (tipY - topY) * 0.38, halfToothW * 0.22, (tipY - topY) * 0.18, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+          } else {
+            ctx.moveTo(cx - halfToothW, topY);
+            ctx.lineTo(cx + halfToothW, topY);
+            ctx.lineTo(cx, tipY);
+            ctx.closePath();
+            ctx.fill();
+          }
         });
         ctx.restore();
 
@@ -27820,16 +28064,48 @@ class IslandOceanWorld {
         ctx.fill();
         ctx.stroke();
       } else {
+        if (isFantasy) {
+          // 'ω' 곡선 중앙 아래(w * 0.50, h * 0.56)에 살짝 빼꼼 내민 앙증맞은 분홍 아기 혀끝 포인트(#fb7185 반원 + #fda4af 하이라이트)
+          ctx.save();
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(w * 0.50, h * 0.54, w * 0.125, 0.05 * Math.PI, 0.95 * Math.PI);
+          ctx.closePath();
+          ctx.fill();
+          ctx.lineWidth = 6.5;
+          ctx.strokeStyle = '#3b1d2a';
+          ctx.stroke();
+
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.ellipse(w * 0.48, h * 0.60, w * 0.055, h * 0.032, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         // 산리오·포켓몬 감성의 사랑스러운 'ω' 미소 입매
         ctx.beginPath();
         ctx.moveTo(w * 0.16, h * 0.42);
         ctx.quadraticCurveTo(w * 0.33, h * 0.72, w * 0.50, h * 0.48);
         ctx.quadraticCurveTo(w * 0.67, h * 0.72, w * 0.84, h * 0.42);
         ctx.stroke();
+
+        if (isFantasy) {
+          // 양쪽 입꼬리 끝(w * 0.14, w * 0.86)에 귀여운 보조개 아크(Dimple Arc)
+          ctx.save();
+          ctx.lineWidth = 6.5;
+          ctx.strokeStyle = 'rgba(59, 29, 42, 0.72)';
+          ctx.beginPath();
+          ctx.arc(w * 0.15, h * 0.42, w * 0.055, Math.PI * 0.82, Math.PI * 1.42);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(w * 0.85, h * 0.42, w * 0.055, -Math.PI * 0.42, Math.PI * 0.18);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     });
     tex.userData = { isCachedCustomFishTex: true };
-    this._customMouthTexCache.set(style, tex);
+    this._customMouthTexCache.set(cacheKey, tex);
     return tex;
   }
 
@@ -28343,16 +28619,16 @@ class IslandOceanWorld {
       return geo;
     };
 
-    // 3) 단일 매끄러운 반구형 클리어코트 아이 캡(eyeCapGeo) & 얼굴 표면 밀착 곡면 데칼(faceDecalGeo)
-    const buildEyeCapDomeGeo = (rings = 12, segs = 24) => {
+    // 3) 단일 매끄러운 반구형 클리어코트 아이 캡(eyeCapGeo) & 볼록한 3D 투명 유리 수정체 각막 렌즈(corneaLensGeo) & 얼굴 표면 밀착 곡면 데칼(faceDecalGeo)
+    const buildEyeCapDomeGeo = (rings = 12, segs = 24, domeHeight = 0.44, domePhase = 0.56) => {
       const positions = [];
       const uvs = [];
       const indices = [];
       const stride = segs + 1;
       for (let ir = 0; ir <= rings; ir++) {
         const rho = ir / rings; // 0(중심) -> 1(가장자리)
-        // 가장자리는 살갗 안쪽으로 살짝(-0.14) 파고들어 틈새가 전혀 보이지 않고, 중심은 +0.44 볼록 솟아오른 3D 안구 돔!
-        const z = 0.44 * Math.cos(rho * Math.PI * 0.56) - 0.04 * rho * rho;
+        // 가장자리는 살갗 안쪽으로 살짝(-0.14) 파고들어 틈새가 전혀 보이지 않고, 중심은 +domeHeight 볼록 솟아오른 3D 안구 돔!
+        const z = domeHeight * Math.cos(rho * Math.PI * domePhase) - 0.04 * rho * rho;
         for (let is = 0; is <= segs; is++) {
           const th = (is / segs) * Math.PI * 2;
           const x = rho * Math.cos(th);
@@ -28378,7 +28654,8 @@ class IslandOceanWorld {
       geo.computeVertexNormals();
       return geo;
     };
-    geos.eyeCapGeo = buildEyeCapDomeGeo(12, 24);
+    geos.eyeCapGeo = buildEyeCapDomeGeo(12, 24, 0.44, 0.56);
+    geos.corneaLensGeo = buildEyeCapDomeGeo(12, 24, 0.58, 0.54);
 
     const buildFaceSurfaceDecalGeo = (rings = 6, segs = 18) => {
       const positions = [];
@@ -28724,8 +29001,16 @@ class IslandOceanWorld {
       return geo;
     };
 
-    // 만타 머리 앞쪽의 앙증맞은 아기 토끼 귀 / 타만타 안테나 모양 두각(Horn)
+    // 만타 머리 앞쪽의 주걱형 머리 지느러미(Cephalic Lobes: 개발계는 실제 만타가오리처럼 안쪽·위쪽으로 우아하게 말려 들어간 도톰한 주걱형 두각!)
     const buildMantaBunnyAntennaGeo = (side = 1) => {
+      if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
+        return taperedCurveGeo([
+          [side * 0.135, 0.055, 0.34],
+          [side * 0.152, 0.082, 0.43],
+          [side * 0.138, 0.118, 0.50],
+          [side * 0.112, 0.136, 0.52]
+        ], 0.052, 0.032, 18, 14, true);
+      }
       return taperedCurveGeo([
         [side * 0.125, 0.085, 0.34],
         [side * 0.148, 0.145, 0.41],
@@ -28996,6 +29281,16 @@ class IslandOceanWorld {
     // 등껍질 앞쪽에서 쏙 나온 큼직하고 귀여운 2등신 아기 거북 머리(turtleHeadGeo) +
     // 진짜 바다거북처럼 수평(X-Z 평면)으로 두툼하게 뻗은 3D 패들 앞발(buildTurtlePaddleFlipperGeo) & 둥근 물갈퀴 뒷발 + 짤막하고 통통한 원뿔형 거북 꼬리!
     const buildTurtleCarapaceGeo = () => {
+      const isFantasy = this._isOceanRideAndFantasyBiomeFeatureOn();
+      const scuteDomeCenters = [
+        [0, 0.22],
+        [0, -0.04],
+        [0, -0.30],
+        [-0.20, 0.10],
+        [0.20, 0.10],
+        [-0.20, -0.18],
+        [0.20, -0.18]
+      ];
       const geo = sculptSphereBodyGeo(44, 32, (x, y, z) => {
         const rHoriz = Math.hypot(x, z) * 2.0;
         const rimMask = Math.exp(-Math.pow((rHoriz - 0.92) / 0.18, 2));
@@ -29007,8 +29302,19 @@ class IslandOceanWorld {
         const nz = (z * 0.94 - 0.06) * (1.0 + scuteWave);
         let ny;
         if (y >= 0) {
-          // 볼록하고 매끈한 하트형 돔 등껍질 + 테두리 브림(Brim) 플레어
-          ny = Math.pow(y * 2.0, 0.82) * 0.27 + 0.025 * rimMask - 0.01;
+          // 볼록하고 매끈한 하트형 돔 등껍질 + 테두리 브림(Brim) 플레어 + 개발계 7대 육각 갑판 3D 입체 귀갑 엠보싱(scuteDomeBump)
+          let scuteDomeBump = 0;
+          if (isFantasy) {
+            let minScuteDist = Infinity;
+            for (let s = 0; s < scuteDomeCenters.length; s++) {
+              const dx = nx - scuteDomeCenters[s][0];
+              const dz = nz - scuteDomeCenters[s][1];
+              const dist = Math.hypot(dx, dz);
+              if (dist < minScuteDist) minScuteDist = dist;
+            }
+            scuteDomeBump = Math.max(0, 1 - Math.pow(minScuteDist / 0.18, 2)) * 0.015;
+          }
+          ny = Math.pow(y * 2.0, 0.82) * 0.27 + 0.025 * rimMask + scuteDomeBump - 0.01;
         } else {
           // 등껍질 아랫단은 배딱지와 빈틈없이 맞물리도록 안쪽으로 부드럽게 말려 들어감
           ny = y * 2.0 * 0.055 - 0.01;
@@ -29708,15 +30014,19 @@ class IslandOceanWorld {
     const bodyTex = this._getCustomFishTexture(bodyHex, finHex, pattern, species, eyeStyle, stage);
     const useSmoothFin = (species === 'shark' || species === 'manta' || species === 'turtle' || species === 'seal');
     const finRayTex = useSmoothFin ? this._getCustomSmoothFinTexture() : this._getCustomFinRayTexture();
+    const isFantasy = this._isOceanRideAndFantasyBiomeFeatureOn();
+    const bodyRoughness = isFantasy
+      ? (species === 'seal' ? 0.35 : ((species === 'shark' || species === 'manta') ? 0.20 : 0.23))
+      : 0.28;
 
-    // 산리오·포켓몬 감성의 촉촉하고 화사한 모찌 젤리 재질 (emissiveMap: bodyTex로 상어 아랫배 #ffffff 카운터셰이딩이 순백색으로 유지!)
+    // 산리오·포켓몬 감성의 촉촉하고 화사한 모찌 젤리 재질 (개발계는 emissiveIntensity 0.15 및 어종별 roughness 차등화로 3D 입체 음영과 촉촉한 피부 질감 구현!)
     const bodyMat = new THREE.MeshStandardMaterial({
       map: bodyTex,
-      roughness: 0.28,
+      roughness: bodyRoughness,
       metalness: 0.03,
       emissive: new THREE.Color('#ffffff'),
       emissiveMap: bodyTex,
-      emissiveIntensity: 0.28
+      emissiveIntensity: isFantasy ? 0.15 : 0.28
     });
     const finMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(finHex),
@@ -29858,7 +30168,7 @@ class IslandOceanWorld {
       const dirY = Math.round(_rayDir.y * 1000) * 0.001;
       const dirZ = Math.round(_rayDir.z * 1000) * 0.001;
       const meshTag = (targetMesh && targetMesh.geometry === geos.turtleCarapaceGeo) ? 'carapace' : 'body';
-      const cacheKey = `v2|${species}|${stage}|${finShape}|${meshTag}|${dx}|${dy}|${dz}|${dirX}|${dirY}|${dirZ}`;
+      const cacheKey = `${isFantasy ? 'v3_f' : 'v2'}|${species}|${stage}|${finShape}|${meshTag}|${dx}|${dy}|${dz}|${dirX}|${dirY}|${dirZ}`;
 
       const cached = this._surfaceSnapCache.get(cacheKey);
       if (cached) {
@@ -29947,6 +30257,24 @@ class IslandOceanWorld {
         const normalCap = new THREE.Mesh(geos.eyeCapGeo, normalCapMat);
         normalCap.scale.setScalar(capRadius);
         normalCap.visible = (eyeStyle !== 'smile');
+        if (isFantasy && geos.corneaLensGeo) {
+          const CorneaMatClass = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+          const corneaMat = (this._customFishMats && this._customFishMats.corneaMat) || new CorneaMatClass({
+            color: 0xffffff,
+            roughness: 0.03,
+            metalness: 0.0,
+            transmission: 0.45,
+            transparent: true,
+            opacity: 0.34,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            depthWrite: false
+          });
+          if (this._customFishMats) this._customFishMats.corneaMat = corneaMat;
+          const corneaLens = new THREE.Mesh(geos.corneaLensGeo, corneaMat);
+          corneaLens.position.z = 0.015;
+          normalCap.add(corneaLens);
+        }
         eyeGrp.add(normalCap);
         normalEyeGroups.push(normalCap);
 
@@ -30041,10 +30369,38 @@ class IslandOceanWorld {
     };
 
     if (species === 'shark') {
-      // 1) 🦈 상어 (shark): 앞으로 돌출된 쐐기형 콧등 + 아래턱 단차 + 삼각-낫 제1·제2등지느러미 + 수평 델타 가슴지느러미 + 비대칭 상어 꼬리지느러미
-      const body = new THREE.Mesh(geos.sharkBody, bodyMat);
-      body.scale.set(sx, sy, sz);
-      animWrap.add(body);
+      // 1) 🦈 상어 (shark): 앞으로 돌출된 쐐기형 콧등 + 아래턱 단차 + 3-본 GPU 스키닝 유연 척추 + 삼각-낫 제1·제2등지느러미 + 배지느러미 + 수평 델타 가슴지느러미 + 비대칭 상어 꼬리지느러미
+      let body = null;
+      let peduncleAnchor = animWrap;
+      let hasSharkSkinning = false;
+      if (isFantasy && THREE.SkinnedMesh && THREE.Bone && THREE.Skeleton && geos.sharkBody && geos.sharkBody.attributes && geos.sharkBody.attributes.skinWeight) {
+        const headChestBone = new THREE.Bone();
+        headChestBone.position.set(0, 0, 0);
+        const peduncleBone = new THREE.Bone();
+        peduncleBone.position.set(0, 0, -0.14 * sz);
+        headChestBone.add(peduncleBone);
+        const tailTipBone = new THREE.Bone();
+        tailTipBone.position.set(0, 0, -0.42 * sz);
+        peduncleBone.add(tailTipBone);
+
+        const skinnedShark = new THREE.SkinnedMesh(geos.sharkBody, bodyMat);
+        skinnedShark.scale.set(sx, sy, sz);
+        skinnedShark.frustumCulled = false;
+        animWrap.add(headChestBone);
+        animWrap.updateMatrixWorld(true);
+        skinnedShark.bind(new THREE.Skeleton([headChestBone, peduncleBone, tailTipBone]));
+        animWrap.add(skinnedShark);
+
+        tailBasePivot = peduncleBone;
+        tailPivot = tailTipBone;
+        peduncleAnchor = peduncleBone;
+        body = skinnedShark;
+        hasSharkSkinning = true;
+      } else {
+        body = new THREE.Mesh(geos.sharkBody, bodyMat);
+        body.scale.set(sx, sy, sz);
+        animWrap.add(body);
+      }
       primaryBodyMesh = body;
 
       const sharkDorsalScale = stageNum === 3 ? 1.06 : (stageNum === 2 ? 1.0 : 0.92);
@@ -30054,18 +30410,29 @@ class IslandOceanWorld {
       dorsal1.position.set(0, 0.15 * sy, -0.02 * sz);
       animWrap.add(dorsal1);
 
-      // 상어 보조 제2등지느러미 & 뒷지느러미(Anal Fin) 장착
+      // 상어 보조 제2등지느러미 & 뒷지느러미(Anal Fin) 장착 (스키닝 시 peduncleBone에 부착하여 허리 유영과 일체화)
       if (geos.sharkSecondDorsal) {
         const dorsal2 = new THREE.Mesh(geos.sharkSecondDorsal, finMat);
         dorsal2.scale.setScalar(sharkDorsalScale);
-        dorsal2.position.set(0, 0.095 * sy, -0.48 * sz);
-        animWrap.add(dorsal2);
+        dorsal2.position.set(0, 0.095 * sy, (hasSharkSkinning ? -0.34 : -0.48) * sz);
+        peduncleAnchor.add(dorsal2);
       }
       if (geos.sharkAnalFin) {
         const analFin = new THREE.Mesh(geos.sharkAnalFin, finMat);
         analFin.scale.set(sharkDorsalScale, -sharkDorsalScale, sharkDorsalScale);
-        analFin.position.set(0, -0.085 * sy, -0.50 * sz);
-        animWrap.add(analFin);
+        analFin.position.set(0, -0.085 * sy, (hasSharkSkinning ? -0.36 : -0.50) * sz);
+        peduncleAnchor.add(analFin);
+      }
+      if (isFantasy && geos.sharkSecondDorsal) {
+        // 해부학적 아기 배지느러미(Pelvic Fins) 1쌍 추가 (실제 상어 5대 지느러미 완성)
+        const pelvicScale = 0.72 * sharkDorsalScale;
+        [-1, 1].forEach(side => {
+          const pelvicFin = new THREE.Mesh(geos.sharkSecondDorsal, finMat);
+          pelvicFin.scale.set(pelvicScale, -pelvicScale, pelvicScale);
+          pelvicFin.position.set(side * 0.092 * sx, -0.108 * sy, (hasSharkSkinning ? -0.10 : -0.24) * sz);
+          pelvicFin.rotation.z = side * 0.52;
+          peduncleAnchor.add(pelvicFin);
+        });
       }
 
       // 수평 델타 가슴지느러미 (옆으로 시원하게 뻗고 살짝 아래로 기울어진 상어 날개)
@@ -30084,12 +30451,18 @@ class IslandOceanWorld {
       rightFinPivot.add(rPec);
       animWrap.add(leftFinPivot, rightFinPivot);
 
-      // 비대칭 상어 꼬리지느러미 피벗 (날렵한 꼬리자루 끝단 z = -0.76)
-      tailBasePivot.position.set(0, 0.015 * sy, -0.76 * sz);
-      tailPivot.position.set(0, 0, -0.02 * sz);
-      tailPivot.add(buildTailFinGeometry(1.0, true, true));
-      tailBasePivot.add(tailPivot);
-      animWrap.add(tailBasePivot);
+      // 비대칭 상어 꼬리지느러미 피벗 (날렵한 꼬리자루 끝단)
+      if (hasSharkSkinning) {
+        const sharkTailGrp = buildTailFinGeometry(1.0, true, true);
+        sharkTailGrp.position.set(0, 0.015 * sy, -0.22 * sz);
+        tailPivot.add(sharkTailGrp);
+      } else {
+        tailBasePivot.position.set(0, 0.015 * sy, -0.76 * sz);
+        tailPivot.position.set(0, 0, -0.02 * sz);
+        tailPivot.add(buildTailFinGeometry(1.0, true, true));
+        tailBasePivot.add(tailPivot);
+        animWrap.add(tailBasePivot);
+      }
 
       addExpressiveEyes(animWrap, 0.185, 0.055, 0.46, 0.064, 0.36, body);
       addFlushSmileMouth(animWrap, -0.072, 0.56, 0.135, body);
@@ -30248,9 +30621,23 @@ class IslandOceanWorld {
         roughness: 0.30
       });
       const noseMesh = new THREE.Mesh(geos.unitSphere12, noseMat);
-      noseMesh.scale.set(0.062 * sx, 0.046 * sy, 0.044 * sz);
+      if (isFantasy) {
+        noseMesh.scale.set(0.066 * sx, 0.048 * sy, 0.046 * sz);
+      } else {
+        noseMesh.scale.set(0.062 * sx, 0.046 * sy, 0.044 * sz);
+      }
       noseMesh.position.set(0, 0.142 * sy, 0.595 * sz);
       animWrap.add(noseMesh);
+
+      if (isFantasy) {
+        // 까만 코콩 바로 아래 양옆에 실제 아기 하프물범 특유의 통통한 'ω' 3D 땅콩 주둥이 볼살 패드(Muzzle Puff Pads) 1쌍 장착
+        [-1, 1].forEach(side => {
+          const muzzlePuff = new THREE.Mesh(geos.unitSphere12, bodyMat);
+          muzzlePuff.scale.set(0.054 * sx, 0.040 * sy, 0.038 * sz);
+          muzzlePuff.position.set(side * 0.042 * sx, 0.098 * sy, 0.580 * sz);
+          animWrap.add(muzzlePuff);
+        });
+      }
 
       [-1, 1].forEach(side => {
         const wGeo = side < 0 ? (geos.sealWhiskerL || geos.sealWhiskerR) : geos.sealWhiskerR;
@@ -30406,6 +30793,20 @@ class IslandOceanWorld {
 
       addExpressiveEyes(animWrap, 0.27, 0.085, 0.35, 0.072, 0.34, body);
       addFlushSmileMouth(animWrap, -0.03, 0.48, 0.092, body);
+      if (isFantasy && geos.unitTorusThick16) {
+        // 복어 주둥이 앞에 앙증맞게 도톰한 3D 아기 복어 도넛 입술 볼륨(오물거리는 입체 주둥이) 살짝 매립 부착
+        const pufferLipMat = new THREE.MeshStandardMaterial({
+          color: 0xfda4af,
+          emissive: 0xfb7185,
+          emissiveIntensity: 0.16,
+          roughness: 0.22,
+          metalness: 0.02
+        });
+        const pufferLip = new THREE.Mesh(geos.unitTorusThick16, pufferLipMat);
+        pufferLip.scale.set(0.042 * sx, 0.036 * sy, 0.032 * sz);
+        pufferLip.position.set(0, -0.028 * sy, 0.482 * sz);
+        animWrap.add(pufferLip);
+      }
 
       const snappedHead = snapToSurface(
         body,
@@ -30430,10 +30831,10 @@ class IslandOceanWorld {
       const turtleLimbColor = new THREE.Color(bodyHex).lerp(new THREE.Color(finHex), 0.22);
       const turtleLimbMat = new THREE.MeshStandardMaterial({
         map: turtleLimbTex,
-        roughness: 0.28,
+        roughness: isFantasy ? 0.23 : 0.28,
         metalness: 0.02,
         emissive: turtleLimbColor,
-        emissiveIntensity: 0.26
+        emissiveIntensity: isFantasy ? 0.16 : 0.26
       });
       const turtleAccentMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(finHex),
