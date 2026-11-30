@@ -1836,24 +1836,6 @@ class OceanMetaverseApp {
         }
       }
 
-      const compileNodeGroupStep = (nodesToCompile) => {
-        if (!this.renderer || typeof this.renderer.compile !== 'function' || !this.scene || !this.camera) return;
-        const saved = [];
-        for (let i = 0; i < nodesToCompile.length; i++) {
-          const n = nodesToCompile[i];
-          if (n) {
-            saved.push({ node: n, prev: n.visible });
-            n.visible = true;
-          }
-        }
-        try {
-          this.renderer.compile(this.scene, this.camera);
-        } catch (e) {}
-        for (let i = 0; i < saved.length; i++) {
-          saved[i].node.visible = saved[i].prev;
-        }
-      };
-
       const isCinematicIntroBusy = () => Boolean(
         window.Game &&
         window.Game.CinematicIntro &&
@@ -1871,76 +1853,7 @@ class OceanMetaverseApp {
         ))
       );
 
-      const isMobileGPU = Boolean(this.creaturesMgr && this.creaturesMgr.isMobileGPU);
-
-      const compileUnderwaterShaders = () => {
-        // 모바일·인앱 GPU에서는 숨겨진 대규모 그룹 강제 일괄 renderer.compile로 인한 1초+ 프리즈 방지
-        if (isMobileGPU) return;
-        if (isCinematicIntroBusy() || (!this.isUnderwater && isPlayerMovingNow())) {
-          requestAnimationFrame(compileUnderwaterShaders);
-          return;
-        }
-        if ((this._prewarmCompiledShaders && !this._prewarmNeedsRecompile) || !this.renderer || typeof this.renderer.compile !== 'function' || !this.scene || !this.camera) {
-          return;
-        }
-        this._prewarmCompiledShaders = true;
-        this._prewarmNeedsRecompile = false;
-
-        // 1단계: 지형 및 수면·대기 이펙트 셰이더 컴파일
-        if (this.world) {
-          compileNodeGroupStep([
-            this.world.terrainMesh,
-            this.world.causticFloorMesh,
-            this.world.causticFloorMesh2,
-            this.world.surfaceDepthVeilMesh,
-            this.world.wetShoreSheenRing,
-            this.world.foamRing,
-            this.world.sunWindowMesh,
-            this.world.marineSnow,
-            this.world.ambientBubbles,
-            this.world.crossingRippleGroup,
-            this.world.hotSpring && this.world.hotSpring.group
-          ]);
-        }
-
-        // 2단계(다음 프레임): 메인 해변 소품 및 NPC 셰이더 컴파일 (공개 해변일 때만 실행해 개인 해변 프레임 드롭 방지)
-        if (this.activeSpace !== 'public') {
-          this._prewarmCompiledShaders = false;
-          this._pendingPublicPrewarm = true;
-          return;
-        }
-        this._pendingPublicPrewarm = false;
-        requestAnimationFrame(() => {
-          if (this.activeSpace !== 'public') {
-            this._prewarmCompiledShaders = false;
-            this._pendingPublicPrewarm = true;
-            return;
-          }
-          const step2Nodes = [];
-          if (this.world && this.world.publicSpaceGroup) {
-            step2Nodes.push(this.world.publicSpaceGroup);
-          }
-          if (Array.isArray(this.npcs)) {
-            this.npcs.forEach(npc => {
-              if (npc && npc.char && npc.char.group) step2Nodes.push(npc.char.group);
-            });
-          }
-          compileNodeGroupStep(step2Nodes);
-
-          // 3단계(그다음 프레임): 공개 바다 생물 셰이더 컴파일
-          requestAnimationFrame(() => {
-            if (this.activeSpace !== 'public') {
-              this._prewarmCompiledShaders = false;
-              this._pendingPublicPrewarm = true;
-              return;
-            }
-            if (this.creaturesMgr && this.creaturesMgr.publicCreaturesGroup) {
-              compileNodeGroupStep([this.creaturesMgr.publicCreaturesGroup]);
-            }
-          });
-        });
-      };
-
+      // PC 웹·모바일 모두 숨겨진 대규모 수중 그룹 강제 일괄 renderer.compile 호출을 제거하여 입장 직후 화면 멈춤(1~4초 프리징)을 원천 차단
       if (this._prewarmPumpRunning) return;
       this._prewarmPumpRunning = true;
       const pumpStep = () => {
@@ -1950,13 +1863,10 @@ class OceanMetaverseApp {
         }
         if (!this.renderer || queue.length === 0) {
           this._prewarmPumpRunning = false;
-          if (!isMobileGPU) compileUnderwaterShaders();
           return;
         }
-        const batchCount = 1;
-        for (let b = 0; b < batchCount && queue.length > 0; b++) {
-          const nextTex = queue.shift();
-          if (!nextTex) continue;
+        const nextTex = queue.shift();
+        if (nextTex) {
           try {
             this.renderer.initTexture(nextTex);
           } catch (e) {}
@@ -1965,9 +1875,6 @@ class OceanMetaverseApp {
           requestAnimationFrame(pumpStep);
         } else {
           this._prewarmPumpRunning = false;
-          if (!isMobileGPU) {
-            requestAnimationFrame(compileUnderwaterShaders);
-          }
         }
       };
       requestAnimationFrame(pumpStep);
@@ -12342,8 +12249,28 @@ class OceanMetaverseApp {
     );
   }
 
+  _isTouchPrimaryDevice() {
+    try {
+      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+        return true;
+      }
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
+      return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    } catch (e) {
+      return false;
+    }
+  }
+
   _getStarterControlHintText(langOverride = null) {
     const lang = langOverride || mulseomLang();
+    const isTouch = this._isTouchPrimaryDevice();
+    if (!isTouch) {
+      return lang === 'en'
+        ? 'Click ground or WASD / Arrow keys to move · Drag to look around'
+        : (lang === 'ja'
+            ? '地面をクリック / 矢印キー(WASD)で移動 · ドラッグで視点回転'
+            : '바닥 클릭 또는 방향키(WASD)로 이동 · 드래그로 시점 회전');
+    }
     const fallback = lang === 'en'
       ? 'Tap to move · Drag to look around'
       : (lang === 'ja' ? 'タップで移動 · ドラッグで視点回転' : '터치해 이동 · 드래그로 시점 회전');
@@ -12377,19 +12304,23 @@ class OceanMetaverseApp {
       this._starterHintRemoveTimeout = null;
     }
 
+    // applyI18n(document)가 PC 전용 안내 문구를 모바일 기본값(data-i18n="hud.control_hint")으로 덮어쓰지 않도록 속성 제거
+    if (typeof hintEl.removeAttribute === 'function') {
+      hintEl.removeAttribute('data-i18n');
+    }
     hintEl.textContent = this._getStarterControlHintText();
     hintEl.hidden = false;
     hintEl.classList.remove('hidden', 'fade-out', 'starter-move-hint-fading');
     hintEl.classList.add('starter-move-hint-show');
     this._starterControlHintActive = true;
-    this.hintHideTimer = 6.5;
+    this.hintHideTimer = 12.0;
 
     this._starterHintHideTimeout = setTimeout(() => {
       this._starterHintHideTimeout = null;
       if (this._starterControlHintActive) {
         this._dismissStarterControlHint(false);
       }
-    }, 6500);
+    }, 12000);
   }
 
   _dismissStarterControlHint(markMoved = true) {
