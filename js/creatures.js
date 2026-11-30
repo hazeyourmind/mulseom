@@ -12865,23 +12865,46 @@ class SeaCreaturesManager {
               Math.sin(nextA) - Math.sin(c.angle)
             );
             const cruiseYaw = mHorizSq > 0.000025 ? Math.atan2(mdx, mdz) : fallbackYaw;
-            const prevYaw = c.root.rotation.y;
+            const prevTravelYaw = typeof c._travelYaw === 'number' ? c._travelYaw : c.root.rotation.y;
             const yawRate = style === 'glider' ? 3.2 : 5.4;
-            c.root.rotation.y = this._lerpAngleY(prevYaw, cruiseYaw, Math.min(1, dt * yawRate));
+            c._travelYaw = this._lerpAngleY(prevTravelYaw, cruiseYaw, Math.min(1, dt * yawRate));
 
-            let yawStep = c.root.rotation.y - prevYaw;
+            let yawStep = c._travelYaw - prevTravelYaw;
             while (yawStep > Math.PI) yawStep -= Math.PI * 2;
             while (yawStep < -Math.PI) yawStep += Math.PI * 2;
+
+            // 어류·상어류가 꼬리를 좌우로 칠 때 머리와 몸통도 위상차를 두고 반작용 S-곡선으로 유연하게 휘어지도록 구현!
+            const shForSway = (c.spec && c.spec.shape) || '';
+            const isBodySwayFish = !c.isCetacean && !isPenguin &&
+              shForSway !== 'manta' && shForSway !== 'ray' && shForSway !== 'turtle' &&
+              shForSway !== 'jellyfish' && shForSway !== 'clione' && shForSway !== 'seabird' &&
+              shForSway !== 'crab' && shForSway !== 'hermit' && shForSway !== 'lobster' &&
+              shForSway !== 'shrimp' && shForSway !== 'octopus' && shForSway !== 'squid' && shForSway !== 'cuttlefish';
+            const tailPhasePreview = typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : c.phase;
+            const headRecoilAmp = isBodySwayFish
+              ? (0.042 + Math.min(0.048, curSpeedMult * 0.025)) * (shForSway === 'whaleshark' || sizeScale >= 2.0 ? 0.65 : 1.0)
+              : 0;
+            const headRecoilYaw = headRecoilAmp > 0 ? Math.sin(tailPhasePreview + 1.38) * headRecoilAmp : 0;
+            c.root.rotation.y = c._travelYaw + headRecoilYaw;
+
             if (c.spec.shape !== 'jellyfish' && c.spec.shape !== 'clione') {
-              c._bankRoll = Math.max(-0.22, Math.min(0.22, -yawStep / Math.max(0.01, dt) * 0.14));
+              const turnBank = Math.max(-0.28, Math.min(0.28, -yawStep / Math.max(0.01, dt) * 0.18));
+              const swimRoll = isBodySwayFish ? Math.cos(tailPhasePreview) * 0.028 : 0;
+              c._bankRoll = turnBank + swimRoll;
             }
 
+            const cetaceanPitchWave = c.isCetacean
+              ? Math.sin(tailPhasePreview + 1.18) * 0.056 * (c.effectiveScale >= 4.5 ? 0.72 : 1.0)
+              : 0;
+            const rayLiftPitchWave = (shForSway === 'manta' || shForSway === 'ray')
+              ? Math.sin(tailPhasePreview * 0.60 - 0.35) * 0.048
+              : 0;
             const targetPitch = (c.spec.shape === 'jellyfish' || c.spec.shape === 'clione')
               ? Math.sin(elapsed * 0.8 + c.phase) * 0.06
               : (mHorizSq > 0.000025
-                  ? Math.max(-0.24, Math.min(0.24, -Math.atan2(mdy, Math.sqrt(mHorizSq)) * 0.52))
-                  : 0);
-            c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 3.6);
+                  ? Math.max(-0.34, Math.min(0.34, -Math.atan2(mdy, Math.sqrt(mHorizSq)) * 0.68)) + cetaceanPitchWave + rayLiftPitchWave
+                  : (cetaceanPitchWave + rayLiftPitchWave));
+            c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 4.8);
 
             // 3단 거리별 관절 애니메이션 LOD
             const animCutoff = (sizeScale >= 2.1 || c.isCetacean) ? 98 : 52;
@@ -12917,45 +12940,54 @@ class SeaCreaturesManager {
 
       // 추진 속도와 유기적으로 맞물리는 꼬리·척추 파동·날개·해파리 갓·장어 파동·촉수 애니메이션!
       const anim = c.anim;
+      const isPlayerBreachingNow = Boolean(c._isRiddenByLocalPlayer && c.root.position.y > -0.25);
       const baseSwimFreq = c.isCetacean
         ? (c.effectiveScale >= 4.0 ? 1.85 : (c.effectiveScale >= 2.4 ? 2.45 : 3.25))
         : (2.6 + c.speed * 4.6);
+      // 박차고 나아갈 때(curSpeedMult 상승 또는 유저 점프 중) 꼬리 진동수가 탄력 있게 빨라지고 활강 시 부드럽게 이완
+      const freqDrive = (0.38 + Math.pow(Math.max(0.2, curSpeedMult), 1.15) * 0.68) * (isPlayerBreachingNow ? 1.55 : 1.0);
       c.tailPhaseAcc = (typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : c.phase)
-        + dt * baseSwimFreq * (0.42 + curSpeedMult * 0.66);
+        + dt * baseSwimFreq * freqDrive;
       const t = c.tailPhaseAcc;
 
       if (c.isCetacean) {
         // 해양포유류 전용: 3-본 일체형 척추(pedunclePivot -> tailTipBone -> tailPivot)로 흐르는 유려한 상하 S-파동 유영!
-        const spineAmp = c.effectiveScale >= 4.5 ? 0.86 : 1.0;
+        const spineAmp = (c.effectiveScale >= 4.5 ? 0.86 : 1.0) * (isPlayerBreachingNow ? 1.28 : 1.0);
         if (anim.pedunclePivot) {
-          anim.pedunclePivot.rotation.x = Math.sin(t - 0.45) * 0.13 * spineAmp;
+          anim.pedunclePivot.rotation.x = Math.sin(t - 0.45) * 0.145 * spineAmp;
         }
         if (anim.tailTipBone) {
-          anim.tailTipBone.rotation.x = Math.sin(t - 0.95) * 0.16 * spineAmp;
+          anim.tailTipBone.rotation.x = Math.sin(t - 0.98) * 0.185 * spineAmp;
         }
         if (anim.tailPivot) {
-          anim.tailPivot.rotation.x = Math.sin(t - 1.50) * 0.24 * spineAmp;
+          anim.tailPivot.rotation.x = Math.sin(t - 1.55) * 0.275 * spineAmp;
         }
         if (anim.finL && anim.finR) {
-          // 고래 가슴지느러미는 과하게 늘어지지 않고 몸통 옆선에서 수중익처럼 유유히 수평 균형·피칭을 잡음!
-          const feather = Math.sin(t * 0.5 - 0.35) * 0.055;
-          anim.finL.rotation.z = 0.15 + feather;
-          anim.finR.rotation.z = -0.15 - feather;
+          const feather = Math.sin(t * 0.5 - 0.35) * 0.065;
+          const bankSpread = isPlayerBreachingNow ? 0.14 : Math.min(0.12, Math.abs(c._bankRoll || 0) * 0.35);
+          anim.finL.rotation.z = 0.15 + bankSpread + feather;
+          anim.finR.rotation.z = -0.15 - bankSpread - feather;
+          anim.finL.rotation.x = Math.cos(t * 0.5) * 0.05;
+          anim.finR.rotation.x = Math.cos(t * 0.5) * 0.05;
         }
       } else {
         if (anim.tailPivot) {
           if (c.spec.id === 'scallop') {
             anim.tailPivot.rotation.x = -0.26 - Math.abs(Math.sin(t * 0.9)) * 0.34;
           } else if (c.isHorizontalFluke) {
-            if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = Math.sin(t - 0.42) * 0.14;
-            if (anim.tailTipBone) anim.tailTipBone.rotation.x = Math.sin(t - 0.88) * 0.17;
-            anim.tailPivot.rotation.x = Math.sin(t - 1.30) * 0.28;
+            if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = Math.sin(t - 0.42) * 0.15;
+            if (anim.tailTipBone) anim.tailTipBone.rotation.x = Math.sin(t - 0.88) * 0.18;
+            anim.tailPivot.rotation.x = Math.sin(t - 1.32) * 0.30;
           } else if (c.spec.shape === 'manta' || c.spec.shape === 'ray') {
-            anim.tailPivot.rotation.y = Math.sin(t * 0.62 - 0.9) * 0.09;
-            anim.tailPivot.rotation.x = Math.cos(t * 0.62 - 0.6) * 0.05;
+            anim.tailPivot.rotation.y = Math.sin(t * 0.60 - 0.9) * 0.095;
+            anim.tailPivot.rotation.x = Math.cos(t * 0.60 - 0.6) * 0.065;
           } else {
-            const beatAmp = 0.24 + Math.min(0.22, curSpeedMult * 0.14);
-            anim.tailPivot.rotation.y = Math.sin(t) * beatAmp;
+            // 실제 물고기 꼬리지느러미 탄성 스냅: 단순 사인파에 3차 고조파를 살짝 섞어 물을 차는 순간의 탄력 있는 스냅감 구현
+            const beatAmp = (0.22 + Math.min(0.24, curSpeedMult * 0.15)) * (isPlayerBreachingNow ? 1.25 : 1.0);
+            const rawSin = Math.sin(t);
+            const snappyWave = rawSin + 0.14 * Math.sin(t * 3.0);
+            anim.tailPivot.rotation.y = snappyWave * beatAmp;
+            anim.tailPivot.rotation.z = Math.cos(t) * beatAmp * 0.14;
           }
         }
         if (anim.finL && anim.finR) {
@@ -12965,7 +12997,6 @@ class SeaCreaturesManager {
               anim.finL.rotation.set(0, 0, waddleFlap);
               anim.finR.rotation.set(0, 0, -waddleFlap);
             } else {
-              // 실제 펭귄의 수중 비행(Underwater Flight): 양 날개를 수평 수중익으로 펼치고 앞전 피칭과 함께 상하 대칭 날갯짓!
               const strokePhase = t * 1.45;
               const flap = Math.sin(strokePhase) * 0.56;
               const feather = Math.cos(strokePhase) * 0.22;
@@ -12973,34 +13004,59 @@ class SeaCreaturesManager {
               anim.finR.rotation.set(-1.50 + feather, flap, -0.14);
             }
           } else if (c.spec.shape === 'seabird') {
-            // 괭이갈매기 접은 날개: 옆구리를 뚫고 퍼덕이지 않고 잔잔한 호흡만 표현
             const breath = 0.015 + Math.sin(t * 0.55) * 0.015;
             anim.finL.rotation.z = breath;
             anim.finR.rotation.z = -breath;
           } else if (c.spec.shape === 'otter') {
-            // 해달 앞팔: 가슴 위 조개를 소중히 감싸 안은 채 귀여운 미세 토닥임만 연출
             const cuddle = Math.sin(t * 0.9) * 0.065;
             anim.finL.rotation.z = cuddle;
             anim.finR.rotation.z = -cuddle;
+          } else if (c.spec.shape === 'turtle') {
+            // 실제 바다거북의 8자형 파워 스트로크(Power Downstroke) 후 양 날개를 수평으로 펴고 미끄러지는 활강(Glide) 주기!
+            const turtleCyc = (t * 0.36) % (Math.PI * 2);
+            let flapZ = 0.04;
+            let flapX = 0.0;
+            if (turtleCyc < Math.PI * 1.25) {
+              const uStroke = turtleCyc / (Math.PI * 1.25);
+              flapZ = Math.sin(uStroke * Math.PI * 2) * 0.42;
+              flapX = -Math.cos(uStroke * Math.PI * 2) * 0.22;
+            } else {
+              const uGlide = (turtleCyc - Math.PI * 1.25) / (Math.PI * 0.75);
+              flapZ = Math.sin(uGlide * Math.PI) * 0.05;
+              flapX = 0.04;
+            }
+            anim.finL.rotation.z = flapZ;
+            anim.finR.rotation.z = -flapZ;
+            anim.finL.rotation.x = flapX;
+            anim.finR.rotation.x = flapX;
           } else {
             const isRayWing = c.spec.shape === 'manta' || c.spec.shape === 'ray';
             if (isRayWing) {
+              // 만타·매가오리 3차원 진행파 날갯짓: 안쪽 날개에서 날개 끝단으로 위상차를 두고 흐르는 우아한 수중 비행
               const isMantaShape = c.spec.shape === 'manta';
-              const innerFlap = Math.sin(t * 0.62) * (isMantaShape ? 0.24 : 0.18);
+              const wPhase = t * 0.60;
+              const innerFlap = Math.sin(wPhase) * (isMantaShape ? 0.27 : 0.20);
+              const innerPitch = Math.cos(wPhase) * 0.065;
               anim.finL.rotation.z = innerFlap;
               anim.finR.rotation.z = -innerFlap;
+              anim.finL.rotation.x = innerPitch;
+              anim.finR.rotation.x = innerPitch;
               if (anim.wingTipL && anim.wingTipR) {
-                const tipLag = Math.sin(t * 0.62 - 0.85) * (isMantaShape ? 0.22 : 0.18);
-                const wavePitch = Math.cos(t * 0.62 - 0.55) * 0.07;
+                const tipLag = Math.sin(wPhase - 0.98) * (isMantaShape ? 0.26 : 0.20);
+                const wavePitch = Math.cos(wPhase - 0.65) * 0.095;
                 anim.wingTipL.rotation.z = tipLag;
                 anim.wingTipR.rotation.z = -tipLag;
                 anim.wingTipL.rotation.x = wavePitch;
                 anim.wingTipR.rotation.x = wavePitch;
               }
             } else {
-              const flap = Math.sin(t * 0.88) * 0.24;
+              // 일반 어류 가슴지느러미: 꼬리 진동과 엇박자로 물을 지치며 브레이크·균형 제어
+              const flap = Math.sin(t * 0.78 - 0.6) * 0.22;
+              const feather = Math.cos(t * 0.78 - 0.6) * 0.09;
               anim.finL.rotation.z = flap;
               anim.finR.rotation.z = -flap;
+              anim.finL.rotation.x = feather;
+              anim.finR.rotation.x = feather;
             }
           }
         }

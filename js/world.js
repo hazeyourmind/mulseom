@@ -12067,13 +12067,13 @@ class IslandOceanWorld {
       }
     }
 
-    // 산호초 사이사이를 싱그럽게 수놓는 낮은 초록 잘피 풀밭 22곳 (6곳씩 분할)
-    for (let sgStart = 0; sgStart < 22; sgStart += 6) {
-      const sgEnd = Math.min(22, sgStart + 6);
+    // 초록 잘피 풀밭 26곳 (6곳씩 분할)
+    for (let sgStart = 0; sgStart < 26; sgStart += 6) {
+      const sgEnd = Math.min(26, sgStart + 6);
       tasks.push(() => {
         for (let sg = sgStart; sg < sgEnd; sg++) {
-          const ang = (sg / 22) * Math.PI * 2 + 0.15;
-          const dist = 25.2 + (sg % 5) * 5.2 + hash01(sg * 13) * 1.8;
+          const ang = (sg / 26) * Math.PI * 2 + 0.15;
+          const dist = 24.4 + (sg % 5) * 4.8 + hash01(sg * 13) * 1.8;
           const sx = Math.cos(ang) * dist;
           const sz = Math.sin(ang) * dist;
           if (isExcluded(sx, sz, 0.8)) continue;
@@ -12091,14 +12091,13 @@ class IslandOceanWorld {
       });
     }
 
-    // 하늘거리는 리본 해초 40곳 (8곳씩 분할)
-    const ribbonTotal = this._isOceanRideAndFantasyBiomeFeatureOn() ? 40 : 26;
-    for (let swStart = 0; swStart < ribbonTotal; swStart += 8) {
-      const swEnd = Math.min(ribbonTotal, swStart + 8);
+    // 하늘거리는 리본 해초 26곳 (8곳씩 분할)
+    for (let swStart = 0; swStart < 26; swStart += 8) {
+      const swEnd = Math.min(26, swStart + 8);
       tasks.push(() => {
         for (let i = swStart; i < swEnd; i++) {
           const angle = i * 2.39996 + 0.45;
-          const dist = 25.6 + (i % 7) * 5.4;
+          const dist = 25.6 + (i % 6) * 6.2;
           const x = Math.cos(angle) * dist;
           const z = Math.sin(angle) * dist;
           if (isExcluded(x, z, 0.6)) continue;

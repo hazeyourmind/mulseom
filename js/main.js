@@ -19368,6 +19368,7 @@ class OceanMetaverseApp {
       if (sc.root) {
         sc._hasSwumWithPlayer = true;
         sc._buddyFollowYaw = sc.root.rotation.y;
+        sc._travelYaw = sc.root.rotation.y;
         sc.baseDepth = sc.root.position.y;
         sc._swimStartDepth = sc.root.position.y;
         sc.root.rotation.x = 0;
@@ -19535,19 +19536,45 @@ class OceanMetaverseApp {
     const prof = sess.rideProfile || this._getCreatureRideProfile(sc);
     const isNearSurface = Boolean(this.waterState === 'surface' || (this.playerPos && this.playerPos.y >= -2.6));
     if (isNearSurface) {
-      // [수면 돌핀 대도약 (Breach Jump)]
-      const startY = this.playerPos ? this.playerPos.y : -0.65;
+      // [유저 조작 전용: 수면 돌핀 대도약 / 고래 브리칭 / 만타 비상 (3단계 탄도학 Breach Jump)]
+      const startY = this.playerPos ? Math.min(-0.45, Math.max(-2.6, this.playerPos.y)) : -0.68;
+      const arch = prof.archetype || 'dorsal_grip';
+      const isLeviathan = arch === 'leviathan_cruise';
+      const isWingGlide = arch === 'wing_glide';
       sess.breachArc = {
         elapsed: 0,
-        duration: 1.32,
+        duration: isLeviathan ? 1.74 : (isWingGlide ? 1.48 : 1.38),
         startY,
-        apexY: 2.35 + (prof.archetype === 'dorsal_grip' ? 0.45 : 0.15)
+        endY: -1.75,
+        apexY: isLeviathan ? 3.25 : (isWingGlide ? 2.40 : 2.85),
+        rollAmp: isLeviathan ? 0.32 : (isWingGlide ? 0.18 : 0.46),
+        rollDir: (Math.random() > 0.5 ? 1 : -1),
+        didExitSplash: false,
+        didReentrySplash: false,
+        dropletAcc: 0
       };
-      sess.ridePitch = -0.68;
-      sess.boostTimer = Math.max(sess.boostTimer || 0, 1.35);
+      sess.ridePitch = -0.74;
+      sess.rideRoll = 0;
+      sess.boostTimer = Math.max(sess.boostTimer || 0, sess.breachArc.duration + 0.35);
+      sc._rideSpeedMult = 2.45;
       if (this.creaturesMgr) {
-        this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
+        const surfPos = { x: sc.root.position.x, y: -0.08, z: sc.root.position.z };
+        this.creaturesMgr.spawnBubbleRing(surfPos, true);
         this.creaturesMgr.spawnHeartBubbles(sc.root.position, 8, true);
+        if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
+          this.creaturesMgr.spawnSwimBubbles(surfPos, 16, {
+            minScale: 0.10,
+            maxScale: 0.25,
+            spread: 0.72,
+            spreadY: 0.32,
+            minVy: 1.35,
+            maxVy: 2.65,
+            wobbleAmp: 0.26,
+            opacity: 0.78,
+            riseToSurface: false,
+            life: 0.95
+          });
+        }
       }
       if (this.sound) {
         if (typeof this.sound.playDiveSplash === 'function') {
@@ -31029,7 +31056,7 @@ class OceanMetaverseApp {
         cruiseYaw += diff * Math.min(1, dt * 4.5);
       }
       desiredDir.set(Math.sin(cruiseYaw), 0, Math.cos(cruiseYaw)).normalize();
-      desiredStrength = sess.boostTimer > 0 ? 1.0 : 0.68;
+      desiredStrength = (sess.boostTimer > 0 || sess.breachArc) ? 1.0 : 0.68;
     } else if (
       this.followingCreature &&
       this.followingCreature.root &&
@@ -31708,34 +31735,90 @@ class OceanMetaverseApp {
       this.playerRotY = Math.atan2(landX - sX, landZ - sZ);
       this.player.group.rotation.y = this.playerRotY;
     } else if (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.breachArc) {
-      // [개발계 선적용] 수면 돌핀 대도약 (Breach Jump) 공중 포물선 비행 및 재입수 다이빙
+      // [개발계 선적용] 유저 조작 3단계 탄도학 수면 대도약 (Breach Jump: 수면 돌파 -> 속도 접선각 포물선 비행 & 배럴롤 -> 코부터 재입수 & 수중 기포 기둥)
       const sess = this.swimTogetherSession;
       const arc = sess.breachArc;
       arc.elapsed += dt;
-      const u = Math.min(1, arc.elapsed / Math.max(0.2, arc.duration));
-      const baseLineY = arc.startY * (1 - u) + (-1.65) * u;
-      this.playerPos.y = baseLineY + Math.sin(u * Math.PI) * (arc.apexY + 0.65);
-      if (u < 0.88) {
-        sess.ridePitch = -0.68 * Math.cos(u * Math.PI);
-      } else {
-        sess.ridePitch = 0.62;
+      const dur = Math.max(0.25, arc.duration || 1.4);
+      const u = Math.min(1, arc.elapsed / dur);
+      const endY = typeof arc.endY === 'number' ? arc.endY : -1.75;
+      const baseLineY = arc.startY * (1 - u) + endY * u;
+      const liftH = (arc.apexY || 2.6) - Math.min(arc.startY, endY);
+      this.playerPos.y = baseLineY + 4 * u * (1 - u) * liftH;
+
+      // 실제 탄도 수직 속도(vyArc)와 수평 속도(vhArc)의 접선 벡터 각도(-atan2(vy, vh))를 따라 주둥이가 상승->정점->입수까지 매끄럽게 회전!
+      const vyArc = ((endY - arc.startY) + 4 * (1 - 2 * u) * liftH) / dur;
+      const vhArc = Math.max(5.2, curSpeed);
+      let rawTangentPitch = Math.max(-0.92, Math.min(0.88, -Math.atan2(vyArc, vhArc) * 0.95));
+      if (u > 0.84) {
+        // 재입수 직후 물속에서 부드럽게 수평으로 코를 들어 올리는 다이빙 풀아웃(Pull-out)
+        const pullOut = (u - 0.84) / 0.16;
+        rawTangentPitch *= (1 - pullOut * pullOut);
       }
-      if (u >= 1.0) {
-        sess.breachArc = null;
-        sess.ridePitch = 0;
-        this.playerPos.y = -1.65;
-        this.swimDepthOffset = -1.65;
-        sess.startDepth = -1.65;
+      sess.ridePitch = rawTangentPitch;
+      sess.rideRoll = Math.sin(u * Math.PI) * (arc.rollAmp || 0.35) * (arc.rollDir || 1);
+
+      // 공중 체공 중 몸통과 꼬리에서 반짝이며 떨어져 내리는 물방울 비말 연출
+      if (this.playerPos.y > -0.15 && this.creaturesMgr && typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
+        arc.dropletAcc = (arc.dropletAcc || 0) + dt;
+        if (arc.dropletAcc >= 0.055) {
+          arc.dropletAcc = 0;
+          this.creaturesMgr.spawnSwimBubbles(this.playerPos, 3, {
+            minScale: 0.07,
+            maxScale: 0.16,
+            spread: 0.45,
+            spreadY: 0.25,
+            minVy: -1.4,
+            maxVy: -0.35,
+            wobbleAmp: 0.15,
+            opacity: 0.68,
+            riseToSurface: false,
+            life: 0.65
+          });
+        }
+      }
+
+      // 하강하며 수면(y <= -0.15)을 다시 뚫고 들어가는 순간 2차 대형 입수 물보라 & 수중 나선 기포 기둥(Bubble Plume) 폭발!
+      if (u > 0.55 && !arc.didReentrySplash && this.playerPos.y <= -0.15) {
+        arc.didReentrySplash = true;
         if (this.waterState !== 'underwater') {
           this._setWaterState('underwater');
         }
         if (this.creaturesMgr) {
-          this.creaturesMgr.spawnBubbleRing(this.playerPos, true);
+          const splashPos = { x: this.playerPos.x, y: -0.12, z: this.playerPos.z };
+          this.creaturesMgr.spawnBubbleRing(splashPos, true);
           this.creaturesMgr.spawnHeartBubbles(this.playerPos, 10, true);
+          if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
+            this.creaturesMgr.spawnSwimBubbles(splashPos, 22, {
+              minScale: 0.11,
+              maxScale: 0.27,
+              spread: 0.78,
+              spreadY: 0.65,
+              minVy: 0.65,
+              maxVy: 1.65,
+              wobbleAmp: 0.30,
+              opacity: 0.80,
+              riseToSurface: false,
+              life: 1.55
+            });
+          }
         }
         if (this.sound && typeof this.sound.playDiveSplash === 'function') {
           this.sound.playDiveSplash();
         }
+      }
+
+      if (u >= 1.0) {
+        sess.breachArc = null;
+        sess.ridePitch = 0;
+        sess.rideRoll = 0;
+        this.playerPos.y = endY;
+        this.swimDepthOffset = endY;
+        sess.startDepth = endY;
+        if (this.waterState !== 'underwater') {
+          this._setWaterState('underwater');
+        }
+        this._syncCreatureRideActionBarUI(true);
       }
     } else if (this.waterState === 'underwater') {
       const desiredY = Math.max(groundY + 0.75, Math.min(-0.55, this.swimDepthOffset));
@@ -31819,15 +31902,24 @@ class OceanMetaverseApp {
       sc.root.rotation.order = 'YXZ';
       sc.root.rotation.y = this.playerRotY;
       const isFlatGlider = Boolean(sc.spec && (sc.spec.shape === 'manta' || sc.spec.shape === 'ray' || sc.spec.shape === 'turtle'));
-      const pitchMult = isFlatGlider ? 0.42 : 0.76;
-      const rollMult = isFlatGlider ? 0.35 : 0.65;
+      const pitchMult = isFlatGlider ? 0.52 : 0.82;
+      const rollMult = isFlatGlider ? 0.48 : 0.78;
+      const swimPhase = typeof sc.tailPhaseAcc === 'number' ? sc.tailPhaseAcc : (nowSec * 4.5);
+      const naturalSwimPitch = sess.breachArc
+        ? 0
+        : (sc.isCetacean
+            ? Math.sin(swimPhase + 1.18) * 0.052
+            : (isFlatGlider ? Math.sin(swimPhase * 0.60 - 0.35) * 0.045 : 0));
       const targetPitch = sess.breachArc
-        ? (sess.ridePitch * (isFlatGlider ? 0.62 : 1.0))
-        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : -verticalPitch * pitchMult);
-      sc.root.rotation.x += (targetPitch - sc.root.rotation.x) * Math.min(1, dt * 10.0);
-      sc.root.rotation.z += (turnRoll * rollMult - sc.root.rotation.z) * Math.min(1, dt * 9.0);
+        ? (sess.ridePitch * (isFlatGlider ? 0.72 : 1.0))
+        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : (-verticalPitch * pitchMult + naturalSwimPitch));
+      const targetRoll = sess.breachArc
+        ? ((sess.rideRoll || 0) + turnRoll * 0.35)
+        : (turnRoll * rollMult);
+      sc.root.rotation.x += (targetPitch - sc.root.rotation.x) * Math.min(1, dt * (sess.breachArc ? 16.0 : 10.0));
+      sc.root.rotation.z += (targetRoll - sc.root.rotation.z) * Math.min(1, dt * (sess.breachArc ? 14.0 : 9.0));
       sc._isRiddenByLocalPlayer = true;
-      sc._rideSpeedMult = sess.boostTimer > 0 ? 2.65 : 1.85;
+      sc._rideSpeedMult = (sess.boostTimer > 0 || sess.breachArc) ? 2.65 : 1.85;
 
       // 수중 기포 부스트 중 생물 꼬리 뒤로 영롱한 에메랄드·하트 나선 기포 뿜어내기
       if (sess.boostTimer > 0 && !sess.breachArc && this.creaturesMgr) {
