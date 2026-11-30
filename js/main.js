@@ -19336,6 +19336,7 @@ class OceanMetaverseApp {
     const panel = document.getElementById('creature-observe-panel');
     if (panel) panel.classList.add('hidden');
     document.body.classList.remove('observe-panel-open');
+    this._syncCreatureRideActionBarUI();
     this._updateHotSpringContextBtn();
     this._flushOnlinePoseNow();
   }
@@ -19360,36 +19361,59 @@ class OceanMetaverseApp {
     return Boolean(mulseomFeatureOn('oceanRideAndFantasyBiome'));
   }
 
+  _isRideableCreature(c) {
+    if (!this._isOceanRideFeatureOn() || !c || !c.spec || c.spec.isStaticCoral) return false;
+    if (c.isRemoteCustomFish || c.isMyPublicCustomFish) return false;
+    const sh = c.spec.shape || '';
+    const rideableShapes = new Set([
+      'dolphin', 'porpoise', 'orca', 'whale', 'humpback', 'spermwhale',
+      'manta', 'ray', 'turtle', 'sunfish',
+      'whaleshark', 'shark', 'hammerhead', 'thresher', 'sawshark',
+      'seal', 'sealion'
+    ]);
+    return rideableShapes.has(sh);
+  }
+
   _getCreatureRideProfile(c) {
     const spec = (c && c.spec) || {};
     const shape = spec.shape || '';
     const effScale = (c && c.effectiveScale) || spec.sizeScale || 1;
-    if (shape === 'manta' || shape === 'ray' || shape === 'turtle' || shape === 'sunfish') {
+    if (shape === 'manta' || shape === 'ray') {
       return {
         archetype: 'wing_glide',
-        speedMult: 1.32,
-        turnRate: 6.2,
-        mountDown: 0.38,
-        mountForward: 0.16,
-        camDistBonus: 1.4
+        speedMult: 1.34,
+        turnRate: 6.4,
+        mountDown: 0.055 * effScale + 0.04,
+        mountForward: 0.08 * effScale,
+        camDistBonus: 1.5
       };
     }
-    if (shape === 'whale' || shape === 'whaleshark' || shape === 'oarfish' || effScale >= 2.15) {
+    if (shape === 'turtle' || shape === 'sunfish') {
+      return {
+        archetype: 'wing_glide',
+        speedMult: 1.28,
+        turnRate: 6.0,
+        mountDown: 0.12 * effScale + 0.05,
+        mountForward: 0.06 * effScale,
+        camDistBonus: 1.3
+      };
+    }
+    if (shape === 'whale' || shape === 'humpback' || shape === 'spermwhale' || shape === 'whaleshark' || effScale >= 2.2) {
       return {
         archetype: 'leviathan_cruise',
-        speedMult: 1.26,
-        turnRate: 4.8,
-        mountDown: 0.56 + ((c && c.effectiveScale) || 1) * 0.18,
-        mountForward: 0.45,
-        camDistBonus: 3.2
+        speedMult: 1.30,
+        turnRate: 5.0,
+        mountDown: 0.165 * effScale + 0.04,
+        mountForward: 0.14 * Math.min(2.4, effScale),
+        camDistBonus: 2.8
       };
     }
     return {
       archetype: 'dorsal_grip',
       speedMult: 1.42,
-      turnRate: 7.8,
-      mountDown: 0.44,
-      mountForward: 0.28,
+      turnRate: 7.6,
+      mountDown: 0.135 * effScale + 0.04,
+      mountForward: 0.10 * effScale,
       camDistBonus: 1.2
     };
   }
@@ -19410,7 +19434,7 @@ class OceanMetaverseApp {
       bar.style.cssText = [
         'position:fixed',
         'left:50%',
-        'bottom:calc(env(safe-area-inset-bottom, 0px) + 84px)',
+        'bottom:calc(env(safe-area-inset-bottom, 0px) + 124px)',
         'transform:translateX(-50%)',
         'z-index:1250',
         'display:flex',
@@ -19443,7 +19467,7 @@ class OceanMetaverseApp {
         'box-shadow:0 2px 10px rgba(114, 239, 221, 0.38)',
         'white-space:nowrap'
       ].join(';');
-      boostBtn.textContent = '🐬 돌핀 점프 / 기포 가속 (Space)';
+      boostBtn.textContent = '돌핀 점프 / 기포 가속';
       boostBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -19476,6 +19500,11 @@ class OceanMetaverseApp {
       bar.appendChild(dismountBtn);
       document.body.appendChild(bar);
     }
+    const obsPanel = document.getElementById('creature-observe-panel');
+    const isObsOpen = Boolean(obsPanel && obsPanel.classList && typeof obsPanel.classList.contains === 'function' && !obsPanel.classList.contains('hidden'));
+    bar.style.bottom = isObsOpen
+      ? 'calc(env(safe-area-inset-bottom, 0px) + 232px)'
+      : 'calc(env(safe-area-inset-bottom, 0px) + 124px)';
     bar.style.display = 'flex';
   }
 
@@ -19917,12 +19946,7 @@ class OceanMetaverseApp {
     if (petBtn) {
       this._setHtmlIfChanged(petBtn, `<span class="obs-btn-main">${mulseomT('observe.pet_btn', null, '쓰다듬기')}</span><span class="obs-btn-sub">+${petGain}</span>`);
     }
-    const isRideFeature = Boolean(
-      this._isOceanRideFeatureOn() &&
-      !spec.isStaticCoral &&
-      !c.isRemoteCustomFish &&
-      !c.isMyPublicCustomFish
-    );
+    const isRideFeature = Boolean(this._isRideableCreature(c));
     const isRidingThis = Boolean(isSwimmingWithThis && this.swimTogetherSession && this.swimTogetherSession.isRidingControl);
     if (swimBtn) {
       if (spec.isStaticCoral) {
@@ -19976,6 +20000,9 @@ class OceanMetaverseApp {
         buddyBtn.classList.add('hidden');
         buddyBtn.classList.remove('dismiss');
       }
+    }
+    if (this.swimTogetherSession && this.swimTogetherSession.isRidingControl) {
+      this._syncCreatureRideActionBarUI(true);
     }
   }
 
@@ -20331,12 +20358,7 @@ class OceanMetaverseApp {
       this._faceCreatureSmoothly(c, 1.0);
     }
 
-    const canRideControl = Boolean(
-      this._isOceanRideFeatureOn() &&
-      !c.isRemoteCustomFish &&
-      !c.isMyPublicCustomFish &&
-      (!c.spec || c.spec.shape !== 'seabird')
-    );
+    const canRideControl = Boolean(this._isRideableCreature(c));
     const rideProfile = canRideControl ? this._getCreatureRideProfile(c) : null;
 
     if (canRideControl && this.playerPos && c.root) {
@@ -20437,7 +20459,7 @@ class OceanMetaverseApp {
     }
 
     if (this.creaturesMgr.isSpeciesDiscovered(spec.id)) {
-      if (this._isOceanRideFeatureOn() && !spec.isStaticCoral) {
+      if (this._isRideableCreature(c)) {
         if (this.swimTogetherSession && this.swimTogetherSession.creature === c && this.swimTogetherSession.isRidingControl) {
           this.triggerCreatureRideBoostOrBreach();
         } else {
@@ -31746,11 +31768,14 @@ class OceanMetaverseApp {
       );
       sc.root.rotation.order = 'YXZ';
       sc.root.rotation.y = this.playerRotY;
+      const isFlatGlider = Boolean(sc.spec && (sc.spec.shape === 'manta' || sc.spec.shape === 'ray' || sc.spec.shape === 'turtle'));
+      const pitchMult = isFlatGlider ? 0.42 : 0.76;
+      const rollMult = isFlatGlider ? 0.35 : 0.65;
       const targetPitch = sess.breachArc
-        ? sess.ridePitch
-        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : -verticalPitch * 0.85);
+        ? (sess.ridePitch * (isFlatGlider ? 0.62 : 1.0))
+        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : -verticalPitch * pitchMult);
       sc.root.rotation.x += (targetPitch - sc.root.rotation.x) * Math.min(1, dt * 10.0);
-      sc.root.rotation.z += (turnRoll * 0.78 - sc.root.rotation.z) * Math.min(1, dt * 9.0);
+      sc.root.rotation.z += (turnRoll * rollMult - sc.root.rotation.z) * Math.min(1, dt * 9.0);
       sc._isRiddenByLocalPlayer = true;
       sc._rideSpeedMult = sess.boostTimer > 0 ? 2.65 : 1.85;
 

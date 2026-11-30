@@ -1464,6 +1464,37 @@ class IslandOceanWorld {
       const t = (rEff - 13.4) / (24.8 - 13.4);
       const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
       baseH = 1.04 * (1 - smooth) + (-0.95) * smooth;
+    } else if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
+      if (rEff <= 38.5) {
+        // [1단] 해변 앞 완만하고 넓은 에메랄드 산호 라군 선반 (수심 -0.95m ~ -4.1m)
+        const t = (rEff - 24.8) / (38.5 - 24.8);
+        const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
+        const sandWave = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 0.28 + Math.sin(angle * 6) * 0.22 * t;
+        baseH = -0.95 * (1 - smooth) + (-4.1) * smooth + sandWave;
+      } else if (rEff <= 51.5) {
+        // [2단] 라군 끝자락에서 깊은 바다로 시원하게 떨어지는 수중 드롭오프 절벽 경사 (수심 -4.1m -> -13.6m)
+        const t = (rEff - 38.5) / (51.5 - 38.5);
+        const smooth = t * t * (3 - 2 * t);
+        const ridgeUndulation = Math.sin(angle * 7 + 0.4) * 0.75 * Math.sin(t * Math.PI)
+          + Math.sin(x * 0.15 + z * 0.13) * 0.38;
+        baseH = -4.1 * (1 - smooth) + (-13.6) * smooth + ridgeUndulation;
+      } else if (rEff <= 78.0) {
+        // [3단] 심해 분지 & 정면(angle ≈ 1.58 rad) 심해 해초림이 자리한 오목한 심해 해구 협곡 골짜기
+        const t = (rEff - 51.5) / (78.0 - 51.5);
+        const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
+        let angDiff = angle - 1.58;
+        while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+        while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+        // 정면 심해 해구 골짜기 중심부는 -3.2m 더 깊게 패이고, 골짜기 양옆(±0.38 rad)은 자연스러운 해저 언덕 능선(+1.4m) 형성!
+        const trenchEnv = Math.sin(t * Math.PI);
+        const trenchDepth = (-3.2 * Math.exp(-(angDiff * angDiff) / 0.055)
+          + 1.45 * Math.exp(-((Math.abs(angDiff) - 0.36) * (Math.abs(angDiff) - 0.36)) / 0.025)) * trenchEnv;
+        baseH = -13.6 * (1 - smooth) + (-24.2) * smooth + trenchDepth + Math.cos(x * 0.11 - z * 0.11) * 0.45 * (1 - smooth);
+      } else if (rEff <= 138.0) {
+        const t = Math.min(1, (rEff - 78.0) / (138.0 - 78.0));
+        const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
+        baseH = -24.2 * (1 - smooth) + (-34.5) * smooth;
+      }
     } else if (rEff <= 39.0) {
       const t = (rEff - 24.8) / (39.0 - 24.8);
       const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
@@ -2494,15 +2525,16 @@ class IslandOceanWorld {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 밤이나 역광 경사면에서도 바닷물 배경과 뚜렷이 구분되는 밝은 산호모래 해저 바닥!
+    const isFantasyBiome = this._isOceanRideAndFantasyBiomeFeatureOn();
+    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 수심 3단계(산호 라군 선반 -> 중수심 코발트 드롭오프 -> 심해 인디고 해구) 깊이감 있는 해저 바닥!
     const colCrownSand = new THREE.Color('#fcf5e6');
     const colDrySand = new THREE.Color('#f6e8cf');
     const colMidSand = new THREE.Color('#ebd3b0');
     const colWetShore = new THREE.Color('#d6b892');
-    const colShoalSand = new THREE.Color('#b4efe6');
-    const colShallowBed = new THREE.Color('#82dce0');
-    const colMidBed = new THREE.Color('#5ec2d4');
-    const colAbyssBed = new THREE.Color('#44a4c0');
+    const colShoalSand = new THREE.Color(isFantasyBiome ? '#adeee6' : '#b4efe6');
+    const colShallowBed = new THREE.Color(isFantasyBiome ? '#68ced8' : '#82dce0');
+    const colMidBed = isFantasyBiome ? new THREE.Color('#28749c') : new THREE.Color('#5ec2d4');
+    const colAbyssBed = isFantasyBiome ? new THREE.Color('#0d2e4d') : new THREE.Color('#44a4c0');
     const tmp = new THREE.Color();
     const colWarmDuneTint = new THREE.Color('#e6c89c');
     const colCreamShellTint = new THREE.Color('#fff9ef');
@@ -2667,7 +2699,10 @@ class IslandOceanWorld {
       metalness: 0.0,
       dithering: true
     });
-    mat.customProgramCacheKey = () => 'mulseom_terrain_v1';
+    mat.customProgramCacheKey = () => (isFantasyBiome ? 'mulseom_terrain_v2_fantasy' : 'mulseom_terrain_v1');
+    const sandLiftGlsl = isFantasyBiome
+      ? 'vec3 sandFloorLift = mix(vec3(0.16, 0.40, 0.46), vec3(0.03, 0.10, 0.18), depthFactor);'
+      : 'vec3 sandFloorLift = mix(vec3(0.18, 0.42, 0.48), vec3(0.09, 0.26, 0.34), depthFactor);';
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uIsUnderwater = terrainBoundaryUniforms.uIsUnderwater;
       shader.vertexShader = 'varying vec2 vTerrainXZ;\nvarying float vTerrainY;\n' + shader.vertexShader.replace(
@@ -2680,7 +2715,7 @@ class IslandOceanWorld {
         #ifdef USE_FOG
           if (uIsUnderwater > 0.5 && vTerrainY < -0.25) {
             float depthFactor = clamp((-vTerrainY - 0.25) / 28.0, 0.0, 1.0);
-            vec3 sandFloorLift = mix(vec3(0.18, 0.42, 0.48), vec3(0.09, 0.26, 0.34), depthFactor);
+            ${sandLiftGlsl}
             gl_FragColor.rgb = max(gl_FragColor.rgb, sandFloorLift);
           }
           float tAng = atan(vTerrainXZ.y, vTerrainXZ.x);
@@ -2815,7 +2850,9 @@ class IslandOceanWorld {
       const shoreFade = shoreT * shoreT * (3 - 2 * shoreT);
       const outerT = Math.max(0, Math.min(1, (causticOutR - r) / 18.0));
       const outerFade = outerT * outerT * (3 - 2 * outerT);
-      const depthFade = Math.max(0.24, Math.min(1, 1.0 - Math.max(0, depthBelow - 3.0) / 34.0));
+      const depthFade = isFantasyBiome
+        ? Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0, depthBelow - 4.2) / 9.5))
+        : Math.max(0.24, Math.min(1, 1.0 - Math.max(0, depthBelow - 3.0) / 34.0));
       const fade = shoreFade * outerFade * depthFade;
       cColors[i * 3] = fade;
       cColors[i * 3 + 1] = fade;
@@ -12180,42 +12217,21 @@ class IslandOceanWorld {
       });
     }
 
-    // 7. [개발계 선적용] 3대 환상 수중 생태계 비경 (마이크로 태스크 분할로 해변 시작 시 프레임 드랍 0% 보장)
+    // 7. [개발계 선적용] 정면 심해 해구 골짜기 단일 구역 슬림 해초림(14그루) & 심해 야광 해파리 화원(1구역) 마이크로 태스크 분할
     if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
-      const groveCounts = [16, 18, 16];
-      for (let gIdx = 0; gIdx < groveCounts.length; gIdx++) {
-        const total = groveCounts[gIdx];
-        for (let sIdx = 0; sIdx < total; sIdx += 4) {
-          const eIdx = Math.min(total, sIdx + 4);
-          tasks.push(() => {
-            this._buildGiantKelpForestGroves(gIdx, sIdx, eIdx, false);
-          });
-        }
+      const total = 14;
+      for (let sIdx = 0; sIdx < total; sIdx += 4) {
+        const eIdx = Math.min(total, sIdx + 4);
+        tasks.push(() => {
+          this._buildGiantKelpForestGroves(0, sIdx, eIdx, false);
+        });
       }
       tasks.push(() => {
         this._buildGiantKelpForestGroves(null, 0, 0, true);
       });
-
-      const archSpecs = [
-        [0.82, 34.0],
-        [1.56, 38.2],
-        [2.38, 33.8],
-        [4.72, 42.5]
-      ];
-      for (let i = 0; i < archSpecs.length; i++) {
-        const spec = archSpecs[i];
-        const idx = i;
-        tasks.push(() => {
-          this._createLivingCoralArchway(spec[0], spec[1], idx);
-        });
-      }
-
-      for (let zIdx = 0; zIdx < 3; zIdx++) {
-        const targetZone = zIdx;
-        tasks.push(() => {
-          this._buildBioluminescentJellySanctuaries(targetZone);
-        });
-      }
+      tasks.push(() => {
+        this._buildBioluminescentJellySanctuaries(0);
+      });
     }
 
     // 마지막 작업: 수중 산호 그룹 정적 병합 및 완료 마킹
@@ -12227,14 +12243,12 @@ class IslandOceanWorld {
     this._underwaterBuildQueue = tasks;
   }
 
-  // [비경 1] 해저에서 수면까지 솟아오르는 3대 「거대 황금 감태·미역 숲 오솔길 군락」
+  // [비경 1] 정면 심해 해구 골짜기 단일 구역 슬림 심해 해초림
   _buildGiantKelpForestGroves(groveIdx = null, startIdx = 0, endIdx = 999, buildRaysOnly = false) {
     if (!this._isOceanRideAndFantasyBiomeFeatureOn()) return;
     const THREE = window.THREE;
     const groves = [
-      { centerAng: 0.78, rMin: 31.5, rMax: 41.5, count: 16 },
-      { centerAng: 1.58, rMin: 34.5, rMax: 45.5, count: 18 },
-      { centerAng: 2.42, rMin: 30.5, rMax: 40.5, count: 16 }
+      { centerAng: 1.58, rMin: 54.0, rMax: 66.5, count: 14 }
     ];
     const isFullCall = (groveIdx === null && startIdx === 0 && endIdx === 999 && !buildRaysOnly);
     const shouldBuildTrees = !buildRaysOnly;
@@ -12255,9 +12269,8 @@ class IslandOceanWorld {
           const side = (idx % 2 === 0) ? -1 : 1;
           const u = halfPairs > 1 ? (pairIdx / (halfPairs - 1)) : 0.5;
           const r = g.rMin + u * (g.rMax - g.rMin) + (idx % 3 - 1) * 0.35;
-          // 완만한 S자 곡선 오솔길 중심선 + 유영 오솔길 폭 3.2m(양옆 ±1.6m 이상)
           const curveAngOffset = Math.sin(u * Math.PI * 1.3 + gIdx) * 0.045;
-          const pathHalfWidth = 1.6 + (pairIdx % 2) * 0.42;
+          const pathHalfWidth = 3.2 + (pairIdx % 2) * 0.9;
           const angOffset = curveAngOffset + (side * pathHalfWidth) / Math.max(28.0, r);
           const ang = g.centerAng + angOffset;
           const kx = Math.cos(ang) * r;
@@ -12274,27 +12287,11 @@ class IslandOceanWorld {
             1.45 + (idx % 3) * 0.22,
             true
           );
-
-          // 바닥 둘레에 부드러운 잘피 풀밭과 리본 해초를 함께 배치해 맨땅이 드러나지 않는 해저 숲 바닥 구성
-          const meadowAng = ang + side * 0.018;
-          const mx = Math.cos(meadowAng) * (r - 0.35);
-          const mz = Math.sin(meadowAng) * (r - 0.35);
-          const my = this.getGroundHeight(mx, mz, 'public');
-          this._createSeagrassMeadowPatch(mx, my, mz, 1.12 + (idx % 3) * 0.14, this.publicUnderwaterFloraGroup, 'public');
-
-          for (let sw = 0; sw < 2; sw++) {
-            const swAng = (idx * 1.7 + sw * Math.PI) % (Math.PI * 2);
-            const swDist = 0.65 + sw * 0.38;
-            const sx = kx + Math.cos(swAng) * swDist;
-            const sz = kz + Math.sin(swAng) * swDist;
-            const sy = this.getGroundHeight(sx, sz, 'public');
-            this._createSeaweed(sx, sy, sz, this.publicUnderwaterFloraGroup, 'public');
-          }
         }
       }
 
       if (shouldBuildRays && forestRayGeo) {
-        // 각 해초 숲 오솔길 머리 위 수면(y = -0.35)에서 숲 바닥까지 비스듬히 쏟아지는 에메랄드·황금 윤슬 햇살 커튼 3줄기씩 총 9줄기
+        // 심해 해초림 위로 은은하게 드리우는 심해 윤슬 빛기둥 3줄기
         for (let rIdx = 0; rIdx < 3; rIdx++) {
           const ru = (rIdx + 0.5) / 3;
           const rr = g.rMin + ru * (g.rMax - g.rMin);
@@ -12303,14 +12300,13 @@ class IslandOceanWorld {
           const rz = Math.sin(rAng) * rr;
           const rayMat = new THREE.MeshBasicMaterial({
             map: this._sharedRayTex || null,
-            color: 0xb8fff4,
+            color: 0x72efdd,
             transparent: true,
-            opacity: 0.135,
+            opacity: 0.082,
             side: THREE.DoubleSide,
             depthWrite: false
           });
           const rayMesh = new THREE.Mesh(forestRayGeo, rayMat);
-          // 상단이 수면(y = -0.35) 근처에 오도록 중심 높이를 -0.35 - 18.5 * 0.5 = -9.6으로 배치
           rayMesh.position.set(rx, -0.35 - 18.5 * 0.5, rz);
           rayMesh.rotation.z = 0.14 + (rIdx % 2) * 0.04;
           rayMesh.rotation.x = -0.07;
@@ -12321,7 +12317,7 @@ class IslandOceanWorld {
             mat: rayMat,
             baseA: rAng,
             phase: gIdx * 1.9 + rIdx * 0.85,
-            baseOpacity: 0.135
+            baseOpacity: 0.082
           });
         }
       }
@@ -12584,14 +12580,12 @@ class IslandOceanWorld {
     return archRecord;
   }
 
-  // [비경 3] 수심 중간층에서 맥동하며 다이버에게 반응하는 「심해 야광 해파리·별빛 플랑크톤 화원」
+  // [비경 3] 정면 심해 해구 해초림 중상층에서 맥동하며 다이버에게 반응하는 「심해 야광 해파리·별빛 플랑크톤 화원」
   _buildBioluminescentJellySanctuaries(targetZoneIdx = null) {
     if (!this._isOceanRideAndFantasyBiomeFeatureOn()) return;
     const THREE = window.THREE;
     const zones = [
-      { ang: 1.18, dist: 53.0 },
-      { ang: 2.05, dist: 55.5 },
-      { ang: 5.35, dist: 52.0 }
+      { ang: 1.58, dist: 60.0 }
     ];
     const themes = [
       { name: 'aurora_mint', main: '#72efdd', sub: '#48cae4' },
@@ -12611,8 +12605,8 @@ class IslandOceanWorld {
       const cx = Math.cos(zn.ang) * zn.dist;
       const cz = Math.sin(zn.ang) * zn.dist;
 
-      // 해파리 군락 주변을 감싸며 반딧불처럼 떠다니는 황금·청록·보랏빛 발광 플랑크톤 입자 구름(180개)
-      const pCount = 180;
+      // 해파리 군락 주변을 감싸며 반딧불처럼 떠다니는 은은한 심해 발광 플랑크톤 입자 구름(110개)
+      const pCount = 110;
       const pGeo = new THREE.BufferGeometry();
       const pPos = new Float32Array(pCount * 3);
       const pCol = new Float32Array(pCount * 3);
@@ -12624,7 +12618,7 @@ class IslandOceanWorld {
       for (let p = 0; p < pCount; p++) {
         const pa = Math.random() * Math.PI * 2;
         const pr = Math.random() * 10.5;
-        const py = -3.0 - Math.random() * 6.8;
+        const py = -5.5 - Math.random() * 6.0;
         pPos[p * 3] = cx + Math.cos(pa) * pr;
         pPos[p * 3 + 1] = py;
         pPos[p * 3 + 2] = cz + Math.sin(pa) * pr;
@@ -12638,26 +12632,26 @@ class IslandOceanWorld {
       const planktonCloud = new THREE.Points(
         pGeo,
         new THREE.PointsMaterial({
-          size: 0.24,
+          size: 0.18,
           map: this._sharedBubbleTex || null,
           vertexColors: true,
           transparent: true,
-          opacity: 0.84,
+          opacity: 0.58,
           depthWrite: false
         })
       );
       this.publicSpaceGroup.add(planktonCloud);
 
-      // 구역당 7마리씩 총 21마리 고디테일 생체발광 심해 해파리를 수심 중간층(-3.2m ~ -9.5m)에 배치
+      // 심해 해초림 중상층(-5.5m ~ -11.5m)에 7마리의 고디테일 생체발광 심해 해파리 배치
       for (let jIdx = 0; jIdx < 7; jIdx++) {
         const globalIdx = zIdx * 7 + jIdx;
         const theme = themes[globalIdx % themes.length];
         const subAng = (jIdx / 7) * Math.PI * 2 + zIdx * 0.85;
-        const subR = jIdx === 0 ? 1.2 : (3.4 + (jIdx % 3) * 2.1);
+        const subR = jIdx === 0 ? 1.4 : (3.8 + (jIdx % 3) * 2.2);
         const jx = cx + Math.cos(subAng) * subR;
         const jz = cz + Math.sin(subAng) * subR;
         const gY = this.getGroundHeight(jx, jz, 'public');
-        const baseY = Math.max(gY + 2.2, -3.4 - (jIdx % 4) * 1.45 - (zIdx % 2) * 0.45);
+        const baseY = Math.max(gY + 2.5, -5.5 - (jIdx % 4) * 1.85 - (jIdx % 2) * 0.45);
 
         const root = new THREE.Group();
         root.position.set(jx, baseY, jz);
@@ -14564,7 +14558,7 @@ class IslandOceanWorld {
     const THREE = window.THREE;
     const isSanctuaryForest = spaceId === 'kelp_forest';
     const kelpColors = isGiantForestGrove
-      ? ['#2ec4b6', '#38d992', '#52e5a8', '#80ed99', '#48cae4', '#a7f3d0']
+      ? ['#1b9aaa', '#2a9d8f', '#3a9d78', '#48cae4', '#40916c', '#52b788']
       : isSanctuaryForest
       ? ['#34d399', '#52b788', '#74c69d', '#48cae4', '#80ed99', '#a7f3d0']
       : ['#38d992', '#56e3a4', '#3ec9a2', '#74ebb4', '#4cd4b6'];
@@ -14575,9 +14569,9 @@ class IslandOceanWorld {
     const reefGeo = this._geos.naturalReefRock || this._geos.pebbleSphere;
     const holdfast = new THREE.Mesh(
       reefGeo,
-      this._makeSoftMat(isSanctuaryForest ? '#40916c' : '#96cae0', { soften: 1.0, velvet: false, map: this._liveRockTex, roughness: 0.86 })
+      this._makeSoftMat((isSanctuaryForest || isGiantForestGrove) ? '#40916c' : '#96cae0', { soften: 1.0, velvet: false, map: this._liveRockTex, roughness: 0.86 })
     );
-    holdfast.scale.set(isGiantForestGrove ? 0.68 : 0.46, isGiantForestGrove ? 0.24 : 0.18, isGiantForestGrove ? 0.62 : 0.42);
+    holdfast.scale.set(isGiantForestGrove ? 0.54 : 0.46, isGiantForestGrove ? 0.20 : 0.18, isGiantForestGrove ? 0.50 : 0.42);
     holdfast.position.y = 0.03;
     holdfast.rotation.y = x * 0.7;
     root.add(holdfast);
@@ -14586,35 +14580,15 @@ class IslandOceanWorld {
     const bladderMat = this._makeSoftMat(isSanctuaryForest ? '#d8f3dc' : '#c6f5e2', {
       velvet: false,
       emissive: new THREE.Color(isSanctuaryForest ? '#74e3b8' : '#65dfb2'),
-      emissiveIntensity: (isSanctuaryForest || isGiantForestGrove) ? 0.28 : 0.14,
+      emissiveIntensity: (isSanctuaryForest || isGiantForestGrove) ? 0.24 : 0.14,
       roughness: (isSanctuaryForest || isGiantForestGrove) ? 0.28 : 0.42
     });
-    const goldSporeMat = isGiantForestGrove
-      ? this._makeSoftMat('#fff1b8', {
-          velvet: false,
-          emissive: new THREE.Color('#ffd166'),
-          emissiveIntensity: 0.48,
-          roughness: 0.22,
-          transparent: true,
-          opacity: 0.92
-        })
-      : null;
-    const mintSporeMat = isGiantForestGrove
-      ? this._makeSoftMat('#c8fff4', {
-          velvet: false,
-          emissive: new THREE.Color('#72efdd'),
-          emissiveIntensity: 0.48,
-          roughness: 0.22,
-          transparent: true,
-          opacity: 0.92
-        })
-      : null;
 
     const frondGeo = this._geos.wakameFrond || this._geos.seaweedBlade;
     const maxAllowedTotalH = isGiantForestGrove
-      ? Math.max(2.4, Math.min(9.6, Math.abs(y) - 0.52))
+      ? Math.max(4.8, Math.min(10.5, Math.abs(y) - 1.8))
       : Math.max(0.68, Math.abs(y) - 0.88);
-    const stalkCount = isGiantForestGrove ? 5 : 3;
+    const stalkCount = 3;
     const stalks = [];
 
     for (let s = 0; s < stalkCount; s++) {
@@ -14625,7 +14599,7 @@ class IslandOceanWorld {
           velvet: false,
           map: this._kelpFrondTex,
           emissive: new THREE.Color(cHex),
-          emissiveIntensity: isGiantForestGrove ? 0.18 : (isSanctuaryForest ? 0.14 : 0.12),
+          emissiveIntensity: isGiantForestGrove ? 0.14 : (isSanctuaryForest ? 0.14 : 0.12),
           roughness: isSanctuaryForest ? 0.38 : 0.46,
           transparent: true,
           opacity: isSanctuaryForest ? 0.94 : 0.92,
@@ -14633,13 +14607,15 @@ class IslandOceanWorld {
         }
       );
       const rawSegLen = isGiantForestGrove
-        ? (1.45 + (s % 3) * 0.34 + Math.random() * 0.26) * tallScale
+        ? (1.65 + (s % 3) * 0.32 + Math.random() * 0.22) * tallScale
         : (0.86 + (s % 3) * 0.20 + Math.random() * 0.18) * tallScale;
       const segLen = Math.min(rawSegLen, maxAllowedTotalH / (isGiantForestGrove ? 2.65 : 2.75));
-      const widthScale = (1.02 + (s % 3) * 0.16) * (isSanctuaryForest ? 1.48 : (isGiantForestGrove ? 1.42 : 1.04));
+      const widthScale = isGiantForestGrove
+        ? (0.74 + (s % 3) * 0.08)
+        : ((1.02 + (s % 3) * 0.16) * (isSanctuaryForest ? 1.48 : 1.04));
 
       const spreadAng = (s / stalkCount) * Math.PI * 2 + 0.3;
-      const spreadR = s === 0 ? 0.08 : (isGiantForestGrove ? (0.36 + (s % 3) * 0.16) : (0.30 + (s % 2) * 0.18));
+      const spreadR = s === 0 ? 0.08 : (isGiantForestGrove ? (0.26 + (s % 2) * 0.14) : (0.30 + (s % 2) * 0.18));
 
       // 감태·미역 줄기가 직선 막대처럼 서지 않고 바깥쪽으로 부드럽게 아치를 그리며 펼쳐지도록 기울임 부여!
       const seg1 = new THREE.Group();
@@ -14648,51 +14624,30 @@ class IslandOceanWorld {
       m1.scale.set(widthScale, segLen * 0.94, 1.0);
       m1.position.y = segLen * 0.48;
       m1.rotation.y = spreadAng;
-      m1.rotation.x = s === 0 ? 0.08 : 0.18;
+      m1.rotation.x = isGiantForestGrove ? 0.05 : (s === 0 ? 0.08 : 0.18);
       seg1.add(m1);
-
-      if (isGiantForestGrove) {
-        for (const side of [-1, 1]) {
-          const sLeaf1 = new THREE.Mesh(frondGeo, mat);
-          sLeaf1.scale.set(widthScale * 0.72, segLen * 0.64, 0.94);
-          sLeaf1.position.set(Math.cos(spreadAng) * 0.05, segLen * (side > 0 ? 0.56 : 0.38), Math.sin(spreadAng) * 0.05);
-          sLeaf1.rotation.y = spreadAng + side * 0.82;
-          sLeaf1.rotation.x = 0.42;
-          seg1.add(sLeaf1);
-        }
-      }
 
       if (bladderMat) {
         const b1 = new THREE.Mesh(this._geos.kelpBladder, bladderMat);
-        b1.scale.setScalar((isSanctuaryForest || isGiantForestGrove) ? 0.58 : 0.42);
+        b1.scale.setScalar(isGiantForestGrove ? 0.36 : (isSanctuaryForest ? 0.55 : 0.42));
         b1.position.set(0.04, segLen * 0.88, 0.03);
         seg1.add(b1);
-      }
-      if (isGiantForestGrove && goldSporeMat && mintSporeMat) {
-        const podMat1 = (s % 2 === 0) ? goldSporeMat : mintSporeMat;
-        for (let p = 0; p < 3; p++) {
-          const pAng = spreadAng + (p - 1) * 0.65;
-          const pod = new THREE.Mesh(this._geos.kelpBladder, podMat1);
-          pod.scale.setScalar(0.46 - p * 0.05);
-          pod.position.set(Math.cos(pAng) * 0.14, segLen * (0.76 + p * 0.06), Math.sin(pAng) * 0.14);
-          seg1.add(pod);
-        }
       }
 
       const seg2 = new THREE.Group();
       seg2.position.y = segLen * 0.86;
       const m2 = new THREE.Mesh(frondGeo, mat);
-      m2.scale.set(widthScale * 1.12, segLen * 0.94, 1.02);
+      m2.scale.set(widthScale * (isGiantForestGrove ? 0.96 : 1.12), segLen * 0.94, 1.02);
       m2.position.y = segLen * 0.46;
-      m2.rotation.y = spreadAng + 0.48;
-      m2.rotation.x = 0.22;
+      m2.rotation.y = spreadAng + (isGiantForestGrove ? 0.24 : 0.48);
+      m2.rotation.x = isGiantForestGrove ? 0.08 : 0.22;
       seg2.add(m2);
 
-      // 감태(Ecklonia) 특유의 좌우로 풍성하게 갈라져 드리워진 날개 곁잎(측엽) 표현!
-      if (!isSanctuaryForest) {
-        for (const side of ((isGiantForestGrove || s % 2 === 0) ? [-1, 1] : [1])) {
+      // 일반 얕은 바다 감태에만 곁잎(측엽)을 두고, 심해 슬림 해초림(isGiantForestGrove)은 칼날 교차 없이 수직 리본 줄기로만 깔끔하게 조형!
+      if (!isSanctuaryForest && !isGiantForestGrove) {
+        for (const side of (s % 2 === 0 ? [-1, 1] : [1])) {
           const sideLeaf = new THREE.Mesh(frondGeo, mat);
-          sideLeaf.scale.set(widthScale * (isGiantForestGrove ? 0.84 : 0.76), segLen * 0.72, 0.95);
+          sideLeaf.scale.set(widthScale * 0.76, segLen * 0.72, 0.95);
           sideLeaf.position.set(Math.cos(spreadAng) * 0.06, segLen * (side > 0 ? 0.44 : 0.28), Math.sin(spreadAng) * 0.06);
           sideLeaf.rotation.y = spreadAng + side * 0.85;
           sideLeaf.rotation.x = 0.46;
@@ -14702,40 +14657,20 @@ class IslandOceanWorld {
 
       if (bladderMat) {
         const b2 = new THREE.Mesh(this._geos.kelpBladder, bladderMat);
-        b2.scale.setScalar((isSanctuaryForest || isGiantForestGrove) ? 0.52 : 0.36);
+        b2.scale.setScalar(isGiantForestGrove ? 0.36 : (isSanctuaryForest ? 0.48 : 0.36));
         b2.position.set(-0.03, segLen * 0.84, 0.03);
         seg2.add(b2);
-      }
-      if (isGiantForestGrove && goldSporeMat && mintSporeMat) {
-        const podMat2 = (s % 2 === 1) ? goldSporeMat : mintSporeMat;
-        for (let p = 0; p < 3; p++) {
-          const pAng = spreadAng + 0.48 + (p - 1) * 0.62;
-          const pod = new THREE.Mesh(this._geos.kelpBladder, podMat2);
-          pod.scale.setScalar(0.42 - p * 0.04);
-          pod.position.set(Math.cos(pAng) * 0.13, segLen * (0.74 + p * 0.06), Math.sin(pAng) * 0.13);
-          seg2.add(pod);
-        }
       }
       seg1.add(seg2);
 
       const seg3 = new THREE.Group();
       seg3.position.y = segLen * 0.82;
       const m3 = new THREE.Mesh(frondGeo, mat);
-      m3.scale.set(widthScale * 0.88, segLen * 0.86, 0.96);
+      m3.scale.set(widthScale * 0.86, segLen * 0.86, 0.96);
       m3.position.y = segLen * 0.40;
-      m3.rotation.y = spreadAng - 0.36;
-      m3.rotation.x = 0.26;
+      m3.rotation.y = spreadAng - (isGiantForestGrove ? 0.18 : 0.36);
+      m3.rotation.x = isGiantForestGrove ? 0.10 : 0.26;
       seg3.add(m3);
-      if (isGiantForestGrove) {
-        for (const side of [-1, 1]) {
-          const sLeaf3 = new THREE.Mesh(frondGeo, mat);
-          sLeaf3.scale.set(widthScale * 0.68, segLen * 0.62, 0.92);
-          sLeaf3.position.set(0, segLen * (side > 0 ? 0.48 : 0.30), 0);
-          sLeaf3.rotation.y = spreadAng - 0.36 + side * 0.78;
-          sLeaf3.rotation.x = 0.48;
-          seg3.add(sLeaf3);
-        }
-      }
       seg2.add(seg3);
 
       if (window.Game.BatchUtils) {

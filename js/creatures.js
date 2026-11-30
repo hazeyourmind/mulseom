@@ -8797,50 +8797,91 @@ class SeaCreaturesManager {
 
     const dolphinPodSet = new Set(['finlessporpoise', 'indo_dolphin', 'commondolphin', 'pink_sakura_dolphin', 'galaxy_dolphin']);
     const cetaceanPairSet = new Set(['beluga', 'orca', 'minkewhale', 'humpback', 'graywhale', 'spermwhale', 'bluewhale', 'narwhal', 'starlight_narwhal', 'legend_rainbow_whale']);
+    const isOceanDiet = Boolean(
+      this.world &&
+      typeof this.world._isOceanRideAndFantasyBiomeFeatureOn === 'function' &&
+      this.world._isOceanRideAndFantasyBiomeFeatureOn()
+    );
 
-    // 심해(deep) 및 외양 대형종 생태계 개체 수 테이블: 얕은 여울 과밀을 줄이고 심해 고래·만타·상어·심해 생물을 대폭 증원!
-    const deepAbundanceMap = {
-      // 1) 만타가오리 & 대형 가오리 편대
-      manta: 4,                  // 대왕만타가오리: 1마리 -> 4마리
-      aurora_emperor_manta: 3,   // 오로라 황제만타: 2마리 -> 3마리
-      spottedeagle: 3,           // 점박이매가오리: 심해 초입~외양 3마리
-      skate: 4,                  // 심해 홍어: 4마리
-      stingray: 3,               // 노랑가오리: 3마리
+    // 심해(deep) 및 외양 대형종 생태계 개체 수 테이블: 개발계에서는 대형 고래·상어·가오리를 종당 1마리(혹등·은하수돌고래만 2마리)로 감축하여 조우 감동과 시야 확보!
+    const deepAbundanceMap = isOceanDiet
+      ? {
+          manta: 1,
+          aurora_emperor_manta: 1,
+          spottedeagle: 1,
+          skate: 1,
+          stingray: 1,
+          humpback: 2,
+          bluewhale: 1,
+          spermwhale: 1,
+          orca: 1,
+          minkewhale: 1,
+          graywhale: 1,
+          beluga: 1,
+          narwhal: 1,
+          starlight_narwhal: 1,
+          legend_rainbow_whale: 1,
+          galaxy_dolphin: 2,
+          whaleshark: 1,
+          sunfish: 1,
+          hammerhead: 1,
+          thresher: 1,
+          greatwhite: 1,
+          sawshark: 1,
+          oarfish: 1,
+          sturgeon: 1,
+          leatherback: 1,
+          angler: 2,
+          dumbooctopus: 2,
+          nautilus: 2,
+          phantom_queen_jelly: 1,
+          kelpgrouper: 1,
+          snowcrab: 1,
+          redkingcrab: 1,
+          octopus: 1
+        }
+      : {
+          // 1) 만타가오리 & 대형 가오리 편대
+          manta: 4,                  // 대왕만타가오리: 1마리 -> 4마리
+          aurora_emperor_manta: 3,   // 오로라 황제만타: 2마리 -> 3마리
+          spottedeagle: 3,           // 점박이매가오리: 심해 초입~외양 3마리
+          skate: 4,                  // 심해 홍어: 4마리
+          stingray: 3,               // 노랑가오리: 3마리
 
-      // 2) 고래류 (심해에서 자주 마주치는 웅장한 고래 가족·무리)
-      humpback: 4,               // 혹등고래: 2마리 -> 4마리 (어미+아기 2가족)
-      bluewhale: 3,              // 대왕고래: 1마리 -> 3마리
-      spermwhale: 3,             // 향유고래: 2마리 -> 3마리
-      orca: 3,                   // 범고래: 2마리 -> 3마리
-      minkewhale: 3,             // 밍크고래: 2마리 -> 3마리
-      graywhale: 3,              // 귀신고래: 2마리 -> 3마리
-      beluga: 3,                 // 벨루가: 2마리 -> 3마리
-      narwhal: 3,                // 일각고래: 1마리 -> 3마리
-      starlight_narwhal: 2,      // 별빛일각고래: 1마리 -> 2마리
-      legend_rainbow_whale: 2,   // 전설 무지개고래: 1마리 -> 2마리
-      galaxy_dolphin: 3,         // 은하수 돌고래: 2마리 -> 3마리
+          // 2) 고래류 (심해에서 자주 마주치는 웅장한 고래 가족·무리)
+          humpback: 4,               // 혹등고래: 2마리 -> 4마리 (어미+아기 2가족)
+          bluewhale: 3,              // 대왕고래: 1마리 -> 3마리
+          spermwhale: 3,             // 향유고래: 2마리 -> 3마리
+          orca: 3,                   // 범고래: 2마리 -> 3마리
+          minkewhale: 3,             // 밍크고래: 2마리 -> 3마리
+          graywhale: 3,              // 귀신고래: 2마리 -> 3마리
+          beluga: 3,                 // 벨루가: 2마리 -> 3마리
+          narwhal: 3,                // 일각고래: 1마리 -> 3마리
+          starlight_narwhal: 2,      // 별빛일각고래: 1마리 -> 2마리
+          legend_rainbow_whale: 2,   // 전설 무지개고래: 1마리 -> 2마리
+          galaxy_dolphin: 3,         // 은하수 돌고래: 2마리 -> 3마리
 
-      // 3) 고래상어·대형 외양 상어·개복치·산갈치
-      whaleshark: 3,             // 고래상어: 1마리 -> 3마리
-      sunfish: 3,                // 개복치: 1마리 -> 3마리
-      hammerhead: 3,             // 귀상어: 1마리 -> 3마리
-      thresher: 2,               // 환도상어: 1마리 -> 2마리
-      greatwhite: 2,             // 백상아리: 1마리 -> 2마리
-      sawshark: 3,               // 톱상어: 2마리 -> 3마리
-      oarfish: 3,                // 산갈치: 2마리 -> 3마리
-      sturgeon: 2,               // 철갑상어: 2마리
-      leatherback: 3,            // 장수거북: 2마리 -> 3마리
+          // 3) 고래상어·대형 외양 상어·개복치·산갈치
+          whaleshark: 3,             // 고래상어: 1마리 -> 3마리
+          sunfish: 3,                // 개복치: 1마리 -> 3마리
+          hammerhead: 3,             // 귀상어: 1마리 -> 3마리
+          thresher: 2,               // 환도상어: 1마리 -> 2마리
+          greatwhite: 2,             // 백상아리: 1마리 -> 2마리
+          sawshark: 3,               // 톱상어: 2마리 -> 3마리
+          oarfish: 3,                // 산갈치: 2마리 -> 3마리
+          sturgeon: 2,               // 철갑상어: 2마리
+          leatherback: 3,            // 장수거북: 2마리 -> 3마리
 
-      // 4) 심해 고유 생물 증원
-      angler: 5,                 // 초롱아귀: 4마리 -> 5마리
-      dumbooctopus: 5,           // 덤보문어: 4마리 -> 5마리
-      nautilus: 5,               // 앵무조개: 4마리 -> 5마리
-      phantom_queen_jelly: 3,    // 심해 여왕해파리: 2마리 -> 3마리
-      kelpgrouper: 3,
-      snowcrab: 3,
-      redkingcrab: 3,
-      octopus: 3
-    };
+          // 4) 심해 고유 생물 증원
+          angler: 5,                 // 초롱아귀: 4마리 -> 5마리
+          dumbooctopus: 5,           // 덤보문어: 4마리 -> 5마리
+          nautilus: 5,               // 앵무조개: 4마리 -> 5마리
+          phantom_queen_jelly: 3,    // 심해 여왕해파리: 2마리 -> 3마리
+          kelpgrouper: 3,
+          snowcrab: 3,
+          redkingcrab: 3,
+          octopus: 3
+        };
 
     const spawnSingleSpec = (spec) => {
       const zKey = spec.depthZone || 'reef';
@@ -8853,18 +8894,29 @@ class SeaCreaturesManager {
       const isSmallReefSchooler = !isJellyLike && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 0.58 && (zKey === 'reef' || zKey === 'estuary' || zKey === 'pelagic');
       const isMultiSchoolSpecies = !isJellyLike && (schoolCnt >= 3 || isSmallReefSchooler) && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
       const boostedSchoolCnt = schoolCnt > 1
-        ? Math.min(5, Math.max(3, Math.round(schoolCnt * 0.85)))
+        ? (isOceanDiet ? Math.min(3, Math.max(2, Math.round(schoolCnt * 0.5))) : Math.min(5, Math.max(3, Math.round(schoolCnt * 0.85))))
         : 1;
 
       if (isMultiSchoolSpecies) {
-        // 어군당 마릿수를 3~4마리로 완화하고 얕은 라군 배치를 25%(slot % 4 === 1)로 줄여 외곽 경사면·심해 산호 화원으로 분산
-        const perSchoolCount = Math.min(4, Math.max(3, Math.round(Math.max(3, schoolCnt) * 0.72)));
+        // 개발계(isOceanDiet)에서는 종당 1개 어군(2~3마리)으로 절반 감축하고 3개 수심대에 고르게 분산!
+        const perSchoolCount = isOceanDiet
+          ? Math.min(3, Math.max(2, Math.round(schoolCnt * 0.5)))
+          : Math.min(4, Math.max(3, Math.round(Math.max(3, schoolCnt) * 0.72)));
         const allowLagoonShoal = (spec.sizeScale || 1) <= 0.50 && (zKey === 'reef' || zKey === 'estuary') && (slot % 4 === 1);
-        for (let sIdx = 0; sIdx < 2; sIdx++) {
-          const isLagoon = sIdx === 0 && allowLagoonShoal;
-          const isOuterSlope = sIdx === 0 && !allowLagoonShoal;
-          const isDeepReef = sIdx === 1;
-          const curSchoolSize = isDeepReef ? Math.max(3, Math.round(perSchoolCount * 0.9)) : perSchoolCount;
+        const schoolGroupCount = isOceanDiet ? 1 : 2;
+        for (let sIdx = 0; sIdx < schoolGroupCount; sIdx++) {
+          const isLagoon = isOceanDiet
+            ? (sIdx === 0 && (slot % 3 === 1))
+            : (sIdx === 0 && allowLagoonShoal);
+          const isOuterSlope = isOceanDiet
+            ? (sIdx === 0 && (slot % 3 === 2))
+            : (sIdx === 0 && !allowLagoonShoal);
+          const isDeepReef = isOceanDiet
+            ? (sIdx === 0 && (slot % 3 === 0))
+            : (sIdx === 1);
+          const curSchoolSize = isOceanDiet
+            ? perSchoolCount
+            : (isDeepReef ? Math.max(3, Math.round(perSchoolCount * 0.9)) : perSchoolCount);
           const schoolGroup = {
             id: `school_${spec.id}_${sIdx}`,
             speciesId: spec.id,
@@ -8905,15 +8957,19 @@ class SeaCreaturesManager {
         : deepAbundanceMap[spec.id]
         ? deepAbundanceMap[spec.id]
         : spec.shape === 'penguin'
-        ? 3
+        ? (isOceanDiet ? 2 : 3)
         : dolphinPodSet.has(spec.id)
-        ? 3
+        ? (isOceanDiet ? 2 : 3)
         : cetaceanPairSet.has(spec.id)
-        ? 2
+        ? (isOceanDiet ? 1 : 2)
         : isJellyLike
-        ? (spec.id === 'moonjelly' || spec.id === 'clione' ? 4 : (spec.sizeScale <= 1.25 ? 3 : 2))
+        ? (isOceanDiet
+            ? (spec.id === 'moonjelly' || spec.id === 'clione' ? 2 : 1)
+            : (spec.id === 'moonjelly' || spec.id === 'clione' ? 4 : (spec.sizeScale <= 1.25 ? 3 : 2)))
         : boostedSchoolCnt > 1
         ? boostedSchoolCnt
+        : isOceanDiet
+        ? 1
         : hideoutDwellerSet.has(spec.id)
         ? 2
         : livelyReefOrKelpSet.has(spec.id)
