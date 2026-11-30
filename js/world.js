@@ -608,6 +608,8 @@ class IslandOceanWorld {
 
     this.seaweeds = [];
     this.kelpRibbons = [];
+    this.coralArchways = [];
+    this.bioJellyGardens = [];
     this.shoreWaves = [];
     this.interactiveProps = [];
     this.godRays = [];
@@ -11036,6 +11038,13 @@ class IslandOceanWorld {
     return false;
   }
 
+  _isOceanRideAndFantasyBiomeFeatureOn() {
+    if (typeof window !== 'undefined' && window.Game && window.Game.FEATURES) {
+      return window.Game.FEATURES.oceanRideAndFantasyBiome === true;
+    }
+    return false;
+  }
+
   // [개발계 선적용] 메인 해변 앞바다 3D 다인승 '대왕 분홍 해파리 트램펄린' & 상공 28m '황금 별구름'
   _buildJellyfishTrampoline() {
     if (!this._isJellyfishTrampolineFeatureOn()) {
@@ -12171,6 +12180,27 @@ class IslandOceanWorld {
       });
     }
 
+    // 7. [개발계 선적용] 3대 환상 수중 생태계 비경 (거대 발광 감태 숲길 · 살아있는 산호 돌문 아치 · 심해 반응형 야광 해파리 화원)
+    if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
+      tasks.push(() => {
+        this._buildGiantKelpForestGroves();
+      });
+      tasks.push(() => {
+        const archSpecs = [
+          [0.82, 34.0],
+          [1.56, 38.2],
+          [2.38, 33.8],
+          [4.72, 42.5]
+        ];
+        for (let i = 0; i < archSpecs.length; i++) {
+          this._createLivingCoralArchway(archSpecs[i][0], archSpecs[i][1], i);
+        }
+      });
+      tasks.push(() => {
+        this._buildBioluminescentJellySanctuaries();
+      });
+    }
+
     // 마지막 작업: 수중 산호 그룹 정적 병합 및 완료 마킹
     tasks.push(() => {
       this._compactPublicUnderwaterCoralGroup();
@@ -12178,6 +12208,508 @@ class IslandOceanWorld {
     });
 
     this._underwaterBuildQueue = tasks;
+  }
+
+  // [비경 1] 해저에서 수면까지 솟아오르는 3대 「거대 황금 감태·미역 숲 오솔길 군락」
+  _buildGiantKelpForestGroves() {
+    if (!this._isOceanRideAndFantasyBiomeFeatureOn()) return;
+    const THREE = window.THREE;
+    const groves = [
+      { centerAng: 0.78, rMin: 31.5, rMax: 41.5, count: 16 },
+      { centerAng: 1.58, rMin: 34.5, rMax: 45.5, count: 18 },
+      { centerAng: 2.42, rMin: 30.5, rMax: 40.5, count: 16 }
+    ];
+    const forestRayGeo = new THREE.CylinderGeometry(3.4, 7.8, 18.5, 28, 1, true);
+
+    for (let gIdx = 0; gIdx < groves.length; gIdx++) {
+      const g = groves[gIdx];
+      const halfPairs = Math.floor(g.count / 2);
+      for (let idx = 0; idx < g.count; idx++) {
+        const pairIdx = Math.floor(idx / 2);
+        const side = (idx % 2 === 0) ? -1 : 1;
+        const u = halfPairs > 1 ? (pairIdx / (halfPairs - 1)) : 0.5;
+        const r = g.rMin + u * (g.rMax - g.rMin) + (idx % 3 - 1) * 0.35;
+        // 완만한 S자 곡선 오솔길 중심선 + 유영 오솔길 폭 3.2m(양옆 ±1.6m 이상)
+        const curveAngOffset = Math.sin(u * Math.PI * 1.3 + gIdx) * 0.045;
+        const pathHalfWidth = 1.6 + (pairIdx % 2) * 0.42;
+        const angOffset = curveAngOffset + (side * pathHalfWidth) / Math.max(28.0, r);
+        const ang = g.centerAng + angOffset;
+        const kx = Math.cos(ang) * r;
+        const kz = Math.sin(ang) * r;
+        const ky = this.getGroundHeight(kx, kz, 'public');
+        if (ky > -2.1) continue;
+
+        this._createWavyKelpCluster(
+          kx,
+          ky,
+          kz,
+          this.publicUnderwaterFloraGroup,
+          'public',
+          1.45 + (idx % 3) * 0.22,
+          true
+        );
+
+        // 바닥 둘레에 부드러운 잘피 풀밭과 리본 해초를 함께 배치해 맨땅이 드러나지 않는 해저 숲 바닥 구성
+        const meadowAng = ang + side * 0.018;
+        const mx = Math.cos(meadowAng) * (r - 0.35);
+        const mz = Math.sin(meadowAng) * (r - 0.35);
+        const my = this.getGroundHeight(mx, mz, 'public');
+        this._createSeagrassMeadowPatch(mx, my, mz, 1.12 + (idx % 3) * 0.14, this.publicUnderwaterFloraGroup, 'public');
+
+        for (let sw = 0; sw < 2; sw++) {
+          const swAng = (idx * 1.7 + sw * Math.PI) % (Math.PI * 2);
+          const swDist = 0.65 + sw * 0.38;
+          const sx = kx + Math.cos(swAng) * swDist;
+          const sz = kz + Math.sin(swAng) * swDist;
+          const sy = this.getGroundHeight(sx, sz, 'public');
+          this._createSeaweed(sx, sy, sz, this.publicUnderwaterFloraGroup, 'public');
+        }
+      }
+
+      // 각 해초 숲 오솔길 머리 위 수면(y = -0.35)에서 숲 바닥까지 비스듬히 쏟아지는 에메랄드·황금 윤슬 햇살 커튼 3줄기씩 총 9줄기
+      for (let rIdx = 0; rIdx < 3; rIdx++) {
+        const ru = (rIdx + 0.5) / 3;
+        const rr = g.rMin + ru * (g.rMax - g.rMin);
+        const rAng = g.centerAng + Math.sin(ru * Math.PI * 1.3 + gIdx) * 0.035;
+        const rx = Math.cos(rAng) * rr;
+        const rz = Math.sin(rAng) * rr;
+        const rayMat = new THREE.MeshBasicMaterial({
+          map: this._sharedRayTex || null,
+          color: 0xb8fff4,
+          transparent: true,
+          opacity: 0.135,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const rayMesh = new THREE.Mesh(forestRayGeo, rayMat);
+        // 상단이 수면(y = -0.35) 근처에 오도록 중심 높이를 -0.35 - 18.5 * 0.5 = -9.6으로 배치
+        rayMesh.position.set(rx, -0.35 - 18.5 * 0.5, rz);
+        rayMesh.rotation.z = 0.14 + (rIdx % 2) * 0.04;
+        rayMesh.rotation.x = -0.07;
+        rayMesh.renderOrder = 2;
+        this.publicSpaceGroup.add(rayMesh);
+        this.godRays.push({
+          mesh: rayMesh,
+          mat: rayMat,
+          baseA: rAng,
+          phase: gIdx * 1.9 + rIdx * 0.85,
+          baseOpacity: 0.135
+        });
+      }
+    }
+  }
+
+  // [비경 2] 생물을 타고 통과하는 4대 「살아있는 수중 산호 돌문 아치 & 은하수 기포 회랑」
+  _createLivingCoralArchway(ang, dist, archIdx = 0) {
+    if (!this._isOceanRideAndFantasyBiomeFeatureOn()) return null;
+    const THREE = window.THREE;
+    const x = Math.cos(ang) * dist;
+    const z = Math.sin(ang) * dist;
+    const y = this.getGroundHeight(x, z, 'public');
+    // 해변에서 바다로 나아가는 유영 동선과 자연스럽게 맞물리도록 아치 통로 정렬
+    const rotY = Math.atan2(x, z) + ((archIdx % 2 === 0) ? 0.16 : -0.16);
+
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.rotation.y = rotY;
+    this.publicSpaceGroup.add(group);
+
+    const archWidth = 7.4;
+    const archHeight = 5.2;
+    const halfSpan = archWidth * 0.5 + 0.65;
+    const reefGeo = this._geos.naturalReefRock || this._geos.rockDodec;
+    const rockColors = ['#7a9bb8', '#89a9c4', '#6d8da8'];
+
+    // 1) 비정형 자연 암초 아치 골격 (13개 암초 바위를 현수선 곡선을 따라 비대칭 스케일·회전각으로 적층)
+    const archNodes = [];
+    for (let i = 0; i < 13; i++) {
+      const u = (i / 12) * 2 - 1; // -1 ~ +1
+      // 현수선(Catenary Arch): y = H * (1 - (cosh(k*u) - 1) / (cosh(k) - 1))
+      const k = 1.45;
+      const catFactor = (Math.cosh(k * u) - 1) / (Math.cosh(k) - 1);
+      const localX = u * halfSpan;
+      const localY = Math.max(0.32, (archHeight + 0.55) * (1 - catFactor));
+      const localZ = Math.sin(i * 1.9 + archIdx) * 0.24;
+
+      const rHex = rockColors[(i + archIdx) % rockColors.length];
+      const rMat = this._makeSoftMat(rHex, {
+        soften: 1.0,
+        velvet: false,
+        map: this._liveRockTex,
+        roughness: 0.84
+      });
+      const rockMesh = new THREE.Mesh(reefGeo, rMat);
+      const isKeystone = Math.abs(u) < 0.22;
+      const isBasePillar = Math.abs(u) > 0.72;
+      const sx = isBasePillar ? 1.55 : (isKeystone ? 1.42 : 1.24 + (i % 3) * 0.14);
+      const sy = isBasePillar ? 1.38 : (isKeystone ? 0.96 : 1.12 + (i % 2) * 0.15);
+      const sz = isBasePillar ? 1.48 : (1.18 + ((i + 1) % 3) * 0.12);
+      rockMesh.scale.set(sx, sy, sz);
+      rockMesh.position.set(localX, localY, localZ);
+      rockMesh.rotation.set(
+        (i % 3 - 1) * 0.22,
+        i * 0.58 + archIdx * 0.4,
+        -u * 1.05 + (i % 2 === 0 ? 0.08 : -0.08)
+      );
+      group.add(rockMesh);
+      archNodes.push({ localX, localY, localZ, u });
+    }
+
+    // 좌우 기둥 바닥 충돌만 등록하여 가운데 7.4m x 5.2m 통로는 고래·만타가오리도 막힘 없이 통과!
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    for (const side of [-1, 1]) {
+      const pillarWX = x + cosR * (side * halfSpan);
+      const pillarWZ = z - sinR * (side * halfSpan);
+      this.registerUnderwaterObstacle(pillarWX, y, pillarWZ, 1.35, 3.8, 'public');
+    }
+
+    // 2) 아치 위 살아있는 산호·말미잘·해초 군락
+    const coralPalette = ['#ff8fab', '#72efdd', '#c77dff', '#ffd166', '#48cae4'];
+    const glowCorals = [];
+    const pickNodeIndices = [1, 2, 3, 4, 6, 8, 9, 10, 11];
+    for (let cIdx = 0; cIdx < pickNodeIndices.length; cIdx++) {
+      const node = archNodes[pickNodeIndices[cIdx]];
+      const cA = coralPalette[(cIdx + archIdx) % coralPalette.length];
+      const cB = coralPalette[(cIdx + archIdx + 2) % coralPalette.length];
+      const cC = coralPalette[(cIdx + archIdx + 3) % coralPalette.length];
+      const cx = node.localX * 0.96;
+      const cy = node.localY + 0.58;
+      const cz = node.localZ + ((cIdx % 2 === 0) ? 0.32 : -0.32);
+
+      let createdGrp = null;
+      if (cIdx % 4 === 0) {
+        createdGrp = this._createTableCoral(cx, cy, cz, cA, 0.88 + (cIdx % 2) * 0.14, group, 'none');
+      } else if (cIdx % 4 === 1) {
+        createdGrp = this._createDreamCrystalLotusGarden(cx, cy, cz, cA, cB, cC, 0.82, group, 'none');
+      } else if (cIdx % 4 === 2) {
+        createdGrp = this._createStaghornThicket(cx, cy, cz, cA, cB, 0.86, group, 'none');
+      } else {
+        createdGrp = this._createSoftAnemoneCluster(cx, cy, cz, cA, cB, 0.82, group, 'public', 'none');
+      }
+      if (createdGrp) {
+        createdGrp.traverse((child) => {
+          if (child.isMesh && child.material && child.material.emissive) {
+            glowCorals.push({
+              mat: child.material,
+              baseEmissive: child.material.emissiveIntensity || 0.22
+            });
+          }
+        });
+      }
+    }
+
+    // 아치 안쪽 측면에 해류 방향으로 펼쳐진 대형 부채산호 4개 부착
+    const fanSpecs = [
+      { idx: 2, side: 1, col: '#ff8fab' },
+      { idx: 4, side: 1, col: '#72efdd' },
+      { idx: 8, side: -1, col: '#c77dff' },
+      { idx: 10, side: -1, col: '#ffd166' }
+    ];
+    for (let f = 0; f < fanSpecs.length; f++) {
+      const fs = fanSpecs[f];
+      const node = archNodes[fs.idx];
+      const fx = node.localX - fs.side * 0.72;
+      const fy = node.localY - 0.15;
+      const fz = node.localZ + (f % 2 === 0 ? 0.25 : -0.25);
+      const fanGrp = this._createSeaFan(fx, fy, fz, fs.col, 1.12, fs.side * 1.15, group, 'public', 'none');
+      if (fanGrp) {
+        fanGrp.rotation.z = fs.side * 0.48;
+      }
+    }
+
+    // 아치 천장 아래쪽에 아래로 부드럽게 늘어진 에메랄드 해초 덩굴 6가닥 (물결에 살랑이는 seaweeds 등록)
+    const frondGeo = this._geos.wakameFrond || this._geos.seaweedBlade;
+    const vinePalette = ['#38d992', '#72efdd', '#52e5a8', '#80ed99', '#48cae4', '#a7f3d0'];
+    for (let v = 0; v < 6; v++) {
+      const vu = ((v / 5) - 0.5) * 1.05; // 천장 중앙 ~ 어깨
+      const k = 1.45;
+      const catFactor = (Math.cosh(k * vu) - 1) / (Math.cosh(k) - 1);
+      const vx = vu * halfSpan;
+      const vy = (archHeight + 0.15) * (1 - catFactor) - 0.42;
+      const vz = (v % 2 === 0 ? 0.22 : -0.22);
+      const vHex = vinePalette[(v + archIdx) % vinePalette.length];
+      const vMat = this._makeSoftMat(vHex, {
+        velvet: false,
+        map: this._kelpFrondTex,
+        emissive: new THREE.Color(vHex),
+        emissiveIntensity: 0.24,
+        roughness: 0.38,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide
+      });
+      const vinePivot = new THREE.Group();
+      vinePivot.position.set(vx, vy, vz);
+      const vineLen = 1.25 + (v % 3) * 0.28;
+      const vineMesh = new THREE.Mesh(frondGeo, vMat);
+      vineMesh.scale.set(0.76, vineLen, 0.92);
+      vineMesh.position.y = -vineLen * 0.48;
+      vineMesh.rotation.x = Math.PI;
+      vineMesh.rotation.y = v * 0.65;
+      vinePivot.add(vineMesh);
+      group.add(vinePivot);
+      this.seaweeds.push({
+        spaceId: 'public',
+        mesh: vinePivot,
+        x: x + cosR * vx + sinR * vz,
+        z: z - sinR * vx + cosR * vz,
+        phase: v * 0.95 + archIdx,
+        speed: 1.15 + (v % 3) * 0.18
+      });
+    }
+
+    // 3) 아치 바닥 자개빛 소라 분화구 3개 & 은하수 나선 기포 커튼 48개 & 청록 포인트 라이트
+    const craterMat = this._makeSoftMat('#e0fbfc', {
+      velvet: false,
+      emissive: new THREE.Color('#72efdd'),
+      emissiveIntensity: 0.32,
+      roughness: 0.32
+    });
+    const craterOffsets = [-1.45, 0.0, 1.45];
+    for (let cr = 0; cr < craterOffsets.length; cr++) {
+      const cRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32 + (cr === 1 ? 0.08 : 0), 0.095, 10, 20),
+        craterMat
+      );
+      cRing.rotation.x = Math.PI * 0.5;
+      cRing.position.set(craterOffsets[cr], 0.08, (cr - 1) * 0.18);
+      group.add(cRing);
+    }
+
+    const bubbleCount = 48;
+    const bGeo = new THREE.BufferGeometry();
+    const bPos = new Float32Array(bubbleCount * 3);
+    for (let b = 0; b < bubbleCount; b++) {
+      const hRatio = b / bubbleCount;
+      const spiralAng = b * 0.65;
+      const spiralR = 0.45 + (b % 3) * 0.68;
+      bPos[b * 3] = Math.cos(spiralAng) * spiralR;
+      bPos[b * 3 + 1] = 0.18 + hRatio * (archHeight - 0.35);
+      bPos[b * 3 + 2] = Math.sin(spiralAng) * (0.38 + (b % 2) * 0.25);
+    }
+    bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+    const bMat = new THREE.PointsMaterial({
+      size: 0.22,
+      map: this._sharedBubbleTex || null,
+      color: 0xb8fff8,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    const bubbles = new THREE.Points(bGeo, bMat);
+    group.add(bubbles);
+
+    const light = new THREE.PointLight(0x72efdd, 0.55, 11);
+    light.position.set(0, archHeight * 0.56, 0);
+    group.add(light);
+
+    const archRecord = {
+      x,
+      y,
+      z,
+      rotY,
+      archWidth,
+      archHeight,
+      group,
+      bubbles,
+      light,
+      glowCorals,
+      passCooldown: 0,
+      pulseTimer: 0
+    };
+    this.coralArchways.push(archRecord);
+    return archRecord;
+  }
+
+  // [비경 3] 수심 중간층에서 맥동하며 다이버에게 반응하는 「심해 야광 해파리·별빛 플랑크톤 화원」
+  _buildBioluminescentJellySanctuaries() {
+    if (!this._isOceanRideAndFantasyBiomeFeatureOn()) return;
+    const THREE = window.THREE;
+    const zones = [
+      { ang: 1.18, dist: 53.0 },
+      { ang: 2.05, dist: 55.5 },
+      { ang: 5.35, dist: 52.0 }
+    ];
+    const themes = [
+      { name: 'aurora_mint', main: '#72efdd', sub: '#48cae4' },
+      { name: 'moonlight_violet', main: '#c77dff', sub: '#e0aaff' },
+      { name: 'coral_rose', main: '#ff8fab', sub: '#ffc2d1' }
+    ];
+
+    const bellGeo = new THREE.SphereGeometry(0.68, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const gonadGeo = new THREE.TorusGeometry(0.24, 0.055, 10, 24);
+    const lobeGeo = new THREE.SphereGeometry(0.11, 10, 8);
+    const frondGeo = this._geos.wakameFrond || this._geos.seaweedBlade;
+    const tentacleSegGeo = new THREE.CylinderGeometry(0.016, 0.006, 0.95, 7, 1);
+
+    for (let zIdx = 0; zIdx < zones.length; zIdx++) {
+      const zn = zones[zIdx];
+      const cx = Math.cos(zn.ang) * zn.dist;
+      const cz = Math.sin(zn.ang) * zn.dist;
+
+      // 해파리 군락 주변을 감싸며 반딧불처럼 떠다니는 황금·청록·보랏빛 발광 플랑크톤 입자 구름(180개)
+      const pCount = 180;
+      const pGeo = new THREE.BufferGeometry();
+      const pPos = new Float32Array(pCount * 3);
+      const pCol = new Float32Array(pCount * 3);
+      const planktonCols = [
+        new THREE.Color('#ffd166'),
+        new THREE.Color('#72efdd'),
+        new THREE.Color('#e0aaff')
+      ];
+      for (let p = 0; p < pCount; p++) {
+        const pa = Math.random() * Math.PI * 2;
+        const pr = Math.random() * 10.5;
+        const py = -3.0 - Math.random() * 6.8;
+        pPos[p * 3] = cx + Math.cos(pa) * pr;
+        pPos[p * 3 + 1] = py;
+        pPos[p * 3 + 2] = cz + Math.sin(pa) * pr;
+        const col = planktonCols[p % planktonCols.length];
+        pCol[p * 3] = col.r;
+        pCol[p * 3 + 1] = col.g;
+        pCol[p * 3 + 2] = col.b;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+      const planktonCloud = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({
+          size: 0.24,
+          map: this._sharedBubbleTex || null,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.84,
+          depthWrite: false
+        })
+      );
+      this.publicSpaceGroup.add(planktonCloud);
+
+      // 구역당 7마리씩 총 21마리 고디테일 생체발광 심해 해파리를 수심 중간층(-3.2m ~ -9.5m)에 배치
+      for (let jIdx = 0; jIdx < 7; jIdx++) {
+        const globalIdx = zIdx * 7 + jIdx;
+        const theme = themes[globalIdx % themes.length];
+        const subAng = (jIdx / 7) * Math.PI * 2 + zIdx * 0.85;
+        const subR = jIdx === 0 ? 1.2 : (3.4 + (jIdx % 3) * 2.1);
+        const jx = cx + Math.cos(subAng) * subR;
+        const jz = cz + Math.sin(subAng) * subR;
+        const gY = this.getGroundHeight(jx, jz, 'public');
+        const baseY = Math.max(gY + 2.2, -3.4 - (jIdx % 4) * 1.45 - (zIdx % 2) * 0.45);
+
+        const root = new THREE.Group();
+        root.position.set(jx, baseY, jz);
+        this.publicSpaceGroup.add(root);
+
+        const bellGroup = new THREE.Group();
+        root.add(bellGroup);
+
+        // 바깥쪽 반투명 유리질 우산 갓
+        const bellMat = this._makeSoftMat(theme.main, {
+          velvet: false,
+          emissive: new THREE.Color(theme.main),
+          emissiveIntensity: 0.34,
+          roughness: 0.18,
+          transparent: true,
+          opacity: 0.76,
+          side: THREE.DoubleSide
+        });
+        const bellMesh = new THREE.Mesh(bellGeo, bellMat);
+        bellGroup.add(bellMesh);
+
+        // 안쪽 발광 코어 생식샘 링
+        const coreMat = this._makeSoftMat(theme.sub, {
+          velvet: false,
+          emissive: new THREE.Color(theme.sub),
+          emissiveIntensity: 0.65,
+          roughness: 0.22,
+          transparent: true,
+          opacity: 0.92
+        });
+        const coreRing = new THREE.Mesh(gonadGeo, coreMat);
+        coreRing.rotation.x = Math.PI * 0.5;
+        coreRing.position.y = 0.22;
+        bellGroup.add(coreRing);
+
+        // 갓 둘레 14개의 물결 로브 프릴
+        for (let l = 0; l < 14; l++) {
+          const la = (l / 14) * Math.PI * 2;
+          const lobe = new THREE.Mesh(lobeGeo, coreMat);
+          lobe.scale.set(1.25, 0.52, 0.75);
+          lobe.position.set(Math.cos(la) * 0.64, 0.12, Math.sin(la) * 0.64);
+          lobe.rotation.y = -la;
+          bellGroup.add(lobe);
+        }
+
+        // 갓 아래 중앙의 4가닥 프릴 구완 (Oral Arms)
+        const oralMat = this._makeSoftMat(theme.sub, {
+          velvet: false,
+          map: this._kelpFrondTex,
+          emissive: new THREE.Color(theme.main),
+          emissiveIntensity: 0.46,
+          roughness: 0.30,
+          transparent: true,
+          opacity: 0.78,
+          side: THREE.DoubleSide
+        });
+        const oralArms = [];
+        for (let oa = 0; oa < 4; oa++) {
+          const oaAng = (oa / 4) * Math.PI * 2 + 0.4;
+          const armPivot = new THREE.Group();
+          armPivot.position.set(Math.cos(oaAng) * 0.16, 0.14, Math.sin(oaAng) * 0.16);
+          const armMesh = new THREE.Mesh(frondGeo, oralMat);
+          armMesh.scale.set(0.42, 0.92, 0.85);
+          armMesh.position.y = -0.46;
+          armMesh.rotation.x = Math.PI;
+          armMesh.rotation.y = oaAng;
+          armPivot.add(armMesh);
+          root.add(armPivot);
+          oralArms.push(armPivot);
+        }
+
+        // 바깥 테두리에서 아래로 길게 드리워진 8가닥의 생체발광 촉수
+        const tentacles = [];
+        for (let t = 0; t < 8; t++) {
+          const ta = (t / 8) * Math.PI * 2;
+          const tPivot = new THREE.Group();
+          tPivot.position.set(Math.cos(ta) * 0.56, 0.10, Math.sin(ta) * 0.56);
+          const tUpper = new THREE.Mesh(tentacleSegGeo, coreMat);
+          tUpper.position.y = -0.47;
+          tPivot.add(tUpper);
+
+          const tLowerPivot = new THREE.Group();
+          tLowerPivot.position.y = -0.92;
+          const tLower = new THREE.Mesh(tentacleSegGeo, coreMat);
+          tLower.scale.set(0.75, 0.95, 0.75);
+          tLower.position.y = -0.45;
+          tLowerPivot.add(tLower);
+          tPivot.add(tLowerPivot);
+
+          root.add(tPivot);
+          tentacles.push({ pivot: tPivot, lower: tLowerPivot, angle: ta, offset: t * 0.78 });
+        }
+
+        const jScale = 0.92 + (jIdx % 3) * 0.16;
+        root.scale.setScalar(jScale);
+
+        this.bioJellyGardens.push({
+          x: jx,
+          y: baseY,
+          z: jz,
+          baseY,
+          root,
+          bellGroup,
+          bellMat,
+          coreMat,
+          oralMat,
+          oralArms,
+          tentacles,
+          planktonCloud: jIdx === 0 ? planktonCloud : null,
+          phase: globalIdx * 0.92,
+          glowBoost: 0,
+          reboundY: 0
+        });
+      }
+    }
   }
 
   _buildUnderwaterProps() {
@@ -13965,10 +14497,12 @@ class IslandOceanWorld {
   }
 
   // 해초 숲 비밀 명소에서는 거목 숲으로, 공개 바다와 산호 정원에서는 싱그러운 에메랄드·연초록 미역·다시마로 너울거리는 3단 엽체!
-  _createWavyKelpCluster(x, y, z, parentGroup = null, spaceId = 'public', tallScale = 1.0) {
+  _createWavyKelpCluster(x, y, z, parentGroup = null, spaceId = 'public', tallScale = 1.0, isGiantForestGrove = false) {
     const THREE = window.THREE;
     const isSanctuaryForest = spaceId === 'kelp_forest';
-    const kelpColors = isSanctuaryForest
+    const kelpColors = isGiantForestGrove
+      ? ['#2ec4b6', '#38d992', '#52e5a8', '#80ed99', '#48cae4', '#a7f3d0']
+      : isSanctuaryForest
       ? ['#34d399', '#52b788', '#74c69d', '#48cae4', '#80ed99', '#a7f3d0']
       : ['#38d992', '#56e3a4', '#3ec9a2', '#74ebb4', '#4cd4b6'];
     const root = new THREE.Group();
@@ -13980,7 +14514,7 @@ class IslandOceanWorld {
       reefGeo,
       this._makeSoftMat(isSanctuaryForest ? '#40916c' : '#96cae0', { soften: 1.0, velvet: false, map: this._liveRockTex, roughness: 0.86 })
     );
-    holdfast.scale.set(0.46, 0.18, 0.42);
+    holdfast.scale.set(isGiantForestGrove ? 0.68 : 0.46, isGiantForestGrove ? 0.24 : 0.18, isGiantForestGrove ? 0.62 : 0.42);
     holdfast.position.y = 0.03;
     holdfast.rotation.y = x * 0.7;
     root.add(holdfast);
@@ -13989,13 +14523,35 @@ class IslandOceanWorld {
     const bladderMat = this._makeSoftMat(isSanctuaryForest ? '#d8f3dc' : '#c6f5e2', {
       velvet: false,
       emissive: new THREE.Color(isSanctuaryForest ? '#74e3b8' : '#65dfb2'),
-      emissiveIntensity: isSanctuaryForest ? 0.26 : 0.14,
-      roughness: isSanctuaryForest ? 0.28 : 0.42
+      emissiveIntensity: (isSanctuaryForest || isGiantForestGrove) ? 0.28 : 0.14,
+      roughness: (isSanctuaryForest || isGiantForestGrove) ? 0.28 : 0.42
     });
+    const goldSporeMat = isGiantForestGrove
+      ? this._makeSoftMat('#fff1b8', {
+          velvet: false,
+          emissive: new THREE.Color('#ffd166'),
+          emissiveIntensity: 0.48,
+          roughness: 0.22,
+          transparent: true,
+          opacity: 0.92
+        })
+      : null;
+    const mintSporeMat = isGiantForestGrove
+      ? this._makeSoftMat('#c8fff4', {
+          velvet: false,
+          emissive: new THREE.Color('#72efdd'),
+          emissiveIntensity: 0.48,
+          roughness: 0.22,
+          transparent: true,
+          opacity: 0.92
+        })
+      : null;
 
     const frondGeo = this._geos.wakameFrond || this._geos.seaweedBlade;
-    const maxAllowedTotalH = Math.max(0.68, Math.abs(y) - 0.88);
-    const stalkCount = 3;
+    const maxAllowedTotalH = isGiantForestGrove
+      ? Math.max(2.4, Math.min(9.6, Math.abs(y) - 0.52))
+      : Math.max(0.68, Math.abs(y) - 0.88);
+    const stalkCount = isGiantForestGrove ? 5 : 3;
     const stalks = [];
 
     for (let s = 0; s < stalkCount; s++) {
@@ -14006,19 +14562,21 @@ class IslandOceanWorld {
           velvet: false,
           map: this._kelpFrondTex,
           emissive: new THREE.Color(cHex),
-          emissiveIntensity: isSanctuaryForest ? 0.14 : 0.12,
+          emissiveIntensity: isGiantForestGrove ? 0.18 : (isSanctuaryForest ? 0.14 : 0.12),
           roughness: isSanctuaryForest ? 0.38 : 0.46,
           transparent: true,
           opacity: isSanctuaryForest ? 0.94 : 0.92,
           side: THREE.DoubleSide
         }
       );
-      const rawSegLen = (0.86 + (s % 3) * 0.20 + Math.random() * 0.18) * tallScale;
-      const segLen = Math.min(rawSegLen, maxAllowedTotalH / 2.75);
-      const widthScale = (1.02 + (s % 3) * 0.16) * (isSanctuaryForest ? 1.48 : 1.04);
+      const rawSegLen = isGiantForestGrove
+        ? (1.45 + (s % 3) * 0.34 + Math.random() * 0.26) * tallScale
+        : (0.86 + (s % 3) * 0.20 + Math.random() * 0.18) * tallScale;
+      const segLen = Math.min(rawSegLen, maxAllowedTotalH / (isGiantForestGrove ? 2.65 : 2.75));
+      const widthScale = (1.02 + (s % 3) * 0.16) * (isSanctuaryForest ? 1.48 : (isGiantForestGrove ? 1.42 : 1.04));
 
       const spreadAng = (s / stalkCount) * Math.PI * 2 + 0.3;
-      const spreadR = s === 0 ? 0.08 : (0.30 + (s % 2) * 0.18);
+      const spreadR = s === 0 ? 0.08 : (isGiantForestGrove ? (0.36 + (s % 3) * 0.16) : (0.30 + (s % 2) * 0.18));
 
       // 감태·미역 줄기가 직선 막대처럼 서지 않고 바깥쪽으로 부드럽게 아치를 그리며 펼쳐지도록 기울임 부여!
       const seg1 = new THREE.Group();
@@ -14030,11 +14588,32 @@ class IslandOceanWorld {
       m1.rotation.x = s === 0 ? 0.08 : 0.18;
       seg1.add(m1);
 
+      if (isGiantForestGrove) {
+        for (const side of [-1, 1]) {
+          const sLeaf1 = new THREE.Mesh(frondGeo, mat);
+          sLeaf1.scale.set(widthScale * 0.72, segLen * 0.64, 0.94);
+          sLeaf1.position.set(Math.cos(spreadAng) * 0.05, segLen * (side > 0 ? 0.56 : 0.38), Math.sin(spreadAng) * 0.05);
+          sLeaf1.rotation.y = spreadAng + side * 0.82;
+          sLeaf1.rotation.x = 0.42;
+          seg1.add(sLeaf1);
+        }
+      }
+
       if (bladderMat) {
         const b1 = new THREE.Mesh(this._geos.kelpBladder, bladderMat);
-        b1.scale.setScalar(isSanctuaryForest ? 0.55 : 0.42);
+        b1.scale.setScalar((isSanctuaryForest || isGiantForestGrove) ? 0.58 : 0.42);
         b1.position.set(0.04, segLen * 0.88, 0.03);
         seg1.add(b1);
+      }
+      if (isGiantForestGrove && goldSporeMat && mintSporeMat) {
+        const podMat1 = (s % 2 === 0) ? goldSporeMat : mintSporeMat;
+        for (let p = 0; p < 3; p++) {
+          const pAng = spreadAng + (p - 1) * 0.65;
+          const pod = new THREE.Mesh(this._geos.kelpBladder, podMat1);
+          pod.scale.setScalar(0.46 - p * 0.05);
+          pod.position.set(Math.cos(pAng) * 0.14, segLen * (0.76 + p * 0.06), Math.sin(pAng) * 0.14);
+          seg1.add(pod);
+        }
       }
 
       const seg2 = new THREE.Group();
@@ -14048,10 +14627,10 @@ class IslandOceanWorld {
 
       // 감태(Ecklonia) 특유의 좌우로 풍성하게 갈라져 드리워진 날개 곁잎(측엽) 표현!
       if (!isSanctuaryForest) {
-        for (const side of (s % 2 === 0 ? [-1, 1] : [1])) {
+        for (const side of ((isGiantForestGrove || s % 2 === 0) ? [-1, 1] : [1])) {
           const sideLeaf = new THREE.Mesh(frondGeo, mat);
-          sideLeaf.scale.set(widthScale * 0.76, segLen * 0.70, 0.95);
-          sideLeaf.position.set(Math.cos(spreadAng) * 0.06, segLen * (side > 0 ? 0.42 : 0.28), Math.sin(spreadAng) * 0.06);
+          sideLeaf.scale.set(widthScale * (isGiantForestGrove ? 0.84 : 0.76), segLen * 0.72, 0.95);
+          sideLeaf.position.set(Math.cos(spreadAng) * 0.06, segLen * (side > 0 ? 0.44 : 0.28), Math.sin(spreadAng) * 0.06);
           sideLeaf.rotation.y = spreadAng + side * 0.85;
           sideLeaf.rotation.x = 0.46;
           seg2.add(sideLeaf);
@@ -14060,9 +14639,19 @@ class IslandOceanWorld {
 
       if (bladderMat) {
         const b2 = new THREE.Mesh(this._geos.kelpBladder, bladderMat);
-        b2.scale.setScalar(isSanctuaryForest ? 0.48 : 0.36);
+        b2.scale.setScalar((isSanctuaryForest || isGiantForestGrove) ? 0.52 : 0.36);
         b2.position.set(-0.03, segLen * 0.84, 0.03);
         seg2.add(b2);
+      }
+      if (isGiantForestGrove && goldSporeMat && mintSporeMat) {
+        const podMat2 = (s % 2 === 1) ? goldSporeMat : mintSporeMat;
+        for (let p = 0; p < 3; p++) {
+          const pAng = spreadAng + 0.48 + (p - 1) * 0.62;
+          const pod = new THREE.Mesh(this._geos.kelpBladder, podMat2);
+          pod.scale.setScalar(0.42 - p * 0.04);
+          pod.position.set(Math.cos(pAng) * 0.13, segLen * (0.74 + p * 0.06), Math.sin(pAng) * 0.13);
+          seg2.add(pod);
+        }
       }
       seg1.add(seg2);
 
@@ -14074,6 +14663,16 @@ class IslandOceanWorld {
       m3.rotation.y = spreadAng - 0.36;
       m3.rotation.x = 0.26;
       seg3.add(m3);
+      if (isGiantForestGrove) {
+        for (const side of [-1, 1]) {
+          const sLeaf3 = new THREE.Mesh(frondGeo, mat);
+          sLeaf3.scale.set(widthScale * 0.68, segLen * 0.62, 0.92);
+          sLeaf3.position.set(0, segLen * (side > 0 ? 0.48 : 0.30), 0);
+          sLeaf3.rotation.y = spreadAng - 0.36 + side * 0.78;
+          sLeaf3.rotation.x = 0.48;
+          seg3.add(sLeaf3);
+        }
+      }
       seg2.add(seg3);
 
       if (window.Game.BatchUtils) {
@@ -14098,7 +14697,7 @@ class IslandOceanWorld {
     root.updateMatrix();
     root.matrixAutoUpdate = false;
     targetKelpGrp.add(root);
-    this.registerUnderwaterObstacle(x, y, z, isSanctuaryForest ? 0.86 : 0.62, Math.min(2.2, maxAllowedTotalH * 0.72), spaceId);
+    this.registerUnderwaterObstacle(x, y, z, (isSanctuaryForest || isGiantForestGrove) ? 0.86 : 0.62, Math.min(2.2, maxAllowedTotalH * 0.72), spaceId);
     this.kelpRibbons.push({
       spaceId,
       root,
@@ -14106,7 +14705,11 @@ class IslandOceanWorld {
       z,
       stalks,
       phase: Math.random() * Math.PI * 2,
-      speed: 0.88 + Math.random() * 0.38
+      speed: 0.88 + Math.random() * 0.38,
+      isGiantForestGrove: Boolean(isGiantForestGrove),
+      sphereLiftY: isGiantForestGrove ? maxAllowedTotalH * 0.48 : 1.8,
+      sphereRadius: isGiantForestGrove ? Math.max(5.2, maxAllowedTotalH * 0.68) : 4.4,
+      partingBubbleCooldown: 0
     });
     return root;
   }
@@ -15573,8 +16176,8 @@ class IslandOceanWorld {
         if (kp.root) {
           let shouldVis = d2 <= visDistSq;
           if (shouldVis && hasFrustum) {
-            this._floraSphere.center.set(kp.x, (kp.root.position ? kp.root.position.y : -5.0) + 1.8, kp.z);
-            this._floraSphere.radius = 4.4;
+            this._floraSphere.center.set(kp.x, (kp.root.position ? kp.root.position.y : -5.0) + (kp.sphereLiftY || 1.8), kp.z);
+            this._floraSphere.radius = kp.sphereRadius || 4.4;
             shouldVis = this._floraFrustum.intersectsSphere(this._floraSphere);
           }
           if (shouldVis && !kp.root.visible) {
@@ -15594,16 +16197,25 @@ class IslandOceanWorld {
         const kelpGust = gustGlobal * (0.74 + 0.32 * Math.sin(swellT * 0.68 + spatialLag * 0.5));
         const currentLeanZ = Math.sin(swellT * 0.9 + spatialLag) * 0.07;
         const currentLeanX = Math.cos(swellT * 0.76 - spatialLag) * 0.048;
+        let partRotX = 0;
+        let partRotZ = 0;
+        if (isUnderwater && d2 < 4.2 * 4.2 && this._isOceanRideAndFantasyBiomeFeatureOn()) {
+          const dist = Math.max(0.05, Math.sqrt(d2));
+          const pushFactor = (1 - dist / 4.2) * 0.36;
+          // 플레이어 반대 방향(dx = kp.x - px, dz = kp.z - pz)으로 해초 줄기가 부드럽게 갈라지며 휘어짐
+          partRotZ = -(dx / dist) * pushFactor;
+          partRotX = (dz / dist) * pushFactor;
+        }
         for (let s = 0; s < kp.stalks.length; s++) {
           const st = kp.stalks[s];
           const w = baseT + st.offset;
           const flutter = d2 < 34 * 34 ? Math.sin(w * 1.87 + s) * 0.045 : 0;
-          st.seg1.rotation.z = currentLeanZ * 0.6 + (Math.sin(w) * 0.13 + flutter * 0.5) * kelpGust;
-          st.seg1.rotation.x = currentLeanX * 0.6 + Math.cos(w * 0.77) * 0.08 * kelpGust;
-          st.seg2.rotation.z = currentLeanZ * 0.9 + (Math.sin(w - 0.92) * 0.20 + flutter * 0.8) * kelpGust;
-          st.seg2.rotation.x = currentLeanX * 0.9 + Math.cos(w * 0.77 - 0.92) * 0.115 * kelpGust;
-          st.seg3.rotation.z = currentLeanZ * 1.15 + (Math.sin(w - 1.85) * 0.27 + flutter * 1.15) * kelpGust;
-          st.seg3.rotation.x = currentLeanX * 1.15 + Math.cos(w * 0.77 - 1.85) * 0.145 * kelpGust;
+          st.seg1.rotation.z = currentLeanZ * 0.6 + (Math.sin(w) * 0.13 + flutter * 0.5) * kelpGust + partRotZ * 0.65;
+          st.seg1.rotation.x = currentLeanX * 0.6 + Math.cos(w * 0.77) * 0.08 * kelpGust + partRotX * 0.65;
+          st.seg2.rotation.z = currentLeanZ * 0.9 + (Math.sin(w - 0.92) * 0.20 + flutter * 0.8) * kelpGust + partRotZ * 1.0;
+          st.seg2.rotation.x = currentLeanX * 0.9 + Math.cos(w * 0.77 - 0.92) * 0.115 * kelpGust + partRotX * 1.0;
+          st.seg3.rotation.z = currentLeanZ * 1.15 + (Math.sin(w - 1.85) * 0.27 + flutter * 1.15) * kelpGust + partRotZ * 1.25;
+          st.seg3.rotation.x = currentLeanX * 1.15 + Math.cos(w * 0.77 - 1.85) * 0.145 * kelpGust + partRotX * 1.25;
         }
       }
     }
@@ -15655,7 +16267,8 @@ class IslandOceanWorld {
       r.mesh.visible = showGodRays;
       if (showGodRays) {
         r.mesh.rotation.y = r.phase + this.time * 0.042;
-        r.mesh.material.opacity = baseRayOp + Math.sin(this.time * 0.78 + r.phase) * 0.018;
+        const rayBase = typeof r.baseOpacity === 'number' ? r.baseOpacity : baseRayOp;
+        r.mesh.material.opacity = rayBase + Math.sin(this.time * 0.78 + r.phase) * 0.018;
       }
     }
 
@@ -15720,6 +16333,127 @@ class IslandOceanWorld {
     } else if (this.underwaterBubbleSpring && this.underwaterBubbleSpring.light) {
       this.underwaterBubbleSpring.light.visible = true;
       this.underwaterBubbleSpring.light.intensity = 0;
+    }
+
+    // [개발계 선적용] 4대 살아있는 수중 산호 돌문 아치(나선 기포 & 통과 발광 파동) 및 3대 심해 야광 해파리 화원 실시간 애니메이션
+    if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
+      const py = (playerPos && typeof playerPos.y === 'number') ? playerPos.y : 0;
+      if (this.coralArchways && this.coralArchways.length > 0) {
+        for (let i = 0; i < this.coralArchways.length; i++) {
+          const arch = this.coralArchways[i];
+          if (!arch || !arch.group) continue;
+          arch.group.visible = Boolean(isPublic);
+          if (!isPublic) continue;
+          if (arch.passCooldown > 0) arch.passCooldown = Math.max(0, arch.passCooldown - dt);
+          if (arch.pulseTimer > 0) arch.pulseTimer = Math.max(0, arch.pulseTimer - dt);
+
+          const adx = px - arch.x;
+          const adz = pz - arch.z;
+          const aDist = Math.hypot(adx, adz);
+          if (aDist < 3.6 && py < -0.6 && py > arch.y - 0.5 && arch.passCooldown <= 0) {
+            arch.passCooldown = 4.0;
+            arch.pulseTimer = 1.8;
+            if (typeof window !== 'undefined' && window.oceanApp) {
+              const app = window.oceanApp;
+              if (app.creaturesMgr && typeof app.creaturesMgr.spawnBubbleRing === 'function') {
+                app.creaturesMgr.spawnBubbleRing({ x: arch.x, y: Math.max(arch.y + 1.5, py), z: arch.z }, true);
+              }
+              if (app.sound && typeof app.sound.playBubbleRing === 'function') {
+                app.sound.playBubbleRing({ x: arch.x, y: py, z: arch.z });
+              }
+            }
+          }
+
+          const pulseEnv = arch.pulseTimer > 0 ? Math.sin((arch.pulseTimer / 1.8) * Math.PI) : 0;
+          if (arch.light) {
+            arch.light.visible = Boolean(hasSubmergedFocus && aDist < 54);
+            arch.light.intensity = (hasSubmergedFocus && aDist < 54)
+              ? (0.55 + Math.sin(this.time * 2.4 + i) * 0.08 + pulseEnv * 1.15)
+              : 0;
+          }
+          if (arch.glowCorals && arch.glowCorals.length > 0 && (pulseEnv > 0 || aDist < 32)) {
+            for (let g = 0; g < arch.glowCorals.length; g++) {
+              const gc = arch.glowCorals[g];
+              if (gc && gc.mat) {
+                gc.mat.emissiveIntensity = gc.baseEmissive + pulseEnv * 0.65;
+              }
+            }
+          }
+          if (arch.bubbles && aDist < 68) {
+            arch.bubbles.rotation.y = this.time * 0.55 + i;
+            const bPos = arch.bubbles.geometry.attributes.position;
+            const maxH = (arch.archHeight || 5.2) - 0.25;
+            for (let b = 0; b < bPos.count; b++) {
+              let by = bPos.getY(b) + dt * (0.95 + (b % 3) * 0.25 + pulseEnv * 1.2);
+              if (by > maxH) by = 0.16;
+              bPos.setY(b, by);
+            }
+            bPos.needsUpdate = true;
+          }
+        }
+      }
+
+      if (this.bioJellyGardens && this.bioJellyGardens.length > 0) {
+        const t = this.time;
+        for (let i = 0; i < this.bioJellyGardens.length; i++) {
+          const j = this.bioJellyGardens[i];
+          if (!j || !j.root) continue;
+          j.root.visible = Boolean(isPublic);
+          if (j.planktonCloud) {
+            j.planktonCloud.visible = Boolean(isPublic && isUnderwater);
+            if (isPublic && isUnderwater) {
+              j.planktonCloud.rotation.y = t * 0.035;
+              j.planktonCloud.position.y = Math.sin(t * 1.1 + j.phase) * 0.24;
+            }
+          }
+          if (!isPublic) continue;
+
+          const jDist = Math.hypot(px - j.x, py - j.y, pz - j.z);
+          if (jDist > 92) continue;
+
+          const isNearPlayer = jDist < 4.2;
+          const targetBoost = isNearPlayer ? (1 - jDist / 4.2) : 0;
+          j.glowBoost = (j.glowBoost || 0) + (targetBoost - (j.glowBoost || 0)) * Math.min(1, dt * 6.5);
+          const targetRebound = isNearPlayer ? Math.sin(t * 7.5 + j.phase) * 0.18 * targetBoost : 0;
+          j.reboundY = (j.reboundY || 0) + (targetRebound - (j.reboundY || 0)) * Math.min(1, dt * 8.0);
+
+          const squash = 1 + Math.sin(t * 2.3 + j.phase) * 0.16 + j.glowBoost * 0.08 * Math.sin(t * 6.2);
+          if (j.bellGroup) {
+            const invSqrt = 1 / Math.sqrt(Math.max(0.5, squash));
+            j.bellGroup.scale.set(invSqrt, squash, invSqrt);
+          }
+
+          j.y = j.baseY + Math.sin(t * 1.35 + j.phase) * 0.42 + j.reboundY;
+          j.root.position.y = j.y;
+          j.root.rotation.y = Math.sin(t * 0.45 + j.phase) * 0.35;
+          j.root.rotation.z = Math.sin(t * 0.9 + j.phase) * 0.08;
+
+          const glowMult = 1 + j.glowBoost * 1.2; // 4.2m 이내 최대 2.2배 발광 증폭
+          if (j.bellMat) j.bellMat.emissiveIntensity = 0.34 * glowMult;
+          if (j.coreMat) j.coreMat.emissiveIntensity = 0.65 * glowMult;
+          if (j.oralMat) j.oralMat.emissiveIntensity = 0.46 * glowMult;
+
+          if (j.oralArms) {
+            for (let oa = 0; oa < j.oralArms.length; oa++) {
+              const arm = j.oralArms[oa];
+              arm.rotation.x = Math.sin(t * 2.4 + j.phase + oa) * 0.18;
+              arm.rotation.z = Math.cos(t * 2.1 + j.phase + oa) * 0.18;
+            }
+          }
+          if (j.tentacles) {
+            for (let ti = 0; ti < j.tentacles.length; ti++) {
+              const tc = j.tentacles[ti];
+              const tw = t * 2.6 + j.phase + tc.offset;
+              tc.pivot.rotation.x = Math.sin(tw) * 0.22;
+              tc.pivot.rotation.z = Math.cos(tw * 0.9) * 0.22;
+              if (tc.lower) {
+                tc.lower.rotation.x = Math.sin(tw - 0.85) * 0.32;
+                tc.lower.rotation.z = Math.cos(tw * 0.9 - 0.85) * 0.32;
+              }
+            }
+          }
+        }
+      }
     }
 
     // 메인 해변(9.2, 2.2) 모닥불 & 통나무·조개방석 라운지 불꽃·불티 애니메이션

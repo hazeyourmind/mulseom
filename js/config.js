@@ -73,7 +73,8 @@
         axolotlFortune: true,         // 분홍 우파루파 점술사 바다 궁합·전생 카드 (개발계 선적용)
         bookRevealAndMilestones: true, // 도감 88종 전면 공개·스탬프·마일스톤 칭호 (개발계 선적용)
         uiDietV443: true,             // 모바일·PC 화면 시야 확보 UI 다이어트 (개발계 선적용)
-        jellyfishTrampoline: true     // 대왕 분홍 해파리 5단 스카이 트램펄린 & 28m 별구름 (개발계 선적용)
+        jellyfishTrampoline: true,    // 대왕 분홍 해파리 5단 스카이 트램펄린 & 28m 별구름 (개발계 선적용)
+        oceanRideAndFantasyBiome: true // 바다 생물 직접 조종 라이딩 & 3대 환상 수중 생태계 비경 (개발계 선적용)
       },
       showEnvBadge: true
     },
@@ -100,7 +101,8 @@
         axolotlFortune: true,
         bookRevealAndMilestones: true,
         uiDietV443: true,
-        jellyfishTrampoline: true
+        jellyfishTrampoline: true,
+        oceanRideAndFantasyBiome: false
       },
       showEnvBadge: false
     }

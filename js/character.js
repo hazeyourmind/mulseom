@@ -5985,7 +5985,10 @@ class CuteCharacter {
       swingAngle = 0,
       turnRoll = 0.0,
       verticalPitch = 0.0,
-      swimStyle = this.swimStyle
+      swimStyle = this.swimStyle,
+      isRidingCreature = false,
+      rideArchetype = 'dorsal_grip',
+      rideBoostRatio = 0.0
     } = {}
   ) {
     if (window.Game && window.Game._opalTimeUniform) {
@@ -6458,7 +6461,113 @@ class CuteCharacter {
       const idleFootL = 0.26 + Math.sin(idleT * 1.65 - 0.9) * 0.20;
       const idleFootR = 0.26 - Math.sin(idleT * 1.65 - 0.9) * 0.20;
 
-      if (this.swimStyle === 'backfloat') {
+      if (isRidingCreature) {
+        // [0. 바다 생물 직접 조종 라이딩 체급별 3종 탑승 포즈]
+        const boostFactor = Math.max(0, Math.min(1, Number(rideBoostRatio) || 0));
+        const wP = s * (1.75 + boostFactor * 0.65);
+        const wave0 = Math.sin(wP);
+        const wave1 = Math.sin(wP - 0.72);
+        const wave2 = Math.sin(wP - 1.42);
+        this.currentStrokeSurge = (0.35 + boostFactor * 0.55) * m;
+
+        if (rideArchetype === 'wing_glide') {
+          // ['wing_glide' — 만타가오리·바다거북·개복치 등 넓은 등 활강형]
+          const glidePitch = 0.94 + this.smoothVertPitch * 0.48 - boostFactor * 0.06;
+          this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, 0.21 + wave0 * 0.032, 11);
+          this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, boostFactor * 0.04, 11);
+          this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, glidePitch, 11);
+          this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 9);
+          this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, this.smoothTurnRoll * 0.78, 10);
+
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -glidePitch * 0.68, 10);
+          this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.30, 8);
+
+          const wingFlap = Math.sin(wP * 0.85) * 0.08;
+          this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, -1.28 + wingFlap, 12);
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.28 + wingFlap, 12);
+          this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, -0.16, 10);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0.16, 10);
+          this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -0.78 - wingFlap * 0.6, 12);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.78 + wingFlap * 0.6, 12);
+          lElbowX = -0.22;
+          rElbowX = -0.22;
+
+          const gThigh = -0.04 + wave1 * 0.22;
+          const gKnee = 0.14 + Math.max(0, wave2) * 0.36;
+          this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, gThigh, 13);
+          this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, gThigh, 13);
+          this.leftLegPivot.rotation.z = dampRot(this.leftLegPivot.rotation.z, -0.08, 10);
+          this.rightLegPivot.rotation.z = dampRot(this.rightLegPivot.rotation.z, 0.08, 10);
+          lKneeX = gKnee;
+          rKneeX = gKnee;
+          lFootX = 0.34;
+          rFootX = 0.34;
+        } else if (rideArchetype === 'leviathan_cruise') {
+          // ['leviathan_cruise' — 대왕고래·혹등고래·고래상어·산갈치 등 대양 크루즈형]
+          const cruisePitch = 0.54 + this.smoothVertPitch * 0.38;
+          this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, 0.26 + wave0 * 0.028, 11);
+          this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.02, 11);
+          this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, cruisePitch, 11);
+          this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 9);
+          this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, this.smoothTurnRoll * 0.64, 9);
+
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -cruisePitch * 0.72, 10);
+          this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.25, 8);
+
+          // 왼손은 거대한 등 위를 짚고 오른손은 바다를 향해 여유롭게 균형 유지
+          this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, -0.68, 12);
+          this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0.12, 10);
+          this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, 0.16, 12);
+          lElbowX = -0.32;
+
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.18 + Math.sin(wP * 0.75) * 0.10, 12);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0.18, 10);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.64 + Math.cos(wP * 0.75) * 0.08, 12);
+          rElbowX = -0.24;
+
+          this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, -0.18 + wave1 * 0.14, 13);
+          this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, -0.18 - wave1 * 0.14, 13);
+          this.leftLegPivot.rotation.z = dampRot(this.leftLegPivot.rotation.z, -0.18, 10);
+          this.rightLegPivot.rotation.z = dampRot(this.rightLegPivot.rotation.z, 0.18, 10);
+          lKneeX = 0.42;
+          rKneeX = 0.42;
+          lFootX = 0.28;
+          rFootX = 0.28;
+        } else {
+          // ['dorsal_grip' — 돌고래·상어·범고래·물범·펭귄 등 날렵한 질주형]
+          const dorsalPitch = 1.02 + this.smoothVertPitch * 0.52;
+          this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, 0.20 + wave0 * 0.036, 12);
+          this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, boostFactor * 0.05, 12);
+          this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, dorsalPitch, 12);
+          this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 10);
+          this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, this.smoothTurnRoll * 0.85, 11);
+
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -dorsalPitch * 0.66, 10);
+          this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.32, 8);
+
+          // 왼팔은 아래쪽 생물의 등지느러미/등을 부드럽게 잡고, 오른팔은 물살을 가르며 균형 유지
+          this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, -0.92, 13);
+          this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0.14, 10);
+          this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, 0.22, 13);
+          lElbowX = -0.38;
+
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.32 + Math.cos(wP) * 0.12, 12);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0.16, 10);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.54 + Math.sin(wP) * 0.08, 12);
+          rElbowX = -0.26;
+
+          const dThigh = -0.04 + wave1 * 0.28;
+          const dKnee = 0.12 + Math.max(0, wave2) * 0.46;
+          this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, dThigh, 14);
+          this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, dThigh, 14);
+          this.leftLegPivot.rotation.z = dampRot(this.leftLegPivot.rotation.z, -0.04, 10);
+          this.rightLegPivot.rotation.z = dampRot(this.rightLegPivot.rotation.z, 0.04, 10);
+          lKneeX = dKnee;
+          rKneeX = dKnee;
+          lFootX = 0.36;
+          rFootX = 0.36;
+        }
+      } else if (this.swimStyle === 'backfloat') {
         // [1. 배영·둥실 물멍 자세]
         // 머리 방향(+Z)으로 전진하며 하늘(+Y)을 바라보는 해부학적 배영:
         // Three.js 'XYZ' 오일러(Rx * Ry * Rz)에서 Ry(π)로 몸을 뒤집어 하늘을 향하게 한 뒤 Rx(+1.34)로 정수리를 진행 방향(+Z)에 정렬!

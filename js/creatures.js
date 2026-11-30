@@ -11651,7 +11651,11 @@ class SeaCreaturesManager {
         !c.isStaticCoral &&
         !c.isAmbientRealmCreature &&
         swimTogetherCreature &&
-        (swimTogetherCreature === c || swimTogetherCreature.schoolLeader === c || (c.schoolLeader && c.schoolLeader === swimTogetherCreature.schoolLeader))
+        (
+          swimTogetherCreature === c ||
+          swimTogetherCreature.schoolLeader === c ||
+          (c.schoolLeader && (c.schoolLeader === swimTogetherCreature || c.schoolLeader === swimTogetherCreature.schoolLeader))
+        )
       );
       const isPenguin = c.spec.shape === 'penguin';
       let curSpeedMult = 1.0;
@@ -11728,7 +11732,28 @@ class SeaCreaturesManager {
         c._climbStarted = false;
       }
 
-      if (isBuddy && !isSwimmingTogether && playerState && playerState.pos) {
+      if (isSwimmingTogether && c._isRiddenByLocalPlayer) {
+        // [개발계 선적용] 로컬 다이버가 직접 탑승 조종 중일 때는 자율 궤도 위치 덮어쓰기를 건너뛰고 main.js의 위치·회전을 유지한 채 유영 애니메이션으로 직행!
+        c.aiBehavior = 'swimming_together';
+        c.penguinOnIce = false;
+        c._penguinAirborne = false;
+        c.root.visible = true;
+        curSpeedMult = c._rideSpeedMult || 1.85;
+        c._curSpeedMult = curSpeedMult;
+        const ox = c.centerOffset ? c.centerOffset.x : 0;
+        const oz = c.centerOffset ? c.centerOffset.z : 0;
+        const rx = c.root.position.x - ox;
+        const rz = c.root.position.z - oz;
+        const rCur = Math.hypot(rx, rz);
+        if (rCur > 1.0) {
+          c.angle = Math.atan2(rz, rx);
+          if (!c.centerOffset) {
+            c.orbitR = Math.max(26.8, Math.min(82.0, rCur));
+          }
+          c._needsOrbitSyncFromPos = true;
+          c._needsAngleOffsetSync = true;
+        }
+      } else if (isBuddy && !isSwimmingTogether && playerState && playerState.pos) {
         c.aiBehavior = 'buddy';
         c._wasDisplaced = true;
         c._penguinAirborne = false;
@@ -12338,7 +12363,7 @@ class SeaCreaturesManager {
           const leader = c.schoolLeader;
           const ldx = curPos.x - leader.root.position.x;
           const ldz = curPos.z - leader.root.position.z;
-          if (ldx * ldx + ldz * ldz > 14.0 * 14.0) {
+          if (!leader._isRiddenByLocalPlayer && ldx * ldx + ldz * ldz > 14.0 * 14.0) {
             c.schoolLeader = null;
           }
         }
@@ -12817,7 +12842,7 @@ class SeaCreaturesManager {
         const fade = Math.min(1, Math.max(0, c.excitedTimer) / 0.6);
         c.root.rotation.z = Math.sin(c.spinAngle) * 0.22 * fade;
         if (c.excitedTimer <= 0) c.root.rotation.z = 0;
-      } else if (!isPenguin) {
+      } else if (!isPenguin && !c._isRiddenByLocalPlayer) {
         const desiredRoll = c._bankRoll || 0;
         if (Math.abs(desiredRoll) > 0.001) {
           c.root.rotation.z += (desiredRoll - c.root.rotation.z) * Math.min(1, dt * 6.0);
@@ -13721,8 +13746,11 @@ class SeaCreaturesManager {
       const tfz = Number(opts.fz) || pz;
       const tfr = Number(opts.fr) || pRotY;
       const fGY = this.world ? this.world.getGroundHeight(tfx, tfz) : -4.0;
-      const safeY = Math.min(-0.35, Math.max(fGY + 0.42, tfy));
-      const dFish = Math.hypot(tfx - c.root.position.x, safeY - c.root.position.y, tfz - c.root.position.z);
+      const isAirborneBreach = (this.world && typeof this.world._isOceanRideAndFantasyBiomeFeatureOn === 'function' && this.world._isOceanRideAndFantasyBiomeFeatureOn()) && (py > -0.28 || tfy > -0.28);
+      const maxAllowedY = isAirborneBreach ? 4.2 : -0.35;
+      const safeY = Math.min(maxAllowedY, Math.max(fGY + 0.42, tfy));
+      const prevFishY = c.root.position.y;
+      const dFish = Math.hypot(tfx - c.root.position.x, safeY - prevFishY, tfz - c.root.position.z);
       if (dFish > 10.0) {
         c.root.position.set(tfx, safeY, tfz);
         c.root.rotation.y = tfr;
@@ -13734,7 +13762,12 @@ class SeaCreaturesManager {
         c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, tfr, Math.min(1, dt * 11.5));
       }
       if (isPenguin) {
-        c.root.rotation.x += ((1.50 + Math.sin(elapsed * 2.6 + c.phase) * 0.06) - c.root.rotation.x) * Math.min(1, dt * 6.0);
+        const breachPitch = isAirborneBreach ? Math.max(-0.68, Math.min(0.68, (tfy - prevFishY) * 2.4)) : 0;
+        c.root.rotation.x += ((1.50 - breachPitch + Math.sin(elapsed * 2.6 + c.phase) * 0.06) - c.root.rotation.x) * Math.min(1, dt * 6.0);
+        c.root.rotation.z *= 0.85;
+      } else if (isAirborneBreach) {
+        const targetBreachPitch = Math.max(-0.68, Math.min(0.64, -(tfy - prevFishY) * 2.8));
+        c.root.rotation.x += (targetBreachPitch - c.root.rotation.x) * Math.min(1, dt * 9.5);
         c.root.rotation.z *= 0.85;
       } else {
         c.root.rotation.x *= 0.85;

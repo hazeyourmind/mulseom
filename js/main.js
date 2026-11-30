@@ -19325,9 +19325,13 @@ class OceanMetaverseApp {
     }
     this._customFishSpeechBubbleState = null;
     if (stopSwim || !this.swimTogetherSession) {
+      if (this.swimTogetherSession && this.swimTogetherSession.creature) {
+        this.swimTogetherSession.creature._isRiddenByLocalPlayer = false;
+      }
       this.approachingCreature = null;
       this.followingCreature = null;
       this.swimTogetherSession = null;
+      this._syncCreatureRideActionBarUI(false);
     }
     const panel = document.getElementById('creature-observe-panel');
     if (panel) panel.classList.add('hidden');
@@ -19341,11 +19345,204 @@ class OceanMetaverseApp {
   }
 
   stopSwimTogether() {
+    if (this.swimTogetherSession && this.swimTogetherSession.creature) {
+      this.swimTogetherSession.creature._isRiddenByLocalPlayer = false;
+    }
     this.swimTogetherSession = null;
     this.followingCreature = null;
     this.approachingCreature = null;
+    this._syncCreatureRideActionBarUI(false);
     this._syncObservePanelUI();
     this._flushOnlinePoseNow();
+  }
+
+  _isOceanRideFeatureOn() {
+    return Boolean(mulseomFeatureOn('oceanRideAndFantasyBiome'));
+  }
+
+  _getCreatureRideProfile(c) {
+    const spec = (c && c.spec) || {};
+    const shape = spec.shape || '';
+    const effScale = (c && c.effectiveScale) || spec.sizeScale || 1;
+    if (shape === 'manta' || shape === 'ray' || shape === 'turtle' || shape === 'sunfish') {
+      return {
+        archetype: 'wing_glide',
+        speedMult: 1.32,
+        turnRate: 6.2,
+        mountDown: 0.38,
+        mountForward: 0.16,
+        camDistBonus: 1.4
+      };
+    }
+    if (shape === 'whale' || shape === 'whaleshark' || shape === 'oarfish' || effScale >= 2.15) {
+      return {
+        archetype: 'leviathan_cruise',
+        speedMult: 1.26,
+        turnRate: 4.8,
+        mountDown: 0.56 + ((c && c.effectiveScale) || 1) * 0.18,
+        mountForward: 0.45,
+        camDistBonus: 3.2
+      };
+    }
+    return {
+      archetype: 'dorsal_grip',
+      speedMult: 1.42,
+      turnRate: 7.8,
+      mountDown: 0.44,
+      mountForward: 0.28,
+      camDistBonus: 1.2
+    };
+  }
+
+  _syncCreatureRideActionBarUI(forceShow = null) {
+    if (typeof document === 'undefined') return;
+    const isRiding = forceShow !== null
+      ? Boolean(forceShow && this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl)
+      : Boolean(this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl);
+    let bar = document.getElementById('mulseom-ride-action-bar');
+    if (!isRiding) {
+      if (bar) bar.style.display = 'none';
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'mulseom-ride-action-bar';
+      bar.style.cssText = [
+        'position:fixed',
+        'left:50%',
+        'bottom:calc(env(safe-area-inset-bottom, 0px) + 84px)',
+        'transform:translateX(-50%)',
+        'z-index:1250',
+        'display:flex',
+        'align-items:center',
+        'gap:8px',
+        'padding:6px 10px',
+        'border-radius:999px',
+        'background:rgba(10, 32, 54, 0.82)',
+        'border:1px solid rgba(114, 239, 221, 0.48)',
+        'box-shadow:0 8px 24px rgba(4, 18, 34, 0.42)',
+        'backdrop-filter:blur(10px)',
+        '-webkit-backdrop-filter:blur(10px)',
+        'pointer-events:auto',
+        'user-select:none'
+      ].join(';');
+
+      const boostBtn = document.createElement('button');
+      boostBtn.id = 'mulseom-ride-boost-btn';
+      boostBtn.type = 'button';
+      boostBtn.style.cssText = [
+        'border:none',
+        'outline:none',
+        'cursor:pointer',
+        'padding:7px 14px',
+        'border-radius:999px',
+        'font-size:13px',
+        'font-weight:700',
+        'color:#052838',
+        'background:linear-gradient(135deg, #72efdd 0%, #48cae4 100%)',
+        'box-shadow:0 2px 10px rgba(114, 239, 221, 0.38)',
+        'white-space:nowrap'
+      ].join(';');
+      boostBtn.textContent = '🐬 돌핀 점프 / 기포 가속 (Space)';
+      boostBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.triggerCreatureRideBoostOrBreach();
+      });
+
+      const dismountBtn = document.createElement('button');
+      dismountBtn.id = 'mulseom-ride-dismount-btn';
+      dismountBtn.type = 'button';
+      dismountBtn.style.cssText = [
+        'border:1px solid rgba(255, 255, 255, 0.28)',
+        'outline:none',
+        'cursor:pointer',
+        'padding:7px 12px',
+        'border-radius:999px',
+        'font-size:12.5px',
+        'font-weight:600',
+        'color:#eefbff',
+        'background:rgba(255, 255, 255, 0.12)',
+        'white-space:nowrap'
+      ].join(';');
+      dismountBtn.textContent = '내리기';
+      dismountBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.stopSwimTogether();
+      });
+
+      bar.appendChild(boostBtn);
+      bar.appendChild(dismountBtn);
+      document.body.appendChild(bar);
+    }
+    bar.style.display = 'flex';
+  }
+
+  triggerCreatureRideBoostOrBreach() {
+    if (!this._isOceanRideFeatureOn() || !this.swimTogetherSession || !this.swimTogetherSession.isRidingControl) {
+      return false;
+    }
+    const sess = this.swimTogetherSession;
+    const sc = sess.creature;
+    if (!sc || !sc.root || this.waterState === 'land') return false;
+    if (sess.breachArc) return true;
+
+    const prof = sess.rideProfile || this._getCreatureRideProfile(sc);
+    const isNearSurface = Boolean(this.waterState === 'surface' || (this.playerPos && this.playerPos.y >= -2.6));
+    if (isNearSurface) {
+      // [수면 돌핀 대도약 (Breach Jump)]
+      const startY = this.playerPos ? this.playerPos.y : -0.65;
+      sess.breachArc = {
+        elapsed: 0,
+        duration: 1.32,
+        startY,
+        apexY: 2.35 + (prof.archetype === 'dorsal_grip' ? 0.45 : 0.15)
+      };
+      sess.ridePitch = -0.68;
+      sess.boostTimer = Math.max(sess.boostTimer || 0, 1.35);
+      if (this.creaturesMgr) {
+        this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
+        this.creaturesMgr.spawnHeartBubbles(sc.root.position, 8, true);
+      }
+      if (this.sound) {
+        if (typeof this.sound.playDiveSplash === 'function') {
+          this.sound.playDiveSplash();
+        } else if (typeof this.sound.playBubbleRing === 'function') {
+          this.sound.playBubbleRing(sc.root.position);
+        }
+      }
+      this._syncCreatureRideActionBarUI(true);
+      return true;
+    }
+
+    // [수중 은하수 기포 가속 (Underwater Bubble Surge)]
+    sess.boostTimer = 1.75;
+    sess.boostCooldown = 0.85;
+    sc._rideSpeedMult = 2.65;
+    if (this.creaturesMgr) {
+      this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
+      this.creaturesMgr.spawnHeartBubbles(sc.root.position, 10, true);
+      if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
+        this.creaturesMgr.spawnSwimBubbles(sc.root.position, 16, {
+          minScale: 0.11,
+          maxScale: 0.26,
+          spread: 0.68,
+          spreadY: 0.42,
+          minVy: 0.82,
+          maxVy: 1.48,
+          wobbleAmp: 0.28,
+          opacity: 0.65,
+          riseToSurface: false,
+          life: 1.65
+        });
+      }
+    }
+    if (this.sound && typeof this.sound.playBubbleRing === 'function') {
+      this.sound.playBubbleRing(sc.root.position);
+    }
+    this._syncCreatureRideActionBarUI(true);
+    return true;
   }
 
   _setHtmlIfChanged(el, nextHtml) {
@@ -19720,13 +19917,26 @@ class OceanMetaverseApp {
     if (petBtn) {
       this._setHtmlIfChanged(petBtn, `<span class="obs-btn-main">${mulseomT('observe.pet_btn', null, '쓰다듬기')}</span><span class="obs-btn-sub">+${petGain}</span>`);
     }
+    const isRideFeature = Boolean(
+      this._isOceanRideFeatureOn() &&
+      !spec.isStaticCoral &&
+      !c.isRemoteCustomFish &&
+      !c.isMyPublicCustomFish
+    );
+    const isRidingThis = Boolean(isSwimmingWithThis && this.swimTogetherSession && this.swimTogetherSession.isRidingControl);
     if (swimBtn) {
       if (spec.isStaticCoral) {
         swimBtn.classList.add('hidden');
       } else {
         swimBtn.classList.remove('hidden');
         swimBtn.classList.toggle('active', isSwimmingWithThis);
-        if (isSwimmingWithThis) {
+        if (isRideFeature) {
+          if (isRidingThis) {
+            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">내리기</span><span class="obs-btn-sub">조종 종료</span>`);
+          } else {
+            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">타고 유영</span><span class="obs-btn-sub">${discovered ? '자유 조종' : '+' + swimGain + ' · 조종'}</span>`);
+          }
+        } else if (isSwimmingWithThis) {
           const rem = Math.max(1, Math.ceil(this.swimTogetherSession.remainSec));
           this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_countdown', { sec: rem }, `유영 ${rem}초`)}</span><span class="obs-btn-sub">+${swimGain}</span>`);
         } else {
@@ -19740,8 +19950,17 @@ class OceanMetaverseApp {
       if (this._giftBtnFlashTimer) {
         // 부족 안내 깜빡임 유지
       } else if (discovered) {
-        this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.completed', null, '교감완료')}</span>`);
-        giftBtn.style.opacity = '0.58';
+        if (isRideFeature) {
+          if (isRidingThis) {
+            this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">점프·가속</span><span class="obs-btn-sub">스페이스바</span>`);
+          } else {
+            this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">타고 유영</span><span class="obs-btn-sub">직접 조종</span>`);
+          }
+          giftBtn.style.opacity = '1';
+        } else {
+          this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.completed', null, '교감완료')}</span>`);
+          giftBtn.style.opacity = '0.58';
+        }
       } else {
         this._setHtmlIfChanged(giftBtn, `<span class="obs-btn-main">${mulseomT('observe.gift_cost_btn', { cost: giftCost }, `선물(${giftCost})`)}</span><span class="obs-btn-sub">+${giftGain}</span>`);
         giftBtn.style.opacity = starsandCount >= giftCost ? '1' : '0.64';
@@ -19802,13 +20021,18 @@ class OceanMetaverseApp {
     }
 
     if (this.swimTogetherSession && this.swimTogetherSession.creature === c) {
+      c._isRiddenByLocalPlayer = false;
       this.swimTogetherSession = null;
       this.followingCreature = null;
       this.approachingCreature = null;
+      this._syncCreatureRideActionBarUI(false);
       this.sound.playPop();
       this._syncObservePanelUI();
       this._flushOnlinePoseNow();
       return;
+    }
+    if (this.swimTogetherSession && this.swimTogetherSession.creature) {
+      this.swimTogetherSession.creature._isRiddenByLocalPlayer = false;
     }
 
     if (c.isMyPublicCustomFish && c.fishRef) {
@@ -20107,15 +20331,52 @@ class OceanMetaverseApp {
       this._faceCreatureSmoothly(c, 1.0);
     }
 
+    const canRideControl = Boolean(
+      this._isOceanRideFeatureOn() &&
+      !c.isRemoteCustomFish &&
+      !c.isMyPublicCustomFish &&
+      (!c.spec || c.spec.shape !== 'seabird')
+    );
+    const rideProfile = canRideControl ? this._getCreatureRideProfile(c) : null;
+
+    if (canRideControl && this.playerPos && c.root) {
+      const cYaw = c.root.rotation.y || this.playerRotY || 0;
+      const gY = this.world.getGroundHeight(c.root.position.x, c.root.position.z);
+      const rideY = Math.max(gY + 1.15, Math.min(-0.62, c.root.position.y + rideProfile.mountDown));
+      this.playerRotY = cYaw;
+      this.playerPos.set(
+        c.root.position.x - Math.sin(cYaw) * rideProfile.mountForward,
+        rideY,
+        c.root.position.z - Math.cos(cYaw) * rideProfile.mountForward
+      );
+      this.swimDepthOffset = rideY;
+      if (this.player && this.player.group) {
+        this.player.group.position.copy(this.playerPos);
+        this.player.group.rotation.y = this.playerRotY;
+      }
+      c._isRiddenByLocalPlayer = true;
+      c._rideSpeedMult = 1.85;
+    }
+
     this.swimTogetherSession = {
       creature: c,
-      remainSec: dur,
+      remainSec: canRideControl ? 999 : dur,
       totalSec: dur,
       startDepth: this.playerPos ? this.playerPos.y : curStartDepth,
       turnDir,
       orbitR: customOrbitR,
-      swimAng: customSwimAng
+      swimAng: customSwimAng,
+      isRidingControl: canRideControl,
+      rideProfile,
+      affinityGranted: false,
+      affinityTimer: dur,
+      boostTimer: 0,
+      boostCooldown: 0,
+      breachArc: null,
+      ridePitch: 0,
+      rideRoll: 0
     };
+    this._syncCreatureRideActionBarUI(canRideControl);
 
     if (c.isRemoteCustomFish || c.isMyPublicCustomFish) {
       const swimTarget = c.fishRef || c.fishData;
@@ -20176,6 +20437,14 @@ class OceanMetaverseApp {
     }
 
     if (this.creaturesMgr.isSpeciesDiscovered(spec.id)) {
+      if (this._isOceanRideFeatureOn() && !spec.isStaticCoral) {
+        if (this.swimTogetherSession && this.swimTogetherSession.creature === c && this.swimTogetherSession.isRidingControl) {
+          this.triggerCreatureRideBoostOrBreach();
+        } else {
+          this.startSwimTogetherWithObservedCreature();
+        }
+        return;
+      }
       this.sound.playPop();
       this.creaturesMgr.spawnHeartBubbles(c.root.position, 8, true);
       return;
@@ -20311,12 +20580,31 @@ class OceanMetaverseApp {
     if (this.swimTogetherSession) {
       const sess = this.swimTogetherSession;
       const sc = sess.creature;
-      if (!sc || !sc.root || this.waterState === 'land' || this.isWardrobeOpen) {
+      if (!sc || !sc.root || (this.waterState === 'land' && !sess.breachArc) || this.isWardrobeOpen) {
+        if (sc) sc._isRiddenByLocalPlayer = false;
         this.swimTogetherSession = null;
         this._isClimbingIcebergWithPenguin = false;
+        this._syncCreatureRideActionBarUI(false);
         this._syncObservePanelUI();
       } else {
-        sess.remainSec -= dt;
+        if (sess.isRidingControl) {
+          sess.remainSec = 999;
+          sc._isRiddenByLocalPlayer = true;
+          if (sess.boostTimer > 0) sess.boostTimer = Math.max(0, sess.boostTimer - dt);
+          if (sess.boostCooldown > 0) sess.boostCooldown = Math.max(0, sess.boostCooldown - dt);
+          if (!sess.affinityGranted) {
+            sess.affinityTimer = (typeof sess.affinityTimer === 'number' ? sess.affinityTimer : 5.5) - dt;
+            if (sess.affinityTimer <= 0) {
+              sess.affinityGranted = true;
+              const swimGain = (window.Game && window.Game.AFFINITY_RULES && window.Game.AFFINITY_RULES.swimTogetherGain) || 10;
+              this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
+              const res = this.creaturesMgr.addAffinity(sc, swimGain, { incrementInteraction: true, heartCount: 10 });
+              this._handleCreatureInteractionResult(res, 'swim');
+            }
+          }
+        } else {
+          sess.remainSec -= dt;
+        }
         this._isClimbingIcebergWithPenguin = false;
         if (!this.followingCreature) {
           this.followingCreature = sc;
@@ -20328,18 +20616,20 @@ class OceanMetaverseApp {
             this._surfaceEnteredAt = nowSwimSec;
             this._setWaterState('surface');
           }
-        } else if (this.waterState === 'underwater' && (!this._manualDepthHoldUntil || nowSwimSec >= this._manualDepthHoldUntil)) {
+        } else if (!sess.isRidingControl && this.waterState === 'underwater' && (!this._manualDepthHoldUntil || nowSwimSec >= this._manualDepthHoldUntil)) {
           const gY = this.world.getGroundHeight(sc.root.position.x, sc.root.position.z);
           const refDepth = Number.isFinite(sess.startDepth) ? sess.startDepth : sc.root.position.y;
           const desiredDepth = Math.max(gY + 0.85, Math.min(-0.82, refDepth));
           this.swimDepthOffset += (desiredDepth - this.swimDepthOffset) * Math.min(1, dt * 6.5);
-        } else if (this.waterState === 'underwater' && this.playerPos) {
+        } else if (this.waterState === 'underwater' && this.playerPos && !sess.breachArc) {
           sess.startDepth = this.playerPos.y;
           sc._swimStartDepth = this.playerPos.y;
         }
 
         if (sess.remainSec <= 0) {
+          if (sc) sc._isRiddenByLocalPlayer = false;
           this.swimTogetherSession = null;
+          this._syncCreatureRideActionBarUI(false);
           // 유영 종료 직후 생물이 원래 서식지·군집·심해 궤도로 튕겨 나가 사라지지 않고 현재 위치·수심에서 자연스럽게 유영을 이어가도록 동기화!
           if (sc && sc.root) {
             sc._hasSwumWithPlayer = true;
@@ -20596,6 +20886,17 @@ class OceanMetaverseApp {
         e.preventDefault();
         if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
           document.activeElement.blur();
+        }
+        if (
+          this._isOceanRideFeatureOn() &&
+          this.swimTogetherSession &&
+          this.swimTogetherSession.isRidingControl &&
+          this.waterState !== 'land'
+        ) {
+          if (!e.repeat) {
+            this.triggerCreatureRideBoostOrBreach();
+          }
+          return;
         }
         if (this.waterState === 'land') {
           if (!e.repeat) {
@@ -30610,7 +30911,12 @@ class OceanMetaverseApp {
       if (inputMag > 0.20 && this.isSanctuaryFishObserveOpen) {
         this.closeMyFishLiveHUD(false);
       }
-      if (this.followingCreature || this.approachingCreature) {
+      const isRidingNowForInput = Boolean(
+        this._isOceanRideFeatureOn() &&
+        this.swimTogetherSession &&
+        this.swimTogetherSession.isRidingControl
+      );
+      if (!isRidingNowForInput && (this.followingCreature || this.approachingCreature)) {
         this.followingCreature = null;
         this.approachingCreature = null;
         this._pendingFollowAction = null;
@@ -30628,6 +30934,36 @@ class OceanMetaverseApp {
         .addScaledVector(camForward, -moveZ)
         .addScaledVector(camRight, moveX)
         .normalize();
+    } else if (
+      this._isOceanRideFeatureOn() &&
+      this.swimTogetherSession &&
+      this.swimTogetherSession.isRidingControl &&
+      this.swimTogetherSession.creature &&
+      this.waterState !== 'land'
+    ) {
+      // [개발계 선적용] 라이딩 중 방향키/조이스틱에서 손을 떼면 현재 바라보는 방향으로 완만한 바다 원호를 그리며 유영하는 오토 크루즈!
+      const sess = this.swimTogetherSession;
+      const rCur = Math.hypot(this.playerPos.x, this.playerPos.z);
+      const minSafeRideR = this.activeSpace === 'my_sanctuary' ? 13.4 : 25.6;
+      const maxSafeRideR = (this.world ? this.world.MAX_RADIUS : 88) - 3.5;
+      let cruiseYaw = this.playerRotY || 0;
+      if (rCur < minSafeRideR) {
+        const outYaw = Math.atan2(this.playerPos.x, this.playerPos.z);
+        let diff = outYaw - cruiseYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        cruiseYaw += diff * Math.min(1, dt * 4.5);
+      } else if (rCur > maxSafeRideR) {
+        const inYaw = Math.atan2(-this.playerPos.x, -this.playerPos.z);
+        let diff = inYaw - cruiseYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        cruiseYaw += diff * Math.min(1, dt * 4.5);
+      } else {
+        cruiseYaw += (sess.turnDir || 1) * dt * 0.14;
+      }
+      desiredDir.set(Math.sin(cruiseYaw), 0, Math.cos(cruiseYaw)).normalize();
+      desiredStrength = sess.boostTimer > 0 ? 1.0 : 0.62;
     } else if (
       this.followingCreature &&
       this.followingCreature.root &&
@@ -31111,13 +31447,25 @@ class OceanMetaverseApp {
 
     const inWater = this.waterState !== 'land';
     const isSwimTogetherActive = Boolean(inWater && this.swimTogetherSession && this.swimTogetherSession.creature);
+    const isRidingNow = Boolean(
+      inWater &&
+      this._isOceanRideFeatureOn() &&
+      this.swimTogetherSession &&
+      this.swimTogetherSession.isRidingControl &&
+      this.swimTogetherSession.creature
+    );
+    const rideProfile = (isRidingNow && this.swimTogetherSession.rideProfile) ? this.swimTogetherSession.rideProfile : null;
+    const isRideBoosting = Boolean(isRidingNow && this.swimTogetherSession.boostTimer > 0);
+    const rideSpeedBonus = rideProfile
+      ? (rideProfile.speedMult * (isRideBoosting ? 1.55 : 1.0))
+      : 1.0;
     const strokeSurge = inWater && this.player ? (this.player.currentStrokeSurge || 0) : 0;
     const baseMaxSpeed = this.waterState === 'underwater'
       ? (isSwimTogetherActive ? 7.2 : 6.4)
       : this.waterState === 'surface'
       ? (isSwimTogetherActive ? 6.2 : 5.4)
       : 6.2;
-    const maxSpeed = baseMaxSpeed * (1.0 + strokeSurge * 0.16);
+    const maxSpeed = baseMaxSpeed * (isRidingNow ? rideSpeedBonus : (1.0 + strokeSurge * 0.16));
     let targetVx = desiredDir.x * maxSpeed * desiredStrength + followFeedVx;
     let targetVz = desiredDir.z * maxSpeed * desiredStrength + followFeedVz;
     const targetSpeed = Math.hypot(targetVx, targetVz);
@@ -31155,7 +31503,7 @@ class OceanMetaverseApp {
       while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
       while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
-      const turnSpeed = inWater ? 8.5 : 17.5;
+      const turnSpeed = isRidingNow && rideProfile ? rideProfile.turnRate : (inWater ? 8.5 : 17.5);
       this.playerRotY += angleDiff * Math.min(1, dt * turnSpeed);
       this.player.group.rotation.y = this.playerRotY;
 
@@ -31287,6 +31635,36 @@ class OceanMetaverseApp {
       this.playerVelZ = 0;
       this.playerRotY = Math.atan2(landX - sX, landZ - sZ);
       this.player.group.rotation.y = this.playerRotY;
+    } else if (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.breachArc) {
+      // [개발계 선적용] 수면 돌핀 대도약 (Breach Jump) 공중 포물선 비행 및 재입수 다이빙
+      const sess = this.swimTogetherSession;
+      const arc = sess.breachArc;
+      arc.elapsed += dt;
+      const u = Math.min(1, arc.elapsed / Math.max(0.2, arc.duration));
+      const baseLineY = arc.startY * (1 - u) + (-1.65) * u;
+      this.playerPos.y = baseLineY + Math.sin(u * Math.PI) * (arc.apexY + 0.65);
+      if (u < 0.88) {
+        sess.ridePitch = -0.68 * Math.cos(u * Math.PI);
+      } else {
+        sess.ridePitch = 0.62;
+      }
+      if (u >= 1.0) {
+        sess.breachArc = null;
+        sess.ridePitch = 0;
+        this.playerPos.y = -1.65;
+        this.swimDepthOffset = -1.65;
+        sess.startDepth = -1.65;
+        if (this.waterState !== 'underwater') {
+          this._setWaterState('underwater');
+        }
+        if (this.creaturesMgr) {
+          this.creaturesMgr.spawnBubbleRing(this.playerPos, true);
+          this.creaturesMgr.spawnHeartBubbles(this.playerPos, 10, true);
+        }
+        if (this.sound && typeof this.sound.playDiveSplash === 'function') {
+          this.sound.playDiveSplash();
+        }
+      }
     } else if (this.waterState === 'underwater') {
       const desiredY = Math.max(groundY + 0.75, Math.min(-0.55, this.swimDepthOffset));
       const verticalSpeed = isSwimTogetherActive ? 6.6 : (this.approachingTreasure ? 7.8 : 4.2);
@@ -31348,22 +31726,79 @@ class OceanMetaverseApp {
     this.sound.setMovingActivity(curSpeed > 0.25);
 
     const vy = (this.playerPos.y - prevY) / Math.max(0.001, dt);
-    const verticalPitch = this.waterState === 'underwater' ? Math.max(-0.45, Math.min(0.45, -vy * 0.12)) : 0;
+    const verticalPitch = (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.breachArc)
+      ? (this.swimTogetherSession.ridePitch || 0)
+      : (this.waterState === 'underwater' ? Math.max(-0.45, Math.min(0.45, -vy * 0.12)) : 0);
     const speedRatio = isSwimTogetherActive
       ? Math.max(0.84, Math.min(1.0, curSpeed / 5.0))
       : Math.min(1.0, curSpeed / maxSpeed);
+
+    if (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.root) {
+      const sess = this.swimTogetherSession;
+      const sc = sess.creature;
+      const prof = sess.rideProfile || { archetype: 'dorsal_grip', mountDown: 0.44, mountForward: 0.28 };
+      const sinY = Math.sin(this.playerRotY);
+      const cosY = Math.cos(this.playerRotY);
+      sc.root.position.set(
+        this.playerPos.x + sinY * prof.mountForward,
+        this.playerPos.y - prof.mountDown,
+        this.playerPos.z + cosY * prof.mountForward
+      );
+      sc.root.rotation.order = 'YXZ';
+      sc.root.rotation.y = this.playerRotY;
+      const targetPitch = sess.breachArc
+        ? sess.ridePitch
+        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : -verticalPitch * 0.85);
+      sc.root.rotation.x += (targetPitch - sc.root.rotation.x) * Math.min(1, dt * 10.0);
+      sc.root.rotation.z += (turnRoll * 0.78 - sc.root.rotation.z) * Math.min(1, dt * 9.0);
+      sc._isRiddenByLocalPlayer = true;
+      sc._rideSpeedMult = sess.boostTimer > 0 ? 2.65 : 1.85;
+
+      // 수중 기포 부스트 중 생물 꼬리 뒤로 영롱한 에메랄드·하트 나선 기포 뿜어내기
+      if (sess.boostTimer > 0 && !sess.breachArc && this.creaturesMgr) {
+        sess._boostBubbleAcc = (sess._boostBubbleAcc || 0) + dt;
+        if (sess._boostBubbleAcc >= 0.085) {
+          sess._boostBubbleAcc = 0;
+          const tailPos = {
+            x: sc.root.position.x - sinY * 0.85,
+            y: sc.root.position.y + 0.05,
+            z: sc.root.position.z - cosY * 0.85
+          };
+          if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
+            this.creaturesMgr.spawnSwimBubbles(tailPos, 4, {
+              minScale: 0.10,
+              maxScale: 0.23,
+              spread: 0.48,
+              spreadY: 0.28,
+              minVy: 0.75,
+              maxVy: 1.32,
+              vx: -sinY * 0.22,
+              vz: -cosY * 0.22,
+              wobbleAmp: 0.24,
+              opacity: 0.56,
+              riseToSurface: false,
+              life: 1.45
+            });
+          }
+          this.creaturesMgr.spawnHeartBubbles(tailPos, 1, false);
+        }
+      }
+    }
 
     this.player.group.position.copy(this.playerPos);
     this.player.update(dt, {
       isMoving: isSwimTogetherActive || curSpeed > 0.14,
       isUnderwater: inWater,
-      isSurface: this.waterState === 'surface',
+      isSurface: this.waterState === 'surface' && !(isRidingNow && this.swimTogetherSession.breachArc),
       isResting: false,
       isOtterFloating: Boolean(this.focusTimer.active && this.focusTimer.poseActive !== false && inWater && curSpeed <= 0.18),
       speedRatio,
       turnRoll,
       verticalPitch,
-      swimStyle: SWIM_STYLES[this.swimStyleIndex].id
+      swimStyle: SWIM_STYLES[this.swimStyleIndex].id,
+      isRidingCreature: isRidingNow,
+      rideArchetype: isRidingNow && rideProfile ? rideProfile.archetype : 'dorsal_grip',
+      rideBoostRatio: isRideBoosting ? 1.0 : 0.0
     });
 
     // 해변·아지트 모래사장 위를 걸을 때 발걸음 박자에 맞춰 작고 보드라운 '사각사각' 모래 발자국 소리 재생
