@@ -1475,11 +1475,10 @@ class IslandOceanWorld {
         const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
         baseH = -0.95 * (1 - smooth) + (-4.5) * smooth + reefKnolls * 0.45 * t;
       } else if (rEff <= 55.0) {
-        // [2단] 다채로운 산호 언덕과 모래 물길이 굽이치는 중수심 산호초 정원 (수심 -4.5m -> -11.4m)
+        // [2단] 다채로운 산호 언덕과 모래 물길이 굽이치는 중수심 산호초 정원 (수심 -4.5m -> -11.4m, 단차 없이 매끄러운 연속 경사)
         const t = (rEff - 38.5) / (55.0 - 38.5);
         const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
-        const terraceStep = Math.sin(t * Math.PI * 2) * 0.48;
-        baseH = -4.5 * (1 - smooth) + (-11.4) * smooth + terraceStep + reefKnolls * 0.85;
+        baseH = -4.5 * (1 - smooth) + (-11.4) * smooth + reefKnolls * (0.45 + 0.35 * smooth);
       } else if (rEff <= 67.0) {
         const t = (rEff - 55.0) / (67.0 - 55.0);
         const smooth = 0.5 - 0.5 * Math.cos(t * Math.PI);
@@ -3287,15 +3286,21 @@ class IslandOceanWorld {
             '  gl_FragColor.rgb = clamp(mix(gl_FragColor.rgb, underCol, 0.68), vec3(0.0), vec3(0.92));',
             '  gl_FragColor.a = clamp(0.50 + crestFactor * 0.12 + rippleRibbon * 0.09 + upAlign * 0.06, 0.46, 0.74);',
             '} else {',
-            '  vec3 troughCol = uMood > 1.5 ? vec3(0.03, 0.11, 0.24) : (uMood > 0.5 ? vec3(0.18, 0.58, 0.70) : vec3(0.14, 0.67, 0.77));',
-            '  vec3 crestCol = uMood > 1.5 ? vec3(0.09, 0.26, 0.46) : (uMood > 0.5 ? vec3(0.52, 0.84, 0.88) : vec3(0.48, 0.90, 0.93));',
-            '  vec3 rippleCol = uMood > 1.5 ? vec3(0.36, 0.62, 0.88) : (uMood > 0.5 ? vec3(0.90, 0.86, 0.76) : vec3(0.75, 0.96, 0.95));',
-            '  float topWaveFactor = clamp(crestFactor * 0.54 + swellBand * 0.28 + slopeEnergy * 0.24, 0.0, 1.0);',
-            '  vec3 topCol = mix(troughCol, crestCol, topWaveFactor);',
-            '  float topRibbon = clamp((rippleRibbon * 0.48 + shimmerWave * 0.24 * crestFactor) * nearDetailFade, 0.0, 0.65);',
+            '  float rFromCenter = length(vWaterXZ);',
+            '  float depthCover = smoothstep(21.0, 26.8, rFromCenter);',
+            '  vec3 shallowCol = uMood > 1.5 ? vec3(0.05, 0.16, 0.32) : (uMood > 0.5 ? vec3(0.26, 0.68, 0.78) : vec3(0.24, 0.78, 0.84));',
+            '  vec3 troughCol = uMood > 1.5 ? vec3(0.03, 0.11, 0.24) : (uMood > 0.5 ? vec3(0.14, 0.52, 0.66) : vec3(0.11, 0.60, 0.73));',
+            '  vec3 crestCol = uMood > 1.5 ? vec3(0.12, 0.32, 0.54) : (uMood > 0.5 ? vec3(0.56, 0.86, 0.90) : vec3(0.52, 0.92, 0.95));',
+            '  vec3 rippleCol = uMood > 1.5 ? vec3(0.45, 0.72, 0.95) : (uMood > 0.5 ? vec3(0.95, 0.90, 0.82) : vec3(0.88, 0.99, 1.00));',
+            '  float topWaveFactor = clamp(crestFactor * 0.58 + swellBand * 0.32 + slopeEnergy * 0.28, 0.0, 1.0);',
+            '  vec3 baseSeaCol = mix(shallowCol, troughCol, depthCover);',
+            '  vec3 topCol = mix(baseSeaCol, crestCol, topWaveFactor * (0.65 + 0.35 * depthCover));',
+            '  float waveLace = smoothstep(0.52, 0.90, 0.5 + 0.5 * sin(vWaterXZ.x * 0.85 + vWaterXZ.y * 0.72 + uTime * 2.1 + wA * 1.6));',
+            '  float topRibbon = clamp((rippleRibbon * 0.64 + shimmerWave * 0.36 * crestFactor + waveLace * 0.28) * (0.35 + 0.65 * nearDetailFade), 0.0, 0.84);',
             '  topCol = mix(topCol, rippleCol, topRibbon);',
-            '  gl_FragColor.rgb = clamp(mix(gl_FragColor.rgb, topCol, 0.58), vec3(0.0), vec3(0.92));',
-            '  gl_FragColor.a = clamp(0.46 + crestFactor * 0.10 + rippleRibbon * 0.08 * nearDetailFade, 0.44, 0.66);',
+            '  gl_FragColor.rgb = clamp(mix(gl_FragColor.rgb, topCol, 0.78), vec3(0.0), vec3(0.97));',
+            '  float baseTopAlpha = mix(0.54, 0.90, depthCover);',
+            '  gl_FragColor.a = clamp(baseTopAlpha + crestFactor * 0.06 + topRibbon * 0.08, 0.52, 0.96);',
             '}',
             'float wR = length(vWaterXZ);',
             'float wAng = atan(vWaterXZ.y, vWaterXZ.x);',
@@ -3342,7 +3347,7 @@ class IslandOceanWorld {
             'float rimOuter = mix(213.0, 136.0, uIsUnderwater);',
             'float outerAlpha = 1.0 - smoothstep(rimInner, rimOuter, wR);',
             'float camNearFade = smoothstep(0.32, 1.45, vWaterCamDist);',
-            'gl_FragColor.a = clamp(gl_FragColor.a * shoreAlpha + shoreFoamBoost, 0.0, 0.92) * outerAlpha * camNearFade;'
+            'gl_FragColor.a = clamp(gl_FragColor.a * shoreAlpha + shoreFoamBoost, 0.0, 0.96) * outerAlpha * camNearFade;'
           ].join('\n')
         );
     };
@@ -3399,16 +3404,16 @@ class IslandOceanWorld {
     // 물 밖에서 앞바다 여울~산호초 대역은 맑은 에메랄드빛으로 비쳐 보이고, 중·원거리 바다는 청량한 터콰이즈로 이어진 뒤 수평선 끝에서 하늘과 매끄럽게 녹아드는 베일!
     const veilTex = window.Game.createBakedTexture(64, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0.00, 'rgba(64, 206, 214, 0.00)');
-      g.addColorStop(0.16, 'rgba(54, 194, 208, 0.07)');
-      g.addColorStop(0.38, 'rgba(42, 178, 202, 0.20)');
-      g.addColorStop(0.66, 'rgba(34, 162, 194, 0.36)');
-      g.addColorStop(0.86, 'rgba(72, 192, 216, 0.20)');
+      g.addColorStop(0.00, 'rgba(38, 178, 198, 0.00)');
+      g.addColorStop(0.08, 'rgba(34, 168, 192, 0.52)');
+      g.addColorStop(0.20, 'rgba(28, 156, 184, 0.82)');
+      g.addColorStop(0.45, 'rgba(24, 146, 178, 0.92)');
+      g.addColorStop(0.78, 'rgba(32, 158, 188, 0.88)');
       g.addColorStop(1.00, 'rgba(136, 224, 242, 0.00)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
-    const veilInR = 21.0;
+    const veilInR = 20.4;
     const veilOutR = 214.0;
     const veilGeo = new THREE.RingGeometry(veilInR, veilOutR, 108, 28);
     veilGeo.rotateX(-Math.PI / 2);
@@ -16153,32 +16158,32 @@ class IslandOceanWorld {
     if (this.surfaceDepthVeilMesh && this.surfaceDepthVeilMat) {
       this.surfaceDepthVeilMesh.visible = Boolean(!isUnderwater && isPublic);
       if (!isUnderwater && isPublic) {
-        let veilOp = 0.70;
+        let veilOp = 0.88;
         if (moodKey === 'sunset') {
-          this.surfaceDepthVeilMat.color.set('#b4eaf2');
-          veilOp = 0.72;
+          this.surfaceDepthVeilMat.color.set('#249eb5');
+          veilOp = 0.88;
         } else if (moodKey === 'moonlight') {
           this.surfaceDepthVeilMat.color.set('#081e38');
-          veilOp = 0.88;
+          veilOp = 0.92;
         } else {
-          this.surfaceDepthVeilMat.color.set('#c4f8f5');
-          veilOp = 0.70;
+          this.surfaceDepthVeilMat.color.set('#26b0c6');
+          veilOp = 0.88;
         }
         if (mSpaceBlend > 0.001 && mId) {
           if (mId === 'bluetears') {
             this.surfaceDepthVeilMat.color.lerp(this._mTmpColA.set('#0a2e46'), mSpaceBlend);
-            veilOp += (0.76 - veilOp) * mSpaceBlend;
+            veilOp += (0.86 - veilOp) * mSpaceBlend;
           } else if (mId === 'whalebreach') {
             if (moodKey === 'moonlight') {
               this.surfaceDepthVeilMat.color.lerp(this._mTmpColA.set('#061a34'), mSpaceBlend);
               veilOp = Math.max(0.88, veilOp + (0.90 - veilOp) * mSpaceBlend);
             } else {
               this.surfaceDepthVeilMat.color.lerp(this._mTmpColA.set('#16688a'), mSpaceBlend);
-              veilOp += (0.78 - veilOp) * mSpaceBlend;
+              veilOp += (0.88 - veilOp) * mSpaceBlend;
             }
           } else {
             this.surfaceDepthVeilMat.color.lerp(this._mTmpColA.set('#181038'), mSpaceBlend);
-            veilOp += (0.84 - veilOp) * mSpaceBlend;
+            veilOp += (0.88 - veilOp) * mSpaceBlend;
           }
         }
         this.surfaceDepthVeilMat.opacity = veilOp;
@@ -16189,7 +16194,7 @@ class IslandOceanWorld {
     if (this.waterSubMesh) {
       this.waterSubMesh.position.y = this.WATER_LEVEL - 0.02 + Math.sin(this.time * 1.75) * 0.038;
       this.waterSubMesh.material.color.set(moodKey === 'moonlight' ? '#3b729c' : '#d8fcff');
-      let subOp = (isUnderwater ? 0.28 : 0.22) + Math.sin(this.time * 1.95) * 0.035;
+      let subOp = (isUnderwater ? 0.28 : 0.38) + Math.sin(this.time * 1.95) * 0.045;
       if (mSpaceBlend > 0.001 && mId) {
         if (mId === 'bluetears') {
           this.waterSubMesh.material.color.lerp(this._mTmpColA.set('#48bfe3'), mSpaceBlend);
@@ -16237,7 +16242,7 @@ class IslandOceanWorld {
       if (isPublic) {
         const cBase = isUnderwater
           ? (moodKey === 'moonlight' ? 0.19 : moodKey === 'sunset' ? 0.26 : 0.34)
-          : (moodKey === 'moonlight' ? 0.14 : moodKey === 'sunset' ? 0.18 : 0.22);
+          : (moodKey === 'moonlight' ? 0.05 : moodKey === 'sunset' ? 0.07 : 0.09);
         let cOp = cBase + Math.sin(this.time * 1.1) * 0.026;
         this.causticFloorMat.color.setHex(0xdffaff);
         if (mId === 'bluetears' && mSpaceBlend > 0.001) {

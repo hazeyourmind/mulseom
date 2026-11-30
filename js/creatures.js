@@ -76,15 +76,7 @@ window.Game.applyMarineBioShader = function (mat, mode = 'scales') {
     if (!shader || !shader.fragmentShader) return;
     if (isFantasyBio && shader.vertexShader) {
       shader.uniforms.uBioSwimTime = window.Game._bioSwimTimeUniform;
-      const isSwimCurve = (validMode === 'scales_swim' || validMode === 'sleek_swim') && !mat.skinning;
-      const swimCurveGlsl = isSwimCurve
-        ? `
-        float _instSeed = modelMatrix[3].x * 0.43 + modelMatrix[3].z * 0.61 + modelMatrix[3].y * 0.29;
-        float _waistMask = smoothstep(0.16, -0.32, position.z) * smoothstep(-0.78, -0.42, position.z);
-        float _spineWave = sin(uBioSwimTime * 5.8 + _instSeed - position.z * 3.8);
-        transformed.x += _spineWave * _waistMask * 0.052;
-        `
-        : '';
+      const swimCurveGlsl = '';
       shader.vertexShader = 'uniform float uBioSwimTime;\nvarying vec3 vBioWorldPos;\nvarying vec3 vBioLocalPos;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
@@ -8166,6 +8158,9 @@ class SeaCreaturesManager {
 
       const pinMesh = new THREE.SkinnedMesh(pinGeo, pinSkin);
       pinMesh.frustumCulled = false;
+      if (spec.id === 'koreanotter') {
+        pinMesh.scale.set(0.84, 0.86, 1.06);
+      }
       pinMesh.bind(new THREE.Skeleton([headChestBone, peduncleBone, tailTipBone]));
       root.add(pinMesh);
       anim.pedunclePivot = peduncleBone;
@@ -8213,35 +8208,81 @@ class SeaCreaturesManager {
       root.add(nose);
 
       if (isOtter) {
-        if (spec.id === 'seaotter') {
-          // 해달: 가슴 깊숙한 어깨에서 뻗어 나온 포동포동한 앞팔이 조개를 감싸 안도록 빈틈없이 연결!
+        if (spec.id === 'koreanotter') {
+          // 한국 수달(천연기념물 제330호): 앞다리 2개 + 뒷다리 2개(총 4개의 다리와 5발가락 물갈퀴 발)!
+          const buildOtterWebbedLeg = (side, isHind) => {
+            const legPiv = new THREE.Group();
+            legPiv.position.set(
+              side * (isHind ? 0.132 : 0.124),
+              isHind ? -0.088 : -0.092,
+              isHind ? -0.22 : 0.24
+            );
+            // 허벅지/상완 근육 마디
+            const upperLeg = new THREE.Mesh(this._geos.sphereLow, pinSkin);
+            upperLeg.scale.set(isHind ? 0.068 : 0.058, isHind ? 0.105 : 0.095, isHind ? 0.076 : 0.064);
+            upperLeg.position.set(side * 0.012, -0.055, isHind ? -0.015 : 0.010);
+            upperLeg.rotation.x = isHind ? 0.22 : -0.18;
+            upperLeg.rotation.z = -side * 0.15;
+            legPiv.add(upperLeg);
+
+            // 종아리/전완 다리 기둥
+            const lowerLeg = new THREE.Mesh(this._geos.sphereLow, flipperMat);
+            lowerLeg.scale.set(0.048, isHind ? 0.095 : 0.086, 0.052);
+            lowerLeg.position.set(side * 0.022, -0.135, isHind ? -0.005 : 0.028);
+            lowerLeg.rotation.x = isHind ? -0.16 : 0.24;
+            legPiv.add(lowerLeg);
+
+            // 넓적한 물갈퀴 발바닥(Webbed Paw)과 5발가락 마디
+            const pawFoot = new THREE.Mesh(this._geos.sphereLow, flipperMat);
+            pawFoot.scale.set(isHind ? 0.072 : 0.064, 0.028, isHind ? 0.092 : 0.082);
+            pawFoot.position.set(side * 0.026, -0.195, isHind ? 0.032 : 0.064);
+            legPiv.add(pawFoot);
+
+            for (let tIdx = -2; tIdx <= 2; tIdx++) {
+              const toe = new THREE.Mesh(this._geos.sphereLow, flipperMat);
+              toe.scale.set(0.014, 0.016, isHind ? 0.036 : 0.032);
+              toe.position.set(
+                side * 0.026 + tIdx * 0.014,
+                -0.198,
+                (isHind ? 0.072 : 0.102) - Math.abs(tIdx) * 0.006
+              );
+              legPiv.add(toe);
+            }
+            return legPiv;
+          };
+
+          for (const side of [-1, 1]) {
+            const foreLeg = buildOtterWebbedLeg(side, false);
+            root.add(foreLeg);
+            if (side < 0) anim.finL = foreLeg; else anim.finR = foreLeg;
+
+            const hindLeg = buildOtterWebbedLeg(side, true);
+            peduncleBone.add(hindLeg);
+            if (side < 0) anim.hindLegL = hindLeg; else anim.hindLegR = hindLeg;
+          }
+        } else {
+          // 해달(seaotter): 가슴 위 조개와 조개를 감싸 안은 귀여운 앞팔
           const clam = new THREE.Mesh(this._geos.scallopShellGeo, this._getMat('#e07a9a', { glow: false }));
           clam.scale.setScalar(0.32);
           clam.rotation.x = Math.PI * 0.5;
           clam.position.set(0, -0.155, 0.372);
           root.add(clam);
-        }
 
-        for (const side of [-1, 1]) {
-          const pawPiv = new THREE.Group();
-          if (spec.id === 'koreanotter') {
-            pawPiv.position.set(side * 0.135, -0.095, 0.205);
-            pawPiv.rotation.x = 0.35;
-            pawPiv.rotation.z = -side * 0.22;
-          } else {
+          for (const side of [-1, 1]) {
+            const pawPiv = new THREE.Group();
             pawPiv.position.set(side * 0.115, -0.078, 0.215);
+            const pGeo = side < 0 ? (this._geos.otterForePawGeoL || this._geos.otterForePawGeo) : this._geos.otterForePawGeo;
+            const paw = new THREE.Mesh(pGeo || this._geos.sphere, flipperMat);
+            pawPiv.add(paw);
+
+            const pawMitten = new THREE.Mesh(this._geos.sphereLow, flipperMat);
+            pawMitten.scale.set(0.056, 0.046, 0.062);
+            pawMitten.position.set(-side * 0.020, -0.074, 0.160);
+            pawPiv.add(pawMitten);
+
+            root.add(pawPiv);
+            if (side < 0) anim.finL = pawPiv; else anim.finR = pawPiv;
           }
-          const pGeo = side < 0 ? (this._geos.otterForePawGeoL || this._geos.otterForePawGeo) : this._geos.otterForePawGeo;
-          const paw = new THREE.Mesh(pGeo || this._geos.sphere, flipperMat);
-          pawPiv.add(paw);
-
-          const pawMitten = new THREE.Mesh(this._geos.sphereLow, flipperMat);
-          pawMitten.scale.set(0.056, 0.046, 0.062);
-          pawMitten.position.set(-side * 0.020, -0.074, 0.160);
-          pawPiv.add(pawMitten);
-
-          root.add(pawPiv);
-          if (side < 0) anim.finL = pawPiv; else anim.finR = pawPiv;
         }
       } else {
         // 강치·물개·점박이물범: 몸통 내부 어깨 관절에서 근육 슬리브 및 털가죽 그라데이션으로 한 몸처럼 이어지는 3D 입체 앞지느러미!
@@ -8268,23 +8309,25 @@ class SeaCreaturesManager {
         }
       }
 
-      // 뒷지느러미 물갈퀴 & 해달의 복슬복슬한 방향타 꼬리 (몸통 골반 끝단에 정방향 법선으로 빈틈없이 밀착)
+      // 뒷지느러미 물갈퀴 & 해달/수달의 방향타 꼬리 (몸통 골반 끝단에 정방향 법선으로 빈틈없이 밀착)
       const hindPivot = new THREE.Group();
       hindPivot.position.set(0, isEaredSeal ? -0.022 : -0.015, -0.105);
-      for (const side of [-1, 1]) {
-        const hfGeo = side < 0 ? (this._geos.pinnipedHindFlipperL || this._geos.pinnipedHindFlipper) : this._geos.pinnipedHindFlipper;
-        const hFlip = new THREE.Mesh(hfGeo, flipperMat);
-        const hSc = isEaredSeal ? 1.00 : (isOtter ? 0.80 : 0.90);
-        hFlip.scale.set(hSc, 1.0, hSc);
-        hFlip.position.set(side * (isOtter ? 0.056 : 0.048), isOtter ? -0.015 : 0, 0);
-        hFlip.rotation.y = side * (isOtter ? 0.20 : 0.14);
-        hindPivot.add(hFlip);
+      if (spec.id !== 'koreanotter') {
+        for (const side of [-1, 1]) {
+          const hfGeo = side < 0 ? (this._geos.pinnipedHindFlipperL || this._geos.pinnipedHindFlipper) : this._geos.pinnipedHindFlipper;
+          const hFlip = new THREE.Mesh(hfGeo, flipperMat);
+          const hSc = isEaredSeal ? 1.00 : (isOtter ? 0.80 : 0.90);
+          hFlip.scale.set(hSc, 1.0, hSc);
+          hFlip.position.set(side * (isOtter ? 0.056 : 0.048), isOtter ? -0.015 : 0, 0);
+          hFlip.rotation.y = side * (isOtter ? 0.20 : 0.14);
+          hindPivot.add(hFlip);
+        }
       }
       if (isOtter && this._geos.otterTailGeo) {
-        const otterTail = new THREE.Mesh(this._geos.otterTailGeo, flipperMat);
-        otterTail.position.set(0, 0.008, 0.04);
+        const otterTail = new THREE.Mesh(this._geos.otterTailGeo, spec.id === 'koreanotter' ? pinSkin : flipperMat);
+        otterTail.position.set(0, spec.id === 'koreanotter' ? 0.018 : 0.008, spec.id === 'koreanotter' ? 0.08 : 0.04);
         if (spec.id === 'koreanotter') {
-          otterTail.scale.set(0.95, 0.95, 1.32);
+          otterTail.scale.set(1.18, 1.12, 1.52);
         }
         hindPivot.add(otterTail);
       }
@@ -13181,15 +13224,14 @@ class SeaCreaturesManager {
               shForSway !== 'shrimp' && shForSway !== 'octopus' && shForSway !== 'squid' && shForSway !== 'cuttlefish';
             const tailPhasePreview = typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : c.phase;
             const headRecoilAmp = isBodySwayFish
-              ? (0.042 + Math.min(0.048, curSpeedMult * 0.025)) * (shForSway === 'whaleshark' || sizeScale >= 2.0 ? 0.65 : 1.0)
+              ? (0.022 + Math.min(0.020, curSpeedMult * 0.012)) * (shForSway === 'whaleshark' || sizeScale >= 2.0 ? 0.55 : 1.0)
               : 0;
-            const headRecoilYaw = headRecoilAmp > 0 ? Math.sin(tailPhasePreview + 1.38) * headRecoilAmp : 0;
+            const headRecoilYaw = headRecoilAmp > 0 ? -Math.sin(tailPhasePreview) * headRecoilAmp : 0;
             c.root.rotation.y = c._travelYaw + headRecoilYaw;
 
             if (c.spec.shape !== 'jellyfish' && c.spec.shape !== 'clione') {
-              const turnBank = Math.max(-0.28, Math.min(0.28, -yawStep / Math.max(0.01, dt) * 0.18));
-              const swimRoll = isBodySwayFish ? Math.cos(tailPhasePreview) * 0.028 : 0;
-              c._bankRoll = turnBank + swimRoll;
+              const turnBank = Math.max(-0.26, Math.min(0.26, -yawStep / Math.max(0.01, dt) * 0.16));
+              c._bankRoll = turnBank;
             }
 
             const cetaceanPitchWave = c.isCetacean
@@ -13281,12 +13323,9 @@ class SeaCreaturesManager {
             anim.tailPivot.rotation.y = Math.sin(t * 0.60 - 0.9) * 0.095;
             anim.tailPivot.rotation.x = Math.cos(t * 0.60 - 0.6) * 0.065;
           } else {
-            // 실제 물고기 꼬리지느러미 탄성 스냅: 단순 사인파에 3차 고조파를 살짝 섞어 물을 차는 순간의 탄력 있는 스냅감 구현
-            const beatAmp = (0.22 + Math.min(0.24, curSpeedMult * 0.15)) * (isPlayerBreachingNow ? 1.25 : 1.0);
-            const rawSin = Math.sin(t);
-            const snappyWave = rawSin + 0.14 * Math.sin(t * 3.0);
-            anim.tailPivot.rotation.y = snappyWave * beatAmp;
-            anim.tailPivot.rotation.z = Math.cos(t) * beatAmp * 0.14;
+            const beatAmp = (0.18 + Math.min(0.16, curSpeedMult * 0.10)) * (isPlayerBreachingNow ? 1.22 : 1.0);
+            anim.tailPivot.rotation.y = Math.sin(t) * beatAmp;
+            anim.tailPivot.rotation.z = 0;
           }
         }
         if (anim.finL && anim.finR) {
@@ -13308,11 +13347,16 @@ class SeaCreaturesManager {
             anim.finR.rotation.z = -breath;
           } else if (c.spec.shape === 'otter') {
             if (c.spec.id === 'koreanotter') {
-              const paddle = Math.sin(t * 1.45) * 0.28;
-              anim.finL.rotation.x = 0.32 + paddle;
-              anim.finR.rotation.x = 0.32 - paddle;
-              anim.finL.rotation.z = 0.18;
-              anim.finR.rotation.z = -0.18;
+              const foreKick = Math.sin(t * 1.35) * 0.34;
+              const hindKick = Math.sin(t * 1.35 - 1.4) * 0.38;
+              anim.finL.rotation.x = 0.28 + foreKick;
+              anim.finR.rotation.x = 0.28 - foreKick;
+              anim.finL.rotation.z = 0.08;
+              anim.finR.rotation.z = -0.08;
+              if (anim.hindLegL && anim.hindLegR) {
+                anim.hindLegL.rotation.x = 0.32 - hindKick;
+                anim.hindLegR.rotation.x = 0.32 + hindKick;
+              }
             } else {
               const cuddle = Math.sin(t * 0.9) * 0.065;
               anim.finL.rotation.z = cuddle;
@@ -14387,6 +14431,23 @@ class SeaCreaturesManager {
             const tipLag = Math.sin(t * 0.62 - 0.85) * 0.20;
             anim.wingTipL.rotation.z = tipLag;
             anim.wingTipR.rotation.z = -tipLag;
+          }
+        } else if (c.spec.shape === 'otter') {
+          if (c.spec.id === 'koreanotter') {
+            const foreKick = Math.sin(t * 1.35) * 0.34;
+            const hindKick = Math.sin(t * 1.35 - 1.4) * 0.38;
+            anim.finL.rotation.x = 0.28 + foreKick;
+            anim.finR.rotation.x = 0.28 - foreKick;
+            anim.finL.rotation.z = 0.08;
+            anim.finR.rotation.z = -0.08;
+            if (anim.hindLegL && anim.hindLegR) {
+              anim.hindLegL.rotation.x = 0.32 - hindKick;
+              anim.hindLegR.rotation.x = 0.32 + hindKick;
+            }
+          } else {
+            const cuddle = Math.sin(t * 0.9) * 0.065;
+            anim.finL.rotation.z = cuddle;
+            anim.finR.rotation.z = -cuddle;
           }
         } else {
           const flap = Math.sin(t * 0.88) * 0.24;

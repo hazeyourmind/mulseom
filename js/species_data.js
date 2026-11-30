@@ -632,17 +632,23 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
       if (isOtter) {
         if (fish.id === 'koreanotter') {
           return `
-            <path d="M26 78 C38 70, 54 72, 68 78 C54 86, 38 88, 22 82 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.1"/>
-            <ellipse cx="78" cy="94" rx="11" ry="5.2" fill="${fillP}" transform="rotate(24 78 94)" stroke="${strokeMain}" stroke-width="0.9"/>
-            <path d="M62 78 C74 58, 118 56, 146 64 C156 56, 170 58, 172 72 C173 84, 158 92, 140 92 C114 96, 76 94, 62 78 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
-            <path d="M82 84 C110 94, 148 92, 168 78 C154 88, 116 90, 82 84 Z" fill="${fillS}"/>
-            <ellipse cx="132" cy="92" rx="11.5" ry="5.4" fill="${fillP}" transform="rotate(-18 132 92)" stroke="${strokeMain}" stroke-width="0.9"/>
-            <circle cx="148" cy="57" r="4.2" fill="${fillP}" stroke="${strokeMain}" stroke-width="0.9"/>
-            ${eyeMarkup(158, 67, 3.6)}
+            <!-- 굵고 긴 유선형 수달 꼬리 -->
+            <path d="M16 86 C30 74, 52 72, 70 76 C56 86, 36 90, 16 86 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.15"/>
+            <!-- 안쪽 뒷다리(1) & 안쪽 앞다리(2) -->
+            <path d="M74 88 L68 103 C68 106, 77 107, 80 104 L82 90 Z" fill="${darkP}" stroke="${strokeMain}" stroke-width="0.9"/>
+            <path d="M124 88 L120 103 C120 106, 129 107, 132 104 L133 89 Z" fill="${darkP}" stroke="${strokeMain}" stroke-width="0.9"/>
+            <!-- 유연한 아치형 수달 몸통과 크림빛 턱·배 -->
+            <path d="M62 78 C74 56, 118 54, 146 63 C156 55, 170 57, 173 71 C174 83, 158 91, 140 91 C114 95, 76 93, 62 78 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
+            <path d="M80 84 C110 94, 148 91, 169 77 C154 88, 116 90, 80 84 Z" fill="${fillS}"/>
+            <!-- 바깥쪽 뒷다리(3) & 바깥쪽 앞다리(4) + 물갈퀴 발가락 -->
+            <path d="M82 86 L76 105 C76 109, 88 109, 91 105 L91 88 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.05"/>
+            <path d="M134 86 L130 105 C130 109, 142 109, 145 105 L143 87 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.05"/>
+            <circle cx="149" cy="57" r="4.0" fill="${fillP}" stroke="${strokeMain}" stroke-width="0.9"/>
+            ${eyeMarkup(159, 66, 3.5)}
             ${!isSilhouette ? `
-              <ellipse cx="170" cy="72" rx="3.2" ry="2.3" fill="#231915"/>
-              <g stroke="#ffffff" stroke-width="1.2" opacity="0.88">
-                <line x1="164" y1="74" x2="152" y2="73"/><line x1="164" y1="77" x2="153" y2="79"/>
+              <ellipse cx="171" cy="71" rx="3.2" ry="2.3" fill="#231915"/>
+              <g stroke="#ffffff" stroke-width="1.25" opacity="0.90">
+                <line x1="165" y1="73" x2="152" y2="72"/><line x1="165" y1="76" x2="153" y2="78"/><line x1="166" y1="78" x2="156" y2="82"/>
               </g>
             ` : ''}
           `;
