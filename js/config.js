@@ -102,7 +102,7 @@
         bookRevealAndMilestones: true,
         uiDietV443: true,
         jellyfishTrampoline: true,
-        oceanRideAndFantasyBiome: false
+        oceanRideAndFantasyBiome: true
       },
       showEnvBadge: false
     }
