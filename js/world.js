@@ -12215,22 +12215,27 @@ class IslandOceanWorld {
       }
     }
 
-    // 초록 잘피 풀밭 26곳 (외해 푸른 회유길 3대 미역숲 권역으로 집중 배치)
-    const outerGroveAngles = [1.58, 0.38, 2.78];
-    for (let sgStart = 0; sgStart < 26; sgStart += 6) {
-      const sgEnd = Math.min(26, sgStart + 6);
+    // 초록 잘피 풀밭 12곳 — 정면 바다의 기적 해역을 피하고 동쪽·서쪽·동북쪽 3대 외해 미역숲 군락 내부(반경 71.5~78.0m)에만 오밀조밀하게 배치
+    const outerGroveAngles = [0.28, 2.82, 5.38];
+    const isMiracleFrontSector = (tx, tz) => {
+      let a = Math.atan2(tz, tx);
+      if (a < 0) a += Math.PI * 2;
+      return a >= 0.85 && a <= 2.30;
+    };
+    for (let sgStart = 0; sgStart < 12; sgStart += 6) {
+      const sgEnd = Math.min(12, sgStart + 6);
       tasks.push(() => {
         for (let sg = sgStart; sg < sgEnd; sg++) {
           const baseAng = outerGroveAngles[sg % outerGroveAngles.length];
-          const ang = baseAng + ((sg % 9) - 4) * 0.062 + (hash01(sg * 17) - 0.5) * 0.05;
-          const dist = 68.5 + (sg % 6) * 3.8 + hash01(sg * 13) * 1.5;
+          const ang = baseAng + ((sg % 5) - 2) * 0.032 + (hash01(sg * 17) - 0.5) * 0.025;
+          const dist = 71.5 + (sg % 4) * 1.6 + hash01(sg * 13) * 0.8;
           const sx = Math.cos(ang) * dist;
           const sz = Math.sin(ang) * dist;
-          if (isExcluded(sx, sz, 0.8)) continue;
+          if (isMiracleFrontSector(sx, sz) || isExcluded(sx, sz, 0.8)) continue;
           const rawSy = this.getGroundHeight(sx, sz, 'public');
           if (rawSy > -14.5) continue;
           const sy = this._getAnchoredSeabedY(sx, sz, 0.85, 'public', 0.14);
-          this._createSeagrassMeadowPatch(sx, sy, sz, 1.04 + (sg % 3) * 0.12, this.publicUnderwaterFloraGroup, 'public');
+          this._createSeagrassMeadowPatch(sx, sy, sz, 1.02 + (sg % 3) * 0.12, this.publicUnderwaterFloraGroup, 'public');
           this.kelpGatherAnchors.push({
             spotId: 'public',
             x: sx,
@@ -12241,17 +12246,17 @@ class IslandOceanWorld {
       });
     }
 
-    // 하늘거리는 리본 해초 26곳 (외해 푸른 회유길 3대 미역숲 권역으로 집중 배치)
-    for (let swStart = 0; swStart < 26; swStart += 8) {
-      const swEnd = Math.min(26, swStart + 8);
+    // 하늘거리는 리본 해초 12곳 — 정면 바다의 기적 해역을 피하고 3대 외해 미역숲 군락 내부에만 오밀조밀하게 배치
+    for (let swStart = 0; swStart < 12; swStart += 6) {
+      const swEnd = Math.min(12, swStart + 6);
       tasks.push(() => {
         for (let i = swStart; i < swEnd; i++) {
           const baseAng = outerGroveAngles[i % outerGroveAngles.length];
-          const angle = baseAng + ((i % 7) - 3) * 0.075 + (hash01(i * 23) - 0.5) * 0.05;
-          const dist = 68.5 + (i % 6) * 3.8 + hash01(i * 19) * 1.5;
+          const angle = baseAng + ((i % 5) - 2) * 0.034 + (hash01(i * 23) - 0.5) * 0.025;
+          const dist = 71.5 + (i % 4) * 1.6 + hash01(i * 19) * 0.8;
           const x = Math.cos(angle) * dist;
           const z = Math.sin(angle) * dist;
-          if (isExcluded(x, z, 0.6)) continue;
+          if (isMiracleFrontSector(x, z) || isExcluded(x, z, 0.6)) continue;
           const rawY = this.getGroundHeight(x, z, 'public');
           if (rawY > -14.5) continue;
           const y = this._getAnchoredSeabedY(x, z, 0.45, 'public', 0.12);
@@ -12381,9 +12386,9 @@ class IslandOceanWorld {
       });
     }
 
-    // 7. [개발계 선적용] 외해 푸른 회유길 3대 다층 미역·해초 숲(남쪽·동남쪽·서남쪽 3곳) 마이크로 태스크 분할
+    // 7. [개발계 선적용] 정면 바다의 기적 해역을 피한 외해 푸른 회유길 3대 컴팩트 미역·해초 숲(동쪽·서쪽·동북쪽 3곳) 마이크로 태스크 분할
     if (this._isOceanRideAndFantasyBiomeFeatureOn()) {
-      const groveCounts = [34, 30, 30];
+      const groveCounts = [18, 18, 18];
       for (let gIdx = 0; gIdx < groveCounts.length; gIdx++) {
         const total = groveCounts[gIdx];
         for (let sIdx = 0; sIdx < total; sIdx += 5) {
@@ -12404,13 +12409,13 @@ class IslandOceanWorld {
     this._underwaterBuildQueue = tasks;
   }
 
-  // [비경 1] 외해 푸른 회유길(r = 68.0m ~ 92.5m, 수심 약 -15.1m ~ -21.2m) 3곳에 집중 조성하는 풍성한 다층 미역·해초 숲
+  // [비경 1] 정면 바다의 기적 해역을 피하고 외해 푸른 회유길(r = 71.0m ~ 79.0m, 수심 약 -16.0m ~ -18.5m) 3곳에 아담하고 밀도 높게 조성하는 다층 미역·해초 숲
   _buildGiantKelpForestGroves(groveIdx = null, startIdx = 0, endIdx = 999, buildRaysOnly = false, deepFamiliesArg = null, reefFamiliesArg = null) {
     if (!this._isOceanRideAndFantasyBiomeFeatureOn() || buildRaysOnly) return;
     const groves = [
-      { centerAng: 1.58, rMin: 68.0, rMax: 92.0, count: 34, spreadAng: 0.28 }, // 1. 남쪽 정면 외해 푸른 회유길 대왕 미역숲
-      { centerAng: 0.38, rMin: 68.5, rMax: 92.5, count: 30, spreadAng: 0.26 }, // 2. 동남쪽 외해 푸른 회유길 미역숲
-      { centerAng: 2.78, rMin: 68.5, rMax: 92.5, count: 30, spreadAng: 0.26 }  // 3. 서남쪽 외해 푸른 회유길 미역숲
+      { centerAng: 0.28, rMin: 71.0, rMax: 78.5, count: 18, spreadAng: 0.082 }, // 1. 동쪽 외해 푸른 회유길 미역숲 (정면 바다의 기적 해역 완전 회피)
+      { centerAng: 2.82, rMin: 71.0, rMax: 78.5, count: 18, spreadAng: 0.082 }, // 2. 서쪽 외해 푸른 회유길 미역숲 (정면 바다의 기적 해역 완전 회피)
+      { centerAng: 5.38, rMin: 71.5, rMax: 79.0, count: 18, spreadAng: 0.082 }  // 3. 동북쪽 외해 푸른 회유길 미역숲 (북서쪽 빙하섬 및 정면 기적 해역 완전 회피)
     ];
     const defaultReefFamilies = [
       { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#a8d6ea' },
@@ -12438,12 +12443,15 @@ class IslandOceanWorld {
       const eBound = Math.min(gv.count, endIdx);
       for (let i = sBound; i < eBound; i++) {
         const u = (i + 0.5) / gv.count;
-        const angOffset = (u - 0.5) * 2.0 * gv.spreadAng + Math.sin(i * 2.3 + gIdx) * 0.04;
+        const angOffset = (u - 0.5) * 2.0 * gv.spreadAng + Math.sin(i * 2.3 + gIdx) * 0.018;
         const ang = gv.centerAng + angOffset;
         const rRatio = ((i * 0.61803398875) % 1);
         const r = gv.rMin + rRatio * (gv.rMax - gv.rMin);
         const x = Math.cos(ang) * r;
         const z = Math.sin(ang) * r;
+        let normAng = Math.atan2(z, x);
+        if (normAng < 0) normAng += Math.PI * 2;
+        if (normAng >= 0.85 && normAng <= 2.30) continue;
         const y = this._getAnchoredSeabedY(x, z, 0.65, 'public', 0.12);
         if (y > -14.2) continue;
 
@@ -12471,8 +12479,8 @@ class IslandOceanWorld {
 
         // 긴·중간 미역 발치 바로 옆에 짧은 아기 미역이나 리본 해초, 잘피를 덧심어 하단 풍성함 극대화
         const subAng = ang + (i % 2 === 0 ? 1.1 : -1.1);
-        const subX = x + Math.cos(subAng) * 1.45;
-        const subZ = z + Math.sin(subAng) * 1.45;
+        const subX = x + Math.cos(subAng) * 0.95;
+        const subZ = z + Math.sin(subAng) * 0.95;
         const subY = this._getAnchoredSeabedY(subX, subZ, 0.52, 'public', 0.12);
         if (subY < -6.0) {
           if (i % 2 === 0) {
@@ -12491,8 +12499,8 @@ class IslandOceanWorld {
           }
         }
         if (i % 3 === 0) {
-          const grassX = x + Math.sin(i * 1.9) * 1.8;
-          const grassZ = z + Math.cos(i * 1.9) * 1.8;
+          const grassX = x + Math.sin(i * 1.9) * 1.15;
+          const grassZ = z + Math.cos(i * 1.9) * 1.15;
           const grassY = this._getAnchoredSeabedY(grassX, grassZ, 0.65, 'public', 0.12);
           if (grassY < -6.0) {
             this._createSeagrassMeadowPatch(grassX, grassY, grassZ, 0.95 + (i % 3) * 0.18, this.publicUnderwaterFloraGroup, 'public');
@@ -12503,8 +12511,8 @@ class IslandOceanWorld {
         if (i % 2 === 0) {
           const cFam = reefFamilies[(i + gIdx * 2) % reefFamilies.length];
           const dFam = deepFamilies[(i + gIdx) % deepFamilies.length];
-          const cx = x + Math.cos(ang + 1.57) * 2.2;
-          const cz = z + Math.sin(ang + 1.57) * 2.2;
+          const cx = x + Math.cos(ang + 1.57) * 1.35;
+          const cz = z + Math.sin(ang + 1.57) * 1.35;
           const cy = this._getAnchoredSeabedY(cx, cz, 0.65, 'public', 0.12);
           const pick = (Math.floor(i / 2) + gIdx) % 5;
           if (pick === 0) {
