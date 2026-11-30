@@ -2991,6 +2991,8 @@ class SeaCreaturesManager {
       dome: jellyDome,
       capsule: new THREE.CapsuleGeometry(0.20, 0.50, 8, 12),
       cone: new THREE.ConeGeometry(0.30, 0.68, 12),
+      unitCone: new THREE.ConeGeometry(1, 1, 12),
+      octa: new THREE.OctahedronGeometry(1, 0),
       cyl: new THREE.CylinderGeometry(0.22, 0.22, 0.56, 12),
       torus: new THREE.TorusGeometry(0.35, 0.08, 10, 20),
       bubbleRingTorus: new THREE.TorusGeometry(0.38, 0.028, 18, 64),
@@ -8480,35 +8482,56 @@ class SeaCreaturesManager {
           root.add(sp);
         }
       } else if (spec.id === 'sturgeon') {
-        // 철갑상어 시그니처: 주둥이 아래 4가닥 감각 수염 + 등(6개)·좌우 옆구리(각 5개) 3열 3D 다이아몬드 골판(Scutes)!
+        // 주둥이 밑면 곡선에 완전히 밀착된 4가닥의 은백색 감각 수염(Barbels)
         const barbelMat = this._getMat('#e2e8f0', { shininess: 35 });
-        for (const bx of [-0.115, -0.045, 0.045, 0.115]) {
-          const barb = new THREE.Mesh(this._geos.cyl, barbelMat);
-          barb.scale.set(0.022, 0.16, 0.022);
-          barb.rotation.x = 0.25;
-          barb.position.set(bx, -0.08, Math.abs(bx) > 0.08 ? 0.58 : 0.66);
-          root.add(barb);
+        const barbelDefs = [
+          { x: -0.056, y: -0.036, z: 0.56, len: 0.088, rotZ: -0.14 },
+          { x: -0.020, y: -0.032, z: 0.61, len: 0.082, rotZ: -0.05 },
+          { x:  0.020, y: -0.032, z: 0.61, len: 0.082, rotZ:  0.05 },
+          { x:  0.056, y: -0.036, z: 0.56, len: 0.088, rotZ:  0.14 }
+        ];
+        for (const bd of barbelDefs) {
+          const bMesh = new THREE.Mesh(this._geos.unitCone || this._geos.cone, barbelMat);
+          bMesh.scale.set(0.014, bd.len, 0.014);
+          bMesh.rotation.x = Math.PI * 0.96;
+          bMesh.rotation.z = bd.rotZ;
+          bMesh.position.set(bd.x, bd.y - bd.len * 0.38, bd.z);
+          root.add(bMesh);
         }
-
-        const scuteMat = this._getMat('#f8fafc', { shininess: 68 });
-        [
-          [0.20, 0.46], [0.23, 0.34], [0.25, 0.22],
-          [0.19, -0.20], [0.16, -0.32], [0.13, -0.44]
-        ].forEach(([sy, sz]) => {
-          const scute = new THREE.Mesh(this._geos.scuteDiamondGeo, scuteMat);
-          scute.scale.set(0.76, 0.72, 1.38);
-          scute.position.set(0, sy, sz);
-          root.add(scute);
-        });
-        for (const side of [-1, 1]) {
-          [
-            [0.21, 0.34], [0.23, 0.16], [0.21, -0.02], [0.17, -0.20], [0.13, -0.38]
-          ].forEach(([sx, sz]) => {
-            const scute = new THREE.Mesh(this._geos.scuteDiamondGeo, scuteMat);
-            scute.scale.set(0.62, 0.68, 1.25);
-            scute.position.set(side * sx, 0.02, sz);
-            root.add(scute);
-          });
+        // 철갑상어 고유의 다이아몬드형 등마루 골판(Dorsal Scutes 6개) & 양옆 측선 골판(Lateral Scutes 7쌍)
+        const scuteMat = this._getMat('#dbe4ee', { shininess: 68 });
+        const dorsalScutes = [
+          { z:  0.42, y: 0.148, sx: 0.038, sy: 0.034, sz: 0.056, rx: -0.22 },
+          { z:  0.27, y: 0.172, sx: 0.044, sy: 0.040, sz: 0.064, rx: -0.08 },
+          { z:  0.11, y: 0.178, sx: 0.046, sy: 0.042, sz: 0.066, rx:  0.00 },
+          { z: -0.05, y: 0.170, sx: 0.044, sy: 0.040, sz: 0.064, rx:  0.06 },
+          { z: -0.20, y: 0.156, sx: 0.040, sy: 0.036, sz: 0.058, rx:  0.10 },
+          { z: -0.54, y: 0.098, sx: 0.030, sy: 0.026, sz: 0.044, rx:  0.14 }
+        ];
+        for (const ds of dorsalScutes) {
+          const topScute = new THREE.Mesh(this._geos.octa || this._geos.scuteDiamondGeo, scuteMat);
+          topScute.scale.set(ds.sx, ds.sy, ds.sz);
+          topScute.position.set(0, ds.y, ds.z);
+          topScute.rotation.x = ds.rx;
+          root.add(topScute);
+        }
+        const latScutes = [
+          { z:  0.34, x: 0.158, y: 0.018, s: 1.00 },
+          { z:  0.20, x: 0.176, y: 0.016, s: 1.06 },
+          { z:  0.06, x: 0.180, y: 0.014, s: 1.06 },
+          { z: -0.08, x: 0.168, y: 0.012, s: 1.00 },
+          { z: -0.22, x: 0.148, y: 0.010, s: 0.92 },
+          { z: -0.36, x: 0.124, y: 0.008, s: 0.84 },
+          { z: -0.50, x: 0.096, y: 0.006, s: 0.74 }
+        ];
+        for (const ls of latScutes) {
+          for (const side of [-1, 1]) {
+            const sideScute = new THREE.Mesh(this._geos.octa || this._geos.scuteDiamondGeo, scuteMat);
+            sideScute.scale.set(0.026 * ls.s, 0.032 * ls.s, 0.048 * ls.s);
+            sideScute.position.set(side * ls.x, ls.y, ls.z);
+            sideScute.rotation.z = -side * 0.18;
+            root.add(sideScute);
+          }
         }
       } else if (sh === 'grouper') {
         // 바리과·황쏘가리 시그니처: 묵직하게 돌출된 아랫턱 + 5가시 등 왕관! (+ 황쏘가리는 황금 오라 후광)
@@ -8608,7 +8631,7 @@ class SeaCreaturesManager {
           : useRibbon
           ? this._geos.ribbonDorsal
           : this._geos.falcateDorsal;
-        const dorsalMat = isShark ? finPrimaryMat : (isYellowFinSpecies ? yellowFinMat : finMat);
+        const dorsalMat = (isShark && spec.id !== 'sturgeon') ? finPrimaryMat : (isYellowFinSpecies ? yellowFinMat : finMat);
         const dorsal = new THREE.Mesh(dorsalGeo, dorsalMat);
 
         if (sh === 'lionfish') {
@@ -8624,6 +8647,10 @@ class SeaCreaturesManager {
           ventral.scale.set(1.2, -1.85, 1.15);
           ventral.position.set(0, -0.58, -0.18);
           root.add(ventral);
+        } else if (spec.id === 'sturgeon') {
+          // 철갑상어: 등 중앙 골판 뒤쪽(후방 1/3 지점)에 단정하게 자리 잡은 단일 등지느러미 (제2등지느러미 생략)
+          dorsal.scale.set(0.68, 0.56, 0.76);
+          dorsal.position.set(0, 0.132, -0.37);
         } else if (sh === 'sawshark') {
           // 톱상어 특유의 간격 넓은 제1·제2 등지느러미 한 쌍!
           dorsal.scale.set(0.88, 0.78, 0.88);
@@ -8663,23 +8690,38 @@ class SeaCreaturesManager {
 
         // 상어류도 해부학적 배지느러미(Pelvic fins)와 뒷지느러미(Anal fin, 톱상어는 무뒷지느러미목 특성 반영!) 추가
         if (isShark) {
-          for (const pSide of [-1, 1]) {
-            const pelvic = new THREE.Mesh(this._geos.sweptPectoral, dorsalMat);
-            pelvic.scale.set(pSide * 0.38, 0.75, 0.42);
-            pelvic.position.set(pSide * 0.09, sh === 'sawshark' ? -0.11 : -0.15, -0.28);
-            pelvic.rotation.set(0.18, 0, -pSide * 0.38);
-            root.add(pelvic);
-          }
-          if (sh !== 'sawshark') {
-            const anal = new THREE.Mesh(this._geos.falcateDorsal, dorsalMat);
+          if (spec.id === 'sturgeon') {
+            // 철갑상어: 몸통 아래쪽에 빈틈없이 밀착된 한 쌍의 배지느러미(Pelvic)와 뒷지느러미(Anal)
+            for (const pSide of [-1, 1]) {
+              const pelvic = new THREE.Mesh(this._geos.sweptPectoral, finMat);
+              pelvic.scale.set(pSide * 0.30, 0.48, 0.34);
+              pelvic.position.set(pSide * 0.068, -0.108, -0.25);
+              pelvic.rotation.set(0.34, 0, -pSide * 0.38);
+              root.add(pelvic);
+            }
+            const anal = new THREE.Mesh(this._geos.falcateDorsal, finMat);
             anal.scale.set(0.42, -0.34, 0.44);
-            anal.position.set(0, -0.11, -0.58);
+            anal.position.set(0, -0.086, -0.49);
             root.add(anal);
+          } else {
+            for (const pSide of [-1, 1]) {
+              const pelvic = new THREE.Mesh(this._geos.sweptPectoral, dorsalMat);
+              pelvic.scale.set(pSide * 0.38, 0.75, 0.42);
+              pelvic.position.set(pSide * 0.09, sh === 'sawshark' ? -0.11 : -0.15, -0.28);
+              pelvic.rotation.set(0.18, 0, -pSide * 0.38);
+              root.add(pelvic);
+            }
+            if (sh !== 'sawshark') {
+              const anal = new THREE.Mesh(this._geos.falcateDorsal, dorsalMat);
+              anal.scale.set(0.42, -0.34, 0.44);
+              anal.position.set(0, -0.11, -0.58);
+              root.add(anal);
+            }
           }
         }
 
-        // 산호어·어류는 아래쪽 뒷지느러미(Anal fin) + 한 쌍의 배지느러미(Pelvic fins)까지 해부학적으로 갖춰 진짜 물고기 실루엣 완성!
-        if (sh !== 'sunfish' && (spec.category === 'fish' || spec.category === 'korea')) {
+        // 산호어·어류는 아래쪽 뒷지느러미(Anal fin) + 한 쌍의 배지느러미(Pelvic fins)까지 해부학적으로 갖춰 진짜 물고기 실루엣 완성! (!isShark 조건으로 철갑상어 중복 지느러미 완전 차단)
+        if (!isShark && sh !== 'sunfish' && (spec.category === 'fish' || spec.category === 'korea')) {
           const analMat = isYellowFinSpecies ? yellowFinMat : finMat;
           const anal = new THREE.Mesh(this._geos.falcateDorsal, analMat);
           anal.scale.set(0.82, -0.54, 0.74);
@@ -8740,28 +8782,40 @@ class SeaCreaturesManager {
         anim.tailPivot = tailPivot;
       }
 
-      // 3) 양쪽 유선형 가슴지느러미 (날치·쏠배감팽은 화려한 날개형, 흰동가리는 둥근 부채형!)
+      // 3) 양쪽 유선형 가슴지느러미 (날치·쏠배감팽은 화려한 날개형, 흰동가리는 둥근 부채형, 철갑상어는 배 아래 옆선 수평 날개형!)
+      const isSturgeon = (spec.id === 'sturgeon');
       const useFeatherWing = sh === 'lionfish' || sh === 'flyingfish';
       const useRoundPec = spec.id === 'clownfish' || spec.id === 'pearl_clownfish';
       const pecGeo = useFeatherWing
         ? this._geos.featherFin
         : (useRoundPec ? this._geos.roundPectoral : this._geos.sweptPectoral);
-      const pecSpan = sh === 'flyingfish' ? 1.65 : sh === 'lionfish' ? 1.35 : sh === 'sawshark' ? 0.98 : (isShark || isPinniped) ? 0.92 : (useRoundPec ? 0.68 : 0.56);
-      const pecX = isFlat ? 0.34
+      const pecSpan = isSturgeon ? 0.72 : (sh === 'flyingfish' ? 1.65 : sh === 'lionfish' ? 1.35 : sh === 'sawshark' ? 0.98 : (isShark || isPinniped) ? 0.92 : (useRoundPec ? 0.68 : 0.56));
+      const pecX = isSturgeon ? 0.165
+        : isFlat ? 0.34
         : (sh === 'reeffish' || sh === 'lionfish' || sh === 'sunfish') ? 0.20
         : sh === 'whaleshark' ? 0.36
         : isShark ? 0.21
         : 0.30;
-      const pecMat = (spec.id === 'bluetang' || isYellowFinSpecies)
-        ? yellowFinMat
-        : ((sh === 'flyingfish' || sh === 'lionfish') ? finMat : finPrimaryMat);
+      const pecMat = isSturgeon
+        ? finMat
+        : ((spec.id === 'bluetang' || isYellowFinSpecies)
+            ? yellowFinMat
+            : ((sh === 'flyingfish' || sh === 'lionfish') ? finMat : finPrimaryMat));
 
       for (const side of [-1, 1]) {
         const fp = new THREE.Group();
-        fp.position.set(side * pecX, isFlat ? 0.04 : (sh === 'sawshark' ? -0.09 : isShark ? -0.11 : -0.08), sh === 'sawshark' ? 0.14 : 0.22);
+        fp.position.set(
+          side * pecX,
+          isSturgeon ? -0.096 : (isFlat ? 0.04 : (sh === 'sawshark' ? -0.09 : isShark ? -0.11 : -0.08)),
+          isSturgeon ? 0.22 : (sh === 'sawshark' ? 0.14 : 0.22)
+        );
         const fMesh = new THREE.Mesh(pecGeo, pecMat);
-        fMesh.scale.set(side * pecSpan, 1.15, pecSpan * 0.92);
-        fMesh.rotation.z = -side * 0.18;
+        fMesh.scale.set(side * pecSpan, isSturgeon ? 1.08 : 1.15, pecSpan * (isSturgeon ? 0.90 : 0.92));
+        fMesh.rotation.z = -side * (isSturgeon ? 0.12 : 0.18);
+        if (isSturgeon) {
+          fMesh.rotation.y = side * 0.18;
+          fMesh.rotation.x = 0.24;
+        }
         fp.add(fMesh);
         if (useRoundPec) {
           const trimMat = this._getMat(spec.id === 'pearl_clownfish' ? '#fb7185' : '#111827', { shininess: 40 });

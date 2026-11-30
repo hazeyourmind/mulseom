@@ -19483,6 +19483,19 @@ class OceanMetaverseApp {
         camDistBonus: 1.3
       };
     }
+    if (sid === 'sturgeon') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'fin_hold',
+        pitchBias: 0.04,
+        speedMult: 1.38,
+        turnRate: 7.4,
+        mountDown: 0.20 * effScale + 0.08,
+        mountForward: -0.02 * effScale,
+        camDistBonus: 1.4,
+        effScale
+      };
+    }
     if (shape === 'shark' || shape === 'hammerhead' || shape === 'thresher') {
       return {
         archetype: 'dorsal_grip',
@@ -31896,9 +31909,32 @@ class OceanMetaverseApp {
         this._syncCreatureRideActionBarUI(true);
       }
     } else if (this.waterState === 'underwater') {
-      const desiredY = Math.max(groundY + 0.75, Math.min(-0.55, this.swimDepthOffset));
-      const verticalSpeed = isSwimTogetherActive ? 6.6 : (this.approachingTreasure ? 7.8 : 4.2);
+      let minSafePlayerY = groundY + 0.75;
+      if (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.root) {
+        const sc = this.swimTogetherSession.creature;
+        const prof = this.swimTogetherSession.rideProfile || this._getCreatureRideProfile(sc);
+        const effScale = (sc && sc.effectiveScale) || (sc && sc.spec && sc.spec.sizeScale) || prof.effScale || 1.5;
+        const fwdX = Math.sin(this.playerRotY);
+        const fwdZ = Math.cos(this.playerRotY);
+        const noseDist = Math.max(1.35, effScale * 0.95);
+        const tailDist = Math.max(1.05, effScale * 0.75);
+        const gCenter = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z, this.activeSpace);
+        const gNose = this.world.getGroundHeight(this.playerPos.x + fwdX * noseDist, this.playerPos.z + fwdZ * noseDist, this.activeSpace);
+        const gMidNose = this.world.getGroundHeight(this.playerPos.x + fwdX * (noseDist * 0.5), this.playerPos.z + fwdZ * (noseDist * 0.5), this.activeSpace);
+        const gTail = this.world.getGroundHeight(this.playerPos.x - fwdX * tailDist, this.playerPos.z - fwdZ * tailDist, this.activeSpace);
+        const maxRideSeabedY = Math.max(groundY, gCenter, gNose, gMidNose, gTail);
+        const bellyClearance = Math.max(0.82, effScale * 0.42);
+        minSafePlayerY = Math.min(-0.55, maxRideSeabedY + prof.mountDown + bellyClearance);
+        if (this.swimDepthOffset < minSafePlayerY) {
+          this.swimDepthOffset = minSafePlayerY;
+        }
+      }
+      const desiredY = Math.max(minSafePlayerY, Math.min(-0.55, this.swimDepthOffset));
+      const verticalSpeed = isRidingNow ? 11.5 : (isSwimTogetherActive ? 6.6 : (this.approachingTreasure ? 7.8 : 4.2));
       this.playerPos.y += (desiredY - this.playerPos.y) * Math.min(1, dt * verticalSpeed);
+      if (isRidingNow && this.playerPos.y < minSafePlayerY) {
+        this.playerPos.y = minSafePlayerY;
+      }
 
       // 수심 깊이에 따라 수중 음향 깊이감을 실시간 반영
       const depthRatio = Math.min(1, Math.abs(this.playerPos.y) / 28);
@@ -31966,13 +32002,30 @@ class OceanMetaverseApp {
     if (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.root) {
       const sess = this.swimTogetherSession;
       const sc = sess.creature;
-      const prof = sess.rideProfile || { archetype: 'dorsal_grip', mountDown: 0.44, mountForward: 0.28 };
+      const prof = sess.rideProfile || this._getCreatureRideProfile(sc);
+      const effScale = (sc && sc.effectiveScale) || (sc && sc.spec && sc.spec.sizeScale) || prof.effScale || 1.5;
       const sinY = Math.sin(this.playerRotY);
       const cosY = Math.cos(this.playerRotY);
+      const cx = this.playerPos.x + sinY * prof.mountForward;
+      const cz = this.playerPos.z + cosY * prof.mountForward;
+      const noseDist = Math.max(1.35, effScale * 0.95);
+      const tailDist = Math.max(1.05, effScale * 0.75);
+      const gMountCenter = (this.world && this.world.getGroundHeight) ? this.world.getGroundHeight(cx, cz, this.activeSpace) : -20;
+      const gMountNose = (this.world && this.world.getGroundHeight) ? this.world.getGroundHeight(cx + sinY * noseDist, cz + cosY * noseDist, this.activeSpace) : gMountCenter;
+      const gMountTail = (this.world && this.world.getGroundHeight) ? this.world.getGroundHeight(cx - sinY * tailDist, cz - cosY * tailDist, this.activeSpace) : gMountCenter;
+      const maxMountGroundY = Math.max(gMountCenter, gMountNose, gMountTail);
+      const bellyClearance = Math.max(0.82, effScale * 0.42);
+      const minMountY = Math.min(-0.55 - prof.mountDown, maxMountGroundY + bellyClearance);
+      if (!sess.breachArc && this.waterState === 'underwater' && this.playerPos.y - prof.mountDown < minMountY) {
+        this.playerPos.y = Math.min(-0.55, minMountY + prof.mountDown);
+        if (this.swimDepthOffset < this.playerPos.y) this.swimDepthOffset = this.playerPos.y;
+      }
       sc.root.position.set(
-        this.playerPos.x + sinY * prof.mountForward,
-        this.playerPos.y - prof.mountDown,
-        this.playerPos.z + cosY * prof.mountForward
+        cx,
+        (!sess.breachArc && this.waterState === 'underwater')
+          ? Math.max(minMountY, this.playerPos.y - prof.mountDown)
+          : (this.playerPos.y - prof.mountDown),
+        cz
       );
       sc.root.rotation.order = 'YXZ';
       sc.root.rotation.y = this.playerRotY;
@@ -31985,9 +32038,11 @@ class OceanMetaverseApp {
         : (sc.isCetacean
             ? Math.sin(swimPhase + 1.18) * 0.052
             : (isFlatGlider ? Math.sin(swimPhase * 0.60 - 0.35) * 0.045 : 0));
+      const slopeRise = (!sess.breachArc && this.waterState === 'underwater') ? Math.max(0, gMountNose - gMountCenter) : 0;
+      const slopePitch = -Math.min(0.26, slopeRise * 0.16);
       const targetPitch = sess.breachArc
         ? (sess.ridePitch * (isFlatGlider ? 0.72 : 1.0))
-        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : (-verticalPitch * pitchMult + naturalSwimPitch));
+        : (sc.spec && sc.spec.shape === 'penguin' ? (1.52 - verticalPitch) : (-verticalPitch * pitchMult + naturalSwimPitch + slopePitch));
       const targetRoll = sess.breachArc
         ? ((sess.rideRoll || 0) + turnRoll * 0.35)
         : (turnRoll * rollMult);
