@@ -1829,16 +1829,32 @@ class SeaCreaturesManager {
       return g;
     })();
 
-    // 7) 고래상어·돌묵상어 전용 넓고 납작한 여과섭식 머리 유선형 몸통
-    const whaleSharkBody = this._sculptBodyGeo(42, 28, (x, y, z) => {
-      const t = z * 2;
-      const pedFactor = sm01(-0.08, -1.0, t);
-      const peduncle = Math.max(0.18, 1 - Math.pow(pedFactor, 1.3) * 0.82);
-      const broadHead = 1 + sm01(0.12, 0.55, t) * 0.18;
-      const flatHeadY = Math.max(0.42, 1 - sm01(0.24, 1.0, t) * 0.52);
-      const flatBelly = 1 - sm01(0.08, -0.45, y * 2) * 0.28;
-      return [x * 0.92 * peduncle * broadHead, y * 0.72 * peduncle * flatHeadY * flatBelly, z * 1.92];
-    }, 'side');
+    // 7) 고래상어(Rhincodon typus) 전용: 뾰족한 레몬 코 없이 넓고 납작한 여과섭식 사각 라운드 앞머리와 등마루 융기선이 살아있는 유체역학 로프트 몸통!
+    const whaleSharkBody = this._loftCetaceanGeo(44, 28, (u, smooth01) => {
+      const z = -0.94 + 1.84 * u; // z = -0.94(꼬리자루 끝) ~ +0.90(넓고 납작한 정면 여과섭식 주둥이)
+      let topY, botY, halfW, crossExp = 0.88, ridgeLift = 0.0;
+      if (u <= 0.56) {
+        const s = u / 0.56;
+        const sinS = Math.sin(s * Math.PI * 0.5);
+        const kv = 0.15 + 0.85 * Math.pow(sinS, 0.90);
+        const kw = 0.13 + 0.87 * Math.pow(sinS, 1.05);
+        topY = 0.295 * kv;
+        botY = -0.205 * kv;
+        halfW = 0.365 * kw;
+        ridgeLift = 0.022 * sinS;
+      } else {
+        const ft = (u - 0.56) / 0.44; // 가슴(0) -> 넓고 납작한 주둥이 선단(1)
+        const flatFlatten = smooth01(0.0, 0.95, ft);
+        topY = 0.295 * (1.0 - flatFlatten * 0.58);
+        botY = -0.205 * (1.0 - flatFlatten * 0.62);
+        // 고래상어의 상징: 머리 앞쪽(ft = 0.0 ~ 0.78)까지 넓은 폭(halfW ≈ 0.38~0.34)을 유지하다가 주둥이 앞전에서만 완만한 광폭 호형으로 마감!
+        const broadArch = 1.0 + Math.sin(Math.min(1, ft * 1.15) * Math.PI) * 0.08 - Math.pow(ft, 3.2) * 0.22;
+        halfW = 0.365 * broadArch;
+        crossExp = 0.88 - flatFlatten * 0.14;
+        ridgeLift = 0.022 * (1.0 - flatFlatten);
+      }
+      return { z, topY, botY, halfW, upperWScale: 1.04, lowerWScale: 1.08, crossExp, ridgeLift, noseCapSpan: 0.028 };
+    });
 
     // 8) 돌고래 4종(남방큰·참·벚꽃·은하수돌고래) 전용: 잘록한 관절 허리 없이 코끝~꼬리자루까지 일체형 유선형 방추체 + 멜론 이마 + 병코 주둥이(Rostrum)!
     const dolphinForeBody = this._loftCetaceanGeo(42, 28, (u, smooth01) => {
@@ -4002,7 +4018,7 @@ class SeaCreaturesManager {
       metalness: (spec.id === 'hwangssogari') ? 0.24 : ((spec.id === 'mackerel' || spec.id === 'bluefintuna' || spec.id === 'sweetfish') ? 0.18 : (isSilveryFish ? 0.08 : 0.02))
     });
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
-      const isSwimmingBody = (mode === 'side') &&
+      const isSwimmingBody = (uvMode === 'side') &&
         (spec.category === 'fish' || spec.category === 'korea' || spec.category === 'shark') &&
         sh !== 'seahorse' && sh !== 'star' && sh !== 'crab' && sh !== 'turtle';
       window.Game.applyMarineBioShader(
@@ -8292,6 +8308,18 @@ class SeaCreaturesManager {
           clam.position.set(0, 0.28, 0.12);
           root.add(clam);
         }
+      } else if (sh === 'whaleshark') {
+        // 고래상어 특유의 넓고 납작한 주둥이 정면에 자리한 가로형 여과섭식 입매와 밝은 크림빛 입술 테두리
+        const mouthInMat = this._getMat('#0f172a');
+        const mouthRimMat = this._getMat('#e2e8f0');
+        const filterMouth = new THREE.Mesh(this._geos.sphereLow, mouthInMat);
+        filterMouth.scale.set(0.46, 0.045, 0.08);
+        filterMouth.position.set(0, -0.018, 0.845);
+        root.add(filterMouth);
+        const upperLipRim = new THREE.Mesh(this._geos.sphereLow, mouthRimMat);
+        upperLipRim.scale.set(0.49, 0.028, 0.07);
+        upperLipRim.position.set(0, 0.008, 0.842);
+        root.add(upperLipRim);
       } else if (sh === 'hammerhead') {
         // 귀상어 특유의 일체형 물결 앞전 세팔로포일(망치 날개 머리, 노멀 반전·코 돌출 없이 매끄럽게 결합!)
         const cephalofoil = new THREE.Mesh(this._geos.hammerCephalofoil, bodySkin);
@@ -8770,7 +8798,7 @@ class SeaCreaturesManager {
         }
       } else {
         const eyeX = sh === 'hammerhead' ? 0.725
-          : sh === 'whaleshark' ? 0.44
+          : sh === 'whaleshark' ? 0.355
           : sh === 'sawshark' ? 0.172
           : isShark ? 0.186
           : isPinniped ? 0.165
@@ -8778,11 +8806,13 @@ class SeaCreaturesManager {
           : (sh === 'puffer' || sh === 'angler') ? 0.36
           : 0.28;
         const eyeY = sh === 'hammerhead' ? 0.010
+          : sh === 'whaleshark' ? 0.022
           : sh === 'sawshark' ? 0.032
           : isShark ? 0.045
           : isPinniped ? 0.20
           : 0.08;
         const eyeZ = sh === 'hammerhead' ? 0.65
+          : sh === 'whaleshark' ? 0.62
           : sh === 'sawshark' ? 0.36
           : isPinniped ? 0.62
           : isShark ? 0.52
@@ -8790,6 +8820,7 @@ class SeaCreaturesManager {
           : 0.52;
         const eyeScale = sh === 'puffer' ? 1.12
           : sh === 'hammerhead' ? 0.86
+          : sh === 'whaleshark' ? 0.82
           : sh === 'sawshark' ? 0.68
           : isShark ? 0.88
           : (isPinniped ? 0.96 : 0.95);

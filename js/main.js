@@ -33176,13 +33176,13 @@ class OceanMetaverseApp {
       : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor);
     if (viewUnderwater && !inRealm && isOceanRideFeat) {
       this._deepOceanFogScratch = (this._deepOceanFogScratch || new window.THREE.Color()).set(
-        presetKey === 'moonlight' ? '#06284a' : '#186375'
+        presetKey === 'moonlight' ? '#06284a' : '#1374a6'
       );
       if (presetKey !== 'moonlight') {
-        this._aquaOceanFogScratch = (this._aquaOceanFogScratch || new window.THREE.Color()).set('#288496');
-        baseTargetBg.lerp(this._aquaOceanFogScratch, 0.52);
+        this._aquaOceanFogScratch = (this._aquaOceanFogScratch || new window.THREE.Color()).set('#1e96c8');
+        baseTargetBg.lerp(this._aquaOceanFogScratch, 0.38);
       }
-      baseTargetBg.lerp(this._deepOceanFogScratch, depthT * 0.30);
+      baseTargetBg.lerp(this._deepOceanFogScratch, depthT * 0.28);
     }
 
     // [v546] 바다의 기적 시네마틱 조명·안개·하늘 색보정 (사전 할당 임시 색상으로 GC 0건 · 프라이빗 해변 70% 강도)
