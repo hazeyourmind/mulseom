@@ -231,14 +231,15 @@
       const isEn = lang === 'en';
       const isJa = lang === 'ja';
       const best = Math.max(0, Math.floor(Number(this.myDailyBestCombo.bestCombo) || 0));
+      const beachBest = Math.max(5, Math.floor(Number(this.app && this.app.beachDailyRecords && this.app.beachDailyRecords.skipCombo) || 5));
+      const displayBest = Math.max(best, beachBest);
       const isCompactMobile = typeof window !== 'undefined' && (window.innerWidth || 1024) <= 430;
-      if (best >= 1) {
-        if (isCompactMobile) {
-          return isEn ? `Skip · ${best}` : (isJa ? `水切り · ${best}` : `물수제비 · ${best}`);
-        }
-        return isEn ? `Skip Stone · Best ${best}` : (isJa ? `水切り · 最高 ${best}連打` : `물수제비 · 최고 ${best}연타`);
+      if (isCompactMobile) {
+        return isEn ? `Skip · ${displayBest}x` : (isJa ? `水切り · ${displayBest}連` : `물수제비 · 최고 ${displayBest}`);
       }
-      return isEn ? (isCompactMobile ? 'Skip' : 'Skip Stone') : (isJa ? '水切り' : '물수제비');
+      return isEn
+        ? `Skip Stone · Today's Best ${displayBest}x`
+        : (isJa ? `水切り · 今日の最高 ${displayBest}連打` : `물수제비 · 오늘 최고 ${displayBest}연타`);
     },
 
     _syncSkipBtnLabelText() {
@@ -1670,6 +1671,9 @@
         if (app.playerLabel) {
           app.showSpeechBubble(app.playerLabel, bubbleMsg, 1.6);
         }
+        if (sg.combo >= 3 && typeof app.triggerMyFishLoungeCheerAndGrowth === 'function') {
+          app.triggerMyFishLoungeCheerAndGrowth('skip', sg.combo);
+        }
 
         sg.startX = hitX;
         sg.startY = 0.04;
@@ -1851,6 +1855,15 @@
           app.addTreasure('starsand', rewardStarsand, true);
         }
 
+        const beachBestBefore = Math.max(5, Math.floor(Number(app.beachDailyRecords && app.beachDailyRecords.skipCombo) || 5));
+        const isNewBeachRecord = finalCombo > beachBestBefore;
+        if (isNewBeachRecord && typeof app._reportBeachDailyRecord === 'function') {
+          app._reportBeachDailyRecord('skip', finalCombo);
+        }
+        if (finalCombo >= 2 && typeof app.triggerMyFishLoungeCheerAndGrowth === 'function') {
+          app.triggerMyFishLoungeCheerAndGrowth('skip_done', finalCombo);
+        }
+
         const todayKey = getKstDateKey();
         if (this.myDailyBestCombo.dateKey !== todayKey) {
           this._loadMyDailySkipBest();
@@ -1866,7 +1879,21 @@
         const crowned = typeof app.reportLocalSkipCombo === 'function'
           ? app.reportLocalSkipCombo(finalCombo)
           : false;
-        if (isNewPersonalBest && !crowned) {
+        if (isNewBeachRecord && !crowned) {
+          if (app.creaturesMgr && typeof app.creaturesMgr.spawnHeartBubbles === 'function' && app.playerPos) {
+            app.creaturesMgr.spawnHeartBubbles(app.playerPos, 10, true);
+          }
+          app.showToast(
+            '',
+            isEn
+              ? `New Beach Record Today: ${finalCombo} Hits! (Starsand +${rewardStarsand})`
+              : (isJa
+                ? `今日のビーチ水切り新記録達成！（${finalCombo}連打 · 星の砂 +${rewardStarsand}）`
+                : `오늘의 해변 물수제비 신기록 달성! (${finalCombo}연타 · 별모래 +${rewardStarsand})`),
+            '',
+            4200
+          );
+        } else if (isNewPersonalBest && !crowned) {
           app.showToast(
             '',
             isEn
@@ -2002,6 +2029,9 @@
 
               if (typeof this.app.addTreasure === 'function') {
                 this.app.addTreasure('starsand', grant, true);
+              }
+              if (typeof this.app.triggerMyFishLoungeCheerAndGrowth === 'function') {
+                this.app.triggerMyFishLoungeCheerAndGrowth('lounge_afk', 1);
               }
               if (this.app.sound && typeof this.app.sound.playSoftBubble === 'function') {
                 this.app.sound.playSoftBubble(0.08, this.app.playerPos);

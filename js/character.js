@@ -5704,8 +5704,9 @@ class CuteCharacter {
 
   _getMarshmallowScaleForLevel(level = 1) {
     const LEVEL_SCALES = [1.0, 1.18, 1.45, 1.75, 2.05, 2.40, 2.80, 3.20, 3.65, 4.10, 4.60];
-    const lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
-    return LEVEL_SCALES[lv] || 1.18;
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 1)));
+    if (lv <= 10) return LEVEL_SCALES[lv] || 1.18;
+    return Math.min(14.5, 4.60 + (lv - 10) * 0.42);
   }
 
   setMarshmallowRoastState(state = 'off', level = null) {
@@ -5713,11 +5714,11 @@ class CuteCharacter {
     const prev = this.marshmallowState;
     this.marshmallowState = next;
     if (level !== null && level !== undefined && Number.isFinite(Number(level))) {
-      this.marshmallowLevel = Math.max(1, Math.min(10, Math.floor(Number(level))));
+      this.marshmallowLevel = Math.max(1, Math.min(999, Math.floor(Number(level))));
     } else if (next === 'off') {
       this.marshmallowLevel = 1;
     }
-    const lv = Math.max(1, Math.min(10, Math.floor(Number(this.marshmallowLevel) || 1)));
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(this.marshmallowLevel) || 1)));
     const lvScale = this._getMarshmallowScaleForLevel(lv);
 
     if (next !== 'eating') {
@@ -5761,7 +5762,7 @@ class CuteCharacter {
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = capMat;
       this.marshmallowHeadGroup.scale.set(lvScale, lvScale * 0.97, lvScale);
     } else if (next === 'burnt') {
-      const burntScale = Math.min(2.6, Math.max(0.88, lvScale * 0.72));
+      const burntScale = Math.min(10.5, Math.max(0.88, lvScale * 0.72));
       if (this.marshmallowBodyMesh) this.marshmallowBodyMesh.material = res.burntBodyMat;
       if (this.marshmallowTopCap) this.marshmallowTopCap.material = res.burntCapMat;
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = res.burntCapMat;

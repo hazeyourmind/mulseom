@@ -1233,7 +1233,10 @@ class OceanMetaverseApp {
     this._cocoQuestState = null;
     this.marshKing = null;
     this.myMarshGodAt = 0;
+    this.myMarshGodLevel = 0;
     this.myTrampGodAt = 0;
+    this.beachDailyRecords = { skipCombo: 5, skipName: '', marshLevel: 5, marshName: '' };
+    this._lastFishLoungeCheerBubbleAt = 0;
     this.myOnlineId = '';
     const rawAtt = (this.savedProfile && this.savedProfile.attendance && typeof this.savedProfile.attendance === 'object')
       ? this.savedProfile.attendance
@@ -2408,6 +2411,7 @@ class OceanMetaverseApp {
       };
     }
     this._fetchPublicFishesFromServer();
+    this._fetchBeachDailyRecords();
     this._fetchMainBeachLayoutFromServer();
     if (!this.isLoggedInAccount() || !this.savedProfile) {
       this._sanctuaryExplicitlyCleared = false;
@@ -4849,6 +4853,126 @@ class OceanMetaverseApp {
     return false;
   }
 
+  _fetchBeachDailyRecords() {
+    const base = this._getApiBaseUrl();
+    if (!base || typeof fetch !== 'function') return;
+    fetch(`${base}/api/beach-records`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!data || !data.ok) return;
+        this.beachDailyRecords = {
+          dateKey: String(data.dateKey || ''),
+          skipCombo: Math.max(5, Math.min(999, Math.floor(Number(data.skipCombo) || 5))),
+          skipName: String(data.skipName || ''),
+          marshLevel: Math.max(5, Math.min(999, Math.floor(Number(data.marshLevel) || 5))),
+          marshName: String(data.marshName || '')
+        };
+        if (typeof this._syncCampfireRoastBarUI === 'function') {
+          this._syncCampfireRoastBarUI();
+        }
+        if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._syncSkipBtnLabelText === 'function') {
+          window.Game.OceanLounge._syncSkipBtnLabelText();
+        }
+      })
+      .catch(() => {});
+  }
+
+  _reportBeachDailyRecord(kind, score) {
+    if (kind !== 'skip' && kind !== 'marsh') return;
+    const cleanScore = Math.max(1, Math.min(999, Math.floor(Number(score) || 0)));
+    if (cleanScore < 1) return;
+    const playerName = String((this.player && this.player.config && this.player.config.name) || '윤슬다이버').trim().slice(0, 12);
+    if (!this.beachDailyRecords) {
+      this.beachDailyRecords = { skipCombo: 5, skipName: '', marshLevel: 5, marshName: '' };
+    }
+    if (kind === 'skip' && cleanScore > (Number(this.beachDailyRecords.skipCombo) || 5)) {
+      this.beachDailyRecords.skipCombo = cleanScore;
+      this.beachDailyRecords.skipName = playerName;
+    } else if (kind === 'marsh' && cleanScore > (Number(this.beachDailyRecords.marshLevel) || 5)) {
+      this.beachDailyRecords.marshLevel = cleanScore;
+      this.beachDailyRecords.marshName = playerName;
+    }
+    if (typeof this._syncCampfireRoastBarUI === 'function') {
+      this._syncCampfireRoastBarUI();
+    }
+    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._syncSkipBtnLabelText === 'function') {
+      window.Game.OceanLounge._syncSkipBtnLabelText();
+    }
+    const base = this._getApiBaseUrl();
+    if (!base || typeof fetch !== 'function') return;
+    fetch(`${base}/api/beach-records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, score: cleanScore, playerName })
+    })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!data || !data.ok) return;
+        this.beachDailyRecords = {
+          dateKey: String(data.dateKey || ''),
+          skipCombo: Math.max(5, Math.min(999, Math.floor(Number(data.skipCombo) || 5))),
+          skipName: String(data.skipName || ''),
+          marshLevel: Math.max(5, Math.min(999, Math.floor(Number(data.marshLevel) || 5))),
+          marshName: String(data.marshName || '')
+        };
+        if (typeof this._syncCampfireRoastBarUI === 'function') {
+          this._syncCampfireRoastBarUI();
+        }
+        if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._syncSkipBtnLabelText === 'function') {
+          window.Game.OceanLounge._syncSkipBtnLabelText();
+        }
+      })
+      .catch(() => {});
+  }
+
+  triggerMyFishLoungeCheerAndGrowth(kind, value = 1) {
+    const val = Math.max(1, Math.floor(Number(value) || 1));
+    const outingFish = typeof this._getPublicOutingCustomFish === 'function' ? this._getPublicOutingCustomFish() : null;
+    const targetFish = outingFish || (Array.isArray(this.myCustomFishes) ? this.myCustomFishes.find(f => f && f.stage !== 'egg') : null);
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+
+    // 1) 앞바다 3D 외출 물고기 점프 & 하트 응원 연출
+    if (this.activeSpace === 'public' && this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
+      const pInst = this._publicOutingFishInstance;
+      pInst.barrelRollTimer = 0.95;
+      pInst.happySpinTimer = 1.15;
+      pInst.excitedTimer = 2.2;
+      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+        this.creaturesMgr.spawnHeartBubbles(pInst.root.position, 8, true);
+      }
+      const isSkipCheer = (kind === 'skip' || kind === 'skip_done') && val >= 3;
+      const isMarshCheer = (kind === 'marsh' || kind === 'marsh_eat') && val >= 2;
+      if ((isSkipCheer || isMarshCheer) && typeof this.showCustomFishSpeechBubble === 'function') {
+        const nowMs = Date.now();
+        if (!this._lastFishLoungeCheerBubbleAt || (nowMs - this._lastFishLoungeCheerBubbleAt) >= 6000) {
+          this._lastFishLoungeCheerBubbleAt = nowMs;
+          const cheerLine = isSkipCheer
+            ? (isEn ? `Whoa! ${val} skips, amazing!` : (isJa ? `わあ！${val}連打すごい！` : `우와! ${val}연타 멋져요!`))
+            : (isEn ? `Whoa! Level ${val} marshmallow is huge!` : (isJa ? `わあ！${val}段マシュマロすごく大きい！` : `우와! ${val}단 마시멜로 엄청 커요!`));
+          this.showCustomFishSpeechBubble(pInst.creatureAdapter || pInst, cheerLine, 4.2);
+        }
+      }
+    }
+
+    // 2) 동행 성장 경험치 부여
+    if (targetFish && targetFish.stage !== 'egg' && targetFish.stage !== 'adult' && typeof this._applyCustomFishGrowthGain === 'function') {
+      if (kind === 'skip_done' && val >= 2) {
+        const gain = val >= 7 ? 5 : (val >= 4 ? 3 : 2);
+        const lbl = isEn ? 'Stone Skipping' : (isJa ? '水切り応援' : '물수제비 동행');
+        this._applyCustomFishGrowthGain(targetFish, gain, 'swim', lbl);
+      } else if (kind === 'marsh_eat') {
+        const gain = val >= 10 ? 8 : (val >= 5 ? 5 : (val >= 2 ? 3 : 2));
+        const lbl = isEn ? 'Campfire Marshmallow' : (isJa ? 'マシュマロタイム' : '모닥불 마시멜로');
+        this._applyCustomFishGrowthGain(targetFish, gain, 'feed', lbl);
+      } else if (kind === 'lounge_afk') {
+        const lbl = isEn ? 'Beachside Rest' : (isJa ? '海辺のひと休み' : '해변 의자 휴식');
+        this._applyCustomFishGrowthGain(targetFish, 3, 'pet', lbl);
+      }
+    }
+  }
+
   _fetchPublicFishesFromServer() {
     const base = this._getApiBaseUrl();
     if (!base || typeof fetch !== 'function') return;
@@ -5831,6 +5955,46 @@ class OceanMetaverseApp {
     }
 
     syncSandTowelBtn(mulseomT('hud.dock_beach_towel', null, '눕기'), false);
+
+    if (
+      this.activeSpace === 'public' &&
+      this.waterState === 'land' &&
+      !this.isPlayerResting &&
+      !this.isLyingOnTowel &&
+      !this.isOnJellyfishTrampoline &&
+      !this._onFloatingIceberg &&
+      !this.isSanctuaryDecorating &&
+      !this.observingCreature &&
+      !this.isWardrobeOpen
+    ) {
+      const lang = mulseomLang();
+      const hs = this.world.hotSpring;
+      if (hs && Number.isFinite(hs.x) && Number.isFinite(hs.z) && Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) <= 4.8) {
+        const roastLabel = lang === 'en'
+          ? 'Sit & Roast Marshmallow'
+          : (lang === 'ja' ? '焚き火に座ってマシュマロ焼き' : '모닥불 앉아 마시멜로 굽기');
+        applyBtnState(btn, false, roastLabel, false, 'hotspring_roast');
+        if (typeof this._syncCampfireRoastBarUI === 'function') {
+          this._syncCampfireRoastBarUI();
+        }
+        return;
+      }
+      const sb = (typeof this.world.findNearestPublicSunbed === 'function')
+        ? this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 3.5)
+        : null;
+      if (sb && !this._findSeatOccupantAt(sb.worldX, sb.worldZ, 0.78) && (sb.seatKindId === 'beach_chair' || sb.isOceanViewFirstRow)) {
+        this._nearPublicSunbed = sb;
+        const skipLabel = lang === 'en'
+          ? 'Sit & Skip Stones'
+          : (lang === 'ja' ? 'チェアに座って水切り' : '의자 앉아 물수제비');
+        applyBtnState(btn, false, skipLabel, false, 'sunbed');
+        if (typeof this._syncCampfireRoastBarUI === 'function') {
+          this._syncCampfireRoastBarUI();
+        }
+        return;
+      }
+    }
+
     applyBtnState(btn, true);
     if (typeof this._syncCampfireRoastBarUI === 'function') {
       this._syncCampfireRoastBarUI();
@@ -16612,12 +16776,22 @@ class OceanMetaverseApp {
     if (gaugeLabel) {
       const targetLv = Math.max(1, Math.floor(Number(rs.targetLevel) || 1));
       const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
+      const bestM = Math.max(5, Math.floor(Number(this.beachDailyRecords && this.beachDailyRecords.marshLevel) || 5));
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
       if (rs.active && rs.phase === 'roasting' && targetLv >= 2) {
-        gaugeLabel.textContent = mulseomT('campfire.marsh_enhance_hint', { n: targetLv }, `${targetLv}단 도전! 가운데 황금 구간에서 멈추기`);
+        gaugeLabel.textContent = isEn
+          ? `Lv.${targetLv} Challenge! (Today's Best Lv.${bestM})`
+          : (isJa ? `${targetLv}段に挑戦！（今日の最高 ${bestM}段）` : `${targetLv}단 도전! (오늘 해변 최고 ${bestM}단)`);
+      } else if (streak > 0) {
+        gaugeLabel.textContent = isEn
+          ? `Perfect ${streak}x Combo (Today's Best Lv.${bestM})`
+          : (isJa ? `連続パーフェクト ${streak}コンボ（今日の最高 ${bestM}段）` : `연속 퍼펙트 ${streak}콤보 (오늘 최고 ${bestM}단)`);
       } else {
-        gaugeLabel.textContent = streak > 0
-          ? mulseomT('campfire.marsh_gauge_streak', { n: streak }, `연속 퍼펙트 ${streak}콤보`)
-          : mulseomT('campfire.marsh_gauge_hint', null, '가운데 황금 구간에서 멈추기');
+        gaugeLabel.textContent = isEn
+          ? `Stop in the golden zone (Today's Best Lv.${bestM})`
+          : (isJa ? `中央の黄金ゾーンで止めよう（今日の最高 ${bestM}段）` : `가운데 황금 구간에서 멈추기 (오늘 최고 ${bestM}단)`);
       }
     }
     if (showGauge) {
@@ -16636,11 +16810,11 @@ class OceanMetaverseApp {
     }
 
     if (rs.phase === 'choice') {
-      const curLv = Math.max(1, Math.min(10, Math.floor(Number(rs.level) || 1)));
+      const curLv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
       goBtn.textContent = mulseomT('campfire.marsh_eat_level_btn', { n: curLv }, `맛있게 먹기 (${curLv}단 확정)`);
       goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
       if (enhanceBtn) {
-        if (this._isMarshEnhanceEnabled() && curLv < 10) {
+        if (this._isMarshEnhanceEnabled() && curLv < 999) {
           enhanceBtn.style.display = 'inline-flex';
           enhanceBtn.textContent = mulseomT('campfire.marsh_enhance_btn', { n: curLv + 1 }, `한 단계 더 굽기! (${curLv + 1}단 도전)`);
         } else {
@@ -16668,16 +16842,16 @@ class OceanMetaverseApp {
   }
 
   _getCampfireMarshLevelSpec(targetLevel = 1) {
-    const lv = Math.max(1, Math.min(10, Math.floor(Number(targetLevel) || 1)));
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(targetLevel) || 1)));
     const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
     const speed = lv <= 1
       ? Math.min(1.65, 1.15 + streak * 0.08)
-      : Math.min(2.15, 1.15 + (lv - 1) * 0.11);
+      : Math.min(2.65, 1.15 + (lv - 1) * 0.10);
     const winHalf = this._isMarshEnhanceEnabled()
-      ? Math.max(0.13, 0.24 - (lv - 1) * 0.011)
+      ? Math.max(0.085, 0.24 - (lv - 1) * 0.010)
       : 0.24;
     const perfHalf = this._isMarshEnhanceEnabled()
-      ? Math.max(0.055, 0.08 - (lv - 1) * 0.0025)
+      ? Math.max(0.035, 0.08 - (lv - 1) * 0.0022)
       : 0.08;
     return {
       level: lv,
@@ -16705,7 +16879,7 @@ class OceanMetaverseApp {
     }
 
     const lvTarget = this._isMarshEnhanceEnabled()
-      ? Math.max(1, Math.min(10, Math.floor(Number(targetLevel) || 1)))
+      ? Math.max(1, Math.min(999, Math.floor(Number(targetLevel) || 1)))
       : 1;
     const prevLv = lvTarget > 1
       ? Math.max(1, Math.floor(Number(this._campfireRoastState && this._campfireRoastState.level) || (lvTarget - 1)))
@@ -16783,7 +16957,7 @@ class OceanMetaverseApp {
     const rs = this._campfireRoastState;
     const failedLv = Math.max(
       1,
-      Math.min(10, Math.floor(Number(failedLevelOverride || (rs && (rs.targetLevel || rs.level)) || 1)))
+      Math.min(999, Math.floor(Number(failedLevelOverride || (rs && (rs.targetLevel || rs.level)) || 1)))
     );
     this._marshPerfectStreak = 0;
     rs.phase = 'burnt';
@@ -16801,7 +16975,7 @@ class OceanMetaverseApp {
       ? this.player.getMarshmallowTipWorldPos(this._marshTipVec || (this._marshTipVec = new window.THREE.Vector3()))
       : this.playerPos;
     if (tipPos) {
-      const puffRounds = failedLv >= 2 ? 3 : 1;
+      const puffRounds = failedLv >= 10 ? 6 : (failedLv >= 5 ? 4 : (failedLv >= 2 ? 3 : 1));
       for (let i = 0; i < puffRounds; i++) {
         this._spawnMarshmallowSmokePuff(tipPos);
       }
@@ -16835,11 +17009,7 @@ class OceanMetaverseApp {
     this._ensureCampfireAndOxState();
     const rs = this._campfireRoastState;
     if (!rs || !rs.active || rs.phase !== 'choice') return;
-    const curLv = Math.max(1, Math.min(10, Math.floor(Number(rs.level) || 1)));
-    if (curLv >= 10) {
-      this._confirmEatCampfireMarshmallow();
-      return;
-    }
+    const curLv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
     this.startCampfireRoastGame(curLv + 1);
   }
 
@@ -16848,7 +17018,7 @@ class OceanMetaverseApp {
     const rs = this._campfireRoastState;
     if (!rs || !rs.active) return;
 
-    const lv = Math.max(1, Math.min(10, Math.floor(Number(rs.level) || 1)));
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
     const isPerfect = Boolean(rs.lastPerfect);
     const nowMs = Date.now();
 
@@ -16894,8 +17064,9 @@ class OceanMetaverseApp {
     if (daily.rewardCount < 3) {
       daily.rewardCount += 1;
       this._saveDailyCampfireRoastState(daily);
-      const coinGain = (LEVEL_COINS[lv - 1] || 5) + (isPerfect ? 2 : 0);
-      const foodGain = lv >= 8 ? 3 : (lv >= 5 ? 2 : 1);
+      const baseCoin = lv <= 10 ? (LEVEL_COINS[lv - 1] || 5) : (80 + (lv - 10) * 15);
+      const coinGain = baseCoin + (isPerfect ? 2 : 0);
+      const foodGain = lv >= 15 ? 5 : (lv >= 10 ? 4 : (lv >= 8 ? 3 : (lv >= 5 ? 2 : 1)));
       // 마시멜로 보상 시에는 성공 차임벨('도로로롱') 절대 미재생 (silent = true)
       this.addTreasure('starsand', coinGain, true);
       this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + foodGain);
@@ -16920,8 +17091,8 @@ class OceanMetaverseApp {
         );
       }
     } else if (lv >= 2 || isPerfect) {
-      const freeCoins = lv >= 2 ? Math.max(2, Math.floor(lv * 1.5) + (isPerfect ? 1 : 0)) : 2;
-      const freeFood = lv >= 6 ? 2 : (lv >= 3 ? 1 : 0);
+      const freeCoins = lv >= 2 ? Math.max(2, Math.floor(lv * 1.8) + (isPerfect ? 2 : 0)) : 2;
+      const freeFood = lv >= 12 ? 3 : (lv >= 6 ? 2 : (lv >= 3 ? 1 : 0));
       this.addTreasure('starsand', freeCoins, true);
       if (freeFood > 0) {
         this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + freeFood);
@@ -16950,15 +17121,51 @@ class OceanMetaverseApp {
       );
     }
 
+    if (typeof this.triggerMyFishLoungeCheerAndGrowth === 'function') {
+      this.triggerMyFishLoungeCheerAndGrowth('marsh_eat', lv);
+    }
+
+    const bestMarshBefore = Math.max(5, Math.floor(Number(this.beachDailyRecords && this.beachDailyRecords.marshLevel) || 5));
+    const isNewBeachMarshRecord = lv > bestMarshBefore;
+    if (isNewBeachMarshRecord) {
+      this._reportBeachDailyRecord('marsh', lv);
+      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
+        this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
+      }
+      const lang = mulseomLang();
+      const isEn = lang === 'en';
+      const isJa = lang === 'ja';
+      this.showToast(
+        '',
+        isEn
+          ? `New Beach Marshmallow Record Today: Lv.${lv}!`
+          : (isJa ? `今日のビーチマシュマロ新記録達成！(${lv}段)` : `오늘의 해변 마시멜로 신기록 달성! (${lv}단)`),
+        isEn
+          ? 'Your record is now the new target for everyone on the beach!'
+          : (isJa ? 'あなたの記録が今日のビーチの最高記録として刻まれました！' : '내 기록이 오늘 해변의 새로운 최고 기록으로 등록됐어요!'),
+        4600
+      );
+    }
+
+    let bestPeerMarshLv = 0;
+    if (this.remotePeers) {
+      this.remotePeers.forEach(p => {
+        if (!p) return;
+        const pLv = Math.max(0, Math.floor(Number(p.marshGodLevel) || (Number(p.marshGodAt) > 0 ? 10 : 0)));
+        if (pLv > bestPeerMarshLv) bestPeerMarshLv = pLv;
+      });
+    }
+    const qualifiesMarshGod = this._isMarshEnhanceEnabled() && (lv >= 10 || (isNewBeachMarshRecord && lv >= bestPeerMarshLv));
+
     if (this.online && typeof this.online.sendAction === 'function') {
       const okTag = this._isMarshEnhanceEnabled() ? `cf_marsh_ok_${lv}` : 'cf_marsh_ok';
       this.online.sendAction('pet', okTag, this._getMyNetSpaceId());
-      if (this._isMarshEnhanceEnabled() && lv >= 10 && typeof this.online.sendMarshKingClaim === 'function') {
-        this.online.sendMarshKingClaim(10);
+      if (qualifiesMarshGod && typeof this.online.sendMarshKingClaim === 'function') {
+        this.online.sendMarshKingClaim(lv);
       }
     }
-    if (this._isMarshEnhanceEnabled() && lv >= 10) {
-      this._claimLocalMarshGod10();
+    if (qualifiesMarshGod) {
+      this._claimLocalMarshGod(lv);
     }
     this._triggerCampfireNpcReaction('roast_claim');
     this._syncCampfireRoastBarUI();
@@ -16977,14 +17184,29 @@ class OceanMetaverseApp {
     const GOD_TS_EPOCH_100MS = 17672256000;
     const str = String(raw || '').trim();
     if (!str.includes('--')) {
-      return { bookTitle: str, marshGodAt: 0, trampGodAt: 0, skipGodCombo: 0, skipGodAt: 0 };
+      return { bookTitle: str, marshGodAt: 0, marshGodLevel: 0, trampGodAt: 0, skipGodCombo: 0, skipGodAt: 0 };
     }
     const parts = str.split('--');
     const bookTitle = parts[0] || '';
     const mCode = parts[1] || '0';
     const tCode = parts[2] || '0';
     const sPart = parts[3] || '';
-    const marshGodAt = (mCode && mCode !== '0') ? (parseInt(mCode, 36) * 100 || 0) : 0;
+    let marshGodAt = 0;
+    let marshGodLevel = 0;
+    if (mCode && mCode !== '0') {
+      if (mCode.includes('_')) {
+        const mTokens = mCode.split('_');
+        const rawLv = parseInt(mTokens[0] || '0', 36);
+        if (Number.isFinite(rawLv) && rawLv >= 1) {
+          marshGodLevel = Math.min(999, Math.max(1, rawLv));
+          const rel100 = parseInt(mTokens[1] || '0', 36);
+          marshGodAt = (Number.isFinite(rel100) && rel100 > 0) ? ((rel100 + GOD_TS_EPOCH_100MS) * 100) : 1;
+        }
+      } else {
+        marshGodAt = parseInt(mCode, 36) * 100 || 0;
+        if (marshGodAt > 0) marshGodLevel = 10;
+      }
+    }
     const trampGodAt = (tCode && tCode !== '0') ? (parseInt(tCode, 36) * 100 || 0) : 0;
     let skipGodCombo = 0;
     let skipGodAt = 0;
@@ -17005,19 +17227,25 @@ class OceanMetaverseApp {
         }
       }
     }
-    return { bookTitle, marshGodAt, trampGodAt, skipGodCombo, skipGodAt };
+    return { bookTitle, marshGodAt, marshGodLevel, trampGodAt, skipGodCombo, skipGodAt };
   }
 
   _packMyNetBookTitle() {
     const GOD_TS_EPOCH_100MS = 17672256000;
     this._ensureMySkipGodDateValid();
     const baseTitle = this._isBookRevealFeatureOn() ? String(this.equippedBookTitle || '').trim() : '';
+    const mLv = Math.max(0, Math.min(999, Math.floor(Number(this.myMarshGodLevel) || 0)));
     const mAt = Math.max(0, Number(this.myMarshGodAt) || 0);
     const tAt = Math.max(0, Number(this.myTrampGodAt) || 0);
     const sCombo = Math.max(0, Math.min(999, Math.floor(Number(this.mySkipGodCombo) || 0)));
     const sAt = sCombo > 0 ? Math.max(0, Number(this.mySkipGodAt) || 0) : 0;
-    if (!mAt && !tAt && !sCombo) return baseTitle;
-    const mCode = mAt > 0 ? Math.floor(mAt / 100).toString(36) : '0';
+    if (!mAt && !mLv && !tAt && !sCombo) return baseTitle;
+    let mCode = '0';
+    if (mLv > 0 || mAt > 0) {
+      const effLv = mLv > 0 ? mLv : 10;
+      const rel100 = Math.max(1, Math.floor((mAt || Date.now()) / 100) - GOD_TS_EPOCH_100MS);
+      mCode = `${effLv.toString(36)}_${rel100.toString(36)}`;
+    }
     const tCode = tAt > 0 ? Math.floor(tAt / 100).toString(36) : '0';
     if (sCombo > 0) {
       const rel100 = Math.max(1, Math.floor((sAt || Date.now()) / 100) - GOD_TS_EPOCH_100MS);
@@ -17030,9 +17258,20 @@ class OceanMetaverseApp {
   _syncPeerGodStampsFromCfg(peer) {
     if (!peer) return;
     const unpacked = this._unpackNetBookTitle(peer.cfg && peer.cfg.bookTitle);
-    peer.marshGodAt = unpacked.marshGodAt > 0
-      ? Math.max(Number(peer.marshGodAt) || 0, unpacked.marshGodAt)
-      : (Number(peer._liveMarshGodAt) || 0);
+    if (unpacked.marshGodLevel > 0) {
+      const curLv = Math.floor(Number(peer.marshGodLevel) || 0);
+      const curAt = Number(peer.marshGodAt) || 0;
+      if (unpacked.marshGodLevel > curLv || (unpacked.marshGodLevel === curLv && unpacked.marshGodAt > curAt)) {
+        peer.marshGodLevel = unpacked.marshGodLevel;
+        peer.marshGodAt = unpacked.marshGodAt;
+      }
+    } else if (unpacked.marshGodAt > 0) {
+      peer.marshGodAt = Math.max(Number(peer.marshGodAt) || 0, unpacked.marshGodAt);
+      peer.marshGodLevel = Math.max(Number(peer.marshGodLevel) || 0, 10);
+    } else {
+      peer.marshGodAt = Number(peer._liveMarshGodAt) || 0;
+      peer.marshGodLevel = Number(peer._liveMarshGodLevel) || 0;
+    }
     peer.trampGodAt = unpacked.trampGodAt > 0
       ? Math.max(Number(peer.trampGodAt) || 0, unpacked.trampGodAt)
       : (Number(peer._liveTrampGodAt) || 0);
@@ -17049,14 +17288,21 @@ class OceanMetaverseApp {
     }
   }
 
-  _claimLocalMarshGod10() {
+  _claimLocalMarshGod(level = 10) {
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 10)));
     const nowMs = Date.now();
+    this.myMarshGodLevel = Math.max(Math.floor(Number(this.myMarshGodLevel) || 0), lv);
     this.myMarshGodAt = nowMs;
     if (this.remotePeers) {
       this.remotePeers.forEach(p => {
         if (p) {
-          p.marshGodAt = 0;
-          p._liveMarshGodAt = 0;
+          const pLv = Math.floor(Number(p.marshGodLevel) || (Number(p.marshGodAt) > 0 ? 10 : 0));
+          if (pLv <= this.myMarshGodLevel) {
+            p.marshGodAt = 0;
+            p._liveMarshGodAt = 0;
+            p.marshGodLevel = 0;
+            p._liveMarshGodLevel = 0;
+          }
         }
       });
     }
@@ -17067,10 +17313,18 @@ class OceanMetaverseApp {
     const isJa = lang === 'ja';
     this.showToast(
       '',
-      isEn ? '10-Stage Clear! You are the Marshmallow God!' : (isJa ? '10段マシュマロ成功！マシュマロ神に君臨！' : '10단 마시멜로 성공! 마시멜로 신 등극!'),
-      isEn ? 'Your Marshmallow God crown is now visible to everyone on the beach!' : (isJa ? '現在接続中のダイバーたちの間でマシュマロ神の王冠を獲得しました！' : '현재 접속 중인 다이버들 사이에서 마시멜로 신 왕관을 차지했어요!'),
+      isEn
+        ? `Lv.${this.myMarshGodLevel} Clear! You are the Marshmallow God!`
+        : (isJa ? `${this.myMarshGodLevel}段マシュマロ成功！マシュマロ神に君臨！` : `${this.myMarshGodLevel}단 마시멜로 성공! 마시멜로 신 등극!`),
+      isEn
+        ? 'Your Marshmallow God crown is now visible to everyone on the beach!'
+        : (isJa ? '現在接続中のダイバーたちの間でマシュマロ神の王冠を獲得しました！' : '현재 접속 중인 다이버들 사이에서 마시멜로 신 왕관을 차지했어요!'),
       4800
     );
+  }
+
+  _claimLocalMarshGod10() {
+    this._claimLocalMarshGod(10);
   }
 
   _claimLocalTrampGod10() {
@@ -17088,21 +17342,31 @@ class OceanMetaverseApp {
     this._syncMyOnlineProfile();
   }
 
-  _onPeerClaimedMarshGod10(peer) {
+  _onPeerClaimedMarshGod10(peer, level = 10) {
     if (!peer) return;
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 10)));
     const nowMs = Date.now();
+    peer._liveMarshGodLevel = Math.max(Number(peer._liveMarshGodLevel) || 0, lv);
+    peer.marshGodLevel = Math.max(Number(peer.marshGodLevel) || 0, lv);
     peer._liveMarshGodAt = nowMs;
     peer.marshGodAt = nowMs;
     let stoleMine = false;
-    if (this.myMarshGodAt > 0) {
+    const myLv = Math.floor(Number(this.myMarshGodLevel) || (this.myMarshGodAt > 0 ? 10 : 0));
+    if (this.myMarshGodAt > 0 && lv >= myLv) {
       this.myMarshGodAt = 0;
+      this.myMarshGodLevel = 0;
       stoleMine = true;
     }
     if (this.remotePeers) {
       this.remotePeers.forEach(p => {
         if (p && p !== peer) {
-          p.marshGodAt = 0;
-          p._liveMarshGodAt = 0;
+          const pLv = Math.floor(Number(p.marshGodLevel) || (Number(p.marshGodAt) > 0 ? 10 : 0));
+          if (lv >= pLv) {
+            p.marshGodAt = 0;
+            p._liveMarshGodAt = 0;
+            p.marshGodLevel = 0;
+            p._liveMarshGodLevel = 0;
+          }
         }
       });
     }
@@ -17112,7 +17376,9 @@ class OceanMetaverseApp {
     const lang = mulseomLang();
     this.showToast(
       '',
-      lang === 'en' ? `${peerName} cleared 10-Stage Marshmallow and claimed Marshmallow God!` : (lang === 'ja' ? `${peerName}さんが10段マシュマロに成功し、マシュマロ神の称号を獲得しました！` : `${peerName}님이 10단 마시멜로에 성공해 마시멜로 신 칭호를 차지했습니다!`),
+      lang === 'en'
+        ? `${peerName} cleared Lv.${lv} Marshmallow and claimed Marshmallow God!`
+        : (lang === 'ja' ? `${peerName}さんが${lv}段マシュマロに成功し、マシュマロ神の称号を獲得しました！` : `${peerName}님이 ${lv}단 마시멜로에 성공해 마시멜로 신 칭호를 차지했습니다!`),
       '',
       4600
     );
@@ -17147,11 +17413,22 @@ class OceanMetaverseApp {
     const lang = mulseomLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
-    const marshBadgeText = isEn ? 'Marshmallow God' : (isJa ? 'マシュマロ神' : '마시멜로 신');
     const trampBadgeText = isEn ? 'Trampoline God' : (isJa ? 'トランポリン神' : '트램펄린 신');
 
-    let bestMarshAt = marshEnabled ? Math.max(0, Number(this.myMarshGodAt) || 0) : 0;
-    let marshWinner = bestMarshAt > 0 ? 'me' : null;
+    const isBetterMarsh = (lvA, atA, lvB, atB) => {
+      const lA = Math.floor(Number(lvA) || 0);
+      const lB = Math.floor(Number(lvB) || 0);
+      if (lA < 1) return false;
+      if (lA !== lB) return lA > lB;
+      return (Number(atA) || 0) > (Number(atB) || 0);
+    };
+
+    const myMarshLv = marshEnabled
+      ? Math.max(0, Math.floor(Number(this.myMarshGodLevel) || (Number(this.myMarshGodAt) > 0 ? 10 : 0)))
+      : 0;
+    let bestMarshLv = myMarshLv >= 1 ? myMarshLv : 0;
+    let bestMarshAt = myMarshLv >= 1 ? Math.max(1, Number(this.myMarshGodAt) || 1) : 0;
+    let marshWinner = myMarshLv >= 1 ? 'me' : null;
 
     let bestTrampAt = trampEnabled ? Math.max(0, Number(this.myTrampGodAt) || 0) : 0;
     let trampWinner = bestTrampAt > 0 ? 'me' : null;
@@ -17173,8 +17450,10 @@ class OceanMetaverseApp {
       this.remotePeers.forEach(peer => {
         if (!peer) return;
         this._syncPeerGodStampsFromCfg(peer);
-        if (marshEnabled && (Number(peer.marshGodAt) || 0) > bestMarshAt) {
-          bestMarshAt = Number(peer.marshGodAt);
+        const peerMarshLv = Math.floor(Number(peer.marshGodLevel) || (Number(peer.marshGodAt) > 0 ? 10 : 0));
+        if (marshEnabled && isBetterMarsh(peerMarshLv, peer.marshGodAt, bestMarshLv, bestMarshAt)) {
+          bestMarshLv = peerMarshLv;
+          bestMarshAt = Number(peer.marshGodAt) || 1;
           marshWinner = peer;
         }
         if (trampEnabled && (Number(peer.trampGodAt) || 0) > bestTrampAt) {
@@ -17189,13 +17468,17 @@ class OceanMetaverseApp {
       });
     }
 
+    const marshBadgeText = bestMarshLv >= 1
+      ? (isEn ? `Marshmallow God · Lv.${bestMarshLv}` : (isJa ? `マシュマロ神 · ${bestMarshLv}段` : `마시멜로 신 · ${bestMarshLv}단`))
+      : (isEn ? 'Marshmallow God' : (isJa ? 'マシュマロ神' : '마시멜로 신'));
     const skipBadgeText = bestSkipCombo >= 1
       ? (isEn ? `Skip God · ${bestSkipCombo}x` : (isJa ? `水切り神 · ${bestSkipCombo}連` : `물수제비 신 · ${bestSkipCombo}연타`))
       : '';
 
     let needProfileSync = false;
-    if (marshWinner && marshWinner !== 'me' && this.myMarshGodAt > 0) {
+    if (marshWinner && marshWinner !== 'me' && (this.myMarshGodAt > 0 || this.myMarshGodLevel > 0)) {
       this.myMarshGodAt = 0;
+      this.myMarshGodLevel = 0;
       needProfileSync = true;
     }
     if (trampWinner && trampWinner !== 'me' && this.myTrampGodAt > 0) {
@@ -17351,8 +17634,9 @@ class OceanMetaverseApp {
   }
 
   _checkLocalMarshKingClaim(level) {
-    if (Number(level) >= 10) {
-      this._claimLocalMarshGod10();
+    const lv = Math.max(0, Math.min(999, Math.floor(Number(level) || 0)));
+    if (lv >= 10) {
+      this._claimLocalMarshGod(lv);
     }
   }
 
@@ -17378,7 +17662,7 @@ class OceanMetaverseApp {
 
     this.sound.ensureReady();
     const pos = Math.max(0, Math.min(1, Number(rs.cursorPos) || 0));
-    const targetLv = Math.max(1, Math.min(10, Math.floor(Number(rs.targetLevel) || 1)));
+    const targetLv = Math.max(1, Math.min(999, Math.floor(Number(rs.targetLevel) || 1)));
     const spec = this._getCampfireMarshLevelSpec(targetLv);
 
     // 성공 구간 바깥에서 멈추면 즉시 태워 먹음(강화 실패 시 0단 증발!)
@@ -17397,7 +17681,7 @@ class OceanMetaverseApp {
     // 1단 첫 도전에서 황금 퍼펙트를 꽂으면 즉시 2단 도약!
     const nextLevel = (enhanceOn && (rs.level || 0) === 0 && isPerfect)
       ? 2
-      : Math.min(10, Math.max(1, (rs.level || 0) + 1));
+      : Math.min(999, Math.max(1, (rs.level || 0) + 1));
 
     rs.level = nextLevel;
     rs.lastPerfect = isPerfect;
@@ -17410,8 +17694,11 @@ class OceanMetaverseApp {
     if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
       this.player.setMarshmallowRoastState('golden', nextLevel);
     }
+    if (nextLevel >= 2 && typeof this.triggerMyFishLoungeCheerAndGrowth === 'function') {
+      this.triggerMyFishLoungeCheerAndGrowth('marsh', nextLevel);
+    }
 
-    if (!enhanceOn || nextLevel >= 10) {
+    if (!enhanceOn) {
       this._confirmEatCampfireMarshmallow();
       return;
     }
@@ -21915,8 +22202,13 @@ class OceanMetaverseApp {
           this.dismountJellyfishTrampoline(false);
         } else if (this.isLyingOnTowel || hsContextBtn.dataset.contextTarget === 'towel') {
           this.toggleBeachTowelRest(true, false);
+        } else if (hsContextBtn.dataset.contextTarget === 'hotspring_roast') {
+          this.sitAtHotSpringShelter();
+          if (this.isPlayerResting && !this.restingAtSanctuary) {
+            this.startCampfireRoastGame(1);
+          }
         } else if (hsContextBtn.dataset.contextTarget === 'sunbed') {
-          const sb = this._nearPublicSunbed || (this.world && this.world.findNearestPublicSunbed && this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 3.2));
+          const sb = this._nearPublicSunbed || (this.world && this.world.findNearestPublicSunbed && this.world.findNearestPublicSunbed(this.playerPos.x, this.playerPos.z, 3.5));
           if (sb) this.lieOnPublicSunbed(sb);
         } else if (this.isPlayerResting) {
           this._standUpFromHotSpring(true);
@@ -33910,7 +34202,7 @@ class OceanMetaverseApp {
       if (!this._isPeerInSameSpace(peer)) return;
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
-      const targetLv = marshLvMatch ? Math.max(1, Math.min(10, Number(marshLvMatch[1]) || 1)) : 1;
+      const targetLv = marshLvMatch ? Math.max(1, Math.min(999, Number(marshLvMatch[1]) || 1)) : 1;
       const curLv = targetLv > 1 ? targetLv - 1 : 1;
       if (typeof peer.char.setMarshmallowRoastState === 'function') {
         peer.char.setMarshmallowRoastState(targetLv > 1 ? 'golden' : 'raw', curLv);
@@ -33933,7 +34225,7 @@ class OceanMetaverseApp {
       if (!this._isPeerInSameSpace(peer)) return;
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
-      const lv = Math.max(1, Math.min(10, Number(marshUpMatch[1]) || 1));
+      const lv = Math.max(1, Math.min(999, Number(marshUpMatch[1]) || 1));
       if (typeof peer.char.setMarshmallowRoastState === 'function') {
         peer.char.setMarshmallowRoastState('golden', lv);
       }
@@ -33951,9 +34243,9 @@ class OceanMetaverseApp {
     }
 
     if (mulseomFeatureOn('mochiQuizAndCampfire') && marshOkMatch) {
-      const lv = marshOkMatch[1] ? Math.max(1, Math.min(10, Number(marshOkMatch[1]) || 1)) : 1;
+      const lv = marshOkMatch[1] ? Math.max(1, Math.min(999, Number(marshOkMatch[1]) || 1)) : 1;
       if (lv >= 10) {
-        this._onPeerClaimedMarshGod10(peer);
+        this._onPeerClaimedMarshGod10(peer, lv);
       }
       if (!this._isPeerInSameSpace(peer)) return;
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
@@ -33979,7 +34271,7 @@ class OceanMetaverseApp {
       if (!this._isPeerInSameSpace(peer)) return;
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
-      const failedLv = marshBurnMatch[1] ? Math.max(1, Math.min(10, Number(marshBurnMatch[1]) || 1)) : 1;
+      const failedLv = marshBurnMatch[1] ? Math.max(1, Math.min(999, Number(marshBurnMatch[1]) || 1)) : 1;
       if (typeof peer.char.setMarshmallowRoastState === 'function') {
         peer.char.setMarshmallowRoastState('burnt', failedLv);
       }
@@ -33987,7 +34279,7 @@ class OceanMetaverseApp {
         ? peer.char.getMarshmallowTipWorldPos(new window.THREE.Vector3())
         : peer.char.group.position;
       if (pTip) {
-        const rounds = failedLv >= 2 ? 3 : 1;
+        const rounds = failedLv >= 10 ? 6 : (failedLv >= 5 ? 4 : (failedLv >= 2 ? 3 : 1));
         for (let i = 0; i < rounds; i++) {
           this._spawnMarshmallowSmokePuff(pTip);
         }
