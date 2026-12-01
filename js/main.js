@@ -3645,6 +3645,7 @@ class OceanMetaverseApp {
     document.body.classList.toggle('in-separate-space', next !== 'public');
     document.body.classList.toggle('in-subspace', next !== 'public');
     document.body.classList.toggle('in-sanctuary-space', next === 'my_sanctuary');
+    document.body.classList.toggle('in-abyss-space', next === 'sea_of_light');
     this.closeDiverCardPopover();
 
     // 공개 바다 다이버 표시 전환
@@ -14557,7 +14558,7 @@ class OceanMetaverseApp {
       return;
     }
     const dx = portal.x - this.playerPos.x;
-    const dy = (portal.y + 2.2) - this.playerPos.y;
+    const dy = (portal.y + 0.6) - this.playerPos.y;
     const dz = portal.z - this.playerPos.z;
     const distSq = dx * dx + dy * dy + dz * dz;
     if (distSq > 68 * 68) {
@@ -18962,6 +18963,20 @@ class OceanMetaverseApp {
         this.visitCoralSanctuary(false);
       });
     }
+    const goAbyssHubBtn = document.getElementById('go-abyss-hub-btn');
+    if (goAbyssHubBtn) {
+      goAbyssHubBtn.addEventListener('click', () => {
+        if (spotsModal) spotsModal.classList.add('hidden');
+        if (this.activeSpace === 'sea_of_light') {
+          this.sound.playPop();
+          return;
+        }
+        if (this.visitingNeighborSanctuary && typeof this._exitNeighborSanctuaryRestoreMine === 'function') {
+          this._exitNeighborSanctuaryRestoreMine();
+        }
+        this.enterAbyssSanctuary();
+      });
+    }
 
     const obsCloseBtn = document.getElementById('obs-close-btn');
     const obsPetBtn = document.getElementById('obs-pet-btn');
@@ -19136,6 +19151,7 @@ class OceanMetaverseApp {
     const sanctVisitorsEl = document.getElementById('spots-sanctuary-visitors');
     const mainStatusEl = document.getElementById('spots-main-beach-status');
     const sanctStatusEl = document.getElementById('spots-sanctuary-status');
+    const abyssStatusEl = document.getElementById('spots-abyss-status');
     if (sanctBadgeEl) {
       sanctBadgeEl.textContent = mulseomT('spots.sanctuary_badge', '나만의 공간');
     }
@@ -19143,7 +19159,8 @@ class OceanMetaverseApp {
       sanctVisitorsEl.textContent = mulseomT('spots.sanctuary_benefit', '다양한 해변 소품으로 꾸미고 나만의 물고기를 돌보세요');
     }
     const inMySanctuary = Boolean((this.activeSpace === 'my_sanctuary' || this._inMySanctuary) && !this.visitingNeighborSanctuary);
-    const inMainBeach = Boolean(!inMySanctuary && this.activeSpace === 'public');
+    const inAbyss = Boolean(this.activeSpace === 'sea_of_light');
+    const inMainBeach = Boolean(!inMySanctuary && !inAbyss && this.activeSpace === 'public');
     const hereNow = mulseomT('common.here_now', '현재 위치');
     const enterLabel = mulseomT('common.enter_chevron', '입장 ›');
     if (mainStatusEl) {
@@ -19153,6 +19170,10 @@ class OceanMetaverseApp {
     if (sanctStatusEl) {
       sanctStatusEl.textContent = inMySanctuary ? hereNow : enterLabel;
       sanctStatusEl.classList.toggle('is-current-spot', inMySanctuary);
+    }
+    if (abyssStatusEl) {
+      abyssStatusEl.textContent = inAbyss ? hereNow : enterLabel;
+      abyssStatusEl.classList.toggle('is-current-spot', inAbyss);
     }
   }
 

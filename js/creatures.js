@@ -11535,6 +11535,16 @@ class SeaCreaturesManager {
       }
       cx = coralCheckPos.x;
       cz = coralCheckPos.z;
+      if (spaceId === 'public') {
+        const dxAbyss = cx - 44.0;
+        const dzAbyss = cz - 44.0;
+        const dAbyss = Math.hypot(dxAbyss, dzAbyss);
+        if (dAbyss < 7.5) {
+          const pushAng = dAbyss > 0.01 ? Math.atan2(dzAbyss, dxAbyss) : ((seedNum * 1.7) % (Math.PI * 2));
+          cx = 44.0 + Math.cos(pushAng) * 7.8;
+          cz = 44.0 + Math.sin(pushAng) * 7.8;
+        }
+      }
       gY = this.world.getGroundHeight(cx, cz);
       baseDepth = Math.min(-1.6, sampleStaticCoralFloorY(cx, cz));
     }
@@ -11976,6 +11986,20 @@ class SeaCreaturesManager {
     return this.realmCreatures['sea_of_light'];
   }
 
+  _cleanupTemporaryAbyssBuddy(keepCreature = null) {
+    const abyssPool = this.realmCreatures && this.realmCreatures['sea_of_light'];
+    if (!Array.isArray(abyssPool)) return;
+    for (let i = abyssPool.length - 1; i >= 0; i--) {
+      const c = abyssPool[i];
+      if (c && c._isTemporaryBuddyCompanion && c !== keepCreature) {
+        if (c.root && c.root.parent) {
+          c.root.parent.remove(c.root);
+        }
+        abyssPool.splice(i, 1);
+      }
+    }
+  }
+
   setActiveSpace(spaceId = 'public', opts = null) {
     const next = spaceId || 'public';
     this.activeSpace = next;
@@ -11996,15 +12020,51 @@ class SeaCreaturesManager {
       }
     });
     if (this.buddyCreature && (next === 'public' || next === 'sea_of_light') && (this.buddyCreature.spaceId || 'public') !== next) {
+      if (next === 'sea_of_light') {
+        this.ensureAbyssRealmCreaturesSpawned();
+      } else if (next === 'public' && !this._spawnComplete && typeof this._kickSpawnNow === 'function') {
+        this._kickSpawnNow();
+      }
       const targetPool = next === 'public' ? this.creatures : (this.realmCreatures[next] || []);
-      const matchInSpace = Array.isArray(targetPool)
+      let matchInSpace = Array.isArray(targetPool)
         ? targetPool.find(c => c && c.speciesId === this.buddyCreature.speciesId && !c.isStaticCoral && !c.isAmbientRealmCreature)
         : null;
+      if (!matchInSpace) {
+        const spec = this.buddyCreature.spec || (
+          (window.Game && Array.isArray(window.Game.FISH_CATALOG))
+            ? window.Game.FISH_CATALOG.find(f => f && f.id === this.buddyCreature.speciesId)
+            : null
+        );
+        if (spec && !spec.isStaticCoral) {
+          matchInSpace = this._spawnSingleCreature(
+            spec,
+            947,
+            0,
+            null,
+            next === 'sea_of_light'
+              ? { spaceId: 'sea_of_light', isAmbientRealm: false, parentGroup: this.realmCreatureGroups['sea_of_light'] }
+              : null
+          );
+          if (matchInSpace && next === 'sea_of_light') {
+            matchInSpace._inAbyssRealm = true;
+            matchInSpace._inBlueHole = true;
+            matchInSpace._isTemporaryBuddyCompanion = true;
+            matchInSpace.coralClusterAnchor = null;
+            matchInSpace.kelpClusterAnchor = null;
+            matchInSpace.restAnchor = null;
+            matchInSpace.burrowAnchor = null;
+            matchInSpace.centerOffset = { x: 0, z: 0 };
+            matchInSpace.orbitR = 8.0;
+            matchInSpace.baseDepth = -23.8;
+          }
+        }
+      }
       if (matchInSpace) {
         this.buddyCreature = matchInSpace;
         matchInSpace._buddyNeedsSnap = true;
         matchInSpace.root.visible = true;
         matchInSpace._simActive = true;
+        this._cleanupTemporaryAbyssBuddy(this.buddyCreature);
       }
     }
   }
@@ -12240,6 +12300,7 @@ class SeaCreaturesManager {
     if (justDiscovered && !spec.isStaticCoral && creature && (!this.buddyCreature || opts.autoBuddy)) {
       this.buddyCreature = creature;
       becameBuddyJustNow = true;
+      this._cleanupTemporaryAbyssBuddy(this.buddyCreature);
     }
 
     if (justDiscovered) {
@@ -12318,6 +12379,7 @@ class SeaCreaturesManager {
     found._buddyNeedsSnap = true;
     found.root.visible = true;
     found._simActive = true;
+    this._cleanupTemporaryAbyssBuddy(this.buddyCreature);
     this.syncSanctuaryVisitors();
     return found.spec;
   }
@@ -12328,9 +12390,10 @@ class SeaCreaturesManager {
     const prev = this.buddyCreature;
     this.buddyCreature = null;
     prev.aiBehavior = 'cruising';
-    if (prev.root && prev.root.position) {
+    if (prev.root && prev.root.position && !prev._isTemporaryBuddyCompanion) {
       this.spawnHeartBubbles(prev.root.position, 6, true);
     }
+    this._cleanupTemporaryAbyssBuddy(null);
     this.syncSanctuaryVisitors();
     return prev.spec || null;
   }
@@ -12341,6 +12404,7 @@ class SeaCreaturesManager {
     this.affinityMap = {};
     this.metMap = {};
     this.buddyCreature = null;
+    this._cleanupTemporaryAbyssBuddy(null);
     this.syncSanctuaryVisitors();
   }
 
@@ -15592,7 +15656,7 @@ class SeaCreaturesManager {
           }
 
           c.buddyWaitAngle = Math.atan2(sideZ, sideX);
-          const isSeabird = Boolean(c.spec && c.spec.shape === 'seabird');
+          const isSeabird = Boolean(c.spec && c.spec.shape === 'seabird' && this.activeSpace !== 'sea_of_light');
           const floorClearY = gY + 0.78 + (sizeScale > 1.8 ? sizeScale * 0.36 : 0);
           const surfCapY = this.activeSpace === 'sea_of_light'
             ? -14.5
@@ -17712,7 +17776,9 @@ class SeaCreaturesManager {
         const minFloor = c.aiBehavior === 'hiding_burrow'
           ? (gY + 0.11)
           : (gY + Math.max(0.26, r * 0.85));
-        const maxSurf = c.depthZone === 'surface' ? -0.28 : (-0.42 - r * 0.45);
+        const maxSurf = this.activeSpace === 'sea_of_light'
+          ? -13.5
+          : (c.depthZone === 'surface' ? -0.28 : (-0.42 - r * 0.45));
         if (pos.y < minFloor) pos.y = minFloor;
         if (pos.y > maxSurf) pos.y = maxSurf;
       }

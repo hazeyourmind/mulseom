@@ -1431,6 +1431,10 @@
     "stop_btn": "Put Away Sparkler"
   },
   "spots": {
+    "abyss_badge": "Independent Abyss",
+    "abyss_benefit": "Bond with rare deep-sea creatures and glide through glowing currents",
+    "abyss_sub": "Grand Shipwreck · Glowing Currents · Luminous Coral Garden",
+    "abyss_title": "Abyss Sanctuary",
     "main_badge": "Public Plaza",
     "main_benefit": "Open sea where outing fish swim freely together",
     "main_sub": "Live diver chat · Campfire Lounge · Shell Letters",
@@ -1439,7 +1443,7 @@
     "sanctuary_benefit": "Decorate with beach props and care for your own fish",
     "sanctuary_sub": "Cozy personal cove with parasols and loungers",
     "sanctuary_title": "Private Beach",
-    "sub": "Jump directly to the beach you want to visit",
+    "sub": "Jump directly to the beach or Abyss Sanctuary you want to visit",
     "title": "Spots"
   },
   "stroll": {
@@ -1889,7 +1893,7 @@
         "greenturtle": [
           "Green Sea Turtle",
           "Globally Endangered Protected Species",
-          "Coral Gardens & Seagrass Meadows",
+          "Coastal Coral Shallows & Giant Kelp Forest",
           "Flies effortlessly on wing-like flippers with an olive shell.",
           "The green sea turtle blinked slowly to wish you good luck!",
           "A gentle visitor to the seagrass beds of Jeju and the South Sea. Adults are peaceful herbivores dining exclusively on seagrass and algae."
@@ -2113,7 +2117,7 @@
         "redseabream": [
           "Red Seabream",
           "Queen of the Sea · Blossom-Pink Jewels",
-          "Coral Garden Reefs",
+          "Coastal Coral Reefs",
           "Rosy cherry-blossom scales dusted with cobalt-blue specks.",
           "The queenly red seabream twirled, glittering with sapphire dots!",
           "Beloved as the Queen of the Sea for its delicate cherry-blossom hue and electric-blue spots, it can live well over 30 years."
@@ -2201,7 +2205,7 @@
         "porcupinefish": [
           "Porcupinefish",
           "Big-Eyed Spiny Reef Buddy",
-          "Beside Coral Garden Rocks",
+          "Beside Coastal Coral Rocks",
           "Enormous shining eyes and short spines tucked neatly back.",
           "The porcupinefish blinked its huge glossy eyes and twirled!",
           "Usually swimming with spines laid sleekly flat, this gentle, curious reef neighbor only puffs into a spiky orb in emergencies."
@@ -2217,7 +2221,7 @@
         "clownfish": [
           "Clownfish",
           "Orange Best Friend of Sea Anemones",
-          "Coral Reef Anemone Gardens",
+          "Coral Reef Anemone Beds",
           "Warm apricot-orange body belted in three clean white bands.",
           "The clownfish darted out from its anemone wagging its tail!",
           "Coated in protective mucus, it lives safely among stinging anemone tentacles—even naturally found in warm southern Jeju waters!"
@@ -2225,14 +2229,14 @@
         "bluetang": [
           "Blue Tang",
           "Cobalt & Sunshine-Tail Stylist",
-          "Mid-Water Coral Garden",
+          "Mid-Water Coastal Coral Shallows",
           "Vivid royal-blue body accented by a sunny yellow tail.",
           "The blue tang fluttered its bright yellow tail playfully around!",
           "An indispensable reef caretaker grazing algae off corals—painted in a crisp contrast of cobalt blue and canary yellow."
         ],
         "butterfly": [
           "Spot-Tail Butterflyfish",
-          "Yellow Butterfly of the Coral Garden",
+          "Yellow Butterfly of Coastal Coral Shallows",
           "Among Coral Blossoms",
           "Fan-shaped yellow body with a dark eye-band and tail spot.",
           "The butterflyfish danced lightly like petals on a breeze!",
@@ -2377,7 +2381,7 @@
         "abalone": [
           "Wando Pacific Abalone",
           "Turquoise Mother-of-Pearl Shell",
-          "Rocks & Kelp Forest Floor",
+          "Rocky Reefs & Seaweed Beds",
           "Oval turquoise shell lined neatly with tiny breathing pores.",
           "The abalone revealed a peek of shimmering pearlescent shine!",
           "Feasting on kelp and sea mustard in clean waters, its inner shell shimmers with iridescent mother-of-pearl prized in traditional craft."
@@ -2465,7 +2469,7 @@
         "staghorncoral": [
           "Emerald Staghorn Coral",
           "Blue-Green Forest Keeper of the Reef",
-          "Emerald Coral Garden",
+          "Emerald Coastal Coral Shallows",
           "Mint-pastel branches reaching upward like graceful deer antlers.",
           "Crisp oxygen bubbles drifted up from the staghorn branches!",
           "Branching stony coral forming cozy hideaways where clownfish and blue tangs play hide-and-seek."
@@ -2481,7 +2485,7 @@
         "tablecoral": [
           "Jade Tiered Table Coral",
           "Turquoise Loft Shelter for Reef Fish",
-          "Heart of the Coral Garden",
+          "Heart of Coastal Coral Shallows",
           "Aqua-mint plates layered in scalloped terraces like lily pads.",
           "Shimmering sunlit caustics danced across the table coral!",
           "Layered pastel-mint discs creating cool shaded canopies where small reef fish rest beneath the glow."
@@ -2489,7 +2493,7 @@
         "bubblecoral": [
           "Amethyst Bubble Coral",
           "Luminous Lavender Bubble Cluster",
-          "Above Coral Garden Flowerbeds",
+          "Above Coastal Coral Flowerbeds",
           "Puffs soft lavender vesicles that breathe gently in sunlight.",
           "The bubble coral wobbled its plump lavender bubbles softly!",
           "Inflates translucent pastel pouches by day to gather light for its symbiotic algae, glowing softly like sea grapes."
@@ -2497,7 +2501,7 @@
         "suncoral": [
           "Golden Sun Coral",
           "Lemon-Butter Sunflowers Under the Sea",
-          "Around Coral Gardens & Arches",
+          "Coastal Coral Shallows & Rocky Reefs",
           "Lemon-cream tubes crowned with sunny floral tentacles.",
           "The golden sun coral bloomed brightly as you swam past!",
           "Warm lemon-cream cup coral brightening shaded rocky overhangs off Jeju and the South Sea."
@@ -2513,7 +2517,7 @@
         "jeju_plum_coral": [
           "Jeju Violet Soft Coral Bed",
           "Natural Monument No. 442 · Jeju Soft Coral",
-          "Jeju Seogwipo Soft Coral Garden",
+          "Jeju Seogwipo Soft Coral Beds",
           "Lilac-orchid clusters blooming like spring wildflowers underwater.",
           "The violet coral bed unfolded lush purple polyps in greeting!",
           "A protected Jeju Natural Monument carpeting Munseom and Beomseom walls in dreamy lilac-pastel coral trees."
@@ -2528,8 +2532,8 @@
         ],
         "daisy_polyp_bed": [
           "Star-Daisy Coral Meadow",
-          "Aqua Star-Flower Underwater Garden",
-          "Coral Garden Flowerbeds",
+          "Aqua Star-Flower Underwater Meadow",
+          "Coastal Coral Flowerbeds",
           "Soda-aqua star polyps blanketing sandy ridges like spring daisies.",
           "Rows of tiny star-daisy polyps nodded together in the tide!",
           "Carpet-like star polyps nodding in unison across sunlit reef terraces like a meadow of ocean wildflowers."
@@ -2553,7 +2557,7 @@
         "lavender_plate_coral": [
           "Amethyst Rose-Petal Coral",
           "Spiral-Blooming Plate Coral",
-          "Coral Garden Terraces",
+          "Coastal Coral Terraces",
           "Lavender coral plates spiraling outward like layered rose petals.",
           "Luminous light pearls rolled across the rose-petal plates!",
           "Foliose coral growing in delicate spiraled whorls reminiscent of blooming porcelain roses."
@@ -2561,55 +2565,55 @@
         "mint_lotus_coral": [
           "Jade Lotus Coral Meadow",
           "Mint Lotus Blossomed on the Tide",
-          "Kelp Forest & Coral Border",
+          "Outer Giant Kelp Forest & Coral Border",
           "Fresh apple-mint petal plates stacked neatly like water lilies.",
           "Pure shimmering bubbles rose from the center of the jade lotus!",
-          "Spiral lotus-like tiers bringing cool mint hues to the border between coral reefs and kelp forests."
+          "Spiral lotus-like tiers bringing cool mint hues to the border between coastal coral reefs and outer giant kelp forests."
         ],
         "star_cushion_coral": [
           "Milky Way Star-Cushion Coral",
           "Periwinkle Star-Flowers of the Deep",
-          "Moonlight Temple & Sea of Light Trail",
+          "Outer Blue Migration Route & Abyss Entrance",
           "Soft periwinkle cushions speckled with glowing star polyps.",
           "The star-cushion coral shimmered softly in serene ripples!",
-          "Delicate star polyps twinkling gently across quiet sands leading toward the Sea of Light."
+          "Delicate star polyps twinkling gently across quiet sands leading toward the Abyss Sanctuary."
         ],
         "pearl_clownfish": [
           "Snow-Pearl Clownfish",
-          "Rare Morph · Pearl Fairy of Coral Garden",
-          "Coral Garden Anemone Beds",
+          "Rare Morph · Pearl Fairy of Coastal Coral Shallows",
+          "Coastal Coral Anemone Beds",
           "Pure pearly-white scales tipped with blush-apricot fins.",
           "The snow-pearl clownfish blew glittering pearl bubbles!",
-          "An ultra-rare pearly morph dwelling only in the coziest anemone beds of the Coral Garden—shy until you pause calmly beside it."
+          "An ultra-rare pearly morph dwelling only in the coziest anemone beds of the Coastal Coral Shallows—shy until you pause calmly beside it."
         ],
         "moon_glass_butterfly": [
           "Moon-Glass Butterflyfish",
-          "Rare Mystic · Silver Butterfly of the Temple",
-          "Above Moonlight Crystal Temple Mirror",
-          "Shimmers like stained crystal beneath moonlight shafts.",
+          "Rare Mystic · Glass Butterfly of Silver Sunbeams",
+          "Beneath Sunbeams of Outer Blue Migration Route",
+          "Shimmers like stained crystal beneath moonlit ocean shafts.",
           "The moon-glass butterfly sparkled like diamond dust in the light!",
-          "A mystical butterflyfish dancing in silver moonbeams pouring into the Moonlight Crystal Temple."
+          "A mystical butterflyfish dancing in silver light shafts pouring down into the Outer Blue Migration Route."
         ],
         "emerald_leafy_dragon": [
           "Emerald Leafy Seadragon",
-          "Epic Rare · Hide-and-Seek Sprite of Kelp Forest",
-          "Deep Kelp Forest Trails",
+          "Epic Rare · Hide-and-Seek Sprite of Giant Kelp Forest",
+          "Outer Giant Kelp Forest Trails",
           "Clad in delicate sea-leaf fins that sway like living kelp!",
           "The leafy seadragon fluttered its leaf fins in a shy hello!",
-          "A wondrous seahorse cousin camouflaged in flowing kelp blades—drifting close to meet patient divers who hold still."
+          "A wondrous seahorse cousin camouflaged in flowing giant kelp blades—drifting close to meet patient divers who hold still."
         ],
         "crystal_cave_octopus": [
           "Moonlight Crystal Octopus",
-          "Epic Mystic · Sapphire Sage of the Temple",
-          "Moonlight Crystal Temple Colonade",
-          "Guards marble-white pillars with a glowing aquamarine dome.",
+          "Epic Mystic · Sapphire Sage of the Deep Sea",
+          "Outer Blue Migration Route Reefs",
+          "Guards deep offshore reefs with a glowing aquamarine dome.",
           "The crystal octopus lit blue starlight along its arms and danced!",
-          "A wise, luminous octopus inhabiting the white columns of the Moonlight Temple—flashing emerald hues in answer to a friendly wave."
+          "A wise, luminous octopus inhabiting deep reefs and the Mulseom Statue along the Outer Blue Migration Route—flashing emerald hues in answer to a friendly wave."
         ],
         "pink_sakura_dolphin": [
           "Pink Sakura Dolphin",
           "Epic Protected · Fortune-Bringing Blossom Dolphin",
-          "Coral Garden & Outer Deep Lanes",
+          "Coastal Coral Shallows & Outer Blue Migration Route",
           "Blush-pink like spring cherry petals leaping through blue water!",
           "The sakura dolphin spun around you in rosy heart-shaped spray!",
           "Legend says greeting this playful pink dolphin brings gentle fortune—it loves swimming side by side with calm divers."
@@ -2617,7 +2621,7 @@
         "golden_sun_mola": [
           "Golden Sun Mola",
           "Epic Giant · Sunbeam-Kissed Golden Moon",
-          "Coral Garden & Sunlit Deep Lanes",
+          "Coastal Coral Shallows & Sunlit Outer Lanes",
           "Carries warm golden scales gathered from sunlit surface ripples.",
           "The golden mola sent a warm sunlit ripple and blinked serenely!",
           "A gentle giant bathed in golden caustics that opens its heart to divers who linger beside it in peaceful stillness."
@@ -2625,47 +2629,47 @@
         "starlight_narwhal": [
           "Star-Sand Rainbow Narwhal",
           "Legendary Ocean Unicorn · Spiral Horn",
-          "Moonlight Temple & Northern Deep Sea",
+          "Northern Penguin Iceberg & Outer Deep Sea",
           "Bears a gleaming pearly spiral tusk stretching from its brow!",
           "The narwhal tipped its rainbow spiral tusk, sparkling with stardust!",
-          "Mythical unicorn of the northern deep and Crystal Temple—sensing subtle ocean currents and kind diver hearts with its spiral tusk."
+          "Mythical unicorn roaming between the Northern Penguin Iceberg and outer deep sea—sensing subtle ocean currents and kind diver hearts with its spiral tusk."
         ],
         "albino_sea_turtle": [
           "Legendary Albino Sea Turtle",
-          "Legendary Spirit · Snow-White Guardian of Kelp Forest",
-          "Kelp Forest & Deep Ocean Sanctuary",
+          "Legendary Spirit · Snow-White Guardian of Giant Kelp Forest",
+          "Outer Giant Kelp Forest & Deep Ocean Sanctuary",
           "Dazzling snow-pearl carapace and crystal rose eyes!",
           "The albino sea turtle waved snowy flippers to bestow a blessing!",
-          "Born once in tens of thousands, this pure-white guardian rests in the tranquil Kelp Forest, befriending only patient, gentle souls."
+          "Born once in tens of thousands, this pure-white guardian rests in the tranquil Outer Giant Kelp Forest, befriending only patient, gentle souls."
         ],
         "galaxy_dolphin": [
           "Milky Way Starlight Dolphin",
           "Legendary Phantasm · Night-Sea Constellation Guide",
-          "Mid-Layer Galaxy Path of Sea of Light",
+          "Outer Blue Migration Route & Abyss Sanctuary",
           "Midnight-indigo back dotted with glowing Milky Way constellations.",
           "The starlight dolphin traced a meteor trail of teal stardust!",
-          "Awakening each night in the Sea of Light, swimming alongside it feels like soaring together through outer space."
+          "Gliding through the deep night sea and Abyss Sanctuary, swimming alongside it feels like soaring together through outer space."
         ],
         "phantom_queen_jelly": [
           "Abyssal Phantom Queen Jellyfish",
           "Legendary Deep Queen · Bioluminescent Aurora Veil",
-          "Heart of the Sea of Light",
+          "Heart of the Abyss Sanctuary",
           "Vast violet-and-mint royal bell trailing ethereal glowing ribbons.",
           "The phantom queen bloomed with aurora light across the night sea!",
-          "Ruler of the deepest Sea of Light, lighting the nocturnal water with tranquil bioluminescent curtains."
+          "Ruler of the deepest Abyss Sanctuary, lighting the nocturnal water with tranquil bioluminescent curtains."
         ],
         "aurora_emperor_manta": [
           "Aurora Emperor Manta Ray",
           "Legendary Deep Flyer · Aurora-Wing Monarch",
-          "Sea of Light & Deep Migration Routes",
+          "Outer Blue Migration Route & Abyss Sanctuary",
           "Teal aurora ribbons ripple along midnight-violet carpet wings!",
           "The aurora manta wrapped you in a sweeping wake of starlight!",
-          "Monarch of nocturnal rays whose every wingbeat scatters glowing plankton like swirling galaxies."
+          "Monarch of nocturnal rays gliding across the Abyss Sanctuary and deep outer routes, scattering glowing plankton like swirling galaxies."
         ],
         "legend_rainbow_whale": [
           "Legendary Rainbow Guardian Whale",
           "Supreme Legend · Seven-Color Guardian of the Sea",
-          "Deep Skyway of the Sea of Light",
+          "Outer Deep Sea & Abyss Sanctuary",
           "Seven-color rainbow auroras flow across pearly angel-wing fins!",
           "The rainbow whale sang a wondrous rainbow blessing across the sea!",
           "Ancient guardian of Mulseom's waters—granting companionship only to true friends who reach 1,000 affinity through patient care."
