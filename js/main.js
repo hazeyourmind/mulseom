@@ -444,7 +444,7 @@ const REALM_ATMOSPHERE_TINTS = {
   coral_garden: { bg: '#2698ba', hemiSky: '#b2f4fa', hemiGround: '#3594b5' },
   blue_cave: { bg: '#1e7ba6', hemiSky: '#a6eaf7', hemiGround: '#28729c' },
   kelp_forest: { bg: '#1f8a94', hemiSky: '#acf2e6', hemiGround: '#287b85' },
-  sea_of_light: { bg: '#14406e', hemiSky: '#88d4f7', hemiGround: '#1e4a7a' }
+  sea_of_light: { bg: '#081d38', hemiSky: '#67d4ff', hemiGround: '#133154' }
 };
 
 const NPC_CONFIGS = [
@@ -3758,10 +3758,17 @@ class OceanMetaverseApp {
     if (typeof this.closeMyFishLiveHUD === 'function') {
       this.closeMyFishLiveHUD(false);
     }
-    const inObserveAllowedSpace = next === 'public' || isNeighborVisit;
+    if (next !== 'sea_of_light' && this.isSittingOnSunkenBow) {
+      this.isSittingOnSunkenBow = false;
+    }
+    const inObserveAllowedSpace = next === 'public' || next === 'sea_of_light' || isNeighborVisit;
     if (!inObserveAllowedSpace) {
       this.swimTogetherSession = null;
       this.closeCreatureObservePanel();
+    }
+    const abyssPillEl = document.getElementById('abyss-portal-pill');
+    if (abyssPillEl && next !== 'public') {
+      abyssPillEl.classList.add('hidden');
     }
 
     const retBar = document.getElementById('space-return-bar');
@@ -3776,7 +3783,7 @@ class OceanMetaverseApp {
         if (spotThemeInline) spotThemeInline.classList.add('hidden');
       } else {
         retBar.classList.remove('hidden');
-        const isSecretSpot = next !== 'my_sanctuary';
+        const isSecretSpot = next !== 'my_sanctuary' && next !== 'sea_of_light';
         if (spotThemeInline) {
           spotThemeInline.classList.toggle('hidden', !isSecretSpot);
           if (isSecretSpot && this.sound && this.sound.levels) {
@@ -5954,7 +5961,7 @@ class OceanMetaverseApp {
     }
 
     if (
-      this.activeSpace === 'public' &&
+      this.activeSpace === 'sea_of_light' &&
       this.waterState === 'underwater' &&
       !this.isPlayerResting &&
       !this.isSittingOnSunkenBow &&
@@ -5963,12 +5970,12 @@ class OceanMetaverseApp {
       !this.swimTogetherSession
     ) {
       const bowSeat = this.world && this.world.sunkenShip && this.world.sunkenShip.bowSeat;
-      if (bowSeat && Math.hypot(this.playerPos.x - bowSeat.x, this.playerPos.y - bowSeat.y, this.playerPos.z - bowSeat.z) <= 4.2) {
+      if (bowSeat && Math.hypot(this.playerPos.x - bowSeat.x, this.playerPos.y - bowSeat.y, this.playerPos.z - bowSeat.z) <= 4.5) {
         applyBtnState(btn, false, '뱃머리에 앉아 심해 물멍', false, 'sunken_bow_sit');
         return;
       }
       if (typeof this._isAtBlueHoleAbyssFloor === 'function' && this._isAtBlueHoleAbyssFloor()) {
-        applyBtnState(btn, false, '🐚 심해 야광 조개편지 남기기', false, 'abyss_shell');
+        applyBtnState(btn, false, '심해 야광 조개편지 남기기', false, 'abyss_shell');
         return;
       }
     }
@@ -5980,17 +5987,15 @@ class OceanMetaverseApp {
   }
 
   _isAtBlueHoleAbyssFloor() {
-    if (this.activeSpace !== 'public' || this.waterState !== 'underwater' || !this.playerPos || !this.world || !this.world.blueHole) {
+    if (this.activeSpace !== 'sea_of_light' || this.waterState !== 'underwater' || !this.playerPos) {
       return false;
     }
-    const bh = this.world.blueHole;
-    const dHole = Math.hypot(this.playerPos.x - bh.x, this.playerPos.z - bh.z);
-    return dHole <= 13.5 && this.playerPos.y <= -36.0;
+    return Math.hypot(this.playerPos.x, this.playerPos.z) <= 18.5 && this.playerPos.y <= -22.5;
   }
 
   _sitOnSunkenShipBow() {
     const bowSeat = this.world && this.world.sunkenShip && this.world.sunkenShip.bowSeat;
-    if (!bowSeat || this.activeSpace !== 'public' || this.waterState !== 'underwater') return;
+    if (!bowSeat || this.activeSpace !== 'sea_of_light' || this.waterState !== 'underwater') return;
     if (this.swimTogetherSession) this.stopSwimTogether();
     if (this.observingCreature) this.closeCreatureObservePanel();
     this.isSittingOnSunkenBow = true;
@@ -6005,9 +6010,9 @@ class OceanMetaverseApp {
       this.player.group.rotation.y = this.playerRotY;
     }
     if (this.controls) {
-      this.controls.target.set(bowSeat.x, bowSeat.y + 3.2, bowSeat.z);
+      this.controls.target.set(bowSeat.x, bowSeat.y + 1.8, bowSeat.z);
       if (typeof this.controls.setOrbitState === 'function') {
-        this.controls.setOrbitState(bowSeat.rotY + Math.PI, 1.88, this._isMobileLayout() ? 9.4 : 8.2, false);
+        this.controls.setOrbitState(bowSeat.rotY + Math.PI, 1.42, this._isMobileLayout() ? 9.4 : 8.2, false);
       }
     }
     if (this.sound) this.sound.playPop();
@@ -6018,7 +6023,7 @@ class OceanMetaverseApp {
     if (!this.isSittingOnSunkenBow) return;
     this.isSittingOnSunkenBow = false;
     if (this.playerPos) {
-      this.playerPos.y = Math.min(-1.6, this.playerPos.y + 0.55);
+      this.playerPos.y = Math.min(-15.0, this.playerPos.y + 0.55);
       this.swimDepthOffset = this.playerPos.y;
     }
     if (this.sound) this.sound.playPop();
@@ -7042,7 +7047,7 @@ class OceanMetaverseApp {
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
     const buddyCaption = buddy ? mulseomT('photo.watermark_buddy', { name: buddy.name }, ` · 단짝 ${buddy.name}`) : '';
-    const wildMoment = (this.waterState !== 'land' && this.activeSpace === 'public' && this.creaturesMgr && typeof this.creaturesMgr.getNearestActiveWildMoment === 'function')
+    const wildMoment = (this.waterState !== 'land' && (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.creaturesMgr && typeof this.creaturesMgr.getNearestActiveWildMoment === 'function')
       ? this.creaturesMgr.getNearestActiveWildMoment(this.playerPos, this.camera)
       : null;
     const wildCaption = (wildMoment && wildMoment.badgeKo) ? ` · ${wildMoment.badgeKo}` : '';
@@ -14306,7 +14311,268 @@ class OceanMetaverseApp {
       this.visitCoralSanctuary(Boolean(opts && opts.sitDown), opts);
       return;
     }
+    if (spaceId === 'sea_of_light') {
+      this.enterAbyssSanctuary(opts);
+      return;
+    }
     this.returnToPublicOcean(Boolean(!opts || opts.goToBeach !== false), opts);
+  }
+
+  openAbyssEnterConfirmModal() {
+    if (this._abyssTransitionBusy || this.activeSpace === 'sea_of_light') return;
+    const modal = document.getElementById('abyss-enter-confirm-modal');
+    if (!modal) return;
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    this.closeDiverCardPopover();
+    modal.classList.remove('hidden');
+  }
+
+  closeAbyssEnterConfirmModal(silent = false) {
+    const modal = document.getElementById('abyss-enter-confirm-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    if (!silent && this.sound) {
+      this.sound.playPop();
+    }
+  }
+
+  _runAbyssTransition(titleText, subText, holdBeforeSwapMs, onSwap, fadeOutDelayMs = 480) {
+    const screen = document.getElementById('abyss-transition-screen');
+    const titleEl = document.getElementById('abyss-transition-title');
+    const subEl = document.getElementById('abyss-transition-sub');
+    if (!screen) {
+      if (typeof onSwap === 'function') onSwap();
+      return;
+    }
+    this._abyssTransitionBusy = true;
+    if (titleEl && titleText) titleEl.textContent = titleText;
+    if (subEl && subText) subEl.textContent = subText;
+    screen.setAttribute('aria-hidden', 'false');
+    screen.classList.add('active');
+
+    setTimeout(() => {
+      try {
+        if (typeof onSwap === 'function') onSwap();
+      } catch (err) {
+        console.warn('Abyss space swap warning:', err);
+      }
+      setTimeout(() => {
+        screen.classList.remove('active');
+        screen.setAttribute('aria-hidden', 'true');
+        setTimeout(() => {
+          this._abyssTransitionBusy = false;
+        }, 360);
+      }, fadeOutDelayMs);
+    }, holdBeforeSwapMs);
+  }
+
+  enterAbyssSanctuary(opts = {}) {
+    if (!this.world || this._abyssTransitionBusy || this.activeSpace === 'sea_of_light') return;
+    this.closeAbyssEnterConfirmModal(true);
+
+    if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0)) {
+      this._stopSparklerPlay(true);
+    }
+    if (this.isWardrobeOpen) this.closeWardrobe();
+    if (this.isChillMode) this.toggleChillMode(false);
+    if (this.isSkyViewMode || this._skyViewExiting) this.exitSkyViewMode(true);
+    if (this.isLyingOnTowel) this.toggleBeachTowelRest(true, true);
+    if (this.isPlayerResting) this._standUpFromHotSpring(false);
+    if (this.swimTogetherSession) this.stopSwimTogether();
+    this.closeCreatureObservePanel(true);
+    this.closeDiverCardPopover();
+
+    const wasDeepPublicUnderwater = Boolean(
+      this.activeSpace === 'public' &&
+      this.waterState === 'underwater' &&
+      this.playerPos &&
+      Math.hypot(this.playerPos.x, this.playerPos.z) >= 24.0
+    );
+    const safeReturnState = wasDeepPublicUnderwater
+      ? {
+          x: this.playerPos.x,
+          y: Math.min(-2.2, this.playerPos.y),
+          z: this.playerPos.z,
+          rotY: this.playerRotY || 0,
+          waterState: 'underwater',
+          swimDepthOffset: Math.min(-2.2, this.playerPos.y)
+        }
+      : {
+          x: 39.5,
+          y: -11.5,
+          z: 39.5,
+          rotY: Math.atan2(4.5, 4.5),
+          waterState: 'underwater',
+          swimDepthOffset: -11.5
+        };
+
+    if (this.sound) {
+      this.sound.ensureReady();
+      if (typeof this.sound.playSoftBubble === 'function') {
+        this.sound.playSoftBubble(0.18);
+      }
+    }
+
+    const skipTransition = Boolean(opts && opts.instant);
+    const performEnter = () => {
+      ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+
+      this.world.ensureAbyssRealmBuilt();
+      if (this.creaturesMgr && typeof this.creaturesMgr.ensureAbyssRealmCreaturesSpawned === 'function') {
+        this.creaturesMgr.ensureAbyssRealmCreaturesSpawned();
+      }
+
+      this._setSpaceVisibility('sea_of_light', { deferPoseFlush: true });
+      this.lastPublicReturnState = safeReturnState;
+
+      this._onFloatingIceberg = false;
+      this._isClimbingIcebergWithPenguin = false;
+      this.isSittingOnSunkenBow = false;
+      this.targetWalkPoint = null;
+      this.approachingCreature = null;
+      this.followingCreature = null;
+      this.approachingTreasure = null;
+      this.playerVelX = 0;
+      this.playerVelZ = 0;
+
+      const entryX = 0.0;
+      const entryY = -24.2;
+      const entryZ = 13.8;
+      this.playerPos.set(entryX, entryY, entryZ);
+      this.playerRotY = Math.PI; // 정면(-Z)의 유선형 난파선과 심해 생물들을 바라봄
+      this.swimDepthOffset = entryY;
+      this._setWaterState('underwater');
+
+      if (this.player && this.player.group) {
+        this.player.group.position.copy(this.playerPos);
+        this.player.group.rotation.y = this.playerRotY;
+      }
+
+      this.currentBgColor.set('#081d38');
+      if (this.scene) {
+        this.scene.background = this.currentBgColor;
+        if (this.scene.fog) {
+          this.scene.fog.color.copy(this.currentBgColor);
+          this.scene.fog.near = 18.0;
+          this.scene.fog.far = 84.0;
+        }
+      }
+
+      if (this.controls) {
+        const camDist = this._isMobileLayout() ? 9.2 : 8.0;
+        this.controls.target.set(entryX, entryY + 0.55, entryZ);
+        this.controls.setOrbitState(0.0, 1.24, camDist, true);
+      }
+
+      const gy = this.world._getRealmGroundHeight('sea_of_light', entryX, entryZ);
+      this._updateHotSpringContextBtn();
+      this._updateZoneStatusUI(gy);
+      this._syncSpaceReturnBarUI();
+      this._flushOnlinePoseNow();
+
+      const banner = document.getElementById('spot-discovery-banner');
+      const bTitle = document.getElementById('spot-banner-title');
+      const bSub = document.getElementById('spot-banner-sub');
+      if (banner && bTitle && bSub) {
+        bTitle.textContent = '고요한 심해 안식처에 들어왔어요';
+        bSub.textContent = '수중 랜턴 불빛을 따라 옛 난파선과 심해 생물들을 만나보세요';
+        banner.classList.remove('hidden');
+        if (this._abyssBannerHideTimer) clearTimeout(this._abyssBannerHideTimer);
+        this._abyssBannerHideTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 4200);
+      }
+    };
+
+    if (skipTransition) {
+      performEnter();
+    } else {
+      this._runAbyssTransition(
+        '깊은 바닷속으로 잠항하는 중...',
+        '은은한 수중 랜턴을 켜고 심해 안식처로 내려갑니다',
+        480,
+        performEnter,
+        520
+      );
+    }
+  }
+
+  exitAbyssSanctuary(opts = {}) {
+    if (this._abyssTransitionBusy || this.activeSpace !== 'sea_of_light') return;
+    if (this.isSittingOnSunkenBow) {
+      this.isSittingOnSunkenBow = false;
+    }
+    if (this.swimTogetherSession) {
+      this.stopSwimTogether();
+    }
+    this.closeCreatureObservePanel(true);
+
+    if (this.sound && typeof this.sound.playSoftBubble === 'function') {
+      this.sound.playSoftBubble(0.16);
+    }
+
+    const skipTransition = Boolean(opts && opts.instant);
+    const performExit = () => {
+      this.returnToPublicOcean(false, { silentToast: true });
+    };
+
+    if (skipTransition) {
+      performExit();
+    } else {
+      this._runAbyssTransition(
+        '따스한 햇살 바다로 부상하는 중...',
+        '심해 입구를 지나 푸른 외해로 올라갑니다',
+        450,
+        performExit,
+        480
+      );
+    }
+  }
+
+  _syncAbyssPortalPillUI() {
+    const pill = this._abyssPortalPillEl || (this._abyssPortalPillEl = document.getElementById('abyss-portal-pill'));
+    if (!pill) return;
+    const portal = this.world && this.world.abyssPortal;
+    if (
+      !portal ||
+      this.activeSpace !== 'public' ||
+      this.isWardrobeOpen ||
+      this.isChillMode ||
+      this.isSkyViewMode ||
+      !this.camera ||
+      !this.playerPos
+    ) {
+      if (!pill.classList.contains('hidden')) pill.classList.add('hidden');
+      return;
+    }
+    const dx = portal.x - this.playerPos.x;
+    const dy = (portal.y + 2.2) - this.playerPos.y;
+    const dz = portal.z - this.playerPos.z;
+    const distSq = dx * dx + dy * dy + dz * dz;
+    if (distSq > 68 * 68) {
+      if (!pill.classList.contains('hidden')) pill.classList.add('hidden');
+      return;
+    }
+
+    const THREE = window.THREE;
+    const pt = this._abyssPillProjVec || (this._abyssPillProjVec = new THREE.Vector3());
+    pt.set(portal.x, typeof portal.labelY === 'number' ? portal.labelY : (portal.y + 4.55), portal.z);
+    pt.project(this.camera);
+    if (pt.z <= 0 || pt.z >= 1 || Math.abs(pt.x) > 0.94 || Math.abs(pt.y) > 0.92) {
+      if (!pill.classList.contains('hidden')) pill.classList.add('hidden');
+      return;
+    }
+    const sx = (pt.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-pt.y * 0.5 + 0.5) * window.innerHeight;
+    pill.style.left = `${Math.round(sx)}px`;
+    pill.style.top = `${Math.round(sy)}px`;
+    if (pill.classList.contains('hidden')) pill.classList.remove('hidden');
   }
 
   visitCoralSanctuary(sitDown = false, opts = {}) {
@@ -14330,7 +14596,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -14917,7 +15183,42 @@ class OceanMetaverseApp {
     if (exitSpaceBtn) {
       exitSpaceBtn.addEventListener('click', e => {
         e.stopPropagation();
+        if (this.activeSpace === 'sea_of_light') {
+          this.exitAbyssSanctuary();
+          return;
+        }
         this.returnToPublicOcean(false);
+      });
+    }
+    const abyssPortalPill = document.getElementById('abyss-portal-pill');
+    const abyssConfirmModal = document.getElementById('abyss-enter-confirm-modal');
+    const abyssOkBtn = document.getElementById('abyss-enter-ok-btn');
+    const abyssCancelBtn = document.getElementById('abyss-enter-cancel-btn');
+    if (abyssPortalPill) {
+      abyssPortalPill.addEventListener('pointerdown', e => e.stopPropagation());
+      abyssPortalPill.addEventListener('click', e => {
+        e.stopPropagation();
+        this.openAbyssEnterConfirmModal();
+      });
+    }
+    if (abyssConfirmModal) {
+      abyssConfirmModal.addEventListener('pointerdown', e => e.stopPropagation());
+      abyssConfirmModal.addEventListener('click', e => {
+        if (e.target === abyssConfirmModal) {
+          this.closeAbyssEnterConfirmModal();
+        }
+      });
+    }
+    if (abyssOkBtn) {
+      abyssOkBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.enterAbyssSanctuary();
+      });
+    }
+    if (abyssCancelBtn) {
+      abyssCancelBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.closeAbyssEnterConfirmModal();
       });
     }
     const neighborSurfBtn = document.getElementById('neighbor-surf-btn');
@@ -18967,7 +19268,7 @@ class OceanMetaverseApp {
   }
 
   petObservedCreature() {
-    const inAllowedSpace = this.activeSpace === 'public' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
+    const inAllowedSpace = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
     if (!this.observingCreature || !inAllowedSpace) return;
     if (this.isPlayerResting || this.isLyingOnTowel) return;
     this.sound.ensureReady();
@@ -19105,7 +19406,7 @@ class OceanMetaverseApp {
   }
 
   _startApproachCreature(creature, pendingAction = null) {
-    const inAllowedSpace = this.activeSpace === 'public' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
+    const inAllowedSpace = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
     if (!creature || !creature.root || !this.playerPos || !inAllowedSpace) return;
     if (creature.isStaticCoral || (creature.spec && creature.spec.isStaticCoral)) return;
     if (this.isPlayerResting || this.isLyingOnTowel) return;
@@ -19337,7 +19638,7 @@ class OceanMetaverseApp {
   }
 
   openCreatureObservePanel(creature) {
-    const inAllowedSpace = this.activeSpace === 'public' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
+    const inAllowedSpace = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
     if (!creature || !inAllowedSpace || creature.isAmbientRealmCreature) return;
     if (creature.isStaticCoral || (creature.spec && creature.spec.isStaticCoral)) return;
     if (this.isPlayerResting || this.isLyingOnTowel) return;
@@ -20631,7 +20932,7 @@ class OceanMetaverseApp {
   }
 
   giftTreasureToObservedCreature() {
-    const inAllowedSpace = this.activeSpace === 'public' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
+    const inAllowedSpace = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light' || (this.activeSpace === 'my_sanctuary' && Boolean(this.visitingNeighborSanctuary));
     if (!this.observingCreature || !inAllowedSpace) return;
     if (this.isPlayerResting || this.isLyingOnTowel) return;
     this.sound.ensureReady();
@@ -21090,6 +21391,14 @@ class OceanMetaverseApp {
         this._dismissStarterControlHint(true);
       }
 
+      if (e.code === 'Escape') {
+        const abyssModal = document.getElementById('abyss-enter-confirm-modal');
+        if (abyssModal && !abyssModal.classList.contains('hidden')) {
+          e.preventDefault();
+          this.closeAbyssEnterConfirmModal();
+          return;
+        }
+      }
       if (e.code === 'Escape' && this.isSkyViewMode) {
         e.preventDefault();
         this.exitSkyViewMode(false);
@@ -21926,6 +22235,38 @@ class OceanMetaverseApp {
         }
 
         this.closeDiverCardPopover();
+        if (this.activeSpace === 'sea_of_light') {
+          if (this.world && typeof this.world.pickAbyssExitPortal === 'function' && this.world.pickAbyssExitPortal(this.raycaster, 65)) {
+            this.exitAbyssSanctuary();
+            return;
+          }
+          if (this.world && typeof this.world.pickDroppedShell === 'function') {
+            const pickedAbyssShell = this.world.pickDroppedShell(this.raycaster, 52);
+            if (pickedAbyssShell) {
+              this._handlePickedBeachShell(pickedAbyssShell);
+              return;
+            }
+          }
+          if (!this.isSittingOnSunkenBow && this.creaturesMgr && typeof this.creaturesMgr.pickCreature === 'function') {
+            const abyssCreature = this.creaturesMgr.pickCreature(this.raycaster, 48, {
+              playerPos: this.playerPos,
+              maxPlayerDist: 42
+            });
+            if (abyssCreature) {
+              this._startApproachCreature(abyssCreature, null);
+              return;
+            }
+          }
+          if (!this.isSittingOnSunkenBow && this.world && typeof this.world.findTreasureNode === 'function') {
+            const tNode = this.world.findTreasureNode(this.raycaster, 52);
+            if (tNode) {
+              this.approachingTreasure = { type: 'node', node: tNode };
+              this.targetWalkPoint = new THREE.Vector3(tNode.x, tNode.y, tNode.z);
+              return;
+            }
+          }
+          if (this.isSittingOnSunkenBow) return;
+        }
         if (this.isPlayerResting || this.isLyingOnTowel) return;
 
         let realmPt = null;
@@ -22015,6 +22356,14 @@ class OceanMetaverseApp {
       const solidSandDist = (preTerrainHits.length > 0 && preTerrainHits[0].point && preTerrainHits[0].point.y > -0.18)
         ? preTerrainHits[0].distance
         : Infinity;
+
+      if (this.world && typeof this.world.pickAbyssPortal === 'function') {
+        const portalHit = this.world.pickAbyssPortal(this.raycaster, Math.min(75, solidSandDist));
+        if (portalHit) {
+          this.openAbyssEnterConfirmModal();
+          return;
+        }
+      }
 
       // [공개 맵 C] 0) 비밀 바다 이정표(소라 포털) 터치 · 스파클라 통/푯말 터치 · 해변 선베드/의자/돗자리 터치 · 모닥불 좌석 터치 · 조개편지 터치
       if (this.waterState !== 'underwater') {
@@ -24617,7 +24966,8 @@ class OceanMetaverseApp {
 
   openShellWriteModal(_pickedInfo = null) {
     const isAbyssFloor = this._isAtBlueHoleAbyssFloor();
-    if (this.isWardrobeOpen || this.activeSpace !== 'public' || (this.waterState === 'underwater' && !isAbyssFloor)) return;
+    const inAllowedShellSpace = this.activeSpace === 'public' || (this.activeSpace === 'sea_of_light' && isAbyssFloor);
+    if (this.isWardrobeOpen || !inAllowedShellSpace || (this.waterState === 'underwater' && !isAbyssFloor)) return;
     if (this.isPlayerResting || this.isLyingOnTowel || (!isAbyssFloor && !this._canPlaceShellLetterHere(this.playerPos.x, this.playerPos.z))) {
       this._closeQuickTalkPopover();
       this.sound.ensureReady();
@@ -28327,6 +28677,10 @@ class OceanMetaverseApp {
   }
 
   toggleDiveAction() {
+    if (this.activeSpace === 'sea_of_light') {
+      this.exitAbyssSanctuary();
+      return;
+    }
     if (this.activeSpace !== 'public' && this.activeSpace !== 'my_sanctuary') {
       this.returnToPublicOcean(false);
       return;
@@ -30097,33 +30451,33 @@ class OceanMetaverseApp {
         factKo: '복어와 가시복은 깜짝 놀라면 순식간에 바닷물을 삼켜 몸을 동그랗게 부풀리고 가시를 세워 몸을 지켜요.'
       },
       dumbooctopus: {
-        titleKo: '불빛에 얼굴 가린 덤보문어',
-        hintKo: '푸른 심연 블루홀에서 귀 날개로 날거나 손전등 불빛에 우산 다리로 얼굴을 가리는 순간을 [촬영]해 보세요',
-        factKo: '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 빛이 낯설어 우산 같은 다리 막을 오므려 몸을 감싸곤 해요.'
+        titleKo: '랜턴 불빛에 수줍은 덤보문어',
+        hintKo: '독립 심해 안식처에서 귀 날개로 날거나 수중 랜턴 불빛에 우산 다리로 얼굴을 가리는 순간을 [촬영]해 보세요',
+        factKo: '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 랜턴 빛이 낯설어 우산 같은 다리 막을 오므려 얼굴을 가리곤 해요.'
       },
       angler: {
         titleKo: '등불 흔들다 허탕 친 초롱아귀',
-        hintKo: '블루홀 어둠 속에서 민트색 발광 초롱을 흔들다 허탕 치고 축 늘어뜨리는 순간을 [촬영]해 보세요',
+        hintKo: '심해 안식처에서 민트색 발광 초롱을 흔들다 허탕 치고 축 늘어뜨리는 순간을 [촬영]해 보세요',
         factKo: '초롱아귀는 머리 위 발광 미끼를 살랑살랑 흔들어 먹이를 유인하지만, 심해에서는 눈치 빠른 물고기에게 허탕을 치기도 해요.'
       },
       oarfish: {
-        titleKo: '빛기둥 속 수직 유영 산갈치',
-        hintKo: '블루홀 한가운데 햇빛 기둥 속에서 몸을 수직으로 곧게 세우고 등지느러미를 물결치는 순간을 [촬영]해 보세요',
-        factKo: '전설의 심해어 산갈치는 실제로 바닷속에서 몸을 수직으로 곧게 세우고 등지느러미만 물결치며 위쪽의 먹이 그림자를 올려다봐요.'
+        titleKo: '심연 속 수직 유영 산갈치',
+        hintKo: '심해 안식처 난파선 주변에서 몸을 수직으로 곧게 세우고 등지느러미를 물결치는 순간을 [촬영]해 보세요',
+        factKo: '전설의 심해어 산갈치는 실제로 깊은 바닷속에서 몸을 수직으로 곧게 세우고 등지느러미만 물결치며 위쪽을 올려다봐요.'
       },
       octopus: {
-        titleKo: '침몰선 창문 집주인 신경전',
-        hintKo: '블루홀 바닥 옛 침몰선 창문 안에서 기어오는 왕게를 앞다리로 살며시 밀어내는 순간을 [촬영]해 보세요',
-        factKo: '영리한 대왕문어는 침몰선 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
+        titleKo: '난파선 창문 집주인 신경전',
+        hintKo: '심해 안식처 옛 난파선 창문 안에서 기어오는 왕게를 앞다리로 살며시 밀어내는 순간을 [촬영]해 보세요',
+        factKo: '영리한 대왕문어는 옛 난파선 창문 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
       },
       redkingcrab: {
-        titleKo: '침몰선 창문 집주인 신경전',
-        hintKo: '블루홀 침몰선 창문 앞 대왕문어에게 밀려 두 집게발을 번쩍 치켜드는 순간을 [촬영]해 보세요',
-        factKo: '영리한 대왕문어는 침몰선 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
+        titleKo: '난파선 창문 집주인 신경전',
+        hintKo: '심해 안식처 난파선 창문 앞 대왕문어에게 밀려 두 집게발을 번쩍 치켜드는 순간을 [촬영]해 보세요',
+        factKo: '영리한 대왕문어는 옛 난파선 창문 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
       },
       spermwhale: {
-        titleKo: '블루홀 심연을 가르는 향유고래',
-        hintKo: '블루홀 심연 상공을 무거운 공명 기포와 함께 유유히 가로지르는 향유고래를 [촬영]해 보세요',
+        titleKo: '심연을 가르는 향유고래',
+        hintKo: '심해 안식처 상공을 무거운 공명 기포와 함께 유유히 가로지르는 향유고래를 [촬영]해 보세요',
         factKo: '향유고래는 숨 한 번을 참고 수심 2,000m 암흑 심해까지 내려가 대왕오징어를 찾아 유영하는 심해 잠수의 제왕이에요.'
       }
     };
@@ -31673,7 +32027,7 @@ class OceanMetaverseApp {
         desiredStrength = Math.min(1.0, Math.max(0.42, (cDist - 1.8) / 2.0));
       }
     } else if (this.targetWalkPoint) {
-      if (this.approachingTreasure && this.activeSpace === 'public') {
+      if (this.approachingTreasure && (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light')) {
         const at = this.approachingTreasure;
         if (at.type === 'node') {
           const tn = at.node;
@@ -32306,7 +32660,11 @@ class OceanMetaverseApp {
           this.swimDepthOffset = minSafePlayerY;
         }
       }
-      const desiredY = Math.max(minSafePlayerY, Math.min(-0.55, this.swimDepthOffset));
+      const maxAllowedY = this.activeSpace === 'sea_of_light' ? -14.5 : -0.55;
+      if (this.activeSpace === 'sea_of_light' && this.swimDepthOffset > maxAllowedY) {
+        this.swimDepthOffset = maxAllowedY;
+      }
+      const desiredY = Math.max(minSafePlayerY, Math.min(maxAllowedY, this.swimDepthOffset));
       const verticalSpeed = isRidingNow ? 11.5 : (isSwimTogetherActive ? 6.6 : (this.approachingTreasure ? 7.8 : 4.2));
       this.playerPos.y += (desiredY - this.playerPos.y) * Math.min(1, dt * verticalSpeed);
       if (isRidingNow && this.playerPos.y < minSafePlayerY) {
@@ -32680,6 +33038,11 @@ class OceanMetaverseApp {
           nextDotClass = 'zone-dot';
         }
       }
+    } else if (this.activeSpace === 'sea_of_light') {
+      nextZoneName = '심해 안식처';
+      const abyssDepthM = Math.max(30, Math.round(Math.abs(this.playerPos.y) + 18));
+      nextDepthText = `수심 약 ${abyssDepthM}미터 · 독립 심해 공간`;
+      nextDotClass = 'zone-dot deep';
     } else if (this.activeSpace !== 'public') {
       const spot = (this.world && this.world.secretSpots || []).find(s => s.id === this.activeSpace);
       nextZoneName = spot ? `${spot.title}` : mulseomT('hud.zone_spot_fallback', '독립 신비 공간');
@@ -32711,14 +33074,11 @@ class OceanMetaverseApp {
     } else {
       const depthM = Math.max(0.6, Math.abs(this.playerPos.y) * 1.4).toFixed(1);
       nextDepthText = `${mulseomT('hud.zone_depth_m', { depth: depthM }, `수심 ${depthM}미터`)}${buddyTag}`;
-      const dBlueHole = (this.world && this.world.blueHole)
-        ? Math.hypot(this.playerPos.x - this.world.blueHole.x, this.playerPos.z - this.world.blueHole.z)
+      const dAbyssPortal = (this.world && this.world.abyssPortal)
+        ? Math.hypot(this.playerPos.x - this.world.abyssPortal.x, this.playerPos.z - this.world.abyssPortal.z)
         : 999;
-      if (dBlueHole <= 18.5 && this.playerPos.y < -34.0) {
-        nextZoneName = '블루홀 침몰선 안식처';
-        nextDotClass = 'zone-dot deep';
-      } else if (dBlueHole <= 18.5 && this.playerPos.y < -14.0) {
-        nextZoneName = '푸른 심연 블루홀';
+      if (dAbyssPortal <= 9.5) {
+        nextZoneName = '외해 심해 입구';
         nextDotClass = 'zone-dot deep';
       } else if (this.world.underwaterBubbleSpring && Math.hypot(this.playerPos.x - this.world.underwaterBubbleSpring.x, this.playerPos.z - this.world.underwaterBubbleSpring.z) < 7.5) {
         nextZoneName = mulseomT('hud.zone_bubble_spring', '자연 해저 버블 샘');
@@ -33544,24 +33904,12 @@ class OceanMetaverseApp {
     const playerDepth = Math.max(0, -playerY);
     const depthT = Math.max(0, Math.min(1, (playerDepth - 1.5) / 18.0));
 
-    // 블루홀 3단 심연 암흑 계수 (수심 -16m ~ -34m 및 블루홀 내부에서 0.0 -> 1.0 부드럽게 증가)
-    let abyssDarkT = 0;
-    if (viewUnderwater && !inRealm) {
-      const depthDark = Math.max(0, Math.min(1, (playerDepth - 16.0) / 18.0));
-      let holeBoost = 0;
-      if (this.world && this.world.blueHole && this.playerPos) {
-        const dH = Math.hypot(this.playerPos.x - this.world.blueHole.x, this.playerPos.z - this.world.blueHole.z);
-        if (dH < 21.0) {
-          const inH = Math.max(0, Math.min(1, (21.0 - dH) / 7.5));
-          holeBoost = inH * Math.max(0, Math.min(1, (playerDepth - 13.0) / 17.0));
-        }
-      }
-      abyssDarkT = Math.max(depthDark, holeBoost);
-    }
-
-    const baseTargetBg = realmTint
-      ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
-      : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor);
+    const isAbyssRealm = this.activeSpace === 'sea_of_light';
+    const baseTargetBg = isAbyssRealm
+      ? this._realmBgTmp.set(realmTint ? realmTint.bg : '#081d38')
+      : (realmTint
+          ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
+          : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor));
     if (viewUnderwater && !inRealm && isOceanRideFeat) {
       this._deepOceanFogScratch = (this._deepOceanFogScratch || new window.THREE.Color()).set(
         presetKey === 'moonlight' ? '#06284a' : '#1374a6'
@@ -33571,10 +33919,6 @@ class OceanMetaverseApp {
         baseTargetBg.lerp(this._aquaOceanFogScratch, 0.38);
       }
       baseTargetBg.lerp(this._deepOceanFogScratch, depthT * 0.28);
-    }
-    if (abyssDarkT > 0.001) {
-      this._abyssInkScratch = (this._abyssInkScratch || new window.THREE.Color()).set('#030812');
-      baseTargetBg.lerp(this._abyssInkScratch, abyssDarkT * 0.94);
     }
 
     // [v546] 바다의 기적 시네마틱 조명·안개·하늘 색보정 (사전 할당 임시 색상으로 GC 0건 · 프라이빗 해변 70% 강도)
@@ -33619,17 +33963,16 @@ class OceanMetaverseApp {
 
     const isDayUw = mood.id === 'day' && viewUnderwater;
     if (this.renderer) {
-      this.renderer.toneMappingExposure = isDayUw ? 1.0 : mood.exposure;
+      this.renderer.toneMappingExposure = isAbyssRealm ? 1.04 : (isDayUw ? 1.0 : mood.exposure);
     }
 
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
-      let targetAmb = isDayUw ? (isOceanRideFeat ? 0.30 : 0.265) : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035));
+      let targetAmb = isAbyssRealm
+        ? 0.25
+        : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.265) : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035)));
       if (mBlend > 0.002 && mId && !viewUnderwater) {
         targetAmb = Math.max(targetAmb, 0.32);
-      }
-      if (abyssDarkT > 0.001) {
-        targetAmb = targetAmb * (1 - abyssDarkT) + 0.048 * abyssDarkT;
       }
       this.ambientLight.intensity += (targetAmb - this.ambientLight.intensity) * rate;
     }
@@ -33650,10 +33993,16 @@ class OceanMetaverseApp {
       : ((viewUnderwater && mood.underHemiGround)
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
-    let desiredHemiInt = isDayUw ? (isOceanRideFeat ? 0.30 : 0.24) : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt);
+    let desiredHemiInt = isAbyssRealm
+      ? 0.38
+      : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.24) : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt));
 
-    let desiredDirCol = this.targetDirCol;
-    let targetDirInt = isDayUw ? (isOceanRideFeat ? 0.72 : 0.64) : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt);
+    let desiredDirCol = isAbyssRealm
+      ? (this._abyssDirColScratch || (this._abyssDirColScratch = new window.THREE.Color())).set('#7dd3fc')
+      : this.targetDirCol;
+    let targetDirInt = isAbyssRealm
+      ? 0.38
+      : (isDayUw ? (isOceanRideFeat ? 0.72 : 0.64) : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt));
 
     if (mBlend > 0.002 && mId) {
       this._miracleHemiSkyTmp.copy(desiredHemiSky);
@@ -33683,11 +34032,6 @@ class OceanMetaverseApp {
       desiredDirCol = this._miracleDirColTmp;
     }
 
-    if (abyssDarkT > 0.001) {
-      desiredHemiInt = desiredHemiInt * (1 - abyssDarkT) + 0.055 * abyssDarkT;
-      targetDirInt = targetDirInt * (1 - abyssDarkT) + 0.045 * abyssDarkT;
-    }
-
     this.hemiLight.color.lerp(desiredHemiSky, rate);
     this.hemiLight.groundColor.lerp(desiredHemiGround, rate);
     this.hemiLight.intensity += (desiredHemiInt - this.hemiLight.intensity) * rate;
@@ -33697,19 +34041,17 @@ class OceanMetaverseApp {
 
     if (this.scene.fog && typeof this.scene.fog.near === 'number') {
       // 개발계(isOceanRideFeat) 수중에서는 근경(0~5.5m) 윤슬·산호는 수정처럼 선명하고 중·원거리(14~41m)는 리얼 수중 안개 공간감 적용
-      const isDeepDarkRealm = this.activeSpace === 'sea_of_light';
       let targetNear;
       let targetFar;
-      if (viewUnderwater && !inRealm && isOceanRideFeat) {
+      if (isAbyssRealm) {
+        targetNear = 18.0;
+        targetFar = 84.0;
+      } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
       } else {
-        targetNear = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 32 : 68) : 112) : 135;
-        targetFar = viewUnderwater ? (inRealm ? (isDeepDarkRealm ? 105 : 165) : 224) : 310;
-      }
-      if (abyssDarkT > 0.001) {
-        targetNear = targetNear * (1 - abyssDarkT) + 6.5 * abyssDarkT;
-        targetFar = targetFar * (1 - abyssDarkT) + 38.0 * abyssDarkT;
+        targetNear = viewUnderwater ? (inRealm ? 68 : 112) : 135;
+        targetFar = viewUnderwater ? (inRealm ? 165 : 224) : 310;
       }
       const fogDistRate = (viewUnderwater && !inRealm && isOceanRideFeat) ? Math.min(1, dt * 9.0) : rate;
       this.scene.fog.near += (targetNear - this.scene.fog.near) * fogDistRate;
@@ -33726,40 +34068,21 @@ class OceanMetaverseApp {
     this._updateDiverFlashlight(dt);
   }
 
-  // 조작 버튼 제로: 공개 바다 수심 -17m 아래로 내려가면 자동으로 스르륵 켜지는 다이버 수중 손전등!
+  // 독립 심해 공간('sea_of_light')에서만 은은하게 켜지는 다이버 수중 랜턴 조명 (시야를 가리는 노란 고깔 메쉬 완전 제거)
   _updateDiverFlashlight(dt) {
     const THREE = window.THREE;
     if (!this.scene || !this.playerPos) return;
     if (!this._diverFlashlight) {
-      const spot = new THREE.SpotLight(0xfff6dc, 0, 29, 0.50, 0.72, 1.3);
+      const spot = new THREE.SpotLight(0xe0f7ff, 0, 32, 0.58, 0.86, 1.25);
       spot.visible = false;
       const target = new THREE.Object3D();
       this.scene.add(spot);
       this.scene.add(target);
       spot.target = target;
 
-      const coneLen = 12.5;
-      const coneGeo = new THREE.ConeGeometry(3.4, coneLen, 20, 1, true);
-      coneGeo.translate(0, -coneLen * 0.5, 0);
-      coneGeo.rotateX(-Math.PI * 0.5);
-      const coneMat = new THREE.MeshBasicMaterial({
-        color: 0xfff6dc,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending
-      });
-      const coneMesh = new THREE.Mesh(coneGeo, coneMat);
-      coneMesh.visible = false;
-      coneMesh.renderOrder = 3;
-      this.scene.add(coneMesh);
-
       this._diverFlashlight = {
         spot,
         target,
-        coneMesh,
-        coneMat,
         curT: 0,
         tmpOrigin: new THREE.Vector3(),
         tmpDir: new THREE.Vector3(),
@@ -33771,19 +34094,17 @@ class OceanMetaverseApp {
 
     const fl = this._diverFlashlight;
     const isEligible = Boolean(
-      this.activeSpace === 'public' &&
+      this.activeSpace === 'sea_of_light' &&
       this.waterState === 'underwater' &&
-      !this.isWardrobeOpen &&
-      this.playerPos.y < -17.0
+      !this.isWardrobeOpen
     );
-    const targetT = isEligible ? Math.max(0, Math.min(1, (-this.playerPos.y - 17.0) / 9.0)) : 0;
+    const targetT = isEligible ? 1.0 : 0.0;
     fl.curT += (targetT - fl.curT) * Math.min(1, dt * 4.5);
     if (fl.curT < 0.008 && targetT === 0) fl.curT = 0;
 
     if (fl.curT <= 0.001) {
       fl.spot.intensity = 0;
       fl.spot.visible = false;
-      fl.coneMesh.visible = false;
       this._flashlightState = { active: false, origin: null, dir: null };
       return;
     }
@@ -33792,32 +34113,27 @@ class OceanMetaverseApp {
     fl.tmpBodyDir.set(Math.sin(pYaw), 0, Math.cos(pYaw)).normalize();
     if (this.camera && typeof this.camera.getWorldDirection === 'function') {
       this.camera.getWorldDirection(fl.tmpCamDir);
-      fl.tmpDir.copy(fl.tmpCamDir).multiplyScalar(0.74).addScaledVector(fl.tmpBodyDir, 0.26).normalize();
+      fl.tmpDir.copy(fl.tmpCamDir).multiplyScalar(0.76).addScaledVector(fl.tmpBodyDir, 0.24).normalize();
     } else {
       fl.tmpDir.copy(fl.tmpBodyDir);
     }
 
     fl.tmpOrigin.set(
       this.playerPos.x + fl.tmpBodyDir.x * 0.35,
-      this.playerPos.y + 0.42,
+      this.playerPos.y + 0.45,
       this.playerPos.z + fl.tmpBodyDir.z * 0.35
     );
     fl.tmpLookAt.copy(fl.tmpOrigin).addScaledVector(fl.tmpDir, 12.0);
 
     fl.spot.position.copy(fl.tmpOrigin);
     fl.target.position.copy(fl.tmpLookAt);
-    fl.spot.intensity = 2.9 * fl.curT;
+    fl.spot.intensity = 2.25 * fl.curT;
     fl.spot.visible = true;
-
-    fl.coneMesh.position.copy(fl.tmpOrigin);
-    fl.coneMesh.lookAt(fl.tmpLookAt);
-    fl.coneMat.opacity = 0.085 * fl.curT;
-    fl.coneMesh.visible = true;
 
     if (!this._flashlightState) {
       this._flashlightState = { active: true, origin: new THREE.Vector3(), dir: new THREE.Vector3() };
     }
-    this._flashlightState.active = fl.curT > 0.06;
+    this._flashlightState.active = fl.curT > 0.08;
     if (!this._flashlightState.origin) this._flashlightState.origin = new THREE.Vector3();
     if (!this._flashlightState.dir) this._flashlightState.dir = new THREE.Vector3();
     this._flashlightState.origin.copy(fl.tmpOrigin);
@@ -34267,28 +34583,29 @@ class OceanMetaverseApp {
         isUnderwater: Boolean(viewUnderwater || this.waterState === 'underwater'),
         speed: Math.hypot(this.playerVelX, this.playerVelZ),
         camera: this.camera,
-        swimTogetherCreature: (this.activeSpace === 'public' && this.swimTogetherSession)
+        swimTogetherCreature: ((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.swimTogetherSession)
           ? this.swimTogetherSession.creature
           : null,
-        swimTogetherRemainSec: (this.activeSpace === 'public' && this.swimTogetherSession)
+        swimTogetherRemainSec: ((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.swimTogetherSession)
           ? this.swimTogetherSession.remainSec
           : 0,
-        followingCreature: (this.activeSpace === 'public') ? this.followingCreature : null,
-        observingCreature: (this.activeSpace === 'public') ? this.observingCreature : null,
+        followingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.followingCreature : null,
+        observingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.observingCreature : null,
         flashlight: this._flashlightState || null
       });
     }
+    this._syncAbyssPortalPillUI();
     this._wildSnapHintAcc = (this._wildSnapHintAcc || 0) + dt;
     if (this._wildSnapHintAcc >= 0.25) {
       this._wildSnapHintAcc = 0;
       const anyModalOpen = Boolean(
         this.isWardrobeOpen ||
-        document.querySelector('.modal:not(.hidden), .modal-overlay:not(.hidden), #book-modal:not(.hidden), #photo-modal:not(.hidden), #settings-modal:not(.hidden), #myfish-modal:not(.hidden)')
+        document.querySelector('.modal:not(.hidden), .modal-overlay:not(.hidden), #book-modal:not(.hidden), #photo-modal:not(.hidden), #settings-modal:not(.hidden), #myfish-modal:not(.hidden), #abyss-enter-confirm-modal:not(.hidden)')
       );
       const canShowWildHint = Boolean(
         !anyModalOpen &&
         this.waterState !== 'land' &&
-        this.activeSpace === 'public' &&
+        (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') &&
         this.creaturesMgr
       );
       const radar = (canShowWildHint && typeof this.creaturesMgr.getNearestWildMomentRadar === 'function')
@@ -34307,9 +34624,9 @@ class OceanMetaverseApp {
       let whisperText = '';
       const maxWhisperDist = radar && radar.speciesId === 'spermwhale' ? 22.5 : 19.0;
       if (radar && radar.inView) {
-        whisperText = `✨ ${radar.badgeKo} · 우측 [촬영] 시 바다도감에 수록`;
+        whisperText = `${radar.badgeKo} · 우측 [촬영] 시 바다도감에 수록`;
       } else if (radar && !radar.inView && radar.dist <= maxWhisperDist) {
-        whisperText = `🫧 ${radar.relDirKo} 가까이에 [${radar.badgeKo}] 순간이 보이고 있어요`;
+        whisperText = `${radar.relDirKo} 가까이에 [${radar.badgeKo}] 순간이 보이고 있어요`;
       }
 
       let whisperEl = document.getElementById('wild-moment-whisper');
@@ -45311,22 +45628,29 @@ class OceanMetaverseApp {
       gbBtn.classList.toggle('has-unread', (unreadGb + unreadWave) > 0);
     }
     if (exitBtn) {
-      const outingFish = (inSanct && !isVisiting && typeof this._getPublicOutingCustomFish === 'function')
-        ? this._getPublicOutingCustomFish()
-        : null;
-      if (outingFish) {
-        const outName = outingFish.name || this._getDefaultBabyFishName(outingFish.species);
-        exitBtn.textContent = isEn
-          ? (isNarrowMob ? `Meet ${outName}` : `Meet ${outName} at Main Beach`)
-          : (isJa
-              ? (isNarrowMob ? `${outName}に会いに行く` : `${outName}に会いにメインビーチへ`)
-              : (isNarrowMob ? `${outName} 만나러 가기` : `${outName} 만나러 메인 해변 가기`));
-        exitBtn.classList.add('outing-waiting');
-      } else {
+      if (this.activeSpace === 'sea_of_light') {
         exitBtn.textContent = isNarrowMob
-          ? (isEn ? 'Main Beach' : (isJa ? 'メインビーチ' : '메인 해변'))
-          : mulseomT('hud.exit_public_sea', null, '메인 해변으로 나가기');
+          ? (isEn ? 'Surface' : (isJa ? '海へ戻る' : '바다로 나가기'))
+          : (isEn ? 'Return to Ocean' : (isJa ? '青い海へ戻る' : '바다로 돌아가기'));
         exitBtn.classList.remove('outing-waiting');
+      } else {
+        const outingFish = (inSanct && !isVisiting && typeof this._getPublicOutingCustomFish === 'function')
+          ? this._getPublicOutingCustomFish()
+          : null;
+        if (outingFish) {
+          const outName = outingFish.name || this._getDefaultBabyFishName(outingFish.species);
+          exitBtn.textContent = isEn
+            ? (isNarrowMob ? `Meet ${outName}` : `Meet ${outName} at Main Beach`)
+            : (isJa
+                ? (isNarrowMob ? `${outName}に会いに行く` : `${outName}に会いにメインビーチへ`)
+                : (isNarrowMob ? `${outName} 만나러 가기` : `${outName} 만나러 메인 해변 가기`));
+          exitBtn.classList.add('outing-waiting');
+        } else {
+          exitBtn.textContent = isNarrowMob
+            ? (isEn ? 'Main Beach' : (isJa ? 'メインビーチ' : '메인 해변'))
+            : mulseomT('hud.exit_public_sea', null, '메인 해변으로 나가기');
+          exitBtn.classList.remove('outing-waiting');
+        }
       }
     }
     this._syncProfileShellInboxBtn();
@@ -45776,7 +46100,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });

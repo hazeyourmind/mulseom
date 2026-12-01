@@ -10596,155 +10596,6 @@ class SeaCreaturesManager {
         }
       }
     }
-
-    this._assignBlueHoleHabitats();
-  }
-
-  // 남동쪽 외해(44, 44) 수직 블루홀 & 침몰선 전용 심해 생태 거점·수심·소용돌이 어군 배정
-  _assignBlueHoleHabitats() {
-    if (!this.world || !this.world.blueHole || !Array.isArray(this.creatures)) return;
-    const bh = this.world.blueHole;
-    const ship = this.world.sunkenShip;
-    const bySpecies = (sid) => this.creatures.filter(c => c && !c.isAmbientRealmCreature && !c.isStaticCoral && c.speciesId === sid);
-
-    // 1) 덤보문어 3마리: 블루홀 절벽 & 침몰선 돛대 주변 (수심 -28m ~ -43m)
-    const dumbos = bySpecies('dumbooctopus');
-    for (let i = 0; i < dumbos.length; i++) {
-      const c = dumbos[i];
-      const ang = (i / Math.max(1, dumbos.length)) * Math.PI * 2 + 0.55;
-      const r = 3.5 + (i % 3) * 1.9;
-      const depth = -29.0 - (i % 3) * 6.4;
-      c.coralClusterAnchor = null;
-      c.restAnchor = null;
-      c.burrowAnchor = null;
-      c.centerOffset = { x: bh.x, z: bh.z };
-      c.orbitR = r;
-      c.wanderR1 = 0.85;
-      c.wanderR2 = 0.45;
-      c.baseAngle = ang;
-      c.angle = ang;
-      c.baseDepth = depth;
-      c._inBlueHole = true;
-      c.root.position.set(bh.x + Math.cos(ang) * r, depth, bh.z + Math.sin(ang) * r);
-    }
-
-    // 2) 초롱아귀 3마리: 블루홀 암흑 중하층 (수심 -30m ~ -44m)
-    const anglers = bySpecies('angler');
-    for (let i = 0; i < anglers.length; i++) {
-      const c = anglers[i];
-      const ang = (i / Math.max(1, anglers.length)) * Math.PI * 2 + 1.45;
-      const r = 4.2 + (i % 3) * 1.7;
-      const depth = -31.0 - (i % 3) * 6.0;
-      c.coralClusterAnchor = null;
-      c.restAnchor = null;
-      c.burrowAnchor = null;
-      c.centerOffset = { x: bh.x, z: bh.z };
-      c.orbitR = r;
-      c.wanderR1 = 0.75;
-      c.wanderR2 = 0.40;
-      c.baseAngle = ang;
-      c.angle = ang;
-      c.baseDepth = depth;
-      c._inBlueHole = true;
-      c.root.position.set(bh.x + Math.cos(ang) * r, depth, bh.z + Math.sin(ang) * r);
-    }
-
-    // 3) 산갈치 2마리: 블루홀 중앙 빛기둥 주변 (수심 -24m ~ -41m)
-    const oarfishes = bySpecies('oarfish');
-    for (let i = 0; i < oarfishes.length; i++) {
-      const c = oarfishes[i];
-      const ang = i * Math.PI + 0.35;
-      const r = 2.4 + (i % 2) * 1.5;
-      const depth = -26.0 - (i % 2) * 11.5;
-      c.centerOffset = { x: bh.x, z: bh.z };
-      c.orbitR = r;
-      c.wanderR1 = 0.65;
-      c.wanderR2 = 0.35;
-      c.baseAngle = ang;
-      c.angle = ang;
-      c.baseDepth = depth;
-      c._inBlueHole = true;
-      c.root.position.set(bh.x + Math.cos(ang) * r, depth, bh.z + Math.sin(ang) * r);
-    }
-
-    // 4) 동해 대왕문어 + 왕게: 침몰선 황동 선실 창문·갑판 거점(portholeAnchor)에 짝지어 배정!
-    const octos = bySpecies('octopus');
-    const kingCrabs = bySpecies('redkingcrab');
-    if (ship && ship.portholeAnchor && octos.length > 0 && kingCrabs.length > 0) {
-      const pa = ship.portholeAnchor;
-      const shipOcto = octos[octos.length - 1];
-      const shipCrab = kingCrabs[kingCrabs.length - 1];
-
-      shipOcto.burrowAnchor = null;
-      shipOcto.coralClusterAnchor = null;
-      shipOcto.restAnchor = null;
-      shipOcto.centerOffset = { x: pa.x, z: pa.z };
-      shipOcto.orbitR = 0.5;
-      shipOcto.baseDepth = pa.y - 0.15;
-      shipOcto._inBlueHole = true;
-      shipOcto._shipPortholeResident = true;
-      shipOcto._shipRivalCrab = shipCrab;
-      shipOcto.root.position.set(pa.x - pa.outX * 0.18, pa.y - 0.15, pa.z - pa.outZ * 0.18);
-      shipOcto.root.rotation.y = pa.rotY;
-
-      const crabX = pa.x + pa.outX * 2.2;
-      const crabZ = pa.z + pa.outZ * 2.2;
-      const crabGY = this.world.getGroundHeight(crabX, crabZ);
-      shipCrab.burrowAnchor = null;
-      shipCrab.coralClusterAnchor = null;
-      shipCrab.restAnchor = null;
-      shipCrab.centerOffset = { x: crabX, z: crabZ };
-      shipCrab.orbitR = 1.2;
-      shipCrab.baseDepth = crabGY + 0.22;
-      shipCrab._inBlueHole = true;
-      shipCrab._shipPortholeCrab = true;
-      shipCrab._shipRivalOcto = shipOcto;
-      shipCrab.root.position.set(crabX, crabGY + 0.22, crabZ);
-      shipCrab.root.rotation.y = Math.atan2(pa.x - crabX, pa.z - crabZ);
-    }
-
-    // 5) 향유고래(spermwhale): 블루홀 상공·중층(-25m ~ -34m)을 가로지르는 웅장한 회유 궤도 연결!
-    const sperms = bySpecies('spermwhale');
-    if (sperms.length > 0) {
-      const sw = sperms[0];
-      sw.centerOffset = { x: bh.x, z: bh.z };
-      sw.orbitR = 6.8;
-      sw.wanderR1 = 1.4;
-      sw.wanderR2 = 0.6;
-      sw.baseDepth = -28.5;
-      sw._inBlueHole = true;
-      sw._blueHolePatrolWhale = true;
-      sw.root.position.set(bh.x + 6.8, -28.5, bh.z);
-    }
-
-    // 6) 블루홀 입구 테두리 림(y = -11.5m ~ -14.8m) 은빛 소용돌이 어군 장식!
-    if (!this._blueHoleRimVortexBuilt && window.Game && Array.isArray(window.Game.FISH_CATALOG)) {
-      this._blueHoleRimVortexBuilt = true;
-      const silverSpec = window.Game.FISH_CATALOG.find(f => f && (f.id === 'anchovy' || f.id === 'mackerel'));
-      if (silverSpec) {
-        const vortexCount = 7;
-        for (let v = 0; v < vortexCount; v++) {
-          const vc = this._spawnSingleCreature(silverSpec, 901 + v * 7, 20 + v, null);
-          if (vc) {
-            const vAng = (v / vortexCount) * Math.PI * 2;
-            const vR = 13.4 + (v % 3) * 0.65;
-            const vDepth = -11.8 - (v % 3) * 1.1;
-            vc.schoolLeader = null;
-            vc.centerOffset = { x: bh.x, z: bh.z };
-            vc.orbitR = vR;
-            vc.wanderR1 = 0.35;
-            vc.wanderR2 = 0.20;
-            vc.dir = 1;
-            vc.speed = Math.max(0.58, vc.speed || 0.58);
-            vc.baseAngle = vAng;
-            vc.angle = vAng;
-            vc.baseDepth = vDepth;
-            vc._inBlueHole = true;
-            vc.root.position.set(bh.x + Math.cos(vAng) * vR, vDepth, bh.z + Math.sin(vAng) * vR);
-          }
-        }
-      }
-    }
   }
 
   _findNearestCoralRestAnchor(x, z, targetSpaceId = 'public') {
@@ -11234,7 +11085,7 @@ class SeaCreaturesManager {
       _cachedGY: gY,
       _lodTick: (seedNum + copyIdx) & 1
     };
-    if (isAmbientRealm) {
+    if (spaceId && spaceId !== 'public') {
       if (!this.realmCreatures[spaceId]) this.realmCreatures[spaceId] = [];
       this.realmCreatures[spaceId].push(creatureObj);
     } else {
@@ -11277,7 +11128,7 @@ class SeaCreaturesManager {
     return { x, y, z, vx, vy, vz, angularVel, gY };
   }
 
-  // 내 해변 아지트 전용 마실 생물 그룹 초기화 (4대 비밀 명소 제거됨)
+  // 내 해변 아지트 및 독립 심해 안식처('sea_of_light') 생물 그룹 초기화
   _spawnSecretRealmAmbientCreatures() {
     const THREE = window.THREE;
     const grp = new THREE.Group();
@@ -11286,6 +11137,181 @@ class SeaCreaturesManager {
     this.realmCreatureGroups['my_sanctuary'] = grp;
     this.realmCreatures['my_sanctuary'] = [];
     this._sanctuaryVisitorKey = '';
+
+    const abyssGrp = new THREE.Group();
+    abyssGrp.visible = false;
+    this.scene.add(abyssGrp);
+    this.realmCreatureGroups['sea_of_light'] = abyssGrp;
+    this.realmCreatures['sea_of_light'] = [];
+    this._abyssCreaturesSpawned = false;
+  }
+
+  // 독립 심해 공간('sea_of_light') 전용 심해 생태계 정식 생물 스폰 (교감·동반유영·도감 촬영 100% 연동)
+  ensureAbyssRealmCreaturesSpawned() {
+    if (this._abyssCreaturesSpawned) return this.realmCreatures['sea_of_light'] || [];
+    const catalog = (window.Game && Array.isArray(window.Game.FISH_CATALOG)) ? window.Game.FISH_CATALOG : [];
+    if (!catalog.length) return [];
+    this._abyssCreaturesSpawned = true;
+
+    if (this.world && typeof this.world.ensureAbyssRealmBuilt === 'function') {
+      this.world.ensureAbyssRealmBuilt();
+    }
+
+    const THREE = window.THREE;
+    let abyssGrp = this.realmCreatureGroups['sea_of_light'];
+    if (!abyssGrp) {
+      abyssGrp = new THREE.Group();
+      abyssGrp.visible = this.activeSpace === 'sea_of_light';
+      this.scene.add(abyssGrp);
+      this.realmCreatureGroups['sea_of_light'] = abyssGrp;
+    }
+    if (!Array.isArray(this.realmCreatures['sea_of_light'])) {
+      this.realmCreatures['sea_of_light'] = [];
+    }
+
+    const findSpec = (sid) => catalog.find(f => f && f.id === sid) || null;
+    const spawnAbyssOne = (sid, seedNum, copyIdx, cfg = {}) => {
+      const spec = findSpec(sid);
+      if (!spec) return null;
+      const c = this._spawnSingleCreature(spec, seedNum, copyIdx, null, {
+        spaceId: 'sea_of_light',
+        isAmbientRealm: false,
+        parentGroup: abyssGrp
+      });
+      if (!c) return null;
+      c._inAbyssRealm = true;
+      c._inBlueHole = true;
+      c._simActive = true;
+      c.coralClusterAnchor = null;
+      c.kelpClusterAnchor = null;
+      c.restAnchor = null;
+      c.burrowAnchor = null;
+      c.centerOffset = cfg.centerOffset || { x: 0, z: 0 };
+      c.orbitR = typeof cfg.orbitR === 'number' ? cfg.orbitR : 7.5;
+      c.wanderR1 = typeof cfg.wanderR1 === 'number' ? cfg.wanderR1 : 0.85;
+      c.wanderR2 = typeof cfg.wanderR2 === 'number' ? cfg.wanderR2 : 0.42;
+      c.wanderY = typeof cfg.wanderY === 'number' ? cfg.wanderY : 0.55;
+      c.baseAngle = typeof cfg.angle === 'number' ? cfg.angle : ((seedNum * 1.7 + copyIdx * 2.1) % (Math.PI * 2));
+      c.angle = c.baseAngle;
+      c.baseDepth = typeof cfg.depth === 'number' ? cfg.depth : -24.0;
+      const initX = c.centerOffset.x + Math.cos(c.angle) * c.orbitR;
+      const initZ = c.centerOffset.z + Math.sin(c.angle) * c.orbitR;
+      const gY = this.world ? this.world._getRealmGroundHeight('sea_of_light', initX, initZ) : -29.0;
+      const initY = Math.max(gY + 0.95, c.baseDepth);
+      c._gx = initX;
+      c._gz = initZ;
+      c._cachedGY = gY;
+      c.root.position.set(initX, initY, initZ);
+      c.root.visible = true;
+      c._posSyncedOnce = true;
+      return c;
+    };
+
+    // 1) 심해 덤보문어 3마리 (난파선 앞과 중층 산호 주변, 랜턴 반응 & 귀 날개 유영)
+    for (let i = 0; i < 3; i++) {
+      spawnAbyssOne('dumbooctopus', 710 + i * 11, i, {
+        centerOffset: { x: 0, z: 2.2 },
+        orbitR: 4.2 + i * 2.1,
+        angle: i * 2.09 + 0.65,
+        depth: -23.0 - i * 1.6,
+        wanderR1: 0.75,
+        wanderR2: 0.35
+      });
+    }
+
+    // 2) 산갈치 2마리 (난파선 좌우 심연에서 신비로운 수직 직립 유영)
+    for (let i = 0; i < 2; i++) {
+      spawnAbyssOne('oarfish', 740 + i * 13, i, {
+        centerOffset: { x: 0, z: -2.0 },
+        orbitR: 3.4 + i * 1.6,
+        angle: i * Math.PI + 0.45,
+        depth: -21.2 - i * 2.0,
+        wanderR1: 0.55,
+        wanderR2: 0.28
+      });
+    }
+
+    // 3) 초롱아귀 3마리 (발광 등불 유인 & 덮침 허탕 모션)
+    for (let i = 0; i < 3; i++) {
+      spawnAbyssOne('angler', 770 + i * 17, i, {
+        centerOffset: { x: 0, z: 1.5 },
+        orbitR: 6.2 + i * 2.4,
+        angle: i * 2.09 + 1.35,
+        depth: -24.2 - i * 1.2,
+        wanderR1: 0.70,
+        wanderR2: 0.35
+      });
+    }
+
+    // 4) 동해 대왕문어 + 왕게 (유선형 난파선 우현 선미 황동 창문 집주인 신경전 듀오)
+    const ship = this.world ? this.world.sunkenShip : null;
+    if (ship && ship.portholeAnchor) {
+      const pa = ship.portholeAnchor;
+      const shipOcto = spawnAbyssOne('octopus', 805, 0, {
+        centerOffset: { x: pa.x, z: pa.z },
+        orbitR: 0.5,
+        angle: 0,
+        depth: pa.y - 0.14
+      });
+      const crabX = pa.x + pa.outX * 2.2;
+      const crabZ = pa.z + pa.outZ * 2.2;
+      const crabGY = this.world ? this.world._getRealmGroundHeight('sea_of_light', crabX, crabZ) : -28.8;
+      const shipCrab = spawnAbyssOne('redkingcrab', 819, 0, {
+        centerOffset: { x: crabX, z: crabZ },
+        orbitR: 1.1,
+        angle: 0,
+        depth: crabGY + 0.22
+      });
+      if (shipOcto && shipCrab) {
+        shipOcto._shipPortholeResident = true;
+        shipOcto._shipRivalCrab = shipCrab;
+        shipOcto.root.position.set(pa.x - pa.outX * 0.16, pa.y - 0.14, pa.z - pa.outZ * 0.16);
+        shipOcto.root.rotation.y = pa.rotY;
+
+        shipCrab._shipPortholeCrab = true;
+        shipCrab._shipRivalOcto = shipOcto;
+        shipCrab.root.position.set(crabX, crabGY + 0.22, crabZ);
+        shipCrab.root.rotation.y = Math.atan2(pa.x - crabX, pa.z - crabZ);
+      }
+    }
+
+    // 5) 신비로운 심해 동반 종들 (팬텀퀸해파리, 클리오네, 앵무조개, 블롭피쉬, 대왕오징어, 향유고래)
+    const extraDefs = [
+      { id: 'phantom_queen_jelly', count: 3, rBase: 7.8, rStep: 2.8, dBase: -19.8, dStep: -1.6 },
+      { id: 'clione', count: 5, rBase: 5.4, rStep: 1.7, dBase: -21.5, dStep: -0.9 },
+      { id: 'nautilus', count: 3, rBase: 8.5, rStep: 2.5, dBase: -24.5, dStep: -1.0 },
+      { id: 'blobfish', count: 2, rBase: 7.4, rStep: 3.2, dBase: -27.2, dStep: -0.4 },
+      { id: 'giantsquid', count: 1, rBase: 14.2, rStep: 0, dBase: -20.8, dStep: 0 }
+    ];
+    let seedCursor = 840;
+    for (let e = 0; e < extraDefs.length; e++) {
+      const ed = extraDefs[e];
+      for (let k = 0; k < ed.count; k++) {
+        seedCursor += 13;
+        spawnAbyssOne(ed.id, seedCursor, k, {
+          centerOffset: { x: 0, z: 0 },
+          orbitR: ed.rBase + k * ed.rStep,
+          angle: ((seedCursor * 0.77 + k * 1.9) % (Math.PI * 2)),
+          depth: ed.dBase + k * ed.dStep
+        });
+      }
+    }
+
+    // 6) 심해 상공을 장엄하게 선회하는 향유고래 1마리
+    const abyssWhale = spawnAbyssOne('spermwhale', 965, 0, {
+      centerOffset: { x: 0, z: -1.0 },
+      orbitR: 15.2,
+      angle: 0.85,
+      depth: -16.8,
+      wanderR1: 1.2,
+      wanderR2: 0.5
+    });
+    if (abyssWhale) {
+      abyssWhale._abyssPatrolWhale = true;
+      abyssWhale._blueHolePatrolWhale = true;
+    }
+
+    return this.realmCreatures['sea_of_light'];
   }
 
   setActiveSpace(spaceId = 'public', opts = null) {
@@ -11309,10 +11335,13 @@ class SeaCreaturesManager {
     });
   }
 
-  // 공개 맵('public')에서만 물고기 교감·친밀도·도감·단짝 상호작용이 가능하며, 분리된 비밀 명소에서는 자유 유영만 감상!
+  // 공개 맵('public') 및 독립 심해 안식처('sea_of_light')에서 생물 교감·친밀도·도감·함께 유영 상호작용 지원
   pickCreature(raycaster, maxDist = 28, opts = null) {
     if (!raycaster || !raycaster.ray) return null;
-    if (this.activeSpace !== 'public') return null;
+    if (this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light') return null;
+    const activeList = this.activeSpace === 'public'
+      ? this.creatures
+      : (this.realmCreatures[this.activeSpace] || []);
     const ray = raycaster.ray;
     const ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z;
     const dxR = ray.direction.x, dyR = ray.direction.y, dzR = ray.direction.z;
@@ -11324,8 +11353,8 @@ class SeaCreaturesManager {
     let best = null;
     let bestScore = Infinity;
 
-    for (let i = 0; i < this.creatures.length; i++) {
-      const c = this.creatures[i];
+    for (let i = 0; i < activeList.length; i++) {
+      const c = activeList[i];
       if (!c.root.visible || c.isAmbientRealmCreature || c.isStaticCoral || (c.spec && c.spec.isStaticCoral)) continue;
       const pos = c.root.position;
       if (pos.y < minY || pos.y > maxY) continue;
@@ -11345,23 +11374,25 @@ class SeaCreaturesManager {
         c.penguinOnIce ||
         (c.spec && c.spec.shape === 'penguin' && Math.abs(c.root.rotation.x || 0) < 0.5)
       );
+      const isOarfish = Boolean(c.spec && c.spec.shape === 'oarfish');
+      const scNow = c.effectiveScale || (c.spec && c.spec.sizeScale) || 1.0;
       const halfL = isStandingPenguin
         ? Math.max(c.bodyHalfLen || 0.12, 0.52)
-        : (c.bodyHalfLen || 0.12);
-      const basePickR = c.pickRadius || 0.48;
+        : (isOarfish ? Math.max(c.bodyHalfLen || 0.12, scNow * 1.95) : (c.bodyHalfLen || 0.12));
+      const basePickR = c._inAbyssRealm ? Math.max(c.pickRadius || 0.48, 0.86) : (c.pickRadius || 0.48);
       // 거리에 비례한 화면 각도 판정 보정: 작은 물고기나 헤엄치는 생물도 답답함 없이 쾌적하게 선택되도록 지원!
       const distAssist = c.isCetacean
         ? Math.max(0, projCenter) * 0.012
         : Math.max(0, projCenter) * 0.028;
-      const rawEffPickR = Math.min(c.isCetacean ? 1.85 : 1.58, basePickR + distAssist);
+      const rawEffPickR = Math.min(c.isCetacean ? 1.85 : 1.65, basePickR + distAssist);
       const effPickR = isStandingPenguin ? Math.max(rawEffPickR, 0.88) : rawEffPickR;
-      const boundR = halfL + effPickR;
+      const boundR = halfL + effPickR + (isOarfish ? scNow * 0.9 : 0);
       if (projCenter < -boundR || projCenter > maxDist + boundR) continue;
 
       const centerPerpSq = (vx * vx + vy * vy + vz * vz) - projCenter * projCenter;
       if (centerPerpSq > boundR * boundR) continue;
 
-      // 몸통 척추 선분(캡슐) 판정 + 조준 정밀도 가중치 정렬 (직립 펭귄은 Y축 수직 척추)
+      // 몸통 척추 선분(캡슐) 판정 + 조준 정밀도 가중치 정렬 (직립 펭귄은 Y축 수직 척추, 산갈치는 머리~긴 꼬리 리본 전체 커버)
       let ax, ay, az;
       if (isStandingPenguin) {
         ax = 0;
@@ -11376,9 +11407,13 @@ class SeaCreaturesManager {
         az = Math.cos(yaw) * cosP;
       }
 
-      const p1x = pos.x - ax * halfL;
-      const p1y = pos.y - ay * halfL;
-      const p1z = pos.z - az * halfL;
+      const centerShift = isOarfish ? (-0.82 * scNow) : 0;
+      const cxMid = pos.x + ax * centerShift;
+      const cyMid = pos.y + ay * centerShift;
+      const czMid = pos.z + az * centerShift;
+      const p1x = cxMid - ax * halfL;
+      const p1y = cyMid - ay * halfL;
+      const p1z = czMid - az * halfL;
       const sx = ax * (halfL * 2);
       const sy = ay * (halfL * 2);
       const sz = az * (halfL * 2);
@@ -11570,7 +11605,7 @@ class SeaCreaturesManager {
   }
 
   touchCreature(creature, customGain = null) {
-    if (!creature || creature.isStaticCoral || (creature.spec && creature.spec.isStaticCoral) || creature.isAmbientRealmCreature || this.activeSpace !== 'public') return null;
+    if (!creature || creature.isStaticCoral || (creature.spec && creature.spec.isStaticCoral) || creature.isAmbientRealmCreature || (this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light')) return null;
     const nowMs = Date.now();
     // 쓰다듬기 1회 = 친밀도 +1 (함께 유영하기 +10, 영롱 바다유리 선물 +30으로 성취감 있게 친해지는 밸런스!)
     let gain = typeof customGain === 'number' ? customGain : AFFINITY_RULES.petGain;
@@ -13231,7 +13266,7 @@ class SeaCreaturesManager {
       return true;
     }
 
-    // ⑦ 심해 덤보문어(dumbooctopus): 2단 귀 날개 유영 & 자동 손전등 눈부심 우산 가리기
+    // ⑦ 심해 덤보문어(dumbooctopus): 2단 귀 날개 유영 & 수중 랜턴 눈부심 우산 가리기
     if (id === 'dumbooctopus') {
       const fl = playerState && playerState.flashlight;
       let litByFlash = false;
@@ -13240,9 +13275,9 @@ class SeaCreaturesManager {
         const fy = curPos.y - fl.origin.y;
         const fz = curPos.z - fl.origin.z;
         const fDist = Math.hypot(fx, fy, fz);
-        if (fDist > 0.25 && fDist <= 11.5) {
+        if (fDist > 0.25 && fDist <= 13.5) {
           const dot = (fx * fl.dir.x + fy * fl.dir.y + fz * fl.dir.z) / fDist;
-          if (dot > 0.80) litByFlash = true;
+          if (dot > 0.78) litByFlash = true;
         }
       }
 
@@ -13271,8 +13306,8 @@ class SeaCreaturesManager {
         setMoment(
           true,
           'dumbo_flashlight_shy',
-          '불빛에 얼굴 가린 덤보문어',
-          '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 빛이 낯설어 우산 같은 다리 막을 오므려 몸을 감싸곤 해요.'
+          '랜턴 불빛에 수줍은 덤보문어',
+          '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 랜턴 빛이 낯설어 우산 같은 다리 막을 오므려 얼굴을 가리곤 해요.'
         );
         return true;
       }
@@ -13285,7 +13320,7 @@ class SeaCreaturesManager {
 
       if (litByFlash && elapsed >= (c._dumboShyCooldown || 0)) {
         c._dumboFlashAcc = (c._dumboFlashAcc || 0) + dt;
-        if (c._dumboFlashAcc >= 0.40) {
+        if (c._dumboFlashAcc >= 0.35) {
           c._dumboFlashAcc = 0;
           c._dumboShyStart = elapsed;
           c._dumboShyBaseY = curPos.y;
@@ -13300,8 +13335,8 @@ class SeaCreaturesManager {
           setMoment(
             true,
             'dumbo_flashlight_shy',
-            '불빛에 얼굴 가린 덤보문어',
-            '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 빛이 낯설어 우산 같은 다리 막을 오므려 몸을 감싸곤 해요.'
+            '랜턴 불빛에 수줍은 덤보문어',
+            '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 랜턴 빛이 낯설어 우산 같은 다리 막을 오므려 얼굴을 가리곤 해요.'
           );
           return true;
         }
@@ -13309,8 +13344,8 @@ class SeaCreaturesManager {
         c._dumboFlashAcc = Math.max(0, (c._dumboFlashAcc || 0) - dt * 1.5);
       }
 
-      // 평상시: 침몰선 돛대·발광 산호 사이를 2단 귀 날개로 날아다니는 모습도 포착 가능
-      if (c._inBlueHole || curPos.y < -16.0) {
+      // 평상시: 난파선과 발광 산호 사이를 2단 귀 날개로 날아다니는 모습도 포착 가능
+      if (c._inAbyssRealm || c._inBlueHole || curPos.y < -16.0) {
         setMoment(
           true,
           'dumbo_ear_glide',
@@ -13322,15 +13357,15 @@ class SeaCreaturesManager {
     }
 
     // ⑧ 초롱아귀(angler): 민트 발광 등불 살랑 유인(0~6.5초) -> 덥석 덮침 & 허탕 후 초롱대 축 늘어뜨리기(6.5~10.5초)
-    if (id === 'angler' && (c._inBlueHole || curPos.y < -18.0)) {
+    if (id === 'angler' && (c._inAbyssRealm || c._inBlueHole || curPos.y < -18.0)) {
       const cycleT = (elapsed + c.phase * 2.9) % 10.5;
-      const bh = (this.world && this.world.blueHole) ? this.world.blueHole : { x: 44.0, z: 44.0 };
+      const center = c.centerOffset || { x: 0.0, z: 1.5 };
       const homeAng = (typeof c.baseAngle === 'number' ? c.baseAngle : c.phase) + Math.sin(elapsed * 0.11 + c.phase) * 0.35;
-      const homeR = Math.min(8.6, Math.max(3.2, c.orbitR || 4.8));
-      const baseX = (c.centerOffset ? c.centerOffset.x : bh.x) + Math.cos(homeAng) * homeR;
-      const baseZ = (c.centerOffset ? c.centerOffset.z : bh.z) + Math.sin(homeAng) * homeR;
+      const homeR = Math.min(12.5, Math.max(3.2, c.orbitR || 6.5));
+      const baseX = center.x + Math.cos(homeAng) * homeR;
+      const baseZ = center.z + Math.sin(homeAng) * homeR;
       const gY = this._getCachedGroundY(c, baseX, baseZ);
-      const baseY = Math.max(gY + 0.95, (c.baseDepth || -34.0) + Math.sin(elapsed * 0.7 + c.phase) * 0.22);
+      const baseY = Math.max(gY + 0.95, (c.baseDepth || -24.5) + Math.sin(elapsed * 0.7 + c.phase) * 0.22);
 
       const faceYaw = (dist3DP < 14.5 ? Math.atan2(px - baseX, pz - baseZ) : (homeAng + Math.PI * 0.5))
         + Math.sin(elapsed * 0.45 + c.phase) * 0.18;
@@ -13348,7 +13383,6 @@ class SeaCreaturesManager {
         c._wildSpeedMult = 0.18;
         targetPitch = 0.05 + Math.sin(elapsed * 1.8 + c.phase) * 0.04;
 
-        // 눈앞 0.8m 발광 미끼 주변으로 작은 발광 플랑크톤·치어 불빛들이 홀린 듯 모여듦
         c._anglerSparkAcc = (c._anglerSparkAcc || 0) + dt;
         if (c._anglerSparkAcc >= 1.45) {
           c._anglerSparkAcc = 0;
@@ -13359,7 +13393,6 @@ class SeaCreaturesManager {
           );
         }
       } else if (cycleT < 7.3) {
-        // 6.5초 순간 앞으로 덥석 튀어나가며 기포와 작은 불빛들이 사방으로 후다닥 흩어짐!
         const lungeU = (cycleT - 6.5) / 0.8;
         const surge = Math.sin(lungeU * Math.PI) * 0.78;
         tx = baseX + fwdX * surge;
@@ -13378,7 +13411,6 @@ class SeaCreaturesManager {
           );
         }
       } else {
-        // 7.3 ~ 10.5초: 허탕을 치고 제자리에 멈춰 초롱대를 축 늘어뜨린 채 머쓱하게 지느러미만 파닥임
         c._wildState = 'angler_miss';
         c._wildSpeedMult = 0.22;
         targetPitch = 0.12;
@@ -13402,17 +13434,17 @@ class SeaCreaturesManager {
       return true;
     }
 
-    // ⑨ 산갈치(oarfish): 블루홀 중앙 수직 빛기둥 구역에서 몸을 수직으로 곧게 세우는 신비로운 직립 유영 (22초 중 15초)
-    if (id === 'oarfish' && c._inBlueHole) {
+    // ⑨ 산갈치(oarfish): 심해 난파선 주변에서 몸을 수직으로 곧게 세우는 신비로운 직립 유영 (22초 중 15초)
+    if (id === 'oarfish' && (c._inAbyssRealm || c._inBlueHole)) {
       const cycleT = (elapsed + c.phase * 4.1) % 22.0;
       if (cycleT < 15.0) {
-        const bh = (this.world && this.world.blueHole) ? this.world.blueHole : { x: 44.0, z: 44.0 };
+        const center = c.centerOffset || { x: 0.0, z: -2.0 };
         const pillarAng = (c.baseAngle || 0) + elapsed * 0.08 * (c.dir || 1);
-        const pillarR = 2.1 + (c.copyIdx % 2) * 1.35 + Math.sin(elapsed * 0.32 + c.phase) * 0.35;
-        const tx = bh.x + Math.cos(pillarAng) * pillarR;
-        const tz = bh.z + Math.sin(pillarAng) * pillarR;
+        const pillarR = 3.2 + (c.copyIdx % 2) * 1.55 + Math.sin(elapsed * 0.32 + c.phase) * 0.35;
+        const tx = center.x + Math.cos(pillarAng) * pillarR;
+        const tz = center.z + Math.sin(pillarAng) * pillarR;
         const gY = this._getCachedGroundY(c, tx, tz);
-        const ty = Math.min(-21.5, Math.max(gY + 3.2, (c.baseDepth || -30.5) + Math.sin(elapsed * 0.44 + c.phase) * 1.55));
+        const ty = Math.min(-17.5, Math.max(gY + 3.2, (c.baseDepth || -22.2) + Math.sin(elapsed * 0.44 + c.phase) * 1.25));
 
         curPos.x += (tx - curPos.x) * Math.min(1, dt * 1.6);
         curPos.y += (ty - curPos.y) * Math.min(1, dt * 1.8);
@@ -13420,7 +13452,7 @@ class SeaCreaturesManager {
 
         const slowYaw = pillarAng + Math.PI * 0.5 * (c.dir || 1);
         c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, slowYaw, Math.min(1, dt * 2.0));
-        // 산갈치 머리(+Z)가 위쪽 수면 빛기둥(+Y)을 우러러보고 은빛 리본 몸통이 아래로 곧게 드리워지는 실제 직립 유영 각도!
+        // 산갈치 머리(+Z)가 위쪽(+Y)을 우러러보고 은빛 리본 몸통이 아래로 곧게 드리워지는 실제 직립 유영 각도
         const verticalPitch = -Math.PI * 0.47;
         c.root.rotation.x += (verticalPitch - c.root.rotation.x) * Math.min(1, dt * 2.8);
         c._wildRollOverride = Math.sin(elapsed * 0.55 + c.phase) * 0.04;
@@ -13432,14 +13464,14 @@ class SeaCreaturesManager {
         setMoment(
           true,
           'oarfish_light_pillar',
-          '빛기둥 속 수직 유영 산갈치',
-          '전설의 심해어 산갈치는 실제로 바닷속에서 몸을 수직으로 곧게 세우고 등지느러미만 물결치며 위쪽의 먹이 그림자를 올려다봐요.'
+          '심연 속 수직 유영 산갈치',
+          '전설의 심해어 산갈치는 실제로 깊은 바닷속에서 몸을 수직으로 곧게 세우고 등지느러미만 물결치며 위쪽을 올려다봐요.'
         );
         return true;
       }
     }
 
-    // ⑩ 침몰선 황동 창문 집주인 동해 대왕문어(octopus) · 왕게(redkingcrab) 16초 주기 영역 신경전
+    // ⑩ 옛 난파선 황동 창문 집주인 동해 대왕문어(octopus) · 왕게(redkingcrab) 16초 주기 영역 신경전
     if ((c._shipPortholeResident || c._shipPortholeCrab) && this.world && this.world.sunkenShip && this.world.sunkenShip.portholeAnchor) {
       const pa = this.world.sunkenShip.portholeAnchor;
       const cycleT = elapsed % 16.0;
@@ -13478,8 +13510,8 @@ class SeaCreaturesManager {
         setMoment(
           cycleT < 13.5,
           'shipwreck_porthole_standoff',
-          '침몰선 창문 집주인 신경전',
-          '영리한 대왕문어는 침몰선 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
+          '난파선 창문 집주인 신경전',
+          '영리한 대왕문어는 옛 난파선 창문 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
         );
         return true;
       }
@@ -13487,13 +13519,11 @@ class SeaCreaturesManager {
       if (c._shipPortholeCrab) {
         let distFromWindow = 2.65;
         if (cycleT < 6.2) {
-          // 0 ~ 6.2초: 선실 창문 앞까지 옆걸음질 치며 슬금슬금 접근
           const u = cycleT / 6.2;
           distFromWindow = 2.65 - u * 1.45;
           c._wildState = 'ship_crab_approach';
           c._wildSpeedMult = 0.65;
         } else if (cycleT < 10.8) {
-          // 6.2 ~ 10.8초: 문어 앞다리에 밀려 두 집게발을 번쩍 치켜들며 뒤로 총총 후퇴!
           const u = Math.min(1, (cycleT - 6.2) / 4.2);
           distFromWindow = 1.20 + u * 1.50;
           c._wildState = 'ship_crab_defend';
@@ -13525,15 +13555,15 @@ class SeaCreaturesManager {
         setMoment(
           cycleT < 13.5,
           'shipwreck_porthole_standoff',
-          '침몰선 창문 집주인 신경전',
-          '영리한 대왕문어는 침몰선 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
+          '난파선 창문 집주인 신경전',
+          '영리한 대왕문어는 옛 난파선 창문 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
         );
         return true;
       }
     }
 
-    // ⑪ 향유고래(spermwhale): 블루홀 상공·절벽 외곽 심연을 유유히 가로지를 때 심해 공명 기포 & 순간 포착 연동
-    if (id === 'spermwhale' && (c._blueHolePatrolWhale || curPos.y < -20.0) && dist3DP <= 25.0) {
+    // ⑪ 향유고래(spermwhale): 심해 상공을 유유히 가로지를 때 심해 공명 기포 & 순간 포착 연동
+    if (id === 'spermwhale' && (c._abyssPatrolWhale || c._blueHolePatrolWhale || curPos.y < -20.0) && dist3DP <= 26.0) {
       c._spermResonanceAcc = (c._spermResonanceAcc || 0) + dt;
       if (c._spermResonanceAcc >= 2.8) {
         c._spermResonanceAcc = 0;
@@ -13882,19 +13912,23 @@ class SeaCreaturesManager {
     }
   }
 
-  // 카메라 시야 내 현재 활성화된 가장 가까운 야생 자연 생태 순간 감지 (일반 20.5m / 향유고래 24m, NDC 0.94 완화)
+  // 카메라 시야 내 현재 활성화된 가장 가까운 야생 자연 생태 순간 감지 (공개 바다 & 독립 심해 공간 모두 지원)
   getNearestActiveWildMoment(playerPos, camera) {
-    if (this.activeSpace !== 'public' || !playerPos || !camera || !Array.isArray(this.creatures)) {
+    if ((this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light') || !playerPos || !camera) {
       return null;
     }
+    const list = this.activeSpace === 'public'
+      ? this.creatures
+      : (this.realmCreatures[this.activeSpace] || []);
+    if (!Array.isArray(list) || !list.length) return null;
     const THREE = window.THREE;
     camera.updateMatrixWorld();
     if (!this._tmpWildNdc) this._tmpWildNdc = new THREE.Vector3();
 
     let best = null;
     let bestScore = Infinity;
-    for (let i = 0; i < this.creatures.length; i++) {
-      const c = this.creatures[i];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       if (!c || !c.root || !c.root.visible) continue;
       const info = c._wildMomentInfo;
       if (!info || !info.active) continue;
@@ -13925,11 +13959,15 @@ class SeaCreaturesManager {
     return best;
   }
 
-  // 반경 19.5m(향유고래 23m) 이내 가장 가까운 활성 자연 생태 순간 방향·시야 레이더 (현장 1줄 안내용, '위쪽' 수직 방향 포함)
+  // 반경 19.5m(향유고래 23m) 이내 가장 가까운 활성 자연 생태 순간 방향·시야 레이더 (공개 바다 & 독립 심해 공간 모두 지원)
   getNearestWildMomentRadar(playerPos, camera) {
-    if (this.activeSpace !== 'public' || !playerPos || !camera || !Array.isArray(this.creatures)) {
+    if ((this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light') || !playerPos || !camera) {
       return null;
     }
+    const list = this.activeSpace === 'public'
+      ? this.creatures
+      : (this.realmCreatures[this.activeSpace] || []);
+    if (!Array.isArray(list) || !list.length) return null;
     const THREE = window.THREE;
     camera.updateMatrixWorld();
     if (!this._tmpWildNdc) this._tmpWildNdc = new THREE.Vector3();
@@ -13954,8 +13992,8 @@ class SeaCreaturesManager {
     let bestAny = null;
     let bestAnyDist = Infinity;
 
-    for (let i = 0; i < this.creatures.length; i++) {
-      const c = this.creatures[i];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       if (!c || !c.root || !c.root.visible) continue;
       const info = c._wildMomentInfo;
       if (!info || !info.active) continue;
@@ -14695,7 +14733,9 @@ class SeaCreaturesManager {
     if (typeof c._cachedGY !== 'number' || dx * dx + dz * dz > 0.64) {
       c._gx = x;
       c._gz = z;
-      c._cachedGY = this.world.getGroundHeight(x, z);
+      c._cachedGY = (c && c.spaceId === 'sea_of_light' && this.world && typeof this.world._getRealmGroundHeight === 'function')
+        ? this.world._getRealmGroundHeight('sea_of_light', x, z)
+        : this.world.getGroundHeight(x, z);
     }
     return c._cachedGY;
   }
@@ -14856,7 +14896,8 @@ class SeaCreaturesManager {
     const pRotY = playerState ? playerState.rotY || 0 : 0;
     const pUnderwater = Boolean(playerState && playerState.isUnderwater);
     const pSpeed = playerState && typeof playerState.speed === 'number' ? playerState.speed : 0;
-    const swimTogetherCreature = (this.activeSpace === 'public' && playerState && playerState.swimTogetherCreature)
+    const inInteractiveOcean = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light';
+    const swimTogetherCreature = (inInteractiveOcean && playerState && playerState.swimTogetherCreature)
       ? playerState.swimTogetherCreature
       : null;
 
@@ -14883,10 +14924,10 @@ class SeaCreaturesManager {
         continue;
       }
 
-      const isBuddy = this.activeSpace === 'public' && !c.isStaticCoral && !c.isAmbientRealmCreature && this.buddyCreature === c;
-      const isSwimmingTogether = this.activeSpace === 'public' && !c.isStaticCoral && !c.isAmbientRealmCreature && swimTogetherCreature === c;
+      const isBuddy = inInteractiveOcean && (c.spaceId || 'public') === this.activeSpace && !c.isStaticCoral && !c.isAmbientRealmCreature && this.buddyCreature === c;
+      const isSwimmingTogether = inInteractiveOcean && !c.isStaticCoral && !c.isAmbientRealmCreature && swimTogetherCreature === c;
       const isSchoolWithSwimPartner = Boolean(
-        this.activeSpace === 'public' &&
+        inInteractiveOcean &&
         !c.isStaticCoral &&
         !c.isAmbientRealmCreature &&
         swimTogetherCreature &&
@@ -15494,7 +15535,7 @@ class SeaCreaturesManager {
           c.lastPeekBubbleCycle = cycIdx;
           this.spawnHeartBubbles(curPos, 3, true);
         }
-      } else if (c.isAmbientRealmCreature || this.activeSpace !== 'public') {
+      } else if (c.isAmbientRealmCreature || (this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light')) {
         // 시크릿존(4대 비밀 명소) 및 개인 아지트 관상용 생물 전용 순수 자율 유영 AI:
         // 플레이어에게 0% 반응(쳐다보기·주변 맴돌기·감속·순간이동 없음)하며, 매끄러운 3D 연속 곡선 궤도를 따라 유유히 유영!
         const curPos = c.root.position;
@@ -15618,11 +15659,16 @@ class SeaCreaturesManager {
               const rz = curPos.z - c.centerOffset.z;
               const curR = Math.hypot(rx, rz);
               const curAng = curR > 0.05 ? Math.atan2(rz, rx) : (c.angle || 0);
-              c.orbitR = Math.max(c._inBlueHole ? 1.8 : 2.5, curR);
+              c.orbitR = c._inAbyssRealm
+                ? Math.min(20.5, Math.max(1.8, curR))
+                : Math.max(c._inBlueHole ? 1.8 : 2.5, curR);
               c.angle = curAng;
               c.baseAngle = curAng;
             } else {
-              const curR = Math.max(28.0, Math.hypot(curPos.x, curPos.z));
+              const rawCurR = Math.hypot(curPos.x, curPos.z);
+              const curR = c._inAbyssRealm
+                ? Math.min(22.0, Math.max(2.2, rawCurR))
+                : Math.max(28.0, rawCurR);
               const curAng = Math.atan2(curPos.z, curPos.x);
               c.orbitR = curR;
               c.angle = curAng;
@@ -15913,20 +15959,22 @@ class SeaCreaturesManager {
 
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
             const isOceanDietNow = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
-            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && !c._inBlueHole && c.spec.shape !== 'penguin' && !this._isCoastalWildShowcaseSpecies(c.spec) && (
+            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && !c._inAbyssRealm && !c._inBlueHole && c.spec.shape !== 'penguin' && !this._isCoastalWildShowcaseSpecies(c.spec) && (
               isOceanDietNow
                 ? this._isPelagicOrDeepSpecies(c.spec, specBaseScale, sizeScale)
                 : (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta')
             );
             const isWildDeepGiant = isOceanDietNow && isWildLargeDeep && this._isDeepGiantSpecies(c.spec, specBaseScale, sizeScale);
-            const minWildOrbitR = (isSwimmingTogether || c._hasSwumWithPlayer)
-              ? (c.centerOffset ? 5.5 : 26.8)
-              : (isWildLargeDeep
-                  ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
-                  : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0)));
+            const minWildOrbitR = c._inAbyssRealm
+              ? 1.8
+              : ((isSwimmingTogether || c._hasSwumWithPlayer)
+                  ? (c.centerOffset ? 5.5 : 26.8)
+                  : (isWildLargeDeep
+                      ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
+                      : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0))));
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
-              ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
+              ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / Math.max(4.2, activeCruiseRadius)
               : ((c.speed * curSpeedMult) * c.dir) / Math.max(4.5, c.orbitR * 0.32);
             const denom = Math.max(4.5, c.orbitR * 0.32);
             let meanMult = 0.86;
@@ -15963,16 +16011,20 @@ class SeaCreaturesManager {
             const fHarm = c.ambientFreq2 || 2;
             const radWave = Math.sin(c.angle * fHarm + c.phase) * (c.wanderR1 || 1.8)
               + Math.cos(elapsed * 0.29 + c.phase * 1.9) * (c.wanderR2 || 0.9);
+            const maxOrbitCap = c._inAbyssRealm ? 22.5 : 82.0;
             if (c._needsOrbitSyncFromPos) {
               c._needsOrbitSyncFromPos = false;
               const ox = c.centerOffset ? c.centerOffset.x : 0;
               const oz = c.centerOffset ? c.centerOffset.z : 0;
               const curRad = Math.hypot(curPos.x - ox, curPos.z - oz);
-              c.orbitR = Math.max(minWildOrbitR, Math.min(82.0, curRad - radWave));
+              c.orbitR = Math.max(minWildOrbitR, Math.min(maxOrbitCap, curRad - radWave));
             }
-            const dynR = Math.max(
-              minWildOrbitR,
-              c.orbitR + radWave
+            const dynR = Math.min(
+              c._inAbyssRealm ? 24.5 : 92.0,
+              Math.max(
+                minWildOrbitR,
+                c.orbitR + radWave
+              )
             );
 
             let cx = (c.centerOffset ? c.centerOffset.x + Math.cos(c.angle) * dynR : Math.cos(c.angle) * dynR) + avX;
@@ -16001,7 +16053,7 @@ class SeaCreaturesManager {
             c.root.visible = true;
 
             let gY = this._getCachedGroundY(c, cx, cz);
-            if ((isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.85) {
+            if (!c._inAbyssRealm && (isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.85) {
               const pushAng = Math.atan2(cz, cx);
               let testR = Math.max(27.5, Math.hypot(cx, cz));
               for (let step = 0; step < 5 && gY > -1.85; step++) {
@@ -16012,7 +16064,7 @@ class SeaCreaturesManager {
               }
               c.orbitR = Math.max(c.orbitR, testR - radWave);
             }
-            const partnerAtSurface = Boolean(isSchoolWithSwimPartner && playerState && playerState.waterState === 'surface');
+            const partnerAtSurface = Boolean(!c._inAbyssRealm && isSchoolWithSwimPartner && playerState && playerState.waterState === 'surface');
             const dynYOff = Math.sin(elapsed * (c.ambientVertFreq || 0.50) + c.phase) * (c.wanderY || 0.65)
               + Math.cos(elapsed * 0.26 + c.phase * 2.1) * 0.34
               + avY;
@@ -16024,7 +16076,7 @@ class SeaCreaturesManager {
             } else if (isSwimmingTogether && !partnerAtSurface) {
               // 해저 바닥 여유 높이(gY + minFloorClear)가 항상 최우선 적용되도록 Math.max를 바깥쪽에 배치!
               const minFloorClear = Math.max(0.95, 0.75 + (sizeScale > 1.8 ? sizeScale * 0.34 : sizeScale * 0.15));
-              const maxSurfClear = -0.82 - Math.min(0.45, sizeScale * 0.24);
+              const maxSurfClear = c._inAbyssRealm ? -14.2 : (-0.82 - Math.min(0.45, sizeScale * 0.24));
               const holdDepth = Number.isFinite(c._swimStartDepth) ? c._swimStartDepth : (Number.isFinite(py) ? py : c.baseDepth);
               const gentleBob = Math.sin(elapsed * 1.6 + c.phase) * 0.16;
               cy = Math.max(gY + minFloorClear, Math.min(maxSurfClear, holdDepth + gentleBob));
@@ -16034,15 +16086,17 @@ class SeaCreaturesManager {
               const surfSwimY = -0.62 - Math.min(0.55, sizeScale * 0.16) + Math.sin(elapsed * 1.9 + c.phase) * 0.10;
               cy = Math.max(gY + minFloorClear, surfSwimY);
               if (isSwimmingTogether) c.baseDepth = cy - dynYOff;
-            } else if (c.depthZone === 'benthic' && !c.isAmbientRealmCreature && !c._hasSwumWithPlayer) {
+            } else if (c.depthZone === 'benthic' && !c.isAmbientRealmCreature && !c._inAbyssRealm && !c._hasSwumWithPlayer) {
               cy = Math.min(-0.72, gY + 0.34);
-            } else if (c.depthZone === 'surface' && !c.isAmbientRealmCreature && !c._hasSwumWithPlayer) {
+            } else if (c.depthZone === 'surface' && !c.isAmbientRealmCreature && !c._inAbyssRealm && !c._hasSwumWithPlayer) {
               cy = -0.42 + Math.sin(elapsed * 1.8 + c.phase) * 0.08;
             } else {
               const minFloorClear = 0.72 + (sizeScale > 1.8 ? sizeScale * 0.48 : 0);
-              const maxSurfClear = isWildLargeDeep
-                ? (-6.8 - sizeScale * 0.68)
-                : (-0.82 - sizeScale * 0.36);
+              const maxSurfClear = c._inAbyssRealm
+                ? -14.2
+                : (isWildLargeDeep
+                    ? (-6.8 - sizeScale * 0.68)
+                    : (-0.82 - sizeScale * 0.36));
               cy = Math.max(gY + minFloorClear, Math.min(maxSurfClear, c.baseDepth + dynYOff));
             }
 
