@@ -897,6 +897,196 @@ class SeaCreaturesManager {
     return [0, 0, 1.0, 0.0];
   }
 
+  // 산갈치 전용 12-본(b0~b11, z = +0.72 .. -1.42) 등간격 큐빅 스무스 척추 가중치
+  _computeOarfish12SpineWeight(vz) {
+    const zStart = 0.72;
+    const zEnd = -1.42;
+    const nBones = 12;
+    if (vz >= zStart) return [0, 0, 1.0, 0.0];
+    if (vz <= zEnd) return [nBones - 1, nBones - 1, 1.0, 0.0];
+    const span = zStart - zEnd;
+    const f = ((zStart - vz) / span) * (nBones - 1);
+    const k = Math.max(0, Math.min(nBones - 2, Math.floor(f)));
+    const t = Math.max(0, Math.min(1, f - k));
+    const s = t * t * (3 - 2 * t);
+    return [k, k + 1, 1.0 - s, s];
+  }
+
+  // 산갈치 전용 12-본 고밀도 실크 리본 몸통 (zSegs = 96, rSegs = 24, 마디 꺾임 0%!)
+  _buildOarfishSilkBodyGeo(zSegs = 96, rSegs = 24) {
+    const THREE = window.THREE;
+    if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
+      return this._buildRibbonEelBodyGeo('oarfish');
+    }
+    const smooth01 = (a, b, v) => {
+      const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    const ringCnt = zSegs + 1;
+    const vCnt = ringCnt * rSegs;
+    const positions = new Float32Array(vCnt * 3);
+    const uvs = new Float32Array(vCnt * 2);
+    const skinIndices = new Uint16Array(vCnt * 4);
+    const skinWeights = new Float32Array(vCnt * 4);
+
+    let minZ = Infinity, maxZ = -Infinity;
+    for (let iz = 0; iz <= zSegs; iz++) {
+      const u = 0.5 - 0.5 * Math.cos((iz / zSegs) * Math.PI);
+      const prof = this._ribbonProfileAt('oarfish', u, smooth01);
+      const z = prof.z;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+
+      const tailSpan = prof.tailCapSpan || 0.016;
+      const noseSpan = prof.noseCapSpan || 0.032;
+      const tailCap = u < tailSpan ? Math.sqrt(Math.max(0, 1 - Math.pow((tailSpan - u) / tailSpan, 2))) : 1.0;
+      const noseCap = u > (1 - noseSpan) ? Math.sqrt(Math.max(0, 1 - Math.pow((u - (1 - noseSpan)) / noseSpan, 2))) : 1.0;
+      const endCap = tailCap * noseCap;
+
+      const midY = 0.5 * (prof.topY + prof.botY);
+      const halfH = Math.max(0.0005, 0.5 * (prof.topY - prof.botY) * endCap);
+      const halfW = Math.max(0.0004, prof.halfW * endCap);
+      const crossExp = prof.crossExp || 0.80;
+      const [bi0, bi1, bw0, bw1] = this._computeOarfish12SpineWeight(z);
+
+      for (let ir = 0; ir < rSegs; ir++) {
+        const th = (ir / rSegs) * Math.PI * 2;
+        const cy = Math.cos(th);
+        const sx = Math.sin(th);
+        const shapedY = Math.sign(cy) * Math.pow(Math.abs(cy), crossExp);
+        const shapedX = Math.sign(sx) * Math.pow(Math.abs(sx), crossExp);
+        const idx = iz * rSegs + ir;
+        positions[idx * 3] = shapedX * halfW;
+        positions[idx * 3 + 1] = midY + shapedY * halfH;
+        positions[idx * 3 + 2] = z;
+
+        uvs[idx * 2] = u;
+        uvs[idx * 2 + 1] = Math.max(0.012, Math.min(0.988, 0.5 + 0.488 * cy));
+
+        skinIndices[idx * 4] = bi0;
+        skinIndices[idx * 4 + 1] = bi1;
+        skinIndices[idx * 4 + 2] = 0;
+        skinIndices[idx * 4 + 3] = 0;
+        skinWeights[idx * 4] = bw0;
+        skinWeights[idx * 4 + 1] = bw1;
+        skinWeights[idx * 4 + 2] = 0;
+        skinWeights[idx * 4 + 3] = 0;
+      }
+    }
+
+    const spanZ = Math.max(0.001, maxZ - minZ);
+    for (let i = 0; i < vCnt; i++) {
+      uvs[i * 2] = Math.max(0.008, Math.min(0.992, (positions[i * 3 + 2] - minZ) / spanZ));
+    }
+
+    const indices = [];
+    for (let iz = 0; iz < zSegs; iz++) {
+      for (let ir = 0; ir < rSegs; ir++) {
+        const irN = (ir + 1) % rSegs;
+        const a = iz * rSegs + ir;
+        const b = (iz + 1) * rSegs + ir;
+        const c = (iz + 1) * rSegs + irN;
+        const d = iz * rSegs + irN;
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    if (THREE.Uint16BufferAttribute && THREE.Float32BufferAttribute) {
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+      geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+    }
+    geo.computeVertexNormals();
+    if (geo.computeBoundingBox) geo.computeBoundingBox();
+    if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+    return geo;
+  }
+
+  // 산갈치 전용 12-본 고밀도 실크 연속 등지느러미 (zSegs = 96, 3.5파장 비단 잔물결 셰이더 대응!)
+  _buildOarfishSilkDorsalGeo(zSegs = 96) {
+    const THREE = window.THREE;
+    if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
+      return this._buildRibbonContinuousFinGeo('oarfish');
+    }
+    const smooth01 = (a, b, v) => {
+      const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    const uStart = 0.02;
+    const uEnd = 0.93;
+    const baseFinH = 0.118;
+    const rSegs = 10;
+    const vCnt = (zSegs + 1) * rSegs;
+    const positions = new Float32Array(vCnt * 3);
+    const uvs = new Float32Array(vCnt * 2);
+    const skinIndices = new Uint16Array(vCnt * 4);
+    const skinWeights = new Float32Array(vCnt * 4);
+
+    for (let iz = 0; iz <= zSegs; iz++) {
+      const frac = iz / zSegs;
+      const u = uStart + frac * (uEnd - uStart);
+      const prof = this._ribbonProfileAt('oarfish', u, smooth01);
+      const z = prof.z;
+      const edgeFade = Math.sin(Math.min(1, frac / 0.10) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - frac) / 0.07) * Math.PI * 0.5);
+      const finH = baseFinH * (0.28 + 0.72 * Math.pow(frac, 0.45)) * edgeFade;
+      const rootY = prof.topY - 0.010;
+      const topFinY = prof.topY + finH;
+      const midY = 0.5 * (rootY + topFinY);
+      const halfH = Math.max(0.0005, 0.5 * (topFinY - rootY));
+      const halfW = 0.0032;
+      const [bi0, bi1, bw0, bw1] = this._computeOarfish12SpineWeight(z);
+
+      for (let ir = 0; ir < rSegs; ir++) {
+        const th = (ir / rSegs) * Math.PI * 2;
+        const cy = Math.cos(th);
+        const sx = Math.sin(th);
+        const idx = iz * rSegs + ir;
+        positions[idx * 3] = sx * halfW * (cy > 0 ? 0.35 : 1.0);
+        positions[idx * 3 + 1] = midY + cy * halfH;
+        positions[idx * 3 + 2] = z;
+        uvs[idx * 2] = frac;
+        uvs[idx * 2 + 1] = 0.5 + 0.48 * cy;
+
+        skinIndices[idx * 4] = bi0;
+        skinIndices[idx * 4 + 1] = bi1;
+        skinIndices[idx * 4 + 2] = 0;
+        skinIndices[idx * 4 + 3] = 0;
+        skinWeights[idx * 4] = bw0;
+        skinWeights[idx * 4 + 1] = bw1;
+        skinWeights[idx * 4 + 2] = 0;
+        skinWeights[idx * 4 + 3] = 0;
+      }
+    }
+
+    const indices = [];
+    for (let iz = 0; iz < zSegs; iz++) {
+      for (let ir = 0; ir < rSegs; ir++) {
+        const irN = (ir + 1) % rSegs;
+        const a = iz * rSegs + ir;
+        const b = (iz + 1) * rSegs + ir;
+        const c = (iz + 1) * rSegs + irN;
+        const d = iz * rSegs + irN;
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    if (THREE.Uint16BufferAttribute && THREE.Float32BufferAttribute) {
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+      geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+    }
+    geo.computeVertexNormals();
+    if (geo.computeBoundingBox) geo.computeBoundingBox();
+    if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+    return geo;
+  }
+
   _buildRibbonEelBodyGeo(mode = 'hairtail') {
     const THREE = window.THREE;
     if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
@@ -1325,6 +1515,180 @@ class SeaCreaturesManager {
     if (filGeo.computeBoundingSphere) filGeo.computeBoundingSphere();
 
     return { oralGeo, filGeo, boneY };
+  }
+
+  // 심해 덤보문어(Grimpoteuthis) 전용 25-Bone 무봉제 푸딩-종(Bell) + 물결 우산 치마 + 8개 별꽃 다리 끝 일체형 지오메트리!
+  _buildDumboJellyBellGeo() {
+    const THREE = window.THREE;
+    if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
+      return this._buildSkinnedOctopusGeo('dumbo');
+    }
+    const aSegs = 64;
+    const sSegs = 34;
+    const innerRows = 6;
+    const totalRows = sSegs + 1 + innerRows;
+    const cols = aSegs + 1;
+
+    const positions = [];
+    const uvs = [];
+    const skinIdx = [];
+    const skinWgt = [];
+    const indices = [];
+
+    const smooth01 = (a, b, v) => {
+      const t = Math.max(0, Math.min(1, (v - a) / Math.max(1e-5, b - a)));
+      return t * t * (3 - 2 * t);
+    };
+
+    const pushVert = (px, py, pz, u, v, i0, w0, i1, w1, i2 = 0, w2 = 0, i3 = 0, w3 = 0) => {
+      positions.push(px, py, pz);
+      uvs.push(u, v);
+      const sum = (w0 + w1 + w2 + w3) || 1;
+      skinIdx.push(i0, i1, i2, i3);
+      skinWgt.push(w0 / sum, w1 / sum, w2 / sum, w3 / sum);
+    };
+
+    for (let ir = 0; ir < totalRows; ir++) {
+      const isInner = ir > sSegs;
+      const s = isInner ? 1.0 : (ir / sSegs);
+      const innerT = isInner ? (ir - sSegs) / innerRows : 0;
+
+      for (let ia = 0; ia <= aSegs; ia++) {
+        const uWrap = ia / aSegs;
+        const theta = (uWrap - 0.5) * Math.PI * 2;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+
+        // 8개 다리 방위(k=0..7, thetaK = -PI + (k + 0.5) * PI/4)에 맞춘 별꽃 우산 주름
+        const starAlign = 0.5 + 0.5 * Math.cos(8 * (theta - Math.PI / 8));
+        const starPeak = Math.pow(starAlign, 1.35);
+
+        let r = 0.0001;
+        let py = 0.52;
+
+        if (!isInner) {
+          if (s <= 0.56) {
+            // 잘록한 목 없이 통통하고 사랑스러운 푸딩·종 모양 상단 몸통!
+            const uBell = s / 0.56;
+            const dome = Math.sin(Math.pow(uBell, 0.72) * Math.PI * 0.62);
+            r = ir === 0 ? 0.0001 : (0.015 + 0.295 * dome);
+            py = 0.52 - 0.44 * Math.pow(uBell, 1.32);
+          } else {
+            // 도톰한 물결 우산 치마(Interbrachial Web Skirt) + 끝단 8개 별꽃 다리 끝 살짝 말림!
+            const uSkirt = (s - 0.56) / 0.44;
+            const easeS = uSkirt * uSkirt * (3 - 2 * uSkirt);
+            const bellEdgeR = 0.015 + 0.295 * Math.sin(Math.PI * 0.62);
+            const skirtFlare = 0.145 * Math.sin(Math.min(1, uSkirt * 1.15) * Math.PI * 0.56);
+            const lobeR = (0.042 + 0.068 * Math.pow(uSkirt, 1.6)) * starPeak * smooth01(0.15, 0.95, uSkirt);
+            const curlOut = uSkirt > 0.76 ? Math.sin(((uSkirt - 0.76) / 0.24) * Math.PI * 0.85) * (0.022 + 0.036 * starPeak) : 0;
+            r = bellEdgeR + skirtFlare + lobeR + curlOut;
+            const curlUp = uSkirt > 0.80 ? Math.pow((uSkirt - 0.80) / 0.20, 1.7) * (0.028 + 0.045 * starPeak) : 0;
+            py = 0.08 - 0.30 * Math.pow(uSkirt, 0.92) - 0.042 * starPeak * easeS + curlUp;
+          }
+        } else {
+          // 도톰한 우산 치마 안쪽 밑면이 중앙 입(구부)으로 부드럽게 닫히는 3D 볼륨
+          const edgeR = (0.015 + 0.295 * Math.sin(Math.PI * 0.62)) + 0.145 * Math.sin(Math.PI * 0.56) + 0.11 * starPeak;
+          const rimY = -0.22 - 0.042 * starPeak + 0.028 + 0.045 * starPeak;
+          r = Math.max(0.0001, edgeR * (1 - Math.pow(innerT, 0.85)));
+          py = rimY + 0.26 * Math.sin(innerT * Math.PI * 0.5);
+        }
+
+        const px = sinT * r * 1.03;
+        const pz = cosT * r;
+
+        // 25-Bone(0: mantleRoot, 각 다리 k: base=1+k*3, mid=2+k*3, tip=3+k*3) 부드러운 3단 연속 커브 스키닝!
+        const rawSector = ((theta + Math.PI) / (Math.PI * 2)) * 8 - 0.5;
+        const k0 = ((Math.floor(rawSector) % 8) + 8) % 8;
+        const k1 = (k0 + 1) % 8;
+        const frac = rawSector - Math.floor(rawSector);
+        const wK0 = 1 - frac;
+        const wK1 = frac;
+
+        const base0 = 1 + k0 * 3, mid0 = 2 + k0 * 3, tip0 = 3 + k0 * 3;
+        const base1 = 1 + k1 * 3, mid1 = 2 + k1 * 3, tip1 = 3 + k1 * 3;
+
+        let i0 = 0, w0 = 1, i1 = 0, w1 = 0, i2 = 0, w2 = 0, i3 = 0, w3 = 0;
+        if (!isInner) {
+          if (s <= 0.46) {
+            i0 = 0; w0 = 1;
+          } else if (s <= 0.68) {
+            const blend = smooth01(0.46, 0.68, s);
+            i0 = 0; w0 = 1 - blend;
+            i1 = base0; w1 = blend * wK0;
+            i2 = base1; w2 = blend * wK1;
+          } else if (s <= 0.86) {
+            const blend = smooth01(0.68, 0.86, s);
+            i0 = base0; w0 = (1 - blend) * wK0;
+            i1 = base1; w1 = (1 - blend) * wK1;
+            i2 = mid0; w2 = blend * wK0;
+            i3 = mid1; w3 = blend * wK1;
+          } else {
+            const blend = smooth01(0.86, 1.0, s);
+            i0 = mid0; w0 = (1 - blend) * wK0;
+            i1 = mid1; w1 = (1 - blend) * wK1;
+            i2 = tip0; w2 = blend * wK0;
+            i3 = tip1; w3 = blend * wK1;
+          }
+        } else {
+          // 안쪽 밑면: 가장자리(tip/mid)에서 중심(mantleRoot)으로 매끄럽게 복귀
+          const ret = smooth01(0.0, 0.85, innerT);
+          i0 = 0; w0 = ret;
+          i1 = tip0; w1 = (1 - ret) * 0.65 * wK0;
+          i2 = mid0; w2 = (1 - ret) * 0.35 * wK0;
+          i3 = tip1; w3 = (1 - ret) * wK1;
+        }
+
+        const vTex = isInner ? Math.max(0.04, 0.36 * (1 - innerT)) : (0.98 - s * 0.60);
+        pushVert(px, py, pz, uWrap, vTex, i0, w0, i1, w1, i2, w2, i3, w3);
+      }
+    }
+
+    for (let ir = 0; ir < totalRows - 1; ir++) {
+      for (let ia = 0; ia < aSegs; ia++) {
+        const a = ir * cols + ia;
+        const b = (ir + 1) * cols + ia;
+        const c = (ir + 1) * cols + (ia + 1);
+        const d = ir * cols + (ia + 1);
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIdx, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWgt, 4));
+    geo.computeVertexNormals();
+    if (geo.computeBoundingBox) geo.computeBoundingBox();
+    if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+    return geo;
+  }
+
+  // 심해 덤보문어 전용 도톰하고 매끄러운 3D 복숭아·주걱 유선형 귀 날개 지오메트리 (안쪽/바깥쪽 2단 관절용)
+  _buildDumboEarPartGeo(isTip = false) {
+    return this._sculptBodyGeo(22, 16, (x, y, z) => {
+      // x: -1..+1 -> u: 0..1 (뿌리 0 -> 끝단 1, +X 방향 신장)
+      const u = (x + 1) * 0.5;
+      if (!isTip) {
+        const len = 0.21;
+        const w = 0.088 + 0.052 * Math.sin(u * Math.PI * 0.85);
+        const thick = (0.036 - 0.014 * u) * (0.65 + 0.35 * Math.cos(z * Math.PI * 0.45));
+        const px = u * len;
+        const py = y * thick + 0.012 * Math.sin(u * Math.PI);
+        const pz = z * w - 0.016 * u;
+        return [px, py, pz];
+      } else {
+        const len = 0.20;
+        const spoon = Math.sin(Math.pow(u, 0.72) * Math.PI * 0.96);
+        const w = 0.132 * (0.35 + 0.65 * spoon);
+        const thick = (0.025 * (1 - u * 0.55));
+        const px = u * len;
+        const py = y * thick + 0.018 * Math.sin(u * Math.PI * 0.8);
+        const pz = z * w - 0.024 * u * u;
+        return [px, py, pz];
+      }
+    }, 'side');
   }
 
   // 문어·주꾸미·뻘낙지·수정문어·덤보문어 전용: 몸통(맨틀)+눈썹 융기+방사형 물갈퀴 스커트+끝이 우아하게 말린 8개 빨판 다리를 단 하나의 무봉제 SkinnedMesh(17-Bone)로 생성!
@@ -2424,17 +2788,14 @@ class SeaCreaturesManager {
       [0.45, -0.26, 0.0]
     ], 0.044, 0.005, 16, 8);
 
-    // 문어·주꾸미·뻘낙지·덤보문어 일체형 17-Bone SkinnedMesh 공유 지오메트리 & 덤보 귀 지느러미
+    // 문어·주꾸미·뻘낙지 일체형 17-Bone SkinnedMesh & 덤보문어 전용 25-Bone 푸딩-우산 SkinnedMesh + 3D 볼륨 2단 귀 날개
     const octopusBodyGeo = this._buildSkinnedOctopusGeo('octopus');
     const webfootOctopusGeo = this._buildSkinnedOctopusGeo('webfoot');
     const longarmOctopusGeo = this._buildSkinnedOctopusGeo('longarm');
-    const dumboOctopusGeo = this._buildSkinnedOctopusGeo('dumbo');
-    const dumboEarGeo = this._extrudeFinGeo(sh => {
-      sh.moveTo(0, 0.08);
-      sh.bezierCurveTo(0.14, 0.16, 0.30, 0.12, 0.32, 0.0);
-      sh.bezierCurveTo(0.30, -0.12, 0.14, -0.16, 0, -0.08);
-      sh.closePath();
-    }, 0.032, 'xz');
+    const dumboOctopusGeo = this._buildDumboJellyBellGeo();
+    const dumboEarBaseGeo = this._buildDumboEarPartGeo(false);
+    const dumboEarTipGeo = this._buildDumboEarPartGeo(true);
+    const dumboEarGeo = dumboEarBaseGeo;
 
     const jellyRibbonTentacle = this._taperedCurveGeo([
       [0, 0, 0],
@@ -2531,32 +2892,40 @@ class SeaCreaturesManager {
       [0, -0.016, -1.24]
     ], 0.023, 0.0024, 16, 8);
 
-    // 은갈치·산갈치·장어 전용 구슬 마디 제로 무이음새 5-본 스키닝 도검/리본 몸통 + 연속 일체형 등지느러미 + 산갈치 왕관 벼슬·배지느러미
+    // 은갈치·장어 5-본 스키닝 + 산갈치 전용 12-본 고밀도 실크 스키닝 + 다관절 6가닥 왕관 갈기·2단 배지느러미
     const hairtailBodyGeo = this._buildRibbonEelBodyGeo('hairtail');
     const hairtailDorsalGeo = this._buildRibbonContinuousFinGeo('hairtail');
-    const oarfishBodyGeo = this._buildRibbonEelBodyGeo('oarfish');
-    const oarfishDorsalGeo = this._buildRibbonContinuousFinGeo('oarfish');
+    const oarfishBodyGeo = this._buildOarfishSilkBodyGeo(96, 24);
+    const oarfishDorsalGeo = this._buildOarfishSilkDorsalGeo(96);
     const eelBodyGeo = this._buildRibbonEelBodyGeo('eel');
     const eelDorsalGeo = this._buildRibbonContinuousFinGeo('eel');
+    // 6가닥 독립 관절 왕관 필라멘트 (각 피벗 원점 [0, 0, 0]에서 우아하게 위로 뻗어 뒤로 휘는 비단 기조!)
     const oarfishCrownRays = [
-      this._taperedCurveGeo([[0, 0.115, 0.96], [0, 0.30, 0.93], [0, 0.49, 0.80]], 0.011, 0.002, 12, 6),
-      this._taperedCurveGeo([[0, 0.120, 0.93], [0, 0.29, 0.86], [0, 0.46, 0.69]], 0.010, 0.002, 12, 6),
-      this._taperedCurveGeo([[0, 0.122, 0.90], [0, 0.26, 0.79], [0, 0.41, 0.59]], 0.009, 0.002, 12, 6),
-      this._taperedCurveGeo([[0, 0.122, 0.87], [0, 0.23, 0.73], [0, 0.35, 0.50]], 0.008, 0.002, 10, 6),
-      this._taperedCurveGeo([[0, 0.120, 0.84], [0, 0.20, 0.68], [0, 0.28, 0.44]], 0.007, 0.002, 10, 6)
+      this._taperedCurveGeo([[0, 0, 0], [0, 0.20, -0.03], [0, 0.42, -0.14], [0, 0.54, -0.26]], 0.010, 0.0018, 14, 6),
+      this._taperedCurveGeo([[0, 0, 0], [0, 0.19, -0.05], [0, 0.39, -0.18], [0, 0.49, -0.32]], 0.0095, 0.0018, 14, 6),
+      this._taperedCurveGeo([[0, 0, 0], [0, 0.17, -0.06], [0, 0.35, -0.21], [0, 0.44, -0.36]], 0.009, 0.0018, 14, 6),
+      this._taperedCurveGeo([[0, 0, 0], [0, 0.15, -0.07], [0, 0.31, -0.23], [0, 0.38, -0.38]], 0.0085, 0.0016, 12, 6),
+      this._taperedCurveGeo([[0, 0, 0], [0, 0.13, -0.08], [0, 0.26, -0.24], [0, 0.32, -0.37]], 0.0078, 0.0016, 12, 6),
+      this._taperedCurveGeo([[0, 0, 0], [0, 0.11, -0.08], [0, 0.21, -0.23], [0, 0.26, -0.35]], 0.0072, 0.0015, 12, 6)
     ];
-    const oarfishPelvicRayL = this._taperedCurveGeo([
-      [-0.022, -0.105, 0.68],
-      [-0.036, -0.21, 0.36],
-      [-0.046, -0.28, -0.02],
-      [-0.042, -0.31, -0.26]
-    ], 0.0085, 0.0022, 14, 6);
-    const oarfishPelvicRayR = this._taperedCurveGeo([
-      [0.022, -0.105, 0.68],
-      [0.036, -0.21, 0.36],
-      [0.046, -0.28, -0.02],
-      [0.042, -0.31, -0.26]
-    ], 0.0085, 0.0022, 14, 6);
+    // 2단 관절 노 모양 배지느러미 (상단 줄기 + 하단 유려한 리본 줄기)
+    const oarfishPelvicUpperGeo = this._taperedCurveGeo([
+      [0, 0, 0],
+      [0.010, -0.10, -0.18],
+      [0.018, -0.18, -0.40]
+    ], 0.0085, 0.0052, 12, 6);
+    const oarfishPelvicLowerGeo = this._taperedCurveGeo([
+      [0, 0, 0],
+      [0.008, -0.06, -0.22],
+      [0.005, -0.09, -0.44]
+    ], 0.0052, 0.0022, 12, 6);
+    const oarfishPelvicPaddleGeo = this._sculptBodyGeo(16, 12, (x, y, z) => {
+      const u = (z + 1) * 0.5;
+      const bladeW = 0.044 * Math.sin(Math.pow(u, 0.72) * Math.PI);
+      return [x * 0.006, y * bladeW, (z - 1) * 0.11];
+    }, 'side');
+    const oarfishPelvicRayL = oarfishPelvicUpperGeo;
+    const oarfishPelvicRayR = oarfishPelvicUpperGeo;
 
     // 음수 스케일(scale.x = -1)로 인한 삼각형 법선 반전·백페이스 컬링 아티팩트를 원천 제거하는 정방향 X축 미러 헬퍼
     const mirrorGeoX = (srcGeo) => {
@@ -3053,6 +3422,9 @@ class SeaCreaturesManager {
       oarfishCrownRays,
       oarfishPelvicRayL,
       oarfishPelvicRayR,
+      oarfishPelvicUpperGeo,
+      oarfishPelvicLowerGeo,
+      oarfishPelvicPaddleGeo,
       flatfishDisc,
       crabCarapace,
       crabPincerUpper,
@@ -3070,6 +3442,8 @@ class SeaCreaturesManager {
       longarmOctopusGeo,
       dumboOctopusGeo,
       dumboEarGeo,
+      dumboEarBaseGeo,
+      dumboEarTipGeo,
 
       // 정교한 곡선 지느러미 & 부속지
       forkedTailFin,
@@ -5175,41 +5549,62 @@ class SeaCreaturesManager {
         ctx.lineTo(w * 0.865, h * 0.62);
         ctx.stroke();
       } else if (id === 'oarfish') {
-        // 산갈치(Regalecus glesne): 영롱한 은백색 비단 피부 + 실제 산갈치 특유의 청회색 불규칙 사선 물결 반점!
+        // 산갈치(Regalecus glesne): 거울 진주 은박·청록 홀로그램 피부 + 실제 산갈치 특유의 은청색 안개 결 사선 무늬!
         const bg = ctx.createLinearGradient(0, 0, 0, h);
-        bg.addColorStop(0.00, '#8ea4bd');
-        bg.addColorStop(0.20, '#dbe6f2');
-        bg.addColorStop(0.50, '#f8fbff');
-        bg.addColorStop(0.80, '#e2ecf5');
-        bg.addColorStop(1.00, '#f1f5f9');
+        bg.addColorStop(0.00, '#9fb7d0');
+        bg.addColorStop(0.16, '#e2eef9');
+        bg.addColorStop(0.42, '#ffffff');
+        bg.addColorStop(0.68, '#dff2fb');
+        bg.addColorStop(0.86, '#eef6ff');
+        bg.addColorStop(1.00, '#f8fafc');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
 
-        // 실제 산갈치 옆구리의 신비로운 암청회색 사선 무늬(Oblique dusky bars & spots)
-        ctx.strokeStyle = 'rgba(51, 72, 102, 0.34)';
-        ctx.lineWidth = 4.2;
+        // 은은한 진주·청록 홀로그램 광택 밴드
+        const holo = ctx.createLinearGradient(0, 0, w, h * 0.6);
+        holo.addColorStop(0.0, 'rgba(186, 230, 253, 0.16)');
+        holo.addColorStop(0.35, 'rgba(240, 249, 255, 0.24)');
+        holo.addColorStop(0.7, 'rgba(165, 243, 252, 0.20)');
+        holo.addColorStop(1.0, 'rgba(255, 255, 255, 0.14)');
+        ctx.fillStyle = holo;
+        ctx.fillRect(0, 0, w, h);
+
+        // 실제 산갈치 옆구리의 섬세한 은청색 안개 결 사선 무늬(Oblique misty waves)
         ctx.lineCap = 'round';
-        for (let bx = 34; bx < w * 0.82; bx += 22) {
-          const yOff = ((bx * 7) % 24);
+        for (let bx = 26; bx < w * 0.83; bx += 16) {
+          const phase = Math.sin(bx * 0.11);
+          const yStart = h * (0.14 + (phase * 0.5 + 0.5) * 0.16);
+          const gradBar = ctx.createLinearGradient(bx, yStart, bx - 12, yStart + h * 0.34);
+          gradBar.addColorStop(0, 'rgba(71, 98, 132, 0.22)');
+          gradBar.addColorStop(0.5, 'rgba(100, 134, 170, 0.14)');
+          gradBar.addColorStop(1, 'rgba(148, 163, 184, 0.0)');
+          ctx.strokeStyle = gradBar;
+          ctx.lineWidth = 3.2;
           ctx.beginPath();
-          ctx.moveTo(bx, h * 0.18 + yOff * 0.5);
-          ctx.lineTo(bx - 10, h * 0.44 + yOff * 0.6);
+          ctx.moveTo(bx, yStart);
+          ctx.quadraticCurveTo(bx - 4, yStart + h * 0.16, bx - 12, yStart + h * 0.34);
           ctx.stroke();
         }
-        ctx.fillStyle = 'rgba(51, 72, 102, 0.28)';
-        for (let s = 0; s < 32; s++) {
-          const sx = 28 + ((s * 43) % Math.floor(w * 0.78));
-          const sy = h * (0.22 + ((s * 29) % 52) * 0.01);
+        // 미세 진주 비늘 결 하이라이트
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+        ctx.lineWidth = 1.0;
+        for (let lx = 18; lx < w * 0.84; lx += 9) {
           ctx.beginPath();
-          ctx.ellipse(sx, sy, 4.2, 2.4, -0.35, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(lx, h * 0.22);
+          ctx.lineTo(lx - 5, h * 0.78);
+          ctx.stroke();
         }
 
-        // 은빛 아가미 뚜껑과 단정한 입매
-        ctx.strokeStyle = 'rgba(51, 72, 102, 0.44)';
-        ctx.lineWidth = 2.6;
+        // 섬세한 은빛 아가미 뚜껑과 단정한 턱선
+        ctx.strokeStyle = 'rgba(71, 98, 132, 0.42)';
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.arc(w * 0.84, h * 0.48, h * 0.24, -Math.PI * 0.35, Math.PI * 0.35);
+        ctx.arc(w * 0.845, h * 0.48, h * 0.23, -Math.PI * 0.36, Math.PI * 0.36);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(w * 0.848, h * 0.48, h * 0.215, -Math.PI * 0.32, Math.PI * 0.32);
         ctx.stroke();
       } else {
         // 붕장어·곰치·먹장어 매끈한 자연 표피
@@ -5247,9 +5642,9 @@ class SeaCreaturesManager {
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#ffffff'),
       map: tex,
-      emissive: new THREE.Color(id === 'hairtail' ? '#bae6fd' : (id === 'oarfish' ? '#cbd5e1' : '#334155')).multiplyScalar(isSilverRibbon ? 0.08 : 0.02),
-      roughness: id === 'hairtail' ? 0.16 : (id === 'oarfish' ? 0.20 : 0.32),
-      metalness: id === 'hairtail' ? 0.50 : (id === 'oarfish' ? 0.38 : 0.05)
+      emissive: new THREE.Color(id === 'hairtail' ? '#bae6fd' : (id === 'oarfish' ? '#cffafe' : '#334155')).multiplyScalar(id === 'oarfish' ? 0.11 : (isSilverRibbon ? 0.08 : 0.02)),
+      roughness: id === 'oarfish' ? 0.12 : (id === 'hairtail' ? 0.16 : 0.32),
+      metalness: id === 'oarfish' ? 0.66 : (id === 'hairtail' ? 0.50 : 0.05)
     });
     if ('skinning' in mat) mat.skinning = true;
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
@@ -5272,9 +5667,10 @@ class SeaCreaturesManager {
     const tex = window.Game.createBakedTexture(256, 64, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
       if (isOar) {
-        g.addColorStop(0.0, '#ff4d6d');
-        g.addColorStop(0.55, '#ef233c');
-        g.addColorStop(1.0, '#d90429');
+        g.addColorStop(0.0, 'rgba(255, 117, 143, 0.78)');
+        g.addColorStop(0.45, 'rgba(230, 57, 70, 0.90)');
+        g.addColorStop(0.85, 'rgba(185, 28, 60, 0.94)');
+        g.addColorStop(1.0, 'rgba(255, 180, 196, 0.85)');
       } else if (isHairtail) {
         g.addColorStop(0.0, 'rgba(241, 248, 255, 0.72)');
         g.addColorStop(0.6, 'rgba(203, 225, 245, 0.88)');
@@ -5288,9 +5684,9 @@ class SeaCreaturesManager {
       ctx.fillRect(0, 0, w, h);
 
       // 촘촘하고 섬세한 지느러미 기조(Fin rays) 결
-      ctx.strokeStyle = isOar ? 'rgba(255, 228, 230, 0.45)' : 'rgba(255, 255, 255, 0.50)';
-      ctx.lineWidth = 1.2;
-      for (let rx = 4; rx < w - 4; rx += 5) {
+      ctx.strokeStyle = isOar ? 'rgba(255, 228, 234, 0.42)' : 'rgba(255, 255, 255, 0.50)';
+      ctx.lineWidth = 1.1;
+      for (let rx = 3; rx < w - 3; rx += 4) {
         ctx.beginPath();
         ctx.moveTo(rx, 2);
         ctx.lineTo(rx + 2, h - 2);
@@ -5301,15 +5697,30 @@ class SeaCreaturesManager {
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#ffffff'),
       map: tex,
-      emissive: new THREE.Color(isOar ? '#ef233c' : '#e0f2fe').multiplyScalar(isOar ? 0.24 : 0.06),
-      roughness: 0.24,
-      metalness: isHairtail ? 0.20 : 0.04,
+      emissive: new THREE.Color(isOar ? '#e63946' : '#e0f2fe').multiplyScalar(isOar ? 0.18 : 0.06),
+      roughness: isOar ? 0.20 : 0.24,
+      metalness: isHairtail ? 0.20 : 0.06,
       transparent: true,
-      opacity: isOar ? 0.94 : 0.82,
+      opacity: isOar ? 0.90 : 0.82,
       side: THREE.DoubleSide
     });
     if ('skinning' in mat) mat.skinning = true;
-    if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
+    if (isOar && window.Game && window.Game._bioSwimTimeUniform) {
+      // 산갈치 등지느러미 상단 막 3.5파장 비단 진행파 셰이더!
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uOarWaveTime = window.Game._bioSwimTimeUniform;
+        shader.vertexShader = 'uniform float uOarWaveTime;\n' + shader.vertexShader;
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float crestMask = smoothstep(0.46, 0.98, uv.y);
+          float silkWave = sin(uv.x * 21.991 - uOarWaveTime * 6.2) * 0.036 * crestMask;
+          transformed.x += silkWave;
+          transformed.y += cos(uv.x * 21.991 - uOarWaveTime * 6.2) * 0.008 * crestMask;`
+        );
+      };
+      mat.customProgramCacheKey = () => 'oarfish_silk_dorsal_v646';
+    } else if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
       window.Game.applyMarineBioShader(mat, 'fin');
     }
     this._skinMatCache.set(key, mat);
@@ -5604,10 +6015,21 @@ class SeaCreaturesManager {
           b = pCol[2] * shade;
 
           if (isDumbo) {
-            const pastelMix = 0.32 * (1 - crownGrad);
-            r = r * (1 - pastelMix) + sCol[0] * pastelMix;
-            g = g * (1 - pastelMix) + sCol[1] * pastelMix;
-            b = b * (1 - pastelMix) + sCol[2] * pastelMix;
+            // 맑은 반투명 살구·복숭아·진주 크림 그라데이션 (#ffd6e0 -> #ffacc5 -> 치마 끝 #fff5f8)
+            const topCol = [1.0, 0.84, 0.88];    // #ffd6e0
+            const midCol = [1.0, 0.675, 0.773];  // #ffacc5
+            const hemCol = [1.0, 0.96, 0.973];   // #fff5f8
+            if (crownGrad > 0.45) {
+              const tTop = (crownGrad - 0.45) / 0.55;
+              r = midCol[0] * (1 - tTop) + topCol[0] * tTop;
+              g = midCol[1] * (1 - tTop) + topCol[1] * tTop;
+              b = midCol[2] * (1 - tTop) + topCol[2] * tTop;
+            } else {
+              const tHem = crownGrad / 0.45;
+              r = hemCol[0] * (1 - tHem) + midCol[0] * tHem;
+              g = hemCol[1] * (1 - tHem) + midCol[1] * tHem;
+              b = hemCol[2] * (1 - tHem) + midCol[2] * tHem;
+            }
           } else {
             // 자연스러운 피부 얼룩·유두돌기 미세 명암
             const mottle = Math.sin(u * 44.0 + Math.cos(v * 26.0) * 1.4) * Math.cos(v * 34.0 - u * 18.0);
@@ -5681,10 +6103,12 @@ class SeaCreaturesManager {
       ? new MatClass({
           color: 0xffffff,
           map: tex,
-          roughness: isDumbo || isCrystal ? 0.28 : 0.42,
-          metalness: isCrystal ? 0.14 : 0.04,
-          emissive: new THREE.Color(isCrystal ? '#48cae4' : (isDumbo ? spec.primary : '#1a0a0a')),
-          emissiveIntensity: isCrystal ? 0.26 : (isDumbo ? 0.08 : 0.03)
+          roughness: isDumbo ? 0.22 : (isCrystal ? 0.28 : 0.42),
+          metalness: isCrystal ? 0.14 : (isDumbo ? 0.02 : 0.04),
+          emissive: new THREE.Color(isCrystal ? '#48cae4' : (isDumbo ? '#ffbfd2' : '#1a0a0a')),
+          emissiveIntensity: isCrystal ? 0.26 : (isDumbo ? 0.18 : 0.03),
+          transparent: isDumbo ? true : false,
+          opacity: isDumbo ? 0.94 : 1.0
         })
       : new MatClass({
           color: 0xffffff,
@@ -5984,11 +6408,24 @@ class SeaCreaturesManager {
       if (anim.sleepLidL) skipSet.add(anim.sleepLidL);
       if (anim.sleepLidR) skipSet.add(anim.sleepLidR);
       if (anim.puffGroup) skipSet.add(anim.puffGroup);
+      if (anim.earTipL) skipSet.add(anim.earTipL);
+      if (anim.earTipR) skipSet.add(anim.earTipR);
+      if (anim.lurePivot) skipSet.add(anim.lurePivot);
+      if (anim.mantleRoot) skipSet.add(anim.mantleRoot);
+      if (anim.pelvicOarL) skipSet.add(anim.pelvicOarL);
+      if (anim.pelvicOarR) skipSet.add(anim.pelvicOarR);
+      if (anim.pelvicOarTipL) skipSet.add(anim.pelvicOarTipL);
+      if (anim.pelvicOarTipR) skipSet.add(anim.pelvicOarTipR);
       if (anim.wingTipL) skipSet.add(anim.wingTipL);
       if (anim.wingTipR) skipSet.add(anim.wingTipR);
       if (anim.footL) skipSet.add(anim.footL);
       if (anim.footR) skipSet.add(anim.footR);
       if (anim.bell) skipSet.add(anim.bell);
+      if (Array.isArray(anim.crownPivots)) {
+        for (let i = 0; i < anim.crownPivots.length; i++) {
+          if (anim.crownPivots[i]) skipSet.add(anim.crownPivots[i]);
+        }
+      }
       if (Array.isArray(anim.spinePivots)) {
         for (let i = 0; i < anim.spinePivots.length; i++) {
           if (anim.spinePivots[i]) skipSet.add(anim.spinePivots[i]);
@@ -6051,11 +6488,20 @@ class SeaCreaturesManager {
       sleepLidL: this._resolveNodePath(root, ap.sleepLidL),
       sleepLidR: this._resolveNodePath(root, ap.sleepLidR),
       puffGroup: this._resolveNodePath(root, ap.puffGroup),
+      earTipL: this._resolveNodePath(root, ap.earTipL),
+      earTipR: this._resolveNodePath(root, ap.earTipR),
+      lurePivot: this._resolveNodePath(root, ap.lurePivot),
+      mantleRoot: this._resolveNodePath(root, ap.mantleRoot),
+      pelvicOarL: this._resolveNodePath(root, ap.pelvicOarL),
+      pelvicOarR: this._resolveNodePath(root, ap.pelvicOarR),
+      pelvicOarTipL: this._resolveNodePath(root, ap.pelvicOarTipL),
+      pelvicOarTipR: this._resolveNodePath(root, ap.pelvicOarTipR),
       wingTipL: this._resolveNodePath(root, ap.wingTipL),
       wingTipR: this._resolveNodePath(root, ap.wingTipR),
       footL: this._resolveNodePath(root, ap.footL),
       footR: this._resolveNodePath(root, ap.footR),
       bell: this._resolveNodePath(root, ap.bell),
+      crownPivots: ap.crownPivots ? ap.crownPivots.map(p => this._resolveNodePath(root, p)).filter(Boolean) : null,
       spinePivots: ap.spinePivots ? ap.spinePivots.map(p => this._resolveNodePath(root, p)).filter(Boolean) : null,
       spineBones: ap.spineBones ? ap.spineBones.map(p => this._resolveNodePath(root, p)).filter(Boolean) : null,
       segments: ap.segments ? ap.segments.map(p => this._resolveNodePath(root, p)).filter(Boolean) : null,
@@ -6104,11 +6550,20 @@ class SeaCreaturesManager {
           sleepLidL: this._findNodePath(protoRoot, a.sleepLidL),
           sleepLidR: this._findNodePath(protoRoot, a.sleepLidR),
           puffGroup: this._findNodePath(protoRoot, a.puffGroup),
+          earTipL: this._findNodePath(protoRoot, a.earTipL),
+          earTipR: this._findNodePath(protoRoot, a.earTipR),
+          lurePivot: this._findNodePath(protoRoot, a.lurePivot),
+          mantleRoot: this._findNodePath(protoRoot, a.mantleRoot),
+          pelvicOarL: this._findNodePath(protoRoot, a.pelvicOarL),
+          pelvicOarR: this._findNodePath(protoRoot, a.pelvicOarR),
+          pelvicOarTipL: this._findNodePath(protoRoot, a.pelvicOarTipL),
+          pelvicOarTipR: this._findNodePath(protoRoot, a.pelvicOarTipR),
           wingTipL: this._findNodePath(protoRoot, a.wingTipL),
           wingTipR: this._findNodePath(protoRoot, a.wingTipR),
           footL: this._findNodePath(protoRoot, a.footL),
           footR: this._findNodePath(protoRoot, a.footR),
           bell: this._findNodePath(protoRoot, a.bell),
+          crownPivots: Array.isArray(a.crownPivots) ? a.crownPivots.map(n => this._findNodePath(protoRoot, n)) : null,
           spinePivots: Array.isArray(a.spinePivots) ? a.spinePivots.map(n => this._findNodePath(protoRoot, n)) : null,
           spineBones: Array.isArray(a.spineBones) ? a.spineBones.map(n => this._findNodePath(protoRoot, n)) : null,
           segments: Array.isArray(a.segments) ? a.segments.map(n => this._findNodePath(protoRoot, n)) : null,
@@ -6381,17 +6836,37 @@ class SeaCreaturesManager {
           : (sh === 'oarfish' ? this._geos.oarfishDorsalGeo : this._geos.eelDorsalGeo);
 
         if (THREE.SkinnedMesh && THREE.Bone && THREE.Skeleton && bodyGeo && bodyGeo.attributes && bodyGeo.attributes.skinWeight) {
-          const b0 = new THREE.Bone(); b0.position.set(0, 0, 0.0);
-          const b1 = new THREE.Bone(); b1.position.set(0, 0, 0.14);
-          const b2 = new THREE.Bone(); b2.position.set(0, 0, -0.44);
-          const b3 = new THREE.Bone(); b3.position.set(0, 0, -0.44);
-          const b4 = new THREE.Bone(); b4.position.set(0, 0, -0.42);
-          b0.add(b1); b1.add(b2); b2.add(b3); b3.add(b4);
+          let bones;
+          let headAttach;
+          if (sh === 'oarfish') {
+            // 산갈치 전용 12-본(b0~b11, z = +0.72 .. -1.42) 고밀도 실크 척추 체인!
+            bones = [];
+            const nOarBones = 12;
+            const zStart = 0.72;
+            const zStep = (0.72 - (-1.42)) / (nOarBones - 1);
+            for (let bi = 0; bi < nOarBones; bi++) {
+              const bn = new THREE.Bone();
+              bn.position.set(0, 0, bi === 0 ? zStart : -zStep);
+              if (bi > 0) bones[bi - 1].add(bn);
+              bones.push(bn);
+            }
+            headAttach = new THREE.Group();
+            headAttach.position.set(0, 0, -zStart);
+            bones[0].add(headAttach);
+          } else {
+            const b0 = new THREE.Bone(); b0.position.set(0, 0, 0.0);
+            const b1 = new THREE.Bone(); b1.position.set(0, 0, 0.14);
+            const b2 = new THREE.Bone(); b2.position.set(0, 0, -0.44);
+            const b3 = new THREE.Bone(); b3.position.set(0, 0, -0.44);
+            const b4 = new THREE.Bone(); b4.position.set(0, 0, -0.42);
+            b0.add(b1); b1.add(b2); b2.add(b3); b3.add(b4);
+            bones = [b0, b1, b2, b3, b4];
+            headAttach = b0;
+          }
 
-          const bones = [b0, b1, b2, b3, b4];
           const skinnedBody = new THREE.SkinnedMesh(bodyGeo, ribSkin);
           skinnedBody.frustumCulled = false;
-          skinnedBody.add(b0);
+          skinnedBody.add(bones[0]);
           skinnedBody.updateMatrixWorld(true);
           const skeleton = new THREE.Skeleton(bones);
           skinnedBody.bind(skeleton);
@@ -6405,24 +6880,78 @@ class SeaCreaturesManager {
           }
 
           if (sh === 'oarfish') {
-            // 산갈치 상징 1: 정수리 위로 우아하게 솟아 뒤로 흩날리는 5가닥 진홍빛 왕관 벼슬 기조(Crown Rays)!
-            const crimsonMat = this._getMat('#ef233c', { glow: true, shininess: 85 });
-            const rubyTipMat = this._getMat('#ff4d6d', { glow: true });
+            // 산갈치 상징 1: 반투명 루비·석류·장미빛 실크 다관절 6가닥 왕관 갈기(anim.crownPivots) + 진주 루비 물방울 끝단!
+            const rubySilkMat = new THREE.MeshStandardMaterial({
+              color: new THREE.Color('#ff758f'),
+              emissive: new THREE.Color('#e63946').multiplyScalar(0.24),
+              roughness: 0.22,
+              metalness: 0.08,
+              transparent: true,
+              opacity: 0.90,
+              side: THREE.DoubleSide
+            });
+            const rubyPearlMat = new THREE.MeshStandardMaterial({
+              color: new THREE.Color('#ffb3c1'),
+              emissive: new THREE.Color('#ff4d6d').multiplyScalar(0.32),
+              roughness: 0.14,
+              metalness: 0.18,
+              transparent: true,
+              opacity: 0.92,
+              side: THREE.DoubleSide
+            });
             const crownRays = this._geos.oarfishCrownRays || [];
+            const crownAnchors = [
+              [0, 0.118, 0.96, 0.54, -0.26],
+              [0, 0.122, 0.93, 0.49, -0.32],
+              [0, 0.124, 0.90, 0.44, -0.36],
+              [0, 0.124, 0.87, 0.38, -0.38],
+              [0, 0.122, 0.84, 0.32, -0.37],
+              [0, 0.118, 0.81, 0.26, -0.35]
+            ];
+            anim.crownPivots = [];
             for (let cr = 0; cr < crownRays.length; cr++) {
-              const rayMesh = new THREE.Mesh(crownRays[cr], crimsonMat);
-              b0.add(rayMesh);
+              const ca = crownAnchors[cr] || [0, 0.12, 0.88 - cr * 0.03, 0.35, -0.34];
+              const cPiv = new THREE.Group();
+              cPiv.position.set(ca[0], ca[1], ca[2]);
+              const rayMesh = new THREE.Mesh(crownRays[cr], rubySilkMat);
+              cPiv.add(rayMesh);
+              const tipDrop = new THREE.Mesh(this._geos.sphereLow, rubyPearlMat);
+              tipDrop.scale.set(0.011, 0.018, 0.011);
+              tipDrop.position.set(0, ca[3], ca[4]);
+              cPiv.add(tipDrop);
+              headAttach.add(cPiv);
+              anim.crownPivots.push(cPiv);
             }
-            // 산갈치 상징 2: 가슴 아래로 길게 늘어지는 한 쌍의 붉은 노 모양 배지느러미(Pelvic Oars) + 끝단 루비 패들!
-            if (this._geos.oarfishPelvicRayL && this._geos.oarfishPelvicRayR) {
-              b0.add(new THREE.Mesh(this._geos.oarfishPelvicRayL, crimsonMat));
-              b0.add(new THREE.Mesh(this._geos.oarfishPelvicRayR, crimsonMat));
+
+            // 산갈치 상징 2: 가슴 아래 한 쌍의 2단 관절 노 모양 배지느러미(anim.pelvicOarL/R -> anim.pelvicOarTipL/R) + 루비 리본 패들!
+            if (this._geos.oarfishPelvicUpperGeo && this._geos.oarfishPelvicLowerGeo) {
               for (const side of [-1, 1]) {
-                const oarBlade = new THREE.Mesh(this._geos.sweptPectoral, rubyTipMat);
-                oarBlade.scale.set(side * 0.14, 0.65, 0.24);
-                oarBlade.position.set(side * 0.042, -0.31, -0.25);
-                oarBlade.rotation.z = -side * 0.35;
-                b0.add(oarBlade);
+                const oarBase = new THREE.Group();
+                oarBase.position.set(side * 0.022, -0.105, 0.68);
+                const upperMesh = new THREE.Mesh(this._geos.oarfishPelvicUpperGeo, rubySilkMat);
+                if (side < 0) upperMesh.scale.x = -1;
+                oarBase.add(upperMesh);
+
+                const oarTip = new THREE.Group();
+                oarTip.position.set(side * 0.018, -0.18, -0.40);
+                const lowerMesh = new THREE.Mesh(this._geos.oarfishPelvicLowerGeo, rubySilkMat);
+                if (side < 0) lowerMesh.scale.x = -1;
+                oarTip.add(lowerMesh);
+
+                const paddleMesh = new THREE.Mesh(this._geos.oarfishPelvicPaddleGeo || this._geos.sweptPectoral, rubyPearlMat);
+                paddleMesh.position.set(side * 0.005, -0.09, -0.44);
+                paddleMesh.rotation.z = -side * 0.28;
+                oarTip.add(paddleMesh);
+
+                oarBase.add(oarTip);
+                headAttach.add(oarBase);
+                if (side < 0) {
+                  anim.pelvicOarL = oarBase;
+                  anim.pelvicOarTipL = oarTip;
+                } else {
+                  anim.pelvicOarR = oarBase;
+                  anim.pelvicOarTipR = oarTip;
+                }
               }
             }
           }
@@ -6441,18 +6970,18 @@ class SeaCreaturesManager {
               pm.rotation.y = side * 0.24;
               pm.rotation.z = -side * 0.22;
               fp.add(pm);
-              b0.add(fp);
+              headAttach.add(fp);
               if (side < 0) anim.finL = fp; else anim.finR = fp;
             }
           }
 
           // 납작한 뺨 표면에 100% 밀착되어 곤충 눈 느낌 없이 예리하게 빛나는 실제 어류 눈매!
           if (sh === 'ribbon') {
-            this._addFlushFlatEyes(b0, bodyGeo, 0.026, 0.83, 0.58, '#e2e8f0');
+            this._addFlushFlatEyes(headAttach, bodyGeo, 0.026, 0.83, 0.58, '#e2e8f0');
           } else if (sh === 'oarfish') {
-            this._addFlushFlatEyes(b0, bodyGeo, 0.034, 0.90, 0.70, '#f1f5f9');
+            this._addFlushFlatEyes(headAttach, bodyGeo, 0.036, 0.90, 0.74, '#f8fafc');
           } else {
-            this._addFlushFlatEyes(b0, bodyGeo, 0.028, 0.76, 0.56, '#fde68a');
+            this._addFlushFlatEyes(headAttach, bodyGeo, 0.028, 0.76, 0.56, '#fde68a');
           }
 
           anim.spineBones = bones;
@@ -6594,12 +7123,132 @@ class SeaCreaturesManager {
         if (side < 0) anim.footL = footPiv; else anim.footR = footPiv;
       }
 
-    } else if (sh === 'octopus' || sh === 'dumbo') {
+    } else if (sh === 'dumbo') {
+      // =======================================================================
+      // 심해 덤보문어(Grimpoteuthis) 전용 신규 조형: 잘록한 목·누두(siphon) 완전 제거!
+      // 25-Bone 푸딩·종(Bell) + 물결 우산 치마 SkinnedMesh + 3D 볼륨 2단 귀 날개 + 흑진주 콩알 눈·복숭아 볼 홍조!
+      // =======================================================================
+      const dumboGeo = this._geos.dumboOctopusGeo;
+      const dumboSkin = this._getOctopusSkinMat(spec);
+
+      const mantleRoot = new THREE.Bone();
+      mantleRoot.position.set(0, 0.22, 0);
+      const bones = [mantleRoot];
+      const octoArms = [];
+
+      for (let k = 0; k < 8; k++) {
+        const thetaK = -Math.PI + (k + 0.5) * (Math.PI / 4);
+        const sinK = Math.sin(thetaK);
+        const cosK = Math.cos(thetaK);
+
+        const baseBone = new THREE.Bone();
+        baseBone.rotation.order = 'YXZ';
+        baseBone.position.set(sinK * 0.23, -0.14, cosK * 0.23);
+        baseBone.rotation.set(0, thetaK, 0);
+        baseBone.userData.baseRotY = thetaK;
+        mantleRoot.add(baseBone);
+
+        const midBone = new THREE.Bone();
+        midBone.rotation.order = 'YXZ';
+        midBone.position.set(0, -0.12, 0.13);
+        baseBone.add(midBone);
+
+        const tipBone = new THREE.Bone();
+        tipBone.rotation.order = 'YXZ';
+        tipBone.position.set(0, -0.10, 0.13);
+        midBone.add(tipBone);
+
+        bones.push(baseBone, midBone, tipBone);
+        octoArms.push({ base: baseBone, mid: midBone, tip: tipBone, baseRotY: thetaK });
+      }
+
+      root.add(mantleRoot);
+      root.updateMatrixWorld(true);
+
+      const dumboMesh = new THREE.SkinnedMesh(dumboGeo, dumboSkin);
+      dumboMesh.frustumCulled = false;
+      dumboMesh.bind(new THREE.Skeleton(bones));
+      root.add(dumboMesh);
+      anim.mantleRoot = mantleRoot;
+      anim.octoArms = octoArms;
+
+      // 벨 호흡과 함께 움직이는 얼굴·귀 부착 앵커 (mantleRoot 로컬 보정 y = -0.22)
+      const bellDecor = new THREE.Group();
+      bellDecor.position.set(0, -0.22, 0);
+      mantleRoot.add(bellDecor);
+
+      // 도톰하고 매끄러운 3D 복숭아·주걱 유선형 2단 관절 귀 날개 ([earBasePivot -> earTipPivot])!
+      const earMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#ffd6e0'),
+        emissive: new THREE.Color('#ffacc5').multiplyScalar(0.24),
+        roughness: 0.20,
+        metalness: 0.02,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide
+      });
+      const earTipMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#fff1f5'),
+        emissive: new THREE.Color('#ffd6e0').multiplyScalar(0.26),
+        roughness: 0.18,
+        metalness: 0.02,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide
+      });
+      for (const side of [-1, 1]) {
+        const earBase = new THREE.Group();
+        earBase.position.set(side * 0.225, 0.365, 0.015);
+        const baseMesh = new THREE.Mesh(this._geos.dumboEarBaseGeo || this._geos.dumboEarGeo, earMat);
+        if (side < 0) baseMesh.scale.x = -1;
+        earBase.add(baseMesh);
+
+        const earTip = new THREE.Group();
+        earTip.position.set(side * 0.195, 0.008, -0.014);
+        const tipMesh = new THREE.Mesh(this._geos.dumboEarTipGeo || this._geos.dumboEarGeo, earTipMat);
+        if (side < 0) tipMesh.scale.x = -1;
+        earTip.add(tipMesh);
+
+        earBase.add(earTip);
+        bellDecor.add(earBase);
+        if (side < 0) {
+          anim.finL = earBase;
+          anim.earTipL = earTip;
+        } else {
+          anim.finR = earBase;
+          anim.earTipR = earTip;
+        }
+      }
+
+      // 통통한 볼 양옆 표면에 매끈하게 밀착된 초롱초롱한 흑진주 콩알 눈동자!
+      this._addNaturalAnimalEyes(bellDecor, dumboGeo, 0.185, 0.235, {
+        radius: 0.044,
+        lidHex: '#f9a8c4',
+        irisHex: '#0f172a',
+        pupilHex: '#020617',
+        irisGlow: 0.08,
+        fallbackX: 0.158
+      });
+
+      // 은은한 복숭아 볼 홍조 한 쌍
+      const blushMat = new THREE.MeshBasicMaterial({
+        color: 0xfb7185,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false
+      });
+      for (const side of [-1, 1]) {
+        const blush = new THREE.Mesh(this._geos.sphereLow, blushMat);
+        blush.scale.set(0.056, 0.032, 0.022);
+        blush.position.set(side * 0.195, 0.128, 0.215);
+        blush.rotation.y = side * 0.62;
+        bellDecor.add(blush);
+      }
+
+    } else if (sh === 'octopus') {
       const isWebfoot = spec.id === 'webfootoctopus';
-      const isDumbo = sh === 'dumbo';
-      const octoGeo = isDumbo
-        ? this._geos.dumboOctopusGeo
-        : (isWebfoot ? this._geos.webfootOctopusGeo : this._geos.octopusBodyGeo);
+      const isDumbo = false;
+      const octoGeo = isWebfoot ? this._geos.webfootOctopusGeo : this._geos.octopusBodyGeo;
       const octoSkin = this._getOctopusSkinMat(spec);
 
       // 17-Bone 일체형 스켈레톤 (0: 맨틀 루트 + 8개 다리 × [baseBone, tipBone])
@@ -8631,19 +9280,23 @@ class SeaCreaturesManager {
           root.add(barbel);
         }
       } else if (sh === 'angler') {
-        // 초롱아귀 곡선 낚싯대(일리시움) + 이중 발광 초롱 구슬!
+        // 초롱아귀 다관절 곡선 낚싯대(anim.lurePivot) + 이중 발광 민트 초롱 구슬!
+        const lurePivot = new THREE.Group();
+        lurePivot.position.set(0, 0.34, 0.24);
         const rod = new THREE.Mesh(this._geos.curvedAntenna, matS);
         rod.scale.set(0.2, 1.35, 0.85);
-        rod.position.set(0, 0.34, 0.24);
-        root.add(rod);
+        rod.position.set(0, 0, 0);
+        lurePivot.add(rod);
         const lureCore = new THREE.Mesh(this._geos.sphereLow, this._getMat('#80ffdb', { glow: true }));
         lureCore.scale.setScalar(0.24);
-        lureCore.position.set(0.04, 0.56, 0.86);
-        root.add(lureCore);
-        const lureHalo = new THREE.Mesh(this._geos.sphereLow, this._getMat('#72efdd', { transparent: true, opacity: 0.42, glow: true }));
-        lureHalo.scale.setScalar(0.44);
+        lureCore.position.set(0.04, 0.22, 0.62);
+        lurePivot.add(lureCore);
+        const lureHalo = new THREE.Mesh(this._geos.sphereLow, this._getMat('#72efdd', { transparent: true, opacity: 0.44, glow: true }));
+        lureHalo.scale.setScalar(0.46);
         lureHalo.position.copy(lureCore.position);
-        root.add(lureHalo);
+        lurePivot.add(lureHalo);
+        root.add(lurePivot);
+        anim.lurePivot = lurePivot;
       } else if (spec.id === 'filefish') {
         // 말쥐치 머리 위 귀여운 안테나 뿔 가시!
         const horn = new THREE.Mesh(this._geos.falcateDorsal, matS);
@@ -9262,17 +9915,17 @@ class SeaCreaturesManager {
           thresher: 1,
           greatwhite: 1,
           sawshark: 1,
-          oarfish: 1,
+          oarfish: 2,
           sturgeon: 1,
           leatherback: 1,
-          angler: 2,
-          dumbooctopus: 2,
+          angler: 3,
+          dumbooctopus: 3,
           nautilus: 2,
           phantom_queen_jelly: 1,
           kelpgrouper: 1,
           snowcrab: 1,
-          redkingcrab: 1,
-          octopus: 1
+          redkingcrab: 2,
+          octopus: 2
         }
       : {
           // 1) 만타가오리 & 대형 가오리 편대
@@ -9769,6 +10422,155 @@ class SeaCreaturesManager {
           c.orbitR = 3.6 + (c.copyIdx % 3) * 1.25;
           const ry = Math.min(-1.55, Math.max(gY + 0.52, (cAnc.y || gY + 0.6) + 0.28));
           c.root.position.set(rx, ry, rz);
+        }
+      }
+    }
+
+    this._assignBlueHoleHabitats();
+  }
+
+  // 남동쪽 외해(44, 44) 수직 블루홀 & 침몰선 전용 심해 생태 거점·수심·소용돌이 어군 배정
+  _assignBlueHoleHabitats() {
+    if (!this.world || !this.world.blueHole || !Array.isArray(this.creatures)) return;
+    const bh = this.world.blueHole;
+    const ship = this.world.sunkenShip;
+    const bySpecies = (sid) => this.creatures.filter(c => c && !c.isAmbientRealmCreature && !c.isStaticCoral && c.speciesId === sid);
+
+    // 1) 덤보문어 3마리: 블루홀 절벽 & 침몰선 돛대 주변 (수심 -28m ~ -43m)
+    const dumbos = bySpecies('dumbooctopus');
+    for (let i = 0; i < dumbos.length; i++) {
+      const c = dumbos[i];
+      const ang = (i / Math.max(1, dumbos.length)) * Math.PI * 2 + 0.55;
+      const r = 3.5 + (i % 3) * 1.9;
+      const depth = -29.0 - (i % 3) * 6.4;
+      c.coralClusterAnchor = null;
+      c.restAnchor = null;
+      c.burrowAnchor = null;
+      c.centerOffset = { x: bh.x, z: bh.z };
+      c.orbitR = r;
+      c.wanderR1 = 0.85;
+      c.wanderR2 = 0.45;
+      c.baseAngle = ang;
+      c.angle = ang;
+      c.baseDepth = depth;
+      c._inBlueHole = true;
+      c.root.position.set(bh.x + Math.cos(ang) * r, depth, bh.z + Math.sin(ang) * r);
+    }
+
+    // 2) 초롱아귀 3마리: 블루홀 암흑 중하층 (수심 -30m ~ -44m)
+    const anglers = bySpecies('angler');
+    for (let i = 0; i < anglers.length; i++) {
+      const c = anglers[i];
+      const ang = (i / Math.max(1, anglers.length)) * Math.PI * 2 + 1.45;
+      const r = 4.2 + (i % 3) * 1.7;
+      const depth = -31.0 - (i % 3) * 6.0;
+      c.coralClusterAnchor = null;
+      c.restAnchor = null;
+      c.burrowAnchor = null;
+      c.centerOffset = { x: bh.x, z: bh.z };
+      c.orbitR = r;
+      c.wanderR1 = 0.75;
+      c.wanderR2 = 0.40;
+      c.baseAngle = ang;
+      c.angle = ang;
+      c.baseDepth = depth;
+      c._inBlueHole = true;
+      c.root.position.set(bh.x + Math.cos(ang) * r, depth, bh.z + Math.sin(ang) * r);
+    }
+
+    // 3) 산갈치 2마리: 블루홀 중앙 빛기둥 주변 (수심 -24m ~ -41m)
+    const oarfishes = bySpecies('oarfish');
+    for (let i = 0; i < oarfishes.length; i++) {
+      const c = oarfishes[i];
+      const ang = i * Math.PI + 0.35;
+      const r = 2.4 + (i % 2) * 1.5;
+      const depth = -26.0 - (i % 2) * 11.5;
+      c.centerOffset = { x: bh.x, z: bh.z };
+      c.orbitR = r;
+      c.wanderR1 = 0.65;
+      c.wanderR2 = 0.35;
+      c.baseAngle = ang;
+      c.angle = ang;
+      c.baseDepth = depth;
+      c._inBlueHole = true;
+      c.root.position.set(bh.x + Math.cos(ang) * r, depth, bh.z + Math.sin(ang) * r);
+    }
+
+    // 4) 동해 대왕문어 + 왕게: 침몰선 황동 선실 창문·갑판 거점(portholeAnchor)에 짝지어 배정!
+    const octos = bySpecies('octopus');
+    const kingCrabs = bySpecies('redkingcrab');
+    if (ship && ship.portholeAnchor && octos.length > 0 && kingCrabs.length > 0) {
+      const pa = ship.portholeAnchor;
+      const shipOcto = octos[octos.length - 1];
+      const shipCrab = kingCrabs[kingCrabs.length - 1];
+
+      shipOcto.burrowAnchor = null;
+      shipOcto.coralClusterAnchor = null;
+      shipOcto.restAnchor = null;
+      shipOcto.centerOffset = { x: pa.x, z: pa.z };
+      shipOcto.orbitR = 0.5;
+      shipOcto.baseDepth = pa.y - 0.15;
+      shipOcto._inBlueHole = true;
+      shipOcto._shipPortholeResident = true;
+      shipOcto._shipRivalCrab = shipCrab;
+      shipOcto.root.position.set(pa.x - pa.outX * 0.18, pa.y - 0.15, pa.z - pa.outZ * 0.18);
+      shipOcto.root.rotation.y = pa.rotY;
+
+      const crabX = pa.x + pa.outX * 2.2;
+      const crabZ = pa.z + pa.outZ * 2.2;
+      const crabGY = this.world.getGroundHeight(crabX, crabZ);
+      shipCrab.burrowAnchor = null;
+      shipCrab.coralClusterAnchor = null;
+      shipCrab.restAnchor = null;
+      shipCrab.centerOffset = { x: crabX, z: crabZ };
+      shipCrab.orbitR = 1.2;
+      shipCrab.baseDepth = crabGY + 0.22;
+      shipCrab._inBlueHole = true;
+      shipCrab._shipPortholeCrab = true;
+      shipCrab._shipRivalOcto = shipOcto;
+      shipCrab.root.position.set(crabX, crabGY + 0.22, crabZ);
+      shipCrab.root.rotation.y = Math.atan2(pa.x - crabX, pa.z - crabZ);
+    }
+
+    // 5) 향유고래(spermwhale): 블루홀 상공·중층(-25m ~ -34m)을 가로지르는 웅장한 회유 궤도 연결!
+    const sperms = bySpecies('spermwhale');
+    if (sperms.length > 0) {
+      const sw = sperms[0];
+      sw.centerOffset = { x: bh.x, z: bh.z };
+      sw.orbitR = 6.8;
+      sw.wanderR1 = 1.4;
+      sw.wanderR2 = 0.6;
+      sw.baseDepth = -28.5;
+      sw._inBlueHole = true;
+      sw._blueHolePatrolWhale = true;
+      sw.root.position.set(bh.x + 6.8, -28.5, bh.z);
+    }
+
+    // 6) 블루홀 입구 테두리 림(y = -11.5m ~ -14.8m) 은빛 소용돌이 어군 장식!
+    if (!this._blueHoleRimVortexBuilt && window.Game && Array.isArray(window.Game.FISH_CATALOG)) {
+      this._blueHoleRimVortexBuilt = true;
+      const silverSpec = window.Game.FISH_CATALOG.find(f => f && (f.id === 'anchovy' || f.id === 'mackerel'));
+      if (silverSpec) {
+        const vortexCount = 7;
+        for (let v = 0; v < vortexCount; v++) {
+          const vc = this._spawnSingleCreature(silverSpec, 901 + v * 7, 20 + v, null);
+          if (vc) {
+            const vAng = (v / vortexCount) * Math.PI * 2;
+            const vR = 13.4 + (v % 3) * 0.65;
+            const vDepth = -11.8 - (v % 3) * 1.1;
+            vc.schoolLeader = null;
+            vc.centerOffset = { x: bh.x, z: bh.z };
+            vc.orbitR = vR;
+            vc.wanderR1 = 0.35;
+            vc.wanderR2 = 0.20;
+            vc.dir = 1;
+            vc.speed = Math.max(0.58, vc.speed || 0.58);
+            vc.baseAngle = vAng;
+            vc.angle = vAng;
+            vc.baseDepth = vDepth;
+            vc._inBlueHole = true;
+            vc.root.position.set(bh.x + Math.cos(vAng) * vR, vDepth, bh.z + Math.sin(vAng) * vR);
+          }
         }
       }
     }
@@ -12218,6 +13020,329 @@ class SeaCreaturesManager {
       return true;
     }
 
+    // ⑦ 심해 덤보문어(dumbooctopus): 2단 귀 날개 유영 & 자동 손전등 눈부심 우산 가리기
+    if (id === 'dumbooctopus') {
+      const fl = playerState && playerState.flashlight;
+      let litByFlash = false;
+      if (fl && fl.active && fl.origin && fl.dir) {
+        const fx = curPos.x - fl.origin.x;
+        const fy = curPos.y - fl.origin.y;
+        const fz = curPos.z - fl.origin.z;
+        const fDist = Math.hypot(fx, fy, fz);
+        if (fDist > 0.25 && fDist <= 11.5) {
+          const dot = (fx * fl.dir.x + fy * fl.dir.y + fz * fl.dir.z) / fDist;
+          if (dot > 0.80) litByFlash = true;
+        }
+      }
+
+      const shyStart = c._dumboShyStart || 0;
+      const inShy = shyStart > 0 && (elapsed - shyStart) < 4.8;
+      if (inShy) {
+        const st = elapsed - shyStart;
+        const lookYaw = Math.atan2(px - curPos.x, pz - curPos.z);
+        const retreatX = curPos.x + (dxP / Math.max(0.5, horizDistP)) * 0.22;
+        const retreatZ = curPos.z + (dzP / Math.max(0.5, horizDistP)) * 0.22;
+        const gY = this._getCachedGroundY(c, retreatX, retreatZ);
+        const holdY = Math.max(gY + 0.85, (typeof c._dumboShyBaseY === 'number' ? c._dumboShyBaseY : curPos.y) + Math.sin(st * 3.2) * 0.08);
+
+        curPos.x += (retreatX - curPos.x) * Math.min(1, dt * 0.85);
+        curPos.y += (holdY - curPos.y) * Math.min(1, dt * 2.2);
+        curPos.z += (retreatZ - curPos.z) * Math.min(1, dt * 0.85);
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, lookYaw, Math.min(1, dt * 4.2));
+        // 0 ~ 3.8초: 몸을 살짝 뒤로 젖히고 우산 다리 막으로 얼굴 가리기 / 3.8 ~ 4.8초: 다리 사이로 빼꼼 눈치 보기
+        const targetPitch = st < 3.8 ? -0.28 : -0.08;
+        c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 5.0);
+
+        c._wildState = st < 3.8 ? 'dumbo_shy' : 'dumbo_peek';
+        c._wildPhaseT = st;
+        c._wildSpeedMult = 0.24;
+        c.aiBehavior = c._wildState;
+        setMoment(
+          true,
+          'dumbo_flashlight_shy',
+          '불빛에 얼굴 가린 덤보문어',
+          '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 빛이 낯설어 우산 같은 다리 막을 오므려 몸을 감싸곤 해요.'
+        );
+        return true;
+      }
+
+      if (shyStart > 0 && (elapsed - shyStart) >= 4.8) {
+        c._dumboShyStart = 0;
+        c._dumboFlashAcc = 0;
+        c._dumboShyCooldown = elapsed + 5.2;
+      }
+
+      if (litByFlash && elapsed >= (c._dumboShyCooldown || 0)) {
+        c._dumboFlashAcc = (c._dumboFlashAcc || 0) + dt;
+        if (c._dumboFlashAcc >= 0.40) {
+          c._dumboFlashAcc = 0;
+          c._dumboShyStart = elapsed;
+          c._dumboShyBaseY = curPos.y;
+          c._wildState = 'dumbo_shy';
+          c._wildPhaseT = 0;
+          c._wildSpeedMult = 0.24;
+          this.spawnSwimBubbles(
+            { x: curPos.x, y: curPos.y + 0.18, z: curPos.z },
+            3,
+            { minScale: 0.035, maxScale: 0.072, spread: 0.18, minVy: 0.45, maxVy: 0.95, opacity: 0.80, riseToSurface: false }
+          );
+          setMoment(
+            true,
+            'dumbo_flashlight_shy',
+            '불빛에 얼굴 가린 덤보문어',
+            '빛이 없는 깊은 심해에 사는 덤보문어는 밝은 빛이 낯설어 우산 같은 다리 막을 오므려 몸을 감싸곤 해요.'
+          );
+          return true;
+        }
+      } else {
+        c._dumboFlashAcc = Math.max(0, (c._dumboFlashAcc || 0) - dt * 1.5);
+      }
+
+      // 평상시: 침몰선 돛대·발광 산호 사이를 2단 귀 날개로 날아다니는 모습도 포착 가능
+      if (c._inBlueHole || curPos.y < -16.0) {
+        setMoment(
+          true,
+          'dumbo_ear_glide',
+          '귀 날개 파닥이는 덤보문어',
+          '심해 덤보문어는 아기 코끼리 같은 두 귀 지느러미를 8자로 파닥이며 우산 치마를 흔들어 물속을 날듯 유영해요.'
+        );
+        return false;
+      }
+    }
+
+    // ⑧ 초롱아귀(angler): 민트 발광 등불 살랑 유인(0~6.5초) -> 덥석 덮침 & 허탕 후 초롱대 축 늘어뜨리기(6.5~10.5초)
+    if (id === 'angler' && (c._inBlueHole || curPos.y < -18.0)) {
+      const cycleT = (elapsed + c.phase * 2.9) % 10.5;
+      const bh = (this.world && this.world.blueHole) ? this.world.blueHole : { x: 44.0, z: 44.0 };
+      const homeAng = (typeof c.baseAngle === 'number' ? c.baseAngle : c.phase) + Math.sin(elapsed * 0.11 + c.phase) * 0.35;
+      const homeR = Math.min(8.6, Math.max(3.2, c.orbitR || 4.8));
+      const baseX = (c.centerOffset ? c.centerOffset.x : bh.x) + Math.cos(homeAng) * homeR;
+      const baseZ = (c.centerOffset ? c.centerOffset.z : bh.z) + Math.sin(homeAng) * homeR;
+      const gY = this._getCachedGroundY(c, baseX, baseZ);
+      const baseY = Math.max(gY + 0.95, (c.baseDepth || -34.0) + Math.sin(elapsed * 0.7 + c.phase) * 0.22);
+
+      const faceYaw = (dist3DP < 14.5 ? Math.atan2(px - baseX, pz - baseZ) : (homeAng + Math.PI * 0.5))
+        + Math.sin(elapsed * 0.45 + c.phase) * 0.18;
+      const fwdX = Math.sin(c.root.rotation.y);
+      const fwdZ = Math.cos(c.root.rotation.y);
+
+      let tx = baseX;
+      let ty = baseY;
+      let tz = baseZ;
+      let targetPitch = 0.04;
+
+      if (cycleT < 6.5) {
+        c._anglerLungedThisCycle = false;
+        c._wildState = 'angler_lure';
+        c._wildSpeedMult = 0.18;
+        targetPitch = 0.05 + Math.sin(elapsed * 1.8 + c.phase) * 0.04;
+
+        // 눈앞 0.8m 발광 미끼 주변으로 작은 발광 플랑크톤·치어 불빛들이 홀린 듯 모여듦
+        c._anglerSparkAcc = (c._anglerSparkAcc || 0) + dt;
+        if (c._anglerSparkAcc >= 0.52) {
+          c._anglerSparkAcc = 0;
+          this.spawnSwimBubbles(
+            { x: curPos.x + fwdX * 0.80, y: curPos.y + 0.18, z: curPos.z + fwdZ * 0.80 },
+            2,
+            { minScale: 0.032, maxScale: 0.064, spread: 0.22, minVy: 0.08, maxVy: 0.22, opacity: 0.92, riseToSurface: false }
+          );
+        }
+      } else if (cycleT < 7.3) {
+        // 6.5초 순간 앞으로 덥석 튀어나가며 기포와 작은 불빛들이 사방으로 후다닥 흩어짐!
+        const lungeU = (cycleT - 6.5) / 0.8;
+        const surge = Math.sin(lungeU * Math.PI) * 0.78;
+        tx = baseX + fwdX * surge;
+        tz = baseZ + fwdZ * surge;
+        ty = baseY + 0.08 * Math.sin(lungeU * Math.PI);
+        targetPitch = -0.14 * Math.sin(lungeU * Math.PI);
+        c._wildState = 'angler_lunge';
+        c._wildSpeedMult = 1.15;
+
+        if (!c._anglerLungedThisCycle) {
+          c._anglerLungedThisCycle = true;
+          this.spawnSwimBubbles(
+            { x: curPos.x + fwdX * 0.82, y: curPos.y + 0.15, z: curPos.z + fwdZ * 0.82 },
+            6,
+            { minScale: 0.042, maxScale: 0.088, spread: 0.56, minVy: 0.55, maxVy: 1.45, opacity: 0.90, riseToSurface: false }
+          );
+        }
+      } else {
+        // 7.3 ~ 10.5초: 허탕을 치고 제자리에 멈춰 초롱대를 축 늘어뜨린 채 머쓱하게 지느러미만 파닥임
+        c._wildState = 'angler_miss';
+        c._wildSpeedMult = 0.22;
+        targetPitch = 0.12;
+      }
+
+      const moveRate = Math.min(1, dt * (c._wildState === 'angler_lunge' ? 6.5 : 2.2));
+      curPos.x += (tx - curPos.x) * moveRate;
+      curPos.y += (ty - curPos.y) * Math.min(1, dt * 2.8);
+      curPos.z += (tz - curPos.z) * moveRate;
+      c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, faceYaw, Math.min(1, dt * 2.6));
+      c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 4.5);
+      c._wildPhaseT = cycleT;
+      c.aiBehavior = c._wildState;
+
+      setMoment(
+        true,
+        'angler_lure_miss',
+        '등불 흔들다 허탕 친 초롱아귀',
+        '초롱아귀는 머리 위 발광 미끼를 살랑살랑 흔들어 먹이를 유인하지만, 심해에서는 눈치 빠른 물고기에게 허탕을 치기도 해요.'
+      );
+      return true;
+    }
+
+    // ⑨ 산갈치(oarfish): 블루홀 중앙 수직 빛기둥 구역에서 몸을 수직으로 곧게 세우는 신비로운 직립 유영 (22초 중 15초)
+    if (id === 'oarfish' && c._inBlueHole) {
+      const cycleT = (elapsed + c.phase * 4.1) % 22.0;
+      if (cycleT < 15.0) {
+        const bh = (this.world && this.world.blueHole) ? this.world.blueHole : { x: 44.0, z: 44.0 };
+        const pillarAng = (c.baseAngle || 0) + elapsed * 0.08 * (c.dir || 1);
+        const pillarR = 2.1 + (c.copyIdx % 2) * 1.35 + Math.sin(elapsed * 0.32 + c.phase) * 0.35;
+        const tx = bh.x + Math.cos(pillarAng) * pillarR;
+        const tz = bh.z + Math.sin(pillarAng) * pillarR;
+        const gY = this._getCachedGroundY(c, tx, tz);
+        const ty = Math.min(-21.5, Math.max(gY + 3.2, (c.baseDepth || -30.5) + Math.sin(elapsed * 0.44 + c.phase) * 1.55));
+
+        curPos.x += (tx - curPos.x) * Math.min(1, dt * 1.6);
+        curPos.y += (ty - curPos.y) * Math.min(1, dt * 1.8);
+        curPos.z += (tz - curPos.z) * Math.min(1, dt * 1.6);
+
+        const slowYaw = pillarAng + Math.PI * 0.5 * (c.dir || 1);
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, slowYaw, Math.min(1, dt * 2.0));
+        // 산갈치 머리(+Z)가 위쪽 수면 빛기둥(+Y)을 우러러보고 은빛 리본 몸통이 아래로 곧게 드리워지는 실제 직립 유영 각도!
+        const verticalPitch = -Math.PI * 0.47;
+        c.root.rotation.x += (verticalPitch - c.root.rotation.x) * Math.min(1, dt * 2.8);
+        c._wildRollOverride = Math.sin(elapsed * 0.55 + c.phase) * 0.04;
+        c._wildState = 'oarfish_vertical';
+        c._wildPhaseT = cycleT;
+        c._wildSpeedMult = 0.32;
+        c.aiBehavior = 'oarfish_vertical';
+
+        setMoment(
+          true,
+          'oarfish_light_pillar',
+          '빛기둥 속 수직 유영 산갈치',
+          '전설의 심해어 산갈치는 실제로 바닷속에서 몸을 수직으로 곧게 세우고 등지느러미만 물결치며 위쪽의 먹이 그림자를 올려다봐요.'
+        );
+        return true;
+      }
+    }
+
+    // ⑩ 침몰선 황동 창문 집주인 동해 대왕문어(octopus) · 왕게(redkingcrab) 16초 주기 영역 신경전
+    if ((c._shipPortholeResident || c._shipPortholeCrab) && this.world && this.world.sunkenShip && this.world.sunkenShip.portholeAnchor) {
+      const pa = this.world.sunkenShip.portholeAnchor;
+      const cycleT = elapsed % 16.0;
+      const isShooPhase = cycleT >= 6.2 && cycleT < 10.8;
+
+      if (c._shipPortholeResident) {
+        const peekOut = isShooPhase ? 0.10 : -0.16;
+        const tx = pa.x + pa.outX * peekOut;
+        const tz = pa.z + pa.outZ * peekOut;
+        const ty = pa.y - 0.14 + Math.sin(elapsed * 1.5 + c.phase) * 0.03;
+
+        curPos.x += (tx - curPos.x) * Math.min(1, dt * 3.0);
+        curPos.y += (ty - curPos.y) * Math.min(1, dt * 3.0);
+        curPos.z += (tz - curPos.z) * Math.min(1, dt * 3.0);
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, pa.rotY, Math.min(1, dt * 4.0));
+        c.root.rotation.x += ((isShooPhase ? -0.06 : 0.04) - c.root.rotation.x) * Math.min(1, dt * 3.5);
+
+        if (isShooPhase) {
+          if (!c._octoShooBubbled) {
+            c._octoShooBubbled = true;
+            this.spawnSwimBubbles(
+              { x: pa.x + pa.outX * 0.45, y: pa.y - 0.05, z: pa.z + pa.outZ * 0.45 },
+              3,
+              { minScale: 0.038, maxScale: 0.075, spread: 0.20, minVy: 0.45, maxVy: 0.95, opacity: 0.84, riseToSurface: false }
+            );
+          }
+          c._wildState = 'ship_octo_shoo';
+        } else {
+          c._octoShooBubbled = false;
+          c._wildState = 'ship_octo_home';
+        }
+        c._wildPhaseT = cycleT;
+        c._wildSpeedMult = isShooPhase ? 0.55 : 0.18;
+        c.aiBehavior = c._wildState;
+
+        setMoment(
+          cycleT < 13.5,
+          'shipwreck_porthole_standoff',
+          '침몰선 창문 집주인 신경전',
+          '영리한 대왕문어는 침몰선 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
+        );
+        return true;
+      }
+
+      if (c._shipPortholeCrab) {
+        let distFromWindow = 2.65;
+        if (cycleT < 6.2) {
+          // 0 ~ 6.2초: 선실 창문 앞까지 옆걸음질 치며 슬금슬금 접근
+          const u = cycleT / 6.2;
+          distFromWindow = 2.65 - u * 1.45;
+          c._wildState = 'ship_crab_approach';
+          c._wildSpeedMult = 0.65;
+        } else if (cycleT < 10.8) {
+          // 6.2 ~ 10.8초: 문어 앞다리에 밀려 두 집게발을 번쩍 치켜들며 뒤로 총총 후퇴!
+          const u = Math.min(1, (cycleT - 6.2) / 4.2);
+          distFromWindow = 1.20 + u * 1.50;
+          c._wildState = 'ship_crab_defend';
+          c._wildSpeedMult = 0.92;
+        } else {
+          distFromWindow = 2.70;
+          c._wildState = 'ship_crab_idle';
+          c._wildSpeedMult = 0.16;
+        }
+
+        const tanX = pa.outZ;
+        const tanZ = -pa.outX;
+        const sideStep = Math.sin(elapsed * (isShooPhase ? 8.5 : 4.2)) * (cycleT < 10.8 ? 0.14 : 0.03);
+        const tx = pa.x + pa.outX * distFromWindow + tanX * sideStep;
+        const tz = pa.z + pa.outZ * distFromWindow + tanZ * sideStep;
+        const gY = this._getCachedGroundY(c, tx, tz);
+        const ty = Math.max(gY + 0.18, pa.y - 0.55);
+
+        curPos.x += (tx - curPos.x) * Math.min(1, dt * (isShooPhase ? 3.8 : 2.4));
+        curPos.y += (ty - curPos.y) * Math.min(1, dt * 3.5);
+        curPos.z += (tz - curPos.z) * Math.min(1, dt * (isShooPhase ? 3.8 : 2.4));
+        const lookAtOctoYaw = Math.atan2(pa.x - curPos.x, pa.z - curPos.z);
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, lookAtOctoYaw, Math.min(1, dt * 4.5));
+        c.root.rotation.x += ((isShooPhase ? -0.16 : 0) - c.root.rotation.x) * Math.min(1, dt * 4.5);
+        c._wildRollOverride = cycleT < 10.8 ? Math.sin(elapsed * 9.5) * 0.06 : 0;
+        c._wildPhaseT = cycleT;
+        c.aiBehavior = c._wildState;
+
+        setMoment(
+          cycleT < 13.5,
+          'shipwreck_porthole_standoff',
+          '침몰선 창문 집주인 신경전',
+          '영리한 대왕문어는 침몰선 틈새를 아늑한 집으로 삼고, 기어오는 게를 다리 끝으로 살며시 밀어내며 보금자리를 지켜요.'
+        );
+        return true;
+      }
+    }
+
+    // ⑪ 향유고래(spermwhale): 블루홀 상공·절벽 외곽 심연을 유유히 가로지를 때 심해 공명 기포 & 순간 포착 연동
+    if (id === 'spermwhale' && (c._blueHolePatrolWhale || curPos.y < -20.0) && dist3DP <= 25.0) {
+      c._spermResonanceAcc = (c._spermResonanceAcc || 0) + dt;
+      if (c._spermResonanceAcc >= 1.35) {
+        c._spermResonanceAcc = 0;
+        const fwdX = Math.sin(c.root.rotation.y);
+        const fwdZ = Math.cos(c.root.rotation.y);
+        this.spawnSwimBubbles(
+          { x: curPos.x + fwdX * 2.1, y: curPos.y + 0.55, z: curPos.z + fwdZ * 2.1 },
+          4,
+          { minScale: 0.065, maxScale: 0.145, spread: 0.42, minVy: 0.65, maxVy: 1.35, opacity: 0.85, riseToSurface: false }
+        );
+      }
+      setMoment(
+        true,
+        'spermwhale_abyss_dive',
+        '블루홀 심연을 가르는 향유고래',
+        '향유고래는 숨 한 번을 참고 수심 2,000m 암흑 심해까지 내려가 대왕오징어를 찾아 유영하는 심해 잠수의 제왕이에요.'
+      );
+      return false;
+    }
+
     setMoment(false);
     return false;
   }
@@ -12419,9 +13544,128 @@ class SeaCreaturesManager {
         }
       }
     }
+
+    // 9) 심해 덤보문어: 손전등 눈부심 우산 가리기 & 빼꼼 눈치 보기 (8개 3단 우산 다리 + 2단 귀 날개 쫑긋 파닥임)
+    if (c.speciesId === 'dumbooctopus' && (state === 'dumbo_shy' || state === 'dumbo_peek')) {
+      const isPeek = state === 'dumbo_peek';
+      if (Array.isArray(anim.octoArms)) {
+        for (let k = 0; k < anim.octoArms.length; k++) {
+          const oa = anim.octoArms[k];
+          if (!oa || !oa.base) continue;
+          const isFrontFace = (k >= 2 && k <= 5);
+          const isCenterPair = (k === 3 || k === 4);
+          if (isPeek && isCenterPair) {
+            // 3.8초 이후: 정면 두 다리 틈을 살짝 벌려 눈동자만 빼꼼 내밀기
+            oa.base.rotation.set(-0.56 + Math.sin(elapsed * 4.5 + k) * 0.06, oa.baseRotY * 1.28, 0);
+            if (oa.mid) oa.mid.rotation.set(-0.44, 0, 0);
+            if (oa.tip) oa.tip.rotation.set(-0.32, 0, 0);
+          } else if (isFrontFace) {
+            // 앞쪽 다리 막을 위로 동그랗게 말아 올려 얼굴과 눈을 폭 감싸 가림
+            oa.base.rotation.set(-1.12 + Math.sin(elapsed * 5.0 + k * 0.6) * 0.05, oa.baseRotY * 0.62, 0);
+            if (oa.mid) oa.mid.rotation.set(-0.82, 0, 0);
+            if (oa.tip) oa.tip.rotation.set(-0.58, 0, 0);
+          } else {
+            oa.base.rotation.set(-0.70 + Math.sin(elapsed * 4.6 + k) * 0.05, oa.baseRotY, 0);
+            if (oa.mid) oa.mid.rotation.set(-0.52, 0, 0);
+            if (oa.tip) oa.tip.rotation.set(-0.36, 0, 0);
+          }
+        }
+      }
+      if (anim.finL && anim.finR) {
+        const shyWave = elapsed * 13.8 + c.phase;
+        const flapZ = Math.sin(shyWave) * 0.52;
+        const pitchX = Math.cos(shyWave) * 0.22;
+        anim.finL.rotation.set(pitchX, 0.12, flapZ);
+        anim.finR.rotation.set(pitchX, -0.12, -flapZ);
+        if (anim.earTipL && anim.earTipR) {
+          const tipFlap = Math.sin(shyWave - 0.78) * 0.45;
+          anim.earTipL.rotation.set(0.10, 0, tipFlap);
+          anim.earTipR.rotation.set(0.10, 0, -tipFlap);
+        }
+      }
+      if (anim.mantleRoot) {
+        anim.mantleRoot.scale.set(0.95, 1.06, 0.95);
+      }
+    }
+
+    // 10) 초롱아귀: 민트 등불 살랑 유인 & 허탕 후 초롱대 축 늘어뜨리기
+    if (c.speciesId === 'angler' && anim.lurePivot) {
+      if (state === 'angler_lure') {
+        anim.lurePivot.rotation.z = Math.sin(elapsed * 4.2 + c.phase) * 0.38;
+        anim.lurePivot.rotation.x = -0.14 + Math.cos(elapsed * 3.1 + c.phase) * 0.18;
+      } else if (state === 'angler_lunge') {
+        anim.lurePivot.rotation.z = 0;
+        anim.lurePivot.rotation.x = -0.32;
+      } else if (state === 'angler_miss') {
+        // 허탕을 치고 머쓱하게 초롱대를 아래로 축 늘어뜨린 채 가슴지느러미만 파닥임
+        anim.lurePivot.rotation.x = 0.64 + Math.sin(elapsed * 2.4 + c.phase) * 0.05;
+        anim.lurePivot.rotation.z = Math.sin(elapsed * 1.9 + c.phase) * 0.06;
+        if (anim.finL && anim.finR) {
+          const fl = Math.sin(elapsed * 12.6 + c.phase) * 0.36;
+          anim.finL.rotation.set(0.12, 0, fl);
+          anim.finR.rotation.set(0.12, 0, -fl);
+        }
+      }
+    }
+
+    // 11) 산갈치: 빛기둥 속 수직 직립 유영 (몸통은 고요히 곧게 서고 루비 왕관 갈기·노 모양 배지느러미만 유려하게 너울!)
+    if (c.speciesId === 'oarfish' && state === 'oarfish_vertical') {
+      if (Array.isArray(anim.spineBones)) {
+        for (let b = 0; b < anim.spineBones.length; b++) {
+          anim.spineBones[b].rotation.y *= 0.14;
+        }
+      }
+      if (Array.isArray(anim.crownPivots)) {
+        for (let cr = 0; cr < anim.crownPivots.length; cr++) {
+          const cp = anim.crownPivots[cr];
+          if (!cp) continue;
+          cp.rotation.x = -0.10 + Math.sin(elapsed * 2.6 - cr * 0.52 + c.phase) * 0.22;
+          cp.rotation.z = Math.cos(elapsed * 2.0 - cr * 0.58 + c.phase) * 0.18;
+        }
+      }
+      if (anim.pelvicOarL && anim.pelvicOarR) {
+        const pWave = elapsed * 2.1 + c.phase;
+        anim.pelvicOarL.rotation.set(-0.22 + Math.sin(pWave) * 0.20, 0, 0.24 + Math.cos(pWave * 0.9) * 0.16);
+        anim.pelvicOarR.rotation.set(-0.22 + Math.sin(pWave + 0.5) * 0.20, 0, -0.24 - Math.cos(pWave * 0.9 + 0.5) * 0.16);
+        if (anim.pelvicOarTipL && anim.pelvicOarTipR) {
+          anim.pelvicOarTipL.rotation.set(Math.sin(pWave - 0.85) * 0.28, 0, Math.cos(pWave * 0.9 - 0.75) * 0.24);
+          anim.pelvicOarTipR.rotation.set(Math.sin(pWave - 0.35) * 0.28, 0, -Math.cos(pWave * 0.9 - 0.25) * 0.24);
+        }
+      }
+    }
+
+    // 12) 침몰선 선실 창문 대왕문어 앞다리 밀어내기 & 왕게 양 집게발 번쩍 방어!
+    if (c.speciesId === 'octopus' && (state === 'ship_octo_shoo' || state === 'ship_octo_home') && Array.isArray(anim.octoArms)) {
+      const isShoo = state === 'ship_octo_shoo';
+      for (let k = 0; k < anim.octoArms.length; k++) {
+        const oa = anim.octoArms[k];
+        if (!oa || !oa.base || !oa.tip) continue;
+        // 정면(+Z, 창밖 왕게 방향) 앞다리 2개(k === 3, 4)를 창밖으로 쭉 뻗어 살며시 밀어냄!
+        if (isShoo && (k === 3 || k === 4)) {
+          const pushWave = Math.sin(elapsed * 5.6 + (k === 3 ? 0 : 0.9));
+          oa.base.rotation.set(-0.58 + pushWave * 0.15, oa.baseRotY * 0.48, 0);
+          oa.tip.rotation.set(-0.34 + Math.cos(elapsed * 5.6 + k) * 0.24, Math.sin(elapsed * 4.2 + k) * 0.14, 0);
+        } else {
+          const cozyBreath = Math.sin(elapsed * 1.8 + k * 0.8) * 0.06;
+          oa.base.rotation.set(0.32 + cozyBreath, oa.baseRotY, 0);
+          oa.tip.rotation.set(0.24 + cozyBreath, 0, 0);
+        }
+      }
+    }
+    if (c.speciesId === 'redkingcrab' && anim.finL && anim.finR) {
+      if (state === 'ship_crab_defend') {
+        const defWave = Math.sin(elapsed * 10.5) * 0.14;
+        anim.finL.rotation.set(-0.88 + defWave, 0.16, 0.36);
+        anim.finR.rotation.set(-0.88 - defWave, -0.16, -0.36);
+      } else if (state === 'ship_crab_approach') {
+        const stepClaw = Math.sin(elapsed * 5.2) * 0.10;
+        anim.finL.rotation.set(-0.22 + stepClaw, 0, 0.12);
+        anim.finR.rotation.set(-0.22 - stepClaw, 0, -0.12);
+      }
+    }
   }
 
-  // 카메라 시야 내 현재 활성화된 가장 가까운 야생 자연 생태 순간 감지 (20m, NDC 0.94 완화)
+  // 카메라 시야 내 현재 활성화된 가장 가까운 야생 자연 생태 순간 감지 (일반 20.5m / 향유고래 24m, NDC 0.94 완화)
   getNearestActiveWildMoment(playerPos, camera) {
     if (this.activeSpace !== 'public' || !playerPos || !camera || !Array.isArray(this.creatures)) {
       return null;
@@ -12441,7 +13685,8 @@ class SeaCreaturesManager {
       const dy = c.root.position.y - playerPos.y;
       const dz = c.root.position.z - playerPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 20.0) continue;
+      const maxDist = c.speciesId === 'spermwhale' ? 24.0 : 20.5;
+      if (dist > maxDist) continue;
 
       const ndc = this._tmpWildNdc.copy(c.root.position).project(camera);
       if (ndc.z <= 0 || ndc.z >= 1) continue;
@@ -12463,7 +13708,7 @@ class SeaCreaturesManager {
     return best;
   }
 
-  // 반경 19m 이내 가장 가까운 활성 자연 생태 순간 방향·시야 레이더 (현장 1줄 안내용)
+  // 반경 19.5m(향유고래 23m) 이내 가장 가까운 활성 자연 생태 순간 방향·시야 레이더 (현장 1줄 안내용, '위쪽' 수직 방향 포함)
   getNearestWildMomentRadar(playerPos, camera) {
     if (this.activeSpace !== 'public' || !playerPos || !camera || !Array.isArray(this.creatures)) {
       return null;
@@ -12501,14 +13746,17 @@ class SeaCreaturesManager {
       const dy = c.root.position.y - playerPos.y;
       const dz = c.root.position.z - playerPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 19.0) continue;
+      const maxRadarDist = c.speciesId === 'spermwhale' ? 23.0 : 19.5;
+      if (dist > maxRadarDist) continue;
 
       const ndc = this._tmpWildNdc.copy(c.root.position).project(camera);
       const inView = Boolean(ndc.z > 0 && ndc.z < 1 && Math.abs(ndc.x) <= 0.94 && Math.abs(ndc.y) <= 0.94);
 
       const hDist = Math.hypot(dx, dz);
       let relDirKo = '앞쪽';
-      if (hDist > 0.25) {
+      if (dy > 3.5 && dy > hDist * 0.68) {
+        relDirKo = '위쪽';
+      } else if (hDist > 0.25) {
         const ux = dx / hDist;
         const uz = dz / hDist;
         const dotF = ux * fX + uz * fZ;
@@ -14121,7 +15369,7 @@ class SeaCreaturesManager {
         c._bankRoll = (c._bankRoll || 0) * 0.86;
 
         let wildMoved = false;
-        if (!isBuddy && !isSwimmingTogether && !c._isRiddenByLocalPlayer && !c.isAmbientRealmCreature && horizDistSqToPlayer < 40 * 40) {
+        if (!isBuddy && !isSwimmingTogether && !c._isRiddenByLocalPlayer && !c.isAmbientRealmCreature && horizDistSqToPlayer < 45 * 45) {
           wildMoved = this._updateWildEcologyMove(c, dt, elapsed, playerState, activeList);
         } else {
           c._wildState = null;
@@ -14416,7 +15664,7 @@ class SeaCreaturesManager {
 
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
             const isOceanDietNow = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
-            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && !this._isCoastalWildShowcaseSpecies(c.spec) && (
+            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && !c._inBlueHole && c.spec.shape !== 'penguin' && !this._isCoastalWildShowcaseSpecies(c.spec) && (
               isOceanDietNow
                 ? this._isPelagicOrDeepSpecies(c.spec, specBaseScale, sizeScale)
                 : (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta')
@@ -14426,7 +15674,7 @@ class SeaCreaturesManager {
               ? (c.centerOffset ? 5.5 : 26.8)
               : (isWildLargeDeep
                   ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
-                  : (c.centerOffset ? 5.5 : 25.0));
+                  : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0)));
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
               ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / activeCruiseRadius
@@ -14730,6 +15978,20 @@ class SeaCreaturesManager {
               anim.finL.rotation.set(-1.50 + feather, -flap, 0.14);
               anim.finR.rotation.set(-1.50 + feather, flap, -0.14);
             }
+          } else if (c.spec.shape === 'dumbo') {
+            // 심해 덤보문어: 2단 귀 날개의 8자 유영 파동(상하 날갯짓 + 앞뒤 피칭 페더링 + 날개 끝 지연 웨이브)!
+            const ePhase = t * 0.88;
+            const flapZ = Math.sin(ePhase) * 0.44;
+            const pitchX = Math.cos(ePhase) * 0.28;
+            const sweepY = Math.sin(ePhase * 0.5) * 0.14;
+            anim.finL.rotation.set(pitchX, sweepY, flapZ);
+            anim.finR.rotation.set(pitchX, -sweepY, -flapZ);
+            if (anim.earTipL && anim.earTipR) {
+              const tipFlap = Math.sin(ePhase - 0.92) * 0.38;
+              const tipPitch = Math.cos(ePhase - 0.72) * 0.20;
+              anim.earTipL.rotation.set(tipPitch, 0, tipFlap);
+              anim.earTipR.rotation.set(tipPitch, 0, -tipFlap);
+            }
           } else if (c.spec.shape === 'seabird') {
             const breath = 0.015 + Math.sin(t * 0.55) * 0.015;
             anim.finL.rotation.z = breath;
@@ -14847,20 +16109,51 @@ class SeaCreaturesManager {
       }
       if (anim.spineBones && anim.spineBones.length >= 5) {
         const sh = c.spec.shape;
-        const waveT = sh === 'oarfish' ? t * 0.72 : (sh === 'ribbon' ? t * 0.86 : t * 0.92);
-        const phaseStep = sh === 'ribbon' ? 1.05 : (sh === 'oarfish' ? 1.10 : 1.15);
-        const amps = sh === 'ribbon'
-          ? [0.025, 0.085, 0.155, 0.235, 0.31]
-          : (sh === 'oarfish'
-              ? [0.025, 0.075, 0.145, 0.215, 0.275]
-              : (sh === 'eel_short'
-                  ? [0.025, 0.055, 0.095, 0.135, 0.175]
-                  : [0.045, 0.115, 0.195, 0.275, 0.345]));
-        let prevTheta = 0;
-        for (let b = 0; b < anim.spineBones.length; b++) {
-          const theta = Math.sin(waveT - b * phaseStep) * amps[Math.min(b, amps.length - 1)];
-          anim.spineBones[b].rotation.y = theta - prevTheta;
-          prevTheta = theta;
+        if (sh === 'oarfish' && anim.spineBones.length >= 10) {
+          // 실제 산갈치 유영: 12-본 척추는 아주 완만하고 우아한 비단 곡선만 그림(등지느러미 셰이더 3.5파장이 추진력!)
+          const waveT = t * 0.52;
+          const nB = anim.spineBones.length;
+          let prevTheta = 0;
+          for (let b = 0; b < nB; b++) {
+            const frac = b / Math.max(1, nB - 1);
+            const amp = 0.012 + 0.073 * Math.pow(frac, 1.25);
+            const theta = Math.sin(waveT - b * 0.42) * amp;
+            anim.spineBones[b].rotation.y = theta - prevTheta;
+            prevTheta = theta;
+          }
+          if (Array.isArray(anim.crownPivots)) {
+            for (let cr = 0; cr < anim.crownPivots.length; cr++) {
+              const cp = anim.crownPivots[cr];
+              if (!cp) continue;
+              cp.rotation.x = Math.sin(elapsed * 2.1 - cr * 0.48 + c.phase) * 0.14;
+              cp.rotation.z = Math.cos(elapsed * 1.7 - cr * 0.55 + c.phase) * 0.11;
+            }
+          }
+          if (anim.pelvicOarL && anim.pelvicOarR) {
+            const oWave = elapsed * 1.85 + c.phase;
+            anim.pelvicOarL.rotation.set(Math.sin(oWave) * 0.14, 0, Math.cos(oWave * 0.85) * 0.12);
+            anim.pelvicOarR.rotation.set(Math.sin(oWave + 0.45) * 0.14, 0, -Math.cos(oWave * 0.85 + 0.45) * 0.12);
+            if (anim.pelvicOarTipL && anim.pelvicOarTipR) {
+              anim.pelvicOarTipL.rotation.set(Math.sin(oWave - 0.95) * 0.22, 0, Math.cos(oWave * 0.85 - 0.85) * 0.18);
+              anim.pelvicOarTipR.rotation.set(Math.sin(oWave - 0.50) * 0.22, 0, -Math.cos(oWave * 0.85 - 0.40) * 0.18);
+            }
+          }
+        } else {
+          const waveT = sh === 'oarfish' ? t * 0.72 : (sh === 'ribbon' ? t * 0.86 : t * 0.92);
+          const phaseStep = sh === 'ribbon' ? 1.05 : (sh === 'oarfish' ? 1.10 : 1.15);
+          const amps = sh === 'ribbon'
+            ? [0.025, 0.085, 0.155, 0.235, 0.31]
+            : (sh === 'oarfish'
+                ? [0.025, 0.075, 0.145, 0.215, 0.275]
+                : (sh === 'eel_short'
+                    ? [0.025, 0.055, 0.095, 0.135, 0.175]
+                    : [0.045, 0.115, 0.195, 0.275, 0.345]));
+          let prevTheta = 0;
+          for (let b = 0; b < anim.spineBones.length; b++) {
+            const theta = Math.sin(waveT - b * phaseStep) * amps[Math.min(b, amps.length - 1)];
+            anim.spineBones[b].rotation.y = theta - prevTheta;
+            prevTheta = theta;
+          }
         }
       } else if (anim.segments) {
         for (let s = 0; s < anim.segments.length; s++) {
@@ -14868,12 +16161,28 @@ class SeaCreaturesManager {
           anim.segments[s].rotation.y = Math.cos(t - s * 0.68) * 0.18;
         }
       }
+      if (anim.lurePivot) {
+        anim.lurePivot.rotation.z = Math.sin(elapsed * 2.8 + c.phase) * 0.14;
+        anim.lurePivot.rotation.x = Math.cos(elapsed * 2.1 + c.phase) * 0.08;
+      }
+      if (anim.mantleRoot && c.spec.shape === 'dumbo') {
+        // 덤보문어 말랑한 벨 호흡(bellPulse)
+        const bPulse = Math.sin(t * 0.88 - 0.35);
+        anim.mantleRoot.scale.set(1 + bPulse * 0.065, 1 - bPulse * 0.055, 1 + bPulse * 0.065);
+      }
       if (anim.octoArms && anim.octoArms.length) {
+        const isDumboBell = c.spec.shape === 'dumbo';
         const isCozyBurrow = c.aiBehavior === 'hiding_burrow';
         const isPotBurrow = isCozyBurrow && c.burrowAnchor && c.burrowAnchor.kind === 'pot';
         for (let k = 0; k < anim.octoArms.length; k++) {
           const oa = anim.octoArms[k];
-          if (isCozyBurrow) {
+          if (isDumboBell) {
+            // 덤보문어 우산 치마: 해파리 우산처럼 말랑하게 수축·이완하며 3단 물결!
+            const uPulse = Math.sin(t * 0.88 - 0.55 + Math.sin(k * 0.78) * 0.25);
+            oa.base.rotation.set(0.08 + uPulse * 0.16, oa.baseRotY, 0);
+            if (oa.mid) oa.mid.rotation.set(0.10 + Math.sin(t * 0.88 - 1.15) * 0.20, 0, 0);
+            if (oa.tip) oa.tip.rotation.set(-0.08 + Math.sin(t * 0.88 - 1.75) * 0.22, 0, 0);
+          } else if (isCozyBurrow) {
             // 항아리·바위굴 속에 숨었을 때 다리를 몸 아래로 포근하게 감싸 안음!
             const tuck = isPotBurrow ? 0.56 : 0.36;
             const breath = Math.sin(t * 0.48 + k * 0.85) * 0.06;
@@ -15363,6 +16672,7 @@ class SeaCreaturesManager {
               const b = list[j];
               if (a.isStaticCoral && b.isStaticCoral) continue;
               if (a._otterPartner === b || b._otterPartner === a) continue;
+              if (a._shipRivalCrab === b || b._shipRivalOcto === a || b._shipRivalCrab === a || a._shipRivalOcto === b) continue;
               if ((a._snugglingCoral && b.isStaticCoral) || (b._snugglingCoral && a.isStaticCoral)) continue;
 
               const posB = b.root.position;

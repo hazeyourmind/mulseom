@@ -655,6 +655,9 @@ class IslandOceanWorld {
     this._mTmpColB = new window.THREE.Color();
     this._mTmpColC = new window.THREE.Color();
     this.iceberg = null;
+    this.blueHole = { x: 44.0, z: 44.0, rimRadius: 16.5, pitRadius: 11.2, bottomY: -47.5 };
+    this.sunkenShip = null;
+    this._blueHoleShafts = [];
     this.dalsuMerchant = null;
     this.axolotlFortuneTeller = null;
     this.cocoQuestOtter = null;
@@ -683,6 +686,7 @@ class IslandOceanWorld {
       this.placeSanctuaryDecor('lantern_stall', -2.43, -4.33, 25.55, true, 'public');
     }
     this._buildIcebergRest(-42.0, -38.0);
+    try { this._buildBlueHoleAndSunkenShip(); } catch (e) { console.warn('BlueHole sunken ship build warning:', e); }
     try { this._buildCoralSanctuary(); } catch (e) { console.warn('Sanctuary build warning:', e); }
     this.secretSpots = [];
     try { this._buildTreasureNodes(); } catch (e) { console.warn('Treasure build warning:', e); }
@@ -1522,6 +1526,32 @@ class IslandOceanWorld {
       const u = (dSpring - 4.0) / (8.5 - 4.0);
       const w = 0.5 - 0.5 * Math.cos(u * Math.PI);
       return springFlatY * (1 - w) + baseH * w;
+    }
+
+    // 남동쪽 외해(44.0, 44.0) 수심 -47.5m 수직 원형 블루홀 심연 지형!
+    const dHole = Math.hypot(x - 44.0, z - 44.0);
+    if (dHole < 21.5) {
+      const rimY = -11.8;
+      const bottomY = -47.5;
+      if (dHole >= 15.2) {
+        // 15.2 ~ 21.5m: 주변 해저에서 자연스러운 원형 산호 절벽 테두리(림 최고점 약 -11.8m)로 완만히 융기
+        const u = (dHole - 15.2) / (21.5 - 15.2);
+        const w = 0.5 - 0.5 * Math.cos(u * Math.PI);
+        return rimY * (1 - w) + baseH * w;
+      }
+      if (dHole > 9.8) {
+        // 9.8 ~ 15.2m: C1 연속 코사인·거듭제곱 절벽 곡선으로 -11.8m -> -47.5m 수직 협곡 낙하 + 자연 암반 단차
+        const u = (dHole - 9.8) / (15.2 - 9.8);
+        const s = 0.5 - 0.5 * Math.cos(u * Math.PI);
+        const cliffCurve = Math.pow(s, 1.32);
+        const angH = Math.atan2(z - 44.0, x - 44.0);
+        const rockLedge = (Math.sin(angH * 11.0 + dHole * 1.35) * 0.55 + Math.cos(angH * 7.0 - dHole * 0.9) * 0.35) * Math.sin(u * Math.PI);
+        return bottomY + (rimY - bottomY) * cliffCurve + rockLedge;
+      }
+      // dHole <= 9.8m: 수심 -47.5m 고요한 심연 모래 분지 (침몰선 중앙 둔덕 살짝 포함)
+      const shipMound = 0.42 * Math.exp(-(dHole * dHole) / 28.0);
+      const sandRipple = Math.sin(x * 0.45 + z * 0.32) * 0.12;
+      return bottomY + shipMound + sandRipple;
     }
 
     return baseH;
@@ -2516,7 +2546,7 @@ class IslandOceanWorld {
   _buildTerrain() {
     const THREE = window.THREE;
     const diskRadius = 216;
-    const segs = 192;
+    const segs = 240;
     const geo = new THREE.PlaneGeometry(diskRadius * 2, diskRadius * 2, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -2524,7 +2554,7 @@ class IslandOceanWorld {
     const colors = new Float32Array(pos.count * 3);
 
     const isFantasyBiome = this._isOceanRideAndFantasyBiomeFeatureOn();
-    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 수심 3단계(산호 라군 선반 -> 중수심 코발트 드롭오프 -> 심해 인디고 해구) 깊이감 있는 해저 바닥!
+    // 따스한 크림 베이지 해변 모래결에서 얕은 물가 젖은 모래 → 수심 3단계 + 블루홀 칠흑 심연 현무암 그라데이션!
     const colCrownSand = new THREE.Color('#fcf5e6');
     const colDrySand = new THREE.Color('#f6e8cf');
     const colMidSand = new THREE.Color('#ebd3b0');
@@ -2533,6 +2563,9 @@ class IslandOceanWorld {
     const colShallowBed = new THREE.Color(isFantasyBiome ? '#7ee2e6' : '#82dce0');
     const colMidBed = isFantasyBiome ? new THREE.Color('#4fc0d6') : new THREE.Color('#5ec2d4');
     const colAbyssBed = isFantasyBiome ? new THREE.Color('#328eb6') : new THREE.Color('#44a4c0');
+    const colDeepBasalt = new THREE.Color('#16324f');
+    const colAbyssNavy = new THREE.Color('#091526');
+    const colPitInk = new THREE.Color('#040912');
     const tmp = new THREE.Color();
     const colWarmDuneTint = new THREE.Color('#e6c89c');
     const colCreamShellTint = new THREE.Color('#fff9ef');
@@ -2571,9 +2604,18 @@ class IslandOceanWorld {
       } else if (y > -12.5) {
         const t = Math.min(1, (-3.2 - y) / 9.3);
         tmp.copy(colShallowBed).lerp(colMidBed, t);
-      } else {
-        const t = Math.min(1, (-12.5 - y) / 16.5);
+      } else if (y > -22.0) {
+        const t = Math.min(1, (-12.5 - y) / 9.5);
         tmp.copy(colMidBed).lerp(colAbyssBed, t);
+      } else if (y > -30.5) {
+        const t = Math.min(1, (-22.0 - y) / 8.5);
+        tmp.copy(colAbyssBed).lerp(colDeepBasalt, t);
+      } else if (y > -39.0) {
+        const t = Math.min(1, (-30.5 - y) / 8.5);
+        tmp.copy(colDeepBasalt).lerp(colAbyssNavy, t);
+      } else {
+        const t = Math.min(1, (-39.0 - y) / 8.5);
+        tmp.copy(colAbyssNavy).lerp(colPitInk, t);
       }
 
       if (isFantasyBiome && y <= -0.8 && y > -19.5) {
@@ -5271,6 +5313,11 @@ class IslandOceanWorld {
   /**
    * activeSpace 상태와 무관하게 펭귄 빙하섬 영역 여부를 판정 (조개편지 배치·유지용)
    */
+  _isBlueHoleAbyssShellArea(x, z) {
+    if (!this.blueHole || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    return Math.hypot(x - this.blueHole.x, z - this.blueHole.z) <= 13.5;
+  }
+
   _isIcebergShellArea(x, z) {
     if (!this.iceberg || !Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (typeof this.getIcebergSurfaceY === 'function' && this.getIcebergSurfaceY(x, z) !== null) {
@@ -5283,7 +5330,10 @@ class IslandOceanWorld {
     const px = Number(x) || 0;
     const pz = Number(z) || 0;
 
-    // 0) 펭귄 빙하섬 위인 경우 크리스마스 트리 충돌 반경만 검사 (메인 해변 선베드·NPC와 무관하게 처리)
+    // 0) 펭귄 빙하섬 또는 블루홀 심연 바닥인 경우 해변 장애물 검사 생략
+    if (this._isBlueHoleAbyssShellArea(px, pz)) {
+      return false;
+    }
     if (this._isIcebergShellArea(px, pz)) {
       const treeWX = this.iceberg.x + (typeof this.iceberg.treeLocalX === 'number' ? this.iceberg.treeLocalX : -0.72);
       const treeWZ = this.iceberg.z + (typeof this.iceberg.treeLocalZ === 'number' ? this.iceberg.treeLocalZ : -0.82);
@@ -5768,7 +5818,16 @@ class IslandOceanWorld {
       sz = this.iceberg.z + 0.6;
     }
     const onIceberg = this._isIcebergShellArea(sx, sz);
-    if (onIceberg) {
+    const isAbyssShell = Boolean(!onIceberg && (opts.isAbyssShell || this._isBlueHoleAbyssShellArea(sx, sz)));
+    if (isAbyssShell && this.blueHole) {
+      const hdx = sx - this.blueHole.x;
+      const hdz = sz - this.blueHole.z;
+      const hr = Math.hypot(hdx, hdz);
+      if (hr > 11.8 && hr > 0.001) {
+        sx = this.blueHole.x + (hdx / hr) * 11.8;
+        sz = this.blueHole.z + (hdz / hr) * 11.8;
+      }
+    } else if (onIceberg) {
       const ice = this.iceberg;
       const idx = sx - ice.x;
       const idz = sz - ice.z;
@@ -5820,7 +5879,7 @@ class IslandOceanWorld {
 
     const groundY = onIceberg
       ? (this.getIcebergSurfaceY(sx, sz) ?? (1.88 + (this.iceberg.bobOffset || 0)))
-      : Math.max(0.02, this.getGroundHeight(sx, sz));
+      : (isAbyssShell ? this.getGroundHeight(sx, sz) : Math.max(0.02, this.getGroundHeight(sx, sz)));
 
     if (this.droppedShells.length >= 160) {
       // 읽지 않은 메시지 조개는 지우지 않고 일반 조개부터 정리
@@ -5831,9 +5890,23 @@ class IslandOceanWorld {
     }
 
     const mesh = this._buildSingleShellOrnamentMesh(kindDef, Boolean(msgText));
+    if (isAbyssShell) {
+      const abyssShellMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#80ffdb'),
+        emissive: new THREE.Color('#64dfdf'),
+        emissiveIntensity: 0.72,
+        roughness: 0.25,
+        metalness: 0.12
+      });
+      mesh.traverse(child => {
+        if (child && child.isMesh && child !== mesh.userData.hitMesh) {
+          child.material = abyssShellMat;
+        }
+      });
+    }
     const stackLift = Math.min(0.06, overlapCount * 0.008);
     const rotY = fixedRotY !== null ? fixedRotY : Math.random() * Math.PI * 2;
-    const baseY = groundY + 0.014 + stackLift;
+    const baseY = groundY + (isAbyssShell ? 0.022 : 0.014) + stackLift;
     mesh.position.set(sx, baseY, sz);
     mesh.rotation.y = rotY;
 
@@ -5842,6 +5915,21 @@ class IslandOceanWorld {
     let washRing = null;
     if (msgText) {
       msgAura = this._buildShellLetterAura(Boolean(opts.isRead));
+      if (isAbyssShell) {
+        if (msgAura.userData.ringMat) {
+          msgAura.userData.ringMat.color.setHex(0x64dfdf);
+          msgAura.userData.ringMat.opacity = 0.86;
+        }
+        if (msgAura.userData.outerRingMat) {
+          msgAura.userData.outerRingMat.color.setHex(0x80ffdb);
+          msgAura.userData.outerRingMat.opacity = 0.65;
+        }
+        if (msgAura.userData.noteOrb && msgAura.userData.noteOrb.material) {
+          msgAura.userData.noteOrb.material.color.setHex(0x80ffdb);
+          msgAura.userData.noteOrb.material.emissive.setHex(0x38bdf8);
+          msgAura.userData.noteOrb.material.emissiveIntensity = 0.78;
+        }
+      }
       mesh.add(msgAura);
 
       const wGeo = this._washShellRingGeo || (this._washShellRingGeo = new THREE.RingGeometry(0.24, 0.40, 28));
@@ -5884,6 +5972,7 @@ class IslandOceanWorld {
       baseY,
       z: sz,
       onIceberg,
+      isAbyssShell,
       stackLift,
       rotY,
       mesh,
@@ -11843,6 +11932,7 @@ class IslandOceanWorld {
     const isExcluded = (px, pz, pad = 0) => {
       if (this.underwaterBubbleSpring && Math.hypot(px - this.underwaterBubbleSpring.x, pz - this.underwaterBubbleSpring.z) < 6.4 + pad) return true;
       if (this.hotSpring && Math.hypot(px - this.hotSpring.x, pz - this.hotSpring.z) < 4.5 + pad) return true;
+      if (this.blueHole && Math.hypot(px - this.blueHole.x, pz - this.blueHole.z) < 13.8 + pad) return true;
       return false;
     };
 
@@ -12405,6 +12495,11 @@ class IslandOceanWorld {
       }
     }
 
+    // 8. 블루홀 입구 테두리 림(dHole ≈ 15.5 ~ 18.0m) 발광 부채산호·테이블산호 원형 링 장식
+    tasks.push(() => {
+      this._buildBlueHoleRimCorals();
+    });
+
     // 마지막 작업: 수중 산호 그룹 정적 병합 및 완료 마킹
     tasks.push(() => {
       this._compactPublicUnderwaterCoralGroup();
@@ -12412,6 +12507,339 @@ class IslandOceanWorld {
     });
 
     this._underwaterBuildQueue = tasks;
+  }
+
+  // 블루홀 입구 테두리 림(dHole ≈ 15.5 ~ 18.0m)을 따라 피어나는 발광 부채산호·테이블산호 원형 링
+  _buildBlueHoleRimCorals() {
+    if (!this.blueHole || this._blueHoleRimBuilt) return;
+    this._blueHoleRimBuilt = true;
+    const THREE = window.THREE;
+    const bx = this.blueHole.x;
+    const bz = this.blueHole.z;
+    const targetGrp = this.publicUnderwaterCoralGroup || this.publicSpaceGroup;
+    const rimColors = ['#64dfdf', '#80ffdb', '#c7a4ff', '#96c8ff', '#ffa8ca', '#72efdd'];
+    const rimCount = 18;
+    for (let i = 0; i < rimCount; i++) {
+      const ang = (i / rimCount) * Math.PI * 2 + 0.14;
+      const r = 15.6 + (i % 3) * 1.1;
+      const rx = bx + Math.cos(ang) * r;
+      const rz = bz + Math.sin(ang) * r;
+      const gy = this._getPublicGroundHeight(rx, rz);
+      const col = rimColors[i % rimColors.length];
+      const subCol = rimColors[(i + 2) % rimColors.length];
+      if (i % 2 === 0 && typeof this._createDreamCrystalLotusGarden === 'function') {
+        this._createDreamCrystalLotusGarden(rx, gy, rz, col, subCol, '#e0f2fe', 0.92 + (i % 3) * 0.16, targetGrp, 'none');
+      } else {
+        // 우아한 발광 부채산호·테이블산호 클러스터
+        const g = new THREE.Group();
+        g.position.set(rx, gy - 0.08, rz);
+        g.rotation.y = ang + Math.PI * 0.5;
+        const glowMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(col),
+          emissive: new THREE.Color(col),
+          emissiveIntensity: 0.34,
+          roughness: 0.42,
+          metalness: 0.05
+        });
+        const discGeo = this._geos.wavyPlateCoral || this._geos.tableDisc || new THREE.CylinderGeometry(0.65, 0.25, 0.18, 12);
+        const fanGeo = this._geos.seaFanCoral || this._geos.staghornBranch || new THREE.ConeGeometry(0.42, 1.25, 8);
+        const plate = new THREE.Mesh(discGeo, glowMat);
+        plate.scale.set(1.05, 0.85, 1.05);
+        plate.position.y = 0.28;
+        g.add(plate);
+        for (let f = -1; f <= 1; f += 2) {
+          const fan = new THREE.Mesh(fanGeo, glowMat);
+          fan.scale.set(0.75, 0.95, 0.42);
+          fan.position.set(f * 0.35, 0.55, 0.08);
+          fan.rotation.z = -f * 0.28;
+          g.add(fan);
+        }
+        targetGrp.add(g);
+      }
+      if (Array.isArray(this.coralRestAnchors)) {
+        this.coralRestAnchors.push({ x: rx, y: gy + 0.55, z: rz, spotId: 'deep', isDeepAnchor: true });
+      }
+    }
+  }
+
+  // 남동쪽 외해(44, 44) 블루홀 수직 햇빛 기둥 + 개방형 옛 목조 침몰선 + 뱃머리 물멍 좌석 + 심해 야광 조개편지 시드
+  _buildBlueHoleAndSunkenShip() {
+    const THREE = window.THREE;
+    if (!this.blueHole || !this.publicSpaceGroup || this._blueHoleSceneBuilt) return;
+    this._blueHoleSceneBuilt = true;
+
+    const hx = this.blueHole.x;
+    const hz = this.blueHole.z;
+    const bhGroup = new THREE.Group();
+    bhGroup.name = 'blue_hole_sanctuary';
+    this.publicSpaceGroup.add(bhGroup);
+
+    // 1) 블루홀 수직 햇빛 기둥 (y = -6m -> -45m, 3겹 부드러운 반투명 하늘빛 빛기둥)
+    this._blueHoleShafts = [];
+    const shaftDefs = [
+      { topR: 7.4, botR: 10.6, h: 39.5, y: -25.8, ox: 0.0, oz: 0.0, rz: 0.075, rx: -0.045, col: 0x7dd3fc, op: 0.065 },
+      { topR: 4.6, botR: 6.8, h: 40.0, y: -25.5, ox: 0.9, oz: -0.6, rz: 0.088, rx: -0.052, col: 0xbae6fd, op: 0.052 },
+      { topR: 2.3, botR: 3.9, h: 39.0, y: -25.6, ox: -1.1, oz: 0.8, rz: 0.064, rx: -0.038, col: 0xe0f2fe, op: 0.044 }
+    ];
+    for (let i = 0; i < shaftDefs.length; i++) {
+      const sd = shaftDefs[i];
+      const cylGeo = new THREE.CylinderGeometry(sd.topR, sd.botR, sd.h, 24, 1, true);
+      const cylMat = new THREE.MeshBasicMaterial({
+        color: sd.col,
+        transparent: true,
+        opacity: sd.op,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      });
+      const mesh = new THREE.Mesh(cylGeo, cylMat);
+      mesh.position.set(hx + sd.ox, sd.y, hz + sd.oz);
+      mesh.rotation.set(sd.rx, 0, sd.rz);
+      mesh.renderOrder = 2;
+      bhGroup.add(mesh);
+      this._blueHoleShafts.push({ mesh, mat: cylMat, baseOpacity: sd.op, phase: i * 1.9 });
+    }
+
+    // 2) 개방형 옛 목조 침몰선 (블루홀 바닥 (44.0, -47.2, 44.0), 약 13도 기울어짐, 길이 ~13.5m)
+    const shipRoot = new THREE.Group();
+    const baseFloorY = this._getPublicGroundHeight(hx, hz);
+    shipRoot.position.set(hx, baseFloorY + 0.15, hz);
+    shipRoot.rotation.set(0.04, -0.58, 0.225); // 약 13도 기울어진 침몰선 자세!
+    bhGroup.add(shipRoot);
+
+    const staticShipGroup = new THREE.Group();
+    shipRoot.add(staticShipGroup);
+
+    const darkOakMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.88, metalness: 0.06 });
+    const agedPlankMat = new THREE.MeshStandardMaterial({ color: 0x5c4331, roughness: 0.85, metalness: 0.05 });
+    const mossyWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b4d3f, roughness: 0.90, metalness: 0.04 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a34a, emissive: 0x6b4c16, emissiveIntensity: 0.25, roughness: 0.34, metalness: 0.72 });
+    const darkInteriorMat = new THREE.MeshStandardMaterial({ color: 0x0b1320, roughness: 0.95, metalness: 0.02 });
+    const glowTealCoralMat = new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x2dd4bf, emissiveIntensity: 0.52, roughness: 0.38, metalness: 0.06 });
+    const glowVioletCoralMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, emissive: 0x8b5cf6, emissiveIntensity: 0.48, roughness: 0.40, metalness: 0.06 });
+    const pearlGoldMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.65, roughness: 0.20, metalness: 0.45 });
+
+    // 2-1) 용골(Keel) 및 하부 바닥 선저 판재 (길이 13.5m, Z: -6.4 ~ +7.1)
+    const keel = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 13.2), darkOakMat);
+    keel.position.set(0, 0.22, 0.2);
+    staticShipGroup.add(keel);
+
+    const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.26, 11.0), agedPlankMat);
+    floorDeck.position.set(0, 0.52, -0.2);
+    staticShipGroup.add(floorDeck);
+
+    // 2-2) 개방형 늑골(10쌍 갈비뼈): 선체 중앙이 시원하게 열려 밖에서도 선실 안쪽이 훤히 보이고 절대 끼이지 않음!
+    const ribGeo = new THREE.BoxGeometry(0.24, 2.35, 0.26);
+    for (let ri = 0; ri < 10; ri++) {
+      const rz = -4.6 + ri * 1.02;
+      const widthScale = Math.sin(((ri + 1.2) / 11.4) * Math.PI);
+      const halfSpan = 1.45 + widthScale * 0.78;
+      for (const side of [-1, 1]) {
+        const rib = new THREE.Mesh(ribGeo, ri % 3 === 0 ? mossyWoodMat : darkOakMat);
+        rib.position.set(side * halfSpan, 1.48, rz);
+        rib.rotation.z = -side * 0.26;
+        // 중앙 늑골 일부는 부서져 개방감 극대화
+        if (ri >= 3 && ri <= 6 && side > 0) {
+          rib.scale.y = 0.55;
+          rib.position.y = 1.02;
+        }
+        staticShipGroup.add(rib);
+      }
+    }
+
+    // 2-3) 뱃머리(Bow, +Z = +4.2 ~ +7.4) 높게 솟은 선수재 + 뱃머리 난간 + 바우스프리트(뱃머리 물멍 명당!)
+    for (const side of [-1, 1]) {
+      const bowWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.15, 3.6), agedPlankMat);
+      bowWall.position.set(side * 1.12, 1.65, 4.95);
+      bowWall.rotation.y = -side * 0.36;
+      bowWall.rotation.z = -side * 0.14;
+      staticShipGroup.add(bowWall);
+    }
+    const bowDeck = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.24, 2.8), mossyWoodMat);
+    bowDeck.position.set(0, 2.28, 5.15);
+    bowDeck.rotation.x = -0.14;
+    staticShipGroup.add(bowDeck);
+
+    const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 4.2, 10), darkOakMat);
+    bowsprit.rotation.x = Math.PI * 0.36;
+    bowsprit.position.set(0, 2.95, 7.25);
+    staticShipGroup.add(bowsprit);
+
+    // 2-4) 선미 선실(Stern, -Z = -6.2 ~ -3.0) + 목제 조타륜 + 동해 대왕문어 황동 선실 창문(Porthole)!
+    const sternDeck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.26, 3.2), agedPlankMat);
+    sternDeck.position.set(0, 2.38, -4.6);
+    staticShipGroup.add(sternDeck);
+
+    const sternBack = new THREE.Mesh(new THREE.BoxGeometry(3.3, 2.0, 0.28), darkOakMat);
+    sternBack.position.set(0, 1.48, -6.1);
+    staticShipGroup.add(sternBack);
+
+    // 좌·우 선미 벽체 (황동 선실 창문이 달린 아늑한 문어 보금자리!)
+    for (const side of [-1, 1]) {
+      const sternSide = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.95, 3.1), side < 0 ? mossyWoodMat : agedPlankMat);
+      sternSide.position.set(side * 1.68, 1.48, -4.55);
+      staticShipGroup.add(sternSide);
+    }
+
+    // 둥근 황동 선실 창문(Porthole, 우현 +X 측면: 대왕문어 집주인 창문!)
+    const portholeLocal = new THREE.Vector3(1.86, 1.56, -4.45);
+    const portholeRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.09, 10, 24), brassMat);
+    portholeRing.rotation.y = Math.PI * 0.5;
+    portholeRing.position.copy(portholeLocal);
+    staticShipGroup.add(portholeRing);
+
+    const portholeHole = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.16, 18), darkInteriorMat);
+    portholeHole.rotation.z = Math.PI * 0.5;
+    portholeHole.position.set(1.78, 1.56, -4.45);
+    staticShipGroup.add(portholeHole);
+
+    // 낡은 목제 조타륜 (후미 갑판 위)
+    const wheelStand = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), darkOakMat);
+    wheelStand.position.set(0, 2.88, -4.15);
+    staticShipGroup.add(wheelStand);
+
+    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.065, 8, 20), agedPlankMat);
+    wheelRim.position.set(0, 3.22, -3.95);
+    staticShipGroup.add(wheelRim);
+    for (let sp = 0; sp < 8; sp++) {
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.38, 6), agedPlankMat);
+      spoke.position.set(0, 3.22, -3.95);
+      spoke.rotation.z = (sp / 8) * Math.PI;
+      staticShipGroup.add(spoke);
+    }
+
+    // 2-5) 부러진 앞·뒤 돛대 2개 & 비스듬히 걸친 활대
+    const mainMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 7.6, 12), darkOakMat);
+    mainMast.position.set(0, 4.1, 0.75);
+    mainMast.rotation.z = -0.08;
+    staticShipGroup.add(mainMast);
+
+    const yardArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.4, 10), mossyWoodMat);
+    yardArm.position.set(0.35, 5.95, 0.75);
+    yardArm.rotation.z = Math.PI * 0.42;
+    yardArm.rotation.y = 0.28;
+    staticShipGroup.add(yardArm);
+
+    const foreMast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 4.4, 10), agedPlankMat);
+    foreMast.position.set(-0.08, 2.65, 3.85);
+    foreMast.rotation.x = 0.16;
+    staticShipGroup.add(foreMast);
+
+    // 2-6) 반쯤 열린 보물상자 (중앙 갑판 위, 별모래·진주 알갱이 은은히 발광!)
+    const chestBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.58, 0.72), darkOakMat);
+    chestBase.position.set(-0.35, 0.92, 0.95);
+    chestBase.rotation.y = 0.42;
+    staticShipGroup.add(chestBase);
+
+    const chestLid = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.24, 0.72), brassMat);
+    chestLid.position.set(-0.52, 1.38, 0.72);
+    chestLid.rotation.y = 0.42;
+    chestLid.rotation.x = -0.58;
+    staticShipGroup.add(chestLid);
+
+    for (let p = 0; p < 9; p++) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.085 + (p % 3) * 0.025, 8, 8), p % 2 === 0 ? pearlGoldMat : glowTealCoralMat);
+      orb.position.set(-0.35 + ((p % 3) - 1) * 0.26, 1.24 + (p % 2) * 0.07, 0.95 + (Math.floor(p / 3) - 1) * 0.18);
+      staticShipGroup.add(orb);
+    }
+
+    // 2-7) 선체와 주변 바위에 피어난 청록·보라 발광 버섯산호 군락 (14개)
+    const mushroomSpots = [
+      [-1.7, 1.9, 2.2, 0.65, 0], [-1.9, 1.3, -1.8, 0.58, 1], [1.85, 2.3, -3.4, 0.52, 0],
+      [1.3, 1.1, 3.6, 0.62, 1], [-0.9, 2.45, 4.9, 0.48, 0], [0.8, 0.78, -0.8, 0.55, 1],
+      [-2.8, 0.25, 3.1, 0.82, 0], [3.2, 0.20, 1.8, 0.78, 1], [3.4, 0.18, -3.8, 0.72, 0],
+      [-3.5, 0.22, -2.6, 0.85, 1], [0.6, 0.18, 6.8, 0.70, 0], [-1.4, 0.18, -6.5, 0.76, 1],
+      [1.2, 2.52, -5.2, 0.46, 0], [-0.4, 5.2, 0.9, 0.42, 1]
+    ];
+    const mushStemGeo = new THREE.CylinderGeometry(0.08, 0.13, 0.42, 8);
+    const mushCapGeo = new THREE.SphereGeometry(0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    for (let m = 0; m < mushroomSpots.length; m++) {
+      const [mx, my, mz, ms, mc] = mushroomSpots[m];
+      const mat = mc === 0 ? glowTealCoralMat : glowVioletCoralMat;
+      const stem = new THREE.Mesh(mushStemGeo, darkOakMat);
+      stem.scale.setScalar(ms);
+      stem.position.set(mx, my + 0.16 * ms, mz);
+      staticShipGroup.add(stem);
+      const cap = new THREE.Mesh(mushCapGeo, mat);
+      cap.scale.set(ms * 1.15, ms * 0.78, ms * 1.15);
+      cap.position.set(mx, my + 0.34 * ms, mz);
+      staticShipGroup.add(cap);
+    }
+
+    // 정적 메쉬 배칭 최적화
+    if (window.Game && window.Game.BatchUtils && typeof window.Game.BatchUtils.compactStaticGroup === 'function') {
+      window.Game.BatchUtils.compactStaticGroup(staticShipGroup, { minBatchSize: 2, freezeStatic: true });
+    }
+
+    // 은은한 심해 침몰선 발광 포인트 라이트 1개
+    const shipLight = new THREE.PointLight(0x5eead4, 1.65, 24, 1.5);
+    shipLight.position.set(0.2, 2.6, 0.4);
+    shipRoot.add(shipLight);
+
+    // 월드 좌표 기반 핵심 앵커 계산 (뱃머리 물멍 좌석 & 대왕문어 황동 선실 창문)
+    shipRoot.updateMatrixWorld(true);
+    const bowSeatWorld = shipRoot.localToWorld(new THREE.Vector3(0.0, 2.86, 6.25));
+    const portholeWorld = shipRoot.localToWorld(portholeLocal.clone());
+    const portholeOutWorld = shipRoot.localToWorld(new THREE.Vector3(3.15, 1.56, -4.45));
+    const pOutDx = portholeOutWorld.x - portholeWorld.x;
+    const pOutDz = portholeOutWorld.z - portholeWorld.z;
+    const pOutLen = Math.hypot(pOutDx, pOutDz) || 1;
+
+    this.sunkenShip = {
+      x: hx,
+      y: baseFloorY + 0.15,
+      z: hz,
+      group: shipRoot,
+      light: shipLight,
+      bowSeat: {
+        x: bowSeatWorld.x,
+        y: bowSeatWorld.y,
+        z: bowSeatWorld.z,
+        rotY: Math.atan2(hx - bowSeatWorld.x, hz - bowSeatWorld.z)
+      },
+      portholeAnchor: {
+        x: portholeWorld.x,
+        y: portholeWorld.y,
+        z: portholeWorld.z,
+        outX: pOutDx / pOutLen,
+        outZ: pOutDz / pOutLen,
+        rotY: Math.atan2(pOutDx, pOutDz)
+      }
+    };
+
+    // 3) 침몰선 앞 모래바닥에 감성적인 기본 심해 다이버 흔적 야광 조개편지 2개 기본 시드 배치
+    const abyssSeeds = [
+      {
+        id: 'abyss_seed_1',
+        dx: 3.6,
+        dz: 5.4,
+        kind: 2,
+        author: '심해탐험가',
+        topic: '블루홀의 기록',
+        message: '수심 47m 칠흑 같은 블루홀 바닥까지 내려오니 침몰선 위로 한 줄기 빛기둥이 성당처럼 쏟아지고 있었어요. 오늘 하루 고생한 당신도 여기서 잠시 숨을 고르고 가세요.'
+      },
+      {
+        id: 'abyss_seed_2',
+        dx: -4.2,
+        dz: 3.8,
+        kind: 4,
+        author: '별빛다이버',
+        topic: '심해의 다정함',
+        message: '손전등을 비추니 아기 덤보문어가 부끄러운 듯 우산 치마로 얼굴을 쏙 가리네요. 가장 깊고 어두운 바다에도 이렇게 다정한 생명들이 빛나고 있었어요.'
+      }
+    ];
+    for (let s = 0; s < abyssSeeds.length; s++) {
+      const sd = abyssSeeds[s];
+      this.dropBeachShell(hx + sd.dx, hz + sd.dz, sd.kind, true, s * 1.4 + 0.5, {
+        id: sd.id,
+        author: sd.author,
+        topic: sd.topic,
+        message: sd.message,
+        isAbyssShell: true,
+        isSeedVisitor: true,
+        isRead: false
+      });
+    }
   }
 
   // [비경 1] 정면 바다의 기적 해역을 피하고 외해 푸른 회유길(r = 71.0m ~ 79.0m, 수심 약 -16.0m ~ -18.5m) 3곳에 아담하고 밀도 높게 조성하는 다층 미역·해초 숲
@@ -22324,7 +22752,7 @@ class IslandOceanWorld {
     if (Array.isArray(this.droppedShells)) {
       for (let s = 0; s < this.droppedShells.length; s++) {
         const sh = this.droppedShells[s];
-        if (!sh || sh.onIceberg || this._isIcebergShellArea(sh.x, sh.z)) {
+        if (!sh || sh.onIceberg || sh.isAbyssShell || this._isIcebergShellArea(sh.x, sh.z) || this._isBlueHoleAbyssShellArea(sh.x, sh.z)) {
           continue;
         }
         if (!this.isBlockedForShellLetter(sh.x, sh.z)) continue;
