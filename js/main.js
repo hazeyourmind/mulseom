@@ -29958,18 +29958,28 @@ class OceanMetaverseApp {
       },
       beluga: {
         titleKo: '고개 갸우뚱 물방울 고리 놀이',
-        hintKo: '벨루가 근처에서 천천히 멈춰 기다리면 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        hintKo: '벨루가 가까이 다가가면 눈앞으로 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
         factKo: '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
+      },
+      finlessporpoise: {
+        titleKo: '생긋 웃으며 물방울 고리 놀이',
+        hintKo: '상괭이 가까이 다가가면 눈앞으로 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        factKo: '웃는 얼굴을 닮은 토종 돌고래 상괭이는 호기심이 많아 물방울 고리를 불며 장난치기를 좋아해요.'
       },
       indo_dolphin: {
         titleKo: '호기심 눈맞춤과 물방울 고리',
-        hintKo: '남방큰돌고래 근처에서 천천히 멈춰 기다리면 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        hintKo: '남방큰돌고래 가까이 다가가면 눈앞으로 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
         factKo: '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
       },
       pink_sakura_dolphin: {
         titleKo: '호기심 눈맞춤과 물방울 고리',
-        hintKo: '분홍돌고래 근처에서 천천히 멈춰 기다리면 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        hintKo: '분홍돌고래 가까이 다가가면 눈앞으로 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
         factKo: '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
+      },
+      greenturtle: {
+        titleKo: '산호 쉼터에서 등 긁는 바다거북',
+        hintKo: '해변 앞 산호 바위 옆에 내려앉아 앞지느러미로 등껍질을 긁적이며 쉬는 바다거북을 [촬영]해 보세요',
+        factKo: '푸른바다거북은 산호 바위 틈에 몸을 기대어 쉬면서 앞지느러미와 산호에 등껍질을 비벼 단장해요.'
       },
       clownfish: {
         titleKo: '산호 품속 빼꼼 흰동가리',
@@ -33991,19 +34001,53 @@ class OceanMetaverseApp {
     this._wildSnapHintAcc = (this._wildSnapHintAcc || 0) + dt;
     if (this._wildSnapHintAcc >= 0.25) {
       this._wildSnapHintAcc = 0;
-      const hasWildMoment = Boolean(
+      const anyModalOpen = Boolean(
+        this.isWardrobeOpen ||
+        document.querySelector('.modal:not(.hidden), .modal-overlay:not(.hidden), #book-modal:not(.hidden), #photo-modal:not(.hidden), #settings-modal:not(.hidden), #myfish-modal:not(.hidden)')
+      );
+      const canShowWildHint = Boolean(
+        !anyModalOpen &&
         this.waterState !== 'land' &&
         this.activeSpace === 'public' &&
-        this.creaturesMgr &&
-        typeof this.creaturesMgr.getNearestActiveWildMoment === 'function' &&
-        this.creaturesMgr.getNearestActiveWildMoment(this.playerPos, this.camera)
+        this.creaturesMgr
       );
+      const radar = (canShowWildHint && typeof this.creaturesMgr.getNearestWildMomentRadar === 'function')
+        ? this.creaturesMgr.getNearestWildMomentRadar(this.playerPos, this.camera)
+        : null;
+      const hasWildMoment = Boolean(radar && radar.inView);
       if (this._lastWildSnapGlow !== hasWildMoment) {
         this._lastWildSnapGlow = hasWildMoment;
         const snapCircle = document.querySelector('#snap-btn .rail-circle');
         if (snapCircle) {
           snapCircle.style.borderColor = hasWildMoment ? 'rgba(253, 224, 71, 0.92)' : '';
           snapCircle.style.boxShadow = hasWildMoment ? '0 0 14px rgba(253, 224, 71, 0.78)' : '';
+        }
+      }
+
+      let whisperText = '';
+      if (radar && radar.inView) {
+        whisperText = `✨ ${radar.badgeKo} · 우측 [촬영] 시 바다도감에 수록`;
+      } else if (radar && !radar.inView && radar.dist <= 16.5) {
+        whisperText = `🫧 ${radar.relDirKo} 가까이에 [${radar.badgeKo}] 순간이 보이고 있어요`;
+      }
+
+      let whisperEl = document.getElementById('wild-moment-whisper');
+      if (!whisperEl && whisperText) {
+        const uiLayer = document.getElementById('ui-layer') || document.body;
+        whisperEl = document.createElement('div');
+        whisperEl.id = 'wild-moment-whisper';
+        whisperEl.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:18;padding:7px 15px;border-radius:999px;background:rgba(10,22,38,0.72);border:1px solid rgba(253,224,71,0.45);color:#f8fafc;font-size:13px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity 0.35s ease;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;';
+        uiLayer.appendChild(whisperEl);
+      }
+      if (whisperEl) {
+        const nextOpacity = whisperText ? '1' : '0';
+        if (whisperText && this._lastWildWhisperText !== whisperText) {
+          whisperEl.textContent = whisperText;
+          this._lastWildWhisperText = whisperText;
+        }
+        if (this._lastWildWhisperOpacity !== nextOpacity) {
+          whisperEl.style.opacity = nextOpacity;
+          this._lastWildWhisperOpacity = nextOpacity;
         }
       }
     }

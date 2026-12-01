@@ -9251,7 +9251,7 @@ class SeaCreaturesManager {
           orca: 1,
           minkewhale: 1,
           graywhale: 1,
-          beluga: 1,
+          beluga: 3,
           narwhal: 1,
           starlight_narwhal: 1,
           legend_rainbow_whale: 1,
@@ -9317,16 +9317,78 @@ class SeaCreaturesManager {
           octopus: 3
         };
 
+    const coastalShowcaseCountMap = {
+      spottedseal: 3,
+      koreanotter: 3,
+      finlessporpoise: 2,
+      greenturtle: 3,
+      puffer: 3,
+      koreanbullhead: 3,
+      porcupinefish: 3,
+      clownfish: 3,
+      pearl_clownfish: 3
+    };
+
     const spawnSingleSpec = (spec) => {
       const zKey = spec.depthZone || 'reef';
       zoneIndexMap[zKey] = (zoneIndexMap[zKey] || 0) + 1;
       const slot = zoneIndexMap[zKey];
 
+      // 해달(seaotter): 해변 사방 주요 입수구(특히 메인 남쪽 해변 +Z 정면!) 3곳에 부부 3쌍(총 6마리) 고정 거점 배치!
+      if (spec.id === 'seaotter') {
+        const otterPairSpots = [
+          { ang: 1.48, r: 29.0 }, // 0번 부부: 메인 남쪽 해변 입수 정면 (x ≈ 2.6m, z ≈ 29.0m)
+          { ang: 2.35, r: 29.5 }, // 1번 부부: 서남쪽 해변 입수구 앞
+          { ang: 0.62, r: 29.5 }  // 2번 부부: 동남쪽 해변 입수구 앞
+        ];
+        for (let pIdx = 0; pIdx < otterPairSpots.length; pIdx++) {
+          const sp = otterPairSpots[pIdx];
+          const ax = Math.cos(sp.ang) * sp.r;
+          const az = Math.sin(sp.ang) * sp.r;
+          const pairGroup = { id: `school_seaotter_${pIdx}`, speciesId: spec.id, leader: null, members: [] };
+          this.schools.push(pairGroup);
+          const pairCreated = [];
+          for (let mIdx = 0; mIdx < 2; mIdx++) {
+            const copyIndex = pIdx * 2 + mIdx;
+            const created = this._spawnSingleCreature(
+              spec,
+              slot + pIdx * 17,
+              copyIndex,
+              { group: pairGroup, offset: schoolOffsets[mIdx], isLeader: mIdx === 0 }
+            );
+            if (created) {
+              created.kelpClusterAnchor = { x: ax, z: az };
+              created.centerOffset = { x: ax, z: az };
+              created.orbitR = sp.r;
+              created.baseAngle = sp.ang;
+              created.angle = sp.ang;
+              created._fixedSeaotterAnchor = true;
+              const sideOff = (mIdx === 0 ? -0.28 : 0.28);
+              const px0 = ax + Math.cos(sp.ang) * sideOff;
+              const pz0 = az - Math.sin(sp.ang) * sideOff;
+              const gY0 = this.world ? this.world.getGroundHeight(px0, pz0) : -3.0;
+              created.baseDepth = Math.max(gY0 + 0.65, -1.08);
+              created.root.position.set(px0, created.baseDepth, pz0);
+              if (mIdx === 0) pairGroup.leader = created;
+              else created.schoolLeader = pairGroup.leader;
+              pairGroup.members.push(created);
+              pairCreated.push(created);
+            }
+          }
+          if (pairCreated.length === 2) {
+            pairCreated[0]._otterPartner = pairCreated[1];
+            pairCreated[1]._otterPartner = pairCreated[0];
+          }
+        }
+        return;
+      }
+
       // 해파리·클리오네류는 무리 짓지 않고 각자 바닷속 곳곳을 자유롭게 단독 유영!
       const isJellyLike = spec.category === 'jelly' || spec.shape === 'jellyfish' || spec.shape === 'clione';
+      const isCoastalShowcaseGuaranteed = Object.prototype.hasOwnProperty.call(coastalShowcaseCountMap, spec.id);
       const schoolCnt = isJellyLike ? 1 : (Number(spec.schoolSize) || 1);
-      const isSmallReefSchooler = !isJellyLike && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 0.58 && (zKey === 'reef' || zKey === 'estuary' || zKey === 'pelagic');
-      const isMultiSchoolSpecies = !isJellyLike && (schoolCnt >= 3 || isSmallReefSchooler) && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
+      const isSmallReefSchooler = !isJellyLike && !isCoastalShowcaseGuaranteed && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 0.58 && (zKey === 'reef' || zKey === 'estuary' || zKey === 'pelagic');
+      const isMultiSchoolSpecies = !isJellyLike && !isCoastalShowcaseGuaranteed && (schoolCnt >= 3 || isSmallReefSchooler) && !spec.isStaticCoral && spec.shape !== 'penguin' && (spec.sizeScale || 1) <= 1.08;
       const boostedSchoolCnt = schoolCnt > 1
         ? (isOceanDiet ? Math.min(3, Math.max(2, Math.round(schoolCnt * 0.5))) : Math.min(5, Math.max(3, Math.round(schoolCnt * 0.85))))
         : 1;
@@ -9388,6 +9450,8 @@ class SeaCreaturesManager {
 
       const count = spec.isStaticCoral
         ? (zKey === 'deep' ? 12 : 10)
+        : isCoastalShowcaseGuaranteed
+        ? coastalShowcaseCountMap[spec.id]
         : deepAbundanceMap[spec.id]
         ? deepAbundanceMap[spec.id]
         : spec.shape === 'penguin'
@@ -9558,16 +9622,19 @@ class SeaCreaturesManager {
       'bluecrab', 'snowcrab', 'redkingcrab', 'hermitcrab',
       'mantisshrimp', 'kurumaprawn', 'oliveflounder', 'stingray', 'skate', 'mudskipper'
     ]);
-    const kelpGatherers = new Set(['koreanseahorse', 'thornyseahorse', 'filefish', 'greenturtle', 'koreanotter']);
+    const kelpGatherers = new Set(['koreanseahorse', 'thornyseahorse', 'filefish', 'greenturtle', 'koreanotter', 'seaotter']);
     const coralGatherers = new Set([
-      'clownfish', 'bluetang', 'butterfly', 'redseabream', 'stripedbeakfish',
-      'lionfish', 'porcupinefish', 'puffer', 'redspottedgrouper',
+      'clownfish', 'pearl_clownfish', 'bluetang', 'butterfly', 'redseabream', 'stripedbeakfish',
+      'lionfish', 'porcupinefish', 'puffer', 'koreanbullhead', 'greenturtle', 'redspottedgrouper',
       'damselfish', 'chromis', 'mandarinfish', 'boxfish', 'cleanerwrasse',
       'jejudamselfish', 'bluerobinfish'
     ]);
+    const frontLagoonShowcaseSet = new Set([
+      'clownfish', 'pearl_clownfish', 'puffer', 'porcupinefish', 'koreanbullhead', 'greenturtle'
+    ]);
     const deepCoralVisitors = new Set(['dumbooctopus', 'nautilus', 'angler']);
 
-    const pickBestAnchor = (list, x, z, preferredKind, penaltyStep = 4.0) => {
+    const pickBestAnchor = (list, x, z, preferredKind, penaltyStep = 4.0, preferFrontLagoon = false) => {
       if (!list.length) return null;
       let best = null;
       let bestScore = Infinity;
@@ -9575,8 +9642,9 @@ class SeaCreaturesManager {
         const a = list[i];
         const d = Math.hypot(a.x - x, a.z - z);
         const kindBonus = (preferredKind && a.kind === preferredKind) ? -28.0 : 0;
+        const frontLagoonBonus = (preferFrontLagoon && a.z > 18 && Math.hypot(a.x, a.z) < 37) ? -68.0 : 0;
         const usedPenalty = (a._ecoAssigned || 0) * penaltyStep;
-        const score = d * 0.42 + usedPenalty + kindBonus;
+        const score = d * 0.42 + usedPenalty + kindBonus + frontLagoonBonus;
         if (score < bestScore) {
           bestScore = score;
           best = a;
@@ -9668,7 +9736,8 @@ class SeaCreaturesManager {
       }
 
       const isSmallReefFish = c.depthZone === 'reef' && (c.spec.sizeScale || 1) <= 1.02 && !c.spec.preferredSpot;
-      if ((kelpGatherers.has(sid) || (isSmallReefFish && i % 9 === 1)) && kelpAnchors.length) {
+      const preferFrontCoral = frontLagoonShowcaseSet.has(sid) && c.copyIdx === 0;
+      if (!preferFrontCoral && !c._fixedSeaotterAnchor && (kelpGatherers.has(sid) || (isSmallReefFish && i % 9 === 1)) && kelpAnchors.length) {
         const kAnc = pickBestAnchor(kelpAnchors, pos.x, pos.z, null, 1.8);
         if (kAnc) {
           c.kelpClusterAnchor = kAnc;
@@ -9685,8 +9754,8 @@ class SeaCreaturesManager {
         }
       }
 
-      if ((coralGatherers.has(sid) || isSmallReefFish || (c.spec.likesCoralRest && (c.spec.sizeScale || 1) <= 1.18)) && reefCoralAnchors.length) {
-        const cAnc = pickBestAnchor(reefCoralAnchors, pos.x, pos.z, null, 1.25);
+      if (!c._fixedSeaotterAnchor && (coralGatherers.has(sid) || isSmallReefFish || (c.spec.likesCoralRest && (c.spec.sizeScale || 1) <= 1.18)) && reefCoralAnchors.length) {
+        const cAnc = pickBestAnchor(reefCoralAnchors, pos.x, pos.z, null, 1.25, preferFrontCoral);
         if (cAnc) {
           c.coralClusterAnchor = cAnc;
           c.restAnchor = cAnc;
@@ -9805,6 +9874,16 @@ class SeaCreaturesManager {
     }
     let centerOffset = null;
 
+    const isCoastalShowcaseDolphin = !isAmbientRealm && (
+      spec.id === 'beluga' || spec.id === 'finlessporpoise' || spec.id === 'indo_dolphin' || spec.id === 'pink_sakura_dolphin'
+    );
+    const isCoastalShowcaseMammalOrTurtle = !isAmbientRealm && (
+      spec.id === 'spottedseal' || spec.id === 'koreanotter' || spec.id === 'greenturtle'
+    );
+    const isCoastalShowcaseReef = !isAmbientRealm && (
+      spec.id === 'clownfish' || spec.id === 'pearl_clownfish' || spec.id === 'puffer' || spec.id === 'koreanbullhead' || spec.id === 'porcupinefish'
+    );
+
     if (isAmbientRealm) {
       centerOffset = { x: 0, z: 0 };
       if (spaceId === 'my_sanctuary') {
@@ -9812,6 +9891,27 @@ class SeaCreaturesManager {
       } else {
         const maxSpotR = spaceId === 'blue_cave' ? 12.6 : 17.2;
         orbitR = 5.6 + ((seedNum * 3 + copyIdx * 5) % 9) * ((maxSpotR - 5.6) / 8.2);
+      }
+    } else if (isCoastalShowcaseDolphin) {
+      // 연안 생태 주인공 벨루가·상괭이·남방큰돌고래·분홍돌고래: 밝은 산호초 중층 회유 (0번 개체는 남쪽 메인 해변 입수 정면!)
+      centerOffset = null;
+      orbitR = 31.5 + (copyIdx % 3) * 3.8;
+      if (copyIdx === 0) {
+        baseAngle = 1.52 + (seedNum % 3) * 0.18;
+      }
+    } else if (isCoastalShowcaseMammalOrTurtle) {
+      // 점박이물범·한국수달·푸른바다거북: 얕은 연안 모래·산호 여울 (0번 개체는 남쪽 메인 해변 정면!)
+      centerOffset = null;
+      orbitR = 27.8 + (copyIdx % 3) * 2.8;
+      if (copyIdx === 0) {
+        baseAngle = 1.35 + ((seedNum % 5) / 4) * 0.43;
+      }
+    } else if (isCoastalShowcaseReef) {
+      // 흰동가리·복섬·황복·가시복: 메인 해변 정면 라군 산호 여울 우선 배치
+      centerOffset = null;
+      orbitR = 27.2 + (copyIdx % 3) * 2.6;
+      if (copyIdx === 0) {
+        baseAngle = 1.34 + ((seedNum % 7) / 6) * 0.46;
       }
     } else if (isDeepGiantMover) {
       // 개발계: 대형 고래류, 고래상어, 백상아리·귀상어·환도상어, 대왕만타가오리, 장수거북, 개복치, 산갈치 등은 심해 전역(r = 58.0 ~ 84.0m) 회유
@@ -9973,6 +10073,17 @@ class SeaCreaturesManager {
       } else {
         baseDepth = Math.min(-3.2, gY + 1.8 + ((seedNum + copyIdx * 3) % 6) * 2.3);
       }
+    } else if (isCoastalShowcaseDolphin) {
+      // 벨루가·상괭이·남방큰돌고래·분홍돌고래: 수심 -2.3 ~ -3.8m 밝은 산호초 중층!
+      const targetDepth = -2.3 - (copyIdx % 3) * 0.72;
+      baseDepth = Math.min(-2.3, Math.max(gY + 1.05, targetDepth));
+    } else if (isCoastalShowcaseMammalOrTurtle) {
+      // 점박이물범·한국수달·푸른바다거북: 얕은 여울 밝은 중하층!
+      const targetDepth = -2.05 - (copyIdx % 3) * 0.48;
+      baseDepth = Math.min(-1.85, Math.max(gY + 0.72, targetDepth));
+    } else if (isCoastalShowcaseReef) {
+      const targetDepth = -1.95 - (copyIdx % 3) * 0.42;
+      baseDepth = Math.min(-1.75, Math.max(gY + 0.62, targetDepth));
     } else if (isDeepGiantMover) {
       const minFloorPad = Math.max(2.4, effectiveScale * 0.52);
       const targetDepth = -8.5 - ((seedNum + copyIdx * 3) % 7) * 1.55;
@@ -11357,33 +11468,33 @@ class SeaCreaturesManager {
     if (withHeart) this.spawnHeartBubbles(pos, 4, true);
   }
 
-  // 벨루가·돌고래 전용 3D 입체 물방울 도넛 고리(Toroid Angel Ring) 생성
+  // 벨루가·상괭이·돌고래 전용 대형 3D 입체 물방울 도넛 고리(Toroid Angel Ring) 생성
   spawnToroidAngelRing(pos, dirVec) {
     const THREE = window.THREE;
     if (!pos || !this.scene) return;
     if (!this.angelBubbleRings) this.angelBubbleRings = [];
-    if (this.angelBubbleRings.length >= 8) return;
+    if (this.angelBubbleRings.length >= 10) return;
 
     if (!this._geos.angelTorusGeo) {
-      this._geos.angelTorusGeo = new THREE.TorusGeometry(0.24, 0.052, 12, 32);
+      this._geos.angelTorusGeo = new THREE.TorusGeometry(0.36, 0.072, 14, 36);
     }
     const dir = (dirVec && dirVec.isVector3)
       ? dirVec.clone().normalize()
       : new THREE.Vector3(0, 0.35, 0.65).normalize();
 
     const mat = new THREE.MeshPhongMaterial({
-      color: 0xdbeafe,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.28,
+      color: 0xe0f2fe,
+      emissive: 0x7dd3fc,
+      emissiveIntensity: 0.52,
       specular: 0xffffff,
-      shininess: 150,
+      shininess: 160,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.88,
       depthWrite: false
     });
     const mesh = new THREE.Mesh(this._geos.angelTorusGeo, mat);
     mesh.position.set(pos.x, pos.y, pos.z);
-    mesh.scale.setScalar(0.45);
+    mesh.scale.setScalar(0.65);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     this.scene.add(mesh);
     this.angelBubbleRings.push({
@@ -11393,9 +11504,14 @@ class SeaCreaturesManager {
       dirY: dir.y,
       dirZ: dir.z,
       age: 0,
-      maxLife: 4.2,
+      maxLife: 4.6,
       basePos: new THREE.Vector3(pos.x, pos.y, pos.z)
     });
+    this.spawnSwimBubbles(
+      { x: pos.x, y: pos.y, z: pos.z },
+      5,
+      { minScale: 0.055, maxScale: 0.115, spread: 0.28, minVy: 0.95, maxVy: 1.55, opacity: 0.88, riseToSurface: true }
+    );
   }
 
   // 반달 수면 눈꺼풀(sleepLidL/R) 부드러운 개폐 헬퍼 (0: 완전히 뜸, 1: 포근히 감김)
@@ -11417,7 +11533,7 @@ class SeaCreaturesManager {
     }
   }
 
-  // 5대 실제 자연 생태 행동 이동 제어 (활성 시 true 반환 -> 기존 궤도 덮어쓰기 스킵)
+  // 6대 실제 자연 생태 행동 이동 제어 (활성 시 true 반환 -> 기존 궤도 덮어쓰기 스킵)
   _updateWildEcologyMove(c, dt, elapsed, playerState, activeList) {
     const THREE = window.THREE;
     const id = c.speciesId;
@@ -11448,15 +11564,15 @@ class SeaCreaturesManager {
     c._wildRollOverride = null;
     c._wildState = null;
 
-    // ① 해달 부부(seaotter): 미역숲 수면 아래 배영 조개 토닥이기 & 앞발 맞잡고 낮잠
+    // ① 해달 부부(seaotter): 잠수 눈높이 윤슬 수심에서 큼직한 조개 깨기 & 앞발 맞잡고 낮잠
     if (id === 'seaotter') {
       if (c._wildFleeUntil && elapsed < c._wildFleeUntil) {
         setMoment(false);
         return false;
       }
-      if (pInWater && horizDistP < 3.2 && pSpeed > 2.9) {
-        c._wildFleeUntil = elapsed + 5.2;
-        if (c._otterPartner) c._otterPartner._wildFleeUntil = elapsed + 5.2;
+      if (pInWater && horizDistP < 2.6 && pSpeed > 4.2) {
+        c._wildFleeUntil = elapsed + 4.5;
+        if (c._otterPartner) c._otterPartner._wildFleeUntil = elapsed + 4.5;
         setMoment(false);
         return false;
       }
@@ -11470,7 +11586,7 @@ class SeaCreaturesManager {
         } else if (Array.isArray(activeList)) {
           for (let i = 0; i < activeList.length; i++) {
             const other = activeList[i];
-            if (other && other !== c && other.speciesId === 'seaotter' && other !== this.buddyCreature && !other._isRiddenByLocalPlayer) {
+            if (other && other !== c && other.speciesId === 'seaotter' && other !== this.buddyCreature && !other._isRiddenByLocalPlayer && (!other._otterPartner || other._otterPartner === c)) {
               partner = other;
               break;
             }
@@ -11486,18 +11602,19 @@ class SeaCreaturesManager {
       c._otterIsRight = isRightSide;
       const leader = isRightSide && partner ? partner : c;
       const sharedPhase = leader.phase || 0;
-      const cycleT = (elapsed + sharedPhase * 3.7) % 26.0;
+      const cycleT = (elapsed + sharedPhase * 3.7) % 24.0;
 
-      if (cycleT >= 22.5) {
+      if (cycleT >= 22.0) {
         setMoment(false);
         return false;
       }
 
-      const anchorX = leader.kelpClusterAnchor ? leader.kelpClusterAnchor.x : (Math.cos(leader.baseAngle || 0) * (leader.baseRadius || 36));
-      const anchorZ = leader.kelpClusterAnchor ? leader.kelpClusterAnchor.z : (Math.sin(leader.baseAngle || 0) * (leader.baseRadius || 36));
-      const driftYaw = sharedPhase + Math.sin(elapsed * 0.14 + sharedPhase) * 0.35;
-      const baseCx = anchorX + Math.sin(elapsed * 0.22 + sharedPhase) * 1.15;
-      const baseCz = anchorZ + Math.cos(elapsed * 0.19 + sharedPhase) * 1.15;
+      const leaderOrbit = leader.orbitR || 29.0;
+      const anchorX = leader.kelpClusterAnchor ? leader.kelpClusterAnchor.x : (Math.cos(leader.baseAngle || 1.48) * leaderOrbit);
+      const anchorZ = leader.kelpClusterAnchor ? leader.kelpClusterAnchor.z : (Math.sin(leader.baseAngle || 1.48) * leaderOrbit);
+      const driftYaw = sharedPhase + Math.sin(elapsed * 0.14 + sharedPhase) * 0.32;
+      const baseCx = anchorX + Math.sin(elapsed * 0.22 + sharedPhase) * 1.05;
+      const baseCz = anchorZ + Math.cos(elapsed * 0.19 + sharedPhase) * 1.05;
 
       const rightX = Math.cos(driftYaw);
       const rightZ = -Math.sin(driftYaw);
@@ -11505,14 +11622,14 @@ class SeaCreaturesManager {
       let sideOffset = 0;
       let isRejoin = false;
       if (partner) {
-        if (cycleT < 9.5) {
-          // 조개 토닥이기: 편안한 간격(0.68m)
+        if (cycleT < 10.0) {
+          // 조개 깨기: 편안한 간격(0.68m)
           sideOffset = isRightSide ? 0.34 : -0.34;
         } else {
-          // 앞발 맞잡고 낮잠: 파도 드리프트로 0.88m 이상 벌어지면 잠결에 실눈 뜨고 0.62m로 다시 꼭 붙기
-          const waveDrift = Math.sin(elapsed * 0.78 + sharedPhase);
-          const pairGap = waveDrift > 0.55 ? (0.62 + (waveDrift - 0.55) * 0.72) : 0.62;
-          isRejoin = pairGap >= 0.86;
+          // 앞발 맞잡고 낮잠: 기본 0.56m 밀착, 파도로 0.92m 이상 벌어지면 잠결에 실눈 뜨고 뒷물갈퀴 파닥이며 재합류!
+          const waveDrift = Math.sin(elapsed * 0.72 + sharedPhase);
+          const pairGap = waveDrift > 0.58 ? (0.56 + (waveDrift - 0.58) * 0.98) : 0.56;
+          isRejoin = pairGap >= 0.90;
           sideOffset = (isRightSide ? 0.5 : -0.5) * pairGap;
         }
       }
@@ -11521,25 +11638,25 @@ class SeaCreaturesManager {
       const tx = baseCx + rightX * sideOffset;
       const tz = baseCz + rightZ * sideOffset;
       const gY = this._getCachedGroundY(c, tx, tz);
-      const ty = Math.max(gY + 0.52, -0.44 + Math.sin(elapsed * 2.1 + c.phase) * 0.04);
+      const ty = Math.max(gY + 0.65, -1.08 + Math.sin(elapsed * 2.0 + c.phase) * 0.06);
 
-      const moveRate = Math.min(1, dt * (isRejoin ? 3.8 : 2.6));
+      const moveRate = Math.min(1, dt * (isRejoin ? 4.2 : 2.8));
       curPos.x += (tx - curPos.x) * moveRate;
       curPos.y += (ty - curPos.y) * Math.min(1, dt * 4.5);
       curPos.z += (tz - curPos.z) * moveRate;
       c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, driftYaw, Math.min(1, dt * 3.5));
-      c.root.rotation.x += (0.04 * Math.sin(elapsed * 1.6 + c.phase) - c.root.rotation.x) * Math.min(1, dt * 4.0);
-      c._wildSpeedMult = isRejoin ? 0.65 : 0.16;
+      c.root.rotation.x += (0.05 * Math.sin(elapsed * 1.6 + c.phase) - c.root.rotation.x) * Math.min(1, dt * 4.0);
+      c._wildSpeedMult = isRejoin ? 0.78 : 0.16;
 
-      if (cycleT < 9.5) {
+      if (cycleT < 10.0) {
         c._wildState = 'otter_clam';
         c._wildBubbleAcc = (c._wildBubbleAcc || 0) + dt;
-        if (c._wildBubbleAcc >= 1.65) {
+        if (c._wildBubbleAcc >= 0.85) {
           c._wildBubbleAcc = 0;
           this.spawnSwimBubbles(
-            { x: curPos.x, y: curPos.y + 0.18, z: curPos.z },
-            Math.random() < 0.45 ? 2 : 1,
-            { minScale: 0.04, maxScale: 0.08, spread: 0.14, minVy: 0.7, maxVy: 1.2, opacity: 0.78, riseToSurface: true }
+            { x: curPos.x, y: curPos.y + 0.24, z: curPos.z },
+            Math.random() < 0.55 ? 3 : 2,
+            { minScale: 0.048, maxScale: 0.095, spread: 0.16, minVy: 0.85, maxVy: 1.45, opacity: 0.86, riseToSurface: true }
           );
         }
         setMoment(
@@ -11550,6 +11667,17 @@ class SeaCreaturesManager {
         );
       } else {
         c._wildState = 'otter_nap';
+        if (isRejoin) {
+          c._wildBubbleAcc = (c._wildBubbleAcc || 0) + dt;
+          if (c._wildBubbleAcc >= 0.45) {
+            c._wildBubbleAcc = 0;
+            this.spawnSwimBubbles(
+              { x: curPos.x - Math.sin(driftYaw) * 0.52, y: curPos.y, z: curPos.z - Math.cos(driftYaw) * 0.52 },
+              2,
+              { minScale: 0.045, maxScale: 0.088, spread: 0.16, minVy: 0.9, maxVy: 1.4, opacity: 0.82, riseToSurface: true }
+            );
+          }
+        }
         setMoment(
           true,
           'otter_hand_nap',
@@ -11561,112 +11689,162 @@ class SeaCreaturesManager {
       return true;
     }
 
-    // ② 벨루가·돌고래(beluga, indo_dolphin, pink_sakura_dolphin): 호기심 눈맞춤 & 물방울 도넛 놀이
-    if (id === 'beluga' || id === 'indo_dolphin' || id === 'pink_sakura_dolphin') {
+    // ② 벨루가·상괭이·돌고래(beluga, finlessporpoise, indo_dolphin, pink_sakura_dolphin):
+    //    정지 조건 폐지! 다이버 눈앞 마주보기 + 자율 도넛 놀이 + 대형 2연속 물방울 도넛 고리 + 배럴 스핀 재롱!
+    if (id === 'beluga' || id === 'finlessporpoise' || id === 'indo_dolphin' || id === 'pink_sakura_dolphin') {
       const activeStart = c._wildCetaceanStart || 0;
-      const inSession = activeStart > 0 && (elapsed - activeStart) < 6.8;
+      const inSession = activeStart > 0 && (elapsed - activeStart) < 8.2;
+      const badgeKo = id === 'beluga'
+        ? '고개 갸우뚱 물방울 고리 놀이'
+        : (id === 'finlessporpoise' ? '생긋 웃으며 물방울 고리 놀이' : '호기심 눈맞춤과 물방울 고리');
+      const factKo = id === 'finlessporpoise'
+        ? '웃는 얼굴을 닮은 토종 돌고래 상괭이는 호기심이 많아 물방울 고리를 불며 장난치기를 좋아해요.'
+        : '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.';
 
       if (inSession) {
-        if (!pInWater || pSpeed > 2.6 || dist3DP > 17.5) {
+        const isAuto = Boolean(c._wildCetaceanAutonomous);
+        if (!isAuto && (!pInWater || pSpeed > 6.2 || dist3DP > 22.0)) {
           c._wildCetaceanStart = 0;
-          c._wildCooldownUntil = elapsed + 14.0;
+          c._wildCooldownUntil = elapsed + 8.0;
           setMoment(false);
           return false;
         }
         const st = elapsed - activeStart;
         const sizeScale = c.effectiveScale || c.spec.sizeScale || 1.0;
-        const badgeKo = id === 'beluga' ? '고개 갸우뚱 물방울 고리 놀이' : '호기심 눈맞춤과 물방울 고리';
-        const factKo = '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.';
 
-        // 다이버 전방 3.6m 안전거리 수심 유지
-        let dirX = dxP;
-        let dirZ = dzP;
-        const hd = Math.hypot(dirX, dirZ);
-        if (hd < 0.05) {
-          const pYaw = playerState ? (playerState.rotY || 0) : 0;
-          dirX = Math.sin(pYaw);
-          dirZ = Math.cos(pYaw);
+        let tx = curPos.x;
+        let ty = curPos.y;
+        let tz = curPos.z;
+        let lookYaw = c.root.rotation.y;
+        let targetPitch = 0;
+
+        if (!isAuto) {
+          // 다이버 카메라가 바라보는 전방 시야 앞쪽 3.8m 지점으로 스르륵 헤엄쳐 들어와 정면 마주보기!
+          let camFwdX = Math.sin(playerState ? (playerState.rotY || 0) : 0);
+          let camFwdZ = Math.cos(playerState ? (playerState.rotY || 0) : 0);
+          if (playerState && playerState.camera && typeof playerState.camera.getWorldDirection === 'function') {
+            if (!this._tmpCamFwd) this._tmpCamFwd = new THREE.Vector3();
+            playerState.camera.getWorldDirection(this._tmpCamFwd);
+            const hLen = Math.hypot(this._tmpCamFwd.x, this._tmpCamFwd.z);
+            if (hLen > 0.08) {
+              camFwdX = this._tmpCamFwd.x / hLen;
+              camFwdZ = this._tmpCamFwd.z / hLen;
+            }
+          }
+          tx = px + camFwdX * 3.8;
+          tz = pz + camFwdZ * 3.8;
+          const gY = this._getCachedGroundY(c, tx, tz);
+          ty = Math.min(-1.05, Math.max(gY + 0.95, py + 0.15));
+          lookYaw = Math.atan2(px - curPos.x, pz - curPos.z);
+          targetPitch = Math.max(-0.26, Math.min(0.26, -(py - curPos.y) * 0.14));
         } else {
-          dirX /= hd;
-          dirZ /= hd;
+          // 자율 도넛 놀이: 현재 회유 지점 주변에서 호버링하며 대형 도넛 2연속 분사
+          const baseX = typeof c._wildAutoX === 'number' ? c._wildAutoX : curPos.x;
+          const baseZ = typeof c._wildAutoZ === 'number' ? c._wildAutoZ : curPos.z;
+          const baseY = typeof c._wildAutoY === 'number' ? c._wildAutoY : curPos.y;
+          tx = baseX + Math.sin(st * 0.7 + c.phase) * 0.65;
+          tz = baseZ + Math.cos(st * 0.65 + c.phase) * 0.65;
+          const gY = this._getCachedGroundY(c, tx, tz);
+          ty = Math.min(-1.25, Math.max(gY + 0.95, baseY));
+          lookYaw = (typeof c._wildAutoYaw === 'number' ? c._wildAutoYaw : c.root.rotation.y) + Math.sin(st * 0.9) * 0.25;
+          targetPitch = -0.08;
         }
-        let tx = px + dirX * 3.6;
-        let tz = pz + dirZ * 3.6;
-        const gY = this._getCachedGroundY(c, tx, tz);
-        let ty = Math.min(-0.95 - sizeScale * 0.14, Math.max(gY + 0.85, py + 0.12));
 
-        let lookYaw = Math.atan2(px - curPos.x, pz - curPos.z);
-        let targetPitch = Math.max(-0.24, Math.min(0.24, -(py - curPos.y) * 0.12));
-
-        if (st >= 2.65 && !c._wildCetaceanRingFired) {
-          c._wildCetaceanRingFired = true;
+        // 2.7초 1번째, 3.7초 2번째 대형 물방울 도넛 고리 2연속 발사!
+        const fireRing = () => {
           const fwdX = Math.sin(c.root.rotation.y);
           const fwdZ = Math.cos(c.root.rotation.y);
-          const snoutDist = Math.max(0.85, sizeScale * 0.82);
+          const snoutDist = Math.max(0.95, sizeScale * 0.84);
           const snoutPos = new THREE.Vector3(
             curPos.x + fwdX * snoutDist,
-            curPos.y + 0.06,
+            curPos.y + 0.08,
             curPos.z + fwdZ * snoutDist
           );
           const ringDir = new THREE.Vector3(fwdX * 0.65, 0.35, fwdZ * 0.65).normalize();
           this.spawnToroidAngelRing(snoutPos, ringDir);
           c._wildRingOrigin = snoutPos.clone();
           c._wildRingDir = ringDir.clone();
+        };
+
+        if (st >= 2.7 && !c._wildCetaceanRing1Fired) {
+          c._wildCetaceanRing1Fired = true;
+          fireRing();
+        }
+        if (st >= 3.7 && !c._wildCetaceanRing2Fired) {
+          c._wildCetaceanRing2Fired = true;
+          fireRing();
         }
 
-        if (st >= 3.2 && c._wildRingOrigin && c._wildRingDir) {
-          // 떠오르는 물방울 도넛을 코끝으로 살며시 따라가며 우아한 호 그리기
-          const followT = st - 3.2;
-          const arcX = c._wildRingOrigin.x + c._wildRingDir.x * Math.min(2.4, followT * 0.72) + Math.sin(followT * 1.3) * 0.45;
-          const arcZ = c._wildRingOrigin.z + c._wildRingDir.z * Math.min(2.4, followT * 0.72) + Math.cos(followT * 1.1) * 0.35;
-          const arcY = Math.min(-0.88, Math.max(gY + 0.85, c._wildRingOrigin.y + followT * 0.34));
-          tx = arcX;
-          tz = arcZ;
-          ty = arcY;
+        if (st < 2.6) {
+          // 고개 갸우뚱에 맞춰 몸통도 살짝 기울임 (±0.20 rad)
+          const tiltWave = st < 1.3 ? Math.sin((st / 1.3) * Math.PI) : -Math.sin(((st - 1.3) / 1.3) * Math.PI);
+          c._wildRollOverride = tiltWave * 0.20;
+        } else if (st >= 4.4 && c._wildRingOrigin && c._wildRingDir) {
+          // 도넛 고리를 코끝으로 톡 건드리듯 위로 솟구치며 1바퀴 배럴 스핀 재롱!
+          const followT = st - 4.4;
+          const spinU = Math.min(1, followT / 3.8);
+          const gYHere = this._getCachedGroundY(c, curPos.x, curPos.z);
+          tx = c._wildRingOrigin.x + c._wildRingDir.x * Math.min(2.6, followT * 0.75) + Math.sin(followT * 1.4) * 0.55;
+          tz = c._wildRingOrigin.z + c._wildRingDir.z * Math.min(2.6, followT * 0.75) + Math.cos(followT * 1.2) * 0.45;
+          ty = Math.min(-0.92, Math.max(gYHere + 0.95, c._wildRingOrigin.y + Math.sin(spinU * Math.PI) * 1.25));
           lookYaw = Math.atan2(tx - curPos.x, tz - curPos.z);
-          targetPitch = -0.22;
+          targetPitch = -0.26 * Math.cos(spinU * Math.PI);
+          c._wildRollOverride = spinU * Math.PI * 2.0;
         }
 
-        const followSpd = st < 3.2 ? 2.4 : 1.75;
+        const followSpd = st < 4.4 ? 2.65 : 1.95;
         curPos.x += (tx - curPos.x) * Math.min(1, dt * followSpd);
         curPos.y += (ty - curPos.y) * Math.min(1, dt * followSpd);
         curPos.z += (tz - curPos.z) * Math.min(1, dt * followSpd);
-        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, lookYaw, Math.min(1, dt * 4.0));
-        c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 3.8);
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, lookYaw, Math.min(1, dt * 4.4));
+        c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 4.0);
 
-        c._wildState = st < 2.4 ? 'cetacean_tilt' : (st < 3.2 ? 'cetacean_blow' : 'cetacean_chase');
+        c._wildState = st < 2.6 ? 'cetacean_tilt' : (st < 4.4 ? 'cetacean_blow' : 'cetacean_chase');
         c._wildPhaseT = st;
-        c._wildSpeedMult = st < 3.2 ? 0.32 : 0.62;
+        c._wildSpeedMult = st < 4.4 ? 0.36 : 0.78;
         c.aiBehavior = c._wildState;
         setMoment(true, 'cetacean_bubble_ring', badgeKo, factKo);
         return true;
       }
 
-      if (activeStart > 0 && (elapsed - activeStart) >= 6.8) {
+      if (activeStart > 0 && (elapsed - activeStart) >= 8.2) {
         c._wildCetaceanStart = 0;
-        c._wildCooldownUntil = elapsed + 22.0;
+        c._wildCooldownUntil = elapsed + (c._wildCetaceanAutonomous ? 11.0 : 10.0);
         setMoment(false);
         return false;
       }
 
-      // 발동 대기: 다이버 3.2~13.5m 거리에서 pSpeed < 1.05 로 1.0초 이상 기다림
-      if (pInWater && dist3DP >= 3.2 && dist3DP <= 13.5 && pSpeed < 1.05 && elapsed >= (c._wildCooldownUntil || 0)) {
+      // 발동 1) 다이버 눈앞 교감 발동 (정지 조건 폐지! 15.0m 이내 & 부스터 급돌진 아닐 때 0.25초면 즉시 발동)
+      if (pInWater && dist3DP <= 15.0 && pSpeed < 5.6 && elapsed >= (c._wildCooldownUntil || 0)) {
         c._wildWaitAcc = (c._wildWaitAcc || 0) + dt;
-        if (c._wildWaitAcc >= 1.0) {
+        if (c._wildWaitAcc >= 0.25) {
           c._wildWaitAcc = 0;
           c._wildCetaceanStart = elapsed;
-          c._wildCetaceanRingFired = false;
+          c._wildCetaceanAutonomous = false;
+          c._wildCetaceanRing1Fired = false;
+          c._wildCetaceanRing2Fired = false;
           c._wildState = 'cetacean_tilt';
           c._wildPhaseT = 0;
-          c._wildSpeedMult = 0.35;
-          setMoment(
-            true,
-            'cetacean_bubble_ring',
-            id === 'beluga' ? '고개 갸우뚱 물방울 고리 놀이' : '호기심 눈맞춤과 물방울 고리',
-            '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
-          );
+          c._wildSpeedMult = 0.38;
+          setMoment(true, 'cetacean_bubble_ring', badgeKo, factKo);
           return true;
         }
+      } else if (dist3DP > 14.0 && dist3DP <= 38.0 && elapsed >= (c._wildCooldownUntil || 0)) {
+        // 발동 2) 자율 도넛 놀이 (14m ~ 38m 거리에서도 스스로 11초 쿨타임마다 대형 도넛 고리 발사!)
+        c._wildWaitAcc = 0;
+        c._wildCetaceanStart = elapsed;
+        c._wildCetaceanAutonomous = true;
+        c._wildCetaceanRing1Fired = false;
+        c._wildCetaceanRing2Fired = false;
+        c._wildAutoX = curPos.x;
+        c._wildAutoY = curPos.y;
+        c._wildAutoZ = curPos.z;
+        c._wildAutoYaw = c.root.rotation.y;
+        c._wildState = 'cetacean_tilt';
+        c._wildPhaseT = 0;
+        c._wildSpeedMult = 0.35;
+        setMoment(true, 'cetacean_bubble_ring', badgeKo, factKo);
+        return true;
       } else {
         c._wildWaitAcc = Math.max(0, (c._wildWaitAcc || 0) - dt * 1.5);
       }
@@ -11674,7 +11852,7 @@ class SeaCreaturesManager {
       return false;
     }
 
-    // ③ 흰동가리(clownfish, pearl_clownfish): 산호 품속 부비부비 & 빼꼼 눈치 보기
+    // ③ 흰동가리(clownfish, pearl_clownfish): 산호 상단 부비부비 & 다이버 접근 시 숨기-빼꼼 교대 연출
     if (id === 'clownfish' || id === 'pearl_clownfish') {
       const anchor = c.coralClusterAnchor || c.restAnchor;
       if (!anchor) {
@@ -11684,64 +11862,68 @@ class SeaCreaturesManager {
       const ax = anchor.x;
       const az = anchor.z;
       const gY = this._getCachedGroundY(c, ax, az);
-      const baseCoralY = Math.max(gY + 0.30, typeof anchor.y === 'number' ? anchor.y : (gY + 0.55));
+      const baseCoralY = Math.max(gY + 0.36, typeof anchor.y === 'number' ? anchor.y : (gY + 0.58));
+      const nearPlayer = Boolean(pInWater && dist3DP < 9.5);
       const cycleT = (elapsed + c.phase * 2.3) % 20.0;
 
-      if (pInWater && dist3DP < 6.5 && pSpeed > 1.65) {
-        c._clownHideUntil = elapsed + 1.8;
-        c._clownPeekUntil = elapsed + 4.8;
-      }
+      let isHiding = false;
+      let isPeeking = false;
+      let isSnuggling = false;
 
-      const isHiding = Boolean(c._clownHideUntil && elapsed < c._clownHideUntil);
-      const isPeeking = Boolean(!isHiding && pInWater && dist3DP < 8.5 && pSpeed < 0.9 && ((c._clownPeekUntil && elapsed < c._clownPeekUntil) || cycleT >= 10.5 && cycleT < 15.5));
-      const isSnuggling = Boolean(!isHiding && !isPeeking && cycleT < 15.5);
-
-      if (!isHiding && !isPeeking && !isSnuggling) {
+      if (nearPlayer) {
+        // 다이버가 9.5m 내에 오면 속도 무관하게 6초 주기 교대: 숨기(0~1.8) -> 빼꼼 두리번(1.8~4.2) -> 산호 비비기(4.2~6.0)
+        const interCyc = (elapsed + c.phase * 1.7) % 6.0;
+        if (interCyc < 1.8) isHiding = true;
+        else if (interCyc < 4.2) isPeeking = true;
+        else isSnuggling = true;
+      } else if (cycleT < 16.5) {
+        if (cycleT >= 11.0 && cycleT < 14.5) isPeeking = true;
+        else isSnuggling = true;
+      } else {
         setMoment(false);
         return false;
       }
 
       c._snugglingCoral = true;
       let tx = ax;
-      let ty = baseCoralY;
+      let ty = baseCoralY + 0.22;
       let tz = az;
       let targetYaw = c.root.rotation.y;
 
       if (isHiding) {
-        // 산호 중심 깊숙이 쏙 숨어 몸 낮추기
         tx = ax + Math.cos(c.phase) * 0.14;
         tz = az + Math.sin(c.phase) * 0.14;
-        ty = Math.max(gY + 0.22, baseCoralY - 0.18);
+        ty = Math.max(gY + 0.25, baseCoralY - 0.12);
         c._wildState = 'clown_hide';
-        c._wildSpeedMult = 0.75;
+        c._wildSpeedMult = 0.78;
       } else if (isPeeking) {
-        // 산호 잎 사이로 얼굴만 빼꼼 내밀고 좌우 도리도리(±0.28 rad) 눈치 살피기
-        const dirToPlayer = Math.atan2(px - ax, pz - az);
-        tx = ax + Math.sin(dirToPlayer) * 0.44;
-        tz = az + Math.cos(dirToPlayer) * 0.44;
-        ty = baseCoralY + 0.12 + Math.sin(elapsed * 2.8 + c.phase) * 0.04;
-        targetYaw = dirToPlayer + Math.sin(elapsed * 2.6 + c.phase) * 0.28;
+        // 산호 잎 사이로 얼굴만 빼꼼 내밀고 ±0.46 rad 좌우 두리번거리기!
+        const dirToPlayer = nearPlayer ? Math.atan2(px - ax, pz - az) : (c.phase % (Math.PI * 2));
+        tx = ax + Math.sin(dirToPlayer) * 0.48;
+        tz = az + Math.cos(dirToPlayer) * 0.48;
+        ty = baseCoralY + 0.26 + Math.sin(elapsed * 3.0 + c.phase) * 0.05;
+        targetYaw = dirToPlayer + Math.sin(elapsed * 3.2 + c.phase) * 0.46;
         c._wildState = 'clown_peek';
-        c._wildSpeedMult = 0.28;
+        c._wildSpeedMult = 0.30;
       } else {
-        // 산호 품 안쪽(반경 0.35~0.55m)에서 포근히 좌우 부비부비
-        const snAng = elapsed * 1.15 + c.phase;
-        const snR = 0.42 + Math.sin(elapsed * 2.2 + c.phase) * 0.08;
+        // 산호 상단 잘 보이는 위치(baseCoralY + 0.22)에서 몸통 비비기 롤 ±0.36 rad!
+        const snAng = elapsed * 1.25 + c.phase;
+        const snR = 0.44 + Math.sin(elapsed * 2.4 + c.phase) * 0.10;
         tx = ax + Math.cos(snAng) * snR;
         tz = az + Math.sin(snAng) * snR;
-        ty = baseCoralY + 0.05 + Math.sin(elapsed * 3.1 + c.phase) * 0.06;
+        ty = baseCoralY + 0.22 + Math.sin(elapsed * 3.4 + c.phase) * 0.07;
         targetYaw = Math.atan2(tx - curPos.x, tz - curPos.z);
-        c._wildRollOverride = Math.sin(elapsed * 6.4 + c.phase) * 0.22;
+        c._wildRollOverride = Math.sin(elapsed * 7.2 + c.phase) * 0.36;
         c._wildState = 'clown_snuggle';
-        c._wildSpeedMult = 0.38;
+        c._wildSpeedMult = 0.44;
       }
 
-      const rate = Math.min(1, dt * (isHiding ? 7.0 : 4.2));
+      const rate = Math.min(1, dt * (isHiding ? 7.2 : 4.6));
       curPos.x += (tx - curPos.x) * rate;
       curPos.y += (ty - curPos.y) * rate;
       curPos.z += (tz - curPos.z) * rate;
-      c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, targetYaw, Math.min(1, dt * 5.2));
-      c.root.rotation.x += ((isHiding ? 0.18 : 0.0) - c.root.rotation.x) * Math.min(1, dt * 4.5);
+      c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, targetYaw, Math.min(1, dt * 5.8));
+      c.root.rotation.x += ((isHiding ? 0.20 : 0.0) - c.root.rotation.x) * Math.min(1, dt * 4.5);
       c.aiBehavior = c._wildState;
 
       setMoment(
@@ -11753,52 +11935,53 @@ class SeaCreaturesManager {
       return true;
     }
 
-    // ④-A 점박이물범(spottedseal): 모래바닥 바나나 낮잠
+    // ④-A 점박이물범(spottedseal): 모래바닥 뚜렷한 바나나 낮잠 (20초 주기 중 14.5초 유지)
     if (id === 'spottedseal') {
       if (c._wildFleeUntil && elapsed < c._wildFleeUntil) {
         setMoment(false);
         return false;
       }
-      if (pInWater && dist3DP < 3.6 && pSpeed > 2.5) {
-        c._wildFleeUntil = elapsed + 6.5;
+      if (pInWater && dist3DP < 2.8 && pSpeed > 3.8) {
+        c._wildFleeUntil = elapsed + 5.0;
         setMoment(false);
         return false;
       }
-      const cycleT = (elapsed + c.phase * 3.1) % 28.0;
-      if (cycleT >= 13.0) {
+      const cycleT = (elapsed + c.phase * 3.1) % 20.0;
+      if (cycleT >= 14.5) {
         setMoment(false);
         return false;
       }
       const gY = this._getCachedGroundY(c, curPos.x, curPos.z);
-      if (gY > -1.15) {
+      if (gY > -1.05) {
         setMoment(false);
         return false;
       }
-      const targetY = gY + 0.24;
-      curPos.y += (targetY - curPos.y) * Math.min(1, dt * 2.4);
+      const targetY = gY + 0.26;
+      curPos.y += (targetY - curPos.y) * Math.min(1, dt * 2.8);
       c.root.rotation.x += (0 - c.root.rotation.x) * Math.min(1, dt * 3.8);
+      c._wildRollOverride = 0.24; // 모래 위에서 옆으로 살짝 누운 편안한 자세
       c._wildState = 'seal_banana';
       c._wildSpeedMult = 0.08;
       c.aiBehavior = 'seal_banana';
 
-      // 3.4초마다 콧구멍 위치에서 코골이 공기방울 2~3방울 보글보글
+      // 2.0초마다 코끝에서 큼직한 수면 기포 3~4방울 보글보글!
       c._wildBubbleAcc = (c._wildBubbleAcc || 0) + dt;
-      if (c._wildBubbleAcc >= 3.4) {
+      if (c._wildBubbleAcc >= 2.0) {
         c._wildBubbleAcc = 0;
         const sc = c.effectiveScale || 1.0;
         const ry = c.root.rotation.y || 0;
         const nosePos = {
-          x: curPos.x + Math.sin(ry) * sc * 0.66,
-          y: curPos.y + sc * 0.28,
-          z: curPos.z + Math.cos(ry) * sc * 0.66
+          x: curPos.x + Math.sin(ry) * sc * 0.68,
+          y: curPos.y + sc * 0.34,
+          z: curPos.z + Math.cos(ry) * sc * 0.68
         };
-        this.spawnSwimBubbles(nosePos, Math.random() < 0.5 ? 3 : 2, {
-          minScale: 0.045,
-          maxScale: 0.095,
-          spread: 0.12,
-          minVy: 0.85,
-          maxVy: 1.35,
-          opacity: 0.82,
+        this.spawnSwimBubbles(nosePos, Math.random() < 0.5 ? 4 : 3, {
+          minScale: 0.068,
+          maxScale: 0.135,
+          spread: 0.15,
+          minVy: 0.95,
+          maxVy: 1.55,
+          opacity: 0.88,
           riseToSurface: true
         });
       }
@@ -11812,48 +11995,48 @@ class SeaCreaturesManager {
       return true;
     }
 
-    // ④-B 한국 수달(koreanotter): 물속 나선 재주넘기 (연속 2바퀴 배럴롤)
+    // ④-B 한국 수달(koreanotter): 10.5초 주기 중 5.5초간 연속 2.5바퀴 물속 나선 재주넘기!
     if (id === 'koreanotter') {
-      const cycleT = (elapsed + c.phase * 2.7) % 18.0;
-      if (cycleT >= 4.2) {
+      const cycleT = (elapsed + c.phase * 2.7) % 10.5;
+      if (cycleT >= 5.5) {
         setMoment(false);
         return false;
       }
-      const u = cycleT / 4.2;
-      const fwdSpd = 2.05;
-      const turnYaw = c.root.rotation.y + dt * 0.52;
+      const u = cycleT / 5.5;
+      const fwdSpd = 2.25;
+      const turnYaw = c.root.rotation.y + dt * 0.58;
       const nx = curPos.x + Math.sin(turnYaw) * fwdSpd * dt;
       const nz = curPos.z + Math.cos(turnYaw) * fwdSpd * dt;
       const gY = this._getCachedGroundY(c, nx, nz);
       const rNow = Math.hypot(nx, nz);
-      if (rNow > 24.5 && rNow < (this.world && this.world.MAX_RADIUS ? this.world.MAX_RADIUS - 3.5 : 85)) {
+      if (rNow > 24.2 && rNow < (this.world && this.world.MAX_RADIUS ? this.world.MAX_RADIUS - 3.5 : 85)) {
         curPos.x = nx;
         curPos.z = nz;
       }
-      const spiralY = Math.min(-0.88, Math.max(gY + 0.72, curPos.y + Math.sin(u * Math.PI * 2) * 0.42 * dt));
+      const spiralY = Math.min(-0.92, Math.max(gY + 0.72, curPos.y + Math.sin(u * Math.PI * 3.0) * 0.52 * dt));
       curPos.y += (spiralY - curPos.y) * Math.min(1, dt * 4.5);
       c.root.rotation.y = turnYaw;
-      c.root.rotation.x += (-0.10 * Math.cos(u * Math.PI * 2) - c.root.rotation.x) * Math.min(1, dt * 4.0);
-      c._wildRollOverride = u * Math.PI * 4.0; // 연속 2바퀴 나선 배럴롤!
+      c.root.rotation.x += (-0.14 * Math.cos(u * Math.PI * 3.0) - c.root.rotation.x) * Math.min(1, dt * 4.2);
+      c._wildRollOverride = u * Math.PI * 5.0; // 연속 2.5바퀴 역동적 나선 배럴롤!
       c._wildState = 'otter_barrel';
-      c._wildSpeedMult = 1.25;
+      c._wildSpeedMult = 1.38;
       c.aiBehavior = 'otter_barrel';
 
       c._wildBubbleAcc = (c._wildBubbleAcc || 0) + dt;
-      if (c._wildBubbleAcc >= 0.24) {
+      if (c._wildBubbleAcc >= 0.16) {
         c._wildBubbleAcc = 0;
         const tailPos = {
-          x: curPos.x - Math.sin(turnYaw) * 0.52,
+          x: curPos.x - Math.sin(turnYaw) * 0.55,
           y: curPos.y,
-          z: curPos.z - Math.cos(turnYaw) * 0.52
+          z: curPos.z - Math.cos(turnYaw) * 0.55
         };
-        this.spawnSwimBubbles(tailPos, 2, {
-          minScale: 0.04,
-          maxScale: 0.085,
-          spread: 0.14,
-          minVy: 0.9,
-          maxVy: 1.45,
-          opacity: 0.80,
+        this.spawnSwimBubbles(tailPos, Math.random() < 0.5 ? 3 : 2, {
+          minScale: 0.048,
+          maxScale: 0.102,
+          spread: 0.18,
+          minVy: 0.95,
+          maxVy: 1.55,
+          opacity: 0.86,
           riseToSurface: true
         });
       }
@@ -11867,74 +12050,85 @@ class SeaCreaturesManager {
       return true;
     }
 
-    // ⑤ 복섬·황복·가시복(puffer, koreanbullhead, porcupinefish): 제자리 프로펠러 호버링 & 깜짝 풍선 팽창
+    // ⑤ 복섬·황복·가시복(puffer, koreanbullhead, porcupinefish): 접근 즉시 2배 풍선 팽창 & 밤송이 가시 기립
     if (id === 'puffer' || id === 'koreanbullhead' || id === 'porcupinefish') {
+      const puffDur = 7.2; // 0.35초 팽창 + 6.2초 유지 + 0.65초 수축
       const puffStart = c._wildPuffStart || 0;
-      const inPuff = puffStart > 0 && (elapsed - puffStart) < 5.2;
+      const inPuff = puffStart > 0 && (elapsed - puffStart) < puffDur;
 
       if (!inPuff && elapsed >= (c._wildPuffCooldownUntil || 0)) {
         let triggered = false;
-        if (pInWater && dist3DP < 4.8 && pSpeed > 2.3) {
+        // 다이버 9.5m 이내 접근 즉시(속도 무관!)
+        if (pInWater && dist3DP < 9.5) {
           triggered = true;
         }
+        // 주변 중대형 어류(effectiveScale >= 1.35) 7.5m 내 통과 시
         if (!triggered && Array.isArray(activeList)) {
           for (let i = 0; i < activeList.length; i++) {
             const other = activeList[i];
             if (!other || other === c || !other.root || !other.root.visible || other.isStaticCoral) continue;
-            if ((other.effectiveScale || 1.0) < 1.65) continue;
+            if ((other.effectiveScale || 1.0) < 1.35) continue;
             const odx = other.root.position.x - curPos.x;
             const ody = other.root.position.y - curPos.y;
             const odz = other.root.position.z - curPos.z;
-            if (odx * odx + ody * ody + odz * odz < 5.8 * 5.8) {
+            if (odx * odx + ody * ody + odz * odz < 7.5 * 7.5) {
               triggered = true;
               break;
             }
           }
         }
-        // 32초마다 자연 연습 팽창 1회
-        if (!triggered && ((elapsed + c.phase * 4.3) % 32.0) < 0.35) {
+        // 12초마다 자연 연습 팽창 발동
+        if (!triggered && ((elapsed + c.phase * 4.3) % 12.0) < 0.45) {
           triggered = true;
         }
         if (triggered) {
           c._wildPuffStart = elapsed;
           c._wildPuffBaseY = curPos.y;
+          c._wildPuffBaseYaw = c.root.rotation.y || 0;
           c._wildPuffDeflateBubbles = false;
-          c._wildPuffCooldownUntil = elapsed + 16.0;
+          c._wildPuffCooldownUntil = elapsed + 9.5;
+          // 부풀어 오르는 첫 순간 작은 물방울 4개 방출!
+          this.spawnSwimBubbles(
+            { x: curPos.x, y: curPos.y + 0.06, z: curPos.z },
+            4,
+            { minScale: 0.045, maxScale: 0.095, spread: 0.22, minVy: 0.95, maxVy: 1.55, opacity: 0.86, riseToSurface: true }
+          );
         }
       }
 
-      if (c._wildPuffStart > 0 && (elapsed - c._wildPuffStart) < 5.2) {
+      if (c._wildPuffStart > 0 && (elapsed - c._wildPuffStart) < puffDur) {
         const pt = elapsed - c._wildPuffStart;
         let u = 0;
         if (pt < 0.35) {
           const k = pt / 0.35;
-          // 탄성 오버슈트 곡선
-          u = Math.min(1.06, 1 - Math.pow(1 - k, 3) * Math.cos(k * Math.PI * 1.4));
-        } else if (pt < 4.55) {
-          u = 1.0 + Math.sin((pt - 0.35) * 4.5) * 0.025;
+          u = Math.min(1.08, 1 - Math.pow(1 - k, 3) * Math.cos(k * Math.PI * 1.4));
+        } else if (pt < 6.55) {
+          u = 1.0 + Math.sin((pt - 0.35) * 4.8) * 0.03;
         } else {
           if (!c._wildPuffDeflateBubbles) {
             c._wildPuffDeflateBubbles = true;
             const ry = c.root.rotation.y || 0;
             const sc = c.effectiveScale || 1.0;
             this.spawnSwimBubbles(
-              { x: curPos.x + Math.sin(ry) * sc * 0.55, y: curPos.y + 0.04, z: curPos.z + Math.cos(ry) * sc * 0.55 },
-              5,
-              { minScale: 0.045, maxScale: 0.095, spread: 0.18, minVy: 1.0, maxVy: 1.65, opacity: 0.88, riseToSurface: true }
+              { x: curPos.x + Math.sin(ry) * sc * 0.62, y: curPos.y + 0.04, z: curPos.z + Math.cos(ry) * sc * 0.62 },
+              8,
+              { minScale: 0.05, maxScale: 0.11, spread: 0.24, minVy: 1.05, maxVy: 1.75, opacity: 0.90, riseToSurface: true }
             );
           }
-          const dk = Math.max(0, Math.min(1, (pt - 4.55) / 0.65));
+          const dk = Math.max(0, Math.min(1, (pt - 6.55) / 0.65));
           u = 1 - dk * dk * (3 - 2 * dk);
         }
         c._wildPuffAmount = Math.max(0, u);
         c._wildState = 'puffer_puff';
-        c._wildSpeedMult = 0.25;
+        c._wildSpeedMult = 0.24;
 
-        // 부풀어 오른 동안 부력으로 +0.38m 둥실 떠오름
+        // 부풀어 오른 동안 부력으로 +0.55m 둥실 떠올라 몸을 좌우로 도리도리(±0.16 rad) 흔들기
         const gY = this._getCachedGroundY(c, curPos.x, curPos.z);
         const baseY = typeof c._wildPuffBaseY === 'number' ? c._wildPuffBaseY : curPos.y;
-        const targetY = Math.min(-0.68, Math.max(gY + 0.55, baseY + 0.38 * Math.min(1, c._wildPuffAmount)));
-        curPos.y += (targetY - curPos.y) * Math.min(1, dt * 4.2);
+        const targetY = Math.min(-0.68, Math.max(gY + 0.55, baseY + 0.55 * Math.min(1, c._wildPuffAmount)));
+        curPos.y += (targetY - curPos.y) * Math.min(1, dt * 4.5);
+        const baseYaw = typeof c._wildPuffBaseYaw === 'number' ? c._wildPuffBaseYaw : c.root.rotation.y;
+        c.root.rotation.y = this._lerpAngleY(c.root.rotation.y, baseYaw + Math.sin(pt * 5.8) * 0.16, Math.min(1, dt * 7.0));
         c.root.rotation.x += (0 - c.root.rotation.x) * Math.min(1, dt * 5.0);
         c.aiBehavior = 'puffer_puff';
 
@@ -11947,7 +12141,7 @@ class SeaCreaturesManager {
         return true;
       }
 
-      if (c._wildPuffStart > 0 && (elapsed - c._wildPuffStart) >= 5.2) {
+      if (c._wildPuffStart > 0 && (elapsed - c._wildPuffStart) >= puffDur) {
         c._wildPuffStart = 0;
         c._wildPuffAmount = 0;
       }
@@ -11973,11 +12167,62 @@ class SeaCreaturesManager {
       return false;
     }
 
+    // ⑥ 푸른바다거북(greenturtle): 산호 쉼터에서 등껍질 긁적이며 꾸벅꾸벅 낮잠!
+    if (id === 'greenturtle') {
+      if (c._wildFleeUntil && elapsed < c._wildFleeUntil) {
+        setMoment(false);
+        return false;
+      }
+      if (pInWater && dist3DP < 2.6 && pSpeed > 4.2) {
+        c._wildFleeUntil = elapsed + 5.0;
+        setMoment(false);
+        return false;
+      }
+      const cycleT = (elapsed + c.phase * 2.9) % 22.0;
+      if (cycleT >= 14.0) {
+        setMoment(false);
+        return false;
+      }
+      const anchor = c.coralClusterAnchor || c.restAnchor;
+      let tx = curPos.x;
+      let tz = curPos.z;
+      if (anchor) {
+        const sideAng = (c.phase || 0) * 1.1;
+        tx = anchor.x + Math.cos(sideAng) * 1.35;
+        tz = anchor.z + Math.sin(sideAng) * 1.35;
+      }
+      const gY = this._getCachedGroundY(c, tx, tz);
+      if (gY > -1.05) {
+        setMoment(false);
+        return false;
+      }
+      const ty = gY + 0.48;
+      curPos.x += (tx - curPos.x) * Math.min(1, dt * 1.8);
+      curPos.y += (ty - curPos.y) * Math.min(1, dt * 2.6);
+      curPos.z += (tz - curPos.z) * Math.min(1, dt * 1.8);
+      // 고개를 위아래로 꾸벅꾸벅 조는 리듬
+      const nodPitch = 0.08 + Math.sin(elapsed * 1.45 + c.phase) * 0.14;
+      c.root.rotation.x += (nodPitch - c.root.rotation.x) * Math.min(1, dt * 4.0);
+      c._wildRollOverride = Math.sin(elapsed * 2.2 + c.phase) * 0.12;
+      c._wildState = 'turtle_scratch';
+      c._wildPhaseT = cycleT;
+      c._wildSpeedMult = 0.10;
+      c.aiBehavior = 'turtle_scratch';
+
+      setMoment(
+        true,
+        'turtle_coral_scratch',
+        '산호 쉼터에서 등 긁는 바다거북',
+        '푸른바다거북은 산호 바위 틈에 몸을 기대어 쉬면서 산호와 앞지느러미로 등껍질을 시원하게 긁어 단장해요.'
+      );
+      return true;
+    }
+
     setMoment(false);
     return false;
   }
 
-  // 5대 자연 생태 행동 다관절 포즈 오버라이드 및 복원
+  // 6대 자연 생태 행동 다관절 포즈 오버라이드 및 복원
   _applyWildEcologyRigPose(c, dt, elapsed, playerState) {
     const THREE = window.THREE;
     const anim = c.anim;
@@ -11985,7 +12230,7 @@ class SeaCreaturesManager {
     const state = c._wildState;
     const lerpRate = Math.min(1, dt * 6.5);
 
-    // 1) 배럴롤 / 부비부비 롤 오버라이드 적용
+    // 1) 배럴롤 / 부비부비 / 갸우뚱 / 바나나 롤 오버라이드 적용
     if (typeof c._wildRollOverride === 'number') {
       c.root.rotation.z = c._wildRollOverride;
     }
@@ -11996,22 +12241,26 @@ class SeaCreaturesManager {
       let targetHY = 0;
       let targetHZ = 0;
       if (state === 'otter_clam') {
-        targetHX = 0.22 + Math.sin(elapsed * 6.5 + c.phase) * 0.035;
+        targetHX = 0.28 + Math.sin(elapsed * 7.8 + c.phase) * 0.07;
       } else if (state === 'otter_nap') {
         targetHX = 0.06;
-        targetHZ = Math.sin(elapsed * 0.9 + c.phase) * 0.05;
+        targetHZ = Math.sin(elapsed * 0.9 + c.phase) * 0.06;
       } else if (state === 'cetacean_tilt') {
         const st = c._wildPhaseT || 0;
-        targetHZ = st < 1.2 ? 0.26 * Math.sin((st / 1.2) * Math.PI * 0.5) : (-0.24 * Math.sin(((st - 1.2) / 1.2) * Math.PI * 0.5) + 0.26 * (1 - (st - 1.2) / 1.2));
-        targetHX = 0.04;
+        const tiltSin = st < 1.3
+          ? Math.sin((st / 1.3) * Math.PI)
+          : -Math.sin(((st - 1.3) / 1.3) * Math.PI);
+        targetHZ = tiltSin * 0.42;
+        targetHY = tiltSin * 0.18;
+        targetHX = 0.05;
       } else if (state === 'cetacean_blow') {
-        const bt = Math.max(0, (c._wildPhaseT || 2.4) - 2.4) / 0.8;
-        targetHX = bt < 0.35 ? 0.16 : -0.18;
+        const bt = ((c._wildPhaseT || 2.6) - 2.6) % 0.95;
+        targetHX = bt < 0.32 ? 0.22 : -0.24;
       } else if (state === 'cetacean_chase') {
-        targetHX = -0.22;
-        targetHZ = Math.sin(elapsed * 1.8) * 0.08;
+        targetHX = -0.26;
+        targetHZ = Math.sin(elapsed * 2.2) * 0.12;
       } else if (state === 'seal_banana') {
-        targetHX = -0.34;
+        targetHX = -0.52;
       }
       anim.headPivot.rotation.x += (targetHX - anim.headPivot.rotation.x) * lerpRate;
       anim.headPivot.rotation.y += (targetHY - anim.headPivot.rotation.y) * lerpRate;
@@ -12031,34 +12280,37 @@ class SeaCreaturesManager {
       this._setCreatureSleepBlink(anim, c._wildBlinkCur);
     }
 
-    // 4) 해달 조개 토닥이기 & 앞발 맞잡기 (clamPivot, finL/R, wristL/R, tailPivot)
+    // 4) 해달 큼직한 조개 깨기 & 앞발 맞잡기 (clamPivot, finL/R, wristL/R, tailPivot)
     if (c.speciesId === 'seaotter') {
       if (state === 'otter_clam') {
-        const tapBeat = Math.abs(Math.sin(elapsed * 7.2 + c.phase));
-        const altTap = Math.abs(Math.cos(elapsed * 7.2 + c.phase));
+        const tapWave = Math.sin(elapsed * 7.8 + c.phase);
+        const altWave = Math.sin(elapsed * 7.8 + c.phase + Math.PI * 0.65);
+        const tap01 = (tapWave + 1) * 0.5;
+        const alt01 = (altWave + 1) * 0.5;
         if (anim.finL && anim.finR) {
-          anim.finL.rotation.set(0.18 + tapBeat * 0.22, 0.14, 0.08);
-          anim.finR.rotation.set(0.18 + altTap * 0.22, -0.14, -0.08);
+          anim.finL.rotation.set(-0.28 + tap01 * 0.86, 0.16, 0.10);
+          anim.finR.rotation.set(-0.28 + alt01 * 0.86, -0.16, -0.10);
         }
         if (anim.wristL && anim.wristR) {
-          anim.wristL.rotation.x = -0.28 + tapBeat * 0.46;
-          anim.wristR.rotation.x = -0.28 + altTap * 0.46;
+          anim.wristL.rotation.x = -0.45 + tap01 * 1.00;
+          anim.wristR.rotation.x = -0.45 + alt01 * 1.00;
         }
         if (anim.clamPivot) {
-          anim.clamPivot.position.y = -0.155 - tapBeat * 0.014;
-          anim.clamPivot.rotation.z = (tapBeat - altTap) * 0.08;
+          const hitBounce = Math.max(tap01, alt01);
+          anim.clamPivot.position.y = -0.155 - hitBounce * 0.060;
+          anim.clamPivot.rotation.z = (tap01 - alt01) * 0.22;
         }
       } else if (state === 'otter_nap') {
         const reachSide = c._otterIsRight ? 1 : -1; // rigRoot.rotZ = PI 이므로 좌우 반전 보정
         if (anim.finL && anim.finR) {
           if (c._otterPartner) {
-            // 안쪽 팔을 옆으로 뻗어 단짝과 앞발 맞잡기
+            // 안쪽 팔을 옆으로 크게 뻗어(±0.76 rad) 두 해달의 앞발이 확실히 맞잡도록 연출
             if (reachSide > 0) {
-              anim.finR.rotation.set(0.05, -0.22, -0.58);
-              anim.finL.rotation.set(0.12, 0.08, 0.06);
+              anim.finR.rotation.set(0.06, -0.26, -0.76);
+              anim.finL.rotation.set(0.14, 0.08, 0.08);
             } else {
-              anim.finL.rotation.set(0.05, 0.22, 0.58);
-              anim.finR.rotation.set(0.12, -0.08, -0.06);
+              anim.finL.rotation.set(0.06, 0.26, 0.76);
+              anim.finR.rotation.set(0.14, -0.08, -0.08);
             }
           } else {
             anim.finL.rotation.set(0.14, 0.10, 0.04);
@@ -12074,7 +12326,7 @@ class SeaCreaturesManager {
           anim.clamPivot.rotation.z *= 0.85;
         }
         if (anim.tailPivot && c._otterRejoining) {
-          anim.tailPivot.rotation.x = Math.sin(elapsed * 14.0 + c.phase) * 0.42;
+          anim.tailPivot.rotation.x = Math.sin(elapsed * 16.0 + c.phase) * 0.58;
         }
       } else {
         if (anim.wristL) anim.wristL.rotation.x *= 0.85;
@@ -12086,16 +12338,16 @@ class SeaCreaturesManager {
       }
     }
 
-    // 5) 점박이물범 바나나 낮잠 척추·뒷물갈퀴 포즈
+    // 5) 점박이물범 바나나 낮잠 뚜렷한 초승달 곡선 포즈
     if (c.speciesId === 'spottedseal' && state === 'seal_banana') {
-      if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = 0.26;
-      if (anim.tailTipBone) anim.tailTipBone.rotation.x = 0.24;
-      if (anim.tailPivot) anim.tailPivot.rotation.x = 0.32;
+      if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = 0.42;
+      if (anim.tailTipBone) anim.tailTipBone.rotation.x = 0.38;
+      if (anim.tailPivot) anim.tailPivot.rotation.x = 0.45;
       if (anim.finL && anim.finR) {
-        anim.finL.rotation.z = 0.18;
-        anim.finR.rotation.z = -0.18;
-        anim.finL.rotation.x = 0.06;
-        anim.finR.rotation.x = 0.06;
+        anim.finL.rotation.z = 0.24;
+        anim.finR.rotation.z = -0.24;
+        anim.finL.rotation.x = 0.08;
+        anim.finR.rotation.x = 0.08;
       }
     }
 
@@ -12111,31 +12363,47 @@ class SeaCreaturesManager {
       }
     }
 
-    // 7) 복섬·황복·가시복 풍선 팽창, 프로펠러 가슴지느러미 & 26개 가시 기립
+    // 7) 푸른바다거북 산호 쉼터 등껍질 긁기 낮잠 (양쪽 앞지느러미 교대 등긁기)
+    if (c.speciesId === 'greenturtle' && state === 'turtle_scratch') {
+      if (anim.finL && anim.finR) {
+        const useLeft = ((c._wildPhaseT || 0) % 7.0) < 3.5;
+        const scrub = Math.sin(elapsed * 6.2 + c.phase) * 0.24;
+        if (useLeft) {
+          anim.finL.rotation.set(-0.42 + scrub * 0.55, -0.25, 0.92 + scrub);
+          anim.finR.rotation.set(0.08, 0, -0.14);
+        } else {
+          anim.finR.rotation.set(-0.42 + scrub * 0.55, 0.25, -0.92 - scrub);
+          anim.finL.rotation.set(0.08, 0, 0.14);
+        }
+      }
+    }
+
+    // 8) 복섬·황복·가시복 2배 풍선 팽창, 4배속 프로펠러 가슴지느러미 & 26개 가시 기립·신장
     if (anim.puffGroup || state === 'puffer_hover' || state === 'puffer_puff') {
       const u = Math.max(0, Math.min(1.08, c._wildPuffAmount || 0));
       if (anim.puffGroup) {
-        anim.puffGroup.scale.set(1 + 0.46 * u, 1 + 0.48 * u, 1 + 0.24 * u);
+        anim.puffGroup.scale.set(1 + 1.05 * u, 1 + 1.08 * u, 1 + 0.68 * u);
       }
       if (anim.finL && anim.finR) {
         if (typeof anim.finL.userData.baseX === 'number') {
-          anim.finL.position.x = anim.finL.userData.baseX * (1 + 0.36 * u);
+          anim.finL.position.x = anim.finL.userData.baseX * (1 + 0.72 * u);
         }
         if (typeof anim.finR.userData.baseX === 'number') {
-          anim.finR.position.x = anim.finR.userData.baseX * (1 + 0.36 * u);
+          anim.finR.position.x = anim.finR.userData.baseX * (1 + 0.72 * u);
         }
         if (state === 'puffer_puff' || state === 'puffer_hover') {
-          const flutterMult = state === 'puffer_puff' ? 3.6 : 2.8;
+          const flutterMult = state === 'puffer_puff' ? 4.0 : 2.8;
           const pWave = elapsed * (5.2 * flutterMult) + c.phase;
-          const pFlap = Math.sin(pWave) * (state === 'puffer_puff' ? 0.38 : 0.30);
+          const pFlap = Math.sin(pWave) * (state === 'puffer_puff' ? 0.44 : 0.30);
           anim.finL.rotation.z = pFlap;
           anim.finR.rotation.z = -pFlap;
-          anim.finL.rotation.x = Math.cos(pWave) * 0.14;
-          anim.finR.rotation.x = Math.cos(pWave) * 0.14;
+          anim.finL.rotation.x = Math.cos(pWave) * 0.18;
+          anim.finR.rotation.x = Math.cos(pWave) * 0.18;
         }
       }
       if (Array.isArray(anim.spinePivots) && anim.spinePivots.length > 0) {
         const erectT = Math.max(0, Math.min(1, u));
+        const spineSc = 1 + 0.42 * erectT;
         if (!this._tmpSpineQFlat) this._tmpSpineQFlat = new THREE.Quaternion();
         if (!this._tmpSpineQErect) this._tmpSpineQErect = new THREE.Quaternion();
         for (let k = 0; k < anim.spinePivots.length; k++) {
@@ -12146,13 +12414,14 @@ class SeaCreaturesManager {
             this._tmpSpineQFlat.set(fq[0], fq[1], fq[2], fq[3]);
             this._tmpSpineQErect.set(eq[0], eq[1], eq[2], eq[3]);
             spPiv.quaternion.copy(this._tmpSpineQFlat).slerp(this._tmpSpineQErect, erectT);
+            spPiv.scale.setScalar(spineSc);
           }
         }
       }
     }
   }
 
-  // 카메라 시야 내 현재 활성화된 가장 가까운 야생 자연 생태 순간 감지
+  // 카메라 시야 내 현재 활성화된 가장 가까운 야생 자연 생태 순간 감지 (20m, NDC 0.94 완화)
   getNearestActiveWildMoment(playerPos, camera) {
     if (this.activeSpace !== 'public' || !playerPos || !camera || !Array.isArray(this.creatures)) {
       return null;
@@ -12172,11 +12441,11 @@ class SeaCreaturesManager {
       const dy = c.root.position.y - playerPos.y;
       const dz = c.root.position.z - playerPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 16.0) continue;
+      if (dist > 20.0) continue;
 
       const ndc = this._tmpWildNdc.copy(c.root.position).project(camera);
       if (ndc.z <= 0 || ndc.z >= 1) continue;
-      if (Math.abs(ndc.x) > 0.88 || Math.abs(ndc.y) > 0.88) continue;
+      if (Math.abs(ndc.x) > 0.94 || Math.abs(ndc.y) > 0.94) continue;
 
       const centerBias = Math.hypot(ndc.x, ndc.y);
       const score = dist + centerBias * 4.5;
@@ -12192,6 +12461,88 @@ class SeaCreaturesManager {
       }
     }
     return best;
+  }
+
+  // 반경 19m 이내 가장 가까운 활성 자연 생태 순간 방향·시야 레이더 (현장 1줄 안내용)
+  getNearestWildMomentRadar(playerPos, camera) {
+    if (this.activeSpace !== 'public' || !playerPos || !camera || !Array.isArray(this.creatures)) {
+      return null;
+    }
+    const THREE = window.THREE;
+    camera.updateMatrixWorld();
+    if (!this._tmpWildNdc) this._tmpWildNdc = new THREE.Vector3();
+    if (!this._tmpRadarFwd) this._tmpRadarFwd = new THREE.Vector3();
+    camera.getWorldDirection(this._tmpRadarFwd);
+    let fX = this._tmpRadarFwd.x;
+    let fZ = this._tmpRadarFwd.z;
+    const fLen = Math.hypot(fX, fZ);
+    if (fLen > 1e-4) {
+      fX /= fLen;
+      fZ /= fLen;
+    } else {
+      fX = 0;
+      fZ = -1;
+    }
+    // 수평 우측 벡터: fwd x (0, 1, 0) = (-fZ, 0, fX)
+    const rX = -fZ;
+    const rZ = fX;
+
+    let bestInView = null;
+    let bestInViewScore = Infinity;
+    let bestAny = null;
+    let bestAnyDist = Infinity;
+
+    for (let i = 0; i < this.creatures.length; i++) {
+      const c = this.creatures[i];
+      if (!c || !c.root || !c.root.visible) continue;
+      const info = c._wildMomentInfo;
+      if (!info || !info.active) continue;
+      const dx = c.root.position.x - playerPos.x;
+      const dy = c.root.position.y - playerPos.y;
+      const dz = c.root.position.z - playerPos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > 19.0) continue;
+
+      const ndc = this._tmpWildNdc.copy(c.root.position).project(camera);
+      const inView = Boolean(ndc.z > 0 && ndc.z < 1 && Math.abs(ndc.x) <= 0.94 && Math.abs(ndc.y) <= 0.94);
+
+      const hDist = Math.hypot(dx, dz);
+      let relDirKo = '앞쪽';
+      if (hDist > 0.25) {
+        const ux = dx / hDist;
+        const uz = dz / hDist;
+        const dotF = ux * fX + uz * fZ;
+        const dotR = ux * rX + uz * rZ;
+        if (dotF >= 0.55) relDirKo = '앞쪽';
+        else if (dotF <= -0.55) relDirKo = '뒤쪽';
+        else relDirKo = dotR >= 0 ? '오른쪽' : '왼쪽';
+      }
+
+      if (inView) {
+        const score = dist + Math.hypot(ndc.x, ndc.y) * 4.5;
+        if (score < bestInViewScore) {
+          bestInViewScore = score;
+          bestInView = {
+            speciesId: c.speciesId,
+            badgeKo: info.badgeKo,
+            dist,
+            inView: true,
+            relDirKo
+          };
+        }
+      }
+      if (dist < bestAnyDist) {
+        bestAnyDist = dist;
+        bestAny = {
+          speciesId: c.speciesId,
+          badgeKo: info.badgeKo,
+          dist,
+          inView,
+          relDirKo
+        };
+      }
+    }
+    return bestInView || bestAny;
   }
 
   // 여러 사람과 인사·온천 교류 시 물방울 고리가 합쳐져 하늘로 헤엄쳐 오르는 '합동 대왕 고래 물방울'!
@@ -12982,8 +13333,21 @@ class SeaCreaturesManager {
     }
   }
 
+  _isCoastalWildShowcaseSpecies(spec) {
+    if (!spec || !spec.id) return false;
+    if (!this._coastalWildShowcaseSet) {
+      this._coastalWildShowcaseSet = new Set([
+        'seaotter', 'spottedseal', 'koreanotter',
+        'beluga', 'finlessporpoise', 'indo_dolphin', 'pink_sakura_dolphin',
+        'greenturtle', 'clownfish', 'pearl_clownfish',
+        'puffer', 'koreanbullhead', 'porcupinefish'
+      ]);
+    }
+    return this._coastalWildShowcaseSet.has(spec.id);
+  }
+
   _isPelagicOrDeepSpecies(spec, rawScale = 1.0, effectiveScale = 1.0) {
-    if (!spec || spec.isStaticCoral || spec.shape === 'penguin' || spec.shape === 'seabird' || spec.id === 'seaotter') {
+    if (!spec || spec.isStaticCoral || spec.shape === 'penguin' || spec.shape === 'seabird' || this._isCoastalWildShowcaseSpecies(spec)) {
       return false;
     }
     const sh = spec.shape || '';
@@ -12998,7 +13362,7 @@ class SeaCreaturesManager {
   }
 
   _isDeepGiantSpecies(spec, rawScale = 1.0, effectiveScale = 1.0) {
-    if (!spec || spec.isStaticCoral || spec.shape === 'penguin') return false;
+    if (!spec || spec.isStaticCoral || spec.shape === 'penguin' || this._isCoastalWildShowcaseSpecies(spec)) return false;
     const sh = spec.shape || '';
     const sid = spec.id || '';
     const giantShapes = new Set([
@@ -14052,7 +14416,7 @@ class SeaCreaturesManager {
 
             const specBaseScale = (c.spec && c.spec.sizeScale) ? c.spec.sizeScale : sizeScale;
             const isOceanDietNow = Boolean(window.Game && window.Game.FEATURES && window.Game.FEATURES.oceanRideAndFantasyBiome);
-            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && (
+            const isWildLargeDeep = !isSchoolWithSwimPartner && !c._hasSwumWithPlayer && !c.isBuddy && !c.isAmbientRealmCreature && c.spec.shape !== 'penguin' && !this._isCoastalWildShowcaseSpecies(c.spec) && (
               isOceanDietNow
                 ? this._isPelagicOrDeepSpecies(c.spec, specBaseScale, sizeScale)
                 : (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta')
@@ -14672,13 +15036,13 @@ class SeaCreaturesManager {
         ar.mesh.position.x += ar.dirX * spd * dt;
         ar.mesh.position.y += (ar.dirY * spd + 0.38) * dt;
         ar.mesh.position.z += ar.dirZ * spd * dt;
-        const baseSc = 0.45 + 1.20 * Math.pow(p, 0.78);
+        const baseSc = 0.65 + 1.20 * Math.pow(p, 0.78);
         const wobX = 1 + Math.sin(ar.age * 5.2) * 0.045;
         const wobY = 1 + Math.cos(ar.age * 4.6) * 0.045;
         ar.mesh.scale.set(baseSc * wobX, baseSc * wobY, baseSc);
-        const fadeIn = Math.min(1, ar.age / 0.18);
+        const fadeIn = Math.min(1, ar.age / 0.16);
         const fadeOut = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
-        ar.mat.opacity = 0.78 * fadeIn * fadeOut;
+        ar.mat.opacity = 0.88 * fadeIn * fadeOut;
       }
     }
 
