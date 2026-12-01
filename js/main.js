@@ -14394,6 +14394,7 @@ class OceanMetaverseApp {
     this._abyssTransitionBusy = true;
     if (titleEl && titleText) titleEl.textContent = titleText;
     if (subEl && subText) subEl.textContent = subText;
+    screen.style.pointerEvents = 'auto';
     screen.setAttribute('aria-hidden', 'false');
     screen.classList.add('active');
 
@@ -14403,12 +14404,14 @@ class OceanMetaverseApp {
       } catch (err) {
         console.warn('Abyss space swap warning:', err);
       }
+      // 공간 전환 직후 즉시 클릭·드래그 가로채기를 해제하여 입장 첫 순간부터 이동 가능하게 보장
+      screen.style.pointerEvents = 'none';
       setTimeout(() => {
         screen.classList.remove('active');
         screen.setAttribute('aria-hidden', 'true');
         setTimeout(() => {
           this._abyssTransitionBusy = false;
-        }, 360);
+        }, 260);
       }, fadeOutDelayMs);
     }, holdBeforeSwapMs);
   }
@@ -14514,6 +14517,15 @@ class OceanMetaverseApp {
         const camDist = this._isMobileLayout() ? 9.2 : 8.0;
         this.controls.target.set(entryX, entryY + 0.55, entryZ);
         this.controls.setOrbitState(0.16, 1.22, camDist, true);
+        if (this.controls.pointers && typeof this.controls.pointers.clear === 'function') {
+          this.controls.pointers.clear();
+        }
+        this.controls._gestureDidOrbit = false;
+        this._holdingWalkPointerId = null;
+        if (this.camera && typeof this.controls.update === 'function') {
+          this.controls.update(0.016);
+          this.camera.updateMatrixWorld(true);
+        }
       }
 
       const gy = this.world._getRealmGroundHeight('sea_of_light', entryX, entryZ);
@@ -14544,7 +14556,7 @@ class OceanMetaverseApp {
         '은은한 수중 랜턴을 켜고 심해 안식처로 내려갑니다',
         480,
         performEnter,
-        520
+        180
       );
     }
   }
@@ -19575,6 +19587,27 @@ class OceanMetaverseApp {
       return;
     }
 
+    if (this.activeSpace === 'sea_of_light' || creature._inAbyssRealm) {
+      const stopR = Math.max(2.15, (creature.bodyRadius || 0.38) + (creature.effectiveScale || 1.0) * 0.58 + 1.25);
+      const hDistNow = Math.hypot(creature.root.position.x - this.playerPos.x, creature.root.position.z - this.playerPos.z);
+      const vDistNow = Math.abs(creature.root.position.y - this.playerPos.y);
+      if (hDistNow <= stopR + 0.35 && vDistNow <= 1.8) {
+        this.approachingCreature = null;
+        this.followingCreature = creature;
+        this._pendingFollowAction = null;
+        this.targetWalkPoint = null;
+        this._faceCreatureSmoothly(creature, 1.0);
+        if (pendingAction === 'pet') {
+          this.petObservedCreature();
+        } else if (pendingAction === 'gift') {
+          this.giftTreasureToObservedCreature();
+        }
+        this._syncObservePanelUI();
+        this._flushOnlinePoseNow();
+        return;
+      }
+    }
+
     this.approachingCreature = creature;
     this.followingCreature = creature;
     this._pendingFollowAction = pendingAction;
@@ -22339,10 +22372,13 @@ class OceanMetaverseApp {
             if (hitChest && hitChest.worldPos) {
               this.sound.ensureReady();
               this.sound.playPop();
+              this.followingCreature = null;
+              this.approachingCreature = null;
+              this._pendingFollowAction = null;
+              if (this.observingCreature) this.closeCreatureObservePanel(false);
               if (this.playerPos.distanceTo(hitChest.worldPos) <= 3.6) {
                 this._openAbyssShipwreckChest();
               } else {
-                this.approachingCreature = null;
                 this.approachingTreasure = { type: 'abyss_chest', chest: hitChest };
                 this.targetWalkPoint = hitChest.worldPos.clone();
                 this._manualDepthHoldUntil = performance.now() * 0.001 + 4.0;
@@ -22367,6 +22403,10 @@ class OceanMetaverseApp {
           if (!this.isSittingOnSunkenBow && this.world && typeof this.world.findTreasureNode === 'function') {
             const tNode = this.world.findTreasureNode(this.raycaster, 52);
             if (tNode) {
+              this.followingCreature = null;
+              this.approachingCreature = null;
+              this._pendingFollowAction = null;
+              if (this.observingCreature) this.closeCreatureObservePanel(false);
               const hDist = Math.hypot(tNode.x - this.playerPos.x, tNode.z - this.playerPos.z);
               const vDist = Math.abs((tNode.y + 0.2) - this.playerPos.y);
               if (hDist <= 1.25 && vDist <= 1.45) {
@@ -22380,7 +22420,6 @@ class OceanMetaverseApp {
                   this.creaturesMgr.spawnHeartBubbles(picked.position, 6, true);
                 }
               } else {
-                this.approachingCreature = null;
                 this.approachingTreasure = { type: 'node', node: tNode };
                 this.targetWalkPoint = new THREE.Vector3(tNode.x, tNode.y, tNode.z);
                 this._manualDepthHoldUntil = performance.now() * 0.001 + 4.0;
@@ -22389,7 +22428,99 @@ class OceanMetaverseApp {
               return;
             }
           }
-          if (this.isSittingOnSunkenBow) return;
+          if (this.isSittingOnSunkenBow || this.isPlayerResting || this.isLyingOnTowel) return;
+
+          // [v656] 심해 안식처 전 방향 3D 수중 클릭 이동 리졸버 (정면·상단·난파선·바닥 모든 각도 100% 이동 보장)
+          this.followingCreature = null;
+          this.approachingCreature = null;
+          this.approachingTreasure = null;
+          this._pendingFollowAction = null;
+          if (this.observingCreature) {
+            this.closeCreatureObservePanel(false);
+          }
+
+          let realmPt = null;
+          let desiredSwimY = this.playerPos.y;
+          const ray = this.raycaster && this.raycaster.ray;
+
+          // 1순위: 난파선 선체·갑판 클릭
+          if (this.world && this.world.sunkenShip && this.world.sunkenShip.group && typeof this.raycaster.intersectObject === 'function') {
+            const shipHits = this.raycaster.intersectObject(this.world.sunkenShip.group, true);
+            for (let shIdx = 0; shIdx < shipHits.length; shIdx++) {
+              const h = shipHits[shIdx];
+              if (!h || h.distance > 52) continue;
+              const hMat = h.object && h.object.material;
+              if (hMat && hMat.transparent && hMat.opacity === 0) continue;
+              if (h.object && h.object.userData && h.object.userData.isAbyssChest) continue;
+              realmPt = h.point.clone();
+              desiredSwimY = Math.max(-28.4, Math.min(-13.2, h.point.y + 0.65));
+              break;
+            }
+          }
+
+          // 2순위: 아래쪽 수심 평면 / 해저 바닥 클릭
+          if (!realmPt && ray && ray.direction.y < -0.08) {
+            const pickedFloor = this.world ? this.world.pickRealmFloorPoint(this.raycaster) : null;
+            if (pickedFloor && Math.hypot(pickedFloor.x - this.playerPos.x, pickedFloor.z - this.playerPos.z) <= 36.0) {
+              realmPt = new THREE.Vector3(pickedFloor.x, this.playerPos.y, pickedFloor.z);
+              desiredSwimY = Math.max(pickedFloor.y + 0.95, Math.min(-13.2, this.playerPos.y));
+            } else {
+              const t = (this.playerPos.y - ray.origin.y) / ray.direction.y;
+              if (t > 0.5 && t < 36.0) {
+                realmPt = new THREE.Vector3(
+                  ray.origin.x + ray.direction.x * t,
+                  this.playerPos.y,
+                  ray.origin.z + ray.direction.z * t
+                );
+              }
+            }
+          }
+
+          // 3순위: 정면·수평·위쪽 열린 바닷물 클릭 폴백 (절대 null 불가)
+          if (!realmPt && ray) {
+            const hLen = Math.hypot(ray.direction.x, ray.direction.z);
+            const stepDist = 13.5;
+            if (hLen > 0.03) {
+              realmPt = new THREE.Vector3(
+                this.playerPos.x + (ray.direction.x / hLen) * stepDist,
+                this.playerPos.y,
+                this.playerPos.z + (ray.direction.z / hLen) * stepDist
+              );
+            } else {
+              realmPt = new THREE.Vector3(
+                this.playerPos.x + Math.sin(this.playerRotY) * stepDist,
+                this.playerPos.y,
+                this.playerPos.z + Math.cos(this.playerRotY) * stepDist
+              );
+            }
+            if (Math.abs(ray.direction.y) > 0.06) {
+              desiredSwimY = this.playerPos.y + ray.direction.y * 10.5;
+            }
+          }
+
+          if (realmPt && this.world) {
+            const maxAbyssR = (this.world.ABYSS_REALM_MAX_RADIUS || 38.0) - 1.5;
+            const r = Math.hypot(realmPt.x, realmPt.z);
+            if (r > maxAbyssR) {
+              realmPt.x *= maxAbyssR / r;
+              realmPt.z *= maxAbyssR / r;
+            }
+            const gAtTarget = this.world.getGroundHeight(realmPt.x, realmPt.z, 'sea_of_light');
+            const finalSwimY = Math.max(
+              gAtTarget + 0.90,
+              Math.min(-13.2, typeof desiredSwimY === 'number' ? desiredSwimY : this.playerPos.y)
+            );
+            this.swimDepthOffset = finalSwimY;
+            this._manualDepthHoldUntil = performance.now() * 0.001 + 3.5;
+            realmPt.y = finalSwimY;
+            this.targetWalkPoint = realmPt;
+            if (this.clickMarker) {
+              this.clickMarker.position.set(realmPt.x, Math.max(gAtTarget + 0.15, finalSwimY - 0.15), realmPt.z);
+              this.clickMarker.visible = true;
+              this.clickMarkerLife = 1.0;
+            }
+          }
+          return;
         }
         if (this.isPlayerResting || this.isLyingOnTowel) return;
 
@@ -31743,6 +31874,31 @@ class OceanMetaverseApp {
           if (remDist > 0.16 && hDist > 0.01) {
             desiredDir.set(dx / hDist, 0, dz / hDist);
             desiredStrength = Math.min(1.0, Math.max(0.24, remDist / 1.8));
+          }
+        } else if ((this.activeSpace === 'sea_of_light' || fc._inAbyssRealm) && !isActivelySwimmingTogether) {
+          // [v656] 심해 생물 클릭 접근·교감 시 옆구리 추적을 금지하고 정면 stopR 거리에서 멈춰 무한 회전 원천 차단
+          const stopR = Math.max(2.15, (fc.bodyRadius || 0.38) + (fc.effectiveScale || 1.0) * 0.58 + 1.25);
+          const dx = cPos.x - this.playerPos.x;
+          const dz = cPos.z - this.playerPos.z;
+          const hDist = Math.hypot(dx, dz);
+          const gAtFish = this.world ? this.world.getGroundHeight(cPos.x, cPos.z, 'sea_of_light') : -29.0;
+          this.swimDepthOffset = Math.max(gAtFish + 0.85, Math.min(-13.2, cPos.y - 0.15));
+          this._manualDepthHoldUntil = performance.now() * 0.001 + 2.0;
+          followFeedVx = 0;
+          followFeedVz = 0;
+          if (hDist > stopR + 0.20 && hDist > 0.01) {
+            desiredDir.set(dx / hDist, 0, dz / hDist);
+            desiredStrength = Math.min(1.0, Math.max(0.28, (hDist - stopR) / 2.2));
+          } else {
+            desiredStrength = 0;
+            if (this.approachingCreature === fc) {
+              this.approachingCreature = null;
+              const act = this._pendingFollowAction;
+              this._pendingFollowAction = null;
+              if (act === 'pet') this.petObservedCreature();
+              else if (act === 'gift') this.giftTreasureToObservedCreature();
+            }
+            this._faceCreatureSmoothly(fc, Math.min(1, dt * 6.5));
           }
         } else {
           const cYaw = fc.root.rotation.y || 0;

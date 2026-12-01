@@ -16552,8 +16552,8 @@ class SeaCreaturesManager {
             c.root.rotation.x *= 0.88;
             if (cDistSq > 46 * 46 && c.excitedTimer <= 0) continue;
 
-          } else if (c._inAbyssRealm && !isBuddy && !isSwimmingTogether && !isSchoolWithSwimPartner && !c._isRiddenByLocalPlayer) {
-            // [v655] 모빌 원궤도 폐기 -> 심해 전용 3D 자유 유영(Free-Roaming Waypoint & Hover) AI
+          } else if (c._inAbyssRealm && !isBuddy && !c._isRiddenByLocalPlayer) {
+            // [v656] 모빌 원궤도 폐기 -> 심해 전용 3D 자유 유영 & 동반 유영 통합 AI
             c.root.visible = true;
             if (!c._abyssVel) c._abyssVel = { x: 0, y: 0, z: 0 };
             if (!c._abyssWp) this._pickNextAbyssWaypoint(c);
@@ -16561,13 +16561,19 @@ class SeaCreaturesManager {
             const vel = c._abyssVel;
             const shAbyss = (c.spec && c.spec.shape) || '';
             const sidAbyss = (c.spec && c.spec.id) || '';
+            const isBeingObservedOnly = Boolean(
+              !isSwimmingTogether &&
+              !isSchoolWithSwimPartner &&
+              playerState &&
+              (playerState.followingCreature === c || playerState.observingCreature === c)
+            );
 
-            if (isApproachedOrSwumByPlayer) {
-              // 다이버가 클릭해 다가오거나 관찰 중일 때는 도망가지 않고 눈앞에서 부드럽게 호버링하며 다이버를 응시
-              curSpeedMult = 0.24;
-              c._curSpeedMult = 0.24;
+            if (isBeingObservedOnly) {
+              // 1) 단순 클릭 접근·관찰 중: 제자리에서 빠르게 감쇠 호버링하며 1.2m 이상 거리일 때만 다이버를 잔잔히 응시
+              curSpeedMult = 0.22;
+              c._curSpeedMult = 0.22;
               c.aiBehavior = 'hovering';
-              const damp = Math.max(0, 1.0 - dt * 4.2);
+              const damp = Math.max(0, 1.0 - dt * 5.5);
               vel.x *= damp;
               vel.y *= damp;
               vel.z *= damp;
@@ -16579,155 +16585,165 @@ class SeaCreaturesManager {
 
               const lookDx = px - curPos.x;
               const lookDz = pz - curPos.z;
-              if (lookDx * lookDx + lookDz * lookDz > 0.08) {
+              if (lookDx * lookDx + lookDz * lookDz >= 1.2 * 1.2) {
                 const faceYaw = Math.atan2(lookDx, lookDz);
-                c._travelYaw = this._lerpAngleY(typeof c._travelYaw === 'number' ? c._travelYaw : c.root.rotation.y, faceYaw, Math.min(1, dt * 3.6));
+                c._travelYaw = this._lerpAngleY(typeof c._travelYaw === 'number' ? c._travelYaw : c.root.rotation.y, faceYaw, Math.min(1, dt * 2.6));
                 c.root.rotation.y = c._travelYaw;
               }
               c.root.rotation.x += (0 - c.root.rotation.x) * Math.min(1, dt * 4.2);
               c._bankRoll = (c._bankRoll || 0) * 0.85;
-            } else if ((c._abyssHoverTimer || 0) > 0) {
-              // 1) 목적지 도착 후 멈칫 호버링(Hover Pause: 1.8 ~ 3.6초)
-              c._abyssHoverTimer -= dt;
-              curSpeedMult = 0.25;
-              c._curSpeedMult = 0.25;
-              c.aiBehavior = 'hovering';
-              const damp = Math.max(0, 1.0 - dt * 2.8);
-              vel.x *= damp;
-              vel.y *= damp;
-              vel.z *= damp;
-              curPos.x += vel.x * dt + avX * dt * 1.6;
-              curPos.y += Math.sin(elapsed * 1.55 + c.phase) * 0.14 * dt + avY * dt * 1.4;
-              curPos.z += vel.z * dt + avZ * dt * 1.6;
-
-              const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
-              curPos.y = Math.min(-13.2, Math.max(curGY + 0.85, curPos.y));
-              c.root.rotation.x += (Math.sin(elapsed * 1.1 + c.phase) * 0.04 - c.root.rotation.x) * Math.min(1, dt * 3.0);
-              c._bankRoll = (c._bankRoll || 0) * 0.88;
-
-              if (c._abyssHoverTimer <= 0) {
-                c._abyssHoverTimer = 0;
-                this._pickNextAbyssWaypoint(c);
-              }
             } else {
-              // 2) 유연한 3D 조향(Smooth 3D Steering + S-Weave) & 난파선 외벽 완벽 우회
-              c._abyssWpTimer = (typeof c._abyssWpTimer === 'number' ? c._abyssWpTimer : 9.0) - dt;
-              let wp = c._abyssWp;
-              let dx = wp.x - curPos.x;
-              let dy = wp.y - curPos.y;
-              let dz = wp.z - curPos.z;
-              let d = Math.hypot(dx, dy, dz);
+              if (isSwimmingTogether || isSchoolWithSwimPartner) {
+                c._abyssHoverTimer = 0;
+              }
 
-              if (d < 1.8 || c._abyssWpTimer <= 0) {
-                const canHoverPause = (
-                  sidAbyss === 'barreleye' ||
-                  sidAbyss === 'dumbooctopus' ||
-                  sidAbyss === 'combjelly' ||
-                  sidAbyss === 'angler'
-                );
-                if (d < 1.8 && canHoverPause && Math.random() < 0.45) {
-                  c._abyssHoverTimer = 1.8 + Math.random() * 1.8;
+              if ((c._abyssHoverTimer || 0) > 0) {
+                // 목적지 도착 후 멈칫 호버링(Hover Pause: 1.8 ~ 3.6초)
+                c._abyssHoverTimer -= dt;
+                curSpeedMult = 0.25;
+                c._curSpeedMult = 0.25;
+                c.aiBehavior = 'hovering';
+                const damp = Math.max(0, 1.0 - dt * 2.8);
+                vel.x *= damp;
+                vel.y *= damp;
+                vel.z *= damp;
+                curPos.x += vel.x * dt + avX * dt * 1.6;
+                curPos.y += Math.sin(elapsed * 1.55 + c.phase) * 0.14 * dt + avY * dt * 1.4;
+                curPos.z += vel.z * dt + avZ * dt * 1.6;
+
+                const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
+                curPos.y = Math.min(-13.2, Math.max(curGY + 0.85, curPos.y));
+                c.root.rotation.x += (Math.sin(elapsed * 1.1 + c.phase) * 0.04 - c.root.rotation.x) * Math.min(1, dt * 3.0);
+                c._bankRoll = (c._bankRoll || 0) * 0.88;
+
+                if (c._abyssHoverTimer <= 0) {
+                  c._abyssHoverTimer = 0;
+                  this._pickNextAbyssWaypoint(c);
                 }
-                this._pickNextAbyssWaypoint(c);
-                wp = c._abyssWp;
-                dx = wp.x - curPos.x;
-                dy = wp.y - curPos.y;
-                dz = wp.z - curPos.z;
-                d = Math.hypot(dx, dy, dz) || 1.0;
-              }
-
-              const pulseMod = 0.82 + 0.24 * Math.sin(elapsed * 0.72 + c.phase);
-              curSpeedMult = pulseMod;
-              c._curSpeedMult = curSpeedMult;
-              c.aiBehavior = 'cruising';
-
-              const invD = 1.0 / Math.max(0.05, d);
-              const ux = dx * invD;
-              const uy = dy * invD;
-              const uz = dz * invD;
-
-              const hLen = Math.hypot(ux, uz) || 1.0;
-              const perpX = -uz / hLen;
-              const perpZ = ux / hLen;
-              const sWeave = Math.sin(elapsed * 0.55 + c.phase) * 0.28;
-              const vWeave = Math.cos(elapsed * 0.44 + c.phase * 1.3) * 0.12;
-
-              const cruiseSpd = Math.max(0.54, (c.speed || 0.36) * 2.25) * curSpeedMult;
-              const tvx = (ux + perpX * sWeave) * cruiseSpd + avX * 1.8;
-              const tvy = (uy + vWeave) * cruiseSpd * 0.74 + avY * 1.4;
-              const tvz = (uz + perpZ * sWeave) * cruiseSpd + avZ * 1.8;
-
-              const steerRate = Math.min(1, dt * 1.65);
-              vel.x += (tvx - vel.x) * steerRate;
-              vel.y += (tvy - vel.y) * steerRate;
-              vel.z += (tvz - vel.z) * steerRate;
-
-              curPos.x += vel.x * dt;
-              curPos.y += vel.y * dt;
-              curPos.z += vel.z * dt;
-
-              // 심해 해구 외벽 반경 & 해저/천장 안전 클램프
-              const radNow = Math.hypot(curPos.x, curPos.z);
-              if (radNow > 31.5) {
-                const pullAng = Math.atan2(curPos.z, curPos.x);
-                curPos.x = Math.cos(pullAng) * 31.5;
-                curPos.z = Math.sin(pullAng) * 31.5;
-                this._pickNextAbyssWaypoint(c);
-              }
-              const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
-              const minFloor = curGY + (sidAbyss === 'blobfish' ? 0.52 : 0.92);
-              if (curPos.y < minFloor) {
-                curPos.y = minFloor;
-                if (vel.y < 0) vel.y *= -0.35;
-              } else if (curPos.y > -13.5) {
-                curPos.y = -13.5;
-                if (vel.y > 0) vel.y *= -0.35;
-              }
-
-              // 3) 난파선 외벽 완벽 우회
-              if (
-                this.world &&
-                typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
-                this.world.resolveAbyssShipwreckCollision(curPos, Math.max(0.55, sizeScale * 0.48))
-              ) {
-                const outDx = curPos.x;
-                const outDz = curPos.z + 3.5;
-                const outLen = Math.hypot(outDx, outDz) || 1.0;
-                vel.x = (outDx / outLen) * cruiseSpd * 0.85;
-                vel.z = (outDz / outLen) * cruiseSpd * 0.85;
-                this._pickNextAbyssWaypoint(c);
-              }
-
-              const mHorizSq = vel.x * vel.x + vel.z * vel.z;
-              const prevTravelYaw = typeof c._travelYaw === 'number' ? c._travelYaw : c.root.rotation.y;
-              const desiredYaw = mHorizSq > 0.0004 ? Math.atan2(vel.x, vel.z) : prevTravelYaw;
-              c._travelYaw = this._lerpAngleY(prevTravelYaw, desiredYaw, Math.min(1, dt * 3.4));
-
-              let yawStep = c._travelYaw - prevTravelYaw;
-              while (yawStep > Math.PI) yawStep -= Math.PI * 2;
-              while (yawStep < -Math.PI) yawStep += Math.PI * 2;
-
-              const isBodySwayAbyssFish =
-                shAbyss !== 'jellyfish' && shAbyss !== 'combjelly' &&
-                shAbyss !== 'octopus' && shAbyss !== 'dumbo' &&
-                shAbyss !== 'vampiresquid' && shAbyss !== 'squid';
-              const tailPhasePreview = typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : c.phase;
-              const headRecoil = isBodySwayAbyssFish ? (-Math.sin(tailPhasePreview) * 0.020) : 0;
-              c.root.rotation.y = c._travelYaw + headRecoil;
-
-              if (shAbyss !== 'jellyfish' && shAbyss !== 'combjelly') {
-                const targetBank = Math.max(-0.24, Math.min(0.24, -yawStep / Math.max(0.01, dt) * 0.15));
-                c._bankRoll = (c._bankRoll || 0) + (targetBank - (c._bankRoll || 0)) * Math.min(1, dt * 4.5);
               } else {
-                c._bankRoll = 0;
-              }
+                // 2) 자유 유영 및 [함께 유영] 3D 곡선 조향 & 난파선 외벽 완벽 우회
+                c._abyssWpTimer = (typeof c._abyssWpTimer === 'number' ? c._abyssWpTimer : 9.0) - dt;
+                let wp = c._abyssWp;
+                let dx = wp.x - curPos.x;
+                let dy = wp.y - curPos.y;
+                let dz = wp.z - curPos.z;
+                let d = Math.hypot(dx, dy, dz);
 
-              const targetPitch = (shAbyss === 'jellyfish' || shAbyss === 'combjelly')
-                ? Math.sin(elapsed * 0.8 + c.phase) * 0.06
-                : (mHorizSq > 0.0004
-                    ? Math.max(-0.32, Math.min(0.32, -Math.atan2(vel.y, Math.sqrt(mHorizSq)) * 0.65))
-                    : 0);
-              c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 4.2);
+                if (d < (isSwimmingTogether ? 2.8 : 1.8) || c._abyssWpTimer <= 0) {
+                  const canHoverPause = !isSwimmingTogether && !isSchoolWithSwimPartner && (
+                    sidAbyss === 'barreleye' ||
+                    sidAbyss === 'dumbooctopus' ||
+                    sidAbyss === 'combjelly' ||
+                    sidAbyss === 'angler'
+                  );
+                  if (d < 1.8 && canHoverPause && Math.random() < 0.45) {
+                    c._abyssHoverTimer = 1.8 + Math.random() * 1.8;
+                  }
+                  this._pickNextAbyssWaypoint(c);
+                  wp = c._abyssWp;
+                  dx = wp.x - curPos.x;
+                  dy = wp.y - curPos.y;
+                  dz = wp.z - curPos.z;
+                  d = Math.hypot(dx, dy, dz) || 1.0;
+                }
+
+                const pulseMod = (isSwimmingTogether || isSchoolWithSwimPartner)
+                  ? (1.55 + 0.12 * Math.sin(elapsed * 1.2 + c.phase))
+                  : (0.82 + 0.24 * Math.sin(elapsed * 0.72 + c.phase));
+                curSpeedMult = pulseMod;
+                c._curSpeedMult = curSpeedMult;
+                c.aiBehavior = isSwimmingTogether ? 'swimming_together' : (isSchoolWithSwimPartner ? 'schooling' : 'cruising');
+
+                const invD = 1.0 / Math.max(0.05, d);
+                const ux = dx * invD;
+                const uy = dy * invD;
+                const uz = dz * invD;
+
+                const hLen = Math.hypot(ux, uz) || 1.0;
+                const perpX = -uz / hLen;
+                const perpZ = ux / hLen;
+                const sWeave = Math.sin(elapsed * 0.55 + c.phase) * (isSwimmingTogether ? 0.20 : 0.28);
+                const vWeave = Math.cos(elapsed * 0.44 + c.phase * 1.3) * (isSwimmingTogether ? 0.08 : 0.12);
+
+                const cruiseSpd = isSwimmingTogether
+                  ? 3.15
+                  : (isSchoolWithSwimPartner ? 3.05 : Math.max(0.54, (c.speed || 0.36) * 2.25) * curSpeedMult);
+                const tvx = (ux + perpX * sWeave) * cruiseSpd + avX * 1.8;
+                const tvy = (uy + vWeave) * cruiseSpd * (isSwimmingTogether ? 0.55 : 0.74) + avY * 1.4;
+                const tvz = (uz + perpZ * sWeave) * cruiseSpd + avZ * 1.8;
+
+                const steerRate = Math.min(1, dt * (isSwimmingTogether ? 1.35 : 1.65));
+                vel.x += (tvx - vel.x) * steerRate;
+                vel.y += (tvy - vel.y) * steerRate;
+                vel.z += (tvz - vel.z) * steerRate;
+
+                curPos.x += vel.x * dt;
+                curPos.y += vel.y * dt;
+                curPos.z += vel.z * dt;
+
+                // 심해 해구 외벽 반경 & 해저/천장 안전 클램프
+                const radNow = Math.hypot(curPos.x, curPos.z);
+                if (radNow > 31.5) {
+                  const pullAng = Math.atan2(curPos.z, curPos.x);
+                  curPos.x = Math.cos(pullAng) * 31.5;
+                  curPos.z = Math.sin(pullAng) * 31.5;
+                  this._pickNextAbyssWaypoint(c);
+                }
+                const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
+                const minFloor = curGY + (sidAbyss === 'blobfish' && !isSwimmingTogether ? 0.52 : 0.95);
+                if (curPos.y < minFloor) {
+                  curPos.y = minFloor;
+                  if (vel.y < 0) vel.y *= -0.35;
+                } else if (curPos.y > -13.5) {
+                  curPos.y = -13.5;
+                  if (vel.y > 0) vel.y *= -0.35;
+                }
+
+                // 3) 난파선 외벽 완벽 우회
+                if (
+                  this.world &&
+                  typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
+                  this.world.resolveAbyssShipwreckCollision(curPos, Math.max(0.55, sizeScale * 0.48))
+                ) {
+                  const outDx = curPos.x;
+                  const outDz = curPos.z + 3.5;
+                  const outLen = Math.hypot(outDx, outDz) || 1.0;
+                  vel.x = (outDx / outLen) * cruiseSpd * 0.85;
+                  vel.z = (outDz / outLen) * cruiseSpd * 0.85;
+                  this._pickNextAbyssWaypoint(c);
+                }
+
+                const mHorizSq = vel.x * vel.x + vel.z * vel.z;
+                const prevTravelYaw = typeof c._travelYaw === 'number' ? c._travelYaw : c.root.rotation.y;
+                const desiredYaw = mHorizSq > 0.0004 ? Math.atan2(vel.x, vel.z) : prevTravelYaw;
+                c._travelYaw = this._lerpAngleY(prevTravelYaw, desiredYaw, Math.min(1, dt * 3.4));
+
+                let yawStep = c._travelYaw - prevTravelYaw;
+                while (yawStep > Math.PI) yawStep -= Math.PI * 2;
+                while (yawStep < -Math.PI) yawStep += Math.PI * 2;
+
+                const isBodySwayAbyssFish =
+                  shAbyss !== 'jellyfish' && shAbyss !== 'combjelly' &&
+                  shAbyss !== 'octopus' && shAbyss !== 'dumbo' &&
+                  shAbyss !== 'vampiresquid' && shAbyss !== 'squid';
+                const tailPhasePreview = typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : c.phase;
+                const headRecoil = isBodySwayAbyssFish ? (-Math.sin(tailPhasePreview) * 0.020) : 0;
+                c.root.rotation.y = c._travelYaw + headRecoil;
+
+                if (shAbyss !== 'jellyfish' && shAbyss !== 'combjelly') {
+                  const targetBank = Math.max(-0.24, Math.min(0.24, -yawStep / Math.max(0.01, dt) * 0.15));
+                  c._bankRoll = (c._bankRoll || 0) + (targetBank - (c._bankRoll || 0)) * Math.min(1, dt * 4.5);
+                } else {
+                  c._bankRoll = 0;
+                }
+
+                const targetPitch = (shAbyss === 'jellyfish' || shAbyss === 'combjelly')
+                  ? Math.sin(elapsed * 0.8 + c.phase) * 0.06
+                  : (mHorizSq > 0.0004
+                      ? Math.max(-0.32, Math.min(0.32, -Math.atan2(vel.y, Math.sqrt(mHorizSq)) * 0.65))
+                      : 0);
+                c.root.rotation.x += (targetPitch - c.root.rotation.x) * Math.min(1, dt * 4.2);
+              }
             }
           } else {
             if (c._wasDisplaced) {
