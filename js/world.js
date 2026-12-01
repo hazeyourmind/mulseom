@@ -1527,14 +1527,12 @@ class IslandOceanWorld {
       baseH = -22.8 * (1 - smooth) + (-33.5) * smooth;
     }
 
-    // 해저(31.5, 32.5) 자연 버블 샘터 주변 완만한 해저 분지 지형
-    const dSpring = Math.hypot(x - 31.5, z - 32.5);
+    // 남서쪽 외해 푸른 회유길(-52.0, 52.0) 물섬 동상 주변 완만한 원형 해저 받침 지형
+    const dSpring = Math.hypot(x - (-52.0), z - 52.0);
     if (dSpring < 8.5) {
-      const springFlatY = -5.85;
-      if (dSpring <= 4.0) {
-        return springFlatY;
-      }
-      const u = (dSpring - 4.0) / (8.5 - 4.0);
+      const springFlatY = -16.8;
+      if (dSpring <= 4.2) return springFlatY;
+      const u = (dSpring - 4.2) / (8.5 - 4.2);
       const w = 0.5 - 0.5 * Math.cos(u * Math.PI);
       return springFlatY * (1 - w) + baseH * w;
     }
@@ -6301,12 +6299,12 @@ class IslandOceanWorld {
   }
 
   // =====================================================================
-  // 1) 바닷속(31.5, 32.5) 심플 『물섬 · MULSEOM 물고기 동상』 (착석 슬롯 없음)
+  // 1) 남서쪽 외해 푸른 회유길(-52.0, 52.0) 『물섬 · MULSEOM 물고기 동상』 (착석 슬롯 없음)
   // =====================================================================
   _buildUnderwaterBubbleSpring() {
     const THREE = window.THREE;
-    const hx = 31.5;
-    const hz = 32.5;
+    const hx = -52.0;
+    const hz = 52.0;
     const hy = this.getGroundHeight(hx, hz);
 
     const uwGroup = new THREE.Group();
@@ -6583,7 +6581,7 @@ class IslandOceanWorld {
       { x: -1.55, z: 0.85 },
       { x: 0.0, z: -1.65 }
     ];
-    const uwCount = 36;
+    const uwCount = 56;
     const uwGeo = new THREE.BufferGeometry();
     const uwPos = new Float32Array(uwCount * 3);
     for (let i = 0; i < uwCount; i++) {
@@ -18970,7 +18968,7 @@ class IslandOceanWorld {
       }
     }
 
-    // 바닷속(31.5, 32.5) 순수 자연 해저 버블 샘 기포 애니메이션
+    // 남서쪽 외해 푸른 회유길(-52.0, 52.0) 물섬 동상 기포 애니메이션
     if (this.underwaterBubbleSpring && isPublic) {
       const ubs = this.underwaterBubbleSpring;
       const uDx = ubs.x - px;

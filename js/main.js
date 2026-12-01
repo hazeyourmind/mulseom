@@ -32842,9 +32842,9 @@ class OceanMetaverseApp {
       if (dAbyssPortal <= 9.5) {
         nextZoneName = '외해 심해 입구';
         nextDotClass = 'zone-dot deep';
-      } else if (this.world.underwaterBubbleSpring && Math.hypot(this.playerPos.x - this.world.underwaterBubbleSpring.x, this.playerPos.z - this.world.underwaterBubbleSpring.z) < 7.5) {
-        nextZoneName = mulseomT('hud.zone_bubble_spring', '자연 해저 버블 샘');
-        nextDotClass = 'zone-dot shallow';
+      } else if (this.world.underwaterBubbleSpring && Math.hypot(this.playerPos.x - this.world.underwaterBubbleSpring.x, this.playerPos.z - this.world.underwaterBubbleSpring.z) < 8.5) {
+        nextZoneName = '외해 푸른 회유길 · 물섬 동상';
+        nextDotClass = 'zone-dot deep';
       } else if (this.world.iceberg && Math.hypot(this.playerPos.x - this.world.iceberg.x, this.playerPos.z - this.world.iceberg.z) < 10.5) {
         nextZoneName = mulseomT('hud.zone_north_ice_sea', '북쪽 빙하섬 아래 바다');
         nextDotClass = 'zone-dot surface';
@@ -44941,7 +44941,7 @@ class OceanMetaverseApp {
         const distSq = (this.playerPos.x - sp.x) * (this.playerPos.x - sp.x) + (this.playerPos.z - sp.z) * (this.playerPos.z - sp.z);
         proj.set(sp.x, sp.y + 3.52, sp.z);
         proj.project(this.camera);
-        if (distSq > 95 * 95 || proj.z > 1 || proj.x < -1.08 || proj.x > 1.08 || proj.y < -1.08 || proj.y > 1.08) {
+        if (distSq > 54 * 54 || proj.z > 1 || proj.x < -1.08 || proj.x > 1.08 || proj.y < -1.08 || proj.y > 1.08) {
           if (!this._lastStatuePillHidden) {
             this._lastStatuePillHidden = true;
             statuePill.classList.add('hidden');

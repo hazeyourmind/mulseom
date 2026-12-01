@@ -10848,8 +10848,10 @@ class SeaCreaturesManager {
         baseAngle = ((seedNum * 1.91) + copyIdx * 2.09) % (Math.PI * 2);
         const testX = Math.cos(baseAngle) * orbitR;
         const testZ = Math.sin(baseAngle) * orbitR;
-        if (Math.hypot(testX - 31.5, testZ - 32.5) < 15.0) {
-          orbitR += 15.5;
+        const stX = (this.world && this.world.underwaterBubbleSpring) ? this.world.underwaterBubbleSpring.x : -52.0;
+        const stZ = (this.world && this.world.underwaterBubbleSpring) ? this.world.underwaterBubbleSpring.z : 52.0;
+        if (Math.hypot(testX - stX, testZ - stZ) < 9.5) {
+          baseAngle = (baseAngle + 0.22) % (Math.PI * 2);
         }
         orbitR = Math.min(isOceanDiet ? 84.0 : 68.0, orbitR);
       }
