@@ -189,7 +189,7 @@ const CUSTOM_AFFINITY_TABLE = {
   loggerhead: { rarity: 'rare', max: 60, spot: 'kelp_forest' },
   finlessporpoise: { rarity: 'rare', max: 60, spot: 'coral_garden' },
   spottedseal: { rarity: 'rare', max: 55, spot: null },
-  seaotter: { rarity: 'rare', max: 55, spot: 'kelp_forest' },
+  seaotter: { rarity: 'rare', max: 55, spot: 'kelp_forest', schoolSize: 2 },
   emperorpenguin: { rarity: 'rare', max: 60, spot: null },
   rockhopperpenguin: { rarity: 'rare', max: 55, spot: null },
   hwangssogari: { rarity: 'rare', max: 68, spot: 'blue_cave', restCoral: true },

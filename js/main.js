@@ -6971,6 +6971,10 @@ class OceanMetaverseApp {
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
     const buddyCaption = buddy ? mulseomT('photo.watermark_buddy', { name: buddy.name }, ` · 단짝 ${buddy.name}`) : '';
+    const wildMoment = (this.waterState !== 'land' && this.activeSpace === 'public' && this.creaturesMgr && typeof this.creaturesMgr.getNearestActiveWildMoment === 'function')
+      ? this.creaturesMgr.getNearestActiveWildMoment(this.playerPos, this.camera)
+      : null;
+    const wildCaption = (wildMoment && wildMoment.badgeKo) ? ` · ${wildMoment.badgeKo}` : '';
     const textY = cardH - bottomSpace + 58;
 
     ctx.save();
@@ -6986,7 +6990,7 @@ class OceanMetaverseApp {
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
     ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}`, pad + 6, textY + 38);
+    ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}${wildCaption}`, pad + 6, textY + 38);
 
     // 우측: 유저 이름 & 그 바로 아래 오늘의 바다 기록(날짜 · 머문 시간 · 남긴 조개) 배치
     const kst = this._getKstDateInfo();
@@ -7057,7 +7061,9 @@ class OceanMetaverseApp {
       imgEl.classList.remove('hidden');
     }
     document.getElementById('photo-modal').classList.remove('hidden');
-    if (!this._shownPhotoHoldTipThisSession) {
+    if (wildMoment && typeof this._recordWildMomentToBook === 'function') {
+      this._recordWildMomentToBook(wildMoment, glCanvas, sx, sy, sw, sh);
+    } else if (!this._shownPhotoHoldTipThisSession) {
       this._shownPhotoHoldTipThisSession = true;
       this.showToast('🎬', mulseomT('photo.tip_hold_video', '촬영 버튼을 꾸욱 누르면 동영상으로도 촬영 가능해요!'), '', 3800);
     }
@@ -29943,6 +29949,150 @@ class OceanMetaverseApp {
   }
 
   // 정사각형 타일을 누르면 뜨는 생물 상세 설명 팝업 카드
+  _getWildMomentHintMeta(speciesId) {
+    const MAP = {
+      seaotter: {
+        titleKo: '조개 토닥이기 & 손잡고 배영 낮잠',
+        hintKo: '미역숲 수면 아래에서 배 위에 조개를 두드리거나 단짝과 앞발을 맞잡고 낮잠 자는 순간을 [촬영]해 보세요',
+        factKo: '야생 해달은 배 위에 조개를 올려두고 두드리거나, 잠든 사이 조류에 떠내려가지 않도록 앞발을 맞잡고 잔답니다.'
+      },
+      beluga: {
+        titleKo: '고개 갸우뚱 물방울 고리 놀이',
+        hintKo: '벨루가 근처에서 천천히 멈춰 기다리면 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        factKo: '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
+      },
+      indo_dolphin: {
+        titleKo: '호기심 눈맞춤과 물방울 고리',
+        hintKo: '남방큰돌고래 근처에서 천천히 멈춰 기다리면 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        factKo: '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
+      },
+      pink_sakura_dolphin: {
+        titleKo: '호기심 눈맞춤과 물방울 고리',
+        hintKo: '분홍돌고래 근처에서 천천히 멈춰 기다리면 다가와 고개를 갸우뚱하며 물방울 도넛 고리를 불어요',
+        factKo: '지능이 높은 벨루가와 돌고래는 스스로 물방울 도넛 고리를 불어 만들고 코끝으로 쫓으며 놀아요.'
+      },
+      clownfish: {
+        titleKo: '산호 품속 빼꼼 흰동가리',
+        hintKo: '산호 품에 몸을 비비거나 산호 사이로 얼굴을 빼꼼 내미는 순간을 [촬영]해 보세요',
+        factKo: '흰동가리는 산호와 말미잘 촉수 사이에 몸을 비비며 점액을 익히고, 낯선 기척이 나면 품속에 숨어 눈치를 살펴요.'
+      },
+      pearl_clownfish: {
+        titleKo: '산호 품속 빼꼼 흰동가리',
+        hintKo: '산호 품에 몸을 비비거나 산호 사이로 얼굴을 빼꼼 내미는 순간을 [촬영]해 보세요',
+        factKo: '흰동가리는 산호와 말미잘 촉수 사이에 몸을 비비며 점액을 익히고, 낯선 기척이 나면 품속에 숨어 눈치를 살펴요.'
+      },
+      spottedseal: {
+        titleKo: '모래바닥 바나나 낮잠 물범',
+        hintKo: '해저 모래바닥에 내려앉아 머리와 꼬리를 바나나처럼 들고 낮잠 자는 순간을 [촬영]해 보세요',
+        factKo: '점박이물범은 편안할 때 머리와 뒷물갈퀴를 바나나처럼 치켜들고 눈을 감은 채 평화롭게 낮잠을 자요.'
+      },
+      koreanotter: {
+        titleKo: '물속 나선 재주넘기 수달',
+        hintKo: '물속에서 네 발을 접고 빙글빙글 나선 재주넘기를 하는 순간을 [촬영]해 보세요',
+        factKo: '수달은 물살을 타며 온몸을 빙글빙글 돌리는 재주넘기로 털 사이의 공기층을 고르게 정돈하고 놀아요.'
+      },
+      puffer: {
+        titleKo: '동글동글 풍선 복어',
+        hintKo: '깜짝 놀라 동그랗게 몸을 부풀리고 가시를 세운 순간을 [촬영]해 보세요',
+        factKo: '복어와 가시복은 깜짝 놀라면 순식간에 바닷물을 삼켜 몸을 동그랗게 부풀리고 가시를 세워 몸을 지켜요.'
+      },
+      koreanbullhead: {
+        titleKo: '동글동글 풍선 복어',
+        hintKo: '깜짝 놀라 동그랗게 몸을 부풀리고 가시를 세운 순간을 [촬영]해 보세요',
+        factKo: '복어와 가시복은 깜짝 놀라면 순식간에 바닷물을 삼켜 몸을 동그랗게 부풀리고 가시를 세워 몸을 지켜요.'
+      },
+      porcupinefish: {
+        titleKo: '밤송이 가시 바짝 가시복',
+        hintKo: '깜짝 놀라 동그랗게 몸을 부풀리고 가시를 세운 순간을 [촬영]해 보세요',
+        factKo: '복어와 가시복은 깜짝 놀라면 순식간에 바닷물을 삼켜 몸을 동그랗게 부풀리고 가시를 세워 몸을 지켜요.'
+      }
+    };
+    return MAP[speciesId] || null;
+  }
+
+  _loadWildBookPhotos() {
+    if (this._wildBookPhotosCache && typeof this._wildBookPhotosCache === 'object') {
+      return this._wildBookPhotosCache;
+    }
+    let parsed = {};
+    try {
+      const raw = localStorage.getItem('mulseom_book_wild_photos_v1');
+      if (raw) {
+        const obj = JSON.parse(raw);
+        if (obj && typeof obj === 'object') parsed = obj;
+      }
+    } catch (e) {
+      parsed = {};
+    }
+    this._wildBookPhotosCache = parsed;
+    return parsed;
+  }
+
+  _getWildBookPhoto(speciesId) {
+    if (!speciesId) return null;
+    const cache = this._loadWildBookPhotos();
+    const entry = cache[speciesId];
+    return (entry && entry.dataUrl) ? entry : null;
+  }
+
+  _recordWildMomentToBook(wildMoment, srcCanvas, sx, sy, sw, sh) {
+    if (!wildMoment || !wildMoment.speciesId || !srcCanvas) return;
+    let thumbUrl = '';
+    try {
+      const tw = 384;
+      const th = 256;
+      const off = document.createElement('canvas');
+      off.width = tw;
+      off.height = th;
+      const octx = off.getContext('2d');
+      octx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, tw, th);
+      thumbUrl = off.toDataURL('image/webp', 0.78);
+      if (!thumbUrl || !thumbUrl.startsWith('data:image/webp')) {
+        thumbUrl = off.toDataURL('image/jpeg', 0.78);
+      }
+    } catch (e) {
+      return;
+    }
+    if (!thumbUrl) return;
+
+    const cache = this._loadWildBookPhotos();
+    const isFirst = !cache[wildMoment.speciesId];
+    cache[wildMoment.speciesId] = {
+      dataUrl: thumbUrl,
+      badgeKo: wildMoment.badgeKo || '',
+      factKo: wildMoment.factKo || '',
+      capturedAt: Date.now()
+    };
+    this._wildBookPhotosCache = cache;
+    try {
+      localStorage.setItem('mulseom_book_wild_photos_v1', JSON.stringify(cache));
+    } catch (e) {
+      // 저장 공간 초과 시 가장 오래된 항목 1개 정리 후 재시도
+      try {
+        const keys = Object.keys(cache).filter(k => k !== wildMoment.speciesId);
+        if (keys.length > 0) {
+          keys.sort((a, b) => ((cache[a] && cache[a].capturedAt) || 0) - ((cache[b] && cache[b].capturedAt) || 0));
+          delete cache[keys[0]];
+          localStorage.setItem('mulseom_book_wild_photos_v1', JSON.stringify(cache));
+        }
+      } catch (e2) {}
+    }
+
+    if (isFirst) {
+      this.addTreasure('starsand', 15, false);
+      this._saveUserProfile();
+    }
+
+    const catalog = (window.Game && window.Game.FISH_CATALOG) || [];
+    const found = catalog.find(f => f && f.id === wildMoment.speciesId);
+    const spName = (found && found.name) ? found.name : wildMoment.speciesId;
+    if (isFirst) {
+      this.showToast('📸', `${spName}의 생태 순간이 바다도감에 담겼어요!`, `${wildMoment.badgeKo} · 첫 촬영 보상 별모래 +15`, 4500);
+    } else {
+      this.showToast('📸', `바다도감의 ${spName} 생태 사진이 새 사진으로 바뀌었어요!`, wildMoment.badgeKo, 3800);
+    }
+  }
+
   _renderSpotlight(fish, discovered) {
     const spot = document.getElementById('book-spotlight');
     if (!spot || !fish) return;
@@ -30383,6 +30533,77 @@ class OceanMetaverseApp {
       card.appendChild(desc);
     }
 
+    const wildHintMeta = this._getWildMomentHintMeta(fish.id);
+    if (wildHintMeta) {
+      const savedWild = this._getWildBookPhoto(fish.id);
+      const wildWrap = document.createElement('div');
+      wildWrap.className = 'fish-edu-with-photo';
+      wildWrap.style.marginTop = '10px';
+
+      const wildCard = document.createElement('div');
+      wildCard.className = 'korea-real-photo-card' + (savedWild ? '' : ' locked');
+      wildCard.style.width = '100%';
+
+      const wildHead = document.createElement('div');
+      wildHead.className = 'korea-real-photo-head title-font';
+      const wildHeadLabel = document.createElement('span');
+      const wildZoomHint = document.createElement('span');
+      wildZoomHint.className = 'korea-real-photo-zoom-hint';
+
+      if (savedWild) {
+        wildHeadLabel.textContent = '📸 내가 찍은 생태 순간';
+        wildZoomHint.textContent = '크게 보기';
+        wildHead.appendChild(wildHeadLabel);
+        wildHead.appendChild(wildZoomHint);
+        wildCard.appendChild(wildHead);
+
+        const wFrame = document.createElement('div');
+        wFrame.className = 'korea-real-photo-frame';
+        const wImg = document.createElement('img');
+        wImg.className = 'korea-real-photo-img';
+        wImg.src = savedWild.dataUrl;
+        wImg.alt = `${fish.name} 생태 순간`;
+        wFrame.appendChild(wImg);
+
+        const wCaption = document.createElement('div');
+        wCaption.className = 'korea-real-photo-caption';
+        wCaption.textContent = `${savedWild.badgeKo || wildHintMeta.titleKo} — ${savedWild.factKo || wildHintMeta.factKo}`;
+
+        wildCard.addEventListener('click', e => {
+          e.stopPropagation();
+          if (this.sound) this.sound.playPop();
+          const expanded = wildWrap.classList.toggle('photo-expanded');
+          wildZoomHint.textContent = expanded ? '원래대로' : '크게 보기';
+        });
+
+        wildCard.appendChild(wFrame);
+        wildCard.appendChild(wCaption);
+      } else {
+        wildHeadLabel.textContent = '📸 생태 순간 미촬영';
+        wildZoomHint.textContent = '첫 촬영 별모래 +15';
+        wildHead.appendChild(wildHeadLabel);
+        wildHead.appendChild(wildZoomHint);
+        wildCard.appendChild(wildHead);
+
+        const wLockBox = document.createElement('div');
+        wLockBox.className = 'korea-real-photo-lock-box';
+        const wLockText = document.createElement('span');
+        wLockText.className = 'korea-real-photo-lock-text title-font';
+        wLockText.textContent = '바닷속에서 자연 행동을 포착해 [촬영]해 보세요';
+        wLockBox.appendChild(wLockText);
+
+        const wCaption = document.createElement('div');
+        wCaption.className = 'korea-real-photo-caption';
+        wCaption.textContent = wildHintMeta.hintKo;
+
+        wildCard.appendChild(wLockBox);
+        wildCard.appendChild(wCaption);
+      }
+
+      wildWrap.appendChild(wildCard);
+      card.appendChild(wildWrap);
+    }
+
     if (discovered) {
       const bottomRow = document.createElement('div');
       bottomRow.className = 'fish-bottom-row';
@@ -30692,6 +30913,15 @@ class OceanMetaverseApp {
         stampEl.className = 'book-buddy-stamp title-font';
         stampEl.textContent = mulseomLang() === 'en' ? 'Buddy ✓' : (mulseomLang() === 'ja' ? '相棒 ✓' : '단짝 ✓');
         sqWrap.appendChild(stampEl);
+      }
+
+      if (this._getWildBookPhoto(fish.id)) {
+        if (!status.textContent) {
+          status.textContent = '📸 생태기록';
+          status.classList.remove('empty');
+        } else {
+          status.textContent = `${status.textContent} · 📸`;
+        }
       }
 
       const name = document.createElement('span');
@@ -33757,6 +33987,25 @@ class OceanMetaverseApp {
         followingCreature: (this.activeSpace === 'public') ? this.followingCreature : null,
         observingCreature: (this.activeSpace === 'public') ? this.observingCreature : null
       });
+    }
+    this._wildSnapHintAcc = (this._wildSnapHintAcc || 0) + dt;
+    if (this._wildSnapHintAcc >= 0.25) {
+      this._wildSnapHintAcc = 0;
+      const hasWildMoment = Boolean(
+        this.waterState !== 'land' &&
+        this.activeSpace === 'public' &&
+        this.creaturesMgr &&
+        typeof this.creaturesMgr.getNearestActiveWildMoment === 'function' &&
+        this.creaturesMgr.getNearestActiveWildMoment(this.playerPos, this.camera)
+      );
+      if (this._lastWildSnapGlow !== hasWildMoment) {
+        this._lastWildSnapGlow = hasWildMoment;
+        const snapCircle = document.querySelector('#snap-btn .rail-circle');
+        if (snapCircle) {
+          snapCircle.style.borderColor = hasWildMoment ? 'rgba(253, 224, 71, 0.92)' : '';
+          snapCircle.style.boxShadow = hasWildMoment ? '0 0 14px rgba(253, 224, 71, 0.78)' : '';
+        }
+      }
     }
     this._tickOnlinePose(dt);
     this._proxChatUiAcc = (this._proxChatUiAcc || 0) + dt;
