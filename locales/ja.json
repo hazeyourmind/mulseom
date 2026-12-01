@@ -1,4 +1,9 @@
 {
+  "abyss": {
+    "chest_opened_desc": "黄金の真珠バブルと一緒に星の砂10個があふれ出ました！",
+    "chest_opened_title": "古代の宝箱が開きました！",
+    "open_chest_btn": "古代の宝箱を開ける"
+  },
   "account": {
     "avatar_alt": "マイキャラクターのアバター",
     "badge_cloud": "{provider}ログイン · クラウド保存中 ✓",

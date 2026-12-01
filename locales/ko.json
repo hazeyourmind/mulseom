@@ -1,4 +1,9 @@
 {
+  "abyss": {
+    "chest_opened_desc": "황금 진주 거품과 함께 별모래 10개가 쏟아져 나왔어요",
+    "chest_opened_title": "고대 보물상자가 열렸어요!",
+    "open_chest_btn": "고대 보물상자 열기"
+  },
   "account": {
     "avatar_alt": "내 캐릭터 아바타",
     "badge_cloud": "{provider} 로그인 · 클라우드 저장 중 ✓",

@@ -5984,8 +5984,9 @@ class OceanMetaverseApp {
         applyBtnState(btn, false, '뱃머리에 앉아 심해 물멍', false, 'sunken_bow_sit');
         return;
       }
-      if (typeof this._isAtBlueHoleAbyssFloor === 'function' && this._isAtBlueHoleAbyssFloor()) {
-        applyBtnState(btn, false, '심해 야광 조개편지 남기기', false, 'abyss_shell');
+      const chest = this.world && this.world.sunkenShip && this.world.sunkenShip.treasureChest;
+      if (chest && chest.state === 'closed' && chest.worldPos && this.playerPos.distanceTo(chest.worldPos) <= 3.8) {
+        applyBtnState(btn, false, mulseomT('abyss.open_chest_btn', null, '고대 보물상자 열기'), false, 'abyss_chest');
         return;
       }
     }
@@ -5997,10 +5998,49 @@ class OceanMetaverseApp {
   }
 
   _isAtBlueHoleAbyssFloor() {
-    if (this.activeSpace !== 'sea_of_light' || this.waterState !== 'underwater' || !this.playerPos) {
-      return false;
+    return false;
+  }
+
+  _openAbyssShipwreckChest() {
+    const openedPos = this.world && typeof this.world.openAbyssShipChest === 'function'
+      ? this.world.openAbyssShipChest()
+      : null;
+    if (!openedPos) return;
+    this.approachingTreasure = null;
+    this.targetWalkPoint = null;
+    if (this.player && typeof this.player.triggerHappy === 'function') {
+      this.player.triggerHappy(2.4);
     }
-    return Math.hypot(this.playerPos.x, this.playerPos.z) <= 18.5 && this.playerPos.y <= -22.5;
+    this.addTreasure('starsand', 10, false);
+    if (this.sound) {
+      this.sound.ensureReady();
+      if (typeof this.sound.playBubbleRing === 'function') {
+        this.sound.playBubbleRing(openedPos);
+      }
+    }
+    if (this.creaturesMgr) {
+      if (typeof this.creaturesMgr.spawnBubbleRing === 'function') {
+        this.creaturesMgr.spawnBubbleRing(openedPos, true);
+      }
+      if (typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+        this.creaturesMgr.spawnHeartBubbles(openedPos, 18, true);
+      }
+      if (typeof this.creaturesMgr.spawnSwimBubbles === 'function') {
+        this.creaturesMgr.spawnSwimBubbles(
+          { x: openedPos.x, y: openedPos.y + 0.45, z: openedPos.z },
+          22,
+          { minScale: 0.14, maxScale: 0.32, spread: 0.95, spreadY: 0.55, minVy: 1.15, maxVy: 2.35, wobbleAmp: 0.32, opacity: 0.78, riseToSurface: false, life: 2.4 }
+        );
+      }
+    }
+    this.showToast(
+      '✨',
+      mulseomT('abyss.chest_opened_title', null, '고대 보물상자가 열렸어요!'),
+      mulseomT('abyss.chest_opened_desc', null, '황금 진주 거품과 함께 별모래 10개가 쏟아져 나왔어요')
+    );
+    if (typeof this._syncHotSpringActionBtnUI === 'function') {
+      this._syncHotSpringActionBtnUI();
+    }
   }
 
   _sitOnSunkenShipBow() {
@@ -21228,16 +21268,8 @@ class OceanMetaverseApp {
             sc.root.visible = true;
             sc._simActive = true;
             if (sc._inAbyssRealm) {
-              if (!(sc._shipPortholeResident || sc._shipPortholeCrab)) {
-                sc.centerOffset = { x: 0, z: 0 };
-                const curAbyssR = Math.hypot(sc.root.position.x, sc.root.position.z);
-                sc.orbitR = Math.max(4.5, Math.min(26.5, curAbyssR || 8.0));
-                sc.angle = curAbyssR > 0.05 ? Math.atan2(sc.root.position.z, sc.root.position.x) : (sc.angle || 0);
-                sc.baseAngle = sc.angle;
-              } else if (this.world && this.world.sunkenShip && this.world.sunkenShip.portholeAnchor) {
-                const pa = this.world.sunkenShip.portholeAnchor;
-                sc.centerOffset = { x: pa.x, z: pa.z };
-                sc.orbitR = sc._shipPortholeCrab ? 1.8 : 1.0;
+              if (this.creaturesMgr && typeof this.creaturesMgr._pickNextAbyssWaypoint === 'function') {
+                this.creaturesMgr._pickNextAbyssWaypoint(sc);
               }
             } else if (sc.spec && sc.spec.shape !== 'penguin') {
               sc.centerOffset = null;
@@ -22302,14 +22334,20 @@ class OceanMetaverseApp {
 
         this.closeDiverCardPopover();
         if (this.activeSpace === 'sea_of_light') {
-          if (this.world && typeof this.world.pickAbyssExitPortal === 'function' && this.world.pickAbyssExitPortal(this.raycaster, 65)) {
-            this.exitAbyssSanctuary();
-            return;
-          }
-          if (this.world && typeof this.world.pickDroppedShell === 'function') {
-            const pickedAbyssShell = this.world.pickDroppedShell(this.raycaster, 52);
-            if (pickedAbyssShell) {
-              this._handlePickedBeachShell(pickedAbyssShell);
+          if (!this.isSittingOnSunkenBow && this.world && typeof this.world.pickAbyssShipChest === 'function') {
+            const hitChest = this.world.pickAbyssShipChest(this.raycaster, 56);
+            if (hitChest && hitChest.worldPos) {
+              this.sound.ensureReady();
+              this.sound.playPop();
+              if (this.playerPos.distanceTo(hitChest.worldPos) <= 3.6) {
+                this._openAbyssShipwreckChest();
+              } else {
+                this.approachingCreature = null;
+                this.approachingTreasure = { type: 'abyss_chest', chest: hitChest };
+                this.targetWalkPoint = hitChest.worldPos.clone();
+                this._manualDepthHoldUntil = performance.now() * 0.001 + 4.0;
+                this.swimDepthOffset = Math.min(-12.5, hitChest.worldPos.y + 0.55);
+              }
               return;
             }
           }
@@ -22329,8 +22367,25 @@ class OceanMetaverseApp {
           if (!this.isSittingOnSunkenBow && this.world && typeof this.world.findTreasureNode === 'function') {
             const tNode = this.world.findTreasureNode(this.raycaster, 52);
             if (tNode) {
-              this.approachingTreasure = { type: 'node', node: tNode };
-              this.targetWalkPoint = new THREE.Vector3(tNode.x, tNode.y, tNode.z);
+              const hDist = Math.hypot(tNode.x - this.playerPos.x, tNode.z - this.playerPos.z);
+              const vDist = Math.abs((tNode.y + 0.2) - this.playerPos.y);
+              if (hDist <= 1.25 && vDist <= 1.45) {
+                const picked = this.world.collectTreasureNode(tNode);
+                if (picked) {
+                  this.addTreasure(picked.kind, picked.amount || 1, false);
+                  if (typeof this._grantBonusFishFoodFromTreasure === 'function') {
+                    this._grantBonusFishFoodFromTreasure();
+                  }
+                  this._completeSeaStrollStep('treasure');
+                  this.creaturesMgr.spawnHeartBubbles(picked.position, 6, true);
+                }
+              } else {
+                this.approachingCreature = null;
+                this.approachingTreasure = { type: 'node', node: tNode };
+                this.targetWalkPoint = new THREE.Vector3(tNode.x, tNode.y, tNode.z);
+                this._manualDepthHoldUntil = performance.now() * 0.001 + 4.0;
+                this.swimDepthOffset = Math.min(-12.5, tNode.y + 0.45);
+              }
               return;
             }
           }
@@ -23156,8 +23211,8 @@ class OceanMetaverseApp {
           this._standUpFromSunkenShipBow();
         } else if (hsContextBtn.dataset.contextTarget === 'sunken_bow_sit') {
           this._sitOnSunkenShipBow();
-        } else if (hsContextBtn.dataset.contextTarget === 'abyss_shell') {
-          this.openShellWriteModal(null);
+        } else if (hsContextBtn.dataset.contextTarget === 'abyss_chest') {
+          this._openAbyssShipwreckChest();
         } else if (this.isOnJellyfishTrampoline || hsContextBtn.dataset.contextTarget === 'jellyfish') {
           this.dismountJellyfishTrampoline(false);
         } else if (this.isLyingOnTowel || hsContextBtn.dataset.contextTarget === 'towel') {
@@ -31846,7 +31901,9 @@ class OceanMetaverseApp {
                 this._setWaterState('underwater');
               }
               this._manualDepthHoldUntil = performance.now() * 0.001 + 3.5;
-              this.swimDepthOffset = Math.max(gHere + 0.35, Math.min(-0.62, tn.y + 0.15));
+              this.swimDepthOffset = this.activeSpace === 'sea_of_light'
+                ? Math.min(-12.5, tn.y + 0.45)
+                : Math.max(gHere + 0.35, Math.min(-0.62, tn.y + 0.15));
             }
             const hDist = Math.hypot(tn.x - this.playerPos.x, tn.z - this.playerPos.z);
             const vDist = Math.abs((tn.y + 0.2) - this.playerPos.y);
@@ -31855,13 +31912,27 @@ class OceanMetaverseApp {
               this.approachingTreasure = null;
               this.targetWalkPoint = null;
               if (picked) {
-                this.addTreasure(picked.kind, 1, false);
+                this.addTreasure(picked.kind, picked.amount || 1, false);
                 if (typeof this._grantBonusFishFoodFromTreasure === 'function') {
                   this._grantBonusFishFoodFromTreasure();
                 }
                 this._completeSeaStrollStep('treasure');
                 this.creaturesMgr.spawnHeartBubbles(picked.position, 6, true);
               }
+              return;
+            }
+          }
+        } else if (at.type === 'abyss_chest') {
+          const ch = at.chest;
+          if (!ch || ch.state !== 'closed' || !ch.worldPos || this.activeSpace !== 'sea_of_light') {
+            this.approachingTreasure = null;
+            this.targetWalkPoint = null;
+          } else {
+            this.targetWalkPoint.copy(ch.worldPos);
+            this._manualDepthHoldUntil = performance.now() * 0.001 + 3.5;
+            this.swimDepthOffset = Math.min(-12.5, ch.worldPos.y + 0.55);
+            if (this.playerPos.distanceTo(ch.worldPos) <= 2.4) {
+              this._openAbyssShipwreckChest();
               return;
             }
           }
@@ -32216,9 +32287,9 @@ class OceanMetaverseApp {
               this.sound.playSoftBubble(0.14);
             }
           }
-          targetVx += stream.tx * 6.8 + (stream.cx - this.playerPos.x) * 2.4;
-          targetVz += stream.tz * 6.8 + (stream.cz - this.playerPos.z) * 2.4;
-          this.swimDepthOffset += (stream.cy - this.swimDepthOffset) * Math.min(1, dt * 3.8);
+          targetVx += stream.tx * 2.45 + (stream.cx - this.playerPos.x) * 1.25;
+          targetVz += stream.tz * 2.45 + (stream.cz - this.playerPos.z) * 1.25;
+          this.swimDepthOffset += (stream.cy - this.swimDepthOffset) * Math.min(1, dt * 2.1);
         }
       } else {
         this._inAbyssJetStream = false;
@@ -32520,24 +32591,24 @@ class OceanMetaverseApp {
         this.playerPos.y = minSafePlayerY;
       }
 
+      if (
+        this.activeSpace === 'sea_of_light' &&
+        !this.isSittingOnSunkenBow &&
+        this.world &&
+        typeof this.world.resolveAbyssShipwreckCollision === 'function'
+      ) {
+        const prevColY = this.playerPos.y;
+        if (this.world.resolveAbyssShipwreckCollision(this.playerPos, isRidingNow ? 0.85 : 0.46)) {
+          if (this.playerPos.y > prevColY + 0.005 && this.swimDepthOffset < this.playerPos.y) {
+            this.swimDepthOffset = this.playerPos.y;
+          }
+        }
+      }
+
       // 수심 깊이에 따라 수중 음향 깊이감을 실시간 반영
       const depthRatio = Math.min(1, Math.abs(this.playerPos.y) / 28);
       if (this.sound.ctx && this.sound.waterMode === 'underwater') {
         this.sound.depthRatio = depthRatio;
-      }
-
-      // [v652] 심해 안식처 유영 시 물살에 깨어나는 은하수 야광충 궤적(emitAbyssBioWake) 실시간 방출
-      if (
-        this.activeSpace === 'sea_of_light' &&
-        curSpeed > 0.30 &&
-        this.world &&
-        typeof this.world.emitAbyssBioWake === 'function'
-      ) {
-        this._abyssWakeAcc = (this._abyssWakeAcc || 0) + dt;
-        if (this._abyssWakeAcc >= 0.035) {
-          this._abyssWakeAcc = 0;
-          this.world.emitAbyssBioWake(this.playerPos, this.playerVelX, this.playerVelZ, curSpeed);
-        }
       }
 
       if (curSpeed > 0.85) {
@@ -32722,7 +32793,7 @@ class OceanMetaverseApp {
       this._lastSandFootstepPhase = Math.floor(this.player.walkCycle / Math.PI);
     }
 
-    if (this.activeSpace === 'public') {
+    if (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') {
       const pickedNearTreasure = this.world.checkTreasureProximity(this.playerPos);
       if (pickedNearTreasure) {
         if (this.approachingTreasure && this.approachingTreasure.type === 'node' && !this.approachingTreasure.node.active) {
@@ -32730,11 +32801,11 @@ class OceanMetaverseApp {
           this.targetWalkPoint = null;
         }
         // 알림 글 없이 반짝 효과음 + 왼쪽 보물 숫자 통통 튀는 효과로만 표시
-        this.addTreasure(pickedNearTreasure.kind, 1, false);
+        this.addTreasure(pickedNearTreasure.kind, pickedNearTreasure.amount || 1, false);
         this._completeSeaStrollStep('treasure');
         this.creaturesMgr.spawnHeartBubbles(pickedNearTreasure.position, 6, true);
       }
-      if (Array.isArray(this.world.interactiveProps)) {
+      if (this.activeSpace === 'public' && Array.isArray(this.world.interactiveProps)) {
         for (let i = 0; i < this.world.interactiveProps.length; i++) {
           const prop = this.world.interactiveProps[i];
           if (!prop || prop.type !== 'chest' || !prop.group || !prop.group.visible || (prop.rewardCooldown || 0) > 0) continue;

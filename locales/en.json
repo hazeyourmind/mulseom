@@ -1,4 +1,9 @@
 {
+  "abyss": {
+    "chest_opened_desc": "Golden pearl bubbles burst forth with 10 Starsand!",
+    "chest_opened_title": "Ancient Treasure Chest Opened!",
+    "open_chest_btn": "Open Ancient Treasure Chest"
+  },
   "account": {
     "avatar_alt": "My character avatar",
     "badge_cloud": "{provider} Signed In · Cloud Sync ✓",
