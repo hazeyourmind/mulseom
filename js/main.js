@@ -444,7 +444,7 @@ const REALM_ATMOSPHERE_TINTS = {
   coral_garden: { bg: '#2698ba', hemiSky: '#b2f4fa', hemiGround: '#3594b5' },
   blue_cave: { bg: '#1e7ba6', hemiSky: '#a6eaf7', hemiGround: '#28729c' },
   kelp_forest: { bg: '#1f8a94', hemiSky: '#acf2e6', hemiGround: '#287b85' },
-  sea_of_light: { bg: '#081d38', hemiSky: '#67d4ff', hemiGround: '#133154' }
+  sea_of_light: { bg: '#020814', hemiSky: '#164e78', hemiGround: '#010409' }
 };
 
 const NPC_CONFIGS = [
@@ -14454,13 +14454,13 @@ class OceanMetaverseApp {
         this.player.group.rotation.y = this.playerRotY;
       }
 
-      this.currentBgColor.set('#081d38');
+      this.currentBgColor.set('#020814');
       if (this.scene) {
         this.scene.background = this.currentBgColor;
         if (this.scene.fog) {
           this.scene.fog.color.copy(this.currentBgColor);
-          this.scene.fog.near = 18.0;
-          this.scene.fog.far = 84.0;
+          this.scene.fog.near = 6.5;
+          this.scene.fog.far = 52.0;
         }
       }
 
@@ -32660,7 +32660,7 @@ class OceanMetaverseApp {
           this.swimDepthOffset = minSafePlayerY;
         }
       }
-      const maxAllowedY = this.activeSpace === 'sea_of_light' ? -14.5 : -0.55;
+      const maxAllowedY = this.activeSpace === 'sea_of_light' ? -12.5 : -0.55;
       if (this.activeSpace === 'sea_of_light' && this.swimDepthOffset > maxAllowedY) {
         this.swimDepthOffset = maxAllowedY;
       }
@@ -33906,7 +33906,7 @@ class OceanMetaverseApp {
 
     const isAbyssRealm = this.activeSpace === 'sea_of_light';
     const baseTargetBg = isAbyssRealm
-      ? this._realmBgTmp.set(realmTint ? realmTint.bg : '#081d38')
+      ? this._realmBgTmp.set('#020814')
       : (realmTint
           ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
           : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor));
@@ -33963,13 +33963,13 @@ class OceanMetaverseApp {
 
     const isDayUw = mood.id === 'day' && viewUnderwater;
     if (this.renderer) {
-      this.renderer.toneMappingExposure = isAbyssRealm ? 1.04 : (isDayUw ? 1.0 : mood.exposure);
+      this.renderer.toneMappingExposure = isAbyssRealm ? 0.95 : (isDayUw ? 1.0 : mood.exposure);
     }
 
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
       let targetAmb = isAbyssRealm
-        ? 0.25
+        ? 0.075
         : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.265) : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035)));
       if (mBlend > 0.002 && mId && !viewUnderwater) {
         targetAmb = Math.max(targetAmb, 0.32);
@@ -33994,14 +33994,14 @@ class OceanMetaverseApp {
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
     let desiredHemiInt = isAbyssRealm
-      ? 0.38
+      ? 0.20
       : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.24) : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt));
 
     let desiredDirCol = isAbyssRealm
-      ? (this._abyssDirColScratch || (this._abyssDirColScratch = new window.THREE.Color())).set('#7dd3fc')
+      ? (this._abyssDirColScratch || (this._abyssDirColScratch = new window.THREE.Color())).set('#38bdf8')
       : this.targetDirCol;
     let targetDirInt = isAbyssRealm
-      ? 0.38
+      ? 0.26
       : (isDayUw ? (isOceanRideFeat ? 0.72 : 0.64) : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt));
 
     if (mBlend > 0.002 && mId) {
@@ -34044,8 +34044,8 @@ class OceanMetaverseApp {
       let targetNear;
       let targetFar;
       if (isAbyssRealm) {
-        targetNear = 18.0;
-        targetFar = 84.0;
+        targetNear = 6.5;
+        targetFar = 52.0;
       } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
@@ -34053,7 +34053,7 @@ class OceanMetaverseApp {
         targetNear = viewUnderwater ? (inRealm ? 68 : 112) : 135;
         targetFar = viewUnderwater ? (inRealm ? 165 : 224) : 310;
       }
-      const fogDistRate = (viewUnderwater && !inRealm && isOceanRideFeat) ? Math.min(1, dt * 9.0) : rate;
+      const fogDistRate = (isAbyssRealm || (viewUnderwater && !inRealm && isOceanRideFeat)) ? Math.min(1, dt * 9.0) : rate;
       this.scene.fog.near += (targetNear - this.scene.fog.near) * fogDistRate;
       this.scene.fog.far += (targetFar - this.scene.fog.far) * fogDistRate;
       if (this.camera) {
@@ -34068,12 +34068,12 @@ class OceanMetaverseApp {
     this._updateDiverFlashlight(dt);
   }
 
-  // 독립 심해 공간('sea_of_light')에서만 은은하게 켜지는 다이버 수중 랜턴 조명 (시야를 가리는 노란 고깔 메쉬 완전 제거)
+  // 독립 심해 공간('sea_of_light')에서만 켜지는 다이버 수중 랜턴 조명 (시야를 가리는 노란 고깔 메쉬 없음)
   _updateDiverFlashlight(dt) {
     const THREE = window.THREE;
     if (!this.scene || !this.playerPos) return;
     if (!this._diverFlashlight) {
-      const spot = new THREE.SpotLight(0xe0f7ff, 0, 32, 0.58, 0.86, 1.25);
+      const spot = new THREE.SpotLight(0xd8f3ff, 0, 35, 0.62, 0.90, 1.25);
       spot.visible = false;
       const target = new THREE.Object3D();
       this.scene.add(spot);
@@ -34127,7 +34127,7 @@ class OceanMetaverseApp {
 
     fl.spot.position.copy(fl.tmpOrigin);
     fl.target.position.copy(fl.tmpLookAt);
-    fl.spot.intensity = 2.25 * fl.curT;
+    fl.spot.intensity = 2.8 * fl.curT;
     fl.spot.visible = true;
 
     if (!this._flashlightState) {
