@@ -14435,12 +14435,14 @@ class OceanMetaverseApp {
       this.playerVelX = 0;
       this.playerVelZ = 0;
 
-      const entryX = 0.0;
+      const entryX = 4.5;
       const entryY = -24.2;
-      const entryZ = 13.8;
+      const entryZ = 18.2;
       this.playerPos.set(entryX, entryY, entryZ);
-      this.playerRotY = Math.PI; // 정면(-Z)의 유선형 난파선과 심해 생물들을 바라봄
+      this.playerRotY = Math.PI + 0.16; // 정면 북서쪽의 거대 개방형 대범선·발광 해류·산호 화원을 한눈에 조망
       this.swimDepthOffset = entryY;
+      this._inAbyssJetStream = false;
+      this._jetStreamExitCooldown = 0;
       this._setWaterState('underwater');
 
       if (this.player && this.player.group) {
@@ -14453,15 +14455,15 @@ class OceanMetaverseApp {
         this.scene.background = this.currentBgColor;
         if (this.scene.fog) {
           this.scene.fog.color.copy(this.currentBgColor);
-          this.scene.fog.near = 6.5;
-          this.scene.fog.far = 52.0;
+          this.scene.fog.near = 8.5;
+          this.scene.fog.far = 64.0;
         }
       }
 
       if (this.controls) {
         const camDist = this._isMobileLayout() ? 9.2 : 8.0;
         this.controls.target.set(entryX, entryY + 0.55, entryZ);
-        this.controls.setOrbitState(0.0, 1.24, camDist, true);
+        this.controls.setOrbitState(0.16, 1.22, camDist, true);
       }
 
       const gy = this.world._getRealmGroundHeight('sea_of_light', entryX, entryZ);
@@ -19765,7 +19767,7 @@ class OceanMetaverseApp {
     const sh = c.spec.shape || '';
     const rideableShapes = new Set([
       'dolphin', 'porpoise', 'orca', 'whale', 'humpback', 'spermwhale',
-      'manta', 'ray', 'turtle', 'sunfish',
+      'manta', 'ray', 'turtle', 'sunfish', 'coelacanth',
       'whaleshark', 'shark', 'hammerhead', 'thresher', 'sawshark',
       'seal', 'sealion'
     ]);
@@ -19781,6 +19783,18 @@ class OceanMetaverseApp {
     const shape = spec.shape || '';
     const sid = spec.id || (c && c.speciesId) || '';
     const effScale = (c && c.effectiveScale) || spec.sizeScale || 1;
+    if (shape === 'coelacanth') {
+      return {
+        archetype: 'dorsal_grip',
+        style: 'prone_hug',
+        pitchBias: 0.04,
+        speedMult: 1.10,
+        turnRate: 6.2,
+        mountDown: 0.24 * effScale + 0.12,
+        mountForward: 0.06 * effScale,
+        camDistBonus: 1.4
+      };
+    }
     if (shape === 'turtle') {
       return {
         archetype: 'wing_glide',
@@ -32139,6 +32153,51 @@ class OceanMetaverseApp {
       targetVz *= capScale;
     }
 
+    // [v652] 심해 안식처('sea_of_light') 대범선 관통 발광 해류 물길 탑승 가속 & 조향 시 0.1초 즉시 이탈 물리
+    if (this._jetStreamExitCooldown > 0) {
+      this._jetStreamExitCooldown = Math.max(0, this._jetStreamExitCooldown - dt);
+    }
+    if (
+      this.activeSpace === 'sea_of_light' &&
+      this.waterState === 'underwater' &&
+      !this.isSittingOnSunkenBow &&
+      !isRidingNow &&
+      this.world &&
+      typeof this.world.sampleAbyssJetStream === 'function'
+    ) {
+      const stream = this.world.sampleAbyssJetStream(this.playerPos);
+      if (this._jetStreamExitCooldown <= 0 && stream && stream.dist < 3.3) {
+        const steerAway = Boolean(
+          (desiredStrength > 0.15 && (desiredDir.x * stream.tx + desiredDir.z * stream.tz) < 0.25) ||
+          this.approachingCreature ||
+          this.approachingTreasure ||
+          this.targetWalkPoint
+        );
+        if (steerAway) {
+          this._inAbyssJetStream = false;
+          this._jetStreamExitCooldown = 1.35;
+          if (desiredStrength > 0.15) {
+            this.playerVelX = desiredDir.x * maxSpeed * Math.max(0.65, desiredStrength);
+            this.playerVelZ = desiredDir.z * maxSpeed * Math.max(0.65, desiredStrength);
+          }
+        } else {
+          if (!this._inAbyssJetStream) {
+            this._inAbyssJetStream = true;
+            if (this.sound && typeof this.sound.playSoftBubble === 'function') {
+              this.sound.playSoftBubble(0.14);
+            }
+          }
+          targetVx += stream.tx * 6.8 + (stream.cx - this.playerPos.x) * 2.4;
+          targetVz += stream.tz * 6.8 + (stream.cz - this.playerPos.z) * 2.4;
+          this.swimDepthOffset += (stream.cy - this.swimDepthOffset) * Math.min(1, dt * 3.8);
+        }
+      } else {
+        this._inAbyssJetStream = false;
+      }
+    } else {
+      this._inAbyssJetStream = false;
+    }
+
     // 물속 저항감과 관성이 느껴지는 부드러운 가속/감속 (답답함 없이 시원하고 매끄러운 유영 추진력!)
     const hasFollowDrive = Math.hypot(followFeedVx, followFeedVz) > 0.05;
     const responseRate = isRidingNow
@@ -32436,6 +32495,20 @@ class OceanMetaverseApp {
       const depthRatio = Math.min(1, Math.abs(this.playerPos.y) / 28);
       if (this.sound.ctx && this.sound.waterMode === 'underwater') {
         this.sound.depthRatio = depthRatio;
+      }
+
+      // [v652] 심해 안식처 유영 시 물살에 깨어나는 은하수 야광충 궤적(emitAbyssBioWake) 실시간 방출
+      if (
+        this.activeSpace === 'sea_of_light' &&
+        curSpeed > 0.30 &&
+        this.world &&
+        typeof this.world.emitAbyssBioWake === 'function'
+      ) {
+        this._abyssWakeAcc = (this._abyssWakeAcc || 0) + dt;
+        if (this._abyssWakeAcc >= 0.035) {
+          this._abyssWakeAcc = 0;
+          this.world.emitAbyssBioWake(this.playerPos, this.playerVelX, this.playerVelZ, curSpeed);
+        }
       }
 
       if (curSpeed > 0.85) {
@@ -33806,8 +33879,8 @@ class OceanMetaverseApp {
       let targetNear;
       let targetFar;
       if (isAbyssRealm) {
-        targetNear = 6.5;
-        targetFar = 52.0;
+        targetNear = 8.5;
+        targetFar = 64.0;
       } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
