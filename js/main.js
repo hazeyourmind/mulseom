@@ -226,10 +226,9 @@ function generateUniqueOceanNickname(excludeSet = null, langOverride = null) {
 }
 
 const SWIM_STYLES = [
-  { id: 'breaststroke', label: '🏊 평영', desc: '팔로 물을 가르고 개구리 발차기 후 유선형으로 쓱 미끄러지는 정통 평영이에요.' },
   { id: 'freestyle', label: '🏊 자유형', desc: '하이엘보 팔젓기와 측면 호흡, 6비트 물장구가 어우러진 자유형이에요.' },
-  { id: 'dolphin', label: '🐬 돌핀잠영', desc: '인어와 돌고래처럼 머리부터 발끝까지 유려하게 물결 타는 잠영이에요.' },
-  { id: 'backfloat', label: '🛟 배영둥실', desc: '수면 윤슬을 바라보며 배영 팔젓기와 물장구로 둥실 떠다니는 배영이에요.' }
+  { id: 'backfloat', label: '🛟 배영둥실', desc: '수면 윤슬을 바라보며 배영 팔젓기와 물장구로 둥실 떠다니는 배영이에요.' },
+  { id: 'dolphin', label: '🐬 돌핀잠영', desc: '인어와 돌고래처럼 머리부터 발끝까지 유려하게 물결 타는 잠영이에요.' }
 ];
 
 const MIRACLE_EVENTS = [
@@ -484,7 +483,7 @@ const NPC_CONFIGS = [
     headgear: 'none',
     floatie: 'duck',
     mode: 'shore_swim',
-    swimStyle: 'breaststroke',
+    swimStyle: 'freestyle',
     orbitR: 22.8,
     baseAngle: -Math.PI * 0.5,
     swayAmp: 0.36,
@@ -509,7 +508,7 @@ const NPC_CONFIGS = [
     headgear: 'ribbon',
     floatie: 'surfboard',
     mode: 'beach_shell_picker',
-    swimStyle: 'breaststroke',
+    swimStyle: 'freestyle',
     waypoints: [
       { x: 2.6, z: -1.8 },
       { x: 5.2, z: -7.6 },
@@ -2025,7 +2024,7 @@ class OceanMetaverseApp {
       visitedSpots: this.visitedSpots.slice(),
       buddySpeciesId: buddyId,
       swimStyleIndex: this.swimStyleIndex,
-      swimVersion: 2,
+      swimVersion: 3,
       sanctuaryPhilosophyV2: true,
       sanctuaryTowelSeededV40: true,
       linkedProvider: this.linkedProvider,
@@ -2436,9 +2435,19 @@ class OceanMetaverseApp {
     }
     const rawSwimIdx = Number(this.savedProfile.swimStyleIndex);
     if (Number.isFinite(rawSwimIdx)) {
-      let nextIdx = Math.max(0, Math.min(SWIM_STYLES.length - 1, Math.floor(rawSwimIdx)));
-      if ((!this.savedProfile.swimVersion || this.savedProfile.swimVersion < 2) && SWIM_STYLES[nextIdx] && SWIM_STYLES[nextIdx].id === 'backfloat') {
-        nextIdx = 0;
+      let nextIdx = 0;
+      const savedSwimVer = Number(this.savedProfile.swimVersion) || 0;
+      const flooredIdx = Math.floor(rawSwimIdx);
+      if (savedSwimVer < 3) {
+        if (flooredIdx === 2) {
+          nextIdx = 2; // dolphin 유지
+        } else if (flooredIdx === 3 && savedSwimVer === 2) {
+          nextIdx = 1; // backfloat 유지
+        } else {
+          nextIdx = 0; // 기존 breaststroke(0) 및 freestyle(1) -> freestyle(0)
+        }
+      } else {
+        nextIdx = Math.max(0, Math.min(SWIM_STYLES.length - 1, flooredIdx));
       }
       this.swimStyleIndex = nextIdx;
       const styleObj = SWIM_STYLES[this.swimStyleIndex];
@@ -2883,7 +2892,7 @@ class OceanMetaverseApp {
     if (this.player) {
       this.player.applyConfig(defaultCfg);
       this._wardrobeEntrySnapshot = Object.assign({}, this.player.config);
-      this.player.setSwimStyle('breaststroke', false);
+      this.player.setSwimStyle('freestyle', false);
     }
     this._syncSwimStyleTabs();
     this._assignedRoomName = String(defaultCfg.name || '').trim();
@@ -6601,7 +6610,7 @@ class OceanMetaverseApp {
 
   _syncSwimStyleTabs() {
     const cur = SWIM_STYLES[this.swimStyleIndex];
-    const curId = cur ? cur.id : 'breaststroke';
+    const curId = cur ? cur.id : 'freestyle';
     document.querySelectorAll('.stroke-tab-btn[data-swim-style]').forEach(tab => {
       tab.classList.toggle('active', tab.getAttribute('data-swim-style') === curId);
     });
@@ -23245,8 +23254,7 @@ class OceanMetaverseApp {
       const strokeKeyMap = {
         Digit1: 'freestyle',
         Digit2: 'backfloat',
-        Digit3: 'breaststroke',
-        Digit4: 'dolphin'
+        Digit3: 'dolphin'
       };
       if (strokeKeyMap[e.code]) {
         this.setSwimStyleById(strokeKeyMap[e.code], false);
@@ -32547,7 +32555,7 @@ class OceanMetaverseApp {
         }
       }
     } else if (this.waterState === 'surface') {
-      const curSwimId = SWIM_STYLES[this.swimStyleIndex] ? SWIM_STYLES[this.swimStyleIndex].id : 'breaststroke';
+      const curSwimId = SWIM_STYLES[this.swimStyleIndex] ? SWIM_STYLES[this.swimStyleIndex].id : 'freestyle';
       const isSupineSurface = (curSwimId === 'backfloat') || Boolean(this.focusTimer.active && this.focusTimer.poseActive !== false && curSpeed <= 0.18);
       const baseSurfY = isSupineSurface ? -0.45 : -0.58;
       const targetFloatY = baseSurfY + Math.sin(nowSec * 2.0) * 0.035;
@@ -32979,7 +32987,7 @@ class OceanMetaverseApp {
     const outfits = (presets.outfits || [{ id: 'marine' }]).map(x => x.id);
     const headgears = ['none', 'none', 'goggles', 'cap', 'strawhat', 'sprout', 'ribbon', 'flower'];
     const floaties = ['none', 'none', 'duck', 'fins', 'watermelon', 'starring', 'shellbag'];
-    const swimStyles = ['breaststroke', 'freestyle', 'backfloat', 'dolphin'];
+    const swimStyles = ['freestyle', 'backfloat', 'dolphin'];
 
     if (!this._sharedAvatarHitGeo) {
       this._sharedAvatarHitGeo = new THREE.SphereGeometry(1.28, 8, 8);
@@ -35410,7 +35418,7 @@ class OceanMetaverseApp {
       inWater &&
       speed <= 0.18
     );
-    const swimStyle = (SWIM_STYLES[this.swimStyleIndex] && SWIM_STYLES[this.swimStyleIndex].id) || 'breaststroke';
+    const swimStyle = (SWIM_STYLES[this.swimStyleIndex] && SWIM_STYLES[this.swimStyleIndex].id) || 'freestyle';
     // 함께 유영·동행 중인 바다 생물 종류와 실시간 물고기 3D 좌표를 함께 보내, 다른 사람 화면에서도 똑같이 나란히 헤엄치게 함
     let swimPartner = '';
     const fishObj = activeSwimCreature ? (activeSwimCreature.root || activeSwimCreature.group) : null;
@@ -36651,7 +36659,7 @@ class OceanMetaverseApp {
         tf: (Number(p.tf) === 1 || Number(p.tf) === 2) ? Number(p.tf) : 0,
         gw: p.gw ? 1 : 0,
         sp: Number(p.sp) || 0,
-        st: p.st || 'breaststroke',
+        st: (!p.st || p.st === 'breaststroke') ? 'freestyle' : p.st,
         sw: initSw,
         sm: Number(p.sm) || 0,
         hasFishPose: initHasFish,
@@ -36770,7 +36778,10 @@ class OceanMetaverseApp {
       tf: (Number(p.tf) === 1 || Number(p.tf) === 2) ? Number(p.tf) : 0,
       gw: p.gw ? 1 : 0,
       sp: Number(p.sp) || 0,
-      st: p.st || (peer.animState && peer.animState.st) || 'breaststroke',
+      st: (() => {
+        const rawSt = p.st || (peer.animState && peer.animState.st) || 'freestyle';
+        return rawSt === 'breaststroke' ? 'freestyle' : rawSt;
+      })(),
       sw,
       sm: sw ? (Number(p.sm) === 2 ? 2 : 1) : 0,
       hasFishPose: hasFishCoords,
@@ -37675,7 +37686,7 @@ class OceanMetaverseApp {
         isTowelLying: isRemoteLie,
         isOtterFloating: Boolean(st.ot),
         speedRatio: st.mv ? Math.max(0.35, st.sp || 0.75) : (stillInterpolating ? 0.55 : 0),
-        swimStyle: st.st || 'breaststroke'
+        swimStyle: (!st.st || st.st === 'breaststroke') ? 'freestyle' : st.st
       });
     });
   }
@@ -40728,7 +40739,7 @@ class OceanMetaverseApp {
       this._setWaterState('underwater');
     }
     const startAng = this.playerPos ? Math.atan2(this.playerPos.z, this.playerPos.x) : (isPublicSpace ? 1.57 : 0.78);
-    const prevStyle = (this.player && this.player.swimStyle) ? this.player.swimStyle : 'breaststroke';
+    const prevStyle = (this.player && this.player.swimStyle && this.player.swimStyle !== 'breaststroke') ? this.player.swimStyle : 'freestyle';
     if (this.player) {
       this.player.setSwimStyle('dolphin', false);
       if (typeof this.player.triggerFishInteract === 'function') {
@@ -43327,7 +43338,7 @@ class OceanMetaverseApp {
       }
 
       if (sess.remainSec <= 0) {
-        const prevStyle = sess.prevSwimStyle || 'breaststroke';
+        const prevStyle = (sess.prevSwimStyle && sess.prevSwimStyle !== 'breaststroke') ? sess.prevSwimStyle : 'freestyle';
         this.sanctuarySwimWithFishSession = null;
         this._clearSanctuarySwimBubbleRings();
         if (swimBanner && !swimBanner.classList.contains('hidden')) {

@@ -728,7 +728,7 @@ class CuteCharacter {
     this.skyJumpStage = 0;
     this._externalSkyJumpArc = false;
     this.isResting = false; // 해저 온천 기포 쉼터 착석 휴식 상태
-    this.swimStyle = config.swimStyle || 'breaststroke'; // breaststroke(평영) | freestyle(자유형) | backfloat(배영둥실) | dolphin(돌핀)
+    this.swimStyle = (!config.swimStyle || config.swimStyle === 'breaststroke') ? 'freestyle' : config.swimStyle; // freestyle(자유형) | backfloat(배영둥실) | dolphin(돌핀)
     this.stylePreviewTimer = 0; // 영법 탭 클릭 즉시 정지 상태에서도 스트로크 전환을 생생히 시연하는 타이머
     this.animTime = Math.random() * 10;
     this.idlePhase = Math.random() * 10;
@@ -5873,7 +5873,7 @@ class CuteCharacter {
   }
 
   setSwimStyle(style, triggerPreview = false) {
-    const next = style || 'breaststroke';
+    const next = (!style || style === 'breaststroke') ? 'freestyle' : style;
     const changed = this.swimStyle !== next;
     this.swimStyle = next;
     if (next !== 'backfloat' && this.isOtterFloating) {
@@ -5994,8 +5994,9 @@ class CuteCharacter {
     if (window.Game && window.Game._opalTimeUniform) {
       window.Game._opalTimeUniform.value = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
     }
-    if (swimStyle && swimStyle !== this.swimStyle) {
-      this.setSwimStyle(swimStyle, false);
+    const normSwimStyle = (!swimStyle || swimStyle === 'breaststroke') ? 'freestyle' : swimStyle;
+    if (normSwimStyle !== this.swimStyle) {
+      this.setSwimStyle(normSwimStyle, false);
     }
     this.currentStrokeSurge = 0;
     if (this.stylePreviewTimer > 0) {
@@ -6684,8 +6685,8 @@ class CuteCharacter {
         lFootX = dFoot;
         rFootX = dFoot;
 
-      } else if (this.swimStyle === 'freestyle') {
-        // [3. 자유형 크롤 유영 자세]
+      } else {
+        // [3. 기본: 자유형 크롤 유영 자세]
         // 제자리에서도 엎드려 한 팔을 앞으로 뻗은 자유형 글라이드 부유를 유지하고, 이동·시연 시 하이엘보 팔젓기 + 6비트 물장구!
         const pL = s * 1.32;
         const pR = pL + Math.PI;
@@ -6754,75 +6755,6 @@ class CuteCharacter {
         rKneeX = lerp(0.22 + Math.max(0, treadWave) * 0.26, 0.14 + Math.max(0, -Math.sin(kP - 0.85)) * 0.64, sm);
         lFootX = lerp(0.30 + treadWave * 0.16, 0.36 + Math.sin(kP - 1.5) * 0.30, sm);
         rFootX = lerp(0.30 - treadWave * 0.16, 0.36 - Math.sin(kP - 1.5) * 0.30, sm);
-
-      } else {
-        // [4. 기본: 정통 4박자 평영(개구리 헤엄) 자세]
-        // 제자리에서도 엎드려 양손으로 가슴 앞 물을 가르는 평영 부유 자세를 취하며, 이동·시연 시 4박자 개구리 헤엄!
-        const u = ((s * 0.34) % 1 + 1) % 1;
-
-        const pullBell = u < 0.34 ? Math.sin((u / 0.34) * Math.PI) : 0;
-        const tuckBell = (u >= 0.22 && u < 0.56) ? Math.sin(((u - 0.22) / 0.34) * Math.PI) : 0;
-        const legLoad = (u >= 0.30 && u < 0.62) ? Math.sin(((u - 0.30) / 0.32) * Math.PI) : 0;
-        const kickWhip = (u >= 0.52 && u < 0.80) ? Math.sin(((u - 0.52) / 0.28) * Math.PI) : 0;
-        const glidePhase = u >= 0.74 ? smoothstep(0.74, 0.86, u) * (1 - smoothstep(0.95, 1.0, u) * 0.2) : 0;
-
-        this.currentStrokeSurge = Math.max(pullBell * 0.45, kickWhip * 1.0, glidePhase * 0.35) * m;
-
-        const surgeZ = (kickWhip * 0.11 + glidePhase * 0.05 - legLoad * 0.04) * sm;
-        const breathLiftY = (pullBell * 0.085 - kickWhip * 0.03) * sm;
-        this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, 0.21 + floatBob * (1 - sm * 0.45) + breathLiftY, 9);
-        this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, surgeZ, 9.5);
-
-        const idlePitch = surfLift > 0 ? 0.50 : 0.68;
-        const basePitch = surfLift > 0 ? 0.64 : 0.94;
-        const dynamicPitch = basePitch - pullBell * 0.22 + kickWhip * 0.08 + glidePhase * 0.05;
-        const swimTilt = lerp(idlePitch, dynamicPitch, sm) + this.smoothVertPitch * 0.45;
-        this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, swimTilt, 10.5);
-        this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 8);
-        this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, this.smoothTurnRoll * 0.68 + Math.sin(idleT * 0.6) * 0.03, 8);
-
-        const headBreathLift = pullBell * 0.22 * sm;
-        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -swimTilt * (0.68 + surfLift * 0.24) + headBreathLift, 8.5);
-        this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.28, 7.5);
-
-        const activeArmX = -2.56 + pullBell * 1.48 + tuckBell * 0.68;
-        const activeArmSpread = -0.16 + pullBell * 0.98 + tuckBell * 0.06;
-        const activeElbowX = -0.10 - pullBell * 0.62 - tuckBell * 0.88;
-        const activeHandX = pullBell * 0.42 - tuckBell * 0.18;
-
-        const breastIdleArmX = -1.52 + Math.cos(scullPhase) * 0.22;
-        const breastIdleSpread = 0.36 + Math.sin(scullPhase) * 0.22;
-        this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, lerp(breastIdleArmX, activeArmX, sm), 12);
-        this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, lerp(breastIdleArmX, activeArmX, sm), 12);
-        this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, lerp(idleArmY_L, -pullBell * 0.28, sm), 10);
-        this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, lerp(idleArmY_R, pullBell * 0.28, sm), 10);
-        this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, lerp(-breastIdleSpread, -activeArmSpread, sm), 12);
-        this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, lerp(breastIdleSpread, activeArmSpread, sm), 12);
-
-        lElbowX = lerp(idleElbow, activeElbowX, sm);
-        rElbowX = lerp(idleElbow, activeElbowX, sm);
-        lElbowZ = -tuckBell * 0.28 * sm;
-        rElbowZ = tuckBell * 0.28 * sm;
-        lHandX = activeHandX * sm;
-        rHandX = activeHandX * sm;
-        lHandZ = lerp(idleHandZ_L, -pullBell * 0.25, sm);
-        rHandZ = lerp(idleHandZ_R, pullBell * 0.25, sm);
-
-        const activeThighX = 0.14 - legLoad * 0.68 + kickWhip * 0.16;
-        const activeLegSpread = 0.03 + legLoad * 0.26 + kickWhip * 0.44;
-        const activeKneeX = 0.06 + legLoad * 1.02 + kickWhip * 0.22;
-        const activeFootX = 0.40 - legLoad * 0.68 + kickWhip * 0.12;
-
-        const frogIdleWave = 0.5 + 0.5 * Math.sin(idleT * 1.5);
-        this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, lerp(-0.18 * frogIdleWave, activeThighX, sm), 13);
-        this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, lerp(-0.18 * frogIdleWave, activeThighX, sm), 13);
-        this.leftLegPivot.rotation.z = dampRot(this.leftLegPivot.rotation.z, lerp(-0.16 - frogIdleWave * 0.12, -activeLegSpread, sm), 12);
-        this.rightLegPivot.rotation.z = dampRot(this.rightLegPivot.rotation.z, lerp(0.16 + frogIdleWave * 0.12, activeLegSpread, sm), 12);
-
-        lKneeX = lerp(0.36 + frogIdleWave * 0.28, activeKneeX, sm);
-        rKneeX = lerp(0.36 + frogIdleWave * 0.28, activeKneeX, sm);
-        lFootX = lerp(idleFootL, activeFootX, sm);
-        rFootX = lerp(idleFootR, activeFootX, sm);
       }
 
       const jelly = 1 + Math.sin(idleT * 1.2) * 0.016;
