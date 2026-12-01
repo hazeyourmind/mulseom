@@ -20241,7 +20241,8 @@ class OceanMetaverseApp {
     );
     const isSeabird = Boolean(c.spec && c.spec.shape === 'seabird');
     if (isSeabird) {
-      // 괭이갈매기는 물 밖(수면 위)에서 유영하는 새이므로 잠수 중이었다면 수면으로 자동 부상!
+      // 괭이갈매기는 물 밖(수면 위)에서 유영하는 새이므로 수면 유지 플래그를 켜고 잠수 중이었다면 수면으로 자동 부상!
+      this._stayOnSurfaceByUser = true;
       if (this.waterState === 'underwater') {
         this.swimDepthOffset = -0.58;
         this._surfaceEnteredAt = performance.now() * 0.001;
@@ -20768,6 +20769,7 @@ class OceanMetaverseApp {
         }
         const nowSwimSec = performance.now() * 0.001;
         if (sc.spec && sc.spec.shape === 'seabird') {
+          this._stayOnSurfaceByUser = true;
           if (this.waterState === 'underwater') {
             this.swimDepthOffset = -0.58;
             this._surfaceEnteredAt = nowSwimSec;
@@ -20854,6 +20856,7 @@ class OceanMetaverseApp {
       const nowSec = performance.now() * 0.001;
       const isInSwimSession = Boolean(this.swimTogetherSession && this.swimTogetherSession.creature === c);
       if (c.spec && c.spec.shape === 'seabird') {
+        this._stayOnSurfaceByUser = true;
         if (this.waterState === 'underwater') {
           this.swimDepthOffset = -0.58;
           this._surfaceEnteredAt = nowSec;
@@ -31691,6 +31694,12 @@ class OceanMetaverseApp {
       this.world.iceberg
     );
 
+    const isFollowingSeabird = Boolean(
+      (this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.spec && this.swimTogetherSession.creature.spec.shape === 'seabird') ||
+      (this.followingCreature && this.followingCreature.spec && this.followingCreature.spec.shape === 'seabird') ||
+      (this.approachingCreature && this.approachingCreature.spec && this.approachingCreature.spec.shape === 'seabird')
+    );
+
     // 공개 맵 및 내 해변 아지트에서 해변·빙하섬 <-> 물가 자연스러운 전환!
     if (this.activeSpace === 'public') {
       if (this.waterState === 'surface') {
@@ -31756,7 +31765,7 @@ class OceanMetaverseApp {
       } else if (groundY < -0.68 && this.waterState === 'land') {
         this.swimDepthOffset = Math.min(-2.1, Math.max(groundY + 0.65, -2.5));
         this._setWaterState('underwater');
-      } else if (groundY < -1.05 && this.waterState === 'surface' && !this._stayOnSurfaceByUser) {
+      } else if (groundY < -1.05 && this.waterState === 'surface' && !this._stayOnSurfaceByUser && !isFollowingSeabird) {
         this.swimDepthOffset = Math.min(-2.1, Math.max(groundY + 0.65, -2.5));
         this._setWaterState('underwater');
       } else if (groundY > -0.32 && this.waterState !== 'land' && !isPenguinClimbArc) {
@@ -31774,7 +31783,7 @@ class OceanMetaverseApp {
       if (groundY < -0.65 && this.waterState === 'land') {
         this.swimDepthOffset = Math.min(-2.0, Math.max(groundY + 0.65, -2.4));
         this._setWaterState('underwater');
-      } else if (groundY < -1.05 && this.waterState === 'surface' && !this._stayOnSurfaceByUser) {
+      } else if (groundY < -1.05 && this.waterState === 'surface' && !this._stayOnSurfaceByUser && !isFollowingSeabird) {
         this.swimDepthOffset = Math.min(-2.0, Math.max(groundY + 0.65, -2.4));
         this._setWaterState('underwater');
       } else if (groundY > -0.30 && this.waterState !== 'land') {

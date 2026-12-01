@@ -4045,6 +4045,8 @@ class OceanSoundEngine {
     if (!this.ensureReady() || this._isBackgrounded) return;
     this._ensureUnderwaterAmbientNodes();
     const now = this.ctx.currentTime;
+    if (this._lastSubmergeTransitionAt && (now - this._lastSubmergeTransitionAt) < 0.32) return;
+    this._lastSubmergeTransitionAt = now;
     const dur = 0.58;
 
     if (this.waterBuffer) {
@@ -4709,6 +4711,8 @@ class OceanSoundEngine {
   playSplash(enteringWater = true, worldPos = null, mode = 'dive') {
     if (!this.ensureReady()) return;
     const now = this.ctx.currentTime;
+    if (this._lastSplashAt && (now - this._lastSplashAt) < 0.24) return;
+    this._lastSplashAt = now;
     const isBeachEntry = Boolean(enteringWater && mode === 'beach_entry');
 
     // 1) 물살이 갈라지며 안기는 수면 스플래시 레이어 (백색 치찰음 없이 둥글고 맑은 물결 질감)
