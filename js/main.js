@@ -14503,13 +14503,13 @@ class OceanMetaverseApp {
         this.player.group.rotation.y = this.playerRotY;
       }
 
-      this.currentBgColor.set('#020814');
+      this.currentBgColor.set('#041328');
       if (this.scene) {
         this.scene.background = this.currentBgColor;
         if (this.scene.fog) {
           this.scene.fog.color.copy(this.currentBgColor);
-          this.scene.fog.near = 8.5;
-          this.scene.fog.far = 64.0;
+          this.scene.fog.near = 15.0;
+          this.scene.fog.far = 74.0;
         }
       }
 
@@ -33997,7 +33997,7 @@ class OceanMetaverseApp {
 
     const isAbyssRealm = this.activeSpace === 'sea_of_light';
     const baseTargetBg = isAbyssRealm
-      ? this._realmBgTmp.set('#020814')
+      ? this._realmBgTmp.set('#041328')
       : (realmTint
           ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
           : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor));
@@ -34135,8 +34135,8 @@ class OceanMetaverseApp {
       let targetNear;
       let targetFar;
       if (isAbyssRealm) {
-        targetNear = 8.5;
-        targetFar = 64.0;
+        targetNear = 15.0;
+        targetFar = 74.0;
       } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
