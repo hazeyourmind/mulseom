@@ -1243,6 +1243,7 @@
     "buddy_btn": "단짝",
     "buddy_complete_bubble": "{name}이랑 단짝친구가 되었어요! '도감'을 확인하세요!",
     "buddy_free_mode": "자유유영",
+    "buddy_following_owner_toast": "지금은 {owner}님 곁을 함께 동행 중이에요 (쓰다듬기로 인사해 보세요!)",
     "buddy_locked_land": "해변에서 쉬고 있는 주인 {owner}님을 기다리는 단짝이라 좋아요만 누를 수 있어요",
     "buddy_locked_sea": "지금은 {owner}님의 단짝이라 좋아요만 누를 수 있어요",
     "buddy_mode": "단짝",

@@ -1243,6 +1243,7 @@
     "buddy_btn": "相棒",
     "buddy_complete_bubble": "{name}と相棒になりました！「図鑑」を見てみてね！",
     "buddy_free_mode": "自由遊泳",
+    "buddy_following_owner_toast": "今は{owner}さんのそばに寄り添っています（なでて挨拶してみてね！）",
     "buddy_locked_land": "ビーチで休んでいる飼い主の{owner}さんを待っている相棒なので、いいねのみ送れます",
     "buddy_locked_sea": "いまは{owner}さんの相棒なので、いいねのみ送れます",
     "buddy_mode": "相棒",

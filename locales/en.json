@@ -1243,6 +1243,7 @@
     "buddy_btn": "Buddy",
     "buddy_complete_bubble": "Became buddies with {name}! Check your Guide!",
     "buddy_free_mode": "Free Swim",
+    "buddy_following_owner_toast": "Currently accompanying {owner} right by their side (Say hi by petting!)",
     "buddy_locked_land": "Waiting as {owner}'s buddy while they rest ashore—likes only!",
     "buddy_locked_sea": "Currently {owner}'s active buddy—likes only!",
     "buddy_mode": "Buddy",
