@@ -16548,73 +16548,6 @@ class SeaCreaturesManager {
 
     const avoidDecay = Math.max(0, 1 - dt * 1.55);
 
-    // [v660] 심해 랜턴 끄기 물멍(abyssCalm): 반경 18m 내 심해 생물 최대 4마리(단짝 제외)를 다이버 주변 원궤도로 초대
-    const abyssCalmActive = Boolean(
-      this.activeSpace === 'sea_of_light' &&
-      playerState &&
-      playerState.abyssCalm &&
-      playerState.abyssCalmPos
-    );
-    const calmPos = abyssCalmActive ? playerState.abyssCalmPos : null;
-    if (this.activeSpace === 'sea_of_light') {
-      if (abyssCalmActive && calmPos) {
-        const kept = [];
-        for (let i = 0; i < activeList.length; i++) {
-          const c = activeList[i];
-          if (!c || !c.root || !c._inAbyssCalmOrbit) continue;
-          if (c === this.buddyCreature || c === swimTogetherCreature || c.isStaticCoral || c.isAmbientRealmCreature) {
-            c._inAbyssCalmOrbit = false;
-            c._calmOrbitTimer = 0;
-            this._pickNextAbyssWaypoint(c);
-            continue;
-          }
-          const dxC = c.root.position.x - calmPos.x;
-          const dyC = c.root.position.y - calmPos.y;
-          const dzC = c.root.position.z - calmPos.z;
-          if (dxC * dxC + dyC * dyC + dzC * dzC <= 21.0 * 21.0 && kept.length < 4) {
-            kept.push(c);
-          } else {
-            c._inAbyssCalmOrbit = false;
-            c._calmOrbitTimer = 0;
-            this._pickNextAbyssWaypoint(c);
-          }
-        }
-        if (kept.length < 4) {
-          const cands = [];
-          for (let i = 0; i < activeList.length; i++) {
-            const c = activeList[i];
-            if (!c || !c.root || c._inAbyssCalmOrbit) continue;
-            if (c === this.buddyCreature || c === swimTogetherCreature || c.isStaticCoral || c.isAmbientRealmCreature) continue;
-            const dxC = c.root.position.x - calmPos.x;
-            const dyC = c.root.position.y - calmPos.y;
-            const dzC = c.root.position.z - calmPos.z;
-            const dSq = dxC * dxC + dyC * dyC + dzC * dzC;
-            if (dSq <= 18.0 * 18.0) {
-              cands.push({ c, dSq });
-            }
-          }
-          cands.sort((a, b) => a.dSq - b.dSq);
-          const need = 4 - kept.length;
-          for (let k = 0; k < cands.length && k < need; k++) {
-            const picked = cands[k].c;
-            picked._inAbyssCalmOrbit = true;
-            picked._calmOrbitDir = ((kept.length + k) % 2 === 0) ? 1 : -1;
-            picked._calmOrbitAng = Math.atan2(picked.root.position.z - calmPos.z, picked.root.position.x - calmPos.x);
-            picked._calmOrbitTimer = 0;
-          }
-        }
-      } else {
-        for (let i = 0; i < activeList.length; i++) {
-          const c = activeList[i];
-          if (c && c._inAbyssCalmOrbit) {
-            c._inAbyssCalmOrbit = false;
-            c._calmOrbitTimer = 0;
-            this._pickNextAbyssWaypoint(c);
-          }
-        }
-      }
-    }
-
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
       if (this.activeSpace === 'my_sanctuary' && c._sanctuaryEnabled === false) {
@@ -17706,83 +17639,11 @@ class SeaCreaturesManager {
               c.root.rotation.x += (0 - c.root.rotation.x) * Math.min(1, dt * 4.2);
               c._bankRoll = (c._bankRoll || 0) * 0.85;
             } else {
-              if (isSwimmingTogether || isSchoolWithSwimPartner || c._inAbyssCalmOrbit) {
+              if (isSwimmingTogether || isSchoolWithSwimPartner) {
                 c._abyssHoverTimer = 0;
               }
 
-              if (c._inAbyssCalmOrbit && calmPos && !isSwimmingTogether && !isSchoolWithSwimPartner) {
-                // [v660] 심연 물멍 접근 원궤도: 반경 2.4~4.2m(대형종 5.5~7.0m), 속도 0.55배, 6~9초마다 궤도점 갱신
-                const isLargeAbyss = Boolean(sizeScale >= 1.8 || sidAbyss === 'coelacanth' || sidAbyss === 'phantom_queen_jelly');
-                const minOrbR = isLargeAbyss ? 5.5 : 2.4;
-                const maxOrbR = isLargeAbyss ? 7.0 : 4.2;
-                c._calmOrbitTimer = (typeof c._calmOrbitTimer === 'number' ? c._calmOrbitTimer : 0) - dt;
-                if (c._calmOrbitTimer <= 0 || typeof c._calmOrbitR !== 'number') {
-                  c._calmOrbitR = minOrbR + Math.random() * (maxOrbR - minOrbR);
-                  c._calmOrbitYOff = (Math.random() - 0.42) * 1.35;
-                  c._calmOrbitTimer = 6.0 + Math.random() * 3.0;
-                }
-                const orbDir = c._calmOrbitDir || 1;
-                const angSpd = (isLargeAbyss ? 0.16 : 0.23) * orbDir;
-                c._calmOrbitAng = (typeof c._calmOrbitAng === 'number' ? c._calmOrbitAng : (c.phase || 0)) + angSpd * dt;
-                const tx = calmPos.x + Math.cos(c._calmOrbitAng) * c._calmOrbitR;
-                const tz = calmPos.z + Math.sin(c._calmOrbitAng) * c._calmOrbitR;
-                const tGY = this._getCachedGroundY(c, tx, tz);
-                const ty = Math.min(-13.2, Math.max(tGY + 1.05, calmPos.y + 0.35 + (c._calmOrbitYOff || 0) + Math.sin(elapsed * 0.9 + c.phase) * 0.22));
-                if (!c._abyssWp) c._abyssWp = { x: tx, y: ty, z: tz };
-                else {
-                  c._abyssWp.x = tx;
-                  c._abyssWp.y = ty;
-                  c._abyssWp.z = tz;
-                }
-
-                curSpeedMult = 0.55;
-                c._curSpeedMult = 0.55;
-                c.aiBehavior = 'cruising';
-
-                const dx = tx - curPos.x;
-                const dy = ty - curPos.y;
-                const dz = tz - curPos.z;
-                const d = Math.hypot(dx, dy, dz) || 1.0;
-                const calmSpd = Math.max(0.32, (c.speed || 0.36) * 2.25 * 0.55);
-                const wantSpd = d > 3.2 ? calmSpd * 1.15 : calmSpd;
-                const tvx = (dx / d) * wantSpd + avX * 1.4;
-                const tvy = (dy / d) * wantSpd * 0.72 + avY * 1.2;
-                const tvz = (dz / d) * wantSpd + avZ * 1.4;
-
-                const steerRate = Math.min(1, dt * 1.45);
-                vel.x += (tvx - vel.x) * steerRate;
-                vel.y += (tvy - vel.y) * steerRate;
-                vel.z += (tvz - vel.z) * steerRate;
-
-                curPos.x += vel.x * dt;
-                curPos.y += vel.y * dt;
-                curPos.z += vel.z * dt;
-
-                const radNow = Math.hypot(curPos.x, curPos.z);
-                if (radNow > 31.5) {
-                  curPos.x *= 31.5 / radNow;
-                  curPos.z *= 31.5 / radNow;
-                }
-                const curGY = this._getCachedGroundY(c, curPos.x, curPos.z);
-                if (curPos.y < curGY + 0.95) curPos.y = curGY + 0.95;
-                else if (curPos.y > -13.2) curPos.y = -13.2;
-
-                if (
-                  this.world &&
-                  typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
-                  this.world.resolveAbyssShipwreckCollision(curPos, Math.max(0.55, sizeScale * 0.48))
-                ) {
-                  c._calmOrbitAng += orbDir * 0.65;
-                }
-                const hMove = Math.hypot(vel.x, vel.z);
-                if (hMove > 0.04) {
-                  const targetYaw = Math.atan2(vel.x, vel.z);
-                  c._travelYaw = this._lerpAngleY(typeof c._travelYaw === 'number' ? c._travelYaw : c.root.rotation.y, targetYaw, Math.min(1, dt * 2.6));
-                  c.root.rotation.y = c._travelYaw;
-                }
-                c.root.rotation.x += (0 - c.root.rotation.x) * Math.min(1, dt * 3.0);
-                c._bankRoll = (c._bankRoll || 0) * 0.88;
-              } else if ((c._abyssHoverTimer || 0) > 0) {
+              if ((c._abyssHoverTimer || 0) > 0) {
                 // 목적지 도착 후 멈칫 호버링(Hover Pause: 1.8 ~ 3.6초)
                 c._abyssHoverTimer -= dt;
                 curSpeedMult = 0.25;
@@ -18547,10 +18408,7 @@ class SeaCreaturesManager {
         }
       }
       this._applyWildEcologyRigPose(c, dt, elapsed, playerState);
-      this._updateCreatureAbyssGlow(c, dt, elapsed, {
-        isBuddy,
-        lanternOff: Boolean(playerState && playerState.abyssLanternOff)
-      });
+      this._updateCreatureAbyssGlow(c, dt, elapsed, { isBuddy });
     }
 
     // 해양 생물 간 몸통 관통 방지(3D 캡슐 비충돌 분리 및 부드러운 회피 조향)
@@ -19644,8 +19502,7 @@ class SeaCreaturesManager {
       }
     }
     this._updateCreatureAbyssGlow(c, dt, elapsed, {
-      isBuddy: Boolean(opts && opts.isBuddy),
-      lanternOff: Boolean(st.lt & 2)
+      isBuddy: Boolean(opts && opts.isBuddy)
     });
   }
 
@@ -19855,7 +19712,6 @@ class SeaCreaturesManager {
     const THREE = window.THREE;
     const inAbyss = this.activeSpace === 'sea_of_light';
     const isBuddyNow = Boolean(opts && opts.isBuddy);
-    const lanternOff = Boolean(opts && opts.lanternOff);
 
     // 1) 심해 단짝 상시 발광 후광 (내 단짝 + 원격 peer.buddyObj 공통, 해변/프라이빗 해변에서는 숨김)
     if (inAbyss && isBuddyNow) {
@@ -19865,7 +19721,7 @@ class SeaCreaturesManager {
           map: this._getSharedAbyssSoftHaloTex(),
           color: new THREE.Color(hex),
           transparent: true,
-          opacity: 0.35,
+          opacity: 0.38,
           depthWrite: false,
           blending: THREE.AdditiveBlending
         });
@@ -19879,9 +19735,8 @@ class SeaCreaturesManager {
       }
       const bSp = c._buddyHaloSprite;
       bSp.visible = true;
-      const baseOp = lanternOff ? 0.55 : 0.35;
       const breath = Math.sin((elapsed * Math.PI * 2.0) / 3.0 + (c.phase || 0));
-      bSp.material.opacity = baseOp * (0.86 + 0.14 * breath);
+      bSp.material.opacity = 0.38 * (0.86 + 0.14 * breath);
       const bScale = 1.1 * (0.95 + 0.07 * breath);
       bSp.scale.set(bScale, bScale, 1);
     } else if (c._buddyHaloSprite && c._buddyHaloSprite.visible) {

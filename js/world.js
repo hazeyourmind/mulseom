@@ -14539,7 +14539,7 @@ class IslandOceanWorld {
             vLocalPos = position;
             vec3 pos = position;
             float rimT = clamp(length(position.xz) / 0.85, 0.0, 1.0);
-            float furlXZ = mix(0.42, 1.16, uBloom);
+            float furlXZ = mix(0.45, 0.96, uBloom);
             pos.xz *= mix(0.75, furlXZ, rimT);
             pos.y += (1.0 - uBloom) * (-0.22 * rimT * rimT + 0.10 * (1.0 - rimT));
             float rad = length(pos.xz);
@@ -14603,17 +14603,17 @@ class IslandOceanWorld {
       const [tx, tz] = treeCoords[i];
       const ang = Math.atan2(tz, tx);
       const ty = this._getRealmGroundHeight('sea_of_light', tx, tz);
-      const treeH = 1.95 + (i % 4) * 0.58;
-      const swayX = Math.cos(ang + 1.1) * 0.38;
-      const swayZ = Math.sin(ang + 1.1) * 0.38;
+      const treeH = 0.86 + (i % 4) * 0.22;
+      const swayX = Math.cos(ang + 1.1) * 0.16;
+      const swayZ = Math.sin(ang + 1.1) * 0.16;
 
       const mainCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(tx, ty - 0.12, tz),
+        new THREE.Vector3(tx, ty - 0.08, tz),
         new THREE.Vector3(tx + swayX * 0.5, ty + treeH * 0.42, tz + swayZ * 0.5),
         new THREE.Vector3(tx - swayX * 0.3, ty + treeH * 0.78, tz - swayZ * 0.3),
         new THREE.Vector3(tx + swayX * 0.2, ty + treeH, tz + swayZ * 0.2)
       ]);
-      stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mainCurve, 12, 0.074, 7, false), stalkMat));
+      stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mainCurve, 12, 0.032, 7, false), stalkMat));
 
       const { mat: treeMat, uniforms: treeUniforms } = createBloomTreeMat(bellColors[i % bellColors.length], i * 1.37);
       treeUniforms.uGlowIntensity.value = 0.14;
@@ -14624,10 +14624,10 @@ class IslandOceanWorld {
 
       const canopyGroup = new THREE.Group();
       canopyGroup.position.set(canopyX, canopyY, canopyZ);
-      canopyGroup.scale.set(0.54, 1.16, 0.54); // 초기 잠든 꽃봉오리 오므림 상태
+      canopyGroup.scale.set(0.46, 0.98, 0.46); // 초기 잠든 꽃봉오리 오므림 상태 (아담한 소형 비율)
       realm.add(canopyGroup);
 
-      const capScale = 0.92 + (i % 3) * 0.26;
+      const capScale = 0.42 + (i % 3) * 0.09;
       const mainCap = new THREE.Mesh(bellGeo, treeMat);
       mainCap.scale.set(capScale, capScale * 0.88, capScale);
       mainCap.rotation.set(swayZ * 0.18, ang, -swayX * 0.18);
@@ -14642,19 +14642,19 @@ class IslandOceanWorld {
       const subCount = (i % 2) + 1;
       for (let sb = 0; sb < subCount; sb++) {
         const bAng = ang + (sb === 0 ? 1.05 : -1.15);
-        const bx = Math.cos(bAng) * (0.58 + sb * 0.20);
-        const bz = Math.sin(bAng) * (0.58 + sb * 0.20);
+        const bx = Math.cos(bAng) * (0.26 + sb * 0.09);
+        const bz = Math.sin(bAng) * (0.26 + sb * 0.09);
         const subH = treeH * (0.56 + sb * 0.18);
         const subCurve = new THREE.QuadraticBezierCurve3(
           new THREE.Vector3(tx + swayX * 0.25, ty + treeH * 0.34, tz + swayZ * 0.25),
           new THREE.Vector3(tx + bx * 0.65, ty + subH * 0.82, tz + bz * 0.65),
           new THREE.Vector3(tx + bx, ty + subH, tz + bz)
         );
-        stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subCurve, 8, 0.045, 6, false), stalkMat));
+        stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subCurve, 8, 0.020, 6, false), stalkMat));
 
         const subCap = new THREE.Mesh(bellGeo, treeMat);
         subCap.position.set((tx + bx) - canopyX, (ty + subH + 0.02) - canopyY, (tz + bz) - canopyZ);
-        const sc = capScale * (0.58 + sb * 0.12);
+        const sc = capScale * (0.56 + sb * 0.10);
         subCap.scale.set(sc, sc * 0.90, sc);
         subCap.rotation.set(bz * 0.22, bAng, -bx * 0.22);
         canopyGroup.add(subCap);
@@ -14672,13 +14672,328 @@ class IslandOceanWorld {
         awakeTimer: 0.0,
         chainDelay: 0.0,
         retriggerCooldown: 0.0,
-        sporePos: { x: canopyX, y: canopyY + 0.22, z: canopyZ }
+        sporePos: { x: canopyX, y: canopyY + 0.15, z: canopyZ }
       });
     }
     if (window.Game && window.Game.BatchUtils && typeof window.Game.BatchUtils.compactStaticGroup === 'function') {
       window.Game.BatchUtils.compactStaticGroup(stemGroup, { minBatchSize: 2, freezeStatic: true });
     }
     realm.add(stemGroup);
+
+    // ①-B 신규 「바다깃털 꽃밭 (심해 발광 바다펜 · Pennatulacea)」 8대 화단 군락 (총 52송이 · 단일 배치 BufferGeometry)
+    const seaPenBedCenters = [
+      [4.6, 7.8],
+      [9.6, -5.2],
+      [-2.8, -10.6],
+      [-9.2, 3.6],
+      [14.2, 7.2],
+      [-6.4, 12.2],
+      [2.2, -14.2],
+      [13.4, -10.8]
+    ];
+    const spPos = [];
+    const spUv = [];
+    const spPhase = [];
+    const spHue = [];
+    const spCluster = [];
+    const spIdx = [];
+    let spVCursor = 0;
+
+    this._abyssSeaPenClusters = [];
+    const rachisSegs = 12;
+    const pinnulePairs = 15;
+    const pinnuleSegs = 3;
+
+    const pushSeaPenVert = (vx, vy, vz, ux, uy, ph, hue, cIdx) => {
+      spPos.push(vx, vy, vz);
+      spUv.push(ux, uy);
+      spPhase.push(ph);
+      spHue.push(hue);
+      spCluster.push(cIdx);
+    };
+
+    for (let cIdx = 0; cIdx < seaPenBedCenters.length; cIdx++) {
+      const [bx, bz] = seaPenBedCenters[cIdx];
+      const by = this._getRealmGroundHeight('sea_of_light', bx, bz);
+      this._abyssSeaPenClusters.push({
+        x: bx,
+        y: by + 0.45,
+        z: bz,
+        lastWake: -99.0
+      });
+
+      // 화단 0~3: 7송이(28) + 화단 4~7: 6송이(24) = 정확히 총 52송이
+      const countInBed = cIdx < 4 ? 7 : 6;
+      const bedBaseHue = (cIdx % 3) * 0.5; // 0.0: 코랄 로즈, 0.5: 아쿠아 민트, 1.0: 오팔 라벤더
+
+      for (let s = 0; s < countInBed; s++) {
+        const seedA = cIdx * 7.13 + s * 2.39996;
+        const rad = s === 0
+          ? (0.18 + (cIdx % 3) * 0.06)
+          : (0.55 + ((s - 1) / Math.max(1, countInBed - 1)) * 1.12 + Math.sin(seedA * 1.7) * 0.16);
+        const outAng = seedA;
+        const px = bx + Math.cos(outAng) * rad;
+        const pz = bz + Math.sin(outAng) * rad;
+        const baseY = this._getRealmGroundHeight('sea_of_light', px, pz) - 0.04;
+
+        // 중심부는 큼직하고(0.98~1.28m) 가장자리는 아담하게(0.52~1.02m) 키 층차 부여
+        const hSeed = ((cIdx * 5 + s * 3) % 7) / 6.0;
+        const plumeH = s === 0
+          ? (1.04 + (cIdx % 3) * 0.12)
+          : (0.52 + hSeed * 0.58);
+
+        // 화단 바깥쪽으로 6°~14°(0.105 ~ 0.244 rad) 자연스럽게 기울어짐
+        const leanAng = (s === 0 ? 0.105 : 0.135) + ((s + cIdx) % 4) * 0.034;
+        const leanDx = Math.cos(outAng);
+        const leanDz = Math.sin(outAng);
+
+        // 깃털 날개가 펼쳐지는 좌우 방향(yaw)과 앞뒤 오목 볼륨 법선(F)
+        const yaw = outAng + Math.PI * 0.5 + Math.sin(seedA * 2.1) * 0.42;
+        const wx = Math.cos(yaw);
+        const wz = Math.sin(yaw);
+        const fx = -wz;
+        const fz = wx;
+
+        const phaseVal = (cIdx * 1.47 + s * 0.93) % (Math.PI * 2);
+        const hueVal = (s === countInBed - 1) ? (((cIdx + 1) % 3) * 0.5) : bedBaseHue;
+
+        const sampleSpine = t => {
+          const bend = plumeH * Math.sin(leanAng) * Math.pow(t, 1.18);
+          const arch = Math.sin(t * Math.PI * 0.86) * 0.042 * plumeH;
+          return {
+            x: px + leanDx * bend + fx * arch,
+            y: baseY + plumeH * Math.cos(leanAng) * t,
+            z: pz + leanDz * bend + fz * arch
+          };
+        };
+
+        // 1) 중심 깃대 줄기(Rachis): 입체 V-능선 리본 (정점 3열 × (rachisSegs + 1)단)
+        const rachisStart = spVCursor;
+        for (let ir = 0; ir <= rachisSegs; ir++) {
+          const t = ir / rachisSegs;
+          const sp = sampleSpine(t);
+          const halfW = 0.022 * (1.0 - 0.82 * Math.pow(t, 0.85));
+          const ridge = halfW * 0.72;
+
+          pushSeaPenVert(sp.x - wx * halfW, sp.y, sp.z - wz * halfW, 0.14, t, phaseVal, hueVal, cIdx);
+          pushSeaPenVert(sp.x + fx * ridge, sp.y, sp.z + fz * ridge, 0.0, t, phaseVal, hueVal, cIdx);
+          pushSeaPenVert(sp.x + wx * halfW, sp.y, sp.z + wz * halfW, 0.14, t, phaseVal, hueVal, cIdx);
+        }
+        for (let ir = 0; ir < rachisSegs; ir++) {
+          const r0 = rachisStart + ir * 3;
+          const r1 = r0 + 1;
+          const r2 = r0 + 2;
+          const n0 = r0 + 3;
+          const n1 = r0 + 4;
+          const n2 = r0 + 5;
+          spIdx.push(r0, n0, r1, r1, n0, n1);
+          spIdx.push(r1, n1, r2, r2, n1, n2);
+        }
+        spVCursor += (rachisSegs + 1) * 3;
+
+        // 2) 좌·우 15쌍(총 30가닥) 보송한 입체 깃털 날개(Pinnules): 하단 자루(hNorm < 0.20) 위쪽부터 펜촉 실루엣으로 전개
+        const sizeRatio = (plumeH - 0.52) / 0.76;
+        const peakWingSpan = 0.16 + 0.14 * Math.max(0, Math.min(1, sizeRatio)); // 중간 최대 날개 길이 0.16m ~ 0.30m
+
+        for (let p = 0; p < pinnulePairs; p++) {
+          const pairFrac = p / (pinnulePairs - 1);
+          for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+            const side = sideIdx === 0 ? -1.0 : 1.0;
+            const hAttach = Math.min(0.975, 0.20 + pairFrac * 0.76 + (side > 0 ? 0.007 : -0.007));
+            const uEnv = Math.max(0.02, Math.min(0.99, (hAttach - 0.18) / 0.82));
+            const featherEnv = Math.sin(Math.pow(uEnv, 0.78) * Math.PI);
+            const wingLen = peakWingSpan * (0.26 + 0.74 * featherEnv);
+
+            // 줄기에서 위·바깥쪽 48°~58° 각도로 뻗어 나가며 끝단에서 부드럽게 휘어짐
+            const spreadAngle = (57.0 - 9.0 * uEnv) * (Math.PI / 180.0);
+            const outScale = Math.sin(spreadAngle);
+            const upScale = Math.cos(spreadAngle);
+            const layerDepthOff = ((p % 2 === 0) ? 1 : -1) * 0.010;
+            const rootSp = sampleSpine(hAttach);
+
+            const pinStart = spVCursor;
+            for (let ip = 0; ip <= pinnuleSegs; ip++) {
+              const u = ip / pinnuleSegs;
+              const outDist = wingLen * (0.84 * u + 0.16 * u * u) * outScale;
+              const upDist = wingLen * (u * upScale - 0.22 * u * u);
+              const cupDepth = layerDepthOff + wingLen * (-0.22 * Math.sin(u * Math.PI) + 0.11 * u * u);
+
+              const cx = rootSp.x + wx * (side * outDist) + leanDx * (upDist * Math.sin(leanAng) * 0.85) + fx * cupDepth;
+              const cy = rootSp.y + upDist * Math.cos(leanAng);
+              const cz = rootSp.z + wz * (side * outDist) + leanDz * (upDist * Math.sin(leanAng) * 0.85) + fz * cupDepth;
+
+              // 깃털 가닥 폭: 중간이 포근하고 끝단이 뾰족하게 모이는 깃털 결 + 입체 루버 기울기
+              const barbHalfW = (0.017 + 0.013 * featherEnv) * (1.0 - 0.72 * u * u) * (0.55 + 0.45 * Math.sin((0.2 + 0.8 * (1.0 - u)) * Math.PI * 0.5));
+              const bUp = barbHalfW * 0.74;
+              const bDepth = barbHalfW * 0.67 * side;
+
+              const ux = Math.min(1.0, 0.14 + 0.86 * u);
+              const uy = Math.min(1.0, hAttach + (upDist / Math.max(0.4, plumeH)) * 0.85);
+
+              pushSeaPenVert(cx - fx * bDepth, cy - bUp, cz - fz * bDepth, ux, uy, phaseVal + p * 0.13, hueVal, cIdx);
+              pushSeaPenVert(cx + fx * bDepth, cy + bUp, cz + fz * bDepth, ux, uy, phaseVal + p * 0.13, hueVal, cIdx);
+            }
+
+            for (let ip = 0; ip < pinnuleSegs; ip++) {
+              const k0 = pinStart + ip * 2;
+              const k1 = k0 + 1;
+              const k2 = k0 + 2;
+              const k3 = k0 + 3;
+              if (side > 0) {
+                spIdx.push(k0, k2, k1, k1, k2, k3);
+              } else {
+                spIdx.push(k0, k1, k2, k1, k3, k2);
+              }
+            }
+            spVCursor += (pinnuleSegs + 1) * 2;
+          }
+        }
+      }
+    }
+
+    const seaPenGeo = new THREE.BufferGeometry();
+    seaPenGeo.setAttribute('position', new THREE.Float32BufferAttribute(spPos, 3));
+    seaPenGeo.setAttribute('uv', new THREE.Float32BufferAttribute(spUv, 2));
+    seaPenGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(spPhase, 1));
+    seaPenGeo.setAttribute('aHue', new THREE.Float32BufferAttribute(spHue, 1));
+    seaPenGeo.setAttribute('aClusterIdx', new THREE.Float32BufferAttribute(spCluster, 1));
+    seaPenGeo.setIndex(spIdx);
+    seaPenGeo.computeVertexNormals();
+
+    const seaPenUniforms = {
+      uTime: { value: 0 },
+      uWakeA: { value: new THREE.Vector4(-99, -99, -99, -99) },
+      uWakeB: { value: new THREE.Vector4(-99, -99, -99, -99) }
+    };
+    this._abyssSeaPenUniforms = seaPenUniforms;
+
+    const seaPenMat = new THREE.ShaderMaterial({
+      uniforms: seaPenUniforms,
+      transparent: true,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        uniform float uTime;
+        uniform vec4 uWakeA;
+        uniform vec4 uWakeB;
+        attribute float aPhase;
+        attribute float aHue;
+        attribute float aClusterIdx;
+        varying vec2 vUv;
+        varying float vHue;
+        varying float vPhase;
+        varying float vWakeWave;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+
+        float getClusterWakeTime(float idx) {
+          if (idx < 0.5) return uWakeA.x;
+          if (idx < 1.5) return uWakeA.y;
+          if (idx < 2.5) return uWakeA.z;
+          if (idx < 3.5) return uWakeA.w;
+          if (idx < 4.5) return uWakeB.x;
+          if (idx < 5.5) return uWakeB.y;
+          if (idx < 6.5) return uWakeB.z;
+          return uWakeB.w;
+        }
+
+        void main() {
+          vUv = uv;
+          vHue = aHue;
+          vPhase = aPhase;
+
+          float hNorm = clamp(uv.y, 0.0, 1.0);
+          float tipNorm = clamp(uv.x, 0.0, 1.0);
+
+          float wakeT = getClusterWakeTime(aClusterIdx);
+          float age = uTime - wakeT;
+          float wakeEnv = 0.0;
+          float wakeWave = 0.0;
+          if (age >= 0.0 && age <= 3.2) {
+            float travelCoord = hNorm * 0.74 + tipNorm * 0.26;
+            float front = age * 0.68;
+            float crest = exp(-pow((travelCoord - front) * 3.4, 2.0));
+            float trail = smoothstep(travelCoord - 0.06, travelCoord + 0.22, front) * (1.0 - smoothstep(1.65, 3.2, age));
+            wakeEnv = 1.0 - smoothstep(1.9, 3.2, age);
+            wakeWave = clamp(crest * 0.85 + trail * 0.55, 0.0, 1.25) * (1.0 - smoothstep(2.35, 3.2, age));
+          }
+          vWakeWave = wakeWave;
+
+          vec3 pos = position;
+          float swayBoost = 1.0 + 0.45 * wakeEnv;
+          float mainSwayX = sin(uTime * 1.18 + aPhase + hNorm * 2.1) * 0.065 * pow(hNorm, 1.35) * swayBoost;
+          float mainSwayZ = cos(uTime * 0.96 + aPhase * 1.27 + hNorm * 1.8) * 0.052 * pow(hNorm, 1.35) * swayBoost;
+          float barbFlutter = sin(uTime * 2.35 + aPhase * 1.9 + hNorm * 9.5 - tipNorm * 2.6) * 0.014 * tipNorm * (0.4 + 0.6 * hNorm);
+
+          pos.x += mainSwayX + barbFlutter;
+          pos.y += barbFlutter * 0.45;
+          pos.z += mainSwayZ - barbFlutter * 0.65;
+
+          vViewNormal = normalize(normalMatrix * normal);
+          vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vHue;
+        varying float vPhase;
+        varying float vWakeWave;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+
+        void main() {
+          vec3 rootCol;
+          vec3 midCol;
+          vec3 tipCol;
+
+          if (vHue < 0.25) {
+            // ① 코랄 로즈 · 피치 핑크 (#3b123c -> #f472b6 -> #ffe4e6)
+            rootCol = vec3(0.231, 0.071, 0.235);
+            midCol = vec3(0.957, 0.447, 0.714);
+            tipCol = vec3(1.000, 0.894, 0.902);
+          } else if (vHue < 0.75) {
+            // ② 아쿠아 민트 · 시안 (#082f44 -> #2dd4bf -> #cffafe)
+            rootCol = vec3(0.031, 0.184, 0.267);
+            midCol = vec3(0.176, 0.831, 0.749);
+            tipCol = vec3(0.812, 0.980, 0.996);
+          } else {
+            // ③ 오팔 라벤더 · 페리윙클 (#1e1b4b -> #a78bfa -> #ede9fe)
+            rootCol = vec3(0.118, 0.106, 0.294);
+            midCol = vec3(0.655, 0.545, 0.980);
+            tipCol = vec3(0.929, 0.914, 0.996);
+          }
+
+          float h = clamp(vUv.y, 0.0, 1.0);
+          float wing = clamp(vUv.x, 0.0, 1.0);
+
+          float ndv = abs(dot(normalize(vViewDir), normalize(vViewNormal)));
+          float rim = pow(1.0 - ndv, 1.65);
+
+          // 뿌리 자루에서 펜촉 상단으로, 중심 깃대에서 보송한 깃털 끝으로 흐르는 이중 파스텔 생체발광
+          vec3 col = mix(rootCol, midCol, smoothstep(0.08, 0.62, h * 0.72 + wing * 0.48));
+          float pearlMix = clamp(smoothstep(0.46, 0.98, wing) * 0.78 + smoothstep(0.76, 1.0, h) * 0.34 + rim * 0.28, 0.0, 1.0);
+          col = mix(col, tipCol, pearlMix);
+
+          // 중심 줄기(rachis) 은은한 코어 광맥 하이라이트
+          float rachisGlow = (1.0 - smoothstep(0.0, 0.18, wing)) * smoothstep(0.12, 0.88, h);
+          col += tipCol * (rachisGlow * 0.20);
+
+          // 평상시 잔잔한 호흡 파동 + 다이버 스침 시 아래->위로 퍼져 오르는 생체발광 빛물결
+          float idleBreath = 0.88 + 0.12 * sin(uTime * 1.45 + vPhase - h * 2.8 - wing * 1.6);
+          col *= idleBreath;
+          col = mix(col, tipCol * 1.32, clamp(vWakeWave * 0.72, 0.0, 0.88));
+
+          float alpha = clamp(mix(0.95, 0.82, smoothstep(0.68, 1.0, wing)) + vWakeWave * 0.10, 0.78, 0.98);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const seaPenMesh = new THREE.Mesh(seaPenGeo, seaPenMat);
+    seaPenMesh.name = 'abyssSeaPenMeadow';
+    realm.add(seaPenMesh);
 
     // ② 심해 발광 리본 해초 군락(Abyssal Luminescent Ribbon Kelp) 26군락 — 단일 배치 BufferGeometry
     const kelpPos = [];
@@ -18789,6 +19104,31 @@ class IslandOceanWorld {
       if (this._abyssKelpUniforms) {
         this._abyssKelpUniforms.uTime.value = this.time;
       }
+      if (this._abyssSeaPenUniforms) {
+        this._abyssSeaPenUniforms.uTime.value = this.time;
+        if (hasSubmergedFocus && Array.isArray(this._abyssSeaPenClusters)) {
+          const beds = this._abyssSeaPenClusters;
+          const wakeA = this._abyssSeaPenUniforms.uWakeA.value;
+          const wakeB = this._abyssSeaPenUniforms.uWakeB.value;
+          for (let i = 0; i < beds.length; i++) {
+            const cl = beds[i];
+            if (this.time - cl.lastWake < 2.6) continue;
+            const dxP = cl.x - px;
+            const dzP = cl.z - pz;
+            if (dxP * dxP + dzP * dzP <= 4.4 * 4.4 && Math.abs(py - cl.y) <= 4.5) {
+              cl.lastWake = this.time;
+              if (i === 0) wakeA.x = this.time;
+              else if (i === 1) wakeA.y = this.time;
+              else if (i === 2) wakeA.z = this.time;
+              else if (i === 3) wakeA.w = this.time;
+              else if (i === 4) wakeB.x = this.time;
+              else if (i === 5) wakeB.y = this.time;
+              else if (i === 6) wakeB.z = this.time;
+              else if (i === 7) wakeB.w = this.time;
+            }
+          }
+        }
+      }
       if (this._abyssShipSailUniforms) {
         this._abyssShipSailUniforms.uTime.value = this.time;
       }
@@ -18875,9 +19215,9 @@ class IslandOceanWorld {
           }
 
           const dx = tr.x - px;
-          const dy = tr.canopyY - py;
+          const dy = (tr.canopyY - py) * 0.62;
           const dz = tr.z - pz;
-          if (hasSubmergedFocus && dx * dx + dy * dy + dz * dz <= 5.6 * 5.6) {
+          if (hasSubmergedFocus && dx * dx + dy * dy + dz * dz <= 4.8 * 4.8) {
             if (tr.awakeTimer <= 0 && tr.retriggerCooldown <= 0) {
               shouldWakeNow = true;
             } else if (tr.awakeTimer > 0) {
@@ -18934,7 +19274,7 @@ class IslandOceanWorld {
           tr.bloom += (targetBloom - tr.bloom) * bloomRate;
 
           const b = tr.bloom;
-          tr.canopyGroup.scale.set(0.54 + 0.64 * b, 1.16 - 0.18 * b, 0.54 + 0.64 * b);
+          tr.canopyGroup.scale.set(0.46 + 0.44 * b, 0.98 - 0.12 * b, 0.46 + 0.44 * b);
           tr.uniforms.uBloom.value = b;
           tr.uniforms.uGlowIntensity.value = 0.14 + 1.34 * (b * b);
         }

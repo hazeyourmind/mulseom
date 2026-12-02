@@ -1073,13 +1073,9 @@ class OceanMetaverseApp {
     this.isUnderwater = false;
     this.waterState = 'land'; // 'land'(해변 산책) | 'surface'(수면 위 동동 부유) | 'underwater'(바닷속 잠수)
     this.activeSpace = 'public'; // 'public' | 'my_sanctuary' | 'coral_garden' | 'blue_cave' | 'kelp_forest' | 'sea_of_light'
-    this.abyssLanternOff = false;
     this._abyssLanternFlashSeq = 0;
-    this._abyssStillSec = 0;
-    this._abyssDarkT = 0;
     this._myLanternFlashTimer = 0;
     this._lastGlowSignalAt = 0;
-    this._abyssCalmShownThisSession = false;
     this.lastPublicReturnState = null;
     this.isSanctuaryDecorating = false;
     this._wardrobeEntrySnapshot = null;
@@ -3654,9 +3650,6 @@ class OceanMetaverseApp {
     document.body.classList.toggle('in-sanctuary-space', next === 'my_sanctuary');
     document.body.classList.toggle('in-abyss-space', next === 'sea_of_light');
     if (prevSpaceForStage === 'sea_of_light' && next !== 'sea_of_light') {
-      this.abyssLanternOff = false;
-      this._abyssStillSec = 0;
-      this._abyssDarkT = 0;
       this._myLanternFlashTimer = 0;
       if (this.world) {
         if (this.world._abyssSkyUniforms && this.world._abyssSkyUniforms.uDim) {
@@ -3666,21 +3659,12 @@ class OceanMetaverseApp {
           this.world.abyssHemiLight.intensity = 0.28;
         }
       }
-      if (this._abyssBuddyLight) {
-        this._abyssBuddyLight.intensity = 0;
-        this._abyssBuddyLight.visible = false;
-      }
       if (this._myLanternVisual && this._myLanternVisual.group) {
         this._myLanternVisual.group.visible = false;
-      }
-      if (typeof this._syncAbyssLanternBtnUI === 'function') {
-        this._syncAbyssLanternBtnUI();
       }
       if (typeof this._flushOnlinePoseNow === 'function') {
         this._flushOnlinePoseNow();
       }
-    } else if (next === 'sea_of_light' && typeof this._syncAbyssLanternBtnUI === 'function') {
-      this._syncAbyssLanternBtnUI();
     }
     this.closeDiverCardPopover();
 
@@ -24137,32 +24121,6 @@ class OceanMetaverseApp {
       diveToggleBtnEl.addEventListener('click', triggerDiveBtnSafely);
     }
 
-    const abyssLanternBtn = document.getElementById('abyss-lantern-btn');
-    if (abyssLanternBtn) {
-      abyssLanternBtn.addEventListener('pointerdown', e => {
-        e.stopPropagation();
-      });
-      abyssLanternBtn.addEventListener('pointerup', e => {
-        e.stopPropagation();
-      });
-      abyssLanternBtn.addEventListener('click', e => {
-        e.stopPropagation();
-        if (this.activeSpace !== 'sea_of_light') return;
-        this.abyssLanternOff = !this.abyssLanternOff;
-        this._abyssStillSec = 0;
-        if (this.sound) {
-          this.sound.ensureReady();
-          if (typeof this.sound.playSoftBubble === 'function') {
-            this.sound.playSoftBubble(0.12);
-          } else {
-            this.sound.playPop();
-          }
-        }
-        this._syncAbyssLanternBtnUI();
-        this._flushOnlinePoseNow();
-      });
-    }
-
     const deeperBtnEl = document.getElementById('deeper-btn');
     const triggerDeeperSafely = e => {
       if (e) e.stopPropagation();
@@ -34182,26 +34140,12 @@ class OceanMetaverseApp {
     const depthT = Math.max(0, Math.min(1, (playerDepth - 1.5) / 18.0));
 
     const isAbyssRealm = this.activeSpace === 'sea_of_light';
-    if (isAbyssRealm) {
-      const darkTarget = this.abyssLanternOff ? 1.0 : 0.0;
-      const darkStep = Math.min(1.0, dt / 3.0);
-      const curDark = Number(this._abyssDarkT) || 0;
-      if (curDark < darkTarget) {
-        this._abyssDarkT = Math.min(darkTarget, curDark + darkStep);
-      } else if (curDark > darkTarget) {
-        this._abyssDarkT = Math.max(darkTarget, curDark - darkStep);
-      }
-    } else {
-      this._abyssDarkT = 0;
-    }
-    const abyssDarkT = this._abyssDarkT || 0;
-    const abyssLightScale = 1.0 - 0.72 * abyssDarkT;
     if (this.world) {
       if (this.world._abyssSkyUniforms && this.world._abyssSkyUniforms.uDim) {
-        this.world._abyssSkyUniforms.uDim.value = isAbyssRealm ? (1.0 - 0.60 * abyssDarkT) : 1.0;
+        this.world._abyssSkyUniforms.uDim.value = 1.0;
       }
       if (this.world.abyssHemiLight) {
-        this.world.abyssHemiLight.intensity = isAbyssRealm ? (0.28 * abyssLightScale) : 0.28;
+        this.world.abyssHemiLight.intensity = 0.28;
       }
     }
     const baseTargetBg = isAbyssRealm
@@ -34268,7 +34212,7 @@ class OceanMetaverseApp {
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
       let targetAmb = isAbyssRealm
-        ? (0.075 * abyssLightScale)
+        ? 0.075
         : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.265) : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035)));
       if (mBlend > 0.002 && mId && !viewUnderwater) {
         targetAmb = Math.max(targetAmb, 0.32);
@@ -34293,14 +34237,14 @@ class OceanMetaverseApp {
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
     let desiredHemiInt = isAbyssRealm
-      ? (0.20 * abyssLightScale)
+      ? 0.20
       : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.24) : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt));
 
     let desiredDirCol = isAbyssRealm
       ? (this._abyssDirColScratch || (this._abyssDirColScratch = new window.THREE.Color())).set('#38bdf8')
       : this.targetDirCol;
     let targetDirInt = isAbyssRealm
-      ? (0.26 * abyssLightScale)
+      ? 0.26
       : (isDayUw ? (isOceanRideFeat ? 0.72 : 0.64) : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt));
 
     if (mBlend > 0.002 && mId) {
@@ -34344,7 +34288,7 @@ class OceanMetaverseApp {
       let targetFar;
       if (isAbyssRealm) {
         targetNear = 14.0;
-        targetFar = 64.0 - 16.0 * abyssDarkT;
+        targetFar = 64.0;
       } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
@@ -34367,13 +34311,13 @@ class OceanMetaverseApp {
     this._updateDiverFlashlight(dt);
   }
 
-  // 독립 심해 공간('sea_of_light')에서만 켜지는 다이버 수중 랜턴 조명 (시야를 가리는 노란 고깔 메쉬 없음)
+  // 독립 심해 공간('sea_of_light')에서만 켜지는 다이버 수중 랜턴 조명 (visible 상시 true 고정으로 셰이더 재컴파일 원천 차단)
   _updateDiverFlashlight(dt) {
     const THREE = window.THREE;
     if (!this.scene || !this.playerPos) return;
     if (!this._diverFlashlight) {
       const spot = new THREE.SpotLight(0xd8f3ff, 0, 35, 0.62, 0.90, 1.25);
-      spot.visible = false;
+      spot.visible = true;
       const target = new THREE.Object3D();
       this.scene.add(spot);
       this.scene.add(target);
@@ -34395,8 +34339,7 @@ class OceanMetaverseApp {
     const isEligible = Boolean(
       this.activeSpace === 'sea_of_light' &&
       this.waterState === 'underwater' &&
-      !this.isWardrobeOpen &&
-      !this.abyssLanternOff
+      !this.isWardrobeOpen
     );
     const targetT = isEligible ? 1.0 : 0.0;
     fl.curT += (targetT - fl.curT) * Math.min(1, dt * 4.5);
@@ -34404,7 +34347,6 @@ class OceanMetaverseApp {
 
     if (fl.curT <= 0.001) {
       fl.spot.intensity = 0;
-      fl.spot.visible = false;
       this._flashlightState = { active: false, origin: null, dir: null };
       return;
     }
@@ -34428,7 +34370,6 @@ class OceanMetaverseApp {
     fl.spot.position.copy(fl.tmpOrigin);
     fl.target.position.copy(fl.tmpLookAt);
     fl.spot.intensity = 2.8 * fl.curT;
-    fl.spot.visible = true;
 
     if (!this._flashlightState) {
       this._flashlightState = { active: true, origin: new THREE.Vector3(), dir: new THREE.Vector3() };
@@ -34438,25 +34379,6 @@ class OceanMetaverseApp {
     if (!this._flashlightState.dir) this._flashlightState.dir = new THREE.Vector3();
     this._flashlightState.origin.copy(fl.tmpOrigin);
     this._flashlightState.dir.copy(fl.tmpDir);
-  }
-
-  _syncAbyssLanternBtnUI() {
-    const btn = document.getElementById('abyss-lantern-btn');
-    const lbl = document.getElementById('abyss-lantern-label');
-    if (!btn) return;
-    const isOff = Boolean(this.abyssLanternOff);
-    btn.classList.toggle('is-lantern-off', isOff);
-    btn.setAttribute('aria-pressed', isOff ? 'true' : 'false');
-    const key = isOff ? 'abyss.lantern_on' : 'abyss.lantern_off';
-    const text = isOff
-      ? mulseomT('abyss.lantern_on', null, '랜턴 켜기')
-      : mulseomT('abyss.lantern_off', null, '랜턴 끄기');
-    btn.setAttribute('aria-label', text);
-    btn.setAttribute('data-i18n-aria', key);
-    if (lbl) {
-      lbl.setAttribute('data-i18n', key);
-      lbl.textContent = text;
-    }
   }
 
   _getSharedDiverLanternResources() {
@@ -34526,128 +34448,55 @@ class OceanMetaverseApp {
     halo.renderOrder = 15;
     chestGroup.add(halo);
 
-    // 꺼짐(쉬는 중) 상태 전용 푸른 빛 입자 8개 (피어당 Points 1개, 반경 0.6m, 4초 주기 부유·소멸)
-    const count = 8;
-    const posArr = new Float32Array(count * 3);
-    const colArr = new Float32Array(count * 3);
-    const seeds = [];
-    for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + (i % 2) * 0.28;
-      const rad = 0.28 + ((i * 37) % 10) * 0.032; // 0.28 ~ 0.57m (<= 0.6m)
-      seeds.push({
-        ang,
-        rad,
-        baseY: 0.52 + (i % 4) * 0.14,
-        phase: i / count
-      });
-    }
-    const ptsGeo = new THREE.BufferGeometry();
-    ptsGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-    ptsGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
-    const ptsMat = new THREE.PointsMaterial({
-      size: 0.06,
-      map: res.softTex,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      sizeAttenuation: true
-    });
-    const restPoints = new THREE.Points(ptsGeo, ptsMat);
-    restPoints.frustumCulled = false;
-    restPoints.renderOrder = 15;
-    restPoints.visible = false;
-    group.add(restPoints);
-
     charGroup.add(group);
-    const vis = { group, chestGroup, core, halo, haloMat, restPoints, posArr, colArr, seeds };
+    const vis = { group, chestGroup, core, halo, haloMat };
     charGroup.userData._abyssLanternVis = vis;
     return vis;
   }
 
-  _updateSingleDiverLanternVisual(vis, elapsed, isOff, flashTimer, allowParticles) {
+  _updateSingleDiverLanternVisual(vis, flashTimer) {
     if (!vis || !vis.group) return;
     vis.group.visible = true;
+    vis.core.visible = true;
+    vis.halo.visible = true;
 
     if (flashTimer > 0) {
-      // 빛 신호: 0.9초 동안 후광 opacity 0.15 <-> 1.0, 크기 1.0 <-> 1.6 3회 펄스 (꺼짐 상태여도 이 순간만 깜빡)
+      // 빛 신호: 0.9초 동안 후광 opacity 0.15 <-> 1.0, 크기 1.0 <-> 1.6 3회 펄스
       const prog = Math.max(0, Math.min(1, 1.0 - (flashTimer / 0.9)));
       const wave = 0.5 - 0.5 * Math.cos(prog * Math.PI * 2.0 * 3.0);
-      vis.core.visible = true;
       const cScale = 1.0 + 0.35 * wave;
       vis.core.scale.setScalar(cScale);
-      vis.halo.visible = true;
       vis.haloMat.opacity = 0.15 + 0.85 * wave;
       const hScale = 0.55 * (1.0 + 0.60 * wave);
       vis.halo.scale.set(hScale, hScale, 1);
-    } else if (!isOff) {
-      vis.core.visible = true;
+    } else {
       vis.core.scale.setScalar(1.0);
-      vis.halo.visible = true;
       vis.haloMat.opacity = 0.55;
       vis.halo.scale.set(0.55, 0.55, 1);
-    } else {
-      vis.core.visible = false;
-      vis.halo.visible = false;
-    }
-
-    const showRestParticles = Boolean(isOff && allowParticles);
-    vis.restPoints.visible = showRestParticles;
-    if (showRestParticles) {
-      // #7dd3fc -> RGB (0.490, 0.827, 0.988), 4초 주기 천천히 떠올랐다 사라짐
-      const posAttr = vis.restPoints.geometry.attributes.position;
-      const colAttr = vis.restPoints.geometry.attributes.color;
-      const pArr = vis.posArr;
-      const cArr = vis.colArr;
-      const seeds = vis.seeds;
-      for (let i = 0; i < seeds.length; i++) {
-        const sd = seeds[i];
-        const u = ((elapsed * 0.25) + sd.phase) % 1.0;
-        const fade = Math.sin(u * Math.PI);
-        const swayA = sd.ang + Math.sin(elapsed * 0.9 + i * 1.1) * 0.22;
-        const r = Math.min(0.60, sd.rad + Math.cos(elapsed * 0.7 + i) * 0.03);
-        const idx3 = i * 3;
-        pArr[idx3] = Math.cos(swayA) * r;
-        pArr[idx3 + 1] = sd.baseY + u * 0.56;
-        pArr[idx3 + 2] = Math.sin(swayA) * r;
-        cArr[idx3] = 0.490 * fade;
-        cArr[idx3 + 1] = 0.827 * fade;
-        cArr[idx3 + 2] = 0.988 * fade;
-      }
-      posAttr.needsUpdate = true;
-      colAttr.needsUpdate = true;
     }
   }
 
-  _updateAllDiverLanternVisuals(dt, elapsed) {
+  _updateAllDiverLanternVisuals(dt) {
     const inAbyss = this.activeSpace === 'sea_of_light' && !this.isWardrobeOpen;
     if (this._myLanternFlashTimer > 0) {
       this._myLanternFlashTimer = Math.max(0, this._myLanternFlashTimer - dt);
     }
 
-    // 1) 내 캐릭터 랜턴 비주얼
+    // 1) 내 캐릭터 가슴 등불 비주얼 (정적 코어+후광, 빛 신호 시 0.9초 3회 깜빡임)
     if (this.player && this.player.group) {
       if (inAbyss) {
         const myVis = this._ensureDiverLanternVisual(this.player.group);
         this._myLanternVisual = myVis;
-        this._updateSingleDiverLanternVisual(
-          myVis,
-          elapsed,
-          Boolean(this.abyssLanternOff),
-          this._myLanternFlashTimer || 0,
-          true
-        );
+        this._updateSingleDiverLanternVisual(myVis, this._myLanternFlashTimer || 0);
       } else if (this._myLanternVisual && this._myLanternVisual.group && this._myLanternVisual.group.visible) {
         this._myLanternVisual.group.visible = false;
       }
     }
 
-    // 2) 원격 다이버 랜턴 비주얼 (카메라 35m 밖 숨김, 화면 내 가까운 12명까지만 입자 표시)
+    // 2) 원격 다이버 가슴 등불 비주얼 (카메라 35m 이내, 빛 신호 실시간 동기화)
     if (!this.remotePeers || this.remotePeers.size === 0) return;
     const camPos = (this.camera && this.camera.position) ? this.camera.position : this.playerPos;
     const maxDistSq = 35.0 * 35.0;
-    const offPeersInRange = [];
 
     this.remotePeers.forEach(peer => {
       if (!peer || !peer.char || !peer.char.group) return;
@@ -34672,65 +34521,15 @@ class OceanMetaverseApp {
       const dx = pPos.x - camPos.x;
       const dy = pPos.y - camPos.y;
       const dz = pPos.z - camPos.z;
-      const dSq = dx * dx + dy * dy + dz * dz;
-      if (dSq > maxDistSq) {
+      if (dx * dx + dy * dy + dz * dz > maxDistSq) {
         if (existingVis && existingVis.group && existingVis.group.visible) {
           existingVis.group.visible = false;
         }
         return;
       }
-      const isOff = Boolean(st.lt & 2);
-      if (isOff) {
-        offPeersInRange.push({ peer, dSq });
-      } else {
-        const vis = this._ensureDiverLanternVisual(peer.char.group);
-        this._updateSingleDiverLanternVisual(vis, elapsed, false, peer._lanternFlashTimer || 0, false);
-      }
+      const vis = this._ensureDiverLanternVisual(peer.char.group);
+      this._updateSingleDiverLanternVisual(vis, peer._lanternFlashTimer || 0);
     });
-
-    if (offPeersInRange.length > 0) {
-      offPeersInRange.sort((a, b) => a.dSq - b.dSq);
-      for (let i = 0; i < offPeersInRange.length; i++) {
-        const { peer } = offPeersInRange[i];
-        const vis = this._ensureDiverLanternVisual(peer.char.group);
-        this._updateSingleDiverLanternVisual(vis, elapsed, true, peer._lanternFlashTimer || 0, i < 12);
-      }
-    }
-  }
-
-  _updateAbyssBuddyPointLight(dt) {
-    const THREE = window.THREE;
-    if (!this.scene) return;
-    const buddy = (this.activeSpace === 'sea_of_light' && !this.isWardrobeOpen && this.creaturesMgr)
-      ? this.creaturesMgr.buddyCreature
-      : null;
-    if (!buddy || !buddy.root || !buddy.root.visible) {
-      if (this._abyssBuddyLight && this._abyssBuddyLight.visible) {
-        this._abyssBuddyLight.intensity = 0;
-        this._abyssBuddyLight.visible = false;
-      }
-      return;
-    }
-    if (!this._abyssBuddyLight) {
-      this._abyssBuddyLight = new THREE.PointLight(0x7dd3fc, 0, 7.0, 1.6);
-      this._abyssBuddyLight.visible = false;
-      this.scene.add(this._abyssBuddyLight);
-    }
-    const hex = (this.creaturesMgr && typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function')
-      ? this.creaturesMgr._getSpeciesAbyssGlowHex(buddy)
-      : ((buddy.spec && (buddy.spec.secondary || buddy.spec.primary)) || '#7dd3fc');
-    if (this._abyssBuddyLightHex !== hex) {
-      this._abyssBuddyLightHex = hex;
-      this._abyssBuddyLight.color.set(hex);
-    }
-    const targetInt = this.abyssLanternOff ? 1.2 : 0.5;
-    this._abyssBuddyLight.intensity += (targetInt - this._abyssBuddyLight.intensity) * Math.min(1, dt * 5.0);
-    this._abyssBuddyLight.position.set(
-      buddy.root.position.x,
-      buddy.root.position.y + 0.25,
-      buddy.root.position.z
-    );
-    this._abyssBuddyLight.visible = true;
   }
 
   _setupIdleBreathListeners() {
@@ -35163,40 +34962,6 @@ class OceanMetaverseApp {
       ? this.online.getSyncedOceanSeconds(dt)
       : elapsed;
     const curHorizSpeed = Math.hypot(this.playerVelX || 0, this.playerVelZ || 0);
-    if (this.activeSpace === 'sea_of_light' && this.abyssLanternOff && curHorizSpeed < 0.15 && !this.isWardrobeOpen) {
-      this._abyssStillSec = (this._abyssStillSec || 0) + dt;
-    } else {
-      this._abyssStillSec = 0;
-    }
-    let hasNearbyLitPeer = false;
-    if (this.activeSpace === 'sea_of_light' && this.playerPos && this.remotePeers && this.remotePeers.size > 0) {
-      this.remotePeers.forEach(peer => {
-        if (hasNearbyLitPeer || !peer || !this._isPeerInSameSpace(peer)) return;
-        const pst = peer.animState || {};
-        if ((pst.lt & 1) && !(pst.lt & 2)) {
-          const pPos = (peer.char && peer.char.group) ? peer.char.group.position : peer.targetPos;
-          if (pPos) {
-            const dxL = pPos.x - this.playerPos.x;
-            const dyL = pPos.y - this.playerPos.y;
-            const dzL = pPos.z - this.playerPos.z;
-            if (dxL * dxL + dyL * dyL + dzL * dzL <= 64.0) {
-              hasNearbyLitPeer = true;
-            }
-          }
-        }
-      });
-    }
-    const abyssCalm = Boolean(
-      this.activeSpace === 'sea_of_light' &&
-      this.abyssLanternOff &&
-      curHorizSpeed < 0.15 &&
-      this._abyssStillSec >= 6.0 &&
-      !hasNearbyLitPeer
-    );
-    if (abyssCalm && !this._abyssCalmShownThisSession) {
-      this._abyssCalmShownThisSession = true;
-      this.showToast('✨', mulseomT('abyss.calm_toast', null, '어둠 속에서 심해 친구들이 다가오고 있어요'), '', 4200);
-    }
 
     const creatureThrottleSec = this.isSkyViewMode
       ? 0.05
@@ -35220,14 +34985,10 @@ class OceanMetaverseApp {
           : 0,
         followingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.followingCreature : null,
         observingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.observingCreature : null,
-        flashlight: this._flashlightState || null,
-        abyssCalm,
-        abyssCalmPos: this.playerPos,
-        abyssLanternOff: Boolean(this.abyssLanternOff)
+        flashlight: this._flashlightState || null
       });
     }
-    this._updateAllDiverLanternVisuals(dt, oceanElapsed);
-    this._updateAbyssBuddyPointLight(dt);
+    this._updateAllDiverLanternVisuals(dt);
     this._syncAbyssPortalPillUI();
     this._tickOnlinePose(dt);
     this._proxChatUiAcc = (this._proxChatUiAcc || 0) + dt;
@@ -36276,7 +36037,6 @@ class OceanMetaverseApp {
     );
 
     const lt = (this.activeSpace === 'sea_of_light' ? 1 : 0)
-      | (this.abyssLanternOff ? 2 : 0)
       | (((this._abyssLanternFlashSeq || 0) & 7) << 2);
 
     return {
