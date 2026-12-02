@@ -1270,7 +1270,14 @@
     "swim_countdown": "Swim {sec}s",
     "swim_start_bubble": "Yay! Let's take an ocean stroll together 🌊",
     "swimming_with_user": "🌊 Swimming with {name}",
-    "took_over_swim_toast": "Started swimming with '{fish}' (previously with '{swimmer}')"
+    "took_over_swim_toast": "Started swimming with '{fish}' (previously with '{swimmer}')",
+    "ride_btn": "Ride",
+    "ride_free_sub": "Free Steer",
+    "ride_gain_sub": "+{gain} · Steer",
+    "ride_dismount": "Dismount",
+    "ride_end_sub": "End Ride",
+    "ride_bubble_boost": "Bubble Boost",
+    "ride_dolphin_jump": "Dolphin Jump"
   },
   "photo": {
     "btn_share_save": "Save & Share",

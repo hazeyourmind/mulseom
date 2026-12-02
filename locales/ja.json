@@ -1270,7 +1270,14 @@
     "swim_countdown": "遊泳 {sec}秒",
     "swim_start_bubble": "わぁい！一緒に並んで海の中をお散歩しよう 🌊",
     "swimming_with_user": "🌊 {name}さんと遊泳中",
-    "took_over_swim_toast": "「{swimmer}」さんと泳いでいた「{fish}」と一緒に泳ぎ始めます"
+    "took_over_swim_toast": "「{swimmer}」さんと泳いでいた「{fish}」と一緒に泳ぎ始めます",
+    "ride_btn": "乗って泳ぐ",
+    "ride_free_sub": "自由操作",
+    "ride_gain_sub": "+{gain} · 操作",
+    "ride_dismount": "降りる",
+    "ride_end_sub": "操作終了",
+    "ride_bubble_boost": "泡ブースト",
+    "ride_dolphin_jump": "ドルフィンジャンプ"
   },
   "photo": {
     "btn_share_save": "保存・シェアする",

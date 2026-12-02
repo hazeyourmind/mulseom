@@ -13932,6 +13932,8 @@ class OceanMetaverseApp {
     if (typeof this._refreshBookTabCounts === 'function') this._refreshBookTabCounts();
     if (typeof this._updateBookBadge === 'function') this._updateBookBadge();
     if (typeof this._syncObservePanelUI === 'function') this._syncObservePanelUI();
+    if (typeof this._syncCreatureRideActionBarUI === 'function') this._syncCreatureRideActionBarUI();
+    if (typeof this._syncJellyfishButtonsUI === 'function') this._syncJellyfishButtonsUI();
     const bookModal = document.getElementById('book-modal');
     if (bookModal && !bookModal.classList.contains('hidden') && typeof this._renderBookModal === 'function') {
       this._renderBookModal(this.activeBookFilter || 'all');
@@ -19585,7 +19587,7 @@ class OceanMetaverseApp {
       dismountBtn.id = 'ride-dismount-dock-btn';
       dismountBtn.type = 'button';
       dismountBtn.className = 'sand-tool-btn title-font hidden';
-      dismountBtn.textContent = '내리기';
+      dismountBtn.textContent = mulseomT('observe.ride_dismount', null, '내리기');
       dismountBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -19606,7 +19608,13 @@ class OceanMetaverseApp {
     }
 
     if (waterStrokeBar) waterStrokeBar.classList.add('hidden');
-    if (dismountBtn) dismountBtn.classList.remove('hidden');
+    if (dismountBtn) {
+      const dismountLabel = mulseomT('observe.ride_dismount', null, '내리기');
+      if (dismountBtn.textContent !== dismountLabel) {
+        dismountBtn.textContent = dismountLabel;
+      }
+      dismountBtn.classList.remove('hidden');
+    }
     if (jumpBtn) {
       jumpBtn.classList.remove('hidden', 'jelly-timing-ready', 'jelly-stage-active');
       const isNearSurface = Boolean(
@@ -19614,7 +19622,9 @@ class OceanMetaverseApp {
         !this.playerPos ||
         this.playerPos.y >= -2.6
       );
-      const rideLabel = isNearSurface ? '돌핀 점프' : '기포 가속';
+      const rideLabel = isNearSurface
+        ? mulseomT('observe.ride_dolphin_jump', null, '돌핀 점프')
+        : mulseomT('observe.ride_bubble_boost', null, '기포 가속');
       if (jumpBtn.textContent !== rideLabel) {
         jumpBtn.textContent = rideLabel;
       }
@@ -20093,9 +20103,15 @@ class OceanMetaverseApp {
         swimBtn.classList.toggle('active', isSwimmingWithThis);
         if (isRideFeature) {
           if (isRidingThis) {
-            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">내리기</span><span class="obs-btn-sub">조종 종료</span>`);
+            const dismountMain = mulseomT('observe.ride_dismount', null, '내리기');
+            const dismountSub = mulseomT('observe.ride_end_sub', null, '조종 종료');
+            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${dismountMain}</span><span class="obs-btn-sub">${dismountSub}</span>`);
           } else {
-            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">타고 유영</span><span class="obs-btn-sub">${discovered ? '자유 조종' : '+' + swimGain + ' · 조종'}</span>`);
+            const rideMain = mulseomT('observe.ride_btn', null, '타고 유영');
+            const rideSub = discovered
+              ? mulseomT('observe.ride_free_sub', null, '자유 조종')
+              : mulseomT('observe.ride_gain_sub', { gain: swimGain }, `+${swimGain} · 조종`);
+            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${rideMain}</span><span class="obs-btn-sub">${rideSub}</span>`);
           }
         } else if (isSwimmingWithThis) {
           const rem = Math.max(1, Math.ceil(this.swimTogetherSession.remainSec));
@@ -27692,7 +27708,9 @@ class OceanMetaverseApp {
             !this.playerPos ||
             this.playerPos.y >= -2.6
           );
-          const rideLbl = isNearSurface ? '돌핀 점프' : '기포 가속';
+          const rideLbl = isNearSurface
+            ? mulseomT('observe.ride_dolphin_jump', null, '돌핀 점프')
+            : mulseomT('observe.ride_bubble_boost', null, '기포 가속');
           if (jumpBtn.textContent !== rideLbl) jumpBtn.textContent = rideLbl;
           jumpBtn.classList.remove('hidden', 'jelly-timing-ready', 'jelly-stage-active');
         } else {

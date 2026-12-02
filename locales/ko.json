@@ -1270,7 +1270,14 @@
     "swim_countdown": "유영 {sec}초",
     "swim_start_bubble": "와아! 나랑 나란히 바닷속 산책하자 🌊",
     "swimming_with_user": "🌊 {name}님과 유영 중",
-    "took_over_swim_toast": "'{swimmer}'님과 유영 중이던 '{fish}'이와 함께 유영을 시작해요"
+    "took_over_swim_toast": "'{swimmer}'님과 유영 중이던 '{fish}'이와 함께 유영을 시작해요",
+    "ride_btn": "타고 유영",
+    "ride_free_sub": "자유 조종",
+    "ride_gain_sub": "+{gain} · 조종",
+    "ride_dismount": "내리기",
+    "ride_end_sub": "조종 종료",
+    "ride_bubble_boost": "기포 가속",
+    "ride_dolphin_jump": "돌핀 점프"
   },
   "photo": {
     "btn_share_save": "저장·공유하기",
