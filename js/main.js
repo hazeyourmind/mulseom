@@ -21945,6 +21945,7 @@ class OceanMetaverseApp {
     });
 
     dom.addEventListener('pointerup', e => {
+      if (this._holdingWalkPointerId === e.pointerId) this._holdingWalkPointerId = null;
       const dismissedChatThisTap = Boolean(this._dismissedChatOnCanvasDown);
       this._dismissedChatOnCanvasDown = false;
       if (e.button === 2) return;
@@ -22274,7 +22275,7 @@ class OceanMetaverseApp {
           if (groundHits.length > 0) {
             floorPt = groundHits[0].point.clone();
           } else if (walkFloorPt) {
-            floorPt = walkFloorPt;
+            floorPt = new THREE.Vector3(walkFloorPt.x, walkFloorPt.y, walkFloorPt.z);
           } else if (this.raycaster.ray) {
             const ray = this.raycaster.ray;
             const hLen = Math.hypot(ray.direction.x, ray.direction.z);
@@ -23232,8 +23233,8 @@ class OceanMetaverseApp {
           this.world.waterMesh,
           ...(this.world.iceberg && this.world.iceberg.deckMesh ? [this.world.iceberg.deckMesh] : []),
           ...(this.world.iceberg && this.world.iceberg.hullMesh ? [this.world.iceberg.hullMesh] : [])
-        ];
-        const groundHits = this.raycaster.intersectObjects(moveTargets, false);
+        ].filter(Boolean);
+        const groundHits = moveTargets.length > 0 ? this.raycaster.intersectObjects(moveTargets, false) : [];
         if (groundHits.length > 0) {
           const topHit = groundHits[0];
           const hitIceberg = Boolean(
@@ -31542,7 +31543,7 @@ class OceanMetaverseApp {
       !this.isPlayerResting &&
       !this.isLyingOnTowel &&
       !(this.controls && typeof this.controls.didGestureOrbit === 'function' && this.controls.didGestureOrbit()) &&
-      (performance.now() - (this._holdingWalkStartedAt || 0) > 120)
+      (performance.now() - (this._holdingWalkStartedAt || 0) > 190)
     ) {
       const nx = (this._holdingWalkClientX / window.innerWidth) * 2 - 1;
       const ny = -(this._holdingWalkClientY / window.innerHeight) * 2 + 1;

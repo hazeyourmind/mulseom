@@ -6116,7 +6116,7 @@ class IslandOceanWorld {
     for (let i = this.droppedShells.length - 1; i >= 0; i--) {
       const item = this.droppedShells[i];
       if (!item || !item.mesh || !item.message) continue;
-      if (Boolean(item.isAbyssShell) !== inAbyss) continue;
+      if (item.isAbyssShell) continue;
       const pos = item.mesh.position;
       const cx = pos.x;
       const cy = pos.y + 0.26;
