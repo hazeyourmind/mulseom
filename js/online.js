@@ -1387,7 +1387,7 @@
     }
     var payload = {
       t: 'act',
-      a: kind === 'gift' ? 'gift' : 'pet',
+      a: kind === 'gift' ? 'gift' : (kind === 'glow' ? 'glow' : 'pet'),
       f: actId,
       s: space || this.selfState.space
     };
@@ -2077,7 +2077,8 @@
       fx: sw ? round2(p.fx) : 0,
       fy: sw ? round2(p.fy) : 0,
       fz: sw ? round2(p.fz) : 0,
-      fr: sw ? round2(p.fr) : 0
+      fr: sw ? round2(p.fr) : 0,
+      lt: Math.max(0, Math.min(31, Math.floor(Number(p.lt) || 0)))
     };
   };
 
@@ -2113,7 +2114,8 @@
       fx: pose.fx,
       fy: pose.fy,
       fz: pose.fz,
-      fr: pose.fr
+      fr: pose.fr,
+      lt: pose.lt
     });
   };
 
@@ -2159,7 +2161,8 @@
       pose.gw !== prev.gw ||
       pose.st !== prev.st ||
       pose.sw !== prev.sw ||
-      pose.sm !== prev.sm;
+      pose.sm !== prev.sm ||
+      pose.lt !== prev.lt;
 
     var jumpedDistance = !prev || ((pose.x - prev.x) * (pose.x - prev.x) + (pose.z - prev.z) * (pose.z - prev.z) > 1.44);
     var hasSameSpacePeers = (Number(peerCountInSpace) || 0) > 0;
@@ -2224,7 +2227,8 @@
       fx: pose.fx,
       fy: pose.fy,
       fz: pose.fz,
-      fr: pose.fr
+      fr: pose.fr,
+      lt: pose.lt
     });
   };
 

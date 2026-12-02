@@ -1622,6 +1622,10 @@ class IslandOceanWorld {
       this.ensureSanctuaryUnderwaterFloraBuilt();
     } else if (next === 'sea_of_light') {
       this.ensureAbyssRealmBuilt();
+      const appSnd = window.oceanApp && window.oceanApp.sound;
+      if (appSnd && typeof appSnd._ensureAbyssJellyBloomBuffer === 'function') {
+        appSnd._ensureAbyssJellyBloomBuffer();
+      }
     }
     const isPublic = next === 'public';
     const isAbyss = next === 'sea_of_light';
@@ -15127,7 +15131,7 @@ class IslandOceanWorld {
     this.realmGroups['sea_of_light'] = realm;
 
     // 0) 심해 수직 그라데이션 천공 스카이 돔 (반경 66.0m, BackSide, 수면 윤슬 물결 천정) & 전용 반구 보조광
-    const skyUniforms = { uTime: { value: 0 } };
+    const skyUniforms = { uTime: { value: 0 }, uDim: { value: 1.0 } };
     this._abyssSkyUniforms = skyUniforms;
     const skyDomeGeo = new THREE.SphereGeometry(66.0, 36, 24);
     const skyDomeMat = new THREE.ShaderMaterial({
@@ -15144,6 +15148,7 @@ class IslandOceanWorld {
       `,
       fragmentShader: `
         uniform float uTime;
+        uniform float uDim;
         varying vec3 vDir;
         void main() {
           vec3 d = normalize(vDir);
@@ -15171,7 +15176,7 @@ class IslandOceanWorld {
           skyCol += vec3(0.12, 0.42, 0.64) * shimmer * surfMask * 0.22;
           skyCol += vec3(0.06, 0.24, 0.40) * pow(surfMask, 2.0) * 0.10;
 
-          gl_FragColor = vec4(skyCol, 1.0);
+          gl_FragColor = vec4(skyCol * uDim, 1.0);
         }
       `
     });
@@ -15181,10 +15186,12 @@ class IslandOceanWorld {
     abyssSkyDome.renderOrder = -95;
     abyssSkyDome.frustumCulled = false;
     realm.add(abyssSkyDome);
+    this.abyssSkyDomeMat = skyDomeMat;
 
     const abyssHemiLight = new THREE.HemisphereLight(0x1e6091, 0x020813, 0.28);
     abyssHemiLight.position.set(0, 18, 0);
     realm.add(abyssHemiLight);
+    this.abyssHemiLight = abyssHemiLight;
 
     // 1) 매끄러운 자연 심해 해구 분지 지형 (반경 68m, 144x144 세그먼트)
     const diskR = 68.0;
@@ -18888,11 +18895,17 @@ class IslandOceanWorld {
             this._abyssBloomLastWakeTime = this.time;
 
             const appSnd = window.oceanApp && window.oceanApp.sound;
-            if (appSnd && appSnd.enabled && appSnd.ctx && typeof appSnd._playWarmChimeNote === 'function' && (this.time - this._abyssBloomLastChimeTime >= 0.085)) {
-              this._abyssBloomLastChimeTime = this.time;
-              const freq = chimeNotes[this._abyssBloomComboIdx % chimeNotes.length];
-              this._abyssBloomComboIdx = (this._abyssBloomComboIdx + 1) % chimeNotes.length;
-              appSnd._playWarmChimeNote(freq, 0.034, 0.75, 0, appSnd.sfxBus || null, tr.sporePos);
+            if (appSnd && appSnd.enabled && appSnd.ctx && (this.time - this._abyssBloomLastChimeTime >= 0.085)) {
+              if (typeof appSnd.playAbyssJellyBloom === 'function') {
+                this._abyssBloomLastChimeTime = this.time;
+                appSnd.playAbyssJellyBloom(this._abyssBloomComboIdx, tr.sporePos);
+                this._abyssBloomComboIdx = (this._abyssBloomComboIdx + 1) % 7;
+              } else if (typeof appSnd._playWarmChimeNote === 'function') {
+                this._abyssBloomLastChimeTime = this.time;
+                const freq = chimeNotes[this._abyssBloomComboIdx % chimeNotes.length];
+                this._abyssBloomComboIdx = (this._abyssBloomComboIdx + 1) % chimeNotes.length;
+                appSnd._playWarmChimeNote(freq, 0.034, 0.75, 0, appSnd.sfxBus || null, tr.sporePos);
+              }
             }
 
             // 수평 9.8m 이내 잠든 이웃 산호 나무에 도미노 연쇄 점등 예약 (0.20 ~ 0.38초 시차)

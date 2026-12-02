@@ -2,7 +2,10 @@
   "abyss": {
     "chest_opened_desc": "黄金の真珠バブルと一緒に星の砂10個があふれ出ました！",
     "chest_opened_title": "古代の宝箱が開きました！",
-    "open_chest_btn": "古代の宝箱を開ける"
+    "open_chest_btn": "古代の宝箱を開ける",
+    "lantern_off": "ランタン消灯",
+    "lantern_on": "ランタン点灯",
+    "calm_toast": "暗闇の中から深海の仲間たちが近づいてきました"
   },
   "account": {
     "avatar_alt": "マイキャラクターのアバター",
@@ -1275,7 +1278,9 @@
     "swim_countdown": "遊泳 {sec}秒",
     "swim_start_bubble": "わぁい！一緒に並んで海の中をお散歩しよう 🌊",
     "swimming_with_user": "🌊 {name}さんと遊泳中",
-    "took_over_swim_toast": "「{swimmer}」さんと泳いでいた「{fish}」と一緒に泳ぎ始めます"
+    "took_over_swim_toast": "「{swimmer}」さんと泳いでいた「{fish}」と一緒に泳ぎ始めます",
+    "glow_signal_btn": "光の合図",
+    "glow_reply_tag": "光で応えています"
   },
   "photo": {
     "btn_share_save": "保存・シェアする",

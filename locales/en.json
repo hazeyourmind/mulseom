@@ -2,7 +2,10 @@
   "abyss": {
     "chest_opened_desc": "Golden pearl bubbles burst forth with 10 Starsand!",
     "chest_opened_title": "Ancient Treasure Chest Opened!",
-    "open_chest_btn": "Open Ancient Treasure Chest"
+    "open_chest_btn": "Open Ancient Treasure Chest",
+    "lantern_off": "Lantern Off",
+    "lantern_on": "Lantern On",
+    "calm_toast": "Deep-sea friends are gently gathering in the dark"
   },
   "account": {
     "avatar_alt": "My character avatar",
@@ -1275,7 +1278,9 @@
     "swim_countdown": "Swim {sec}s",
     "swim_start_bubble": "Yay! Let's take an ocean stroll together 🌊",
     "swimming_with_user": "🌊 Swimming with {name}",
-    "took_over_swim_toast": "Started swimming with '{fish}' (previously with '{swimmer}')"
+    "took_over_swim_toast": "Started swimming with '{fish}' (previously with '{swimmer}')",
+    "glow_signal_btn": "Light Signal",
+    "glow_reply_tag": "Answering with Light"
   },
   "photo": {
     "btn_share_save": "Save & Share",

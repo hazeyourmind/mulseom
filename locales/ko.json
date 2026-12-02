@@ -2,7 +2,10 @@
   "abyss": {
     "chest_opened_desc": "황금 진주 거품과 함께 별모래 10개가 쏟아져 나왔어요",
     "chest_opened_title": "고대 보물상자가 열렸어요!",
-    "open_chest_btn": "고대 보물상자 열기"
+    "open_chest_btn": "고대 보물상자 열기",
+    "lantern_off": "랜턴 끄기",
+    "lantern_on": "랜턴 켜기",
+    "calm_toast": "어둠 속에서 심해 친구들이 다가오고 있어요"
   },
   "account": {
     "avatar_alt": "내 캐릭터 아바타",
@@ -1275,7 +1278,9 @@
     "swim_countdown": "유영 {sec}초",
     "swim_start_bubble": "와아! 나랑 나란히 바닷속 산책하자 🌊",
     "swimming_with_user": "🌊 {name}님과 유영 중",
-    "took_over_swim_toast": "'{swimmer}'님과 유영 중이던 '{fish}'이와 함께 유영을 시작해요"
+    "took_over_swim_toast": "'{swimmer}'님과 유영 중이던 '{fish}'이와 함께 유영을 시작해요",
+    "glow_signal_btn": "빛 신호",
+    "glow_reply_tag": "빛으로 답하는 중"
   },
   "photo": {
     "btn_share_save": "저장·공유하기",
