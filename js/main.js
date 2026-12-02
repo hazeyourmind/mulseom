@@ -1386,7 +1386,6 @@ class OceanMetaverseApp {
     this.swimTrailTimer = 0;
 
     this.npcs = [];
-    this.realmNpcs = {};
     this.remotePeers = new Map();
     this.mutedDiverKeys = this._loadMutedDiverKeys();
     this.recentPeerChatLog = new Map();
@@ -2367,9 +2366,6 @@ class OceanMetaverseApp {
   _applyRestoredProgress() {
     if (this.world) {
       this.world.setSanctuaryLevel(this.sanctuaryLevel);
-      if (this.creaturesMgr) {
-        this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, this.sanctuaryLevel);
-      }
     }
     if (this.creaturesMgr) {
       this.creaturesMgr.onPassiveAffinityDiscovery = res => {
@@ -2464,9 +2460,6 @@ class OceanMetaverseApp {
           this.player.config.buddySpeciesId = '';
         }
       }
-    }
-    if (this.creaturesMgr) {
-      this.creaturesMgr.syncSanctuaryVisitors();
     }
     const rawSwimIdx = Number(this.savedProfile.swimStyleIndex);
     if (Number.isFinite(rawSwimIdx)) {
@@ -2917,9 +2910,6 @@ class OceanMetaverseApp {
     this._syncSanctuaryCheerShells3D();
     this._syncMyCustomFishBadgeUI();
     this._syncSpaceReturnBarUI();
-    if (this.creaturesMgr && this.world) {
-      this.creaturesMgr.syncSanctuaryVisitors(this.world.sanctuary, 1);
-    }
     const guestName = this.generateUniqueNickname();
     this._saveGuestNickname(guestName);
     const defaultCfg = this._generateRandomStarterAppearance(guestName);
@@ -3381,9 +3371,6 @@ class OceanMetaverseApp {
       this.npcs.push(npcObj);
     });
 
-    // 4대 비밀 명소 제거됨
-    this.realmNpcs = {};
-
     if (this.world && this.world.dalsuMerchant && this.world.dalsuMerchant.otterRoot) {
       this._dalsuLabel = this._createCharacterLabel(
         mulseomT('dalsu.name', null, '모찌'),
@@ -3603,8 +3590,7 @@ class OceanMetaverseApp {
   }
 
   _getActiveSpaceNpcs() {
-    if (this.activeSpace === 'public') return this.npcs;
-    return this.realmNpcs[this.activeSpace] || [];
+    return this.activeSpace === 'public' ? this.npcs : [];
   }
 
   _setSpaceVisibility(spaceId = 'public', opts = {}) {
@@ -3745,15 +3731,6 @@ class OceanMetaverseApp {
     if (next !== 'public' && this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true, true);
     }
-
-    // 4대 독립 비밀 명소 다이버 표시 전환 (내 해변 아지트는 오직 나만의 공간!)
-    Object.keys(this.realmNpcs).forEach(sid => {
-      const visible = (sid === next);
-      (this.realmNpcs[sid] || []).forEach(npc => {
-        npc.char.group.visible = visible;
-        if (npc.label) npc.label.hiddenSpace = !visible;
-      });
-    });
 
     // 실시간 멀티플레이 원격 다이버 공간별 가시성 전환 (같은 해변 아지트를 방문 중인 다이버끼리는 서로 실시간 표시!)
     if (this.remotePeers) {
@@ -6503,7 +6480,7 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel();
     this.closeDiverCardPopover();
     this.clearPendingHotSpringSeat();
-    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -12974,7 +12951,6 @@ class OceanMetaverseApp {
     // 1. 왼쪽 상단 실시간 접속 다이버 수 & 현재 채널 표시 (클릭 시 바다 채널 선택 모달 오픈)
     const onlineEl = document.getElementById('online-count-text');
     const todayEl = document.getElementById('today-count-text');
-    const friendsTodayPill = document.getElementById('friends-today-pill');
     const presenceBtn = document.getElementById('presence-btn');
     const curChannelBadge = document.getElementById('current-channel-badge');
     const channelModal = document.getElementById('channel-modal');
@@ -13016,7 +12992,6 @@ class OceanMetaverseApp {
           onlineEl.style.display = '';
         }
         if (todayEl) todayEl.textContent = mulseomT('hud.today_count', { count: '1' }, '오늘 1명');
-        if (friendsTodayPill) friendsTodayPill.textContent = mulseomT('hud.today_count', { count: '1' }, '오늘 1명');
         return;
       }
 
@@ -13039,7 +13014,6 @@ class OceanMetaverseApp {
           onlineEl.style.display = '';
         }
         if (todayEl) todayEl.textContent = mulseomT('hud.today_count', { count: todayStr }, `오늘 ${todayStr}명`);
-        if (friendsTodayPill) friendsTodayPill.textContent = mulseomT('hud.today_count', { count: todayStr }, `오늘 ${todayStr}명`);
       } else {
         const hasToday = Number(this.todayVisitorCount) > 1;
         const todayStr = Number(this.todayVisitorCount).toLocaleString(numLocale);
@@ -13056,7 +13030,6 @@ class OceanMetaverseApp {
           onlineEl.style.display = '';
         }
         if (todayEl) todayEl.textContent = todayLabel;
-        if (friendsTodayPill) friendsTodayPill.textContent = todayLabel;
       }
 
       if (channelModal && !channelModal.classList.contains('hidden')) {
@@ -13093,9 +13066,7 @@ class OceanMetaverseApp {
     }
 
     // 2. 좌측 상단 접속자 배지는 순수 인원 표시 전용으로 유지하고, 친구 명수·리스트는 ‘내 계정’ 모달 내부 별도 메뉴 탭으로 통합!
-    const friendsModal = document.getElementById('friends-modal');
     const openFriendsRailBtn = document.getElementById('open-friends-rail-btn');
-    const closeFriendsBtn = document.getElementById('close-friends-btn');
     const goLoginFromFriendsBtn = document.getElementById('friends-go-login-btn');
     const accountOpenFriendsBtn = document.getElementById('account-open-friends-btn');
     const accountOpenInquiryBtn = document.getElementById('account-open-inquiry-btn');
@@ -13107,16 +13078,6 @@ class OceanMetaverseApp {
     if (openFriendsRailBtn) {
       openFriendsRailBtn.addEventListener('click', () => {
         this.openFriendsModal();
-      });
-    }
-    if (closeFriendsBtn) {
-      closeFriendsBtn.addEventListener('click', () => {
-        this.closeFriendsModal();
-      });
-    }
-    if (friendsModal) {
-      friendsModal.addEventListener('click', e => {
-        if (e.target === friendsModal) this.closeFriendsModal();
       });
     }
 
@@ -13517,8 +13478,6 @@ class OceanMetaverseApp {
         sessionStorage.setItem('mulseom_pending_beach_invite', String(this.visitingNeighborSanctuary.ownerName).trim().slice(0, 24));
       } catch (e) {}
     }
-    const legacyFriendsModal = document.getElementById('friends-modal');
-    if (legacyFriendsModal) legacyFriendsModal.classList.add('hidden');
     if (typeof this._renderLivePresenceCounts === 'function') {
       this._renderLivePresenceCounts();
     }
@@ -14608,7 +14567,7 @@ class OceanMetaverseApp {
 
     const skipTransition = Boolean(opts && opts.instant);
     const performEnter = () => {
-      ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+      ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -14800,7 +14759,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -14829,7 +14788,6 @@ class OceanMetaverseApp {
       this._hasVisitedSanctuaryOnce = true;
       this.world.refreshSanctuarySeat();
     }
-    this.creaturesMgr.syncSanctuaryVisitors();
     this._setSpaceVisibility('my_sanctuary', { deferPoseFlush: true });
     setTimeout(() => {
       if (typeof this._refreshMyWaveRepliesBadge === 'function') this._refreshMyWaveRepliesBadge(true);
@@ -18979,10 +18937,6 @@ class OceanMetaverseApp {
     }
   }
 
-  _syncMochiModalMagicBtnUI() {
-    return;
-  }
-
   cycleMochiMagicTransformFromModal() {
     if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
     const curTf = (this._dalsuTransformTimer > 0 && (this._dalsuTransformMode === 1 || this._dalsuTransformMode === 2))
@@ -18995,16 +18949,6 @@ class OceanMetaverseApp {
       this._dalsuRewardGlowTimer = Math.max(this._dalsuRewardGlowTimer || 0, 2.0);
     }
     this._flushOnlinePoseNow();
-  }
-
-  startMochiOxSurvivalRound(sched = null) {
-    if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
-    this.openMochiQuizBubble(sched);
-  }
-
-  _updateMochiOxQuizRound(dt, sched = null) {
-    // 팝업 O/X 퀴즈 모달 방식으로 전환됨
-    return;
   }
 
   _updateHotSpringRainbowState() {
@@ -19101,12 +19045,6 @@ class OceanMetaverseApp {
       ? (isEn ? `Shell Inbox · ${totalUnread}` : (isJa ? `貝殻ポスト · ${totalUnread}` : `조개편지함 · ${totalUnread}`))
       : (isEn ? 'Shell Inbox' : (isJa ? '貝殻ポスト' : '조개편지함'));
   }
-
-  _renderTimerModal() {}
-  startFocusTimer() {}
-  stopFocusTimer() {}
-  _syncFocusTimerUI() {}
-  _updateFocusTimer() {}
 
   openSpotsModal() {
     const spotsModal = document.getElementById('spots-modal');
@@ -27528,17 +27466,7 @@ class OceanMetaverseApp {
   }
 
   _getAllLiveDivers() {
-    const all = Array.isArray(this.npcs) ? this.npcs.slice() : [];
-    const realmKeys = Object.keys(this.realmNpcs || {});
-    for (let i = 0; i < realmKeys.length; i++) {
-      const arr = this.realmNpcs[realmKeys[i]];
-      if (Array.isArray(arr)) {
-        for (let j = 0; j < arr.length; j++) {
-          all.push(arr[j]);
-        }
-      }
-    }
-    return all;
+    return Array.isArray(this.npcs) ? this.npcs.slice() : [];
   }
 
   _getDiverZoneShortLabel(npc) {
@@ -27982,25 +27910,11 @@ class OceanMetaverseApp {
   }
 
   closeFriendsModal(playSound = true) {
-    let closedAny = false;
-    const modal = document.getElementById('friends-modal');
-    if (modal && !modal.classList.contains('hidden')) {
-      modal.classList.add('hidden');
-      closedAny = true;
-    }
     const accModal = document.getElementById('account-modal');
     if (accModal && !accModal.classList.contains('hidden') && this.activeAccountTab === 'friends') {
       accModal.classList.add('hidden');
-      closedAny = true;
+      if (playSound && this.sound) this.sound.playPop();
     }
-    if (closedAny && playSound && this.sound) this.sound.playPop();
-  }
-
-  setFriendsModalTab(_tab = 'favorites', playSound = false) {
-    this.activeFriendsTab = 'favorites';
-    this._renderPendingFriendRequestsUI();
-    this._renderFriendsListUI();
-    if (playSound && this.sound) this.sound.playPop();
   }
 
   showFriendRequestAlertBanner(fromName) {
@@ -28609,8 +28523,6 @@ class OceanMetaverseApp {
         visitSanctBtn.addEventListener('click', () => {
           const accModal = document.getElementById('account-modal');
           if (accModal) accModal.classList.add('hidden');
-          const friendsModal = document.getElementById('friends-modal');
-          if (friendsModal) friendsModal.classList.add('hidden');
           this.visitNeighborSanctuaryByName(f.name);
         });
         btns.appendChild(visitSanctBtn);
@@ -28745,12 +28657,6 @@ class OceanMetaverseApp {
     // 100명 이상 다중 접속 시 시끄럽거나 정신없지 않도록 플레이어 행동에 대한 주변 NPC 자동 반응 비활성화
     return;
   }
-
-  cycleShellKind() {}
-
-  dropShellOrnamentAtPlayer() {}
-
-  pickupNearbyShellAtPlayer() {}
 
   lieOnPublicSunbed(sunbed) {
     if (!sunbed || !this.world || this.isWardrobeOpen || this.activeSpace !== 'public') return;
@@ -34837,17 +34743,6 @@ class OceanMetaverseApp {
         }
       }
     }
-
-    this._updateDiverFlashlight(dt);
-  }
-
-  // 다이버 주변 인위적 스포트라이트 완전 비활성화 (동행 생물 및 자연 생체발광만 유지)
-  _updateDiverFlashlight(_dt) {
-    if (this._diverFlashlight && this._diverFlashlight.spot) {
-      this._diverFlashlight.spot.intensity = 0;
-      this._diverFlashlight.spot.visible = false;
-    }
-    this._flashlightState = { active: false, origin: null, dir: null };
   }
 
   _getSharedDiverLanternResources() {
@@ -35201,7 +35096,6 @@ class OceanMetaverseApp {
       const modalIds = [
         'spots-modal',
         'sound-mixer-modal',
-        'friends-modal',
         'account-modal',
         'book-modal',
         'photo-modal',
@@ -35464,7 +35358,6 @@ class OceanMetaverseApp {
         'book-modal',
         'account-modal',
         'spots-modal',
-        'friends-modal',
         'sanctuary-guestbook-modal',
         'photo-modal',
         'admin-shell-modal',
@@ -35532,7 +35425,6 @@ class OceanMetaverseApp {
     this._updateIdleBreathMode(dt);
     this._updateMiracleSystem(dt);
     this._updateDalsuEvent(dt);
-    this._updateFocusTimer(dt);
     this._updatePlayerMovement(dt);
     this._updateSecretSpotDiscovery(dt);
     this._updateObserveMode(dt);
@@ -35612,8 +35504,7 @@ class OceanMetaverseApp {
           ? this.swimTogetherSession.remainSec
           : 0,
         followingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.followingCreature : null,
-        observingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.observingCreature : null,
-        flashlight: this._flashlightState || null
+        observingCreature: (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') ? this.observingCreature : null
       });
     }
     this._updateAllDiverLanternVisuals(dt);
@@ -47778,7 +47669,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'friends-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });

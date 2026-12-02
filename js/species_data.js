@@ -893,32 +893,14 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
       `;
     }
 
-    case 'eel':
-    case 'eel_short':
-    case 'ribbon': {
-      if (fish.shape === 'eel_short') {
-        return `
-          <path d="M84 65 C90 46, 114 45, 122 65 Z" fill="${fillS}" stroke="${strokeMain}" stroke-width="1"/>
-          <path d="M50 84 L34 73 L36 93 Z" fill="${fillP}"/>
-          <path d="M46 84 C62 67, 112 63, 146 68 C160 70, 166 80, 158 90 C146 98, 72 97, 46 84 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
-          ${!isSilhouette ? `<g fill="#38bdf8"><circle cx="88" cy="78" r="2.1"/><circle cx="102" cy="75" r="2.3"/><circle cx="116" cy="80" r="2.1"/><circle cx="130" cy="76" r="2.0"/><circle cx="100" cy="56" r="1.8"/><circle cx="110" cy="56" r="1.8"/></g>` : ''}
-          <ellipse cx="126" cy="94" rx="11" ry="5.2" fill="${fillP}" transform="rotate(25 126 94)" stroke="${strokeMain}" stroke-width="1"/>
-          ${eyeMarkup(144, 62, 4.2, false)}${eyeMarkup(154, 64, 4.0)}
-        `;
-      }
-      if (fish.shape === 'ribbon') {
-        return `
-          <path d="M16 88 C48 66, 88 84, 126 67 C144 59, 156 58, 166 61 L164 66 C152 64, 138 66, 122 73 C86 89, 48 72, 16 88 Z" fill="${isSilhouette ? solidS : '#e0f7fc'}" opacity="0.88"/>
-          <path d="M14 90 C46 69, 86 87, 124 70 C144 61, 160 60, 178 67 L182 71 L166 75 C152 75, 138 76, 124 81 C86 96, 48 76, 14 90 Z" fill="${isSilhouette ? fillP : '#f1f5f9'}" stroke="${strokeMain}" stroke-width="1.1"/>
-          ${!isSilhouette ? `<path d="M26 85 C54 71, 90 88, 126 74 C144 67, 158 67, 172 69" stroke="#ffffff" stroke-width="1.8" fill="none" opacity="0.92"/><path d="M165 71 L180 70" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/>` : ''}
-          ${eyeMarkup(165, 67, 2.7, false)}
-        `;
-      }
-      const finColor = isSilhouette ? solidS : lightP;
+    case 'eel_short': {
       return `
-        <path d="M22 82 C52 56, 92 94, 124 67 C144 51, 160 56, 170 65" stroke="${finColor}" stroke-width="5.5" fill="none" stroke-linecap="round" opacity="0.82"/>
-        <path d="M18 85 C50 58, 92 98, 124 71 C144 55, 162 60, 175 69 C174 74, 166 77, 158 75 C144 70, 134 72, 122 80 C90 104, 50 66, 18 85 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.1"/>
-        ${eyeMarkup(164, 67, 2.9, false)}
+        <path d="M84 65 C90 46, 114 45, 122 65 Z" fill="${fillS}" stroke="${strokeMain}" stroke-width="1"/>
+        <path d="M50 84 L34 73 L36 93 Z" fill="${fillP}"/>
+        <path d="M46 84 C62 67, 112 63, 146 68 C160 70, 166 80, 158 90 C146 98, 72 97, 46 84 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
+        ${!isSilhouette ? `<g fill="#38bdf8"><circle cx="88" cy="78" r="2.1"/><circle cx="102" cy="75" r="2.3"/><circle cx="116" cy="80" r="2.1"/><circle cx="130" cy="76" r="2.0"/><circle cx="100" cy="56" r="1.8"/><circle cx="110" cy="56" r="1.8"/></g>` : ''}
+        <ellipse cx="126" cy="94" rx="11" ry="5.2" fill="${fillP}" transform="rotate(25 126 94)" stroke="${strokeMain}" stroke-width="1"/>
+        ${eyeMarkup(144, 62, 4.2, false)}${eyeMarkup(154, 64, 4.0)}
       `;
     }
 
@@ -1140,66 +1122,6 @@ function _buildSpeciesBodyMarkup(fish, p, s, pat, isSilhouette) {
         ${patOverlay}
         ${(!isSilhouette && isBigfin) ? `<circle cx="128" cy="73" r="6.2" fill="none" stroke="#34d399" stroke-width="1.8" opacity="0.9"/>` : ''}
         ${eyeMarkup(128, 73, 4.1)}
-      `;
-    }
-
-    case 'shell':
-    case 'urchin':
-    case 'cucumber':
-    case 'starfish': {
-      if (fish.shape === 'urchin') {
-        let rays = '';
-        for (let a = 0; a < 360; a += 18) {
-          const rad = (a * Math.PI) / 180;
-          const len = a % 36 === 0 ? 41 : 34;
-          const x2 = (110 + Math.cos(rad) * len).toFixed(1);
-          const y2 = (76 + Math.sin(rad) * len).toFixed(1);
-          rays += `<line x1="110" y1="76" x2="${x2}" y2="${y2}"/>`;
-        }
-        return `
-          <g stroke="${isSilhouette ? strokeMain : solidS}" stroke-width="3.2" stroke-linecap="round">${rays}</g>
-          <circle cx="110" cy="76" r="22" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
-          ${eyeMarkup(102, 74, 3.3, false)}${eyeMarkup(118, 74, 3.3)}
-        `;
-      }
-      if (fish.shape === 'starfish') {
-        return `
-          <path d="M110 30 C116 48, 122 56, 122 56 C122 56, 142 56, 156 59 C144 71, 130 80, 130 80 C130 80, 138 98, 140 115 C124 106, 110 95, 110 95 C110 95, 96 106, 80 115 C82 98, 90 80, 90 80 C90 80, 76 71, 64 59 C78 56, 98 56, 98 56 C98 56, 104 48, 110 30 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.4" stroke-linejoin="round"/>
-          ${!isSilhouette ? `<g fill="${solidS}" opacity="0.82"><circle cx="110" cy="52" r="2.8"/><circle cx="132" cy="67" r="2.8"/><circle cx="124" cy="92" r="2.8"/><circle cx="96" cy="92" r="2.8"/><circle cx="88" cy="67" r="2.8"/></g>` : ''}
-          ${eyeMarkup(103, 73, 3.1, false)}${eyeMarkup(117, 73, 3.1)}
-          ${!isSilhouette ? `<path d="M106 80 Q110 84 114 80" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round"/>` : ''}
-        `;
-      }
-      if (fish.shape === 'cucumber') {
-        return `
-          <g stroke="${fillS}" stroke-width="3" stroke-linecap="round">
-            <line x1="152" y1="74" x2="164" y2="66"/><line x1="154" y1="78" x2="167" y2="78"/><line x1="152" y1="82" x2="164" y2="90"/>
-          </g>
-          <path d="M62 80 C62 62, 92 56, 132 60 C150 62, 156 72, 154 84 C150 96, 72 98, 62 80 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
-          <g fill="${solidS}" opacity="0.85">
-            <circle cx="80" cy="62" r="3"/><circle cx="98" cy="59" r="3.2"/><circle cx="116" cy="59" r="3.2"/><circle cx="134" cy="62" r="3"/>
-            <circle cx="88" cy="74" r="2.5"/><circle cx="110" cy="72" r="2.6"/><circle cx="128" cy="75" r="2.5"/>
-          </g>
-          ${eyeMarkup(142, 73, 3.2)}
-        `;
-      }
-      if (fish.id === 'abalone') {
-        return `
-          <ellipse cx="110" cy="78" rx="44" ry="27" fill="${fillS}" stroke="${strokeMain}" stroke-width="1.2"/>
-          <ellipse cx="108" cy="76" rx="38" ry="22" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.2"/>
-          ${!isSilhouette ? `<g fill="#e0fbfc" stroke="#134e4a" stroke-width="1"><circle cx="86" cy="67" r="2.4"/><circle cx="96" cy="63" r="2.4"/><circle cx="107" cy="61" r="2.4"/><circle cx="118" cy="62" r="2.4"/></g>` : ''}
-        `;
-      }
-      return `
-        <rect x="96" y="96" width="28" height="9" rx="4" fill="${fillP}" stroke="${strokeMain}" stroke-width="1"/>
-        <path d="M68 92 C66 52, 90 38, 110 38 C130 38, 154 52, 152 92 L124 98 L96 98 Z" fill="${fillP}" stroke="${strokeMain}" stroke-width="1.3"/>
-        ${!isSilhouette ? `
-          <g stroke="#ffffff" stroke-width="1.8" opacity="0.62">
-            <line x1="110" y1="96" x2="84" y2="52"/><line x1="110" y1="96" x2="97" y2="44"/>
-            <line x1="110" y1="96" x2="110" y2="41"/><line x1="110" y1="96" x2="123" y2="44"/><line x1="110" y1="96" x2="136" y2="52"/>
-          </g>
-          <circle cx="110" cy="84" r="6.5" fill="#fffdf7" stroke="#fbcfe8" stroke-width="1.5"/>
-        ` : ''}
       `;
     }
 
