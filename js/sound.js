@@ -445,6 +445,11 @@ class OceanSoundEngine {
     this._stoneSkipEndRaw = null;
     this._stoneSkipEndLoading = null;
     this._stoneSkipEndTriedFetch = false;
+    this.abyssJellyBloomBuffer = null;
+    this._abyssJellyBloomRaw = null;
+    this._abyssJellyBloomLoading = null;
+    this._abyssJellyBloomTriedFetch = false;
+    this._lastAbyssBloomSoundAt = -10;
     this.bubbleTimer = null;
     this.surfaceLapTimer = null;
     this.bowlTimer = null;
@@ -675,6 +680,13 @@ class OceanSoundEngine {
     this.beachWaveAudioBuffer = null;
     this._beachWaveLoadingPromise = null;
     this._beachWaveWaitingCtxRunning = false;
+    this.abyssJellyBloomBuffer = null;
+    this._abyssJellyBloomLoading = null;
+    this._lastAbyssBloomSoundAt = -10;
+    this.stoneSkipHitBuffer = null;
+    this._stoneSkipHitLoading = null;
+    this.stoneSkipEndBuffer = null;
+    this._stoneSkipEndLoading = null;
     if (this.natureAmbienceTimer) {
       clearTimeout(this.natureAmbienceTimer);
       this.natureAmbienceTimer = null;
@@ -6088,15 +6100,9 @@ class OceanSoundEngine {
   }
 
   // =========================================================================
-  // 오션뷰 라운지 물수제비 전용 우드 실로폰 연타 상승 & 짧은 뮤트 나무 2타 실패 마무리
+  // 오션뷰 라운지 물수제비 & 심해 반응형 해파리꽃 전용 공용 오디오 자산 디코더
   // =========================================================================
-  _ensureStoneSkipBuffer(kind, assetUrl) {
-    const isEnd = kind === 'end';
-    const bufKey = isEnd ? 'stoneSkipEndBuffer' : 'stoneSkipHitBuffer';
-    const rawKey = isEnd ? '_stoneSkipEndRaw' : '_stoneSkipHitRaw';
-    const loadKey = isEnd ? '_stoneSkipEndLoading' : '_stoneSkipHitLoading';
-    const triedKey = isEnd ? '_stoneSkipEndTriedFetch' : '_stoneSkipHitTriedFetch';
-
+  _loadDecodedAudioAsset({ bufKey, rawKey, loadKey, triedKey, assetUrl }) {
     if (this[bufKey]) {
       return Promise.resolve(this[bufKey]);
     }
@@ -6144,9 +6150,30 @@ class OceanSoundEngine {
     return loadTask;
   }
 
+  _ensureStoneSkipBuffer(kind, assetUrl) {
+    const isEnd = kind === 'end';
+    return this._loadDecodedAudioAsset({
+      bufKey: isEnd ? 'stoneSkipEndBuffer' : 'stoneSkipHitBuffer',
+      rawKey: isEnd ? '_stoneSkipEndRaw' : '_stoneSkipHitRaw',
+      loadKey: isEnd ? '_stoneSkipEndLoading' : '_stoneSkipHitLoading',
+      triedKey: isEnd ? '_stoneSkipEndTriedFetch' : '_stoneSkipHitTriedFetch',
+      assetUrl
+    });
+  }
+
   _ensureStoneSkipBuffers() {
     this._ensureStoneSkipBuffer('hit', 'assets/stone_skip_hit.m4a?v=587');
     this._ensureStoneSkipBuffer('end', 'assets/stone_skip_end.m4a?v=600');
+  }
+
+  _ensureAbyssJellyBloomBuffer() {
+    return this._loadDecodedAudioAsset({
+      bufKey: 'abyssJellyBloomBuffer',
+      rawKey: '_abyssJellyBloomRaw',
+      loadKey: '_abyssJellyBloomLoading',
+      triedKey: '_abyssJellyBloomTriedFetch',
+      assetUrl: 'assets/abyss_jelly_bloom.m4a?v=666'
+    });
   }
 
   // 1~8연타는 C5 -> E6 오음계를 차곡차곡 오르고, 9연타 이상의 고연타는 상단 맑은 음역(G5 ~ G6)을 순환해 귀 시림 방지
@@ -6252,6 +6279,53 @@ class OceanSoundEngine {
         this._playWarmChimeNote(freq, 0.044, 0.16, safePan + (idx === 0 ? -0.03 : 0.03), this.sfxBus);
       }, idx * 82);
     });
+  }
+
+  // 심해 해파리꽃 산호수 개화 전용: 후보 1 에테리얼 유리 하프 & 별빛 쉬머 (수중 저역 감쇠로 극도로 잔잔하고 안 거슬리게 보정)
+  playAbyssJellyBloom(comboIdx = 0, worldPos = null) {
+    if (!this.ensureReady()) return;
+    if (!this.enabled || this.userMuted || this._isBackgrounded || !this.sfxBus) return;
+    // 기준음 C#5(554.37Hz) 대비 한층 낮고 차분한 수중 중음역 (C#4, E4, F#4, G#4, B4, C#5, E5)
+    const ratios = [0.50000, 0.59460, 0.66742, 0.74915, 0.89090, 1.00000, 1.18921];
+    const idx = Math.max(0, Math.floor(Number(comboIdx) || 0)) % ratios.length;
+    const rate = ratios[idx];
+    const now = this.ctx.currentTime;
+    const sincePrev = now - (Number.isFinite(this._lastAbyssBloomSoundAt) ? this._lastAbyssBloomSoundAt : -10);
+    const isDominoFollow = sincePrev >= 0 && sincePrev < 0.70;
+    this._lastAbyssBloomSoundAt = now;
+    const dominoAtten = isDominoFollow ? 0.62 : 1.0;
+
+    if (this.abyssJellyBloomBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.abyssJellyBloomBuffer;
+      src.playbackRate.setValueAtTime(rate, now);
+
+      // 수중 물막을 통과한 듯 뾰족한 고음 배음을 둥글게 눌러주는 상시 로우패스 필터
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(rate > 1.0 ? 1120 : 1320, now);
+      lp.Q.value = 0.30;
+
+      // 도미노 연쇄 시 여러 음이 뭉쳐 커지지 않도록 절제된 게인 + 1.18초 부드러운 자연 감쇠
+      const peakGain = 0.12 * dominoAtten;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peakGain, now + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.18);
+
+      src.connect(lp);
+      lp.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
+      src.start(now);
+      if (typeof src.stop === 'function') {
+        src.stop(now + 1.24);
+      }
+      return;
+    }
+
+    // 음원 디코딩 완료 전 초기 프레임에서만 아주 작고 부드러운 신비 음정 대체음 재생
+    this._ensureAbyssJellyBloomBuffer();
+    this._playWarmChimeNote(554.37 * rate, 0.011 * dominoAtten, 0.78, 0, this.sfxBus, worldPos);
   }
 
   playBubble(worldPos = null) {
