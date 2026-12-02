@@ -1280,7 +1280,14 @@
     "swimming_with_user": "🌊 {name}님과 유영 중",
     "took_over_swim_toast": "'{swimmer}'님과 유영 중이던 '{fish}'이와 함께 유영을 시작해요",
     "glow_signal_btn": "빛 신호",
-    "glow_reply_tag": "빛으로 답하는 중"
+    "glow_reply_tag": "빛으로 답하는 중",
+    "ride_btn": "타고 유영",
+    "ride_free_sub": "자유 조종",
+    "ride_gain_sub": "+{gain} · 조종",
+    "ride_dismount": "내리기",
+    "ride_end_sub": "조종 종료",
+    "ride_bubble_boost": "기포 가속",
+    "ride_dolphin_jump": "돌핀 점프"
   },
   "photo": {
     "btn_share_save": "저장·공유하기",
