@@ -2907,37 +2907,73 @@ class SeaCreaturesManager {
       return { z, topY, botY, halfW, upperWScale: 1.04, lowerWScale: 1.08, crossExp, ridgeLift, noseCapSpan: 0.028 };
     });
 
-    // 8) 돌고래 4종(남방큰·참·벚꽃·은하수돌고래) 전용: 날렵한 수중 탄환 세장비(~6.0:1) + 멜론-병코 부리 오목 경계(Apex Crease) + 근육질 상하 용골(Keel) 꼬리자루!
-    const dolphinForeBody = this._loftCetaceanGeo(48, 30, (u, smooth01) => {
-      const z = -1.28 + 2.52 * u; // 전체 길이 2.52 (날렵하고 우아한 야생 돌고래 비율)
-      let topY, botY, halfW, crossExp = 0.96;
-      if (u <= 0.52) {
-        const s = u / 0.52;
-        const sinS = Math.sin(s * Math.PI * 0.5);
-        // 옆에서 본 상하 근육질 용골(Keel)은 꼬리자루 후반까지 힘 있게 흐르다 꼬리목에서만 쏙 잘록해짐
-        const kv = 0.12 + 0.88 * Math.pow(sinS, 0.82);
-        // 위에서 본 좌우 폭은 등지느러미 뒤부터 칼날 같은 유선형 수중익 단면으로 날렵하게 좁아짐
-        const kw = 0.065 + 0.935 * Math.pow(sinS, 1.55);
-        topY = 0.218 * kv;
-        botY = -0.192 * kv;
-        halfW = 0.188 * kw;
-      } else {
-        const ft = (u - 0.52) / 0.48; // 0(등·가슴 중심) -> 1(부리 끝)
-        const apexCrease = smooth01(0.56, 0.72, ft); // 멜론 이마와 병코 부리가 만나는 뚜렷한 오목 경계!
-        const melonArch = 0.218 * Math.pow(Math.max(0.02, Math.cos(Math.min(1, ft / 0.74) * Math.PI * 0.48)), 0.86);
-        const rostrumTop = 0.032 - Math.max(0, ft - 0.64) * 0.030;
-        topY = melonArch * (1 - apexCrease) + rostrumTop * apexCrease;
+    // 8) 돌고래 4종(남방큰·참·벚꽃·은하수돌고래) 전용: 60x36 고밀도 병코 두상(멜론 이마 · 선명한 오목 단차 · 도톰한 부리) + 3D 미소 입매 홈 & 눈두덩이 아치!
+    const dolphinForeBody = (() => {
+      const geo = this._loftCetaceanGeo(60, 36, (u, smooth01) => {
+        const z = -1.28 + 2.52 * u; // z = -1.28 ~ +1.24 (span = 2.52)
+        const ridgeLift = 0.024 * Math.exp(-Math.pow((u - 0.50) / 0.09, 2.0));
+        let topY, botY, halfW, lowerWScale = 1.0, crossExp = 0.94;
+        if (u <= 0.52) {
+          const s = u / 0.52;
+          const sinS = Math.sin(s * Math.PI * 0.5);
+          const kv = 0.105 + 0.895 * Math.pow(sinS, 0.84);
+          const kw = 0.058 + 0.942 * Math.pow(sinS, 1.48);
+          topY = 0.226 * kv;
+          botY = -0.198 * kv;
+          halfW = 0.194 * kw;
+        } else {
+          const ft = (u - 0.52) / 0.48; // 0(등·가슴 중심) -> 1(도톰한 병코 부리 끝)
+          const apexBlend = smooth01(0.58, 0.73, ft); // 볼록 멜론 이마와 병코 부리가 만나는 매끄러운 오목 단차(Apex Crease)
+          const melonTop = 0.226 * Math.pow(Math.max(0.02, Math.cos(Math.min(1, ft / 0.68) * Math.PI * 0.47)), 0.78);
+          const rostrumTop = -0.004 - Math.max(0, ft - 0.68) * 0.042;
+          topY = melonTop * (1 - apexBlend) + rostrumTop * apexBlend;
 
-        const throatCurve = -0.192 * Math.pow(Math.max(0.08, 1 - ft * 0.88), 0.92);
-        const rostrumBot = -0.034 + Math.max(0, ft - 0.64) * 0.032;
-        botY = throatCurve * (1 - apexCrease * 0.82) + rostrumBot * (apexCrease * 0.82);
+          const throatCurve = -0.198 * Math.pow(Math.max(0.10, Math.cos(Math.min(1, ft / 0.72) * Math.PI * 0.44)), 0.88);
+          const rostrumBot = -0.086 + Math.max(0, ft - 0.68) * 0.036;
+          botY = throatCurve * (1 - apexBlend * 0.86) + rostrumBot * (apexBlend * 0.86);
 
-        const skullW = 0.188 * Math.pow(Math.max(0.08, Math.cos(Math.min(1, ft / 0.78) * Math.PI * 0.46)), 0.90);
-        const rostrumW = 0.044 - Math.max(0, ft - 0.64) * 0.042;
-        halfW = skullW * (1 - apexCrease * 0.78) + Math.max(0.022, rostrumW) * (apexCrease * 0.78);
+          const skullW = 0.194 * Math.pow(Math.max(0.10, Math.cos(Math.min(1, ft / 0.76) * Math.PI * 0.44)), 0.86);
+          const rostrumW = 0.072 - Math.max(0, ft - 0.66) * 0.064;
+          halfW = skullW * (1 - apexBlend * 0.82) + Math.max(0.050, rostrumW) * (apexBlend * 0.82);
+          lowerWScale = 1.0 + 0.08 * apexBlend;
+        }
+        return { z, topY, botY, halfW, lowerWScale, crossExp, ridgeLift, noseCapSpan: 0.046 };
+      });
+      if (geo && geo.attributes && geo.attributes.position) {
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let vx = pos.getX(i);
+          const vy = pos.getY(i);
+          let vz = pos.getZ(i);
+          const ax = Math.abs(vx);
+          // (a) 부리 끝(z=+1.23) ~ 입꼬리(z=+0.74) 완만한 S자 미소 입매 홈(Mouth Cleft) 3D 오목 조각
+          if (vz >= 0.73 && vz <= 1.238) {
+            const tBack = sm01(1.23, 0.74, vz);
+            const tFwd = sm01(0.74, 1.23, vz);
+            const mouthY = -0.046 + 0.014 * tBack - 0.008 * Math.sin(tFwd * Math.PI);
+            const dyM = vy - mouthY;
+            const zEnv = sm01(0.73, 0.755, vz) * sm01(1.242, 1.205, vz);
+            if (Math.abs(dyM) < 0.020 && ax > 0.012) {
+              const cWave = Math.cos((dyM / 0.020) * Math.PI * 0.5);
+              const indent = 0.010 * cWave * cWave * zEnv;
+              vx -= Math.sign(vx) * Math.min(ax * 0.45, indent);
+            } else if (Math.abs(dyM) < 0.018 && vz > 1.19) {
+              const tipCleft = Math.cos((dyM / 0.018) * Math.PI * 0.5);
+              vz -= 0.006 * tipCleft * tipCleft;
+            }
+          }
+          // (b) 눈 위치(z≈0.68, y≈-0.014) 바로 위 생동감 있는 눈두덩이 아치(Supraorbital Arch) 볼륨
+          if (vz >= 0.62 && vz <= 0.77 && vy >= 0.004 && vy <= 0.056 && ax > 0.02) {
+            const browEnv = Math.exp(-Math.pow((vz - 0.69) / 0.048, 2.0) - Math.pow((vy - 0.025) / 0.018, 2.0));
+            vx += Math.sign(vx) * 0.009 * browEnv;
+          }
+          pos.setXYZ(i, vx, vy, vz);
+        }
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
       }
-      return { z, topY, botY, halfW, crossExp, noseCapSpan: 0.036 };
-    });
+      return geo;
+    })();
 
     // 8-b) 범고래(Orca) 전용: 당당하고 둥근 포탄형 두상 + 강인한 무이음새 어뢰형 근육질 전신!
     const orcaForeBody = this._loftCetaceanGeo(42, 28, (u) => {
@@ -2960,7 +2996,7 @@ class SeaCreaturesManager {
       return { z, topY, botY, halfW, noseCapSpan: 0.072 };
     });
 
-    // 9) 벨루가·상괭이·일각고래 전용: 등지느러미 없는 매끄러운 등마루 + 품위 있고 둥근 멜론 이마 일체형 조형!
+    // 9) 벨루가·일각고래 전용: 등지느러미 없는 매끄러운 등마루 + 품위 있고 둥근 멜론 이마 일체형 조형!
     const belugaForeBody = this._loftCetaceanGeo(42, 28, (u) => {
       const z = -1.16 + 2.32 * u;
       let topY, botY, halfW;
@@ -2982,6 +3018,70 @@ class SeaCreaturesManager {
       }
       return { z, topY, botY, halfW, noseCapSpan: 0.082 };
     });
+
+    // 9-b) 상괭이(Neophocaena asiaeorientalis) 전용: 부리 돌출 0% 동글동글 구형 아기 이마 멜론 + 낮고 매끈한 등마루 융기선 + 3D 웃는 입꼬리 보조개 & 통통한 볼살!
+    const finlessPorpoiseBodyGeo = (() => {
+      const geo = this._loftCetaceanGeo(56, 34, (u, smooth01) => {
+        const z = -1.18 + 2.24 * u; // z = -1.18 ~ +1.06 (span = 2.24)
+        let topY, botY, halfW, ridgeLift = 0.0;
+        if (u <= 0.56) {
+          const s = u / 0.56;
+          const sinS = Math.sin(s * Math.PI * 0.5);
+          topY = 0.224 * (0.095 + 0.905 * Math.pow(sinS, 0.90));
+          botY = -0.204 * (0.095 + 0.905 * Math.pow(sinS, 0.94));
+          halfW = 0.208 * (0.055 + 0.945 * Math.pow(sinS, 1.46));
+          if (u >= 0.16) {
+            ridgeLift = 0.019 * Math.sin(((u - 0.16) / 0.40) * Math.PI);
+          }
+        } else {
+          const ft = (u - 0.56) / 0.44;
+          const melonDome = 0.032 * Math.exp(-Math.pow((ft - 0.74) / 0.22, 2.0));
+          const snoutDrop = smooth01(0.55, 0.98, ft);
+          topY = 0.224 * Math.pow(Math.max(0.05, Math.cos(ft * Math.PI * 0.462)), 0.68) + melonDome - snoutDrop * 0.022;
+          botY = -0.204 * Math.pow(Math.max(0.20, Math.cos(ft * Math.PI * 0.448)), 0.78) - snoutDrop * 0.026;
+          halfW = 0.208 * Math.pow(Math.max(0.07, Math.cos(ft * Math.PI * 0.458)), 0.74);
+        }
+        return { z, topY, botY, halfW, crossExp: 0.95, ridgeLift, noseCapSpan: 0.108 };
+      });
+      if (geo && geo.attributes && geo.attributes.position) {
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let vx = pos.getX(i);
+          let vy = pos.getY(i);
+          let vz = pos.getZ(i);
+          const ax = Math.abs(vx);
+          if (vz >= 0.775 && vz <= 1.055) {
+            const smileU = sm01(1.035, 0.79, vz);
+            const smileY = -0.058 + 0.066 * Math.pow(smileU, 1.25);
+            const dyS = vy - smileY;
+            const zSmileEnv = sm01(0.775, 0.802, vz) * sm01(1.058, 1.012, vz);
+            // (a) 위로 활짝 휘어 올라가는 초승달 미소 홈(Upcurved Smile Groove)
+            if (Math.abs(dyS) < 0.022) {
+              const gWave = Math.cos((dyS / 0.022) * Math.PI * 0.5);
+              const depth = 0.012 * gWave * gWave * zSmileEnv;
+              if (ax > 0.012) {
+                vx -= Math.sign(vx) * Math.min(ax * 0.42, depth);
+              }
+              if (vz > 0.94) {
+                vz -= depth * 0.75 * sm01(0.94, 1.03, vz);
+              }
+            }
+            // (b) 미소 바로 위 포동포동하게 올라붙은 통통한 아기 볼살(Cheek Cushion)
+            if (dyS >= 0.015 && dyS <= 0.085 && vz >= 0.78 && vz <= 0.985 && ax > 0.018) {
+              const cBell = Math.sin(((dyS - 0.015) / 0.070) * Math.PI);
+              const cZ = Math.sin(sm01(0.78, 0.985, vz) * Math.PI);
+              const puff = 0.011 * cBell * cZ;
+              vx += Math.sign(vx) * puff;
+              vy += puff * 0.25;
+            }
+          }
+          pos.setXYZ(i, vx, vy, vz);
+        }
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
+      }
+      return geo;
+    })();
 
     // 10) 수염고래 5종(혹등·대왕·밍크·귀신·무지개수호고래) 전용: 날렵한 유선형 전신 + 납작한 U자 아치 윗턱(Rostrum) + 볼록한 여과주머니 배!
     const baleenForeBody = this._loftCetaceanGeo(44, 28, (u) => {
@@ -3486,22 +3586,191 @@ class SeaCreaturesManager {
       sh.closePath();
     }, 0.026, 'yz');
 
-    // 돌고래 전용 깊은 오목 초승달 갈고리(Deep Falcate Curve) 등지느러미 & 낫 모양 후퇴익 조향 가슴지느러미
-    const dolphinDorsalFin = this._extrudeFinGeo(sh => {
-      sh.moveTo(0.22, -0.03);
-      sh.bezierCurveTo(0.14, 0.18, 0.02, 0.38, -0.16, 0.46);
-      sh.quadraticCurveTo(-0.20, 0.45, -0.17, 0.39);
-      sh.bezierCurveTo(-0.08, 0.24, -0.07, 0.09, -0.19, -0.03);
-      sh.closePath();
-    }, 0.022, 'yz');
+    // 돌고래·상괭이 전용 무이음새 3D 유체역학 초승달 등지느러미(뿌리 스커트 페어링 일체형) · 에어포일 가슴지느러미 · 수평 꼬리지느러미
+    const dolphinDorsalFin = (() => {
+      if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
+        return this._extrudeFinGeo(sh => {
+          sh.moveTo(0.24, -0.03);
+          sh.bezierCurveTo(0.14, 0.18, 0.02, 0.36, -0.15, 0.41);
+          sh.bezierCurveTo(-0.08, 0.22, -0.09, 0.08, -0.21, -0.03);
+          sh.closePath();
+        }, 0.024, 'yz');
+      }
+      const vSegs = 24;
+      const rSegs = 20;
+      const posArr = new Float32Array((vSegs + 1) * rSegs * 3);
+      const uvArr = new Float32Array((vSegs + 1) * rSegs * 2);
+      const idxArr = [];
+      for (let iv = 0; iv <= vSegs; iv++) {
+        const v = iv / vSegs;
+        const tipCap = v > 0.92 ? Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.92) / 0.08, 2.0))) : 1.0;
+        const cy = -0.035 + 0.445 * Math.pow(v, 0.92);
+        const zLead = 0.25 * Math.pow(1 - v, 1.35) - 0.15 * Math.pow(v, 1.15) + 0.045 * Math.sin(v * Math.PI);
+        const baseFlare = Math.pow(Math.max(0, 1 - v / 0.28), 2.0) * (-0.075);
+        const falcateNotch = Math.sin(Math.pow(v, 0.85) * Math.PI) * 0.042;
+        const zTrail = -0.135 * (1 - v) - 0.158 * v + baseFlare + falcateNotch;
+        const zMid = 0.5 * (zLead + zTrail);
+        const halfChord = Math.max(0.0005, 0.5 * (zLead - zTrail) * tipCap);
+        const rootFillet = Math.pow(Math.max(0, 1 - v / 0.22), 2.2) * 0.034;
+        const bladeThick = 0.014 * (1 - v * 0.72) + 0.004 * (1 - v);
+        const halfThickBase = Math.max(0.0004, (rootFillet + bladeThick) * tipCap);
+        for (let ir = 0; ir < rSegs; ir++) {
+          const theta = (ir / rSegs) * Math.PI * 2;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const foilEnv = v < 0.22
+            ? ((0.82 + 0.18 * cosT) * (1 - v / 0.22) + (0.64 + 0.36 * cosT) * (v / 0.22))
+            : (0.64 + 0.36 * cosT);
+          const pIdx = iv * rSegs + ir;
+          posArr[pIdx * 3] = sinT * halfThickBase * foilEnv;
+          posArr[pIdx * 3 + 1] = cy;
+          posArr[pIdx * 3 + 2] = zMid + cosT * halfChord;
+          uvArr[pIdx * 2] = Math.max(0.02, Math.min(0.98, v));
+          uvArr[pIdx * 2 + 1] = Math.max(0.04, Math.min(0.96, 0.5 + 0.45 * cosT));
+        }
+      }
+      for (let iv = 0; iv < vSegs; iv++) {
+        for (let ir = 0; ir < rSegs; ir++) {
+          const irN = (ir + 1) % rSegs;
+          const a = iv * rSegs + ir;
+          const b = (iv + 1) * rSegs + ir;
+          const c = (iv + 1) * rSegs + irN;
+          const d = iv * rSegs + irN;
+          idxArr.push(a, d, b, b, d, c);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setIndex(idxArr);
+      g.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      g.computeVertexNormals();
+      return g;
+    })();
 
-    const dolphinFlipperGeo = this._extrudeFinGeo(sh => {
-      sh.moveTo(0, 0.095);
-      sh.bezierCurveTo(0.18, 0.09, 0.40, 0.01, 0.56, -0.15);
-      sh.quadraticCurveTo(0.58, -0.19, 0.50, -0.19);
-      sh.bezierCurveTo(0.32, -0.17, 0.15, -0.09, 0, -0.075);
-      sh.closePath();
-    }, 0.018, 'xz');
+    const buildHydrofoilFlipperGeo = (spanStart, spanLen, zLeadFn, zTrailFn, baseThick) => {
+      if (!THREE.BufferGeometry || !THREE.BufferAttribute) {
+        return this._extrudeFinGeo(sh => {
+          sh.moveTo(0, 0.09);
+          sh.bezierCurveTo(0.18, 0.09, 0.38, 0.01, spanStart + spanLen, -0.15);
+          sh.bezierCurveTo(0.30, -0.16, 0.14, -0.09, 0, -0.08);
+          sh.closePath();
+        }, 0.018, 'xz');
+      }
+      const uSegs = 24;
+      const rSegs = 18;
+      const posArr = new Float32Array((uSegs + 1) * rSegs * 3);
+      const uvArr = new Float32Array((uSegs + 1) * rSegs * 2);
+      const idxArr = [];
+      for (let iu = 0; iu <= uSegs; iu++) {
+        const u = iu / uSegs;
+        const rootCap = u < 0.025 ? Math.sqrt(Math.max(0, u / 0.025)) : 1.0;
+        const tipCap = u > 0.93 ? Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.93) / 0.07, 2.0))) : 1.0;
+        const cap = rootCap * tipCap;
+        const cx = spanStart + u * spanLen;
+        const cy = -Math.pow(u, 1.25) * 0.022;
+        const zLead = zLeadFn(u);
+        const zTrail = zTrailFn(u);
+        const zMid = 0.5 * (zLead + zTrail);
+        const halfChord = Math.max(0.0005, 0.5 * (zLead - zTrail) * cap);
+        const halfThick = Math.max(0.0004, (baseThick * Math.pow(1 - u, 1.30) + 0.0038 * (1 - u)) * cap);
+        for (let ir = 0; ir < rSegs; ir++) {
+          const theta = (ir / rSegs) * Math.PI * 2;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const foilEnv = 0.65 + 0.35 * cosT;
+          const pIdx = iu * rSegs + ir;
+          posArr[pIdx * 3] = cx;
+          posArr[pIdx * 3 + 1] = cy + sinT * halfThick * foilEnv;
+          posArr[pIdx * 3 + 2] = zMid + cosT * halfChord;
+          uvArr[pIdx * 2] = Math.max(0.02, Math.min(0.98, u));
+          uvArr[pIdx * 2 + 1] = Math.max(0.04, Math.min(0.96, 0.5 + 0.45 * cosT));
+        }
+      }
+      for (let iu = 0; iu < uSegs; iu++) {
+        for (let ir = 0; ir < rSegs; ir++) {
+          const irN = (ir + 1) % rSegs;
+          const a = iu * rSegs + ir;
+          const b = (iu + 1) * rSegs + ir;
+          const c = (iu + 1) * rSegs + irN;
+          const d = iu * rSegs + irN;
+          idxArr.push(a, b, d, b, c, d);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setIndex(idxArr);
+      g.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      g.computeVertexNormals();
+      return g;
+    };
+
+    const dolphinFlipperGeo = buildHydrofoilFlipperGeo(
+      -0.05,
+      0.59,
+      u => 0.098 * (1 - Math.pow(u, 1.28)) - 0.165 * Math.pow(u, 1.55) + 0.032 * Math.sin(u * Math.PI),
+      u => -0.078 * (1 - u) - 0.175 * u - 0.022 * Math.pow(1 - u, 2.2) + 0.026 * Math.sin(Math.pow(u, 0.85) * Math.PI),
+      0.026
+    );
+    const dolphinFlipperGeoL = mirrorGeoX(dolphinFlipperGeo);
+
+    const porpoiseFlipperGeo = buildHydrofoilFlipperGeo(
+      -0.05,
+      0.49,
+      u => 0.092 * (1 - Math.pow(u, 1.18)) - 0.105 * Math.pow(u, 1.62) + 0.038 * Math.sin(u * Math.PI),
+      u => -0.076 * (1 - u) - 0.115 * u - 0.018 * Math.pow(1 - u, 2.0) + 0.014 * Math.sin(u * Math.PI),
+      0.025
+    );
+    const porpoiseFlipperGeoL = mirrorGeoX(porpoiseFlipperGeo);
+
+    const dolphinFlukesGeo = (() => {
+      if (!THREE.BufferGeometry || !THREE.BufferAttribute) return whaleFlukes;
+      const xSegs = 36;
+      const rSegs = 18;
+      const posArr = new Float32Array((xSegs + 1) * rSegs * 3);
+      const uvArr = new Float32Array((xSegs + 1) * rSegs * 2);
+      const idxArr = [];
+      for (let ix = 0; ix <= xSegs; ix++) {
+        const s = (ix / xSegs) * 2 - 1;
+        const absS = Math.abs(s);
+        const tipCap = absS > 0.92 ? Math.sqrt(Math.max(0, 1 - Math.pow((absS - 0.92) / 0.08, 2.0))) : 1.0;
+        const cx = s * 0.68;
+        const zLead = 0.078 - 0.332 * Math.pow(absS, 1.48) + 0.024 * Math.sin(absS * Math.PI);
+        const medianNotch = 0.052 * Math.exp(-Math.pow(absS / 0.075, 1.6));
+        const zTrail = -0.235 * (1 - absS) - 0.268 * absS + medianNotch - 0.018 * Math.sin(absS * Math.PI);
+        const zMid = 0.5 * (zLead + zTrail);
+        const halfChord = Math.max(0.0005, 0.5 * (zLead - zTrail) * tipCap);
+        const rootKeel = 0.020 * Math.exp(-Math.pow(absS / 0.16, 2.0));
+        const halfThick = Math.max(0.0004, (rootKeel + 0.015 * (1 - absS * 0.78) + 0.0028) * tipCap);
+        for (let ir = 0; ir < rSegs; ir++) {
+          const theta = (ir / rSegs) * Math.PI * 2;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const foilEnv = 0.64 + 0.36 * cosT;
+          const pIdx = ix * rSegs + ir;
+          posArr[pIdx * 3] = cx;
+          posArr[pIdx * 3 + 1] = sinT * halfThick * foilEnv;
+          posArr[pIdx * 3 + 2] = zMid + cosT * halfChord;
+          uvArr[pIdx * 2] = Math.max(0.02, Math.min(0.98, absS));
+          uvArr[pIdx * 2 + 1] = Math.max(0.04, Math.min(0.96, 0.5 + 0.45 * cosT));
+        }
+      }
+      for (let ix = 0; ix < xSegs; ix++) {
+        for (let ir = 0; ir < rSegs; ir++) {
+          const irN = (ir + 1) % rSegs;
+          const a = ix * rSegs + ir;
+          const b = (ix + 1) * rSegs + ir;
+          const c = (ix + 1) * rSegs + irN;
+          const d = ix * rSegs + irN;
+          idxArr.push(a, b, d, b, c, d);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setIndex(idxArr);
+      g.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      g.computeVertexNormals();
+      return g;
+    })();
 
     // 산호초어·돔·바리용 물결 리본 등지느러미
     const ribbonDorsal = this._extrudeFinGeo(sh => {
@@ -4302,6 +4571,7 @@ class SeaCreaturesManager {
       dolphinForeBody,
       orcaForeBody,
       belugaForeBody,
+      finlessPorpoiseBodyGeo,
       baleenForeBody,
       spermForeBody,
       spermLowerJaw,
@@ -4412,6 +4682,10 @@ class SeaCreaturesManager {
       falcateDorsal,
       dolphinDorsalFin,
       dolphinFlipperGeo,
+      dolphinFlipperGeoL,
+      porpoiseFlipperGeo,
+      porpoiseFlipperGeoL,
+      dolphinFlukesGeo,
       ribbonDorsal,
       sweptPectoral,
       rayWingBlade,
@@ -5809,14 +6083,15 @@ class SeaCreaturesManager {
   // 고래·돌고래 14종 전용: 사진·해양도감 기반 고해상도(512x256) 자연 피부 패턴 & 일체형 연속 UV 매핑 재질!
   // (참고: u=0 꼬리끝 -> u=1 주둥이끝 / y=0 등마루 -> y=h 배 아래쪽)
   _getCetaceanSkinMat(spec) {
-    const key = `cet_skin_v671|${spec.id}`;
+    const key = `cet_skin_v675|${spec.id}`;
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const id = spec.id;
     const isGlow = id === 'galaxy_dolphin' || id === 'legend_rainbow_whale' || id === 'starlight_narwhal';
     const isDolphinSkin = id === 'commondolphin' || id === 'indo_dolphin' || id === 'pink_sakura_dolphin' || id === 'galaxy_dolphin';
+    const isPorpoisePearl = id === 'finlessporpoise' || id === 'beluga';
 
-    const isMobileGPU = Boolean(this.isMobileGPU) && !isDolphinSkin;
+    const isMobileGPU = Boolean(this.isMobileGPU) && !isDolphinSkin && !isPorpoisePearl;
     const texW = isMobileGPU ? 256 : 512;
     const texH = isMobileGPU ? 128 : 256;
     const tex = window.Game.createBakedTexture(texW, texH, (ctx) => {
@@ -6042,11 +6317,10 @@ class SeaCreaturesManager {
         ctx.stroke();
 
       } else if (id === 'commondolphin') {
-        // 8) 참돌고래(Common Dolphin): 선명한 V자 남색 등 안장 망토(Dorsal Saddle Cape) + 황금 모래시계 옆구리 + 순백 흉부 패치 + 아이 브라이들/플리퍼 라인!
+        // 8) 참돌고래(Common Dolphin): 매끄러운 에어브러시 V자 남색 등 안장 망토 + 황금 오커 모래시계 옆구리 + 순백 복부 (인위적인 굵은 매직펜 선 제거)
         ctx.fillStyle = '#f9fcff';
         ctx.fillRect(0, 0, w, h);
 
-        // 뒷옆구리~꼬리자루 은청회색 사선 패치(Posterior grey flank)
         const tailGrey = ctx.createLinearGradient(0, h * 0.18, w * 0.56, h * 0.88);
         tailGrey.addColorStop(0.0, '#4f6278');
         tailGrey.addColorStop(0.55, '#7c90a6');
@@ -6059,11 +6333,10 @@ class SeaCreaturesManager {
         ctx.closePath();
         ctx.fill();
 
-        // 앞옆구리 황금 오커 모래시계 패치(Anterior thoracic tan-gold patch)
         const goldGrad = ctx.createLinearGradient(w * 0.44, h * 0.24, w * 0.88, h * 0.72);
         goldGrad.addColorStop(0.0, '#d8b262');
         goldGrad.addColorStop(0.52, '#ebd08d');
-        goldGrad.addColorStop(1.0, 'rgba(250, 244, 224, 0.12)');
+        goldGrad.addColorStop(1.0, 'rgba(250, 244, 224, 0.10)');
         ctx.fillStyle = goldGrad;
         ctx.beginPath();
         ctx.moveTo(w * 0.90, h * 0.40);
@@ -6072,59 +6345,38 @@ class SeaCreaturesManager {
         ctx.closePath();
         ctx.fill();
 
-        // 깨끗한 순백색 턱·앞가슴·복부 흉부 패치(Thoracic White Patch)
-        const bellyWhite = ctx.createLinearGradient(0, h * 0.58, 0, h);
+        const bellyWhite = ctx.createLinearGradient(0, h * 0.56, 0, h);
         bellyWhite.addColorStop(0.0, 'rgba(250, 253, 255, 0.0)');
-        bellyWhite.addColorStop(0.28, '#f8fcff');
+        bellyWhite.addColorStop(0.30, '#f8fcff');
         bellyWhite.addColorStop(1.0, '#ffffff');
         ctx.fillStyle = bellyWhite;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.98, h * 0.56);
-        ctx.bezierCurveTo(w * 0.82, h * 0.58, w * 0.62, h * 0.64, w * 0.36, h * 0.76);
-        ctx.lineTo(w * 0.18, h);
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(0, h * 0.56, w, h * 0.44);
 
-        // 등지느러미(u≈0.516) 바로 아래로 깊고 날렵하게 내려오는 V자 안장 망토(Dorsal Saddle Cape) + 위턱 부리 다크 캡
-        const cape = ctx.createLinearGradient(0, 0, 0, h * 0.56);
-        cape.addColorStop(0.0, '#101f33');
-        cape.addColorStop(0.68, '#1d3552');
-        cape.addColorStop(1.0, '#29476b');
+        const cape = ctx.createLinearGradient(0, 0, 0, h * 0.54);
+        cape.addColorStop(0.0, '#14263e');
+        cape.addColorStop(0.65, '#213a5a');
+        cape.addColorStop(1.0, 'rgba(41, 71, 107, 0.88)');
         ctx.fillStyle = cape;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(w, 0);
-        ctx.lineTo(w, h * 0.50);
-        ctx.bezierCurveTo(w * 0.92, h * 0.48, w * 0.85, h * 0.42, w * 0.825, h * 0.38);
-        ctx.bezierCurveTo(w * 0.72, h * 0.30, w * 0.60, h * 0.36, w * 0.515, h * 0.53); // V자 안장 정점!
+        ctx.lineTo(w, h * 0.49);
+        ctx.bezierCurveTo(w * 0.92, h * 0.47, w * 0.85, h * 0.41, w * 0.825, h * 0.38);
+        ctx.bezierCurveTo(w * 0.72, h * 0.30, w * 0.60, h * 0.36, w * 0.512, h * 0.51);
         ctx.bezierCurveTo(w * 0.42, h * 0.35, w * 0.24, h * 0.28, 0, h * 0.36);
         ctx.closePath();
         ctx.fill();
 
-        // 눈(u≈0.746) -> 멜론-부리 오목 경계(u≈0.83) 아이 브라이들 라인(Eye-to-Apex Bridle Stripe)
-        ctx.strokeStyle = 'rgba(16, 31, 51, 0.76)';
-        ctx.lineWidth = 3.2;
+        // 페더링된 은은한 입매 그늘만 부여 (인위적인 굵은 선 제거)
         ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(20, 37, 60, 0.12)';
+        ctx.lineWidth = 4.6;
         ctx.beginPath();
-        ctx.moveTo(w * 0.735, h * 0.49);
-        ctx.quadraticCurveTo(w * 0.785, h * 0.45, w * 0.835, h * 0.41);
+        ctx.moveTo(w * 0.996, h * 0.515);
+        ctx.bezierCurveTo(w * 0.92, h * 0.545, w * 0.85, h * 0.535, w * 0.80, h * 0.505);
         ctx.stroke();
-
-        // 턱 밑 ~ 가슴지느러미 기저(u≈0.62) 플리퍼 스트라이프(Flipper Stripe)
-        ctx.strokeStyle = 'rgba(29, 53, 82, 0.52)';
-        ctx.lineWidth = 3.0;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.77, h * 0.55);
-        ctx.bezierCurveTo(w * 0.71, h * 0.61, w * 0.66, h * 0.68, w * 0.615, h * 0.75);
-        ctx.stroke();
-
-        // 매끈한 병코 입매 라인
-        ctx.strokeStyle = 'rgba(15, 28, 46, 0.64)';
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.996, h * 0.52);
-        ctx.bezierCurveTo(w * 0.92, h * 0.55, w * 0.84, h * 0.54, w * 0.775, h * 0.50);
+        ctx.strokeStyle = 'rgba(20, 37, 60, 0.24)';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
 
       } else if (id === 'beluga' || id === 'finlessporpoise') {
@@ -6133,23 +6385,61 @@ class SeaCreaturesManager {
         if (isBeluga) {
           g.addColorStop(0, '#f4f9fd');
           g.addColorStop(0.52, '#edf5fc');
-          g.addColorStop(0.80, '#e2eef8');
-          g.addColorStop(1, '#f9fcff');
-        } else {
-          g.addColorStop(0, '#6e849c');
-          g.addColorStop(0.46, '#93a8be');
-          g.addColorStop(0.74, '#cbd8e6');
-          g.addColorStop(1, '#eff5fa');
-        }
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
+          g.addColorStop(0.80, '#e6f0f9');
+          g.addColorStop(1, '#fbfdff');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = isBeluga ? 'rgba(100, 130, 160, 0.38)' : 'rgba(51, 65, 85, 0.42)';
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.995, h * 0.55);
-        ctx.quadraticCurveTo(w * 0.91, h * 0.58, w * 0.82, h * 0.51);
-        ctx.stroke();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(100, 130, 160, 0.14)';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.995, h * 0.55);
+          ctx.quadraticCurveTo(w * 0.91, h * 0.575, w * 0.83, h * 0.51);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(100, 130, 160, 0.26)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        } else {
+          // 사진 4·5 상괭이(finlessporpoise) 완벽 고증: 맑고 뽀얀 진주 밀키 실버-화이트(Pearly Pale Silver-White)
+          g.addColorStop(0.00, '#c8d4df');
+          g.addColorStop(0.32, '#dde6ee');
+          g.addColorStop(0.62, '#edf3f7');
+          g.addColorStop(1.00, '#f7fafc');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+
+          // 등지느러미 없는 매끈한 등마루 융기선(u=0.16..0.56)을 은은하게 살려주는 실버 미스트 음영
+          const ridgeMist = ctx.createRadialGradient(w * 0.38, 0, 4, w * 0.38, 0, w * 0.24);
+          ridgeMist.addColorStop(0.0, 'rgba(176, 191, 206, 0.32)');
+          ridgeMist.addColorStop(1.0, 'rgba(176, 191, 206, 0.0)');
+          ctx.fillStyle = ridgeMist;
+          ctx.fillRect(w * 0.12, 0, w * 0.52, h * 0.22);
+
+          // 3D 통통 볼살(Cheek Cushion) 부위의 뽀얀 진주 하이라이트
+          const cheekGlow = ctx.createRadialGradient(w * 0.91, h * 0.45, 2, w * 0.91, h * 0.45, w * 0.075);
+          cheekGlow.addColorStop(0.0, 'rgba(255, 252, 254, 0.52)');
+          cheekGlow.addColorStop(1.0, 'rgba(255, 252, 254, 0.0)');
+          ctx.fillStyle = cheekGlow;
+          ctx.beginPath();
+          ctx.ellipse(w * 0.91, h * 0.45, w * 0.075, h * 0.12, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 3D 초승달 미소 홈(w*0.995, h*0.56 -> w*0.88, h*0.495)과 정확히 겹치는 다정한 페더링 미소 곡선
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(w * 0.995, h * 0.562);
+          ctx.quadraticCurveTo(w * 0.935, h * 0.548, w * 0.880, h * 0.495);
+          ctx.strokeStyle = 'rgba(100, 116, 139, 0.10)';
+          ctx.lineWidth = 6.2;
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.18)';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.36)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
 
       } else if (id === 'starlight_narwhal') {
         const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -6168,190 +6458,150 @@ class SeaCreaturesManager {
           ctx.ellipse(mx, my, 5 + (i % 5) * 1.8, 3 + (i % 3) * 1.2, ((i % 4) - 1.5) * 0.2, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.strokeStyle = 'rgba(30, 48, 72, 0.42)';
-        ctx.lineWidth = 1.9;
+        ctx.strokeStyle = 'rgba(30, 48, 72, 0.32)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(w * 0.995, h * 0.54);
         ctx.quadraticCurveTo(w * 0.91, h * 0.57, w * 0.82, h * 0.51);
         ctx.stroke();
 
       } else if (id === 'galaxy_dolphin') {
-        // 은하수 별빛 돌고래: 딥 코스믹 네이비 V자 안장 망토 + 성운 시안 측면 밴드 + 순백 아이스 흉부 패치 + 브라이들/플리퍼 라인
+        // 은하수 별빛 돌고래: 부드러운 코스믹 인디고~시안 에어브러시 그라데이션 + 별빛 가루 (굵은 매직펜 선 제거)
         const flank = ctx.createLinearGradient(0, 0, 0, h);
-        flank.addColorStop(0.0, '#162c56');
-        flank.addColorStop(0.46, '#28649c');
-        flank.addColorStop(0.68, '#67d4f4');
+        flank.addColorStop(0.0, '#14284e');
+        flank.addColorStop(0.36, '#234e84');
+        flank.addColorStop(0.64, '#5cc8ee');
         flank.addColorStop(0.84, '#dff6ff');
-        flank.addColorStop(1.0, '#f5fbff');
+        flank.addColorStop(1.0, '#f7fcff');
         ctx.fillStyle = flank;
         ctx.fillRect(0, 0, w, h);
 
-        // 순백 아이스 흉부·복부 패치
-        const chest = ctx.createLinearGradient(0, h * 0.56, 0, h);
-        chest.addColorStop(0.0, 'rgba(240, 249, 255, 0)');
-        chest.addColorStop(0.32, '#eef9ff');
-        chest.addColorStop(1.0, '#ffffff');
-        ctx.fillStyle = chest;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.98, h * 0.56);
-        ctx.bezierCurveTo(w * 0.80, h * 0.58, w * 0.58, h * 0.64, w * 0.30, h * 0.78);
-        ctx.lineTo(w * 0.12, h);
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fill();
-
-        // 딥 인디고 V자 안장 망토(Dorsal Saddle Cape)
-        const cape = ctx.createLinearGradient(0, 0, 0, h * 0.54);
-        cape.addColorStop(0.0, '#0c1833');
-        cape.addColorStop(0.70, '#193262');
-        cape.addColorStop(1.0, '#254c88');
+        const cape = ctx.createRadialGradient(w * 0.52, 0, w * 0.04, w * 0.52, h * 0.06, w * 0.46);
+        cape.addColorStop(0.0, 'rgba(12, 24, 51, 0.65)');
+        cape.addColorStop(0.65, 'rgba(25, 50, 98, 0.28)');
+        cape.addColorStop(1.0, 'rgba(25, 50, 98, 0.0)');
         ctx.fillStyle = cape;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(w, 0);
-        ctx.lineTo(w, h * 0.49);
-        ctx.bezierCurveTo(w * 0.91, h * 0.47, w * 0.85, h * 0.41, w * 0.825, h * 0.37);
-        ctx.bezierCurveTo(w * 0.71, h * 0.29, w * 0.59, h * 0.35, w * 0.515, h * 0.51);
-        ctx.bezierCurveTo(w * 0.41, h * 0.34, w * 0.24, h * 0.29, 0, h * 0.38);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(0, 0, w, h * 0.54);
 
-        // 은하수 별자리 점무늬
-        for (let i = 0; i < 52; i++) {
+        for (let i = 0; i < 48; i++) {
           const sx = w * (0.06 + ((i * 53) % 86) * 0.01);
           const sy = h * (0.08 + ((i * 29) % 56) * 0.01);
-          ctx.fillStyle = (i % 3 === 0) ? 'rgba(224, 247, 255, 0.85)' : 'rgba(125, 211, 252, 0.58)';
+          ctx.fillStyle = (i % 3 === 0) ? 'rgba(224, 247, 255, 0.82)' : 'rgba(125, 211, 252, 0.54)';
           ctx.beginPath();
-          ctx.arc(sx, sy, (i % 4 === 0) ? 2.0 : 1.15, 0, Math.PI * 2);
+          ctx.arc(sx, sy, (i % 4 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // 아이 브라이들 & 플리퍼 라인 & 입매
-        ctx.strokeStyle = 'rgba(12, 24, 51, 0.72)';
-        ctx.lineWidth = 3.0;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(w * 0.735, h * 0.49);
-        ctx.quadraticCurveTo(w * 0.785, h * 0.45, w * 0.835, h * 0.41);
+        ctx.moveTo(w * 0.996, h * 0.515);
+        ctx.bezierCurveTo(w * 0.92, h * 0.545, w * 0.85, h * 0.535, w * 0.80, h * 0.505);
+        ctx.strokeStyle = 'rgba(12, 24, 51, 0.14)';
+        ctx.lineWidth = 4.6;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(12, 24, 51, 0.26)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(25, 50, 98, 0.46)';
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.745, h * 0.53);
-        ctx.bezierCurveTo(w * 0.69, h * 0.60, w * 0.65, h * 0.67, w * 0.615, h * 0.74);
-        ctx.stroke();
+      } else if (id === 'pink_sakura_dolphin') {
+        // 분홍 벚꽃 돌고래: 촉촉한 벚꽃 로즈~밀키 핑크 에어브러시 그라데이션 (인위적인 실선 제거)
+        const pinkGrad = ctx.createLinearGradient(0, 0, 0, h);
+        pinkGrad.addColorStop(0.00, '#cf6f92');
+        pinkGrad.addColorStop(0.28, '#e38fad');
+        pinkGrad.addColorStop(0.54, '#f3bed2');
+        pinkGrad.addColorStop(0.76, '#fce6ef');
+        pinkGrad.addColorStop(1.00, '#fffafc');
+        ctx.fillStyle = pinkGrad;
+        ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = 'rgba(12, 24, 51, 0.58)';
-        ctx.lineWidth = 2.0;
+        const softSaddle = ctx.createRadialGradient(w * 0.52, 0, w * 0.04, w * 0.52, h * 0.05, w * 0.42);
+        softSaddle.addColorStop(0.0, 'rgba(186, 84, 122, 0.42)');
+        softSaddle.addColorStop(0.62, 'rgba(208, 106, 144, 0.16)');
+        softSaddle.addColorStop(1.0, 'rgba(208, 106, 144, 0.0)');
+        ctx.fillStyle = softSaddle;
+        ctx.fillRect(0, 0, w, h * 0.52);
+
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(w * 0.996, h * 0.52);
-        ctx.bezierCurveTo(w * 0.92, h * 0.55, w * 0.84, h * 0.54, w * 0.775, h * 0.50);
+        ctx.moveTo(w * 0.996, h * 0.515);
+        ctx.bezierCurveTo(w * 0.92, h * 0.545, w * 0.85, h * 0.535, w * 0.80, h * 0.505);
+        ctx.strokeStyle = 'rgba(148, 56, 88, 0.10)';
+        ctx.lineWidth = 4.8;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(148, 56, 88, 0.22)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
       } else {
-        // 제주 남방큰돌고래(indo_dolphin) & 분홍 벚꽃 돌고래(pink_sakura_dolphin):
-        // 실제 큰돌고래의 쓰리톤 배색 — 선명한 등 V자 안장 망토(Dorsal Cape) + 부드러운 측면 스위프 + 순백 흉부·복부 패치 + 브라이들 & 플리퍼 라인!
-        const isPink = id === 'pink_sakura_dolphin';
-        const midGrad = ctx.createLinearGradient(0, 0, 0, h);
-        if (isPink) {
-          midGrad.addColorStop(0.0, '#d87598');
-          midGrad.addColorStop(0.44, '#eca2bc');
-          midGrad.addColorStop(0.68, '#fad4e2');
-          midGrad.addColorStop(0.84, '#fff2f7');
-          midGrad.addColorStop(1.0, '#fffbfd');
-        } else {
-          midGrad.addColorStop(0.0, '#3d5d7a');
-          midGrad.addColorStop(0.44, '#6385a3');
-          midGrad.addColorStop(0.68, '#a6bfd4');
-          midGrad.addColorStop(0.84, '#e6f0f7');
-          midGrad.addColorStop(1.0, '#f9fcff');
-        }
-        ctx.fillStyle = midGrad;
+        // 사진 1·2·3 제주 남방큰돌고래(indo_dolphin / 병코돌고래) 완벽 고증:
+        // 촉촉하고 매끄러운 뉴트럴 쿨 슬레이트 그레이 쓰리톤 에어브러시 그라데이션 (검은 실선·점박이 0%)
+        const slateGrad = ctx.createLinearGradient(0, 0, 0, h);
+        slateGrad.addColorStop(0.00, '#586472'); // 등마루 차분한 슬레이트 그레이
+        slateGrad.addColorStop(0.24, '#6b7887'); // 상단 슬레이트
+        slateGrad.addColorStop(0.48, '#93a0ae'); // 옆구리 부드러운 실버 슬레이트
+        slateGrad.addColorStop(0.68, '#cbd3dc'); // 하단 옆구리 안개 전이
+        slateGrad.addColorStop(0.84, '#eef2f6'); // 아래턱·목 소프트 화이트
+        slateGrad.addColorStop(1.00, '#f8fafc'); // 배 아랫면 깨끗한 펄 아이보리 화이트
+        ctx.fillStyle = slateGrad;
         ctx.fillRect(0, 0, w, h);
 
-        // 밝고 깨끗한 순백/크림 턱·앞가슴·복부 패치(Thoracic White Patch)
-        const chestGrad = ctx.createLinearGradient(0, h * 0.54, 0, h);
-        chestGrad.addColorStop(0.0, isPink ? 'rgba(255, 248, 251, 0.0)' : 'rgba(248, 252, 255, 0.0)');
-        chestGrad.addColorStop(0.28, isPink ? '#fff5f9' : '#f4f9fd');
-        chestGrad.addColorStop(1.0, '#ffffff');
-        ctx.fillStyle = chestGrad;
+        // 등지느러미(u≈0.51) 아래로 칼선 없이 안개처럼 내려오는 은은한 새들 케이프(Saddle Mist)
+        const saddleMist = ctx.createRadialGradient(w * 0.52, 0, w * 0.03, w * 0.52, h * 0.06, w * 0.40);
+        saddleMist.addColorStop(0.0, 'rgba(74, 86, 100, 0.42)');
+        saddleMist.addColorStop(0.58, 'rgba(92, 105, 120, 0.18)');
+        saddleMist.addColorStop(1.0, 'rgba(92, 105, 120, 0.0)');
+        ctx.fillStyle = saddleMist;
+        ctx.fillRect(0, 0, w, h * 0.54);
+
+        // 위턱 부리 윗면(u=0.82..1.0, y=0..0.48h)에 자연스럽게 이어지는 슬레이트 톤온톤 셰이드
+        const rostrumTopShade = ctx.createLinearGradient(w * 0.80, 0, w, h * 0.52);
+        rostrumTopShade.addColorStop(0.0, 'rgba(96, 109, 124, 0.0)');
+        rostrumTopShade.addColorStop(0.45, 'rgba(92, 104, 118, 0.24)');
+        rostrumTopShade.addColorStop(1.0, 'rgba(86, 98, 112, 0.32)');
+        ctx.fillStyle = rostrumTopShade;
+        ctx.fillRect(w * 0.78, 0, w * 0.22, h * 0.52);
+
+        // 사진 2·3처럼 턱 밑·목·가슴 아랫면에 아주 은은하게 도는 따뜻한 진주빛 혈색(Warm Pearl Undertone)
+        const warmBelly = ctx.createLinearGradient(w * 0.35, h * 0.62, w * 0.95, h);
+        warmBelly.addColorStop(0.0, 'rgba(253, 246, 244, 0.0)');
+        warmBelly.addColorStop(0.55, 'rgba(253, 245, 243, 0.28)');
+        warmBelly.addColorStop(1.0, 'rgba(250, 247, 246, 0.36)');
+        ctx.fillStyle = warmBelly;
+        ctx.fillRect(w * 0.25, h * 0.60, w * 0.75, h * 0.40);
+
+        // 눈 앞쪽과 3D 미소 입매 홈을 따라 들어가는 극도로 부드러운 페더링 자연 음영 (alpha 0.18~0.22)
+        const eyeSoft = ctx.createRadialGradient(w * 0.785, h * 0.485, 1, w * 0.785, h * 0.485, w * 0.042);
+        eyeSoft.addColorStop(0.0, 'rgba(62, 74, 88, 0.18)');
+        eyeSoft.addColorStop(1.0, 'rgba(62, 74, 88, 0.0)');
+        ctx.fillStyle = eyeSoft;
         ctx.beginPath();
-        ctx.moveTo(w * 0.99, h * 0.55);
-        ctx.bezierCurveTo(w * 0.84, h * 0.56, w * 0.64, h * 0.61, w * 0.36, h * 0.74);
-        ctx.quadraticCurveTo(w * 0.20, h * 0.84, w * 0.08, h);
-        ctx.lineTo(w, h);
-        ctx.closePath();
+        ctx.ellipse(w * 0.795, h * 0.475, w * 0.045, h * 0.055, -0.25, 0, Math.PI * 2);
         ctx.fill();
 
-        // 등 정수리에서 등지느러미 아래(u≈0.515)로 깊게 내려오는 선명한 V자 안장 망토(Dorsal Saddle Cape)
-        const capeGrad = ctx.createLinearGradient(0, 0, 0, h * 0.54);
-        if (isPink) {
-          capeGrad.addColorStop(0.0, '#b54e73');
-          capeGrad.addColorStop(0.68, '#cc688c');
-          capeGrad.addColorStop(1.0, 'rgba(216, 117, 152, 0.85)');
-        } else {
-          capeGrad.addColorStop(0.0, '#1f364f');
-          capeGrad.addColorStop(0.68, '#2e4d6e');
-          capeGrad.addColorStop(1.0, 'rgba(56, 86, 116, 0.88)');
-        }
-        ctx.fillStyle = capeGrad;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(w, 0);
-        ctx.lineTo(w, h * 0.49);
-        ctx.bezierCurveTo(w * 0.92, h * 0.47, w * 0.85, h * 0.41, w * 0.825, h * 0.36);
-        ctx.bezierCurveTo(w * 0.71, h * 0.28, w * 0.59, h * 0.34, w * 0.515, h * 0.50); // 등지느러미 아래 V자 안장!
-        ctx.bezierCurveTo(w * 0.42, h * 0.33, w * 0.25, h * 0.29, 0, h * 0.40);
-        ctx.closePath();
-        ctx.fill();
-
-        // 남방큰돌고래(Tursiops aduncus) 고유의 은은한 배 옆구리 잔점
-        if (!isPink) {
-          ctx.fillStyle = 'rgba(58, 84, 110, 0.20)';
-          for (let i = 0; i < 16; i++) {
-            const sx = w * (0.34 + ((i * 31) % 42) * 0.01);
-            const sy = h * (0.74 + ((i * 17) % 18) * 0.01);
-            ctx.beginPath();
-            ctx.arc(sx, sy, 1.4 + (i % 2) * 0.7, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // 눈 -> 멜론-부리 경계 홈(Apex) 아이 브라이들 라인(Eye-to-Apex Bridle Stripe)
-        ctx.strokeStyle = isPink ? 'rgba(148, 56, 88, 0.62)' : 'rgba(24, 42, 64, 0.68)';
-        ctx.lineWidth = 3.0;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(w * 0.735, h * 0.49);
-        ctx.quadraticCurveTo(w * 0.785, h * 0.45, w * 0.835, h * 0.405);
+        ctx.moveTo(w * 0.996, h * 0.515);
+        ctx.bezierCurveTo(w * 0.92, h * 0.542, w * 0.85, h * 0.535, w * 0.802, h * 0.505);
+        ctx.strokeStyle = 'rgba(64, 76, 90, 0.09)';
+        ctx.lineWidth = 5.2;
         ctx.stroke();
-
-        // 눈 뒤/입꼬리 -> 가슴지느러미 기저부 플리퍼 라인(Flipper Stripe)
-        ctx.strokeStyle = isPink ? 'rgba(176, 76, 112, 0.40)' : 'rgba(38, 64, 92, 0.46)';
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.75, h * 0.53);
-        ctx.bezierCurveTo(w * 0.695, h * 0.60, w * 0.655, h * 0.67, w * 0.615, h * 0.74);
-        ctx.stroke();
-
-        // 부드럽게 미소 짓는 병코 입매 라인
-        ctx.strokeStyle = isPink ? 'rgba(136, 48, 80, 0.52)' : 'rgba(20, 36, 56, 0.60)';
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.996, h * 0.52);
-        ctx.bezierCurveTo(w * 0.92, h * 0.55, w * 0.84, h * 0.54, w * 0.775, h * 0.50);
+        ctx.strokeStyle = 'rgba(56, 68, 82, 0.21)';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       }
     });
 
     const glowHex = id === 'galaxy_dolphin' ? '#38bdf8' : (id === 'legend_rainbow_whale' ? '#7dd3fc' : '#bae6fd');
+    const skinRoughness = isDolphinSkin
+      ? 0.15
+      : (id === 'finlessporpoise' ? 0.20 : (id === 'beluga' ? 0.22 : (id === 'orca' ? 0.24 : (isGlow ? 0.26 : 0.30))));
+    const skinMetalness = isDolphinSkin ? 0.05 : (id === 'finlessporpoise' ? 0.03 : 0.04);
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f9fbfd'),
       map: tex,
       emissive: new THREE.Color(glowHex).multiplyScalar(isGlow ? 0.14 : 0.02),
-      roughness: isDolphinSkin ? 0.19 : (id === 'orca' ? 0.24 : (isGlow ? 0.26 : 0.30)),
-      metalness: isDolphinSkin ? 0.06 : 0.04
+      roughness: skinRoughness,
+      metalness: skinMetalness
     });
     if ('skinning' in mat) mat.skinning = true;
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
@@ -6362,13 +6612,48 @@ class SeaCreaturesManager {
   }
 
 
-  // 고래·돌고래 지느러미(가슴·등·꼬리) 전용 자연스러운 투톤/흰띠 재질!
+  // 고래·돌고래 지느러미(가슴·등·꼬리) 전용 자연스러운 투톤 그라데이션 & 흰띠 재질!
   _getCetaceanAppendageMat(spec, part = 'fin') {
-    const key = `cet_app_v52|${spec.id}|${part}`;
+    const key = `cet_app_v675|${spec.id}|${part}`;
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const id = spec.id;
     const isGlow = id === 'galaxy_dolphin' || id === 'legend_rainbow_whale';
+    const isDolphinSkin = id === 'indo_dolphin' || id === 'commondolphin' || id === 'pink_sakura_dolphin' || id === 'galaxy_dolphin';
+    const isSoftGradAppendage = isDolphinSkin || id === 'finlessporpoise' || id === 'beluga';
+
+    if (isSoftGradAppendage) {
+      const gradPalettes = {
+        indo_dolphin: part === 'flipper' ? ['#7c8998', '#5e6b7a', '#4e5a68'] : ['#657282', '#566372', '#495564'],
+        commondolphin: ['#2c4463', '#20344e', '#17273c'],
+        pink_sakura_dolphin: part === 'flipper' ? ['#eaa0ba', '#df85a5', '#d17395'] : ['#e28fae', '#d77b9d', '#c96c8e'],
+        galaxy_dolphin: ['#24497e', '#193564', '#102245'],
+        finlessporpoise: ['#edf3f8', '#e3ebf2', '#d7e2ec'],
+        beluga: ['#f5faff', '#ebf4fc', '#e1eef9']
+      };
+      const stops = gradPalettes[id] || ['#657282', '#566372', '#495564'];
+      const tex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, h * 0.35);
+        g.addColorStop(0.0, stops[0]);
+        g.addColorStop(0.55, stops[1]);
+        g.addColorStop(1.0, stops[2]);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#f9fbfd'),
+        map: tex,
+        emissive: new THREE.Color(isGlow ? '#38bdf8' : stops[1]).multiplyScalar(isGlow ? 0.14 : 0.02),
+        roughness: isDolphinSkin ? 0.16 : 0.20,
+        metalness: isDolphinSkin ? 0.05 : 0.03,
+        side: THREE.DoubleSide
+      });
+      if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
+        window.Game.applyMarineBioShader(mat, 'sleek');
+      }
+      this._skinMatCache.set(key, mat);
+      return mat;
+    }
 
     if (part === 'flipper' && (id === 'humpback' || id === 'minkewhale' || id === 'legend_rainbow_whale')) {
       const tex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
@@ -6425,11 +6710,11 @@ class SeaCreaturesManager {
       legend_rainbow_whale: '#7ec8e8',
       spermwhale: '#283444',
       beluga: '#eef6fc',
-      finlessporpoise: '#7a8fa6',
+      finlessporpoise: '#e3ebf2',
       starlight_narwhal: '#39526f',
-      indo_dolphin: '#304d6d',
+      indo_dolphin: '#5b6878',
       commondolphin: '#1b2e47',
-      pink_sakura_dolphin: '#d47496',
+      pink_sakura_dolphin: '#d87b9c',
       galaxy_dolphin: '#182c54'
     };
     const col = new THREE.Color(hexMap[id] || spec.primary || '#335c81');
@@ -8532,8 +8817,9 @@ class SeaCreaturesManager {
   }
 
   // 고래·돌고래 전용: 튀어나온 노란 만화 눈알 대신, 실제 두상 표면에 매끄럽게 밀착된 깊고 총명한 흑요석 아몬드 눈매!
-  _addCetaceanEyes(parent, bodyGeo, targetY, targetZ, scale = 1.0, bodyScaleX = 1.0, bodyScaleY = 1.0, bodyScaleZ = 1.0, animTarget = null) {
+  _addCetaceanEyes(parent, bodyGeo, targetY, targetZ, scale = 1.0, bodyScaleX = 1.0, bodyScaleY = 1.0, bodyScaleZ = 1.0, animTarget = null, opts = null) {
     const THREE = window.THREE;
+    const isRoundBead = Boolean(opts && opts.roundBead);
     let surfX = 0.27;
     if (bodyGeo && bodyGeo.attributes && bodyGeo.attributes.position) {
       const pos = bodyGeo.attributes.position;
@@ -8550,19 +8836,19 @@ class SeaCreaturesManager {
           foundX = vx;
         }
       }
-      if (foundX > 0.06) surfX = foundX;
+      if (foundX > 0.04) surfX = foundX;
     }
 
-    const lidMat = this._getMat('#172130');
+    const lidMat = this._getMat(isRoundBead ? '#273445' : '#172130');
     const corneaMat = new THREE.MeshPhongMaterial({
-      color: new THREE.Color('#080d16'),
-      emissive: new THREE.Color('#0f172a').multiplyScalar(0.12),
+      color: new THREE.Color('#070b14'),
+      emissive: new THREE.Color('#0f172a').multiplyScalar(0.14),
       specular: new THREE.Color('#e0f2fe'),
-      shininess: 135
+      shininess: 150
     });
-    const glintMat = this._getMat('#e6f4ff', { glow: true });
+    const glintMat = this._getMat('#ffffff', { glow: true });
 
-    const px = (surfX * bodyScaleX) - 0.004 * scale;
+    const px = (surfX * bodyScaleX) - (isRoundBead ? 0.003 : 0.004) * scale;
     const py = targetY * bodyScaleY;
     const pz = targetZ * bodyScaleZ;
 
@@ -8571,23 +8857,23 @@ class SeaCreaturesManager {
       eg.userData.keepEyeRig = true;
       eg.userData.noAutoCompact = true;
       eg.position.set(side * px, py, pz);
-      eg.rotation.y = side * 0.14;
+      eg.rotation.y = side * (isRoundBead ? 0.22 : 0.14);
 
-      // 피부와 자연스럽게 이어지는 얇은 아몬드형 눈꺼풀 테두리
+      // 피부와 자연스럽게 이어지는 눈꺼풀 테두리 (상괭이는 동그란 콩알 눈망울)
       const lid = new THREE.Mesh(this._geos.sphereLow, lidMat);
-      lid.scale.set(0.020 * scale, 0.048 * scale, 0.072 * scale);
+      lid.scale.set(0.020 * scale, (isRoundBead ? 0.050 : 0.048) * scale, (isRoundBead ? 0.052 : 0.070) * scale);
       eg.add(lid);
 
-      // 깊고 촉촉한 흑요석 각막
+      // 깊고 초롱초롱한 흑진주·흑요석 각막
       const cornea = new THREE.Mesh(this._geos.sphereLow, corneaMat);
-      cornea.scale.set(0.024 * scale, 0.038 * scale, 0.054 * scale);
-      cornea.position.set(side * 0.007 * scale, 0, 0.003 * scale);
+      cornea.scale.set(0.025 * scale, (isRoundBead ? 0.043 : 0.038) * scale, (isRoundBead ? 0.045 : 0.054) * scale);
+      cornea.position.set(side * 0.007 * scale, 0, (isRoundBead ? 0.002 : 0.003) * scale);
       eg.add(cornea);
 
-      // 과하지 않은 미세 수면 윤슬 하이라이트 점 1개
+      // 맑은 수중 광점 하이라이트
       const glint = new THREE.Mesh(this._geos.sphereLow, glintMat);
-      glint.scale.setScalar(0.011 * scale);
-      glint.position.set(side * 0.016 * scale, 0.011 * scale, 0.016 * scale);
+      glint.scale.setScalar((isRoundBead ? 0.012 : 0.011) * scale);
+      glint.position.set(side * 0.017 * scale, 0.012 * scale, (isRoundBead ? 0.012 : 0.016) * scale);
       eg.add(glint);
 
       parent.add(eg);
@@ -11824,22 +12110,28 @@ class SeaCreaturesManager {
 
       let foreGeo = this._geos.dolphinForeBody;
       let bx = 0.96, by = 0.96, bz = 1.02;
-      let flukeW = 0.92, flukeL = 0.92;
-      let eyeTargetY = -0.008, eyeTargetZ = 0.60, eyeSc = 0.68;
+      let flukeW = 0.94, flukeL = 0.94;
+      let eyeTargetY = -0.014, eyeTargetZ = 0.68, eyeSc = 0.62;
+      let eyeOpts = null;
 
       if (sh === 'porpoise') {
-        foreGeo = this._geos.belugaForeBody;
-        if (id === 'beluga') {
+        if (id === 'finlessporpoise') {
+          foreGeo = this._geos.finlessPorpoiseBodyGeo || this._geos.belugaForeBody;
+          bx = 0.96; by = 0.96; bz = 0.98;
+          flukeW = 0.88; flukeL = 0.90;
+          eyeTargetY = 0.022; eyeTargetZ = 0.77; eyeSc = 0.58;
+          eyeOpts = { roundBead: true };
+        } else if (id === 'beluga') {
+          foreGeo = this._geos.belugaForeBody;
           bx = 1.02; by = 1.00; bz = 1.02;
           flukeW = 0.96; flukeL = 0.94;
-        } else if (id === 'starlight_narwhal') {
+          eyeTargetY = -0.01; eyeTargetZ = 0.68; eyeSc = 0.74;
+        } else {
+          foreGeo = this._geos.belugaForeBody;
           bx = 0.96; by = 0.96; bz = 1.04;
           flukeW = 0.94; flukeL = 0.94;
-        } else {
-          bx = 0.94; by = 0.94; bz = 0.96;
-          flukeW = 0.86; flukeL = 0.88;
+          eyeTargetY = -0.01; eyeTargetZ = 0.68; eyeSc = 0.74;
         }
-        eyeTargetY = -0.01; eyeTargetZ = 0.68; eyeSc = 0.76;
       } else if (sh === 'orca') {
         foreGeo = this._geos.orcaForeBody;
         bx = 1.02; by = 1.04; bz = 1.04;
@@ -11871,7 +12163,7 @@ class SeaCreaturesManager {
 
       const isNeckCetacean = (sh === 'dolphin' || sh === 'porpoise');
       if (isNeckCetacean && foreGeo) {
-        foreGeo = this._getNeckFlexSkinnedGeo(foreGeo, `cet_neck_v671|${sh}|${id}`, 0.06, 0.36);
+        foreGeo = this._getNeckFlexSkinnedGeo(foreGeo, `cet_neck_v675|${sh}|${id}`, 0.06, 0.36);
       }
 
       const minZ = (foreGeo && foreGeo.userData && foreGeo.userData.minZ) ? foreGeo.userData.minZ : -1.20;
@@ -11941,7 +12233,10 @@ class SeaCreaturesManager {
 
       const tailPivot = new THREE.Group();
       tailPivot.position.set(0, 0, minZ + 0.70); // 바인드 z = minZ + 0.05 (꼬리자루 끝단 내부 밀착!)
-      const flukes = new THREE.Mesh(this._geos.whaleFlukes, flukeMat);
+      const flukeGeo = ((sh === 'dolphin' || sh === 'porpoise') && this._geos.dolphinFlukesGeo)
+        ? this._geos.dolphinFlukesGeo
+        : this._geos.whaleFlukes;
+      const flukes = new THREE.Mesh(flukeGeo, flukeMat);
       flukes.scale.set(flukeW / bx, 1.0 / by, flukeL / bz);
       tailPivot.add(flukes);
       bone2.add(tailPivot);
@@ -12025,12 +12320,12 @@ class SeaCreaturesManager {
         bone1.add(dorsal);
       } else if (sh === 'dolphin') {
         const dorsal = new THREE.Mesh(this._geos.dolphinDorsalFin || this._geos.falcateDorsal, dorsalFinMat);
-        dorsal.scale.set(0.96 / bx, 0.94 / by, 0.96 / bz);
-        dorsal.position.set(0, 0.175, 0.02);
+        dorsal.scale.set(1.0 / bx, 1.0 / by, 1.0 / bz);
+        dorsal.position.set(0, 0.182, 0.01);
         bone0.add(dorsal);
       }
 
-      // 3) 종별 실제 형태와 균형 잡힌 비례를 반영한 단정한 후퇴익 가슴지느러미 (어색하게 긴 팔 느낌 원천 해소!)
+      // 3) 종별 실제 형태와 균형 잡힌 비례를 반영한 단정한 후퇴익 가슴지느러미 (몸통 어깨에 빈틈없이 밀착!)
       for (const side of [-1, 1]) {
         const fp = new THREE.Group();
         let fMesh;
@@ -12046,13 +12341,22 @@ class SeaCreaturesManager {
           fMesh.scale.set(side * 0.76, 0.96, 0.86);
           fMesh.rotation.z = -side * 0.18;
           fMesh.rotation.y = side * 0.18;
-        } else if (sh === 'porpoise' || sh === 'spermwhale') {
-          fp.position.set(side * (sh === 'spermwhale' ? 0.168 : 0.155) * bx, -0.128 * by, (sh === 'spermwhale' ? 0.14 : 0.26) * bz);
+        } else if (sh === 'spermwhale') {
+          fp.position.set(side * 0.168 * bx, -0.128 * by, 0.14 * bz);
           fMesh = new THREE.Mesh(this._geos.orcaPaddleFin, flipperMat);
-          const pSpan = sh === 'spermwhale' ? 0.40 : 0.50;
-          fMesh.scale.set(side * pSpan, 0.88, pSpan * 1.02);
+          fMesh.scale.set(side * 0.40, 0.88, 0.41);
           fMesh.rotation.z = -side * 0.18;
           fMesh.rotation.y = side * 0.18;
+        } else if (sh === 'porpoise') {
+          fp.position.set(side * 0.152 * bx, -0.118 * by, 0.28 * bz);
+          const pFlipGeo = side > 0
+            ? (this._geos.porpoiseFlipperGeo || this._geos.orcaPaddleFin)
+            : (this._geos.porpoiseFlipperGeoL || this._geos.orcaPaddleFin);
+          fMesh = new THREE.Mesh(pFlipGeo, flipperMat);
+          const pSpan = id === 'finlessporpoise' ? 0.76 : 0.82;
+          fMesh.scale.set(pSpan, 0.94, pSpan * 1.06);
+          fMesh.rotation.z = -side * 0.18;
+          fMesh.rotation.y = side * 0.16;
         } else if (sh === 'whale') {
           fp.position.set(side * 0.168 * bx, -0.132 * by, 0.24 * bz);
           fMesh = new THREE.Mesh(this._geos.sweptPectoral, flipperMat);
@@ -12061,9 +12365,12 @@ class SeaCreaturesManager {
           fMesh.rotation.z = -side * 0.16;
           fMesh.rotation.y = side * 0.22;
         } else {
-          fp.position.set(side * 0.132 * bx, -0.122 * by, 0.28 * bz);
-          fMesh = new THREE.Mesh(this._geos.dolphinFlipperGeo || this._geos.sweptPectoral, flipperMat);
-          fMesh.scale.set(side * 0.68, 0.92, 0.78);
+          fp.position.set(side * 0.135 * bx, -0.125 * by, 0.29 * bz);
+          const dFlipGeo = side > 0
+            ? (this._geos.dolphinFlipperGeo || this._geos.sweptPectoral)
+            : (this._geos.dolphinFlipperGeoL || this._geos.sweptPectoral);
+          fMesh = new THREE.Mesh(dFlipGeo, flipperMat);
+          fMesh.scale.set(0.74, 0.95, 0.82);
           fMesh.rotation.z = -side * 0.18;
           fMesh.rotation.y = side * 0.16;
         }
@@ -12074,7 +12381,7 @@ class SeaCreaturesManager {
       }
 
       // 4) 실제 두상 표면에 밀착된 자연스러운 눈 배치 (입꼬리 바로 뒤·옆면)
-      this._addCetaceanEyes(eyeScaleComp || root, foreGeo, eyeTargetY, eyeTargetZ, eyeSc, bx, by, bz, anim);
+      this._addCetaceanEyes(eyeScaleComp || root, foreGeo, eyeTargetY, eyeTargetZ, eyeSc, bx, by, bz, anim, eyeOpts);
 
     } else if (['seal', 'sealion', 'otter'].includes(sh)) {
       // =======================================================================
@@ -15240,7 +15547,7 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v674|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v675|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
@@ -15263,6 +15570,8 @@ class SeaCreaturesManager {
         'dumbooctopus',
         'clione',
         'porcupinefish',
+        'finlessporpoise',
+        'beluga',
         'indo_dolphin',
         'commondolphin',
         'pink_sakura_dolphin',
@@ -15287,7 +15596,7 @@ class SeaCreaturesManager {
       ? opts.overrideShowColor
       : this._shouldRenderColorThumbnail(fish, discovered);
     const forceLive = Boolean(opts && opts.forceLiveRender);
-    const cacheKey = `v674|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const cacheKey = `v675|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
     if (!(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }
