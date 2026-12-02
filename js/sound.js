@@ -3843,25 +3843,25 @@ class OceanSoundEngine {
       effWaves = 0.44;
       effBreeze = 0.0;
     } else if (this.waterMode === 'land') {
-      // 섬 해변 위: 잔잔한 파도 소리를 중심으로, 물소리 배합에서 설정한 은은한 물종·고래 노래도 조화롭게 반영
+      // 섬 해변 위: 순수 파도·모닥불·빗소리만 깨끗하게 유지 (주기적 물종·물방울은 차단)
       effDeep = 0.0;
       effBowl = 0.0;
       effSurfaceLap = 0.0;
       effBreeze = 0.0;
       effWaves = this.autoEnv ? Math.max(0.32, Math.min(0.52, effWaves)) : effWaves * 0.72;
-      effBubbles = this.autoEnv ? effBubbles * 0.42 : effBubbles * 0.85;
+      effBubbles = 0.0;
       effWhale = this.autoEnv ? effWhale * 0.35 : effWhale * 0.80;
     } else if (this.waterMode === 'surface') {
-      // 수면 위 수영 시: 차분한 해변 파도와 물결 찰박임 + 은은한 물종·고래 노래
+      // 수면 위 수영 시: 차분한 해변 파도와 물결 찰박임 + 고래 노래만 유지 (주기적 물종·물방울은 차단)
       effDeep = 0.0;
       effBowl = 0.0;
       effBreeze = 0.0;
       effWaves = this.autoEnv ? Math.max(0.28, Math.min(0.46, effWaves * 0.82)) : effWaves * 0.68;
-      effBubbles = this.autoEnv ? effBubbles * 0.55 : effBubbles * 0.88;
+      effBubbles = 0.0;
       effWhale = this.autoEnv ? effWhale * 0.45 : effWhale * 0.85;
       effSurfaceLap = this.isMovingActivity ? Math.min(0.22, Math.max(0.12, this.levels.waves * 0.38)) : 0.0;
     } else {
-      // 바닷속 잠수 중: 깊고 포근한 수중 하이드로폰 공간음 + 은은한 물종·공간울림 + 고래 공명 (파도 소리는 완전 차단)
+      // 바닷속 잠수 중: 깊고 포근한 수중 하이드로폰 공간음 + 수중 물방울 공명 + 고래 공명 (파도 소리는 완전 차단)
       const dBoost = 1.0 + Math.min(0.22, this.depthRatio * 0.22);
       effBreeze = 0.0;
       effWaves = 0.0;
@@ -3946,12 +3946,28 @@ class OceanSoundEngine {
         }
       } else if (channelKey === 'bubbles' && nowMs - this.lastBubblePreviewTime > 550) {
         this.lastBubblePreviewTime = nowMs;
-        this._playWarmChimeNote(392.0, Math.max(0.035, 0.065 * clamped), 0.56, -0.12, this.sfxBus);
+        this.playOrganicBubble({
+          baseFreq: 260,
+          endMult: 1.48,
+          duration: 0.12,
+          volume: Math.max(0.025, 0.050 * clamped),
+          pan: -0.12,
+          cutoff: 1450,
+          bus: this.sfxBus
+        });
         setTimeout(() => {
           if (this.ctx && this.enabled && !this._isBackgrounded) {
-            this._playWarmChimeNote(523.25, Math.max(0.028, 0.052 * clamped), 0.62, 0.14, this.sfxBus);
+            this.playOrganicBubble({
+              baseFreq: 330,
+              endMult: 1.52,
+              duration: 0.11,
+              volume: Math.max(0.020, 0.042 * clamped),
+              pan: 0.14,
+              cutoff: 1450,
+              bus: this.sfxBus
+            });
           }
-        }, 130);
+        }, 105);
       } else if (channelKey === 'whaleSong' && nowMs - this.lastWhalePreviewTime > 2400) {
         this.lastWhalePreviewTime = nowMs;
         this._playDistantWhaleCall(Math.max(0.055, 0.095 * clamped), false, this.sfxBus);
@@ -4508,13 +4524,12 @@ class OceanSoundEngine {
     overtone.stop(now + safeDur + 0.03);
   }
 
-  // 바닷속 및 메인 공간에서 투명하고 입체적으로 피어오르는 은은한 물종 · 공간 울림 & 물방울 공명
+  // 바닷속 잠수 시에만 투명하고 입체적으로 피어오르는 은은한 공기방울 공명 (해변·수면 및 주기적 물종 차임 완전 제거)
   _scheduleDeepBubbles() {
     if (this.bubbleTimer) {
       clearTimeout(this.bubbleTimer);
       this.bubbleTimer = null;
     }
-    const pentatonicPool = [293.66, 329.63, 392.00, 440.00, 523.25, 587.33];
     const loop = () => {
       const targetBubbles = typeof this._targetBubblesGain === 'number'
         ? this._targetBubblesGain
@@ -4527,6 +4542,7 @@ class OceanSoundEngine {
         this.enabled &&
         !this.userMuted &&
         this.bubblesBus &&
+        this.waterMode === 'underwater' &&
         (targetBubbles > 0.02 || this.bubblesBus.gain.value > 0.02)
       ) {
         const angle = Math.random() * Math.PI * 2;
@@ -4537,35 +4553,24 @@ class OceanSoundEngine {
           z: this.listenerPos.z + Math.sin(angle) * dist
         };
         const pan = Math.cos(angle) * 0.62;
-        const isUnder = this.waterMode === 'underwater';
-
-        if (isUnder) {
-          const bubbleCount = this.isMovingActivity ? 2 : 1;
-          const baseStart = 230 + Math.random() * 180;
-          for (let b = 0; b < bubbleCount; b++) {
-            const delayMs = b * (85 + Math.random() * 65);
-            setTimeout(() => {
-              if (!this.ctx || !this.enabled || this._isBackgrounded || this.waterMode !== 'underwater') return;
-              const bf = baseStart * Math.pow(1.16, b) * (0.94 + Math.random() * 0.12);
-              this.playOrganicBubble({
-                baseFreq: bf,
-                endMult: 1.44 + Math.random() * 0.22,
-                duration: 0.10 + Math.random() * 0.06,
-                volume: (this.isMovingActivity ? 0.036 : 0.028) * (1 - b * 0.15),
-                pan: Math.max(-0.8, Math.min(0.8, pan + (Math.random() - 0.5) * 0.18)),
-                cutoff: 1450,
-                bus: this.bubblesBus,
-                worldPos
-              });
-            }, delayMs);
-          }
-        }
-
-        // 은은한 물종(크리스탈 워터-벨) + 공간 울림
-        if (!isUnder || Math.random() < 0.62) {
-          const freq = pentatonicPool[Math.floor(Math.random() * pentatonicPool.length)];
-          const vol = isUnder ? (this.isMovingActivity ? 0.044 : 0.034) : 0.036;
-          this._playWarmChimeNote(freq, vol, 0.62, pan, this.bubblesBus, worldPos);
+        const bubbleCount = this.isMovingActivity ? 2 : 1;
+        const baseStart = 230 + Math.random() * 180;
+        for (let b = 0; b < bubbleCount; b++) {
+          const delayMs = b * (85 + Math.random() * 65);
+          setTimeout(() => {
+            if (!this.ctx || !this.enabled || this._isBackgrounded || this.waterMode !== 'underwater') return;
+            const bf = baseStart * Math.pow(1.16, b) * (0.94 + Math.random() * 0.12);
+            this.playOrganicBubble({
+              baseFreq: bf,
+              endMult: 1.44 + Math.random() * 0.22,
+              duration: 0.10 + Math.random() * 0.06,
+              volume: (this.isMovingActivity ? 0.036 : 0.028) * (1 - b * 0.15),
+              pan: Math.max(-0.8, Math.min(0.8, pan + (Math.random() - 0.5) * 0.18)),
+              cutoff: 1450,
+              bus: this.bubblesBus,
+              worldPos
+            });
+          }, delayMs);
         }
       }
       const nextDelay = this.isMovingActivity

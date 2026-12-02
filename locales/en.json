@@ -1440,7 +1440,7 @@
   "sound": {
     "apply_close": "Apply & Close",
     "ch_bowl": "Meditation Singing Bowl",
-    "ch_bubbles": "Soft Water Bells & Reverb",
+    "ch_bubbles": "Underwater Bubbles",
     "ch_deep": "Deep Underwater Ambience",
     "ch_waves": "Coastal Waves",
     "ch_whale": "Distant Whale Song",
@@ -2680,10 +2680,10 @@
         ],
         "phantom_queen_jelly": [
           "Abyssal Phantom Queen Jellyfish",
-          "Legendary Deep Queen · Bioluminescent Aurora Veil",
+          "Legendary Deep Queen · Bioluminescent Cyan Veil",
           "Heart of the Abyss Sanctuary",
-          "Vast violet-and-mint royal bell trailing ethereal glowing ribbons.",
-          "The phantom queen bloomed with aurora light across the night sea!",
+          "Vast luminous-cyan royal bell trailing ethereal glowing ribbons.",
+          "The phantom queen bloomed with luminous cyan waves across the night sea!",
           "Ruler of the deepest Abyss Sanctuary, lighting the nocturnal water with tranquil bioluminescent curtains."
         ],
         "aurora_emperor_manta": [
