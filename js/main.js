@@ -443,7 +443,7 @@ const REALM_ATMOSPHERE_TINTS = {
   coral_garden: { bg: '#2698ba', hemiSky: '#b2f4fa', hemiGround: '#3594b5' },
   blue_cave: { bg: '#1e7ba6', hemiSky: '#a6eaf7', hemiGround: '#28729c' },
   kelp_forest: { bg: '#1f8a94', hemiSky: '#acf2e6', hemiGround: '#287b85' },
-  sea_of_light: { bg: '#010308', hemiSky: '#061526', hemiGround: '#000103' }
+  sea_of_light: { bg: '#030d1e', hemiSky: '#1c5380', hemiGround: '#040e1d' }
 };
 
 const NPC_CONFIGS = [
@@ -3690,10 +3690,10 @@ class OceanMetaverseApp {
       this._myLanternFlashTimer = 0;
       if (this.world) {
         if (this.world._abyssSkyUniforms && this.world._abyssSkyUniforms.uDim) {
-          this.world._abyssSkyUniforms.uDim.value = 0.20;
+          this.world._abyssSkyUniforms.uDim.value = 0.48;
         }
         if (this.world.abyssHemiLight) {
-          this.world.abyssHemiLight.intensity = 0.04;
+          this.world.abyssHemiLight.intensity = 0.125;
         }
       }
       if (this._myLanternVisual && this._myLanternVisual.group) {
@@ -14612,13 +14612,13 @@ class OceanMetaverseApp {
         this.player.group.rotation.y = this.playerRotY;
       }
 
-      this.currentBgColor.set('#010308');
+      this.currentBgColor.set('#030d1e');
       if (this.scene) {
         this.scene.background = this.currentBgColor;
         if (this.scene.fog) {
           this.scene.fog.color.copy(this.currentBgColor);
-          this.scene.fog.near = 4.2;
-          this.scene.fog.far = 24.5;
+          this.scene.fog.near = 11.5;
+          this.scene.fog.far = 48.0;
         }
       }
 
@@ -34529,14 +34529,14 @@ class OceanMetaverseApp {
     const isAbyssRealm = this.activeSpace === 'sea_of_light';
     if (this.world) {
       if (this.world._abyssSkyUniforms && this.world._abyssSkyUniforms.uDim) {
-        this.world._abyssSkyUniforms.uDim.value = 0.20;
+        this.world._abyssSkyUniforms.uDim.value = 0.48;
       }
       if (this.world.abyssHemiLight) {
-        this.world.abyssHemiLight.intensity = 0.04;
+        this.world.abyssHemiLight.intensity = 0.125;
       }
     }
     const baseTargetBg = isAbyssRealm
-      ? this._realmBgTmp.set('#010308')
+      ? this._realmBgTmp.set('#030d1e')
       : (realmTint
           ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
           : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor));
@@ -34593,13 +34593,13 @@ class OceanMetaverseApp {
 
     const isDayUw = mood.id === 'day' && viewUnderwater;
     if (this.renderer) {
-      this.renderer.toneMappingExposure = isAbyssRealm ? 0.82 : (isDayUw ? 1.0 : mood.exposure);
+      this.renderer.toneMappingExposure = isAbyssRealm ? 0.90 : (isDayUw ? 1.0 : mood.exposure);
     }
 
     if (this.ambientLight) {
       const baseAmb = typeof mood.ambInt === 'number' ? mood.ambInt : 0.25;
       let targetAmb = isAbyssRealm
-        ? 0.018
+        ? 0.048
         : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.265) : (viewUnderwater ? (baseAmb - 0.035) : (baseAmb + 0.035)));
       if (mBlend > 0.002 && mId && !viewUnderwater) {
         targetAmb = Math.max(targetAmb, 0.32);
@@ -34624,14 +34624,14 @@ class OceanMetaverseApp {
           ? this._underHemiGroundTmp.set(mood.underHemiGround)
           : this.targetHemiGround);
     let desiredHemiInt = isAbyssRealm
-      ? 0.045
+      ? 0.115
       : (isDayUw ? (isOceanRideFeat ? 0.30 : 0.24) : (viewUnderwater ? (mood.hemiInt * 0.80) : mood.hemiInt));
 
     let desiredDirCol = isAbyssRealm
       ? (this._abyssDirColScratch || (this._abyssDirColScratch = new window.THREE.Color())).set('#38bdf8')
       : this.targetDirCol;
     let targetDirInt = isAbyssRealm
-      ? 0.035
+      ? 0.115
       : (isDayUw ? (isOceanRideFeat ? 0.72 : 0.64) : (viewUnderwater ? (mood.dirInt + 0.16) : mood.dirInt));
 
     if (mBlend > 0.002 && mId) {
@@ -34674,8 +34674,8 @@ class OceanMetaverseApp {
       let targetNear;
       let targetFar;
       if (isAbyssRealm) {
-        targetNear = 4.2;
-        targetFar = 24.5;
+        targetNear = 11.5;
+        targetFar = 48.0;
       } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
@@ -34825,7 +34825,8 @@ class OceanMetaverseApp {
     let targetPos = null;
     let targetHex = '#7dd3fc';
     let targetInt = 0;
-    let targetDist = 12.0;
+    let targetDist = 16.5;
+    let yLift = 0.72;
 
     // ① 현재 빛 신호에 화답 중인 가장 가까운 심해 생물 탐색
     if (this.creaturesMgr) {
@@ -34864,12 +34865,13 @@ class OceanMetaverseApp {
         targetHex = typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function'
           ? this.creaturesMgr._getSpeciesAbyssGlowHex(bestReply)
           : '#7dd3fc';
-        targetInt = 4.2 * Math.pow(env, 0.72);
-        targetDist = 17.5;
+        targetInt = 5.2 * Math.pow(env, 0.68);
+        targetDist = 22.0;
+        yLift = 0.85;
       }
     }
 
-    // ② 현재 플레이어와 함께 유영 중인 생물 (0.38초 간격 발광 기포 방출 포함)
+    // ② 현재 플레이어와 함께 유영 / 등에 타고 유영 중인 생물 (0.24초 간격 발광 기포 3개 풍성 방출 포함)
     const swimTarget = !targetPos && this.swimTogetherSession && this.swimTogetherSession.creature
       ? this.swimTogetherSession.creature
       : null;
@@ -34881,16 +34883,18 @@ class OceanMetaverseApp {
       } else if (this.creaturesMgr && typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function') {
         targetHex = this.creaturesMgr._getSpeciesAbyssGlowHex(swimTarget);
       }
-      targetInt = 3.0;
-      targetDist = 14.5;
+      const isBoost = Boolean(this.swimTogetherSession && this.swimTogetherSession.boostTimer > 0);
+      targetInt = isBoost ? 6.0 : 4.8;
+      targetDist = isBoost ? 27.0 : 23.5;
+      yLift = 1.10;
       this._abyssSwimGlowBubbleAcc = (this._abyssSwimGlowBubbleAcc || 0) + dt;
-      if (this._abyssSwimGlowBubbleAcc >= 0.38) {
+      if (this._abyssSwimGlowBubbleAcc >= 0.24) {
         this._abyssSwimGlowBubbleAcc = 0;
         if (this.creaturesMgr && typeof this.creaturesMgr.spawnGlowBubbles === 'function') {
           this.creaturesMgr.spawnGlowBubbles(
             swimTarget.root.position,
             swimTarget.isMyPublicCustomFish ? { secondary: targetHex } : swimTarget,
-            2
+            3
           );
         }
       }
@@ -34915,13 +34919,15 @@ class OceanMetaverseApp {
         targetHex = typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function'
           ? this.creaturesMgr._getSpeciesAbyssGlowHex(wildBuddy)
           : '#7dd3fc';
-        targetInt = 2.2;
-        targetDist = 12.0;
+        targetInt = 3.2;
+        targetDist = 16.5;
+        yLift = 0.72;
       } else if (hasMyCfBuddy) {
         targetPos = myCfInst.root.position;
         targetHex = (myCfInst.fishRef && (myCfInst.fishRef.bodyColor || myCfInst.fishRef.finColor)) || '#7dd3fc';
-        targetInt = 2.2;
-        targetDist = 12.0;
+        targetInt = 3.2;
+        targetDist = 16.5;
+        yLift = 0.72;
       }
     }
 
@@ -34929,7 +34935,7 @@ class OceanMetaverseApp {
       const wasOff = light.intensity < 0.02;
       const posRate = wasOff ? 1.0 : Math.min(1, dt * 8.5);
       light.position.x += (targetPos.x - light.position.x) * posRate;
-      light.position.y += ((targetPos.y + 0.45) - light.position.y) * posRate;
+      light.position.y += ((targetPos.y + yLift) - light.position.y) * posRate;
       light.position.z += (targetPos.z - light.position.z) * posRate;
       const tmpCol = this._tmpBioLightCol || (this._tmpBioLightCol = new THREE.Color());
       tmpCol.set(targetHex).lerp(this._tmpBioLightWhite || (this._tmpBioLightWhite = new THREE.Color(0xffffff)), 0.18);

@@ -12740,7 +12740,7 @@ class IslandOceanWorld {
     return geo;
   }
 
-  // 해저 모래 바닥에 계란후라이처럼 착 달라붙는 블랙홀 소용돌이 셰이더 재질 (칠흑 노른자 코어 + 유기적 물결 흰자 수류막, atan 미사용 이음선 0%)
+  // 해저 모래 바닥에서 심연으로 유유하고 묵직하게 감겨 들어가는 4갈래 어두운 수중 해류 소용돌이 셰이더 재질 (형광 링·네온 0%, atan 미사용 이음선 0%)
   _createSeabedFriedEggPortalMat() {
     const THREE = window.THREE;
     const uniforms = {
@@ -12762,8 +12762,10 @@ class IslandOceanWorld {
           vU = uv.x;
           vLocalXZ = position.xz;
           vec3 pos = position;
-          float ripple = max(0.0, sin(length(position.xz) * 2.6 - uTime * 2.2)) * 0.018 * smoothstep(0.26, 0.88, uv.x);
-          pos.y += ripple;
+          float u = clamp(uv.x, 0.0, 1.0);
+          float dip = -0.032 * (1.0 - smoothstep(0.0, 0.82, u));
+          float swell = sin(length(position.xz) * 1.35 - uTime * 0.65) * 0.010 * smoothstep(0.18, 0.85, u);
+          pos.y += dip + swell;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
         }
       `,
@@ -12803,37 +12805,42 @@ class IslandOceanWorld {
           float u = clamp(vU, 0.0, 1.0);
           vec2 baseDir = normalize(vLocalXZ + vec2(1e-5));
 
-          float twist = (5.4 / (u + 0.16)) - uTime * (0.75 + 1.45 / (u + 0.24));
-          float ct = cos(twist);
-          float st = sin(twist);
+          float omega = 0.20 + 0.16 * (1.0 - u);
+          float spiralTwist = 2.85 * pow(1.0 - u, 1.28) - uTime * omega;
+          float ct = cos(spiralTwist);
+          float st = sin(spiralTwist);
           vec2 rotDir = mat2(ct, -st, st, ct) * baseDir;
 
-          float n1 = fbm(rotDir * (2.5 + u * 3.2) + vec2(u * 3.8 - uTime * 0.36, uTime * 0.16));
-          float n2 = fbm(rotDir * 5.8 - vec2(uTime * 0.28, u * 4.8));
-          float streak = smoothstep(0.36, 0.80, n1 * 0.68 + n2 * 0.32);
+          // atan 이음선 없이 체비쇼프 배각 공식으로 만드는 4갈래 넓은 수류 나선 팔 & 3갈래 보조 비대칭 수류파
+          float arm2x = rotDir.x * rotDir.x - rotDir.y * rotDir.y;
+          float arm2y = 2.0 * rotDir.x * rotDir.y;
+          float arm4 = arm2x * arm2x - arm2y * arm2y;
+          float arm3 = rotDir.x * (4.0 * rotDir.x * rotDir.x - 3.0 * dot(rotDir, rotDir));
 
-          float wobble = fbm(baseDir * 2.3 + vec2(uTime * 0.06, -uTime * 0.05));
-          float outerEdge = 0.82 + 0.16 * wobble;
+          float flowN1 = fbm(rotDir * (1.8 + u * 1.6) + vec2(-uTime * 0.08, uTime * 0.06));
+          float flowN2 = fbm(rotDir * 3.4 - vec2(uTime * 0.11, u * 1.9));
+          float armWave = 0.5 + 0.5 * (arm4 * 0.62 + arm3 * 0.38);
+          float currentBand = smoothstep(0.22, 0.82, armWave * 0.64 + flowN1 * 0.36);
+
+          float wobble = fbm(baseDir * 2.1 + vec2(uTime * 0.035, -uTime * 0.03));
+          float outerEdge = 0.80 + 0.17 * wobble;
           if (u >= outerEdge) discard;
 
-          // 가운데 노른자 코어(u = 0.0 ~ 0.30) <-> 바깥 흰자 해저 수류막(u = 0.29 ~ outerEdge)
-          float yolkBlend = smoothstep(0.24, 0.32, u);
-          vec3 coreBlack = vec3(0.002, 0.006, 0.018);
-          vec3 coreAbyss = vec3(0.012, 0.052, 0.135);
-          vec3 yolkCol = mix(coreBlack, coreAbyss, smoothstep(0.08, 0.30, u));
+          vec3 colAbyssCore   = vec3(0.008, 0.024, 0.052); // #02060d 중심 심연
+          vec3 colDeepTrough  = vec3(0.016, 0.058, 0.115); // #040f1d 안쪽 소용돌이 골
+          vec3 colSwirlDark   = vec3(0.028, 0.105, 0.185); // #071b2f 중간 어두운 해류 팔
+          vec3 colOuterShadow = vec3(0.048, 0.195, 0.290); // #0c324a 바깥쪽 수중 청록 그림자
 
-          vec3 whiteBase = mix(vec3(0.04, 0.22, 0.48), vec3(0.07, 0.38, 0.68), smoothstep(0.30, 0.68, u));
-          vec3 whiteCol = whiteBase + vec3(0.56, 0.90, 1.0) * streak * 0.62;
+          float radialT = smoothstep(0.06, 0.78, u);
+          vec3 baseWater = mix(colAbyssCore, mix(colDeepTrough, colOuterShadow, radialT), smoothstep(0.02, 0.68, u));
+          vec3 armShade = mix(colDeepTrough * 0.72, colSwirlDark * 1.18, currentBand) * (0.85 + 0.15 * flowN2);
+          vec3 col = mix(baseWater, armShade, smoothstep(0.10, 0.42, u) * (1.0 - smoothstep(0.62, outerEdge, u)) * 0.78);
 
-          vec3 col = mix(yolkCol, whiteCol, yolkBlend);
-
-          float yolkRing = exp(-pow((u - 0.29) / 0.042, 2.0)) * (0.65 + 0.35 * n2);
-          col += vec3(0.30, 0.82, 0.98) * yolkRing * 0.82;
-
-          float outerFade = smoothstep(outerEdge, outerEdge - 0.24, u);
-          float whiteAlpha = (0.58 + 0.30 * streak + 0.22 * yolkRing) * outerFade;
-          float alpha = mix(0.99, clamp(whiteAlpha, 0.0, 0.92), yolkBlend);
-          if (alpha < 0.008) discard;
+          float outerFade = pow(smoothstep(outerEdge, outerEdge - 0.38, u), 1.35);
+          float swirlAlpha = (0.48 + 0.28 * (1.0 - currentBand) + 0.12 * flowN1) * outerFade;
+          float centerSolid = 1.0 - smoothstep(0.08, 0.44, u);
+          float alpha = clamp(mix(swirlAlpha, 0.98, centerSolid), 0.0, 0.98);
+          if (alpha < 0.006) discard;
           gl_FragColor = vec4(col, alpha);
         }
       `
@@ -12841,7 +12848,7 @@ class IslandOceanWorld {
     return { mat, uniforms };
   }
 
-  // 남동쪽 외해 해저(44.0, 44.0) 바닥에 착 달라붙은 「해저 바닥 밀착형(계란후라이형) 소용돌이 포탈」
+  // 남동쪽 외해 해저(44.0, 44.0) 바닥에 자연스럽게 감겨 드는 어두운 수중 해류 소용돌이 입구
   _buildAbyssEntranceArch() {
     const THREE = window.THREE;
     if (!this.publicSpaceGroup || this.abyssPortal) return;
@@ -12856,10 +12863,10 @@ class IslandOceanWorld {
     vortexGroup.position.set(px, 0, pz);
     this.publicSpaceGroup.add(vortexGroup);
 
-    // 1) 가운데 노른자 영역 바닥 비침을 완벽히 차단하는 해저 밀착 불투명 칠흑 코어 패치
-    const corePatchGeo = this._buildSeabedHuggingDiscGeo(px, pz, 1.72, 16, 56, 0.038);
+    // 1) 중심 심연 바닥 비침만 자연스럽게 막아주는 소형 심연 패치 (funnelMesh 만곡 하단 아래 배치로 원판 경계 노출 0%)
+    const corePatchGeo = this._buildSeabedHuggingDiscGeo(px, pz, 1.05, 16, 48, 0.018);
     const corePatchMat = new THREE.MeshBasicMaterial({
-      color: 0x01040b,
+      color: 0x02060d,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -12869,71 +12876,12 @@ class IslandOceanWorld {
     corePatchMesh.renderOrder = 1;
     vortexGroup.add(corePatchMesh);
 
-    // 2) 그 위에 얹히는 해저 밀착 계란후라이 소용돌이 디스크
-    const funnelGeo = this._buildSeabedHuggingDiscGeo(px, pz, 6.2, 48, 84, 0.058);
+    // 2) 넓고 완만하게 감겨 드는 어두운 해저 수중 소용돌이 디스크 (반경 6.8m)
+    const funnelGeo = this._buildSeabedHuggingDiscGeo(px, pz, 6.8, 52, 88, 0.058);
     const { mat: funnelMat, uniforms } = this._createSeabedFriedEggPortalMat();
     const funnelMesh = new THREE.Mesh(funnelGeo, funnelMat);
     funnelMesh.renderOrder = 2;
     vortexGroup.add(funnelMesh);
-
-    // 3) 해저 모래 바닥 바로 위(10~32cm)를 스치며 노른자 중심으로 빨려 들어가는 발광 입자 160개
-    const suctionCount = 160;
-    const suctionPos = new Float32Array(suctionCount * 3);
-    const suctionCol = new Float32Array(suctionCount * 3);
-    const suctionSeeds = new Float32Array(suctionCount * 2);
-    const colA = new THREE.Color('#7dd3fc');
-    const colB = new THREE.Color('#bae6fd');
-    const colC = new THREE.Color('#38bdf8');
-    for (let i = 0; i < suctionCount; i++) {
-      const seedProg = (i + 0.5) / suctionCount;
-      const seedAng = i * 2.39996;
-      suctionSeeds[i * 2] = seedProg;
-      suctionSeeds[i * 2 + 1] = seedAng;
-      const u = 1.0 - seedProg;
-      const r = 0.20 + 5.35 * Math.pow(u, 1.22);
-      const theta = seedAng + (5.4 / (u + 0.16));
-      const lx = Math.cos(theta) * r;
-      const lz = Math.sin(theta) * r;
-      const localFloorY = this._getPublicGroundHeight(px + lx, pz + lz);
-      suctionPos[i * 3] = lx;
-      suctionPos[i * 3 + 1] = localFloorY + 0.10 + 0.22 * u;
-      suctionPos[i * 3 + 2] = lz;
-      const c = i % 3 === 0 ? colB : (i % 3 === 1 ? colA : colC);
-      suctionCol[i * 3] = c.r;
-      suctionCol[i * 3 + 1] = c.g;
-      suctionCol[i * 3 + 2] = c.b;
-    }
-    const suctionGeo = new THREE.BufferGeometry();
-    suctionGeo.setAttribute('position', new THREE.BufferAttribute(suctionPos, 3));
-    suctionGeo.setAttribute('color', new THREE.BufferAttribute(suctionCol, 3));
-
-    const dotTex = window.Game.createBakedTexture(64, 64, ctx => {
-      const g = ctx.createRadialGradient(32, 32, 1.5, 32, 32, 30);
-      g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-      g.addColorStop(0.42, 'rgba(125, 211, 252, 0.68)');
-      g.addColorStop(1.0, 'rgba(14, 165, 233, 0.0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 64);
-    });
-    const suctionPoints = new THREE.Points(
-      suctionGeo,
-      new THREE.PointsMaterial({
-        size: 0.21,
-        map: dotTex,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        fog: true
-      })
-    );
-    suctionPoints.renderOrder = 3;
-    vortexGroup.add(suctionPoints);
-
-    const vortexLight = new THREE.PointLight(0x0ea5e9, 1.15, 18, 1.5);
-    vortexLight.position.set(0, gy + 0.95, 0);
-    vortexGroup.add(vortexLight);
 
     const portalRef = {
       x: px,
@@ -12946,10 +12894,10 @@ class IslandOceanWorld {
       corePatchMesh,
       funnelMesh,
       uniforms,
-      suctionPoints,
-      suctionGeo,
-      suctionSeeds,
-      light: vortexLight,
+      suctionPoints: null,
+      suctionGeo: null,
+      suctionSeeds: null,
+      light: null,
       hitMesh: null
     };
     vortexGroup.traverse(c => {
@@ -14168,16 +14116,16 @@ class IslandOceanWorld {
           float panelDist = abs(fract(vUv.x * 8.0) - 0.5) * 2.0;
           float seam = smoothstep(0.88, 0.98, panelDist);
 
-          vec3 baseBottom = vec3(0.11, 0.16, 0.18);
-          vec3 baseMid    = vec3(0.24, 0.21, 0.18);
-          vec3 baseTop    = vec3(0.16, 0.14, 0.12);
+          vec3 baseBottom = vec3(0.15, 0.21, 0.24);
+          vec3 baseMid    = vec3(0.30, 0.27, 0.23);
+          vec3 baseTop    = vec3(0.21, 0.19, 0.16);
           vec3 clothCol = mix(baseBottom, baseMid, smoothstep(0.12, 0.68, vUv.y));
           clothCol = mix(clothCol, baseTop, smoothstep(0.75, 1.0, vUv.y));
           clothCol *= fold;
           clothCol = mix(clothCol, clothCol * 0.58, seam * 0.65);
 
-          float fogFactor = smoothstep(4.2, 25.0, vViewDepth);
-          clothCol = mix(clothCol, vec3(0.004, 0.012, 0.031), fogFactor);
+          float fogFactor = smoothstep(11.5, 48.0, vViewDepth);
+          clothCol = mix(clothCol, vec3(0.012, 0.051, 0.118), fogFactor);
 
           gl_FragColor = vec4(clothCol, 1.0);
         }
@@ -14186,20 +14134,20 @@ class IslandOceanWorld {
     shipRoot.add(new THREE.Mesh(sailGeo, sailMat));
     shipRoot.add(new THREE.Mesh(foreSailGeo, sailMat));
 
-    // 침몰선 갑판·선실만 아늑하게 밝히고 광장 바닥 멀리 새어 나가지 않도록 절제된 듀얼 톤 조명
-    const shipLight = new THREE.PointLight(0x22d3ee, 1.25, 14, 1.55);
+    // 침몰선 갑판·난간·선창·선미 발코니의 목재 결이 은은하고 아늑하게 드러나는 듀얼 톤 조명
+    const shipLight = new THREE.PointLight(0x22d3ee, 1.95, 22, 1.40);
     shipLight.position.set(0.0, 1.35, -0.15);
     shipRoot.add(shipLight);
 
-    const holdAmberLight = new THREE.PointLight(0xf59e0b, 1.45, 12, 1.55);
+    const holdAmberLight = new THREE.PointLight(0xf59e0b, 2.10, 18, 1.45);
     holdAmberLight.position.set(-0.22, 1.95, 1.05);
     shipRoot.add(holdAmberLight);
 
-    const cabinAmberLight = new THREE.PointLight(0xf59e0b, 1.25, 10, 1.6);
+    const cabinAmberLight = new THREE.PointLight(0xf59e0b, 1.75, 15, 1.50);
     cabinAmberLight.position.set(0.0, 2.05, -2.85);
     shipRoot.add(cabinAmberLight);
 
-    const sternGalleryLight = new THREE.PointLight(0xfbbf24, 1.25, 10, 1.6);
+    const sternGalleryLight = new THREE.PointLight(0xfbbf24, 1.75, 15, 1.50);
     sternGalleryLight.position.set(0.0, 2.0, -6.6);
     shipRoot.add(sternGalleryLight);
 
@@ -14937,10 +14885,10 @@ class IslandOceanWorld {
     const THREE = window.THREE;
     const rayGeo = new THREE.CylinderGeometry(3.2, 10.5, 36.0, 36, 1, true);
     const rayConfigs = [
-      { x: -13.5, y: -12.0, z: -8.8, op: 0.045, seed: 0.0, sx: 0.95, sz: 0.95 }, // 서북쪽 침몰선 갑판·보물상자 상공
-      { x: 2.5, y: -11.8, z: -2.0, op: 0.038, seed: 1.9, sx: 1.05, sz: 1.05 },   // 중앙 열린 심해 광장
-      { x: 13.5, y: -12.2, z: 3.5, op: 0.032, seed: 3.6, sx: 0.92, sz: 0.92 },   // 동쪽 발광 화원
-      { x: -2.5, y: -12.5, z: 10.5, op: 0.028, seed: 5.1, sx: 0.88, sz: 0.88 }   // 남쪽 진입 마당
+      { x: -13.5, y: -12.0, z: -8.8, op: 0.082, seed: 0.0, sx: 0.95, sz: 0.95 }, // 서북쪽 침몰선 갑판·보물상자 상공
+      { x: 2.5, y: -11.8, z: -2.0, op: 0.070, seed: 1.9, sx: 1.05, sz: 1.05 },   // 중앙 열린 심해 광장
+      { x: 13.5, y: -12.2, z: 3.5, op: 0.062, seed: 3.6, sx: 0.92, sz: 0.92 },   // 동쪽 발광 화원
+      { x: -2.5, y: -12.5, z: 10.5, op: 0.052, seed: 5.1, sx: 0.88, sz: 0.88 }   // 남쪽 진입 마당
     ];
     this._abyssGodRayUniforms = [];
     for (let i = 0; i < rayConfigs.length; i++) {
@@ -16003,7 +15951,7 @@ class IslandOceanWorld {
     this.realmGroups['sea_of_light'] = realm;
 
     // 0) 심해 수직 그라데이션 천공 스카이 돔 (반경 66.0m, BackSide, 수면 윤슬 물결 천정) & 전용 반구 보조광
-    const skyUniforms = { uTime: { value: 0 }, uDim: { value: 0.20 } };
+    const skyUniforms = { uTime: { value: 0 }, uDim: { value: 0.48 } };
     this._abyssSkyUniforms = skyUniforms;
     const skyDomeGeo = new THREE.SphereGeometry(66.0, 36, 24);
     const skyDomeMat = new THREE.ShaderMaterial({
@@ -16060,13 +16008,13 @@ class IslandOceanWorld {
     realm.add(abyssSkyDome);
     this.abyssSkyDomeMat = skyDomeMat;
 
-    const abyssHemiLight = new THREE.HemisphereLight(0x1e6091, 0x020813, 0.04);
+    const abyssHemiLight = new THREE.HemisphereLight(0x1e6091, 0x020813, 0.125);
     abyssHemiLight.position.set(0, 18, 0);
     realm.add(abyssHemiLight);
     this.abyssHemiLight = abyssHemiLight;
 
     // 동행·유영·빛 화답 생물의 생체발광이 다이버와 주변 해저를 비추는 무렉 상시 고정 PointLight (visible=true 고정, intensity만 조절)
-    const bioGlowLight = new THREE.PointLight(0x38bdf8, 0.0, 15, 1.55);
+    const bioGlowLight = new THREE.PointLight(0x38bdf8, 0.0, 22, 1.22);
     bioGlowLight.visible = true;
     bioGlowLight.position.set(0, -24, 0);
     realm.add(bioGlowLight);
@@ -19627,30 +19575,6 @@ class IslandOceanWorld {
     if (isPublic && this.abyssPortal) {
       if (this.abyssPortal.uniforms) {
         this.abyssPortal.uniforms.uTime.value = this.time;
-      }
-      if (this.abyssPortal.suctionGeo && this.abyssPortal.suctionSeeds) {
-        const posAttr = this.abyssPortal.suctionGeo.attributes.position;
-        const posArr = posAttr.array;
-        const seeds = this.abyssPortal.suctionSeeds;
-        const count = seeds.length >> 1;
-        const pCenterX = this.abyssPortal.x;
-        const pCenterZ = this.abyssPortal.z;
-        for (let i = 0; i < count; i++) {
-          const prog = (seeds[i * 2] + this.time * 0.20) % 1.0;
-          const u = 1.0 - prog;
-          const r = 0.20 + 5.35 * Math.pow(u, 1.22);
-          const theta = seeds[i * 2 + 1] + (5.4 / (u + 0.16)) - this.time * 1.15;
-          const lx = Math.cos(theta) * r;
-          const lz = Math.sin(theta) * r;
-          const floorY = this._getPublicGroundHeight(pCenterX + lx, pCenterZ + lz);
-          posArr[i * 3] = lx;
-          posArr[i * 3 + 1] = floorY + 0.10 + 0.22 * u + Math.sin(i + this.time * 2.1) * 0.03 * u;
-          posArr[i * 3 + 2] = lz;
-        }
-        posAttr.needsUpdate = true;
-      }
-      if (this.abyssPortal.light) {
-        this.abyssPortal.light.intensity = 1.15 + Math.sin(this.time * 1.8) * 0.22;
       }
     }
     if (isAbyss) {

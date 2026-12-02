@@ -1997,7 +1997,7 @@ class SeaCreaturesManager {
     }, 'top');
   }
 
-  // [v664 전면 교정] 실러캔스(Coelacanth): 둔각 주둥이(z=+0.72) ~ 두꺼운 꼬리자루 ~ 3엽 꼬리·가운데 돌출 소엽(z=-1.06) 완전 일체형 5-Bone 무봉제 지오메트리
+  // [v673 전면 재조각] 실러캔스(Coelacanth): 고생대 경사 갑주 두상·입매 홈·아가미 덮개판(z=+0.74) ~ 당당한 등마루 몸통 ~ 선명한 3엽 꼬리·돌출 보조엽(z=-1.08) 일체형 5-Bone 지오메트리
   _buildCoelacanthBodyGeo() {
     const THREE = window.THREE;
     const zSegs = 56;
@@ -2011,12 +2011,12 @@ class SeaCreaturesManager {
       return t * t * (3 - 2 * t);
     };
 
-    const minZ = -1.06;
-    const maxZ = 0.72;
+    const minZ = -1.08;
+    const maxZ = 0.74;
     const spanZ = maxZ - minZ;
 
     for (let iz = 0; iz <= zSegs; iz++) {
-      const u = iz / zSegs; // 0(3엽 꼬리 맨 끝) .. 1(둔각 주둥이 코끝)
+      const u = iz / zSegs; // 0(3엽 꼬리 맨 끝) .. 1(갑주 주둥이 코끝)
       for (let ir = 0; ir <= rSegs; ir++) {
         const theta = (ir / rSegs) * Math.PI * 2;
         const cosT = Math.cos(theta);
@@ -2027,53 +2027,57 @@ class SeaCreaturesManager {
         let pz = 0;
 
         if (u >= 0.30) {
-          // 1) 두꺼운 근육질 꼬리자루(z=-0.52) -> 당당한 몸통 -> 둔각 주둥이(z=+0.72)
+          // 1) 두꺼운 근육질 꼬리자루(z=-0.52) -> 우람한 등마루 몸통 -> 경사 이마 & 묵직한 하악의 고생대 두상(z=+0.74)
           const tBody = (u - 0.30) / 0.70; // 0 .. 1
-          pz = -0.52 + tBody * 1.24;
+          pz = -0.52 + tBody * 1.26;
 
-          // 뾰족한 로켓 원뿔 대신 코끝이 묵직하고 둥글납작하게 다물어진 둔각 주둥이(Blunt Snout)
-          const snoutCap = iz === zSegs
+          const snoutTaper = iz === zSegs
             ? 0.0002
-            : (tBody > 0.945 ? Math.pow(Math.max(0, (1.0 - tBody) / 0.055), 0.42) : 1.0);
+            : (tBody > 0.76 ? Math.pow(Math.max(0, (1.0 - tBody) / 0.24), 0.54) : 1.0);
 
-          const headZone = smooth01(0.62, 0.96, tBody);
-          const bodyArch = Math.sin(Math.pow(tBody, 0.86) * Math.PI);
-          const rawH = 0.135 + 0.106 * bodyArch + 0.014 * headZone * (1.0 - smooth01(0.88, 1.0, tBody));
-          const halfH = rawH * snoutCap;
+          const foreheadSlope = (sinT > 0)
+            ? (1.0 - 0.34 * smooth01(0.54, 0.98, tBody))
+            : (1.0 + 0.14 * smooth01(0.60, 0.88, tBody) * (1.0 - smooth01(0.90, 1.0, tBody)));
 
-          const centerY = -0.022 * headZone * snoutCap;
-          const dorsalSlope = 1.0
-            + (sinT >= 0 ? 0.065 : -0.035) * bodyArch
-            + (sinT >= 0 ? -0.115 : 0.075) * headZone;
+          const bodyArch = Math.sin(Math.pow(tBody, 0.78) * Math.PI);
+          const rawH = 0.142 + 0.128 * bodyArch;
+          const halfH = rawH * snoutTaper;
+          const centerY = -0.028 * smooth01(0.58, 0.96, tBody) * snoutTaper;
 
-          // 볼록한 아가미 덮개판(z ≈ +0.28, tBody ≈ 0.645) 및 묵직한 두상 두께
-          const operculumVol = 1.0 + 0.14 * Math.exp(-Math.pow((tBody - 0.645) / 0.10, 2.0)) * (0.35 + 0.65 * cosT * cosT);
-          const halfW = (0.068 + 0.066 * Math.sin(Math.pow(tBody, 0.82) * Math.PI) + 0.018 * headZone) * operculumVol * snoutCap;
+          // 단단한 아가미 덮개판(tBody≈0.63) 융기와 아가미 뒷틈(tBody≈0.705) 단차
+          const operculumRidge = 1.0
+            + 0.18 * Math.exp(-Math.pow((tBody - 0.63) / 0.075, 2.0)) * (0.4 + 0.6 * cosT * cosT)
+            - 0.05 * Math.exp(-Math.pow((tBody - 0.705) / 0.028, 2.0));
+
+          // 다물어진 큰 고대어 입매 홈(Jaw Cleft Groove: tBody 0.77~0.995, sinT≈-0.08)
+          const jawSpan = smooth01(0.76, 0.81, tBody) * (1.0 - smooth01(0.985, 1.0, tBody));
+          const jawGroove = 1.0 - 0.13 * jawSpan * Math.exp(-Math.pow((sinT + 0.08) / 0.068, 2.0));
+
+          const halfW = (0.072 + 0.070 * Math.sin(Math.pow(tBody, 0.80) * Math.PI) + 0.016 * smooth01(0.58, 0.92, tBody))
+            * operculumRidge * jawGroove * snoutTaper;
 
           px = cosT * halfW;
-          py = centerY + sinT * halfH * dorsalSlope;
+          py = centerY + sinT * halfH * foreheadSlope;
         } else {
-          // 2) 무봉제 일체형 3엽 꼬리지느러미 + 위·아래 오목 갈라짐 + 정중앙 돌출 보조 꼬리엽(Epicaudal lobe, z=-0.52 ~ -1.06)
-          const tTail = (0.30 - u) / 0.30; // 0(z=-0.52 꼬리자루) .. 1(꼬리 끝단)
-          const centerLobe = Math.exp(-Math.pow(sinT / 0.16, 2.0));
-          const cleftNotch = Math.exp(-Math.pow((Math.abs(sinT) - 0.27) / 0.095, 2.0));
+          // 2) 일체형 3엽 꼬리지느러미: 당당한 상·하 부채엽 + 깊은 V자 갈라짐(0.135) + 정중앙 돌출 보조 꼬리엽(Epicaudal lobe, +0.17 돌출)
+          const tTail = (0.30 - u) / 0.30; // 0(z=-0.52) .. 1(꼬리 끝단)
+          const centerLobe = Math.exp(-Math.pow(sinT / 0.155, 2.0));
+          const cleftNotch = Math.exp(-Math.pow((Math.abs(sinT) - 0.28) / 0.092, 2.0));
 
-          const reach = 0.40 + 0.14 * centerLobe * Math.pow(tTail, 0.35) - 0.092 * cleftNotch * Math.pow(tTail, 0.55);
+          const reach = 0.39 + 0.17 * centerLobe * Math.pow(tTail, 0.35) - 0.135 * cleftNotch * Math.pow(tTail, 0.55);
           pz = -0.52 - tTail * reach;
 
           const tipClose = iz === 0
             ? 0.0002
             : (tTail > 0.82 ? Math.pow(Math.max(0, (1.0 - tTail) / 0.18), 0.46) : 1.0);
 
-          // z=-0.52(halfH=0.135)에서 뒤로 갈수록 당당한 다이아몬드 부채꼴(z≈-0.76에서 halfH≈0.228)로 확장 후 중앙 소엽만 톡 돌출
-          const fanFlare = Math.sin(Math.min(1.0, Math.pow(tTail, 0.68) * 0.96) * Math.PI);
-          const rawTailH = (0.135 + 0.095 * fanFlare) * (1.0 - 0.56 * centerLobe * smooth01(0.50, 0.96, tTail));
+          const fanFlare = Math.sin(Math.min(1.0, Math.pow(tTail, 0.66) * 0.96) * Math.PI);
+          const rawTailH = (0.142 + 0.114 * fanFlare) * (1.0 - 0.56 * centerLobe * smooth01(0.48, 0.96, tTail));
           const halfH = rawTailH * tipClose;
 
-          // 두툼한 꼬리자루(0.068)에서 납작한 방사형 기조 부채 지느러미(0.012)로 매끄럽게 박막화
           const spineCore = Math.exp(-Math.pow(sinT / 0.22, 2.0));
           const blendThin = 1.0 - Math.pow(1.0 - tTail, 1.35);
-          const baseThin = 0.068 * (1.0 - blendThin) + (0.012 + 0.016 * spineCore) * blendThin;
+          const baseThin = 0.072 * (1.0 - blendThin) + (0.012 + 0.016 * spineCore) * blendThin;
           const rayRipple = 1.0 + 0.24 * Math.cos(sinT * 28.0) * smooth01(0.14, 0.85, tTail) * (1.0 - 0.45 * spineCore);
           const halfW = baseThin * rayRipple * tipClose;
 
@@ -2083,7 +2087,7 @@ class SeaCreaturesManager {
 
         positions.push(px, py, pz);
         const uTex = Math.max(0.0, Math.min(1.0, (pz - minZ) / spanZ));
-        const vTex = Math.max(0.02, Math.min(0.98, 0.5 + py / 0.52));
+        const vTex = Math.max(0.02, Math.min(0.98, 0.5 + py / 0.56));
         uvs.push(uTex, vTex);
       }
     }
@@ -7598,210 +7602,361 @@ class SeaCreaturesManager {
     return mat;
   }
 
-  // 실러캔스 전용 딥 슬레이트-네이비 자연 피부결 & 페더링 소프트 마블링 반점 512x256 다큐멘터리풍 스킨 재질
-  _drawCoelacanthArmorAndBlotches(ctx, x0, wSpan, h, blotchCount = 52, includeTailRays = false) {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0.00, '#121e2e');
-    g.addColorStop(0.32, '#1b2e45');
-    g.addColorStop(0.62, '#223852');
-    g.addColorStop(1.00, '#162538');
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, 0, wSpan, h);
-
-    // 은은한 수평 심해 암반 구름 음영
-    for (let cIdx = 0; cIdx < 6; cIdx++) {
-      const cx = x0 + ((cIdx * 97 + 41) % Math.max(24, wSpan));
-      const cy = 24 + ((cIdx * 67 + 19) % Math.max(24, h - 48));
-      const cr = 48 + (cIdx % 3) * 22;
-      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
-      cg.addColorStop(0.0, 'rgba(48, 82, 118, 0.16)');
-      cg.addColorStop(0.6, 'rgba(38, 66, 98, 0.07)');
-      cg.addColorStop(1.0, 'rgba(30, 52, 78, 0.0)');
-      ctx.fillStyle = cg;
+  // 실러캔스 전용 1024x512 프러시안 스틸 인디고 코스모이드 갑주 비늘 & 코모로 실러캔스 불규칙 산호/지의류 은청백 반점 + 밝은 전용 발광 맵(emissiveTex) 빌더
+  _drawCoelacanthArmorAndBlotches(ctx, x0, wSpan, h, rosetteCount = 68, includeTailRays = true, isEmissivePass = false) {
+    const scaleFactor = h / 256;
+    if (isEmissivePass) {
+      // 전용 발광 보조 맵: 어두운 검정이 아닌 중간 밝기 아쿠아 슬레이트(#6b93b8) 바탕으로 유영·화답 시 전신이 영롱하게 발광!
+      const eg = ctx.createLinearGradient(0, 0, 0, h);
+      eg.addColorStop(0.00, '#5d84aa');
+      eg.addColorStop(0.45, '#6b93b8');
+      eg.addColorStop(0.75, '#749dc2');
+      eg.addColorStop(1.00, '#5f87ad');
+      ctx.fillStyle = eg;
       ctx.fillRect(x0, 0, wSpan, h);
+    } else {
+      // 알베도 바탕: 깊은 프러시안 스틸 인디고 -> 코발트 슬레이트 -> 스틸 블루
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0.00, '#162c48');
+      g.addColorStop(0.30, '#1f3c62');
+      g.addColorStop(0.62, '#274973');
+      g.addColorStop(1.00, '#1d3654');
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, 0, wSpan, h);
+
+      // 심해 암반 구름 명암
+      for (let cIdx = 0; cIdx < 8; cIdx++) {
+        const cx = x0 + ((cIdx * 139 + 53) % Math.max(32, wSpan));
+        const cy = 20 * scaleFactor + ((cIdx * 83 + 29) % Math.max(32, h - 40 * scaleFactor));
+        const cr = (56 + (cIdx % 3) * 26) * scaleFactor;
+        const cg = ctx.createRadialGradient(cx, cy, 4 * scaleFactor, cx, cy, cr);
+        cg.addColorStop(0.0, 'rgba(64, 112, 162, 0.20)');
+        cg.addColorStop(0.55, 'rgba(42, 78, 118, 0.09)');
+        cg.addColorStop(1.0, 'rgba(22, 44, 72, 0.0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(x0, 0, wSpan, h);
+      }
     }
 
-    // 과장된 갑옷 테두리 없이 피부 속으로 자연스럽게 스며든 극미세 비늘 결
-    const cols = Math.max(10, Math.ceil(wSpan / 11.5));
-    for (let row = 0; row < 26; row++) {
-      const py = 5 + row * 9.8;
-      const xOff = (row % 2) * 5.8;
-      for (let col = 0; col <= cols; col++) {
-        const px = x0 + xOff + col * 11.6;
-        if (px > x0 + wSpan + 6) continue;
-        ctx.strokeStyle = 'rgba(8, 15, 26, 0.11)';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.arc(px, py, 5.4, -Math.PI * 0.36, Math.PI * 0.36);
-        ctx.stroke();
+    // 1) 엇갈린 기와 배열의 입체 다이아몬드-부채 코스모이드 갑주 비늘(Cosmoid Scales)
+    const stepX = 14.5 * scaleFactor;
+    const stepY = 11.2 * scaleFactor;
+    const rows = Math.ceil(h / stepY) + 1;
+    const headStartX = x0 + wSpan * (includeTailRays ? 0.73 : 0.92);
+    const tailFadeX = includeTailRays ? (x0 + wSpan * 0.20) : x0;
 
-        ctx.strokeStyle = 'rgba(148, 184, 218, 0.045)';
-        ctx.lineWidth = 0.6;
+    for (let row = 0; row < rows; row++) {
+      const py = 4 * scaleFactor + row * stepY;
+      const xOff = (row % 2) * (stepX * 0.5);
+      const cols = Math.ceil(wSpan / stepX) + 1;
+      for (let col = 0; col <= cols; col++) {
+        const px = x0 + xOff + col * stepX;
+        if (px < tailFadeX * 0.65 || px > headStartX) continue;
+        const scR = 6.8 * scaleFactor;
+
+        if (!isEmissivePass) {
+          // 비늘 안쪽 미세 입체 음영
+          const sg = ctx.createLinearGradient(px + scR * 0.5, py, px - scR * 0.9, py);
+          sg.addColorStop(0.0, 'rgba(12, 25, 44, 0.18)');
+          sg.addColorStop(0.65, 'rgba(48, 86, 128, 0.08)');
+          sg.addColorStop(1.0, 'rgba(148, 196, 238, 0.10)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(px, py, scR, Math.PI * 0.58, Math.PI * 1.42);
+          ctx.quadraticCurveTo(px + scR * 0.45, py, px + Math.cos(Math.PI * 0.58) * scR, py + Math.sin(Math.PI * 0.58) * scR);
+          ctx.fill();
+
+          // 비늘 경계 깊은 남색 그림자
+          ctx.strokeStyle = 'rgba(7, 15, 28, 0.28)';
+          ctx.lineWidth = 1.15 * scaleFactor;
+          ctx.beginPath();
+          ctx.arc(px, py, scR, Math.PI * 0.60, Math.PI * 1.40);
+          ctx.stroke();
+        }
+
+        // 뒷모서리 은청색 미세 광택 림
+        ctx.strokeStyle = isEmissivePass ? 'rgba(186, 230, 253, 0.26)' : 'rgba(165, 208, 245, 0.15)';
+        ctx.lineWidth = 0.85 * scaleFactor;
         ctx.beginPath();
-        ctx.arc(px - 0.4, py - 0.2, 4.9, -Math.PI * 0.30, Math.PI * 0.30);
+        ctx.arc(px - 0.7 * scaleFactor, py, scR * 0.92, Math.PI * 0.66, Math.PI * 1.34);
         ctx.stroke();
       }
     }
 
-    // 페인트 스탬프 같은 순백색 타원·테두리 선 없이 가장자리가 안개처럼 번지는 유기적 소프트 마블링 반점
-    for (let s = 0; s < blotchCount; s++) {
-      const minOffX = includeTailRays ? Math.floor(wSpan * 0.15) : 8;
-      const cx = x0 + minOffX + ((s * 83 + 23) % Math.max(16, wSpan - minOffX - 10));
-      const cy = 12 + ((s * 59 + 13) % Math.max(16, h - 24));
-      const isSpeckle = (s % 3 !== 0);
-      const subCount = isSpeckle ? (1 + (s % 2)) : (2 + (s % 3));
-      const coreAlpha = isSpeckle ? (0.24 + (s % 3) * 0.04) : (0.30 + (s % 3) * 0.04);
-      const midAlpha = coreAlpha * 0.42;
+    // 2) 머리·아가미 구간(우측 u > 0.72): 거친 고생대 두개골 골판 질감 & 아가미 덮개판(Operculum) 윤곽선 및 입매 음영
+    if (includeTailRays) {
+      const opX = x0 + wSpan * 0.765;
+      ctx.strokeStyle = isEmissivePass ? 'rgba(210, 242, 255, 0.42)' : 'rgba(9, 19, 35, 0.52)';
+      ctx.lineWidth = 2.4 * scaleFactor;
+      ctx.beginPath();
+      ctx.moveTo(opX, h * 0.20);
+      ctx.bezierCurveTo(opX - 18 * scaleFactor, h * 0.46, opX - 14 * scaleFactor, h * 0.68, opX + 8 * scaleFactor, h * 0.84);
+      ctx.stroke();
 
-      for (let m = 0; m < subCount; m++) {
-        const ang = s * 1.61 + m * 2.17;
-        const dist = m === 0 ? 0 : (2.2 + (m % 3) * 1.9);
-        const ox = cx + Math.cos(ang) * dist * 1.2;
-        const oy = cy + Math.sin(ang) * dist * 0.85;
-        const rad = isSpeckle
-          ? (2.0 + ((s + m * 2) % 4) * 0.5)
-          : (5.0 + ((s * 2 + m * 3) % 5) * 0.95);
-        const rg = ctx.createRadialGradient(ox, oy, rad * 0.12, ox, oy, rad);
-        rg.addColorStop(0.0, `rgba(170, 202, 230, ${coreAlpha.toFixed(3)})`);
-        rg.addColorStop(0.48, `rgba(122, 160, 198, ${midAlpha.toFixed(3)})`);
-        rg.addColorStop(1.0, 'rgba(86, 124, 164, 0.0)');
+      ctx.strokeStyle = isEmissivePass ? 'rgba(232, 248, 255, 0.55)' : 'rgba(165, 208, 245, 0.24)';
+      ctx.lineWidth = 1.2 * scaleFactor;
+      ctx.beginPath();
+      ctx.moveTo(opX - 2.2 * scaleFactor, h * 0.21);
+      ctx.bezierCurveTo(opX - 20 * scaleFactor, h * 0.46, opX - 16 * scaleFactor, h * 0.68, opX + 6 * scaleFactor, h * 0.83);
+      ctx.stroke();
+
+      // 다물어진 고대어 입매 라인 음영(u = 0.84 ~ 0.995, y ≈ 0.54h)
+      if (!isEmissivePass) {
+        ctx.strokeStyle = 'rgba(6, 14, 26, 0.62)';
+        ctx.lineWidth = 2.2 * scaleFactor;
+        ctx.beginPath();
+        ctx.moveTo(x0 + wSpan * 0.995, h * 0.545);
+        ctx.quadraticCurveTo(x0 + wSpan * 0.91, h * 0.565, x0 + wSpan * 0.835, h * 0.535);
+        ctx.stroke();
+
+        // 두개골 골판 미세 거친 결
+        for (let b = 0; b < 28; b++) {
+          const bx = headStartX + ((b * 43 + 11) % Math.max(16, Math.floor(wSpan - (headStartX - x0) - 8)));
+          const by = 14 * scaleFactor + ((b * 61 + 17) % Math.floor(h - 28 * scaleFactor));
+          ctx.strokeStyle = (b % 2 === 0) ? 'rgba(12, 24, 42, 0.24)' : 'rgba(148, 192, 232, 0.10)';
+          ctx.lineWidth = 0.9 * scaleFactor;
+          ctx.beginPath();
+          ctx.moveTo(bx - 5 * scaleFactor, by);
+          ctx.quadraticCurveTo(bx, by - 3 * scaleFactor, bx + 6 * scaleFactor, by + 1.5 * scaleFactor);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 3) 실제 코모로 실러캔스 특유의 불규칙 산호/지의류 은청백 로제트 반점(68개) + 바탕 침식 홈
+    const minBlotchX = includeTailRays ? Math.floor(wSpan * 0.14) : Math.floor(4 * scaleFactor);
+    const maxBlotchSpan = Math.max(20, wSpan - minBlotchX - Math.floor(12 * scaleFactor));
+    for (let s = 0; s < rosetteCount; s++) {
+      const h1 = Math.sin(s * 127.1 + 19.7) * 43758.5453;
+      const h2 = Math.sin(s * 269.5 + 41.3) * 43758.5453;
+      const rx01 = h1 - Math.floor(h1);
+      const ry01 = h2 - Math.floor(h2);
+      const cx = x0 + minBlotchX + rx01 * maxBlotchSpan;
+      const cy = 12 * scaleFactor + ry01 * (h - 24 * scaleFactor);
+
+      const isLarge = (s % 3 !== 2);
+      const lobeCnt = 4 + (s % 4); // 4~7개 비대칭 다각형·타원 로브 군집
+      const baseSc = (isLarge ? (1.02 + (s % 4) * 0.16) : (0.68 + (s % 3) * 0.12)) * scaleFactor;
+
+      for (let m = 0; m < lobeCnt; m++) {
+        const ang = s * 1.73 + m * (Math.PI * 2 / lobeCnt) + Math.sin(s + m * 2.1) * 0.42;
+        const dist = (m === 0 ? 0 : (2.6 + ((s + m * 3) % 4) * 1.45)) * baseSc;
+        const ox = cx + Math.cos(ang) * dist * 1.28;
+        const oy = cy + Math.sin(ang) * dist * 0.86;
+        const rx = (3.4 + ((s * 3 + m * 5) % 5) * 1.15) * baseSc;
+        const ry = (2.1 + ((s * 2 + m * 7) % 4) * 0.92) * baseSc;
+        const rot = (s * 0.61 + m * 1.13) % Math.PI;
+
         ctx.save();
         ctx.translate(ox, oy);
-        ctx.rotate((s * 0.47 + m * 0.83) % Math.PI);
-        ctx.scale(1.18, 0.82);
+        ctx.rotate(rot);
+        ctx.scale(1.0, ry / Math.max(0.5, rx));
+        const rg = ctx.createRadialGradient(0, 0, rx * 0.22, 0, 0, rx);
+        if (isEmissivePass) {
+          rg.addColorStop(0.00, 'rgba(240, 252, 255, 0.98)');
+          rg.addColorStop(0.62, 'rgba(224, 246, 255, 0.92)');
+          rg.addColorStop(0.86, 'rgba(165, 216, 248, 0.45)');
+          rg.addColorStop(1.00, 'rgba(107, 147, 184, 0.0)');
+        } else {
+          const coreA = isLarge ? 0.85 : 0.78;
+          rg.addColorStop(0.00, `rgba(220, 238, 252, ${coreA})`);
+          rg.addColorStop(0.58, `rgba(192, 220, 245, ${(coreA * 0.88).toFixed(2)})`);
+          rg.addColorStop(0.84, 'rgba(130, 175, 218, 0.32)');
+          rg.addColorStop(1.00, 'rgba(72, 114, 158, 0.0)');
+        }
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
+
+      // 큰 반점 내부에 바탕 남청색 작은 침식 홈 조각 1~2개를 덧칠해 찢어진 자연 지의류 얼룩 질감 완성!
+      if (isLarge) {
+        const notchCnt = 1 + (s % 2);
+        for (let n = 0; n < notchCnt; n++) {
+          const nAng = s * 2.3 + n * 2.8;
+          const nx = cx + Math.cos(nAng) * 1.8 * baseSc;
+          const ny = cy + Math.sin(nAng) * 1.3 * baseSc;
+          ctx.save();
+          ctx.translate(nx, ny);
+          ctx.rotate((s + n) * 0.9);
+          ctx.fillStyle = isEmissivePass ? '#6b93b8' : '#1e395d';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 1.9 * baseSc, 1.15 * baseSc, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
     }
 
-    // 일체형 3엽 꼬리지느러미 후단(좌측 u < 0.22): 굵은 흰 직선 없이 자연스러운 막 음영과 섬세한 세선 결만 표현
-    if (includeTailRays) {
-      const tailEndX = x0 + Math.floor(wSpan * 0.22);
-      const tg = ctx.createLinearGradient(tailEndX, 0, x0, 0);
-      tg.addColorStop(0.00, 'rgba(28, 48, 72, 0.0)');
-      tg.addColorStop(0.55, 'rgba(34, 58, 86, 0.36)');
-      tg.addColorStop(1.00, 'rgba(48, 78, 112, 0.55)');
-      ctx.fillStyle = tg;
-      ctx.fillRect(x0, 0, tailEndX - x0, h);
+    // 4) 작은 은백색 암석 파편 점(95개) 산포
+    const shardCount = includeTailRays ? 95 : 32;
+    for (let p = 0; p < shardCount; p++) {
+      const h1 = Math.sin(p * 311.7 + 73.1) * 43758.5453;
+      const h2 = Math.sin(p * 183.3 + 29.9) * 43758.5453;
+      const sx = x0 + (minBlotchX * 0.65) + (h1 - Math.floor(h1)) * (wSpan - minBlotchX * 0.72);
+      const sy = 8 * scaleFactor + (h2 - Math.floor(h2)) * (h - 16 * scaleFactor);
+      const sr = (1.3 + (p % 3) * 0.75) * scaleFactor;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate((p * 1.17) % Math.PI);
+      ctx.fillStyle = isEmissivePass
+        ? 'rgba(232, 248, 255, 0.94)'
+        : `rgba(212, 234, 250, ${(0.68 + (p % 3) * 0.08).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, sr * 1.35, sr * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
-      for (let r = 0; r < 24; r++) {
-        const ty = (r + 0.5) / 24;
-        const yRoot = h * 0.5 + (ty - 0.5) * h * 0.56;
+    // 5) 일체형 3엽 꼬리지느러미 후단(좌측 u < 0.24): 28가닥 입체 방사형 부채살 기조 & 은청색 미세 림
+    if (includeTailRays) {
+      const tailEndX = x0 + Math.floor(wSpan * 0.24);
+      if (!isEmissivePass) {
+        const tg = ctx.createLinearGradient(tailEndX, 0, x0, 0);
+        tg.addColorStop(0.00, 'rgba(25, 48, 76, 0.0)');
+        tg.addColorStop(0.55, 'rgba(20, 42, 68, 0.44)');
+        tg.addColorStop(0.92, 'rgba(38, 74, 114, 0.62)');
+        tg.addColorStop(1.00, 'rgba(148, 198, 238, 0.52)');
+        ctx.fillStyle = tg;
+        ctx.fillRect(x0, 0, tailEndX - x0, h);
+      }
+
+      for (let r = 0; r < 28; r++) {
+        const ty = (r + 0.5) / 28;
+        const yRoot = h * 0.5 + (ty - 0.5) * h * 0.54;
         const yTip = ty * h;
-        ctx.strokeStyle = r % 2 === 0 ? 'rgba(125, 165, 202, 0.15)' : 'rgba(12, 22, 36, 0.22)';
-        ctx.lineWidth = r % 2 === 0 ? 0.9 : 0.8;
+        if (isEmissivePass) {
+          ctx.strokeStyle = 'rgba(232, 248, 255, 0.88)';
+          ctx.lineWidth = 1.5 * scaleFactor;
+        } else {
+          ctx.strokeStyle = r % 2 === 0 ? 'rgba(156, 204, 242, 0.36)' : 'rgba(10, 22, 38, 0.34)';
+          ctx.lineWidth = (r % 2 === 0 ? 1.45 : 1.15) * scaleFactor;
+        }
         ctx.beginPath();
         ctx.moveTo(tailEndX, yRoot);
-        ctx.quadraticCurveTo((x0 + tailEndX) * 0.48, (yRoot + yTip) * 0.5, x0 + 2, yTip);
+        ctx.quadraticCurveTo((x0 + tailEndX) * 0.46, (yRoot + yTip) * 0.5, x0 + 2 * scaleFactor, yTip);
         ctx.stroke();
       }
     }
   }
 
   _getCoelacanthSkinMat() {
-    const key = 'coelacanth_skin_v670';
+    const key = 'coelacanth_skin_v673';
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
-    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
-      this._drawCoelacanthArmorAndBlotches(ctx, 0, w, h, 52, true);
+    const tex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
+      this._drawCoelacanthArmorAndBlotches(ctx, 0, w, h, 68, true, false);
+    });
+    const emissiveTex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
+      this._drawCoelacanthArmorAndBlotches(ctx, 0, w, h, 68, true, true);
     });
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
-      emissiveMap: tex,
-      emissive: new THREE.Color('#23456b'),
-      emissiveIntensity: 0.12,
-      roughness: 0.46,
-      metalness: 0.12
+      emissiveMap: emissiveTex,
+      emissive: new THREE.Color('#25507a'),
+      emissiveIntensity: 0.16,
+      roughness: 0.40,
+      metalness: 0.16
     });
     mat.skinning = true;
     if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(mat, { rimColor: '#93c5fd', rimStrength: 0.28, shadowLift: 0.08 });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#7dd3fc', rimStrength: 0.42, shadowLift: 0.14 });
     }
     this._skinMatCache.set(key, mat);
     return mat;
   }
 
-  // 실러캔스 육질 엽상 지느러미 & 제1등지느러미 전용 심리스 자연 그라데이션 재질 (하드 클리핑 경계선 완전 제거)
+  // 실러캔스 육질 엽상 지느러미 & 제1등지느러미 전용 고해상도 재질 (비늘·은청백 반점 자루 + 26가닥 방사형 부채살 기조 + 전용 발광 보조 맵!)
   _getCoelacanthLobeMat() {
-    const key = 'coelacanth_lobe_v670';
+    const key = 'coelacanth_lobe_v673';
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
-    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
-      // 자루(좌측)부터 지느러미 막(우측)까지 끊김 없이 이어지는 다크 슬레이트-네이비 바탕
-      const bg = ctx.createLinearGradient(0, 0, w, 0);
-      bg.addColorStop(0.00, '#16263a');
-      bg.addColorStop(0.38, '#1d324b');
-      bg.addColorStop(0.72, '#243e5c');
-      bg.addColorStop(1.00, '#2c4a6b');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
 
-      const vg = ctx.createLinearGradient(0, 0, 0, h);
-      vg.addColorStop(0.00, 'rgba(12, 22, 36, 0.28)');
-      vg.addColorStop(0.50, 'rgba(36, 62, 92, 0.0)');
-      vg.addColorStop(1.00, 'rgba(12, 22, 36, 0.24)');
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, w, h);
-
-      // 자루 쪽에 자연스럽게 흩어지며 막 쪽으로 서서히 사라지는 소프트 마블링 반점 16개
-      const lobeSpan = Math.floor(w * 0.44);
-      for (let s = 0; s < 16; s++) {
-        const cx = 10 + ((s * 61 + 17) % Math.max(16, lobeSpan - 18));
-        const cy = 16 + ((s * 47 + 19) % Math.max(16, h - 32));
-        const fadeOut = 1.0 - Math.max(0, (cx - lobeSpan * 0.55) / (lobeSpan * 0.5));
-        const alpha = (0.26 - (s % 3) * 0.04) * Math.max(0.25, fadeOut);
-        const rad = (s % 3 === 0) ? 6.2 : 3.2;
-        const rg = ctx.createRadialGradient(cx, cy, rad * 0.15, cx, cy, rad);
-        rg.addColorStop(0.0, `rgba(166, 198, 226, ${alpha.toFixed(3)})`);
-        rg.addColorStop(0.5, `rgba(118, 156, 194, ${(alpha * 0.42).toFixed(3)})`);
-        rg.addColorStop(1.0, 'rgba(84, 120, 158, 0.0)');
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.fill();
+    const drawLobePass = (ctx, w, h, isEmissivePass) => {
+      if (isEmissivePass) {
+        const eg = ctx.createLinearGradient(0, 0, w, 0);
+        eg.addColorStop(0.00, '#648cb2');
+        eg.addColorStop(0.55, '#729bc0');
+        eg.addColorStop(1.00, '#8ec2e6');
+        ctx.fillStyle = eg;
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        const bg = ctx.createLinearGradient(0, 0, w, 0);
+        bg.addColorStop(0.00, '#1c3556');
+        bg.addColorStop(0.42, '#234268');
+        bg.addColorStop(0.78, '#284d78');
+        bg.addColorStop(1.00, '#366494');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
       }
 
-      // 경계선 없이 부드럽게 피어나는 우측 지느러미 막 음영 및 섬세한 세선 기조 결
-      const rayStartX = Math.floor(w * 0.36);
-      const fg = ctx.createLinearGradient(rayStartX, 0, w, 0);
-      fg.addColorStop(0.00, 'rgba(36, 62, 92, 0.0)');
-      fg.addColorStop(0.55, 'rgba(52, 86, 122, 0.28)');
-      fg.addColorStop(1.00, 'rgba(76, 116, 156, 0.42)');
-      ctx.fillStyle = fg;
-      ctx.fillRect(rayStartX, 0, w - rayStartX, h);
+      // 좌측 육질 자루(0 ~ 0.46w) 비늘 결 & 불규칙 은청백 반점
+      const stalkW = Math.floor(w * 0.46);
+      this._drawCoelacanthArmorAndBlotches(ctx, 0, stalkW, h, 22, false, isEmissivePass);
 
-      for (let r = 0; r < 20; r++) {
-        const ty = (r + 0.5) / 20;
+      // 자루에서 부채꼴 지느러미 막으로 이어지는 심리스 그라데이션 & 26가닥 입체 방사형 기조 결
+      const rayStartX = Math.floor(w * 0.36);
+      if (!isEmissivePass) {
+        const fg = ctx.createLinearGradient(rayStartX, 0, w, 0);
+        fg.addColorStop(0.00, 'rgba(30, 56, 88, 0.0)');
+        fg.addColorStop(0.38, 'rgba(34, 64, 98, 0.72)');
+        fg.addColorStop(0.88, 'rgba(46, 84, 126, 0.86)');
+        fg.addColorStop(1.00, 'rgba(156, 206, 245, 0.72)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(rayStartX, 0, w - rayStartX, h);
+      } else {
+        const fgE = ctx.createLinearGradient(rayStartX, 0, w, 0);
+        fgE.addColorStop(0.00, 'rgba(107, 147, 184, 0.0)');
+        fgE.addColorStop(0.45, 'rgba(107, 147, 184, 0.78)');
+        fgE.addColorStop(1.00, 'rgba(186, 230, 253, 0.86)');
+        ctx.fillStyle = fgE;
+        ctx.fillRect(rayStartX, 0, w - rayStartX, h);
+      }
+
+      for (let r = 0; r < 26; r++) {
+        const ty = (r + 0.5) / 26;
         const y0 = h * 0.5 + (ty - 0.5) * h * 0.54;
         const y1 = ty * h;
-        ctx.strokeStyle = r % 2 === 0 ? 'rgba(130, 170, 206, 0.14)' : 'rgba(12, 22, 36, 0.20)';
-        ctx.lineWidth = r % 2 === 0 ? 0.9 : 0.8;
+        if (isEmissivePass) {
+          ctx.strokeStyle = 'rgba(232, 248, 255, 0.90)';
+          ctx.lineWidth = 1.4;
+        } else {
+          ctx.strokeStyle = r % 2 === 0 ? 'rgba(156, 204, 242, 0.36)' : 'rgba(12, 24, 42, 0.32)';
+          ctx.lineWidth = r % 2 === 0 ? 1.4 : 1.1;
+        }
         ctx.beginPath();
-        ctx.moveTo(rayStartX + 6, y0);
-        ctx.quadraticCurveTo((rayStartX + w) * 0.54, (y0 + y1) * 0.5, w - 3, y1);
+        ctx.moveTo(rayStartX + 4, y0);
+        ctx.quadraticCurveTo((rayStartX + w) * 0.54, (y0 + y1) * 0.5, w - 2, y1);
         ctx.stroke();
       }
+    };
+
+    const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
+      drawLobePass(ctx, w, h, false);
     });
+    const emissiveTex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
+      drawLobePass(ctx, w, h, true);
+    });
+
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
-      emissiveMap: tex,
-      emissive: new THREE.Color('#23456b'),
-      emissiveIntensity: 0.12,
-      roughness: 0.44,
-      metalness: 0.12,
+      emissiveMap: emissiveTex,
+      emissive: new THREE.Color('#25507a'),
+      emissiveIntensity: 0.16,
+      roughness: 0.40,
+      metalness: 0.15,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.95,
       side: THREE.DoubleSide
     });
     if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(mat, { rimColor: '#93c5fd', rimStrength: 0.25, shadowLift: 0.08 });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#7dd3fc', rimStrength: 0.42, shadowLift: 0.14 });
     }
     this._skinMatCache.set(key, mat);
     return mat;
@@ -8624,6 +8779,121 @@ class SeaCreaturesManager {
     }
   }
 
+  // 실러캔스 전용: 골격 안와 링 + 심해 반사판(Tapetum Lucidum) 홍채 + 샴페인 시안-골드 내측 링 + 깊은 수정체 동공 + 예리한 수중 각막 반사광!
+  _addCoelacanthAncientEyes(parent, bodyGeo) {
+    const THREE = window.THREE;
+    if (!parent) return;
+    const targetY = 0.036;
+    const targetZ = 0.51;
+    let surfX = 0.098;
+    const nrm = new THREE.Vector3(0.86, 0.16, 0.48).normalize();
+
+    if (bodyGeo && bodyGeo.attributes && bodyGeo.attributes.position) {
+      const pos = bodyGeo.attributes.position;
+      const nor = bodyGeo.attributes.normal;
+      let bestScore = Infinity;
+      let bestIdx = -1;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        if (vx <= 0.03) continue;
+        const dy = pos.getY(i) - targetY;
+        const dz = pos.getZ(i) - targetZ;
+        const score = dy * dy * 1.15 + dz * dz;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        surfX = pos.getX(bestIdx);
+        if (nor) {
+          const nx = Math.max(0.42, Math.abs(nor.getX(bestIdx)));
+          const ny = nor.getY(bestIdx) * 0.55;
+          const nz = nor.getZ(bestIdx) * 0.72;
+          nrm.set(nx, ny, nz).normalize();
+        }
+      }
+    }
+
+    if (!this._coelacanthEyeMats) {
+      const orbitalMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#10233b'),
+        roughness: 0.42,
+        metalness: 0.25
+      });
+      orbitalMat.userData = { skipBioGlowClone: true };
+
+      const tapetumIrisMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#a5f3fc'),
+        emissive: new THREE.Color('#38bdf8'),
+        emissiveIntensity: 0.58,
+        roughness: 0.16,
+        metalness: 0.35
+      });
+      tapetumIrisMat.userData = { skipBioGlowClone: true };
+
+      const innerGoldRingMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#fef08a'),
+        emissive: new THREE.Color('#bae6fd'),
+        emissiveIntensity: 0.42,
+        roughness: 0.18,
+        metalness: 0.28
+      });
+      innerGoldRingMat.userData = { skipBioGlowClone: true };
+
+      const pupilMat = new THREE.MeshPhongMaterial({
+        color: new THREE.Color('#040b16'),
+        specular: new THREE.Color('#ffffff'),
+        shininess: 160
+      });
+
+      const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      this._coelacanthEyeMats = { orbitalMat, tapetumIrisMat, innerGoldRingMat, pupilMat, glintMat };
+    }
+
+    const mats = this._coelacanthEyeMats;
+    const unitZ = new THREE.Vector3(0, 0, 1);
+
+    for (const side of [-1, 1]) {
+      const eg = new THREE.Group();
+      eg.userData.keepEyeRig = true;
+      eg.userData.noAutoCompact = true;
+      const sideN = new THREE.Vector3(side * nrm.x, nrm.y, nrm.z).normalize();
+      eg.position.set(
+        side * surfX - sideN.x * 0.005,
+        targetY,
+        targetZ
+      );
+      eg.quaternion.setFromUnitVectors(unitZ, sideN);
+
+      const orbitalRim = new THREE.Mesh(this._geos.sphereLow, mats.orbitalMat);
+      orbitalRim.scale.set(0.092, 0.078, 0.026);
+      eg.add(orbitalRim);
+
+      const iris = new THREE.Mesh(this._geos.sphere, mats.tapetumIrisMat);
+      iris.scale.set(0.074, 0.064, 0.030);
+      iris.position.z = 0.002;
+      eg.add(iris);
+
+      const innerRing = new THREE.Mesh(this._geos.sphereLow, mats.innerGoldRingMat);
+      innerRing.scale.set(0.056, 0.049, 0.032);
+      innerRing.position.z = 0.003;
+      eg.add(innerRing);
+
+      const pupil = new THREE.Mesh(this._geos.sphereLow, mats.pupilMat);
+      pupil.scale.set(0.044, 0.040, 0.034);
+      pupil.position.z = 0.004;
+      eg.add(pupil);
+
+      const glint = new THREE.Mesh(this._geos.sphereLow, mats.glintMat);
+      glint.scale.set(0.015, 0.011, 0.036);
+      glint.position.set(-side * 0.013, 0.011, 0.005);
+      eg.add(glint);
+
+      parent.add(eg);
+    }
+  }
+
   // 가시복·복섬·황복 전용: 실제 pufferBody 정점 배열에서 외피 표면 좌표를 정밀 샘플링해 뿌리 원점 가시 식재!
   _attachPufferSurfaceSpines(parent, anim, opts = {}) {
     const THREE = window.THREE;
@@ -9372,14 +9642,14 @@ class SeaCreaturesManager {
       anim.tailTipBone = b3;
       anim.tailPivot = b4;
 
-      // ① 제1등지느러미 (등 앞쪽 중앙 월드 z ≈ +0.11, 단일 1개 — 8줄 방사형 가시 기조 부채 지느러미)
+      // ① 제1등지느러미 (등 앞쪽 중앙 월드 z ≈ +0.11, 단일 1개 — 방사형 가시 기조 부채 지느러미)
       const dorsal1 = new THREE.Mesh(this._geos.coelacanthFirstDorsalGeo || this._geos.falcateDorsal, lobeMat);
-      dorsal1.position.set(0, 0.218, 0.07); // b1(z=0.04) + 0.07 = 월드 z +0.11
+      dorsal1.position.set(0, 0.232, 0.07); // b1(z=0.04) + 0.07 = 월드 z +0.11
       b1.add(dorsal1);
 
       // ② 제2등지느러미 (등 뒤쪽 월드 z ≈ -0.24, 단일 1개 — 두툼한 비늘 자루 + 부채 패들막)
       const d2Pivot = new THREE.Group();
-      d2Pivot.position.set(0, 0.166, 0.02); // b2(z=-0.26) + 0.02 = 월드 z -0.24
+      d2Pivot.position.set(0, 0.174, 0.02); // b2(z=-0.26) + 0.02 = 월드 z -0.24
       const d2Stalk = new THREE.Mesh(this._geos.coelacanthLobeFinGeo, lobeMat);
       d2Stalk.scale.set(0.95, 0.95, 0.98);
       d2Stalk.rotation.x = 0.54;
@@ -9387,9 +9657,9 @@ class SeaCreaturesManager {
       b2.add(d2Pivot);
       anim.d2Pivot = d2Pivot;
 
-      // ⑤ 뒷지느러미 / 항문지느러미 (배 뒤쪽 정중앙 월드 z ≈ -0.27, y ≈ -0.160, 단일 1개)
+      // ⑤ 뒷지느러미 / 항문지느러미 (배 뒤쪽 정중앙 월드 z ≈ -0.27, 단일 1개)
       const analPivot = new THREE.Group();
-      analPivot.position.set(0, -0.160, -0.01); // b2(z=-0.26) + (-0.01) = 월드 z -0.27
+      analPivot.position.set(0, -0.168, -0.01); // b2(z=-0.26) + (-0.01) = 월드 z -0.27
       const analStalk = new THREE.Mesh(this._geos.coelacanthLobeFinGeo, lobeMat);
       analStalk.scale.set(0.92, 0.92, 0.95);
       analStalk.rotation.x = -0.52;
@@ -9400,7 +9670,7 @@ class SeaCreaturesManager {
       // ③ 가슴지느러미 1쌍 (아가미판 바로 뒤 아래 월드 z ≈ +0.23) & ④ 배지느러미 1쌍 (배 중앙 월드 z ≈ -0.05)
       for (const side of [-1, 1]) {
         const pecPiv = new THREE.Group();
-        pecPiv.position.set(side * 0.126, -0.112, -0.09); // b0(0.32) + (-0.09) = 월드 z +0.23
+        pecPiv.position.set(side * 0.128, -0.118, -0.09); // b0(0.32) + (-0.09) = 월드 z +0.23
         const pecMesh = new THREE.Mesh(this._geos.coelacanthLobeFinGeo, lobeMat);
         pecMesh.scale.set(1.0, 1.0, 1.05);
         pecMesh.rotation.y = side * 0.42;
@@ -9410,7 +9680,7 @@ class SeaCreaturesManager {
         if (side < 0) anim.finL = pecPiv; else anim.finR = pecPiv;
 
         const pelPiv = new THREE.Group();
-        pelPiv.position.set(side * 0.104, -0.168, -0.09); // b1(0.04) + (-0.09) = 월드 z -0.05
+        pelPiv.position.set(side * 0.106, -0.174, -0.09); // b1(0.04) + (-0.09) = 월드 z -0.05
         const pelMesh = new THREE.Mesh(this._geos.coelacanthLobeFinGeo, lobeMat);
         pelMesh.scale.setScalar(0.95);
         pelMesh.rotation.y = side * 0.34;
@@ -9421,18 +9691,11 @@ class SeaCreaturesManager {
         if (side < 0) anim.pelvicL = pelPiv; else anim.pelvicR = pelPiv;
       }
 
-      // 주둥이 옆면에 단정하게 녹아드는 고생대 은청록 반사 눈매
+      // 주둥이 경사면 측면에 빈틈없이 밀착되는 고생대 심해 반사광 눈매(_addCoelacanthAncientEyes)
       const headEyeAnchor = new THREE.Group();
       headEyeAnchor.position.set(0, 0, -0.32);
       b0.add(headEyeAnchor);
-      this._addNaturalAnimalEyes(headEyeAnchor, coeBodyGeo, 0.046, 0.50, {
-        radius: 0.032,
-        lidHex: '#233f63',
-        irisHex: '#6c9ec2',
-        pupilHex: '#0a192f',
-        irisGlow: 0.24,
-        fallbackX: 0.106
-      });
+      this._addCoelacanthAncientEyes(headEyeAnchor, coeBodyGeo);
 
     } else if (sh === 'eel' || sh === 'eel_short' || sh === 'ribbon') {
       if (sh === 'eel_short') {
@@ -14983,7 +15246,7 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v80|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v673|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
@@ -15030,7 +15293,7 @@ class SeaCreaturesManager {
       ? opts.overrideShowColor
       : this._shouldRenderColorThumbnail(fish, discovered);
     const forceLive = Boolean(opts && opts.forceLiveRender);
-    const cacheKey = `v80|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const cacheKey = `v673|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
     if (!(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }
@@ -21359,7 +21622,7 @@ class SeaCreaturesManager {
     const THREE = window.THREE;
     const inAbyss = this.activeSpace === 'sea_of_light';
     const isBuddyNow = Boolean(opts && opts.isBuddy);
-    const isSwimPartnerNow = Boolean(opts && opts.isSwimPartner);
+    const isSwimPartnerNow = Boolean((opts && opts.isSwimPartner) || c._isRiddenByLocalPlayer);
     const sid = (c.spec && c.spec.id) || c.speciesId || '';
 
     // 2D 빌보드 평면 스프라이트가 3D 생물 메쉬를 가로지르며 반원 절단면을 만들지 않도록 영구 비활성화
@@ -21367,7 +21630,7 @@ class SeaCreaturesManager {
     if (c._bioCoreSprite && c._bioCoreSprite.visible) c._bioCoreSprite.visible = false;
     if (c._glowReplySprite && c._glowReplySprite.visible) c._glowReplySprite.visible = false;
 
-    // 1) 통합 생체발광 강도(bioGlowLevel) 산출: 단짝 동행 / 함께 유영 / 빛 신호 화답 단일 파이프라인
+    // 1) 통합 생체발광 강도(bioGlowLevel) 산출: 단짝 동행 / 함께·탑승 유영 / 빛 신호 화답 단일 파이프라인
     let replyProg = 0;
     let replyEnv = 0;
     let elapsedReply = 0;
@@ -21382,15 +21645,16 @@ class SeaCreaturesManager {
       const rawSin = Math.max(0, Math.sin(replyProg * Math.PI));
       replyEnv = Math.pow(rawSin, 0.72);
       if (c._glowReplyT > 0) {
-        replyGlow = 1.45 * replyEnv;
+        replyGlow = 1.65 * replyEnv;
       }
     }
 
     let bioGlowLevel = 0;
     if (inAbyss) {
       const breath = 0.5 + 0.5 * Math.sin((elapsed * Math.PI * 2.0) / 2.8 + (c.phase || 0));
-      const partnerGlow = 0.82 + 0.18 * breath;
-      const buddyGlow = 0.65 + 0.15 * breath;
+      const isBoosting = Boolean(isSwimPartnerNow && (c._rideSpeedMult || 1) > 1.8);
+      const partnerGlow = (isBoosting ? 1.38 : 1.08) + 0.22 * breath;
+      const buddyGlow = 0.78 + 0.18 * breath;
       const followGlow = isSwimPartnerNow ? partnerGlow : (isBuddyNow ? buddyGlow : 0);
       bioGlowLevel = Math.max(followGlow, replyGlow);
     }
@@ -21404,10 +21668,10 @@ class SeaCreaturesManager {
         glowCol.set(this._getSpeciesAbyssGlowHex(c));
       }
 
-      // (A) 3D 생물 곡면 자체 머티리얼 발광(emissive)만 은은히 높여 백화·반원 절단 없이 입체 발광 구현
+      // (A) 3D 생물 곡면 자체 머티리얼 발광(emissive)을 풍부하게 높여 탑승·유영·화답 시 입체 생체발광 구현
       const matEntries = this._ensureCreatureBioGlowMaterials(c);
-      const lerpFactor = Math.min(0.75, bioGlowLevel * 0.55);
-      const addEmissiveInt = bioGlowLevel * 0.65;
+      const lerpFactor = Math.min(0.88, bioGlowLevel * 0.68);
+      const addEmissiveInt = bioGlowLevel * 0.95;
       for (let i = 0; i < matEntries.length; i++) {
         const entry = matEntries[i];
         entry.mat.emissive.copy(entry.origEmissive).lerp(glowCol, lerpFactor);
