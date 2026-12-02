@@ -16543,14 +16543,14 @@ class SeaCreaturesManager {
 
       // 같은 종 해달 파트너 자동 연결
       let partner = c._otterPartner;
-      if (!partner || !partner.root || partner === this.buddyCreature || partner._isRiddenByLocalPlayer) {
+      if (!partner || !partner.root || partner === this.buddyCreature || partner._isRiddenByLocalPlayer || partner._hasSwumWithPlayer) {
         partner = null;
-        if (c.schoolLeader && c.schoolLeader !== c && c.schoolLeader.speciesId === 'seaotter' && c.schoolLeader !== this.buddyCreature) {
+        if (c.schoolLeader && c.schoolLeader !== c && c.schoolLeader.speciesId === 'seaotter' && c.schoolLeader !== this.buddyCreature && !c.schoolLeader._hasSwumWithPlayer) {
           partner = c.schoolLeader;
         } else if (Array.isArray(activeList)) {
           for (let i = 0; i < activeList.length; i++) {
             const other = activeList[i];
-            if (other && other !== c && other.speciesId === 'seaotter' && other !== this.buddyCreature && !other._isRiddenByLocalPlayer && (!other._otterPartner || other._otterPartner === c)) {
+            if (other && other !== c && other.speciesId === 'seaotter' && other !== this.buddyCreature && !other._isRiddenByLocalPlayer && !other._hasSwumWithPlayer && (!other._otterPartner || other._otterPartner === c)) {
               partner = other;
               break;
             }
@@ -18448,6 +18448,50 @@ class SeaCreaturesManager {
     return (rawScale >= 2.1 || effectiveScale >= 2.2);
   }
 
+  _syncDetachedSchoolMemberState(c) {
+    if (!c || !c.root) return;
+    c._hasSwumWithPlayer = true;
+    c._wasDisplaced = false;
+    c._buddyFollowYaw = c.root.rotation.y;
+    c._travelYaw = c.root.rotation.y;
+    c.baseDepth = c.root.position.y;
+    c._swimStartDepth = c.root.position.y;
+    if (c._inAbyssRealm) {
+      if (typeof this._pickNextAbyssWaypoint === 'function') {
+        this._pickNextAbyssWaypoint(c);
+      }
+      return;
+    }
+    if (c.spec && c.spec.shape !== 'penguin') {
+      c.centerOffset = null;
+      c.burrowAnchor = null;
+      c.kelpClusterAnchor = null;
+      c.coralClusterAnchor = null;
+      c.restAnchor = null;
+    }
+    const ox = c.centerOffset ? c.centerOffset.x : 0;
+    const oz = c.centerOffset ? c.centerOffset.z : 0;
+    const rx = c.root.position.x - ox;
+    const rz = c.root.position.z - oz;
+    const rCur = Math.hypot(rx, rz);
+    if (rCur > 0.5) {
+      const curAng = Math.atan2(rz, rx);
+      const fwdX = Math.sin(c.root.rotation.y);
+      const fwdZ = Math.cos(c.root.rotation.y);
+      const tanPosX = -Math.sin(curAng);
+      const tanPosZ = Math.cos(curAng);
+      c.dir = (fwdX * tanPosX + fwdZ * tanPosZ) >= 0 ? 1 : -1;
+      c.angle = curAng;
+      c.baseAngle = curAng;
+      c.orbitR = c.centerOffset ? Math.max(4.5, rCur) : Math.max(22.5, Math.min(148.0, rCur));
+      c._needsOrbitSyncFromPos = true;
+      c._needsAngleOffsetSync = true;
+      c._postSwimSmoothTimer = 2.5;
+      c._posSyncedOnce = true;
+      c._syncBaseDepthFromCurrentY = true;
+    }
+  }
+
   update(dt, elapsed, playerState) {
     this._frameStamp = ((this._frameStamp || 0) + 1) | 0;
     if (window.Game && window.Game._bioSwimTimeUniform) {
@@ -19247,8 +19291,9 @@ class SeaCreaturesManager {
           c._isRiddenByLocalPlayer ||
           (playerState && playerState.followingCreature === c)
         );
+        const blockPublicWildAnchorPull = Boolean(this.activeSpace === 'public' && c._hasSwumWithPlayer);
         let wildMoved = false;
-        if (!isBuddy && !isApproachedOrSwumByPlayer && !c.isAmbientRealmCreature && horizDistSqToPlayer < 45 * 45) {
+        if (!isBuddy && !isApproachedOrSwumByPlayer && !blockPublicWildAnchorPull && !c.isAmbientRealmCreature && horizDistSqToPlayer < 45 * 45) {
           wildMoved = this._updateWildEcologyMove(c, dt, elapsed, playerState, activeList);
         } else {
           c._wildState = null;
@@ -19297,6 +19342,7 @@ class SeaCreaturesManager {
           }
         if (c.schoolLeader && (c._hasSwumWithPlayer || !c.schoolLeader.root || c.schoolLeader._simActive === false || this.buddyCreature === c.schoolLeader)) {
           c.schoolLeader = null;
+          this._syncDetachedSchoolMemberState(c);
         }
         if (!isSwimmingTogether && c.schoolLeader && c.schoolLeader.root) {
           const leader = c.schoolLeader;
@@ -19304,6 +19350,7 @@ class SeaCreaturesManager {
           const ldz = curPos.z - leader.root.position.z;
           if (!leader._isRiddenByLocalPlayer && ldx * ldx + ldz * ldz > 14.0 * 14.0) {
             c.schoolLeader = null;
+            this._syncDetachedSchoolMemberState(c);
           }
         }
 
@@ -19314,6 +19361,10 @@ class SeaCreaturesManager {
             continue;
           }
           c.root.visible = true;
+          c._wasDisplaced = true;
+          if (isSchoolWithSwimPartner) {
+            c._swamInPartnerSchool = true;
+          }
           c.aiBehavior = isSwimmingTogether ? 'swimming_together' : 'schooling';
           curSpeedMult = (leader._curSpeedMult || 1.0) * (0.88 + Math.sin(elapsed * 1.35 + c.phase) * 0.16);
           const lPos = leader.root.position;
@@ -19782,13 +19833,28 @@ class SeaCreaturesManager {
                 : (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta')
             );
             const isWildDeepGiant = isOceanDietNow && isWildLargeDeep && this._isDeepGiantSpecies(c.spec, specBaseScale, sizeScale);
+            const curGroundAtPos = this._getCachedGroundY(c, curPos.x, curPos.z);
             const minWildOrbitR = c._inAbyssRealm
               ? 1.8
               : ((isSwimmingTogether || c._hasSwumWithPlayer)
-                  ? (c.centerOffset ? 5.5 : (this._getCachedGroundY(c, curPos.x, curPos.z) < -1.6 ? 23.5 : 26.8))
+                  ? (c.centerOffset ? 5.5 : (curGroundAtPos < -1.15 ? 22.5 : 25.5))
                   : (isWildLargeDeep
                       ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
                       : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0))));
+            const maxOrbitCap = c._inAbyssRealm ? 33.5 : (c._hasSwumWithPlayer ? 148.0 : 82.0);
+            const fHarm = c.ambientFreq2 || 2;
+
+            // [v678 핵심] 반드시 denom / syncedAngle 계산보다 먼저 현재 좌표 기준 c.orbitR을 역산하여 다음 프레임 denom*elapsed 각도 폭발을 원천 차단!
+            if (c._needsOrbitSyncFromPos) {
+              c._needsOrbitSyncFromPos = false;
+              const ox = c.centerOffset ? c.centerOffset.x : 0;
+              const oz = c.centerOffset ? c.centerOffset.z : 0;
+              const curRad = Math.hypot(curPos.x - ox, curPos.z - oz);
+              const preRadWave = Math.sin((c.angle || 0) * fHarm + c.phase) * (c.wanderR1 || 1.8)
+                + Math.cos(elapsed * 0.29 + c.phase * 1.9) * (c.wanderR2 || 0.9);
+              c.orbitR = Math.max(minWildOrbitR, Math.min(maxOrbitCap, curRad - preRadWave));
+            }
+
             const activeCruiseRadius = Math.max(minWildOrbitR, c.orbitR);
             const angularVel = isSchoolWithSwimPartner
               ? ((3.85 * (0.94 + 0.12 * Math.sin(elapsed * 1.6 + c.phase))) * c.dir) / Math.max(4.2, activeCruiseRadius)
@@ -19818,24 +19884,16 @@ class SeaCreaturesManager {
               c._needsAngleOffsetSync = false;
               c._swimPartnerAngleOffset = c.angle - syncedAngle;
             }
-            if (isSchoolWithSwimPartner) {
+            // [v678 핵심] 유영 중이거나 한 번이라도 플레이어와 함께 유영한 생물은 서버 누적 초(elapsed) 곱셈식 대신 순수 연속 각속도 적분으로만 전진 (각도 점프 0.0000 보장!)
+            if (isSchoolWithSwimPartner || c._hasSwumWithPlayer) {
               c.angle += angularVel * dt;
               c._swimPartnerAngleOffset = c.angle - syncedAngle;
             } else {
               c.angle = syncedAngle + (c._swimPartnerAngleOffset || 0);
             }
 
-            const fHarm = c.ambientFreq2 || 2;
             const radWave = Math.sin(c.angle * fHarm + c.phase) * (c.wanderR1 || 1.8)
               + Math.cos(elapsed * 0.29 + c.phase * 1.9) * (c.wanderR2 || 0.9);
-            const maxOrbitCap = c._inAbyssRealm ? 33.5 : (c._hasSwumWithPlayer ? 148.0 : 82.0);
-            if (c._needsOrbitSyncFromPos) {
-              c._needsOrbitSyncFromPos = false;
-              const ox = c.centerOffset ? c.centerOffset.x : 0;
-              const oz = c.centerOffset ? c.centerOffset.z : 0;
-              const curRad = Math.hypot(curPos.x - ox, curPos.z - oz);
-              c.orbitR = Math.max(minWildOrbitR, Math.min(maxOrbitCap, curRad - radWave));
-            }
             const dynR = Math.min(
               c._inAbyssRealm ? 35.0 : (c._hasSwumWithPlayer ? 155.0 : 92.0),
               Math.max(
@@ -19871,24 +19929,14 @@ class SeaCreaturesManager {
             c.root.visible = true;
 
             let gY = this._getCachedGroundY(c, cx, cz);
-            if (!c._inAbyssRealm && (isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.85) {
+            if (!c._inAbyssRealm && (isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.45) {
+              // 2.5초 뒤 갑자기 +11m 점프시키던 루프를 폐기하고 언제나 초당 2.2m 이하로 부드럽게 깊은 물 쪽으로 유도
               const pushAng = Math.atan2(cz, cx);
-              if ((c._postSwimSmoothTimer || 0) > 0) {
-                const gentleR = Math.hypot(cx, cz) + dt * 2.5;
-                cx = Math.cos(pushAng) * gentleR;
-                cz = Math.sin(pushAng) * gentleR;
-                gY = this._getCachedGroundY(c, cx, cz);
-                c.orbitR = Math.max(c.orbitR, gentleR - radWave);
-              } else {
-                let testR = Math.max(27.5, Math.hypot(cx, cz));
-                for (let step = 0; step < 5 && gY > -1.85; step++) {
-                  testR += 2.2;
-                  cx = Math.cos(pushAng) * testR;
-                  cz = Math.sin(pushAng) * testR;
-                  gY = this._getCachedGroundY(c, cx, cz);
-                }
-                c.orbitR = Math.max(c.orbitR, testR - radWave);
-              }
+              const gentleR = Math.hypot(cx, cz) + dt * 2.2;
+              cx = Math.cos(pushAng) * gentleR;
+              cz = Math.sin(pushAng) * gentleR;
+              gY = this._getCachedGroundY(c, cx, cz);
+              c.orbitR = Math.max(c.orbitR, gentleR - radWave);
             }
             const partnerAtSurface = Boolean(!c._inAbyssRealm && isSchoolWithSwimPartner && playerState && playerState.waterState === 'surface');
             const isDolphinVertWave = Boolean(!c._inAbyssRealm && c.spec && (c.spec.shape === 'dolphin' || c.spec.shape === 'porpoise'));
@@ -19940,7 +19988,7 @@ class SeaCreaturesManager {
               c._postSwimSmoothTimer = Math.max(0, c._postSwimSmoothTimer - dt);
             }
             const snapDistSq = (cx - curPos.x) * (cx - curPos.x) + (cz - curPos.z) * (cz - curPos.z);
-            if (!c._posSyncedOnce || ((c._postSwimSmoothTimer || 0) <= 0 && snapDistSq > 18.0 * 18.0)) {
+            if (!c._posSyncedOnce || (!c._hasSwumWithPlayer && (c._postSwimSmoothTimer || 0) <= 0 && snapDistSq > 18.0 * 18.0)) {
               c._posSyncedOnce = true;
               curPos.set(cx, cy, cz);
               const initNextA = c.angle + (c.dir > 0 ? 0.05 : -0.05);
@@ -19956,12 +20004,19 @@ class SeaCreaturesManager {
             }
             if (this.activeSpace === 'public' && !c.isAmbientRealmCreature && c.spec && c.spec.shape !== 'seabird' && !c.penguinOnIce) {
               const curR = Math.hypot(curPos.x, curPos.z);
-              const deepEnoughHere = c._hasSwumWithPlayer && this._getCachedGroundY(c, curPos.x, curPos.z) < -1.6;
-              const minSeaR = deepEnoughHere ? 23.2 : Math.max(25.0, 22.8 + sizeScale * 1.4);
+              const curGYHere = this._getCachedGroundY(c, curPos.x, curPos.z);
+              const deepEnoughHere = c._hasSwumWithPlayer && curGYHere < -1.15;
+              const minSeaR = deepEnoughHere ? 22.2 : Math.max(25.0, 22.8 + sizeScale * 1.4);
               if (curR < minSeaR) {
                 const pushA = curR > 0.01 ? Math.atan2(curPos.z, curPos.x) : (c.angle || 0);
-                curPos.x = Math.cos(pushA) * minSeaR;
-                curPos.z = Math.sin(pushA) * minSeaR;
+                if (c._hasSwumWithPlayer && curGYHere < -0.65) {
+                  const nextR = Math.min(minSeaR, curR + dt * 2.4);
+                  curPos.x = Math.cos(pushA) * nextR;
+                  curPos.z = Math.sin(pushA) * nextR;
+                } else {
+                  curPos.x = Math.cos(pushA) * minSeaR;
+                  curPos.z = Math.sin(pushA) * minSeaR;
+                }
               }
             }
             if (c.spec && c.spec.shape !== 'seabird') {
@@ -20817,7 +20872,7 @@ class SeaCreaturesManager {
     for (let i = 0; i < activeList.length; i++) {
       const c = activeList[i];
       if (!c || !c.root || !c.root.visible) continue;
-      if (c._isRiddenByLocalPlayer) continue;
+      if (c._isRiddenByLocalPlayer || (c._postSwimSmoothTimer || 0) > 1.7) continue;
       if (c.penguinOnIce || c._penguinAirborne) continue;
       if (c.spec && c.spec.shape === 'seabird') continue;
       if (pPosCol) {

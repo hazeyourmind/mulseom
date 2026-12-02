@@ -20068,7 +20068,30 @@ class OceanMetaverseApp {
     if (!sc) return;
     sc._isRiddenByLocalPlayer = false;
     if (!sc.root) return;
+    if (sc.isMyPublicCustomFish || sc.isRemoteCustomFish) {
+      const inst = sc.instanceRef;
+      if (inst && inst.root) {
+        const fx = inst.root.position.x;
+        const fz = inst.root.position.z;
+        const cYaw = inst.root.rotation.y || 0;
+        const curAng = Math.atan2(fz || 0, fx || 28.5);
+        inst.homeAng = curAng;
+        inst.aiState = 'glide';
+        inst.aiTimer = 5.2;
+        if (this.activeSpace === 'public' && typeof this._ensurePublicFishDeepWaterPos === 'function') {
+          const safeWp = this._ensurePublicFishDeepWaterPos(
+            fx + Math.sin(cYaw) * 6.5,
+            fz + Math.cos(cYaw) * 6.5,
+            27.2
+          );
+          inst.wpX = safeWp.x;
+          inst.wpZ = safeWp.z;
+        }
+      }
+      return;
+    }
     sc._hasSwumWithPlayer = true;
+    sc._buddyNeedsSnap = false;
     sc._buddyFollowYaw = sc.root.rotation.y;
     sc._travelYaw = sc.root.rotation.y;
     sc.baseDepth = sc.root.position.y;
@@ -20078,8 +20101,25 @@ class OceanMetaverseApp {
     sc.root.visible = true;
     sc._simActive = true;
     sc._wasDisplaced = false;
+    if (sc._otterPartner) {
+      if (sc._otterPartner._otterPartner === sc) sc._otterPartner._otterPartner = null;
+      sc._otterPartner = null;
+    }
     if (sc.schoolLeader) {
       sc.schoolLeader = null;
+    }
+    if (this.creaturesMgr) {
+      const pool = this.activeSpace === 'public'
+        ? this.creaturesMgr.creatures
+        : (this.creaturesMgr.realmCreatures && this.creaturesMgr.realmCreatures[this.activeSpace]);
+      if (Array.isArray(pool)) {
+        for (let i = 0; i < pool.length; i++) {
+          const m = pool[i];
+          if (m && m !== sc && m.schoolLeader === sc) {
+            m._postSwimSmoothTimer = 2.5;
+          }
+        }
+      }
     }
     if (sc._inAbyssRealm) {
       if (this.creaturesMgr && typeof this.creaturesMgr._pickNextAbyssWaypoint === 'function') {
@@ -20108,6 +20148,7 @@ class OceanMetaverseApp {
       sc.dir = (fwdX * tanPosX + fwdZ * tanPosZ) >= 0 ? 1 : -1;
       sc.angle = curAng;
       sc.baseAngle = curAng;
+      sc.buddyWaitAngle = curAng;
       sc.orbitR = sc.centerOffset
         ? Math.max(4.5, rCur)
         : Math.max(22.5, Math.min(148.0, rCur));
@@ -21628,13 +21669,12 @@ class OceanMetaverseApp {
           if (sc) {
             this._syncCreatureSeamlessPostSwimState(sc);
           }
-          // 5.5초 친밀도 보너스 획득 후에도 조이스틱을 움직이거나 창을 닫기 전까지는 물고기 곁을 계속 나란히 유영! (단짝은 플레이어를 따라오므로 제외)
-          const isBuddyNow = Boolean(
-            (this.creaturesMgr && this.creaturesMgr.buddyCreature === sc) ||
-            (sc.isMyPublicCustomFish && sc.fishRef && sc.fishRef.publicMode !== 'free')
-          );
-          this.followingCreature = isBuddyNow ? null : sc;
+          // 5.5초 친밀도 보너스 완료 시 추종 오프셋 급변이나 튕김 없이 그 자리에서 부드럽게 감속 해제!
+          this.followingCreature = null;
           this.approachingCreature = null;
+          this._pendingFollowAction = null;
+          this.playerVelX *= 0.35;
+          this.playerVelZ *= 0.35;
           if (sc.isMyPublicCustomFish || sc.isRemoteCustomFish) {
             if (sc.instanceRef) {
               sc.instanceRef.barrelRollTimer = 0.95;
@@ -23588,8 +23628,11 @@ class OceanMetaverseApp {
               const sc = this.swimTogetherSession.creature;
               if (sc && sc.spec && sc.spec.shape === 'penguin') {
                 this._pendingIcebergPenguinPartner = sc;
+              } else if (sc) {
+                this._syncCreatureSeamlessPostSwimState(sc);
               }
               this.swimTogetherSession = null;
+              this._syncCreatureRideActionBarUI(false);
             }
             const ice = this.world.iceberg;
             if (Math.hypot(this.playerPos.x - ice.x, this.playerPos.z - ice.z) <= (ice.radius || 4.65) + 1.8) {
@@ -38639,6 +38682,9 @@ class OceanMetaverseApp {
           );
           cf.root.position.set(tx, ty, tz);
           cf.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
+          const cfSeedSync = this._hashStr32(String((cf.fishData && cf.fishData.id) || peer.id || 'rcf'));
+          const turnSignSync = (cfSeedSync % 2 === 0) ? 1 : -1;
+          cf.swimPhase = nextAng - nowSec * 0.11 * turnSignSync;
         } else {
           const cleanPeerKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
           const isCfFreeForOthers = Boolean(
@@ -46014,6 +46060,16 @@ class OceanMetaverseApp {
         );
         pInst.root.position.set(tx, ty, tz);
         pInst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
+        pInst.homeAng = nextAng;
+        pInst.aiState = 'glide';
+        pInst.aiTimer = 5.2;
+        const nextWp1 = this._ensurePublicFishDeepWaterPos(
+          tx + Math.sin(pInst.root.rotation.y) * 6.5,
+          tz + Math.cos(pInst.root.rotation.y) * 6.5,
+          27.2
+        );
+        pInst.wpX = nextWp1.x;
+        pInst.wpZ = nextWp1.z;
         this.world.animateCustomFishMesh(pInst.root, elapsed, 1.45, pInst);
       } else if (remotePeerSwimmingWithMyFish && remotePeerSwimmingWithMyFish.char && remotePeerSwimmingWithMyFish.char.group) {
         const rp = remotePeerSwimmingWithMyFish;
@@ -46393,6 +46449,16 @@ class OceanMetaverseApp {
           );
           pInst.root.position.set(tx, ty, tz);
           pInst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
+          pInst.homeAng = nextAng;
+          pInst.aiState = 'glide';
+          pInst.aiTimer = 5.2;
+          const nextWp2 = this._ensurePublicFishDeepWaterPos(
+            tx + Math.sin(pInst.root.rotation.y) * 6.5,
+            tz + Math.cos(pInst.root.rotation.y) * 6.5,
+            27.8
+          );
+          pInst.wpX = nextWp2.x;
+          pInst.wpZ = nextWp2.z;
           this.world.animateCustomFishMesh(pInst.root, elapsed, 1.35, pInst);
         } else if (remotePeerSwimmingWithPcf && remotePeerSwimmingWithPcf.char && remotePeerSwimmingWithPcf.char.group) {
           const rp = remotePeerSwimmingWithPcf;
