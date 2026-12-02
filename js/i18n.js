@@ -362,7 +362,7 @@
   }
 
   function resolveLocaleVersion() {
-    var localeVer = '658';
+    var localeVer = '659';
     try {
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
         var scriptEl = document.querySelector('script[src*="js/i18n.js"]') || document.querySelector('script[src*="js/main.js"]');

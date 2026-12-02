@@ -14488,11 +14488,11 @@ class OceanMetaverseApp {
       this.playerVelX = 0;
       this.playerVelZ = 0;
 
-      const entryX = 4.5;
-      const entryY = -24.2;
-      const entryZ = 18.2;
+      const entryX = 4.2;
+      const entryY = -23.8;
+      const entryZ = 17.5;
       this.playerPos.set(entryX, entryY, entryZ);
-      this.playerRotY = Math.PI + 0.16; // 정면 북서쪽의 거대 개방형 대범선·발광 해류·산호 화원을 한눈에 조망
+      this.playerRotY = Math.PI + 0.24; // 정면 열린 심해 광장과 서북쪽 사면 침몰선을 한눈에 조망
       this.swimDepthOffset = entryY;
       this._inAbyssJetStream = false;
       this._jetStreamExitCooldown = 0;
@@ -14503,20 +14503,20 @@ class OceanMetaverseApp {
         this.player.group.rotation.y = this.playerRotY;
       }
 
-      this.currentBgColor.set('#041328');
+      this.currentBgColor.set('#020916');
       if (this.scene) {
         this.scene.background = this.currentBgColor;
         if (this.scene.fog) {
           this.scene.fog.color.copy(this.currentBgColor);
-          this.scene.fog.near = 15.0;
-          this.scene.fog.far = 74.0;
+          this.scene.fog.near = 14.0;
+          this.scene.fog.far = 64.0;
         }
       }
 
       if (this.controls) {
         const camDist = this._isMobileLayout() ? 9.2 : 8.0;
         this.controls.target.set(entryX, entryY + 0.55, entryZ);
-        this.controls.setOrbitState(0.16, 1.22, camDist, true);
+        this.controls.setOrbitState(0.24, 1.24, camDist, true);
         if (this.controls.pointers && typeof this.controls.pointers.clear === 'function') {
           this.controls.pointers.clear();
         }
@@ -15961,7 +15961,7 @@ class OceanMetaverseApp {
     const isAdmin = Boolean(window.Game && window.Game.ADMIN_TEST_MODE);
     const isActive = this.miracleRemainTimer > 0 && Boolean(MIRACLE_EVENTS[this.activeMiracleIndex]);
     const isPreviewSoon = !isActive && this.miracleNextTimer > 0 && this.miracleNextTimer <= MIRACLE_PREVIEW_LEAD_SEC;
-    const shouldShowBtn = Boolean(isAdmin || isActive || isPreviewSoon);
+    const shouldShowBtn = Boolean(this.activeSpace !== 'sea_of_light' && (isAdmin || isActive || isPreviewSoon));
 
     if (btn) {
       btn.classList.toggle('hidden', !shouldShowBtn);
@@ -33998,7 +33998,7 @@ class OceanMetaverseApp {
 
     const isAbyssRealm = this.activeSpace === 'sea_of_light';
     const baseTargetBg = isAbyssRealm
-      ? this._realmBgTmp.set('#041328')
+      ? this._realmBgTmp.set('#020916')
       : (realmTint
           ? this._realmBgTmp.set(realmTint.bg).lerp(this.underwaterColor, mood.id === 'day' ? 0.18 : 0.30)
           : (viewUnderwater ? this._realmBgTmp.copy(this.underwaterColor) : this.skyColor));
@@ -34136,8 +34136,8 @@ class OceanMetaverseApp {
       let targetNear;
       let targetFar;
       if (isAbyssRealm) {
-        targetNear = 15.0;
-        targetFar = 74.0;
+        targetNear = 14.0;
+        targetFar = 64.0;
       } else if (viewUnderwater && !inRealm && isOceanRideFeat) {
         targetNear = presetKey === 'moonlight' ? 18.0 : 24.0;
         targetFar = presetKey === 'moonlight' ? 94.0 : (114.0 - depthT * 8.0);
