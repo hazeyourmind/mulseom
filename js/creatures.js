@@ -6786,81 +6786,101 @@ class SeaCreaturesManager {
     return mat;
   }
 
-  // 실러캔스 전용 슬레이트 코발트 블루 코스모이드 갑옷 비늘 & 선명한 불규칙 유백색 암반 반점 512x256 스킨 재질
-  _drawCoelacanthArmorAndBlotches(ctx, x0, wSpan, h, blotchCount = 75, includeTailRays = false) {
+  // 실러캔스 전용 딥 슬레이트-네이비 자연 피부결 & 페더링 소프트 마블링 반점 512x256 다큐멘터리풍 스킨 재질
+  _drawCoelacanthArmorAndBlotches(ctx, x0, wSpan, h, blotchCount = 52, includeTailRays = false) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0.00, '#27476e');
-    g.addColorStop(0.42, '#355d8a');
-    g.addColorStop(0.78, '#416ea0');
-    g.addColorStop(1.00, '#345a85');
+    g.addColorStop(0.00, '#121e2e');
+    g.addColorStop(0.32, '#1b2e45');
+    g.addColorStop(0.62, '#223852');
+    g.addColorStop(1.00, '#162538');
     ctx.fillStyle = g;
     ctx.fillRect(x0, 0, wSpan, h);
 
-    // 입체적인 반원형 코스모이드 갑옷 비늘 결
-    const cols = Math.max(8, Math.ceil(wSpan / 15.5));
-    for (let row = 0; row < 20; row++) {
-      const py = 6 + row * 12.8;
-      const xOff = (row % 2) * 7.8;
+    // 은은한 수평 심해 암반 구름 음영
+    for (let cIdx = 0; cIdx < 6; cIdx++) {
+      const cx = x0 + ((cIdx * 97 + 41) % Math.max(24, wSpan));
+      const cy = 24 + ((cIdx * 67 + 19) % Math.max(24, h - 48));
+      const cr = 48 + (cIdx % 3) * 22;
+      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
+      cg.addColorStop(0.0, 'rgba(48, 82, 118, 0.16)');
+      cg.addColorStop(0.6, 'rgba(38, 66, 98, 0.07)');
+      cg.addColorStop(1.0, 'rgba(30, 52, 78, 0.0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(x0, 0, wSpan, h);
+    }
+
+    // 과장된 갑옷 테두리 없이 피부 속으로 자연스럽게 스며든 극미세 비늘 결
+    const cols = Math.max(10, Math.ceil(wSpan / 11.5));
+    for (let row = 0; row < 26; row++) {
+      const py = 5 + row * 9.8;
+      const xOff = (row % 2) * 5.8;
       for (let col = 0; col <= cols; col++) {
-        const px = x0 + xOff + col * 15.6;
-        if (px > x0 + wSpan + 8) continue;
-        ctx.strokeStyle = 'rgba(15, 31, 52, 0.46)';
-        ctx.lineWidth = 1.35;
+        const px = x0 + xOff + col * 11.6;
+        if (px > x0 + wSpan + 6) continue;
+        ctx.strokeStyle = 'rgba(8, 15, 26, 0.11)';
+        ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.arc(px, py, 7.4, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.arc(px, py, 5.4, -Math.PI * 0.36, Math.PI * 0.36);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(219, 234, 254, 0.26)';
-        ctx.lineWidth = 0.95;
+        ctx.strokeStyle = 'rgba(148, 184, 218, 0.045)';
+        ctx.lineWidth = 0.6;
         ctx.beginPath();
-        ctx.arc(px - 0.6, py - 0.3, 6.8, -Math.PI * 0.35, Math.PI * 0.35);
+        ctx.arc(px - 0.4, py - 0.2, 4.9, -Math.PI * 0.30, Math.PI * 0.30);
         ctx.stroke();
       }
     }
 
-    // 불규칙한 유백색·창백한 하늘색(#eef6fc ~ #d8eaf7) 고대비 암반 반점 패치 75개 군집
+    // 페인트 스탬프 같은 순백색 타원·테두리 선 없이 가장자리가 안개처럼 번지는 유기적 소프트 마블링 반점
     for (let s = 0; s < blotchCount; s++) {
-      const minOffX = includeTailRays ? Math.floor(wSpan * 0.16) : 10;
-      const cx = x0 + minOffX + ((s * 79 + 17) % Math.max(16, wSpan - minOffX - 12));
-      const cy = 10 + ((s * 53 + 11) % (h - 20));
-      const subCount = 3 + (s % 4);
-      const isLarge = (s % 5 === 0);
-      const baseScale = isLarge ? 1.34 : ((s % 2 === 0) ? 1.02 : 0.78);
-      ctx.fillStyle = (s % 3 === 0) ? '#eef6fc' : ((s % 3 === 1) ? '#e2eff9' : '#d8eaf7');
+      const minOffX = includeTailRays ? Math.floor(wSpan * 0.15) : 8;
+      const cx = x0 + minOffX + ((s * 83 + 23) % Math.max(16, wSpan - minOffX - 10));
+      const cy = 12 + ((s * 59 + 13) % Math.max(16, h - 24));
+      const isSpeckle = (s % 3 !== 0);
+      const subCount = isSpeckle ? (1 + (s % 2)) : (2 + (s % 3));
+      const coreAlpha = isSpeckle ? (0.24 + (s % 3) * 0.04) : (0.30 + (s % 3) * 0.04);
+      const midAlpha = coreAlpha * 0.42;
+
       for (let m = 0; m < subCount; m++) {
-        const ang = (s * 1.37 + m * 2.09);
-        const dist = (m === 0 ? 0 : (3.2 + (m % 3) * 2.6)) * baseScale;
-        const ox = cx + Math.cos(ang) * dist * 1.25;
-        const oy = cy + Math.sin(ang) * dist * 0.82;
-        const rx = (3.6 + ((s + m * 3) % 4) * 1.50) * baseScale;
-        const ry = (2.6 + ((s * 2 + m) % 3) * 1.30) * baseScale;
+        const ang = s * 1.61 + m * 2.17;
+        const dist = m === 0 ? 0 : (2.2 + (m % 3) * 1.9);
+        const ox = cx + Math.cos(ang) * dist * 1.2;
+        const oy = cy + Math.sin(ang) * dist * 0.85;
+        const rad = isSpeckle
+          ? (2.0 + ((s + m * 2) % 4) * 0.5)
+          : (5.0 + ((s * 2 + m * 3) % 5) * 0.95);
+        const rg = ctx.createRadialGradient(ox, oy, rad * 0.12, ox, oy, rad);
+        rg.addColorStop(0.0, `rgba(170, 202, 230, ${coreAlpha.toFixed(3)})`);
+        rg.addColorStop(0.48, `rgba(122, 160, 198, ${midAlpha.toFixed(3)})`);
+        rg.addColorStop(1.0, 'rgba(86, 124, 164, 0.0)');
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate((s * 0.47 + m * 0.83) % Math.PI);
+        ctx.scale(1.18, 0.82);
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.ellipse(ox, oy, rx, ry, (s * 0.5 + m * 0.7) % Math.PI, 0, Math.PI * 2);
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
-      ctx.strokeStyle = 'rgba(39, 71, 110, 0.30)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6.8 * baseScale, -Math.PI * 0.38, Math.PI * 0.38);
-      ctx.stroke();
     }
 
-    // 일체형 3엽 꼬리지느러미 후단(좌측 u < 0.22) 부채살 기조 결 자연스럽게 블렌딩
+    // 일체형 3엽 꼬리지느러미 후단(좌측 u < 0.22): 굵은 흰 직선 없이 자연스러운 막 음영과 섬세한 세선 결만 표현
     if (includeTailRays) {
       const tailEndX = x0 + Math.floor(wSpan * 0.22);
       const tg = ctx.createLinearGradient(tailEndX, 0, x0, 0);
-      tg.addColorStop(0.00, 'rgba(53, 93, 138, 0.0)');
-      tg.addColorStop(0.55, 'rgba(72, 114, 160, 0.45)');
-      tg.addColorStop(1.00, 'rgba(132, 173, 212, 0.72)');
+      tg.addColorStop(0.00, 'rgba(28, 48, 72, 0.0)');
+      tg.addColorStop(0.55, 'rgba(34, 58, 86, 0.36)');
+      tg.addColorStop(1.00, 'rgba(48, 78, 112, 0.55)');
       ctx.fillStyle = tg;
       ctx.fillRect(x0, 0, tailEndX - x0, h);
 
-      for (let r = 0; r < 22; r++) {
-        const ty = (r + 0.5) / 22;
+      for (let r = 0; r < 24; r++) {
+        const ty = (r + 0.5) / 24;
         const yRoot = h * 0.5 + (ty - 0.5) * h * 0.56;
         const yTip = ty * h;
-        ctx.strokeStyle = r % 2 === 0 ? 'rgba(226, 239, 249, 0.68)' : 'rgba(32, 58, 92, 0.48)';
-        ctx.lineWidth = r % 2 === 0 ? 1.8 : 1.1;
+        ctx.strokeStyle = r % 2 === 0 ? 'rgba(125, 165, 202, 0.15)' : 'rgba(12, 22, 36, 0.22)';
+        ctx.lineWidth = r % 2 === 0 ? 0.9 : 0.8;
         ctx.beginPath();
         ctx.moveTo(tailEndX, yRoot);
         ctx.quadraticCurveTo((x0 + tailEndX) * 0.48, (yRoot + yTip) * 0.5, x0 + 2, yTip);
@@ -6870,62 +6890,89 @@ class SeaCreaturesManager {
   }
 
   _getCoelacanthSkinMat() {
-    const key = 'coelacanth_skin_v664';
+    const key = 'coelacanth_skin_v670';
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
-      this._drawCoelacanthArmorAndBlotches(ctx, 0, w, h, 75, true);
+      this._drawCoelacanthArmorAndBlotches(ctx, 0, w, h, 52, true);
     });
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
       emissiveMap: tex,
-      emissive: new THREE.Color('#4f83b8'),
-      emissiveIntensity: 0.36,
-      roughness: 0.32,
-      metalness: 0.18
+      emissive: new THREE.Color('#23456b'),
+      emissiveIntensity: 0.12,
+      roughness: 0.46,
+      metalness: 0.12
     });
     mat.skinning = true;
     if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(mat, { rimColor: '#93c5fd', rimStrength: 0.58, shadowLift: 0.18 });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#93c5fd', rimStrength: 0.28, shadowLift: 0.08 });
     }
     this._skinMatCache.set(key, mat);
     return mat;
   }
 
-  // 실러캔스 육질 엽상 지느러미 & 제1등지느러미 전용 2단 재질 (좌측 u<0.48: 백색 반점 갑옷 비늘 자루 / 우측 u>=0.48: 선명한 코발트-은청 방사형 기조막)
+  // 실러캔스 육질 엽상 지느러미 & 제1등지느러미 전용 심리스 자연 그라데이션 재질 (하드 클리핑 경계선 완전 제거)
   _getCoelacanthLobeMat() {
-    const key = 'coelacanth_lobe_v664';
+    const key = 'coelacanth_lobe_v670';
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
-      const splitX = Math.floor(w * 0.47);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, splitX + 6, h);
-      ctx.clip();
-      this._drawCoelacanthArmorAndBlotches(ctx, 0, splitX + 8, h, 32, false);
-      ctx.restore();
+      // 자루(좌측)부터 지느러미 막(우측)까지 끊김 없이 이어지는 다크 슬레이트-네이비 바탕
+      const bg = ctx.createLinearGradient(0, 0, w, 0);
+      bg.addColorStop(0.00, '#16263a');
+      bg.addColorStop(0.38, '#1d324b');
+      bg.addColorStop(0.72, '#243e5c');
+      bg.addColorStop(1.00, '#2c4a6b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
 
-      const fg = ctx.createLinearGradient(splitX, 0, w, 0);
-      fg.addColorStop(0.00, 'rgba(53, 93, 138, 0.98)');
-      fg.addColorStop(0.32, 'rgba(84, 126, 171, 0.90)');
-      fg.addColorStop(0.75, 'rgba(132, 173, 212, 0.80)');
-      fg.addColorStop(1.00, 'rgba(191, 219, 245, 0.66)');
-      ctx.fillStyle = fg;
-      ctx.fillRect(splitX, 0, w - splitX, h);
+      const vg = ctx.createLinearGradient(0, 0, 0, h);
+      vg.addColorStop(0.00, 'rgba(12, 22, 36, 0.28)');
+      vg.addColorStop(0.50, 'rgba(36, 62, 92, 0.0)');
+      vg.addColorStop(1.00, 'rgba(12, 22, 36, 0.24)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
 
-      for (let r = 0; r < 18; r++) {
-        const ty = (r + 0.5) / 18;
-        const y0 = h * 0.5 + (ty - 0.5) * h * 0.52;
-        const y1 = ty * h;
-        ctx.strokeStyle = r % 2 === 0 ? 'rgba(232, 244, 253, 0.82)' : 'rgba(36, 65, 102, 0.58)';
-        ctx.lineWidth = r % 2 === 0 ? 2.2 : 1.3;
+      // 자루 쪽에 자연스럽게 흩어지며 막 쪽으로 서서히 사라지는 소프트 마블링 반점 16개
+      const lobeSpan = Math.floor(w * 0.44);
+      for (let s = 0; s < 16; s++) {
+        const cx = 10 + ((s * 61 + 17) % Math.max(16, lobeSpan - 18));
+        const cy = 16 + ((s * 47 + 19) % Math.max(16, h - 32));
+        const fadeOut = 1.0 - Math.max(0, (cx - lobeSpan * 0.55) / (lobeSpan * 0.5));
+        const alpha = (0.26 - (s % 3) * 0.04) * Math.max(0.25, fadeOut);
+        const rad = (s % 3 === 0) ? 6.2 : 3.2;
+        const rg = ctx.createRadialGradient(cx, cy, rad * 0.15, cx, cy, rad);
+        rg.addColorStop(0.0, `rgba(166, 198, 226, ${alpha.toFixed(3)})`);
+        rg.addColorStop(0.5, `rgba(118, 156, 194, ${(alpha * 0.42).toFixed(3)})`);
+        rg.addColorStop(1.0, 'rgba(84, 120, 158, 0.0)');
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.moveTo(splitX - 2, y0);
-        ctx.quadraticCurveTo((splitX + w) * 0.52, (y0 + y1) * 0.5, w - 3, y1);
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 경계선 없이 부드럽게 피어나는 우측 지느러미 막 음영 및 섬세한 세선 기조 결
+      const rayStartX = Math.floor(w * 0.36);
+      const fg = ctx.createLinearGradient(rayStartX, 0, w, 0);
+      fg.addColorStop(0.00, 'rgba(36, 62, 92, 0.0)');
+      fg.addColorStop(0.55, 'rgba(52, 86, 122, 0.28)');
+      fg.addColorStop(1.00, 'rgba(76, 116, 156, 0.42)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(rayStartX, 0, w - rayStartX, h);
+
+      for (let r = 0; r < 20; r++) {
+        const ty = (r + 0.5) / 20;
+        const y0 = h * 0.5 + (ty - 0.5) * h * 0.54;
+        const y1 = ty * h;
+        ctx.strokeStyle = r % 2 === 0 ? 'rgba(130, 170, 206, 0.14)' : 'rgba(12, 22, 36, 0.20)';
+        ctx.lineWidth = r % 2 === 0 ? 0.9 : 0.8;
+        ctx.beginPath();
+        ctx.moveTo(rayStartX + 6, y0);
+        ctx.quadraticCurveTo((rayStartX + w) * 0.54, (y0 + y1) * 0.5, w - 3, y1);
         ctx.stroke();
       }
     });
@@ -6933,16 +6980,16 @@ class SeaCreaturesManager {
       color: 0xffffff,
       map: tex,
       emissiveMap: tex,
-      emissive: new THREE.Color('#4f83b8'),
-      emissiveIntensity: 0.34,
-      roughness: 0.30,
-      metalness: 0.14,
+      emissive: new THREE.Color('#23456b'),
+      emissiveIntensity: 0.12,
+      roughness: 0.44,
+      metalness: 0.12,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.94,
       side: THREE.DoubleSide
     });
     if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(mat, { rimColor: '#93c5fd', rimStrength: 0.52, shadowLift: 0.16 });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#93c5fd', rimStrength: 0.25, shadowLift: 0.08 });
     }
     this._skinMatCache.set(key, mat);
     return mat;
@@ -7179,6 +7226,8 @@ class SeaCreaturesManager {
       side: THREE.DoubleSide,
       depthWrite: false
     });
+    mat.userData = mat.userData || {};
+    mat.userData.skipBioGlowClone = true;
     if (window.Game && window.Game._bioSwimTimeUniform) {
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uCombTime = window.Game._bioSwimTimeUniform;
@@ -9200,6 +9249,12 @@ class SeaCreaturesManager {
       const innerCore = new THREE.Mesh(this._geos.sphereLow, coreMat);
       innerCore.scale.set(0.14, 0.42, 0.12);
       innerCore.position.set(0, 0.04, 0);
+      innerCore.userData = {
+        glowRole: 'comb_core',
+        baseScale: [0.14, 0.42, 0.12],
+        baseOpacity: 0.36,
+        baseColorHex: 0xa5f3fc
+      };
       bellGrp.add(innerCore);
 
       const combAura = new THREE.Mesh(
@@ -9214,6 +9269,12 @@ class SeaCreaturesManager {
       );
       combAura.scale.set(0.28, 0.56, 0.24);
       combAura.position.set(0, 0.02, 0);
+      combAura.userData = {
+        glowRole: 'comb_aurora',
+        baseScale: [0.28, 0.56, 0.24],
+        baseOpacity: 0.24,
+        baseColorHex: 0xc084fc
+      };
       bellGrp.add(combAura);
 
       root.add(bellGrp);
@@ -13593,6 +13654,7 @@ class SeaCreaturesManager {
       if (this.buddyCreature._buddyHaloSprite) this.buddyCreature._buddyHaloSprite.visible = false;
       if (this.buddyCreature._bioCoreSprite) this.buddyCreature._bioCoreSprite.visible = false;
       this._restoreCreatureBioGlowMaterials(this.buddyCreature);
+      this._resetCreatureGlowNodes(this.buddyCreature);
     }
     if (this.buddyCreature) {
       const buddyId = this.buddyCreature.speciesId || (this.buddyCreature.spec && this.buddyCreature.spec.id) || '';
@@ -13907,8 +13969,11 @@ class SeaCreaturesManager {
     if (this.activeSpace !== 'sea_of_light' && isAbyssSp) {
       return null;
     }
-    if (this.buddyCreature && this.buddyCreature._buddyHaloSprite) {
-      this.buddyCreature._buddyHaloSprite.visible = false;
+    if (this.buddyCreature) {
+      if (this.buddyCreature._buddyHaloSprite) this.buddyCreature._buddyHaloSprite.visible = false;
+      if (this.buddyCreature._bioCoreSprite) this.buddyCreature._bioCoreSprite.visible = false;
+      this._restoreCreatureBioGlowMaterials(this.buddyCreature);
+      this._resetCreatureGlowNodes(this.buddyCreature);
     }
     const targetSpace = this.activeSpace === 'sea_of_light' ? 'sea_of_light' : 'public';
     let found = (
@@ -13950,6 +14015,7 @@ class SeaCreaturesManager {
     if (prev._buddyHaloSprite) prev._buddyHaloSprite.visible = false;
     if (prev._bioCoreSprite) prev._bioCoreSprite.visible = false;
     this._restoreCreatureBioGlowMaterials(prev);
+    this._resetCreatureGlowNodes(prev);
     this.buddyCreature = null;
     prev.aiBehavior = 'cruising';
     if (prev.root && prev.root.position && !prev._isTemporaryBuddyCompanion) {
@@ -20170,7 +20236,9 @@ class SeaCreaturesManager {
       barreleyeHalos: [],
       queenAurora: null,
       clioneCore: null,
-      clioneHalo: null
+      clioneHalo: null,
+      combCore: null,
+      combAurora: null
     };
     target.root.traverse(node => {
       if (!node || !node.userData || !node.userData.glowRole) return;
@@ -20186,12 +20254,15 @@ class SeaCreaturesManager {
       else if (r === 'queen_aurora') cache.queenAurora = node;
       else if (r === 'clione_core') cache.clioneCore = node;
       else if (r === 'clione_halo') cache.clioneHalo = node;
+      else if (r === 'comb_core') cache.combCore = node;
+      else if (r === 'comb_aurora') cache.combAurora = node;
     });
     target._glowNodesCached = cache;
     return cache;
   }
 
   _resetCreatureGlowNodes(target) {
+    if (target) target._combBioWasLit = false;
     const cache = target && target._glowNodesCached;
     if (!cache) return;
     for (let i = 0; i < cache.vampOrbs.length; i++) {
@@ -20223,6 +20294,22 @@ class SeaCreaturesManager {
       cache.clioneCore.scale.set(bs[0], bs[1], bs[2]);
     }
     if (cache.clioneHalo) cache.clioneHalo.scale.setScalar(cache.clioneHalo.userData.baseScale || 0.185);
+    if (cache.combCore) {
+      const bs = cache.combCore.userData.baseScale || [0.14, 0.42, 0.12];
+      cache.combCore.scale.set(bs[0], bs[1], bs[2]);
+      if (cache.combCore.material) {
+        cache.combCore.material.opacity = cache.combCore.userData.baseOpacity ?? 0.36;
+        cache.combCore.material.color.setHex(cache.combCore.userData.baseColorHex ?? 0xa5f3fc);
+      }
+    }
+    if (cache.combAurora) {
+      const bs = cache.combAurora.userData.baseScale || [0.28, 0.56, 0.24];
+      cache.combAurora.scale.set(bs[0], bs[1], bs[2]);
+      if (cache.combAurora.material) {
+        cache.combAurora.material.opacity = cache.combAurora.userData.baseOpacity ?? 0.24;
+        cache.combAurora.material.color.setHex(cache.combAurora.userData.baseColorHex ?? 0xc084fc);
+      }
+    }
   }
 
   _ensureCreatureBioGlowMaterials(c) {
@@ -20235,12 +20322,20 @@ class SeaCreaturesManager {
       if (node.userData && node.userData.glowRole) return;
       const cloneSingleMat = (mat) => {
         if (!mat || !mat.isMeshStandardMaterial || !mat.emissive) return mat;
+        // 무지개 빗해파리 8줄 프리즘 섬모 등 커스텀 onBeforeCompile 핵심 외피 재질은 원형 보존
+        if (mat.userData && mat.userData.skipBioGlowClone) return mat;
         // 까만 눈동자(pupil) 재질은 생체발광 대상에서 제외하여 초롱초롱한 눈망울 보존
         const lum = (mat.color ? (mat.color.r + mat.color.g + mat.color.b) : 1.0);
         const emLum = (mat.emissive.r + mat.emissive.g + mat.emissive.b);
         if (lum < 0.18 && emLum < 0.06) return mat;
         if (clonedMap.has(mat)) return clonedMap.get(mat);
         const cloned = mat.clone();
+        if (typeof mat.onBeforeCompile === 'function') {
+          cloned.onBeforeCompile = mat.onBeforeCompile;
+        }
+        if (typeof mat.customProgramCacheKey === 'function') {
+          cloned.customProgramCacheKey = mat.customProgramCacheKey;
+        }
         clonedMap.set(mat, cloned);
         entries.push({
           mat: cloned,
@@ -20288,9 +20383,12 @@ class SeaCreaturesManager {
     const inAbyss = this.activeSpace === 'sea_of_light';
     const isBuddyNow = Boolean(opts && opts.isBuddy);
     const isSwimPartnerNow = Boolean(opts && opts.isSwimPartner);
-    const effRootScale = Math.max(0.42, Math.min(1.65, c.effectiveScale || (c.spec && c.spec.sizeScale) || 1.0));
-    const smallScaleComp = effRootScale < 0.88 ? (0.88 / effRootScale) : 1.0;
     const sid = (c.spec && c.spec.id) || c.speciesId || '';
+
+    // 2D 빌보드 평면 스프라이트가 3D 생물 메쉬를 가로지르며 반원 절단면을 만들지 않도록 영구 비활성화
+    if (c._buddyHaloSprite && c._buddyHaloSprite.visible) c._buddyHaloSprite.visible = false;
+    if (c._bioCoreSprite && c._bioCoreSprite.visible) c._bioCoreSprite.visible = false;
+    if (c._glowReplySprite && c._glowReplySprite.visible) c._glowReplySprite.visible = false;
 
     // 1) 통합 생체발광 강도(bioGlowLevel) 산출: 단짝 동행 / 함께 유영 / 빛 신호 화답 단일 파이프라인
     let replyProg = 0;
@@ -20323,18 +20421,16 @@ class SeaCreaturesManager {
     if (bioGlowLevel > 0.005) {
       const glowCol = this._tmpBioGlowCol || (this._tmpBioGlowCol = new THREE.Color());
       const coreCol = this._tmpBioCoreCol || (this._tmpBioCoreCol = new THREE.Color());
-      const whiteCol = this._tmpBioWhiteCol || (this._tmpBioWhiteCol = new THREE.Color(0xffffff));
       if (sid === 'combjelly') {
-        glowCol.setHSL((elapsed * 0.28 + replyProg * 0.85) % 1.0, 0.92, 0.66);
+        glowCol.setHSL((elapsed * 0.32 + replyProg * 0.9) % 1.0, 0.92, 0.68);
       } else {
         glowCol.set(this._getSpeciesAbyssGlowHex(c));
       }
-      coreCol.copy(glowCol).lerp(whiteCol, 0.38);
 
-      // (A) 생물 몸통·지느러미·우산 자체 머티리얼 발광(emissive) 상승
+      // (A) 3D 생물 곡면 자체 머티리얼 발광(emissive)만 은은히 높여 백화·반원 절단 없이 입체 발광 구현
       const matEntries = this._ensureCreatureBioGlowMaterials(c);
-      const lerpFactor = Math.min(0.88, bioGlowLevel * 0.68);
-      const addEmissiveInt = bioGlowLevel * 0.92;
+      const lerpFactor = Math.min(0.75, bioGlowLevel * 0.55);
+      const addEmissiveInt = bioGlowLevel * 0.65;
       for (let i = 0; i < matEntries.length; i++) {
         const entry = matEntries[i];
         entry.mat.emissive.copy(entry.origEmissive).lerp(glowCol, lerpFactor);
@@ -20342,67 +20438,41 @@ class SeaCreaturesManager {
       }
       c._bioGlowWasLit = true;
 
-      // (B) 경계선 없는 부드러운 2겹 볼류메트릭 수중 산란 후광 (Wide Mist + Inner Core)
-      const softTex = this._getSharedAbyssSoftHaloTex();
-      if (!c._buddyHaloSprite) {
-        const wideMat = new THREE.SpriteMaterial({
-          map: softTex,
-          color: glowCol.clone(),
-          transparent: true,
-          opacity: 0.56,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
-        });
-        const wideSp = new THREE.Sprite(wideMat);
-        wideSp.position.set(0, 0.26, 0.04);
-        wideSp.renderOrder = 13;
-        wideSp.userData = { noAutoCompact: true };
-        c.root.add(wideSp);
-        c._buddyHaloSprite = wideSp;
+      // (B) 무지개 빗해파리는 외피 프리즘 셰이더를 보존한 채 내부 3D 코어·오로라 메쉬로 무지개 생체발광 연출
+      if (sid === 'combjelly') {
+        const combCache = this._ensureCreatureGlowCache(c);
+        const clampedLv = Math.min(1.3, bioGlowLevel);
+        const scaleMult = 1.0 + 0.55 * clampedLv;
+        if (combCache && combCache.combCore) {
+          const bs = combCache.combCore.userData.baseScale || [0.14, 0.42, 0.12];
+          combCache.combCore.scale.set(bs[0] * scaleMult, bs[1] * scaleMult, bs[2] * scaleMult);
+          if (combCache.combCore.material) {
+            combCache.combCore.material.color.copy(glowCol);
+            combCache.combCore.material.opacity = Math.min(0.92, (combCache.combCore.userData.baseOpacity ?? 0.36) + 0.48 * Math.min(1.2, bioGlowLevel));
+          }
+        }
+        if (combCache && combCache.combAurora) {
+          const bs = combCache.combAurora.userData.baseScale || [0.28, 0.56, 0.24];
+          coreCol.setHSL((elapsed * 0.32 + replyProg * 0.9 + 0.35) % 1.0, 0.90, 0.66);
+          combCache.combAurora.scale.set(bs[0] * scaleMult, bs[1] * scaleMult, bs[2] * scaleMult);
+          if (combCache.combAurora.material) {
+            combCache.combAurora.material.color.copy(coreCol);
+            combCache.combAurora.material.opacity = Math.min(0.84, (combCache.combAurora.userData.baseOpacity ?? 0.24) + 0.44 * Math.min(1.2, bioGlowLevel));
+          }
+        }
+        c._combBioWasLit = true;
       }
-      if (!c._bioCoreSprite) {
-        const coreMat = new THREE.SpriteMaterial({
-          map: softTex,
-          color: coreCol.clone(),
-          transparent: true,
-          opacity: 0.45,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
-        });
-        const coreSp = new THREE.Sprite(coreMat);
-        coreSp.position.set(0, 0.22, 0.02);
-        coreSp.renderOrder = 14;
-        coreSp.userData = { noAutoCompact: true };
-        c.root.add(coreSp);
-        c._bioCoreSprite = coreSp;
-      }
-
-      const clampedLevel = Math.min(1.45, bioGlowLevel);
-      const wideSp = c._buddyHaloSprite;
-      wideSp.visible = true;
-      wideSp.material.color.copy(glowCol);
-      wideSp.material.opacity = Math.min(0.92, 0.42 + 0.36 * bioGlowLevel);
-      const wideScale = (3.4 + 1.35 * clampedLevel) * smallScaleComp;
-      wideSp.scale.set(wideScale, wideScale, 1);
-
-      const coreSp = c._bioCoreSprite;
-      coreSp.visible = true;
-      coreSp.position.set(0, 0.22, 0.02);
-      coreSp.material.color.copy(coreCol);
-      coreSp.material.opacity = Math.min(0.95, 0.28 + 0.45 * bioGlowLevel);
-      const coreScale = (1.35 + 0.75 * clampedLevel) * smallScaleComp;
-      coreSp.scale.set(coreScale, coreScale, 1);
     } else {
-      if (c._buddyHaloSprite && c._buddyHaloSprite.visible) c._buddyHaloSprite.visible = false;
-      if (c._bioCoreSprite && c._bioCoreSprite.visible) c._bioCoreSprite.visible = false;
       this._restoreCreatureBioGlowMaterials(c);
+      if (c._combBioWasLit) {
+        this._resetCreatureGlowNodes(c);
+      }
     }
 
-    // 2) 빛 신호 화답 중 종별 생체발광 기관·모션 연출 (도넛 링 0개, 순수 유기체 발광·움직임만 구동)
+    // 2) 빛 신호 화답 중 종별 생체발광 기관·모션 연출 (2D 빌보드 0개, 순수 3D 유기체 발광·움직임만 구동)
     if ((c._glowReplyT || 0) <= 0) {
       if (hadReplyActive) {
         c._glowReplyActive = false;
-        if (c._glowReplySprite) c._glowReplySprite.visible = false;
         this._resetCreatureGlowNodes(c);
       }
       return;
@@ -20410,7 +20480,6 @@ class SeaCreaturesManager {
 
     const anim = c.anim || {};
     const cache = this._ensureCreatureGlowCache(c);
-    const coreSp = c._bioCoreSprite;
 
     if (sid === 'vampiresquid') {
       if (cache) {
@@ -20470,11 +20539,6 @@ class SeaCreaturesManager {
           }
           hNode.scale.setScalar((hNode.userData.baseScale || 0.092) * (1.0 + 0.70 * replyEnv));
         }
-      }
-    } else if (sid === 'coelacanth') {
-      if (coreSp) {
-        const sweepZ = 0.54 - 1.32 * replyProg;
-        coreSp.position.set(0, 0.08, sweepZ);
       }
     } else if (sid === 'phantom_queen_jelly') {
       if (cache && cache.queenAurora) {

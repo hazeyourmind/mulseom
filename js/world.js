@@ -13730,15 +13730,34 @@ class IslandOceanWorld {
 
       const sandProbeWorld = shipRoot.localToWorld(new THREE.Vector3(1.55, 0, 4.85));
       const gy = this._getRealmGroundHeight('sea_of_light', sandProbeWorld.x, sandProbeWorld.z);
-      const anchorLocalPos = new THREE.Vector3(sandProbeWorld.x, gy + 0.72, sandProbeWorld.z).applyMatrix4(invShipMatForProps);
+      const anchorWorldInit = new THREE.Vector3(sandProbeWorld.x, gy + 2.35, sandProbeWorld.z);
+      const anchorLocalPos = anchorWorldInit.clone().applyMatrix4(invShipMatForProps);
 
       const mainAnchor = buildClassicShipAnchor(1.18);
       mainAnchor.position.copy(anchorLocalPos);
-      mainAnchor.rotation.set(-0.32, 0.62, -0.14);
-      mainAnchor.updateMatrix();
+      mainAnchor.rotation.set(-0.78, 0.52, -0.15);
       staticShipGroup.add(mainAnchor);
+      shipRoot.updateMatrixWorld(true);
+      mainAnchor.updateMatrixWorld(true);
 
-      // mainAnchor.matrix에 이미 scale(1.18)이 포함되어 있으므로 로컬 (0, 0.88, 0) 변환 시 상단 고리 정점에 정확히 일치!
+      const anchorWorldBox = new THREE.Box3().setFromObject(mainAnchor);
+      const boxCenter = new THREE.Vector3();
+      anchorWorldBox.getCenter(boxCenter);
+      const floorAtAnchor = Math.max(
+        this._getRealmGroundHeight('sea_of_light', boxCenter.x, boxCenter.z),
+        this._getRealmGroundHeight('sea_of_light', anchorWorldBox.min.x, anchorWorldBox.min.z),
+        this._getRealmGroundHeight('sea_of_light', anchorWorldBox.max.x, anchorWorldBox.max.z),
+        this._getRealmGroundHeight('sea_of_light', anchorWorldBox.min.x, anchorWorldBox.max.z),
+        this._getRealmGroundHeight('sea_of_light', anchorWorldBox.max.x, anchorWorldBox.min.z)
+      );
+      const liftWorldY = (floorAtAnchor + 0.12) - anchorWorldBox.min.y;
+      const correctedAnchorWorld = anchorWorldInit.clone();
+      correctedAnchorWorld.y += liftWorldY;
+      mainAnchor.position.copy(correctedAnchorWorld.applyMatrix4(invShipMatForProps));
+      mainAnchor.updateMatrix();
+      mainAnchor.updateMatrixWorld(true);
+
+      // 보정된 mainAnchor.matrix에서 상단 고리 정점 (0, 0.88, 0) 추출 후 사슬 연결
       const ringAttachLocal = new THREE.Vector3(0, 0.88, 0).applyMatrix4(mainAnchor.matrix);
       const chainMidCtrl = hawsePos.clone().lerp(ringAttachLocal, 0.52).add(new THREE.Vector3(0.08, -0.26, 0.05));
       const chainCurve = new THREE.QuadraticBezierCurve3(hawsePos.clone(), chainMidCtrl, ringAttachLocal);
@@ -14108,23 +14127,27 @@ class IslandOceanWorld {
     this._abyssShipSailUniforms = sailUniforms;
     const sailMat = new THREE.ShaderMaterial({
       uniforms: sailUniforms,
-      transparent: true,
-      depthWrite: false,
+      transparent: false,
+      depthWrite: true,
       side: THREE.DoubleSide,
       vertexShader: `
         uniform float uTime;
         varying vec2 vUv;
+        varying float vViewDepth;
         void main() {
           vUv = uv;
           vec3 pos = position;
           float hang = 1.0 - uv.y;
           pos.z += sin(uv.x * 5.5 + uTime * 1.15) * 0.18 * hang;
           pos.x += cos(uv.y * 4.2 - uTime * 0.92) * 0.09 * hang;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          vViewDepth = -mvPosition.z;
+          gl_Position = projectionMatrix * mvPosition;
         }
       `,
       fragmentShader: `
         varying vec2 vUv;
+        varying float vViewDepth;
         float hash11(float p) {
           return fract(sin(p * 127.1) * 43758.5453);
         }
@@ -14138,40 +14161,45 @@ class IslandOceanWorld {
           float hole1 = length((vUv - vec2(0.34, 0.62)) * vec2(1.6, 1.0));
           float hole2 = length((vUv - vec2(0.71, 0.54)) * vec2(1.4, 1.1));
           mask *= smoothstep(0.06, 0.12, hole1) * smoothstep(0.05, 0.11, hole2);
-          if (mask < 0.04) discard;
+          if (mask < 0.45) discard;
 
-          float weave = 0.93 + 0.07 * sin(vUv.x * 140.0) * sin(vUv.y * 110.0);
-          // 세로 폭 재봉선 솔기(seam) + 밝은 고대 양피지·해풍 범포 린넨 색감
-          float panelDist = abs(fract(vUv.x * 9.0) - 0.5) * 2.0;
-          float seam = smoothstep(0.90, 0.985, panelDist);
-          vec3 clothCol = mix(vec3(0.42, 0.50, 0.60), vec3(0.68, 0.75, 0.82), vUv.y) * weave;
-          clothCol = mix(clothCol, vec3(0.28, 0.34, 0.42), seam * 0.55);
+          // 격자 체크무늬 없는 자연스러운 세로 천 주름 음영 & 재봉선 솔기
+          float fold = 0.91 + 0.09 * sin(vUv.x * 24.0 + sin(vUv.y * 4.5) * 0.55);
+          float panelDist = abs(fract(vUv.x * 8.0) - 0.5) * 2.0;
+          float seam = smoothstep(0.88, 0.98, panelDist);
 
-          // 찢어진 하단 가장자리 은은한 청록 해조류 윤곽광
-          float tearRim = (1.0 - smoothstep(0.05, 0.36, mask)) * (1.0 - smoothstep(0.25, 0.75, vUv.y));
-          clothCol += vec3(0.18, 0.62, 0.68) * tearRim * 0.38;
+          vec3 baseBottom = vec3(0.11, 0.16, 0.18);
+          vec3 baseMid    = vec3(0.24, 0.21, 0.18);
+          vec3 baseTop    = vec3(0.16, 0.14, 0.12);
+          vec3 clothCol = mix(baseBottom, baseMid, smoothstep(0.12, 0.68, vUv.y));
+          clothCol = mix(clothCol, baseTop, smoothstep(0.75, 1.0, vUv.y));
+          clothCol *= fold;
+          clothCol = mix(clothCol, clothCol * 0.58, seam * 0.65);
 
-          gl_FragColor = vec4(clothCol, mask * 0.88);
+          float fogFactor = smoothstep(4.2, 25.0, vViewDepth);
+          clothCol = mix(clothCol, vec3(0.004, 0.012, 0.031), fogFactor);
+
+          gl_FragColor = vec4(clothCol, 1.0);
         }
       `
     });
     shipRoot.add(new THREE.Mesh(sailGeo, sailMat));
     shipRoot.add(new THREE.Mesh(foreSailGeo, sailMat));
 
-    // 대범선 내부·선미 갤러리가 암흑에 묻히지 않고 나무 늑골·갑판·보물상자·격자창이 황홀하게 드러나는 듀얼 톤 조명!
-    const shipLight = new THREE.PointLight(0x22d3ee, 2.0, 26, 1.4);
+    // 침몰선 갑판·선실만 아늑하게 밝히고 광장 바닥 멀리 새어 나가지 않도록 절제된 듀얼 톤 조명
+    const shipLight = new THREE.PointLight(0x22d3ee, 1.25, 14, 1.55);
     shipLight.position.set(0.0, 1.35, -0.15);
     shipRoot.add(shipLight);
 
-    const holdAmberLight = new THREE.PointLight(0xf59e0b, 2.2, 22, 1.4);
+    const holdAmberLight = new THREE.PointLight(0xf59e0b, 1.45, 12, 1.55);
     holdAmberLight.position.set(-0.22, 1.95, 1.05);
     shipRoot.add(holdAmberLight);
 
-    const cabinAmberLight = new THREE.PointLight(0xf59e0b, 1.75, 18, 1.45);
+    const cabinAmberLight = new THREE.PointLight(0xf59e0b, 1.25, 10, 1.6);
     cabinAmberLight.position.set(0.0, 2.05, -2.85);
     shipRoot.add(cabinAmberLight);
 
-    const sternGalleryLight = new THREE.PointLight(0xfbbf24, 1.8, 16, 1.4);
+    const sternGalleryLight = new THREE.PointLight(0xfbbf24, 1.25, 10, 1.6);
     sternGalleryLight.position.set(0.0, 2.0, -6.6);
     shipRoot.add(sternGalleryLight);
 
@@ -14909,10 +14937,10 @@ class IslandOceanWorld {
     const THREE = window.THREE;
     const rayGeo = new THREE.CylinderGeometry(3.2, 10.5, 36.0, 36, 1, true);
     const rayConfigs = [
-      { x: -13.5, y: -12.0, z: -8.8, op: 0.18, seed: 0.0, sx: 0.95, sz: 0.95 }, // 서북쪽 침몰선 갑판·보물상자 상공
-      { x: 2.5, y: -11.8, z: -2.0, op: 0.16, seed: 1.9, sx: 1.05, sz: 1.05 },   // 중앙 열린 심해 광장
-      { x: 13.5, y: -12.2, z: 3.5, op: 0.15, seed: 3.6, sx: 0.92, sz: 0.92 },   // 동쪽 발광 화원
-      { x: -2.5, y: -12.5, z: 10.5, op: 0.13, seed: 5.1, sx: 0.88, sz: 0.88 }   // 남쪽 진입 마당
+      { x: -13.5, y: -12.0, z: -8.8, op: 0.045, seed: 0.0, sx: 0.95, sz: 0.95 }, // 서북쪽 침몰선 갑판·보물상자 상공
+      { x: 2.5, y: -11.8, z: -2.0, op: 0.038, seed: 1.9, sx: 1.05, sz: 1.05 },   // 중앙 열린 심해 광장
+      { x: 13.5, y: -12.2, z: 3.5, op: 0.032, seed: 3.6, sx: 0.92, sz: 0.92 },   // 동쪽 발광 화원
+      { x: -2.5, y: -12.5, z: 10.5, op: 0.028, seed: 5.1, sx: 0.88, sz: 0.88 }   // 남쪽 진입 마당
     ];
     this._abyssGodRayUniforms = [];
     for (let i = 0; i < rayConfigs.length; i++) {
@@ -15975,7 +16003,7 @@ class IslandOceanWorld {
     this.realmGroups['sea_of_light'] = realm;
 
     // 0) 심해 수직 그라데이션 천공 스카이 돔 (반경 66.0m, BackSide, 수면 윤슬 물결 천정) & 전용 반구 보조광
-    const skyUniforms = { uTime: { value: 0 }, uDim: { value: 1.0 } };
+    const skyUniforms = { uTime: { value: 0 }, uDim: { value: 0.20 } };
     this._abyssSkyUniforms = skyUniforms;
     const skyDomeGeo = new THREE.SphereGeometry(66.0, 36, 24);
     const skyDomeMat = new THREE.ShaderMaterial({
@@ -16032,13 +16060,13 @@ class IslandOceanWorld {
     realm.add(abyssSkyDome);
     this.abyssSkyDomeMat = skyDomeMat;
 
-    const abyssHemiLight = new THREE.HemisphereLight(0x1e6091, 0x020813, 0.28);
+    const abyssHemiLight = new THREE.HemisphereLight(0x1e6091, 0x020813, 0.04);
     abyssHemiLight.position.set(0, 18, 0);
     realm.add(abyssHemiLight);
     this.abyssHemiLight = abyssHemiLight;
 
     // 동행·유영·빛 화답 생물의 생체발광이 다이버와 주변 해저를 비추는 무렉 상시 고정 PointLight (visible=true 고정, intensity만 조절)
-    const bioGlowLight = new THREE.PointLight(0x38bdf8, 0.0, 22, 1.35);
+    const bioGlowLight = new THREE.PointLight(0x38bdf8, 0.0, 15, 1.55);
     bioGlowLight.visible = true;
     bioGlowLight.position.set(0, -24, 0);
     realm.add(bioGlowLight);
