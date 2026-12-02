@@ -34393,19 +34393,31 @@ class OceanMetaverseApp {
       ? this.creaturesMgr._getSharedAbyssSoftHaloTex()
       : null;
     if (!softTex) {
-      const sz = 64;
-      const cvs = document.createElement('canvas');
-      cvs.width = sz;
-      cvs.height = sz;
-      const ctx = cvs.getContext('2d');
-      const g = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 0, sz * 0.5, sz * 0.5, sz * 0.5);
-      g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
-      g.addColorStop(0.28, 'rgba(255,255,255,0.72)');
-      g.addColorStop(0.62, 'rgba(255,255,255,0.22)');
-      g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, sz, sz);
-      softTex = new THREE.CanvasTexture(cvs);
+      const sz = 128;
+      const data = new Uint8Array(sz * sz * 4);
+      for (let iy = 0; iy < sz; iy++) {
+        const ny = ((iy + 0.5) / sz) * 2.0 - 1.0;
+        for (let ix = 0; ix < sz; ix++) {
+          const nx = ((ix + 0.5) / sz) * 2.0 - 1.0;
+          const d = Math.hypot(nx, ny);
+          const idx = (iy * sz + ix) * 4;
+          data[idx] = 255;
+          data[idx + 1] = 255;
+          data[idx + 2] = 255;
+          if (d >= 1.0) {
+            data[idx + 3] = 0;
+          } else {
+            const falloff = Math.pow(1.0 - d, 2.4) * Math.exp(-d * d * 2.1);
+            data[idx + 3] = Math.round(Math.max(0, Math.min(1, falloff)) * 255);
+          }
+        }
+      }
+      softTex = new THREE.DataTexture(data, sz, sz, THREE.RGBAFormat);
+      softTex.generateMipmaps = false;
+      softTex.minFilter = THREE.LinearFilter;
+      softTex.magFilter = THREE.LinearFilter;
+      softTex.wrapS = THREE.ClampToEdgeWrapping;
+      softTex.wrapT = THREE.ClampToEdgeWrapping;
       if (window.Game && typeof window.Game.setSRGB === 'function') window.Game.setSRGB(softTex);
       softTex.needsUpdate = true;
     }
