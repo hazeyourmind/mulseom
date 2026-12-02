@@ -1767,63 +1767,154 @@ class SeaCreaturesManager {
     }, 'side');
   }
 
-  // 심해 초롱아귀(Footballfish / Himantolophus) 전용 연속 원통 로프팅 지오메트리 (묵직한 앞머리·치켜올라간 아랫턱 + 날렵한 물방울 꼬리자루)
+  // [v665 전면 리디자인] 심해 초롱아귀(Footballfish): 동글동글 복주머니 공 체형 + 위로 들린 도톰한 주걱턱 & 반갑게 "아~" 벌린 귀여운 동그란 입 오목 홈
   _buildAnglerBodyGeo() {
+    const THREE = window.THREE;
+    const zSegs = 44;
+    const rSegs = 32;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
     const smooth01 = (a, b, v) => {
-      const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      const t = Math.max(0, Math.min(1, (v - a) / Math.max(1e-5, b - a)));
       return t * t * (3.0 - 2.0 * t);
     };
-    return this._sculptBodyGeo(38, 26, (x, y, z) => {
+
+    const minZ = -0.46;
+    const maxZ = 0.47;
+    const spanZ = maxZ - minZ;
+
+    for (let iz = 0; iz <= zSegs; iz++) {
+      const u = iz / zSegs; // 0(짧은 꼬리자루 z=-0.46) .. 1(주걱턱 선단 z=+0.47)
+      for (let ir = 0; ir <= rSegs; ir++) {
+        const theta = (ir / rSegs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+
+        let pz = minZ + u * spanZ;
+        const tailCap = iz === 0 ? 0.0002 : (u < 0.045 ? Math.pow(Math.max(0, u / 0.045), 0.48) : 1.0);
+        const frontCap = iz === zSegs ? 0.0002 : (u > 0.945 ? Math.pow(Math.max(0, (1.0 - u) / 0.055), 0.45) : 1.0);
+        const cap = tailCap * frontCap;
+
+        // 통통한 밤톨·복주머니 공 볼륨 (가로 반폭 최대 0.30, 세로 반높이 최대 0.34)
+        const roundCurve = Math.sin(Math.pow(u, 0.72) * Math.PI);
+        const peduncleBlend = 0.24 + 0.76 * smooth01(0.04, 0.34, u);
+        const chubbyCheek = 1.0 + 0.08 * smooth01(0.52, 0.82, u) * (1.0 - smooth01(0.88, 1.0, u)) * cosT * cosT;
+
+        const halfW = (0.028 + 0.276 * Math.pow(roundCurve, 0.82)) * peduncleBlend * chubbyCheek * cap;
+        const halfH = (0.032 + 0.312 * Math.pow(roundCurve, 0.80)) * (0.28 + 0.72 * smooth01(0.04, 0.32, u)) * cap;
+
+        let px = cosT * halfW;
+        let py = sinT * halfH;
+
+        // 포동포동한 둥근 배와 부드러운 이마 곡선
+        if (sinT < 0) {
+          py -= 0.028 * smooth01(0.28, 0.72, u) * (1.0 - smooth01(0.84, 0.98, u)) * (-sinT) * cap;
+        } else {
+          py += 0.018 * Math.sin(u * Math.PI) * sinT * cap;
+        }
+
+        // 전방(u > 0.72): 위로 비스듬히 들린 도톰한 주걱턱(Upturned Chubby Chin) + 동그랗게 살짝 벌린 귀여운 입 오목 홈
+        if (u > 0.72) {
+          const jawT = smooth01(0.72, 0.95, u);
+          if (sinT < 0.12) {
+            const chinMask = smooth01(0.12, -0.52, sinT) * (1.0 - 0.35 * cosT * cosT);
+            py += 0.062 * jawT * chinMask * cap;
+            pz += 0.044 * jawT * chinMask * cap;
+            px *= (1.0 + 0.06 * jawT * chinMask);
+          }
+
+          // "아~" 하고 반갑게 벌린 동그란 아기 입 오목부(mouth hollow) & 통통한 입술 쿠션
+          const mOpenT = smooth01(0.80, 0.98, u);
+          const mEllip = Math.hypot(cosT / 0.46, (sinT - 0.03) / 0.28);
+          if (mEllip < 1.0) {
+            const hollow = Math.cos(mEllip * Math.PI * 0.5);
+            pz -= 0.105 * mOpenT * hollow * hollow;
+          }
+          const lipRing = Math.exp(-Math.pow((mEllip - 1.02) / 0.22, 2.0));
+          pz += 0.018 * jawT * lipRing * cap;
+          py += (sinT >= 0.03 ? 0.010 : -0.010) * jawT * lipRing * cap;
+        }
+
+        positions.push(px, py, pz);
+        const uTex = Math.max(0.0, Math.min(1.0, (pz - minZ) / spanZ));
+        const vTex = Math.max(0.02, Math.min(0.98, 0.5 + py / 0.72));
+        uvs.push(uTex, vTex);
+      }
+    }
+
+    const rowStride = rSegs + 1;
+    for (let iz = 0; iz < zSegs; iz++) {
+      for (let ir = 0; ir < rSegs; ir++) {
+        const a = iz * rowStride + ir;
+        const b = (iz + 1) * rowStride + ir;
+        const c = (iz + 1) * rowStride + (ir + 1);
+        const d = iz * rowStride + (ir + 1);
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    if (geo.computeBoundingBox) geo.computeBoundingBox();
+    if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+    return geo;
+  }
+
+  // 초롱아귀 전용 동글동글 통통한 우유빛 조개 손부채 & 둥근 부채 꼬리 지오메트리 (방사형 부채살 주름 포함)
+  _buildAnglerFanGeo(mode = 'hand') {
+    const isTail = mode === 'tail';
+    const isSmall = mode === 'small';
+    const geo = this._sculptBodyGeo(24, 18, (x, y, z) => {
       const zn = Math.max(-1.0, Math.min(1.0, z * 2.0));
-      const u = (zn + 1.0) * 0.5; // 0(꼬리자루 끝) .. 1(턱 선단)
-      let pz = -0.52 + u * 1.06;   // -0.52 .. +0.54
+      const u = (1.0 - zn) * 0.5; // 0(뿌리) .. 1(둥근 부채 끝)
       const theta = Math.atan2(y, x);
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
 
-      const tailCap = u < 0.035 ? Math.sqrt(Math.max(0, u / 0.035)) : 1.0;
-      const noseCap = u > 0.955 ? Math.sqrt(Math.max(0, (1.0 - u) / 0.045)) : 1.0;
-      const cap = tailCap * noseCap;
+      const rootCap = u < 0.05 ? Math.sqrt(Math.max(0, u / 0.05)) : 1.0;
+      const tipCap = u > 0.92 ? Math.sqrt(Math.max(0, (1.0 - u) / 0.08)) : 1.0;
+      const fanCurve = Math.sin(Math.pow(u, 0.58) * Math.PI * 0.88);
+      const scallopRim = 1.0 + 0.055 * Math.cos(sinT * (isTail ? 20.0 : 14.0)) * Math.pow(u, 1.4);
+      const pleatRipple = 1.0 + 0.28 * Math.cos(sinT * (isTail ? 20.0 : 14.0)) * u;
 
-      // 뒤쪽(u < 0.36)은 날렵한 물방울 꼬리자루, 앞쪽(u = 0.45 ~ 0.86)은 듬직한 초롱아귀 두부 볼륨
-      const foreShift = Math.pow(u, 0.62);
-      const pedunclePinch = 0.32 + 0.68 * smooth01(0.06, 0.42, u);
-      const fullW = (0.026 + 0.275 * Math.sin(foreShift * Math.PI)) * pedunclePinch * cap;
-      const fullH = (0.032 + 0.318 * Math.sin(Math.pow(u, 0.60) * Math.PI)) * (0.36 + 0.64 * smooth01(0.05, 0.38, u)) * cap;
-
-      let px = cosT * fullW;
-      let py = sinT * fullH;
-
-      // 등마루 아치 & 완만한 이마 경사
-      if (sinT > 0) {
-        py += 0.028 * Math.sin(u * Math.PI) * sinT * cap;
-        if (u > 0.68) {
-          py -= 0.042 * smooth01(0.68, 0.96, u) * sinT * cap;
-        }
-      } else {
-        // 둥글고 묵직한 심해어 배 라인
-        py -= 0.024 * smooth01(0.32, 0.72, u) * (1.0 - smooth01(0.84, 0.98, u)) * (-sinT) * cap;
+      if (isTail) {
+        // 갈라짐 없는 크고 동그란 우유빛 부채꼴 꼬리 (-Z 방향 전개)
+        const spanH = (0.058 + 0.205 * fanCurve) * scallopRim * tipCap * rootCap;
+        const thickX = (0.022 * (1.0 - u * 0.68)) * pleatRipple * tipCap * rootCap;
+        return [cosT * thickX, sinT * spanH, -u * 0.30];
       }
-
-      // 전방 주둥이(u > 0.76): 치켜올라간 아랫턱(Underbite Jaw) & 다물어진 입매 홈
-      if (u > 0.76) {
-        const jawT = smooth01(0.76, 0.96, u);
-        if (sinT < 0.08) {
-          const underMask = smooth01(0.08, -0.45, sinT);
-          py += 0.052 * jawT * underMask * cap;
-          pz += 0.034 * jawT * underMask * cap;
-          px *= (1.0 + 0.08 * jawT * (1.0 - Math.abs(sinT) * 0.5));
-        } else {
-          // 윗입술은 아랫턱 안쪽으로 단정하게 살짝 물러남
-          pz -= 0.018 * jawT * smooth01(0.08, 0.42, sinT) * cap;
-        }
-        // 입꼬리 실루엣 홈
-        const cleft = Math.exp(-Math.pow((sinT - 0.05) / 0.14, 2.0));
-        px *= (1.0 - 0.07 * jawT * cleft);
+      if (isSmall) {
+        // 꼬리 바로 앞 등·배에 앙증맞게 달리는 작은 둥근 우유빛 부채 지느러미
+        const spanH = (0.036 + 0.095 * fanCurve) * scallopRim * tipCap * rootCap;
+        const thickX = (0.016 * (1.0 - u * 0.65)) * pleatRipple * tipCap * rootCap;
+        return [cosT * thickX, sinT * spanH, -u * 0.18];
       }
-
-      return [px, py, pz];
+      // 동글동글하고 통통한 아기 손부채 가슴지느러미 (+X 바깥·뒤쪽으로 둥글게 펼쳐짐)
+      const spanY = (0.042 + 0.118 * fanCurve) * scallopRim * tipCap * rootCap;
+      const thickZ = (0.022 * (1.0 - u * 0.62)) * pleatRipple * tipCap * rootCap;
+      return [u * 0.215, sinT * spanY, cosT * thickZ - u * 0.045];
     }, 'side');
+
+    const uvAttr = geo.attributes && geo.attributes.uv;
+    const posAttr = geo.attributes && geo.attributes.position;
+    if (uvAttr && posAttr) {
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        const vz = posAttr.getZ(i);
+        const distOut = mode === 'hand' ? Math.max(0, Math.min(1, vx / 0.215)) : Math.max(0, Math.min(1, -vz / (isTail ? 0.30 : 0.18)));
+        const maxSpan = isTail ? 0.26 : (isSmall ? 0.13 : 0.16);
+        const uFan = Math.max(0.02, Math.min(0.98, 0.5 + vy / (maxSpan * 2.05)));
+        uvAttr.setXY(i, uFan, distOut);
+      }
+      uvAttr.needsUpdate = true;
+    }
+    return geo;
   }
 
   _buildBarreleyeDomeGeo() {
@@ -3505,6 +3596,9 @@ class SeaCreaturesManager {
     const clioneBodyGeo = this._buildClioneBodyGeo();
     const clioneWingGeo = this._buildClioneWingGeo();
     const anglerBodyGeo = this._buildAnglerBodyGeo();
+    const anglerHandFanGeo = this._buildAnglerFanGeo('hand');
+    const anglerSmallFanGeo = this._buildAnglerFanGeo('small');
+    const anglerTailFanGeo = this._buildAnglerFanGeo('tail');
 
     // 음수 스케일(scale.x = -1)로 인한 삼각형 법선 반전·백페이스 컬링 아티팩트를 원천 제거하는 정방향 X축 미러 헬퍼
     const mirrorGeoX = (srcGeo) => {
@@ -4040,6 +4134,10 @@ class SeaCreaturesManager {
       clioneWingGeo,
       clioneWingGeoL: mirrorGeoX(clioneWingGeo),
       anglerBodyGeo,
+      anglerHandFanGeo,
+      anglerHandFanGeoL: mirrorGeoX(anglerHandFanGeo),
+      anglerSmallFanGeo,
+      anglerTailFanGeo,
 
       // 정교한 곡선 지느러미 & 부속지
       forkedTailFin,
@@ -6926,111 +7024,121 @@ class SeaCreaturesManager {
     return mat;
   }
 
-  // 초롱아귀 전용 미드나잇 인디고·자수정 벨벳 그라데이션 & 청록 생체발광 미세 반점 스킨 재질
+  // 초롱아귀 전용 따뜻한 벨벳 코코아·모카 플럼 바탕 + 유백색·민트화이트 별점 주근깨 85개 & 은은한 복숭아 볼 홍조 스킨 재질
   _getAnglerSkinMat() {
-    const key = 'angler_skin_v659';
+    const key = 'angler_skin_v665';
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const tex = window.Game.createBakedTexture(512, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0.00, '#140f2d');
-      g.addColorStop(0.46, '#261c4a');
-      g.addColorStop(0.82, '#3b2d68');
-      g.addColorStop(1.00, '#2c2254');
+      g.addColorStop(0.00, '#3d2838');
+      g.addColorStop(0.48, '#523648');
+      g.addColorStop(1.00, '#462e3f');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
 
-      // 심해 벨벳 피부 성운 음영 패치
-      for (let p = 0; p < 24; p++) {
+      // 포근한 벨벳 모카 성운 음영 패치
+      for (let p = 0; p < 22; p++) {
         const px = 20 + ((p * 89 + 31) % (w - 40));
         const py = 16 + ((p * 53 + 19) % (h - 32));
-        const pr = 22 + (p % 4) * 12;
+        const pr = 24 + (p % 4) * 12;
         const rg = ctx.createRadialGradient(px, py, 2, px, py, pr);
-        rg.addColorStop(0.0, p % 2 === 0 ? 'rgba(88, 66, 152, 0.24)' : 'rgba(18, 12, 42, 0.28)');
-        rg.addColorStop(1.0, 'rgba(38, 28, 74, 0.0)');
+        rg.addColorStop(0.0, p % 2 === 0 ? 'rgba(110, 74, 96, 0.24)' : 'rgba(42, 26, 38, 0.25)');
+        rg.addColorStop(1.0, 'rgba(70, 46, 63, 0.0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
         ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 옆줄과 뺨·등허리를 따라 은은하게 반짝이는 청록·시안 생체발광 감각 반점(Bioluminescent Pores)
-      for (let s = 0; s < 78; s++) {
-        const sx = 18 + ((s * 67 + 23) % (w - 36));
-        const sy = 22 + ((s * 43 + 17) % (h - 48));
-        const r = (s % 5 === 0) ? 5.2 : ((s % 3 === 0) ? 3.6 : 2.5);
-        const sg = ctx.createRadialGradient(sx, sy, 0.3, sx, sy, r);
-        if (s % 4 === 0) {
-          sg.addColorStop(0.0, 'rgba(224, 242, 254, 0.95)');
-          sg.addColorStop(0.45, 'rgba(103, 232, 249, 0.62)');
-          sg.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
-        } else {
-          sg.addColorStop(0.0, 'rgba(165, 243, 252, 0.84)');
-          sg.addColorStop(0.50, 'rgba(129, 140, 248, 0.44)');
-          sg.addColorStop(1.0, 'rgba(79, 70, 229, 0.0)');
-        }
-        ctx.fillStyle = sg;
+      // 전방 볼살 부위(우측 u ≈ 0.72~0.88, 중앙 v ≈ 0.45~0.58) 은은한 복숭아 로즈 홍조 기운
+      const blushG = ctx.createRadialGradient(w * 0.78, h * 0.48, 4, w * 0.78, h * 0.48, 62);
+      blushG.addColorStop(0.0, 'rgba(244, 143, 177, 0.28)');
+      blushG.addColorStop(0.55, 'rgba(251, 168, 184, 0.12)');
+      blushG.addColorStop(1.0, 'rgba(244, 143, 177, 0.0)');
+      ctx.fillStyle = blushG;
+      ctx.fillRect(w * 0.58, h * 0.18, w * 0.38, h * 0.62);
+
+      // 실제 초롱아귀 상징 포인트: 뺨·턱선·몸통 옆줄을 따라 총총히 박힌 유백색·민트화이트 진주 별점 주근깨 85개
+      for (let s = 0; s < 85; s++) {
+        const sx = 24 + ((s * 67 + 29) % (w - 44));
+        const sy = 18 + ((s * 43 + 17) % (h - 36));
+        const r = 1.8 + ((s * 7) % 5) * 0.35; // 1.8 ~ 3.2px 또렷한 진주 점
+        const haloG = ctx.createRadialGradient(sx, sy, 0.2, sx, sy, r * 1.85);
+        haloG.addColorStop(0.0, s % 3 === 0 ? 'rgba(224, 242, 254, 0.98)' : 'rgba(248, 250, 252, 0.96)');
+        haloG.addColorStop(0.52, s % 3 === 0 ? 'rgba(186, 230, 253, 0.58)' : 'rgba(241, 245, 249, 0.52)');
+        haloG.addColorStop(1.0, 'rgba(224, 242, 254, 0.0)');
+        ctx.fillStyle = haloG;
         ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.arc(sx, sy, r * 1.85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = s % 3 === 0 ? '#e0f2fe' : '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(sx, sy, r * 0.78, 0, Math.PI * 2);
         ctx.fill();
       }
     });
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
-      emissive: new THREE.Color('#2d1f5e'),
+      emissive: new THREE.Color('#3b2336'),
       emissiveIntensity: 0.28,
-      roughness: 0.48,
-      metalness: 0.08
+      roughness: 0.44,
+      metalness: 0.05
     });
     if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(mat, { rimColor: '#67e8f9', rimStrength: 0.52, shadowLift: 0.05 });
+      window.Game.applyPastelRimShader(mat, { rimColor: '#a5f3fc', rimStrength: 0.54, shadowLift: 0.12 });
     }
     this._skinMatCache.set(key, mat);
     return mat;
   }
 
-  // 초롱아귀 전용 부채살 기조(Fin Rays) 반투명 시안·라벤더 베일 지느러미 재질
+  // 초롱아귀 전용 뽀얗고 반투명한 우유빛 진주-크림 베일 & 방사형 부채살 기조 주름 지느러미 재질
   _getAnglerVeilFinMat() {
-    const key = 'angler_veil_fin_v657';
+    const key = 'angler_veil_fin_v665';
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const tex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+      // Canvas Y=h(UV v=0 뿌리: 은은한 살구 로즈) -> Y=0(UV v=1 끝단: 뽀얀 우유빛 진주 베일)
       const g = ctx.createLinearGradient(0, h, 0, 0);
-      g.addColorStop(0.00, 'rgba(49, 46, 129, 0.90)');
-      g.addColorStop(0.48, 'rgba(129, 140, 248, 0.68)');
-      g.addColorStop(0.86, 'rgba(103, 232, 249, 0.52)');
-      g.addColorStop(1.00, 'rgba(186, 230, 253, 0.18)');
+      g.addColorStop(0.00, 'rgba(225, 185, 190, 0.85)');
+      g.addColorStop(0.32, 'rgba(243, 232, 235, 0.88)');
+      g.addColorStop(0.76, 'rgba(248, 250, 252, 0.88)');
+      g.addColorStop(1.00, 'rgba(255, 253, 250, 0.42)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
 
-      // 섬세하게 뻗어나가는 생체발광 부채살 지느러미 기조(16가닥)
-      for (let r = 0; r < 16; r++) {
-        const tx = (r + 0.5) / 16;
-        const x0 = w * 0.5 + (tx - 0.5) * w * 0.42;
+      // 촘촘하고 선명한 우유빛 방사형 부채살 기조 주름(20가닥)
+      for (let r = 0; r < 20; r++) {
+        const tx = (r + 0.5) / 20;
+        const x0 = w * 0.5 + (tx - 0.5) * w * 0.36;
         const x1 = tx * w;
-        ctx.strokeStyle = r % 2 === 0 ? 'rgba(186, 230, 253, 0.78)' : 'rgba(216, 180, 254, 0.62)';
-        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = r % 2 === 0 ? 'rgba(255, 255, 255, 0.94)' : 'rgba(214, 188, 194, 0.62)';
+        ctx.lineWidth = r % 2 === 0 ? 2.4 : 1.4;
         ctx.beginPath();
         ctx.moveTo(x0, h);
-        ctx.quadraticCurveTo((x0 + x1) * 0.5, h * 0.45, x1, 6);
+        ctx.quadraticCurveTo((x0 + x1) * 0.5, h * 0.44, x1, 4);
         ctx.stroke();
       }
     });
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: tex,
-      emissive: new THREE.Color('#38bdf8'),
-      emissiveIntensity: 0.36,
-      roughness: 0.28,
-      metalness: 0.05,
+      emissive: new THREE.Color('#fdf2f8'),
+      emissiveIntensity: 0.30,
+      roughness: 0.24,
+      metalness: 0.03,
       transparent: true,
-      opacity: 0.84,
+      opacity: 0.88,
       side: THREE.DoubleSide,
       depthWrite: false
     });
+    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(mat, { rimColor: '#ffffff', rimStrength: 0.62, shadowLift: 0.14 });
+    }
     this._skinMatCache.set(key, mat);
     return mat;
   }
@@ -11023,6 +11131,262 @@ class SeaCreaturesManager {
       }
       if (spec.id === 'seaotter') {
         rigRoot.rotation.z = Math.PI;
+      }
+
+    } else if (sh === 'angler') {
+      // =======================================================================
+      // [v665 전면 리디자인] 심해 초롱아귀(Footballfish): 동글동글 복주머니 공 체형 + 귀여운 주걱턱 & 진주 아기 덧니 4개 + 모카 별점 피부 + 우유빛 조개 손부채 5개 + 새순 등불 초롱대
+      // =======================================================================
+      const anglerSkin = this._getAnglerSkinMat();
+      const anglerVeilMat = this._getAnglerVeilFinMat();
+      const body = new THREE.Mesh(this._geos.anglerBodyGeo || this._geos.pufferBody, anglerSkin);
+      root.add(body);
+
+      // 1) 반갑게 "아~" 벌린 동그란 입 오목부 속 포근한 코랄 로즈 구강 & 아기 혀 (#b56576)
+      const mouthCavityMat = new THREE.MeshStandardMaterial({
+        color: 0x7c3a4c,
+        emissive: 0x3b1824,
+        emissiveIntensity: 0.20,
+        roughness: 0.55
+      });
+      const mouthTongueMat = new THREE.MeshStandardMaterial({
+        color: 0xb56576,
+        emissive: 0x6d2e3f,
+        emissiveIntensity: 0.24,
+        roughness: 0.38
+      });
+      const mouthCavity = new THREE.Mesh(this._geos.sphereLow, mouthCavityMat);
+      mouthCavity.scale.set(0.088, 0.056, 0.048);
+      mouthCavity.position.set(0, 0.012, 0.362);
+      root.add(mouthCavity);
+
+      const cuteTongue = new THREE.Mesh(this._geos.sphereLow, mouthTongueMat);
+      cuteTongue.scale.set(0.068, 0.032, 0.052);
+      cuteTongue.position.set(0, -0.010, 0.385);
+      cuteTongue.rotation.x = -0.18;
+      root.add(cuteTongue);
+
+      // 2) 날카로운 바늘 송곳니 대신 아랫입술 양쪽에 콕콕 박힌 쌀알 같은 동글동글 진주빛 아기 덧니 4개!
+      const babyToothMat = new THREE.MeshStandardMaterial({
+        color: 0xfffbeb,
+        emissive: 0xfef3c7,
+        emissiveIntensity: 0.22,
+        roughness: 0.18,
+        metalness: 0.04
+      });
+      const babyToothOffsets = [
+        [-0.078, -0.022, 0.422, -0.22],
+        [-0.032, -0.028, 0.440, -0.08],
+        [0.032, -0.028, 0.440, 0.08],
+        [0.078, -0.022, 0.422, 0.22]
+      ];
+      for (let ti = 0; ti < babyToothOffsets.length; ti++) {
+        const [tx, ty, tz, rz] = babyToothOffsets[ti];
+        const babyTooth = new THREE.Mesh(this._geos.sphereLow, babyToothMat);
+        babyTooth.scale.set(0.011, 0.022, 0.010);
+        babyTooth.position.set(tx, ty, tz);
+        babyTooth.rotation.set(-0.14, 0, rz);
+        root.add(babyTooth);
+      }
+
+      // 3) 등마루 상단(z ≈ +0.02, -0.14) 실제 초롱아귀 특징인 작고 둥근 귀여운 등 돌기(Caruncles) 2개
+      const caruncleMat = new THREE.MeshStandardMaterial({
+        color: 0x5c3c50,
+        emissive: 0x3b2336,
+        emissiveIntensity: 0.24,
+        roughness: 0.40
+      });
+      const caruncleSpecs = [
+        [0, 0.332, 0.02, 0.032, 0.038],
+        [0, 0.292, -0.14, 0.026, 0.032]
+      ];
+      for (let ci = 0; ci < caruncleSpecs.length; ci++) {
+        const [cx, cy, cz, cr, ch] = caruncleSpecs[ci];
+        const bump = new THREE.Mesh(this._geos.sphereLow, caruncleMat);
+        bump.scale.set(cr, ch, cr * 1.1);
+        bump.position.set(cx, cy, cz);
+        root.add(bump);
+        const bumpTip = new THREE.Mesh(this._geos.sphereLow, babyToothMat);
+        bumpTip.scale.setScalar(cr * 0.45);
+        bumpTip.position.set(cx, cy + ch * 0.72, cz);
+        root.add(bumpTip);
+      }
+
+      // 4) 앞·위 대각선으로 경쾌하게 뻗은 귀여운 새순 등불 초롱대 (징그러운 파란 실촉수 완전 삭제!)
+      const lurePivot = new THREE.Group();
+      lurePivot.position.set(0, 0.25, 0.24);
+
+      const stalkPts = [
+        [0, -0.01, -0.01],
+        [0, 0.14, 0.08],
+        [0, 0.26, 0.21],
+        [0, 0.30, 0.33]
+      ];
+      const stalkGeo = this._taperedCurveGeo(stalkPts, 0.022, 0.009, 14, 7);
+      const sPos = stalkGeo.attributes && stalkGeo.attributes.position;
+      if (sPos) {
+        const sCols = new Float32Array(sPos.count * 3);
+        const cRoot = new THREE.Color('#4a3040');
+        const cTip = new THREE.Color('#fef3c7');
+        const cTmp = new THREE.Color();
+        for (let i = 0; i < sPos.count; i++) {
+          const tCol = Math.max(0, Math.min(1, (sPos.getZ(i) + 0.01) / 0.34));
+          cTmp.copy(cRoot).lerp(cTip, Math.pow(tCol, 1.15));
+          sCols[i * 3] = cTmp.r;
+          sCols[i * 3 + 1] = cTmp.g;
+          sCols[i * 3 + 2] = cTmp.b;
+        }
+        stalkGeo.setAttribute('color', new THREE.BufferAttribute(sCols, 3));
+      }
+      const stalkMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        emissive: 0x3b2336,
+        emissiveIntensity: 0.24,
+        roughness: 0.32
+      });
+      lurePivot.add(new THREE.Mesh(stalkGeo, stalkMat));
+
+      const escaPos = new THREE.Vector3(0, 0.295, 0.345);
+      const lureCore = new THREE.Mesh(
+        this._geos.sphereLow,
+        new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      );
+      lureCore.scale.setScalar(0.084);
+      lureCore.position.copy(escaPos);
+      lureCore.userData = { glowRole: 'angler_core', noAutoCompact: true, baseScale: 0.084 };
+      lurePivot.add(lureCore);
+
+      const lureHalo = new THREE.Mesh(
+        this._geos.sphereLow,
+        new THREE.MeshBasicMaterial({
+          color: 0x99f6e4,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      lureHalo.scale.setScalar(0.174);
+      lureHalo.position.copy(escaPos);
+      lureHalo.userData = { glowRole: 'angler_halo', noAutoCompact: true, baseScale: 0.174 };
+      lurePivot.add(lureHalo);
+
+      const lureOuterMist = new THREE.Mesh(
+        this._geos.sphereLow,
+        new THREE.MeshBasicMaterial({
+          color: 0xfed7aa,
+          transparent: true,
+          opacity: 0.24,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      lureOuterMist.scale.setScalar(0.258);
+      lureOuterMist.position.copy(escaPos);
+      lureOuterMist.userData = { glowRole: 'angler_mist', noAutoCompact: true, baseScale: 0.258 };
+      lurePivot.add(lureOuterMist);
+
+      // 등불 꼭대기에 달린 작고 귀여운 우유빛 붓꽃 새순 팁(짧고 통통한 꽃봉오리 깃 3장)
+      const budLeafMat = new THREE.MeshBasicMaterial({
+        color: 0xfff7ed,
+        transparent: true,
+        opacity: 0.90
+      });
+      const budOffsets = [
+        [0, 0.068, 0.015, 0.20, 0],
+        [-0.026, 0.056, 0.008, 0.16, 0.42],
+        [0.026, 0.056, 0.008, 0.16, -0.42]
+      ];
+      for (let bi = 0; bi < budOffsets.length; bi++) {
+        const [bx, by, bz, rx, rz] = budOffsets[bi];
+        const budLeaf = new THREE.Mesh(this._geos.sphereLow, budLeafMat);
+        budLeaf.scale.set(0.018, 0.042, 0.014);
+        budLeaf.position.set(escaPos.x + bx, escaPos.y + by, escaPos.z + bz);
+        budLeaf.rotation.set(rx, 0, rz);
+        lurePivot.add(budLeaf);
+      }
+
+      root.add(lurePivot);
+      anim.lurePivot = lurePivot;
+
+      // 5) 우유빛 반투명 조개부채 지느러미 5개 정밀 배치 (가슴 2 · 뒤쪽 작은 등 1 · 뒤쪽 작은 뒷 1 · 둥근 부채 꼬리 1)
+      const rearDorsal = new THREE.Mesh(this._geos.anglerSmallFanGeo || this._geos.fanTailFin, anglerVeilMat);
+      rearDorsal.position.set(0, 0.16, -0.34);
+      rearDorsal.rotation.x = 0.56;
+      root.add(rearDorsal);
+
+      const rearAnal = new THREE.Mesh(this._geos.anglerSmallFanGeo || this._geos.fanTailFin, anglerVeilMat);
+      rearAnal.position.set(0, -0.15, -0.34);
+      rearAnal.rotation.x = -0.54;
+      root.add(rearAnal);
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0, -0.45);
+      const tailFan = new THREE.Mesh(this._geos.anglerTailFanGeo || this._geos.fanTailFin, anglerVeilMat);
+      tailPivot.add(tailFan);
+      root.add(tailPivot);
+      anim.tailPivot = tailPivot;
+
+      for (const side of [-1, 1]) {
+        const fp = new THREE.Group();
+        fp.position.set(side * 0.25, -0.04, -0.10);
+        const handGeo = side > 0
+          ? (this._geos.anglerHandFanGeo || this._geos.roundPectoral)
+          : (this._geos.anglerHandFanGeoL || this._geos.roundPectoral);
+        const fMesh = new THREE.Mesh(handGeo, anglerVeilMat);
+        fMesh.rotation.y = -side * 0.28;
+        fMesh.rotation.z = -side * 0.14;
+        fp.add(fMesh);
+        fp.userData.baseX = fp.position.x;
+        root.add(fp);
+        if (side < 0) anim.finL = fp; else anim.finR = fp;
+      }
+
+      // 6) 양 볼 위쪽(x = ±0.21, y = 0.13, z = 0.30)에 크고 초롱초롱하며 순한 흑갈색 왕방울 눈망울 + 반짝이는 흰 하이라이트!
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0x4a2f40, roughness: 0.42 });
+      const irisMat = new THREE.MeshStandardMaterial({ color: 0x4a2c24, emissive: 0x241310, emissiveIntensity: 0.18, roughness: 0.16 });
+      const pupilMat = new THREE.MeshStandardMaterial({ color: 0x140a0e, roughness: 0.08, metalness: 0.08 });
+      const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const cheekBlushMat = new THREE.MeshBasicMaterial({ color: 0xf48fb1, transparent: true, opacity: 0.18, depthWrite: false });
+
+      for (const side of [-1, 1]) {
+        const eyeGrp = new THREE.Group();
+        eyeGrp.position.set(side * 0.21, 0.13, 0.30);
+        eyeGrp.rotation.y = side * 0.68;
+        eyeGrp.rotation.x = -0.12;
+
+        const lid = new THREE.Mesh(this._geos.sphereLow, lidMat);
+        lid.scale.set(0.068, 0.068, 0.045);
+        lid.position.set(0, 0, -0.008);
+        eyeGrp.add(lid);
+
+        const iris = new THREE.Mesh(this._geos.sphereLow, irisMat);
+        iris.scale.set(0.060, 0.062, 0.048);
+        iris.position.set(0, 0, 0.006);
+        eyeGrp.add(iris);
+
+        const pupil = new THREE.Mesh(this._geos.sphereLow, pupilMat);
+        pupil.scale.set(0.048, 0.050, 0.042);
+        pupil.position.set(0, 0.002, 0.016);
+        eyeGrp.add(pupil);
+
+        const glintMain = new THREE.Mesh(this._geos.sphereLow, shineMat);
+        glintMain.scale.setScalar(0.018);
+        glintMain.position.set(-side * 0.016, 0.020, 0.048);
+        eyeGrp.add(glintMain);
+
+        const glintSub = new THREE.Mesh(this._geos.sphereLow, shineMat);
+        glintSub.scale.setScalar(0.009);
+        glintSub.position.set(side * 0.018, -0.016, 0.046);
+        eyeGrp.add(glintSub);
+
+        root.add(eyeGrp);
+
+        const blush = new THREE.Mesh(this._geos.sphereLow, cheekBlushMat);
+        blush.scale.set(0.056, 0.032, 0.024);
+        blush.position.set(side * 0.228, 0.048, 0.285);
+        blush.rotation.y = side * 0.68;
+        root.add(blush);
       }
 
     } else {
@@ -18402,6 +18766,13 @@ class SeaCreaturesManager {
             const pitchX = Math.cos(t * 1.15) * 0.24;
             anim.finL.rotation.set(pitchX, 0, -flapZ);
             anim.finR.rotation.set(pitchX, 0, flapZ);
+          } else if (c.spec.shape === 'angler') {
+            // 초롱아귀: 동글동글 아기 손부채 가슴지느러미를 귀엽게 파닥파닥 노젓기!
+            const handWave = t * 1.12;
+            const paddY = Math.sin(handWave) * 0.38;
+            const paddZ = Math.cos(handWave) * 0.24;
+            anim.finL.rotation.set(0.08, 0.22 + paddY, 0.12 + paddZ);
+            anim.finR.rotation.set(0.08, -0.22 - paddY, -0.12 - paddZ);
           } else if (c.spec.shape === 'seabird') {
             const breath = 0.015 + Math.sin(t * 0.55) * 0.015;
             anim.finL.rotation.z = breath;
@@ -19678,6 +20049,12 @@ class SeaCreaturesManager {
           const pitchX = Math.cos(t * 1.15) * 0.24;
           anim.finL.rotation.set(pitchX, 0, -flapZ);
           anim.finR.rotation.set(pitchX, 0, flapZ);
+        } else if (c.spec.shape === 'angler') {
+          const handWave = t * 1.12;
+          const paddY = Math.sin(handWave) * 0.38;
+          const paddZ = Math.cos(handWave) * 0.24;
+          anim.finL.rotation.set(0.08, 0.22 + paddY, 0.12 + paddZ);
+          anim.finR.rotation.set(0.08, -0.22 - paddY, -0.12 - paddZ);
         } else {
           const flap = Math.sin(t * 0.88) * 0.24;
           anim.finL.rotation.z = flap;

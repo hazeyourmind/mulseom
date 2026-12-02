@@ -13483,10 +13483,21 @@ class IslandOceanWorld {
     foreMast.rotation.x = 0.14;
     staticShipGroup.add(foreMast);
 
-    // 4-B) 중력 현수선 밧줄(Catenary Rigging Ropes) — 대선창 스윔스루 상공 위로 여유 있게 연결
+    const foreMastCrow = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.26, 0.16, 10), deckTeakMat);
+    foreMastCrow.position.set(-0.05, 5.26, 4.58);
+    foreMastCrow.rotation.x = 0.14;
+    staticShipGroup.add(foreMastCrow);
+
+    const foreYardArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.082, 3.4, 10), mossyWoodMat);
+    foreYardArm.position.set(-0.05, 4.92, 4.54);
+    foreYardArm.rotation.z = Math.PI * 0.46;
+    foreYardArm.rotation.y = 0.18;
+    staticShipGroup.add(foreYardArm);
+
+    // 4-B) 중력 현수선 밧줄(Catenary Rigging Ropes) + 주 돛대·앞 돛대 양옆 삼각 줄사다리(Shrouds & Ratlines)
     const riggingPairs = [
-      [[-0.066, 6.05, 1.35], [-0.05, 5.55, 4.55], 0.55],
-      [[-0.05, 5.55, 4.55], [0.0, 4.16, 9.32], 0.55],
+      [[-0.066, 6.05, 1.35], [-0.05, 5.30, 4.58], 0.50],
+      [[-0.05, 5.30, 4.58], [0.0, 4.16, 9.32], 0.52],
       [[-0.066, 6.05, 1.35], [-1.28, 2.85, -5.95], 0.65],
       [[2.30, 6.00, 2.02], [1.28, 2.85, -5.95], 0.72]
     ];
@@ -13500,7 +13511,31 @@ class IslandOceanWorld {
       staticShipGroup.add(new THREE.Mesh(new THREE.TubeGeometry(ropeCurve, 14, 0.020, 6, false), ropeMat));
     }
 
-    // 5) 선미 고물 갑판 조타륜(Ship's Wheel — 2.65배 스케일에 맞춘 아담하고 정교한 비율) & 선미 난간 기둥
+    const addShroudLadder = (topPtArr, uList, sideSign) => {
+      const topVec = new THREE.Vector3(topPtArr[0] + sideSign * 0.18, topPtArr[1], topPtArr[2]);
+      const botVecs = uList.map(uVal => {
+        const hp = this._evalLoftedShipPoint(uVal, sideSign * 0.96);
+        return new THREE.Vector3(hp.x, hp.y + 0.04, hp.z);
+      });
+      for (let si = 0; si < botVecs.length; si++) {
+        const sCurve = new THREE.LineCurve3(topVec, botVecs[si]);
+        staticShipGroup.add(new THREE.Mesh(new THREE.TubeGeometry(sCurve, 4, 0.017, 5, false), ropeMat));
+      }
+      const rungCount = 8;
+      for (let ri = 1; ri <= rungCount; ri++) {
+        const tRung = 0.14 + (ri / (rungCount + 1)) * 0.78;
+        const pFront = topVec.clone().lerp(botVecs[0], tRung);
+        const pRear = topVec.clone().lerp(botVecs[botVecs.length - 1], tRung);
+        const rungCurve = new THREE.LineCurve3(pFront, pRear);
+        staticShipGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rungCurve, 2, 0.011, 4, false), ropeMat));
+      }
+    };
+    for (const sideSign of [-1, 1]) {
+      addShroudLadder([-0.066, 5.96, 1.35], [0.68, 0.72, 0.76], sideSign);
+      addShroudLadder([-0.05, 5.20, 4.56], [0.82, 0.86, 0.90], sideSign);
+    }
+
+    // 5) 선미 고물 갑판 조타륜 & 선미 난간 기둥
     const wheelStand = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.54, 8), darkOakMat);
     wheelStand.position.set(0, 2.74, -4.35);
     staticShipGroup.add(wheelStand);
@@ -13523,28 +13558,250 @@ class IslandOceanWorld {
       staticShipGroup.add(post);
     }
 
-    // 6) 우현 선미 곡면 외벽에 밀착된 고청동 선실 창문(Porthole — 2.65배 스케일 보정 반경 0.25 -> 월드 지름 ~1.3m)
-    const uPort = 0.17;
-    const sPort = 0.48;
-    const pCenter = this._evalLoftedShipPoint(uPort, sPort);
-    const pUp = this._evalLoftedShipPoint(uPort, sPort + 0.04);
-    const pFwd = this._evalLoftedShipPoint(uPort + 0.03, sPort);
-    const tangS = new THREE.Vector3(pUp.x - pCenter.x, pUp.y - pCenter.y, pUp.z - pCenter.z).normalize();
-    const tangU = new THREE.Vector3(pFwd.x - pCenter.x, pFwd.y - pCenter.y, pFwd.z - pCenter.z).normalize();
-    const outNorm = new THREE.Vector3().crossVectors(tangS, tangU).normalize();
-    if (outNorm.x < 0) outNorm.negate();
+    // 6) 선체 외벽 입체 디테일 대폭 보강: 상단 난간 마감목(Gunwale Cap-Rails) + 2줄 돌출 보강 각재(Hull Wales) + 선수 황동 소용돌이 장식 + 발광 황동 현창 6개
+    const evalHullOutwardNormal = (uVal, sVal) => {
+      const sideSign = sVal >= 0 ? 1 : -1;
+      const pC = this._evalLoftedShipPoint(uVal, sVal);
+      const pU = this._evalLoftedShipPoint(uVal, sVal + (sVal >= 0 ? -0.04 : 0.04));
+      const pF = this._evalLoftedShipPoint(Math.min(0.99, uVal + 0.025), sVal);
+      const tS = new THREE.Vector3(pU.x - pC.x, pU.y - pC.y, pU.z - pC.z).normalize();
+      const tU = new THREE.Vector3(pF.x - pC.x, pF.y - pC.y, pF.z - pC.z).normalize();
+      const nrm = new THREE.Vector3().crossVectors(tS, tU).normalize();
+      if (nrm.x * sideSign < 0) nrm.negate();
+      return { pt: pC, normal: nrm };
+    };
 
-    const portholeLocal = new THREE.Vector3(pCenter.x, pCenter.y, pCenter.z).addScaledVector(outNorm, 0.03);
-    const portholeGrp = new THREE.Group();
-    portholeGrp.position.copy(portholeLocal);
-    portholeGrp.lookAt(portholeLocal.clone().add(outNorm));
-    portholeGrp.add(new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.042, 12, 26), agedBrassMat));
-    const holeDisc = new THREE.Mesh(new THREE.CircleGeometry(0.225, 22), darkCabinMat);
-    holeDisc.position.z = -0.015;
-    portholeGrp.add(holeDisc);
-    staticShipGroup.add(portholeGrp);
+    const waleRivetGeo = new THREE.SphereGeometry(0.026, 6, 5);
+    for (const sideSign of [-1, 1]) {
+      // ① 현측 상단 두꺼운 난간 마감목(Gunwale Cap-Rails, s = ±0.98)
+      const capPts = [];
+      for (let k = 0; k <= 28; k++) {
+        const u = 0.015 + (k / 28) * 0.965;
+        const hp = this._evalLoftedShipPoint(u, sideSign * 0.98);
+        capPts.push(new THREE.Vector3(hp.x, hp.y + 0.02, hp.z));
+      }
+      staticShipGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(capPts), 28, 0.065, 7, false), darkOakMat));
 
-    // 7) 따뜻한 호박·금빛 고대 항해 유리 등불 5개 (대선창 기둥 · 후미 선장실 입구 · 선수 갑판 아래 + 좌우 선미 황동 등불 2개)
+      // ② 선체 외벽 중상단(s = ±0.76) · 중하단(s = ±0.50) 2줄 돌출 보강 띠목(Hull Wales) & 황동 리벳
+      const sBands = [0.76, 0.50];
+      for (let bi = 0; bi < sBands.length; bi++) {
+        const sAbs = sBands[bi];
+        const walePts = [];
+        for (let k = 0; k <= 26; k++) {
+          const u = 0.02 + (k / 26) * 0.96;
+          const { pt, normal } = evalHullOutwardNormal(u, sideSign * sAbs);
+          walePts.push(new THREE.Vector3(pt.x + normal.x * 0.022, pt.y + normal.y * 0.022, pt.z + normal.z * 0.022));
+          if (k > 1 && k < 25 && k % 3 === 0) {
+            const rv = new THREE.Mesh(waleRivetGeo, agedBrassMat);
+            rv.position.set(pt.x + normal.x * 0.056, pt.y + normal.y * 0.056, pt.z + normal.z * 0.056);
+            staticShipGroup.add(rv);
+          }
+        }
+        staticShipGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(walePts), 26, 0.048, 6, false), darkOakMat));
+      }
+
+      // ③ 선수 스템 황동 소용돌이(Volute Scrollwork) 장식
+      const scrollCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sideSign * 0.24, 2.42, 5.75),
+        new THREE.Vector3(sideSign * 0.18, 2.78, 6.26),
+        new THREE.Vector3(sideSign * 0.13, 3.16, 6.60),
+        new THREE.Vector3(sideSign * 0.19, 3.28, 6.46),
+        new THREE.Vector3(sideSign * 0.15, 3.06, 6.38)
+      ]);
+      staticShipGroup.add(new THREE.Mesh(new THREE.TubeGeometry(scrollCurve, 16, 0.028, 6, false), agedBrassMat));
+    }
+
+    // ④ 따뜻한 호박·청록 촛불 불빛이 비치는 원형 황동 현창(Glowing Brass Portholes) 6개
+    const portholeSpecs = [
+      [0.14, 0.58], [0.21, 0.58], [0.75, 0.58], [0.84, 0.58],
+      [0.16, -0.58], [0.78, -0.58]
+    ];
+    const portholeRingGeo = new THREE.TorusGeometry(0.22, 0.038, 10, 22);
+    const portholeGlassGeo = new THREE.CircleGeometry(0.195, 18);
+    const portholeBackGeo = new THREE.CircleGeometry(0.205, 18);
+    const portholeBarGeo = new THREE.BoxGeometry(0.39, 0.022, 0.030);
+    for (let pi = 0; pi < portholeSpecs.length; pi++) {
+      const [uPort, sPort] = portholeSpecs[pi];
+      const { pt: pCenter, normal: outNorm } = evalHullOutwardNormal(uPort, sPort);
+      const portholeLocal = new THREE.Vector3(pCenter.x, pCenter.y, pCenter.z).addScaledVector(outNorm, 0.032);
+      const pGrp = new THREE.Group();
+      pGrp.position.copy(portholeLocal);
+      pGrp.lookAt(portholeLocal.clone().add(outNorm));
+
+      pGrp.add(new THREE.Mesh(portholeRingGeo, agedBrassMat));
+      const glowGlass = new THREE.Mesh(portholeGlassGeo, pi % 3 === 2 ? cabinCyanStainedMat : cabinWarmGlassMat);
+      glowGlass.position.z = 0.004;
+      pGrp.add(glowGlass);
+
+      const backDisc = new THREE.Mesh(portholeBackGeo, darkCabinMat);
+      backDisc.position.z = -0.012;
+      pGrp.add(backDisc);
+
+      const hBar = new THREE.Mesh(portholeBarGeo, agedBrassMat);
+      hBar.position.z = 0.016;
+      const vBar = new THREE.Mesh(portholeBarGeo, agedBrassMat);
+      vBar.rotation.z = Math.PI * 0.5;
+      vBar.position.z = 0.016;
+      pGrp.add(hBar, vBar);
+
+      staticShipGroup.add(pGrp);
+    }
+
+    // 6-B) 100% 불투명 입체 고청동·무쇠 대범선 닻(Admiralty Anchor) & 해저 모래까지 이어지는 14마디 굵은 쇠사슬
+    realm.updateMatrixWorld(true);
+    shipRoot.updateMatrixWorld(true);
+    const invShipMatForProps = shipRoot.matrixWorld.clone().invert();
+
+    const anchorIronMat = new THREE.MeshStandardMaterial({
+      color: 0x5c7684,
+      emissive: 0x0f2938,
+      emissiveIntensity: 0.28,
+      metalness: 0.65,
+      roughness: 0.42
+    });
+
+    const buildAdmiraltyAnchor = (scVal = 1.0) => {
+      const aGrp = new THREE.Group();
+      aGrp.scale.setScalar(scVal);
+
+      // 상단 대형 쇠고리
+      const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.036, 10, 20), anchorIronMat);
+      topRing.position.set(0, 0.66, 0);
+      aGrp.add(topRing);
+
+      const shackleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.11, 10), agedBrassMat);
+      shackleCollar.position.set(0, 0.50, 0);
+      aGrp.add(shackleCollar);
+
+      // 굵은 수직 닻 기둥(Shank, 길이 1.25, 반경 0.062)
+      const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 1.25, 10), anchorIronMat);
+      shank.position.set(0, -0.06, 0);
+      aGrp.add(shank);
+
+      // 상단 오크·황동 밴드 가로장(Stock, 길이 0.96)
+      const stockGrp = new THREE.Group();
+      stockGrp.position.set(0, 0.36, 0);
+      stockGrp.rotation.y = Math.PI * 0.42;
+      const stockWood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.11, 0.11), darkOakMat);
+      stockGrp.add(stockWood);
+      const stockBandGeo = new THREE.BoxGeometry(0.045, 0.125, 0.125);
+      for (const bx of [-0.34, -0.14, 0.14, 0.34]) {
+        const sb = new THREE.Mesh(stockBandGeo, agedBrassMat);
+        sb.position.x = bx;
+        stockGrp.add(sb);
+      }
+      aGrp.add(stockGrp);
+
+      // 하단에서 양옆 위로 힘차게 휘어 올라가는 굵은 아치형 갈고리 팔(Crown & Arms, 폭 0.92)
+      const armCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-0.46, -0.34, 0),
+        new THREE.Vector3(0, -0.84, 0),
+        new THREE.Vector3(0.46, -0.34, 0)
+      );
+      aGrp.add(new THREE.Mesh(new THREE.TubeGeometry(armCurve, 18, 0.058, 8, false), anchorIronMat));
+
+      const crownTip = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.18, 8), anchorIronMat);
+      crownTip.rotation.x = Math.PI;
+      crownTip.position.set(0, -0.74, 0);
+      aGrp.add(crownTip);
+
+      // 양 끝의 큼직하고 뾰족한 삼각 삽날(Flukes, 2개)
+      const flukeGeo = new THREE.ConeGeometry(0.175, 0.32, 4);
+      for (const fSide of [-1, 1]) {
+        const fluke = new THREE.Mesh(flukeGeo, anchorIronMat);
+        fluke.scale.set(1.18, 1.0, 0.30);
+        fluke.position.set(fSide * 0.45, -0.31, 0);
+        fluke.rotation.z = -fSide * 0.56;
+        fluke.rotation.y = Math.PI * 0.25;
+        aGrp.add(fluke);
+      }
+      return aGrp;
+    };
+
+    const hawseRingGeo = new THREE.TorusGeometry(0.145, 0.038, 10, 18);
+    const hawsePlugGeo = new THREE.CircleGeometry(0.135, 14);
+    const chainLinkGeo = new THREE.TorusGeometry(0.082, 0.026, 8, 14);
+
+    // ① 선수 우현 주 대범선 닻(u = 0.86, s = +0.78) + 14마디 해저 닻 사슬
+    {
+      const { pt: hwPt, normal: hwNorm } = evalHullOutwardNormal(0.86, 0.78);
+      const hawsePos = new THREE.Vector3(hwPt.x, hwPt.y, hwPt.z).addScaledVector(hwNorm, 0.035);
+      const hwGrp = new THREE.Group();
+      hwGrp.position.copy(hawsePos);
+      hwGrp.lookAt(hawsePos.clone().add(hwNorm));
+      hwGrp.add(new THREE.Mesh(hawseRingGeo, agedBrassMat));
+      const plug = new THREE.Mesh(hawsePlugGeo, darkCabinMat);
+      plug.position.z = -0.01;
+      hwGrp.add(plug);
+      staticShipGroup.add(hwGrp);
+
+      const mainAnchor = buildAdmiraltyAnchor(1.08);
+      const anchorPos = hawsePos.clone().add(new THREE.Vector3(0.32, -1.08, 0.08));
+      mainAnchor.position.copy(anchorPos);
+      mainAnchor.rotation.set(0.08, 0.38, 0.12);
+      staticShipGroup.add(mainAnchor);
+
+      // 우현 닻 아래 해저 모래 바닥 월드 좌표를 shipRoot 로컬로 정확히 역변환하여 14마디 사슬 연결
+      const dropWorldProbe = shipRoot.localToWorld(anchorPos.clone().add(new THREE.Vector3(0.52, -1.2, 0.22)));
+      const groundWorldY = this._getRealmGroundHeight('sea_of_light', dropWorldProbe.x, dropWorldProbe.z) + 0.08;
+      const groundLocalPos = new THREE.Vector3(dropWorldProbe.x, groundWorldY, dropWorldProbe.z).applyMatrix4(invShipMatForProps);
+
+      const anchorRingTop = anchorPos.clone().add(new THREE.Vector3(-0.06, 0.72, 0.0));
+      const chainPath = new THREE.CatmullRomCurve3([
+        hawsePos.clone().add(new THREE.Vector3(0.05, -0.04, 0)),
+        hawsePos.clone().lerp(anchorRingTop, 0.55).add(new THREE.Vector3(0.06, -0.05, 0.02)),
+        anchorRingTop,
+        anchorPos.clone().add(new THREE.Vector3(0.16, -0.25, 0.12)),
+        anchorPos.clone().lerp(groundLocalPos, 0.62).add(new THREE.Vector3(0.12, -0.18, 0.08)),
+        groundLocalPos,
+        groundLocalPos.clone().add(new THREE.Vector3(0.36, -0.04, 0.24))
+      ]);
+
+      const totalLinks = 14;
+      for (let ci = 0; ci < totalLinks; ci++) {
+        const uChain = ci / (totalLinks - 1);
+        const lp = chainPath.getPoint(uChain);
+        const lt = chainPath.getTangent(uChain);
+        const linkGrp = new THREE.Group();
+        linkGrp.position.copy(lp);
+        linkGrp.lookAt(lp.clone().add(lt));
+        const linkMesh = new THREE.Mesh(chainLinkGeo, anchorIronMat);
+        linkMesh.scale.set(1.0, 0.86, 1.38);
+        linkMesh.rotation.x = Math.PI * 0.5;
+        if (ci % 2 === 1) linkMesh.rotation.y = Math.PI * 0.5;
+        linkGrp.add(linkMesh);
+        staticShipGroup.add(linkGrp);
+      }
+    }
+
+    // ② 선수 좌현 보조 소형 닻(u = 0.85, s = -0.78) + 사슬 3마디
+    {
+      const { pt: pHwPt, normal: pHwNorm } = evalHullOutwardNormal(0.85, -0.78);
+      const pHawsePos = new THREE.Vector3(pHwPt.x, pHwPt.y, pHwPt.z).addScaledVector(pHwNorm, 0.035);
+      const pHwGrp = new THREE.Group();
+      pHwGrp.position.copy(pHawsePos);
+      pHwGrp.lookAt(pHawsePos.clone().add(pHwNorm));
+      pHwGrp.add(new THREE.Mesh(hawseRingGeo, agedBrassMat));
+      staticShipGroup.add(pHwGrp);
+
+      const portAnchor = buildAdmiraltyAnchor(0.76);
+      const pAnchorPos = pHawsePos.clone().add(new THREE.Vector3(-0.24, -0.78, 0.06));
+      portAnchor.position.copy(pAnchorPos);
+      portAnchor.rotation.set(0.06, -0.42, -0.14);
+      staticShipGroup.add(portAnchor);
+
+      const pRingTop = pAnchorPos.clone().add(new THREE.Vector3(0.04, 0.50, 0));
+      for (let ci = 0; ci < 3; ci++) {
+        const lp = pHawsePos.clone().lerp(pRingTop, (ci + 0.5) / 3);
+        const linkMesh = new THREE.Mesh(chainLinkGeo, anchorIronMat);
+        linkMesh.position.copy(lp);
+        linkMesh.scale.set(0.82, 1.15, 0.82);
+        if (ci % 2 === 1) linkMesh.rotation.y = Math.PI * 0.5;
+        staticShipGroup.add(linkMesh);
+      }
+    }
+
+    // 7) 따뜻한 호박·금빛 고대 항해 유리 등불 5개
     const lanternPositions = [
       [-0.22, 1.95, 1.12],    // 대선창 주 돛대 기둥 등불
       [0.0, 2.02, -2.92],     // 후미 선장실 아치 입구 등불
@@ -13568,44 +13825,245 @@ class IslandOceanWorld {
       staticShipGroup.add(lGrp);
     }
 
+    // 갑판 높이 샘플러 (보물상자·오크통·유리병 편지 공용)
+    const evalShipDeckY = (lx, lz) => {
+      const u = Math.max(0.01, Math.min(0.98, (lz + 6.2) / 12.8));
+      let hr = 0.38;
+      let cam = 0.03;
+      if (u < 0.22) {
+        hr = 0.88;
+        cam = 0.06;
+      } else if (u > 0.72) {
+        hr = 0.86;
+        cam = 0.05;
+      }
+      const stbd = this._evalLoftedShipPoint(u, hr);
+      const halfSpan = Math.max(0.18, Math.abs(stbd.x));
+      const tx = Math.max(0, Math.min(1, 0.5 + lx / (2.0 * halfSpan)));
+      return stbd.y + Math.sin(tx * Math.PI) * cam;
+    };
+
+    // 8) 옛 항해사의 황동 테두리 오크 나무통 3개 & 「발광 유리병 편지(Antique Message Bottles)」 14병
+    const barrelBodyGeo = new THREE.CylinderGeometry(0.185, 0.185, 0.50, 12, 4);
+    const bPosAttr = barrelBodyGeo.attributes.position;
+    for (let k = 0; k < bPosAttr.count; k++) {
+      const by = bPosAttr.getY(k);
+      const bulge = 1.0 + 0.18 * Math.cos((by / 0.25) * Math.PI * 0.5);
+      bPosAttr.setX(k, bPosAttr.getX(k) * bulge);
+      bPosAttr.setZ(k, bPosAttr.getZ(k) * bulge);
+    }
+    barrelBodyGeo.computeVertexNormals();
+    const barrelHoopGeo = new THREE.TorusGeometry(0.205, 0.014, 6, 16);
+
+    const addAntiqueBarrel = (bx, bz, isLying = false, yaw = 0, useMoss = false) => {
+      const bGrp = new THREE.Group();
+      const dy = evalShipDeckY(bx, bz);
+      bGrp.position.set(bx, dy + (isLying ? 0.19 : 0.25), bz);
+      bGrp.rotation.y = yaw;
+      if (isLying) {
+        bGrp.rotation.z = Math.PI * 0.5;
+        bGrp.rotation.x = 0.12;
+      }
+      bGrp.add(new THREE.Mesh(barrelBodyGeo, useMoss ? mossyWoodMat : darkOakMat));
+      for (const hy of [-0.17, -0.07, 0.07, 0.17]) {
+        const hoop = new THREE.Mesh(barrelHoopGeo, agedBrassMat);
+        hoop.rotation.x = Math.PI * 0.5;
+        hoop.position.y = hy;
+        const sH = 1.0 - Math.abs(hy) * 0.36;
+        hoop.scale.set(sH, sH, 1.0);
+        bGrp.add(hoop);
+      }
+      staticShipGroup.add(bGrp);
+    };
+    addAntiqueBarrel(-0.78, -0.36, false, 0.25, false);
+    addAntiqueBarrel(0.80, 0.78, true, -0.52, true);
+    addAntiqueBarrel(-0.70, -2.38, false, -0.18, true);
+
+    // 반투명 바다유리 병(에메랄드 씨글라스 / 아쿠아 블루) + 코르크 마개 + 돌돌 말린 양피지 편지 + 붉은 리본 + 발광 코어 구슬
+    const bottleEmeraldGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x6ee7b7,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.36,
+      roughness: 0.12,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.68
+    });
+    const bottleAquaGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.36,
+      roughness: 0.12,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.68
+    });
+    const parchmentScrollMat = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.62,
+      roughness: 0.42
+    });
+    const ribbonRedMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xb91c1c,
+      emissiveIntensity: 0.35,
+      roughness: 0.35
+    });
+
+    const bottleLathePts = [
+      new THREE.Vector2(0.001, 0.0),
+      new THREE.Vector2(0.056, 0.0),
+      new THREE.Vector2(0.062, 0.04),
+      new THREE.Vector2(0.062, 0.15),
+      new THREE.Vector2(0.048, 0.19),
+      new THREE.Vector2(0.023, 0.22),
+      new THREE.Vector2(0.022, 0.27),
+      new THREE.Vector2(0.029, 0.282),
+      new THREE.Vector2(0.020, 0.288)
+    ];
+    const bottleGlassGeo = new THREE.LatheGeometry(bottleLathePts, 12);
+    const bottleCorkGeo = new THREE.CylinderGeometry(0.020, 0.017, 0.045, 8);
+    const bottleScrollGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.125, 9);
+    const bottleRibbonGeo = new THREE.TorusGeometry(0.022, 0.0055, 6, 12);
+    const bottleSparkGeo = new THREE.SphereGeometry(0.022, 8, 6);
+
+    const buildBottleInstance = (parentGrp, px, py, pz, rx, ry, rz, bScale, styleIdx) => {
+      const btl = new THREE.Group();
+      btl.position.set(px, py, pz);
+      btl.rotation.set(rx, ry, rz);
+      btl.scale.setScalar(bScale);
+
+      const scrollGrp = new THREE.Group();
+      scrollGrp.position.set(0, 0.095, 0);
+      scrollGrp.rotation.z = 0.14;
+      scrollGrp.add(new THREE.Mesh(bottleScrollGeo, parchmentScrollMat));
+      const rib = new THREE.Mesh(bottleRibbonGeo, ribbonRedMat);
+      rib.rotation.x = Math.PI * 0.5;
+      scrollGrp.add(rib);
+      btl.add(scrollGrp);
+
+      const spark = new THREE.Mesh(bottleSparkGeo, styleIdx % 2 === 0 ? lanternGlassMat : barnacleGlowMat);
+      spark.position.set(0, 0.088, 0);
+      btl.add(spark);
+
+      const cork = new THREE.Mesh(bottleCorkGeo, deckTeakMat);
+      cork.position.set(0, 0.292, 0);
+      btl.add(cork);
+
+      const glassShell = new THREE.Mesh(bottleGlassGeo, styleIdx % 2 === 0 ? bottleEmeraldGlassMat : bottleAquaGlassMat);
+      btl.add(glassShell);
+
+      parentGrp.add(btl);
+    };
+
+    // 선내·갑판 10병 (① 보물상자·오크통 주변 4병 + ② 선장실 문턱·조타륜 갑판 4병 + ③ 선수 갑판 구석 2병)
+    const shipDeckBottles = [
+      // ① 대선창 보물상자 주변 갑판 및 오크 나무통 옆 (4병)
+      [-0.56, -0.24, false, 0.35, 0],
+      [-0.44, -0.10, true, 1.18, 1],
+      [0.54, 0.54, true, -0.74, 0],
+      [0.64, 0.98, false, -0.42, 1],
+      // ② 선장실 아치 입구 문턱 및 고물 조타륜 갑판 난간 아래 (4병)
+      [-0.44, -2.68, false, 0.52, 1],
+      [0.46, -2.72, true, -1.05, 0],
+      [-0.52, -4.48, false, 0.88, 0],
+      [0.48, -4.62, true, 0.46, 1],
+      // ③ 선수 갑판 구석 (2병)
+      [-0.50, 4.66, false, -0.62, 0],
+      [0.46, 4.82, true, 1.32, 1]
+    ];
+    for (let bi = 0; bi < shipDeckBottles.length; bi++) {
+      const [bx, bz, lying, yaw, stIdx] = shipDeckBottles[bi];
+      const dy = evalShipDeckY(bx, bz);
+      if (lying) {
+        buildBottleInstance(staticShipGroup, bx, dy + 0.068, bz, Math.PI * 0.48, yaw, 0.14, 1.16, stIdx);
+      } else {
+        buildBottleInstance(staticShipGroup, bx, dy + 0.005, bz, 0.04, yaw, -0.05, 1.16, stIdx);
+      }
+    }
+
     if (window.Game && window.Game.BatchUtils && typeof window.Game.BatchUtils.compactStaticGroup === 'function') {
       window.Game.BatchUtils.compactStaticGroup(staticShipGroup, { minBatchSize: 2, freezeStatic: true });
     }
 
-    // 9) 가로 활대(yardArm) 아래로 해류에 천천히 나부끼는 반투명 유령 돛 천
-    const sailSegX = 20;
-    const sailSegY = 14;
-    const sailPos = [];
-    const sailUv = [];
-    const sailIdx = [];
-    const yardLeft = new THREE.Vector3(-2.30, 4.98, 0.85);
-    const yardRight = new THREE.Vector3(2.26, 6.00, 2.00);
-    for (let iy = 0; iy <= sailSegY; iy++) {
-      const ty = iy / sailSegY;
-      for (let ix = 0; ix <= sailSegX; ix++) {
-        const tx = ix / sailSegX;
-        const topPt = yardLeft.clone().lerp(yardRight, tx);
-        const dropLen = (2.15 + 0.36 * Math.sin(tx * Math.PI)) * (1.0 - 0.20 * tx);
-        const bellyZ = Math.sin(ty * Math.PI) * (0.32 + 0.14 * Math.sin(tx * Math.PI));
-        const swayX = ty * ty * 0.16;
-        sailPos.push(topPt.x + swayX, topPt.y - ty * dropLen, topPt.z + bellyZ);
-        sailUv.push(tx, 1.0 - ty);
-      }
+    // ④ 침몰선 우현 외벽·닻 사슬 아래 해저 모래 언덕 위에 반쯤 비스듬히 묻혀 빛나는 병편지 (4병)
+    const seafloorBottleGroup = new THREE.Group();
+    const seafloorHullRefs = [
+      [1.95, 4.35, 1.12, -0.35, 0],
+      [2.38, 3.25, -0.84, 0.42, 1],
+      [2.52, 0.65, 0.68, -0.48, 0],
+      [2.15, -2.35, -1.25, 0.38, 1]
+    ];
+    for (let sb = 0; sb < seafloorHullRefs.length; sb++) {
+      const [lx, lz, yaw, tiltZ, stIdx] = seafloorHullRefs[sb];
+      const probeW = shipRoot.localToWorld(new THREE.Vector3(lx, 0, lz));
+      const sandY = this._getRealmGroundHeight('sea_of_light', probeW.x, probeW.z);
+      buildBottleInstance(
+        seafloorBottleGroup,
+        probeW.x,
+        sandY + 0.03,
+        probeW.z,
+        Math.PI * 0.36,
+        yaw,
+        tiltZ,
+        shipScale * 1.16,
+        stIdx
+      );
     }
-    for (let iy = 0; iy < sailSegY; iy++) {
-      for (let ix = 0; ix < sailSegX; ix++) {
-        const a = iy * (sailSegX + 1) + ix;
-        const b = (iy + 1) * (sailSegX + 1) + ix;
-        const c = (iy + 1) * (sailSegX + 1) + (ix + 1);
-        const d = iy * (sailSegX + 1) + (ix + 1);
-        sailIdx.push(a, b, d, b, c, d);
-      }
+    if (window.Game && window.Game.BatchUtils && typeof window.Game.BatchUtils.compactStaticGroup === 'function') {
+      window.Game.BatchUtils.compactStaticGroup(seafloorBottleGroup, { minBatchSize: 2, freezeStatic: true });
     }
-    const sailGeo = new THREE.BufferGeometry();
-    sailGeo.setAttribute('position', new THREE.Float32BufferAttribute(sailPos, 3));
-    sailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sailUv, 2));
-    sailGeo.setIndex(sailIdx);
-    sailGeo.computeVertexNormals();
+    realm.add(seafloorBottleGroup);
+
+    // 9) 주 활대(yardArm) 및 앞 활대(foreYardArm) 아래로 선명하게 나부끼는 고대 2단 해풍 범포 돛
+    const buildTatteredSailGeo = (leftVec, rightVec, baseDrop, segX, segY) => {
+      const sPos = [];
+      const sUv = [];
+      const sIdx = [];
+      for (let iy = 0; iy <= segY; iy++) {
+        const ty = iy / segY;
+        for (let ix = 0; ix <= segX; ix++) {
+          const tx = ix / segX;
+          const topPt = leftVec.clone().lerp(rightVec, tx);
+          const dropLen = (baseDrop + 0.34 * Math.sin(tx * Math.PI)) * (1.0 - 0.16 * tx);
+          const bellyZ = Math.sin(ty * Math.PI) * (0.30 + 0.14 * Math.sin(tx * Math.PI));
+          const swayX = ty * ty * 0.14;
+          sPos.push(topPt.x + swayX, topPt.y - ty * dropLen, topPt.z + bellyZ);
+          sUv.push(tx, 1.0 - ty);
+        }
+      }
+      for (let iy = 0; iy < segY; iy++) {
+        for (let ix = 0; ix < segX; ix++) {
+          const a = iy * (segX + 1) + ix;
+          const b = (iy + 1) * (segX + 1) + ix;
+          const c = (iy + 1) * (segX + 1) + (ix + 1);
+          const d = iy * (segX + 1) + (ix + 1);
+          sIdx.push(a, b, d, b, c, d);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+      g.setIndex(sIdx);
+      g.computeVertexNormals();
+      return g;
+    };
+
+    const sailGeo = buildTatteredSailGeo(
+      new THREE.Vector3(-2.30, 4.98, 0.85),
+      new THREE.Vector3(2.26, 6.00, 2.00),
+      2.18,
+      20,
+      14
+    );
+    const foreSailGeo = buildTatteredSailGeo(
+      new THREE.Vector3(-1.58, 4.72, 4.26),
+      new THREE.Vector3(1.48, 5.12, 4.82),
+      1.58,
+      16,
+      12
+    );
 
     const sailUniforms = { uTime: { value: 0 } };
     this._abyssShipSailUniforms = sailUniforms;
@@ -13634,22 +14092,32 @@ class IslandOceanWorld {
         void main() {
           float strip = floor(vUv.x * 26.0);
           float stripFrac = fract(vUv.x * 26.0);
-          float tearH = 0.12 + 0.54 * hash11(strip) + 0.14 * sin(vUv.x * 19.0);
-          float edgeGap = smoothstep(0.0, 0.16, stripFrac) * smoothstep(1.0, 0.84, stripFrac);
-          float mask = smoothstep(tearH - 0.08, tearH + 0.12, vUv.y);
-          mask *= mix(1.0, edgeGap, smoothstep(0.68, 0.20, vUv.y));
+          float tearH = 0.10 + 0.48 * hash11(strip) + 0.12 * sin(vUv.x * 19.0);
+          float edgeGap = smoothstep(0.0, 0.15, stripFrac) * smoothstep(1.0, 0.85, stripFrac);
+          float mask = smoothstep(tearH - 0.07, tearH + 0.11, vUv.y);
+          mask *= mix(1.0, edgeGap, smoothstep(0.66, 0.18, vUv.y));
           float hole1 = length((vUv - vec2(0.34, 0.62)) * vec2(1.6, 1.0));
           float hole2 = length((vUv - vec2(0.71, 0.54)) * vec2(1.4, 1.1));
-          mask *= smoothstep(0.07, 0.13, hole1) * smoothstep(0.06, 0.12, hole2);
+          mask *= smoothstep(0.06, 0.12, hole1) * smoothstep(0.05, 0.11, hole2);
           if (mask < 0.04) discard;
 
-          float weave = 0.90 + 0.10 * sin(vUv.x * 140.0) * sin(vUv.y * 110.0);
-          vec3 clothCol = mix(vec3(0.09, 0.16, 0.25), vec3(0.18, 0.28, 0.40), vUv.y) * weave;
-          gl_FragColor = vec4(clothCol, mask * 0.46);
+          float weave = 0.93 + 0.07 * sin(vUv.x * 140.0) * sin(vUv.y * 110.0);
+          // 세로 폭 재봉선 솔기(seam) + 밝은 고대 양피지·해풍 범포 린넨 색감
+          float panelDist = abs(fract(vUv.x * 9.0) - 0.5) * 2.0;
+          float seam = smoothstep(0.90, 0.985, panelDist);
+          vec3 clothCol = mix(vec3(0.42, 0.50, 0.60), vec3(0.68, 0.75, 0.82), vUv.y) * weave;
+          clothCol = mix(clothCol, vec3(0.28, 0.34, 0.42), seam * 0.55);
+
+          // 찢어진 하단 가장자리 은은한 청록 해조류 윤곽광
+          float tearRim = (1.0 - smoothstep(0.05, 0.36, mask)) * (1.0 - smoothstep(0.25, 0.75, vUv.y));
+          clothCol += vec3(0.18, 0.62, 0.68) * tearRim * 0.38;
+
+          gl_FragColor = vec4(clothCol, mask * 0.88);
         }
       `
     });
     shipRoot.add(new THREE.Mesh(sailGeo, sailMat));
+    shipRoot.add(new THREE.Mesh(foreSailGeo, sailMat));
 
     // 대범선 내부·선미 갤러리가 암흑에 묻히지 않고 나무 늑골·갑판·보물상자·격자창이 황홀하게 드러나는 듀얼 톤 조명!
     const shipLight = new THREE.PointLight(0x22d3ee, 2.0, 26, 1.4);
@@ -13669,23 +14137,6 @@ class IslandOceanWorld {
     shipRoot.add(sternGalleryLight);
 
     // 11) 대선창 정중앙 경첩 개방형 「고대 보물상자」 (정적 배칭 그룹 바깥에 독립 장착하여 뚜껑·빛무리 애니메이션 구동)
-    const evalShipDeckY = (lx, lz) => {
-      const u = Math.max(0.01, Math.min(0.98, (lz + 6.2) / 12.8));
-      let hr = 0.38;
-      let cam = 0.03;
-      if (u < 0.22) {
-        hr = 0.88;
-        cam = 0.06;
-      } else if (u > 0.72) {
-        hr = 0.86;
-        cam = 0.05;
-      }
-      const stbd = this._evalLoftedShipPoint(u, hr);
-      const halfSpan = Math.max(0.18, Math.abs(stbd.x));
-      const tx = Math.max(0, Math.min(1, 0.5 + lx / (2.0 * halfSpan)));
-      return stbd.y + Math.sin(tx * Math.PI) * cam;
-    };
-
     const chestLocalZ = 0.32;
     const chestBaseY = evalShipDeckY(0.0, chestLocalZ);
     const chestGrp = new THREE.Group();
@@ -14539,7 +14990,7 @@ class IslandOceanWorld {
             vLocalPos = position;
             vec3 pos = position;
             float rimT = clamp(length(position.xz) / 0.85, 0.0, 1.0);
-            float furlXZ = mix(0.45, 0.96, uBloom);
+            float furlXZ = mix(0.42, 1.16, uBloom);
             pos.xz *= mix(0.75, furlXZ, rimT);
             pos.y += (1.0 - uBloom) * (-0.22 * rimT * rimT + 0.10 * (1.0 - rimT));
             float rad = length(pos.xz);
@@ -14603,17 +15054,17 @@ class IslandOceanWorld {
       const [tx, tz] = treeCoords[i];
       const ang = Math.atan2(tz, tx);
       const ty = this._getRealmGroundHeight('sea_of_light', tx, tz);
-      const treeH = 0.86 + (i % 4) * 0.22;
-      const swayX = Math.cos(ang + 1.1) * 0.16;
-      const swayZ = Math.sin(ang + 1.1) * 0.16;
+      const treeH = 1.95 + (i % 4) * 0.58;
+      const swayX = Math.cos(ang + 1.1) * 0.38;
+      const swayZ = Math.sin(ang + 1.1) * 0.38;
 
       const mainCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(tx, ty - 0.08, tz),
+        new THREE.Vector3(tx, ty - 0.12, tz),
         new THREE.Vector3(tx + swayX * 0.5, ty + treeH * 0.42, tz + swayZ * 0.5),
         new THREE.Vector3(tx - swayX * 0.3, ty + treeH * 0.78, tz - swayZ * 0.3),
         new THREE.Vector3(tx + swayX * 0.2, ty + treeH, tz + swayZ * 0.2)
       ]);
-      stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mainCurve, 12, 0.032, 7, false), stalkMat));
+      stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mainCurve, 12, 0.074, 7, false), stalkMat));
 
       const { mat: treeMat, uniforms: treeUniforms } = createBloomTreeMat(bellColors[i % bellColors.length], i * 1.37);
       treeUniforms.uGlowIntensity.value = 0.14;
@@ -14624,10 +15075,10 @@ class IslandOceanWorld {
 
       const canopyGroup = new THREE.Group();
       canopyGroup.position.set(canopyX, canopyY, canopyZ);
-      canopyGroup.scale.set(0.46, 0.98, 0.46); // 초기 잠든 꽃봉오리 오므림 상태 (아담한 소형 비율)
+      canopyGroup.scale.set(0.54, 1.16, 0.54); // 초기 잠든 꽃봉오리 오므림 상태 (거대 해파리꽃 산호 나무 복원)
       realm.add(canopyGroup);
 
-      const capScale = 0.42 + (i % 3) * 0.09;
+      const capScale = 0.92 + (i % 3) * 0.26;
       const mainCap = new THREE.Mesh(bellGeo, treeMat);
       mainCap.scale.set(capScale, capScale * 0.88, capScale);
       mainCap.rotation.set(swayZ * 0.18, ang, -swayX * 0.18);
@@ -14642,19 +15093,19 @@ class IslandOceanWorld {
       const subCount = (i % 2) + 1;
       for (let sb = 0; sb < subCount; sb++) {
         const bAng = ang + (sb === 0 ? 1.05 : -1.15);
-        const bx = Math.cos(bAng) * (0.26 + sb * 0.09);
-        const bz = Math.sin(bAng) * (0.26 + sb * 0.09);
+        const bx = Math.cos(bAng) * (0.58 + sb * 0.20);
+        const bz = Math.sin(bAng) * (0.58 + sb * 0.20);
         const subH = treeH * (0.56 + sb * 0.18);
         const subCurve = new THREE.QuadraticBezierCurve3(
           new THREE.Vector3(tx + swayX * 0.25, ty + treeH * 0.34, tz + swayZ * 0.25),
           new THREE.Vector3(tx + bx * 0.65, ty + subH * 0.82, tz + bz * 0.65),
           new THREE.Vector3(tx + bx, ty + subH, tz + bz)
         );
-        stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subCurve, 8, 0.020, 6, false), stalkMat));
+        stemGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subCurve, 8, 0.045, 6, false), stalkMat));
 
         const subCap = new THREE.Mesh(bellGeo, treeMat);
         subCap.position.set((tx + bx) - canopyX, (ty + subH + 0.02) - canopyY, (tz + bz) - canopyZ);
-        const sc = capScale * (0.56 + sb * 0.10);
+        const sc = capScale * (0.58 + sb * 0.12);
         subCap.scale.set(sc, sc * 0.90, sc);
         subCap.rotation.set(bz * 0.22, bAng, -bx * 0.22);
         canopyGroup.add(subCap);
@@ -14672,7 +15123,7 @@ class IslandOceanWorld {
         awakeTimer: 0.0,
         chainDelay: 0.0,
         retriggerCooldown: 0.0,
-        sporePos: { x: canopyX, y: canopyY + 0.15, z: canopyZ }
+        sporePos: { x: canopyX, y: canopyY + 0.22, z: canopyZ }
       });
     }
     if (window.Game && window.Game.BatchUtils && typeof window.Game.BatchUtils.compactStaticGroup === 'function') {
@@ -19215,9 +19666,9 @@ class IslandOceanWorld {
           }
 
           const dx = tr.x - px;
-          const dy = (tr.canopyY - py) * 0.62;
+          const dy = tr.canopyY - py;
           const dz = tr.z - pz;
-          if (hasSubmergedFocus && dx * dx + dy * dy + dz * dz <= 4.8 * 4.8) {
+          if (hasSubmergedFocus && dx * dx + dy * dy + dz * dz <= 5.6 * 5.6) {
             if (tr.awakeTimer <= 0 && tr.retriggerCooldown <= 0) {
               shouldWakeNow = true;
             } else if (tr.awakeTimer > 0) {
@@ -19235,7 +19686,7 @@ class IslandOceanWorld {
             this._abyssBloomLastWakeTime = this.time;
 
             const appSnd = window.oceanApp && window.oceanApp.sound;
-            if (appSnd && appSnd.enabled && appSnd.ctx && (this.time - this._abyssBloomLastChimeTime >= 0.085)) {
+            if (appSnd && appSnd.enabled && appSnd.ctx && (this.time - this._abyssBloomLastChimeTime >= 0.30)) {
               if (typeof appSnd.playAbyssJellyBloom === 'function') {
                 this._abyssBloomLastChimeTime = this.time;
                 appSnd.playAbyssJellyBloom(this._abyssBloomComboIdx, tr.sporePos);
@@ -19274,7 +19725,7 @@ class IslandOceanWorld {
           tr.bloom += (targetBloom - tr.bloom) * bloomRate;
 
           const b = tr.bloom;
-          tr.canopyGroup.scale.set(0.46 + 0.44 * b, 0.98 - 0.12 * b, 0.46 + 0.44 * b);
+          tr.canopyGroup.scale.set(0.54 + 0.64 * b, 1.16 - 0.18 * b, 0.54 + 0.64 * b);
           tr.uniforms.uBloom.value = b;
           tr.uniforms.uGlowIntensity.value = 0.14 + 1.34 * (b * b);
         }
