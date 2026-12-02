@@ -3,9 +3,20 @@
     "chest_opened_desc": "黄金の真珠バブルと一緒に星の砂10個があふれ出ました！",
     "chest_opened_title": "古代の宝箱が開きました！",
     "open_chest_btn": "古代の宝箱を開ける",
-    "lantern_off": "ランタン消灯",
-    "lantern_on": "ランタン点灯",
-    "calm_toast": "暗闇の中から深海の仲間たちが近づいてきました"
+    "calm_toast": "暗闇の中から深海の仲間たちが近づいてきました",
+    "portal_pill": "深海の入口 · 入る",
+    "confirm_badge": "独立した深海空間",
+    "confirm_title": "静かな深海安息処へ潜航しますか？",
+    "confirm_desc": "太陽の光が届かない深い海の独立空間へ移動します。幻想的に光る深海の生き物たちや古い沈没船に出会えます。",
+    "confirm_ok": "深海へ入る",
+    "confirm_cancel": "海にとどまる",
+    "dive_title": "深い海の底へ潜航中...",
+    "dive_sub": "神秘的な深海の光をたどり、静かな安息処へ降りていきます",
+    "surface_title": "暖かい陽射しの海へ浮上中...",
+    "surface_sub": "深海の入口を通り、青い外海へ上がります",
+    "banner_title": "静かな深海安息処に到着しました",
+    "banner_sub": "幻想的な発光の海流をたどり、古い沈没船と深海の生き物たちに出会ってみましょう",
+    "zone_entrance": "外海・深海の入口"
   },
   "account": {
     "avatar_alt": "マイキャラクターのアバター",

@@ -3,9 +3,20 @@
     "chest_opened_desc": "Golden pearl bubbles burst forth with 10 Starsand!",
     "chest_opened_title": "Ancient Treasure Chest Opened!",
     "open_chest_btn": "Open Ancient Treasure Chest",
-    "lantern_off": "Lantern Off",
-    "lantern_on": "Lantern On",
-    "calm_toast": "Deep-sea friends are gently gathering in the dark"
+    "calm_toast": "Deep-sea friends are gently gathering in the dark",
+    "portal_pill": "Abyss Entrance · Dive In",
+    "confirm_badge": "Independent Abyss",
+    "confirm_title": "Dive into the quiet Abyss Sanctuary?",
+    "confirm_desc": "Travel to a tranquil deep-sea sanctuary untouched by sunlight. Meet glowing deep-sea creatures and explore an ancient shipwreck.",
+    "confirm_ok": "Enter the Abyss",
+    "confirm_cancel": "Stay in the Ocean",
+    "dive_title": "Diving into the Deep Sea...",
+    "dive_sub": "Following the gentle bioluminescent glow into the Abyss Sanctuary",
+    "surface_title": "Ascending to the Sunlit Ocean...",
+    "surface_sub": "Rising through the abyssal gate back to the open sea",
+    "banner_title": "Welcome to the Quiet Abyss Sanctuary",
+    "banner_sub": "Follow the glowing currents to meet deep-sea creatures and the ancient shipwreck",
+    "zone_entrance": "Abyssal Entrance"
   },
   "account": {
     "avatar_alt": "My character avatar",

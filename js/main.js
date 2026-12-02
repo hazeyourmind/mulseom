@@ -14131,6 +14131,16 @@ class OceanMetaverseApp {
     if (typeof this._syncObservePanelUI === 'function') this._syncObservePanelUI();
     if (typeof this._syncCreatureRideActionBarUI === 'function') this._syncCreatureRideActionBarUI();
     if (typeof this._syncJellyfishButtonsUI === 'function') this._syncJellyfishButtonsUI();
+    const shellReadModalEl = document.getElementById('shell-read-modal');
+    if (
+      shellReadModalEl &&
+      !shellReadModalEl.classList.contains('hidden') &&
+      this.currentReadingShell &&
+      this.currentReadingShell.isAbyssLoreBottle &&
+      typeof this.openAbyssLoreBottleModal === 'function'
+    ) {
+      this.openAbyssLoreBottleModal({ loreIndex: this.currentReadingShell.loreIndex, silentOpen: true });
+    }
     const bookModal = document.getElementById('book-modal');
     if (bookModal && !bookModal.classList.contains('hidden') && typeof this._renderBookModal === 'function') {
       this._renderBookModal(this.activeBookFilter || 'all');
@@ -14436,7 +14446,7 @@ class OceanMetaverseApp {
   }
 
   openAbyssEnterConfirmModal() {
-    if (this._abyssTransitionBusy || this.activeSpace === 'sea_of_light') return;
+    if (this._abyssTransitionBusy || this.activeSpace !== 'public' || this.waterState !== 'underwater') return;
     const modal = document.getElementById('abyss-enter-confirm-modal');
     if (!modal) return;
     if (this.sound) {
@@ -14611,8 +14621,8 @@ class OceanMetaverseApp {
       const bTitle = document.getElementById('spot-banner-title');
       const bSub = document.getElementById('spot-banner-sub');
       if (banner && bTitle && bSub) {
-        bTitle.textContent = '고요한 심해 안식처에 들어왔어요';
-        bSub.textContent = '수중 랜턴 불빛을 따라 옛 난파선과 심해 생물들을 만나보세요';
+        bTitle.textContent = mulseomT('abyss.banner_title', null, '고요한 심해 안식처에 들어왔어요');
+        bSub.textContent = mulseomT('abyss.banner_sub', null, '영롱한 생체발광 물길을 따라 옛 침몰선과 심해 생물들을 만나보세요');
         banner.classList.remove('hidden');
         if (this._abyssBannerHideTimer) clearTimeout(this._abyssBannerHideTimer);
         this._abyssBannerHideTimer = setTimeout(() => {
@@ -14625,8 +14635,8 @@ class OceanMetaverseApp {
       performEnter();
     } else {
       this._runAbyssTransition(
-        '깊은 바닷속으로 잠항하는 중...',
-        '은은한 수중 랜턴을 켜고 심해 안식처로 내려갑니다',
+        mulseomT('abyss.dive_title', null, '깊은 바닷속으로 잠항하는 중...'),
+        mulseomT('abyss.dive_sub', null, '영롱한 심해의 빛을 따라 고요한 안식처로 내려갑니다'),
         480,
         performEnter,
         180
@@ -14657,8 +14667,8 @@ class OceanMetaverseApp {
       performExit();
     } else {
       this._runAbyssTransition(
-        '따스한 햇살 바다로 부상하는 중...',
-        '심해 입구를 지나 푸른 외해로 올라갑니다',
+        mulseomT('abyss.surface_title', null, '따스한 햇살 바다로 부상하는 중...'),
+        mulseomT('abyss.surface_sub', null, '심해 입구를 지나 푸른 외해로 올라갑니다'),
         450,
         performExit,
         480
@@ -14673,6 +14683,7 @@ class OceanMetaverseApp {
     if (
       !portal ||
       this.activeSpace !== 'public' ||
+      this.waterState !== 'underwater' ||
       this.isWardrobeOpen ||
       this.isChillMode ||
       this.isSkyViewMode ||
@@ -14686,14 +14697,14 @@ class OceanMetaverseApp {
     const dy = (portal.y + 0.6) - this.playerPos.y;
     const dz = portal.z - this.playerPos.z;
     const distSq = dx * dx + dy * dy + dz * dz;
-    if (distSq > 68 * 68) {
+    if (distSq > 18.5 * 18.5) {
       if (!pill.classList.contains('hidden')) pill.classList.add('hidden');
       return;
     }
 
     const THREE = window.THREE;
     const pt = this._abyssPillProjVec || (this._abyssPillProjVec = new THREE.Vector3());
-    pt.set(portal.x, typeof portal.labelY === 'number' ? portal.labelY : (portal.y + 4.55), portal.z);
+    pt.set(portal.x, typeof portal.labelY === 'number' ? portal.labelY : (portal.y + 1.65), portal.z);
     pt.project(this.camera);
     if (pt.z <= 0 || pt.z >= 1 || Math.abs(pt.x) > 0.94 || Math.abs(pt.y) > 0.92) {
       if (!pill.classList.contains('hidden')) pill.classList.add('hidden');
@@ -15329,6 +15340,7 @@ class OceanMetaverseApp {
       abyssPortalPill.addEventListener('pointerdown', e => e.stopPropagation());
       abyssPortalPill.addEventListener('click', e => {
         e.stopPropagation();
+        if (this.activeSpace !== 'public' || this.waterState !== 'underwater') return;
         this.openAbyssEnterConfirmModal();
       });
     }
@@ -19641,7 +19653,7 @@ class OceanMetaverseApp {
         this.creaturesMgr.playAbyssGlowReply(c);
       }
       if (typeof this.creaturesMgr.spawnGlowBubbles === 'function') {
-        this.creaturesMgr.spawnGlowBubbles(c.root.position, c, 14);
+        this.creaturesMgr.spawnGlowBubbles(c.root.position, c, 20);
       }
       this._playAbyssGlowChime(c.root.position, true);
       if (this.observingCreature === c) {
@@ -22856,14 +22868,6 @@ class OceanMetaverseApp {
       const solidSandDist = (preTerrainHits.length > 0 && preTerrainHits[0].point && preTerrainHits[0].point.y > -0.18)
         ? preTerrainHits[0].distance
         : Infinity;
-
-      if (this.world && typeof this.world.pickAbyssPortal === 'function') {
-        const portalHit = this.world.pickAbyssPortal(this.raycaster, Math.min(75, solidSandDist));
-        if (portalHit) {
-          this.openAbyssEnterConfirmModal();
-          return;
-        }
-      }
 
       // [공개 맵 C] 0) 비밀 바다 이정표(소라 포털) 터치 · 스파클라 통/푯말 터치 · 해변 선베드/의자/돗자리 터치 · 모닥불 좌석 터치 · 조개편지 터치
       if (this.waterState !== 'underwater') {
@@ -26443,51 +26447,139 @@ class OceanMetaverseApp {
     const noteEl = document.getElementById('shell-read-wave-note');
     if (!modal || !bottle) return;
 
-    const LORE_CHAPTERS = [
-      {
-        kind: '심해 함선의 유리병 기록 · 제1장',
-        author: '옛 은빛범선 항해사 카이',
-        message: '아주 먼 옛날, 밤하늘 가득 유성우가 쏟아지던 밤이었어요. 바다 위로 사르르 내려앉은 별빛 조각들이 수천 번의 잔잔한 파도에 씻기며 동글동글 다듬어졌고, 마침내 물섬 해변을 반짝이며 수놓는 고운 별모래가 되었답니다.'
-      },
-      {
-        kind: '심해 함선의 유리병 기록 · 제2장',
-        author: '은빛범선 선장 노아',
-        message: '거센 폭풍우 속에서 나침반의 바늘마저 길을 잃고 멈춰 섰을 때, 깊은 바다에서 울려 퍼지는 포근한 노랫소리와 함께 거대한 고래 한 마리가 나타났소. 고래는 은은한 빛으로 배 앞머리를 밝혀 우리를 이 고요한 물섬 앞바다로 무사히 이끌어 주었지.'
-      },
-      {
-        kind: '심해 함선의 유리병 기록 · 제3장',
-        author: '막내 갑판원 리안',
-        message: '따스한 해변의 물고기와 깊은 심연의 생물들은 수압과 빛의 결이 달라 서로의 바다를 넘어갈 수 없대요. 하지만 조개 요람에서부터 정성껏 보살펴 키운 내 작은 아기물고기만은 주인의 다정한 마음 별빛을 품고 있어서, 밝은 해변과 깊은 심연 어디든 언제나 함께 오갈 수 있답니다!'
-      },
-      {
-        kind: '심해 함선의 유리병 기록 · 제4장',
-        author: '심해 기록가 세라',
-        message: '빛 한 줌 닿지 않는 고요한 심해에 사는 작은 덤보문어는 몸을 숨길 먹물주머니조차 지니지 않은 순한 친구예요. 아기 코끼리 같은 두 귀를 날개처럼 파닥이다가 반가운 여행자가 다가오면, 폭신하게 한 바퀴 공중제비를 돌며 환영 인사를 건네곤 해요.'
-      },
-      {
-        kind: '심해 함선의 유리병 기록 · 제5장',
-        author: '등불지기 하루',
-        message: '심해 모래밭에 고요히 잠들어 있는 거대한 해파리꽃 나무와 영롱한 바다깃털 꽃밭을 보셨나요? 그 신비한 꽃들은 오직 누군가 곁을 다정하게 헤엄쳐 지나갈 때만 잠에서 깨어나, 맑은 수중 하프 선율과 부드러운 빛물결로 대답해 준답니다.'
-      },
-      {
-        kind: '심해 함선의 유리병 기록 · 제6장',
-        author: '현악사 미르',
-        message: '말소리가 작은 물방울이 되어 흩어지는 깊은 바다 아래에서는, 짧은 빛 신호 한 번이 가장 다정한 안부 인사가 됩니다. 반짝 건네는 작은 별빛에 심해 친구들은 겹겹이 퍼지는 빛의 파문과 무지개빛 생체발광으로 기쁘게 화답해 줄 거예요.'
-      },
-      {
-        kind: '심해 함선의 유리병 기록 · 제7장',
-        author: '별자리 관측사 유안',
-        message: '정해진 시각마다 물섬 바다를 푸르게 물들이는 야광충의 푸른 눈물, 밤바다를 유영하는 해파리 은하수, 그리고 수면 위로 높이 솟구치는 고래의 기적까지—이 모든 순간은 바다가 이곳을 찾아온 여행자들에게 건네는 다정한 선물이에요.'
-      },
-      {
-        kind: '심해 함선의 마지막 항해일지',
-        author: '은빛범선 선장 노아',
-        message: '이 글을 읽는 여행자여, 우리 은빛범선은 폭풍에 부서져 가라앉은 것이 아니라오. 마음 지친 이들이 언제든 깊은 물속으로 내려와 아무 말 없이 조용히 숨을 고를 수 있도록, 이곳 심연의 품에 스스로 영원히 닻을 내리고 따뜻한 등불을 켜 두었으니 편히 쉬어 가시게.'
-      }
-    ];
+    const LORE_BY_LANG = {
+      ko: [
+        {
+          kind: '심해 함선의 유리병 기록 · 제1장',
+          author: '옛 은빛범선 항해사 카이',
+          message: '아주 먼 옛날, 밤하늘 가득 유성우가 쏟아지던 밤이었어요. 바다 위로 사르르 내려앉은 별빛 조각들이 수천 번의 잔잔한 파도에 씻기며 동글동글 다듬어졌고, 마침내 물섬 해변을 반짝이며 수놓는 고운 별모래가 되었답니다.'
+        },
+        {
+          kind: '심해 함선의 유리병 기록 · 제2장',
+          author: '은빛범선 선장 노아',
+          message: '거센 폭풍우 속에서 나침반의 바늘마저 길을 잃고 멈춰 섰을 때, 깊은 바다에서 울려 퍼지는 포근한 노랫소리와 함께 거대한 고래 한 마리가 나타났소. 고래는 은은한 빛으로 배 앞머리를 밝혀 우리를 이 고요한 물섬 앞바다로 무사히 이끌어 주었지.'
+        },
+        {
+          kind: '심해 함선의 유리병 기록 · 제3장',
+          author: '막내 갑판원 리안',
+          message: '따스한 해변의 물고기와 깊은 심연의 생물들은 수압과 빛의 결이 달라 서로의 바다를 넘어갈 수 없대요. 하지만 조개 요람에서부터 정성껏 보살펴 키운 내 작은 아기물고기만은 주인의 다정한 마음 별빛을 품고 있어서, 밝은 해변과 깊은 심연 어디든 언제나 함께 오갈 수 있답니다!'
+        },
+        {
+          kind: '심해 함선의 유리병 기록 · 제4장',
+          author: '심해 기록가 세라',
+          message: '빛 한 줌 닿지 않는 고요한 심해에 사는 작은 덤보문어는 몸을 숨길 먹물주머니조차 지니지 않은 순한 친구예요. 아기 코끼리 같은 두 귀를 날개처럼 파닥이다가 반가운 여행자가 다가오면, 폭신하게 한 바퀴 공중제비를 돌며 환영 인사를 건네곤 해요.'
+        },
+        {
+          kind: '심해 함선의 유리병 기록 · 제5장',
+          author: '등불지기 하루',
+          message: '심해 모래밭에 고요히 잠들어 있는 거대한 해파리꽃 나무와 영롱한 바다깃털 꽃밭을 보셨나요? 그 신비한 꽃들은 오직 누군가 곁을 다정하게 헤엄쳐 지나갈 때만 잠에서 깨어나, 맑은 수중 하프 선율과 부드러운 빛물결로 대답해 준답니다.'
+        },
+        {
+          kind: '심해 함선의 유리병 기록 · 제6장',
+          author: '현악사 미르',
+          message: '말소리가 작은 물방울이 되어 흩어지는 깊은 바다 아래에서는, 짧은 빛 신호 한 번이 가장 다정한 안부 인사가 됩니다. 반짝 건네는 작은 별빛에 심해 친구들은 온몸 가득 영롱하게 차오르는 생체발광으로 기쁘게 화답해 줄 거예요.'
+        },
+        {
+          kind: '심해 함선의 유리병 기록 · 제7장',
+          author: '별자리 관측사 유안',
+          message: '정해진 시각마다 물섬 바다를 푸르게 물들이는 야광충의 푸른 눈물, 밤바다를 유영하는 해파리 은하수, 그리고 수면 위로 높이 솟구치는 고래의 기적까지—이 모든 순간은 바다가 이곳을 찾아온 여행자들에게 건네는 다정한 선물이에요.'
+        },
+        {
+          kind: '심해 함선의 마지막 항해일지',
+          author: '은빛범선 선장 노아',
+          message: '이 글을 읽는 여행자여, 우리 은빛범선은 폭풍에 부서져 가라앉은 것이 아니라오. 마음 지친 이들이 언제든 깊은 물속으로 내려와 아무 말 없이 조용히 숨을 고를 수 있도록, 이곳 심연의 품에 스스로 영원히 닻을 내리고 따뜻한 등불을 켜 두었으니 편히 쉬어 가시게.'
+        }
+      ],
+      en: [
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 1',
+          author: 'Navigator Kai of the Silver Clipper',
+          message: 'Long ago, on a night when meteor showers filled the sky, tiny shards of starlight drifted softly onto the sea. Washed and polished by thousands of gentle waves, they became the shimmering Starsand that graces the shores of Mulseom.'
+        },
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 2',
+          author: 'Captain Noah of the Silver Clipper',
+          message: 'When even our compass needle lost its way in the raging storm, a great whale emerged with a warm, resonant song from the deep. Bathing our bow in gentle light, it guided us safely to these tranquil waters of Mulseom.'
+        },
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 3',
+          author: 'Junior Deckhand Rian',
+          message: 'Creatures of the sunlit shore and denizens of the deep abyss live in different pressures and light, unable to cross into each other’s seas. Yet a little baby fish raised with love from its clam cradle carries the starlight of its diver’s heart—free to travel together between bright shore and deep abyss!'
+        },
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 4',
+          author: 'Abyssal Chronicler Sera',
+          message: 'Living in the pitch-quiet deep sea, the tiny Dumbo Octopus doesn’t even carry an ink sac to hide behind. Flapping its two ear-like fins like gentle wings, it greets passing travelers with a soft underwater somersault.'
+        },
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 5',
+          author: 'Lantern Keeper Haru',
+          message: 'Have you seen the giant Jelly-Blossom Coral Trees and luminous Sea-Pen Gardens resting on the abyssal sand? They awaken from slumber only when someone swims tenderly beside them, answering with clear underwater harp notes and ripples of light.'
+        },
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 6',
+          author: 'Harpist Mir',
+          message: 'Far beneath the waves where spoken words scatter into tiny bubbles, a brief Light Signal becomes the warmest greeting. Send a gentle spark of starlight, and our deep-sea friends will joyfully answer with radiant bioluminescence filling their entire bodies.'
+        },
+        {
+          kind: 'Shipwreck Bottle Chronicle · Chapter 7',
+          author: 'Stargazer Yuan',
+          message: 'From the Blue Tears painting the sea at destined hours, to the Jellyfish Milky Way drifting through the night, and the Whale Breach soaring into the sky—every miracle is a tender gift offered by the ocean to weary travelers.'
+        },
+        {
+          kind: 'Final Log of the Silver Clipper',
+          author: 'Captain Noah of the Silver Clipper',
+          message: 'To the traveler reading these words: our Silver Clipper was never shattered by a storm. So that weary hearts might always dive down into the quiet deep and catch their breath in peace, we lowered our anchor forever in this abyss and left warm lanterns aglow. Rest easy here.'
+        }
+      ],
+      ja: [
+        {
+          kind: '深海沈没船の小瓶の記録 · 第1章',
+          author: '古の銀帆船 航海士カイ',
+          message: 'はるか昔、夜空いっぱいに流星群が降り注いだ夜のこと。海へと舞い降りた星の光のかけらは、幾千もの穏やかな波に洗われて丸く磨かれ、やがて水の島の浜辺をきらめかせる優しい「星の砂」になりました。'
+        },
+        {
+          kind: '深海沈没船の小瓶の記録 · 第2章',
+          author: '銀帆船 船長ノア',
+          message: '激しい嵐のなか羅針盤の針さえも止まってしまった時、深い海から響く温かな歌声とともに大きなクジラが現れた。クジラは柔らかな光で船首を照らし、私たちをこの静かな水の島の海へと無事に導いてくれたのだ。'
+        },
+        {
+          kind: '深海沈没船の小瓶の記録 · 第3章',
+          author: '見習い甲板員リアン',
+          message: '暖かい浜辺の魚たちと深い深淵の生き物たちは、水圧も光の波長も違うため互いの海を越えることはできません。けれど、貝のゆりかごから愛情込めて育てた小さな赤ちゃん魚だけは飼い主の優しい心の星明かりを宿していて、明るい浜辺も深い深海もいつも一緒に行き来できるのです！'
+        },
+        {
+          kind: '深海沈没船の小瓶の記録 · 第4章',
+          author: '深海記録家セラ',
+          message: '光ひとつ届かない静かな深海に暮らす小さなメンダコは、身を隠す墨袋さえ持たない穏やかな仲間です。子ゾウのような二つの耳ヒレを羽のようにパタパタさせながら、旅人が近づくとふわりと一回転して歓迎の挨拶をしてくれますよ。'
+        },
+        {
+          kind: '深海沈没船の小瓶の記録 · 第5章',
+          author: '灯守りハル',
+          message: '深海の砂地に静かに眠る大きなクラゲ花の珊瑚樹と、幻想的なウミエラの花畑を見ましたか？あの不思議な花々は、誰かが優しくそばを泳いで通った時だけ目を覚まし、澄んだ水中ハープの音色と光の波で応えてくれるのです。'
+        },
+        {
+          kind: '深海沈没船の小瓶の記録 · 第6章',
+          author: '弦楽師ミル',
+          message: '話し声が小さな泡となって散っていく深い海の底では、短い「光の合図」ひとつが一番やさしい挨拶になります。きらりと送る小さな星明かりに、深海の仲間たちは全身いっぱいに満ちあふれる神秘的な生物発光で嬉しそうに応えてくれるでしょう。'
+        },
+        {
+          kind: '深海沈没船の小瓶の記録 · 第7章',
+          author: '星座観測士ユアン',
+          message: '決まった時刻になると水の島の海を蒼く染める夜光虫の「青い涙」、夜の海を漂う「クラゲの天の川」、そして水面高く舞い上がる「クジラの奇跡」——そのすべての瞬間は、海がここを訪れた旅人へ贈る優しいプレゼントなのです。'
+        },
+        {
+          kind: '深海沈没船の最後の航海日誌',
+          author: '銀帆船 船長ノア',
+          message: 'この手紙を読む旅人よ、私たちの銀帆船は嵐に砕かれて沈んだのではない。心が疲れた人々がいつでも深い水底へ降りてきて、言葉もなく静かに息を整えられるように、自らこの深淵の懐へ永遠に錨を下ろし、温かな灯りをともしておいたのだ。どうかゆっくり休んでいきなさい。'
+        }
+      ]
+    };
 
-    const idx = Math.max(0, Math.min(LORE_CHAPTERS.length - 1, Number(bottle.loreIndex) || 0));
-    const lore = LORE_CHAPTERS[idx];
+    const langKey = (typeof mulseomLang === 'function' ? mulseomLang() : 'ko');
+    const chapters = LORE_BY_LANG[langKey] || LORE_BY_LANG.ko;
+    const idx = Math.max(0, Math.min(chapters.length - 1, Number(bottle.loreIndex) || 0));
+    const lore = chapters[idx];
 
     this._closeQuickTalkPopover();
     this.currentReadingShell = {
@@ -26499,18 +26591,20 @@ class OceanMetaverseApp {
     };
     this._currentReadingShellAuthorName = '';
 
-    if (this.sound) {
-      this.sound.ensureReady();
-      if (typeof this.sound.playTreasureChime === 'function') {
-        this.sound.playTreasureChime(bottle.worldPos || this.playerPos);
+    if (!bottle.silentOpen) {
+      if (this.sound) {
+        this.sound.ensureReady();
+        if (typeof this.sound.playTreasureChime === 'function') {
+          this.sound.playTreasureChime(bottle.worldPos || this.playerPos);
+        }
       }
-    }
-    if (this.creaturesMgr && typeof this.creaturesMgr.spawnGlowBubbles === 'function' && bottle.worldPos) {
-      this.creaturesMgr.spawnGlowBubbles(
-        bottle.worldPos,
-        { secondary: idx % 2 === 0 ? '#fde68a' : '#5eead4' },
-        10
-      );
+      if (this.creaturesMgr && typeof this.creaturesMgr.spawnGlowBubbles === 'function' && bottle.worldPos) {
+        this.creaturesMgr.spawnGlowBubbles(
+          bottle.worldPos,
+          { secondary: idx % 2 === 0 ? '#fde68a' : '#5eead4' },
+          10
+        );
+      }
     }
 
     // 읽기 전용 클린 UI 처리 (답장, 신고, 방문, 이동, 삭제, 다음 편지, 공감 하트 줄, 토픽 칩, 번역 박스 모두 숨김)
@@ -26534,7 +26628,7 @@ class OceanMetaverseApp {
 
     const badgeEl = modal.querySelector('.shell-letter-seal [data-i18n="shell.badge"]');
     if (badgeEl) {
-      badgeEl.textContent = '유리병 기록';
+      badgeEl.textContent = langKey === 'en' ? 'Bottle Lore' : (langKey === 'ja' ? '小瓶の記録' : '유리병 기록');
     }
     if (kindEl) {
       kindEl.textContent = lore.kind;
@@ -26546,7 +26640,11 @@ class OceanMetaverseApp {
       msgEl.textContent = lore.message;
     }
     if (noteEl) {
-      noteEl.textContent = '오래된 함선 곳곳에 잠들어 있는 물섬의 옛 전설과 항해 기록이에요.';
+      noteEl.textContent = langKey === 'en'
+        ? 'Ancient legends and voyage logs of Mulseom resting across the sunken ship.'
+        : (langKey === 'ja'
+          ? '古い沈没船のあちこちに眠っている、水の島の昔話と航海の記録です。'
+          : '오래된 함선 곳곳에 잠들어 있는 물섬의 옛 전설과 항해 기록이에요.');
     }
 
     modal.classList.remove('hidden');
@@ -33573,7 +33671,7 @@ class OceanMetaverseApp {
         ? Math.hypot(this.playerPos.x - this.world.abyssPortal.x, this.playerPos.z - this.world.abyssPortal.z)
         : 999;
       if (dAbyssPortal <= 9.5) {
-        nextZoneName = '외해 심해 입구';
+        nextZoneName = mulseomT('abyss.zone_entrance', null, '외해 심해 입구');
         nextDotClass = 'zone-dot deep';
       } else if (this.world.underwaterBubbleSpring && Math.hypot(this.playerPos.x - this.world.underwaterBubbleSpring.x, this.playerPos.z - this.world.underwaterBubbleSpring.z) < 8.5) {
         nextZoneName = '외해 푸른 회유길 · 물섬 동상';
@@ -34686,7 +34784,141 @@ class OceanMetaverseApp {
     vis.halo.scale.set(hScale, hScale, 1);
   }
 
+  _updateAbyssBioGlowLight(dt) {
+    const light = this.world && this.world.abyssBioGlowLight;
+    if (!light) return;
+    if (this.activeSpace !== 'sea_of_light' || this.isWardrobeOpen) {
+      if (light.intensity !== 0) light.intensity = 0;
+      return;
+    }
+
+    const THREE = window.THREE;
+    let targetPos = null;
+    let targetHex = '#7dd3fc';
+    let targetInt = 0;
+    let targetDist = 18.5;
+
+    // ① 현재 빛 신호에 화답 중인 가장 가까운 심해 생물 탐색
+    if (this.creaturesMgr) {
+      const refPos = this.playerPos || (this.camera && this.camera.position);
+      let bestReply = null;
+      let bestDistSq = 45.0 * 45.0;
+      const checkReplyCandidate = (cand) => {
+        if (!cand || !cand.root || !cand.root.visible || !((cand._glowReplyT || 0) > 0)) return;
+        const p = cand.root.position;
+        const dSq = refPos
+          ? ((p.x - refPos.x) * (p.x - refPos.x) + (p.y - refPos.y) * (p.y - refPos.y) + (p.z - refPos.z) * (p.z - refPos.z))
+          : 0;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestReply = cand;
+        }
+      };
+      const abyssPool = this.creaturesMgr.realmCreatures && this.creaturesMgr.realmCreatures['sea_of_light'];
+      if (Array.isArray(abyssPool)) {
+        for (let i = 0; i < abyssPool.length; i++) {
+          checkReplyCandidate(abyssPool[i]);
+        }
+      }
+      if (this.remotePeers && this.remotePeers.size > 0) {
+        this.remotePeers.forEach(peer => {
+          if (!peer || !this._isPeerInSameSpace(peer)) return;
+          if (peer.buddyObj) checkReplyCandidate(peer.buddyObj);
+          if (peer.interactFish && peer.interactFish.obj) checkReplyCandidate(peer.interactFish.obj);
+        });
+      }
+      if (bestReply && bestReply.root) {
+        const dur = bestReply._glowReplyDur || 2.3;
+        const prog = Math.max(0, Math.min(1, 1.0 - (bestReply._glowReplyT / dur)));
+        const env = Math.max(0, Math.sin(prog * Math.PI));
+        targetPos = bestReply.root.position;
+        targetHex = typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function'
+          ? this.creaturesMgr._getSpeciesAbyssGlowHex(bestReply)
+          : '#7dd3fc';
+        targetInt = 4.4 * Math.pow(env, 0.72);
+        targetDist = 25.0;
+      }
+    }
+
+    // ② 현재 플레이어와 함께 유영 중인 생물 (0.38초 간격 발광 기포 방출 포함)
+    const swimTarget = !targetPos && this.swimTogetherSession && this.swimTogetherSession.creature
+      ? this.swimTogetherSession.creature
+      : null;
+    if (swimTarget && swimTarget.root && swimTarget.root.visible) {
+      targetPos = swimTarget.root.position;
+      if (swimTarget.isMyPublicCustomFish) {
+        const cfRef = swimTarget.fishRef;
+        targetHex = (cfRef && (cfRef.bodyColor || cfRef.finColor)) || '#7dd3fc';
+      } else if (this.creaturesMgr && typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function') {
+        targetHex = this.creaturesMgr._getSpeciesAbyssGlowHex(swimTarget);
+      }
+      targetInt = 3.4;
+      targetDist = 22.0;
+      this._abyssSwimGlowBubbleAcc = (this._abyssSwimGlowBubbleAcc || 0) + dt;
+      if (this._abyssSwimGlowBubbleAcc >= 0.38) {
+        this._abyssSwimGlowBubbleAcc = 0;
+        if (this.creaturesMgr && typeof this.creaturesMgr.spawnGlowBubbles === 'function') {
+          this.creaturesMgr.spawnGlowBubbles(
+            swimTarget.root.position,
+            swimTarget.isMyPublicCustomFish ? { secondary: targetHex } : swimTarget,
+            2
+          );
+        }
+      }
+    } else {
+      this._abyssSwimGlowBubbleAcc = 0;
+    }
+
+    // ③ 현재 심해 동행 중인 단짝 생물 또는 내 커스텀 아기물고기
+    if (!targetPos) {
+      const wildBuddy = this.creaturesMgr && this.creaturesMgr.buddyCreature;
+      const myCfInst = this._publicOutingFishInstance;
+      const hasMyCfBuddy = Boolean(
+        myCfInst &&
+        myCfInst.root &&
+        myCfInst.root.visible &&
+        myCfInst.fishRef &&
+        myCfInst.fishRef.habitat === 'public' &&
+        myCfInst.fishRef.publicMode !== 'free'
+      );
+      if (wildBuddy && wildBuddy.root && wildBuddy.root.visible) {
+        targetPos = wildBuddy.root.position;
+        targetHex = typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function'
+          ? this.creaturesMgr._getSpeciesAbyssGlowHex(wildBuddy)
+          : '#7dd3fc';
+        targetInt = 2.6;
+        targetDist = 18.5;
+      } else if (hasMyCfBuddy) {
+        targetPos = myCfInst.root.position;
+        targetHex = (myCfInst.fishRef && (myCfInst.fishRef.bodyColor || myCfInst.fishRef.finColor)) || '#7dd3fc';
+        targetInt = 2.6;
+        targetDist = 18.5;
+      }
+    }
+
+    if (targetPos && THREE) {
+      const wasOff = light.intensity < 0.02;
+      const posRate = wasOff ? 1.0 : Math.min(1, dt * 8.5);
+      light.position.x += (targetPos.x - light.position.x) * posRate;
+      light.position.y += ((targetPos.y + 0.45) - light.position.y) * posRate;
+      light.position.z += (targetPos.z - light.position.z) * posRate;
+      const tmpCol = this._tmpBioLightCol || (this._tmpBioLightCol = new THREE.Color());
+      tmpCol.set(targetHex).lerp(this._tmpBioLightWhite || (this._tmpBioLightWhite = new THREE.Color(0xffffff)), 0.18);
+      if (wasOff) {
+        light.color.copy(tmpCol);
+      } else {
+        light.color.lerp(tmpCol, Math.min(1, dt * 6.5));
+      }
+      light.intensity += (targetInt - light.intensity) * Math.min(1, dt * 7.5);
+      light.distance += (targetDist - light.distance) * Math.min(1, dt * 6.0);
+    } else {
+      light.intensity += (0 - light.intensity) * Math.min(1, dt * 5.5);
+      if (light.intensity < 0.005) light.intensity = 0;
+    }
+  }
+
   _updateAllDiverLanternVisuals(dt) {
+    this._updateAbyssBioGlowLight(dt);
     const inAbyss = this.activeSpace === 'sea_of_light' && !this.isWardrobeOpen;
     if (this._myLanternFlashTimer > 0) {
       this._myLanternFlashTimer = Math.max(0, this._myLanternFlashTimer - dt);
@@ -36725,7 +36957,7 @@ class OceanMetaverseApp {
             this.creaturesMgr.playAbyssGlowReply(replyTarget);
           }
           if (typeof this.creaturesMgr.spawnGlowBubbles === 'function') {
-            this.creaturesMgr.spawnGlowBubbles(replyTarget.root.position, replyTarget, 14);
+            this.creaturesMgr.spawnGlowBubbles(replyTarget.root.position, replyTarget, 20);
           }
         }
       }, 1000);
@@ -43763,9 +43995,9 @@ class OceanMetaverseApp {
     halo.visible = true;
     const breath = Math.sin((elapsed * Math.PI * 2.0) / 2.8 + phase);
     if (halo.material) {
-      halo.material.opacity = 0.54 * (0.88 + 0.12 * breath);
+      halo.material.opacity = 0.68 * (0.88 + 0.12 * breath);
     }
-    const hScale = 2.3 * (0.95 + 0.07 * breath);
+    const hScale = 3.35 * (0.95 + 0.07 * breath);
     halo.scale.set(hScale, hScale, 1);
   }
 
