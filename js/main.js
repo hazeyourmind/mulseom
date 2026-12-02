@@ -200,29 +200,46 @@ function generateUniqueOceanNickname(excludeSet = null, langOverride = null) {
   const presets = isEn ? RANDOM_NICKNAMES_EN : (isJa ? RANDOM_NICKNAMES_JA : RANDOM_NICKNAMES);
   const prefixes = isEn ? NICK_PREFIXES_EN : (isJa ? NICK_PREFIXES_JA : NICK_PREFIXES);
   const suffixes = isEn ? NICK_SUFFIXES_EN : (isJa ? NICK_SUFFIXES_JA : NICK_SUFFIXES);
-  const maxLen = isEn ? 10 : 12;
+  const maxLen = 12;
   const isExcluded = name => {
     if (!name || name.length > maxLen) return true;
     if (typeof ALL_NPC_NAMES !== 'undefined' && ALL_NPC_NAMES.has(name)) return true;
     if (excludeSet && excludeSet.has(name)) return true;
     return false;
   };
-  for (let i = 0; i < 60; i++) {
-    const usePreset = (i < 12 && Math.random() < 0.28);
+  for (let i = 0; i < 90; i++) {
+    const usePreset = (i < 16 && Math.random() < 0.28);
     let candidate = '';
     if (usePreset) {
       candidate = presets[Math.floor(Math.random() * presets.length)];
+      if (!candidate || candidate.length > maxLen) continue;
     } else {
       const p = prefixes[Math.floor(Math.random() * prefixes.length)];
       const s = suffixes[Math.floor(Math.random() * suffixes.length)];
-      candidate = (p + s).slice(0, maxLen);
+      const combined = p + s;
+      if (combined.length > maxLen) continue;
+      candidate = combined;
     }
     if (!isExcluded(candidate)) return candidate;
   }
-  const p = prefixes[Math.floor(Math.random() * prefixes.length)];
-  const s = suffixes[Math.floor(Math.random() * suffixes.length)];
+  const maxBaseLen = maxLen - 2;
+  let fallbackBase = '';
+  for (let j = 0; j < 80; j++) {
+    const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const s = suffixes[Math.floor(Math.random() * suffixes.length)];
+    const combined = p + s;
+    if (combined.length <= maxBaseLen) {
+      fallbackBase = combined;
+      break;
+    }
+  }
+  if (!fallbackBase) {
+    const shortP = prefixes.find(p => p.length <= 4) || prefixes[0];
+    const shortS = suffixes.find(s => (shortP.length + s.length) <= maxBaseLen) || suffixes[0];
+    fallbackBase = (shortP + shortS).slice(0, maxBaseLen);
+  }
   const num = Math.floor(10 + Math.random() * 89);
-  return (p + s).slice(0, maxLen - 2) + String(num);
+  return fallbackBase + String(num);
 }
 
 const SWIM_STYLES = [
@@ -778,7 +795,8 @@ class CuteCameraController {
         startX: e.clientX,
         startY: e.clientY,
         maxDist: 0,
-        orbiting: false
+        orbiting: false,
+        notifiedLook: false
       });
       if (this.pointers.size >= 2) {
         this._gestureDidOrbit = true;
@@ -802,9 +820,17 @@ class CuteCameraController {
       if (this.pointers.size === 1) {
         if (this.turntableMode) {
           if (p.maxDist > 4) this._gestureDidOrbit = true;
+          if (!p.notifiedLook && p.maxDist >= 12) {
+            p.notifiedLook = true;
+            if (typeof this.onUserCameraLook === 'function') this.onUserCameraLook();
+          }
           if (this.onTurntableDrag) this.onTurntableDrag(dx * 0.012, dy * 0.010);
         } else if (this.skyViewMode) {
           if (p.maxDist > 4) this._gestureDidOrbit = true;
+          if (!p.notifiedLook && p.maxDist >= 12) {
+            p.notifiedLook = true;
+            if (typeof this.onUserCameraLook === 'function') this.onUserCameraLook();
+          }
           if (typeof this.onSkyViewDrag === 'function') this.onSkyViewDrag(dx, dy);
         } else if (typeof this.onCustomPreviewDrag === 'function' && this.onCustomPreviewDrag(dx * 0.012)) {
           if (p.maxDist > 4) this._gestureDidOrbit = true;
@@ -815,6 +841,10 @@ class CuteCameraController {
             p.orbiting = true;
             this._gestureDidOrbit = true;
             if (el && el.classList) el.classList.add('camera-orbiting');
+          }
+          if (!p.notifiedLook && p.maxDist >= 12) {
+            p.notifiedLook = true;
+            if (typeof this.onUserCameraLook === 'function') this.onUserCameraLook();
           }
           const dTheta = -dx * 0.0074;
           const dPhi = -dy * 0.0066;
@@ -829,6 +859,10 @@ class CuteCameraController {
         }
       } else if (this.pointers.size === 2) {
         this._gestureDidOrbit = true;
+        if (!p.notifiedLook && p.maxDist >= 12) {
+          p.notifiedLook = true;
+          if (typeof this.onUserCameraLook === 'function') this.onUserCameraLook();
+        }
         const pts = Array.from(this.pointers.values());
         const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (this.prevPinchDist > 0) {
@@ -3087,6 +3121,11 @@ class OceanMetaverseApp {
     this.fillLight = null;
 
     this.controls = new CuteCameraController(this.camera, this.renderer.domElement);
+    this.controls.onUserCameraLook = () => {
+      if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+        this.online.notifyCameraOrUiLook();
+      }
+    };
     this.controls.groundClampFn = (cx, cz) => {
       const gY = (this.world && typeof this.world.getGroundHeight === 'function')
         ? this.world.getGroundHeight(cx, cz)
@@ -6958,6 +6997,9 @@ class OceanMetaverseApp {
   }
 
   cycleOceanMood() {
+    if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+      this.online.notifyCameraOrUiLook();
+    }
     if (!this.sound.ctx) {
       this.sound.init();
       this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
@@ -8200,6 +8242,9 @@ class OceanMetaverseApp {
     };
 
     const openMixer = () => {
+      if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+        this.online.notifyCameraOrUiLook();
+      }
       if (!this.sound.ctx) {
         this.sound.init();
         this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
@@ -8213,6 +8258,9 @@ class OceanMetaverseApp {
     document.getElementById('chill-sound-btn')?.addEventListener('click', openMixer);
 
     powerBtn.addEventListener('click', () => {
+      if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+        this.online.notifyCameraOrUiLook();
+      }
       this.sound.toggle();
       this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
       syncMixerControls();
@@ -13289,6 +13337,9 @@ class OceanMetaverseApp {
   openChannelModal(forceRefresh = false) {
     const modal = document.getElementById('channel-modal');
     if (!modal) return;
+    if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+      this.online.notifyCameraOrUiLook();
+    }
     if (this.sound) {
       this.sound.ensureReady();
       this.sound.playPop();
@@ -19049,6 +19100,9 @@ class OceanMetaverseApp {
   openSpotsModal() {
     const spotsModal = document.getElementById('spots-modal');
     if (!spotsModal) return;
+    if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+      this.online.notifyCameraOrUiLook();
+    }
     this.sound.ensureReady();
     this.sound.playPop();
     this._renderSpotsModal();
@@ -24219,9 +24273,17 @@ class OceanMetaverseApp {
       railChillBtnEl.addEventListener('pointerdown', e => e.stopPropagation());
       railChillBtnEl.addEventListener('click', e => {
         e.stopPropagation();
+        if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+          this.online.notifyCameraOrUiLook();
+        }
         this.toggleChillTimerPopover();
       });
     }
+    document.getElementById('attendance-btn')?.addEventListener('click', () => {
+      if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+        this.online.notifyCameraOrUiLook();
+      }
+    });
 
     const chillPopoverEl = document.getElementById('chill-timer-popover');
     if (chillPopoverEl) {
@@ -25031,6 +25093,9 @@ class OceanMetaverseApp {
       this._seaStrollBound = true;
       pillEl.addEventListener('click', e => {
         e.stopPropagation();
+        if (this.online && typeof this.online.notifyCameraOrUiLook === 'function') {
+          this.online.notifyCameraOrUiLook();
+        }
         const stroll = this._ensureTodaySeaStrollState();
         const includeMapStep = this._isDevMapPromoEnabled();
         const nextKey = !stroll.shell

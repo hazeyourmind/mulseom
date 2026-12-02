@@ -70,6 +70,7 @@
   }
 
   function metric(stage) {
+    if (window.__mulseomIsBot || (window.Game && typeof window.Game.isAutomatedBotClient === 'function' && window.Game.isAutomatedBotClient())) return;
     const bm = window.__mulseomBootMetric;
     if (!bm || !bm.api || !bm.vid) return;
     try {

@@ -1550,7 +1550,7 @@
     "nick_aria": "海のニックネーム",
     "nick_invalid_reason": "暴言や不適切な言葉が含まれるニックネームは使用できません。",
     "nick_invalid_title": "やさしいニックネームをつけてね",
-    "nick_placeholder": "ニックネーム入力（最大10文字）",
+    "nick_placeholder": "ニックネーム入力（最大12文字）",
     "nick_server_taken_desc": "着せ替え画面からいつでも別のニックネームに変えられます。",
     "nick_server_taken_title": "「{prev}」はすでに使われているため「{next}」に設定されました",
     "nick_taken_desc": "別のニックネームを入力するか、［名前おすすめ］を押してみてね。",

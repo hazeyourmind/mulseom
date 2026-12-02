@@ -32,7 +32,8 @@ import {
   syncShellLetterLikeInDb,
   deleteShellLetterArchiveInDb,
   listShellLettersArchiveInDb,
-  pruneOldOperationalDataInDb
+  pruneOldOperationalDataInDb,
+  isAutomatedBotRequest
 } from './auth.js';
 import {
   handleAdminAnalyticsRequest,
@@ -218,13 +219,19 @@ function pushServerActStep(session, stepLabel, { isFiller = false, isChat = fals
   }
 
   if (isFiller) {
+    if (last === '풍경감상' && step === '산책') {
+      trail[trail.length - 1] = '산책';
+      session.lastWalkWasFiller = true;
+      return true;
+    }
     if (last && !isServerSpaceStep(last)) {
       return false;
     }
-  } else if (step === '산책' && last === '산책') {
+  } else if (step === '산책' && (last === '산책' || last === '풍경감상')) {
+    trail[trail.length - 1] = '산책';
     session.lastWalkWasFiller = false;
-    return false;
-  } else if (!isServerSpaceStep(step) && last === '산책' && session.lastWalkWasFiller) {
+    return last !== '산책';
+  } else if (!isServerSpaceStep(step) && (last === '산책' || last === '풍경감상') && session.lastWalkWasFiller) {
     trail[trail.length - 1] = step;
     session.lastWalkWasFiller = false;
     return true;
@@ -347,7 +354,7 @@ function applyClientActivityReport(session, msg, now = Date.now()) {
           session.sawMovingOnce = true;
           session.hasAnyMeaningfulActivity = true;
           session.idleStartAt = 0;
-          if (!session.lastMeaningfulAction || now - (session.lastCoreActionAt || 0) >= 10000) {
+          if (!session.lastMeaningfulAction || session.lastMeaningfulAction === '풍경·파도 감상' || now - (session.lastCoreActionAt || 0) >= 10000) {
             session.lastMeaningfulAction = spaceShort === '내섬' ? '내 섬 산책' : '해변 산책';
             session.lastMeaningfulAt = now;
           }
@@ -355,7 +362,7 @@ function applyClientActivityReport(session, msg, now = Date.now()) {
           session.hasAnyMeaningfulActivity = true;
           if (!body.includes('직후') && !body.includes('대기 중')) {
             session.idleStartAt = 0;
-            if (!body.includes('프로필·로그인')) {
+            if (!body.includes('프로필·로그인') && stripped !== '풍경·파도 감상') {
               session.lastCoreActionAt = now;
             }
           }
@@ -375,6 +382,9 @@ function applyClientActivityReport(session, msg, now = Date.now()) {
       if (cleaned.length > 0) {
         session.actTrail = cleaned.slice(-MAX_SERVER_ACT_STEPS);
         session.actTrailTruncated = hadEllipsis || tokens.length - (hadEllipsis ? 1 : 0) > MAX_SERVER_ACT_STEPS;
+        if (cleaned[cleaned.length - 1] === '풍경감상') {
+          session.lastWalkWasFiller = true;
+        }
         if (cleaned.length >= 2 || !isServerSpaceStep(cleaned[0])) {
           session.hasAnyMeaningfulActivity = true;
         }
@@ -3842,6 +3852,9 @@ export default {
     if (url.pathname === '/ws' || url.pathname === '/room') {
       if (!isOriginAllowed(origin, env)) {
         return new Response('Forbidden origin', { status: 403 });
+      }
+      if (isAutomatedBotRequest(request)) {
+        return new Response('Bot ignored', { status: 204, headers: corsHeaders(origin, env) });
       }
       _channelSnapshotCache.at = 0;
       let rawRoom = (url.searchParams.get('room') || 'island-1')

@@ -519,7 +519,20 @@ async function recordFeatureUsageInDb(env, featureKey, actor = {}) {
   ).bind(dateKey, featureKey, isNewActor, now).run();
 }
 
+const USER_INAPP_UA_RE = /(?:KAKAOTALK|Instagram|Barcelona|Threads|FBAN|FBAV|FB_IAB|NAVER\(|Line\/|TikTok|BytedanceWebview|musical_ly)/i;
+const AUTOMATED_BOT_UA_RE = /(?:googlebot|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|storebot-google|bingbot|adidxbot|bingpreview|msnbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|applebot|naverbot|yeti|daumoa|facebookexternalhit|facebot|meta-externalagent|twitterbot|discordbot|slackbot|telegrambot|whatsapp|linkedinbot|pinterestbot|embedly|quora link preview|skypeuripreview|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|anthropic-ai|ccbot|perplexitybot|youbot|amazonbot|censysinspect|zgrab|uptimerobot|pingdom|statuscake|better stack|datadogsynthetics|gtmetrix|chrome-lighthouse|lighthouse|pagespeed|headlesschrome|phantomjs|prerender|screaming frog)/i;
+
+export function isAutomatedBotRequest(request) {
+  const ua = String((request && request.headers && request.headers.get('User-Agent')) || '');
+  if (!ua) return false;
+  if (USER_INAPP_UA_RE.test(ua)) return false;
+  return AUTOMATED_BOT_UA_RE.test(ua);
+}
+
 async function handlePostFeatureMetric(request, env, cors) {
+  if (isAutomatedBotRequest(request)) {
+    return Response.json({ ok: true, ignored: 'bot' }, { status: 200, headers: cors });
+  }
   let body = null;
   try {
     body = await request.json();
@@ -591,6 +604,9 @@ function bootAbandonBucket(ms) {
 }
 
 async function handlePostBootMetric(request, env, cors) {
+  if (isAutomatedBotRequest(request)) {
+    return Response.json({ ok: true, ignored: 'bot' }, { status: 200, headers: cors });
+  }
   let body = null;
   try {
     const raw = await request.text();
@@ -5539,10 +5555,17 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/fortune-card' ||
     path === '/api/translate' ||
     path === '/api/metrics/feature' ||
-    path === '/api/metrics/boot'
+    path === '/api/metrics/boot' ||
+    path === '/api/inflow'
   ) {
     if (!isOriginAllowed(origin, env)) {
       return Response.json({ ok: false, error: 'forbidden_origin' }, { status: 403, headers: cors });
+    }
+    if (path === '/api/inflow') {
+      if (isAutomatedBotRequest(request)) {
+        return Response.json({ ok: true, ignored: 'bot' }, { status: 200, headers: cors });
+      }
+      return Response.json({ ok: true }, { status: 200, headers: cors });
     }
     if (isShellLettersApi) {
       if (path === '/api/shell-letters' && request.method === 'POST') {
