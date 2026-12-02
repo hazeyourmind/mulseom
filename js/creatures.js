@@ -2671,6 +2671,45 @@ class SeaCreaturesManager {
       const k = Math.max(0, Math.min(1, (v - a) / (b - a)));
       return k * k * (3 - 2 * k);
     };
+    // 음수 스케일(scale.x = -1)로 인한 삼각형 법선 반전·백페이스 컬링 아티팩트를 원천 제거하는 정방향 X축 미러 헬퍼
+    const mirrorGeoX = (srcGeo) => {
+      const g = srcGeo.clone();
+      if (g.attributes && g.attributes.position) {
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          p.setX(i, -p.getX(i));
+        }
+        p.needsUpdate = true;
+      }
+      if (g.index) {
+        const idx = g.index.array;
+        for (let i = 0; i + 2 < idx.length; i += 3) {
+          const tmp = idx[i + 1];
+          idx[i + 1] = idx[i + 2];
+          idx[i + 2] = tmp;
+        }
+        g.index.needsUpdate = true;
+      } else if (g.attributes && g.attributes.position) {
+        const attrs = Object.values(g.attributes);
+        const count = g.attributes.position.count;
+        for (let i = 0; i + 2 < count; i += 3) {
+          for (const attr of attrs) {
+            const isz = attr.itemSize;
+            const arr = attr.array;
+            for (let k = 0; k < isz; k++) {
+              const a = (i + 1) * isz + k;
+              const b = (i + 2) * isz + k;
+              const tmp = arr[a];
+              arr[a] = arr[b];
+              arr[b] = tmp;
+            }
+            attr.needsUpdate = true;
+          }
+        }
+      }
+      if (g.computeVertexNormals) g.computeVertexNormals();
+      return g;
+    };
 
     // 1) 날렵한 방추형 어류 몸통 (고등어·연어·쉬리·은어·참다랑어·방어·청어·날치)
     const fusiformBody = this._sculptBodyGeo(42, 30, (x, y, z) => {
@@ -3997,46 +4036,6 @@ class SeaCreaturesManager {
     const anglerHandFanGeo = this._buildAnglerFanGeo('hand');
     const anglerSmallFanGeo = this._buildAnglerFanGeo('small');
     const anglerTailFanGeo = this._buildAnglerFanGeo('tail');
-
-    // 음수 스케일(scale.x = -1)로 인한 삼각형 법선 반전·백페이스 컬링 아티팩트를 원천 제거하는 정방향 X축 미러 헬퍼
-    const mirrorGeoX = (srcGeo) => {
-      const g = srcGeo.clone();
-      if (g.attributes && g.attributes.position) {
-        const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          p.setX(i, -p.getX(i));
-        }
-        p.needsUpdate = true;
-      }
-      if (g.index) {
-        const idx = g.index.array;
-        for (let i = 0; i + 2 < idx.length; i += 3) {
-          const tmp = idx[i + 1];
-          idx[i + 1] = idx[i + 2];
-          idx[i + 2] = tmp;
-        }
-        g.index.needsUpdate = true;
-      } else if (g.attributes && g.attributes.position) {
-        const attrs = Object.values(g.attributes);
-        const count = g.attributes.position.count;
-        for (let i = 0; i + 2 < count; i += 3) {
-          for (const attr of attrs) {
-            const isz = attr.itemSize;
-            const arr = attr.array;
-            for (let k = 0; k < isz; k++) {
-              const a = (i + 1) * isz + k;
-              const b = (i + 2) * isz + k;
-              const tmp = arr[a];
-              arr[a] = arr[b];
-              arr[b] = tmp;
-            }
-            attr.needsUpdate = true;
-          }
-        }
-      }
-      if (g.computeVertexNormals) g.computeVertexNormals();
-      return g;
-    };
 
     // 강치·물개·물범 전용: 몸통 안쪽 깊숙한 어깨 근육(-0.14)에서 두툼한 원통 상완으로 출발해
     // 아래·바깥·뒤쪽으로 유려한 3D 초승달 아치를 그리며 물갈퀴 패들로 펴지는 일체형 3D 앞지느러미!
@@ -15547,7 +15546,7 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v675|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v677|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
@@ -15596,7 +15595,7 @@ class SeaCreaturesManager {
       ? opts.overrideShowColor
       : this._shouldRenderColorThumbnail(fish, discovered);
     const forceLive = Boolean(opts && opts.forceLiveRender);
-    const cacheKey = `v675|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const cacheKey = `v677|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
     if (!(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }
