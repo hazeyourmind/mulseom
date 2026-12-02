@@ -2167,17 +2167,20 @@
     var jumpedDistance = !prev || ((pose.x - prev.x) * (pose.x - prev.x) + (pose.z - prev.z) * (pose.z - prev.z) > 1.44);
     var hasSameSpacePeers = (Number(peerCountInSpace) || 0) > 0;
     var isSkyAirborne = Number(pose.y) > 2.2;
+    var isLiveSwimTogether = Boolean(pose && pose.sw && Number(pose.sm) === 2);
     var minInterval = spaceChanged
       ? 0
       : !hasSameSpacePeers
-        ? (stateChanged || justStoppedMoving ? 0.08 : (pose.mv || jumpedDistance ? 1.2 : 8.0))
+        ? (stateChanged || justStoppedMoving ? 0.08 : (isLiveSwimTogether ? 0.35 : (pose.mv || jumpedDistance ? 1.2 : 8.0)))
         : isSkyAirborne
           ? 0.065
           : stateChanged
             ? 0.06
-            : pose.sw
-              ? 0.16
-              : 0.30;
+            : isLiveSwimTogether
+              ? 0.10
+              : pose.sw
+                ? 0.16
+                : 0.30;
 
     if (this._poseSendAcc < minInterval && !forceIdleKeep) return;
 
@@ -2193,7 +2196,9 @@
         var dfx = pose.fx - (prev.fx || 0);
         var dfy = pose.fy - (prev.fy || 0);
         var dfz = pose.fz - (prev.fz || 0);
-        changed = dfx * dfx + dfy * dfy + dfz * dfz > 0.03;
+        var dfr = Math.abs((pose.fr || 0) - (prev.fr || 0));
+        if (dfr > Math.PI) dfr = Math.abs(dfr - Math.PI * 2);
+        changed = dfx * dfx + dfy * dfy + dfz * dfz > (isLiveSwimTogether ? 0.006 : 0.03) || dfr > 0.05;
       }
     }
 

@@ -1622,10 +1622,6 @@ class IslandOceanWorld {
       this.ensureSanctuaryUnderwaterFloraBuilt();
     } else if (next === 'sea_of_light') {
       this.ensureAbyssRealmBuilt();
-      const appSnd = window.oceanApp && window.oceanApp.sound;
-      if (appSnd && typeof appSnd._ensureAbyssJellyBloomBuffer === 'function') {
-        appSnd._ensureAbyssJellyBloomBuffer();
-      }
     }
     const isPublic = next === 'public';
     const isAbyss = next === 'sea_of_light';
@@ -12740,7 +12736,7 @@ class IslandOceanWorld {
     return geo;
   }
 
-  // 해저 모래 바닥에서 심연으로 유유하고 묵직하게 감겨 들어가는 4갈래 어두운 수중 해류 소용돌이 셰이더 재질 (형광 링·네온 0%, atan 미사용 이음선 0%)
+  // 해저 모래 바닥에서 심연으로 유유하고 깊게 감겨 들어가는 대형 사파이어·코발트 수중 해류 소용돌이 셰이더 재질 (검정기·형광 링 0%, 이음선 0%)
   _createSeabedFriedEggPortalMat() {
     const THREE = window.THREE;
     const uniforms = {
@@ -12763,7 +12759,7 @@ class IslandOceanWorld {
           vLocalXZ = position.xz;
           vec3 pos = position;
           float u = clamp(uv.x, 0.0, 1.0);
-          float dip = -0.032 * (1.0 - smoothstep(0.0, 0.82, u));
+          float dip = -0.055 * (1.0 - smoothstep(0.0, 0.84, u));
           float swell = sin(length(position.xz) * 1.35 - uTime * 0.65) * 0.010 * smoothstep(0.18, 0.85, u);
           pos.y += dip + swell;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -12805,8 +12801,8 @@ class IslandOceanWorld {
           float u = clamp(vU, 0.0, 1.0);
           vec2 baseDir = normalize(vLocalXZ + vec2(1e-5));
 
-          float omega = 0.20 + 0.16 * (1.0 - u);
-          float spiralTwist = 2.85 * pow(1.0 - u, 1.28) - uTime * omega;
+          float omega = 0.18 + 0.14 * (1.0 - u);
+          float spiralTwist = 1.85 * pow(1.0 - u, 1.16) - uTime * omega;
           float ct = cos(spiralTwist);
           float st = sin(spiralTwist);
           vec2 rotDir = mat2(ct, -st, st, ct) * baseDir;
@@ -12823,23 +12819,23 @@ class IslandOceanWorld {
           float currentBand = smoothstep(0.22, 0.82, armWave * 0.64 + flowN1 * 0.36);
 
           float wobble = fbm(baseDir * 2.1 + vec2(uTime * 0.035, -uTime * 0.03));
-          float outerEdge = 0.80 + 0.17 * wobble;
+          float outerEdge = 0.86 + 0.12 * wobble;
           if (u >= outerEdge) discard;
 
-          vec3 colAbyssCore   = vec3(0.008, 0.024, 0.052); // #02060d 중심 심연
-          vec3 colDeepTrough  = vec3(0.016, 0.058, 0.115); // #040f1d 안쪽 소용돌이 골
-          vec3 colSwirlDark   = vec3(0.028, 0.105, 0.185); // #071b2f 중간 어두운 해류 팔
-          vec3 colOuterShadow = vec3(0.048, 0.195, 0.290); // #0c324a 바깥쪽 수중 청록 그림자
+          vec3 colAbyssCore  = vec3(0.027, 0.169, 0.349); // #072b59 깊은 사파이어 블루 코어
+          vec3 colDeepTrough = vec3(0.047, 0.247, 0.486); // #0c3f7c 진한 코발트 오션 골
+          vec3 colSwirlBlue  = vec3(0.075, 0.369, 0.639); // #135ea3 마린 블루 해류 팔
+          vec3 colOuterBlue  = vec3(0.114, 0.502, 0.745); // #1d80be 바깥 수중 블루
 
-          float radialT = smoothstep(0.06, 0.78, u);
-          vec3 baseWater = mix(colAbyssCore, mix(colDeepTrough, colOuterShadow, radialT), smoothstep(0.02, 0.68, u));
-          vec3 armShade = mix(colDeepTrough * 0.72, colSwirlDark * 1.18, currentBand) * (0.85 + 0.15 * flowN2);
-          vec3 col = mix(baseWater, armShade, smoothstep(0.10, 0.42, u) * (1.0 - smoothstep(0.62, outerEdge, u)) * 0.78);
+          float radialT = smoothstep(0.05, 0.80, u);
+          vec3 baseWater = mix(colAbyssCore, mix(colDeepTrough, colOuterBlue, radialT), smoothstep(0.04, 0.72, u));
+          vec3 armShade = mix(colDeepTrough * 0.88, colSwirlBlue * 1.12, currentBand) * (0.90 + 0.10 * flowN2);
+          vec3 col = mix(baseWater, armShade, smoothstep(0.08, 0.40, u) * (1.0 - smoothstep(0.64, outerEdge, u)) * 0.72);
 
-          float outerFade = pow(smoothstep(outerEdge, outerEdge - 0.38, u), 1.35);
-          float swirlAlpha = (0.48 + 0.28 * (1.0 - currentBand) + 0.12 * flowN1) * outerFade;
-          float centerSolid = 1.0 - smoothstep(0.08, 0.44, u);
-          float alpha = clamp(mix(swirlAlpha, 0.98, centerSolid), 0.0, 0.98);
+          float outerFade = pow(smoothstep(outerEdge, outerEdge - 0.36, u), 1.30);
+          float swirlAlpha = (0.52 + 0.26 * (1.0 - currentBand) + 0.12 * flowN1) * outerFade;
+          float centerSolid = 1.0 - smoothstep(0.08, 0.46, u);
+          float alpha = clamp(mix(swirlAlpha, 0.96, centerSolid), 0.0, 0.96);
           if (alpha < 0.006) discard;
           gl_FragColor = vec4(col, alpha);
         }
@@ -12848,7 +12844,7 @@ class IslandOceanWorld {
     return { mat, uniforms };
   }
 
-  // 남동쪽 외해 해저(44.0, 44.0) 바닥에 자연스럽게 감겨 드는 어두운 수중 해류 소용돌이 입구
+  // 남동쪽 외해 해저(44.0, 44.0) 바닥에 넓고 푸르게 감겨 드는 대형 수중 해류 소용돌이 입구
   _buildAbyssEntranceArch() {
     const THREE = window.THREE;
     if (!this.publicSpaceGroup || this.abyssPortal) return;
@@ -12863,10 +12859,10 @@ class IslandOceanWorld {
     vortexGroup.position.set(px, 0, pz);
     this.publicSpaceGroup.add(vortexGroup);
 
-    // 1) 중심 심연 바닥 비침만 자연스럽게 막아주는 소형 심연 패치 (funnelMesh 만곡 하단 아래 배치로 원판 경계 노출 0%)
-    const corePatchGeo = this._buildSeabedHuggingDiscGeo(px, pz, 1.05, 16, 48, 0.018);
+    // 1) 중심 심연 바닥 비침만 자연스럽게 막아주는 사파이어 코어 패치 (funnelMesh 중앙 최저점 0.007m보다 아래인 0.005m 배치로 원판 경계 노출 0%)
+    const corePatchGeo = this._buildSeabedHuggingDiscGeo(px, pz, 1.95, 20, 56, 0.005);
     const corePatchMat = new THREE.MeshBasicMaterial({
-      color: 0x02060d,
+      color: 0x072b59,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -12876,8 +12872,8 @@ class IslandOceanWorld {
     corePatchMesh.renderOrder = 1;
     vortexGroup.add(corePatchMesh);
 
-    // 2) 넓고 완만하게 감겨 드는 어두운 해저 수중 소용돌이 디스크 (반경 6.8m)
-    const funnelGeo = this._buildSeabedHuggingDiscGeo(px, pz, 6.8, 52, 88, 0.058);
+    // 2) 넓고 완만하게 감겨 드는 깊은 푸른빛 대형 해저 수중 소용돌이 디스크 (반경 10.8m)
+    const funnelGeo = this._buildSeabedHuggingDiscGeo(px, pz, 10.8, 64, 96, 0.062);
     const { mat: funnelMat, uniforms } = this._createSeabedFriedEggPortalMat();
     const funnelMesh = new THREE.Mesh(funnelGeo, funnelMat);
     funnelMesh.renderOrder = 2;
@@ -16013,8 +16009,8 @@ class IslandOceanWorld {
     realm.add(abyssHemiLight);
     this.abyssHemiLight = abyssHemiLight;
 
-    // 동행·유영·빛 화답 생물의 생체발광이 다이버와 주변 해저를 비추는 무렉 상시 고정 PointLight (visible=true 고정, intensity만 조절)
-    const bioGlowLight = new THREE.PointLight(0x38bdf8, 0.0, 22, 1.22);
+    // 동행·유영·빛 화답 생물의 생체발광이 다이버와 주변 해저를 은은하게 비추는 무렉 상시 고정 PointLight (visible=true 고정, intensity만 조절)
+    const bioGlowLight = new THREE.PointLight(0x38bdf8, 0.0, 10.5, 1.68);
     bioGlowLight.visible = true;
     bioGlowLight.position.set(0, -24, 0);
     realm.add(bioGlowLight);
@@ -19685,10 +19681,9 @@ class IslandOceanWorld {
         }
       }
 
-      // ② 다이버 근접 시 도미노 개화 후 지나가면 꽃봉오리처럼 다시 오므라드는 반응형 발광 산호 화원 18그루
+      // ② 다이버 근접 시 도미노 개화 후 지나가면 꽃봉오리처럼 다시 오므라드는 반응형 발광 산호 화원 18그루 (무음 시각 연출)
       const bloomTrees = this._abyssBloomTrees;
       if (Array.isArray(bloomTrees) && bloomTrees.length > 0) {
-        const chimeNotes = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
         for (let i = 0; i < bloomTrees.length; i++) {
           const tr = bloomTrees[i];
           if (tr.retriggerCooldown > 0) tr.retriggerCooldown = Math.max(0, tr.retriggerCooldown - dt);
@@ -19716,25 +19711,6 @@ class IslandOceanWorld {
           if (shouldWakeNow) {
             tr.awakeTimer = 4.2;
             tr.chainDelay = 0;
-
-            if (this.time - this._abyssBloomLastWakeTime > 4.5) {
-              this._abyssBloomComboIdx = 0;
-            }
-            this._abyssBloomLastWakeTime = this.time;
-
-            const appSnd = window.oceanApp && window.oceanApp.sound;
-            if (appSnd && appSnd.enabled && appSnd.ctx && (this.time - this._abyssBloomLastChimeTime >= 0.30)) {
-              if (typeof appSnd.playAbyssJellyBloom === 'function') {
-                this._abyssBloomLastChimeTime = this.time;
-                appSnd.playAbyssJellyBloom(this._abyssBloomComboIdx, tr.sporePos);
-                this._abyssBloomComboIdx = (this._abyssBloomComboIdx + 1) % 7;
-              } else if (typeof appSnd._playWarmChimeNote === 'function') {
-                this._abyssBloomLastChimeTime = this.time;
-                const freq = chimeNotes[this._abyssBloomComboIdx % chimeNotes.length];
-                this._abyssBloomComboIdx = (this._abyssBloomComboIdx + 1) % chimeNotes.length;
-                appSnd._playWarmChimeNote(freq, 0.034, 0.75, 0, appSnd.sfxBus || null, tr.sporePos);
-              }
-            }
 
             // 수평 9.8m 이내 잠든 이웃 산호 나무에 도미노 연쇄 점등 예약 (0.20 ~ 0.38초 시차)
             for (let j = 0; j < bloomTrees.length; j++) {

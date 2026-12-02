@@ -2962,6 +2962,8 @@ class OceanMetaverseApp {
         this.player.group.position.copy(this.playerPos);
         this.player.group.rotation.y = this.playerRotY;
       }
+      this._snapPublicOutingFishNearPlayer();
+      this._syncActiveBuddyChipUI();
       this._flushOnlinePoseNow();
       if (this.controls) {
         const camDist = this._isMobileLayout() ? 10.4 : 9.2;
@@ -3795,7 +3797,6 @@ class OceanMetaverseApp {
         pInst.aiTimer = 5.5;
         pInst.affectionLoopPhase = 0;
       } else if (next === 'sea_of_light' && isMyBuddyMode) {
-        if (pInst.domPill) pInst.domPill.classList.add('hidden');
         this._snapPublicOutingFishNearPlayer();
       } else {
         this._updateCustomFishAbyssHalo(pInst.root, myOuting, false, 0);
@@ -5364,8 +5365,32 @@ class OceanMetaverseApp {
       this._lastSyncedBuddyNetSig = netSig;
     }
     if (!chip || !nameEl) return;
+    const resetChipInlinePos = () => {
+      chip.style.position = '';
+      chip.style.top = '';
+      chip.style.left = '';
+      chip.style.zIndex = '';
+      chip.style.margin = '';
+    };
+    const applyAbyssChipInlinePos = () => {
+      const retBar = document.getElementById('space-return-bar');
+      const retRect = (retBar && !retBar.classList.contains('hidden')) ? retBar.getBoundingClientRect() : null;
+      chip.style.position = 'fixed';
+      chip.style.top = (retRect && retRect.height > 10) ? `${Math.round(retRect.top)}px` : 'calc(86px + var(--safe-top))';
+      chip.style.left = (retRect && retRect.right > 20) ? `${Math.round(retRect.right + 8)}px` : 'calc(122px + var(--safe-left))';
+      chip.style.zIndex = 'calc(var(--z-hud) + 2)';
+      chip.style.margin = '0';
+      if ((!retRect || retRect.right <= 20) && !this._abyssChipRafPending) {
+        this._abyssChipRafPending = true;
+        requestAnimationFrame(() => {
+          this._abyssChipRafPending = false;
+          if (this.activeSpace === 'sea_of_light') this._syncActiveBuddyChipUI();
+        });
+      }
+    };
     const subEl = chip.querySelector('.buddy-dismiss-sub');
     if (this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light') {
+      resetChipInlinePos();
       chip.classList.add('hidden');
       return;
     }
@@ -5379,15 +5404,19 @@ class OceanMetaverseApp {
         this._setTextIfChanged(nameEl, chipLabel);
         if (subEl) this._setTextIfChanged(subEl, mulseomT('hud.buddy_free_send', null, '· 자유유영 보내기'));
         chip.classList.remove('hidden');
+        applyAbyssChipInlinePos();
       } else if (buddy && buddy.spec) {
         this._setTextIfChanged(nameEl, `${buddy.spec.name}`);
         if (subEl) this._setTextIfChanged(subEl, mulseomT('hud.buddy_dismiss', null, '· 보내기'));
         chip.classList.remove('hidden');
+        applyAbyssChipInlinePos();
       } else {
+        resetChipInlinePos();
         chip.classList.add('hidden');
       }
       return;
     }
+    resetChipInlinePos();
     if (isCustomBuddyActive) {
       const spMeta = this._getMyFishSpeciesMeta(outingFish.species);
       const baseName = outingFish.name || spMeta.name;
@@ -14611,6 +14640,8 @@ class OceanMetaverseApp {
         this.player.group.position.copy(this.playerPos);
         this.player.group.rotation.y = this.playerRotY;
       }
+      this._snapPublicOutingFishNearPlayer();
+      this._syncActiveBuddyChipUI();
 
       this.currentBgColor.set('#030d1e');
       if (this.scene) {
@@ -14723,7 +14754,7 @@ class OceanMetaverseApp {
     const dy = (portal.y + 0.6) - this.playerPos.y;
     const dz = portal.z - this.playerPos.z;
     const distSq = dx * dx + dy * dy + dz * dz;
-    if (distSq > 18.5 * 18.5) {
+    if (distSq > 22.5 * 22.5) {
       if (!pill.classList.contains('hidden')) pill.classList.add('hidden');
       return;
     }
@@ -19158,7 +19189,9 @@ class OceanMetaverseApp {
     if (obsPetBtn) {
       obsPetBtn.addEventListener('click', e => {
         e.stopPropagation();
-        if (this.activeSpace === 'sea_of_light') {
+        const obsTarget = this.observingCreature;
+        const isCustomObsTarget = Boolean(obsTarget && (obsTarget.isMyPublicCustomFish || obsTarget.isRemoteCustomFish));
+        if (this.activeSpace === 'sea_of_light' && !isCustomObsTarget) {
           this.sendGlowSignalToObservedCreature();
         } else {
           this.petObservedCreature();
@@ -19708,7 +19741,7 @@ class OceanMetaverseApp {
       Array.isArray(this.myCustomFishes) &&
       this.myCustomFishes.some(f => f && f.id === creature.fishRef.id) &&
       !(Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.some(rf => rf && rf.id === creature.fishRef.id)) &&
-      this.activeSpace === 'public' &&
+      (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') &&
       typeof this._openPublicMyGrowingFishCarePanel === 'function'
     ) {
       this.approachingCreature = null;
@@ -19969,7 +20002,7 @@ class OceanMetaverseApp {
       Array.isArray(this.myCustomFishes) &&
       this.myCustomFishes.some(f => f && f.id === creature.fishRef.id) &&
       !(Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.some(rf => rf && rf.id === creature.fishRef.id)) &&
-      this.activeSpace === 'public' &&
+      (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') &&
       typeof this._openPublicMyGrowingFishCarePanel === 'function'
     ) {
       this._openPublicMyGrowingFishCarePanel(creature.fishRef);
@@ -20012,7 +20045,7 @@ class OceanMetaverseApp {
     this._customFishSpeechBubbleState = null;
     if (stopSwim || !this.swimTogetherSession) {
       if (this.swimTogetherSession && this.swimTogetherSession.creature) {
-        this.swimTogetherSession.creature._isRiddenByLocalPlayer = false;
+        this._syncCreatureSeamlessPostSwimState(this.swimTogetherSession.creature);
       }
       this.approachingCreature = null;
       this.followingCreature = null;
@@ -20031,42 +20064,67 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel(false);
   }
 
+  _syncCreatureSeamlessPostSwimState(sc) {
+    if (!sc) return;
+    sc._isRiddenByLocalPlayer = false;
+    if (!sc.root) return;
+    sc._hasSwumWithPlayer = true;
+    sc._buddyFollowYaw = sc.root.rotation.y;
+    sc._travelYaw = sc.root.rotation.y;
+    sc.baseDepth = sc.root.position.y;
+    sc._swimStartDepth = sc.root.position.y;
+    sc.root.rotation.x = 0;
+    sc.root.rotation.z = 0;
+    sc.root.visible = true;
+    sc._simActive = true;
+    sc._wasDisplaced = false;
+    if (sc.schoolLeader) {
+      sc.schoolLeader = null;
+    }
+    if (sc._inAbyssRealm) {
+      if (this.creaturesMgr && typeof this.creaturesMgr._pickNextAbyssWaypoint === 'function') {
+        this.creaturesMgr._pickNextAbyssWaypoint(sc);
+      }
+      return;
+    }
+    if (sc.spec && sc.spec.shape !== 'penguin') {
+      sc.centerOffset = null;
+      sc.burrowAnchor = null;
+      sc.kelpClusterAnchor = null;
+      sc.coralClusterAnchor = null;
+      sc.restAnchor = null;
+    }
+    const ox = sc.centerOffset ? sc.centerOffset.x : 0;
+    const oz = sc.centerOffset ? sc.centerOffset.z : 0;
+    const rx = sc.root.position.x - ox;
+    const rz = sc.root.position.z - oz;
+    const rCur = Math.hypot(rx, rz);
+    if (rCur > 0.5) {
+      const curAng = Math.atan2(rz, rx);
+      const fwdX = Math.sin(sc.root.rotation.y);
+      const fwdZ = Math.cos(sc.root.rotation.y);
+      const tanPosX = -Math.sin(curAng);
+      const tanPosZ = Math.cos(curAng);
+      sc.dir = (fwdX * tanPosX + fwdZ * tanPosZ) >= 0 ? 1 : -1;
+      sc.angle = curAng;
+      sc.baseAngle = curAng;
+      sc.orbitR = sc.centerOffset
+        ? Math.max(4.5, rCur)
+        : Math.max(22.5, Math.min(148.0, rCur));
+      sc._needsOrbitSyncFromPos = true;
+      sc._needsAngleOffsetSync = true;
+      sc._postSwimSmoothTimer = 2.5;
+      sc._posSyncedOnce = true;
+      sc._syncBaseDepthFromCurrentY = true;
+    }
+  }
+
   stopSwimTogether() {
     const sc = (this.swimTogetherSession && this.swimTogetherSession.creature)
       ? this.swimTogetherSession.creature
       : null;
     if (sc) {
-      sc._isRiddenByLocalPlayer = false;
-      if (sc.root) {
-        sc._hasSwumWithPlayer = true;
-        sc._buddyFollowYaw = sc.root.rotation.y;
-        sc._travelYaw = sc.root.rotation.y;
-        sc.baseDepth = sc.root.position.y;
-        sc._swimStartDepth = sc.root.position.y;
-        sc.root.rotation.x = 0;
-        sc.root.rotation.z = 0;
-        sc.root.visible = true;
-        sc._simActive = true;
-        if (sc.spec && sc.spec.shape !== 'penguin') {
-          sc.centerOffset = null;
-          sc.burrowAnchor = null;
-          sc.kelpClusterAnchor = null;
-          sc.coralClusterAnchor = null;
-          sc.restAnchor = null;
-        }
-        if (sc.schoolLeader) {
-          sc.schoolLeader = null;
-        }
-        const rCur = Math.hypot(sc.root.position.x, sc.root.position.z);
-        if (rCur > 1.0) {
-          sc.angle = Math.atan2(sc.root.position.z, sc.root.position.x);
-          sc.baseAngle = sc.angle;
-          sc.orbitR = Math.max(26.8, Math.min(82.0, rCur));
-          sc._needsOrbitSyncFromPos = true;
-          sc._needsAngleOffsetSync = true;
-        }
-        sc._wasDisplaced = false;
-      }
+      this._syncCreatureSeamlessPostSwimState(sc);
     }
     this.swimTogetherSession = null;
     this.followingCreature = null;
@@ -20913,7 +20971,7 @@ class OceanMetaverseApp {
     }
 
     if (this.swimTogetherSession && this.swimTogetherSession.creature === c) {
-      c._isRiddenByLocalPlayer = false;
+      this._syncCreatureSeamlessPostSwimState(c);
       this.swimTogetherSession = null;
       this.followingCreature = null;
       this.approachingCreature = null;
@@ -20924,7 +20982,7 @@ class OceanMetaverseApp {
       return;
     }
     if (this.swimTogetherSession && this.swimTogetherSession.creature) {
-      this.swimTogetherSession.creature._isRiddenByLocalPlayer = false;
+      this._syncCreatureSeamlessPostSwimState(this.swimTogetherSession.creature);
     }
 
     if (c.isMyPublicCustomFish && c.fishRef) {
@@ -21053,6 +21111,17 @@ class OceanMetaverseApp {
         const gY = this.world._getRealmGroundHeight('my_sanctuary', fx, fz);
         const fy = this._clampFishSafeWaterY(Math.min(-1.25, c.root.position.y || -1.45), gY, 0.82, -0.82);
         c.root.position.set(fx, fy, fz);
+      } else if (isAbyssSpace) {
+        customOrbitR = Math.max(6.5, Math.min(18.5, Math.hypot(c.root.position.x, c.root.position.z) || 10.0));
+        customSwimAng = Math.atan2(c.root.position.z || 10.0, c.root.position.x || 0.0);
+        const clampedAbyss = this._clampAbyssCustomFishPos(
+          Math.cos(customSwimAng) * customOrbitR,
+          c.root.position.y || -22.0,
+          Math.sin(customSwimAng) * customOrbitR
+        );
+        customOrbitR = Math.max(6.5, Math.hypot(clampedAbyss.x, clampedAbyss.z));
+        customSwimAng = Math.atan2(clampedAbyss.z, clampedAbyss.x);
+        c.root.position.set(clampedAbyss.x, clampedAbyss.y, clampedAbyss.z);
       } else {
         customOrbitR = Math.max(28.2, Math.min(42.0, Math.hypot(c.root.position.x, c.root.position.z) || 28.5));
         customSwimAng = Math.atan2(c.root.position.z, c.root.position.x);
@@ -21078,14 +21147,26 @@ class OceanMetaverseApp {
       const flankDist = Math.max(1.18, (c.bodyRadius || 0.45) + 0.80);
       let px = c.root.position.x + rightX * flankDist * flankSide + fwdX * 0.42;
       let pz = c.root.position.z + rightZ * flankDist * flankSide + fwdZ * 0.42;
-      const minSafePR = isSanct ? 13.0 : 25.8;
-      const pr = Math.hypot(px, pz);
-      if (pr > 0.01 && pr < minSafePR) {
-        px *= minSafePR / pr;
-        pz *= minSafePR / pr;
+      if (isAbyssSpace) {
+        const pr = Math.hypot(px, pz);
+        if (pr > 30.5) {
+          px *= 30.5 / pr;
+          pz *= 30.5 / pr;
+        }
+      } else {
+        const minSafePR = isSanct ? 13.0 : 25.8;
+        const pr = Math.hypot(px, pz);
+        if (pr > 0.01 && pr < minSafePR) {
+          px *= minSafePR / pr;
+          pz *= minSafePR / pr;
+        }
       }
-      const pgY = this.world.getGroundHeight(px, pz);
-      const py = Math.max(pgY + 0.85, Math.min(-0.85, c.root.position.y));
+      const pgY = isAbyssSpace
+        ? this.world._getRealmGroundHeight('sea_of_light', px, pz)
+        : this.world.getGroundHeight(px, pz);
+      const py = isAbyssSpace
+        ? Math.max(pgY + 0.95, Math.min(-13.5, c.root.position.y))
+        : Math.max(pgY + 0.85, Math.min(-0.85, c.root.position.y));
       this.playerPos.set(px, py, pz);
       this.playerVelX = 0;
       this.playerVelZ = 0;
@@ -21109,7 +21190,7 @@ class OceanMetaverseApp {
 
     // 내가 있던 위치·수심에서 바로 함께 유영을 시작하도록 기준 수심 및 궤도 동기화! (은신·저서 생물은 모래 바닥 위로 안전 부상)
     const cGroundY = (c.root && this.world)
-      ? this.world.getGroundHeight(c.root.position.x, c.root.position.z)
+      ? (isAbyssSpace ? this.world._getRealmGroundHeight('sea_of_light', c.root.position.x, c.root.position.z) : this.world.getGroundHeight(c.root.position.x, c.root.position.z))
       : -4.0;
     const rawStartDepth = isSeabird
       ? 0.06
@@ -21483,7 +21564,7 @@ class OceanMetaverseApp {
       const sess = this.swimTogetherSession;
       const sc = sess.creature;
       if (!sc || !sc.root || (this.waterState === 'land' && !sess.breachArc) || this.isWardrobeOpen) {
-        if (sc) sc._isRiddenByLocalPlayer = false;
+        if (sc) this._syncCreatureSeamlessPostSwimState(sc);
         this.swimTogetherSession = null;
         this._isClimbingIcebergWithPenguin = false;
         this._syncCreatureRideActionBarUI(false);
@@ -21541,30 +21622,11 @@ class OceanMetaverseApp {
         }
 
         if (sess.remainSec <= 0) {
-          if (sc) sc._isRiddenByLocalPlayer = false;
           this.swimTogetherSession = null;
           this._syncCreatureRideActionBarUI(false);
-          // 유영 종료 직후 생물이 원래 서식지·군집·심해 궤도로 튕겨 나가 사라지지 않고 현재 위치·수심에서 자연스럽게 유영을 이어가도록 동기화!
-          if (sc && sc.root) {
-            sc._hasSwumWithPlayer = true;
-            sc._buddyFollowYaw = sc.root.rotation.y;
-            sc.root.visible = true;
-            sc._simActive = true;
-            if (sc._inAbyssRealm) {
-              if (this.creaturesMgr && typeof this.creaturesMgr._pickNextAbyssWaypoint === 'function') {
-                this.creaturesMgr._pickNextAbyssWaypoint(sc);
-              }
-            } else if (sc.spec && sc.spec.shape !== 'penguin') {
-              sc.centerOffset = null;
-              sc.burrowAnchor = null;
-              sc.kelpClusterAnchor = null;
-              sc.coralClusterAnchor = null;
-              sc.restAnchor = null;
-            }
-            if (sc.schoolLeader) {
-              sc.schoolLeader = null;
-            }
-            sc._wasDisplaced = false;
+          // 유영 종료 직후 생물이 원래 서식지·군집·심해 궤도로 튕겨 나가 사라지지 않고 현재 위치·수심·방향 그대로 유영을 이어가도록 무결점 동기화!
+          if (sc) {
+            this._syncCreatureSeamlessPostSwimState(sc);
           }
           // 5.5초 친밀도 보너스 획득 후에도 조이스틱을 움직이거나 창을 닫기 전까지는 물고기 곁을 계속 나란히 유영! (단짝은 플레이어를 따라오므로 제외)
           const isBuddyNow = Boolean(
@@ -29763,7 +29825,7 @@ class OceanMetaverseApp {
 
   _triggerMyCustomFishEmoteMirror(emoteType = 'wave') {
     const reactFishList = [];
-    if (this.activeSpace === 'public') {
+    if (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') {
       const pInst = this._publicOutingFishInstance;
       const pFish = (pInst && pInst.fishRef) || this._getPublicOutingCustomFish();
       if (pInst && pInst.root && pInst.root.visible && pFish && this.playerPos) {
@@ -32488,9 +32550,9 @@ class OceanMetaverseApp {
           }
         }
       }
-    } else if (this.sanctuarySwimWithFishSession && (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public') && this.waterState !== 'land') {
+    } else if (this.sanctuarySwimWithFishSession && (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.waterState !== 'land') {
       const sess = this.sanctuarySwimWithFishSession;
-      const defaultOrbitR = this.activeSpace === 'public' ? 30.0 : 13.5;
+      const defaultOrbitR = this.activeSpace === 'public' ? 30.0 : (this.activeSpace === 'sea_of_light' ? 10.5 : 13.5);
       const angVel = this.activeSpace === 'public' ? 0.14 : 0.18;
       sess.swimAngle = (typeof sess.swimAngle === 'number' ? sess.swimAngle : Math.atan2(this.playerPos.z, this.playerPos.x)) + dt * angVel;
       const swimOrbitR = sess.orbitR || defaultOrbitR;
@@ -33522,11 +33584,11 @@ class OceanMetaverseApp {
     const swimPartner = (this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.root)
       ? this.swimTogetherSession.creature
       : null;
-    const sanctSwimFish = (this.sanctuarySwimWithFishSession && (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public'))
+    const sanctSwimFish = (this.sanctuarySwimWithFishSession && (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light'))
       ? ((this.myCustomFishes || []).find(f => f && f.id === this.sanctuarySwimWithFishSession.fishId) || null)
       : null;
     const sanctSwimFishInst = sanctSwimFish ? this._getActiveCustomFish3DInstance(sanctSwimFish) : null;
-    const curSanctFish = ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public') && this.isSanctuaryFishObserveOpen)
+    const curSanctFish = ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.isSanctuaryFishObserveOpen)
       ? ((this.myCustomFishes || [])[this.selectedMyFishIndex] || null)
       : null;
     const obsSanctFishInst = (curSanctFish && curSanctFish.stage !== 'egg' && !curSanctFish.justHatchedOnCradle && (this.activeSpace === 'my_sanctuary' || curSanctFish.habitat === 'public'))
@@ -34825,8 +34887,8 @@ class OceanMetaverseApp {
     let targetPos = null;
     let targetHex = '#7dd3fc';
     let targetInt = 0;
-    let targetDist = 16.5;
-    let yLift = 0.72;
+    let targetDist = 8.0;
+    let yLift = 0.52;
 
     // ① 현재 빛 신호에 화답 중인 가장 가까운 심해 생물 탐색
     if (this.creaturesMgr) {
@@ -34865,15 +34927,23 @@ class OceanMetaverseApp {
         targetHex = typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function'
           ? this.creaturesMgr._getSpeciesAbyssGlowHex(bestReply)
           : '#7dd3fc';
-        targetInt = 5.2 * Math.pow(env, 0.68);
-        targetDist = 22.0;
-        yLift = 0.85;
+        targetInt = 2.9 * Math.pow(env, 0.72);
+        targetDist = 10.2;
+        yLift = 0.62;
       }
     }
 
-    // ② 현재 플레이어와 함께 유영 / 등에 타고 유영 중인 생물 (0.24초 간격 발광 기포 3개 풍성 방출 포함)
-    const swimTarget = !targetPos && this.swimTogetherSession && this.swimTogetherSession.creature
-      ? this.swimTogetherSession.creature
+    // ② 현재 플레이어와 함께 유영 / 등에 타고 유영 중인 생물
+    const sanctAbyssSwimAdapter = (
+      !targetPos &&
+      this.sanctuarySwimWithFishSession &&
+      this._publicOutingFishInstance &&
+      this._publicOutingFishInstance.root &&
+      this._publicOutingFishInstance.root.visible &&
+      this._publicOutingFishInstance.creatureAdapter
+    ) ? this._publicOutingFishInstance.creatureAdapter : null;
+    const swimTarget = !targetPos
+      ? ((this.swimTogetherSession && this.swimTogetherSession.creature) ? this.swimTogetherSession.creature : sanctAbyssSwimAdapter)
       : null;
     if (swimTarget && swimTarget.root && swimTarget.root.visible) {
       targetPos = swimTarget.root.position;
@@ -34884,17 +34954,17 @@ class OceanMetaverseApp {
         targetHex = this.creaturesMgr._getSpeciesAbyssGlowHex(swimTarget);
       }
       const isBoost = Boolean(this.swimTogetherSession && this.swimTogetherSession.boostTimer > 0);
-      targetInt = isBoost ? 6.0 : 4.8;
-      targetDist = isBoost ? 27.0 : 23.5;
-      yLift = 1.10;
+      targetInt = isBoost ? 3.1 : 2.4;
+      targetDist = isBoost ? 11.8 : 9.6;
+      yLift = 0.78;
       this._abyssSwimGlowBubbleAcc = (this._abyssSwimGlowBubbleAcc || 0) + dt;
-      if (this._abyssSwimGlowBubbleAcc >= 0.24) {
+      if (this._abyssSwimGlowBubbleAcc >= 0.28) {
         this._abyssSwimGlowBubbleAcc = 0;
         if (this.creaturesMgr && typeof this.creaturesMgr.spawnGlowBubbles === 'function') {
           this.creaturesMgr.spawnGlowBubbles(
             swimTarget.root.position,
             swimTarget.isMyPublicCustomFish ? { secondary: targetHex } : swimTarget,
-            3
+            2
           );
         }
       }
@@ -34919,15 +34989,15 @@ class OceanMetaverseApp {
         targetHex = typeof this.creaturesMgr._getSpeciesAbyssGlowHex === 'function'
           ? this.creaturesMgr._getSpeciesAbyssGlowHex(wildBuddy)
           : '#7dd3fc';
-        targetInt = 3.2;
-        targetDist = 16.5;
-        yLift = 0.72;
+        targetInt = 1.75;
+        targetDist = 8.0;
+        yLift = 0.52;
       } else if (hasMyCfBuddy) {
         targetPos = myCfInst.root.position;
         targetHex = (myCfInst.fishRef && (myCfInst.fishRef.bodyColor || myCfInst.fishRef.finColor)) || '#7dd3fc';
-        targetInt = 3.2;
-        targetDist = 16.5;
-        yLift = 0.72;
+        targetInt = 1.75;
+        targetDist = 8.0;
+        yLift = 0.52;
       }
     }
 
@@ -36355,7 +36425,7 @@ class OceanMetaverseApp {
     const pos = this.playerPos || { x: 0, y: 0.3, z: 12 };
     const speed = Math.hypot(this.playerVelX || 0, this.playerVelZ || 0);
     const inWater = this.waterState !== 'land';
-    const isAllowedSwimSpace = this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary';
+    const isAllowedSwimSpace = this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary' || this.activeSpace === 'sea_of_light';
     const isSanctOwnerSwimming = Boolean(
       this.activeSpace === 'my_sanctuary' &&
       !this.visitingNeighborSanctuary &&
@@ -36363,16 +36433,31 @@ class OceanMetaverseApp {
       this.sanctuarySwimWithFishSession &&
       this.sanctuarySwimWithFishSession.fishId
     );
+    const isOutingCustomFishSwimming = Boolean(
+      (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') &&
+      inWater &&
+      this.sanctuarySwimWithFishSession &&
+      this._publicOutingFishInstance &&
+      this._publicOutingFishInstance.root &&
+      this._publicOutingFishInstance.fishRef &&
+      this.sanctuarySwimWithFishSession.fishId === this._publicOutingFishInstance.fishRef.id
+    );
     const isSwimTogether = Boolean(
       isAllowedSwimSpace &&
       inWater &&
-      ((this.swimTogetherSession && this.swimTogetherSession.creature) || isSanctOwnerSwimming)
+      ((this.swimTogetherSession && this.swimTogetherSession.creature) || isSanctOwnerSwimming || isOutingCustomFishSwimming)
     );
     let activeSwimCreature = null;
     let swimMode = 0; // 2: 함께유영, 1: 따라유영·교감
     if (isAllowedSwimSpace && inWater) {
       if (this.swimTogetherSession && this.swimTogetherSession.creature && !this.swimTogetherSession.creature.isStaticCoral) {
         activeSwimCreature = this.swimTogetherSession.creature;
+        swimMode = 2;
+      } else if (isOutingCustomFishSwimming) {
+        activeSwimCreature = this._publicOutingFishInstance.creatureAdapter || {
+          isMyPublicCustomFish: true,
+          root: this._publicOutingFishInstance.root
+        };
         swimMode = 2;
       } else if (isSanctOwnerSwimming && this._sanctFishInstances) {
         const inst = this._sanctFishInstances.get(this.sanctuarySwimWithFishSession.fishId);
@@ -36482,7 +36567,7 @@ class OceanMetaverseApp {
       (!swimPartner || swimPartner === 'custom')
     ) {
       swimPartner = 'custom';
-      const isActivelySwimmingWithMyFish = Boolean(isSwimTogether && activeSwimCreature && activeSwimCreature.isMyPublicCustomFish);
+      const isActivelySwimmingWithMyFish = Boolean((isSwimTogether && activeSwimCreature && activeSwimCreature.isMyPublicCustomFish) || isOutingCustomFishSwimming);
       swimMode = isActivelySwimmingWithMyFish ? 2 : 1;
       fPos = this._publicOutingFishInstance.root.position;
       fRotY = this._publicOutingFishInstance.root.rotation.y || 0;
@@ -37870,7 +37955,7 @@ class OceanMetaverseApp {
     const rawFoy = hasFishCoords && Number.isFinite(ny) ? (Number(p.fy) - ny) : -1.2;
     const rawFoz = hasFishCoords && Number.isFinite(nz) ? (Number(p.fz) - nz) : 0;
     const offsetDist = Math.hypot(rawFox, rawFoz);
-    const clampScale = offsetDist > 6.0 ? (6.0 / offsetDist) : 1.0;
+    const clampScale = offsetDist > 9.5 ? (9.5 / offsetDist) : 1.0;
     const nextLt = Number(p.lt) || 0;
     const nextFlashSeq = (nextLt >> 2) & 7;
     if (typeof peer._lastFlashSeq === 'number' && nextFlashSeq !== peer._lastFlashSeq && !snap) {
@@ -37905,7 +37990,7 @@ class OceanMetaverseApp {
       fz: sw && Number.isFinite(Number(p.fz)) ? Number(p.fz) : 0,
       fr: sw && Number.isFinite(Number(p.fr)) ? Number(p.fr) : 0,
       fox: rawFox * clampScale,
-      foy: Math.max(-4.5, Math.min(2.5, rawFoy)),
+      foy: Math.max(-5.5, Math.min(3.5, rawFoy)),
       foz: rawFoz * clampScale
     };
     this._syncRemotePeerSwimPartner(peer);
@@ -38829,6 +38914,17 @@ class OceanMetaverseApp {
       }
 
       const stillInterpolating = Math.hypot(dx, dz) > 0.08;
+      const remoteSwimObj = (peer.interactFish && peer.interactFish.mode === 'swim' && peer.interactFish.obj)
+        ? peer.interactFish.obj
+        : null;
+      const isRemoteRidingCreature = Boolean(
+        st.sw &&
+        Number(st.sm) === 2 &&
+        (st.uw || st.sf) &&
+        remoteSwimObj &&
+        this._isRideableCreature(remoteSwimObj)
+      );
+      const remoteRideProf = isRemoteRidingCreature ? this._getCreatureRideProfile(remoteSwimObj) : null;
       peer.char.update(dt, {
         isMoving: Boolean(st.mv) || stillInterpolating,
         isUnderwater: Boolean(st.uw),
@@ -38836,6 +38932,9 @@ class OceanMetaverseApp {
         isResting: isRemoteSit,
         isTowelLying: isRemoteLie,
         isOtterFloating: Boolean(st.ot),
+        isRidingCreature: isRemoteRidingCreature,
+        rideArchetype: remoteRideProf ? remoteRideProf.archetype : 'dorsal_grip',
+        rideBoostRatio: (isRemoteRidingCreature && (Number(st.sp) || 0) >= 0.88) ? 1.0 : 0.0,
         speedRatio: st.mv ? Math.max(0.35, st.sp || 0.75) : (stillInterpolating ? 0.55 : 0),
         swimStyle: (!st.st || st.st === 'breaststroke') ? 'freestyle' : st.st
       });
@@ -40075,7 +40174,7 @@ class OceanMetaverseApp {
 
   _getActiveCustomFish3DInstance(fish) {
     if (!fish) return null;
-    if (this.activeSpace === 'public' && fish.habitat === 'public') {
+    if ((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish.habitat === 'public') {
       if (this._publicOutingFishInstance && this._publicOutingFishInstance.fishRef && this._publicOutingFishInstance.fishRef.id === fish.id) {
         return this._publicOutingFishInstance;
       }
@@ -40084,7 +40183,7 @@ class OceanMetaverseApp {
   }
 
   _openPublicMyFishFromBadgeOrBubble(fish) {
-    if (!fish || this.activeSpace !== 'public' || fish.habitat !== 'public') return;
+    if (!fish || (this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light') || fish.habitat !== 'public') return;
     const fIdx = (this.myCustomFishes || []).findIndex(f => f && f.id === fish.id);
     if (fIdx < 0) {
       const adapter = this._publicOutingFishInstance && this._publicOutingFishInstance.creatureAdapter;
@@ -40102,12 +40201,16 @@ class OceanMetaverseApp {
   }
 
   _openPublicMyGrowingFishCarePanel(fish) {
-    if (!fish || this.activeSpace !== 'public' || fish.habitat !== 'public') return;
+    if (!fish || (this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light') || fish.habitat !== 'public') return;
     const fIdx = (this.myCustomFishes || []).findIndex(f => f && f.id === fish.id);
     if (fIdx < 0) return;
     this.closeCreatureObservePanel(false);
     this.selectedMyFishIndex = fIdx;
-    if (this.waterState === 'land') {
+    if (this.activeSpace === 'sea_of_light') {
+      if (this.waterState !== 'underwater') {
+        this._setWaterState('underwater');
+      }
+    } else if (this.waterState === 'land') {
       this.toggleDiveAction();
     } else if (this.waterState === 'surface') {
       const pInst = this._publicOutingFishInstance;
@@ -40119,8 +40222,9 @@ class OceanMetaverseApp {
   }
 
   _setupTwoShotFishObservePose(fish) {
-    const isPublicHere = Boolean(this.activeSpace === 'public' && fish && fish.habitat === 'public');
-    if (!fish || fish.stage === 'egg' || fish.justHatchedOnCradle || (fish.habitat === 'public' && !isPublicHere) || !this.playerPos || !this.world || !this.controls) return;
+    const isOutingHere = Boolean((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.habitat === 'public');
+    const isAbyssHere = Boolean(this.activeSpace === 'sea_of_light' && isOutingHere);
+    if (!fish || fish.stage === 'egg' || fish.justHatchedOnCradle || (fish.habitat === 'public' && !isOutingHere) || !this.playerPos || !this.world || !this.controls) return;
     const inst = this._getActiveCustomFish3DInstance(fish);
     if (!inst || !inst.root) return;
 
@@ -40128,7 +40232,12 @@ class OceanMetaverseApp {
     let fx = inst.root.position.x;
     let fz = inst.root.position.z;
     let gY;
-    if (isPublicHere) {
+    if (isAbyssHere) {
+      const clampedF = this._clampAbyssCustomFishPos(fx, inst.root.position.y || -22.0, fz);
+      fx = clampedF.x;
+      fz = clampedF.z;
+      gY = this.world._getRealmGroundHeight('sea_of_light', fx, fz);
+    } else if (isOutingHere) {
       const safeF = this._ensurePublicFishDeepWaterPos(fx, fz, 26.2);
       fx = safeF.x;
       fz = safeF.z;
@@ -40136,7 +40245,9 @@ class OceanMetaverseApp {
     } else {
       gY = this.world._getRealmGroundHeight('my_sanctuary', fx, fz);
     }
-    const fy = Math.min(-0.88, Math.max(gY + 0.86, inst.root.position.y));
+    const fy = isAbyssHere
+      ? Math.min(-13.5, Math.max(gY + 1.05, inst.root.position.y))
+      : Math.min(-0.88, Math.max(gY + 0.86, inst.root.position.y));
     inst.root.position.set(fx, fy, fz);
     inst.observeAnchorX = fx;
     inst.observeAnchorY = fy;
@@ -40148,7 +40259,14 @@ class OceanMetaverseApp {
     let px = fx - Math.sin(pairAxis) * sep;
     let pz = fz - Math.cos(pairAxis) * sep;
     let pgY;
-    if (isPublicHere) {
+    if (isAbyssHere) {
+      const pRad = Math.hypot(px, pz);
+      if (pRad > 30.5) {
+        px *= 30.5 / pRad;
+        pz *= 30.5 / pRad;
+      }
+      pgY = this.world._getRealmGroundHeight('sea_of_light', px, pz);
+    } else if (isOutingHere) {
       const safeP = this._ensurePublicFishDeepWaterPos(px, pz, 25.5);
       px = safeP.x;
       pz = safeP.z;
@@ -40156,7 +40274,9 @@ class OceanMetaverseApp {
     } else {
       pgY = this.world._getRealmGroundHeight('my_sanctuary', px, pz);
     }
-    const py = Math.min(-0.92, Math.max(pgY + 0.85, fy - 0.14));
+    const py = isAbyssHere
+      ? Math.min(-13.5, Math.max(pgY + 0.95, fy - 0.14))
+      : Math.min(-0.92, Math.max(pgY + 0.85, fy - 0.14));
 
     this.playerPos.set(px, py, pz);
     this.swimDepthOffset = py;
@@ -40189,7 +40309,7 @@ class OceanMetaverseApp {
     this.controls.setOrbitState(camTheta, isMob ? 1.24 : 1.22, camDist, false);
 
     // 투샷 프레임 안에 다른 반려 물고기가 겹쳐 서 있지 않도록 반경 3.6m 바깥으로 즉시 재배치
-    if (!isPublicHere && this._sanctFishInstances && typeof this._sanctFishInstances.values === 'function') {
+    if (!isOutingHere && this._sanctFishInstances && typeof this._sanctFishInstances.values === 'function') {
       let pushOrder = 0;
       for (const otherInst of this._sanctFishInstances.values()) {
         if (!otherInst || !otherInst.root || otherInst.id === inst.id) continue;
@@ -40416,7 +40536,12 @@ class OceanMetaverseApp {
         this.fishCustomPreviewRotY = 0.55;
         this.fishCustomPreviewRotX = 0.08;
         this.fishCustomZoomScale = 1.0;
-        inst.root.position.y = Math.min(-1.08, Math.max(-2.15, inst.root.position.y));
+        if (this.activeSpace === 'sea_of_light') {
+          const gY = this.world ? this.world._getRealmGroundHeight('sea_of_light', inst.root.position.x, inst.root.position.z) : -30.0;
+          inst.root.position.y = Math.min(-13.8, Math.max(gY + 1.25, inst.root.position.y));
+        } else {
+          inst.root.position.y = Math.min(-1.08, Math.max(-2.15, inst.root.position.y));
+        }
       }
       inst.root.rotation.order = 'YXZ';
       inst.root.rotation.y = this.fishCustomPreviewRotY || 0.55;
@@ -40479,7 +40604,8 @@ class OceanMetaverseApp {
 
     const list = Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [];
     const curSel = (this.selectedMyFishIndex >= 0 && this.selectedMyFishIndex < list.length) ? list[this.selectedMyFishIndex] : null;
-    const keepPublicHere = Boolean(this.activeSpace === 'public' && !preferNewEgg && curSel && curSel.habitat === 'public' && curSel.stage !== 'egg');
+    const inOutingSpace = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light';
+    const keepPublicHere = Boolean(inOutingSpace && !preferNewEgg && curSel && curSel.habitat === 'public' && curSel.stage !== 'egg');
     if (this.activeSpace !== 'my_sanctuary' && !keepPublicHere) {
       this.visitCoralSanctuary(false);
       if (this.activeSpace !== 'my_sanctuary') return;
@@ -40530,7 +40656,7 @@ class OceanMetaverseApp {
         if (this.playerLabel.bubble) this.playerLabel.bubble.style.display = 'none';
       }
       this._focusCameraOnClamCradleEgg(Boolean(selFish && selFish.justHatchedOnCradle));
-    } else if (selFish.habitat === 'public' && this.activeSpace !== 'public') {
+    } else if (selFish.habitat === 'public' && !inOutingSpace) {
       this.isObservingClamCradleEgg = false;
       if (!this.isFishCustomizingOpen) {
         if (this.player && this.player.group) this.player.group.visible = true;
@@ -40600,13 +40726,13 @@ class OceanMetaverseApp {
 
   openFishCustomizingDrawer() {
     const fish = (this.myCustomFishes || [])[this.selectedMyFishIndex];
-    const isPublicHere = Boolean(this.activeSpace === 'public' && fish && fish.habitat === 'public');
+    const isPublicHere = Boolean((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.habitat === 'public');
     if (!fish || fish.stage === 'egg' || fish.justHatchedOnCradle || (fish.habitat === 'public' && !isPublicHere)) return;
     this.sound.ensureReady();
     this.sound.playPop();
     this._hideCustomFishSpeechBubble();
 
-    if ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public') && this.waterState === 'land') {
+    if ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.waterState === 'land') {
       this.toggleDiveAction();
     }
 
@@ -40668,7 +40794,7 @@ class OceanMetaverseApp {
     if (customDrawer) customDrawer.classList.add('hidden');
     this.sound.playPop();
     if (returnToObserve) {
-      if (this.activeSpace === 'public' && fish && fish.stage === 'adult' && fish.habitat === 'public' && updatedInst && updatedInst.creatureAdapter) {
+      if ((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.stage === 'adult' && fish.habitat === 'public' && updatedInst && updatedInst.creatureAdapter) {
         this.openCreatureObservePanel(updatedInst.creatureAdapter);
       } else {
         this.openMyFishModal(false);
@@ -41682,7 +41808,7 @@ class OceanMetaverseApp {
 
   careCurrentCustomFish(actionType = 'pet') {
     const fish = this.myCustomFishes[this.selectedMyFishIndex];
-    const isPublicHere = Boolean(this.activeSpace === 'public' && fish && fish.habitat === 'public');
+    const isPublicHere = Boolean((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.habitat === 'public');
     if (!fish || fish.stage === 'egg' || fish.justHatchedOnCradle || (fish.habitat === 'public' && !isPublicHere)) return;
     this.sound.ensureReady();
 
@@ -41700,7 +41826,7 @@ class OceanMetaverseApp {
       return;
     }
 
-    if ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public') && this.waterState === 'land') {
+    if ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.waterState === 'land') {
       this.toggleDiveAction();
     }
 
@@ -41747,6 +41873,11 @@ class OceanMetaverseApp {
 
     if (actionType === 'feed') {
       if ((this.sanctuaryFoodCount || 0) <= 0) {
+        if (this.activeSpace === 'sea_of_light') {
+          this.sound.playPop();
+          this.showToast('✨', mulseomT('myfish.food_guide_title'), mulseomT('myfish.food_guide_desc', null, '해변 앞바다에 떠 있는 반짝이 빛방울을 모으면 먹이를 줄 수 있어요!'), 6500);
+          return;
+        }
         if (window.Game && window.Game.FishBond && typeof window.Game.FishBond.setTouchFeedMode === 'function') {
           window.Game.FishBond.setTouchFeedMode(true);
           return;
@@ -41885,7 +42016,13 @@ class OceanMetaverseApp {
     if (!fish) return;
     const THREE = window.THREE;
     const isPublicSpace = this.activeSpace === 'public';
-    if ((this.activeSpace === 'my_sanctuary' || isPublicSpace) && this.waterState !== 'underwater') {
+    const isAbyssSpace = this.activeSpace === 'sea_of_light';
+    if (isAbyssSpace) {
+      if (this.waterState !== 'underwater') {
+        this.swimDepthOffset = Math.min(-14.5, this.playerPos ? this.playerPos.y : -22.0);
+        this._setWaterState('underwater');
+      }
+    } else if ((this.activeSpace === 'my_sanctuary' || isPublicSpace) && this.waterState !== 'underwater') {
       this.swimDepthOffset = -1.65;
       this._setWaterState('underwater');
     }
@@ -41898,38 +42035,56 @@ class OceanMetaverseApp {
       }
     }
 
-    const minR = isPublicSpace ? 27.6 : 12.6;
-    const maxR = isPublicSpace ? 36.0 : 15.2;
-    const fallbackR = isPublicSpace ? 29.8 : 13.6;
+    const minR = isPublicSpace ? 27.6 : (isAbyssSpace ? 6.5 : 12.6);
+    const maxR = isPublicSpace ? 36.0 : (isAbyssSpace ? 17.5 : 15.2);
+    const fallbackR = isPublicSpace ? 29.8 : (isAbyssSpace ? 10.5 : 13.6);
     const baseR = this.playerPos ? Math.max(minR, Math.min(maxR, Math.hypot(this.playerPos.x, this.playerPos.z))) : fallbackR;
 
-    // 전방 수중 궤도를 따라 통과할 아담한 3D 물방울 고리(Bubble Ring) 3개 생성! (depthWrite: false로 수면 깊이 버퍼 가림 차단)
+    // 전방 수중 궤도를 따라 통과할 반투명 진주 물방울 기포 클러스터 3개 생성! (도넛 TorusGeometry 완전 제거)
     this._clearSanctuarySwimBubbleRings();
     this._sanctSwimBubbleRings = [];
     if (THREE && this.scene && this.world) {
-      if (!this._sharedSanctSwimRingGeo) {
-        this._sharedSanctSwimRingGeo = new THREE.TorusGeometry(0.48, 0.038, 12, 28);
+      if (!this._sharedSanctBubbleSphereGeo) {
+        this._sharedSanctBubbleSphereGeo = (this.world._sharedCustomFishGeos && this.world._sharedCustomFishGeos.unitSphere8)
+          ? this.world._sharedCustomFishGeos.unitSphere8
+          : new THREE.SphereGeometry(1, 10, 8);
       }
       for (let i = 0; i < 3; i++) {
-        const rAng = startAng + (i + 1) * (isPublicSpace ? 0.09 : 0.14);
+        const rAng = startAng + (i + 1) * (isPublicSpace ? 0.09 : (isAbyssSpace ? 0.16 : 0.14));
         const rx = Math.cos(rAng) * baseR;
         const rz = Math.sin(rAng) * baseR;
         const gY = isPublicSpace
           ? this.world.getGroundHeight(rx, rz)
-          : this.world._getRealmGroundHeight('my_sanctuary', rx, rz);
-        const ry = Math.min(-1.15, Math.max(gY + 0.75, -1.55));
+          : (isAbyssSpace
+              ? this.world._getRealmGroundHeight('sea_of_light', rx, rz)
+              : this.world._getRealmGroundHeight('my_sanctuary', rx, rz));
+        const ry = isAbyssSpace
+          ? Math.min(-13.8, Math.max(gY + 1.15, (this.playerPos ? this.playerPos.y : -22.0)))
+          : Math.min(-1.15, Math.max(gY + 0.75, -1.55));
         const ringMat = new THREE.MeshBasicMaterial({
           color: i === 1 ? '#fbcfe8' : '#7dd3fc',
           transparent: true,
-          opacity: 0.68,
+          opacity: 0.66,
           depthWrite: false
         });
-        const ringMesh = new THREE.Mesh(this._sharedSanctSwimRingGeo, ringMat);
-        ringMesh.position.set(rx, ry, rz);
-        ringMesh.rotation.y = rAng + Math.PI * 0.5;
-        this.scene.add(ringMesh);
+        const clusterGroup = new THREE.Group();
+        const bubbleRadii = [0.078, 0.058, 0.084, 0.054, 0.072, 0.062];
+        for (let b = 0; b < 6; b++) {
+          const bAng = (b / 6) * Math.PI * 2 + i * 0.45;
+          const bOrb = new THREE.Mesh(this._sharedSanctBubbleSphereGeo, ringMat);
+          bOrb.position.set(
+            Math.cos(bAng) * 0.36,
+            Math.sin(bAng) * 0.36,
+            ((b % 2 === 0) ? 0.05 : -0.05)
+          );
+          bOrb.scale.setScalar(bubbleRadii[b]);
+          clusterGroup.add(bOrb);
+        }
+        clusterGroup.position.set(rx, ry, rz);
+        clusterGroup.rotation.y = rAng + Math.PI * 0.5;
+        this.scene.add(clusterGroup);
         this._sanctSwimBubbleRings.push({
-          mesh: ringMesh,
+          mesh: clusterGroup,
           mat: ringMat,
           passed: false,
           ang: rAng,
@@ -42016,7 +42171,7 @@ class OceanMetaverseApp {
       this.activeMyFishCustomTab = 'youth';
       this._newlyUnlockedYouthTab = true;
       this._syncMyCustomFish3DEntities(true);
-      if (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public') {
+      if (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') {
         if (this.waterState === 'land') {
           this.toggleDiveAction();
         }
@@ -42076,7 +42231,7 @@ class OceanMetaverseApp {
       this.activeMyFishCustomTab = 'adult';
       this._newlyUnlockedAdultTab = true;
       this._syncMyCustomFish3DEntities(true);
-      if (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public') {
+      if (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') {
         if (this.waterState === 'land') {
           this.toggleDiveAction();
         }
@@ -42288,7 +42443,7 @@ class OceanMetaverseApp {
       this.sound.playPop();
       this.setCustomFishHabitat(fish, 'sanctuary', 'buddy');
       const recalled = this._consumeLastRecalledSwimmerInfo(fish);
-      if (this.activeSpace === 'public') {
+      if (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') {
         this.showToast('', mulseomT('myfish.sent_to_private', { name: fish.name }), '');
         this.closeMyFishLiveHUD(false);
       } else if (recalled && recalled.swimmerName) {
@@ -42934,7 +43089,7 @@ class OceanMetaverseApp {
       quickSlotBar.innerHTML = '';
       const hasEggNow = list.some(f => f && (f.stage === 'egg' || f.justHatchedOnCradle));
       const showNewEggTab = list.length > 0 && list.length < 5 && !hasEggNow && canNewEgg.allowed;
-      if (this.activeSpace === 'public' || list.length === 0 || (list.length === 1 && !showNewEggTab && list[0] && list[0].habitat !== 'public')) {
+      if (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light' || list.length === 0 || (list.length === 1 && !showNewEggTab && list[0] && list[0].habitat !== 'public')) {
         quickSlotBar.classList.add('hidden');
       } else {
         quickSlotBar.classList.remove('hidden');
@@ -43067,7 +43222,7 @@ class OceanMetaverseApp {
     const meta = this._getMyFishSpeciesMeta(fish.species);
     const isJustHatched = Boolean(fish.stage === 'baby' && fish.justHatchedOnCradle);
     const isOutingPublic = Boolean(fish.stage !== 'egg' && fish.habitat === 'public');
-    const isAwayInOtherSpace = Boolean(isOutingPublic && this.activeSpace !== 'public');
+    const isAwayInOtherSpace = Boolean(isOutingPublic && this.activeSpace !== 'public' && this.activeSpace !== 'sea_of_light');
 
     const isSwimmingThis = Boolean(
       this.sanctuarySwimWithFishSession &&
@@ -43332,7 +43487,7 @@ class OceanMetaverseApp {
     }
     const releaseBtn = document.getElementById('my-fish-release-btn');
     if (releaseBtn) {
-      releaseBtn.classList.toggle('hidden', isGuestFish || fish.stage !== 'adult' || this.activeSpace === 'public');
+      releaseBtn.classList.toggle('hidden', isGuestFish || fish.stage !== 'adult' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light');
       releaseBtn.textContent = mulseomT('myfish.release_btn');
     }
     const guestSaveBtn = document.getElementById('my-fish-guest-save-btn');
@@ -43363,7 +43518,7 @@ class OceanMetaverseApp {
       const outingBtn = document.getElementById('my-fish-outing-btn');
       if (outingBtn) {
         const isOuting = fish.habitat === 'public';
-        const inPublic = this.activeSpace === 'public';
+        const inPublic = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light';
         outingBtn.classList.remove('hidden');
         outingBtn.classList.toggle('active', isOuting);
         if (inPublic) {
@@ -43813,7 +43968,7 @@ class OceanMetaverseApp {
       } else {
         const hasPublicPreview = Boolean(
           this.isFishCustomizingOpen &&
-          this.activeSpace === 'public' &&
+          (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') &&
           this.fishCustomPreviewOverrides &&
           this.fishCustomPreviewOverrides.fishId === outingFish.id
         );
@@ -43843,10 +43998,11 @@ class OceanMetaverseApp {
           const mySpawnAng = isOutingFree ? ((mySeed % 6283) / 1000) : (Math.PI * 0.46 + ((mySeed % 20) - 10) * 0.015);
           const mySpawnRad = isOutingFree ? (30.5 + (mySeed % 5) * 3.2) : (28.0 + (mySeed % 4) * 1.3);
           if (this.activeSpace === 'sea_of_light' && !isOutingFree && this.playerPos) {
+            const basePos = prevPos || { x: this.playerPos.x + 1.4, y: this.playerPos.y + 0.15, z: this.playerPos.z - 0.5 };
             const clamped = this._clampAbyssCustomFishPos(
-              this.playerPos.x + 1.4,
-              this.playerPos.y + 0.15,
-              this.playerPos.z - 0.5
+              basePos.x,
+              basePos.y,
+              basePos.z
             );
             mesh.position.set(clamped.x, clamped.y, clamped.z);
           } else if (prevPos && this.activeSpace === 'public') {
@@ -44124,7 +44280,7 @@ class OceanMetaverseApp {
   _syncPersistentPublicCustomFishes() {
     if (!this.world || !this.world.publicOutingFishGroup) return;
     const pubGroup = this.world.publicOutingFishGroup;
-    pubGroup.visible = (this.activeSpace === 'public');
+    pubGroup.visible = (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light');
     if (!this._persistentPublicFishes) {
       this._persistentPublicFishes = new Map();
     }
@@ -44482,7 +44638,7 @@ class OceanMetaverseApp {
       const list = Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [];
       let targetIdx = pendingFishId ? list.findIndex(f => f && f.id === pendingFishId) : -1;
       if (targetIdx < 0) {
-        if (this.activeSpace === 'public') {
+        if (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') {
           const pubFish = this._getPublicOutingCustomFish();
           if (pubFish) targetIdx = list.indexOf(pubFish);
         } else {
@@ -44496,7 +44652,7 @@ class OceanMetaverseApp {
       const targetFish = list[targetIdx];
       this.selectedMyFishIndex = targetIdx;
       this.selectedCustomFishId = targetFish.id;
-      if (this.activeSpace === 'public' && targetFish.habitat === 'public' && typeof this._openPublicMyGrowingFishCarePanel === 'function') {
+      if ((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && targetFish.habitat === 'public' && typeof this._openPublicMyGrowingFishCarePanel === 'function') {
         this._openPublicMyGrowingFishCarePanel(targetFish);
       } else {
         this.openMyFishModal(false);
@@ -45569,17 +45725,19 @@ class OceanMetaverseApp {
       }
     }
 
-    // 2. 메인 해변(public) 반짝이 먹이 · 같이 수영 세션 · 외출 물고기 유영 업데이트
+    // 2. 메인 해변(public) 및 심해(sea_of_light) 같이 수영 세션 · 외출 물고기 유영 업데이트
     if (this.activeSpace === 'public') {
       this._updateFoodOrbsList(this.world.publicFoodOrbs, dt, elapsed);
+      this._updateCustomFishSwimAndHud(dt, elapsed, hudEls);
+    } else if (this.activeSpace === 'sea_of_light') {
       this._updateCustomFishSwimAndHud(dt, elapsed, hudEls);
     }
     if (this.activeSpace === 'sea_of_light' && this._publicOutingFishInstance && this._publicOutingFishInstance.root && this.playerPos) {
       const pInst = this._publicOutingFishInstance;
       const outingFish = pInst.fishRef || this._getPublicOutingCustomFish();
       const isAbyssMyBuddy = Boolean(outingFish && outingFish.habitat === 'public' && outingFish.publicMode !== 'free');
-      if (pInst.domPill) pInst.domPill.classList.add('hidden');
       if (!isAbyssMyBuddy) {
+        if (pInst.domPill) pInst.domPill.classList.add('hidden');
         pInst.root.visible = false;
         this._updateCustomFishAbyssHalo(pInst.root, outingFish, false, elapsed);
       } else {
@@ -45588,16 +45746,92 @@ class OceanMetaverseApp {
         this._updateCustomFishAbyssHalo(pInst.root, outingFish, visNow, elapsed, pInst.phase || 0);
         if (pInst.excitedTimer > 0) pInst.excitedTimer = Math.max(0, pInst.excitedTimer - dt);
         if (pInst.pettingAnimTimer > 0) pInst.pettingAnimTimer = Math.max(0, pInst.pettingAnimTimer - dt);
+        if (pInst.eatingAnimTimer > 0) pInst.eatingAnimTimer = Math.max(0, pInst.eatingAnimTimer - dt);
+        if (pInst.evolvingAnimTimer > 0) pInst.evolvingAnimTimer = Math.max(0, pInst.evolvingAnimTimer - dt);
         if (pInst.barrelRollTimer > 0) pInst.barrelRollTimer = Math.max(0, pInst.barrelRollTimer - dt);
         if (pInst.happySpinTimer > 0) {
           pInst.happySpinTimer = Math.max(0, pInst.happySpinTimer - dt);
           pInst.root.rotation.y += dt * 7.8;
         }
-        const isBeingObserved = Boolean(
-          this.observingCreature &&
-          (this.observingCreature === pInst.creatureAdapter || this.observingCreature.instanceRef === pInst)
+        const activeAbyssCustomFish = this.isFishCustomizingOpen
+          ? (this.myCustomFishes || [])[this.selectedMyFishIndex]
+          : null;
+        const isCustomizingThisAbyss = Boolean(
+          activeAbyssCustomFish &&
+          outingFish &&
+          activeAbyssCustomFish.id === outingFish.id
         );
-        if (isBeingObserved) {
+        const isSanctSwimPartnerAbyss = Boolean(
+          !isCustomizingThisAbyss &&
+          this.sanctuarySwimWithFishSession &&
+          this.sanctuarySwimWithFishSession.space === 'sea_of_light' &&
+          outingFish &&
+          this.sanctuarySwimWithFishSession.fishId === outingFish.id &&
+          this.waterState !== 'land'
+        );
+        const isSwimmingWithThisAbyss = Boolean(
+          !isCustomizingThisAbyss &&
+          this.swimTogetherSession &&
+          pInst.creatureAdapter &&
+          this.swimTogetherSession.creature === pInst.creatureAdapter
+        );
+        const isBeingObserved = Boolean(
+          (this.observingCreature &&
+            (this.observingCreature === pInst.creatureAdapter || this.observingCreature.instanceRef === pInst)) ||
+          (this.isSanctuaryFishObserveOpen &&
+            outingFish &&
+            ((this.myCustomFishes || [])[this.selectedMyFishIndex] === outingFish))
+        );
+        if (isCustomizingThisAbyss) {
+          this.world.animateCustomFishMesh(pInst.root, elapsed, 0.45, pInst);
+        } else if (isSanctSwimPartnerAbyss) {
+          const pYaw = this.playerRotY || 0;
+          const rightX = Math.cos(pYaw);
+          const rightZ = -Math.sin(pYaw);
+          const fwdX = Math.sin(pYaw);
+          const fwdZ = Math.cos(pYaw);
+          const rawTx = this.playerPos.x + rightX * 1.35 - fwdX * 0.48;
+          const rawTz = this.playerPos.z + rightZ * 1.35 - fwdZ * 0.48;
+          const safeSwim = this._clampAbyssCustomFishPos(rawTx, this.playerPos.y + 0.08, rawTz);
+          const prevX = pInst.root.position.x;
+          const prevZ = pInst.root.position.z;
+          const lerpRate = Math.min(1, dt * 6.8);
+          pInst.root.position.x += (safeSwim.x - prevX) * lerpRate;
+          pInst.root.position.y += (safeSwim.y - pInst.root.position.y) * lerpRate;
+          pInst.root.position.z += (safeSwim.z - prevZ) * lerpRate;
+          const moveDx = pInst.root.position.x - prevX;
+          const moveDz = pInst.root.position.z - prevZ;
+          const desiredYaw = (moveDx * moveDx + moveDz * moveDz > 0.0001)
+            ? Math.atan2(moveDx, moveDz)
+            : pYaw;
+          let diff = desiredYaw - pInst.root.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          pInst.root.rotation.y += diff * Math.min(1, dt * 7.2);
+          this.world.animateCustomFishMesh(pInst.root, elapsed, 1.35, pInst);
+        } else if (isSwimmingWithThisAbyss) {
+          const sess = this.swimTogetherSession;
+          const turnDir = (sess && sess.turnDir) || 1;
+          const curR = (sess && sess.orbitR)
+            ? sess.orbitR
+            : Math.max(6.5, Math.min(18.5, Math.hypot(pInst.root.position.x, pInst.root.position.z) || 10.0));
+          const curAng = (sess && typeof sess.swimAng === 'number')
+            ? sess.swimAng
+            : Math.atan2(pInst.root.position.z, pInst.root.position.x);
+          const nextAng = curAng + turnDir * dt * 0.18;
+          if (sess) {
+            sess.swimAng = nextAng;
+            sess.orbitR = curR;
+          }
+          const safeSwim = this._clampAbyssCustomFishPos(
+            Math.cos(nextAng) * curR,
+            this.playerPos.y + Math.sin(elapsed * 2.2) * 0.08,
+            Math.sin(nextAng) * curR
+          );
+          pInst.root.position.set(safeSwim.x, safeSwim.y, safeSwim.z);
+          pInst.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
+          this.world.animateCustomFishMesh(pInst.root, elapsed, 1.45, pInst);
+        } else if (isBeingObserved) {
           const clampedObs = this._clampAbyssCustomFishPos(
             pInst.root.position.x,
             pInst.root.position.y + Math.sin(elapsed * 2.2) * 0.003,
@@ -46582,7 +46816,7 @@ class OceanMetaverseApp {
     if (pubInst && pubInst.domPill) {
       const pf = pubInst.fishRef;
       const showPubPill = Boolean(
-        this.activeSpace === 'public' &&
+        (this.activeSpace === 'public' || (this.activeSpace === 'sea_of_light' && pf && pf.publicMode !== 'free')) &&
         !this.isWardrobeOpen &&
         !this.isChillMode &&
         !this.isSanctuaryDecorating &&
@@ -46591,6 +46825,8 @@ class OceanMetaverseApp {
         !this.observingCreature &&
         pf &&
         pf.habitat === 'public' &&
+        pubInst.root &&
+        pubInst.root.visible &&
         pubInst.root !== activeBubbleRoot
       );
       if (!showPubPill) {

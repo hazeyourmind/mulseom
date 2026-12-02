@@ -3895,24 +3895,26 @@ class SeaCreaturesManager {
       return geo;
     })();
 
-    // 바다거북 전용 긴 수중 비행 날개형 앞지느러미 (+X 방향 길이 0.92, 도톰한 앞전 S-아치 수중익 블레이드, mirrorGeoX 좌우 대칭!)
+    // 바다거북 전용 긴 수중 비행 날개형 앞지느러미 (어깨 뿌리 -0.20 몸통 깊숙이 매립 -> 날개 끝단 +0.92, mirrorGeoX 좌우 대칭!)
     const seaTurtleFrontFlipperGeo = (() => {
       const geo = this._sculptBodyGeo(38, 22, (x, y, z) => {
-        const u = Math.max(0, Math.min(1, x + 0.5)); // 0(어깨 소켓) -> 1(날개 끝단 +0.92)
+        const u = Math.max(0, Math.min(1, x + 0.5)); // 0(몸통 내부 뿌리 -0.20) -> 1(날개 끝단 +0.92)
         const theta = Math.atan2(y, z);
         const cosT = Math.cos(theta); // +1 앞전(Leading edge), -1 뒷전(Trailing edge)
         const sinT = Math.sin(theta);
 
-        const cx = -0.04 + u * 0.96; // -0.04 ~ +0.92
-        const cy = 0.014 - Math.pow(u, 1.15) * 0.068;
-        const cz = 0.024 + Math.sin(u * Math.PI * 0.82) * 0.068 - Math.pow(u, 1.62) * 0.31;
+        const cx = -0.20 + u * 1.12; // -0.20 ~ +0.92
+        const cy = 0.012 - Math.pow(u, 1.15) * 0.066;
+        const cz = 0.020 + Math.sin(u * Math.PI * 0.82) * 0.068 - Math.pow(u, 1.62) * 0.31;
 
+        const rootBulk = Math.exp(-Math.pow(u / 0.18, 2.0));
+        const rootCap = u < 0.02 ? Math.sqrt(Math.max(0, u / 0.02)) : 1.0;
         const wristSwell = Math.sin(Math.pow(u, 0.68) * Math.PI);
         const tipTaper = 1 - Math.pow(Math.max(0, (u - 0.68) / 0.32), 1.45) * 0.78;
-        const chordHalf = (0.082 * (1 - u * 0.45) + 0.092 * wristSwell) * tipTaper;
-        const foilThick = (cosT > 0 ? 1.18 : 0.62) * (0.036 * Math.pow(1 - u, 1.2) + 0.012) * (1 - u * 0.48);
-        const clawScallop = (cosT < -0.25 && u > 0.28 && u < 0.88)
-          ? Math.sin(u * Math.PI * 4.0) * 0.009 * (-cosT)
+        const chordHalf = ((0.082 * (1 - u * 0.45) + 0.092 * wristSwell) * tipTaper + 0.042 * rootBulk) * rootCap;
+        const foilThick = ((cosT > 0 ? 1.18 : 0.62) * (0.036 * Math.pow(1 - u, 1.2) + 0.012) * (1 - u * 0.48) + 0.024 * rootBulk) * rootCap;
+        const clawScallop = (cosT < -0.25 && u > 0.32 && u < 0.88)
+          ? Math.sin(u * Math.PI * 4.0) * 0.008 * (-cosT)
           : 0;
 
         return [cx, cy + sinT * foilThick, cz + cosT * chordHalf + clawScallop];
@@ -3924,8 +3926,7 @@ class SeaCreaturesManager {
           const vx = p.getX(i);
           const vy = p.getY(i);
           const vz = p.getZ(i);
-          // 등비율(Isotropic) UV 매핑으로 다각형 비늘 조각이 늘어지지 않고 조약돌처럼 선명하게 맺히도록 처리
-          const uSpan = Math.max(0.04, Math.min(0.98, 0.06 + (vx + 0.04) * 0.90));
+          const uSpan = Math.max(0.04, Math.min(0.98, 0.04 + (vx + 0.20) * 0.84));
           const vBase = vy < -0.025 ? 0.14 : (0.58 + vz * 0.88);
           uvs[i * 2] = uSpan;
           uvs[i * 2 + 1] = Math.max(0.04, Math.min(0.96, vBase));
@@ -3936,20 +3937,21 @@ class SeaCreaturesManager {
     })();
     const seaTurtleFrontFlipperGeoL = mirrorGeoX(seaTurtleFrontFlipperGeo);
 
-    // 바다거북 전용 납작하고 넓은 부채꼴 패들형 뒷지느러미 (길이 0.44, 폭 0.24, mirrorGeoX 좌우 대칭!)
+    // 바다거북 전용 납작하고 넓은 부채꼴 패들형 뒷지느러미 (엉덩이 뿌리 +0.14 몸통 내부 매립 -> 패들 뒷끝 -0.42, mirrorGeoX 좌우 대칭!)
     const seaTurtleRearFlipperGeo = (() => {
       const geo = this._sculptBodyGeo(28, 18, (x, y, z) => {
-        const u = Math.max(0, Math.min(1, 0.5 - z)); // 0(엉덩이 기저) -> 1(패들 뒷끝 -0.42)
+        const u = Math.max(0, Math.min(1, 0.5 - z)); // 0(엉덩이 내부 뿌리 +0.14) -> 1(패들 뒷끝 -0.42)
         const theta = Math.atan2(y, x);
         const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
 
-        const cz = 0.02 - u * 0.44;
-        const cx = 0.02 + Math.pow(u, 0.88) * 0.14;
-        const cy = -Math.pow(u, 1.1) * 0.032;
+        const cz = 0.14 - u * 0.56;
+        const cx = -0.06 + Math.pow(u, 0.85) * 0.22;
+        const cy = -Math.pow(u, 1.1) * 0.030;
 
-        const paddleHalfW = (0.052 + 0.072 * Math.sin(Math.pow(u, 0.72) * Math.PI * 0.92));
-        const paddleThick = (0.024 * (1 - u * 0.58) + 0.007);
+        const rootCap = u < 0.025 ? Math.sqrt(Math.max(0, u / 0.025)) : 1.0;
+        const paddleHalfW = (0.056 + 0.072 * Math.sin(Math.pow(u, 0.72) * Math.PI * 0.92)) * rootCap;
+        const paddleThick = (0.026 * (1 - u * 0.56) + 0.007) * rootCap;
         return [cx + cosT * paddleHalfW, cy + sinT * paddleThick, cz];
       }, 'top');
       if (geo.attributes && geo.attributes.position && THREE.BufferAttribute) {
@@ -3959,8 +3961,8 @@ class SeaCreaturesManager {
           const vx = p.getX(i);
           const vy = p.getY(i);
           const vz = p.getZ(i);
-          uvs[i * 2] = Math.max(0.10, Math.min(0.96, 0.14 + (0.02 - vz) * 1.45));
-          uvs[i * 2 + 1] = vy < -0.02 ? 0.14 : Math.max(0.24, Math.min(0.94, 0.42 + vx * 1.35));
+          uvs[i * 2] = Math.max(0.10, Math.min(0.96, 0.12 + (0.14 - vz) * 1.48));
+          uvs[i * 2 + 1] = vy < -0.02 ? 0.14 : Math.max(0.24, Math.min(0.94, 0.42 + (vx + 0.06) * 1.25));
         }
         geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
       }
@@ -7159,41 +7161,38 @@ class SeaCreaturesManager {
     }
 
   // =========================================================================
-  // 바다거북 4종(푸른·붉은·알비노·장수거북) 실사급 512x512 보로노이 귀갑·다각형 비늘·7능선 별점 가죽 재질
+  // 바다거북 4종(푸른·붉은·알비노·장수거북) 차분하고 고급스러운 톤온톤 귀갑·대린·7능선 별점 가죽 재질
   // =========================================================================
   _getSeaTurtleCarapaceMat(spec) {
     const id = (spec && spec.id) || 'greenturtle';
-    const key = `seaturtle_carapace_v671|${id}`;
+    const key = `seaturtle_carapace_v674|${id}`;
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const isLogger = id === 'loggerhead';
     const isAlbino = id === 'albino_sea_turtle';
 
-    // 해부학적 33매 갑판 시드: 중앙 척추판(Vertebral) 5매 + 좌우 늑갑판(Costal) 8매 + 가장자리 연갑판(Marginal) 20매
+    // 정돈된 귀갑 시드: 중앙 척추판 5매 + 좌우 늑갑판 8매 + 가장자리 연갑판(좌우 각 6매 + 앞뒤) = 27매
     const seeds = [];
-    // 척추판 5매 (type 0)
     const vertV = [0.82, 0.66, 0.50, 0.34, 0.18];
     for (let i = 0; i < 5; i++) {
-      seeds.push({ u: 0.50, v: vertV[i], wx: 0.86, wy: 1.04, type: 0, phase: i * 1.7 + 0.4 });
+      seeds.push({ u: 0.50, v: vertV[i], wx: 0.86, wy: 1.04, type: 0, phase: i * 1.5 + 0.4 });
     }
-    // 좌우 늑갑판 각 4매 = 8매 (type 1)
     const costV = [0.75, 0.58, 0.41, 0.25];
     const costUOff = [0.21, 0.24, 0.22, 0.17];
     for (let i = 0; i < 4; i++) {
-      seeds.push({ u: 0.50 - costUOff[i], v: costV[i], wx: 0.94, wy: 0.96, type: 1, phase: i * 2.3 + 1.1 });
-      seeds.push({ u: 0.50 + costUOff[i], v: costV[i], wx: 0.94, wy: 0.96, type: 1, phase: i * 2.3 + 2.5 });
+      seeds.push({ u: 0.50 - costUOff[i], v: costV[i], wx: 0.94, wy: 0.96, type: 1, phase: i * 1.9 + 1.1 });
+      seeds.push({ u: 0.50 + costUOff[i], v: costV[i], wx: 0.94, wy: 0.96, type: 1, phase: i * 1.9 + 2.3 });
     }
-    // 목갑판 1매 + 좌우 연갑판 + 꼬리연갑판 = 20매 (type 2)
     seeds.push({ u: 0.50, v: 0.955, wx: 1.0, wy: 1.15, type: 2, phase: 0.8 });
-    for (let m = 0; m < 9; m++) {
-      const frac = m / 8; // 0(어깨 앞) -> 1(꼬리 뒤)
-      const mv = 0.90 - frac * 0.82;
+    for (let m = 0; m < 6; m++) {
+      const frac = m / 5;
+      const mv = 0.88 - frac * 0.78;
       const rimSpan = 0.45 * Math.sin(Math.pow(Math.max(0.06, mv), 0.70) * Math.PI * 0.94) + 0.04;
-      seeds.push({ u: 0.50 - rimSpan, v: mv, wx: 1.12, wy: 1.12, type: 2, phase: m * 1.3 + 0.5 });
-      seeds.push({ u: 0.50 + rimSpan, v: mv, wx: 1.12, wy: 1.12, type: 2, phase: m * 1.3 + 1.9 });
+      seeds.push({ u: 0.50 - rimSpan, v: mv, wx: 1.08, wy: 1.08, type: 2, phase: m * 1.1 + 0.5 });
+      seeds.push({ u: 0.50 + rimSpan, v: mv, wx: 1.08, wy: 1.08, type: 2, phase: m * 1.1 + 1.7 });
     }
-    seeds.push({ u: 0.50, v: 0.045, wx: 1.05, wy: 1.12, type: 2, phase: 3.7 });
+    seeds.push({ u: 0.50, v: 0.045, wx: 1.05, wy: 1.12, type: 2, phase: 3.2 });
 
     const W = 512;
     const H = 512;
@@ -7205,9 +7204,8 @@ class SeaCreaturesManager {
       for (let px = 0; px < W; px++) {
         const u = px / (W - 1);
 
-        // 유기적인 자연 갑판 경계 미세 굴곡
-        const warpU = u + Math.sin(v * 22.0 + u * 9.0) * 0.0045;
-        const warpV = v + Math.cos(u * 20.0 - v * 11.0) * 0.0045;
+        const warpU = u + Math.sin(v * 14.0 + u * 6.0) * 0.0032;
+        const warpV = v + Math.cos(u * 13.0 - v * 7.0) * 0.0032;
 
         let d1 = 1e9;
         let d2 = 1e9;
@@ -7228,61 +7226,55 @@ class SeaCreaturesManager {
 
         const win = seeds[bestIdx];
         const seamGap = d2 - d1;
-        // 갑판 사이 얇고 선명한 상아·크림 이음선(Seam) 및 바로 옆 미세 음영 홈
-        const seamLine = seamGap < 0.013 ? Math.max(0, 1 - seamGap / 0.013) : 0;
-        const seamGroove = (seamGap >= 0.010 && seamGap < 0.026) ? Math.sin(((seamGap - 0.010) / 0.016) * Math.PI) * 0.28 : 0;
+        // 하얗게 튀지 않는 은은한 톤온톤 갑판 이음선 및 부드러운 음영 홈
+        const seamLine = seamGap < 0.011 ? Math.max(0, 1 - seamGap / 0.011) : 0;
+        const seamGroove = (seamGap >= 0.009 && seamGap < 0.028) ? Math.sin(((seamGap - 0.009) / 0.019) * Math.PI) * 0.22 : 0;
 
-        // 각 갑판 성장 중심점(뒤쪽·안쪽 아레올라)에서 바깥으로 뻗는 방사형 귀갑 결(Sunburst Rays) & 동심 성장륜
-        const originU = win.u + (win.u < 0.49 ? 0.025 : (win.u > 0.51 ? -0.025 : 0.0));
-        const originV = win.v - 0.028;
+        // 고주파 방사형 선·촘촘한 나이테 없이 갑판 중심에서 부드럽게 번지는 골든 앰버/밤색 붓터치 그라데이션
+        const originU = win.u + (win.u < 0.49 ? 0.018 : (win.u > 0.51 ? -0.018 : 0.0));
+        const originV = win.v - 0.020;
         const rdu = u - originU;
         const rdv = v - originV;
         const rad = Math.hypot(rdu, rdv);
         const ang = Math.atan2(rdv, rdu);
 
-        const ray1 = 0.5 + 0.5 * Math.sin(ang * 13.0 + win.phase + Math.sin(rad * 26.0) * 0.45);
-        const ray2 = 0.5 + 0.5 * Math.cos(ang * 25.0 - win.phase * 1.4 + rad * 18.0);
-        const sunburst = Math.pow(ray1 * 0.64 + ray2 * 0.36, 1.35);
-        const growthRing = 0.5 + 0.5 * Math.sin(rad * 115.0 + ray1 * 1.2);
-        const centerWarmth = Math.exp(-rad * rad * 85.0);
+        const centerWarmth = Math.exp(-rad * rad * 28.0);
+        const softWash = (0.5 + 0.5 * Math.sin(ang * 2.0 + win.phase)) * Math.exp(-rad * 5.2);
+        const domeGlow = Math.max(0, 1 - d1 * 3.2);
+        const scuteBlend = centerWarmth * 0.68 + softWash * 0.22 + domeGlow * 0.18;
 
         let r, g, b;
         if (isAlbino) {
-          // 전설의 알비노 바다거북: 진주 백색 · 로즈 샴페인 · 오팔 아이보리 방사형 귀갑 결
-          const amberMix = sunburst * (0.45 + 0.35 * growthRing);
-          r = 0.992 - amberMix * 0.022 + centerWarmth * 0.008;
-          g = 0.968 - amberMix * 0.075 + growthRing * 0.015;
-          b = 0.952 - amberMix * 0.058 + centerWarmth * 0.012;
+          r = 0.985 - scuteBlend * 0.016 + centerWarmth * 0.010;
+          g = 0.948 - scuteBlend * 0.042 + centerWarmth * 0.014;
+          b = 0.938 - scuteBlend * 0.032 + centerWarmth * 0.012;
           if (seamLine > 0) {
-            const sMix = Math.pow(seamLine, 0.75) * 0.85;
-            r = r * (1 - sMix) + 1.0 * sMix;
-            g = g * (1 - sMix) + 0.992 * sMix;
-            b = b * (1 - sMix) + 0.985 * sMix;
+            const sMix = Math.pow(seamLine, 0.85) * 0.28;
+            r = r * (1 - sMix) + 0.996 * sMix;
+            g = g * (1 - sMix) + 0.972 * sMix;
+            b = b * (1 - sMix) + 0.965 * sMix;
           }
         } else if (isLogger) {
-          // 붉은바다거북: 깊은 마호가니 적갈색 · 테라코타 · 황금 호박 방사형 귀갑 결 + 크림 이음선
-          const streak = sunburst * (0.62 + 0.38 * growthRing);
-          r = 0.255 + streak * 0.565 + centerWarmth * 0.11 - seamGroove * 0.14;
-          g = 0.105 + streak * 0.365 + centerWarmth * 0.08 - seamGroove * 0.08;
-          b = 0.052 + streak * 0.155 + centerWarmth * 0.03 - seamGroove * 0.04;
+          r = 0.285 + scuteBlend * 0.265 - seamGroove * 0.08;
+          g = 0.132 + scuteBlend * 0.158 - seamGroove * 0.05;
+          b = 0.068 + scuteBlend * 0.068 - seamGroove * 0.03;
           if (seamLine > 0) {
-            const sMix = Math.pow(seamLine, 0.72) * 0.88;
-            r = r * (1 - sMix) + 0.945 * sMix;
-            g = g * (1 - sMix) + 0.890 * sMix;
-            b = b * (1 - sMix) + 0.765 * sMix;
+            const sMix = Math.pow(seamLine, 0.85) * 0.26;
+            r = r * (1 - sMix) + 0.545 * sMix;
+            g = g * (1 - sMix) + 0.355 * sMix;
+            b = b * (1 - sMix) + 0.215 * sMix;
           }
         } else {
-          // 푸른바다거북(사진 3 완벽 고증): 짙은 에스프레소 올리브 브라운 바탕 + 골든 앰버·청갈색 귀갑 방사 결 + 상아색 경계선!
-          const streak = sunburst * (0.65 + 0.35 * growthRing);
-          const oliveTint = (win.type === 1 ? 0.035 : 0.0) + growthRing * 0.03;
-          r = 0.155 + streak * 0.585 + centerWarmth * 0.10 - seamGroove * 0.12;
-          g = 0.128 + streak * 0.445 + oliveTint + centerWarmth * 0.08 - seamGroove * 0.10;
-          b = 0.068 + streak * 0.175 + centerWarmth * 0.03 - seamGroove * 0.05;
+          // 푸른바다거북: 짙은 올리브 에스프레소 바탕 + 갑판 중앙 소프트 골든 앰버 광택 + 차분한 웜 브라운 경계
+          const oliveTint = win.type === 1 ? 0.022 : 0.0;
+          r = 0.185 + scuteBlend * 0.275 - seamGroove * 0.07;
+          g = 0.158 + scuteBlend * 0.215 + oliveTint - seamGroove * 0.06;
+          b = 0.088 + scuteBlend * 0.085 - seamGroove * 0.03;
           if (seamLine > 0) {
-            const sMix = Math.pow(seamLine, 0.72) * 0.90;
-            r = r * (1 - sMix) + 0.935 * sMix;
-            g = g * (1 - sMix) + 0.892 * sMix;
-            b = b * (1 - sMix) + 0.775 * sMix;
+            const sMix = Math.pow(seamLine, 0.85) * 0.26;
+            r = r * (1 - sMix) + 0.465 * sMix;
+            g = g * (1 - sMix) + 0.395 * sMix;
+            b = b * (1 - sMix) + 0.255 * sMix;
           }
         }
 
@@ -7306,8 +7298,8 @@ class SeaCreaturesManager {
       map: tex,
       emissive: new THREE.Color(isAlbino ? '#ffe4ec' : '#1e293b'),
       emissiveIntensity: isAlbino ? 0.18 : 0.03,
-      roughness: 0.28,
-      metalness: 0.08
+      roughness: 0.26,
+      metalness: 0.06
     });
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
       window.Game.applyMarineBioShader(mat, 'sleek');
@@ -7318,15 +7310,15 @@ class SeaCreaturesManager {
 
   _getSeaTurtleScaleSkinMat(spec) {
     const id = (spec && spec.id) || 'greenturtle';
-    const key = `seaturtle_scales_v671|${id}`;
+    const key = `seaturtle_scales_v674|${id}`;
     if (!this._skinMatCache) this._skinMatCache = new Map();
     if (this._skinMatCache.has(key)) return this._skinMatCache.get(key);
     const THREE = window.THREE;
     const isLogger = id === 'loggerhead';
     const isAlbino = id === 'albino_sea_turtle';
 
-    // 18x18 지터드 보로노이 격자로 사진 3의 5~6각형 조약돌 각질 비늘 모자이크 & 밝은 크림 줄눈 베이킹 (512x512)
-    const G = 18;
+    // 7x7 큼직한 대린(Large Scutes) 격자 + 어깨·아랫면 매끈한 톤온톤 피부 그라데이션 (자잘한 조약돌 모자이크 제거)
+    const G = 7;
     const cellX = new Float32Array(G * G);
     const cellY = new Float32Array(G * G);
     const cellTone = new Float32Array(G * G);
@@ -7338,8 +7330,8 @@ class SeaCreaturesManager {
         const h3 = Math.sin(gx * 419.2 + gy * 71.9) * 43758.5453;
         const jx = h1 - Math.floor(h1);
         const jy = h2 - Math.floor(h2);
-        cellX[idx] = gx + 0.16 + jx * 0.68;
-        cellY[idx] = gy + 0.16 + jy * 0.68;
+        cellX[idx] = gx + 0.22 + jx * 0.56;
+        cellY[idx] = gy + 0.22 + jy * 0.56;
         cellTone[idx] = h3 - Math.floor(h3);
       }
     }
@@ -7352,10 +7344,14 @@ class SeaCreaturesManager {
       const v = py / (H - 1);
       const gyF = v * G;
       const gy0 = Math.floor(gyF);
+      const svRaw = Math.max(0, Math.min(1, (v - 0.28) / 0.34));
+      const svSmooth = svRaw * svRaw * (3 - 2 * svRaw);
       for (let px = 0; px < W; px++) {
         const u = px / (W - 1);
         const gxF = u * G;
         const gx0 = Math.floor(gxF);
+        const suRaw = Math.max(0, Math.min(1, (u - 0.18) / 0.24));
+        const scaleMask = (suRaw * suRaw * (3 - 2 * suRaw)) * svSmooth;
 
         let d1 = 1e9;
         let d2 = 1e9;
@@ -7378,34 +7374,32 @@ class SeaCreaturesManager {
           }
         }
 
-        // 비늘 사이 크림-아이보리 줄눈(Grout) & 각 비늘 중앙 볼록 입체감
         const edgeGap = d2 - d1;
-        const grout = edgeGap < 0.155 ? Math.pow(1 - edgeGap / 0.155, 0.78) : 0;
-        const dome = Math.max(0, 1 - d1 * 1.15);
-        // 목 아랫면(v < 0.22) 및 어깨 안쪽 접힘부(u < 0.14)는 부드러운 크림색 피부로 자연스럽게 전환
+        const grout = edgeGap < 0.11 ? Math.pow(1 - edgeGap / 0.11, 0.90) : 0;
+        const dome = Math.max(0, 1 - d1 * 1.05) * scaleMask;
         const softSkin = Math.max(
-          v < 0.22 ? Math.pow((0.22 - v) / 0.22, 1.15) * 0.85 : 0,
-          u < 0.14 ? Math.pow((0.14 - u) / 0.14, 1.25) * 0.72 : 0
+          v < 0.28 ? Math.pow((0.28 - v) / 0.28, 1.15) * 0.42 : 0,
+          u < 0.20 ? Math.pow((0.20 - u) / 0.20, 1.20) * 0.32 : 0
         );
-        const creamMix = Math.min(1, grout * 0.94 + softSkin * (1 - grout * 0.5));
+        const creamMix = Math.min(0.48, grout * 0.26 * scaleMask + softSkin);
 
         let sr, sg, sb, cr, cg, cb;
         if (isAlbino) {
-          sr = 0.995 - winTone * 0.025 + dome * 0.01;
-          sg = 0.960 - winTone * 0.045 + dome * 0.015;
-          sb = 0.968 - winTone * 0.035 + dome * 0.01;
-          cr = 0.992; cg = 0.865; cb = 0.895;
+          sr = 0.990 - winTone * 0.016 * scaleMask + dome * 0.008;
+          sg = 0.952 - winTone * 0.028 * scaleMask + dome * 0.010;
+          sb = 0.960 - winTone * 0.022 * scaleMask + dome * 0.008;
+          cr = 0.995; cg = 0.915; cb = 0.932;
         } else if (isLogger) {
-          sr = 0.340 + winTone * 0.165 + dome * 0.075;
-          sg = 0.165 + winTone * 0.095 + dome * 0.045;
-          sb = 0.095 + winTone * 0.055 + dome * 0.025;
-          cr = 0.945; cg = 0.875; cb = 0.745;
+          sr = 0.365 + (winTone - 0.5) * 0.065 * scaleMask + dome * 0.038;
+          sg = 0.195 + (winTone - 0.5) * 0.038 * scaleMask + dome * 0.024;
+          sb = 0.115 + (winTone - 0.5) * 0.022 * scaleMask + dome * 0.014;
+          cr = 0.645; cg = 0.475; cb = 0.335;
         } else {
-          // 사진 3 푸른바다거북: 짙은 에스프레소·차콜 올리브 다각형 각질 비늘 + 밝은 크림-아이보리 피부 줄눈(#ebe0c5)!
-          sr = 0.168 + winTone * 0.135 + dome * 0.068;
-          sg = 0.132 + winTone * 0.115 + dome * 0.058;
-          sb = 0.090 + winTone * 0.072 + dome * 0.035;
-          cr = 0.922; cg = 0.878; cb = 0.772;
+          // 푸른바다거북: 차분한 올리브 에스프레소 대린 + 은은한 웜 베이지-브라운 피부 결
+          sr = 0.235 + (winTone - 0.5) * 0.058 * scaleMask + dome * 0.036;
+          sg = 0.198 + (winTone - 0.5) * 0.048 * scaleMask + dome * 0.030;
+          sb = 0.132 + (winTone - 0.5) * 0.030 * scaleMask + dome * 0.018;
+          cr = 0.585; cg = 0.515; cb = 0.385;
         }
 
         const r = sr * (1 - creamMix) + cr * creamMix;
@@ -7432,7 +7426,7 @@ class SeaCreaturesManager {
       map: tex,
       emissive: new THREE.Color(isAlbino ? '#ffe4ec' : '#1c1917'),
       emissiveIntensity: isAlbino ? 0.16 : 0.02,
-      roughness: 0.36,
+      roughness: 0.34,
       metalness: 0.05
     });
     if (window.Game && typeof window.Game.applyMarineBioShader === 'function') {
@@ -10781,16 +10775,16 @@ class SeaCreaturesManager {
       root.add(headPivot);
       anim.headPivot = headPivot;
 
-      // 몸통 길이에 버금가는 길고 우아한 수중 비행 날개형 앞지느러미 & 방향타 패들형 뒷지느러미
+      // 몸통 어깨·엉덩이 안쪽 깊숙이 빈틈없이 밀착 연결된 수중 비행 앞지느러미 & 방향타 패들형 뒷지느러미
       const frontWingScale = isLeatherback ? 1.24 : 1.04;
-      const shoulderX = isLeatherback ? 0.44 : 0.42;
-      const shoulderZ = isLeatherback ? 0.31 : 0.27;
-      const hipX = isLeatherback ? 0.22 : 0.25;
-      const hipZ = isLeatherback ? -0.60 : -0.52;
+      const shoulderX = isLeatherback ? 0.34 : 0.31;
+      const shoulderZ = isLeatherback ? 0.29 : 0.26;
+      const hipX = isLeatherback ? 0.15 : 0.16;
+      const hipZ = isLeatherback ? -0.54 : -0.46;
 
       for (const side of [-1, 1]) {
         const fp = new THREE.Group();
-        fp.position.set(side * shoulderX, -0.024, shoulderZ);
+        fp.position.set(side * shoulderX, -0.016, shoulderZ);
         const fGeo = side > 0
           ? (this._geos.seaTurtleFrontFlipperGeo || this._geos.sweptPectoral)
           : (this._geos.seaTurtleFrontFlipperGeoL || this._geos.sweptPectoral);
@@ -10802,7 +10796,7 @@ class SeaCreaturesManager {
         if (side < 0) anim.finL = fp; else anim.finR = fp;
 
         const rp = new THREE.Group();
-        rp.position.set(side * hipX, -0.036, hipZ);
+        rp.position.set(side * hipX, -0.022, hipZ);
         rp.rotation.y = -side * 0.22;
         const rGeo = side > 0
           ? (this._geos.seaTurtleRearFlipperGeo || this._geos.sweptPectoral)
@@ -15246,7 +15240,7 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v673|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v674|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
@@ -15293,7 +15287,7 @@ class SeaCreaturesManager {
       ? opts.overrideShowColor
       : this._shouldRenderColorThumbnail(fish, discovered);
     const forceLive = Boolean(opts && opts.forceLiveRender);
-    const cacheKey = `v673|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const cacheKey = `v674|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
     if (!(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }
@@ -16139,26 +16133,30 @@ class SeaCreaturesManager {
   }
 
   spawnBubbleRing(pos, withHeart = false) {
-    const THREE = window.THREE;
-    if (!this._sharedBubbleRingMatPink) {
-      this._sharedBubbleRingMatPink = new THREE.MeshBasicMaterial({ color: 0xffafcc, transparent: true, opacity: 0.72, depthWrite: false });
-      this._sharedBubbleRingMatCyan = new THREE.MeshBasicMaterial({ color: 0x9bf6ff, transparent: true, opacity: 0.72, depthWrite: false });
-    }
-    const mat = withHeart ? this._sharedBubbleRingMatPink : this._sharedBubbleRingMatCyan;
-    const ring = new THREE.Mesh(this._geos.bubbleRingTorus || this._geos.torus, mat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(pos.x, pos.y + 0.3, pos.z);
-    this.scene.add(ring);
-    this.bubbleRings.push({ mesh: ring, sharedMat: true, life: 1.5 });
+    if (!pos) return;
+    this.spawnSwimBubbles(
+      { x: pos.x, y: pos.y + 0.22, z: pos.z },
+      10,
+      {
+        minScale: 0.06,
+        maxScale: 0.13,
+        spread: 0.52,
+        spreadY: 0.20,
+        minVy: 0.75,
+        maxVy: 1.35,
+        wobbleAmp: 0.25,
+        opacity: 0.62,
+        riseToSurface: false,
+        life: 1.45
+      }
+    );
     if (withHeart) this.spawnHeartBubbles(pos, 4, true);
   }
 
-  // 벨루가·상괭이·돌고래 전용 대형 3D 입체 물방울 도넛 고리 — 4개 사전 생성 도넛 메쉬 풀(셰이더 재컴파일 0회)!
+  // 벨루가·상괭이·돌고래 전용 자연스러운 3D 입체 구형 물방울 기포 분사 (원형 도넛 고리 완전 제거)
   spawnToroidAngelRing(pos, dirVec) {
     const THREE = window.THREE;
     if (!pos || !this.scene) return;
-    if (!this.angelBubbleRings) this.angelBubbleRings = [];
-    if (this.angelBubbleRings.length >= 4) return;
     if (this._lastObserverPos) {
       const dx = pos.x - this._lastObserverPos.x;
       const dy = pos.y - this._lastObserverPos.y;
@@ -16166,57 +16164,24 @@ class SeaCreaturesManager {
       if (dx * dx + dy * dy + dz * dz > 34.0 * 34.0) return;
     }
 
-    if (!this._angelRingPool) {
-      this._angelRingPool = [];
-      if (!this._geos.angelTorusGeo) {
-        this._geos.angelTorusGeo = new THREE.TorusGeometry(0.36, 0.072, 12, 28);
-      }
-      for (let k = 0; k < 4; k++) {
-        const mat = new THREE.MeshLambertMaterial({
-          color: 0xe0f2fe,
-          emissive: 0x7dd3fc,
-          emissiveIntensity: 0.45,
-          transparent: true,
-          opacity: 0.86,
-          depthWrite: false
-        });
-        const mesh = new THREE.Mesh(this._geos.angelTorusGeo, mat);
-        mesh.visible = false;
-        this.scene.add(mesh);
-        this._angelRingPool.push({
-          mesh,
-          mat,
-          dirX: 0,
-          dirY: 0.35,
-          dirZ: 0.65,
-          age: 0,
-          maxLife: 4.4
-        });
-      }
-    }
-    if (this._angelRingPool.length === 0) return;
-
     const dir = (dirVec && dirVec.isVector3)
       ? dirVec.clone().normalize()
       : new THREE.Vector3(0, 0.35, 0.65).normalize();
 
-    const slot = this._angelRingPool.pop();
-    slot.mesh.position.set(pos.x, pos.y, pos.z);
-    slot.mesh.scale.setScalar(0.65);
-    slot.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-    slot.mat.opacity = 0.86;
-    slot.mesh.visible = true;
-    slot.dirX = dir.x;
-    slot.dirY = dir.y;
-    slot.dirZ = dir.z;
-    slot.age = 0;
-    slot.maxLife = 4.4;
-    this.angelBubbleRings.push(slot);
-
     this.spawnSwimBubbles(
-      { x: pos.x, y: pos.y, z: pos.z },
-      2,
-      { minScale: 0.055, maxScale: 0.105, spread: 0.24, minVy: 0.95, maxVy: 1.45, opacity: 0.85, riseToSurface: true }
+      { x: pos.x + dir.x * 0.15, y: pos.y + dir.y * 0.15, z: pos.z + dir.z * 0.15 },
+      10,
+      { minScale: 0.045, maxScale: 0.095, spread: 0.22, spreadY: 0.16, minVy: 0.65, maxVy: 1.18, wobbleAmp: 0.22, opacity: 0.74, riseToSurface: true, life: 1.85 }
+    );
+    this.spawnSwimBubbles(
+      { x: pos.x + dir.x * 0.42, y: pos.y + dir.y * 0.42, z: pos.z + dir.z * 0.42 },
+      8,
+      { minScale: 0.060, maxScale: 0.120, spread: 0.34, spreadY: 0.22, minVy: 0.82, maxVy: 1.42, wobbleAmp: 0.28, opacity: 0.68, riseToSurface: true, life: 2.15 }
+    );
+    this.spawnSwimBubbles(
+      { x: pos.x + dir.x * 0.68, y: pos.y + dir.y * 0.68, z: pos.z + dir.z * 0.68 },
+      4,
+      { minScale: 0.075, maxScale: 0.145, spread: 0.44, spreadY: 0.26, minVy: 0.95, maxVy: 1.58, wobbleAmp: 0.32, opacity: 0.60, riseToSurface: true, life: 2.45 }
     );
   }
 
@@ -19512,7 +19477,7 @@ class SeaCreaturesManager {
             const minWildOrbitR = c._inAbyssRealm
               ? 1.8
               : ((isSwimmingTogether || c._hasSwumWithPlayer)
-                  ? (c.centerOffset ? 5.5 : 26.8)
+                  ? (c.centerOffset ? 5.5 : (this._getCachedGroundY(c, curPos.x, curPos.z) < -1.6 ? 23.5 : 26.8))
                   : (isWildLargeDeep
                       ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
                       : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0))));
@@ -19555,7 +19520,7 @@ class SeaCreaturesManager {
             const fHarm = c.ambientFreq2 || 2;
             const radWave = Math.sin(c.angle * fHarm + c.phase) * (c.wanderR1 || 1.8)
               + Math.cos(elapsed * 0.29 + c.phase * 1.9) * (c.wanderR2 || 0.9);
-            const maxOrbitCap = c._inAbyssRealm ? 33.5 : 82.0;
+            const maxOrbitCap = c._inAbyssRealm ? 33.5 : (c._hasSwumWithPlayer ? 148.0 : 82.0);
             if (c._needsOrbitSyncFromPos) {
               c._needsOrbitSyncFromPos = false;
               const ox = c.centerOffset ? c.centerOffset.x : 0;
@@ -19564,7 +19529,7 @@ class SeaCreaturesManager {
               c.orbitR = Math.max(minWildOrbitR, Math.min(maxOrbitCap, curRad - radWave));
             }
             const dynR = Math.min(
-              c._inAbyssRealm ? 35.0 : 92.0,
+              c._inAbyssRealm ? 35.0 : (c._hasSwumWithPlayer ? 155.0 : 92.0),
               Math.max(
                 minWildOrbitR,
                 c.orbitR + radWave
@@ -19589,7 +19554,8 @@ class SeaCreaturesManager {
             const dx = cx - px;
             const dz = cz - pz;
             const distSq = dx * dx + dz * dz;
-            const cullDist = sizeScale >= 2.1 ? 182 : 162;
+            const baseCullDist = sizeScale >= 2.1 ? 182 : 162;
+            const cullDist = c._hasSwumWithPlayer ? Math.max(baseCullDist, 220) : baseCullDist;
             if (!isSchoolWithSwimPartner && distSq > cullDist * cullDist) {
               c.root.visible = false;
               continue;
@@ -19599,14 +19565,22 @@ class SeaCreaturesManager {
             let gY = this._getCachedGroundY(c, cx, cz);
             if (!c._inAbyssRealm && (isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.85) {
               const pushAng = Math.atan2(cz, cx);
-              let testR = Math.max(27.5, Math.hypot(cx, cz));
-              for (let step = 0; step < 5 && gY > -1.85; step++) {
-                testR += 2.2;
-                cx = Math.cos(pushAng) * testR;
-                cz = Math.sin(pushAng) * testR;
+              if ((c._postSwimSmoothTimer || 0) > 0) {
+                const gentleR = Math.hypot(cx, cz) + dt * 2.5;
+                cx = Math.cos(pushAng) * gentleR;
+                cz = Math.sin(pushAng) * gentleR;
                 gY = this._getCachedGroundY(c, cx, cz);
+                c.orbitR = Math.max(c.orbitR, gentleR - radWave);
+              } else {
+                let testR = Math.max(27.5, Math.hypot(cx, cz));
+                for (let step = 0; step < 5 && gY > -1.85; step++) {
+                  testR += 2.2;
+                  cx = Math.cos(pushAng) * testR;
+                  cz = Math.sin(pushAng) * testR;
+                  gY = this._getCachedGroundY(c, cx, cz);
+                }
+                c.orbitR = Math.max(c.orbitR, testR - radWave);
               }
-              c.orbitR = Math.max(c.orbitR, testR - radWave);
             }
             const partnerAtSurface = Boolean(!c._inAbyssRealm && isSchoolWithSwimPartner && playerState && playerState.waterState === 'surface');
             const isDolphinVertWave = Boolean(!c._inAbyssRealm && c.spec && (c.spec.shape === 'dolphin' || c.spec.shape === 'porpoise'));
@@ -19615,6 +19589,10 @@ class SeaCreaturesManager {
               : (Math.sin(elapsed * (c.ambientVertFreq || 0.50) + c.phase) * (c.wanderY || 0.65)
                 + Math.cos(elapsed * 0.26 + c.phase * 2.1) * 0.34
                 + avY);
+            if (c._syncBaseDepthFromCurrentY) {
+              c._syncBaseDepthFromCurrentY = false;
+              c.baseDepth = curPos.y - dynYOff;
+            }
             let cy = c.baseDepth;
             if (c.spec.shape === 'seabird') {
               // 괭이갈매기 등 수면 바닷새는 함께 유영 중이거나 유영 이후에도 잠수하지 않고 항상 물 위(수면)에 떠서 유영!
@@ -19650,8 +19628,11 @@ class SeaCreaturesManager {
             const prevX = curPos.x;
             const prevY = curPos.y;
             const prevZ = curPos.z;
+            if ((c._postSwimSmoothTimer || 0) > 0) {
+              c._postSwimSmoothTimer = Math.max(0, c._postSwimSmoothTimer - dt);
+            }
             const snapDistSq = (cx - curPos.x) * (cx - curPos.x) + (cz - curPos.z) * (cz - curPos.z);
-            if (!c._posSyncedOnce || snapDistSq > 18.0 * 18.0) {
+            if (!c._posSyncedOnce || ((c._postSwimSmoothTimer || 0) <= 0 && snapDistSq > 18.0 * 18.0)) {
               c._posSyncedOnce = true;
               curPos.set(cx, cy, cz);
               const initNextA = c.angle + (c.dir > 0 ? 0.05 : -0.05);
@@ -19667,7 +19648,8 @@ class SeaCreaturesManager {
             }
             if (this.activeSpace === 'public' && !c.isAmbientRealmCreature && c.spec && c.spec.shape !== 'seabird' && !c.penguinOnIce) {
               const curR = Math.hypot(curPos.x, curPos.z);
-              const minSeaR = Math.max(25.0, 22.8 + sizeScale * 1.4);
+              const deepEnoughHere = c._hasSwumWithPlayer && this._getCachedGroundY(c, curPos.x, curPos.z) < -1.6;
+              const minSeaR = deepEnoughHere ? 23.2 : Math.max(25.0, 22.8 + sizeScale * 1.4);
               if (curR < minSeaR) {
                 const pushA = curR > 0.01 ? Math.atan2(curPos.z, curPos.x) : (c.angle || 0);
                 curPos.x = Math.cos(pushA) * minSeaR;
@@ -20931,6 +20913,7 @@ class SeaCreaturesManager {
       const maxAllowedY = inAbyss ? -12.5 : (isAirborneBreach ? 4.2 : -0.35);
       const safeY = Math.min(maxAllowedY, Math.max(fGY + 0.42, tfy));
       const prevFishY = c.root.position.y;
+      const prevRotY = c.root.rotation.y;
       const dFish = Math.hypot(tfx - c.root.position.x, safeY - prevFishY, tfz - c.root.position.z);
       if (dFish > 10.0) {
         c.root.position.set(tfx, safeY, tfz);
@@ -20951,8 +20934,13 @@ class SeaCreaturesManager {
         c.root.rotation.x += (targetBreachPitch - c.root.rotation.x) * Math.min(1, dt * 9.5);
         c.root.rotation.z *= 0.85;
       } else {
-        c.root.rotation.x *= 0.85;
-        c.root.rotation.z *= 0.85;
+        let yawDelta = c.root.rotation.y - prevRotY;
+        while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+        while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+        const swimPitch = Math.max(-0.32, Math.min(0.32, -(c.root.position.y - prevFishY) / Math.max(0.016, dt) * 0.08));
+        const swimRoll = Math.max(-0.26, Math.min(0.26, -yawDelta / Math.max(0.016, dt) * 0.11));
+        c.root.rotation.x += (swimPitch - c.root.rotation.x) * Math.min(1, dt * 6.5);
+        c.root.rotation.z += (swimRoll - c.root.rotation.z) * Math.min(1, dt * 6.5);
       }
     } else if (faceMode) {
       // 다이버 정면 가까이에서 다이버를 바라보며 살랑살랑 머무름 (심해 빛 신호는 정면 약 2.2m)
@@ -21645,7 +21633,7 @@ class SeaCreaturesManager {
       const rawSin = Math.max(0, Math.sin(replyProg * Math.PI));
       replyEnv = Math.pow(rawSin, 0.72);
       if (c._glowReplyT > 0) {
-        replyGlow = 1.65 * replyEnv;
+        replyGlow = 1.20 * replyEnv;
       }
     }
 
@@ -21653,8 +21641,8 @@ class SeaCreaturesManager {
     if (inAbyss) {
       const breath = 0.5 + 0.5 * Math.sin((elapsed * Math.PI * 2.0) / 2.8 + (c.phase || 0));
       const isBoosting = Boolean(isSwimPartnerNow && (c._rideSpeedMult || 1) > 1.8);
-      const partnerGlow = (isBoosting ? 1.38 : 1.08) + 0.22 * breath;
-      const buddyGlow = 0.78 + 0.18 * breath;
+      const partnerGlow = (isBoosting ? 1.00 : 0.80) + 0.14 * breath;
+      const buddyGlow = 0.62 + 0.12 * breath;
       const followGlow = isSwimPartnerNow ? partnerGlow : (isBuddyNow ? buddyGlow : 0);
       bioGlowLevel = Math.max(followGlow, replyGlow);
     }
@@ -21668,10 +21656,10 @@ class SeaCreaturesManager {
         glowCol.set(this._getSpeciesAbyssGlowHex(c));
       }
 
-      // (A) 3D 생물 곡면 자체 머티리얼 발광(emissive)을 풍부하게 높여 탑승·유영·화답 시 입체 생체발광 구현
+      // (A) 3D 생물 곡면 자체 머티리얼 발광(emissive)을 차분하고 은은하게 적용
       const matEntries = this._ensureCreatureBioGlowMaterials(c);
-      const lerpFactor = Math.min(0.88, bioGlowLevel * 0.68);
-      const addEmissiveInt = bioGlowLevel * 0.95;
+      const lerpFactor = Math.min(0.76, bioGlowLevel * 0.56);
+      const addEmissiveInt = bioGlowLevel * 0.66;
       for (let i = 0; i < matEntries.length; i++) {
         const entry = matEntries[i];
         entry.mat.emissive.copy(entry.origEmissive).lerp(glowCol, lerpFactor);
