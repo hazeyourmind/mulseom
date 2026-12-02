@@ -13959,9 +13959,9 @@ class IslandOceanWorld {
 
     // 선내·갑판 10병 (① 보물상자·오크통 주변 4병 + ② 선장실 문턱·조타륜 갑판 4병 + ③ 선수 갑판 구석 2병)
     const shipDeckBottles = [
-      // ① 대선창 보물상자 주변 갑판 및 오크 나무통 옆 (4병)
+      // ① 대선창 보물상자 주변 갑판, 좌현 갑판 가장자리 및 오크 나무통 옆 (4병)
       [-0.56, -0.24, false, 0.35, 0],
-      [-0.44, -0.10, true, 1.18, 1],
+      [-0.92, 0.45, false, 0.96, 1],
       [0.54, 0.54, true, -0.74, 0],
       [0.64, 0.98, false, -0.42, 1],
       // ② 선장실 아치 입구 문턱 및 고물 조타륜 갑판 난간 아래 (4병)
@@ -13987,13 +13987,14 @@ class IslandOceanWorld {
       window.Game.BatchUtils.compactStaticGroup(staticShipGroup, { minBatchSize: 2, freezeStatic: true });
     }
 
-    // ④ 침몰선 우현 외벽·닻 사슬 아래 해저 모래 언덕 위에 반쯤 비스듬히 묻혀 빛나는 병편지 (4병)
+    // ④ 침몰선 우현 외벽·닻 사슬 아래 및 선미 격자창 아래 해저 모래 언덕 위에 반쯤 비스듬히 묻혀 빛나는 병편지 (5병)
     const seafloorBottleGroup = new THREE.Group();
     const seafloorHullRefs = [
       [1.95, 4.35, 1.12, -0.35, 0],
       [2.38, 3.25, -0.84, 0.42, 1],
       [2.52, 0.65, 0.68, -0.48, 0],
-      [2.15, -2.35, -1.25, 0.38, 1]
+      [2.15, -2.35, -1.25, 0.38, 1],
+      [0.0, -6.85, 0.44, -0.28, 0]
     ];
     for (let sb = 0; sb < seafloorHullRefs.length; sb++) {
       const [lx, lz, yaw, tiltZ, stIdx] = seafloorHullRefs[sb];
@@ -14015,6 +14016,90 @@ class IslandOceanWorld {
       window.Game.BatchUtils.compactStaticGroup(seafloorBottleGroup, { minBatchSize: 2, freezeStatic: true });
     }
     realm.add(seafloorBottleGroup);
+
+    // ⑤ 대표 유리병 편지 8곳 등록 (투명 클릭 히트 구체 + 은은한 황금·옥색 별빛 바닥 링)
+    shipRoot.updateMatrixWorld(true);
+    this._abyssLoreBottles = [];
+    const loreHitGeo = new THREE.SphereGeometry(0.45, 8, 8);
+    loreHitGeo.userData.sharedResource = true;
+    const loreHitMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    loreHitMat.userData.sharedResource = true;
+    const loreRingGeo = new THREE.RingGeometry(0.14, 0.21, 18);
+    loreRingGeo.userData.sharedResource = true;
+    const loreGoldRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    loreGoldRingMat.userData.sharedResource = true;
+    const loreJadeRingMat = new THREE.MeshBasicMaterial({
+      color: 0x5eead4,
+      transparent: true,
+      opacity: 0.54,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    loreJadeRingMat.userData.sharedResource = true;
+
+    const loreBottleSpecs = [
+      { kind: 'deck', lx: 0.54, lz: 0.54 },   // 0: ① 대선창 보물상자 옆
+      { kind: 'deck', lx: -0.56, lz: -0.24 }, // 1: ② 주 돛대 오크통 옆
+      { kind: 'deck', lx: -0.44, lz: -2.68 }, // 2: ③ 선장실 아치 입구 문턱
+      { kind: 'deck', lx: -0.52, lz: -4.48 }, // 3: ④ 선미 고물 갑판 조타륜 옆
+      { kind: 'deck', lx: -0.50, lz: 4.66 },  // 4: ⑤ 선수 상부 갑판
+      { kind: 'sand', lx: 1.95, lz: 4.35 },   // 5: ⑥ 우현 닻 사슬 아래 모래 언덕
+      { kind: 'sand', lx: 0.0, lz: -6.85 },   // 6: ⑦ 선미 발광 격자창 아래 모래밭
+      { kind: 'deck', lx: -0.92, lz: 0.45 }   // 7: ⑧ 대선창 좌현 갑판 가장자리
+    ];
+    for (let li = 0; li < loreBottleSpecs.length; li++) {
+      const sp = loreBottleSpecs[li];
+      let worldPos;
+      let baseRingPos;
+      if (sp.kind === 'deck') {
+        const dy = evalShipDeckY(sp.lx, sp.lz);
+        baseRingPos = shipRoot.localToWorld(new THREE.Vector3(sp.lx, dy + 0.025, sp.lz));
+        worldPos = shipRoot.localToWorld(new THREE.Vector3(sp.lx, dy + 0.14, sp.lz));
+      } else {
+        const probeW = shipRoot.localToWorld(new THREE.Vector3(sp.lx, 0, sp.lz));
+        const sandY = this._getRealmGroundHeight('sea_of_light', probeW.x, probeW.z);
+        baseRingPos = new THREE.Vector3(probeW.x, sandY + 0.055, probeW.z);
+        worldPos = new THREE.Vector3(probeW.x, sandY + 0.24, probeW.z);
+      }
+
+      const ringMesh = new THREE.Mesh(loreRingGeo, li % 2 === 0 ? loreGoldRingMat : loreJadeRingMat);
+      ringMesh.position.copy(baseRingPos);
+      ringMesh.rotation.x = -Math.PI * 0.5;
+      ringMesh.scale.setScalar(1.42);
+      ringMesh.renderOrder = 12;
+      ringMesh.userData = { noAutoCompact: true };
+      realm.add(ringMesh);
+
+      const hitMesh = new THREE.Mesh(loreHitGeo, loreHitMat);
+      hitMesh.position.copy(worldPos);
+      const bottleEntry = {
+        loreIndex: li,
+        worldPos: worldPos.clone(),
+        hitMesh,
+        ringMesh
+      };
+      hitMesh.userData = {
+        noAutoCompact: true,
+        isAbyssLoreBottle: true,
+        loreIndex: li,
+        bottleEntry
+      };
+      realm.add(hitMesh);
+      this._abyssLoreBottles.push(bottleEntry);
+    }
 
     // 9) 주 활대(yardArm) 및 앞 활대(foreYardArm) 아래로 선명하게 나부끼는 고대 2단 해풍 범포 돛
     const buildTatteredSailGeo = (leftVec, rightVec, baseDrop, segX, segY) => {
@@ -14511,6 +14596,45 @@ class IslandOceanWorld {
       return chest;
     }
     return null;
+  }
+
+  pickAbyssLoreBottle(raycaster, maxDist = 56) {
+    if (!raycaster || !raycaster.ray || this.activeSpace !== 'sea_of_light') return null;
+    const list = this._abyssLoreBottles;
+    if (!Array.isArray(list) || list.length === 0) return null;
+
+    const hitMeshes = [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].hitMesh) hitMeshes.push(list[i].hitMesh);
+    }
+    if (hitMeshes.length > 0 && typeof raycaster.intersectObjects === 'function') {
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+      if (hits && hits.length > 0 && hits[0].distance <= maxDist) {
+        const ud = hits[0].object && hits[0].object.userData;
+        if (ud && ud.bottleEntry) {
+          return { loreIndex: ud.bottleEntry.loreIndex, worldPos: ud.bottleEntry.worldPos.clone() };
+        }
+      }
+    }
+
+    const ray = raycaster.ray;
+    let best = null;
+    let bestProj = maxDist;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (!b || !b.worldPos) continue;
+      const vx = b.worldPos.x - ray.origin.x;
+      const vy = b.worldPos.y - ray.origin.y;
+      const vz = b.worldPos.z - ray.origin.z;
+      const proj = vx * ray.direction.x + vy * ray.direction.y + vz * ray.direction.z;
+      if (proj < 0 || proj > bestProj) continue;
+      const perpSq = (vx * vx + vy * vy + vz * vz) - proj * proj;
+      if (perpSq <= 0.56 * 0.56) {
+        bestProj = proj;
+        best = b;
+      }
+    }
+    return best ? { loreIndex: best.loreIndex, worldPos: best.worldPos.clone() } : null;
   }
 
   openAbyssShipChest() {
@@ -30100,11 +30224,7 @@ class IslandOceanWorld {
     sanctRealm.add(this.sanctuaryCustomFishGroup);
 
     this.publicOutingFishGroup = new THREE.Group();
-    if (this.realmGroups && this.realmGroups.public) {
-      this.realmGroups.public.add(this.publicOutingFishGroup);
-    } else {
-      this.scene.add(this.publicOutingFishGroup);
-    }
+    this.scene.add(this.publicOutingFishGroup);
   }
 
   _getClamCradleShellTexture() {
