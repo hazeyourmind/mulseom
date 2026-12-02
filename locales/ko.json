@@ -1550,7 +1550,7 @@
     "nick_aria": "바다 별명",
     "nick_invalid_reason": "욕설·비속어·부적절한 은어가 포함된 별명은 사용할 수 없어요.",
     "nick_invalid_title": "고운 별명을 지어 주세요",
-    "nick_placeholder": "별명 입력 (최대 10자)",
+    "nick_placeholder": "별명 입력 (최대 12자)",
     "nick_server_taken_desc": "꾸미기 창에서 언제든 다른 별명으로 바꿀 수 있어요.",
     "nick_server_taken_title": "'{prev}' 별명은 이미 사용 중이라 '{next}'(으)로 설정되었어요",
     "nick_taken_desc": "다른 별명을 입력하거나 [별명추천]을 눌러보세요.",

@@ -1550,7 +1550,7 @@
     "nick_aria": "Diver nickname",
     "nick_invalid_reason": "Profanity or inappropriate words cannot be used.",
     "nick_invalid_title": "Choose a kind nickname",
-    "nick_placeholder": "Nickname (max 10)",
+    "nick_placeholder": "Nickname (max 12)",
     "nick_server_taken_desc": "You can change it anytime in Customize.",
     "nick_server_taken_title": "'{prev}' is taken, so you were named '{next}'",
     "nick_taken_desc": "Try another nickname or tap [Random Name].",

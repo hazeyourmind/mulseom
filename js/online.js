@@ -735,8 +735,38 @@
     } catch (e) {}
     return false;
   }
+  var USER_INAPP_UA_RE = /(?:KAKAOTALK|Instagram|Barcelona|Threads|FBAN|FBAV|FB_IAB|NAVER\(|Line\/|TikTok|BytedanceWebview|musical_ly)/i;
+  var AUTOMATED_BOT_UA_RE = /(?:googlebot|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|storebot-google|bingbot|adidxbot|bingpreview|msnbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|applebot|naverbot|yeti|daumoa|facebookexternalhit|facebot|meta-externalagent|twitterbot|discordbot|slackbot|telegrambot|whatsapp|linkedinbot|pinterestbot|embedly|quora link preview|skypeuripreview|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|anthropic-ai|ccbot|perplexitybot|youbot|amazonbot|censysinspect|zgrab|uptimerobot|pingdom|statuscake|better stack|datadogsynthetics|gtmetrix|chrome-lighthouse|lighthouse|pagespeed|headlesschrome|phantomjs|prerender|screaming frog)/i;
+
+  function isAutomatedBotClient() {
+    try {
+      var allowWebdriver = false;
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('mulseom_admin_pw')) {
+          allowWebdriver = true;
+        }
+      } catch (e0) {}
+      try {
+        if (!allowWebdriver && typeof window !== 'undefined' && window.location && /[?&]allow_webdriver=1(?:&|$)/.test(String(window.location.search || ''))) {
+          allowWebdriver = true;
+        }
+      } catch (e1) {}
+      var nav = typeof navigator !== 'undefined' ? navigator : null;
+      if (nav && nav.webdriver === true && !allowWebdriver) {
+        return true;
+      }
+      var ua = String((nav && nav.userAgent) || '');
+      if (!ua) return false;
+      if (USER_INAPP_UA_RE.test(ua)) return false;
+      return AUTOMATED_BOT_UA_RE.test(ua);
+    } catch (e) {
+      return false;
+    }
+  }
+
   G.getAnonymousId = getOrCreateAnonymousId;
   G.isOperatorAccount = isOperatorBrowserFlag;
+  G.isAutomatedBotClient = isAutomatedBotClient;
 
   var SESSION_ACT_TRAIL_KEY = 'mulseom_act_trail_v2';
   var MAX_ACT_TRAIL_STEPS = 6;
@@ -872,6 +902,10 @@
     this._lastWalkWasFiller = false;
     this._hasAnyMeaningfulActivity = false;
     this._sawMovingOnce = false;
+    this._sawLookOrUiOnce = false;
+    this._lastLookNotifyAt = 0;
+    this._lookPromoteTimer = null;
+    this._clientCreatedAt = Date.now();
     this._loadSessionActTrail();
     this._lastActSampleAt = 0;
     this._lastExplicitActText = '';
@@ -888,6 +922,7 @@
     window.addEventListener('pagehide', onUnloadLeave);
     window.addEventListener('beforeunload', onUnloadLeave);
     var wakeOrProbeConnection = function (forceNow) {
+      if (isAutomatedBotClient()) return;
       var now = Date.now();
       if (!forceNow && now - (self._lastWakeCheckAt || 0) < 1200) return;
       self._lastWakeCheckAt = now;
@@ -983,7 +1018,13 @@
         this._lastMeaningfulState = String(parsed.lm || '').trim().slice(0, 48);
         if (this._actTrailTruncated || this._actTrail.length >= 2 || this._lastMeaningfulState) {
           this._hasAnyMeaningfulActivity = true;
-          this._sawMovingOnce = true;
+          var lastRestored = this._actTrail.length > 0 ? this._actTrail[this._actTrail.length - 1] : '';
+          if (lastRestored === '풍경감상') {
+            this._lastWalkWasFiller = true;
+            this._sawLookOrUiOnce = true;
+          } else {
+            this._sawMovingOnce = true;
+          }
           this._lastMeaningfulAt = Date.now();
         }
       }
@@ -1034,16 +1075,23 @@
     }
 
     if (options.isFiller) {
-      // 직전 스텝이 공간 진입일 때만 초기 산책을 기록해 핵심 체험 사이의 짧은 이동 노이즈를 억제
+      // '풍경감상' 필러 직후 짧은 산책이 시작되면 '산책' 필러로 자연 승격
+      if (last === '풍경감상' && step === '산책') {
+        trail[trail.length - 1] = '산책';
+        this._lastWalkWasFiller = true;
+        return true;
+      }
+      // 직전 스텝이 공간 진입일 때만 초기 산책·감상을 기록해 핵심 체험 사이의 짧은 노이즈를 억제
       if (last && !isTrailSpaceStep(last)) {
         return false;
       }
-    } else if (step === '산책' && last === '산책') {
+    } else if (step === '산책' && (last === '산책' || last === '풍경감상')) {
       // 20초 이상 긴 산책으로 승격
+      trail[trail.length - 1] = '산책';
       this._lastWalkWasFiller = false;
-      return false;
-    } else if (!isTrailSpaceStep(step) && last === '산책' && this._lastWalkWasFiller) {
-      // 짧은 이동 필러('산책') 직후 핵심 체험이 이어지면 '산책' 자리를 핵심 체험으로 교체
+      return last !== '산책';
+    } else if (!isTrailSpaceStep(step) && (last === '산책' || last === '풍경감상') && this._lastWalkWasFiller) {
+      // 짧은 이동·감상 필러('산책' / '풍경감상') 직후 핵심 체험이 이어지면 핵심 체험으로 교체
       trail[trail.length - 1] = step;
       this._lastWalkWasFiller = false;
       return true;
@@ -1108,6 +1156,56 @@
       this._saveSessionActTrail();
     }
     this._sampleUserActivityState(true);
+  };
+
+  MulseomOnlineClient.prototype._promoteLookActivityIfEligible = function (nowMs) {
+    var now = Number(nowMs) || Date.now();
+    if (!this._sawLookOrUiOnce) return false;
+    if (this._hasAnyMeaningfulActivity || this._sawMovingOnce) return false;
+    if (now - (this._clientCreatedAt || now) < 3000) return false;
+
+    this._hasAnyMeaningfulActivity = true;
+    if (!this._lastMeaningfulState) {
+      this._lastMeaningfulState = '풍경·파도 감상';
+      this._lastMeaningfulAt = now;
+    }
+    var space = String((this.selfState && this.selfState.space) || 'public');
+    var spaceShort = SPACE_SHORT_NAMES[space] || '메인해변';
+    if (!this._lastTrailSpace) {
+      this._lastTrailSpace = spaceShort;
+      this._pushActStep(spaceShort);
+    } else if (!Array.isArray(this._actTrail) || this._actTrail.length === 0) {
+      this._pushActStep(this._lastTrailSpace);
+    }
+    this._pushActStep('풍경감상', { isFiller: true });
+    this._saveSessionActTrail();
+    return true;
+  };
+
+  MulseomOnlineClient.prototype.notifyCameraOrUiLook = function () {
+    var now = Date.now();
+    if (now - (this._lastLookNotifyAt || 0) < 2000) return;
+    this._lastLookNotifyAt = now;
+    this._sawLookOrUiOnce = true;
+
+    if (this._hasAnyMeaningfulActivity || this._sawMovingOnce) return;
+
+    var stayMs = now - (this._clientCreatedAt || now);
+    if (stayMs >= 3000) {
+      if (this._promoteLookActivityIfEligible(now)) {
+        this._flushForegroundStay(true, 'look');
+      }
+    } else if (!this._lookPromoteTimer) {
+      var self = this;
+      var waitMs = Math.max(100, 3050 - stayMs);
+      this._lookPromoteTimer = setTimeout(function () {
+        self._lookPromoteTimer = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        if (self._promoteLookActivityIfEligible(Date.now())) {
+          self._flushForegroundStay(true, 'look');
+        }
+      }, waitMs);
+    }
   };
 
   MulseomOnlineClient.prototype._sampleUserActivityState = function (force) {
@@ -1318,7 +1416,7 @@
         if (this._pushActStep('산책', { isFiller: walkDurMs < 20000 })) trailDirty = true;
       }
       poseState = spaceShort === '내섬' ? '내 섬 둘러보는 중' : '해변 산책·이동 중';
-      if (!this._lastMeaningfulState || now - (this._lastCoreActionAt || 0) >= 10000) {
+      if (!this._lastMeaningfulState || this._lastMeaningfulState === '풍경·파도 감상' || now - (this._lastCoreActionAt || 0) >= 10000) {
         var walkM = spaceShort === '내섬' ? '내 섬 산책' : '해변 산책';
         if (this._lastMeaningfulState !== walkM) {
           this._lastMeaningfulState = walkM;
@@ -1329,6 +1427,11 @@
     } else {
       this._walkStartMs = 0;
       if (!this._idleStartMs) this._idleStartMs = now;
+      if (!this._hasAnyMeaningfulActivity && this._sawLookOrUiOnce && (now - (this._clientCreatedAt || now) >= 3000)) {
+        if (this._promoteLookActivityIfEligible(now)) {
+          trailDirty = false;
+        }
+      }
       var idleSec = Math.floor((now - this._idleStartMs) / 1000);
       if (!this._hasAnyMeaningfulActivity && !this._sawMovingOnce && !this._lastMeaningfulState) {
         poseState = '입장 직후 이동 없이 대기';
@@ -1434,7 +1537,8 @@
       if (initial.pose) this.selfState.pose = initial.pose;
     }
 
-    if (!this.wsBaseUrl) {
+    if (!this.wsBaseUrl || isAutomatedBotClient()) {
+      this.closedIntentionally = true;
       this._emitStatus('unconfigured');
       return;
     }
@@ -1449,6 +1553,10 @@
   };
 
   MulseomOnlineClient.prototype._openSocket = function () {
+    if (isAutomatedBotClient()) {
+      this._emitStatus('unconfigured');
+      return;
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -2660,6 +2768,10 @@
 
   MulseomOnlineClient.prototype.disconnect = function () {
     this.closedIntentionally = true;
+    if (this._lookPromoteTimer) {
+      clearTimeout(this._lookPromoteTimer);
+      this._lookPromoteTimer = null;
+    }
     var actInfo = this._sampleUserActivityState(true);
     this._flushForegroundStay(true, 'disconnect');
     this._stopPingLoop();

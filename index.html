@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=681" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=682" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=681" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=682" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=681" />
+  <link rel="manifest" href="manifest.json?v=682" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=681').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=682').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -142,9 +142,18 @@
         } catch (e) { vid = 'b' + Math.random().toString(36).slice(2, 12); }
         var isAdmin = false;
         try { isAdmin = !!sessionStorage.getItem('mulseom_admin_pw'); } catch (e) {}
+        var allowWebdriver = isAdmin;
+        try {
+          if (!allowWebdriver && L && /[?&]allow_webdriver=1(?:&|$)/.test(String(L.search || ''))) allowWebdriver = true;
+        } catch (e) {}
+        var inAppUa = /(?:KAKAOTALK|Instagram|Barcelona|Threads|FBAN|FBAV|FB_IAB|NAVER\(|Line\/|TikTok|BytedanceWebview|musical_ly)/i.test(ua);
+        var botUa = /(?:googlebot|adsbot-google|mediapartners-google|apis-google|google-inspectiontool|storebot-google|bingbot|adidxbot|bingpreview|msnbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|applebot|naverbot|yeti|daumoa|facebookexternalhit|facebot|meta-externalagent|twitterbot|discordbot|slackbot|telegrambot|whatsapp|linkedinbot|pinterestbot|embedly|quora link preview|skypeuripreview|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|oai-searchbot|chatgpt-user|claudebot|anthropic-ai|ccbot|perplexitybot|youbot|amazonbot|censysinspect|zgrab|uptimerobot|pingdom|statuscake|better stack|datadogsynthetics|gtmetrix|chrome-lighthouse|lighthouse|pagespeed|headlesschrome|phantomjs|prerender|screaming frog)/i.test(ua);
+        var isBot = Boolean((N.webdriver === true && !allowWebdriver) || (!inAppUa && botUa));
+        W.__mulseomIsBot = isBot;
         var t0 = Date.now();
         var sent = {};
         function send(stage, extra) {
+          if (isBot) return;
           if (sent[stage]) return;
           sent[stage] = 1;
           try {
@@ -252,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=681" />
+  <link rel="stylesheet" href="css/style.css?v=682" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=681" />
-  <link rel="preload" as="script" href="js/i18n.js?v=681" />
-  <link rel="preload" as="script" href="js/online.js?v=681" />
-  <link rel="preload" as="script" href="js/auth.js?v=681" />
-  <link rel="preload" as="script" href="js/sound.js?v=681" />
+  <link rel="preload" as="script" href="js/config.js?v=682" />
+  <link rel="preload" as="script" href="js/i18n.js?v=682" />
+  <link rel="preload" as="script" href="js/online.js?v=682" />
+  <link rel="preload" as="script" href="js/auth.js?v=682" />
+  <link rel="preload" as="script" href="js/sound.js?v=682" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=681" />
-  <link rel="preload" as="script" href="js/world.js?v=681" />
+  <link rel="preload" as="script" href="js/character.js?v=682" />
+  <link rel="preload" as="script" href="js/world.js?v=682" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -6184,7 +6193,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=681').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=682').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -7756,7 +7765,7 @@
 
     <div id="wardrobe-profile-strip" class="wardrobe-profile-strip">
       <div class="nickname-row">
-        <input id="nickname-input" class="nickname-input" type="text" maxlength="10" aria-label="바다 별명" data-i18n-aria="wardrobe.nick_aria" placeholder="별명 입력 (최대 10자)" data-i18n-placeholder="wardrobe.nick_placeholder" />
+        <input id="nickname-input" class="nickname-input" type="text" maxlength="12" aria-label="바다 별명" data-i18n-aria="wardrobe.nick_aria" placeholder="별명 입력 (최대 12자)" data-i18n-placeholder="wardrobe.nick_placeholder" />
         <button id="random-nick-btn" class="random-btn title-font" type="button" data-i18n="wardrobe.random_nick_btn">별명추천</button>
       </div>
     </div>
@@ -8575,10 +8584,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=681"></script>
-  <script src="js/i18n.js?v=681"></script>
-  <script src="js/online.js?v=681"></script>
-  <script src="js/auth.js?v=681"></script>
+  <script src="js/config.js?v=682"></script>
+  <script src="js/i18n.js?v=682"></script>
+  <script src="js/online.js?v=682"></script>
+  <script src="js/auth.js?v=682"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -8601,22 +8610,22 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=681"></script>
+  <script src="js/sound.js?v=682"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=681"></script>
+  <script src="js/character.js?v=682"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=681"></script>
+  <script src="js/world.js?v=682"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=681"></script>
+  <script src="js/species_data.js?v=682"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=681"></script>
+  <script src="js/creatures.js?v=682"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=681"></script>
+  <script src="js/features/ocean-lounge.js?v=682"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=681"></script>
-  <script src="js/main.js?v=681"></script>
+  <script src="js/features/cinematic-intro.js?v=682"></script>
+  <script src="js/main.js?v=682"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -8702,13 +8711,36 @@
               }
             };
 
-            // [v607] I18n.ready() 직렬 부트 대기 제거 — 로케일 JSON 도착 시 비블로킹으로 즉시 화면 반영
-            if (window.Game && window.Game.I18n && typeof window.Game.I18n.ready === 'function') {
-              window.Game.I18n.ready().then(function () {
-                if (window.oceanApp) {
+            // [v682] 해외(en/ja) 첫 입장은 선발송된 로케일 JSON을 최대 1200ms까지 대기 후 진입해 초기 한글 노출 차단 (ko는 0ms 즉시 실행)
+            var bootLang = window.__mulseomLang || 'ko';
+            var shouldWaitBootLocale = (bootLang === 'en' || bootLang === 'ja') &&
+              window.Game && window.Game.I18n && typeof window.Game.I18n.ready === 'function';
+            var launchScheduled = false;
+            var launchAfterLocaleGuard = function () {
+              if (launched || launchScheduled) return;
+              if (!shouldWaitBootLocale) {
+                launch();
+                return;
+              }
+              launchScheduled = true;
+              Promise.race([
+                Promise.resolve(window.Game.I18n.ready()).then(function () {
                   if (typeof window.Game.applyI18n === 'function') {
                     try { window.Game.applyI18n(document); } catch (e) {}
                   }
+                }, function () {}),
+                new Promise(function (resolve) { setTimeout(resolve, 1200); })
+              ]).then(function () {
+                launch();
+              });
+            };
+
+            if (window.Game && window.Game.I18n && typeof window.Game.I18n.ready === 'function') {
+              window.Game.I18n.ready().then(function () {
+                if (typeof window.Game.applyI18n === 'function') {
+                  try { window.Game.applyI18n(document); } catch (e) {}
+                }
+                if (window.oceanApp) {
                   if (typeof window.oceanApp.onLanguageChange === 'function' && typeof window.Game.I18n.getLang === 'function') {
                     try { window.oceanApp.onLanguageChange(window.Game.I18n.getLang()); } catch (e) {}
                   }
@@ -8720,9 +8752,9 @@
             var auth = window.Game && window.Game.CloudAuth;
             var bootPromise = window.__mulseomEarlyAuthBootPromise || (auth && typeof auth.boot === 'function' ? auth.boot() : null);
 
-            // 비로그인 일반 방문자는 네트워크 응답을 단 1ms도 기다리지 않고 즉시 3D 해변 시작!
+            // 비로그인 일반 방문자는 인증 응답을 기다리지 않고(en/ja는 로케일 가드만 거친 뒤) 곧바로 3D 해변 시작!
             if (!hasAuthHash && (!auth || (!auth.token && !auth._pendingSignupToken))) {
-              launch();
+              launchAfterLocaleGuard();
               return;
             }
 
@@ -8730,21 +8762,21 @@
             var watchdogMs = hasAuthHash ? 15000 : 2200;
             var bootWatchdog = setTimeout(function () {
               if (window.__mulseomWaitingSignupConfirm) return;
-              launch();
+              launchAfterLocaleGuard();
             }, watchdogMs);
 
             if (bootPromise && typeof bootPromise.then === 'function') {
               bootPromise.then(function () { return true; }, function () { return false; }).then(function () {
                 clearTimeout(bootWatchdog);
                 if (!launched) {
-                  launch();
+                  launchAfterLocaleGuard();
                 } else if (window.oceanApp && typeof window.oceanApp.applyLateBootLogin === 'function') {
                   window.oceanApp.applyLateBootLogin();
                 }
               });
             } else {
               clearTimeout(bootWatchdog);
-              launch();
+              launchAfterLocaleGuard();
             }
           });
         });
@@ -8786,7 +8818,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=681').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=682').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {
