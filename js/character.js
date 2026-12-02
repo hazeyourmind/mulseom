@@ -6247,8 +6247,8 @@ class CuteCharacter {
       }
       this.headGroup.rotation.x = dampRot(
         this.headGroup.rotation.x,
-        isRoastingMarsh ? 0.14 : ((isLandChairSit ? 0.12 : 0) + Math.sin(idleT * 0.6) * 0.045),
-        7
+        isRoastingMarsh ? -0.06 : ((isLandChairSit ? 0.12 : 0) + Math.sin(idleT * 0.6) * 0.045),
+        10
       );
       this.headGroup.rotation.y = dampRot(
         this.headGroup.rotation.y,
@@ -7229,7 +7229,7 @@ class CuteCharacter {
           rHandZ = 0.06;
 
           if (this.headGroup) {
-            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, 0.04 + eatFeedProgress * 0.06, 14);
+            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, 0.0, 14);
             this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.03, 14);
           }
           if (this.headMesh) {
@@ -7268,7 +7268,7 @@ class CuteCharacter {
             this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.02, 10);
           }
           if (this.headGroup) {
-            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, 0.06 + Math.max(0, chewGentle) * 0.035, 14);
+            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, Math.max(0, chewGentle) * 0.02, 14);
             this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, headSway * 0.055, 12);
           }
           if (this.headMesh) {
@@ -7283,20 +7283,26 @@ class CuteCharacter {
           this.setMarshmallowRoastState('off');
         }
       } else {
-        // 불에 구울 때는 스파클라처럼 손을 흔들지 않고 모닥불을 향해 꼬치를 가만히 내밀고 있음
+        // 불에 구울 때는 스파클라처럼 손을 흔들지 않고 모닥불을 향해 꼬치를 가만히 내밀며 반듯한 수평 정면을 응시함
         if (this.headMesh) {
           this.headMesh.scale.set(1, 1, 1);
         }
         if (isResting) {
-          this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.20, 10);
-          this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.09, 10);
-          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.38, 12);
+          this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.04, 10);
+          this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.04, 10);
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.24, 12);
           this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.06, 12);
           this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.10, 12);
         } else {
           this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.26, 12);
           this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.12, 12);
           this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.14, 12);
+        }
+        if (this.headGroup) {
+          const counterHeadX = isResting ? -0.06 : -0.02;
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, counterHeadX, 12);
+          this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y || 0, 0, 10);
+          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, 0, 10);
         }
         rElbowX = -0.22;
         rElbowZ = 0.08;
