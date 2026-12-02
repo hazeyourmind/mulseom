@@ -157,7 +157,7 @@
     "spot_rarity_goal": "{rarity} · 목표 친밀도 {maxAff}",
     "spot_unknown_friend": "#{no} 아직 못 만난 친구",
     "subtitle": "수집 {found}/{total}종 · 💡 등록된 바다 생물이나 [내 물고기] 카드를 누르면 언제든 내 곁으로 부를 수 있어요!",
-    "subtitle_default": "친밀도를 채워 112종 도감을 완성하고 단짝 친구와 함께 헤엄쳐요",
+    "subtitle_default": "친밀도를 채워 98종 도감을 완성하고 단짝 친구와 함께 헤엄쳐요",
     "tag_out": "외출",
     "tag_protected": "보호종",
     "tag_wild": "독립",
@@ -189,15 +189,19 @@
     "title_abyss_70": "심해의 단짝 친구",
     "title_explorer_20": "초보 바다탐험가",
     "title_guardian_50": "산호초 수호자",
-    "title_master_98": "전설의 바다 마스터"
+    "title_master_98": "전설의 바다 마스터",
+    "hint_template_abyss": "발견 힌트: {hint} (심해 안식처에서 쓰다듬기(+1)·함께 유영(+10)·빛 신호·별모래 선물(+30)로 친밀도 {maxAff}을 채우면 도감에 등록돼요!)",
+    "beach_no_abyss_toast": "해변 물고기는 깊은 심해로 데려올 수 없어요. 내 반려물고기만 함께 오갈 수 있어요!",
+    "abyss_no_beach_toast": "심해 생물은 밝은 해변 바다로 올라올 수 없어요. 심해 안식처에서 불러보세요!"
   },
   "book_tabs": {
     "all": "전체 ({n})",
-    "fish": "바다·심해어 ({n})",
+    "fish": "해변 물고기·게 ({n})",
     "invert_jelly": "게·문어·해파리 ({n})",
     "mammal_shark": "고래·상어·거북 ({n})",
     "my_custom": "내 물고기 ({n})",
-    "owned": "단짝·수집 ({n})"
+    "owned": "단짝·수집 ({n})",
+    "abyss": "심해 생물 ({n})"
   },
   "channel": {
     "already_here": "이미 {name}에 접속 중이에요",

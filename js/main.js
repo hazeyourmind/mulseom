@@ -30975,21 +30975,22 @@ class OceanMetaverseApp {
     const catalog = (window.Game.FISH_CATALOG || []).filter(f => f && !f.isStaticCoral && f.category !== 'coral');
     const ownedCount = catalog.filter(f => this.creaturesMgr.isSpeciesDiscovered(f.id)).length;
     const customEntries = this._getBookCustomFishEntries();
+    const isAbyssFn = id => Boolean(this.creaturesMgr && typeof this.creaturesMgr.isAbyssNativeSpecies === 'function' && this.creaturesMgr.isAbyssNativeSpecies(id));
 
     tabsWrap.querySelectorAll('.book-tab').forEach(btn => {
       const f = btn.getAttribute('data-filter');
-      if (f === 'all') btn.textContent = mulseomT('book_tabs.all', { n: catalog.length }, `전체 (${catalog.length})`);
-      else if (f === 'owned') btn.textContent = mulseomT('book_tabs.owned', { n: ownedCount }, `단짝·수집 (${ownedCount})`);
-      else if (f === 'my_custom') btn.textContent = mulseomT('book_tabs.my_custom', { n: customEntries.length }, `내 물고기 (${customEntries.length})`);
+      if (f === 'all') btn.textContent = mulseomT('book_tabs.all', { n: catalog.length }, '전체 (' + catalog.length + ')');
+      else if (f === 'owned') btn.textContent = mulseomT('book_tabs.owned', { n: ownedCount }, '단짝·수집 (' + ownedCount + ')');
+      else if (f === 'my_custom') btn.textContent = mulseomT('book_tabs.my_custom', { n: customEntries.length }, '내 물고기 (' + customEntries.length + ')');
       else if (f === 'mammal_shark') {
-        const cnt = catalog.filter(x => x.category === 'mammal' || x.category === 'shark').length;
-        btn.textContent = mulseomT('book_tabs.mammal_shark', { n: cnt }, `고래·상어·거북 (${cnt})`);
+        const cnt = catalog.filter(x => !isAbyssFn(x.id) && (x.category === 'mammal' || x.category === 'shark' || x.shape === 'otter')).length;
+        btn.textContent = mulseomT('book_tabs.mammal_shark', { n: cnt }, '고래·상어·거북 (' + cnt + ')');
       } else if (f === 'fish') {
-        const cnt = catalog.filter(x => x.category === 'fish' || x.category === 'korea').length;
-        btn.textContent = mulseomT('book_tabs.fish', { n: cnt }, `바다·심해어 (${cnt})`);
-      } else if (f === 'invert_jelly') {
-        const cnt = catalog.filter(x => x.category === 'invert' || x.category === 'jelly').length;
-        btn.textContent = mulseomT('book_tabs.invert_jelly', { n: cnt }, `게·문어·해파리 (${cnt})`);
+        const cnt = catalog.filter(x => !isAbyssFn(x.id) && x.category !== 'mammal' && x.category !== 'shark' && x.shape !== 'otter').length;
+        btn.textContent = mulseomT('book_tabs.fish', { n: cnt }, '해변 물고기·게 (' + cnt + ')');
+      } else if (f === 'abyss') {
+        const cnt = catalog.filter(x => isAbyssFn(x.id)).length;
+        btn.textContent = mulseomT('book_tabs.abyss', { n: cnt }, '심해 생물 (' + cnt + ')');
       }
     });
   }
@@ -31605,11 +31606,18 @@ class OceanMetaverseApp {
     affBox.appendChild(affHead);
     affBox.appendChild(affTrack);
 
+    const isAbyssSp = Boolean(
+      this.creaturesMgr &&
+      typeof this.creaturesMgr.isAbyssNativeSpecies === 'function' &&
+      this.creaturesMgr.isAbyssNativeSpecies(fish.id)
+    );
     const desc = document.createElement('p');
     desc.className = 'fish-edu-box';
     desc.textContent = discovered
       ? fish.eduDesc
-      : mulseomT('book.hint_template', { hint: fish.hint, maxAff });
+      : (isAbyssSp
+          ? mulseomT('book.hint_template_abyss', { hint: fish.hint, maxAff }, '발견 힌트: ' + fish.hint + ' (심해 안식처에서 쓰다듬기(+1)·함께 유영(+10)·빛 신호·별모래 선물(+30)로 친밀도 ' + maxAff + '을 채우면 도감에 등록돼요!)')
+          : mulseomT('book.hint_template', { hint: fish.hint, maxAff }));
 
     const realPhotoMeta = (isKoreaSpecial && window.Game && window.Game.KOREA_SPECIES_REAL_PHOTOS)
       ? window.Game.KOREA_SPECIES_REAL_PHOTOS[fish.id]
@@ -31754,19 +31762,14 @@ class OceanMetaverseApp {
             document.getElementById('book-modal').classList.add('hidden');
             return;
           }
-          const isAbyssSp = Boolean(
-            this.creaturesMgr &&
-            typeof this.creaturesMgr.isAbyssNativeSpecies === 'function' &&
-            this.creaturesMgr.isAbyssNativeSpecies(fish.id)
-          );
           if (this.activeSpace === 'sea_of_light' && !isAbyssSp) {
             if (this.sound) this.sound.playPop();
-            this.showToast('🌊', '해변 물고기는 깊은 심해로 데려올 수 없어요. 내 아기물고기만 함께 오갈 수 있어요!', '');
+            this.showToast('🌊', mulseomT('book.beach_no_abyss_toast', null, '해변 물고기는 깊은 심해로 데려올 수 없어요. 내 반려물고기만 함께 오갈 수 있어요!'), '');
             return;
           }
           if (this.activeSpace !== 'sea_of_light' && isAbyssSp) {
             if (this.sound) this.sound.playPop();
-            this.showToast('🌌', '심해 생물은 밝은 해변 바다로 올라올 수 없어요. 내 아기물고기만 함께 오갈 수 있어요!', '');
+            this.showToast('🌌', mulseomT('book.abyss_no_beach_toast', null, '심해 생물은 밝은 해변 바다로 올라올 수 없어요. 심해 안식처에서 불러보세요!'), '');
             return;
           }
           const summoned = this.creaturesMgr.setBuddyBySpecies(fish.id);
@@ -31847,15 +31850,16 @@ class OceanMetaverseApp {
     const activeBuddyId = this.creaturesMgr.buddyCreature ? this.creaturesMgr.buddyCreature.speciesId : null;
     const customEntries = this._getBookCustomFishEntries();
 
+    const isAbyssFn = id => Boolean(this.creaturesMgr && typeof this.creaturesMgr.isAbyssNativeSpecies === 'function' && this.creaturesMgr.isAbyssNativeSpecies(id));
     const catalogList = (window.Game.FISH_CATALOG || []).filter(fish => {
       if (!fish || fish.isStaticCoral || fish.category === 'coral') return false;
       if (filterTag === 'my_custom') return false;
       const isDisc = this.creaturesMgr.isSpeciesDiscovered(fish.id);
       if (filterTag === 'all') return true;
       if (filterTag === 'owned') return isDisc;
-      if (filterTag === 'mammal_shark') return fish.category === 'mammal' || fish.category === 'shark';
-      if (filterTag === 'fish') return fish.category === 'fish' || fish.category === 'korea';
-      if (filterTag === 'invert_jelly') return fish.category === 'invert' || fish.category === 'jelly';
+      if (filterTag === 'abyss') return isAbyssFn(fish.id);
+      if (filterTag === 'mammal_shark') return !isAbyssFn(fish.id) && (fish.category === 'mammal' || fish.category === 'shark' || fish.shape === 'otter');
+      if (filterTag === 'fish') return !isAbyssFn(fish.id) && fish.category !== 'mammal' && fish.category !== 'shark' && fish.shape !== 'otter';
       return fish.category === filterTag;
     });
 

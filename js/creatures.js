@@ -13706,14 +13706,14 @@ class SeaCreaturesManager {
     ]);
 
     const dolphinPodSet = new Set(['finlessporpoise', 'indo_dolphin', 'commondolphin', 'pink_sakura_dolphin', 'galaxy_dolphin']);
-    const cetaceanPairSet = new Set(['beluga', 'orca', 'minkewhale', 'humpback', 'graywhale', 'spermwhale', 'bluewhale', 'narwhal', 'starlight_narwhal', 'legend_rainbow_whale']);
+    const cetaceanPairSet = new Set(['beluga', 'orca', 'minkewhale', 'humpback', 'graywhale', 'spermwhale', 'bluewhale', 'starlight_narwhal', 'legend_rainbow_whale']);
     const isOceanDiet = Boolean(
       this.world &&
       typeof this.world._isOceanRideAndFantasyBiomeFeatureOn === 'function' &&
       this.world._isOceanRideAndFantasyBiomeFeatureOn()
     );
 
-    // 심해(deep) 및 외양 대형종 생태계 개체 수 테이블: 개발계에서는 대형 고래·상어·가오리를 종당 1마리(혹등·은하수돌고래만 2마리)로 감축하여 조우 감동과 시야 확보!
+    // 외해(deep) 대형종 생태계 개체 수 테이블: 대형 고래·상어·가오리를 종당 1마리(혹등·은하수돌고래·벨루가만 2마리)로 유지하여 조우 감동과 시야 확보!
     const deepAbundanceMap = isOceanDiet
       ? {
           manta: 1,
@@ -13728,7 +13728,6 @@ class SeaCreaturesManager {
           minkewhale: 1,
           graywhale: 1,
           beluga: 2,
-          narwhal: 1,
           starlight_narwhal: 1,
           legend_rainbow_whale: 1,
           galaxy_dolphin: 2,
@@ -13736,17 +13735,10 @@ class SeaCreaturesManager {
           sunfish: 1,
           hammerhead: 1,
           thresher: 1,
-          greatwhite: 1,
+          whiteshark: 1,
           sawshark: 1,
-          coelacanth: 1,
-          barreleye: 1,
-          vampiresquid: 1,
-          combjelly: 1,
           sturgeon: 1,
           leatherback: 1,
-          angler: 2,
-          dumbooctopus: 2,
-          phantom_queen_jelly: 1,
           kelpgrouper: 1,
           snowcrab: 1,
           redkingcrab: 2,
@@ -13754,43 +13746,35 @@ class SeaCreaturesManager {
         }
       : {
           // 1) 만타가오리 & 대형 가오리 편대
-          manta: 4,                  // 대왕만타가오리: 1마리 -> 4마리
-          aurora_emperor_manta: 3,   // 오로라 황제만타: 2마리 -> 3마리
-          spottedeagle: 3,           // 점박이매가오리: 심해 초입~외양 3마리
-          skate: 4,                  // 심해 홍어: 4마리
-          stingray: 3,               // 노랑가오리: 3마리
+          manta: 4,
+          aurora_emperor_manta: 3,
+          spottedeagle: 3,
+          skate: 4,
+          stingray: 3,
 
-          // 2) 고래류 (심해에서 자주 마주치는 웅장한 고래 가족·무리)
-          humpback: 4,               // 혹등고래: 2마리 -> 4마리 (어미+아기 2가족)
-          bluewhale: 3,              // 대왕고래: 1마리 -> 3마리
-          spermwhale: 3,             // 향유고래: 2마리 -> 3마리
-          orca: 3,                   // 범고래: 2마리 -> 3마리
-          minkewhale: 3,             // 밍크고래: 2마리 -> 3마리
-          graywhale: 3,              // 귀신고래: 2마리 -> 3마리
-          beluga: 3,                 // 벨루가: 2마리 -> 3마리
-          narwhal: 3,                // 일각고래: 1마리 -> 3마리
-          starlight_narwhal: 2,      // 별빛일각고래: 1마리 -> 2마리
-          legend_rainbow_whale: 2,   // 전설 무지개고래: 1마리 -> 2마리
-          galaxy_dolphin: 3,         // 은하수 돌고래: 2마리 -> 3마리
+          // 2) 고래류
+          humpback: 4,
+          bluewhale: 3,
+          spermwhale: 3,
+          orca: 3,
+          minkewhale: 3,
+          graywhale: 3,
+          beluga: 3,
+          starlight_narwhal: 2,
+          legend_rainbow_whale: 2,
+          galaxy_dolphin: 3,
 
-          // 3) 고래상어·대형 외양 상어·개복치·산갈치
-          whaleshark: 3,             // 고래상어: 1마리 -> 3마리
-          sunfish: 3,                // 개복치: 1마리 -> 3마리
-          hammerhead: 3,             // 귀상어: 1마리 -> 3마리
-          thresher: 2,               // 환도상어: 1마리 -> 2마리
-          greatwhite: 2,             // 백상아리: 1마리 -> 2마리
-          sawshark: 3,               // 톱상어: 2마리 -> 3마리
-          coelacanth: 2,             // 실러캔스: 외해 심해 2마리
-          sturgeon: 2,               // 철갑상어: 2마리
-          leatherback: 3,            // 장수거북: 2마리 -> 3마리
+          // 3) 고래상어·대형 외양 상어·개복치·장수거북
+          whaleshark: 3,
+          sunfish: 3,
+          hammerhead: 3,
+          thresher: 2,
+          whiteshark: 2,
+          sawshark: 3,
+          sturgeon: 2,
+          leatherback: 3,
 
-          // 4) 심해 고유 생물
-          angler: 4,
-          dumbooctopus: 4,
-          barreleye: 2,
-          vampiresquid: 2,
-          combjelly: 3,
-          phantom_queen_jelly: 3,    // 심해 여왕해파리: 2마리 -> 3마리
+          // 4) 깊은 암초·바닥 서식종
           kelpgrouper: 3,
           snowcrab: 3,
           redkingcrab: 3,
@@ -13811,6 +13795,7 @@ class SeaCreaturesManager {
     };
 
     const spawnSingleSpec = (spec) => {
+      if (!spec || this.isAbyssNativeSpecies(spec.id)) return;
       const zKey = spec.depthZone || 'reef';
       zoneIndexMap[zKey] = (zoneIndexMap[zKey] || 0) + 1;
       const slot = zoneIndexMap[zKey];
@@ -13942,8 +13927,8 @@ class SeaCreaturesManager {
         ? (isOceanDiet ? 1 : 2)
         : isJellyLike
         ? (isOceanDiet
-            ? (spec.id === 'moonjelly' || spec.id === 'clione' ? 2 : 1)
-            : (spec.id === 'moonjelly' || spec.id === 'clione' ? 4 : (spec.sizeScale <= 1.25 ? 3 : 2)))
+            ? (spec.id === 'moonjelly' ? 2 : 1)
+            : (spec.id === 'moonjelly' ? 4 : (spec.sizeScale <= 1.25 ? 3 : 2)))
         : boostedSchoolCnt > 1
         ? boostedSchoolCnt
         : isOceanDiet
@@ -14109,7 +14094,7 @@ class SeaCreaturesManager {
       'damselfish', 'chromis', 'mandarinfish', 'boxfish', 'cleanerwrasse',
       'jejudamselfish', 'bluerobinfish'
     ]);
-    const deepCoralVisitors = new Set(['dumbooctopus', 'barreleye', 'angler']);
+    const deepCoralVisitors = new Set();
 
     const pickBestAnchor = (list, x, z, preferredKind, penaltyStep = 4.0) => {
       if (!list.length) return null;
@@ -14186,27 +14171,6 @@ class SeaCreaturesManager {
             c.root.position.set(hideout.x + Math.sin(outAng) * 3.8, Math.min(-1.2, c.baseDepth + 0.9), hideout.z + Math.cos(outAng) * 3.8);
           }
           c.root.rotation.y = rYaw;
-          continue;
-        }
-      }
-
-      // 심해 발광 산호 정원 주변에 모이는 심해 자유 유영종(덤보문어·앵무조개·초롱아귀 일부 개체)
-      if (c.depthZone === 'deep' && deepCoralVisitors.has(sid) && c.copyIdx % 2 === 0 && deepCoralAnchors.length) {
-        const dAnc = pickBestAnchor(deepCoralAnchors, pos.x, pos.z, null, 2.2);
-        if (dAnc) {
-          c.coralClusterAnchor = dAnc;
-          c.restAnchor = dAnc;
-          c.ecoPhaseOffset = (i * 3.3) % 25.0;
-          const rOff = 1.25 + (c.copyIdx % 4) * 0.65;
-          const ang = c.angle;
-          const rx = dAnc.x + Math.cos(ang) * rOff;
-          const rz = dAnc.z + Math.sin(ang) * rOff;
-          const gY = this.world.getGroundHeight(rx, rz);
-          c.centerOffset = { x: dAnc.x, z: dAnc.z };
-          c.orbitR = 4.6 + (c.copyIdx % 3) * 1.5;
-          const ry = Math.min(-10.5, Math.max(gY + 0.85, (dAnc.y || gY + 1.0) + 0.65));
-          c.baseDepth = ry;
-          c.root.position.set(rx, ry, rz);
           continue;
         }
       }
@@ -18443,7 +18407,7 @@ class SeaCreaturesManager {
       'sunfish', 'coelacanth', 'hammerhead', 'thresher'
     ]);
     if (giantShapes.has(sh)) return true;
-    if (sid === 'leatherback' || sid === 'greatwhite' || sid === 'giantmanta' || sid === 'auroramanta') return true;
+    if (sid === 'leatherback' || sid === 'whiteshark' || sid === 'greatwhite' || sid === 'giantmanta' || sid === 'auroramanta') return true;
     if ((sh === 'shark' || sh === 'manta' || sh === 'turtle') && (rawScale >= 1.75 || effectiveScale >= 1.85)) return true;
     return (rawScale >= 2.1 || effectiveScale >= 2.2);
   }

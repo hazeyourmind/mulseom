@@ -157,7 +157,7 @@
     "spot_rarity_goal": "{rarity} · Goal Affinity {maxAff}",
     "spot_unknown_friend": "#{no} Undiscovered Friend",
     "subtitle": "Collected {found}/{total} · 💡 Tap any discovered creature or [My Fish] card to call it to your side anytime!",
-    "subtitle_default": "Build affinity to complete all 112 species and swim with your buddies",
+    "subtitle_default": "Build affinity to complete all 98 species and swim with your buddies",
     "tag_out": "Out",
     "tag_protected": "Protected",
     "tag_wild": "Wild",
@@ -189,15 +189,19 @@
     "title_abyss_70": "Abyss Buddy",
     "title_explorer_20": "Rookie Ocean Explorer",
     "title_guardian_50": "Coral Reef Guardian",
-    "title_master_98": "Legendary Ocean Master"
+    "title_master_98": "Legendary Ocean Master",
+    "hint_template_abyss": "Hint: {hint} (In the Abyss Sanctuary, pet (+1), swim together (+10), send light signals, or gift Starsand (+30) to reach {maxAff} affinity!)",
+    "beach_no_abyss_toast": "Beach sea creatures cannot dive into the deep Abyss. Only your custom pet fish can travel both ways!",
+    "abyss_no_beach_toast": "Abyssal creatures cannot come up to the bright beach sea. Summon them inside the Abyss Sanctuary!"
   },
   "book_tabs": {
     "all": "All ({n})",
-    "fish": "Ocean & Deep Sea ({n})",
+    "fish": "Beach Fish & Crabs ({n})",
     "invert_jelly": "Crabs · Octopus · Jellyfish ({n})",
     "mammal_shark": "Whales · Sharks · Turtles ({n})",
     "my_custom": "My Fish ({n})",
-    "owned": "Collected ({n})"
+    "owned": "Collected ({n})",
+    "abyss": "Abyssal Life ({n})"
   },
   "channel": {
     "already_here": "Already connected to {name}",
@@ -1802,7 +1806,7 @@
         "indo_dolphin": [
           "Jeju Indo-Pacific Bottlenose Dolphin",
           "Protected Marine Species · Jeju Resident",
-          "Open & Deep Sea Border Blue Trails",
+          "Jeju Coast & Outer Blue Migration Route",
           "Slices briskly through the waves in playful pods off Jeju.",
           "The bottlenose dolphin leaped into a joyful somersault!",
           "A treasured dolphin living in family groups around Jeju Island. Highly intelligent, they communicate with one another using signature whistles."
@@ -1857,9 +1861,9 @@
         ],
         "spermwhale": [
           "Sperm Whale",
-          "Deep-Dive Champion Mammal",
-          "Upper Deep Sea Trench",
-          "Dives into the abyss with a huge, square-shaped head.",
+          "Open-Ocean Dive Champion Mammal",
+          "Outer Deep Ocean Migration Routes",
+          "Dives into the deep ocean with a huge, square-shaped head.",
           "The sperm whale sent curious clicking echolocation pings!",
           "A master diver descending 2,000 meters on a single breath to hunt giant squid—even spotted in the deep waters of Korea's East Sea."
         ],
@@ -1938,7 +1942,7 @@
         "leatherback": [
           "Leatherback Sea Turtle",
           "World's Largest Sea Turtle · Endangered",
-          "Open Sea & Deep Trench Crossings",
+          "Outer Deep Ocean Migration Routes",
           "A majestic dark leathery shell lined with raised ridges.",
           "The leatherback nodded slowly with deep-ocean wisdom!",
           "The largest turtle on Earth, clad in smooth leathery skin instead of a hard shell. It dives deep to feast on its favorite meal—jellyfish."
@@ -2090,7 +2094,7 @@
         "sturgeon": [
           "Sturgeon",
           "Living Fossil · Endangered Wildlife",
-          "Deep Bottom Trench Crossing",
+          "Deep Offshore Sandy Seafloor",
           "Armored along its back and flanks with five rows of bony scutes.",
           "The sturgeon swept its whiskers calmly with ancient dignity!",
           "Despite its Korean name ending in \"shark,\" it is an ancient bony fish unchanged since dinosaur times, sensing prey with four chin barbels."
@@ -2298,7 +2302,7 @@
         "angler": [
           "Deep-Sea Anglerfish",
           "Teal Lantern-Bearer of the Abyss",
-          "Near Deep Sea Trench Floor",
+          "Abyss Sanctuary · Trench Floor & Shipwreck",
           "Shines a glowing mint-teal lantern dangling before its brow.",
           "The anglerfish lit the dark deep with its shimmering lure!",
           "Partnering with glowing bacteria in the pitch-black abyss, this mysterious explorer carries its own living lantern."
@@ -2321,8 +2325,8 @@
         ],
         "redkingcrab": [
           "East Sea Red King Crab",
-          "Armored Captain of the Deep",
-          "Deep Trench Rocky Floor",
+          "Armored Captain of the Deep East Sea",
+          "Deep East Sea Rocky Floor",
           "Spiny crimson carapace and mighty armored claws.",
           "The king crab snapped its strong claws proudly in greeting!",
           "A large cold-water crustacean of the deep East Sea—surprisingly sporting three pairs of walking legs rather than the usual four!"
@@ -2378,7 +2382,7 @@
         "dumbooctopus": [
           "Deep-Sea Dumbo Octopus",
           "Ear-Flapping Fairy of the Abyss",
-          "Lower Deep Sea Trench",
+          "Abyss Sanctuary · Glowing Coral Garden",
           "Flies gently by flapping baby-elephant ear fins on its head!",
           "The dumbo octopus flapped both ear fins with a sweet grin!",
           "Lacking even an ink sac in its peaceful deep home, this rosy fairy hovers gracefully by flapping its adorable ear-like fins."
@@ -2465,11 +2469,11 @@
         ],
         "clione": [
           "Sea Angel (Clione)",
-          "Winged Crystal Fairy Under the Ice",
-          "Cold Northern Drift Ice Waters",
-          "Clear body cradling a warm crimson heart and fluttering wings.",
+          "Winged Crystal Fairy of the Glowing Abyss",
+          "Abyss Sanctuary · Above Glowing Coral Garden",
+          "Cradles a warm crimson heart and flutters tiny wings above the glowing abyssal garden!",
           "The sea angel fluttered its tiny wings with a glowing heart!",
-          "A shell-less swimming sea snail whose wing-like feet beat gracefully beneath icy waters—earning the name Sea Angel."
+          "A shell-less swimming sea snail whose wing-like feet beat gracefully above glowing abyssal blooms—earning the name Sea Angel."
         ],
         "seabunny": [
           "Sea Bunny",
@@ -2602,10 +2606,10 @@
         "star_cushion_coral": [
           "Milky Way Star-Cushion Coral",
           "Periwinkle Star-Flowers of the Deep",
-          "Outer Blue Migration Route & Abyss Entrance",
+          "Outer Blue Migration Route Floor",
           "Soft periwinkle cushions speckled with glowing star polyps.",
           "The star-cushion coral shimmered softly in serene ripples!",
-          "Delicate star polyps twinkling gently across quiet sands leading toward the Abyss Sanctuary."
+          "Delicate star polyps twinkling gently across quiet sands along the Outer Blue Migration Route."
         ],
         "pearl_clownfish": [
           "Snow-Pearl Clownfish",
@@ -2674,34 +2678,66 @@
         "galaxy_dolphin": [
           "Milky Way Starlight Dolphin",
           "Legendary Phantasm · Night-Sea Constellation Guide",
-          "Outer Blue Migration Route & Abyss Sanctuary",
+          "Outer Blue Migration Route",
           "Midnight-indigo back dotted with glowing Milky Way constellations.",
           "The starlight dolphin traced a meteor trail of teal stardust!",
-          "Gliding through the deep night sea and Abyss Sanctuary, swimming alongside it feels like soaring together through outer space."
+          "Gliding through the deep night sea and outer ocean, swimming alongside it feels like soaring together through outer space."
         ],
         "phantom_queen_jelly": [
           "Abyssal Phantom Queen Jellyfish",
           "Legendary Deep Queen · Bioluminescent Cyan Veil",
-          "Heart of the Abyss Sanctuary",
+          "Abyss Sanctuary · Deepest Central Canopy",
           "Vast luminous-cyan royal bell trailing ethereal glowing ribbons.",
           "The phantom queen bloomed with luminous cyan waves across the night sea!",
           "Ruler of the deepest Abyss Sanctuary, lighting the nocturnal water with tranquil bioluminescent curtains."
         ],
         "aurora_emperor_manta": [
           "Aurora Emperor Manta Ray",
-          "Legendary Deep Flyer · Aurora-Wing Monarch",
-          "Outer Blue Migration Route & Abyss Sanctuary",
+          "Legendary Outer-Ocean Flyer · Aurora-Wing Monarch",
+          "Outer Blue Migration Route",
           "Teal aurora ribbons ripple along midnight-violet carpet wings!",
           "The aurora manta wrapped you in a sweeping wake of starlight!",
-          "Monarch of nocturnal rays gliding across the Abyss Sanctuary and deep outer routes, scattering glowing plankton like swirling galaxies."
+          "Monarch of nocturnal rays gliding across deep outer night-sea routes, scattering glowing plankton like swirling galaxies."
         ],
         "legend_rainbow_whale": [
           "Legendary Rainbow Guardian Whale",
           "Supreme Legend · Seven-Color Guardian of the Sea",
-          "Outer Deep Sea & Abyss Sanctuary",
+          "Outer Deep Ocean Migration Routes",
           "Seven-color rainbow auroras flow across pearly angel-wing fins!",
           "The rainbow whale sang a wondrous rainbow blessing across the sea!",
-          "Ancient guardian of Mulseom's waters—granting companionship only to true friends who reach 1,000 affinity through patient care."
+          "Ancient guardian of Mulseom's waters—granting companionship only to true friends who reach 240 affinity through patient care."
+        ],
+        "barreleye": [
+          "Barreleye (Spookfish)",
+          "Crystal-Domed Deep-Sea Astronomer",
+          "Abyss Sanctuary · Shipwreck & Glowing Canyon",
+          "Two emerald-green tubular eyes glow brightly inside its crystal-clear forehead dome!",
+          "The barreleye rolled its glowing emerald eyes inside its glass dome to greet you!",
+          "A wondrous deep-sea fish with a completely transparent fluid-filled head dome, allowing its emerald tubular eyes to look straight upward for faint silhouettes!"
+        ],
+        "coelacanth": [
+          "Coelacanth",
+          "400-Million-Year Living Fossil of the Abyss",
+          "Abyss Sanctuary · Shipwreck Forecourt & Reef Trench",
+          "Armored in deep cobalt metallic scales with white star-spots and limb-like lobed fins!",
+          "The ancient coelacanth rowed its lobed fins in a stately rhythm and bowed deeply!",
+          "A legendary living fossil older than the dinosaurs! It glides gracefully through deep canyons by rowing its eight fleshy lobed fins in alternating diagonal pairs."
+        ],
+        "vampiresquid": [
+          "Vampire Squid",
+          "Velvet-Cloaked Gentleman of Crimson Starlight",
+          "Abyss Sanctuary · Mid-Water Glowing Canyon",
+          "Spreads a rich crimson velvet cloak like an umbrella and sparkles crimson starlight from its arm tips!",
+          "The vampire squid unfurled its velvet cloak like a flower and shimmered with crimson starlight!",
+          "Despite its dramatic name, this gentle deep-sea friend never hunts—it peacefully dines on marine snow and flashes ruby bioluminescence from its arm tips!"
+        ],
+        "combjelly": [
+          "Rainbow Comb Jelly",
+          "Deep-Sea Jewel of Flowing Neon Rainbows",
+          "Abyss Sanctuary · Glowing Currents Canopy",
+          "Rainbow neon waves ripple continuously along eight ciliary comb rows on its crystal body!",
+          "The rainbow comb jelly twirled and sent waves of seven-colored neon light!",
+          "A completely stingless, gentle ctenophore whose eight rows of microscopic ciliary combs diffract light into mesmerizing, real-time waves of rainbow neon!"
         ]
       },
       "realPhotos": {
