@@ -765,7 +765,8 @@ function sanitizePose(raw) {
     fx: sw ? clampNum(p.fx, -450, 450, 0) : 0,
     fy: sw ? clampNum(p.fy, -120, 80, -1.5) : 0,
     fz: sw ? clampNum(p.fz, -450, 450, 0) : 0,
-    fr: sw ? clampNum(p.fr, -6.5, 6.5, 0) : 0
+    fr: sw ? clampNum(p.fr, -6.5, 6.5, 0) : 0,
+    lt: Math.max(0, Math.min(31, Math.floor(Number(p.lt) || 0)))
   };
 }
 
@@ -2554,6 +2555,7 @@ export class MulseomRoom extends DurableObject {
         prevPose.tf !== nextPose.tf ||
         prevPose.sw !== nextPose.sw ||
         prevPose.sm !== nextPose.sm ||
+        prevPose.lt !== nextPose.lt ||
         Math.hypot((nextPose.x || 0) - (prevPose.x || 0), (nextPose.z || 0) - (prevPose.z || 0)) > 1.2;
       if (!stateOrStopChanged && now - session.lastPoseAt < 55) return;
       session.lastPoseAt = now;
@@ -2846,7 +2848,7 @@ export class MulseomRoom extends DurableObject {
         t: 'peer_act',
         id: session.id,
         s: session.space || 'public',
-        a: msg.a === 'gift' ? 'gift' : 'pet',
+        a: msg.a === 'gift' ? 'gift' : (msg.a === 'glow' ? 'glow' : 'pet'),
         f
       };
       this._broadcast(
