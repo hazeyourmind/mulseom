@@ -131,7 +131,6 @@
       'book-modal',
       'spots-modal',
       'sound-mixer-modal',
-      'friends-modal',
       'photo-modal',
       'mochi-shop-modal',
       'photo-studio-modal',
