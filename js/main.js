@@ -965,23 +965,49 @@ class CuteCameraController {
 
     const unclampedY = rawY + this._groundLift;
     this.camera.position.set(rawX, unclampedY, rawZ);
+    let hardMinY = -Infinity;
     if (typeof this.groundClampFn === 'function') {
-      const hardMinY = this.groundClampFn(this.camera.position.x, this.camera.position.z);
-      if (Number.isFinite(hardMinY) && this.camera.position.y < hardMinY) {
-        this.camera.position.y = hardMinY;
+      const computedMinY = this.groundClampFn(this.camera.position.x, this.camera.position.z);
+      if (Number.isFinite(computedMinY)) {
+        hardMinY = computedMinY;
+        if (this.camera.position.y < hardMinY) {
+          this.camera.position.y = hardMinY;
+        }
       }
     }
-    if (appState !== 'underwater' && this.camera.position.y < 0.48) {
-      this.camera.position.y = 0.48;
-    }
-    if (
-      appState === 'underwater' &&
-      appInst &&
-      appInst._forceUnderwaterCamUntil &&
-      this._nowMs() * 0.001 < appInst._forceUnderwaterCamUntil &&
-      this.camera.position.y > -0.32
-    ) {
-      this.camera.position.y = -0.32;
+    if (appState !== 'underwater') {
+      const safeAirMinY = Number.isFinite(hardMinY) ? Math.max(hardMinY, 0.48) : 0.48;
+      if (this.camera.position.y < safeAirMinY) {
+        this.camera.position.y = safeAirMinY;
+      }
+    } else {
+      const inSubmergeSnap = Boolean(
+        appInst &&
+        appInst._forceUnderwaterCamUntil &&
+        this._nowMs() * 0.001 < appInst._forceUnderwaterCamUntil
+      );
+      const isSurfaceSpace = !appInst || !appInst.activeSpace || appInst.activeSpace === 'public' || appInst.activeSpace === 'my_sanctuary';
+      if (isSurfaceSpace) {
+        if (Number.isFinite(hardMinY) && hardMinY > -0.36) {
+          // 등 뒤 카메라 위치가 해변 모래언덕·얕은 여울이라 지형을 뚫지 않고는 수면 아래로 갈 수 없는 경우 물 밖 안전 높이(>=0.48) 유지
+          const aboveShoreY = Math.max(hardMinY, 0.48);
+          if (this.camera.position.y < aboveShoreY) {
+            this.camera.position.y = aboveShoreY;
+          }
+        } else if (inSubmergeSnap) {
+          // 충분한 수심(hardMinY <= -0.36)에서 잠수 전환 직후 수면 경계 데드존에 걸리지 않도록 수면 아래(-0.36 이하)로 즉시 안착
+          if (this.camera.position.y > -0.36) {
+            this.camera.position.y = Number.isFinite(hardMinY) ? Math.max(hardMinY, -0.36) : -0.36;
+          }
+        } else if (this.camera.position.y > -0.32 && this.camera.position.y < 0.44) {
+          // 수면(y=0) 근처 어중간한 높이(-0.32 ~ +0.44)에서 화면이 반으로 갈라지는 현상(Waterline Clipping) 원천 차단
+          if (rawY < 0.16 || this.camera.position.y < 0.16) {
+            this.camera.position.y = Number.isFinite(hardMinY) ? Math.max(hardMinY, -0.36) : -0.36;
+          } else {
+            this.camera.position.y = Math.max(0.48, this.camera.position.y);
+          }
+        }
+      }
     }
     if (typeof this.ceilClampFn === 'function') {
       const hardMaxY = this.ceilClampFn(this.camera.position.x, this.camera.position.z);
@@ -3073,7 +3099,7 @@ class OceanMetaverseApp {
       const gY = (this.world && typeof this.world.getGroundHeight === 'function')
         ? this.world.getGroundHeight(cx, cz)
         : -0.5;
-      const terrainMin = (Number.isFinite(gY) ? gY : -0.5) + (this.isUnderwater ? 0.24 : 0.42);
+      const terrainMin = (Number.isFinite(gY) ? gY : -0.5) + (this.isUnderwater ? 0.30 : 0.42);
       return (this.waterState !== 'underwater') ? Math.max(terrainMin, 0.48) : terrainMin;
     };
     this.controls.ceilClampFn = null;
@@ -29564,7 +29590,7 @@ class OceanMetaverseApp {
       this._forceUnderwaterCamUntil = 0;
     } else if (nextState === 'underwater' && prevState !== 'underwater') {
       this._stayOnSurfaceByUser = false;
-      this._forceUnderwaterCamUntil = performance.now() * 0.001 + 1.5;
+      this._forceUnderwaterCamUntil = performance.now() * 0.001 + 0.9;
       if (typeof this.swimDepthOffset !== 'number' || this.swimDepthOffset > -1.85) {
         this.swimDepthOffset = -2.2;
       }
@@ -29582,10 +29608,13 @@ class OceanMetaverseApp {
         if (this.playerPos && this.controls.target) {
           this.controls.target.set(this.playerPos.x, this.playerPos.y + 0.75, this.playerPos.z);
         }
-        const uwPhi = Math.max(1.58, this.controls.targetPhi || 1.58);
+        const uwPhi = Math.max(1.62, this.controls.targetPhi || 1.62);
         this.controls.targetPhi = Math.min(this.controls.maxPolarAngle || (Math.PI * 0.88), uwPhi);
-        if (this.controls.phi < 1.54) {
-          this.controls.phi = 1.56;
+        if (this.controls.phi < 1.60) {
+          this.controls.phi = 1.62;
+        }
+        if (this.camera && typeof this.controls.update === 'function') {
+          this.controls.update(0.016);
         }
       }
     }
@@ -29597,7 +29626,10 @@ class OceanMetaverseApp {
       this.world._waterTransitionGraceFrames = 2;
     }
 
-    document.getElementById('underwater-overlay').classList.toggle('active', nextState === 'underwater');
+    const uwOverlayEl = document.getElementById('underwater-overlay');
+    if (uwOverlayEl) {
+      uwOverlayEl.classList.toggle('active', Boolean(this._isViewUnderwater() && !this.isWardrobeOpen));
+    }
     this._updateSanctuaryHUD();
 
     const depthRatio = nextState === 'underwater' ? Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 2) / 28) : 0;
@@ -33071,11 +33103,11 @@ class OceanMetaverseApp {
             this._setWaterState('land');
           }
         }
-      } else if (groundY < -0.68 && this.waterState === 'land') {
-        this.swimDepthOffset = Math.min(-2.1, Math.max(groundY + 0.65, -2.5));
-        this._setWaterState('underwater');
-      } else if (groundY < -1.05 && this.waterState === 'surface' && !this._stayOnSurfaceByUser && !isFollowingSeabird) {
-        this.swimDepthOffset = Math.min(-2.1, Math.max(groundY + 0.65, -2.5));
+      } else if (groundY < -0.54 && this.waterState === 'land') {
+        this._surfaceEnteredAt = performance.now() * 0.001;
+        this._setWaterState('surface');
+      } else if (groundY < -1.72 && this.waterState === 'surface' && !this._stayOnSurfaceByUser && !isFollowingSeabird) {
+        this.swimDepthOffset = Math.min(-2.1, Math.max(groundY + 0.78, -2.5));
         this._setWaterState('underwater');
       } else if (groundY > -0.32 && this.waterState !== 'land' && !isPenguinClimbArc) {
         if (isSwimTogetherActive) {
@@ -33089,11 +33121,11 @@ class OceanMetaverseApp {
         }
       }
     } else if (this.activeSpace === 'my_sanctuary') {
-      if (groundY < -0.65 && this.waterState === 'land') {
-        this.swimDepthOffset = Math.min(-2.0, Math.max(groundY + 0.65, -2.4));
-        this._setWaterState('underwater');
-      } else if (groundY < -1.05 && this.waterState === 'surface' && !this._stayOnSurfaceByUser && !isFollowingSeabird) {
-        this.swimDepthOffset = Math.min(-2.0, Math.max(groundY + 0.65, -2.4));
+      if (groundY < -0.52 && this.waterState === 'land') {
+        this._surfaceEnteredAt = performance.now() * 0.001;
+        this._setWaterState('surface');
+      } else if (groundY < -1.65 && this.waterState === 'surface' && !this._stayOnSurfaceByUser && !isFollowingSeabird) {
+        this.swimDepthOffset = Math.min(-2.0, Math.max(groundY + 0.76, -2.4));
         this._setWaterState('underwater');
       } else if (groundY > -0.30 && this.waterState !== 'land') {
         if (isSwimTogetherActive || this.sanctuarySwimWithFishSession) {
@@ -34461,10 +34493,7 @@ class OceanMetaverseApp {
   _isViewUnderwater() {
     if (this.activeSpace !== 'public' && this.activeSpace !== 'my_sanctuary') return true;
     if (!this.isUnderwater) return false;
-    if (this._forceUnderwaterCamUntil && performance.now() * 0.001 < this._forceUnderwaterCamUntil) {
-      return true;
-    }
-    if (this.camera && this.camera.position && this.camera.position.y > 0.12) {
+    if (!this.camera || !this.camera.position || this.camera.position.y > -0.14) {
       return false;
     }
     return true;

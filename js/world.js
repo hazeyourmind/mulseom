@@ -2956,7 +2956,7 @@ class IslandOceanWorld {
       polygonOffset: true,
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
-      side: THREE.DoubleSide
+      side: THREE.FrontSide
     });
     if (isFantasyBiome) {
       applyAdditiveCausticFog(this.causticFloorMat, 'mulseom_caustic_add_fog_v1');
@@ -2978,7 +2978,7 @@ class IslandOceanWorld {
       polygonOffset: true,
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
-      side: THREE.DoubleSide
+      side: THREE.FrontSide
     });
     if (isFantasyBiome) {
       applyAdditiveCausticFog(this.causticFloorMat2, 'mulseom_caustic_add_fog_v2');
