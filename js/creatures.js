@@ -1579,9 +1579,9 @@ class SeaCreaturesManager {
             const easeS = uSkirt * uSkirt * (3 - 2 * uSkirt);
             const neckPinchEdge = 1.0 - 0.082 * Math.exp(-Math.pow((0.48 - 0.455) / 0.072, 2.0));
             const bellEdgeR = 0.014 + 0.215 * Math.sin(Math.PI * 0.60) * neckPinchEdge;
-            const skirtFlare = 0.228 * Math.sin(Math.min(1, uSkirt * 1.12) * Math.PI * 0.56);
-            // 8줄 두툼한 근육질 원통 다리 기둥 능선(+0.046 * armRib)과 팽팽한 박쥐 날개 초승달 스캘럽 막
-            const ridgeProm = (0.046 + 0.082 * Math.pow(uSkirt, 1.45)) * armRib * smooth01(0.06, 0.92, uSkirt);
+            const skirtFlare = 0.138 * Math.sin(Math.min(1, uSkirt * 1.08) * Math.PI * 0.52);
+            // 우아하게 아래로 드리워진 벨벳 다리 능선과 부드러운 초승달 스캘럽 막 (과도한 옆퍼짐 억제)
+            const ridgeProm = (0.036 + 0.058 * Math.pow(uSkirt, 1.45)) * armRib * smooth01(0.06, 0.92, uSkirt);
             const webScallopIn = 0.032 * Math.pow(valley, 1.35) * Math.pow(uSkirt, 1.5);
             const tipOut = uSkirt > 0.74 ? Math.sin(((uSkirt - 0.74) / 0.26) * Math.PI * 0.65) * 0.032 * armRib : 0;
             const rr = bellEdgeR + skirtFlare + ridgeProm - webScallopIn + tipOut;
@@ -1590,7 +1590,7 @@ class SeaCreaturesManager {
             const yy = 0.10 - 0.40 * Math.pow(uSkirt, 0.94) - armDrop + batArchUp;
             return [rr, yy];
           }
-          // 덤보문어: 세로로 도톰하고 귀여운 아기 문어 돔 머리 + 깊은 반달 스캘럽 물갈퀴 + 위로 도르르 말린 다리 끝
+          // 덤보문어: 세로로 도톰하고 귀여운 아기 문어 돔 머리 + 포근하게 이어지는 아담한 종 모양 치마 + 끝단 컬
           if (sVal <= 0.54) {
             const uBell = sVal / 0.54;
             const dome = Math.sin(Math.pow(uBell, 0.70) * Math.PI * 0.60);
@@ -1601,8 +1601,8 @@ class SeaCreaturesManager {
           const uSkirt = (sVal - 0.54) / 0.46;
           const easeS = uSkirt * uSkirt * (3 - 2 * uSkirt);
           const bellEdgeR = 0.014 + 0.220 * Math.sin(Math.PI * 0.60);
-          const skirtFlare = 0.148 * Math.sin(Math.min(1, uSkirt * 1.14) * Math.PI * 0.56);
-          const lobeR = (0.038 + 0.072 * Math.pow(uSkirt, 1.55)) * armRib * smooth01(0.10, 0.94, uSkirt);
+          const skirtFlare = 0.088 * Math.sin(Math.min(1, uSkirt * 1.08) * Math.PI * 0.52);
+          const lobeR = (0.030 + 0.052 * Math.pow(uSkirt, 1.50)) * armRib * smooth01(0.10, 0.94, uSkirt);
           const scallopIn = 0.026 * Math.pow(valley, 1.3) * Math.pow(uSkirt, 1.4);
           const curlOut = uSkirt > 0.72 ? Math.sin(((uSkirt - 0.72) / 0.28) * Math.PI * 0.88) * (0.016 + 0.052 * armRib) : 0;
           const rr = bellEdgeR + skirtFlare + lobeR - scallopIn + curlOut;
@@ -1641,21 +1641,21 @@ class SeaCreaturesManager {
 
         let i0 = 0, w0 = 1, i1 = 0, w1 = 0, i2 = 0, w2 = 0, i3 = 0, w3 = 0;
         if (!isInner) {
-          if (s <= 0.46) {
+          if (s <= 0.34) {
             i0 = 0; w0 = 1;
-          } else if (s <= 0.68) {
-            const blend = smooth01(0.46, 0.68, s);
+          } else if (s <= 0.64) {
+            const blend = smooth01(0.34, 0.64, s);
             i0 = 0; w0 = 1 - blend;
             i1 = base0; w1 = blend * wK0;
             i2 = base1; w2 = blend * wK1;
-          } else if (s <= 0.86) {
-            const blend = smooth01(0.68, 0.86, s);
+          } else if (s <= 0.85) {
+            const blend = smooth01(0.64, 0.85, s);
             i0 = base0; w0 = (1 - blend) * wK0;
             i1 = base1; w1 = (1 - blend) * wK1;
             i2 = mid0; w2 = blend * wK0;
             i3 = mid1; w3 = blend * wK1;
           } else {
-            const blend = smooth01(0.86, 1.0, s);
+            const blend = smooth01(0.85, 1.0, s);
             i0 = mid0; w0 = (1 - blend) * wK0;
             i1 = mid1; w1 = (1 - blend) * wK1;
             i2 = tip0; w2 = blend * wK0;
@@ -8566,18 +8566,18 @@ class SeaCreaturesManager {
 
         const midBone = new THREE.Bone();
         midBone.rotation.order = 'YXZ';
-        midBone.position.set(0, -0.115, 0.115);
+        midBone.position.set(0, -0.142, 0.094);
         baseBone.add(midBone);
 
         const tipBone = new THREE.Bone();
         tipBone.rotation.order = 'YXZ';
-        tipBone.position.set(0, -0.095, 0.115);
+        tipBone.position.set(0, -0.095, 0.088);
         midBone.add(tipBone);
 
         // 각 다리 안쪽·아랫면 곡선을 따라 앙증맞게 줄지어 달린 입체 백진주 빨판 구슬 4개
         const midSuckers = [
-          [0, -0.030, 0.028, 0.017],
-          [0, -0.078, 0.072, 0.016]
+          [0, -0.032, 0.024, 0.017],
+          [0, -0.086, 0.060, 0.016]
         ];
         for (let si = 0; si < midSuckers.length; si++) {
           const [sx, sy, sz, sr] = midSuckers[si];
@@ -8587,8 +8587,8 @@ class SeaCreaturesManager {
           midBone.add(suckerPearl);
         }
         const tipSuckers = [
-          [0, -0.022, 0.032, 0.015],
-          [0, -0.052, 0.074, 0.013]
+          [0, -0.022, 0.026, 0.015],
+          [0, -0.052, 0.062, 0.013]
         ];
         for (let si = 0; si < tipSuckers.length; si++) {
           const [sx, sy, sz, sr] = tipSuckers[si];
@@ -8736,32 +8736,32 @@ class SeaCreaturesManager {
 
         const baseBone = new THREE.Bone();
         baseBone.rotation.order = 'YXZ';
-        baseBone.position.set(sinK * 0.205, -0.135, cosK * 0.205);
+        baseBone.position.set(sinK * 0.202, -0.128, cosK * 0.202);
         baseBone.rotation.set(0, thetaK, 0);
         baseBone.userData.baseRotY = thetaK;
         mantleRoot.add(baseBone);
 
         const midBone = new THREE.Bone();
         midBone.rotation.order = 'YXZ';
-        midBone.position.set(0, -0.14, 0.145);
+        midBone.position.set(0, -0.215, 0.128);
         baseBone.add(midBone);
 
         const tipBone = new THREE.Bone();
         tipBone.rotation.order = 'YXZ';
-        tipBone.position.set(0, -0.13, 0.155);
+        tipBone.position.set(0, -0.190, 0.104);
         midBone.add(tipBone);
 
         // 우산 꼭짓점 너머로 가늘고 유려하게 뻗어 나오는 실제 흡혈오징어 끝단 채찍 실촉수(Cirri)
         if (this._geos.vampireArmTipGeo) {
           const cirrus = new THREE.Mesh(this._geos.vampireArmTipGeo, cirrusMat);
-          cirrus.position.set(0, -0.015, 0.055);
+          cirrus.position.set(0, -0.022, 0.020);
           tipBone.add(cirrus);
         }
 
         // 실촉수 끝단에 세련되고 섬세한 별빛처럼 맺히는 생체발광 광점(Photophores)
         const orb = new THREE.Mesh(this._geos.sphereLow, tipGlowMat);
         orb.scale.setScalar(0.018);
-        orb.position.set(0, -0.222, 0.188);
+        orb.position.set(0, -0.232, 0.153);
         orb.userData = { glowRole: 'vamp_orb', glowIdx: k, noAutoCompact: true, baseScale: 0.018 };
         tipBone.add(orb);
 
@@ -17694,13 +17694,15 @@ class SeaCreaturesManager {
                 }
 
                 const isBellCephalopod = shAbyss === 'dumbo' || shAbyss === 'vampiresquid';
-                const bellCloseThrust = isBellCephalopod
-                  ? this._getCephalopodBellCloseAmt(typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : (elapsed * 3.0 + c.phase))
+                const bellBaseFreq = shAbyss === 'vampiresquid' ? 0.48 : 0.54;
+                const bellPhaseT = typeof c.tailPhaseAcc === 'number' ? c.tailPhaseAcc : (elapsed * 3.0 + c.phase);
+                const bellFluidThrust = isBellCephalopod
+                  ? this._getCephalopodBellWave(bellPhaseT * bellBaseFreq)
                   : 0;
                 const pulseMod = (isSwimmingTogether || isSchoolWithSwimPartner)
                   ? (1.55 + 0.12 * Math.sin(elapsed * 1.2 + c.phase))
                   : (isBellCephalopod
-                      ? (0.84 + 0.34 * Math.max(-0.6, bellCloseThrust))
+                      ? (0.86 + 0.24 * bellFluidThrust)
                       : (0.82 + 0.24 * Math.sin(elapsed * 0.72 + c.phase)));
                 curSpeedMult = pulseMod;
                 c._curSpeedMult = curSpeedMult;
@@ -18175,16 +18177,16 @@ class SeaCreaturesManager {
               anim.finR.rotation.set(-1.50 + feather, flap, -0.14);
             }
           } else if (c.spec.shape === 'dumbo' || c.spec.shape === 'vampiresquid') {
-            // 심해 덤보문어 & 흡혈오징어: 2단 귀 날개의 8자 유영 파동(상하 날갯짓 + 앞뒤 피칭 페더링 + 날개 끝 지연 웨이브)!
-            const ePhase = t * 0.88;
-            const flapZ = Math.sin(ePhase) * 0.44;
-            const pitchX = Math.cos(ePhase) * 0.28;
-            const sweepY = Math.sin(ePhase * 0.5) * 0.14;
+            // 심해 덤보문어 & 흡혈오징어: 느긋하고 우아한 2단 귀 날개 유체 파동(깊은 날개 끝 위상 지연)
+            const ePhase = t * 0.62;
+            const flapZ = Math.sin(ePhase) * 0.38;
+            const pitchX = Math.cos(ePhase) * 0.22;
+            const sweepY = Math.sin(ePhase * 0.5) * 0.12;
             anim.finL.rotation.set(pitchX, sweepY, flapZ);
             anim.finR.rotation.set(pitchX, -sweepY, -flapZ);
             if (anim.earTipL && anim.earTipR) {
-              const tipFlap = Math.sin(ePhase - 0.92) * 0.38;
-              const tipPitch = Math.cos(ePhase - 0.72) * 0.20;
+              const tipFlap = Math.sin(ePhase - 1.15) * 0.36;
+              const tipPitch = Math.cos(ePhase - 0.95) * 0.18;
               anim.earTipL.rotation.set(tipPitch, 0, tipFlap);
               anim.earTipR.rotation.set(tipPitch, 0, -tipFlap);
             }
@@ -19454,15 +19456,15 @@ class SeaCreaturesManager {
             anim.finR.rotation.z = -cuddle;
           }
         } else if (c.spec.shape === 'dumbo' || c.spec.shape === 'vampiresquid') {
-          const ePhase = t * 0.88;
-          const flapZ = Math.sin(ePhase) * 0.44;
-          const pitchX = Math.cos(ePhase) * 0.28;
-          const sweepY = Math.sin(ePhase * 0.5) * 0.14;
+          const ePhase = t * 0.62;
+          const flapZ = Math.sin(ePhase) * 0.38;
+          const pitchX = Math.cos(ePhase) * 0.22;
+          const sweepY = Math.sin(ePhase * 0.5) * 0.12;
           anim.finL.rotation.set(pitchX, sweepY, flapZ);
           anim.finR.rotation.set(pitchX, -sweepY, -flapZ);
           if (anim.earTipL && anim.earTipR) {
-            const tipFlap = Math.sin(ePhase - 0.92) * 0.38;
-            const tipPitch = Math.cos(ePhase - 0.72) * 0.20;
+            const tipFlap = Math.sin(ePhase - 1.15) * 0.36;
+            const tipPitch = Math.cos(ePhase - 0.95) * 0.18;
             anim.earTipL.rotation.set(tipPitch, 0, tipFlap);
             anim.earTipR.rotation.set(tipPitch, 0, -tipFlap);
           }
@@ -19545,66 +19547,98 @@ class SeaCreaturesManager {
     }
   }
 
-  _getCephalopodBellCloseAmt(t) {
-    const uCyc = (((t * 0.24) % 1) + 1) % 1;
-    if (uCyc < 0.34) {
-      // 힘찬 수축·오므리기: -1.0 -> +1.0
-      return -Math.cos((uCyc / 0.34) * Math.PI);
-    }
-    if (uCyc < 0.52) {
-      // 오므린 유선형 튤립·총알 자세로 활강: +1.0 -> +0.84
-      return 1.0 - 0.16 * ((uCyc - 0.34) / 0.18);
-    }
-    if (uCyc < 0.86) {
-      // 우산 망토 활짝 펼치기: +0.84 -> -1.0
-      return -0.08 + 0.92 * Math.cos(((uCyc - 0.52) / 0.34) * Math.PI);
-    }
-    // 활짝 편 우산 유영 유지: -1.0
-    return -1.0;
+  _getCephalopodBellWave(p) {
+    // 정지 구간·모서리 0% 무한 미분 가능(C∞) 비대칭 수중 실크 조화파
+    return (Math.sin(p) + 0.26 * Math.sin(2.0 * p - 0.70)) * 0.82;
   }
 
   _animateCephalopodBellSwim(c, anim, t, curSpeedMult, dt) {
     if (!c || !anim) return;
-    const isVamp = c.spec && c.spec.shape === 'vampiresquid';
+    const isVamp = Boolean(c.spec && c.spec.shape === 'vampiresquid');
     const isHover = Boolean(c.aiBehavior === 'hovering' || (typeof curSpeedMult === 'number' && curSpeedMult < 0.32));
-    const closeAmt = isHover
-      ? (-0.55 + 0.35 * Math.sin(t * 0.55))
-      : this._getCephalopodBellCloseAmt(t);
+    const stepDt = typeof dt === 'number' && dt > 0 ? dt : 0.016;
+
+    const baseFreq = isVamp ? 0.48 : 0.54;
+    const w0 = t * baseFreq;
+    const targetAmp = isHover ? 0.55 : 1.0;
+    const prevAmp = typeof c._bellAmpScale === 'number' ? c._bellAmpScale : targetAmp;
+    const ampScale = prevAmp + (targetAmp - prevAmp) * Math.min(1, stepDt * 3.5);
+    c._bellAmpScale = ampScale;
 
     if (anim.octoArms && anim.octoArms.length) {
       for (let k = 0; k < anim.octoArms.length; k++) {
         const oa = anim.octoArms[k];
         if (!oa || !oa.base) continue;
-        const subtleRipple = Math.sin(t * 0.95 + k * 0.78) * 0.025;
+
+        // 8개 다리 둘레 방향 자연 파동 시차 + 뿌리 -> 중간 -> 끝단 3단 물 저항 지연(Follow-Through S-Wave)
+        const armOffset = Math.sin(oa.baseRotY) * 0.32 + Math.cos(oa.baseRotY * 2.0) * 0.15;
+        const wBase = w0 + armOffset;
+        const wMid = wBase - 0.92;
+        const wTip = wBase - 1.88;
+
+        const fBase = this._getCephalopodBellWave(wBase) * ampScale;
+        const fMid = this._getCephalopodBellWave(wMid) * ampScale;
+        const fTip = this._getCephalopodBellWave(wTip) * ampScale;
+
         if (isVamp) {
-          // 흡혈오징어: closeAmt=+1(원통 튤립 접힘 +0.46/+0.24/-0.10) <-> closeAmt=-1(우산 활짝 펼침 -0.44/-0.26/-0.18) + 실촉수 잔물결
-          oa.base.rotation.set(0.01 + 0.45 * closeAmt + subtleRipple, oa.baseRotY, 0);
-          if (oa.mid) oa.mid.rotation.set(-0.01 + 0.25 * closeAmt, 0, 0);
+          // 흡혈오징어: 과도한 우산 뒤집힘 없이 둥근 벨벳 종 곡선(-0.16 rad 내외) <-> 유연한 튤립 물방울(+0.36 rad) S-리본 파동
+          oa.base.rotation.set(
+            0.10 + 0.26 * fBase,
+            oa.baseRotY + Math.sin(wBase * 0.65 + k * 0.9) * 0.055,
+            Math.cos(wBase * 0.65 + k) * 0.04
+          );
+          if (oa.mid) {
+            oa.mid.rotation.set(
+              0.08 + 0.22 * fMid,
+              Math.sin(wMid * 0.7 + k) * 0.045,
+              Math.cos(wMid - 0.5 + k * 0.8) * 0.055
+            );
+          }
           if (oa.tip) {
-            const cirrusWave = Math.sin(t * 1.45 - 0.8 + k * 0.65) * 0.085;
-            oa.tip.rotation.set(-0.14 + 0.04 * closeAmt + cirrusWave, 0, 0);
+            oa.tip.rotation.set(
+              -0.08 + 0.20 * fTip + Math.sin(t * 1.15 + k * 0.7) * 0.07,
+              0,
+              Math.sin(wTip + k * 0.8) * 0.085
+            );
           }
         } else {
-          // 덤보문어: closeAmt=+1(뾰족 꽃봉오리 오므림 +0.48/+0.25/+0.18) <-> closeAmt=-1(활짝 펼침+끝말림 -0.38/-0.22/-0.34)
-          oa.base.rotation.set(0.05 + 0.43 * closeAmt + subtleRipple, oa.baseRotY, 0);
-          if (oa.mid) oa.mid.rotation.set(0.015 + 0.235 * closeAmt, 0, 0);
-          if (oa.tip) oa.tip.rotation.set(-0.08 + 0.26 * closeAmt, 0, 0);
+          // 덤보문어: 말랑말랑한 푸딩-실크 치마가 살랑살랑 숨 쉬듯 물결치며 오므렸다 풀어지는 유체 곡선
+          oa.base.rotation.set(
+            0.11 + 0.23 * fBase,
+            oa.baseRotY + Math.sin(wBase * 0.7 + k * 0.85) * 0.05,
+            Math.cos(wBase * 0.7 + k) * 0.035
+          );
+          if (oa.mid) {
+            oa.mid.rotation.set(
+              0.06 + 0.20 * fMid,
+              Math.sin(wMid * 0.75 + k) * 0.04,
+              Math.cos(wMid - 0.4 + k * 0.8) * 0.05
+            );
+          }
+          if (oa.tip) {
+            oa.tip.rotation.set(
+              -0.14 + 0.24 * fTip,
+              0,
+              Math.sin(wTip + k * 0.85) * 0.07
+            );
+          }
         }
       }
     }
 
     if (anim.mantleRoot) {
+      const mWave = this._getCephalopodBellWave(w0 + 0.35) * ampScale;
       anim.mantleRoot.scale.set(
-        1.0 - 0.08 * closeAmt,
-        1.0 + 0.09 * closeAmt,
-        1.0 - 0.08 * closeAmt
+        1.0 - 0.055 * mWave,
+        1.0 + 0.065 * mWave,
+        1.0 - 0.055 * mWave
       );
     }
 
     if (anim.swimTiltGroup) {
-      const targetSwimTilt = isHover ? 0.15 : ((isVamp ? 0.84 : 0.72) + closeAmt * 0.08);
-      const stepDt = typeof dt === 'number' && dt > 0 ? dt : 0.016;
-      anim.swimTiltGroup.rotation.x += (targetSwimTilt - anim.swimTiltGroup.rotation.x) * Math.min(1, stepDt * 4.8);
+      const baseTilt = isHover ? 0.14 : (isVamp ? 0.62 : 0.52);
+      const targetSwimTilt = baseTilt + Math.sin(w0 - 0.45) * 0.055 * ampScale;
+      anim.swimTiltGroup.rotation.x += (targetSwimTilt - anim.swimTiltGroup.rotation.x) * Math.min(1, stepDt * 3.2);
     }
   }
 
