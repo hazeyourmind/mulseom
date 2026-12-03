@@ -38,6 +38,20 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
+  const cleanPath = url.pathname.replace(/\/+$/, '') || '/';
+  if (
+    cleanPath === '/asmr' ||
+    cleanPath === '/asmr.html' ||
+    cleanPath === '/guide' ||
+    cleanPath === '/guide.html'
+  ) {
+    const dest = new URL('/', url.origin);
+    const qLang = parseQueryLang(url);
+    if (qLang === 'en' || qLang === 'ja') {
+      dest.searchParams.set('lang', qLang);
+    }
+    return Response.redirect(dest.toString(), 301);
+  }
   const isUpaPath = url.pathname === '/upa' || url.pathname === '/upa.html';
   if (url.pathname !== '/' && url.pathname !== '/index.html' && !isUpaPath) {
     return next();
