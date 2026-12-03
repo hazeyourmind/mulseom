@@ -38,7 +38,8 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
-  if (url.pathname !== '/' && url.pathname !== '/index.html') {
+  const isUpaPath = url.pathname === '/upa' || url.pathname === '/upa.html';
+  if (url.pathname !== '/' && url.pathname !== '/index.html' && !isUpaPath) {
     return next();
   }
 
@@ -74,7 +75,7 @@ export async function onRequest(context) {
 
   const rawBeach = url.searchParams.get('beach');
   const rawFortune = url.searchParams.get('fortune');
-  const rawUpa = url.searchParams.get('upa');
+  const rawUpa = url.searchParams.get('upa') || (isUpaPath ? (url.searchParams.get('tab') || '1') : null);
   const rawShell = url.searchParams.get('shell') || url.searchParams.get('letter');
   const rawInv = url.searchParams.get('inv');
   const cleanInv = String(rawInv || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -131,7 +132,8 @@ export async function onRequest(context) {
       ogTitle = '🔮 점술사 우파의 오늘의 바다 운세 — 물섬';
       ogDesc = '매일 자정 바뀌는 나만의 사주 바다 운세 🫧 오늘의 물결 지수와 행운의 색, 한 줄 처방을 우파에게 물어보세요!';
     }
-    shareUrl = appendLangParam(`${url.origin}/?upa=daily${invQuery}`, lang);
+    const baseDailyPath = isUpaPath ? `${url.origin}/upa?tab=daily${invQuery}` : `${url.origin}/?upa=daily${invQuery}`;
+    shareUrl = appendLangParam(baseDailyPath, lang);
   } else if (!shareUrl && (rawUpa || rawFortune)) {
     if (isEn) {
       pageTitle = "Upa's Past-Life Ocean Match — MULSEOM";
@@ -146,7 +148,10 @@ export async function onRequest(context) {
       ogTitle = '🔮 점술사 우파의 전생 바다 궁합 — 물섬';
       ogDesc = '설치 없이 3초 만에 입수 🫧 해변의 분홍 우파루파 점술사 우파에게 전생 바다생물과 궁합을 물어보세요!';
     }
-    shareUrl = appendLangParam(`${url.origin}/?upa=1${invQuery}`, lang);
+    const baseUpaPath = isUpaPath
+      ? (invQuery ? `${url.origin}/upa?${invQuery.slice(1)}` : `${url.origin}/upa`)
+      : `${url.origin}/?upa=1${invQuery}`;
+    shareUrl = appendLangParam(baseUpaPath, lang);
   } else if (!shareUrl && cleanInv.length >= 4) {
     if (isEn) {
       pageTitle = "Friend's MULSEOM Invite — MULSEOM";

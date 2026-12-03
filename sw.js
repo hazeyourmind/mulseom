@@ -5,9 +5,9 @@ const SW_VERSION = (() => {
   try {
     const sp = new URL(self.location.href).searchParams;
     const v = String(sp.get('v') || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 24);
-    return v || '682';
+    return v || '683';
   } catch (e) {
-    return '682';
+    return '683';
   }
 })();
 

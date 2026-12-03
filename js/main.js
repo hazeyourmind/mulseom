@@ -1508,13 +1508,23 @@ class OceanMetaverseApp {
     this._bootedIntoPublicAsReturning = false;
     this._bootedAsNewVisitorPublic = false;
     this._bootUpaIntent = this._parseUpaBootUrlIntent();
-    this._bootShellIntent = this._bootUpaIntent ? null : this._parseShellBootUrlIntent();
+    this._bootCradleIntent = this._bootUpaIntent ? null : this._parseCradleBootUrlIntent();
+    this._bootShellIntent = (this._bootUpaIntent || this._bootCradleIntent) ? null : this._parseShellBootUrlIntent();
     if (this._bootUpaIntent) {
       this._skipCinematicIntroOnBoot = true;
       this._bootedToUpaDirect = true;
       this._bootedIntoStarterSanctuary = false;
       this.enterSpace('public', { silentToast: true });
       this._positionPlayerInFrontOfUpa();
+    } else if (this._bootCradleIntent) {
+      this._skipCinematicIntroOnBoot = true;
+      this._bootCradleDirect = true;
+      this._bootedToUpaDirect = false;
+      this._bootedIntoStarterSanctuary = !hasAnyCustomFishOnBoot;
+      this.enterSpace('my_sanctuary', {
+        silentToast: true,
+        spawnNearCradle: true
+      });
     } else if (this._bootShellIntent) {
       this._skipCinematicIntroOnBoot = true;
       this._bootedToUpaDirect = false;
@@ -1578,6 +1588,7 @@ class OceanMetaverseApp {
     const hasUpaBootIntent = Boolean(this._bootUpaIntent);
     const hasShellBootIntent = Boolean(this._bootShellIntent);
     this._handleFortuneShareUrlOnBoot();
+    this._handleCradleBootUrlOnBoot();
     this._handleShellBootUrlOnBoot();
     this._initUiDietV443();
     // v525: 파도 조개편지 도착 답장 배지 1.2초 뒤 조회 + 90초 주기 갱신 & 72h 파도 조개 배치 (신규 방문자는 850ms 빠른 스폰)
@@ -8637,10 +8648,10 @@ class OceanMetaverseApp {
       return withLang(code ? `${origin}/?ref=beach_share&inv=${encodeURIComponent(code)}` : `${origin}/?ref=beach_share`);
     }
     if (kind === 'upa_daily') {
-      return withLang(`${origin}/?upa=daily&ref=daily_share${invPart}`);
+      return withLang(`${origin}/upa?tab=daily&ref=daily_share${invPart}`);
     }
     if (kind === 'upa_pair') {
-      return withLang(`${origin}/?upa=1&ref=fortune_share${invPart}`);
+      return withLang(`${origin}/upa?ref=fortune_share${invPart}`);
     }
     if (kind === 'shell') {
       return withLang(`${origin}/?shell=1&ref=shell_share${invPart}`);
@@ -11970,7 +11981,7 @@ class OceanMetaverseApp {
     const isValidHint = (hint) => {
       if (!hint || typeof hint !== 'object') return false;
       if (!hint.species || !this._getMyFishSpeciesMeta(hint.species)) return false;
-      if (!hint.ownerKey || hint.ownerKey !== currentOwnerKey) return false;
+      if (!hint.ownerKey || (hint.ownerKey !== currentOwnerKey && hint.ownerKey !== 'upa_gate')) return false;
       const savedAt = Number(hint.savedAt);
       if (!Number.isFinite(savedAt) || savedAt <= 0 || (Date.now() - savedAt) > TTL_MS) return false;
       return true;
@@ -12148,10 +12159,10 @@ class OceanMetaverseApp {
       const rawFortune = sp.get('fortune');
       if (!rawUpa && !rawFortune) return null;
 
-      // 결과 보기 링크(?fortune=A,B)는 폐기 — 모든 우파/구 궁합 링크는 우파 앞 대화(또는 upa=daily / upa=fortune 모달)로 통일
+      // 결과 보기 링크(?fortune=A,B)는 폐기 — ?upa=1 공유 링크는 즉시 전생 궁합 입력 모달로 직행 (upa=talk 만 대화창)
       const upaVal = String(rawUpa || '').trim().toLowerCase();
       const intent = {
-        mode: upaVal === 'daily' ? 'daily' : (upaVal === 'fortune' ? 'fortune' : 'talk')
+        mode: upaVal === 'daily' ? 'daily' : (upaVal === 'talk' ? 'talk' : 'fortune')
       };
 
       // URL 정리 (ref 유입 파라미터는 관리자 통계용으로 그대로 보존)
@@ -12166,6 +12177,50 @@ class OceanMetaverseApp {
       return intent;
     } catch (e) {
       return null;
+    }
+  }
+
+  _parseCradleBootUrlIntent() {
+    try {
+      if (!window.location || !window.location.search) return null;
+      const sp = new URLSearchParams(window.location.search);
+      const rawCradle = sp.get('cradle');
+      if (!rawCradle) return null;
+      sp.delete('cradle');
+      const nextSearch = sp.toString();
+      const nextUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (window.location.hash || '');
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, '', nextUrl);
+      }
+      return { openCradle: true };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  _handleCradleBootUrlOnBoot() {
+    try {
+      const intent = this._bootCradleIntent || this._parseCradleBootUrlIntent();
+      if (!intent) return false;
+      this._bootCradleIntent = null;
+      this._bootCradleDirect = true;
+      this._eggSpeciesUserPicked = false;
+      setTimeout(() => {
+        if (this.activeSpace !== 'my_sanctuary' && typeof this.visitCoralSanctuary === 'function') {
+          this.visitCoralSanctuary(false, { spawnNearCradle: true, silentToast: true });
+        }
+        setTimeout(() => {
+          const canOpen = this._isFirstFishPending() ||
+            ((Array.isArray(this.myCustomFishes) ? this.myCustomFishes.length : 0) < 5 &&
+              (typeof this._canWelcomeNewEgg === 'function' ? this._canWelcomeNewEgg().allowed : true));
+          if (canOpen && typeof this.approachClamCradle === 'function') {
+            this.approachClamCradle(true);
+          }
+        }, 320);
+      }, 120);
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -12466,18 +12521,25 @@ class OceanMetaverseApp {
     }
 
     const ax = this.world.axolotlFortuneTeller;
+    let placedAxX = px;
+    let placedAxZ = pz + 3.0;
     if (ax) {
+      // 플레이어 스폰 위치 바로 앞 시야(모바일 세로 화각 내)에 우파가 한눈에 들어오도록 상대 좌표 우선 탐색
+      const sideSign = px > 0.6 ? -1 : 1;
       const candidates = [
+        [px + sideSign * 1.35, pz + 3.0],
+        [px - sideSign * 1.35, pz + 3.0],
+        [px + sideSign * 1.75, pz + 3.5],
+        [px - sideSign * 1.75, pz + 3.5],
+        [1.6, 7.6],
         [3.1, 8.6],
-        [2.8, 7.8],
-        [3.5, 9.2],
-        [-3.1, 8.4],
-        [3.8, 6.4]
+        [-2.2, 7.8]
       ];
-      let axX = 3.1;
-      let axZ = 8.6;
+      let axX = candidates[0][0];
+      let axZ = candidates[0][1];
       for (let i = 0; i < candidates.length; i++) {
         const [cx, cz] = candidates[i];
+        if (Math.hypot(cx - px, cz - pz) < 2.1) continue;
         const ok = (typeof this.world._isPublicBeachNpcWalkPointClear === 'function')
           ? this.world._isPublicBeachNpcWalkPointClear(cx, cz, 'axolotl')
           : ((typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(cx, cz) : 0.2) >= 0.12);
@@ -12491,8 +12553,12 @@ class OceanMetaverseApp {
       ax.x = axX;
       ax.y = axY;
       ax.z = axZ;
+      ax.homeX = axX;
+      ax.homeZ = axZ;
       ax.targetX = axX;
       ax.targetZ = axZ;
+      placedAxX = axX;
+      placedAxZ = axZ;
       if (ax.pos && typeof ax.pos.set === 'function') {
         ax.pos.set(axX, axY, axZ);
       }
@@ -12506,12 +12572,14 @@ class OceanMetaverseApp {
         ax.group.rotation.y = faceYaw;
       }
       if (typeof this.world.faceAxolotlToward === 'function') {
-        this.world.faceAxolotlToward(px, pz, 22.0);
+        this.world.faceAxolotlToward(px, pz, 28.0);
       }
     }
 
     if (this.controls) {
-      this.controls.target.set(px, py + 1.05, pz + 1.0);
+      const lookX = ax ? (px * 0.72 + placedAxX * 0.28) : px;
+      const lookZ = ax ? (pz * 0.68 + placedAxZ * 0.32) : (pz + 1.0);
+      this.controls.target.set(lookX, py + 1.05, lookZ);
       const camDist = this._isMobileLayout() ? 9.0 : 8.0;
       this.controls.setOrbitState(Math.PI - 0.10, 1.29, camDist, true);
       this.controls.update(0.016);
