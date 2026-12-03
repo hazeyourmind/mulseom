@@ -91,8 +91,9 @@
 
   function hasBootIntent() {
     try {
+      if (window.oceanApp && (window.oceanApp._bootCradleDirect || window.oceanApp._bootedToUpaDirect)) return true;
       const p = new URLSearchParams(window.location.search || '');
-      return p.has('beach') || p.has('upa') || p.has('shell') || String(window.location.hash || '').indexOf('ms_s') >= 0;
+      return p.has('beach') || p.has('upa') || p.has('cradle') || p.has('shell') || String(window.location.hash || '').indexOf('ms_s') >= 0;
     } catch (e) { return false; }
   }
 
