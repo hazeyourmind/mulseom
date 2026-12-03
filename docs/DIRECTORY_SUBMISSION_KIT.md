@@ -14,16 +14,15 @@
    - 이후 에이전트에게 붙여주시면 [index.html](file:///Users/minji/antigravity/게임/index.html)에 넣어 바로 배포해 드립니다.
 4. 소유권 확인 완료 후 왼쪽 메뉴 **Sitemaps → 새 사이트맵 추가**에 아래 주소 입력:
    - `https://mulseom.pages.dev/sitemap.xml`
-5. 상단 URL 검사창에 아래 3개 페이지를 한 번씩 넣어 **색인 생성 요청**:
+5. 상단 URL 검사창에 아래 2개 페이지를 한 번씩 넣어 **색인 생성 요청**:
    - `https://mulseom.pages.dev/`
-   - `https://mulseom.pages.dev/asmr`
-   - `https://mulseom.pages.dev/guide`
+   - `https://mulseom.pages.dev/upa`
 
 ### ② 네이버 서치어드바이저 (Naver Search Advisor)
 1. 접속: `https://searchadvisor.naver.com/`
 2. 웹마스터 도구 → 사이트 등록: `https://mulseom.pages.dev`
 3. HTML 메타 태그 소유 확인 후 → **요청 → 사이트맵 제출**: `https://mulseom.pages.dev/sitemap.xml`
-4. **요청 → 웹 페이지 수집**으로 `/`, `/asmr`, `/guide` 3개 수집 요청
+4. **요청 → 웹 페이지 수집**으로 `/`, `/upa` 2개 수집 요청
 
 ---
 
@@ -93,8 +92,7 @@
 | 긱뉴스 (Show GN) | 개발기 · 아키텍처 공유 | `https://mulseom.pages.dev/?ref=geeknews` |
 | 루리웹 자작게임 | 자작 3D 웹게임 소개 | `https://mulseom.pages.dev/?ref=ruliweb` |
 | 인스타 프로필/스토리 | ASMR/릴스 전환 | `https://mulseom.pages.dev/?ref=ig` |
-| 검색엔진 ASMR 랜딩 | 파도소리·물멍 검색 | `https://mulseom.pages.dev/asmr` |
-| 검색엔진 가이드 랜딩 | 설치 없는 게임 검색 | `https://mulseom.pages.dev/guide` |
+| 초경량 궁합·운세 현관문 | 전생 바다생물 궁합 · 오늘 운세 | `https://mulseom.pages.dev/upa` |
 
 ---
 
