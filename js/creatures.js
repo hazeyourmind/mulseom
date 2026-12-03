@@ -14102,7 +14102,8 @@ class SeaCreaturesManager {
     if (this.buddyCreature) {
       const buddyId = this.buddyCreature.speciesId || (this.buddyCreature.spec && this.buddyCreature.spec.id) || '';
       const isAbyssBuddy = this.isAbyssNativeSpecies(buddyId);
-      if ((next === 'sea_of_light' && !isAbyssBuddy) || (next !== 'sea_of_light' && isAbyssBuddy)) {
+      const validHere = isAbyssBuddy ? (next === 'sea_of_light') : (next === 'public');
+      if (!validHere) {
         this.clearBuddy();
       }
     }
@@ -14338,7 +14339,7 @@ class SeaCreaturesManager {
     let becameBuddyJustNow = false;
     const canAutoBuddyHere = (this.activeSpace === 'sea_of_light')
       ? this.isAbyssNativeSpecies(id)
-      : !this.isAbyssNativeSpecies(id);
+      : (this.activeSpace === 'public' && !this.isAbyssNativeSpecies(id));
     if (justDiscovered && !spec.isStaticCoral && creature && canAutoBuddyHere && (!this.buddyCreature || opts.autoBuddy)) {
       this.buddyCreature = creature;
       becameBuddyJustNow = true;
@@ -14402,10 +14403,10 @@ class SeaCreaturesManager {
     const id = this._resolveId(speciesId);
     if (!id || (!forceAllow && !this.isSpeciesDiscovered(id))) return null;
     const isAbyssSp = this.isAbyssNativeSpecies(id);
-    if (this.activeSpace === 'sea_of_light' && !isAbyssSp) {
+    if (isAbyssSp && this.activeSpace !== 'sea_of_light') {
       return null;
     }
-    if (this.activeSpace !== 'sea_of_light' && isAbyssSp) {
+    if (!isAbyssSp && this.activeSpace !== 'public') {
       return null;
     }
     if (this.buddyCreature) {

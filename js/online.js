@@ -2288,7 +2288,7 @@
               ? 0.10
               : pose.sw
                 ? 0.16
-                : 0.30;
+                : 0.18;
 
     if (this._poseSendAcc < minInterval && !forceIdleKeep) return;
 
