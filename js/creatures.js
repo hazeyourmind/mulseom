@@ -13880,8 +13880,12 @@ class SeaCreaturesManager {
       tmpVec.set(wx, wy, wz);
       if (
         this.world &&
-        typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
-        this.world.resolveAbyssShipwreckCollision(tmpVec, 1.25)
+        (
+          (typeof this.world.resolveAbyssShipwreckHullExclusion === 'function' &&
+            this.world.resolveAbyssShipwreckHullExclusion(tmpVec, 1.55)) ||
+          (typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
+            this.world.resolveAbyssShipwreckCollision(tmpVec, 1.25))
+        )
       ) {
         continue;
       }
@@ -18719,14 +18723,18 @@ class SeaCreaturesManager {
                   if (vel.y > 0) vel.y *= -0.35;
                 }
 
-                // 3) 난파선 외벽 완벽 우회
-                if (
-                  this.world &&
-                  typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
-                  this.world.resolveAbyssShipwreckCollision(curPos, Math.max(0.55, sizeScale * 0.48))
-                ) {
-                  const outDx = curPos.x;
-                  const outDz = curPos.z + 3.5;
+                // 3) 난파선 외벽 완벽 우회 (대형 어류·심해 생물이 대선창을 관통하지 않도록 전체 선체 배제 적용 + 실제 함선 중심 기준 반발)
+                const shipHit = this.world && (
+                  typeof this.world.resolveAbyssShipwreckHullExclusion === 'function'
+                    ? this.world.resolveAbyssShipwreckHullExclusion(curPos, Math.max(0.85, sizeScale * 0.68))
+                    : (typeof this.world.resolveAbyssShipwreckCollision === 'function' &&
+                        this.world.resolveAbyssShipwreckCollision(curPos, Math.max(0.55, sizeScale * 0.48)))
+                );
+                if (shipHit) {
+                  const shipCX = (this.world.sunkenShip && typeof this.world.sunkenShip.x === 'number') ? this.world.sunkenShip.x : -15.5;
+                  const shipCZ = (this.world.sunkenShip && typeof this.world.sunkenShip.z === 'number') ? this.world.sunkenShip.z : -10.5;
+                  const outDx = curPos.x - shipCX;
+                  const outDz = curPos.z - shipCZ;
                   const outLen = Math.hypot(outDx, outDz) || 1.0;
                   vel.x = (outDx / outLen) * cruiseSpd * 0.85;
                   vel.z = (outDz / outLen) * cruiseSpd * 0.85;

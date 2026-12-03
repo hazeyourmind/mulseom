@@ -13560,6 +13560,165 @@ class IslandOceanWorld {
     return hit;
   }
 
+  // 대형 탑승 생물(실러캔스 등) 및 심해 대형 어류 전용: 개방형 선창·갑판 관통을 원천 차단하는 C1 연속 유선형 선체 전체 외곽 배제 충돌
+  resolveAbyssShipwreckHullExclusion(worldPos, worldRadius = 1.45) {
+    if (!this.sunkenShip || !this.sunkenShip.invMatrix || !this.sunkenShip.fwdMatrix || !worldPos) return false;
+    const THREE = window.THREE;
+    const lp = (this._shipHullExclVec || (this._shipHullExclVec = new THREE.Vector3()))
+      .copy(worldPos)
+      .applyMatrix4(this.sunkenShip.invMatrix);
+    const shipScale = (this.sunkenShip && this.sunkenShip.scale) || 2.35;
+    const lr = Math.max(0.2, worldRadius / shipScale);
+
+    // 내부 모든 캡슐·기둥 반경(선미 -6.2 - 1.44 = -7.64)보다 항상 넉넉한 광역 경계 검사 (경계 진입 시 점프 0% 보장)
+    if (lp.z < -8.1 - lr || lp.z > 9.6 + lr || Math.abs(lp.x) > 2.6 + lr || lp.y < -1.4 || lp.y > 7.7 + lr) {
+      return false;
+    }
+
+    const zSternC = -6.20;
+    const zBowC = 6.38;
+    const zSpan = zBowC - zSternC; // 12.58
+
+    const evalTaperedHull = (zVal) => {
+      const u = Math.max(0.0, Math.min(1.0, (zVal - zSternC) / zSpan));
+      if (u <= 0.34) {
+        const t = u / 0.34;
+        const sm = t * t * (3.0 - 2.0 * t);
+        const dsmDu = (6.0 * t * (1.0 - t)) / 0.34;
+        return {
+          halfW: 1.44 + (2.24 - 1.44) * sm,
+          slopeZ: ((2.24 - 1.44) * dsmDu) / zSpan,
+          roofY: 3.55 - u * 0.32
+        };
+      }
+      const t = (u - 0.34) / 0.66;
+      const cosHalf = Math.cos(t * Math.PI * 0.5);
+      const sinHalf = Math.sin(t * Math.PI * 0.5);
+      return {
+        halfW: 0.24 + (2.24 - 0.24) * cosHalf,
+        slopeZ: (-(2.24 - 0.24) * sinHalf * (Math.PI * 0.5) / 0.66) / zSpan,
+        roofY: 3.44 + t * 0.42
+      };
+    };
+
+    let hit = false;
+    const zClamped = Math.max(zSternC, Math.min(zBowC, lp.z));
+    const prof = evalTaperedHull(zClamped);
+    const reqHalfW = prof.halfW + lr;
+
+    // 1) 선미 반원(z=-4.85, r=1.44+lr -> 끝단 -6.29-lr) ~ C1 유선형 선체 ~ 선수 반원(z=+6.38, r=0.24+lr -> 끝단 +6.62+lr)
+    if (lp.y < prof.roofY + lr) {
+      if (lp.z >= zSternC && lp.z <= zBowC) {
+        const absX = Math.abs(lp.x);
+        if (absX < reqHalfW) {
+          const penY = (prof.roofY + lr) - lp.y;
+          const normScale = Math.hypot(1.0, prof.slopeZ);
+          const penPerp = (reqHalfW - absX) / normScale;
+          if (lp.y > prof.roofY - 0.26 && penY < penPerp) {
+            lp.y = prof.roofY + lr;
+          } else {
+            const sideSign = lp.x >= 0 ? 1 : -1;
+            const nx = sideSign / normScale;
+            const nz = -prof.slopeZ / normScale;
+            lp.x += nx * (penPerp + 0.001);
+            lp.z += nz * (penPerp + 0.001);
+          }
+          hit = true;
+        }
+      } else if (lp.z < zSternC) {
+        const sternR = 1.44 + lr;
+        const dx = lp.x;
+        const dz = lp.z - zSternC;
+        const d = Math.hypot(dx, dz);
+        if (d < sternR) {
+          if (d > 1e-4) {
+            lp.x = (dx / d) * sternR;
+            lp.z = zSternC + (dz / d) * sternR;
+          } else {
+            lp.z = zSternC - sternR;
+          }
+          hit = true;
+        }
+      } else {
+        const bowR = 0.24 + lr;
+        const dx = lp.x;
+        const dz = lp.z - zBowC;
+        const d = Math.hypot(dx, dz);
+        if (d < bowR) {
+          if (d > 1e-4) {
+            lp.x = (dx / d) * bowR;
+            lp.z = zBowC + (dz / d) * bowR;
+          } else {
+            lp.z = zBowC + bowR;
+          }
+          hit = true;
+        }
+      }
+    }
+
+    // 1-b) 선수 앞쪽 상단 바우스프리트(3D 캡슐 세그먼트: (0, 2.85, 6.4) ~ (0, 4.00, 9.2), 반경 0.22 + lr)
+    if (lp.z > 6.4 - lr && lp.z < 9.2 + lr) {
+      const segY0 = 2.85, segZ0 = 6.4;
+      const segDY = 1.15, segDZ = 2.8;
+      const segLenSq = segDY * segDY + segDZ * segDZ;
+      const tSeg = Math.max(0.0, Math.min(1.0, ((lp.y - segY0) * segDY + (lp.z - segZ0) * segDZ) / segLenSq));
+      const cy = segY0 + segDY * tSeg;
+      const cz = segZ0 + segDZ * tSeg;
+      const sMinD = 0.22 + lr;
+      const sdx = lp.x;
+      const sdy = lp.y - cy;
+      const sdz = lp.z - cz;
+      const sd = Math.hypot(sdx, sdy, sdz);
+      if (sd < sMinD) {
+        if (sd > 1e-4) {
+          lp.x = (sdx / sd) * sMinD;
+          lp.y = cy + (sdy / sd) * sMinD;
+          lp.z = cz + (sdz / sd) * sMinD;
+        } else {
+          lp.x = sMinD;
+        }
+        hit = true;
+      }
+    }
+
+    // 2) 함선 상공(lp.y > 3.2)으로 높게 유영할 때도 주 돛대·전방 돛대·가로 활대(Yardarm) 관통 차단
+    const mastPillars = [
+      [-0.22, 1.35, 0.34, 2.5, 7.45],
+      [-0.05, 4.35, 0.28, 2.5, 6.45]
+    ];
+    for (let mi = 0; mi < mastPillars.length; mi++) {
+      const [mx, mz, mr, minY, maxY] = mastPillars[mi];
+      if (lp.y < minY - lr || lp.y > maxY + lr) continue;
+      const mdx = lp.x - mx;
+      const mdz = lp.z - mz;
+      const minD = mr + lr;
+      const dSq = mdx * mdx + mdz * mdz;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq) || 0.001;
+        lp.x = mx + (mdx / d) * minD;
+        lp.z = mz + (mdz / d) * minD;
+        hit = true;
+      }
+    }
+    if (Math.abs(lp.x) < 2.65 + lr) {
+      const ydy = lp.y - 5.48;
+      const ydz = lp.z - 1.42;
+      const yMinD = 0.26 + lr;
+      const ydSq = ydy * ydy + ydz * ydz;
+      if (ydSq < yMinD * yMinD) {
+        const yd = Math.sqrt(ydSq) || 0.001;
+        lp.y = 5.48 + (ydy / yd) * yMinD;
+        lp.z = 1.42 + (ydz / yd) * yMinD;
+        hit = true;
+      }
+    }
+
+    if (hit) {
+      worldPos.copy(lp.applyMatrix4(this.sunkenShip.fwdMatrix));
+    }
+    return hit;
+  }
+
   // 심해 자연 물결 사구(Sinuous Sand Ripples) & 잔자갈 패치 알베도/범프 텍스처 쌍 생성 (인공 가로줄 제로)
   _ensureAbyssTrenchTex() {
     if (this._abyssTrenchTexPair) return this._abyssTrenchTexPair;
