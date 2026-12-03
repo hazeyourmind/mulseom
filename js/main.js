@@ -1967,29 +1967,8 @@ class OceanMetaverseApp {
       clearInterval(this._bookThumbPrewarmInterval);
       this._bookThumbPrewarmInterval = 0;
     }
-    // 정적 .webp가 없는 신규 한국 토종 5종 및 개편종만 유휴 프레임에 1마리씩 사전 캐싱하여 도감 오픈 즉시 0ms 표시 보장
-    const liveIds = ['koreanotter', 'bluerobinfish', 'eoreumchi', 'jejudamselfish', 'kumgangminnow', 'sturgeon'];
-    let idx = 0;
-    const stepPrewarm = () => {
-      this._bookThumbPrewarmTimer = 0;
-      if (!this.creaturesMgr || !this.renderer || idx >= liveIds.length) return;
-      const targetId = liveIds[idx++];
-      const catalog = (window.Game && window.Game.FISH_CATALOG) || [];
-      const fish = catalog.find(f => f && f.id === targetId);
-      if (fish) {
-        const disc = this.creaturesMgr.isSpeciesDiscovered(fish.id);
-        const rev = Boolean(!disc && this._isBookRevealFeatureOn() && fish.rarity !== 'legend');
-        this.creaturesMgr.getCreatureThumbnailUrl(fish, disc || rev, true, this.renderer, { forceLiveRender: true });
-      }
-      if (idx < liveIds.length) {
-        this._bookThumbPrewarmTimer = setTimeout(() => {
-          requestAnimationFrame(stepPrewarm);
-        }, 110);
-      }
-    };
-    this._bookThumbPrewarmTimer = setTimeout(() => {
-      requestAnimationFrame(stepPrewarm);
-    }, Math.max(300, delayMs));
+    // 부팅 직후 메인 WebGL 렌더러 강제 썸네일 촬영 비활성화: 도감 오픈 시 _renderBookModal 지연 큐가 유휴 프레임에 생성·캐싱함
+    void delayMs;
   }
 
   _completeLoadingScreen() {
@@ -3643,6 +3622,72 @@ class OceanMetaverseApp {
     return this.activeSpace === 'public' ? this.npcs : [];
   }
 
+  _releaseIncompatibleBuddyForSpace(targetSpace = 'public') {
+    if (!this.creaturesMgr || !this.creaturesMgr.buddyCreature) return null;
+    const next = targetSpace || 'public';
+    const b = this.creaturesMgr.buddyCreature;
+    const bId = b.speciesId || (b.spec && b.spec.id) || '';
+    const bName = (b.spec && b.spec.name) || '';
+    const isAbyssBuddy = Boolean(
+      typeof this.creaturesMgr.isAbyssNativeSpecies === 'function' &&
+      this.creaturesMgr.isAbyssNativeSpecies(bId)
+    );
+    const validInTarget = isAbyssBuddy ? (next === 'sea_of_light') : (next === 'public');
+    if (validInTarget) return null;
+
+    this.creaturesMgr.clearBuddy();
+    if (this.player && this.player.config && this.player.config.buddySpeciesId) {
+      this.player.config.buddySpeciesId = '';
+      this._saveUserProfile();
+    }
+    this._syncActiveBuddyChipUI();
+    this._syncMyOnlineProfile();
+    return {
+      id: bId,
+      name: bName,
+      isAbyss: isAbyssBuddy
+    };
+  }
+
+  _scheduleReleasedBuddyHabitatToast(releasedInfo, targetSpace = 'public', delayMs = 0) {
+    if (!releasedInfo || !releasedInfo.name) return;
+    if (this._buddyHabitatToastTimer) {
+      clearTimeout(this._buddyHabitatToastTimer);
+      this._buddyHabitatToastTimer = 0;
+    }
+    const fire = () => {
+      this._buddyHabitatToastTimer = 0;
+      if (releasedInfo.isAbyss && targetSpace !== 'sea_of_light') {
+        this.showToast(
+          '🌌',
+          mulseomT('book.abyss_fish_only_abyss_title', null, '심해물고기는 심해에만 있을수있어요'),
+          mulseomT(
+            'book.abyss_fish_only_abyss_desc',
+            { name: releasedInfo.name },
+            `${releasedInfo.name} 친구는 고요한 심해 안식처에 남아 쉬고 있어요!`
+          ),
+          4800
+        );
+      } else if (!releasedInfo.isAbyss && targetSpace === 'sea_of_light') {
+        this.showToast(
+          '🌊',
+          mulseomT('book.beach_fish_no_abyss_title', null, '메인해변 물고기는 심해로 갈수없어요'),
+          mulseomT(
+            'book.beach_fish_no_abyss_desc',
+            { name: releasedInfo.name },
+            `${releasedInfo.name} 친구는 밝은 메인 해변 바다에서 기다리고 있을게요!`
+          ),
+          4800
+        );
+      }
+    };
+    if (delayMs > 0) {
+      this._buddyHabitatToastTimer = setTimeout(fire, delayMs);
+    } else {
+      fire();
+    }
+  }
+
   _setSpaceVisibility(spaceId = 'public', opts = {}) {
     const next = spaceId || 'public';
     if (this.activeSpace === 'public' && next !== 'public' && this.playerPos) {
@@ -4329,6 +4374,7 @@ class OceanMetaverseApp {
       this._exitNeighborSanctuaryRestoreMine();
     }
     const prevSpace = this.activeSpace;
+    const releasedBuddy = this._releaseIncompatibleBuddyForSpace('public');
     this._setSpaceVisibility('public', { deferPoseFlush: true });
     setTimeout(() => {
       if (typeof this._refreshMyWaveRepliesBadge === 'function') this._refreshMyWaveRepliesBadge(true);
@@ -4411,6 +4457,9 @@ class OceanMetaverseApp {
           }
         );
       }
+      if (releasedBuddy && releasedBuddy.isAbyss) {
+        this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'public', 80);
+      }
       return;
     }
 
@@ -4438,7 +4487,9 @@ class OceanMetaverseApp {
       this._updateHotSpringContextBtn();
       this._updateZoneStatusUI(this.playerPos.y);
       this._triggerSmoothSceneTransition(0.75, -0.035);
-      if (!(opts && opts.silentToast)) {
+      if (releasedBuddy && releasedBuddy.isAbyss) {
+        this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'public', 80);
+      } else if (!(opts && opts.silentToast)) {
         const outingFishNow = this._getPublicOutingCustomFish();
         if (!this.isLoggedInAccount() && outingFishNow && !this._hasShownGuestFirstOutingToast) {
           this._hasShownGuestFirstOutingToast = true;
@@ -4512,7 +4563,9 @@ class OceanMetaverseApp {
       this._triggerSmoothSceneTransition(0.75, -0.035);
       this.sound.playSoftBubble(0.14);
       const outingFishNow = this._getPublicOutingCustomFish();
-      if (!(opts && opts.silentToast) && !this.isLoggedInAccount() && outingFishNow && !this._hasShownGuestFirstOutingToast) {
+      if (releasedBuddy && releasedBuddy.isAbyss) {
+        this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'public', 80);
+      } else if (!(opts && opts.silentToast) && !this.isLoggedInAccount() && outingFishNow && !this._hasShownGuestFirstOutingToast) {
         this._hasShownGuestFirstOutingToast = true;
         const outName = outingFishNow.name || this._getDefaultBabyFishName(outingFishNow.species);
         const lang = mulseomLang();
@@ -14587,6 +14640,31 @@ class OceanMetaverseApp {
     if (this._abyssTransitionBusy || this.activeSpace !== 'public' || this.waterState !== 'underwater') return;
     const modal = document.getElementById('abyss-enter-confirm-modal');
     if (!modal) return;
+    const descEl = document.getElementById('abyss-enter-desc');
+    if (descEl) {
+      let hintEl = document.getElementById('abyss-enter-buddy-hint');
+      const b = this.creaturesMgr && this.creaturesMgr.buddyCreature;
+      const bId = b ? (b.speciesId || (b.spec && b.spec.id) || '') : '';
+      const isBeachBuddy = Boolean(
+        b &&
+        !(typeof this.creaturesMgr.isAbyssNativeSpecies === 'function' && this.creaturesMgr.isAbyssNativeSpecies(bId))
+      );
+      if (isBeachBuddy) {
+        if (!hintEl && descEl.parentNode) {
+          hintEl = document.createElement('p');
+          hintEl.id = 'abyss-enter-buddy-hint';
+          hintEl.style.cssText = 'margin: 10px 0 2px; padding: 9px 12px; border-radius: 12px; background: rgba(14, 165, 233, 0.16); border: 1px solid rgba(125, 211, 252, 0.35); color: #bae6fd; font-size: 0.84rem; line-height: 1.45; word-break: keep-all;';
+          descEl.insertAdjacentElement('afterend', hintEl);
+        }
+        if (hintEl) {
+          const bName = (b.spec && b.spec.name) || '';
+          hintEl.textContent = `🌊 ${mulseomT('book.beach_fish_no_abyss_title', null, '메인해변 물고기는 심해로 갈수없어요')} · ${mulseomT('book.beach_fish_no_abyss_desc', { name: bName }, `${bName} 친구는 밝은 메인 해변 바다에서 기다리고 있을게요!`)}`;
+          hintEl.style.display = 'block';
+        }
+      } else if (hintEl) {
+        hintEl.style.display = 'none';
+      }
+    }
     if (this.sound) {
       this.sound.ensureReady();
       this.sound.playPop();
@@ -14652,6 +14730,8 @@ class OceanMetaverseApp {
     if (this.swimTogetherSession) this.stopSwimTogether();
     this.closeCreatureObservePanel(true);
     this.closeDiverCardPopover();
+
+    const releasedBuddy = this._releaseIncompatibleBuddyForSpace('sea_of_light');
 
     const wasDeepPublicUnderwater = Boolean(
       this.activeSpace === 'public' &&
@@ -14769,6 +14849,9 @@ class OceanMetaverseApp {
           banner.classList.add('hidden');
         }, 4200);
       }
+      if (releasedBuddy) {
+        this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'sea_of_light', skipTransition ? 80 : 420);
+      }
     };
 
     if (skipTransition) {
@@ -14794,6 +14877,8 @@ class OceanMetaverseApp {
     }
     this.closeCreatureObservePanel(true);
 
+    const releasedBuddy = this._releaseIncompatibleBuddyForSpace('public');
+
     if (this.sound && typeof this.sound.playSoftBubble === 'function') {
       this.sound.playSoftBubble(0.16);
     }
@@ -14801,6 +14886,9 @@ class OceanMetaverseApp {
     const skipTransition = Boolean(opts && opts.instant);
     const performExit = () => {
       this.returnToPublicOcean(false, { silentToast: true });
+      if (releasedBuddy) {
+        this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'public', skipTransition ? 80 : 420);
+      }
     };
 
     if (skipTransition) {
@@ -14907,6 +14995,7 @@ class OceanMetaverseApp {
       this._hasVisitedSanctuaryOnce = true;
       this.world.refreshSanctuarySeat();
     }
+    const releasedBuddy = this._releaseIncompatibleBuddyForSpace('my_sanctuary');
     this._setSpaceVisibility('my_sanctuary', { deferPoseFlush: true });
     setTimeout(() => {
       if (typeof this._refreshMyWaveRepliesBadge === 'function') this._refreshMyWaveRepliesBadge(true);
@@ -14999,7 +15088,9 @@ class OceanMetaverseApp {
     this._fetchMyLatestSanctuaryGuestbookFromServer();
     const claimedCheerNotice = this._claimUnrewardedSanctuaryGuestbookCheers();
     const willShowStarterOnboarding = !hasAnyFishForCamera && !this.visitingNeighborSanctuary && !this._starterOnboardingShown;
-    if (!silentToast && !claimedCheerNotice && !willShowStarterOnboarding) {
+    if (releasedBuddy && releasedBuddy.isAbyss) {
+      this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'my_sanctuary', 120);
+    } else if (!silentToast && !claimedCheerNotice && !willShowStarterOnboarding) {
       const subNote = mulseomT('sanctuary.enter_desc', null, '모래톱을 클릭해 돌아다니며 의자와 해변타올에서 쉬어보세요! 아래 꾸미기 버튼을 누르면 나만의 해변을 꾸밀 수 있어요.');
       this.showToast('🏖️', mulseomT('sanctuary.enter_title', null, '프라이빗 해변 입장!'), subNote, 8000);
     }
@@ -19395,12 +19486,32 @@ class OceanMetaverseApp {
         );
         if (this.activeSpace === 'sea_of_light' && !isAbyssSp) {
           if (this.sound) this.sound.playPop();
-          this.showToast('🌊', '해변 물고기는 깊은 심해로 데려올 수 없어요. 내 아기물고기만 함께 오갈 수 있어요!', '');
+          this.showToast(
+            '🌊',
+            mulseomT('book.beach_fish_no_abyss_title', null, '메인해변 물고기는 심해로 갈수없어요'),
+            mulseomT('book.beach_fish_no_abyss_plain', null, '메인해변 물고기는 메인해변에서만 함께 수영할 수 있어요.'),
+            4200
+          );
           return;
         }
         if (this.activeSpace !== 'sea_of_light' && isAbyssSp) {
           if (this.sound) this.sound.playPop();
-          this.showToast('🌌', '심해 생물은 밝은 해변 바다로 올라올 수 없어요. 내 아기물고기만 함께 오갈 수 있어요!', '');
+          this.showToast(
+            '🌌',
+            mulseomT('book.abyss_fish_only_abyss_title', null, '심해물고기는 심해에만 있을수있어요'),
+            mulseomT('book.abyss_fish_only_abyss_plain', null, '심해 안식처에 들어갔을 때만 단짝으로 부를 수 있어요.'),
+            4200
+          );
+          return;
+        }
+        if (!isAbyssSp && this.activeSpace !== 'public') {
+          if (this.sound) this.sound.playPop();
+          this.showToast(
+            '🏖️',
+            mulseomT('book.beach_fish_only_main_title', null, '메인해변 물고기는 메인해변에서만 부를 수 있어요'),
+            mulseomT('book.beach_fish_only_main_desc', null, '메인 해변 바다로 나간 뒤 도감에서 단짝으로 불러보세요!'),
+            4200
+          );
           return;
         }
 
@@ -31801,37 +31912,60 @@ class OceanMetaverseApp {
         bottomRow.appendChild(countBadge);
 
         const isVisitingNeighbor = Boolean(this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary);
+        const canSummonHere = !isVisitingNeighbor && (isAbyssSp ? this.activeSpace === 'sea_of_light' : this.activeSpace === 'public');
         const summonBtn = document.createElement('button');
         summonBtn.type = 'button';
         const isCurrentBuddy = activeBuddyId === fish.id;
-        summonBtn.className = 'buddy-summon-btn title-font' + (!isVisitingNeighbor && isCurrentBuddy ? ' active' : '');
-        summonBtn.textContent = isVisitingNeighbor
-          ? mulseomT('book.neighbor_no_summon')
-          : (isCurrentBuddy ? mulseomT('book.btn_buddy_send') : mulseomT('book.btn_buddy_call'));
+        summonBtn.className = 'buddy-summon-btn title-font' + (canSummonHere && isCurrentBuddy ? ' active' : '');
         if (isVisitingNeighbor) {
-          summonBtn.style.opacity = '0.55';
+          summonBtn.textContent = mulseomT('book.neighbor_no_summon');
+          summonBtn.style.opacity = '0.58';
+        } else if (canSummonHere) {
+          summonBtn.textContent = isCurrentBuddy ? mulseomT('book.btn_buddy_send') : mulseomT('book.btn_buddy_call');
+        } else if (isAbyssSp) {
+          summonBtn.textContent = mulseomT('book.btn_only_abyss', null, '심해 전용');
+          summonBtn.style.opacity = '0.58';
+        } else {
+          summonBtn.textContent = mulseomT('book.btn_only_main_beach', null, '메인해변 전용');
+          summonBtn.style.opacity = '0.58';
         }
         summonBtn.addEventListener('click', e => {
           e.stopPropagation();
           if (isVisitingNeighbor) {
-            this.sound.playPop();
+            if (this.sound) this.sound.playPop();
             this.showToast('', mulseomT('book.neighbor_block_toast'), '');
+            return;
+          }
+          if (!canSummonHere) {
+            if (this.sound) this.sound.playPop();
+            if (this.activeSpace === 'sea_of_light' && !isAbyssSp) {
+              this.showToast(
+                '🌊',
+                mulseomT('book.beach_fish_no_abyss_title', null, '메인해변 물고기는 심해로 갈수없어요'),
+                mulseomT('book.beach_fish_no_abyss_plain', null, '메인해변 물고기는 메인해변에서만 함께 수영할 수 있어요.'),
+                4200
+              );
+            } else if (isAbyssSp && this.activeSpace !== 'sea_of_light') {
+              this.showToast(
+                '🌌',
+                mulseomT('book.abyss_fish_only_abyss_title', null, '심해물고기는 심해에만 있을수있어요'),
+                mulseomT('book.abyss_fish_only_abyss_plain', null, '심해 안식처에 들어갔을 때만 단짝으로 부를 수 있어요.'),
+                4200
+              );
+            } else {
+              this.showToast(
+                '🏖️',
+                mulseomT('book.beach_fish_only_main_title', null, '메인해변 물고기는 메인해변에서만 부를 수 있어요'),
+                mulseomT('book.beach_fish_only_main_desc', null, '메인 해변 바다로 나간 뒤 도감에서 단짝으로 불러보세요!'),
+                4200
+              );
+            }
             return;
           }
           if (isCurrentBuddy) {
             this.dismissActiveBuddy(true);
             this._closeBookDetail();
             document.getElementById('book-modal').classList.add('hidden');
-            return;
-          }
-          if (this.activeSpace === 'sea_of_light' && !isAbyssSp) {
-            if (this.sound) this.sound.playPop();
-            this.showToast('🌊', mulseomT('book.beach_no_abyss_toast', null, '해변 물고기는 깊은 심해로 데려올 수 없어요. 내 반려물고기만 함께 오갈 수 있어요!'), '');
-            return;
-          }
-          if (this.activeSpace !== 'sea_of_light' && isAbyssSp) {
-            if (this.sound) this.sound.playPop();
-            this.showToast('🌌', mulseomT('book.abyss_no_beach_toast', null, '심해 생물은 밝은 해변 바다로 올라올 수 없어요. 심해 안식처에서 불러보세요!'), '');
             return;
           }
           const summoned = this.creaturesMgr.setBuddyBySpecies(fish.id);
@@ -32090,12 +32224,19 @@ class OceanMetaverseApp {
         sqWrap.appendChild(affMini);
       }
 
+      const isAbyssTile = isAbyssFn(fish.id);
+      const isVisitingNeighborTile = Boolean(this.activeSpace === 'my_sanctuary' && this.visitingNeighborSanctuary);
+      const canSummonTileHere = !isVisitingNeighborTile && (isAbyssTile ? this.activeSpace === 'sea_of_light' : this.activeSpace === 'public');
       const status = document.createElement('span');
       status.className = 'fish-tile-status';
-      status.textContent = activeBuddyId === fish.id
+      status.textContent = (activeBuddyId === fish.id && canSummonTileHere)
         ? mulseomT('book.tile_buddy', null, '★ 동행중')
         : (discovered && !fish.isStaticCoral && !isBookRevealOn)
-        ? mulseomT('book.tile_can_call', null, '단짝 부르기')
+        ? (canSummonTileHere
+            ? mulseomT('book.tile_can_call', null, '단짝 부르기')
+            : (isAbyssTile
+                ? mulseomT('book.btn_only_abyss', null, '심해 전용')
+                : mulseomT('book.btn_only_main_beach', null, '메인해변 전용')))
         : (discovered && isBookRevealOn)
         ? ''
         : discovered
@@ -36376,8 +36517,11 @@ class OceanMetaverseApp {
         if (msg.pose) {
           this._applyRemotePeerPose(peer, msg.pose, true);
         }
-        if (prevSpace !== peer.spaceId && peer.customFishObj) {
-          this._syncRemotePeerCustomFish(peer);
+        if (prevSpace !== peer.spaceId) {
+          if (peer.customFishObj) {
+            this._syncRemotePeerCustomFish(peer);
+          }
+          this._syncRemotePeerBuddy(peer);
         } else if (this.observingCreature && this.observingCreature.ownerPeer === peer) {
           this._syncObservePanelUI();
         }
@@ -37952,7 +38096,7 @@ class OceanMetaverseApp {
       this.creaturesMgr.isAbyssNativeSpecies(rawBuddySpec.id)
     );
     const buddyHabitatValid = rawBuddySpec
-      ? (peerSpace === 'sea_of_light' ? isAbyssBuddy : !isAbyssBuddy)
+      ? (peerSpace === 'sea_of_light' ? isAbyssBuddy : (peerSpace === 'public' ? !isAbyssBuddy : false))
       : false;
     const buddySpec = buddyHabitatValid ? rawBuddySpec : null;
     this._syncRemotePeerLabelText(peer);
@@ -38021,6 +38165,7 @@ class OceanMetaverseApp {
         existing.char.applyConfig(existing.cfg);
       }
       this._syncRemotePeerBuddy(existing);
+      this._syncBookTitleLabels();
       if (peerData.pose) this._applyRemotePeerPose(existing, peerData.pose, true);
       const showPeer = this._isPeerInSameSpace(existing);
       if (existing.char && existing.char.group) existing.char.group.visible = showPeer;
@@ -38790,8 +38935,9 @@ class OceanMetaverseApp {
       if (peer.timeSincePose > 1.6) {
         st.mv = 0;
         st.sp = 0;
-      } else if (st.mv && peer.timeSincePose < 0.72) {
-        const predSpeed = Math.max(1.2, (Number(st.sp) || 0.65) * 4.4) * 0.55;
+      } else if (st.mv && peer.timeSincePose < 0.22) {
+        const damp = (1 - peer.timeSincePose / 0.22) * 0.35;
+        const predSpeed = Math.max(1.2, (Number(st.sp) || 0.65) * 4.4) * damp;
         peer.targetPos.x += Math.sin(peer.targetRotY) * predSpeed * dt;
         peer.targetPos.z += Math.cos(peer.targetRotY) * predSpeed * dt;
       }
@@ -38804,7 +38950,7 @@ class OceanMetaverseApp {
       if (hDist > 18 || dist > 38) {
         pos.copy(peer.targetPos);
       } else if (dist > 0.001) {
-        const alpha = Math.min(1, dt * 8.2);
+        const alpha = Math.min(1, dt * 10.5);
         const isSkyFlight = Math.abs(dy) > 0.35 || pos.y > 1.8 || peer.targetPos.y > 1.8;
         const alphaY = isSkyFlight ? Math.min(1, dt * 16.5) : alpha;
         pos.x += dx * alpha;
@@ -47976,6 +48122,7 @@ class OceanMetaverseApp {
     }
     this.currentSecretSpotId = null;
 
+    const releasedBuddy = this._releaseIncompatibleBuddyForSpace('my_sanctuary');
     this._setSpaceVisibility('my_sanctuary', { deferPoseFlush: true });
     this._setWaterState('land');
     this._trackFeatureMetric('sanctuary_visit');
@@ -48047,11 +48194,15 @@ class OceanMetaverseApp {
     }
     this.player.triggerHappy(1.8);
     const fishCount = (target.fishes || []).length;
-    this.showToast(
-      '',
-      mulseomT('guestbook.visit_welcome_title', { owner: target.ownerName }, `${target.ownerName}님의 프라이빗 해변에 놀러 왔어요`),
-      mulseomT('guestbook.visit_welcome_desc', { count: fishCount }, `바닷속 물고기 ${fishCount}마리와 교감하고 하단 [조개편지 남기기]로 따뜻한 마음을 남겨보세요`)
-    );
+    if (releasedBuddy && releasedBuddy.isAbyss) {
+      this._scheduleReleasedBuddyHabitatToast(releasedBuddy, 'my_sanctuary', 120);
+    } else {
+      this.showToast(
+        '',
+        mulseomT('guestbook.visit_welcome_title', { owner: target.ownerName }, `${target.ownerName}님의 프라이빗 해변에 놀러 왔어요`),
+        mulseomT('guestbook.visit_welcome_desc', { count: fishCount }, `바닷속 물고기 ${fishCount}마리와 교감하고 하단 [조개편지 남기기]로 따뜻한 마음을 남겨보세요`)
+      );
+    }
   }
 
   _exitNeighborSanctuaryRestoreMine() {

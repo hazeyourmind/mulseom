@@ -192,7 +192,17 @@
     "title_master_98": "Legendary Ocean Master",
     "hint_template_abyss": "Hint: {hint} (In the Abyss Sanctuary, pet (+1), swim together (+10), send light signals, or gift Starsand (+30) to reach {maxAff} affinity!)",
     "beach_no_abyss_toast": "Beach sea creatures cannot dive into the deep Abyss. Only your custom pet fish can travel both ways!",
-    "abyss_no_beach_toast": "Abyssal creatures cannot come up to the bright beach sea. Summon them inside the Abyss Sanctuary!"
+    "abyss_no_beach_toast": "Abyssal creatures cannot come up to the bright beach sea. Summon them inside the Abyss Sanctuary!",
+    "beach_fish_no_abyss_title": "Main Beach fish can't enter the Deep Sea",
+    "beach_fish_no_abyss_desc": "{name} will wait for you back in the sunny Main Beach waters!",
+    "beach_fish_no_abyss_plain": "Main Beach fish can only swim together with you at the Main Beach.",
+    "abyss_fish_only_abyss_title": "Deep Sea creatures can only stay in the Deep Sea",
+    "abyss_fish_only_abyss_desc": "{name} is resting safely back in the Deep Sea Sanctuary!",
+    "abyss_fish_only_abyss_plain": "You can summon them as a buddy only inside the Deep Sea Sanctuary.",
+    "beach_fish_only_main_title": "Main Beach fish can only be summoned at the Main Beach",
+    "beach_fish_only_main_desc": "Head out to the Main Beach waters first, then summon them from the Encyclopedia!",
+    "btn_only_main_beach": "Main Beach Only",
+    "btn_only_abyss": "Deep Sea Only"
   },
   "book_tabs": {
     "all": "All ({n})",

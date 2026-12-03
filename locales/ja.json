@@ -192,7 +192,17 @@
     "title_master_98": "伝説のオーシャンマスター",
     "hint_template_abyss": "発見ヒント: {hint}（深海の安息処でなでる(+1)・一緒に泳ぐ(+10)・光シグナル・星の砂ギフト(+30)で親密度{maxAff}を満たすと図鑑に登録されます！）",
     "beach_no_abyss_toast": "浜辺の生き物は深い深海へ連れて行けません。マイ魚だけが一緒に行き来できます！",
-    "abyss_no_beach_toast": "深海の生き物は明るい浜辺の海へ上がれません。深海の安息処で呼んでみてね！"
+    "abyss_no_beach_toast": "深海の生き物は明るい浜辺の海へ上がれません。深海の安息処で呼んでみてね！",
+    "beach_fish_no_abyss_title": "メインビーチの魚は深海へは行けません",
+    "beach_fish_no_abyss_desc": "{name}は明るいメインビーチの海で待っていますね！",
+    "beach_fish_no_abyss_plain": "メインビーチの魚はメインビーチでのみ一緒に泳げます。",
+    "abyss_fish_only_abyss_title": "深海の生き物は深海にだけいられます",
+    "abyss_fish_only_abyss_desc": "{name}は静かな深海の安息所に残って休んでいます！",
+    "abyss_fish_only_abyss_plain": "深海の安息所に入ったときだけ相棒として呼べます。",
+    "beach_fish_only_main_title": "メインビーチの魚はメインビーチでのみ呼べます",
+    "beach_fish_only_main_desc": "メインビーチの海へ出てから、図鑑で相棒に呼んでみてください！",
+    "btn_only_main_beach": "メインビーチ専用",
+    "btn_only_abyss": "深海専用"
   },
   "book_tabs": {
     "all": "すべて ({n})",

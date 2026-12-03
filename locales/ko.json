@@ -192,7 +192,17 @@
     "title_master_98": "전설의 바다 마스터",
     "hint_template_abyss": "발견 힌트: {hint} (심해 안식처에서 쓰다듬기(+1)·함께 유영(+10)·빛 신호·별모래 선물(+30)로 친밀도 {maxAff}을 채우면 도감에 등록돼요!)",
     "beach_no_abyss_toast": "해변 물고기는 깊은 심해로 데려올 수 없어요. 내 반려물고기만 함께 오갈 수 있어요!",
-    "abyss_no_beach_toast": "심해 생물은 밝은 해변 바다로 올라올 수 없어요. 심해 안식처에서 불러보세요!"
+    "abyss_no_beach_toast": "심해 생물은 밝은 해변 바다로 올라올 수 없어요. 심해 안식처에서 불러보세요!",
+    "beach_fish_no_abyss_title": "메인해변 물고기는 심해로 갈수없어요",
+    "beach_fish_no_abyss_desc": "{name} 친구는 밝은 메인 해변 바다에서 기다리고 있을게요!",
+    "beach_fish_no_abyss_plain": "메인해변 물고기는 메인해변에서만 함께 수영할 수 있어요.",
+    "abyss_fish_only_abyss_title": "심해물고기는 심해에만 있을수있어요",
+    "abyss_fish_only_abyss_desc": "{name} 친구는 고요한 심해 안식처에 남아 쉬고 있어요!",
+    "abyss_fish_only_abyss_plain": "심해 안식처에 들어갔을 때만 단짝으로 부를 수 있어요.",
+    "beach_fish_only_main_title": "메인해변 물고기는 메인해변에서만 부를 수 있어요",
+    "beach_fish_only_main_desc": "메인 해변 바다로 나간 뒤 도감에서 단짝으로 불러보세요!",
+    "btn_only_main_beach": "메인해변 전용",
+    "btn_only_abyss": "심해 전용"
   },
   "book_tabs": {
     "all": "전체 ({n})",
