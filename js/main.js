@@ -20206,6 +20206,12 @@ class OceanMetaverseApp {
       }
     }
     if (sc._inAbyssRealm) {
+      const fwdSpd = Math.max(1.1, (sc.speed || 0.44) * 2.4);
+      sc._abyssVel = {
+        x: Math.sin(sc.root.rotation.y || 0) * fwdSpd,
+        y: 0,
+        z: Math.cos(sc.root.rotation.y || 0) * fwdSpd
+      };
       if (this.creaturesMgr && typeof this.creaturesMgr._pickNextAbyssWaypoint === 'function') {
         this.creaturesMgr._pickNextAbyssWaypoint(sc);
       }
@@ -20508,7 +20514,7 @@ class OceanMetaverseApp {
     }
     if (jumpBtn) {
       jumpBtn.classList.remove('hidden', 'jelly-timing-ready', 'jelly-stage-active');
-      const isNearSurface = Boolean(
+      const isNearSurface = this.activeSpace !== 'sea_of_light' && Boolean(
         this.waterState === 'surface' ||
         !this.playerPos ||
         this.playerPos.y >= -2.6
@@ -20532,7 +20538,7 @@ class OceanMetaverseApp {
     if (sess.breachArc) return true;
 
     const prof = sess.rideProfile || this._getCreatureRideProfile(sc);
-    const isNearSurface = Boolean(this.waterState === 'surface' || (this.playerPos && this.playerPos.y >= -2.6));
+    const isNearSurface = this.activeSpace !== 'sea_of_light' && Boolean(this.waterState === 'surface' || (this.playerPos && this.playerPos.y >= -2.6));
     if (isNearSurface) {
       // [유저 조작 전용: 수면 돌핀 대도약 / 고래 브리칭 / 만타 비상 (3단계 탄도학 Breach Jump)]
       const startY = this.playerPos ? Math.min(-0.45, Math.max(-2.6, this.playerPos.y)) : -0.68;
@@ -21454,8 +21460,13 @@ class OceanMetaverseApp {
 
     if (canRideControl && this.playerPos && c.root) {
       const cYaw = c.root.rotation.y || this.playerRotY || 0;
-      const gY = this.world.getGroundHeight(c.root.position.x, c.root.position.z);
-      const rideY = Math.max(gY + 1.15, Math.min(isAbyssSpace ? -14.5 : -0.62, c.root.position.y + rideProfile.mountDown));
+      const effScale = c.effectiveScale || (c.spec && c.spec.sizeScale) || 1.5;
+      if (isAbyssSpace && this.world && typeof this.world.resolveAbyssShipwreckHullExclusion === 'function') {
+        this.world.resolveAbyssShipwreckHullExclusion(c.root.position, Math.max(1.65, effScale * 0.88));
+      }
+      const gY = this.world.getGroundHeight(c.root.position.x, c.root.position.z, this.activeSpace);
+      const bellyClear = Math.max(0.82, effScale * 0.42);
+      const rideY = Math.max(gY + rideProfile.mountDown + bellyClear, Math.min(isAbyssSpace ? -13.2 : -0.62, c.root.position.y + rideProfile.mountDown));
       this.playerRotY = cYaw;
       this.playerPos.set(
         c.root.position.x - Math.sin(cYaw) * rideProfile.mountForward,
@@ -21705,7 +21716,7 @@ class OceanMetaverseApp {
         if (sess.isRidingControl) {
           sess.remainSec = 999;
           sc._isRiddenByLocalPlayer = true;
-          const nearSurfNow = Boolean(this.waterState === 'surface' || !this.playerPos || this.playerPos.y >= -2.6);
+          const nearSurfNow = this.activeSpace !== 'sea_of_light' && Boolean(this.waterState === 'surface' || !this.playerPos || this.playerPos.y >= -2.6);
           if (sess._lastNearSurf !== nearSurfNow) {
             sess._lastNearSurf = nearSurfNow;
             this._syncCreatureRideActionBarUI(true);
@@ -22181,6 +22192,7 @@ class OceanMetaverseApp {
         this._holdingWalkClientX = e.clientX;
         this._holdingWalkClientY = e.clientY;
         this._holdingWalkStartedAt = performance.now();
+        this._holdingWalkDidSteer = false;
       }
 
       if (
@@ -22393,7 +22405,12 @@ class OceanMetaverseApp {
     });
 
     dom.addEventListener('pointerup', e => {
-      if (this._holdingWalkPointerId === e.pointerId) this._holdingWalkPointerId = null;
+      const consumedByHoldSteer = Boolean(this._holdingWalkPointerId === e.pointerId && this._holdingWalkDidSteer);
+      if (this._holdingWalkPointerId === e.pointerId) {
+        this._holdingWalkPointerId = null;
+        this._holdingWalkDidSteer = false;
+      }
+      if (consumedByHoldSteer) return;
       const dismissedChatThisTap = Boolean(this._dismissedChatOnCanvasDown);
       this._dismissedChatOnCanvasDown = false;
       if (e.button === 2) return;
@@ -22978,7 +22995,8 @@ class OceanMetaverseApp {
           }
 
           if (realmPt && this.world) {
-            const maxAbyssR = (this.world.ABYSS_REALM_MAX_RADIUS || 38.0) - 1.5;
+            const isRidingAbyssNow = Boolean(this._isOceanRideFeatureOn() && this.swimTogetherSession && this.swimTogetherSession.isRidingControl);
+            const maxAbyssR = isRidingAbyssNow ? 30.2 : ((this.world.ABYSS_REALM_MAX_RADIUS || 38.0) - 1.5);
             const r = Math.hypot(realmPt.x, realmPt.z);
             if (r > maxAbyssR) {
               realmPt.x *= maxAbyssR / r;
@@ -22986,15 +23004,20 @@ class OceanMetaverseApp {
             }
             const gAtTarget = this.world.getGroundHeight(realmPt.x, realmPt.z, 'sea_of_light');
             const finalSwimY = Math.max(
-              gAtTarget + 0.90,
+              gAtTarget + (isRidingAbyssNow ? 1.55 : 0.90),
               Math.min(-13.2, typeof desiredSwimY === 'number' ? desiredSwimY : this.playerPos.y)
             );
-            this.swimDepthOffset = finalSwimY;
-            this._manualDepthHoldUntil = performance.now() * 0.001 + 3.5;
             realmPt.y = finalSwimY;
+            if (isRidingAbyssNow && typeof this.world.resolveAbyssShipwreckHullExclusion === 'function') {
+              const rc = this.swimTogetherSession && this.swimTogetherSession.creature;
+              const effS = (rc && rc.effectiveScale) || (rc && rc.spec && rc.spec.sizeScale) || 2.05;
+              this.world.resolveAbyssShipwreckHullExclusion(realmPt, Math.max(1.75, effS * 0.92));
+            }
+            this.swimDepthOffset = realmPt.y;
+            this._manualDepthHoldUntil = performance.now() * 0.001 + 3.5;
             this.targetWalkPoint = realmPt;
             if (this.clickMarker) {
-              this.clickMarker.position.set(realmPt.x, Math.max(gAtTarget + 0.15, finalSwimY - 0.15), realmPt.z);
+              this.clickMarker.position.set(realmPt.x, Math.max(gAtTarget + 0.15, realmPt.y - 0.15), realmPt.z);
               this.clickMarker.visible = true;
               this.clickMarkerLife = 1.0;
             }
@@ -29049,7 +29072,7 @@ class OceanMetaverseApp {
           this.waterState !== 'land'
         );
         if (isRidingCreatureNow) {
-          const isNearSurface = Boolean(
+          const isNearSurface = this.activeSpace !== 'sea_of_light' && Boolean(
             this.waterState === 'surface' ||
             !this.playerPos ||
             this.playerPos.y >= -2.6
@@ -32247,6 +32270,7 @@ class OceanMetaverseApp {
       const ny = -(this._holdingWalkClientY / window.innerHeight) * 2 + 1;
       moveX += nx;
       moveZ += -ny;
+      this._holdingWalkDidSteer = true;
     }
 
     if (this.isChillMode || this.isSkyViewMode || this._skyViewExiting) {
@@ -32518,7 +32542,9 @@ class OceanMetaverseApp {
       const sess = this.swimTogetherSession;
       const rCur = Math.hypot(this.playerPos.x, this.playerPos.z);
       const minSafeRideR = this.activeSpace === 'sea_of_light' ? 0.0 : (this.activeSpace === 'my_sanctuary' ? 13.4 : 25.6);
-      const maxSafeRideR = (this.world ? this.world.MAX_RADIUS : 88) - 3.5;
+      const maxSafeRideR = this.activeSpace === 'sea_of_light'
+        ? 27.5
+        : ((this.world ? this.world.MAX_RADIUS : 88) - 3.5);
       let cruiseYaw = this.playerRotY || 0;
       if (this.targetWalkPoint) {
         const tdx = this.targetWalkPoint.x - this.playerPos.x;
@@ -33190,9 +33216,29 @@ class OceanMetaverseApp {
       this.playerPos.z += this.playerVelZ * dt;
 
       const r = Math.hypot(this.playerPos.x, this.playerPos.z);
-      if (r > this.world.MAX_RADIUS) {
-        this.playerPos.x *= this.world.MAX_RADIUS / r;
-        this.playerPos.z *= this.world.MAX_RADIUS / r;
+      const maxMoveRadius = (this.activeSpace === 'sea_of_light' && isRidingNow)
+        ? Math.min(this.world.MAX_RADIUS, 31.0)
+        : this.world.MAX_RADIUS;
+      if (r > maxMoveRadius) {
+        const nxWall = this.playerPos.x / r;
+        const nzWall = this.playerPos.z / r;
+        this.playerPos.x = nxWall * maxMoveRadius;
+        this.playerPos.z = nzWall * maxMoveRadius;
+        const vnOut = this.playerVelX * nxWall + this.playerVelZ * nzWall;
+        if (vnOut > 0) {
+          this.playerVelX -= nxWall * vnOut;
+          this.playerVelZ -= nzWall * vnOut;
+        }
+        if (isRidingNow) {
+          let tx = -nzWall, tz = nxWall;
+          if (Math.sin(this.playerRotY) * tx + Math.cos(this.playerRotY) * tz < 0) {
+            tx = nzWall;
+            tz = -nxWall;
+          }
+          const keepSpd = Math.max(2.6, Math.hypot(this.playerVelX, this.playerVelZ));
+          this.playerVelX = tx * keepSpd;
+          this.playerVelZ = tz * keepSpd;
+        }
       }
 
       const moveHeading = Math.atan2(this.playerVelX, this.playerVelZ);
@@ -33326,6 +33372,7 @@ class OceanMetaverseApp {
 
     const prevY = this.playerPos.y;
     const nowSec = performance.now() * 0.001;
+    let smoothSwimVy = null;
     if (isPenguinClimbArc) {
       // 펭귄이 공중 빙하섬으로 점프해 올라갈 때 플레이어도 나란히 포물선 아치를 그리며 섬 위로 따라 올라감!
       const sess = this.swimTogetherSession;
@@ -33433,32 +33480,36 @@ class OceanMetaverseApp {
       }
     } else if (this.waterState === 'underwater') {
       let minSafePlayerY = groundY + 0.75;
+      const maxAllowedY = this.activeSpace === 'sea_of_light' ? -12.5 : -0.55;
       if (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.creature && this.swimTogetherSession.creature.root) {
         const sc = this.swimTogetherSession.creature;
         const prof = this.swimTogetherSession.rideProfile || this._getCreatureRideProfile(sc);
         const effScale = (sc && sc.effectiveScale) || (sc && sc.spec && sc.spec.sizeScale) || prof.effScale || 1.5;
         const fwdX = Math.sin(this.playerRotY);
         const fwdZ = Math.cos(this.playerRotY);
+        const mountProbeX = this.playerPos.x + fwdX * prof.mountForward;
+        const mountProbeZ = this.playerPos.z + fwdZ * prof.mountForward;
         const noseDist = Math.max(1.35, effScale * 0.95);
         const tailDist = Math.max(1.05, effScale * 0.75);
-        const gCenter = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z, this.activeSpace);
-        const gNose = this.world.getGroundHeight(this.playerPos.x + fwdX * noseDist, this.playerPos.z + fwdZ * noseDist, this.activeSpace);
-        const gMidNose = this.world.getGroundHeight(this.playerPos.x + fwdX * (noseDist * 0.5), this.playerPos.z + fwdZ * (noseDist * 0.5), this.activeSpace);
-        const gTail = this.world.getGroundHeight(this.playerPos.x - fwdX * tailDist, this.playerPos.z - fwdZ * tailDist, this.activeSpace);
+        const gCenter = this.world.getGroundHeight(mountProbeX, mountProbeZ, this.activeSpace);
+        const gNose = this.world.getGroundHeight(mountProbeX + fwdX * noseDist, mountProbeZ + fwdZ * noseDist, this.activeSpace);
+        const gMidNose = this.world.getGroundHeight(mountProbeX + fwdX * (noseDist * 0.5), mountProbeZ + fwdZ * (noseDist * 0.5), this.activeSpace);
+        const gTail = this.world.getGroundHeight(mountProbeX - fwdX * tailDist, mountProbeZ - fwdZ * tailDist, this.activeSpace);
         const maxRideSeabedY = Math.max(groundY, gCenter, gNose, gMidNose, gTail);
         const bellyClearance = Math.max(0.82, effScale * 0.42);
-        minSafePlayerY = Math.min(-0.55, maxRideSeabedY + prof.mountDown + bellyClearance);
+        minSafePlayerY = Math.min(maxAllowedY, maxRideSeabedY + prof.mountDown + bellyClearance);
         if (this.swimDepthOffset < minSafePlayerY) {
           this.swimDepthOffset = minSafePlayerY;
         }
       }
-      const maxAllowedY = this.activeSpace === 'sea_of_light' ? -12.5 : -0.55;
       if (this.activeSpace === 'sea_of_light' && this.swimDepthOffset > maxAllowedY) {
         this.swimDepthOffset = maxAllowedY;
       }
       const desiredY = Math.max(minSafePlayerY, Math.min(maxAllowedY, this.swimDepthOffset));
-      const verticalSpeed = isRidingNow ? 11.5 : (isSwimTogetherActive ? 6.6 : (this.approachingTreasure ? 7.8 : 4.2));
+      const verticalSpeed = isRidingNow ? 9.5 : (isSwimTogetherActive ? 6.6 : (this.approachingTreasure ? 7.8 : 4.2));
+      const preSmoothY = this.playerPos.y;
       this.playerPos.y += (desiredY - this.playerPos.y) * Math.min(1, dt * verticalSpeed);
+      smoothSwimVy = (this.playerPos.y - preSmoothY) / Math.max(0.008, dt);
       if (isRidingNow && this.playerPos.y < minSafePlayerY) {
         this.playerPos.y = minSafePlayerY;
       }
@@ -33466,13 +33517,91 @@ class OceanMetaverseApp {
       if (
         this.activeSpace === 'sea_of_light' &&
         !this.isSittingOnSunkenBow &&
-        this.world &&
-        typeof this.world.resolveAbyssShipwreckCollision === 'function'
+        this.world
       ) {
-        const prevColY = this.playerPos.y;
-        if (this.world.resolveAbyssShipwreckCollision(this.playerPos, isRidingNow ? 0.85 : 0.46)) {
-          if (this.playerPos.y > prevColY + 0.005 && this.swimDepthOffset < this.playerPos.y) {
-            this.swimDepthOffset = this.playerPos.y;
+        if (
+          isRidingNow &&
+          this.swimTogetherSession &&
+          this.swimTogetherSession.creature &&
+          this.swimTogetherSession.creature.root &&
+          typeof this.world.resolveAbyssShipwreckHullExclusion === 'function'
+        ) {
+          const sc = this.swimTogetherSession.creature;
+          const prof = this.swimTogetherSession.rideProfile || this._getCreatureRideProfile(sc);
+          const effScale = (sc && sc.effectiveScale) || (sc && sc.spec && sc.spec.sizeScale) || prof.effScale || 1.5;
+          const sinR = Math.sin(this.playerRotY);
+          const cosR = Math.cos(this.playerRotY);
+          const origMountX = this.playerPos.x + sinR * prof.mountForward;
+          const origMountY = this.playerPos.y - prof.mountDown;
+          const origMountZ = this.playerPos.z + cosR * prof.mountForward;
+          const tmpMountPos = this._tmpRideShipColVec || (this._tmpRideShipColVec = new window.THREE.Vector3());
+          tmpMountPos.set(origMountX, origMountY, origMountZ);
+          const hullClearRadius = Math.max(1.65, effScale * 0.88);
+          if (this.world.resolveAbyssShipwreckHullExclusion(tmpMountPos, hullClearRadius)) {
+            const pushX = tmpMountPos.x - origMountX;
+            const pushY = tmpMountPos.y - origMountY;
+            const pushZ = tmpMountPos.z - origMountZ;
+            this.playerPos.x += pushX;
+            this.playerPos.z += pushZ;
+            this.playerPos.y = Math.min(maxAllowedY, this.playerPos.y + pushY);
+            if (pushY > 0.005 && this.swimDepthOffset < this.playerPos.y) {
+              this.swimDepthOffset = this.playerPos.y;
+            }
+            if (this.targetWalkPoint) {
+              const twTest = this._tmpRideWalkTestVec || (this._tmpRideWalkTestVec = new window.THREE.Vector3());
+              twTest.copy(this.targetWalkPoint);
+              if (this.world.resolveAbyssShipwreckHullExclusion(twTest, hullClearRadius)) {
+                this.targetWalkPoint = null;
+              }
+            }
+            const pushHoriz = Math.hypot(pushX, pushZ);
+            if (pushHoriz > 1e-4) {
+              const nx = pushX / pushHoriz;
+              const nz = pushZ / pushHoriz;
+              const vn = this.playerVelX * nx + this.playerVelZ * nz;
+              if (vn < 0) {
+                this.playerVelX -= nx * vn;
+                this.playerVelZ -= nz * vn;
+              }
+              const inwardDot = -(sinR * nx + cosR * nz);
+              if (inwardDot > 0.02) {
+                let tx = -nz, tz = nx;
+                if (sinR * tx + cosR * tz < 0) {
+                  tx = nz;
+                  tz = -nx;
+                }
+                const tanYaw = Math.atan2(tx, tz);
+                let dYaw = tanYaw - this.playerRotY;
+                while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+                while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+                this.playerRotY += dYaw * Math.min(1, dt * (6.8 + inwardDot * 7.5));
+                this.player.group.rotation.y = this.playerRotY;
+                const keepSpd = Math.max(2.6, Math.hypot(this.playerVelX, this.playerVelZ));
+                const nextDirX = Math.sin(this.playerRotY);
+                const nextDirZ = Math.cos(this.playerRotY);
+                const slideVx = tx * keepSpd;
+                const slideVz = tz * keepSpd;
+                this.playerVelX = slideVx * 0.65 + nextDirX * keepSpd * 0.35;
+                this.playerVelZ = slideVz * 0.65 + nextDirZ * keepSpd * 0.35;
+                const remVn = this.playerVelX * nx + this.playerVelZ * nz;
+                if (remVn < 0) {
+                  this.playerVelX -= nx * remVn;
+                  this.playerVelZ -= nz * remVn;
+                }
+              }
+            }
+            const gAfterCol = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z, this.activeSpace);
+            const minAfterColY = Math.min(maxAllowedY, gAfterCol + prof.mountDown + Math.max(0.82, effScale * 0.42));
+            if (this.playerPos.y < minAfterColY) {
+              this.playerPos.y = minAfterColY;
+            }
+          }
+        } else if (typeof this.world.resolveAbyssShipwreckCollision === 'function') {
+          const prevColY = this.playerPos.y;
+          if (this.world.resolveAbyssShipwreckCollision(this.playerPos, 0.46)) {
+            if (this.playerPos.y > prevColY + 0.005 && this.swimDepthOffset < this.playerPos.y) {
+              this.swimDepthOffset = this.playerPos.y;
+            }
           }
         }
       }
@@ -33532,10 +33661,12 @@ class OceanMetaverseApp {
     // 가만히 물멍할 때는 거슬리는 물방울 소리가 잦아들고, 헤엄쳐 움직일 때만 은은한 물살 질감이 반응하도록 동기화
     this.sound.setMovingActivity(curSpeed > 0.25);
 
-    const vy = (this.playerPos.y - prevY) / Math.max(0.001, dt);
+    const vy = (isRidingNow && smoothSwimVy !== null)
+      ? smoothSwimVy
+      : (this.playerPos.y - prevY) / Math.max(0.008, dt);
     const verticalPitch = (isRidingNow && this.swimTogetherSession && this.swimTogetherSession.breachArc)
       ? (this.swimTogetherSession.ridePitch || 0)
-      : (this.waterState === 'underwater' ? Math.max(-0.45, Math.min(0.45, -vy * 0.12)) : 0);
+      : (this.waterState === 'underwater' ? Math.max(-0.42, Math.min(0.42, -vy * 0.11)) : 0);
     const speedRatio = isSwimTogetherActive
       ? Math.max(0.84, Math.min(1.0, curSpeed / 5.0))
       : Math.min(1.0, curSpeed / maxSpeed);
@@ -33550,23 +33681,11 @@ class OceanMetaverseApp {
       const cx = this.playerPos.x + sinY * prof.mountForward;
       const cz = this.playerPos.z + cosY * prof.mountForward;
       const noseDist = Math.max(1.35, effScale * 0.95);
-      const tailDist = Math.max(1.05, effScale * 0.75);
       const gMountCenter = (this.world && this.world.getGroundHeight) ? this.world.getGroundHeight(cx, cz, this.activeSpace) : -20;
       const gMountNose = (this.world && this.world.getGroundHeight) ? this.world.getGroundHeight(cx + sinY * noseDist, cz + cosY * noseDist, this.activeSpace) : gMountCenter;
-      const gMountTail = (this.world && this.world.getGroundHeight) ? this.world.getGroundHeight(cx - sinY * tailDist, cz - cosY * tailDist, this.activeSpace) : gMountCenter;
-      const maxMountGroundY = Math.max(gMountCenter, gMountNose, gMountTail);
-      const bellyClearance = Math.max(0.82, effScale * 0.42);
-      const rideTopCeil = this.activeSpace === 'sea_of_light' ? -12.5 : -0.55;
-      const minMountY = Math.min(rideTopCeil - prof.mountDown, maxMountGroundY + bellyClearance);
-      if (!sess.breachArc && this.waterState === 'underwater' && this.playerPos.y - prof.mountDown < minMountY) {
-        this.playerPos.y = Math.min(rideTopCeil, minMountY + prof.mountDown);
-        if (this.swimDepthOffset < this.playerPos.y) this.swimDepthOffset = this.playerPos.y;
-      }
       sc.root.position.set(
         cx,
-        (!sess.breachArc && this.waterState === 'underwater')
-          ? Math.max(minMountY, this.playerPos.y - prof.mountDown)
-          : (this.playerPos.y - prof.mountDown),
+        this.playerPos.y - prof.mountDown,
         cz
       );
       sc.root.rotation.order = 'YXZ';
@@ -33767,10 +33886,16 @@ class OceanMetaverseApp {
     } else {
       desiredTarget.set(this.playerPos.x, this.playerPos.y + camTargetLift, this.playerPos.z);
     }
-    const camTargetLerpRate = isRidingNow
-      ? 28.0
-      : ((jumpingBabyInst || swimPartner || sanctSwimFishInst || obsSanctFishInst || isObservingClamCradleEgg) ? 10.5 : 9.5);
-    this.controls.target.lerp(desiredTarget, Math.min(1, dt * camTargetLerpRate));
+    if (isRidingNow) {
+      // 탑승 고속 주행 시 프레임 간 dt 변동으로 카메라와 캐릭터 상대 거리가 떨리는 현상을 원천 차단
+      this.controls.target.x = desiredTarget.x;
+      this.controls.target.z = desiredTarget.z;
+      const yAlpha = 1 - Math.exp(-dt * 24.0);
+      this.controls.target.y += (desiredTarget.y - this.controls.target.y) * yAlpha;
+    } else {
+      const camTargetLerpRate = (jumpingBabyInst || swimPartner || sanctSwimFishInst || obsSanctFishInst || isObservingClamCradleEgg) ? 10.5 : 9.5;
+      this.controls.target.lerp(desiredTarget, Math.min(1, dt * camTargetLerpRate));
+    }
 
     this._updateHotSpringRainbowState();
     this._updateHotSpringContextBtn();
