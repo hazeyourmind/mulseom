@@ -70,10 +70,14 @@
   // 3D 씬 및 공유 에셋
   let riderScene = null;
   let riderCamera = null;
+  let riderDomeMesh = null;
   let sharedBubbleTex = null;
   let sharedSwirlTex = null;
   let sharedSparkTex = null;
   let sharedCausticsTex = null;
+  let sharedUnderDomeTex = null;
+  let sharedChevronTex = null;
+  let sharedStreamTex = null;
   let sharedRayTex = null;
   let sharedConeStreakTex = null;
 
@@ -84,6 +88,7 @@
   let trackStars = [];
   let totalStarCount = 0;
   let currentTunnelRings = [];
+  let chevronPads = [];
   let jumpRamp = null;
   let jellyObstacles = [];
   let kelpObstacles = [];
@@ -94,6 +99,8 @@
   let swayingKelps = [];
   let bgFishSchools = [];
   let seabedCausticsMat = null;
+  let roadCausticMat = null;
+  let streamGuideMat = null;
 
   // 플레이어 탑승체 & 이펙트
   let mountRig = null;
@@ -124,13 +131,41 @@
   };
 
   // 오디오
+  const RIDER_BGM_ASSETS = {
+    lobby: 'assets/rider_lobby_bgm.m4a?v=700',
+    race: 'assets/rider_race_bgm.m4a?v=700',
+    star: 'assets/rider_star_pickup.m4a?v=701'
+  };
+  const RIDER_BGM_GAINS = {
+    lobby: 0.34,
+    race: 0.40,
+    paused: 0.11,
+    finish_cine: 0.16,
+    result: 0.28
+  };
+  const STAR_PICKUP_BASE_HZ = 987.77;
+  const STAR_PICKUP_SCALE = [659.25, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1567.98];
   const riderAudio = {
     ctx: null,
     rushSource: null,
     rushFilter: null,
     rushLowpass: null,
     rushGain: null,
-    active: false
+    active: false,
+    bgmRaw: { lobby: null, race: null, star: null },
+    bgmFetchPromises: { lobby: null, race: null, star: null },
+    bgmBuffers: { lobby: null, race: null, star: null },
+    bgmDecodePromises: { lobby: null, race: null, star: null },
+    bgmDecodedCtx: null,
+    bgmActiveKind: null,
+    bgmDesiredKind: null,
+    bgmSource: null,
+    bgmGain: null,
+    bgmSourceCtx: null,
+    bgmPlayEpoch: 0,
+    bgmFadeOutTimer: null,
+    bgmLifecycleBound: false,
+    bgmLastSyncSig: ''
   };
 
   let dom = null;
@@ -272,7 +307,7 @@
   }
 
   function isSoundMuted() {
-    return Boolean(app && app.sound && app.sound.enabled === false);
+    return Boolean(app && app.sound && (app.sound.enabled === false || app.sound.userMuted));
   }
 
   function startRushAudioLoop() {
@@ -354,6 +389,281 @@
     riderAudio.active = false;
   }
 
+  function _clearRiderBgmFadeTimer() {
+    if (riderAudio.bgmFadeOutTimer) {
+      clearTimeout(riderAudio.bgmFadeOutTimer);
+      riderAudio.bgmFadeOutTimer = null;
+    }
+  }
+
+  function _stopRiderBgmImmediate() {
+    _clearRiderBgmFadeTimer();
+    if (riderAudio.bgmSource) {
+      try { riderAudio.bgmSource.stop(0); } catch (e) {}
+      try { riderAudio.bgmSource.disconnect(); } catch (e) {}
+    }
+    if (riderAudio.bgmGain) {
+      try { riderAudio.bgmGain.disconnect(); } catch (e) {}
+    }
+    riderAudio.bgmSource = null;
+    riderAudio.bgmGain = null;
+    riderAudio.bgmSourceCtx = null;
+    riderAudio.bgmActiveKind = null;
+  }
+
+  function _fetchRiderBgmRaw(kind) {
+    if (riderAudio.bgmRaw[kind]) return Promise.resolve(riderAudio.bgmRaw[kind]);
+    if (riderAudio.bgmFetchPromises[kind]) return riderAudio.bgmFetchPromises[kind];
+    const url = RIDER_BGM_ASSETS[kind];
+    if (!url || typeof fetch !== 'function') return Promise.resolve(null);
+    const p = fetch(url, { cache: 'force-cache' })
+      .then(res => (res && res.ok ? res.arrayBuffer() : null))
+      .then(ab => {
+        if (ab && ab.byteLength > 0) {
+          riderAudio.bgmRaw[kind] = ab;
+          return ab;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        riderAudio.bgmFetchPromises[kind] = null;
+      });
+    riderAudio.bgmFetchPromises[kind] = p;
+    return p;
+  }
+
+  function _ensureRiderBgmBuffer(kind, ctx) {
+    if (!ctx || !kind) return Promise.resolve(null);
+    if (riderAudio.bgmDecodedCtx !== ctx) {
+      riderAudio.bgmDecodedCtx = ctx;
+      ['lobby', 'race', 'star'].forEach(k => {
+        riderAudio.bgmBuffers[k] = null;
+        riderAudio.bgmDecodePromises[k] = null;
+      });
+    }
+    if (riderAudio.bgmBuffers[kind]) return Promise.resolve(riderAudio.bgmBuffers[kind]);
+    if (riderAudio.bgmDecodePromises[kind]) return riderAudio.bgmDecodePromises[kind];
+
+    const p = _fetchRiderBgmRaw(kind)
+      .then(raw => {
+        if (!raw || !ctx || ctx.state === 'closed') return null;
+        return ctx.decodeAudioData(raw.slice(0));
+      })
+      .then(buf => {
+        if (buf && riderAudio.bgmDecodedCtx === ctx) {
+          riderAudio.bgmBuffers[kind] = buf;
+          return buf;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        riderAudio.bgmDecodePromises[kind] = null;
+      });
+    riderAudio.bgmDecodePromises[kind] = p;
+    return p;
+  }
+
+  function preloadRiderBgmAssets() {
+    const ctx = getAudioCtx();
+    ['lobby', 'race', 'star'].forEach(k => {
+      _fetchRiderBgmRaw(k);
+      if (ctx && ctx.state === 'running') {
+        _ensureRiderBgmBuffer(k, ctx);
+      }
+    });
+  }
+
+  function _setRiderBgmLevel(targetVol, rampSec = 0.22) {
+    if (!riderAudio.bgmGain || !riderAudio.bgmSourceCtx || riderAudio.bgmSourceCtx.state === 'closed') return;
+    const ctx = riderAudio.bgmSourceCtx;
+    const now = ctx.currentTime;
+    const g = riderAudio.bgmGain.gain;
+    const safeVol = Math.max(0.0, targetVol);
+    try {
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0, g.value), now);
+      g.linearRampToValueAtTime(safeVol, now + Math.max(0.02, rampSec));
+    } catch (e) {
+      g.value = safeVol;
+    }
+  }
+
+  function _fadeOutRiderBgm(fadeSec = 0.35) {
+    riderAudio.bgmDesiredKind = null;
+    riderAudio.bgmPlayEpoch += 1;
+    _clearRiderBgmFadeTimer();
+    if (!riderAudio.bgmSource || !riderAudio.bgmGain || !riderAudio.bgmSourceCtx) {
+      _stopRiderBgmImmediate();
+      return;
+    }
+    const oldSrc = riderAudio.bgmSource;
+    const oldGain = riderAudio.bgmGain;
+    const oldCtx = riderAudio.bgmSourceCtx;
+    riderAudio.bgmSource = null;
+    riderAudio.bgmGain = null;
+    riderAudio.bgmSourceCtx = null;
+    riderAudio.bgmActiveKind = null;
+
+    if (oldCtx.state === 'closed') {
+      try { oldSrc.stop(0); } catch (e) {}
+      try { oldSrc.disconnect(); } catch (e) {}
+      try { oldGain.disconnect(); } catch (e) {}
+      return;
+    }
+    const now = oldCtx.currentTime;
+    try {
+      oldGain.gain.cancelScheduledValues(now);
+      oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value || 0.0001), now);
+      oldGain.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.04, fadeSec));
+    } catch (e) {}
+    riderAudio.bgmFadeOutTimer = setTimeout(() => {
+      riderAudio.bgmFadeOutTimer = null;
+      try { oldSrc.stop(0); } catch (e) {}
+      try { oldSrc.disconnect(); } catch (e) {}
+      try { oldGain.disconnect(); } catch (e) {}
+    }, Math.round(fadeSec * 1000) + 60);
+  }
+
+  function _playRiderBgm(kind, targetVol, fadeSec = 0.35) {
+    const isHidden = typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden');
+    if (!isOpen || isSoundMuted() || isHidden) {
+      riderAudio.bgmDesiredKind = kind;
+      if (riderAudio.bgmGain) _setRiderBgmLevel(0.0, 0.08);
+      return;
+    }
+    const ctx = getAudioCtx();
+    if (!ctx || ctx.state !== 'running') {
+      riderAudio.bgmDesiredKind = kind;
+      return;
+    }
+
+    if (
+      riderAudio.bgmSource &&
+      riderAudio.bgmActiveKind === kind &&
+      riderAudio.bgmSourceCtx === ctx
+    ) {
+      riderAudio.bgmDesiredKind = kind;
+      _setRiderBgmLevel(targetVol, Math.min(0.28, fadeSec));
+      return;
+    }
+
+    riderAudio.bgmDesiredKind = kind;
+    const myEpoch = ++riderAudio.bgmPlayEpoch;
+
+    _ensureRiderBgmBuffer(kind, ctx).then(buf => {
+      if (!buf || riderAudio.bgmPlayEpoch !== myEpoch || riderAudio.bgmDesiredKind !== kind) return;
+      const curHidden = typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden');
+      if (!isOpen || isSoundMuted() || curHidden) return;
+      const curCtx = getAudioCtx();
+      if (!curCtx || curCtx !== ctx || curCtx.state !== 'running') return;
+
+      // 이전 곡이 재생 중이라면 짧은 크로스페이드로 정리
+      if (riderAudio.bgmSource && riderAudio.bgmGain && riderAudio.bgmSourceCtx === curCtx) {
+        const prevSrc = riderAudio.bgmSource;
+        const prevGain = riderAudio.bgmGain;
+        const tPrev = curCtx.currentTime;
+        try {
+          prevGain.gain.cancelScheduledValues(tPrev);
+          prevGain.gain.setValueAtTime(Math.max(0.0001, prevGain.gain.value || 0.0001), tPrev);
+          prevGain.gain.linearRampToValueAtTime(0.0001, tPrev + 0.24);
+        } catch (e) {}
+        setTimeout(() => {
+          try { prevSrc.stop(0); } catch (e) {}
+          try { prevSrc.disconnect(); } catch (e) {}
+          try { prevGain.disconnect(); } catch (e) {}
+        }, 280);
+      } else {
+        _stopRiderBgmImmediate();
+      }
+
+      try {
+        const src = curCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const g = curCtx.createGain();
+        const now = curCtx.currentTime;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(Math.max(0.0001, targetVol), now + Math.max(0.04, fadeSec));
+        src.connect(g);
+        g.connect(curCtx.destination);
+        src.start(now);
+
+        riderAudio.bgmSource = src;
+        riderAudio.bgmGain = g;
+        riderAudio.bgmSourceCtx = curCtx;
+        riderAudio.bgmActiveKind = kind;
+      } catch (e) {}
+    });
+  }
+
+  function _ensureRiderBgmLifecycle() {
+    if (riderAudio.bgmLifecycleBound || typeof document === 'undefined') return;
+    riderAudio.bgmLifecycleBound = true;
+    const onRestore = () => {
+      if (!isOpen) return;
+      if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
+        if (riderAudio.bgmGain) _setRiderBgmLevel(0.0, 0.05);
+        return;
+      }
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        try {
+          ctx.resume().then(() => { if (isOpen) syncRiderBgmForState(); }).catch(() => {});
+        } catch (e) {}
+      }
+      syncRiderBgmForState();
+    };
+    document.addEventListener('visibilitychange', onRestore);
+    window.addEventListener('pointerdown', onRestore, { passive: true });
+    window.addEventListener('keydown', onRestore, { passive: true });
+  }
+
+  function syncRiderBgmForState() {
+    if (!isOpen || phase === 'closed') {
+      _fadeOutRiderBgm(0.24);
+      return;
+    }
+    const isHidden = typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden');
+    if (isSoundMuted() || isHidden) {
+      if (riderAudio.bgmGain) _setRiderBgmLevel(0.0, 0.08);
+      return;
+    }
+    if (phase === 'lobby') {
+      _playRiderBgm('lobby', RIDER_BGM_GAINS.lobby, 0.45);
+    } else if (phase === 'countdown') {
+      _fadeOutRiderBgm(0.65);
+    } else if (phase === 'racing') {
+      _playRiderBgm('race', RIDER_BGM_GAINS.race, 0.14);
+    } else if (phase === 'paused') {
+      if (riderAudio.bgmActiveKind === 'race') {
+        _setRiderBgmLevel(RIDER_BGM_GAINS.paused, 0.18);
+      } else {
+        _playRiderBgm('race', RIDER_BGM_GAINS.paused, 0.18);
+      }
+    } else if (phase === 'finish_cine') {
+      if (riderAudio.bgmActiveKind === 'race') {
+        _setRiderBgmLevel(RIDER_BGM_GAINS.finish_cine, 0.24);
+      }
+    } else if (phase === 'result') {
+      _playRiderBgm('lobby', RIDER_BGM_GAINS.result, 0.72);
+    }
+  }
+
+  function checkRiderBgmRuntimeSync() {
+    if (!isOpen) return;
+    const ctx = (app && app.sound && app.sound.ctx) || riderAudio.ctx;
+    const st = ctx ? ctx.state : 'none';
+    const muted = isSoundMuted() ? 1 : 0;
+    const hidden = (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) ? 1 : 0;
+    const sig = `${phase}|${st}|${muted}|${hidden}`;
+    if (sig !== riderAudio.bgmLastSyncSig) {
+      riderAudio.bgmLastSyncSig = sig;
+      syncRiderBgmForState();
+    }
+  }
+
   function playSynthTone(freqs, durSec, type = 'triangle', vol = 0.14, slideTo = 0) {
     if (isSoundMuted()) return;
     const ctx = getAudioCtx();
@@ -392,9 +702,27 @@
   }
 
   function playStarPickupSound(comboCount) {
-    const scale = [659.25, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1567.98];
-    const f = scale[clamp(comboCount % scale.length, 0, scale.length - 1)];
-    playSynthTone([f, f * 1.5], 0.18, 'sine', 0.13);
+    if (isSoundMuted()) return;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const step = Math.max(0, (Number(comboCount) || 1) - 1) % STAR_PICKUP_SCALE.length;
+    const freq = STAR_PICKUP_SCALE[step];
+    const buf = (riderAudio.bgmDecodedCtx === ctx && riderAudio.bgmBuffers.star) || null;
+    if (buf && ctx.state === 'running') {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = freq / STAR_PICKUP_BASE_HZ;
+        const g = ctx.createGain();
+        g.gain.value = 0.62;
+        src.connect(g);
+        g.connect(ctx.destination);
+        src.start(ctx.currentTime);
+        return;
+      } catch (e) {}
+    }
+    _ensureRiderBgmBuffer('star', ctx);
+    playSynthTone([freq, freq * 1.498], 0.22, 'triangle', 0.13);
   }
 
   function playComboBreakOrBumpSound(isCrash) {
@@ -433,6 +761,14 @@
     st.id = 'ms-rider-styles';
     st.textContent = `
       body.mulseom-rider-mode #top-bar,
+      body.mulseom-rider-mode #second-bar,
+      body.mulseom-rider-mode #sea-stroll-pill,
+      body.mulseom-rider-mode #hud-treasure-stack,
+      body.mulseom-rider-mode #ocean-lounge-bar,
+      body.mulseom-rider-mode #hotspring-action-btn,
+      body.mulseom-rider-mode #sparkler-pickup-btn,
+      body.mulseom-rider-mode #campfire-roast-bar,
+      body.mulseom-rider-mode #friend-req-alert-banner,
       body.mulseom-rider-mode #right-rail,
       body.mulseom-rider-mode #left-quick-rail,
       body.mulseom-rider-mode #action-pad,
@@ -1687,6 +2023,7 @@
     race._prevPhaseBeforePause = phase;
     phase = 'paused';
     if (riderAudio.rushGain) riderAudio.rushGain.gain.value = 0;
+    syncRiderBgmForState();
     syncPauseCamLabel();
     dom.pauseModal.classList.remove('hidden');
   }
@@ -1695,6 +2032,7 @@
     if (phase !== 'paused') return;
     dom.pauseModal.classList.add('hidden');
     phase = (race && race._prevPhaseBeforePause) || 'racing';
+    syncRiderBgmForState();
   }
 
   function syncPauseCamLabel() {
@@ -3179,6 +3517,11 @@
       }
       prevSpaceBeforeOpen = app.activeSpace || 'public';
       app.isMulseomRiderOpen = true;
+      if (app.sound && typeof app.sound.setMulseomRiderMode === 'function') {
+        try { app.sound.setMulseomRiderMode(true); } catch (e) {}
+      }
+      _ensureRiderBgmLifecycle();
+      preloadRiderBgmAssets();
       if (app.online && typeof app.online.sendPose === 'function' && app.playerPos) {
         try {
           app.online.sendPose({
@@ -3215,6 +3558,7 @@
     stopRushAudioLoop();
     isOpen = false;
     phase = 'closed';
+    _fadeOutRiderBgm(0.22);
     race = null;
     inputState.keys = Object.create(null);
     inputState.joyActive = false;
@@ -3231,6 +3575,9 @@
 
     if (app) {
       app.isMulseomRiderOpen = false;
+      if (app.sound && typeof app.sound.setMulseomRiderMode === 'function') {
+        try { app.sound.setMulseomRiderMode(false); } catch (e) {}
+      }
       const uwOverlay = document.getElementById('underwater-overlay');
       if (uwOverlay && typeof app._isViewUnderwater === 'function') {
         uwOverlay.classList.toggle('active', Boolean(app._isViewUnderwater()));
@@ -3275,6 +3622,7 @@
 
     renderLobbyFishAndStats();
     renderLeaderboardUI();
+    syncRiderBgmForState();
   }
 
   function renderLobbyFishAndStats() {
@@ -3509,6 +3857,7 @@
     announceSection(SECTION_DEFS[0]);
     updateBoostGaugeUI();
     startRushAudioLoop();
+    syncRiderBgmForState();
   }
 
   function tryTriggerBooster() {
@@ -3646,6 +3995,7 @@
         phase = 'racing';
         dom.countdownEl.textContent = '출발!';
         playCountdownBeep(true);
+        syncRiderBgmForState();
         spawnShockwaveBubbleRing(race.pos, race.yaw, 0xa5f3fc, 1.1);
         setTimeout(() => {
           if (dom && dom.countdownEl && phase === 'racing') {
@@ -4162,6 +4512,7 @@
     race.finalTimeMs = Math.round(race.elapsedMs);
     stopRushAudioLoop();
     playFinishFanfare();
+    syncRiderBgmForState();
     syncMountVisibilityByCamera();
 
     if (boostVortexGroup) boostVortexGroup.visible = false;
@@ -4180,6 +4531,7 @@
     if (!race) return;
     phase = 'result';
     lbCollapsed = false;
+    syncRiderBgmForState();
 
     const finalMs = race.finalTimeMs || Math.round(race.elapsedMs);
     const finishedMode = race.mode;
@@ -4234,6 +4586,7 @@
 
   function updateFrame(dt, elapsed) {
     if (!isOpen || !app || !app.renderer || !riderScene || !riderCamera) return;
+    checkRiderBgmRuntimeSync();
 
     animateGatesStarsAndJellies(elapsed, dt);
 
