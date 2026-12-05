@@ -1447,24 +1447,13 @@
       (typeof document.querySelector === 'function' ? document.querySelector('#my-fish-adult-panel .sanct-adult-btn-group') : null);
 
     if (!canUseBubbleHere) {
-      // 메인 해변이거나 외출 중인 물고기일 때는 [비눗방울] 버튼을 완전히 숨기고 성체 1번째 줄을 빈칸 없는 3열로 유지
+      // 메인 해변이거나 외출 중인 물고기일 때는 [비눗방울] 버튼을 완전히 숨기고 1번째 줄을 깔끔한 기본 4열로 유지
       bubbleBtn.classList.add('hidden');
       bubbleBtn.style.display = 'none';
       if (growthPanel) growthPanel.classList.remove('has-bubble-col');
-    } else if (fish.stage === 'adult') {
-      // 내 프라이빗 해변 성체: 1번째 줄(#my-fish-growth-care-panel)의 [꾸미기] 바로 앞에 배치 -> 4열 1줄
-      bubbleBtn.className = 'obs-action-btn swim title-font';
-      bubbleBtn.style.display = '';
-      if (growthPanel) {
-        growthPanel.classList.add('has-bubble-col');
-        if (openCustomBtn && openCustomBtn.parentNode === growthPanel) {
-          growthPanel.insertBefore(bubbleBtn, openCustomBtn);
-        } else if (bubbleBtn.parentNode !== growthPanel) {
-          growthPanel.appendChild(bubbleBtn);
-        }
-      }
     } else {
-      // 내 프라이빗 해변 치어·청년: 진화 대기(100%) 중이면 숨기고, 평상시에는 2번째 줄(.sanct-adult-btn-group) 맨 앞 배치
+      // 내 프라이빗 해변(치어·청년·성체 모두): 1번째 줄은 [쓰다듬기·먹이주기·유영·꾸미기] 4열을 유지하고,
+      // [비눗방울] 버튼은 진화 대기(100%) 중이면 숨기며 평상시에는 2번째 줄(.sanct-adult-btn-group) 맨 앞에 일관 배치!
       if (growthPanel) growthPanel.classList.remove('has-bubble-col');
       if (isReadyToEvolve) {
         bubbleBtn.className = 'sanct-adult-mini-btn outing title-font hidden';
