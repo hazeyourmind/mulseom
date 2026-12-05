@@ -2079,6 +2079,12 @@
         }
         break;
       }
+      case 'shell_likes_sync': {
+        if (Array.isArray(msg.ids) && typeof this.handlers.onShellLikesSync === 'function') {
+          this.handlers.onShellLikesSync(msg.ids);
+        }
+        break;
+      }
       case 'notice': {
         if (typeof this.handlers.onNotice === 'function') {
           this.handlers.onNotice(msg);

@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=689" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=690" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=689" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=690" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=689" />
+  <link rel="manifest" href="manifest.json?v=690" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=689').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=690').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=689" />
+  <link rel="stylesheet" href="css/style.css?v=690" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=689" />
-  <link rel="preload" as="script" href="js/i18n.js?v=689" />
-  <link rel="preload" as="script" href="js/online.js?v=689" />
-  <link rel="preload" as="script" href="js/auth.js?v=689" />
-  <link rel="preload" as="script" href="js/sound.js?v=689" />
+  <link rel="preload" as="script" href="js/config.js?v=690" />
+  <link rel="preload" as="script" href="js/i18n.js?v=690" />
+  <link rel="preload" as="script" href="js/online.js?v=690" />
+  <link rel="preload" as="script" href="js/auth.js?v=690" />
+  <link rel="preload" as="script" href="js/sound.js?v=690" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=689" />
-  <link rel="preload" as="script" href="js/world.js?v=689" />
+  <link rel="preload" as="script" href="js/character.js?v=690" />
+  <link rel="preload" as="script" href="js/world.js?v=690" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -3830,7 +3830,71 @@
       font-weight: 700;
       color: #0369a1;
       text-align: center;
-      padding: 4px 2px;
+      padding: 2px;
+    }
+    .shell-my-reply-card {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      box-shadow: 0 2px 8px rgba(14, 116, 144, 0.07);
+    }
+    .shell-my-reply-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .shell-my-reply-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0284c7;
+      letter-spacing: -0.01em;
+    }
+    .shell-my-reply-thanked {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+      border: 1px solid rgba(244, 63, 94, 0.28);
+      color: #be123c;
+      font-size: 10.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .shell-my-reply-body {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.48;
+      color: #0f2942;
+      word-break: break-word;
+    }
+    .shell-my-reply-fallback {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0369a1;
+      padding: 3px 2px 1px;
+    }
+    .shell-my-reply-inbox-btn {
+      margin-top: 7px;
+      padding: 3px 8px;
+      border: none;
+      background: transparent;
+      color: #0369a1;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      transition: color 0.14s ease, opacity 0.14s ease;
+    }
+    .shell-my-reply-inbox-btn:hover,
+    .shell-my-reply-inbox-btn:active {
+      color: #075985;
+      opacity: 0.86;
     }
     .shell-letter-footer {
       border-top: 1px solid rgba(125, 211, 252, 0.34);
@@ -6235,7 +6299,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=689').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=690').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -8626,10 +8690,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=689"></script>
-  <script src="js/i18n.js?v=689"></script>
-  <script src="js/online.js?v=689"></script>
-  <script src="js/auth.js?v=689"></script>
+  <script src="js/config.js?v=690"></script>
+  <script src="js/i18n.js?v=690"></script>
+  <script src="js/online.js?v=690"></script>
+  <script src="js/auth.js?v=690"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -8652,22 +8716,22 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=689"></script>
+  <script src="js/sound.js?v=690"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=689"></script>
+  <script src="js/character.js?v=690"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=689"></script>
+  <script src="js/world.js?v=690"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=689"></script>
+  <script src="js/species_data.js?v=690"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=689"></script>
+  <script src="js/creatures.js?v=690"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=689"></script>
+  <script src="js/features/ocean-lounge.js?v=690"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=689"></script>
-  <script src="js/main.js?v=689"></script>
+  <script src="js/features/cinematic-intro.js?v=690"></script>
+  <script src="js/main.js?v=690"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -8860,7 +8924,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=689').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=690').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {

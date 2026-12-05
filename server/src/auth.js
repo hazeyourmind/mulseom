@@ -4894,14 +4894,38 @@ async function handlePostShellLetter(request, env, cors) {
   );
 }
 
+async function queryActorLikedLetterIds(env, actor) {
+  if (!hasDb(env) || !actor) return [];
+  const uidKey = actor.uid ? `uid_${actor.uid}` : '';
+  const anonKey = actor.anonId ? `anon_${actor.anonId}` : '';
+  if (!uidKey && !anonKey) return [];
+  try {
+    const res = await env.DB.prepare(
+      `SELECT letter_id, MAX(created_at) AS latest_at
+         FROM shell_letter_likes
+        WHERE (?1 != '' AND actor_key = ?1)
+           OR (?2 != '' AND actor_key = ?2)
+        GROUP BY letter_id
+        ORDER BY latest_at DESC
+        LIMIT 200`
+    ).bind(uidKey, anonKey).all();
+    const rows = Array.isArray(res && res.results) ? res.results : [];
+    return rows.map(r => String((r && r.letter_id) || '').trim()).filter(Boolean);
+  } catch (e) {
+    return [];
+  }
+}
+
 async function handleGetDriftShellLetters(request, env, cors) {
-  if (!hasDb(env)) return Response.json({ ok: true, letters: [] }, { headers: cors });
+  if (!hasDb(env)) return Response.json({ ok: true, letters: [], likedLetterIds: [] }, { headers: cors });
   await ensureSchema(env);
   const actor = await resolveShellActor(request, env);
   const now = Date.now();
   const since = now - SHELL_DRIFT_TTL_MS;
   const uid = actor ? actor.uid : '';
   const anonId = actor ? actor.anonId : '';
+  const likedLetterIds = await queryActorLikedLetterIds(env, actor);
+  const likedSet = new Set(likedLetterIds);
 
   const res = await env.DB.prepare(
     `SELECT a.id, a.author, a.topic, a.message, a.likes, a.created_at,
@@ -4973,17 +4997,18 @@ async function handleGetDriftShellLetters(request, env, cors) {
     topic: r.topic || '',
     message: r.message || '',
     likes: Math.max(0, Number(r.likes) || 0),
+    likedByMe: likedSet.has(String(r.id)),
     createdAt: Number(r.created_at) || now,
     expiresAt: (Number(r.created_at) || now) + SHELL_DRIFT_TTL_MS,
     replyCount: Math.max(0, Number(r.reply_count) || 0),
     humanReplyCount: Math.max(0, Number(r.human_reply_count) || 0)
   }));
-  return Response.json({ ok: true, letters: picked }, { headers: cors });
+  return Response.json({ ok: true, letters: picked, likedLetterIds }, { headers: cors });
 }
 
 async function handleGetMyShellLetters(request, env, cors) {
   if (!hasDb(env)) {
-    return Response.json({ ok: true, letters: [], unreadReplyCount: 0, newThanksCount: 0, thankedReplies: [] }, { headers: cors });
+    return Response.json({ ok: true, letters: [], unreadReplyCount: 0, newThanksCount: 0, thankedReplies: [], likedLetterIds: [] }, { headers: cors });
   }
   const actor = await resolveShellActor(request, env);
   if (!actor) {
@@ -5182,7 +5207,8 @@ async function handleGetMyShellLetters(request, env, cors) {
     }));
   } catch (e) {}
 
-  const payload = { ok: true, letters, unreadReplyCount, newThanksCount, thankedReplies, sentReplies };
+  const likedLetterIds = await queryActorLikedLetterIds(env, actor);
+  const payload = { ok: true, letters, unreadReplyCount, newThanksCount, thankedReplies, sentReplies, likedLetterIds };
   if (debugAi) payload.aiDebug = aiDebug;
   return Response.json(payload, { headers: cors });
 }

@@ -2255,6 +2255,7 @@ export class MulseomRoom extends DurableObject {
       const viewerKeys = [
         session.visitToken,
         session.memberUid ? `uid_${session.memberUid}` : '',
+        session.anonymousId ? `anon_${session.anonymousId}` : '',
         session.id
       ].filter(Boolean);
       const visibleShells = allShells.filter(s => s && !s.hidden).map(sh => publicShellView(sh, viewerKeys));
@@ -2489,6 +2490,26 @@ export class MulseomRoom extends DurableObject {
 
       // 비회원 상태에서 로그인(memberUid 확정)되었거나 계정이 전환된 경우 먼저 미커밋된 비회원 체류시간을 반영한 뒤 즉시 방문 기록 병합·갱신
       if (session.memberUid && session.memberUid !== prevMemberUid) {
+        try {
+          const profileViewerKeys = [
+            `uid_${session.memberUid}`,
+            session.anonymousId ? `anon_${session.anonymousId}` : '',
+            session.visitToken,
+            session.id
+          ].filter(Boolean);
+          const roomShellsNow = await this._loadRoomShells(now);
+          const myLikedRoomShellIds = [];
+          if (Array.isArray(roomShellsNow) && profileViewerKeys.length > 0) {
+            for (let i = 0; i < roomShellsNow.length; i++) {
+              const sh = roomShellsNow[i];
+              if (!sh || sh.hidden || !sh.id || !Array.isArray(sh.likes)) continue;
+              if (profileViewerKeys.some(k => sh.likes.includes(k))) {
+                myLikedRoomShellIds.push(String(sh.id));
+              }
+            }
+          }
+          this._safeSend(ws, JSON.stringify({ t: 'shell_likes_sync', ids: myLikedRoomShellIds }));
+        } catch (e) {}
         if ((Number(session.pendingFgSec) || 0) > 0) {
           await this._commitPendingFgStay(ws, session, now);
         }
