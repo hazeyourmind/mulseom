@@ -10,6 +10,7 @@
 
   var G = (window.Game = window.Game || {});
   var TOKEN_KEY = 'mulseom_session_v1';
+  var NICK_CACHE_KEY = 'mulseom_auth_nick_v1';
   var CARRY_KEY = 'mulseom_guest_carry_v1';
   var REAUTH_KEY = 'mulseom_reauth_v1';
   var PENDING_INVITE_KEY = 'mulseom_pending_invite_v1';
@@ -134,6 +135,22 @@
       else localStorage.removeItem(TOKEN_KEY);
     } catch (e) {
       // 저장소 제한 환경 무시
+    }
+  }
+
+  function writeCachedNickname(nick) {
+    try {
+      var clean = String(nick || '').trim().slice(0, 12);
+      if (clean) localStorage.setItem(NICK_CACHE_KEY, clean);
+      else localStorage.removeItem(NICK_CACHE_KEY);
+    } catch (e) {}
+  }
+
+  function readCachedNickname() {
+    try {
+      return String(localStorage.getItem(NICK_CACHE_KEY) || '').trim().slice(0, 12);
+    } catch (e) {
+      return '';
     }
   }
 
@@ -381,6 +398,7 @@
           try { sessionStorage.removeItem(CARRY_KEY); } catch (e) {}
           try { localStorage.removeItem(CARRY_KEY); } catch (e) {}
           writeToken('');
+          writeCachedNickname('');
           self.token = '';
           self.bootError = t('auth.signup_cancelled', '회원가입을 진행하지 않아 방문자 모드로 시작해요');
           fetch(apiBase() + '/api/auth/signup/cancel', {
@@ -442,8 +460,10 @@
               }
               if (carry.config.name && self.user && !self.user.nickname) {
                 self.user.nickname = String(carry.config.name).trim();
+                writeCachedNickname(self.user.nickname);
               } else if (self.user && self.user.nickname) {
                 carry.config.name = self.user.nickname;
+                writeCachedNickname(self.user.nickname);
               }
               if (
                 (!Array.isArray(carry.sanctuaryDecors) || carry.sanctuaryDecors.length === 0) &&
@@ -644,6 +664,9 @@
               self.inviteCode = normalizeInviteCode(j.user.inviteCode || '');
               self.profile = j.profile || null;
               self.grant = j.grant || null;
+              if (self.user.nickname) {
+                writeCachedNickname(self.user.nickname);
+              }
               if (self.user.nickname && self.profile && typeof self.profile === 'object') {
                 if (!self.profile.config || typeof self.profile.config !== 'object') {
                   self.profile.config = {};
@@ -679,6 +702,15 @@
 
     isLoggedIn: function () {
       return Boolean(this.token && this.user);
+    },
+
+    getCachedMemberNickname: function () {
+      var tok = this.token || readToken();
+      if (!tok) return '';
+      if (this.user && typeof this.user.nickname === 'string' && this.user.nickname.trim()) {
+        return this.user.nickname.trim();
+      }
+      return readCachedNickname();
     },
 
     // 로그인 버튼: 방문 중이던 기록을 잠시(탭 닫으면 사라지는 임시 저장소 + OAuth 리다이렉트 대비 로컬 백업) 맡겨두고 소셜 로그인 화면으로 이동
@@ -741,6 +773,7 @@
       this.profile = profile;
       if (this.user && profile.config && typeof profile.config.name === 'string' && profile.config.name.trim()) {
         this.user.nickname = profile.config.name.trim();
+        writeCachedNickname(this.user.nickname);
       }
       this._pendingProfile = profile;
       if (this._saveTimer) return;
@@ -756,6 +789,7 @@
       var savingProfile = this._pendingProfile;
       if (this.user && savingProfile.config && typeof savingProfile.config.name === 'string' && savingProfile.config.name.trim()) {
         this.user.nickname = savingProfile.config.name.trim();
+        writeCachedNickname(this.user.nickname);
       }
       var body = JSON.stringify({ profile: savingProfile });
       this._pendingProfile = null;
@@ -782,6 +816,7 @@
           return r.json().catch(function () { return null; }).then(function (j) {
             if (j && j.savedNickname && self.user) {
               self.user.nickname = String(j.savedNickname).trim();
+              writeCachedNickname(self.user.nickname);
               if (self.profile && self.profile.config) {
                 self.profile.config.name = self.user.nickname;
               }
@@ -837,6 +872,7 @@
             var ok = r.ok && j && j.ok;
             if (ok || r.status === 401) {
               writeToken('');
+              writeCachedNickname('');
               try {
                 sessionStorage.removeItem(CARRY_KEY);
                 localStorage.setItem(REAUTH_KEY, '1');
@@ -910,6 +946,7 @@
       }
       this._pendingProfile = null;
       writeToken('');
+      writeCachedNickname('');
       try {
         sessionStorage.removeItem(CARRY_KEY);
         localStorage.removeItem(CARRY_KEY);
@@ -928,6 +965,7 @@
       var self = this;
       return this.flush(true).then(function () {
         writeToken('');
+        writeCachedNickname('');
         try {
           sessionStorage.removeItem(CARRY_KEY);
           localStorage.removeItem(CARRY_KEY);

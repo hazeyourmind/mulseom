@@ -11726,6 +11726,192 @@ class IslandOceanWorld {
     funnelMesh.renderOrder = 2;
     vortexGroup.add(funnelMesh);
 
+    // 3) 수직 심해 윤슬 빛기둥 (프레넬 감쇠 소프트 볼류메트릭 2중 기둥 + 수면 직하단 윤슬 패치, CPU 루프 0% — uniforms.uTime 공유)
+    const colBottomY = gy + 0.08;
+    const colTopY = -0.32;
+    const colH = Math.max(8.0, colTopY - colBottomY);
+    const colMidY = (colBottomY + colTopY) * 0.5;
+
+    const createPillarShaderMat = (maxAlpha, coreFactor) => new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: uniforms.uTime,
+        uMaxAlpha: { value: maxAlpha },
+        uCoreFactor: { value: coreFactor }
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uMaxAlpha;
+        uniform float uCoreFactor;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(abs(dot(normalize(vWorldNormal), viewDir)), 1.75);
+          float vFade = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.70, 1.0, vUv.y));
+          float angle = vUv.x * 6.28318530718;
+          float ribbon1 = 0.5 + 0.5 * sin(angle * 3.0 + vUv.y * 5.5 - uTime * 0.85);
+          float ribbon2 = 0.5 + 0.5 * sin(-angle * 2.0 + vUv.y * 8.2 - uTime * 0.62 + 1.4);
+          float shimmer = mix(0.62, 1.0, ribbon1 * 0.65 + ribbon2 * 0.35);
+          vec3 sapphire = vec3(0.106, 0.424, 0.659);
+          vec3 aqua = vec3(0.220, 0.741, 0.973);
+          vec3 mint = vec3(0.369, 0.918, 0.831);
+          vec3 baseCol = mix(sapphire, aqua, clamp(vUv.y * 0.85 + ribbon1 * 0.25, 0.0, 1.0));
+          vec3 col = mix(baseCol, mint, uCoreFactor * 0.48 + ribbon2 * 0.22);
+          float alpha = fresnel * vFade * shimmer * uMaxAlpha;
+          if (alpha < 0.002) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    const outerColGeo = new THREE.CylinderGeometry(2.55, 5.15, colH, 32, 1, true);
+    const outerColMesh = new THREE.Mesh(outerColGeo, createPillarShaderMat(0.16, 0.0));
+    outerColMesh.position.set(0, colMidY, 0);
+    outerColMesh.renderOrder = 3;
+    vortexGroup.add(outerColMesh);
+
+    const innerColGeo = new THREE.CylinderGeometry(1.12, 2.35, colH * 0.94, 24, 1, true);
+    const innerColMesh = new THREE.Mesh(innerColGeo, createPillarShaderMat(0.20, 1.0));
+    innerColMesh.position.set(0, colMidY, 0);
+    innerColMesh.renderOrder = 4;
+    vortexGroup.add(innerColMesh);
+
+    const surfaceGlowGeo = new THREE.CircleGeometry(4.8, 36);
+    const surfaceGlowMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: uniforms.uTime
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - vec2(0.5)) * 2.0;
+          float d = length(p);
+          if (d >= 1.0) discard;
+          float radial = pow(1.0 - smoothstep(0.0, 1.0, d), 1.85);
+          float ang = atan(p.y, p.x);
+          float ripple = 0.80 + 0.20 * sin(d * 6.5 - uTime * 1.35 + sin(ang * 3.0 + uTime * 0.5) * 0.6);
+          vec3 col = mix(vec3(0.220, 0.741, 0.973), vec3(0.369, 0.918, 0.831), 1.0 - d * 0.65);
+          float alpha = radial * ripple * 0.15;
+          if (alpha < 0.002) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const surfaceGlowMesh = new THREE.Mesh(surfaceGlowGeo, surfaceGlowMat);
+    surfaceGlowMesh.rotation.x = -Math.PI / 2;
+    surfaceGlowMesh.position.set(0, -0.20, 0);
+    surfaceGlowMesh.renderOrder = 4;
+    vortexGroup.add(surfaceGlowMesh);
+
+    // 4) 떠오르는 발광 진주 기포 줄기 (72개 입자, 100% GPU 버텍스 셰이더 애니메이션)
+    const pearlCount = 72;
+    const pearlPosArr = new Float32Array(pearlCount * 3);
+    const pearlSeeds = new Float32Array(pearlCount * 4);
+    for (let i = 0; i < pearlCount; i++) {
+      const h1 = ((i * 73 + 19) % 997) / 997;
+      const h2 = ((i * 137 + 53) % 991) / 991;
+      const h3 = ((i * 211 + 97) % 983) / 983;
+      const h4 = ((i * 307 + 41) % 977) / 977;
+      pearlPosArr[i * 3 + 1] = colMidY;
+      pearlSeeds[i * 4 + 0] = h1 * Math.PI * 2.0;        // 초기 각도
+      pearlSeeds[i * 4 + 1] = 0.18 + h2 * 0.82;          // 반경 비율
+      pearlSeeds[i * 4 + 2] = 0.045 + h3 * 0.048;        // 상승 속도
+      pearlSeeds[i * 4 + 3] = h4;                        // 위상
+    }
+    const suctionGeo = new THREE.BufferGeometry();
+    suctionGeo.setAttribute('position', new THREE.BufferAttribute(pearlPosArr, 3));
+    suctionGeo.setAttribute('aSeed', new THREE.BufferAttribute(pearlSeeds, 4));
+    const suctionMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: uniforms.uTime,
+        uBottomY: { value: colBottomY + 0.25 },
+        uTopY: { value: -0.42 }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uTime;
+        uniform float uBottomY;
+        uniform float uTopY;
+        varying float vProgress;
+        varying float vTwinkle;
+        void main() {
+          float h = fract(aSeed.w + uTime * aSeed.z);
+          vProgress = h;
+          float curY = mix(uBottomY, uTopY, h);
+          float baseR = mix(3.6, 1.6, h) * aSeed.y;
+          float swirlAng = aSeed.x + h * 5.2 + uTime * (0.32 + aSeed.z * 1.8);
+          float wobbleX = sin(uTime * 1.7 + aSeed.x * 3.0) * 0.18;
+          float wobbleZ = cos(uTime * 1.5 + aSeed.w * 6.2831853) * 0.18;
+          vec3 localPos = vec3(cos(swirlAng) * baseR + wobbleX, curY, sin(swirlAng) * baseR + wobbleZ);
+          vTwinkle = 0.72 + 0.28 * sin(uTime * 2.6 + aSeed.x * 5.0 + h * 9.0);
+          vec4 mvPosition = modelViewMatrix * vec4(localPos, 1.0);
+          gl_PointSize = clamp(92.0 / max(1.0, -mvPosition.z), 2.0, 9.0);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying float vProgress;
+        varying float vTwinkle;
+        void main() {
+          float dist = length(gl_PointCoord - vec2(0.5));
+          if (dist > 0.5) discard;
+          float soft = smoothstep(0.5, 0.06, dist);
+          float vFade = smoothstep(0.0, 0.14, vProgress) * (1.0 - smoothstep(0.78, 1.0, vProgress));
+          vec3 col = mix(vec3(0.729, 0.902, 0.992), vec3(0.600, 0.965, 0.894), vProgress);
+          float alpha = soft * vFade * vTwinkle * 0.52;
+          if (alpha < 0.004) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const suctionPoints = new THREE.Points(suctionGeo, suctionMat);
+    suctionPoints.frustumCulled = false;
+    suctionPoints.renderOrder = 5;
+    vortexGroup.add(suctionPoints);
+
+    // 5) 3D 직접 클릭용 투명 히트 메쉬
+    const hitGeo = new THREE.CylinderGeometry(4.2, 6.0, colH, 16, 1, false);
+    const hitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.set(0, colMidY, 0);
+    vortexGroup.add(hitMesh);
+
     const portalRef = {
       x: px,
       y: gy,
@@ -11736,13 +11922,17 @@ class IslandOceanWorld {
       group: vortexGroup,
       corePatchMesh,
       funnelMesh,
+      outerColMesh,
+      innerColMesh,
+      surfaceGlowMesh,
       uniforms,
-      suctionPoints: null,
-      suctionGeo: null,
-      suctionSeeds: null,
+      suctionPoints,
+      suctionGeo,
+      suctionSeeds: pearlSeeds,
       light: null,
-      hitMesh: null
+      hitMesh
     };
+    hitMesh.userData.abyssPortal = portalRef;
     vortexGroup.traverse(c => {
       if (c && c.userData) c.userData.abyssPortal = portalRef;
     });

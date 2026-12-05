@@ -2136,7 +2136,7 @@ export class MulseomRoom extends DurableObject {
         ? msg.visitToken.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
         : session.id;
       const cleanAnonId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
-      const requestedName = sanitizeName(msg.name);
+      let requestedName = sanitizeName(msg.name);
 
       const [verifiedUid, stats, allShells, statueLikes, marshKing, lanternState] = await Promise.all([
         verifyMemberToken(this.env, msg.auth),
@@ -2146,6 +2146,18 @@ export class MulseomRoom extends DurableObject {
         this._ensureMarshKingLoaded(),
         this._ensureLanternStateLoaded(now)
       ]);
+
+      if (verifiedUid && this.env && this.env.DB) {
+        try {
+          const uRow = await this.env.DB.prepare('SELECT nickname FROM users WHERE id = ?')
+            .bind(verifiedUid)
+            .first();
+          if (uRow && typeof uRow.nickname === 'string' && uRow.nickname.trim()) {
+            const dbNick = sanitizeName(uRow.nickname);
+            if (dbNick) requestedName = dbNick;
+          }
+        } catch (e) {}
+      }
 
       // 영구 차단(블랙리스트) 여부 즉시 확인: 회원 user_id, 비회원 anonymous_id, visit_token, IP 중 하나라도 차단되어 있으면 접속 거부
       const banRecord = await isUserBannedInDb(this.env, {
@@ -2446,6 +2458,7 @@ export class MulseomRoom extends DurableObject {
       } catch (e) {}
       if (typeof msg.active === 'boolean') session.active = msg.active;
       if (msg.name !== undefined) {
+        const prevSessionName = session.name || '';
         const requestedName = sanitizeName(msg.name);
         this._evictDuplicateUserSessions(ws, {
           visitToken: session.visitToken || '',
@@ -2455,7 +2468,7 @@ export class MulseomRoom extends DurableObject {
         });
         const assignedName = this._ensureUniqueRoomName(requestedName, ws);
         session.name = assignedName;
-        if (assignedName !== requestedName) {
+        if (assignedName !== requestedName || assignedName !== prevSessionName) {
           this._safeSend(ws, JSON.stringify({ t: 'name_assigned', name: assignedName }));
         }
       } else if (session.memberUid && session.memberUid !== prevMemberUid) {

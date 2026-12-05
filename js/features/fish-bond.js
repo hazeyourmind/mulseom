@@ -460,7 +460,7 @@
   // [과제 3.1] 주인 들러붙기 방지(최소 안전거리 2.0~2.4m) & 교감 투샷 구도 보호 & 물고기 상호 이격(2.6~3.2m Separation) 상시 적용
   // ---------------------------------------------------------------------------
   function applyPlayerAndFishSeparation(dt) {
-    if (!app || app.activeSpace !== 'my_sanctuary' || app.visitingNeighborSanctuary) return;
+    if (!app || app.isFishCustomizingOpen || app.activeSpace !== 'my_sanctuary' || app.visitingNeighborSanctuary) return;
     const myFishes = getActiveSpaceMyFishInstances();
     if (!myFishes.length) return;
     const space = app.activeSpace || 'my_sanctuary';
@@ -651,8 +651,8 @@
     if (!app) return;
     updatePlayerStillTimer(dt);
 
-    // 교감 창이 열려 있거나 비눗방울 놀이 중이거나 먹이 알갱이가 있을 때는 Nuzzle & Flocking 즉시 비활성화
-    if (app.isSanctuaryFishObserveOpen) {
+    // 교감 창이나 꾸미기 모드가 열려 있거나 비눗방울 놀이 중이거나 먹이 알갱이가 있을 때는 Nuzzle & Flocking 즉시 비활성화
+    if (app.isSanctuaryFishObserveOpen || app.isFishCustomizingOpen) {
       nuzzleState = null;
       return;
     }
@@ -1863,6 +1863,13 @@
     const safeDt = Math.min(0.1, Math.max(0.001, Number(dt) || 0.016));
     elapsedAcc += safeDt;
 
+    if (app.isFishCustomizingOpen) {
+      nuzzleState = null;
+      syncFishMemoryAuras3D(safeDt);
+      updateLightPillars(safeDt);
+      return;
+    }
+
     updateFoodPelletsAndSwarm(safeDt);
     updateBubbleToyPass(safeDt);
     updateNuzzleAndFlocking(safeDt);
@@ -1891,7 +1898,7 @@
       renderObservePanelEnhancements();
     },
     isControllingFish(_inst) {
-      if (!initialized || !app) return false;
+      if (!initialized || !app || app.isFishCustomizingOpen) return false;
       if (bubbleToy && bubbleToy.remain > 0 && bubbleToy.space === app.activeSpace) return true;
       if (foodPellets.some(p => !p.eaten && p.space === app.activeSpace)) return true;
       return false;
