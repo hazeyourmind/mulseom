@@ -1584,6 +1584,9 @@ class OceanMetaverseApp {
     if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.init === 'function') {
       window.Game.OceanLounge.init(this);
     }
+    if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.init === 'function') {
+      window.Game.MulseomRider.init(this);
+    }
     // [v6.15] 정기 바다의 기적 활성 시간대인 경우에만 900ms에 즉시 빌드하고, 평시에는 시네마틱 하강 완료 이후로 순차 분산 빌드
     const activeMiracleWinOnBoot = (typeof this._getCurrentScheduledMiracleWindow === 'function')
       ? this._getCurrentScheduledMiracleWindow()
@@ -19821,15 +19824,32 @@ class OceanMetaverseApp {
 
   _renderSpotsModal() {
     const sanctBadgeEl = document.getElementById('spots-sanctuary-buddy-badge');
+    const sanctDescEl = document.getElementById('spots-sanctuary-desc');
     const sanctVisitorsEl = document.getElementById('spots-sanctuary-visitors');
     const mainStatusEl = document.getElementById('spots-main-beach-status');
     const sanctStatusEl = document.getElementById('spots-sanctuary-status');
     const abyssStatusEl = document.getElementById('spots-abyss-status');
+    const riderTitleEl = document.getElementById('spots-rider-title');
+    const riderBadgeEl = document.getElementById('spots-rider-badge');
+    const riderDescEl = document.getElementById('spots-rider-desc');
+    const riderStatusEl = document.getElementById('spots-rider-status');
     if (sanctBadgeEl) {
       sanctBadgeEl.textContent = mulseomT('spots.sanctuary_badge', '나만의 공간');
     }
+    if (sanctDescEl) {
+      sanctDescEl.textContent = mulseomT('spots.sanctuary_sub', '나만의 해변을 꾸미고 여유를 즐기세요');
+    }
     if (sanctVisitorsEl) {
       sanctVisitorsEl.textContent = mulseomT('spots.sanctuary_benefit', '다양한 해변 소품으로 꾸미고 나만의 물고기를 돌보세요');
+    }
+    if (riderTitleEl) {
+      riderTitleEl.textContent = mulseomT('spots.rider_title', '물섬 라이더');
+    }
+    if (riderBadgeEl) {
+      riderBadgeEl.textContent = mulseomT('spots.rider_badge', '수중 미니게임');
+    }
+    if (riderDescEl) {
+      riderDescEl.textContent = mulseomT('spots.rider_sub', '내 물고기를 타고 달리는 수중 레이싱');
     }
     const inMySanctuary = Boolean((this.activeSpace === 'my_sanctuary' || this._inMySanctuary) && !this.visitingNeighborSanctuary);
     const inAbyss = Boolean(this.activeSpace === 'sea_of_light');
@@ -19847,6 +19867,10 @@ class OceanMetaverseApp {
     if (abyssStatusEl) {
       abyssStatusEl.textContent = inAbyss ? hereNow : enterLabel;
       abyssStatusEl.classList.toggle('is-current-spot', inAbyss);
+    }
+    if (riderStatusEl) {
+      riderStatusEl.textContent = enterLabel;
+      riderStatusEl.classList.remove('is-current-spot');
     }
   }
 
@@ -22596,6 +22620,10 @@ class OceanMetaverseApp {
                   this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
                   this.creaturesMgr.spawnHeartBubbles(sc.root.position, 10, true);
                 }
+                const targetAdult = sc.fishRef || sc.fishData;
+                if (targetAdult && targetAdult.stage === 'adult' && typeof this._trainAdultFishRiderStat === 'function') {
+                  this._trainAdultFishRiderStat(targetAdult, 'swim', 16);
+                }
               } else {
                 const swimGain = (window.Game && window.Game.AFFINITY_RULES && window.Game.AFFINITY_RULES.swimTogetherGain) || 10;
                 this.creaturesMgr.spawnBubbleRing(sc.root.position, true);
@@ -22828,6 +22856,7 @@ class OceanMetaverseApp {
     });
 
     window.addEventListener('keydown', e => {
+      if (this.isMulseomRiderOpen) return;
       if (e.isComposing || e.keyCode === 229) return;
       const activeTag = document.activeElement ? document.activeElement.tagName : '';
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
@@ -22958,7 +22987,9 @@ class OceanMetaverseApp {
       '.mixer-sliders',
       '.timer-body',
       '.admin-shell-list',
-      '.sanct-custom-options-scroll'
+      '.sanct-custom-options-scroll',
+      '.ms-lb-list',
+      '.ms-fish-picker'
     ].join(', ');
 
     document.addEventListener(
@@ -23038,6 +23069,7 @@ class OceanMetaverseApp {
     }, true);
 
     dom.addEventListener('pointerdown', e => {
+      if (this.isMulseomRiderOpen) return;
       downX = e.clientX;
       downY = e.clientY;
       this.closeChillTimerPopover();
@@ -23277,6 +23309,7 @@ class OceanMetaverseApp {
     });
 
     dom.addEventListener('pointerup', e => {
+      if (this.isMulseomRiderOpen) return;
       const consumedByHoldSteer = Boolean(this._holdingWalkPointerId === e.pointerId && this._holdingWalkDidSteer);
       if (this._holdingWalkPointerId === e.pointerId) {
         this._holdingWalkPointerId = null;
@@ -24846,6 +24879,7 @@ class OceanMetaverseApp {
     });
 
     window.addEventListener('keydown', e => {
+      if (this.isMulseomRiderOpen) return;
       if (e.isComposing || e.keyCode === 229) return;
       const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || this.isWardrobeOpen) return;
@@ -27533,7 +27567,8 @@ class OceanMetaverseApp {
       { src: 'js/features/wish-lantern.js', key: 'WishLantern' },
       { src: 'js/features/translator.js', key: 'Translator' },
       { src: 'js/features/mochi-shop.js', key: 'MochiShop' },
-      { src: 'js/features/photo-studio.js', key: 'PhotoStudio' }
+      { src: 'js/features/photo-studio.js', key: 'PhotoStudio' },
+      { src: 'js/features/mulseom-rider.js', key: 'MulseomRider' }
     ];
     if (!this._deferredLoadingKeys) this._deferredLoadingKeys = new Set();
     const initMod = (key) => {
@@ -37030,6 +37065,14 @@ class OceanMetaverseApp {
     this.lastTime = now;
     const elapsed = now / 1000;
 
+    if (this.isMulseomRiderOpen && window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.updateFrame === 'function') {
+      window.Game.MulseomRider.updateFrame(dt, elapsed);
+      if (this.isRecordingVideo && this._videoComposite) {
+        this._tickVideoRecordingFrame(now);
+      }
+      return;
+    }
+
     if (this.propRewardCooldown > 0) this.propRewardCooldown -= dt;
     if (this.hintHideTimer > 0) {
       this.hintHideTimer -= dt;
@@ -40995,6 +41038,122 @@ class OceanMetaverseApp {
     };
   }
 
+  _normalizeCustomFishRiderStats(raw, species = 'shark') {
+    const baseBySpecies = {
+      shark: { propulsion: 6, agility: 5, flexibility: 3, stamina: 2 },
+      manta: { propulsion: 4, agility: 4, flexibility: 6, stamina: 2 },
+      seal: { propulsion: 4, agility: 6, flexibility: 4, stamina: 2 },
+      puffer: { propulsion: 3, agility: 5, flexibility: 5, stamina: 3 },
+      turtle: { propulsion: 3, agility: 3, flexibility: 4, stamina: 6 }
+    };
+    const base = baseBySpecies[species] || baseBySpecies.shark;
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const clampLv = (val, def) => {
+      const n = Math.floor(Number(val));
+      if (!Number.isFinite(n) || n < 1) return def;
+      return Math.max(1, Math.min(50, n));
+    };
+    const clampExp = val => {
+      const n = Math.floor(Number(val) || 0);
+      return Math.max(0, Math.min(999, n));
+    };
+    return {
+      propulsion: clampLv(src.propulsion, base.propulsion),
+      agility: clampLv(src.agility, base.agility),
+      flexibility: clampLv(src.flexibility, base.flexibility),
+      stamina: clampLv(src.stamina, base.stamina),
+      propExp: clampExp(src.propExp),
+      agiExp: clampExp(src.agiExp),
+      flexExp: clampExp(src.flexExp),
+      stamExp: clampExp(src.stamExp),
+      lastCareDay: typeof src.lastCareDay === 'string' ? src.lastCareDay.slice(0, 10) : ''
+    };
+  }
+
+  _trainAdultFishRiderStat(fish, actionType = 'feed', expGain = 12) {
+    if (!fish || fish.stage !== 'adult') return null;
+    const stats = this._normalizeCustomFishRiderStats(fish.riderStats, fish.species);
+    fish.riderStats = stats;
+
+    const addExpTo = (statKey, expKey, gain) => {
+      if (stats[statKey] >= 50 || gain <= 0) return 0;
+      let exp = (stats[expKey] || 0) + gain;
+      let lvUp = 0;
+      while (stats[statKey] < 50) {
+        const need = Math.min(100, 22 + stats[statKey] * 2);
+        if (exp < need) break;
+        exp -= need;
+        stats[statKey] += 1;
+        lvUp += 1;
+      }
+      stats[expKey] = stats[statKey] >= 50 ? 0 : exp;
+      return lvUp;
+    };
+
+    const todayKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    let stamUp = 0;
+    let firstDailyCare = false;
+    if (stats.lastCareDay !== todayKey) {
+      stats.lastCareDay = todayKey;
+      firstDailyCare = true;
+      stamUp += addExpTo('stamina', 'stamExp', 28);
+    } else {
+      stamUp += addExpTo('stamina', 'stamExp', actionType === 'swim' ? 8 : 3);
+    }
+
+    let mainKey = 'propulsion';
+    let mainExpKey = 'propExp';
+    let statLabelKo = '추진력';
+    if (actionType === 'bubble') {
+      mainKey = 'agility';
+      mainExpKey = 'agiExp';
+      statLabelKo = '순발력';
+    } else if (actionType === 'pet' || actionType === 'swim') {
+      mainKey = 'flexibility';
+      mainExpKey = 'flexExp';
+      statLabelKo = '유연성';
+    }
+
+    const mainUp = addExpTo(mainKey, mainExpKey, Math.max(4, Math.floor(Number(expGain) || 12)));
+    this._saveAccountLocalFishBackup();
+    this._saveUserProfile();
+    if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.refreshFishStatsUI === 'function') {
+      window.Game.MulseomRider.refreshFishStatsUI();
+    }
+
+    const fishName = fish.name || '내 물고기';
+    if (mainUp > 0 && stamUp > 0) {
+      this.showToast(
+        '🌊',
+        `${fishName}의 ${statLabelKo}(${stats[mainKey]}단계) · 지구력(${stats.stamina}단계) 동시 상승!`,
+        '물섬 라이더 성능전에서 더 빠르고 길게 질주할 수 있어요!',
+        4400
+      );
+    } else if (mainUp > 0) {
+      this.showToast(
+        '✨',
+        `${fishName}의 ${statLabelKo}이 ${stats[mainKey]}단계로 올랐어요!`,
+        stats[mainKey] >= 50 ? '최고 상한선(50단계)에 도달했어요!' : '물섬 라이더 성능전 주행 능력치가 한층 강화됐어요!',
+        4200
+      );
+    } else if (stamUp > 0) {
+      this.showToast(
+        '⭐',
+        `오늘 첫 돌봄 보너스! ${fishName}의 지구력이 ${stats.stamina}단계로 올랐어요!`,
+        '물섬 라이더에서 별 부스터 유지 시간이 길어졌어요!',
+        4200
+      );
+    } else if (firstDailyCare) {
+      this.showToast(
+        '💙',
+        `오늘의 첫 교감 완료! ${fishName}의 지구력·${statLabelKo} 훈련치가 쌓였어요`,
+        '',
+        3400
+      );
+    }
+    return { mainKey, mainUp, stamUp, stats };
+  }
+
   _sanitizeCustomFishesList(rawList, maxLimit = 5) {
     if (!Array.isArray(rawList)) return [];
     const validSpecies = new Set(['shark', 'manta', 'seal', 'puffer', 'turtle']);
@@ -41095,6 +41254,7 @@ class OceanMetaverseApp {
         publicMode,
         likes: Math.max(0, Math.floor(Number(item.likes) || 0)),
         justHatchedOnCradle,
+        riderStats: this._normalizeCustomFishRiderStats(item.riderStats, sp),
         releasedAt: Number(item.releasedAt) || 0,
         createdAt: Number(item.createdAt) || Date.now()
       });
@@ -43211,6 +43371,22 @@ class OceanMetaverseApp {
 
   _applyCustomFishGrowthGain(fish, baseGain, actionType, actionLabel) {
     if (!fish || fish.stage === 'egg') return;
+    if (fish.stage === 'adult') {
+      const wishes = ['pet', 'feed', 'swim'];
+      fish.wish = wishes[(wishes.indexOf(fish.wish) + 1) % wishes.length];
+      const trainRes = this._trainAdultFishRiderStat(fish, actionType, Math.max(8, (Number(baseGain) || 8) + 4));
+      this._syncMyCustomFishBadgeUI();
+      this._renderMyFishModal();
+      if (!trainRes || (!trainRes.mainUp && !trainRes.stamUp)) {
+        const st = fish.riderStats || {};
+        const keyLabel = actionType === 'bubble' ? '순발력' : ((actionType === 'pet' || actionType === 'swim') ? '유연성' : '추진력');
+        const curLv = actionType === 'bubble' ? (st.agility || 1) : ((actionType === 'pet' || actionType === 'swim') ? (st.flexibility || 1) : (st.propulsion || 1));
+        if (curLv < 50) {
+          this.showToast('✨', `${fish.name}에게 ${actionLabel || '돌봄'} 완료! (${keyLabel} 훈련 중 · 현재 ${curLv}/50단계)`, '', 3200);
+        }
+      }
+      return;
+    }
     const isWishMatch = fish.wish === actionType;
     const wishBonus = isWishMatch ? 5 : 0;
     const totalGain = baseGain + wishBonus;

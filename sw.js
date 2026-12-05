@@ -1,13 +1,13 @@
-// 물섬(MULSEOM) 정적 자산 캐시 & 오프라인 보조 서비스 워커 (v697)
+// 물섬(MULSEOM) 정적 자산 캐시 & 오프라인 보조 서비스 워커 (v699)
 // - 운영계(mulseom.pages.dev) 전용으로 등록되며 API·인증·관리자·실시간 통신은 절대 가로채지 않습니다.
 
 const SW_VERSION = (() => {
   try {
     const sp = new URL(self.location.href).searchParams;
     const v = String(sp.get('v') || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 24);
-    return v || '697';
+    return v || '699';
   } catch (e) {
-    return '697';
+    return '699';
   }
 })();
 
@@ -16,7 +16,7 @@ const CACHE_NAME = `${CACHE_PREFIX}${SW_VERSION}`;
 const MAX_CACHE_ENTRIES = 60;
 const MAX_ENTRY_BYTES = 3 * 1024 * 1024; // 3MB
 const NAVIGATE_TIMEOUT_MS = 2500;
-const STATIC_EXT_RE = /\.(?:js|css|json|png|svg|m4a|mp3|woff2)$/i;
+const STATIC_EXT_RE = /\.(?:js|css|json|png|webp|jpg|jpeg|svg|m4a|mp3|woff2)$/i;
 
 async function precacheOfflinePage(cache) {
   try {

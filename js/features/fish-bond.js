@@ -900,8 +900,8 @@
           }
         } catch (e) {}
 
-        if (inst.fishRef && inst.fishRef.stage !== 'adult' && typeof app._applyCustomFishGrowthGain === 'function') {
-          app._applyCustomFishGrowthGain(inst.fishRef, wasBonus ? 12 : 4, 'feed', T('톡톡 먹이주기', 'Sprinkle Feed'));
+        if (inst.fishRef && typeof app._applyCustomFishGrowthGain === 'function') {
+          app._applyCustomFishGrowthGain(inst.fishRef, wasBonus ? 12 : 6, 'feed', T('톡톡 먹이주기', 'Sprinkle Feed'));
         }
         if (typeof app.showCustomFishSpeechBubble === 'function') {
           const line = typeof app._pickCustomFishLine === 'function'
@@ -1133,6 +1133,16 @@
         );
       }
     } catch (e) {}
+
+    const nowBubbleMs = Date.now();
+    if (!app._lastBubbleStatTrainAt || nowBubbleMs - app._lastBubbleStatTrainAt >= 12000) {
+      app._lastBubbleStatTrainAt = nowBubbleMs;
+      myFishes.forEach(inst => {
+        if (inst && inst.fishRef && inst.fishRef.stage === 'adult' && typeof app._trainAdultFishRiderStat === 'function') {
+          app._trainAdultFishRiderStat(inst.fishRef, 'bubble', 15);
+        }
+      });
+    }
 
     syncToolbarActiveStates();
     return bubbleToy;
