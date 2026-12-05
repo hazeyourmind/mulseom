@@ -356,8 +356,8 @@ const TREASURE_CRAFT_ITEMS = [
   {
     id: 'bunnyears',
     slot: 'headgear',
-    label: '🥽 하늘비행 고글모자',
-    desc: '동글동글 귀여운 동물 귀와 폭신한 양털 귀덮개 위에 민트 렌즈 조종사 고글을 얹은 밤톨색 비행 모자',
+    label: '🦦 머리 위 아기해달',
+    desc: '머리 꼭대기 위에서 분홍 조개를 꼭 끌어안고 포근하게 엎드려 함께 여행하는 아기 해달 인형',
     cost: { seaglass: 0, pearl: 0, starsand: 18 }
   },
   {
@@ -14000,17 +14000,17 @@ class OceanMetaverseApp {
       : cfg.hairStyle === 'dango'
       ? `<circle cx="80" cy="24" r="14" fill="${hair}"/><circle cx="56" cy="30" r="13" fill="${hair}"/><circle cx="104" cy="30" r="13" fill="${hair}"/><circle cx="36" cy="50" r="13" fill="${hair}"/><circle cx="124" cy="50" r="13" fill="${hair}"/><circle cx="32" cy="74" r="13" fill="${hair}"/><circle cx="128" cy="74" r="13" fill="${hair}"/><circle cx="37" cy="96" r="11" fill="${hair}"/><circle cx="123" cy="96" r="11" fill="${hair}"/>`
       : cfg.hairStyle === 'ponytail'
-      ? `<polygon points="71,32 62,6 81,28" fill="${hair}"/><polygon points="80,31 94,8 90,32" fill="${hair}"/><polygon points="77,31 80,10 85,31" fill="${hair}"/><polygon points="41,47 13,30 35,61" fill="${hair}"/><polygon points="37,61 7,57 35,77" fill="${hair}"/><polygon points="36,75 8,82 37,91" fill="${hair}"/><polygon points="39,88 16,104 45,101" fill="${hair}"/><polygon points="119,47 147,30 125,61" fill="${hair}"/><polygon points="123,61 153,57 125,77" fill="${hair}"/><polygon points="124,75 152,82 123,91" fill="${hair}"/><polygon points="121,88 144,104 115,101" fill="${hair}"/>`
+      ? `<polygon points="68,33 65,18 76,30" fill="${hair}"/><polygon points="77,32 80,17 84,32" fill="${hair}"/><polygon points="84,30 95,18 92,33" fill="${hair}"/><polygon points="43,48 29,37 39,57" fill="${hair}"/><polygon points="37,58 21,53 35,70" fill="${hair}"/><polygon points="35,70 19,71 35,82" fill="${hair}"/><polygon points="37,81 22,89 40,92" fill="${hair}"/><polygon points="40,91 29,102 46,99" fill="${hair}"/><polygon points="117,48 131,37 121,57" fill="${hair}"/><polygon points="123,58 139,53 125,70" fill="${hair}"/><polygon points="125,70 141,71 125,82" fill="${hair}"/><polygon points="123,81 138,89 120,92" fill="${hair}"/><polygon points="120,91 131,102 114,99" fill="${hair}"/>`
       : '';
     const hairFrontAccent = cfg.hairStyle === 'dango' && (!cfg.headgear || cfg.headgear === 'none')
       ? `<circle cx="53" cy="44" r="4.5" fill="#fffdf7"/><circle cx="58" cy="47" r="4.5" fill="#fffdf7"/><circle cx="55" cy="52" r="4.5" fill="#fffdf7"/><circle cx="49" cy="51" r="4.5" fill="#fffdf7"/><circle cx="48" cy="46" r="4.5" fill="#fffdf7"/><circle cx="52.5" cy="48" r="3.6" fill="#ffd166"/>`
       : cfg.hairStyle === 'ponytail' && (!cfg.headgear || cfg.headgear === 'none')
-      ? `<polygon points="107,38 110,45 117.5,46 112,51 113.5,58.5 107,54.8 100.5,58.5 102,51 96.5,46 104,45" fill="#ffd166"/><polygon points="119,53 121,57 125.5,57.6 122.2,60.7 123,65 119,62.8 115,65 115.8,60.7 112.5,57.6 117,57" fill="#48bfe3"/>`
+      ? `<polygon points="106,40 108.6,45.6 115,46.4 110.4,50.8 111.5,57 106,54 100.5,57 101.6,50.8 97,46.4 103.4,45.6" fill="#ffd166"/><polygon points="117,53 118.8,56.5 122.8,57.1 119.9,59.8 120.6,63.6 117,61.7 113.4,63.6 114.1,59.8 111.2,57.1 115.2,56.5" fill="#5ce1e6"/>`
       : '';
     const hatMarkup = cfg.headgear === 'strawhat'
       ? `<ellipse cx="80" cy="34" rx="54" ry="11" fill="#e2c489"/><path d="M46 34 Q80 12 114 34 Z" fill="#e8cd96"/>`
       : cfg.headgear === 'bunnyears'
-      ? `<circle cx="50" cy="24" r="10" fill="#6f4528"/><circle cx="50" cy="24" r="6" fill="#eddcd2"/><circle cx="110" cy="24" r="10" fill="#6f4528"/><circle cx="110" cy="24" r="6" fill="#eddcd2"/><path d="M36 48 Q38 16 80 16 Q122 16 124 48 Z" fill="#6f4528"/><rect x="44" y="38" width="72" height="12" rx="6" fill="#f5ebe0"/><circle cx="64" cy="34" r="10" fill="#4ecdc4" stroke="#e9c46a" stroke-width="3.5"/><circle cx="96" cy="34" r="10" fill="#4ecdc4" stroke="#e9c46a" stroke-width="3.5"/>`
+      ? `<ellipse cx="80" cy="24" rx="22" ry="15" fill="#8d5b38"/><ellipse cx="80" cy="25.5" rx="18" ry="12" fill="#fff3df"/><circle cx="72" cy="23" r="3" fill="#241610"/><circle cx="88" cy="23" r="3" fill="#241610"/><ellipse cx="80" cy="26" rx="3.2" ry="2.2" fill="#241610"/><ellipse cx="80" cy="36" rx="9" ry="6.5" fill="#ff7aa2"/><circle cx="80" cy="36" r="2.5" fill="#fffdf9"/>`
       : cfg.headgear === 'crown'
       ? `<polygon points="58,34 65,18 80,27 95,18 102,34" fill="#eed382"/>`
       : cfg.headgear === 'ribbon'
@@ -14049,7 +14049,7 @@ class OceanMetaverseApp {
 
   capturePlayerAvatarDataUrl() {
     const cfg = (this.player && this.player.config) ? this.player.config : {};
-    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v695_orig`;
+    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v696_orig`;
     if (
       this._avatarPortraitCacheKey === cacheKey &&
       this._avatarPortraitDataUrl &&
