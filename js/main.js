@@ -20547,15 +20547,21 @@ class OceanMetaverseApp {
           inst.wpX = safeWp.x;
           inst.wpZ = safeWp.z;
         } else if (this.activeSpace === 'my_sanctuary' && typeof this._ensureSanctuaryFishDeepWaterPos === 'function') {
-          const safeCur = this._ensureSanctuaryFishDeepWaterPos(fx, fz, 12.8, 16.6);
+          const safeCur = this._ensureSanctuaryFishDeepWaterPos(fx, fz, 12.6, 23.8);
           inst.root.position.x = safeCur.x;
           inst.root.position.z = safeCur.z;
-          inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeCur.gY, 0.82, -1.10);
+          inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeCur.gY, 0.82, -1.05);
+          inst.observeAnchorX = safeCur.x;
+          inst.observeAnchorY = inst.root.position.y;
+          inst.observeAnchorZ = safeCur.z;
+          inst._postRideCalmUntil = performance.now() * 0.001 + 4.5;
+          inst.aiState = 'hover';
+          inst.aiTimer = 1.4;
           const safeWp = this._ensureSanctuaryFishDeepWaterPos(
-            safeCur.x + Math.sin(cYaw) * 2.4,
-            safeCur.z + Math.cos(cYaw) * 2.4,
+            safeCur.x + Math.sin(cYaw) * 2.2,
+            safeCur.z + Math.cos(cYaw) * 2.2,
             12.8,
-            16.5
+            23.5
           );
           inst.wpX = safeWp.x;
           inst.wpZ = safeWp.z;
@@ -20875,11 +20881,11 @@ class OceanMetaverseApp {
           name: f.name,
           icon: spMeta ? spMeta.icon : '',
           shape: rideShape,
-          sizeScale: 1.46
+          sizeScale: 1.65
         },
         bodyRadius: 0.55,
         bodyHalfLen: 0.62,
-        effectiveScale: 1.46,
+        effectiveScale: 1.65,
         velocity: new window.THREE.Vector3()
       };
     } else {
@@ -20893,13 +20899,25 @@ class OceanMetaverseApp {
       inst.creatureAdapter.spec.name = f.name;
       inst.creatureAdapter.spec.icon = spMeta ? spMeta.icon : '';
       inst.creatureAdapter.spec.shape = rideShape;
-      inst.creatureAdapter.spec.sizeScale = 1.46;
-      inst.creatureAdapter.effectiveScale = 1.46;
+      inst.creatureAdapter.spec.sizeScale = 1.65;
+      inst.creatureAdapter.effectiveScale = 1.65;
     }
     if (inst.root.userData) {
       inst.root.userData.mySanctuaryCustomFishAdapter = inst.creatureAdapter;
     }
     return inst.creatureAdapter;
+  }
+
+  _syncCustomFishRideHideNodes(fishRoot, isRidden) {
+    if (!fishRoot || !fishRoot.userData || !Array.isArray(fishRoot.userData.rideHideNodes)) return;
+    const hideFlag = Boolean(isRidden);
+    if (fishRoot.userData._rideNodesHidden === hideFlag) return;
+    fishRoot.userData._rideNodesHidden = hideFlag;
+    const nextVis = !hideFlag;
+    const nodes = fishRoot.userData.rideHideNodes;
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i]) nodes[i].visible = nextVis;
+    }
   }
 
   _updateMyCustomFishRideAndGreet(inst, dt, elapsed) {
@@ -20912,14 +20930,17 @@ class OceanMetaverseApp {
     );
     if (isRiddenByMe) {
       inst._wasRiddenByMe = true;
+      this._syncCustomFishRideHideNodes(inst.root, true);
       const curS = inst.root.scale.x || 1.14;
-      const nextS = curS + (1.46 - curS) * Math.min(1, dt * 8.5);
+      const nextS = curS + (1.65 - curS) * Math.min(1, dt * 8.5);
       inst.root.scale.setScalar(nextS);
       const sess = this.swimTogetherSession;
       const animSpd = (sess.boostTimer > 0 || sess.breachArc) ? 2.2 : 1.55;
       this.world.animateCustomFishMesh(inst.root, elapsed, animSpd, inst);
       return true;
     }
+
+    this._syncCustomFishRideHideNodes(inst.root, false);
 
     const f = inst.fishRef;
     const baseS = (inst.root.userData && inst.root.userData.stageScale)
@@ -21005,15 +21026,18 @@ class OceanMetaverseApp {
       const f = c.fishRef || c.fishData;
       const rShape = this._getCustomFishRideShape((f && f.species) || (c.spec && c.spec.shape) || '');
       if (rShape === 'shark') {
-        return { archetype: 'dorsal_grip', style: 'fin_hold', pitchBias: 0.04, speedMult: 1.22, turnRate: 7.8, mountDown: 0.34, mountForward: -0.14, camDistBonus: 1.15, isCustomFishRide: true };
+        return { archetype: 'custom_saddle', style: 'fin_hold', pitchBias: 0.03, speedMult: 1.22, turnRate: 7.8, mountDown: 0.32, mountForward: 0.36, camDistBonus: 1.25, isCustomFishRide: true };
       }
-      if (rShape === 'turtle' || rShape === 'manta') {
-        return { archetype: 'wing_glide', style: 'prone_hug', pitchBias: 0.05, speedMult: 1.18, turnRate: 7.4, mountDown: 0.30, mountForward: 0.04, camDistBonus: 1.15, isCustomFishRide: true };
+      if (rShape === 'turtle') {
+        return { archetype: 'custom_saddle', style: 'prone_hug', pitchBias: 0.03, speedMult: 1.18, turnRate: 7.4, mountDown: 0.72, mountForward: 0.14, camDistBonus: 1.25, isCustomFishRide: true };
+      }
+      if (rShape === 'manta') {
+        return { archetype: 'custom_saddle', style: 'prone_hug', pitchBias: 0.04, speedMult: 1.20, turnRate: 7.4, mountDown: 0.21, mountForward: 0.12, camDistBonus: 1.25, isCustomFishRide: true };
       }
       if (rShape === 'seal') {
-        return { archetype: 'wing_glide', style: 'prone_hug', pitchBias: 0.05, speedMult: 1.20, turnRate: 7.6, mountDown: 0.32, mountForward: 0.02, camDistBonus: 1.15, isCustomFishRide: true };
+        return { archetype: 'custom_saddle', style: 'prone_hug', pitchBias: 0.03, speedMult: 1.20, turnRate: 7.6, mountDown: 0.37, mountForward: 0.16, camDistBonus: 1.25, isCustomFishRide: true };
       }
-      return { archetype: 'wing_glide', style: 'prone_hug', pitchBias: 0.05, speedMult: 1.18, turnRate: 7.8, mountDown: 0.38, mountForward: 0.0, camDistBonus: 1.15, isCustomFishRide: true };
+      return { archetype: 'custom_saddle', style: 'prone_hug', pitchBias: 0.03, speedMult: 1.18, turnRate: 7.8, mountDown: 0.59, mountForward: 0.22, camDistBonus: 1.25, isCustomFishRide: true };
     }
     const spec = (c && c.spec) || {};
     const shape = spec.shape || '';
@@ -21249,7 +21273,7 @@ class OceanMetaverseApp {
       if (isMyCustomRide) {
         const lang = mulseomLang();
         rideLabel = isNearSurface
-          ? (lang === 'en' ? 'Star Flip' : (lang === 'ja' ? 'スタージャンプ' : '스타 점프'))
+          ? (lang === 'en' ? 'Jump' : (lang === 'ja' ? 'ジャンプ' : '점프'))
           : (lang === 'en' ? 'Spiral Dash' : (lang === 'ja' ? 'スパイラルダッシュ' : '소용돌이 질주'));
       } else {
         rideLabel = isNearSurface
@@ -22242,7 +22266,7 @@ class OceanMetaverseApp {
 
     if (canRideControl && this.playerPos && c.root) {
       if (this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary && typeof this._ensureSanctuaryFishDeepWaterPos === 'function') {
-        const safeSanct = this._ensureSanctuaryFishDeepWaterPos(c.root.position.x, c.root.position.z, 13.2, 16.6);
+        const safeSanct = this._ensureSanctuaryFishDeepWaterPos(c.root.position.x, c.root.position.z, 13.2, 23.8);
         c.root.position.x = safeSanct.x;
         c.root.position.z = safeSanct.z;
         c.root.position.y = this._clampFishSafeWaterY(Math.min(-1.25, c.root.position.y || -1.45), safeSanct.gY, 0.82, -0.85);
@@ -38915,7 +38939,7 @@ class OceanMetaverseApp {
     return { x, z, gY };
   }
 
-  _ensureSanctuaryFishDeepWaterPos(tx, tz, minR = 12.6, maxR = 16.8) {
+  _ensureSanctuaryFishDeepWaterPos(tx, tz, minR = 12.6, maxR = 23.8) {
     let x = Number.isFinite(tx) ? tx : 9.2;
     let z = Number.isFinite(tz) ? tz : 9.2;
     let r = Math.hypot(x, z);
@@ -40290,13 +40314,14 @@ class OceanMetaverseApp {
           }
           const baseCfScale = (cf.root.userData && cf.root.userData.stageScale)
             || (cf.fishData && cf.fishData.stage === 'adult' ? 1.14 : (cf.fishData && cf.fishData.stage === 'youth' ? 0.88 : 0.65));
-          const targetCfScale = isRemoteRidingOwnCustomFish ? 1.46 : baseCfScale;
+          const targetCfScale = isRemoteRidingOwnCustomFish ? 1.65 : baseCfScale;
           const curCfScale = cf.root.scale.x || baseCfScale;
           if (Math.abs(curCfScale - targetCfScale) > 0.002) {
             cf.root.scale.setScalar(curCfScale + (targetCfScale - curCfScale) * Math.min(1, dt * 8.5));
           } else if (curCfScale !== targetCfScale) {
             cf.root.scale.setScalar(targetCfScale);
           }
+          this._syncCustomFishRideHideNodes(cf.root, isRemoteRidingOwnCustomFish);
           const activeSwimmerPeer = isOwnerDirectSwim
             ? peer
             : (remoteSwimmerPeer || ((ownerInHere && st.sw === 'custom' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0)) ? peer : null));
@@ -40594,8 +40619,7 @@ class OceanMetaverseApp {
         }
       }
       const isRemoteRidingCustomAny = Boolean(peer._isRidingOwnCustomFish || isRemoteRidingSanctCustom);
-      const customRideSp = peer._isRidingOwnCustomFish ? peer._ridingCustomFishSpecies : sanctRideSpecies;
-      const customRideArchetype = this._getCustomFishRideShape(customRideSp) === 'shark' ? 'dorsal_grip' : 'wing_glide';
+      const customRideArchetype = 'custom_saddle';
       const isRemoteRidingCreature = Boolean(
         isRemoteRidingCustomAny ||
         (st.sw &&
@@ -45838,7 +45862,7 @@ class OceanMetaverseApp {
             affectionLoopTimer: 16.0 + Math.random() * 4.0,
             affectionLoopPhase: 0
           };
-          const outingScale = outingFish.stage === 'adult' ? 1.46 : (outingFish.stage === 'youth' ? 0.85 : 0.68);
+          const outingScale = outingFish.stage === 'adult' ? 1.65 : (outingFish.stage === 'youth' ? 0.85 : 0.68);
           const outingRideShape = this._getCustomFishRideShape(outingFish.species);
           const creatureAdapter = {
             isMyPublicCustomFish: true,
@@ -45874,7 +45898,7 @@ class OceanMetaverseApp {
             }
           }
           if (this._publicOutingFishInstance.creatureAdapter) {
-            const curOutScale = outingFish.stage === 'adult' ? 1.46 : (outingFish.stage === 'youth' ? 0.85 : 0.68);
+            const curOutScale = outingFish.stage === 'adult' ? 1.65 : (outingFish.stage === 'youth' ? 0.85 : 0.68);
             this._publicOutingFishInstance.creatureAdapter.isMyCustomFish = true;
             this._publicOutingFishInstance.creatureAdapter.fishRef = outingFish;
             this._publicOutingFishInstance.creatureAdapter.root = this._publicOutingFishInstance.root;
@@ -47109,7 +47133,7 @@ class OceanMetaverseApp {
           const fwdZ = Math.cos(pYaw);
           const rawTx = this.playerPos.x + rightX * 1.25 - fwdX * 0.45;
           const rawTz = this.playerPos.z + rightZ * 1.25 - fwdZ * 0.45;
-          const safeSwim = this._ensureSanctuaryFishDeepWaterPos(rawTx, rawTz, 12.6, 16.8);
+          const safeSwim = this._ensureSanctuaryFishDeepWaterPos(rawTx, rawTz, 12.6, 23.8);
           const targetX = safeSwim.x;
           const targetZ = safeSwim.z;
           const gY = safeSwim.gY;
@@ -47123,7 +47147,7 @@ class OceanMetaverseApp {
           inst.root.position.x += dx * lerpRate;
           inst.root.position.y += dy * lerpRate;
           inst.root.position.z += dz * lerpRate;
-          const safeCur = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+          const safeCur = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 23.8);
           inst.root.position.x = safeCur.x;
           inst.root.position.z = safeCur.z;
           inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeCur.gY, 0.82, -1.10);
@@ -47184,7 +47208,7 @@ class OceanMetaverseApp {
         if (isApproachingMe || isBeingObservedNear) {
           const rawAnchorX = typeof inst.observeAnchorX === 'number' ? inst.observeAnchorX : inst.root.position.x;
           const rawAnchorZ = typeof inst.observeAnchorZ === 'number' ? inst.observeAnchorZ : inst.root.position.z;
-          const safeAnchor = this._ensureSanctuaryFishDeepWaterPos(rawAnchorX, rawAnchorZ, 12.4, 16.8);
+          const safeAnchor = this._ensureSanctuaryFishDeepWaterPos(rawAnchorX, rawAnchorZ, 12.4, 23.8);
           const anchorX = safeAnchor.x;
           const anchorZ = safeAnchor.z;
           const gY = safeAnchor.gY;
@@ -47271,13 +47295,13 @@ class OceanMetaverseApp {
               rawWpX = inst.root.position.x + (stepDx / stepDist) * maxStep;
               rawWpZ = inst.root.position.z + (stepDz / stepDist) * maxStep;
             }
-            const safeWp = this._ensureSanctuaryFishDeepWaterPos(rawWpX, rawWpZ, 12.8, 16.5);
+            const safeWp = this._ensureSanctuaryFishDeepWaterPos(rawWpX, rawWpZ, 12.8, 23.2);
             inst.wpX = safeWp.x;
             inst.wpZ = safeWp.z;
           }
         }
 
-        const safeBefore = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+        const safeBefore = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 23.8);
         inst.root.position.x = safeBefore.x;
         inst.root.position.z = safeBefore.z;
         const gY = safeBefore.gY;
@@ -47303,7 +47327,7 @@ class OceanMetaverseApp {
             const moveStep = Math.min(dist, glideSpeed * dt);
             inst.root.position.x += (dx / dist) * moveStep;
             inst.root.position.z += (dz / dist) * moveStep;
-            const safeNext = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 16.8);
+            const safeNext = this._ensureSanctuaryFishDeepWaterPos(inst.root.position.x, inst.root.position.z, 12.6, 23.8);
             inst.root.position.x = safeNext.x;
             inst.root.position.z = safeNext.z;
             inst.root.position.y = this._clampFishSafeWaterY(inst.root.position.y, safeNext.gY, 0.82, -1.10);
@@ -47427,13 +47451,14 @@ class OceanMetaverseApp {
           );
           const baseNeighScale = (inst.root.userData && inst.root.userData.stageScale)
             || (inst.fishData && inst.fishData.stage === 'adult' ? 1.14 : (inst.fishData && inst.fishData.stage === 'youth' ? 0.88 : 0.65));
-          const targetNeighScale = isHostRidingThisSanct ? 1.46 : baseNeighScale;
+          const targetNeighScale = isHostRidingThisSanct ? 1.65 : baseNeighScale;
           const curNeighScale = inst.root.scale.x || baseNeighScale;
           if (Math.abs(curNeighScale - targetNeighScale) > 0.002) {
             inst.root.scale.setScalar(curNeighScale + (targetNeighScale - curNeighScale) * Math.min(1, dt * 8.5));
           } else if (curNeighScale !== targetNeighScale) {
             inst.root.scale.setScalar(targetNeighScale);
           }
+          this._syncCustomFishRideHideNodes(inst.root, isHostRidingThisSanct);
           if (remoteSwimPeer && peerRoot) {
             // 원격 동반 유영 중 연속 하트 방출 제거
             const st = remoteSwimPeer.animState || {};
@@ -48708,11 +48733,18 @@ class OceanMetaverseApp {
     for (const inst of this._sanctFishInstances.values()) {
       if (!inst || !inst.domPill) continue;
       const f = inst.fishRef;
+      const isRiddenMine = Boolean(
+        this.swimTogetherSession &&
+        this.swimTogetherSession.isRidingControl &&
+        this.swimTogetherSession.creature &&
+        (this.swimTogetherSession.creature === inst.creatureAdapter || this.swimTogetherSession.creature.instanceRef === inst)
+      );
       const showMine = Boolean(
         inSanct &&
         !this.visitingNeighborSanctuary &&
         !this.isFishCustomizingOpen &&
         !this.isSanctuaryFishObserveOpen &&
+        !isRiddenMine &&
         f &&
         f.habitat !== 'public' &&
         !f.justHatchedOnCradle &&
@@ -48734,6 +48766,12 @@ class OceanMetaverseApp {
     const pubInst = this._publicOutingFishInstance;
     if (pubInst && pubInst.domPill) {
       const pf = pubInst.fishRef;
+      const isRiddenPub = Boolean(
+        this.swimTogetherSession &&
+        this.swimTogetherSession.isRidingControl &&
+        this.swimTogetherSession.creature &&
+        (this.swimTogetherSession.creature === pubInst.creatureAdapter || this.swimTogetherSession.creature.instanceRef === pubInst)
+      );
       const showPubPill = Boolean(
         (this.activeSpace === 'public' || (this.activeSpace === 'sea_of_light' && pf && pf.publicMode !== 'free')) &&
         !this.isWardrobeOpen &&
@@ -48742,6 +48780,7 @@ class OceanMetaverseApp {
         !this.isFishCustomizingOpen &&
         !this.isSanctuaryFishObserveOpen &&
         !this.observingCreature &&
+        !isRiddenPub &&
         pf &&
         pf.habitat === 'public' &&
         pubInst.root &&
@@ -48779,6 +48818,7 @@ class OceanMetaverseApp {
           allowOceanRemotePills &&
           nearEnough &&
           !isObsThis &&
+          !peer._isRidingOwnCustomFish &&
           fd &&
           cf.root &&
           cf.root.visible &&
@@ -48854,6 +48894,19 @@ class OceanMetaverseApp {
         }
         const f = inst.fishData;
         const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
+        const isHostRidingThisNeigh = Boolean(
+          remoteSwimPeer &&
+          remoteSwimPeer.animState &&
+          Number(remoteSwimPeer.animState.sm) === 2 &&
+          String(remoteSwimPeer.animState.sw || '').startsWith('neighbor_custom_')
+        );
+        if (isHostRidingThisNeigh) {
+          if (!inst._labelHidden) {
+            inst._labelHidden = true;
+            el.classList.add('hidden');
+          }
+          continue;
+        }
         const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
         const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
         const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';

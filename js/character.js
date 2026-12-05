@@ -6471,7 +6471,40 @@ class CuteCharacter {
         const wave2 = Math.sin(wP - 1.42);
         this.currentStrokeSurge = (0.35 + boostFactor * 0.55) * m;
 
-        if (rideArchetype === 'wing_glide') {
+        if (rideArchetype === 'custom_saddle') {
+          // ['custom_saddle' — 성체 개인물고기 전용: 물고기 얼굴을 가리지 않고 등 위에 오도카니 걸터앉는 안장 포즈]
+          const saddlePitch = 0.18 + boostFactor * 0.08 + this.smoothVertPitch * 0.28;
+          this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, -0.22 + wave0 * 0.014, 12);
+          this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, -0.04 + boostFactor * 0.02, 12);
+          this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, saddlePitch, 12);
+          this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 10);
+          this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, this.smoothTurnRoll * 0.42, 10);
+
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -0.12 - boostFactor * 0.06, 10);
+          this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.20, 8);
+
+          // 두 팔을 앞으로 귀엽게 모아 물고기 등 앞부분(또는 등지느러미 뒤편)을 사뿐히 짚는 손 모양
+          this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, -0.66 - boostFactor * 0.08, 12);
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -0.66 - boostFactor * 0.08, 12);
+          this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0.22, 10);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.22, 10);
+          this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -0.16, 12);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.16, 12);
+          lElbowX = -0.34;
+          rElbowX = -0.34;
+
+          // 양다리를 물고기 볼록한 옆구리 좌우로 벌려 안정감 있게 걸터앉고 발끝을 살랑이는 자세
+          const sThigh = -0.96 + wave1 * 0.08;
+          const sKnee = 0.58 + Math.max(0, wave2) * 0.12;
+          this.leftLegPivot.rotation.x = dampRot(this.leftLegPivot.rotation.x, sThigh, 12);
+          this.rightLegPivot.rotation.x = dampRot(this.rightLegPivot.rotation.x, sThigh, 12);
+          this.leftLegPivot.rotation.z = dampRot(this.leftLegPivot.rotation.z, -0.46, 10);
+          this.rightLegPivot.rotation.z = dampRot(this.rightLegPivot.rotation.z, 0.46, 10);
+          lKneeX = sKnee;
+          rKneeX = sKnee;
+          lFootX = 0.24;
+          rFootX = 0.24;
+        } else if (rideArchetype === 'wing_glide') {
           // ['wing_glide' — 만타가오리·매가오리·바다거북 등 넓은 등판 위 양손 홀드 밀착 활강형]
           const glidePitch = 1.12 + this.smoothVertPitch * 0.42;
           this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, 0.01 + wave0 * 0.018, 12);
@@ -6771,7 +6804,7 @@ class CuteCharacter {
       this.hairGroup.rotation.z = dampRot(this.hairGroup.rotation.z, hairSwayZ, 7);
     }
     if (this.floatieGroup) {
-      this.floatieGroup.visible = !(isResting && !isUnderwater);
+      this.floatieGroup.visible = !(isResting && !isUnderwater) && !(isRidingCreature && hasRingFloatie);
       const flWobbleX = this.swimBlend * Math.sin(idleT * 1.8) * 0.055;
       const flWobbleZ = this.swimBlend * Math.cos(idleT * 1.4) * 0.045;
       this.floatieGroup.rotation.x = dampRot(this.floatieGroup.rotation.x, flWobbleX, 7);

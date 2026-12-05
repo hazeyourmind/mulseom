@@ -32236,6 +32236,7 @@ class IslandOceanWorld {
     const evoWingletPivots = [];
     const veilFinPivots = [];
     const streamerPivots = [];
+    const rideHideNodes = [];
     const headMount = new THREE.Group();
     const eyeMount = new THREE.Group();
     const neckMount = new THREE.Group();
@@ -32490,6 +32491,7 @@ class IslandOceanWorld {
       crestMesh.position.set(0, yOff * sy, zOff * sz);
       crestMesh.scale.setScalar(sc);
       parent.add(crestMesh);
+      if (zOff < 0.16) rideHideNodes.push(crestMesh);
     };
 
     if (species === 'shark') {
@@ -32818,12 +32820,16 @@ class IslandOceanWorld {
         bud.lookAt(snappedP.pos.clone().add(snappedP.norm));
         bud.rotateX(Math.PI * 0.5);
         animWrap.add(bud);
+        if (ky > 0.24 && kz <= 0.10 && Math.abs(kx) < 0.28) {
+          rideHideNodes.push(bud);
+        }
       }
 
       const miniDorsal = new THREE.Mesh(geos.roundEarFinGeo || geos.falcateDorsal, finSoftMat);
       miniDorsal.scale.set(0.68 * finStageScale, 0.68 * finStageScale, 0.68 * finStageScale);
       miniDorsal.position.set(0, 0.29 * sy, -0.22 * sz);
       animWrap.add(miniDorsal);
+      rideHideNodes.push(miniDorsal);
 
       // 복어 옆구리 반폭(0.45) 안쪽인 x = ±0.34에 양 옆 지느러미를 깊숙이 매립!
       leftFinPivot.position.set(-0.34 * sx, -0.03 * sy, 0.06 * sz);
@@ -33007,6 +33013,7 @@ class IslandOceanWorld {
         shellCrest.position.set(0, 0.22 * sy, -0.06 * sz);
         shellCrest.scale.setScalar(0.62);
         animWrap.add(shellCrest);
+        rideHideNodes.push(shellCrest);
       }
 
       // 아기 바다거북 얼굴의 초롱초롱한 큰 눈과 귀여운 미소 입매!
@@ -34593,6 +34600,20 @@ class IslandOceanWorld {
     };
     root.add(hitMesh);
 
+    const isPufferBulkyTopAcc = (
+      species === 'puffer' && (
+        accessory === 'otter_buddy' ||
+        accessory === 'coral_island' ||
+        accessory === 'duck_buddy' ||
+        accessory === 'sunglasses' ||
+        accessory === 'octopus_buddy' ||
+        accessory === 'crown'
+      )
+    );
+    if (isShellMountedTurtleBuddy || isPufferBulkyTopAcc) {
+      rideHideNodes.push(headMount);
+    }
+
     root.userData = {
       species,
       stage,
@@ -34618,6 +34639,9 @@ class IslandOceanWorld {
       mouthMesh,
       auraGroup,
       auraNodes,
+      headMount,
+      isShellMountedTurtleBuddy,
+      rideHideNodes,
       hitMesh
     };
     return root;

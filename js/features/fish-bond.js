@@ -8,7 +8,7 @@
  * 4. [비눗방울 놀이] 및 [조개 피리] 클릭 시 교감 창 자동 닫기(closeMyFishLiveHUD) +
  *    전방 4.2m 탁 트인 앞바다 중앙에 반경 3.2~3.6m 원형 대형 스테이지 배치 +
  *    1.05초 아치형 포물선(arcHeight 1.15m) 릴레이 패스 & 첫 2.5초 카메라 스테이지 포커싱
- * 5. 콘솔 테스트용 디버그 훅: debugCallWhistle(), debugSpawnBubbleToy(), debugUnlockMemory(zoneKey)
+ * 5. 콘솔 테스트용 디버그 훅: debugSpawnBubbleToy()
  */
 (function () {
   'use strict';
@@ -59,7 +59,6 @@
     '앙! 반짝이는 먹이 정말 맛있어요!': 'パクッ！きらめくエサ、とってもおいしいです！',
     '왕비눗방울 공을 불어주었어요! 물고기들이 넓게 대형을 이뤄 공을 주고받으며 놀아요': 'ジャンボシャボン玉を吹いてあげました！お魚たちが大きな輪になってパスし合って遊びます',
     '톡! 비눗방울 공이다! 받아라~': 'ポン！シャボン玉ボールだよ！受け取って〜',
-    '우와! 이 바다의 빛깔이 내 지느러미에 스며들었어요!': 'わあ！この海の色がヒレに染み込みました！',
     '내 물고기': '私のお魚',
     '비눗방울': 'シャボン玉'
   };
@@ -155,97 +154,6 @@
   };
 
   // ---------------------------------------------------------------------------
-  // 5대 기억의 빛깔 (Memory Traits) 내부 데이터 (교감 창 키워드 줄은 렌더링하지 않음)
-  // ---------------------------------------------------------------------------
-  const MEMORY_TRAITS = {
-    coral_garden: {
-      id: 'coral_garden',
-      icon: '',
-      needSec: 8.0,
-      space: 'public',
-      titleKo: '산호 꽃물결 기억',
-      titleEn: 'Coral Blossom Memory',
-      titleJa: 'サンゴの花波の記憶',
-      tagKo: '산호정원',
-      tagEn: 'Coral Garden',
-      tagJa: 'サンゴ庭園',
-      descKo: '산호초 정원 바다를 함께 여행하며 코랄 핑크 꽃잎 빛깔이 스며들었어요',
-      descEn: 'Traveled the Coral Garden together—imbued with coral pink blossom light',
-      descJa: 'サンゴ礁の庭園を一緒に旅して、コーラルピンクの花びら色が染み込みました',
-      colorHex: 0xf472b6,
-      subHex: 0xfbcfe8
-    },
-    bubble_spring: {
-      id: 'bubble_spring',
-      icon: '',
-      needSec: 8.0,
-      space: 'public',
-      titleKo: '따스한 온천 거품 기억',
-      titleEn: 'Warm Bubble Spring Memory',
-      titleJa: '温かい温泉泡の記憶',
-      tagKo: '버블샘',
-      tagEn: 'Bubble Spring',
-      tagJa: 'バブルの泉',
-      descKo: '자연 해저 버블 샘에서 뽀글거리는 진주 물방울 오라가 피어났어요',
-      descEn: 'Rested at the Underwater Bubble Spring—blessed with a pearl bubble aura',
-      descJa: '海底のバブルの泉でぷくぷく輝く真珠の泡オーラが咲きました',
-      colorHex: 0xe0f2fe,
-      subHex: 0x7dd3fc
-    },
-    north_ice: {
-      id: 'north_ice',
-      icon: '',
-      needSec: 8.0,
-      space: 'public',
-      titleKo: '투명한 유빙의 기억',
-      titleEn: 'Crystal Iceberg Memory',
-      titleJa: '透明な流氷の記憶',
-      tagKo: '빙하바다',
-      tagEn: 'Ice Sea',
-      tagJa: '氷河の海',
-      descKo: '북쪽 빙하섬 아래 바다를 누비며 크리스탈 아이스 광택이 맺혔어요',
-      descEn: 'Swam beneath the Northern Iceberg—shimmering with crystal ice luster',
-      descJa: '北の氷河島の下を泳ぎ、クリスタルアイスの輝きが宿りました',
-      colorHex: 0x7dd3fc,
-      subHex: 0xe0f2fe
-    },
-    deep_trench: {
-      id: 'deep_trench',
-      icon: '',
-      needSec: 8.0,
-      space: 'public',
-      titleKo: '심해 은하수 기억',
-      titleEn: 'Deep Trench Galaxy Memory',
-      titleJa: '深海天の川の記憶',
-      tagKo: '심해해구',
-      tagEn: 'Deep Trench',
-      tagJa: '深海海溝',
-      descKo: '신비의 심해 해구 깊은 어둠 속에서 네온 시안 은하수 야광을 품었어요',
-      descEn: 'Explored the Deep Trench together—glowing with neon cyan bioluminescence',
-      descJa: '神秘の深海海溝の暗闇の中で、ネオンシアンの天の川の光を宿しました',
-      colorHex: 0x22d3ee,
-      subHex: 0xa5f3fc
-    },
-    music_lullaby: {
-      id: 'music_lullaby',
-      icon: '',
-      needSec: 10.0,
-      space: 'my_sanctuary',
-      titleKo: '달빛 자장가 기억',
-      titleEn: 'Moonlight Lullaby Memory',
-      titleJa: '月明かりの子守唄の記憶',
-      tagKo: '달빛오르골',
-      tagEn: 'Music Box',
-      tagJa: '月光オルゴール',
-      descKo: '내 해변에서 조개 오르골 선율을 함께 들으며 샴페인 골드 빛깔이 머물렀어요',
-      descEn: 'Listened to the shell music box together—wrapped in champagne gold notes',
-      descJa: 'プライベートビーチで貝殻オルゴールの音色を一緒に聴き、シャンパンゴールドの光が宿りました',
-      colorHex: 0xfde047,
-      subHex: 0xfef08a
-    }
-  };
-
-  // ---------------------------------------------------------------------------
   // 내부 상태
   // ---------------------------------------------------------------------------
   let app = null;
@@ -266,16 +174,6 @@
   let bubbleToy = null;
   let userRotatedCameraDuringBubble = false;
 
-  // 3) 기억의 빛깔 누적 타이머
-  const zoneDwellSec = {
-    coral_garden: 0,
-    bubble_spring: 0,
-    north_ice: 0,
-    deep_trench: 0,
-    music_lullaby: 0
-  };
-  const lightPillars = [];
-
   function loadState() {
     let parsed = null;
     try {
@@ -285,7 +183,6 @@
     const base = (parsed && typeof parsed === 'object') ? parsed : {};
     if (typeof base.whistleDay !== 'string') base.whistleDay = '';
     if (typeof base.whistleGiftCount !== 'number') base.whistleGiftCount = 0;
-    if (!base.fishMemories || typeof base.fishMemories !== 'object') base.fishMemories = {};
     return base;
   }
 
@@ -294,50 +191,6 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
-  }
-
-  function getFishMemoryEntry(fish) {
-    if (!fish || !fish.id) return { unlocked: [], active: '' };
-    if (!state) state = loadState();
-    const fid = String(fish.id);
-    if (!state.fishMemories[fid]) {
-      state.fishMemories[fid] = {
-        unlocked: Array.isArray(fish.memories) ? fish.memories.slice() : [],
-        active: typeof fish.activeMemory === 'string' ? fish.activeMemory : ''
-      };
-    }
-    const entry = state.fishMemories[fid];
-    if (Array.isArray(fish.memories)) {
-      fish.memories.forEach(m => {
-        if (MEMORY_TRAITS[m] && !entry.unlocked.includes(m)) entry.unlocked.push(m);
-      });
-    }
-    fish.memories = entry.unlocked.slice();
-    if (typeof fish.activeMemory === 'string' && fish.activeMemory && entry.unlocked.includes(fish.activeMemory)) {
-      entry.active = fish.activeMemory;
-    } else if (entry.active && !entry.unlocked.includes(entry.active)) {
-      entry.active = entry.unlocked[entry.unlocked.length - 1] || '';
-    }
-    fish.activeMemory = entry.active || '';
-    return entry;
-  }
-
-  function unlockFishMemory(fish, zoneKey) {
-    const trait = MEMORY_TRAITS[zoneKey];
-    if (!fish || !trait) return false;
-    const entry = getFishMemoryEntry(fish);
-    const already = entry.unlocked.includes(zoneKey);
-    if (!already) {
-      entry.unlocked.push(zoneKey);
-    }
-    entry.active = zoneKey;
-    fish.memories = entry.unlocked.slice();
-    fish.activeMemory = entry.active;
-    saveState();
-    try {
-      if (app && typeof app._saveUserProfile === 'function') app._saveUserProfile();
-    } catch (e) {}
-    return !already;
   }
 
   // ---------------------------------------------------------------------------
@@ -446,7 +299,7 @@
   function clampSafePosForSpace(x, y, z, space) {
     if (!app) return { x, y, z, gY: -3.0 };
     if (space === 'my_sanctuary' && typeof app._ensureSanctuaryFishDeepWaterPos === 'function') {
-      const safe = app._ensureSanctuaryFishDeepWaterPos(x, z, 12.2, 16.8);
+      const safe = app._ensureSanctuaryFishDeepWaterPos(x, z, 12.2, 23.8);
       const cy = typeof app._clampFishSafeWaterY === 'function'
         ? app._clampFishSafeWaterY(y, safe.gY, 0.78, -0.75)
         : Math.min(-0.75, y);
@@ -477,6 +330,16 @@
       : null;
     const selInst = selFish ? myFishes.find(it => it && it.fishRef === selFish) : null;
 
+    const nowSec = performance.now() * 0.001;
+    const isRiddenByOwner = (inst) => Boolean(
+      inst &&
+      app.swimTogetherSession &&
+      app.swimTogetherSession.isRidingControl &&
+      app.swimTogetherSession.creature &&
+      (app.swimTogetherSession.creature === inst.creatureAdapter || app.swimTogetherSession.creature.instanceRef === inst)
+    );
+    const isInPostRideCalm = (inst) => Boolean(inst && inst._postRideCalmUntil && nowSec < inst._postRideCalmUntil);
+
     // 1. 주인(플레이어)과의 최소 안전거리 유지 & 교감 투샷 구도 보호
     if (app.playerPos && app.waterState !== 'land') {
       const px = Number(app.playerPos.x) || 0;
@@ -486,6 +349,9 @@
 
       for (const inst of myFishes) {
         if (!inst || !inst.root) continue;
+        if (isRiddenByOwner(inst) || isInPostRideCalm(inst)) {
+          continue;
+        }
         // 교감 창에서 현재 선택된 투샷 대상 물고기 1마리는 1.32m 투샷 구도(observeAnchor)를 유지하도록 밀어내기에서 제외
         if (isObserveOpen && selFish && inst.fishRef === selFish) {
           continue;
@@ -539,14 +405,14 @@
       }
     }
 
-    // 2. 물고기 상호 간 최소 이격 거리(2.65m Separation) 상시 적용 — 단, 교감 투샷 대상 물고기는 자리 고정 보호
+    // 2. 물고기 상호 간 최소 이격 거리(2.65m Separation) 상시 적용 — 단, 탑승 중 또는 교감 투샷·하차 여운 대상 물고기는 자리 고정 보호
     if (myFishes.length >= 2) {
       for (let i = 0; i < myFishes.length; i++) {
         const fishA = myFishes[i];
-        if (!fishA || !fishA.root) continue;
+        if (!fishA || !fishA.root || isRiddenByOwner(fishA)) continue;
         for (let j = i + 1; j < myFishes.length; j++) {
           const fishB = myFishes[j];
-          if (!fishB || !fishB.root) continue;
+          if (!fishB || !fishB.root || isRiddenByOwner(fishB)) continue;
           const dx = fishA.root.position.x - fishB.root.position.x;
           const dz = fishA.root.position.z - fishB.root.position.z;
           const dist = Math.hypot(dx, dz);
@@ -555,8 +421,8 @@
             const nx = dist > 0.001 ? (dx / dist) : Math.cos(fallbackAng);
             const nz = dist > 0.001 ? (dz / dist) : Math.sin(fallbackAng);
             const overlap = (FISH_SEPARATION_DIST - dist);
-            const aIsLocked = Boolean(isObserveOpen && selFish && fishA.fishRef === selFish);
-            const bIsLocked = Boolean(isObserveOpen && selFish && fishB.fishRef === selFish);
+            const aIsLocked = Boolean((isObserveOpen && selFish && fishA.fishRef === selFish) || isInPostRideCalm(fishA));
+            const bIsLocked = Boolean((isObserveOpen && selFish && fishB.fishRef === selFish) || isInPostRideCalm(fishB));
 
             if (aIsLocked && !bIsLocked) {
               const pushB = overlap * Math.min(1, dt * 8.5);
@@ -761,11 +627,13 @@
     const sideX = Math.cos(leaderYaw);
     const sideZ = -Math.sin(leaderYaw);
 
+    const flockNowSec = performance.now() * 0.001;
     let followOrder = 0;
     for (const inst of myFishes) {
       if (inst === leader) continue;
       if (nuzzleState && String(nuzzleState.fishId) === String(inst.id)) continue;
       if (app.sanctuarySwimWithFishSession && app.sanctuarySwimWithFishSession.fishId === inst.id) continue;
+      if (inst._postRideCalmUntil && flockNowSec < inst._postRideCalmUntil) continue;
 
       followOrder += 1;
       let rawTx;
@@ -1414,232 +1282,6 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 메인 해변 4대 수중 명소 & 내 해변 오르골 '기억의 빛깔' 감지 및 3D 오라
-  // ---------------------------------------------------------------------------
-  function detectCurrentMemoryZone() {
-    if (!app || !app.playerPos || !app.world) return null;
-
-    if (app.activeSpace === 'my_sanctuary' && !app.visitingNeighborSanctuary) {
-      if (typeof app._getNearestMusicBoxState === 'function') {
-        const mb = app._getNearestMusicBoxState();
-        if (mb && mb.dist <= 11.5) return 'music_lullaby';
-      }
-      return null;
-    }
-
-    if (app.activeSpace !== 'public' || app.waterState === 'land') return null;
-    const outingFish = typeof app._getPublicOutingCustomFish === 'function'
-      ? app._getPublicOutingCustomFish()
-      : (app._publicOutingFishInstance && app._publicOutingFishInstance.fishRef);
-    if (!outingFish || outingFish.habitat !== 'public') return null;
-
-    const px = app.playerPos.x;
-    const pz = app.playerPos.z;
-    const ubs = app.world.underwaterBubbleSpring;
-    if (ubs && Math.hypot(px - ubs.x, pz - ubs.z) < 7.5) {
-      return 'bubble_spring';
-    }
-    const ice = app.world.iceberg;
-    if (ice && Math.hypot(px - ice.x, pz - ice.z) < 11.0 && app.waterState === 'underwater') {
-      return 'north_ice';
-    }
-    const groundY = typeof app.world.getGroundHeight === 'function'
-      ? app.world.getGroundHeight(px, pz, 'public')
-      : -10.0;
-    const depthM = Math.abs(app.playerPos.y) * 1.4;
-    if (groundY <= -22.0 || depthM >= 22.0) {
-      return 'deep_trench';
-    }
-    if (groundY <= -6.0 && groundY > -15.0) {
-      return 'coral_garden';
-    }
-    return null;
-  }
-
-  function spawnMemoryLightPillar(pos, colorHex) {
-    if (!app || !app.scene || !window.THREE || !pos) return;
-    const THREE = window.THREE;
-    const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.72, 3.6, 20, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: colorHex || 0x7dd3fc,
-        transparent: true,
-        opacity: 0.55,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    );
-    pillar.position.set(pos.x, pos.y + 0.9, pos.z);
-    app.scene.add(pillar);
-    lightPillars.push({ mesh: pillar, age: 0, maxAge: 2.2 });
-  }
-
-  function updateLightPillars(dt) {
-    if (!lightPillars.length || !app || !app.scene) return;
-    for (let i = lightPillars.length - 1; i >= 0; i--) {
-      const lp = lightPillars[i];
-      lp.age += dt;
-      if (lp.age >= lp.maxAge) {
-        app.scene.remove(lp.mesh);
-        lightPillars.splice(i, 1);
-        continue;
-      }
-      const p = lp.age / lp.maxAge;
-      lp.mesh.rotation.y += dt * 3.2;
-      lp.mesh.scale.set(1 + p * 0.5, 1 + p * 0.35, 1 + p * 0.5);
-      if (lp.mesh.material) {
-        lp.mesh.material.opacity = Math.max(0, (1 - p) * 0.55);
-      }
-    }
-  }
-
-  function buildMemoryAura3D(THREE, zoneKey) {
-    const trait = MEMORY_TRAITS[zoneKey];
-    if (!THREE || !trait) return null;
-    const grp = new THREE.Group();
-    grp.name = 'fishMemoryTraitAura';
-    grp.userData = { memoryZoneKey: zoneKey };
-
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.018, 10, 28),
-      new THREE.MeshBasicMaterial({
-        color: trait.colorHex,
-        transparent: true,
-        opacity: 0.62,
-        depthWrite: false
-      })
-    );
-    ring.rotation.x = Math.PI / 2;
-    grp.add(ring);
-
-    const orbs = [];
-    for (let i = 0; i < 4; i++) {
-      const geo = zoneKey === 'north_ice'
-        ? new THREE.OctahedronGeometry(0.055, 0)
-        : new THREE.SphereGeometry(0.05, 10, 8);
-      const m = new THREE.Mesh(
-        geo,
-        new THREE.MeshBasicMaterial({
-          color: i % 2 === 0 ? trait.colorHex : trait.subHex,
-          transparent: true,
-          opacity: 0.85,
-          depthWrite: false
-        })
-      );
-      const ang = (i / 4) * Math.PI * 2;
-      m.position.set(Math.cos(ang) * 0.44, (i % 2 === 0 ? 0.08 : -0.06), Math.sin(ang) * 0.44);
-      grp.add(m);
-      orbs.push(m);
-    }
-    grp.userData.orbs = orbs;
-    return grp;
-  }
-
-  function syncFishMemoryAuras3D(dt) {
-    if (!window.THREE) return;
-    const THREE = window.THREE;
-    const instances = getActiveSpaceMyFishInstances();
-    for (const inst of instances) {
-      if (!inst || !inst.root || !inst.fishRef) continue;
-      const entry = getFishMemoryEntry(inst.fishRef);
-      const activeKey = entry.active;
-      let existing = inst.root.getObjectByName('fishMemoryTraitAura');
-
-      if (!activeKey || !MEMORY_TRAITS[activeKey]) {
-        if (existing) inst.root.remove(existing);
-        continue;
-      }
-      if (!existing || (existing.userData && existing.userData.memoryZoneKey !== activeKey)) {
-        if (existing) inst.root.remove(existing);
-        existing = buildMemoryAura3D(THREE, activeKey);
-        if (existing) inst.root.add(existing);
-      }
-      if (existing) {
-        existing.rotation.y += dt * 1.65;
-        existing.position.y = Math.sin(elapsedAcc * 2.2) * 0.04;
-      }
-    }
-  }
-
-  function triggerMemoryImprint(fish, inst, zoneKey) {
-    const trait = MEMORY_TRAITS[zoneKey];
-    if (!fish || !trait) return false;
-    unlockFishMemory(fish, zoneKey);
-
-    if (inst && inst.root) {
-      inst.happySpinTimer = 1.65;
-      inst.excitedTimer = 2.5;
-      spawnMemoryLightPillar(inst.root.position, trait.colorHex);
-      if (app && app.creaturesMgr && typeof app.creaturesMgr.spawnHeartBubbles === 'function') {
-        app.creaturesMgr.spawnHeartBubbles(inst.root.position, 12, true);
-      }
-      if (app && typeof app.showCustomFishSpeechBubble === 'function') {
-        app.showCustomFishSpeechBubble(
-          inst,
-          T('우와! 이 바다의 빛깔이 내 지느러미에 스며들었어요!', 'Whoa! The colors of this sea soaked into my fins!'),
-          5.0
-        );
-      }
-    }
-
-    try {
-      if (app && app.sound) {
-        app.sound.ensureReady();
-        if (typeof app.sound.playTreasureChime === 'function') app.sound.playTreasureChime(app.playerPos);
-      }
-      if (app && typeof app.showToast === 'function') {
-        const fishName = fish.name || T('내 물고기', 'My Fish', '私のお魚');
-        const traitTitle = isEn() ? trait.titleEn : (isJa() ? (trait.titleJa || trait.titleKo) : trait.titleKo);
-        const traitDesc = isEn() ? trait.descEn : (isJa() ? (trait.descJa || trait.descKo) : trait.descKo);
-        app.showToast(
-          '',
-          T(
-            `${fishName}에게 「${traitTitle}」이 영구 각인되었어요!`,
-            `「${traitTitle}」 is permanently imprinted on ${fishName}!`,
-            `${fishName}に「${traitTitle}」が永久に刻まれました！`
-          ),
-          traitDesc,
-          5200
-        );
-      }
-    } catch (e) {}
-
-    renderObservePanelEnhancements();
-    return true;
-  }
-
-  function updateMemoryZoneDwell(dt) {
-    if (!app) return;
-    const zoneKey = detectCurrentMemoryZone();
-    if (!zoneKey || !MEMORY_TRAITS[zoneKey]) return;
-
-    const trait = MEMORY_TRAITS[zoneKey];
-    let targetFish = null;
-    let targetInst = null;
-
-    if (zoneKey === 'music_lullaby') {
-      const sanctInsts = getActiveSanctuaryFishInstances();
-      targetInst = (app.myCustomFishes && app.myCustomFishes[app.selectedMyFishIndex]
-        ? sanctInsts.find(it => it.fishRef === app.myCustomFishes[app.selectedMyFishIndex])
-        : null) || pickSanctuaryLeaderInstance(sanctInsts);
-      targetFish = targetInst ? targetInst.fishRef : ((app.myCustomFishes || []).find(f => f && f.stage !== 'egg'));
-    } else {
-      targetInst = app._publicOutingFishInstance;
-      targetFish = (targetInst && targetInst.fishRef) || (typeof app._getPublicOutingCustomFish === 'function' ? app._getPublicOutingCustomFish() : null);
-    }
-
-    if (!targetFish || targetFish.stage === 'egg') return;
-    const entry = getFishMemoryEntry(targetFish);
-    if (entry.unlocked.includes(zoneKey)) return;
-
-    zoneDwellSec[zoneKey] = (Number(zoneDwellSec[zoneKey]) || 0) + dt;
-    if (zoneDwellSec[zoneKey] >= trait.needSec) {
-      zoneDwellSec[zoneKey] = 0;
-      triggerMemoryImprint(targetFish, targetInst, zoneKey);
-    }
-  }
-
-  // ---------------------------------------------------------------------------
   // [과제 1~2] UI 연결: '조개 피리' 및 중간 줄(#ms-fb-toolbar) 완전 삭제 + [비눗방울] 버튼을 기존 2줄 구조로 통합
   // ---------------------------------------------------------------------------
   function syncToolbarActiveStates() {
@@ -1869,10 +1511,14 @@
     const safeDt = Math.min(0.1, Math.max(0.001, Number(dt) || 0.016));
     elapsedAcc += safeDt;
 
+    const activeInsts = getActiveSpaceMyFishInstances();
+    for (let i = 0; i < activeInsts.length; i++) {
+      const oldAura = activeInsts[i] && activeInsts[i].root && activeInsts[i].root.getObjectByName('fishMemoryTraitAura');
+      if (oldAura) activeInsts[i].root.remove(oldAura);
+    }
+
     if (app.isFishCustomizingOpen) {
       nuzzleState = null;
-      syncFishMemoryAuras3D(safeDt);
-      updateLightPillars(safeDt);
       return;
     }
 
@@ -1880,13 +1526,9 @@
     updateBubbleToyPass(safeDt);
     updateNuzzleAndFlocking(safeDt);
     applyPlayerAndFishSeparation(safeDt);
-    updateMemoryZoneDwell(safeDt);
-    syncFishMemoryAuras3D(safeDt);
-    updateLightPillars(safeDt);
   }
 
   window.Game.FishBond = {
-    MEMORY_TRAITS,
     init(boundApp) {
       if (initialized) return;
       initialized = true;
@@ -1917,16 +1559,6 @@
     },
     debugSpawnBubbleToy() {
       return spawnBubbleToy();
-    },
-    debugUnlockMemory(zoneKey) {
-      const key = (zoneKey && MEMORY_TRAITS[zoneKey]) ? zoneKey : 'coral_garden';
-      const list = (app && Array.isArray(app.myCustomFishes)) ? app.myCustomFishes : [];
-      const fish = list[app ? app.selectedMyFishIndex : 0] || list.find(f => f && f.stage !== 'egg') || list[0];
-      if (!fish) return null;
-      const insts = getActiveSpaceMyFishInstances();
-      const inst = insts.find(it => it.fishRef === fish) || insts[0] || null;
-      triggerMemoryImprint(fish, inst, key);
-      return { fishId: fish.id, zoneKey: key, memories: fish.memories, activeMemory: fish.activeMemory };
     }
   };
 })();
