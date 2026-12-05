@@ -402,12 +402,18 @@
   function getActiveSanctuaryFishInstances() {
     if (!app || app.activeSpace !== 'my_sanctuary' || app.visitingNeighborSanctuary) return [];
     if (!app._sanctFishInstances || typeof app._sanctFishInstances.values !== 'function') return [];
+    const riddenInst = (app.swimTogetherSession && app.swimTogetherSession.isRidingControl && app.swimTogetherSession.creature)
+      ? app.swimTogetherSession.creature.instanceRef
+      : null;
+    const nowSec = performance.now() * 0.001;
     const list = [];
     for (const inst of app._sanctFishInstances.values()) {
       if (!inst || !inst.root || !inst.fishRef) continue;
       if (!inst.root.visible) continue;
       if (inst.fishRef.stage === 'egg' || inst.fishRef.justHatchedOnCradle) continue;
       if (inst.fishRef.habitat === 'public') continue;
+      if (riddenInst && inst === riddenInst) continue;
+      if (inst._greetApproachUntil && nowSec < inst._greetApproachUntil) continue;
       list.push(inst);
     }
     return list;
