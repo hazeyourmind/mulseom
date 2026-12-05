@@ -815,8 +815,27 @@
     if (idx >= 0) foodPellets.splice(idx, 1);
   }
 
+  function clearAllFoodPellets() {
+    if (!Array.isArray(foodPellets) || foodPellets.length === 0) return;
+    for (let i = foodPellets.length - 1; i >= 0; i--) {
+      if (foodPellets[i] && foodPellets[i].mesh && app && app.scene) {
+        app.scene.remove(foodPellets[i].mesh);
+      }
+    }
+    foodPellets.length = 0;
+  }
+
   function updateFoodPelletsAndSwarm(dt) {
     if (!foodPellets.length || !app) return;
+    if (
+      app.isFishCustomizingOpen ||
+      app.swimTogetherSession ||
+      app.sanctuarySwimWithFishSession
+    ) {
+      clearAllFoodPellets();
+      if (touchFeedMode) setTouchFeedMode(false);
+      return;
+    }
     const myFishes = getActiveSpaceMyFishInstances();
 
     for (let i = foodPellets.length - 1; i >= 0; i--) {
@@ -910,6 +929,25 @@
   // ---------------------------------------------------------------------------
   // [과제 3.2] '비눗방울 놀이' — 교감 창 자동 닫기 + 전방 4.2m 넓은 원형 스테이지(반경 3.4m) + 아치형 포물선 패스 + 카메라 포커싱
   // ---------------------------------------------------------------------------
+  function cancelActivePlay() {
+    clearBubbleToy();
+    if (typeof clearAllFoodPellets === 'function') {
+      clearAllFoodPellets();
+    } else if (Array.isArray(foodPellets) && foodPellets.length > 0) {
+      for (let i = foodPellets.length - 1; i >= 0; i--) {
+        if (foodPellets[i] && foodPellets[i].mesh && app && app.scene) {
+          app.scene.remove(foodPellets[i].mesh);
+        }
+      }
+      foodPellets.length = 0;
+    }
+    if (touchFeedMode) {
+      setTouchFeedMode(false);
+    }
+    nuzzleState = null;
+    syncToolbarActiveStates();
+  }
+
   function clearBubbleToy() {
     if (!bubbleToy) return;
     if (bubbleToy.mesh && app && app.scene) {
@@ -979,14 +1017,25 @@
     if (!app || !app.scene || !window.THREE) return null;
     const isMyPrivateBeach = Boolean(app.activeSpace === 'my_sanctuary' && !app.visitingNeighborSanctuary);
     if (!isMyPrivateBeach) return null;
+    if (bubbleToy && bubbleToy.remain > 0) {
+      cancelActivePlay();
+      return null;
+    }
     const THREE = window.THREE;
 
-    // 1. 교감 창이 열려 있다면 즉시 닫아 화면 하단 가림 및 1:1 투샷 고정 해제
+    // 1. 유영·접근·교감 창이 켜져 있다면 모두 먼저 종료하여 다른 행동과 절대 동시에 돌지 않게 보장
+    if (app.swimTogetherSession && typeof app.stopSwimTogether === 'function') {
+      try { app.stopSwimTogether(); } catch (e) {}
+    }
+    if (app.sanctuarySwimWithFishSession && typeof app._stopSanctuarySwimWithFishSession === 'function') {
+      try { app._stopSanctuarySwimWithFishSession(); } catch (e) {}
+    }
+    app.approachingSanctuaryFishId = null;
     if (typeof app.closeMyFishLiveHUD === 'function') {
       try { app.closeMyFishLiveHUD(false); } catch (e) {}
     }
 
-    clearBubbleToy();
+    cancelActivePlay();
     userRotatedCameraDuringBubble = false;
 
     const space = app.activeSpace || 'my_sanctuary';
@@ -1091,8 +1140,18 @@
 
   function updateBubbleToyPass(dt) {
     if (!bubbleToy || !app) return;
-    if (app.activeSpace !== 'my_sanctuary' || app.visitingNeighborSanctuary || bubbleToy.space !== app.activeSpace) {
+    if (
+      app.activeSpace !== 'my_sanctuary' ||
+      app.visitingNeighborSanctuary ||
+      bubbleToy.space !== app.activeSpace ||
+      app.isFishCustomizingOpen ||
+      app.isSanctuaryFishObserveOpen ||
+      app.swimTogetherSession ||
+      app.sanctuarySwimWithFishSession ||
+      app.approachingSanctuaryFishId
+    ) {
       clearBubbleToy();
+      syncToolbarActiveStates();
       return;
     }
 
@@ -1550,6 +1609,12 @@
       if (bubbleToy && bubbleToy.remain > 0 && bubbleToy.space === app.activeSpace) return true;
       if (foodPellets.some(p => !p.eaten && p.space === app.activeSpace)) return true;
       return false;
+    },
+    isBubbleToyActive() {
+      return Boolean(bubbleToy && bubbleToy.remain > 0);
+    },
+    cancelActivePlay() {
+      cancelActivePlay();
     },
     spawnBubbleToy() {
       return spawnBubbleToy();
