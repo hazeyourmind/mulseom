@@ -48693,7 +48693,7 @@ class OceanMetaverseApp {
       }
       const isPublicStatusPill = Boolean(el.classList && el.classList.contains('sanctuary-fish-status-pill'));
       proj.copy(inst.root.position);
-      proj.y += isPublicStatusPill ? 0.66 : 0.85;
+      proj.y += isPublicStatusPill ? 0.76 : 0.85;
       proj.project(this.camera);
       if (proj.z > 1 || proj.x < -1.1 || proj.x > 1.1 || proj.y < -1.1 || proj.y > 1.1) {
         if (!inst._labelHidden) {
@@ -48706,8 +48706,8 @@ class OceanMetaverseApp {
           (inst.root.position.y + 0.5) - camPos.y,
           inst.root.position.z - camPos.z
         );
-        const maxS = isPublicStatusPill ? 0.82 : 0.92;
-        const minS = isPublicStatusPill ? 0.32 : 0.42;
+        const maxS = 1.0;
+        const minS = 0.38;
         const pillScale = camDist <= refCamDist
           ? maxS
           : Math.max(minS, Math.min(maxS, maxS * Math.pow(refCamDist / camDist, 0.78)));
@@ -48812,7 +48812,7 @@ class OceanMetaverseApp {
         const fd = cf.fishData;
         const dx = cf.root && this.playerPos ? (cf.root.position.x - this.playerPos.x) : 999;
         const dz = cf.root && this.playerPos ? (cf.root.position.z - this.playerPos.z) : 999;
-        const nearEnough = (dx * dx + dz * dz) <= 18 * 18;
+        const nearEnough = (dx * dx + dz * dz) <= 28 * 28;
         const isObsThis = Boolean(this.observingCreature && this.observingCreature.instanceRef === cf);
         const showCfPill = Boolean(
           allowOceanRemotePills &&
@@ -48845,7 +48845,7 @@ class OceanMetaverseApp {
         const fd = pInst.fishData;
         const dx = pInst.root && this.playerPos ? (pInst.root.position.x - this.playerPos.x) : 999;
         const dz = pInst.root && this.playerPos ? (pInst.root.position.z - this.playerPos.z) : 999;
-        const nearEnough = (dx * dx + dz * dz) <= 18 * 18;
+        const nearEnough = (dx * dx + dz * dz) <= 28 * 28;
         const isObsThis = Boolean(this.observingCreature && this.observingCreature.instanceRef === pInst);
         const showPerPill = Boolean(
           this.activeSpace === 'public' &&
