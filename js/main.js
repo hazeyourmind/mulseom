@@ -14000,7 +14000,7 @@ class OceanMetaverseApp {
       : cfg.hairStyle === 'dango'
       ? `<circle cx="80" cy="24" r="14" fill="${hair}"/><circle cx="56" cy="30" r="13" fill="${hair}"/><circle cx="104" cy="30" r="13" fill="${hair}"/><circle cx="36" cy="50" r="13" fill="${hair}"/><circle cx="124" cy="50" r="13" fill="${hair}"/><circle cx="32" cy="74" r="13" fill="${hair}"/><circle cx="128" cy="74" r="13" fill="${hair}"/><circle cx="37" cy="96" r="11" fill="${hair}"/><circle cx="123" cy="96" r="11" fill="${hair}"/>`
       : cfg.hairStyle === 'ponytail'
-      ? `<polygon points="68,33 65,18 76,30" fill="${hair}"/><polygon points="77,32 80,17 84,32" fill="${hair}"/><polygon points="84,30 95,18 92,33" fill="${hair}"/><polygon points="43,48 29,37 39,57" fill="${hair}"/><polygon points="37,58 21,53 35,70" fill="${hair}"/><polygon points="35,70 19,71 35,82" fill="${hair}"/><polygon points="37,81 22,89 40,92" fill="${hair}"/><polygon points="40,91 29,102 46,99" fill="${hair}"/><polygon points="117,48 131,37 121,57" fill="${hair}"/><polygon points="123,58 139,53 125,70" fill="${hair}"/><polygon points="125,70 141,71 125,82" fill="${hair}"/><polygon points="123,81 138,89 120,92" fill="${hair}"/><polygon points="120,91 131,102 114,99" fill="${hair}"/>`
+      ? `<polygon points="72,33 80,8 88,33" fill="${hair}"/><polygon points="59,36 62,11 76,31" fill="${hair}"/><polygon points="84,31 98,11 101,36" fill="${hair}"/><polygon points="48,43 44,18 64,34" fill="${hair}"/><polygon points="96,34 116,18 112,43" fill="${hair}"/><polygon points="40,52 27,29 52,41" fill="${hair}"/><polygon points="108,41 133,29 120,52" fill="${hair}"/><polygon points="36,63 15,45 45,51" fill="${hair}"/><polygon points="115,51 145,45 124,63" fill="${hair}"/><polygon points="35,75 11,63 41,63" fill="${hair}"/><polygon points="119,63 149,63 125,75" fill="${hair}"/><polygon points="37,87 13,81 41,75" fill="${hair}"/><polygon points="119,75 147,81 123,87" fill="${hair}"/><polygon points="41,97 20,97 44,86" fill="${hair}"/><polygon points="116,86 140,97 119,97" fill="${hair}"/>`
       : '';
     const hairFrontAccent = cfg.hairStyle === 'dango' && (!cfg.headgear || cfg.headgear === 'none')
       ? `<circle cx="53" cy="44" r="4.5" fill="#fffdf7"/><circle cx="58" cy="47" r="4.5" fill="#fffdf7"/><circle cx="55" cy="52" r="4.5" fill="#fffdf7"/><circle cx="49" cy="51" r="4.5" fill="#fffdf7"/><circle cx="48" cy="46" r="4.5" fill="#fffdf7"/><circle cx="52.5" cy="48" r="3.6" fill="#ffd166"/>`
@@ -14049,7 +14049,7 @@ class OceanMetaverseApp {
 
   capturePlayerAvatarDataUrl() {
     const cfg = (this.player && this.player.config) ? this.player.config : {};
-    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v696_orig`;
+    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v697_orig`;
     if (
       this._avatarPortraitCacheKey === cacheKey &&
       this._avatarPortraitDataUrl &&
