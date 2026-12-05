@@ -34219,7 +34219,7 @@ class IslandOceanWorld {
             strand: (i % 2 === 0) ? 1 : -1,
             baseScale,
             phase: (i / boltCount) * Math.PI * 2,
-            speed: 3.1 + (i % 4) * 0.38,
+            speed: 1.22 + (i % 4) * 0.15,
             radius: 0.34 + (i % 4) * 0.08
           });
         }
@@ -34610,8 +34610,45 @@ class IslandOceanWorld {
         accessory === 'crown'
       )
     );
-    if (isShellMountedTurtleBuddy || isPufferBulkyTopAcc) {
-      rideHideNodes.push(headMount);
+    const baseHeadMountPos = headMount.position.clone();
+    const baseHeadMountRotX = headMount.rotation.x || 0;
+    const baseHeadMountScale = headMount.scale.x || 1.0;
+    let rideHeadMountPos = null;
+    let rideHeadMountRotX = baseHeadMountRotX;
+    let rideHeadMountScale = baseHeadMountScale;
+    if (species === 'turtle' && accessory === 'coral_island') {
+      const snappedRear = snapToSurface(
+        secondaryShellMesh || primaryBodyMesh,
+        new THREE.Vector3(0, 0.42 * sy, -0.35 * sz),
+        new THREE.Vector3(0, 0, -0.20 * sz),
+        new THREE.Vector3(0, 0.92, -0.38),
+        -0.004
+      );
+      rideHeadMountPos = snappedRear.pos.clone();
+      rideHeadMountRotX = -0.18;
+      rideHeadMountScale = baseHeadMountScale * 0.92;
+    } else if (isShellMountedTurtleBuddy && accessory !== 'coral_island') {
+      const snappedFrontHead = snapToSurface(
+        primaryBodyMesh,
+        new THREE.Vector3(0, 0.36 * sy, 0.44 * sz),
+        new THREE.Vector3(0, 0.04 * sy, 0.42 * sz),
+        new THREE.Vector3(0, 1, 0.12),
+        -0.004
+      );
+      rideHeadMountPos = snappedFrontHead.pos.clone();
+      rideHeadMountRotX = 0.06;
+      rideHeadMountScale = baseHeadMountScale * 0.82;
+    } else if (isPufferBulkyTopAcc) {
+      const snappedPufferFront = snapToSurface(
+        primaryBodyMesh,
+        new THREE.Vector3(0, 0.46 * sy, 0.27 * sz),
+        new THREE.Vector3(0, 0.05 * sy, 0.16 * sz),
+        new THREE.Vector3(0, 0.88, 0.46),
+        -0.006
+      );
+      rideHeadMountPos = snappedPufferFront.pos.clone();
+      rideHeadMountRotX = 0.24;
+      rideHeadMountScale = baseHeadMountScale * 0.85;
     }
 
     root.userData = {
@@ -34640,6 +34677,12 @@ class IslandOceanWorld {
       auraGroup,
       auraNodes,
       headMount,
+      baseHeadMountPos,
+      baseHeadMountRotX,
+      baseHeadMountScale,
+      rideHeadMountPos,
+      rideHeadMountRotX,
+      rideHeadMountScale,
       isShellMountedTurtleBuddy,
       rideHideNodes,
       hitMesh
@@ -34894,15 +34937,15 @@ class IslandOceanWorld {
         if (aType === 'abyss_storm') {
           // 🦈 상어 각성 오라(abyss_storm): 시계/반시계 이중 나선 회오리(Double Helix Vortex) & 순간 방전 번쩍임
           if (an.isVortexRibbon) {
-            an.mesh.rotation.z = an.strand * elapsed * 3.8 + an.phase;
-            const ribPulse = 0.92 + 0.14 * Math.sin(elapsed * 5.0 + an.phase);
+            an.mesh.rotation.z = an.strand * elapsed * 1.45 + an.phase;
+            const ribPulse = 0.94 + 0.08 * Math.sin(elapsed * 2.1 + an.phase);
             an.mesh.scale.set(an.strand * ribPulse, ribPulse, 1.0);
           } else {
-            const flow = ((elapsed * 0.85 + an.phase / (Math.PI * 2)) % 1.0); // 0(머리 앞) -> 1(꼬리 뒤)
+            const flow = ((elapsed * 0.36 + an.phase / (Math.PI * 2)) % 1.0); // 0(머리 앞) -> 1(꼬리 뒤)
             const zPos = 0.52 - flow * 1.68;
             const helixAng = an.strand * (flow * Math.PI * 4.5 - elapsed * an.speed) + an.phase;
             const envR = an.radius * (0.65 + 0.55 * Math.sin(flow * Math.PI));
-            const flash = Math.pow(Math.max(0, Math.sin(elapsed * 11.5 + i * 2.3)), 6);
+            const flash = Math.pow(Math.max(0, Math.sin(elapsed * 4.2 + i * 2.3)), 6);
             an.mesh.position.set(
               Math.cos(helixAng) * envR,
               Math.sin(helixAng) * envR * 0.82,
@@ -34913,7 +34956,7 @@ class IslandOceanWorld {
               Math.cos(helixAng) * 0.6,
               helixAng + Math.PI * 0.5
             );
-            an.mesh.scale.setScalar(an.baseScale * (0.75 + 0.35 * flash));
+            an.mesh.scale.setScalar(an.baseScale * (0.82 + 0.20 * flash));
           }
           continue;
         }

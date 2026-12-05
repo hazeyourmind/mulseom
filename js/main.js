@@ -356,8 +356,8 @@ const TREASURE_CRAFT_ITEMS = [
   {
     id: 'bunnyears',
     slot: 'headgear',
-    label: '🐰 쫑긋 토끼귀 밴드',
-    desc: '머리 위에서 귀엽게 쫑긋 솟은 하얀·핑크 토끼 귀 헤어밴드',
+    label: '🪼 해파리 요정 유리모자',
+    desc: '반투명하게 빛나는 파스텔 해파리 유리 갓 아래로 영롱한 물방울 구슬과 물결 프릴이 살랑거리는 바다 요정 모자',
     cost: { seaglass: 0, pearl: 0, starsand: 18 }
   },
   {
@@ -13997,11 +13997,20 @@ class OceanMetaverseApp {
     const topHex = outfitPalette[cfg.outfit] || '#55b5db';
     const hairSideMarkup = cfg.hairStyle === 'twintail'
       ? `<circle cx="30" cy="70" r="14" fill="${hair}"/><circle cx="130" cy="70" r="14" fill="${hair}"/>`
-      : cfg.hairStyle === 'dango' || cfg.hairStyle === 'ponytail'
-      ? `<circle cx="80" cy="24" r="13" fill="${hair}"/>`
+      : cfg.hairStyle === 'dango'
+      ? `<circle cx="80" cy="24" r="14" fill="${hair}"/><circle cx="56" cy="30" r="13" fill="${hair}"/><circle cx="104" cy="30" r="13" fill="${hair}"/><circle cx="36" cy="50" r="13" fill="${hair}"/><circle cx="124" cy="50" r="13" fill="${hair}"/><circle cx="32" cy="74" r="13" fill="${hair}"/><circle cx="128" cy="74" r="13" fill="${hair}"/><circle cx="37" cy="96" r="11" fill="${hair}"/><circle cx="123" cy="96" r="11" fill="${hair}"/>`
+      : cfg.hairStyle === 'ponytail'
+      ? `<polygon points="73,32 67,10 82,29" fill="${hair}"/><polygon points="81,31 92,13 89,32" fill="${hair}"/><polygon points="40,52 17,44 36,66" fill="${hair}"/><polygon points="36,68 14,72 36,83" fill="${hair}"/><polygon points="38,85 21,98 44,97" fill="${hair}"/><polygon points="120,52 143,44 124,66" fill="${hair}"/><polygon points="124,68 146,72 124,83" fill="${hair}"/><polygon points="122,85 139,98 116,97" fill="${hair}"/>`
+      : '';
+    const hairFrontAccent = cfg.hairStyle === 'dango' && (!cfg.headgear || cfg.headgear === 'none')
+      ? `<circle cx="53" cy="44" r="4.5" fill="#fffdf7"/><circle cx="58" cy="47" r="4.5" fill="#fffdf7"/><circle cx="55" cy="52" r="4.5" fill="#fffdf7"/><circle cx="49" cy="51" r="4.5" fill="#fffdf7"/><circle cx="48" cy="46" r="4.5" fill="#fffdf7"/><circle cx="52.5" cy="48" r="3.6" fill="#ffd166"/>`
+      : cfg.hairStyle === 'ponytail' && (!cfg.headgear || cfg.headgear === 'none')
+      ? `<polygon points="108,42 110.5,47 116,47.8 112,51.6 113,57 108,54.4 103,57 104,51.6 100,47.8 105.5,47" fill="#ffd166"/>`
       : '';
     const hatMarkup = cfg.headgear === 'strawhat'
       ? `<ellipse cx="80" cy="34" rx="54" ry="11" fill="#e2c489"/><path d="M46 34 Q80 12 114 34 Z" fill="#e8cd96"/>`
+      : cfg.headgear === 'bunnyears'
+      ? `<path d="M36 46 Q38 14 80 14 Q122 14 124 46 Z" fill="#9bf6ff" opacity="0.82"/><path d="M48 45 Q50 22 80 22 Q110 22 112 45 Z" fill="#ffc8dd" opacity="0.72"/><circle cx="40" cy="46" r="5" fill="#fffdf9"/><circle cx="53" cy="47" r="5" fill="#ffc8dd"/><circle cx="66" cy="48" r="5" fill="#fffdf9"/><circle cx="80" cy="48" r="5" fill="#ffc8dd"/><circle cx="94" cy="48" r="5" fill="#fffdf9"/><circle cx="107" cy="47" r="5" fill="#ffc8dd"/><circle cx="120" cy="46" r="5" fill="#fffdf9"/>`
       : cfg.headgear === 'crown'
       ? `<polygon points="58,34 65,18 80,27 95,18 102,34" fill="#eed382"/>`
       : cfg.headgear === 'ribbon'
@@ -14010,7 +14019,9 @@ class OceanMetaverseApp {
       ? `<circle cx="106" cy="35" r="7" fill="#82dfe9"/>`
       : '';
     const eyeSparkle = cfg.eyeStyle === 'starry'
-      ? `<circle cx="65" cy="79" r="2.1" fill="#96e2f2"/><circle cx="101" cy="79" r="2.1" fill="#96e2f2"/>`
+      ? `<circle cx="65" cy="79" r="2.4" fill="#a5f3fc"/><circle cx="101" cy="79" r="2.4" fill="#a5f3fc"/>`
+      : cfg.eyeStyle === 'cool'
+      ? `<circle cx="62" cy="76" r="3.4" fill="#ff85a9"/><circle cx="98" cy="76" r="3.4" fill="#ff85a9"/>`
       : '';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" data-cfg="${encodeURIComponent(`${cfg.hairStyle || ''}-${cfg.outfit || ''}-${cfg.headgear || ''}-${cfg.eyeStyle || ''}-${cfg.floatie || ''}`)}" viewBox="0 0 160 160">` +
       `<defs><linearGradient id="avbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#68b7dc"/><stop offset="56%" stop-color="#8ecde8"/><stop offset="100%" stop-color="#d5c6b2"/></linearGradient></defs>` +
@@ -14023,6 +14034,7 @@ class OceanMetaverseApp {
       `<circle cx="40" cy="78" r="9" fill="${skin}"/><circle cx="120" cy="78" r="9" fill="${skin}"/>` +
       `<rect x="40" y="42" width="80" height="63" rx="31.5" fill="${skin}"/>` +
       `<path d="M38 66 Q42 32 80 31 Q118 32 122 66 Q108 46 80 45 Q52 46 38 66 Z" fill="${hair}"/>` +
+      hairFrontAccent +
       hatMarkup +
       `<ellipse cx="62" cy="76" rx="9.5" ry="9" fill="#291b18"/><ellipse cx="98" cy="76" rx="9.5" ry="9" fill="#291b18"/>` +
       `<circle cx="59" cy="73" r="3.0" fill="#eef6fb"/><circle cx="95" cy="73" r="3.0" fill="#eef6fb"/>` +
@@ -14037,7 +14049,7 @@ class OceanMetaverseApp {
 
   capturePlayerAvatarDataUrl() {
     const cfg = (this.player && this.player.config) ? this.player.config : {};
-    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v45_orig`;
+    const cacheKey = `${cfg.skin}|${cfg.hairStyle}|${cfg.hairColor}|${cfg.eyeStyle}|${cfg.outfit}|${cfg.headgear}|${cfg.floatie}|v694_orig`;
     if (
       this._avatarPortraitCacheKey === cacheKey &&
       this._avatarPortraitDataUrl &&
@@ -20924,14 +20936,28 @@ class OceanMetaverseApp {
   }
 
   _syncCustomFishRideHideNodes(fishRoot, isRidden) {
-    if (!fishRoot || !fishRoot.userData || !Array.isArray(fishRoot.userData.rideHideNodes)) return;
+    const ud = fishRoot && fishRoot.userData;
+    if (!ud) return;
     const hideFlag = Boolean(isRidden);
-    if (fishRoot.userData._rideNodesHidden === hideFlag) return;
-    fishRoot.userData._rideNodesHidden = hideFlag;
-    const nextVis = !hideFlag;
-    const nodes = fishRoot.userData.rideHideNodes;
-    for (let i = 0; i < nodes.length; i++) {
-      if (nodes[i]) nodes[i].visible = nextVis;
+    if (ud._rideNodesHidden === hideFlag) return;
+    ud._rideNodesHidden = hideFlag;
+    if (Array.isArray(ud.rideHideNodes)) {
+      const nextVis = !hideFlag;
+      const nodes = ud.rideHideNodes;
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i]) nodes[i].visible = nextVis;
+      }
+    }
+    if (ud.headMount && ud.baseHeadMountPos && ud.rideHeadMountPos) {
+      if (hideFlag) {
+        ud.headMount.position.copy(ud.rideHeadMountPos);
+        ud.headMount.rotation.x = ud.rideHeadMountRotX;
+        ud.headMount.scale.setScalar(ud.rideHeadMountScale);
+      } else {
+        ud.headMount.position.copy(ud.baseHeadMountPos);
+        ud.headMount.rotation.x = ud.baseHeadMountRotX;
+        ud.headMount.scale.setScalar(ud.baseHeadMountScale);
+      }
     }
   }
 

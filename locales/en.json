@@ -335,8 +335,8 @@
     "aurorawings_label": "🦋 Sea Glass Wing Cape",
     "axolotl_desc": "Smiling pastel axolotl float ring with three pairs of pink frilly gills.",
     "axolotl_label": "🦎 Axolotl Floatie",
-    "bunnyears_desc": "Fluffy white and pink bunny ears standing tall on a cozy headband.",
-    "bunnyears_label": "🐰 Perky Bunny Ears Band",
+    "bunnyears_desc": "A translucent pastel jellyfish glass bonnet trimmed with ruffled waves and shimmering droplet pearl tentacles.",
+    "bunnyears_label": "🪼 Jellyfish Fairy Glass Hat",
     "clamfloat_desc": "Three pastel heart, cloud, and starlight balloons bobbing gently from a back satin bow.",
     "clamfloat_label": "🎈 Pastel Heart & Cloud Balloons",
     "frogfins_desc": "Mini wide-eyed frog backpack paired with matching green webbed flippers.",
@@ -2802,8 +2802,8 @@
         "wolfcut": "Layered Hush Cut",
         "mediumlayer": "Cloud Long Waves",
         "bob": "Tassel Bob",
-        "dango": "Natural Half-Bun",
-        "ponytail": "Fresh High Pony",
+        "dango": "Fluffy Poodle Perm",
+        "ponytail": "Shooting Star Spiky Cut",
         "apple": "Sprout Apple Cut",
         "twintail": "Soft Twin Buns",
         "mermaid": "Twin Braids"
@@ -2820,10 +2820,10 @@
       },
       "eyeStyles": {
         "jewel": "Clear Acorn",
-        "bean": "Black Button",
-        "cool": "Calm Classic",
+        "bean": "Sassy Cat Eyes",
+        "cool": "Sweet Heart Eyes",
         "dreamy": "Dreamy Clay",
-        "starry": "Starry Bead"
+        "starry": "Dewy Sparkling Eyes"
       },
       "skinColors": {
         "milk": "Milky Cream",
@@ -2866,7 +2866,7 @@
         "duckhat": "Peep Duck Hat",
         "catbeanie": "Cat Marine Beanie",
         "froghat": "🐸 Big-Eyed Frog Hat",
-        "bunnyears": "🐰 Perky Bunny Ears",
+        "bunnyears": "🪼 Jellyfish Fairy Glass Hat",
         "halo": "💫 Sea Angel Halo"
       },
       "floaties": {
@@ -2878,7 +2878,7 @@
         "turtleshell": "Sea Turtle Shell",
         "watermelon": "Watermelon Tube",
         "starring": "Clear Starlight Tube",
-        "donut": "Strawberry Donut Tube",
+        "donut": "Pink Scallop Pearl Tube",
         "shellbag": "🦌 Rudolph Gift Bag",
         "frogring": "Frog Lotus Leaf Tube",
         "frogfins": "🐾 Frog Flippers Pack",
