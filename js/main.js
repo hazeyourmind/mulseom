@@ -14056,6 +14056,7 @@ class OceanMetaverseApp {
     const accountInquiryLink = document.getElementById('account-inquiry-link');
     const accountTabBtnProfile = document.getElementById('account-tab-btn-profile');
     const accountTabBtnFriends = document.getElementById('account-tab-btn-friends');
+    const accountTabBtnNews = document.getElementById('account-tab-btn-news');
     const accountTabBtnInfo = document.getElementById('account-tab-btn-info');
 
     if (openFriendsRailBtn) {
@@ -14088,6 +14089,11 @@ class OceanMetaverseApp {
     if (accountTabBtnFriends) {
       accountTabBtnFriends.addEventListener('click', () => {
         this.switchAccountModalTab('friends', true);
+      });
+    }
+    if (accountTabBtnNews) {
+      accountTabBtnNews.addEventListener('click', () => {
+        this.switchAccountModalTab('news', true);
       });
     }
     if (accountTabBtnInfo) {
@@ -14523,15 +14529,17 @@ class OceanMetaverseApp {
   }
 
   switchAccountModalTab(tab = 'profile', playSound = false) {
-    const targetTab = tab === 'friends' ? 'friends' : tab === 'info' ? 'info' : 'profile';
+    const targetTab = tab === 'friends' ? 'friends' : tab === 'news' ? 'news' : tab === 'info' ? 'info' : 'profile';
     this.activeAccountTab = targetTab;
-    const isGuest = !this.isLoggedInAccount();
     const showFriendsPane = targetTab === 'friends';
+    const showNewsPane = targetTab === 'news';
     const btnProfile = document.getElementById('account-tab-btn-profile');
     const btnFriends = document.getElementById('account-tab-btn-friends');
+    const btnNews = document.getElementById('account-tab-btn-news');
     const btnInfo = document.getElementById('account-tab-btn-info');
     const paneProfile = document.getElementById('account-pane-profile');
     const paneFriends = document.getElementById('account-pane-friends');
+    const paneNews = document.getElementById('account-pane-news');
     const paneInfo = document.getElementById('account-pane-info');
     const shortcutBtn = document.getElementById('account-open-friends-btn');
     const summaryBox = document.querySelector('#account-modal .my-profile-summary');
@@ -14544,6 +14552,10 @@ class OceanMetaverseApp {
       btnFriends.classList.toggle('active', targetTab === 'friends');
       btnFriends.setAttribute('aria-selected', targetTab === 'friends' ? 'true' : 'false');
     }
+    if (btnNews) {
+      btnNews.classList.toggle('active', showNewsPane);
+      btnNews.setAttribute('aria-selected', showNewsPane ? 'true' : 'false');
+    }
     if (btnInfo) {
       btnInfo.classList.toggle('active', targetTab === 'info');
       btnInfo.setAttribute('aria-selected', targetTab === 'info' ? 'true' : 'false');
@@ -14553,6 +14565,9 @@ class OceanMetaverseApp {
     }
     if (paneFriends) {
       paneFriends.classList.toggle('hidden', !showFriendsPane);
+    }
+    if (paneNews) {
+      paneNews.classList.toggle('hidden', !showNewsPane);
     }
     if (paneInfo) {
       paneInfo.classList.toggle('hidden', targetTab !== 'info');
@@ -14571,6 +14586,11 @@ class OceanMetaverseApp {
     if (showFriendsPane) {
       this._renderPendingFriendRequestsUI();
       this._renderFriendsListUI();
+    }
+    if (showNewsPane) {
+      const bodyEl = document.querySelector('#account-modal .account-body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+      this._renderAccountNewsTabFeed();
     }
     this._syncFriendsBadgesUI();
     if (playSound && this.sound) this.sound.playPop();
@@ -20118,42 +20138,32 @@ class OceanMetaverseApp {
         }
       });
     }
-    ['account-open-news-btn', 'account-info-news-btn'].forEach(btnId => {
-      const newsBtn = document.getElementById(btnId);
-      if (newsBtn && !newsBtn._mnewsBound) {
-        newsBtn._mnewsBound = true;
-        newsBtn.addEventListener('click', e => {
-          e.stopPropagation();
-          this.openMulseomNewsModal();
-        });
-      }
-    });
     this._syncProfileShellInboxBtn();
     this._syncSecondBarEmptyState();
   }
 
-  openMulseomNewsModal() {
-    if (this.sound) {
-      if (typeof this.sound.ensureReady === 'function') this.sound.ensureReady();
-      if (typeof this.sound.playPop === 'function') this.sound.playPop();
-    }
-    const accModal = document.getElementById('account-modal');
-    if (accModal) accModal.classList.add('hidden');
-    if (window.Game && window.Game.MulseomNews && typeof window.Game.MulseomNews.open === 'function') {
-      window.Game.MulseomNews.open({ reload: true, silent: true });
+  _renderAccountNewsTabFeed() {
+    const feedListEl = document.getElementById('account-news-feed-list');
+    if (!feedListEl) return;
+    if (window.Game && window.Game.MulseomNews && typeof window.Game.MulseomNews.renderInlineFeed === 'function') {
+      window.Game.MulseomNews.renderInlineFeed(feedListEl);
       return;
     }
     this._loadDeferredFeatureModules();
     let tries = 0;
     const waitTimer = setInterval(() => {
       tries++;
-      if (window.Game && window.Game.MulseomNews && typeof window.Game.MulseomNews.open === 'function') {
+      if (window.Game && window.Game.MulseomNews && typeof window.Game.MulseomNews.renderInlineFeed === 'function') {
         clearInterval(waitTimer);
-        window.Game.MulseomNews.open({ reload: true, silent: true });
+        window.Game.MulseomNews.renderInlineFeed(feedListEl);
       } else if (tries >= 25) {
         clearInterval(waitTimer);
       }
     }, 120);
+  }
+
+  openMulseomNewsModal() {
+    this.openAccountModal('news', true);
   }
 
   _syncProfileShellInboxBtn() {
@@ -23546,6 +23556,13 @@ class OceanMetaverseApp {
           this.closeAbyssEnterConfirmModal();
           return;
         }
+        const accModalEsc = document.getElementById('account-modal');
+        if (accModalEsc && !accModalEsc.classList.contains('hidden')) {
+          e.preventDefault();
+          accModalEsc.classList.add('hidden');
+          if (this.sound) this.sound.playPop();
+          return;
+        }
       }
       if (e.code === 'Escape' && this.isSkyViewMode) {
         e.preventDefault();
@@ -26212,6 +26229,11 @@ class OceanMetaverseApp {
       if (chatBtn) {
         chatBtn.classList.add('active');
         chatBtn.setAttribute('aria-expanded', 'true');
+      }
+      const liveBox = document.getElementById('live-chat-box');
+      if (liveBox) {
+        liveBox.classList.remove('hidden');
+        liveBox.classList.remove('is-collapsed');
       }
       this._liveChatUnreadCount = 0;
       this._syncChatRailUnreadBadge();
@@ -30146,7 +30168,7 @@ class OceanMetaverseApp {
       guestHint.classList.toggle('hidden', this.isLoggedInAccount());
     }
     const paneFriends = document.getElementById('account-pane-friends');
-    if (paneFriends && this.activeAccountTab === 'profile') {
+    if (paneFriends && this.activeAccountTab !== 'friends') {
       paneFriends.classList.add('hidden');
     }
     if (this.remotePeers && typeof this.remotePeers.forEach === 'function' && typeof this._syncCharacterLabelMemberBadge === 'function') {

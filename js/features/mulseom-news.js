@@ -85,14 +85,12 @@
 
   function syncUnreadIndicators() {
     const unread = hasUnreadLatest(postsCache);
-    const chipDot = document.getElementById('account-news-unread-dot');
-    const infoDot = document.getElementById('account-info-news-dot');
+    const tabDot = document.getElementById('account-tab-news-dot');
     const railDot = document.getElementById('account-news-rail-dot');
     const reqBadge = document.getElementById('account-open-req-badge');
     const reqBadgeVisible = Boolean(reqBadge && !reqBadge.classList.contains('hidden'));
 
-    if (chipDot) chipDot.classList.toggle('hidden', !unread);
-    if (infoDot) infoDot.classList.toggle('hidden', !unread);
+    if (tabDot) tabDot.classList.toggle('hidden', !unread);
     if (railDot) railDot.classList.toggle('hidden', !(unread && !reqBadgeVisible));
   }
 
@@ -312,11 +310,13 @@
     return mediaWrap;
   }
 
-  function renderFeed(posts) {
-    const feedEl = document.getElementById('mnews-feed-scroll');
-    const headTitleEl = document.getElementById('mnews-modal-title');
-    if (headTitleEl) {
-      headTitleEl.textContent = L('물섬 소식', 'Mulseom News', '水の島ニュース');
+  function renderFeed(posts, targetContainerEl) {
+    const feedEl = targetContainerEl || document.getElementById('mnews-feed-scroll');
+    if (!targetContainerEl || targetContainerEl.id === 'mnews-feed-scroll') {
+      const headTitleEl = document.getElementById('mnews-modal-title');
+      if (headTitleEl) {
+        headTitleEl.textContent = L('물섬 소식', 'Mulseom News', '水の島ニュース');
+      }
     }
     if (!feedEl) return;
     feedEl.innerHTML = '';
@@ -437,7 +437,7 @@
       return false;
     }
 
-    renderFeed(posts);
+    renderFeed(posts, document.getElementById('mnews-feed-scroll'));
     const feedEl = document.getElementById('mnews-feed-scroll');
     if (feedEl) feedEl.scrollTop = 0;
 
@@ -448,6 +448,16 @@
       appRef.sound.ensureReady();
       appRef.sound.playPop();
     }
+    return true;
+  }
+
+  async function renderInlineFeed(targetContainerEl, options) {
+    const opts = options || {};
+    const container = targetContainerEl || document.getElementById('account-news-feed-list');
+    if (!container) return false;
+    const posts = await loadPosts(Boolean(opts.reload));
+    renderFeed(posts, container);
+    markLatestAsRead();
     return true;
   }
 
@@ -486,8 +496,6 @@
   function bindEvents() {
     const modal = document.getElementById('mulseom-news-modal');
     const closeBtn = document.getElementById('mnews-close-btn');
-    const accountNewsBtn = document.getElementById('account-open-news-btn');
-    const accountInfoNewsBtn = document.getElementById('account-info-news-btn');
 
     if (modal && !modal._mnewsBound) {
       modal._mnewsBound = true;
@@ -506,20 +514,6 @@
         closeModal(false);
       });
     }
-    const handleOpenFromAccount = (e) => {
-      if (e) e.stopPropagation();
-      const accModal = document.getElementById('account-modal');
-      if (accModal) accModal.classList.add('hidden');
-      openModal({ reload: true, silent: false });
-    };
-    if (accountNewsBtn && !accountNewsBtn._mnewsBound) {
-      accountNewsBtn._mnewsBound = true;
-      accountNewsBtn.addEventListener('click', handleOpenFromAccount);
-    }
-    if (accountInfoNewsBtn && !accountInfoNewsBtn._mnewsBound) {
-      accountInfoNewsBtn._mnewsBound = true;
-      accountInfoNewsBtn.addEventListener('click', handleOpenFromAccount);
-    }
   }
 
   window.Game = window.Game || {};
@@ -529,6 +523,9 @@
       bindEvents();
       loadPosts(false).then(() => {
         syncUnreadIndicators();
+        if (appRef && appRef.activeAccountTab === 'news') {
+          renderInlineFeed(document.getElementById('account-news-feed-list'));
+        }
         const runEntryAutoOpen = () => scheduleAutoOpenCheck(900);
         if (window.Game && window.Game.CinematicIntro && typeof window.Game.CinematicIntro.runAfterEnter === 'function') {
           window.Game.CinematicIntro.runAfterEnter(runEntryAutoOpen);
@@ -539,6 +536,7 @@
     },
     open: (opts) => openModal(opts),
     close: (silent) => closeModal(silent),
+    renderInlineFeed: (containerEl, opts) => renderInlineFeed(containerEl, opts),
     syncBadges: () => syncUnreadIndicators(),
     tryAutoOpenOnBoot: () => scheduleAutoOpenCheck(900)
   };
