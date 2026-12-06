@@ -2322,6 +2322,8 @@ class OceanMetaverseApp {
         kindIndex: Number(s.kindIndex) || 0,
         message: String(s.message || ''),
         author: String(s.author || ''),
+        topic: String(s.topic || ''),
+        ownerScopeKey: String(s.ownerScopeKey || ''),
         likes: Math.max(0, Math.floor(Number(s.likes) || 0)),
         isRead: Boolean(s.isRead),
         createdAt: Number(s.createdAt) || nowMs,
@@ -2346,6 +2348,7 @@ class OceanMetaverseApp {
       if (!raw) return;
       const map = JSON.parse(raw);
       const list = Array.isArray(map && map[roomKey]) ? map[roomKey] : [];
+      const curScope = this._getShellLocalScopeKey();
       list.forEach(sh => {
         if (!sh || !sh.id || !sh.message || hiddenSet.has(String(sh.id))) return;
         const createdAt = Number(sh.createdAt) || nowMs;
@@ -2353,24 +2356,33 @@ class OceanMetaverseApp {
         if (nowMs >= expiresAt) return;
         const exists = (this.world.droppedShells || []).some(s => s && s.id === sh.id);
         if (!exists) {
-          this.world.dropBeachShell(
+          const ownerScopeKey = String(sh.ownerScopeKey || '');
+          const isMineNow = Boolean(ownerScopeKey && ownerScopeKey === curScope);
+          const restored = this.world.dropBeachShell(
             Number(sh.x) || 0,
             Number(sh.z) || 0,
             Number(sh.kindIndex) || 0,
-            true,
+            !isMineNow,
             Number.isFinite(Number(sh.rotY)) ? Number(sh.rotY) : 0,
             {
               id: String(sh.id),
               message: String(sh.message),
               author: String(sh.author || ''),
+              topic: String(sh.topic || ''),
+              ownerScopeKey,
               likes: Math.max(0, Math.floor(Number(sh.likes) || 0)),
               isRead: Boolean(sh.isRead),
               createdAt,
               expiresAt,
-              isRemote: true,
+              isRemote: !isMineNow,
               isNatural: false
             }
           );
+          if (restored) {
+            restored.ownerScopeKey = ownerScopeKey;
+            restored.isRemote = !isMineNow;
+            if (sh.topic) restored.topic = String(sh.topic);
+          }
         }
       });
     } catch (e) {}
@@ -2723,6 +2735,7 @@ class OceanMetaverseApp {
       this.sanctuaryGuestbook = this._sanitizeSanctuaryGuestbook(profile.sanctuaryGuestbook);
     }
     this._mergeLocalNeighborGuestbookInbox();
+    this._reconcileDroppedShellOwnership();
     if (Array.isArray(profile.likedShellIds) && profile.likedShellIds.length > 0) {
       this._mergeLikedShellIdsFromList(profile.likedShellIds);
     }
@@ -2807,6 +2820,7 @@ class OceanMetaverseApp {
     this._syncSanctuarySaveHint();
     this._updateTodaySeaCard(0, true);
     this._syncMyOnlineProfile();
+    this._refreshMyWaveRepliesBadge(true);
     if (this.playerLabel && typeof this._syncCharacterLabelMemberBadge === 'function') {
       this._syncCharacterLabelMemberBadge(this.playerLabel, this.isLoggedInAccount());
     }
@@ -3058,6 +3072,7 @@ class OceanMetaverseApp {
       this._setSpaceVisibility('my_sanctuary');
     }
 
+    this._reconcileDroppedShellOwnership();
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
     this._refreshSpotsButtonLabel();
@@ -3065,6 +3080,7 @@ class OceanMetaverseApp {
     this._updateBookBadge();
     this._syncActiveBuddyChipUI();
     this._syncMyOnlineProfile();
+    this._refreshMyWaveRepliesBadge(true);
     this._refreshAccountUI();
     this._updateSanctuaryHUD();
     this._syncSanctuarySaveHint();
@@ -13774,7 +13790,11 @@ class OceanMetaverseApp {
         } catch (e) {}
       }
     }
-    if (auth) auth.logout();
+    if (auth && typeof auth.logout === 'function') {
+      try {
+        await auth.logout();
+      } catch (e) {}
+    }
     this.activeAccountKey = null;
     this.activeAccountInfo = null;
     this.linkedProvider = null;
@@ -27640,10 +27660,14 @@ class OceanMetaverseApp {
     this._selectedShellTopic = '';
 
     const authorName = this.player ? this.player.config.name : mulseomT('character.default_name', null, '윤슬다이버');
+    const myScopeKey = this._getShellLocalScopeKey();
     const placed = this.world.dropBeachShell(dx, dz, letterKindIdx, false, null, {
       message: check.text,
       author: authorName,
       topic: chosenTopic,
+      ownerScopeKey: myScopeKey,
+      isRemote: false,
+      isNatural: false,
       isRead: false,
       isAbyssShell: isAbyssShellNow,
       createdAt: nowMs,
@@ -27652,6 +27676,9 @@ class OceanMetaverseApp {
 
     if (placed) {
       placed.topic = chosenTopic;
+      placed.ownerScopeKey = myScopeKey;
+      placed.isRemote = false;
+      placed.isNatural = false;
       if (this.online) {
         if (typeof this.online.recordShellLetterSent === 'function') {
           this.online.recordShellLetterSent(check.text);
@@ -27858,11 +27885,55 @@ class OceanMetaverseApp {
     }
   }
 
+  _getShellLocalScopeKey() {
+    if (this.isLoggedInAccount()) {
+      const auth = this._cloudAuth();
+      const rawUid = String((auth && auth.user && (auth.user.uid || auth.user.id)) || this.activeAccountKey || '').trim();
+      if (rawUid) {
+        return 'uid_' + rawUid.replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 80);
+      }
+    }
+    return 'guest';
+  }
+
+  _reconcileDroppedShellOwnership() {
+    this._likedShellIds = null;
+    this._likedShellScopeKey = '';
+    this._myShellRepliesMap = null;
+    this._myShellRepliesScopeKey = '';
+    this._driftShellQueue = [];
+    this._waveReplyData = null;
+    this._unreadWaveReplyCount = 0;
+    this._newWaveThanksCount = 0;
+    this._syncWaveReplyBadgeUI();
+
+    if (this.world && Array.isArray(this.world.droppedShells)) {
+      const curScope = this._getShellLocalScopeKey();
+      for (let i = 0; i < this.world.droppedShells.length; i++) {
+        const s = this.world.droppedShells[i];
+        if (!s || !s.message || s.isSeedVisitor || s.isSanctuaryCheer) continue;
+        if (s.isNatural && !s.ownerScopeKey) {
+          s.isRemote = true;
+          continue;
+        }
+        const isOwnedNow = Boolean(s.ownerScopeKey && s.ownerScopeKey === curScope);
+        s.isRemote = !isOwnedNow;
+        if (isOwnedNow) {
+          s.isNatural = false;
+        }
+      }
+      this._savePublicBeachShellsCache();
+    }
+    this._refreshOpenShellReadModalState();
+  }
+
   _ensureLikedShellIds() {
-    if (!this._likedShellIds) {
+    const scope = this._getShellLocalScopeKey();
+    if (!this._likedShellIds || this._likedShellScopeKey !== scope) {
+      this._likedShellScopeKey = scope;
       this._likedShellIds = new Set();
       try {
-        const raw = localStorage.getItem('mulseom_liked_shells_v1');
+        const raw = localStorage.getItem(`mulseom_liked_shells_v2_${scope}`);
         if (raw) {
           const arr = JSON.parse(raw);
           if (Array.isArray(arr)) {
@@ -27878,17 +27949,20 @@ class OceanMetaverseApp {
 
   _saveLikedShellIds() {
     if (!this._likedShellIds) return;
+    const scope = this._likedShellScopeKey || this._getShellLocalScopeKey();
     try {
       const arr = Array.from(this._likedShellIds).slice(-200);
-      localStorage.setItem('mulseom_liked_shells_v1', JSON.stringify(arr));
+      localStorage.setItem(`mulseom_liked_shells_v2_${scope}`, JSON.stringify(arr));
     } catch (e) {}
   }
 
   _ensureMyShellRepliesMap() {
-    if (!this._myShellRepliesMap) {
+    const scope = this._getShellLocalScopeKey();
+    if (!this._myShellRepliesMap || this._myShellRepliesScopeKey !== scope) {
+      this._myShellRepliesScopeKey = scope;
       this._myShellRepliesMap = {};
       try {
-        const raw = localStorage.getItem('mulseom_my_shell_replies_v1');
+        const raw = localStorage.getItem(`mulseom_my_shell_replies_v2_${scope}`);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -27910,6 +27984,7 @@ class OceanMetaverseApp {
 
   _saveMyShellRepliesMap() {
     if (!this._myShellRepliesMap) return;
+    const scope = this._myShellRepliesScopeKey || this._getShellLocalScopeKey();
     try {
       const entries = Object.entries(this._myShellRepliesMap)
         .filter(([k, v]) => k && v && typeof v === 'object')
@@ -27925,7 +28000,7 @@ class OceanMetaverseApp {
         };
       }
       this._myShellRepliesMap = trimmed;
-      localStorage.setItem('mulseom_my_shell_replies_v1', JSON.stringify(trimmed));
+      localStorage.setItem(`mulseom_my_shell_replies_v2_${scope}`, JSON.stringify(trimmed));
     } catch (e) {}
   }
 
@@ -28019,6 +28094,13 @@ class OceanMetaverseApp {
     const likeBtn = document.getElementById('shell-like-btn');
     if (likeBtn) {
       likeBtn.classList.toggle('liked', alreadyLiked);
+    }
+    const reportBtn = document.getElementById('shell-report-toggle-btn');
+    const reportBox = document.getElementById('shell-report-box');
+    if (reportBtn) {
+      const isMyOwnLetter = !shell.isRemote && !shell.isSeedVisitor && !shell.isNatural;
+      reportBtn.classList.toggle('hidden', isMyOwnLetter);
+      if (isMyOwnLetter && reportBox) reportBox.classList.add('hidden');
     }
     this._renderShellReadReplyState(shell);
   }
@@ -28433,8 +28515,9 @@ class OceanMetaverseApp {
 
   _getRepliedShellIds() {
     const set = new Set();
+    const scope = this._getShellLocalScopeKey();
     try {
-      const raw = localStorage.getItem('mulseom_replied_shell_ids_v1');
+      const raw = localStorage.getItem(`mulseom_replied_shell_ids_v2_${scope}`);
       const arr = raw ? JSON.parse(raw) : [];
       if (Array.isArray(arr)) arr.forEach(id => { if (id) set.add(String(id)); });
     } catch (e) {}
@@ -28443,10 +28526,11 @@ class OceanMetaverseApp {
 
   _markShellIdReplied(letterId) {
     if (!letterId) return;
+    const scope = this._getShellLocalScopeKey();
     const set = this._getRepliedShellIds();
     set.add(String(letterId));
     try {
-      localStorage.setItem('mulseom_replied_shell_ids_v1', JSON.stringify(Array.from(set).slice(-120)));
+      localStorage.setItem(`mulseom_replied_shell_ids_v2_${scope}`, JSON.stringify(Array.from(set).slice(-120)));
     } catch (e) {}
   }
 
@@ -38932,7 +39016,17 @@ class OceanMetaverseApp {
         }
       },
       onShellLikesSync: ids => {
-        this._mergeLikedShellIdsFromList(ids);
+        const scope = this._getShellLocalScopeKey();
+        this._likedShellScopeKey = scope;
+        this._likedShellIds = new Set();
+        if (Array.isArray(ids)) {
+          ids.forEach(k => {
+            const clean = String(k || '').trim().slice(0, 64);
+            if (clean) this._likedShellIds.add(clean);
+          });
+        }
+        this._saveLikedShellIds();
+        this._refreshOpenShellReadModalState();
       }
     });
 
@@ -38968,6 +39062,8 @@ class OceanMetaverseApp {
     const expiresAt = Number(sh.expiresAt) || (createdAt + ttlMs);
     if (nowMs >= expiresAt) return;
 
+    const curScope = this._getShellLocalScopeKey();
+    const isMine = sh.isMine === true;
     const likedSet = this._ensureLikedShellIds();
     if (sh.likedByMe === true) {
       likedSet.add(String(sh.id));
@@ -38977,6 +39073,13 @@ class OceanMetaverseApp {
     const existingShell = (this.world.droppedShells || []).find(s => s && s.id === sh.id);
     if (existingShell) {
       existingShell.likes = Math.max(0, Math.floor(Number(sh.likes) || 0));
+      if (isMine) {
+        existingShell.ownerScopeKey = curScope;
+        existingShell.isRemote = false;
+        existingShell.isNatural = false;
+      } else if (sh.isMine === false) {
+        existingShell.isRemote = true;
+      }
       return;
     }
 
@@ -38984,23 +39087,29 @@ class OceanMetaverseApp {
       Number(sh.x) || 0,
       Number(sh.z) || 0,
       Number(sh.kindIndex) || 0,
-      true,
+      !isMine,
       Number.isFinite(Number(sh.rotY)) ? Number(sh.rotY) : 0,
       {
         id: String(sh.id),
         message: sh.message ? String(sh.message) : '',
         author: sh.author ? String(sh.author) : '',
         topic: sh.topic ? String(sh.topic) : '',
+        ownerScopeKey: isMine ? curScope : '',
         likes: Math.max(0, Math.floor(Number(sh.likes) || 0)),
         isRead: Boolean(sh.isRead),
         createdAt,
         expiresAt,
-        isRemote: true,
-        isNatural: true
+        isRemote: !isMine,
+        isNatural: !isMine
       }
     );
     if (item) {
       if (sh.topic) item.topic = String(sh.topic);
+      if (isMine) {
+        item.ownerScopeKey = curScope;
+        item.isRemote = false;
+        item.isNatural = false;
+      }
       this._savePublicBeachShellsCache();
     }
     if (item && playFx) {
@@ -53075,6 +53184,7 @@ class OceanMetaverseApp {
   openSanctuaryGuestbookModal(initialTab = 'wave') {
     const modal = document.getElementById('sanctuary-guestbook-modal');
     if (!modal) return;
+    this._activeWaveSubTab = 'received';
 
     // v526: 조개편지함 2탭([파도 답장] | [해변 방명록]) 이벤트 1회 바인딩 (.gb-tab)
     if (!this._guestbookTabsBound) {
@@ -53130,11 +53240,11 @@ class OceanMetaverseApp {
         if (this.isLoggedInAccount()) {
           subEl.textContent = isEn
             ? 'Replies to your main-beach shell letters · Kept for 7 days'
-            : (isJa ? 'メインビーチに流した貝殻の手紙に届いたお返事 · 7日間保管されます' : '메인 해변에 띄운 조개편지에 돌아온 답장 · 7일간 보관돼요');
+            : (isJa ? 'メインビーチの手紙に届いたお返事 · 7日間保管されます' : '메인 해변 조개편지에 온 답장 · 7일간 보관돼요');
         } else {
           subEl.textContent = isEn
-            ? 'Replies to letters sent on this device · Kept for 7 days (Sign in to sync across devices)'
-            : (isJa ? 'この端末から流した手紙のお返事 · 7日間保管されます（ログインすると他端末でも引き継げます）' : '이 기기에서 띄운 편지의 답장 · 7일간 보관돼요 (로그인하면 다른 기기에서도 이어져요)');
+            ? 'Replies to letters sent on this device · Kept for 7 days'
+            : (isJa ? 'この端末で流した手紙のお返事 · 7日間保管されます' : '이 기기에서 띄운 편지의 답장 · 7일간 보관돼요');
         }
       }
       this._loadAndRenderWaveReplies();
@@ -53256,209 +53366,329 @@ class OceanMetaverseApp {
     const base = this._getShellApiBase();
 
     const thanked = Array.isArray(data && data.thankedReplies) ? data.thankedReplies : [];
+    const letters = Array.isArray(data && data.letters) ? data.letters : [];
+    const sentReplies = Array.isArray(data && data.sentReplies) ? data.sentReplies : [];
+    const activeSub = this._activeWaveSubTab === 'sent' ? 'sent' : 'received';
+    this._activeWaveSubTab = activeSub;
+
+    // 상단 서브 전환 알약 바: [내 편지 답장] | [내가 쓴 답글]
+    const subBar = document.createElement('div');
+    subBar.className = 'wave-subfilter-bar';
+
+    const btnReceived = document.createElement('button');
+    btnReceived.type = 'button';
+    btnReceived.className = 'wave-subfilter-pill title-font' + (activeSub === 'received' ? ' active' : '');
+    btnReceived.dataset.waveSub = 'received';
+    const receivedLabel = document.createElement('span');
+    receivedLabel.textContent = isEn ? 'My Letters' : (isJa ? '届いたお返事' : '내 편지 답장');
+    btnReceived.appendChild(receivedLabel);
+    if (letters.length > 0) {
+      const rCnt = document.createElement('span');
+      rCnt.className = 'wave-subfilter-count';
+      rCnt.textContent = String(letters.length);
+      btnReceived.appendChild(rCnt);
+    }
+
+    const btnSent = document.createElement('button');
+    btnSent.type = 'button';
+    btnSent.className = 'wave-subfilter-pill title-font' + (activeSub === 'sent' ? ' active' : '');
+    btnSent.dataset.waveSub = 'sent';
+    const sentLabel = document.createElement('span');
+    sentLabel.textContent = isEn ? 'Sent Replies' : (isJa ? '送ったお返事' : '내가 쓴 답글');
+    btnSent.appendChild(sentLabel);
+    if (sentReplies.length > 0) {
+      const sCnt = document.createElement('span');
+      sCnt.className = 'wave-subfilter-count';
+      sCnt.textContent = String(sentReplies.length);
+      btnSent.appendChild(sCnt);
+    }
+    if (thanked.length > 0) {
+      const heartBadge = document.createElement('span');
+      heartBadge.className = 'wave-subfilter-heart';
+      heartBadge.setAttribute('aria-hidden', 'true');
+      heartBadge.textContent = '♥';
+      btnSent.appendChild(heartBadge);
+    }
+
+    const bindSubSwitch = (btn, targetSub) => {
+      btn.addEventListener('click', () => {
+        if (this._activeWaveSubTab === targetSub) return;
+        this._activeWaveSubTab = targetSub;
+        this.sound?.ensureReady?.();
+        this.sound?.playPop?.();
+        this._renderWaveReplyList(this._waveReplyData || data);
+      });
+    };
+    bindSubSwitch(btnReceived, 'received');
+    bindSubSwitch(btnSent, 'sent');
+    subBar.appendChild(btnReceived);
+    subBar.appendChild(btnSent);
+    listEl.appendChild(subBar);
+
+    const esc = s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const nowMs = Date.now();
+
+    if (activeSub === 'received') {
+      if (letters.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'guestbook-empty-box';
+        empty.textContent = isEn
+          ? 'No shell letters sent yet. Place a shell letter on the main beach sand!'
+          : (isJa ? 'まだ流した貝殻の手紙がありません。メインビーチの砂浜に手紙を置いてみましょう！' : '아직 띄운 조개편지가 없어요. 메인 해변 모래사장에 조개편지를 놓아보세요!');
+        listEl.appendChild(empty);
+        return;
+      }
+
+      letters.forEach(letter => {
+        const card = document.createElement('div');
+        card.className = 'wave-letter-card';
+
+        const head = document.createElement('div');
+        head.className = 'wave-letter-meta';
+        const topicLabel = this._getShellTopicLabel(letter.topic);
+        const remainDays = Math.max(1, Math.ceil(Math.max(0, (Number(letter.createdAt) + 7 * 86400 * 1000) - nowMs) / (86400 * 1000)));
+        const mineBadgeText = isEn ? 'My Letter' : (isJa ? 'マイ手紙' : '내 편지');
+        head.innerHTML =
+          `<span class="wave-letter-meta-left">` +
+            `<span class="wave-mine-tag title-font">${esc(mineBadgeText)}</span>` +
+            `${topicLabel ? `<span class="wave-letter-topic">${esc(topicLabel)}</span>` : ''}` +
+            `<span>${esc(this._formatRelativeTimeKor(letter.createdAt))}</span>` +
+          `</span>` +
+          `<span>${isEn ? `${remainDays}d left` : (isJa ? `あと${remainDays}日保管` : `${remainDays}일 보관`)}</span>`;
+        card.appendChild(head);
+
+        const msgEl = document.createElement('div');
+        msgEl.className = 'wave-letter-msg';
+        msgEl.textContent = letter.message || '';
+        card.appendChild(msgEl);
+
+        const commentList = document.createElement('div');
+        commentList.className = 'wave-comment-list';
+
+        const replies = Array.isArray(letter.replies) ? letter.replies : [];
+        const countEl = document.createElement('div');
+        countEl.className = 'wave-comment-count title-font';
+        countEl.textContent = isEn
+          ? `Replies ${replies.length}`
+          : (isJa ? `お返事 ${replies.length}` : `답장 ${replies.length}`);
+        commentList.appendChild(countEl);
+
+        if (replies.length === 0) {
+          const waitEl = document.createElement('div');
+          waitEl.className = 'wave-waiting-note';
+          waitEl.textContent = isEn
+            ? 'The waves are carrying your letter to someone. Replies will appear here as comments.'
+            : (isJa ? '波が誰かへ手紙を届けています。お返事が来るとコメントとして表示されます。' : '파도가 누군가에게 편지를 전하고 있어요. 답장이 오면 댓글로 달릴 거예요.');
+          commentList.appendChild(waitEl);
+        } else {
+          replies.forEach(rep => {
+            const cItem = document.createElement('div');
+            cItem.className = 'wave-comment-item' + (rep.isNpc ? ' is-npc' : '');
+
+            const cHead = document.createElement('div');
+            cHead.className = 'wave-comment-head';
+
+            const metaLeft = document.createElement('div');
+            metaLeft.className = 'wave-comment-meta-left';
+
+            const arrowSpan = document.createElement('span');
+            arrowSpan.className = 'wave-comment-arrow';
+            arrowSpan.setAttribute('aria-hidden', 'true');
+            arrowSpan.textContent = '↳';
+            metaLeft.appendChild(arrowSpan);
+
+            const rawRepAuthor = rep.author || rep.replyAuthor || (rep.isNpc ? (isEn ? 'Fortune Teller Upa' : (isJa ? '占い師ウパ' : '점술사 우파')) : (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자')));
+            const authorSpan = document.createElement('span');
+            authorSpan.className = 'wave-comment-author' + (rep.isNpc ? ' is-npc' : '');
+            authorSpan.textContent = rawRepAuthor;
+            metaLeft.appendChild(authorSpan);
+
+            if (rep.isNpc) {
+              const npcTag = document.createElement('span');
+              npcTag.className = 'wave-npc-tag';
+              npcTag.textContent = isEn ? 'Resident' : (isJa ? '水の島住民' : '물섬 주민');
+              metaLeft.appendChild(npcTag);
+            }
+
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'wave-comment-time';
+            timeSpan.textContent = this._formatRelativeTimeKor(rep.createdAt);
+            metaLeft.appendChild(timeSpan);
+
+            cHead.appendChild(metaLeft);
+
+            const thankBtn = document.createElement('button');
+            thankBtn.type = 'button';
+            thankBtn.className = 'wave-thank-btn title-font' + (rep.thanked ? ' thanked' : '');
+            thankBtn.textContent = rep.thanked
+              ? (isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう' : '♥ 고마워요'))
+              : (isEn ? '♡ Thank you' : (isJa ? '♡ ありがとう' : '♡ 고마워요'));
+            thankBtn.disabled = Boolean(rep.thanked);
+            thankBtn.addEventListener('click', async () => {
+              if (rep.thanked || !base) return;
+              this.sound?.ensureReady?.();
+              this.sound?.playPop?.();
+              thankBtn.disabled = true;
+              try {
+                const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/thank`, {
+                  method: 'POST',
+                  headers: this._buildShellApiHeaders(false)
+                });
+                const jd = await res.json().catch(() => ({}));
+                if (res.ok && jd.ok) {
+                  rep.thanked = true;
+                  thankBtn.classList.add('thanked');
+                  thankBtn.textContent = isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう' : '♥ 고마워요');
+                  this.showToast('', isEn ? 'Sent your thanks!' : (isJa ? '感謝の気持ちを伝えました！' : '고마운 마음을 전했어요!'), '');
+                } else {
+                  thankBtn.disabled = false;
+                }
+              } catch (e) {
+                thankBtn.disabled = false;
+              }
+            });
+            cHead.appendChild(thankBtn);
+            cItem.appendChild(cHead);
+
+            const rawReplyMsg = rep.message || rep.replyText || '';
+            const cBody = document.createElement('div');
+            cBody.className = 'wave-comment-body';
+            cBody.textContent = rawReplyMsg;
+            cItem.appendChild(cBody);
+
+            const replyTransBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
+              ? window.Game.Translator.createCardTranslateBlock(rawReplyMsg)
+              : null;
+            if (replyTransBlock && replyTransBlock.box) {
+              const transBoxWrap = document.createElement('div');
+              transBoxWrap.className = 'wave-comment-trans-wrap';
+              transBoxWrap.appendChild(replyTransBlock.box);
+              cItem.appendChild(transBoxWrap);
+            }
+
+            if ((replyTransBlock && replyTransBlock.btn) || !rep.isNpc) {
+              const subActions = document.createElement('div');
+              subActions.className = 'wave-comment-subactions';
+              if (replyTransBlock && replyTransBlock.btn) {
+                subActions.appendChild(replyTransBlock.btn);
+              }
+              if (!rep.isNpc) {
+                const reportBtn = document.createElement('button');
+                reportBtn.type = 'button';
+                reportBtn.className = 'wave-report-link';
+                reportBtn.textContent = isEn ? 'Report' : (isJa ? '通報' : '신고');
+                reportBtn.addEventListener('click', async () => {
+                  if (!base) return;
+                  this.sound?.playPop?.();
+                  reportBtn.disabled = true;
+                  try {
+                    const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/report`, {
+                      method: 'POST',
+                      headers: this._buildShellApiHeaders(true),
+                      body: JSON.stringify({ reason: '부적절한 답장' })
+                    });
+                    const jd = await res.json().catch(() => ({}));
+                    if (res.ok && jd.ok) {
+                      const idxInArr = replies.indexOf(rep);
+                      if (idxInArr >= 0) replies.splice(idxInArr, 1);
+                      cItem.remove();
+                      countEl.textContent = isEn
+                        ? `Replies ${replies.length}`
+                        : (isJa ? `お返事 ${replies.length}` : `답장 ${replies.length}`);
+                      this.showToast('', isEn ? 'Reply reported and hidden.' : (isJa ? 'お返事を通報して非表示にしました。' : '답장을 신고하고 숨겼어요.'), '');
+                    } else {
+                      reportBtn.disabled = false;
+                    }
+                  } catch (e) {
+                    reportBtn.disabled = false;
+                  }
+                });
+                subActions.appendChild(reportBtn);
+              }
+              cItem.appendChild(subActions);
+            }
+
+            commentList.appendChild(cItem);
+          });
+        }
+
+        card.appendChild(commentList);
+        listEl.appendChild(card);
+      });
+      return;
+    }
+
+    // activeSub === 'sent': 내가 다른 사람 편지에 남긴 답글 전용 뷰
     if (thanked.length > 0) {
       const banner = document.createElement('div');
       banner.className = 'wave-thanks-banner';
       banner.textContent = isEn
-        ? `Someone sent "Thank you ♡" to ${thanked.length} of your warm replies!`
-        : (isJa ? `あなたが送ったお返事に「ありがとう ♡」が${thanked.length}件届きました！` : `내가 보낸 답장에 '고마워요 ♡'가 ${thanked.length}건 도착했어요!`);
+        ? `Someone sent "Thank you ♥" to ${thanked.length} of your warm replies!`
+        : (isJa ? `あなたが送ったお返事に「ありがとう ♥」が${thanked.length}件届きました！` : `내가 보낸 답글에 '고마워요 ♥'가 ${thanked.length}건 도착했어요!`);
       listEl.appendChild(banner);
     }
 
-    const letters = Array.isArray(data && data.letters) ? data.letters : [];
-    const sentReplies = Array.isArray(data && data.sentReplies) ? data.sentReplies : [];
-    if (letters.length === 0 && sentReplies.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'guestbook-empty-box';
-      empty.textContent = isEn
-        ? 'No wave shell letters yet. Drop a shell letter on the main beach sand and wait for warm replies!'
-        : (isJa ? 'まだ流した波の貝殻の手紙がありません。メインビーチの砂浜に貝殻の手紙を置いてみましょう！' : '아직 띄운 파도 조개편지가 없어요. 메인 해변 모래사장에 조개편지를 놓아보세요!');
-      listEl.appendChild(empty);
+    if (sentReplies.length === 0) {
+      const emptySent = document.createElement('div');
+      emptySent.className = 'guestbook-empty-box';
+      emptySent.textContent = isEn
+        ? 'You have not replied to other divers\x27 shell letters yet. Pick up a shell letter on the beach and send a warm reply!'
+        : (isJa ? 'まだ他のダイバーの手紙に送ったお返事がありません。浜辺の貝殻の手紙を拾って温かいお返事を届けてみましょう！' : '아직 다른 다이버의 편지에 남긴 답글이 없어요. 해변의 조개편지를 주워 따뜻한 답장을 건네보세요!');
+      listEl.appendChild(emptySent);
       return;
     }
 
-    const esc = s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const nowMs = Date.now();
-    letters.forEach(letter => {
-      const card = document.createElement('div');
-      card.className = 'wave-letter-card';
+    sentReplies.forEach(sr => {
+      const sCard = document.createElement('div');
+      sCard.className = 'wave-sent-card';
 
-      const head = document.createElement('div');
-      head.className = 'wave-letter-meta';
-      const topicLabel = this._getShellTopicLabel(letter.topic);
-      const remainDays = Math.max(1, Math.ceil(Math.max(0, (Number(letter.createdAt) + 7 * 86400 * 1000) - nowMs) / (86400 * 1000)));
-      head.innerHTML = `<span>${topicLabel ? `<span class="wave-letter-topic">${esc(topicLabel)}</span>` : ''}${esc(this._formatRelativeTimeKor(letter.createdAt))}</span>` +
-        `<span>${isEn ? `${remainDays}d left` : (isJa ? `あと${remainDays}日保管` : `${remainDays}일 보관`)}</span>`;
-      card.appendChild(head);
+      const originEl = document.createElement('div');
+      originEl.className = 'wave-sent-origin';
+      originEl.textContent = sr.letterMessage
+        ? (isEn ? `Shell Letter · "${sr.letterMessage}"` : (isJa ? `貝殻の手紙 · 「${sr.letterMessage}」` : `조개편지 · "${sr.letterMessage}"`))
+        : (isEn ? 'Shell Letter on the Waves' : (isJa ? '波に流された貝殻の手紙' : '파도에 띄워진 조개편지'));
+      sCard.appendChild(originEl);
 
-      const msgEl = document.createElement('div');
-      msgEl.className = 'wave-letter-msg';
-      msgEl.textContent = letter.message || '';
-      card.appendChild(msgEl);
-
-      const replies = Array.isArray(letter.replies) ? letter.replies : [];
-      if (replies.length === 0) {
-        const waitEl = document.createElement('div');
-        waitEl.className = 'wave-waiting-note';
-        waitEl.textContent = isEn
-          ? 'The waves are carrying your shell letter. Replies will arrive here soon.'
-          : (isJa ? '波が誰かへ手紙を運んでいます。お返事が届くとここに表示されます。' : '파도가 누군가에게 편지를 전하고 있어요. 답장이 오면 여기에 도착해요.');
-        card.appendChild(waitEl);
-      } else {
-        replies.forEach(rep => {
-          const rItem = document.createElement('div');
-          rItem.className = 'wave-reply-item' + (rep.isNpc ? ' is-upa' : '');
-
-          const rMeta = document.createElement('div');
-          rMeta.className = 'wave-reply-head';
-          const rawRepAuthor = rep.author || rep.replyAuthor || (rep.isNpc ? (isEn ? 'Fortune Teller Upa' : (isJa ? '占い師ウパ' : '점술사 우파')) : (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자')));
-          const npcTagHtml = rep.isNpc ? `<span class="wave-npc-tag">${isEn ? 'Resident' : (isJa ? '水の島住民' : '물섬 주민')}</span>` : '';
-          rMeta.innerHTML = `<span class="wave-reply-author">From. ${esc(rawRepAuthor)}${npcTagHtml}</span><span>${esc(this._formatRelativeTimeKor(rep.createdAt))}</span>`;
-          rItem.appendChild(rMeta);
-
-          const rawReplyMsg = rep.message || rep.replyText || '';
-          const rText = document.createElement('div');
-          rText.className = 'wave-reply-text';
-          rText.textContent = rawReplyMsg;
-          rItem.appendChild(rText);
-
-          const replyTransBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
-            ? window.Game.Translator.createCardTranslateBlock(rawReplyMsg)
-            : null;
-          if (replyTransBlock && replyTransBlock.box) {
-            rItem.appendChild(replyTransBlock.box);
-          }
-
-          const rActions = document.createElement('div');
-          rActions.className = 'wave-reply-actions';
-          if (replyTransBlock && replyTransBlock.btn) {
-            rActions.appendChild(replyTransBlock.btn);
-          }
-
-          const thankBtn = document.createElement('button');
-          thankBtn.type = 'button';
-          thankBtn.className = 'wave-thank-btn title-font' + (rep.thanked ? ' thanked' : '');
-          thankBtn.textContent = rep.thanked
-            ? (isEn ? 'Thanked ♥' : (isJa ? 'ありがとう ♥' : '고마워요 ♥'))
-            : (isEn ? 'Thank you ♡' : (isJa ? 'ありがとう ♡' : '고마워요 ♡'));
-          thankBtn.disabled = Boolean(rep.thanked);
-          thankBtn.addEventListener('click', async () => {
-            if (rep.thanked || !base) return;
-            this.sound?.ensureReady?.();
-            this.sound?.playPop?.();
-            thankBtn.disabled = true;
-            try {
-              const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/thank`, {
-                method: 'POST',
-                headers: this._buildShellApiHeaders(false)
-              });
-              const jd = await res.json().catch(() => ({}));
-              if (res.ok && jd.ok) {
-                rep.thanked = true;
-                thankBtn.classList.add('thanked');
-                thankBtn.textContent = isEn ? 'Thanked ♥' : (isJa ? 'ありがとう ♥' : '고마워요 ♥');
-                this.showToast('', isEn ? 'Sent your thanks!' : (isJa ? '感謝の気持ちを伝えました！' : '고마운 마음을 전했어요!'), '');
-              } else {
-                thankBtn.disabled = false;
-              }
-            } catch (e) {
-              thankBtn.disabled = false;
-            }
-          });
-          rActions.appendChild(thankBtn);
-
-          if (!rep.isNpc) {
-            const reportBtn = document.createElement('button');
-            reportBtn.type = 'button';
-            reportBtn.className = 'wave-report-btn';
-            reportBtn.textContent = isEn ? 'Report' : (isJa ? '通報' : '신고');
-            reportBtn.addEventListener('click', async () => {
-              if (!base) return;
-              this.sound?.playPop?.();
-              reportBtn.disabled = true;
-              try {
-                const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/report`, {
-                  method: 'POST',
-                  headers: this._buildShellApiHeaders(true),
-                  body: JSON.stringify({ reason: '부적절한 답장' })
-                });
-                const jd = await res.json().catch(() => ({}));
-                if (res.ok && jd.ok) {
-                  rItem.remove();
-                  this.showToast('', isEn ? 'Reply reported and hidden.' : (isJa ? 'お返事を通報して非表示にしました。' : '답장을 신고하고 숨겼어요.'), '');
-                } else {
-                  reportBtn.disabled = false;
-                }
-              } catch (e) {
-                reportBtn.disabled = false;
-              }
-            });
-            rActions.appendChild(reportBtn);
-          }
-
-          rItem.appendChild(rActions);
-          card.appendChild(rItem);
-        });
+      if (sr.letterMessage && window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function') {
+        const sentTransBlock = window.Game.Translator.createCardTranslateBlock(sr.letterMessage);
+        if (sentTransBlock) {
+          const sentTransWrap = document.createElement('div');
+          sentTransWrap.style.marginTop = '2px';
+          sentTransWrap.style.marginBottom = '6px';
+          if (sentTransBlock.btn) sentTransWrap.appendChild(sentTransBlock.btn);
+          if (sentTransBlock.box) sentTransWrap.appendChild(sentTransBlock.box);
+          sCard.appendChild(sentTransWrap);
+        }
       }
 
-      listEl.appendChild(card);
+      const repRow = document.createElement('div');
+      repRow.className = 'wave-sent-reply-row';
+      const arrowEl = document.createElement('span');
+      arrowEl.className = 'wave-comment-arrow';
+      arrowEl.setAttribute('aria-hidden', 'true');
+      arrowEl.textContent = '↳';
+      const repEl = document.createElement('div');
+      repEl.className = 'wave-sent-reply';
+      repEl.textContent = sr.replyMessage || '';
+      repRow.appendChild(arrowEl);
+      repRow.appendChild(repEl);
+      sCard.appendChild(repRow);
+
+      const footEl = document.createElement('div');
+      footEl.className = 'wave-sent-foot';
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = this._formatRelativeTimeKor(sr.createdAt);
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'wave-sent-status' + (sr.thanked ? ' is-thanked' : '');
+      statusSpan.textContent = sr.thanked
+        ? (isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう到着' : '♥ 고마워요 도착'))
+        : (isEn ? 'Delivered' : (isJa ? '送信完了' : '전달 완료'));
+      footEl.appendChild(timeSpan);
+      footEl.appendChild(statusSpan);
+      sCard.appendChild(footEl);
+
+      listEl.appendChild(sCard);
     });
-
-    if (sentReplies.length > 0) {
-      const sentSection = document.createElement('div');
-      sentSection.className = 'wave-sent-section';
-      const heading = document.createElement('div');
-      heading.className = 'wave-sent-heading title-font';
-      heading.textContent = isEn
-        ? `Warmth You Sent (${sentReplies.length})`
-        : (isJa ? `あなたが届けた励まし (${sentReplies.length})` : `내가 건넨 위로 (${sentReplies.length})`);
-      sentSection.appendChild(heading);
-
-      sentReplies.forEach(sr => {
-        const sCard = document.createElement('div');
-        sCard.className = 'wave-sent-card';
-
-        const originEl = document.createElement('div');
-        originEl.className = 'wave-sent-origin';
-        originEl.textContent = sr.letterMessage
-          ? (isEn ? `Their letter: ${sr.letterMessage}` : (isJa ? `誰かの手紙: ${sr.letterMessage}` : `누군가의 편지: ${sr.letterMessage}`))
-          : (isEn ? 'Wave-drifted shell letter' : (isJa ? '波に流された貝殻の手紙' : '파도에 띄워진 편지'));
-        sCard.appendChild(originEl);
-
-        if (sr.letterMessage && window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function') {
-          const sentTransBlock = window.Game.Translator.createCardTranslateBlock(sr.letterMessage);
-          if (sentTransBlock) {
-            const sentTransWrap = document.createElement('div');
-            sentTransWrap.style.marginTop = '4px';
-            sentTransWrap.style.marginBottom = '4px';
-            if (sentTransBlock.btn) sentTransWrap.appendChild(sentTransBlock.btn);
-            if (sentTransBlock.box) sentTransWrap.appendChild(sentTransBlock.box);
-            sCard.appendChild(sentTransWrap);
-          }
-        }
-
-        const repEl = document.createElement('div');
-        repEl.className = 'wave-sent-reply';
-        repEl.textContent = sr.replyMessage || '';
-        sCard.appendChild(repEl);
-
-        const footEl = document.createElement('div');
-        footEl.className = 'wave-sent-foot';
-        const timeSpan = document.createElement('span');
-        timeSpan.textContent = this._formatRelativeTimeKor(sr.createdAt);
-        const statusSpan = document.createElement('span');
-        statusSpan.className = 'wave-sent-status' + (sr.thanked ? ' is-thanked' : '');
-        statusSpan.textContent = sr.thanked
-          ? (isEn ? 'Thanked ♥' : (isJa ? 'ありがとう ♡ 受信' : '고마워요 ♡ 받음'))
-          : (isEn ? 'Delivered' : (isJa ? '送信完了' : '전달 완료'));
-        footEl.appendChild(timeSpan);
-        footEl.appendChild(statusSpan);
-        sCard.appendChild(footEl);
-
-        sentSection.appendChild(sCard);
-      });
-      listEl.appendChild(sentSection);
-    }
   }
 
   _syncWaveReplyBadgeUI() {

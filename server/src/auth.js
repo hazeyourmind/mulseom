@@ -262,6 +262,22 @@ export async function ensureSchema(env) {
       )`
     ),
     env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS rider_leaderboard (
+        mode TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        nickname TEXT NOT NULL DEFAULT '',
+        fish_name TEXT NOT NULL DEFAULT '',
+        fish_species TEXT NOT NULL DEFAULT 'shark',
+        best_ms INTEGER NOT NULL,
+        star_hits INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (mode, user_id)
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_rider_lb_mode_ms ON rider_leaderboard (mode, best_ms ASC, updated_at ASC)`
+    ),
+    env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS user_reports (
         id TEXT PRIMARY KEY,
         room TEXT NOT NULL DEFAULT 'island-1',
@@ -648,6 +664,20 @@ export function normalizeAnonymousId(raw) {
 // ---------------------------------------------------------------------------
 let inflowSchemaReady = false;
 
+const OAUTH_INFLOW_REF_SET = new Set([
+  'site:kauth.kakao.com',
+  'site:accounts.kakao.com',
+  'site:logins.daum.net',
+  'site:nid.naver.com',
+  'site:accounts.google.com',
+  'site:appleid.apple.com'
+]);
+
+export function isOAuthInflowRef(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  return OAUTH_INFLOW_REF_SET.has(s);
+}
+
 export function sanitizeInflowRef(raw) {
   const clean = String(raw || '').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 40);
   return clean || 'direct';
@@ -683,6 +713,14 @@ export async function recordVisitInflowInDb(env, { dateKey, visitorKey, firstRef
         });
       }
     }
+    let cleanFirst = sanitizeInflowRef(firstRef);
+    let cleanSession = sanitizeInflowRef(sessionRef);
+    if (isOAuthInflowRef(cleanFirst)) {
+      cleanFirst = 'direct';
+    }
+    if (isOAuthInflowRef(cleanSession)) {
+      cleanSession = cleanFirst && cleanFirst !== 'direct' ? cleanFirst : 'direct';
+    }
     await env.DB.prepare(
       `INSERT INTO visit_inflow (date_key, visitor_key, first_ref, session_ref, is_admin, created_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -690,8 +728,8 @@ export async function recordVisitInflowInDb(env, { dateKey, visitorKey, firstRef
     ).bind(
       String(dateKey),
       String(visitorKey).slice(0, 90),
-      sanitizeInflowRef(firstRef),
-      sanitizeInflowRef(sessionRef),
+      cleanFirst,
+      cleanSession,
       effectiveIsAdmin ? 1 : 0,
       Number(nowMs) || Date.now()
     ).run();
@@ -4350,9 +4388,15 @@ async function resolveShellActor(request, env) {
 
 function isSameShellAuthor(letterRow, actor) {
   if (!letterRow || !actor) return false;
-  if (actor.uid && letterRow.author_uid && String(letterRow.author_uid) === actor.uid) return true;
-  if (actor.anonId && letterRow.author_anon_id && String(letterRow.author_anon_id) === actor.anonId) return true;
-  return false;
+  const letterUid = String(letterRow.author_uid || '').trim();
+  const actorUid = String(actor.uid || '').trim();
+  if (letterUid) {
+    return Boolean(actorUid && letterUid === actorUid);
+  }
+  if (actorUid) return false;
+  const letterAnon = String(letterRow.author_anon_id || '').trim();
+  const actorAnon = String(actor.anonId || '').trim();
+  return Boolean(letterAnon && actorAnon && letterAnon === actorAnon);
 }
 
 const SHELL_NPC_PERSONAS = [
@@ -4896,9 +4940,11 @@ async function handlePostShellLetter(request, env, cors) {
 
 async function queryActorLikedLetterIds(env, actor) {
   if (!hasDb(env) || !actor) return [];
-  const uidKey = actor.uid ? `uid_${actor.uid}` : '';
-  const anonKey = actor.anonId ? `anon_${actor.anonId}` : '';
-  if (!uidKey && !anonKey) return [];
+  const primaryKey = actor.uid
+    ? `uid_${actor.uid}`
+    : (actor.anonId ? `anon_${actor.anonId}` : '');
+  const fallbackIpKey = (!actor.uid && actor.ip) ? `ip_${actor.ip}` : '';
+  if (!primaryKey && !fallbackIpKey) return [];
   try {
     const res = await env.DB.prepare(
       `SELECT letter_id, MAX(created_at) AS latest_at
@@ -4908,7 +4954,7 @@ async function queryActorLikedLetterIds(env, actor) {
         GROUP BY letter_id
         ORDER BY latest_at DESC
         LIMIT 200`
-    ).bind(uidKey, anonKey).all();
+    ).bind(primaryKey, fallbackIpKey).all();
     const rows = Array.isArray(res && res.results) ? res.results : [];
     return rows.map(r => String((r && r.letter_id) || '').trim()).filter(Boolean);
   } catch (e) {
@@ -4935,14 +4981,13 @@ async function handleGetDriftShellLetters(request, env, cors) {
       WHERE a.hidden = 0
         AND a.message != ''
         AND a.created_at >= ?1
-        AND (?2 = '' OR a.author_uid != ?2)
-        AND (?3 = '' OR a.author_anon_id != ?3)
+        AND NOT ((?2 != '' AND a.author_uid = ?2) OR (?2 = '' AND a.author_uid = '' AND ?3 != '' AND a.author_anon_id = ?3))
         AND NOT EXISTS (
           SELECT 1 FROM shell_letter_replies r2
            WHERE r2.letter_id = a.id
              AND r2.is_npc = 0
              AND r2.hidden = 0
-             AND ((?2 != '' AND r2.reply_uid = ?2) OR (?3 != '' AND r2.reply_anon_id = ?3))
+             AND ((?2 != '' AND r2.reply_uid = ?2) OR (?2 = '' AND r2.reply_uid = '' AND ?3 != '' AND r2.reply_anon_id = ?3))
         )
       ORDER BY a.created_at DESC
       LIMIT 60`
@@ -5029,7 +5074,7 @@ async function handleGetMyShellLetters(request, env, cors) {
       WHERE hidden = 0
         AND message != ''
         AND created_at >= ?1
-        AND ((?2 != '' AND author_uid = ?2) OR (?3 != '' AND author_anon_id = ?3))
+        AND ((?2 != '' AND author_uid = ?2) OR (?2 = '' AND author_uid = '' AND ?3 != '' AND author_anon_id = ?3))
       ORDER BY created_at DESC
       LIMIT 20`
   ).bind(since7d, actor.uid, actor.anonId).all();
@@ -5048,7 +5093,7 @@ async function handleGetMyShellLetters(request, env, cors) {
           WHERE r.is_npc = 1
             AND r.hidden = 0
             AND a.created_at >= ?1
-            AND ((?2 != '' AND a.author_uid = ?2) OR (?3 != '' AND a.author_anon_id = ?3))
+            AND ((?2 != '' AND a.author_uid = ?2) OR (?2 = '' AND a.author_uid = '' AND ?3 != '' AND a.author_anon_id = ?3))
           ORDER BY r.created_at ASC`
       ).bind(since7d, actor.uid, actor.anonId).all();
       const histRows = Array.isArray(npcHistRes && npcHistRes.results) ? npcHistRes.results : [];
@@ -5165,7 +5210,7 @@ async function handleGetMyShellLetters(request, env, cors) {
         AND r.is_npc = 0
         AND r.thanked = 1
         AND r.created_at >= ?1
-        AND ((?2 != '' AND r.reply_uid = ?2) OR (?3 != '' AND r.reply_anon_id = ?3))
+        AND ((?2 != '' AND r.reply_uid = ?2) OR (?2 = '' AND r.reply_uid = '' AND ?3 != '' AND r.reply_anon_id = ?3))
       ORDER BY r.created_at DESC
       LIMIT 10`
   ).bind(since7d, actor.uid, actor.anonId).all();
@@ -5191,7 +5236,7 @@ async function handleGetMyShellLetters(request, env, cors) {
         WHERE r.hidden = 0
           AND r.is_npc = 0
           AND r.created_at >= ?1
-          AND ((?2 != '' AND r.reply_uid = ?2) OR (?3 != '' AND r.reply_anon_id = ?3))
+          AND ((?2 != '' AND r.reply_uid = ?2) OR (?2 = '' AND r.reply_uid = '' AND ?3 != '' AND r.reply_anon_id = ?3))
         ORDER BY r.created_at DESC
         LIMIT 15`
     ).bind(since7d, actor.uid, actor.anonId).all();
@@ -5257,7 +5302,7 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
     `SELECT id FROM shell_letter_replies
       WHERE letter_id = ?1
         AND is_npc = 0
-        AND ((?2 != '' AND reply_uid = ?2) OR (?3 != '' AND reply_anon_id = ?3))
+        AND ((?2 != '' AND reply_uid = ?2) OR (?2 = '' AND reply_uid = '' AND ?3 != '' AND reply_anon_id = ?3))
       LIMIT 1`
   ).bind(cleanLetterId, actor.uid, actor.anonId).first();
   if (dup) {
@@ -5274,7 +5319,7 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
   const recentRow = await env.DB.prepare(
     `SELECT created_at FROM shell_letter_replies
       WHERE is_npc = 0
-        AND ((?1 != '' AND reply_uid = ?1) OR (?2 != '' AND reply_anon_id = ?2))
+        AND ((?1 != '' AND reply_uid = ?1) OR (?1 = '' AND reply_uid = '' AND ?2 != '' AND reply_anon_id = ?2))
       ORDER BY created_at DESC
       LIMIT 1`
   ).bind(actor.uid, actor.anonId).first();
@@ -5325,11 +5370,12 @@ async function handleLikeShellLetter(request, env, cors, letterId) {
   } catch (e) {}
   const shouldLike = !(body && body.liked === false);
 
-  const actorKeys = [
-    actor.uid ? `uid_${actor.uid}` : '',
-    actor.anonId ? `anon_${actor.anonId}` : '',
-    actor.ip ? `ip_${actor.ip}` : ''
-  ].filter(Boolean);
+  const actorKeys = actor.uid
+    ? [`uid_${actor.uid}`]
+    : [
+        actor.anonId ? `anon_${actor.anonId}` : '',
+        actor.ip ? `ip_${actor.ip}` : ''
+      ].filter(Boolean);
 
   const result = await syncShellLetterLikeInDb(env, cleanLetterId, actorKeys, shouldLike);
   if (!result) {
@@ -5386,7 +5432,7 @@ async function handleMarkReadShellReplies(request, env, cors) {
       WHERE is_read = 0
         AND letter_id IN (
           SELECT id FROM shell_letters_archive
-           WHERE (?1 != '' AND author_uid = ?1) OR (?2 != '' AND author_anon_id = ?2)
+           WHERE (?1 != '' AND author_uid = ?1) OR (?1 = '' AND author_uid = '' AND ?2 != '' AND author_anon_id = ?2)
         )`
   ).bind(actor.uid, actor.anonId).run();
 
@@ -5395,10 +5441,206 @@ async function handleMarkReadShellReplies(request, env, cors) {
         SET thanked_notified = 1
       WHERE thanked = 1
         AND thanked_notified = 0
-        AND ((?1 != '' AND reply_uid = ?1) OR (?2 != '' AND reply_anon_id = ?2))`
+        AND ((?1 != '' AND reply_uid = ?1) OR (?1 = '' AND reply_uid = '' AND ?2 != '' AND reply_anon_id = ?2))`
   ).bind(actor.uid, actor.anonId).run();
 
   return Response.json({ ok: true }, { headers: cors });
+}
+
+async function queryRiderModeTop10(env, mode) {
+  const res = await env.DB.prepare(
+    `SELECT user_id, nickname, fish_name, fish_species, best_ms, star_hits, updated_at
+     FROM rider_leaderboard
+     WHERE mode = ?1
+     ORDER BY best_ms ASC, updated_at ASC
+     LIMIT 10`
+  ).bind(mode).all();
+  const rows = (res && Array.isArray(res.results)) ? res.results : [];
+  return rows.map((r, idx) => ({
+    rank: idx + 1,
+    nickname: String(r.nickname || '윤슬다이버').slice(0, 16),
+    fishName: String(r.fish_name || '단짝물고기').slice(0, 10),
+    fishSpecies: String(r.fish_species || 'shark').slice(0, 16),
+    bestMs: Math.max(1000, Math.floor(Number(r.best_ms) || 0)),
+    starHits: Math.max(0, Math.min(30, Math.floor(Number(r.star_hits) || 0))),
+    updatedAt: Number(r.updated_at) || 0,
+    isMe: false,
+    _uid: String(r.user_id || '')
+  }));
+}
+
+async function queryRiderLeaderboards(env, myUid = '') {
+  const [stdRaw, tunedRaw] = await Promise.all([
+    queryRiderModeTop10(env, 'standard'),
+    queryRiderModeTop10(env, 'tuned')
+  ]);
+  const strip = list => list.map(item => {
+    const out = {
+      rank: item.rank,
+      nickname: item.nickname,
+      fishName: item.fishName,
+      fishSpecies: item.fishSpecies,
+      bestMs: item.bestMs,
+      starHits: item.starHits,
+      updatedAt: item.updatedAt
+    };
+    if (myUid && item._uid === myUid) out.isMe = true;
+    return out;
+  });
+  const myBest = { standard: null, tuned: null };
+  if (myUid) {
+    const myRows = await env.DB.prepare(
+      `SELECT mode, best_ms, fish_name, fish_species, star_hits, updated_at
+       FROM rider_leaderboard
+       WHERE user_id = ?1`
+    ).bind(myUid).all();
+    const list = (myRows && Array.isArray(myRows.results)) ? myRows.results : [];
+    for (const r of list) {
+      const m = r.mode === 'tuned' ? 'tuned' : (r.mode === 'standard' ? 'standard' : '');
+      if (!m) continue;
+      const bestMs = Math.floor(Number(r.best_ms) || 0);
+      const updatedAt = Number(r.updated_at) || 0;
+      const cntRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS ahead
+         FROM rider_leaderboard
+         WHERE mode = ?1 AND (best_ms < ?2 OR (best_ms = ?2 AND updated_at < ?3))`
+      ).bind(m, bestMs, updatedAt).first();
+      const rank = Math.max(1, (Number(cntRow && cntRow.ahead) || 0) + 1);
+      myBest[m] = {
+        rank,
+        bestMs,
+        fishName: String(r.fish_name || '').slice(0, 10),
+        fishSpecies: String(r.fish_species || 'shark').slice(0, 16),
+        starHits: Math.max(0, Math.floor(Number(r.star_hits) || 0))
+      };
+    }
+  }
+  return {
+    standard: strip(stdRaw),
+    tuned: strip(tunedRaw),
+    myBest
+  };
+}
+
+async function handleGetRiderLeaderboard(request, env, cors) {
+  const emptyRes = { ok: true, standard: [], tuned: [], myBest: { standard: null, tuned: null } };
+  if (!env || !env.DB) {
+    return Response.json(emptyRes, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+  await ensureSchema(env);
+  try {
+    let myUid = '';
+    if (authReady(env)) {
+      const sess = await readSession(request, env);
+      if (sess && sess.uid && !sess.expiredByNewLogin) {
+        myUid = sess.uid;
+      }
+    }
+    const data = await queryRiderLeaderboards(env, myUid);
+    return Response.json({ ok: true, ...data }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  } catch (e) {
+    return Response.json(emptyRes, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+}
+
+async function handlePostRiderRecord(request, env, cors, helpers = {}) {
+  const sess = await readSession(request, env);
+  if (!sess || !sess.uid) {
+    return Response.json({ ok: false, error: 'unauthorized', msg: '물섬 라이더는 회원만 참가할 수 있어요.' }, { status: 401, headers: cors });
+  }
+  if (sess.expiredByNewLogin) {
+    return Response.json({ ok: false, error: 'session_replaced' }, { status: 401, headers: cors });
+  }
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
+  }
+  const mode = body && body.mode === 'tuned' ? 'tuned' : (body && body.mode === 'standard' ? 'standard' : '');
+  if (!mode) {
+    return Response.json({ ok: false, error: 'invalid_mode' }, { status: 400, headers: cors });
+  }
+  const timeMs = Math.round(Number(body && body.timeMs) || 0);
+  const gatesPassed = Math.floor(Number(body && body.gatesPassed) || 0);
+  const totalGates = Math.floor(Number(body && body.totalGates) || 16);
+  const minReqGates = Math.max(6, Math.floor(totalGates * 0.45));
+  if (!Number.isFinite(timeMs) || timeMs < 16000 || timeMs > 600000 || gatesPassed < minReqGates || totalGates < 10) {
+    return Response.json({ ok: false, error: 'invalid_record' }, { status: 400, headers: cors });
+  }
+  const validSp = new Set(['shark', 'manta', 'seal', 'puffer', 'turtle']);
+  const fishSpecies = validSp.has(body && body.fishSpecies) ? body.fishSpecies : 'shark';
+  const rawFishName = String((body && body.fishName) || '내 물고기').trim().slice(0, 8);
+  const fishName = filterName(rawFishName, '내 물고기', 8) || '내 물고기';
+  const starHits = Math.max(0, Math.min(120, Math.floor(Number(body && body.starHits) || 0)));
+
+  await ensureSchema(env);
+  const userRow = await getUser(env, sess.uid);
+  const rawNick = (userRow && userRow.nickname) ? String(userRow.nickname).trim() : String((body && body.nickname) || '윤슬다이버').trim();
+  const nickname = filterName(rawNick, '윤슬다이버', 12) || '윤슬다이버';
+
+  const prevRow = await env.DB.prepare(
+    'SELECT best_ms FROM rider_leaderboard WHERE mode = ?1 AND user_id = ?2'
+  ).bind(mode, sess.uid).first();
+
+  const prevBestMs = prevRow ? Math.floor(Number(prevRow.best_ms) || 0) : 0;
+  const isNewPersonalBest = !prevRow || timeMs < prevBestMs;
+  const now = Date.now();
+
+  if (isNewPersonalBest) {
+    await env.DB.prepare(
+      `INSERT INTO rider_leaderboard (mode, user_id, nickname, fish_name, fish_species, best_ms, star_hits, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+       ON CONFLICT(mode, user_id) DO UPDATE SET
+         nickname = excluded.nickname,
+         fish_name = excluded.fish_name,
+         fish_species = excluded.fish_species,
+         best_ms = excluded.best_ms,
+         star_hits = excluded.star_hits,
+         updated_at = excluded.updated_at`
+    ).bind(mode, sess.uid, nickname, fishName, fishSpecies, timeMs, starHits, now).run();
+  } else if (prevRow) {
+    // 별명이 바뀐 경우만 조용히 동기화
+    await env.DB.prepare(
+      'UPDATE rider_leaderboard SET nickname = ?1 WHERE mode = ?2 AND user_id = ?3 AND nickname != ?1'
+    ).bind(nickname, mode, sess.uid).run();
+  }
+
+  const board = await queryRiderLeaderboards(env, sess.uid);
+  const myInfo = board.myBest[mode];
+  const enteredTop10 = Boolean(isNewPersonalBest && myInfo && myInfo.rank >= 1 && myInfo.rank <= 10);
+
+  if (enteredTop10 && helpers && typeof helpers.broadcastRiderLeaderboard === 'function') {
+    const publicBoard = {
+      standard: board.standard.map(({ isMe, ...rest }) => rest),
+      tuned: board.tuned.map(({ isMe, ...rest }) => rest),
+      banner: {
+        mode,
+        rank: myInfo.rank,
+        nickname,
+        fishName,
+        fishSpecies,
+        bestMs: timeMs,
+        at: now
+      }
+    };
+    try {
+      await helpers.broadcastRiderLeaderboard(publicBoard);
+    } catch (e) {}
+  }
+
+  return Response.json({
+    ok: true,
+    mode,
+    timeMs,
+    prevBestMs,
+    isNewPersonalBest,
+    enteredTop10,
+    rank: myInfo ? myInfo.rank : null,
+    standard: board.standard,
+    tuned: board.tuned,
+    myBest: board.myBest
+  }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
 async function handleGetBeachRecords(request, env, cors) {
@@ -5576,6 +5818,8 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/invite/claim' ||
     path === '/api/public-fishes' ||
     path === '/api/beach-records' ||
+    path === '/api/rider/leaderboard' ||
+    path === '/api/rider/record' ||
     path === '/api/main-beach-layout' ||
     path === '/api/inquiry' ||
     path === '/api/fortune-card' ||
@@ -5651,6 +5895,9 @@ export async function handleAuthRoutes(request, env, helpers) {
     if (path === '/api/beach-records' && request.method === 'POST') {
       return handlePostBeachRecords(request, env, cors);
     }
+    if (path === '/api/rider/leaderboard' && request.method === 'GET') {
+      return handleGetRiderLeaderboard(request, env, cors);
+    }
     if (path === '/api/sanctuaries' && request.method === 'GET') {
       return handleGetSanctuaries(request, env, cors);
     }
@@ -5672,6 +5919,9 @@ export async function handleAuthRoutes(request, env, helpers) {
     if (path === '/api/auth/signup/cancel' && request.method === 'POST') return handleCancelSignup(request, env, cors);
     if (path === '/api/profile' && (request.method === 'PUT' || request.method === 'POST')) {
       return handleSaveProfile(request, env, cors);
+    }
+    if (path === '/api/rider/record' && request.method === 'POST') {
+      return handlePostRiderRecord(request, env, cors, helpers);
     }
     return Response.json({ ok: false, error: 'method' }, { status: 405, headers: cors });
   }

@@ -53,7 +53,8 @@ const VALID_SPACES = new Set([
   'coral_garden',
   'blue_cave',
   'kelp_forest',
-  'sea_of_light'
+  'sea_of_light',
+  'mulseom_rider'
 ]);
 
 const VALID_EMOTES = new Set(['wave', 'heart', 'cheer', 'dance', 'cry']);
@@ -116,7 +117,8 @@ const SERVER_SPACE_LABELS = {
   star_abyss: '별빛 심해',
   blue_cave: '푸른 동굴',
   kelp_forest: '해초 숲',
-  sea_of_light: '빛의 바다'
+  sea_of_light: '빛의 바다',
+  mulseom_rider: '물섬 라이더'
 };
 
 const SERVER_SPACE_SHORT_LABELS = {
@@ -128,7 +130,8 @@ const SERVER_SPACE_SHORT_LABELS = {
   star_abyss: '별빛심해',
   blue_cave: '푸른동굴',
   kelp_forest: '해초숲',
-  sea_of_light: '빛의바다'
+  sea_of_light: '빛의바다',
+  mulseom_rider: '라이더'
 };
 
 const MAX_SERVER_ACT_STEPS = 6;
@@ -792,7 +795,36 @@ function publicPeerView(session) {
   };
 }
 
-function publicShellView(sh, viewerKeys = []) {
+function isShellOwnedBySession(sh, session) {
+  if (!sh || !session) return false;
+  const shUid = String(sh.authorUid || '').trim();
+  const sessUid = String(session.memberUid || '').trim();
+  if (shUid) {
+    return Boolean(sessUid && shUid === sessUid);
+  }
+  if (sessUid) return false;
+  const shAnon = String(sh.authorAnonId || '').trim();
+  const sessAnon = String(session.anonymousId || '').trim();
+  if (shAnon) {
+    return Boolean(sessAnon && shAnon === sessAnon);
+  }
+  const requesterKey = session.visitToken || session.id || '';
+  return Boolean(sh.authorKey && requesterKey && String(sh.authorKey) === String(requesterKey));
+}
+
+function buildShellViewerKeys(session) {
+  if (!session) return [];
+  if (session.memberUid) {
+    return [`uid_${session.memberUid}`];
+  }
+  return [
+    session.anonymousId ? `anon_${session.anonymousId}` : '',
+    session.visitToken || '',
+    session.id || ''
+  ].filter(Boolean);
+}
+
+function publicShellView(sh, viewerKeys = [], ownerSession = null) {
   const createdAt = Number(sh.createdAt) || Date.now();
   const likesArr = Array.isArray(sh.likes) ? sh.likes : [];
   const likes = Array.isArray(sh.likes) ? likesArr.length : Math.max(0, Math.floor(Number(sh.likeCount) || 0));
@@ -810,6 +842,7 @@ function publicShellView(sh, viewerKeys = []) {
     author: sh.author ? String(sh.author) : '',
     likes,
     likedByMe,
+    isMine: isShellOwnedBySession(sh, ownerSession),
     createdAt,
     expiresAt: createdAt + SHELL_TTL_MS
   };
@@ -1935,6 +1968,25 @@ export class MulseomRoom extends DurableObject {
       }
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/internal/broadcast-rider-leaderboard') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      if (body && (Array.isArray(body.standard) || Array.isArray(body.tuned))) {
+        this._broadcast({
+          t: 'rider_leaderboard',
+          type: 'rider_leaderboard',
+          standard: Array.isArray(body.standard) ? body.standard : [],
+          tuned: Array.isArray(body.tuned) ? body.tuned : [],
+          banner: body.banner || null,
+          updatedAt: Date.now()
+        });
+      }
+      return Response.json({ ok: true });
+    }
     if (url.pathname === '/internal/evict-member') {
       let body = {};
       try {
@@ -2252,13 +2304,8 @@ export class MulseomRoom extends DurableObject {
       const estIncrement = (!session.isAdmin && !hasCanonical && !(session.memberUid && hasAnon)) ? 1 : 0;
       const todayCount = Math.max(1, (Number(stats && stats.count) || 0) + estIncrement, onlineCount);
 
-      const viewerKeys = [
-        session.visitToken,
-        session.memberUid ? `uid_${session.memberUid}` : '',
-        session.anonymousId ? `anon_${session.anonymousId}` : '',
-        session.id
-      ].filter(Boolean);
-      const visibleShells = allShells.filter(s => s && !s.hidden).map(sh => publicShellView(sh, viewerKeys));
+      const viewerKeys = buildShellViewerKeys(session);
+      const visibleShells = allShells.filter(s => s && !s.hidden).map(sh => publicShellView(sh, viewerKeys, session));
       const peers = [];
       for (const { session: peerSession } of others) {
         if (peerSession.active) {
@@ -2488,15 +2535,9 @@ export class MulseomRoom extends DurableObject {
       if (msg.pose !== undefined) session.pose = sanitizePose(msg.pose);
       ws.serializeAttachment(session);
 
-      // 비회원 상태에서 로그인(memberUid 확정)되었거나 계정이 전환된 경우 먼저 미커밋된 비회원 체류시간을 반영한 뒤 즉시 방문 기록 병합·갱신
-      if (session.memberUid && session.memberUid !== prevMemberUid) {
+      if ((session.memberUid || '') !== prevMemberUid) {
         try {
-          const profileViewerKeys = [
-            `uid_${session.memberUid}`,
-            session.anonymousId ? `anon_${session.anonymousId}` : '',
-            session.visitToken,
-            session.id
-          ].filter(Boolean);
+          const profileViewerKeys = buildShellViewerKeys(session);
           const roomShellsNow = await this._loadRoomShells(now);
           const myLikedRoomShellIds = [];
           if (Array.isArray(roomShellsNow) && profileViewerKeys.length > 0) {
@@ -2510,6 +2551,10 @@ export class MulseomRoom extends DurableObject {
           }
           this._safeSend(ws, JSON.stringify({ t: 'shell_likes_sync', ids: myLikedRoomShellIds }));
         } catch (e) {}
+      }
+
+      // 비회원 상태에서 로그인(memberUid 확정)되었거나 계정이 전환된 경우 먼저 미커밋된 비회원 체류시간을 반영한 뒤 즉시 방문 기록 병합·갱신
+      if (session.memberUid && session.memberUid !== prevMemberUid) {
         if ((Number(session.pendingFgSec) || 0) > 0) {
           await this._commitPendingFgStay(ws, session, now);
         }
@@ -3321,9 +3366,9 @@ export class MulseomRoom extends DurableObject {
         }
       }
 
-      const pubShell = publicShellView(shell);
-      this._safeSend(ws, JSON.stringify({ t: 'shell_drop_ack', shell: pubShell }));
-      this._broadcast({ t: 'shell_drop', shell: pubShell }, null, ws);
+      const pubShell = publicShellView(shell, buildShellViewerKeys(session), session);
+      this._safeSend(ws, JSON.stringify({ t: 'shell_drop_ack', shell: { ...pubShell, isMine: true } }));
+      this._broadcast({ t: 'shell_drop', shell: { ...pubShell, isMine: false } }, null, ws);
       return;
     }
 
@@ -3340,8 +3385,7 @@ export class MulseomRoom extends DurableObject {
       if (!target) return;
 
       // 편지가 담긴 가리비는 작성자 본인만 직접 수거 가능 (타인의 편지는 24시간 유지 또는 신고/운영자 처리)
-      const requesterKey = session.visitToken || session.id;
-      if (target.message && target.authorKey && target.authorKey !== requesterKey) {
+      if (target.message && !isShellOwnedBySession(target, session)) {
         return;
       }
 
@@ -3411,16 +3455,10 @@ export class MulseomRoom extends DurableObject {
       const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
       if (!cleanId) return;
 
-      const likerKey = (session.memberUid ? `uid_${session.memberUid}` : '')
-        || (session.anonymousId ? `anon_${session.anonymousId}` : '')
-        || session.visitToken
-        || session.id;
-      const viewerKeys = [
-        session.memberUid ? `uid_${session.memberUid}` : '',
-        session.anonymousId ? `anon_${session.anonymousId}` : '',
-        session.visitToken,
-        session.id
-      ].filter(Boolean);
+      const likerKey = session.memberUid
+        ? `uid_${session.memberUid}`
+        : ((session.anonymousId ? `anon_${session.anonymousId}` : '') || session.visitToken || session.id);
+      const viewerKeys = buildShellViewerKeys(session);
 
       const shells = await this._loadRoomShells(now);
       const target = shells.find(s => s && s.id === cleanId && s.message && !s.hidden);
@@ -3631,10 +3669,27 @@ export default {
           })
         );
       };
+      const broadcastRiderLeaderboard = async payload => {
+        if (!env || !env.ROOMS) return;
+        await Promise.all(
+          CHANNEL_DEFS.map(async ch => {
+            try {
+              const cid = env.ROOMS.idFromName(ch.id);
+              const cstub = env.ROOMS.get(cid);
+              await cstub.fetch('https://internal/internal/broadcast-rider-leaderboard', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload || {})
+              });
+            } catch (e) {}
+          })
+        );
+      };
       const authRes = await handleAuthRoutes(request, env, {
         isOriginAllowed,
         corsHeaders,
-        broadcastMainBeachLayout
+        broadcastMainBeachLayout,
+        broadcastRiderLeaderboard
       });
       if (authRes) return authRes;
     }

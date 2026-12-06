@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=733" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=734" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=733" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=734" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=733" />
+  <link rel="manifest" href="manifest.json?v=734" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=733').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=734').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=733" />
+  <link rel="stylesheet" href="css/style.css?v=734" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=733" />
-  <link rel="preload" as="script" href="js/i18n.js?v=733" />
-  <link rel="preload" as="script" href="js/online.js?v=733" />
-  <link rel="preload" as="script" href="js/auth.js?v=733" />
-  <link rel="preload" as="script" href="js/sound.js?v=733" />
+  <link rel="preload" as="script" href="js/config.js?v=734" />
+  <link rel="preload" as="script" href="js/i18n.js?v=734" />
+  <link rel="preload" as="script" href="js/online.js?v=734" />
+  <link rel="preload" as="script" href="js/auth.js?v=734" />
+  <link rel="preload" as="script" href="js/sound.js?v=734" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=733" />
-  <link rel="preload" as="script" href="js/world.js?v=733" />
+  <link rel="preload" as="script" href="js/character.js?v=734" />
+  <link rel="preload" as="script" href="js/world.js?v=734" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -3986,6 +3986,14 @@
       box-shadow:
         0 24px 56px rgba(3, 12, 26, 0.54),
         inset 0 1px 0 rgba(186, 230, 253, 0.16);
+      padding-bottom: 16px;
+    }
+    #sanctuary-guestbook-sub {
+      word-break: keep-all;
+      line-height: 1.42;
+      font-size: 12px;
+      color: rgba(186, 230, 253, 0.82);
+      margin-top: 3px;
     }
     .gb-tabs {
       display: grid;
@@ -4034,6 +4042,58 @@
     .gb-tab-badge.hidden {
       display: none !important;
     }
+    .wave-subfilter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 12px;
+    }
+    .wave-subfilter-pill {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.20);
+      background: rgba(8, 22, 40, 0.52);
+      color: rgba(186, 230, 253, 0.78);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .wave-subfilter-pill.active {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(125, 211, 252, 0.56);
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .wave-subfilter-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      height: 17px;
+      border-radius: 999px;
+      background: rgba(15, 32, 54, 0.65);
+      color: #bae6fd;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .wave-subfilter-pill.active .wave-subfilter-count {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+    .wave-subfilter-heart {
+      color: #7dd3fc;
+      font-size: 11px;
+      line-height: 1;
+    }
     .wave-thanks-banner {
       padding: 9px 12px;
       margin-bottom: 10px;
@@ -4046,12 +4106,12 @@
       text-align: center;
     }
     .wave-letter-card {
-      padding: 14px;
+      padding: 15px 16px;
       margin-bottom: 12px;
       border-radius: 16px;
-      background: rgba(14, 38, 66, 0.64);
-      border: 1px solid rgba(125, 211, 252, 0.20);
-      box-shadow: 0 8px 22px rgba(4, 14, 28, 0.24);
+      background: rgba(13, 33, 56, 0.68);
+      border: 1px solid rgba(125, 211, 252, 0.18);
+      box-shadow: 0 8px 22px rgba(4, 14, 28, 0.22);
       text-align: left;
     }
     .wave-letter-meta {
@@ -4060,94 +4120,140 @@
       justify-content: space-between;
       gap: 8px;
       font-size: 11px;
-      color: rgba(186, 230, 253, 0.76);
-      margin-bottom: 6px;
+      color: rgba(186, 230, 253, 0.74);
+    }
+    .wave-letter-meta-left {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+    }
+    .wave-mine-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      color: #e0f2fe;
+      font-size: 10.5px;
+      font-weight: 700;
     }
     .wave-letter-topic {
-      display: inline-block;
-      padding: 2px 8px;
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.22);
-      color: #bae6fd;
+      background: rgba(45, 212, 191, 0.16);
+      color: #99f6e4;
+      font-size: 10.5px;
       font-weight: 700;
-      margin-right: 6px;
     }
     .wave-letter-msg {
-      font-size: 13.5px;
+      font-size: 14.5px;
       line-height: 1.55;
       color: #f8fafc;
-      font-weight: 600;
-      margin-bottom: 10px;
+      font-weight: 700;
+      margin: 6px 0 12px;
       word-break: keep-all;
+      white-space: pre-line;
     }
-    .wave-reply-item {
-      padding: 10px 12px;
-      margin-top: 8px;
-      border-radius: 0 12px 12px 0;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(125, 211, 252, 0.14);
-      border-left: 2.5px solid #38bdf8;
+    .wave-comment-list {
+      border-top: 1px solid rgba(148, 197, 235, 0.14);
+      padding-top: 10px;
     }
-    .wave-reply-item.is-upa {
-      background: rgba(45, 212, 191, 0.11);
-      border-color: rgba(94, 234, 212, 0.24);
-      border-left: 2.5px solid #5eead4;
+    .wave-comment-count {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: rgba(186, 230, 253, 0.72);
+      margin-bottom: 6px;
     }
-    .wave-reply-head {
+    .wave-comment-item {
+      background: transparent;
+      border: none;
+      padding: 9px 2px;
+    }
+    .wave-comment-item + .wave-comment-item {
+      border-top: 1px solid rgba(148, 197, 235, 0.09);
+    }
+    .wave-comment-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      font-size: 11px;
-      color: rgba(224, 242, 254, 0.78);
-      margin-bottom: 4px;
+      gap: 8px;
     }
-    .wave-reply-author {
+    .wave-comment-meta-left {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+    }
+    .wave-comment-arrow {
+      font-size: 12px;
+      line-height: 1;
+      color: rgba(125, 211, 252, 0.62);
+      flex-shrink: 0;
+    }
+    .wave-comment-author {
+      font-size: 12px;
       font-weight: 800;
       color: #bae6fd;
     }
-    .wave-reply-item.is-upa .wave-reply-author {
+    .wave-comment-author.is-npc {
       color: #99f6e4;
     }
     .wave-npc-tag {
-      display: inline-block;
-      margin-left: 6px;
+      display: inline-flex;
+      align-items: center;
       font-size: 10px;
       font-weight: 700;
       padding: 1.5px 6px;
       border-radius: 999px;
-      background: rgba(45, 212, 191, 0.22);
+      background: rgba(45, 212, 191, 0.20);
       color: #ccfbf1;
-      vertical-align: middle;
     }
-    .wave-reply-text {
-      font-size: 12.5px;
+    .wave-comment-time {
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.78);
+    }
+    .wave-comment-body {
+      padding-left: 16px;
+      margin-top: 4px;
+      font-size: 13px;
       line-height: 1.52;
-      color: #f1f5f9;
+      color: #e2e8f0;
       word-break: keep-all;
+      white-space: pre-line;
     }
-    .wave-reply-actions {
+    .wave-comment-trans-wrap {
+      padding-left: 16px;
+      margin-top: 4px;
+    }
+    .wave-comment-subactions {
+      padding-left: 16px;
+      margin-top: 4px;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      margin-top: 8px;
+      gap: 10px;
     }
     .wave-thank-btn {
-      padding: 4px 11px;
+      flex-shrink: 0;
+      padding: 3px 9px;
       border-radius: 999px;
-      border: 1px solid rgba(125, 211, 252, 0.44);
-      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      background: rgba(56, 189, 248, 0.10);
       color: #bae6fd;
       font-size: 11px;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
       transition: all 0.16s ease;
     }
     .wave-thank-btn.thanked {
-      background: linear-gradient(135deg, #38bdf8, #0284c7);
-      color: #ffffff;
-      border-color: transparent;
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #f0f9ff;
       opacity: 1;
     }
     .wave-thank-btn:disabled:not(.thanked) {
@@ -4157,21 +4263,24 @@
     .wave-thank-btn.thanked:disabled {
       cursor: default;
     }
-    .wave-report-btn {
-      padding: 4px 8px;
-      border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: transparent;
-      color: rgba(203, 213, 225, 0.72);
-      font-size: 10.5px;
+    .wave-report-link {
+      padding: 0;
+      border: none;
+      background: none;
+      color: rgba(148, 163, 184, 0.68);
+      font-size: 11px;
       cursor: pointer;
     }
+    .wave-report-link:hover {
+      color: rgba(226, 232, 240, 0.92);
+    }
     .wave-waiting-note {
-      font-size: 11.5px;
-      line-height: 1.45;
-      color: rgba(186, 230, 253, 0.82);
-      padding: 6px 2px 0;
-      border-top: 1px dashed rgba(125, 211, 252, 0.18);
+      font-size: 12px;
+      line-height: 1.48;
+      color: rgba(186, 230, 253, 0.76);
+      padding: 4px 2px 2px;
+      border-top: none;
+      word-break: keep-all;
     }
     .guestbook-item-card {
       background: rgba(14, 38, 66, 0.60);
@@ -4189,50 +4298,50 @@
       font-size: 13px;
       line-height: 1.55;
     }
-    #sanctuary-guestbook-modal .panel-footer {
-      justify-content: flex-end;
-    }
-    .wave-sent-section {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px dashed rgba(125, 211, 252, 0.22);
-    }
-    .wave-sent-heading {
-      font-size: 12px;
-      font-weight: 800;
-      color: #bae6fd;
-      margin: 0 0 8px 2px;
-      text-align: left;
-    }
     .wave-sent-card {
-      padding: 11px 13px;
-      margin-bottom: 8px;
-      border-radius: 14px;
-      background: rgba(12, 34, 58, 0.56);
+      padding: 13px 15px;
+      margin-bottom: 10px;
+      border-radius: 15px;
+      background: rgba(13, 33, 56, 0.62);
       border: 1px solid rgba(125, 211, 252, 0.18);
       text-align: left;
     }
     .wave-sent-origin {
-      font-size: 11.5px;
-      color: rgba(186, 230, 253, 0.72);
-      margin-bottom: 5px;
-      white-space: nowrap;
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(186, 230, 253, 0.76);
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(148, 197, 235, 0.12);
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
+      word-break: keep-all;
+    }
+    .wave-sent-reply-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
     }
     .wave-sent-reply {
-      font-size: 12.8px;
-      line-height: 1.5;
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 13.2px;
+      line-height: 1.52;
       color: #f8fafc;
       font-weight: 600;
       word-break: keep-all;
+      white-space: pre-line;
     }
     .wave-sent-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-top: 7px;
+      margin-top: 9px;
+      padding-left: 18px;
       font-size: 11px;
       color: rgba(186, 230, 253, 0.68);
     }
@@ -4248,9 +4357,9 @@
       font-weight: 700;
     }
     .wave-sent-status.is-thanked {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(2, 132, 199, 0.34));
-      border-color: rgba(125, 211, 252, 0.56);
-      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #f0f9ff;
     }
     .my-fish-bond-meta {
       display: block;
@@ -7723,7 +7832,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=733').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=734').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -8946,7 +9055,7 @@
             <div class="spots-sea-group">
               <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=733" alt="메인 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=734" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -8960,7 +9069,7 @@
 
               <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=733" alt="프라이빗 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=734" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -8974,7 +9083,7 @@
 
               <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=733" alt="심해 안식처" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=734" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -8989,7 +9098,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=733" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=734" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -9777,9 +9886,6 @@
       </div>
       <div id="wave-reply-list" class="sanctuary-guestbook-list"></div>
       <div id="sanctuary-guestbook-list" class="sanctuary-guestbook-list hidden"></div>
-      <div class="panel-footer">
-        <button id="close-sanctuary-guestbook-footer-btn" class="secondary-big-btn title-font" type="button" data-i18n="common.close">닫기</button>
-      </div>
     </div>
   </div>
 
@@ -10169,10 +10275,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=733"></script>
-  <script src="js/i18n.js?v=733"></script>
-  <script src="js/online.js?v=733"></script>
-  <script src="js/auth.js?v=733"></script>
+  <script src="js/config.js?v=734"></script>
+  <script src="js/i18n.js?v=734"></script>
+  <script src="js/online.js?v=734"></script>
+  <script src="js/auth.js?v=734"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -10195,23 +10301,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=733"></script>
+  <script src="js/sound.js?v=734"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=733"></script>
+  <script src="js/character.js?v=734"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=733"></script>
+  <script src="js/world.js?v=734"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=733"></script>
+  <script src="js/species_data.js?v=734"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=733"></script>
+  <script src="js/creatures.js?v=734"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=733"></script>
-  <script src="js/features/mulseom-rider.js?v=733"></script>
+  <script src="js/features/ocean-lounge.js?v=734"></script>
+  <script src="js/features/mulseom-rider.js?v=734"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=733"></script>
-  <script src="js/main.js?v=733"></script>
+  <script src="js/features/cinematic-intro.js?v=734"></script>
+  <script src="js/main.js?v=734"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -10404,7 +10510,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=733').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=734').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {
