@@ -227,29 +227,39 @@
     bgmPlayEpoch: 0,
     bgmFadeOutTimer: null,
     bgmLifecycleBound: false,
-    bgmLastSyncSig: ''
+    bgmLastSyncSig: '',
+    recBusGain: null,
+    recBusCtx: null
   };
 
   const riderCapture = {
     mode: 'photo', // 'photo' | 'video'
     recording: false,
+    recMode: 'direct', // 'direct' | 'composite'
     recorder: null,
     chunks: [],
     mimeType: 'video/mp4',
     startMs: 0,
     timerInterval: null,
+    stopGuardTimer: null,
+    stopFinalized: false,
+    _discardOnStop: false,
     compCanvas: null,
     compCtx: null,
     overlayCanvas: null,
     overlayCtx: null,
     overlayKey: '',
+    overlayTex: null,
+    overlayMat: null,
+    overlayGeo: null,
+    overlayScene: null,
+    overlayCam: null,
     stream: null,
     videoTrack: null,
     manualFrames: false,
     nextFrameMs: 0,
     audioDest: null,
-    bgmTap: null,
-    rushTap: null
+    recBusTap: null
   };
 
   let dom = null;
@@ -406,6 +416,23 @@
     return Boolean(app && app.sound && (app.sound.enabled === false || app.sound.userMuted));
   }
 
+  // 주행 중 결승선 골인 등으로 bgmGain이 교체되어도 녹화 오디오가 끊기지 않도록 유지하는 영구 녹음 전용 믹스 버스
+  function ensureRiderRecBusGain(ctx) {
+    const c = ctx || getAudioCtx();
+    if (!c || c.state === 'closed') return null;
+    if (!riderAudio.recBusGain || riderAudio.recBusCtx !== c) {
+      try {
+        const bus = c.createGain();
+        bus.gain.value = 1.0;
+        riderAudio.recBusGain = bus;
+        riderAudio.recBusCtx = c;
+      } catch (e) {
+        return null;
+      }
+    }
+    return riderAudio.recBusGain;
+  }
+
   function startRushAudioLoop() {
     if (isSoundMuted()) return;
     const ctx = getAudioCtx();
@@ -443,6 +470,10 @@
       bp.connect(lp);
       lp.connect(gain);
       gain.connect(ctx.destination);
+      const recBus = ensureRiderRecBusGain(ctx);
+      if (recBus) {
+        try { gain.connect(recBus); } catch (e) {}
+      }
       src.start();
 
       riderAudio.rushSource = src;
@@ -475,6 +506,9 @@
     if (riderAudio.rushSource) {
       try { riderAudio.rushSource.stop(); } catch (e) {}
       try { riderAudio.rushSource.disconnect(); } catch (e) {}
+    }
+    if (riderAudio.rushGain) {
+      try { riderAudio.rushGain.disconnect(); } catch (e) {}
     }
     riderAudio.rushSource = null;
     riderAudio.rushFilter = null;
@@ -681,6 +715,10 @@
         g.gain.linearRampToValueAtTime(Math.max(0.0001, targetVol), now + Math.max(0.04, fadeSec));
         src.connect(g);
         g.connect(curCtx.destination);
+        const recBus = ensureRiderRecBusGain(curCtx);
+        if (recBus) {
+          try { g.connect(recBus); } catch (e) {}
+        }
         src.start(now);
 
         riderAudio.bgmSource = src;
@@ -870,8 +908,9 @@
       body.mulseom-rider-mode #video-rec-banner {
         z-index: 1320 !important;
       }
+      body.mulseom-rider-mode #fish-toast,
       body.mulseom-rider-mode #toast {
-        z-index: 1400 !important;
+        z-index: 5200 !important;
       }
 
       /* 라이더 대기실 내 캐릭터 옷장 & 내 물고기 꾸미기 서랍 열림 시 레이어 정렬 */
@@ -9021,13 +9060,13 @@
 
   function drawRiderVideoWatermarkOverlay(w, h) {
     const oCtx = riderCapture.overlayCtx;
-    if (!oCtx) return;
+    if (!oCtx) return false;
     const diverName = (app && app.player && app.player.config && app.player.config.name) || '윤슬다이버';
     const subKey = (phase === 'result' && lastFinishedSummary)
       ? `res|${lastFinishedSummary.rank}|${lastFinishedSummary.finalMs}`
       : `${phase}|${selectedMode}|${selectedFishId}`;
     const key = `tl2|${w}x${h}|${diverName}|${subKey}`;
-    if (riderCapture.overlayKey === key) return;
+    if (riderCapture.overlayKey === key) return false;
     riderCapture.overlayKey = key;
 
     oCtx.clearRect(0, 0, w, h);
@@ -9060,10 +9099,172 @@
       oCtx.fillText('mulseom.pages.dev', padX, line2Y);
     }
     oCtx.restore();
+    return true;
+  }
+
+  function isRiderMobileDevice() {
+    let ua = '';
+    let touchPoints = 0;
+    try {
+      ua = String((navigator && navigator.userAgent) || '');
+      touchPoints = Number((navigator && navigator.maxTouchPoints) || 0);
+    } catch (e) {}
+    const minSide = Math.min(window.innerWidth || 1024, window.innerHeight || 768);
+    return Boolean(
+      minSide <= 820 ||
+      /iPhone|iPad|iPod|Android/i.test(ua) ||
+      (/Macintosh/i.test(ua) && touchPoints > 1)
+    );
+  }
+
+  function isRiderMobileWebKit() {
+    let ua = '';
+    let touchPoints = 0;
+    try {
+      ua = String((navigator && navigator.userAgent) || '');
+      touchPoints = Number((navigator && navigator.maxTouchPoints) || 0);
+    } catch (e) {}
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) return true;
+    return Boolean(
+      isRiderMobileDevice() &&
+      /AppleWebKit/i.test(ua) &&
+      !/Chrome\/|CriOS\/|FxiOS\/|EdgiOS\/|SamsungBrowser\//i.test(ua)
+    );
+  }
+
+  function openRiderCanvasStream(canvas, preferAuto30) {
+    const capFn = canvas && (canvas.captureStream || canvas.mozCaptureStream || canvas.webkitCaptureStream);
+    if (!capFn) return null;
+
+    if (!preferAuto30) {
+      try {
+        if (typeof window.CanvasCaptureMediaStreamTrack !== 'undefined' &&
+            typeof window.CanvasCaptureMediaStreamTrack.prototype.requestFrame === 'function') {
+          const manualStream = capFn.call(canvas, 0);
+          const vt = manualStream && manualStream.getVideoTracks ? manualStream.getVideoTracks()[0] : null;
+          if (vt && typeof vt.requestFrame === 'function') {
+            return { stream: manualStream, manual: true };
+          }
+          if (manualStream && manualStream.getTracks) {
+            manualStream.getTracks().forEach(t => { try { t.stop(); } catch (e2) {} });
+          }
+        }
+      } catch (e) {}
+    }
+
+    try {
+      const autoStream = capFn.call(canvas, 30);
+      if (autoStream) return { stream: autoStream, manual: false };
+    } catch (e) {}
+    try {
+      const fallbackStream = capFn.call(canvas);
+      if (fallbackStream) return { stream: fallbackStream, manual: false };
+    } catch (e) {}
+    return null;
+  }
+
+  function attachRiderDirectOverlayTexture(overlayCanvas) {
+    const THREE = window.THREE;
+    if (!THREE || !riderCapture.overlayMat || !overlayCanvas) return;
+    if (riderCapture.overlayTex) {
+      try { riderCapture.overlayTex.dispose(); } catch (e) {}
+    }
+    const tex = new THREE.CanvasTexture(overlayCanvas);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    riderCapture.overlayTex = tex;
+    riderCapture.overlayMat.map = tex;
+    riderCapture.overlayMat.needsUpdate = true;
+  }
+
+  function setupRiderDirectOverlay(glCanvas) {
+    const THREE = window.THREE;
+    if (!THREE || !app || !app.renderer) throw new Error('three unavailable');
+    const w = Math.max(2, glCanvas.width);
+    const h = Math.max(2, glCanvas.height);
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = w;
+    overlayCanvas.height = h;
+    const overlayCtx = overlayCanvas.getContext('2d');
+    if (!overlayCtx) throw new Error('2d context unavailable');
+
+    riderCapture.overlayCanvas = overlayCanvas;
+    riderCapture.overlayCtx = overlayCtx;
+    riderCapture.overlayKey = '';
+    riderCapture.overlayGeo = new THREE.PlaneGeometry(2, 2);
+    riderCapture.overlayMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false
+    });
+    riderCapture.overlayMat.toneMapped = false;
+
+    const mesh = new THREE.Mesh(riderCapture.overlayGeo, riderCapture.overlayMat);
+    mesh.position.z = -0.5;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 9999;
+
+    riderCapture.overlayScene = new THREE.Scene();
+    riderCapture.overlayScene.add(mesh);
+    riderCapture.overlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    attachRiderDirectOverlayTexture(overlayCanvas);
+  }
+
+  function disposeRiderOverlayPass() {
+    if (riderCapture.overlayTex) {
+      try { riderCapture.overlayTex.dispose(); } catch (e) {}
+      riderCapture.overlayTex = null;
+    }
+    if (riderCapture.overlayMat) {
+      try { riderCapture.overlayMat.dispose(); } catch (e) {}
+      riderCapture.overlayMat = null;
+    }
+    if (riderCapture.overlayGeo) {
+      try { riderCapture.overlayGeo.dispose(); } catch (e) {}
+      riderCapture.overlayGeo = null;
+    }
+    riderCapture.overlayScene = null;
+    riderCapture.overlayCam = null;
+  }
+
+  function renderRiderVideoOverlayPass() {
+    if (
+      riderCapture.recMode !== 'direct' ||
+      !riderCapture.overlayScene ||
+      !riderCapture.overlayCam ||
+      !riderCapture.overlayCanvas ||
+      !app ||
+      !app.renderer
+    ) {
+      return;
+    }
+    const glCanvas = app.renderer.domElement;
+    const needW = Math.max(2, glCanvas.width);
+    const needH = Math.max(2, glCanvas.height);
+    if (riderCapture.overlayCanvas.width !== needW || riderCapture.overlayCanvas.height !== needH) {
+      riderCapture.overlayCanvas.width = needW;
+      riderCapture.overlayCanvas.height = needH;
+      riderCapture.overlayKey = '';
+      attachRiderDirectOverlayTexture(riderCapture.overlayCanvas);
+    }
+    const redrawn = drawRiderVideoWatermarkOverlay(needW, needH);
+    if (redrawn && riderCapture.overlayTex) {
+      riderCapture.overlayTex.needsUpdate = true;
+    }
+
+    const r = app.renderer;
+    const prevAutoClear = r.autoClear;
+    r.autoClear = false;
+    try {
+      r.render(riderCapture.overlayScene, riderCapture.overlayCam);
+    } catch (e) {}
+    r.autoClear = prevAutoClear;
   }
 
   function startRiderVideoRecording() {
-    if (!app || !app.renderer || riderCapture.recording) return;
+    if (!app || !app.renderer || riderCapture.recording || riderCapture.recorder) return;
     const glCanvas = app.renderer.domElement;
     const capFn = glCanvas && (glCanvas.captureStream || glCanvas.mozCaptureStream || glCanvas.webkitCaptureStream);
     if (!capFn || typeof window.MediaRecorder === 'undefined') {
@@ -9078,80 +9279,119 @@
       try { app.sound.playPop(); } catch (e) {}
     }
 
-    const isMob = window.innerWidth <= 820 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-    const maxSide = isMob ? 960 : 1280;
+    const isMob = isRiderMobileDevice();
+    const isWebKitMob = isRiderMobileWebKit();
     const srcW = Math.max(2, glCanvas.width);
     const srcH = Math.max(2, glCanvas.height);
-    const fit = Math.min(1, maxSide / Math.max(srcW, srcH));
-    const compW = Math.max(2, Math.round((srcW * fit) / 2) * 2);
-    const compH = Math.max(2, Math.round((srcH * fit) / 2) * 2);
+    const srcLongSide = Math.max(srcW, srcH);
 
-    const compCanvas = document.createElement('canvas');
-    compCanvas.width = compW;
-    compCanvas.height = compH;
-    const compCtx = compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d');
+    let forcedMode = '';
+    try { forcedMode = String(localStorage.getItem('mulseom_rec_mode') || '').toLowerCase(); } catch (e) {}
+    let recMode = (forcedMode === 'composite' || (forcedMode !== 'direct' && srcLongSide > 1920) || !window.THREE)
+      ? 'composite'
+      : 'direct';
 
-    const overlayCanvas = document.createElement('canvas');
-    overlayCanvas.width = compW;
-    overlayCanvas.height = compH;
-    const overlayCtx = overlayCanvas.getContext('2d');
-
-    riderCapture.compCanvas = compCanvas;
-    riderCapture.compCtx = compCtx;
-    riderCapture.overlayCanvas = overlayCanvas;
-    riderCapture.overlayCtx = overlayCtx;
+    let captureInfo = null;
+    riderCapture.compCanvas = null;
+    riderCapture.compCtx = null;
+    riderCapture.overlayCanvas = null;
+    riderCapture.overlayCtx = null;
     riderCapture.overlayKey = '';
 
-    const prevExp = app.renderer.toneMappingExposure;
-    app.renderer.toneMappingExposure = 0.94;
-    app.renderer.render(riderScene, riderCamera);
-    app.renderer.toneMappingExposure = prevExp;
-
-    drawRiderVideoWatermarkOverlay(compW, compH);
-    compCtx.drawImage(glCanvas, 0, 0, compW, compH);
-    compCtx.drawImage(overlayCanvas, 0, 0);
-
-    const compCapFn = compCanvas.captureStream || compCanvas.mozCaptureStream || compCanvas.webkitCaptureStream;
-    let stream = null;
-    let manualFrames = false;
-    try {
-      if (typeof window.CanvasCaptureMediaStreamTrack !== 'undefined' &&
-          typeof window.CanvasCaptureMediaStreamTrack.prototype.requestFrame === 'function') {
-        stream = compCapFn.call(compCanvas, 0);
-        const vt = stream.getVideoTracks()[0];
-        if (vt && typeof vt.requestFrame === 'function') manualFrames = true;
+    if (recMode === 'direct') {
+      try {
+        riderCapture.recMode = 'direct';
+        setupRiderDirectOverlay(glCanvas);
+        const prevExp = app.renderer.toneMappingExposure;
+        app.renderer.toneMappingExposure = 0.94;
+        app.renderer.render(riderScene, riderCamera);
+        app.renderer.toneMappingExposure = prevExp;
+        renderRiderVideoOverlayPass();
+        // 모바일 WebKit에서는 captureStream(0) 대신 안정적인 captureStream(30) 우선 적용
+        captureInfo = openRiderCanvasStream(glCanvas, isWebKitMob);
+        if (!captureInfo) throw new Error('direct stream failed');
+      } catch (e) {
+        disposeRiderOverlayPass();
+        riderCapture.overlayCanvas = null;
+        riderCapture.overlayCtx = null;
+        captureInfo = null;
+        recMode = 'composite';
       }
-    } catch (e) { stream = null; }
-    if (!stream) {
-      stream = compCapFn.call(compCanvas, 30);
     }
 
-    const tracks = [...stream.getVideoTracks()];
-    riderCapture.videoTrack = tracks[0] || null;
-    riderCapture.manualFrames = manualFrames;
+    if (!captureInfo) {
+      try {
+        riderCapture.recMode = 'composite';
+        const maxSide = isMob ? 960 : 1280;
+        const fit = Math.min(1, maxSide / Math.max(srcW, srcH));
+        const compW = Math.max(2, Math.round((srcW * fit) / 2) * 2);
+        const compH = Math.max(2, Math.round((srcH * fit) / 2) * 2);
 
-    // 라이더 배경음악 및 물살 오디오 트랙 함께 녹음
+        const compCanvas = document.createElement('canvas');
+        compCanvas.width = compW;
+        compCanvas.height = compH;
+        const compCtx = compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d');
+
+        const overlayCanvas = document.createElement('canvas');
+        overlayCanvas.width = compW;
+        overlayCanvas.height = compH;
+        const overlayCtx = overlayCanvas.getContext('2d');
+        if (!compCtx || !overlayCtx) throw new Error('2d unavailable');
+
+        riderCapture.compCanvas = compCanvas;
+        riderCapture.compCtx = compCtx;
+        riderCapture.overlayCanvas = overlayCanvas;
+        riderCapture.overlayCtx = overlayCtx;
+        riderCapture.overlayKey = '';
+
+        const prevExp = app.renderer.toneMappingExposure;
+        app.renderer.toneMappingExposure = 0.94;
+        app.renderer.render(riderScene, riderCamera);
+        app.renderer.toneMappingExposure = prevExp;
+
+        drawRiderVideoWatermarkOverlay(compW, compH);
+        compCtx.drawImage(glCanvas, 0, 0, compW, compH);
+        compCtx.drawImage(overlayCanvas, 0, 0);
+
+        captureInfo = openRiderCanvasStream(compCanvas, true) || openRiderCanvasStream(glCanvas, true);
+        if (!captureInfo) throw new Error('composite stream failed');
+      } catch (e) {
+        cleanupRiderVideoResources();
+        if (typeof app.showToast === 'function') {
+          app.showToast('📷', '영상 스트림을 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+        }
+        return;
+      }
+    }
+
+    const stream = captureInfo.stream;
+    const tracks = [...stream.getVideoTracks()];
+    riderCapture.stream = stream;
+    riderCapture.videoTrack = tracks[0] || null;
+    riderCapture.manualFrames = Boolean(captureInfo.manual && riderCapture.videoTrack && typeof riderCapture.videoTrack.requestFrame === 'function');
+
+    // 라이더 고정 녹음 믹스 버스(recBusGain)를 통해 배경음악이 교체되어도 끊김 없이 녹음
     try {
       const aCtx = getAudioCtx();
       if (aCtx && !isSoundMuted() && typeof aCtx.createMediaStreamDestination === 'function') {
-        const dest = aCtx.createMediaStreamDestination();
-        riderCapture.audioDest = dest;
-        if (riderAudio.bgmGain) {
-          const bTap = aCtx.createGain();
-          bTap.gain.value = 1.0;
-          riderAudio.bgmGain.connect(bTap);
-          bTap.connect(dest);
-          riderCapture.bgmTap = bTap;
+        const recBus = ensureRiderRecBusGain(aCtx);
+        if (recBus) {
+          if (riderAudio.bgmGain && riderAudio.bgmSourceCtx === aCtx) {
+            try { riderAudio.bgmGain.connect(recBus); } catch (e) {}
+          }
+          if (riderAudio.rushGain) {
+            try { riderAudio.rushGain.connect(recBus); } catch (e) {}
+          }
+          const dest = aCtx.createMediaStreamDestination();
+          const tap = aCtx.createGain();
+          tap.gain.value = 1.0;
+          recBus.connect(tap);
+          tap.connect(dest);
+          riderCapture.audioDest = dest;
+          riderCapture.recBusTap = tap;
+          const aTracks = dest.stream.getAudioTracks();
+          if (aTracks && aTracks.length > 0) tracks.push(aTracks[0]);
         }
-        if (riderAudio.rushGain) {
-          const rTap = aCtx.createGain();
-          rTap.gain.value = 1.0;
-          riderAudio.rushGain.connect(rTap);
-          rTap.connect(dest);
-          riderCapture.rushTap = rTap;
-        }
-        const aTracks = dest.stream.getAudioTracks();
-        if (aTracks && aTracks.length > 0) tracks.push(aTracks[0]);
       }
     } catch (e) {}
 
@@ -9183,6 +9423,9 @@
         recorder = new MediaRecorder(stream);
       } catch (e2) {
         cleanupRiderVideoResources();
+        if (typeof app.showToast === 'function') {
+          app.showToast('📷', '영상 녹화를 시작할 수 없어요', '기념사진 촬영을 이용해 주세요.');
+        }
         return;
       }
     }
@@ -9191,6 +9434,8 @@
     riderCapture.mimeType = (recorder && recorder.mimeType) || chosenMime || 'video/mp4';
     riderCapture.recorder = recorder;
     riderCapture.recording = true;
+    riderCapture.stopFinalized = false;
+    riderCapture._discardOnStop = false;
     riderCapture.startMs = performance.now();
     riderCapture.nextFrameMs = 0;
 
@@ -9198,11 +9443,11 @@
       if (ev.data && ev.data.size > 0) riderCapture.chunks.push(ev.data);
     };
     recorder.onstop = () => {
-      finalizeRiderVideoRecording();
+      handleRiderRecorderStopped();
     };
 
     try {
-      recorder.start(1000);
+      recorder.start(500);
     } catch (e) {
       cleanupRiderVideoResources();
       return;
@@ -9231,7 +9476,7 @@
   }
 
   function tickRiderVideoCaptureFrame() {
-    if (!riderCapture.recording || !riderCapture.compCtx || !riderCapture.compCanvas || !app || !app.renderer) return;
+    if (!riderCapture.recording || !app || !app.renderer) return;
     const now = performance.now();
     const interval = 1000 / 30;
     if (riderCapture.nextFrameMs && now + 2 < riderCapture.nextFrameMs) return;
@@ -9240,14 +9485,16 @@
       riderCapture.nextFrameMs = now + interval;
     }
 
-    const glCanvas = app.renderer.domElement;
-    const w = riderCapture.compCanvas.width;
-    const h = riderCapture.compCanvas.height;
     try {
-      drawRiderVideoWatermarkOverlay(w, h);
-      riderCapture.compCtx.drawImage(glCanvas, 0, 0, w, h);
-      if (riderCapture.overlayCanvas) {
-        riderCapture.compCtx.drawImage(riderCapture.overlayCanvas, 0, 0);
+      if (riderCapture.recMode === 'composite' && riderCapture.compCtx && riderCapture.compCanvas) {
+        const glCanvas = app.renderer.domElement;
+        const w = riderCapture.compCanvas.width;
+        const h = riderCapture.compCanvas.height;
+        drawRiderVideoWatermarkOverlay(w, h);
+        riderCapture.compCtx.drawImage(glCanvas, 0, 0, w, h);
+        if (riderCapture.overlayCanvas) {
+          riderCapture.compCtx.drawImage(riderCapture.overlayCanvas, 0, 0);
+        }
       }
       if (riderCapture.manualFrames && riderCapture.videoTrack) {
         riderCapture.videoTrack.requestFrame();
@@ -9261,38 +9508,89 @@
       clearInterval(riderCapture.timerInterval);
       riderCapture.timerInterval = null;
     }
-    if (riderCapture.bgmTap) {
-      try { riderCapture.bgmTap.disconnect(); } catch (e) {}
-      riderCapture.bgmTap = null;
+    if (riderCapture.stopGuardTimer) {
+      clearTimeout(riderCapture.stopGuardTimer);
+      riderCapture.stopGuardTimer = null;
     }
-    if (riderCapture.rushTap) {
-      try { riderCapture.rushTap.disconnect(); } catch (e) {}
-      riderCapture.rushTap = null;
+    const wasDirect = riderCapture.recMode === 'direct' && Boolean(riderCapture.overlayScene);
+    disposeRiderOverlayPass();
+    if (riderCapture.recBusTap) {
+      try { riderCapture.recBusTap.disconnect(); } catch (e) {}
+      riderCapture.recBusTap = null;
     }
     riderCapture.audioDest = null;
     if (riderCapture.videoTrack) {
       try { riderCapture.videoTrack.stop(); } catch (e) {}
       riderCapture.videoTrack = null;
     }
+    riderCapture.stream = null;
+    riderCapture.recorder = null;
     riderCapture.compCanvas = null;
     riderCapture.compCtx = null;
     riderCapture.overlayCanvas = null;
     riderCapture.overlayCtx = null;
     syncRiderCaptureButtonsUI();
+
+    if (wasDirect && isOpen && app && app.renderer && riderScene && riderCamera) {
+      try {
+        const prevExp = app.renderer.toneMappingExposure;
+        app.renderer.toneMappingExposure = 0.94;
+        app.renderer.render(riderScene, riderCamera);
+        app.renderer.toneMappingExposure = prevExp;
+      } catch (e) {}
+    }
+  }
+
+  function handleRiderRecorderStopped() {
+    if (riderCapture.stopFinalized) return;
+    riderCapture.stopFinalized = true;
+    if (riderCapture.stopGuardTimer) {
+      clearTimeout(riderCapture.stopGuardTimer);
+      riderCapture.stopGuardTimer = null;
+    }
+    try {
+      finalizeRiderVideoRecording();
+    } finally {
+      cleanupRiderVideoResources();
+    }
   }
 
   function stopRiderVideoRecording(silentDiscard = false) {
+    if (silentDiscard) {
+      riderCapture._discardOnStop = true;
+    }
     if (!riderCapture.recording) return;
+    riderCapture.recording = false;
     riderCapture._discardOnStop = Boolean(silentDiscard);
+
+    if (riderCapture.timerInterval) {
+      clearInterval(riderCapture.timerInterval);
+      riderCapture.timerInterval = null;
+    }
+    syncRiderCaptureButtonsUI();
+
     const rec = riderCapture.recorder;
-    cleanupRiderVideoResources();
     if (rec && rec.state !== 'inactive') {
+      try {
+        if (typeof rec.requestData === 'function') rec.requestData();
+      } catch (e) {}
+
+      if (riderCapture.stopGuardTimer) clearTimeout(riderCapture.stopGuardTimer);
+      riderCapture.stopGuardTimer = setTimeout(() => {
+        riderCapture.stopGuardTimer = null;
+        handleRiderRecorderStopped();
+      }, 900);
+
       try {
         rec.stop();
         return;
-      } catch (e) {}
+      } catch (e) {
+        handleRiderRecorderStopped();
+        return;
+      }
     }
-    if (!silentDiscard) finalizeRiderVideoRecording();
+
+    handleRiderRecorderStopped();
   }
 
   function finalizeRiderVideoRecording() {
@@ -9300,14 +9598,31 @@
       riderCapture.chunks = [];
       return;
     }
-    if (!app || !riderCapture.chunks || riderCapture.chunks.length === 0) return;
+    if (!app) {
+      riderCapture.chunks = [];
+      return;
+    }
+
+    const chunks = Array.isArray(riderCapture.chunks) ? riderCapture.chunks : [];
+    let totalBytes = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      totalBytes += (chunks[i] && chunks[i].size) ? chunks[i].size : 0;
+    }
+    if (chunks.length === 0 || totalBytes === 0) {
+      riderCapture.chunks = [];
+      if (typeof app.showToast === 'function') {
+        app.showToast('🎬', '영상이 너무 짧아 저장되지 않았어요', '1초 이상 촬영한 뒤 완료를 눌러 주세요.');
+      }
+      return;
+    }
+
     if (app.sound && typeof app.sound.playPop === 'function') {
       try { app.sound.playPop(); } catch (e) {}
     }
 
     const isMp4 = (riderCapture.mimeType || '').indexOf('mp4') !== -1;
     const mime = isMp4 ? 'video/mp4' : 'video/webm';
-    const blob = new Blob(riderCapture.chunks, { type: mime });
+    const blob = new Blob(chunks, { type: mime });
     riderCapture.chunks = [];
 
     app.lastVideoBlob = blob;
@@ -9329,12 +9644,24 @@
 
     const vidEl = document.getElementById('photo-preview-video');
     if (vidEl) {
-      vidEl.src = app.lastVideoUrl;
-      vidEl.classList.remove('hidden');
-      try {
-        const p = vidEl.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch (e) {}
+      if (typeof app._playPreviewVideoWithFallback === 'function') {
+        app._playPreviewVideoWithFallback(vidEl, app.lastVideoUrl);
+      } else {
+        vidEl.muted = false;
+        vidEl.src = app.lastVideoUrl;
+        vidEl.classList.remove('hidden');
+        try { vidEl.currentTime = 0.05; } catch (e) {}
+        try {
+          const p = vidEl.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              vidEl.muted = true;
+              const pm = vidEl.play();
+              if (pm && typeof pm.catch === 'function') pm.catch(() => {});
+            });
+          }
+        } catch (e) {}
+      }
     }
 
     const modal = document.getElementById('photo-modal');
@@ -9424,6 +9751,9 @@
     app.renderer.toneMappingExposure = prevExp;
 
     if (riderCapture.recording) {
+      if (riderCapture.recMode === 'direct') {
+        renderRiderVideoOverlayPass();
+      }
       tickRiderVideoCaptureFrame();
     }
   }

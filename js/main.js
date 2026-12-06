@@ -9092,17 +9092,98 @@ class OceanMetaverseApp {
     }
   }
 
+  _playPreviewVideoWithFallback(vidEl, videoUrl) {
+    if (!vidEl || !videoUrl) return;
+    if (vidEl._unmuteCleanup) {
+      try { vidEl._unmuteCleanup(); } catch (e) {}
+      vidEl._unmuteCleanup = null;
+    }
+    try { vidEl.pause(); } catch (e) {}
+    vidEl._autoMutedFallback = false;
+    vidEl.muted = false;
+    vidEl.defaultMuted = false;
+    vidEl.playsInline = true;
+    vidEl.setAttribute('playsinline', '');
+    vidEl.setAttribute('webkit-playsinline', '');
+    vidEl.src = videoUrl;
+    vidEl.classList.remove('hidden');
+
+    const seekFirstFrame = () => {
+      try {
+        if (vidEl.currentTime < 0.02) vidEl.currentTime = 0.05;
+      } catch (e) {}
+    };
+    if (vidEl.readyState >= 1) {
+      seekFirstFrame();
+    } else {
+      vidEl.addEventListener('loadedmetadata', seekFirstFrame, { once: true });
+    }
+
+    const bindUnmuteOnUserAction = () => {
+      const onVolChange = () => {
+        if (!vidEl.muted) cleanup();
+      };
+      const onTap = () => {
+        setTimeout(() => {
+          if (vidEl._autoMutedFallback && vidEl.muted) {
+            vidEl._autoMutedFallback = false;
+            vidEl.muted = false;
+            try {
+              const p = vidEl.play();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (e) {}
+          }
+          cleanup();
+        }, 30);
+      };
+      const cleanup = () => {
+        vidEl._autoMutedFallback = false;
+        vidEl.removeEventListener('volumechange', onVolChange);
+        vidEl.removeEventListener('click', onTap);
+        vidEl._unmuteCleanup = null;
+      };
+      vidEl.addEventListener('volumechange', onVolChange);
+      vidEl.addEventListener('click', onTap);
+      vidEl._unmuteCleanup = cleanup;
+    };
+
+    const startMutedFallback = () => {
+      vidEl._autoMutedFallback = true;
+      vidEl.muted = true;
+      bindUnmuteOnUserAction();
+      try {
+        const pm = vidEl.play();
+        if (pm && typeof pm.catch === 'function') pm.catch(() => {});
+      } catch (e) {}
+    };
+
+    try {
+      const p = vidEl.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          startMutedFallback();
+        });
+      }
+    } catch (e) {
+      startMutedFallback();
+    }
+  }
+
   _finalizeVideoRecording() {
     this.sound.playPop();
-    if (!this._videoChunks || this._videoChunks.length === 0) return;
+    if (!this._videoChunks || this._videoChunks.length === 0) {
+      this.showToast('🎬', '영상이 너무 짧아 저장되지 않았어요', '1초 이상 촬영한 뒤 완료를 눌러 주세요.');
+      return;
+    }
 
     const mime = this._videoMimeType || 'video/mp4';
     const isMp4 = mime.indexOf('mp4') !== -1;
-    const blob = new Blob(this._videoChunks, { type: isMp4 ? 'video/mp4' : 'video/webm' });
+    const cleanMime = isMp4 ? 'video/mp4' : 'video/webm';
+    const blob = new Blob(this._videoChunks, { type: cleanMime });
     this._videoChunks = [];
     this.lastVideoBlob = blob;
     this.lastVideoExt = isMp4 ? 'mp4' : 'webm';
-    this.lastVideoMime = isMp4 ? 'video/mp4' : 'video/webm';
+    this.lastVideoMime = cleanMime;
 
     if (this.lastVideoUrl) {
       try { URL.revokeObjectURL(this.lastVideoUrl); } catch (e) {}
@@ -9120,12 +9201,7 @@ class OceanMetaverseApp {
 
     const vidEl = document.getElementById('photo-preview-video');
     if (vidEl) {
-      vidEl.src = this.lastVideoUrl;
-      vidEl.classList.remove('hidden');
-      try {
-        const p = vidEl.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch (e) {}
+      this._playPreviewVideoWithFallback(vidEl, this.lastVideoUrl);
     }
 
     document.getElementById('photo-modal').classList.remove('hidden');
@@ -9133,25 +9209,60 @@ class OceanMetaverseApp {
 
   async shareOrDownloadPhoto() {
     if (this.lastCapturedMediaType === 'video' && this.lastVideoBlob && this.lastVideoUrl) {
-      const ext = this.lastVideoExt || 'mp4';
-      const mime = this.lastVideoMime || 'video/mp4';
+      const rawMime = String(this.lastVideoMime || this.lastVideoBlob.type || 'video/mp4').split(';')[0].trim().toLowerCase();
+      const isMp4 = rawMime.indexOf('mp4') !== -1 || (this.lastVideoExt || '') === 'mp4';
+      const cleanMime = isMp4 ? 'video/mp4' : 'video/webm';
+      const ext = isMp4 ? 'mp4' : 'webm';
       const fileName = `${mulseomT('photo.filename_prefix', null, 'MULSEOM_물섬')}_${this.player.config.name}.${ext}`;
+      const cleanBlob = this.lastVideoBlob.type === cleanMime
+        ? this.lastVideoBlob
+        : new Blob([this.lastVideoBlob], { type: cleanMime });
+      const isMobile = this._isMobileVideoDevice();
 
-      if (navigator.canShare && navigator.share) {
+      if (isMobile && navigator.canShare && navigator.share) {
         try {
-          const file = new File([this.lastVideoBlob], fileName, { type: mime });
+          const file = new File([cleanBlob], fileName, { type: cleanMime, lastModified: Date.now() });
           if (navigator.canShare({ files: [file] })) {
-            const shareUrl = this.getMyInviteShareUrl('photo');
-            await navigator.share({
-              title: mulseomT('photo.share_title', 'MULSEOM · 물섬'),
-              text: `${mulseomT('photo.share_video_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 영상 🫧`)}\n${shareUrl}`,
-              files: [file]
-            });
+            // 모바일(iOS Safari / Android)에서는 title·text(URL)를 섞지 않고 순수 파일만 전달해야 '비디오 저장'이 노출됨
+            await navigator.share({ files: [file] });
             return;
           }
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
+      }
+
+      let ua = '';
+      try { ua = String((navigator && navigator.userAgent) || ''); } catch (e) {}
+      const isInAppWebView = isMobile && /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|EverytimeApp|Band\/|Snap|Twitter|MicroMessenger/i.test(ua);
+      const isIOSMobile = isMobile && (
+        /iPhone|iPad|iPod/i.test(ua) ||
+        (/Macintosh/i.test(ua) && Number((navigator && navigator.maxTouchPoints) || 0) > 1)
+      );
+
+      if (isInAppWebView || isIOSMobile) {
+        let openedTab = false;
+        try {
+          const w = window.open(this.lastVideoUrl, '_blank', 'noopener');
+          if (w) openedTab = true;
+        } catch (e) {}
+        if (!openedTab) {
+          try {
+            const link = document.createElement('a');
+            link.href = this.lastVideoUrl;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          } catch (e) {}
+        }
+        this.showToast(
+          '📱',
+          '영상을 길게 누르거나 기본 브라우저에서 열어 저장해 주세요',
+          '앱 내 브라우저에서는 사진첩 직접 저장이 제한될 수 있어요.',
+          4500
+        );
+        return;
       }
 
       const link = document.createElement('a');
