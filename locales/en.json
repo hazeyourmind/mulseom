@@ -3037,5 +3037,8 @@
         }
       }
     }
+  },
+  "news": {
+    "hide_today": "Don't show again today"
   }
 }

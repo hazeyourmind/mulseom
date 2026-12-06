@@ -1,16 +1,36 @@
 // 물섬(MULSEOM) — 폴더 관리형 인스타그램 감성 '물섬 소식' 피드 팝업 모듈
 // - /updates/posts.json 및 /updates/<날짜>/ 이미지 폴더를 읽어 렌더링합니다.
-// - 최신 포스트 id가 아직 확인하지 않은 값일 때만 첫 입장 후 1회 자동 오픈하며,
-//   이미 확인한 사용자에게는 팝업을 띄우지 않고 프로필 > [물섬 소식]에서 언제든 열람할 수 있게 합니다.
+// - 접속 시 기본 자동 노출되며, 우측 하단 '오늘 하루 보지 않기' 선택 시에만 당일(KST 기준) 비노출됩니다.
+// - 내 프로필 > [물섬 소식] 탭에서는 언제든 상시 열람할 수 있으며, 새 포스트 id 기준 미열람 알림 점을 표시합니다.
 (function () {
   'use strict';
 
   const SEEN_STORAGE_KEY = 'mulseom_last_seen_news_id';
+  const HIDE_TODAY_STORAGE_KEY = 'mulseom_news_hide_kst_day';
   let appRef = null;
   let postsCache = null;
   let fetchPromise = null;
   let autoOpenAttempted = false;
   let autoOpenTimer = null;
+
+  function getKstTodayKey() {
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function isHiddenForToday() {
+    try {
+      const saved = String(localStorage.getItem(HIDE_TODAY_STORAGE_KEY) || '').trim();
+      return Boolean(saved && saved === getKstTodayKey());
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function hideForToday() {
+    try {
+      localStorage.setItem(HIDE_TODAY_STORAGE_KEY, getKstTodayKey());
+    } catch (e) {}
+  }
 
   function getLang() {
     try {
@@ -317,6 +337,10 @@
       if (headTitleEl) {
         headTitleEl.textContent = L('물섬 소식', 'Mulseom News', '水の島ニュース');
       }
+      const hideTodayBtnEl = document.getElementById('mnews-hide-today-btn');
+      if (hideTodayBtnEl) {
+        hideTodayBtnEl.textContent = L('오늘 하루 보지 않기', "Don't show again today", '今日はもう表示しない');
+      }
     }
     if (!feedEl) return;
     feedEl.innerHTML = '';
@@ -433,7 +457,11 @@
     }
 
     const posts = await loadPosts(Boolean(opts.reload));
-    if (opts.onlyIfUnread && !hasUnreadLatest(posts)) {
+    if (opts.respectHideToday) {
+      if (!Array.isArray(posts) || posts.length === 0 || isHiddenForToday()) {
+        return false;
+      }
+    } else if (opts.onlyIfUnread && !hasUnreadLatest(posts)) {
       return false;
     }
 
@@ -479,7 +507,7 @@
       autoOpenTimer = null;
       if (autoOpenAttempted) return;
       const posts = await loadPosts(false);
-      if (!hasUnreadLatest(posts)) {
+      if (!Array.isArray(posts) || posts.length === 0 || isHiddenForToday()) {
         autoOpenAttempted = true;
         return;
       }
@@ -489,13 +517,14 @@
         return;
       }
       autoOpenAttempted = true;
-      openModal({ onlyIfUnread: true, silent: true });
+      openModal({ respectHideToday: true, silent: true });
     }, typeof delayMs === 'number' ? delayMs : 900);
   }
 
   function bindEvents() {
     const modal = document.getElementById('mulseom-news-modal');
     const closeBtn = document.getElementById('mnews-close-btn');
+    const hideTodayBtn = document.getElementById('mnews-hide-today-btn');
 
     if (modal && !modal._mnewsBound) {
       modal._mnewsBound = true;
@@ -511,6 +540,14 @@
       closeBtn._mnewsBound = true;
       closeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        closeModal(false);
+      });
+    }
+    if (hideTodayBtn && !hideTodayBtn._mnewsBound) {
+      hideTodayBtn._mnewsBound = true;
+      hideTodayBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideForToday();
         closeModal(false);
       });
     }
@@ -538,6 +575,8 @@
     close: (silent) => closeModal(silent),
     renderInlineFeed: (containerEl, opts) => renderInlineFeed(containerEl, opts),
     syncBadges: () => syncUnreadIndicators(),
+    isHiddenForToday: () => isHiddenForToday(),
+    hideForToday: () => hideForToday(),
     tryAutoOpenOnBoot: () => scheduleAutoOpenCheck(900)
   };
 })();
