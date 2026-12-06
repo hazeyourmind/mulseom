@@ -69,6 +69,8 @@
   let lobbyTurntableYaw = 0; // 기본 정면(0) 응시 고정, 드래그 시에만 회전!
   let lobbyDragActive = false;
   let lobbyDragLastX = 0;
+  let riderSubDrawer = null; // null | 'wardrobe' | 'fish'
+  let lastFishPreviewSig = '';
 
   // 순위 데이터
   const leaderboardData = {
@@ -846,6 +848,80 @@
         z-index: 1400 !important;
       }
 
+      /* 라이더 대기실 내 캐릭터 옷장 & 내 물고기 꾸미기 서랍 열림 시 레이어 정렬 */
+      body.mulseom-rider-mode.mulseom-rider-subdrawer-open #ms-rider-lobby,
+      body.mulseom-rider-mode.mulseom-rider-subdrawer-open #ms-rider-leaderboard,
+      body.mulseom-rider-mode.mulseom-rider-subdrawer-open #ms-rider-top-right,
+      body.mulseom-rider-mode.mulseom-rider-subdrawer-open #ms-rider-live-banner {
+        display: none !important;
+      }
+      body.mulseom-rider-mode.mulseom-rider-subdrawer-open #hud-treasure-stack {
+        display: flex !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        z-index: 1240 !important;
+      }
+      body.mulseom-rider-mode #wardrobe-panel,
+      body.mulseom-rider-mode #sanctuary-fish-custom-drawer {
+        z-index: 1150 !important;
+      }
+      body.mulseom-rider-mode #wardrobe-unlock-modal,
+      body.mulseom-rider-mode #invite-reward-modal,
+      body.mulseom-rider-mode #account-modal {
+        z-index: 1280 !important;
+      }
+      @media (max-width: 768px) {
+        body.mulseom-rider-mode.mulseom-rider-subdrawer-open #ms-rider-showroom-drag {
+          height: 44% !important;
+        }
+      }
+      @media (min-width: 769px) {
+        body.mulseom-rider-mode.mulseom-rider-subdrawer-open #ms-rider-showroom-drag {
+          height: 100% !important;
+          right: 410px !important;
+        }
+      }
+
+      /* 라이더 물고기 꾸미기 전용 내 물고기(아기·청년·성체) 빠른 전환 칩 바 */
+      #ms-rider-fish-slot-strip {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        overflow-x: auto;
+        padding: 2px 0 4px;
+        scrollbar-width: none;
+      }
+      #ms-rider-fish-slot-strip::-webkit-scrollbar { display: none; }
+      #ms-rider-fish-slot-strip.hidden { display: none !important; }
+      .ms-rider-fish-slot-pill {
+        flex: 0 0 auto;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 11.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      }
+      .ms-rider-fish-slot-pill small {
+        font-size: 9.8px;
+        font-weight: 500;
+        opacity: 0.78;
+      }
+      .ms-rider-fish-slot-pill.active {
+        background: rgba(94, 234, 212, 0.24);
+        border-color: rgba(153, 246, 228, 0.72);
+        color: #ffffff;
+      }
+
       #ms-rider-root,
       #ms-rider-guest-modal {
         font-family: var(--font-sans, "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif);
@@ -1488,7 +1564,48 @@
       }
 
       .ms-stats-compact {
-        margin-bottom: 9px;
+        margin-bottom: 7px;
+      }
+      .ms-lobby-custom-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-bottom: 7px;
+      }
+      .ms-lobby-custom-btn {
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 11px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.09);
+        color: rgba(255, 255, 255, 0.94);
+        font-size: 12px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      }
+      .ms-lobby-custom-btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+        border-color: rgba(255, 255, 255, 0.30);
+      }
+      .ms-lobby-custom-btn:active {
+        transform: scale(0.98);
+        background: rgba(255, 255, 255, 0.20);
+      }
+      .ms-lobby-custom-btn svg {
+        width: 14.5px;
+        height: 14.5px;
+        stroke: #99f6e4;
+        fill: none;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
       }
       .ms-std-line {
         font-size: 11.5px;
@@ -2149,6 +2266,22 @@
           <div id="ms-fish-picker" class="ms-fish-picker"></div>
           <div id="ms-stats-panel" class="ms-stats-compact"></div>
 
+          <div class="ms-lobby-custom-row">
+            <button id="ms-lobby-wardrobe-btn" type="button" class="ms-lobby-custom-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3a2.5 2.5 0 0 1 2.5 2.5c0 1.1-.7 2-1.7 2.4L12 9.2l8.6 5a1.5 1.5 0 0 1-.75 2.8H4.15a1.5 1.5 0 0 1-.75-2.8L12 9.2"></path>
+              </svg>
+              <span>캐릭터 꾸미기</span>
+            </button>
+            <button id="ms-lobby-fish-custom-btn" type="button" class="ms-lobby-custom-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3.5 12c2.8-4.2 7.8-5.6 12.6-3.2 1.6-1.3 3.2-2 4.4-1.6-.6 1.8-.6 3.8 0 5.6-1.2.4-2.8-.3-4.4-1.6C11.3 13.6 6.3 12.2 3.5 12z"></path>
+                <circle cx="13.2" cy="10.8" r="1"></circle>
+              </svg>
+              <span id="ms-lobby-fish-custom-lbl">내 물고기 꾸미기</span>
+            </button>
+          </div>
+
           <button id="ms-rider-start-btn" type="button" class="ms-start-btn">출발하기</button>
         </section>
 
@@ -2301,6 +2434,9 @@
       lobbyFishHint: document.getElementById('ms-lobby-fish-hint'),
       fishPicker: document.getElementById('ms-fish-picker'),
       statsPanel: document.getElementById('ms-stats-panel'),
+      lobbyWardrobeBtn: document.getElementById('ms-lobby-wardrobe-btn'),
+      lobbyFishCustomBtn: document.getElementById('ms-lobby-fish-custom-btn'),
+      lobbyFishCustomLbl: document.getElementById('ms-lobby-fish-custom-lbl'),
       startBtn: document.getElementById('ms-rider-start-btn'),
       raceHud: document.getElementById('ms-rider-race-hud'),
       timerEl: document.getElementById('ms-race-timer'),
@@ -2405,6 +2541,19 @@
         renderLeaderboardUI();
       });
     });
+
+    if (dom.lobbyWardrobeBtn) {
+      dom.lobbyWardrobeBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        openRiderCharacterWardrobe();
+      });
+    }
+    if (dom.lobbyFishCustomBtn) {
+      dom.lobbyFishCustomBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        openRiderFishCustomizer();
+      });
+    }
 
     dom.startBtn.addEventListener('click', () => {
       const adults = getMyAdultFishes();
@@ -5203,8 +5352,264 @@
 
   function syncMountVisibilityByCamera() {
     if (riderDiver && riderDiver.group) {
+      if (riderSubDrawer === 'fish') {
+        riderDiver.group.visible = false;
+        return;
+      }
       riderDiver.group.visible = (phase === 'lobby' || phase === 'result' || phase === 'finish_cine') || (cameraMode === 'third');
     }
+  }
+
+  function hookPlayerApplyConfigOnce() {
+    if (!app || !app.player || typeof app.player.applyConfig !== 'function' || app.player._msRiderApplyHooked) return;
+    const origApply = app.player.applyConfig.bind(app.player);
+    app.player._msRiderApplyHooked = true;
+    app.player.applyConfig = function (partial) {
+      const res = origApply(partial);
+      if (isOpen && phase === 'lobby') {
+        syncRiderDiverAppearanceLive();
+      }
+      return res;
+    };
+  }
+
+  function prewarmObjectTextures(rootObj) {
+    if (!app || !app.renderer || !rootObj || typeof app.renderer.initTexture !== 'function') return;
+    try {
+      rootObj.traverse(obj => {
+        if ((obj.isMesh || obj.isPoints || obj.isSprite) && obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (m && m.map) { try { app.renderer.initTexture(m.map); } catch (e) {} }
+            if (m && m.emissiveMap) { try { app.renderer.initTexture(m.emissiveMap); } catch (e) {} }
+          }
+        }
+      });
+    } catch (e) {}
+  }
+
+  function syncRiderDiverAppearanceLive() {
+    if (!app || !app.player || !app.player.config || !riderDiver || typeof riderDiver.applyConfig !== 'function') return;
+    try {
+      riderDiver.applyConfig(Object.assign({}, app.player.config));
+      prewarmObjectTextures(riderDiver.group);
+    } catch (e) {}
+  }
+
+  function ensureRiderFishSlotStrip() {
+    const drawerCard = document.querySelector('#sanctuary-fish-custom-drawer .sanct-custom-drawer-card');
+    const drawerHead = document.querySelector('#sanctuary-fish-custom-drawer .sanct-custom-drawer-head');
+    if (!drawerCard || !drawerHead) return null;
+    let strip = document.getElementById('ms-rider-fish-slot-strip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'ms-rider-fish-slot-strip';
+      strip.className = 'hidden';
+      drawerHead.insertAdjacentElement('afterend', strip);
+    }
+    return strip;
+  }
+
+  function renderRiderFishSlotStrip() {
+    const strip = ensureRiderFishSlotStrip();
+    if (!strip) return;
+    if (!isOpen || riderSubDrawer !== 'fish' || !app) {
+      strip.classList.add('hidden');
+      return;
+    }
+    const allList = Array.isArray(app.myCustomFishes) ? app.myCustomFishes : [];
+    const entries = [];
+    for (let i = 0; i < allList.length; i++) {
+      const f = allList[i];
+      if (f && f.stage !== 'egg' && !f.justHatchedOnCradle) {
+        entries.push({ fish: f, idx: i });
+      }
+    }
+    if (entries.length <= 1) {
+      strip.classList.add('hidden');
+      return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML = '';
+    const stageKo = { baby: '아기', youth: '청년', adult: '성체' };
+    entries.forEach(({ fish, idx }) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ms-rider-fish-slot-pill' + (app.selectedMyFishIndex === idx ? ' active' : '');
+      const nm = fish.name || (SPECIES_LABELS_KO[fish.species] || '내 물고기');
+      const st = stageKo[fish.stage] || '단짝';
+      btn.innerHTML = `<span>${nm}</span><small>· ${st}</small>`;
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (app.selectedMyFishIndex === idx) return;
+        if (app.sound && typeof app.sound.playPop === 'function') app.sound.playPop();
+        app.selectedMyFishIndex = idx;
+        if (fish.stage === 'adult') {
+          selectedFishId = fish.id;
+        }
+        app.fishCustomPreviewOverrides = {
+          fishId: fish.id,
+          bodyColor: fish.bodyColor,
+          finColor: fish.finColor,
+          eyeStyle: fish.eyeStyle || 'sparkle',
+          pattern: fish.pattern,
+          finShape: fish.finShape,
+          accessory: fish.accessory,
+          aura: fish.aura
+        };
+        app._fishCustomInitialSnapshot = Object.assign({ name: fish.name || '' }, app.fishCustomPreviewOverrides);
+        if (fish.stage === 'baby' && app.activeMyFishCustomTab !== 'color' && app.activeMyFishCustomTab !== 'manage') {
+          app.activeMyFishCustomTab = 'color';
+        } else if (fish.stage === 'youth' && app.activeMyFishCustomTab === 'adult') {
+          app.activeMyFishCustomTab = 'youth';
+        }
+        if (typeof app._renderMyFishModal === 'function') {
+          app._renderMyFishModal();
+        }
+        syncRiderFishCustomPreviewLive(true);
+      });
+      strip.appendChild(btn);
+    });
+  }
+
+  function syncRiderFishCustomPreviewLive(forceRebuild = false) {
+    if (!isOpen || riderSubDrawer !== 'fish' || !app || !swimBankPivot) return;
+    renderRiderFishSlotStrip();
+    const fish = (app.myCustomFishes || [])[app.selectedMyFishIndex];
+    if (!fish || fish.stage === 'egg') return;
+
+    const ov = (app.fishCustomPreviewOverrides && app.fishCustomPreviewOverrides.fishId === fish.id)
+      ? app.fishCustomPreviewOverrides
+      : null;
+    const renderSpec = ov ? Object.assign({}, fish, ov) : Object.assign({}, fish);
+    const sig = [
+      renderSpec.id || '',
+      renderSpec.species || 'shark',
+      renderSpec.stage || 'adult',
+      renderSpec.bodyColor || '',
+      renderSpec.finColor || '',
+      renderSpec.eyeStyle || 'sparkle',
+      renderSpec.pattern || '',
+      renderSpec.finShape || '',
+      renderSpec.accessory || '',
+      renderSpec.aura || ''
+    ].join('|');
+
+    if (riderDiver && riderDiver.group) {
+      riderDiver.group.visible = false;
+    }
+
+    if (!forceRebuild && fishMeshRoot && sig === lastFishPreviewSig) return;
+    lastFishPreviewSig = sig;
+
+    if (fishMeshRoot) {
+      swimBankPivot.remove(fishMeshRoot);
+      if (app.world && typeof app.world.disposeCustomFishMesh === 'function') {
+        try { app.world.disposeCustomFishMesh(fishMeshRoot); } catch (e) {}
+      }
+      fishMeshRoot = null;
+    }
+
+    if (app.world && typeof app.world.buildCustomFishMesh === 'function') {
+      const built = app.world.buildCustomFishMesh(renderSpec);
+      fishMeshRoot = (built && built.root) ? built.root : built;
+    }
+    if (fishMeshRoot) {
+      const stageScale = renderSpec.stage === 'baby' ? 1.24 : (renderSpec.stage === 'youth' ? 1.36 : 1.48);
+      fishMeshRoot.scale.setScalar(stageScale);
+      swimBankPivot.add(fishMeshRoot);
+      prewarmObjectTextures(fishMeshRoot);
+    }
+  }
+
+  function openRiderCharacterWardrobe() {
+    if (!isOpen || phase !== 'lobby' || !app || typeof app.openWardrobe !== 'function') return;
+    closeRiderCapturePopover();
+    hookPlayerApplyConfigOnce();
+    riderSubDrawer = 'wardrobe';
+    lobbyTurntableYaw = 0;
+    document.body.classList.add('mulseom-rider-subdrawer-open');
+    syncMountVisibilityByCamera();
+    app.openWardrobe();
+  }
+
+  function openRiderFishCustomizer() {
+    if (!isOpen || phase !== 'lobby' || !app || typeof app.openFishCustomizingDrawer !== 'function') return;
+    closeRiderCapturePopover();
+    const allList = Array.isArray(app.myCustomFishes) ? app.myCustomFishes : [];
+    const hatchedIndices = [];
+    for (let i = 0; i < allList.length; i++) {
+      const f = allList[i];
+      if (f && f.stage !== 'egg' && !f.justHatchedOnCradle) {
+        hatchedIndices.push(i);
+      }
+    }
+    if (hatchedIndices.length === 0) {
+      if (app.sound && typeof app.sound.playPop === 'function') app.sound.playPop();
+      if (typeof app.showToast === 'function') {
+        app.showToast('🫧', '아직 꾸밀 수 있는 내 물고기가 없어요', '내 해변 조개 요람에서 먼저 아기 물고기를 만나보세요!');
+      }
+      return;
+    }
+
+    let targetIdx = allList.findIndex(f => f && f.id === selectedFishId && f.stage !== 'egg' && !f.justHatchedOnCradle);
+    if (targetIdx < 0) targetIdx = hatchedIndices[0];
+    app.selectedMyFishIndex = targetIdx;
+
+    riderSubDrawer = 'fish';
+    lastFishPreviewSig = '';
+    // 얼굴·몸통 무늬·지느러미·머리 장식·오라가 한눈에 모두 보이도록 입체 33도 얼짱 각도로 시작 (드래그 360도 회전 가능!)
+    lobbyTurntableYaw = 0.56;
+    document.body.classList.add('mulseom-rider-subdrawer-open');
+    app.openFishCustomizingDrawer();
+    syncRiderFishCustomPreviewLive(true);
+  }
+
+  function closeAllRiderSubDrawersSilently() {
+    const prevDrawer = riderSubDrawer;
+    riderSubDrawer = null;
+    lastFishPreviewSig = '';
+    document.body.classList.remove('mulseom-rider-subdrawer-open');
+    const strip = document.getElementById('ms-rider-fish-slot-strip');
+    if (strip) strip.classList.add('hidden');
+    if (!app) return;
+    if (prevDrawer === 'wardrobe' || app.isWardrobeOpen) {
+      app.isWardrobeOpen = false;
+      if (typeof app.closeWardrobeUnlockModal === 'function') {
+        try { app.closeWardrobeUnlockModal(); } catch (e) {}
+      }
+      document.body.classList.remove('wardrobe-open', 'start-studio-mode');
+      const wp = document.getElementById('wardrobe-panel');
+      if (wp) wp.classList.add('hidden');
+    }
+    if (prevDrawer === 'fish' || app.isFishCustomizingOpen) {
+      app.isFishCustomizingOpen = false;
+      app.fishCustomPreviewOverrides = null;
+      app._fishCustomInitialSnapshot = null;
+      document.body.classList.remove('fish-custom-open');
+      const cd = document.getElementById('sanctuary-fish-custom-drawer');
+      if (cd) cd.classList.add('hidden');
+    }
+  }
+
+  function handleRiderSubDrawerClosed(kind) {
+    riderSubDrawer = null;
+    lastFishPreviewSig = '';
+    document.body.classList.remove('mulseom-rider-subdrawer-open');
+    const strip = document.getElementById('ms-rider-fish-slot-strip');
+    if (strip) strip.classList.add('hidden');
+    if (!isOpen || phase !== 'lobby') return;
+
+    lobbyTurntableYaw = 0;
+    if (kind === 'fish' && app && Array.isArray(app.myCustomFishes)) {
+      const curF = app.myCustomFishes[app.selectedMyFishIndex];
+      if (curF && curF.stage === 'adult') {
+        selectedFishId = curF.id;
+      }
+    }
+    renderLobbyFishAndStats();
+    syncMountVisibilityByCamera();
   }
 
   function toggleCameraViewMode() {
@@ -5285,6 +5690,7 @@
     if (riderCapture.recording) {
       stopRiderVideoRecording(true);
     }
+    closeAllRiderSubDrawersSilently();
     closeRiderCapturePopover();
     document.body.classList.remove('mulseom-rider-racing-compact');
     stopRushAudioLoop();
@@ -5332,6 +5738,7 @@
 
   function enterLobbyState() {
     stopRushAudioLoop();
+    closeAllRiderSubDrawersSilently();
     phase = 'lobby';
     race = null;
     lastFinishedSummary = null;
@@ -5364,6 +5771,13 @@
   function renderLobbyFishAndStats() {
     if (!dom) return;
     const adults = getMyAdultFishes();
+    const allHatched = (app && Array.isArray(app.myCustomFishes))
+      ? app.myCustomFishes.filter(f => f && f.stage !== 'egg' && !f.justHatchedOnCradle)
+      : [];
+    const hasBabyOrYouth = allHatched.some(f => f.stage === 'baby' || f.stage === 'youth');
+    if (dom.lobbyFishCustomLbl) {
+      dom.lobbyFishCustomLbl.textContent = hasBabyOrYouth ? '아기·내 물고기 꾸미기' : '내 물고기 꾸미기';
+    }
     dom.fishPicker.innerHTML = '';
 
     if (adults.length === 0) {
@@ -5497,6 +5911,7 @@
   }
 
   function startRaceRun() {
+    closeAllRiderSubDrawersSilently();
     const adults = getMyAdultFishes();
     if (adults.length === 0) return;
     const picked = adults.find(f => f.id === selectedFishId) || adults[0];
@@ -6138,6 +6553,32 @@
       const anchor = mountRig ? mountRig.position : new THREE.Vector3(0, -5.9, 4.0);
       if (mountRig) {
         mountRig.rotation.set(0.02, lobbyTurntableYaw, 0);
+      }
+      if (riderSubDrawer === 'wardrobe') {
+        const isNarrowDrawer = window.innerWidth <= 768;
+        const camDistW = isNarrowDrawer ? 6.45 : 5.95;
+        riderCamera.fov = isNarrowDrawer ? 54 : 50;
+        riderCamera.updateProjectionMatrix();
+        riderCamera.position.set(anchor.x, anchor.y + (isNarrowDrawer ? 0.72 : 0.92), anchor.z + camDistW);
+        riderCamera.lookAt(
+          anchor.x + (isNarrowDrawer ? 0 : 1.08),
+          anchor.y + (isNarrowDrawer ? -0.78 : 0.34),
+          anchor.z
+        );
+        return;
+      }
+      if (riderSubDrawer === 'fish') {
+        const isNarrowDrawer = window.innerWidth <= 768;
+        const camDistF = isNarrowDrawer ? 5.35 : 5.05;
+        riderCamera.fov = isNarrowDrawer ? 52 : 48;
+        riderCamera.updateProjectionMatrix();
+        riderCamera.position.set(anchor.x, anchor.y + (isNarrowDrawer ? 0.48 : 0.42), anchor.z + camDistF);
+        riderCamera.lookAt(
+          anchor.x + (isNarrowDrawer ? 0 : 0.95),
+          anchor.y + (isNarrowDrawer ? -0.86 : 0.04),
+          anchor.z
+        );
+        return;
       }
       const camDist = isPortraitMobile ? 7.35 : 6.35;
       riderCamera.fov = isPortraitMobile ? 56 : 52;
@@ -7152,8 +7593,16 @@
       if (msg.banner) showRealtimeBanner(msg.banner);
     },
     refreshFishStatsUI() {
-      if (isOpen && phase === 'lobby') {
+      if (isOpen && phase === 'lobby' && !riderSubDrawer) {
         renderLobbyFishAndStats();
+      }
+    },
+    onSubDrawerClosed(kind) {
+      handleRiderSubDrawerClosed(kind);
+    },
+    onCustomFishUpdated() {
+      if (isOpen && phase === 'lobby' && riderSubDrawer === 'fish') {
+        syncRiderFishCustomPreviewLive(false);
       }
     }
   };

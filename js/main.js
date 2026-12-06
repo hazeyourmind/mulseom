@@ -32738,7 +32738,9 @@ class OceanMetaverseApp {
       startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : (isJa ? '保存して出る' : '저장하고 나가기'));
     }
     this.sound.playPop();
-    this._focusCameraForWardrobe(true);
+    if (!this.isMulseomRiderOpen) {
+      this._focusCameraForWardrobe(true);
+    }
   }
 
   _refreshWardrobeLocaleUI() {
@@ -32829,6 +32831,17 @@ class OceanMetaverseApp {
 
     if (wasFirstStart) {
       this._setStartStudioSceneMode(false);
+    }
+
+    if (this.isMulseomRiderOpen) {
+      this.sound.playPop();
+      this._refreshAccountUI();
+      this.showToast('↩️', mulseomT('wardrobe.cancel_title'), mulseomT('wardrobe.cancel_desc'));
+      this._syncMyOnlineProfile();
+      if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onSubDrawerClosed === 'function') {
+        window.Game.MulseomRider.onSubDrawerClosed('wardrobe');
+      }
+      return;
     }
 
     this.sound.ensureReady();
@@ -32951,6 +32964,25 @@ class OceanMetaverseApp {
 
     if (wasFirstStart) {
       this._setStartStudioSceneMode(false);
+    }
+
+    if (this.isMulseomRiderOpen) {
+      this.sound.playPop();
+      if (this.player && this.player.config) {
+        this._wardrobeEntrySnapshot = Object.assign({}, this.player.config);
+      }
+      this._saveUserProfile(true);
+      const flushAuthRider = this._cloudAuth();
+      if (flushAuthRider && typeof flushAuthRider.flush === 'function') {
+        flushAuthRider.flush(true);
+      }
+      this._refreshAccountUI();
+      this.showToast('✨', mulseomT('wardrobe.saved_title'), mulseomT('wardrobe.saved_desc'));
+      this._syncMyOnlineProfile();
+      if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onSubDrawerClosed === 'function') {
+        window.Game.MulseomRider.onSubDrawerClosed('wardrobe');
+      }
+      return;
     }
 
     this.sound.ensureReady();
@@ -43983,15 +44015,18 @@ class OceanMetaverseApp {
     this._cancelFishBondActivePlay();
     const fish = (this.myCustomFishes || [])[this.selectedMyFishIndex];
     const isPublicHere = Boolean((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.habitat === 'public');
-    if (!fish || fish.stage === 'egg' || fish.justHatchedOnCradle || (fish.habitat === 'public' && !isPublicHere)) return;
+    if (!fish || fish.stage === 'egg' || fish.justHatchedOnCradle || (!this.isMulseomRiderOpen && fish.habitat === 'public' && !isPublicHere)) return;
     this.sound.ensureReady();
     this.sound.playPop();
     this._hideCustomFishSpeechBubble();
 
-    if ((this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.waterState === 'land') {
+    if (!this.isMulseomRiderOpen && (this.activeSpace === 'my_sanctuary' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && this.waterState === 'land') {
       this.toggleDiveAction();
     }
 
+    if (this.isMulseomRiderOpen && this.activeMyFishCustomTab === 'manage') {
+      this.activeMyFishCustomTab = 'color';
+    }
     if (this.activeMyFishCustomTab !== 'manage') {
       if (fish.stage === 'baby') {
         this.activeMyFishCustomTab = 'color';
@@ -44020,10 +44055,10 @@ class OceanMetaverseApp {
     document.body.classList.add('fish-custom-open');
     document.body.classList.remove('fish-observe-open');
     document.body.classList.remove('fish-observe-swimming');
-    if (this.player && this.player.group) {
+    if (!this.isMulseomRiderOpen && this.player && this.player.group) {
       this.player.group.visible = false;
     }
-    if (this.world && typeof this.world.setClamCradleSpeciesPreview === 'function') {
+    if (!this.isMulseomRiderOpen && this.world && typeof this.world.setClamCradleSpeciesPreview === 'function') {
       this.world.setClamCradleSpeciesPreview(null);
     }
 
@@ -44032,30 +44067,48 @@ class OceanMetaverseApp {
     if (obsPanel) obsPanel.classList.add('hidden');
     if (customDrawer) customDrawer.classList.remove('hidden');
 
-    const inst = this._getActiveCustomFish3DInstance(fish);
-    if (this._sanctFishInstances && this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary) {
-      for (const otherInst of this._sanctFishInstances.values()) {
-        if (!otherInst) continue;
-        if (otherInst.id !== fish.id) {
-          if (otherInst.root) otherInst.root.visible = false;
-          if (otherInst.domPill) {
+    if (!this.isMulseomRiderOpen) {
+      const inst = this._getActiveCustomFish3DInstance(fish);
+      if (this._sanctFishInstances && this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary) {
+        for (const otherInst of this._sanctFishInstances.values()) {
+          if (!otherInst) continue;
+          if (otherInst.id !== fish.id) {
+            if (otherInst.root) otherInst.root.visible = false;
+            if (otherInst.domPill) {
+              otherInst._labelHidden = true;
+              otherInst.domPill.classList.add('hidden');
+            }
+          } else if (otherInst.domPill) {
             otherInst._labelHidden = true;
             otherInst.domPill.classList.add('hidden');
           }
-        } else if (otherInst.domPill) {
-          otherInst._labelHidden = true;
-          otherInst.domPill.classList.add('hidden');
         }
       }
-    }
-    if (inst && inst.root) {
-      inst.root.visible = true;
-      this._focusCameraForFishCustomizing(true, inst, false);
+      if (inst && inst.root) {
+        inst.root.visible = true;
+        this._focusCameraForFishCustomizing(true, inst, false);
+      }
     }
     this._renderMyFishModal();
   }
 
   closeFishCustomizingDrawer(returnToObserve = true) {
+    if (this.isMulseomRiderOpen) {
+      this._fishCustomOpenedFromSanctPanel = false;
+      this.isFishCustomizingOpen = false;
+      this._fishCustomAnchorPos = null;
+      this.fishCustomPreviewOverrides = null;
+      this._fishCustomInitialSnapshot = null;
+      document.body.classList.remove('fish-custom-open');
+      this._syncMyCustomFish3DEntities(true);
+      const customDrawerRider = document.getElementById('sanctuary-fish-custom-drawer');
+      if (customDrawerRider) customDrawerRider.classList.add('hidden');
+      this.sound.playPop();
+      if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onSubDrawerClosed === 'function') {
+        window.Game.MulseomRider.onSubDrawerClosed('fish');
+      }
+      return;
+    }
     const fish = (this.myCustomFishes || [])[this.selectedMyFishIndex];
     const inst = fish ? this._getActiveCustomFish3DInstance(fish) : null;
     const returnToSanctPanel = Boolean(this._fishCustomOpenedFromSanctPanel);
@@ -47220,10 +47273,10 @@ class OceanMetaverseApp {
             </div>
           `;
 
-          if (def.isDaily) {
+          if (def.isDaily || this.isMulseomRiderOpen) {
             const dailySpan = document.createElement('span');
             dailySpan.className = 'rider-stat-act-pill is-daily-pill title-font' + (def.dailyDone ? ' is-done' : '');
-            dailySpan.textContent = def.actLabel;
+            dailySpan.textContent = def.isDaily ? def.actLabel : '해변 돌봄';
             rowEl.appendChild(dailySpan);
           } else {
             const actBtn = document.createElement('button');
@@ -47279,6 +47332,10 @@ class OceanMetaverseApp {
         riderBlock.appendChild(youngCard);
       }
       gridBox.appendChild(riderBlock);
+
+      if (this.isMulseomRiderOpen) {
+        return;
+      }
 
       // [구역 2] 외출 및 공간 관리 액션 섹션
       const spaceBlock = document.createElement('div');
@@ -47435,6 +47492,9 @@ class OceanMetaverseApp {
   _syncMyCustomFish3DEntities(rebuildMeshes = true) {
     if (!this.world) return;
     this._reconcileCustomFishHabitats();
+    if (this.isMulseomRiderOpen && window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onCustomFishUpdated === 'function') {
+      try { window.Game.MulseomRider.onCustomFishUpdated(); } catch (e) {}
+    }
     const list = Array.isArray(this.myCustomFishes) ? this.myCustomFishes : [];
 
     // 1. 물가 진주 조개 요람의 알 동기화
