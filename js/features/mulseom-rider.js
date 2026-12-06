@@ -6734,37 +6734,39 @@
     const diverName = (app && app.player && app.player.config && app.player.config.name) || '윤슬다이버';
     const subKey = (phase === 'result' && lastFinishedSummary)
       ? `res|${lastFinishedSummary.rank}|${lastFinishedSummary.finalMs}`
-      : `${phase}|${selectedMode}`;
-    const key = `${w}x${h}|${diverName}|${subKey}`;
+      : `${phase}|${selectedMode}|${selectedFishId}`;
+    const key = `tl2|${w}x${h}|${diverName}|${subKey}`;
     if (riderCapture.overlayKey === key) return;
     riderCapture.overlayKey = key;
 
     oCtx.clearRect(0, 0, w, h);
-    const k = Math.max(0.55, Math.min(w, h) / 900);
-    const padX = Math.round(28 * k);
-    const botY = h - Math.round(28 * k);
+    const k = clamp(Math.min(w, h) / 560, 0.76, 1.18);
+    const padX = Math.round(24 * k);
+    const topY = Math.round(26 * k);
     const fontFam = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
 
     oCtx.save();
-    oCtx.shadowColor = 'rgba(4, 12, 24, 0.65)';
-    oCtx.shadowBlur = Math.round(8 * k);
-    oCtx.shadowOffsetY = Math.round(2 * k);
+    oCtx.shadowColor = 'rgba(4, 14, 26, 0.68)';
+    oCtx.shadowBlur = Math.round(9 * k);
+    oCtx.shadowOffsetY = Math.round(1.5 * k);
 
     oCtx.textAlign = 'left';
+    oCtx.textBaseline = 'top';
     oCtx.fillStyle = '#ffffff';
-    oCtx.font = `700 ${Math.round(24 * k)}px ${fontFam}`;
-    oCtx.fillText(`물섬 라이더 · ${diverName}`, padX, botY - Math.round(24 * k));
+    oCtx.font = `700 ${Math.round(22 * k)}px ${fontFam}`;
+    oCtx.fillText(`물섬 라이더 · ${diverName}`, padX, topY);
 
+    const line2Y = topY + Math.round(27 * k);
     if (phase === 'result' && lastFinishedSummary) {
       const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
       oCtx.fillStyle = rw ? rw.color : '#99f6e4';
-      oCtx.font = `700 ${Math.round(20 * k)}px ${fontFam}`;
+      oCtx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
       const rTxt = rw ? `${rw.label} · ${formatTimeMs(lastFinishedSummary.finalMs)}` : `완주 ${formatTimeMs(lastFinishedSummary.finalMs)}`;
-      oCtx.fillText(rTxt, padX, botY);
+      oCtx.fillText(rTxt, padX, line2Y);
     } else {
       oCtx.fillStyle = '#99f6e4';
-      oCtx.font = `500 ${Math.round(18 * k)}px ${fontFam}`;
-      oCtx.fillText('mulseom.pages.dev', padX, botY);
+      oCtx.font = `500 ${Math.round(17 * k)}px ${fontFam}`;
+      oCtx.fillText('mulseom.pages.dev', padX, line2Y);
     }
     oCtx.restore();
   }
