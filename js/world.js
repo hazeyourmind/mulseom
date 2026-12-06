@@ -4940,33 +4940,33 @@ class IslandOceanWorld {
   }
 
   _getShellLetterScallopTexture() {
-    if (this._shellLetterScallopTexV1) return this._shellLetterScallopTexV1;
-    this._shellLetterScallopTexV1 = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
-      // vTex = u (y = 0: 앞테두리 #fffdf8 -> 중앙 #faf0de -> y = h: 경첩부 #e8cfa8)
+    if (this._shellLetterScallopTexV2) return this._shellLetterScallopTexV2;
+    this._shellLetterScallopTexV2 = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+      // vTex = u (y = 0: 앞테두리 #f0f9ff -> 중앙 #bae6fd -> y = h: 경첩부 #7dd3fc)
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0.00, '#fffdf8');
-      grad.addColorStop(0.46, '#faf0de');
-      grad.addColorStop(1.00, '#e8cfa8');
+      grad.addColorStop(0.00, '#f0f9ff');
+      grad.addColorStop(0.46, '#bae6fd');
+      grad.addColorStop(1.00, '#7dd3fc');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // 9줄 방사형 부채살 명암 대비 강화 (산: 진주 하이라이트, 골: 구운 모래·카라멜 음영)
+      // 9줄 방사형 부채살 명암 (산: 진주 화이트 하이라이트, 골: 맑은 하늘청색 음영)
       ctx.save();
       for (let x = 0; x < w; x += 2) {
         const wave = Math.cos((x / w) * Math.PI * 18);
         ctx.globalAlpha = Math.pow(Math.abs(wave), 0.85);
-        ctx.fillStyle = wave >= 0 ? 'rgba(255, 255, 255, 0.65)' : 'rgba(162, 122, 78, 0.36)';
+        ctx.fillStyle = wave >= 0 ? 'rgba(255, 255, 255, 0.68)' : 'rgba(38, 136, 214, 0.30)';
         ctx.fillRect(x, 0, 2, h);
       }
       ctx.restore();
 
-      // 조개 동심원 성장 나이테 곡선 8줄 (상아 하이라이트 & 옅은 갈색 음영 결)
+      // 조개 동심원 성장 나이테 곡선 8줄
       for (let ring = 1; ring <= 8; ring++) {
         const ry = (ring / 9) * h;
         const frontRatio = 1 - ring / 9;
         const amp = 2.2 + frontRatio * 3.8;
 
-        ctx.strokeStyle = 'rgba(175, 136, 92, 0.20)';
+        ctx.strokeStyle = 'rgba(45, 142, 220, 0.20)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         for (let x = 0; x <= w; x += 6) {
@@ -4976,7 +4976,7 @@ class IslandOceanWorld {
         }
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         for (let x = 0; x <= w; x += 6) {
@@ -4987,7 +4987,7 @@ class IslandOceanWorld {
         ctx.stroke();
       }
     });
-    return this._shellLetterScallopTexV1;
+    return this._shellLetterScallopTexV2;
   }
 
   applyShellLetterReadPose(meshRoot, isRead = false) {
@@ -5006,10 +5006,10 @@ class IslandOceanWorld {
     }
     if (scrollGroup) {
       if (readFlag) {
-        scrollGroup.position.set(-0.010, 0.090, 0.024);
+        scrollGroup.position.set(-0.004, 0.078, 0.022);
         scrollGroup.scale.setScalar(0.86);
       } else {
-        scrollGroup.position.set(-0.012, 0.116, 0.052);
+        scrollGroup.position.set(-0.004, 0.098, 0.048);
         scrollGroup.scale.setScalar(1.0);
       }
     }
@@ -5034,14 +5034,14 @@ class IslandOceanWorld {
       g.add(letterVisual);
       g.userData.letterVisual = letterVisual;
 
-      // ② 진짜 9줄 부채꼴 물결 테두리 가리비 패각 (가로 약 0.58m 원래 조개편지 크기로 당당하게 복원)
+      // ② 밝은 파스텔 하늘색 9줄 부채꼴 가리비 패각 (원반 받침 없이 부채살 결 그대로 노출)
       if (!this._shellLetterScallopMat) {
         this._shellLetterScallopMat = new THREE.MeshStandardMaterial({
           map: this._getShellLetterScallopTexture(),
           color: 0xffffff,
-          emissive: 0xffe8c8,
-          emissiveIntensity: 0.10,
-          roughness: 0.34,
+          emissive: 0x7dd3fc,
+          emissiveIntensity: 0.14,
+          roughness: 0.32,
           metalness: 0.03,
           side: THREE.DoubleSide
         });
@@ -5053,18 +5053,6 @@ class IslandOceanWorld {
       lowerValve.position.set(0, 0.056, -0.185);
       letterVisual.add(lowerValve);
 
-      const innerBedMat = this._shellLetterInnerBedMat || (this._shellLetterInnerBedMat = new THREE.MeshStandardMaterial({
-        color: 0xfffaf2,
-        emissive: 0xfff3dc,
-        emissiveIntensity: 0.12,
-        roughness: 0.38,
-        metalness: 0.02
-      }));
-      const innerBed = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 10), innerBedMat);
-      innerBed.scale.set(1.22, 0.18, 1.06);
-      innerBed.position.set(0, 0.056, 0.01);
-      letterVisual.add(innerBed);
-
       const topLidPivot = new THREE.Group();
       topLidPivot.position.set(0, 0.062, -0.185);
       topLidPivot.rotation.x = -0.86;
@@ -5074,9 +5062,9 @@ class IslandOceanWorld {
       letterVisual.add(topLidPivot);
       g.userData.topLidPivot = topLidPivot;
 
-      // ③ 가리비 품 안에 황금 비례로 안긴 양피지 두루마리 편지 + 파스텔 분홍 리본 매듭
+      // ③ 파스텔 하늘색 패각 위에 깔끔하게 놓인 양피지 두루마리 편지 + 선명한 오션 블루 리본 매듭
       const scrollGroup = new THREE.Group();
-      scrollGroup.position.set(-0.012, 0.116, 0.052);
+      scrollGroup.position.set(-0.004, 0.098, 0.048);
       scrollGroup.rotation.set(0.10, 0.36, Math.PI * 0.5 - 0.22);
       g.userData.scrollGroup = scrollGroup;
 
@@ -5144,13 +5132,13 @@ class IslandOceanWorld {
 
       scrollGroup.add(flapGroup);
 
-      // 머리 위 하트와 100% 동일한 파스텔 분홍 리본 밴드 & 나비 리본 매듭
+      // 크림 양피지 위에서 선명하게 살아나는 오션 블루 리본 밴드 & 나비 리본 매듭
       const ribbonMat = this._shellLetterRibbonMat || (this._shellLetterRibbonMat = new THREE.MeshStandardMaterial({
-        color: 0xf48fb1,
-        emissive: 0xe94e89,
-        emissiveIntensity: 0.28,
-        roughness: 0.36,
-        metalness: 0.02
+        color: 0x3b82f6,
+        emissive: 0x1d4ed8,
+        emissiveIntensity: 0.30,
+        roughness: 0.34,
+        metalness: 0.03
       }));
 
       const ribbonBand = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.053, 0.038, 20), ribbonMat);
@@ -5191,18 +5179,6 @@ class IslandOceanWorld {
 
       scrollGroup.add(bowGroup);
       letterVisual.add(scrollGroup);
-
-      // 도톰한 진주 포인트
-      const pearlMat = this._shellLetterPearlMat || (this._shellLetterPearlMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: 0xfff5e6,
-        emissiveIntensity: 0.20,
-        roughness: 0.16,
-        metalness: 0.06
-      }));
-      const creamPearl = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), pearlMat);
-      creamPearl.position.set(0.135, 0.088, 0.048);
-      letterVisual.add(creamPearl);
     } else if (kindDef.id === 'pinkscallop' || kindDef.id === 'pink_scallop') {
       // 🌸 분홍 가리비: 아기자기한 부채꼴 주름 조개껍데기
       const valve = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), matP);
@@ -5303,17 +5279,17 @@ class IslandOceanWorld {
     const orbGroup = new THREE.Group();
     orbGroup.position.y = 0.42;
 
-    // 후광 노이즈·마름모 별 없이 두루마리 리본과 100% 동일한 단일 파스텔 분홍 3D 하트만 깔끔하게 배치
+    // 낮 모래사장과 밤 해변 어디서든 한눈에 확 들어오는 영롱한 고발광 아쿠아 시안색 3D 하트
     const heartGeo = this._getUprightHeartGeo();
     const heartMat = new THREE.MeshPhongMaterial({
-      color: 0xf48fb1,
-      emissive: 0xe94e89,
-      emissiveIntensity: 0.42,
-      specular: 0xfff0f5,
-      shininess: 95
+      color: 0x22f3ff,
+      emissive: 0x00d8ff,
+      emissiveIntensity: 0.72,
+      specular: 0xffffff,
+      shininess: 135
     });
     const heartMesh = new THREE.Mesh(heartGeo, heartMat);
-    heartMesh.scale.setScalar(1.06);
+    heartMesh.scale.setScalar(1.08);
     orbGroup.add(heartMesh);
 
     msgAura.add(orbGroup);
