@@ -129,8 +129,7 @@
   let sharedAngelHaloGeo = null;
   let floorCausticMat1 = null;
   let floorCausticMat2 = null;
-  let surfaceWaterMat1 = null;
-  let surfaceWaterMat2 = null;
+  let sharedGodRayFadeTex = null;
 
   // 색상 보간 객체
   let colDayBg = null;
@@ -2929,21 +2928,44 @@
       sharedRayTex = app.world._sharedRayTex;
     }
 
-    if (app && app.world && typeof app.world._ensureUnderDomeTex === 'function') {
-      try {
-        sharedUnderDomeTex = app.world._ensureUnderDomeTex('day');
-      } catch (e) {}
-    }
-    if (!sharedUnderDomeTex && window.Game.createBakedTexture) {
+    // 수면 절단선 없는 끝없이 열린 깊은 바닷속 전용 360도 무경계 대양 스카이돔!
+    // 수평선 부근(0.46~0.60)을 안개·배경색(#1f98c4)과 100% 일치시켜 가로 줄무늬 경계선을 원천 제거하고, 머리 위 상공은 깊고 청량한 바다 하늘로 아득하게 열림!
+    if (window.Game.createBakedTexture) {
       sharedUnderDomeTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#c0fcf8');
-        g.addColorStop(0.16, '#5cd6e2');
-        g.addColorStop(0.36, '#2daec6');
-        g.addColorStop(0.48, '#239ab8');
-        g.addColorStop(1.00, '#239ab8');
+        g.addColorStop(0.00, '#0b4f7c');
+        g.addColorStop(0.14, '#11689c');
+        g.addColorStop(0.30, '#1883b5');
+        g.addColorStop(0.46, '#1f98c4');
+        g.addColorStop(0.62, '#1f98c4');
+        g.addColorStop(1.00, '#177ca8');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
+
+        // 아득한 상공 저편에서 은은하게 퍼져 내려오는 수중 채광 산란 (수면 판 없이 깊은 바닷속 공간감 부여)
+        const sunGlow = ctx.createRadialGradient(w * 0.5, h * 0.14, 8, w * 0.5, h * 0.16, h * 0.34);
+        sunGlow.addColorStop(0.00, 'rgba(186, 246, 255, 0.18)');
+        sunGlow.addColorStop(0.55, 'rgba(125, 225, 252, 0.07)');
+        sunGlow.addColorStop(1.00, 'rgba(31, 152, 196, 0.00)');
+        ctx.fillStyle = sunGlow;
+        ctx.fillRect(0, 0, w, h);
+      });
+
+      // 위·아래 끝단이 모두 부드럽게 투명해져 아무리 높이 헤엄쳐도 절단면이 보이지 않는 장대 수중 햇살 빛기둥 텍스처
+      sharedGodRayFadeTex = window.Game.createBakedTexture(128, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        for (let x = 0; x < w; x += 2) {
+          const u = x / w;
+          const streak = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(u * Math.PI * 6.0) * Math.cos(u * Math.PI * 2.0), 1.4);
+          const vg = ctx.createLinearGradient(0, 0, 0, h);
+          vg.addColorStop(0.00, 'rgba(255, 255, 255, 0.00)');
+          vg.addColorStop(0.24, `rgba(224, 251, 255, ${(0.55 * streak).toFixed(3)})`);
+          vg.addColorStop(0.56, `rgba(224, 251, 255, ${(0.88 * streak).toFixed(3)})`);
+          vg.addColorStop(0.84, `rgba(186, 246, 255, ${(0.42 * streak).toFixed(3)})`);
+          vg.addColorStop(1.00, 'rgba(186, 246, 255, 0.00)');
+          ctx.fillStyle = vg;
+          ctx.fillRect(x, 0, 2, h);
+        }
       });
     }
 
@@ -3090,49 +3112,7 @@
     riderBounceLight.position.set(-28, -10, 36);
     riderScene.add(riderBounceLight);
 
-    // 머리 위 일렁이는 메인 해변 정품 수면 2겹 물결 레이어
-    const surfGeo = new THREE.PlaneGeometry(2000, 2000, 18, 18);
-    surfGeo.rotateX(-Math.PI / 2);
-    const wTex1 = (app && app.world && app.world.waterTex) ? app.world.waterTex.clone() : (sharedCausticsTex1 ? sharedCausticsTex1.clone() : null);
-    if (wTex1) {
-      wTex1.wrapS = THREE.RepeatWrapping;
-      wTex1.wrapT = THREE.RepeatWrapping;
-      wTex1.repeat.set(42, 42);
-      wTex1.needsUpdate = true;
-    }
-    surfaceWaterMat1 = new THREE.MeshBasicMaterial({
-      map: wTex1,
-      color: 0xbaf6fc,
-      transparent: true,
-      opacity: 0.42,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const surfMesh1 = new THREE.Mesh(surfGeo, surfaceWaterMat1);
-    surfMesh1.position.set(0, 0, -480);
-    riderScene.add(surfMesh1);
-
-    const wTex2 = (app && app.world && app.world.waterTex2) ? app.world.waterTex2.clone() : null;
-    if (wTex2) {
-      wTex2.wrapS = THREE.RepeatWrapping;
-      wTex2.wrapT = THREE.RepeatWrapping;
-      wTex2.repeat.set(50, 50);
-      wTex2.needsUpdate = true;
-      surfaceWaterMat2 = new THREE.MeshBasicMaterial({
-        map: wTex2,
-        color: 0xe0fafe,
-        transparent: true,
-        opacity: 0.26,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const surfMesh2 = new THREE.Mesh(surfGeo, surfaceWaterMat2);
-      surfMesh2.position.set(0, -0.06, -480);
-      riderScene.add(surfMesh2);
-    }
-
-    // [입체 수심 다변화 & 해양 비경 서킷]
+    // [입체 수심 다변화 & 해양 비경 서킷] — 답답한 평면 천장 수면을 완전히 걷어내어 끝없이 열린 깊은 바닷속 해저 주로 완성!
     // 1구간(윤슬 산호 화원) -> 2구간(수중 분수 원형 산호섬) -> 3구간(미역 숲과 고래 하늘길)
     // -> 4구간(수심 -12.6m 심해 발광 해구 잠수 & 침몰 대범선) -> 5구간(에메랄드 상승 해류 결승길)
     const waypoints = [
@@ -3803,9 +3783,9 @@
       } catch (e) {}
     }
 
-    // 4) 태양·동굴 채광 빛기둥 34개
+    // 4) 아득한 상공에서 깊은 바닷속 바닥으로 대각선으로 길게 쏟아지는 수중 채광 빛기둥 34개 (상·하단 소프트 페이드 적용)
     godRayMeshes = [];
-    const rayGeo = new THREE.CylinderGeometry(2.8, 7.0, 18.0, 16, 1, true);
+    const rayGeo = new THREE.CylinderGeometry(3.2, 8.8, 44.0, 16, 1, true);
     for (let r = 0; r < 34; r++) {
       const u = 0.02 + (r / 34) * 0.95;
       const pt = trackCurve.getPointAt(u);
@@ -3814,21 +3794,21 @@
       tan.normalize();
       side.crossVectors(tan, up).normalize();
       const isCave = u >= 0.65 && u <= 0.83;
-      const sideOffset = isCave ? 0 : (((r % 3 === 0) ? 0 : ((r % 2 === 0) ? 1 : -1)) * (5.0 + (r % 3) * 3.2));
+      const sideOffset = isCave ? 0 : (((r % 3 === 0) ? 0 : ((r % 2 === 0) ? 1 : -1)) * (5.2 + (r % 3) * 3.4));
       const rayMat = new THREE.MeshBasicMaterial({
-        map: sharedRayTex || null,
+        map: sharedGodRayFadeTex || sharedRayTex || null,
         color: isCave ? 0x7dd3fc : 0xe0fbff,
         transparent: true,
-        opacity: isCave ? 0.12 : 0.082,
+        opacity: isCave ? 0.115 : 0.088,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false
       });
       const rayMesh = new THREE.Mesh(rayGeo, rayMat);
-      rayMesh.position.set(pt.x + side.x * sideOffset, isCave ? (pt.y + 2.8) : -5.8, pt.z + side.z * sideOffset);
-      rayMesh.rotation.z = isCave ? 0.06 : 0.15;
+      rayMesh.position.set(pt.x + side.x * sideOffset, pt.y + 13.5, pt.z + side.z * sideOffset);
+      rayMesh.rotation.z = isCave ? 0.12 : 0.22;
       riderScene.add(rayMesh);
-      godRayMeshes.push({ mesh: rayMesh, mat: rayMat, phase: r * 0.7, baseOp: isCave ? 0.115 : 0.078 });
+      godRayMeshes.push({ mesh: rayMesh, mat: rayMat, phase: r * 0.7, baseOp: isCave ? 0.11 : 0.084 });
     }
   }
 
@@ -3995,7 +3975,7 @@
       const floorY = computeSeabedWorldY(pt.y, cfg.lat, cfg.u);
       const wx = pt.x + side.x * cfg.lat;
       const wz = pt.z + side.z * cfg.lat;
-      const wy = clamp(pt.y + (cfg.yOff || 0), floorY + 2.35, -2.15);
+      const wy = clamp(pt.y + (cfg.yOff || 0), floorY + 2.35, pt.y + 8.5);
 
       const grp = new THREE.Group();
       grp.position.set(wx, wy, wz);
@@ -4164,11 +4144,11 @@
     { id: 'spottedseal', u: 0.390, lat: -4.2, yOff: 1.40, mode: 'cruise', cruiseU: 0.040, speed: 0.26, scaleMul: 1.22 },
     { id: 'spottedeagle', u: 0.432, lat: 3.8, yOff: 2.40, mode: 'glide_across', spanLat: 8.5, speed: 0.40, scaleMul: 1.28 },
 
-    // 3구간 · 대왕 미역 숲과 고래 하늘길 (머리 위 거대 고래상어·대왕쥐가오리 & 외해 혹등고래 장관!)
-    { id: 'whaleshark', u: 0.505, lat: -2.5, yOff: 4.55, mode: 'glide_across', spanLat: 11.5, speed: 0.18, scaleMul: 1.18 },
-    { id: 'manta', u: 0.485, lat: 5.5, yOff: 3.45, mode: 'glide_across', spanLat: 10.5, speed: 0.30, scaleMul: 1.15 },
-    { id: 'humpback', u: 0.555, lat: 17.5, yOff: 3.20, mode: 'cruise', cruiseU: 0.065, speed: 0.16, scaleMul: 1.15 },
-    { id: 'manta', u: 0.590, lat: -5.0, yOff: 3.65, mode: 'glide_across', spanLat: 10.0, speed: 0.28, scaleMul: 1.12 },
+    // 3구간 · 대왕 미역 숲과 고래 하늘길 (머리 위 열린 상공으로 거대 고래상어·대왕쥐가오리 & 외해 혹등고래 장관!)
+    { id: 'whaleshark', u: 0.505, lat: -2.5, yOff: 6.80, mode: 'glide_across', spanLat: 11.5, speed: 0.18, scaleMul: 1.18 },
+    { id: 'manta', u: 0.485, lat: 5.5, yOff: 5.20, mode: 'glide_across', spanLat: 10.5, speed: 0.30, scaleMul: 1.15 },
+    { id: 'humpback', u: 0.555, lat: 17.5, yOff: 5.80, mode: 'cruise', cruiseU: 0.065, speed: 0.16, scaleMul: 1.15 },
+    { id: 'manta', u: 0.590, lat: -5.0, yOff: 5.50, mode: 'glide_across', spanLat: 10.0, speed: 0.28, scaleMul: 1.12 },
     { id: 'yellowtail', u: 0.530, lat: -6.8, yOff: 0.65, mode: 'orbit', radius: 3.6, speed: 1.05, scaleMul: 1.15 },
     { id: 'yellowtail', u: 0.615, lat: 6.8, yOff: 0.55, mode: 'orbit', radius: 3.6, speed: 1.05, scaleMul: 1.15 },
 
@@ -4226,7 +4206,7 @@
       const anchorX = pt.x + side.x * bp.lat;
       const anchorZ = pt.z + side.z * bp.lat;
       const floorY = computeSeabedWorldY(pt.y, bp.lat, bp.u);
-      const anchorY = clamp(pt.y + bp.yOff, floorY + 0.85, -1.25);
+      const anchorY = clamp(pt.y + bp.yOff, floorY + 0.85, 14.0);
 
       const isCetacean = ['porpoise', 'dolphin', 'orca', 'whale', 'humpback', 'spermwhale'].includes(spec.shape);
       const isHorizontalFluke = isCetacean || ['seal', 'sealion', 'otter'].includes(spec.shape);
@@ -4382,7 +4362,7 @@
         const swayLat = a.baseLat + Math.sin(elapsed * 0.65 + a.phase) * 1.4;
         nx = smp.pt.x + sSideX * swayLat;
         nz = smp.pt.z + sSideZ * swayLat;
-        ny = clamp(smp.pt.y + a.baseYOff + Math.sin(elapsed * 1.2 + a.phase) * 0.42, -14.5, -1.35);
+        ny = clamp(smp.pt.y + a.baseYOff + Math.sin(elapsed * 1.2 + a.phase) * 0.42, -14.5, 14.0);
       }
 
       const vx = nx - a.prevX;
@@ -5123,12 +5103,6 @@
     if (riderDomeMesh && riderDomeMesh.material) {
       riderDomeMesh.material.color.copy(colDayDome).lerp(colCaveDome, caveT);
     }
-    if (surfaceWaterMat1) {
-      surfaceWaterMat1.opacity = 0.42 * (1 - caveT * 0.72);
-    }
-    if (surfaceWaterMat2) {
-      surfaceWaterMat2.opacity = 0.26 * (1 - caveT * 0.75);
-    }
     if (riderAmbientLight) {
       riderAmbientLight.intensity = 0.28 * (1 - caveT) + 0.12 * caveT;
     }
@@ -5185,14 +5159,6 @@
     if (floorCausticMat2 && floorCausticMat2.map) {
       floorCausticMat2.map.offset.x = -(elapsed * 0.024) % 1;
       floorCausticMat2.map.offset.y = (elapsed * 0.032) % 1;
-    }
-    if (surfaceWaterMat1 && surfaceWaterMat1.map) {
-      surfaceWaterMat1.map.offset.x = (elapsed * 0.018) % 1;
-      surfaceWaterMat1.map.offset.y = (elapsed * 0.026) % 1;
-    }
-    if (surfaceWaterMat2 && surfaceWaterMat2.map) {
-      surfaceWaterMat2.map.offset.x = -(elapsed * 0.022) % 1;
-      surfaceWaterMat2.map.offset.y = (elapsed * 0.019) % 1;
     }
 
     // [60프레임 최적화] 가시거리(105m) 밖 동적 미역·말미잘·기포 자동 visible=false 컬링!
@@ -6141,7 +6107,33 @@
     const fwdZ = Math.cos(race.yaw);
     race.vel.x += (fwdX * race.speed - race.vel.x) * Math.min(1, dt * phys.waterGrip);
     race.vel.z += (fwdZ * race.speed - race.vel.z) * Math.min(1, dt * phys.waterGrip);
-    race.vel.y += (steerY * phys.verticalSwimSpeed - race.vel.y) * Math.min(1, dt * 7.2);
+
+    // [조작 2안 · 열린 수중 자유 유영 & 부드러운 주로 복원 해류]
+    // 상하 조향 시에는 막힘 없이 넓은 수중 상공으로 자유롭게 솟구치거나 잠영하고,
+    // 수직 입력을 놓으면 해저 주로 기준 높이로 서서히 유영 복귀해 길을 잃지 않게 보조!
+    const refSampleForY = trackSamples[clamp(race.sampleIdxHint || 0, 0, Math.max(0, trackSamples.length - 1))];
+    const refTrackY = refSampleForY ? refSampleForY.pt.y : -6.5;
+    let desiredVelY = 0;
+    if (Math.abs(steerY) >= 0.06) {
+      desiredVelY = steerY * phys.verticalSwimSpeed * 1.12;
+      // 아주 높은 상공 완충 구간에서는 딱딱한 벽 대신 부드러운 수압 감속 적용
+      const highSoftStart = refTrackY + 15.0;
+      if (steerY > 0 && race.pos.y > highSoftStart) {
+        const cushion = clamp(1.0 - (race.pos.y - highSoftStart) / 4.5, 0.0, 1.0);
+        desiredVelY *= cushion;
+      }
+    } else {
+      const yOffsetFromTrack = race.pos.y - refTrackY;
+      if (yOffsetFromTrack > 1.45) {
+        desiredVelY = -clamp((yOffsetFromTrack - 0.85) * 0.72, 0.25, 3.8);
+      } else if (yOffsetFromTrack < -1.15) {
+        desiredVelY = clamp((-0.45 - yOffsetFromTrack) * 0.65, 0.15, 2.2);
+      } else {
+        desiredVelY = (refTrackY - race.pos.y) * 0.28;
+      }
+    }
+    const vRespY = Math.abs(steerY) >= 0.06 ? 7.4 : 3.2;
+    race.vel.y += (desiredVelY - race.vel.y) * Math.min(1, dt * vRespY);
 
     race.pos.x += race.vel.x * dt;
     race.pos.y += race.vel.y * dt;
@@ -6289,9 +6281,8 @@
 
     const finalLat = (race.pos.x - curSample.pt.x) * sideX + (race.pos.z - curSample.pt.z) * sideZ;
     const floorY = computeSeabedWorldY(curSample.pt.y, finalLat, curU);
-    const minSwimY = floorY + 1.38;
-    const isUnderCaveRoof = curU >= 0.65 && curU <= 0.83;
-    const maxSwimY = isUnderCaveRoof ? Math.min(-1.55, curSample.pt.y + 4.8) : -1.45;
+    const minSwimY = floorY + 1.32;
+    const maxSwimY = curSample.pt.y + 19.5; // 기존 대비 4배 이상 높은 열린 심해 상공 개방!
 
     if (race.pos.y < minSwimY) {
       race.pos.y = minSwimY;
@@ -6625,12 +6616,14 @@
       );
       riderCamera.rotateZ(-race.roll * 0.18);
     } else {
-      const kickPull = (race.boostCamKick || 0) * 0.72;
-      const distBack = (isPortraitMobile ? 5.55 : 4.85) + (isBoostNow ? 0.55 : 0) + kickPull;
-      const liftUp = isPortraitMobile ? 1.46 : 1.28;
+      // [가안 · 카트라이더 정통 상단 부감 시점 — 약 14도 하향 시선!]
+      // 캐릭터 뒤통수가 전방 소실점이나 물고리를 가리지 않도록 카메라를 높게 띄워 머리 너머 앞쪽 해저 주로를 시원하게 내려다봄!
+      const kickPull = (race.boostCamKick || 0) * 0.78;
+      const distBack = (isPortraitMobile ? 6.15 : 5.45) + (isBoostNow ? 0.65 : 0) + kickPull;
+      const liftUp = isPortraitMobile ? 3.28 : 2.86;
       const desiredCamPos = new THREE.Vector3(
         race.pos.x - sinY * distBack,
-        race.pos.y + liftUp + Math.sin(race.pitch) * 1.15,
+        race.pos.y + liftUp + Math.sin(race.pitch) * 0.85,
         race.pos.z - cosY * distBack
       );
       if (!race.camPosInit) {
@@ -6640,15 +6633,15 @@
         const followAlpha = 1 - Math.exp(-dt * 12.5);
         riderCamera.position.lerp(desiredCamPos, followAlpha);
       }
-      const lookAhead = 15.5;
-      const verticalBias = isPortraitMobile ? 0.44 : 0.36;
+      const lookAhead = isPortraitMobile ? 9.6 : 10.5;
+      const verticalBias = isPortraitMobile ? -0.72 : -0.62;
       riderCamera.lookAt(
         race.pos.x + sinY * lookAhead,
-        race.pos.y + verticalBias - Math.sin(race.pitch) * 4.0,
+        race.pos.y + verticalBias - Math.sin(race.pitch) * 3.1,
         race.pos.z + cosY * lookAhead
       );
       // 로컬 시선축으로만 은은하게 기울여 360도 어느 방향에서도 화면 뒤집힘 0% 보장!
-      riderCamera.rotateZ(-race.roll * 0.10);
+      riderCamera.rotateZ(-race.roll * 0.11);
     }
   }
 
