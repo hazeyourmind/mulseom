@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=716" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=717" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=716" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=717" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=716" />
+  <link rel="manifest" href="manifest.json?v=717" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=716').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=717').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=716" />
+  <link rel="stylesheet" href="css/style.css?v=717" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=716" />
-  <link rel="preload" as="script" href="js/i18n.js?v=716" />
-  <link rel="preload" as="script" href="js/online.js?v=716" />
-  <link rel="preload" as="script" href="js/auth.js?v=716" />
-  <link rel="preload" as="script" href="js/sound.js?v=716" />
+  <link rel="preload" as="script" href="js/config.js?v=717" />
+  <link rel="preload" as="script" href="js/i18n.js?v=717" />
+  <link rel="preload" as="script" href="js/online.js?v=717" />
+  <link rel="preload" as="script" href="js/auth.js?v=717" />
+  <link rel="preload" as="script" href="js/sound.js?v=717" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=716" />
-  <link rel="preload" as="script" href="js/world.js?v=716" />
+  <link rel="preload" as="script" href="js/character.js?v=717" />
+  <link rel="preload" as="script" href="js/world.js?v=717" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -5978,12 +5978,65 @@
       overflow-wrap: normal !important;
     }
 
-    /* 1) 장소 모달(#spots-modal): 실제 인게임 3D 썸네일 + 좌측 30% 라운드 가로 3단 레이아웃 + 물섬 라이더 하단 노란색 강조 */
+    /* 1) 장소 모달(#spots-modal): 바다 공간 3곳 통합 유리 상자(.spots-sea-group) + 물섬 라이더 노란 단독 배너 + 컴팩트 썸네일·밀도 최적화 */
     #spots-modal .spots-card {
-      width: min(94vw, 488px);
+      width: min(92vw, 436px);
+    }
+    #spots-modal .spots-head-compact {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 8px !important;
+      border-bottom: 0;
+    }
+    #spots-modal .spots-head-titles {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    #spots-modal .spots-head-titles p {
+      white-space: normal;
+      line-height: 1.32;
+      word-break: keep-all;
+    }
+    #spots-modal .obs-close-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #spots-modal .obs-close-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    #spots-modal .spots-scroll-area {
+      padding: 6px 14px 14px !important;
+      gap: 10px !important;
     }
     #spots-modal .map-quick-grid {
-      gap: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px !important;
+    }
+    #spots-modal .spots-sea-group {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(13, 25, 42, 0.74);
+      border: 1px solid rgba(148, 184, 219, 0.24);
+      box-shadow: 0 6px 18px rgba(2, 8, 20, 0.28);
     }
     #spots-modal .map-hub-tile {
       width: 100%;
@@ -5998,27 +6051,81 @@
       flex-direction: row !important;
       align-items: center !important;
       justify-content: space-between !important;
-      padding: 10px 14px 10px 10px !important;
-      gap: 13px !important;
+      padding: 9px 13px 9px 10px !important;
+      gap: 11px !important;
       border-radius: 16px !important;
     }
+    #spots-modal .spots-sea-group .map-hub-tile.spot-thumb-card {
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+    }
+    #spots-modal .spots-sea-group .map-hub-tile.spot-thumb-card:active {
+      transform: none;
+    }
+    #spots-modal .spots-sea-group .map-hub-tile.spot-thumb-card:not(:last-child) {
+      border-bottom: 1px solid rgba(148, 184, 219, 0.14) !important;
+    }
+    #spots-modal .spots-sea-group #go-beach-hub-btn.main-beach-hub-wide {
+      background: rgba(56, 189, 248, 0.05) !important;
+    }
+    #spots-modal .spots-sea-group #go-beach-hub-btn.main-beach-hub-wide:hover,
+    #spots-modal .spots-sea-group #go-beach-hub-btn.main-beach-hub-wide:active {
+      background: rgba(56, 189, 248, 0.12) !important;
+    }
+    #spots-modal .spots-sea-group #go-sanctuary-hub-btn.sanctuary-hub-wide {
+      background: rgba(20, 184, 166, 0.06) !important;
+    }
+    #spots-modal .spots-sea-group #go-sanctuary-hub-btn.sanctuary-hub-wide:hover,
+    #spots-modal .spots-sea-group #go-sanctuary-hub-btn.sanctuary-hub-wide:active {
+      background: rgba(20, 184, 166, 0.13) !important;
+    }
+    #spots-modal .spots-sea-group #go-abyss-hub-btn.abyss-hub-wide {
+      background: rgba(37, 99, 235, 0.08) !important;
+    }
+    #spots-modal .spots-sea-group #go-abyss-hub-btn.abyss-hub-wide:hover,
+    #spots-modal .spots-sea-group #go-abyss-hub-btn.abyss-hub-wide:active {
+      background: rgba(56, 189, 248, 0.15) !important;
+    }
+    /* 하단 물섬 라이더 단독 배너: 상단 .spots-sea-group(1px 보더)과 좌우 썸네일·텍스트·입장› 축을 0.0px 오차로 수직 일치(1.5px 보더 보정) */
+    #spots-modal #go-rider-hub-btn.rider-hub-wide {
+      padding: 9px 12.5px 9px 9.5px !important;
+      border-radius: 16px !important;
+      border: 1.5px solid rgba(250, 204, 21, 0.72) !important;
+      background: linear-gradient(145deg, rgba(161, 124, 24, 0.28), rgba(48, 36, 10, 0.56)) !important;
+      box-shadow: 0 6px 18px rgba(250, 204, 21, 0.10) !important;
+    }
+    #spots-modal #go-rider-hub-btn.rider-hub-wide:hover,
+    #spots-modal #go-rider-hub-btn.rider-hub-wide:active {
+      background: linear-gradient(145deg, rgba(185, 142, 28, 0.36), rgba(64, 48, 14, 0.64)) !important;
+      border-color: rgba(253, 224, 71, 0.88) !important;
+    }
     #spots-modal .spot-card-thumb-wrap {
-      flex: 0 0 30%;
-      width: 30%;
-      max-width: 132px;
-      min-width: 86px;
-      aspect-ratio: 4 / 3;
-      border-radius: 11px;
+      flex: 0 0 64px;
+      width: 64px;
+      height: 52px;
+      min-width: 0;
+      max-width: none;
+      aspect-ratio: auto;
+      border-radius: 10px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(10, 20, 35, 0.6);
-      box-shadow: 0 4px 12px rgba(2, 8, 20, 0.32);
+      box-shadow: 0 3px 10px rgba(2, 8, 20, 0.30);
     }
     #spots-modal .spot-card-thumb {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+    }
+    #spots-modal #go-beach-hub-btn .spot-card-thumb,
+    #spots-modal #go-sanctuary-hub-btn .spot-card-thumb {
+      object-position: center 62%;
+    }
+    #spots-modal .rider-hub-wide .spot-card-thumb-wrap {
+      border-color: rgba(250, 204, 21, 0.38);
     }
     #spots-modal .spot-card-info {
       flex: 1 1 0%;
@@ -6027,29 +6134,29 @@
       flex-direction: column;
       align-items: flex-start;
       justify-content: center;
-      gap: 5px;
+      gap: 2px;
     }
     #spots-modal .spot-card-title-row {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      row-gap: 3px;
+      row-gap: 2px;
       min-width: 0;
       width: 100%;
     }
     #spots-modal .spot-card-info .map-hub-title {
-      font-size: 15.5px !important;
+      font-size: 15px !important;
       font-weight: 800;
       color: #ffffff;
-      line-height: 1.22;
+      line-height: 1.2;
     }
     #spots-modal .spot-card-badge {
       display: inline-flex;
       align-items: center;
-      padding: 2px 8px;
+      padding: 1.5px 7px;
       border-radius: 999px;
-      font-size: 10.5px !important;
+      font-size: 10px !important;
       font-weight: 700;
       line-height: 1.25;
       white-space: nowrap;
@@ -6081,29 +6188,9 @@
       max-width: 100%;
       white-space: normal !important;
       font-size: 12px !important;
-      line-height: 1.35;
-      color: rgba(226, 232, 240, 0.84) !important;
+      line-height: 1.28;
+      color: rgba(226, 232, 240, 0.82) !important;
       word-break: keep-all;
-    }
-    #go-abyss-hub-btn.abyss-hub-wide {
-      background: linear-gradient(145deg, rgba(37, 99, 235, 0.22), rgba(15, 23, 42, 0.42)) !important;
-      border: 1px solid rgba(125, 211, 252, 0.38) !important;
-    }
-    #go-abyss-hub-btn.abyss-hub-wide:hover {
-      background: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(37, 99, 235, 0.20)) !important;
-      border-color: rgba(125, 211, 252, 0.60) !important;
-    }
-    #go-rider-hub-btn.rider-hub-wide {
-      background: linear-gradient(145deg, rgba(161, 124, 24, 0.28), rgba(62, 48, 14, 0.48)) !important;
-      border: 1.5px solid rgba(250, 204, 21, 0.68) !important;
-      box-shadow: 0 4px 16px rgba(250, 204, 21, 0.10);
-    }
-    #go-rider-hub-btn.rider-hub-wide:hover {
-      background: linear-gradient(145deg, rgba(185, 142, 28, 0.36), rgba(78, 60, 16, 0.56)) !important;
-      border-color: rgba(253, 224, 71, 0.88) !important;
-    }
-    #spots-modal .rider-hub-wide .spot-card-thumb-wrap {
-      border-color: rgba(250, 204, 21, 0.38);
     }
     #spots-modal .spots-hub-enter {
       flex-shrink: 0;
@@ -6124,37 +6211,42 @@
       font-weight: 800;
     }
     #spots-modal .spots-hub-enter.is-current-spot {
-      padding: 5px 10px;
+      padding: 4px 9px;
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.22);
       border: 1px solid rgba(203, 213, 225, 0.22);
       color: rgba(226, 232, 240, 0.90) !important;
-      font-size: 11.5px !important;
+      font-size: 11px !important;
       font-weight: 600;
     }
     @media (max-width: 420px) {
       #spots-modal .map-hub-tile.spot-thumb-card {
-        padding: 9px 11px 9px 9px !important;
-        gap: 10px !important;
+        padding: 8px 11px 8px 9px !important;
+        gap: 9px !important;
+      }
+      #spots-modal #go-rider-hub-btn.rider-hub-wide {
+        padding: 8px 10.5px 8px 8.5px !important;
       }
       #spots-modal .spot-card-thumb-wrap {
-        flex: 0 0 29%;
-        width: 29%;
-        min-width: 78px;
+        flex: 0 0 56px;
+        width: 56px;
+        height: 46px;
+        min-width: 0;
+        max-width: none;
       }
       #spots-modal .spot-card-info .map-hub-title {
         font-size: 13.8px !important;
       }
       #spots-modal .spot-card-badge {
-        font-size: 9.8px !important;
+        font-size: 9.5px !important;
         padding: 1.5px 6px;
       }
       #spots-modal .spot-card-info .map-hub-sub {
         font-size: 11.2px !important;
       }
       #spots-modal .spots-hub-enter.is-current-spot {
-        padding: 4px 8px;
-        font-size: 10.8px !important;
+        padding: 3.5px 8px;
+        font-size: 10.5px !important;
       }
     }
     body.in-abyss-space #dive-toggle-btn,
@@ -6791,7 +6883,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=716').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=717').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -7985,7 +8077,7 @@
     <button id="chill-exit-banner" class="chill-exit-btn title-font" type="button" data-i18n="hud.chill_exit">물멍 그만하기</button>
   </div>
 
-  <!-- [장소] 통합 모달: 메인 해변 · 프라이빗 해변 -->
+  <!-- [장소] 통합 모달: 바다 공간 3곳 통합 리스트 + 물섬 라이더 하단 단독 배너 -->
   <div id="spots-modal" class="hidden">
     <div class="spots-card glass-modal-card">
       <div class="panel-header modal-head-flex spots-head-compact">
@@ -7993,56 +8085,59 @@
           <h2 data-i18n="spots.title">장소</h2>
           <p class="spots-sub" data-i18n="spots.sub">원하는 해변이나 심해 안식처로 바로 이동할 수 있어요</p>
         </div>
+        <button id="close-spots-btn" class="obs-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
       </div>
 
       <div class="spots-scroll-area">
         <div class="map-quick-section">
           <div class="map-quick-grid">
-            <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
-              <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=716" alt="메인 해변" loading="eager" decoding="async" />
-              </div>
-              <div class="spot-card-info">
-                <div class="spot-card-title-row">
-                  <strong class="map-hub-title title-font" data-i18n="spots.main_title">메인 해변</strong>
-                  <span class="spot-card-badge main-badge title-font" data-i18n="spots.main_badge">모두의 광장</span>
+            <div class="spots-sea-group">
+              <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
+                <div class="spot-card-thumb-wrap">
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=717" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
-                <p class="map-hub-sub" data-i18n="spots.main_sub">다이버들과 소통하는 열린 바다</p>
-              </div>
-              <span class="spots-hub-enter title-font" id="spots-main-beach-status" data-i18n="common.enter_chevron">입장 ›</span>
-            </button>
+                <div class="spot-card-info">
+                  <div class="spot-card-title-row">
+                    <strong class="map-hub-title title-font" data-i18n="spots.main_title">메인 해변</strong>
+                    <span class="spot-card-badge main-badge title-font" data-i18n="spots.main_badge">모두의 광장</span>
+                  </div>
+                  <p class="map-hub-sub" data-i18n="spots.main_sub">다이버들과 소통하는 열린 바다</p>
+                </div>
+                <span class="spots-hub-enter title-font" id="spots-main-beach-status" data-i18n="common.enter_chevron">입장 ›</span>
+              </button>
 
-            <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
-              <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=716" alt="프라이빗 해변" loading="eager" decoding="async" />
-              </div>
-              <div class="spot-card-info">
-                <div class="spot-card-title-row">
-                  <strong class="map-hub-title title-font" data-i18n="spots.sanctuary_title">프라이빗 해변</strong>
-                  <span id="spots-sanctuary-buddy-badge" class="spot-card-badge sanct-badge title-font" data-i18n="spots.sanctuary_badge">나만의 공간</span>
+              <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
+                <div class="spot-card-thumb-wrap">
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=717" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
-                <p id="spots-sanctuary-desc" class="map-hub-sub" data-i18n="spots.sanctuary_sub">나만의 해변을 꾸미고 여유를 즐기세요</p>
-              </div>
-              <span class="spots-sanctuary-enter spots-hub-enter title-font" id="spots-sanctuary-status" data-i18n="common.enter_chevron">입장 ›</span>
-            </button>
+                <div class="spot-card-info">
+                  <div class="spot-card-title-row">
+                    <strong class="map-hub-title title-font" data-i18n="spots.sanctuary_title">프라이빗 해변</strong>
+                    <span id="spots-sanctuary-buddy-badge" class="spot-card-badge sanct-badge title-font" data-i18n="spots.sanctuary_badge">나만의 공간</span>
+                  </div>
+                  <p id="spots-sanctuary-desc" class="map-hub-sub" data-i18n="spots.sanctuary_sub">나만의 해변을 꾸미고 여유를 즐기세요</p>
+                </div>
+                <span class="spots-sanctuary-enter spots-hub-enter title-font" id="spots-sanctuary-status" data-i18n="common.enter_chevron">입장 ›</span>
+              </button>
 
-            <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
-              <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=716" alt="심해 안식처" loading="eager" decoding="async" />
-              </div>
-              <div class="spot-card-info">
-                <div class="spot-card-title-row">
-                  <strong class="map-hub-title title-font" data-i18n="spots.abyss_title">심해 안식처</strong>
-                  <span class="spot-card-badge abyss-badge title-font" data-i18n="spots.abyss_badge">독립 심해 공간</span>
+              <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
+                <div class="spot-card-thumb-wrap">
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=717" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
-                <p class="map-hub-sub" data-i18n="spots.abyss_sub">희귀 심해어와 신비로운 바닷속 탐험</p>
-              </div>
-              <span class="spots-hub-enter title-font" id="spots-abyss-status" data-i18n="common.enter_chevron">입장 ›</span>
-            </button>
+                <div class="spot-card-info">
+                  <div class="spot-card-title-row">
+                    <strong class="map-hub-title title-font" data-i18n="spots.abyss_title">심해 안식처</strong>
+                    <span class="spot-card-badge abyss-badge title-font" data-i18n="spots.abyss_badge">독립 심해 공간</span>
+                  </div>
+                  <p class="map-hub-sub" data-i18n="spots.abyss_sub">희귀 심해어와 신비로운 바닷속 탐험</p>
+                </div>
+                <span class="spots-hub-enter title-font" id="spots-abyss-status" data-i18n="common.enter_chevron">입장 ›</span>
+              </button>
+            </div>
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=716" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=717" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -8055,10 +8150,6 @@
             </button>
           </div>
         </div>
-      </div>
-
-      <div class="panel-footer">
-        <button id="close-spots-btn" class="start-big-btn title-font" type="button" data-i18n="common.close">닫기</button>
       </div>
     </div>
   </div>
@@ -9205,10 +9296,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=716"></script>
-  <script src="js/i18n.js?v=716"></script>
-  <script src="js/online.js?v=716"></script>
-  <script src="js/auth.js?v=716"></script>
+  <script src="js/config.js?v=717"></script>
+  <script src="js/i18n.js?v=717"></script>
+  <script src="js/online.js?v=717"></script>
+  <script src="js/auth.js?v=717"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -9231,23 +9322,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=716"></script>
+  <script src="js/sound.js?v=717"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=716"></script>
+  <script src="js/character.js?v=717"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=716"></script>
+  <script src="js/world.js?v=717"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=716"></script>
+  <script src="js/species_data.js?v=717"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=716"></script>
+  <script src="js/creatures.js?v=717"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=716"></script>
+  <script src="js/features/ocean-lounge.js?v=717"></script>
   <script src="js/features/mulseom-rider.js?v=717"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=716"></script>
-  <script src="js/main.js?v=716"></script>
+  <script src="js/features/cinematic-intro.js?v=717"></script>
+  <script src="js/main.js?v=717"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -9440,7 +9531,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=716').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=717').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {
