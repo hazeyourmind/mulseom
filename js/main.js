@@ -21416,7 +21416,7 @@ class OceanMetaverseApp {
       }
       if (this.sound) {
         if (typeof this.sound.playDiveSplash === 'function') {
-          this.sound.playDiveSplash();
+          this.sound.playDiveSplash('jump', true);
         } else if (typeof this.sound.playBubbleRing === 'function') {
           this.sound.playBubbleRing(sc.root.position);
         }
@@ -22387,6 +22387,9 @@ class OceanMetaverseApp {
       rideRoll: 0
     };
     this._syncCreatureRideActionBarUI(canRideControl);
+    if (canRideControl && this.sound && typeof this.sound._ensureRideSplashBuffers === 'function') {
+      this.sound._ensureRideSplashBuffers();
+    }
 
     if (c.isRemoteCustomFish || c.isMyPublicCustomFish || c.isMySanctuaryCustomFish || c.isMyCustomFish) {
       const swimTarget = c.fishRef || c.fishData;
@@ -31021,9 +31024,18 @@ class OceanMetaverseApp {
       }
     }
 
+    const suppressSplash = Boolean(this._suppressNextSplashSoundUntil && performance.now() <= this._suppressNextSplashSoundUntil);
+    if (suppressSplash) this._suppressNextSplashSoundUntil = 0;
+    const isRidingSurfaceDive = Boolean(
+      prevState === 'surface' &&
+      nextState === 'underwater' &&
+      this.swimTogetherSession &&
+      this.swimTogetherSession.isRidingControl
+    );
+
     if (prevState === 'land' && (nextState === 'surface' || nextState === 'underwater')) {
       // 해변 모래사장에서 바다로 발을 들여놓거나 풍덩 입수할 때 청량한 '첨벙~!' 물소리 & 물결 파문 연출
-      this.sound.playSplash(true, this.playerPos, 'beach_entry');
+      if (!suppressSplash) this.sound.playSplash(true, this.playerPos, 'beach_entry');
       requestAnimationFrame(() => {
         if (this.creaturesMgr && this.playerPos) {
           this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
@@ -31033,21 +31045,27 @@ class OceanMetaverseApp {
       if (prevState === 'land' && !this.isWardrobeOpen && this.isSceneReady) {
         this._trackFeatureMetric('dive_explore');
       }
-      this.sound.playSplash(true, this.playerPos, 'dive');
+      if (!suppressSplash) {
+        if (isRidingSurfaceDive && typeof this.sound.playDiveSplash === 'function') {
+          this.sound.playDiveSplash('land', true);
+        } else {
+          this.sound.playSplash(true, this.playerPos, 'dive');
+        }
+      }
       requestAnimationFrame(() => {
         if (this.creaturesMgr && this.playerPos) {
           this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
         }
       });
     } else if (prevState === 'underwater' && nextState !== 'underwater') {
-      this.sound.playSplash(false, this.playerPos, 'emerge');
+      if (!suppressSplash) this.sound.playSplash(false, this.playerPos, 'emerge');
       requestAnimationFrame(() => {
         if (this.creaturesMgr && this.playerPos) {
           this.creaturesMgr.spawnBubbleRing(this.playerPos, false);
         }
       });
     } else if (prevState === 'surface' && nextState === 'land') {
-      this.sound.playSplash(false, this.playerPos, 'emerge');
+      if (!suppressSplash) this.sound.playSplash(false, this.playerPos, 'emerge');
     }
     this._syncSoundButton();
 
@@ -34785,6 +34803,7 @@ class OceanMetaverseApp {
       if (u > 0.55 && !arc.didReentrySplash && this.playerPos.y <= -0.15) {
         arc.didReentrySplash = true;
         if (this.waterState !== 'underwater') {
+          this._suppressNextSplashSoundUntil = performance.now() + 350;
           this._setWaterState('underwater');
         }
         if (this.creaturesMgr) {
@@ -34809,7 +34828,7 @@ class OceanMetaverseApp {
           }
         }
         if (this.sound && typeof this.sound.playDiveSplash === 'function') {
-          this.sound.playDiveSplash();
+          this.sound.playDiveSplash('land', true);
         }
         if (arc.fullSpin) {
           this._flushOnlinePoseNow();

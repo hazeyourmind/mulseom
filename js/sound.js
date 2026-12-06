@@ -446,6 +446,16 @@ class OceanSoundEngine {
     this._stoneSkipEndRaw = null;
     this._stoneSkipEndLoading = null;
     this._stoneSkipEndTriedFetch = false;
+    this.rideSplashJumpBuffer = null;
+    this._rideSplashJumpRaw = null;
+    this._rideSplashJumpLoading = null;
+    this._rideSplashJumpTriedFetch = false;
+    this.rideSplashLandBuffer = null;
+    this._rideSplashLandRaw = null;
+    this._rideSplashLandLoading = null;
+    this._rideSplashLandTriedFetch = false;
+    this._lastRideSplashJumpAt = 0;
+    this._lastRideSplashLandAt = 0;
     this.bubbleTimer = null;
     this.surfaceLapTimer = null;
     this.bowlTimer = null;
@@ -680,6 +690,10 @@ class OceanSoundEngine {
     this._stoneSkipHitLoading = null;
     this.stoneSkipEndBuffer = null;
     this._stoneSkipEndLoading = null;
+    this.rideSplashJumpBuffer = null;
+    this._rideSplashJumpLoading = null;
+    this.rideSplashLandBuffer = null;
+    this._rideSplashLandLoading = null;
     if (this.natureAmbienceTimer) {
       clearTimeout(this.natureAmbienceTimer);
       this.natureAmbienceTimer = null;
@@ -6314,6 +6328,54 @@ class OceanSoundEngine {
 
   // 심해 해파리꽃 산호수 개화 사운드 비활성화 (무음 시각 연출만 유지)
   playAbyssJellyBloom() {}
+
+  _ensureRideSplashBuffer(kind, assetUrl) {
+    const isLand = kind === 'land';
+    return this._loadDecodedAudioAsset({
+      bufKey: isLand ? 'rideSplashLandBuffer' : 'rideSplashJumpBuffer',
+      rawKey: isLand ? '_rideSplashLandRaw' : '_rideSplashJumpRaw',
+      loadKey: isLand ? '_rideSplashLandLoading' : '_rideSplashJumpLoading',
+      triedKey: isLand ? '_rideSplashLandTriedFetch' : '_rideSplashJumpTriedFetch',
+      assetUrl
+    });
+  }
+
+  _ensureRideSplashBuffers() {
+    this._ensureRideSplashBuffer('jump', 'assets/ride_splash_jump.m4a?v=715');
+    this._ensureRideSplashBuffer('land', 'assets/ride_splash_land.m4a?v=715');
+  }
+
+  // 물고기 탑승 유영 시 본인 전용 수면 도약('jump') & 풍덩 입수('land') 실사 물첨벙 효과음
+  playDiveSplash(phase = 'jump', isLocalOnly = true) {
+    if (isLocalOnly === false) return;
+    if (!this.ensureReady() || this.userMuted || this._isBackgrounded || this.isLoadingScreenMode) return;
+    const kind = phase === 'land' ? 'land' : 'jump';
+    const nowMs = Date.now();
+    if (kind === 'land') {
+      if (nowMs - (this._lastRideSplashLandAt || 0) < 350) return;
+      this._lastRideSplashLandAt = nowMs;
+    } else {
+      if (nowMs - (this._lastRideSplashJumpAt || 0) < 350) return;
+      this._lastRideSplashJumpAt = nowMs;
+    }
+
+    const buf = kind === 'land' ? this.rideSplashLandBuffer : this.rideSplashJumpBuffer;
+    if (buf && this.ctx && this.ctx.state === 'running') {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.97 + Math.random() * 0.06;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(kind === 'land' ? 0.52 : 0.46, now);
+      src.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, 0);
+      src.start(now);
+      return;
+    }
+
+    this._ensureRideSplashBuffers();
+    this.playSplash(kind === 'land', this.listenerPos, kind === 'land' ? 'dive' : 'emerge');
+  }
 
   playBubble(worldPos = null) {
     this.playBubbleRing(worldPos);
