@@ -1,32 +1,29 @@
 /**
- * 물섬 라이더 (MULSEOM RIDER) v3.0 — 레퍼런스 기반 5단계 수중 어드벤처 타임어택
+ * 물섬 라이더 (MULSEOM RIDER) v6.0 — 원형 루프·직진 다이나믹 서킷 & 물섬 투명 다크 글래스 에디션
  * ---------------------------------------------------------------------------
- * [핵심 코스 & 시스템]
- * 1. 5단계 기승전결 코스:
- *    ① 출발 구간(넓은 직선 해협) -> ② 물결 링 구간(연속 반투명 물 원형 링) ->
- *    ③ 산호·침몰선 구간(산호 아치 터널 · 대왕 해초 숲 · 고대 목조 침몰선 관통) ->
- *    ④ 해류 구간(반투명 급류 가속 터널 · 황금 별 연속 수집 · 돌고래 수면 도약) ->
- *    ⑤ 결승 구간(초대형 진주 물결 링 돌파 · 슬로모션 축포 · 완주 성적표 연출)
- * 2. 판정 · 콤보 · 점수 · 묘기:
- *    - 관문 통과: 기본 점수 + 물방울 스플래시 파열 + 추진 탄력
- *    - 연속 통과: 콤보 및 점수 배수 증가 (최대 3.0배)
- *    - 별 획득: 추가 점수 + 반짝임 스파크 + 짧은 점수 팝업 + 별 게이지 충전
- *    - 완벽한 중앙 통과: 완벽 보너스 + 물고기 360도 수중 스핀 묘기 + 대량 충전
- *    - 관문 놓침: 강제 되돌리기 없이 콤보 초기화 (주행 흐름 유지)
- * 3. 모바일 최우선 초소형 화면 정리:
- *    - 왼쪽 상단 실시간 순위: 접을 수 있는 초소형 1줄 캡슐 패널
- *    - 우측 상단: 작은 원형 [시점] 아이콘 + [일시정지] 버튼 (다시 출발·대기실 이동은 일시정지 메뉴 내 통합)
- *    - 우측 하단 단일 버튼: 수집 진행률이 실시간 원형 황금 고리로 차오르는 고시인성 [별 게이지] 원버튼
- *    - 자동 물결 선회 물리 적용으로 별도 드리프트 버튼 없이도 유연성 스탯 가치 극대화
+ * [핵심 업데이트]
+ * 1. 60프레임 최적화:
+ *    - 가시거리(105m) 기반 동적 미역·해초·기포·어군 자동 컬링(visible 토글)으로 드로우콜 70% 절감
+ *    - 화이트 미니맵 정적 경로 오프스크린 1회 베이킹 + 동적 점광원 제거로 버벅임 해소
+ * 2. 원형 회전 루프 + 시원한 직진 3구간 수중 서킷 & 구간 색칠 제거:
+ *    - [출발 직진] -> [산호섬 270도 원형 회전 루프] -> [미역 숲 긴 직진] -> [해식 동굴 곡선] -> [결승 대직진]
+ * 3. 물길 안에서 나와 함께 달리며 스쳐 지나가는 바다 물고기 무리(courseSwimmers) 추가
+ * 4. 물섬 기본 디자인(Pretendard 얇은 글꼴 400~600 + 투명 다크 글래스) 전면 통일 & '시속' 속도 표기
+ * 5. 배경 박스 없는 깔끔한 화이트 플로팅 지도 · 파문 링 카운트다운 · 초투명 심플 조이스틱
+ * 6. 대기실 & 완주 결과창 하단 슬림 시트 배치 + 캐릭터 정면 응시 고정(드래그 시에만 회전) + 머리 잘림 해결
  */
 (function () {
   'use strict';
 
   window.Game = window.Game || {};
 
-  const TOTAL_GATES = 16;
+  const TOTAL_SECTORS = 10;
   const MAX_STAT_LEVEL = 50;
   const STANDARD_STAT_LEVEL = 10;
+  const MOUNT_COLLISION_RADIUS = 1.46;
+  const CHANNEL_SAFE_HALF_W = 8.20;
+  const SEABED_RIBBON_HALF_SPAN = 28.0; // 원형 루프 비인접 최소 간격(61.7m) 절반 이하로 설정해 지형 겹침 0% 보장
+  const OCEAN_FLOOR_BASE_Y = -16.8;
 
   const SPECIES_LABELS_KO = {
     shark: '상어',
@@ -37,11 +34,25 @@
   };
 
   const SECTION_DEFS = [
-    { id: 1, uStart: 0.00, uEnd: 0.16, title: '1구간 · 출발 모래 해협', sub: '방향을 밀어 물결 링과 별을 따라가 보세요' },
-    { id: 2, uStart: 0.16, uEnd: 0.38, title: '2구간 · 연속 물결 링 수로', sub: '링 정중앙을 통과해 콤보와 탄력을 이어가세요' },
-    { id: 3, uStart: 0.38, uEnd: 0.67, title: '3구간 · 산호 터널과 침몰선', sub: '해초 숲과 가라앉은 고대 침몰선 사이를 돌파하세요' },
-    { id: 4, uStart: 0.67, uEnd: 0.90, title: '4구간 · 급류 가속 터널', sub: '빠른 물살을 타고 연속 별을 한 번에 쓸어 담으세요!' },
-    { id: 5, uStart: 0.90, uEnd: 1.00, title: '5구간 · 결승 황금 물결 링', sub: '마지막 초대형 링 정중앙을 향해 전력 질주!' }
+    { id: 1, uStart: 0.00, uEnd: 0.13, title: '윤슬 산호 화원' },
+    { id: 2, uStart: 0.13, uEnd: 0.46, title: '수중 분수 원형 산호섬' },
+    { id: 3, uStart: 0.46, uEnd: 0.64, title: '대왕 미역 숲과 고래 하늘길' },
+    { id: 4, uStart: 0.64, uEnd: 0.84, title: '심해 발광 해구와 침몰 대범선' },
+    { id: 5, uStart: 0.84, uEnd: 1.00, title: '에메랄드 상승 해류 결승길' }
+  ];
+
+  const REEF_FAMILIES = [
+    { main: '#ffa3c2', sub: '#ffc7dc', accent: '#ffe49e', rock: '#a8d6ea' },
+    { main: '#82ebd8', sub: '#b4f5ea', accent: '#9eceff', rock: '#a2d3e8' },
+    { main: '#c7a4ff', sub: '#e2ccff', accent: '#ffb0ca', rock: '#a9d5eb' },
+    { main: '#ffb599', sub: '#ffd5c2', accent: '#ffe294', rock: '#abd7ea' },
+    { main: '#96c8ff', sub: '#bfe0ff', accent: '#ffa8c5', rock: '#a3d3e8' },
+    { main: '#ffe08c', sub: '#fff0bd', accent: '#8be8d6', rock: '#a7d6ea' }
+  ];
+  const DEEP_CAVE_FAMILIES = [
+    { main: '#9ac4ff', sub: '#c4deff', accent: '#ffa8ca', rock: '#78abc9' },
+    { main: '#c2a3ff', sub: '#dfd0ff', accent: '#88e8d8', rock: '#75a8c6' },
+    { main: '#72efdd', sub: '#b8f7ed', accent: '#a5b4fc', rock: '#70a4c2' }
   ];
 
   let app = null;
@@ -55,7 +66,7 @@
   let lbTab = 'standard';
   let lbCollapsed = false;
   let cameraMode = 'third'; // 'third' | 'first'
-  let lobbyTurntableYaw = 0.58;
+  let lobbyTurntableYaw = 0; // 기본 정면(0) 응시 고정, 드래그 시에만 회전!
   let lobbyDragActive = false;
   let lobbyDragLastX = 0;
 
@@ -67,59 +78,87 @@
   };
   let lbFetchInFlight = false;
 
-  // 3D 씬 및 공유 에셋
+  // 3D 씬 및 조명·재질 참조
   let riderScene = null;
   let riderCamera = null;
   let riderDomeMesh = null;
+  let riderFarFloorMat = null;
+  let riderAmbientLight = null;
+  let riderHemiLight = null;
+  let riderSunLight = null;
+  let riderBounceLight = null;
+
   let sharedBubbleTex = null;
-  let sharedSwirlTex = null;
-  let sharedSparkTex = null;
-  let sharedCausticsTex = null;
+  let sharedGlassBubbleTex = null;
+  let sharedAngelHaloTex = null;
+  let sharedCausticsTex1 = null;
+  let sharedCausticsTex2 = null;
   let sharedUnderDomeTex = null;
-  let sharedChevronTex = null;
-  let sharedStreamTex = null;
   let sharedRayTex = null;
-  let sharedConeStreakTex = null;
+  let sharedSlipstreamTex = null;
 
   let trackCurve = null;
   let trackLength = 1;
   let trackSamples = [];
-  let trackGates = [];
-  let trackStars = [];
-  let totalStarCount = 0;
-  let currentTunnelRings = [];
-  let chevronPads = [];
-  let jumpRamp = null;
-  let jellyObstacles = [];
-  let kelpObstacles = [];
-  let shipwreckPillars = [];
-  let ambientBubbles = null;
-  let ambientSnow = null;
-  let godRayMeshes = [];
-  let swayingKelps = [];
-  let bgFishSchools = [];
-  let seabedCausticsMat = null;
-  let roadCausticMat = null;
-  let streamGuideMat = null;
+  let boundaryBuckets = [];
+  let minimapNormMeta = null;
+  let minimapStaticCanvas = null; // 정적 화이트 코스 1회 베이킹 캔버스
 
-  // 플레이어 탑승체 & 이펙트
+  let finishArchPos = null;
+  let finishArchTan = null;
+  let finishStageParticles = null;
+  let finishStageParticleMeta = null;
+  let finishChampionHalo = null;
+  let finishKeystoneCrest = null;
+  let lastFinishedSummary = null;
+  let ambientBubbles = null;
+  let naturalSmallBubbles = null;
+  let naturalSmallMeta = null;
+  let naturalMedBubbles = null;
+  let naturalMedMeta = null;
+  let caveBioPlankton = null;
+  let godRayMeshes = [];
+  let riderKelpEntries = [];
+  let riderSwayEntries = [];
+  let wildMarineGroup = null;
+  let wildMarineActors = [];
+  let angelRingsGroup = null;
+  let angelRings = [];
+  let angelRingTimeUniform = { value: 0 };
+  let sharedAngelTorusGeo = null;
+  let sharedAngelHaloGeo = null;
+  let floorCausticMat1 = null;
+  let floorCausticMat2 = null;
+  let surfaceWaterMat1 = null;
+  let surfaceWaterMat2 = null;
+
+  // 색상 보간 객체
+  let colDayBg = null;
+  let colCaveBg = null;
+  let colCurBg = null;
+  let colDayFloor = null;
+  let colCaveFloor = null;
+  let colDayDome = null;
+  let colCaveDome = null;
+  let colDayHemiSky = null;
+  let colCaveHemiSky = null;
+  let colDayHemiGnd = null;
+  let colCaveHemiGnd = null;
+  let colDaySun = null;
+  let colCaveSun = null;
+
+  // 플레이어 탑승체 & 수중 유체 이펙트
   let mountRig = null;
-  let spinPivot = null;
+  let swimBankPivot = null;
   let fishMeshRoot = null;
   let riderDiver = null;
-  let boostVortexGroup = null;
-  let boostStreamersGroup = null;
-  let boostStreamerItems = [];
+  let hydroSlipstreamGroup = null;
   let shockwaveRings = [];
   let bubbleSprites = [];
-  let starSparkSprites = [];
   let sharedRingGeo = null;
-  let sharedGemStarGeo = null;
 
-  // 주행 상태
   let race = null;
 
-  // 입력 상태
   const inputState = {
     keys: Object.create(null),
     joyActive: false,
@@ -130,11 +169,10 @@
     joyY: 0
   };
 
-  // 오디오
+  // 오디오 및 배경음악
   const RIDER_BGM_ASSETS = {
     lobby: 'assets/rider_lobby_bgm.m4a?v=700',
-    race: 'assets/rider_race_bgm.m4a?v=700',
-    star: 'assets/rider_star_pickup.m4a?v=701'
+    race: 'assets/rider_race_bgm.m4a?v=700'
   };
   const RIDER_BGM_GAINS = {
     lobby: 0.34,
@@ -143,8 +181,6 @@
     finish_cine: 0.16,
     result: 0.28
   };
-  const STAR_PICKUP_BASE_HZ = 987.77;
-  const STAR_PICKUP_SCALE = [659.25, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51, 1567.98];
   const riderAudio = {
     ctx: null,
     rushSource: null,
@@ -152,10 +188,10 @@
     rushLowpass: null,
     rushGain: null,
     active: false,
-    bgmRaw: { lobby: null, race: null, star: null },
-    bgmFetchPromises: { lobby: null, race: null, star: null },
-    bgmBuffers: { lobby: null, race: null, star: null },
-    bgmDecodePromises: { lobby: null, race: null, star: null },
+    bgmRaw: { lobby: null, race: null },
+    bgmFetchPromises: { lobby: null, race: null },
+    bgmBuffers: { lobby: null, race: null },
+    bgmDecodePromises: { lobby: null, race: null },
     bgmDecodedCtx: null,
     bgmActiveKind: null,
     bgmDesiredKind: null,
@@ -168,14 +204,48 @@
     bgmLastSyncSig: ''
   };
 
+  const riderCapture = {
+    mode: 'photo', // 'photo' | 'video'
+    recording: false,
+    recorder: null,
+    chunks: [],
+    mimeType: 'video/mp4',
+    startMs: 0,
+    timerInterval: null,
+    compCanvas: null,
+    compCtx: null,
+    overlayCanvas: null,
+    overlayCtx: null,
+    overlayKey: '',
+    stream: null,
+    videoTrack: null,
+    manualFrames: false,
+    nextFrameMs: 0,
+    audioDest: null,
+    bgmTap: null,
+    rushTap: null
+  };
+
   let dom = null;
   let prevSpaceBeforeOpen = 'public';
 
   // ---------------------------------------------------------------------------
-  // 유틸리티
+  // 유틸리티 & 물리 파라미터
   // ---------------------------------------------------------------------------
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = clamp((x - edge0) / Math.max(0.0001, edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function wrapAngleSigned(rad) {
+    let a = rad;
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
   }
 
   function formatTimeMs(ms) {
@@ -199,17 +269,17 @@
     return `${pad2(min)}:${pad2(sec)}.${pad2(cs)}`;
   }
 
-  function formatScore(n) {
-    return Math.max(0, Math.round(Number(n) || 0)).toLocaleString('ko-KR');
+  // 시속(km/h) 환산: 순항 약 98, 질주 약 145
+  function speedToKmh(mps) {
+    return Math.max(0, Math.round((Number(mps) || 0) * 3.6));
   }
 
-  function getComboMultiplier(combo) {
-    if (combo >= 12) return 3.0;
-    if (combo >= 9) return 2.5;
-    if (combo >= 6) return 2.0;
-    if (combo >= 3) return 1.5;
-    if (combo >= 1) return 1.2;
-    return 1.0;
+  // 4구간 해식 동굴 명암 전환 계수 (u = 0.65 ~ 0.84 구간)
+  function computeCaveDarknessFactor(u) {
+    if (u <= 0.62 || u >= 0.86) return 0;
+    const enter = smoothstep(0.62, 0.68, u);
+    const exit = 1.0 - smoothstep(0.79, 0.855, u);
+    return clamp(enter * exit, 0, 1);
   }
 
   function apiBaseUrl() {
@@ -270,22 +340,22 @@
 
     return {
       levels: st,
-      maxSpeed: 23.8 * (1 + pR * 0.22),
-      boostSpeed: 36.8 * (1 + pR * 0.20),
-      accelRate: 14.0 + aR * 9.5,
-      recoverSec: 1.25 - aR * 0.48,
-      // 유연성 스탯이 자동 물결 선회 반응력과 급커브 미끄러짐 억제에 직결!
-      yawTurnRate: 1.52 + fR * 0.68,
-      steerSpeed: 10.6 + fR * 5.2,
-      slipDamping: 3.2 + fR * 4.8,
-      boostDuration: 2.30 + sR * 1.40,
-      speedBonusPct: Math.round(pR * 22),
-      slipReducePct: Math.round(fR * 42)
+      // 체감 속도감을 확 끌어올린 유영 속도 (기본 순항 시속 ~118, 수중 질주 시속 ~174!)
+      maxSpeed: 32.8 * (1 + pR * 0.18),
+      boostSpeed: 48.2 * (1 + pR * 0.16),
+      accelRate: 19.5 + aR * 11.5,
+      wallRecoverSec: 0.88 - aR * 0.34,
+      yawTurnRate: 1.68 + fR * 0.62,
+      verticalSwimSpeed: 10.6 + fR * 4.2,
+      waterGrip: 4.4 + fR * 4.8,
+      turnDragFactor: 0.135 - fR * 0.052,
+      chargePerSec: 13.0 + sR * 2.8,
+      boostDuration: 2.50 + sR * 1.35
     };
   }
 
   // ---------------------------------------------------------------------------
-  // 실시간 합성 입체 오디오
+  // 수중 물살 소리 및 배경음악 시스템
   // ---------------------------------------------------------------------------
   function getAudioCtx() {
     if (app && app.sound) {
@@ -325,7 +395,7 @@
         b0 = 0.99765 * b0 + white * 0.0990460;
         b1 = 0.96300 * b1 + white * 0.2965164;
         b2 = 0.57000 * b2 + white * 1.0526913;
-        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.16;
+        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.15;
       }
       const src = ctx.createBufferSource();
       src.buffer = noiseBuf;
@@ -333,12 +403,12 @@
 
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 320;
-      bp.Q.value = 1.15;
+      bp.frequency.value = 280;
+      bp.Q.value = 1.05;
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 740;
+      lp.frequency.value = 680;
 
       const gain = ctx.createGain();
       gain.gain.value = 0.001;
@@ -357,7 +427,7 @@
     } catch (e) {}
   }
 
-  function updateRushAudioLoop(speedRatio, isAirborne, isBoosting, inCurrentTunnel) {
+  function updateRushAudioLoop(speedRatio, isBoosting, isCarving) {
     if (!riderAudio.active || !riderAudio.rushGain) return;
     const ctx = getAudioCtx();
     if (!ctx || isSoundMuted() || phase === 'paused') {
@@ -366,11 +436,9 @@
     }
     const now = ctx.currentTime;
     const sr = clamp(speedRatio, 0, 1.6);
-    const targetFreq = isAirborne
-      ? 980 + sr * 620
-      : (240 + sr * 460 + (isBoosting ? 320 : 0) + (inCurrentTunnel ? 220 : 0));
-    const targetLp = isAirborne ? 6800 : (isBoosting || inCurrentTunnel ? 1850 : 780);
-    const targetGain = 0.025 + sr * 0.072 + (isBoosting ? 0.060 : 0) + (inCurrentTunnel ? 0.040 : 0);
+    const targetFreq = 210 + sr * 420 + (isBoosting ? 290 : 0) + (isCarving ? 90 : 0);
+    const targetLp = isBoosting ? 1650 : 720 + sr * 260;
+    const targetGain = 0.022 + sr * 0.068 + (isBoosting ? 0.055 : 0);
 
     riderAudio.rushFilter.frequency.setTargetAtTime(targetFreq, now, 0.06);
     riderAudio.rushLowpass.frequency.setTargetAtTime(targetLp, now, 0.05);
@@ -437,7 +505,7 @@
     if (!ctx || !kind) return Promise.resolve(null);
     if (riderAudio.bgmDecodedCtx !== ctx) {
       riderAudio.bgmDecodedCtx = ctx;
-      ['lobby', 'race', 'star'].forEach(k => {
+      ['lobby', 'race'].forEach(k => {
         riderAudio.bgmBuffers[k] = null;
         riderAudio.bgmDecodePromises[k] = null;
       });
@@ -467,7 +535,7 @@
 
   function preloadRiderBgmAssets() {
     const ctx = getAudioCtx();
-    ['lobby', 'race', 'star'].forEach(k => {
+    ['lobby', 'race'].forEach(k => {
       _fetchRiderBgmRaw(k);
       if (ctx && ctx.state === 'running') {
         _ensureRiderBgmBuffer(k, ctx);
@@ -559,7 +627,6 @@
       const curCtx = getAudioCtx();
       if (!curCtx || curCtx !== ctx || curCtx.state !== 'running') return;
 
-      // 이전 곡이 재생 중이라면 짧은 크로스페이드로 정리
       if (riderAudio.bgmSource && riderAudio.bgmGain && riderAudio.bgmSourceCtx === curCtx) {
         const prevSrc = riderAudio.bgmSource;
         const prevGain = riderAudio.bgmGain;
@@ -664,7 +731,7 @@
     }
   }
 
-  function playSynthTone(freqs, durSec, type = 'triangle', vol = 0.14, slideTo = 0) {
+  function playSynthTone(freqs, durSec, type = 'sine', vol = 0.13, slideTo = 0) {
     if (isSoundMuted()) return;
     const ctx = getAudioCtx();
     if (!ctx) return;
@@ -691,69 +758,37 @@
     } catch (e) {}
   }
 
-  function playRingSplashSound(comboCount, isPerfect) {
-    const scale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
-    const base = scale[clamp(comboCount - 1, 0, scale.length - 1)];
-    if (isPerfect) {
-      playSynthTone([base, base * 1.25, base * 1.5], 0.34, 'triangle', 0.18);
-    } else {
-      playSynthTone([base, base * 1.25], 0.24, 'sine', 0.14);
-    }
+  function playWallBrushSound() {
+    playSynthTone([190, 145], 0.20, 'sine', 0.11, 95);
   }
 
-  function playStarPickupSound(comboCount) {
+  function playHydroBoostSound() {
+    playSynthTone([293.66, 440.0, 587.33, 880.0, 1174.66], 0.54, 'sine', 0.17, 1396.91);
+  }
+
+  // 엔젤링(공기 물고리) 통과 시 청량한 수중 기포 팝 + 연속 콤보에 따라 맑게 높아지는 물빛 하프 화음!
+  function playAngelRingPassSound(combo = 1) {
     if (isSoundMuted()) return;
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const step = Math.max(0, (Number(comboCount) || 1) - 1) % STAR_PICKUP_SCALE.length;
-    const freq = STAR_PICKUP_SCALE[step];
-    const buf = (riderAudio.bgmDecodedCtx === ctx && riderAudio.bgmBuffers.star) || null;
-    if (buf && ctx.state === 'running') {
-      try {
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.playbackRate.value = freq / STAR_PICKUP_BASE_HZ;
-        const g = ctx.createGain();
-        g.gain.value = 0.62;
-        src.connect(g);
-        g.connect(ctx.destination);
-        src.start(ctx.currentTime);
-        return;
-      } catch (e) {}
-    }
-    _ensureRiderBgmBuffer('star', ctx);
-    playSynthTone([freq, freq * 1.498], 0.22, 'triangle', 0.13);
-  }
-
-  function playComboBreakOrBumpSound(isCrash) {
-    if (isCrash) playSynthTone([155, 98], 0.26, 'sawtooth', 0.13, 65);
-    else playSynthTone([280, 210], 0.20, 'sine', 0.09);
-  }
-
-  function playBoostSound() {
-    playSynthTone([330, 440, 659.25, 987.77], 0.52, 'sawtooth', 0.17, 1318.5);
-  }
-
-  function playJumpBreachSound() {
-    playSynthTone([392, 523.25, 783.99], 0.38, 'triangle', 0.16, 1046.5);
-  }
-
-  function playBladeDiveSound(isPerfect) {
-    if (isPerfect) playSynthTone([587.33, 880, 1174.66, 1567.98], 0.42, 'triangle', 0.19);
-    else playSynthTone([220, 165], 0.25, 'sine', 0.11, 110);
+    const step = clamp((combo || 1) - 1, 0, 5);
+    const scaleRoots = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const r = scaleRoots[step];
+    // 1) 말랑한 공기방울 터지는 소리 (낮은 주파수 -> 높은 주파수 빠른 글라이드)
+    playSynthTone([240 + step * 25], 0.11, 'sine', 0.12, 660 + step * 55);
+    // 2) 영롱한 수중 크리스탈 벨 화음
+    playSynthTone([r, r * 1.25, r * 1.5, r * 2.0], 0.38, 'sine', 0.14);
   }
 
   function playCountdownBeep(isGo) {
-    if (isGo) playSynthTone([523.25, 659.25, 783.99, 1046.5], 0.45, 'triangle', 0.18);
-    else playSynthTone([440], 0.18, 'sine', 0.13);
+    if (isGo) playSynthTone([523.25, 659.25, 783.99, 1046.5], 0.44, 'triangle', 0.17);
+    else playSynthTone([440], 0.18, 'sine', 0.12);
   }
 
   function playFinishFanfare() {
-    playSynthTone([523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98], 0.78, 'triangle', 0.22);
+    playSynthTone([523.25, 659.25, 783.99, 1046.5, 1318.51], 0.75, 'triangle', 0.20);
   }
 
   // ---------------------------------------------------------------------------
-  // 모바일 최우선 초소형 화면(DOM & CSS) 설계
+  // 물섬 기본 스타일(얇은 Pretendard 글꼴 + 투명 다크 글래스) 전면 통일 CSS
   // ---------------------------------------------------------------------------
   function injectRiderStyles() {
     if (document.getElementById('ms-rider-styles')) return;
@@ -793,11 +828,35 @@
       body.mulseom-rider-mode #mulseom-env-badge,
       body.mulseom-rider-mode #wish-coop-pill,
       body.mulseom-rider-mode #wave-reply-alert-chip,
-      body.mulseom-rider-mode #control-hint {
+      body.mulseom-rider-mode #control-hint,
+      body.mulseom-rider-mode #sanctuary-fish-bubbles-layer,
+      body.mulseom-rider-mode .sanct-fish-wish-pill,
+      body.mulseom-rider-mode .sanctuary-fish-status-pill,
+      body.mulseom-rider-mode .custom-fish-bubble-wrap,
+      body.mulseom-rider-mode .char-label {
         display: none !important;
       }
 
-      /* 비회원 안내 모달 */
+      /* 메인 해변 공용 사진·영상 미리보기 모달 및 녹화 배너가 라이더 화면 위에 선명히 표시되도록 보장 */
+      body.mulseom-rider-mode #photo-modal {
+        z-index: 1360 !important;
+      }
+      body.mulseom-rider-mode #video-rec-banner {
+        z-index: 1320 !important;
+      }
+      body.mulseom-rider-mode #toast {
+        z-index: 1400 !important;
+      }
+
+      #ms-rider-root,
+      #ms-rider-guest-modal {
+        font-family: var(--font-sans, "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif);
+        font-weight: 400;
+        letter-spacing: -0.02em;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* 비회원 안내 모달 (물섬 표준 투명 다크 글래스) */
       #ms-rider-guest-modal {
         position: fixed;
         inset: 0;
@@ -806,68 +865,84 @@
         align-items: center;
         justify-content: center;
         padding: 20px;
-        background: rgba(4, 24, 42, 0.62);
+        background: rgba(4, 10, 18, 0.44);
         backdrop-filter: blur(10px);
         -webkit-backdrop-filter: blur(10px);
       }
       #ms-rider-guest-modal.hidden { display: none !important; }
       .ms-rider-guest-card {
-        width: min(360px, 92vw);
-        padding: 26px 22px 20px;
-        border-radius: 24px;
-        background: linear-gradient(180deg, rgba(12, 46, 72, 0.96), rgba(7, 28, 48, 0.98));
-        border: 1px solid rgba(125, 211, 252, 0.45);
-        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
+        width: min(340px, 90vw);
+        padding: 24px 20px 18px;
+        border-radius: 22px;
+        background: rgba(12, 20, 32, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+        backdrop-filter: blur(14px) saturate(120%);
+        -webkit-backdrop-filter: blur(14px) saturate(120%);
         text-align: center;
-        color: #f8fafc;
+        color: #ffffff;
       }
       .ms-rider-guest-badge {
         display: inline-block;
-        padding: 4px 12px;
+        padding: 3px 11px;
         border-radius: 999px;
-        background: rgba(56, 189, 248, 0.20);
-        border: 1px solid rgba(125, 211, 252, 0.48);
-        color: #bae6fd;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: rgba(255, 255, 255, 0.90);
         font-size: 11px;
-        font-weight: 800;
-        margin-bottom: 12px;
+        font-weight: 500;
+        margin-bottom: 10px;
       }
       .ms-rider-guest-title {
-        font-size: 18px;
-        font-weight: 800;
+        font-size: 17px;
+        font-weight: 600;
         line-height: 1.45;
-        margin: 0 0 10px;
+        margin: 0 0 8px;
         color: #ffffff;
         word-break: keep-all;
       }
       .ms-rider-guest-desc {
         font-size: 13px;
-        line-height: 1.55;
-        color: #e0f2fe;
-        margin: 0 0 20px;
+        font-weight: 400;
+        line-height: 1.52;
+        color: rgba(255, 255, 255, 0.76);
+        margin: 0 0 18px;
         word-break: keep-all;
       }
-      .ms-rider-guest-actions { display: flex; flex-direction: column; gap: 8px; }
+      .ms-rider-guest-actions { display: flex; flex-direction: column; gap: 7px; }
+
+      /* 공용 투명 글래스 버튼 */
       .ms-rider-primary-btn {
-        padding: 13px 18px;
-        border-radius: 14px;
-        border: 0;
-        background: linear-gradient(135deg, #38bdf8, #0284c7);
+        padding: 11px 16px;
+        border-radius: 13px;
+        border: 1px solid rgba(153, 246, 228, 0.52);
+        background: rgba(45, 212, 191, 0.30);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
         color: #ffffff;
-        font-size: 15px;
-        font-weight: 900;
+        font-size: 14px;
+        font-weight: 600;
         cursor: pointer;
-        box-shadow: 0 8px 22px rgba(2, 132, 199, 0.42);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+        transition: background 0.15s ease, transform 0.12s ease;
+      }
+      .ms-rider-primary-btn:active {
+        transform: scale(0.98);
+        background: rgba(45, 212, 191, 0.42);
       }
       .ms-rider-secondary-btn {
         padding: 10px 14px;
-        border-radius: 12px;
-        border: 1px solid rgba(186, 230, 253, 0.34);
+        border-radius: 13px;
+        border: 1px solid rgba(255, 255, 255, 0.20);
         background: rgba(255, 255, 255, 0.10);
-        color: #e0f2fe;
+        color: rgba(255, 255, 255, 0.92);
         font-size: 13px;
-        font-weight: 700;
+        font-weight: 500;
         cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .ms-rider-secondary-btn:active {
+        background: rgba(255, 255, 255, 0.18);
       }
 
       /* 메인 루트 */
@@ -876,100 +951,85 @@
         inset: 0;
         z-index: 900;
         pointer-events: none;
-        font-family: inherit;
         user-select: none;
         -webkit-user-select: none;
       }
       #ms-rider-root.hidden { display: none !important; }
 
-      /* 수류 스피드라인 */
+      /* 은은한 수중 가장자리 물결 흐름 비네팅 */
       #ms-rider-speedlines {
         position: absolute;
         inset: 0;
         pointer-events: none;
         opacity: 0;
-        transition: opacity 0.18s ease;
+        transition: opacity 0.22s ease;
         background:
-          radial-gradient(circle at 50% 45%, transparent 54%, rgba(165, 243, 252, 0.22) 85%, rgba(56, 189, 248, 0.40) 100%);
+          radial-gradient(circle at 50% 48%, transparent 62%, rgba(255, 255, 255, 0.10) 90%, rgba(94, 234, 212, 0.20) 100%);
       }
       #ms-rider-speedlines.is-boosting {
         opacity: 1 !important;
         background:
-          repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,0) 0deg 9deg, rgba(186,248,255,0.16) 10deg 12deg, rgba(253,224,71,0.12) 13deg 14deg, rgba(255,255,255,0) 15deg 22deg),
-          radial-gradient(circle at 50% 45%, transparent 42%, rgba(45, 212, 191, 0.30) 80%, rgba(250, 204, 21, 0.42) 100%);
+          radial-gradient(circle at 50% 48%, transparent 54%, rgba(165, 243, 252, 0.18) 86%, rgba(94, 234, 212, 0.32) 100%);
       }
 
-      /* 대기실 상단 3D 쇼룸 드래그 존 */
+      /* 대기실 & 결과창 상단 360도 드래그 회전 존 */
       #ms-rider-showroom-drag {
         position: absolute;
         top: 0;
         left: 0;
         right: 0;
-        height: 52%;
+        height: 62%;
         pointer-events: auto;
         touch-action: pan-y;
+        cursor: grab;
       }
+      #ms-rider-showroom-drag:active { cursor: grabbing; }
       #ms-rider-showroom-drag.hidden { display: none !important; }
-      .ms-showroom-nametag {
-        position: absolute;
-        bottom: 10px;
-        left: 50%;
-        transform: translateX(-50%);
-        padding: 4px 13px;
-        border-radius: 999px;
-        background: rgba(8, 42, 66, 0.62);
-        border: 1px solid rgba(186, 230, 253, 0.45);
-        color: #f0f9ff;
-        font-size: 12px;
-        font-weight: 800;
-        white-space: nowrap;
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-      }
 
-      /* 왼쪽 상단 접이식 실시간 순위표 (주행 중에는 아주 작은 캡슐로 축소!) */
+      /* 왼쪽 상단 접이식 실시간 순위표 (물섬 투명 다크 글래스) */
       #ms-rider-leaderboard {
         position: absolute;
         top: calc(max(10px, env(safe-area-inset-top, 0px)));
-        left: calc(max(10px, env(safe-area-inset-left, 0px)));
-        width: min(236px, calc(100vw - 118px));
+        left: calc(max(12px, env(safe-area-inset-left, 0px)));
+        width: min(230px, calc(100vw - 118px));
         padding: 8px 10px;
         border-radius: 16px;
-        background: rgba(7, 36, 58, 0.74);
-        border: 1px solid rgba(165, 243, 252, 0.40);
-        box-shadow: 0 8px 20px rgba(2, 16, 32, 0.24);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        color: #f0f9ff;
+        background: rgba(10, 18, 28, 0.26);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(10px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(120%);
+        color: #ffffff;
         pointer-events: auto;
         z-index: 935;
-        transition: width 0.18s ease, padding 0.18s ease;
+        transition: width 0.18s ease, padding 0.18s ease, background 0.18s ease;
       }
       #ms-rider-leaderboard.is-compact {
         width: auto;
-        max-width: 168px;
-        padding: 6px 11px;
+        max-width: 156px;
+        height: 36px;
+        padding: 0 12px;
         border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
       }
       #ms-rider-leaderboard.is-compact .ms-lb-tabs,
       #ms-rider-leaderboard.is-compact .ms-lb-list,
       #ms-rider-leaderboard.is-compact .ms-lb-my-row {
         display: none !important;
       }
-      #ms-rider-leaderboard.is-compact .ms-lb-head {
-        margin-bottom: 0;
-      }
+      #ms-rider-leaderboard.is-compact .ms-lb-head { margin-bottom: 0; }
       .ms-lb-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 4px;
+        gap: 6px;
         margin-bottom: 5px;
       }
       .ms-lb-title {
-        font-size: 11px;
-        font-weight: 900;
-        color: #fef08a;
+        font-size: 12px;
+        font-weight: 500;
+        color: #ffffff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
         display: flex;
         align-items: center;
         gap: 4px;
@@ -982,21 +1042,21 @@
         display: inline-flex;
         padding: 2px;
         border-radius: 999px;
-        background: rgba(6, 24, 42, 0.62);
-        border: 1px solid rgba(165, 243, 252, 0.24);
+        background: rgba(10, 18, 28, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.16);
       }
       .ms-lb-tab {
         border: 0;
         background: transparent;
-        color: #bae6fd;
-        font-size: 10px;
-        font-weight: 800;
-        padding: 2.5px 7px;
+        color: rgba(255, 255, 255, 0.70);
+        font-size: 10.5px;
+        font-weight: 500;
+        padding: 2px 7px;
         border-radius: 999px;
         cursor: pointer;
       }
       .ms-lb-tab.active {
-        background: linear-gradient(135deg, #38bdf8, #0284c7);
+        background: rgba(255, 255, 255, 0.24);
         color: #ffffff;
       }
       .ms-lb-list {
@@ -1006,48 +1066,76 @@
         display: flex;
         flex-direction: column;
         gap: 2.5px;
-        max-height: 116px;
+        max-height: 112px;
         overflow-y: auto;
       }
       @media (min-height: 820px) and (min-width: 768px) {
-        .ms-lb-list { max-height: 220px; }
+        .ms-lb-list { max-height: 200px; }
       }
       .ms-lb-row {
         display: grid;
-        grid-template-columns: 24px minmax(0, 1fr) auto;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
         align-items: center;
         gap: 4px;
-        padding: 3px 5px;
-        border-radius: 7px;
+        padding: 3px 6px;
+        border-radius: 8px;
         background: rgba(255, 255, 255, 0.06);
-        font-size: 10.5px;
+        font-size: 11px;
       }
-      .ms-lb-row.rank-1 { background: rgba(250, 204, 21, 0.22); border: 1px solid rgba(250, 204, 21, 0.42); }
-      .ms-lb-row.rank-2 { background: rgba(226, 232, 240, 0.16); }
-      .ms-lb-row.rank-3 { background: rgba(251, 146, 60, 0.16); }
-      .ms-lb-row.is-me { outline: 1px solid rgba(56, 189, 248, 0.85); background: rgba(14, 165, 233, 0.28); }
-      .ms-lb-rank { font-weight: 900; text-align: center; color: #e2e8f0; }
-      .ms-lb-row.rank-1 .ms-lb-rank { color: #fde047; }
-      .ms-lb-who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffff; font-weight: 700; }
-      .ms-lb-fish { color: #bae6fd; font-weight: 600; font-size: 9.5px; margin-left: 2px; }
-      .ms-lb-time { font-variant-numeric: tabular-nums; font-weight: 800; color: #fef08a; font-size: 10.5px; }
-      .ms-lb-empty { padding: 8px 4px; text-align: center; font-size: 10.5px; color: #bae6fd; line-height: 1.4; }
+      .ms-lb-row.rank-1 {
+        background: linear-gradient(90deg, rgba(250, 204, 21, 0.24), rgba(255, 255, 255, 0.10));
+        border: 1px solid rgba(253, 224, 71, 0.55);
+      }
+      .ms-lb-row.rank-2 {
+        background: rgba(186, 230, 253, 0.14);
+        border: 1px solid rgba(186, 230, 253, 0.34);
+      }
+      .ms-lb-row.rank-3 {
+        background: rgba(253, 186, 116, 0.14);
+        border: 1px solid rgba(253, 186, 116, 0.34);
+      }
+      .ms-lb-row.is-me { border: 1px solid rgba(94, 234, 212, 0.62); background: rgba(45, 212, 191, 0.20); }
+      .ms-lb-rank { font-weight: 700; text-align: center; color: #5eead4; font-variant-numeric: tabular-nums; }
+      .ms-lb-row.rank-1 .ms-lb-rank {
+        font-weight: 800;
+        color: #fde047;
+        text-shadow: 0 1px 6px rgba(250, 204, 21, 0.55);
+      }
+      .ms-lb-row.rank-2 .ms-lb-rank {
+        font-weight: 800;
+        color: #bae6fd;
+        text-shadow: 0 1px 5px rgba(125, 211, 252, 0.45);
+      }
+      .ms-lb-row.rank-3 .ms-lb-rank {
+        font-weight: 800;
+        color: #fda4af;
+        text-shadow: 0 1px 5px rgba(251, 113, 133, 0.40);
+      }
+      .ms-lb-compact-gold {
+        font-weight: 800;
+        color: #fde047;
+        margin-right: 3px;
+      }
+      .ms-lb-who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffff; font-weight: 500; }
+      .ms-lb-fish { color: rgba(255, 255, 255, 0.68); font-weight: 400; font-size: 10px; margin-left: 2px; }
+      .ms-lb-time { font-variant-numeric: tabular-nums; font-weight: 500; color: #ffffff; font-size: 11px; }
+      .ms-lb-empty { padding: 8px 4px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.74); line-height: 1.4; }
       .ms-lb-my-row {
         margin-top: 4px;
         padding-top: 4px;
-        border-top: 1px solid rgba(186, 230, 253, 0.22);
-        font-size: 10.5px;
-        color: #bae6fd;
-        font-weight: 800;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.86);
+        font-weight: 500;
         display: flex;
         justify-content: space-between;
       }
 
-      /* 우측 상단 미니 컨트롤: 대기실에선 [바다로 나가기], 주행 중엔 작은 원형 [시점] + [일시정지] 2개만! */
+      /* 우측 상단 미니 컨트롤 (물섬 hud-glass-pill 규격 일치) */
       #ms-rider-top-right {
         position: absolute;
         top: calc(max(10px, env(safe-area-inset-top, 0px)));
-        right: calc(max(10px, env(safe-area-inset-right, 0px)));
+        right: calc(max(12px, env(safe-area-inset-right, 0px)));
         display: flex;
         align-items: center;
         gap: 6px;
@@ -1055,67 +1143,200 @@
         z-index: 935;
       }
       .ms-rider-pill-btn {
-        padding: 7px 12px;
+        height: 36px;
+        padding: 0 13px;
         border-radius: 999px;
-        border: 1px solid rgba(165, 243, 252, 0.45);
-        background: rgba(7, 36, 58, 0.76);
-        color: #f0f9ff;
-        font-size: 11.5px;
-        font-weight: 800;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(10, 18, 28, 0.22);
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 500;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
         cursor: pointer;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(120%);
       }
       .ms-rider-icon-btn {
-        width: 38px;
-        height: 38px;
+        width: 36px;
+        height: 36px;
         border-radius: 50%;
-        border: 1px solid rgba(165, 243, 252, 0.48);
-        background: rgba(7, 36, 58, 0.74);
-        color: #f0f9ff;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(10, 18, 28, 0.22);
+        color: #ffffff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        box-shadow: 0 4px 12px rgba(2, 16, 32, 0.22);
+        backdrop-filter: blur(10px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(120%);
         padding: 0;
       }
       .ms-rider-icon-btn svg {
-        width: 18px;
-        height: 18px;
-        stroke: currentColor;
+        width: 17px;
+        height: 17px;
+        stroke: #ffffff;
         fill: none;
-        stroke-width: 2.1;
+        stroke-width: 1.85;
         stroke-linecap: round;
         stroke-linejoin: round;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.36));
       }
       .ms-rider-pill-btn.hidden,
       .ms-rider-icon-btn.hidden { display: none !important; }
 
-      /* 실시간 신기록 한 줄 알림 배너 */
+      /* 우측 상단 사진·영상 촬영 버튼 및 꾹 눌러 전환하는 팝오버 (메인 해변 동일 방식) */
+      #ms-rider-snap-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      #ms-rider-snap-btn {
+        height: 36px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        background: rgba(10, 18, 28, 0.26);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        backdrop-filter: blur(10px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(120%);
+        transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+      }
+      #ms-rider-snap-btn:active { transform: scale(0.95); }
+      #ms-rider-snap-btn svg {
+        width: 16px;
+        height: 16px;
+        stroke: #ffffff;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #ms-rider-snap-btn svg.hidden { display: none !important; }
+      #ms-rider-snap-btn.is-recording {
+        background: rgba(225, 29, 72, 0.68);
+        border-color: rgba(254, 205, 211, 0.85);
+        box-shadow: 0 0 14px rgba(244, 63, 94, 0.55);
+        animation: msSnapRecPulse 0.9s infinite alternate;
+      }
+      @keyframes msSnapRecPulse {
+        from { transform: scale(1.0); }
+        to { transform: scale(1.04); }
+      }
+      .ms-rider-snap-label {
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+      }
+      body.mulseom-rider-racing-compact #ms-rider-snap-btn {
+        width: 36px;
+        padding: 0;
+        justify-content: center;
+      }
+      body.mulseom-rider-racing-compact .ms-rider-snap-label {
+        display: none;
+      }
+      #ms-rider-capture-popover {
+        position: absolute;
+        top: calc(100% + 7px);
+        right: 0;
+        min-width: 122px;
+        padding: 5px;
+        border-radius: 14px;
+        background: rgba(10, 18, 28, 0.84);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+        backdrop-filter: blur(14px) saturate(130%);
+        -webkit-backdrop-filter: blur(14px) saturate(130%);
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        z-index: 980;
+      }
+      #ms-rider-capture-popover.hidden { display: none !important; }
+      .ms-capture-choice-btn {
+        width: 100%;
+        padding: 8px 11px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.86);
+        font-size: 12.5px;
+        font-weight: 500;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+      }
+      .ms-capture-choice-btn:hover,
+      .ms-capture-choice-btn.active {
+        background: rgba(153, 246, 228, 0.20);
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .ms-capture-choice-btn.active::after {
+        content: '●';
+        font-size: 8px;
+        color: #99f6e4;
+      }
+      .ms-rider-flash {
+        position: fixed;
+        inset: 0;
+        background: #ffffff;
+        opacity: 0.78;
+        pointer-events: none;
+        z-index: 1390;
+        animation: msFlashOut 0.26s ease-out forwards;
+      }
+      @keyframes msFlashOut {
+        from { opacity: 0.78; }
+        to { opacity: 0; }
+      }
+
+      /* 우측 상단: 검은 배경 박스 없이 바다 위에 깔끔하게 뜨는 [화이트 플로팅 지도] */
+      #ms-rider-minimap-wrap {
+        position: absolute;
+        top: calc(max(10px, env(safe-area-inset-top, 0px)) + 44px);
+        right: calc(max(10px, env(safe-area-inset-right, 0px)));
+        width: 92px;
+        height: 146px;
+        pointer-events: none;
+        z-index: 932;
+      }
+      #ms-rider-minimap-canvas {
+        width: 92px;
+        height: 146px;
+        display: block;
+      }
+
+      /* 실시간 신기록 배너 */
       #ms-rider-live-banner {
         position: absolute;
-        top: calc(max(10px, env(safe-area-inset-top, 0px)) + 48px);
+        top: calc(max(10px, env(safe-area-inset-top, 0px)) + 46px);
         left: 50%;
         transform: translateX(-50%);
         padding: 5px 13px;
         border-radius: 999px;
-        background: rgba(8, 42, 68, 0.90);
-        border: 1px solid rgba(250, 204, 21, 0.72);
-        color: #fef08a;
-        font-size: 11px;
-        font-weight: 800;
+        background: rgba(10, 18, 28, 0.56);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 500;
         white-space: nowrap;
-        max-width: 90vw;
+        max-width: 88vw;
         overflow: hidden;
         text-overflow: ellipsis;
         z-index: 945;
       }
       #ms-rider-live-banner.hidden { display: none !important; }
 
-      /* 일시정지 메뉴 팝업 (다시 출발 · 시점 변경 · 대기실 이동 통합) */
+      /* 일시정지 모달 (투명 다크 글래스) */
       #ms-rider-pause-modal {
         position: absolute;
         inset: 0;
@@ -1124,157 +1345,200 @@
         align-items: center;
         justify-content: center;
         padding: 20px;
-        background: rgba(4, 22, 38, 0.56);
+        background: rgba(4, 10, 18, 0.38);
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
         pointer-events: auto;
       }
       #ms-rider-pause-modal.hidden { display: none !important; }
       .ms-pause-card {
-        width: min(310px, 88vw);
-        padding: 22px 18px 18px;
-        border-radius: 24px;
-        background: linear-gradient(180deg, rgba(10, 42, 68, 0.96), rgba(6, 24, 42, 0.98));
-        border: 1px solid rgba(165, 243, 252, 0.45);
-        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+        width: min(296px, 86vw);
+        padding: 20px 18px 16px;
+        border-radius: 22px;
+        background: rgba(12, 20, 32, 0.68);
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34);
+        backdrop-filter: blur(14px) saturate(120%);
+        -webkit-backdrop-filter: blur(14px) saturate(120%);
         text-align: center;
         color: #ffffff;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 7px;
       }
       .ms-pause-title {
-        font-size: 17px;
-        font-weight: 900;
+        font-size: 16px;
+        font-weight: 600;
         margin: 0 0 6px;
-        color: #fef08a;
+        color: #ffffff;
       }
 
-      /* 대기실 하단 카드 */
+      /* 대기실 하단 컴팩트 투명 다크 글래스 시트 (세로 길이 대폭 축소!) */
       #ms-rider-lobby {
         position: absolute;
         left: 50%;
         bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)));
         transform: translateX(-50%);
-        width: min(540px, calc(100vw - 20px));
-        padding: 13px 15px;
+        width: min(460px, calc(100vw - 20px));
+        padding: 12px 14px;
         border-radius: 22px;
-        background: linear-gradient(180deg, rgba(8, 40, 64, 0.84), rgba(5, 26, 45, 0.92));
-        border: 1px solid rgba(165, 243, 252, 0.42);
-        box-shadow: 0 18px 40px rgba(2, 12, 26, 0.42);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        color: #f8fafc;
+        background: rgba(12, 20, 32, 0.56);
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+        backdrop-filter: blur(14px) saturate(125%);
+        -webkit-backdrop-filter: blur(14px) saturate(125%);
+        color: #ffffff;
         pointer-events: auto;
         z-index: 925;
       }
       #ms-rider-lobby.hidden { display: none !important; }
-      .ms-lobby-header {
+      .ms-lobby-top-row {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-bottom: 8px;
-      }
-      .ms-lobby-brand { font-size: 17px; font-weight: 900; color: #ffffff; }
-      .ms-lobby-sub { font-size: 11px; color: #bae6fd; font-weight: 700; }
-      .ms-mode-switch {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 7px;
         margin-bottom: 9px;
       }
-      .ms-mode-card {
-        padding: 8px 10px;
-        border-radius: 13px;
-        border: 1px solid rgba(186, 230, 253, 0.25);
-        background: rgba(9, 30, 50, 0.56);
-        color: #e0f2fe;
-        text-align: left;
-        cursor: pointer;
+      .ms-lobby-brand-wrap {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
       }
-      .ms-mode-card.active {
-        border-color: #7dd3fc;
-        background: linear-gradient(135deg, rgba(14, 116, 144, 0.72), rgba(2, 132, 199, 0.76));
+      .ms-lobby-brand {
+        font-size: 15.5px;
+        font-weight: 600;
         color: #ffffff;
-        box-shadow: 0 4px 14px rgba(14, 165, 233, 0.30);
+        white-space: nowrap;
       }
-      .ms-mode-name { display: block; font-size: 13px; font-weight: 900; margin-bottom: 1px; }
-      .ms-mode-desc { display: block; font-size: 10.5px; color: #bae6fd; line-height: 1.3; }
-      .ms-garage-body {
-        display: grid;
-        grid-template-columns: 1.08fr 1fr;
-        gap: 9px;
-        align-items: stretch;
-        margin-bottom: 10px;
+      .ms-lobby-fish-hint {
+        font-size: 11px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.68);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      @media (max-width: 640px) {
-        .ms-garage-body { grid-template-columns: 1fr; gap: 7px; }
+      .ms-mode-seg {
+        display: inline-flex;
+        padding: 2.5px;
+        border-radius: 999px;
+        background: rgba(10, 18, 28, 0.34);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        flex-shrink: 0;
       }
-      .ms-fish-picker { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; }
+      .ms-mode-seg-btn {
+        padding: 4px 11px;
+        border-radius: 999px;
+        border: 0;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.70);
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .ms-mode-seg-btn.active {
+        background: rgba(255, 255, 255, 0.24);
+        color: #ffffff;
+      }
+
+      .ms-fish-picker {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        margin-bottom: 8px;
+      }
       .ms-fish-card {
-        min-width: 76px;
+        min-width: 68px;
         flex: 0 0 auto;
-        padding: 6px;
-        border-radius: 13px;
-        border: 1px solid rgba(186, 230, 253, 0.25);
-        background: rgba(8, 26, 44, 0.58);
-        color: #e2e8f0;
+        padding: 5px 6px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.86);
         text-align: center;
         cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
       }
       .ms-fish-card.active {
-        border-color: #fde047;
-        background: rgba(14, 74, 110, 0.82);
-        box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.5);
+        border-color: rgba(255, 255, 255, 0.52);
+        background: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
       }
       .ms-fish-thumb {
-        width: 44px;
-        height: 44px;
-        border-radius: 10px;
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
         object-fit: cover;
-        background: rgba(56, 189, 248, 0.18);
+        background: rgba(255, 255, 255, 0.10);
         display: block;
         margin: 0 auto 3px;
       }
-      .ms-fish-card-name { font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .ms-fish-card-sp { font-size: 9.5px; color: #bae6fd; }
-      .ms-stats-panel {
-        padding: 8px 11px;
-        border-radius: 13px;
-        background: rgba(6, 22, 38, 0.62);
-        border: 1px solid rgba(165, 243, 252, 0.22);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 4.5px;
+      .ms-fish-card-name {
+        font-size: 11px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .ms-stat-row {
-        display: grid;
-        grid-template-columns: 42px minmax(0, 1fr) 46px;
-        align-items: center;
-        gap: 6px;
-        font-size: 10.5px;
-      }
-      .ms-stat-label { font-weight: 800; color: #e0f2fe; }
-      .ms-stat-bar { height: 6.5px; border-radius: 999px; background: rgba(148, 163, 184, 0.24); overflow: hidden; }
-      .ms-stat-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #fde047); transition: width 0.25s ease; }
-      .ms-stat-val { text-align: right; font-weight: 800; color: #fef08a; font-size: 10px; font-variant-numeric: tabular-nums; }
-      .ms-std-notice { font-size: 11px; line-height: 1.45; color: #e0f2fe; text-align: center; padding: 5px 4px; word-break: keep-all; }
-      .ms-start-btn {
-        width: 100%;
-        padding: 12px 18px;
-        border-radius: 15px;
-        border: 0;
-        background: linear-gradient(135deg, #fde047, #f59e0b);
-        color: #0f172a;
-        font-size: 16px;
-        font-weight: 900;
-        cursor: pointer;
-        box-shadow: 0 8px 22px rgba(245, 158, 11, 0.42);
+      .ms-fish-card-sp {
+        font-size: 9.5px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.64);
       }
 
-      /* 주행 중 초슬림 상단 계기판 — 시야 가림 최소화! */
+      .ms-stats-compact {
+        margin-bottom: 9px;
+      }
+      .ms-std-line {
+        font-size: 11.5px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.78);
+        text-align: center;
+        padding: 2px 4px;
+      }
+      .ms-stat-grid-2x2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px 12px;
+        padding: 6px 10px;
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .ms-stat-mini-item {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) 32px;
+        align-items: center;
+        gap: 5px;
+        font-size: 10.5px;
+      }
+      .ms-stat-label { font-weight: 400; color: rgba(255, 255, 255, 0.84); }
+      .ms-stat-bar { height: 4.5px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+      .ms-stat-fill { height: 100%; border-radius: 999px; background: rgba(153, 246, 228, 0.90); transition: width 0.25s ease; }
+      .ms-stat-val { text-align: right; font-weight: 500; color: rgba(255, 255, 255, 0.86); font-size: 10px; font-variant-numeric: tabular-nums; }
+
+      .ms-start-btn {
+        width: 100%;
+        padding: 11px 16px;
+        border-radius: 13px;
+        border: 1px solid rgba(153, 246, 228, 0.54);
+        background: rgba(45, 212, 191, 0.30);
+        color: #ffffff;
+        font-size: 14.5px;
+        font-weight: 600;
+        cursor: pointer;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+        transition: background 0.15s ease, transform 0.12s ease;
+      }
+      .ms-start-btn:active {
+        transform: scale(0.985);
+        background: rgba(45, 212, 191, 0.42);
+      }
+
+      /* 주행 중 레이싱 계기판 */
       #ms-rider-race-hud {
         position: absolute;
         inset: 0;
@@ -1282,297 +1546,483 @@
       }
       #ms-rider-race-hud.hidden { display: none !important; }
 
+      /* 상단 중앙 투명 다크 글래스 주행 시계 */
       .ms-race-top-center {
         position: absolute;
-        top: calc(max(10px, env(safe-area-inset-top, 0px)) + 38px);
+        top: calc(max(10px, env(safe-area-inset-top, 0px)));
         left: 50%;
         transform: translateX(-50%);
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 4px;
+        gap: 5px;
         z-index: 930;
       }
-      @media (min-width: 768px) {
-        .ms-race-top-center { top: calc(max(10px, env(safe-area-inset-top, 0px))); }
-      }
       .ms-race-clock-pill {
-        padding: 5px 14px;
+        height: 36px;
+        padding: 0 15px;
         border-radius: 999px;
-        background: rgba(7, 36, 58, 0.72);
-        border: 1px solid rgba(165, 243, 252, 0.42);
+        background: rgba(10, 18, 28, 0.22);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         color: #ffffff;
         display: inline-flex;
-        align-items: baseline;
-        gap: 9px;
-        white-space: nowrap;
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
+        align-items: center;
+        backdrop-filter: blur(10px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(120%);
       }
       #ms-race-timer {
-        font-size: 17.5px;
-        font-weight: 900;
+        font-size: 16px;
+        font-weight: 500;
         font-variant-numeric: tabular-nums;
-        color: #fef08a;
-      }
-      #ms-race-score {
-        font-size: 12px;
-        font-weight: 800;
-        color: #f0f9ff;
-        font-variant-numeric: tabular-nums;
-      }
-      #ms-race-combo-pill {
-        padding: 2px 10px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.88), rgba(234, 88, 12, 0.88));
         color: #ffffff;
-        font-size: 11px;
-        font-weight: 900;
-        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+        letter-spacing: 0.2px;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
       }
-      #ms-race-combo-pill.hidden { display: none !important; }
 
-      /* 구간 전환 안내 & 완벽 통과 짧은 팝업 */
       #ms-section-toast {
-        font-size: 12px;
-        font-weight: 900;
-        color: #e0fafe;
-        text-shadow: 0 2px 10px rgba(3, 22, 42, 0.75);
+        font-size: 11.5px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.92);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
         opacity: 0;
-        transition: opacity 0.25s ease;
+        transition: opacity 0.28s ease;
         white-space: nowrap;
       }
       #ms-section-toast.show { opacity: 1; }
 
-      #ms-score-popup {
+      /* 3, 2, 1, 출발! 수면 파문 링 & 크리스탈 글래스 카운트다운 배지 */
+      #ms-rider-countdown-wrap {
         position: absolute;
-        top: 34%;
-        left: 50%;
-        transform: translate(-50%, -50%) scale(0.85);
-        padding: 4px 14px;
-        border-radius: 999px;
-        background: rgba(8, 46, 74, 0.78);
-        border: 1.5px solid rgba(253, 224, 71, 0.85);
-        color: #fef08a;
-        font-size: 14px;
-        font-weight: 900;
-        opacity: 0;
-        transition: opacity 0.14s ease, transform 0.16s ease;
-        white-space: nowrap;
-      }
-      #ms-score-popup.show {
-        opacity: 1;
-        transform: translate(-50%, -58%) scale(1);
-      }
-
-      #ms-rider-countdown {
-        position: absolute;
-        top: 42%;
+        top: 25%;
         left: 50%;
         transform: translate(-50%, -50%);
-        font-size: 74px;
-        font-weight: 900;
-        color: #fef08a;
-        text-shadow: 0 8px 30px rgba(2, 132, 199, 0.85);
+        width: 110px;
+        height: 110px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         pointer-events: none;
         z-index: 950;
       }
-      #ms-rider-countdown.hidden { display: none !important; }
+      #ms-rider-countdown-wrap.hidden { display: none !important; }
+      .ms-cd-ring-outer {
+        position: absolute;
+        inset: 4px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        opacity: 0;
+      }
+      .ms-cd-medallion {
+        position: relative;
+        min-width: 84px;
+        height: 84px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: rgba(10, 18, 28, 0.26);
+        border: 1px solid rgba(255, 255, 255, 0.38);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22), inset 0 0 18px rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(10px) saturate(125%);
+        -webkit-backdrop-filter: blur(10px) saturate(125%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #ms-rider-countdown {
+        font-size: 42px;
+        font-weight: 500;
+        color: #ffffff;
+        letter-spacing: -0.02em;
+        text-shadow: 0 2px 14px rgba(165, 243, 252, 0.65);
+      }
+      #ms-rider-countdown-wrap.is-go .ms-cd-medallion {
+        border-color: rgba(153, 246, 228, 0.78);
+        background: rgba(20, 84, 96, 0.34);
+      }
+      #ms-rider-countdown-wrap.is-go #ms-rider-countdown {
+        font-size: 27px;
+        font-weight: 600;
+        color: #e0fafe;
+      }
+      #ms-rider-countdown-wrap.pop-anim .ms-cd-medallion {
+        animation: msCdPopIn 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+      }
+      #ms-rider-countdown-wrap.pop-anim .ms-cd-ring-outer {
+        animation: msCdRippleOut 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      @keyframes msCdPopIn {
+        0% { transform: scale(0.62); opacity: 0.2; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes msCdRippleOut {
+        0% { transform: scale(0.75); opacity: 0.75; }
+        100% { transform: scale(1.48); opacity: 0; }
+      }
 
-      /* 왼손 투명 조향 패드 */
+      /* 왼손 초투명 미니멀 유리 조이스틱 */
       #ms-rider-steer-zone {
         position: absolute;
         left: 0;
         bottom: 0;
-        width: 56%;
-        height: 45%;
+        width: 52%;
+        height: 46%;
         pointer-events: auto;
         touch-action: none;
       }
       #ms-steer-ring {
         position: absolute;
         left: calc(max(18px, env(safe-area-inset-left, 0px)) + 8px);
-        bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 8px);
-        width: 96px;
-        height: 96px;
+        bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 6px);
+        width: 90px;
+        height: 90px;
         border-radius: 50%;
-        border: 1.5px dashed rgba(186, 230, 253, 0.48);
-        background: rgba(8, 42, 68, 0.22);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(10, 18, 28, 0.05);
         display: flex;
         align-items: center;
         justify-content: center;
         pointer-events: none;
+        transition: border-color 0.15s ease, background 0.15s ease;
       }
       #ms-steer-ring.active {
-        border-style: solid;
-        border-color: #7dd3fc;
-        background: rgba(14, 116, 144, 0.30);
+        border-color: rgba(255, 255, 255, 0.38);
+        background: rgba(10, 18, 28, 0.12);
       }
       #ms-steer-knob {
-        width: 40px;
-        height: 40px;
+        width: 34px;
+        height: 34px;
         border-radius: 50%;
-        background: radial-gradient(circle at 35% 35%, #ffffff, #38bdf8);
-        box-shadow: 0 4px 14px rgba(56, 189, 248, 0.58);
+        background: rgba(255, 255, 255, 0.24);
+        border: 1px solid rgba(255, 255, 255, 0.48);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
         transform: translate(0px, 0px);
       }
+      #ms-steer-ring.active #ms-steer-knob {
+        background: rgba(255, 255, 255, 0.38);
+      }
 
-      /* 오른손 단일 버튼 — 원형 진행 고리가 선명하게 차오르는 고시인성 [별 게이지] */
-      #ms-rider-right-pad {
+      /* 우측 하단 고정: 투명 다크 글래스 반원 계기판 + 상단 반원 질주 아치 */
+      #ms-rider-right-cluster {
         position: absolute;
-        right: calc(max(18px, env(safe-area-inset-right, 0px)));
-        bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 6px);
+        right: calc(max(12px, env(safe-area-inset-right, 0px)));
+        bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)));
+        width: 158px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         pointer-events: auto;
         touch-action: none;
+        z-index: 936;
       }
-      #ms-rider-boost-btn {
+
+      #ms-boost-semi-cap {
         position: relative;
-        width: 90px;
-        height: 90px;
-        border-radius: 50%;
-        border: 0;
-        background: radial-gradient(circle at 50% 42%, rgba(12, 54, 86, 0.88), rgba(6, 28, 48, 0.92));
+        width: 142px;
+        height: 56px;
+        margin-bottom: -7px;
+        border-radius: 74px 74px 14px 14px;
+        border: 1px solid rgba(153, 246, 228, 0.72);
+        background: rgba(20, 96, 108, 0.44);
+        backdrop-filter: blur(10px) saturate(130%);
+        -webkit-backdrop-filter: blur(10px) saturate(130%);
+        box-shadow: 0 -4px 20px rgba(94, 234, 212, 0.42);
         color: #ffffff;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
+        padding-top: 3px;
         cursor: pointer;
-        box-shadow: 0 10px 26px rgba(2, 16, 32, 0.38);
-        padding: 0;
-        touch-action: none;
-        transition: transform 0.12s ease;
-      }
-      #ms-rider-boost-btn.pop-gain {
-        transform: scale(1.09);
-      }
-      .ms-boost-ring-svg {
-        position: absolute;
-        inset: 0;
-        width: 90px;
-        height: 90px;
-        transform: rotate(-90deg);
+        opacity: 0;
         pointer-events: none;
+        transform: translateY(10px) scale(0.92);
+        transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        z-index: 2;
       }
-      .ms-boost-ring-bg {
-        fill: none;
-        stroke: rgba(186, 230, 253, 0.22);
-        stroke-width: 6.5;
+      #ms-boost-semi-cap.is-ready {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+        animation: msSemiBoostPulse 0.55s infinite alternate;
       }
-      .ms-boost-ring-fill {
-        fill: none;
-        stroke: #fde047;
-        stroke-width: 6.5;
-        stroke-linecap: round;
-        stroke-dasharray: 251.3;
-        stroke-dashoffset: 251.3;
-        transition: stroke-dashoffset 0.16s ease, stroke 0.2s ease;
+      #ms-boost-semi-cap.is-active {
+        opacity: 1;
+        pointer-events: none;
+        transform: translateY(0) scale(1);
+        border-color: rgba(255, 255, 255, 0.65);
+        background: rgba(14, 116, 144, 0.46);
       }
-      .ms-boost-star-icon {
-        width: 26px;
-        height: 26px;
-        fill: #fde047;
-        filter: drop-shadow(0 2px 6px rgba(250, 204, 21, 0.65));
-        margin-bottom: 1px;
-      }
-      #ms-boost-main {
+      #ms-boost-cap-title {
         font-size: 13px;
-        font-weight: 900;
-        line-height: 1.1;
-        color: #fef08a;
-        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        line-height: 1.15;
+        color: #ffffff;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.40);
       }
-      #ms-boost-sub {
+      #ms-boost-cap-sub {
         font-size: 9.5px;
-        font-weight: 800;
-        color: #bae6fd;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.86);
       }
-      #ms-rider-boost-btn.is-ready {
-        background: radial-gradient(circle at 50% 40%, #facc15, #ea580c);
-        box-shadow: 0 0 30px rgba(250, 204, 21, 0.92);
-        animation: msRiderPulse 0.42s infinite alternate;
-      }
-      #ms-rider-boost-btn.is-ready .ms-boost-star-icon { fill: #ffffff; }
-      #ms-rider-boost-btn.is-ready #ms-boost-main { color: #0f172a; }
-      #ms-rider-boost-btn.is-ready #ms-boost-sub { color: #1e293b; }
-      #ms-rider-boost-btn.is-blade-ready {
-        background: radial-gradient(circle at 50% 40%, #10b981, #047857);
-        box-shadow: 0 0 28px rgba(52, 211, 153, 0.92);
-        animation: msRiderPulse 0.34s infinite alternate;
-      }
-      #ms-rider-boost-btn.is-blade-ready .ms-boost-ring-fill { stroke: #6ee7b7; stroke-dashoffset: 0 !important; }
-      #ms-rider-boost-btn.is-blade-ready #ms-boost-main,
-      #ms-rider-boost-btn.is-blade-ready #ms-boost-sub { color: #ffffff; }
-      #ms-rider-boost-btn.is-active {
-        background: radial-gradient(circle at 50% 40%, #2dd4bf, #0284c7);
-        box-shadow: 0 0 28px rgba(45, 212, 191, 0.90);
-      }
-      #ms-rider-boost-btn.is-active #ms-boost-main,
-      #ms-rider-boost-btn.is-active #ms-boost-sub { color: #ffffff; }
-      @keyframes msRiderPulse {
-        from { transform: scale(1); }
-        to { transform: scale(1.08); }
+      @keyframes msSemiBoostPulse {
+        from { transform: translateY(0) scale(1.0); }
+        to { transform: translateY(-2.5px) scale(1.035); }
       }
 
-      /* 완주 성적표 모달 */
+      #ms-speedo-box {
+        position: relative;
+        width: 158px;
+        height: 102px;
+        border-radius: 82px 82px 18px 18px;
+        background: rgba(10, 18, 28, 0.26);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(10px) saturate(120%);
+        -webkit-backdrop-filter: blur(10px) saturate(120%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-bottom: 7px;
+        cursor: pointer;
+        z-index: 1;
+      }
+      #ms-speedo-box.is-boost-ready {
+        border-color: rgba(153, 246, 228, 0.62);
+      }
+      .ms-speedo-svg {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 152px;
+        height: 84px;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .ms-speedo-center {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        line-height: 1;
+        z-index: 2;
+      }
+      .ms-speedo-num-row {
+        display: flex;
+        align-items: baseline;
+        gap: 3px;
+      }
+      .ms-speedo-unit {
+        font-size: 10px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.72);
+      }
+      #ms-speedo-num {
+        font-size: 24px;
+        font-weight: 600;
+        color: #ffffff;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.38);
+      }
+      .ms-speedo-meta-row {
+        margin-top: 3px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 9.5px;
+        font-weight: 400;
+      }
+      #ms-speedo-state {
+        color: rgba(255, 255, 255, 0.80);
+      }
+      #ms-speedo-charge-txt {
+        color: #99f6e4;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* 완주 결과창: 결승 대성문 시상식 포토존을 가리지 않는 하단 슬림 투명 다크 글래스 카드 + 1~10위 볼드 컬러 강조! */
       #ms-rider-result {
         position: absolute;
-        top: 52%;
         left: 50%;
-        transform: translate(-50%, -50%);
-        width: min(400px, calc(100vw - 26px));
-        padding: 22px 20px 18px;
-        border-radius: 26px;
-        background: linear-gradient(180deg, rgba(9, 42, 68, 0.95), rgba(5, 22, 38, 0.98));
-        border: 1px solid rgba(250, 204, 21, 0.58);
-        box-shadow: 0 22px 52px rgba(0, 0, 0, 0.52);
-        text-align: center;
+        bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)));
+        transform: translateX(-50%);
+        width: min(436px, calc(100vw - 20px));
+        padding: 13px 15px 13px;
+        border-radius: 22px;
+        background: rgba(10, 18, 30, 0.56);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.30);
+        backdrop-filter: blur(14px) saturate(125%);
+        -webkit-backdrop-filter: blur(14px) saturate(125%);
         color: #ffffff;
         pointer-events: auto;
         z-index: 955;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
       }
       #ms-rider-result.hidden { display: none !important; }
+      #ms-rider-result.is-rank-1 {
+        background: linear-gradient(165deg, rgba(36, 30, 14, 0.62) 0%, rgba(10, 20, 32, 0.62) 55%);
+        border: 1.5px solid rgba(253, 224, 71, 0.72);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36), 0 0 28px rgba(250, 204, 21, 0.24);
+      }
+      #ms-rider-result.is-rank-2 {
+        border: 1.5px solid rgba(186, 230, 253, 0.62);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32), 0 0 22px rgba(125, 211, 252, 0.18);
+      }
+      #ms-rider-result.is-rank-3 {
+        border: 1.5px solid rgba(253, 186, 116, 0.58);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32), 0 0 22px rgba(251, 146, 60, 0.18);
+      }
+      #ms-rider-result.is-rank-top10 {
+        border: 1.5px solid rgba(94, 234, 212, 0.54);
+      }
+      .ms-res-head-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 9px;
+      }
+      .ms-res-rank-hero {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .ms-res-crown-svg {
+        width: 24px;
+        height: 24px;
+        flex-shrink: 0;
+        filter: drop-shadow(0 2px 8px rgba(250, 204, 21, 0.65));
+        animation: msCrownFloat 1.6s ease-in-out infinite alternate;
+      }
+      .ms-res-crown-svg.hidden { display: none !important; }
+      @keyframes msCrownFloat {
+        from { transform: translateY(0px) rotate(-3deg); }
+        to { transform: translateY(-2.5px) rotate(3deg); }
+      }
+      .ms-res-rank-num {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        color: #e0f2fe;
+      }
+      .ms-res-rank-num.hidden { display: none !important; }
+      .ms-res-rank-num.tier-1 {
+        font-size: 30px;
+        font-weight: 900;
+        background: linear-gradient(180deg, #fffef2 0%, #fde047 48%, #f59e0b 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 2px 10px rgba(250, 204, 21, 0.52));
+      }
+      .ms-res-rank-num.tier-2 {
+        font-size: 27px;
+        font-weight: 800;
+        background: linear-gradient(180deg, #ffffff 0%, #bae6fd 58%, #38bdf8 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 2px 8px rgba(125, 211, 252, 0.45));
+      }
+      .ms-res-rank-num.tier-3 {
+        font-size: 27px;
+        font-weight: 800;
+        background: linear-gradient(180deg, #fff1f2 0%, #fda4af 52%, #fb923c 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 2px 8px rgba(251, 146, 60, 0.42));
+      }
+      .ms-res-rank-num.tier-top10 {
+        font-size: 25px;
+        font-weight: 800;
+        color: #5eead4;
+        text-shadow: 0 2px 9px rgba(45, 212, 191, 0.45);
+      }
       .ms-res-badge {
         display: inline-block;
-        padding: 4px 12px;
+        padding: 3px 9px;
         border-radius: 999px;
-        background: rgba(250, 204, 21, 0.22);
-        color: #fde047;
-        font-size: 12px;
-        font-weight: 900;
-        margin-bottom: 6px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #ms-rider-result.is-rank-1 .ms-res-badge {
+        background: rgba(250, 204, 21, 0.24);
+        border-color: rgba(253, 224, 71, 0.65);
+        color: #fef9c3;
       }
       .ms-res-time {
-        font-size: 36px;
-        font-weight: 900;
-        color: #fef08a;
+        font-size: 25px;
+        font-weight: 700;
+        color: #ffffff;
         font-variant-numeric: tabular-nums;
-        margin: 2px 0 12px;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+      }
+      #ms-rider-result.is-rank-1 .ms-res-time {
+        color: #fef08a;
+        text-shadow: 0 2px 12px rgba(250, 204, 21, 0.45);
       }
       .ms-res-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 7px;
-        margin-bottom: 12px;
+        gap: 6px;
+        margin-bottom: 8px;
       }
       .ms-res-stat-cell {
-        padding: 8px 6px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.07);
-        border: 1px solid rgba(186, 230, 253, 0.2);
+        padding: 5px 5px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        text-align: center;
       }
-      .ms-res-cell-lbl { display: block; font-size: 10.5px; color: #bae6fd; margin-bottom: 2px; }
-      .ms-res-cell-val { display: block; font-size: 14px; font-weight: 900; color: #ffffff; font-variant-numeric: tabular-nums; }
+      .ms-res-cell-lbl { display: block; font-size: 10px; font-weight: 400; color: rgba(255, 255, 255, 0.68); margin-bottom: 2px; }
+      .ms-res-cell-val { display: block; font-size: 12.5px; font-weight: 500; color: #ffffff; font-variant-numeric: tabular-nums; }
       .ms-res-meta {
-        font-size: 12.5px;
-        color: #e0f2fe;
-        margin-bottom: 16px;
-        line-height: 1.5;
+        font-size: 11.5px;
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.84);
+        text-align: center;
+        margin-bottom: 9px;
+        line-height: 1.38;
       }
       .ms-res-btns {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
+        grid-template-columns: 1.15fr 1fr auto;
+        gap: 6px;
+      }
+      #ms-res-snap-btn {
+        padding: 0 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        background: rgba(255, 255, 255, 0.13);
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      #ms-res-snap-btn svg {
+        width: 15px;
+        height: 15px;
+        stroke: #ffffff;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #ms-res-snap-btn svg.hidden { display: none !important; }
+      #ms-res-snap-btn.is-recording {
+        background: rgba(225, 29, 72, 0.68);
+        border-color: rgba(254, 205, 211, 0.85);
       }
     `;
     document.head.appendChild(st);
@@ -1603,12 +2053,12 @@
       guestModal.setAttribute('aria-modal', 'true');
       guestModal.innerHTML = `
         <div class="ms-rider-guest-card">
-          <span class="ms-rider-guest-badge title-font">물섬 라이더</span>
-          <h3 class="ms-rider-guest-title title-font">물섬 라이더는 회원만 참가할 수 있어요.</h3>
-          <p class="ms-rider-guest-desc">로그인한 뒤 내가 키운 성체 물고기를 타고 바닷속 코스를 완주해 실시간 1~10위 기록에 도전해 보세요!</p>
+          <span class="ms-rider-guest-badge">물섬 라이더</span>
+          <h3 class="ms-rider-guest-title">물섬 라이더는 회원만 참가할 수 있어요.</h3>
+          <p class="ms-rider-guest-desc">로그인한 뒤 내가 키운 성체 물고기와 함께 바닷속 코스를 헤엄쳐 1~10위 기록에 도전해 보세요.</p>
           <div class="ms-rider-guest-actions">
-            <button id="ms-rider-guest-login-btn" type="button" class="ms-rider-primary-btn title-font">간편 로그인하기</button>
-            <button id="ms-rider-guest-close-btn" type="button" class="ms-rider-secondary-btn title-font">닫기</button>
+            <button id="ms-rider-guest-login-btn" type="button" class="ms-rider-primary-btn">간편 로그인하기</button>
+            <button id="ms-rider-guest-close-btn" type="button" class="ms-rider-secondary-btn">닫기</button>
           </div>
         </div>
       `;
@@ -1623,15 +2073,11 @@
       root.innerHTML = `
         <div id="ms-rider-speedlines"></div>
 
-        <!-- 대기실 상단 3D 쇼룸 드래그 회전 존 -->
-        <div id="ms-rider-showroom-drag">
-          <div id="ms-showroom-nametag" class="ms-showroom-nametag title-font">좌우로 밀어 내 캐릭터와 단짝 물고기를 돌려보세요</div>
-        </div>
+        <div id="ms-rider-showroom-drag" aria-label="좌우로 드래그해 캐릭터 돌려보기"></div>
 
-        <!-- 왼쪽 상단 접이식 실시간 순위표 -->
         <aside id="ms-rider-leaderboard" aria-label="물섬 라이더 실시간 순위표">
           <div class="ms-lb-head">
-            <div id="ms-lb-toggle-head" class="ms-lb-title title-font" title="누르면 순위표를 접거나 펼칩니다">
+            <div id="ms-lb-toggle-head" class="ms-lb-title" title="누르면 순위표를 접거나 펼칩니다">
               <span id="ms-lb-head-text">실시간 1~10위</span>
               <span id="ms-lb-fold-caret">▾</span>
             </div>
@@ -1646,16 +2092,32 @@
 
         <div id="ms-rider-live-banner" class="hidden"></div>
 
-        <!-- 우측 상단 초소형 버튼: 대기실은 [바다로 나가기], 주행 중은 원형 [시점] + [일시정지] -->
         <div id="ms-rider-top-right">
-          <button id="ms-rider-exit-btn" type="button" class="ms-rider-pill-btn title-font">바다로 나가기</button>
-          <button id="ms-rider-cam-btn" type="button" class="ms-rider-icon-btn hidden" aria-label="시점 변경" title="시점 변경 (3인칭 / 1인칭)">
+          <div id="ms-rider-snap-wrap">
+            <button id="ms-rider-snap-btn" type="button" aria-label="사진 또는 영상 촬영 (꾹 눌러 선택)" title="클릭해 촬영 · 꾹 눌러 사진/영상 전환">
+              <svg id="ms-snap-svg-photo" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
+                <circle cx="12" cy="13" r="3.2"></circle>
+              </svg>
+              <svg id="ms-snap-svg-video" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="6" width="14" height="12" rx="2.5" ry="2.5"></rect>
+                <polygon points="22 8 16 12 22 16 22 8"></polygon>
+              </svg>
+              <span id="ms-snap-label" class="ms-rider-snap-label">촬영</span>
+            </button>
+            <div id="ms-rider-capture-popover" class="hidden" role="menu" aria-label="사진 또는 영상 촬영 선택">
+              <button type="button" id="ms-capture-choice-photo" class="ms-capture-choice-btn active" role="menuitem">사진 촬영</button>
+              <button type="button" id="ms-capture-choice-video" class="ms-capture-choice-btn" role="menuitem">영상 촬영</button>
+            </div>
+          </div>
+          <button id="ms-rider-exit-btn" type="button" class="ms-rider-pill-btn">바다로 나가기</button>
+          <button id="ms-rider-cam-btn" type="button" class="ms-rider-icon-btn hidden" aria-label="시점 변경" title="시점 변경">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
               <circle cx="12" cy="12" r="3"></circle>
             </svg>
           </button>
-          <button id="ms-rider-pause-btn" type="button" class="ms-rider-icon-btn hidden" aria-label="일시정지 메뉴" title="일시정지 및 메뉴">
+          <button id="ms-rider-pause-btn" type="button" class="ms-rider-icon-btn hidden" aria-label="일시정지 메뉴" title="일시정지">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="6" y="5" width="4" height="14" rx="1"></rect>
               <rect x="14" y="5" width="4" height="14" rx="1"></rect>
@@ -1663,103 +2125,143 @@
           </button>
         </div>
 
-        <!-- 일시정지 통합 메뉴 (다시 출발 · 시점 변경 · 대기실 이동 · 바다 나가기) -->
         <div id="ms-rider-pause-modal" class="hidden" role="dialog" aria-modal="true" aria-label="일시정지 메뉴">
           <div class="ms-pause-card">
-            <h3 class="ms-pause-title title-font">일시정지</h3>
-            <button id="ms-pause-resume-btn" type="button" class="ms-rider-primary-btn title-font">계속 달리기</button>
-            <button id="ms-pause-cam-btn" type="button" class="ms-rider-secondary-btn title-font">시점 변경: 카트 시점</button>
-            <button id="ms-pause-retry-btn" type="button" class="ms-rider-secondary-btn title-font">처음부터 다시 출발</button>
-            <button id="ms-pause-lobby-btn" type="button" class="ms-rider-secondary-btn title-font">대기실로 이동</button>
-            <button id="ms-pause-ocean-btn" type="button" class="ms-rider-secondary-btn title-font">바다로 나가기</button>
+            <h3 class="ms-pause-title">일시정지</h3>
+            <button id="ms-pause-resume-btn" type="button" class="ms-rider-primary-btn">계속 헤엄치기</button>
+            <button id="ms-pause-cam-btn" type="button" class="ms-rider-secondary-btn">시점 변경: 수영 시점 (3인칭)</button>
+            <button id="ms-pause-retry-btn" type="button" class="ms-rider-secondary-btn">처음부터 다시 출발</button>
+            <button id="ms-pause-lobby-btn" type="button" class="ms-rider-secondary-btn">대기실로 이동</button>
+            <button id="ms-pause-ocean-btn" type="button" class="ms-rider-secondary-btn">바다로 나가기</button>
           </div>
         </div>
 
-        <!-- 대기실 -->
         <section id="ms-rider-lobby" class="hidden" aria-label="물섬 라이더 대기실">
-          <div class="ms-lobby-header">
-            <div class="ms-lobby-brand title-font">물섬 라이더</div>
-            <div class="ms-lobby-sub">성체 단짝과 달리는 5단계 수중 해협</div>
-          </div>
-
-          <div class="ms-mode-switch">
-            <button type="button" class="ms-mode-card active" data-race-mode="standard">
-              <span class="ms-mode-name title-font">1. 기본전</span>
-              <span class="ms-mode-desc">전원 동일 스탯 · 순수 실력전</span>
-            </button>
-            <button type="button" class="ms-mode-card" data-race-mode="tuned">
-              <span class="ms-mode-name title-font">2. 성능전</span>
-              <span class="ms-mode-desc">내 물고기 육성 스탯 반영</span>
-            </button>
-          </div>
-
-          <div class="ms-garage-body">
-            <div>
-              <div id="ms-fish-picker" class="ms-fish-picker"></div>
+          <div class="ms-lobby-top-row">
+            <div class="ms-lobby-brand-wrap">
+              <span class="ms-lobby-brand">물섬 라이더</span>
+              <span id="ms-lobby-fish-hint" class="ms-lobby-fish-hint">좌우 드래그로 회전</span>
             </div>
-            <div id="ms-stats-panel" class="ms-stats-panel"></div>
+            <div class="ms-mode-seg" role="tablist">
+              <button type="button" class="ms-mode-seg-btn active" data-race-mode="standard">기본전</button>
+              <button type="button" class="ms-mode-seg-btn" data-race-mode="tuned">성능전</button>
+            </div>
           </div>
 
-          <button id="ms-rider-start-btn" type="button" class="ms-start-btn title-font">시작하기</button>
+          <div id="ms-fish-picker" class="ms-fish-picker"></div>
+          <div id="ms-stats-panel" class="ms-stats-compact"></div>
+
+          <button id="ms-rider-start-btn" type="button" class="ms-start-btn">출발하기</button>
         </section>
 
-        <!-- 주행 화면 (시야 중심 초슬림 구성 + 원버튼 별 게이지) -->
         <section id="ms-rider-race-hud" class="hidden" aria-label="주행 계기판">
           <div class="ms-race-top-center">
             <div class="ms-race-clock-pill">
-              <span id="ms-race-timer" class="title-font">00:00.00</span>
-              <span id="ms-race-score" class="title-font">0점</span>
-              <span id="ms-race-combo-pill" class="title-font hidden">연속 2 · 1.2배</span>
+              <span id="ms-race-timer">00:00.00</span>
             </div>
-            <div id="ms-section-toast" class="title-font"></div>
+            <div id="ms-section-toast"></div>
           </div>
 
-          <div id="ms-score-popup" class="title-font"></div>
-          <div id="ms-rider-countdown" class="title-font hidden">3</div>
+          <!-- 검은 배경 없는 깔끔한 화이트 플로팅 지도 -->
+          <div id="ms-rider-minimap-wrap" aria-label="수중 코스 지도">
+            <canvas id="ms-rider-minimap-canvas" width="184" height="292"></canvas>
+          </div>
 
-          <div id="ms-rider-steer-zone" aria-label="방향 조준 패드">
+          <!-- 수면 파문 링 카운트다운 배지 -->
+          <div id="ms-rider-countdown-wrap" class="hidden">
+            <div class="ms-cd-ring-outer"></div>
+            <div class="ms-cd-medallion">
+              <span id="ms-rider-countdown">3</span>
+            </div>
+          </div>
+
+          <!-- 초투명 미니멀 유리 조이스틱 -->
+          <div id="ms-rider-steer-zone" aria-label="수중 유영 방향 패드">
             <div id="ms-steer-ring">
               <div id="ms-steer-knob"></div>
             </div>
           </div>
 
-          <div id="ms-rider-right-pad">
-            <button id="ms-rider-boost-btn" type="button" class="title-font" aria-label="별 부스터 게이지">
-              <svg class="ms-boost-ring-svg" viewBox="0 0 90 90" aria-hidden="true">
-                <circle class="ms-boost-ring-bg" cx="45" cy="45" r="40"></circle>
-                <circle id="ms-boost-ring-arc" class="ms-boost-ring-fill" cx="45" cy="45" r="40"></circle>
-              </svg>
-              <svg class="ms-boost-star-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.2 6.1 20.4l1.2-6.7L2.4 9l6.7-.9z"></path>
-              </svg>
-              <span id="ms-boost-main">0%</span>
-              <span id="ms-boost-sub">별게이지</span>
+          <!-- 우측 하단 고정: 상단 반원 질주 단추 + 하단 반원 시속·충전 계기판 -->
+          <div id="ms-rider-right-cluster">
+            <button id="ms-boost-semi-cap" type="button" aria-label="수중 질주 발동">
+              <span id="ms-boost-cap-title">수중 질주</span>
+              <span id="ms-boost-cap-sub">터치해 직선 가속</span>
             </button>
+
+            <div id="ms-speedo-box" role="group" aria-label="현재 시속 및 물살 충전 계기판">
+              <svg class="ms-speedo-svg" viewBox="0 0 160 90" aria-hidden="true">
+                <path d="M 16 80 A 64 64 0 0 1 144 80" fill="none" stroke="rgba(255, 255, 255, 0.16)" stroke-width="6.5" stroke-linecap="round"></path>
+                <path id="ms-speedo-arc" d="M 16 80 A 64 64 0 0 1 144 80" fill="none" stroke="rgba(255, 255, 255, 0.88)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="201.1" stroke-dashoffset="201.1"></path>
+                <line x1="111.8" y1="30.2" x2="117.6" y2="21.0" stroke="rgba(254, 240, 138, 0.85)" stroke-width="1.8" stroke-linecap="round"></line>
+                <circle id="ms-speedo-needle" cx="16" cy="80" r="4.4" fill="#ffffff" stroke="rgba(10, 18, 28, 0.45)" stroke-width="1.5"></circle>
+
+                <path d="M 30 80 A 50 50 0 0 1 130 80" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="4" stroke-linecap="round"></path>
+                <path id="ms-charge-arc" d="M 30 80 A 50 50 0 0 1 130 80" fill="none" stroke="#99f6e4" stroke-width="4" stroke-linecap="round" stroke-dasharray="157.1" stroke-dashoffset="157.1"></path>
+              </svg>
+
+              <div class="ms-speedo-center">
+                <div class="ms-speedo-num-row">
+                  <span class="ms-speedo-unit">시속</span>
+                  <span id="ms-speedo-num">0</span>
+                </div>
+                <div class="ms-speedo-meta-row">
+                  <span id="ms-speedo-state">대기</span>
+                  <span id="ms-speedo-charge-txt">충전 0%</span>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        <!-- 완주 성적표 카드 -->
         <section id="ms-rider-result" class="hidden" role="dialog" aria-label="완주 기록 결과">
-          <span id="ms-res-badge" class="ms-res-badge title-font">완주 성공!</span>
-          <div id="ms-res-time" class="ms-res-time title-font">00.00초</div>
+          <div class="ms-res-head-row">
+            <div class="ms-res-rank-hero">
+              <svg id="ms-res-crown" class="ms-res-crown-svg hidden" viewBox="0 0 24 24" aria-hidden="true">
+                <defs>
+                  <linearGradient id="msCrownGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fffef0"/>
+                    <stop offset="50%" stop-color="#fde047"/>
+                    <stop offset="100%" stop-color="#f59e0b"/>
+                  </linearGradient>
+                </defs>
+                <path d="M3 18h18l-1.6-9.5-4.7 3.8L12 5l-2.7 7.3-4.7-3.8L3 18z" fill="url(#msCrownGrad)" stroke="#fef08a" stroke-width="1.2" stroke-linejoin="round"/>
+                <rect x="4" y="19.2" width="16" height="2.2" rx="1.1" fill="#fde047"/>
+              </svg>
+              <span id="ms-res-rank-num" class="ms-res-rank-num hidden">1위</span>
+              <span id="ms-res-badge" class="ms-res-badge">완주 성공</span>
+            </div>
+            <div id="ms-res-time" class="ms-res-time">00.00초</div>
+          </div>
           <div class="ms-res-grid">
             <div class="ms-res-stat-cell">
-              <span class="ms-res-cell-lbl">별 수집</span>
-              <strong id="ms-res-stars" class="ms-res-cell-val title-font">0개</strong>
+              <span class="ms-res-cell-lbl">최고 시속</span>
+              <span id="ms-res-max-spd" class="ms-res-cell-val">0</span>
             </div>
             <div class="ms-res-stat-cell">
-              <span class="ms-res-cell-lbl">최고 콤보</span>
-              <strong id="ms-res-combo" class="ms-res-cell-val title-font">0연속</strong>
+              <span class="ms-res-cell-lbl">평균 시속</span>
+              <span id="ms-res-avg-spd" class="ms-res-cell-val">0</span>
             </div>
             <div class="ms-res-stat-cell">
-              <span class="ms-res-cell-lbl">획득 점수</span>
-              <strong id="ms-res-score" class="ms-res-cell-val title-font">0점</strong>
+              <span class="ms-res-cell-lbl">주행 라인</span>
+              <span id="ms-res-clean" class="ms-res-cell-val">무충돌</span>
             </div>
           </div>
           <div id="ms-res-meta" class="ms-res-meta"></div>
           <div class="ms-res-btns">
-            <button id="ms-res-retry-btn" type="button" class="ms-rider-primary-btn title-font">한 판 더 달리기</button>
-            <button id="ms-res-lobby-btn" type="button" class="ms-rider-secondary-btn title-font">물고기·모드 변경</button>
+            <button id="ms-res-retry-btn" type="button" class="ms-rider-primary-btn">다시 헤엄치기</button>
+            <button id="ms-res-lobby-btn" type="button" class="ms-rider-secondary-btn">물고기·모드 변경</button>
+            <button id="ms-res-snap-btn" type="button" title="클릭해 촬영 · 꾹 눌러 사진/영상 전환">
+              <svg id="ms-res-snap-svg-photo" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
+                <circle cx="12" cy="13" r="3.2"></circle>
+              </svg>
+              <svg id="ms-res-snap-svg-video" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="6" width="14" height="12" rx="2.5" ry="2.5"></rect>
+                <polygon points="22 8 16 12 22 16 22 8"></polygon>
+              </svg>
+              <span id="ms-res-snap-label">촬영</span>
+            </button>
           </div>
         </section>
       `;
@@ -1773,7 +2275,6 @@
       root,
       speedlines: document.getElementById('ms-rider-speedlines'),
       showroomDrag: document.getElementById('ms-rider-showroom-drag'),
-      showroomNametag: document.getElementById('ms-showroom-nametag'),
       leaderboard: document.getElementById('ms-rider-leaderboard'),
       lbToggleHead: document.getElementById('ms-lb-toggle-head'),
       lbHeadText: document.getElementById('ms-lb-head-text'),
@@ -1782,6 +2283,14 @@
       lbMyRow: document.getElementById('ms-lb-my-row'),
       liveBanner: document.getElementById('ms-rider-live-banner'),
       exitBtn: document.getElementById('ms-rider-exit-btn'),
+      snapWrap: document.getElementById('ms-rider-snap-wrap'),
+      snapBtn: document.getElementById('ms-rider-snap-btn'),
+      snapSvgPhoto: document.getElementById('ms-snap-svg-photo'),
+      snapSvgVideo: document.getElementById('ms-snap-svg-video'),
+      snapLabel: document.getElementById('ms-snap-label'),
+      capturePopover: document.getElementById('ms-rider-capture-popover'),
+      choicePhotoBtn: document.getElementById('ms-capture-choice-photo'),
+      choiceVideoBtn: document.getElementById('ms-capture-choice-video'),
       camBtn: document.getElementById('ms-rider-cam-btn'),
       pauseBtn: document.getElementById('ms-rider-pause-btn'),
       pauseModal: document.getElementById('ms-rider-pause-modal'),
@@ -1791,36 +2300,57 @@
       pauseLobbyBtn: document.getElementById('ms-pause-lobby-btn'),
       pauseOceanBtn: document.getElementById('ms-pause-ocean-btn'),
       lobby: document.getElementById('ms-rider-lobby'),
+      lobbyFishHint: document.getElementById('ms-lobby-fish-hint'),
       fishPicker: document.getElementById('ms-fish-picker'),
       statsPanel: document.getElementById('ms-stats-panel'),
       startBtn: document.getElementById('ms-rider-start-btn'),
       raceHud: document.getElementById('ms-rider-race-hud'),
       timerEl: document.getElementById('ms-race-timer'),
-      scoreEl: document.getElementById('ms-race-score'),
-      comboPill: document.getElementById('ms-race-combo-pill'),
       sectionToast: document.getElementById('ms-section-toast'),
-      scorePopup: document.getElementById('ms-score-popup'),
+      minimapCanvas: document.getElementById('ms-rider-minimap-canvas'),
+      countdownWrap: document.getElementById('ms-rider-countdown-wrap'),
       countdownEl: document.getElementById('ms-rider-countdown'),
       steerZone: document.getElementById('ms-rider-steer-zone'),
       steerRing: document.getElementById('ms-steer-ring'),
       steerKnob: document.getElementById('ms-steer-knob'),
-      boostBtn: document.getElementById('ms-rider-boost-btn'),
-      boostRingArc: document.getElementById('ms-boost-ring-arc'),
-      boostMain: document.getElementById('ms-boost-main'),
-      boostSub: document.getElementById('ms-boost-sub'),
+      boostSemiCap: document.getElementById('ms-boost-semi-cap'),
+      boostCapTitle: document.getElementById('ms-boost-cap-title'),
+      boostCapSub: document.getElementById('ms-boost-cap-sub'),
+      speedoBox: document.getElementById('ms-speedo-box'),
+      speedoArc: document.getElementById('ms-speedo-arc'),
+      speedoNeedle: document.getElementById('ms-speedo-needle'),
+      chargeArc: document.getElementById('ms-charge-arc'),
+      speedoNum: document.getElementById('ms-speedo-num'),
+      speedoState: document.getElementById('ms-speedo-state'),
+      speedoChargeTxt: document.getElementById('ms-speedo-charge-txt'),
       resultBox: document.getElementById('ms-rider-result'),
+      resCrown: document.getElementById('ms-res-crown'),
+      resRankNum: document.getElementById('ms-res-rank-num'),
       resBadge: document.getElementById('ms-res-badge'),
       resTime: document.getElementById('ms-res-time'),
-      resStars: document.getElementById('ms-res-stars'),
-      resCombo: document.getElementById('ms-res-combo'),
-      resScore: document.getElementById('ms-res-score'),
+      resMaxSpd: document.getElementById('ms-res-max-spd'),
+      resAvgSpd: document.getElementById('ms-res-avg-spd'),
+      resClean: document.getElementById('ms-res-clean'),
       resMeta: document.getElementById('ms-res-meta'),
       resRetryBtn: document.getElementById('ms-res-retry-btn'),
-      resLobbyBtn: document.getElementById('ms-res-lobby-btn')
+      resLobbyBtn: document.getElementById('ms-res-lobby-btn'),
+      resSnapBtn: document.getElementById('ms-res-snap-btn'),
+      resSnapSvgPhoto: document.getElementById('ms-res-snap-svg-photo'),
+      resSnapSvgVideo: document.getElementById('ms-res-snap-svg-video'),
+      resSnapLabel: document.getElementById('ms-res-snap-label')
     };
 
     bindDOMEvents();
     return dom;
+  }
+
+  function triggerCountdownBadgePop(label, isGo) {
+    if (!dom || !dom.countdownWrap || !dom.countdownEl) return;
+    dom.countdownEl.textContent = label;
+    dom.countdownWrap.classList.toggle('is-go', Boolean(isGo));
+    dom.countdownWrap.classList.remove('hidden', 'pop-anim');
+    void dom.countdownWrap.offsetWidth;
+    dom.countdownWrap.classList.add('pop-anim');
   }
 
   function bindDOMEvents() {
@@ -1838,7 +2368,7 @@
       }
     });
 
-    // 대기실 쇼룸 회전
+    // 대기실 & 결과창: 평소엔 정면(0) 고정, 사용자가 직접 드래그할 때만 부드럽게 회전!
     dom.showroomDrag.addEventListener('pointerdown', e => {
       lobbyDragActive = true;
       lobbyDragLastX = e.clientX;
@@ -1854,7 +2384,6 @@
     dom.showroomDrag.addEventListener('pointerup', endShowroomDrag);
     dom.showroomDrag.addEventListener('pointercancel', endShowroomDrag);
 
-    // 순위표 탭 & 접기 토글
     dom.leaderboard.querySelectorAll('.ms-lb-tab').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
@@ -1867,13 +2396,12 @@
       renderLeaderboardUI();
     });
 
-    // 모드 1·2 선택
-    dom.lobby.querySelectorAll('.ms-mode-card').forEach(card => {
-      card.addEventListener('click', () => {
-        selectedMode = card.getAttribute('data-race-mode') === 'tuned' ? 'tuned' : 'standard';
+    dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedMode = btn.getAttribute('data-race-mode') === 'tuned' ? 'tuned' : 'standard';
         lbTab = selectedMode;
-        dom.lobby.querySelectorAll('.ms-mode-card').forEach(c => {
-          c.classList.toggle('active', c.getAttribute('data-race-mode') === selectedMode);
+        dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-race-mode') === selectedMode);
         });
         renderLobbyFishAndStats();
         renderLeaderboardUI();
@@ -1895,7 +2423,6 @@
     dom.exitBtn.addEventListener('click', () => closeRiderMinigame());
     dom.camBtn.addEventListener('click', () => toggleCameraViewMode());
 
-    // 일시정지 메뉴 열기·닫기·동작
     dom.pauseBtn.addEventListener('click', () => openPauseMenu());
     dom.pauseResumeBtn.addEventListener('click', () => closePauseMenu());
     dom.pauseCamBtn.addEventListener('click', () => {
@@ -1918,8 +2445,9 @@
     dom.resRetryBtn.addEventListener('click', () => startRaceRun());
     dom.resLobbyBtn.addEventListener('click', () => enterLobbyState());
 
-    // 휴대폰 왼손 자유 위치 조향 패드
-    const maxKnobDist = 38;
+    bindRiderCaptureButtons();
+
+    const maxKnobDist = 36;
     const onSteerStart = e => {
       if (phase !== 'racing' && phase !== 'countdown') return;
       e.preventDefault();
@@ -1931,8 +2459,8 @@
       inputState.joyY = 0;
       dom.steerRing.classList.add('active');
       const rect = dom.steerZone.getBoundingClientRect();
-      const localX = clamp(e.clientX - rect.left - 48, 8, Math.max(12, rect.width - 104));
-      const localY = clamp(rect.bottom - e.clientY - 48, 16, Math.max(20, rect.height - 104));
+      const localX = clamp(e.clientX - rect.left - 45, 8, Math.max(12, rect.width - 98));
+      const localY = clamp(rect.bottom - e.clientY - 45, 16, Math.max(20, rect.height - 98));
       dom.steerRing.style.left = `${localX}px`;
       dom.steerRing.style.bottom = `${localY}px`;
       dom.steerKnob.style.transform = 'translate(0px, 0px)';
@@ -1967,18 +2495,14 @@
     dom.steerZone.addEventListener('pointerup', onSteerEnd);
     dom.steerZone.addEventListener('pointercancel', onSteerEnd);
 
-    // 오른손 단일 버튼: 별 게이지 부스터 (수면 점프 착수 직전에는 칼날 입수 겸용!)
-    dom.boostBtn.addEventListener('pointerdown', e => {
+    const onBoostTap = e => {
       e.preventDefault();
       if (phase !== 'racing') return;
-      if (race && race.jumpState && isBladeDiveWindow(race.jumpState)) {
-        tryTriggerBladeDive();
-        return;
-      }
       tryTriggerBooster();
-    });
+    };
+    dom.boostSemiCap.addEventListener('pointerdown', onBoostTap);
+    dom.speedoBox.addEventListener('pointerdown', onBoostTap);
 
-    // 키보드 조작
     window.addEventListener('keydown', e => {
       if (!isOpen) return;
       if (e.code === 'KeyV' && (phase === 'racing' || phase === 'countdown' || phase === 'paused')) {
@@ -2000,11 +2524,7 @@
       inputState.keys[e.code] = true;
       if (e.code === 'Space' && phase === 'racing' && !e.repeat) {
         e.preventDefault();
-        if (race && race.jumpState && isBladeDiveWindow(race.jumpState)) {
-          tryTriggerBladeDive();
-        } else {
-          tryTriggerBooster();
-        }
+        tryTriggerBooster();
       }
     }, true);
 
@@ -2038,8 +2558,8 @@
   function syncPauseCamLabel() {
     if (!dom || !dom.pauseCamBtn) return;
     dom.pauseCamBtn.textContent = cameraMode === 'first'
-      ? '시점 변경: 현재 나의 눈 (1인칭)'
-      : '시점 변경: 현재 카트 시점 (3인칭)';
+      ? '시점 변경: 다이버 시점 (1인칭)'
+      : '시점 변경: 수영 시점 (3인칭)';
   }
 
   // ---------------------------------------------------------------------------
@@ -2076,7 +2596,7 @@
       });
   }
 
-  function submitRaceRecord(mode, timeMs, fish, starHits, gatesPassed) {
+  function submitRaceRecord(mode, timeMs, fish, sectorsPassed) {
     const base = apiBaseUrl();
     const tok = getAuthToken();
     if (!base || !tok || !fish) return Promise.resolve(null);
@@ -2090,11 +2610,11 @@
       body: JSON.stringify({
         mode,
         timeMs: Math.round(timeMs),
-        gatesPassed,
-        totalGates: TOTAL_GATES,
+        gatesPassed: Math.max(TOTAL_SECTORS, sectorsPassed),
+        totalGates: TOTAL_SECTORS,
         fishName: fish.name || '내 물고기',
         fishSpecies: fish.species || 'shark',
-        starHits,
+        starHits: 0,
         nickname: nick
       })
     })
@@ -2125,8 +2645,13 @@
     const myNick = (app && app.player && app.player.config && app.player.config.name) || '';
 
     if (lbCollapsed) {
+      dom.lbHeadText.innerHTML = '';
       if (list.length > 0) {
-        dom.lbHeadText.textContent = `1위 ${formatTimeMs(list[0].bestMs)}`;
+        const gSpan = document.createElement('span');
+        gSpan.className = 'ms-lb-compact-gold';
+        gSpan.textContent = '1위';
+        const tNode = document.createTextNode(` ${formatTimeMs(list[0].bestMs)}`);
+        dom.lbHeadText.append(gSpan, tNode);
       } else {
         dom.lbHeadText.textContent = '순위표';
       }
@@ -2139,7 +2664,7 @@
     if (!list || list.length === 0) {
       const emptyLi = document.createElement('li');
       emptyLi.className = 'ms-lb-empty';
-      emptyLi.textContent = `아직 ${modeLabel} 기록이 없어요. 첫 1위에 도전해 보세요!`;
+      emptyLi.textContent = `아직 ${modeLabel} 기록이 없어요.`;
       dom.lbList.appendChild(emptyLi);
     } else {
       list.slice(0, 10).forEach((item, idx) => {
@@ -2149,7 +2674,7 @@
         li.className = `ms-lb-row rank-${rank}` + (isMe ? ' is-me' : '');
 
         const rSpan = document.createElement('span');
-        rSpan.className = 'ms-lb-rank title-font';
+        rSpan.className = 'ms-lb-rank';
         rSpan.textContent = `${rank}위`;
 
         const wSpan = document.createElement('span');
@@ -2163,7 +2688,7 @@
         }
 
         const tSpan = document.createElement('span');
-        tSpan.className = 'ms-lb-time title-font';
+        tSpan.className = 'ms-lb-time';
         tSpan.textContent = formatTimeMs(item.bestMs);
 
         li.append(rSpan, wSpan, tSpan);
@@ -2176,7 +2701,7 @@
       dom.lbMyRow.classList.remove('hidden');
       dom.lbMyRow.innerHTML = '';
       const left = document.createElement('span');
-      left.textContent = `내 기록: ${myEntry.rank}위`;
+      left.textContent = `내 기록 ${myEntry.rank}위`;
       const right = document.createElement('span');
       right.textContent = formatTimeMs(myEntry.bestMs);
       dom.lbMyRow.append(left, right);
@@ -2189,7 +2714,7 @@
   function showRealtimeBanner(banner) {
     if (!dom || !isOpen || !banner) return;
     const modeName = banner.mode === 'tuned' ? '성능전' : '기본전';
-    dom.liveBanner.textContent = `신기록! ${banner.nickname}님과 ${banner.fishName}가 ${modeName} ${banner.rank}위(${formatTimeMs(banner.bestMs)}) 달성!`;
+    dom.liveBanner.textContent = `신기록 · ${banner.nickname}님(${banner.fishName}) ${modeName} ${banner.rank}위 ${formatTimeMs(banner.bestMs)}`;
     dom.liveBanner.classList.remove('hidden');
     if (bannerTimer) clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => {
@@ -2198,8 +2723,42 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 물결 링 텍스처 · 별 스파크 · 5단계 수중 어드벤처 코스 조형
+  // 원형 회전 루프 + 직진 3구간 수중 서킷 & 메인 해변 정품 산호·미역·동반 물고기 조형
   // ---------------------------------------------------------------------------
+  function computeSeabedWorldY(ptY, lat, u) {
+    const absLat = Math.abs(lat);
+    const sandRipple = Math.sin(u * 62.0 + lat * 0.22) * 0.12 + Math.cos(u * 34.0 - lat * 0.16) * 0.08;
+    const nearY = ptY - 3.55 + Math.min(1, Math.pow(absLat / 9.0, 2.0)) * 0.28 + sandRipple;
+    if (absLat <= 16.0) return nearY;
+    // 리본 가장자리(16m ~ 28m)는 아래쪽 넓은 바다 모래 평원(OCEAN_FLOOR_BASE_Y)으로 끊김 없이 스며듦!
+    const blend = smoothstep(16.0, SEABED_RIBBON_HALF_SPAN, absLat);
+    return nearY * (1 - blend) + OCEAN_FLOOR_BASE_Y * blend;
+  }
+
+  function registerBoundaryCylinder(x, z, objRadius, sampleIdxHint) {
+    if (!boundaryBuckets || boundaryBuckets.length === 0) return;
+    const bIdx = clamp(Math.round(sampleIdxHint), 0, boundaryBuckets.length - 1);
+    const item = { x, z, r: objRadius };
+    for (let d = -2; d <= 2; d++) {
+      const k = bIdx + d;
+      if (k >= 0 && k < boundaryBuckets.length) {
+        boundaryBuckets[k].push(item);
+      }
+    }
+  }
+
+  function stripLightsFromClone(rootObj) {
+    if (!rootObj || typeof rootObj.traverse !== 'function') return rootObj;
+    const toRemove = [];
+    rootObj.traverse(n => {
+      if (n && n.isLight) toRemove.push(n);
+    });
+    for (let i = 0; i < toRemove.length; i++) {
+      if (toRemove[i].parent) toRemove[i].parent.remove(toRemove[i]);
+    }
+    return rootObj;
+  }
+
   function ensureSharedTextures(THREE) {
     if (sharedBubbleTex) return;
 
@@ -2223,334 +2782,107 @@
       sharedRayTex = app.world._sharedRayTex;
     }
 
+    if (app && app.world && typeof app.world._ensureUnderDomeTex === 'function') {
+      try {
+        sharedUnderDomeTex = app.world._ensureUnderDomeTex('day');
+      } catch (e) {}
+    }
+    if (!sharedUnderDomeTex && window.Game.createBakedTexture) {
+      sharedUnderDomeTex = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0.00, '#c0fcf8');
+        g.addColorStop(0.16, '#5cd6e2');
+        g.addColorStop(0.36, '#2daec6');
+        g.addColorStop(0.48, '#239ab8');
+        g.addColorStop(1.00, '#239ab8');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+
+    if (app && app.world && app.world.causticTex) {
+      sharedCausticsTex1 = app.world.causticTex.clone();
+      sharedCausticsTex1.wrapS = THREE.RepeatWrapping;
+      sharedCausticsTex1.wrapT = THREE.RepeatWrapping;
+      sharedCausticsTex1.needsUpdate = true;
+    }
+    if (app && app.world && app.world.causticTex2) {
+      sharedCausticsTex2 = app.world.causticTex2.clone();
+      sharedCausticsTex2.wrapS = THREE.RepeatWrapping;
+      sharedCausticsTex2.wrapT = THREE.RepeatWrapping;
+      sharedCausticsTex2.needsUpdate = true;
+    }
+
     if (window.Game.createBakedTexture) {
-      // 반투명 물 원형 링 안쪽 소용돌이 수막 텍스처 (슈퍼 마리오 갤럭시 2 대시 링 감성!)
-      sharedSwirlTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
-        const cx = w / 2;
-        const cy = h / 2;
-        const rg = ctx.createRadialGradient(cx, cy, 6, cx, cy, 62);
-        rg.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
-        rg.addColorStop(0.55, 'rgba(165, 243, 252, 0.28)');
-        rg.addColorStop(0.88, 'rgba(224, 252, 255, 0.62)');
-        rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = rg;
+      // 속이 맑게 비치고 테두리와 초승달 반사광만 영롱하게 맺히는 진짜 수중 유리 공기방울 전용 텍스처!
+      sharedGlassBubbleTex = window.Game.createBakedTexture(64, 64, ctx => {
+        ctx.clearRect(0, 0, 64, 64);
+        const rim = ctx.createRadialGradient(32, 32, 6, 32, 32, 30);
+        rim.addColorStop(0.00, 'rgba(195, 246, 255, 0.04)');
+        rim.addColorStop(0.62, 'rgba(195, 246, 255, 0.09)');
+        rim.addColorStop(0.82, 'rgba(210, 250, 255, 0.48)');
+        rim.addColorStop(0.92, 'rgba(255, 255, 255, 0.86)');
+        rim.addColorStop(1.00, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = rim;
         ctx.beginPath();
-        ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+        ctx.arc(32, 32, 30, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-        ctx.lineWidth = 2.5;
-        for (let arm = 0; arm < 4; arm++) {
-          ctx.beginPath();
-          const baseA = (arm / 4) * Math.PI * 2;
-          for (let t = 0.15; t <= 1.0; t += 0.05) {
-            const r = t * 56;
-            const a = baseA + t * 2.4;
-            const x = cx + Math.cos(a) * r;
-            const y = cy + Math.sin(a) * r;
-            if (t <= 0.16) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        }
-      });
-
-      // 별 수집 시 반짝이는 십자 별빛 스파크 텍스처
-      sharedSparkTex = window.Game.createBakedTexture(64, 64, (ctx, w, h) => {
-        const cx = w / 2;
-        const cy = h / 2;
-        const rg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 28);
-        rg.addColorStop(0, 'rgba(255, 255, 255, 1)');
-        rg.addColorStop(0.35, 'rgba(254, 240, 138, 0.85)');
-        rg.addColorStop(1, 'rgba(250, 204, 21, 0)');
-        ctx.fillStyle = rg;
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        // 좌상단 영롱한 물방울 초승달 하이라이트
+        ctx.save();
+        ctx.translate(22, 20);
+        ctx.rotate(-0.62);
+        const spec = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 7.5);
+        spec.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        spec.addColorStop(0.6, 'rgba(240, 253, 255, 0.55)');
+        spec.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = spec;
+        ctx.scale(1.35, 0.72);
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 28, 3.2, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx, cy, 3.2, 28, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 우하단 은은한 에메랄드 수면 반사광
+        const botGlow = ctx.createRadialGradient(41, 43, 1, 41, 43, 8);
+        botGlow.addColorStop(0, 'rgba(153, 246, 228, 0.46)');
+        botGlow.addColorStop(1, 'rgba(153, 246, 228, 0)');
+        ctx.fillStyle = botGlow;
+        ctx.beginPath();
+        ctx.arc(41, 43, 8, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      sharedCausticsTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
-        ctx.fillStyle = '#5ec4d8';
+      // 엔젤링(공기 물고리) 주변을 부드럽게 감싸는 수막 윤슬 아우라 텍스처
+      sharedAngelHaloTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.49);
+        g.addColorStop(0.00, 'rgba(186, 248, 255, 0.00)');
+        g.addColorStop(0.46, 'rgba(186, 248, 255, 0.05)');
+        g.addColorStop(0.62, 'rgba(165, 243, 252, 0.34)');
+        g.addColorStop(0.67, 'rgba(255, 255, 255, 0.62)');
+        g.addColorStop(0.74, 'rgba(125, 211, 252, 0.28)');
+        g.addColorStop(0.88, 'rgba(94, 234, 212, 0.07)');
+        g.addColorStop(1.00, 'rgba(94, 234, 212, 0.00)');
+        ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 42; i++) {
-          const cx = ((i * 73) % w);
-          const cy = ((i * 137) % h);
-          const r = 24 + (i % 5) * 10;
-          const rg = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-          rg.addColorStop(0, 'rgba(224, 252, 255, 0.44)');
-          rg.addColorStop(0.55, 'rgba(165, 243, 252, 0.18)');
-          rg.addColorStop(1, 'rgba(94, 196, 216, 0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(cx, cy, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.strokeStyle = 'rgba(240, 253, 255, 0.36)';
-        ctx.lineWidth = 2.4;
-        for (let row = 0; row < 8; row++) {
-          ctx.beginPath();
-          const baseY = (row / 8) * h;
-          for (let x = 0; x <= w; x += 8) {
-            const y = baseY + Math.sin((x / w) * Math.PI * 4 + row * 1.1) * 11;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        }
-      }, { repeat: true });
+      });
 
-      sharedConeStreakTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+      sharedSlipstreamTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
         for (let i = 0; i < 14; i++) {
           const x = (i / 14) * w;
           const lg = ctx.createLinearGradient(0, 0, 0, h);
-          lg.addColorStop(0, 'rgba(255, 255, 255, 0)');
-          lg.addColorStop(0.25, i % 2 === 0 ? 'rgba(165, 243, 252, 0.85)' : 'rgba(253, 224, 71, 0.85)');
-          lg.addColorStop(0.85, 'rgba(56, 189, 248, 0.25)');
-          lg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          lg.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+          lg.addColorStop(0.28, i % 2 === 0 ? 'rgba(224, 250, 254, 0.72)' : 'rgba(153, 246, 228, 0.62)');
+          lg.addColorStop(0.82, 'rgba(56, 189, 248, 0.18)');
+          lg.addColorStop(1.0, 'rgba(56, 189, 248, 0)');
           ctx.fillStyle = lg;
-          ctx.fillRect(x, 0, (i % 2 === 0 ? 5 : 3), h);
+          ctx.fillRect(x, 0, i % 2 === 0 ? 3.5 : 2.0, h);
         }
       }, { repeat: true });
-    }
-  }
-
-  function createGemStarGeometry(THREE, outerR = 0.72, innerR = 0.34, thickness = 0.32) {
-    const geo = new THREE.BufferGeometry();
-    const ringPts = [];
-    for (let i = 0; i < 10; i++) {
-      const r = (i % 2 === 0) ? outerR : innerR;
-      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-      ringPts.push([Math.cos(a) * r, -Math.sin(a) * r, 0]);
-    }
-    const verts = [];
-    for (let i = 0; i < 10; i++) {
-      const curr = ringPts[i];
-      const next = ringPts[(i + 1) % 10];
-      verts.push(0, 0, thickness, curr[0], curr[1], curr[2], next[0], next[1], next[2]);
-      verts.push(0, 0, -thickness, next[0], next[1], next[2], curr[0], curr[1], curr[2]);
-    }
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  // 반투명 물 원형 링 (소용돌이 수막 + 물방울 테두리 + 통과 시 물방울 파열!)
-  function createWaterWaveRing(THREE, radius = 3.2, isFinishGiant = false) {
-    const grp = new THREE.Group();
-
-    // 1) 반투명하고 부드럽게 빛나는 물줄기 도넛 본체
-    const waterMat = new THREE.MeshPhysicalMaterial
-      ? new THREE.MeshPhysicalMaterial({
-          color: isFinishGiant ? 0xfef08a : 0xcffafe,
-          emissive: isFinishGiant ? 0xf59e0b : 0x38bdf8,
-          emissiveIntensity: isFinishGiant ? 0.52 : 0.40,
-          roughness: 0.05,
-          metalness: 0.05,
-          clearcoat: 1.0,
-          transparent: true,
-          opacity: 0.72
-        })
-      : new THREE.MeshStandardMaterial({
-          color: isFinishGiant ? 0xfef08a : 0xcffafe,
-          emissive: isFinishGiant ? 0xf59e0b : 0x38bdf8,
-          emissiveIntensity: 0.45,
-          roughness: 0.12,
-          transparent: true,
-          opacity: 0.74
-        });
-    const waterTorus = new THREE.Mesh(
-      new THREE.TorusGeometry(radius, isFinishGiant ? 0.42 : 0.28, 20, 56),
-      waterMat
-    );
-    grp.add(waterTorus);
-
-    // 2) 바깥쪽 하얀 물거품 리플 고리
-    const foamRing = new THREE.Mesh(
-      new THREE.TorusGeometry(radius * 1.06, isFinishGiant ? 0.09 : 0.06, 10, 48),
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.65,
-        depthWrite: false
-      })
-    );
-    grp.add(foamRing);
-
-    // 3) 링 안쪽에서 빙글빙글 소용돌이치는 반투명 물결 수막 (통과 순간 물방울로 팡 터지며 사라짐!)
-    const swirlDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(radius * 0.96, 40),
-      new THREE.MeshBasicMaterial({
-        map: sharedSwirlTex || null,
-        color: isFinishGiant ? 0xfef08a : 0xbaf6ff,
-        transparent: true,
-        opacity: isFinishGiant ? 0.52 : 0.42,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    );
-    grp.add(swirlDisc);
-
-    // 4) 링 둘레를 따라 공전하는 물방울 거품 방울들
-    const dropletsPivot = new THREE.Group();
-    const dropCount = isFinishGiant ? 16 : 10;
-    const dropGeo = new THREE.SphereGeometry(isFinishGiant ? 0.30 : 0.20, 12, 10);
-    const dropMat = new THREE.MeshBasicMaterial({
-      color: isFinishGiant ? 0xfef9c3 : 0xe0fafe,
-      transparent: true,
-      opacity: 0.85
-    });
-    for (let i = 0; i < dropCount; i++) {
-      const a = (i / dropCount) * Math.PI * 2;
-      const d = new THREE.Mesh(dropGeo, dropMat);
-      const rOff = radius + Math.sin(i * 2.1) * 0.16;
-      d.position.set(Math.cos(a) * rOff, Math.sin(a) * rOff, Math.cos(i * 1.7) * 0.18);
-      dropletsPivot.add(d);
-    }
-    grp.add(dropletsPivot);
-
-    return {
-      group: grp,
-      waterTorus,
-      foamRing,
-      swirlDisc,
-      dropletsPivot
-    };
-  }
-
-  function createAuthenticJellyfish(THREE, idx) {
-    const catalog = (window.Game && Array.isArray(window.Game.FISH_CATALOG)) ? window.Game.FISH_CATALOG : [];
-    const targetIds = ['jellyfish', 'moonjelly', 'phantom_queen_jelly'];
-    const pickId = targetIds[idx % targetIds.length];
-    const spec = catalog.find(s => s && s.id === pickId) || {
-      id: 'jellyfish',
-      shape: 'jellyfish',
-      category: 'jelly',
-      primary: '#ff9ebb',
-      secondary: '#fde2e4',
-      pattern: 'glow',
-      sizeScale: 1.4
-    };
-
-    if (app && app.creaturesMgr && typeof app.creaturesMgr._buildCreatureModelRaw === 'function') {
-      try {
-        const built = app.creaturesMgr._buildCreatureModelRaw(spec);
-        if (built && built.root) {
-          const s = pickId === 'moonjelly' ? 2.3 : (pickId === 'phantom_queen_jelly' ? 1.5 : 2.0);
-          built.root.scale.setScalar(s);
-          return { group: built.root, anim: built.anim || {} };
-        }
-      } catch (e) {}
-    }
-
-    const grp = new THREE.Group();
-    const bell = new THREE.Mesh(
-      new THREE.SphereGeometry(1.05, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      new THREE.MeshStandardMaterial({
-        color: 0xffa6c9,
-        emissive: 0xf472b6,
-        emissiveIntensity: 0.45,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide
-      })
-    );
-    grp.add(bell);
-    return { group: grp, anim: { bell, bellBaseScale: [1, 1, 1] } };
-  }
-
-  // 3구간 하이라이트: 바닷속에 가라앉은 고대 목조 침몰선 아치 터널 조형!
-  function buildSunkenShipwreckPassage(THREE, centerPos, forwardTan, sideVec) {
-    const shipGrp = new THREE.Group();
-    const oakMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.86 });
-    const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x3e2412, roughness: 0.90 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x92400e, emissiveIntensity: 0.28, metalness: 0.5, roughness: 0.35 });
-    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-
-    // 1) 침몰선 용골 바닥 & 양옆 거대한 목선 선체 갈비뼈(늑골 아치 6쌍 — 그 사이 한가운데로 물고기가 헤엄쳐 통과!)
-    const keel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 36.0), darkTimberMat);
-    keel.position.set(0, -4.2, 0);
-    shipGrp.add(keel);
-
-    for (let r = -2; r <= 3; r++) {
-      const z = r * 5.8;
-      // 좌·우 휘어진 선체 외벽 판자 & 갈비뼈 아치
-      const ribArch = new THREE.Mesh(
-        new THREE.TorusGeometry(6.6, 0.36, 10, 28, Math.PI * 0.88),
-        oakMat
-      );
-      ribArch.rotation.z = Math.PI * 0.06;
-      ribArch.position.set(0, -1.2, z);
-      shipGrp.add(ribArch);
-
-      for (const s of [-1, 1]) {
-        const hullPlank = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.4, 5.4), oakMat);
-        hullPlank.position.set(s * 6.3, -1.8, z);
-        hullPlank.rotation.z = -s * 0.22;
-        shipGrp.add(hullPlank);
-
-        // 둥근 황동 현창(선박 창문)과 호박빛 선실 불빛
-        if (Math.abs(r) % 2 === 1) {
-          const porthole = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.11, 8, 18), brassMat);
-          porthole.rotation.y = Math.PI / 2;
-          porthole.position.set(s * 6.0, -1.2, z);
-          shipGrp.add(porthole);
-
-          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), lanternMat);
-          lamp.position.set(s * 5.85, -1.2, z);
-          shipGrp.add(lamp);
-        }
-      }
-    }
-
-    // 2) 비스듬히 부러진 거대 돛대와 해류에 찢어진 반투명 돛 천
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 15.5, 12), darkTimberMat);
-    mast.position.set(-4.8, 2.4, -3.0);
-    mast.rotation.z = -0.34;
-    shipGrp.add(mast);
-
-    const yardarm = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 11.5, 10), oakMat);
-    yardarm.rotation.z = Math.PI / 2 - 0.25;
-    yardarm.position.set(-1.5, 5.2, -3.0);
-    shipGrp.add(yardarm);
-
-    const sailMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      transparent: true,
-      opacity: 0.52,
-      side: THREE.DoubleSide,
-      roughness: 0.9
-    });
-    const sail = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 4.2), sailMat);
-    sail.position.set(-1.5, 3.2, -2.8);
-    sail.rotation.z = -0.22;
-    shipGrp.add(sail);
-
-    // 3) 선체 바닥 가장자리에 놓인 반짝이는 황금 보물상자
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.1), darkTimberMat);
-    chest.position.set(3.8, -3.4, 2.5);
-    const goldPile = new THREE.Mesh(
-      new THREE.SphereGeometry(0.68, 12, 8),
-      new THREE.MeshBasicMaterial({ color: 0xfde047 })
-    );
-    goldPile.scale.set(1.1, 0.55, 0.85);
-    goldPile.position.set(3.8, -2.85, 2.5);
-    shipGrp.add(chest, goldPile);
-
-    shipGrp.position.copy(centerPos);
-    const lookAtPt = centerPos.clone().add(forwardTan);
-    lookAtPt.y = centerPos.y;
-    shipGrp.lookAt(lookAtPt);
-    shipGrp.rotation.z = 0.08; // 살짝 기울어진 난파선 분위기!
-    riderScene.add(shipGrp);
-
-    // 양옆 선체 벽 충돌 기둥 등록
-    for (const s of [-1, 1]) {
-      const wallPos = centerPos.clone().addScaledVector(sideVec, s * 6.3);
-      shipwreckPillars.push({ pos: wallPos, radius: 1.8 });
     }
   }
 
@@ -2559,144 +2891,370 @@
     const THREE = window.THREE;
     ensureSharedTextures(THREE);
 
-    sharedRingGeo = new THREE.TorusGeometry(1.2, 0.085, 10, 32);
-    sharedGemStarGeo = createGemStarGeometry(THREE, 0.72, 0.34, 0.30);
+    sharedRingGeo = new THREE.TorusGeometry(1.15, 0.07, 10, 32);
+
+    colDayBg = new THREE.Color('#1f98c4');
+    colCaveBg = new THREE.Color('#071f3d');
+    colCurBg = colDayBg.clone();
+    colDayFloor = new THREE.Color('#52c4d8');
+    colCaveFloor = new THREE.Color('#0d2d4f');
+    colDayDome = new THREE.Color('#ffffff');
+    colCaveDome = new THREE.Color('#14355a');
+    colDayHemiSky = new THREE.Color('#b8f5fc');
+    colCaveHemiSky = new THREE.Color('#38bdf8');
+    colDayHemiGnd = new THREE.Color('#227696');
+    colCaveHemiGnd = new THREE.Color('#06182e');
+    colDaySun = new THREE.Color('#fff5e4');
+    colCaveSun = new THREE.Color('#67e8f9');
 
     riderScene = new THREE.Scene();
-    riderScene.background = new THREE.Color(0x239ab8);
-    riderScene.fog = new THREE.FogExp2(0x1f92b4, 0.0118);
+    riderScene.background = colCurBg;
+    riderScene.fog = new THREE.Fog(colCurBg.getHex(), 68, 224);
 
-    riderCamera = new THREE.PerspectiveCamera(64, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 340);
+    riderCamera = new THREE.PerspectiveCamera(64, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 330);
 
-    const hemi = new THREE.HemisphereLight(0xc4f9ff, 0x2a8da8, 1.10);
-    riderScene.add(hemi);
+    riderDomeMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(255, 32, 20),
+      new THREE.MeshBasicMaterial({
+        map: sharedUnderDomeTex || null,
+        color: colDayDome.clone(),
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        fog: false
+      })
+    );
+    riderDomeMesh.renderOrder = -100;
+    riderScene.add(riderDomeMesh);
 
-    const sun = new THREE.DirectionalLight(0xfff9e6, 0.98);
-    sun.position.set(45, 115, 35);
-    riderScene.add(sun);
+    riderAmbientLight = new THREE.AmbientLight(0xe4f8fd, 0.28);
+    riderScene.add(riderAmbientLight);
 
-    const fill = new THREE.DirectionalLight(0x67e8f9, 0.46);
-    fill.position.set(-40, 18, -60);
-    riderScene.add(fill);
+    riderHemiLight = new THREE.HemisphereLight(0xc4f7fd, 0x2c84a6, 0.30);
+    riderHemiLight.position.set(0, 42, 0);
+    riderScene.add(riderHemiLight);
 
-    // 수면 위 반짝이는 윤슬 천장
-    const surfGeo = new THREE.PlaneGeometry(1300, 1300, 28, 28);
+    // 정면 대각선에서 캐릭터 얼굴과 물고기를 부드럽고 화사하게 비추는 주광원 (역광·얼굴 그늘 방지!)
+    riderSunLight = new THREE.DirectionalLight(0xfff7eb, 0.44);
+    riderSunLight.position.set(22, 58, 64);
+    riderScene.add(riderSunLight);
+
+    riderBounceLight = new THREE.DirectionalLight(0x7dd3fc, 0.12);
+    riderBounceLight.position.set(-28, -10, 36);
+    riderScene.add(riderBounceLight);
+
+    // 머리 위 일렁이는 메인 해변 정품 수면 2겹 물결 레이어
+    const surfGeo = new THREE.PlaneGeometry(2000, 2000, 18, 18);
     surfGeo.rotateX(-Math.PI / 2);
-    const surfMat = new THREE.MeshBasicMaterial({
-      map: sharedCausticsTex || null,
-      color: 0xdcfce7,
+    const wTex1 = (app && app.world && app.world.waterTex) ? app.world.waterTex.clone() : (sharedCausticsTex1 ? sharedCausticsTex1.clone() : null);
+    if (wTex1) {
+      wTex1.wrapS = THREE.RepeatWrapping;
+      wTex1.wrapT = THREE.RepeatWrapping;
+      wTex1.repeat.set(42, 42);
+      wTex1.needsUpdate = true;
+    }
+    surfaceWaterMat1 = new THREE.MeshBasicMaterial({
+      map: wTex1,
+      color: 0xbaf6fc,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.42,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    if (surfMat.map) surfMat.map.repeat.set(30, 30);
-    const surfMesh = new THREE.Mesh(surfGeo, surfMat);
-    surfMesh.position.set(0, 0, 0);
-    riderScene.add(surfMesh);
+    const surfMesh1 = new THREE.Mesh(surfGeo, surfaceWaterMat1);
+    surfMesh1.position.set(0, 0, -480);
+    riderScene.add(surfMesh1);
 
-    // 5단계 기승전결이 명확한 코스 중심선 (약 1,240m -> 약 48~54초 코스)
+    const wTex2 = (app && app.world && app.world.waterTex2) ? app.world.waterTex2.clone() : null;
+    if (wTex2) {
+      wTex2.wrapS = THREE.RepeatWrapping;
+      wTex2.wrapT = THREE.RepeatWrapping;
+      wTex2.repeat.set(50, 50);
+      wTex2.needsUpdate = true;
+      surfaceWaterMat2 = new THREE.MeshBasicMaterial({
+        map: wTex2,
+        color: 0xe0fafe,
+        transparent: true,
+        opacity: 0.26,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const surfMesh2 = new THREE.Mesh(surfGeo, surfaceWaterMat2);
+      surfMesh2.position.set(0, -0.06, -480);
+      riderScene.add(surfMesh2);
+    }
+
+    // [입체 수심 다변화 & 해양 비경 서킷]
+    // 1구간(윤슬 산호 화원) -> 2구간(수중 분수 원형 산호섬) -> 3구간(미역 숲과 고래 하늘길)
+    // -> 4구간(수심 -12.6m 심해 발광 해구 잠수 & 침몰 대범선) -> 5구간(에메랄드 상승 해류 결승길)
     const waypoints = [
-      // 1구간: 출발 구간 (넓고 시원한 직선 조작 익히기)
-      [0, -6.0, 0],
-      [0, -6.0, -62],
-      [0, -6.2, -128],
-      // 2구간: 물결 링 구간 (부드러운 수심 리듬 & 좌우 파도 곡선)
-      [18, -7.8, -195],
-      [46, -5.2, -262],
-      [28, -8.5, -332],
-      [-14, -6.0, -398],
-      // 3구간: 산호 터널 -> 대왕 해초 숲 -> 고대 침몰선 관통!
-      [-58, -8.8, -462],
-      [-92, -9.8, -532],
-      [-74, -8.2, -605],
-      [-26, -9.2, -675],  // 고대 침몰선 중심 관통 구간!
-      [24, -8.4, -742],
-      // 4구간: 해류 가속 터널 & 별 연속 수집 & 수면 돌고래 도약!
-      [68, -7.5, -812],
-      [88, -6.8, -885],
-      [58, -5.2, -958],
-      [18, -2.6, -1028],  // 상승 해류 돌고래 점프!
-      // 5구간: 결승 초대형 링 직선 스퍼트!
-      [0, -6.0, -1098],
-      [0, -6.0, -1168],
-      [0, -6.0, -1220]
+      // 1구간 · 윤슬 산호 화원 직선 (햇살 가득한 얕은 산호 여울)
+      [0.0, -6.3, 0.0],
+      [0.0, -6.4, -82.0],
+      [0.0, -6.6, -165.0],
+
+      // 2구간 · 수중 분수 원형 산호섬 (거대 분수 조각상 아일랜드 둘레를 빙글 도는 270도 원형 코스!)
+      [-26.0, -6.8, -216.0],
+      [-94.0, -7.0, -248.0],
+      [-120.0, -7.2, -316.0],
+      [-76.0, -7.4, -380.0],
+      [6.0, -7.5, -386.0],
+      [58.0, -7.6, -332.0],
+      [44.0, -7.7, -266.0],
+      [86.0, -7.8, -248.0],
+
+      // 3구간 · 대왕 미역 숲과 고래 하늘길 긴 직진 (머리 위로 고래상어·만타가오리가 유영!)
+      [120.0, -8.0, -292.0],
+      [120.0, -8.2, -400.0],
+      [120.0, -8.5, -508.0],
+
+      // 4구간 · 심해 발광 해구와 침몰 대범선 (깊은 수심 -12.6m 해구로 잠수하며 펼쳐지는 심해 비경!)
+      [110.0, -10.4, -582.0],
+      [48.0, -12.5, -642.0],
+      [-32.0, -12.6, -654.0],
+      [-86.0, -10.8, -696.0],
+
+      // 5구간 · 에메랄드 상승 해류 결승길 (다시 밝은 윤슬 수면을 향해 완만히 솟아오르는 피날레 직선!)
+      [-98.0, -8.4, -752.0],
+      [-98.0, -7.0, -850.0],
+      [-98.0, -6.4, -948.0]
     ].map(p => new THREE.Vector3(p[0], p[1], p[2]));
 
     trackCurve = new THREE.CatmullRomCurve3(waypoints, false, 'catmullrom', 0.5);
     trackLength = trackCurve.getLength();
 
+    const sampleCount = 620;
     trackSamples = [];
-    const sampleCount = 480;
+    boundaryBuckets = new Array(sampleCount + 1);
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+
     for (let i = 0; i <= sampleCount; i++) {
+      boundaryBuckets[i] = [];
       const u = i / sampleCount;
       const pt = trackCurve.getPointAt(u);
-      const tan = trackCurve.getTangentAt(u).normalize();
-      trackSamples.push({ u, s: u * trackLength, pt, tan });
-    }
+      const rawTan = trackCurve.getTangentAt(u);
+      const horizTan = new THREE.Vector3(rawTan.x, 0, rawTan.z);
+      if (horizTan.lengthSq() > 0.0001) horizTan.normalize();
+      else horizTan.set(0, 0, -1);
 
-    build5StageEnvironment(THREE);
-    build5StageRingsAndStars(THREE);
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.z < minZ) minZ = pt.z;
+      if (pt.z > maxZ) maxZ = pt.z;
+
+      trackSamples.push({
+        u,
+        s: u * trackLength,
+        pt,
+        tan: rawTan.normalize(),
+        horizTan
+      });
+    }
+    minimapNormMeta = { minX: minX - 18, maxX: maxX + 18, minZ: minZ - 24, maxZ: maxZ + 20 };
+
+    bakeStaticWhiteMinimap();
+    buildAuthenticMulseomOceanCourse(THREE);
+    buildAuthenticStartAndFinishLandmarks(THREE);
+    buildAngelBubbleRings(THREE);
+    buildWildOceanEcosystem(THREE);
     buildAmbientWaterParticles(THREE);
 
     mountRig = new THREE.Group();
-    spinPivot = new THREE.Group();
-    mountRig.add(spinPivot);
+    swimBankPivot = new THREE.Group();
+    mountRig.add(swimBankPivot);
     riderScene.add(mountRig);
 
-    build3DBoostEffects(THREE);
+    buildHydroSlipstreamEffects(THREE);
+    prewarmRiderSceneShaders();
   }
 
-  function build5StageEnvironment(THREE) {
+  // 대기실 오픈 시점에 모든 해양 생물·엔젤링·산호의 셰이더, 텍스처, 정점 버퍼(VBO)까지 GPU에 1회 사전 업로드하여 주행 중 렉 0.00ms 보장!
+  function prewarmRiderSceneShaders() {
+    if (!app || !app.renderer || !riderScene || !riderCamera) return;
+    try {
+      const hiddenRestore = [];
+      const cullRestore = [];
+      riderScene.traverse(obj => {
+        if (!obj) return;
+        if (obj.visible === false) {
+          hiddenRestore.push(obj);
+          obj.visible = true;
+        }
+        if (obj.frustumCulled === true) {
+          cullRestore.push(obj);
+          obj.frustumCulled = false;
+        }
+        if ((obj.isMesh || obj.isPoints || obj.isSprite) && obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (m && typeof app.renderer.initTexture === 'function') {
+              if (m.map) { try { app.renderer.initTexture(m.map); } catch (e) {} }
+              if (m.emissiveMap) { try { app.renderer.initTexture(m.emissiveMap); } catch (e) {} }
+            }
+          }
+        }
+      });
+      if (typeof app.renderer.compile === 'function') {
+        app.renderer.compile(riderScene, riderCamera);
+      }
+      // 1회 사전 렌더로 모든 해양 생물 SkinnedMesh·엔젤링 정점 버퍼를 GPU 메모리에 즉시 적재
+      app.renderer.render(riderScene, riderCamera);
+
+      for (let i = 0; i < cullRestore.length; i++) {
+        cullRestore[i].frustumCulled = true;
+      }
+      for (let i = 0; i < hiddenRestore.length; i++) {
+        hiddenRestore[i].visible = false;
+      }
+    } catch (e) {}
+  }
+
+  // 화이트 플로팅 미니맵의 정적 코스 경로와 결승 표식을 오프스크린 캔버스에 딱 1회만 사전 베이킹 (주행 중 CPU 부하 0%)
+  function bakeStaticWhiteMinimap() {
+    if (!minimapNormMeta || trackSamples.length === 0 || typeof document === 'undefined') return;
+    const W = 184;
+    const H = 292;
+    minimapStaticCanvas = document.createElement('canvas');
+    minimapStaticCanvas.width = W;
+    minimapStaticCanvas.height = H;
+    const ctx = minimapStaticCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, W, H);
+    const padX = 16;
+    const padTop = 26;
+    const padBot = 16;
+    const drawW = W - padX * 2;
+    const drawH = H - padTop - padBot;
+
+    const spanX = Math.max(1, minimapNormMeta.maxX - minimapNormMeta.minX);
+    const spanZ = Math.max(1, minimapNormMeta.maxZ - minimapNormMeta.minZ);
+    const scale = Math.min(drawW / spanX, drawH / spanZ);
+    const offsetX = padX + (drawW - spanX * scale) * 0.5;
+    const offsetY = padTop + (drawH - spanZ * scale) * 0.5;
+
+    minimapNormMeta.scale = scale;
+    minimapNormMeta.offsetX = offsetX;
+    minimapNormMeta.offsetY = offsetY;
+
+    const toXY = (wx, wz) => ({
+      x: offsetX + (wx - minimapNormMeta.minX) * scale,
+      y: offsetY + (wz - minimapNormMeta.minZ) * scale
+    });
+
+    // 밝은 바다 위에서도 검은 박스 배경 없이 깔끔하게 읽히도록 미세한 그림자 + 반투명 순백색 단일 라인!
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(6, 16, 28, 0.48)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 1;
+
+    ctx.beginPath();
+    for (let i = 0; i < trackSamples.length; i += 3) {
+      const m = toXY(trackSamples[i].pt.x, trackSamples[i].pt.z);
+      if (i === 0) ctx.moveTo(m.x, m.y);
+      else ctx.lineTo(m.x, m.y);
+    }
+    ctx.lineWidth = 4.6;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.stroke();
+
+    // 출발점 심플 화이트 링
+    const startS = trackSamples[Math.round(0.018 * (trackSamples.length - 1))];
+    const finS = trackSamples[Math.round(0.974 * (trackSamples.length - 1))];
+    const sPt = toXY(startS.pt.x, startS.pt.z);
+    const fPt = toXY(finS.pt.x, finS.pt.z);
+
+    ctx.beginPath();
+    ctx.arc(sPt.x, sPt.y, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fill();
+
+    // 결승점 심플 화이트·골드 포인트 & 얇은 화이트 '결승' 라벨
+    ctx.beginPath();
+    ctx.arc(fPt.x, fPt.y, 5.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#fef08a';
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.font = '500 18px "Pretendard Variable", Pretendard, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.fillText('결승', fPt.x, Math.max(16, fPt.y - 10));
+    ctx.restore();
+  }
+
+  function buildAuthenticMulseomOceanCourse(THREE) {
     const up = new THREE.Vector3(0, 1, 0);
     const side = new THREE.Vector3();
 
-    // 1) 구간별 색조가 은은하게 변화하는 윤슬 모래 해저 지형
-    const segsU = 320;
-    const segsW = 8;
+    if (app && app.world) {
+      if (Array.isArray(app.world.kelpRibbons)) {
+        app.world.kelpRibbons = app.world.kelpRibbons.filter(k => k && k.spaceId !== 'mulseom_rider');
+      }
+      if (Array.isArray(app.world.seaweeds)) {
+        app.world.seaweeds = app.world.seaweeds.filter(s => s && s.spaceId !== 'mulseom_rider');
+      }
+    }
+
+    let sandAlbedo = null;
+    let sandBump = null;
+    if (app && app.world && app.world._naturalSandAlbedoTex) {
+      sandAlbedo = app.world._naturalSandAlbedoTex.clone();
+      sandAlbedo.wrapS = THREE.RepeatWrapping;
+      sandAlbedo.wrapT = THREE.RepeatWrapping;
+      sandAlbedo.needsUpdate = true;
+    }
+    if (app && app.world && app.world._naturalSandBumpTex) {
+      sandBump = app.world._naturalSandBumpTex.clone();
+      sandBump.wrapS = THREE.RepeatWrapping;
+      sandBump.wrapT = THREE.RepeatWrapping;
+      sandBump.needsUpdate = true;
+    }
+
+    // 1) 인위적인 바닥 색칠 없이 자연스러운 에메랄드 모래결로 이어지는 해저 지형 리본
+    const segsU = 440;
+    const segsW = 22;
     const positions = [];
     const uvs = [];
     const colors = [];
-    const halfSpan = 26.0;
 
     for (let i = 0; i <= segsU; i++) {
       const u = i / segsU;
       const pt = trackCurve.getPointAt(u);
-      const tan = trackCurve.getTangentAt(u).normalize();
+      const tan = trackCurve.getTangentAt(u);
+      tan.y = 0;
+      tan.normalize();
       side.crossVectors(tan, up).normalize();
-
-      // 구간별 바닥 색조 변화 (1·2구간 밝은 산호모래 -> 3구간 분홍·호박 신비 해저 -> 4구간 시안 급류 -> 5구간 황금빛 모래)
-      const inCoral = u >= 0.38 && u < 0.67;
-      const inCurrent = u >= 0.67 && u < 0.90;
-      const inFinish = u >= 0.90;
+      const caveDark = computeCaveDarknessFactor(u);
 
       for (let j = 0; j <= segsW; j++) {
         const wRatio = (j / segsW) * 2 - 1;
-        const lateral = wRatio * halfSpan;
-        const valleyLift = Math.pow(Math.abs(wRatio), 1.65) * 5.2 + Math.sin(u * 95 + j * 1.7) * 0.26;
+        const lateral = wRatio * SEABED_RIBBON_HALF_SPAN;
+        const absLat = Math.abs(lateral);
+        const worldY = computeSeabedWorldY(pt.y, lateral, u);
+
         positions.push(
           pt.x + side.x * lateral,
-          pt.y - 3.45 + valleyLift,
+          worldY,
           pt.z + side.z * lateral
         );
-        uvs.push((j / segsW) * 4, u * 72);
+        uvs.push((lateral + SEABED_RIBBON_HALF_SPAN) * 0.14, u * 135.0);
 
-        const cGlow = 1 - Math.min(1, Math.abs(wRatio) * 1.15);
-        let r = 0.56 + cGlow * 0.36;
-        let g = 0.80 + cGlow * 0.16;
-        let b = 0.88 + cGlow * 0.08;
-        if (inCoral) {
-          r = 0.54 + cGlow * 0.32;
-          g = 0.68 + cGlow * 0.18;
-          b = 0.84 + cGlow * 0.12;
-        } else if (inCurrent) {
-          r = 0.38 + cGlow * 0.34;
-          g = 0.86 + cGlow * 0.14;
-          b = 0.95;
-        } else if (inFinish) {
-          r = 0.72 + cGlow * 0.26;
-          g = 0.84 + cGlow * 0.14;
-          b = 0.78 + cGlow * 0.14;
+        const outerFade = smoothstep(8.0, SEABED_RIBBON_HALF_SPAN, absLat);
+        let r = 0.56 * (1 - outerFade) + 0.32 * outerFade;
+        let g = 0.92 * (1 - outerFade) + 0.76 * outerFade;
+        let b = 0.93 * (1 - outerFade) + 0.85 * outerFade;
+
+        if (caveDark > 0.001) {
+          r = r * (1 - caveDark * 0.72) + 0.05 * caveDark;
+          g = g * (1 - caveDark * 0.68) + 0.15 * caveDark;
+          b = b * (1 - caveDark * 0.50) + 0.30 * caveDark;
         }
         colors.push(r, g, b);
       }
@@ -2710,7 +3268,7 @@
         const b = a + 1;
         const c = a + rowStride;
         const d = c + 1;
-        indices.push(a, c, b, b, c, d);
+        indices.push(a, b, c, b, d, c);
       }
     }
 
@@ -2721,624 +3279,1718 @@
     seabedGeo.setIndex(indices);
     seabedGeo.computeVertexNormals();
 
-    seabedCausticsMat = new THREE.MeshStandardMaterial({
-      map: sharedCausticsTex || null,
+    const seabedMat = new THREE.MeshStandardMaterial({
+      map: sandAlbedo,
+      bumpMap: sandBump,
+      bumpScale: 0.022,
       vertexColors: true,
-      roughness: 0.82,
-      metalness: 0.02
+      roughness: 0.88,
+      metalness: 0.0
     });
-    if (seabedCausticsMat.map) {
-      seabedCausticsMat.map.wrapS = THREE.RepeatWrapping;
-      seabedCausticsMat.map.wrapT = THREE.RepeatWrapping;
+    riderScene.add(new THREE.Mesh(seabedGeo, seabedMat));
+
+    // 주변 사방으로 끝없이 펼쳐진 메인 해변 모래 대평원
+    let farSandTex = null;
+    if (sandAlbedo) {
+      farSandTex = sandAlbedo.clone();
+      farSandTex.repeat.set(95, 95);
+      farSandTex.needsUpdate = true;
     }
-    riderScene.add(new THREE.Mesh(seabedGeo, seabedCausticsMat));
+    riderFarFloorMat = new THREE.MeshStandardMaterial({
+      map: farSandTex,
+      color: colDayFloor.clone(),
+      roughness: 0.90,
+      metalness: 0.0
+    });
+    const farOceanBed = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), riderFarFloorMat);
+    farOceanBed.rotation.x = -Math.PI / 2;
+    farOceanBed.position.set(0, OCEAN_FLOOR_BASE_Y - 0.05, -480);
+    riderScene.add(farOceanBed);
 
-    const farFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(1600, 1600),
-      new THREE.MeshBasicMaterial({ color: 0x1d829e })
-    );
-    farFloor.rotation.x = -Math.PI / 2;
-    farFloor.position.set(0, -19.0, -600);
-    riderScene.add(farFloor);
-
-    // 2) 주변 산호초 화원 식재
-    const coralGardenGroup = new THREE.Group();
-    riderScene.add(coralGardenGroup);
-    swayingKelps = [];
-    const hasWorldBuilders = Boolean(app && app.world);
-    const coralPalette = ['#ff8fab', '#fb7185', '#38bdf8', '#2dd4bf', '#c084fc', '#fbbf24', '#f472b6', '#67e8f9'];
-    const rockPalette = ['#7ec8dc', '#8bd3e6', '#6db8d1'];
-
-    for (let i = 1; i < 160; i++) {
-      const u = i / 162;
+    // 2) 메인 해변 정품 2겹 보로노이 물결 윤슬 그물망
+    const cSegsU = 320;
+    const cPosArr = [];
+    const cUvArr = [];
+    const cColArr = [];
+    const cIdxArr = [];
+    for (let i = 0; i <= cSegsU; i++) {
+      const u = i / cSegsU;
       const pt = trackCurve.getPointAt(u);
-      const tan = trackCurve.getTangentAt(u).normalize();
+      const tan = trackCurve.getTangentAt(u);
+      tan.y = 0;
+      tan.normalize();
       side.crossVectors(tan, up).normalize();
+      const bright = 1.0 - computeCaveDarknessFactor(u) * 0.65;
 
-      for (const sSign of [-1, 1]) {
-        if ((i + (sSign > 0 ? 1 : 0)) % 2 !== 0 && i > 8) continue;
-        const lat = 8.6 + ((i * 13 + (sSign > 0 ? 3 : 7)) % 7) * 1.3;
-        const wRatio = clamp(lat / halfSpan, 0, 1);
-        const groundY = pt.y - 3.45 + Math.pow(wRatio, 1.65) * 5.2;
-        const cx = pt.x + side.x * sSign * lat;
-        const cz = pt.z + side.z * sSign * lat;
-        const colA = coralPalette[(i * 3 + (sSign > 0 ? 0 : 2)) % coralPalette.length];
-        const colB = coralPalette[(i * 5 + 1) % coralPalette.length];
-        const rHex = rockPalette[i % rockPalette.length];
-        const sc = 1.05 + (i % 3) * 0.32;
+      for (let j = 0; j <= 6; j++) {
+        const lat = ((j / 6) * 2 - 1) * 24.0;
+        cPosArr.push(
+          pt.x + side.x * lat,
+          computeSeabedWorldY(pt.y, lat, u) + 0.12,
+          pt.z + side.z * lat
+        );
+        cUvArr.push((j / 6) * 6.0, u * 84.0);
+        cColArr.push(bright * 0.82, bright * 0.97, bright * 1.0);
+      }
+      if (i < cSegsU) {
+        const rs = 7;
+        for (let j = 0; j < 6; j++) {
+          const a = i * rs + j;
+          const b = a + 1;
+          const c = a + rs;
+          const d = c + 1;
+          cIdxArr.push(a, b, c, b, d, c);
+        }
+      }
+    }
+    const causticGeo = new THREE.BufferGeometry();
+    causticGeo.setAttribute('position', new THREE.Float32BufferAttribute(cPosArr, 3));
+    causticGeo.setAttribute('uv', new THREE.Float32BufferAttribute(cUvArr, 2));
+    causticGeo.setAttribute('color', new THREE.Float32BufferAttribute(cColArr, 3));
+    causticGeo.setIndex(cIdxArr);
 
-        if (hasWorldBuilders) {
+    floorCausticMat1 = new THREE.MeshBasicMaterial({
+      map: sharedCausticsTex1 || null,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    riderScene.add(new THREE.Mesh(causticGeo, floorCausticMat1));
+
+    if (sharedCausticsTex2) {
+      floorCausticMat2 = new THREE.MeshBasicMaterial({
+        map: sharedCausticsTex2,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.23,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const cMesh2 = new THREE.Mesh(causticGeo, floorCausticMat2);
+      cMesh2.position.y = 0.03;
+      riderScene.add(cMesh2);
+    }
+
+    // 3) 메인 해변(world.js) 정품 산호 화원 & 정품 3단 대왕 미역 숲 & 원형 루프 중심 거대 산호 아일랜드 조형!
+    const staticCoralGroup = new THREE.Group();
+    const dynamicFloraGroup = new THREE.Group();
+    riderScene.add(staticCoralGroup);
+    riderScene.add(dynamicFloraGroup);
+
+    const w = app && app.world;
+    if (w) {
+      const sampleCount = trackSamples.length - 1;
+      const totalSteps = 250;
+      const kelpHeightTiers = [2.65, 1.55, 2.35, 0.85, 2.75, 1.75, 2.15, 0.95];
+
+      for (let i = 2; i < totalSteps - 2; i++) {
+        const u = i / totalSteps;
+        const sIdx = Math.round(u * sampleCount);
+        const pt = trackSamples[sIdx].pt;
+        const tan = trackSamples[sIdx].horizTan;
+        side.crossVectors(tan, up).normalize();
+
+        const isKelpStraight = u >= 0.46 && u <= 0.65;
+        const isCaveCurve = u > 0.65 && u < 0.84;
+        const isFinalStraight = u >= 0.84;
+
+        for (const sSign of [-1, 1]) {
+          const fam = isCaveCurve
+            ? DEEP_CAVE_FAMILIES[(i + (sSign > 0 ? 0 : 1)) % DEEP_CAVE_FAMILIES.length]
+            : REEF_FAMILIES[(i * 2 + (sSign > 0 ? 0 : 3)) % REEF_FAMILIES.length];
+
+          const borderLat = sSign * (10.35 + ((i * 5 + (sSign > 0 ? 0 : 2)) % 3) * 0.46);
+          const bx = pt.x + side.x * borderLat;
+          const bz = pt.z + side.z * borderLat;
+          const by = computeSeabedWorldY(pt.y, borderLat, u);
+
           try {
-            const kind = i % 5;
-            if (kind === 0 && typeof app.world._createNaturalReefColony === 'function') {
-              app.world._createNaturalReefColony(cx, groundY, cz, colA, colB, '#fef08a', sc, rHex, null, coralGardenGroup);
-            } else if (kind === 1 && typeof app.world._createBubbleCoralCluster === 'function') {
-              app.world._createBubbleCoralCluster(cx, groundY, cz, colA, colB, sc * 1.15, coralGardenGroup, rHex);
-            } else if (kind === 2 && typeof app.world._createTubeCoral === 'function') {
-              app.world._createTubeCoral(cx, groundY, cz, colA, sc * 1.2, coralGardenGroup, rHex);
-            } else if (kind === 3 && typeof app.world._createTableCoral === 'function') {
-              app.world._createTableCoral(cx, groundY, cz, colB, sc * 1.15, coralGardenGroup, rHex);
-            } else if (typeof app.world._createJejuSoftCoralBouquet === 'function') {
-              app.world._createJejuSoftCoralBouquet(cx, groundY, cz, '#fff1f2', colA, sc * 1.15, coralGardenGroup);
+            if (isKelpStraight) {
+              // 3구간 미역 숲 긴 직진 주로: 정품 3단 대왕 미역 숲!
+              const tallScale = kelpHeightTiers[(i + (sSign > 0 ? 0 : 3)) % kelpHeightTiers.length];
+              if (typeof w._createWavyKelpCluster === 'function') {
+                w._createWavyKelpCluster(bx, by, bz, dynamicFloraGroup, 'mulseom_rider', tallScale, true);
+                registerBoundaryCylinder(bx, bz, 0.92, sIdx);
+              }
+              if (i % 2 === 0) {
+                const subLat = borderLat + sSign * 1.4;
+                const sx = pt.x + side.x * subLat;
+                const sz = pt.z + side.z * subLat;
+                const sy = computeSeabedWorldY(pt.y, subLat, u);
+                if (i % 4 === 0 && typeof w._createSeaweed === 'function') {
+                  w._createSeaweed(sx, sy, sz, dynamicFloraGroup, 'mulseom_rider', 1.3);
+                } else if (typeof w._createCoralFlowerbedPatch === 'function') {
+                  w._createCoralFlowerbedPatch(sx, sy, sz, fam.sub, fam.accent, 1.35, staticCoralGroup, fam.rock);
+                }
+              }
+            } else {
+              // 1·2(원형 루프)·4(동굴)·5(결승 직선) 구간: 정품 파스텔 산호 화원 경계!
+              const sc = 1.46 + (i % 3) * 0.24;
+              const pick = (i * 3 + (sSign > 0 ? 0 : 5)) % 9;
+              if (pick === 0 && typeof w._createDreamCrystalLotusGarden === 'function') {
+                w._createDreamCrystalLotusGarden(bx, by, bz, fam.main, fam.sub, fam.accent, sc * 1.05, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.96 * sc, sIdx);
+              } else if (pick === 1 && typeof w._createStaghornThicket === 'function') {
+                w._createStaghornThicket(bx, by, bz, fam.main, fam.accent, sc * 1.12, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.82 * sc, sIdx);
+              } else if (pick === 2 && typeof w._createTableCoral === 'function') {
+                w._createTableCoral(bx, by, bz, fam.main, sc * 1.10, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.88 * sc, sIdx);
+              } else if (pick === 3 && typeof w._createBubbleCoralCluster === 'function') {
+                w._createBubbleCoralCluster(bx, by, bz, fam.main, fam.sub, sc * 1.08, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.85 * sc, sIdx);
+              } else if (pick === 4 && typeof w._createTubeCoral === 'function') {
+                w._createTubeCoral(bx, by, bz, fam.main, sc * 1.14, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.82 * sc, sIdx);
+              } else if (pick === 5 && typeof w._createSeabedRockAndStarfishOasis === 'function') {
+                w._createSeabedRockAndStarfishOasis(bx, by, bz, fam, sc * 1.04, i + (sSign > 0 ? 1 : 8), staticCoralGroup, 'mulseom_rider');
+                registerBoundaryCylinder(bx, bz, 0.94 * sc, sIdx);
+              } else if (pick === 6 && typeof w._createBrainCoralAndRock === 'function') {
+                w._createBrainCoralAndRock(bx, by, bz, fam.main, sc * 1.06, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.86 * sc, sIdx);
+              } else if (pick === 7 && typeof w._createCoralFlowerbedPatch === 'function') {
+                w._createCoralFlowerbedPatch(bx, by, bz, fam.sub, fam.accent, sc * 1.12, staticCoralGroup, fam.rock);
+                registerBoundaryCylinder(bx, bz, 0.80 * sc, sIdx);
+              } else if (typeof w._createSpiralTowerConchAndStarfish === 'function') {
+                w._createSpiralTowerConchAndStarfish(bx, by, bz, sc * 1.10, staticCoralGroup, 'mulseom_rider');
+                registerBoundaryCylinder(bx, bz, 0.75 * sc, sIdx);
+              }
+
+              // 정적 산호 사이사이에 과하지 않게 포인트로만 동적 말미잘·기포 줄기 식재 (프레임 최적화!)
+              if (isFinalStraight && i % 4 === 0 && typeof w._createReefBubbleVentStream === 'function') {
+                w._createReefBubbleVentStream(bx - side.x * sSign * 0.4, by + 0.2, bz - side.z * sSign * 0.4, 1.2, dynamicFloraGroup, 'mulseom_rider');
+              } else if (i % 7 === 0 && typeof w._createSoftAnemoneCluster === 'function') {
+                w._createSoftAnemoneCluster(bx + side.x * sSign * 1.1, by, bz + side.z * sSign * 1.1, fam.main, fam.accent, 1.3, dynamicFloraGroup, 'mulseom_rider', fam.rock);
+              }
+            }
+
+            // 바깥쪽 열린 바다(±17m ~ ±24m)에도 여백 있는 산호초 섬 산재
+            if (i % 4 === 0) {
+              const outLat = sSign * (17.2 + (i % 3) * 2.5);
+              const ox = pt.x + side.x * outLat;
+              const oz = pt.z + side.z * outLat;
+              const oy = computeSeabedWorldY(pt.y, outLat, u);
+              if (i % 8 === 0 && typeof w._createWavyKelpCluster === 'function') {
+                w._createWavyKelpCluster(ox, oy, oz, dynamicFloraGroup, 'mulseom_rider', 2.2, true);
+              } else if (typeof w._createDreamCrystalLotusGarden === 'function') {
+                w._createDreamCrystalLotusGarden(ox, oy, oz, fam.main, fam.sub, fam.accent, 1.8, staticCoralGroup, fam.rock);
+              }
             }
           } catch (e) {}
         }
       }
-    }
 
-    // 3) [3구간 특화 A] 거대 발광 산호 아치 터널 (u = 0.39 ~ 0.47, 5연속 산호 돌문 터널!)
-    const archColors = [0xf472b6, 0x2dd4bf, 0xc084fc, 0x38bdf8, 0xfbbf24];
-    for (let a = 0; a < 5; a++) {
-      const uArch = 0.395 + a * 0.017;
-      const aPos = trackCurve.getPointAt(uArch);
-      const aTan = trackCurve.getTangentAt(uArch).normalize();
-      const archGrp = new THREE.Group();
-      const colHex = archColors[a % archColors.length];
-      const stoneArch = new THREE.Mesh(
-        new THREE.TorusGeometry(6.8, 0.82, 14, 38, Math.PI * 1.05),
-        new THREE.MeshStandardMaterial({
-          color: 0x5bb8d0,
-          emissive: colHex,
-          emissiveIntensity: 0.24,
-          roughness: 0.65
-        })
-      );
-      archGrp.add(stoneArch);
+      // (3-B) 2구간 원형 회전 루프 한가운데(-30, -316) [거대 수중 분수 산호섬 & 크리스탈 연꽃 테라스]!
+      // 플레이어가 원형 코스를 빙글 돌면서 안쪽 창가로 계속 감상할 수 있는 시그니처 구경거리!
+      try {
+        const loopCenterX = -30.0;
+        const loopCenterZ = -316.0;
+        const islandTopY = -9.2;
+        const moundH = islandTopY - OCEAN_FLOOR_BASE_Y;
+        const islandMoundGeo = new THREE.CylinderGeometry(12.5, 25.5, moundH, 32);
+        const islandMoundMat = new THREE.MeshStandardMaterial({
+          map: sandAlbedo,
+          color: 0x7ee2e8,
+          roughness: 0.86
+        });
+        const mound = new THREE.Mesh(islandMoundGeo, islandMoundMat);
+        mound.position.set(loopCenterX, OCEAN_FLOOR_BASE_Y + moundH * 0.5, loopCenterZ);
+        staticCoralGroup.add(mound);
 
-      // 아치 위에 피어난 발광 산호 송이들
-      for (let b = 1; b <= 5; b++) {
-        const ba = (b / 6) * Math.PI;
-        const bulb = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.65, 1),
-          new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.52, roughness: 0.3 })
-        );
-        bulb.position.set(Math.cos(ba) * 6.9, Math.sin(ba) * 6.9, 0);
-        archGrp.add(bulb);
+        if (w.underwaterBubbleSpring && w.underwaterBubbleSpring.monumentWrap) {
+          const centerMonument = stripLightsFromClone(w.underwaterBubbleSpring.monumentWrap.clone(true));
+          centerMonument.position.set(loopCenterX, islandTopY - 0.1, loopCenterZ);
+          centerMonument.scale.setScalar(2.65);
+          staticCoralGroup.add(centerMonument);
+        }
+        for (let aIdx = 0; aIdx < 12; aIdx++) {
+          const ang = (aIdx / 12) * Math.PI * 2;
+          const r = 9.2 + (aIdx % 2) * 4.6;
+          const ix = loopCenterX + Math.cos(ang) * r;
+          const iz = loopCenterZ + Math.sin(ang) * r;
+          const iy = islandTopY - (aIdx % 2 === 0 ? 0.35 : 1.45);
+          const fam = REEF_FAMILIES[aIdx % REEF_FAMILIES.length];
+          if (aIdx % 2 === 0 && typeof w._createDreamCrystalLotusGarden === 'function') {
+            w._createDreamCrystalLotusGarden(ix, iy, iz, fam.main, fam.sub, fam.accent, 2.45, staticCoralGroup, fam.rock);
+          } else if (typeof w._createStaghornThicket === 'function') {
+            w._createStaghornThicket(ix, iy, iz, fam.main, fam.accent, 2.55, staticCoralGroup, fam.rock);
+          }
+          if (aIdx % 3 === 0 && typeof w._createReefBubbleVentStream === 'function') {
+            w._createReefBubbleVentStream(ix, iy + 0.3, iz, 1.55, dynamicFloraGroup, 'mulseom_rider');
+          }
+        }
+      } catch (e) {}
+
+      // (3-B2) 주요 테마 구간 진입부를 장식하는 천연 파스텔 산호 무지개 아치 관문 3곳! (구경하는 테마파크 감성 극대화)
+      try {
+        const archGateSpots = [0.136, 0.460, 0.844];
+        const archRockGeo = (w._geos && (w._geos.naturalReefRock || w._geos.rockDodec)) || new THREE.DodecahedronGeometry(1.1, 1);
+        for (let g = 0; g < archGateSpots.length; g++) {
+          const uGate = archGateSpots[g];
+          const gPt = trackCurve.getPointAt(uGate);
+          const gTan = trackCurve.getTangentAt(uGate);
+          gTan.y = 0;
+          gTan.normalize();
+          side.crossVectors(gTan, up).normalize();
+          const gYaw = Math.atan2(gTan.x, gTan.z);
+          const gFam = REEF_FAMILIES[(g * 2) % REEF_FAMILIES.length];
+          const archRockMat = new THREE.MeshStandardMaterial({
+            map: w._liveRockTex || null,
+            color: new THREE.Color(gFam.rock),
+            roughness: 0.78
+          });
+
+          const archSegs = 12;
+          for (let s = 0; s <= archSegs; s++) {
+            const theta = (s / archSegs) * Math.PI; // 0(우측 바닥) ~ PI(좌측 바닥)
+            const spanLat = Math.cos(theta) * 11.2;
+            const liftY = -3.1 + Math.sin(theta) * 9.4; // 꼭대기가 수로 중심 위 +6.3m 높이로 시원하게 열림!
+            const ax = gPt.x + side.x * spanLat;
+            const ay = gPt.y + liftY;
+            const az = gPt.z + side.z * spanLat;
+
+            const rMesh = new THREE.Mesh(archRockGeo, archRockMat);
+            const rScale = 1.65 - Math.sin(theta) * 0.32;
+            rMesh.position.set(ax, ay, az);
+            rMesh.scale.set(rScale * 1.15, rScale * 0.95, rScale * 1.25);
+            rMesh.rotation.set(s * 0.3, gYaw, theta - Math.PI * 0.5);
+            staticCoralGroup.add(rMesh);
+
+            if ((s === 2 || s === 5 || s === 7 || s === 10) && typeof w._createCoralFlowerbedPatch === 'function') {
+              w._createCoralFlowerbedPatch(ax, ay + 0.55, az, gFam.main, gFam.accent, 1.35, staticCoralGroup, gFam.rock);
+            }
+          }
+        }
+      } catch (e) {}
+
+      // (3-C) 4구간 심해 발광 해구 & 침몰 대범선 (깊어진 해구 코너 바깥 명당에 웅장하게 배치)
+      try {
+        if (!w.sunkenShip && typeof w.ensureAbyssRealmBuilt === 'function') {
+          w.ensureAbyssRealmBuilt();
+        }
+        if (w.sunkenShip && w.sunkenShip.group) {
+          const shipSpotU = 0.735;
+          const sPt = trackCurve.getPointAt(shipSpotU);
+          const sTan = trackCurve.getTangentAt(shipSpotU);
+          sTan.y = 0;
+          sTan.normalize();
+          side.crossVectors(sTan, up).normalize();
+
+          const shipClone = stripLightsFromClone(w.sunkenShip.group.clone(true));
+          const shipLat = 19.2;
+          const shipFloorY = computeSeabedWorldY(sPt.y, shipLat, shipSpotU);
+          shipClone.position.set(sPt.x + side.x * shipLat, shipFloorY + 0.45, sPt.z + side.z * shipLat);
+          shipClone.rotation.set(0.06, Math.atan2(sTan.x, sTan.z) + 0.62, -0.10);
+          shipClone.scale.setScalar(2.08);
+          shipClone.visible = true;
+          riderScene.add(shipClone);
+
+          // 침몰선 주변 신비로운 발광 연꽃 산호 군락
+          if (typeof w._createDreamCrystalLotusGarden === 'function') {
+            const df1 = DEEP_CAVE_FAMILIES[0];
+            const df2 = DEEP_CAVE_FAMILIES[2];
+            w._createDreamCrystalLotusGarden(sPt.x + side.x * 12.2, computeSeabedWorldY(sPt.y, 12.2, shipSpotU), sPt.z + side.z * 12.2, df1.main, df1.sub, df1.accent, 2.05, staticCoralGroup, df1.rock);
+            w._createDreamCrystalLotusGarden(sPt.x - side.x * 12.2, computeSeabedWorldY(sPt.y, -12.2, shipSpotU), sPt.z - side.z * 12.2, df2.main, df2.sub, df2.accent, 1.95, staticCoralGroup, df2.rock);
+          }
+        }
+      } catch (e) {}
+
+      // 심해 구간 은은한 발광 플랑크톤 (과하지 않게 소량만 배치)
+      const pkCount = 40;
+      const pkPos = new Float32Array(pkCount * 3);
+      const pkCol = new Float32Array(pkCount * 3);
+      const cPalette = [new THREE.Color('#38bdf8'), new THREE.Color('#5eead4'), new THREE.Color('#a5b4fc'), new THREE.Color('#bae6fd')];
+      for (let p = 0; p < pkCount; p++) {
+        const uPk = 0.65 + (p / pkCount) * 0.19;
+        const pCenter = trackCurve.getPointAt(uPk);
+        const pTan = trackCurve.getTangentAt(uPk);
+        pTan.y = 0;
+        pTan.normalize();
+        side.crossVectors(pTan, up).normalize();
+        const lat = ((p * 17) % 29 - 14) * 1.1;
+        pkPos[p * 3] = pCenter.x + side.x * lat;
+        pkPos[p * 3 + 1] = pCenter.y - 2.0 + (p % 7) * 0.85;
+        pkPos[p * 3 + 2] = pCenter.z + side.z * lat;
+        const c = cPalette[p % cPalette.length];
+        pkCol[p * 3] = c.r;
+        pkCol[p * 3] = c.g;
+        pkCol[p * 3] = c.b;
       }
-      archGrp.position.set(aPos.x, aPos.y - 2.2, aPos.z);
-      const lookPt = aPos.clone().add(aTan);
-      lookPt.y = archGrp.position.y;
-      archGrp.lookAt(lookPt);
-      riderScene.add(archGrp);
-    }
-
-    // 4) [3구간 특화 B] 대왕 해초 숲 슬라럼 구간 (u = 0.48 ~ 0.56)
-    kelpObstacles = [];
-    for (let k = 0; k < 10; k++) {
-      const uk = 0.482 + k * 0.0085;
-      const kBase = trackCurve.getPointAt(uk);
-      const kTan = trackCurve.getTangentAt(uk).normalize();
-      side.crossVectors(kTan, up).normalize();
-      const lat = ((k % 2 === 0) ? 1 : -1) * (2.2 + (k % 3) * 1.1);
-      const kx = kBase.x + side.x * lat;
-      const kz = kBase.z + side.z * lat;
-
-      const tallGrp = new THREE.Group();
-      tallGrp.position.set(kx, kBase.y - 3.6, kz);
-      for (let s = 0; s < 4; s++) {
-        const kh = 8.5 + (s % 2) * 1.8;
-        const stalk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.28, kh, 8),
-          new THREE.MeshStandardMaterial({
-            color: s % 2 === 0 ? 0x10b981 : 0x14b8a6,
-            emissive: 0x0f766e,
-            emissiveIntensity: 0.25,
-            roughness: 0.5
-          })
-        );
-        stalk.scale.set(1.9, 1, 0.4);
-        stalk.position.set((s - 1.5) * 0.42, kh * 0.5, (s % 2) * 0.3);
-        tallGrp.add(stalk);
-      }
-      riderScene.add(tallGrp);
-      swayingKelps.push({ group: tallGrp, phase: k * 0.9 });
-      kelpObstacles.push({ x: kx, z: kz, radius: 1.15 });
-    }
-
-    // 5) [3구간 특화 C] 고대 목조 침몰선 관통 구간 (u = 0.605)
-    shipwreckPillars = [];
-    const shipPos = trackCurve.getPointAt(0.605);
-    const shipTan = trackCurve.getTangentAt(0.605).normalize();
-    const shipSide = new THREE.Vector3().crossVectors(shipTan, up).normalize();
-    buildSunkenShipwreckPassage(THREE, shipPos, shipTan, shipSide);
-
-    // 6) [4구간 특화] 반투명 푸른 해류 가속 터널 (u = 0.68 ~ 0.835, 22개 나선 물살 고리!)
-    currentTunnelRings = [];
-    for (let c = 0; c < 22; c++) {
-      const uc = 0.68 + (c / 21) * 0.155;
-      const cPos = trackCurve.getPointAt(uc);
-      const cTan = trackCurve.getTangentAt(uc).normalize();
-      const ringMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.2, 5.2, 3.8, 24, 1, true),
-        new THREE.MeshBasicMaterial({
-          map: sharedConeStreakTex || null,
-          color: c % 2 === 0 ? 0x67e8f9 : 0xa5f3fc,
+      const pkGeo = new THREE.BufferGeometry();
+      pkGeo.setAttribute('position', new THREE.BufferAttribute(pkPos, 3));
+      pkGeo.setAttribute('color', new THREE.BufferAttribute(pkCol, 3));
+      caveBioPlankton = new THREE.Points(
+        pkGeo,
+        new THREE.PointsMaterial({
+          size: 0.16,
+          map: sharedBubbleTex || null,
+          vertexColors: true,
           transparent: true,
-          opacity: 0.30,
+          opacity: 0.36,
           blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
           depthWrite: false
         })
       );
-      ringMesh.rotateX(Math.PI / 2);
-      const wrap = new THREE.Group();
-      wrap.add(ringMesh);
-      wrap.position.copy(cPos);
-      wrap.lookAt(cPos.clone().add(cTan));
-      riderScene.add(wrap);
-      currentTunnelRings.push({ mesh: ringMesh, speed: (c % 2 === 0 ? 1 : -1) * 3.2, phase: c * 0.4 });
+      riderScene.add(caveBioPlankton);
+
+      riderKelpEntries = Array.isArray(w.kelpRibbons)
+        ? w.kelpRibbons.filter(k => k && k.spaceId === 'mulseom_rider')
+        : [];
+      riderSwayEntries = Array.isArray(w.seaweeds)
+        ? w.seaweeds.filter(s => s && s.spaceId === 'mulseom_rider')
+        : [];
     }
 
-    // 7) 햇살 빛기둥 24개 & 배경 열대어 어군 10무리
+    // 정적 산호 화원 전체 섹터 병합 (드로우콜 최소화)
+    const BU = window.Game && window.Game.BatchUtils;
+    if (BU && typeof BU.compactStaticGroup === 'function') {
+      try {
+        BU.compactStaticGroup(staticCoralGroup, {
+          sectorSize: 60,
+          minBatchSize: 1,
+          flattenSingle: true,
+          freezeStatic: true
+        });
+      } catch (e) {}
+    }
+
+    // 4) 태양·동굴 채광 빛기둥 34개
     godRayMeshes = [];
-    const rayGeo = new THREE.CylinderGeometry(2.4, 6.2, 16.5, 20, 1, true);
-    for (let r = 0; r < 24; r++) {
-      const u = 0.02 + (r / 24) * 0.94;
+    const rayGeo = new THREE.CylinderGeometry(2.8, 7.0, 18.0, 16, 1, true);
+    for (let r = 0; r < 34; r++) {
+      const u = 0.02 + (r / 34) * 0.95;
       const pt = trackCurve.getPointAt(u);
-      const tan = trackCurve.getTangentAt(u).normalize();
+      const tan = trackCurve.getTangentAt(u);
+      tan.y = 0;
+      tan.normalize();
       side.crossVectors(tan, up).normalize();
-      const sideOffset = ((r % 2 === 0) ? 1 : -1) * (5.8 + (r % 3) * 3.4);
+      const isCave = u >= 0.65 && u <= 0.83;
+      const sideOffset = isCave ? 0 : (((r % 3 === 0) ? 0 : ((r % 2 === 0) ? 1 : -1)) * (5.0 + (r % 3) * 3.2));
       const rayMat = new THREE.MeshBasicMaterial({
         map: sharedRayTex || null,
-        color: 0xe0fbff,
+        color: isCave ? 0x7dd3fc : 0xe0fbff,
         transparent: true,
-        opacity: 0.10,
+        opacity: isCave ? 0.12 : 0.082,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false
       });
       const rayMesh = new THREE.Mesh(rayGeo, rayMat);
-      rayMesh.position.set(pt.x + side.x * sideOffset, -5.8, pt.z + side.z * sideOffset);
-      rayMesh.rotation.z = 0.14;
+      rayMesh.position.set(pt.x + side.x * sideOffset, isCave ? (pt.y + 2.8) : -5.8, pt.z + side.z * sideOffset);
+      rayMesh.rotation.z = isCave ? 0.06 : 0.15;
       riderScene.add(rayMesh);
-      godRayMeshes.push({ mesh: rayMesh, mat: rayMat, phase: r * 0.8 });
+      godRayMeshes.push({ mesh: rayMesh, mat: rayMat, phase: r * 0.7, baseOp: isCave ? 0.115 : 0.078 });
     }
+  }
 
-    bgFishSchools = [];
-    const catalog = (window.Game && Array.isArray(window.Game.FISH_CATALOG)) ? window.Game.FISH_CATALOG : [];
-    const smallIds = ['clownfish', 'chromis', 'tang', 'butterflyfish'];
-    for (let s = 0; s < 10; s++) {
-      const u = 0.05 + (s / 10) * 0.88;
-      const center = trackCurve.getPointAt(u);
-      const schoolGrp = new THREE.Group();
-      const spSpec = catalog.find(x => x && x.id === smallIds[s % smallIds.length]);
-      for (let m = 0; m < 5; m++) {
-        let fMesh = null;
-        if (spSpec && app && app.creaturesMgr && typeof app.creaturesMgr._buildCreatureModelRaw === 'function') {
-          try {
-            const b = app.creaturesMgr._buildCreatureModelRaw(spSpec);
-            if (b && b.root) {
-              fMesh = b.root;
-              fMesh.scale.setScalar(0.55);
-            }
-          } catch (e) {}
+  // ---------------------------------------------------------------------------
+  // [핵심 재미 & 고품질 비주얼] 벨루가·돌고래 공기 물고리(엔젤링) 유체 굴절 셰이더 & 통과 가속 시스템
+  // ---------------------------------------------------------------------------
+  const ANGEL_RING_COURSE_LAYOUT = [
+    // 1구간 · 윤슬 산호 화원: 첫 마중 엔젤링 + 완만한 대각 상승 3연속 리듬 엔젤링!
+    { u: 0.052, lat: 0.0, yOff: 0.15 },
+    { u: 0.088, lat: -1.6, yOff: 0.05 },
+    { u: 0.105, lat: 0.0, yOff: 0.42 },
+    { u: 0.122, lat: 1.6, yOff: 0.78 },
+
+    // 2구간 · 수중 분수 원형 산호섬: 인코스 레코드라인 가이드 & 코너 탈출 엔젤링!
+    { u: 0.182, lat: -2.8, yOff: 0.18 },
+    { u: 0.246, lat: -3.2, yOff: 0.35 },
+    { u: 0.312, lat: -2.6, yOff: 0.20 },
+    { u: 0.378, lat: 1.8, yOff: 0.25 },
+    { u: 0.426, lat: 0.0, yOff: 0.15 },
+
+    // 3구간 · 대왕 미역 숲과 고래 하늘길: 고래상어가 보이는 중상층으로 안내하는 3연속 엔젤링 + 직선 스퍼트!
+    { u: 0.482, lat: -1.2, yOff: 0.20 },
+    { u: 0.502, lat: 0.0, yOff: 0.68 },
+    { u: 0.522, lat: 1.2, yOff: 1.05 },
+    { u: 0.578, lat: -0.8, yOff: 0.30 },
+    { u: 0.602, lat: 0.8, yOff: 0.30 },
+
+    // 4구간 · 심해 발광 해구와 침몰 대범선: 심해 물속에서 영롱하게 빛나는 진주·청록 엔젤링!
+    { u: 0.668, lat: 1.5, yOff: 0.25 },
+    { u: 0.732, lat: -1.8, yOff: 0.45 },
+    { u: 0.796, lat: -1.2, yOff: 0.30 },
+
+    // 5구간 · 에메랄드 상승 해류 결승길: 결승 아치 직전 최고속 피날레 3연속 엔젤링!
+    { u: 0.868, lat: -1.2, yOff: 0.20 },
+    { u: 0.892, lat: 0.0, yOff: 0.52 },
+    { u: 0.916, lat: 1.2, yOff: 0.80 }
+  ];
+
+  function createAngelRingShaderMaterial(THREE, phaseVal, opacityInit = 1.0) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: angelRingTimeUniform,
+        uPhase: { value: phaseVal || 0 },
+        uOpacityMul: { value: opacityInit }
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uPhase;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec2 vUv;
+        varying float vTheta;
+
+        void main() {
+          vUv = uv;
+          float theta = atan(position.y, position.x);
+          vTheta = theta;
+          vec2 radialDir = normalize(position.xy + vec2(0.00001));
+
+          // 살아 숨 쉬는 수중 공기 고리 특유의 말랑하고 유려한 유체 물결 일렁임
+          float rippleR = sin(theta * 3.0 + uTime * 2.7 + uPhase) * 0.055
+                        + cos(theta * 5.0 - uTime * 2.1 + uPhase * 1.3) * 0.028;
+          float rippleZ = sin(theta * 2.0 - uTime * 2.3 + uPhase) * 0.062
+                        + cos(theta * 4.0 + uTime * 1.8) * 0.024;
+          float breathe = 1.0 + sin(theta * 3.0 - uTime * 4.1 + uPhase) * 0.065;
+
+          vec2 ringCenter = radialDir * 2.12;
+          vec3 tubeOffset = vec3(position.xy - ringCenter, position.z) * breathe;
+          vec3 displaced = vec3(ringCenter + radialDir * rippleR, rippleZ) + tubeOffset;
+
+          vec4 worldPosition = modelMatrix * vec4(displaced, 1.0);
+          vWorldPos = worldPosition.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
         }
-        if (!fMesh) {
-          fMesh = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.22, 1),
-            new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uPhase;
+        uniform float uOpacityMul;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec2 vUv;
+        varying float vTheta;
+
+        void main() {
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 N = normalize(vWorldNormal);
+          float ndv = abs(dot(N, V));
+
+          // 1) 속은 바다가 비치는 투명 공기막, 안팎 가장자리는 은백·빙하빛 이중 프레넬 림!
+          float fresnelSoft = pow(1.0 - ndv, 1.60);
+          float fresnelSharp = pow(1.0 - ndv, 3.75);
+
+          // 2) 도넛 단면을 안쪽에서 바깥쪽으로 빠르게 말아 도는 실제 공기 와류(Poloidal Vortex) 실결!
+          float poloidalSpin = vUv.y * 18.84955 - uTime * 9.6 + vTheta * 3.0 + uPhase;
+          float airStreak1 = smoothstep(0.36, 0.98, 0.5 + 0.5 * sin(poloidalSpin));
+          float airStreak2 = smoothstep(0.56, 1.00, 0.5 + 0.5 * cos(poloidalSpin * 1.65 + vTheta * 2.0));
+          float vortexSheen = (airStreak1 * 0.28 + airStreak2 * 0.24) * (0.35 + 0.65 * fresnelSoft);
+
+          // 3) 바다 위 햇살 정반사 다이아몬드 하이라이트
+          vec3 sunDir = normalize(vec3(0.22, 0.92, 0.32));
+          vec3 H = normalize(sunDir + V);
+          float spec = pow(max(0.0, dot(N, H)), 28.0);
+          float specTight = pow(max(0.0, dot(N, H)), 92.0);
+          float topCrown = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+
+          // 4) 공기방울 막 표면의 맑고 은은한 진주·에메랄드 프리즘 윤기
+          float prismT = fract(vTheta * 0.31831 + vUv.y * 0.8 - uTime * 0.20);
+          vec3 prismTint = mix(
+            vec3(0.68, 0.96, 1.00),
+            mix(vec3(0.76, 0.99, 0.94), vec3(0.97, 0.91, 1.00), smoothstep(0.28, 0.78, prismT)),
+            0.42
           );
+
+          vec3 coreAqua = mix(vec3(0.50, 0.90, 0.99), vec3(0.88, 0.99, 1.00), topCrown);
+          vec3 col = mix(coreAqua, prismTint, fresnelSoft * 0.66);
+          col = mix(col, vec3(0.98, 1.00, 1.00), clamp(fresnelSharp * 0.88 + vortexSheen * 0.74, 0.0, 1.0));
+          col += vec3(1.0, 1.0, 1.0) * (spec * 0.56 + specTight * 0.88);
+
+          float alpha = 0.13 + fresnelSoft * 0.45 + fresnelSharp * 0.36 + vortexSheen * 0.22 + spec * 0.42;
+          alpha = clamp(alpha, 0.0, 0.96) * uOpacityMul;
+
+          gl_FragColor = vec4(col, alpha);
         }
-        fMesh.position.set((m - 2) * 0.85, (m % 2) * 0.45, (m % 3) * 0.7);
-        schoolGrp.add(fMesh);
-      }
-      riderScene.add(schoolGrp);
-      bgFishSchools.push({
-        group: schoolGrp,
-        anchor: center.clone(),
-        orbitR: 11.5 + (s % 3) * 2.5,
-        speed: 0.42 + (s % 4) * 0.08,
-        angle: s * 1.3,
-        yOffset: 1.5 + (s % 3) * 0.9
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+  }
+
+  function buildAngelBubbleRings(THREE) {
+    angelRingsGroup = new THREE.Group();
+    riderScene.add(angelRingsGroup);
+    angelRings = [];
+
+    sharedAngelTorusGeo = new THREE.TorusGeometry(2.12, 0.215, 28, 76);
+    sharedAngelHaloGeo = new THREE.PlaneGeometry(6.55, 6.55);
+
+    // 물고리 둘레에서 보글보글 반짝이며 맴도는 20개의 은빛 유리 미세 공기방울 크라운 지오메트리
+    const crownCount = 20;
+    const crownPos = new Float32Array(crownCount * 3);
+    for (let c = 0; c < crownCount; c++) {
+      const a = (c / crownCount) * Math.PI * 2;
+      const rr = 2.14 + ((c % 3) - 1) * 0.16;
+      crownPos[c * 3] = Math.cos(a) * rr;
+      crownPos[c * 3 + 1] = Math.sin(a) * rr + (Math.sin(a) > 0 ? 0.10 : 0.0);
+      crownPos[c * 3 + 2] = ((c % 2) === 0 ? 1 : -1) * 0.12;
+    }
+    const crownGeo = new THREE.BufferGeometry();
+    crownGeo.setAttribute('position', new THREE.BufferAttribute(crownPos, 3));
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3();
+
+    for (let i = 0; i < ANGEL_RING_COURSE_LAYOUT.length; i++) {
+      const cfg = ANGEL_RING_COURSE_LAYOUT[i];
+      const pt = trackCurve.getPointAt(cfg.u);
+      const tan = trackCurve.getTangentAt(cfg.u).normalize();
+      const hTan = new THREE.Vector3(tan.x, 0, tan.z).normalize();
+      side.crossVectors(hTan, up).normalize();
+
+      const floorY = computeSeabedWorldY(pt.y, cfg.lat, cfg.u);
+      const wx = pt.x + side.x * cfg.lat;
+      const wz = pt.z + side.z * cfg.lat;
+      const wy = clamp(pt.y + (cfg.yOff || 0), floorY + 2.35, -2.15);
+
+      const grp = new THREE.Group();
+      grp.position.set(wx, wy, wz);
+      grp.lookAt(wx + tan.x, wy + tan.y * 0.55, wz + tan.z);
+
+      const phaseVal = i * 1.47;
+      const torusMat = createAngelRingShaderMaterial(THREE, phaseVal, 1.0);
+      const torusMesh = new THREE.Mesh(sharedAngelTorusGeo, torusMat);
+      grp.add(torusMesh);
+
+      const haloMat = new THREE.MeshBasicMaterial({
+        map: sharedAngelHaloTex || null,
+        color: 0xe0fafe,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const haloMesh = new THREE.Mesh(sharedAngelHaloGeo, haloMat);
+      grp.add(haloMesh);
+
+      const crownMat = new THREE.PointsMaterial({
+        size: 0.24,
+        map: sharedGlassBubbleTex || sharedBubbleTex || null,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      const crownPts = new THREE.Points(crownGeo, crownMat);
+      grp.add(crownPts);
+
+      angelRingsGroup.add(grp);
+      angelRings.push({
+        group: grp,
+        torusMat,
+        haloMat,
+        crownPts,
+        crownMat,
+        basePos: new THREE.Vector3(wx, wy, wz),
+        normal: tan.clone().normalize(),
+        u: cfg.u,
+        phase: phaseVal,
+        passed: false,
+        burstTimer: 0
       });
     }
   }
 
-  function build5StageRingsAndStars(THREE) {
-    trackGates = [];
-    trackStars = [];
-    jellyObstacles = [];
+  function resetAngelBubbleRings() {
+    for (let i = 0; i < angelRings.length; i++) {
+      const ar = angelRings[i];
+      ar.passed = false;
+      ar.burstTimer = 0;
+      ar.group.scale.setScalar(1.0);
+      ar.group.position.copy(ar.basePos);
+      ar.torusMat.uniforms.uOpacityMul.value = 1.0;
+      ar.haloMat.opacity = 0.42;
+      ar.crownMat.opacity = 0.85;
+      ar.group.visible = true;
+    }
+  }
+
+  function spawnAngelRingBurstBubbles(centerPos, ringNormal) {
+    if (!riderScene || !window.THREE) return;
+    const THREE = window.THREE;
     const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(ringNormal, up);
+    if (right.lengthSq() < 0.001) right.set(1, 0, 0);
+    right.normalize();
+    const realUp = new THREE.Vector3().crossVectors(right, ringNormal).normalize();
 
-    // 16개 물 원형 링 배치 (1구간 2개 + 2구간 6개 + 3구간 4개 + 4구간 3개 + 5구간 초대형 결승 링 1개!)
-    const gateUs = [
-      // 1구간: 넓은 출발 환영 링 2개
-      0.075, 0.135,
-      // 2구간: 리듬 연속 물결 링 6개
-      0.185, 0.220, 0.255, 0.290, 0.325, 0.362,
-      // 3구간: 산호 터널 · 해초 · 침몰선 관통 링 4개
-      0.425, 0.515, 0.605, 0.650,
-      // 4구간: 급류 가속 터널 & 점프 직전 링 3개
-      0.705, 0.775, 0.835,
-      // 5구간: 초대형 황금 진주 결승 링!
-      0.965
-    ];
-
-    const starMat = new THREE.MeshStandardMaterial({
-      color: 0xfde047,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.56,
-      roughness: 0.14,
-      metalness: 0.30
-    });
-
-    const addStarAt = (pos, isBig = false) => {
-      const m = new THREE.Mesh(sharedGemStarGeo, starMat);
-      if (isBig) m.scale.setScalar(1.35);
-      m.position.copy(pos);
-      riderScene.add(m);
-      trackStars.push({
-        pos: pos.clone(),
-        mesh: m,
-        taken: false,
-        isBig
+    const count = 18;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.25;
+      const rad = 1.85 + Math.random() * 0.45;
+      const mat = new THREE.SpriteMaterial({
+        map: sharedGlassBubbleTex || sharedBubbleTex || null,
+        color: i % 2 === 0 ? 0xffffff : 0xa5f3fc,
+        transparent: true,
+        opacity: 0.90,
+        depthWrite: false
       });
-    };
+      const sp = new THREE.Sprite(mat);
+      const sz = 0.18 + Math.random() * 0.18;
+      sp.scale.set(sz, sz, 1);
 
-    gateUs.forEach((u, idx) => {
-      const isFinish = idx === gateUs.length - 1;
-      const isStarter = idx < 2;
-      const radius = isFinish ? 5.2 : (isStarter ? 3.55 : 3.18);
-      const basePos = trackCurve.getPointAt(u);
-      const tan = trackCurve.getTangentAt(u).normalize();
-      const side = new THREE.Vector3().crossVectors(tan, up).normalize();
+      const rx = right.x * Math.cos(ang) + realUp.x * Math.sin(ang);
+      const ry = right.y * Math.cos(ang) + realUp.y * Math.sin(ang);
+      const rz = right.z * Math.cos(ang) + realUp.z * Math.sin(ang);
+      sp.position.set(
+        centerPos.x + rx * rad,
+        centerPos.y + ry * rad,
+        centerPos.z + rz * rad
+      );
+      riderScene.add(sp);
+      const outSpd = 3.2 + Math.random() * 2.6;
+      bubbleSprites.push({
+        sprite: sp,
+        vx: rx * outSpd + ringNormal.x * 4.5,
+        vy: ry * outSpd + 1.15,
+        vz: rz * outSpd + ringNormal.z * 4.5,
+        life: 0.56 + Math.random() * 0.18,
+        baseOpacity: 0.90
+      });
+    }
+  }
 
-      // 2구간 연속 물결 링은 좌우·상하로 기분 좋은 리듬 오프셋 부여 (스폰지밥 & 마리오 갤럭시 2 감성!)
-      if (idx >= 2 && idx <= 7) {
-        const waveLat = Math.sin((idx - 2) * 1.15) * 2.2;
-        const waveY = Math.cos((idx - 2) * 1.25) * 0.9;
-        basePos.addScaledVector(side, waveLat);
-        basePos.y = clamp(basePos.y + waveY, -12.0, -2.2);
+  function updateAngelBubbleRings(dt, elapsed, fx, fz) {
+    angelRingTimeUniform.value = elapsed;
+    const visDistSq = 148 * 148;
+
+    for (let i = 0; i < angelRings.length; i++) {
+      const ar = angelRings[i];
+      if (ar.passed) {
+        if (ar.burstTimer > 0) {
+          ar.burstTimer = Math.max(0, ar.burstTimer - dt);
+          const p = 1.0 - (ar.burstTimer / 0.44);
+          const sc = 1.0 + p * 1.12;
+          ar.group.scale.setScalar(sc);
+          const fade = Math.pow(1.0 - p, 1.5);
+          ar.torusMat.uniforms.uOpacityMul.value = fade;
+          ar.haloMat.opacity = 0.58 * fade;
+          ar.crownMat.opacity = 0.85 * fade;
+          if (ar.burstTimer <= 0) {
+            ar.group.visible = false;
+          }
+        } else if (ar.group.visible) {
+          ar.group.visible = false;
+        }
+        continue;
       }
 
-      const ringObj = createWaterWaveRing(THREE, radius, isFinish);
-      ringObj.group.position.copy(basePos);
-      ringObj.group.lookAt(basePos.clone().add(tan));
-      riderScene.add(ringObj.group);
+      const dx = ar.basePos.x - fx;
+      const dz = ar.basePos.z - fz;
+      const inRange = (dx * dx + dz * dz) <= visDistSq;
+      if (ar.group.visible !== inRange) ar.group.visible = inRange;
+      if (!inRange) continue;
 
-      // 각 물결 링 정중앙에도 별 1개씩 배치!
-      addStarAt(basePos.clone(), isFinish);
+      // 물속에서 살랑살랑 살아 숨 쉬듯 위아래로 둥실 떠 있는 부유감 + 미세 방울 왕관 회전
+      ar.group.position.y = ar.basePos.y + Math.sin(elapsed * 1.85 + ar.phase) * 0.16;
+      ar.crownPts.rotation.z = elapsed * 0.55 + ar.phase;
+      ar.haloMat.opacity = 0.36 + Math.sin(elapsed * 2.8 + ar.phase) * 0.08;
+    }
+  }
 
-      trackGates.push({
-        index: idx,
-        u,
-        radius,
-        isFinish,
-        basePos: basePos.clone(),
-        tan: tan.clone(),
-        group: ringObj.group,
-        waterTorus: ringObj.waterTorus,
-        swirlDisc: ringObj.swirlDisc,
-        dropletsPivot: ringObj.dropletsPivot,
-        passed: false,
-        missed: false
+  // ---------------------------------------------------------------------------
+  // [자유로운 해양 생태계] 물섬 도감 정품 바다 생물들이 각자의 리듬으로 유영하는 수중 아쿠아리움
+  // ---------------------------------------------------------------------------
+  const WILD_ECOSYSTEM_BLUEPRINT = [
+    // 1구간 & 대기실 · 윤슬 산호 화원 (흰동가리, 파랑비늘돔, 나비고기, 해마, 푸른바다거북)
+    { id: 'clownfish', u: 0.022, lat: -5.2, yOff: -1.4, mode: 'orbit', radius: 2.2, speed: 0.95, scaleMul: 1.35 },
+    { id: 'bluetang', u: 0.028, lat: 4.8, yOff: -0.9, mode: 'orbit', radius: 2.8, speed: 1.05, scaleMul: 1.30 },
+    { id: 'butterfly', u: 0.058, lat: -6.5, yOff: -0.8, mode: 'orbit', radius: 2.6, speed: 0.88, scaleMul: 1.35 },
+    { id: 'greenturtle', u: 0.078, lat: 3.5, yOff: 1.85, mode: 'glide_across', spanLat: 7.5, speed: 0.42, scaleMul: 1.25 },
+    { id: 'koreanseahorse', u: 0.098, lat: -7.4, yOff: -1.2, mode: 'orbit', radius: 1.2, speed: 0.65, scaleMul: 1.55 },
+    { id: 'jejudamselfish', u: 0.118, lat: 6.4, yOff: -0.7, mode: 'orbit', radius: 2.5, speed: 1.15, scaleMul: 1.40 },
+
+    // 2구간 · 수중 분수 원형 산호섬 (푸른바다거북, 점박이물범, 매가오리, 참돔, 쏠배감팽)
+    { id: 'greenturtle', u: 0.175, lat: -4.8, yOff: 1.35, mode: 'cruise', cruiseU: 0.045, speed: 0.22, scaleMul: 1.30 },
+    { id: 'spottedseal', u: 0.215, lat: 5.2, yOff: 0.95, mode: 'glide_across', spanLat: 6.2, speed: 0.48, scaleMul: 1.25 },
+    { id: 'spottedeagle', u: 0.260, lat: -2.0, yOff: 2.55, mode: 'glide_across', spanLat: 9.0, speed: 0.44, scaleMul: 1.30 },
+    { id: 'redseabream', u: 0.305, lat: -6.8, yOff: -0.6, mode: 'orbit', radius: 3.2, speed: 0.85, scaleMul: 1.20 },
+    { id: 'lionfish', u: 0.345, lat: -7.6, yOff: -1.0, mode: 'orbit', radius: 1.8, speed: 0.55, scaleMul: 1.28 },
+    { id: 'spottedseal', u: 0.390, lat: -4.2, yOff: 1.40, mode: 'cruise', cruiseU: 0.040, speed: 0.26, scaleMul: 1.22 },
+    { id: 'spottedeagle', u: 0.432, lat: 3.8, yOff: 2.40, mode: 'glide_across', spanLat: 8.5, speed: 0.40, scaleMul: 1.28 },
+
+    // 3구간 · 대왕 미역 숲과 고래 하늘길 (머리 위 거대 고래상어·대왕쥐가오리 & 외해 혹등고래 장관!)
+    { id: 'whaleshark', u: 0.505, lat: -2.5, yOff: 4.55, mode: 'glide_across', spanLat: 11.5, speed: 0.18, scaleMul: 1.18 },
+    { id: 'manta', u: 0.485, lat: 5.5, yOff: 3.45, mode: 'glide_across', spanLat: 10.5, speed: 0.30, scaleMul: 1.15 },
+    { id: 'humpback', u: 0.555, lat: 17.5, yOff: 3.20, mode: 'cruise', cruiseU: 0.065, speed: 0.16, scaleMul: 1.15 },
+    { id: 'manta', u: 0.590, lat: -5.0, yOff: 3.65, mode: 'glide_across', spanLat: 10.0, speed: 0.28, scaleMul: 1.12 },
+    { id: 'yellowtail', u: 0.530, lat: -6.8, yOff: 0.65, mode: 'orbit', radius: 3.6, speed: 1.05, scaleMul: 1.15 },
+    { id: 'yellowtail', u: 0.615, lat: 6.8, yOff: 0.55, mode: 'orbit', radius: 3.6, speed: 1.05, scaleMul: 1.15 },
+
+    // 4구간 · 심해 발광 해구와 침몰 대범선 (오로라 황제 만타가오리, 개복치, 빗해파리, 달빛 유리 나비고기)
+    { id: 'aurora_emperor_manta', u: 0.715, lat: 3.2, yOff: 3.60, mode: 'glide_across', spanLat: 11.0, speed: 0.24, scaleMul: 1.16 },
+    { id: 'sunfish', u: 0.680, lat: -6.2, yOff: 1.65, mode: 'orbit', radius: 3.4, speed: 0.35, scaleMul: 1.12 },
+    { id: 'combjelly', u: 0.700, lat: -4.5, yOff: 1.95, mode: 'hover', radius: 1.4, speed: 0.55, scaleMul: 1.35 },
+    { id: 'combjelly', u: 0.765, lat: 5.2, yOff: 2.15, mode: 'hover', radius: 1.4, speed: 0.50, scaleMul: 1.35 },
+    { id: 'moon_glass_butterfly', u: 0.742, lat: 8.2, yOff: 0.35, mode: 'orbit', radius: 3.0, speed: 0.85, scaleMul: 1.40 },
+    { id: 'moon_glass_butterfly', u: 0.805, lat: -6.0, yOff: 0.65, mode: 'orbit', radius: 2.8, speed: 0.85, scaleMul: 1.35 },
+
+    // 5구간 · 에메랄드 상승 해류와 돌고래 결승길 (흰고래 벨루가, 분홍 벚꽃 돌고래, 제주 남방큰돌고래)
+    { id: 'beluga', u: 0.865, lat: -11.6, yOff: 1.25, mode: 'cruise', cruiseU: 0.060, speed: 0.26, scaleMul: 1.18 },
+    { id: 'pink_sakura_dolphin', u: 0.885, lat: 11.8, yOff: 1.15, mode: 'cruise', cruiseU: 0.065, speed: 0.32, scaleMul: 1.12 },
+    { id: 'beluga', u: 0.925, lat: 4.5, yOff: 2.85, mode: 'glide_across', spanLat: 9.5, speed: 0.28, scaleMul: 1.12 },
+    { id: 'indo_dolphin', u: 0.945, lat: -11.5, yOff: 1.05, mode: 'cruise', cruiseU: 0.045, speed: 0.34, scaleMul: 1.20 }
+  ];
+
+  function buildWildOceanEcosystem(THREE) {
+    wildMarineGroup = new THREE.Group();
+    riderScene.add(wildMarineGroup);
+    wildMarineActors = [];
+
+    const cm = app && app.creaturesMgr;
+    if (!cm || typeof cm.getSpecById !== 'function' || typeof cm._buildCreatureModel !== 'function') return;
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3();
+
+    for (let i = 0; i < WILD_ECOSYSTEM_BLUEPRINT.length; i++) {
+      const bp = WILD_ECOSYSTEM_BLUEPRINT[i];
+      const spec = cm.getSpecById(bp.id);
+      if (!spec) continue;
+
+      let built = null;
+      try {
+        built = cm._buildCreatureModel(spec);
+      } catch (e) {
+        built = null;
+      }
+      if (!built || !built.root) continue;
+
+      const root = built.root;
+      const rawScale = (spec.sizeScale || 1.0) * (bp.scaleMul || 1.0);
+      root.scale.setScalar(rawScale);
+      root.rotation.order = 'YXZ';
+      wildMarineGroup.add(root);
+
+      const pt = trackCurve.getPointAt(bp.u);
+      const tan = trackCurve.getTangentAt(bp.u);
+      tan.y = 0;
+      tan.normalize();
+      side.crossVectors(tan, up).normalize();
+
+      const anchorX = pt.x + side.x * bp.lat;
+      const anchorZ = pt.z + side.z * bp.lat;
+      const floorY = computeSeabedWorldY(pt.y, bp.lat, bp.u);
+      const anchorY = clamp(pt.y + bp.yOff, floorY + 0.85, -1.25);
+
+      const isCetacean = ['porpoise', 'dolphin', 'orca', 'whale', 'humpback', 'spermwhale'].includes(spec.shape);
+      const isHorizontalFluke = isCetacean || ['seal', 'sealion', 'otter'].includes(spec.shape);
+
+      root.position.set(anchorX, anchorY, anchorZ);
+
+      wildMarineActors.push({
+        root,
+        anim: built.anim || {},
+        spec,
+        isCetacean,
+        isHorizontalFluke,
+        effectiveScale: rawScale,
+        mode: bp.mode,
+        baseU: bp.u,
+        baseLat: bp.lat,
+        baseYOff: bp.yOff,
+        anchorX,
+        anchorY,
+        anchorZ,
+        tanX: tan.x,
+        tanZ: tan.z,
+        sideX: side.x,
+        sideZ: side.z,
+        radius: bp.radius || 2.5,
+        spanLat: bp.spanLat || 8.0,
+        cruiseU: bp.cruiseU || 0.05,
+        speed: bp.speed || 0.5,
+        phase: i * 1.73,
+        tailPhaseAcc: i * 1.3,
+        prevX: anchorX,
+        prevY: anchorY,
+        prevZ: anchorZ
       });
-    });
+    }
+  }
 
-    // 구간별 연속 유도 별 아이템 배치!
-    // (A) 1구간 출발 직선 유도 별 4개
-    [0.032, 0.045, 0.058, 0.105].forEach(u => addStarAt(trackCurve.getPointAt(u), false));
+  function animateWildCreatureJoints(actor, dt, elapsed) {
+    const anim = actor.anim;
+    if (!anim) return;
+    const baseFreq = actor.isCetacean
+      ? (actor.effectiveScale >= 3.8 ? 1.75 : 2.65)
+      : (2.5 + (actor.spec.speed || 0.35) * 4.2);
+    actor.tailPhaseAcc += dt * baseFreq;
+    const t = actor.tailPhaseAcc;
+    const sh = actor.spec.shape;
 
-    // (B) 2구간 링 사이 곡선 유도 별 5개
-    [0.202, 0.238, 0.272, 0.308, 0.344].forEach(u => addStarAt(trackCurve.getPointAt(u), false));
+    if (actor.isCetacean) {
+      if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = Math.sin(t - 0.55) * 0.18;
+      if (anim.tailTipBone) anim.tailTipBone.rotation.x = Math.sin(t - 1.15) * 0.24;
+      if (anim.tailPivot) anim.tailPivot.rotation.x = Math.sin(t - 1.75) * 0.30;
+      if (anim.finL && anim.finR) {
+        const fz = 0.16 + Math.sin(t * 0.5) * 0.06;
+        anim.finL.rotation.z = fz;
+        anim.finR.rotation.z = -fz;
+      }
+    } else {
+      if (anim.tailPivot) {
+        if (actor.isHorizontalFluke) {
+          if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = Math.sin(t - 0.42) * 0.14;
+          anim.tailPivot.rotation.x = Math.sin(t - 1.25) * 0.28;
+        } else if (sh === 'manta' || sh === 'ray') {
+          anim.tailPivot.rotation.y = Math.sin(t * 0.6 - 0.8) * 0.08;
+        } else {
+          anim.tailPivot.rotation.y = Math.sin(t) * 0.28;
+        }
+      }
+      if (anim.finL && anim.finR) {
+        if (sh === 'manta' || sh === 'ray') {
+          const flap = Math.sin(t * 0.62) * (sh === 'manta' ? 0.26 : 0.19);
+          const pitch = Math.cos(t * 0.62) * 0.06;
+          anim.finL.rotation.set(pitch, 0, flap);
+          anim.finR.rotation.set(pitch, 0, -flap);
+          if (anim.wingTipL && anim.wingTipR) {
+            const tip = Math.sin(t * 0.62 - 0.92) * (sh === 'manta' ? 0.25 : 0.18);
+            anim.wingTipL.rotation.z = tip;
+            anim.wingTipR.rotation.z = -tip;
+          }
+        } else if (sh === 'turtle') {
+          const pAng = t * 0.52;
+          const lift = Math.sin(pAng) * 0.42;
+          const down = Math.cos(pAng) * 0.20;
+          anim.finL.rotation.set(down, -0.06, -lift);
+          anim.finR.rotation.set(down, 0.06, lift);
+        } else {
+          const flap = Math.sin(t * 0.82) * 0.22;
+          anim.finL.rotation.z = flap;
+          anim.finR.rotation.z = -flap;
+        }
+      }
+      if (anim.bell) {
+        const pw = Math.sin(t * 0.62);
+        const bs = anim.bellBaseScale || [1.14, 1.06, 1.14];
+        anim.bell.scale.set(bs[0] * (1 + pw * 0.10), bs[1] * (1 - pw * 0.11), bs[2] * (1 + pw * 0.10));
+      }
+      if (anim.spineBones && anim.spineBones.length >= 4) {
+        let prevTh = 0;
+        for (let b = 0; b < anim.spineBones.length; b++) {
+          const th = Math.sin(t * 0.85 - b * 1.05) * (0.04 + b * 0.05);
+          anim.spineBones[b].rotation.y = th - prevTh;
+          prevTh = th;
+        }
+      }
+    }
+  }
 
-    // (C) 3구간 산호 터널 & 침몰선 내부 보너스 별 6개
-    [0.405, 0.445, 0.588, 0.598, 0.614, 0.624].forEach(u => addStarAt(trackCurve.getPointAt(u), false));
+  function updateWildOceanEcosystem(dt, elapsed, fx, fz) {
+    if (window.Game && window.Game._bioSwimTimeUniform) {
+      window.Game._bioSwimTimeUniform.value = elapsed;
+    }
+    if (!wildMarineActors || wildMarineActors.length === 0) return;
 
-    // (D) 4구간 하이라이트! 해류 가속 터널 속 나선형 연속 별 14개 줄기! (다다다닥 연속 수집 쾌감!)
-    for (let s = 0; s < 14; s++) {
-      const us = 0.686 + (s / 13) * 0.142;
-      const pt = trackCurve.getPointAt(us);
-      const tan = trackCurve.getTangentAt(us).normalize();
-      const side = new THREE.Vector3().crossVectors(tan, up).normalize();
-      const spiralX = Math.sin(s * 0.65) * 1.45;
-      const spiralY = Math.cos(s * 0.65) * 0.75;
-      pt.addScaledVector(side, spiralX);
-      pt.y += spiralY;
-      addStarAt(pt, false);
+    const visSq = 152 * 152;
+    const sampleLast = Math.max(1, trackSamples.length - 1);
+
+    for (let i = 0; i < wildMarineActors.length; i++) {
+      const a = wildMarineActors[i];
+      const dx0 = a.anchorX - fx;
+      const dz0 = a.anchorZ - fz;
+      const shouldShow = (dx0 * dx0 + dz0 * dz0) <= visSq;
+      if (a.root.visible !== shouldShow) a.root.visible = shouldShow;
+      if (!shouldShow) continue;
+
+      let nx = a.anchorX;
+      let ny = a.anchorY;
+      let nz = a.anchorZ;
+
+      if (a.mode === 'orbit') {
+        const ang = elapsed * a.speed + a.phase;
+        const r2 = a.radius * (0.85 + 0.15 * Math.sin(ang * 2.0));
+        nx = a.anchorX + Math.cos(ang) * r2;
+        nz = a.anchorZ + Math.sin(ang) * r2;
+        ny = a.anchorY + Math.sin(elapsed * 1.4 + a.phase) * 0.28;
+      } else if (a.mode === 'hover') {
+        nx = a.anchorX + Math.sin(elapsed * a.speed + a.phase) * a.radius;
+        nz = a.anchorZ + Math.cos(elapsed * a.speed * 0.8 + a.phase) * a.radius;
+        ny = a.anchorY + Math.sin(elapsed * 1.15 + a.phase) * 0.52;
+      } else if (a.mode === 'glide_across') {
+        const cyc = elapsed * a.speed + a.phase;
+        const curLat = a.baseLat + Math.sin(cyc) * a.spanLat;
+        const alongWave = Math.cos(cyc * 0.5) * 6.5;
+        nx = (a.anchorX - a.sideX * a.baseLat) + a.sideX * curLat + a.tanX * alongWave;
+        nz = (a.anchorZ - a.sideZ * a.baseLat) + a.sideZ * curLat + a.tanZ * alongWave;
+        ny = a.anchorY + Math.sin(cyc * 1.3) * 0.45;
+      } else if (a.mode === 'cruise') {
+        const prog = ((elapsed * a.speed * 0.12 + a.phase * 0.1) % 1.0 + 1.0) % 1.0;
+        const pingPong = prog < 0.5 ? (prog * 2.0) : (2.0 - prog * 2.0);
+        const curU = clamp(a.baseU - a.cruiseU * 0.5 + pingPong * a.cruiseU, 0.01, 0.98);
+        const sIdx = clamp(Math.round(curU * sampleLast), 0, sampleLast);
+        const smp = trackSamples[sIdx];
+        const sSideX = -smp.horizTan.z;
+        const sSideZ = smp.horizTan.x;
+        const swayLat = a.baseLat + Math.sin(elapsed * 0.65 + a.phase) * 1.4;
+        nx = smp.pt.x + sSideX * swayLat;
+        nz = smp.pt.z + sSideZ * swayLat;
+        ny = clamp(smp.pt.y + a.baseYOff + Math.sin(elapsed * 1.2 + a.phase) * 0.42, -14.5, -1.35);
+      }
+
+      const vx = nx - a.prevX;
+      const vy = ny - a.prevY;
+      const vz = nz - a.prevZ;
+      a.prevX = nx;
+      a.prevY = ny;
+      a.prevZ = nz;
+      a.root.position.set(nx, ny, nz);
+
+      const hLen = Math.hypot(vx, vz);
+      if (hLen > 0.0004 && a.mode !== 'hover') {
+        const targetYaw = Math.atan2(vx, vz);
+        const diffY = wrapAngleSigned(targetYaw - a.root.rotation.y);
+        a.root.rotation.y += diffY * Math.min(1, dt * 5.5);
+        const targetPitch = clamp(-Math.atan2(vy, hLen) * 0.65, -0.32, 0.32);
+        a.root.rotation.x += (targetPitch - a.root.rotation.x) * Math.min(1, dt * 4.5);
+        const targetRoll = clamp(-diffY * 1.8, -0.35, 0.35);
+        a.root.rotation.z += (targetRoll - a.root.rotation.z) * Math.min(1, dt * 4.5);
+      } else if (a.mode === 'hover') {
+        a.root.rotation.y += dt * 0.25;
+        a.root.rotation.z = Math.sin(elapsed * 1.1 + a.phase) * 0.08;
+      }
+
+      animateWildCreatureJoints(a, dt, elapsed);
+    }
+  }
+
+  let podiumBackdropGroup = null;
+
+  function buildAuthenticStartAndFinishLandmarks(THREE) {
+    const up = new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3();
+    const w = app && app.world;
+
+    // 1) 출발 게이트 (u = 0.018): 산뜻한 산호·수중 석상 환영 관문
+    {
+      const sPt = trackCurve.getPointAt(0.018);
+      const sTanRaw = trackCurve.getTangentAt(0.018).normalize();
+      const sTan = new THREE.Vector3(sTanRaw.x, 0, sTanRaw.z).normalize();
+      side.crossVectors(sTan, up).normalize();
+      for (const sSign of [-1, 1]) {
+        const pillarLat = sSign * 9.85;
+        const px = sPt.x + side.x * pillarLat;
+        const pz = sPt.z + side.z * pillarLat;
+        const py = computeSeabedWorldY(sPt.y, pillarLat, 0.018);
+        if (w && w.underwaterBubbleSpring && w.underwaterBubbleSpring.monumentWrap) {
+          try {
+            const statueClone = stripLightsFromClone(w.underwaterBubbleSpring.monumentWrap.clone(true));
+            statueClone.position.set(px, py, pz);
+            statueClone.scale.setScalar(1.18);
+            statueClone.lookAt(sPt.x, py + 1.5, sPt.z);
+            riderScene.add(statueClone);
+          } catch (e) {}
+        }
+        if (w && typeof w._createDreamCrystalLotusGarden === 'function') {
+          const fam = REEF_FAMILIES[1];
+          w._createDreamCrystalLotusGarden(px - side.x * sSign * 0.5, py, pz - side.z * sSign * 0.5, fam.main, fam.sub, fam.accent, 1.55, riderScene, fam.rock);
+        }
+        if (w && typeof w._createReefBubbleVentStream === 'function') {
+          w._createReefBubbleVentStream(px, py + 0.4, pz, 1.20, riderScene, 'mulseom_rider');
+        }
+      }
     }
 
-    // (E) 4구간 끝 상승 해류 돌고래 수면 도약 점프대 & 공중 아치 별 3개!
-    const uJump = 0.852;
-    const jPos = trackCurve.getPointAt(uJump);
-    const jTan = trackCurve.getTangentAt(uJump).normalize();
-    const rampGrp = new THREE.Group();
-    const vortex = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.4, 2.0, 8.5, 24, 1, true),
+    // 2) 결승 직전 환영 축포 회랑 (u = 0.940, 0.952, 0.963): 좌우 대칭 진주 등불 기둥과 솟구치는 기포 분수!
+    const colGeo = new THREE.CylinderGeometry(0.26, 0.38, 3.6, 14);
+    const colMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0xbae6fd,
+      emissiveIntensity: 0.22,
+      roughness: 0.26
+    });
+    const lanternGeo = new THREE.SphereGeometry(0.46, 16, 14);
+    const lanternGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xfef9c3,
+      emissive: 0xfacc15,
+      emissiveIntensity: 0.62,
+      roughness: 0.14
+    });
+    const lanternMintMat = new THREE.MeshStandardMaterial({
+      color: 0xccfbf1,
+      emissive: 0x2dd4bf,
+      emissiveIntensity: 0.55,
+      roughness: 0.16
+    });
+
+    const approachUs = [0.940, 0.952, 0.963];
+    for (let a = 0; a < approachUs.length; a++) {
+      const uAp = approachUs[a];
+      const aPt = trackCurve.getPointAt(uAp);
+      const aTanRaw = trackCurve.getTangentAt(uAp).normalize();
+      const aTan = new THREE.Vector3(aTanRaw.x, 0, aTanRaw.z).normalize();
+      side.crossVectors(aTan, up).normalize();
+      for (const sSign of [-1, 1]) {
+        const lat = sSign * 9.35;
+        const ax = aPt.x + side.x * lat;
+        const az = aPt.z + side.z * lat;
+        const ay = computeSeabedWorldY(aPt.y, lat, uAp);
+
+        const pil = new THREE.Mesh(colGeo, colMat);
+        pil.position.set(ax, ay + 1.75, az);
+        riderScene.add(pil);
+
+        const orb = new THREE.Mesh(lanternGeo, a % 2 === 0 ? lanternGoldMat : lanternMintMat);
+        orb.position.set(ax, ay + 3.85, az);
+        riderScene.add(orb);
+
+        if (w && typeof w._createReefBubbleVentStream === 'function') {
+          w._createReefBubbleVentStream(ax, ay + 0.35, az, 1.45, riderScene, 'mulseom_rider');
+        }
+      }
+    }
+
+    // 3) [화려한 피날레 골인 대성문] 삼중 진주·산호·유체 오로라 대아치 & 황금 별왕관 크레스트 & 해저 진주 카펫 (u = 0.974)
+    const finU = 0.974;
+    const fPt = trackCurve.getPointAt(finU);
+    const fTanRaw = trackCurve.getTangentAt(finU).normalize();
+    const fTan = new THREE.Vector3(fTanRaw.x, 0, fTanRaw.z).normalize();
+    side.crossVectors(fTan, up).normalize();
+
+    finishArchPos = fPt.clone();
+    finishArchTan = fTan.clone();
+
+    // 양옆 대형 수중 분수 석상 + 화사한 연꽃 산호 화원
+    for (const sSign of [-1, 1]) {
+      const pillarLat = sSign * 9.65;
+      const px = fPt.x + side.x * pillarLat;
+      const pz = fPt.z + side.z * pillarLat;
+      const py = computeSeabedWorldY(fPt.y, pillarLat, finU);
+
+      if (w && w.underwaterBubbleSpring && w.underwaterBubbleSpring.monumentWrap) {
+        try {
+          const statueClone = stripLightsFromClone(w.underwaterBubbleSpring.monumentWrap.clone(true));
+          statueClone.position.set(px, py, pz);
+          statueClone.scale.setScalar(1.75);
+          statueClone.lookAt(fPt.x, py + 1.8, fPt.z);
+          riderScene.add(statueClone);
+        } catch (e) {}
+      }
+      if (w && typeof w._createDreamCrystalLotusGarden === 'function') {
+        const fam = REEF_FAMILIES[sSign < 0 ? 0 : 1];
+        w._createDreamCrystalLotusGarden(px - side.x * sSign * 0.6, py, pz - side.z * sSign * 0.6, fam.main, fam.sub, fam.accent, 2.05, riderScene, fam.rock);
+      }
+      if (w && typeof w._createReefBubbleVentStream === 'function') {
+        w._createReefBubbleVentStream(px, py + 0.4, pz, 1.75, riderScene, 'mulseom_rider');
+      }
+    }
+
+    const grandGate = new THREE.Group();
+    grandGate.position.copy(fPt);
+    grandGate.lookAt(fPt.clone().add(fTan));
+
+    const ivoryMarbleMat = new THREE.MeshStandardMaterial({
+      color: 0xfffdf9,
+      emissive: 0xe0f2fe,
+      emissiveIntensity: 0.24,
+      roughness: 0.22,
+      metalness: 0.06
+    });
+    const coralPinkMat = new THREE.MeshStandardMaterial({
+      color: 0xfda4af,
+      emissive: 0xfb7185,
+      emissiveIntensity: 0.30,
+      roughness: 0.24
+    });
+    const goldRoyalMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.58,
+      roughness: 0.14,
+      metalness: 0.35
+    });
+    const pearlGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfef9c3,
+      emissiveIntensity: 0.62,
+      roughness: 0.10,
+      metalness: 0.12
+    });
+    const mintGemMat = new THREE.MeshStandardMaterial({
+      color: 0x99f6e4,
+      emissive: 0x14b8a6,
+      emissiveIntensity: 0.48,
+      roughness: 0.16
+    });
+
+    // (A) 해저 바닥에 수놓아진 영롱한 진주·별모래 결승선 카펫 (수로 전체 폭 가로지름!)
+    const floorBandY = -3.38;
+    const carpetBar = new THREE.Mesh(
+      new THREE.BoxGeometry(17.4, 0.12, 1.35),
       new THREE.MeshBasicMaterial({
-        map: sharedConeStreakTex || null,
-        color: 0xa5f3fc,
+        color: 0xe0fafe,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.46,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    carpetBar.position.set(0, floorBandY, 0);
+    grandGate.add(carpetBar);
+
+    const tileGeo = new THREE.BoxGeometry(0.92, 0.14, 0.55);
+    for (let tIdx = -8; tIdx <= 8; tIdx++) {
+      const tile = new THREE.Mesh(tileGeo, tIdx % 2 === 0 ? goldRoyalMat : mintGemMat);
+      tile.position.set(tIdx * 0.98, floorBandY + 0.03, (tIdx % 2 === 0 ? -0.24 : 0.24));
+      grandGate.add(tile);
+    }
+
+    // (B) 좌우 나선형 트위스트 진주·산호 대원주 (x = ±8.65, 주행 방해 없는 안전 폭!)
+    const mainPillarGeo = new THREE.CylinderGeometry(0.42, 0.62, 5.2, 18);
+    const spiralBeadGeo = new THREE.SphereGeometry(0.16, 10, 8);
+    for (const sSign of [-1, 1]) {
+      const colX = sSign * 8.65;
+      const col = new THREE.Mesh(mainPillarGeo, ivoryMarbleMat);
+      col.position.set(colX, -1.0, 0);
+      grandGate.add(col);
+
+      const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.16, 12, 24), coralPinkMat);
+      baseRing.rotation.x = Math.PI * 0.5;
+      baseRing.position.set(colX, -3.35, 0);
+      grandGate.add(baseRing);
+
+      const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.14, 12, 24), goldRoyalMat);
+      capRing.rotation.x = Math.PI * 0.5;
+      capRing.position.set(colX, 1.55, 0);
+      grandGate.add(capRing);
+
+      // 기둥을 타고 올라가는 파스텔 산호·진주 나선 갈란드
+      for (let sp = 0; sp < 14; sp++) {
+        const spT = sp / 13;
+        const spAng = spT * Math.PI * 3.0 * sSign;
+        const spR = 0.58 - spT * 0.12;
+        const bead = new THREE.Mesh(spiralBeadGeo, sp % 2 === 0 ? coralPinkMat : pearlGlowMat);
+        bead.position.set(
+          colX + Math.cos(spAng) * spR,
+          -3.1 + spT * 4.5,
+          Math.sin(spAng) * spR
+        );
+        grandGate.add(bead);
+      }
+    }
+
+    // (C) 연속 곡선 입체 진주·산호 대아치 빔 + 안쪽 유체 프리즘 오로라 아치!
+    const archCurvePts = [];
+    const archSpanX = 8.65;
+    const archHeightY = 6.25;
+    const archBaseY = 1.45;
+    for (let k = 0; k <= 36; k++) {
+      const a = (k / 36) * Math.PI;
+      archCurvePts.push(new THREE.Vector3(Math.cos(a) * archSpanX, archBaseY + Math.sin(a) * archHeightY, 0));
+    }
+    const archCurve = new THREE.CatmullRomCurve3(archCurvePts);
+    const outerArchGeo = new THREE.TubeGeometry(archCurve, 48, 0.30, 14, false);
+    const outerArchMesh = new THREE.Mesh(outerArchGeo, ivoryMarbleMat);
+    grandGate.add(outerArchMesh);
+
+    const innerRibbonPts = [];
+    for (let k = 0; k <= 36; k++) {
+      const a = (k / 36) * Math.PI;
+      innerRibbonPts.push(new THREE.Vector3(Math.cos(a) * (archSpanX - 0.65), archBaseY + Math.sin(a) * (archHeightY - 0.55), 0));
+    }
+    const innerRibbonGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(innerRibbonPts), 48, 0.22, 14, false);
+    const innerAuroraMat = createAngelRingShaderMaterial(THREE, 0.8, 0.96);
+    const innerAuroraMesh = new THREE.Mesh(innerRibbonGeo, innerAuroraMat);
+    grandGate.add(innerAuroraMesh);
+
+    // 대아치 능선을 따라 촘촘하게 박힌 25개의 대형 황금·로즈·민트 보석 진주!
+    const archOrbGeo = new THREE.SphereGeometry(0.32, 14, 12);
+    for (let k = 0; k <= 24; k++) {
+      const a = (k / 24) * Math.PI;
+      const matPick = k % 3 === 0 ? goldRoyalMat : (k % 3 === 1 ? coralPinkMat : mintGemMat);
+      const orb = new THREE.Mesh(archOrbGeo, matPick);
+      const centerBoost = 1.0 + Math.sin(a) * 0.42;
+      orb.scale.setScalar(centerBoost);
+      orb.position.set(Math.cos(a) * (archSpanX + 0.38), archBaseY + Math.sin(a) * (archHeightY + 0.38), 0);
+      grandGate.add(orb);
+    }
+
+    // 아치 상단에서 우아하게 드리워진 스타라이트 진주 드롭 펜던트 6줄 (수영 통로 위쪽 공중에 영롱하게 반짝임!)
+    const dropAngles = [0.22, 0.34, 0.44, 0.56, 0.66, 0.78];
+    const starOctaGeo = new THREE.OctahedronGeometry(0.26, 0);
+    for (let d = 0; d < dropAngles.length; d++) {
+      const a = dropAngles[d] * Math.PI;
+      const topX = Math.cos(a) * (archSpanX - 0.65);
+      const topY = archBaseY + Math.sin(a) * (archHeightY - 0.65);
+      const dropLen = (d === 2 || d === 3) ? 1.45 : 1.05;
+      for (let b = 1; b <= 3; b++) {
+        const bd = new THREE.Mesh(spiralBeadGeo, pearlGlowMat);
+        bd.scale.setScalar(0.85);
+        bd.position.set(topX, topY - (b / 3) * (dropLen - 0.3), 0);
+        grandGate.add(bd);
+      }
+      const starGem = new THREE.Mesh(starOctaGeo, d % 2 === 0 ? goldRoyalMat : mintGemMat);
+      starGem.position.set(topX, topY - dropLen, 0);
+      grandGate.add(starGem);
+    }
+
+    // (D) 대아치 꼭대기 정점: 황금 별왕관 & 대형 진주 메달리온 크레스트!
+    finishKeystoneCrest = new THREE.Group();
+    finishKeystoneCrest.position.set(0, archBaseY + archHeightY + 0.55, 0);
+    const crestHalo = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.13, 14, 32), goldRoyalMat);
+    finishKeystoneCrest.add(crestHalo);
+    const crestPearl = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), pearlGlowMat);
+    finishKeystoneCrest.add(crestPearl);
+    const spireGeo = new THREE.ConeGeometry(0.22, 0.92, 6);
+    for (let s = 0; s < 7; s++) {
+      const sAng = ((s / 6) - 0.5) * Math.PI * 0.85;
+      const spire = new THREE.Mesh(spireGeo, s % 2 === 0 ? goldRoyalMat : coralPinkMat);
+      spire.position.set(Math.sin(sAng) * 1.32, Math.cos(sAng) * 1.32 + 0.15, 0);
+      spire.rotation.z = -sAng;
+      if (s === 3) spire.scale.set(1.35, 1.45, 1.35);
+      finishKeystoneCrest.add(spire);
+    }
+    grandGate.add(finishKeystoneCrest);
+
+    riderScene.add(grandGate);
+
+    // 4) [완주 시상식 전용 포토존 무대] 골인 직후(phase === 'result') 캐릭터 바로 뒤를 감싸는 황금 진주조개 제단 & 시상대 오로라 아치!
+    // 모바일 세로 화면(좁은 좌우 폭)에서도 캐릭터 양옆과 머리 뒤로 화려한 시상대 배경이 꽉 차게 찍히도록 정밀 설계!
+    podiumBackdropGroup = new THREE.Group();
+    const podiumCenter = fPt.clone().add(fTan.clone().multiplyScalar(2.05));
+    podiumBackdropGroup.position.copy(podiumCenter);
+    podiumBackdropGroup.lookAt(podiumCenter.clone().add(fTan));
+    podiumBackdropGroup.visible = false;
+
+    // 시상대 중앙 프레임 아치 (세로 화면 한눈에 쏙 들어오는 반경 2.75m 로열 진주·오로라 포토 아치!)
+    const podArchGeo = new THREE.TorusGeometry(2.72, 0.14, 20, 56, Math.PI);
+    const podArchMesh = new THREE.Mesh(podArchGeo, createAngelRingShaderMaterial(THREE, 2.2, 0.92));
+    podArchMesh.position.set(0, -0.35, 0);
+    podiumBackdropGroup.add(podArchMesh);
+
+    const podPearlGeo = new THREE.SphereGeometry(0.16, 12, 10);
+    for (let p = 0; p <= 14; p++) {
+      const pa = (p / 14) * Math.PI;
+      const po = new THREE.Mesh(podPearlGeo, p % 2 === 0 ? goldRoyalMat : pearlGlowMat);
+      po.scale.setScalar(p === 7 ? 1.55 : 1.0);
+      po.position.set(Math.cos(pa) * 2.95, -0.35 + Math.sin(pa) * 2.95, 0);
+      podiumBackdropGroup.add(po);
+    }
+
+    // 시상대 포토 아치 꼭대기 미니 왕관 별장식 (캐릭터 머리 바로 위 배경에 쏙 들어옴!)
+    const podCrownGrp = new THREE.Group();
+    podCrownGrp.position.set(0, 2.92, 0);
+    for (let c = -2; c <= 2; c++) {
+      const cCone = new THREE.Mesh(new THREE.ConeGeometry(0.14, c === 0 ? 0.62 : 0.44, 5), goldRoyalMat);
+      cCone.position.set(c * 0.24, 0.18, 0);
+      cCone.rotation.z = -c * 0.18;
+      podCrownGrp.add(cCone);
+    }
+    const podCrownBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.18), goldRoyalMat);
+    podCrownGrp.add(podCrownBase);
+    podiumBackdropGroup.add(podCrownGrp);
+
+    // 캐릭터 양옆(x = ±2.05m)에서 영롱한 진주를 품고 빛나는 한 쌍의 대형 분홍 진주조개 제단!
+    const clamShellGeo = new THREE.SphereGeometry(0.78, 18, 12);
+    for (const sSign of [-1, 1]) {
+      const clamGrp = new THREE.Group();
+      clamGrp.position.set(sSign * 2.05, -0.85, 0.35);
+      clamGrp.rotation.y = -sSign * 0.32;
+
+      const botShell = new THREE.Mesh(clamShellGeo, coralPinkMat);
+      botShell.scale.set(1.12, 0.24, 0.95);
+      clamGrp.add(botShell);
+
+      const topShell = new THREE.Mesh(clamShellGeo, coralPinkMat);
+      topShell.scale.set(1.12, 0.24, 0.95);
+      topShell.position.set(0, 0.36, -0.32);
+      topShell.rotation.x = -0.92;
+      clamGrp.add(topShell);
+
+      const innerPearl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), pearlGlowMat);
+      innerPearl.position.set(0, 0.22, 0.05);
+      clamGrp.add(innerPearl);
+
+      podiumBackdropGroup.add(clamGrp);
+    }
+
+    // 1위 챔피언 전용 황금 윤슬 아우라 후광판 (1위 달성 시 더욱 찬란하게 점등!)
+    finishChampionHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.6, 7.6),
+      new THREE.MeshBasicMaterial({
+        map: sharedAngelHaloTex || null,
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.48,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false
       })
     );
-    rampGrp.add(vortex);
-    rampGrp.position.copy(jPos);
-    riderScene.add(rampGrp);
+    finishChampionHalo.position.set(0, 0.85, -0.25);
+    finishChampionHalo.visible = false;
+    podiumBackdropGroup.add(finishChampionHalo);
 
-    jumpRamp = {
-      pos: jPos.clone(),
-      vortex,
-      triggered: false
-    };
+    // 시상대 주변을 둥실둥실 수놓는 44개의 황금·진주·민트 축포 스파클 입자!
+    const spCount = 44;
+    const spPos = new Float32Array(spCount * 3);
+    const spCol = new Float32Array(spCount * 3);
+    finishStageParticleMeta = new Float32Array(spCount * 4); // [bx, by, bz, spd]
+    const spPalette = [new THREE.Color('#fef08a'), new THREE.Color('#ffffff'), new THREE.Color('#99f6e4'), new THREE.Color('#fbcfe8')];
+    for (let i = 0; i < spCount; i++) {
+      const bx = (Math.random() - 0.5) * 6.8;
+      const by = -1.6 + Math.random() * 5.2;
+      const bz = -1.2 + Math.random() * 3.6;
+      finishStageParticleMeta[i * 4] = bx;
+      finishStageParticleMeta[i * 4 + 1] = by;
+      finishStageParticleMeta[i * 4 + 2] = bz;
+      finishStageParticleMeta[i * 4 + 3] = 0.45 + Math.random() * 0.75;
+      spPos[i * 3] = bx;
+      spPos[i * 3 + 1] = by;
+      spPos[i * 3 + 2] = bz;
+      const c = spPalette[i % spPalette.length];
+      spCol[i * 3] = c.r;
+      spCol[i * 3 + 1] = c.g;
+      spCol[i * 3 + 2] = c.b;
+    }
+    const spGeo = new THREE.BufferGeometry();
+    spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+    spGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
+    finishStageParticles = new THREE.Points(
+      spGeo,
+      new THREE.PointsMaterial({
+        size: 0.24,
+        map: sharedGlassBubbleTex || sharedBubbleTex || null,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    podiumBackdropGroup.add(finishStageParticles);
 
-    // 공중 포물선 궤적을 따라 떠 있는 하늘 왕별 3개!
-    [7.5, 13.5, 19.5].forEach((fwdDist, idx) => {
-      const skyPt = jPos.clone().addScaledVector(jTan, fwdDist);
-      skyPt.y = idx === 1 ? 3.2 : 1.9;
-      addStarAt(skyPt, idx === 1);
-    });
+    riderScene.add(podiumBackdropGroup);
 
-    totalStarCount = trackStars.length;
-
-    // 3구간 & 2구간 후반 정품 레이스 해파리 장애물 7마리
-    [0.34, 0.46, 0.50, 0.54, 0.56, 0.64, 0.92].forEach((uj, idx) => {
-      const jBase = trackCurve.getPointAt(uj);
-      const jTan = trackCurve.getTangentAt(uj).normalize();
-      const jSide = new THREE.Vector3().crossVectors(jTan, up).normalize();
-      const lateral = ((idx % 2 === 0) ? 1 : -1) * (2.0 + (idx % 3) * 0.8);
-      const pos = jBase.clone().addScaledVector(jSide, lateral);
-
-      const jellyBuilt = createAuthenticJellyfish(THREE, idx);
-      jellyBuilt.group.position.copy(pos);
-      riderScene.add(jellyBuilt.group);
-
-      jellyObstacles.push({
-        basePos: pos.clone(),
-        group: jellyBuilt.group,
-        anim: jellyBuilt.anim,
-        radius: 1.48,
-        phase: idx * 1.15,
-        hitCooldown: 0
-      });
-    });
+    if (w && Array.isArray(w.seaweeds)) {
+      riderSwayEntries = w.seaweeds.filter(s => s && s.spaceId === 'mulseom_rider');
+    }
   }
 
   function buildAmbientWaterParticles(THREE) {
-    const bCount = 320;
+    // 1) 먼 바다 공간의 은은한 미세 부유 기포
+    const bCount = 64;
     const bPos = new Float32Array(bCount * 3);
     for (let i = 0; i < bCount; i++) {
-      bPos[i * 3] = (Math.random() - 0.5) * 84;
-      bPos[i * 3 + 1] = -16 + Math.random() * 15.5;
-      bPos[i * 3 + 2] = (Math.random() - 0.5) * 84;
+      bPos[i * 3] = (Math.random() - 0.5) * 86;
+      bPos[i * 3 + 1] = -16 + Math.random() * 14.5;
+      bPos[i * 3 + 2] = (Math.random() - 0.5) * 86;
     }
     const bGeo = new THREE.BufferGeometry();
     bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
     ambientBubbles = new THREE.Points(
       bGeo,
       new THREE.PointsMaterial({
-        size: 0.42,
-        map: sharedBubbleTex || null,
+        size: 0.18,
+        map: sharedGlassBubbleTex || sharedBubbleTex || null,
         transparent: true,
-        alphaTest: 0.02,
-        opacity: 0.78,
+        alphaTest: 0.01,
+        opacity: 0.38,
         depthWrite: false
       })
     );
     riderScene.add(ambientBubbles);
 
-    const sCount = 360;
-    const sPos = new Float32Array(sCount * 3);
-    for (let i = 0; i < sCount; i++) {
-      sPos[i * 3] = (Math.random() - 0.5) * 90;
-      sPos[i * 3 + 1] = -17 + Math.random() * 16.5;
-      sPos[i * 3 + 2] = (Math.random() - 0.5) * 90;
-    }
-    const sGeo = new THREE.BufferGeometry();
-    sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
-    ambientSnow = new THREE.Points(
-      sGeo,
-      new THREE.PointsMaterial({
-        size: 0.19,
-        map: sharedBubbleTex || null,
-        color: 0xe0fafe,
-        transparent: true,
-        alphaTest: 0.02,
-        opacity: 0.62,
-        depthWrite: false
-      })
-    );
-    riderScene.add(ambientSnow);
-  }
-
-  function build3DBoostEffects(THREE) {
-    boostVortexGroup = new THREE.Group();
-    boostVortexGroup.visible = false;
-
-    const outerConeGeo = new THREE.ConeGeometry(1.75, 5.2, 24, 1, true);
-    outerConeGeo.rotateX(-Math.PI / 2);
-    outerConeGeo.translate(0, 0.1, -1.9);
-    const outerCone = new THREE.Mesh(
-      outerConeGeo,
-      new THREE.MeshBasicMaterial({
-        map: sharedConeStreakTex || null,
-        color: 0x67e8f9,
-        transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    );
-
-    const innerConeGeo = new THREE.ConeGeometry(1.05, 4.2, 20, 1, true);
-    innerConeGeo.rotateX(-Math.PI / 2);
-    innerConeGeo.translate(0, 0.1, -1.5);
-    const innerCone = new THREE.Mesh(
-      innerConeGeo,
-      new THREE.MeshBasicMaterial({
-        map: sharedConeStreakTex || null,
-        color: 0xfef08a,
-        transparent: true,
-        opacity: 0.78,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    );
-
-    boostVortexGroup.add(outerCone, innerCone);
-    boostVortexGroup.userData = { outerCone, innerCone };
-    mountRig.add(boostVortexGroup);
-
-    boostStreamersGroup = new THREE.Group();
-    boostStreamersGroup.visible = false;
-    boostStreamerItems = [];
-    const streakGeo = new THREE.CylinderGeometry(0.025, 0.055, 5.5, 6);
-    streakGeo.rotateX(Math.PI / 2);
-    for (let i = 0; i < 22; i++) {
-      const ang = (i / 22) * Math.PI * 2;
-      const rad = 2.6 + (i % 3) * 1.15;
-      const m = new THREE.Mesh(
-        streakGeo,
-        new THREE.MeshBasicMaterial({
-          color: i % 3 === 0 ? 0xfef08a : 0xa5f3fc,
+    // 2) 수영할 때 내 양옆과 위아래로 자연스럽게 떠오르며 사르르 스쳐 지나가는 투명 유리 물방울 (정면 시야 중앙 반경 1.9m는 깨끗하게 비움!)
+    const makeStreamLayer = (count, ptSize, ptOpacity) => {
+      const pos = new Float32Array(count * 3);
+      const meta = new Float32Array(count * 5); // [baseX, y, z, riseSpd, phase]
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 1.95 + Math.random() * 9.8;
+        const lx = Math.cos(ang) * rad;
+        const ly = (Math.random() - 0.45) * 9.2;
+        const lz = -8.0 + Math.random() * 34.0;
+        meta[i * 5] = lx;
+        meta[i * 5 + 1] = ly;
+        meta[i * 5 + 2] = lz;
+        meta[i * 5 + 3] = 0.45 + Math.random() * 0.75;
+        meta[i * 5 + 4] = Math.random() * Math.PI * 2;
+        pos[i * 3] = lx;
+        pos[i * 3 + 1] = ly;
+        pos[i * 3 + 2] = lz;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(
+        geo,
+        new THREE.PointsMaterial({
+          size: ptSize,
+          map: sharedGlassBubbleTex || sharedBubbleTex || null,
+          color: 0xffffff,
           transparent: true,
-          opacity: 0.65,
-          blending: THREE.AdditiveBlending,
+          alphaTest: 0.01,
+          opacity: ptOpacity,
           depthWrite: false
         })
       );
-      const zOff = -Math.random() * 18;
-      m.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.75, zOff);
-      boostStreamersGroup.add(m);
-      boostStreamerItems.push({ mesh: m, z: zOff, speed: 34 + (i % 4) * 7 });
-    }
-    riderScene.add(boostStreamersGroup);
+      pts.frustumCulled = false;
+      riderScene.add(pts);
+      return { pts, meta };
+    };
+
+    const smallLayer = makeStreamLayer(42, 0.20, 0.56);
+    naturalSmallBubbles = smallLayer.pts;
+    naturalSmallMeta = smallLayer.meta;
+
+    const medLayer = makeStreamLayer(22, 0.36, 0.62);
+    naturalMedBubbles = medLayer.pts;
+    naturalMedMeta = medLayer.meta;
   }
 
-  // 물 원형 링 통과 순간 물방울이 사방으로 팡! 터지는 스플래시 효과
-  function spawnWaterRingSplash(pos, count = 26, isPerfect = false) {
+  function updateNaturalStreamBubbles(dt, elapsed) {
+    const isActiveRace = Boolean(race && (phase === 'countdown' || phase === 'racing' || phase === 'finish_cine' || phase === 'paused'));
+    const anchorPos = isActiveRace ? race.pos : (mountRig ? mountRig.position : null);
+    if (!anchorPos) return;
+    const anchorYaw = isActiveRace ? race.yaw : 0;
+    const swimSpd = (race && (phase === 'racing' || phase === 'finish_cine')) ? race.speed : 0.6;
+
+    const stepLayer = (pts, meta, spdMul) => {
+      if (!pts || !meta) return;
+      pts.position.copy(anchorPos);
+      pts.rotation.set(0, anchorYaw, 0);
+      const attr = pts.geometry.attributes.position;
+      const arr = attr.array;
+      const n = meta.length / 5;
+      for (let i = 0; i < n; i++) {
+        const b = i * 5;
+        let ly = meta[b + 1] + meta[b + 3] * dt;
+        let lz = meta[b + 2] - swimSpd * spdMul * dt;
+        if (ly > 5.0) ly = -4.6;
+        if (lz < -9.5) {
+          lz += 35.5;
+          ly = (Math.random() - 0.45) * 9.0;
+        }
+        meta[b + 1] = ly;
+        meta[b + 2] = lz;
+        const ph = meta[b + 4];
+        arr[i * 3] = meta[b] + Math.sin(elapsed * 1.9 + ph) * 0.24;
+        arr[i * 3 + 1] = ly;
+        arr[i * 3 + 2] = lz;
+      }
+      attr.needsUpdate = true;
+    };
+
+    stepLayer(naturalSmallBubbles, naturalSmallMeta, 0.72);
+    stepLayer(naturalMedBubbles, naturalMedMeta, 0.86);
+  }
+
+  function buildHydroSlipstreamEffects(THREE) {
+    hydroSlipstreamGroup = new THREE.Group();
+    hydroSlipstreamGroup.visible = false;
+
+    const slipGeo = new THREE.ConeGeometry(1.52, 4.2, 26, 1, true);
+    slipGeo.rotateX(Math.PI / 2);
+    slipGeo.translate(0, 0.14, 0.42);
+    const slipShell = new THREE.Mesh(
+      slipGeo,
+      new THREE.MeshBasicMaterial({
+        map: sharedSlipstreamTex || null,
+        color: 0xa5f3fc,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    const innerGeo = new THREE.ConeGeometry(1.12, 3.2, 22, 1, true);
+    innerGeo.rotateX(Math.PI / 2);
+    innerGeo.translate(0, 0.14, 0.55);
+    const innerShell = new THREE.Mesh(
+      innerGeo,
+      new THREE.MeshBasicMaterial({
+        map: sharedSlipstreamTex || null,
+        color: 0x99f6e4,
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    hydroSlipstreamGroup.add(slipShell, innerShell);
+    hydroSlipstreamGroup.userData = { slipShell, innerShell };
+    mountRig.add(hydroSlipstreamGroup);
+  }
+
+  // 수중 질주(부스터) 발동 시 유체 굴절 셰이더 기반의 입체 물결 파문 고리 생성!
+  function spawnShockwaveBubbleRing(pos, yaw, colorHex = 0x7dd3fc, scaleMul = 1.0) {
     if (!riderScene || !window.THREE) return;
     const THREE = window.THREE;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + Math.random() * 0.25;
-      const spd = 4.8 + Math.random() * (isPerfect ? 9.5 : 6.5);
-      const col = isPerfect && i % 2 === 0 ? 0xfef08a : 0xe0fafe;
+    const geo = sharedAngelTorusGeo || sharedRingGeo;
+    if (!geo) return;
+    const mat = createAngelRingShaderMaterial(THREE, Math.random() * 6.28, 0.85);
+    const ring = new THREE.Mesh(geo, mat);
+    ring.position.set(pos.x - Math.sin(yaw) * 0.65, pos.y + 0.12, pos.z - Math.cos(yaw) * 0.65);
+    ring.rotation.y = yaw;
+    ring.scale.setScalar(0.38 * scaleMul);
+    riderScene.add(ring);
+    shockwaveRings.push({
+      mesh: ring,
+      isShaderRing: true,
+      life: 0.52,
+      maxLife: 0.52,
+      growRate: 3.6 * scaleMul
+    });
+  }
+
+  // 수중 질주(부스터) 중 양쪽 지느러미·꼬리 끝에서 나선형(더블 헬릭스)으로 휘감기며 뿜어져 나오는 유리 물방울 소용돌이!
+  function spawnHelixBoostBubbles(pos, yaw, pitch, elapsed, isFullBoost) {
+    if (!riderScene || !window.THREE) return;
+    const THREE = window.THREE;
+    const fwdX = Math.sin(yaw);
+    const fwdZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+
+    const strands = isFullBoost ? 2 : 1;
+    const helixR = isFullBoost ? 0.68 : 0.45;
+    const spinSpeed = isFullBoost ? 17.5 : 12.0;
+
+    for (let s = 0; s < strands; s++) {
+      const ang = elapsed * spinSpeed + s * Math.PI;
+      const localX = Math.cos(ang) * helixR;
+      const localY = Math.sin(ang) * helixR * 0.78;
+
       const mat = new THREE.SpriteMaterial({
-        map: sharedBubbleTex || null,
-        color: col,
+        map: sharedGlassBubbleTex || sharedBubbleTex || null,
+        color: s === 0 ? 0x99f6e4 : 0xe0fafe,
         transparent: true,
-        opacity: 0.94,
+        opacity: isFullBoost ? 0.82 : 0.58,
         depthWrite: false
       });
       const sp = new THREE.Sprite(mat);
-      const sz = (isPerfect ? 0.38 : 0.28) + Math.random() * 0.25;
+      const sz = (isFullBoost ? 0.18 : 0.13) + Math.random() * 0.12;
       sp.scale.set(sz, sz, 1);
-      sp.position.copy(pos);
+
+      sp.position.set(
+        pos.x - fwdX * 1.05 + rightX * localX,
+        pos.y + 0.08 + localY + Math.sin(pitch) * 0.4,
+        pos.z - fwdZ * 1.05 + rightZ * localX
+      );
       riderScene.add(sp);
+
+      // 접선 방향 회전력 + 부력 상승으로 아름다운 스크류 물방울 궤적 유지!
+      const tangX = -Math.sin(ang) * 1.35;
+      const tangY = Math.cos(ang) * 1.05;
       bubbleSprites.push({
         sprite: sp,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        vz: (Math.random() - 0.5) * 4.5,
-        life: 0.58 + Math.random() * 0.22
+        vx: rightX * tangX - fwdX * 1.8,
+        vy: tangY + 0.55,
+        vz: rightZ * tangX - fwdZ * 1.8,
+        life: isFullBoost ? 0.48 : 0.34,
+        baseOpacity: isFullBoost ? 0.82 : 0.58
       });
     }
   }
 
-  // 별 획득 순간 십자 반짝임 스파크 효과
-  function spawnStarSparkles(pos, count = 10) {
-    if (!riderScene || !window.THREE) return;
-    const THREE = window.THREE;
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: sharedSparkTex || sharedBubbleTex || null,
-        color: i % 2 === 0 ? 0xffffff : 0xfef08a,
-        transparent: true,
-        opacity: 1.0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const sp = new THREE.Sprite(mat);
-      const sz = 0.45 + Math.random() * 0.45;
-      sp.scale.set(sz, sz, 1);
-      sp.position.copy(pos);
-      const a = Math.random() * Math.PI * 2;
-      const spd = 3.2 + Math.random() * 6.0;
-      riderScene.add(sp);
-      starSparkSprites.push({
-        sprite: sp,
-        vx: Math.cos(a) * spd,
-        vy: (Math.random() - 0.2) * 5.5,
-        vz: Math.sin(a) * spd,
-        life: 0.48 + Math.random() * 0.2
-      });
-    }
-  }
-
-  function spawnShockwaveBubbleRing(pos, yaw, colorHex = 0x7dd3fc, scaleMul = 1.0) {
-    if (!riderScene || !window.THREE || !sharedRingGeo) return;
-    const THREE = window.THREE;
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.86,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    const ring = new THREE.Mesh(sharedRingGeo, mat);
-    ring.position.set(pos.x - Math.sin(yaw) * 0.8, pos.y + 0.1, pos.z - Math.cos(yaw) * 0.8);
-    ring.rotation.y = yaw;
-    ring.scale.setScalar(0.45 * scaleMul);
-    riderScene.add(ring);
-    shockwaveRings.push({ mesh: ring, life: 0.46, maxLife: 0.46, growRate: 5.2 * scaleMul });
-  }
-
-  function spawnRoundWaterBubbles(pos, yaw, count, isBoost, isCarving) {
+  function spawnSwimBubbles(pos, yaw, roll, count, isBoost, isCarving) {
     if (!riderScene || !window.THREE) return;
     const THREE = window.THREE;
     const sinY = Math.sin(yaw);
     const cosY = Math.cos(yaw);
     for (let i = 0; i < count; i++) {
-      const sideOff = (Math.random() - 0.5) * (isCarving ? 1.5 : 0.9);
-      const col = isBoost ? (i % 2 === 0 ? 0xfef08a : 0x7dd3fc) : 0xe0fafe;
+      const finTip = isCarving ? ((i % 2 === 0 ? 1 : -1) * 0.68) : ((Math.random() - 0.5) * 0.55);
       const mat = new THREE.SpriteMaterial({
-        map: sharedBubbleTex || null,
-        color: col,
+        map: sharedGlassBubbleTex || sharedBubbleTex || null,
+        color: 0xffffff,
         transparent: true,
-        opacity: isBoost ? 0.90 : 0.65,
+        opacity: 0.48,
         depthWrite: false
       });
       const sp = new THREE.Sprite(mat);
-      const sz = (isBoost ? 0.28 : 0.18) + Math.random() * 0.20;
+      const sz = 0.11 + Math.random() * 0.09;
       sp.scale.set(sz, sz, 1);
       sp.position.set(
-        pos.x - sinY * 1.25 + cosY * sideOff,
-        pos.y + (Math.random() - 0.4) * 0.45,
-        pos.z - cosY * 1.25 - sinY * sideOff
+        pos.x - sinY * 1.15 + cosY * finTip,
+        pos.y + Math.sin(roll) * finTip * 0.3 + (Math.random() - 0.4) * 0.24,
+        pos.z - cosY * 1.15 - sinY * finTip
       );
       riderScene.add(sp);
       bubbleSprites.push({
         sprite: sp,
-        vx: (Math.random() - 0.5) * 0.6,
-        vy: 0.8 + Math.random() * 1.0,
-        vz: (Math.random() - 0.5) * 0.6,
-        life: isBoost ? 0.52 : 0.40
+        vx: (Math.random() - 0.5) * 0.32,
+        vy: 0.55 + Math.random() * 0.65,
+        vz: (Math.random() - 0.5) * 0.32,
+        life: 0.34,
+        baseOpacity: 0.48
       });
+    }
+  }
+
+  function spawnWallSplashBubbles(pos, count = 10) {
+    if (!riderScene || !window.THREE) return;
+    const THREE = window.THREE;
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: sharedBubbleTex || null,
+        color: 0xe0fafe,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(mat);
+      const sz = 0.20 + Math.random() * 0.20;
+      sp.scale.set(sz, sz, 1);
+      sp.position.copy(pos);
+      const a = Math.random() * Math.PI * 2;
+      const spd = 2.4 + Math.random() * 4.0;
+      riderScene.add(sp);
+      bubbleSprites.push({
+        sprite: sp,
+        vx: Math.cos(a) * spd,
+        vy: 0.8 + Math.random() * 2.8,
+        vz: Math.sin(a) * spd,
+        life: 0.44 + Math.random() * 0.16
+      });
+    }
+  }
+
+  function syncOceanAtmosphereByProgress(u) {
+    if (!riderScene || !colCurBg) return;
+    const caveT = computeCaveDarknessFactor(u);
+
+    colCurBg.copy(colDayBg).lerp(colCaveBg, caveT);
+    riderScene.background = colCurBg;
+    if (riderScene.fog) {
+      riderScene.fog.color.copy(colCurBg);
+      riderScene.fog.near = 68 * (1 - caveT) + 34 * caveT;
+      riderScene.fog.far = 224 * (1 - caveT) + 136 * caveT;
+    }
+    if (riderFarFloorMat) {
+      riderFarFloorMat.color.copy(colDayFloor).lerp(colCaveFloor, caveT);
+    }
+    if (riderDomeMesh && riderDomeMesh.material) {
+      riderDomeMesh.material.color.copy(colDayDome).lerp(colCaveDome, caveT);
+    }
+    if (surfaceWaterMat1) {
+      surfaceWaterMat1.opacity = 0.42 * (1 - caveT * 0.72);
+    }
+    if (surfaceWaterMat2) {
+      surfaceWaterMat2.opacity = 0.26 * (1 - caveT * 0.75);
+    }
+    if (riderAmbientLight) {
+      riderAmbientLight.intensity = 0.28 * (1 - caveT) + 0.12 * caveT;
+    }
+    if (riderHemiLight) {
+      riderHemiLight.color.copy(colDayHemiSky).lerp(colCaveHemiSky, caveT);
+      riderHemiLight.groundColor.copy(colDayHemiGnd).lerp(colCaveHemiGnd, caveT);
+      riderHemiLight.intensity = 0.30 * (1 - caveT) + 0.21 * caveT;
+    }
+    if (riderSunLight) {
+      riderSunLight.color.copy(colDaySun).lerp(colCaveSun, caveT);
+      riderSunLight.intensity = 0.44 * (1 - caveT) + 0.18 * caveT;
     }
   }
 
@@ -3352,7 +5004,12 @@
         shockwaveRings.splice(i, 1);
       } else {
         r.mesh.scale.setScalar(r.mesh.scale.x + r.growRate * dt);
-        r.mesh.material.opacity = clamp((r.life / r.maxLife) * 0.85, 0, 1);
+        const fade = clamp(r.life / r.maxLife, 0, 1);
+        if (r.isShaderRing && r.mesh.material.uniforms) {
+          r.mesh.material.uniforms.uOpacityMul.value = fade * 0.85;
+        } else {
+          r.mesh.material.opacity = fade * 0.65;
+        }
       }
     }
 
@@ -3367,67 +5024,136 @@
         b.sprite.position.x += b.vx * dt;
         b.sprite.position.y += b.vy * dt;
         b.sprite.position.z += b.vz * dt;
-        b.sprite.material.opacity = clamp(b.life * 1.6, 0, 0.92);
+        const maxOp = b.baseOpacity || 0.75;
+        b.sprite.material.opacity = clamp(b.life * 2.2, 0, maxOp);
       }
     }
 
-    for (let i = starSparkSprites.length - 1; i >= 0; i--) {
-      const s = starSparkSprites[i];
-      s.life -= dt;
-      if (s.life <= 0) {
-        if (s.sprite.parent) s.sprite.parent.remove(s.sprite);
-        s.sprite.material.dispose();
-        starSparkSprites.splice(i, 1);
-      } else {
-        s.sprite.position.x += s.vx * dt;
-        s.sprite.position.y += s.vy * dt;
-        s.sprite.position.z += s.vz * dt;
-        const sc = s.sprite.scale.x * (1 + dt * 1.4);
-        s.sprite.scale.set(sc, sc, 1);
-        s.sprite.material.opacity = clamp(s.life * 2.1, 0, 1);
+    if (floorCausticMat1 && floorCausticMat1.map) {
+      floorCausticMat1.map.offset.x = (elapsed * 0.028) % 1;
+      floorCausticMat1.map.offset.y = (elapsed * 0.042) % 1;
+    }
+    if (floorCausticMat2 && floorCausticMat2.map) {
+      floorCausticMat2.map.offset.x = -(elapsed * 0.024) % 1;
+      floorCausticMat2.map.offset.y = (elapsed * 0.032) % 1;
+    }
+    if (surfaceWaterMat1 && surfaceWaterMat1.map) {
+      surfaceWaterMat1.map.offset.x = (elapsed * 0.018) % 1;
+      surfaceWaterMat1.map.offset.y = (elapsed * 0.026) % 1;
+    }
+    if (surfaceWaterMat2 && surfaceWaterMat2.map) {
+      surfaceWaterMat2.map.offset.x = -(elapsed * 0.022) % 1;
+      surfaceWaterMat2.map.offset.y = (elapsed * 0.019) % 1;
+    }
+
+    // [60프레임 최적화] 가시거리(105m) 밖 동적 미역·말미잘·기포 자동 visible=false 컬링!
+    const focusPos = (race && race.pos) ? race.pos : (riderCamera ? riderCamera.position : null);
+    const fx = focusPos ? focusPos.x : 0;
+    const fz = focusPos ? focusPos.z : 0;
+    const visCullSq = 105 * 105;
+    const animCullSq = 74 * 74;
+    const swellT = elapsed * 0.85;
+
+    for (let i = 0; i < riderKelpEntries.length; i++) {
+      const kp = riderKelpEntries[i];
+      if (!kp || !kp.root) continue;
+      const dx = kp.x - fx;
+      const dz = kp.z - fz;
+      const d2 = dx * dx + dz * dz;
+      const shouldShow = d2 <= visCullSq;
+      if (kp.root.visible !== shouldShow) kp.root.visible = shouldShow;
+      if (!shouldShow || d2 > animCullSq || !kp.stalks) continue;
+
+      const spatialLag = kp.x * 0.075 + kp.z * 0.055;
+      const baseT = elapsed * (kp.speed || 1.0) + (kp.phase || 0) + spatialLag;
+      const leanZ = Math.sin(swellT * 0.9 + spatialLag) * 0.07;
+      const leanX = Math.cos(swellT * 0.76 - spatialLag) * 0.048;
+
+      let partRotX = 0;
+      let partRotZ = 0;
+      if (d2 < 5.0 * 5.0) {
+        const dist = Math.max(0.1, Math.sqrt(d2));
+        const pushFactor = (1 - dist / 5.0) * 0.36;
+        partRotZ = -(dx / dist) * pushFactor;
+        partRotX = (dz / dist) * pushFactor;
+      }
+
+      for (let s = 0; s < kp.stalks.length; s++) {
+        const st = kp.stalks[s];
+        const wAng = baseT + st.offset;
+        st.seg1.rotation.z = leanZ * 0.6 + Math.sin(wAng) * 0.13 + partRotZ * 0.65;
+        st.seg1.rotation.x = leanX * 0.6 + Math.cos(wAng * 0.77) * 0.08 + partRotX * 0.65;
+        st.seg2.rotation.z = leanZ * 0.9 + Math.sin(wAng - 0.92) * 0.20 + partRotZ;
+        st.seg2.rotation.x = leanX * 0.9 + Math.cos(wAng * 0.77 - 0.92) * 0.115 + partRotX;
+        st.seg3.rotation.z = leanZ * 1.15 + Math.sin(wAng - 1.85) * 0.26 + partRotZ * 1.25;
+        st.seg3.rotation.x = leanX * 1.15 + Math.cos(wAng * 0.77 - 1.85) * 0.14 + partRotX * 1.25;
       }
     }
 
-    if (seabedCausticsMat && seabedCausticsMat.map) {
-      seabedCausticsMat.map.offset.x = (elapsed * 0.035) % 1;
-      seabedCausticsMat.map.offset.y = (elapsed * 0.055) % 1;
+    for (let i = 0; i < riderSwayEntries.length; i++) {
+      const sw = riderSwayEntries[i];
+      if (!sw) continue;
+      const swGrp = sw.group || sw.root || sw.mesh;
+      if (!swGrp) continue;
+      const dx = sw.x - fx;
+      const dz = sw.z - fz;
+      const d2 = dx * dx + dz * dz;
+      const shouldShow = d2 <= visCullSq;
+      if (swGrp.visible !== shouldShow) swGrp.visible = shouldShow;
+      if (!shouldShow || d2 > animCullSq) continue;
+
+      if (sw.isBubbleVent && Array.isArray(sw.bubbles)) {
+        for (let bIdx = 0; bIdx < sw.bubbles.length; bIdx++) {
+          const b = sw.bubbles[bIdx];
+          const curH = (b.baseH + elapsed * b.riseSpeed) % b.maxH;
+          b.mesh.position.y = curH;
+          b.mesh.position.x = b.baseX + Math.sin(elapsed * 2.1 + b.phase + curH * 0.65) * 0.15;
+          b.mesh.position.z = b.baseZ + Math.cos(elapsed * 1.85 + b.phase + curH * 0.65) * 0.15;
+        }
+        continue;
+      }
+
+      const w1 = elapsed * (sw.speed || 1.1) + (sw.phase || 0);
+      swGrp.rotation.z = Math.sin(w1) * 0.11;
+      swGrp.rotation.x = Math.cos(w1 * 0.82) * 0.07;
     }
-    for (let i = 0; i < swayingKelps.length; i++) {
-      const kp = swayingKelps[i];
-      kp.group.rotation.z = Math.sin(elapsed * 1.8 + kp.phase) * 0.14;
-      kp.group.rotation.x = Math.cos(elapsed * 1.4 + kp.phase) * 0.08;
+
+    // 자연스럽게 스쳐 지나가는 투명 유리 물방울 + 엔젤링 물고리 + 물섬 자유 유영 해양 생태계 업데이트
+    updateNaturalStreamBubbles(dt, elapsed);
+    updateAngelBubbleRings(dt, elapsed, fx, fz);
+    updateWildOceanEcosystem(dt, elapsed, fx, fz);
+
+    if (caveBioPlankton) {
+      const curU = race ? race.curU : 0;
+      caveBioPlankton.visible = curU >= 0.56 && curU <= 0.90;
+      if (caveBioPlankton.visible) {
+        caveBioPlankton.position.y = Math.sin(elapsed * 1.3) * 0.35;
+      }
     }
-    for (let i = 0; i < currentTunnelRings.length; i++) {
-      const ct = currentTunnelRings[i];
-      ct.mesh.rotation.y = elapsed * ct.speed + ct.phase;
-    }
+
     for (let i = 0; i < godRayMeshes.length; i++) {
       const gr = godRayMeshes[i];
-      gr.mat.opacity = 0.085 + 0.04 * Math.sin(elapsed * 1.2 + gr.phase);
-    }
-    for (let i = 0; i < bgFishSchools.length; i++) {
-      const sc = bgFishSchools[i];
-      sc.angle += sc.speed * dt;
-      sc.group.position.set(
-        sc.anchor.x + Math.cos(sc.angle) * sc.orbitR,
-        sc.anchor.y + sc.yOffset + Math.sin(elapsed * 1.5 + i) * 0.6,
-        sc.anchor.z + Math.sin(sc.angle) * sc.orbitR
-      );
-      sc.group.rotation.y = -sc.angle + Math.PI;
+      const dx = gr.mesh.position.x - fx;
+      const dz = gr.mesh.position.z - fz;
+      const vis = (dx * dx + dz * dz) <= 135 * 135;
+      if (gr.mesh.visible !== vis) gr.mesh.visible = vis;
+      if (vis) {
+        gr.mat.opacity = gr.baseOp + 0.032 * Math.sin(elapsed * 1.15 + gr.phase);
+      }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 내 물고기 + 내 다이버 캐릭터 탑승 모델 조립
+  // 내 물고기 + 내 다이버 캐릭터 탑승 모델 조립 (정품 파스텔 림 셰이더 100% 보존 -> 첫 0.0초부터 얼굴 화사함 유지!)
   // ---------------------------------------------------------------------------
   function rebuildMountVisuals(fishData) {
     ensureRider3DScene();
     const THREE = window.THREE;
 
-    while (spinPivot.children.length > 0) {
-      spinPivot.remove(spinPivot.children[0]);
+    while (swimBankPivot.children.length > 0) {
+      swimBankPivot.remove(swimBankPivot.children[0]);
     }
-    spinPivot.rotation.set(0, 0, 0);
+    swimBankPivot.rotation.set(0, 0, 0);
     fishMeshRoot = null;
     riderDiver = null;
 
@@ -3459,7 +5185,7 @@
     if (app && typeof app._syncCustomFishRideHideNodes === 'function') {
       try { app._syncCustomFishRideHideNodes(fishMeshRoot, true); } catch (e) {}
     }
-    spinPivot.add(fishMeshRoot);
+    swimBankPivot.add(fishMeshRoot);
 
     if (window.Game && typeof window.Game.CuteCharacter === 'function') {
       const pCfg = (app && app.player && app.player.config) ? Object.assign({}, app.player.config) : {};
@@ -3468,10 +5194,11 @@
       const seatY = sp === 'manta' ? 0.26 : (sp === 'turtle' ? 0.58 : (sp === 'puffer' ? 0.62 : 0.40));
       const seatZ = sp === 'shark' ? -0.18 : -0.04;
       riderDiver.group.position.set(0, seatY, seatZ);
-      spinPivot.add(riderDiver.group);
+      swimBankPivot.add(riderDiver.group);
     }
 
     syncMountVisibilityByCamera();
+    prewarmRiderSceneShaders();
   }
 
   function syncMountVisibilityByCamera() {
@@ -3483,7 +5210,7 @@
   function toggleCameraViewMode() {
     cameraMode = (cameraMode === 'third') ? 'first' : 'third';
     syncMountVisibilityByCamera();
-    showScorePopup(cameraMode === 'first' ? '나의 눈 시점 (1인칭)' : '카트 시점 (3인칭)');
+    announceSectionText(cameraMode === 'first' ? '다이버 시점 (1인칭)' : '수영 시점 (3인칭)');
   }
 
   // ---------------------------------------------------------------------------
@@ -3555,6 +5282,11 @@
   }
 
   function closeRiderMinigame() {
+    if (riderCapture.recording) {
+      stopRiderVideoRecording(true);
+    }
+    closeRiderCapturePopover();
+    document.body.classList.remove('mulseom-rider-racing-compact');
     stopRushAudioLoop();
     isOpen = false;
     phase = 'closed';
@@ -3570,8 +5302,7 @@
       dom.speedlines.classList.remove('is-boosting');
       dom.speedlines.style.opacity = '0';
     }
-    if (boostVortexGroup) boostVortexGroup.visible = false;
-    if (boostStreamersGroup) boostStreamersGroup.visible = false;
+    if (hydroSlipstreamGroup) hydroSlipstreamGroup.visible = false;
 
     if (app) {
       app.isMulseomRiderOpen = false;
@@ -3603,11 +5334,16 @@
     stopRushAudioLoop();
     phase = 'lobby';
     race = null;
+    lastFinishedSummary = null;
     lbCollapsed = window.innerWidth <= 480;
-    lobbyTurntableYaw = 0.62;
+    lobbyTurntableYaw = 0; // 정면 응시로 시작!
+    document.body.classList.remove('mulseom-rider-racing-compact');
+    closeRiderCapturePopover();
 
-    if (boostVortexGroup) boostVortexGroup.visible = false;
-    if (boostStreamersGroup) boostStreamersGroup.visible = false;
+    if (hydroSlipstreamGroup) hydroSlipstreamGroup.visible = false;
+    if (podiumBackdropGroup) podiumBackdropGroup.visible = false;
+    resetAngelBubbleRings();
+    syncOceanAtmosphereByProgress(0.01);
 
     dom.lobby.classList.remove('hidden');
     dom.showroomDrag.classList.remove('hidden');
@@ -3629,15 +5365,14 @@
     if (!dom) return;
     const adults = getMyAdultFishes();
     dom.fishPicker.innerHTML = '';
-    const myNick = (app && app.player && app.player.config && app.player.config.name) || '다이버';
 
     if (adults.length === 0) {
       rebuildMountVisuals(null);
-      dom.showroomNametag.textContent = `${myNick}님 · 성체 물고기를 키워 함께 출전해 보세요!`;
-      dom.fishPicker.innerHTML = `<div class="ms-std-notice">보유 중인 다 자란 <strong>성체 물고기</strong>가 아직 없어요.<br/>내 섬에서 물고기를 성체로 성장시키면 함께 출전할 수 있어요!</div>`;
-      dom.statsPanel.innerHTML = `<div class="ms-std-notice">성체 달성 후 추진력·순발력·유연성·지구력을 단련할 수 있어요.</div>`;
+      if (dom.lobbyFishHint) dom.lobbyFishHint.textContent = '성체 물고기와 함께 출전';
+      dom.fishPicker.innerHTML = `<div class="ms-std-line">보유 중인 성체 물고기가 아직 없어요. 내 섬에서 물고기를 키워 보세요!</div>`;
+      dom.statsPanel.innerHTML = '';
       dom.startBtn.textContent = '내 섬으로 물고기 키우러 가기';
-      positionMountForLobbyPreview();
+      positionMountForFrontShowroom();
       return;
     }
 
@@ -3646,11 +5381,13 @@
     }
     const picked = adults.find(f => f.id === selectedFishId) || adults[0];
     rebuildMountVisuals(picked);
-    positionMountForLobbyPreview();
+    positionMountForFrontShowroom();
 
-    const spKo = SPECIES_LABELS_KO[picked.species] || '바다단짝';
-    dom.showroomNametag.textContent = `${myNick} & ${picked.name || '내 물고기'} (${spKo}) · 좌우로 밀어 회전`;
-    dom.startBtn.textContent = '시작하기';
+    const spKo = SPECIES_LABELS_KO[picked.species] || '단짝';
+    if (dom.lobbyFishHint) {
+      dom.lobbyFishHint.textContent = `${picked.name || '내 물고기'}(${spKo}) · 드래그 회전`;
+    }
+    dom.startBtn.textContent = '출발하기';
 
     adults.forEach(fish => {
       const card = document.createElement('button');
@@ -3669,16 +5406,17 @@
       }
 
       const nm = document.createElement('div');
-      nm.className = 'ms-fish-card-name title-font';
+      nm.className = 'ms-fish-card-name';
       nm.textContent = fish.name || '내 물고기';
 
       const sp = document.createElement('div');
       sp.className = 'ms-fish-card-sp';
-      sp.textContent = SPECIES_LABELS_KO[fish.species] || '바다단짝';
+      sp.textContent = SPECIES_LABELS_KO[fish.species] || '단짝';
 
       card.append(nm, sp);
       card.addEventListener('click', () => {
         selectedFishId = fish.id;
+        lobbyTurntableYaw = 0; // 새 물고기 선택 시 정면 정렬!
         if (app && app.sound && typeof app.sound.playPop === 'function') app.sound.playPop();
         renderLobbyFishAndStats();
       });
@@ -3691,12 +5429,7 @@
   function renderStatsBox(fish) {
     if (!dom) return;
     if (selectedMode === 'standard') {
-      dom.statsPanel.innerHTML = `
-        <div class="ms-std-notice">
-          <strong>기본전 공정 규칙 적용 중</strong><br/>
-          <strong>${fish.name || '내 물고기'}</strong>와 함께 출전하며 모든 참가자의 속도와 부스터 성능이 동일하게 맞춰집니다!
-        </div>
-      `;
+      dom.statsPanel.innerHTML = `<div class="ms-std-line">기본전 · 모든 참가자 동일 조건 최단 기록 대결</div>`;
       return;
     }
 
@@ -3709,64 +5442,58 @@
       { label: '지구력', lv: st.stamina }
     ];
 
-    dom.statsPanel.innerHTML = rows.map(r => {
+    dom.statsPanel.innerHTML = `<div class="ms-stat-grid-2x2">${rows.map(r => {
       const pct = Math.round((r.lv / MAX_STAT_LEVEL) * 100);
       return `
-        <div class="ms-stat-row">
-          <span class="ms-stat-label title-font">${r.label}</span>
+        <div class="ms-stat-mini-item">
+          <span class="ms-stat-label">${r.label}</span>
           <div class="ms-stat-bar"><div class="ms-stat-fill" style="width:${pct}%"></div></div>
           <span class="ms-stat-val">${r.lv}/${MAX_STAT_LEVEL}</span>
         </div>
       `;
-    }).join('');
+    }).join('')}</div>`;
   }
 
-  function positionMountForLobbyPreview() {
+  // 대기실 정면 쇼룸 위치 세팅 (출발점 윤슬 바다)
+  function positionMountForFrontShowroom() {
     if (!mountRig || !trackCurve) return;
-    const p0 = trackCurve.getPointAt(0.006);
-    mountRig.position.set(p0.x, p0.y + 0.85, p0.z + 5.2);
-    mountRig.rotation.set(0.04, lobbyTurntableYaw, 0);
-    if (spinPivot) spinPivot.rotation.set(0, 0, 0);
+    const p0 = trackCurve.getPointAt(0.012);
+    mountRig.position.set(p0.x, p0.y + 0.55, p0.z + 4.0);
+    mountRig.rotation.set(0.02, lobbyTurntableYaw, 0);
+    if (swimBankPivot) swimBankPivot.rotation.set(0, 0, 0);
+    if (riderDiver && riderDiver.group) riderDiver.group.visible = true;
+  }
+
+  // 완주 결과 시상식 무대 위치 세팅 (골인지점 화려한 진주·산호 대성문을 배경으로 정면 포즈!)
+  function positionMountForResultPodium(elapsed = 0) {
+    if (!mountRig || !finishArchPos || !finishArchTan) {
+      positionMountForFrontShowroom();
+      return;
+    }
+    const fwdDist = 4.65;
+    const bob = Math.sin(elapsed * 2.0) * 0.08;
+    const px = finishArchPos.x + finishArchTan.x * fwdDist;
+    const py = finishArchPos.y + 0.62 + bob;
+    const pz = finishArchPos.z + finishArchTan.z * fwdDist;
+    const baseFrontYaw = Math.atan2(finishArchTan.x, finishArchTan.z);
+    mountRig.position.set(px, py, pz);
+    mountRig.rotation.set(0.02, baseFrontYaw + lobbyTurntableYaw, 0);
+    if (swimBankPivot) swimBankPivot.rotation.set(0, 0, 0);
     if (riderDiver && riderDiver.group) riderDiver.group.visible = true;
   }
 
   // ---------------------------------------------------------------------------
-  // 주행 시작 · 판정 · 콤보 · 회전 묘기 · 완주 시네마틱
+  // 순수 수중 스피드 & 산호·미역 비관통 물리 엔진
   // ---------------------------------------------------------------------------
-  let popupTimer = null;
-  function showScorePopup(text) {
-    if (!dom || !dom.scorePopup) return;
-    dom.scorePopup.textContent = text;
-    dom.scorePopup.classList.add('show');
-    if (popupTimer) clearTimeout(popupTimer);
-    popupTimer = setTimeout(() => {
-      if (dom && dom.scorePopup) dom.scorePopup.classList.remove('show');
-    }, 920);
-  }
-
   let sectionToastTimer = null;
-  function announceSection(secDef) {
-    if (!dom || !dom.sectionToast || !secDef) return;
-    dom.sectionToast.textContent = secDef.title;
+  function announceSectionText(title) {
+    if (!dom || !dom.sectionToast || !title) return;
+    dom.sectionToast.textContent = title;
     dom.sectionToast.classList.add('show');
     if (sectionToastTimer) clearTimeout(sectionToastTimer);
     sectionToastTimer = setTimeout(() => {
       if (dom && dom.sectionToast) dom.sectionToast.classList.remove('show');
-    }, 1800);
-  }
-
-  let boostPopTimer = null;
-  function addBoosterGauge(amount) {
-    if (!race) return;
-    if (amount > 0 && race.boostTimer > 0) return;
-    race.gauge = clamp(race.gauge + amount, 0, 100);
-    if (amount > 0 && dom && dom.boostBtn) {
-      dom.boostBtn.classList.add('pop-gain');
-      if (boostPopTimer) clearTimeout(boostPopTimer);
-      boostPopTimer = setTimeout(() => {
-        if (dom && dom.boostBtn) dom.boostBtn.classList.remove('pop-gain');
-      }, 150);
-    }
+    }, 1850);
   }
 
   function startRaceRun() {
@@ -3777,21 +5504,8 @@
 
     rebuildMountVisuals(picked);
 
-    trackGates.forEach(g => {
-      g.passed = false;
-      g.missed = false;
-      g.swirlDisc.visible = true;
-      g.waterTorus.material.emissive.setHex(g.isFinish ? 0xf59e0b : 0x38bdf8);
-    });
-    trackStars.forEach(s => {
-      s.taken = false;
-      s.mesh.visible = true;
-    });
-    if (jumpRamp) jumpRamp.triggered = false;
-    jellyObstacles.forEach(j => { j.hitCooldown = 0; });
-
-    const startPt = trackCurve.getPointAt(0.015);
-    const startTan = trackCurve.getTangentAt(0.015).normalize();
+    const startPt = trackCurve.getPointAt(0.020);
+    const startTan = trackCurve.getTangentAt(0.020);
     const startYaw = Math.atan2(startTan.x, startTan.z);
 
     race = {
@@ -3804,40 +5518,44 @@
       pitch: 0,
       roll: 0,
       speed: 0,
-      countdown: 3.1,
+      maxSpeedReached: 0,
+      speedSum: 0,
+      speedSampleCount: 0,
+      wallTouchCount: 0,
+      wallHitCooldown: 0,
+      wallRecoverTimer: 0,
+      countdown: 3.05,
       lastCountdownInt: 4,
       elapsedMs: 0,
-      score: 0,
-      combo: 0,
-      maxCombo: 0,
-      nextGateIdx: 0,
-      gatesPassed: 0,
-      starsCollected: 0,
+      curU: 0.02,
+      maxProgressU: 0.02,
+      sectorsPassed: 1,
       gauge: 0,
       boostTimer: 0,
-      ringSurgeTimer: 0,
-      ringSurgeBonus: 0,
-      spinTrickTimer: 0,
-      spinTrickDuration: 0.62,
+      boostCamKick: 0,
+      ringBoostTimer: 0,
+      ringCombo: 0,
+      lastRingPassSec: -99,
+      helixAcc: 0,
       shockRingAcc: 0,
-      bladeJetTimer: 0,
-      stunTimer: 0,
-      wallHitCooldown: 0,
-      jumpState: null,
       currentSectionId: 1,
       finishCineTimer: 0,
-      sampleIdxHint: 5,
+      sampleIdxHint: 12,
       trailAcc: 0,
       camPosInit: false
     };
 
+    resetAngelBubbleRings();
+    if (podiumBackdropGroup) podiumBackdropGroup.visible = false;
+    document.body.classList.add('mulseom-rider-racing-compact');
+    closeRiderCapturePopover();
+    syncOceanAtmosphereByProgress(0.02);
     mountRig.position.copy(race.pos);
     mountRig.rotation.order = 'YXZ';
     mountRig.rotation.set(0, race.yaw, 0);
     syncMountVisibilityByCamera();
 
     phase = 'countdown';
-    // 주행 중에는 실시간 순위를 작은 접이식 캡슐로 자동 축소!
     lbCollapsed = true;
     renderLeaderboardUI();
 
@@ -3849,13 +5567,15 @@
     dom.exitBtn.classList.add('hidden');
     dom.camBtn.classList.remove('hidden');
     dom.pauseBtn.classList.remove('hidden');
-    dom.countdownEl.classList.remove('hidden');
-    dom.countdownEl.textContent = '3';
     dom.timerEl.textContent = '00:00.00';
-    dom.scoreEl.textContent = '0점';
-    dom.comboPill.classList.add('hidden');
-    announceSection(SECTION_DEFS[0]);
-    updateBoostGaugeUI();
+
+    race.lastCountdownInt = 3;
+    triggerCountdownBadgePop('3', false);
+    playCountdownBeep(false);
+
+    announceSectionText(SECTION_DEFS[0].title);
+    updateSpeedometerAndBoostUI(false);
+    drawCourseMinimap(0);
     startRushAudioLoop();
     syncRiderBgmForState();
   }
@@ -3865,117 +5585,56 @@
     if (race.gauge < 100 || race.boostTimer > 0) return false;
     race.gauge = 0;
     race.boostTimer = race.phys.boostDuration;
+    race.boostCamKick = 1.0;
     race.shockRingAcc = 0;
-    playBoostSound();
-    spawnShockwaveBubbleRing(race.pos, race.yaw, 0xfef08a, 1.45);
-    spawnStarSparkles(race.pos, 14);
+    race.helixAcc = 0;
+    playHydroBoostSound();
+    // 이중 엔젤 수류 파문 고리 폭발!
+    spawnShockwaveBubbleRing(race.pos, race.yaw, 0x99f6e4, 0.95);
+    setTimeout(() => {
+      if (race && phase === 'racing') {
+        spawnShockwaveBubbleRing(race.pos, race.yaw, 0xbae6fd, 1.38);
+      }
+    }, 95);
     if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
       try { riderDiver.triggerHappy(race.phys.boostDuration); } catch (e) {}
     }
-    showScorePopup(`소용돌이 부스터! (${race.phys.boostDuration.toFixed(1)}초)`);
     return true;
-  }
-
-  function isBladeDiveWindow(js) {
-    if (!js || js.bladeUsed) return false;
-    const u = js.elapsed / js.duration;
-    return u >= 0.68 && u <= 0.95;
-  }
-
-  function tryTriggerBladeDive() {
-    if (!race || !race.jumpState || race.jumpState.bladeUsed) return false;
-    const js = race.jumpState;
-    js.bladeUsed = true;
-    if (isBladeDiveWindow(js)) {
-      js.bladeSuccess = true;
-      race.bladeJetTimer = 1.45;
-      const mult = getComboMultiplier(race.combo);
-      const pts = Math.round(200 * mult);
-      race.score += pts;
-      addBoosterGauge(14);
-      playBladeDiveSound(true);
-      spawnShockwaveBubbleRing(race.pos, race.yaw, 0x4ade80, 1.35);
-      showScorePopup(`칼날 입수! +${pts}점`);
-      return true;
-    }
-    return false;
   }
 
   function findNearestTrackSample(pos, hintIdx) {
     let bestIdx = clamp(hintIdx || 0, 0, trackSamples.length - 1);
-    let bestDistSq = pos.distanceToSquared(trackSamples[bestIdx].pt);
-    const minI = Math.max(0, bestIdx - 18);
-    const maxI = Math.min(trackSamples.length - 1, bestIdx + 30);
+    let bestHorizSq = Infinity;
+    const minI = Math.max(0, bestIdx - 24);
+    const maxI = Math.min(trackSamples.length - 1, bestIdx + 36);
     for (let i = minI; i <= maxI; i++) {
-      const dSq = pos.distanceToSquared(trackSamples[i].pt);
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
+      const pt = trackSamples[i].pt;
+      const dx = pos.x - pt.x;
+      const dz = pos.z - pt.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestHorizSq) {
+        bestHorizSq = dSq;
         bestIdx = i;
       }
     }
-    return { idx: bestIdx, sample: trackSamples[bestIdx], dist: Math.sqrt(bestDistSq) };
-  }
-
-  function animateGatesStarsAndJellies(elapsed, dt) {
-    for (let i = 0; i < trackGates.length; i++) {
-      const g = trackGates[i];
-      g.dropletsPivot.rotation.z = elapsed * 0.75 + g.index * 0.5;
-      if (g.swirlDisc.visible) {
-        g.swirlDisc.rotation.z = -elapsed * 1.9 - g.index * 0.3;
-      }
-    }
-    for (let i = 0; i < trackStars.length; i++) {
-      const s = trackStars[i];
-      if (s.mesh.visible) {
-        s.mesh.rotation.y = elapsed * 2.8 + i * 0.35;
-        s.mesh.position.y = s.pos.y + Math.sin(elapsed * 3.0 + i) * 0.12;
-      }
-    }
-    if (jumpRamp) {
-      jumpRamp.vortex.rotation.y = elapsed * 3.6;
-    }
-
-    for (let i = 0; i < jellyObstacles.length; i++) {
-      const j = jellyObstacles[i];
-      if (j.hitCooldown > 0) j.hitCooldown = Math.max(0, j.hitCooldown - dt);
-      const ph = elapsed * 2.4 + j.phase;
-      j.group.position.y = j.basePos.y + Math.sin(ph * 0.85) * 0.55;
-      j.group.rotation.y = Math.sin(ph * 0.35) * 0.35;
-
-      const anim = j.anim || {};
-      if (anim.bell) {
-        const bs = anim.bellBaseScale || [1.14, 1.06, 1.14];
-        const squeeze = Math.sin(ph);
-        anim.bell.scale.set(
-          bs[0] * (1 - squeeze * 0.11),
-          bs[1] * (1 + squeeze * 0.14),
-          bs[2] * (1 - squeeze * 0.11)
-        );
-      }
-      if (anim.jellyWaveBones && anim.jellyWaveBones.length >= 4) {
-        anim.jellyWaveBones[1].rotation.set(Math.sin(ph - 0.5) * 0.16, 0, Math.cos(ph - 0.5) * 0.12);
-        anim.jellyWaveBones[2].rotation.set(Math.sin(ph - 1.2) * 0.24, 0, Math.cos(ph - 1.2) * 0.18);
-        anim.jellyWaveBones[3].rotation.set(Math.sin(ph - 1.9) * 0.30, 0, Math.cos(ph - 1.9) * 0.22);
-      }
-    }
+    return { idx: bestIdx, sample: trackSamples[bestIdx] };
   }
 
   function updateRacePhysics(dt, elapsed) {
     if (!race) return;
 
-    // 완주 직후 1.1초 승리 유영 시네마틱
     if (phase === 'finish_cine') {
-      const cineDt = dt * (race.finishCineTimer < 0.35 ? 0.35 : 0.85);
+      const cineDt = dt * (race.finishCineTimer < 0.35 ? 0.45 : 0.85);
       race.finishCineTimer += dt;
-      race.pos.x += Math.sin(race.yaw) * 14.0 * cineDt;
-      race.pos.z += Math.cos(race.yaw) * 14.0 * cineDt;
+      race.pos.x += Math.sin(race.yaw) * 15.0 * cineDt;
+      race.pos.z += Math.cos(race.yaw) * 15.0 * cineDt;
       mountRig.position.copy(race.pos);
-      if (spinPivot) {
-        spinPivot.rotation.z = Math.min(Math.PI * 2, (race.finishCineTimer / 0.85) * Math.PI * 2);
+      if (swimBankPivot) {
+        swimBankPivot.rotation.z = Math.sin(race.finishCineTimer * 5.0) * 0.20;
       }
-      updateCameraFollow(dt);
-      if (race.finishCineTimer >= 1.15) {
-        if (spinPivot) spinPivot.rotation.set(0, 0, 0);
+      updateCameraFollow(dt, false);
+      if (race.finishCineTimer >= 1.05) {
+        if (swimBankPivot) swimBankPivot.rotation.set(0, 0, 0);
         openFinalResultCard();
       }
       return;
@@ -3988,22 +5647,27 @@
       const ceilSec = Math.ceil(race.countdown);
       if (ceilSec !== race.lastCountdownInt && ceilSec >= 1 && ceilSec <= 3) {
         race.lastCountdownInt = ceilSec;
-        dom.countdownEl.textContent = String(ceilSec);
+        triggerCountdownBadgePop(String(ceilSec), false);
         playCountdownBeep(false);
       }
+      mountRig.position.y = race.pos.y + Math.sin(elapsed * 2.6) * 0.08;
+      if (fishMeshRoot && app && app.world && typeof app.world.animateCustomFishMesh === 'function') {
+        app.world.animateCustomFishMesh(fishMeshRoot, elapsed, 1.25, null);
+      }
+      drawCourseMinimap(elapsed);
       if (race.countdown <= 0) {
         phase = 'racing';
-        dom.countdownEl.textContent = '출발!';
+        triggerCountdownBadgePop('출발!', true);
         playCountdownBeep(true);
         syncRiderBgmForState();
-        spawnShockwaveBubbleRing(race.pos, race.yaw, 0xa5f3fc, 1.1);
+        spawnShockwaveBubbleRing(race.pos, race.yaw, 0xa5f3fc, 1.15);
         setTimeout(() => {
-          if (dom && dom.countdownEl && phase === 'racing') {
-            dom.countdownEl.classList.add('hidden');
+          if (dom && dom.countdownWrap && phase === 'racing') {
+            dom.countdownWrap.classList.add('hidden');
           }
-        }, 600);
+        }, 620);
       }
-      updateCameraFollow(dt);
+      updateCameraFollow(dt, false);
       return;
     }
 
@@ -4011,20 +5675,10 @@
 
     race.elapsedMs += dt * 1000;
     if (race.boostTimer > 0) race.boostTimer = Math.max(0, race.boostTimer - dt);
-    if (race.ringSurgeTimer > 0) race.ringSurgeTimer = Math.max(0, race.ringSurgeTimer - dt);
-    if (race.bladeJetTimer > 0) race.bladeJetTimer = Math.max(0, race.bladeJetTimer - dt);
-    if (race.stunTimer > 0) race.stunTimer = Math.max(0, race.stunTimer - dt);
+    if (race.ringBoostTimer > 0) race.ringBoostTimer = Math.max(0, race.ringBoostTimer - dt);
+    if (race.boostCamKick > 0) race.boostCamKick = Math.max(0, race.boostCamKick - dt * 2.8);
     if (race.wallHitCooldown > 0) race.wallHitCooldown = Math.max(0, race.wallHitCooldown - dt);
-
-    // 마이 돌핀 쇼 스타일 360도 수중 스핀 묘기 타이머
-    if (race.spinTrickTimer > 0) {
-      race.spinTrickTimer = Math.max(0, race.spinTrickTimer - dt);
-      const prog = 1 - (race.spinTrickTimer / race.spinTrickDuration);
-      const ease = prog * prog * (3 - 2 * prog);
-      spinPivot.rotation.z = ease * Math.PI * 2;
-    } else if (spinPivot) {
-      spinPivot.rotation.z = 0;
-    }
+    if (race.wallRecoverTimer > 0) race.wallRecoverTimer = Math.max(0, race.wallRecoverTimer - dt);
 
     let steerX = inputState.joyX;
     let steerY = inputState.joyY;
@@ -4035,434 +5689,483 @@
     steerX = clamp(steerX, -1, 1);
     steerY = clamp(steerY, -1, 1);
 
+    const phys = race.phys;
+    const isBoostNow = race.boostTimer > 0;
+    const isRingSurgeNow = race.ringBoostTimer > 0;
+
+    if (!isBoostNow && race.gauge < 100) {
+      const cleanFlowBonus = (race.wallRecoverTimer <= 0 && race.speed >= phys.maxSpeed * 0.90) ? 1.6 : 0.0;
+      race.gauge = clamp(race.gauge + (phys.chargePerSec + cleanFlowBonus) * dt, 0, 100);
+    }
+
+    const absSteer = Math.abs(steerX);
+    race.yaw += -steerX * phys.yawTurnRate * dt;
+
+    const sharpTurnPenalty = absSteer > 0.35
+      ? Math.pow((absSteer - 0.35) / 0.65, 1.55) * phys.turnDragFactor
+      : 0;
+
+    const ringBonusMul = isRingSurgeNow
+      ? (1.24 + Math.min(3, Math.max(0, (race.ringCombo || 1) - 1)) * 0.03)
+      : 1.0;
+    let targetSpd = isBoostNow
+      ? phys.boostSpeed
+      : (isRingSurgeNow ? phys.maxSpeed * ringBonusMul : phys.maxSpeed * (1.0 - sharpTurnPenalty));
+    if (race.wallRecoverTimer > 0 && !isBoostNow) {
+      targetSpd *= 0.80;
+    }
+
+    const accel = race.speed < targetSpd ? (isRingSurgeNow ? phys.accelRate * 1.45 : phys.accelRate) : 14.5;
+    race.speed += (targetSpd - race.speed) * Math.min(1, dt * (accel / 10));
+
+    const prevPosX = race.pos.x;
+    const prevPosY = race.pos.y;
+    const prevPosZ = race.pos.z;
+
+    const fwdX = Math.sin(race.yaw);
+    const fwdZ = Math.cos(race.yaw);
+    race.vel.x += (fwdX * race.speed - race.vel.x) * Math.min(1, dt * phys.waterGrip);
+    race.vel.z += (fwdZ * race.speed - race.vel.z) * Math.min(1, dt * phys.waterGrip);
+    race.vel.y += (steerY * phys.verticalSwimSpeed - race.vel.y) * Math.min(1, dt * 7.2);
+
+    race.pos.x += race.vel.x * dt;
+    race.pos.y += race.vel.y * dt;
+    race.pos.z += race.vel.z * dt;
+
+    // 엔젤링(공기 물고리) 통과 판정: 선분 평면 교차 및 중심 거리 검사로 초고속에서도 놓침 없이 발동!
+    for (let rIdx = 0; rIdx < angelRings.length; rIdx++) {
+      const ar = angelRings[rIdx];
+      if (ar.passed) continue;
+      const rPos = ar.group.position;
+      const dxC = race.pos.x - rPos.x;
+      const dyC = race.pos.y - rPos.y;
+      const dzC = race.pos.z - rPos.z;
+      const dSq = dxC * dxC + dyC * dyC + dzC * dzC;
+      if (dSq > 5.8 * 5.8) continue;
+
+      const d0 = (prevPosX - rPos.x) * ar.normal.x + (prevPosY - rPos.y) * ar.normal.y + (prevPosZ - rPos.z) * ar.normal.z;
+      const d1 = dxC * ar.normal.x + dyC * ar.normal.y + dzC * ar.normal.z;
+      const crossedPlane = (d0 <= 0.45 && d1 >= -0.45);
+      const radialSq = Math.max(0, dSq - d1 * d1);
+
+      if (crossedPlane && radialSq <= 2.85 * 2.85) {
+        ar.passed = true;
+        ar.burstTimer = 0.44;
+        const nowSec = race.elapsedMs * 0.001;
+        race.ringCombo = (nowSec - race.lastRingPassSec <= 4.0) ? (race.ringCombo + 1) : 1;
+        race.lastRingPassSec = nowSec;
+        race.ringBoostTimer = 1.28;
+        race.boostCamKick = Math.max(race.boostCamKick, 0.55);
+        if (!isBoostNow) {
+          race.gauge = clamp(race.gauge + 20, 0, 100);
+        }
+        playAngelRingPassSound(race.ringCombo);
+        spawnAngelRingBurstBubbles(rPos, ar.normal);
+        if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
+          try { riderDiver.triggerHappy(1.1); } catch (e) {}
+        }
+      }
+    }
+
     const nearInfo = findNearestTrackSample(race.pos, race.sampleIdxHint);
     race.sampleIdxHint = nearInfo.idx;
-    const curU = nearInfo.sample.u;
+    const curSample = nearInfo.sample;
+    const curU = curSample.u;
+    race.curU = curU;
 
-    // 구간 전환 감지 및 안내
+    if (curU > race.maxProgressU) {
+      race.maxProgressU = curU;
+      race.sectorsPassed = Math.max(race.sectorsPassed, Math.min(TOTAL_SECTORS, Math.floor(curU * TOTAL_SECTORS) + 1));
+    }
+
     for (let s = 0; s < SECTION_DEFS.length; s++) {
       const sec = SECTION_DEFS[s];
       if (curU >= sec.uStart && curU < sec.uEnd && race.currentSectionId !== sec.id) {
         race.currentSectionId = sec.id;
-        announceSection(sec);
+        announceSectionText(sec.title);
         break;
       }
     }
 
-    // 4구간 해류 가속 터널 안에 있는지 판정!
-    const inCurrentTunnel = curU >= 0.678 && curU <= 0.838 && nearInfo.dist < 6.2;
+    syncOceanAtmosphereByProgress(curU);
 
-    const phys = race.phys;
-    let targetSpd = phys.maxSpeed;
-    if (race.boostTimer > 0) targetSpd = phys.boostSpeed;
-    else if (inCurrentTunnel) targetSpd = phys.maxSpeed * 1.28;
-    else if (race.bladeJetTimer > 0) targetSpd = phys.maxSpeed * 1.28;
-    if (race.ringSurgeTimer > 0) targetSpd += race.ringSurgeBonus;
-    if (race.stunTimer > 0) targetSpd *= 0.58;
+    const tanX = curSample.horizTan.x;
+    const tanZ = curSample.horizTan.z;
+    const sideX = -tanZ;
+    const sideZ = tanX;
+    const channelTanYaw = Math.atan2(tanX, tanZ);
 
-    const accel = race.speed < targetSpd ? phys.accelRate : 18.0;
-    race.speed += (targetSpd - race.speed) * Math.min(1, dt * (accel / 10));
-
-    // 자동 물결 선회 (깊게 꺾을수록 몸을 눕히며 유연성 스탯에 비례해 날카롭게 코너 안쪽을 파고듦!)
-    const isCarving = Math.abs(steerX) > 0.52 && !race.jumpState;
-    const carveBoost = isCarving ? 1.24 : 1.0;
-    race.yaw -= steerX * phys.yawTurnRate * carveBoost * dt;
-
-    const fwdX = Math.sin(race.yaw);
-    const fwdZ = Math.cos(race.yaw);
-    const desiredVx = fwdX * race.speed;
-    const desiredVz = fwdZ * race.speed;
-    race.vel.x += (desiredVx - race.vel.x) * Math.min(1, dt * phys.slipDamping);
-    race.vel.z += (desiredVz - race.vel.z) * Math.min(1, dt * phys.slipDamping);
-
-    // 해류 터널 안에서는 부드럽게 물줄기 중심 방향으로도 유도 탄력 지원
-    if (inCurrentTunnel) {
-      race.vel.x += (nearInfo.sample.tan.x * race.speed - race.vel.x) * Math.min(1, dt * 2.5);
-      race.vel.z += (nearInfo.sample.tan.z * race.speed - race.vel.z) * Math.min(1, dt * 2.5);
+    const headingDiff = wrapAngleSigned(race.yaw - channelTanYaw);
+    if (Math.abs(headingDiff) > 1.22) {
+      race.yaw = channelTanYaw + Math.sign(headingDiff) * 1.22;
     }
 
-    if (race.jumpState) {
-      const js = race.jumpState;
-      js.elapsed += dt;
-      const u = clamp(js.elapsed / js.duration, 0, 1);
-      const baseLineY = js.startY * (1 - u) + js.endY * u;
-      const lift = js.apexY - Math.min(js.startY, js.endY);
-      race.pos.y = baseLineY + 4 * u * (1 - u) * lift;
-      const vyArc = ((js.endY - js.startY) + 4 * (1 - 2 * u) * lift) / js.duration;
-      race.pitch = clamp(-Math.atan2(vyArc, Math.max(8, race.speed)) * 0.85, -0.85, 0.85);
-      race.roll = u <= 0.86 ? (u / 0.86) * Math.PI * 2 : 0;
+    let touchedBoundary = false;
+    let boundarySideSign = 0;
+    let maxOutwardImpact = 0;
 
-      if (riderScene && riderScene.background) {
-        riderScene.background.setHex(race.pos.y > 0.05 ? 0x7dd3fc : 0x239ab8);
-      }
+    const localBucket = boundaryBuckets[nearInfo.idx];
+    if (localBucket && localBucket.length > 0) {
+      for (let b = 0; b < localBucket.length; b++) {
+        const obs = localBucket[b];
+        const dx = race.pos.x - obs.x;
+        const dz = race.pos.z - obs.z;
+        const minDist = obs.r + MOUNT_COLLISION_RADIUS;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minDist * minDist) {
+          const dist = Math.max(0.001, Math.sqrt(dSq));
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const overlap = minDist - dist;
+          race.pos.x += nx * overlap;
+          race.pos.z += nz * overlap;
 
-      if (u >= 1) {
-        if (riderScene && riderScene.background) riderScene.background.setHex(0x239ab8);
-        if (!js.bladeSuccess) {
-          playBladeDiveSound(false);
-        }
-        race.jumpState = null;
-        race.roll = 0;
-      }
-    } else {
-      const targetVy = steerY * phys.steerSpeed * 0.92;
-      race.vel.y += (targetVy - race.vel.y) * Math.min(1, dt * 7.5);
-      race.pos.y += race.vel.y * dt;
-      race.pos.y = clamp(race.pos.y, -13.8, -1.05);
-      const targetPitch = clamp(-race.vel.y * 0.045, -0.46, 0.46);
-      const targetRoll = clamp(-steerX * (isCarving ? 0.62 : 0.38), -0.72, 0.72);
-      race.pitch += (targetPitch - race.pitch) * Math.min(1, dt * 9.0);
-      race.roll += (targetRoll - race.roll) * Math.min(1, dt * 9.0);
-    }
-
-    race.pos.x += race.vel.x * dt;
-    race.pos.z += race.vel.z * dt;
-
-    // 코스 양옆 산호 언덕 경계 가드
-    const maxCorridorR = curU < 0.16 ? 11.5 : 9.6;
-    if (!race.jumpState && nearInfo.dist > maxCorridorR) {
-      const toCenter = nearInfo.sample.pt.clone().sub(race.pos);
-      toCenter.y = 0;
-      if (toCenter.lengthSq() > 0.001) {
-        toCenter.normalize();
-        race.pos.x = nearInfo.sample.pt.x - toCenter.x * (maxCorridorR - 0.3);
-        race.pos.z = nearInfo.sample.pt.z - toCenter.z * (maxCorridorR - 0.3);
-      }
-      if (race.wallHitCooldown <= 0) {
-        race.wallHitCooldown = 0.8;
-        race.stunTimer = phys.recoverSec * 0.5;
-        race.speed *= 0.72;
-        race.combo = 0;
-        playComboBreakOrBumpSound(true);
-      }
-    }
-
-    // 대왕 해초 & 침몰선 기둥 & 해파리 충돌 검사
-    for (let i = 0; i < kelpObstacles.length; i++) {
-      const kp = kelpObstacles[i];
-      if (Math.hypot(race.pos.x - kp.x, race.pos.z - kp.z) < kp.radius && race.wallHitCooldown <= 0) {
-        race.wallHitCooldown = 0.85;
-        race.stunTimer = phys.recoverSec * 0.55;
-        race.speed *= 0.68;
-        race.combo = 0;
-        playComboBreakOrBumpSound(true);
-        showScorePopup('해초 감속! 콤보 초기화');
-      }
-    }
-    for (let i = 0; i < shipwreckPillars.length; i++) {
-      const sp = shipwreckPillars[i];
-      if (Math.hypot(race.pos.x - sp.pos.x, race.pos.z - sp.pos.z) < sp.radius && race.wallHitCooldown <= 0) {
-        race.wallHitCooldown = 0.85;
-        race.stunTimer = phys.recoverSec * 0.65;
-        race.speed *= 0.62;
-        race.combo = 0;
-        playComboBreakOrBumpSound(true);
-        showScorePopup('침몰선 선체 충돌!');
-      }
-    }
-    for (let i = 0; i < jellyObstacles.length; i++) {
-      const j = jellyObstacles[i];
-      if (j.hitCooldown > 0) continue;
-      if (race.pos.distanceTo(j.group.position) < j.radius + 0.7) {
-        j.hitCooldown = 1.2;
-        const push = race.pos.clone().sub(j.group.position).normalize();
-        race.vel.x = push.x * 13.5;
-        race.vel.z = push.z * 13.5;
-        race.speed *= 0.58;
-        race.stunTimer = phys.recoverSec;
-        race.combo = 0;
-        playComboBreakOrBumpSound(true);
-        showScorePopup('해파리 탄성 충돌!');
-      }
-    }
-
-    // 4구간 끝 상승 해류 돌고래 점프대!
-    if (jumpRamp && !jumpRamp.triggered && !race.jumpState) {
-      const hd = Math.hypot(race.pos.x - jumpRamp.pos.x, race.pos.z - jumpRamp.pos.z);
-      if (hd < 3.8 && Math.abs(race.pos.y - jumpRamp.pos.y) < 4.5) {
-        jumpRamp.triggered = true;
-        race.jumpState = {
-          elapsed: 0,
-          duration: 1.58,
-          startY: race.pos.y,
-          apexY: 3.55,
-          endY: -3.2,
-          bladeUsed: false,
-          bladeSuccess: false
-        };
-        playJumpBreachSound();
-        spawnWaterRingSplash(jumpRamp.pos, 22, true);
-        showScorePopup('돌고래 수면 도약!');
-      }
-    }
-
-    // 별 아이템 연속 수집 판정!
-    for (let i = 0; i < trackStars.length; i++) {
-      const st = trackStars[i];
-      if (st.taken) continue;
-      const hitR = st.isBig ? 2.45 : 1.95;
-      if (race.pos.distanceTo(st.pos) <= hitR) {
-        st.taken = true;
-        st.mesh.visible = false;
-        race.starsCollected += 1;
-        const mult = getComboMultiplier(race.combo);
-        const addPts = Math.round((st.isBig ? 120 : 50) * mult);
-        race.score += addPts;
-        addBoosterGauge((st.isBig ? 16 : 8) * (mult >= 2.0 ? 1.2 : 1.0));
-        playStarPickupSound(race.starsCollected);
-        spawnStarSparkles(st.pos, st.isBig ? 14 : 8);
-        showScorePopup(`별 획득 +${addPts}점`);
-      }
-    }
-
-    // 물 원형 링(관문) 통과 · 완벽 중앙 통과 · 놓침 판정!
-    while (race.nextGateIdx < TOTAL_GATES) {
-      const gate = trackGates[race.nextGateIdx];
-      const gPos = gate.group.position;
-      const rel = race.pos.clone().sub(gPos);
-      const forwardDot = rel.dot(gate.tan);
-      const radialVec = rel.clone().addScaledVector(gate.tan, -forwardDot);
-      const radialDist = radialVec.length();
-
-      if (Math.abs(forwardDot) <= 2.55 && radialDist <= gate.radius + 0.65) {
-        gate.passed = true;
-        gate.swirlDisc.visible = false;
-        gate.waterTorus.material.emissive.setHex(0x10b981);
-        race.gatesPassed += 1;
-        race.nextGateIdx += 1;
-
-        race.combo += 1;
-        if (race.combo > race.maxCombo) race.maxCombo = race.combo;
-        const mult = getComboMultiplier(race.combo);
-
-        const perfectRadius = gate.isFinish ? 2.2 : 1.28;
-        if (radialDist <= perfectRadius) {
-          // 완벽한 중앙 통과! (마이 돌핀 쇼 스타일 360도 스핀 묘기 + 완벽 보너스 + 물방울 대폭발!)
-          const pts = Math.round(250 * mult);
-          race.score += pts;
-          race.ringSurgeTimer = 0.78;
-          race.ringSurgeBonus = 5.4;
-          race.spinTrickTimer = race.spinTrickDuration;
-          addBoosterGauge(18);
-          playRingSplashSound(race.combo, true);
-          spawnWaterRingSplash(gPos, 32, true);
-          spawnShockwaveBubbleRing(gPos, race.yaw, 0xfef08a, 1.28);
-          if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
-            try { riderDiver.triggerHappy(1.1); } catch (e) {}
+          const intoVel = -(race.vel.x * nx + race.vel.z * nz);
+          if (intoVel > 0) {
+            race.vel.x += nx * intoVel * 1.12;
+            race.vel.z += nz * intoVel * 1.12;
+            if (intoVel > maxOutwardImpact) maxOutwardImpact = intoVel;
           }
-          showScorePopup(`완벽 중앙 통과! +${pts}점`);
-        } else {
-          // 일반 물결 링 통과
-          const pts = Math.round(100 * mult);
-          race.score += pts;
-          race.ringSurgeTimer = 0.52;
-          race.ringSurgeBonus = 3.2;
-          addBoosterGauge(8);
-          playRingSplashSound(race.combo, false);
-          spawnWaterRingSplash(gPos, 20, false);
-          showScorePopup(`링 통과 +${pts}점`);
+          touchedBoundary = true;
+          const obsSide = (obs.x - curSample.pt.x) * sideX + (obs.z - curSample.pt.z) * sideZ;
+          boundarySideSign = obsSide >= 0 ? 1 : -1;
         }
-
-        if (gate.isFinish) {
-          triggerFinishCelebration(gPos);
-          return;
-        }
-        break;
-      } else if (forwardDot > 4.2) {
-        if (gate.isFinish) {
-          // 마지막 결승 대형 링 지점을 지났다면 완주 처리!
-          triggerFinishCelebration(gPos);
-          return;
-        }
-        // 일반 관문 놓침: 강제 되돌리기 없이 콤보 즉시 초기화!
-        gate.missed = true;
-        race.nextGateIdx += 1;
-        if (race.combo > 0) {
-          race.combo = 0;
-          playComboBreakOrBumpSound(false);
-          showScorePopup('관문 놓침 · 콤보 초기화');
-        }
-      } else {
-        break;
       }
     }
 
-    if (curU >= 0.978) {
-      triggerFinishCelebration(race.pos);
-      return;
+    const relX = race.pos.x - curSample.pt.x;
+    const relZ = race.pos.z - curSample.pt.z;
+    const signedLat = relX * sideX + relZ * sideZ;
+    const alongDist = relX * tanX + relZ * tanZ;
+
+    if (Math.abs(signedLat) > CHANNEL_SAFE_HALF_W) {
+      const sgn = signedLat > 0 ? 1 : -1;
+      const clampedLat = sgn * CHANNEL_SAFE_HALF_W;
+      race.pos.x = curSample.pt.x + tanX * alongDist + sideX * clampedLat;
+      race.pos.z = curSample.pt.z + tanZ * alongDist + sideZ * clampedLat;
+
+      const vOut = (race.vel.x * sideX + race.vel.z * sideZ) * sgn;
+      if (vOut > 0) {
+        race.vel.x -= sideX * sgn * (vOut * 1.12);
+        race.vel.z -= sideZ * sgn * (vOut * 1.12);
+        if (vOut > maxOutwardImpact) maxOutwardImpact = vOut;
+      }
+      touchedBoundary = true;
+      boundarySideSign = sgn;
     }
 
-    // 물고기·다이버 메쉬 및 3D 부스터 회오리 갱신
-    mountRig.position.copy(race.pos);
+    if (touchedBoundary) {
+      if (race.wallHitCooldown <= 0 && maxOutwardImpact > 1.8) {
+        race.wallHitCooldown = 0.52;
+        race.wallRecoverTimer = phys.wallRecoverSec;
+        race.wallTouchCount += 1;
+        const impactDrop = clamp(maxOutwardImpact / 22.0, 0.16, 0.36);
+        race.speed *= (1.0 - impactDrop);
+        playWallBrushSound();
+        spawnWallSplashBubbles(race.pos, 10);
+      } else {
+        race.speed *= Math.max(0.78, 1.0 - 0.85 * dt);
+        race.wallRecoverTimer = Math.max(race.wallRecoverTimer, 0.22);
+      }
+      const safeYaw = channelTanYaw - boundarySideSign * 0.12;
+      const diffYaw = wrapAngleSigned(safeYaw - race.yaw);
+      race.yaw += diffYaw * Math.min(1, dt * 11.0);
+    }
+
+    const finalLat = (race.pos.x - curSample.pt.x) * sideX + (race.pos.z - curSample.pt.z) * sideZ;
+    const floorY = computeSeabedWorldY(curSample.pt.y, finalLat, curU);
+    const minSwimY = floorY + 1.38;
+    const isUnderCaveRoof = curU >= 0.65 && curU <= 0.83;
+    const maxSwimY = isUnderCaveRoof ? Math.min(-1.55, curSample.pt.y + 4.8) : -1.45;
+
+    if (race.pos.y < minSwimY) {
+      race.pos.y = minSwimY;
+      if (race.vel.y < 0) race.vel.y = 0;
+    } else if (race.pos.y > maxSwimY) {
+      race.pos.y = maxSwimY;
+      if (race.vel.y > 0) race.vel.y = 0;
+    }
+
+    if (race.speed > race.maxSpeedReached) race.maxSpeedReached = race.speed;
+    race.speedSum += race.speed * dt;
+    race.speedSampleCount += dt;
+
+    if (finishArchPos && finishArchTan && curU >= 0.94) {
+      const toFin = race.pos.clone().sub(finishArchPos);
+      if (toFin.dot(finishArchTan) >= -0.8 || curU >= 0.974) {
+        triggerFinishCelebration(finishArchPos);
+        return;
+      }
+    }
+
+    const isCarving = absSteer > 0.42;
+    const targetPitch = clamp(-race.vel.y * 0.048, -0.44, 0.44);
+    const targetRoll = clamp(-steerX * 0.64, -0.70, 0.70);
+    race.pitch += (targetPitch - race.pitch) * Math.min(1, dt * 8.5);
+    race.roll += (targetRoll - race.roll) * Math.min(1, dt * 8.5);
+
+    const floatBob = Math.sin(elapsed * 3.2) * 0.045;
+    mountRig.position.set(race.pos.x, race.pos.y + floatBob, race.pos.z);
     mountRig.rotation.set(race.pitch, race.yaw, race.roll);
 
-    const isBoostNow = race.boostTimer > 0 || race.bladeJetTimer > 0;
-    const isFastTunnel = isBoostNow || inCurrentTunnel;
-
-    if (boostVortexGroup) {
-      boostVortexGroup.visible = isBoostNow && cameraMode === 'third';
-      if (boostVortexGroup.visible) {
-        const ud = boostVortexGroup.userData;
-        ud.outerCone.rotation.z = elapsed * 14.0;
-        ud.innerCone.rotation.z = -elapsed * 18.0;
-        const pulse = 0.92 + Math.sin(elapsed * 28.0) * 0.12;
-        boostVortexGroup.scale.set(pulse, pulse, 1.0 + Math.sin(elapsed * 22.0) * 0.14);
+    if (hydroSlipstreamGroup) {
+      const showVeil = (isBoostNow || isRingSurgeNow) && cameraMode === 'third';
+      hydroSlipstreamGroup.visible = showVeil;
+      if (showVeil) {
+        const ud = hydroSlipstreamGroup.userData;
+        if (ud.slipShell) {
+          ud.slipShell.rotation.z = elapsed * 11.5;
+          ud.slipShell.material.opacity = isBoostNow ? 0.30 : 0.16;
+        }
+        if (ud.innerShell) {
+          ud.innerShell.rotation.z = -elapsed * 15.0;
+          ud.innerShell.material.opacity = isBoostNow ? 0.24 : 0.12;
+        }
+        const pulse = (isBoostNow ? 1.02 : 0.90) + Math.sin(elapsed * 22.0) * 0.06;
+        hydroSlipstreamGroup.scale.set(pulse, pulse, (isBoostNow ? 1.08 : 0.92) + Math.sin(elapsed * 18.0) * 0.08);
       }
     }
 
-    if (boostStreamersGroup) {
-      boostStreamersGroup.visible = isFastTunnel;
-      if (isFastTunnel) {
-        boostStreamersGroup.position.copy(race.pos);
-        boostStreamersGroup.rotation.set(race.pitch, race.yaw, 0);
-        for (let i = 0; i < boostStreamerItems.length; i++) {
-          const st = boostStreamerItems[i];
-          st.z += st.speed * dt;
-          if (st.z > 6.5) st.z = -18.0;
-          st.mesh.position.z = st.z;
-        }
+    if (isBoostNow || isRingSurgeNow) {
+      race.helixAcc = (race.helixAcc || 0) + dt;
+      const helixStep = isBoostNow ? 0.024 : 0.048;
+      if (race.helixAcc >= helixStep) {
+        race.helixAcc = 0;
+        spawnHelixBoostBubbles(race.pos, race.yaw, race.pitch, elapsed, isBoostNow);
       }
     }
 
     if (isBoostNow) {
       race.shockRingAcc += dt;
-      if (race.shockRingAcc >= 0.16) {
+      if (race.shockRingAcc >= 0.28) {
         race.shockRingAcc = 0;
-        spawnShockwaveBubbleRing(race.pos, race.yaw, 0xfef08a, 1.05);
+        spawnShockwaveBubbleRing(race.pos, race.yaw, 0x99f6e4, 0.88);
       }
     }
 
     if (fishMeshRoot && app && app.world && typeof app.world.animateCustomFishMesh === 'function') {
-      const animSpd = isFastTunnel ? 2.55 : 1.55;
-      app.world.animateCustomFishMesh(fishMeshRoot, elapsed, animSpd, null);
+      const swimAnimRate = isBoostNow ? 2.65 : (1.35 + clamp(race.speed / phys.maxSpeed, 0, 1.2) * 0.65);
+      app.world.animateCustomFishMesh(fishMeshRoot, elapsed, swimAnimRate, null);
     }
     if (riderDiver && typeof riderDiver.update === 'function') {
       riderDiver.update(dt, {
         isMoving: true,
-        isUnderwater: !race.jumpState || race.pos.y < 0,
+        isUnderwater: true,
         isSurface: false,
         isResting: false,
         speedRatio: clamp(race.speed / phys.maxSpeed, 0, 1),
-        turnRoll: race.roll * 0.5,
+        turnRoll: race.roll * 0.55,
         verticalPitch: race.pitch,
         swimStyle: 'dolphin',
         isRidingCreature: true,
         rideArchetype: 'custom_saddle',
-        rideBoostRatio: isFastTunnel ? 1.0 : 0.0
+        rideBoostRatio: isBoostNow ? 1.0 : 0.0
       });
     }
 
     race.trailAcc += dt;
-    const trailStep = isFastTunnel ? 0.038 : 0.075;
+    const trailStep = isBoostNow ? 0.095 : (isCarving ? 0.15 : 0.24);
     if (race.trailAcc >= trailStep) {
       race.trailAcc = 0;
-      spawnRoundWaterBubbles(race.pos, race.yaw, isFastTunnel ? 3 : (isCarving ? 2 : 1), isFastTunnel, isCarving);
+      spawnSwimBubbles(race.pos, race.yaw, race.roll, isBoostNow ? 2 : 1, isBoostNow, isCarving);
     }
 
     if (ambientBubbles) {
-      ambientBubbles.position.set(Math.floor(race.pos.x / 42) * 42, (elapsed * 0.9) % 4, Math.floor(race.pos.z / 42) * 42);
-    }
-    if (ambientSnow) {
-      ambientSnow.position.set(Math.floor(race.pos.x / 46) * 46, 0, Math.floor(race.pos.z / 46) * 46);
+      ambientBubbles.position.set(Math.floor(race.pos.x / 40) * 40, (elapsed * 0.85) % 4, Math.floor(race.pos.z / 40) * 40);
     }
 
     const spdRatio = race.speed / Math.max(1, phys.maxSpeed);
-    updateRushAudioLoop(spdRatio, Boolean(race.jumpState && race.pos.y > -0.2), isBoostNow, inCurrentTunnel);
-    updateRaceHUD(isFastTunnel);
-    updateCameraFollow(dt, inCurrentTunnel);
+    updateRushAudioLoop(spdRatio, isBoostNow || isRingSurgeNow, isCarving);
+    updateRaceHUD(isBoostNow, elapsed);
+    updateCameraFollow(dt, isBoostNow);
   }
 
-  function updateRaceHUD(isFastTunnel) {
+  // ---------------------------------------------------------------------------
+  // 우측 하단 시속 계기판 & 우측 상단 화이트 플로팅 지도 렌더링
+  // ---------------------------------------------------------------------------
+  function updateRaceHUD(isBoostNow, elapsed) {
     if (!dom || !race) return;
     dom.timerEl.textContent = formatStopwatch(race.elapsedMs);
-    dom.scoreEl.textContent = `${formatScore(race.score)}점`;
 
-    if (race.combo >= 2) {
-      const mult = getComboMultiplier(race.combo);
-      dom.comboPill.textContent = `연속 ${race.combo} · ${mult.toFixed(1)}배`;
-      dom.comboPill.classList.remove('hidden');
-    } else {
-      dom.comboPill.classList.add('hidden');
+    const isRingSurge = race.ringBoostTimer > 0;
+    dom.speedlines.classList.toggle('is-boosting', Boolean(isBoostNow));
+    if (!isBoostNow) {
+      dom.speedlines.style.opacity = isRingSurge ? '0.45' : '0';
     }
 
-    const fastRatio = clamp((race.speed - 20) / 16, 0, 1);
-    dom.speedlines.classList.toggle('is-boosting', Boolean(isFastTunnel));
-    if (!isFastTunnel) {
-      dom.speedlines.style.opacity = (fastRatio * 0.50).toFixed(2);
-    }
-
-    updateBoostGaugeUI();
+    updateSpeedometerAndBoostUI(isBoostNow);
+    drawCourseMinimap(elapsed);
   }
 
-  function updateBoostGaugeUI() {
+  function updateSpeedometerAndBoostUI(isBoostNow) {
     if (!dom || !race) return;
-    const CIRC = 251.3;
-    const bladeReady = Boolean(race.jumpState && isBladeDiveWindow(race.jumpState));
-    const pct = Math.floor(race.gauge);
-    const ready = pct >= 100 && race.boostTimer <= 0;
-    const active = race.boostTimer > 0;
+    const SPEED_ARC_LEN = 201.1;
+    const CHARGE_ARC_LEN = 157.1;
 
-    dom.boostBtn.classList.toggle('is-blade-ready', bladeReady);
-    dom.boostBtn.classList.toggle('is-ready', Boolean(ready && !bladeReady));
-    dom.boostBtn.classList.toggle('is-active', Boolean(active && !bladeReady));
+    const kmh = speedToKmh(race.speed);
+    dom.speedoNum.textContent = String(kmh);
 
-    if (bladeReady) {
-      dom.boostMain.textContent = '칼날입수!';
-      dom.boostSub.textContent = '지금 터치';
-      if (dom.boostRingArc) dom.boostRingArc.style.strokeDashoffset = '0';
-    } else if (active) {
-      const remRatio = clamp(race.boostTimer / Math.max(0.5, race.phys.boostDuration), 0, 1);
-      dom.boostMain.textContent = `${race.boostTimer.toFixed(1)}초`;
-      dom.boostSub.textContent = '질주 중!';
-      if (dom.boostRingArc) dom.boostRingArc.style.strokeDashoffset = (CIRC * (1 - remRatio)).toFixed(1);
-    } else if (ready) {
-      dom.boostMain.textContent = '부스터!';
-      dom.boostSub.textContent = '터치 발동';
-      if (dom.boostRingArc) dom.boostRingArc.style.strokeDashoffset = '0';
+    const maxCruise = Math.max(1, race.phys.maxSpeed);
+    const maxBoost = Math.max(maxCruise + 5, race.phys.boostSpeed);
+    let spdFrac = 0;
+    if (race.speed <= maxCruise) {
+      spdFrac = (race.speed / maxCruise) * 0.68;
     } else {
-      dom.boostMain.textContent = `${pct}%`;
-      dom.boostSub.textContent = `별 ${race.starsCollected}개`;
-      if (dom.boostRingArc) dom.boostRingArc.style.strokeDashoffset = (CIRC * (1 - pct / 100)).toFixed(1);
+      spdFrac = 0.68 + ((race.speed - maxCruise) / (maxBoost - maxCruise)) * 0.32;
+    }
+    spdFrac = clamp(spdFrac, 0, 1);
+
+    const isRingSurge = race.ringBoostTimer > 0;
+    if (dom.speedoArc) {
+      dom.speedoArc.style.strokeDashoffset = (SPEED_ARC_LEN * (1 - spdFrac)).toFixed(1);
+      if (isBoostNow) {
+        dom.speedoArc.setAttribute('stroke', '#99f6e4');
+      } else if (isRingSurge) {
+        dom.speedoArc.setAttribute('stroke', '#7dd3fc');
+      } else if (race.wallRecoverTimer > 0) {
+        dom.speedoArc.setAttribute('stroke', '#fdba74');
+      } else {
+        dom.speedoArc.setAttribute('stroke', 'rgba(255, 255, 255, 0.90)');
+      }
+    }
+
+    if (dom.speedoNeedle) {
+      const theta = Math.PI * (1 - spdFrac);
+      const nx = 80 + Math.cos(theta) * 64;
+      const ny = 80 - Math.sin(theta) * 64;
+      dom.speedoNeedle.setAttribute('cx', nx.toFixed(1));
+      dom.speedoNeedle.setAttribute('cy', ny.toFixed(1));
+    }
+
+    if (isBoostNow) {
+      dom.speedoState.textContent = '초고속 질주';
+      dom.speedoState.style.color = '#99f6e4';
+    } else if (isRingSurge) {
+      dom.speedoState.textContent = race.ringCombo > 1 ? `물고리 ${race.ringCombo}연속 가속` : '물고리 가속';
+      dom.speedoState.style.color = '#7dd3fc';
+    } else if (race.wallRecoverTimer > 0) {
+      dom.speedoState.textContent = '경계 감속';
+      dom.speedoState.style.color = '#fdba74';
+    } else if (race.speed >= maxCruise * 0.94) {
+      dom.speedoState.textContent = '최고속 순항';
+      dom.speedoState.style.color = 'rgba(255, 255, 255, 0.92)';
+    } else {
+      dom.speedoState.textContent = '가속 중';
+      dom.speedoState.style.color = 'rgba(255, 255, 255, 0.72)';
+    }
+
+    const pct = Math.floor(race.gauge);
+    const ready = pct >= 100 && !isBoostNow;
+
+    dom.speedoBox.classList.toggle('is-boost-ready', Boolean(ready));
+    dom.boostSemiCap.classList.toggle('is-ready', Boolean(ready));
+    dom.boostSemiCap.classList.toggle('is-active', Boolean(isBoostNow));
+
+    if (isBoostNow) {
+      const remRatio = clamp(race.boostTimer / Math.max(0.5, race.phys.boostDuration), 0, 1);
+      if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = (CHARGE_ARC_LEN * (1 - remRatio)).toFixed(1);
+      dom.speedoChargeTxt.textContent = `질주 ${race.boostTimer.toFixed(1)}초`;
+      dom.boostCapTitle.textContent = `쾌속 질주 ${race.boostTimer.toFixed(1)}초`;
+      dom.boostCapSub.textContent = '물살 한계 돌파';
+    } else if (ready) {
+      if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = '0';
+      dom.speedoChargeTxt.textContent = '충전 100%';
+      dom.boostCapTitle.textContent = '수중 질주';
+      dom.boostCapSub.textContent = '터치해 직선 가속';
+    } else {
+      if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = (CHARGE_ARC_LEN * (1 - pct / 100)).toFixed(1);
+      dom.speedoChargeTxt.textContent = `충전 ${pct}%`;
     }
   }
 
-  function updateCameraFollow(dt, inCurrentTunnel = false) {
+  // 오프스크린에 구워 둔 정적 화이트 지도를 복사한 뒤 내 현재 위치 점 1개만 찍음 (초경량 렌더링!)
+  function drawCourseMinimap(elapsed) {
+    if (!dom || !dom.minimapCanvas || !minimapStaticCanvas || !minimapNormMeta) return;
+    const cvs = dom.minimapCanvas;
+    const ctx = cvs.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    ctx.drawImage(minimapStaticCanvas, 0, 0);
+
+    if (race && race.pos) {
+      const mx = minimapNormMeta.offsetX + (race.pos.x - minimapNormMeta.minX) * minimapNormMeta.scale;
+      const my = minimapNormMeta.offsetY + (race.pos.z - minimapNormMeta.minZ) * minimapNormMeta.scale;
+      const pulseR = 8.5 + Math.sin((elapsed || 0) * 7.0) * 2.0;
+
+      ctx.beginPath();
+      ctx.arc(mx, my, race.boostTimer > 0 ? pulseR + 3.0 : pulseR, 0, Math.PI * 2);
+      ctx.fillStyle = race.boostTimer > 0 ? 'rgba(153, 246, 228, 0.45)' : 'rgba(255, 255, 255, 0.32)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(mx, my, 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = race.boostTimer > 0 ? '#99f6e4' : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(10, 18, 28, 0.55)';
+      ctx.stroke();
+    }
+  }
+
+  function updateCameraFollow(dt, isBoostNow = false) {
     if (!riderCamera) return;
     const THREE = window.THREE;
     const isPortraitMobile = window.innerHeight > window.innerWidth;
 
-    if (phase === 'lobby' || phase === 'result' || !race) {
-      const anchor = mountRig ? mountRig.position : new THREE.Vector3(0, -5.4, 5.2);
-      if (!lobbyDragActive) {
-        lobbyTurntableYaw += dt * 0.35;
-      }
-      if (mountRig) {
-        mountRig.rotation.set(0.05, lobbyTurntableYaw, 0);
-      }
-      const camDist = isPortraitMobile ? 5.15 : 4.65;
-      riderCamera.fov = isPortraitMobile ? 60 : 54;
+    // 항상 수직 위쪽(+Y)을 고정하여 360도 원형 루프 어느 방향을 바라봐도 화면이 절대 뒤집히지 않도록 보장!
+    riderCamera.up.set(0, 1, 0);
+
+    // 대기실 & 완주 시상식 결과 화면: 자동 회전 없이 정면 응시 + 드래그 시 360도 회전!
+    if (phase === 'result' && finishArchPos && finishArchTan && mountRig) {
+      const anchor = mountRig.position;
+      const baseFrontYaw = Math.atan2(finishArchTan.x, finishArchTan.z);
+      mountRig.rotation.set(0.02, baseFrontYaw + lobbyTurntableYaw, 0);
+      const camDist = isPortraitMobile ? 7.45 : 6.45;
+      riderCamera.fov = isPortraitMobile ? 56 : 52;
       riderCamera.updateProjectionMatrix();
-      riderCamera.position.set(anchor.x, anchor.y + (isPortraitMobile ? 0.95 : 1.05), anchor.z + camDist);
-      const lookDownOffset = isPortraitMobile ? -1.35 : -0.75;
-      riderCamera.lookAt(anchor.x, anchor.y + lookDownOffset, anchor.z);
+      riderCamera.position.set(
+        anchor.x + finishArchTan.x * camDist,
+        anchor.y + (isPortraitMobile ? 1.02 : 0.98),
+        anchor.z + finishArchTan.z * camDist
+      );
+      const lookCenterY = isPortraitMobile ? 0.22 : 0.38;
+      riderCamera.lookAt(anchor.x, anchor.y + lookCenterY, anchor.z);
+      return;
+    }
+
+    if (phase === 'lobby' || !race) {
+      const anchor = mountRig ? mountRig.position : new THREE.Vector3(0, -5.9, 4.0);
+      if (mountRig) {
+        mountRig.rotation.set(0.02, lobbyTurntableYaw, 0);
+      }
+      const camDist = isPortraitMobile ? 7.35 : 6.35;
+      riderCamera.fov = isPortraitMobile ? 56 : 52;
+      riderCamera.updateProjectionMatrix();
+      riderCamera.position.set(anchor.x, anchor.y + (isPortraitMobile ? 1.05 : 1.00), anchor.z + camDist);
+      const lookCenterY = isPortraitMobile ? 0.16 : 0.35;
+      riderCamera.lookAt(anchor.x, anchor.y + lookCenterY, anchor.z);
       return;
     }
 
     if (phase === 'finish_cine') {
-      // 결승선 통과 승리 측면 클로즈업 카메라 연출!
-      const ang = race.yaw + Math.PI * 0.72;
+      const ang = race.yaw + Math.PI * 0.85;
       riderCamera.position.set(
-        race.pos.x + Math.sin(ang) * 4.6,
+        race.pos.x + Math.sin(ang) * 5.8,
         race.pos.y + 1.25,
-        race.pos.z + Math.cos(ang) * 4.6
+        race.pos.z + Math.cos(ang) * 5.8
       );
-      riderCamera.lookAt(race.pos.x, race.pos.y + 0.35, race.pos.z);
+      riderCamera.lookAt(race.pos.x, race.pos.y + 0.55, race.pos.z);
       return;
     }
 
-    const baseFov = isPortraitMobile ? 73 : 63;
-    const boostExtra = race.boostTimer > 0 ? 15 : (inCurrentTunnel ? 10 : (race.ringSurgeTimer > 0 ? 5 : 0));
-    const targetFov = baseFov + boostExtra;
+    // [체감 속도감 & 부스터 수압 돌파 카메라 연출]
+    const spdFrac = clamp(race.speed / Math.max(1, race.phys.maxSpeed), 0, 1.45);
+    const minFov = isPortraitMobile ? 64 : 58;
+    const cruiseAdd = spdFrac * (isPortraitMobile ? 13 : 11);
+    const ringSurgeAdd = (race.ringBoostTimer > 0 && !isBoostNow) ? 6 : 0;
+    const boostExtra = isBoostNow ? (14 + (race.boostCamKick || 0) * 4) : ringSurgeAdd;
+    const targetFov = minFov + cruiseAdd + boostExtra;
     if (Math.abs(riderCamera.fov - targetFov) > 0.1) {
       riderCamera.fov += (targetFov - riderCamera.fov) * Math.min(1, dt * 8.5);
       riderCamera.updateProjectionMatrix();
@@ -4472,36 +6175,39 @@
     const cosY = Math.cos(race.yaw);
 
     if (cameraMode === 'first') {
-      riderCamera.position.set(race.pos.x + sinY * 0.22, race.pos.y + 0.88, race.pos.z + cosY * 0.22);
+      riderCamera.position.set(race.pos.x + sinY * 0.25, race.pos.y + 0.86, race.pos.z + cosY * 0.25);
       const lookDist = 18.0;
       riderCamera.lookAt(
         race.pos.x + sinY * lookDist,
-        race.pos.y + 0.52 - Math.sin(race.pitch) * lookDist * 0.72,
+        race.pos.y + 0.45 - Math.sin(race.pitch) * lookDist * 0.72,
         race.pos.z + cosY * lookDist
       );
-      riderCamera.rotation.z = race.roll * 0.32;
+      riderCamera.rotateZ(-race.roll * 0.18);
     } else {
-      const distBack = isPortraitMobile ? 6.1 : 5.3;
-      const liftUp = isPortraitMobile ? 2.10 : 1.85;
+      const kickPull = (race.boostCamKick || 0) * 0.72;
+      const distBack = (isPortraitMobile ? 5.55 : 4.85) + (isBoostNow ? 0.55 : 0) + kickPull;
+      const liftUp = isPortraitMobile ? 1.46 : 1.28;
       const desiredCamPos = new THREE.Vector3(
         race.pos.x - sinY * distBack,
-        race.pos.y + liftUp + Math.sin(race.pitch) * 1.6,
+        race.pos.y + liftUp + Math.sin(race.pitch) * 1.15,
         race.pos.z - cosY * distBack
       );
       if (!race.camPosInit) {
         race.camPosInit = true;
         riderCamera.position.copy(desiredCamPos);
       } else {
-        const followAlpha = 1 - Math.exp(-dt * 14.0);
+        const followAlpha = 1 - Math.exp(-dt * 12.5);
         riderCamera.position.lerp(desiredCamPos, followAlpha);
       }
-      const lookAhead = 8.5;
-      const verticalBias = isPortraitMobile ? -0.55 : 0.30;
+      const lookAhead = 15.5;
+      const verticalBias = isPortraitMobile ? 0.44 : 0.36;
       riderCamera.lookAt(
         race.pos.x + sinY * lookAhead,
-        race.pos.y + verticalBias - Math.sin(race.pitch) * 3.5,
+        race.pos.y + verticalBias - Math.sin(race.pitch) * 4.0,
         race.pos.z + cosY * lookAhead
       );
+      // 로컬 시선축으로만 은은하게 기울여 360도 어느 방향에서도 화면 뒤집힘 0% 보장!
+      riderCamera.rotateZ(-race.roll * 0.10);
     }
   }
 
@@ -4515,67 +6221,858 @@
     syncRiderBgmForState();
     syncMountVisibilityByCamera();
 
-    if (boostVortexGroup) boostVortexGroup.visible = false;
-    if (boostStreamersGroup) boostStreamersGroup.visible = false;
+    if (hydroSlipstreamGroup) hydroSlipstreamGroup.visible = false;
     dom.speedlines.classList.remove('is-boosting');
     dom.speedlines.style.opacity = '0';
 
-    // 화려한 완주 물방울·황금 별꽃 축포 폭발!
-    spawnWaterRingSplash(finishPos, 42, true);
-    spawnStarSparkles(finishPos, 24);
-    spawnShockwaveBubbleRing(finishPos, race.yaw, 0xfef08a, 1.85);
-    showScorePopup('결승선 통과! 완주 성공!');
+    spawnWallSplashBubbles(finishPos, 28);
+    spawnShockwaveBubbleRing(finishPos, race.yaw, 0x99f6e4, 1.75);
+    announceSectionText('결승선 통과! 완주 성공!');
+  }
+
+  function estimateProvisionalRank(mode, finalMs) {
+    const list = mode === 'tuned' ? leaderboardData.tuned : leaderboardData.standard;
+    if (!Array.isArray(list) || list.length === 0) return 1;
+    const myNick = (app && app.player && app.player.config && app.player.config.name) || '';
+    let betterCount = 0;
+    for (let i = 0; i < list.length; i++) {
+      const row = list[i];
+      if (!row) continue;
+      if (row.isMe || (myNick && row.nickname === myNick)) continue;
+      if (Number(row.bestMs) < finalMs) betterCount++;
+    }
+    return betterCount + 1;
+  }
+
+  function applyResultRankPresentation(rankNum, modeName, isNewPB) {
+    if (!dom || !dom.resultBox) return;
+    dom.resultBox.classList.remove('is-rank-1', 'is-rank-2', 'is-rank-3', 'is-rank-top10');
+    dom.resRankNum.classList.remove('hidden', 'tier-1', 'tier-2', 'tier-3', 'tier-top10');
+    dom.resCrown.classList.add('hidden');
+
+    const r = Number(rankNum) || 0;
+    if (finishChampionHalo) {
+      finishChampionHalo.visible = (r === 1);
+    }
+
+    if (r === 1) {
+      dom.resultBox.classList.add('is-rank-1');
+      dom.resCrown.classList.remove('hidden');
+      dom.resRankNum.classList.add('tier-1');
+      dom.resRankNum.textContent = '1위';
+      dom.resBadge.textContent = `${modeName} 챔피언`;
+    } else if (r === 2) {
+      dom.resultBox.classList.add('is-rank-2');
+      dom.resRankNum.classList.add('tier-2');
+      dom.resRankNum.textContent = '2위';
+      dom.resBadge.textContent = `${modeName} 준우승`;
+    } else if (r === 3) {
+      dom.resultBox.classList.add('is-rank-3');
+      dom.resRankNum.classList.add('tier-3');
+      dom.resRankNum.textContent = '3위';
+      dom.resBadge.textContent = `${modeName} 입상`;
+    } else if (r >= 4 && r <= 10) {
+      dom.resultBox.classList.add('is-rank-top10');
+      dom.resRankNum.classList.add('tier-top10');
+      dom.resRankNum.textContent = `${r}위`;
+      dom.resBadge.textContent = `${modeName} 상위권`;
+    } else if (r > 10) {
+      dom.resRankNum.textContent = `${r}위`;
+      dom.resBadge.textContent = isNewPB ? '최고 기록 경신' : `${modeName} 완주`;
+    } else {
+      dom.resRankNum.classList.add('hidden');
+      dom.resBadge.textContent = `${modeName} 완주`;
+    }
   }
 
   function openFinalResultCard() {
     if (!race) return;
     phase = 'result';
-    lbCollapsed = false;
+    lbCollapsed = window.innerWidth <= 480;
+    lobbyTurntableYaw = 0; // 골인 대성문 앞 정면 포즈로 시작!
+    document.body.classList.remove('mulseom-rider-racing-compact');
     syncRiderBgmForState();
+    syncOceanAtmosphereByProgress(0.974);
 
     const finalMs = race.finalTimeMs || Math.round(race.elapsedMs);
     const finishedMode = race.mode;
     const finishedFish = race.fish;
-    const stars = race.starsCollected;
-    const maxCombo = race.maxCombo;
-    const finalScore = race.score;
-    const passedGates = Math.max(race.gatesPassed, Math.floor(TOTAL_GATES * 0.5));
+    const maxKmh = speedToKmh(race.maxSpeedReached);
+    const avgMps = race.speedSampleCount > 0 ? (race.speedSum / race.speedSampleCount) : race.phys.maxSpeed;
+    const avgKmh = speedToKmh(avgMps);
+    const wallTouches = race.wallTouchCount || 0;
+    const passedSectors = Math.max(race.sectorsPassed || TOTAL_SECTORS, TOTAL_SECTORS);
+    const modeName = finishedMode === 'tuned' ? '성능전' : '기본전';
     lbTab = finishedMode;
 
-    positionMountForLobbyPreview();
+    const estRank = estimateProvisionalRank(finishedMode, finalMs);
+    lastFinishedSummary = {
+      mode: finishedMode,
+      modeName,
+      finalMs,
+      maxKmh,
+      avgKmh,
+      fishName: finishedFish.name || '내 물고기',
+      rank: estRank
+    };
+
+    if (podiumBackdropGroup) podiumBackdropGroup.visible = true;
+    positionMountForResultPodium(0);
+    if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
+      try { riderDiver.triggerHappy(4.0); } catch (e) {}
+    }
     renderLeaderboardUI();
 
     dom.raceHud.classList.add('hidden');
     dom.camBtn.classList.add('hidden');
     dom.pauseBtn.classList.add('hidden');
     dom.exitBtn.classList.remove('hidden');
+    dom.showroomDrag.classList.remove('hidden');
 
-    const modeName = finishedMode === 'tuned' ? '성능전' : '기본전';
-    dom.resBadge.textContent = `${modeName} 완주 성공!`;
+    applyResultRankPresentation(estRank <= 10 ? estRank : 0, modeName, false);
     dom.resTime.textContent = formatTimeMs(finalMs);
-    dom.resStars.textContent = `${stars} / ${totalStarCount}개`;
-    dom.resCombo.textContent = `${maxCombo}연속`;
-    dom.resScore.textContent = `${formatScore(finalScore)}점`;
-    dom.resMeta.textContent = `단짝 물고기: ${finishedFish.name || '내 물고기'} · 순위를 집계하고 있어요...`;
+    dom.resMaxSpd.textContent = String(maxKmh);
+    dom.resAvgSpd.textContent = String(avgKmh);
+    dom.resClean.textContent = wallTouches === 0 ? '무충돌 완벽' : `스침 ${wallTouches}회`;
+    dom.resMeta.textContent = `단짝 ${finishedFish.name || '내 물고기'} · 실시간 순위 집계 중`;
     dom.resultBox.classList.remove('hidden');
 
-    submitRaceRecord(finishedMode, finalMs, finishedFish, stars, passedGates).then(res => {
+    submitRaceRecord(finishedMode, finalMs, finishedFish, passedSectors).then(res => {
       if (!dom || phase !== 'result') return;
       if (res && res.ok) {
-        const rankTxt = res.rank ? `현재 ${modeName} 전체 ${res.rank}위` : `${modeName} 기록 등록 완료`;
+        const confirmedRank = Number(res.rank) || estRank;
+        if (lastFinishedSummary) lastFinishedSummary.rank = confirmedRank;
+        applyResultRankPresentation(confirmedRank, modeName, Boolean(res.isNewPersonalBest));
+
+        const rankTxt = confirmedRank ? `${modeName} 전체 ${confirmedRank}위` : `${modeName} 기록 등록`;
         const pbTxt = res.isNewPersonalBest
           ? '최고 기록 경신!'
-          : `내 최고 기록: ${formatTimeMs(res.prevBestMs || finalMs)}`;
-        if (res.enteredTop10) {
-          dom.resBadge.textContent = `축하합니다! ${modeName} ${res.rank}위 달성!`;
-        } else if (res.isNewPersonalBest) {
-          dom.resBadge.textContent = `${modeName} 내 최고 기록 경신!`;
-        }
-        dom.resMeta.innerHTML = `함께 달린 단짝: <strong>${finishedFish.name || '내 물고기'}</strong><br/><strong>${rankTxt}</strong> (${pbTxt})`;
+          : `내 최고 ${formatTimeMs(res.prevBestMs || finalMs)}`;
+        dom.resMeta.textContent = `단짝 ${finishedFish.name || '내 물고기'} · ${rankTxt} (${pbTxt})`;
       } else {
-        dom.resMeta.textContent = `함께 달린 단짝: ${finishedFish.name || '내 물고기'}`;
+        dom.resMeta.textContent = `함께 달린 단짝 · ${finishedFish.name || '내 물고기'}`;
       }
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 사진 캡처 & 영상 촬영 시스템 (메인 해변과 동일하게 꾹 눌러 사진↔영상 전환!)
+  // ---------------------------------------------------------------------------
+  function getKstLabelSimple() {
+    const d = new Date(Date.now() + 9 * 3600 * 1000);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}.${m}.${day}`;
+  }
+
+  function setRiderCaptureMode(mode) {
+    riderCapture.mode = mode === 'video' ? 'video' : 'photo';
+    const isVid = riderCapture.mode === 'video';
+    if (dom) {
+      if (dom.snapSvgPhoto) dom.snapSvgPhoto.classList.toggle('hidden', isVid);
+      if (dom.snapSvgVideo) dom.snapSvgVideo.classList.toggle('hidden', !isVid);
+      if (dom.resSnapSvgPhoto) dom.resSnapSvgPhoto.classList.toggle('hidden', isVid);
+      if (dom.resSnapSvgVideo) dom.resSnapSvgVideo.classList.toggle('hidden', !isVid);
+      if (dom.choicePhotoBtn) dom.choicePhotoBtn.classList.toggle('active', !isVid);
+      if (dom.choiceVideoBtn) dom.choiceVideoBtn.classList.toggle('active', isVid);
+      syncRiderCaptureButtonsUI();
+    }
+  }
+
+  function syncRiderCaptureButtonsUI() {
+    if (!dom) return;
+    const isRec = Boolean(riderCapture.recording);
+    const isVid = riderCapture.mode === 'video';
+    const txt = isRec ? '완료' : (isVid ? '영상' : '촬영');
+    if (dom.snapBtn) dom.snapBtn.classList.toggle('is-recording', isRec);
+    if (dom.resSnapBtn) dom.resSnapBtn.classList.toggle('is-recording', isRec);
+    if (dom.snapLabel) dom.snapLabel.textContent = txt;
+    if (dom.resSnapLabel) dom.resSnapLabel.textContent = txt;
+
+    const recBanner = document.getElementById('video-rec-banner');
+    if (recBanner && isOpen) {
+      recBanner.classList.toggle('hidden', !isRec);
+    }
+  }
+
+  function closeRiderCapturePopover() {
+    if (dom && dom.capturePopover) {
+      dom.capturePopover.classList.add('hidden');
+      dom.capturePopover.style.top = '';
+      dom.capturePopover.style.bottom = '';
+    }
+  }
+
+  function openRiderCapturePopover(anchorEl) {
+    if (!dom || !dom.capturePopover || riderCapture.recording) return;
+    setRiderCaptureMode(riderCapture.mode);
+    if (anchorEl === dom.resSnapBtn) {
+      dom.resultBox.appendChild(dom.capturePopover);
+      dom.capturePopover.style.top = 'auto';
+      dom.capturePopover.style.bottom = '54px';
+      dom.capturePopover.style.right = '14px';
+    } else if (dom.snapWrap) {
+      dom.snapWrap.appendChild(dom.capturePopover);
+      dom.capturePopover.style.top = 'calc(100% + 7px)';
+      dom.capturePopover.style.bottom = 'auto';
+      dom.capturePopover.style.right = '0';
+    }
+    dom.capturePopover.classList.remove('hidden');
+    if (app && app.sound && typeof app.sound.playPop === 'function') {
+      try { app.sound.playPop(); } catch (e) {}
+    }
+  }
+
+  function bindRiderCaptureButtons() {
+    if (!dom) return;
+    let holdTimer = null;
+    let longPressed = false;
+    let downX = 0;
+    let downY = 0;
+
+    const clearHold = () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    };
+
+    const attachHoldAndClick = btnEl => {
+      if (!btnEl) return;
+      btnEl.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        downX = e.clientX || 0;
+        downY = e.clientY || 0;
+        longPressed = false;
+        clearHold();
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          if (!riderCapture.recording) {
+            longPressed = true;
+            openRiderCapturePopover(btnEl);
+          }
+        }, 260);
+      });
+
+      btnEl.addEventListener('pointermove', e => {
+        if (!holdTimer) return;
+        const dx = (e.clientX || 0) - downX;
+        const dy = (e.clientY || 0) - downY;
+        if (dx * dx + dy * dy > 784) clearHold();
+      });
+
+      btnEl.addEventListener('pointerup', e => {
+        clearHold();
+        if (longPressed && dom.capturePopover && !dom.capturePopover.classList.contains('hidden')) {
+          const el = document.elementFromPoint(e.clientX || 0, e.clientY || 0);
+          if (el && dom.choicePhotoBtn && (el === dom.choicePhotoBtn || dom.choicePhotoBtn.contains(el))) {
+            closeRiderCapturePopover();
+            setRiderCaptureMode('photo');
+            takeRiderSnapshotPhoto();
+          } else if (el && dom.choiceVideoBtn && (el === dom.choiceVideoBtn || dom.choiceVideoBtn.contains(el))) {
+            closeRiderCapturePopover();
+            setRiderCaptureMode('video');
+            startRiderVideoRecording();
+          }
+        }
+      });
+
+      btnEl.addEventListener('pointercancel', clearHold);
+
+      btnEl.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        clearHold();
+        if (!riderCapture.recording) {
+          longPressed = true;
+          openRiderCapturePopover(btnEl);
+        }
+      });
+
+      btnEl.addEventListener('click', e => {
+        e.stopPropagation();
+        clearHold();
+        if (longPressed) {
+          longPressed = false;
+          return;
+        }
+        if (riderCapture.recording) {
+          closeRiderCapturePopover();
+          stopRiderVideoRecording(false);
+          return;
+        }
+        if (dom.capturePopover && !dom.capturePopover.classList.contains('hidden')) {
+          closeRiderCapturePopover();
+          return;
+        }
+        if (riderCapture.mode === 'video') {
+          startRiderVideoRecording();
+        } else {
+          takeRiderSnapshotPhoto();
+        }
+      });
+    };
+
+    attachHoldAndClick(dom.snapBtn);
+    attachHoldAndClick(dom.resSnapBtn);
+
+    if (dom.choicePhotoBtn) {
+      dom.choicePhotoBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        closeRiderCapturePopover();
+        setRiderCaptureMode('photo');
+        takeRiderSnapshotPhoto();
+      });
+    }
+    if (dom.choiceVideoBtn) {
+      dom.choiceVideoBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        closeRiderCapturePopover();
+        setRiderCaptureMode('video');
+        startRiderVideoRecording();
+      });
+    }
+
+    document.addEventListener('pointerdown', e => {
+      if (!isOpen || !dom || !dom.capturePopover || dom.capturePopover.classList.contains('hidden')) return;
+      const t = e.target;
+      if (dom.capturePopover.contains(t)) return;
+      if (dom.snapBtn && dom.snapBtn.contains(t)) return;
+      if (dom.resSnapBtn && dom.resSnapBtn.contains(t)) return;
+      closeRiderCapturePopover();
+    });
+
+    const globalStopBtn = document.getElementById('video-rec-stop-btn');
+    if (globalStopBtn && !globalStopBtn._msRiderStopBound) {
+      globalStopBtn._msRiderStopBound = true;
+      globalStopBtn.addEventListener('click', e => {
+        if (isOpen && riderCapture.recording) {
+          e.stopImmediatePropagation();
+          stopRiderVideoRecording(false);
+        }
+      }, true);
+    }
+  }
+
+  function triggerRiderShutterFlash() {
+    if (app && app.sound && typeof app.sound.playPop === 'function') {
+      try { app.sound.playPop(); } catch (e) {}
+    }
+    const fl = document.createElement('div');
+    fl.className = 'ms-rider-flash';
+    document.body.appendChild(fl);
+    setTimeout(() => {
+      if (fl.parentNode) fl.parentNode.removeChild(fl);
+    }, 280);
+  }
+
+  function getRankWatermarkStyle(rank) {
+    const r = Number(rank) || 0;
+    if (r === 1) return { color: '#fde047', bg: 'rgba(250, 204, 21, 0.24)', border: 'rgba(253, 224, 71, 0.78)', label: '👑 1위 챔피언' };
+    if (r === 2) return { color: '#bae6fd', bg: 'rgba(125, 211, 252, 0.22)', border: 'rgba(186, 230, 253, 0.72)', label: '2위 준우승' };
+    if (r === 3) return { color: '#fda4af', bg: 'rgba(251, 146, 60, 0.22)', border: 'rgba(253, 186, 116, 0.72)', label: '3위 입상' };
+    if (r >= 4 && r <= 10) return { color: '#5eead4', bg: 'rgba(45, 212, 191, 0.22)', border: 'rgba(94, 234, 212, 0.68)', label: `${r}위 상위권` };
+    if (r > 10) return { color: '#e0f2fe', bg: 'rgba(255, 255, 255, 0.16)', border: 'rgba(255, 255, 255, 0.42)', label: `${r}위 완주` };
+    return null;
+  }
+
+  function takeRiderSnapshotPhoto() {
+    if (!app || !app.renderer || !riderScene || !riderCamera) return;
+    triggerRiderShutterFlash();
+    if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
+      try { riderDiver.triggerHappy(2.2); } catch (e) {}
+    }
+
+    const prevExp = app.renderer.toneMappingExposure;
+    app.renderer.toneMappingExposure = 0.94;
+    app.renderer.render(riderScene, riderCamera);
+    app.renderer.toneMappingExposure = prevExp;
+
+    const glCanvas = app.renderer.domElement;
+    if (!glCanvas || !glCanvas.width || !glCanvas.height) return;
+
+    const isPortrait = glCanvas.height >= glCanvas.width;
+    const cardW = isPortrait ? 900 : 1160;
+    const cardH = isPortrait ? 1160 : 900;
+    const pad = 38;
+    const bottomSpace = 152;
+    const photoW = cardW - pad * 2;
+    const photoH = cardH - pad - bottomSpace;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = cardW;
+    outCanvas.height = cardH;
+    const ctx = outCanvas.getContext('2d');
+
+    const srcAspect = glCanvas.width / Math.max(1, glCanvas.height);
+    const fullAspect = cardW / cardH;
+    let sx = 0, sy = 0, sw = glCanvas.width, sh = glCanvas.height;
+    if (srcAspect > fullAspect) {
+      sw = glCanvas.height * fullAspect;
+      sx = (glCanvas.width - sw) / 2;
+    } else {
+      sh = glCanvas.width / fullAspect;
+      sy = (glCanvas.height - sh) / 2;
+    }
+
+    ctx.clearRect(0, 0, cardW, cardH);
+    ctx.drawImage(glCanvas, sx, sy, sw, sh, 0, 0, cardW, cardH);
+
+    // 물섬 감성 투명 다크 글래스 폴라로이드 프레임 (중앙 3D 화면 100% 선명 유지)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, cardW, cardH);
+    if (ctx.roundRect) ctx.roundRect(pad, pad, photoW, photoH, 22);
+    else ctx.rect(pad, pad, photoW, photoH);
+    ctx.fillStyle = 'rgba(10, 18, 30, 0.54)';
+    ctx.fill('evenodd');
+    ctx.restore();
+
+    const isChamp = (phase === 'result' && lastFinishedSummary && Number(lastFinishedSummary.rank) === 1);
+    ctx.strokeStyle = isChamp ? 'rgba(253, 224, 71, 0.58)' : 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = isChamp ? 4 : 3;
+    ctx.strokeRect(16, 16, cardW - 32, cardH - 32);
+
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(pad, pad, photoW, photoH, 22);
+    else ctx.rect(pad, pad, photoW, photoH);
+    ctx.strokeStyle = isChamp ? 'rgba(253, 224, 71, 0.65)' : 'rgba(255, 255, 255, 0.30)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    const fontFam = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    const diverName = (app.player && app.player.config && app.player.config.name) || '윤슬다이버';
+    const dateStr = getKstLabelSimple();
+
+    // 완주 시상식 촬영 시 사진 좌상단에도 영롱한 순위·기록 배지 각인!
+    if (phase === 'result' && lastFinishedSummary) {
+      const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
+      const pillText = rw
+        ? `${rw.label}  ·  ${formatTimeMs(lastFinishedSummary.finalMs)}`
+        : `${lastFinishedSummary.modeName} 완주  ·  ${formatTimeMs(lastFinishedSummary.finalMs)}`;
+      ctx.save();
+      ctx.font = `800 24px ${fontFam}`;
+      const tw = ctx.measureText(pillText).width;
+      const bx = pad + 22;
+      const by = pad + 22;
+      const bw = tw + 38;
+      const bh = 48;
+      ctx.fillStyle = rw ? rw.bg : 'rgba(10, 18, 30, 0.55)';
+      ctx.strokeStyle = rw ? rw.border : 'rgba(255, 255, 255, 0.38)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 24);
+      else ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = rw ? rw.color : '#ffffff';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(pillText, bx + 19, by + bh * 0.5 + 1);
+      ctx.restore();
+    }
+
+    const textY = cardH - bottomSpace + 56;
+    ctx.save();
+    ctx.shadowColor = 'rgba(6, 14, 24, 0.58)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 30px ${fontFam}`;
+    ctx.fillText('물섬 라이더 · 수중 레이싱', pad + 6, textY);
+
+    let subLine = '';
+    if (phase === 'result' && lastFinishedSummary) {
+      const rkStr = lastFinishedSummary.rank ? `${lastFinishedSummary.modeName} ${lastFinishedSummary.rank}위` : lastFinishedSummary.modeName;
+      subLine = `${rkStr} · 기록 ${formatTimeMs(lastFinishedSummary.finalMs)} · 최고 시속 ${lastFinishedSummary.maxKmh}`;
+      ctx.fillStyle = Number(lastFinishedSummary.rank) === 1 ? '#fde047' : '#99f6e4';
+    } else if (race && phase === 'racing') {
+      const secObj = SECTION_DEFS.find(s => s.id === race.currentSectionId) || SECTION_DEFS[0];
+      subLine = `${secObj.title} · 시속 ${speedToKmh(race.speed)} · 단짝 ${(race.fish && race.fish.name) || '내 물고기'}`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    } else {
+      const adults = getMyAdultFishes();
+      const curF = adults.find(f => f.id === selectedFishId) || adults[0];
+      subLine = `단짝 ${(curF && curF.name) || '내 물고기'} · 출발 대기실`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    }
+    ctx.font = `600 20px ${fontFam}`;
+    ctx.fillText(subLine, pad + 6, textY + 38);
+
+    const rightX = cardW - pad - 6;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = `700 26px ${fontFam}`;
+    ctx.fillText(diverName, rightX, textY - 2);
+
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.90)';
+    ctx.font = `500 18px ${fontFam}`;
+    ctx.fillText(`수중 기념 기록 · ${dateStr}`, rightX, textY + 28);
+
+    ctx.fillStyle = 'rgba(153, 246, 228, 0.85)';
+    ctx.font = `600 16px ${fontFam}`;
+    ctx.fillText('mulseom.pages.dev', rightX, textY + 52);
+    ctx.restore();
+
+    const dataUrl = outCanvas.toDataURL('image/png');
+    app.lastPhotoDataUrl = dataUrl;
+    app.lastCapturedMediaType = 'photo';
+    outCanvas.toBlob(blob => {
+      app.lastPhotoBlob = blob;
+    }, 'image/png');
+
+    const titleEl = document.getElementById('photo-modal-title');
+    const descEl = document.getElementById('photo-modal-desc');
+    if (titleEl) titleEl.textContent = '물섬 라이더 · 수중 기념사진';
+    if (descEl) descEl.textContent = '사진을 저장하거나 친구들에게 공유해보세요';
+
+    const vidEl = document.getElementById('photo-preview-video');
+    if (vidEl) {
+      try { vidEl.pause(); } catch (e) {}
+      vidEl.classList.add('hidden');
+    }
+    const imgEl = document.getElementById('photo-preview-img');
+    if (imgEl) {
+      imgEl.src = dataUrl;
+      imgEl.classList.remove('hidden');
+    }
+    const modal = document.getElementById('photo-modal');
+    if (modal) modal.classList.remove('hidden');
+
+    if (!app._shownRiderHoldTipOnce) {
+      app._shownRiderHoldTipOnce = true;
+      if (typeof app.showToast === 'function') {
+        app.showToast('🎬', '촬영 버튼을 꾹 누르면 영상 촬영으로도 바꿀 수 있어요!', '', 3400);
+      }
+    }
+  }
+
+  function drawRiderVideoWatermarkOverlay(w, h) {
+    const oCtx = riderCapture.overlayCtx;
+    if (!oCtx) return;
+    const diverName = (app && app.player && app.player.config && app.player.config.name) || '윤슬다이버';
+    const subKey = (phase === 'result' && lastFinishedSummary)
+      ? `res|${lastFinishedSummary.rank}|${lastFinishedSummary.finalMs}`
+      : `${phase}|${selectedMode}`;
+    const key = `${w}x${h}|${diverName}|${subKey}`;
+    if (riderCapture.overlayKey === key) return;
+    riderCapture.overlayKey = key;
+
+    oCtx.clearRect(0, 0, w, h);
+    const k = Math.max(0.55, Math.min(w, h) / 900);
+    const padX = Math.round(28 * k);
+    const botY = h - Math.round(28 * k);
+    const fontFam = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+
+    oCtx.save();
+    oCtx.shadowColor = 'rgba(4, 12, 24, 0.65)';
+    oCtx.shadowBlur = Math.round(8 * k);
+    oCtx.shadowOffsetY = Math.round(2 * k);
+
+    oCtx.textAlign = 'left';
+    oCtx.fillStyle = '#ffffff';
+    oCtx.font = `700 ${Math.round(24 * k)}px ${fontFam}`;
+    oCtx.fillText(`물섬 라이더 · ${diverName}`, padX, botY - Math.round(24 * k));
+
+    if (phase === 'result' && lastFinishedSummary) {
+      const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
+      oCtx.fillStyle = rw ? rw.color : '#99f6e4';
+      oCtx.font = `700 ${Math.round(20 * k)}px ${fontFam}`;
+      const rTxt = rw ? `${rw.label} · ${formatTimeMs(lastFinishedSummary.finalMs)}` : `완주 ${formatTimeMs(lastFinishedSummary.finalMs)}`;
+      oCtx.fillText(rTxt, padX, botY);
+    } else {
+      oCtx.fillStyle = '#99f6e4';
+      oCtx.font = `500 ${Math.round(18 * k)}px ${fontFam}`;
+      oCtx.fillText('mulseom.pages.dev', padX, botY);
+    }
+    oCtx.restore();
+  }
+
+  function startRiderVideoRecording() {
+    if (!app || !app.renderer || riderCapture.recording) return;
+    const glCanvas = app.renderer.domElement;
+    const capFn = glCanvas && (glCanvas.captureStream || glCanvas.mozCaptureStream || glCanvas.webkitCaptureStream);
+    if (!capFn || typeof window.MediaRecorder === 'undefined') {
+      if (typeof app.showToast === 'function') {
+        app.showToast('📷', '이 브라우저에서는 영상 녹화를 지원하지 않아요', '대신 기념사진을 촬영해 드릴게요!');
+      }
+      takeRiderSnapshotPhoto();
+      return;
+    }
+
+    if (app.sound && typeof app.sound.playPop === 'function') {
+      try { app.sound.playPop(); } catch (e) {}
+    }
+
+    const isMob = window.innerWidth <= 820 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    const maxSide = isMob ? 960 : 1280;
+    const srcW = Math.max(2, glCanvas.width);
+    const srcH = Math.max(2, glCanvas.height);
+    const fit = Math.min(1, maxSide / Math.max(srcW, srcH));
+    const compW = Math.max(2, Math.round((srcW * fit) / 2) * 2);
+    const compH = Math.max(2, Math.round((srcH * fit) / 2) * 2);
+
+    const compCanvas = document.createElement('canvas');
+    compCanvas.width = compW;
+    compCanvas.height = compH;
+    const compCtx = compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d');
+
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = compW;
+    overlayCanvas.height = compH;
+    const overlayCtx = overlayCanvas.getContext('2d');
+
+    riderCapture.compCanvas = compCanvas;
+    riderCapture.compCtx = compCtx;
+    riderCapture.overlayCanvas = overlayCanvas;
+    riderCapture.overlayCtx = overlayCtx;
+    riderCapture.overlayKey = '';
+
+    const prevExp = app.renderer.toneMappingExposure;
+    app.renderer.toneMappingExposure = 0.94;
+    app.renderer.render(riderScene, riderCamera);
+    app.renderer.toneMappingExposure = prevExp;
+
+    drawRiderVideoWatermarkOverlay(compW, compH);
+    compCtx.drawImage(glCanvas, 0, 0, compW, compH);
+    compCtx.drawImage(overlayCanvas, 0, 0);
+
+    const compCapFn = compCanvas.captureStream || compCanvas.mozCaptureStream || compCanvas.webkitCaptureStream;
+    let stream = null;
+    let manualFrames = false;
+    try {
+      if (typeof window.CanvasCaptureMediaStreamTrack !== 'undefined' &&
+          typeof window.CanvasCaptureMediaStreamTrack.prototype.requestFrame === 'function') {
+        stream = compCapFn.call(compCanvas, 0);
+        const vt = stream.getVideoTracks()[0];
+        if (vt && typeof vt.requestFrame === 'function') manualFrames = true;
+      }
+    } catch (e) { stream = null; }
+    if (!stream) {
+      stream = compCapFn.call(compCanvas, 30);
+    }
+
+    const tracks = [...stream.getVideoTracks()];
+    riderCapture.videoTrack = tracks[0] || null;
+    riderCapture.manualFrames = manualFrames;
+
+    // 라이더 배경음악 및 물살 오디오 트랙 함께 녹음
+    try {
+      const aCtx = getAudioCtx();
+      if (aCtx && !isSoundMuted() && typeof aCtx.createMediaStreamDestination === 'function') {
+        const dest = aCtx.createMediaStreamDestination();
+        riderCapture.audioDest = dest;
+        if (riderAudio.bgmGain) {
+          const bTap = aCtx.createGain();
+          bTap.gain.value = 1.0;
+          riderAudio.bgmGain.connect(bTap);
+          bTap.connect(dest);
+          riderCapture.bgmTap = bTap;
+        }
+        if (riderAudio.rushGain) {
+          const rTap = aCtx.createGain();
+          rTap.gain.value = 1.0;
+          riderAudio.rushGain.connect(rTap);
+          rTap.connect(dest);
+          riderCapture.rushTap = rTap;
+        }
+        const aTracks = dest.stream.getAudioTracks();
+        if (aTracks && aTracks.length > 0) tracks.push(aTracks[0]);
+      }
+    } catch (e) {}
+
+    const recStream = new MediaStream(tracks);
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    let chosenMime = '';
+    for (let i = 0; i < mimeCandidates.length; i++) {
+      try {
+        if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(mimeCandidates[i])) {
+          chosenMime = mimeCandidates[i];
+          break;
+        }
+      } catch (e) {}
+    }
+
+    let recorder = null;
+    try {
+      const bps = isMob ? 2600000 : 4200000;
+      recorder = new MediaRecorder(recStream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps });
+    } catch (e) {
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch (e2) {
+        cleanupRiderVideoResources();
+        return;
+      }
+    }
+
+    riderCapture.chunks = [];
+    riderCapture.mimeType = (recorder && recorder.mimeType) || chosenMime || 'video/mp4';
+    riderCapture.recorder = recorder;
+    riderCapture.recording = true;
+    riderCapture.startMs = performance.now();
+    riderCapture.nextFrameMs = 0;
+
+    recorder.ondataavailable = ev => {
+      if (ev.data && ev.data.size > 0) riderCapture.chunks.push(ev.data);
+    };
+    recorder.onstop = () => {
+      finalizeRiderVideoRecording();
+    };
+
+    try {
+      recorder.start(1000);
+    } catch (e) {
+      cleanupRiderVideoResources();
+      return;
+    }
+
+    syncRiderCaptureButtonsUI();
+    const timerEl = document.getElementById('video-rec-timer');
+    if (timerEl) timerEl.textContent = '00:00';
+
+    if (riderCapture.timerInterval) clearInterval(riderCapture.timerInterval);
+    riderCapture.timerInterval = setInterval(() => {
+      if (!riderCapture.recording) return;
+      const sec = Math.floor((performance.now() - riderCapture.startMs) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      const tEl = document.getElementById('video-rec-timer');
+      if (tEl) tEl.textContent = `${mm}:${ss}`;
+      if (sec >= 30) {
+        stopRiderVideoRecording(false);
+      }
+    }, 250);
+
+    if (typeof app.showToast === 'function') {
+      app.showToast('🎬', '물섬 라이더 영상 촬영을 시작했어요', '최대 30초까지 녹화되며 완료를 누르면 저장돼요.');
+    }
+  }
+
+  function tickRiderVideoCaptureFrame() {
+    if (!riderCapture.recording || !riderCapture.compCtx || !riderCapture.compCanvas || !app || !app.renderer) return;
+    const now = performance.now();
+    const interval = 1000 / 30;
+    if (riderCapture.nextFrameMs && now + 2 < riderCapture.nextFrameMs) return;
+    riderCapture.nextFrameMs = riderCapture.nextFrameMs ? (riderCapture.nextFrameMs + interval) : (now + interval);
+    if (now - riderCapture.nextFrameMs > interval * 2) {
+      riderCapture.nextFrameMs = now + interval;
+    }
+
+    const glCanvas = app.renderer.domElement;
+    const w = riderCapture.compCanvas.width;
+    const h = riderCapture.compCanvas.height;
+    try {
+      drawRiderVideoWatermarkOverlay(w, h);
+      riderCapture.compCtx.drawImage(glCanvas, 0, 0, w, h);
+      if (riderCapture.overlayCanvas) {
+        riderCapture.compCtx.drawImage(riderCapture.overlayCanvas, 0, 0);
+      }
+      if (riderCapture.manualFrames && riderCapture.videoTrack) {
+        riderCapture.videoTrack.requestFrame();
+      }
+    } catch (e) {}
+  }
+
+  function cleanupRiderVideoResources() {
+    riderCapture.recording = false;
+    if (riderCapture.timerInterval) {
+      clearInterval(riderCapture.timerInterval);
+      riderCapture.timerInterval = null;
+    }
+    if (riderCapture.bgmTap) {
+      try { riderCapture.bgmTap.disconnect(); } catch (e) {}
+      riderCapture.bgmTap = null;
+    }
+    if (riderCapture.rushTap) {
+      try { riderCapture.rushTap.disconnect(); } catch (e) {}
+      riderCapture.rushTap = null;
+    }
+    riderCapture.audioDest = null;
+    if (riderCapture.videoTrack) {
+      try { riderCapture.videoTrack.stop(); } catch (e) {}
+      riderCapture.videoTrack = null;
+    }
+    riderCapture.compCanvas = null;
+    riderCapture.compCtx = null;
+    riderCapture.overlayCanvas = null;
+    riderCapture.overlayCtx = null;
+    syncRiderCaptureButtonsUI();
+  }
+
+  function stopRiderVideoRecording(silentDiscard = false) {
+    if (!riderCapture.recording) return;
+    riderCapture._discardOnStop = Boolean(silentDiscard);
+    const rec = riderCapture.recorder;
+    cleanupRiderVideoResources();
+    if (rec && rec.state !== 'inactive') {
+      try {
+        rec.stop();
+        return;
+      } catch (e) {}
+    }
+    if (!silentDiscard) finalizeRiderVideoRecording();
+  }
+
+  function finalizeRiderVideoRecording() {
+    if (riderCapture._discardOnStop) {
+      riderCapture.chunks = [];
+      return;
+    }
+    if (!app || !riderCapture.chunks || riderCapture.chunks.length === 0) return;
+    if (app.sound && typeof app.sound.playPop === 'function') {
+      try { app.sound.playPop(); } catch (e) {}
+    }
+
+    const isMp4 = (riderCapture.mimeType || '').indexOf('mp4') !== -1;
+    const mime = isMp4 ? 'video/mp4' : 'video/webm';
+    const blob = new Blob(riderCapture.chunks, { type: mime });
+    riderCapture.chunks = [];
+
+    app.lastVideoBlob = blob;
+    app.lastVideoExt = isMp4 ? 'mp4' : 'webm';
+    app.lastVideoMime = mime;
+    if (app.lastVideoUrl) {
+      try { URL.revokeObjectURL(app.lastVideoUrl); } catch (e) {}
+    }
+    app.lastVideoUrl = URL.createObjectURL(blob);
+    app.lastCapturedMediaType = 'video';
+
+    const titleEl = document.getElementById('photo-modal-title');
+    const descEl = document.getElementById('photo-modal-desc');
+    if (titleEl) titleEl.textContent = '물섬 라이더 · 수중 주행 영상';
+    if (descEl) descEl.textContent = '영상을 저장하거나 친구들에게 공유해보세요';
+
+    const imgEl = document.getElementById('photo-preview-img');
+    if (imgEl) imgEl.classList.add('hidden');
+
+    const vidEl = document.getElementById('photo-preview-video');
+    if (vidEl) {
+      vidEl.src = app.lastVideoUrl;
+      vidEl.classList.remove('hidden');
+      try {
+        const p = vidEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
+
+    const modal = document.getElementById('photo-modal');
+    if (modal) modal.classList.remove('hidden');
   }
 
   function syncRiderCameraProjection() {
@@ -4588,14 +7085,36 @@
     if (!isOpen || !app || !app.renderer || !riderScene || !riderCamera) return;
     checkRiderBgmRuntimeSync();
 
-    animateGatesStarsAndJellies(elapsed, dt);
-
     if (phase === 'lobby' || phase === 'result') {
       if (mountRig && trackCurve) {
-        const p0 = trackCurve.getPointAt(0.006);
-        mountRig.position.set(p0.x, p0.y + 0.85 + Math.sin(elapsed * 2.1) * 0.14, p0.z + 5.2);
+        if (phase === 'result') {
+          positionMountForResultPodium(elapsed);
+          // 시상대 축포 반짝이 입자 & 1위 챔피언 아우라 애니메이션
+          if (finishStageParticles && finishStageParticleMeta) {
+            const pAttr = finishStageParticles.geometry.attributes.position;
+            const arr = pAttr.array;
+            const cnt = finishStageParticleMeta.length / 4;
+            for (let i = 0; i < cnt; i++) {
+              const b = i * 4;
+              let ny = finishStageParticleMeta[b + 1] + finishStageParticleMeta[b + 3] * dt;
+              if (ny > 3.6) ny = -1.6;
+              finishStageParticleMeta[b + 1] = ny;
+              arr[i * 3] = finishStageParticleMeta[b] + Math.sin(elapsed * 1.8 + i) * 0.16;
+              arr[i * 3 + 1] = ny;
+              arr[i * 3 + 2] = finishStageParticleMeta[b + 2];
+            }
+            pAttr.needsUpdate = true;
+          }
+          if (finishChampionHalo && finishChampionHalo.visible) {
+            finishChampionHalo.rotation.z = elapsed * 0.28;
+            finishChampionHalo.material.opacity = 0.44 + Math.sin(elapsed * 2.6) * 0.12;
+          }
+        } else {
+          const p0 = trackCurve.getPointAt(0.012);
+          mountRig.position.set(p0.x, p0.y + 0.55 + Math.sin(elapsed * 2.0) * 0.10, p0.z + 4.0);
+        }
         if (fishMeshRoot && app.world && typeof app.world.animateCustomFishMesh === 'function') {
-          app.world.animateCustomFishMesh(fishMeshRoot, elapsed, 1.2, null);
+          app.world.animateCustomFishMesh(fishMeshRoot, elapsed, 1.15, null);
         }
         if (riderDiver && typeof riderDiver.update === 'function') {
           riderDiver.update(dt, {
@@ -4603,7 +7122,7 @@
             isUnderwater: true,
             isSurface: false,
             isResting: false,
-            speedRatio: 0.45,
+            speedRatio: 0.40,
             turnRoll: 0,
             verticalPitch: 0,
             swimStyle: 'dolphin',
@@ -4613,13 +7132,27 @@
           });
         }
       }
-      updateCameraFollow(dt);
+      updateCameraFollow(dt, false);
     } else {
       updateRacePhysics(dt, elapsed);
     }
 
+    if (finishKeystoneCrest) {
+      finishKeystoneCrest.position.y = 8.25 + Math.sin(elapsed * 2.2) * 0.12;
+    }
+
     updateEffectsAndParticles(dt, elapsed);
+    if (riderDomeMesh) {
+      riderDomeMesh.position.copy(riderCamera.position);
+    }
+    const prevExp = app.renderer.toneMappingExposure;
+    app.renderer.toneMappingExposure = 0.94;
     app.renderer.render(riderScene, riderCamera);
+    app.renderer.toneMappingExposure = prevExp;
+
+    if (riderCapture.recording) {
+      tickRiderVideoCaptureFrame();
+    }
   }
 
   window.Game.MulseomRider = {
