@@ -198,14 +198,16 @@
     }
   }
 
-  function buildCarouselElement(images, altBase) {
+  function buildCarouselElement(images, altBase, options) {
+    const opts = options || {};
+    const isHero = opts.mode === 'hero';
     const cleanImgs = (Array.isArray(images) ? images : [])
       .map((u) => String(u || '').trim())
       .filter(Boolean);
     if (cleanImgs.length === 0) return null;
 
     const mediaWrap = document.createElement('div');
-    mediaWrap.className = 'mnews-media-wrap';
+    mediaWrap.className = isHero ? 'mnews-hero-banner' : 'mnews-media-wrap';
 
     const viewport = document.createElement('div');
     viewport.className = 'mnews-viewport';
@@ -213,7 +215,6 @@
     const track = document.createElement('div');
     track.className = 'mnews-track';
 
-    const slides = [];
     cleanImgs.forEach((src, idx) => {
       const slide = document.createElement('div');
       slide.className = 'mnews-slide';
@@ -228,7 +229,6 @@
       });
       slide.appendChild(img);
       track.appendChild(slide);
-      slides.push(slide);
     });
 
     viewport.appendChild(track);
@@ -237,11 +237,14 @@
     if (cleanImgs.length >= 2) {
       let currentIdx = 0;
       const total = cleanImgs.length;
+      let counter = null;
 
-      const counter = document.createElement('span');
-      counter.className = 'mnews-counter-pill title-font';
-      counter.textContent = `1 / ${total}`;
-      viewport.appendChild(counter);
+      if (!isHero) {
+        counter = document.createElement('span');
+        counter.className = 'mnews-counter-pill title-font';
+        counter.textContent = `1 / ${total}`;
+        viewport.appendChild(counter);
+      }
 
       const prevBtn = document.createElement('button');
       prevBtn.type = 'button';
@@ -265,7 +268,9 @@
       const goToSlide = (nextIdx) => {
         currentIdx = Math.max(0, Math.min(total - 1, nextIdx));
         track.style.transform = `translate3d(-${currentIdx * 100}%, 0, 0)`;
-        counter.textContent = `${currentIdx + 1} / ${total}`;
+        if (counter) {
+          counter.textContent = `${currentIdx + 1} / ${total}`;
+        }
         prevBtn.classList.toggle('is-end', currentIdx === 0);
         nextBtn.classList.toggle('is-end', currentIdx === total - 1);
         for (let i = 0; i < dots.length; i++) {
@@ -302,7 +307,7 @@
       let activePtrId = null;
 
       viewport.addEventListener('pointerdown', (e) => {
-        if (e.target && e.target.closest && e.target.closest('.mnews-nav-btn')) return;
+        if (e.target && e.target.closest && e.target.closest('.mnews-nav-btn, .mnews-dot')) return;
         activePtrId = e.pointerId;
         dragStartX = e.clientX;
         dragStartY = e.clientY;
@@ -324,24 +329,135 @@
         activePtrId = null;
       });
 
-      mediaWrap.appendChild(dotsWrap);
+      if (isHero) {
+        viewport.appendChild(dotsWrap);
+      } else {
+        mediaWrap.appendChild(dotsWrap);
+      }
     }
 
     return mediaWrap;
   }
 
-  function renderFeed(posts, targetContainerEl) {
-    const feedEl = targetContainerEl || document.getElementById('mnews-feed-scroll');
-    if (!targetContainerEl || targetContainerEl.id === 'mnews-feed-scroll') {
-      const headTitleEl = document.getElementById('mnews-modal-title');
-      if (headTitleEl) {
-        headTitleEl.textContent = L('물섬 소식', 'Mulseom News', '水の島ニュース');
-      }
-      const hideTodayBtnEl = document.getElementById('mnews-hide-today-btn');
-      if (hideTodayBtnEl) {
-        hideTodayBtnEl.textContent = L('오늘 하루 보지 않기', "Don't show again today", '今日はもう表示しない');
-      }
+  function resolveLocalizedPostFields(post, lang) {
+    const tagTxt = String(
+      (lang === 'en' && post.tagEn) ? post.tagEn
+      : (lang === 'ja' && post.tagJa) ? post.tagJa
+      : (post.tag || L('새 업데이트', 'NEW UPDATE', 'アップデート'))
+    ).trim();
+
+    const titleTxt = String(
+      (lang === 'en' && post.titleEn) ? post.titleEn
+      : (lang === 'ja' && post.titleJa) ? post.titleJa
+      : (post.title || '')
+    ).trim();
+
+    const bodyTxt = String(
+      (lang === 'en' && post.bodyEn) ? post.bodyEn
+      : (lang === 'ja' && post.bodyJa) ? post.bodyJa
+      : (post.body || '')
+    ).trim();
+
+    const rawSummary = String(
+      (lang === 'en' && post.summaryEn) ? post.summaryEn
+      : (lang === 'ja' && post.summaryJa) ? post.summaryJa
+      : (post.summary || '')
+    ).trim();
+
+    const summaryTxt = rawSummary || (bodyTxt ? bodyTxt.split(/\n\s*\n/)[0].trim() : '');
+
+    let actLabel = '';
+    if (post.action && typeof post.action === 'object' && post.action.target) {
+      actLabel = String(
+        (lang === 'en' && post.action.labelEn) ? post.action.labelEn
+        : (lang === 'ja' && post.action.labelJa) ? post.action.labelJa
+        : (post.action.label || L('바로 가기', 'Explore', '開く'))
+      ).trim();
     }
+
+    return { tagTxt, titleTxt, bodyTxt, summaryTxt, actLabel };
+  }
+
+  function renderPopupCard(posts) {
+    const hideTodayBtnEl = document.getElementById('mnews-hide-today-btn');
+    if (hideTodayBtnEl) {
+      hideTodayBtnEl.textContent = L('오늘 하루 보지 않기', "Don't show again today", '今日はもう表示しない');
+    }
+    const closeBtnEl = document.getElementById('mnews-close-btn');
+    if (closeBtnEl) {
+      closeBtnEl.setAttribute('aria-label', L('닫기', 'Close', '閉じる'));
+    }
+
+    const contentEl = document.getElementById('mnews-popup-content') || document.getElementById('mnews-feed-scroll');
+    if (!contentEl) return;
+    contentEl.innerHTML = '';
+
+    if (!Array.isArray(posts) || posts.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mnews-empty';
+      empty.textContent = L(
+        '아직 등록된 새로운 바다 소식이 없어요.',
+        'No ocean update posts yet.',
+        'まだ新しいお知らせはありません。'
+      );
+      contentEl.appendChild(empty);
+      return;
+    }
+
+    const post = posts[0];
+    const lang = getLang();
+    const { tagTxt, titleTxt, summaryTxt, actLabel } = resolveLocalizedPostFields(post, lang);
+
+    const heroEl = buildCarouselElement(post.images, titleTxt, { mode: 'hero' });
+    if (heroEl) {
+      contentEl.appendChild(heroEl);
+    }
+
+    const bodyWrap = document.createElement('div');
+    bodyWrap.className = 'mnews-popup-body' + (heroEl ? '' : ' no-hero');
+
+    if (tagTxt) {
+      const badge = document.createElement('span');
+      badge.className = 'mnews-popup-badge title-font';
+      badge.textContent = tagTxt;
+      bodyWrap.appendChild(badge);
+    }
+
+    if (titleTxt) {
+      const h2 = document.createElement('h2');
+      h2.className = 'mnews-popup-title title-font';
+      h2.textContent = titleTxt;
+      bodyWrap.appendChild(h2);
+    }
+
+    if (summaryTxt) {
+      const p = document.createElement('p');
+      p.className = 'mnews-popup-summary';
+      p.textContent = summaryTxt;
+      bodyWrap.appendChild(p);
+    }
+
+    if (actLabel && post.action && post.action.target) {
+      const ctaBtn = document.createElement('button');
+      ctaBtn.type = 'button';
+      ctaBtn.className = 'mnews-popup-cta title-font';
+      ctaBtn.textContent = `${actLabel} ›`;
+      ctaBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
+          appRef.sound.ensureReady();
+          appRef.sound.playPop();
+        }
+        runPostAction(post.action);
+      });
+      bodyWrap.appendChild(ctaBtn);
+    }
+
+    contentEl.appendChild(bodyWrap);
+  }
+
+  function renderFeed(posts, targetContainerEl) {
+    const feedEl = targetContainerEl || document.getElementById('account-news-feed-list');
     if (!feedEl) return;
     feedEl.innerHTML = '';
 
@@ -362,24 +478,15 @@
       const article = document.createElement('article');
       article.className = 'mnews-post';
 
+      const { tagTxt, titleTxt, bodyTxt, actLabel } = resolveLocalizedPostFields(post, lang);
+
       const meta = document.createElement('div');
       meta.className = 'mnews-post-meta';
 
-      const authorRow = document.createElement('div');
-      authorRow.className = 'mnews-author-row';
-
-      const avatar = document.createElement('span');
-      avatar.className = 'mnews-avatar';
-      avatar.setAttribute('aria-hidden', 'true');
-      avatar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3.2c-3.4 4.3-6 7.4-6 10.6a6 6 0 0 0 12 0c0-3.2-2.6-6.3-6-10.6z"></path></svg>';
-
-      const authorName = document.createElement('strong');
-      authorName.className = 'mnews-author-name title-font';
-      authorName.textContent = L('물섬 · 새 소식', 'MULSEOM · News', '水の島 · お知らせ');
-
-      authorRow.appendChild(avatar);
-      authorRow.appendChild(authorName);
-      meta.appendChild(authorRow);
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'mnews-feed-tag title-font';
+      tagSpan.textContent = tagTxt;
+      meta.appendChild(tagSpan);
 
       if (post.date) {
         const dateSpan = document.createElement('span');
@@ -389,19 +496,7 @@
       }
       article.appendChild(meta);
 
-      const titleTxt = String(
-        (lang === 'en' && post.titleEn) ? post.titleEn
-        : (lang === 'ja' && post.titleJa) ? post.titleJa
-        : (post.title || '')
-      ).trim();
-
-      const bodyTxt = String(
-        (lang === 'en' && post.bodyEn) ? post.bodyEn
-        : (lang === 'ja' && post.bodyJa) ? post.bodyJa
-        : (post.body || '')
-      ).trim();
-
-      const carouselEl = buildCarouselElement(post.images, titleTxt);
+      const carouselEl = buildCarouselElement(post.images, titleTxt, { mode: 'feed' });
       if (carouselEl) {
         article.appendChild(carouselEl);
       }
@@ -420,27 +515,20 @@
         article.appendChild(p);
       }
 
-      if (post.action && typeof post.action === 'object' && post.action.target) {
-        const actLabel = String(
-          (lang === 'en' && post.action.labelEn) ? post.action.labelEn
-          : (lang === 'ja' && post.action.labelJa) ? post.action.labelJa
-          : (post.action.label || L('바로 가기', 'Explore', '開く'))
-        ).trim();
-        if (actLabel) {
-          const actBtn = document.createElement('button');
-          actBtn.type = 'button';
-          actBtn.className = 'mnews-action-btn title-font';
-          actBtn.textContent = `${actLabel} ›`;
-          actBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
-              appRef.sound.ensureReady();
-              appRef.sound.playPop();
-            }
-            runPostAction(post.action);
-          });
-          article.appendChild(actBtn);
-        }
+      if (actLabel && post.action && post.action.target) {
+        const actBtn = document.createElement('button');
+        actBtn.type = 'button';
+        actBtn.className = 'mnews-action-btn title-font';
+        actBtn.textContent = `${actLabel} ›`;
+        actBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
+            appRef.sound.ensureReady();
+            appRef.sound.playPop();
+          }
+          runPostAction(post.action);
+        });
+        article.appendChild(actBtn);
       }
 
       feedEl.appendChild(article);
@@ -465,9 +553,7 @@
       return false;
     }
 
-    renderFeed(posts, document.getElementById('mnews-feed-scroll'));
-    const feedEl = document.getElementById('mnews-feed-scroll');
-    if (feedEl) feedEl.scrollTop = 0;
+    renderPopupCard(posts);
 
     modal.classList.remove('hidden');
     markLatestAsRead();
@@ -531,7 +617,10 @@
       modal.addEventListener('pointerdown', (e) => e.stopPropagation());
       modal.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (e.target === modal) {
+        if (
+          e.target === modal ||
+          (e.target && e.target.classList && (e.target.classList.contains('mnews-popup-wrap') || e.target.classList.contains('mnews-outside-foot')))
+        ) {
           closeModal(false);
         }
       });
