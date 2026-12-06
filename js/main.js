@@ -28776,6 +28776,9 @@ class OceanMetaverseApp {
     if (msgAura) {
       msgAura.visible = false;
     }
+    if (meshObj && this.world && typeof this.world.applyShellLetterReadPose === 'function') {
+      this.world.applyShellLetterReadPose(meshObj, true);
+    }
     if (entry.isUnread !== false) {
       entry.isUnread = false;
       if (!this.visitingNeighborSanctuary) {
@@ -49758,9 +49761,19 @@ class OceanMetaverseApp {
             cs.scale.setScalar(1.0);
           }
           const aura = cs.userData.msgAura;
-          if (aura && aura.userData && aura.userData.noteOrb) {
-            aura.userData.noteOrb.position.y = 0.22 + Math.sin(elapsed * 2.8 + i * 0.9) * 0.03;
-            aura.userData.noteOrb.rotation.y += dt * 1.4;
+          if (aura && aura.visible && aura.userData && aura.userData.noteOrb) {
+            const bob = Math.abs(Math.sin(elapsed * 2.6 + i * 0.7)) * 0.065;
+            aura.userData.noteOrb.position.y = 0.34 + bob;
+            aura.userData.noteOrb.rotation.y += dt * 1.5;
+            const spks = aura.userData.sparkles;
+            if (spks && spks.length) {
+              for (let si = 0; si < spks.length; si++) {
+                const sp = spks[si];
+                const bs = (sp.userData && sp.userData.baseScale) || 1.0;
+                const pulse = (0.75 + 0.35 * Math.sin(elapsed * 5.2 + i * 1.7 + si * 2.1)) * bs;
+                sp.scale.set(pulse, pulse * 1.45, pulse);
+              }
+            }
           }
         }
       }
@@ -53405,6 +53418,11 @@ class OceanMetaverseApp {
       }
       if (Array.isArray(this.sanctuaryGuestbook)) {
         this.sanctuaryGuestbook.forEach(it => { if (it) it.isUnread = false; });
+      }
+      if (this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary && Array.isArray(this._neighborCheerShellMeshes) && this.world && typeof this.world.applyShellLetterReadPose === 'function') {
+        this._neighborCheerShellMeshes.forEach(m => {
+          if (m) this.world.applyShellLetterReadPose(m, true);
+        });
       }
       this._syncSpaceReturnBarUI();
       this._saveUserProfile();
