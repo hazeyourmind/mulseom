@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=718" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=719" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=718" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=719" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=718" />
+  <link rel="manifest" href="manifest.json?v=719" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=718').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=719').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=718" />
+  <link rel="stylesheet" href="css/style.css?v=719" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=718" />
-  <link rel="preload" as="script" href="js/i18n.js?v=718" />
-  <link rel="preload" as="script" href="js/online.js?v=718" />
-  <link rel="preload" as="script" href="js/auth.js?v=718" />
-  <link rel="preload" as="script" href="js/sound.js?v=718" />
+  <link rel="preload" as="script" href="js/config.js?v=719" />
+  <link rel="preload" as="script" href="js/i18n.js?v=719" />
+  <link rel="preload" as="script" href="js/online.js?v=719" />
+  <link rel="preload" as="script" href="js/auth.js?v=719" />
+  <link rel="preload" as="script" href="js/sound.js?v=719" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=718" />
-  <link rel="preload" as="script" href="js/world.js?v=718" />
+  <link rel="preload" as="script" href="js/character.js?v=719" />
+  <link rel="preload" as="script" href="js/world.js?v=719" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -6662,9 +6662,332 @@
       opacity: 0 !important;
       transition: none !important;
     }
+
+    /* =========================================================================
+       [v718] 1) 좌상단 #second-bar 비어 있을 때 #space-return-bar · #hud-treasure-stack 유령 공백 제거
+       ========================================================================= */
+    #space-return-bar {
+      transition: top 0.2s ease, opacity 0.22s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    body.second-bar-empty #space-return-bar,
+    body:not(:has(#second-bar > :not(.hidden))) #space-return-bar {
+      top: calc(52px + var(--safe-top)) !important;
+    }
+    body.second-bar-empty.in-subspace #hud-treasure-stack,
+    body.second-bar-empty.in-secret-spot #hud-treasure-stack,
+    body.second-bar-empty.in-sanctuary-space #hud-treasure-stack,
+    body.second-bar-empty:has(#space-return-bar:not(.hidden)) #hud-treasure-stack,
+    body:not(:has(#second-bar > :not(.hidden))):has(#space-return-bar:not(.hidden)) #hud-treasure-stack {
+      top: calc(88px + var(--safe-top)) !important;
+    }
+    body.second-bar-empty:not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space):not(:has(#space-return-bar:not(.hidden))):not(:has(#sea-stroll-pill:not(.hidden))) #hud-treasure-stack {
+      top: calc(52px + var(--safe-top)) !important;
+    }
+    body.second-bar-empty:not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space) #sea-stroll-pill {
+      top: calc(52px + var(--safe-top));
+    }
+    body.second-bar-empty:not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space):has(#sea-stroll-pill:not(.hidden)) #hud-treasure-stack {
+      top: calc(85px + var(--safe-top)) !important;
+    }
+
+    /* =========================================================================
+       [v718] 2) 하단 1층 슬림화 — 좌하단 [대화] [모션] 가로 원형 버튼 & 대화 서랍(hud-chat-open)
+       ========================================================================= */
+    #left-quick-rail.left-quick-rail {
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 8px !important;
+      bottom: calc(64px + var(--safe-bottom)) !important;
+    }
+    @media (max-width: 480px) {
+      #left-quick-rail.left-quick-rail {
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+        left: calc(10px + var(--safe-left)) !important;
+        gap: 7px !important;
+      }
+    }
+    .chat-rail-badge {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4.5px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      border: 1.5px solid #ffffff;
+      color: #052236;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      box-shadow: 0 2px 6px rgba(4, 24, 42, 0.28);
+      pointer-events: none;
+    }
+    .chat-rail-badge.hidden {
+      display: none !important;
+    }
+
+    /* 기본 수납 상태(!body.hud-chat-open): #chat-popover 및 #live-chat-box 완전 숨김 (하단 1층만 노출) */
+    body:not(.hud-chat-open) #chat-popover {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(8px) !important;
+    }
+    body:not(.hud-chat-open) #live-chat-box {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateY(8px) !important;
+    }
+
+    /* 열림 상태(body.hud-chat-open): #chat-popover 위 #live-chat-box 일체형 정렬 및 닫기 버튼 */
+    body.hud-chat-open #chat-popover {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      bottom: calc(64px + var(--safe-bottom)) !important;
+      left: 50%;
+      right: auto;
+      width: min(352px, calc(100vw - 248px - var(--safe-left) - var(--safe-right)));
+      transform: translateX(-50%) translateY(0) !important;
+    }
+    body.hud-chat-open #live-chat-box {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      bottom: calc(114px + var(--safe-bottom)) !important;
+      left: 50%;
+      right: auto;
+      width: min(352px, calc(100vw - 248px - var(--safe-left) - var(--safe-right)));
+      max-width: none;
+      border-radius: 16px !important;
+      transform: translateX(-50%) translateY(0) !important;
+    }
+    body.hud-chat-open.ocean-lounge-seated #chat-popover {
+      bottom: calc(56px + var(--safe-bottom)) !important;
+    }
+    body.hud-chat-open.ocean-lounge-seated #live-chat-box {
+      bottom: calc(106px + var(--safe-bottom)) !important;
+    }
+
+    /* 모바일·태블릿 세로폭(<=640px): 좌하단 [대화] 원형 버튼과 겹치지 않도록 우측 영역 정렬 + 수심 버튼 공존 */
+    @media (max-width: 640px) {
+      body.hud-chat-open #left-quick-rail #social-menu-btn {
+        display: none !important;
+      }
+      body.hud-chat-open #chat-popover {
+        left: calc(58px + var(--safe-left)) !important;
+        right: calc(12px + var(--safe-right)) !important;
+        width: auto !important;
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+        transform: translateY(0) !important;
+      }
+      body.hud-chat-open:has(#depth-controls:not(.hidden)) #chat-popover {
+        right: calc(58px + var(--safe-right)) !important;
+      }
+      body.hud-chat-open #live-chat-box {
+        left: calc(58px + var(--safe-left)) !important;
+        right: calc(12px + var(--safe-right)) !important;
+        width: auto !important;
+        bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+        transform: translateY(0) !important;
+      }
+      body.hud-chat-open:has(#depth-controls:not(.hidden)) #live-chat-box {
+        right: calc(58px + var(--safe-right)) !important;
+      }
+    }
+
+    #live-chat-box .live-chat-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #live-chat-box #live-chat-toggle-btn {
+      display: none !important;
+    }
+    #live-chat-box .live-chat-close-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.12s ease;
+    }
+    #live-chat-box .live-chat-close-btn:hover,
+    #live-chat-box .live-chat-close-btn:active {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    /* 모달·꾸미기·교감창 진입 시에는 hud-chat-open 상태여도 즉시 비노출 보장 */
+    body.wardrobe-open #chat-popover,
+    body.wardrobe-open #live-chat-box,
+    body.chill-mode #chat-popover,
+    body.chill-mode #live-chat-box,
+    body.sky-view-mode #chat-popover,
+    body.sky-view-mode #live-chat-box,
+    body.fish-custom-open #chat-popover,
+    body.fish-custom-open #live-chat-box,
+    body.fish-observe-open #chat-popover,
+    body.fish-observe-open #live-chat-box,
+    body.observe-panel-open #chat-popover,
+    body.observe-panel-open #live-chat-box,
+    body.diver-card-open #chat-popover,
+    body.diver-card-open #live-chat-box,
+    body.in-sanctuary-space.sanctuary-decorating #chat-popover,
+    body.in-sanctuary-space.sanctuary-decorating #live-chat-box {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* =========================================================================
+       [v718] 3) 인게임 HUD '맑고 청량한 바다 프로스트 유리(Clear Ocean Frost Glass)' 톤업
+               + 밤바다(data-ocean-mood="moonlight") · 심해(in-abyss-space) 자동 톤 다운
+       ========================================================================= */
+    body #top-bar .hud-glass-pill,
+    body #second-bar .hud-whisper-pill,
+    body #sea-stroll-pill.hud-whisper-pill,
+    body #space-return-bar.space-return-bar,
+    body #right-rail .rail-btn:not(.recording) .rail-circle,
+    body .quick-circle-btn,
+    body #bottom-dock.bottom-capsule-dock,
+    body #social-dock .emote-pill-bar,
+    body #hud-treasure-stack.hud-treasure-stack {
+      background-color: rgba(226, 245, 255, 0.20) !important;
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(210, 240, 255, 0.18) 100%) !important;
+      backdrop-filter: blur(10px) saturate(130%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(130%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.50) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(12, 64, 102, 0.12) !important;
+    }
+
+    /* 아쿠아·스카이 유리 포인트 서브 버튼 */
+    body #exit-space-btn,
+    body #sanctuary-invite-btn,
+    body #bottom-dock .dock-dive-btn,
+    body #current-channel-badge,
+    body .quick-circle-btn.active,
+    body #bottom-dock .stroke-tab-btn.active,
+    body #bottom-dock .sand-tool-btn.active {
+      background-color: rgba(56, 189, 248, 0.36) !important;
+      background-image: linear-gradient(135deg, rgba(56, 189, 248, 0.42), rgba(45, 212, 191, 0.40)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.68) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 2px 8px rgba(12, 64, 102, 0.14) !important;
+      color: #ffffff !important;
+    }
+
+    /* 밝은 모래사장·흰 파도 위에서도 선명한 오션 딥 윤곽 그림자 */
+    body #top-bar .hud-glass-pill,
+    body #top-bar .hud-glass-pill strong,
+    body #top-bar .hud-glass-pill span,
+    body #second-bar .hud-whisper-pill,
+    body #second-bar .hud-whisper-pill strong,
+    body #second-bar .hud-whisper-pill span,
+    body #sea-stroll-pill.hud-whisper-pill span,
+    body #space-return-bar button,
+    body #space-return-bar span,
+    body #right-rail .rail-caption,
+    body .quick-circle-label,
+    body #bottom-dock.bottom-capsule-dock button,
+    body #bottom-dock.bottom-capsule-dock span,
+    body #social-dock .emote-pill-bar span,
+    body #hud-treasure-stack .hud-treasure-num {
+      text-shadow: 0 1px 2.5px rgba(7, 38, 64, 0.56), 0 0 1px rgba(7, 38, 64, 0.42) !important;
+    }
+    body #right-rail .hud-line-icon,
+    body .quick-circle-btn .hud-line-icon,
+    body #social-dock .emote-svg {
+      filter: drop-shadow(0 1px 2px rgba(7, 38, 64, 0.48));
+    }
+
+    /* 열렸을 때의 대화창(#chat-popover, #live-chat-box): 가독성 밀도를 높인 반투명 아쿠아 프로스트 */
+    body #chat-popover.hud-exposed-chat,
+    body #live-chat-box.live-chat-box,
+    body.dev-ui-diet #live-chat-box.live-chat-box,
+    body #live-chat-box.live-chat-box.is-idle-dim,
+    body.dev-ui-diet #live-chat-box.live-chat-box.is-idle-dim {
+      background-color: rgba(18, 52, 82, 0.46) !important;
+      background-image: linear-gradient(180deg, rgba(24, 62, 94, 0.44), rgba(14, 42, 68, 0.50)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.44) !important;
+      backdrop-filter: blur(14px) saturate(135%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 8px 24px rgba(8, 34, 58, 0.22) !important;
+    }
+    body #chat-popover .chat-input::placeholder {
+      color: rgba(235, 248, 255, 0.78) !important;
+    }
+    body #chat-popover .chat-send-btn {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.50), rgba(45, 212, 191, 0.48)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.64) !important;
+      color: #ffffff !important;
+      text-shadow: 0 1px 2px rgba(7, 38, 64, 0.45) !important;
+    }
+
+    /* 밤바다(moonlight) 및 심해 안식처(in-abyss-space): 눈부심 없는 문라이트 사파이어 유리로 자동 전환 */
+    body[data-ocean-mood="moonlight"] #top-bar .hud-glass-pill,
+    body[data-ocean-mood="moonlight"] #second-bar .hud-whisper-pill,
+    body[data-ocean-mood="moonlight"] #sea-stroll-pill.hud-whisper-pill,
+    body[data-ocean-mood="moonlight"] #space-return-bar.space-return-bar,
+    body[data-ocean-mood="moonlight"] #right-rail .rail-btn:not(.recording) .rail-circle,
+    body[data-ocean-mood="moonlight"] .quick-circle-btn,
+    body[data-ocean-mood="moonlight"] #bottom-dock.bottom-capsule-dock,
+    body[data-ocean-mood="moonlight"] #social-dock .emote-pill-bar,
+    body[data-ocean-mood="moonlight"] #hud-treasure-stack.hud-treasure-stack,
+    body.in-abyss-space #top-bar .hud-glass-pill,
+    body.in-abyss-space #second-bar .hud-whisper-pill,
+    body.in-abyss-space #sea-stroll-pill.hud-whisper-pill,
+    body.in-abyss-space #space-return-bar.space-return-bar,
+    body.in-abyss-space #right-rail .rail-btn:not(.recording) .rail-circle,
+    body.in-abyss-space .quick-circle-btn,
+    body.in-abyss-space #bottom-dock.bottom-capsule-dock,
+    body.in-abyss-space #social-dock .emote-pill-bar,
+    body.in-abyss-space #hud-treasure-stack.hud-treasure-stack {
+      background-color: rgba(24, 52, 88, 0.28) !important;
+      background-image: linear-gradient(180deg, rgba(56, 98, 148, 0.26) 0%, rgba(18, 42, 74, 0.32) 100%) !important;
+      border: 1px solid rgba(186, 230, 253, 0.36) !important;
+      box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.22), 0 6px 16px rgba(2, 10, 24, 0.26) !important;
+    }
+    body[data-ocean-mood="moonlight"] #exit-space-btn,
+    body[data-ocean-mood="moonlight"] #sanctuary-invite-btn,
+    body[data-ocean-mood="moonlight"] #bottom-dock .dock-dive-btn,
+    body[data-ocean-mood="moonlight"] #current-channel-badge,
+    body[data-ocean-mood="moonlight"] .quick-circle-btn.active,
+    body[data-ocean-mood="moonlight"] #bottom-dock .stroke-tab-btn.active,
+    body[data-ocean-mood="moonlight"] #bottom-dock .sand-tool-btn.active,
+    body.in-abyss-space #exit-space-btn,
+    body.in-abyss-space #sanctuary-invite-btn,
+    body.in-abyss-space #bottom-dock .dock-dive-btn,
+    body.in-abyss-space #current-channel-badge,
+    body.in-abyss-space .quick-circle-btn.active,
+    body.in-abyss-space #bottom-dock .stroke-tab-btn.active,
+    body.in-abyss-space #bottom-dock .sand-tool-btn.active {
+      background-color: rgba(37, 99, 235, 0.34) !important;
+      background-image: linear-gradient(135deg, rgba(37, 99, 235, 0.38), rgba(20, 184, 166, 0.34)) !important;
+      border: 1px solid rgba(186, 230, 253, 0.54) !important;
+    }
+    body[data-ocean-mood="moonlight"] #chat-popover.hud-exposed-chat,
+    body[data-ocean-mood="moonlight"] #live-chat-box.live-chat-box,
+    body.in-abyss-space #chat-popover.hud-exposed-chat,
+    body.in-abyss-space #live-chat-box.live-chat-box {
+      background-color: rgba(12, 28, 50, 0.56) !important;
+      background-image: linear-gradient(180deg, rgba(16, 38, 66, 0.54), rgba(8, 22, 42, 0.62)) !important;
+      border-color: rgba(186, 230, 253, 0.36) !important;
+    }
   </style>
 </head>
-<body>
+<body data-ocean-mood="day">
   <!-- 입체 바다 공간 캔버스 -->
   <div id="canvas-container"></div>
 
@@ -6883,7 +7206,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=718').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=719').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -7551,7 +7874,7 @@
     </button>
   </nav>
 
-  <!-- 왼쪽 하단 빠른 메뉴 (인사 모션) -->
+  <!-- 왼쪽 하단 빠른 메뉴 (바다 대화 · 인사 모션) -->
   <div id="left-quick-rail" class="left-quick-rail">
     <button id="open-friends-rail-btn" class="quick-circle-btn hidden" hidden type="button" aria-label="내 바다 친구 보기" data-i18n-aria="hud.left_friends_aria">
       <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -7562,6 +7885,14 @@
       </svg>
       <span id="friends-rail-dot" class="attend-dot hidden"></span>
       <span id="friends-rail-label" class="quick-circle-label" data-i18n="hud.left_friends">친구</span>
+    </button>
+
+    <button id="chat-toggle-rail-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="바다 대화 열기" data-i18n-aria="hud.left_chat_aria">
+      <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+      </svg>
+      <span id="chat-rail-unread-badge" class="live-chat-unread-badge chat-rail-badge hidden">0</span>
+      <span class="quick-circle-label" data-i18n="hud.left_chat">대화</span>
     </button>
 
     <button id="social-menu-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="인사 동작 열기" data-i18n-aria="hud.left_emote_aria">
@@ -7648,7 +7979,10 @@
         <span id="live-chat-title-text" data-i18n="chat.live_title">바다 대화</span>
         <span id="live-chat-unread-badge" class="live-chat-unread-badge hidden">0</span>
       </span>
-      <button id="live-chat-toggle-btn" class="live-chat-toggle-btn title-font" type="button" aria-expanded="false" aria-label="대화창 펼치기" data-i18n="chat.live_expand" data-i18n-aria="chat.live_fold_aria">펼치기 ▴</button>
+      <div class="live-chat-head-actions">
+        <button id="live-chat-toggle-btn" class="live-chat-toggle-btn title-font" type="button" aria-expanded="false" aria-label="대화창 펼치기" data-i18n="chat.live_expand" data-i18n-aria="chat.live_fold_aria">펼치기 ▴</button>
+        <button id="live-chat-close-btn" class="live-chat-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
+      </div>
     </div>
     <div id="live-chat-messages" class="live-chat-messages" role="log" aria-live="polite">
       <div class="live-chat-empty" data-i18n="chat.live_empty">이 해변 다이버들의 대화가 여기에 모여요</div>
@@ -8094,7 +8428,7 @@
             <div class="spots-sea-group">
               <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=718" alt="메인 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=719" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -8108,7 +8442,7 @@
 
               <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=718" alt="프라이빗 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=719" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -8122,7 +8456,7 @@
 
               <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=718" alt="심해 안식처" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=719" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -8137,7 +8471,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=718" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=719" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -9296,10 +9630,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=718"></script>
-  <script src="js/i18n.js?v=718"></script>
-  <script src="js/online.js?v=718"></script>
-  <script src="js/auth.js?v=718"></script>
+  <script src="js/config.js?v=719"></script>
+  <script src="js/i18n.js?v=719"></script>
+  <script src="js/online.js?v=719"></script>
+  <script src="js/auth.js?v=719"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -9322,23 +9656,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=718"></script>
+  <script src="js/sound.js?v=719"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=718"></script>
+  <script src="js/character.js?v=719"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=718"></script>
+  <script src="js/world.js?v=719"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=718"></script>
+  <script src="js/species_data.js?v=719"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=718"></script>
+  <script src="js/creatures.js?v=719"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=718"></script>
-  <script src="js/features/mulseom-rider.js?v=718"></script>
+  <script src="js/features/ocean-lounge.js?v=719"></script>
+  <script src="js/features/mulseom-rider.js?v=719"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=718"></script>
-  <script src="js/main.js?v=718"></script>
+  <script src="js/features/cinematic-intro.js?v=719"></script>
+  <script src="js/main.js?v=719"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -9531,7 +9865,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=718').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=719').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {
