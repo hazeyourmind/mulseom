@@ -3681,6 +3681,9 @@ class OceanMetaverseApp {
     void labelItem.bubble.offsetWidth;
     labelItem.bubble.style.animation = '';
     if (options && typeof options.onClick === 'function' && labelItem.bubble) {
+      if (labelItem.wrap && labelItem.wrap.classList) {
+        labelItem.wrap.classList.add('interactive-bubble-active');
+      }
       labelItem.bubble.style.pointerEvents = 'auto';
       labelItem.bubble.style.cursor = 'pointer';
       labelItem.bubble.onpointerdown = (ev) => {
@@ -3690,6 +3693,8 @@ class OceanMetaverseApp {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         options.onClick(ev);
       };
+    } else if (labelItem.wrap && labelItem.wrap.classList) {
+      labelItem.wrap.classList.remove('interactive-bubble-active');
     }
     labelItem.bubbleTimer = duration;
   }
@@ -4762,6 +4767,7 @@ class OceanMetaverseApp {
     this._customFishSpeechBubbleState = null;
     if (this._customFishSpeechBubbleWrap) {
       this._customFishSpeechBubbleWrap.classList.add('hidden');
+      this._customFishSpeechBubbleWrap.classList.remove('interactive-bubble-active');
       this._customFishSpeechBubbleWrap.style.pointerEvents = 'none';
     }
     if (this._customFishSpeechBubbleEl) {
@@ -4982,6 +4988,7 @@ class OceanMetaverseApp {
     void this._customFishSpeechBubbleEl.offsetWidth;
     this._customFishSpeechBubbleEl.style.animation = '';
     this._customFishSpeechBubbleWrap.style.pointerEvents = hasClick ? 'auto' : 'none';
+    this._customFishSpeechBubbleWrap.classList.toggle('interactive-bubble-active', hasClick);
     this._customFishSpeechBubbleWrap.classList.remove('hidden');
     this._customFishSpeechBubbleWrap.style.display = '';
     this._customFishSpeechBubbleWrap.style.opacity = '1';
@@ -7409,6 +7416,15 @@ class OceanMetaverseApp {
       }
       pCtx.clearRect(0, 0, pW, pH);
       pCtx.drawImage(glCanvas, psx, psy, psw, psh, 0, 0, pW, pH);
+      this._drawSceneLabelsOnto2DCanvas(pCtx, {
+        sx: psx,
+        sy: psy,
+        sw: psw,
+        sh: psh,
+        dstW: pW,
+        dstH: pH,
+        forPhoto: true
+      });
 
       // 상단 15% & 하단 28% 소프트 시네마 스크림 (중앙 바다는 100% 선명 유지)
       const topScrim = pCtx.createLinearGradient(0, 0, 0, pH * 0.15);
@@ -7494,6 +7510,26 @@ class OceanMetaverseApp {
     ctx.clearRect(0, 0, cardW, cardH);
     ctx.drawImage(glCanvas, sx, sy, sw, sh, 0, 0, cardW, cardH);
 
+    // 1-2) 중앙 사진 창(roundRect) 내부 클리핑 영역에 캐릭터(아이디·칭호·왕배지) 및 커스텀 물고기 네임택 정밀 합성
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(pad, pad, photoW, photoH, 22);
+    } else {
+      ctx.rect(pad, pad, photoW, photoH);
+    }
+    ctx.clip();
+    this._drawSceneLabelsOnto2DCanvas(ctx, {
+      sx,
+      sy,
+      sw,
+      sh,
+      dstW: cardW,
+      dstH: cardH,
+      forPhoto: true
+    });
+    ctx.restore();
+
     // 2) 이미지 위에 반투명 50% 폴라로이드 프레임 오버레이 (중앙 사진 창은 100% 선명하게 유지)
     ctx.save();
     ctx.beginPath();
@@ -7548,53 +7584,20 @@ class OceanMetaverseApp {
     ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
     ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}`, pad + 6, textY + 38);
 
-    // 우측: 유저 이름 & 그 바로 아래 오늘의 바다 기록(날짜 · 머문 시간 · 남긴 조개) 배치
+    // 우측: 오늘의 바다 기록 2줄(날짜 / 머문 시간 · 남긴 조개편지) 확대 배치 — 내 아이디는 캐릭터 머리 위에 직접 합성되므로 중복 제거
     const kst = this._getKstDateInfo();
     const stayMins = Math.floor(((this.todaySeaStats && this.todaySeaStats.staySec) || 0) / 60);
     const shellsCount = Math.max(0, Math.floor((this.todaySeaStats && this.todaySeaStats.shellsLeft) || 0));
 
-    const nameStr = (this.player && this.player.config && this.player.config.name) || mulseomT('common.anonymous_diver', '윤슬다이버');
-    const nameRightX = cardW - pad - 6;
-    const nameBaseY = textY - 4;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#7dd3fc';
-    ctx.font = '700 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    const nameWidth = ctx.measureText(nameStr).width;
-    ctx.fillText(nameStr, nameRightX, nameBaseY);
-
-    // 닉네임 왼쪽에 동그라미 '나' 배지 표시
-    const badgeR = 13.5;
-    const badgeCx = nameRightX - nameWidth - 8 - badgeR;
-    const badgeCy = nameBaseY - 9.5;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 1.5;
-    const badgeGrad = ctx.createLinearGradient(badgeCx - badgeR, badgeCy - badgeR, badgeCx + badgeR, badgeCy + badgeR);
-    badgeGrad.addColorStop(0, '#a5f3fc');
-    badgeGrad.addColorStop(1, '#72efdd');
-    ctx.fillStyle = badgeGrad;
-    ctx.beginPath();
-    ctx.arc(badgeCx, badgeCy, badgeR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.fillStyle = '#072638';
-    ctx.font = '800 15px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(mulseomT('photo.watermark_me', '나'), badgeCx, badgeCy + 0.5);
-    ctx.restore();
-
     ctx.fillStyle = '#99f6e4';
-    ctx.font = '600 18px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`), cardW - pad - 6, textY + 26);
+    ctx.font = '600 22px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`), cardW - pad - 6, textY + 2);
 
-    ctx.fillStyle = 'rgba(235, 248, 255, 0.92)';
-    ctx.font = '500 18px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`), cardW - pad - 6, textY + 50);
+    ctx.fillStyle = 'rgba(235, 248, 255, 0.94)';
+    ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`), cardW - pad - 6, textY + 38);
     ctx.restore();
 
     const dataUrl = outCanvas.toDataURL('image/png');
@@ -7904,24 +7907,31 @@ class OceanMetaverseApp {
     const zoneEl = document.getElementById('zone-name');
     const zoneText = (zoneEl && zoneEl.textContent) || mulseomT('hud.zone_main_beach', '메인 해변');
     const kst = this._getKstDateInfo();
+    const stayMins = Math.floor(((this.todaySeaStats && this.todaySeaStats.staySec) || 0) / 60);
+    const shellsCount = Math.max(0, Math.floor((this.todaySeaStats && this.todaySeaStats.shellsLeft) || 0));
     return {
       title: mulseomT('photo.watermark_brand', 'MULSEOM · 물섬'),
       sub: `${zoneText}${moodLabel ? ' · ' + moodLabel : ''}`,
-      name: (this.player && this.player.config && this.player.config.name) || '',
-      date: mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`)
+      date: mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`),
+      stats: mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`)
     };
   }
 
   _renderVideoOverlayLayer(w, h, info) {
     const comp = this._videoComposite;
-    if (!comp || !comp.overlayCanvas || !comp.overlayCtx) return;
+    if (!comp || !comp.staticWmCanvas || !comp.staticWmCtx) return;
     const data = info || this._buildVideoOverlayInfo();
     const wmMode = this.videoWatermarkPreset === 'off' ? 'off' : 'subtle';
-    const key = `${w}x${h}|${wmMode}|${data.title}|${data.sub}|${data.name}|${data.date}`;
-    if (comp.overlayKey === key) return;
-    comp.overlayKey = key;
+    const key = `${w}x${h}|${wmMode}|${data.title}|${data.sub}|${data.date}|${data.stats}`;
+    if (comp.staticWmKey === key) return;
+    comp.staticWmKey = key;
 
-    const ctx = comp.overlayCtx;
+    if (comp.staticWmCanvas.width !== w || comp.staticWmCanvas.height !== h) {
+      comp.staticWmCanvas.width = w;
+      comp.staticWmCanvas.height = h;
+    }
+
+    const ctx = comp.staticWmCtx;
     ctx.clearRect(0, 0, w, h);
     if (wmMode === 'off') return;
 
@@ -7936,6 +7946,7 @@ class OceanMetaverseApp {
     ctx.shadowOffsetY = Math.round(2 * k);
     ctx.textBaseline = 'alphabetic';
 
+    // 좌측 상단: 브랜드 타이틀 + 현재 장소·시간대
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 ${Math.round(32 * k)}px ${fontFam}`;
@@ -7944,43 +7955,15 @@ class OceanMetaverseApp {
     ctx.font = `500 ${Math.round(20 * k)}px ${fontFam}`;
     ctx.fillText(data.sub, padX, topY + Math.round(32 * k));
 
-    const nameStr = data.name || mulseomT('common.anonymous_diver', '윤슬다이버');
-    const nameRightX = w - padX;
-    const nameBaseY = topY - Math.round(2 * k);
+    // 우측 상단: 내 아이디는 캐릭터 머리 위에 합성되므로 제거하고, 오늘의 바다 날짜 + 머문시간·조개편지 2줄 확대 배치
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#7dd3fc';
-    ctx.font = `700 ${Math.round(26 * k)}px ${fontFam}`;
-    const nameWidth = ctx.measureText(nameStr).width;
-    ctx.fillText(nameStr, nameRightX, nameBaseY);
-
-    // 닉네임 왼쪽에 동그라미 '나' 배지 표시
-    const badgeR = Math.max(8, 13.5 * k);
-    const badgeCx = nameRightX - nameWidth - 8 * k - badgeR;
-    const badgeCy = nameBaseY - 9.5 * k;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
-    ctx.shadowBlur = Math.round(4 * k);
-    ctx.shadowOffsetY = Math.round(1.5 * k);
-    const badgeGrad = ctx.createLinearGradient(badgeCx - badgeR, badgeCy - badgeR, badgeCx + badgeR, badgeCy + badgeR);
-    badgeGrad.addColorStop(0, '#a5f3fc');
-    badgeGrad.addColorStop(1, '#72efdd');
-    ctx.fillStyle = badgeGrad;
-    ctx.beginPath();
-    ctx.arc(badgeCx, badgeCy, badgeR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.fillStyle = '#072638';
-    ctx.font = `800 ${Math.max(10, Math.round(15 * k))}px ${fontFam}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(mulseomT('photo.watermark_me', '나'), badgeCx, badgeCy + 0.5 * k);
-    ctx.restore();
-
     ctx.fillStyle = '#99f6e4';
-    ctx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
-    ctx.fillText(data.date, w - padX, topY + Math.round(28 * k));
+    ctx.font = `600 ${Math.round(22 * k)}px ${fontFam}`;
+    ctx.fillText(data.date, w - padX, topY - Math.round(2 * k));
+
+    ctx.fillStyle = 'rgba(235, 248, 255, 0.92)';
+    ctx.font = `500 ${Math.round(20 * k)}px ${fontFam}`;
+    ctx.fillText(data.stats || '', w - padX, topY + Math.round(32 * k));
 
     // 우측 하단 은은한 숏폼/SNS 공유 워터마크 (MULSEOM · mulseom.pages.dev)
     const wmText = 'MULSEOM · mulseom.pages.dev';
@@ -8022,7 +8005,680 @@ class OceanMetaverseApp {
     ctx.restore();
   }
 
-  // 매 녹화 주기마다 호출: WebGL 화면과 미리 그린 투명 오버레이 캔버스만 빠르게 합성
+  // 사진(폴라로이드/기적포스터) 및 동영상(direct/composite) 공용: 인게임 캐릭터 아이디·칭호·왕배지·말풍선 및 커스텀 물고기 네임택 2D 캔버스 합성
+  _drawSceneLabelsOnto2DCanvas(ctx, opts = null) {
+    const THREE = window.THREE;
+    const glCanvas = this.renderer && this.renderer.domElement;
+    if (!ctx || !THREE || !glCanvas || !this.camera) return;
+
+    const bodyCl = (typeof document !== 'undefined' && document.body) ? document.body.classList : null;
+    if (
+      this.isWardrobeOpen ||
+      this.isFishCustomizingOpen ||
+      this.isChillMode ||
+      this.isMulseomRiderOpen ||
+      (bodyCl && (bodyCl.contains('chill-mode') || bodyCl.contains('sky-view-mode') || bodyCl.contains('wardrobe-open') || bodyCl.contains('fish-custom-open')))
+    ) {
+      return;
+    }
+
+    const glW = Math.max(2, glCanvas.width);
+    const glH = Math.max(2, glCanvas.height);
+    const sx = (opts && Number.isFinite(opts.sx)) ? opts.sx : 0;
+    const sy = (opts && Number.isFinite(opts.sy)) ? opts.sy : 0;
+    const sw = Math.max(2, (opts && Number.isFinite(opts.sw)) ? opts.sw : glW);
+    const sh = Math.max(2, (opts && Number.isFinite(opts.sh)) ? opts.sh : glH);
+    const dstW = Math.max(2, (opts && Number.isFinite(opts.dstW)) ? opts.dstW : glW);
+    const dstH = Math.max(2, (opts && Number.isFinite(opts.dstH)) ? opts.dstH : glH);
+
+    const dpr = (this.renderer && typeof this.renderer.getPixelRatio === 'function')
+      ? (this.renderer.getPixelRatio() || 1)
+      : ((typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const pxRatio = dstW / Math.max(300, sw / Math.max(0.5, dpr));
+    const isMob = this._isMobileLayout();
+    const refCamDist = isMob ? 8.2 : 7.5;
+    const fontFam = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+
+    if (!this._canvasLblProjVec) this._canvasLblProjVec = new THREE.Vector3();
+    if (!this._canvasLblCamDir) this._canvasLblCamDir = new THREE.Vector3();
+    if (!this._canvasLblAnchorVec) this._canvasLblAnchorVec = new THREE.Vector3();
+    const proj = this._canvasLblProjVec;
+    const camDir = this._canvasLblCamDir;
+    const anchorVec = this._canvasLblAnchorVec;
+
+    this.camera.getWorldDirection(camDir);
+    const camPos = this.camera.position;
+    const refX = this.playerPos ? this.playerPos.x : camPos.x;
+    const refZ = this.playerPos ? this.playerPos.z : camPos.z;
+
+    const entries = [];
+
+    // 1) 플레이어 캐릭터(나 + 접속 중인 친구·다른 다이버 전원, 무명 NPC는 활성 말풍선만) 수집
+    if (Array.isArray(this.labelItems)) {
+      for (let i = 0, len = this.labelItems.length; i < len; i++) {
+        const item = this.labelItems[i];
+        if (!item || item.hiddenSpace || !item.targetGroup || !item.targetGroup.visible) continue;
+        if ((item.isDalsu || item.isAxolotl) && this.activeSpace !== 'public') continue;
+
+        const isMe = Boolean(item.isMe || item === this.playerLabel);
+        const isRemote = Boolean(!isMe && item.role === 'remote');
+        const isInteractiveBubble = Boolean(item.wrap && item.wrap.classList && item.wrap.classList.contains('interactive-bubble-active'));
+        const hasActiveBubble = Boolean(
+          item.bubbleTimer > 0 &&
+          item.bubble &&
+          item.bubble.style.display !== 'none' &&
+          !isInteractiveBubble
+        );
+
+        if (!isMe && !isRemote && !hasActiveBubble) continue;
+
+        const isCustomAnchorLabel = Boolean((item.isDalsu || item.isAxolotl) && item.customWorldAnchor);
+        if (isCustomAnchorLabel && typeof item.customWorldAnchor.updateWorldMatrix === 'function') {
+          item.customWorldAnchor.updateWorldMatrix(true, false);
+        }
+        const tPos = isCustomAnchorLabel
+          ? item.customWorldAnchor.getWorldPosition(anchorVec)
+          : item.targetGroup.position;
+
+        if (!isMe) {
+          if (item.isNpc && this.waterState !== 'underwater' && tPos.y < -1.1 && (!hasActiveBubble || tPos.y < -5.5)) {
+            continue;
+          }
+          const dx = tPos.x - refX;
+          const dz = tPos.z - refZ;
+          const distSq = dx * dx + dz * dz;
+          const maxDistSq = (item.isDalsu || item.isAxolotl) ? (58 * 58) : (item.isNpc ? (34 * 34) : (600 * 600));
+          if (distSq > maxDistSq && !hasActiveBubble) continue;
+        }
+
+        const cdx = tPos.x - camPos.x;
+        const cdy = (item.isDalsu || item.isAxolotl) ? (tPos.y - camPos.y) : ((tPos.y + 1.2) - camPos.y);
+        const cdz = tPos.z - camPos.z;
+        if (cdx * camDir.x + cdy * camDir.y + cdz * camDir.z <= 0.05) continue;
+
+        if (isCustomAnchorLabel) {
+          proj.copy(tPos);
+        } else if (item.charRef && item.charRef.headGroup) {
+          item.charRef.headGroup.updateWorldMatrix(true, false);
+          proj.set(0, 0.46, 0);
+          item.charRef.headGroup.localToWorld(proj);
+          proj.y += 0.22;
+        } else {
+          proj.copy(tPos);
+          proj.y += 1.66;
+        }
+        proj.project(this.camera);
+
+        if (proj.z > 1 || proj.x < -1.42 || proj.x > 1.42 || proj.y < -1.32 || proj.y > 1.35) continue;
+
+        const gx = (proj.x * 0.5 + 0.5) * glW;
+        const gy = (-proj.y * 0.5 + 0.5) * glH;
+        const cx = ((gx - sx) / sw) * dstW;
+        const cy = ((gy - sy) / sh) * dstH;
+        if (cx < -dstW * 0.42 || cx > dstW * 1.42 || cy < -dstH * 0.28 || cy > dstH * 1.35) continue;
+
+        const camDist = Math.hypot(tPos.x - camPos.x, (tPos.y + 0.9) - camPos.y, tPos.z - camPos.z);
+        const labelScale = camDist <= refCamDist
+          ? 1.0
+          : Math.max(0.38, Math.min(1.0, Math.pow(refCamDist / camDist, 0.78)));
+
+        entries.push({
+          kind: 'char',
+          camDist,
+          cx,
+          cy,
+          scale: labelScale * pxRatio,
+          item,
+          isMe,
+          isRemote,
+          hasActiveBubble
+        });
+      }
+    }
+
+    // 2) 아기물고기 / 개인물고기 / 친구·이웃 물고기 네임택 전원 수집
+    const activeBubbleState = this._customFishSpeechBubbleState;
+    const activeBubbleRoot = (activeBubbleState && activeBubbleState.root && performance.now() < activeBubbleState.untilMs)
+      ? activeBubbleState.root
+      : null;
+    const fishObsHidden = Boolean(this.isSanctuaryFishObserveOpen || (bodyCl && bodyCl.contains('fish-observe-open')));
+
+    const pushFishEntry = (root, yOff, primaryName, secondaryText) => {
+      if (!root || !root.visible || !primaryName) return;
+      const rPos = root.position;
+      const cdx = rPos.x - camPos.x;
+      const cdy = (rPos.y + 0.5) - camPos.y;
+      const cdz = rPos.z - camPos.z;
+      if (cdx * camDir.x + cdy * camDir.y + cdz * camDir.z <= 0.05) return;
+
+      proj.copy(rPos);
+      proj.y += yOff;
+      proj.project(this.camera);
+      if (proj.z > 1 || proj.x < -1.38 || proj.x > 1.38 || proj.y < -1.30 || proj.y > 1.30) return;
+
+      const gx = (proj.x * 0.5 + 0.5) * glW;
+      const gy = (-proj.y * 0.5 + 0.5) * glH;
+      const cx = ((gx - sx) / sw) * dstW;
+      const cy = ((gy - sy) / sh) * dstH;
+      if (cx < -dstW * 0.38 || cx > dstW * 1.38 || cy < -dstH * 0.25 || cy > dstH * 1.30) return;
+
+      const camDist = Math.hypot(cdx, cdy, cdz);
+      const pillScale = camDist <= refCamDist
+        ? 1.0
+        : Math.max(0.38, Math.min(1.0, Math.pow(refCamDist / camDist, 0.78)));
+
+      entries.push({
+        kind: 'fish',
+        camDist,
+        cx,
+        cy,
+        scale: pillScale * pxRatio,
+        primaryName: String(primaryName),
+        secondaryText: secondaryText ? String(secondaryText) : ''
+      });
+    };
+
+    if (!fishObsHidden) {
+      const inSanct = this.activeSpace === 'my_sanctuary';
+
+      // ① 내 프라이빗 해변 물고기들 (_sanctFishInstances)
+      if (inSanct && !this.visitingNeighborSanctuary && this._sanctFishInstances) {
+        for (const inst of this._sanctFishInstances.values()) {
+          if (!inst || !inst.root || !inst.root.visible) continue;
+          const f = inst.fishRef;
+          const isRiddenMine = Boolean(
+            this.swimTogetherSession &&
+            this.swimTogetherSession.isRidingControl &&
+            this.swimTogetherSession.creature &&
+            (this.swimTogetherSession.creature === inst.creatureAdapter || this.swimTogetherSession.creature.instanceRef === inst)
+          );
+          if (!f || f.habitat === 'public' || f.justHatchedOnCradle || isRiddenMine || inst.root === activeBubbleRoot) continue;
+          const pctText = f.stage === 'adult' ? '' : ` (${f.growth || 0}%)`;
+          const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
+          const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
+          const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
+          const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';
+          pushFishEntry(inst.root, 0.85, `${f.name}${pctText}`, swimSuffix);
+        }
+      }
+
+      // ② 메인 해변·심해 내 외출 물고기 (_publicOutingFishInstance)
+      const pubInst = this._publicOutingFishInstance;
+      if (pubInst && pubInst.root && pubInst.root.visible) {
+        const pf = pubInst.fishRef;
+        const isRiddenPub = Boolean(
+          this.swimTogetherSession &&
+          this.swimTogetherSession.isRidingControl &&
+          this.swimTogetherSession.creature &&
+          (this.swimTogetherSession.creature === pubInst.creatureAdapter || this.swimTogetherSession.creature.instanceRef === pubInst)
+        );
+        if (
+          (this.activeSpace === 'public' || (this.activeSpace === 'sea_of_light' && pf && pf.publicMode !== 'free')) &&
+          !this.isSanctuaryDecorating &&
+          !this.observingCreature &&
+          !isRiddenPub &&
+          pf &&
+          pf.habitat === 'public' &&
+          pubInst.root !== activeBubbleRoot
+        ) {
+          const pctText = pf.stage === 'adult' ? '' : ` (${pf.growth || 0}%)`;
+          pushFishEntry(pubInst.root, 0.76, `${pf.name}${pctText}`, '');
+        }
+      }
+
+      // ③ 메인 해변·심해 친구·타 유저 외출 물고기 & 상주 물고기
+      const allowOceanRemotePills = Boolean(
+        (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') &&
+        !this.isSanctuaryDecorating &&
+        this.playerPos
+      );
+      if (allowOceanRemotePills && this.remotePeers && this.remotePeers.size > 0) {
+        this.remotePeers.forEach(peer => {
+          const cf = peer && peer.customFishObj;
+          if (!cf || !cf.root || !cf.root.visible) return;
+          const fd = cf.fishData;
+          if (!fd || peer._isRidingOwnCustomFish || cf.root === activeBubbleRoot) return;
+          if (this.observingCreature && this.observingCreature.instanceRef === cf) return;
+          const dx = cf.root.position.x - this.playerPos.x;
+          const dz = cf.root.position.z - this.playerPos.z;
+          if ((dx * dx + dz * dz) > 28 * 28) return;
+          const fName = fd.name || mulseomT('myfish.sea_friend_fallback', null, '바다친구');
+          const oName = cf.ownerName || (peer.cfg && peer.cfg.name) || mulseomT('common.diver_fallback', null, '다이버');
+          const cleanPeerKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
+          const swimmer = this._findRemotePeerSwimmingWithCustomFish(cleanPeerKey);
+          const rawSwName = swimmer && swimmer.cfg && swimmer.cfg.name ? String(swimmer.cfg.name) : '';
+          const rawSw = rawSwName ? this._stripTextEmojis(mulseomT('myfish.peer_swim_suffix', { name: rawSwName }, `${rawSwName}님과 유영 중`)).replace(/^\s*·\s*/, '').trim() : '';
+          const swTxt = rawSw ? ` · ${rawSw}` : '';
+          pushFishEntry(cf.root, 0.76, fName, ` · ${oName}${swTxt}`);
+        });
+      }
+      if (allowOceanRemotePills && this.activeSpace === 'public' && this._persistentPublicFishes && this._persistentPublicFishes.size > 0) {
+        this._persistentPublicFishes.forEach(pInst => {
+          if (!pInst || !pInst.root || !pInst.root.visible) return;
+          const fd = pInst.fishData;
+          if (!fd || pInst.root === activeBubbleRoot) return;
+          if (this.observingCreature && this.observingCreature.instanceRef === pInst) return;
+          const dx = pInst.root.position.x - this.playerPos.x;
+          const dz = pInst.root.position.z - this.playerPos.z;
+          if ((dx * dx + dz * dz) > 28 * 28) return;
+          const fName = fd.name || mulseomT('myfish.sea_friend_fallback', null, '바다친구');
+          const oName = fd.ownerName || mulseomT('common.diver_fallback', null, '다이버');
+          const pcfKey = `pcf_${String(pInst.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
+          const swimmer = this._findRemotePeerSwimmingWithCustomFish(pcfKey);
+          const rawSwName = swimmer && swimmer.cfg && swimmer.cfg.name ? String(swimmer.cfg.name) : '';
+          const rawSw = rawSwName ? this._stripTextEmojis(mulseomT('myfish.peer_swim_suffix', { name: rawSwName }, `${rawSwName}님과 유영 중`)).replace(/^\s*·\s*/, '').trim() : '';
+          const swTxt = rawSw ? ` · ${rawSw}` : '';
+          pushFishEntry(pInst.root, 0.76, fName, ` · ${oName}${swTxt}`);
+        });
+      }
+
+      // ④ 이웃 해변 방문 시 물고기 (_neighborSanctFishInstances)
+      if (inSanct && this.visitingNeighborSanctuary && this._neighborSanctFishInstances && this._neighborSanctFishInstances.size > 0) {
+        for (const inst of this._neighborSanctFishInstances.values()) {
+          if (!inst || !inst.root || !inst.root.visible || !inst.fishData || inst.fishData.justHatchedOnCradle || inst.root === activeBubbleRoot) {
+            continue;
+          }
+          const remoteSwimPeer = this._findRemotePeerSwimmingWithCustomFish(`neighbor_custom_${inst.id}`);
+          const isHostRidingThisNeigh = Boolean(
+            remoteSwimPeer &&
+            remoteSwimPeer.animState &&
+            Number(remoteSwimPeer.animState.sm) === 2 &&
+            String(remoteSwimPeer.animState.sw || '').startsWith('neighbor_custom_')
+          );
+          if (isHostRidingThisNeigh) continue;
+          const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
+          const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
+          const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';
+          pushFishEntry(inst.root, 0.85, inst.fishData.name, swimSuffix);
+        }
+      }
+
+      // ⑤ 커스텀 물고기 비클릭 대사 말풍선
+      if (activeBubbleRoot && activeBubbleRoot.visible && activeBubbleState && activeBubbleState.text && typeof activeBubbleState.onClick !== 'function') {
+        const bPos = activeBubbleRoot.position;
+        const cdx = bPos.x - camPos.x;
+        const cdy = (bPos.y + 0.6) - camPos.y;
+        const cdz = bPos.z - camPos.z;
+        if (cdx * camDir.x + cdy * camDir.y + cdz * camDir.z > 0.05) {
+          proj.copy(bPos);
+          proj.y += 0.92;
+          proj.project(this.camera);
+          if (proj.z <= 1 && proj.x >= -1.38 && proj.x <= 1.38 && proj.y >= -1.30 && proj.y <= 1.30) {
+            const gx = (proj.x * 0.5 + 0.5) * glW;
+            const gy = (-proj.y * 0.5 + 0.5) * glH;
+            const cx = ((gx - sx) / sw) * dstW;
+            const cy = ((gy - sy) / sh) * dstH;
+            const camDist = Math.hypot(cdx, cdy, cdz);
+            const bScale = camDist <= refCamDist ? 1.0 : Math.max(0.38, Math.min(1.0, Math.pow(refCamDist / camDist, 0.78)));
+            entries.push({
+              kind: 'fish_bubble',
+              camDist,
+              cx,
+              cy,
+              scale: bScale * pxRatio,
+              text: String(activeBubbleState.text)
+            });
+          }
+        }
+      }
+    }
+
+    if (entries.length === 0) return;
+
+    // 카메라로부터 먼 것 먼저 -> 가까운 것 나중 정렬 (앞쪽 캐릭터 이름표가 자연스럽게 위에 위치)
+    entries.sort((a, b) => b.camDist - a.camDist);
+
+    const beginRoundRect = (rx, ry, rw, rh, rad) => {
+      const r = Math.max(0, Math.min(rad, rw * 0.5, rh * 0.5));
+      ctx.beginPath();
+      ctx.moveTo(rx + r, ry);
+      ctx.lineTo(rx + rw - r, ry);
+      ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
+      ctx.lineTo(rx + rw, ry + rh - r);
+      ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
+      ctx.lineTo(rx + r, ry + rh);
+      ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
+      ctx.lineTo(rx, ry + r);
+      ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+      ctx.closePath();
+    };
+
+    const drawSpeechBubbleBox = (cx, bottomY, rawLines, s, maxBoxW) => {
+      const cleaned = [];
+      for (let li = 0; li < rawLines.length; li++) {
+        const line = String(rawLines[li] || '').trim();
+        if (!line) continue;
+        // 긴 문장 자동 줄바꿈
+        let acc = '';
+        for (let ci = 0; ci < line.length; ci++) {
+          const next = acc + line[ci];
+          if (acc && ctx.measureText(next).width > maxBoxW) {
+            cleaned.push(acc);
+            acc = line[ci];
+            if (cleaned.length >= 3) break;
+          } else {
+            acc = next;
+          }
+        }
+        if (acc && cleaned.length < 3) cleaned.push(acc);
+        if (cleaned.length >= 3) break;
+      }
+      if (cleaned.length === 0) return bottomY;
+
+      let textMaxW = 0;
+      for (let i = 0; i < cleaned.length; i++) {
+        const w = ctx.measureText(cleaned[i]).width;
+        if (w > textMaxW) textMaxW = w;
+      }
+      const padX = 12.5 * s;
+      const padY = 6.5 * s;
+      const lineH = 16.5 * s;
+      const tailH = 5.0 * s;
+      const boxW = textMaxW + padX * 2;
+      const boxH = cleaned.length * lineH + padY * 2;
+      const bx = cx - boxW * 0.5;
+      const by = bottomY - tailH - boxH;
+      const br = Math.min(13 * s, boxH * 0.5);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+      ctx.shadowBlur = 8 * s;
+      ctx.shadowOffsetY = 2.5 * s;
+      ctx.fillStyle = 'rgba(10, 18, 28, 0.68)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = Math.max(0.8, 1.0 * s);
+      beginRoundRect(bx, by, boxW, boxH, br);
+      ctx.fill();
+      ctx.stroke();
+
+      // 하단 말풍선 꼬리 삼각형
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath();
+      ctx.moveTo(cx - 4.8 * s, by + boxH - 0.5 * s);
+      ctx.lineTo(cx + 4.8 * s, by + boxH - 0.5 * s);
+      ctx.lineTo(cx, by + boxH + tailH);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+      ctx.shadowBlur = 2.5 * s;
+      ctx.shadowOffsetY = 1 * s;
+      for (let i = 0; i < cleaned.length; i++) {
+        const ly = by + padY + lineH * (i + 0.5);
+        ctx.fillText(cleaned[i], cx, ly);
+      }
+      ctx.restore();
+      return by - 2 * s;
+    };
+
+    ctx.save();
+    for (let idx = 0; idx < entries.length; idx++) {
+      const e = entries[idx];
+      const s = Math.max(0.32, e.scale);
+
+      if (e.kind === 'fish') {
+        ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+        const w1 = ctx.measureText(e.primaryName).width;
+        let w2 = 0;
+        if (e.secondaryText) {
+          ctx.font = `500 ${(10.5 * s).toFixed(2)}px ${fontFam}`;
+          w2 = ctx.measureText(e.secondaryText).width;
+        }
+        const padX = 9 * s;
+        const pillW = padX * 2 + w1 + w2;
+        const pillH = 20.5 * s;
+        const px = e.cx - pillW * 0.5;
+        const py = e.cy - pillH;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(2, 6, 23, 0.28)';
+        ctx.shadowBlur = 6 * s;
+        ctx.shadowOffsetY = 2 * s;
+        ctx.fillStyle = 'rgba(10, 20, 32, 0.54)';
+        ctx.strokeStyle = 'rgba(153, 246, 228, 0.48)';
+        ctx.lineWidth = Math.max(0.8, 1.0 * s);
+        beginRoundRect(px, py, pillW, pillH, pillH * 0.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+        ctx.shadowBlur = 2.5 * s;
+        ctx.shadowOffsetY = 1 * s;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+        ctx.fillText(e.primaryName, px + padX, py + pillH * 0.5 + 0.3 * s);
+        if (e.secondaryText) {
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+          ctx.font = `500 ${(10.5 * s).toFixed(2)}px ${fontFam}`;
+          ctx.fillText(e.secondaryText, px + padX + w1, py + pillH * 0.5 + 0.4 * s);
+        }
+        ctx.restore();
+        continue;
+      }
+
+      if (e.kind === 'fish_bubble') {
+        ctx.font = `500 ${(11.8 * s).toFixed(2)}px ${fontFam}`;
+        drawSpeechBubbleBox(e.cx, e.cy, String(e.text || '').split('\n'), s, 176 * s);
+        continue;
+      }
+
+      // e.kind === 'char'
+      const item = e.item;
+      const cx = e.cx;
+      let curBottomY = e.cy;
+      const gap = 2.2 * s;
+
+      // 1) 최하단 이름표 캡슐 (.char-name-tag)
+      if (e.isMe || e.isRemote) {
+        const nameStr = String((item.nameSpan && item.nameSpan.textContent) || item.baseName || '').trim();
+        if (nameStr) {
+          if (e.isMe) {
+            const meTxt = mulseomT('photo.watermark_me', null, '나');
+            ctx.font = `800 ${(9.5 * s).toFixed(2)}px ${fontFam}`;
+            const meTxtW = ctx.measureText(meTxt).width;
+            const meBadgeW = meTxtW + 10 * s;
+            const meBadgeH = 14.5 * s;
+
+            ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+            const nameW = ctx.measureText(nameStr).width;
+            const padL = 5.2 * s;
+            const padR = 9.2 * s;
+            const innerGap = 5.0 * s;
+            const pillW = padL + meBadgeW + innerGap + nameW + padR;
+            const pillH = 21.0 * s;
+            const px = cx - pillW * 0.5;
+            const py = curBottomY - pillH;
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(2, 8, 20, 0.34)';
+            ctx.shadowBlur = 6 * s;
+            ctx.shadowOffsetY = 1.5 * s;
+            ctx.fillStyle = 'rgba(10, 18, 28, 0.58)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.46)';
+            ctx.lineWidth = Math.max(0.8, 1.0 * s);
+            beginRoundRect(px, py, pillW, pillH, pillH * 0.5);
+            ctx.fill();
+            ctx.stroke();
+
+            // 민트 그라데이션 '나' 배지
+            const bx = px + padL;
+            const by = py + (pillH - meBadgeH) * 0.5;
+            const meGrad = ctx.createLinearGradient(bx, by, bx + meBadgeW, by + meBadgeH);
+            meGrad.addColorStop(0, '#a5f3fc');
+            meGrad.addColorStop(1, '#72efdd');
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
+            ctx.shadowBlur = 2.5 * s;
+            ctx.shadowOffsetY = 1 * s;
+            ctx.fillStyle = meGrad;
+            beginRoundRect(bx, by, meBadgeW, meBadgeH, meBadgeH * 0.5);
+            ctx.fill();
+
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = '#072638';
+            ctx.font = `800 ${(9.5 * s).toFixed(2)}px ${fontFam}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(meTxt, bx + meBadgeW * 0.5, by + meBadgeH * 0.5 + 0.3 * s);
+
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+            ctx.shadowBlur = 2.5 * s;
+            ctx.shadowOffsetY = 1 * s;
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+            ctx.textAlign = 'left';
+            ctx.fillText(nameStr, bx + meBadgeW + innerGap, py + pillH * 0.5 + 0.3 * s);
+            ctx.restore();
+
+            curBottomY = py - gap;
+          } else {
+            ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+            const nameW = ctx.measureText(nameStr).width;
+            const dotR = 3.25 * s;
+            const padL = 7.2 * s;
+            const padR = 9.2 * s;
+            const innerGap = 5.0 * s;
+            const pillW = padL + dotR * 2 + innerGap + nameW + padR;
+            const pillH = 21.0 * s;
+            const px = cx - pillW * 0.5;
+            const py = curBottomY - pillH;
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(2, 8, 20, 0.30)';
+            ctx.shadowBlur = 6 * s;
+            ctx.shadowOffsetY = 1.5 * s;
+            ctx.fillStyle = 'rgba(10, 18, 28, 0.44)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.lineWidth = Math.max(0.8, 1.0 * s);
+            beginRoundRect(px, py, pillW, pillH, pillH * 0.5);
+            ctx.fill();
+            ctx.stroke();
+
+            let dotCol = (item.peerDot && item.peerDot.style && item.peerDot.style.background)
+              ? String(item.peerDot.style.background).trim()
+              : '';
+            if (!dotCol || dotCol === 'none') {
+              const peerBaseName = String(item.baseName || nameStr.split(/\s*·\s*/)[0] || '').trim();
+              const isFav = Boolean(peerBaseName && typeof this.isFriendAccepted === 'function' && this.isFriendAccepted(peerBaseName));
+              dotCol = isFav ? '#f472b6' : (item.isMember ? '#34d399' : '#94a3b8');
+            }
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = dotCol;
+            ctx.beginPath();
+            ctx.arc(px + padL + dotR, py + pillH * 0.5, dotR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+            ctx.shadowBlur = 2.5 * s;
+            ctx.shadowOffsetY = 1 * s;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(nameStr, px + padL + dotR * 2 + innerGap, py + pillH * 0.5 + 0.3 * s);
+            ctx.restore();
+
+            curBottomY = py - gap;
+          }
+        }
+      }
+
+      // 2~5) 칭호 및 왕배지 스택 (아래 -> 위: 도감 칭호 -> 물수제비신 -> 점프왕 -> 마시멜로 구이왕)
+      const badgeStack = [
+        { el: item.bookTitleBadge, kind: 'book' },
+        { el: item.skipKingBadge, kind: 'skip' },
+        { el: item.trampKingBadge, kind: 'tramp' },
+        { el: item.kingBadge, kind: 'marsh' }
+      ];
+      for (let bi = 0; bi < badgeStack.length; bi++) {
+        const bSpec = badgeStack[bi];
+        const bEl = bSpec.el;
+        if (!bEl || !bEl.classList || !bEl.classList.contains('active')) continue;
+        const bTxt = String(bEl.textContent || '').trim();
+        if (!bTxt) continue;
+
+        ctx.font = `800 ${(10 * s).toFixed(2)}px ${fontFam}`;
+        const tw = ctx.measureText(bTxt).width;
+        const bw = tw + 15 * s;
+        const bh = 16.5 * s;
+        const bx = cx - bw * 0.5;
+        const by = curBottomY - bh;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+        ctx.shadowBlur = 5 * s;
+        ctx.shadowOffsetY = 1.5 * s;
+        ctx.lineWidth = Math.max(0.8, 1.0 * s);
+
+        let txtColor = '#ffffff';
+        if (bSpec.kind === 'book') {
+          if (bEl.classList.contains('master')) {
+            const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+            g.addColorStop(0, '#fde68a');
+            g.addColorStop(0.5, '#f472b6');
+            g.addColorStop(1, '#38bdf8');
+            ctx.fillStyle = g;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+            txtColor = '#451a03';
+          } else {
+            const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+            g.addColorStop(0, 'rgba(14, 116, 144, 0.92)');
+            g.addColorStop(1, 'rgba(37, 99, 235, 0.92)');
+            ctx.fillStyle = g;
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
+            txtColor = '#e0f2fe';
+          }
+        } else if (bSpec.kind === 'skip') {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.94)';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)';
+          txtColor = '#0369a1';
+        } else if (bSpec.kind === 'tramp') {
+          ctx.fillStyle = 'rgba(252, 231, 243, 0.92)';
+          ctx.strokeStyle = 'rgba(249, 168, 212, 0.80)';
+          txtColor = '#9d174d';
+        } else {
+          ctx.fillStyle = 'rgba(254, 243, 199, 0.94)';
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.80)';
+          txtColor = '#713f12';
+        }
+
+        beginRoundRect(bx, by, bw, bh, bh * 0.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = txtColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bTxt, cx, by + bh * 0.5 + 0.3 * s);
+        ctx.restore();
+
+        curBottomY = by - gap;
+      }
+
+      // 6) 최상단 활성 말풍선 (대화 순간 촬영 시)
+      if (e.hasActiveBubble && item.bubble) {
+        const currSpan = item.bubble.querySelector ? item.bubble.querySelector('.speech-bubble-curr') : null;
+        const prevSpan = item.bubble.querySelector ? item.bubble.querySelector('.speech-bubble-prev') : null;
+        let rawLines = [];
+        if (currSpan) {
+          if (prevSpan && prevSpan.textContent) rawLines.push(prevSpan.textContent);
+          if (currSpan.textContent) rawLines.push(currSpan.textContent);
+        } else {
+          rawLines = String(item.bubble.textContent || '').split('\n');
+        }
+        ctx.font = `500 ${(12.2 * s).toFixed(2)}px ${fontFam}`;
+        curBottomY = drawSpeechBubbleBox(cx, curBottomY - 4 * s, rawLines, s, 210 * s);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 매 녹화 주기마다 호출: WebGL 화면 + 실시간 캐릭터·물고기 라벨 + 미리 그린 정적 워터마크 합성
   _drawVideoCompositeFrame() {
     const comp = this._videoComposite;
     if (!comp || !comp.ctx) return;
@@ -8031,7 +8687,18 @@ class OceanMetaverseApp {
     const h = comp.canvas.height;
     try {
       ctx.drawImage(comp.src, 0, 0, w, h);
-      if (comp.overlayCanvas) ctx.drawImage(comp.overlayCanvas, 0, 0);
+      this._drawSceneLabelsOnto2DCanvas(ctx, {
+        sx: 0,
+        sy: 0,
+        sw: Math.max(2, comp.src.width),
+        sh: Math.max(2, comp.src.height),
+        dstW: w,
+        dstH: h,
+        forVideo: true
+      });
+      if (this.videoWatermarkPreset !== 'off' && comp.staticWmCanvas) {
+        ctx.drawImage(comp.staticWmCanvas, 0, 0);
+      }
     } catch (e) {
       return;
     }
@@ -8076,15 +8743,23 @@ class OceanMetaverseApp {
     return { stream: autoStream, manual: false };
   }
 
-  // 'direct' 녹화: 3D 캔버스를 그대로 녹화, 워터마크는 Three.js 화면 고정 판(정사영 카메라)으로 3D 화면 맨 위에 덧그림
+  // 'direct' 녹화: 3D 캔버스를 그대로 녹화, 워터마크 + 실시간 캐릭터·물고기 이름표는 Three.js 화면 고정 판(정사영 카메라)으로 3D 화면 맨 위에 덧그림
   _createDirectVideoComposite(glCanvas) {
     const THREE = window.THREE;
     if (!THREE || !this.renderer) throw new Error('three unavailable');
+    const w = Math.max(2, glCanvas.width);
+    const h = Math.max(2, glCanvas.height);
     const overlayCanvas = document.createElement('canvas');
-    overlayCanvas.width = Math.max(2, glCanvas.width);
-    overlayCanvas.height = Math.max(2, glCanvas.height);
+    overlayCanvas.width = w;
+    overlayCanvas.height = h;
     const overlayCtx = overlayCanvas.getContext('2d');
     if (!overlayCtx) throw new Error('2d context unavailable');
+
+    const staticWmCanvas = document.createElement('canvas');
+    staticWmCanvas.width = w;
+    staticWmCanvas.height = h;
+    const staticWmCtx = staticWmCanvas.getContext('2d');
+    if (!staticWmCtx) throw new Error('2d context unavailable');
 
     const comp = {
       mode: 'direct',
@@ -8092,6 +8767,9 @@ class OceanMetaverseApp {
       ctx: null,
       overlayCanvas,
       overlayCtx,
+      staticWmCanvas,
+      staticWmCtx,
+      staticWmKey: '',
       overlayKey: '',
       src: glCanvas,
       track: null,
@@ -8122,6 +8800,9 @@ class OceanMetaverseApp {
     comp.overlayScene.add(mesh);
     comp.overlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this._attachDirectOverlayTexture(comp);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('video-direct-label-pass');
+    }
     return comp;
   }
 
@@ -8140,7 +8821,7 @@ class OceanMetaverseApp {
     comp.overlayMat.needsUpdate = true;
   }
 
-  // 'composite' 녹화(안전 장치): 축소 2D 캔버스에 3D 화면을 복사하고 워터마크 합성
+  // 'composite' 녹화(안전 장치): 축소 2D 캔버스에 3D 화면을 복사하고 실시간 이름표 + 정적 워터마크 합성
   _createCompositeVideoComposite(glCanvas, maxSide) {
     const srcW = Math.max(2, glCanvas.width);
     const srcH = Math.max(2, glCanvas.height);
@@ -8148,17 +8829,24 @@ class OceanMetaverseApp {
     const compCanvas = document.createElement('canvas');
     compCanvas.width = Math.max(2, Math.round(srcW * fit / 2) * 2);
     compCanvas.height = Math.max(2, Math.round(srcH * fit / 2) * 2);
-    const overlayCanvas = document.createElement('canvas');
-    overlayCanvas.width = compCanvas.width;
-    overlayCanvas.height = compCanvas.height;
+    const staticWmCanvas = document.createElement('canvas');
+    staticWmCanvas.width = compCanvas.width;
+    staticWmCanvas.height = compCanvas.height;
+    const staticWmCtx = staticWmCanvas.getContext('2d');
     const ctx = compCanvas.getContext('2d', { alpha: false }) || compCanvas.getContext('2d');
-    if (!ctx) throw new Error('2d context unavailable');
+    if (!ctx || !staticWmCtx) throw new Error('2d context unavailable');
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('video-direct-label-pass');
+    }
     return {
       mode: 'composite',
       canvas: compCanvas,
       ctx,
-      overlayCanvas,
-      overlayCtx: overlayCanvas.getContext('2d'),
+      overlayCanvas: staticWmCanvas,
+      overlayCtx: staticWmCtx,
+      staticWmCanvas,
+      staticWmCtx,
+      staticWmKey: '',
       overlayKey: '',
       src: glCanvas,
       track: null,
@@ -8169,31 +8857,51 @@ class OceanMetaverseApp {
     };
   }
 
-  // 워터마크 내용(장소·시간대·닉네임·날짜)이 바뀐 경우에만 다시 그림
+  // 정적 워터마크 내용(장소·시간대·날짜·머문시간)이 바뀐 경우에만 정적 캐시 캔버스 갱신
   _refreshVideoOverlay() {
     const comp = this._videoComposite;
-    if (!comp || !comp.overlayCanvas) return;
+    if (!comp || !comp.staticWmCanvas) return;
     if (comp.mode === 'direct' && comp.src) {
       const needW = Math.max(2, comp.src.width);
       const needH = Math.max(2, comp.src.height);
       if (comp.overlayCanvas.width !== needW || comp.overlayCanvas.height !== needH) {
         comp.overlayCanvas.width = needW;
         comp.overlayCanvas.height = needH;
-        comp.overlayKey = '';
+        comp.staticWmCanvas.width = needW;
+        comp.staticWmCanvas.height = needH;
+        comp.staticWmKey = '';
         this._attachDirectOverlayTexture(comp);
       }
     }
     const info = this._videoOverlayInfo || this._buildVideoOverlayInfo();
-    const prevKey = comp.overlayKey;
-    this._renderVideoOverlayLayer(comp.overlayCanvas.width, comp.overlayCanvas.height, info);
-    if (comp.overlayTex && comp.overlayKey !== prevKey) {
-      comp.overlayTex.needsUpdate = true;
-    }
+    const targetW = comp.mode === 'direct' ? comp.overlayCanvas.width : comp.canvas.width;
+    const targetH = comp.mode === 'direct' ? comp.overlayCanvas.height : comp.canvas.height;
+    this._renderVideoOverlayLayer(targetW, targetH, info);
   }
 
   _renderVideoOverlayPass() {
     const comp = this._videoComposite;
-    if (!comp || comp.mode !== 'direct' || !comp.overlayScene || !comp.overlayCam || !this.renderer) return;
+    if (!comp || comp.mode !== 'direct' || !comp.overlayScene || !comp.overlayCam || !comp.overlayCtx || !this.renderer) return;
+    const w = comp.overlayCanvas.width;
+    const h = comp.overlayCanvas.height;
+    const oCtx = comp.overlayCtx;
+    oCtx.clearRect(0, 0, w, h);
+    this._drawSceneLabelsOnto2DCanvas(oCtx, {
+      sx: 0,
+      sy: 0,
+      sw: w,
+      sh: h,
+      dstW: w,
+      dstH: h,
+      forVideo: true
+    });
+    if (this.videoWatermarkPreset !== 'off' && comp.staticWmCanvas) {
+      oCtx.drawImage(comp.staticWmCanvas, 0, 0);
+    }
+    if (comp.overlayTex) {
+      comp.overlayTex.needsUpdate = true;
+    }
+
     const r = this.renderer;
     const prevAutoClear = r.autoClear;
     r.autoClear = false;
@@ -8267,6 +8975,9 @@ class OceanMetaverseApp {
   }
 
   _disposeVideoComposite() {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('video-direct-label-pass');
+    }
     const comp = this._videoComposite;
     if (!comp) return;
     if (comp.overlayTex) { try { comp.overlayTex.dispose(); } catch (e) {} }
@@ -8279,20 +8990,33 @@ class OceanMetaverseApp {
     comp.overlayCam = null;
     comp.overlayCanvas = null;
     comp.overlayCtx = null;
+    comp.staticWmCanvas = null;
+    comp.staticWmCtx = null;
     comp.track = null;
     comp.stats = null;
     this._videoComposite = null;
   }
 
   stopVideoRecording() {
-    if (!this.isRecordingVideo) return;
+    if (!this.isRecordingVideo) {
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.remove('video-direct-label-pass');
+      }
+      return;
+    }
     this.isRecordingVideo = false;
     if (this._videoWarmupRaf) {
       cancelAnimationFrame(this._videoWarmupRaf);
       this._videoWarmupRaf = null;
     }
+    const wasDirect = Boolean(this._videoComposite && this._videoComposite.mode === 'direct');
     const devRecReport = IS_DEV ? this._buildVideoRecStatsReport() : null;
     this._disposeVideoComposite();
+    if (wasDirect && this.renderer && this.scene && this.camera && !this.isMulseomRiderOpen) {
+      try {
+        this.renderer.render(this.scene, this.camera);
+      } catch (e) {}
+    }
     this._lastVideoCompDrawMs = 0;
     if (devRecReport) {
       try { console.info('[MULSEOM][REC]', devRecReport.title, devRecReport.desc); } catch (e) {}
@@ -36853,7 +37577,6 @@ class OceanMetaverseApp {
     let remoteVisibleCount = 0;
     const maxRemoteLabels = 22;
     const maxRemoteDistSq = 34 * 34;
-    const placedBubbles = [];
     const isMob = this._isMobileLayout();
 
     for (let i = 0, len = this.labelItems.length; i < len; i++) {
@@ -36865,6 +37588,9 @@ class OceanMetaverseApp {
       if (item.bubbleTimer > 0) {
         item.bubbleTimer -= dt;
         if (item.bubbleTimer <= 0) {
+          if (item.wrap && item.wrap.classList) {
+            item.wrap.classList.remove('interactive-bubble-active');
+          }
           item.bubble.style.display = 'none';
           item.bubble.style.pointerEvents = 'none';
           item.bubble.style.cursor = '';
@@ -36944,7 +37670,7 @@ class OceanMetaverseApp {
       }
       proj.project(this.camera);
 
-      if (proj.z > 1 || proj.x < -1.06 || proj.x > 1.06 || proj.y < -1.08 || proj.y > 1.08) {
+      if (proj.z > 1 || proj.x < -1.42 || proj.x > 1.42 || proj.y < -1.32 || proj.y > 1.35) {
         hideLabelDOM(item, false);
         continue;
       }
@@ -36960,23 +37686,9 @@ class OceanMetaverseApp {
         item._domOpacity = '1';
       }
 
-      let x = (proj.x * 0.5 + 0.5) * viewW;
-      let y = (-proj.y * 0.5 + 0.5) * viewH;
-      const hasBubble = Boolean(item.bubbleTimer > 0 && item.bubble && item.bubble.style.display !== 'none');
-      if (hasBubble) {
-        const halfW = Math.min(viewW * 0.44, isMob ? 92 : 102);
-        x = Math.max(halfW + 8, Math.min(viewW - halfW - 8, x));
-        y = Math.max(isMob ? 128 : 96, Math.min(viewH - 86, y));
-        for (let k = 0; k < placedBubbles.length; k++) {
-          const pb = placedBubbles[k];
-          if (Math.abs(x - pb.x) < 156 && Math.abs(y - pb.y) < 42) {
-            y = Math.max(76, pb.y - 46);
-          }
-        }
-        placedBubbles.push({ x, y });
-      } else {
-        x = Math.max(44, Math.min(viewW - 44, x));
-      }
+      // 부모 item.wrap은 언제나 캐릭터 머리 정수리 순수 투영 좌표 (x, y)에 100% 고정 (강제 가로 클램프 제거)
+      const x = (proj.x * 0.5 + 0.5) * viewW;
+      const y = (-proj.y * 0.5 + 0.5) * viewH;
 
       // 카메라 거리에 비례한 원근 스케일링: 가까이서는 1.0, 멀리서 보거나 줌아웃할수록 0.38까지 자연스럽게 축소
       const camDist = Math.hypot(tPos.x - camPos.x, (tPos.y + 0.9) - camPos.y, tPos.z - camPos.z);
@@ -36984,6 +37696,23 @@ class OceanMetaverseApp {
       const labelScale = camDist <= refCamDist
         ? 1.0
         : Math.max(0.38, Math.min(1.0, Math.pow(refCamDist / camDist, 0.78)));
+
+      const hasBubble = Boolean(item.bubbleTimer > 0 && item.bubble && item.bubble.style.display !== 'none');
+      if (item.bubble && item.bubble.style) {
+        let bubbleShiftX = 0;
+        if (hasBubble && x > 12 && x < viewW - 12) {
+          const halfW = Math.min(viewW * 0.44, isMob ? 88 : 98) * labelScale;
+          if (x < halfW + 8) {
+            bubbleShiftX = Math.min(22, (halfW + 8 - x) / Math.max(0.38, labelScale));
+          } else if (x > viewW - halfW - 8) {
+            bubbleShiftX = -Math.min(22, (x - (viewW - halfW - 8)) / Math.max(0.38, labelScale));
+          }
+        }
+        if (Math.abs(bubbleShiftX - (item._qBubbleShiftX || 0)) > 0.25) {
+          item._qBubbleShiftX = bubbleShiftX;
+          item.bubble.style.transform = bubbleShiftX ? `translateX(${bubbleShiftX.toFixed(1)}px)` : '';
+        }
+      }
 
       if (
         Math.abs(x - (item._qx || 0)) > 0.05 ||
@@ -49726,7 +50455,7 @@ class OceanMetaverseApp {
       proj.copy(inst.root.position);
       proj.y += isPublicStatusPill ? 0.76 : 0.85;
       proj.project(this.camera);
-      if (proj.z > 1 || proj.x < -1.1 || proj.x > 1.1 || proj.y < -1.1 || proj.y > 1.1) {
+      if (proj.z > 1 || proj.x < -1.38 || proj.x > 1.38 || proj.y < -1.30 || proj.y > 1.30) {
         if (!inst._labelHidden) {
           inst._labelHidden = true;
           el.classList.add('hidden');
@@ -49949,7 +50678,7 @@ class OceanMetaverseApp {
         proj.copy(inst.root.position);
         proj.y += 0.85;
         proj.project(this.camera);
-        if (proj.z > 1 || proj.x < -1.1 || proj.x > 1.1 || proj.y < -1.1 || proj.y > 1.1) {
+        if (proj.z > 1 || proj.x < -1.38 || proj.x > 1.38 || proj.y < -1.30 || proj.y > 1.30) {
           if (!inst._labelHidden) {
             inst._labelHidden = true;
             el.classList.add('hidden');
@@ -49980,7 +50709,7 @@ class OceanMetaverseApp {
         proj.copy(activeBubbleRoot.position);
         proj.y += 0.92;
         proj.project(this.camera);
-        if (proj.z > 1 || proj.x < -1.1 || proj.x > 1.1 || proj.y < -1.1 || proj.y > 1.1) {
+        if (proj.z > 1 || proj.x < -1.38 || proj.x > 1.38 || proj.y < -1.30 || proj.y > 1.30) {
           if (!bubbleWrap.classList.contains('hidden')) {
             bubbleWrap.classList.add('hidden');
           }
