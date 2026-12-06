@@ -49648,7 +49648,7 @@ class OceanMetaverseApp {
           }
           const aura = cs.userData.msgAura;
           if (aura && aura.userData && aura.userData.noteOrb) {
-            aura.userData.noteOrb.position.y = 0.24 + Math.sin(elapsed * 2.8 + i * 0.9) * 0.04;
+            aura.userData.noteOrb.position.y = 0.22 + Math.sin(elapsed * 2.8 + i * 0.9) * 0.03;
             aura.userData.noteOrb.rotation.y += dt * 1.4;
           }
         }
