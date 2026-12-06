@@ -1,6 +1,6 @@
 [
   {
-    "id": "2026-12-06-v2",
+    "id": "2026-12-06-v3",
     "date": "2026. 12. 06",
     "tag": "새 업데이트",
     "tagEn": "NEW UPDATE",
@@ -8,16 +8,16 @@
     "title": "물섬 라이더 오픈\n내 물고기를 타고 달리는 수중 레이싱!",
     "titleEn": "Mulseom Rider is Live\nUnderwater Racing on Your Own Fish!",
     "titleJa": "水島ライダー公開\n自分の魚に乗って走る水中レーシング！",
-    "summary": "내가 키우고 꾸민 물고기를 직접 타고, 반짝이는 물고리 사이를 통과하며 바닷속을 질주하는 미니게임이 추가되었어요.",
-    "summaryEn": "Ride the fish you raised and styled, and dash under the sea through glowing water rings in this new mini-game.",
-    "summaryJa": "自分で育てて飾った魚に乗って、きらめく光の輪をくぐり抜けながら海の中を駆け抜けるミニゲームが追加されました。",
-    "body": "내가 키우고 꾸민 물고기를 직접 타고, 반짝이는 물고리 사이를 통과하며 바닷속을 질주하는 미니게임이 추가되었어요.",
-    "bodyEn": "Ride the fish you raised and styled, and dash under the sea through glowing water rings in this new mini-game.",
-    "bodyJa": "自分で育てて飾った魚に乗って、きらめく光の輪をくぐり抜けながら海の中を駆け抜けるミニゲームが追加されました。",
+    "summary": "나의 물고기를 직접 타고,\n바닷속을 질주하며 물고리 사이를 통과하는\n물속 레이싱 게임이 추가되었어요.",
+    "summaryEn": "Ride your very own fish,\ndash through the ocean and pass through glowing water rings\nin this new underwater racing game.",
+    "summaryJa": "自分の魚に直接乗って、\n海の中を駆け抜けながら光の輪をくぐり抜ける\n水中レーシングゲームが追加されました。",
+    "body": "나의 물고기를 직접 타고,\n바닷속을 질주하며 물고리 사이를 통과하는\n물속 레이싱 게임이 추가되었어요.",
+    "bodyEn": "Ride your very own fish,\ndash through the ocean and pass through glowing water rings\nin this new underwater racing game.",
+    "bodyJa": "自分の魚に直接乗って、\n海の中を駆け抜けながら光の輪をくぐり抜ける\n水中レーシングゲームが追加されました。",
     "images": [
-      "updates/2026-12-06/1.webp",
-      "updates/2026-12-06/2.webp",
-      "updates/2026-12-06/3.webp"
+      "updates/2026-12-06/1.jpg",
+      "updates/2026-12-06/2.jpg",
+      "updates/2026-12-06/3.jpg"
     ],
     "action": {
       "label": "물섬라이더 바로가기",
