@@ -1,13 +1,13 @@
-// 물섬(MULSEOM) 정적 자산 캐시 & 오프라인 보조 서비스 워커 (v721)
+// 물섬(MULSEOM) 정적 자산 캐시 & 오프라인 보조 서비스 워커 (v722)
 // - 운영계(mulseom.pages.dev) 전용으로 등록되며 API·인증·관리자·실시간 통신은 절대 가로채지 않습니다.
 
 const SW_VERSION = (() => {
   try {
     const sp = new URL(self.location.href).searchParams;
     const v = String(sp.get('v') || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 24);
-    return v || '721';
+    return v || '722';
   } catch (e) {
-    return '721';
+    return '722';
   }
 })();
 
@@ -171,6 +171,21 @@ async function handleNavigateNetworkFirst(request, event) {
   });
 }
 
+async function handleUpdatesNetworkFirst(request, event) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const freshRes = await fetch(request, { cache: 'no-store' });
+    if (freshRes && freshRes.status === 200 && freshRes.type === 'basic') {
+      event.waitUntil(putWithLimits(cache, request, freshRes.clone()));
+    }
+    return freshRes;
+  } catch (e) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw e;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   let url;
@@ -181,6 +196,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (shouldBypassRequest(request, url)) {
+    return;
+  }
+
+  if ((url.pathname || '').startsWith('/updates/')) {
+    event.respondWith(handleUpdatesNetworkFirst(request, event));
     return;
   }
 
