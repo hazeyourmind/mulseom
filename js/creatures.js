@@ -13372,8 +13372,11 @@ class SeaCreaturesManager {
     }
     let centerOffset = null;
 
-    const isCoastalShowcaseDolphin = !isAmbientRealm && (
-      spec.id === 'beluga' || spec.id === 'finlessporpoise' || spec.id === 'indo_dolphin' || spec.id === 'pink_sakura_dolphin'
+    const isSmallCetacean = !isAmbientRealm && spaceId === 'public' && (
+      spec.shape === 'porpoise' || spec.shape === 'dolphin'
+    );
+    const isGiantCetaceanOrWhaleShark = !isAmbientRealm && spaceId === 'public' && (
+      spec.shape === 'orca' || spec.shape === 'whale' || spec.shape === 'humpback' || spec.shape === 'spermwhale' || spec.id === 'whaleshark'
     );
     const isCoastalShowcaseMammalOrTurtle = !isAmbientRealm && (
       spec.id === 'spottedseal' || spec.id === 'koreanotter' || spec.id === 'greenturtle'
@@ -13390,10 +13393,14 @@ class SeaCreaturesManager {
         const maxSpotR = spaceId === 'blue_cave' ? 12.6 : 17.2;
         orbitR = 5.6 + ((seedNum * 3 + copyIdx * 5) % 9) * ((maxSpotR - 5.6) / 8.2);
       }
-    } else if (isCoastalShowcaseDolphin) {
-      // 벨루가·상괭이·남방큰돌고래·분홍돌고래: 섬 360도 전역 중수심 산호초·여울(r = 38.0 ~ 50.25m) 고른 분산 회유!
+    } else if (isSmallCetacean) {
+      // 돌고래·상괭이·벨루가류: 깊은 외해(r = 60.0 ~ 77.1m) 회유
       centerOffset = null;
-      orbitR = 38.0 + ((seedNum * 3 + copyIdx * 5) % 8) * 1.75;
+      orbitR = 60.0 + ((seedNum * 3 + copyIdx * 5) % 10) * 1.9;
+    } else if (isGiantCetaceanOrWhaleShark) {
+      // 범고래·밍크고래·혹등고래·귀신고래·향유고래·흰수염고래·고래상어: 최심부 대양(r = 66.0 ~ 85.0m) 회유
+      centerOffset = null;
+      orbitR = 66.0 + ((seedNum * 3 + copyIdx * 7) % 11) * 1.9;
     } else if (isCoastalShowcaseMammalOrTurtle) {
       // 점박이물범·한국수달·푸른바다거북: 섬 360도 전역 중수심 모래·산호 여울(r = 35.0 ~ 47.25m) 고른 분산!
       centerOffset = null;
@@ -13560,10 +13567,9 @@ class SeaCreaturesManager {
       } else {
         baseDepth = Math.min(-3.2, gY + 1.8 + ((seedNum + copyIdx * 3) % 6) * 2.3);
       }
-    } else if (isCoastalShowcaseDolphin) {
-      // 벨루가·상괭이·남방큰돌고래·분홍돌고래: 수심 -2.3 ~ -3.8m 밝은 산호초 중층!
-      const targetDepth = -2.3 - (copyIdx % 3) * 0.72;
-      baseDepth = Math.min(-2.3, Math.max(gY + 1.05, targetDepth));
+    } else if (isSmallCetacean) {
+      const targetDepth = -4.2 - ((seedNum + copyIdx * 3) % 5) * 1.15;
+      baseDepth = Math.min(-3.6, Math.max(gY + 1.6, targetDepth));
     } else if (isCoastalShowcaseMammalOrTurtle) {
       // 점박이물범·한국수달·푸른바다거북: 얕은 여울 밝은 중하층!
       const targetDepth = -2.05 - (copyIdx % 3) * 0.48;
@@ -17391,7 +17397,6 @@ class SeaCreaturesManager {
     if (!this._coastalWildShowcaseSet) {
       this._coastalWildShowcaseSet = new Set([
         'seaotter', 'spottedseal', 'koreanotter',
-        'beluga', 'finlessporpoise', 'indo_dolphin', 'pink_sakura_dolphin',
         'greenturtle', 'clownfish', 'pearl_clownfish',
         'puffer', 'koreanbullhead', 'porcupinefish'
       ]);
@@ -18817,15 +18822,21 @@ class SeaCreaturesManager {
                 : (sizeScale >= 1.55 || specBaseScale >= 1.55 || c.spec.shape === 'manta')
             );
             const isWildDeepGiant = isOceanDietNow && isWildLargeDeep && this._isDeepGiantSpecies(c.spec, specBaseScale, sizeScale);
+            const isDeepCetaceanOrWhaleShark = !c._inAbyssRealm && !c.isAmbientRealmCreature && !c.centerOffset && (c.isCetacean || (c.spec && c.spec.id === 'whaleshark'));
+            const targetDeepMinR = isDeepCetaceanOrWhaleShark
+              ? ((c.spec && (c.spec.shape === 'dolphin' || c.spec.shape === 'porpoise')) ? 58.0 : 64.0)
+              : 0;
             const curGroundAtPos = this._getCachedGroundY(c, curPos.x, curPos.z);
             const minWildOrbitR = c._inAbyssRealm
               ? 1.8
               : ((isSwimmingTogether || c._hasSwumWithPlayer)
                   ? (c.centerOffset ? 5.5 : (curGroundAtPos < -1.15 ? 22.5 : 25.5))
-                  : (isWildLargeDeep
-                      ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
-                      : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0))));
-            const maxOrbitCap = c._inAbyssRealm ? 33.5 : (c._hasSwumWithPlayer ? 148.0 : 82.0);
+                  : (isDeepCetaceanOrWhaleShark
+                      ? targetDeepMinR
+                      : (isWildLargeDeep
+                          ? (isOceanDietNow ? (isWildDeepGiant ? 56.5 : 50.5) : (specBaseScale >= 3.0 ? 54.0 : 49.5))
+                          : (c._inBlueHole ? 1.8 : (c.centerOffset ? 5.5 : 25.0)))));
+            const maxOrbitCap = c._inAbyssRealm ? 33.5 : (c._hasSwumWithPlayer ? 148.0 : 86.5);
             const fHarm = c.ambientFreq2 || 2;
 
             // [v678 핵심] 반드시 denom / syncedAngle 계산보다 먼저 현재 좌표 기준 c.orbitR을 역산하여 다음 프레임 denom*elapsed 각도 폭발을 원천 차단!
@@ -18913,7 +18924,17 @@ class SeaCreaturesManager {
             c.root.visible = true;
 
             let gY = this._getCachedGroundY(c, cx, cz);
-            if (!c._inAbyssRealm && (isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.45) {
+            if (!isSwimmingTogether && isDeepCetaceanOrWhaleShark) {
+              const curR = Math.hypot(cx, cz);
+              if (curR < targetDeepMinR) {
+                const outAng = curR > 0.05 ? Math.atan2(cz, cx) : (c.angle || 0);
+                const gentleOutR = Math.min(targetDeepMinR, curR + dt * 3.4);
+                cx = Math.cos(outAng) * gentleOutR;
+                cz = Math.sin(outAng) * gentleOutR;
+                gY = this._getCachedGroundY(c, cx, cz);
+                c.orbitR = Math.max(c.orbitR, gentleOutR - radWave);
+              }
+            } else if (!c._inAbyssRealm && (isSwimmingTogether || c._hasSwumWithPlayer) && !c.centerOffset && gY > -1.45) {
               // 2.5초 뒤 갑자기 +11m 점프시키던 루프를 폐기하고 언제나 초당 2.2m 이하로 부드럽게 깊은 물 쪽으로 유도
               const pushAng = Math.atan2(cz, cx);
               const gentleR = Math.hypot(cx, cz) + dt * 2.2;

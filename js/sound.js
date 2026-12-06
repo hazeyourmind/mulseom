@@ -279,6 +279,7 @@ class OceanSoundEngine {
     this.enabled = false;
     this.userMuted = false;
     this.isLoadingScreenMode = false;
+    this.isMulseomRiderMode = false;
     this.loadingTargetGain = 0.38;
     this._unlockBound = false;
     this._autoGestureBound = false;
@@ -445,6 +446,16 @@ class OceanSoundEngine {
     this._stoneSkipEndRaw = null;
     this._stoneSkipEndLoading = null;
     this._stoneSkipEndTriedFetch = false;
+    this.rideSplashJumpBuffer = null;
+    this._rideSplashJumpRaw = null;
+    this._rideSplashJumpLoading = null;
+    this._rideSplashJumpTriedFetch = false;
+    this.rideSplashLandBuffer = null;
+    this._rideSplashLandRaw = null;
+    this._rideSplashLandLoading = null;
+    this._rideSplashLandTriedFetch = false;
+    this._lastRideSplashJumpAt = 0;
+    this._lastRideSplashLandAt = 0;
     this.bubbleTimer = null;
     this.surfaceLapTimer = null;
     this.bowlTimer = null;
@@ -679,6 +690,10 @@ class OceanSoundEngine {
     this._stoneSkipHitLoading = null;
     this.stoneSkipEndBuffer = null;
     this._stoneSkipEndLoading = null;
+    this.rideSplashJumpBuffer = null;
+    this._rideSplashJumpLoading = null;
+    this.rideSplashLandBuffer = null;
+    this._rideSplashLandLoading = null;
     if (this.natureAmbienceTimer) {
       clearTimeout(this.natureAmbienceTimer);
       this.natureAmbienceTimer = null;
@@ -1183,6 +1198,7 @@ class OceanSoundEngine {
   transitionFromLoadingToGame(mode = 'land', depthRatio = 0) {
     const wasLoading = Boolean(this.isLoadingScreenMode);
     this.isLoadingScreenMode = false;
+    this.isMulseomRiderMode = false;
     this.waterMode = mode || 'land';
     this.isUnderwater = this.waterMode === 'underwater';
     this.depthRatio = Math.max(0, Math.min(1, depthRatio));
@@ -1220,6 +1236,27 @@ class OceanSoundEngine {
       this.playShoreWaveWelcome();
     }
     return true;
+  }
+
+  setMulseomRiderMode(active) {
+    const next = Boolean(active);
+    if (this.isMulseomRiderMode === next) return;
+    this.isMulseomRiderMode = next;
+    this._applyMixGains(0.24);
+    if (next) {
+      this._stopRealBeachWaveLoop(false);
+      if (typeof this._stopCampfireLoopSource === 'function') this._stopCampfireLoopSource();
+      if (typeof this._stopMusicBoxLoop === 'function') this._stopMusicBoxLoop();
+      if (typeof this._stopSunshowerLoopSource === 'function') this._stopSunshowerLoopSource();
+    } else {
+      this._lastCampfireGainUpdateMs = 0;
+      this._lastMusicBoxGainUpdateMs = 0;
+      if (this._sunshowerAudioLevel > 0.003) {
+        this._lastSunshowerGainUpdateMs = 0;
+        this.setSunshowerAudio(this._sunshowerAudioLevel, this.waterMode);
+      }
+      this._syncRealBeachWaveLoop();
+    }
   }
 
   ensureReady() {
@@ -2095,6 +2132,7 @@ class OceanSoundEngine {
       !this.campfireMuted &&
       vol > 0.001 &&
       !this.isLoadingScreenMode &&
+      !this.isMulseomRiderMode &&
       !this._isBackgrounded &&
       this.waterMode === 'land' &&
       (this.isSittingAtCampfire || safeDist <= 9.2)
@@ -2631,6 +2669,7 @@ class OceanSoundEngine {
       !this.musicBoxMuted &&
       vol > 0.001 &&
       !this.isLoadingScreenMode &&
+      !this.isMulseomRiderMode &&
       !this._isBackgrounded &&
       (this.waterMode === 'land' || this.waterMode === 'surface') &&
       (this.isOnMusicBoxIceberg || safeDist <= 12.5)
@@ -3552,6 +3591,7 @@ class OceanSoundEngine {
       this._isBackgroundSuspended ||
       !this.enabled ||
       this.userMuted ||
+      this.isMulseomRiderMode ||
       !this.wavesBus
     ) {
       return false;
@@ -3736,6 +3776,7 @@ class OceanSoundEngine {
           this.ctx &&
           this.enabled &&
           !this.userMuted &&
+          !this.isMulseomRiderMode &&
           this.wavesBus &&
           (this.isLoadingScreenMode || this.waterMode === 'land' || this.waterMode === 'surface') &&
           (targetWaves > 0.02 || this.wavesBus.gain.value > 0.02);
@@ -3825,7 +3866,16 @@ class OceanSoundEngine {
     let effWhale = this.levels.whaleSong;
     let effSurfaceLap = 0.0;
 
-    if (this.isLoadingScreenMode) {
+    if (this.isMulseomRiderMode) {
+      // 물섬 라이더 전용 배경음과 섞이지 않도록 메인 월드 환경음 일시 무음
+      effDeep = 0.0;
+      effWaves = 0.0;
+      effBreeze = 0.0;
+      effBubbles = 0.0;
+      effBowl = 0.0;
+      effWhale = 0.0;
+      effSurfaceLap = 0.0;
+    } else if (this.isLoadingScreenMode) {
       // 물섬 로딩 화면: 은은하고 차분한 파도 소리만 재생
       effDeep = 0.0;
       effBubbles = 0.0;
@@ -3896,7 +3946,7 @@ class OceanSoundEngine {
     setSmooth(this.whaleBus, this._targetWhaleGain);
 
     const rawSpotLv = typeof this.levels.spotTheme === 'number' ? this.levels.spotTheme : 0.68;
-    const effSpotTheme = (!this.isLoadingScreenMode && this.activeSpotThemeId)
+    const effSpotTheme = (!this.isLoadingScreenMode && !this.isMulseomRiderMode && this.activeSpotThemeId)
       ? Math.max(0.0, rawSpotLv * 0.96)
       : 0.0001;
     setSmooth(this.spotThemeBus, effSpotTheme);
@@ -4317,6 +4367,7 @@ class OceanSoundEngine {
       this.enabled &&
       !this.userMuted &&
       !this.isLoadingScreenMode &&
+      !this.isMulseomRiderMode &&
       !this._isBackgrounded &&
       clamped > 0.003
     );
@@ -4530,6 +4581,7 @@ class OceanSoundEngine {
       if (
         !this._isBackgrounded &&
         !this.isLoadingScreenMode &&
+        !this.isMulseomRiderMode &&
         this.ctx &&
         this.enabled &&
         !this.userMuted &&
@@ -4629,6 +4681,7 @@ class OceanSoundEngine {
       if (
         !this._isBackgrounded &&
         !this.isLoadingScreenMode &&
+        !this.isMulseomRiderMode &&
         this.ctx &&
         this.enabled &&
         !this.userMuted &&
@@ -6275,6 +6328,54 @@ class OceanSoundEngine {
 
   // 심해 해파리꽃 산호수 개화 사운드 비활성화 (무음 시각 연출만 유지)
   playAbyssJellyBloom() {}
+
+  _ensureRideSplashBuffer(kind, assetUrl) {
+    const isLand = kind === 'land';
+    return this._loadDecodedAudioAsset({
+      bufKey: isLand ? 'rideSplashLandBuffer' : 'rideSplashJumpBuffer',
+      rawKey: isLand ? '_rideSplashLandRaw' : '_rideSplashJumpRaw',
+      loadKey: isLand ? '_rideSplashLandLoading' : '_rideSplashJumpLoading',
+      triedKey: isLand ? '_rideSplashLandTriedFetch' : '_rideSplashJumpTriedFetch',
+      assetUrl
+    });
+  }
+
+  _ensureRideSplashBuffers() {
+    this._ensureRideSplashBuffer('jump', 'assets/ride_splash_jump.m4a?v=715');
+    this._ensureRideSplashBuffer('land', 'assets/ride_splash_land.m4a?v=715');
+  }
+
+  // 물고기 탑승 유영 시 본인 전용 수면 도약('jump') & 풍덩 입수('land') 실사 물첨벙 효과음
+  playDiveSplash(phase = 'jump', isLocalOnly = true) {
+    if (isLocalOnly === false) return;
+    if (!this.ensureReady() || this.userMuted || this._isBackgrounded || this.isLoadingScreenMode) return;
+    const kind = phase === 'land' ? 'land' : 'jump';
+    const nowMs = Date.now();
+    if (kind === 'land') {
+      if (nowMs - (this._lastRideSplashLandAt || 0) < 350) return;
+      this._lastRideSplashLandAt = nowMs;
+    } else {
+      if (nowMs - (this._lastRideSplashJumpAt || 0) < 350) return;
+      this._lastRideSplashJumpAt = nowMs;
+    }
+
+    const buf = kind === 'land' ? this.rideSplashLandBuffer : this.rideSplashJumpBuffer;
+    if (buf && this.ctx && this.ctx.state === 'running') {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.97 + Math.random() * 0.06;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(kind === 'land' ? 0.52 : 0.46, now);
+      src.connect(g);
+      this._connectToBusWithPan(g, this.sfxBus, 0);
+      src.start(now);
+      return;
+    }
+
+    this._ensureRideSplashBuffers();
+    this.playSplash(kind === 'land', this.listenerPos, kind === 'land' ? 'dive' : 'emerge');
+  }
 
   playBubble(worldPos = null) {
     this.playBubbleRing(worldPos);

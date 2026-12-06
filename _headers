@@ -43,6 +43,9 @@
 /sw.js
   Cache-Control: no-cache, must-revalidate
 
+/updates/posts.json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
 /offline.html
   Cache-Control: public, max-age=86400
 

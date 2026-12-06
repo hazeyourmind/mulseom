@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=688" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=747" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=688" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=747" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=688" />
+  <link rel="manifest" href="manifest.json?v=747" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=688').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=747').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=688" />
+  <link rel="stylesheet" href="css/style.css?v=747" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=688" />
-  <link rel="preload" as="script" href="js/i18n.js?v=688" />
-  <link rel="preload" as="script" href="js/online.js?v=688" />
-  <link rel="preload" as="script" href="js/auth.js?v=688" />
-  <link rel="preload" as="script" href="js/sound.js?v=688" />
+  <link rel="preload" as="script" href="js/config.js?v=747" />
+  <link rel="preload" as="script" href="js/i18n.js?v=747" />
+  <link rel="preload" as="script" href="js/online.js?v=747" />
+  <link rel="preload" as="script" href="js/auth.js?v=747" />
+  <link rel="preload" as="script" href="js/sound.js?v=747" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=688" />
-  <link rel="preload" as="script" href="js/world.js?v=688" />
+  <link rel="preload" as="script" href="js/character.js?v=747" />
+  <link rel="preload" as="script" href="js/world.js?v=747" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -3830,7 +3830,71 @@
       font-weight: 700;
       color: #0369a1;
       text-align: center;
-      padding: 4px 2px;
+      padding: 2px;
+    }
+    .shell-my-reply-card {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      box-shadow: 0 2px 8px rgba(14, 116, 144, 0.07);
+    }
+    .shell-my-reply-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .shell-my-reply-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0284c7;
+      letter-spacing: -0.01em;
+    }
+    .shell-my-reply-thanked {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+      border: 1px solid rgba(244, 63, 94, 0.28);
+      color: #be123c;
+      font-size: 10.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .shell-my-reply-body {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.48;
+      color: #0f2942;
+      word-break: break-word;
+    }
+    .shell-my-reply-fallback {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0369a1;
+      padding: 3px 2px 1px;
+    }
+    .shell-my-reply-inbox-btn {
+      margin-top: 7px;
+      padding: 3px 8px;
+      border: none;
+      background: transparent;
+      color: #0369a1;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      transition: color 0.14s ease, opacity 0.14s ease;
+    }
+    .shell-my-reply-inbox-btn:hover,
+    .shell-my-reply-inbox-btn:active {
+      color: #075985;
+      opacity: 0.86;
     }
     .shell-letter-footer {
       border-top: 1px solid rgba(125, 211, 252, 0.34);
@@ -3922,6 +3986,14 @@
       box-shadow:
         0 24px 56px rgba(3, 12, 26, 0.54),
         inset 0 1px 0 rgba(186, 230, 253, 0.16);
+      padding-bottom: 16px;
+    }
+    #sanctuary-guestbook-sub {
+      word-break: keep-all;
+      line-height: 1.42;
+      font-size: 12px;
+      color: rgba(186, 230, 253, 0.82);
+      margin-top: 3px;
     }
     .gb-tabs {
       display: grid;
@@ -3970,6 +4042,58 @@
     .gb-tab-badge.hidden {
       display: none !important;
     }
+    .wave-subfilter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 12px;
+    }
+    .wave-subfilter-pill {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.20);
+      background: rgba(8, 22, 40, 0.52);
+      color: rgba(186, 230, 253, 0.78);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .wave-subfilter-pill.active {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(125, 211, 252, 0.56);
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .wave-subfilter-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      height: 17px;
+      border-radius: 999px;
+      background: rgba(15, 32, 54, 0.65);
+      color: #bae6fd;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .wave-subfilter-pill.active .wave-subfilter-count {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+    .wave-subfilter-heart {
+      color: #7dd3fc;
+      font-size: 11px;
+      line-height: 1;
+    }
     .wave-thanks-banner {
       padding: 9px 12px;
       margin-bottom: 10px;
@@ -3982,12 +4106,12 @@
       text-align: center;
     }
     .wave-letter-card {
-      padding: 14px;
+      padding: 15px 16px;
       margin-bottom: 12px;
       border-radius: 16px;
-      background: rgba(14, 38, 66, 0.64);
-      border: 1px solid rgba(125, 211, 252, 0.20);
-      box-shadow: 0 8px 22px rgba(4, 14, 28, 0.24);
+      background: rgba(13, 33, 56, 0.68);
+      border: 1px solid rgba(125, 211, 252, 0.18);
+      box-shadow: 0 8px 22px rgba(4, 14, 28, 0.22);
       text-align: left;
     }
     .wave-letter-meta {
@@ -3996,94 +4120,140 @@
       justify-content: space-between;
       gap: 8px;
       font-size: 11px;
-      color: rgba(186, 230, 253, 0.76);
-      margin-bottom: 6px;
+      color: rgba(186, 230, 253, 0.74);
+    }
+    .wave-letter-meta-left {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+    }
+    .wave-mine-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      color: #e0f2fe;
+      font-size: 10.5px;
+      font-weight: 700;
     }
     .wave-letter-topic {
-      display: inline-block;
-      padding: 2px 8px;
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.22);
-      color: #bae6fd;
+      background: rgba(45, 212, 191, 0.16);
+      color: #99f6e4;
+      font-size: 10.5px;
       font-weight: 700;
-      margin-right: 6px;
     }
     .wave-letter-msg {
-      font-size: 13.5px;
+      font-size: 14.5px;
       line-height: 1.55;
       color: #f8fafc;
-      font-weight: 600;
-      margin-bottom: 10px;
+      font-weight: 700;
+      margin: 6px 0 12px;
       word-break: keep-all;
+      white-space: pre-line;
     }
-    .wave-reply-item {
-      padding: 10px 12px;
-      margin-top: 8px;
-      border-radius: 0 12px 12px 0;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(125, 211, 252, 0.14);
-      border-left: 2.5px solid #38bdf8;
+    .wave-comment-list {
+      border-top: 1px solid rgba(148, 197, 235, 0.14);
+      padding-top: 10px;
     }
-    .wave-reply-item.is-upa {
-      background: rgba(45, 212, 191, 0.11);
-      border-color: rgba(94, 234, 212, 0.24);
-      border-left: 2.5px solid #5eead4;
+    .wave-comment-count {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: rgba(186, 230, 253, 0.72);
+      margin-bottom: 6px;
     }
-    .wave-reply-head {
+    .wave-comment-item {
+      background: transparent;
+      border: none;
+      padding: 9px 2px;
+    }
+    .wave-comment-item + .wave-comment-item {
+      border-top: 1px solid rgba(148, 197, 235, 0.09);
+    }
+    .wave-comment-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      font-size: 11px;
-      color: rgba(224, 242, 254, 0.78);
-      margin-bottom: 4px;
+      gap: 8px;
     }
-    .wave-reply-author {
+    .wave-comment-meta-left {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+    }
+    .wave-comment-arrow {
+      font-size: 12px;
+      line-height: 1;
+      color: rgba(125, 211, 252, 0.62);
+      flex-shrink: 0;
+    }
+    .wave-comment-author {
+      font-size: 12px;
       font-weight: 800;
       color: #bae6fd;
     }
-    .wave-reply-item.is-upa .wave-reply-author {
+    .wave-comment-author.is-npc {
       color: #99f6e4;
     }
     .wave-npc-tag {
-      display: inline-block;
-      margin-left: 6px;
+      display: inline-flex;
+      align-items: center;
       font-size: 10px;
       font-weight: 700;
       padding: 1.5px 6px;
       border-radius: 999px;
-      background: rgba(45, 212, 191, 0.22);
+      background: rgba(45, 212, 191, 0.20);
       color: #ccfbf1;
-      vertical-align: middle;
     }
-    .wave-reply-text {
-      font-size: 12.5px;
+    .wave-comment-time {
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.78);
+    }
+    .wave-comment-body {
+      padding-left: 16px;
+      margin-top: 4px;
+      font-size: 13px;
       line-height: 1.52;
-      color: #f1f5f9;
+      color: #e2e8f0;
       word-break: keep-all;
+      white-space: pre-line;
     }
-    .wave-reply-actions {
+    .wave-comment-trans-wrap {
+      padding-left: 16px;
+      margin-top: 4px;
+    }
+    .wave-comment-subactions {
+      padding-left: 16px;
+      margin-top: 4px;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      margin-top: 8px;
+      gap: 10px;
     }
     .wave-thank-btn {
-      padding: 4px 11px;
+      flex-shrink: 0;
+      padding: 3px 9px;
       border-radius: 999px;
-      border: 1px solid rgba(125, 211, 252, 0.44);
-      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      background: rgba(56, 189, 248, 0.10);
       color: #bae6fd;
       font-size: 11px;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
       transition: all 0.16s ease;
     }
     .wave-thank-btn.thanked {
-      background: linear-gradient(135deg, #38bdf8, #0284c7);
-      color: #ffffff;
-      border-color: transparent;
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #f0f9ff;
       opacity: 1;
     }
     .wave-thank-btn:disabled:not(.thanked) {
@@ -4093,21 +4263,24 @@
     .wave-thank-btn.thanked:disabled {
       cursor: default;
     }
-    .wave-report-btn {
-      padding: 4px 8px;
-      border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: transparent;
-      color: rgba(203, 213, 225, 0.72);
-      font-size: 10.5px;
+    .wave-report-link {
+      padding: 0;
+      border: none;
+      background: none;
+      color: rgba(148, 163, 184, 0.68);
+      font-size: 11px;
       cursor: pointer;
     }
+    .wave-report-link:hover {
+      color: rgba(226, 232, 240, 0.92);
+    }
     .wave-waiting-note {
-      font-size: 11.5px;
-      line-height: 1.45;
-      color: rgba(186, 230, 253, 0.82);
-      padding: 6px 2px 0;
-      border-top: 1px dashed rgba(125, 211, 252, 0.18);
+      font-size: 12px;
+      line-height: 1.48;
+      color: rgba(186, 230, 253, 0.76);
+      padding: 4px 2px 2px;
+      border-top: none;
+      word-break: keep-all;
     }
     .guestbook-item-card {
       background: rgba(14, 38, 66, 0.60);
@@ -4125,50 +4298,50 @@
       font-size: 13px;
       line-height: 1.55;
     }
-    #sanctuary-guestbook-modal .panel-footer {
-      justify-content: flex-end;
-    }
-    .wave-sent-section {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px dashed rgba(125, 211, 252, 0.22);
-    }
-    .wave-sent-heading {
-      font-size: 12px;
-      font-weight: 800;
-      color: #bae6fd;
-      margin: 0 0 8px 2px;
-      text-align: left;
-    }
     .wave-sent-card {
-      padding: 11px 13px;
-      margin-bottom: 8px;
-      border-radius: 14px;
-      background: rgba(12, 34, 58, 0.56);
+      padding: 13px 15px;
+      margin-bottom: 10px;
+      border-radius: 15px;
+      background: rgba(13, 33, 56, 0.62);
       border: 1px solid rgba(125, 211, 252, 0.18);
       text-align: left;
     }
     .wave-sent-origin {
-      font-size: 11.5px;
-      color: rgba(186, 230, 253, 0.72);
-      margin-bottom: 5px;
-      white-space: nowrap;
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(186, 230, 253, 0.76);
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(148, 197, 235, 0.12);
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
+      word-break: keep-all;
+    }
+    .wave-sent-reply-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
     }
     .wave-sent-reply {
-      font-size: 12.8px;
-      line-height: 1.5;
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 13.2px;
+      line-height: 1.52;
       color: #f8fafc;
       font-weight: 600;
       word-break: keep-all;
+      white-space: pre-line;
     }
     .wave-sent-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-top: 7px;
+      margin-top: 9px;
+      padding-left: 18px;
       font-size: 11px;
       color: rgba(186, 230, 253, 0.68);
     }
@@ -4184,9 +4357,9 @@
       font-weight: 700;
     }
     .wave-sent-status.is-thanked {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(2, 132, 199, 0.34));
-      border-color: rgba(125, 211, 252, 0.56);
-      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #f0f9ff;
     }
     .my-fish-bond-meta {
       display: block;
@@ -4983,6 +5156,363 @@
       }
     }
 
+    /* [v714] 물고기 첫 교감창 초슬림 1줄 다이어트 + 하단 수영독 자동 숨김 + [꾸미기·관리] 서랍 4탭·능력치·관리 통합 */
+    body.fish-observe-open:not(.fish-observe-swimming) #bottom-dock,
+    body.fish-observe-open:not(.fish-observe-swimming) #chat-popover {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(12px);
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+    }
+    body.fish-observe-open:not(.fish-observe-swimming) #sanctuary-fish-observe-panel:not(.is-swimming-slim) {
+      bottom: calc(14px + var(--safe-bottom)) !important;
+    }
+
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .obs-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    #sanctuary-fish-observe-panel .obs-affinity-wrap.hidden {
+      display: none !important;
+    }
+    .my-fish-head-manage-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      flex-shrink: 0;
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(196, 181, 253, 0.72);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.36), rgba(20, 184, 166, 0.30));
+      color: #f8fafc;
+      font-size: 11.2px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(2, 8, 20, 0.34);
+      transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+    }
+    .my-fish-head-manage-pill:hover {
+      border-color: rgba(221, 214, 254, 0.95);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.48), rgba(45, 212, 191, 0.40));
+      color: #ffffff;
+    }
+    .my-fish-head-manage-pill:active {
+      transform: scale(0.96);
+    }
+    .my-fish-head-manage-pill.hidden {
+      display: none !important;
+    }
+    .my-fish-head-manage-pill.wish-bonus,
+    .my-fish-head-manage-pill.is-wish-target {
+      border: 1.5px solid #fde047 !important;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(45, 212, 191, 0.32)) !important;
+      color: #fef9c3 !important;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+    }
+
+    #my-fish-growth-care-panel.is-three-cols:not(.hidden) {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    #my-fish-growth-care-panel.is-four-cols:not(.hidden) {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+    #my-fish-growth-care-panel #ms-fb-tool-bubble.obs-action-btn {
+      background: rgba(14, 165, 233, 0.24);
+      border: 1px solid rgba(125, 211, 252, 0.58);
+      color: #f0f9ff;
+    }
+    #my-fish-growth-care-panel #ms-fb-tool-bubble.obs-action-btn.active {
+      background: rgba(250, 204, 21, 0.28);
+      border-color: #fef08a;
+      color: #fef9c3;
+    }
+
+    /* [꾸미기·관리] 서랍 4탭 한 줄 정렬 & 푸터 단일 버튼 대응 */
+    #sanctuary-fish-custom-drawer .my-fish-custom-tabs {
+      gap: 4px;
+      width: 100%;
+    }
+    #sanctuary-fish-custom-drawer .my-fish-custom-tab {
+      padding: 0 5px;
+      font-size: 10.8px;
+      letter-spacing: -0.025em;
+      min-width: 0;
+    }
+    #sanctuary-fish-custom-drawer .sanct-custom-drawer-foot.is-single-back {
+      grid-template-columns: 1fr !important;
+    }
+    #sanctuary-fish-custom-drawer .sanct-custom-foot-btn.hidden {
+      display: none !important;
+    }
+
+    /* [꾸미기·관리] 서랍 내 '능력치·관리' 탭 전용 카드 & 액션 버튼 */
+    .my-fish-rider-stats-drawer {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 9px 10px;
+      border-radius: 13px;
+      background: linear-gradient(180deg, rgba(9, 22, 38, 0.84), rgba(7, 17, 31, 0.90));
+      border: 1px solid rgba(250, 204, 21, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .my-fish-rider-stats-drawer.hidden {
+      display: none !important;
+    }
+    .my-fish-rider-young-card {
+      padding: 11px 12px;
+      border-radius: 13px;
+      background: rgba(15, 28, 46, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      color: #dbeafe;
+      font-size: 11.4px;
+      font-weight: 600;
+      line-height: 1.48;
+      word-break: keep-all;
+    }
+    .my-fish-manage-action-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .my-fish-manage-card-btn {
+      width: 100%;
+      min-height: 36px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      background: linear-gradient(180deg, rgba(14, 116, 144, 0.30), rgba(15, 29, 48, 0.78));
+      color: #f0f9ff;
+      font-size: 11.8px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .my-fish-manage-card-btn:hover {
+      border-color: rgba(165, 243, 252, 0.80);
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.36), rgba(18, 36, 58, 0.86));
+    }
+    .my-fish-manage-card-btn:active {
+      transform: scale(0.98);
+    }
+    .my-fish-manage-card-btn.is-active-outing {
+      border-color: rgba(253, 224, 71, 0.72);
+      background: linear-gradient(180deg, rgba(202, 138, 4, 0.28), rgba(15, 29, 48, 0.82));
+      color: #fef9c3;
+    }
+    .my-fish-manage-card-btn.is-guest-save {
+      border-color: rgba(255, 224, 130, 0.68);
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.22), rgba(14, 52, 74, 0.78));
+      color: #fef08a;
+    }
+    .my-fish-manage-release-sep {
+      margin-top: 4px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(148, 163, 184, 0.20);
+    }
+    .my-fish-manage-card-btn.is-release {
+      min-height: 34px;
+      border-color: rgba(244, 114, 182, 0.34);
+      background: rgba(51, 35, 56, 0.45);
+      color: rgba(251, 207, 232, 0.90);
+      font-size: 11.2px;
+      font-weight: 700;
+    }
+    .my-fish-manage-card-btn.is-release:hover {
+      border-color: rgba(251, 113, 133, 0.62);
+      background: rgba(88, 38, 62, 0.58);
+      color: #ffe4e6;
+    }
+    .rider-stat-row {
+      display: grid;
+      grid-template-columns: minmax(98px, 1.18fr) minmax(82px, 1.05fr) auto;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 5px;
+      border-radius: 8px;
+      transition: background 0.22s ease, box-shadow 0.22s ease;
+    }
+    @keyframes riderStatRowHighlight {
+      0% {
+        background: rgba(250, 204, 21, 0.30);
+        box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.62);
+      }
+      100% {
+        background: transparent;
+        box-shadow: inset 0 0 0 1px transparent;
+      }
+    }
+    .rider-stat-row.just-trained {
+      animation: riderStatRowHighlight 1.0s ease-out;
+    }
+    .rider-stat-label {
+      font-size: 11.2px;
+      font-weight: 700;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.02em;
+    }
+    .rider-stat-meter-col {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .rider-stat-bar-stack {
+      flex: 1 1 auto;
+      min-width: 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .rider-stat-bar-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.20);
+      overflow: hidden;
+    }
+    .rider-stat-bar-lv {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #facc15);
+      transition: width 0.26s ease;
+    }
+    .rider-stat-exp-track {
+      position: relative;
+      height: 2.5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      overflow: hidden;
+    }
+    .rider-stat-exp-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(125, 211, 252, 0.85), rgba(254, 240, 138, 0.96));
+      transition: width 0.24s ease;
+    }
+    .rider-stat-lv-num {
+      flex-shrink: 0;
+      min-width: 34px;
+      text-align: right;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #fde047;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .rider-stat-act-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 68px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(125, 211, 252, 0.36);
+      background: rgba(14, 116, 144, 0.28);
+      color: #bae6fd;
+      font-size: 10.3px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    button.rider-stat-act-pill:hover {
+      background: rgba(14, 165, 233, 0.36);
+      border-color: rgba(125, 211, 252, 0.65);
+      color: #f0f9ff;
+    }
+    button.rider-stat-act-pill:active {
+      transform: scale(0.96);
+    }
+    .rider-stat-act-pill.is-disabled-here {
+      opacity: 0.66;
+      border-color: rgba(148, 163, 184, 0.32);
+      background: rgba(51, 65, 85, 0.38);
+      color: #cbd5e1;
+    }
+    .rider-stat-act-pill.is-daily-pill {
+      cursor: default;
+      border-color: rgba(148, 163, 184, 0.32);
+      background: rgba(30, 41, 59, 0.55);
+      color: #cbd5e1;
+    }
+    .rider-stat-act-pill.is-daily-pill.is-done {
+      border-color: rgba(110, 231, 183, 0.52);
+      background: rgba(16, 185, 129, 0.20);
+      color: #a7f3d0;
+    }
+
+    @media (max-width: 410px) {
+      #sanctuary-fish-observe-panel .obs-head-row-v537 #my-fish-display-name {
+        font-size: 14.5px !important;
+      }
+      #sanctuary-fish-observe-panel .obs-head-row-v537 .my-fish-bond-meta {
+        font-size: 11px;
+      }
+      #sanctuary-fish-observe-panel .obs-affinity-bar {
+        display: none !important;
+      }
+      .my-fish-head-manage-pill {
+        height: 25px;
+        padding: 0 8px;
+        font-size: 10.4px;
+      }
+      #sanctuary-fish-custom-drawer .my-fish-custom-tab {
+        padding: 0 4px;
+        font-size: 10.1px;
+      }
+      .my-fish-rider-stats-drawer {
+        padding: 6px 7px;
+        gap: 3px;
+      }
+      .rider-stat-row {
+        grid-template-columns: minmax(88px, 1.12fr) minmax(68px, 0.95fr) auto;
+        gap: 5px;
+        padding: 2.5px 3px;
+      }
+      .rider-stat-label {
+        font-size: 10.4px;
+      }
+      .rider-stat-lv-num {
+        min-width: 30px;
+        font-size: 9.8px;
+      }
+      .rider-stat-act-pill {
+        min-width: 58px;
+        padding: 2.5px 6px;
+        font-size: 9.8px;
+      }
+      #my-fish-growth-care-panel .obs-action-btn {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+        font-size: 11.2px !important;
+        letter-spacing: -0.03em;
+        white-space: nowrap;
+      }
+      #my-fish-adult-panel .sanct-adult-mini-btn {
+        padding-left: 5px !important;
+        padding-right: 5px !important;
+        font-size: 11px !important;
+        letter-spacing: -0.025em;
+        white-space: nowrap;
+      }
+    }
+
     /* 알 품기 3문항 감성 심리 테스트 카드 */
     .sanct-egg-quiz-box {
       display: flex;
@@ -5557,7 +6087,66 @@
       overflow-wrap: normal !important;
     }
 
-    /* 1) 장소 모달(#spots-modal): 본문이 카드 폭을 밀어내 우측 '現在地 / 入る'가 잘리던 문제 해결 */
+    /* 1) 장소 모달(#spots-modal): 바다 공간 3곳 통합 유리 상자(.spots-sea-group) + 물섬 라이더 영롱한 청록·하늘 물빛 1px 배너 + 정사각형 썸네일 */
+    #spots-modal .spots-card {
+      width: min(92vw, 448px);
+    }
+    #spots-modal .spots-head-compact {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 15px 17px 9px !important;
+      border-bottom: 0;
+    }
+    #spots-modal .spots-head-titles {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    #spots-modal .spots-head-titles p {
+      white-space: normal;
+      line-height: 1.34;
+      word-break: keep-all;
+    }
+    #spots-modal .obs-close-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #spots-modal .obs-close-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    #spots-modal .spots-scroll-area {
+      padding: 8px 16px 16px !important;
+      gap: 12px !important;
+    }
+    #spots-modal .map-quick-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px !important;
+    }
+    #spots-modal .spots-sea-group {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(13, 25, 42, 0.74);
+      border: 1px solid rgba(148, 184, 219, 0.24);
+      box-shadow: 0 6px 18px rgba(2, 8, 20, 0.28);
+    }
     #spots-modal .map-hub-tile {
       width: 100%;
       max-width: 100%;
@@ -5565,54 +6154,208 @@
       box-sizing: border-box;
       overflow: hidden;
     }
-    #spots-modal .spots-sanctuary-top {
-      min-width: 0;
-      max-width: 100%;
+    #spots-modal .map-hub-tile.spot-thumb-card {
+      grid-column: 1 / -1;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      padding: 12px 15px 12px 12px !important;
+      gap: 13px !important;
+      border-radius: 16px !important;
     }
-    #spots-modal .spots-sanctuary-title-wrap {
-      flex: 1 1 auto;
+    #spots-modal .spots-sea-group .map-hub-tile.spot-thumb-card {
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+    }
+    #spots-modal .spots-sea-group .map-hub-tile.spot-thumb-card:active {
+      transform: none;
+    }
+    #spots-modal .spots-sea-group .map-hub-tile.spot-thumb-card:not(:last-child) {
+      border-bottom: 1px solid rgba(148, 184, 219, 0.14) !important;
+    }
+    #spots-modal .spots-sea-group #go-beach-hub-btn.main-beach-hub-wide {
+      background: rgba(56, 189, 248, 0.05) !important;
+    }
+    #spots-modal .spots-sea-group #go-beach-hub-btn.main-beach-hub-wide:hover,
+    #spots-modal .spots-sea-group #go-beach-hub-btn.main-beach-hub-wide:active {
+      background: rgba(56, 189, 248, 0.12) !important;
+    }
+    #spots-modal .spots-sea-group #go-sanctuary-hub-btn.sanctuary-hub-wide {
+      background: rgba(20, 184, 166, 0.06) !important;
+    }
+    #spots-modal .spots-sea-group #go-sanctuary-hub-btn.sanctuary-hub-wide:hover,
+    #spots-modal .spots-sea-group #go-sanctuary-hub-btn.sanctuary-hub-wide:active {
+      background: rgba(20, 184, 166, 0.13) !important;
+    }
+    #spots-modal .spots-sea-group #go-abyss-hub-btn.abyss-hub-wide {
+      background: rgba(37, 99, 235, 0.08) !important;
+    }
+    #spots-modal .spots-sea-group #go-abyss-hub-btn.abyss-hub-wide:hover,
+    #spots-modal .spots-sea-group #go-abyss-hub-btn.abyss-hub-wide:active {
+      background: rgba(56, 189, 248, 0.15) !important;
+    }
+    /* 하단 물섬 라이더 단독 배너: 상단 .spots-sea-group과 동일한 1px 세련된 보더 + 영롱한 청록·하늘 물빛 다크 유리 */
+    #spots-modal #go-rider-hub-btn.rider-hub-wide {
+      padding: 12px 15px 12px 12px !important;
+      border-radius: 16px !important;
+      border: 1px solid rgba(103, 232, 249, 0.44) !important;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16) 0%, rgba(20, 184, 166, 0.12) 48%, rgba(13, 27, 46, 0.78) 100%) !important;
+      box-shadow: inset 0 1px 0 rgba(165, 243, 252, 0.16), 0 6px 18px rgba(6, 182, 212, 0.12) !important;
+    }
+    #spots-modal #go-rider-hub-btn.rider-hub-wide:hover,
+    #spots-modal #go-rider-hub-btn.rider-hub-wide:active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.24) 0%, rgba(20, 184, 166, 0.18) 48%, rgba(15, 32, 54, 0.84)) !important;
+      border-color: rgba(103, 232, 249, 0.68) !important;
+    }
+    #spots-modal .spot-card-thumb-wrap {
+      flex: 0 0 72px;
+      width: 72px;
+      height: 72px;
       min-width: 0;
+      max-width: none;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(10, 20, 35, 0.6);
+      box-shadow: 0 4px 12px rgba(2, 8, 20, 0.32);
+    }
+    #spots-modal .spot-card-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #spots-modal #go-beach-hub-btn .spot-card-thumb,
+    #spots-modal #go-sanctuary-hub-btn .spot-card-thumb {
+      object-position: center 62%;
+    }
+    #spots-modal .rider-hub-wide .spot-card-thumb-wrap {
+      border-color: rgba(103, 232, 249, 0.36);
+    }
+    #spots-modal .spot-card-info {
+      flex: 1 1 0%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+    }
+    #spots-modal .spot-card-title-row {
+      display: flex;
+      align-items: center;
       flex-wrap: wrap;
+      gap: 6px;
       row-gap: 3px;
+      min-width: 0;
+      width: 100%;
     }
-    #spots-modal .map-hub-sub,
-    #spots-modal .spots-main-beach-benefit,
-    #spots-modal .spots-sanctuary-benefit,
-    #spots-modal .spots-abyss-benefit {
+    #spots-modal .spot-card-info .map-hub-title {
+      font-size: 15px !important;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.22;
+    }
+    #spots-modal .spot-card-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      font-size: 10px !important;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #spots-modal .spot-card-badge.main-badge {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.36);
+      color: #bae6fd !important;
+    }
+    #spots-modal .spot-card-badge.sanct-badge {
+      background: rgba(20, 184, 166, 0.18);
+      border: 1px solid rgba(153, 246, 228, 0.36);
+      color: #99f6e4 !important;
+    }
+    #spots-modal .spot-card-badge.abyss-badge {
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.34);
+      color: #bae6fd !important;
+    }
+    #spots-modal .spot-card-badge.rider-badge {
+      background: rgba(34, 211, 238, 0.16);
+      border: 1px solid rgba(103, 232, 249, 0.42);
+      color: #a5f3fc !important;
+    }
+    #spots-modal .spot-card-info .map-hub-sub {
+      margin: 0;
       min-width: 0;
       max-width: 100%;
       white-space: normal !important;
+      font-size: 12px !important;
+      line-height: 1.36;
+      color: rgba(226, 232, 240, 0.84) !important;
+      word-break: keep-all;
     }
-    #go-abyss-hub-btn.abyss-hub-wide {
-      grid-column: 1 / -1;
-      flex-direction: column !important;
-      align-items: stretch !important;
-      justify-content: flex-start !important;
-      padding: 15px 16px !important;
-      gap: 5px;
-      background: linear-gradient(145deg, rgba(37, 99, 235, 0.22), rgba(15, 23, 42, 0.42)) !important;
-      border: 1px solid rgba(125, 211, 252, 0.38) !important;
+    #spots-modal .spots-hub-enter {
+      flex-shrink: 0;
+      align-self: center;
+      font-size: 12.5px !important;
+      font-weight: 700;
+      white-space: nowrap;
     }
-    #go-abyss-hub-btn.abyss-hub-wide:hover {
-      background: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(37, 99, 235, 0.20)) !important;
-      border-color: rgba(125, 211, 252, 0.60) !important;
-    }
-    #spots-modal .spots-abyss-badge {
-      background: rgba(56, 189, 248, 0.18) !important;
-      color: #bae6fd !important;
-      border: 1px solid rgba(125, 211, 252, 0.32);
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-    }
-    #spots-modal .spots-abyss-benefit {
-      display: block;
-      margin-top: 4px;
-      font-size: 11.5px;
-      color: #93c5fd !important;
-    }
+    #spots-modal #spots-main-beach-status:not(.is-current-spot),
     #spots-modal #spots-abyss-status:not(.is-current-spot) {
       color: #7dd3fc !important;
+    }
+    #spots-modal #spots-sanctuary-status:not(.is-current-spot) {
+      color: #5eead4 !important;
+    }
+    #spots-modal #spots-rider-status {
+      color: #67e8f9 !important;
+      font-weight: 800;
+    }
+    #spots-modal .spots-hub-enter.is-current-spot {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      border: 1px solid rgba(203, 213, 225, 0.22);
+      color: rgba(226, 232, 240, 0.90) !important;
+      font-size: 11px !important;
+      font-weight: 600;
+    }
+    @media (max-width: 420px) {
+      #spots-modal .map-hub-tile.spot-thumb-card,
+      #spots-modal #go-rider-hub-btn.rider-hub-wide {
+        padding: 11px 13px 11px 11px !important;
+        gap: 11px !important;
+      }
+      #spots-modal .spot-card-thumb-wrap {
+        flex: 0 0 64px;
+        width: 64px;
+        height: 64px;
+        border-radius: 11px;
+        min-width: 0;
+        max-width: none;
+      }
+      #spots-modal .spot-card-info .map-hub-title {
+        font-size: 14px !important;
+      }
+      #spots-modal .spot-card-badge {
+        font-size: 9.5px !important;
+        padding: 1.5px 6px;
+      }
+      #spots-modal .spot-card-info .map-hub-sub {
+        font-size: 11.4px !important;
+      }
+      #spots-modal .spots-hub-enter.is-current-spot {
+        padding: 3.5px 8px;
+        font-size: 10.5px !important;
+      }
     }
     body.in-abyss-space #dive-toggle-btn,
     body.in-abyss-space #bottom-dock .dock-divider,
@@ -5993,30 +6736,884 @@
       }
     }
     .sanct-fish-wish-pill.sanctuary-fish-status-pill {
-      padding: 2px 7px;
-      gap: 3px;
-      font-size: 9.5px;
+      padding: 3px 9px;
+      gap: 4px;
+      font-size: 11.5px;
       font-weight: 600;
-      background: rgba(10, 18, 28, 0.28);
-      border: 1px solid rgba(186, 230, 253, 0.22);
-      box-shadow: none;
-      backdrop-filter: blur(3px);
-      -webkit-backdrop-filter: blur(3px);
+      background: rgba(10, 20, 32, 0.46);
+      border: 1px solid rgba(153, 246, 228, 0.42);
+      box-shadow: 0 2px 8px rgba(2, 6, 23, 0.24);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      text-shadow: var(--text-shadow-crisp);
     }
     .sanct-fish-wish-pill.sanctuary-fish-status-pill .fish-pill-name {
-      font-size: 9.5px;
+      font-size: 11.5px;
       font-weight: 600;
-      color: rgba(240, 253, 250, 0.92);
+      color: rgba(255, 255, 255, 0.96);
       letter-spacing: -0.01em;
     }
     .sanct-fish-wish-pill.sanctuary-fish-status-pill .fish-pill-owner {
-      font-size: 8.5px;
+      font-size: 10.5px;
       font-weight: 500;
-      color: rgba(226, 232, 240, 0.70);
+      color: rgba(226, 232, 240, 0.85);
+    }
+    #sanctuary-fish-bubbles-layer {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    /* [v716] direct 모드 영상 녹화 중 WebGL 오버레이 쿼드에 실시간 라벨을 합성할 때 DOM 라벨 2중 잔상 방지 (클릭 판정은 그대로 유지) */
+    body.video-direct-label-pass #labels-container > .char-label:not(.interactive-bubble-active),
+    body.video-direct-label-pass #sanctuary-fish-bubbles-layer .sanct-fish-wish-pill {
+      opacity: 0 !important;
+      transition: none !important;
+    }
+
+    /* =========================================================================
+       [v718] 1) 좌상단 #second-bar 비어 있을 때 #space-return-bar · #hud-treasure-stack 유령 공백 제거
+       ========================================================================= */
+    #space-return-bar {
+      transition: top 0.2s ease, opacity 0.22s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    body.second-bar-empty #space-return-bar,
+    body:not(:has(#second-bar > :not(.hidden))) #space-return-bar {
+      top: calc(52px + var(--safe-top)) !important;
+    }
+    body.second-bar-empty.in-subspace #hud-treasure-stack,
+    body.second-bar-empty.in-secret-spot #hud-treasure-stack,
+    body.second-bar-empty.in-sanctuary-space #hud-treasure-stack,
+    body.second-bar-empty:has(#space-return-bar:not(.hidden)) #hud-treasure-stack,
+    body:not(:has(#second-bar > :not(.hidden))):has(#space-return-bar:not(.hidden)) #hud-treasure-stack {
+      top: calc(88px + var(--safe-top)) !important;
+    }
+    body.second-bar-empty:not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space):not(:has(#space-return-bar:not(.hidden))):not(:has(#sea-stroll-pill:not(.hidden))) #hud-treasure-stack {
+      top: calc(52px + var(--safe-top)) !important;
+    }
+    body.second-bar-empty:not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space) #sea-stroll-pill {
+      top: calc(52px + var(--safe-top));
+    }
+    body.second-bar-empty:not(.in-subspace):not(.in-secret-spot):not(.in-sanctuary-space):has(#sea-stroll-pill:not(.hidden)) #hud-treasure-stack {
+      top: calc(85px + var(--safe-top)) !important;
+    }
+
+    /* =========================================================================
+       [v718] 2) 하단 1층 슬림화 — 좌하단 [대화] [모션] 가로 원형 버튼 & 대화 서랍(hud-chat-open)
+       ========================================================================= */
+    #left-quick-rail.left-quick-rail {
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 8px !important;
+      bottom: calc(64px + var(--safe-bottom)) !important;
+    }
+    @media (max-width: 480px) {
+      #left-quick-rail.left-quick-rail {
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+        left: calc(10px + var(--safe-left)) !important;
+        gap: 7px !important;
+      }
+    }
+    .chat-rail-badge {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4.5px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      border: 1.5px solid #ffffff;
+      color: #052236;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      box-shadow: 0 2px 6px rgba(4, 24, 42, 0.28);
+      pointer-events: none;
+    }
+    .chat-rail-badge.hidden {
+      display: none !important;
+    }
+
+    /* 기본 수납 상태(!body.hud-chat-open): #chat-popover 및 #live-chat-box 완전 숨김 (하단 1층만 노출) */
+    body:not(.hud-chat-open) #chat-popover {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(8px) !important;
+    }
+    body:not(.hud-chat-open) #live-chat-box {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateY(8px) !important;
+    }
+
+    /* 열림 상태(body.hud-chat-open): #chat-popover 위 #live-chat-box 일체형 정렬 및 닫기 버튼 */
+    body.hud-chat-open #chat-popover {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      bottom: calc(64px + var(--safe-bottom)) !important;
+      left: 50%;
+      right: auto;
+      width: min(352px, calc(100vw - 248px - var(--safe-left) - var(--safe-right)));
+      transform: translateX(-50%) translateY(0) !important;
+    }
+    body.hud-chat-open #live-chat-box {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      bottom: calc(114px + var(--safe-bottom)) !important;
+      left: 50%;
+      right: auto;
+      width: min(352px, calc(100vw - 248px - var(--safe-left) - var(--safe-right)));
+      max-width: none;
+      border-radius: 16px !important;
+      transform: translateX(-50%) translateY(0) !important;
+    }
+    body.hud-chat-open #live-chat-box .live-chat-header {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+      padding: 5px 9px 5px 10px !important;
+    }
+    body.hud-chat-open #live-chat-box .live-chat-messages {
+      display: flex !important;
+    }
+    body.hud-chat-open.ocean-lounge-seated #chat-popover {
+      bottom: calc(56px + var(--safe-bottom)) !important;
+    }
+    body.hud-chat-open.ocean-lounge-seated #live-chat-box {
+      bottom: calc(106px + var(--safe-bottom)) !important;
+    }
+
+    /* 모바일·태블릿 세로폭(<=640px): 1층 [대화 원형버튼 + 입력창]과 2층 [바다 대화 목록] 좌우 끝선 칼대칭 정렬 */
+    @media (max-width: 640px) {
+      #left-quick-rail.left-quick-rail {
+        left: calc(10px + var(--safe-left)) !important;
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+        gap: 7px !important;
+      }
+      body.hud-chat-open #left-quick-rail #social-menu-btn {
+        display: none !important;
+      }
+      body.hud-chat-open #chat-popover {
+        left: calc(58px + var(--safe-left)) !important;
+        right: calc(10px + var(--safe-right)) !important;
+        width: auto !important;
+        height: 42px !important;
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+        transform: translateY(0) !important;
+      }
+      body.hud-chat-open:has(#depth-controls:not(.hidden)) #chat-popover {
+        right: calc(58px + var(--safe-right)) !important;
+      }
+      body.hud-chat-open #live-chat-box {
+        left: calc(10px + var(--safe-left)) !important;
+        right: calc(10px + var(--safe-right)) !important;
+        width: auto !important;
+        max-width: none !important;
+        bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+        transform: translateY(0) !important;
+      }
+      body.hud-chat-open:has(#depth-controls:not(.hidden)) #live-chat-box {
+        right: calc(58px + var(--safe-right)) !important;
+      }
+      body.hud-chat-open.ocean-lounge-seated #left-quick-rail.left-quick-rail,
+      body.hud-chat-open.ocean-lounge-seated #chat-popover {
+        bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+      body.hud-chat-open.ocean-lounge-seated #live-chat-box {
+        bottom: calc(106px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+    }
+
+    #live-chat-box .live-chat-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #live-chat-box #live-chat-toggle-btn {
+      display: none !important;
+    }
+    #live-chat-box .live-chat-close-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.12s ease;
+    }
+    #live-chat-box .live-chat-close-btn:hover,
+    #live-chat-box .live-chat-close-btn:active {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    /* 모달·꾸미기·교감창 진입 시에는 hud-chat-open 상태여도 즉시 비노출 보장 */
+    body.wardrobe-open #chat-popover,
+    body.wardrobe-open #live-chat-box,
+    body.chill-mode #chat-popover,
+    body.chill-mode #live-chat-box,
+    body.sky-view-mode #chat-popover,
+    body.sky-view-mode #live-chat-box,
+    body.fish-custom-open #chat-popover,
+    body.fish-custom-open #live-chat-box,
+    body.fish-observe-open #chat-popover,
+    body.fish-observe-open #live-chat-box,
+    body.observe-panel-open #chat-popover,
+    body.observe-panel-open #live-chat-box,
+    body.diver-card-open #chat-popover,
+    body.diver-card-open #live-chat-box,
+    body.in-sanctuary-space.sanctuary-decorating #chat-popover,
+    body.in-sanctuary-space.sanctuary-decorating #live-chat-box {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* =========================================================================
+       [v720] 3) 인게임 HUD 다크 오션 글래스 톤 복원 (불투명도 0.30~0.35 미세 경량화 · 전 시간대 가독성 100%)
+       ========================================================================= */
+    body #top-bar .hud-glass-pill,
+    body #space-return-bar.space-return-bar,
+    body #right-rail .rail-btn:not(.recording) .rail-circle,
+    body .quick-circle-btn,
+    body #bottom-dock.bottom-capsule-dock,
+    body #social-dock .emote-pill-bar,
+    body #hud-treasure-stack.hud-treasure-stack {
+      background-color: rgba(10, 22, 36, 0.35) !important;
+      background-image: none !important;
+      backdrop-filter: blur(10px) saturate(125%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.26) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px rgba(4, 14, 28, 0.18) !important;
+    }
+
+    body #second-bar .hud-whisper-pill,
+    body #sea-stroll-pill.hud-whisper-pill {
+      background-color: rgba(10, 22, 36, 0.30) !important;
+      background-image: none !important;
+      backdrop-filter: blur(10px) saturate(125%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 10px rgba(4, 14, 28, 0.16) !important;
+    }
+
+    /* 다크 글래스 위 은은한 시안·화이트 포인트 서브 버튼 */
+    body #sanctuary-invite-btn,
+    body #bottom-dock .dock-dive-btn,
+    body #current-channel-badge,
+    body .quick-circle-btn.active,
+    body #bottom-dock .stroke-tab-btn.active,
+    body #bottom-dock .sand-tool-btn.active {
+      background-color: rgba(45, 212, 191, 0.28) !important;
+      background-image: none !important;
+      border: 1px solid rgba(153, 246, 228, 0.52) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px rgba(4, 14, 28, 0.18) !important;
+      color: #ffffff !important;
+    }
+    body #exit-space-btn {
+      background-color: rgba(255, 255, 255, 0.16) !important;
+      background-image: none !important;
+      border: 1px solid rgba(255, 255, 255, 0.36) !important;
+      color: #ffffff !important;
+    }
+
+    /* 낮 하늘·모래사장 위에서도 100% 또렷한 다크 텍스트·아이콘 그림자 복원 */
+    body #top-bar .hud-glass-pill,
+    body #top-bar .hud-glass-pill strong,
+    body #top-bar .hud-glass-pill span,
+    body #second-bar .hud-whisper-pill,
+    body #second-bar .hud-whisper-pill strong,
+    body #second-bar .hud-whisper-pill span,
+    body #sea-stroll-pill.hud-whisper-pill span,
+    body #space-return-bar button,
+    body #space-return-bar span,
+    body #right-rail .rail-caption,
+    body .quick-circle-label,
+    body #bottom-dock.bottom-capsule-dock button,
+    body #bottom-dock.bottom-capsule-dock span,
+    body #social-dock .emote-pill-bar span,
+    body #hud-treasure-stack .hud-treasure-num {
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.58) !important;
+    }
+    body #right-rail .hud-line-icon,
+    body .quick-circle-btn .hud-line-icon,
+    body #social-dock .emote-svg {
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.48));
+    }
+
+    /* 열렸을 때의 대화창(#chat-popover, #live-chat-box): 차분한 반투명 다크 글래스(0.50) */
+    body #chat-popover.hud-exposed-chat,
+    body #live-chat-box.live-chat-box,
+    body.dev-ui-diet #live-chat-box.live-chat-box,
+    body #live-chat-box.live-chat-box.is-idle-dim,
+    body.dev-ui-diet #live-chat-box.live-chat-box.is-idle-dim {
+      background-color: rgba(10, 22, 36, 0.50) !important;
+      background-image: none !important;
+      border: 1px solid rgba(255, 255, 255, 0.26) !important;
+      backdrop-filter: blur(14px) saturate(130%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(130%) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(4, 14, 28, 0.26) !important;
+    }
+    body #chat-popover .chat-input::placeholder {
+      color: rgba(226, 232, 240, 0.68) !important;
+    }
+    body #chat-popover .chat-send-btn {
+      background: rgba(45, 212, 191, 0.28) !important;
+      border: 1px solid rgba(153, 246, 228, 0.54) !important;
+      color: #ffffff !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48) !important;
+    }
+
+    /* =========================================================================
+       [v725] 4) 첫 입장 플로팅 풀블리드 이벤트 배너 카드 (#mulseom-news-modal)
+               & 내 프로필 > 물섬 소식 탭 인라인 피드 (.mnews-inline-feed)
+       ========================================================================= */
+    #mulseom-news-modal {
+      position: fixed;
+      inset: 0;
+      z-index: calc(var(--z-modal) + 3);
+      background: rgba(4, 10, 20, 0.48);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #mulseom-news-modal.hidden {
+      display: none !important;
+    }
+    .mnews-popup-wrap {
+      width: min(80vw, 324px);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .mnews-sheet {
+      width: 100%;
+      max-height: none;
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(16, 29, 48, 0.95) 0%, rgba(11, 20, 34, 0.97) 100%);
+      border: 1px solid rgba(165, 243, 252, 0.22);
+      box-shadow: 0 22px 48px rgba(2, 8, 20, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+      color: #f8fafc;
+    }
+    .mnews-floating-close {
+      position: absolute;
+      top: 11px;
+      right: 11px;
+      z-index: 6;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(8, 16, 28, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .mnews-floating-close:hover,
+    .mnews-floating-close:active {
+      background: rgba(12, 24, 42, 0.76);
+      border-color: rgba(255, 255, 255, 0.44);
+    }
+    .mnews-popup-content {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+    /* 팝업 상단 풀블리드 4:3 배너 슬라이더 */
+    .mnews-hero-banner {
+      margin: 0;
+      width: 100%;
+      position: relative;
+    }
+    .mnews-hero-banner .mnews-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 0;
+      border: 0;
+      overflow: hidden;
+      background: rgba(8, 15, 28, 0.85);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    .mnews-hero-banner .mnews-viewport::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 28%;
+      background: linear-gradient(180deg, rgba(13, 24, 40, 0) 0%, rgba(13, 24, 40, 0.92) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .mnews-hero-banner .mnews-dots {
+      position: absolute;
+      left: 50%;
+      bottom: 9px;
+      transform: translateX(-50%);
+      z-index: 4;
+      margin: 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(8, 16, 28, 0.34);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .mnews-hero-banner .mnews-nav-btn {
+      z-index: 4;
+      width: 26px;
+      height: 26px;
+      font-size: 15px;
+    }
+    .mnews-popup-body {
+      padding: 14px 20px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .mnews-popup-body.no-hero {
+      padding-top: 28px;
+    }
+    .mnews-popup-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.15);
+      border: 1px solid rgba(103, 232, 249, 0.38);
+      color: #7dd3fc;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+    .mnews-popup-title {
+      margin: 0;
+      font-size: 19.5px;
+      font-weight: 800;
+      line-height: 1.30;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      word-break: keep-all;
+      white-space: pre-line;
+    }
+    @media (max-width: 360px) {
+      .mnews-popup-title {
+        font-size: 18.5px;
+      }
+    }
+    .mnews-popup-summary {
+      margin: 7px 0 0;
+      font-size: 13px;
+      line-height: 1.48;
+      color: rgba(203, 213, 225, 0.88);
+      word-break: keep-all;
+      white-space: pre-line;
+    }
+    .mnews-popup-cta {
+      margin-top: 15px;
+      width: 100%;
+      height: 41px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(20, 184, 166, 0.20));
+      border: 1px solid rgba(103, 232, 249, 0.48);
+      color: #ecfeff;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .mnews-popup-cta:hover,
+    .mnews-popup-cta:active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.32), rgba(20, 184, 166, 0.28));
+      border-color: rgba(103, 232, 249, 0.72);
+      color: #ffffff;
+    }
+    .mnews-outside-foot {
+      display: flex;
+      justify-content: flex-end;
+      padding: 0 4px;
+    }
+    .mnews-hide-today-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 6px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      color: rgba(226, 232, 240, 0.90);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      transition: color 0.15s ease, opacity 0.15s ease;
+    }
+    .mnews-hide-today-btn::before {
+      content: '✓';
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(165, 243, 252, 0.52);
+      background: rgba(12, 22, 36, 0.58);
+      color: #67e8f9;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1;
+      text-shadow: none;
+      flex-shrink: 0;
+    }
+    .mnews-hide-today-btn:hover,
+    .mnews-hide-today-btn:active {
+      color: #ffffff;
+    }
+
+    /* 공통 슬라이드 트랙 · 화살표 · 점 인디케이터 및 내 프로필 > 물섬 소식 인라인 피드 */
+    .mnews-post {
+      padding: 14px 17px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mnews-post:last-child {
+      border-bottom: 0;
+      padding-bottom: 16px;
+    }
+    .mnews-post-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mnews-feed-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(103, 232, 249, 0.36);
+      color: #7dd3fc;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+    .mnews-post-date {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(148, 163, 184, 0.90);
+      white-space: nowrap;
+    }
+    .mnews-meta-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mnews-reopen-popup-btn {
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(226, 232, 240, 0.92);
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .mnews-reopen-popup-btn:hover,
+    .mnews-reopen-popup-btn:active {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: rgba(103, 232, 249, 0.48);
+      color: #ecfeff;
+    }
+    .mnews-media-wrap {
+      margin-bottom: 12px;
+    }
+    .mnews-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(8, 15, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    .mnews-track {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .mnews-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .mnews-slide-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .mnews-counter-pill {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(9, 16, 28, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(248, 250, 252, 0.94);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      pointer-events: none;
+    }
+    .mnews-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(9, 16, 28, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.16s ease, background 0.16s ease;
+    }
+    .mnews-nav-btn:hover {
+      background: rgba(15, 28, 46, 0.78);
+    }
+    .mnews-nav-btn.prev { left: 8px; }
+    .mnews-nav-btn.next { right: 8px; }
+    .mnews-nav-btn.is-end {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .mnews-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 9px;
+    }
+    .mnews-dot {
+      width: 6px;
+      height: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+    .mnews-dot.active {
+      background: #67e8f9;
+      transform: scale(1.18);
+    }
+    .mnews-title {
+      margin: 0 0 7px;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.34;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      word-break: keep-all;
+      white-space: pre-line;
+    }
+    .mnews-body {
+      margin: 0;
+      font-size: 13.2px;
+      line-height: 1.56;
+      color: rgba(226, 232, 240, 0.88);
+      white-space: pre-line;
+      word-break: keep-all;
+    }
+    .mnews-action-btn {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(103, 232, 249, 0.42);
+      color: #a5f3fc;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .mnews-action-btn:hover,
+    .mnews-action-btn:active {
+      background: rgba(34, 211, 238, 0.24);
+      border-color: rgba(103, 232, 249, 0.68);
+      color: #ecfeff;
+    }
+    .mnews-empty {
+      padding: 36px 20px;
+      text-align: center;
+      font-size: 13px;
+      color: rgba(148, 163, 184, 0.88);
+    }
+
+    /* [v723] 내 프로필 모달(#account-modal): 우측 상단 ✕ 닫기 + 4탭([내 프로필] [내 친구] [물섬 소식] [문의 & 정보]) + 인라인 인스타 피드 */
+    #account-modal .account-card > .panel-header {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      padding: 15px 17px 10px !important;
+      border-bottom: 0 !important;
+    }
+    #account-modal .account-card > .panel-header h2 {
+      margin: 0 !important;
+      font-size: 17px !important;
+      line-height: 1.25;
+    }
+    #account-modal .obs-close-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #account-modal .obs-close-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    #account-modal #account-menu-tabs {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 5px !important;
+      padding: 8px 14px 10px !important;
+    }
+    #account-modal #account-menu-tabs .account-menu-tab {
+      min-width: 0 !important;
+      height: 36px !important;
+      padding: 8px 4px !important;
+      gap: 3.5px !important;
+      font-size: 12.5px !important;
+      letter-spacing: -0.025em !important;
+      white-space: nowrap !important;
+      overflow: hidden;
+    }
+    #account-modal #account-menu-tabs .account-tab-badge {
+      min-width: 20px !important;
+      height: 17px !important;
+      padding: 0 5px !important;
+      font-size: 10px !important;
+      flex-shrink: 0;
+    }
+    #account-modal #account-menu-tabs #account-tab-news-dot {
+      flex-shrink: 0;
+    }
+    @media (max-width: 400px) {
+      #account-modal #account-menu-tabs {
+        gap: 4px !important;
+        padding: 7px 11px 9px !important;
+      }
+      #account-modal #account-menu-tabs .account-menu-tab {
+        font-size: 11.4px !important;
+        padding: 7px 2.5px !important;
+        gap: 2.5px !important;
+      }
+      #account-modal #account-menu-tabs .account-tab-badge {
+        padding: 0 4px !important;
+        font-size: 9.5px !important;
+      }
+    }
+    html[lang="ja"] #account-modal #account-menu-tabs .account-menu-tab {
+      font-size: 11px !important;
+      letter-spacing: -0.04em !important;
+    }
+    .mnews-inline-feed {
+      display: flex;
+      flex-direction: column;
+      padding: 4px 2px 10px;
+    }
+    .mnews-inline-feed .mnews-post {
+      padding: 10px 2px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .mnews-inline-feed .mnews-post:first-child {
+      padding-top: 4px;
+    }
+    .mnews-inline-feed .mnews-post:last-child {
+      border-bottom: 0;
+      padding-bottom: 6px;
     }
   </style>
 </head>
-<body>
+<body data-ocean-mood="day">
   <!-- 입체 바다 공간 캔버스 -->
   <div id="canvas-container"></div>
 
@@ -6235,7 +7832,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=688').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=747').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -6791,6 +8388,7 @@
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
           <span id="account-open-req-badge" class="rail-req-badge title-font hidden" aria-label="수락 대기 중인 친구 요청" data-i18n-aria="hud.req_badge_aria">0</span>
+          <span id="account-news-rail-dot" class="attend-dot hidden" aria-hidden="true"></span>
         </span>
         <span id="auth-mini-badge" class="rail-caption" data-i18n="hud.rail_profile">프로필</span>
       </button>
@@ -6903,7 +8501,7 @@
     </button>
   </nav>
 
-  <!-- 왼쪽 하단 빠른 메뉴 (인사 모션) -->
+  <!-- 왼쪽 하단 빠른 메뉴 (바다 대화 · 인사 모션) -->
   <div id="left-quick-rail" class="left-quick-rail">
     <button id="open-friends-rail-btn" class="quick-circle-btn hidden" hidden type="button" aria-label="내 바다 친구 보기" data-i18n-aria="hud.left_friends_aria">
       <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -6914,6 +8512,14 @@
       </svg>
       <span id="friends-rail-dot" class="attend-dot hidden"></span>
       <span id="friends-rail-label" class="quick-circle-label" data-i18n="hud.left_friends">친구</span>
+    </button>
+
+    <button id="chat-toggle-rail-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="바다 대화 열기" data-i18n-aria="hud.left_chat_aria">
+      <svg class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+      </svg>
+      <span id="chat-rail-unread-badge" class="live-chat-unread-badge chat-rail-badge hidden">0</span>
+      <span class="quick-circle-label" data-i18n="hud.left_chat">대화</span>
     </button>
 
     <button id="social-menu-btn" class="quick-circle-btn" type="button" aria-expanded="false" aria-label="인사 동작 열기" data-i18n-aria="hud.left_emote_aria">
@@ -7000,7 +8606,10 @@
         <span id="live-chat-title-text" data-i18n="chat.live_title">바다 대화</span>
         <span id="live-chat-unread-badge" class="live-chat-unread-badge hidden">0</span>
       </span>
-      <button id="live-chat-toggle-btn" class="live-chat-toggle-btn title-font" type="button" aria-expanded="false" aria-label="대화창 펼치기" data-i18n="chat.live_expand" data-i18n-aria="chat.live_fold_aria">펼치기 ▴</button>
+      <div class="live-chat-head-actions">
+        <button id="live-chat-toggle-btn" class="live-chat-toggle-btn title-font" type="button" aria-expanded="false" aria-label="대화창 펼치기" data-i18n="chat.live_expand" data-i18n-aria="chat.live_fold_aria">펼치기 ▴</button>
+        <button id="live-chat-close-btn" class="live-chat-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
+      </div>
     </div>
     <div id="live-chat-messages" class="live-chat-messages" role="log" aria-live="polite">
       <div class="live-chat-empty" data-i18n="chat.live_empty">이 해변 다이버들의 대화가 여기에 모여요</div>
@@ -7153,12 +8762,15 @@
           </div>
         </div>
         <div class="obs-head-right">
-          <div class="obs-affinity-wrap sanct-growth-wrap">
+          <div id="my-fish-affinity-wrap" class="obs-affinity-wrap sanct-growth-wrap">
             <div class="obs-affinity-bar">
               <div id="my-fish-gauge-fill" class="obs-affinity-fill" style="width: 0%;"></div>
             </div>
             <span id="my-fish-gauge-pct" class="obs-affinity-text title-font">0%</span>
           </div>
+          <button id="my-fish-open-custom-btn" class="my-fish-head-manage-pill title-font hidden" type="button">
+            <span data-i18n="myfish.care_custom">꾸미기·관리</span>
+          </button>
           <button id="my-fish-obs-close-btn" class="obs-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
         </div>
       </div>
@@ -7192,7 +8804,7 @@
         <button id="my-fish-evolve-btn" class="sanct-evolve-inline-btn title-font" type="button">청년으로 진화</button>
       </div>
 
-      <!-- 1~3단계 3D 라이브 교감 액션 버튼 바 (1줄 슬림 액션: 쓰다듬기 / 먹이주기 / 같이 수영 / 꾸미기) -->
+      <!-- 1~3단계 3D 라이브 교감 액션 버튼 바 (순수 놀아주기 1줄 슬림 액션: 쓰다듬기 / 먹이주기 / (비눗방울) / 타고 유영·같이 수영) -->
       <div id="my-fish-growth-care-panel" class="obs-action-row sanct-live-care-row hidden">
         <button id="my-fish-care-pet-btn" class="obs-action-btn pet title-font" type="button">
           <span data-i18n="myfish.care_pet">쓰다듬기</span><small id="my-fish-pet-sub">+8%</small>
@@ -7202,9 +8814,6 @@
         </button>
         <button id="my-fish-care-swim-btn" class="obs-action-btn swim title-font" type="button">
           <span data-i18n="myfish.care_swim">같이 수영</span><small id="my-fish-swim-sub">+15%</small>
-        </button>
-        <button id="my-fish-open-custom-btn" class="obs-action-btn sanct-open-custom-btn title-font" type="button">
-          <span data-i18n="myfish.care_custom">꾸미기</span>
         </button>
       </div>
 
@@ -7261,7 +8870,7 @@
     <div class="sanct-custom-drawer-card">
       <div class="sanct-custom-drawer-head">
         <div class="sanct-custom-head-titles">
-          <strong id="sanct-custom-fish-title" class="title-font" data-i18n="myfish.custom_title">물고기 꾸미기</strong>
+          <strong id="sanct-custom-fish-title" class="title-font" data-i18n="myfish.custom_title">꾸미기·관리</strong>
           <span id="sanct-custom-stage-sub" class="sanct-custom-stage-sub" data-i18n="myfish.custom_sub_default">물고기를 드래그해 돌려보세요</span>
         </div>
         <button id="close-fish-custom-drawer-btn" class="obs-close-btn" type="button" aria-label="꾸미기 닫기" data-i18n-aria="myfish.custom_close_aria">✕</button>
@@ -7277,6 +8886,7 @@
           <button id="my-fish-tab-color" type="button" class="my-fish-custom-tab active title-font" data-fish-tab="color" data-i18n="myfish.tab_color">색상·눈</button>
           <button id="my-fish-tab-youth" type="button" class="my-fish-custom-tab title-font hidden" data-fish-tab="youth" data-i18n="myfish.tab_youth">무늬·꼬리</button>
           <button id="my-fish-tab-adult" type="button" class="my-fish-custom-tab title-font hidden" data-fish-tab="adult" data-i18n="myfish.tab_adult">장식·오라</button>
+          <button id="my-fish-tab-manage" type="button" class="my-fish-custom-tab title-font" data-fish-tab="manage" data-i18n="myfish.tab_manage_adult">능력치·관리</button>
         </div>
         <span id="my-fish-custom-quest-hint" class="my-fish-custom-quest-hint title-font" data-i18n="myfish.quest_hint_youth">청년 진화 시 무늬·꼬리 열림</span>
       </div>
@@ -7393,7 +9003,7 @@
       <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button" data-i18n="observe.pet_btn">쓰다듬기</button>
       <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께유영</button>
       <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button" data-i18n="observe.gift_default">선물(30)</button>
-      <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기</button>
+      <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기·관리</button>
       <button id="obs-raise-mine-btn" class="obs-action-btn raise-mine hidden title-font" type="button" data-i18n="observe.raise_mine_btn" data-i18n-aria="observe.raise_mine_aria" aria-label="내 프라이빗 해변에서 나만의 아기 물고기 키우기">나도 키우기</button>
     </div>
   </div>
@@ -7428,7 +9038,7 @@
     <button id="chill-exit-banner" class="chill-exit-btn title-font" type="button" data-i18n="hud.chill_exit">물멍 그만하기</button>
   </div>
 
-  <!-- [장소] 통합 모달: 메인 해변 · 프라이빗 해변 -->
+  <!-- [장소] 통합 모달: 바다 공간 3곳 통합 리스트 + 물섬 라이더 하단 단독 배너 -->
   <div id="spots-modal" class="hidden">
     <div class="spots-card glass-modal-card">
       <div class="panel-header modal-head-flex spots-head-compact">
@@ -7436,50 +9046,71 @@
           <h2 data-i18n="spots.title">장소</h2>
           <p class="spots-sub" data-i18n="spots.sub">원하는 해변이나 심해 안식처로 바로 이동할 수 있어요</p>
         </div>
+        <button id="close-spots-btn" class="obs-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
       </div>
 
       <div class="spots-scroll-area">
         <div class="map-quick-section">
           <div class="map-quick-grid">
-            <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide" type="button">
-              <div class="spots-sanctuary-top">
-                <div class="spots-sanctuary-title-wrap">
-                  <strong class="map-hub-title title-font" data-i18n="spots.main_title">메인 해변</strong>
-                  <span class="spots-main-beach-badge title-font" data-i18n="spots.main_badge">모두의 광장</span>
+            <div class="spots-sea-group">
+              <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
+                <div class="spot-card-thumb-wrap">
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=747" alt="메인 해변" loading="eager" decoding="async" />
+                </div>
+                <div class="spot-card-info">
+                  <div class="spot-card-title-row">
+                    <strong class="map-hub-title title-font" data-i18n="spots.main_title">메인 해변</strong>
+                    <span class="spot-card-badge main-badge title-font" data-i18n="spots.main_badge">모두의 광장</span>
+                  </div>
+                  <p class="map-hub-sub" data-i18n="spots.main_sub">다이버들과 소통하는 열린 바다</p>
                 </div>
                 <span class="spots-hub-enter title-font" id="spots-main-beach-status" data-i18n="common.enter_chevron">입장 ›</span>
-              </div>
-              <p class="map-hub-sub" data-i18n="spots.main_sub">다이버들과 실시간 대화 · 모닥불 라운지 · 조개편지</p>
-              <span class="spots-main-beach-benefit" data-i18n="spots.main_benefit">외출 보낸 물고기들이 함께 헤엄치는 열린 바다예요</span>
-            </button>
-            <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide" type="button">
-              <div class="spots-sanctuary-top">
-                <div class="spots-sanctuary-title-wrap">
-                  <strong class="map-hub-title title-font" data-i18n="spots.sanctuary_title">프라이빗 해변</strong>
-                  <span id="spots-sanctuary-buddy-badge" class="spots-sanctuary-badge title-font" data-i18n="spots.sanctuary_badge">나만의 공간</span>
+              </button>
+
+              <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
+                <div class="spot-card-thumb-wrap">
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=747" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
-                <span class="spots-sanctuary-enter title-font" id="spots-sanctuary-status" data-i18n="common.enter_chevron">입장 ›</span>
-              </div>
-              <p id="spots-sanctuary-desc" class="map-hub-sub" data-i18n="spots.sanctuary_sub">파라솔·선베드를 배치하는 아늑한 개인 해변</p>
-              <span id="spots-sanctuary-visitors" class="spots-sanctuary-benefit" data-i18n="spots.sanctuary_benefit">다양한 해변 소품으로 꾸미고 나만의 물고기를 돌보세요</span>
-            </button>
-            <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide" type="button">
-              <div class="spots-sanctuary-top">
-                <div class="spots-sanctuary-title-wrap">
-                  <strong class="map-hub-title title-font" data-i18n="spots.abyss_title">심해 안식처</strong>
-                  <span class="spots-abyss-badge title-font" data-i18n="spots.abyss_badge">독립 심해 공간</span>
+                <div class="spot-card-info">
+                  <div class="spot-card-title-row">
+                    <strong class="map-hub-title title-font" data-i18n="spots.sanctuary_title">프라이빗 해변</strong>
+                    <span id="spots-sanctuary-buddy-badge" class="spot-card-badge sanct-badge title-font" data-i18n="spots.sanctuary_badge">나만의 공간</span>
+                  </div>
+                  <p id="spots-sanctuary-desc" class="map-hub-sub" data-i18n="spots.sanctuary_sub">나만의 해변을 꾸미고 여유를 즐기세요</p>
+                </div>
+                <span class="spots-sanctuary-enter spots-hub-enter title-font" id="spots-sanctuary-status" data-i18n="common.enter_chevron">입장 ›</span>
+              </button>
+
+              <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
+                <div class="spot-card-thumb-wrap">
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=747" alt="심해 안식처" loading="eager" decoding="async" />
+                </div>
+                <div class="spot-card-info">
+                  <div class="spot-card-title-row">
+                    <strong class="map-hub-title title-font" data-i18n="spots.abyss_title">심해 안식처</strong>
+                    <span class="spot-card-badge abyss-badge title-font" data-i18n="spots.abyss_badge">독립 심해 공간</span>
+                  </div>
+                  <p class="map-hub-sub" data-i18n="spots.abyss_sub">희귀 심해어와 신비로운 바닷속 탐험</p>
                 </div>
                 <span class="spots-hub-enter title-font" id="spots-abyss-status" data-i18n="common.enter_chevron">입장 ›</span>
+              </button>
+            </div>
+
+            <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
+              <div class="spot-card-thumb-wrap">
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=747" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
-              <p class="map-hub-sub" data-i18n="spots.abyss_sub">거대 침몰선 · 발광 해류 물길 · 발광 산호 화원</p>
-              <span class="spots-abyss-benefit" data-i18n="spots.abyss_benefit">희귀 심해어들과 교감하고 신비로운 심해를 유영해보세요</span>
+              <div class="spot-card-info">
+                <div class="spot-card-title-row">
+                  <strong class="map-hub-title title-font" id="spots-rider-title" data-i18n="spots.rider_title">물섬 라이더</strong>
+                  <span class="spot-card-badge rider-badge title-font" id="spots-rider-badge" data-i18n="spots.rider_badge">수중 미니게임</span>
+                </div>
+                <p class="map-hub-sub" id="spots-rider-desc" data-i18n="spots.rider_sub">내 물고기를 타고 달리는 수중 레이싱</p>
+              </div>
+              <span class="spots-hub-enter title-font" id="spots-rider-status" data-i18n="common.enter_chevron">입장 ›</span>
             </button>
           </div>
         </div>
-      </div>
-
-      <div class="panel-footer">
-        <button id="close-spots-btn" class="start-big-btn title-font" type="button" data-i18n="common.close">닫기</button>
       </div>
     </div>
   </div>
@@ -7551,21 +9182,28 @@
     </div>
   </div>
 
-  <!-- 계정 가입 · 로그인 · [내 바다 친구] · [정보] 메뉴 통합 모달 -->
+  <!-- 계정 가입 · 로그인 · [내 바다 친구] · [물섬 소식] · [문의 & 정보] 4탭 메뉴 통합 모달 -->
   <div id="account-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
     <div class="account-card glass-modal-card">
-      <div class="panel-header">
-        <h2 id="account-modal-title" data-i18n="account.tab_profile">내 프로필</h2>
-        <p id="account-modal-desc" class="hidden" hidden></p>
+      <div class="panel-header modal-head-flex">
+        <div class="account-head-titles">
+          <h2 id="account-modal-title" data-i18n="account.tab_profile">내 프로필</h2>
+          <p id="account-modal-desc" class="hidden" hidden></p>
+        </div>
+        <button id="close-account-btn" class="obs-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
       </div>
 
-      <nav id="account-menu-tabs" class="account-menu-tabs three-tabs" role="tablist" aria-label="내 프로필 메뉴" data-i18n-aria="account.tabs_aria">
+      <nav id="account-menu-tabs" class="account-menu-tabs four-tabs" role="tablist" aria-label="내 프로필 메뉴" data-i18n-aria="account.tabs_aria">
         <button type="button" id="account-tab-btn-profile" class="account-menu-tab active title-font" role="tab" aria-selected="true" data-account-tab="profile">
           <span data-i18n="account.tab_profile">내 프로필</span>
         </button>
         <button type="button" id="account-tab-btn-friends" class="account-menu-tab title-font" role="tab" aria-selected="false" data-account-tab="friends">
           <span data-i18n="account.tab_friends">내 친구</span>
           <span id="account-friends-count-badge" class="account-tab-badge">0명</span>
+        </button>
+        <button type="button" id="account-tab-btn-news" class="account-menu-tab title-font" role="tab" aria-selected="false" data-account-tab="news">
+          <span data-i18n="account.tab_news">물섬 소식</span>
+          <span id="account-tab-news-dot" class="profile-invite-unread-dot hidden" aria-hidden="true"></span>
         </button>
         <button type="button" id="account-tab-btn-info" class="account-menu-tab title-font" role="tab" aria-selected="false" data-account-tab="info">
           <span data-i18n="account.tab_info">문의 & 정보</span>
@@ -7682,7 +9320,12 @@
           </div>
         </div>
 
-        <!-- [메뉴 3] 문의 & 정보 (1. 문의하기 · 2. 물섬 공유하기 · 3. 물섬 최신정보 보러가기 · 4. 이용약관 · 5. 개인정보처리방침 · 6. 저작권 및 지식재산권 안내) 탭 -->
+        <!-- [메뉴 3] 물섬 소식 (인스타그램 감성 슬라이드 피드 내장 탭) -->
+        <div id="account-pane-news" class="account-tab-pane hidden">
+          <div id="account-news-feed-list" class="mnews-inline-feed"></div>
+        </div>
+
+        <!-- [메뉴 4] 문의 & 정보 (1. 문의하기 · 2. 물섬 공유하기 · 3. 물섬 최신정보 보러가기 · 4. 이용약관 · 5. 개인정보처리방침 · 6. 저작권 및 지식재산권 안내) 탭 -->
         <div id="account-pane-info" class="account-tab-pane hidden">
           <div class="info-lang-row">
             <span class="info-lang-label title-font" data-i18n="info.lang_setting_label">언어 설정</span>
@@ -7780,10 +9423,6 @@
             </div>
           </details>
         </div>
-      </div>
-
-      <div class="panel-footer">
-        <button id="close-account-btn" class="start-big-btn title-font" type="button" data-i18n="common.close">닫기</button>
       </div>
     </div>
   </div>
@@ -7911,7 +9550,7 @@
       </div>
       <div class="photo-preview-wrap">
         <img id="photo-preview-img" alt="MULSEOM · 물섬 기념사진" data-i18n-alt="photo.preview_alt" />
-        <video id="photo-preview-video" class="hidden" playsinline controls loop></video>
+        <video id="photo-preview-video" class="hidden" playsinline webkit-playsinline preload="metadata" controls loop></video>
       </div>
       <div class="panel-footer photo-footer-btns">
         <button id="close-photo-btn" class="secondary-big-btn title-font" type="button" data-i18n="common.close">닫기</button>
@@ -8247,9 +9886,6 @@
       </div>
       <div id="wave-reply-list" class="sanctuary-guestbook-list"></div>
       <div id="sanctuary-guestbook-list" class="sanctuary-guestbook-list hidden"></div>
-      <div class="panel-footer">
-        <button id="close-sanctuary-guestbook-footer-btn" class="secondary-big-btn title-font" type="button" data-i18n="common.close">닫기</button>
-      </div>
     </div>
   </div>
 
@@ -8307,7 +9943,20 @@
     </div>
   </div>
 
-  <!-- [개발계 선적용 v475] 재접속 웰컴 소식 카드 & 내 물고기 바다 외출 선물 모달 -->
+  <!-- [v725] 첫 입장 플로팅 풀블리드 이벤트 배너 카드 '물섬 소식' 모달 -->
+  <div id="mulseom-news-modal" class="hidden" role="dialog" aria-modal="true" aria-label="물섬 새 소식">
+    <div class="mnews-popup-wrap">
+      <div class="mnews-sheet">
+        <button id="mnews-close-btn" class="mnews-floating-close" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
+        <div id="mnews-popup-content" class="mnews-popup-content"></div>
+      </div>
+      <div class="mnews-outside-foot">
+        <button id="mnews-hide-today-btn" class="mnews-hide-today-btn title-font" type="button" data-i18n="news.hide_today">오늘 하루 보지 않기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [개발계 선적용 v475] 재접속 웰컴 소식 카드 & 내 물고기 바다 외출 선물 모달 (자동 팝업 비활성화됨) -->
   <div id="welcome-brief-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="wb-modal-title">
     <div class="welcome-brief-card">
       <div class="wb-header">
@@ -8626,10 +10275,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=688"></script>
-  <script src="js/i18n.js?v=688"></script>
-  <script src="js/online.js?v=688"></script>
-  <script src="js/auth.js?v=688"></script>
+  <script src="js/config.js?v=747"></script>
+  <script src="js/i18n.js?v=747"></script>
+  <script src="js/online.js?v=747"></script>
+  <script src="js/auth.js?v=747"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -8652,22 +10301,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=688"></script>
+  <script src="js/sound.js?v=747"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=688"></script>
+  <script src="js/character.js?v=747"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=688"></script>
+  <script src="js/world.js?v=747"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=688"></script>
+  <script src="js/species_data.js?v=747"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=688"></script>
+  <script src="js/creatures.js?v=747"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=688"></script>
+  <script src="js/features/ocean-lounge.js?v=747"></script>
+  <script src="js/features/mulseom-rider.js?v=747"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=688"></script>
-  <script src="js/main.js?v=688"></script>
+  <script src="js/features/cinematic-intro.js?v=747"></script>
+  <script src="js/main.js?v=747"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -8860,7 +10510,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=688').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=747').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {

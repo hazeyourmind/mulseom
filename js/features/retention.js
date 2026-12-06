@@ -138,6 +138,7 @@
       'photo-studio-modal',
       'axolotl-fortune-modal',
       'welcome-brief-modal',
+      'mulseom-news-modal',
       'channel-modal'
     ];
     return ids.some(id => {
