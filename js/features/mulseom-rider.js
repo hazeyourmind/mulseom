@@ -62,6 +62,18 @@
     { main: '#bfa6ff', sub: '#e2d4ff', accent: '#82ebd9', rock: '#67a4c2' },
     { main: '#72efdd', sub: '#bcf8ef', accent: '#a5b4fc', rock: '#64a1bf' }
   ];
+  const SUNSET_FAMILIES = [
+    { main: '#fb7185', sub: '#fda4af', accent: '#fde68a', rock: '#dc9a92' },
+    { main: '#fb923c', sub: '#fdba74', accent: '#fef08a', rock: '#e0a08c' },
+    { main: '#f472b6', sub: '#f9a8d4', accent: '#fed7aa', rock: '#d8969e' },
+    { main: '#f59e0b', sub: '#fcd34d', accent: '#fecdd3', rock: '#dea28e' }
+  ];
+  const SAKURA_FAMILIES = [
+    { main: '#f472b6', sub: '#fbcfe8', accent: '#fff1f2', rock: '#e69ec2' },
+    { main: '#fb7185', sub: '#fda4af', accent: '#ffe4e6', rock: '#eaa2c0' },
+    { main: '#ec4899', sub: '#f9a8d4', accent: '#fdf2f8', rock: '#e098be' },
+    { main: '#e879f9', sub: '#f5d0fe', accent: '#fce7f3', rock: '#dda0ca' }
+  ];
 
   let app = null;
   let initialized = false;
@@ -106,6 +118,7 @@
   let sharedUnderDomeTex = null;
   let sharedRayTex = null;
   let sharedSlipstreamTex = null;
+  let sharedSakuraPetalTex = null;
 
   let trackCurve = null;
   let trackLength = 1;
@@ -125,6 +138,8 @@
   let naturalMedBubbles = null;
   let naturalMedMeta = null;
   let caveBioPlankton = null;
+  let sakuraPetalsPoints = null;
+  let sakuraPetalsMeta = null;
   let reefSchoolInstanced = null;
   let reefSchoolMeta = null;
   let reefSchoolDummy = null;
@@ -3129,6 +3144,7 @@
 
         let minD2 = 92.0 * 92.0;
         let sumW = 0.0;
+        let sumWU = 0.0;
         let sumY = 0.0;
         let sumCave = 0.0;
         let sumU = 0.0;
@@ -3149,10 +3165,12 @@
               if (d2 < minD2) minD2 = d2;
               if (d2 < 78.0 * 78.0) {
                 const w = Math.exp(-d2 * 0.0038);
+                const wU = Math.exp(-d2 * 0.0095);
                 sumW += w;
+                sumWU += wU;
                 sumY += (sg.ay + sg.dy * t) * w;
                 sumCave += sg.cave * w;
-                sumU += (sg.au + sg.du * t) * w;
+                sumU += (sg.au + sg.du * t) * wU;
               }
             }
           }
@@ -3162,7 +3180,7 @@
         const nearTrackY = sumW > 1e-5 ? (sumY / sumW) : -7.6;
         const caveDark = sumW > 1e-5 ? (sumCave / sumW) : 0.0;
         const fallbackU = clamp((-wz) / 960.0, 0.0, 1.0);
-        const nearU = sumW > 1e-5 ? (sumU / sumW) : fallbackU;
+        const nearU = sumWU > 1e-5 ? (sumU / sumWU) : fallbackU;
 
         const und = evalOrganicSeabedUndulation(wx, wz);
         const roadCrown = Math.min(1.0, Math.pow(minDist / 9.0, 2.0)) * 0.18;
@@ -3233,7 +3251,7 @@
 
   function sampleRiderOceanFloorMeta(wx, wz) {
     if (!oceanFloorGridDist || !oceanFloorGridCave) {
-      return { y: OCEAN_FLOOR_BASE_Y, dist: 50.0, cave: 0.0 };
+      return { y: OCEAN_FLOOR_BASE_Y, dist: 50.0, cave: 0.0, u: 0.0 };
     }
     const fx = clamp((wx - FLOOR_MIN_X) / (FLOOR_MAX_X - FLOOR_MIN_X), 0.0, 1.0) * FLOOR_NX;
     const fz = clamp((wz - FLOOR_MIN_Z) / (FLOOR_MAX_Z - FLOOR_MIN_Z), 0.0, 1.0) * FLOOR_NZ;
@@ -3251,7 +3269,8 @@
     return {
       y: bilerp(oceanFloorGridY),
       dist: bilerp(oceanFloorGridDist),
-      cave: bilerp(oceanFloorGridCave)
+      cave: bilerp(oceanFloorGridCave),
+      u: oceanFloorGridU ? bilerp(oceanFloorGridU) : 0.0
     };
   }
 
@@ -3456,6 +3475,28 @@
           ctx.fillRect(x, 0, i % 2 === 0 ? 3.5 : 2.0, h);
         }
       }, { repeat: true });
+
+      // 5구간 수중 벚꽃 결승길 전용: 끝부분이 살짝 갈라진 사랑스러운 봄날 벚꽃잎 텍스처
+      sharedSakuraPetalTex = window.Game.createBakedTexture(64, 64, ctx => {
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.save();
+        ctx.translate(32, 34);
+        ctx.rotate(-0.28);
+        ctx.beginPath();
+        ctx.moveTo(0, 22);
+        ctx.bezierCurveTo(-19, 10, -21, -14, -6, -24);
+        ctx.lineTo(0, -16);
+        ctx.lineTo(6, -24);
+        ctx.bezierCurveTo(21, -14, 19, 10, 0, 22);
+        ctx.closePath();
+        const pg = ctx.createLinearGradient(0, 22, 0, -24);
+        pg.addColorStop(0.0, 'rgba(244, 114, 182, 0.96)');
+        pg.addColorStop(0.48, 'rgba(251, 168, 212, 0.95)');
+        pg.addColorStop(1.0, 'rgba(255, 232, 244, 0.92)');
+        ctx.fillStyle = pg;
+        ctx.fill();
+        ctx.restore();
+      });
     }
   }
 
@@ -3480,67 +3521,88 @@
     colDaySun = new THREE.Color('#fff7e6');
     colCaveSun = new THREE.Color('#67e8f9');
 
-    // 다섯 구간마다 물빛·하늘 채광·바닥 색감이 완전히 달라지는 5색 수중 바이옴 팔레트!
+    // 다섯 구간마다 물빛·하늘 채광·바닥 색감이 확연하고 아름답게 달라지는 5색 수중 바이옴 팔레트!
+    // (14도 하향 시점 모바일 화면의 실제 가시 하늘 영역 h=0.00~0.36에 맞춰 4단 그라데이션 정밀 배치!)
     biomeThemes = [
-      // 1구간: 햇살 에메랄드 산호 여울 (맑고 환한 비취·진주 채광)
+      // 1구간: 햇살 에메랄드 산호 여울 (맑고 청량한 비취·윤슬 채광)
       {
         fog: new THREE.Color('#1ea6ba'),
-        midSky: new THREE.Color('#64e8dc'),
-        zenith: new THREE.Color('#e2fef9'),
-        wave: new THREE.Color('#c6fff7'),
+        lowSky: new THREE.Color('#39c5d2'),
+        midSky: new THREE.Color('#68e4dc'),
+        zenith: new THREE.Color('#b6f7ef'),
+        wave: new THREE.Color('#d4fff9'),
         floor: new THREE.Color('#3cc0cc'),
+        ambCol: new THREE.Color('#dff8fc'),
         hemiSky: new THREE.Color('#ccfbf6'),
         hemiGnd: new THREE.Color('#218094'),
         sun: new THREE.Color('#fff8e8'),
+        bounce: new THREE.Color('#7dd3fc'),
+        sunsetGlow: 0.16,
         ambInt: 0.29, hemiInt: 0.31, sunInt: 0.45, fogNear: 56, fogFar: 196
       },
-      // 2구간: 노을빛 고대 수중 유적 & 분수 라군 (따스한 살구·샴페인 노을 채광과 청록 라군의 투톤 조화!)
+      // 2구간: 노을빛 고대 유적 분수섬 (물섬 본편의 로맨틱 코랄·다홍·살구·황금빛 노을 바다를 수중까지 온전히 구현!)
       {
-        fog: new THREE.Color('#2884ae'),
-        midSky: new THREE.Color('#d8b8ab'),
-        zenith: new THREE.Color('#ffe8cf'),
-        wave: new THREE.Color('#ffdfc2'),
-        floor: new THREE.Color('#4498bd'),
-        hemiSky: new THREE.Color('#ffe8d4'),
-        hemiGnd: new THREE.Color('#276d91'),
-        sun: new THREE.Color('#ffe2be'),
-        ambInt: 0.28, hemiInt: 0.32, sunInt: 0.46, fogNear: 54, fogFar: 192
+        fog: new THREE.Color('#8f4e72'),
+        lowSky: new THREE.Color('#ea6a6e'),
+        midSky: new THREE.Color('#fc9358'),
+        zenith: new THREE.Color('#ffb96e'),
+        wave: new THREE.Color('#ffd89a'),
+        floor: new THREE.Color('#9e5976'),
+        ambCol: new THREE.Color('#ffe0c8'),
+        hemiSky: new THREE.Color('#ffc296'),
+        hemiGnd: new THREE.Color('#824664'),
+        sun: new THREE.Color('#ffd2a6'),
+        bounce: new THREE.Color('#ff9678'),
+        sunsetGlow: 1.00,
+        ambInt: 0.30, hemiInt: 0.34, sunInt: 0.48, fogNear: 52, fogFar: 190
       },
-      // 3구간: 푸른 수정 유빙 협곡 & 대왕 미역 숲 (투명하고 서늘한 북극 아이스 크리스탈 채광!)
+      // 3구간: 푸른 수정 유빙과 미역 협곡 (투명하고 서늘한 북극 아이스 크리스탈 채광!)
       {
-        fog: new THREE.Color('#1687c7'),
+        fog: new THREE.Color('#147ec2'),
+        lowSky: new THREE.Color('#38a8e8'),
         midSky: new THREE.Color('#7dd3fc'),
-        zenith: new THREE.Color('#f2fbff'),
-        wave: new THREE.Color('#e0f7ff'),
+        zenith: new THREE.Color('#c8ecff'),
+        wave: new THREE.Color('#e6f8ff'),
         floor: new THREE.Color('#2fa0d6'),
+        ambCol: new THREE.Color('#e0f4ff'),
         hemiSky: new THREE.Color('#e0f6ff'),
         hemiGnd: new THREE.Color('#19669c'),
         sun: new THREE.Color('#ebf8ff'),
+        bounce: new THREE.Color('#7dd3fc'),
+        sunsetGlow: 0.14,
         ambInt: 0.30, hemiInt: 0.32, sunInt: 0.45, fogNear: 55, fogFar: 194
       },
-      // 4구간: 심해 생체발광 해구 & 침몰 대범선 (미드나잇 코발트·시안 발광 심연!)
+      // 4구간: 심해 발광 해구와 침몰 대범선 (미드나잇 코발트·시안 발광 심연!)
       {
         fog: new THREE.Color('#071f3e'),
-        midSky: new THREE.Color('#144374'),
-        zenith: new THREE.Color('#2c79a8'),
+        lowSky: new THREE.Color('#0d315c'),
+        midSky: new THREE.Color('#15487a'),
+        zenith: new THREE.Color('#286ea0'),
         wave: new THREE.Color('#5eead4'),
         floor: new THREE.Color('#0d2d4f'),
+        ambCol: new THREE.Color('#67c3e8'),
         hemiSky: new THREE.Color('#38bdf8'),
         hemiGnd: new THREE.Color('#06182e'),
         sun: new THREE.Color('#67e8f9'),
+        bounce: new THREE.Color('#38bdf8'),
+        sunsetGlow: 0.00,
         ambInt: 0.14, hemiInt: 0.22, sunInt: 0.20, fogNear: 36, fogFar: 138
       },
-      // 5구간: 벚꽃 진주빛 기포 회랑 & 결승 성소 (화사한 벚꽃·진주 오로라 채광!)
+      // 5구간: 벚꽃 진주빛 기포 결승길 (푸른 기를 완전히 덜어낸 화사한 봄날 파스텔 벚꽃 핑크 바다!)
       {
-        fog: new THREE.Color('#2496bf'),
-        midSky: new THREE.Color('#a6dff0'),
-        zenith: new THREE.Color('#ffe8f4'),
-        wave: new THREE.Color('#ffd9ec'),
-        floor: new THREE.Color('#45b5d4'),
-        hemiSky: new THREE.Color('#fce7f3'),
-        hemiGnd: new THREE.Color('#24779c'),
-        sun: new THREE.Color('#fff2f8'),
-        ambInt: 0.30, hemiInt: 0.32, sunInt: 0.46, fogNear: 56, fogFar: 196
+        fog: new THREE.Color('#b65f8c'),
+        lowSky: new THREE.Color('#ee82b0'),
+        midSky: new THREE.Color('#fba4cc'),
+        zenith: new THREE.Color('#ffc4df'),
+        wave: new THREE.Color('#ffe4f2'),
+        floor: new THREE.Color('#c4709b'),
+        ambCol: new THREE.Color('#ffe0ef'),
+        hemiSky: new THREE.Color('#ffcce4'),
+        hemiGnd: new THREE.Color('#944d75'),
+        sun: new THREE.Color('#ffe8f3'),
+        bounce: new THREE.Color('#f99ac8'),
+        sunsetGlow: 0.46,
+        ambInt: 0.31, hemiInt: 0.34, sunInt: 0.47, fogNear: 54, fogFar: 194
       }
     ];
 
@@ -3550,13 +3612,15 @@
 
     riderCamera = new THREE.PerspectiveCamera(64, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 268);
 
-    // 정면 상단 절반이 단색 파란 벽으로 보이지 않도록, 위쪽이 환하게 열리고 실시간 수면 물결 채광이 일렁이는 5색 수중 스카이돔 셰이더!
+    // 실제 주행 카메라 시야(수평선 h=0.00 ~ 화면 최상단 h=0.36) 전체에 노을·벚꽃·빙하 다층 색감이 선명하게 펼쳐지는 4단 수중 하늘돔 셰이더!
     riderDomeUniforms = {
       uTime: angelRingTimeUniform,
       uHorizonCol: { value: biomeThemes[0].fog.clone() },
+      uLowSkyCol: { value: biomeThemes[0].lowSky.clone() },
       uMidSkyCol: { value: biomeThemes[0].midSky.clone() },
       uZenithCol: { value: biomeThemes[0].zenith.clone() },
-      uWaveCol: { value: biomeThemes[0].wave.clone() }
+      uWaveCol: { value: biomeThemes[0].wave.clone() },
+      uSunsetGlow: { value: biomeThemes[0].sunsetGlow }
     };
     riderDomeMesh = new THREE.Mesh(
       new THREE.SphereGeometry(236, 36, 24),
@@ -3576,30 +3640,33 @@
         fragmentShader: `
           uniform float uTime;
           uniform vec3 uHorizonCol;
+          uniform vec3 uLowSkyCol;
           uniform vec3 uMidSkyCol;
           uniform vec3 uZenithCol;
           uniform vec3 uWaveCol;
+          uniform float uSunsetGlow;
           varying vec3 vDir;
 
           void main() {
             vec3 d = normalize(vDir);
             float h = clamp(d.y, 0.0, 1.0);
 
-            // 수평선(h=0)은 안개색과 100% 일치해 경계선이 없고, 시선 조금만 위(h=0.02~0.32)부터 환한 구간별 하늘빛과 채광이 펼쳐짐!
-            vec3 sky = mix(uHorizonCol, uMidSkyCol, smoothstep(0.015, 0.25, h));
-            sky = mix(sky, uZenithCol, smoothstep(0.18, 0.78, h));
+            // 수평선(h=0)은 안개색과 100% 일치시키고, 시야 상단(h=0.01~0.38) 안에서 4단계 하늘 색감이 풍부하게 피어오름!
+            vec3 sky = mix(uHorizonCol, uLowSkyCol, smoothstep(0.004, 0.095, h));
+            sky = mix(sky, uMidSkyCol, smoothstep(0.080, 0.215, h));
+            sky = mix(sky, uZenithCol, smoothstep(0.195, 0.390, h));
 
-            // 평평한 막힌 천장 없이 아득한 상공에 부드럽게 어른거리는 수중 물결 채광 무늬
-            float waveMask = smoothstep(0.05, 0.34, h);
+            // 아득한 상공에 부드럽게 어른거리는 수중 물결 채광 무늬
+            float waveMask = smoothstep(0.035, 0.28, h);
             vec2 uvW = d.xz / (h + 0.36);
             float w1 = 0.5 + 0.5 * sin(uvW.x * 5.2 + uTime * 0.38 + sin(uvW.y * 4.1 - uTime * 0.28) * 1.3);
             float w2 = 0.5 + 0.5 * cos(uvW.y * 6.0 - uTime * 0.32 + cos(uvW.x * 4.6 + uTime * 0.24) * 1.2);
             float causticBand = pow(clamp(w1 * 0.55 + w2 * 0.45, 0.0, 1.0), 2.1);
-            sky = mix(sky, uWaveCol, causticBand * waveMask * 0.26);
+            sky = mix(sky, uWaveCol, causticBand * waveMask * 0.24);
 
-            // 전방·상공 은은한 햇살 산란 후광
-            float sunDot = clamp(dot(d, normalize(vec3(0.18, 0.62, -0.76))), 0.0, 1.0);
-            sky += uZenithCol * pow(sunDot, 5.0) * smoothstep(0.02, 0.28, h) * 0.16;
+            // 노을·벚꽃 구간에서 수평선 위쪽 하늘을 포근하게 물들이는 해무리·봄빛 광채
+            float horizonBand = exp(-pow((h - 0.14) / 0.13, 2.0)) * smoothstep(0.005, 0.055, h);
+            sky = mix(sky, uWaveCol, horizonBand * uSunsetGlow * 0.22);
 
             gl_FragColor = vec4(sky, 1.0);
           }
@@ -3860,19 +3927,19 @@
         uvs[idx * 2] = wx * 0.082;
         uvs[idx * 2 + 1] = wz * 0.082;
 
-        // 5개 구간마다 바닥 모래 색감도 에메랄드 여울 -> 노을 금빛 사구 -> 북극 얼음 모래 -> 심해 해구 -> 벚꽃 진주 모래로 자연 전환!
-        const w2 = smoothstep(0.11, 0.18, nearU) * (1.0 - smoothstep(0.42, 0.49, nearU));
-        const w3 = smoothstep(0.43, 0.50, nearU) * (1.0 - smoothstep(0.61, 0.67, nearU));
-        const w5 = smoothstep(0.82, 0.88, nearU);
+        // 5개 구간마다 모래 기본 텍스처(따뜻한 베이지 톤)를 정밀 보정해 카키색·민트색 왜곡 없이 진짜 노을 코랄 모래와 벚꽃 분홍 모래를 구현!
+        const w2 = smoothstep(0.095, 0.150, nearU) * (1.0 - smoothstep(0.430, 0.480, nearU));
+        const w3 = smoothstep(0.430, 0.480, nearU) * (1.0 - smoothstep(0.620, 0.670, nearU));
+        const w5 = smoothstep(0.800, 0.850, nearU);
         const w1 = clamp(1.0 - w2 - w3 - w5, 0.0, 1.0);
 
-        const roadR = 0.56 * w1 + 0.76 * w2 + 0.64 * w3 + 0.70 * w5;
-        const roadG = 0.93 * w1 + 0.87 * w2 + 0.93 * w3 + 0.90 * w5;
-        const roadB = 0.92 * w1 + 0.85 * w2 + 0.99 * w3 + 0.95 * w5;
+        const roadR = 0.56 * w1 + 1.00 * w2 + 0.62 * w3 + 1.00 * w5;
+        const roadG = 0.93 * w1 + 0.75 * w2 + 0.91 * w3 + 0.73 * w5;
+        const roadB = 0.92 * w1 + 0.78 * w2 + 1.00 * w3 + 1.00 * w5;
 
-        const bankR = 0.44 * w1 + 0.58 * w2 + 0.46 * w3 + 0.54 * w5;
-        const bankG = 0.86 * w1 + 0.78 * w2 + 0.84 * w3 + 0.83 * w5;
-        const bankB = 0.89 * w1 + 0.84 * w2 + 0.96 * w3 + 0.91 * w5;
+        const bankR = 0.44 * w1 + 0.88 * w2 + 0.46 * w3 + 0.90 * w5;
+        const bankG = 0.86 * w1 + 0.58 * w2 + 0.84 * w3 + 0.58 * w5;
+        const bankB = 0.89 * w1 + 0.70 * w2 + 0.98 * w3 + 0.92 * w5;
 
         const channelWarmth = 1.0 - smoothstep(7.5, 22.0, minDist);
         const depthT = clamp((-9.5 - worldY) / 7.2, 0.0, 1.0);
@@ -3979,9 +4046,25 @@
         const caveDim = 1.0 - meta.cave * 0.62;
         const strength = clamp((distAtten + shoalGlow) * borderFade * caveDim, 0.0, 1.0);
 
-        cColArr[vIdx * 3] = strength * 0.78;
-        cColArr[vIdx * 3 + 1] = strength * 0.96;
-        cColArr[vIdx * 3 + 2] = strength * 1.00;
+        // 바닥 윤슬 그물망도 노을 구간엔 금빛 코랄 윤슬, 벚꽃 구간엔 연분홍 진주 윤슬로 물들어 탁한 녹색 섞임을 원천 차단!
+        const cu = meta.u || 0.0;
+        const cw2 = smoothstep(0.095, 0.150, cu) * (1.0 - smoothstep(0.430, 0.480, cu));
+        const cw3 = smoothstep(0.430, 0.480, cu) * (1.0 - smoothstep(0.620, 0.670, cu));
+        const cw5 = smoothstep(0.800, 0.850, cu);
+        const cw1 = clamp(1.0 - cw2 - cw3 - cw5, 0.0, 1.0);
+
+        let cr = 0.76 * cw1 + 1.00 * cw2 + 0.80 * cw3 + 1.00 * cw5;
+        let cg = 0.96 * cw1 + 0.76 * cw2 + 0.95 * cw3 + 0.74 * cw5;
+        let cb = 1.00 * cw1 + 0.52 * cw2 + 1.00 * cw3 + 0.90 * cw5;
+        if (meta.cave > 0.01) {
+          cr = cr * (1.0 - meta.cave) + 0.48 * meta.cave;
+          cg = cg * (1.0 - meta.cave) + 0.90 * meta.cave;
+          cb = cb * (1.0 - meta.cave) + 1.00 * meta.cave;
+        }
+
+        cColArr[vIdx * 3] = strength * cr;
+        cColArr[vIdx * 3 + 1] = strength * cg;
+        cColArr[vIdx * 3 + 2] = strength * cb;
       }
     }
     let cPtr = 0;
@@ -4085,7 +4168,7 @@
       };
 
       // 정적 병합(staticCoralGroup) 위주로 드로우콜을 극소화하고, 살랑이는 연산호·부채산호는 엄선된 포인트에만 배치해 60프레임 완벽 고정!
-      const spawnOrganicReefOasis = (cx, cz, fam, archetype, oasisScale, seed, allowDynamicAccent) => {
+      const spawnOrganicReefOasis = (cx, cz, fam, archetype, oasisScale, seed, allowDynamicAccent, secId = 1) => {
         const yAt = (px, pz) => sampleRiderOceanFloorY(px, pz);
         const baseRot = seed * 2.39996;
         const offX = (r, ang) => cx + Math.cos(baseRot + ang) * r * oasisScale;
@@ -4115,7 +4198,7 @@
             });
           }
           const x3 = offX(1.38, 2.75), z3 = offZ(1.38, 2.75);
-          gpuSeagrassSpots.push({ x: x3, y: yAt(x3, z3), z: z3, sc: 1.05 * oasisScale, seed: seed + 3 });
+          gpuSeagrassSpots.push({ x: x3, y: yAt(x3, z3), z: z3, sc: 1.05 * oasisScale, secId, seed: seed + 3 });
         } else if (archetype === 1) {
           // [군락 1] 제주 연산호 부케 & 파이프 산호 & 꽃산호 화단
           if (allowDynamicAccent && typeof w._createJejuSoftCoralBouquet === 'function') {
@@ -4138,7 +4221,7 @@
             });
           }
           const x3 = offX(1.35, 2.40), z3 = offZ(1.35, 2.40);
-          gpuSeagrassSpots.push({ x: x3, y: yAt(x3, z3), z: z3, sc: 1.12 * oasisScale, seed: seed + 7 });
+          gpuSeagrassSpots.push({ x: x3, y: yAt(x3, z3), z: z3, sc: 1.12 * oasisScale, secId, seed: seed + 7 });
         } else if (archetype === 2) {
           // [군락 2] 나선 장미 엽상 산호 & 가지산호 & 잘피 초원
           addSoftSandReefKnoll(cx, cz, 0.88 * oasisScale, fam.rock, seed + 1.1);
@@ -4154,12 +4237,12 @@
             });
           }
           const x2 = offX(1.32, -1.15), z2 = offZ(1.32, -1.15);
-          gpuSeagrassSpots.push({ x: x2, y: yAt(x2, z2), z: z2, sc: 1.18 * oasisScale, seed: seed + 11 });
+          gpuSeagrassSpots.push({ x: x2, y: yAt(x2, z2), z: z2, sc: 1.18 * oasisScale, secId, seed: seed + 11 });
         } else if (archetype === 3) {
           // [군락 3] 다층 대왕 미역·감태 수풀 여울 & 산호 포인트
-          gpuKelpSpots.push({ x: cx, y: yAt(cx, cz), z: cz, sc: (1.25 + riderHash01(seed * 3.1) * 0.45) * oasisScale, isDeep: false, seed });
+          gpuKelpSpots.push({ x: cx, y: yAt(cx, cz), z: cz, sc: (1.25 + riderHash01(seed * 3.1) * 0.45) * oasisScale, isDeep: false, secId, seed });
           const kx = offX(1.18, 1.05), kz = offZ(1.18, 1.05);
-          gpuSeagrassSpots.push({ x: kx, y: yAt(kx, kz), z: kz, sc: 1.18 * oasisScale, seed: seed + 5 });
+          gpuSeagrassSpots.push({ x: kx, y: yAt(kx, kz), z: kz, sc: 1.18 * oasisScale, secId, seed: seed + 5 });
           const sx = offX(1.28, -1.45), sz = offZ(1.28, -1.45);
           if (typeof w._createCoralFlowerbedPatch === 'function') {
             placeCachedStatic(`flowerbed:${fam.main}:${fam.sub}`, sx, yAt(sx, sz), sz, 1.14 * oasisScale, baseRot + 0.4, grp => {
@@ -4203,7 +4286,7 @@
             });
           }
           const x2 = offX(1.38, -1.40), z2 = offZ(1.38, -1.40);
-          gpuKelpSpots.push({ x: x2, y: yAt(x2, z2), z: z2, sc: 1.05 * oasisScale, isDeep: true, seed: seed + 19 });
+          gpuKelpSpots.push({ x: x2, y: yAt(x2, z2), z: z2, sc: 1.05 * oasisScale, isDeep: true, secId: 4, seed: seed + 19 });
         }
       };
 
@@ -4226,15 +4309,15 @@
 
       const stoneMatsBySec = {
         1: [makeBiomeStoneMat('#76c4d4', 0.84), makeBiomeStoneMat('#92dbe4', 0.82)],
-        2: [makeBiomeStoneMat('#b8c6ce', 0.83), makeBiomeStoneMat('#d6cfc4', 0.80)],
+        2: [makeBiomeStoneMat('#dfa298', 0.83, false, '#fb923c', 0.05), makeBiomeStoneMat('#f0bfae', 0.80, false, '#fda4af', 0.04)],
         3: [makeBiomeStoneMat('#9ad8f5', 0.55, true, '#0284c7', 0.10), makeBiomeStoneMat('#e0f4ff', 0.42, true, '#38bdf8', 0.08)],
         4: [makeBiomeStoneMat('#2b4a69', 0.88, false, '#0ea5e9', 0.06), makeBiomeStoneMat('#3b6084', 0.85)],
-        5: [makeBiomeStoneMat('#8ccad9', 0.82), makeBiomeStoneMat('#cbe4ec', 0.80)]
+        5: [makeBiomeStoneMat('#e29ec0', 0.82, false, '#f472b6', 0.05), makeBiomeStoneMat('#f4c4dc', 0.80, false, '#fbcfe8', 0.04)]
       };
 
-      // 2구간 고대 수중 유적 대리석·사암 기둥 재질 & 3구간 북극 수정 청빙 절벽 재질
-      const ancientMarbleMat = makeBiomeStoneMat('#e4ddd3', 0.74, false, '#fed7aa', 0.05);
-      const ancientMossStoneMat = makeBiomeStoneMat('#8fbabf', 0.82);
+      // 2구간 고대 수중 유적 노을빛 로즈 대리석·사암 기둥 재질 & 3구간 북극 수정 청빙 절벽 재질
+      const ancientMarbleMat = makeBiomeStoneMat('#f5cbb8', 0.72, false, '#fdba74', 0.08);
+      const ancientMossStoneMat = makeBiomeStoneMat('#cf8e92', 0.82);
 
       let glacierTex = null;
       if (window.Game.createBakedTexture) {
@@ -4328,11 +4411,11 @@
       // (3-A1) 끊김 없이 풍성하게 이어지는 『구간별 5테마 · 조약돌 & 삼단 연속 산호 화단길』
       const totalGardenSteps = 138;
       const secPalettes = {
-        1: [REEF_FAMILIES[0], REEF_FAMILIES[3], REEF_FAMILIES[5]],
-        2: [REEF_FAMILIES[3], REEF_FAMILIES[5], REEF_FAMILIES[2]],
+        1: [REEF_FAMILIES[0], REEF_FAMILIES[1], REEF_FAMILIES[5]],
+        2: SUNSET_FAMILIES,
         3: [REEF_FAMILIES[4], REEF_FAMILIES[1]],
         4: DEEP_CAVE_FAMILIES,
-        5: [REEF_FAMILIES[0], REEF_FAMILIES[2], REEF_FAMILIES[5], REEF_FAMILIES[1]]
+        5: SAKURA_FAMILIES
       };
 
       for (let i = 0; i < totalGardenSteps; i++) {
@@ -4381,7 +4464,7 @@
             const ey = yAt(ex, ez);
 
             if (i % 2 === 0) {
-              gpuSeagrassSpots.push({ x: ex, y: ey, z: ez, sc: 1.16 + h1 * 0.28, seed });
+              gpuSeagrassSpots.push({ x: ex, y: ey, z: ez, sc: 1.16 + h1 * 0.28, secId, seed });
             } else if (i % 8 === 1 && typeof w._createSoftAnemoneCluster === 'function') {
               w._createSoftAnemoneCluster(ex, ey, ez, fam.main, fam.accent, 1.14 + h2 * 0.20, dynamicFloraGroup, 'mulseom_rider', 'none');
             } else if (typeof w._createCoralFlowerbedPatch === 'function') {
@@ -4415,7 +4498,7 @@
 
             const midScale = isLoopInner ? (1.00 + h1 * 0.20) : (1.22 + h1 * 0.32);
             const allowDyn = (i % 5 === (sSign > 0 ? 0 : 2));
-            spawnOrganicReefOasis(mx, mz, fam, midArch, midScale, seed + 200, allowDyn);
+            spawnOrganicReefOasis(mx, mz, fam, midArch, midScale, seed + 200, allowDyn, secId);
 
             if (!isLoopInner && i % 5 === 0 && oasisSchoolAnchors.length < 24) {
               oasisSchoolAnchors.push({ x: mx, z: mz, y: yAt(mx, mz) });
@@ -4434,7 +4517,7 @@
               const ry = yAt(rx, rz);
 
               const kelpSc = secId === 3 ? (1.52 + h2 * 0.55) : (1.12 + h2 * 0.40);
-              gpuKelpSpots.push({ x: rx, y: ry, z: rz, sc: kelpSc, isDeep: secId === 4, seed: seed + 77 });
+              gpuKelpSpots.push({ x: rx, y: ry, z: rz, sc: kelpSc, isDeep: secId === 4, secId, seed: seed + 77 });
 
               if (i % 6 === 0 && typeof w._createSeaFan === 'function') {
                 w._createSeaFan(rx - side.x * sSign * 1.1, ry + 0.12, rz - side.z * sSign * 1.1, fam.main, 1.85 + h3 * 0.45, seed * 0.9, dynamicFloraGroup, 'mulseom_rider', 'none');
@@ -4480,7 +4563,7 @@
               rock.rotation.y = t * 0.8;
               grp.add(rock);
             }
-            const famB = secKey === 4 ? DEEP_CAVE_FAMILIES[0] : (secKey === 5 ? REEF_FAMILIES[0] : REEF_FAMILIES[1]);
+            const famB = secKey === 4 ? DEEP_CAVE_FAMILIES[0] : (secKey === 5 ? SAKURA_FAMILIES[0] : REEF_FAMILIES[1]);
             if (typeof w._createDreamCrystalLotusGarden === 'function') {
               w._createDreamCrystalLotusGarden(-0.4, 3.8, -0.5, famB.main, famB.sub, famB.accent, 1.45, grp, 'none');
             }
@@ -4488,7 +4571,7 @@
               w._createStaghornThicket(0.5, 5.4, -1.2, famB.sub, famB.accent, 1.55, grp, 'none');
             }
           });
-          gpuKelpSpots.push({ x: bx - side.x * Math.sign(latSigned) * 2.2, y: by + 1.2, z: bz, sc: 1.55 * sc, isDeep: secKey === 4, seed: Math.round(uSpot * 900) });
+          gpuKelpSpots.push({ x: bx - side.x * Math.sign(latSigned) * 2.2, y: by + 1.2, z: bz, sc: 1.55 * sc, isDeep: secKey === 4, secId: secKey, seed: Math.round(uSpot * 900) });
         };
 
         const sec1Bluffs = [
@@ -4547,7 +4630,7 @@
               beam.rotation.z = 0.02;
               grp.add(beam);
               if (typeof w._createDreamCrystalLotusGarden === 'function') {
-                const f2 = REEF_FAMILIES[3];
+                const f2 = SUNSET_FAMILIES[0];
                 w._createDreamCrystalLotusGarden(0, 7.75, 0, f2.main, f2.sub, f2.accent, 1.25, grp, 'none');
               }
             } else {
@@ -4665,8 +4748,8 @@
           const scCfg = shoalClusters[c];
           const ix = loopCenterX + Math.cos(scCfg.ang) * scCfg.r;
           const iz = loopCenterZ + Math.sin(scCfg.ang) * scCfg.r;
-          const fam = REEF_FAMILIES[scCfg.famIdx % REEF_FAMILIES.length];
-          spawnOrganicReefOasis(ix, iz, fam, scCfg.arch, scCfg.sc, 900 + c * 17, false);
+          const fam = SUNSET_FAMILIES[scCfg.famIdx % SUNSET_FAMILIES.length];
+          spawnOrganicReefOasis(ix, iz, fam, scCfg.arch, scCfg.sc, 900 + c * 17, false, 2);
         }
       } catch (e) {}
 
@@ -4782,19 +4865,23 @@
     }
   }
 
-  // 수천 장의 잘피와 대왕 미역을 단 2개의 정적 버퍼 + 그래픽카드 물결 셰이더로 처리 (생성 4ms, 매 프레임 CPU 부하 0.00ms!)
+  // 수천 장의 잘피와 대왕 미역을 단 2개의 정적 버퍼 + 그래픽카드 물결 셰이더로 처리 (구간별 노을·벚꽃 색감 자동 조화!)
   function buildBatchedGpuKelpAndSeagrass(THREE, kelpSpots, seagrassSpots) {
-    // 1) 에메랄드 잘피 풀밭 일괄 메쉬
+    const secToBiomeCode = secId => (secId === 2 ? 1.0 : (secId === 4 ? 2.0 : (secId === 5 ? 3.0 : 0.0)));
+
+    // 1) 구간별 색조 조화 잘피 풀밭 일괄 메쉬
     if (seagrassSpots && seagrassSpots.length > 0) {
       const gPos = [];
       const gUv = [];
       const gPhase = [];
+      const gBiome = [];
       const gIdx = [];
       let vCur = 0;
       const segY = 4;
 
       for (let s = 0; s < seagrassSpots.length; s++) {
         const sp = seagrassSpots[s];
+        const bCode = secToBiomeCode(sp.secId);
         const bladeCnt = 7;
         for (let b = 0; b < bladeCnt; b++) {
           const ang = b * 2.39996 + sp.seed * 0.7;
@@ -4819,10 +4906,12 @@
             gPos.push(cx - sinY * halfW, py, cz + cosY * halfW);
             gUv.push(0.0, ty);
             gPhase.push(ph);
+            gBiome.push(bCode);
 
             gPos.push(cx + sinY * halfW, py, cz - cosY * halfW);
             gUv.push(1.0, ty);
             gPhase.push(ph);
+            gBiome.push(bCode);
           }
           for (let iy = 0; iy < segY; iy++) {
             const r0 = vCur + iy * 2;
@@ -4836,6 +4925,7 @@
       grassGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
       grassGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gUv, 2));
       grassGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(gPhase, 1));
+      grassGeo.setAttribute('aBiome', new THREE.Float32BufferAttribute(gBiome, 1));
       grassGeo.setIndex(gIdx);
 
       const grassMat = new THREE.ShaderMaterial({
@@ -4849,10 +4939,13 @@
         vertexShader: `
           uniform float uTime;
           attribute float aPhase;
+          attribute float aBiome;
           varying vec2 vUv;
+          varying float vBiome;
           varying float vFogDepth;
           void main() {
             vUv = uv;
+            vBiome = aBiome;
             vec3 pos = position;
             float bend = uv.y * uv.y;
             pos.x += sin(uTime * 1.9 + aPhase + pos.z * 0.12) * 0.16 * bend;
@@ -4867,10 +4960,24 @@
           uniform float uFogNear;
           uniform float uFogFar;
           varying vec2 vUv;
+          varying float vBiome;
           varying float vFogDepth;
           void main() {
             vec3 rootCol = vec3(0.12, 0.62, 0.48);
-            vec3 tipCol = vec3(0.46, 0.93, 0.72);
+            vec3 tipCol  = vec3(0.46, 0.93, 0.72);
+            if (vBiome > 2.5) {
+              // 5구간 벚꽃 분홍 해초
+              rootCol = vec3(0.78, 0.36, 0.56);
+              tipCol  = vec3(0.99, 0.74, 0.88);
+            } else if (vBiome > 1.5) {
+              // 4구간 심해 청록 해초
+              rootCol = vec3(0.08, 0.32, 0.48);
+              tipCol  = vec3(0.38, 0.84, 0.95);
+            } else if (vBiome > 0.5) {
+              // 2구간 노을 코랄·살구 해초
+              rootCol = vec3(0.74, 0.35, 0.42);
+              tipCol  = vec3(0.99, 0.70, 0.52);
+            }
             vec3 col = mix(rootCol, tipCol, smoothstep(0.0, 1.0, vUv.y));
             float fogF = smoothstep(uFogNear, uFogFar, vFogDepth);
             col = mix(col, uFogColor, fogF);
@@ -4881,12 +4988,12 @@
       riderScene.add(new THREE.Mesh(grassGeo, grassMat));
     }
 
-    // 2) 다층 물결 대왕 미역·감태 숲 일괄 메쉬
+    // 2) 다층 물결 대왕 미역·해조 숲 일괄 메쉬
     if (kelpSpots && kelpSpots.length > 0) {
       const kPos = [];
       const kUv = [];
       const kPhase = [];
-      const kDeep = [];
+      const kBiome = [];
       const kIdx = [];
       let vCur = 0;
       const segY = 9;
@@ -4894,6 +5001,7 @@
 
       for (let s = 0; s < kelpSpots.length; s++) {
         const sp = kelpSpots[s];
+        const bCode = sp.isDeep ? 2.0 : secToBiomeCode(sp.secId);
         for (let b = 0; b < 3; b++) {
           const bAng = b * 2.15 + sp.seed * 0.6;
           const dist = b === 0 ? 0.0 : (0.48 + b * 0.22) * sp.sc;
@@ -4905,7 +5013,6 @@
           const cosY = Math.cos(yaw);
           const sinY = Math.sin(yaw);
           const ph = (sp.seed * 0.85 + b * 1.35) % 6.283;
-          const deepVal = sp.isDeep ? 1.0 : 0.0;
 
           for (let iy = 0; iy <= segY; iy++) {
             const ty = iy / segY;
@@ -4919,12 +5026,12 @@
             kPos.push(ox + cosY * arch - wx * halfW, py, oz + sinY * arch - wz * halfW);
             kUv.push(0.0, ty);
             kPhase.push(ph);
-            kDeep.push(deepVal);
+            kBiome.push(bCode);
 
             kPos.push(ox + cosY * arch + wx * halfW, py, oz + sinY * arch + wz * halfW);
             kUv.push(1.0, ty);
             kPhase.push(ph);
-            kDeep.push(deepVal);
+            kBiome.push(bCode);
           }
           for (let iy = 0; iy < segY; iy++) {
             const r0 = vCur + iy * 2;
@@ -4938,7 +5045,7 @@
       kelpGeo.setAttribute('position', new THREE.Float32BufferAttribute(kPos, 3));
       kelpGeo.setAttribute('uv', new THREE.Float32BufferAttribute(kUv, 2));
       kelpGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(kPhase, 1));
-      kelpGeo.setAttribute('aDeep', new THREE.Float32BufferAttribute(kDeep, 1));
+      kelpGeo.setAttribute('aBiome', new THREE.Float32BufferAttribute(kBiome, 1));
       kelpGeo.setIndex(kIdx);
 
       const kelpMat = new THREE.ShaderMaterial({
@@ -4952,13 +5059,13 @@
         vertexShader: `
           uniform float uTime;
           attribute float aPhase;
-          attribute float aDeep;
+          attribute float aBiome;
           varying vec2 vUv;
-          varying float vDeep;
+          varying float vBiome;
           varying float vFogDepth;
           void main() {
             vUv = uv;
-            vDeep = aDeep;
+            vBiome = aBiome;
             vec3 pos = position;
             float swayWeight = pow(uv.y, 1.35);
             pos.x += sin(pos.y * 0.95 - uTime * 1.55 + aPhase) * 0.34 * swayWeight;
@@ -4973,20 +5080,29 @@
           uniform float uFogNear;
           uniform float uFogFar;
           varying vec2 vUv;
-          varying float vDeep;
+          varying float vBiome;
           varying float vFogDepth;
           void main() {
-            vec3 dayRoot = vec3(0.08, 0.46, 0.40);
-            vec3 dayMid  = vec3(0.16, 0.72, 0.56);
-            vec3 dayTip  = vec3(0.46, 0.92, 0.74);
+            vec3 rCol = vec3(0.08, 0.46, 0.40);
+            vec3 mCol = vec3(0.16, 0.72, 0.56);
+            vec3 tCol = vec3(0.46, 0.92, 0.74);
 
-            vec3 deepRoot = vec3(0.05, 0.24, 0.38);
-            vec3 deepMid  = vec3(0.14, 0.58, 0.76);
-            vec3 deepTip  = vec3(0.45, 0.88, 0.96);
-
-            vec3 rCol = mix(dayRoot, deepRoot, vDeep);
-            vec3 mCol = mix(dayMid, deepMid, vDeep);
-            vec3 tCol = mix(dayTip, deepTip, vDeep);
+            if (vBiome > 2.5) {
+              // 5구간 벚꽃 리본 해조류
+              rCol = vec3(0.68, 0.28, 0.48);
+              mCol = vec3(0.92, 0.52, 0.74);
+              tCol = vec3(1.00, 0.80, 0.90);
+            } else if (vBiome > 1.5) {
+              // 4구간 심해 발광 해조류
+              rCol = vec3(0.05, 0.24, 0.38);
+              mCol = vec3(0.14, 0.58, 0.76);
+              tCol = vec3(0.45, 0.88, 0.96);
+            } else if (vBiome > 0.5) {
+              // 2구간 노을 코랄·호박빛 해조류
+              rCol = vec3(0.62, 0.26, 0.36);
+              mCol = vec3(0.90, 0.48, 0.44);
+              tCol = vec3(1.00, 0.76, 0.54);
+            }
 
             vec3 col = mix(rCol, mCol, smoothstep(0.0, 0.55, vUv.y));
             col = mix(col, tCol, smoothstep(0.45, 1.0, vUv.y));
@@ -5697,17 +5813,17 @@
           float specFine = pow(max(0.0, dot(N, H)), 96.0);
 
           float crownGlow = sin(vUv.x * 3.14159265);
-          vec3 seaAqua = vec3(0.66, 0.93, 0.99);
-          vec3 seaMint = vec3(0.74, 0.98, 0.93);
-          vec3 pearlMist = vec3(0.95, 0.99, 1.00);
+          vec3 sakuraRose = vec3(0.99, 0.68, 0.84);
+          vec3 sakuraBlush = vec3(0.96, 0.78, 0.94);
+          vec3 pearlMist = vec3(1.00, 0.94, 0.98);
 
-          vec3 col = mix(seaAqua, seaMint, crownGlow * 0.58);
+          vec3 col = mix(sakuraRose, sakuraBlush, crownGlow * 0.58);
           col = mix(col, pearlMist, clamp(fresnelSharp * 0.86 + fluidSheen * 0.72, 0.0, 1.0));
           col += vec3(1.0) * (spec * 0.50 + specFine * 0.82);
 
           // 양끝 산호초에 스며드는 부드러운 시작 감쇠
           float rootFade = smoothstep(0.0, 0.06, vUv.x) * smoothstep(0.0, 0.06, 1.0 - vUv.x);
-          float alpha = (0.11 + fresnelSoft * 0.42 + fresnelSharp * 0.34 + fluidSheen * 0.20 + spec * 0.38) * rootFade * uOpacityMul;
+          float alpha = (0.07 + fresnelSoft * 0.36 + fresnelSharp * 0.32 + fluidSheen * 0.18 + spec * 0.36) * rootFade * uOpacityMul;
           alpha = clamp(alpha, 0.0, 0.92);
           if (alpha < 0.004) discard;
 
@@ -5772,7 +5888,7 @@
         const ax = aPt.x + side.x * lat;
         const az = aPt.z + side.z * lat;
         const ay = sampleRiderOceanFloorY(ax, az);
-        const fam = REEF_FAMILIES[(a * 2 + (sSign > 0 ? 1 : 0)) % REEF_FAMILIES.length];
+        const fam = SAKURA_FAMILIES[(a * 2 + (sSign > 0 ? 1 : 0)) % SAKURA_FAMILIES.length];
         if (w && typeof w._createDreamCrystalLotusGarden === 'function') {
           w._createDreamCrystalLotusGarden(ax, ay, az, fam.main, fam.sub, fam.accent, 1.32, riderScene, 'none');
         }
@@ -5803,7 +5919,7 @@
       const px = fPt.x + side.x * lat;
       const pz = fPt.z + side.z * lat;
       const py = sampleRiderOceanFloorY(px, pz);
-      const fam = REEF_FAMILIES[sSign < 0 ? 1 : 0];
+      const fam = SAKURA_FAMILIES[sSign < 0 ? 1 : 0];
 
       if (w && w.underwaterBubbleSpring && w.underwaterBubbleSpring.monumentWrap) {
         try {
@@ -5839,11 +5955,11 @@
     grandGate.position.copy(fPt);
     grandGate.lookAt(fPt.clone().add(fTan));
 
-    // (3-B) 양쪽 산호초에서 물결 아치가 자연스럽게 솟아오르도록 이어 주는 물빛 산호석 뿌리
+    // (3-B) 양쪽 산호초에서 물결 아치가 자연스럽게 솟아오르도록 이어 주는 벚꽃 진주 산호석 뿌리
     const rootRockGeo = new THREE.DodecahedronGeometry(0.58, 2);
     const rootRockMat = new THREE.MeshStandardMaterial({
       map: (w && w._liveRockTex) ? w._liveRockTex : null,
-      color: new THREE.Color('#8cdde8'),
+      color: new THREE.Color('#e69ec2'),
       roughness: 0.82
     });
     for (const sSign of [-1, 1]) {
@@ -5886,7 +6002,7 @@
           float coreLine = exp(-dz * dz * 9.5);
           float softHalo = (1.0 - smoothstep(0.0, 1.0, dz)) * 0.45;
           float caustic = 0.78 + 0.22 * sin(vUv.x * 26.0 - uTime * 2.1) * cos(vUv.y * 12.0 + uTime * 1.6);
-          vec3 col = mix(vec3(0.55, 0.92, 0.98), vec3(0.92, 0.99, 1.00), coreLine);
+          vec3 col = mix(vec3(0.98, 0.62, 0.82), vec3(1.00, 0.94, 0.98), coreLine);
           float alpha = (coreLine * 0.40 + softHalo * 0.22) * fadeX * caustic;
           if (alpha < 0.003) discard;
           gl_FragColor = vec4(col, alpha);
@@ -6012,8 +6128,8 @@
           float ray1 = 0.5 + 0.5 * sin(vUv.x * 34.0 - uTime * 1.45 + vUv.y * 4.0);
           float ray2 = 0.5 + 0.5 * cos(vUv.x * 21.0 + uTime * 1.05 - vUv.y * 5.5);
           float rays = mix(0.55, 1.0, ray1 * 0.6 + ray2 * 0.4);
-          vec3 col = mix(vec3(0.58, 0.93, 0.99), vec3(0.84, 0.99, 0.96), 1.0 - vUv.y);
-          float alpha = endFade * radialFade * rays * 0.22;
+          vec3 col = mix(vec3(0.99, 0.64, 0.84), vec3(1.00, 0.88, 0.95), 1.0 - vUv.y);
+          float alpha = endFade * radialFade * rays * 0.16;
           if (alpha < 0.003) discard;
           gl_FragColor = vec4(col, alpha);
         }
@@ -6047,7 +6163,7 @@
       new THREE.PointsMaterial({
         size: 0.20,
         map: sharedGlassBubbleTex || sharedBubbleTex || null,
-        color: 0xe0fafe,
+        color: 0xffe8f4,
         transparent: true,
         opacity: 0.78,
         depthWrite: false
@@ -6516,6 +6632,68 @@
     const medLayer = makeStreamLayer(22, 0.36, 0.62);
     naturalMedBubbles = medLayer.pts;
     naturalMedMeta = medLayer.meta;
+
+    // 3) 5구간 수중 벚꽃 결승길(u=0.815~0.990) 전용: 물결을 따라 사르르 흩날리는 분홍 벚꽃잎 군무 (단일 드로우콜 무렉!)
+    if (trackCurve) {
+      const pCount = 132;
+      const pPos = new Float32Array(pCount * 3);
+      const pCol = new Float32Array(pCount * 3);
+      sakuraPetalsMeta = new Float32Array(pCount * 6); // [baseX, baseY, baseZ, amp, spd, phase]
+      const petalTints = [
+        new THREE.Color('#ff85b8'),
+        new THREE.Color('#ffb3d1'),
+        new THREE.Color('#ffd1e6'),
+        new THREE.Color('#f472b6')
+      ];
+      for (let i = 0; i < pCount; i++) {
+        const uPt = 0.815 + ((i + 0.5) / pCount) * 0.174;
+        const cPt = trackCurve.getPointAt(uPt);
+        const cTan = trackCurve.getTangentAt(uPt);
+        cTan.y = 0;
+        cTan.normalize();
+        const sideX = -cTan.z;
+        const sideZ = cTan.x;
+        const h1 = riderHash01(i * 19.7 + 3.1);
+        const h2 = riderHash01(i * 37.3 + 9.4);
+        const h3 = riderHash01(i * 53.9 + 1.7);
+        const lat = (h1 - 0.5) * 26.0;
+        const bx = cPt.x + sideX * lat;
+        const bz = cPt.z + sideZ * lat;
+        const by = cPt.y - 2.4 + h2 * 10.8;
+
+        sakuraPetalsMeta[i * 6] = bx;
+        sakuraPetalsMeta[i * 6 + 1] = by;
+        sakuraPetalsMeta[i * 6 + 2] = bz;
+        sakuraPetalsMeta[i * 6 + 3] = 0.55 + h3 * 0.95;
+        sakuraPetalsMeta[i * 6 + 4] = 0.55 + h1 * 0.65;
+        sakuraPetalsMeta[i * 6 + 5] = h2 * Math.PI * 2.0;
+
+        pPos[i * 3] = bx;
+        pPos[i * 3 + 1] = by;
+        pPos[i * 3 + 2] = bz;
+        const tc = petalTints[i % petalTints.length];
+        pCol[i * 3] = tc.r;
+        pCol[i * 3 + 1] = tc.g;
+        pCol[i * 3 + 2] = tc.b;
+      }
+      const petalGeo = new THREE.BufferGeometry();
+      petalGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      petalGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+      sakuraPetalsPoints = new THREE.Points(
+        petalGeo,
+        new THREE.PointsMaterial({
+          size: 0.42,
+          map: sharedSakuraPetalTex || sharedBubbleTex || null,
+          vertexColors: true,
+          transparent: true,
+          alphaTest: 0.04,
+          opacity: 0.90,
+          depthWrite: false
+        })
+      );
+      sakuraPetalsPoints.frustumCulled = false;
+      riderScene.add(sakuraPetalsPoints);
+    }
   }
 
   function updateNaturalStreamBubbles(dt, elapsed) {
@@ -6732,22 +6910,22 @@
 
     // 5개 수중 바이옴(에메랄드 여울 -> 노을 유적 라군 -> 북극 수정 유빙 -> 심해 발광 해구 -> 벚꽃 진주 결승길) 연속 블렌딩!
     let idxA = 0, idxB = 0, blendT = 0.0;
-    if (u < 0.11) {
+    if (u < 0.095) {
       idxA = 0; idxB = 0; blendT = 0.0;
-    } else if (u < 0.18) {
-      idxA = 0; idxB = 1; blendT = smoothstep(0.11, 0.18, u);
-    } else if (u < 0.42) {
+    } else if (u < 0.150) {
+      idxA = 0; idxB = 1; blendT = smoothstep(0.095, 0.150, u);
+    } else if (u < 0.430) {
       idxA = 1; idxB = 1; blendT = 0.0;
-    } else if (u < 0.49) {
-      idxA = 1; idxB = 2; blendT = smoothstep(0.42, 0.49, u);
-    } else if (u < 0.61) {
+    } else if (u < 0.480) {
+      idxA = 1; idxB = 2; blendT = smoothstep(0.430, 0.480, u);
+    } else if (u < 0.620) {
       idxA = 2; idxB = 2; blendT = 0.0;
-    } else if (u < 0.68) {
-      idxA = 2; idxB = 3; blendT = smoothstep(0.61, 0.68, u);
-    } else if (u < 0.80) {
+    } else if (u < 0.670) {
+      idxA = 2; idxB = 3; blendT = smoothstep(0.620, 0.670, u);
+    } else if (u < 0.800) {
       idxA = 3; idxB = 3; blendT = 0.0;
-    } else if (u < 0.87) {
-      idxA = 3; idxB = 4; blendT = smoothstep(0.80, 0.87, u);
+    } else if (u < 0.850) {
+      idxA = 3; idxB = 4; blendT = smoothstep(0.800, 0.850, u);
     } else {
       idxA = 4; idxB = 4; blendT = 0.0;
     }
@@ -6767,14 +6945,17 @@
     }
     if (riderDomeUniforms) {
       riderDomeUniforms.uHorizonCol.value.copy(colCurBg);
+      riderDomeUniforms.uLowSkyCol.value.copy(thA.lowSky).lerp(thB.lowSky, blendT);
       riderDomeUniforms.uMidSkyCol.value.copy(thA.midSky).lerp(thB.midSky, blendT);
       riderDomeUniforms.uZenithCol.value.copy(thA.zenith).lerp(thB.zenith, blendT);
       riderDomeUniforms.uWaveCol.value.copy(thA.wave).lerp(thB.wave, blendT);
+      riderDomeUniforms.uSunsetGlow.value = thA.sunsetGlow * (1 - blendT) + thB.sunsetGlow * blendT;
     }
     if (riderFarFloorMat) {
       riderFarFloorMat.color.copy(thA.floor).lerp(thB.floor, blendT);
     }
     if (riderAmbientLight) {
+      riderAmbientLight.color.copy(thA.ambCol).lerp(thB.ambCol, blendT);
       riderAmbientLight.intensity = thA.ambInt * (1 - blendT) + thB.ambInt * blendT;
     }
     if (riderHemiLight) {
@@ -6785,6 +6966,9 @@
     if (riderSunLight) {
       riderSunLight.color.copy(thA.sun).lerp(thB.sun, blendT);
       riderSunLight.intensity = thA.sunInt * (1 - blendT) + thB.sunInt * blendT;
+    }
+    if (riderBounceLight) {
+      riderBounceLight.color.copy(thA.bounce).lerp(thB.bounce, blendT);
     }
   }
 
@@ -6913,9 +7097,31 @@
 
     if (caveBioPlankton) {
       const curU = race ? race.curU : 0;
-      caveBioPlankton.visible = curU >= 0.56 && curU <= 0.90;
+      caveBioPlankton.visible = curU >= 0.56 && curU <= 0.84;
       if (caveBioPlankton.visible) {
         caveBioPlankton.position.y = Math.sin(elapsed * 1.3) * 0.35;
+      }
+    }
+
+    if (sakuraPetalsPoints && sakuraPetalsMeta) {
+      const curU = race ? race.curU : 0;
+      const showSakura = (phase === 'finish_cine' || phase === 'result') || curU >= 0.72;
+      sakuraPetalsPoints.visible = showSakura;
+      if (showSakura) {
+        const attr = sakuraPetalsPoints.geometry.attributes.position;
+        const arr = attr.array;
+        const cnt = sakuraPetalsMeta.length / 6;
+        for (let i = 0; i < cnt; i++) {
+          const b = i * 6;
+          const amp = sakuraPetalsMeta[b + 3];
+          const spd = sakuraPetalsMeta[b + 4];
+          const ph = sakuraPetalsMeta[b + 5];
+          const fall = ((elapsed * spd * 0.55 + ph) % 4.6);
+          arr[i * 3] = sakuraPetalsMeta[b] + Math.sin(elapsed * spd * 1.2 + ph) * amp;
+          arr[i * 3 + 1] = sakuraPetalsMeta[b + 1] + 2.3 - fall + Math.cos(elapsed * spd + ph) * 0.25;
+          arr[i * 3 + 2] = sakuraPetalsMeta[b + 2] + Math.cos(elapsed * spd * 0.9 + ph) * amp * 0.8;
+        }
+        attr.needsUpdate = true;
       }
     }
   }
