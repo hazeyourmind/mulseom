@@ -1,0 +1,545 @@
+// 물섬(MULSEOM) — 폴더 관리형 인스타그램 감성 '물섬 소식' 피드 팝업 모듈
+// - /updates/posts.json 및 /updates/<날짜>/ 이미지 폴더를 읽어 렌더링합니다.
+// - 최신 포스트 id가 아직 확인하지 않은 값일 때만 첫 입장 후 1회 자동 오픈하며,
+//   이미 확인한 사용자에게는 팝업을 띄우지 않고 프로필 > [물섬 소식]에서 언제든 열람할 수 있게 합니다.
+(function () {
+  'use strict';
+
+  const SEEN_STORAGE_KEY = 'mulseom_last_seen_news_id';
+  let appRef = null;
+  let postsCache = null;
+  let fetchPromise = null;
+  let autoOpenAttempted = false;
+  let autoOpenTimer = null;
+
+  function getLang() {
+    try {
+      if (window.Game && window.Game.I18n && typeof window.Game.I18n.getLang === 'function') {
+        return window.Game.I18n.getLang() || 'ko';
+      }
+    } catch (e) {}
+    return 'ko';
+  }
+
+  function L(koText, enText, jaText) {
+    const lang = getLang();
+    if (lang === 'en') return enText || koText;
+    if (lang === 'ja') return jaText || koText;
+    return koText;
+  }
+
+  function getSeenNewsId() {
+    try {
+      return String(localStorage.getItem(SEEN_STORAGE_KEY) || '').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function setSeenNewsId(id) {
+    const clean = String(id || '').trim();
+    if (!clean) return;
+    try {
+      localStorage.setItem(SEEN_STORAGE_KEY, clean);
+    } catch (e) {}
+  }
+
+  function getLatestPostId(posts) {
+    if (!Array.isArray(posts) || posts.length === 0) return '';
+    const first = posts[0];
+    return first && first.id ? String(first.id).trim() : '';
+  }
+
+  function hasUnreadLatest(posts) {
+    const latestId = getLatestPostId(posts);
+    if (!latestId) return false;
+    return getSeenNewsId() !== latestId;
+  }
+
+  async function loadPosts(forceReload) {
+    if (!forceReload && Array.isArray(postsCache)) {
+      return postsCache;
+    }
+    if (!forceReload && fetchPromise) {
+      return fetchPromise;
+    }
+    fetchPromise = fetch('updates/posts.json', { cache: 'no-store' })
+      .then((res) => (res && res.ok ? res.json() : []))
+      .then((raw) => {
+        const list = Array.isArray(raw)
+          ? raw.filter((item) => item && typeof item === 'object' && String(item.id || '').trim())
+          : [];
+        postsCache = list;
+        fetchPromise = null;
+        syncUnreadIndicators();
+        return list;
+      })
+      .catch(() => {
+        fetchPromise = null;
+        if (!Array.isArray(postsCache)) postsCache = [];
+        syncUnreadIndicators();
+        return postsCache;
+      });
+    return fetchPromise;
+  }
+
+  function syncUnreadIndicators() {
+    const unread = hasUnreadLatest(postsCache);
+    const chipDot = document.getElementById('account-news-unread-dot');
+    const infoDot = document.getElementById('account-info-news-dot');
+    const railDot = document.getElementById('account-news-rail-dot');
+    const reqBadge = document.getElementById('account-open-req-badge');
+    const reqBadgeVisible = Boolean(reqBadge && !reqBadge.classList.contains('hidden'));
+
+    if (chipDot) chipDot.classList.toggle('hidden', !unread);
+    if (infoDot) infoDot.classList.toggle('hidden', !unread);
+    if (railDot) railDot.classList.toggle('hidden', !(unread && !reqBadgeVisible));
+  }
+
+  function markLatestAsRead() {
+    const latestId = getLatestPostId(postsCache);
+    if (latestId) {
+      setSeenNewsId(latestId);
+    }
+    syncUnreadIndicators();
+  }
+
+  function isAnyBlockingScreenActive() {
+    if (!appRef) return false;
+    if (appRef.isWardrobeOpen || appRef.isFirstStart || appRef.isMulseomRiderOpen) return true;
+    const blockingIds = [
+      'account-modal',
+      'spots-modal',
+      'book-modal',
+      'sound-mixer-modal',
+      'photo-modal',
+      'shell-write-modal',
+      'shell-read-modal',
+      'sanctuary-guestbook-modal',
+      'mochi-shop-modal',
+      'photo-studio-modal',
+      'axolotl-fortune-modal',
+      'invite-reward-modal',
+      'channel-modal'
+    ];
+    for (let i = 0; i < blockingIds.length; i++) {
+      const el = document.getElementById(blockingIds[i]);
+      if (el && !el.classList.contains('hidden')) return true;
+    }
+    return false;
+  }
+
+  function runPostAction(action) {
+    if (!action || typeof action !== 'object') return;
+    const target = String(action.target || '').trim();
+    if (!target) return;
+
+    closeModal(true);
+
+    if (/^https?:\/\//i.test(target)) {
+      try {
+        window.open(target, '_blank', 'noopener,noreferrer');
+      } catch (e) {}
+      return;
+    }
+
+    const accountModal = document.getElementById('account-modal');
+    if (accountModal && !accountModal.classList.contains('hidden')) {
+      accountModal.classList.add('hidden');
+    }
+
+    if (!appRef) return;
+    if (target === 'rider') {
+      const riderBtn = document.getElementById('go-rider-hub-btn');
+      if (riderBtn) {
+        riderBtn.click();
+      } else if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.open === 'function') {
+        window.Game.MulseomRider.open();
+      }
+      return;
+    }
+    if (target === 'wardrobe' && typeof appRef.openWardrobe === 'function') {
+      appRef.openWardrobe();
+      return;
+    }
+    if (target === 'sanctuary' && typeof appRef.visitCoralSanctuary === 'function') {
+      appRef.visitCoralSanctuary(false);
+      return;
+    }
+    if (target === 'abyss' && typeof appRef.enterAbyssSanctuary === 'function') {
+      appRef.enterAbyssSanctuary();
+      return;
+    }
+    if (target === 'spots' && typeof appRef.openSpotsModal === 'function') {
+      appRef.openSpotsModal();
+      return;
+    }
+    if (target === 'book') {
+      const bookBtn = document.getElementById('open-book-btn');
+      if (bookBtn) bookBtn.click();
+    }
+  }
+
+  function buildCarouselElement(images, altBase) {
+    const cleanImgs = (Array.isArray(images) ? images : [])
+      .map((u) => String(u || '').trim())
+      .filter(Boolean);
+    if (cleanImgs.length === 0) return null;
+
+    const mediaWrap = document.createElement('div');
+    mediaWrap.className = 'mnews-media-wrap';
+
+    const viewport = document.createElement('div');
+    viewport.className = 'mnews-viewport';
+
+    const track = document.createElement('div');
+    track.className = 'mnews-track';
+
+    const slides = [];
+    cleanImgs.forEach((src, idx) => {
+      const slide = document.createElement('div');
+      slide.className = 'mnews-slide';
+      const img = document.createElement('img');
+      img.className = 'mnews-slide-img';
+      img.src = src;
+      img.alt = altBase ? `${altBase} (${idx + 1}/${cleanImgs.length})` : `물섬 소식 이미지 ${idx + 1}`;
+      img.loading = idx === 0 ? 'eager' : 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => {
+        slide.style.display = 'none';
+      });
+      slide.appendChild(img);
+      track.appendChild(slide);
+      slides.push(slide);
+    });
+
+    viewport.appendChild(track);
+    mediaWrap.appendChild(viewport);
+
+    if (cleanImgs.length >= 2) {
+      let currentIdx = 0;
+      const total = cleanImgs.length;
+
+      const counter = document.createElement('span');
+      counter.className = 'mnews-counter-pill title-font';
+      counter.textContent = `1 / ${total}`;
+      viewport.appendChild(counter);
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'mnews-nav-btn prev is-end';
+      prevBtn.setAttribute('aria-label', L('이전 사진', 'Previous image', '前の画像'));
+      prevBtn.textContent = '‹';
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'mnews-nav-btn next';
+      nextBtn.setAttribute('aria-label', L('다음 사진', 'Next image', '次の画像'));
+      nextBtn.textContent = '›';
+
+      viewport.appendChild(prevBtn);
+      viewport.appendChild(nextBtn);
+
+      const dotsWrap = document.createElement('div');
+      dotsWrap.className = 'mnews-dots';
+      const dots = [];
+
+      const goToSlide = (nextIdx) => {
+        currentIdx = Math.max(0, Math.min(total - 1, nextIdx));
+        track.style.transform = `translate3d(-${currentIdx * 100}%, 0, 0)`;
+        counter.textContent = `${currentIdx + 1} / ${total}`;
+        prevBtn.classList.toggle('is-end', currentIdx === 0);
+        nextBtn.classList.toggle('is-end', currentIdx === total - 1);
+        for (let i = 0; i < dots.length; i++) {
+          dots[i].classList.toggle('active', i === currentIdx);
+        }
+      };
+
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'mnews-dot' + (i === 0 ? ' active' : '');
+        dot.setAttribute('aria-label', `${i + 1} / ${total}`);
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          goToSlide(i);
+        });
+        dotsWrap.appendChild(dot);
+        dots.push(dot);
+      }
+
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goToSlide(currentIdx - 1);
+      });
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goToSlide(currentIdx + 1);
+      });
+
+      // 터치 좌우 스와이프 및 마우스 드래그 제스처 지원
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let isDragging = false;
+      let activePtrId = null;
+
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.mnews-nav-btn')) return;
+        activePtrId = e.pointerId;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        isDragging = true;
+      });
+      viewport.addEventListener('pointerup', (e) => {
+        if (!isDragging || e.pointerId !== activePtrId) return;
+        isDragging = false;
+        activePtrId = null;
+        const dx = e.clientX - dragStartX;
+        const dy = e.clientY - dragStartY;
+        if (Math.abs(dx) >= 34 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          if (dx < 0) goToSlide(currentIdx + 1);
+          else goToSlide(currentIdx - 1);
+        }
+      });
+      viewport.addEventListener('pointercancel', () => {
+        isDragging = false;
+        activePtrId = null;
+      });
+
+      mediaWrap.appendChild(dotsWrap);
+    }
+
+    return mediaWrap;
+  }
+
+  function renderFeed(posts) {
+    const feedEl = document.getElementById('mnews-feed-scroll');
+    const headTitleEl = document.getElementById('mnews-modal-title');
+    if (headTitleEl) {
+      headTitleEl.textContent = L('물섬 소식', 'Mulseom News', '水の島ニュース');
+    }
+    if (!feedEl) return;
+    feedEl.innerHTML = '';
+
+    if (!Array.isArray(posts) || posts.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mnews-empty';
+      empty.textContent = L(
+        '아직 등록된 새로운 바다 소식이 없어요.',
+        'No ocean update posts yet.',
+        'まだ新しいお知らせはありません。'
+      );
+      feedEl.appendChild(empty);
+      return;
+    }
+
+    const lang = getLang();
+    posts.forEach((post) => {
+      const article = document.createElement('article');
+      article.className = 'mnews-post';
+
+      const meta = document.createElement('div');
+      meta.className = 'mnews-post-meta';
+
+      const authorRow = document.createElement('div');
+      authorRow.className = 'mnews-author-row';
+
+      const avatar = document.createElement('span');
+      avatar.className = 'mnews-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3.2c-3.4 4.3-6 7.4-6 10.6a6 6 0 0 0 12 0c0-3.2-2.6-6.3-6-10.6z"></path></svg>';
+
+      const authorName = document.createElement('strong');
+      authorName.className = 'mnews-author-name title-font';
+      authorName.textContent = L('물섬 · 새 소식', 'MULSEOM · News', '水の島 · お知らせ');
+
+      authorRow.appendChild(avatar);
+      authorRow.appendChild(authorName);
+      meta.appendChild(authorRow);
+
+      if (post.date) {
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'mnews-post-date';
+        dateSpan.textContent = String(post.date);
+        meta.appendChild(dateSpan);
+      }
+      article.appendChild(meta);
+
+      const titleTxt = String(
+        (lang === 'en' && post.titleEn) ? post.titleEn
+        : (lang === 'ja' && post.titleJa) ? post.titleJa
+        : (post.title || '')
+      ).trim();
+
+      const bodyTxt = String(
+        (lang === 'en' && post.bodyEn) ? post.bodyEn
+        : (lang === 'ja' && post.bodyJa) ? post.bodyJa
+        : (post.body || '')
+      ).trim();
+
+      const carouselEl = buildCarouselElement(post.images, titleTxt);
+      if (carouselEl) {
+        article.appendChild(carouselEl);
+      }
+
+      if (titleTxt) {
+        const h3 = document.createElement('h3');
+        h3.className = 'mnews-title title-font';
+        h3.textContent = titleTxt;
+        article.appendChild(h3);
+      }
+
+      if (bodyTxt) {
+        const p = document.createElement('p');
+        p.className = 'mnews-body';
+        p.textContent = bodyTxt;
+        article.appendChild(p);
+      }
+
+      if (post.action && typeof post.action === 'object' && post.action.target) {
+        const actLabel = String(
+          (lang === 'en' && post.action.labelEn) ? post.action.labelEn
+          : (lang === 'ja' && post.action.labelJa) ? post.action.labelJa
+          : (post.action.label || L('바로 가기', 'Explore', '開く'))
+        ).trim();
+        if (actLabel) {
+          const actBtn = document.createElement('button');
+          actBtn.type = 'button';
+          actBtn.className = 'mnews-action-btn title-font';
+          actBtn.textContent = `${actLabel} ›`;
+          actBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
+              appRef.sound.ensureReady();
+              appRef.sound.playPop();
+            }
+            runPostAction(post.action);
+          });
+          article.appendChild(actBtn);
+        }
+      }
+
+      feedEl.appendChild(article);
+    });
+  }
+
+  async function openModal(options) {
+    const opts = options || {};
+    const modal = document.getElementById('mulseom-news-modal');
+    if (!modal) return false;
+
+    if (appRef && typeof appRef._closeQuickTalkPopover === 'function') {
+      appRef._closeQuickTalkPopover();
+    }
+
+    const posts = await loadPosts(Boolean(opts.reload));
+    if (opts.onlyIfUnread && !hasUnreadLatest(posts)) {
+      return false;
+    }
+
+    renderFeed(posts);
+    const feedEl = document.getElementById('mnews-feed-scroll');
+    if (feedEl) feedEl.scrollTop = 0;
+
+    modal.classList.remove('hidden');
+    markLatestAsRead();
+
+    if (!opts.silent && appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
+      appRef.sound.ensureReady();
+      appRef.sound.playPop();
+    }
+    return true;
+  }
+
+  function closeModal(silent) {
+    const modal = document.getElementById('mulseom-news-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    markLatestAsRead();
+    if (!silent && appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
+      appRef.sound.ensureReady();
+      appRef.sound.playPop();
+    }
+  }
+
+  function scheduleAutoOpenCheck(delayMs) {
+    if (autoOpenAttempted) return;
+    if (autoOpenTimer) clearTimeout(autoOpenTimer);
+    autoOpenTimer = setTimeout(async () => {
+      autoOpenTimer = null;
+      if (autoOpenAttempted) return;
+      const posts = await loadPosts(false);
+      if (!hasUnreadLatest(posts)) {
+        autoOpenAttempted = true;
+        return;
+      }
+      if (isAnyBlockingScreenActive()) {
+        // 옷장·첫 시작 캐릭터 생성 중이면 완료 후 열리도록 잠시 뒤 재확인
+        scheduleAutoOpenCheck(1400);
+        return;
+      }
+      autoOpenAttempted = true;
+      openModal({ onlyIfUnread: true, silent: true });
+    }, typeof delayMs === 'number' ? delayMs : 900);
+  }
+
+  function bindEvents() {
+    const modal = document.getElementById('mulseom-news-modal');
+    const closeBtn = document.getElementById('mnews-close-btn');
+    const accountNewsBtn = document.getElementById('account-open-news-btn');
+    const accountInfoNewsBtn = document.getElementById('account-info-news-btn');
+
+    if (modal && !modal._mnewsBound) {
+      modal._mnewsBound = true;
+      modal.addEventListener('pointerdown', (e) => e.stopPropagation());
+      modal.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.target === modal) {
+          closeModal(false);
+        }
+      });
+    }
+    if (closeBtn && !closeBtn._mnewsBound) {
+      closeBtn._mnewsBound = true;
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeModal(false);
+      });
+    }
+    const handleOpenFromAccount = (e) => {
+      if (e) e.stopPropagation();
+      const accModal = document.getElementById('account-modal');
+      if (accModal) accModal.classList.add('hidden');
+      openModal({ reload: true, silent: false });
+    };
+    if (accountNewsBtn && !accountNewsBtn._mnewsBound) {
+      accountNewsBtn._mnewsBound = true;
+      accountNewsBtn.addEventListener('click', handleOpenFromAccount);
+    }
+    if (accountInfoNewsBtn && !accountInfoNewsBtn._mnewsBound) {
+      accountInfoNewsBtn._mnewsBound = true;
+      accountInfoNewsBtn.addEventListener('click', handleOpenFromAccount);
+    }
+  }
+
+  window.Game = window.Game || {};
+  window.Game.MulseomNews = {
+    init(app) {
+      appRef = app || window.oceanApp || null;
+      bindEvents();
+      loadPosts(false).then(() => {
+        syncUnreadIndicators();
+        const runEntryAutoOpen = () => scheduleAutoOpenCheck(900);
+        if (window.Game && window.Game.CinematicIntro && typeof window.Game.CinematicIntro.runAfterEnter === 'function') {
+          window.Game.CinematicIntro.runAfterEnter(runEntryAutoOpen);
+        } else {
+          runEntryAutoOpen();
+        }
+      });
+    },
+    open: (opts) => openModal(opts),
+    close: (silent) => closeModal(silent),
+    syncBadges: () => syncUnreadIndicators(),
+    tryAutoOpenOnBoot: () => scheduleAutoOpenCheck(900)
+  };
+})();
