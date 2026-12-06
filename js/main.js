@@ -3799,6 +3799,9 @@ class OceanMetaverseApp {
     }
 
     const prevSpaceForStage = this.activeSpace;
+    if (prevSpaceForStage && prevSpaceForStage !== next && this.isLyingOnTowel) {
+      this.toggleBeachTowelRest(true, true);
+    }
     const usePublicStaging = Boolean(next === 'public' && prevSpaceForStage && prevSpaceForStage !== 'public');
     this._publicStageSeq = (this._publicStageSeq || 0) + 1;
     const stageSeq = this._publicStageSeq;
@@ -4134,9 +4137,19 @@ class OceanMetaverseApp {
       decoBar.classList.toggle('hidden', !isDecorating);
     }
 
+    const isBeachLandForTowel = this.waterState === 'land' && (next === 'public' || next === 'my_sanctuary') && !isDecorating;
+    const hideTowelForSanctuarySeat = Boolean(next === 'my_sanctuary' && this.isPlayerResting && this.restingAtSanctuary);
+    const shellLetterBtn = document.getElementById('shell-letter-btn');
+    if (shellLetterBtn) {
+      shellLetterBtn.classList.toggle('hidden', next !== 'public');
+    }
+    const beachTowelBtn = document.getElementById('beach-towel-btn');
+    if (beachTowelBtn) {
+      beachTowelBtn.classList.toggle('hidden', hideTowelForSanctuarySeat);
+    }
     const sandBar = document.getElementById('sand-play-bar');
     if (sandBar) {
-      sandBar.classList.toggle('hidden', !(this.waterState === 'land' && next === 'public' && !isDecorating));
+      sandBar.classList.toggle('hidden', !isBeachLandForTowel || (next === 'my_sanctuary' && hideTowelForSanctuarySeat));
     }
 
     const isRidingCreatureNow = Boolean(
@@ -4471,6 +4484,9 @@ class OceanMetaverseApp {
     this.sound.ensureReady();
     if (this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true, true);
+    }
+    if (this.isLyingOnTowel) {
+      this.toggleBeachTowelRest(true, true);
     }
     this._standUpFromHotSpring(false);
     if (this.visitingNeighborSanctuary) {
@@ -6313,6 +6329,20 @@ class OceanMetaverseApp {
         sandTowelBtn.classList.toggle('active', Boolean(active));
       }
     };
+    if (this.activeSpace === 'my_sanctuary') {
+      const sandBarEl = document.getElementById('sand-play-bar');
+      const shellLetterBtnEl = document.getElementById('shell-letter-btn');
+      if (shellLetterBtnEl) shellLetterBtnEl.classList.add('hidden');
+      const hideTowelInSanct = Boolean(
+        this.waterState !== 'land' ||
+        this.isSanctuaryDecorating ||
+        (this.isPlayerResting && this.restingAtSanctuary)
+      );
+      if (sandTowelBtn) sandTowelBtn.classList.toggle('hidden', hideTowelInSanct);
+      if (sandBarEl) sandBarEl.classList.toggle('hidden', hideTowelInSanct);
+    } else if (sandTowelBtn && sandTowelBtn.classList.contains('hidden')) {
+      sandTowelBtn.classList.remove('hidden');
+    }
 
     const isDiet = mulseomFeatureOn('uiDietV443');
     if (this.isSittingOnSunkenBow) {
@@ -6357,10 +6387,10 @@ class OceanMetaverseApp {
     this._nearSanctuaryRestTarget = null;
     applyBtnState(sanctDockRestBtn, true);
 
-    if (this.activeSpace === 'public' && this.waterState === 'land' && this.isLyingOnTowel) {
+    if ((this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary') && this.waterState === 'land' && this.isLyingOnTowel) {
       syncSandTowelBtn(mulseomT('hud.rest_stand', null, '일어나기'), true);
       const sandBar = document.getElementById('sand-play-bar');
-      const hasPublicDockStandBtn = Boolean(sandBar && !sandBar.classList.contains('hidden') && sandTowelBtn);
+      const hasPublicDockStandBtn = Boolean(sandBar && !sandBar.classList.contains('hidden') && sandTowelBtn && !sandTowelBtn.classList.contains('hidden'));
       if (this.observingCreature || (isDiet && hasPublicDockStandBtn)) {
         applyBtnState(btn, true);
       } else {
@@ -31115,10 +31145,26 @@ class OceanMetaverseApp {
       return;
     }
 
-    if (this.isWardrobeOpen || this.waterState === 'underwater' || this.activeSpace !== 'public') return;
-    const onIceNow = Boolean(this._onFloatingIceberg || (this.world && this.world.isOnIceberg && this.world.isOnIceberg(this.playerPos.x, this.playerPos.z)));
+    if (this.isPlayerResting && this.restingAtSanctuary && !this.isLyingOnTowel) {
+      this._standUpFromHotSpring(!silent);
+      if (forceStand) return;
+    }
+
+    if (
+      this.isWardrobeOpen ||
+      this.isSanctuaryDecorating ||
+      this.waterState === 'underwater' ||
+      (this.activeSpace !== 'public' && this.activeSpace !== 'my_sanctuary')
+    ) {
+      return;
+    }
+    const onIceNow = Boolean(
+      this.activeSpace === 'public' &&
+      (this._onFloatingIceberg || (this.world && this.world.isOnIceberg && this.world.isOnIceberg(this.playerPos.x, this.playerPos.z)))
+    );
     if (this.waterState !== 'land') {
-      if (onIceNow || Math.hypot(this.playerPos.x, this.playerPos.z) <= 21.2) {
+      const maxShoreR = this.activeSpace === 'my_sanctuary' ? 9.2 : 21.2;
+      if (onIceNow || Math.hypot(this.playerPos.x, this.playerPos.z) <= maxShoreR) {
         this._setWaterState('land');
         if (onIceNow) this._onFloatingIceberg = true;
       } else {
@@ -41804,8 +41850,41 @@ class OceanMetaverseApp {
         ? this.world.findNearestPublicSunbed(pos.x, pos.z, 1.65)
         : null;
 
-      if (isRemoteLie && !onPublicBed && this.activeSpace === 'public' && this.world && typeof this.world.createRemoteBeachTowel === 'function') {
+      let onSanctuaryLieBed = false;
+      if (
+        isRemoteLie &&
+        this.activeSpace === 'my_sanctuary' &&
+        this.world &&
+        Array.isArray(this.world.placedSanctuaryDecors) &&
+        typeof this.world.getSanctuaryRestDescriptor === 'function'
+      ) {
+        const gYHere = this.world.getGroundHeight(pos.x, pos.z, 'my_sanctuary');
+        if (Number.isFinite(st.y) && st.y > gYHere + 0.14) {
+          onSanctuaryLieBed = true;
+        } else {
+          for (let di = 0; di < this.world.placedSanctuaryDecors.length; di++) {
+            const pd = this.world.placedSanctuaryDecors[di];
+            if (!pd) continue;
+            if (Math.hypot((pd.x || 0) - pos.x, (pd.z || 0) - pos.z) > 2.2) continue;
+            const rDesc = this.world.getSanctuaryRestDescriptor(pd, pos.x, pos.z);
+            if (rDesc && rDesc.mode === 'lie') {
+              onSanctuaryLieBed = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (
+        isRemoteLie &&
+        !onPublicBed &&
+        !onSanctuaryLieBed &&
+        (this.activeSpace === 'public' || this.activeSpace === 'my_sanctuary') &&
+        this.world &&
+        typeof this.world.createRemoteBeachTowel === 'function'
+      ) {
         const onIceberg = Boolean(
+          this.activeSpace === 'public' &&
           typeof this.world.isOnIceberg === 'function' &&
           typeof this.world.getIcebergSurfaceY === 'function' &&
           this.world.isOnIceberg(pos.x, pos.z)
@@ -49762,18 +49841,8 @@ class OceanMetaverseApp {
           }
           const aura = cs.userData.msgAura;
           if (aura && aura.visible && aura.userData && aura.userData.noteOrb) {
-            const bob = Math.abs(Math.sin(elapsed * 2.6 + i * 0.7)) * 0.065;
-            aura.userData.noteOrb.position.y = 0.34 + bob;
-            aura.userData.noteOrb.rotation.y += dt * 1.5;
-            const spks = aura.userData.sparkles;
-            if (spks && spks.length) {
-              for (let si = 0; si < spks.length; si++) {
-                const sp = spks[si];
-                const bs = (sp.userData && sp.userData.baseScale) || 1.0;
-                const pulse = (0.75 + 0.35 * Math.sin(elapsed * 5.2 + i * 1.7 + si * 2.1)) * bs;
-                sp.scale.set(pulse, pulse * 1.45, pulse);
-              }
-            }
+            aura.userData.noteOrb.position.y = 0.42 + Math.sin(elapsed * 2.5 + i * 0.7) * 0.04;
+            aura.userData.noteOrb.rotation.y += dt * 1.4;
           }
         }
       }
