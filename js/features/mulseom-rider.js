@@ -5395,71 +5395,75 @@
   // ---------------------------------------------------------------------------
   const WILD_ECOSYSTEM_BLUEPRINT = [
     // =========================================================================
-    // [1구간 & 대기실 · 살구·벚꽃 산호 화원] — 여백 있게 정돈된 상공 가오리·돌고래·해파리 (총 48개체)
+    // [1구간 & 대기실 · 햇살 에메랄드 산호 여울] — 아기자기한 산호초 소형 열대어와 부드러운 가오리·돌고래
     // =========================================================================
-    { id: 'clownfish', u: 0.022, lat: -5.8, yOff: -0.6, mode: 'orbit', radius: 2.3, speed: 0.95, scaleMul: 1.38 },
-    { id: 'bluetang', u: 0.028, lat: 5.4, yOff: -0.4, mode: 'orbit', radius: 2.8, speed: 1.05, scaleMul: 1.32 },
-    { id: 'moonjelly', u: 0.042, lat: -5.8, yOff: 5.6, mode: 'hover', radius: 1.4, speed: 0.44, scaleMul: 1.32 },
-    { id: 'spottedeagle', u: 0.060, lat: -2.2, yOff: 5.4, mode: 'glide_across', spanLat: 9.6, speed: 0.38, scaleMul: 1.30, phase: 0.35 },
-    { id: 'spottedeagle', u: 0.066, lat: -0.4, yOff: 6.3, mode: 'glide_across', spanLat: 9.6, speed: 0.38, scaleMul: 1.12, phase: 0.55 },
-    { id: 'greenturtle', u: 0.082, lat: 3.4, yOff: 3.8, mode: 'glide_across', spanLat: 7.6, speed: 0.36, scaleMul: 1.30, phase: 1.20 },
-    { id: 'pink_sakura_dolphin', u: 0.098, lat: 7.2, yOff: 5.6, mode: 'cruise', cruiseU: 0.052, speed: 0.34, scaleMul: 1.15, phase: 0.25 },
-    { id: 'jellyfish', u: 0.110, lat: -6.8, yOff: 6.4, mode: 'hover', radius: 1.5, speed: 0.42, scaleMul: 1.28 },
-    { id: 'manta', u: 0.122, lat: 1.5, yOff: 7.4, mode: 'glide_across', spanLat: 11.2, speed: 0.28, scaleMul: 1.18, phase: 2.10 },
+    { id: 'clownfish', u: 0.022, lat: -5.6, yOff: -0.5, mode: 'orbit', radius: 2.4, speed: 0.92, scaleMul: 1.32 },
+    { id: 'bluetang', u: 0.028, lat: 5.4, yOff: -0.4, mode: 'orbit', radius: 2.8, speed: 0.98, scaleMul: 1.28 },
+    { id: 'butterfly', u: 0.036, lat: -6.2, yOff: 0.4, mode: 'orbit', radius: 2.5, speed: 0.88, scaleMul: 1.30 },
+    { id: 'moonjelly', u: 0.045, lat: -5.8, yOff: 5.6, mode: 'hover', radius: 1.4, speed: 0.42, scaleMul: 1.28 },
+    { id: 'spottedeagle', u: 0.062, lat: -1.8, yOff: 5.5, mode: 'glide_across', spanLat: 8.8, speed: 0.30, scaleMul: 1.22, phase: 0.35 },
+    { id: 'spottedeagle', u: 0.068, lat: 0.4, yOff: 6.4, mode: 'glide_across', spanLat: 8.8, speed: 0.30, scaleMul: 1.06, phase: 0.52 },
+    { id: 'greenturtle', u: 0.084, lat: 4.2, yOff: 3.8, mode: 'glide_across', spanLat: 7.2, speed: 0.28, scaleMul: 1.22, phase: 1.20 },
+    { id: 'pink_sakura_dolphin', u: 0.100, lat: 11.5, yOff: 5.4, mode: 'cruise', alongR: 18.0, latR: 5.6, speed: 0.52, scaleMul: 1.06, phase: 2.80 },
+    { id: 'jellyfish', u: 0.112, lat: -6.8, yOff: 6.2, mode: 'hover', radius: 1.5, speed: 0.40, scaleMul: 1.24 },
+    { id: 'manta', u: 0.124, lat: 1.5, yOff: 7.2, mode: 'glide_across', spanLat: 9.8, speed: 0.24, scaleMul: 1.08, phase: 2.10 },
 
     // =========================================================================
-    // [2구간 · 수중 분수 원형 산호섬] — 과밀함 없이 여유롭게 유영하는 라군 상공 생물들
+    // [2구간 · 고대 수중 유적과 분수섬] — 유려하게 원을 그리며 유영하는 라군 물고기·돌고래·원경 고래상어
     // =========================================================================
-    { id: 'greenturtle', u: 0.165, lat: -4.0, yOff: 3.6, mode: 'cruise', cruiseU: 0.048, speed: 0.26, scaleMul: 1.30, phase: 0.40 },
-    { id: 'moonjelly', u: 0.190, lat: 6.8, yOff: 6.2, mode: 'hover', radius: 1.5, speed: 0.42, scaleMul: 1.30 },
-    { id: 'indo_dolphin', u: 0.215, lat: 6.2, yOff: 5.4, mode: 'cruise', cruiseU: 0.056, speed: 0.36, scaleMul: 1.22, phase: 1.10 },
-    { id: 'indo_dolphin', u: 0.221, lat: 8.0, yOff: 6.2, mode: 'cruise', cruiseU: 0.056, speed: 0.36, scaleMul: 1.08, phase: 1.25 },
-    { id: 'spottedeagle', u: 0.252, lat: -1.4, yOff: 5.8, mode: 'glide_across', spanLat: 10.0, speed: 0.38, scaleMul: 1.30, phase: 0.65 },
-    { id: 'spottedeagle', u: 0.259, lat: 0.8, yOff: 6.7, mode: 'glide_across', spanLat: 10.0, speed: 0.38, scaleMul: 1.14, phase: 0.84 },
-    { id: 'whaleshark', u: 0.288, lat: -12.0, yOff: 8.8, mode: 'cruise', cruiseU: 0.068, speed: 0.17, scaleMul: 1.20, phase: 1.50 },
-    { id: 'beluga', u: 0.312, lat: 8.0, yOff: 5.6, mode: 'cruise', cruiseU: 0.056, speed: 0.28, scaleMul: 1.18, phase: 2.20 },
-    { id: 'jellyfish', u: 0.342, lat: -6.4, yOff: 6.6, mode: 'hover', radius: 1.5, speed: 0.40, scaleMul: 1.28 },
-    { id: 'manta', u: 0.376, lat: 2.2, yOff: 6.8, mode: 'glide_across', spanLat: 10.6, speed: 0.30, scaleMul: 1.20, phase: 1.85 },
-    { id: 'spottedseal', u: 0.406, lat: -4.2, yOff: 2.8, mode: 'cruise', cruiseU: 0.045, speed: 0.30, scaleMul: 1.26 },
-    { id: 'starlight_narwhal', u: 0.432, lat: 8.2, yOff: 6.0, mode: 'cruise', cruiseU: 0.055, speed: 0.28, scaleMul: 1.16 },
+    { id: 'jejudamselfish', u: 0.158, lat: 5.8, yOff: -0.2, mode: 'orbit', radius: 2.6, speed: 0.96, scaleMul: 1.35 },
+    { id: 'greenturtle', u: 0.172, lat: -9.5, yOff: 3.6, mode: 'cruise', alongR: 15.0, latR: 5.0, speed: 0.42, scaleMul: 1.22, phase: 0.30 },
+    { id: 'moonjelly', u: 0.192, lat: 6.8, yOff: 6.0, mode: 'hover', radius: 1.4, speed: 0.40, scaleMul: 1.26 },
+    { id: 'indo_dolphin', u: 0.218, lat: 12.2, yOff: 5.2, mode: 'cruise', alongR: 19.5, latR: 6.0, speed: 0.55, scaleMul: 1.08, phase: 2.90 },
+    { id: 'indo_dolphin', u: 0.224, lat: 14.0, yOff: 6.0, mode: 'cruise', alongR: 19.5, latR: 6.0, speed: 0.55, scaleMul: 0.96, phase: 3.05 },
+    { id: 'spottedeagle', u: 0.254, lat: -1.2, yOff: 5.8, mode: 'glide_across', spanLat: 9.2, speed: 0.28, scaleMul: 1.22, phase: 0.65 },
+    { id: 'butterfly', u: 0.272, lat: 6.2, yOff: 0.2, mode: 'orbit', radius: 2.7, speed: 0.90, scaleMul: 1.32 },
+    { id: 'whaleshark', u: 0.292, lat: -27.5, yOff: 8.6, mode: 'majestic_arc', alongR: 40.0, latR: 16.5, speed: 0.15, scaleMul: 0.92, phase: 0.20 },
+    { id: 'beluga', u: 0.316, lat: 12.6, yOff: 5.4, mode: 'cruise', alongR: 18.5, latR: 5.8, speed: 0.46, scaleMul: 1.04, phase: 2.85 },
+    { id: 'jellyfish', u: 0.344, lat: -6.4, yOff: 6.4, mode: 'hover', radius: 1.5, speed: 0.38, scaleMul: 1.24 },
+    { id: 'manta', u: 0.378, lat: 2.0, yOff: 6.6, mode: 'glide_across', spanLat: 9.6, speed: 0.25, scaleMul: 1.10, phase: 1.85 },
+    { id: 'spottedseal', u: 0.408, lat: -9.8, yOff: 2.8, mode: 'cruise', alongR: 14.5, latR: 4.8, speed: 0.48, scaleMul: 1.20, phase: 0.25 },
+    { id: 'starlight_narwhal', u: 0.434, lat: 13.0, yOff: 5.8, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.45, scaleMul: 1.02, phase: 2.95 },
 
     // =========================================================================
-    // [3구간 · 푸른 수정 유빙과 미역 협곡] — 물속을 총알처럼 나는 황제펭귄·바위뛰기펭귄 + 고래상어·혹등고래!
+    // [3구간 · 푸른 수정 유빙과 미역 협곡] — 수평 유선형으로 물살을 가르는 펭귄과 열대어·원경 혹등고래
     // =========================================================================
-    { id: 'emperorpenguin', u: 0.474, lat: -3.4, yOff: 3.6, mode: 'glide_across', spanLat: 7.5, speed: 0.52, scaleMul: 1.45, phase: 0.25 },
-    { id: 'rockhopperpenguin', u: 0.482, lat: -1.8, yOff: 4.3, mode: 'glide_across', spanLat: 7.5, speed: 0.52, scaleMul: 1.48, phase: 0.45 },
-    { id: 'manta', u: 0.494, lat: 4.2, yOff: 6.2, mode: 'glide_across', spanLat: 11.0, speed: 0.30, scaleMul: 1.20, phase: 0.50 },
-    { id: 'whaleshark', u: 0.518, lat: -1.8, yOff: 7.8, mode: 'glide_across', spanLat: 11.8, speed: 0.20, scaleMul: 1.24, phase: 1.15 },
-    { id: 'emperorpenguin', u: 0.542, lat: 5.2, yOff: 3.9, mode: 'cruise', cruiseU: 0.048, speed: 0.42, scaleMul: 1.45, phase: 1.10 },
-    { id: 'commondolphin', u: 0.556, lat: -6.8, yOff: 5.2, mode: 'cruise', cruiseU: 0.058, speed: 0.38, scaleMul: 1.20, phase: 0.65 },
-    { id: 'humpback', u: 0.575, lat: 14.0, yOff: 9.0, mode: 'cruise', cruiseU: 0.072, speed: 0.18, scaleMul: 1.22, phase: 2.05 },
-    { id: 'rockhopperpenguin', u: 0.594, lat: 2.6, yOff: 4.1, mode: 'glide_across', spanLat: 7.2, speed: 0.54, scaleMul: 1.48, phase: 1.85 },
-    { id: 'bluewhale', u: 0.612, lat: -17.2, yOff: 10.8, mode: 'cruise', cruiseU: 0.078, speed: 0.15, scaleMul: 1.16, phase: 0.95 },
-    { id: 'greenturtle', u: 0.630, lat: 4.8, yOff: 3.8, mode: 'cruise', cruiseU: 0.046, speed: 0.28, scaleMul: 1.30 },
+    { id: 'emperorpenguin', u: 0.476, lat: -2.6, yOff: 3.6, mode: 'glide_across', spanLat: 7.4, speed: 0.42, scaleMul: 1.35, phase: 0.25 },
+    { id: 'rockhopperpenguin', u: 0.484, lat: -1.0, yOff: 4.3, mode: 'glide_across', spanLat: 7.4, speed: 0.42, scaleMul: 1.38, phase: 0.42 },
+    { id: 'manta', u: 0.498, lat: 3.6, yOff: 6.2, mode: 'glide_across', spanLat: 9.8, speed: 0.25, scaleMul: 1.10, phase: 0.50 },
+    { id: 'jejudamselfish', u: 0.518, lat: -5.8, yOff: 0.5, mode: 'orbit', radius: 2.8, speed: 0.98, scaleMul: 1.36 },
+    { id: 'bluetang', u: 0.524, lat: 5.8, yOff: 0.8, mode: 'orbit', radius: 2.9, speed: 0.94, scaleMul: 1.32 },
+    { id: 'emperorpenguin', u: 0.544, lat: 10.6, yOff: 3.8, mode: 'cruise', alongR: 16.5, latR: 5.2, speed: 0.58, scaleMul: 1.35, phase: 2.90 },
+    { id: 'commondolphin', u: 0.560, lat: -11.8, yOff: 5.0, mode: 'cruise', alongR: 19.5, latR: 6.0, speed: 0.56, scaleMul: 1.08, phase: 0.15 },
+    { id: 'humpback', u: 0.580, lat: 29.0, yOff: 9.2, mode: 'majestic_arc', alongR: 42.0, latR: 17.5, speed: 0.14, scaleMul: 0.90, phase: 3.00 },
+    { id: 'rockhopperpenguin', u: 0.598, lat: 2.2, yOff: 4.0, mode: 'glide_across', spanLat: 7.2, speed: 0.44, scaleMul: 1.38, phase: 1.85 },
+    { id: 'commondolphin', u: 0.614, lat: -12.4, yOff: 5.6, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.54, scaleMul: 1.05, phase: 0.45 },
+    { id: 'greenturtle', u: 0.632, lat: 10.2, yOff: 3.8, mode: 'cruise', alongR: 15.0, latR: 5.0, speed: 0.42, scaleMul: 1.22, phase: 2.85 },
 
     // =========================================================================
-    // [4구간 · 심해 생체발광 해구와 침몰 대범선] — 빗해파리·오로라 만타·유령 여왕해파리
+    // [4구간 · 심해 생체발광 해구와 침몰 대범선] — 유리 나비고기·진주 흰동가리·빗해파리·오로라 만타
     // =========================================================================
-    { id: 'combjelly', u: 0.666, lat: -5.6, yOff: 5.2, mode: 'hover', radius: 1.5, speed: 0.50, scaleMul: 1.40 },
-    { id: 'sunfish', u: 0.686, lat: -7.2, yOff: 4.6, mode: 'orbit', radius: 3.4, speed: 0.34, scaleMul: 1.16 },
-    { id: 'galaxy_dolphin', u: 0.702, lat: -7.2, yOff: 5.5, mode: 'cruise', cruiseU: 0.056, speed: 0.34, scaleMul: 1.18, phase: 0.55 },
-    { id: 'aurora_emperor_manta', u: 0.724, lat: 2.4, yOff: 6.4, mode: 'glide_across', spanLat: 11.0, speed: 0.25, scaleMul: 1.22, phase: 0.85 },
-    { id: 'aurora_emperor_manta', u: 0.732, lat: 4.6, yOff: 7.5, mode: 'glide_across', spanLat: 11.0, speed: 0.25, scaleMul: 1.06, phase: 1.05 },
-    { id: 'phantom_queen_jelly', u: 0.752, lat: -6.8, yOff: 7.2, mode: 'hover', radius: 1.6, speed: 0.38, scaleMul: 1.22 },
-    { id: 'coelacanth', u: 0.772, lat: 8.2, yOff: 2.8, mode: 'cruise', cruiseU: 0.045, speed: 0.24, scaleMul: 1.20 },
-    { id: 'combjelly', u: 0.792, lat: 5.8, yOff: 5.8, mode: 'hover', radius: 1.5, speed: 0.48, scaleMul: 1.38 },
-    { id: 'aurora_emperor_manta', u: 0.812, lat: -3.2, yOff: 6.0, mode: 'glide_across', spanLat: 10.0, speed: 0.24, scaleMul: 1.16, phase: 2.20 },
+    { id: 'combjelly', u: 0.666, lat: -5.6, yOff: 5.2, mode: 'hover', radius: 1.5, speed: 0.46, scaleMul: 1.36 },
+    { id: 'moon_glass_butterfly', u: 0.686, lat: -5.8, yOff: 1.2, mode: 'orbit', radius: 2.8, speed: 0.88, scaleMul: 1.38 },
+    { id: 'galaxy_dolphin', u: 0.704, lat: -11.8, yOff: 5.4, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.52, scaleMul: 1.08, phase: 0.25 },
+    { id: 'aurora_emperor_manta', u: 0.726, lat: 2.2, yOff: 6.4, mode: 'glide_across', spanLat: 9.8, speed: 0.23, scaleMul: 1.12, phase: 0.85 },
+    { id: 'aurora_emperor_manta', u: 0.734, lat: 4.2, yOff: 7.4, mode: 'glide_across', spanLat: 9.8, speed: 0.23, scaleMul: 0.98, phase: 1.02 },
+    { id: 'phantom_queen_jelly', u: 0.754, lat: -6.8, yOff: 7.0, mode: 'hover', radius: 1.6, speed: 0.36, scaleMul: 1.18 },
+    { id: 'pearl_clownfish', u: 0.774, lat: 6.0, yOff: 0.8, mode: 'orbit', radius: 2.6, speed: 0.92, scaleMul: 1.40 },
+    { id: 'combjelly', u: 0.794, lat: 5.8, yOff: 5.6, mode: 'hover', radius: 1.5, speed: 0.44, scaleMul: 1.34 },
+    { id: 'aurora_emperor_manta', u: 0.814, lat: -2.8, yOff: 6.0, mode: 'glide_across', spanLat: 9.4, speed: 0.23, scaleMul: 1.08, phase: 2.20 },
 
     // =========================================================================
-    // [5구간 · 에메랄드 피날레 꽃길] — 무지개 수호고래 & 벚꽃 돌고래·벨루가 마중
+    // [5구간 · 푸른 윤슬 기포 결승길] — 어색한 초대형 고래 대신 산뜻한 열대어·돌고래·알비노 거북 마중!
     // =========================================================================
-    { id: 'moonjelly', u: 0.856, lat: -6.2, yOff: 5.6, mode: 'hover', radius: 1.4, speed: 0.44, scaleMul: 1.32 },
-    { id: 'beluga', u: 0.872, lat: -8.6, yOff: 5.0, mode: 'cruise', cruiseU: 0.058, speed: 0.30, scaleMul: 1.20, phase: 0.35 },
-    { id: 'pink_sakura_dolphin', u: 0.888, lat: 8.4, yOff: 5.1, mode: 'cruise', cruiseU: 0.055, speed: 0.34, scaleMul: 1.16, phase: 1.40 },
-    { id: 'pink_sakura_dolphin', u: 0.895, lat: 10.2, yOff: 6.0, mode: 'cruise', cruiseU: 0.055, speed: 0.34, scaleMul: 1.02, phase: 1.56 },
-    { id: 'legend_rainbow_whale', u: 0.910, lat: -13.8, yOff: 9.6, mode: 'cruise', cruiseU: 0.068, speed: 0.16, scaleMul: 1.12, phase: 0.70 },
-    { id: 'manta', u: 0.922, lat: -2.4, yOff: 6.4, mode: 'glide_across', spanLat: 9.2, speed: 0.28, scaleMul: 1.16, phase: 0.90 },
-    { id: 'albino_sea_turtle', u: 0.936, lat: -4.6, yOff: 3.8, mode: 'glide_across', spanLat: 7.4, speed: 0.32, scaleMul: 1.20 }
+    { id: 'moonjelly', u: 0.856, lat: -6.2, yOff: 5.4, mode: 'hover', radius: 1.4, speed: 0.42, scaleMul: 1.28 },
+    { id: 'pearl_clownfish', u: 0.866, lat: -5.6, yOff: 0.2, mode: 'orbit', radius: 2.5, speed: 0.95, scaleMul: 1.36 },
+    { id: 'beluga', u: 0.876, lat: -12.4, yOff: 5.0, mode: 'cruise', alongR: 18.0, latR: 5.6, speed: 0.46, scaleMul: 1.05, phase: 0.20 },
+    { id: 'pink_sakura_dolphin', u: 0.890, lat: 12.2, yOff: 5.0, mode: 'cruise', alongR: 18.5, latR: 5.8, speed: 0.52, scaleMul: 1.06, phase: 2.90 },
+    { id: 'butterfly', u: 0.904, lat: 5.8, yOff: 0.4, mode: 'orbit', radius: 2.7, speed: 0.92, scaleMul: 1.34 },
+    { id: 'bluetang', u: 0.912, lat: -5.8, yOff: 0.5, mode: 'orbit', radius: 2.7, speed: 0.96, scaleMul: 1.32 },
+    { id: 'manta', u: 0.924, lat: -2.2, yOff: 6.2, mode: 'glide_across', spanLat: 8.8, speed: 0.25, scaleMul: 1.08, phase: 0.90 },
+    { id: 'albino_sea_turtle', u: 0.936, lat: 3.8, yOff: 3.8, mode: 'glide_across', spanLat: 7.2, speed: 0.28, scaleMul: 1.16, phase: 1.65 }
   ];
 
   function spawnSingleWildCreatureByIndex(i) {
@@ -5522,13 +5526,14 @@
       sideZ: side.z,
       radius: bp.radius || 2.5,
       spanLat: bp.spanLat || 8.0,
+      spanAlong: bp.spanAlong || Math.max(8.5, (bp.spanLat || 8.0) * 0.94),
+      alongR: bp.alongR || 18.0,
+      latR: bp.latR || 5.6,
       cruiseU: bp.cruiseU || 0.05,
       speed: bp.speed || 0.5,
+      dirSign: bp.lat >= 0 ? -1 : 1,
       phase: typeof bp.phase === 'number' ? bp.phase : (i * 1.73),
-      tailPhaseAcc: i * 1.3,
-      prevX: anchorX,
-      prevY: anchorY,
-      prevZ: anchorZ
+      tailPhaseAcc: i * 1.3
     });
   }
 
@@ -5579,11 +5584,15 @@
     const sh = actor.spec.shape;
 
     if (actor.isCetacean) {
-      if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = Math.sin(t - 0.55) * 0.18;
-      if (anim.tailTipBone) anim.tailTipBone.rotation.x = Math.sin(t - 1.15) * 0.24;
-      if (anim.tailPivot) anim.tailPivot.rotation.x = Math.sin(t - 1.75) * 0.30;
+      const isDolphinLike = sh === 'dolphin' || sh === 'porpoise';
+      if (isDolphinLike && anim.headPivot) {
+        anim.headPivot.rotation.x = -Math.sin(t + 0.30) * 0.065;
+      }
+      if (anim.pedunclePivot) anim.pedunclePivot.rotation.x = Math.sin(t - 0.55) * (isDolphinLike ? 0.22 : 0.15);
+      if (anim.tailTipBone) anim.tailTipBone.rotation.x = Math.sin(t - 1.15) * (isDolphinLike ? 0.28 : 0.19);
+      if (anim.tailPivot) anim.tailPivot.rotation.x = Math.sin(t - 1.75) * (isDolphinLike ? 0.32 : 0.26);
       if (anim.finL && anim.finR) {
-        const fz = 0.16 + Math.sin(t * 0.5) * 0.06;
+        const fz = 0.16 + Math.sin(t * 0.5) * 0.055;
         anim.finL.rotation.z = fz;
         anim.finR.rotation.z = -fz;
       }
@@ -5594,18 +5603,26 @@
           anim.tailPivot.rotation.x = Math.sin(t - 1.25) * 0.28;
         } else if (sh === 'manta' || sh === 'ray') {
           anim.tailPivot.rotation.y = Math.sin(t * 0.6 - 0.8) * 0.08;
+        } else if (sh === 'penguin') {
+          anim.tailPivot.rotation.x = Math.sin(t * 1.2) * 0.10;
         } else {
           anim.tailPivot.rotation.y = Math.sin(t) * 0.28;
         }
       }
       if (anim.finL && anim.finR) {
-        if (sh === 'manta' || sh === 'ray') {
-          const flap = Math.sin(t * 0.62) * (sh === 'manta' ? 0.26 : 0.19);
-          const pitch = Math.cos(t * 0.62) * 0.06;
+        if (sh === 'penguin') {
+          const strokePhase = t * 1.45;
+          const flap = Math.sin(strokePhase) * 0.54;
+          const feather = Math.cos(strokePhase) * 0.20;
+          anim.finL.rotation.set(-1.50 + feather, -flap, 0.14);
+          anim.finR.rotation.set(-1.50 + feather, flap, -0.14);
+        } else if (sh === 'manta' || sh === 'ray') {
+          const flap = Math.sin(t * 0.62) * (sh === 'manta' ? 0.24 : 0.18);
+          const pitch = Math.cos(t * 0.62) * 0.05;
           anim.finL.rotation.set(pitch, 0, flap);
           anim.finR.rotation.set(pitch, 0, -flap);
           if (anim.wingTipL && anim.wingTipR) {
-            const tip = Math.sin(t * 0.62 - 0.92) * (sh === 'manta' ? 0.25 : 0.18);
+            const tip = Math.sin(t * 0.62 - 0.92) * (sh === 'manta' ? 0.22 : 0.16);
             anim.wingTipL.rotation.z = tip;
             anim.wingTipR.rotation.z = -tip;
           }
@@ -5643,8 +5660,7 @@
     }
     if (!wildMarineActors || wildMarineActors.length === 0) return;
 
-    const visSq = 152 * 152;
-    const sampleLast = Math.max(1, trackSamples.length - 1);
+    const visSq = 205 * 205;
 
     for (let i = 0; i < wildMarineActors.length; i++) {
       const a = wildMarineActors[i];
@@ -5657,58 +5673,76 @@
       let nx = a.anchorX;
       let ny = a.anchorY;
       let nz = a.anchorZ;
+      let vx = 0;
+      let vy = 0;
+      let vz = 0;
+      let turnRate = 0;
 
+      // 정수 반올림(Math.round) 계단 현상 및 팔자(8자) 급회전을 100% 제거하고, 전 개체에 무한 미분 가능(C∞) 해석적 위치·접선 속도 적용!
       if (a.mode === 'orbit') {
         const ang = elapsed * a.speed + a.phase;
-        const r2 = a.radius * (0.85 + 0.15 * Math.sin(ang * 2.0));
-        nx = a.anchorX + Math.cos(ang) * r2;
-        nz = a.anchorZ + Math.sin(ang) * r2;
-        ny = a.anchorY + Math.sin(elapsed * 1.4 + a.phase) * 0.28;
+        const rx = a.radius;
+        const rz = a.radius * 0.88;
+        nx = a.anchorX + Math.cos(ang) * rx;
+        nz = a.anchorZ + Math.sin(ang) * rz;
+        ny = a.anchorY + Math.sin(ang * 1.5) * 0.22;
+        vx = -Math.sin(ang) * rx * a.speed;
+        vz = Math.cos(ang) * rz * a.speed;
+        vy = Math.cos(ang * 1.5) * 0.33 * a.speed;
+        turnRate = -a.speed;
       } else if (a.mode === 'hover') {
-        nx = a.anchorX + Math.sin(elapsed * a.speed + a.phase) * a.radius;
-        nz = a.anchorZ + Math.cos(elapsed * a.speed * 0.8 + a.phase) * a.radius;
-        ny = a.anchorY + Math.sin(elapsed * 1.15 + a.phase) * 0.52;
+        nx = a.anchorX + Math.sin(elapsed * a.speed + a.phase) * (a.radius * 0.55);
+        nz = a.anchorZ + Math.cos(elapsed * a.speed * 0.82 + a.phase) * (a.radius * 0.55);
+        ny = a.anchorY + Math.sin(elapsed * 1.08 + a.phase) * 0.48;
       } else if (a.mode === 'glide_across') {
-        const cyc = elapsed * a.speed + a.phase;
-        const curLat = a.baseLat + Math.sin(cyc) * a.spanLat;
-        const alongWave = Math.cos(cyc * 0.5) * 6.5;
-        nx = (a.anchorX - a.sideX * a.baseLat) + a.sideX * curLat + a.tanX * alongWave;
-        nz = (a.anchorZ - a.sideZ * a.baseLat) + a.sideZ * curLat + a.tanZ * alongWave;
-        ny = a.anchorY + Math.sin(cyc * 1.3) * 0.45;
-      } else if (a.mode === 'cruise') {
-        const prog = ((elapsed * a.speed * 0.12 + a.phase * 0.1) % 1.0 + 1.0) % 1.0;
-        const pingPong = prog < 0.5 ? (prog * 2.0) : (2.0 - prog * 2.0);
-        const curU = clamp(a.baseU - a.cruiseU * 0.5 + pingPong * a.cruiseU, 0.01, 0.98);
-        const sIdx = clamp(Math.round(curU * sampleLast), 0, sampleLast);
-        const smp = trackSamples[sIdx];
-        const sSideX = -smp.horizTan.z;
-        const sSideZ = smp.horizTan.x;
-        const swayLat = a.baseLat + Math.sin(elapsed * 0.65 + a.phase) * 1.4;
-        nx = smp.pt.x + sSideX * swayLat;
-        nz = smp.pt.z + sSideZ * swayLat;
-        ny = clamp(smp.pt.y + a.baseYOff + Math.sin(elapsed * 1.2 + a.phase) * 0.42, -14.5, 14.0);
+        const dirSgn = (i % 2 === 0) ? 1 : -1;
+        const th = elapsed * a.speed * dirSgn + a.phase;
+        const cLat = Math.cos(th) * a.spanLat;
+        const cAlong = Math.sin(th) * a.spanAlong;
+        nx = a.anchorX + a.sideX * cLat + a.tanX * cAlong;
+        nz = a.anchorZ + a.sideZ * cLat + a.tanZ * cAlong;
+        ny = a.anchorY + Math.sin(elapsed * a.speed * 1.25 + a.phase) * 0.36;
+
+        const dLat = -Math.sin(th) * a.spanLat * a.speed * dirSgn;
+        const dAlong = Math.cos(th) * a.spanAlong * a.speed * dirSgn;
+        vx = a.sideX * dLat + a.tanX * dAlong;
+        vz = a.sideZ * dLat + a.tanZ * dAlong;
+        vy = Math.cos(elapsed * a.speed * 1.25 + a.phase) * 0.45 * a.speed;
+        turnRate = a.speed * dirSgn;
+      } else if (a.mode === 'cruise' || a.mode === 'majestic_arc') {
+        const omega = a.mode === 'majestic_arc' ? a.speed : (a.speed * 0.42);
+        const th = elapsed * omega * a.dirSign + a.phase;
+        const cLat = Math.cos(th) * a.latR;
+        const cAlong = Math.sin(th) * a.alongR;
+        nx = a.anchorX + a.sideX * cLat + a.tanX * cAlong;
+        nz = a.anchorZ + a.sideZ * cLat + a.tanZ * cAlong;
+        ny = clamp(a.anchorY + Math.sin(elapsed * 0.85 + a.phase) * 0.34, -14.5, 14.5);
+
+        const dLat = -Math.sin(th) * a.latR * omega * a.dirSign;
+        const dAlong = Math.cos(th) * a.alongR * omega * a.dirSign;
+        vx = a.sideX * dLat + a.tanX * dAlong;
+        vz = a.sideZ * dLat + a.tanZ * dAlong;
+        vy = Math.cos(elapsed * 0.85 + a.phase) * 0.29;
+        turnRate = omega * a.dirSign;
       }
 
-      const vx = nx - a.prevX;
-      const vy = ny - a.prevY;
-      const vz = nz - a.prevZ;
-      a.prevX = nx;
-      a.prevY = ny;
-      a.prevZ = nz;
       a.root.position.set(nx, ny, nz);
 
-      const hLen = Math.hypot(vx, vz);
-      if (hLen > 0.0004 && a.mode !== 'hover') {
-        const targetYaw = Math.atan2(vx, vz);
-        const diffY = wrapAngleSigned(targetYaw - a.root.rotation.y);
-        a.root.rotation.y += diffY * Math.min(1, dt * 5.5);
-        const targetPitch = clamp(-Math.atan2(vy, hLen) * 0.65, -0.32, 0.32);
-        a.root.rotation.x += (targetPitch - a.root.rotation.x) * Math.min(1, dt * 4.5);
-        const targetRoll = clamp(-diffY * 1.8, -0.35, 0.35);
-        a.root.rotation.z += (targetRoll - a.root.rotation.z) * Math.min(1, dt * 4.5);
-      } else if (a.mode === 'hover') {
-        a.root.rotation.y += dt * 0.25;
-        a.root.rotation.z = Math.sin(elapsed * 1.1 + a.phase) * 0.08;
+      if (a.mode === 'hover') {
+        a.root.rotation.y = a.phase + elapsed * 0.22;
+        a.root.rotation.x = Math.cos(elapsed * 0.9 + a.phase) * 0.05;
+        a.root.rotation.z = Math.sin(elapsed * 1.05 + a.phase) * 0.07;
+      } else {
+        const hLen = Math.hypot(vx, vz) || 0.001;
+        const yaw = Math.atan2(vx, vz);
+        const pitch = clamp(-Math.atan2(vy, hLen) * 0.70, -0.28, 0.28);
+        const roll = clamp(-turnRate * 0.26, -0.24, 0.24);
+        if (a.spec && a.spec.shape === 'penguin') {
+          // 펭귄은 수중에서 배를 아래로 향한 수평 유선형 다이빙 자세(+1.50 rad)로 매끄럽게 유영!
+          a.root.rotation.set(1.50 + pitch * 0.55, yaw, roll * 0.45);
+        } else {
+          a.root.rotation.set(pitch, yaw, roll);
+        }
       }
 
       animateWildCreatureJoints(a, dt, elapsed);
@@ -6450,7 +6484,7 @@
 
   function updateCanopySkyFishSchools(elapsed, fx, fz) {
     if (!canopySkySchoolInstanced || !canopySkySchoolGroups || !canopySkySchoolFishMeta || !canopySkySchoolDummy) return;
-    const visDistSq = 158 * 158;
+    const visDistSq = 205 * 205;
     let updatedAny = false;
 
     for (let s = 0; s < canopySkySchoolGroups.length; s++) {
@@ -6485,27 +6519,32 @@
         const sc = canopySkySchoolFishMeta[mb + 4];
         const wig = canopySkySchoolFishMeta[mb + 5];
 
+        // 급격히 꺾이는 8자 회전을 없애고, 완만한 타원 궤적 + 진행 방향 정렬 대열 오프셋으로 실크처럼 유영!
         const t = (elapsed - lag) * grp.speed + grp.phase;
         const sinT = Math.sin(t);
         const cosT = Math.cos(t);
-        const sin2T = Math.sin(t * 2.0);
-        const cos2T = Math.cos(t * 2.0);
 
-        const latPos = sinT * grp.spanSide + sideOff;
-        const alongPos = sin2T * (grp.spanAlong * 0.5) + alongOff;
-        const px = grp.cx + grp.sideX * latPos + grp.tanX * alongPos;
-        const pz = grp.cz + grp.sideZ * latPos + grp.tanZ * alongPos;
-        const py = grp.cy + Math.sin(t * 1.5 + wig * 0.25) * grp.spanUp + upOff + Math.sin(elapsed * 2.6 + wig) * 0.12;
+        const cLat = cosT * grp.spanSide;
+        const cAlong = sinT * grp.spanAlong;
 
-        const dLat = cosT * grp.spanSide * grp.speed;
-        const dAlong = cos2T * grp.spanAlong * grp.speed;
+        const dLat = -sinT * grp.spanSide * grp.speed;
+        const dAlong = cosT * grp.spanAlong * grp.speed;
         const vx = grp.sideX * dLat + grp.tanX * dAlong;
         const vz = grp.sideZ * dLat + grp.tanZ * dAlong;
-        const vy = Math.cos(t * 1.5 + wig * 0.25) * grp.spanUp * 1.5 * grp.speed;
+        const vy = Math.cos(t * 1.35 + wig * 0.25) * grp.spanUp * 1.35 * grp.speed;
 
         const hSpd = Math.hypot(vx, vz) || 0.001;
+        const dirX = vx / hSpd;
+        const dirZ = vz / hSpd;
+        const rightX = -dirZ;
+        const rightZ = dirX;
+
+        const px = grp.cx + grp.sideX * cLat + grp.tanX * cAlong + rightX * sideOff + dirX * alongOff;
+        const pz = grp.cz + grp.sideZ * cLat + grp.tanZ * cAlong + rightZ * sideOff + dirZ * alongOff;
+        const py = grp.cy + Math.sin(t * 1.35 + wig * 0.25) * grp.spanUp + upOff + Math.sin(elapsed * 2.2 + wig) * 0.09;
+
         const yaw = Math.atan2(vx, vz);
-        const pitch = clamp(-Math.atan2(vy, hSpd) * 0.7, -0.38, 0.38);
+        const pitch = clamp(-Math.atan2(vy, hSpd) * 0.65, -0.32, 0.32);
 
         canopySkySchoolDummy.position.set(px, py, pz);
         canopySkySchoolDummy.rotation.set(pitch, yaw, 0);
