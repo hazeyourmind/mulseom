@@ -1011,6 +1011,85 @@
       }
       .ms-rider-guest-actions { display: flex; flex-direction: column; gap: 7px; }
 
+      /* 성체 물고기 미보유 시 경기장·순위표가 비쳐 보이는 맞춤 성장 유도 안내창 */
+      #ms-rider-no-adult-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 65;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(4, 14, 28, 0.22);
+      }
+      #ms-rider-no-adult-modal.hidden { display: none !important; }
+      .ms-rider-no-adult-card {
+        width: min(334px, 88vw);
+        padding: 22px 20px 18px;
+        border-radius: 22px;
+        background: rgba(10, 24, 42, 0.82);
+        border: 1px solid rgba(125, 211, 252, 0.30);
+        box-shadow: 0 20px 46px rgba(2, 10, 24, 0.48);
+        backdrop-filter: blur(16px) saturate(125%);
+        -webkit-backdrop-filter: blur(16px) saturate(125%);
+        text-align: center;
+        color: #f8fafc;
+      }
+      .ms-rider-no-adult-badge {
+        display: inline-block;
+        padding: 3px 11px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.16);
+        border: 1px solid rgba(125, 211, 252, 0.34);
+        color: #bae6fd;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .ms-rider-no-adult-title {
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.42;
+        margin: 10px 0 8px;
+        word-break: keep-all;
+        color: #ffffff;
+      }
+      .ms-rider-no-adult-desc {
+        font-size: 13px;
+        line-height: 1.54;
+        color: rgba(226, 232, 240, 0.88);
+        margin: 0 0 18px;
+        word-break: keep-all;
+      }
+      .ms-rider-no-adult-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      #ms-rider-go-grow-btn {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.36), rgba(45, 212, 191, 0.32));
+        border: 1px solid rgba(125, 211, 252, 0.52);
+        color: #ffffff;
+        font-weight: 700;
+        padding: 12px 16px;
+        border-radius: 14px;
+        font-size: 14px;
+        cursor: pointer;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      }
+      #ms-rider-go-grow-btn:hover,
+      #ms-rider-go-grow-btn:active {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.46), rgba(45, 212, 191, 0.42));
+        border-color: rgba(165, 243, 252, 0.72);
+      }
+      #ms-rider-look-around-btn {
+        padding: 10.5px 16px;
+        border-radius: 14px;
+        font-size: 13px;
+        color: rgba(226, 232, 240, 0.86);
+        cursor: pointer;
+      }
+
       /* 공용 투명 글래스 버튼 */
       .ms-rider-primary-btn {
         padding: 11px 16px;
@@ -2277,6 +2356,18 @@
           </div>
         </div>
 
+        <div id="ms-rider-no-adult-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ms-rider-no-adult-title">
+          <div class="ms-rider-no-adult-card">
+            <span class="ms-rider-no-adult-badge">물섬 라이더</span>
+            <h3 id="ms-rider-no-adult-title" class="ms-rider-no-adult-title">출전할 수 있는 성체 물고기가 없어요!</h3>
+            <p id="ms-rider-no-adult-desc" class="ms-rider-no-adult-desc"></p>
+            <div class="ms-rider-no-adult-actions">
+              <button id="ms-rider-go-grow-btn" type="button">물고기 키우러 가기</button>
+              <button id="ms-rider-look-around-btn" type="button" class="ms-rider-secondary-btn">순위표·경기장 구경하기</button>
+            </div>
+          </div>
+        </div>
+
         <section id="ms-rider-lobby" class="hidden" aria-label="물섬 라이더 대기실">
           <div class="ms-lobby-top-row">
             <div class="ms-lobby-brand-wrap">
@@ -2497,7 +2588,11 @@
       resSnapBtn: document.getElementById('ms-res-snap-btn'),
       resSnapSvgPhoto: document.getElementById('ms-res-snap-svg-photo'),
       resSnapSvgVideo: document.getElementById('ms-res-snap-svg-video'),
-      resSnapLabel: document.getElementById('ms-res-snap-label')
+      resSnapLabel: document.getElementById('ms-res-snap-label'),
+      noAdultModal: document.getElementById('ms-rider-no-adult-modal'),
+      noAdultDesc: document.getElementById('ms-rider-no-adult-desc'),
+      goGrowBtn: document.getElementById('ms-rider-go-grow-btn'),
+      lookAroundBtn: document.getElementById('ms-rider-look-around-btn')
     };
 
     bindDOMEvents();
@@ -2581,13 +2676,38 @@
       });
     }
 
+    if (dom.goGrowBtn) {
+      dom.goGrowBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        goGrowMyFishFromRider();
+      });
+    }
+    if (dom.lookAroundBtn) {
+      dom.lookAroundBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (app && app.sound && typeof app.sound.playPop === 'function') {
+          app.sound.ensureReady();
+          app.sound.playPop();
+        }
+        if (dom.noAdultModal) dom.noAdultModal.classList.add('hidden');
+      });
+    }
+    if (dom.noAdultModal) {
+      dom.noAdultModal.addEventListener('click', e => {
+        if (e.target === dom.noAdultModal) {
+          if (app && app.sound && typeof app.sound.playPop === 'function') {
+            app.sound.ensureReady();
+            app.sound.playPop();
+          }
+          dom.noAdultModal.classList.add('hidden');
+        }
+      });
+    }
+
     dom.startBtn.addEventListener('click', () => {
       const adults = getMyAdultFishes();
       if (adults.length === 0) {
-        closeRiderMinigame();
-        if (app && typeof app.visitCoralSanctuary === 'function') {
-          app.visitCoralSanctuary(false);
-        }
+        goGrowMyFishFromRider();
         return;
       }
       startRaceRun();
@@ -2686,6 +2806,13 @@
       }
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (dom && dom.noAdultModal && !dom.noAdultModal.classList.contains('hidden')) {
+          if (app && app.sound && typeof app.sound.playPop === 'function') {
+            app.sound.playPop();
+          }
+          dom.noAdultModal.classList.add('hidden');
+          return;
+        }
         if (phase === 'racing' || phase === 'countdown') openPauseMenu();
         else if (phase === 'paused') closePauseMenu();
         else closeRiderMinigame();
@@ -6800,6 +6927,9 @@
     ensureRider3DScene();
     const THREE = window.THREE;
 
+    if (fishMeshRoot && app && app.world && typeof app.world.disposeCustomFishMesh === 'function') {
+      try { app.world.disposeCustomFishMesh(fishMeshRoot); } catch (e) {}
+    }
     while (swimBankPivot.children.length > 0) {
       swimBankPivot.remove(swimBankPivot.children[0]);
     }
@@ -6807,19 +6937,18 @@
     fishMeshRoot = null;
     riderDiver = null;
 
-    const targetFish = fishData || {
-      species: 'shark',
-      stage: 'adult',
-      name: '윤슬단짝',
-      bodyColor: '#38bdf8',
-      finColor: '#2563eb',
-      eyeStyle: 'sparkle',
-      pattern: 'none',
-      finShape: 'basic',
-      accessory: 'none',
-      aura: 'none'
-    };
+    if (!fishData) {
+      if (window.Game && typeof window.Game.CuteCharacter === 'function') {
+        const pCfg = (app && app.player && app.player.config) ? Object.assign({}, app.player.config) : {};
+        riderDiver = new window.Game.CuteCharacter(pCfg);
+        riderDiver.group.position.set(0, 0.16, 0);
+        swimBankPivot.add(riderDiver.group);
+      }
+      syncMountVisibilityByCamera();
+      return;
+    }
 
+    const targetFish = fishData;
     if (app && app.world && typeof app.world.buildCustomFishMesh === 'function') {
       const built = app.world.buildCustomFishMesh(Object.assign({}, targetFish, { stage: 'adult' }));
       fishMeshRoot = (built && built.root) ? built.root : built;
@@ -7185,6 +7314,77 @@
 
     fetchLeaderboard();
     enterLobbyState();
+    syncAndOpenNoAdultPromptIfNeeded();
+  }
+
+  function syncAndOpenNoAdultPromptIfNeeded() {
+    if (!dom || !dom.noAdultModal || !dom.noAdultDesc) return;
+    const adults = getMyAdultFishes();
+    if (adults.length > 0) {
+      dom.noAdultModal.classList.add('hidden');
+      return;
+    }
+    const list = (app && Array.isArray(app.myCustomFishes)) ? app.myCustomFishes.filter(Boolean) : [];
+    const curSel = (app && Number.isInteger(app.selectedMyFishIndex) && app.selectedMyFishIndex >= 0 && app.selectedMyFishIndex < list.length)
+      ? list[app.selectedMyFishIndex]
+      : null;
+    const growFishes = list.filter(f => (f.stage === 'baby' || f.stage === 'youth') && !f.justHatchedOnCradle);
+    const hasEgg = list.some(f => f.stage === 'egg' || f.justHatchedOnCradle);
+
+    if (growFishes.length > 0) {
+      const growFish = (curSel && (curSel.stage === 'baby' || curSel.stage === 'youth') && !curSel.justHatchedOnCradle)
+        ? curSel
+        : growFishes[0];
+      const fishName = String((growFish && growFish.name) || '').trim() || '아기 물고기';
+      dom.noAdultDesc.textContent = `지금 돌보고 있는 '${fishName}' 친구가 성체까지 다 자라면 등에 타고 신나게 달릴 수 있어요. 물고기를 키우러 갈까요?`;
+    } else if (hasEgg) {
+      dom.noAdultDesc.textContent = '내 해변에 있는 신비한 알을 품어 성체 물고기까지 다 키우면 등에 타고 달릴 수 있어요. 물고기를 키우러 갈까요?';
+    } else {
+      dom.noAdultDesc.textContent = '내 해변에서 아기 물고기를 만나 성체까지 다 키우면 등에 타고 달릴 수 있어요. 물고기를 키우러 갈까요?';
+    }
+    dom.noAdultModal.classList.remove('hidden');
+  }
+
+  function goGrowMyFishFromRider() {
+    if (app && app.sound && typeof app.sound.playPop === 'function') {
+      app.sound.ensureReady();
+      app.sound.playPop();
+    }
+    closeRiderMinigame();
+    if (!app) return;
+
+    const list = Array.isArray(app.myCustomFishes) ? app.myCustomFishes : [];
+    let growIdx = -1;
+    if (
+      Number.isInteger(app.selectedMyFishIndex) &&
+      app.selectedMyFishIndex >= 0 &&
+      app.selectedMyFishIndex < list.length &&
+      list[app.selectedMyFishIndex] &&
+      (list[app.selectedMyFishIndex].stage === 'baby' || list[app.selectedMyFishIndex].stage === 'youth') &&
+      !list[app.selectedMyFishIndex].justHatchedOnCradle
+    ) {
+      growIdx = app.selectedMyFishIndex;
+    } else {
+      growIdx = list.findIndex(f => f && (f.stage === 'baby' || f.stage === 'youth') && !f.justHatchedOnCradle);
+    }
+
+    if (growIdx >= 0) {
+      app.selectedMyFishIndex = growIdx;
+    } else {
+      const eggIdx = list.findIndex(f => f && (f.stage === 'egg' || f.justHatchedOnCradle));
+      app.selectedMyFishIndex = eggIdx >= 0 ? eggIdx : -1;
+    }
+
+    if (typeof app.openMyFishLiveHUD === 'function') {
+      app.openMyFishLiveHUD(false);
+    } else if (typeof app.openMyFishModal === 'function') {
+      if (app.activeSpace !== 'my_sanctuary' && typeof app.visitCoralSanctuary === 'function') {
+        app.visitCoralSanctuary(false, { spawnNearCradle: growIdx < 0, silentToast: true });
+      }
+      app.openMyFishModal(false);
+    } else if (typeof app.visitCoralSanctuary === 'function') {
+      app.visitCoralSanctuary(false, { spawnNearCradle: true });
+    }
   }
 
   function closeRiderMinigame() {
@@ -7206,6 +7406,7 @@
     if (dom) {
       dom.root.classList.add('hidden');
       dom.pauseModal.classList.add('hidden');
+      if (dom.noAdultModal) dom.noAdultModal.classList.add('hidden');
       dom.speedlines.classList.remove('is-boosting');
       dom.speedlines.style.opacity = '0';
     }
@@ -7283,10 +7484,10 @@
 
     if (adults.length === 0) {
       rebuildMountVisuals(null);
-      if (dom.lobbyFishHint) dom.lobbyFishHint.textContent = '성체 물고기와 함께 출전';
-      dom.fishPicker.innerHTML = `<div class="ms-std-line">보유 중인 성체 물고기가 아직 없어요. 내 섬에서 물고기를 키워 보세요!</div>`;
+      if (dom.lobbyFishHint) dom.lobbyFishHint.textContent = '성체 물고기와 함께 출전 가능';
+      dom.fishPicker.innerHTML = `<div class="ms-std-line">출전할 수 있는 성체 물고기가 아직 없어요. 내 해변에서 물고기를 키워 보세요!</div>`;
       dom.statsPanel.innerHTML = '';
-      dom.startBtn.textContent = '내 섬으로 물고기 키우러 가기';
+      dom.startBtn.textContent = '물고기 키우러 가기';
       positionMountForFrontShowroom();
       return;
     }
@@ -7414,6 +7615,7 @@
   function startRaceRun() {
     flushPendingWildCreatures();
     closeAllRiderSubDrawersSilently();
+    if (dom && dom.noAdultModal) dom.noAdultModal.classList.add('hidden');
     const adults = getMyAdultFishes();
     if (adults.length === 0) return;
     const picked = adults.find(f => f.id === selectedFishId) || adults[0];
@@ -9042,19 +9244,33 @@
           app.world.animateCustomFishMesh(fishMeshRoot, elapsed, 1.15, null);
         }
         if (riderDiver && typeof riderDiver.update === 'function') {
-          riderDiver.update(dt, {
-            isMoving: true,
-            isUnderwater: true,
-            isSurface: false,
-            isResting: false,
-            speedRatio: 0.40,
-            turnRoll: 0,
-            verticalPitch: 0,
-            swimStyle: 'dolphin',
-            isRidingCreature: true,
-            rideArchetype: 'custom_saddle',
-            rideBoostRatio: 0
-          });
+          if (fishMeshRoot) {
+            riderDiver.update(dt, {
+              isMoving: true,
+              isUnderwater: true,
+              isSurface: false,
+              isResting: false,
+              speedRatio: 0.40,
+              turnRoll: 0,
+              verticalPitch: 0,
+              swimStyle: 'dolphin',
+              isRidingCreature: true,
+              rideArchetype: 'custom_saddle',
+              rideBoostRatio: 0
+            });
+          } else {
+            riderDiver.update(dt, {
+              isMoving: false,
+              isUnderwater: true,
+              isSurface: false,
+              isResting: false,
+              speedRatio: 0,
+              turnRoll: 0,
+              verticalPitch: 0,
+              swimStyle: 'freestyle',
+              isRidingCreature: false
+            });
+          }
         }
       }
       updateCameraFollow(dt, false);
