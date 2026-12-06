@@ -1393,6 +1393,8 @@ class OceanMetaverseApp {
     this._publicOutingFishInstance = null;
     this.sanctuarySwimWithFishSession = null;
     this.isSanctuaryFishObserveOpen = false;
+    const returnToSanctPanel = Boolean(this._fishCustomOpenedFromSanctPanel);
+    this._fishCustomOpenedFromSanctPanel = false;
     this.isFishCustomizingOpen = false;
     this._fishCustomAnchorPos = null;
     this._approachingAbyssPortal = false;
@@ -21613,8 +21615,7 @@ class OceanMetaverseApp {
           if (isRidingMyAdult) {
             this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.ride_dismount', null, '내리기')}</span>`);
           } else {
-            const lang = mulseomLang();
-            const rideTxt = lang === 'en' ? 'Ride Together' : (lang === 'ja' ? '背中に乗る' : '등 타고 유영');
+            const rideTxt = mulseomT('observe.ride_btn', null, '타고 유영');
             this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${rideTxt}</span>`);
           }
         } else if (isSwimmingWithThis) {
@@ -42431,7 +42432,12 @@ class OceanMetaverseApp {
 
     const diverEyeOffset = 1.12;
     const fishEyeOffset = this._getCustomFishEyeOffsetY(fish);
-    const sep = 1.32;
+    const longBodySpecies = new Set(['shark', 'seal', 'turtle', 'seadragon', 'sunfish']);
+    const sep = fish.stage === 'baby'
+      ? 1.70
+      : (fish.stage === 'youth'
+          ? 1.98
+          : (longBodySpecies.has(fish.species) ? 2.46 : 2.28));
 
     // 1) 다이버(좌측)와 물고기(우측) 기준점의 해저 지형이 너무 얕으면 깊은 바다 방향으로 부드럽게 전진시켜 충분한 수심(-2.35m 이하) 확보!
     let fx = inst.root.position.x;
@@ -42440,6 +42446,16 @@ class OceanMetaverseApp {
     let px;
     let pz;
     let pgY;
+
+    const sampleRealmGroundY = (qx, qz) => {
+      if (isAbyssHere) {
+        return this.world._getRealmGroundHeight('sea_of_light', qx, qz);
+      }
+      if (isOutingHere) {
+        return this.world.getGroundHeight(qx, qz, 'public');
+      }
+      return this.world._getRealmGroundHeight('my_sanctuary', qx, qz);
+    };
 
     const computePairPositions = (candFx, candFz, pubMinR, sanctMinR) => {
       let cFx = candFx;
@@ -42462,10 +42478,11 @@ class OceanMetaverseApp {
         cGY = safeS.gY;
       }
 
-      const bAng = Math.atan2(cFz, cFx);
-      const pAxis = bAng + Math.PI * 0.5;
-      let cPx = cFx - Math.sin(pAxis) * sep;
-      let cPz = cFz - Math.cos(pAxis) * sep;
+      // OrbitControls와 동일한 수평 좌표계(x = sin, z = cos) 기준 정확한 등고선 접선 방향 배치!
+      const radialYaw = Math.atan2(cFx, cFz);
+      const tangentYaw = radialYaw + Math.PI * 0.5;
+      let cPx = cFx - Math.sin(tangentYaw) * sep;
+      let cPz = cFz - Math.cos(tangentYaw) * sep;
       let cPgY;
       if (isAbyssHere) {
         const pRad = Math.hypot(cPx, cPz);
@@ -42485,7 +42502,65 @@ class OceanMetaverseApp {
         cPz = safePS.z;
         cPgY = safePS.gY;
       }
-      return { fx: cFx, fz: cFz, gY: cGY, px: cPx, pz: cPz, pgY: cPgY, baseAng: bAng, pairAxis: pAxis };
+
+      // 반경 클램프 직후 실제 수평 거리 재검증 -> actualDist < sep * 0.96이면 중점·접선 단위벡터로 재확장해 최소 간격 100% 보장!
+      const dxFP = cFx - cPx;
+      const dzFP = cFz - cPz;
+      const actualDist = Math.hypot(dxFP, dzFP);
+      if (actualDist < sep * 0.96) {
+        const midPairX = (cFx + cPx) * 0.5;
+        const midPairZ = (cFz + cPz) * 0.5;
+        let ux;
+        let uz;
+        if (actualDist > 0.08) {
+          ux = dxFP / actualDist;
+          uz = dzFP / actualDist;
+        } else {
+          ux = Math.sin(tangentYaw);
+          uz = Math.cos(tangentYaw);
+        }
+        const halfSep = sep * 0.51;
+        cFx = midPairX + ux * halfSep;
+        cFz = midPairZ + uz * halfSep;
+        cPx = midPairX - ux * halfSep;
+        cPz = midPairZ - uz * halfSep;
+
+        const mAng = Math.atan2((cFx + cPx) * 0.5, (cFz + cPz) * 0.5);
+        if (isAbyssHere) {
+          const maxR = 30.2;
+          const over = Math.max(0, Math.hypot(cFx, cFz) - maxR, Math.hypot(cPx, cPz) - maxR);
+          if (over > 0.001) {
+            cFx -= Math.sin(mAng) * (over + 0.05);
+            cFz -= Math.cos(mAng) * (over + 0.05);
+            cPx -= Math.sin(mAng) * (over + 0.05);
+            cPz -= Math.cos(mAng) * (over + 0.05);
+          }
+        } else {
+          const reqMinR = isOutingHere ? Math.max(25.8, pubMinR - 0.4) : Math.max(12.6, sanctMinR - 0.3);
+          const shortR = Math.max(0, reqMinR - Math.min(Math.hypot(cFx, cFz), Math.hypot(cPx, cPz)));
+          if (shortR > 0.001) {
+            cFx += Math.sin(mAng) * (shortR + 0.05);
+            cFz += Math.cos(mAng) * (shortR + 0.05);
+            cPx += Math.sin(mAng) * (shortR + 0.05);
+            cPz += Math.cos(mAng) * (shortR + 0.05);
+          }
+          if (!isOutingHere) {
+            const maxSanctR = 23.6;
+            const overR = Math.max(0, Math.hypot(cFx, cFz) - maxSanctR, Math.hypot(cPx, cPz) - maxSanctR);
+            if (overR > 0.001) {
+              cFx -= Math.sin(mAng) * (overR + 0.05);
+              cFz -= Math.cos(mAng) * (overR + 0.05);
+              cPx -= Math.sin(mAng) * (overR + 0.05);
+              cPz -= Math.cos(mAng) * (overR + 0.05);
+            }
+          }
+        }
+        cGY = sampleRealmGroundY(cFx, cFz);
+        cPgY = sampleRealmGroundY(cPx, cPz);
+      }
+
+      const bAng = Math.atan2(cFz, cFx);
+      return { fx: cFx, fz: cFz, gY: cGY, px: cPx, pz: cPz, pgY: cPgY, baseAng: bAng };
     };
 
     let pair = computePairPositions(fx, fz, 26.8, 13.0);
@@ -42509,7 +42584,6 @@ class OceanMetaverseApp {
     pz = pair.pz;
     pgY = pair.pgY;
     const baseAng = pair.baseAng;
-    const pairAxis = pair.pairAxis;
 
     // 2) 다이버 실제 눈 월드 높이(py + 1.12)와 물고기 눈 월드 높이(fy + fishEyeOffset)를 수평선상(±0.03m 이내)에서 정확히 일치!
     const maxDiverY = isAbyssHere ? -14.6 : -1.82;
@@ -42558,20 +42632,28 @@ class OceanMetaverseApp {
       this.player.setFishObserveMode(true, pitch);
     }
 
-    // 카메라 타겟 높이를 발끝이 아닌 두 캐릭터 눈높이 중심선(diverEyeY - 0.14)으로 포커싱해 상단 62% 중앙에 얼굴·상반신·물고기를 나란히 연출
+    // 수직 이등분선 정면 카메라(앞뒤 겹침 0%): 깊은 바다(심해 안식처는 중앙 트인 공간) 방향 후보를 선택해 두 캐릭터를 좌·우에 나란히 배치!
     const midX = (px + fx) * 0.5;
     const eyeCenterY = (actualDiverEyeY + actualFishEyeY) * 0.5;
     const midY = eyeCenterY - 0.14;
     const midZ = (pz + fz) * 0.5;
-    const camTheta = pairAxis + Math.PI * 0.5;
+    const pairYaw = Math.atan2(fx - px, fz - pz);
+    const candA = pairYaw + Math.PI * 0.5;
+    const candB = pairYaw - Math.PI * 0.5;
+    const evalCamCand = (ang) => {
+      const radialDot = midX * Math.sin(ang) + midZ * Math.cos(ang);
+      return isAbyssHere ? -radialDot : radialDot;
+    };
+    const camTheta = evalCamCand(candA) >= evalCamCand(candB) ? candA : candB;
     const isMob = this._isMobileLayout();
     const isAdult = fish.stage === 'adult';
-    const camDist = isMob ? (isAdult ? 5.35 : 4.95) : (isAdult ? 3.55 : 3.25);
+    const camDist = isMob ? (isAdult ? 5.85 : 5.20) : (isAdult ? 4.05 : 3.55);
     this.controls.turntableMode = false;
     this.controls.target.set(midX, midY, midZ);
     this.controls.setOrbitState(camTheta, isMob ? 1.24 : 1.22, camDist, false);
 
-    // 투샷 프레임 안에 다른 반려 물고기가 겹쳐 서 있지 않도록 반경 3.6m 바깥으로 즉시 재배치
+    // 투샷 프레임 안에 다른 반려 물고기가 겹쳐 서 있지 않도록 충분한 거리 바깥으로 즉시 재배치
+    const clearRadius = Math.max(3.65, sep + 1.55);
     if (!isOutingHere && this._sanctFishInstances && typeof this._sanctFishInstances.values === 'function') {
       let pushOrder = 0;
       for (const otherInst of this._sanctFishInstances.values()) {
@@ -42580,14 +42662,14 @@ class OceanMetaverseApp {
         const odx = otherInst.root.position.x - midX;
         const odz = otherInst.root.position.z - midZ;
         const odist = Math.hypot(odx, odz);
-        if (odist < 3.35) {
+        if (odist < clearRadius) {
           pushOrder += 1;
-          const outAng = odist > 0.15 ? Math.atan2(odz, odx) : (baseAng + (pushOrder % 2 === 0 ? 0.28 : -0.28));
+          const outAng = odist > 0.15 ? Math.atan2(odz, odx) : (baseAng + (pushOrder % 2 === 0 ? 0.30 : -0.30));
           const safeOut = this._ensureSanctuaryFishDeepWaterPos(
-            midX + Math.cos(outAng) * 3.65,
-            midZ + Math.sin(outAng) * 3.65,
+            midX + Math.cos(outAng) * (clearRadius + 0.35),
+            midZ + Math.sin(outAng) * (clearRadius + 0.35),
             12.6,
-            16.6
+            23.2
           );
           otherInst.root.position.x = safeOut.x;
           otherInst.root.position.z = safeOut.z;
@@ -42903,6 +42985,8 @@ class OceanMetaverseApp {
     const hadPreview = Boolean(this.fishCustomPreviewOverrides);
     const wasCustomizingOnOpen = Boolean(this.isFishCustomizingOpen);
     this.fishCustomPreviewOverrides = null;
+    const returnToSanctPanel = Boolean(this._fishCustomOpenedFromSanctPanel);
+    this._fishCustomOpenedFromSanctPanel = false;
     this.isFishCustomizingOpen = false;
     this._fishCustomAnchorPos = null;
     this.isSanctuaryFishObserveOpen = true;
@@ -42970,6 +43054,8 @@ class OceanMetaverseApp {
     this.fishCustomPreviewOverrides = null;
     this.isSanctuaryFishObserveOpen = false;
     this.isObservingClamCradleEgg = false;
+    const returnToSanctPanel = Boolean(this._fishCustomOpenedFromSanctPanel);
+    this._fishCustomOpenedFromSanctPanel = false;
     this.isFishCustomizingOpen = false;
     this._riderStatsDrawerOpen = false;
     this._riderPillFlashState = null;
@@ -42979,6 +43065,7 @@ class OceanMetaverseApp {
     }
     document.body.classList.remove('fish-custom-open');
     document.body.classList.remove('fish-observe-open');
+    document.body.classList.remove('fish-observe-swimming');
     if (this.player && typeof this.player.setFishObserveMode === 'function') {
       this.player.setFishObserveMode(false, 0);
     }
@@ -43031,12 +43118,15 @@ class OceanMetaverseApp {
       this.toggleDiveAction();
     }
 
-    if (fish.stage === 'baby') {
-      this.activeMyFishCustomTab = 'color';
-    } else if (fish.stage === 'youth' && this.activeMyFishCustomTab === 'adult') {
-      this.activeMyFishCustomTab = 'youth';
+    if (this.activeMyFishCustomTab !== 'manage') {
+      if (fish.stage === 'baby') {
+        this.activeMyFishCustomTab = 'color';
+      } else if (fish.stage === 'youth' && this.activeMyFishCustomTab === 'adult') {
+        this.activeMyFishCustomTab = 'youth';
+      }
     }
 
+    this._fishCustomOpenedFromSanctPanel = Boolean(this.isSanctuaryFishObserveOpen);
     this.isFishCustomizingOpen = true;
     this.isSanctuaryFishObserveOpen = false;
     this.approachingSanctuaryFishId = null;
@@ -43052,8 +43142,10 @@ class OceanMetaverseApp {
       accessory: fish.accessory,
       aura: fish.aura
     };
+    this._fishCustomInitialSnapshot = Object.assign({ name: fish.name || '' }, this.fishCustomPreviewOverrides);
     document.body.classList.add('fish-custom-open');
     document.body.classList.remove('fish-observe-open');
+    document.body.classList.remove('fish-observe-swimming');
     if (this.player && this.player.group) {
       this.player.group.visible = false;
     }
@@ -43092,9 +43184,12 @@ class OceanMetaverseApp {
   closeFishCustomizingDrawer(returnToObserve = true) {
     const fish = (this.myCustomFishes || [])[this.selectedMyFishIndex];
     const inst = fish ? this._getActiveCustomFish3DInstance(fish) : null;
+    const returnToSanctPanel = Boolean(this._fishCustomOpenedFromSanctPanel);
+    this._fishCustomOpenedFromSanctPanel = false;
     this.isFishCustomizingOpen = false;
     this._fishCustomAnchorPos = null;
     this.fishCustomPreviewOverrides = null;
+    this._fishCustomInitialSnapshot = null;
     document.body.classList.remove('fish-custom-open');
     this._syncMyCustomFish3DEntities(true);
     const updatedInst = fish ? this._getActiveCustomFish3DInstance(fish) : inst;
@@ -43106,7 +43201,7 @@ class OceanMetaverseApp {
     if (customDrawer) customDrawer.classList.add('hidden');
     this.sound.playPop();
     if (returnToObserve) {
-      if ((this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.stage === 'adult' && fish.habitat === 'public' && updatedInst && updatedInst.creatureAdapter) {
+      if (!returnToSanctPanel && (this.activeSpace === 'public' || this.activeSpace === 'sea_of_light') && fish && fish.stage === 'adult' && fish.habitat === 'public' && updatedInst && updatedInst.creatureAdapter) {
         this.openCreatureObservePanel(updatedInst.creatureAdapter);
       } else {
         this.openMyFishModal(false);
@@ -44384,6 +44479,7 @@ class OceanMetaverseApp {
     if (swimBanner && !swimBanner.classList.contains('hidden')) {
       swimBanner.classList.add('hidden');
     }
+    document.body.classList.remove('fish-observe-swimming');
     this._clearSanctuarySwimBubbleRings();
   }
 
@@ -45486,7 +45582,7 @@ class OceanMetaverseApp {
             const shortName = (f.name || spMeta.name).slice(0, 6);
             const stageTag = f.habitat === 'public'
               ? mulseomT('myfish.slot_tag_outing')
-              : (f.stage === 'adult' ? mulseomT('myfish.slot_tag_adult') : '');
+              : '';
             btn.innerHTML = `<span class="sanct-quick-slot-dot" style="background:${dotColor}"></span><span>${shortName}${stageTag}</span>`;
           }
           btn.addEventListener('click', e => {
@@ -45521,6 +45617,7 @@ class OceanMetaverseApp {
 
     if (showEggSelect) {
       if (obsPanel) obsPanel.classList.remove('is-swimming-slim');
+      document.body.classList.remove('fish-observe-swimming');
       if (!this.pendingEggSpecies) {
         this.pendingEggSpecies = 'shark';
       }
@@ -45606,6 +45703,7 @@ class OceanMetaverseApp {
     if (obsPanel) {
       obsPanel.classList.toggle('is-swimming-slim', isSwimmingThis);
     }
+    document.body.classList.toggle('fish-observe-swimming', Boolean(this.isSanctuaryFishObserveOpen && isSwimmingThis));
     manageView.classList.toggle('hidden', showEggSelect || isSwimmingThis);
     const slimBanner = document.getElementById('my-fish-swim-slim-banner');
     if (slimBanner) {
@@ -45649,17 +45747,21 @@ class OceanMetaverseApp {
         const p = this._getCustomFishPersonality(fish);
         const pLang = mulseomLang();
         const personaLabel = pLang === 'en' ? p.labelEn : (pLang === 'ja' ? (p.labelJa || p.labelKo) : p.labelKo);
-        const firstText = fish.stage === 'adult'
-          ? mulseomT('myfish.stage_adult_my', { species: speciesLabel }, `나의 ${speciesLabel}`)
-          : speciesLabel;
-        this._renderObsMetaSpans(bondMetaEl, 'obs-meta-species', firstText, ` · D+${days} · ${personaLabel}`);
+        const likesNum = Math.max(0, Math.floor(Number(fish.likes) || 0));
+        const likesSuffix = likesNum > 0 ? ` · ♥${likesNum}` : '';
+        this._renderObsMetaSpans(bondMetaEl, 'obs-meta-species', speciesLabel, ` · D+${days} · ${personaLabel}${likesSuffix}`);
       }
       bondMetaEl.classList.remove('hidden');
     }
 
+    const affinityWrap = document.getElementById('my-fish-affinity-wrap') ||
+      (obsPanel && obsPanel.querySelector('#my-fish-manage-view .obs-affinity-wrap'));
     const gaugePct = document.getElementById('my-fish-gauge-pct');
     const gaugeFill = document.getElementById('my-fish-gauge-fill');
     const gaugeBar = gaugeFill ? gaugeFill.parentElement : null;
+    if (affinityWrap) {
+      affinityWrap.classList.toggle('hidden', fish.stage === 'adult');
+    }
     if (gaugeBar) {
       gaugeBar.classList.toggle('hidden', fish.stage === 'adult' || isJustHatched);
     }
@@ -45736,12 +45838,15 @@ class OceanMetaverseApp {
       eggPanel.classList.toggle('hidden', showEggQuiz || !(fish.stage === 'egg' || isJustHatched));
       eggPanel.classList.toggle('is-hatch-naming', isJustHatched);
     }
+    const isGuestFish = !this.isLoggedInAccount() && fish.stage !== 'egg' && !isJustHatched;
     if (growthPanel) {
       growthPanel.classList.toggle('hidden', fish.stage === 'egg' || isJustHatched || isAwayInOtherSpace);
       growthPanel.classList.remove('is-adult-three-cols');
     }
-    this._syncMyFishRiderStatsUI(fish, isJustHatched, isAwayInOtherSpace);
-    if (adultPanel) adultPanel.classList.toggle('hidden', fish.stage === 'egg' || isJustHatched || isAwayInOtherSpace);
+    if (adultPanel) {
+      // 첫 교감창은 오직 놀아주기 1줄만 노출! (예외: 비회원 게스트의 '로그인 저장' 버튼 단독 노출 시에만 표시)
+      adultPanel.classList.toggle('hidden', !isGuestFish || isAwayInOtherSpace);
+    }
 
     const hatchNameInput = document.getElementById('my-fish-hatch-name-input');
     const hatchRandomBtn = document.getElementById('my-fish-hatch-random-btn');
@@ -45829,10 +45934,9 @@ class OceanMetaverseApp {
       const swimLabelSpan = swimBtn.querySelector('span');
       if (swimLabelSpan) {
         if (!isNotAdult) {
-          const lang = mulseomLang();
           swimLabelSpan.textContent = isRidingAdultNow
             ? mulseomT('observe.ride_dismount', null, '내리기')
-            : (lang === 'en' ? 'Ride Together' : (lang === 'ja' ? '背中に乗る' : '등 타고 유영'));
+            : mulseomT('observe.ride_btn', null, '타고 유영');
         } else {
           swimLabelSpan.textContent = mulseomT('myfish.care_swim', null, '같이 수영');
         }
@@ -45848,8 +45952,14 @@ class OceanMetaverseApp {
     }
     const openCustomBtn = document.getElementById('my-fish-open-custom-btn');
     if (openCustomBtn) {
+      const showManagePill = Boolean(fish.stage !== 'egg' && !isJustHatched && !isAwayInOtherSpace);
+      openCustomBtn.classList.toggle('hidden', !showManagePill);
+      const customSpan = openCustomBtn.querySelector('span');
+      if (customSpan) {
+        customSpan.textContent = mulseomT('myfish.care_custom', null, '꾸미기·관리');
+      }
       const guideCustomHighlight = Boolean(
-        !isJustHatched &&
+        showManagePill &&
         (fish._pendingFirstOutingAfterCustom || this._newlyUnlockedYouthTab || this._newlyUnlockedAdultTab)
       );
       openCustomBtn.classList.toggle('wish-bonus', guideCustomHighlight);
@@ -45869,7 +45979,6 @@ class OceanMetaverseApp {
         if (evolveBtn) evolveBtn.textContent = mulseomT('myfish.evolve_btn_adult');
       }
     }
-    const isGuestFish = !this.isLoggedInAccount() && fish.stage !== 'egg' && !isJustHatched;
     if (guestBox) {
       guestBox.classList.add('hidden');
     }
@@ -45881,69 +45990,23 @@ class OceanMetaverseApp {
       }
     }
     const releaseBtn = document.getElementById('my-fish-release-btn');
-    if (releaseBtn) {
-      releaseBtn.classList.toggle('hidden', isGuestFish || fish.stage !== 'adult' || this.activeSpace === 'public' || this.activeSpace === 'sea_of_light');
-      releaseBtn.textContent = mulseomT('myfish.release_btn');
-    }
     const guestSaveBtn = document.getElementById('my-fish-guest-save-btn');
-    if (guestSaveBtn) {
-      guestSaveBtn.classList.toggle('hidden', !isGuestFish);
-      guestSaveBtn.textContent = mulseomT('myfish.guest_save_btn', null, '로그인 저장');
-    }
     const publicModeBtn = document.getElementById('my-fish-public-mode-btn');
-    const showPublicModeBtn = Boolean(
-      this.activeSpace === 'public' &&
-      fish.habitat === 'public' &&
-      fish.stage !== 'egg' &&
-      !isJustHatched
-    );
+    const outingBtn = document.getElementById('my-fish-outing-btn');
+    // 외출·독립·동행 버튼은 모두 [꾸미기·관리] 서랍의 '능력치·관리' 탭으로 이전되어 첫 교감창에서는 항상 숨김!
+    if (releaseBtn) releaseBtn.classList.add('hidden');
     if (publicModeBtn) {
-      publicModeBtn.classList.toggle('hidden', !showPublicModeBtn);
-      if (showPublicModeBtn) {
-        const isFree = fish.publicMode === 'free';
-        publicModeBtn.classList.toggle('active', !isFree);
-        publicModeBtn.textContent = isFree
-          ? mulseomT('myfish.public_mode_buddy_btn', null, '따라오기')
-          : mulseomT('myfish.public_mode_free_btn', null, '풀어두기');
-      } else {
-        publicModeBtn.classList.remove('active');
-      }
+      publicModeBtn.classList.add('hidden');
+      publicModeBtn.classList.remove('active');
     }
-    if (fish.stage !== 'egg' && !isJustHatched) {
-      const outingBtn = document.getElementById('my-fish-outing-btn');
-      if (outingBtn) {
-        const isOuting = fish.habitat === 'public';
-        const inPublic = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light';
-        outingBtn.classList.remove('hidden');
-        outingBtn.classList.toggle('active', isOuting);
-        if (inPublic) {
-          outingBtn.textContent = isOuting
-            ? mulseomT('myfish.outing_btn_send_private')
-            : mulseomT('myfish.outing_btn_call_public');
-        } else {
-          outingBtn.textContent = isOuting
-            ? mulseomT('myfish.outing_btn_recall_private')
-            : mulseomT('myfish.outing_btn_send_public');
-        }
-        const visibleBtns = [publicModeBtn, outingBtn, guestSaveBtn, releaseBtn].filter(
-          btn => btn && !btn.classList.contains('hidden')
-        );
-        const btnGroup =
-          outingBtn.parentElement ||
-          (typeof document.querySelector === 'function'
-            ? document.querySelector('#my-fish-adult-panel .sanct-adult-btn-group.full-row')
-            : null);
-        if (visibleBtns.length <= 1) {
-          outingBtn.style.gridColumn = '1 / -1';
-          if (btnGroup && btnGroup.style) btnGroup.style.gridTemplateColumns = '';
-        } else {
-          outingBtn.style.gridColumn = '';
-          if (btnGroup && btnGroup.style) {
-            btnGroup.style.gridTemplateColumns = visibleBtns.length >= 3
-              ? 'repeat(3, minmax(0, 1fr))'
-              : 'repeat(2, minmax(0, 1fr))';
-          }
-        }
+    if (outingBtn) outingBtn.classList.add('hidden');
+    if (guestSaveBtn) {
+      guestSaveBtn.classList.toggle('hidden', !isGuestFish || isAwayInOtherSpace);
+      guestSaveBtn.textContent = mulseomT('myfish.guest_save_btn', null, '로그인 저장');
+      guestSaveBtn.style.gridColumn = '1 / -1';
+      const btnGroup = guestSaveBtn.parentElement;
+      if (btnGroup && btnGroup.style) {
+        btnGroup.style.gridTemplateColumns = '1fr';
       }
     }
 
@@ -45951,30 +46014,42 @@ class OceanMetaverseApp {
       window.Game.FishBond.onRenderMyFishModal();
     }
 
-    // 3. 단계별 퀘스트 보상형 꾸미기 드로어 (잠긴 미래 탭은 숨기고 진화 시 NEW 탭으로 오픈!)
+    // 3. 단계별 퀘스트 보상형 [꾸미기·관리] 드로어 (외형 탭 + '능력치·관리' 통합 탭)
     const isYouthUnlocked = fish.stage === 'youth' || fish.stage === 'adult';
     const isAdultUnlocked = fish.stage === 'adult';
 
-    if (!isYouthUnlocked && this.activeMyFishCustomTab !== 'color') {
-      this.activeMyFishCustomTab = 'color';
-    } else if (!isAdultUnlocked && this.activeMyFishCustomTab === 'adult') {
-      this.activeMyFishCustomTab = 'youth';
+    if (this.activeMyFishCustomTab !== 'manage') {
+      if (!isYouthUnlocked && this.activeMyFishCustomTab !== 'color') {
+        this.activeMyFishCustomTab = 'color';
+      } else if (!isAdultUnlocked && this.activeMyFishCustomTab === 'adult') {
+        this.activeMyFishCustomTab = 'youth';
+      }
     }
 
     const tabColorBtn = document.getElementById('my-fish-tab-color');
     const tabYouthBtn = document.getElementById('my-fish-tab-youth');
     const tabAdultBtn = document.getElementById('my-fish-tab-adult');
+    const tabManageBtn = document.getElementById('my-fish-tab-manage');
     const youthNewBadge = document.getElementById('my-fish-youth-new-badge');
     const adultNewBadge = document.getElementById('my-fish-adult-new-badge');
     const questHintEl = document.getElementById('my-fish-custom-quest-hint');
 
     if (tabYouthBtn) tabYouthBtn.classList.toggle('hidden', !isYouthUnlocked);
     if (tabAdultBtn) tabAdultBtn.classList.toggle('hidden', !isAdultUnlocked);
+    if (tabManageBtn) {
+      tabManageBtn.classList.remove('hidden');
+      tabManageBtn.textContent = fish.stage === 'adult'
+        ? mulseomT('myfish.tab_manage_adult', null, '능력치·관리')
+        : mulseomT('myfish.tab_manage_young', null, '관리');
+    }
     if (youthNewBadge) youthNewBadge.classList.toggle('hidden', !this._newlyUnlockedYouthTab);
     if (adultNewBadge) adultNewBadge.classList.toggle('hidden', !this._newlyUnlockedAdultTab);
 
     if (questHintEl) {
-      if (fish.stage === 'baby') {
+      if (this.activeMyFishCustomTab === 'manage') {
+        questHintEl.textContent = '';
+        questHintEl.classList.add('hidden');
+      } else if (fish.stage === 'baby') {
         questHintEl.textContent = mulseomT('myfish.quest_hint_youth');
         questHintEl.classList.remove('hidden');
       } else if (fish.stage === 'youth') {
@@ -45994,7 +46069,7 @@ class OceanMetaverseApp {
     if (drawerSub) {
       drawerSub.textContent = mulseomT('myfish.custom_drawer_sub', { stage: stageLabels[fish.stage] || '' });
     }
-    [tabColorBtn, tabYouthBtn, tabAdultBtn].forEach(btn => {
+    [tabColorBtn, tabYouthBtn, tabAdultBtn, tabManageBtn].forEach(btn => {
       if (!btn) return;
       btn.classList.toggle('active', btn.getAttribute('data-fish-tab') === this.activeMyFishCustomTab);
     });
@@ -46191,8 +46266,285 @@ class OceanMetaverseApp {
       appendWardrobeItemBlock(mulseomT('myfish.sec_adult_aura', { count: auraList.length }), mulseomT('myfish.sec_adult_aura_sub'), 'aura', 'aura', auraList);
     };
 
-    // 탭별 아이템 완전 분리: 현재 선택된 탭(color / youth / adult)에 해당하는 단계의 아이템만 깔끔하게 단독 표시!
-    if (this.activeMyFishCustomTab === 'adult' && fish.stage === 'adult') {
+    const renderManageSection = () => {
+      // [구역 1] 물섬 라이더 능력치 카드 (성체 4줄 표 / 아기·청년 안내 카드)
+      const riderBlock = document.createElement('div');
+      riderBlock.className = 'my-fish-subcat-block';
+      const riderHead = document.createElement('div');
+      riderHead.className = 'my-fish-subcat-title title-font';
+      riderHead.innerHTML = fish.stage === 'adult'
+        ? `<span>${mulseomT('myfish.manage_sec_rider', null, '물섬 라이더 능력치')}</span><small>${mulseomT('myfish.manage_sec_rider_sub', null, '돌봄으로 최대 50단계 단련')}</small>`
+        : `<span>${mulseomT('myfish.manage_sec_rider', null, '물섬 라이더 능력치')}</span>`;
+      riderBlock.appendChild(riderHead);
+
+      if (fish.stage === 'adult') {
+        const stats = this._normalizeCustomFishRiderStats(fish.riderStats, fish.species);
+        fish.riderStats = stats;
+        const todayKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+        const dailyDone = stats.lastCareDay === todayKey;
+        const canBubbleHere = Boolean(this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary && fish.habitat !== 'public');
+
+        const cardEl = document.createElement('div');
+        cardEl.className = 'my-fish-rider-stats-drawer in-manage-tab';
+
+        const rowDefs = [
+          {
+            key: 'propulsion',
+            expKey: 'propExp',
+            label: mulseomT('myfish.rider_row_propulsion', null, '추진력 · 최고 속도'),
+            care: 'feed',
+            actLabel: mulseomT('myfish.rider_act_feed', null, '먹이주기')
+          },
+          {
+            key: 'agility',
+            expKey: 'agiExp',
+            label: mulseomT('myfish.rider_row_agility', null, '순발력 · 빠른 가속'),
+            care: 'bubble',
+            actLabel: canBubbleHere
+              ? mulseomT('myfish.rider_act_bubble', null, '비눗방울')
+              : mulseomT('myfish.rider_act_bubble_private', null, '내 해변 비눗방울'),
+            disabledHere: !canBubbleHere
+          },
+          {
+            key: 'flexibility',
+            expKey: 'flexExp',
+            label: mulseomT('myfish.rider_row_flexibility', null, '유연성 · 방향 전환'),
+            care: 'pet_swim',
+            actLabel: mulseomT('myfish.rider_act_pet_swim', null, '쓰다듬기·유영')
+          },
+          {
+            key: 'stamina',
+            expKey: 'stamExp',
+            label: mulseomT('myfish.rider_row_stamina', null, '지구력 · 질주 유지'),
+            care: '',
+            actLabel: dailyDone
+              ? mulseomT('myfish.rider_act_daily_done', null, '✓ 매일 돌봄')
+              : mulseomT('myfish.rider_act_daily', null, '매일 돌봄'),
+            isDaily: true,
+            dailyDone
+          }
+        ];
+
+        rowDefs.forEach(def => {
+          const lv = Math.max(1, Math.min(50, stats[def.key] || 1));
+          const curExp = Math.max(0, stats[def.expKey] || 0);
+          const needExp = Math.min(100, 22 + lv * 2);
+          const lvPct = Math.max(4, Math.min(100, (lv / 50) * 100));
+          const expPct = lv >= 50 ? 100 : Math.max(0, Math.min(100, (curExp / needExp) * 100));
+
+          const rowEl = document.createElement('div');
+          rowEl.className = 'rider-stat-row';
+          rowEl.setAttribute('data-stat-row', def.key);
+          rowEl.innerHTML = `
+            <span class="rider-stat-label title-font">${def.label}</span>
+            <div class="rider-stat-meter-col">
+              <div class="rider-stat-bar-stack">
+                <div class="rider-stat-bar-track"><div class="rider-stat-bar-lv" style="width:${lvPct.toFixed(1)}%;"></div></div>
+                <div class="rider-stat-exp-track"><div class="rider-stat-exp-fill" style="width:${expPct.toFixed(1)}%;"></div></div>
+              </div>
+              <span class="rider-stat-lv-num title-font">${lv}/50</span>
+            </div>
+          `;
+
+          if (def.isDaily) {
+            const dailySpan = document.createElement('span');
+            dailySpan.className = 'rider-stat-act-pill is-daily-pill title-font' + (def.dailyDone ? ' is-done' : '');
+            dailySpan.textContent = def.actLabel;
+            rowEl.appendChild(dailySpan);
+          } else {
+            const actBtn = document.createElement('button');
+            actBtn.type = 'button';
+            actBtn.className = 'rider-stat-act-pill title-font' + (def.disabledHere ? ' is-disabled-here' : '');
+            actBtn.textContent = def.actLabel;
+            actBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              if (def.care === 'bubble' && !canBubbleHere) {
+                this.sound.ensureReady();
+                this.sound.playPop();
+                this.showToast('🫧', mulseomT('myfish.rider_bubble_private_toast', null, '프라이빗 해변에서 비눗방울 놀이를 하면 순발력(빠른 가속)이 올라가요!'), '', 3600);
+                return;
+              }
+              if (previewState && previewState.fishId === fish.id) {
+                ['bodyColor', 'finColor', 'eyeStyle', 'pattern', 'finShape', 'accessory', 'aura'].forEach(k => {
+                  if (previewState[k] !== undefined) fish[k] = previewState[k];
+                });
+                this._saveUserProfile(this.isLoggedInAccount());
+              }
+              this._fishCustomOpenedFromSanctPanel = true;
+              this.closeFishCustomizingDrawer(true);
+              if (def.care === 'feed') {
+                this.careCurrentCustomFish('feed');
+              } else if (def.care === 'bubble') {
+                this.closeMyFishLiveHUD(false);
+                if (window.Game && window.Game.FishBond && typeof window.Game.FishBond.spawnBubbleToy === 'function') {
+                  window.Game.FishBond.spawnBubbleToy();
+                }
+              } else if (def.care === 'pet_swim') {
+                const nowS = performance.now() * 0.001;
+                const cdRem = Math.ceil((this.fishPetCooldownUntil || 0) - nowS);
+                if (cdRem <= 0) {
+                  this.careCurrentCustomFish('pet');
+                } else {
+                  this.careCurrentCustomFish('swim');
+                }
+              }
+            });
+            rowEl.appendChild(actBtn);
+          }
+          cardEl.appendChild(rowEl);
+        });
+        riderBlock.appendChild(cardEl);
+      } else {
+        const youngCard = document.createElement('div');
+        youngCard.className = 'my-fish-rider-young-card';
+        youngCard.textContent = mulseomT(
+          'myfish.manage_rider_young_guide',
+          null,
+          '성체로 성장하면 물섬 라이더 능력치(최고 속도 · 빠른 가속 · 방향 전환 · 질주 유지)를 단련할 수 있어요.'
+        );
+        riderBlock.appendChild(youngCard);
+      }
+      gridBox.appendChild(riderBlock);
+
+      // [구역 2] 외출 및 공간 관리 액션 섹션
+      const spaceBlock = document.createElement('div');
+      spaceBlock.className = 'my-fish-subcat-block';
+      const spaceHead = document.createElement('div');
+      spaceHead.className = 'my-fish-subcat-title title-font';
+      spaceHead.innerHTML = `<span>${mulseomT('myfish.manage_sec_space', null, '외출 · 공간 관리')}</span>`;
+      spaceBlock.appendChild(spaceHead);
+
+      const actionList = document.createElement('div');
+      actionList.className = 'my-fish-manage-action-list';
+
+      // 1) 메인 해변 외출 / 내 해변 복귀 버튼
+      const isOutingNow = fish.habitat === 'public';
+      const inPublicSpace = this.activeSpace === 'public' || this.activeSpace === 'sea_of_light';
+      const outingCardBtn = document.createElement('button');
+      outingCardBtn.type = 'button';
+      outingCardBtn.className = 'my-fish-manage-card-btn title-font' + (isOutingNow ? ' is-active-outing' : '');
+      outingCardBtn.textContent = inPublicSpace
+        ? (isOutingNow
+            ? mulseomT('myfish.manage_outing_send_private', null, '내 해변으로 보내기')
+            : mulseomT('myfish.manage_outing_call_public', null, '여기로 부르기'))
+        : (isOutingNow
+            ? mulseomT('myfish.manage_outing_recall_private', null, '내 해변으로 부르기')
+            : mulseomT('myfish.manage_outing_send_public', null, '메인 해변으로 보내기'));
+      outingCardBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (previewState && previewState.fishId === fish.id) {
+          ['bodyColor', 'finColor', 'eyeStyle', 'pattern', 'finShape', 'accessory', 'aura'].forEach(k => {
+            if (previewState[k] !== undefined) fish[k] = previewState[k];
+          });
+        }
+        const wasOuting = fish.habitat === 'public';
+        this.closeFishCustomizingDrawer(false);
+        this.toggleCurrentCustomFishOuting();
+        if (wasOuting && this.activeSpace === 'my_sanctuary' && fish.habitat === 'sanctuary') {
+          this.approachSanctuaryFish(fish.id);
+        }
+      });
+      actionList.appendChild(outingCardBtn);
+
+      // 2) 메인 해변 동행 방식 버튼 (메인 해변에서 외출 중인 물고기일 때만 노출)
+      if (this.activeSpace === 'public' && fish.habitat === 'public') {
+        const isFreeNow = fish.publicMode === 'free';
+        const modeCardBtn = document.createElement('button');
+        modeCardBtn.type = 'button';
+        modeCardBtn.className = 'my-fish-manage-card-btn title-font';
+        modeCardBtn.textContent = isFreeNow
+          ? mulseomT('myfish.manage_public_buddy', null, '내 곁에 따라오기')
+          : mulseomT('myfish.manage_public_free', null, '자유롭게 풀어두기');
+        modeCardBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          this.toggleCurrentCustomFishPublicMode();
+        });
+        actionList.appendChild(modeCardBtn);
+      }
+
+      // 3) 비회원 로그인 저장 버튼 (비회원 게스트일 때만 노출)
+      if (!this.isLoggedInAccount()) {
+        const guestCardBtn = document.createElement('button');
+        guestCardBtn.type = 'button';
+        guestCardBtn.className = 'my-fish-manage-card-btn is-guest-save title-font';
+        guestCardBtn.textContent = mulseomT('myfish.manage_guest_save', null, '로그인하고 평생 단짝으로 저장하기');
+        guestCardBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          this.closeFishCustomizingDrawer(false);
+          this.sound.ensureReady();
+          this.sound.playPop();
+          this.showToast(
+            '',
+            mulseomT('myfish.guest_save_toast', null, '로그인하면 소중한 단짝이 영구 등록되고 별모래 +30개를 선물로 받아요! ✨'),
+            ''
+          );
+          if (typeof this.openAccountModal === 'function') {
+            this.openAccountModal('profile', true);
+          }
+        });
+        actionList.appendChild(guestCardBtn);
+      }
+
+      // 4) 바다로 독립시키기 버튼 (로그인 계정 + 내 프라이빗 해변 + 성체 물고기일 때만 하단 구분선과 함께 노출)
+      if (
+        this.isLoggedInAccount() &&
+        this.activeSpace === 'my_sanctuary' &&
+        !this.visitingNeighborSanctuary &&
+        fish.stage === 'adult' &&
+        fish.habitat !== 'public'
+      ) {
+        const relWrap = document.createElement('div');
+        relWrap.className = 'my-fish-manage-release-sep';
+        const relCardBtn = document.createElement('button');
+        relCardBtn.type = 'button';
+        relCardBtn.className = 'my-fish-manage-card-btn is-release title-font';
+        relCardBtn.textContent = mulseomT('myfish.manage_release_ocean', null, '바다로 독립시키기');
+        relCardBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          if (previewState && previewState.fishId === fish.id) {
+            ['bodyColor', 'finColor', 'eyeStyle', 'pattern', 'finShape', 'accessory', 'aura'].forEach(k => {
+              if (previewState[k] !== undefined) fish[k] = previewState[k];
+            });
+            this._saveUserProfile(true);
+          }
+          this.closeFishCustomizingDrawer(false);
+          this.releaseCurrentCustomFishToOcean();
+        });
+        relWrap.appendChild(relCardBtn);
+        actionList.appendChild(relWrap);
+      }
+
+      spaceBlock.appendChild(actionList);
+      gridBox.appendChild(spaceBlock);
+    };
+
+    // 서랍 하단 푸터(.sanct-custom-drawer-foot) 지능형 버튼 표시:
+    // 외형 탭에서는 [돌아가기 | 저장하기], '능력치·관리' 탭에서 외형 미변경 시에는 [돌아가기] 단독 전체폭 표시!
+    const saveCustomBtnEl = document.getElementById('my-fish-save-custom-btn');
+    const drawerFootEl = saveCustomBtnEl ? saveCustomBtnEl.parentElement : null;
+    const initSnap = (this._fishCustomInitialSnapshot && this._fishCustomInitialSnapshot.fishId === fish.id)
+      ? this._fishCustomInitialSnapshot
+      : null;
+    const lookProps = ['bodyColor', 'finColor', 'eyeStyle', 'pattern', 'finShape', 'accessory', 'aura'];
+    const hasUnsavedLook = Boolean(
+      lookProps.some(k => {
+        const curV = previewState[k] !== undefined ? previewState[k] : (k === 'eyeStyle' ? (fish[k] || 'sparkle') : fish[k]);
+        const baseV = initSnap ? initSnap[k] : (k === 'eyeStyle' ? (fish[k] || 'sparkle') : fish[k]);
+        return curV !== baseV || (previewState[k] !== undefined && previewState[k] !== (k === 'eyeStyle' ? (fish[k] || 'sparkle') : fish[k]));
+      })
+    );
+    const hideSaveInManage = Boolean(this.activeMyFishCustomTab === 'manage' && !hasUnsavedLook);
+    if (saveCustomBtnEl) {
+      saveCustomBtnEl.classList.toggle('hidden', hideSaveInManage);
+    }
+    if (drawerFootEl) {
+      drawerFootEl.classList.toggle('is-single-back', hideSaveInManage);
+    }
+
+    // 탭별 아이템 완전 분리: 현재 선택된 탭(color / youth / adult / manage)에 해당하는 섹션만 깔끔하게 단독 표시!
+    if (this.activeMyFishCustomTab === 'manage') {
+      renderManageSection();
+    } else if (this.activeMyFishCustomTab === 'adult' && fish.stage === 'adult') {
       renderStage3Section();
     } else if (this.activeMyFishCustomTab === 'youth' && (fish.stage === 'youth' || fish.stage === 'adult')) {
       renderStage2Section();

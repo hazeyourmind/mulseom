@@ -1389,7 +1389,10 @@
         oldBubbleBtn.classList.add('hidden');
         oldBubbleBtn.style.display = 'none';
       }
-      if (growthPanel) growthPanel.classList.remove('has-bubble-col');
+      if (growthPanel) {
+        growthPanel.classList.remove('has-bubble-col', 'is-four-cols', 'is-three-cols');
+        growthPanel.style.gridTemplateColumns = '';
+      }
       return;
     }
 
@@ -1415,7 +1418,7 @@
       }
     }
 
-    // 2. [비눗방울] 버튼(#ms-fb-tool-bubble)을 내 프라이빗 해변 전용으로 기존 2줄 구조에 단계별 통합
+    // 2. [비눗방울] 버튼(#ms-fb-tool-bubble)을 내 프라이빗 해변 전용으로 1줄 놀아주기 바(#my-fish-growth-care-panel) 3번째 칸에 배치!
     let bubbleBtn = document.getElementById('ms-fb-tool-bubble');
     if (!bubbleBtn) {
       bubbleBtn = document.createElement('button');
@@ -1429,7 +1432,10 @@
         spawnBubbleToy();
       });
     }
-    bubbleBtn.textContent = T('비눗방울', 'Bubbles');
+    const bubbleLabel = (typeof window.mulseomT === 'function')
+      ? window.mulseomT('myfish.rider_act_bubble', null, T('비눗방울', 'Bubbles'))
+      : T('비눗방울', 'Bubbles');
+    bubbleBtn.innerHTML = `<span>${bubbleLabel}</span>`;
 
     const isMyPrivateBeach = Boolean(app.activeSpace === 'my_sanctuary' && !app.visitingNeighborSanctuary);
     const canUseBubbleHere = Boolean(isMyPrivateBeach && fish.habitat !== 'public');
@@ -1437,65 +1443,32 @@
     const readyYouth = fish.stage === 'baby' && !isJustHatched && (Number(fish.growth) || 0) >= 100;
     const readyAdult = fish.stage === 'youth' && (Number(fish.growth) || 0) >= 100;
     const isReadyToEvolve = Boolean(readyYouth || readyAdult);
+    const swimBtn = document.getElementById('my-fish-care-swim-btn');
 
-    const openCustomBtn = document.getElementById('my-fish-open-custom-btn');
-    const publicModeBtn = document.getElementById('my-fish-public-mode-btn');
-    const outingBtn = document.getElementById('my-fish-outing-btn');
-    const guestSaveBtn = document.getElementById('my-fish-guest-save-btn');
-    const releaseBtn = document.getElementById('my-fish-release-btn');
-    const btnGroup = (outingBtn && outingBtn.parentElement) ||
-      (typeof document.querySelector === 'function' ? document.querySelector('#my-fish-adult-panel .sanct-adult-btn-group') : null);
-
-    if (!canUseBubbleHere) {
-      // 메인 해변이거나 외출 중인 물고기일 때는 [비눗방울] 버튼을 완전히 숨기고 1번째 줄을 깔끔한 기본 4열로 유지
-      bubbleBtn.classList.add('hidden');
+    if (!canUseBubbleHere || isReadyToEvolve) {
+      // 메인 해변·심해 안식처·외출 중이거나 진화 대기(100%) 상태일 때는 [비눗방울]을 숨기고 3열 1줄 유지
+      bubbleBtn.className = 'obs-action-btn bubble-play title-font hidden';
       bubbleBtn.style.display = 'none';
-      if (growthPanel) growthPanel.classList.remove('has-bubble-col');
-    } else {
-      // 내 프라이빗 해변(치어·청년·성체 모두): 1번째 줄은 [쓰다듬기·먹이주기·유영·꾸미기] 4열을 유지하고,
-      // [비눗방울] 버튼은 진화 대기(100%) 중이면 숨기며 평상시에는 2번째 줄(.sanct-adult-btn-group) 맨 앞에 일관 배치!
-      if (growthPanel) growthPanel.classList.remove('has-bubble-col');
-      if (isReadyToEvolve) {
-        bubbleBtn.className = 'sanct-adult-mini-btn outing title-font hidden';
-        bubbleBtn.style.display = 'none';
-      } else {
-        bubbleBtn.className = 'sanct-adult-mini-btn outing title-font';
-        bubbleBtn.style.display = '';
-        if (btnGroup) {
-          if (outingBtn && outingBtn.parentNode === btnGroup) {
-            btnGroup.insertBefore(bubbleBtn, outingBtn);
-          } else if (bubbleBtn.parentNode !== btnGroup) {
-            btnGroup.insertBefore(bubbleBtn, btnGroup.firstChild || null);
-          }
-        }
+      if (growthPanel) {
+        growthPanel.classList.remove('has-bubble-col', 'is-four-cols');
+        growthPanel.classList.toggle('is-three-cols', !isReadyToEvolve);
+        growthPanel.style.gridTemplateColumns = isReadyToEvolve ? '' : 'repeat(3, minmax(0, 1fr))';
       }
-    }
-
-    // 2번째 줄(.sanct-adult-btn-group)의 실제 노출 버튼 개수에 맞춰 cols-1 / cols-2 / cols-3 및 gridTemplateColumns 동기화
-    if (btnGroup) {
-      const candidateBtns = [
-        (bubbleBtn && bubbleBtn.parentNode === btnGroup) ? bubbleBtn : null,
-        publicModeBtn,
-        outingBtn,
-        guestSaveBtn,
-        releaseBtn
-      ];
-      const visibleBtns = candidateBtns.filter(
-        b => b && !b.classList.contains('hidden') && (!b.style || b.style.display !== 'none')
-      );
-      btnGroup.classList.toggle('cols-1', visibleBtns.length === 1);
-      btnGroup.classList.toggle('cols-2', visibleBtns.length === 2);
-      btnGroup.classList.toggle('cols-3', visibleBtns.length >= 3);
-      if (visibleBtns.length <= 1) {
-        if (outingBtn) outingBtn.style.gridColumn = '1 / -1';
-        if (btnGroup.style) btnGroup.style.gridTemplateColumns = '';
-      } else {
-        if (outingBtn) outingBtn.style.gridColumn = '';
-        if (btnGroup.style) {
-          btnGroup.style.gridTemplateColumns = visibleBtns.length >= 3
-            ? 'repeat(3, minmax(0, 1fr))'
-            : 'repeat(2, minmax(0, 1fr))';
+    } else {
+      // 내 프라이빗 해변(아기·청년·성체 모두): [쓰다듬기 · 먹이주기 · 비눗방울 · 타고 유영/같이 수영] 4열 1줄로 배치!
+      bubbleBtn.className = 'obs-action-btn bubble-play title-font';
+      bubbleBtn.style.display = '';
+      if (growthPanel) {
+        if (swimBtn && swimBtn.parentNode === growthPanel) {
+          if (bubbleBtn.parentNode !== growthPanel || bubbleBtn.nextSibling !== swimBtn) {
+            growthPanel.insertBefore(bubbleBtn, swimBtn);
+          }
+        } else if (bubbleBtn.parentNode !== growthPanel) {
+          growthPanel.appendChild(bubbleBtn);
         }
+        growthPanel.classList.remove('is-three-cols');
+        growthPanel.classList.add('has-bubble-col', 'is-four-cols');
+        growthPanel.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
       }
     }
 

@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=713" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=714" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=713" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=714" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=713" />
+  <link rel="manifest" href="manifest.json?v=714" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=713').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=714').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=713" />
+  <link rel="stylesheet" href="css/style.css?v=714" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=713" />
-  <link rel="preload" as="script" href="js/i18n.js?v=713" />
-  <link rel="preload" as="script" href="js/online.js?v=713" />
-  <link rel="preload" as="script" href="js/auth.js?v=713" />
-  <link rel="preload" as="script" href="js/sound.js?v=713" />
+  <link rel="preload" as="script" href="js/config.js?v=714" />
+  <link rel="preload" as="script" href="js/i18n.js?v=714" />
+  <link rel="preload" as="script" href="js/online.js?v=714" />
+  <link rel="preload" as="script" href="js/auth.js?v=714" />
+  <link rel="preload" as="script" href="js/sound.js?v=714" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=713" />
-  <link rel="preload" as="script" href="js/world.js?v=713" />
+  <link rel="preload" as="script" href="js/character.js?v=714" />
+  <link rel="preload" as="script" href="js/world.js?v=714" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -5047,76 +5047,183 @@
       }
     }
 
-    /* [v705] 성체 물고기 [라이더 능력치 ▾] 골드 알약 & 4줄 직관 카드 & 모바일 360px 2줄 액션 글자 잘림 방지 */
+    /* [v714] 물고기 첫 교감창 초슬림 1줄 다이어트 + 하단 수영독 자동 숨김 + [꾸미기·관리] 서랍 4탭·능력치·관리 통합 */
+    body.fish-observe-open:not(.fish-observe-swimming) #bottom-dock,
+    body.fish-observe-open:not(.fish-observe-swimming) #chat-popover {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(12px);
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+    }
+    body.fish-observe-open:not(.fish-observe-swimming) #sanctuary-fish-observe-panel:not(.is-swimming-slim) {
+      bottom: calc(14px + var(--safe-bottom)) !important;
+    }
+
     #sanctuary-fish-observe-panel .obs-head-row-v537 .obs-head-right {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
     }
-    .my-fish-rider-stats-pill {
+    #sanctuary-fish-observe-panel .obs-affinity-wrap.hidden {
+      display: none !important;
+    }
+    .my-fish-head-manage-pill {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 3px;
       flex-shrink: 0;
-      padding: 4px 9px;
+      height: 27px;
+      padding: 0 10px;
       border-radius: 999px;
-      border: 1px solid rgba(250, 204, 21, 0.68);
-      background: linear-gradient(145deg, rgba(161, 124, 24, 0.30), rgba(13, 27, 46, 0.88));
-      color: #fef08a;
-      font-size: 11px;
+      border: 1px solid rgba(196, 181, 253, 0.72);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.36), rgba(20, 184, 166, 0.30));
+      color: #f8fafc;
+      font-size: 11.2px;
       font-weight: 800;
-      line-height: 1.2;
+      line-height: 1;
       white-space: nowrap;
       cursor: pointer;
       box-shadow: 0 2px 8px rgba(2, 8, 20, 0.34);
       transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
     }
-    .my-fish-rider-stats-pill:hover,
-    .my-fish-rider-stats-pill.is-open {
-      border-color: rgba(253, 224, 71, 0.92);
-      background: linear-gradient(145deg, rgba(196, 148, 26, 0.42), rgba(18, 36, 58, 0.92));
-      color: #fef9c3;
+    .my-fish-head-manage-pill:hover {
+      border-color: rgba(221, 214, 254, 0.95);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.48), rgba(45, 212, 191, 0.40));
+      color: #ffffff;
     }
-    .my-fish-rider-stats-pill:active {
+    .my-fish-head-manage-pill:active {
       transform: scale(0.96);
     }
-    .my-fish-rider-stats-pill.hidden {
+    .my-fish-head-manage-pill.hidden {
       display: none !important;
     }
-    @keyframes riderPillTrainPulse {
-      0% {
-        box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.65), 0 0 12px rgba(250, 204, 21, 0.45);
-        border-color: #fde047;
-      }
-      55% {
-        box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.0), 0 0 16px rgba(250, 204, 21, 0.62);
-        border-color: #fef08a;
-      }
-      100% {
-        box-shadow: 0 2px 8px rgba(2, 8, 20, 0.34);
-        border-color: rgba(250, 204, 21, 0.68);
-      }
-    }
-    .my-fish-rider-stats-pill.is-training-flash {
-      animation: riderPillTrainPulse 0.95s ease-out 2;
-      background: linear-gradient(145deg, rgba(217, 164, 24, 0.48), rgba(22, 40, 62, 0.94));
-      color: #fffbeb;
+    .my-fish-head-manage-pill.wish-bonus,
+    .my-fish-head-manage-pill.is-wish-target {
+      border: 1.5px solid #fde047 !important;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(45, 212, 191, 0.32)) !important;
+      color: #fef9c3 !important;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
     }
 
+    #my-fish-growth-care-panel.is-three-cols:not(.hidden) {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    #my-fish-growth-care-panel.is-four-cols:not(.hidden) {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+    #my-fish-growth-care-panel #ms-fb-tool-bubble.obs-action-btn {
+      background: rgba(14, 165, 233, 0.24);
+      border: 1px solid rgba(125, 211, 252, 0.58);
+      color: #f0f9ff;
+    }
+    #my-fish-growth-care-panel #ms-fb-tool-bubble.obs-action-btn.active {
+      background: rgba(250, 204, 21, 0.28);
+      border-color: #fef08a;
+      color: #fef9c3;
+    }
+
+    /* [꾸미기·관리] 서랍 4탭 한 줄 정렬 & 푸터 단일 버튼 대응 */
+    #sanctuary-fish-custom-drawer .my-fish-custom-tabs {
+      gap: 4px;
+      width: 100%;
+    }
+    #sanctuary-fish-custom-drawer .my-fish-custom-tab {
+      padding: 0 5px;
+      font-size: 10.8px;
+      letter-spacing: -0.025em;
+      min-width: 0;
+    }
+    #sanctuary-fish-custom-drawer .sanct-custom-drawer-foot.is-single-back {
+      grid-template-columns: 1fr !important;
+    }
+    #sanctuary-fish-custom-drawer .sanct-custom-foot-btn.hidden {
+      display: none !important;
+    }
+
+    /* [꾸미기·관리] 서랍 내 '능력치·관리' 탭 전용 카드 & 액션 버튼 */
     .my-fish-rider-stats-drawer {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      padding: 7px 9px;
-      border-radius: 12px;
+      gap: 5px;
+      padding: 9px 10px;
+      border-radius: 13px;
       background: linear-gradient(180deg, rgba(9, 22, 38, 0.84), rgba(7, 17, 31, 0.90));
-      border: 1px solid rgba(250, 204, 21, 0.32);
+      border: 1px solid rgba(250, 204, 21, 0.34);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .my-fish-rider-stats-drawer.hidden {
       display: none !important;
+    }
+    .my-fish-rider-young-card {
+      padding: 11px 12px;
+      border-radius: 13px;
+      background: rgba(15, 28, 46, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      color: #dbeafe;
+      font-size: 11.4px;
+      font-weight: 600;
+      line-height: 1.48;
+      word-break: keep-all;
+    }
+    .my-fish-manage-action-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .my-fish-manage-card-btn {
+      width: 100%;
+      min-height: 36px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      background: linear-gradient(180deg, rgba(14, 116, 144, 0.30), rgba(15, 29, 48, 0.78));
+      color: #f0f9ff;
+      font-size: 11.8px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .my-fish-manage-card-btn:hover {
+      border-color: rgba(165, 243, 252, 0.80);
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.36), rgba(18, 36, 58, 0.86));
+    }
+    .my-fish-manage-card-btn:active {
+      transform: scale(0.98);
+    }
+    .my-fish-manage-card-btn.is-active-outing {
+      border-color: rgba(253, 224, 71, 0.72);
+      background: linear-gradient(180deg, rgba(202, 138, 4, 0.28), rgba(15, 29, 48, 0.82));
+      color: #fef9c3;
+    }
+    .my-fish-manage-card-btn.is-guest-save {
+      border-color: rgba(255, 224, 130, 0.68);
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.22), rgba(14, 52, 74, 0.78));
+      color: #fef08a;
+    }
+    .my-fish-manage-release-sep {
+      margin-top: 4px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(148, 163, 184, 0.20);
+    }
+    .my-fish-manage-card-btn.is-release {
+      min-height: 34px;
+      border-color: rgba(244, 114, 182, 0.34);
+      background: rgba(51, 35, 56, 0.45);
+      color: rgba(251, 207, 232, 0.90);
+      font-size: 11.2px;
+      font-weight: 700;
+    }
+    .my-fish-manage-card-btn.is-release:hover {
+      border-color: rgba(251, 113, 133, 0.62);
+      background: rgba(88, 38, 62, 0.58);
+      color: #ffe4e6;
     }
     .rider-stat-row {
       display: grid;
@@ -5248,9 +5355,17 @@
       #sanctuary-fish-observe-panel .obs-head-row-v537 .my-fish-bond-meta {
         font-size: 11px;
       }
-      .my-fish-rider-stats-pill {
-        padding: 3.5px 7px;
-        font-size: 10.2px;
+      #sanctuary-fish-observe-panel .obs-affinity-bar {
+        display: none !important;
+      }
+      .my-fish-head-manage-pill {
+        height: 25px;
+        padding: 0 8px;
+        font-size: 10.4px;
+      }
+      #sanctuary-fish-custom-drawer .my-fish-custom-tab {
+        padding: 0 4px;
+        font-size: 10.1px;
       }
       .my-fish-rider-stats-drawer {
         padding: 6px 7px;
@@ -6664,7 +6779,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=713').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=714').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -7582,62 +7697,16 @@
           </div>
         </div>
         <div class="obs-head-right">
-          <button id="my-fish-rider-stats-btn" class="my-fish-rider-stats-pill title-font hidden" type="button" aria-expanded="false" data-i18n="myfish.rider_pill_closed">라이더 능력치 ▾</button>
-          <div class="obs-affinity-wrap sanct-growth-wrap">
+          <div id="my-fish-affinity-wrap" class="obs-affinity-wrap sanct-growth-wrap">
             <div class="obs-affinity-bar">
               <div id="my-fish-gauge-fill" class="obs-affinity-fill" style="width: 0%;"></div>
             </div>
             <span id="my-fish-gauge-pct" class="obs-affinity-text title-font">0%</span>
           </div>
+          <button id="my-fish-open-custom-btn" class="my-fish-head-manage-pill title-font hidden" type="button">
+            <span data-i18n="myfish.care_custom">꾸미기·관리</span>
+          </button>
           <button id="my-fish-obs-close-btn" class="obs-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
-        </div>
-      </div>
-
-      <!-- [v705] 성체 전용 접이식 4줄 직관 라이더 능력치 카드 -->
-      <div id="my-fish-rider-stats-drawer" class="my-fish-rider-stats-drawer hidden" role="region" aria-label="라이더 능력치">
-        <div class="rider-stat-row" data-stat-row="propulsion">
-          <span class="rider-stat-label title-font" id="rider-stat-lbl-propulsion" data-i18n="myfish.rider_row_propulsion">추진력 · 최고 속도</span>
-          <div class="rider-stat-meter-col">
-            <div class="rider-stat-bar-stack">
-              <div class="rider-stat-bar-track"><div class="rider-stat-bar-lv" id="rider-stat-lvbar-propulsion" style="width: 12%;"></div></div>
-              <div class="rider-stat-exp-track"><div class="rider-stat-exp-fill" id="rider-stat-expbar-propulsion" style="width: 0%;"></div></div>
-            </div>
-            <span class="rider-stat-lv-num title-font" id="rider-stat-num-propulsion">6/50</span>
-          </div>
-          <button type="button" class="rider-stat-act-pill title-font" id="rider-stat-act-feed" data-rider-care="feed" data-i18n="myfish.rider_act_feed">먹이주기</button>
-        </div>
-        <div class="rider-stat-row" data-stat-row="agility">
-          <span class="rider-stat-label title-font" id="rider-stat-lbl-agility" data-i18n="myfish.rider_row_agility">순발력 · 빠른 가속</span>
-          <div class="rider-stat-meter-col">
-            <div class="rider-stat-bar-stack">
-              <div class="rider-stat-bar-track"><div class="rider-stat-bar-lv" id="rider-stat-lvbar-agility" style="width: 10%;"></div></div>
-              <div class="rider-stat-exp-track"><div class="rider-stat-exp-fill" id="rider-stat-expbar-agility" style="width: 0%;"></div></div>
-            </div>
-            <span class="rider-stat-lv-num title-font" id="rider-stat-num-agility">5/50</span>
-          </div>
-          <button type="button" class="rider-stat-act-pill title-font" id="rider-stat-act-bubble" data-rider-care="bubble" data-i18n="myfish.rider_act_bubble">비눗방울</button>
-        </div>
-        <div class="rider-stat-row" data-stat-row="flexibility">
-          <span class="rider-stat-label title-font" id="rider-stat-lbl-flexibility" data-i18n="myfish.rider_row_flexibility">유연성 · 방향 전환</span>
-          <div class="rider-stat-meter-col">
-            <div class="rider-stat-bar-stack">
-              <div class="rider-stat-bar-track"><div class="rider-stat-bar-lv" id="rider-stat-lvbar-flexibility" style="width: 6%;"></div></div>
-              <div class="rider-stat-exp-track"><div class="rider-stat-exp-fill" id="rider-stat-expbar-flexibility" style="width: 0%;"></div></div>
-            </div>
-            <span class="rider-stat-lv-num title-font" id="rider-stat-num-flexibility">3/50</span>
-          </div>
-          <button type="button" class="rider-stat-act-pill title-font" id="rider-stat-act-pet-swim" data-rider-care="pet_swim" data-i18n="myfish.rider_act_pet_swim">쓰다듬기·유영</button>
-        </div>
-        <div class="rider-stat-row" data-stat-row="stamina">
-          <span class="rider-stat-label title-font" id="rider-stat-lbl-stamina" data-i18n="myfish.rider_row_stamina">지구력 · 질주 유지</span>
-          <div class="rider-stat-meter-col">
-            <div class="rider-stat-bar-stack">
-              <div class="rider-stat-bar-track"><div class="rider-stat-bar-lv" id="rider-stat-lvbar-stamina" style="width: 4%;"></div></div>
-              <div class="rider-stat-exp-track"><div class="rider-stat-exp-fill" id="rider-stat-expbar-stamina" style="width: 0%;"></div></div>
-            </div>
-            <span class="rider-stat-lv-num title-font" id="rider-stat-num-stamina">2/50</span>
-          </div>
-          <span class="rider-stat-act-pill is-daily-pill title-font" id="rider-stat-act-daily" data-i18n="myfish.rider_act_daily">매일 돌봄</span>
         </div>
       </div>
 
@@ -7670,7 +7739,7 @@
         <button id="my-fish-evolve-btn" class="sanct-evolve-inline-btn title-font" type="button">청년으로 진화</button>
       </div>
 
-      <!-- 1~3단계 3D 라이브 교감 액션 버튼 바 (1줄 슬림 액션: 쓰다듬기 / 먹이주기 / 같이 수영 / 꾸미기) -->
+      <!-- 1~3단계 3D 라이브 교감 액션 버튼 바 (순수 놀아주기 1줄 슬림 액션: 쓰다듬기 / 먹이주기 / (비눗방울) / 타고 유영·같이 수영) -->
       <div id="my-fish-growth-care-panel" class="obs-action-row sanct-live-care-row hidden">
         <button id="my-fish-care-pet-btn" class="obs-action-btn pet title-font" type="button">
           <span data-i18n="myfish.care_pet">쓰다듬기</span><small id="my-fish-pet-sub">+8%</small>
@@ -7680,9 +7749,6 @@
         </button>
         <button id="my-fish-care-swim-btn" class="obs-action-btn swim title-font" type="button">
           <span data-i18n="myfish.care_swim">같이 수영</span><small id="my-fish-swim-sub">+15%</small>
-        </button>
-        <button id="my-fish-open-custom-btn" class="obs-action-btn sanct-open-custom-btn title-font" type="button">
-          <span data-i18n="myfish.care_custom">꾸미기</span>
         </button>
       </div>
 
@@ -7739,7 +7805,7 @@
     <div class="sanct-custom-drawer-card">
       <div class="sanct-custom-drawer-head">
         <div class="sanct-custom-head-titles">
-          <strong id="sanct-custom-fish-title" class="title-font" data-i18n="myfish.custom_title">물고기 꾸미기</strong>
+          <strong id="sanct-custom-fish-title" class="title-font" data-i18n="myfish.custom_title">꾸미기·관리</strong>
           <span id="sanct-custom-stage-sub" class="sanct-custom-stage-sub" data-i18n="myfish.custom_sub_default">물고기를 드래그해 돌려보세요</span>
         </div>
         <button id="close-fish-custom-drawer-btn" class="obs-close-btn" type="button" aria-label="꾸미기 닫기" data-i18n-aria="myfish.custom_close_aria">✕</button>
@@ -7755,6 +7821,7 @@
           <button id="my-fish-tab-color" type="button" class="my-fish-custom-tab active title-font" data-fish-tab="color" data-i18n="myfish.tab_color">색상·눈</button>
           <button id="my-fish-tab-youth" type="button" class="my-fish-custom-tab title-font hidden" data-fish-tab="youth" data-i18n="myfish.tab_youth">무늬·꼬리</button>
           <button id="my-fish-tab-adult" type="button" class="my-fish-custom-tab title-font hidden" data-fish-tab="adult" data-i18n="myfish.tab_adult">장식·오라</button>
+          <button id="my-fish-tab-manage" type="button" class="my-fish-custom-tab title-font" data-fish-tab="manage" data-i18n="myfish.tab_manage_adult">능력치·관리</button>
         </div>
         <span id="my-fish-custom-quest-hint" class="my-fish-custom-quest-hint title-font" data-i18n="myfish.quest_hint_youth">청년 진화 시 무늬·꼬리 열림</span>
       </div>
@@ -7871,7 +7938,7 @@
       <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button" data-i18n="observe.pet_btn">쓰다듬기</button>
       <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께유영</button>
       <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button" data-i18n="observe.gift_default">선물(30)</button>
-      <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기</button>
+      <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기·관리</button>
       <button id="obs-raise-mine-btn" class="obs-action-btn raise-mine hidden title-font" type="button" data-i18n="observe.raise_mine_btn" data-i18n-aria="observe.raise_mine_aria" aria-label="내 프라이빗 해변에서 나만의 아기 물고기 키우기">나도 키우기</button>
     </div>
   </div>
@@ -7921,7 +7988,7 @@
           <div class="map-quick-grid">
             <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=713" alt="메인 해변" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=714" alt="메인 해변" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -7935,7 +8002,7 @@
 
             <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=713" alt="프라이빗 해변" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=714" alt="프라이빗 해변" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -7949,7 +8016,7 @@
 
             <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=713" alt="심해 안식처" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=714" alt="심해 안식처" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -7963,7 +8030,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=713" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=714" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -9126,10 +9193,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=713"></script>
-  <script src="js/i18n.js?v=713"></script>
-  <script src="js/online.js?v=713"></script>
-  <script src="js/auth.js?v=713"></script>
+  <script src="js/config.js?v=714"></script>
+  <script src="js/i18n.js?v=714"></script>
+  <script src="js/online.js?v=714"></script>
+  <script src="js/auth.js?v=714"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -9152,23 +9219,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=713"></script>
+  <script src="js/sound.js?v=714"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=713"></script>
+  <script src="js/character.js?v=714"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=713"></script>
+  <script src="js/world.js?v=714"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=713"></script>
+  <script src="js/species_data.js?v=714"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=713"></script>
+  <script src="js/creatures.js?v=714"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=713"></script>
-  <script src="js/features/mulseom-rider.js?v=713"></script>
+  <script src="js/features/ocean-lounge.js?v=714"></script>
+  <script src="js/features/mulseom-rider.js?v=714"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=713"></script>
-  <script src="js/main.js?v=713"></script>
+  <script src="js/features/cinematic-intro.js?v=714"></script>
+  <script src="js/main.js?v=714"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -9361,7 +9428,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=713').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=714').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {
