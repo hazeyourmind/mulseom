@@ -6,7 +6,7 @@
   'use strict';
 
   const SEEN_STORAGE_KEY = 'mulseom_last_seen_news_id';
-  const HIDE_TODAY_STORAGE_KEY = 'mulseom_news_hide_kst_day';
+  const HIDE_TODAY_STORAGE_KEY = 'mulseom_news_hide_kst_day_v2';
   let appRef = null;
   let postsCache = null;
   let fetchPromise = null;
@@ -29,6 +29,13 @@
   function hideForToday() {
     try {
       localStorage.setItem(HIDE_TODAY_STORAGE_KEY, getKstTodayKey());
+    } catch (e) {}
+  }
+
+  function clearHideForToday() {
+    try {
+      localStorage.removeItem(HIDE_TODAY_STORAGE_KEY);
+      localStorage.removeItem('mulseom_news_hide_kst_day');
     } catch (e) {}
   }
 
@@ -474,7 +481,7 @@
     }
 
     const lang = getLang();
-    posts.forEach((post) => {
+    posts.forEach((post, idx) => {
       const article = document.createElement('article');
       article.className = 'mnews-post';
 
@@ -488,12 +495,29 @@
       tagSpan.textContent = tagTxt;
       meta.appendChild(tagSpan);
 
+      const metaRight = document.createElement('div');
+      metaRight.className = 'mnews-meta-right';
       if (post.date) {
         const dateSpan = document.createElement('span');
         dateSpan.className = 'mnews-post-date';
         dateSpan.textContent = String(post.date);
-        meta.appendChild(dateSpan);
+        metaRight.appendChild(dateSpan);
       }
+      if (idx === 0) {
+        const reopenBtn = document.createElement('button');
+        reopenBtn.type = 'button';
+        reopenBtn.className = 'mnews-reopen-popup-btn title-font';
+        reopenBtn.textContent = L('팝업 보기', 'Popup', 'ポップアップ');
+        reopenBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          clearHideForToday();
+          const accModal = document.getElementById('account-modal');
+          if (accModal) accModal.classList.add('hidden');
+          openModal({ reload: false, silent: false });
+        });
+        metaRight.appendChild(reopenBtn);
+      }
+      meta.appendChild(metaRight);
       article.appendChild(meta);
 
       const carouselEl = buildCarouselElement(post.images, titleTxt, { mode: 'feed' });
@@ -646,6 +670,7 @@
   window.Game.MulseomNews = {
     init(app) {
       appRef = app || window.oceanApp || null;
+      try { localStorage.removeItem('mulseom_news_hide_kst_day'); } catch (e) {}
       bindEvents();
       loadPosts(false).then(() => {
         syncUnreadIndicators();
@@ -666,6 +691,7 @@
     syncBadges: () => syncUnreadIndicators(),
     isHiddenForToday: () => isHiddenForToday(),
     hideForToday: () => hideForToday(),
+    clearHideForToday: () => clearHideForToday(),
     tryAutoOpenOnBoot: () => scheduleAutoOpenCheck(900)
   };
 })();
