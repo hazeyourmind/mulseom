@@ -41,6 +41,14 @@
     turtle: '거북이'
   };
 
+  const SPECIES_SPECIALTY_META = {
+    shark: { badge: '직선 최고속 특화', focusKey: 'propulsion' },
+    manta: { badge: '무감속 선회 특화', focusKey: 'flexibility' },
+    seal: { badge: '출발·물고리 특화', focusKey: 'agility' },
+    puffer: { badge: '민첩 회피 특화', focusKey: 'flexibility' },
+    turtle: { badge: '장시간 질주 특화', focusKey: 'stamina' }
+  };
+
   const SECTION_DEFS = [
     { id: 1, uStart: 0.00, uEnd: 0.14, title: '햇살 에메랄드 산호 여울' },
     { id: 2, uStart: 0.14, uEnd: 0.46, title: '고대 수중 유적과 분수섬' },
@@ -359,7 +367,8 @@
   }
 
   function computePhysicsParams(fish, mode) {
-    const st = mode === 'tuned'
+    const isTuned = mode === 'tuned';
+    const st = isTuned
       ? getFishStatsNormalized(fish)
       : {
           propulsion: STANDARD_STAT_LEVEL,
@@ -368,25 +377,80 @@
           stamina: STANDARD_STAT_LEVEL
         };
 
-    const curveRatio = lv => Math.pow(clamp((lv - 1) / (MAX_STAT_LEVEL - 1), 0, 1), 0.82);
+    // 초반 성장(2~15단계)부터 고단계(50단계)까지 단계 상승 체감이 뚜렷하게 살아나는 반응형 성장 곡선
+    const curveRatio = lv => Math.pow(clamp((lv - 1) / (MAX_STAT_LEVEL - 1), 0, 1), 0.62);
     const pR = curveRatio(st.propulsion);
     const aR = curveRatio(st.agility);
     const fR = curveRatio(st.flexibility);
     const sR = curveRatio(st.stamina);
 
+    let maxSpeed = 29.2 + pR * 13.8;             // 순항 시속: 약 105 -> 기본전(10단계) 122 -> 최고 155+
+    let boostSpeed = 44.0 + pR * 18.5;           // 질주 시속: 약 158 -> 기본전(10단계) 182 -> 최고 225+
+    let accelRate = 11.2 + aR * 23.8;            // 초반·감속 후 가속 응답성 대폭 차별화
+    let ringSurgeMul = 1.17 + aR * 0.19;         // 공기 물고리 통과 순간 증폭 배율 (+17% ~ +36%)
+    let ringSurgeDuration = 1.04 + aR * 0.66;    // 공기 물고리 가속 유지 시간 (1.04초 ~ 1.70초)
+    let startBoostDurPerfect = 1.32 + aR * 0.78; // 완벽 출발 가속 지속 시간 (1.32초 ~ 2.10초)
+    let startBoostDurGood = 0.82 + aR * 0.48;    // 쾌속 출발 가속 지속 시간 (0.82초 ~ 1.30초)
+    let startPerfectExtraWindow = aR * 0.05;     // 순발력이 높을수록 완벽 출발 판정 여유 증가
+    let wallRecoverSec = 1.10 - aR * 0.74;       // 산호 경계 스침 회복 시간 (1.10초 -> 0.36초)
+    let wallDropRelief = aR * 0.44;              // 경계 스침 감속 완화율 (최대 44% 경감)
+    let yawTurnRate = 1.42 + fR * 1.06;          // 좌우 선회 각속도
+    let verticalSwimSpeed = 9.0 + fR * 6.8;      // 상하 잠영·부상 반응 속도
+    let waterGrip = 3.2 + fR * 7.6;              // 코너 수류 밀착력 (낮으면 외곽 밀림, 높으면 칼날 선회)
+    let turnDragFactor = 0.235 - fR * 0.220;     // 급커브 감속률 (23.5% 감속 -> 1.5% 무감속 선회!)
+    let carveChargePerSec = 0.8 + fR * 7.6;      // 급커브 유연 선회 시 초당 추가 충전 보너스
+    let chargePerSec = 10.2 + sR * 10.6;         // 평시 물살 충전 속도 (약 9.5초 -> 4.5초 완충)
+    let boostDuration = 2.05 + sR * 2.45;        // 수중 질주 지속 시간 (2.05초 -> 4.50초, 2.2배!)
+    let ringGaugeGain = 16 + sR * 14;            // 공기 물고리 통과당 게이지 충전량 (+16% ~ +30%)
+
+    // 성능전 전용 어종 고유 주행 개성 (갓 성체가 된 초기 단계에서도 어종별 손맛이 즉시 구분되도록 설계)
+    if (isTuned && fish) {
+      const sp = fish.species || 'shark';
+      if (sp === 'shark') {
+        maxSpeed += 1.45;
+        boostSpeed += 1.95;
+      } else if (sp === 'manta') {
+        turnDragFactor *= 0.66;
+        carveChargePerSec += 2.8;
+        waterGrip += 1.25;
+      } else if (sp === 'seal') {
+        accelRate += 4.2;
+        ringSurgeMul += 0.06;
+        ringSurgeDuration += 0.18;
+        startBoostDurPerfect += 0.28;
+        startBoostDurGood += 0.18;
+      } else if (sp === 'puffer') {
+        yawTurnRate += 0.22;
+        wallRecoverSec *= 0.70;
+        wallDropRelief = Math.min(0.62, wallDropRelief + 0.16);
+        ringGaugeGain += 3;
+      } else if (sp === 'turtle') {
+        boostDuration += 0.42;
+        chargePerSec += 1.85;
+        ringGaugeGain += 2;
+      }
+    }
+
     return {
       levels: st,
-      // 체감 속도감을 확 끌어올린 유영 속도 (기본 순항 시속 ~118, 수중 질주 시속 ~174!)
-      maxSpeed: 32.8 * (1 + pR * 0.18),
-      boostSpeed: 48.2 * (1 + pR * 0.16),
-      accelRate: 19.5 + aR * 11.5,
-      wallRecoverSec: 0.88 - aR * 0.34,
-      yawTurnRate: 1.68 + fR * 0.62,
-      verticalSwimSpeed: 10.6 + fR * 4.2,
-      waterGrip: 4.4 + fR * 4.8,
-      turnDragFactor: 0.135 - fR * 0.052,
-      chargePerSec: 13.0 + sR * 2.8,
-      boostDuration: 2.50 + sR * 1.35
+      maxSpeed,
+      boostSpeed,
+      accelRate,
+      ringSurgeMul,
+      ringSurgeDuration,
+      startBoostDurPerfect,
+      startBoostDurGood,
+      startPerfectExtraWindow,
+      wallRecoverSec,
+      wallDropRelief,
+      yawTurnRate,
+      verticalSwimSpeed,
+      waterGrip,
+      turnDragFactor: Math.max(0.01, turnDragFactor),
+      carveChargePerSec,
+      chargePerSec,
+      boostDuration,
+      ringGaugeGain
     };
   }
 
@@ -845,6 +909,19 @@
   function playCountdownBeep(isGo) {
     if (isGo) playSynthTone([523.25, 659.25, 783.99, 1046.5], 0.44, 'triangle', 0.17);
     else playSynthTone([440], 0.18, 'sine', 0.12);
+  }
+
+  function playStartBoostSound(grade) {
+    if (grade === 'perfect') {
+      playSynthTone([392.0, 523.25, 659.25, 783.99, 1046.5, 1318.51], 0.58, 'triangle', 0.20, 1567.98);
+      playHydroBoostSound();
+    } else {
+      playSynthTone([329.63, 493.88, 659.25, 987.77], 0.44, 'sine', 0.17, 1174.66);
+    }
+  }
+
+  function playStartEarlySound() {
+    playSynthTone([235, 175], 0.16, 'sine', 0.11, 120);
   }
 
   function playFinishFanfare() {
@@ -1754,9 +1831,50 @@
       .ms-std-line {
         font-size: 11.5px;
         font-weight: 400;
-        color: rgba(255, 255, 255, 0.78);
+        color: rgba(255, 255, 255, 0.82);
         text-align: center;
-        padding: 2px 4px;
+        padding: 4px 8px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .ms-std-spec {
+        font-size: 10.5px;
+        color: #99f6e4;
+        font-variant-numeric: tabular-nums;
+      }
+      .ms-tuned-spec-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-bottom: 5px;
+        padding: 4px 8px;
+        border-radius: 10px;
+        background: rgba(20, 92, 106, 0.34);
+        border: 1px solid rgba(153, 246, 228, 0.28);
+        font-size: 10px;
+        line-height: 1.25;
+      }
+      .ms-tuned-trait-badge {
+        color: #fef08a;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .ms-tuned-live-nums {
+        color: rgba(255, 255, 255, 0.88);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .ms-tuned-live-nums b {
+        color: #99f6e4;
+        font-weight: 600;
       }
       .ms-stat-grid-2x2 {
         display: grid;
@@ -1769,15 +1887,17 @@
       }
       .ms-stat-mini-item {
         display: grid;
-        grid-template-columns: 34px minmax(0, 1fr) 32px;
+        grid-template-columns: 34px minmax(0, 1fr) 36px;
         align-items: center;
         gap: 5px;
         font-size: 10.5px;
       }
       .ms-stat-label { font-weight: 400; color: rgba(255, 255, 255, 0.84); }
-      .ms-stat-bar { height: 4.5px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
-      .ms-stat-fill { height: 100%; border-radius: 999px; background: rgba(153, 246, 228, 0.90); transition: width 0.25s ease; }
-      .ms-stat-val { text-align: right; font-weight: 500; color: rgba(255, 255, 255, 0.86); font-size: 10px; font-variant-numeric: tabular-nums; }
+      .ms-stat-mini-item.is-specialty .ms-stat-label { color: #fef08a; font-weight: 600; }
+      .ms-stat-bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+      .ms-stat-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #5eead4, #bae6fd); transition: width 0.25s ease; }
+      .ms-stat-mini-item.is-specialty .ms-stat-fill { background: linear-gradient(90deg, #fde047, #5eead4); }
+      .ms-stat-val { text-align: right; font-weight: 500; color: rgba(255, 255, 255, 0.90); font-size: 10px; font-variant-numeric: tabular-nums; }
 
       .ms-start-btn {
         width: 100%;
@@ -1849,27 +1969,45 @@
       }
       #ms-section-toast.show { opacity: 1; }
 
-      /* 3, 2, 1, 출발! 수면 파문 링 & 크리스탈 글래스 카운트다운 배지 */
+      /* 3, 2, 1, 출발! 수면 파문 링 & 타이밍 출발 수축 링 배지 */
       #ms-rider-countdown-wrap {
         position: absolute;
         top: 25%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: 110px;
-        height: 110px;
+        width: 132px;
+        height: 132px;
         display: flex;
         align-items: center;
         justify-content: center;
-        pointer-events: none;
+        pointer-events: auto;
+        cursor: pointer;
+        touch-action: manipulation;
         z-index: 950;
       }
       #ms-rider-countdown-wrap.hidden { display: none !important; }
       .ms-cd-ring-outer {
         position: absolute;
-        inset: 4px;
+        inset: 14px;
         border-radius: 50%;
         border: 1px solid rgba(255, 255, 255, 0.45);
         opacity: 0;
+        pointer-events: none;
+      }
+      .ms-cd-timing-ring {
+        position: absolute;
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        border: 2.4px solid rgba(153, 246, 228, 0.88);
+        box-shadow: 0 0 14px rgba(94, 234, 212, 0.48), inset 0 0 8px rgba(153, 246, 228, 0.28);
+        pointer-events: none;
+        will-change: transform, opacity;
+      }
+      .ms-cd-timing-ring.hidden { display: none !important; }
+      .ms-cd-timing-ring.is-sweet {
+        border-color: #fef08a;
+        box-shadow: 0 0 20px rgba(254, 240, 138, 0.85), inset 0 0 12px rgba(254, 240, 138, 0.42);
       }
       .ms-cd-medallion {
         position: relative;
@@ -1885,6 +2023,35 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        white-space: nowrap;
+      }
+      .ms-cd-timing-hint {
+        position: absolute;
+        top: calc(100% + 2px);
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: rgba(10, 20, 32, 0.46);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        font-size: 11px;
+        font-weight: 500;
+        color: rgba(240, 253, 250, 0.95);
+        white-space: nowrap;
+        pointer-events: none;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.48);
+      }
+      .ms-cd-timing-hint.hidden { display: none !important; }
+      .ms-cd-timing-hint.is-sweet {
+        border-color: rgba(254, 240, 138, 0.78);
+        color: #fef08a;
+        font-weight: 600;
+      }
+      .ms-cd-timing-hint.is-early {
+        border-color: rgba(253, 186, 116, 0.72);
+        color: #fed7aa;
       }
       #ms-rider-countdown {
         font-size: 42px;
@@ -1898,9 +2065,33 @@
         background: rgba(20, 84, 96, 0.34);
       }
       #ms-rider-countdown-wrap.is-go #ms-rider-countdown {
-        font-size: 27px;
+        font-size: 25px;
         font-weight: 600;
         color: #e0fafe;
+      }
+      #ms-rider-countdown-wrap.is-perfect-go .ms-cd-medallion {
+        border-color: rgba(254, 240, 138, 0.92);
+        background: rgba(30, 96, 108, 0.52);
+        box-shadow: 0 8px 30px rgba(253, 224, 71, 0.36), inset 0 0 20px rgba(254, 240, 138, 0.28);
+      }
+      #ms-rider-countdown-wrap.is-perfect-go #ms-rider-countdown {
+        font-size: 22px;
+        font-weight: 700;
+        color: #fef08a;
+        text-shadow: 0 2px 14px rgba(253, 224, 71, 0.75);
+      }
+      #ms-rider-countdown-wrap.is-good-go .ms-cd-medallion {
+        border-color: rgba(125, 211, 252, 0.90);
+        background: rgba(18, 88, 112, 0.48);
+      }
+      #ms-rider-countdown-wrap.is-good-go #ms-rider-countdown {
+        font-size: 22px;
+        font-weight: 600;
+        color: #bae6fd;
+      }
+      #ms-rider-countdown-wrap.is-early-shake .ms-cd-medallion {
+        animation: msEarlyShake 0.28s ease;
+        border-color: rgba(253, 186, 116, 0.75);
       }
       #ms-rider-countdown-wrap.pop-anim .ms-cd-medallion {
         animation: msCdPopIn 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
@@ -1915,6 +2106,11 @@
       @keyframes msCdRippleOut {
         0% { transform: scale(0.75); opacity: 0.75; }
         100% { transform: scale(1.48); opacity: 0; }
+      }
+      @keyframes msEarlyShake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-5px); }
+        75% { transform: translateX(5px); }
       }
 
       /* 왼손 초투명 미니멀 유리 조이스틱 */
@@ -2003,6 +2199,45 @@
         pointer-events: auto;
         transform: translateY(0) scale(1);
         animation: msSemiBoostPulse 0.55s infinite alternate;
+      }
+      #ms-boost-semi-cap.is-start-timing {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+        border-color: rgba(165, 243, 252, 0.64);
+        background: rgba(16, 72, 92, 0.42);
+      }
+      #ms-boost-semi-cap.is-start-now {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+        border-color: rgba(254, 240, 138, 0.92);
+        background: rgba(34, 108, 118, 0.56);
+        box-shadow: 0 -4px 22px rgba(254, 240, 138, 0.46);
+        animation: msSemiBoostPulse 0.32s infinite alternate;
+      }
+      #ms-boost-semi-cap.is-start-perfect {
+        opacity: 1;
+        pointer-events: none;
+        transform: translateY(0) scale(1);
+        border-color: rgba(254, 240, 138, 0.95);
+        background: rgba(36, 116, 122, 0.58);
+        box-shadow: 0 -4px 24px rgba(254, 240, 138, 0.52);
+      }
+      #ms-boost-semi-cap.is-start-good {
+        opacity: 1;
+        pointer-events: none;
+        transform: translateY(0) scale(1);
+        border-color: rgba(125, 211, 252, 0.88);
+        background: rgba(18, 96, 122, 0.52);
+      }
+      #ms-boost-semi-cap.is-start-early {
+        opacity: 0.88;
+        pointer-events: none;
+        transform: translateY(0) scale(0.98);
+        border-color: rgba(253, 186, 116, 0.68);
+        background: rgba(72, 42, 34, 0.42);
+        box-shadow: none;
       }
       #ms-boost-semi-cap.is-active {
         opacity: 1;
@@ -2454,12 +2689,14 @@
             <canvas id="ms-rider-minimap-canvas" width="184" height="292"></canvas>
           </div>
 
-          <!-- 수면 파문 링 카운트다운 배지 -->
+          <!-- 수면 파문 링 & 타이밍 출발 카운트다운 배지 -->
           <div id="ms-rider-countdown-wrap" class="hidden">
             <div class="ms-cd-ring-outer"></div>
+            <div id="ms-cd-timing-ring" class="ms-cd-timing-ring hidden"></div>
             <div class="ms-cd-medallion">
               <span id="ms-rider-countdown">3</span>
             </div>
+            <div id="ms-cd-timing-hint" class="ms-cd-timing-hint hidden">출발 순간 질주 터치!</div>
           </div>
 
           <!-- 초투명 미니멀 유리 조이스틱 -->
@@ -2599,6 +2836,8 @@
       sectionToast: document.getElementById('ms-section-toast'),
       minimapCanvas: document.getElementById('ms-rider-minimap-canvas'),
       countdownWrap: document.getElementById('ms-rider-countdown-wrap'),
+      cdTimingRing: document.getElementById('ms-cd-timing-ring'),
+      cdTimingHint: document.getElementById('ms-cd-timing-hint'),
       countdownEl: document.getElementById('ms-rider-countdown'),
       steerZone: document.getElementById('ms-rider-steer-zone'),
       steerRing: document.getElementById('ms-steer-ring'),
@@ -2638,11 +2877,13 @@
     return dom;
   }
 
-  function triggerCountdownBadgePop(label, isGo) {
+  function triggerCountdownBadgePop(label, isGo, boostGrade) {
     if (!dom || !dom.countdownWrap || !dom.countdownEl) return;
     dom.countdownEl.textContent = label;
     dom.countdownWrap.classList.toggle('is-go', Boolean(isGo));
-    dom.countdownWrap.classList.remove('hidden', 'pop-anim');
+    dom.countdownWrap.classList.toggle('is-perfect-go', boostGrade === 'perfect');
+    dom.countdownWrap.classList.toggle('is-good-go', boostGrade === 'good');
+    dom.countdownWrap.classList.remove('hidden', 'pop-anim', 'is-early-shake');
     void dom.countdownWrap.offsetWidth;
     dom.countdownWrap.classList.add('pop-anim');
   }
@@ -2829,11 +3070,27 @@
 
     const onBoostTap = e => {
       e.preventDefault();
-      if (phase !== 'racing') return;
-      tryTriggerBooster();
+      if (phase === 'countdown') {
+        tryTriggerStartTimingBoost(false);
+        return;
+      }
+      if (phase === 'racing') {
+        if (race && !race.startBoostAttempted && race.elapsedMs <= 460 && race.boostTimer <= 0 && race.gauge < 100) {
+          if (tryTriggerStartTimingBoost(false)) return;
+        }
+        tryTriggerBooster();
+      }
     };
     dom.boostSemiCap.addEventListener('pointerdown', onBoostTap);
     dom.speedoBox.addEventListener('pointerdown', onBoostTap);
+    if (dom.countdownWrap) {
+      dom.countdownWrap.addEventListener('pointerdown', e => {
+        if (phase === 'countdown' || (phase === 'racing' && race && race.elapsedMs <= 460)) {
+          e.preventDefault();
+          tryTriggerStartTimingBoost(false);
+        }
+      });
+    }
 
     window.addEventListener('keydown', e => {
       if (!isOpen) return;
@@ -2861,9 +3118,21 @@
         e.preventDefault();
       }
       inputState.keys[e.code] = true;
-      if (e.code === 'Space' && phase === 'racing' && !e.repeat) {
-        e.preventDefault();
-        tryTriggerBooster();
+      if (e.code === 'Space' && !e.repeat) {
+        if (phase === 'countdown') {
+          e.preventDefault();
+          tryTriggerStartTimingBoost(false);
+        } else if (phase === 'racing') {
+          e.preventDefault();
+          if (race && !race.startBoostAttempted && race.elapsedMs <= 460 && race.boostTimer <= 0 && race.gauge < 100) {
+            if (tryTriggerStartTimingBoost(false)) return;
+          }
+          tryTriggerBooster();
+        }
+      } else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) {
+        if (phase === 'countdown' || (phase === 'racing' && race && race.elapsedMs <= 460)) {
+          tryTriggerStartTimingBoost(true);
+        }
       }
     }, true);
 
@@ -7703,29 +7972,52 @@
   function renderStatsBox(fish) {
     if (!dom) return;
     if (selectedMode === 'standard') {
-      dom.statsPanel.innerHTML = `<div class="ms-std-line">기본전 · 모든 참가자 동일 조건 최단 기록 대결</div>`;
+      const stdPhys = computePhysicsParams(null, 'standard');
+      const stdCruise = speedToKmh(stdPhys.maxSpeed);
+      const stdBoost = speedToKmh(stdPhys.boostSpeed);
+      dom.statsPanel.innerHTML = `
+        <div class="ms-std-line">
+          <span>기본전 · 모든 참가자 동일 성능 대결</span>
+          <span class="ms-std-spec">순항 ${stdCruise} · 질주 ${stdBoost} · 지속 ${stdPhys.boostDuration.toFixed(1)}초</span>
+        </div>
+      `;
       return;
     }
 
     const phys = computePhysicsParams(fish, 'tuned');
     const st = phys.levels;
+    const spKey = (fish && fish.species) || 'shark';
+    const spKo = SPECIES_LABELS_KO[spKey] || '단짝';
+    const spMeta = SPECIES_SPECIALTY_META[spKey] || SPECIES_SPECIALTY_META.shark;
+    const cruiseKmh = speedToKmh(phys.maxSpeed);
+    const boostKmh = speedToKmh(phys.boostSpeed);
+    const cornerKeepPct = Math.round((1 - phys.turnDragFactor) * 100);
+    const boostDurTxt = phys.boostDuration.toFixed(1);
+
     const rows = [
-      { label: '추진력', lv: st.propulsion },
-      { label: '순발력', lv: st.agility },
-      { label: '유연성', lv: st.flexibility },
-      { label: '지구력', lv: st.stamina }
+      { key: 'propulsion', label: '추진력', lv: st.propulsion },
+      { key: 'agility', label: '순발력', lv: st.agility },
+      { key: 'flexibility', label: '유연성', lv: st.flexibility },
+      { key: 'stamina', label: '지구력', lv: st.stamina }
     ];
 
-    dom.statsPanel.innerHTML = `<div class="ms-stat-grid-2x2">${rows.map(r => {
-      const pct = Math.round((r.lv / MAX_STAT_LEVEL) * 100);
-      return `
-        <div class="ms-stat-mini-item">
-          <span class="ms-stat-label">${r.label}</span>
-          <div class="ms-stat-bar"><div class="ms-stat-fill" style="width:${pct}%"></div></div>
-          <span class="ms-stat-val">${r.lv}/${MAX_STAT_LEVEL}</span>
-        </div>
-      `;
-    }).join('')}</div>`;
+    dom.statsPanel.innerHTML = `
+      <div class="ms-tuned-spec-bar">
+        <span class="ms-tuned-trait-badge">${spKo} · ${spMeta.badge}</span>
+        <span class="ms-tuned-live-nums">순항 <b>${cruiseKmh}</b> · 질주 <b>${boostKmh}</b> · 선회 <b>${cornerKeepPct}%</b> · <b>${boostDurTxt}초</b></span>
+      </div>
+      <div class="ms-stat-grid-2x2">${rows.map(r => {
+        const pct = Math.round(6 + Math.pow(clamp((r.lv - 1) / (MAX_STAT_LEVEL - 1), 0, 1), 0.72) * 94);
+        const isSpec = spMeta.focusKey === r.key;
+        return `
+          <div class="ms-stat-mini-item${isSpec ? ' is-specialty' : ''}">
+            <span class="ms-stat-label">${r.label}</span>
+            <div class="ms-stat-bar"><div class="ms-stat-fill" style="width:${pct}%"></div></div>
+            <span class="ms-stat-val">${r.lv}단계</span>
+          </div>
+        `;
+      }).join('')}</div>
+    `;
   }
 
   // 대기실 정면 쇼룸 위치 세팅 (출발점 윤슬 바다)
@@ -7809,6 +8101,11 @@
       sectorsPassed: 1,
       gauge: 0,
       boostTimer: 0,
+      startBoostAttempted: false,
+      startBoostQueued: '',
+      startBoostGrade: '',
+      startBoostTimer: 0,
+      isCarveCharging: false,
       boostCamKick: 0,
       ringBoostTimer: 0,
       ringCombo: 0,
@@ -7847,7 +8144,17 @@
     dom.timerEl.textContent = '00:00.00';
 
     race.lastCountdownInt = 3;
-    triggerCountdownBadgePop('3', false);
+    triggerCountdownBadgePop('3', false, '');
+    if (dom.cdTimingRing) {
+      dom.cdTimingRing.classList.add('hidden');
+      dom.cdTimingRing.classList.remove('is-sweet');
+      dom.cdTimingRing.style.transform = 'scale(1.90)';
+      dom.cdTimingRing.style.opacity = '0';
+    }
+    if (dom.cdTimingHint) {
+      dom.cdTimingHint.textContent = '출발 순간 질주 터치!';
+      dom.cdTimingHint.classList.remove('hidden', 'is-sweet', 'is-early');
+    }
     playCountdownBeep(false);
 
     announceSectionText(SECTION_DEFS[0].title);
@@ -7855,6 +8162,146 @@
     drawCourseMinimap(0);
     startRushAudioLoop();
     syncRiderBgmForState();
+  }
+
+  function executeStartTimingBurst(grade) {
+    if (!race) return;
+    const runRef = race;
+    const phys = race.phys;
+    if (grade === 'perfect') {
+      race.startBoostGrade = 'perfect';
+      race.startBoostTimer = phys.startBoostDurPerfect;
+      race.speed = Math.max(race.speed, phys.boostSpeed * 1.03);
+      race.gauge = clamp(race.gauge + 35, 0, 100);
+      race.boostCamKick = 1.25;
+      triggerCountdownBadgePop('완벽 출발!', true, 'perfect');
+      playStartBoostSound('perfect');
+      spawnShockwaveBubbleRing(race.pos, race.yaw, 0xfef08a, 1.02);
+      setTimeout(() => {
+        if (race === runRef && phase === 'racing') spawnShockwaveBubbleRing(race.pos, race.yaw, 0x99f6e4, 1.38);
+      }, 85);
+      setTimeout(() => {
+        if (race === runRef && phase === 'racing') spawnShockwaveBubbleRing(race.pos, race.yaw, 0x7dd3fc, 1.72);
+      }, 175);
+    } else {
+      const goodBurstSpd = Math.max(phys.maxSpeed * 1.20, (phys.maxSpeed + phys.boostSpeed) * 0.52);
+      race.startBoostGrade = 'good';
+      race.startBoostTimer = phys.startBoostDurGood;
+      race.speed = Math.max(race.speed, goodBurstSpd);
+      race.gauge = clamp(race.gauge + 18, 0, 100);
+      race.boostCamKick = 0.85;
+      triggerCountdownBadgePop('쾌속 출발!', true, 'good');
+      playStartBoostSound('good');
+      spawnShockwaveBubbleRing(race.pos, race.yaw, 0x99f6e4, 0.96);
+      setTimeout(() => {
+        if (race === runRef && phase === 'racing') spawnShockwaveBubbleRing(race.pos, race.yaw, 0xbae6fd, 1.34);
+      }, 95);
+    }
+
+    race.vel.x = Math.sin(race.yaw) * race.speed;
+    race.vel.z = Math.cos(race.yaw) * race.speed;
+    race.shockRingAcc = 0;
+    race.helixAcc = 0;
+
+    if (dom && dom.cdTimingRing) dom.cdTimingRing.classList.add('hidden');
+    if (dom && dom.cdTimingHint) {
+      dom.cdTimingHint.textContent = grade === 'perfect' ? '초반 최고속 돌파 + 충전 35%' : '쾌속 가속 + 충전 18%';
+      dom.cdTimingHint.classList.remove('hidden', 'is-early');
+      dom.cdTimingHint.classList.add('is-sweet');
+    }
+    if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
+      try { riderDiver.triggerHappy(race.startBoostTimer + 0.35); } catch (e) {}
+    }
+    setTimeout(() => {
+      if (dom && dom.countdownWrap && race === runRef && phase === 'racing') {
+        dom.countdownWrap.classList.add('hidden');
+      }
+    }, 780);
+  }
+
+  function tryTriggerStartTimingBoost(fromDirectionalKey = false) {
+    if (!race) return false;
+    if (race.startBoostAttempted) return false;
+
+    const phys = race.phys;
+    const extraWin = phys.startPerfectExtraWindow || 0;
+
+    if (phase === 'countdown') {
+      const cd = race.countdown;
+      const perfectPre = 0.23 + extraWin;
+      const goodPre = 0.54 + extraWin * 0.6;
+
+      // 3, 2 구간에 미리 눌러 본 경우: 실격 처리하지 않고 타이밍 안내만 표시
+      if (cd > 1.42) {
+        if (!fromDirectionalKey && dom && dom.cdTimingHint) {
+          dom.cdTimingHint.textContent = '1 다음 출발 순간에 터치!';
+          dom.cdTimingHint.classList.remove('hidden');
+        }
+        return false;
+      }
+
+      // 1 구간 초반에 너무 성급하게 연타한 경우
+      if (cd > goodPre) {
+        if (fromDirectionalKey) return false;
+        race.startBoostAttempted = true;
+        race.startBoostGrade = 'early';
+        playStartEarlySound();
+        if (dom) {
+          if (dom.countdownWrap) {
+            dom.countdownWrap.classList.remove('is-early-shake');
+            void dom.countdownWrap.offsetWidth;
+            dom.countdownWrap.classList.add('is-early-shake');
+          }
+          if (dom.cdTimingRing) dom.cdTimingRing.classList.add('hidden');
+          if (dom.cdTimingHint) {
+            dom.cdTimingHint.textContent = '조금 빨랐어요!';
+            dom.cdTimingHint.classList.remove('hidden', 'is-sweet');
+            dom.cdTimingHint.classList.add('is-early');
+          }
+        }
+        updateSpeedometerAndBoostUI(false);
+        return false;
+      }
+
+      // 출발 직전 타이밍 적중! (0.00초 출발과 동시에 폭발 발진하도록 예약)
+      race.startBoostAttempted = true;
+      if (cd <= perfectPre) {
+        race.startBoostQueued = 'perfect';
+        playSynthTone([783.99, 1046.5], 0.16, 'triangle', 0.13);
+        spawnShockwaveBubbleRing(race.pos, race.yaw, 0xfef08a, 0.72);
+        if (dom && dom.cdTimingHint) {
+          dom.cdTimingHint.textContent = '완벽 타이밍!';
+          dom.cdTimingHint.classList.remove('hidden', 'is-early');
+          dom.cdTimingHint.classList.add('is-sweet');
+        }
+      } else {
+        race.startBoostQueued = 'good';
+        playSynthTone([587.33, 880.0], 0.15, 'sine', 0.12);
+        spawnShockwaveBubbleRing(race.pos, race.yaw, 0x99f6e4, 0.68);
+        if (dom && dom.cdTimingHint) {
+          dom.cdTimingHint.textContent = '쾌속 타이밍!';
+          dom.cdTimingHint.classList.remove('hidden', 'is-early');
+          dom.cdTimingHint.classList.add('is-sweet');
+        }
+      }
+      if (dom && dom.cdTimingRing) dom.cdTimingRing.classList.add('is-sweet');
+      updateSpeedometerAndBoostUI(false);
+      return true;
+    }
+
+    if (phase === 'racing' && race.elapsedMs <= 460 && race.boostTimer <= 0) {
+      const perfectPostMs = 260 + Math.round(extraWin * 1000);
+      race.startBoostAttempted = true;
+      if (race.elapsedMs <= perfectPostMs) {
+        executeStartTimingBurst('perfect');
+      } else {
+        executeStartTimingBurst('good');
+      }
+      updateSpeedometerAndBoostUI(race.startBoostGrade === 'perfect');
+      return true;
+    }
+
+    return false;
   }
 
   function tryTriggerBooster() {
@@ -7924,27 +8371,63 @@
       const ceilSec = Math.ceil(race.countdown);
       if (ceilSec !== race.lastCountdownInt && ceilSec >= 1 && ceilSec <= 3) {
         race.lastCountdownInt = ceilSec;
-        triggerCountdownBadgePop(String(ceilSec), false);
+        triggerCountdownBadgePop(String(ceilSec), false, '');
         playCountdownBeep(false);
       }
-      mountRig.position.y = race.pos.y + Math.sin(elapsed * 2.6) * 0.08;
-      if (fishMeshRoot && app && app.world && typeof app.world.animateCustomFishMesh === 'function') {
-        app.world.animateCustomFishMesh(fishMeshRoot, elapsed, 1.25, null);
+
+      // 1.25초 전부터 메달 테두리로 모이는 수축 타이밍 링 연출
+      if (dom && dom.cdTimingRing && race.startBoostGrade !== 'early') {
+        if (race.countdown <= 1.25 && race.countdown > 0) {
+          const ringProg = clamp(1 - race.countdown / 1.25, 0, 1);
+          const ringScale = 1.92 - ringProg * 0.92;
+          const isSweetNow = race.countdown <= (0.54 + (race.phys.startPerfectExtraWindow || 0) * 0.6);
+          dom.cdTimingRing.classList.remove('hidden');
+          dom.cdTimingRing.classList.toggle('is-sweet', Boolean(isSweetNow || race.startBoostQueued));
+          dom.cdTimingRing.style.transform = `scale(${ringScale.toFixed(3)})`;
+          dom.cdTimingRing.style.opacity = (0.35 + ringProg * 0.65).toFixed(2);
+          if (dom.cdTimingHint && !race.startBoostQueued && race.startBoostGrade !== 'early') {
+            if (isSweetNow) {
+              dom.cdTimingHint.textContent = '지금 질주 터치!';
+              dom.cdTimingHint.classList.add('is-sweet');
+            }
+          }
+        } else {
+          dom.cdTimingRing.classList.add('hidden');
+        }
       }
+
+      mountRig.position.y = race.pos.y + Math.sin(elapsed * 2.6) * 0.08;
+      const revSwimRate = race.startBoostQueued ? 2.35 : 1.25;
+      if (fishMeshRoot && app && app.world && typeof app.world.animateCustomFishMesh === 'function') {
+        app.world.animateCustomFishMesh(fishMeshRoot, elapsed, revSwimRate, null);
+      }
+      updateSpeedometerAndBoostUI(false);
       drawCourseMinimap(elapsed);
       if (race.countdown <= 0) {
         phase = 'racing';
-        triggerCountdownBadgePop('출발!', true);
-        playCountdownBeep(true);
         syncRiderBgmForState();
-        spawnShockwaveBubbleRing(race.pos, race.yaw, 0xa5f3fc, 1.15);
-        setTimeout(() => {
-          if (dom && dom.countdownWrap && phase === 'racing') {
-            dom.countdownWrap.classList.add('hidden');
+        if (race.startBoostQueued === 'perfect' || race.startBoostQueued === 'good') {
+          const qGrade = race.startBoostQueued;
+          race.startBoostQueued = '';
+          executeStartTimingBurst(qGrade);
+        } else {
+          triggerCountdownBadgePop('출발!', true, '');
+          playCountdownBeep(true);
+          spawnShockwaveBubbleRing(race.pos, race.yaw, 0xa5f3fc, 1.15);
+          if (dom && dom.cdTimingRing) dom.cdTimingRing.classList.add('hidden');
+          if (dom && dom.cdTimingHint && race.startBoostGrade !== 'early') {
+            dom.cdTimingHint.textContent = '지금 터치해 쾌속 출발!';
+            dom.cdTimingHint.classList.add('is-sweet');
           }
-        }, 620);
+          const runRef = race;
+          setTimeout(() => {
+            if (dom && dom.countdownWrap && race === runRef && phase === 'racing' && !race.startBoostTimer) {
+              dom.countdownWrap.classList.add('hidden');
+            }
+          }, 620);
+        }
       }
-      updateCameraFollow(dt, false);
+      updateCameraFollow(dt, Boolean(race.startBoostTimer > 0));
       return;
     }
 
@@ -7952,8 +8435,9 @@
 
     race.elapsedMs += dt * 1000;
     if (race.boostTimer > 0) race.boostTimer = Math.max(0, race.boostTimer - dt);
+    if (race.startBoostTimer > 0) race.startBoostTimer = Math.max(0, race.startBoostTimer - dt);
     if (race.ringBoostTimer > 0) race.ringBoostTimer = Math.max(0, race.ringBoostTimer - dt);
-    if (race.boostCamKick > 0) race.boostCamKick = Math.max(0, race.boostCamKick - dt * 2.8);
+    if (race.boostCamKick > 0) race.boostCamKick = Math.max(0, race.boostCamKick - dt * 2.6);
     if (race.wallHitCooldown > 0) race.wallHitCooldown = Math.max(0, race.wallHitCooldown - dt);
     if (race.wallRecoverTimer > 0) race.wallRecoverTimer = Math.max(0, race.wallRecoverTimer - dt);
 
@@ -7967,32 +8451,48 @@
     steerY = clamp(steerY, -1, 1);
 
     const phys = race.phys;
-    const isBoostNow = race.boostTimer > 0;
-    const isRingSurgeNow = race.ringBoostTimer > 0;
-
-    if (!isBoostNow && race.gauge < 100) {
-      const cleanFlowBonus = (race.wallRecoverTimer <= 0 && race.speed >= phys.maxSpeed * 0.90) ? 1.6 : 0.0;
-      race.gauge = clamp(race.gauge + (phys.chargePerSec + cleanFlowBonus) * dt, 0, 100);
-    }
+    const isManualBoost = race.boostTimer > 0;
+    const isStartBoost = race.startBoostTimer > 0;
+    const isBoostNow = isManualBoost || (isStartBoost && race.startBoostGrade === 'perfect');
+    const isRingSurgeNow = race.ringBoostTimer > 0 || (isStartBoost && race.startBoostGrade === 'good');
 
     const absSteer = Math.abs(steerX);
     race.yaw += -steerX * phys.yawTurnRate * dt;
+
+    if (!isManualBoost && race.gauge < 100) {
+      const cleanFlowBonus = (race.wallRecoverTimer <= 0 && race.speed >= phys.maxSpeed * 0.90) ? 1.4 : 0.0;
+      const isCleanCarving = (absSteer > 0.42 && race.wallRecoverTimer <= 0 && race.speed >= phys.maxSpeed * 0.72);
+      const carveBonus = isCleanCarving ? phys.carveChargePerSec * smoothstep(0.42, 0.95, absSteer) : 0.0;
+      race.isCarveCharging = carveBonus >= 1.8;
+      race.gauge = clamp(race.gauge + (phys.chargePerSec + cleanFlowBonus + carveBonus) * dt, 0, 100);
+    } else {
+      race.isCarveCharging = false;
+    }
 
     const sharpTurnPenalty = absSteer > 0.35
       ? Math.pow((absSteer - 0.35) / 0.65, 1.55) * phys.turnDragFactor
       : 0;
 
-    const ringBonusMul = isRingSurgeNow
-      ? (1.24 + Math.min(3, Math.max(0, (race.ringCombo || 1) - 1)) * 0.03)
+    const ringBonusMul = race.ringBoostTimer > 0
+      ? (phys.ringSurgeMul + Math.min(3, Math.max(0, (race.ringCombo || 1) - 1)) * 0.035)
       : 1.0;
-    let targetSpd = isBoostNow
-      ? phys.boostSpeed
-      : (isRingSurgeNow ? phys.maxSpeed * ringBonusMul : phys.maxSpeed * (1.0 - sharpTurnPenalty));
-    if (race.wallRecoverTimer > 0 && !isBoostNow) {
-      targetSpd *= 0.80;
+    let targetSpd;
+    if (isManualBoost) {
+      targetSpd = phys.boostSpeed;
+    } else if (isStartBoost) {
+      targetSpd = race.startBoostGrade === 'perfect'
+        ? phys.boostSpeed * 1.03
+        : Math.max(phys.maxSpeed * 1.20, (phys.maxSpeed + phys.boostSpeed) * 0.52);
+    } else if (race.ringBoostTimer > 0) {
+      targetSpd = phys.maxSpeed * ringBonusMul;
+    } else {
+      targetSpd = phys.maxSpeed * (1.0 - sharpTurnPenalty);
+    }
+    if (race.wallRecoverTimer > 0 && !isManualBoost && !isStartBoost) {
+      targetSpd *= 0.78;
     }
 
-    const accel = race.speed < targetSpd ? (isRingSurgeNow ? phys.accelRate * 1.45 : phys.accelRate) : 14.5;
+    const accel = race.speed < targetSpd ? (isRingSurgeNow ? phys.accelRate * 1.50 : phys.accelRate) : 14.0;
     race.speed += (targetSpd - race.speed) * Math.min(1, dt * (accel / 10));
 
     const prevPosX = race.pos.x;
@@ -8057,10 +8557,10 @@
         const nowSec = race.elapsedMs * 0.001;
         race.ringCombo = (nowSec - race.lastRingPassSec <= 4.0) ? (race.ringCombo + 1) : 1;
         race.lastRingPassSec = nowSec;
-        race.ringBoostTimer = 1.28;
-        race.boostCamKick = Math.max(race.boostCamKick, 0.55);
-        if (!isBoostNow) {
-          race.gauge = clamp(race.gauge + 20, 0, 100);
+        race.ringBoostTimer = phys.ringSurgeDuration;
+        race.boostCamKick = Math.max(race.boostCamKick, 0.58);
+        if (!isManualBoost) {
+          race.gauge = clamp(race.gauge + phys.ringGaugeGain, 0, 100);
         }
         playAngelRingPassSound(race.ringCombo);
         spawnAngelRingBurstBubbles(rPos, ar.normal);
@@ -8162,7 +8662,8 @@
         race.wallHitCooldown = 0.52;
         race.wallRecoverTimer = phys.wallRecoverSec;
         race.wallTouchCount += 1;
-        const impactDrop = clamp(maxOutwardImpact / 22.0, 0.16, 0.36);
+        const rawDrop = clamp(maxOutwardImpact / 22.0, 0.16, 0.36);
+        const impactDrop = rawDrop * (1.0 - (phys.wallDropRelief || 0));
         race.speed *= (1.0 - impactDrop);
         playWallBrushSound();
         spawnWallSplashBubbles(race.pos, 10);
@@ -8289,10 +8790,10 @@
     if (!dom || !race) return;
     dom.timerEl.textContent = formatStopwatch(race.elapsedMs);
 
-    const isRingSurge = race.ringBoostTimer > 0;
+    const isRingSurge = race.ringBoostTimer > 0 || (race.startBoostTimer > 0 && race.startBoostGrade === 'good');
     dom.speedlines.classList.toggle('is-boosting', Boolean(isBoostNow));
     if (!isBoostNow) {
-      dom.speedlines.style.opacity = isRingSurge ? '0.45' : '0';
+      dom.speedlines.style.opacity = isRingSurge ? '0.48' : '0';
     }
 
     updateSpeedometerAndBoostUI(isBoostNow);
@@ -8317,10 +8818,15 @@
     }
     spdFrac = clamp(spdFrac, 0, 1);
 
+    const isManualBoost = race.boostTimer > 0;
+    const isStartBoost = race.startBoostTimer > 0;
     const isRingSurge = race.ringBoostTimer > 0;
+
     if (dom.speedoArc) {
       dom.speedoArc.style.strokeDashoffset = (SPEED_ARC_LEN * (1 - spdFrac)).toFixed(1);
-      if (isBoostNow) {
+      if (isStartBoost && race.startBoostGrade === 'perfect') {
+        dom.speedoArc.setAttribute('stroke', '#fef08a');
+      } else if (isBoostNow || isStartBoost) {
         dom.speedoArc.setAttribute('stroke', '#99f6e4');
       } else if (isRingSurge) {
         dom.speedoArc.setAttribute('stroke', '#7dd3fc');
@@ -8339,7 +8845,24 @@
       dom.speedoNeedle.setAttribute('cy', ny.toFixed(1));
     }
 
-    if (isBoostNow) {
+    if (phase === 'countdown') {
+      if (race.startBoostQueued === 'perfect') {
+        dom.speedoState.textContent = '완벽 출발 예약';
+        dom.speedoState.style.color = '#fef08a';
+      } else if (race.startBoostQueued === 'good') {
+        dom.speedoState.textContent = '쾌속 출발 예약';
+        dom.speedoState.style.color = '#99f6e4';
+      } else if (race.startBoostGrade === 'early') {
+        dom.speedoState.textContent = '조금 빨랐어요';
+        dom.speedoState.style.color = '#fdba74';
+      } else {
+        dom.speedoState.textContent = '출발 대기';
+        dom.speedoState.style.color = 'rgba(255, 255, 255, 0.80)';
+      }
+    } else if (isStartBoost) {
+      dom.speedoState.textContent = race.startBoostGrade === 'perfect' ? '완벽 출발 가속' : '쾌속 출발 가속';
+      dom.speedoState.style.color = race.startBoostGrade === 'perfect' ? '#fef08a' : '#99f6e4';
+    } else if (isManualBoost) {
       dom.speedoState.textContent = '초고속 질주';
       dom.speedoState.style.color = '#99f6e4';
     } else if (isRingSurge) {
@@ -8348,6 +8871,9 @@
     } else if (race.wallRecoverTimer > 0) {
       dom.speedoState.textContent = '경계 감속';
       dom.speedoState.style.color = '#fdba74';
+    } else if (race.isCarveCharging) {
+      dom.speedoState.textContent = '유연 선회 충전';
+      dom.speedoState.style.color = '#a5f3fc';
     } else if (race.speed >= maxCruise * 0.94) {
       dom.speedoState.textContent = '최고속 순항';
       dom.speedoState.style.color = 'rgba(255, 255, 255, 0.92)';
@@ -8357,18 +8883,57 @@
     }
 
     const pct = Math.floor(race.gauge);
-    const ready = pct >= 100 && !isBoostNow;
+    const ready = phase === 'racing' && pct >= 100 && !isManualBoost;
+    const inStartWindow = (phase === 'countdown') ||
+      (phase === 'racing' && !race.startBoostAttempted && race.elapsedMs <= 460 && !isManualBoost && !ready);
+    const isStartSweetNow = (phase === 'countdown' && !race.startBoostAttempted &&
+      race.countdown <= (0.54 + (race.phys.startPerfectExtraWindow || 0) * 0.6)) ||
+      (phase === 'racing' && !race.startBoostAttempted && race.elapsedMs <= 460);
 
-    dom.speedoBox.classList.toggle('is-boost-ready', Boolean(ready));
+    dom.speedoBox.classList.toggle('is-boost-ready', Boolean(ready || isStartSweetNow));
     dom.boostSemiCap.classList.toggle('is-ready', Boolean(ready));
-    dom.boostSemiCap.classList.toggle('is-active', Boolean(isBoostNow));
+    dom.boostSemiCap.classList.toggle('is-active', Boolean(isManualBoost || isStartBoost));
+    dom.boostSemiCap.classList.toggle('is-start-timing', Boolean(inStartWindow && !isStartSweetNow && !race.startBoostAttempted));
+    dom.boostSemiCap.classList.toggle('is-start-now', Boolean(isStartSweetNow && !race.startBoostAttempted));
+    dom.boostSemiCap.classList.toggle('is-start-perfect', Boolean(phase === 'countdown' && race.startBoostQueued === 'perfect'));
+    dom.boostSemiCap.classList.toggle('is-start-good', Boolean(phase === 'countdown' && race.startBoostQueued === 'good'));
+    dom.boostSemiCap.classList.toggle('is-start-early', Boolean(phase === 'countdown' && race.startBoostGrade === 'early'));
 
-    if (isBoostNow) {
+    if (phase === 'countdown') {
+      if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = String(CHARGE_ARC_LEN);
+      dom.speedoChargeTxt.textContent = '타이밍 대기';
+      if (race.startBoostQueued === 'perfect') {
+        dom.boostCapTitle.textContent = '완벽 타이밍!';
+        dom.boostCapSub.textContent = '출발 즉시 폭발 가속';
+      } else if (race.startBoostQueued === 'good') {
+        dom.boostCapTitle.textContent = '쾌속 타이밍!';
+        dom.boostCapSub.textContent = '출발 즉시 가속 발진';
+      } else if (race.startBoostGrade === 'early') {
+        dom.boostCapTitle.textContent = '조금 빨랐어요';
+        dom.boostCapSub.textContent = '출발 순간을 노려보세요';
+      } else if (isStartSweetNow) {
+        dom.boostCapTitle.textContent = '지금 터치!';
+        dom.boostCapSub.textContent = '타이밍 출발 가속';
+      } else {
+        dom.boostCapTitle.textContent = '출발 가속';
+        dom.boostCapSub.textContent = '출발 순간에 터치!';
+      }
+    } else if (isManualBoost) {
       const remRatio = clamp(race.boostTimer / Math.max(0.5, race.phys.boostDuration), 0, 1);
       if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = (CHARGE_ARC_LEN * (1 - remRatio)).toFixed(1);
       dom.speedoChargeTxt.textContent = `질주 ${race.boostTimer.toFixed(1)}초`;
       dom.boostCapTitle.textContent = `쾌속 질주 ${race.boostTimer.toFixed(1)}초`;
       dom.boostCapSub.textContent = '물살 한계 돌파';
+    } else if (isStartBoost) {
+      if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = (CHARGE_ARC_LEN * (1 - pct / 100)).toFixed(1);
+      dom.speedoChargeTxt.textContent = `충전 ${pct}%`;
+      dom.boostCapTitle.textContent = race.startBoostGrade === 'perfect' ? '완벽 출발!' : '쾌속 출발!';
+      dom.boostCapSub.textContent = `초반 가속 ${race.startBoostTimer.toFixed(1)}초`;
+    } else if (inStartWindow) {
+      if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = (CHARGE_ARC_LEN * (1 - pct / 100)).toFixed(1);
+      dom.speedoChargeTxt.textContent = `충전 ${pct}%`;
+      dom.boostCapTitle.textContent = '지금 터치!';
+      dom.boostCapSub.textContent = '타이밍 출발 가속';
     } else if (ready) {
       if (dom.chargeArc) dom.chargeArc.style.strokeDashoffset = '0';
       dom.speedoChargeTxt.textContent = '충전 100%';
@@ -8487,12 +9052,13 @@
       return;
     }
 
-    // [체감 속도감 & 부스터 수압 돌파 카메라 연출]
-    const spdFrac = clamp(race.speed / Math.max(1, race.phys.maxSpeed), 0, 1.45);
-    const minFov = isPortraitMobile ? 64 : 58;
-    const cruiseAdd = spdFrac * (isPortraitMobile ? 13 : 11);
-    const ringSurgeAdd = (race.ringBoostTimer > 0 && !isBoostNow) ? 6 : 0;
-    const boostExtra = isBoostNow ? (14 + (race.boostCamKick || 0) * 4) : ringSurgeAdd;
+    // [체감 속도감 & 추진력 최고속 수압 돌파 카메라 연출]
+    const absSpdKmh = speedToKmh(race.speed);
+    const spdFrac = clamp((absSpdKmh - 85) / 85, 0, 1.55);
+    const minFov = isPortraitMobile ? 63 : 57;
+    const cruiseAdd = spdFrac * (isPortraitMobile ? 14 : 12);
+    const ringSurgeAdd = ((race.ringBoostTimer > 0 || race.startBoostTimer > 0) && !isBoostNow) ? 6.5 : 0;
+    const boostExtra = isBoostNow ? (14.5 + (race.boostCamKick || 0) * 4.2) : ringSurgeAdd;
     const targetFov = minFov + cruiseAdd + boostExtra;
     if (Math.abs(riderCamera.fov - targetFov) > 0.1) {
       riderCamera.fov += (targetFov - riderCamera.fov) * Math.min(1, dt * 8.5);

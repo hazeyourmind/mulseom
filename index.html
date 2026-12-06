@@ -10314,7 +10314,7 @@
   <script src="js/creatures.js?v=739"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
   <script src="js/features/ocean-lounge.js?v=739"></script>
-  <script src="js/features/mulseom-rider.js?v=741"></script>
+  <script src="js/features/mulseom-rider.js?v=744"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
   <script src="js/features/cinematic-intro.js?v=739"></script>
   <script src="js/main.js?v=743"></script>
@@ -10510,7 +10510,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=739').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=744').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {
