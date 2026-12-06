@@ -5100,17 +5100,33 @@ class IslandOceanWorld {
         roughness: 0.55
       }));
 
-      const scrollBody = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.275, 20), scrollMat);
+      if (!this._shellLetterPartGeos) {
+        this._shellLetterPartGeos = {
+          scrollBodyGeo: new THREE.CylinderGeometry(0.048, 0.048, 0.275, 20),
+          swirlOuterGeo: new THREE.CylinderGeometry(0.034, 0.034, 0.279, 16),
+          swirlMidGeo: new THREE.CylinderGeometry(0.025, 0.025, 0.281, 14),
+          swirlCenterGeo: new THREE.CylinderGeometry(0.016, 0.016, 0.283, 12),
+          flapGeo: new THREE.BoxGeometry(0.007, 0.20, 0.056),
+          inkLineGeo: new THREE.BoxGeometry(0.009, 0.125, 0.005),
+          ribbonBandGeo: new THREE.CylinderGeometry(0.053, 0.053, 0.038, 20),
+          bowKnotGeo: new THREE.SphereGeometry(0.018, 12, 10),
+          bowLoopGeo: new THREE.TorusGeometry(0.022, 0.0085, 8, 14),
+          bowTailGeo: new THREE.BoxGeometry(0.006, 0.038, 0.015)
+        };
+      }
+      const partGeos = this._shellLetterPartGeos;
+
+      const scrollBody = new THREE.Mesh(partGeos.scrollBodyGeo, scrollMat);
       scrollGroup.add(scrollBody);
 
       // 양 끝단 입체 소용돌이 말림 단면
-      const scrollSwirlOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.279, 16), scrollOchreMat);
+      const scrollSwirlOuter = new THREE.Mesh(partGeos.swirlOuterGeo, scrollOchreMat);
       scrollGroup.add(scrollSwirlOuter);
 
-      const scrollSwirlMid = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.281, 14), scrollInnerRingMat);
+      const scrollSwirlMid = new THREE.Mesh(partGeos.swirlMidGeo, scrollInnerRingMat);
       scrollGroup.add(scrollSwirlMid);
 
-      const scrollSwirlCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.283, 12), scrollHollowMat);
+      const scrollSwirlCenter = new THREE.Mesh(partGeos.swirlCenterGeo, scrollHollowMat);
       scrollGroup.add(scrollSwirlCenter);
 
       // 앞쪽으로 살짝 풀려 나온 편지지 끝자락 + 손글씨 갈색 선 2줄
@@ -5118,15 +5134,14 @@ class IslandOceanWorld {
       flapGroup.position.set(-0.030, 0, 0.056);
       flapGroup.rotation.y = -0.42;
 
-      const scrollFlap = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.20, 0.056), scrollMat);
+      const scrollFlap = new THREE.Mesh(partGeos.flapGeo, scrollMat);
       flapGroup.add(scrollFlap);
 
-      const lineGeo = new THREE.BoxGeometry(0.009, 0.125, 0.005);
-      const inkLine1 = new THREE.Mesh(lineGeo, inkLineMat);
+      const inkLine1 = new THREE.Mesh(partGeos.inkLineGeo, inkLineMat);
       inkLine1.position.set(0.002, 0.007, -0.005);
       flapGroup.add(inkLine1);
 
-      const inkLine2 = new THREE.Mesh(lineGeo, inkLineMat);
+      const inkLine2 = new THREE.Mesh(partGeos.inkLineGeo, inkLineMat);
       inkLine2.position.set(0.002, -0.010, 0.010);
       flapGroup.add(inkLine2);
 
@@ -5141,37 +5156,35 @@ class IslandOceanWorld {
         metalness: 0.03
       }));
 
-      const ribbonBand = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.053, 0.038, 20), ribbonMat);
+      const ribbonBand = new THREE.Mesh(partGeos.ribbonBandGeo, ribbonMat);
       scrollGroup.add(ribbonBand);
 
       const bowGroup = new THREE.Group();
       bowGroup.position.set(0.038, 0, 0.036);
       bowGroup.rotation.y = -Math.atan2(0.036, 0.038);
 
-      const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), ribbonMat);
+      const bowKnot = new THREE.Mesh(partGeos.bowKnotGeo, ribbonMat);
       bowGroup.add(bowKnot);
 
-      const bowLoopGeo = new THREE.TorusGeometry(0.022, 0.0085, 8, 14);
-      const bowLoopL = new THREE.Mesh(bowLoopGeo, ribbonMat);
+      const bowLoopL = new THREE.Mesh(partGeos.bowLoopGeo, ribbonMat);
       bowLoopL.scale.set(0.86, 1.24, 1.08);
       bowLoopL.position.set(0.008, 0.026, 0.002);
       bowLoopL.rotation.set(-0.24, 0.34, -0.18);
       bowGroup.add(bowLoopL);
 
-      const bowLoopR = new THREE.Mesh(bowLoopGeo, ribbonMat);
+      const bowLoopR = new THREE.Mesh(partGeos.bowLoopGeo, ribbonMat);
       bowLoopR.scale.set(0.86, 1.24, 1.08);
       bowLoopR.position.set(0.008, -0.026, 0.002);
       bowLoopR.rotation.set(0.24, 0.34, 0.18);
       bowGroup.add(bowLoopR);
 
-      const bowTailGeo = new THREE.BoxGeometry(0.006, 0.038, 0.015);
-      const bowTailL = new THREE.Mesh(bowTailGeo, ribbonMat);
+      const bowTailL = new THREE.Mesh(partGeos.bowTailGeo, ribbonMat);
       bowTailL.position.set(0.002, 0.018, 0.023);
       bowTailL.rotation.x = 0.62;
       bowTailL.rotation.z = -0.26;
       bowGroup.add(bowTailL);
 
-      const bowTailR = new THREE.Mesh(bowTailGeo, ribbonMat);
+      const bowTailR = new THREE.Mesh(partGeos.bowTailGeo, ribbonMat);
       bowTailR.position.set(0.002, -0.018, 0.023);
       bowTailR.rotation.x = -0.62;
       bowTailR.rotation.z = 0.26;
@@ -5277,19 +5290,19 @@ class IslandOceanWorld {
     const msgAura = new THREE.Group();
 
     const orbGroup = new THREE.Group();
-    orbGroup.position.y = 0.42;
+    orbGroup.position.y = 0.44;
 
-    // 낮 모래사장과 밤 해변 어디서든 한눈에 확 들어오는 영롱한 고발광 아쿠아 시안색 3D 하트
+    // 밝은 파스텔 하늘색 조개 위에서 화사하고 선명하게 대비되는 코랄·로즈 핑크 3D 하트 (공유 재질 캐시)
     const heartGeo = this._getUprightHeartGeo();
-    const heartMat = new THREE.MeshPhongMaterial({
-      color: 0x22f3ff,
-      emissive: 0x00d8ff,
-      emissiveIntensity: 0.72,
-      specular: 0xffffff,
-      shininess: 135
-    });
+    const heartMat = this._shellLetterHeartMatPink || (this._shellLetterHeartMatPink = new THREE.MeshPhongMaterial({
+      color: 0xff6fa5,
+      emissive: 0xf43f7a,
+      emissiveIntensity: 0.56,
+      specular: 0xfff0f5,
+      shininess: 115
+    }));
     const heartMesh = new THREE.Mesh(heartGeo, heartMat);
-    heartMesh.scale.setScalar(1.08);
+    heartMesh.scale.setScalar(1.20);
     orbGroup.add(heartMesh);
 
     msgAura.add(orbGroup);
@@ -5431,6 +5444,7 @@ class IslandOceanWorld {
         }
         const targetHeart = msgAura.userData.heartMesh || msgAura.userData.noteOrb;
         if (targetHeart && targetHeart.material) {
+          targetHeart.material = targetHeart.material.clone();
           targetHeart.material.color.setHex(0x80ffdb);
           targetHeart.material.emissive.setHex(0x38bdf8);
           targetHeart.material.emissiveIntensity = 0.78;
@@ -19132,7 +19146,7 @@ class IslandOceanWorld {
       }
 
       if (ds.msgAura && ds.msgAura.visible && ds.msgAura.userData && ds.msgAura.userData.noteOrb) {
-        ds.msgAura.userData.noteOrb.position.y = 0.42 + Math.sin(this.time * 2.5 + i * 0.7) * 0.04;
+        ds.msgAura.userData.noteOrb.position.y = 0.44 + Math.sin(this.time * 2.5 + i * 0.7) * 0.04;
         ds.msgAura.userData.noteOrb.rotation.y += dt * 1.4;
       }
 
@@ -19184,7 +19198,7 @@ class IslandOceanWorld {
         }
         const aura = (cm.userData && cm.userData.msgAura) || cm.msgAura;
         if (aura && aura.visible && aura.userData && aura.userData.noteOrb) {
-          aura.userData.noteOrb.position.y = 0.42 + Math.sin(this.time * 2.5 + idx * 0.7) * 0.04;
+          aura.userData.noteOrb.position.y = 0.44 + Math.sin(this.time * 2.5 + idx * 0.7) * 0.04;
           aura.userData.noteOrb.rotation.y += dt * 1.4;
         }
       }
