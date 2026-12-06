@@ -42,11 +42,11 @@
   };
 
   const SECTION_DEFS = [
-    { id: 1, uStart: 0.00, uEnd: 0.13, title: '윤슬 산호 화원' },
-    { id: 2, uStart: 0.13, uEnd: 0.46, title: '수중 분수 원형 산호섬' },
-    { id: 3, uStart: 0.46, uEnd: 0.64, title: '대왕 미역 숲과 고래 하늘길' },
-    { id: 4, uStart: 0.64, uEnd: 0.84, title: '심해 발광 해구와 침몰 대범선' },
-    { id: 5, uStart: 0.84, uEnd: 1.00, title: '에메랄드 상승 해류 결승길' }
+    { id: 1, uStart: 0.00, uEnd: 0.14, title: '햇살 에메랄드 산호 여울' },
+    { id: 2, uStart: 0.14, uEnd: 0.46, title: '노을빛 고대 유적 분수섬' },
+    { id: 3, uStart: 0.46, uEnd: 0.65, title: '푸른 수정 유빙과 미역 협곡' },
+    { id: 4, uStart: 0.65, uEnd: 0.84, title: '심해 발광 해구와 침몰 대범선' },
+    { id: 5, uStart: 0.84, uEnd: 1.00, title: '벚꽃 진주빛 기포 결승길' }
   ];
 
   const REEF_FAMILIES = [
@@ -142,6 +142,9 @@
   let oceanFloorGridY = null;
   let oceanFloorGridDist = null;
   let oceanFloorGridCave = null;
+  let oceanFloorGridU = null;
+  let riderDomeUniforms = null;
+  let biomeThemes = null;
   let oasisSchoolAnchors = [];
   let riderKelpEntries = [];
   let riderSwayEntries = [];
@@ -2933,6 +2936,7 @@
     oceanFloorGridY = new Float32Array(total);
     oceanFloorGridDist = new Float32Array(total);
     oceanFloorGridCave = new Float32Array(total);
+    oceanFloorGridU = new Float32Array(total);
 
     // 1) 트랙 세그먼트 공간 버킷 구축 (반경 88m 이내 최근접 거리 및 부드러운 수심 보간)
     const bucketSize = 28.0;
@@ -2954,6 +2958,7 @@
       const mu = (a.u + b.u) * 0.5;
       const segObj = {
         ax: a.pt.x, az: a.pt.z, ay: a.pt.y,
+        au: a.u, du: b.u - a.u,
         dx: b.pt.x - a.pt.x,
         dz: b.pt.z - a.pt.z,
         dy: b.pt.y - a.pt.y,
@@ -2999,6 +3004,7 @@
         let sumW = 0.0;
         let sumY = 0.0;
         let sumCave = 0.0;
+        let sumU = 0.0;
 
         for (let dz = -3; dz <= 3; dz++) {
           const rz = qbz + dz;
@@ -3019,6 +3025,7 @@
                 sumW += w;
                 sumY += (sg.ay + sg.dy * t) * w;
                 sumCave += sg.cave * w;
+                sumU += (sg.au + sg.du * t) * w;
               }
             }
           }
@@ -3027,6 +3034,8 @@
         const minDist = Math.sqrt(minD2);
         const nearTrackY = sumW > 1e-5 ? (sumY / sumW) : -7.6;
         const caveDark = sumW > 1e-5 ? (sumCave / sumW) : 0.0;
+        const fallbackU = clamp((-wz) / 960.0, 0.0, 1.0);
+        const nearU = sumW > 1e-5 ? (sumU / sumW) : fallbackU;
 
         const und = evalOrganicSeabedUndulation(wx, wz);
         const roadCrown = Math.min(1.0, Math.pow(minDist / 9.0, 2.0)) * 0.18;
@@ -3071,6 +3080,7 @@
         oceanFloorGridY[idx] = worldY;
         oceanFloorGridDist[idx] = minDist;
         oceanFloorGridCave[idx] = caveDark * borderFade;
+        oceanFloorGridU[idx] = nearU;
       }
     }
   }
@@ -3329,35 +3339,144 @@
 
     sharedRingGeo = new THREE.TorusGeometry(1.15, 0.07, 10, 32);
 
-    colDayBg = new THREE.Color('#1f98c4');
-    colCaveBg = new THREE.Color('#071f3d');
+    colDayBg = new THREE.Color('#1ea4b8');
+    colCaveBg = new THREE.Color('#071f3e');
     colCurBg = colDayBg.clone();
-    colDayFloor = new THREE.Color('#34abc8');
+    colDayFloor = new THREE.Color('#3abec9');
     colCaveFloor = new THREE.Color('#0d2d4f');
     colDayDome = new THREE.Color('#ffffff');
     colCaveDome = new THREE.Color('#14355a');
-    colDayHemiSky = new THREE.Color('#b8f5fc');
+    colDayHemiSky = new THREE.Color('#c8faf8');
     colCaveHemiSky = new THREE.Color('#38bdf8');
-    colDayHemiGnd = new THREE.Color('#227696');
+    colDayHemiGnd = new THREE.Color('#227c92');
     colCaveHemiGnd = new THREE.Color('#06182e');
-    colDaySun = new THREE.Color('#fff5e4');
+    colDaySun = new THREE.Color('#fff7e6');
     colCaveSun = new THREE.Color('#67e8f9');
+
+    // 다섯 구간마다 물빛·하늘 채광·바닥 색감이 완전히 달라지는 5색 수중 바이옴 팔레트!
+    biomeThemes = [
+      // 1구간: 햇살 에메랄드 산호 여울 (맑고 환한 비취·진주 채광)
+      {
+        fog: new THREE.Color('#1ea6ba'),
+        midSky: new THREE.Color('#64e8dc'),
+        zenith: new THREE.Color('#e2fef9'),
+        wave: new THREE.Color('#c6fff7'),
+        floor: new THREE.Color('#3cc0cc'),
+        hemiSky: new THREE.Color('#ccfbf6'),
+        hemiGnd: new THREE.Color('#218094'),
+        sun: new THREE.Color('#fff8e8'),
+        ambInt: 0.29, hemiInt: 0.31, sunInt: 0.45, fogNear: 56, fogFar: 196
+      },
+      // 2구간: 노을빛 고대 수중 유적 & 분수 라군 (따스한 살구·샴페인 노을 채광과 청록 라군의 투톤 조화!)
+      {
+        fog: new THREE.Color('#2884ae'),
+        midSky: new THREE.Color('#d8b8ab'),
+        zenith: new THREE.Color('#ffe8cf'),
+        wave: new THREE.Color('#ffdfc2'),
+        floor: new THREE.Color('#4498bd'),
+        hemiSky: new THREE.Color('#ffe8d4'),
+        hemiGnd: new THREE.Color('#276d91'),
+        sun: new THREE.Color('#ffe2be'),
+        ambInt: 0.28, hemiInt: 0.32, sunInt: 0.46, fogNear: 54, fogFar: 192
+      },
+      // 3구간: 푸른 수정 유빙 협곡 & 대왕 미역 숲 (투명하고 서늘한 북극 아이스 크리스탈 채광!)
+      {
+        fog: new THREE.Color('#1687c7'),
+        midSky: new THREE.Color('#7dd3fc'),
+        zenith: new THREE.Color('#f2fbff'),
+        wave: new THREE.Color('#e0f7ff'),
+        floor: new THREE.Color('#2fa0d6'),
+        hemiSky: new THREE.Color('#e0f6ff'),
+        hemiGnd: new THREE.Color('#19669c'),
+        sun: new THREE.Color('#ebf8ff'),
+        ambInt: 0.30, hemiInt: 0.32, sunInt: 0.45, fogNear: 55, fogFar: 194
+      },
+      // 4구간: 심해 생체발광 해구 & 침몰 대범선 (미드나잇 코발트·시안 발광 심연!)
+      {
+        fog: new THREE.Color('#071f3e'),
+        midSky: new THREE.Color('#144374'),
+        zenith: new THREE.Color('#2c79a8'),
+        wave: new THREE.Color('#5eead4'),
+        floor: new THREE.Color('#0d2d4f'),
+        hemiSky: new THREE.Color('#38bdf8'),
+        hemiGnd: new THREE.Color('#06182e'),
+        sun: new THREE.Color('#67e8f9'),
+        ambInt: 0.14, hemiInt: 0.22, sunInt: 0.20, fogNear: 36, fogFar: 138
+      },
+      // 5구간: 벚꽃 진주빛 기포 회랑 & 결승 성소 (화사한 벚꽃·진주 오로라 채광!)
+      {
+        fog: new THREE.Color('#2496bf'),
+        midSky: new THREE.Color('#a6dff0'),
+        zenith: new THREE.Color('#ffe8f4'),
+        wave: new THREE.Color('#ffd9ec'),
+        floor: new THREE.Color('#45b5d4'),
+        hemiSky: new THREE.Color('#fce7f3'),
+        hemiGnd: new THREE.Color('#24779c'),
+        sun: new THREE.Color('#fff2f8'),
+        ambInt: 0.30, hemiInt: 0.32, sunInt: 0.46, fogNear: 56, fogFar: 196
+      }
+    ];
 
     riderScene = new THREE.Scene();
     riderScene.background = colCurBg;
-    riderScene.fog = new THREE.Fog(colCurBg.getHex(), 58, 198);
+    riderScene.fog = new THREE.Fog(colCurBg.getHex(), 56, 196);
 
     riderCamera = new THREE.PerspectiveCamera(64, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 268);
 
+    // 정면 상단 절반이 단색 파란 벽으로 보이지 않도록, 위쪽이 환하게 열리고 실시간 수면 물결 채광이 일렁이는 5색 수중 스카이돔 셰이더!
+    riderDomeUniforms = {
+      uTime: angelRingTimeUniform,
+      uHorizonCol: { value: biomeThemes[0].fog.clone() },
+      uMidSkyCol: { value: biomeThemes[0].midSky.clone() },
+      uZenithCol: { value: biomeThemes[0].zenith.clone() },
+      uWaveCol: { value: biomeThemes[0].wave.clone() }
+    };
     riderDomeMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(255, 32, 20),
-      new THREE.MeshBasicMaterial({
-        map: sharedUnderDomeTex || null,
-        color: colDayDome.clone(),
+      new THREE.SphereGeometry(236, 36, 24),
+      new THREE.ShaderMaterial({
+        uniforms: riderDomeUniforms,
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,
-        fog: false
+        fog: false,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uHorizonCol;
+          uniform vec3 uMidSkyCol;
+          uniform vec3 uZenithCol;
+          uniform vec3 uWaveCol;
+          varying vec3 vDir;
+
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = clamp(d.y, 0.0, 1.0);
+
+            // 수평선(h=0)은 안개색과 100% 일치해 경계선이 없고, 시선 조금만 위(h=0.02~0.32)부터 환한 구간별 하늘빛과 채광이 펼쳐짐!
+            vec3 sky = mix(uHorizonCol, uMidSkyCol, smoothstep(0.015, 0.25, h));
+            sky = mix(sky, uZenithCol, smoothstep(0.18, 0.78, h));
+
+            // 평평한 막힌 천장 없이 아득한 상공에 부드럽게 어른거리는 수중 물결 채광 무늬
+            float waveMask = smoothstep(0.05, 0.34, h);
+            vec2 uvW = d.xz / (h + 0.36);
+            float w1 = 0.5 + 0.5 * sin(uvW.x * 5.2 + uTime * 0.38 + sin(uvW.y * 4.1 - uTime * 0.28) * 1.3);
+            float w2 = 0.5 + 0.5 * cos(uvW.y * 6.0 - uTime * 0.32 + cos(uvW.x * 4.6 + uTime * 0.24) * 1.2);
+            float causticBand = pow(clamp(w1 * 0.55 + w2 * 0.45, 0.0, 1.0), 2.1);
+            sky = mix(sky, uWaveCol, causticBand * waveMask * 0.26);
+
+            // 전방·상공 은은한 햇살 산란 후광
+            float sunDot = clamp(dot(d, normalize(vec3(0.18, 0.62, -0.76))), 0.0, 1.0);
+            sky += uZenithCol * pow(sunDot, 5.0) * smoothstep(0.02, 0.28, h) * 0.16;
+
+            gl_FragColor = vec4(sky, 1.0);
+          }
+        `
       })
     );
     riderDomeMesh.renderOrder = -100;
@@ -3604,6 +3723,7 @@
         const worldY = oceanFloorGridY ? oceanFloorGridY[idx] : OCEAN_FLOOR_BASE_Y;
         const minDist = oceanFloorGridDist ? oceanFloorGridDist[idx] : 60.0;
         const caveDark = oceanFloorGridCave ? oceanFloorGridCave[idx] : 0.0;
+        const nearU = oceanFloorGridU ? oceanFloorGridU[idx] : 0.0;
 
         positions[idx * 3] = wx;
         positions[idx * 3 + 1] = worldY;
@@ -3613,17 +3733,30 @@
         uvs[idx * 2] = wx * 0.082;
         uvs[idx * 2 + 1] = wz * 0.082;
 
-        // 얕은 모래 여울은 맑은 민트·산호모래빛, 수심이 깊어지고 멀어질수록 차분한 청록 해저빛으로 자연 그라데이션
+        // 5개 구간마다 바닥 모래 색감도 에메랄드 여울 -> 노을 금빛 사구 -> 북극 얼음 모래 -> 심해 해구 -> 벚꽃 진주 모래로 자연 전환!
+        const w2 = smoothstep(0.11, 0.18, nearU) * (1.0 - smoothstep(0.42, 0.49, nearU));
+        const w3 = smoothstep(0.43, 0.50, nearU) * (1.0 - smoothstep(0.61, 0.67, nearU));
+        const w5 = smoothstep(0.82, 0.88, nearU);
+        const w1 = clamp(1.0 - w2 - w3 - w5, 0.0, 1.0);
+
+        const roadR = 0.56 * w1 + 0.76 * w2 + 0.64 * w3 + 0.70 * w5;
+        const roadG = 0.93 * w1 + 0.87 * w2 + 0.93 * w3 + 0.90 * w5;
+        const roadB = 0.92 * w1 + 0.85 * w2 + 0.99 * w3 + 0.95 * w5;
+
+        const bankR = 0.44 * w1 + 0.58 * w2 + 0.46 * w3 + 0.54 * w5;
+        const bankG = 0.86 * w1 + 0.78 * w2 + 0.84 * w3 + 0.83 * w5;
+        const bankB = 0.89 * w1 + 0.84 * w2 + 0.96 * w3 + 0.91 * w5;
+
         const channelWarmth = 1.0 - smoothstep(7.5, 22.0, minDist);
         const depthT = clamp((-9.5 - worldY) / 7.2, 0.0, 1.0);
-        let r = 0.55 * channelWarmth + (0.46 - depthT * 0.14) * (1.0 - channelWarmth);
-        let g = 0.92 * channelWarmth + (0.86 - depthT * 0.10) * (1.0 - channelWarmth);
-        let b = 0.93 * channelWarmth + (0.90 - depthT * 0.05) * (1.0 - channelWarmth);
+        let r = roadR * channelWarmth + (bankR - depthT * 0.12) * (1.0 - channelWarmth);
+        let g = roadG * channelWarmth + (bankG - depthT * 0.09) * (1.0 - channelWarmth);
+        let b = roadB * channelWarmth + (bankB - depthT * 0.04) * (1.0 - channelWarmth);
 
         if (caveDark > 0.001) {
-          r = r * (1.0 - caveDark * 0.72) + 0.05 * caveDark;
-          g = g * (1.0 - caveDark * 0.66) + 0.15 * caveDark;
-          b = b * (1.0 - caveDark * 0.48) + 0.30 * caveDark;
+          r = r * (1.0 - caveDark * 0.74) + 0.05 * caveDark;
+          g = g * (1.0 - caveDark * 0.68) + 0.15 * caveDark;
+          b = b * (1.0 - caveDark * 0.48) + 0.31 * caveDark;
         }
         colors[idx * 3] = r;
         colors[idx * 3 + 1] = g;
@@ -3947,14 +4080,132 @@
         }
       };
 
-      // (3-A) 끊김 없이 풍성하게 이어지되 일괄 병합·모바일 Safari 경량화를 동시에 만족하는 『구간별 5테마 · 삼단 연속 산호 화단길』
-      const totalGardenSteps = 104;
+      // (3-A) 길가 아기자기한 자연 해저 조약돌·별가사리 갯바위·판석 바위굴 & 구간별 입체 지형 랜드마크 공용 자원
+      const pebbleRoundGeo = (w._geos && w._geos.pebbleSphere) || new THREE.DodecahedronGeometry(0.38, 1);
+      const boulderOrgGeo = (w._geos && (w._geos.naturalReefRock || w._geos.rockDodec)) || new THREE.DodecahedronGeometry(0.75, 2);
+
+      // 구간별 자연석 재질 4종 (1·5구간 물빛 석회암, 2구간 노을 사암, 3구간 빙하 서리석, 4구간 심해 현무암)
+      const makeBiomeStoneMat = (hex, rough = 0.84, flat = false, emHex = null, emInt = 0.0) => new THREE.MeshStandardMaterial({
+        map: w._liveRockTex || sandAlbedo || null,
+        bumpMap: w._liveRockTex || null,
+        bumpScale: 0.035,
+        color: new THREE.Color(hex),
+        emissive: emHex ? new THREE.Color(emHex) : new THREE.Color(0x000000),
+        emissiveIntensity: emInt,
+        roughness: rough,
+        metalness: 0.02,
+        flatShading: flat
+      });
+
+      const stoneMatsBySec = {
+        1: [makeBiomeStoneMat('#76c4d4', 0.84), makeBiomeStoneMat('#92dbe4', 0.82)],
+        2: [makeBiomeStoneMat('#b8c6ce', 0.83), makeBiomeStoneMat('#d6cfc4', 0.80)],
+        3: [makeBiomeStoneMat('#9ad8f5', 0.55, true, '#0284c7', 0.10), makeBiomeStoneMat('#e0f4ff', 0.42, true, '#38bdf8', 0.08)],
+        4: [makeBiomeStoneMat('#2b4a69', 0.88, false, '#0ea5e9', 0.06), makeBiomeStoneMat('#3b6084', 0.85)],
+        5: [makeBiomeStoneMat('#8ccad9', 0.82), makeBiomeStoneMat('#cbe4ec', 0.80)]
+      };
+
+      // 2구간 고대 수중 유적 대리석·사암 기둥 재질 & 3구간 북극 수정 청빙 절벽 재질
+      const ancientMarbleMat = makeBiomeStoneMat('#e4ddd3', 0.74, false, '#fed7aa', 0.05);
+      const ancientMossStoneMat = makeBiomeStoneMat('#8fbabf', 0.82);
+
+      let glacierTex = null;
+      if (window.Game.createBakedTexture) {
+        glacierTex = window.Game.createBakedTexture(256, 256, (ctx, tw, th) => {
+          const vg = ctx.createLinearGradient(0, 0, 0, th);
+          vg.addColorStop(0.00, '#ffffff');
+          vg.addColorStop(0.24, '#bae6fd');
+          vg.addColorStop(0.56, '#38bdf8');
+          vg.addColorStop(1.00, '#0369a1');
+          ctx.fillStyle = vg;
+          ctx.fillRect(0, 0, tw, th);
+          for (let x = 10; x < tw; x += 20) {
+            ctx.strokeStyle = (x % 40 === 10) ? 'rgba(240,252,255,0.38)' : 'rgba(2,132,199,0.26)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x + ((x % 3) - 1) * 7, th);
+            ctx.stroke();
+          }
+        });
+      }
+      const glacierCrystalMat = new THREE.MeshStandardMaterial({
+        color: 0xe6f8ff,
+        map: glacierTex,
+        emissive: new THREE.Color('#0ea5e9'),
+        emissiveIntensity: 0.16,
+        roughness: 0.20,
+        metalness: 0.06,
+        flatShading: true
+      });
+      const glacierSnowCapMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fdff,
+        emissive: new THREE.Color('#7dd3fc'),
+        emissiveIntensity: 0.12,
+        roughness: 0.34,
+        metalness: 0.02
+      });
+
+      // ① 물길 가장자리를 따라 자연스럽게 모래에 반쯤 파묻힌 크고 작은 조약돌 무더기 (프로토타입 캐싱으로 부하 0!)
+      const placePebbleCluster = (cx, cz, secId, sc, seed) => {
+        const variant = Math.floor(riderHash01(seed * 5.7) * 4) % 4;
+        const cy = sampleRiderOceanFloorY(cx, cz);
+        placeCachedStatic(`pebbles:${secId}:${variant}`, cx, cy, cz, sc, seed * 1.9, grp => {
+          const mats = stoneMatsBySec[secId] || stoneMatsBySec[1];
+          const layouts = [
+            // 중형 둥근 모래돌 1개 + 작은 아기 조약돌 4개 옹기종기 배치
+            [[0, 0.10, 0, 1.35, 0.72, 1.15, 0], [0.56, 0.05, 0.28, 0.68, 0.42, 0.58, 1], [-0.48, 0.04, 0.34, 0.54, 0.36, 0.50, 0], [0.22, 0.03, -0.46, 0.44, 0.30, 0.40, 1], [-0.36, 0.03, -0.32, 0.36, 0.26, 0.34, 1]],
+            [[0, 0.12, 0, 1.52, 0.82, 1.24, 1], [-0.62, 0.06, 0.20, 0.78, 0.48, 0.66, 0], [0.52, 0.04, -0.26, 0.58, 0.36, 0.52, 1], [0.18, 0.03, 0.52, 0.42, 0.28, 0.38, 0]],
+            [[0, 0.08, 0, 1.12, 0.60, 0.98, 0], [0.46, 0.06, 0.18, 0.82, 0.48, 0.72, 1], [-0.40, 0.04, -0.28, 0.52, 0.34, 0.46, 1], [0.06, 0.03, 0.48, 0.38, 0.25, 0.36, 0], [0.68, 0.02, -0.18, 0.32, 0.22, 0.30, 0]],
+            [[0, 0.11, 0, 1.28, 0.76, 1.18, 1], [-0.52, 0.05, -0.16, 0.72, 0.44, 0.64, 0], [0.44, 0.04, 0.36, 0.54, 0.34, 0.48, 0], [-0.14, 0.03, 0.46, 0.40, 0.26, 0.38, 1]]
+          ][variant];
+          for (let k = 0; k < layouts.length; k++) {
+            const [lx, ly, lz, sx, sy, sz, mIdx] = layouts[k];
+            const m = new THREE.Mesh(k === 0 ? boulderOrgGeo : pebbleRoundGeo, mats[mIdx % mats.length]);
+            m.position.set(lx, ly - 0.06, lz);
+            m.scale.set(sx, sy, sz);
+            m.rotation.set((k - 1) * 0.14, k * 1.3 + variant, (k % 2 ? 0.12 : -0.12));
+            grp.add(m);
+          }
+        });
+      };
+
+      // ② 납작 판석 바위가 맞물린 아늑한 해저 바위틈 은신처 (길가 비탈 디테일 강화)
+      const placeRockSlabShelter = (cx, cz, yaw, secId, sc) => {
+        const cy = sampleRiderOceanFloorY(cx, cz);
+        placeCachedStatic(`shelter:${secId}`, cx, cy, cz, sc, yaw, grp => {
+          const mats = stoneMatsBySec[secId] || stoneMatsBySec[1];
+          const leftB = new THREE.Mesh(boulderOrgGeo, mats[0]);
+          leftB.scale.set(1.45, 0.92, 1.35);
+          leftB.position.set(-0.62, 0.14, 0);
+          grp.add(leftB);
+
+          const rightB = new THREE.Mesh(boulderOrgGeo, mats[1]);
+          rightB.scale.set(1.38, 0.86, 1.28);
+          rightB.position.set(0.62, 0.12, 0.06);
+          grp.add(rightB);
+
+          const roof = new THREE.Mesh(boulderOrgGeo, mats[1]);
+          roof.scale.set(2.25, 0.52, 1.62);
+          roof.position.set(0, 0.62, -0.05);
+          roof.rotation.set(0.08, 0.22, -0.05);
+          grp.add(roof);
+
+          const frontPeb = new THREE.Mesh(pebbleRoundGeo, mats[0]);
+          frontPeb.scale.set(0.85, 0.45, 0.72);
+          frontPeb.position.set(-1.15, 0.04, 0.58);
+          grp.add(frontPeb);
+        });
+      };
+
+      // (3-A1) 끊김 없이 풍성하게 이어지는 『구간별 5테마 · 조약돌 & 삼단 연속 산호 화단길』
+      const totalGardenSteps = 138;
       const secPalettes = {
         1: [REEF_FAMILIES[0], REEF_FAMILIES[3], REEF_FAMILIES[5]],
-        2: [REEF_FAMILIES[1], REEF_FAMILIES[2], REEF_FAMILIES[4]],
-        3: [REEF_FAMILIES[1], REEF_FAMILIES[5], REEF_FAMILIES[4]],
+        2: [REEF_FAMILIES[3], REEF_FAMILIES[5], REEF_FAMILIES[2]],
+        3: [REEF_FAMILIES[4], REEF_FAMILIES[1]],
         4: DEEP_CAVE_FAMILIES,
-        5: [REEF_FAMILIES[0], REEF_FAMILIES[3], REEF_FAMILIES[2], REEF_FAMILIES[5]]
+        5: [REEF_FAMILIES[0], REEF_FAMILIES[2], REEF_FAMILIES[5], REEF_FAMILIES[1]]
       };
 
       for (let i = 0; i < totalGardenSteps; i++) {
@@ -3975,30 +4226,54 @@
           const h2 = riderHash01(seed * 29.3);
           const h3 = riderHash01(seed * 47.1);
           const isLoopInner = (secId === 2 && uBase >= 0.165 && uBase <= 0.425 && sSign < 0);
-          const fam = palList[Math.floor((i * 0.40 + (sSign > 0 ? 0 : 1.5) + h3 * 0.6)) % palList.length];
+          const fam = palList[Math.floor((i * 0.35 + (sSign > 0 ? 0 : 1.5) + h3 * 0.6)) % palList.length];
           const yAt = (px, pz) => sampleRiderOceanFloorY(px, pz);
 
           try {
-            // [1단 · 물길 테두리 수변 프릴 화단 (9.40m ~ 10.85m)]
-            const edgeLat = sSign * (9.40 + h1 * 1.40);
-            const edgeAlong = (h2 - 0.5) * 2.4;
+            // [0단 · 물길 테두리 아기자기한 자연 조약돌 무더기 & 별가사리 갯바위 (8.85m ~ 10.65m)]
+            const pebLat = sSign * (8.90 + h2 * 1.55);
+            const pebAlong = (h1 - 0.5) * 3.2;
+            const px0 = smp.pt.x + side.x * pebLat + smp.horizTan.x * pebAlong;
+            const pz0 = smp.pt.z + side.z * pebLat + smp.horizTan.z * pebAlong;
+            registerBoundaryCylinder(px0, pz0, 0.88, sIdx);
+
+            if (i % 4 === (sSign > 0 ? 1 : 3) && typeof w._createSeabedRockAndStarfishOasis === 'function') {
+              const starVariant = seed % 3;
+              placeCachedStatic(`starRock:${secId}:${starVariant}`, px0, yAt(px0, pz0), pz0, 0.96 + h3 * 0.28, seed * 1.1, grp => {
+                w._createSeabedRockAndStarfishOasis(0, 0, 0, fam, 1.0, starVariant + secId * 3, grp, 'mulseom_rider');
+              });
+            } else {
+              placePebbleCluster(px0, pz0, secId, 0.78 + h3 * 0.42, seed);
+            }
+
+            // [1단 · 물길 테두리 수변 프릴 화단 (9.65m ~ 11.15m)]
+            const edgeLat = sSign * (9.70 + h1 * 1.40);
+            const edgeAlong = (h2 - 0.5) * 2.4 + 1.6;
             const ex = smp.pt.x + side.x * edgeLat + smp.horizTan.x * edgeAlong;
             const ez = smp.pt.z + side.z * edgeLat + smp.horizTan.z * edgeAlong;
             const ey = yAt(ex, ez);
-            registerBoundaryCylinder(ex, ez, 0.92, sIdx);
 
             if (i % 2 === 0) {
-              gpuSeagrassSpots.push({ x: ex, y: ey, z: ez, sc: 1.18 + h1 * 0.28, seed });
-            } else if (i % 6 === 1 && typeof w._createSoftAnemoneCluster === 'function') {
-              w._createSoftAnemoneCluster(ex, ey, ez, fam.main, fam.accent, 1.16 + h2 * 0.20, dynamicFloraGroup, 'mulseom_rider', 'none');
+              gpuSeagrassSpots.push({ x: ex, y: ey, z: ez, sc: 1.16 + h1 * 0.28, seed });
+            } else if (i % 8 === 1 && typeof w._createSoftAnemoneCluster === 'function') {
+              w._createSoftAnemoneCluster(ex, ey, ez, fam.main, fam.accent, 1.14 + h2 * 0.20, dynamicFloraGroup, 'mulseom_rider', 'none');
             } else if (typeof w._createCoralFlowerbedPatch === 'function') {
-              placeCachedStatic(`flowerbed:${fam.sub}:${fam.accent}`, ex, ey, ez, 1.22 + h1 * 0.24, seed * 1.3, grp => {
+              placeCachedStatic(`flowerbed:${fam.sub}:${fam.accent}`, ex, ey, ez, 1.20 + h1 * 0.24, seed * 1.3, grp => {
                 w._createCoralFlowerbedPatch(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
               });
             }
 
-            // [2단 · 풍성한 주연 산호 꽃담 (11.3m ~ 14.5m)]
-            const midLatMag = isLoopInner ? (11.4 + h2 * 2.0) : (11.3 + h2 * 3.1);
+            // 간헐적 판석 바위굴 은신처 (길가 비탈 무게감 부여)
+            if (!isLoopInner && i % 9 === (sSign > 0 ? 2 : 6)) {
+              const shLat = sSign * (12.6 + h3 * 2.2);
+              const shX = smp.pt.x + side.x * shLat - smp.horizTan.x * 1.8;
+              const shZ = smp.pt.z + side.z * shLat - smp.horizTan.z * 1.8;
+              const faceYaw = Math.atan2(-side.x * sSign, -side.z * sSign);
+              placeRockSlabShelter(shX, shZ, faceYaw, secId, 0.92 + h1 * 0.24);
+            }
+
+            // [2단 · 풍성한 주연 산호 꽃담 (11.4m ~ 14.6m)]
+            const midLatMag = isLoopInner ? (11.5 + h2 * 2.0) : (11.5 + h2 * 3.1);
             const midLat = sSign * midLatMag;
             const midAlong = (h1 - 0.5) * 2.6;
             const mx = smp.pt.x + side.x * midLat + smp.horizTan.x * midAlong;
@@ -4006,40 +4281,40 @@
 
             let midArch = 0;
             if (secId === 1) midArch = h3 < 0.45 ? 1 : (h3 < 0.80 ? 2 : 0);
-            else if (secId === 2) midArch = isLoopInner ? (h3 < 0.55 ? 1 : 2) : (h3 < 0.38 ? 0 : (h3 < 0.72 ? 4 : 1));
-            else if (secId === 3) midArch = h3 < 0.65 ? 3 : (h3 < 0.85 ? 2 : 0);
-            else if (secId === 4) midArch = h3 < 0.70 ? 5 : (h3 < 0.88 ? 1 : 0);
-            else midArch = h3 < 0.42 ? 2 : (h3 < 0.78 ? 1 : 0);
+            else if (secId === 2) midArch = isLoopInner ? (h3 < 0.55 ? 1 : 2) : (h3 < 0.42 ? 0 : (h3 < 0.76 ? 2 : 4));
+            else if (secId === 3) midArch = h3 < 0.72 ? 3 : 4;
+            else if (secId === 4) midArch = h3 < 0.72 ? 5 : 0;
+            else midArch = h3 < 0.45 ? 2 : (h3 < 0.80 ? 1 : 0);
 
-            const midScale = isLoopInner ? (1.02 + h1 * 0.20) : (1.24 + h1 * 0.34);
-            const allowDyn = (i % 4 === (sSign > 0 ? 0 : 2));
+            const midScale = isLoopInner ? (1.00 + h1 * 0.20) : (1.22 + h1 * 0.32);
+            const allowDyn = (i % 5 === (sSign > 0 ? 0 : 2));
             spawnOrganicReefOasis(mx, mz, fam, midArch, midScale, seed + 200, allowDyn);
 
-            if (!isLoopInner && i % 4 === 0 && oasisSchoolAnchors.length < 24) {
+            if (!isLoopInner && i % 5 === 0 && oasisSchoolAnchors.length < 24) {
               oasisSchoolAnchors.push({ x: mx, z: mz, y: yAt(mx, mz) });
             }
 
-            if (((secId === 5 && i % 3 === 0) || (secId !== 5 && i % 9 === 0)) && typeof w._createReefBubbleVentStream === 'function') {
+            if (((secId === 5 && i % 4 === 0) || (secId !== 5 && i % 12 === 0)) && typeof w._createReefBubbleVentStream === 'function') {
               w._createReefBubbleVentStream(mx - side.x * sSign * 0.6, yAt(mx, mz) + 0.22, mz - side.z * sSign * 0.6, 1.15, dynamicFloraGroup, 'mulseom_rider');
             }
 
             // [3단 · 양옆 모래 언덕 능선 수직 배경 미역·산호 숲 (15.5m ~ 21.8m)]
             if (!isLoopInner && i % 2 === 0) {
-              const ridgeLat = sSign * (15.5 + h3 * 6.0);
+              const ridgeLat = sSign * (15.6 + h3 * 5.8);
               const ridgeAlong = (h2 - 0.5) * 3.4;
               const rx = smp.pt.x + side.x * ridgeLat + smp.horizTan.x * ridgeAlong;
               const rz = smp.pt.z + side.z * ridgeLat + smp.horizTan.z * ridgeAlong;
               const ry = yAt(rx, rz);
 
-              const kelpSc = secId === 3 ? (1.48 + h2 * 0.52) : (1.14 + h2 * 0.42);
+              const kelpSc = secId === 3 ? (1.52 + h2 * 0.55) : (1.12 + h2 * 0.40);
               gpuKelpSpots.push({ x: rx, y: ry, z: rz, sc: kelpSc, isDeep: secId === 4, seed: seed + 77 });
 
-              if (i % 4 === 0 && typeof w._createSeaFan === 'function') {
+              if (i % 6 === 0 && typeof w._createSeaFan === 'function') {
                 w._createSeaFan(rx - side.x * sSign * 1.1, ry + 0.12, rz - side.z * sSign * 1.1, fam.main, 1.85 + h3 * 0.45, seed * 0.9, dynamicFloraGroup, 'mulseom_rider', 'none');
               } else if (typeof w._createStaghornThicket === 'function') {
                 const sx2 = rx + smp.horizTan.x * 1.25;
                 const sz2 = rz + smp.horizTan.z * 1.25;
-                placeCachedStatic(`staghorn:${fam.sub}:${fam.accent}`, sx2, yAt(sx2, sz2), sz2, 1.55 + h1 * 0.35, seed * 0.7, grp => {
+                placeCachedStatic(`staghorn:${fam.sub}:${fam.accent}`, sx2, yAt(sx2, sz2), sz2, 1.52 + h1 * 0.34, seed * 0.7, grp => {
                   w._createStaghornThicket(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
                 });
               }
@@ -4047,6 +4322,194 @@
           } catch (e) {}
         }
       }
+
+      // (3-A3) 정면 파란 공백을 가득 메우는 『다섯 구간별 시그니처 입체 지형 랜드마크』 (원뿔 산·구슬 아치 배제, 정적 캐시 병합으로 무렉!)
+      try {
+        // [랜드마크 1 · 1구간 & 5구간]: 다단 계단형 산호석 해저 절벽 테라스 (출발 직후 정면 수평선 좌우를 자연 암반 단구로 풍성하게 감쌈!)
+        const placeSteppedReefBluff = (uSpot, latSigned, sc, secKey) => {
+          const bPt = trackCurve.getPointAt(uSpot);
+          const bTan = trackCurve.getTangentAt(uSpot);
+          bTan.y = 0;
+          bTan.normalize();
+          side.crossVectors(bTan, up).normalize();
+          const bx = bPt.x + side.x * latSigned;
+          const bz = bPt.z + side.z * latSigned;
+          const by = sampleRiderOceanFloorY(bx, bz);
+          const yaw = Math.atan2(-side.x * Math.sign(latSigned), -side.z * Math.sign(latSigned));
+
+          placeCachedStatic(`bluff:${secKey}`, bx, by, bz, sc, yaw, grp => {
+            const mats = stoneMatsBySec[secKey] || stoneMatsBySec[1];
+            const tiers = [
+              { x: 0.0, y: 1.0, z: 0.0, sx: 5.4, sy: 2.4, sz: 4.2, m: 0 },
+              { x: -0.6, y: 2.9, z: -0.7, sx: 4.2, sy: 2.3, sz: 3.4, m: 1 },
+              { x: 0.5, y: 4.6, z: -1.3, sx: 3.1, sy: 2.1, sz: 2.6, m: 0 },
+              { x: 2.8, y: 1.5, z: 0.5, sx: 3.2, sy: 1.8, sz: 2.8, m: 1 }
+            ];
+            for (let t = 0; t < tiers.length; t++) {
+              const tr = tiers[t];
+              const rock = new THREE.Mesh(boulderOrgGeo, mats[tr.m]);
+              rock.position.set(tr.x, tr.y - 0.5, tr.z);
+              rock.scale.set(tr.sx, tr.sy, tr.sz);
+              rock.rotation.y = t * 0.8;
+              grp.add(rock);
+            }
+            const famB = secKey === 4 ? DEEP_CAVE_FAMILIES[0] : (secKey === 5 ? REEF_FAMILIES[0] : REEF_FAMILIES[1]);
+            if (typeof w._createDreamCrystalLotusGarden === 'function') {
+              w._createDreamCrystalLotusGarden(-0.4, 3.8, -0.5, famB.main, famB.sub, famB.accent, 1.45, grp, 'none');
+            }
+            if (typeof w._createStaghornThicket === 'function') {
+              w._createStaghornThicket(0.5, 5.4, -1.2, famB.sub, famB.accent, 1.55, grp, 'none');
+            }
+          });
+          gpuKelpSpots.push({ x: bx - side.x * Math.sign(latSigned) * 2.2, y: by + 1.2, z: bz, sc: 1.55 * sc, isDeep: secKey === 4, seed: Math.round(uSpot * 900) });
+        };
+
+        const sec1Bluffs = [
+          [0.044, -19.5, 1.15], [0.052, 20.5, 1.22],
+          [0.084, -21.0, 1.28], [0.094, 19.2, 1.18],
+          [0.122, -18.8, 1.20], [0.130, 21.5, 1.25]
+        ];
+        for (let b = 0; b < sec1Bluffs.length; b++) {
+          placeSteppedReefBluff(sec1Bluffs[b][0], sec1Bluffs[b][1], sec1Bluffs[b][2], 1);
+        }
+
+        // [랜드마크 2 · 2구간 노을 라군]: 고대 수중 아틀란티스 석조 기둥 회랑 & 상인방 유적
+        const colShaftGeo = new THREE.CylinderGeometry(0.56, 0.66, 6.2, 12);
+        const colBaseGeo = new THREE.BoxGeometry(1.75, 0.65, 1.75);
+        const colCapGeo = new THREE.BoxGeometry(1.68, 0.52, 1.68);
+        const colBeamGeo = new THREE.BoxGeometry(5.6, 0.72, 1.38);
+
+        for (let rIdx = 0; rIdx < 11; rIdx++) {
+          const uRuins = 0.156 + (rIdx / 10) * 0.286;
+          const rPt = trackCurve.getPointAt(uRuins);
+          const rTan = trackCurve.getTangentAt(uRuins);
+          rTan.y = 0;
+          rTan.normalize();
+          side.crossVectors(rTan, up).normalize();
+          // 바깥쪽 코너 능선을 따라 웅장한 수중 열주 회랑이 시야 상단까지 이어짐!
+          const latR = 14.2 + (rIdx % 3) * 2.4;
+          const rx = rPt.x + side.x * latR;
+          const rz = rPt.z + side.z * latR;
+          const ry = sampleRiderOceanFloorY(rx, rz);
+          const colYaw = Math.atan2(rTan.x, rTan.z);
+          const isPairedGate = (rIdx % 2 === 0);
+
+          placeCachedStatic(isPairedGate ? 'ruinColPair' : 'ruinColSingle', rx, ry, rz, 1.05 + (rIdx % 2) * 0.16, colYaw, grp => {
+            const buildPillar = (oz, hMul) => {
+              const base = new THREE.Mesh(colBaseGeo, ancientMossStoneMat);
+              base.position.set(0, 0.22, oz);
+              grp.add(base);
+
+              const shaft = new THREE.Mesh(colShaftGeo, ancientMarbleMat);
+              shaft.scale.set(1, hMul, 1);
+              shaft.position.set(0, 0.52 + 3.1 * hMul, oz);
+              grp.add(shaft);
+
+              if (hMul > 0.85) {
+                const cap = new THREE.Mesh(colCapGeo, ancientMarbleMat);
+                cap.position.set(0, 0.52 + 6.2 * hMul + 0.22, oz);
+                grp.add(cap);
+              }
+            };
+
+            if (isPairedGate) {
+              buildPillar(-2.1, 1.05);
+              buildPillar(2.1, 1.05);
+              const beam = new THREE.Mesh(colBeamGeo, ancientMarbleMat);
+              beam.position.set(0, 7.38, 0);
+              beam.rotation.z = 0.02;
+              grp.add(beam);
+              if (typeof w._createDreamCrystalLotusGarden === 'function') {
+                const f2 = REEF_FAMILIES[3];
+                w._createDreamCrystalLotusGarden(0, 7.75, 0, f2.main, f2.sub, f2.accent, 1.25, grp, 'none');
+              }
+            } else {
+              buildPillar(0, 0.68);
+              const rubble = new THREE.Mesh(boulderOrgGeo, ancientMossStoneMat);
+              rubble.scale.set(1.6, 0.75, 1.4);
+              rubble.position.set(0.8, 0.25, 1.4);
+              grp.add(rubble);
+            }
+          });
+        }
+
+        // [랜드마크 3 · 3구간 유빙 협곡]: 북극 반투명 수정 유빙(빙하 절벽) 군도 (수평선 위로 시원하게 솟은 청빙 협곡!)
+        const iceBlockGeo = new THREE.DodecahedronGeometry(1.0, 1);
+        for (let gIdx = 0; gIdx < 16; gIdx++) {
+          const uIce = 0.466 + (gIdx / 15) * 0.174;
+          const iPt = trackCurve.getPointAt(uIce);
+          const iTan = trackCurve.getTangentAt(uIce);
+          iTan.y = 0;
+          iTan.normalize();
+          side.crossVectors(iTan, up).normalize();
+          const sSign = (gIdx % 2 === 0) ? 1 : -1;
+          const latI = sSign * (15.2 + (gIdx % 3) * 3.6);
+          const ix = iPt.x + side.x * latI;
+          const iz = iPt.z + side.z * latI;
+          const iy = sampleRiderOceanFloorY(ix, iz);
+          const iceVariant = gIdx % 3;
+
+          placeCachedStatic(`glacierBerg:${iceVariant}`, ix, iy, iz, 1.08 + (gIdx % 3) * 0.22, gIdx * 1.15, grp => {
+            const mainH = 7.8 + iceVariant * 2.1;
+            const mainW = 3.8 + iceVariant * 0.7;
+            const core = new THREE.Mesh(iceBlockGeo, glacierCrystalMat);
+            core.scale.set(mainW, mainH * 0.58, mainW * 0.88);
+            core.position.set(0, mainH * 0.38, 0);
+            core.rotation.set(0.08, iceVariant * 0.7, -0.06);
+            grp.add(core);
+
+            const shoulder = new THREE.Mesh(iceBlockGeo, glacierCrystalMat);
+            shoulder.scale.set(mainW * 0.74, mainH * 0.38, mainW * 0.70);
+            shoulder.position.set(mainW * 0.62, mainH * 0.24, 0.8);
+            shoulder.rotation.set(-0.10, 1.1, 0.12);
+            grp.add(shoulder);
+
+            // 상단 설원 눈처마 선반
+            const snowShelf = new THREE.Mesh(iceBlockGeo, glacierSnowCapMat);
+            snowShelf.scale.set(mainW * 0.78, 0.75, mainW * 0.72);
+            snowShelf.position.set(0, mainH * 0.78, 0);
+            grp.add(snowShelf);
+          });
+        }
+
+        // [랜드마크 4 · 4구간 심해 해구]: 심해 현무암 다단 협곡 암벽 & 발광 산호 선반
+        const sec4Bluffs = [
+          [0.668, -18.5, 1.25], [0.686, 19.5, 1.30],
+          [0.715, -19.2, 1.32], [0.768, -18.8, 1.26],
+          [0.795, 19.0, 1.28], [0.822, -18.2, 1.20]
+        ];
+        for (let b = 0; b < sec4Bluffs.length; b++) {
+          placeSteppedReefBluff(sec4Bluffs[b][0], sec4Bluffs[b][1], sec4Bluffs[b][2], 4);
+        }
+
+        // [랜드마크 5 · 5구간 벚꽃 진주 결승길]: 진주 산호 테라스 & 수중 석상 환영 열주
+        const sec5Bluffs = [
+          [0.858, -18.5, 1.18], [0.866, 18.8, 1.20],
+          [0.896, -19.2, 1.22], [0.904, 19.2, 1.22]
+        ];
+        for (let b = 0; b < sec5Bluffs.length; b++) {
+          placeSteppedReefBluff(sec5Bluffs[b][0], sec5Bluffs[b][1], sec5Bluffs[b][2], 5);
+        }
+        if (w.underwaterBubbleSpring && w.underwaterBubbleSpring.monumentWrap) {
+          for (const uMon of [0.876, 0.912]) {
+            const mPt = trackCurve.getPointAt(uMon);
+            const mTan = trackCurve.getTangentAt(uMon);
+            mTan.y = 0;
+            mTan.normalize();
+            side.crossVectors(mTan, up).normalize();
+            for (const sSign of [-1, 1]) {
+              const mx = mPt.x + side.x * (sSign * 11.4);
+              const mz = mPt.z + side.z * (sSign * 11.4);
+              const my = sampleRiderOceanFloorY(mx, mz);
+              const mon = stripLightsFromClone(w.underwaterBubbleSpring.monumentWrap.clone(true));
+              mon.position.set(mx, my, mz);
+              mon.scale.setScalar(1.16);
+              mon.lookAt(mPt.x, my + 1.4, mPt.z);
+              staticCoralGroup.add(mon);
+            }
+          }
+        }
+      } catch (e) {}
 
       // (3-A2) 그래픽카드 정점 셰이더 기반 일괄 해조류·대왕 미역숲 빌드 (드로우콜 단 2회, 프레임 드랍 제로!)
       buildBatchedGpuKelpAndSeagrass(THREE, gpuKelpSpots, gpuSeagrassSpots);
@@ -4143,8 +4606,8 @@
         pkPos[p * 3 + 2] = pCenter.z + side.z * lat;
         const c = cPalette[p % cPalette.length];
         pkCol[p * 3] = c.r;
-        pkCol[p * 3] = c.g;
-        pkCol[p * 3] = c.b;
+        pkCol[p * 3 + 1] = c.g;
+        pkCol[p * 3 + 2] = c.b;
       }
       const pkGeo = new THREE.BufferGeometry();
       pkGeo.setAttribute('position', new THREE.BufferAttribute(pkPos, 3));
@@ -4760,16 +5223,18 @@
     { id: 'starlight_narwhal', u: 0.432, lat: 8.2, yOff: 6.0, mode: 'cruise', cruiseU: 0.055, speed: 0.28, scaleMul: 1.16 },
 
     // =========================================================================
-    // [3구간 · 대왕 미역 숲과 고래 하늘길] — 웅장한 고래상어·혹등고래·만타 편대
+    // [3구간 · 푸른 수정 유빙과 미역 협곡] — 물속을 총알처럼 나는 황제펭귄·바위뛰기펭귄 + 고래상어·혹등고래!
     // =========================================================================
-    { id: 'manta', u: 0.478, lat: 3.6, yOff: 5.8, mode: 'glide_across', spanLat: 11.0, speed: 0.30, scaleMul: 1.22, phase: 0.35 },
-    { id: 'manta', u: 0.485, lat: 5.8, yOff: 6.8, mode: 'glide_across', spanLat: 11.0, speed: 0.30, scaleMul: 1.06, phase: 0.52 },
-    { id: 'moonjelly', u: 0.500, lat: -6.8, yOff: 5.8, mode: 'hover', radius: 1.5, speed: 0.44, scaleMul: 1.32 },
+    { id: 'emperorpenguin', u: 0.474, lat: -3.4, yOff: 3.6, mode: 'glide_across', spanLat: 7.5, speed: 0.52, scaleMul: 1.45, phase: 0.25 },
+    { id: 'rockhopperpenguin', u: 0.482, lat: -1.8, yOff: 4.3, mode: 'glide_across', spanLat: 7.5, speed: 0.52, scaleMul: 1.48, phase: 0.45 },
+    { id: 'manta', u: 0.494, lat: 4.2, yOff: 6.2, mode: 'glide_across', spanLat: 11.0, speed: 0.30, scaleMul: 1.20, phase: 0.50 },
     { id: 'whaleshark', u: 0.518, lat: -1.8, yOff: 7.8, mode: 'glide_across', spanLat: 11.8, speed: 0.20, scaleMul: 1.24, phase: 1.15 },
-    { id: 'commondolphin', u: 0.546, lat: -6.8, yOff: 4.9, mode: 'cruise', cruiseU: 0.058, speed: 0.38, scaleMul: 1.20, phase: 0.65 },
-    { id: 'humpback', u: 0.568, lat: 14.0, yOff: 9.0, mode: 'cruise', cruiseU: 0.072, speed: 0.18, scaleMul: 1.22, phase: 2.05 },
-    { id: 'bluewhale', u: 0.598, lat: -17.2, yOff: 10.8, mode: 'cruise', cruiseU: 0.078, speed: 0.15, scaleMul: 1.16, phase: 0.95 },
-    { id: 'greenturtle', u: 0.622, lat: 4.8, yOff: 3.8, mode: 'cruise', cruiseU: 0.046, speed: 0.28, scaleMul: 1.30 },
+    { id: 'emperorpenguin', u: 0.542, lat: 5.2, yOff: 3.9, mode: 'cruise', cruiseU: 0.048, speed: 0.42, scaleMul: 1.45, phase: 1.10 },
+    { id: 'commondolphin', u: 0.556, lat: -6.8, yOff: 5.2, mode: 'cruise', cruiseU: 0.058, speed: 0.38, scaleMul: 1.20, phase: 0.65 },
+    { id: 'humpback', u: 0.575, lat: 14.0, yOff: 9.0, mode: 'cruise', cruiseU: 0.072, speed: 0.18, scaleMul: 1.22, phase: 2.05 },
+    { id: 'rockhopperpenguin', u: 0.594, lat: 2.6, yOff: 4.1, mode: 'glide_across', spanLat: 7.2, speed: 0.54, scaleMul: 1.48, phase: 1.85 },
+    { id: 'bluewhale', u: 0.612, lat: -17.2, yOff: 10.8, mode: 'cruise', cruiseU: 0.078, speed: 0.15, scaleMul: 1.16, phase: 0.95 },
+    { id: 'greenturtle', u: 0.630, lat: 4.8, yOff: 3.8, mode: 'cruise', cruiseU: 0.046, speed: 0.28, scaleMul: 1.30 },
 
     // =========================================================================
     // [4구간 · 심해 생체발광 해구와 침몰 대범선] — 빗해파리·오로라 만타·유령 여왕해파리
@@ -6136,35 +6601,63 @@
   }
 
   function syncOceanAtmosphereByProgress(u) {
-    if (!riderScene || !colCurBg) return;
-    const caveT = computeCaveDarknessFactor(u);
+    if (!riderScene || !colCurBg || !biomeThemes || biomeThemes.length < 5) return;
 
-    colCurBg.copy(colDayBg).lerp(colCaveBg, caveT);
+    // 5개 수중 바이옴(에메랄드 여울 -> 노을 유적 라군 -> 북극 수정 유빙 -> 심해 발광 해구 -> 벚꽃 진주 결승길) 연속 블렌딩!
+    let idxA = 0, idxB = 0, blendT = 0.0;
+    if (u < 0.11) {
+      idxA = 0; idxB = 0; blendT = 0.0;
+    } else if (u < 0.18) {
+      idxA = 0; idxB = 1; blendT = smoothstep(0.11, 0.18, u);
+    } else if (u < 0.42) {
+      idxA = 1; idxB = 1; blendT = 0.0;
+    } else if (u < 0.49) {
+      idxA = 1; idxB = 2; blendT = smoothstep(0.42, 0.49, u);
+    } else if (u < 0.61) {
+      idxA = 2; idxB = 2; blendT = 0.0;
+    } else if (u < 0.68) {
+      idxA = 2; idxB = 3; blendT = smoothstep(0.61, 0.68, u);
+    } else if (u < 0.80) {
+      idxA = 3; idxB = 3; blendT = 0.0;
+    } else if (u < 0.87) {
+      idxA = 3; idxB = 4; blendT = smoothstep(0.80, 0.87, u);
+    } else {
+      idxA = 4; idxB = 4; blendT = 0.0;
+    }
+
+    const thA = biomeThemes[idxA];
+    const thB = biomeThemes[idxB];
+
+    colCurBg.copy(thA.fog).lerp(thB.fog, blendT);
     riderScene.background = colCurBg;
+
     if (riderScene.fog) {
       riderScene.fog.color.copy(colCurBg);
-      riderScene.fog.near = 58 * (1 - caveT) + 34 * caveT;
-      riderScene.fog.far = 198 * (1 - caveT) + 132 * caveT;
+      riderScene.fog.near = thA.fogNear * (1 - blendT) + thB.fogNear * blendT;
+      riderScene.fog.far = thA.fogFar * (1 - blendT) + thB.fogFar * blendT;
       riderGpuFloraFogNearUniform.value = riderScene.fog.near;
       riderGpuFloraFogFarUniform.value = riderScene.fog.far;
     }
-    if (riderFarFloorMat) {
-      riderFarFloorMat.color.copy(colDayFloor).lerp(colCaveFloor, caveT);
+    if (riderDomeUniforms) {
+      riderDomeUniforms.uHorizonCol.value.copy(colCurBg);
+      riderDomeUniforms.uMidSkyCol.value.copy(thA.midSky).lerp(thB.midSky, blendT);
+      riderDomeUniforms.uZenithCol.value.copy(thA.zenith).lerp(thB.zenith, blendT);
+      riderDomeUniforms.uWaveCol.value.copy(thA.wave).lerp(thB.wave, blendT);
     }
-    if (riderDomeMesh && riderDomeMesh.material) {
-      riderDomeMesh.material.color.copy(colDayDome).lerp(colCaveDome, caveT);
+    if (riderFarFloorMat) {
+      riderFarFloorMat.color.copy(thA.floor).lerp(thB.floor, blendT);
     }
     if (riderAmbientLight) {
-      riderAmbientLight.intensity = 0.28 * (1 - caveT) + 0.12 * caveT;
+      riderAmbientLight.intensity = thA.ambInt * (1 - blendT) + thB.ambInt * blendT;
     }
     if (riderHemiLight) {
-      riderHemiLight.color.copy(colDayHemiSky).lerp(colCaveHemiSky, caveT);
-      riderHemiLight.groundColor.copy(colDayHemiGnd).lerp(colCaveHemiGnd, caveT);
-      riderHemiLight.intensity = 0.30 * (1 - caveT) + 0.21 * caveT;
+      riderHemiLight.color.copy(thA.hemiSky).lerp(thB.hemiSky, blendT);
+      riderHemiLight.groundColor.copy(thA.hemiGnd).lerp(thB.hemiGnd, blendT);
+      riderHemiLight.intensity = thA.hemiInt * (1 - blendT) + thB.hemiInt * blendT;
     }
     if (riderSunLight) {
-      riderSunLight.color.copy(colDaySun).lerp(colCaveSun, caveT);
-      riderSunLight.intensity = 0.44 * (1 - caveT) + 0.18 * caveT;
+      riderSunLight.color.copy(thA.sun).lerp(thB.sun, blendT);
+      riderSunLight.intensity = thA.sunInt * (1 - blendT) + thB.sunInt * blendT;
     }
   }
 
