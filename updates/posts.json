@@ -1,26 +1,26 @@
 [
   {
-    "id": "2026-12-06-v1",
+    "id": "2026-12-06-v2",
     "date": "2026. 12. 06",
     "tag": "새 업데이트",
     "tagEn": "NEW UPDATE",
     "tagJa": "アップデート",
-    "title": "물섬 라이더 오픈!\n새 단장한 바다로 놀러 오세요",
-    "titleEn": "Mulseom Rider is Live!\nDive into the Refreshed Sea",
-    "titleJa": "水島ライダー公開！\n新しくなった海へ遊びに来てね",
-    "summary": "내 물고기를 타고 달리는 수중 레이싱 미니게임과\n새 꾸미기 아이템·이름표 사진 촬영이 추가되었어요.",
-    "summaryEn": "Race on your own fish through glowing water rings,\nwith new outfits and name-tag photo capture.",
-    "summaryJa": "自分の魚に乗って走る水中レーシングゲームと\n新しい着せ替え・名前タグ撮影が追加されました。",
-    "body": "내 물고기를 타고 빛나는 물고리를 가르는 수중 미니게임 ‘물섬 라이더’가 열렸어요.\n\n• 장소 메뉴에서 물섬 라이더 바로 입장\n• 머리 위 아기해달 장식 & 별똥별 숏컷 헤어 개편\n• 추억 사진·영상 촬영 시 다이버와 아기물고기 이름표까지 선명하게 기록",
-    "bodyEn": "Ride your custom fish through glowing water rings in the new underwater mini-game 'Mulseom Rider'!\n\n• Enter Mulseom Rider directly from the Spots menu\n• Refined Baby Sea Otter headgear & Starlight Shortcut hair\n• Capture diver & baby fish name tags in memory photos and videos",
-    "bodyJa": "自分の魚に乗って光の輪をくぐり抜ける水中ミニゲーム「水島ライダー」がオープンしました。\n\n• 場所メニューから水島ライダーへすぐに入場\n• ラッコの頭飾り＆流れ星ショートヘアをリニューアル\n• 記念写真・動画にダイバーや赤ちゃん魚の名前タグもくっきり記録",
+    "title": "물섬 라이더 오픈\n내 물고기를 타고 달리는 수중 레이싱!",
+    "titleEn": "Mulseom Rider is Live\nUnderwater Racing on Your Own Fish!",
+    "titleJa": "水島ライダー公開\n自分の魚に乗って走る水中レーシング！",
+    "summary": "내가 키우고 꾸민 물고기를 직접 타고, 반짝이는 물고리 사이를 통과하며 바닷속을 질주하는 미니게임이 추가되었어요.",
+    "summaryEn": "Ride the fish you raised and styled, and dash under the sea through glowing water rings in this new mini-game.",
+    "summaryJa": "自分で育てて飾った魚に乗って、きらめく光の輪をくぐり抜けながら海の中を駆け抜けるミニゲームが追加されました。",
+    "body": "내가 키우고 꾸민 물고기를 직접 타고, 반짝이는 물고리 사이를 통과하며 바닷속을 질주하는 미니게임이 추가되었어요.",
+    "bodyEn": "Ride the fish you raised and styled, and dash under the sea through glowing water rings in this new mini-game.",
+    "bodyJa": "自分で育てて飾った魚に乗って、きらめく光の輪をくぐり抜けながら海の中を駆け抜けるミニゲームが追加されました。",
     "images": [
       "updates/2026-12-06/1.webp",
       "updates/2026-12-06/2.webp",
       "updates/2026-12-06/3.webp"
     ],
     "action": {
-      "label": "물섬 라이더 바로 가기",
+      "label": "물섬라이더 바로가기",
       "labelEn": "Play Mulseom Rider",
       "labelJa": "水島ライダーへ行く",
       "target": "rider"

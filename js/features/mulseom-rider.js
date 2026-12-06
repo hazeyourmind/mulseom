@@ -3347,7 +3347,7 @@
     riderScene.background = colCurBg;
     riderScene.fog = new THREE.Fog(colCurBg.getHex(), 58, 198);
 
-    riderCamera = new THREE.PerspectiveCamera(64, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 330);
+    riderCamera = new THREE.PerspectiveCamera(64, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 268);
 
     riderDomeMesh = new THREE.Mesh(
       new THREE.SphereGeometry(255, 32, 20),
@@ -3809,6 +3809,20 @@
       // 수천 가닥의 잘피·대왕미역·감태를 개별 객체 대신 단 2개의 그래픽카드 셰이더 일괄 메쉬(드로우콜 2회, 연산 부하 0.00ms)로 초고속 생성!
       const gpuKelpSpots = [];
       const gpuSeagrassSpots = [];
+      const staticProtoCache = new Map();
+      const placeCachedStatic = (cacheKey, x, y, z, sc, rotY, buildAtOriginFn) => {
+        let holder = staticProtoCache.get(cacheKey);
+        if (!holder) {
+          holder = new THREE.Group();
+          buildAtOriginFn(holder);
+          staticProtoCache.set(cacheKey, holder);
+        }
+        const inst = holder.clone(true);
+        inst.position.set(x, y, z);
+        inst.scale.setScalar(sc);
+        if (rotY) inst.rotation.y = rotY;
+        staticCoralGroup.add(inst);
+      };
 
       // 정적 병합(staticCoralGroup) 위주로 드로우콜을 극소화하고, 살랑이는 연산호·부채산호는 엄선된 포인트에만 배치해 60프레임 완벽 고정!
       const spawnOrganicReefOasis = (cx, cz, fam, archetype, oasisScale, seed, allowDynamicAccent) => {
@@ -3816,6 +3830,7 @@
         const baseRot = seed * 2.39996;
         const offX = (r, ang) => cx + Math.cos(baseRot + ang) * r * oasisScale;
         const offZ = (r, ang) => cz + Math.sin(baseRot + ang) * r * oasisScale;
+        const famKey = `${fam.main}|${fam.sub}|${fam.accent}`;
 
         if (archetype === 0) {
           // [군락 0] 부채산호 & 사슴뿔 가지산호 & 산호꽃·잘피 화단
@@ -3823,15 +3838,21 @@
           if (allowDynamicAccent && typeof w._createSeaFan === 'function') {
             w._createSeaFan(cx, yAt(cx, cz) + 0.08, cz, fam.main, 1.38 * oasisScale, baseRot + 0.4, dynamicFloraGroup, 'mulseom_rider', 'none');
           } else if (typeof w._createStaghornThicket === 'function') {
-            w._createStaghornThicket(cx, yAt(cx, cz), cz, fam.main, fam.accent, 1.28 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`staghorn:${fam.main}:${fam.accent}`, cx, yAt(cx, cz), cz, 1.28 * oasisScale, baseRot, grp => {
+              w._createStaghornThicket(0, 0, 0, fam.main, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x1 = offX(1.12, 1.15), z1 = offZ(1.12, 1.15);
           if (typeof w._createStaghornThicket === 'function') {
-            w._createStaghornThicket(x1, yAt(x1, z1), z1, fam.sub, fam.accent, 1.14 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`staghorn:${fam.sub}:${fam.accent}`, x1, yAt(x1, z1), z1, 1.14 * oasisScale, baseRot + 0.6, grp => {
+              w._createStaghornThicket(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x2 = offX(1.04, -1.35), z2 = offZ(1.04, -1.35);
           if (typeof w._createCoralFlowerbedPatch === 'function') {
-            w._createCoralFlowerbedPatch(x2, yAt(x2, z2), z2, fam.accent, fam.sub, 0.96 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`flowerbed:${fam.accent}:${fam.sub}`, x2, yAt(x2, z2), z2, 0.96 * oasisScale, baseRot + 1.1, grp => {
+              w._createCoralFlowerbedPatch(0, 0, 0, fam.accent, fam.sub, 1.0, grp, 'none');
+            });
           }
           const x3 = offX(1.38, 2.75), z3 = offZ(1.38, 2.75);
           gpuSeagrassSpots.push({ x: x3, y: yAt(x3, z3), z: z3, sc: 1.05 * oasisScale, seed: seed + 3 });
@@ -3839,16 +3860,22 @@
           // [군락 1] 제주 연산호 부케 & 파이프 산호 & 꽃산호 화단
           if (allowDynamicAccent && typeof w._createJejuSoftCoralBouquet === 'function') {
             w._createJejuSoftCoralBouquet(cx, yAt(cx, cz), cz, fam.main, fam.sub, 1.32 * oasisScale, dynamicFloraGroup, 'mulseom_rider', 'none');
-          } else if (typeof w._createDreamCrystalLotusGarden === 'function') {
-            w._createDreamCrystalLotusGarden(cx, yAt(cx, cz), cz, fam.main, fam.sub, fam.accent, 1.22 * oasisScale, staticCoralGroup, 'none');
+          } else if (typeof w._createTubeCoral === 'function') {
+            placeCachedStatic(`tube:${fam.main}`, cx, yAt(cx, cz), cz, 1.18 * oasisScale, baseRot, grp => {
+              w._createTubeCoral(0, 0, 0, fam.main, 1.0, grp, 'none');
+            });
           }
           const x1 = offX(1.14, 0.95), z1 = offZ(1.14, 0.95);
           if (typeof w._createCoralFlowerbedPatch === 'function') {
-            w._createCoralFlowerbedPatch(x1, yAt(x1, z1), z1, fam.sub, fam.accent, 1.04 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`flowerbed:${fam.sub}:${fam.accent}`, x1, yAt(x1, z1), z1, 1.04 * oasisScale, baseRot + 0.7, grp => {
+              w._createCoralFlowerbedPatch(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x2 = offX(1.10, -1.65), z2 = offZ(1.10, -1.65);
           if (typeof w._createTubeCoral === 'function') {
-            w._createTubeCoral(x2, yAt(x2, z2), z2, fam.accent, 1.02 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`tube:${fam.accent}`, x2, yAt(x2, z2), z2, 1.02 * oasisScale, baseRot - 0.8, grp => {
+              w._createTubeCoral(0, 0, 0, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x3 = offX(1.35, 2.40), z3 = offZ(1.35, 2.40);
           gpuSeagrassSpots.push({ x: x3, y: yAt(x3, z3), z: z3, sc: 1.12 * oasisScale, seed: seed + 7 });
@@ -3856,11 +3883,15 @@
           // [군락 2] 나선 장미 엽상 산호 & 가지산호 & 잘피 초원
           addSoftSandReefKnoll(cx, cz, 0.88 * oasisScale, fam.rock, seed + 1.1);
           if (typeof w._createDreamCrystalLotusGarden === 'function') {
-            w._createDreamCrystalLotusGarden(cx, yAt(cx, cz), cz, fam.main, fam.sub, fam.accent, 1.24 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`lotus:${famKey}`, cx, yAt(cx, cz), cz, 1.24 * oasisScale, baseRot, grp => {
+              w._createDreamCrystalLotusGarden(0, 0, 0, fam.main, fam.sub, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x1 = offX(1.22, 1.30), z1 = offZ(1.22, 1.30);
           if (typeof w._createStaghornThicket === 'function') {
-            w._createStaghornThicket(x1, yAt(x1, z1), z1, fam.sub, fam.accent, 1.08 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`staghorn:${fam.sub}:${fam.accent}`, x1, yAt(x1, z1), z1, 1.08 * oasisScale, baseRot + 0.9, grp => {
+              w._createStaghornThicket(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x2 = offX(1.32, -1.15), z2 = offZ(1.32, -1.15);
           gpuSeagrassSpots.push({ x: x2, y: yAt(x2, z2), z: z2, sc: 1.18 * oasisScale, seed: seed + 11 });
@@ -3870,42 +3901,54 @@
           const kx = offX(1.18, 1.05), kz = offZ(1.18, 1.05);
           gpuSeagrassSpots.push({ x: kx, y: yAt(kx, kz), z: kz, sc: 1.18 * oasisScale, seed: seed + 5 });
           const sx = offX(1.28, -1.45), sz = offZ(1.28, -1.45);
-          if (typeof w._createDreamCrystalLotusGarden === 'function') {
-            w._createDreamCrystalLotusGarden(sx, yAt(sx, sz), sz, fam.main, fam.sub, fam.accent, 1.08 * oasisScale, staticCoralGroup, 'none');
+          if (typeof w._createCoralFlowerbedPatch === 'function') {
+            placeCachedStatic(`flowerbed:${fam.main}:${fam.sub}`, sx, yAt(sx, sz), sz, 1.14 * oasisScale, baseRot + 0.4, grp => {
+              w._createCoralFlowerbedPatch(0, 0, 0, fam.main, fam.sub, 1.0, grp, 'none');
+            });
           }
         } else if (archetype === 4) {
           // [군락 4] 방사형 가시산호 덤불 & 파이프·가지산호 모래톱
           if (typeof w._createSpinyUrchinCoralBush === 'function') {
-            w._createSpinyUrchinCoralBush(cx, yAt(cx, cz), cz, fam.sub, '#ffffff', 1.14 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`urchin:${fam.sub}`, cx, yAt(cx, cz), cz, 1.14 * oasisScale, baseRot, grp => {
+              w._createSpinyUrchinCoralBush(0, 0, 0, fam.sub, '#ffffff', 1.0, grp, 'none');
+            });
           }
           const x1 = offX(1.14, 1.45), z1 = offZ(1.14, 1.45);
           if (allowDynamicAccent && typeof w._createSeaFan === 'function') {
             w._createSeaFan(x1, yAt(x1, z1) + 0.06, z1, fam.main, 1.28 * oasisScale, baseRot - 0.5, dynamicFloraGroup, 'mulseom_rider', 'none');
           } else if (typeof w._createTubeCoral === 'function') {
-            w._createTubeCoral(x1, yAt(x1, z1), z1, fam.main, 1.08 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`tube:${fam.main}`, x1, yAt(x1, z1), z1, 1.08 * oasisScale, baseRot - 0.5, grp => {
+              w._createTubeCoral(0, 0, 0, fam.main, 1.0, grp, 'none');
+            });
           }
           const x2 = offX(1.08, -1.25), z2 = offZ(1.08, -1.25);
           if (typeof w._createStaghornThicket === 'function') {
-            w._createStaghornThicket(x2, yAt(x2, z2), z2, fam.main, fam.accent, 1.08 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`staghorn:${fam.main}:${fam.accent}`, x2, yAt(x2, z2), z2, 1.08 * oasisScale, baseRot + 0.3, grp => {
+              w._createStaghornThicket(0, 0, 0, fam.main, fam.accent, 1.0, grp, 'none');
+            });
           }
         } else {
           // [군락 5] 심해 해구 생체발광 엽상·가지 화원 & 심해 발광 해초
           if (typeof w._createDreamCrystalLotusGarden === 'function') {
-            w._createDreamCrystalLotusGarden(cx, yAt(cx, cz), cz, fam.main, fam.sub, fam.accent, 1.32 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`lotus:${famKey}`, cx, yAt(cx, cz), cz, 1.26 * oasisScale, baseRot, grp => {
+              w._createDreamCrystalLotusGarden(0, 0, 0, fam.main, fam.sub, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x1 = offX(1.22, 1.10), z1 = offZ(1.22, 1.10);
           if (allowDynamicAccent && typeof w._createJejuSoftCoralBouquet === 'function') {
             w._createJejuSoftCoralBouquet(x1, yAt(x1, z1), z1, fam.sub, fam.accent, 1.28 * oasisScale, dynamicFloraGroup, 'mulseom_rider', 'none');
           } else if (typeof w._createStaghornThicket === 'function') {
-            w._createStaghornThicket(x1, yAt(x1, z1), z1, fam.sub, fam.accent, 1.20 * oasisScale, staticCoralGroup, 'none');
+            placeCachedStatic(`staghorn:${fam.sub}:${fam.accent}`, x1, yAt(x1, z1), z1, 1.20 * oasisScale, baseRot + 1.1, grp => {
+              w._createStaghornThicket(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
+            });
           }
           const x2 = offX(1.38, -1.40), z2 = offZ(1.38, -1.40);
           gpuKelpSpots.push({ x: x2, y: yAt(x2, z2), z: z2, sc: 1.05 * oasisScale, isDeep: true, seed: seed + 19 });
         }
       };
 
-      // (3-A) 끊김 없이 풍성하게 이어지되 일괄 병합으로 60프레임 무렉을 보장하는 『구간별 5테마 · 삼단 연속 산호 화단길』
-      const totalGardenSteps = 186;
+      // (3-A) 끊김 없이 풍성하게 이어지되 일괄 병합·모바일 Safari 경량화를 동시에 만족하는 『구간별 5테마 · 삼단 연속 산호 화단길』
+      const totalGardenSteps = 104;
       const secPalettes = {
         1: [REEF_FAMILIES[0], REEF_FAMILIES[3], REEF_FAMILIES[5]],
         2: [REEF_FAMILIES[1], REEF_FAMILIES[2], REEF_FAMILIES[4]],
@@ -3932,7 +3975,7 @@
           const h2 = riderHash01(seed * 29.3);
           const h3 = riderHash01(seed * 47.1);
           const isLoopInner = (secId === 2 && uBase >= 0.165 && uBase <= 0.425 && sSign < 0);
-          const fam = palList[Math.floor((i * 0.24 + (sSign > 0 ? 0 : 1.5) + h3 * 0.6)) % palList.length];
+          const fam = palList[Math.floor((i * 0.40 + (sSign > 0 ? 0 : 1.5) + h3 * 0.6)) % palList.length];
           const yAt = (px, pz) => sampleRiderOceanFloorY(px, pz);
 
           try {
@@ -3945,11 +3988,13 @@
             registerBoundaryCylinder(ex, ez, 0.92, sIdx);
 
             if (i % 2 === 0) {
-              gpuSeagrassSpots.push({ x: ex, y: ey, z: ez, sc: 1.08 + h1 * 0.28, seed });
+              gpuSeagrassSpots.push({ x: ex, y: ey, z: ez, sc: 1.18 + h1 * 0.28, seed });
             } else if (i % 6 === 1 && typeof w._createSoftAnemoneCluster === 'function') {
-              w._createSoftAnemoneCluster(ex, ey, ez, fam.main, fam.accent, 1.12 + h2 * 0.20, dynamicFloraGroup, 'mulseom_rider', 'none');
+              w._createSoftAnemoneCluster(ex, ey, ez, fam.main, fam.accent, 1.16 + h2 * 0.20, dynamicFloraGroup, 'mulseom_rider', 'none');
             } else if (typeof w._createCoralFlowerbedPatch === 'function') {
-              w._createCoralFlowerbedPatch(ex, ey, ez, fam.sub, fam.accent, 1.15 + h1 * 0.24, staticCoralGroup, 'none');
+              placeCachedStatic(`flowerbed:${fam.sub}:${fam.accent}`, ex, ey, ez, 1.22 + h1 * 0.24, seed * 1.3, grp => {
+                w._createCoralFlowerbedPatch(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
+              });
             }
 
             // [2단 · 풍성한 주연 산호 꽃담 (11.3m ~ 14.5m)]
@@ -3966,16 +4011,15 @@
             else if (secId === 4) midArch = h3 < 0.70 ? 5 : (h3 < 0.88 ? 1 : 0);
             else midArch = h3 < 0.42 ? 2 : (h3 < 0.78 ? 1 : 0);
 
-            const midScale = isLoopInner ? (0.94 + h1 * 0.20) : (1.14 + h1 * 0.34);
-            // 4걸음당 1번씩만 동적 연산호/부채산호를 쓰고 나머지는 정적 일괄 병합해 드로우콜 95% 절감!
+            const midScale = isLoopInner ? (1.02 + h1 * 0.20) : (1.24 + h1 * 0.34);
             const allowDyn = (i % 4 === (sSign > 0 ? 0 : 2));
             spawnOrganicReefOasis(mx, mz, fam, midArch, midScale, seed + 200, allowDyn);
 
-            if (!isLoopInner && i % 8 === 0 && oasisSchoolAnchors.length < 24) {
+            if (!isLoopInner && i % 4 === 0 && oasisSchoolAnchors.length < 24) {
               oasisSchoolAnchors.push({ x: mx, z: mz, y: yAt(mx, mz) });
             }
 
-            if (((secId === 5 && i % 5 === 0) || (secId !== 5 && i % 16 === 0)) && typeof w._createReefBubbleVentStream === 'function') {
+            if (((secId === 5 && i % 3 === 0) || (secId !== 5 && i % 9 === 0)) && typeof w._createReefBubbleVentStream === 'function') {
               w._createReefBubbleVentStream(mx - side.x * sSign * 0.6, yAt(mx, mz) + 0.22, mz - side.z * sSign * 0.6, 1.15, dynamicFloraGroup, 'mulseom_rider');
             }
 
@@ -3987,15 +4031,17 @@
               const rz = smp.pt.z + side.z * ridgeLat + smp.horizTan.z * ridgeAlong;
               const ry = yAt(rx, rz);
 
-              const kelpSc = secId === 3 ? (1.42 + h2 * 0.52) : (1.08 + h2 * 0.42);
+              const kelpSc = secId === 3 ? (1.48 + h2 * 0.52) : (1.14 + h2 * 0.42);
               gpuKelpSpots.push({ x: rx, y: ry, z: rz, sc: kelpSc, isDeep: secId === 4, seed: seed + 77 });
 
-              if (i % 6 === 0 && typeof w._createSeaFan === 'function') {
+              if (i % 4 === 0 && typeof w._createSeaFan === 'function') {
                 w._createSeaFan(rx - side.x * sSign * 1.1, ry + 0.12, rz - side.z * sSign * 1.1, fam.main, 1.85 + h3 * 0.45, seed * 0.9, dynamicFloraGroup, 'mulseom_rider', 'none');
               } else if (typeof w._createStaghornThicket === 'function') {
                 const sx2 = rx + smp.horizTan.x * 1.25;
                 const sz2 = rz + smp.horizTan.z * 1.25;
-                w._createStaghornThicket(sx2, yAt(sx2, sz2), sz2, fam.sub, fam.accent, 1.55 + h1 * 0.35, staticCoralGroup, 'none');
+                placeCachedStatic(`staghorn:${fam.sub}:${fam.accent}`, sx2, yAt(sx2, sz2), sz2, 1.55 + h1 * 0.35, seed * 0.7, grp => {
+                  w._createStaghornThicket(0, 0, 0, fam.sub, fam.accent, 1.0, grp, 'none');
+                });
               }
             }
           } catch (e) {}
@@ -6583,6 +6629,7 @@
   // 입장 · 대기실 · 주행 · 완주 상태 전환
   // ---------------------------------------------------------------------------
   function openEntryRequest() {
+    if (!app && window.oceanApp) app = window.oceanApp;
     ensureDOM();
     if (!isMemberLoggedIn()) {
       dom.guestModal.classList.remove('hidden');

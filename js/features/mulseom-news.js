@@ -173,16 +173,19 @@
       accountModal.classList.add('hidden');
     }
 
-    if (!appRef) return;
+    if (!appRef && window.oceanApp) {
+      appRef = window.oceanApp;
+    }
     if (target === 'rider') {
-      const riderBtn = document.getElementById('go-rider-hub-btn');
-      if (riderBtn) {
-        riderBtn.click();
-      } else if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.open === 'function') {
+      if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.open === 'function') {
         window.Game.MulseomRider.open();
+      } else {
+        const riderBtn = document.getElementById('go-rider-hub-btn');
+        if (riderBtn) riderBtn.click();
       }
       return;
     }
+    if (!appRef) return;
     if (target === 'wardrobe' && typeof appRef.openWardrobe === 'function') {
       appRef.openWardrobe();
       return;
