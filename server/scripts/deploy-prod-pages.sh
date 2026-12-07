@@ -46,6 +46,10 @@ node -e '
 ' "$TMP_PROD_DIR/locales"
 cp -R assets/* "$TMP_PROD_DIR/assets/" 2>/dev/null || true
 cp -R functions/* "$TMP_PROD_DIR/functions/" 2>/dev/null || true
+if [ -d "updates" ]; then
+  mkdir -p "$TMP_PROD_DIR/updates"
+  cp -R updates/* "$TMP_PROD_DIR/updates/" 2>/dev/null || true
+fi
 
 ESBUILD_BIN="$(find "$HOME/.npm/_npx" -name "esbuild" -type f 2>/dev/null | head -n 1 || true)"
 if [ -z "$ESBUILD_BIN" ]; then
