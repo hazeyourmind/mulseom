@@ -1656,18 +1656,8 @@ class OceanMetaverseApp {
 
     if (!(activeMiracleWinOnBoot && activeMiracleWinOnBoot.isActive)) {
       runWhenEntered(() => {
-        const buildMiraclesDeferred = () => {
-          if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
-            this.world.ensureMiraclePhenomenaBuilt();
-          }
-          if (typeof this._syncOngoingScheduledMiracleOnBoot === 'function') {
-            this._syncOngoingScheduledMiracleOnBoot();
-          }
-        };
-        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(buildMiraclesDeferred, { timeout: 2000 });
-        } else {
-          setTimeout(buildMiraclesDeferred, 0);
+        if (typeof this._syncOngoingScheduledMiracleOnBoot === 'function') {
+          this._syncOngoingScheduledMiracleOnBoot();
         }
       }, 2800);
     }
@@ -1837,6 +1827,10 @@ class OceanMetaverseApp {
   _scheduleBackgroundUnderwaterPrewarm(delayMs = 350, forceRecompile = false) {
     if (forceRecompile) this._prewarmNeedsRecompile = true;
     if (!this.renderer || typeof this.renderer.initTexture !== 'function') return;
+    if (this._isMobileGpuProfile && this._isMobileGpuProfile() && this.waterState === 'land') {
+      this._pendingPublicPrewarm = true;
+      return;
+    }
     if (!this._uploadedPrewarmTexSet) {
       this._uploadedPrewarmTexSet = new Set();
     }
@@ -3111,6 +3105,13 @@ class OceanMetaverseApp {
     return window.innerWidth <= 768;
   }
 
+  _isMobileGpuProfile() {
+    const w = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1024;
+    if (w <= 900) return true;
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  }
+
   _updateCameraProjection() {
     const w = window.innerWidth || 1024;
     const h = Math.max(1, window.innerHeight || 768);
@@ -3118,7 +3119,8 @@ class OceanMetaverseApp {
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 0.85 ? 56 : 48;
     this.camera.updateProjectionMatrix();
-    const maxDpr = this.isEcoMode ? 1.0 : (w >= 1100 ? 1.5 : 1.6);
+    const isMobGpu = this._isMobileGpuProfile();
+    const maxDpr = this.isEcoMode ? 1.0 : (isMobGpu ? 1.35 : 1.5);
     const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     this._baseMaxDpr = targetDpr;
     if (!this._adaptiveDpr || this._adaptiveDpr > targetDpr || this.isEcoMode) {
@@ -3147,8 +3149,12 @@ class OceanMetaverseApp {
 
     this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 360);
 
+    const isMobileUaOrViewport = this._isMobileGpuProfile();
     try {
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: !isMobileUaOrViewport,
+        powerPreference: isMobileUaOrViewport ? 'default' : 'high-performance'
+      });
     } catch (glErr1) {
       try {
         this.renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -3156,8 +3162,20 @@ class OceanMetaverseApp {
         this.renderer = new THREE.WebGLRenderer();
       }
     }
-    const w = window.innerWidth || 1024;
-    const maxDpr = this.isEcoMode ? 1.0 : (w >= 1100 ? 1.5 : 1.6);
+    this._webglContextLost = false;
+    if (this.renderer && this.renderer.domElement && typeof this.renderer.domElement.addEventListener === 'function') {
+      this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        this._webglContextLost = true;
+      }, false);
+      this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+        this._webglContextLost = false;
+        if (this.renderer && this.renderer.shadowMap) {
+          this.renderer.shadowMap.needsUpdate = true;
+        }
+      }, false);
+    }
+    const maxDpr = this.isEcoMode ? 1.0 : (isMobileUaOrViewport ? 1.35 : 1.5);
     const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     this._baseMaxDpr = targetDpr;
     this._adaptiveDpr = targetDpr;
@@ -17266,6 +17284,9 @@ class OceanMetaverseApp {
     this.lastTriggeredMiracleIdx = nextIdx;
     this.miracleRemainTimer = Math.max(1.0, MIRACLE_DURATION_SEC - cleanElapsed);
     this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
+    if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
+      this.world.ensureMiraclePhenomenaBuilt();
+    }
     this.world.setMiracleEvent(ev.id, cleanElapsed, MIRACLE_DURATION_SEC);
     this.sound.playMiracleSound(ev.id);
     this._syncMiracleVisualOverlays(ev.id);
@@ -17559,6 +17580,14 @@ class OceanMetaverseApp {
       const prevNext = typeof this._prevMiracleNextSec === 'number' ? this._prevMiracleNextSec : this.miracleNextTimer;
       this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
       this._prevMiracleNextSec = this.miracleNextTimer;
+      if (
+        this.miracleNextTimer > 0 &&
+        this.miracleNextTimer <= MIRACLE_PREVIEW_LEAD_SEC &&
+        this.world &&
+        typeof this.world.ensureMiraclePhenomenaBuilt === 'function'
+      ) {
+        this.world.ensureMiraclePhenomenaBuilt();
+      }
       if (
         !this.miracleManualTestActive &&
         prevNext > 120 &&
@@ -38524,6 +38553,10 @@ class OceanMetaverseApp {
 
   _animate(now) {
     requestAnimationFrame(this._animate);
+    if (this._webglContextLost) {
+      this.lastTime = now;
+      return;
+    }
     if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
       this.lastTime = now;
       return;
@@ -38746,9 +38779,10 @@ class OceanMetaverseApp {
             this._shadowSettleFrames--;
           }
           const needImmediateShadow = isPlayerActive || (this._shadowSettleFrames > 0);
-          const shadowStride = needImmediateShadow ? 1 : 8;
+          const activeStride = this._isMobileLayout() ? 3 : 2;
+          const shadowStride = needImmediateShadow ? activeStride : 10;
           this._shadowFrameAcc = (this._shadowFrameAcc || 0) + 1;
-          if (needImmediateShadow || (this._shadowFrameAcc % shadowStride === 0)) {
+          if (this._shadowFrameAcc % shadowStride === 0) {
             this.renderer.shadowMap.needsUpdate = true;
           }
         }
@@ -41282,17 +41316,74 @@ class OceanMetaverseApp {
     if (!rootObj || typeof rootObj.traverse !== 'function') return;
     const sharedGeo = this._sharedAvatarHitGeo;
     const sharedMat = this._sharedAvatarHitMat;
+    const liveGeos = new Set();
+    const liveMats = new Set();
+    const collectLiveRefs = (liveRoot) => {
+      if (!liveRoot || liveRoot === rootObj || typeof liveRoot.traverse !== 'function') return;
+      liveRoot.traverse(n => {
+        if (!n || n === rootObj) return;
+        if (n.geometry) liveGeos.add(n.geometry);
+        if (n.material) {
+          if (Array.isArray(n.material)) {
+            for (let i = 0; i < n.material.length; i++) {
+              if (n.material[i]) liveMats.add(n.material[i]);
+            }
+          } else {
+            liveMats.add(n.material);
+          }
+        }
+      });
+    };
+    if (this.player && this.player.group) {
+      collectLiveRefs(this.player.group);
+    }
+    if (Array.isArray(this.npcs)) {
+      for (let i = 0; i < this.npcs.length; i++) {
+        const npc = this.npcs[i];
+        const grp = npc && (npc.group || (npc.char && npc.char.group));
+        if (grp && grp !== rootObj) collectLiveRefs(grp);
+      }
+    }
+    if (this.remotePeers && typeof this.remotePeers.forEach === 'function') {
+      this.remotePeers.forEach(p => {
+        const grp = p && p.char && p.char.group;
+        if (grp && grp !== rootObj) collectLiveRefs(grp);
+      });
+    }
+    if (this.world) {
+      if (this.world.droppedShellGroup) collectLiveRefs(this.world.droppedShellGroup);
+      if (this.world.abyssShellGroup) collectLiveRefs(this.world.abyssShellGroup);
+    }
+
     rootObj.traverse(node => {
       if (!node || (node.userData && node.userData.sharedResource)) return;
-      if (node.geometry && node.geometry !== sharedGeo && !(node.geometry.userData && node.geometry.userData.sharedResource) && typeof node.geometry.dispose === 'function') {
+      if (
+        node.geometry &&
+        node.geometry !== sharedGeo &&
+        !(node.geometry.userData && node.geometry.userData.sharedResource) &&
+        !liveGeos.has(node.geometry) &&
+        typeof node.geometry.dispose === 'function'
+      ) {
         node.geometry.dispose();
       }
       if (node.material && node.material !== sharedMat) {
         if (Array.isArray(node.material)) {
           node.material.forEach(m => {
-            if (m && m !== sharedMat && !(m.userData && m.userData.sharedResource) && typeof m.dispose === 'function') m.dispose();
+            if (
+              m &&
+              m !== sharedMat &&
+              !(m.userData && m.userData.sharedResource) &&
+              !liveMats.has(m) &&
+              typeof m.dispose === 'function'
+            ) {
+              m.dispose();
+            }
           });
-        } else if (!(node.material.userData && node.material.userData.sharedResource) && typeof node.material.dispose === 'function') {
+        } else if (
+          !(node.material.userData && node.material.userData.sharedResource) &&
+          !liveMats.has(node.material) &&
+          typeof node.material.dispose === 'function'
+        ) {
           node.material.dispose();
         }
       }

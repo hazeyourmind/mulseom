@@ -25,10 +25,11 @@ window.Game.createBakedTexture = window.Game.createBakedTexture || function (wid
   if (T.DataTexture && ctx.getImageData) {
     try {
       const img = ctx.getImageData(0, 0, width, height);
-      const bytes = new Uint8Array(img.data.length);
-      bytes.set(img.data);
+      const bytes = new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.byteLength);
       tex = new T.DataTexture(bytes, width, height);
       tex.flipY = true;
+      c.width = 0;
+      c.height = 0;
     } catch (e) { tex = null; }
   }
   if (!tex) tex = new T.CanvasTexture(c);
@@ -36,11 +37,14 @@ window.Game.createBakedTexture = window.Game.createBakedTexture || function (wid
     tex.generateMipmaps = true;
     tex.minFilter = T.LinearMipmapLinearFilter || T.LinearFilter;
     tex.magFilter = T.LinearFilter;
-    tex.anisotropy = 4;
+    tex.anisotropy = (opts.anisotropy && opts.anisotropy > 0) ? opts.anisotropy : 4;
   } else {
     tex.generateMipmaps = false;
     tex.minFilter = T.LinearFilter;
     tex.magFilter = T.LinearFilter;
+    if (opts.anisotropy && opts.anisotropy > 0) {
+      tex.anisotropy = opts.anisotropy;
+    }
   }
   if (opts.repeat && T.RepeatWrapping) {
     tex.wrapS = T.RepeatWrapping;
@@ -1772,6 +1776,7 @@ class IslandOceanWorld {
       roughness: 0.56,
       metalness: 0.01
     }, cleanExtra));
+    mat.userData = Object.assign({}, mat.userData, { sharedResource: true });
     this._matCache.set(key, mat);
     return mat;
   }
@@ -1879,14 +1884,29 @@ class IslandOceanWorld {
   _createContactShadowDisc(radX = 1.0, radZ = 1.0, opacity = 0.72) {
     const THREE = window.THREE;
     const tex = this._ensureContactShadowTexture();
-    const geo = new THREE.PlaneGeometry(radX * 2, radZ * 2);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      opacity,
-      depthWrite: false
-    });
+    if (tex) tex.userData = Object.assign({}, tex.userData, { sharedResource: true });
+    if (!this._contactShadowGeoCache) this._contactShadowGeoCache = new Map();
+    if (!this._contactShadowMatCache) this._contactShadowMatCache = new Map();
+    const gKey = `${Number(radX).toFixed(3)}|${Number(radZ).toFixed(3)}`;
+    let geo = this._contactShadowGeoCache.get(gKey);
+    if (!geo) {
+      geo = new THREE.PlaneGeometry(radX * 2, radZ * 2);
+      geo.rotateX(-Math.PI / 2);
+      geo.userData = Object.assign({}, geo.userData, { sharedResource: true });
+      this._contactShadowGeoCache.set(gKey, geo);
+    }
+    const mKey = Number(opacity).toFixed(3);
+    let mat = this._contactShadowMatCache.get(mKey);
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity,
+        depthWrite: false
+      });
+      mat.userData = Object.assign({}, mat.userData, { sharedResource: true });
+      this._contactShadowMatCache.set(mKey, mat);
+    }
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = -1;
     return mesh;
@@ -4824,6 +4844,7 @@ class IslandOceanWorld {
       bevelThickness: 0.009
     });
     geo.center();
+    geo.userData = Object.assign({}, geo.userData, { sharedResource: true });
     this._uprightHeartGeo = geo;
     return geo;
   }
@@ -4935,6 +4956,7 @@ class IslandOceanWorld {
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
+    geo.userData = Object.assign({}, geo.userData, { sharedResource: true });
     this[cacheKey] = geo;
     return geo;
   }
@@ -4987,6 +5009,9 @@ class IslandOceanWorld {
         ctx.stroke();
       }
     });
+    if (this._shellLetterScallopTexV2) {
+      this._shellLetterScallopTexV2.userData = Object.assign({}, this._shellLetterScallopTexV2.userData, { sharedResource: true });
+    }
     return this._shellLetterScallopTexV2;
   }
 
@@ -5045,6 +5070,7 @@ class IslandOceanWorld {
           metalness: 0.03,
           side: THREE.DoubleSide
         });
+        this._shellLetterScallopMat.userData = Object.assign({}, this._shellLetterScallopMat.userData, { sharedResource: true });
       }
       const scallopMat = this._shellLetterScallopMat;
 
@@ -5075,30 +5101,35 @@ class IslandOceanWorld {
         roughness: 0.46,
         metalness: 0.01
       }));
+      scrollMat.userData = Object.assign({}, scrollMat.userData, { sharedResource: true });
       const scrollOchreMat = this._shellLetterScrollOchreMat || (this._shellLetterScrollOchreMat = new THREE.MeshStandardMaterial({
         color: 0xd4ad7a,
         emissive: 0x8a6438,
         emissiveIntensity: 0.10,
         roughness: 0.52
       }));
+      scrollOchreMat.userData = Object.assign({}, scrollOchreMat.userData, { sharedResource: true });
       const scrollInnerRingMat = this._shellLetterScrollInnerRingMat || (this._shellLetterScrollInnerRingMat = new THREE.MeshStandardMaterial({
         color: 0xfef0d1,
         emissive: 0xffe8bd,
         emissiveIntensity: 0.14,
         roughness: 0.46
       }));
+      scrollInnerRingMat.userData = Object.assign({}, scrollInnerRingMat.userData, { sharedResource: true });
       const scrollHollowMat = this._shellLetterScrollHollowMat || (this._shellLetterScrollHollowMat = new THREE.MeshStandardMaterial({
         color: 0x8f663b,
         emissive: 0x452f19,
         emissiveIntensity: 0.08,
         roughness: 0.65
       }));
+      scrollHollowMat.userData = Object.assign({}, scrollHollowMat.userData, { sharedResource: true });
       const inkLineMat = this._shellLetterInkMat || (this._shellLetterInkMat = new THREE.MeshStandardMaterial({
         color: 0xc29b6c,
         emissive: 0x7c5a34,
         emissiveIntensity: 0.08,
         roughness: 0.55
       }));
+      inkLineMat.userData = Object.assign({}, inkLineMat.userData, { sharedResource: true });
 
       if (!this._shellLetterPartGeos) {
         this._shellLetterPartGeos = {
@@ -5113,6 +5144,9 @@ class IslandOceanWorld {
           bowLoopGeo: new THREE.TorusGeometry(0.022, 0.0085, 8, 14),
           bowTailGeo: new THREE.BoxGeometry(0.006, 0.038, 0.015)
         };
+        Object.values(this._shellLetterPartGeos).forEach(pg => {
+          if (pg) pg.userData = Object.assign({}, pg.userData, { sharedResource: true });
+        });
       }
       const partGeos = this._shellLetterPartGeos;
 
@@ -5155,6 +5189,7 @@ class IslandOceanWorld {
         roughness: 0.34,
         metalness: 0.03
       }));
+      ribbonMat.userData = Object.assign({}, ribbonMat.userData, { sharedResource: true });
 
       const ribbonBand = new THREE.Mesh(partGeos.ribbonBandGeo, ribbonMat);
       scrollGroup.add(ribbonBand);
@@ -5272,10 +5307,13 @@ class IslandOceanWorld {
     // 조개편지는 공중 하트까지 감싸는 넉넉한 히트 구체(반경 0.62m), 일반 조개는 반경 0.20m 적용
     if (!this._shellHitGeo) {
       this._shellHitGeo = new THREE.SphereGeometry(0.20, 8, 8);
+      this._shellHitGeo.userData = Object.assign({}, this._shellHitGeo.userData, { sharedResource: true });
       this._shellHitMat = new THREE.MeshBasicMaterial({ visible: false });
+      this._shellHitMat.userData = Object.assign({}, this._shellHitMat.userData, { sharedResource: true });
     }
     if (!this._shellLetterHitGeo) {
       this._shellLetterHitGeo = new THREE.SphereGeometry(0.62, 10, 10);
+      this._shellLetterHitGeo.userData = Object.assign({}, this._shellLetterHitGeo.userData, { sharedResource: true });
     }
     const hitSphere = new THREE.Mesh(isLetter ? this._shellLetterHitGeo : this._shellHitGeo, this._shellHitMat);
     hitSphere.position.y = isLetter ? 0.28 : 0.08;
@@ -5301,6 +5339,7 @@ class IslandOceanWorld {
       specular: 0xfff0f5,
       shininess: 115
     }));
+    heartMat.userData = Object.assign({}, heartMat.userData, { sharedResource: true });
     const heartMesh = new THREE.Mesh(heartGeo, heartMat);
     heartMesh.scale.setScalar(1.20);
     orbGroup.add(heartMesh);
@@ -5416,6 +5455,7 @@ class IslandOceanWorld {
         roughness: 0.25,
         metalness: 0.12
       });
+      abyssShellMat.userData = Object.assign({}, abyssShellMat.userData, { sharedResource: false });
       mesh.traverse(child => {
         if (child && child.isMesh && child !== mesh.userData.hitMesh && child !== mesh.userData.shadowMesh) {
           child.material = abyssShellMat;
@@ -5445,6 +5485,7 @@ class IslandOceanWorld {
         const targetHeart = msgAura.userData.heartMesh || msgAura.userData.noteOrb;
         if (targetHeart && targetHeart.material) {
           targetHeart.material = targetHeart.material.clone();
+          targetHeart.material.userData = Object.assign({}, targetHeart.material.userData, { sharedResource: false });
           targetHeart.material.color.setHex(0x80ffdb);
           targetHeart.material.emissive.setHex(0x38bdf8);
           targetHeart.material.emissiveIntensity = 0.78;
@@ -25788,8 +25829,9 @@ class IslandOceanWorld {
   // =====================================================================
   bindCreaturesManager(creaturesMgr) {
     this.creaturesMgr = creaturesMgr || null;
-    this.ensureMiraclePhenomenaBuilt();
-    this._attachMiracleCreatureModels();
+    if (this._miraclePhenomenaBuilt) {
+      this._attachMiracleCreatureModels();
+    }
   }
 
   _buildMiraclePhenomena() {
@@ -27046,6 +27088,9 @@ class IslandOceanWorld {
     this._miraclePhenomenaBuilt = true;
     try {
       this._buildMiraclePhenomena();
+      if (this.creaturesMgr && typeof this._attachMiracleCreatureModels === 'function') {
+        this._attachMiracleCreatureModels();
+      }
     } catch (e) {
       console.warn('Miracle build warning:', e);
     }

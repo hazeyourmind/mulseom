@@ -44,10 +44,11 @@ window.Game.createBakedTexture = window.Game.createBakedTexture || function (wid
   if (T.DataTexture && ctx.getImageData) {
     try {
       const img = ctx.getImageData(0, 0, width, height);
-      const bytes = new Uint8Array(img.data.length);
-      bytes.set(img.data);
+      const bytes = new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.byteLength);
       tex = new T.DataTexture(bytes, width, height);
       tex.flipY = true;
+      c.width = 0;
+      c.height = 0;
     } catch (e) { tex = null; }
   }
   if (!tex) tex = new T.CanvasTexture(c);
@@ -55,11 +56,14 @@ window.Game.createBakedTexture = window.Game.createBakedTexture || function (wid
     tex.generateMipmaps = true;
     tex.minFilter = T.LinearMipmapLinearFilter || T.LinearFilter;
     tex.magFilter = T.LinearFilter;
-    tex.anisotropy = 4;
+    tex.anisotropy = (opts.anisotropy && opts.anisotropy > 0) ? opts.anisotropy : 4;
   } else {
     tex.generateMipmaps = false;
     tex.minFilter = T.LinearFilter;
     tex.magFilter = T.LinearFilter;
+    if (opts.anisotropy && opts.anisotropy > 0) {
+      tex.anisotropy = opts.anisotropy;
+    }
   }
   if (opts.repeat && T.RepeatWrapping) {
     tex.wrapS = T.RepeatWrapping;
