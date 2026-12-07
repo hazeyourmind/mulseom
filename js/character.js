@@ -2030,20 +2030,10 @@ class CuteCharacter {
     const skin = this.config.skin || 'milk';
     const hair = this.config.hairColor || 'brown';
     const eye = this.config.eyeStyle || 'jewel';
-    const isMobilePerf = _isMobileCharacterPerf();
-    const key = `v751_face_${isMobilePerf ? 'm' : 'd'}|${skin}|${hair}|${eye}|${expr}`;
+    const key = `v753_face|${skin}|${hair}|${eye}|${expr}`;
     let tex = _sharedFaceTexCache.get(key);
     if (!tex) {
-      if (isMobilePerf) {
-        tex = window.Game.createBakedTexture(512, 256, (ctx) => {
-          ctx.save();
-          ctx.scale(0.5, 0.5);
-          this._paintFace(ctx, 1024, 512, expr);
-          ctx.restore();
-        }, { anisotropy: 2 });
-      } else {
-        tex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => this._paintFace(ctx, w, h, expr), { anisotropy: 8 });
-      }
+      tex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => this._paintFace(ctx, w, h, expr), { anisotropy: 8 });
       markShared(tex);
       _sharedFaceTexCache.set(key, tex);
     } else {
@@ -3195,22 +3185,15 @@ class CuteCharacter {
   _bakeOutfitTexture() {
     const THREE = window.THREE;
     const outfitKey = this.config.outfit || 'marine';
-    const isMobilePerf = _isMobileCharacterPerf();
-    const cacheKey = `v751_${isMobilePerf ? 'm' : 'd'}|${outfitKey}`;
+    const cacheKey = `v753_outfit|${outfitKey}`;
     let tex = _sharedOutfitTexCache.get(cacheKey);
     if (!tex) {
-      if (isMobilePerf) {
-        tex = window.Game.createBakedTexture(512, 512, (ctx) => {
-          this._renderOutfitToCtx(ctx, 512, 512);
-        }, { anisotropy: 2 });
-      } else {
-        tex = window.Game.createBakedTexture(1024, 1024, (ctx) => {
-          ctx.save();
-          ctx.scale(2, 2);
-          this._renderOutfitToCtx(ctx, 512, 512);
-          ctx.restore();
-        }, { anisotropy: 8 });
-      }
+      tex = window.Game.createBakedTexture(1024, 1024, (ctx) => {
+        ctx.save();
+        ctx.scale(2, 2);
+        this._renderOutfitToCtx(ctx, 512, 512);
+        ctx.restore();
+      }, { anisotropy: 8 });
       markShared(tex);
       _sharedOutfitTexCache.set(cacheKey, tex);
     }
@@ -7495,6 +7478,15 @@ class CuteCharacter {
     let lFootX = 0, rFootX = 0;
     let headRollZ = 0;
 
+    const activeEmote = this.emoteTimer > 0 ? (this.emoteType || 'wave') : (this.waveTimer > 0 ? 'wave' : null);
+    const isHoldingMarshProp = Boolean(
+      !isUnderwater &&
+      !isSurface &&
+      this.marshmallowState &&
+      this.marshmallowState !== 'off' &&
+      this.marshmallowState !== 'eating' &&
+      activeEmote !== 'cry'
+    );
     const activeOtterPose = Boolean(isOtterFloating && this.moveBlend < 0.14 && this.stylePreviewTimer <= 0);
     if (this.otterClamGroup) this.otterClamGroup.visible = activeOtterPose;
     const hasRingFloatie = RING_FLOATIES.includes(this.config.floatie);
@@ -7663,17 +7655,24 @@ class CuteCharacter {
       this.bodyPivot.position.y = lerp(idleBob, walkBob, m);
       this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0, 15);
 
-      const squash = lerp(1 + Math.sin(idleT * 1.1) * 0.01, 1 + Math.sin(w * 2) * 0.024, m);
-      this.bodyPivot.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+      if (isHoldingMarshProp) {
+        this.bodyPivot.scale.set(1, 1, 1);
+      } else {
+        const squash = lerp(1 + Math.sin(idleT * 1.1) * 0.01, 1 + Math.sin(w * 2) * 0.024, m);
+        this.bodyPivot.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+      }
 
+      const marshSwayScale = isHoldingMarshProp ? 0.35 : 1.0;
       const targetBodyX = m * 0.095 + this.swimBlend * 0.45;
-      const targetBodyZ = lerp(0, Math.sin(w) * 0.045, m) + this.smoothTurnRoll * 0.36;
+      const targetBodyZ = (lerp(0, Math.sin(w) * 0.045, m) + this.smoothTurnRoll * 0.36) * marshSwayScale;
       this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, targetBodyX, 15);
-      this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, Math.sin(w) * 0.07 * m, 15);
+      this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, Math.sin(w) * 0.07 * m * marshSwayScale, 15);
       this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, targetBodyZ, 15);
 
-      this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -targetBodyX * 0.65, 14);
-      this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.25, 14);
+      if (!isHoldingMarshProp) {
+        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -targetBodyX * 0.65, 14);
+        this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.25, 14);
+      }
 
       const sinW = Math.sin(w);
       const legSwing = sinW * 0.58 * m;
@@ -7692,17 +7691,21 @@ class CuteCharacter {
       const baseArmX = hasRingFloatie ? -0.24 : 0;
       const armSwingX = sinW * (hasRingFloatie ? 0.28 : 0.52);
       this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, baseArmX + lerp(Math.sin(idleT * 0.9) * 0.05, -armSwingX, m), 18);
-      this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseArmX + lerp(-Math.sin(idleT * 0.9) * 0.05, armSwingX, m), 18);
       this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, hasRingFloatie ? -0.14 : 0, 14);
-      this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, hasRingFloatie ? 0.14 : 0, 14);
       this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -restArmZ - Math.sin(idleT * 0.8) * 0.02, 14);
-      this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, restArmZ + Math.sin(idleT * 0.8) * 0.02, 14);
       const baseElbowBend = hasRingFloatie ? -0.32 : -0.14;
       lElbowX = baseElbowBend - Math.max(0, sinW) * (hasRingFloatie ? 0.18 : 0.28) * m;
-      rElbowX = baseElbowBend - Math.max(0, -sinW) * (hasRingFloatie ? 0.18 : 0.28) * m;
       if (hasRingFloatie) {
         lElbowZ = -0.16;
-        rElbowZ = 0.16;
+      }
+      if (!isHoldingMarshProp) {
+        this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseArmX + lerp(-Math.sin(idleT * 0.9) * 0.05, armSwingX, m), 18);
+        this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, hasRingFloatie ? 0.14 : 0, 14);
+        this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, restArmZ + Math.sin(idleT * 0.8) * 0.02, 14);
+        rElbowX = baseElbowBend - Math.max(0, -sinW) * (hasRingFloatie ? 0.18 : 0.28) * m;
+        if (hasRingFloatie) {
+          rElbowZ = 0.16;
+        }
       }
       if (this.jumpTimer > 0) {
         const jDur = Math.max(0.45, this.jumpDuration || 0.66);
@@ -7712,7 +7715,9 @@ class CuteCharacter {
         if (jProg < 0.14) {
           const crouch = Math.sin((jProg / 0.14) * Math.PI);
           if (!extSky) this.bodyPivot.position.y -= crouch * 0.055;
-          this.bodyPivot.scale.set(1 + crouch * 0.06, 1 - crouch * 0.09, 1 + crouch * 0.06);
+          if (!isHoldingMarshProp) {
+            this.bodyPivot.scale.set(1 + crouch * 0.06, 1 - crouch * 0.09, 1 + crouch * 0.06);
+          }
           lKneeX += crouch * 0.36;
           rKneeX += crouch * 0.36;
           if (this.blobShadow && this.blobShadow.scale) this.blobShadow.scale.set(1, 1, 1);
@@ -7721,7 +7726,9 @@ class CuteCharacter {
           const arc = Math.sin(airU * Math.PI);
           const stretch = Math.sin(airU * Math.PI * 2.0) * 0.045;
           if (!extSky) this.bodyPivot.position.y += arc * 0.60;
-          this.bodyPivot.scale.set(1 - stretch * 0.40, 1 + stretch, 1 - stretch * 0.40);
+          if (!isHoldingMarshProp) {
+            this.bodyPivot.scale.set(1 - stretch * 0.40, 1 + stretch, 1 - stretch * 0.40);
+          }
 
           if (skyStg >= 4) {
             const spinTurns = skyStg >= 10 ? 3 : (skyStg >= 7 ? 2 : 1);
@@ -7734,17 +7741,21 @@ class CuteCharacter {
             const cheerMix = Math.min(1, arc * 1.35);
             const cheerWave = Math.sin(idleT * 10.5) * 0.12 * cheerMix;
             this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, lerp(baseArmX, -0.34, cheerMix), 20);
-            this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, lerp(baseArmX, -0.34, cheerMix), 20);
             this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, lerp(-restArmZ, -2.42 - cheerWave, cheerMix), 20);
-            this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, lerp(restArmZ, 2.42 + cheerWave, cheerMix), 20);
             lElbowX = lerp(lElbowX, -0.22, cheerMix);
-            rElbowX = lerp(rElbowX, -0.22, cheerMix);
+            if (!isHoldingMarshProp) {
+              this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, lerp(baseArmX, -0.34, cheerMix), 20);
+              this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, lerp(restArmZ, 2.42 + cheerWave, cheerMix), 20);
+              rElbowX = lerp(rElbowX, -0.22, cheerMix);
+            }
           } else {
             // 양팔은 위로 들지 않고 몸통·튜브 옆 아래쪽에 자연스럽게 유지 (걸을 때는 보행 팔 스윙 유지)
             this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, baseArmX + lerp(0.10 * arc, -armSwingX * 0.65, m), 18);
-            this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseArmX + lerp(0.10 * arc, armSwingX * 0.65, m), 18);
             this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -(restArmZ + 0.06 * arc), 18);
-            this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, (restArmZ + 0.06 * arc), 18);
+            if (!isHoldingMarshProp) {
+              this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, baseArmX + lerp(0.10 * arc, armSwingX * 0.65, m), 18);
+              this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, (restArmZ + 0.06 * arc), 18);
+            }
           }
 
           // 다리는 공중에서 무릎을 귀엽게 살짝 접어 폴짝 뛰는 포즈 (이동 중일 때는 달리기 보폭과 자연스럽게 블렌딩)
@@ -7765,7 +7776,9 @@ class CuteCharacter {
           const landU = (jProg - 0.82) / 0.18;
           const landBump = Math.sin(landU * Math.PI);
           if (!extSky) this.bodyPivot.position.y -= landBump * 0.04;
-          this.bodyPivot.scale.set(1 + landBump * 0.06, 1 - landBump * 0.08, 1 + landBump * 0.06);
+          if (!isHoldingMarshProp) {
+            this.bodyPivot.scale.set(1 + landBump * 0.06, 1 - landBump * 0.08, 1 + landBump * 0.06);
+          }
           lKneeX += landBump * 0.28;
           rKneeX += landBump * 0.28;
           if (this.blobShadow && this.blobShadow.scale) this.blobShadow.scale.set(1, 1, 1);
@@ -7773,7 +7786,8 @@ class CuteCharacter {
       } else if (this.blobShadow && this.blobShadow.scale) {
         this.blobShadow.scale.set(1, 1, 1);
       }
-      this.blobShadow.visible = this._crowdLODTier < 2;
+      const hasRealCastShadow = Boolean(this._shadowCastAllowed && this._crowdLODTier === 0);
+      this.blobShadow.visible = hasRealCastShadow ? false : (this._crowdLODTier < 2);
 
     } else {
       // =========================================================================
@@ -8206,7 +8220,6 @@ class CuteCharacter {
     }
 
     // 4가지 소셜 아이콘별 완전히 구별되는 전신 안무! (1:손인사 / 2:하트키스발사 / 3:만세별점프스핀 / 4:스텝터치율동)
-    const activeEmote = this.emoteTimer > 0 ? (this.emoteType || 'wave') : (this.waveTimer > 0 ? 'wave' : null);
     if (this.cryTearGroup) this.cryTearGroup.visible = false;
     const tubeArmOut = Boolean(hasRingFloatie && !isTowelLying && !isOtterFloating);
     if (this.leftArmPivot) {

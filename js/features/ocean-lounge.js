@@ -1652,6 +1652,17 @@
         const isPerfect = (p >= sg.perfectStart && p <= sg.perfectEnd);
         const addHits = isPerfect ? 2 : 1;
         sg.combo += addHits;
+        if (app.isLoggedInAccount && app.isLoggedInAccount()) {
+          const lb = typeof app._ensureMinigameLeaderboardsState === 'function' ? app._ensureMinigameLeaderboardsState() : null;
+          const curBest = (lb && lb.myBest && lb.myBest.skip && Number(lb.myBest.skip.bestScore)) || 0;
+          if (sg.combo > curBest) {
+            if (sg.combo % 5 === 0 && typeof app.submitMinigameRecord === 'function') {
+              app.submitMinigameRecord('skip', sg.combo);
+            } else if (typeof app.submitMinigameRecordDebounced === 'function') {
+              app.submitMinigameRecordDebounced('skip', sg.combo, 1200);
+            }
+          }
+        }
 
         const hitX = sg.endX;
         const hitZ = sg.endZ;

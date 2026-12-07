@@ -3110,13 +3110,10 @@ class OceanMetaverseApp {
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 0.85 ? 56 : 48;
     this.camera.updateProjectionMatrix();
-    const isMobGpu = this._isMobileGpuProfile();
-    const maxDpr = this.isEcoMode ? 1.0 : (isMobGpu ? 1.35 : 1.5);
+    const maxDpr = this.isEcoMode ? 1.0 : (w >= 1100 ? 1.55 : 1.65);
     const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     this._baseMaxDpr = targetDpr;
-    if (!this._adaptiveDpr || this._adaptiveDpr > targetDpr || this.isEcoMode) {
-      this._adaptiveDpr = targetDpr;
-    }
+    this._adaptiveDpr = targetDpr;
     this.renderer.setPixelRatio(this._adaptiveDpr);
     this.renderer.setSize(w, h);
   }
@@ -3140,11 +3137,10 @@ class OceanMetaverseApp {
 
     this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 360);
 
-    const isMobileUaOrViewport = this._isMobileGpuProfile();
     try {
       this.renderer = new THREE.WebGLRenderer({
-        antialias: !isMobileUaOrViewport,
-        powerPreference: isMobileUaOrViewport ? 'default' : 'high-performance'
+        antialias: true,
+        powerPreference: 'high-performance'
       });
     } catch (glErr1) {
       try {
@@ -3166,7 +3162,8 @@ class OceanMetaverseApp {
         }
       }, false);
     }
-    const maxDpr = this.isEcoMode ? 1.0 : (isMobileUaOrViewport ? 1.35 : 1.5);
+    const initW = window.innerWidth || 1024;
+    const maxDpr = this.isEcoMode ? 1.0 : (initW >= 1100 ? 1.55 : 1.65);
     const targetDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     this._baseMaxDpr = targetDpr;
     this._adaptiveDpr = targetDpr;
@@ -18949,6 +18946,10 @@ class OceanMetaverseApp {
       4000
     );
 
+    if (typeof this.submitMinigameRecord === 'function') {
+      this.submitMinigameRecord('marsh', lv);
+    }
+
     if (this.online && typeof this.online.sendAction === 'function') {
       this.online.sendAction('pet', `cf_marsh_carry_${lv}`, this._getMyNetSpaceId());
     }
@@ -19183,16 +19184,33 @@ class OceanMetaverseApp {
     return this.minigameLeaderboards;
   }
 
+  _normalizeMemberOwnerId(rawId) {
+    const s = String(rawId || '').trim();
+    if (!s) return '';
+    if (s.startsWith('anon_') || s.startsWith('guest_') || s.startsWith('local_')) return '';
+    return s.startsWith('uid_') ? s : `uid_${s}`;
+  }
+
   _getMyMemberOwnerId() {
     if (!this.isLoggedInAccount()) return '';
     const authObj = this._cloudAuth();
-    const uid = authObj && authObj.user && authObj.user.id ? String(authObj.user.id).trim() : '';
-    return uid ? `uid_${uid}` : '';
+    const rawUid = String(
+      (authObj && authObj.user && (authObj.user.uid || authObj.user.id)) || ''
+    ).trim();
+    if (rawUid) {
+      return rawUid.startsWith('uid_') ? rawUid : `uid_${rawUid}`;
+    }
+    if (typeof this._getCurrentOwnerId === 'function') {
+      const fallbackId = String(this._getCurrentOwnerId() || '').trim();
+      if (fallbackId.startsWith('uid_')) return fallbackId;
+    }
+    return '';
   }
 
   async fetchMinigameLeaderboards() {
     const lb = this._ensureMinigameLeaderboardsState();
-    const apiBase = window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase;
+    const apiBase = (window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase)
+      || (typeof this._getShellApiBase === 'function' ? this._getShellApiBase() : '');
     if (!apiBase || typeof fetch !== 'function') return lb;
     try {
       const headers = typeof this._buildShellApiHeaders === 'function' ? this._buildShellApiHeaders(false) : {};
@@ -19234,6 +19252,35 @@ class OceanMetaverseApp {
     return lb;
   }
 
+  submitMinigameRecordDebounced(gameKind, scoreRaw, delayMs = 1350) {
+    if (!this.isLoggedInAccount()) return;
+    const validKinds = ['skip', 'marsh', 'jelly'];
+    if (!validKinds.includes(gameKind)) return;
+    const maxCap = gameKind === 'jelly' ? 9999 : 999;
+    const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
+    if (score < 1) return;
+
+    const lb = this._ensureMinigameLeaderboardsState();
+    const curMyBest = lb.myBest && lb.myBest[gameKind];
+    if (curMyBest && Number(curMyBest.bestScore) >= score) return;
+
+    if (!this._minigameRecordDebounceTimers) this._minigameRecordDebounceTimers = {};
+    if (!this._minigameRecordPendingScore) this._minigameRecordPendingScore = {};
+    const prevPending = Number(this._minigameRecordPendingScore[gameKind]) || 0;
+    if (score > prevPending) {
+      this._minigameRecordPendingScore[gameKind] = score;
+    }
+    if (this._minigameRecordDebounceTimers[gameKind]) {
+      clearTimeout(this._minigameRecordDebounceTimers[gameKind]);
+    }
+    this._minigameRecordDebounceTimers[gameKind] = setTimeout(() => {
+      this._minigameRecordDebounceTimers[gameKind] = null;
+      const bestPending = Number(this._minigameRecordPendingScore[gameKind]) || score;
+      this._minigameRecordPendingScore[gameKind] = 0;
+      this.submitMinigameRecord(gameKind, bestPending);
+    }, Math.max(250, Number(delayMs) || 1350));
+  }
+
   async submitMinigameRecord(gameKind, scoreRaw) {
     if (!this.isLoggedInAccount()) return null;
     const validKinds = ['skip', 'marsh', 'jelly'];
@@ -19242,18 +19289,36 @@ class OceanMetaverseApp {
     const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
     if (score < 1) return null;
 
+    if (this._minigameRecordDebounceTimers && this._minigameRecordDebounceTimers[gameKind]) {
+      clearTimeout(this._minigameRecordDebounceTimers[gameKind]);
+      this._minigameRecordDebounceTimers[gameKind] = null;
+    }
+    if (this._minigameRecordPendingScore) {
+      this._minigameRecordPendingScore[gameKind] = 0;
+    }
+
     const lb = this._ensureMinigameLeaderboardsState();
     const curMyBest = lb.myBest && lb.myBest[gameKind];
     if (curMyBest && Number(curMyBest.bestScore) >= score) {
       return null;
     }
+    if (!this._minigameSubmitInflightScore) this._minigameSubmitInflightScore = {};
+    if ((Number(this._minigameSubmitInflightScore[gameKind]) || 0) >= score) {
+      return null;
+    }
+    this._minigameSubmitInflightScore[gameKind] = score;
 
     const myOwnerId = this._getMyMemberOwnerId();
     const prevChamp = lb.champions && lb.champions[gameKind];
-    const wasMeChampion = Boolean(myOwnerId && prevChamp && prevChamp.ownerId === myOwnerId);
+    const prevChampOwner = prevChamp ? this._normalizeMemberOwnerId(prevChamp.ownerId) : '';
+    const wasMeChampion = Boolean(myOwnerId && prevChampOwner && prevChampOwner === myOwnerId);
 
-    const apiBase = window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase;
-    if (!apiBase || typeof fetch !== 'function') return null;
+    const apiBase = (window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase)
+      || (typeof this._getShellApiBase === 'function' ? this._getShellApiBase() : '');
+    if (!apiBase || typeof fetch !== 'function') {
+      this._minigameSubmitInflightScore[gameKind] = 0;
+      return null;
+    }
     try {
       const headers = typeof this._buildShellApiHeaders === 'function'
         ? this._buildShellApiHeaders(true)
@@ -19276,8 +19341,16 @@ class OceanMetaverseApp {
       this._syncMarshKingLabels();
       this._syncMinigameTop5HudUI();
 
+      const freshMyOwnerId = this._getMyMemberOwnerId();
       const nextChamp = lb.champions && lb.champions[gameKind];
-      const isNowChampion = Boolean(myOwnerId && nextChamp && nextChamp.ownerId === myOwnerId && data.rank === 1);
+      const nextChampOwner = nextChamp ? this._normalizeMemberOwnerId(nextChamp.ownerId) : '';
+      const isNowChampion = Boolean(
+        data.rank === 1 && (
+          !freshMyOwnerId ||
+          !nextChampOwner ||
+          nextChampOwner === freshMyOwnerId
+        )
+      );
       if (data.isNewPersonalBest && isNowChampion && (!wasMeChampion || score > (prevChamp ? prevChamp.bestScore : 0))) {
         if (this.player && typeof this.player.triggerHappy === 'function') {
           this.player.triggerHappy(2.0);
@@ -19297,6 +19370,10 @@ class OceanMetaverseApp {
       return data;
     } catch (e) {
       return null;
+    } finally {
+      if (this._minigameSubmitInflightScore && this._minigameSubmitInflightScore[gameKind] === score) {
+        this._minigameSubmitInflightScore[gameKind] = 0;
+      }
     }
   }
 
@@ -19373,15 +19450,20 @@ class OceanMetaverseApp {
     const toggleBtn = document.getElementById('minigame-top5-toggle-btn');
     if (!hud || hud._bound) return;
     hud._bound = true;
-    this._minigameHudCollapsed = false;
+    this._minigameHudCollapsed = true;
+    hud.classList.add('is-collapsed');
     const onToggle = (e) => {
       if (e) e.stopPropagation();
       this._minigameHudCollapsed = !this._minigameHudCollapsed;
-      hud.classList.toggle('is-collapsed', this._minigameHudCollapsed);
-      if (toggleBtn) toggleBtn.textContent = this._minigameHudCollapsed ? '▴' : '▾';
+      this._syncMinigameTop5HudUI();
     };
     if (header) header.addEventListener('click', onToggle);
     if (toggleBtn) toggleBtn.addEventListener('click', onToggle);
+    hud.addEventListener('click', (e) => {
+      if (this._minigameHudCollapsed) {
+        onToggle(e);
+      }
+    });
   }
 
   _getActiveMinigameHudKind() {
@@ -19406,9 +19488,23 @@ class OceanMetaverseApp {
     if (!hud) return;
     const activeKind = this._getActiveMinigameHudKind();
     if (!activeKind) {
+      this._lastMinigameHudKind = null;
       if (!hud.classList.contains('hidden')) hud.classList.add('hidden');
       return;
     }
+
+    if (this._lastMinigameHudKind !== activeKind) {
+      this._lastMinigameHudKind = activeKind;
+      this._minigameHudCollapsed = true;
+    }
+
+    if (typeof this._syncSecondBarEmptyState === 'function') {
+      this._syncSecondBarEmptyState();
+    }
+    const isSecondBarEmpty = Boolean(document.body && document.body.classList.contains('second-bar-empty'));
+    hud.style.top = isSecondBarEmpty
+      ? 'calc(58px + env(safe-area-inset-top, 0px))'
+      : 'calc(98px + env(safe-area-inset-top, 0px))';
 
     const lb = this._ensureMinigameLeaderboardsState();
     if (!lb.loaded && !this._fetchingMinigameLbOnce) {
@@ -19416,67 +19512,102 @@ class OceanMetaverseApp {
       this.fetchMinigameLeaderboards().finally(() => { this._fetchingMinigameLbOnce = false; });
     }
 
-    const iconEl = document.getElementById('minigame-top5-icon');
     const titleEl = document.getElementById('minigame-top5-title');
     const listEl = document.getElementById('minigame-top5-list');
     const footerEl = document.getElementById('minigame-top5-footer');
-    const toggleBtn = document.getElementById('minigame-top5-toggle-btn');
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const esc = s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-    const iconMap = { marsh: '🍡', skip: '🪨', jelly: '🪼' };
-    if (iconEl) iconEl.textContent = iconMap[activeKind] || '👑';
+    const rows = (lb.top5 && Array.isArray(lb.top5[activeKind])) ? lb.top5[activeKind] : [];
+    const kindTitle = this._getMinigameKindDisplayTitle(activeKind);
+    const collapsed = Boolean(this._minigameHudCollapsed);
+    hud.classList.toggle('is-collapsed', collapsed);
+
     if (titleEl) {
-      const kindTitle = this._getMinigameKindDisplayTitle(activeKind);
-      titleEl.textContent = mulseomT('minigame.hud_top5_header', { game: kindTitle }, `${kindTitle} TOP 5`);
-    }
-    if (toggleBtn) toggleBtn.textContent = this._minigameHudCollapsed ? '▴' : '▾';
-    hud.classList.toggle('is-collapsed', Boolean(this._minigameHudCollapsed));
-
-    if (listEl) {
-      const rows = (lb.top5 && Array.isArray(lb.top5[activeKind])) ? lb.top5[activeKind] : [];
-      listEl.innerHTML = '';
-      for (let i = 0; i < 5; i++) {
-        const entry = rows[i] || null;
-        const rankNum = i + 1;
-        const li = document.createElement('li');
-        li.className = `mg-lb-row rank-${rankNum}` + (entry ? (entry.isMe ? ' is-me' : '') : ' is-empty');
-
-        const left = document.createElement('div');
-        left.className = 'mg-lb-left';
-        const rankSpan = document.createElement('span');
-        rankSpan.className = 'mg-lb-rank';
-        rankSpan.textContent = rankNum === 1 ? '👑1' : String(rankNum);
-        const nickSpan = document.createElement('span');
-        nickSpan.className = 'mg-lb-nick';
-        nickSpan.textContent = entry ? entry.nickname : '-';
-        left.appendChild(rankSpan);
-        left.appendChild(nickSpan);
-
-        const scoreSpan = document.createElement('span');
-        scoreSpan.className = 'mg-lb-score';
-        scoreSpan.textContent = entry ? this._formatMinigameScoreWithUnit(activeKind, entry.bestScore) : '-';
-
-        li.appendChild(left);
-        li.appendChild(scoreSpan);
-        listEl.appendChild(li);
+      if (collapsed) {
+        if (rows[0]) {
+          const rank1Label = isEn ? '1st' : (isJa ? '1位' : '1위');
+          const topScoreStr = this._formatMinigameScoreWithUnit(activeKind, rows[0].bestScore);
+          titleEl.innerHTML =
+            `<span class="mg-lb-pill-rank">${esc(rank1Label)}</span>` +
+            `<span class="mg-lb-pill-nick">${esc(rows[0].nickname)}</span>` +
+            `<span class="mg-lb-pill-sep">·</span>` +
+            `<span class="mg-lb-pill-score">${esc(topScoreStr)}</span>` +
+            `<span class="mg-lb-caret" aria-hidden="true">▾</span>`;
+        } else {
+          const lbWord = isEn ? `${kindTitle} Ranks` : (isJa ? `${kindTitle} 順位表` : `${kindTitle} 순위표`);
+          titleEl.innerHTML = `<span class="mg-lb-pill-empty">${esc(lbWord)}</span><span class="mg-lb-caret" aria-hidden="true">▾</span>`;
+        }
+      } else {
+        const expHeader = isEn ? `${kindTitle} 1–5` : (isJa ? `${kindTitle} 1〜5位` : `${kindTitle} 1~5위`);
+        titleEl.innerHTML = `<span class="mg-lb-exp-title">${esc(expHeader)}</span><span class="mg-lb-caret" aria-hidden="true">▴</span>`;
       }
     }
 
-    if (footerEl) {
+    if (listEl && !collapsed) {
+      listEl.innerHTML = '';
+      if (rows.length === 0) {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'mg-lb-empty';
+        emptyLi.textContent = isEn
+          ? 'No records yet'
+          : (isJa ? 'まだ最初の記録がありません' : '아직 첫 기록이 없어요');
+        listEl.appendChild(emptyLi);
+      } else {
+        const topRows = rows.slice(0, 5);
+        for (let i = 0; i < topRows.length; i++) {
+          const entry = topRows[i];
+          if (!entry) continue;
+          const rankNum = Number(entry.rank) || (i + 1);
+          const li = document.createElement('li');
+          li.className = `mg-lb-row rank-${rankNum}` + (entry.isMe ? ' is-me' : '');
+
+          const rankSpan = document.createElement('span');
+          rankSpan.className = 'mg-lb-rank';
+          rankSpan.textContent = isEn
+            ? `#${rankNum}`
+            : (isJa ? `${rankNum}位` : `${rankNum}위`);
+
+          const nickSpan = document.createElement('span');
+          nickSpan.className = 'mg-lb-nick';
+          nickSpan.textContent = entry.nickname || '윤슬다이버';
+
+          const scoreSpan = document.createElement('span');
+          scoreSpan.className = 'mg-lb-score';
+          scoreSpan.textContent = this._formatMinigameScoreWithUnit(activeKind, entry.bestScore);
+
+          li.appendChild(rankSpan);
+          li.appendChild(nickSpan);
+          li.appendChild(scoreSpan);
+          listEl.appendChild(li);
+        }
+      }
+    }
+
+    if (footerEl && !collapsed) {
       if (!this.isLoggedInAccount()) {
         footerEl.className = 'mg-lb-footer is-guest';
-        footerEl.textContent = mulseomT('minigame.footer_guest_hint', null, '로그인 시 순위표·1등 호칭 등록 가능');
+        footerEl.innerHTML = '';
+        footerEl.textContent = isEn
+          ? 'Sign in to register rank & #1 crown'
+          : (isJa ? 'ログインで順位・1位王冠を登録' : '로그인 시 순위·1등 왕관 등록');
       } else {
-        footerEl.className = 'mg-lb-footer';
         const mine = lb.myBest && lb.myBest[activeKind];
         if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
+          footerEl.className = 'mg-lb-footer is-my-row';
+          const myLabel = isEn
+            ? `My Best #${mine.rank}`
+            : (isJa ? `自己記録 ${mine.rank}位` : `내 기록 ${mine.rank}위`);
           const scoreStr = this._formatMinigameScoreWithUnit(activeKind, mine.bestScore);
-          footerEl.textContent = mulseomT(
-            'minigame.footer_my_best',
-            { rank: mine.rank, score: scoreStr },
-            `내 최고 · ${mine.rank}위 (${scoreStr})`
-          );
+          footerEl.innerHTML = `<span>${esc(myLabel)}</span><span class="mg-lb-my-score">${esc(scoreStr)}</span>`;
         } else {
-          footerEl.textContent = mulseomT('minigame.footer_challenge_first', null, '내 최고 · 첫 기록에 도전해 보세요!');
+          footerEl.className = 'mg-lb-footer';
+          footerEl.innerHTML = '';
+          footerEl.textContent = isEn
+            ? 'Set your first record!'
+            : (isJa ? '初記録にチャレンジ！' : '첫 기록에 도전해 보세요!');
         }
       }
     }
@@ -19491,6 +19622,10 @@ class OceanMetaverseApp {
     const skipChamp = (champs.skip && champs.skip.ownerId && champs.skip.bestScore >= 1) ? champs.skip : null;
     const jellyChamp = (champs.jelly && champs.jelly.ownerId && champs.jelly.bestScore >= 1) ? champs.jelly : null;
 
+    const marshOwner = marshChamp ? this._normalizeMemberOwnerId(marshChamp.ownerId) : '';
+    const skipOwner = skipChamp ? this._normalizeMemberOwnerId(skipChamp.ownerId) : '';
+    const jellyOwner = jellyChamp ? this._normalizeMemberOwnerId(jellyChamp.ownerId) : '';
+
     const marshBadgeText = marshChamp
       ? mulseomT('minigame.title_badge_marsh', { n: marshChamp.bestScore }, `마시멜로 신 · ${marshChamp.bestScore}단`)
       : '';
@@ -19502,9 +19637,19 @@ class OceanMetaverseApp {
       : '';
 
     const myOwnerId = this._getMyMemberOwnerId();
-    const isMeMarsh = Boolean(myOwnerId && marshChamp && marshChamp.ownerId === myOwnerId);
-    const isMeSkip = Boolean(myOwnerId && skipChamp && skipChamp.ownerId === myOwnerId);
-    const isMeJelly = Boolean(myOwnerId && jellyChamp && jellyChamp.ownerId === myOwnerId);
+    const authObj = this._cloudAuth();
+    const myNick = (this.isLoggedInAccount() && authObj && authObj.user && authObj.user.nickname)
+      ? String(authObj.user.nickname).trim()
+      : '';
+    const matchMe = (champ, champOwner) => {
+      if (!champ || !this.isLoggedInAccount()) return false;
+      if (myOwnerId && champOwner) return champOwner === myOwnerId;
+      if (!myOwnerId && myNick && String(champ.nickname || '').trim() === myNick) return true;
+      return false;
+    };
+    const isMeMarsh = matchMe(marshChamp, marshOwner);
+    const isMeSkip = matchMe(skipChamp, skipOwner);
+    const isMeJelly = matchMe(jellyChamp, jellyOwner);
 
     if (this.playerLabel) {
       if (this.playerLabel.kingBadge) {
@@ -19527,10 +19672,17 @@ class OceanMetaverseApp {
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (!peer) return;
-        const pOwnerId = String(peer.ownerId || '').trim();
-        const isPeerMarsh = Boolean(pOwnerId && marshChamp && marshChamp.ownerId === pOwnerId);
-        const isPeerSkip = Boolean(pOwnerId && skipChamp && skipChamp.ownerId === pOwnerId);
-        const isPeerJelly = Boolean(pOwnerId && jellyChamp && jellyChamp.ownerId === pOwnerId);
+        const pOwnerId = this._normalizeMemberOwnerId(peer.ownerId);
+        const pNick = String(peer.nickname || peer.name || '').trim();
+        const matchPeer = (champ, champOwner) => {
+          if (!champ) return false;
+          if (pOwnerId && champOwner) return champOwner === pOwnerId;
+          if (!pOwnerId && peer.isLoggedIn && pNick && String(champ.nickname || '').trim() === pNick) return true;
+          return false;
+        };
+        const isPeerMarsh = matchPeer(marshChamp, marshOwner);
+        const isPeerSkip = matchPeer(skipChamp, skipOwner);
+        const isPeerJelly = matchPeer(jellyChamp, jellyOwner);
         if (peer.label) {
           if (peer.label.kingBadge) {
             peer.label.kingBadge.textContent = isPeerMarsh ? marshBadgeText : '';
@@ -19620,6 +19772,9 @@ class OceanMetaverseApp {
 
     rs.level = nextLevel;
     rs.lastPerfect = isPerfect;
+    if (typeof this.submitMinigameRecord === 'function') {
+      this.submitMinigameRecord('marsh', nextLevel);
+    }
     if (typeof this.sound.playMarshSuccess === 'function') {
       this.sound.playMarshSuccess(nextLevel, isPerfect, this.playerPos);
     } else {
@@ -31835,6 +31990,17 @@ class OceanMetaverseApp {
 
     this.jellyfishJumpStage = spec.stage;
     this._jellyMaxComboThisRun = Math.max(this._jellyMaxComboThisRun || 0, spec.stage);
+    if (spec.stage >= 1 && this.isLoggedInAccount()) {
+      const lb = this._ensureMinigameLeaderboardsState();
+      const curBest = (lb.myBest && lb.myBest.jelly && Number(lb.myBest.jelly.bestScore)) || 0;
+      if (spec.stage > curBest) {
+        if (spec.stage % 5 === 0) {
+          this.submitMinigameRecord('jelly', spec.stage);
+        } else if (typeof this.submitMinigameRecordDebounced === 'function') {
+          this.submitMinigameRecordDebounced('jelly', spec.stage, 1500);
+        }
+      }
+    }
     this.jellyfishAirActive = true;
     this.jellyfishAirElapsed = 0;
     this.jellyfishAirDuration = spec.duration;
@@ -38805,10 +38971,9 @@ class OceanMetaverseApp {
             this._shadowSettleFrames--;
           }
           const needImmediateShadow = isPlayerActive || (this._shadowSettleFrames > 0);
-          const activeStride = this._isMobileLayout() ? 3 : 2;
-          const shadowStride = needImmediateShadow ? activeStride : 10;
+          const shadowStride = needImmediateShadow ? 1 : 8;
           this._shadowFrameAcc = (this._shadowFrameAcc || 0) + 1;
-          if (this._shadowFrameAcc % shadowStride === 0) {
+          if (needImmediateShadow || (this._shadowFrameAcc % shadowStride === 0)) {
             this.renderer.shadowMap.needsUpdate = true;
           }
         }
