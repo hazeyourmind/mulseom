@@ -6962,7 +6962,7 @@ class OceanMetaverseApp {
 
     const camDist = this._isMobileLayout() ? 8.6 : 7.6;
     this.controls.target.set(hs.x, hs.y + 0.82, hs.z);
-    this.controls.setOrbitState(chosenSeat.faceAngle + Math.PI + 0.26, 1.24, camDist, !wasAlreadySeatedAtHS);
+    this.controls.setOrbitState(chosenSeat.faceAngle + Math.PI - 0.34, 1.24, camDist, !wasAlreadySeatedAtHS);
     if (!wasAlreadySeatedAtHS) {
       this._triggerSmoothSceneTransition(0.75, -0.035);
     } else {
@@ -18335,6 +18335,9 @@ class OceanMetaverseApp {
       const enhanceBtn = document.getElementById('campfire-roast-enhance-btn');
       if (enhanceBtn && !enhanceBtn._roastBound) {
         enhanceBtn._roastBound = true;
+        enhanceBtn.addEventListener('pointerdown', (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        });
         enhanceBtn.addEventListener('click', (e) => {
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
           this.handleCampfireRoastEnhanceBtn();
@@ -18344,56 +18347,34 @@ class OceanMetaverseApp {
       if (stopEatBtn && !stopEatBtn._roastBound) {
         stopEatBtn._roastBound = true;
         stopEatBtn.addEventListener('pointerdown', (e) => {
-          if (e) e.stopPropagation();
-          if (e && e.button !== undefined && e.button !== 0) return;
-          const rs = this._campfireRoastState;
-          if (rs && rs.active && rs.phase === 'roasting' && (rs.level || 0) >= 1) {
-            if (e && typeof e.preventDefault === 'function') e.preventDefault();
-            this._lastStopEatBtnActAt = performance.now();
-            this.handleCampfireRoastStopAndEatBtn();
-          }
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         });
         stopEatBtn.addEventListener('click', (e) => {
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          const nowPerf = performance.now();
-          if (this._lastStopEatBtnActAt && (nowPerf - this._lastStopEatBtnActAt) < 350) return;
           this.handleCampfireRoastStopAndEatBtn();
         });
       }
       let carryBtn = document.getElementById('campfire-roast-carry-btn');
       if (!carryBtn && typeof document !== 'undefined') {
-        const btnRow = document.getElementById('campfire-roast-btn-row');
+        const subRowEl = document.getElementById('campfire-roast-sub-row');
+        const btnRow = subRowEl || document.getElementById('campfire-roast-btn-row');
         if (btnRow) {
           carryBtn = document.createElement('button');
           carryBtn.id = 'campfire-roast-carry-btn';
-          carryBtn.className = 'sparkler-context-btn title-font';
+          carryBtn.className = 'sparkler-context-btn roast-sub-pill title-font';
           carryBtn.type = 'button';
           carryBtn.style.cssText = 'position: static; transform: none; pointer-events: auto; margin: 0; display: none; border-color: rgba(125, 211, 252, 0.88); background: rgba(14, 42, 68, 0.92);';
           carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
-          const enhRef = document.getElementById('campfire-roast-enhance-btn');
-          if (enhRef && enhRef.parentNode === btnRow) {
-            btnRow.insertBefore(carryBtn, enhRef);
-          } else {
-            btnRow.appendChild(carryBtn);
-          }
+          btnRow.appendChild(carryBtn);
         }
       }
       if (carryBtn && !carryBtn._roastBound) {
         carryBtn._roastBound = true;
         carryBtn.addEventListener('pointerdown', (e) => {
-          if (e) e.stopPropagation();
-          if (e && e.button !== undefined && e.button !== 0) return;
-          const rs = this._campfireRoastState;
-          if (rs && rs.active && (rs.phase === 'choice' || (rs.phase === 'roasting' && (Number(rs.level) || 0) >= 1))) {
-            if (e && typeof e.preventDefault === 'function') e.preventDefault();
-            this._lastCarryBtnActAt = performance.now();
-            this.startCarryingMarshmallow();
-          }
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
         });
         carryBtn.addEventListener('click', (e) => {
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          const nowPerf = performance.now();
-          if (this._lastCarryBtnActAt && (nowPerf - this._lastCarryBtnActAt) < 350) return;
           this.startCarryingMarshmallow();
         });
       }
@@ -18558,6 +18539,7 @@ class OceanMetaverseApp {
     this._lastCampfireRoastBarSig = roastSig;
 
     const statusEl = document.getElementById('campfire-roast-status');
+    const subRow = document.getElementById('campfire-roast-sub-row');
     const goBtn = document.getElementById('campfire-roast-go-btn');
     const enhanceBtn = document.getElementById('campfire-roast-enhance-btn');
     const stopEatBtn = document.getElementById('campfire-roast-stop-eat-btn');
@@ -18616,9 +18598,11 @@ class OceanMetaverseApp {
     if (!goBtn) return;
 
     if (!rs.active) {
+      if (subRow) subRow.style.display = 'none';
       if (enhanceBtn) enhanceBtn.style.display = 'none';
       if (stopEatBtn) stopEatBtn.style.display = 'none';
       if (carryBtn) carryBtn.style.display = 'none';
+      goBtn.style.display = 'inline-flex';
       goBtn.textContent = hasBonus
         ? mulseomT('campfire.marsh_start_bonus_btn' || '', { n: daily.rewardCount }, `마시멜로 굽기 (${daily.rewardCount}/3)`)
         : mulseomT('campfire.marsh_start_btn', null, '마시멜로 굽기');
@@ -18628,53 +18612,44 @@ class OceanMetaverseApp {
 
     if (rs.phase === 'choice') {
       const curLv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
-      if (stopEatBtn) stopEatBtn.style.display = 'none';
-      goBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: curLv }, `그만하고 먹기 (${curLv}단)`);
-      goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
+      const canEnhanceNext = Boolean(enhanceEnabled && curLv < 999);
+      if (subRow) subRow.style.display = 'flex';
       if (carryBtn) {
         carryBtn.style.display = 'inline-flex';
         carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
       }
-      if (enhanceBtn) {
-        if (enhanceEnabled && curLv < 999) {
+      if (canEnhanceNext) {
+        if (stopEatBtn) {
+          stopEatBtn.style.display = 'inline-flex';
+          stopEatBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: curLv }, `그만하고 먹기 (${curLv}단)`);
+        }
+        goBtn.style.display = 'none';
+        if (enhanceBtn) {
           enhanceBtn.style.display = 'inline-flex';
           enhanceBtn.textContent = mulseomT('campfire.marsh_enhance_btn', { n: curLv + 1 }, `한 단계 더 굽기! (${curLv + 1}단 도전)`);
-        } else {
-          enhanceBtn.style.display = 'none';
         }
+      } else {
+        if (stopEatBtn) stopEatBtn.style.display = 'none';
+        if (enhanceBtn) enhanceBtn.style.display = 'none';
+        goBtn.style.display = 'inline-flex';
+        goBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: curLv }, `그만하고 먹기 (${curLv}단)`);
+        goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
       }
       return;
     }
 
+    if (subRow) subRow.style.display = 'none';
+    if (stopEatBtn) stopEatBtn.style.display = 'none';
+    if (carryBtn) carryBtn.style.display = 'none';
     if (enhanceBtn) enhanceBtn.style.display = 'none';
+    goBtn.style.display = 'inline-flex';
     if (rs.phase === 'eating') {
-      if (stopEatBtn) stopEatBtn.style.display = 'none';
-      if (carryBtn) carryBtn.style.display = 'none';
       goBtn.textContent = mulseomT('campfire.marsh_eating_btn' || '', null, '냠냠 먹는 중...');
       goBtn.style.borderColor = 'rgba(255, 224, 102, 0.85)';
     } else if (rs.phase === 'burnt') {
-      if (stopEatBtn) stopEatBtn.style.display = 'none';
-      if (carryBtn) carryBtn.style.display = 'none';
       goBtn.textContent = mulseomT('campfire.marsh_burn_btn', null, '앗, 탔다! (다시 굽기)');
       goBtn.style.borderColor = 'rgba(248, 113, 113, 0.78)';
     } else {
-      const securedLv = Math.max(0, Math.min(999, Math.floor(Number(rs.level) || 0)));
-      if (stopEatBtn) {
-        if (securedLv >= 1) {
-          stopEatBtn.style.display = 'inline-flex';
-          stopEatBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: securedLv }, `그만하고 먹기 (${securedLv}단)`);
-        } else {
-          stopEatBtn.style.display = 'none';
-        }
-      }
-      if (carryBtn) {
-        if (securedLv >= 1) {
-          carryBtn.style.display = 'inline-flex';
-          carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
-        } else {
-          carryBtn.style.display = 'none';
-        }
-      }
       goBtn.textContent = mulseomT('campfire.marsh_stop_btn', null, '지금 멈추기!');
       goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
     }
@@ -18904,6 +18879,7 @@ class OceanMetaverseApp {
     this._ensureCampfireAndOxState();
     const rs = this._campfireRoastState;
     if (!rs || !rs.active || rs.phase !== 'choice') return;
+    if (rs._choiceEnteredAt && (performance.now() - rs._choiceEnteredAt) < 380) return;
     const curLv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
     this.startCampfireRoastGame(curLv + 1);
   }
@@ -18912,7 +18888,8 @@ class OceanMetaverseApp {
     if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
     this._ensureCampfireAndOxState();
     const rs = this._campfireRoastState;
-    if (!rs || !rs.active || rs.phase !== 'roasting' || (rs.level || 0) < 1) return;
+    if (!rs || !rs.active || rs.phase !== 'choice' || (rs.level || 0) < 1) return;
+    if (rs._choiceEnteredAt && (performance.now() - rs._choiceEnteredAt) < 380) return;
     this._confirmEatCampfireMarshmallow();
   }
 
@@ -18978,12 +18955,8 @@ class OceanMetaverseApp {
     if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
     this._ensureCampfireAndOxState();
     const rs = this._campfireRoastState;
-    const canCarryNow = Boolean(
-      rs &&
-      rs.active &&
-      (rs.phase === 'choice' || (rs.phase === 'roasting' && (Number(rs.level) || 0) >= 1))
-    );
-    if (!canCarryNow) return;
+    if (!rs || !rs.active || rs.phase !== 'choice') return;
+    if (rs._choiceEnteredAt && (performance.now() - rs._choiceEnteredAt) < 380) return;
     const lv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
     const isPerfect = Boolean(rs.lastPerfect);
 

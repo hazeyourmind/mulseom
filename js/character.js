@@ -7084,14 +7084,17 @@ class CuteCharacter {
     this.marshmallowLevel = 1;
     this.marshmallowEatTimer = 0;
     this.marshmallowEatDuration = 2.45;
-    this._applyMarshmallowStickLayoutForScale(1.0);
+    this.marshPopTimer = 0;
+    this._marshPopFromScale = 0.95;
+    this._marshCurrentVisualScale = 0.95;
+    this._applyMarshmallowStickLayoutForScale(0.95);
   }
 
   _getMarshmallowScaleForLevel(level = 1) {
-    const LEVEL_SCALES = [0.95, 0.96, 1.14, 1.33, 1.54, 1.76, 2.00, 2.26, 2.54, 2.84, 3.16];
+    const LEVEL_SCALES = [0.95, 1.35, 1.85, 2.45, 3.15, 3.95, 4.80, 5.70, 6.65, 7.65, 8.70];
     const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 1)));
-    if (lv <= 10) return LEVEL_SCALES[lv] || 0.96;
-    return Math.min(7.50, 3.16 + (lv - 10) * 0.24);
+    if (lv <= 10) return LEVEL_SCALES[lv] || 1.35;
+    return Math.min(16.0, 8.70 + (lv - 10) * 0.55);
   }
 
   _applyMarshmallowStickLayoutForScale(effScale = 1.0) {
@@ -7137,10 +7140,13 @@ class CuteCharacter {
     }
     if (!this.marshmallowGroup || !this.marshmallowHeadGroup) return;
     if (next === 'off') {
+      this.marshPopTimer = 0;
+      this._marshPopFromScale = 0.95;
+      this._marshCurrentVisualScale = 0.95;
       this.marshmallowGroup.visible = false;
       this.marshmallowGroup.rotation.set(2.04, 0.0, -0.08);
-      this.marshmallowHeadGroup.scale.set(1.0, 1.0, 1.0);
-      this._applyMarshmallowStickLayoutForScale(1.0);
+      this.marshmallowHeadGroup.scale.set(0.95, 0.95, 0.95);
+      this._applyMarshmallowStickLayoutForScale(0.95);
       return;
     }
     this.marshmallowGroup.visible = true;
@@ -7149,12 +7155,22 @@ class CuteCharacter {
     }
     const res = this._ensureSharedMarshmallowResources();
     if (next === 'raw' && lv <= 1) {
+      this.marshPopTimer = 0;
+      this._marshPopFromScale = 0.95;
+      this._marshCurrentVisualScale = 0.95;
       if (this.marshmallowBodyMesh) this.marshmallowBodyMesh.material = res.rawBodyMat;
       if (this.marshmallowTopCap) this.marshmallowTopCap.material = res.rawCapMat;
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = res.rawCapMat;
-      this.marshmallowHeadGroup.scale.set(1.0, 1.0, 1.0);
-      this._applyMarshmallowStickLayoutForScale(1.0);
+      this.marshmallowHeadGroup.scale.set(0.95, 0.95 * 0.97, 0.95);
+      this._applyMarshmallowStickLayoutForScale(0.95);
     } else if (next === 'golden' || next === 'eating' || (next === 'raw' && lv >= 2)) {
+      const prevVisScale = (Number.isFinite(this._marshCurrentVisualScale) && this._marshCurrentVisualScale > 0)
+        ? this._marshCurrentVisualScale
+        : 0.95;
+      if (next === 'golden' && !isCarried && (prev === 'raw' || lvScale > prevVisScale + 0.01)) {
+        this._marshPopFromScale = prevVisScale;
+      }
+      this._marshCurrentVisualScale = lvScale;
       const bodyMat = lv >= 8 ? res.caramelBodyMat : (lv >= 4 ? res.goldenBodyMat : res.lightToastBodyMat);
       const capMat = lv >= 8 ? res.caramelCapMat : (lv >= 4 ? res.goldenCapMat : res.lightToastCapMat);
       if (this.marshmallowBodyMesh) this.marshmallowBodyMesh.material = bodyMat;
@@ -7163,7 +7179,9 @@ class CuteCharacter {
       this.marshmallowHeadGroup.scale.set(lvScale, lvScale * 0.97, lvScale);
       this._applyMarshmallowStickLayoutForScale(lvScale);
     } else if (next === 'burnt') {
-      const burntScale = Math.min(7.5, Math.max(0.88, lvScale * 0.72));
+      this.marshPopTimer = 0;
+      const burntScale = Math.min(11.5, Math.max(0.88, lvScale * 0.72));
+      this._marshCurrentVisualScale = burntScale;
       if (this.marshmallowBodyMesh) this.marshmallowBodyMesh.material = res.burntBodyMat;
       if (this.marshmallowTopCap) this.marshmallowTopCap.material = res.burntCapMat;
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = res.burntCapMat;
@@ -7176,6 +7194,7 @@ class CuteCharacter {
     const dur = (isPerfect || Number(level) >= 5) ? 2.4 : 1.9;
     this.happyTimer = Math.max(this.happyTimer || 0, dur);
     this.marshSuccessTimer = 0.88;
+    this.marshPopTimer = 0.36;
     if (this.expression !== 'joy') {
       this.expression = 'joy';
       this._syncExpressionTexture();
@@ -8786,28 +8805,51 @@ class CuteCharacter {
         if (this.headMesh) {
           this.headMesh.scale.set(1, 1, 1);
         }
-        const curMarshScale = this._getMarshmallowScaleForLevel(this.marshmallowLevel || 1);
+        const targetMarshScale = (this.marshmallowState === 'raw' && (this.marshmallowLevel || 1) <= 1)
+          ? 0.95
+          : (this.marshmallowState === 'burnt'
+              ? Math.min(11.5, Math.max(0.88, this._getMarshmallowScaleForLevel(this.marshmallowLevel || 1) * 0.72))
+              : this._getMarshmallowScaleForLevel(this.marshmallowLevel || 1));
+        let curMarshScale = targetMarshScale;
+        if (this.marshPopTimer > 0) {
+          this.marshPopTimer = Math.max(0, this.marshPopTimer - dt);
+          const p = 1 - (this.marshPopTimer / 0.36);
+          const fromS = this._marshPopFromScale || Math.max(0.95, targetMarshScale * 0.72);
+          if (p < 0.55) {
+            const u = p / 0.55;
+            const easeOut = 1 - Math.pow(1 - u, 2);
+            curMarshScale = fromS + (targetMarshScale * 1.20 - fromS) * easeOut;
+          } else {
+            const u = (p - 0.55) / 0.45;
+            curMarshScale = targetMarshScale * (1.20 - 0.20 * u);
+          }
+        }
+        this._marshCurrentVisualScale = curMarshScale;
+        if (this.marshmallowHeadGroup) {
+          const yRatio = this.marshmallowState === 'burnt' ? 0.94 : 0.97;
+          this.marshmallowHeadGroup.scale.set(curMarshScale, curMarshScale * yRatio, curMarshScale);
+        }
         const extraGrow = Math.max(0, curMarshScale - 1.0);
         if (isTowelLying || activeEmote) {
           if (this.marshmallowGroup) {
             this.marshmallowGroup.visible = !isTowelLying;
           }
         } else if (isResting && !this.isCarryingMarshmallow) {
-          // 모닥불 착석 구이 중: 마시멜로가 커질수록 꼬치 끝을 전방 바깥쪽으로 시원하게 내밀어 바닥·모닥불에 파묻히거나 얼굴을 가리지 않게 유지
+          // 모닥불 착석 구이 중: 마시멜로를 든 어깨 너머 기본 카메라에서 생마시멜로·1단부터 10단 이상 대왕 마시멜로까지 불꽃 위에 시원하게 보이고 바닥·얼굴 침범이 없도록 전방 상향 거상!
           if (this.marshmallowGroup) {
             this.marshmallowGroup.visible = true;
-            const roastPitch = Math.min(2.62, 2.40 + extraGrow * 0.035);
-            const roastRoll = -0.12 - Math.min(0.30, extraGrow * 0.055);
+            const roastPitch = Math.max(1.88, 2.34 - extraGrow * 0.045);
+            const roastRoll = -0.24 - Math.min(0.26, extraGrow * 0.025);
             this.marshmallowGroup.rotation.set(roastPitch, 0.0, roastRoll);
           }
-          this._applyMarshmallowStickLayoutForScale(this.marshmallowState === 'burnt' ? Math.max(0.88, curMarshScale * 0.72) : curMarshScale);
+          this._applyMarshmallowStickLayoutForScale(curMarshScale);
           this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.04, 10);
           this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.04, 10);
-          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.14 - Math.min(0.16, extraGrow * 0.025), 14);
-          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.10, 14);
-          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.24 + Math.min(0.42, extraGrow * 0.08), 14);
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.16 - Math.min(0.24, extraGrow * 0.025), 14);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.12, 14);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.38 + Math.min(0.36, extraGrow * 0.035), 14);
           rElbowX = -0.20;
-          rElbowZ = 0.12;
+          rElbowZ = 0.14;
           rHandX = 0.04;
           rHandZ = 0.04;
           if (this.headGroup) {
@@ -8819,19 +8861,19 @@ class CuteCharacter {
             this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, targetHeadZ, hasCheer ? 16 : 10);
           }
         } else {
-          // 해변 산책·대기 및 휴대 중 의자·모닥불 착석: 오른팔을 몸통 오른쪽 바깥 사선으로 벌리고, 꼬치가 손 바깥 상단(+X, +Y) 45도 대각선으로 뻗어 대왕 마시멜로일수록 얼굴에서 더 멀어져 얼굴·손 가림 0%!
+          // 해변 산책·대기 및 휴대 중 의자·모닥불 착석: 초대형(16x) 마시멜로일수록 구름 풍선처럼 바깥 상단 허공으로 당당히 들어 얼굴·바닥 침범 0%!
           if (isResting) {
             this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, -0.04, 10);
           }
           if (this.marshmallowGroup) {
             this.marshmallowGroup.visible = true;
-            const carryStickPitch = Math.min(2.90, 2.74 + extraGrow * 0.022);
-            const carryStickRoll = -0.74 - Math.min(0.16, extraGrow * 0.025);
+            const carryStickPitch = Math.min(2.94, 2.74 + extraGrow * 0.018);
+            const carryStickRoll = -0.76 - Math.min(0.36, extraGrow * 0.032);
             this.marshmallowGroup.rotation.set(carryStickPitch, 0.0, carryStickRoll);
           }
           this._applyMarshmallowStickLayoutForScale(curMarshScale);
-          const outArmZ = (hasRingFloatie ? 1.18 : 1.06) + Math.min(0.26, extraGrow * 0.042);
-          const liftArmX = -0.36 - Math.min(0.16, extraGrow * 0.025);
+          const outArmZ = (hasRingFloatie ? 1.18 : 1.06) + Math.min(0.36, extraGrow * 0.035);
+          const liftArmX = -0.36 - Math.min(0.22, extraGrow * 0.022);
           this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, liftArmX, 16);
           this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.18, 16);
           this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, outArmZ, 16);
