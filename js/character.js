@@ -813,6 +813,7 @@ class CuteCharacter {
     this.expression = 'normal'; // normal | blink | happy
     this.blinkTimer = 2.2 + Math.random() * 3;
     this.happyTimer = 0;
+    this.marshSuccessTimer = 0;
     this.waveTimer = 0; // 손 흔들기 인사 타이머
     this.emoteType = null; // wave | heart | cheer | dance
     this.emoteTimer = 0;
@@ -7095,7 +7096,18 @@ class CuteCharacter {
     }
   }
 
+  triggerMarshSuccessReaction(level = 1, isPerfect = false) {
+    const dur = (isPerfect || Number(level) >= 5) ? 2.4 : 1.9;
+    this.happyTimer = Math.max(this.happyTimer || 0, dur);
+    this.marshSuccessTimer = 0.88;
+    if (this.expression !== 'joy') {
+      this.expression = 'joy';
+      this._syncExpressionTexture();
+    }
+  }
+
   triggerEatMarshmallow(duration = 2.45, level = null) {
+    this.marshSuccessTimer = 0;
     this.marshmallowEatDuration = Math.max(1.8, Number(duration) || 2.45);
     this.marshmallowEatTimer = this.marshmallowEatDuration;
     this.setMarshmallowRoastState('eating', level !== null && level !== undefined ? level : this.marshmallowLevel);
@@ -7478,6 +7490,15 @@ class CuteCharacter {
     let lFootX = 0, rFootX = 0;
     let headRollZ = 0;
 
+    let marshCheerProgress = -1;
+    if (this.marshSuccessTimer > 0) {
+      if (inWater || !this.marshmallowState || this.marshmallowState === 'off' || this.marshmallowState === 'eating') {
+        this.marshSuccessTimer = 0;
+      } else {
+        this.marshSuccessTimer = Math.max(0, this.marshSuccessTimer - dt);
+        marshCheerProgress = 1 - (this.marshSuccessTimer / 0.88);
+      }
+    }
     const activeEmote = this.emoteTimer > 0 ? (this.emoteType || 'wave') : (this.waveTimer > 0 ? 'wave' : null);
     const isHoldingMarshProp = Boolean(
       !isUnderwater &&
@@ -7569,8 +7590,14 @@ class CuteCharacter {
       const sway = isRoastingMarsh ? 0 : Math.sin(idleT * 0.75);
       const isLandChairSit = !isUnderwater;
       const isSwingSit = Boolean(isLandChairSit && isSwingSeated && !isRoastingMarsh);
-      const targetSitY = isLandChairSit ? 0.0 : (0.05 + Math.sin(idleT * 1.1) * 0.028);
-      this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, targetSitY, 10);
+      const baseSitY = isLandChairSit ? 0.0 : (0.05 + Math.sin(idleT * 1.1) * 0.028);
+      if (isRoastingMarsh && marshCheerProgress >= 0) {
+        const u = marshCheerProgress;
+        const cheerBounce = Math.sin(u * Math.PI * 2) * 0.032 * (1 - u * 0.35);
+        this.bodyPivot.position.y = baseSitY + cheerBounce;
+      } else {
+        this.bodyPivot.position.y = dampRot(this.bodyPivot.position.y, baseSitY, 10);
+      }
       this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, 0, 7);
       this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, sway * (isLandChairSit ? 0.025 : 0.045), 7);
       if (!isRoastingMarsh) {
@@ -7578,17 +7605,17 @@ class CuteCharacter {
         const targetReclineX = isSwingSit ? (-0.14 + swingAngle * 0.62) : (isLandChairSit ? -0.18 : -0.08);
         this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, targetSitZ, 10);
         this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, targetReclineX, isSwingSit ? 10 : 8);
+        this.headGroup.rotation.x = dampRot(
+          this.headGroup.rotation.x,
+          (isLandChairSit ? 0.12 : 0) + Math.sin(idleT * 0.6) * 0.045,
+          10
+        );
+        this.headGroup.rotation.y = dampRot(
+          this.headGroup.rotation.y,
+          Math.sin(idleT * 0.45) * (isLandChairSit ? 0.06 : 0),
+          7
+        );
       }
-      this.headGroup.rotation.x = dampRot(
-        this.headGroup.rotation.x,
-        isRoastingMarsh ? -0.06 : ((isLandChairSit ? 0.12 : 0) + Math.sin(idleT * 0.6) * 0.045),
-        10
-      );
-      this.headGroup.rotation.y = dampRot(
-        this.headGroup.rotation.y,
-        isRoastingMarsh ? 0 : Math.sin(idleT * 0.45) * (isLandChairSit ? 0.06 : 0),
-        7
-      );
 
       if (isSwingSit) {
         const fwd = Math.max(-0.6, Math.min(0.6, -swingAngle));
@@ -7624,10 +7651,18 @@ class CuteCharacter {
       } else {
         const sitArmZ = hasRingFloatie ? 0.72 : 0.20;
         const sitArmX = hasRingFloatie ? -0.34 : -0.28;
-        this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, sitArmX + (isRoastingMarsh ? 0 : Math.sin(idleT * 0.9) * 0.05), 8);
-        this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0, 8);
-        this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -sitArmZ, 8);
-        lElbowX = hasRingFloatie ? -0.36 : -0.28;
+        if (isRoastingMarsh && marshCheerProgress >= 0) {
+          const cheerLift = Math.sin(marshCheerProgress * Math.PI);
+          this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, lerp(sitArmX, -0.58, cheerLift), 16);
+          this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0, 14);
+          this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, lerp(-sitArmZ, -0.36, cheerLift), 16);
+          lElbowX = lerp(hasRingFloatie ? -0.36 : -0.28, -0.52, cheerLift);
+        } else {
+          this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, sitArmX + (isRoastingMarsh ? 0 : Math.sin(idleT * 0.9) * 0.05), 8);
+          this.leftArmPivot.rotation.y = dampRot(this.leftArmPivot.rotation.y, 0, 8);
+          this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, -sitArmZ, 8);
+          lElbowX = hasRingFloatie ? -0.36 : -0.28;
+        }
         if (!isRoastingMarsh) {
           this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, sitArmX - Math.sin(idleT * 0.9) * 0.05, 8);
           this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, 0, 8);
@@ -8696,12 +8731,22 @@ class CuteCharacter {
           rElbowZ = 0.10;
           rHandX = 0.04;
           rHandZ = 0.0;
+          if (!isResting && marshCheerProgress >= 0) {
+            const u = marshCheerProgress;
+            this.bodyPivot.position.y += Math.sin(u * Math.PI * 2) * 0.032 * (1 - u * 0.35);
+            const cheerLift = Math.sin(u * Math.PI);
+            this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, lerp(0, -0.58, cheerLift), 16);
+            this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, lerp(-0.32, -0.36, cheerLift), 16);
+            lElbowX = lerp(lElbowX, -0.50, cheerLift);
+          }
         }
         if (this.headGroup) {
-          const counterHeadX = isResting ? -0.06 : -0.02;
-          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, counterHeadX, 12);
+          const hasCheer = marshCheerProgress >= 0;
+          const counterHeadX = (isResting ? -0.06 : -0.02) + (hasCheer ? -0.08 * Math.sin(marshCheerProgress * Math.PI) : 0);
+          const targetHeadZ = hasCheer ? Math.sin(marshCheerProgress * Math.PI * 2) * 0.12 : 0;
+          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, counterHeadX, hasCheer ? 16 : 12);
           this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y || 0, 0, 10);
-          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, 0, 10);
+          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, targetHeadZ, hasCheer ? 16 : 10);
         }
       }
     }

@@ -1058,59 +1058,19 @@ export class MulseomRoom extends DurableObject {
   }
 
   async _ensureMarshKingLoaded() {
-    const todayKey = getKstDateKey();
     if (!this._marshKingLoaded) {
       this._marshKingLoaded = true;
       try {
-        const saved = await this.ctx.storage.get('marsh_king');
-        if (saved && typeof saved === 'object' && saved.dateKey === todayKey && Number(saved.level) >= 1) {
-          this._marshKing = {
-            id: String(saved.id || ''),
-            name: sanitizeName(saved.name),
-            ownerId: String(saved.ownerId || ''),
-            level: Math.max(1, Math.min(10, Math.floor(Number(saved.level) || 1))),
-            updatedAt: Number(saved.updatedAt) || Date.now(),
-            dateKey: todayKey
-          };
-        } else {
-          this._marshKing = null;
-        }
-      } catch (e) {
-        this._marshKing = null;
-      }
-    } else if (this._marshKing && this._marshKing.dateKey !== todayKey) {
-      this._marshKing = null;
+        await this.ctx.storage.delete('marsh_king');
+      } catch (e) {}
     }
-    return this._marshKing;
+    this._marshKing = null;
+    return null;
   }
 
-  async _tryClaimMarshKing(session, rawLevel) {
-    if (!session || !session.joined) return null;
-    const lv = Math.floor(Number(rawLevel) || 0);
-    if (lv < 1 || lv > 10) return null;
-    const cur = await this._ensureMarshKingLoaded();
-    const todayKey = getKstDateKey();
-    if (cur && cur.dateKey === todayKey && lv < Number(cur.level || 0)) {
-      return null;
-    }
-    const nextKing = {
-      id: String(session.id || ''),
-      name: sanitizeName(session.name),
-      ownerId: String(session.memberUid || session.anonymousId || session.visitToken || ''),
-      level: lv,
-      updatedAt: Date.now(),
-      dateKey: todayKey
-    };
-    this._marshKing = nextKing;
-    this._marshKingLoaded = true;
-    try {
-      await this.ctx.storage.put('marsh_king', nextKing);
-    } catch (e) {}
-    this._broadcast({
-      t: 'marsh_king',
-      marshKing: nextKing
-    });
-    return nextKing;
+  async _tryClaimMarshKing(_session, _rawLevel) {
+    this._marshKing = null;
+    return null;
   }
 
   async _ensureLanternStateLoaded(now = Date.now()) {
@@ -2343,7 +2303,7 @@ export class MulseomRoom extends DurableObject {
           onlineCount,
           todayCount,
           statueLikes,
-          marshKing: marshKing || null,
+          marshKing: null,
           lanternState: lanternState || { count: 0, goal: 5, festivalEndsAt: 0, festivalSeq: 0 },
           peers,
           shells: visibleShells

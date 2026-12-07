@@ -4850,7 +4850,7 @@ class IslandOceanWorld {
   }
 
   _getShellLetterValveGeo(isUpper = false) {
-    const cacheKey = isUpper ? '_shellLetterUpperGeo' : '_shellLetterLowerGeo';
+    const cacheKey = isUpper ? '_shellLetterUpperGeoV755' : '_shellLetterLowerGeoV755';
     if (this[cacheKey]) return this[cacheKey];
     const THREE = window.THREE;
 
@@ -4868,17 +4868,17 @@ class IslandOceanWorld {
       for (let iv = 0; iv <= nAng; iv++) {
         const v = (iv / nAng) * 2 - 1;
         const az = v * 1.15;
-        const earBoost = (u < 0.24 && Math.abs(v) > 0.76) ? 0.09 * Math.sin((u / 0.24) * Math.PI) : 0;
-        const fanEnv = 0.70 + 0.30 * Math.cos(v * Math.PI * 0.5) + earBoost;
-        const ribWave = Math.cos(v * 8.0 * Math.PI);
-        const scallopMargin = 1.0 + 0.068 * Math.pow(u, 1.4) * ribWave;
+        const earBoost = (u < 0.22 && Math.abs(v) > 0.78) ? 0.024 * Math.sin((u / 0.22) * Math.PI) : 0;
+        const fanEnv = 0.72 + 0.28 * Math.cos(v * Math.PI * 0.5) + earBoost;
+        const ribWave = Math.cos(v * 5.0 * Math.PI);
+        const scallopMargin = 1.0 + 0.028 * Math.pow(u, 1.35) * ribWave;
         const r = (0.06 + 0.90 * u) * fanEnv * scallopMargin;
         const px = Math.sin(az) * r * 1.10;
         const pz = Math.cos(az) * r - 0.06;
 
         const bowlArch = Math.sin(u * Math.PI * 0.86) * (1.0 - 0.20 * v * v) * 0.165;
-        const fluteRelief = Math.sin(u * Math.PI * 0.88) * (0.020 + 0.036 * u) * ribWave;
-        const shellThick = 0.044 * (1.0 - 0.34 * u);
+        const fluteRelief = Math.sin(u * Math.PI * 0.85) * (0.008 + 0.014 * u) * ribWave;
+        const shellThick = 0.046 * (1.0 - 0.30 * u);
         const yCenter = isUpper
           ? (bowlArch + fluteRelief * 0.78)
           : (-bowlArch * 0.65 + fluteRelief * 0.60 + Math.pow(u, 2.2) * 0.08);
@@ -5059,20 +5059,23 @@ class IslandOceanWorld {
       g.add(letterVisual);
       g.userData.letterVisual = letterVisual;
 
-      // ② 밝은 파스텔 하늘색 9줄 부채꼴 가리비 패각 (원반 받침 없이 부채살 결 그대로 노출)
-      if (!this._shellLetterScallopMat) {
-        this._shellLetterScallopMat = new THREE.MeshStandardMaterial({
-          map: this._getShellLetterScallopTexture(),
-          color: 0xffffff,
-          emissive: 0x7dd3fc,
-          emissiveIntensity: 0.14,
-          roughness: 0.32,
-          metalness: 0.03,
+      // ② 보들보들하고 심플한 5물결 파스텔 분홍 소프트 클레이 패각 (줄무늬·나이테 텍스처 없이 깨끗한 클레이 톤)
+      if (!this._shellLetterScallopMatV755) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffbfd4,
+          emissive: 0xff9ebb,
+          emissiveIntensity: 0.16,
+          roughness: 0.40,
+          metalness: 0.01,
           side: THREE.DoubleSide
         });
-        this._shellLetterScallopMat.userData = Object.assign({}, this._shellLetterScallopMat.userData, { sharedResource: true });
+        if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+          window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f8', rimStrength: 0.22, shadowLift: 0.54 });
+        }
+        mat.userData = Object.assign({}, mat.userData, { sharedResource: true });
+        this._shellLetterScallopMatV755 = mat;
       }
-      const scallopMat = this._shellLetterScallopMat;
+      const scallopMat = this._shellLetterScallopMatV755;
 
       const lowerValve = new THREE.Mesh(this._getShellLetterValveGeo(false), scallopMat);
       lowerValve.scale.set(0.44, 0.48, 0.44);
@@ -5088,142 +5091,75 @@ class IslandOceanWorld {
       letterVisual.add(topLidPivot);
       g.userData.topLidPivot = topLidPivot;
 
-      // ③ 파스텔 하늘색 패각 위에 깔끔하게 놓인 양피지 두루마리 편지 + 선명한 오션 블루 리본 매듭
+      // ③ 심플하고 뽀얀 크림 화이트 원통형 편지지 + 선명한 체리 레드 끈 & 동글동글 미니 리본
       const scrollGroup = new THREE.Group();
       scrollGroup.position.set(-0.004, 0.098, 0.048);
       scrollGroup.rotation.set(0.10, 0.36, Math.PI * 0.5 - 0.22);
       g.userData.scrollGroup = scrollGroup;
 
-      const scrollMat = this._shellLetterScrollMat || (this._shellLetterScrollMat = new THREE.MeshStandardMaterial({
-        color: 0xfff6df,
-        emissive: 0xffedd0,
-        emissiveIntensity: 0.18,
-        roughness: 0.46,
-        metalness: 0.01
-      }));
-      scrollMat.userData = Object.assign({}, scrollMat.userData, { sharedResource: true });
-      const scrollOchreMat = this._shellLetterScrollOchreMat || (this._shellLetterScrollOchreMat = new THREE.MeshStandardMaterial({
-        color: 0xd4ad7a,
-        emissive: 0x8a6438,
-        emissiveIntensity: 0.10,
-        roughness: 0.52
-      }));
-      scrollOchreMat.userData = Object.assign({}, scrollOchreMat.userData, { sharedResource: true });
-      const scrollInnerRingMat = this._shellLetterScrollInnerRingMat || (this._shellLetterScrollInnerRingMat = new THREE.MeshStandardMaterial({
-        color: 0xfef0d1,
-        emissive: 0xffe8bd,
-        emissiveIntensity: 0.14,
-        roughness: 0.46
-      }));
-      scrollInnerRingMat.userData = Object.assign({}, scrollInnerRingMat.userData, { sharedResource: true });
-      const scrollHollowMat = this._shellLetterScrollHollowMat || (this._shellLetterScrollHollowMat = new THREE.MeshStandardMaterial({
-        color: 0x8f663b,
-        emissive: 0x452f19,
-        emissiveIntensity: 0.08,
-        roughness: 0.65
-      }));
-      scrollHollowMat.userData = Object.assign({}, scrollHollowMat.userData, { sharedResource: true });
-      const inkLineMat = this._shellLetterInkMat || (this._shellLetterInkMat = new THREE.MeshStandardMaterial({
-        color: 0xc29b6c,
-        emissive: 0x7c5a34,
-        emissiveIntensity: 0.08,
-        roughness: 0.55
-      }));
-      inkLineMat.userData = Object.assign({}, inkLineMat.userData, { sharedResource: true });
+      if (!this._shellLetterScrollMatV755) {
+        const sMat = new THREE.MeshStandardMaterial({
+          color: 0xfff9ed,
+          emissive: 0xffefd6,
+          emissiveIntensity: 0.18,
+          roughness: 0.44,
+          metalness: 0.01
+        });
+        sMat.userData = Object.assign({}, sMat.userData, { sharedResource: true });
+        this._shellLetterScrollMatV755 = sMat;
+      }
+      const scrollMat = this._shellLetterScrollMatV755;
 
-      if (!this._shellLetterPartGeos) {
-        this._shellLetterPartGeos = {
-          scrollBodyGeo: new THREE.CylinderGeometry(0.048, 0.048, 0.275, 20),
-          swirlOuterGeo: new THREE.CylinderGeometry(0.034, 0.034, 0.279, 16),
-          swirlMidGeo: new THREE.CylinderGeometry(0.025, 0.025, 0.281, 14),
-          swirlCenterGeo: new THREE.CylinderGeometry(0.016, 0.016, 0.283, 12),
-          flapGeo: new THREE.BoxGeometry(0.007, 0.20, 0.056),
-          inkLineGeo: new THREE.BoxGeometry(0.009, 0.125, 0.005),
-          ribbonBandGeo: new THREE.CylinderGeometry(0.053, 0.053, 0.038, 20),
-          bowKnotGeo: new THREE.SphereGeometry(0.018, 12, 10),
-          bowLoopGeo: new THREE.TorusGeometry(0.022, 0.0085, 8, 14),
-          bowTailGeo: new THREE.BoxGeometry(0.006, 0.038, 0.015)
+      if (!this._shellLetterRibbonMatV755) {
+        const rMat = new THREE.MeshStandardMaterial({
+          color: 0xef4444,
+          emissive: 0xdc2626,
+          emissiveIntensity: 0.24,
+          roughness: 0.36,
+          metalness: 0.02
+        });
+        rMat.userData = Object.assign({}, rMat.userData, { sharedResource: true });
+        this._shellLetterRibbonMatV755 = rMat;
+      }
+      const ribbonMat = this._shellLetterRibbonMatV755;
+
+      if (!this._shellLetterPartGeosV755) {
+        this._shellLetterPartGeosV755 = {
+          scrollBodyGeo: new THREE.CylinderGeometry(0.048, 0.048, 0.26, 18),
+          ribbonBandGeo: new THREE.CylinderGeometry(0.0535, 0.0535, 0.044, 18),
+          bowKnotGeo: new THREE.SphereGeometry(0.019, 10, 8),
+          bowEarGeo: new THREE.SphereGeometry(0.019, 10, 8)
         };
-        Object.values(this._shellLetterPartGeos).forEach(pg => {
+        Object.values(this._shellLetterPartGeosV755).forEach(pg => {
           if (pg) pg.userData = Object.assign({}, pg.userData, { sharedResource: true });
         });
       }
-      const partGeos = this._shellLetterPartGeos;
+      const partGeos = this._shellLetterPartGeosV755;
 
       const scrollBody = new THREE.Mesh(partGeos.scrollBodyGeo, scrollMat);
       scrollGroup.add(scrollBody);
-
-      // 양 끝단 입체 소용돌이 말림 단면
-      const scrollSwirlOuter = new THREE.Mesh(partGeos.swirlOuterGeo, scrollOchreMat);
-      scrollGroup.add(scrollSwirlOuter);
-
-      const scrollSwirlMid = new THREE.Mesh(partGeos.swirlMidGeo, scrollInnerRingMat);
-      scrollGroup.add(scrollSwirlMid);
-
-      const scrollSwirlCenter = new THREE.Mesh(partGeos.swirlCenterGeo, scrollHollowMat);
-      scrollGroup.add(scrollSwirlCenter);
-
-      // 앞쪽으로 살짝 풀려 나온 편지지 끝자락 + 손글씨 갈색 선 2줄
-      const flapGroup = new THREE.Group();
-      flapGroup.position.set(-0.030, 0, 0.056);
-      flapGroup.rotation.y = -0.42;
-
-      const scrollFlap = new THREE.Mesh(partGeos.flapGeo, scrollMat);
-      flapGroup.add(scrollFlap);
-
-      const inkLine1 = new THREE.Mesh(partGeos.inkLineGeo, inkLineMat);
-      inkLine1.position.set(0.002, 0.007, -0.005);
-      flapGroup.add(inkLine1);
-
-      const inkLine2 = new THREE.Mesh(partGeos.inkLineGeo, inkLineMat);
-      inkLine2.position.set(0.002, -0.010, 0.010);
-      flapGroup.add(inkLine2);
-
-      scrollGroup.add(flapGroup);
-
-      // 크림 양피지 위에서 선명하게 살아나는 오션 블루 리본 밴드 & 나비 리본 매듭
-      const ribbonMat = this._shellLetterRibbonMat || (this._shellLetterRibbonMat = new THREE.MeshStandardMaterial({
-        color: 0x3b82f6,
-        emissive: 0x1d4ed8,
-        emissiveIntensity: 0.30,
-        roughness: 0.34,
-        metalness: 0.03
-      }));
-      ribbonMat.userData = Object.assign({}, ribbonMat.userData, { sharedResource: true });
 
       const ribbonBand = new THREE.Mesh(partGeos.ribbonBandGeo, ribbonMat);
       scrollGroup.add(ribbonBand);
 
       const bowGroup = new THREE.Group();
-      bowGroup.position.set(0.038, 0, 0.036);
-      bowGroup.rotation.y = -Math.atan2(0.036, 0.038);
+      bowGroup.position.set(0.040, 0, 0.036);
+      bowGroup.rotation.y = -Math.atan2(0.036, 0.040);
 
       const bowKnot = new THREE.Mesh(partGeos.bowKnotGeo, ribbonMat);
       bowGroup.add(bowKnot);
 
-      const bowLoopL = new THREE.Mesh(partGeos.bowLoopGeo, ribbonMat);
-      bowLoopL.scale.set(0.86, 1.24, 1.08);
-      bowLoopL.position.set(0.008, 0.026, 0.002);
-      bowLoopL.rotation.set(-0.24, 0.34, -0.18);
-      bowGroup.add(bowLoopL);
+      const bowEarL = new THREE.Mesh(partGeos.bowEarGeo, ribbonMat);
+      bowEarL.scale.set(0.66, 1.34, 0.92);
+      bowEarL.position.set(0.004, 0.024, 0.0);
+      bowEarL.rotation.z = -0.14;
+      bowGroup.add(bowEarL);
 
-      const bowLoopR = new THREE.Mesh(partGeos.bowLoopGeo, ribbonMat);
-      bowLoopR.scale.set(0.86, 1.24, 1.08);
-      bowLoopR.position.set(0.008, -0.026, 0.002);
-      bowLoopR.rotation.set(0.24, 0.34, 0.18);
-      bowGroup.add(bowLoopR);
-
-      const bowTailL = new THREE.Mesh(partGeos.bowTailGeo, ribbonMat);
-      bowTailL.position.set(0.002, 0.018, 0.023);
-      bowTailL.rotation.x = 0.62;
-      bowTailL.rotation.z = -0.26;
-      bowGroup.add(bowTailL);
-
-      const bowTailR = new THREE.Mesh(partGeos.bowTailGeo, ribbonMat);
-      bowTailR.position.set(0.002, -0.018, 0.023);
-      bowTailR.rotation.x = -0.62;
-      bowTailR.rotation.z = 0.26;
-      bowGroup.add(bowTailR);
+      const bowEarR = new THREE.Mesh(partGeos.bowEarGeo, ribbonMat);
+      bowEarR.scale.set(0.66, 1.34, 0.92);
+      bowEarR.position.set(0.004, -0.024, 0.0);
+      bowEarR.rotation.z = 0.14;
+      bowGroup.add(bowEarR);
 
       scrollGroup.add(bowGroup);
       letterVisual.add(scrollGroup);
@@ -5330,7 +5266,7 @@ class IslandOceanWorld {
     const orbGroup = new THREE.Group();
     orbGroup.position.y = 0.44;
 
-    // 밝은 파스텔 하늘색 조개 위에서 화사하고 선명하게 대비되는 코랄·로즈 핑크 3D 하트 (공유 재질 캐시)
+    // 연한 파스텔 분홍 조개(0xffbfd4) 위에서도 채도 대비가 뚜렷한 로즈 핑크 3D 하트 (공유 재질 캐시)
     const heartGeo = this._getUprightHeartGeo();
     const heartMat = this._shellLetterHeartMatPink || (this._shellLetterHeartMatPink = new THREE.MeshPhongMaterial({
       color: 0xff6fa5,

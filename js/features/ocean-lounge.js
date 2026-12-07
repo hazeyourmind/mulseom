@@ -223,23 +223,10 @@
     },
 
     _getSkipBtnLabelText() {
-      const todayKey = getKstDateKey();
-      if (this.myDailyBestCombo.dateKey !== todayKey) {
-        this._loadMyDailySkipBest();
-      }
       const lang = getLang();
       const isEn = lang === 'en';
       const isJa = lang === 'ja';
-      const best = Math.max(0, Math.floor(Number(this.myDailyBestCombo.bestCombo) || 0));
-      const beachBest = Math.max(5, Math.floor(Number(this.app && this.app.beachDailyRecords && this.app.beachDailyRecords.skipCombo) || 5));
-      const displayBest = Math.max(best, beachBest);
-      const isCompactMobile = typeof window !== 'undefined' && (window.innerWidth || 1024) <= 430;
-      if (isCompactMobile) {
-        return isEn ? `Skip · ${displayBest}x` : (isJa ? `水切り · ${displayBest}連` : `물수제비 · 최고 ${displayBest}`);
-      }
-      return isEn
-        ? `Skip Stone · Today's Best ${displayBest}x`
-        : (isJa ? `水切り · 今日の最高 ${displayBest}連打` : `물수제비 · 오늘 최고 ${displayBest}연타`);
+      return isEn ? 'Skip Stone' : (isJa ? '水切り' : '물수제비');
     },
 
     _syncSkipBtnLabelText() {

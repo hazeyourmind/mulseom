@@ -18586,22 +18586,21 @@ class OceanMetaverseApp {
     if (gaugeLabel) {
       const targetLv = Math.max(1, Math.floor(Number(rs.targetLevel) || 1));
       const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
-      const bestM = Math.max(5, Math.floor(Number(this.beachDailyRecords && this.beachDailyRecords.marshLevel) || 5));
       const lang = mulseomLang();
       const isEn = lang === 'en';
       const isJa = lang === 'ja';
       if (rs.active && rs.phase === 'roasting' && targetLv >= 2) {
         gaugeLabel.textContent = isEn
-          ? `Lv.${targetLv} Challenge! (Today's Best Lv.${bestM})`
-          : (isJa ? `${targetLv}段に挑戦！（今日の最高 ${bestM}段）` : `${targetLv}단 도전! (오늘 해변 최고 ${bestM}단)`);
+          ? `Lv.${targetLv} Challenge!`
+          : (isJa ? `${targetLv}段に挑戦！` : `${targetLv}단 도전!`);
       } else if (streak > 0) {
         gaugeLabel.textContent = isEn
-          ? `Perfect ${streak}x Combo (Today's Best Lv.${bestM})`
-          : (isJa ? `連続パーフェクト ${streak}コンボ（今日の最高 ${bestM}段）` : `연속 퍼펙트 ${streak}콤보 (오늘 최고 ${bestM}단)`);
+          ? `Perfect ${streak}x Combo`
+          : (isJa ? `連続パーフェクト ${streak}コンボ` : `연속 퍼펙트 ${streak}콤보`);
       } else {
         gaugeLabel.textContent = isEn
-          ? `Stop in the golden zone (Today's Best Lv.${bestM})`
-          : (isJa ? `中央の黄金ゾーンで止めよう（今日の最高 ${bestM}段）` : `가운데 황금 구간에서 멈추기 (오늘 최고 ${bestM}단)`);
+          ? 'Stop in the golden zone'
+          : (isJa ? '中央の黄金ゾーンで止めよう' : '가운데 황금 구간에서 멈추기');
       }
     }
     if (showGauge) {
@@ -18720,11 +18719,21 @@ class OceanMetaverseApp {
       : 0;
     const spec = this._getCampfireMarshLevelSpec(lvTarget);
 
-    if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-      if (prevLv >= 1) {
-        this.player.setMarshmallowRoastState('golden', prevLv);
-      } else {
-        this.player.setMarshmallowRoastState('raw', 1);
+    if (this.player) {
+      this.player.marshSuccessTimer = 0;
+      this.player.happyTimer = 0;
+      if (this.player.expression === 'joy' || this.player.expression === 'happy') {
+        this.player.expression = 'normal';
+        if (typeof this.player._syncExpressionTexture === 'function') {
+          this.player._syncExpressionTexture();
+        }
+      }
+      if (typeof this.player.setMarshmallowRoastState === 'function') {
+        if (prevLv >= 1) {
+          this.player.setMarshmallowRoastState('golden', prevLv);
+        } else {
+          this.player.setMarshmallowRoastState('raw', 1);
+        }
       }
     }
 
@@ -18945,10 +18954,6 @@ class OceanMetaverseApp {
       mulseomT('campfire.marsh_carry_toast_desc', null, '해변을 걸어 다니며 자랑해 보세요. 우측 버튼으로 언제든 먹을 수 있어요!'),
       4000
     );
-
-    if (typeof this.submitMinigameRecord === 'function') {
-      this.submitMinigameRecord('marsh', lv);
-    }
 
     if (this.online && typeof this.online.sendAction === 'function') {
       this.online.sendAction('pet', `cf_marsh_carry_${lv}`, this._getMyNetSpaceId());
@@ -19772,17 +19777,19 @@ class OceanMetaverseApp {
 
     rs.level = nextLevel;
     rs.lastPerfect = isPerfect;
-    if (typeof this.submitMinigameRecord === 'function') {
-      this.submitMinigameRecord('marsh', nextLevel);
-    }
     if (typeof this.sound.playMarshSuccess === 'function') {
       this.sound.playMarshSuccess(nextLevel, isPerfect, this.playerPos);
     } else {
       this.sound.playPop();
     }
 
-    if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-      this.player.setMarshmallowRoastState('golden', nextLevel);
+    if (this.player) {
+      if (typeof this.player.setMarshmallowRoastState === 'function') {
+        this.player.setMarshmallowRoastState('golden', nextLevel);
+      }
+      if (typeof this.player.triggerMarshSuccessReaction === 'function') {
+        this.player.triggerMarshSuccessReaction(nextLevel, isPerfect);
+      }
     }
     if (nextLevel >= 2 && typeof this.triggerMyFishLoungeCheerAndGrowth === 'function') {
       this.triggerMyFishLoungeCheerAndGrowth('marsh', nextLevel);
@@ -40276,8 +40283,18 @@ class OceanMetaverseApp {
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
       const targetLv = marshLvMatch ? Math.max(1, Math.min(999, Number(marshLvMatch[1]) || 1)) : 1;
       const curLv = targetLv > 1 ? targetLv - 1 : 1;
-      if (typeof peer.char.setMarshmallowRoastState === 'function') {
-        peer.char.setMarshmallowRoastState(targetLv > 1 ? 'golden' : 'raw', curLv);
+      if (peer.char) {
+        peer.char.marshSuccessTimer = 0;
+        peer.char.happyTimer = 0;
+        if (peer.char.expression === 'joy' || peer.char.expression === 'happy') {
+          peer.char.expression = 'normal';
+          if (typeof peer.char._syncExpressionTexture === 'function') {
+            peer.char._syncExpressionTexture();
+          }
+        }
+        if (typeof peer.char.setMarshmallowRoastState === 'function') {
+          peer.char.setMarshmallowRoastState(targetLv > 1 ? 'golden' : 'raw', curLv);
+        }
       }
       if (this.world && typeof this.world.boostCampfireFlames === 'function') {
         this.world.boostCampfireFlames(12.0, false);
@@ -40298,8 +40315,13 @@ class OceanMetaverseApp {
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
       const lv = Math.max(1, Math.min(999, Number(marshUpMatch[1]) || 1));
-      if (typeof peer.char.setMarshmallowRoastState === 'function') {
-        peer.char.setMarshmallowRoastState('golden', lv);
+      if (peer.char) {
+        if (typeof peer.char.setMarshmallowRoastState === 'function') {
+          peer.char.setMarshmallowRoastState('golden', lv);
+        }
+        if (typeof peer.char.triggerMarshSuccessReaction === 'function') {
+          peer.char.triggerMarshSuccessReaction(lv, false);
+        }
       }
       if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
         this.creaturesMgr.spawnHeartBubbles(peer.char.group.position, lv >= 5 ? 7 : 4, true);
