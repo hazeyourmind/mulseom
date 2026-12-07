@@ -6940,6 +6940,9 @@ class OceanMetaverseApp {
 
     this._updateHotSpringRainbowState();
     this._updateHotSpringContextBtn();
+    if (typeof this._syncCampfireRoastBarUI === 'function') {
+      this._syncCampfireRoastBarUI();
+    }
     this._flushOnlinePoseNow();
     if (typeof this._syncDalsuVisibilityAndClock === 'function') {
       this._syncDalsuVisibilityAndClock(true);
@@ -9594,6 +9597,12 @@ class OceanMetaverseApp {
       (Array.isArray(this.releasedCustomFishes) && this.releasedCustomFishes.length > 0);
     if (this._bootedIntoStarterSanctuary && hasFishAfterLateLogin) {
       this._bootedIntoStarterSanctuary = false;
+    }
+    if (typeof this.fetchMinigameLeaderboards === 'function') {
+      this.fetchMinigameLeaderboards();
+    }
+    if (typeof this._syncMinigameTop5HudUI === 'function') {
+      this._syncMinigameTop5HudUI();
     }
     if (this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary && typeof this._syncMyCustomFish3DEntities === 'function') {
       this._syncMyCustomFish3DEntities(true);
@@ -15120,6 +15129,9 @@ class OceanMetaverseApp {
     if (typeof this._syncDalsuVisibilityAndClock === 'function') {
       this._syncDalsuVisibilityAndClock(true);
     }
+    if (typeof this._syncMinigameTop5HudUI === 'function') {
+      this._syncMinigameTop5HudUI();
+    }
   }
 
   _syncSocialLoginButtonsUI() {
@@ -19382,10 +19394,13 @@ class OceanMetaverseApp {
     const toggleBtn = document.getElementById('minigame-top5-toggle-btn');
     if (!hud || hud._bound) return;
     hud._bound = true;
-    this._minigameHudCollapsed = true;
-    hud.classList.add('is-collapsed');
+    this._minigameHudCollapsed = false;
+    this._minigameHudManualOverride = false;
+    this._minigameHudWasPlaying = false;
+    hud.classList.remove('is-collapsed');
     const onToggle = (e) => {
       if (e) e.stopPropagation();
+      this._minigameHudManualOverride = true;
       this._minigameHudCollapsed = !this._minigameHudCollapsed;
       this._syncMinigameTop5HudUI();
     };
@@ -19400,17 +19415,38 @@ class OceanMetaverseApp {
 
   _getActiveMinigameHudKind() {
     if (this.isWardrobeOpen || this.isMulseomRiderOpen || this.isChillMode || this.isSkyViewMode) return null;
-    if (this._campfireRoastState && this._campfireRoastState.active) {
+    const isSeatedCampfire = Boolean(
+      this.activeSpace === 'public' &&
+      this.isPlayerResting &&
+      !this.restingAtSanctuary &&
+      !this.isUnderwater
+    );
+    if (isSeatedCampfire || (this._campfireRoastState && this._campfireRoastState.active)) {
       return 'marsh';
     }
     const ol = window.Game && window.Game.OceanLounge;
-    if (ol && ol.skipGame && (ol.skipGame.active || ol.skipGame.closingGaugeTimer)) {
+    const isSeatedSkipChair = Boolean(ol && typeof ol.canStoneSkipOnCurrentSeat === 'function' && ol.canStoneSkipOnCurrentSeat());
+    if (isSeatedSkipChair || (ol && ol.skipGame && (ol.skipGame.active || ol.skipGame.closingGaugeTimer))) {
       return 'skip';
     }
     if (this.isOnJellyfishTrampoline === true) {
       return 'jelly';
     }
     return null;
+  }
+
+  _isMinigameActivelyPlaying(kind) {
+    if (kind === 'marsh') {
+      return Boolean(this._campfireRoastState && this._campfireRoastState.active && this._campfireRoastState.phase === 'roasting');
+    }
+    if (kind === 'skip') {
+      const ol = window.Game && window.Game.OceanLounge;
+      return Boolean(ol && ol.skipGame && ol.skipGame.active);
+    }
+    if (kind === 'jelly') {
+      return Boolean(this.isOnJellyfishTrampoline && (this.jellyfishAirActive || (this.jellyfishJumpStage || 0) >= 1));
+    }
+    return false;
   }
 
   _syncMinigameTop5HudUI() {
@@ -19421,13 +19457,23 @@ class OceanMetaverseApp {
     const activeKind = this._getActiveMinigameHudKind();
     if (!activeKind) {
       this._lastMinigameHudKind = null;
+      this._minigameHudManualOverride = false;
+      this._minigameHudWasPlaying = false;
       if (!hud.classList.contains('hidden')) hud.classList.add('hidden');
       return;
     }
 
+    const nowPlaying = this._isMinigameActivelyPlaying(activeKind);
     if (this._lastMinigameHudKind !== activeKind) {
       this._lastMinigameHudKind = activeKind;
-      this._minigameHudCollapsed = true;
+      this._minigameHudManualOverride = false;
+      this._minigameHudWasPlaying = nowPlaying;
+      this._minigameHudCollapsed = nowPlaying;
+    } else {
+      if (!this._minigameHudWasPlaying && nowPlaying && !this._minigameHudManualOverride) {
+        this._minigameHudCollapsed = true;
+      }
+      this._minigameHudWasPlaying = nowPlaying;
     }
 
     if (typeof this._syncSecondBarEmptyState === 'function') {
@@ -19522,9 +19568,27 @@ class OceanMetaverseApp {
       if (!this.isLoggedInAccount()) {
         footerEl.className = 'mg-lb-footer is-guest';
         footerEl.innerHTML = '';
-        footerEl.textContent = isEn
-          ? 'Sign in to register rank & #1 crown'
-          : (isJa ? 'ログインで順位・1位王冠を登録' : '로그인 시 순위·1등 왕관 등록');
+        const guestSpan = document.createElement('span');
+        guestSpan.className = 'mg-lb-guest-text';
+        guestSpan.textContent = isEn
+          ? 'Sign in for rank & crown'
+          : (isJa ? 'ログインで順位・王冠登録' : '로그인 시 순위·왕관 등록');
+        const loginBtn = document.createElement('button');
+        loginBtn.type = 'button';
+        loginBtn.className = 'mg-lb-login-btn title-font';
+        loginBtn.textContent = isEn ? 'Sign in' : (isJa ? 'ログイン' : '로그인');
+        loginBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (this.sound) {
+            this.sound.ensureReady();
+            if (typeof this.sound.playPop === 'function') this.sound.playPop();
+          }
+          if (typeof this.openAccountModal === 'function') {
+            this.openAccountModal('profile', true);
+          }
+        });
+        footerEl.appendChild(guestSpan);
+        footerEl.appendChild(loginBtn);
       } else {
         const mine = lb.myBest && lb.myBest[activeKind];
         if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
@@ -31962,6 +32026,7 @@ class OceanMetaverseApp {
     this._recordMeaningfulFishContext('beach_play');
     this._flushOnlinePoseNow();
     this._syncJellyfishButtonsUI();
+    this._syncMinigameTop5HudUI();
   }
 
   _triggerJellyfishSkyJump() {
