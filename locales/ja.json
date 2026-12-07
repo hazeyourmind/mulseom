@@ -485,7 +485,9 @@
     "zone_beach_front": "ビーチの海",
     "zone_default": "水の島",
     "zone_public_ocean": "みんなの海",
-    "zone_secret_spot": "秘密のスポット"
+    "zone_secret_spot": "秘密のスポット",
+    "zone_mulseom_rider": "ムルソムライダー",
+    "live_mulseom_rider": "ムルソムライダーで水中レース中"
   },
   "friends": {
     "accepted_bubble": "よろしくね！海のフレンドになろう ✨",
@@ -528,7 +530,8 @@
     "sent_desc": "相手が承認すると「海のフレンド」に追加されます。",
     "sent_title": "{name}さんにフレンド申請を送りました",
     "target_guest_desc": "ソーシャルログインしたメンバー同士のみ海のフレンドになれます。",
-    "target_guest_title": "まだログインしていない旅のゲストさんです"
+    "target_guest_title": "まだログインしていない旅のゲストさんです",
+    "rider_busy_toast": "フレンドは現在ムルソムライダーで水中レース中です！"
   },
   "guestbook": {
     "cheer_arrived_live": "{name}さんがあなたのビーチに貝殻の手紙を残しました！（星の砂 +5）",
@@ -1497,6 +1500,7 @@
     "topic_wish": "今日の願いごと",
     "topic_comfort": "やさしい励まし",
     "topic_record": "ふとした記録",
+    "topic_question": "#波の質問",
     "reply_placeholder": "あたたかいひとことの返事を流してみてね（最大80文字）",
     "reply_submit": "返事を流す",
     "reply_sent_note": "あたたかい返事を海へ流して送りました",
@@ -1774,7 +1778,14 @@
     "roast_start_btn": "🔥 串をのせる",
     "roast_step_ok_desc": "続けて黄金ゾーンに挑戦するか、［食べる］で安全に報酬を受け取ろう！",
     "roast_step_ok_title": "第{stage}段階 直火焼き成功！",
-    "roast_stop_btn": "🔥 いま止める！"
+    "roast_stop_btn": "🔥 いま止める！",
+    "marsh_stop_and_eat_btn": "やめて食べる（{n}段）",
+    "marsh_carry_btn": "持ち歩く",
+    "carried_eat_btn": "🍡 マシュマロを食べる",
+    "carried_eat_level_btn": "🍡 {n}段マシュマロを食べる",
+    "marsh_carry_bubble": "{n}段マシュマロを持ってビーチをお散歩～ 🍡",
+    "marsh_carry_toast_title": "{n}段マシュマロを手に持ちました！",
+    "marsh_carry_toast_desc": "ビーチを歩いて自慢してみましょう。右のボタンでいつでも食べられます！"
   },
   "fortune": {
     "badge": "占い師",
@@ -1805,10 +1816,10 @@
   },
   "jelly": {
     "dismount_btn": "降りる",
-    "jump_timing_btn": "タイミングジャンプ！({n}段)",
-    "jump_stage_btn": "ジャンプ ({n}段)",
+    "jump_timing_btn": "タイミングジャンプ！({n}コンボ)",
+    "jump_stage_btn": "ジャンプ ({n}コンボ)",
     "board_title": "大王クラゲトランポリンに搭乗！",
-    "board_desc": "着地の黄金リングに合わせて［ジャンプ］を押すと、最大5段・28mの星雲まで跳び上がれます！",
+    "board_desc": "着地タイミングに合わせてジャンプすると無限コンボに挑戦できます！（5コンボごとに星光ボーナス ✨）",
     "coop_hint": "ダイバー{count}人の合同弾力ボーナス！タイミング判定がさらに広くなりました ✨",
     "jackpot_title": "5段・黄金の星雲タッチ成功！",
     "jackpot_daily_desc": "星の砂 +{stars} · エサ +{food} ({count}/3)",
@@ -1817,7 +1828,12 @@
     "peer_jackpot_toast": "{name}さんがクラゲ5段ジャンプで空の星雲を弾けさせました！（一緒に跳んだダイバーボーナス +5★）",
     "peer_jackpot_watch_toast": "{name}さんがクラゲ5段ジャンプで空の星雲を弾けさせました！",
     "stage_miss_desc": "着地タイミングがずれたため1段目から再スタートします！",
-    "stage_up_bubble": "{n}段スカイジャンプ！"
+    "stage_up_bubble": "{n}コンボジャンプ！",
+    "board_desc_infinite": "着地タイミングに合わせてジャンプすると無限コンボに挑戦できます！（5コンボごとに星光ボーナス ✨）",
+    "combo_milestone_bubble": "✨ {n}コンボ突破！",
+    "combo_milestone_toast_title": "クラゲジャンプ {n}コンボ突破！",
+    "combo_milestone_bonus_desc": "星の砂 +10 · エサ +1（今日の星光ボーナス {count}/3）",
+    "combo_milestone_keep_going": "リズムを保って最高コンボ記録を目指しましょう！"
   },
   "invite": {
     "title": "フレンド招待プレゼント箱",
@@ -3040,5 +3056,22 @@
   },
   "news": {
     "hide_today": "今日はもう表示しない"
+  },
+  "minigame": {
+    "title_marsh": "マシュマロ焼き",
+    "title_skip": "水切り",
+    "title_jelly": "クラゲジャンプ",
+    "hud_top5_header": "{game} TOP 5",
+    "unit_marsh": "{n}段",
+    "unit_skip": "{n}連",
+    "unit_jelly": "{n}コンボ",
+    "title_badge_marsh": "マシュマロ神 · {n}段",
+    "title_badge_skip": "水切り神 · {n}連",
+    "title_badge_jelly": "クラゲジャンプ王 · {n}コンボ",
+    "footer_my_best": "自己ベスト · {rank}位 ({score})",
+    "footer_challenge_first": "自己ベスト · 初記録に挑戦しよう！",
+    "footer_guest_hint": "ログインでランキング・1位称号を登録可能",
+    "new_rank1_toast_title": "新たな{game} 1位に君臨！",
+    "new_rank1_toast_desc": "{score}の最高記録で単独1位称号と黄金の王冠を獲得しました！"
   }
 }

@@ -485,7 +485,9 @@
     "zone_beach_front": "해변 앞바다",
     "zone_default": "물멍섬",
     "zone_public_ocean": "공개 바다",
-    "zone_secret_spot": "비밀 명소"
+    "zone_secret_spot": "비밀 명소",
+    "zone_mulseom_rider": "물섬 라이더",
+    "live_mulseom_rider": "물섬 라이더 수중 경주 중"
   },
   "friends": {
     "accepted_bubble": "반가워요! 우리 바다 친구 해요 ✨",
@@ -528,7 +530,8 @@
     "sent_desc": "상대방이 요청을 수락하면 내 바다 친구 창에 추가됩니다.",
     "sent_title": "{name}님에게 친구 요청을 보냈어요",
     "target_guest_desc": "소셜 로그인 회원끼리만 바다 친구를 맺을 수 있어요.",
-    "target_guest_title": "아직 로그인하지 않은 여행 손님이에요"
+    "target_guest_title": "아직 로그인하지 않은 여행 손님이에요",
+    "rider_busy_toast": "친구가 지금 물섬 라이더 수중 경주 중이에요!"
   },
   "guestbook": {
     "cheer_arrived_live": "{name}님이 내 해변에 조개편지를 남겼어요! (별모래 +5)",
@@ -1497,6 +1500,7 @@
     "topic_wish": "오늘의 소원",
     "topic_comfort": "위로 한마디",
     "topic_record": "그냥 기록",
+    "topic_question": "#질문답변",
     "reply_placeholder": "따뜻한 한마디 답장을 띄워보세요 (최대 80자)",
     "reply_submit": "답장 띄우기",
     "reply_sent_note": "따뜻한 답장을 바다로 띄워 보냈어요",
@@ -1774,7 +1778,14 @@
     "roast_start_btn": "🔥 꼬치 올리기",
     "roast_step_ok_desc": "계속 황금 구간에 도전하거나 [먹기]로 안전하게 보상을 챙겨보세요!",
     "roast_step_ok_title": "{stage}단계 직화 성공!",
-    "roast_stop_btn": "🔥 지금 멈추기!"
+    "roast_stop_btn": "🔥 지금 멈추기!",
+    "marsh_stop_and_eat_btn": "그만하고 먹기 ({n}단)",
+    "marsh_carry_btn": "들고 다니기",
+    "carried_eat_btn": "🍡 마시멜로 먹기",
+    "carried_eat_level_btn": "🍡 {n}단 마시멜로 먹기",
+    "marsh_carry_bubble": "{n}단 마시멜로를 들고 해변 산책 출발~ 🍡",
+    "marsh_carry_toast_title": "{n}단 마시멜로를 손에 들었어요!",
+    "marsh_carry_toast_desc": "해변을 걸어 다니며 자랑해 보세요. 우측 버튼으로 언제든 먹을 수 있어요!"
   },
   "fortune": {
     "badge": "점술사",
@@ -1805,10 +1816,10 @@
   },
   "jelly": {
     "dismount_btn": "내려오기",
-    "jump_timing_btn": "타이밍 점프! ({n}단)",
-    "jump_stage_btn": "점프 ({n}단)",
+    "jump_timing_btn": "타이밍 점프! ({n}콤보)",
+    "jump_stage_btn": "점프 ({n}콤보)",
     "board_title": "대왕 해파리 트램펄린 탑승!",
-    "board_desc": "착지 황금 링에 맞춰 [점프]를 누르면 최대 5단 28m 별구름까지 솟아올라요!",
+    "board_desc": "착지 타이밍에 맞춰 점프를 누르면 무한 콤보에 도전할 수 있어요! (5콤보마다 별빛 보너스 ✨)",
     "coop_hint": "다이버 {count}명 합동 탄성 보너스! 타이밍 판정이 더 여유로워졌어요 ✨",
     "jackpot_title": "5단 황금 별구름 터뜨리기 성공!",
     "jackpot_daily_desc": "별모래 +{stars} · 먹이 +{food} ({count}/3)",
@@ -1817,7 +1828,12 @@
     "peer_jackpot_toast": "{name}님이 해파리 5단 점프로 하늘 별구름을 터뜨렸어요! (함께 뛴 다이버 보너스 +5★)",
     "peer_jackpot_watch_toast": "{name}님이 해파리 5단 점프로 하늘 별구름을 터뜨렸어요!",
     "stage_miss_desc": "착지 타이밍이 어긋나 1단부터 다시 시작해요!",
-    "stage_up_bubble": "{n}단 스카이 점프!"
+    "stage_up_bubble": "{n}콤보 점프!",
+    "board_desc_infinite": "착지 타이밍에 맞춰 점프를 누르면 무한 콤보에 도전할 수 있어요! (5콤보마다 별빛 보너스 ✨)",
+    "combo_milestone_bubble": "✨ {n}콤보 돌파!",
+    "combo_milestone_toast_title": "해파리 점프 {n}콤보 돌파!",
+    "combo_milestone_bonus_desc": "별모래 +10 · 먹이 +1 (오늘 별빛 보너스 {count}/3)",
+    "combo_milestone_keep_going": "리듬을 유지해 최고 콤보 기록에 도전해 보세요!"
   },
   "invite": {
     "title": "친구 초대 선물함",
@@ -1854,5 +1870,22 @@
   },
   "news": {
     "hide_today": "오늘 하루 보지 않기"
+  },
+  "minigame": {
+    "title_marsh": "마시멜로 구이",
+    "title_skip": "물수제비",
+    "title_jelly": "해파리 점프",
+    "hud_top5_header": "{game} TOP 5",
+    "unit_marsh": "{n}단",
+    "unit_skip": "{n}연타",
+    "unit_jelly": "{n}콤보",
+    "title_badge_marsh": "마시멜로 신 · {n}단",
+    "title_badge_skip": "물수제비 신 · {n}연타",
+    "title_badge_jelly": "해파리 점프왕 · {n}콤보",
+    "footer_my_best": "내 최고 · {rank}위 ({score})",
+    "footer_challenge_first": "내 최고 · 첫 기록에 도전해 보세요!",
+    "footer_guest_hint": "로그인 시 순위표·1등 호칭 등록 가능",
+    "new_rank1_toast_title": "새로운 {game} 1위 등극!",
+    "new_rank1_toast_desc": "{score} 최고 기록으로 단독 1위 호칭과 왕관을 획득했어요!"
   }
 }

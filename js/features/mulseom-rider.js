@@ -19,7 +19,7 @@
 
   const TOTAL_SECTORS = 10;
   const MAX_STAT_LEVEL = 50;
-  const STANDARD_STAT_LEVEL = 10;
+  const STANDARD_STAT_LEVEL = 5;
   const MOUNT_COLLISION_RADIUS = 1.46;
   const CHANNEL_SAFE_HALF_W = 8.20;
   const SEABED_RIBBON_HALF_SPAN = 28.0;
@@ -95,6 +95,57 @@
     myBest: { standard: null, tuned: null }
   };
   let lbFetchInFlight = false;
+  const riderMetricCooldowns = new Map();
+
+  function trackRiderMetric(featureKey, cooldownMs) {
+    if (!featureKey) return;
+    try {
+      if (window.Game && typeof window.Game.isAutomatedBotClient === 'function' && window.Game.isAutomatedBotClient()) return;
+      if (window.Game && typeof window.Game.isOperatorAccount === 'function' && window.Game.isOperatorAccount()) return;
+      const now = Date.now();
+      const gap = typeof cooldownMs === 'number' ? cooldownMs : 4000;
+      const prev = Number(riderMetricCooldowns.get(featureKey)) || 0;
+      if (now - prev < gap) return;
+      riderMetricCooldowns.set(featureKey, now);
+
+      const curApp = app || window.oceanApp || null;
+      const base = apiBaseUrl() || ((curApp && typeof curApp._getShellApiBase === 'function') ? curApp._getShellApiBase() : '');
+      if (!base) return;
+
+      let headers = null;
+      if (curApp && typeof curApp._buildShellApiHeaders === 'function') {
+        headers = curApp._buildShellApiHeaders(true);
+      } else {
+        headers = { 'Content-Type': 'application/json' };
+        const anonId = (window.Game && typeof window.Game.getAnonymousId === 'function')
+          ? window.Game.getAnonymousId()
+          : (localStorage.getItem('mulseom_anon_id_v1') || '');
+        if (anonId) headers['X-Anonymous-Id'] = anonId;
+        const tok = getAuthToken();
+        if (tok) headers.Authorization = 'Bearer ' + tok;
+      }
+
+      fetch(base + '/api/metrics/feature', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ feature: featureKey }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  function noteRiderOnlineActivity(flagKey, label) {
+    try {
+      const curApp = app || window.oceanApp || null;
+      const online = curApp && curApp.online;
+      if (online && typeof online._recordExplicitAct === 'function') {
+        online._recordExplicitAct(flagKey, label);
+        if (typeof online._flushForegroundStay === 'function') {
+          online._flushForegroundStay(true, 'rider');
+        }
+      }
+    } catch (e) {}
+  }
 
   // 3D 씬 및 조명·재질 참조
   let riderScene = null;
@@ -181,14 +232,27 @@
   let colDaySun = null;
   let colCaveSun = null;
 
-  // 플레이어 탑승체 & 수중 유체 이펙트
+  // 플레이어 탑승체 & 수중 유체 이펙트 (고정 크기 오브젝트 풀 — 실시간 재질 생성·파괴 제로)
+  const MAX_RIDER_BUBBLE_POOL = 96;
+  const MAX_SHOCKWAVE_RING_POOL = 8;
   let mountRig = null;
   let swimBankPivot = null;
   let fishMeshRoot = null;
   let riderDiver = null;
+  let lastMountBuildSig = '';
   let hydroSlipstreamGroup = null;
   let shockwaveRings = [];
   let bubbleSprites = [];
+  let riderBubblePoolGroup = null;
+  let riderBubblePool = [];
+  let riderBubblePoolCursor = 0;
+  let riderShockwavePoolGroup = null;
+  let riderShockwavePool = [];
+  let riderShockwavePoolCursor = 0;
+  let sunkenShipTimerId = null;
+  let burstVecUp = null;
+  let burstVecRight = null;
+  let burstVecRealUp = null;
   let sharedRingGeo = null;
 
   let race = null;
@@ -384,8 +448,8 @@
     const fR = curveRatio(st.flexibility);
     const sR = curveRatio(st.stamina);
 
-    let maxSpeed = 29.2 + pR * 13.8;             // 순항 시속: 약 105 -> 기본전(10단계) 122 -> 최고 155+
-    let boostSpeed = 44.0 + pR * 18.5;           // 질주 시속: 약 158 -> 기본전(10단계) 182 -> 최고 225+
+    let maxSpeed = 29.2 + pR * 13.8;             // 순항 시속: 약 105 -> 최고 155+
+    let boostSpeed = 44.0 + pR * 18.5;           // 질주 시속: 약 158 -> 최고 225+
     let accelRate = 11.2 + aR * 23.8;            // 초반·감속 후 가속 응답성 대폭 차별화
     let ringSurgeMul = 1.17 + aR * 0.19;         // 공기 물고리 통과 순간 증폭 배율 (+17% ~ +36%)
     let ringSurgeDuration = 1.04 + aR * 0.66;    // 공기 물고리 가속 유지 시간 (1.04초 ~ 1.70초)
@@ -402,6 +466,13 @@
     let chargePerSec = 10.2 + sR * 10.6;         // 평시 물살 충전 속도 (약 9.5초 -> 4.5초 완충)
     let boostDuration = 2.05 + sR * 2.45;        // 수중 질주 지속 시간 (2.05초 -> 4.50초, 2.2배!)
     let ringGaugeGain = 16 + sR * 14;            // 공기 물고리 통과당 게이지 충전량 (+16% ~ +30%)
+
+    // 기본전 전용 표준 속도 조정 (순항 시속 111 · 질주 시속 166 · 지속 2.6초로 차분하게 낮춰 성능전 육성 체감과 명확히 구분)
+    if (!isTuned) {
+      maxSpeed = 30.85;
+      boostSpeed = 46.15;
+      boostDuration = 2.56;
+    }
 
     // 성능전 전용 어종 고유 주행 개성 (갓 성체가 된 초기 단계에서도 어종별 손맛이 즉시 구분되도록 설계)
     if (isTuned && fish) {
@@ -2897,6 +2968,7 @@
       if (e.target === dom.guestModal) dom.guestModal.classList.add('hidden');
     });
     dom.guestLoginBtn.addEventListener('click', () => {
+      trackRiderMetric('rider_guest_login', 3000);
       dom.guestModal.classList.add('hidden');
       if (app && typeof app.openAccountModal === 'function') {
         app.openAccountModal('profile', true);
@@ -3614,84 +3686,35 @@
   }
 
   function ensureSharedTextures(THREE) {
-    if (sharedBubbleTex) return;
-
-    if (app && app.world && app.world._sharedBubbleTex) {
-      sharedBubbleTex = app.world._sharedBubbleTex;
-    } else if (window.Game.createBakedTexture) {
-      sharedBubbleTex = window.Game.createBakedTexture(64, 64, ctx => {
-        const g = ctx.createRadialGradient(24, 22, 3, 32, 32, 29);
-        g.addColorStop(0, 'rgba(255,255,255,0.98)');
-        g.addColorStop(0.45, 'rgba(186,246,255,0.68)');
-        g.addColorStop(0.82, 'rgba(125,225,255,0.28)');
-        g.addColorStop(1, 'rgba(125,225,255,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(32, 32, 29, 0, Math.PI * 2);
-        ctx.fill();
-      });
+    if (!sharedBubbleTex) {
+      if (app && app.world && app.world._sharedBubbleTex) {
+        sharedBubbleTex = app.world._sharedBubbleTex;
+      } else if (window.Game.createBakedTexture) {
+        sharedBubbleTex = window.Game.createBakedTexture(64, 64, ctx => {
+          const g = ctx.createRadialGradient(24, 22, 3, 32, 32, 29);
+          g.addColorStop(0, 'rgba(255,255,255,0.98)');
+          g.addColorStop(0.45, 'rgba(186,246,255,0.68)');
+          g.addColorStop(0.82, 'rgba(125,225,255,0.28)');
+          g.addColorStop(1, 'rgba(125,225,255,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(32, 32, 29, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
     }
 
-    if (app && app.world && app.world._sharedRayTex) {
+    if (!sharedRayTex && app && app.world && app.world._sharedRayTex) {
       sharedRayTex = app.world._sharedRayTex;
     }
 
-    // 평면 천장 수면이나 빛기둥 없이, 단색 파란 벽 느낌을 없앤 깊이감 있는 360도 수중 물결 농담 스카이돔!
-    // 수평선 부근(0.47~0.59)은 안개색(#1f98c4)과 100% 일치시켜 경계선을 없애고, 상공은 깊은 코발트·청록 수심 그라데이션과 은은한 수류 결을 표현!
-    if (window.Game.createBakedTexture) {
-      sharedUnderDomeTex = window.Game.createBakedTexture(1024, 512, (ctx, w, h) => {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0.00, '#06365e');
-        g.addColorStop(0.10, '#0b4f80');
-        g.addColorStop(0.22, '#11699e');
-        g.addColorStop(0.35, '#1882b4');
-        g.addColorStop(0.47, '#1f98c4');
-        g.addColorStop(0.60, '#1f98c4');
-        g.addColorStop(1.00, '#1678a3');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-
-        // 좌우 이음새(0과 w)가 완벽히 맞물리는 2파이 주기 수중 해류·물결 구름 농담 레이어
-        const TAU = Math.PI * 2;
-        const bands = [
-          { yBase: 0.12, amp: 0.022, freq1: 2, freq2: 5, thick: 0.065, col: 'rgba(138, 232, 252, 0.11)' },
-          { yBase: 0.20, amp: 0.026, freq1: 3, freq2: 7, thick: 0.072, col: 'rgba(110, 218, 248, 0.10)' },
-          { yBase: 0.28, amp: 0.020, freq1: 2, freq2: 6, thick: 0.068, col: 'rgba(165, 243, 252, 0.085)' },
-          { yBase: 0.36, amp: 0.015, freq1: 4, freq2: 9, thick: 0.055, col: 'rgba(125, 225, 250, 0.065)' }
-        ];
-        for (let b = 0; b < bands.length; b++) {
-          const bd = bands[b];
-          const stepX = 8;
-          for (let px = 0; px < w; px += stepX) {
-            const ang = (px / w) * TAU;
-            const waveY = (bd.yBase + Math.sin(ang * bd.freq1 + b * 1.3) * bd.amp + Math.cos(ang * bd.freq2 - b * 0.8) * (bd.amp * 0.55)) * h;
-            const bandH = bd.thick * h * (0.75 + 0.25 * Math.sin(ang * 3 + b));
-            const lg = ctx.createLinearGradient(0, waveY - bandH, 0, waveY + bandH);
-            lg.addColorStop(0.0, 'rgba(31, 152, 196, 0)');
-            lg.addColorStop(0.5, bd.col);
-            lg.addColorStop(1.0, 'rgba(31, 152, 196, 0)');
-            ctx.fillStyle = lg;
-            ctx.fillRect(px, waveY - bandH, stepX + 1, bandH * 2);
-          }
-        }
-
-        // 아득한 상공 수중 채광 산란 (인위적인 직선 빛기둥 없이 자연스러운 바다 공간감 부여)
-        const sunGlow = ctx.createRadialGradient(w * 0.5, h * 0.11, 12, w * 0.5, h * 0.15, h * 0.36);
-        sunGlow.addColorStop(0.00, 'rgba(196, 248, 255, 0.22)');
-        sunGlow.addColorStop(0.50, 'rgba(125, 225, 252, 0.09)');
-        sunGlow.addColorStop(1.00, 'rgba(31, 152, 196, 0.00)');
-        ctx.fillStyle = sunGlow;
-        ctx.fillRect(0, 0, w, h);
-      });
-    }
-
-    if (app && app.world && app.world.causticTex) {
+    if (!sharedCausticsTex1 && app && app.world && app.world.causticTex) {
       sharedCausticsTex1 = app.world.causticTex.clone();
       sharedCausticsTex1.wrapS = THREE.RepeatWrapping;
       sharedCausticsTex1.wrapT = THREE.RepeatWrapping;
       sharedCausticsTex1.needsUpdate = true;
     }
-    if (app && app.world && app.world.causticTex2) {
+    if (!sharedCausticsTex2 && app && app.world && app.world.causticTex2) {
       sharedCausticsTex2 = app.world.causticTex2.clone();
       sharedCausticsTex2.wrapS = THREE.RepeatWrapping;
       sharedCausticsTex2.wrapT = THREE.RepeatWrapping;
@@ -3699,75 +3722,81 @@
     }
 
     if (window.Game.createBakedTexture) {
-      // 속이 맑게 비치고 테두리와 초승달 반사광만 영롱하게 맺히는 진짜 수중 유리 공기방울 전용 텍스처!
-      sharedGlassBubbleTex = window.Game.createBakedTexture(64, 64, ctx => {
-        ctx.clearRect(0, 0, 64, 64);
-        const rim = ctx.createRadialGradient(32, 32, 6, 32, 32, 30);
-        rim.addColorStop(0.00, 'rgba(195, 246, 255, 0.04)');
-        rim.addColorStop(0.62, 'rgba(195, 246, 255, 0.09)');
-        rim.addColorStop(0.82, 'rgba(210, 250, 255, 0.48)');
-        rim.addColorStop(0.92, 'rgba(255, 255, 255, 0.86)');
-        rim.addColorStop(1.00, 'rgba(255, 255, 255, 0.0)');
-        ctx.fillStyle = rim;
-        ctx.beginPath();
-        ctx.arc(32, 32, 30, 0, Math.PI * 2);
-        ctx.fill();
+      if (!sharedGlassBubbleTex) {
+        // 속이 맑게 비치고 테두리와 초승달 반사광만 영롱하게 맺히는 진짜 수중 유리 공기방울 전용 텍스처!
+        sharedGlassBubbleTex = window.Game.createBakedTexture(64, 64, ctx => {
+          ctx.clearRect(0, 0, 64, 64);
+          const rim = ctx.createRadialGradient(32, 32, 6, 32, 32, 30);
+          rim.addColorStop(0.00, 'rgba(195, 246, 255, 0.04)');
+          rim.addColorStop(0.62, 'rgba(195, 246, 255, 0.09)');
+          rim.addColorStop(0.82, 'rgba(210, 250, 255, 0.48)');
+          rim.addColorStop(0.92, 'rgba(255, 255, 255, 0.86)');
+          rim.addColorStop(1.00, 'rgba(255, 255, 255, 0.0)');
+          ctx.fillStyle = rim;
+          ctx.beginPath();
+          ctx.arc(32, 32, 30, 0, Math.PI * 2);
+          ctx.fill();
 
-        // 좌상단 영롱한 물방울 초승달 하이라이트
-        ctx.save();
-        ctx.translate(22, 20);
-        ctx.rotate(-0.62);
-        const spec = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 7.5);
-        spec.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-        spec.addColorStop(0.6, 'rgba(240, 253, 255, 0.55)');
-        spec.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = spec;
-        ctx.scale(1.35, 0.72);
-        ctx.beginPath();
-        ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+          // 좌상단 영롱한 물방울 초승달 하이라이트
+          ctx.save();
+          ctx.translate(22, 20);
+          ctx.rotate(-0.62);
+          const spec = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 7.5);
+          spec.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+          spec.addColorStop(0.6, 'rgba(240, 253, 255, 0.55)');
+          spec.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = spec;
+          ctx.scale(1.35, 0.72);
+          ctx.beginPath();
+          ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
 
-        // 우하단 은은한 에메랄드 수면 반사광
-        const botGlow = ctx.createRadialGradient(41, 43, 1, 41, 43, 8);
-        botGlow.addColorStop(0, 'rgba(153, 246, 228, 0.46)');
-        botGlow.addColorStop(1, 'rgba(153, 246, 228, 0)');
-        ctx.fillStyle = botGlow;
-        ctx.beginPath();
-        ctx.arc(41, 43, 8, 0, Math.PI * 2);
-        ctx.fill();
-      });
+          // 우하단 은은한 에메랄드 수면 반사광
+          const botGlow = ctx.createRadialGradient(41, 43, 1, 41, 43, 8);
+          botGlow.addColorStop(0, 'rgba(153, 246, 228, 0.46)');
+          botGlow.addColorStop(1, 'rgba(153, 246, 228, 0)');
+          ctx.fillStyle = botGlow;
+          ctx.beginPath();
+          ctx.arc(41, 43, 8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
 
-      // 엔젤링(공기 물고리) 주변을 부드럽게 감싸는 수막 윤슬 아우라 텍스처
-      sharedAngelHaloTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
-        ctx.clearRect(0, 0, w, h);
-        const cx = w * 0.5;
-        const cy = h * 0.5;
-        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.49);
-        g.addColorStop(0.00, 'rgba(186, 248, 255, 0.00)');
-        g.addColorStop(0.46, 'rgba(186, 248, 255, 0.05)');
-        g.addColorStop(0.62, 'rgba(165, 243, 252, 0.34)');
-        g.addColorStop(0.67, 'rgba(255, 255, 255, 0.62)');
-        g.addColorStop(0.74, 'rgba(125, 211, 252, 0.28)');
-        g.addColorStop(0.88, 'rgba(94, 234, 212, 0.07)');
-        g.addColorStop(1.00, 'rgba(94, 234, 212, 0.00)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      });
+      if (!sharedAngelHaloTex) {
+        // 엔젤링(공기 물고리) 주변을 부드럽게 감싸는 수막 윤슬 아우라 텍스처
+        sharedAngelHaloTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          const cx = w * 0.5;
+          const cy = h * 0.5;
+          const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.49);
+          g.addColorStop(0.00, 'rgba(186, 248, 255, 0.00)');
+          g.addColorStop(0.46, 'rgba(186, 248, 255, 0.05)');
+          g.addColorStop(0.62, 'rgba(165, 243, 252, 0.34)');
+          g.addColorStop(0.67, 'rgba(255, 255, 255, 0.62)');
+          g.addColorStop(0.74, 'rgba(125, 211, 252, 0.28)');
+          g.addColorStop(0.88, 'rgba(94, 234, 212, 0.07)');
+          g.addColorStop(1.00, 'rgba(94, 234, 212, 0.00)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        });
+      }
 
-      sharedSlipstreamTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
-        ctx.clearRect(0, 0, w, h);
-        for (let i = 0; i < 14; i++) {
-          const x = (i / 14) * w;
-          const lg = ctx.createLinearGradient(0, 0, 0, h);
-          lg.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
-          lg.addColorStop(0.28, i % 2 === 0 ? 'rgba(224, 250, 254, 0.72)' : 'rgba(153, 246, 228, 0.62)');
-          lg.addColorStop(0.82, 'rgba(56, 189, 248, 0.18)');
-          lg.addColorStop(1.0, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = lg;
-          ctx.fillRect(x, 0, i % 2 === 0 ? 3.5 : 2.0, h);
-        }
-      }, { repeat: true });
+      if (!sharedSlipstreamTex) {
+        sharedSlipstreamTex = window.Game.createBakedTexture(128, 128, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          for (let i = 0; i < 14; i++) {
+            const x = (i / 14) * w;
+            const lg = ctx.createLinearGradient(0, 0, 0, h);
+            lg.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+            lg.addColorStop(0.28, i % 2 === 0 ? 'rgba(224, 250, 254, 0.72)' : 'rgba(153, 246, 228, 0.62)');
+            lg.addColorStop(0.82, 'rgba(56, 189, 248, 0.18)');
+            lg.addColorStop(1.0, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = lg;
+            ctx.fillRect(x, 0, i % 2 === 0 ? 3.5 : 2.0, h);
+          }
+        }, { repeat: true });
+      }
     }
   }
 
@@ -4046,7 +4075,125 @@
     riderScene.add(mountRig);
 
     buildHydroSlipstreamEffects(THREE);
+    initRiderEffectPools(THREE);
     scheduleLightRiderPrewarm();
+  }
+
+  function initRiderEffectPools(THREE) {
+    if (!riderScene) return;
+    if (!burstVecUp) {
+      burstVecUp = new THREE.Vector3(0, 1, 0);
+      burstVecRight = new THREE.Vector3();
+      burstVecRealUp = new THREE.Vector3();
+    }
+
+    riderBubblePoolGroup = new THREE.Group();
+    riderScene.add(riderBubblePoolGroup);
+    riderBubblePool = new Array(MAX_RIDER_BUBBLE_POOL);
+    riderBubblePoolCursor = 0;
+    const defaultBubbleMap = sharedGlassBubbleTex || sharedBubbleTex || null;
+    for (let i = 0; i < MAX_RIDER_BUBBLE_POOL; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: defaultBubbleMap,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      riderBubblePoolGroup.add(sp);
+      riderBubblePool[i] = {
+        active: false,
+        sprite: sp,
+        mat,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        baseOpacity: 0.75
+      };
+    }
+    bubbleSprites = riderBubblePool;
+
+    riderShockwavePoolGroup = new THREE.Group();
+    riderScene.add(riderShockwavePoolGroup);
+    riderShockwavePool = new Array(MAX_SHOCKWAVE_RING_POOL);
+    riderShockwavePoolCursor = 0;
+    const ringGeo = sharedAngelTorusGeo || sharedRingGeo;
+    for (let i = 0; i < MAX_SHOCKWAVE_RING_POOL; i++) {
+      const mat = createAngelRingShaderMaterial(THREE, i * 0.785, 0.85);
+      const mesh = new THREE.Mesh(ringGeo, mat);
+      mesh.visible = false;
+      riderShockwavePoolGroup.add(mesh);
+      riderShockwavePool[i] = {
+        active: false,
+        mesh,
+        mat,
+        isShaderRing: true,
+        life: 0,
+        maxLife: 0.52,
+        growRate: 3.6
+      };
+    }
+    shockwaveRings = riderShockwavePool;
+  }
+
+  function resetRiderEffectPools() {
+    for (let i = 0; i < riderBubblePool.length; i++) {
+      const b = riderBubblePool[i];
+      if (!b) continue;
+      b.active = false;
+      b.life = 0;
+      if (b.sprite) b.sprite.visible = false;
+    }
+    for (let i = 0; i < riderShockwavePool.length; i++) {
+      const r = riderShockwavePool[i];
+      if (!r) continue;
+      r.active = false;
+      r.life = 0;
+      if (r.mesh) r.mesh.visible = false;
+    }
+  }
+
+  function emitRiderBubble(texMap, colorHex, opacityVal, sz, px, py, pz, vx, vy, vz, life) {
+    if (!riderScene || riderBubblePool.length === 0) return;
+    const len = riderBubblePool.length;
+    let picked = null;
+    let oldestSlot = riderBubblePool[0];
+    let minLife = Infinity;
+    for (let k = 0; k < len; k++) {
+      const idx = (riderBubblePoolCursor + k) % len;
+      const slot = riderBubblePool[idx];
+      if (!slot.active) {
+        picked = slot;
+        riderBubblePoolCursor = (idx + 1) % len;
+        break;
+      }
+      if (slot.life < minLife) {
+        minLife = slot.life;
+        oldestSlot = slot;
+      }
+    }
+    if (!picked) {
+      picked = oldestSlot;
+      riderBubblePoolCursor = (riderBubblePoolCursor + 1) % len;
+    }
+    picked.active = true;
+    picked.vx = vx;
+    picked.vy = vy;
+    picked.vz = vz;
+    picked.life = life;
+    picked.baseOpacity = opacityVal;
+    if (texMap && picked.mat.map !== texMap) {
+      picked.mat.map = texMap;
+      picked.mat.needsUpdate = true;
+    }
+    picked.mat.color.setHex(colorHex);
+    picked.mat.opacity = opacityVal;
+    picked.sprite.scale.set(sz, sz, 1);
+    picked.sprite.position.set(px, py, pz);
+    picked.sprite.visible = true;
   }
 
   // 전체 씬의 컬링을 강제로 끄지 않고 다음 유휴 프레임에 가볍게 1회만 셰이더를 컴파일하여 진입 버벅임 원천 차단!
@@ -5060,7 +5207,11 @@
         if (w.sunkenShip && w.sunkenShip.group) {
           placeSunkenShipClone();
         } else {
-          setTimeout(placeSunkenShipClone, 260);
+          if (sunkenShipTimerId) clearTimeout(sunkenShipTimerId);
+          sunkenShipTimerId = setTimeout(() => {
+            sunkenShipTimerId = null;
+            placeSunkenShipClone();
+          }, 260);
         }
       }
 
@@ -5616,47 +5767,43 @@
   }
 
   function spawnAngelRingBurstBubbles(centerPos, ringNormal) {
-    if (!riderScene || !window.THREE) return;
+    if (!riderScene || !window.THREE || riderBubblePool.length === 0) return;
     const THREE = window.THREE;
-    const up = new THREE.Vector3(0, 1, 0);
-    const right = new THREE.Vector3().crossVectors(ringNormal, up);
-    if (right.lengthSq() < 0.001) right.set(1, 0, 0);
-    right.normalize();
-    const realUp = new THREE.Vector3().crossVectors(right, ringNormal).normalize();
+    if (!burstVecUp) {
+      burstVecUp = new THREE.Vector3(0, 1, 0);
+      burstVecRight = new THREE.Vector3();
+      burstVecRealUp = new THREE.Vector3();
+    }
+    burstVecUp.set(0, 1, 0);
+    burstVecRight.crossVectors(ringNormal, burstVecUp);
+    if (burstVecRight.lengthSq() < 0.001) burstVecRight.set(1, 0, 0);
+    burstVecRight.normalize();
+    burstVecRealUp.crossVectors(burstVecRight, ringNormal).normalize();
 
+    const texMap = sharedGlassBubbleTex || sharedBubbleTex || null;
     const count = 18;
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.25;
       const rad = 1.85 + Math.random() * 0.45;
-      const mat = new THREE.SpriteMaterial({
-        map: sharedGlassBubbleTex || sharedBubbleTex || null,
-        color: i % 2 === 0 ? 0xffffff : 0xa5f3fc,
-        transparent: true,
-        opacity: 0.90,
-        depthWrite: false
-      });
-      const sp = new THREE.Sprite(mat);
       const sz = 0.18 + Math.random() * 0.18;
-      sp.scale.set(sz, sz, 1);
 
-      const rx = right.x * Math.cos(ang) + realUp.x * Math.sin(ang);
-      const ry = right.y * Math.cos(ang) + realUp.y * Math.sin(ang);
-      const rz = right.z * Math.cos(ang) + realUp.z * Math.sin(ang);
-      sp.position.set(
+      const rx = burstVecRight.x * Math.cos(ang) + burstVecRealUp.x * Math.sin(ang);
+      const ry = burstVecRight.y * Math.cos(ang) + burstVecRealUp.y * Math.sin(ang);
+      const rz = burstVecRight.z * Math.cos(ang) + burstVecRealUp.z * Math.sin(ang);
+      const outSpd = 3.2 + Math.random() * 2.6;
+      emitRiderBubble(
+        texMap,
+        i % 2 === 0 ? 0xffffff : 0xa5f3fc,
+        0.90,
+        sz,
         centerPos.x + rx * rad,
         centerPos.y + ry * rad,
-        centerPos.z + rz * rad
+        centerPos.z + rz * rad,
+        rx * outSpd + ringNormal.x * 4.5,
+        ry * outSpd + 1.15,
+        rz * outSpd + ringNormal.z * 4.5,
+        0.56 + Math.random() * 0.18
       );
-      riderScene.add(sp);
-      const outSpd = 3.2 + Math.random() * 2.6;
-      bubbleSprites.push({
-        sprite: sp,
-        vx: rx * outSpd + ringNormal.x * 4.5,
-        vy: ry * outSpd + 1.15,
-        vz: rz * outSpd + ringNormal.z * 4.5,
-        life: 0.56 + Math.random() * 0.18,
-        baseOpacity: 0.90
-      });
     }
   }
 
@@ -7015,31 +7162,47 @@
     mountRig.add(hydroSlipstreamGroup);
   }
 
-  // 수중 질주(부스터) 발동 시 유체 굴절 셰이더 기반의 입체 물결 파문 고리 생성!
+  // 수중 질주(부스터) 발동 시 유체 굴절 셰이더 기반의 입체 물결 파문 고리 생성! (고정 8슬롯 풀 재사용)
   function spawnShockwaveBubbleRing(pos, yaw, colorHex = 0x7dd3fc, scaleMul = 1.0) {
-    if (!riderScene || !window.THREE) return;
-    const THREE = window.THREE;
-    const geo = sharedAngelTorusGeo || sharedRingGeo;
-    if (!geo) return;
-    const mat = createAngelRingShaderMaterial(THREE, Math.random() * 6.28, 0.85);
-    const ring = new THREE.Mesh(geo, mat);
-    ring.position.set(pos.x - Math.sin(yaw) * 0.65, pos.y + 0.12, pos.z - Math.cos(yaw) * 0.65);
-    ring.rotation.y = yaw;
-    ring.scale.setScalar(0.38 * scaleMul);
-    riderScene.add(ring);
-    shockwaveRings.push({
-      mesh: ring,
-      isShaderRing: true,
-      life: 0.52,
-      maxLife: 0.52,
-      growRate: 3.6 * scaleMul
-    });
+    if (!riderScene || riderShockwavePool.length === 0) return;
+    const len = riderShockwavePool.length;
+    let slot = null;
+    let oldest = riderShockwavePool[0];
+    let minLife = Infinity;
+    for (let k = 0; k < len; k++) {
+      const idx = (riderShockwavePoolCursor + k) % len;
+      const cur = riderShockwavePool[idx];
+      if (!cur.active) {
+        slot = cur;
+        riderShockwavePoolCursor = (idx + 1) % len;
+        break;
+      }
+      if (cur.life < minLife) {
+        minLife = cur.life;
+        oldest = cur;
+      }
+    }
+    if (!slot) {
+      slot = oldest;
+      riderShockwavePoolCursor = (riderShockwavePoolCursor + 1) % len;
+    }
+    slot.active = true;
+    slot.life = 0.52;
+    slot.maxLife = 0.52;
+    slot.growRate = 3.6 * scaleMul;
+    if (slot.mat && slot.mat.uniforms) {
+      slot.mat.uniforms.uPhase.value = Math.random() * 6.28;
+      slot.mat.uniforms.uOpacityMul.value = 0.85;
+    }
+    slot.mesh.position.set(pos.x - Math.sin(yaw) * 0.65, pos.y + 0.12, pos.z - Math.cos(yaw) * 0.65);
+    slot.mesh.rotation.set(0, yaw, 0);
+    slot.mesh.scale.setScalar(0.38 * scaleMul);
+    slot.mesh.visible = true;
   }
 
   // 수중 질주(부스터) 중 양쪽 지느러미·꼬리 끝에서 나선형(더블 헬릭스)으로 휘감기며 뿜어져 나오는 유리 물방울 소용돌이!
   function spawnHelixBoostBubbles(pos, yaw, pitch, elapsed, isFullBoost) {
-    if (!riderScene || !window.THREE) return;
-    const THREE = window.THREE;
+    if (!riderScene || riderBubblePool.length === 0) return;
     const fwdX = Math.sin(yaw);
     const fwdZ = Math.cos(yaw);
     const rightX = Math.cos(yaw);
@@ -7048,103 +7211,77 @@
     const strands = isFullBoost ? 2 : 1;
     const helixR = isFullBoost ? 0.68 : 0.45;
     const spinSpeed = isFullBoost ? 17.5 : 12.0;
+    const texMap = sharedGlassBubbleTex || sharedBubbleTex || null;
+    const op = isFullBoost ? 0.82 : 0.58;
+    const life = isFullBoost ? 0.48 : 0.34;
 
     for (let s = 0; s < strands; s++) {
       const ang = elapsed * spinSpeed + s * Math.PI;
       const localX = Math.cos(ang) * helixR;
       const localY = Math.sin(ang) * helixR * 0.78;
-
-      const mat = new THREE.SpriteMaterial({
-        map: sharedGlassBubbleTex || sharedBubbleTex || null,
-        color: s === 0 ? 0x99f6e4 : 0xe0fafe,
-        transparent: true,
-        opacity: isFullBoost ? 0.82 : 0.58,
-        depthWrite: false
-      });
-      const sp = new THREE.Sprite(mat);
       const sz = (isFullBoost ? 0.18 : 0.13) + Math.random() * 0.12;
-      sp.scale.set(sz, sz, 1);
-
-      sp.position.set(
-        pos.x - fwdX * 1.05 + rightX * localX,
-        pos.y + 0.08 + localY + Math.sin(pitch) * 0.4,
-        pos.z - fwdZ * 1.05 + rightZ * localX
-      );
-      riderScene.add(sp);
-
-      // 접선 방향 회전력 + 부력 상승으로 아름다운 스크류 물방울 궤적 유지!
       const tangX = -Math.sin(ang) * 1.35;
       const tangY = Math.cos(ang) * 1.05;
-      bubbleSprites.push({
-        sprite: sp,
-        vx: rightX * tangX - fwdX * 1.8,
-        vy: tangY + 0.55,
-        vz: rightZ * tangX - fwdZ * 1.8,
-        life: isFullBoost ? 0.48 : 0.34,
-        baseOpacity: isFullBoost ? 0.82 : 0.58
-      });
+      emitRiderBubble(
+        texMap,
+        s === 0 ? 0x99f6e4 : 0xe0fafe,
+        op,
+        sz,
+        pos.x - fwdX * 1.05 + rightX * localX,
+        pos.y + 0.08 + localY + Math.sin(pitch) * 0.4,
+        pos.z - fwdZ * 1.05 + rightZ * localX,
+        rightX * tangX - fwdX * 1.8,
+        tangY + 0.55,
+        rightZ * tangX - fwdZ * 1.8,
+        life
+      );
     }
   }
 
   function spawnSwimBubbles(pos, yaw, roll, count, isBoost, isCarving) {
-    if (!riderScene || !window.THREE) return;
-    const THREE = window.THREE;
+    if (!riderScene || riderBubblePool.length === 0) return;
     const sinY = Math.sin(yaw);
     const cosY = Math.cos(yaw);
+    const texMap = sharedGlassBubbleTex || sharedBubbleTex || null;
     for (let i = 0; i < count; i++) {
       const finTip = isCarving ? ((i % 2 === 0 ? 1 : -1) * 0.68) : ((Math.random() - 0.5) * 0.55);
-      const mat = new THREE.SpriteMaterial({
-        map: sharedGlassBubbleTex || sharedBubbleTex || null,
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.48,
-        depthWrite: false
-      });
-      const sp = new THREE.Sprite(mat);
       const sz = 0.11 + Math.random() * 0.09;
-      sp.scale.set(sz, sz, 1);
-      sp.position.set(
+      emitRiderBubble(
+        texMap,
+        0xffffff,
+        0.48,
+        sz,
         pos.x - sinY * 1.15 + cosY * finTip,
         pos.y + Math.sin(roll) * finTip * 0.3 + (Math.random() - 0.4) * 0.24,
-        pos.z - cosY * 1.15 - sinY * finTip
+        pos.z - cosY * 1.15 - sinY * finTip,
+        (Math.random() - 0.5) * 0.32,
+        0.55 + Math.random() * 0.65,
+        (Math.random() - 0.5) * 0.32,
+        0.34
       );
-      riderScene.add(sp);
-      bubbleSprites.push({
-        sprite: sp,
-        vx: (Math.random() - 0.5) * 0.32,
-        vy: 0.55 + Math.random() * 0.65,
-        vz: (Math.random() - 0.5) * 0.32,
-        life: 0.34,
-        baseOpacity: 0.48
-      });
     }
   }
 
   function spawnWallSplashBubbles(pos, count = 10) {
-    if (!riderScene || !window.THREE) return;
-    const THREE = window.THREE;
+    if (!riderScene || riderBubblePool.length === 0) return;
+    const texMap = sharedBubbleTex || sharedGlassBubbleTex || null;
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: sharedBubbleTex || null,
-        color: 0xe0fafe,
-        transparent: true,
-        opacity: 0.82,
-        depthWrite: false
-      });
-      const sp = new THREE.Sprite(mat);
       const sz = 0.20 + Math.random() * 0.20;
-      sp.scale.set(sz, sz, 1);
-      sp.position.copy(pos);
       const a = Math.random() * Math.PI * 2;
       const spd = 2.4 + Math.random() * 4.0;
-      riderScene.add(sp);
-      bubbleSprites.push({
-        sprite: sp,
-        vx: Math.cos(a) * spd,
-        vy: 0.8 + Math.random() * 2.8,
-        vz: Math.sin(a) * spd,
-        life: 0.44 + Math.random() * 0.16
-      });
+      emitRiderBubble(
+        texMap,
+        0xe0fafe,
+        0.82,
+        sz,
+        pos.x,
+        pos.y,
+        pos.z,
+        Math.cos(a) * spd,
+        0.8 + Math.random() * 2.8,
+        Math.sin(a) * spd,
+        0.44 + Math.random() * 0.16
+      );
     }
   }
 
@@ -7216,37 +7353,39 @@
   }
 
   function updateEffectsAndParticles(dt, elapsed) {
-    for (let i = shockwaveRings.length - 1; i >= 0; i--) {
-      const r = shockwaveRings[i];
+    for (let i = 0; i < riderShockwavePool.length; i++) {
+      const r = riderShockwavePool[i];
+      if (!r || !r.active) continue;
       r.life -= dt;
       if (r.life <= 0) {
-        if (r.mesh.parent) r.mesh.parent.remove(r.mesh);
-        r.mesh.material.dispose();
-        shockwaveRings.splice(i, 1);
+        r.active = false;
+        r.life = 0;
+        r.mesh.visible = false;
       } else {
         r.mesh.scale.setScalar(r.mesh.scale.x + r.growRate * dt);
         const fade = clamp(r.life / r.maxLife, 0, 1);
-        if (r.isShaderRing && r.mesh.material.uniforms) {
-          r.mesh.material.uniforms.uOpacityMul.value = fade * 0.85;
-        } else {
+        if (r.isShaderRing && r.mat && r.mat.uniforms) {
+          r.mat.uniforms.uOpacityMul.value = fade * 0.85;
+        } else if (r.mesh.material) {
           r.mesh.material.opacity = fade * 0.65;
         }
       }
     }
 
-    for (let i = bubbleSprites.length - 1; i >= 0; i--) {
-      const b = bubbleSprites[i];
+    for (let i = 0; i < riderBubblePool.length; i++) {
+      const b = riderBubblePool[i];
+      if (!b || !b.active) continue;
       b.life -= dt;
       if (b.life <= 0) {
-        if (b.sprite.parent) b.sprite.parent.remove(b.sprite);
-        b.sprite.material.dispose();
-        bubbleSprites.splice(i, 1);
+        b.active = false;
+        b.life = 0;
+        b.sprite.visible = false;
       } else {
         b.sprite.position.x += b.vx * dt;
         b.sprite.position.y += b.vy * dt;
         b.sprite.position.z += b.vz * dt;
         const maxOp = b.baseOpacity || 0.75;
-        b.sprite.material.opacity = clamp(b.life * 2.2, 0, maxOp);
+        b.mat.opacity = clamp(b.life * 2.2, 0, maxOp);
       }
     }
 
@@ -7350,12 +7489,51 @@
   // ---------------------------------------------------------------------------
   // 내 물고기 + 내 다이버 캐릭터 탑승 모델 조립 (정품 파스텔 림 셰이더 100% 보존 -> 첫 0.0초부터 얼굴 화사함 유지!)
   // ---------------------------------------------------------------------------
+  function computeMountBuildSig(fishData) {
+    const pCfg = (app && app.player && app.player.config) ? app.player.config : {};
+    const charPart = [
+      pCfg.skin || '',
+      pCfg.hairStyle || '',
+      pCfg.hairColor || '',
+      pCfg.eyeStyle || '',
+      pCfg.outfit || '',
+      pCfg.headgear || '',
+      pCfg.floatie || ''
+    ].join('|');
+    if (!fishData) return `none::${charPart}`;
+    const fishPart = [
+      fishData.id || '',
+      fishData.species || '',
+      fishData.primary || fishData.color1 || '',
+      fishData.secondary || fishData.color2 || '',
+      fishData.accent || fishData.color3 || '',
+      fishData.pattern || '',
+      fishData.finStyle || '',
+      fishData.accessory || fishData.acc || '',
+      fishData.eyeType || ''
+    ].join('|');
+    return `${fishPart}::${charPart}`;
+  }
+
   function rebuildMountVisuals(fishData) {
     ensureRider3DScene();
     const THREE = window.THREE;
+    const nextSig = computeMountBuildSig(fishData);
+    const hasValidExisting = fishData
+      ? Boolean(fishMeshRoot && riderDiver && riderDiver.group && riderDiver.group.parent === swimBankPivot)
+      : Boolean(!fishMeshRoot && riderDiver && riderDiver.group && riderDiver.group.parent === swimBankPivot);
+    if (lastMountBuildSig === nextSig && hasValidExisting) {
+      swimBankPivot.rotation.set(0, 0, 0);
+      syncMountVisibilityByCamera();
+      return;
+    }
 
     if (fishMeshRoot && app && app.world && typeof app.world.disposeCustomFishMesh === 'function') {
+      if (fishMeshRoot.parent) fishMeshRoot.parent.remove(fishMeshRoot);
       try { app.world.disposeCustomFishMesh(fishMeshRoot); } catch (e) {}
+    }
+    if (riderDiver && riderDiver.group && riderDiver.group.parent) {
+      riderDiver.group.parent.remove(riderDiver.group);
     }
     while (swimBankPivot.children.length > 0) {
       swimBankPivot.remove(swimBankPivot.children[0]);
@@ -7363,6 +7541,7 @@
     swimBankPivot.rotation.set(0, 0, 0);
     fishMeshRoot = null;
     riderDiver = null;
+    lastMountBuildSig = nextSig;
 
     if (!fishData) {
       if (window.Game && typeof window.Game.CuteCharacter === 'function') {
@@ -7681,6 +7860,7 @@
     if (!app && window.oceanApp) app = window.oceanApp;
     ensureDOM();
     if (!isMemberLoggedIn()) {
+      trackRiderMetric('rider_guest_prompt', 5000);
       dom.guestModal.classList.remove('hidden');
       if (app && app.sound && typeof app.sound.playPop === 'function') {
         app.sound.playPop();
@@ -7704,24 +7884,36 @@
       if (typeof app.closeCreatureObservePanel === 'function') {
         try { app.closeCreatureObservePanel(true); } catch (e) {}
       }
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._stopStoneSkip === 'function') {
+        try { window.Game.OceanLounge._stopStoneSkip(true); } catch (e) {}
+      }
+      if (typeof app.clearCarriedMarshmallow === 'function') {
+        try { app.clearCarriedMarshmallow(true); } catch (e) {}
+      }
+      if (app.isPlayerResting && typeof app._standUpFromHotSpring === 'function') {
+        try { app._standUpFromHotSpring(false); } catch (e) {}
+      }
+      if (app.isLyingOnTowel && typeof app.toggleBeachTowelRest === 'function') {
+        try { app.toggleBeachTowelRest(true, true); } catch (e) {}
+      }
+      if (app.isOnJellyfishTrampoline && typeof app.dismountJellyfishTrampoline === 'function') {
+        try { app.dismountJellyfishTrampoline(true, true); } catch (e) {}
+      }
       prevSpaceBeforeOpen = app.activeSpace || 'public';
       app.isMulseomRiderOpen = true;
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        try { app._syncMinigameTop5HudUI(); } catch (e) {}
+      }
       if (app.sound && typeof app.sound.setMulseomRiderMode === 'function') {
         try { app.sound.setMulseomRiderMode(true); } catch (e) {}
       }
       _ensureRiderBgmLifecycle();
       preloadRiderBgmAssets();
-      if (app.online && typeof app.online.sendPose === 'function' && app.playerPos) {
-        try {
-          app.online.sendPose({
-            x: app.playerPos.x,
-            y: app.playerPos.y,
-            z: app.playerPos.z,
-            ry: app.playerRotY || 0,
-            space: 'mulseom_rider',
-            lastAction: '[물섬 라이더] 수중 경주 도전'
-          });
-        } catch (e) {}
+      if (typeof app._flushOnlinePoseNow === 'function') {
+        try { app._flushOnlinePoseNow(); } catch (e) {}
+      }
+      if (app.online && typeof app.online.updateProfile === 'function') {
+        try { app.online.updateProfile({ space: 'mulseom_rider' }); } catch (e) {}
       }
     }
 
@@ -7741,6 +7933,8 @@
 
     fetchLeaderboard();
     enterLobbyState();
+    trackRiderMetric('rider_lobby_open', 10000);
+    noteRiderOnlineActivity('riderLobby', '물섬 라이더 대기실 입장');
     syncAndOpenNoAdultPromptIfNeeded();
   }
 
@@ -7770,6 +7964,7 @@
       dom.noAdultDesc.textContent = '내 해변에서 아기 물고기를 만나 성체까지 다 키우면 등에 타고 달릴 수 있어요. 물고기를 키우러 갈까요?';
     }
     dom.noAdultModal.classList.remove('hidden');
+    trackRiderMetric('rider_no_adult', 15000);
   }
 
   function goGrowMyFishFromRider() {
@@ -7814,6 +8009,307 @@
     }
   }
 
+  function disposeRider3DSceneOnClose() {
+    if (wildMarineBuildRaf) {
+      cancelAnimationFrame(wildMarineBuildRaf);
+      wildMarineBuildRaf = 0;
+    }
+    if (sunkenShipTimerId) {
+      clearTimeout(sunkenShipTimerId);
+      sunkenShipTimerId = null;
+    }
+    if (sectionToastTimer) {
+      clearTimeout(sectionToastTimer);
+      sectionToastTimer = null;
+    }
+
+    if (minimapStaticCanvas) {
+      minimapStaticCanvas.width = 0;
+      minimapStaticCanvas.height = 0;
+      minimapStaticCanvas = null;
+    }
+
+    if (!riderScene) {
+      riderPrewarmedOnce = false;
+      sunkenShipPlaced = false;
+      wildMarinePendingIdx = 0;
+      lastMountBuildSig = '';
+      return;
+    }
+
+    // 1) 커스텀 단짝 물고기 안전 해제 및 공유 캐릭터·야생 해양 생물 그룹을 씬에서 선분리(절대 공유 리소스 파괴 금지!)
+    if (fishMeshRoot) {
+      if (fishMeshRoot.parent) fishMeshRoot.parent.remove(fishMeshRoot);
+      if (app && app.world && typeof app.world.disposeCustomFishMesh === 'function') {
+        try { app.world.disposeCustomFishMesh(fishMeshRoot); } catch (e) {}
+      }
+      fishMeshRoot = null;
+    }
+    if (riderDiver && riderDiver.group) {
+      if (riderDiver.group.parent) riderDiver.group.parent.remove(riderDiver.group);
+    }
+    riderDiver = null;
+
+    // 2) 메인 해변(app.scene / app.world / app.creaturesMgr)이 보유·참조 중인 모든 지오메트리·재질·텍스처 보호 집합 구축
+    const protectedGeos = new Set();
+    const protectedMats = new Set();
+    const protectedTexs = new Set();
+
+    const registerTexFromMat = (m) => {
+      if (!m) return;
+      const texKeys = ['map', 'bumpMap', 'normalMap', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap'];
+      for (let i = 0; i < texKeys.length; i++) {
+        const t = m[texKeys[i]];
+        if (t && t.isTexture) protectedTexs.add(t);
+      }
+    };
+    const registerProtectedMat = (m) => {
+      if (!m) return;
+      protectedMats.add(m);
+      registerTexFromMat(m);
+    };
+    const collectProtectedTree = (root) => {
+      if (!root || typeof root.traverse !== 'function') return;
+      root.traverse(n => {
+        if (!n) return;
+        if (n.geometry) protectedGeos.add(n.geometry);
+        if (n.isSkinnedMesh && n.skeleton && n.skeleton.boneTexture) {
+          protectedTexs.add(n.skeleton.boneTexture);
+        }
+        if (n.material) {
+          if (Array.isArray(n.material)) {
+            for (let i = 0; i < n.material.length; i++) registerProtectedMat(n.material[i]);
+          } else {
+            registerProtectedMat(n.material);
+          }
+        }
+      });
+    };
+
+    if (app && app.scene) {
+      collectProtectedTree(app.scene);
+    }
+    const w = app && app.world;
+    if (w) {
+      if (w._geos && typeof w._geos === 'object') {
+        Object.values(w._geos).forEach(g => { if (g) protectedGeos.add(g); });
+      }
+      if (w._matCache && typeof w._matCache.forEach === 'function') {
+        w._matCache.forEach(m => registerProtectedMat(m));
+      }
+      if (w._contactShadowGeoCache && typeof w._contactShadowGeoCache.forEach === 'function') {
+        w._contactShadowGeoCache.forEach(g => { if (g) protectedGeos.add(g); });
+      }
+      if (w._contactShadowMatCache && typeof w._contactShadowMatCache.forEach === 'function') {
+        w._contactShadowMatCache.forEach(m => registerProtectedMat(m));
+      }
+      Object.values(w).forEach(val => {
+        if (!val || typeof val !== 'object') return;
+        if (val.isTexture) {
+          protectedTexs.add(val);
+        } else if (val.isBufferGeometry) {
+          protectedGeos.add(val);
+        } else if (val.isMaterial) {
+          registerProtectedMat(val);
+        }
+      });
+      if (w.underDomeMapByMood && typeof w.underDomeMapByMood === 'object') {
+        Object.values(w.underDomeMapByMood).forEach(t => { if (t && t.isTexture) protectedTexs.add(t); });
+      }
+      if (w.skyDomeMapByMood && typeof w.skyDomeMapByMood === 'object') {
+        Object.values(w.skyDomeMapByMood).forEach(t => { if (t && t.isTexture) protectedTexs.add(t); });
+      }
+      if (w.sunkenShip && w.sunkenShip.group) collectProtectedTree(w.sunkenShip.group);
+      if (w.underwaterBubbleSpring && w.underwaterBubbleSpring.monumentWrap) {
+        collectProtectedTree(w.underwaterBubbleSpring.monumentWrap);
+      }
+    }
+    const cm = app && app.creaturesMgr;
+    if (cm) {
+      Object.values(cm).forEach(val => {
+        if (!val || typeof val !== 'object') return;
+        if (val.isTexture) protectedTexs.add(val);
+        else if (val.isBufferGeometry) protectedGeos.add(val);
+        else if (val.isMaterial) registerProtectedMat(val);
+      });
+      if (Array.isArray(cm.creatures)) {
+        for (let i = 0; i < cm.creatures.length; i++) {
+          if (cm.creatures[i] && cm.creatures[i].root) collectProtectedTree(cm.creatures[i].root);
+        }
+      }
+      if (cm._creatureProtoCache instanceof Map) {
+        cm._creatureProtoCache.forEach(entry => {
+          if (entry && entry.protoRoot) collectProtectedTree(entry.protoRoot);
+        });
+      }
+      if (cm._geoCache instanceof Map) cm._geoCache.forEach(g => { if (g) protectedGeos.add(g); });
+      if (cm._closedEyeArcGeoCache instanceof Map) cm._closedEyeArcGeoCache.forEach(g => { if (g) protectedGeos.add(g); });
+      if (cm._neckGeoCache instanceof Map) cm._neckGeoCache.forEach(g => { if (g) protectedGeos.add(g); });
+      if (cm._matCache instanceof Map) cm._matCache.forEach(m => registerProtectedMat(m));
+      if (cm._skinMatCache instanceof Map) cm._skinMatCache.forEach(m => registerProtectedMat(m));
+      if (cm._pufferSpineMatCache instanceof Map) cm._pufferSpineMatCache.forEach(m => registerProtectedMat(m));
+    }
+
+    // 3) 물섬 라이더 전용 3D 경기장 지오메트리·재질·스켈레톤 본텍스처·복제 텍스처 일괄 해제
+    const geosToDispose = new Set();
+    const matsToDispose = new Set();
+    const texsToDispose = new Set();
+    const skeletonsToDispose = new Set();
+
+    const considerGeo = (g) => {
+      if (!g || (g.userData && g.userData.sharedResource) || protectedGeos.has(g)) return;
+      geosToDispose.add(g);
+    };
+    const considerTex = (t) => {
+      if (!t || !t.isTexture || (t.userData && t.userData.sharedResource) || protectedTexs.has(t)) return;
+      texsToDispose.add(t);
+    };
+    const considerMat = (m) => {
+      if (!m) return;
+      const texKeys = ['map', 'bumpMap', 'normalMap', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap'];
+      for (let i = 0; i < texKeys.length; i++) {
+        if (m[texKeys[i]]) considerTex(m[texKeys[i]]);
+      }
+      if ((m.userData && m.userData.sharedResource) || protectedMats.has(m)) return;
+      matsToDispose.add(m);
+    };
+
+    riderScene.traverse(node => {
+      if (!node || (node.userData && node.userData.sharedResource)) return;
+      if (node.geometry) considerGeo(node.geometry);
+      if (node.isSkinnedMesh && node.skeleton) {
+        if (!node.skeleton.boneTexture || !protectedTexs.has(node.skeleton.boneTexture)) {
+          skeletonsToDispose.add(node.skeleton);
+        }
+      }
+      if (node.material) {
+        if (Array.isArray(node.material)) {
+          for (let i = 0; i < node.material.length; i++) considerMat(node.material[i]);
+        } else {
+          considerMat(node.material);
+        }
+      }
+    });
+
+    considerGeo(sharedRingGeo);
+    considerGeo(sharedAngelTorusGeo);
+    considerGeo(sharedAngelHaloGeo);
+    considerGeo(sharedSleekMinnowGeo);
+    considerTex(sharedUnderDomeTex);
+    considerTex(sharedCausticsTex1);
+    considerTex(sharedCausticsTex2);
+    considerTex(sharedGlassBubbleTex);
+    considerTex(sharedAngelHaloTex);
+    considerTex(sharedSlipstreamTex);
+    considerTex(sharedBubbleTex);
+    considerTex(sharedRayTex);
+
+    skeletonsToDispose.forEach(sk => {
+      if (sk && typeof sk.dispose === 'function') {
+        try { sk.dispose(); } catch (e) {}
+      } else if (sk && sk.boneTexture && typeof sk.boneTexture.dispose === 'function') {
+        try { sk.boneTexture.dispose(); } catch (e) {}
+      }
+    });
+
+    geosToDispose.forEach(g => {
+      if (typeof g.dispose === 'function') {
+        try { g.dispose(); } catch (e) {}
+      }
+    });
+    matsToDispose.forEach(m => {
+      if (typeof m.dispose === 'function') {
+        try { m.dispose(); } catch (e) {}
+      }
+    });
+    texsToDispose.forEach(t => {
+      if (typeof t.dispose === 'function') {
+        try { t.dispose(); } catch (e) {}
+      }
+    });
+
+    riderScene.clear();
+    riderScene = null;
+    riderCamera = null;
+    riderDomeMesh = null;
+    riderDomeUniforms = null;
+    riderFarFloorMat = null;
+    riderAmbientLight = null;
+    riderHemiLight = null;
+    riderSunLight = null;
+    riderBounceLight = null;
+    floorCausticMat1 = null;
+    floorCausticMat2 = null;
+
+    sharedBubbleTex = null;
+    sharedGlassBubbleTex = null;
+    sharedAngelHaloTex = null;
+    sharedCausticsTex1 = null;
+    sharedCausticsTex2 = null;
+    sharedUnderDomeTex = null;
+    sharedRayTex = null;
+    sharedSlipstreamTex = null;
+    sharedRingGeo = null;
+    sharedAngelTorusGeo = null;
+    sharedAngelHaloGeo = null;
+    sharedSleekMinnowGeo = null;
+
+    trackCurve = null;
+    trackLength = 1;
+    trackSamples = [];
+    boundaryBuckets = [];
+    minimapNormMeta = null;
+    oceanFloorGridY = null;
+    oceanFloorGridDist = null;
+    oceanFloorGridCave = null;
+    oceanFloorGridU = null;
+    biomeThemes = null;
+    oasisSchoolAnchors = [];
+    riderKelpEntries = [];
+    riderSwayEntries = [];
+
+    finishArchPos = null;
+    finishArchTan = null;
+    finishStageParticles = null;
+    finishStageParticleMeta = null;
+    ambientBubbles = null;
+    naturalSmallBubbles = null;
+    naturalSmallMeta = null;
+    naturalMedBubbles = null;
+    naturalMedMeta = null;
+    caveBioPlankton = null;
+    reefSchoolInstanced = null;
+    reefSchoolMeta = null;
+    reefSchoolDummy = null;
+    canopySkySchoolInstanced = null;
+    canopySkySchoolGroups = null;
+    canopySkySchoolFishMeta = null;
+    canopySkySchoolDummy = null;
+
+    wildMarineGroup = null;
+    wildMarineActors = [];
+    wildMarinePendingIdx = 0;
+    angelRingsGroup = null;
+    angelRings = [];
+    mountRig = null;
+    swimBankPivot = null;
+    hydroSlipstreamGroup = null;
+    riderBubblePoolGroup = null;
+    riderBubblePool = [];
+    riderShockwavePoolGroup = null;
+    riderShockwavePool = [];
+    bubbleSprites = [];
+    shockwaveRings = [];
+
+    riderPrewarmedOnce = false;
+    sunkenShipPlaced = false;
+    lastMountBuildSig = '';
+
+    if (app && app.renderer && app.renderer.renderLists && typeof app.renderer.renderLists.dispose === 'function') {
+      try { app.renderer.renderLists.dispose(); } catch (e) {}
+    }
+  }
+
   function closeRiderMinigame() {
     if (riderCapture.recording) {
       stopRiderVideoRecording(true);
@@ -7838,6 +8334,7 @@
       dom.speedlines.style.opacity = '0';
     }
     if (hydroSlipstreamGroup) hydroSlipstreamGroup.visible = false;
+    disposeRider3DSceneOnClose();
 
     if (app) {
       app.isMulseomRiderOpen = false;
@@ -7848,16 +8345,17 @@
       if (uwOverlay && typeof app._isViewUnderwater === 'function') {
         uwOverlay.classList.toggle('active', Boolean(app._isViewUnderwater()));
       }
-      if (app.online && typeof app.online.sendPose === 'function' && app.playerPos) {
-        try {
-          app.online.sendPose({
-            x: app.playerPos.x,
-            y: app.playerPos.y,
-            z: app.playerPos.z,
-            ry: app.playerRotY || 0,
-            space: prevSpaceBeforeOpen || app.activeSpace || 'public'
-          });
-        } catch (e) {}
+      const restoreSpace = (typeof app._getMyNetSpaceId === 'function')
+        ? app._getMyNetSpaceId()
+        : (prevSpaceBeforeOpen || app.activeSpace || 'public');
+      if (app.online && typeof app.online.updateProfile === 'function') {
+        try { app.online.updateProfile({ space: restoreSpace }); } catch (e) {}
+      }
+      if (typeof app._flushOnlinePoseNow === 'function') {
+        try { app._flushOnlinePoseNow(); } catch (e) {}
+      }
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        try { app._syncMinigameTop5HudUI(); } catch (e) {}
       }
       if (typeof app._updateCameraProjection === 'function') {
         app._updateCameraProjection();
@@ -7879,6 +8377,7 @@
     if (hydroSlipstreamGroup) hydroSlipstreamGroup.visible = false;
     if (riderSunLight) riderSunLight.position.set(22, 58, 64);
     resetAngelBubbleRings();
+    resetRiderEffectPools();
     syncOceanAtmosphereByProgress(0.01);
 
     dom.lobby.classList.remove('hidden');
@@ -8072,6 +8571,7 @@
     const phys = computePhysicsParams(picked, selectedMode);
 
     rebuildMountVisuals(picked);
+    resetRiderEffectPools();
 
     const startPt = trackCurve.getPointAt(0.020);
     const startTan = trackCurve.getTangentAt(0.020);
@@ -8162,6 +8662,12 @@
     drawCourseMinimap(0);
     startRushAudioLoop();
     syncRiderBgmForState();
+    trackRiderMetric('rider_race', 2500);
+    trackRiderMetric(selectedMode === 'tuned' ? 'rider_race_tuned' : 'rider_race_std', 2500);
+    noteRiderOnlineActivity(
+      'riderRace',
+      selectedMode === 'tuned' ? '물섬 라이더 성능전 주행' : '물섬 라이더 기본전 주행'
+    );
   }
 
   function executeStartTimingBurst(grade) {
@@ -9124,6 +9630,10 @@
     spawnWallSplashBubbles(finishPos, 28);
     spawnShockwaveBubbleRing(finishPos, race.yaw, 0x99f6e4, 1.75);
     announceSectionText('결승선 통과! 완주 성공!');
+    noteRiderOnlineActivity(
+      'riderFinish',
+      race.mode === 'tuned' ? '물섬 라이더 성능전 완주' : '물섬 라이더 기본전 완주'
+    );
   }
 
   function estimateProvisionalRank(mode, finalMs) {

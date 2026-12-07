@@ -223,23 +223,10 @@
     },
 
     _getSkipBtnLabelText() {
-      const todayKey = getKstDateKey();
-      if (this.myDailyBestCombo.dateKey !== todayKey) {
-        this._loadMyDailySkipBest();
-      }
       const lang = getLang();
       const isEn = lang === 'en';
       const isJa = lang === 'ja';
-      const best = Math.max(0, Math.floor(Number(this.myDailyBestCombo.bestCombo) || 0));
-      const beachBest = Math.max(5, Math.floor(Number(this.app && this.app.beachDailyRecords && this.app.beachDailyRecords.skipCombo) || 5));
-      const displayBest = Math.max(best, beachBest);
-      const isCompactMobile = typeof window !== 'undefined' && (window.innerWidth || 1024) <= 430;
-      if (isCompactMobile) {
-        return isEn ? `Skip · ${displayBest}x` : (isJa ? `水切り · ${displayBest}連` : `물수제비 · 최고 ${displayBest}`);
-      }
-      return isEn
-        ? `Skip Stone · Today's Best ${displayBest}x`
-        : (isJa ? `水切り · 今日の最高 ${displayBest}連打` : `물수제비 · 오늘 최고 ${displayBest}연타`);
+      return isEn ? 'Skip Stone' : (isJa ? '水切り' : '물수제비');
     },
 
     _syncSkipBtnLabelText() {
@@ -1513,6 +1500,9 @@
         this.skipGame.closingGaugeTimer = null;
       }
 
+      if (app && typeof app.clearCarriedMarshmallow === 'function') {
+        app.clearCarriedMarshmallow(true);
+      }
       this._stopStoneSkip(true);
       this._ensureNaturalPebbleAssets();
 
@@ -1527,6 +1517,9 @@
 
       const sg = this.skipGame;
       sg.active = true;
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        app._syncMinigameTop5HudUI();
+      }
       sg.combo = 0;
       sg.sinking = false;
       sg.sinkTimer = 0;
@@ -1646,6 +1639,17 @@
         const isPerfect = (p >= sg.perfectStart && p <= sg.perfectEnd);
         const addHits = isPerfect ? 2 : 1;
         sg.combo += addHits;
+        if (app.isLoggedInAccount && app.isLoggedInAccount()) {
+          const lb = typeof app._ensureMinigameLeaderboardsState === 'function' ? app._ensureMinigameLeaderboardsState() : null;
+          const curBest = (lb && lb.myBest && lb.myBest.skip && Number(lb.myBest.skip.bestScore)) || 0;
+          if (sg.combo > curBest) {
+            if (sg.combo % 5 === 0 && typeof app.submitMinigameRecord === 'function') {
+              app.submitMinigameRecord('skip', sg.combo);
+            } else if (typeof app.submitMinigameRecordDebounced === 'function') {
+              app.submitMinigameRecordDebounced('skip', sg.combo, 1200);
+            }
+          }
+        }
 
         const hitX = sg.endX;
         const hitZ = sg.endZ;
@@ -1842,9 +1846,15 @@
           if (capsule) capsule.classList.add('hidden');
           if (pillRow) pillRow.classList.remove('hidden');
         }
+        if (app && typeof app._syncMinigameTop5HudUI === 'function') {
+          app._syncMinigameTop5HudUI();
+        }
       }, 1050);
 
       if (!app) return;
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        app._syncMinigameTop5HudUI();
+      }
 
       const lang = getLang();
       const isEn = lang === 'en';
@@ -1879,6 +1889,9 @@
         const crowned = typeof app.reportLocalSkipCombo === 'function'
           ? app.reportLocalSkipCombo(finalCombo)
           : false;
+        if (typeof app.submitMinigameRecord === 'function') {
+          app.submitMinigameRecord('skip', finalCombo);
+        }
         if (isNewBeachRecord && !crowned) {
           if (app.creaturesMgr && typeof app.creaturesMgr.spawnHeartBubbles === 'function' && app.playerPos) {
             app.creaturesMgr.spawnHeartBubbles(app.playerPos, 10, true);
@@ -1974,6 +1987,9 @@
           }
         }
         sg.splashDrops = [];
+      }
+      if (app && typeof app._syncMinigameTop5HudUI === 'function') {
+        app._syncMinigameTop5HudUI();
       }
     },
 
