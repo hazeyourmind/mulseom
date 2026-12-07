@@ -548,6 +548,9 @@
       if (!allowed && this.skipGame && this.skipGame.active) {
         this._stopStoneSkip(true);
       }
+      if (this.app && typeof this.app._syncMinigameTop5HudUI === 'function') {
+        this.app._syncMinigameTop5HudUI();
+      }
     },
 
     onPlayerSit(sunbed) {
@@ -566,6 +569,9 @@
       if (this.activeStatusText) {
         this._renderPlayerStatusOverhead(true);
         this.broadcastCurrentStatus();
+      }
+      if (this.app && typeof this.app._syncMinigameTop5HudUI === 'function') {
+        this.app._syncMinigameTop5HudUI();
       }
     },
 
@@ -590,6 +596,9 @@
         this.app.online.sendAction('pet', 'ol_clear', curSpace, '');
       }
       this._syncLoungeBarVisibility();
+      if (this.app && typeof this.app._syncMinigameTop5HudUI === 'function') {
+        this.app._syncMinigameTop5HudUI();
+      }
     },
 
     onChillModeChanged(active) {
@@ -653,6 +662,9 @@
       }
       this._clearAllGhostDivers();
       this._syncLoungeBarVisibility();
+      if (this.app && typeof this.app._syncMinigameTop5HudUI === 'function') {
+        this.app._syncMinigameTop5HudUI();
+      }
     },
 
     onDecorateModeChanged(isDecorating) {
@@ -661,6 +673,9 @@
       }
       this._clearAllGhostDivers();
       this._syncLoungeBarVisibility();
+      if (this.app && typeof this.app._syncMinigameTop5HudUI === 'function') {
+        this.app._syncMinigameTop5HudUI();
+      }
     },
 
     _syncLoungeBarVisibility() {
