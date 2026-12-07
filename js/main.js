@@ -43159,16 +43159,47 @@ class OceanMetaverseApp {
         4200
       );
     } else if (stamUp > 0) {
-      this.showToast(
-        '⭐',
-        mulseomT(
+      const mainMaxed = stats[mainKey] >= 50;
+      const lang = mulseomLang();
+      let stamTitle;
+      if (firstDailyCare) {
+        stamTitle = mulseomT(
           'myfish.rider_toast_stam_up',
           { name: fishName, lv: stats.stamina },
           `오늘 첫 돌봄 보너스! ${fishName}의 지구력(질주 유지) ${stats.stamina}단계 달성!`
-        ),
-        mulseomT('myfish.rider_toast_stam_desc', null, '물섬 라이더에서 별 부스터 질주 유지 시간이 길어졌어요!'),
-        4200
-      );
+        );
+      } else if (lang === 'en') {
+        stamTitle = `${fishName}'s Stamina (boost duration) reached Lv.${stats.stamina}!`;
+      } else if (lang === 'ja') {
+        stamTitle = `${fishName}の持久力(ダッシュ持続)が${stats.stamina}段階に到達！`;
+      } else {
+        stamTitle = `${fishName}의 지구력(질주 유지) ${stats.stamina}단계 달성!`;
+      }
+      let stamDesc = mulseomT('myfish.rider_toast_stam_desc', null, '물섬 라이더에서 별 부스터 질주 유지 시간이 길어졌어요!');
+      if (mainMaxed) {
+        stamDesc = lang === 'en'
+          ? `${statPairLabel} is already maxed (Lv.50) · Care now grows Stamina.`
+          : (lang === 'ja'
+              ? `${statPairLabel}はすでに最高50段階 · 今は持久力が育ちます`
+              : `${statPairLabel}은 이미 최고 50단계예요 · 지금은 지구력이 함께 자라요`);
+      }
+      this.showToast('⭐', stamTitle, stamDesc, 4200);
+    } else if (stats[mainKey] >= 50 && !firstDailyCare) {
+      const lang = mulseomLang();
+      const now = Date.now();
+      if (!this._riderMaxedToastAt || now - this._riderMaxedToastAt > 6000) {
+        this._riderMaxedToastAt = now;
+        this.showToast(
+          '🏆',
+          lang === 'en'
+            ? `${statPairLabel} is maxed (Lv.50)!`
+            : (lang === 'ja' ? `${statPairLabel}は最高50段階です！` : `${statPairLabel}은 이미 최고 50단계예요!`),
+          lang === 'en'
+            ? 'Try other care actions to grow other stats.'
+            : (lang === 'ja' ? '他のお世話で別の能力値を育ててみましょう' : '비눗방울·쓰다듬기로 다른 능력치를 키워보세요!'),
+          3200
+        );
+      }
     } else if (firstDailyCare) {
       this.showToast(
         '💙',
@@ -43189,9 +43220,13 @@ class OceanMetaverseApp {
     const focusKey = mainUp > 0 ? mainKey : (stamUp > 0 ? 'stamina' : mainKey);
     const isLvUp = (focusKey === 'stamina') ? (stamUp > 0) : (mainUp > 0);
     const lvVal = stats ? (stats[focusKey] || 1) : 1;
+    const flashFallbackLbl = focusKey === 'agility' ? '빠른 가속' : (focusKey === 'flexibility' ? '방향 전환' : (focusKey === 'stamina' ? '질주 유지' : '최고 속도'));
+    const isFocusMaxed = !isLvUp && lvVal >= 50;
     const flashText = isLvUp
-      ? mulseomT(`myfish.rider_flash_lvup_${focusKey}`, { lv: lvVal }, `최고 속도 ${lvVal}단계 ▲!`)
-      : mulseomT(`myfish.rider_flash_train_${focusKey}`, null, '최고 속도 훈련 ▲');
+      ? mulseomT(`myfish.rider_flash_lvup_${focusKey}`, { lv: lvVal }, `${flashFallbackLbl} ${lvVal}단계 ▲!`)
+      : (isFocusMaxed
+          ? `${flashFallbackLbl} 50단계 최고!`
+          : mulseomT(`myfish.rider_flash_train_${focusKey}`, null, `${flashFallbackLbl} 훈련 ▲`));
 
     const nowMs = Date.now();
     this._riderPillFlashState = {
