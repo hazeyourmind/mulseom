@@ -3349,7 +3349,7 @@ export class MulseomRoom extends DurableObject {
 
       const kindIndex = cleanMsg ? 0 : Math.max(0, Math.min(4, Math.floor(Number(msg.kindIndex) || 0)));
       const rawTopic = typeof msg.topic === 'string' ? msg.topic.trim().toLowerCase() : '';
-      const cleanTopic = (cleanMsg && (rawTopic === 'worry' || rawTopic === 'wish' || rawTopic === 'comfort' || rawTopic === 'record')) ? rawTopic : '';
+      const cleanTopic = (cleanMsg && /^(?:worry|wish|comfort|record|q(?:[0-9]|1[0-3]))$/.test(rawTopic)) ? rawTopic : '';
       const shell = {
         id: cleanId,
         kindIndex,

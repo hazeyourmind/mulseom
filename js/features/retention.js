@@ -189,6 +189,7 @@
       .ms-ret-daily-q-text{flex:1 1 auto;min-width:0;color:#0f2f40 !important;word-break:keep-all}
       .ms-ret-daily-q-use{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#0284c7 !important;white-space:nowrap}
       html[lang="ja"] .ms-ret-daily-q-text{word-break:normal;overflow-wrap:anywhere}
+      #ms-ret-q-picker.hidden{display:none !important}
     `;
     document.head.appendChild(st);
   }
@@ -566,54 +567,129 @@
   // ---------------------------------------------------------------------------
   // [과제 4] 오늘의 파도 질문 (날짜 시드 14문항 · 해변 상단 칩 · 편지 모달 안내 줄)
   // ---------------------------------------------------------------------------
-  const DAILY_WAVE_QUESTIONS = [
-    { ko: '오늘 하루 점수는 몇 점이었나요?', en: 'How would you score your day today?', ja: '今日一日は何点くらいの日でしたか？' },
-    { ko: '요즘 나를 웃게 하는 작은 것 하나는?', en: 'What is one small thing that makes you smile lately?', ja: '最近あなたを笑顔にしてくれる小さなことは何ですか？' },
-    { ko: '지금 누군가에게 듣고 싶은 말은?', en: 'What words would you love to hear from someone right now?', ja: '今、誰かにかけてほしい言葉は何ですか？' },
-    { ko: '오늘 버리고 싶은 걱정 하나를 파도에 띄워 보세요', en: 'Float away one worry you want to let go of today', ja: '今日手放したい心配事をひとつ、波に流してみましょう' },
-    { ko: '이번 주 나에게 주고 싶은 선물은?', en: 'What gift would you like to give yourself this week?', ja: '今週の自分にあげたいご褒美は何ですか？' },
-    { ko: '오늘 고마웠던 사람이 있나요?', en: 'Is there someone you felt grateful for today?', ja: '今日「ありがとう」を伝えたい人はいますか？' },
-    { ko: '내일의 나에게 한마디', en: 'Leave a short note for tomorrow’s you', ja: '明日の自分へひとこと' },
-    { ko: '요즘 가장 자주 듣는 노래는?', en: 'What song have you been listening to the most lately?', ja: '最近一番よく聴いている曲は何ですか？' },
-    { ko: '오늘 먹은 것 중 최고는?', en: 'What was the best thing you ate today?', ja: '今日食べた中で一番おいしかったものは？' },
-    { ko: '지금 가장 가고 싶은 곳은?', en: 'Where is the one place you want to go most right now?', ja: '今一番行ってみたい場所はどこですか？' },
-    { ko: '최근에 용기 냈던 순간은?', en: 'When was a recent moment you showed courage?', ja: '最近、少し勇気を出した瞬間はいつですか？' },
-    { ko: '잠들기 전 떠오르는 생각은?', en: 'What thought comes to mind before you fall asleep?', ja: '眠る前にふと浮かぶ考えは何ですか？' },
-    { ko: '오늘 하늘은 어떤 색이었나요?', en: 'What color was the sky when you looked up today?', ja: '今日見上げた空はどんな色でしたか？' },
-    { ko: '나만 아는 작은 행복은?', en: 'What is a little happiness only you know about?', ja: '自分だけが知っている小さな幸せは何ですか？' }
-  ];
+  const DAILY_WAVE_QUESTIONS = (window.Game && Array.isArray(window.Game.SHELL_WAVE_QUESTIONS) && window.Game.SHELL_WAVE_QUESTIONS.length === 14)
+    ? window.Game.SHELL_WAVE_QUESTIONS
+    : [
+      { ko: '오늘 하루 점수는 몇 점이었나요?', en: 'How would you score your day today?', ja: '今日一日は何点くらいの日でしたか？' },
+      { ko: '요즘 나를 웃게 하는 작은 것 하나는?', en: 'What is one small thing that makes you smile lately?', ja: '最近あなたを笑顔にしてくれる小さなことは何ですか？' },
+      { ko: '지금 누군가에게 듣고 싶은 말은?', en: 'What words would you love to hear from someone right now?', ja: '今、誰かにかけてほしい言葉は何ですか？' },
+      { ko: '오늘 버리고 싶은 걱정 하나를 파도에 띄워 보세요', en: 'Float away one worry you want to let go of today', ja: '今日手放したい心配事をひとつ、波に流してみましょう' },
+      { ko: '이번 주 나에게 주고 싶은 선물은?', en: 'What gift would you like to give yourself this week?', ja: '今週の自分にあげたいご褒美は何ですか？' },
+      { ko: '오늘 고마웠던 사람이 있나요?', en: 'Is there someone you felt grateful for today?', ja: '今日「ありがとう」を伝えたい人はいますか？' },
+      { ko: '내일의 나에게 한마디', en: 'Leave a short note for tomorrow’s you', ja: '明日の自分へひとこと' },
+      { ko: '요즘 가장 자주 듣는 노래는?', en: 'What song have you been listening to the most lately?', ja: '最近一番よく聴いている曲は何ですか？' },
+      { ko: '오늘 먹은 것 중 최고는?', en: 'What was the best thing you ate today?', ja: '今日食べた中で一番おいしかったものは？' },
+      { ko: '지금 가장 가고 싶은 곳은?', en: 'Where is the one place you want to go most right now?', ja: '今一番行ってみたい場所はどこですか？' },
+      { ko: '최근에 용기 냈던 순간은?', en: 'When was a recent moment you showed courage?', ja: '最近、少し勇気を出した瞬間はいつですか？' },
+      { ko: '잠들기 전 떠오르는 생각은?', en: 'What thought comes to mind before you fall asleep?', ja: '眠る前にふと浮かぶ考えは何ですか？' },
+      { ko: '오늘 하늘은 어떤 색이었나요?', en: 'What color was the sky when you looked up today?', ja: '今日見上げた空はどんな色でしたか？' },
+      { ko: '나만 아는 작은 행복은?', en: 'What is a little happiness only you know about?', ja: '自分だけが知っている小さな幸せは何ですか？' }
+    ];
 
-  function getTodayWaveQuestion(dayKey) {
+  function getTodayWaveQuestionIndex(dayKey) {
     const key = String(dayKey || kstDayKey());
     let h = 2166136261;
     for (let i = 0; i < key.length; i++) {
       h ^= key.charCodeAt(i);
       h = Math.imul(h, 16777619);
     }
-    const idx = Math.abs(h) % DAILY_WAVE_QUESTIONS.length;
-    return DAILY_WAVE_QUESTIONS[idx];
+    return Math.abs(h) % DAILY_WAVE_QUESTIONS.length;
   }
 
-  function applyDailyQuestionToShellModal(qObj) {
-    const q = qObj || getTodayWaveQuestion();
-    const qText = isEn() ? q.en : (isJa() ? (q.ja || q.ko) : q.ko);
+  function getTodayWaveQuestion(dayKey) {
+    return DAILY_WAVE_QUESTIONS[getTodayWaveQuestionIndex(dayKey)];
+  }
+
+  function getLocalizedQuestionText(qObj) {
+    if (!qObj) return '';
+    return isEn() ? (qObj.en || qObj.ko) : (isJa() ? (qObj.ja || qObj.ko) : qObj.ko);
+  }
+
+  function applyDailyQuestionToShellModal(qIdxOrObj) {
+    let idx = -1;
+    if (typeof qIdxOrObj === 'number' && Number.isInteger(qIdxOrObj) && qIdxOrObj >= 0 && qIdxOrObj < DAILY_WAVE_QUESTIONS.length) {
+      idx = qIdxOrObj;
+    } else if (qIdxOrObj && typeof qIdxOrObj === 'object') {
+      idx = DAILY_WAVE_QUESTIONS.indexOf(qIdxOrObj);
+    }
+    if (idx < 0) idx = getTodayWaveQuestionIndex();
+
+    if (app && typeof app._applySelectedShellQuestion === 'function') {
+      app._applySelectedShellQuestion(idx);
+      return;
+    }
+
+    const q = DAILY_WAVE_QUESTIONS[idx];
+    const qText = getLocalizedQuestionText(q);
     const inputEl = document.getElementById('shell-msg-input');
     if (inputEl) {
       inputEl.placeholder = qText;
+      inputEl.focus();
     }
     if (app) {
-      app._selectedShellTopic = 'record';
+      app._selectedShellTopic = 'q' + idx;
     }
-    const topicChipsWrap = document.getElementById('shell-topic-chips');
-    if (topicChipsWrap) {
-      topicChipsWrap.querySelectorAll('.shell-topic-chip').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.topic === 'record');
+  }
+
+  function renderWaveQuestionPicker(picker, todayIdx) {
+    if (!picker) return;
+    picker.innerHTML = '';
+    const orderedIndices = [todayIdx];
+    for (let i = 0; i < DAILY_WAVE_QUESTIONS.length; i++) {
+      if (i !== todayIdx) orderedIndices.push(i);
+    }
+    const curSelected = String((app && app._selectedShellTopic) || '').trim().toLowerCase();
+
+    orderedIndices.forEach(idx => {
+      const q = DAILY_WAVE_QUESTIONS[idx];
+      if (!q) return;
+      const isToday = idx === todayIdx;
+      const isSelected = curSelected === ('q' + idx);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ms-ret-q-option' + (isSelected ? ' active' : '');
+      btn.dataset.qIdx = String(idx);
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'ms-ret-q-opt-label';
+      labelSpan.textContent = getLocalizedQuestionText(q);
+      btn.appendChild(labelSpan);
+
+      const rightWrap = document.createElement('span');
+      rightWrap.className = 'ms-ret-q-opt-right';
+      if (isToday) {
+        const pill = document.createElement('span');
+        pill.className = 'ms-ret-q-today-pill';
+        pill.textContent = T('오늘', 'Today', '今日');
+        rightWrap.appendChild(pill);
+      }
+      if (isSelected) {
+        const chk = document.createElement('span');
+        chk.className = 'ms-ret-q-check';
+        chk.setAttribute('aria-hidden', 'true');
+        chk.textContent = '✓';
+        rightWrap.appendChild(chk);
+      }
+      if (rightWrap.childNodes.length > 0) {
+        btn.appendChild(rightWrap);
+      }
+
+      btn.addEventListener('click', () => {
+        try { app && app.sound && app.sound.playPop && app.sound.playPop(); } catch (e) {}
+        metric('daily_q_select');
+        picker.classList.add('hidden');
+        picker.hidden = true;
+        const dqEl = document.getElementById('ms-ret-daily-q');
+        if (dqEl) {
+          dqEl.classList.add('active');
+          const useEl = dqEl.querySelector('.ms-ret-daily-q-use');
+          if (useEl) useEl.textContent = T('질문 변경 ›', 'Change ›', '質問を変更 ›');
+        }
+        applyDailyQuestionToShellModal(idx);
       });
-    }
-    const dqEl = document.getElementById('ms-ret-daily-q');
-    if (dqEl) {
-      dqEl.classList.add('active');
-    }
+
+      picker.appendChild(btn);
+    });
   }
 
   function attachDailyQuestionInShellModal(autoApply) {
@@ -624,9 +700,12 @@
     if (!modal || !formBody || !paperEl) return;
 
     injectStyles();
-    const q = getTodayWaveQuestion();
-    const qText = isEn() ? q.en : (isJa() ? (q.ja || q.ko) : q.ko);
+    const todayIdx = getTodayWaveQuestionIndex();
+    const q = DAILY_WAVE_QUESTIONS[todayIdx];
+    const qText = getLocalizedQuestionText(q);
+
     let dq = document.getElementById('ms-ret-daily-q');
+    let picker = document.getElementById('ms-ret-q-picker');
     if (!dq) {
       dq = document.createElement('button');
       dq.type = 'button';
@@ -636,17 +715,48 @@
       dq.addEventListener('click', () => {
         try { app && app.sound && app.sound.playPop && app.sound.playPop(); } catch (e) {}
         metric('daily_q_click');
-        applyDailyQuestionToShellModal(getTodayWaveQuestion());
+        const pEl = document.getElementById('ms-ret-q-picker');
+        if (!pEl) return;
+        const willOpen = pEl.classList.contains('hidden');
+        const useEl = dq.querySelector('.ms-ret-daily-q-use');
+        if (willOpen) {
+          renderWaveQuestionPicker(pEl, getTodayWaveQuestionIndex());
+          pEl.classList.remove('hidden');
+          pEl.hidden = false;
+          if (useEl) useEl.textContent = T('질문 접기 ▴', 'Close ▴', '閉じる ▴');
+        } else {
+          pEl.classList.add('hidden');
+          pEl.hidden = true;
+          const hasQ = /^q(?:[0-9]|1[0-3])$/.test(String((app && app._selectedShellTopic) || ''));
+          if (useEl) {
+            useEl.textContent = hasQ
+              ? T('질문 변경 ›', 'Change ›', '質問を変更 ›')
+              : T('질문 선택 ›', 'Choose ›', '質問を選ぶ ›');
+          }
+        }
       });
-    } else {
-      dq.classList.remove('active');
     }
+    if (!picker) {
+      picker = document.createElement('div');
+      picker.id = 'ms-ret-q-picker';
+      picker.className = 'ms-ret-q-picker hidden';
+      picker.hidden = true;
+      picker.setAttribute('role', 'listbox');
+      picker.setAttribute('aria-label', T('질문 선택 목록', 'Choose a wave question', '波の質問リスト'));
+      formBody.insertBefore(picker, paperEl);
+    } else {
+      picker.classList.add('hidden');
+      picker.hidden = true;
+    }
+
+    const hasActiveQuestion = /^q(?:[0-9]|1[0-3])$/.test(String((app && app._selectedShellTopic) || ''));
+    dq.classList.toggle('active', hasActiveQuestion);
     dq.innerHTML = `
       <span class="ms-ret-daily-q-text">${T('오늘의 질문:', "Today's Question:", '今日の質問:')} “${esc(qText)}”</span>
-      <span class="ms-ret-daily-q-use">${T('질문 선택 ›', 'Use ›', '質問を使う ›')}</span>`;
+      <span class="ms-ret-daily-q-use">${hasActiveQuestion ? T('질문 변경 ›', 'Change ›', '質問を変更 ›') : T('질문 선택 ›', 'Choose ›', '質問を選ぶ ›')}</span>`;
 
     if (autoApply) {
-      applyDailyQuestionToShellModal(q);
+      applyDailyQuestionToShellModal(todayIdx);
     }
   }
 
@@ -930,6 +1040,7 @@
       const origOpenWrite = app.openShellWriteModal.bind(app);
       const wrappedOpenWrite = function (pickedInfo) {
         const autoApply = Boolean(app._openingFromDailyQ);
+        app._openingFromDailyQ = false;
         const r = origOpenWrite(pickedInfo);
         try {
           const modal = document.getElementById('shell-write-modal');
@@ -942,6 +1053,23 @@
       wrappedOpenWrite.__v60 = true;
       app.openShellWriteModal = wrappedOpenWrite;
     }
+    const beachQChip = document.getElementById('ms-ret-beach-q-chip');
+    if (beachQChip && !beachQChip.__boundDailyQ) {
+      beachQChip.__boundDailyQ = true;
+      beachQChip.addEventListener('click', () => {
+        if (!app || typeof app.openShellWriteModal !== 'function') return;
+        app._openingFromDailyQ = true;
+        app.openShellWriteModal(null);
+      });
+    }
+    try {
+      const modalNow = document.getElementById('shell-write-modal');
+      if (STAGE1_ON && modalNow && !modalNow.classList.contains('hidden')) {
+        const autoNow = Boolean(app && app._openingFromDailyQ);
+        if (app) app._openingFromDailyQ = false;
+        attachDailyQuestionInShellModal(autoNow);
+      }
+    } catch (e) {}
   }
 
   // ---------------------------------------------------------------------------
@@ -1018,6 +1146,9 @@
     },
     getTodayWaveQuestion() {
       return getTodayWaveQuestion();
+    },
+    getTodayWaveQuestionIndex() {
+      return getTodayWaveQuestionIndex();
     },
     showReturnCardForTest() { if (app) showReturnCard(26 * 3600 * 1000); },
     showPwaSheetForTest(reason) { if (app) { state.pwaPromptAt = 0; state.pwaPromptCount = 0; showPwaSheet(reason || 'shell', pickMainFish()); } },

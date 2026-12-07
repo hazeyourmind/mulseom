@@ -25,6 +25,24 @@ window.Game.FEATURES = window.Game.FEATURES || {};
 function mulseomFeatureOn(key) {
   return Boolean(window.Game.FEATURES && window.Game.FEATURES[key]);
 }
+
+// 조개편지 14문항 공용 파도 질문 사전 (지연 로드 retention.js 로드 전에도 읽기 모달·편지함에서 즉시 조회 가능)
+window.Game.SHELL_WAVE_QUESTIONS = window.Game.SHELL_WAVE_QUESTIONS || [
+  { ko: '오늘 하루 점수는 몇 점이었나요?', en: 'How would you score your day today?', ja: '今日一日は何点くらいの日でしたか？' },
+  { ko: '요즘 나를 웃게 하는 작은 것 하나는?', en: 'What is one small thing that makes you smile lately?', ja: '最近あなたを笑顔にしてくれる小さなことは何ですか？' },
+  { ko: '지금 누군가에게 듣고 싶은 말은?', en: 'What words would you love to hear from someone right now?', ja: '今、誰かにかけてほしい言葉は何ですか？' },
+  { ko: '오늘 버리고 싶은 걱정 하나를 파도에 띄워 보세요', en: 'Float away one worry you want to let go of today', ja: '今日手放したい心配事をひとつ、波に流してみましょう' },
+  { ko: '이번 주 나에게 주고 싶은 선물은?', en: 'What gift would you like to give yourself this week?', ja: '今週の自分にあげたいご褒美は何ですか？' },
+  { ko: '오늘 고마웠던 사람이 있나요?', en: 'Is there someone you felt grateful for today?', ja: '今日「ありがとう」を伝えたい人はいますか？' },
+  { ko: '내일의 나에게 한마디', en: 'Leave a short note for tomorrow’s you', ja: '明日の自分へひとこと' },
+  { ko: '요즘 가장 자주 듣는 노래는?', en: 'What song have you been listening to the most lately?', ja: '最近一番よく聴いている曲は何ですか？' },
+  { ko: '오늘 먹은 것 중 최고는?', en: 'What was the best thing you ate today?', ja: '今日食べた中で一番おいしかったものは？' },
+  { ko: '지금 가장 가고 싶은 곳은?', en: 'Where is the one place you want to go most right now?', ja: '今一番行ってみたい場所はどこですか？' },
+  { ko: '최근에 용기 냈던 순간은?', en: 'When was a recent moment you showed courage?', ja: '最近、少し勇気を出した瞬間はいつですか？' },
+  { ko: '잠들기 전 떠오르는 생각은?', en: 'What thought comes to mind before you fall asleep?', ja: '眠る前にふと浮かぶ考えは何ですか？' },
+  { ko: '오늘 하늘은 어떤 색이었나요?', en: 'What color was the sky when you looked up today?', ja: '今日見上げた空はどんな色でしたか？' },
+  { ko: '나만 아는 작은 행복은?', en: 'What is a little happiness only you know about?', ja: '自分だけが知っている小さな幸せは何ですか？' }
+];
 const _MARSHMALLOW_BTN_I18N_MAP = {
   'campfire.marsh_start_btn': { ko: '마시멜로 굽기', en: 'Roast Marshmallow' },
   'campfire.marsh_start_bonus_btn': { ko: '마시멜로 굽기 ({n}/3)', en: 'Roast Marshmallow ({n}/3)' },
@@ -1742,42 +1760,6 @@ class OceanMetaverseApp {
       }, 650);
     }
 
-    if (this._bootedAsNewVisitorPublic && !hasInviteOnBoot) {
-      let alreadySeenWelcomeWhale = false;
-      try {
-        alreadySeenWelcomeWhale = Boolean(localStorage.getItem('mulseom_welcome_whale_seen_v1'));
-      } catch (e) {}
-      if (!alreadySeenWelcomeWhale) {
-        const tryRunWelcomeWhale = (retryCount = 0) => {
-          try {
-            if (localStorage.getItem('mulseom_welcome_whale_seen_v1')) return;
-          } catch (e) {}
-          if (this.miracleRemainTimer > 0 || (this.world && this.world.activeMiracle)) {
-            try {
-              localStorage.setItem('mulseom_welcome_whale_seen_v1', '1');
-            } catch (e) {}
-            return;
-          }
-          const modalOpen = (typeof this._getModalThrottleIntervalMs === 'function' && this._getModalThrottleIntervalMs() > 0) ||
-            Boolean(this.isWardrobeOpen) ||
-            Boolean(this._axolotlNpcDialogOpen) ||
-            Boolean(this._cocoNpcDialogOpen);
-          if (modalOpen || this.activeSpace !== 'public') {
-            if (retryCount < 20) {
-              this._welcomeWhaleRetryTimer = setTimeout(() => {
-                tryRunWelcomeWhale(retryCount + 1);
-              }, 1500);
-            }
-            return;
-          }
-          this._triggerFirstVisitWelcomeWhale();
-        };
-        runWhenEntered(() => {
-          tryRunWelcomeWhale(0);
-        }, 16000);
-      }
-    }
-
     if (!hasInviteOnBoot && (this.isReturningAccountOnBoot || this._bootedIntoPublicAsReturning || hasAnyCustomFishOnBoot) && !this.isWardrobeOpen) {
       runWhenEntered(() => {
         if (typeof this._tryOpenWelcomeBriefModal === 'function') {
@@ -2303,15 +2285,21 @@ class OceanMetaverseApp {
     this._savePublicBeachShellsCache();
   }
 
+  _getCurrentShellRoomKey() {
+    const raw = (this.online && (this.online.room || this.online.roomId)) ? String(this.online.room || this.online.roomId) : 'island-1';
+    return raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'island-1';
+  }
+
   _savePublicBeachShellsCache() {
     if (!this.world || !Array.isArray(this.world.droppedShells)) return;
-    const roomKey = (this.online && this.online.room) ? String(this.online.room) : 'island-1';
+    const roomKey = this._getCurrentShellRoomKey();
     const nowMs = Date.now();
     const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || 86400000;
     const validShells = this.world.droppedShells
-      .filter(s => s && s.id && s.message && !s.hidden && (Number(s.expiresAt) || ((Number(s.createdAt) || nowMs) + ttlMs)) > nowMs)
+      .filter(s => s && s.id && s.message && !s.hidden && (!s.room || s.room === roomKey) && (Number(s.expiresAt) || ((Number(s.createdAt) || nowMs) + ttlMs)) > nowMs)
       .map(s => ({
         id: String(s.id),
+        room: roomKey,
         x: Number(s.x) || 0,
         z: Number(s.z) || 0,
         rotY: Number(s.rotY) || 0,
@@ -2335,7 +2323,7 @@ class OceanMetaverseApp {
 
   _restorePublicBeachShellsCache() {
     if (!this.world) return;
-    const roomKey = (this.online && this.online.room) ? String(this.online.room) : 'island-1';
+    const roomKey = this._getCurrentShellRoomKey();
     const nowMs = Date.now();
     const ttlMs = (window.Game && window.Game.SHELL_TTL_MS) || 86400000;
     const hiddenSet = this._getHiddenShellIds();
@@ -2347,6 +2335,7 @@ class OceanMetaverseApp {
       const curScope = this._getShellLocalScopeKey();
       list.forEach(sh => {
         if (!sh || !sh.id || !sh.message || hiddenSet.has(String(sh.id))) return;
+        if (sh.room && sh.room !== roomKey) return;
         const createdAt = Number(sh.createdAt) || nowMs;
         const expiresAt = Number(sh.expiresAt) || (createdAt + ttlMs);
         if (nowMs >= expiresAt) return;
@@ -2362,6 +2351,7 @@ class OceanMetaverseApp {
             Number.isFinite(Number(sh.rotY)) ? Number(sh.rotY) : 0,
             {
               id: String(sh.id),
+              room: roomKey,
               message: String(sh.message),
               author: String(sh.author || ''),
               topic: String(sh.topic || ''),
@@ -2375,6 +2365,7 @@ class OceanMetaverseApp {
             }
           );
           if (restored) {
+            restored.room = roomKey;
             restored.ownerScopeKey = ownerScopeKey;
             restored.isRemote = !isMineNow;
             if (sh.topic) restored.topic = String(sh.topic);
@@ -14659,7 +14650,9 @@ class OceanMetaverseApp {
       this.showToast('🌊', mulseomT('channel.already_here', { name: alreadyName }, `이미 ${alreadyName}에 접속 중이에요`), '');
       return;
     }
-    // 이전 채널의 원격 조개편지 정리 (새 채널 입장 시 해당 채널의 조개편지 수신)
+    // 이전 채널의 파도 조개 큐 및 원격 조개편지 완전 정리 (새 채널 입장 시 해당 채널의 조개편지만 수신)
+    this._driftShellQueue = [];
+    this._lastDriftShellFetchAt = 0;
     if (this.world) {
       this.world.clearBeachShells();
     }
@@ -14676,6 +14669,11 @@ class OceanMetaverseApp {
         this._syncLiveChatSpaceChange(mulseomT('chat.notice_main_channel', { num: chNum }, `🌊 메인 해변(채널 ${chNum})에 왔어요`));
       }
       this.showToast('🌊', mulseomT('channel.moved_to', { name: label }, `${label}(으)로 이동했어요`), '');
+      setTimeout(() => {
+        if (this.activeSpace === 'public' && typeof this._fetchAndSpawnDriftShells === 'function') {
+          this._fetchAndSpawnDriftShells();
+        }
+      }, 950);
     }
   }
 
@@ -17258,7 +17256,6 @@ class OceanMetaverseApp {
     } else if (isAdminManual && this.miracleRemainTimer > 0 && this.activeMiracleIndex === MIRACLE_EVENTS.length - 1) {
       // 관리자 테스트 중 3가지를 모두 확인한 뒤 한 번 더 누르면 평온한 기본 바다로 종료 테스트 가능
       this.miracleManualTestActive = false;
-      this._welcomeMiracleActive = false;
       this.activeMiracleIndex = -1;
       this.miracleRemainTimer = 0;
       this.miracleNextTimer = this._computeSecondsUntilNextHalfHour();
@@ -17279,7 +17276,6 @@ class OceanMetaverseApp {
     const ev = MIRACLE_EVENTS[nextIdx];
     const cleanElapsed = Math.max(0, Math.min(MIRACLE_DURATION_SEC - 1, Number(elapsedSec) || 0));
     this.miracleManualTestActive = Boolean(isAdminManual);
-    this._welcomeMiracleActive = false;
     this.activeMiracleIndex = nextIdx;
     this.lastTriggeredMiracleIdx = nextIdx;
     this.miracleRemainTimer = Math.max(1.0, MIRACLE_DURATION_SEC - cleanElapsed);
@@ -17446,108 +17442,15 @@ class OceanMetaverseApp {
     }
   }
 
-  _triggerFirstVisitWelcomeWhale() {
-    try {
-      localStorage.setItem('mulseom_welcome_whale_seen_v1', '1');
-    } catch (e) {}
-    if (this.world && typeof this.world.ensureMiraclePhenomenaBuilt === 'function') {
-      this.world.ensureMiraclePhenomenaBuilt();
-    }
-    let whaleIdx = MIRACLE_EVENTS.findIndex(e => e && e.id === 'whalebreach');
-    if (whaleIdx < 0) whaleIdx = 0;
-    const ev = MIRACLE_EVENTS[whaleIdx];
-    if (!ev) return;
-
-    const welcomeDur = 48;
-    this._welcomeMiracleActive = true;
-    this.activeMiracleIndex = whaleIdx;
-    this.miracleRemainTimer = welcomeDur;
-    if (this.world && typeof this.world.setMiracleEvent === 'function') {
-      this.world.setMiracleEvent('whalebreach', 0, welcomeDur);
-    }
-    if (this.sound && typeof this.sound.playMiracleSound === 'function') {
-      this.sound.playMiracleSound('whalebreach');
-    }
-    this._syncMiracleVisualOverlays('whalebreach');
-    this._syncMiracleChipUI();
-    this._showMiracleCinemaTitle(ev, false);
-
-    if (
-      this.activeSpace === 'public' &&
-      !this.isUnderwater &&
-      !this.isSkyViewMode &&
-      !this.targetWalkPoint &&
-      Math.hypot(this.playerVelX || 0, this.playerVelZ || 0) < 0.05
-    ) {
-      this._focusCameraOnMiracleStage('whalebreach');
-    }
-
-    const whaleLines = [
-      mulseomT('miracle.npc_whalebreach_1', null, '우와! 지금 남쪽 바다에서 커다란 고래가 점프하고 있어요~'),
-      mulseomT('miracle.npc_whalebreach_2', null, '저기 앞바다 봐요! 어미랑 아기 고래가 하늘 위로 날아올라요!'),
-      mulseomT('miracle.npc_whalebreach_3', null, '고래가 시원한 물보라를 일으키며 인사하고 있어요~'),
-      mulseomT('miracle.npc_whalebreach_4', null, '지금 해변 남쪽 바다에 혹등고래 가족이 찾아왔어요!'),
-      mulseomT('miracle.npc_whalebreach_5', null, '저렇게 가까이서 고래 점프를 보다니 행운이에요~')
-    ];
-    const allActiveNpcs = (typeof this._getActiveSpaceNpcs === 'function')
-      ? this._getActiveSpaceNpcs()
-      : (this.npcs || []);
-    const myPos = (this.myCharacter && this.myCharacter.mesh && this.myCharacter.mesh.position)
-      || (this.player && this.player.group && this.player.group.position)
-      || this.playerPos
-      || null;
-    let closestNpc = null;
-    let closestDistSq = Infinity;
-
-    allActiveNpcs.forEach((npc) => {
-      if (!npc) return;
-      npc.chatCooldown = Math.max(npc.chatCooldown || 0, 12.0);
-      if (!npc.label || !npc.char) return;
-      const npcPos = (npc.char.mesh && npc.char.mesh.position)
-        || (npc.char.group && npc.char.group.position)
-        || npc.pos
-        || null;
-      if (!npcPos) return;
-      if (myPos) {
-        const dx = npcPos.x - myPos.x;
-        const dz = npcPos.z - myPos.z;
-        const dSq = dx * dx + dz * dz;
-        if (dSq < closestDistSq) {
-          closestDistSq = dSq;
-          closestNpc = npc;
-        }
-      } else if (!closestNpc) {
-        closestNpc = npc;
-      }
-    });
-
-    if (closestNpc) {
-      setTimeout(() => {
-        if (!closestNpc) return;
-        if (closestNpc.char) {
-          closestNpc.char.triggerEmote('cheer', 3.2);
-        }
-        if (closestNpc.label) {
-          const line = whaleLines[Math.floor(Math.random() * whaleLines.length)];
-          this.showSpeechBubble(closestNpc.label, line, 5.5);
-        }
-      }, 180);
-    }
-  }
-
   _updateMiracleSystem(dt) {
-    // [v546 · v6.8] 20분 간격(매시 00·20·40분) · 2분 지속 글로벌 시각 동기화 + 신규 방문자 환영 고래 로컬 연출 연동
+    // 20분 간격(매시 00·20·40분) · 2분 지속 글로벌 시각 동기화 일원화
     const win = this._getCurrentScheduledMiracleWindow();
     if (!this.miracleManualTestActive) {
       if (win.slotKey !== this.lastHalfHourSlotKey) {
         this.lastHalfHourSlotKey = win.slotKey;
         if (win.isActive && win.remainSec > 2.0) {
-          this._welcomeMiracleActive = false;
           this.cycleMiracleEvent(win.scheduledIdx, false, win.elapsedSec, win.elapsedSec > 5.0);
         }
-      } else if (win.isActive && win.remainSec > 2.0 && this._welcomeMiracleActive) {
-        this._welcomeMiracleActive = false;
-        this.cycleMiracleEvent(win.scheduledIdx, false, win.elapsedSec, win.elapsedSec > 5.0);
       } else if (win.isActive && this.miracleRemainTimer <= 0 && win.remainSec > 3.0) {
         this.cycleMiracleEvent(win.scheduledIdx, false, win.elapsedSec, true);
       }
@@ -17555,7 +17458,7 @@ class OceanMetaverseApp {
 
     const prevSec = Math.ceil(this.miracleRemainTimer > 0 ? this.miracleRemainTimer : this.miracleNextTimer);
     if (this.miracleRemainTimer > 0) {
-      if (!this.miracleManualTestActive && !this._welcomeMiracleActive && win.isActive) {
+      if (!this.miracleManualTestActive && win.isActive) {
         this.miracleRemainTimer = win.remainSec;
       } else {
         this.miracleRemainTimer -= dt;
@@ -17563,7 +17466,6 @@ class OceanMetaverseApp {
       if (this.miracleRemainTimer <= 0) {
         this.miracleRemainTimer = 0;
         this.miracleManualTestActive = false;
-        this._welcomeMiracleActive = false;
         this.activeMiracleIndex = -1;
         this.world.setMiracleEvent(null);
         if (this.sound && typeof this.sound.setActiveMiracle === 'function') {
@@ -27478,11 +27380,25 @@ class OceanMetaverseApp {
       const paperBox = writeModal ? writeModal.querySelector('.shell-letter-paper') : null;
       if (paperBox) {
         paperBox.addEventListener('click', e => {
+          if (e.target && e.target.closest && e.target.closest('#shell-selected-question-clear-btn')) return;
           if (e.target !== msgInput) {
             msgInput.focus();
           }
         });
       }
+    }
+
+    const clearQuestionBtn = document.getElementById('shell-selected-question-clear-btn');
+    if (clearQuestionBtn) {
+      clearQuestionBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (/^q(?:[0-9]|1[0-3])$/.test(String(this._selectedShellTopic || ''))) {
+          this._selectedShellTopic = '';
+        }
+        this._applySelectedShellQuestion(null);
+        this.sound?.playPop?.();
+        msgInput?.focus();
+      });
     }
 
     // v525: 조개편지 선택형 말머리 칩 & 내 파도 답장함 바로가기
@@ -27492,7 +27408,9 @@ class OceanMetaverseApp {
         const chip = e.target && e.target.closest ? e.target.closest('.shell-topic-chip') : null;
         if (!chip) return;
         const val = String(chip.dataset.topic || '').trim();
-        this._selectedShellTopic = (this._selectedShellTopic === val) ? '' : val;
+        const nextTopic = (this._selectedShellTopic === val) ? '' : val;
+        this._applySelectedShellQuestion(null);
+        this._selectedShellTopic = nextTopic;
         topicChipsWrap.querySelectorAll('.shell-topic-chip').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.topic === this._selectedShellTopic);
         });
@@ -27911,8 +27829,16 @@ class OceanMetaverseApp {
     if (signEl) {
       signEl.textContent = mulseomT('shell.ttl_note', null, '해변에 3일 머물며, 답장은 7일간 보관돼요');
     }
-    inputEl.placeholder = mulseomT('shell.msg_placeholder', null, '해변에 남길 따뜻한 한마디를 적어보세요 (최대 100자)');
+    if (typeof this._loadDeferredFeatureModules === 'function') {
+      this._loadDeferredFeatureModules();
+    }
     this._selectedShellTopic = '';
+    this._applySelectedShellQuestion(null);
+    const qPickerEl = document.getElementById('ms-ret-q-picker');
+    if (qPickerEl) {
+      qPickerEl.classList.add('hidden');
+      qPickerEl.hidden = true;
+    }
     const topicChipsWrap = document.getElementById('shell-topic-chips');
     if (topicChipsWrap) {
       topicChipsWrap.classList.remove('hidden');
@@ -28034,7 +27960,9 @@ class OceanMetaverseApp {
 
     const authorName = this.player ? this.player.config.name : mulseomT('character.default_name', null, '윤슬다이버');
     const myScopeKey = this._getShellLocalScopeKey();
+    const curRoomKey = this._getCurrentShellRoomKey();
     const placed = this.world.dropBeachShell(dx, dz, letterKindIdx, false, null, {
+      room: curRoomKey,
       message: check.text,
       author: authorName,
       topic: chosenTopic,
@@ -28048,6 +27976,7 @@ class OceanMetaverseApp {
     });
 
     if (placed) {
+      placed.room = curRoomKey;
       placed.topic = chosenTopic;
       placed.ownerScopeKey = myScopeKey;
       placed.isRemote = false;
@@ -28069,7 +27998,7 @@ class OceanMetaverseApp {
             message: check.text,
             topic: chosenTopic,
             authorName,
-            room: (this.online && (this.online.room || this.online.roomId)) || 'island-1'
+            room: curRoomKey
           })
         }).catch(() => {});
       }
@@ -28624,6 +28553,20 @@ class OceanMetaverseApp {
     if (msgEl) {
       msgEl.textContent = shell.message;
     }
+    const readQBox = document.getElementById('shell-read-question-box');
+    const readQText = document.getElementById('shell-read-question-text');
+    const qText = this._getShellQuestionTextByTopic(shell && shell.topic);
+    if (readQBox && readQText) {
+      if (qText) {
+        readQText.textContent = qText;
+        readQBox.classList.remove('hidden');
+        readQBox.hidden = false;
+      } else {
+        readQText.textContent = '';
+        readQBox.classList.add('hidden');
+        readQBox.hidden = true;
+      }
+    }
     if (window.Game && window.Game.Translator) {
       window.Game.Translator.bindShellReadModal(shell.message || '');
     }
@@ -28688,10 +28631,16 @@ class OceanMetaverseApp {
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
     const cleanExclude = String(excludeId || '').trim();
+    const curRoom = this._getCurrentShellRoomKey();
     const repliedSet = this._getRepliedShellIds();
     const pickNextFrom = list => {
       if (!Array.isArray(list)) return null;
-      return list.find(it => it && it.id && String(it.id) !== cleanExclude && !repliedSet.has(String(it.id))) || null;
+      return list.find(it =>
+        it && it.id &&
+        (!it.room || it.room === curRoom) &&
+        String(it.id) !== cleanExclude &&
+        !repliedSet.has(String(it.id))
+      ) || null;
     };
 
     let candidate = pickNextFrom(this._driftShellQueue);
@@ -28700,16 +28649,17 @@ class OceanMetaverseApp {
       if (base) {
         try {
           const langParam = isEn ? 'en' : (isJa ? 'ja' : 'ko');
-          const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}`, {
+          const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}&room=${encodeURIComponent(curRoom)}`, {
             method: 'GET',
             headers: this._buildShellApiHeaders(false),
             cache: 'no-store'
           });
           const data = await res.json().catch(() => null);
+          if (this._getCurrentShellRoomKey() !== curRoom) return false;
           if (res.ok && data) {
             this._syncShellLikesAndSentRepliesFromApi(data);
             if (Array.isArray(data.letters)) {
-              this._driftShellQueue = data.letters.slice();
+              this._driftShellQueue = data.letters.map(it => Object.assign({}, it, { room: curRoom }));
               candidate = pickNextFrom(this._driftShellQueue);
             }
           }
@@ -28721,6 +28671,7 @@ class OceanMetaverseApp {
       const worldShells = Array.isArray(this.world && this.world.droppedShells) ? this.world.droppedShells : [];
       const fallback = worldShells.find(s =>
         s && s.id && s.message && s.isRemote && !s.isSeedVisitor &&
+        (!s.room || s.room === curRoom) &&
         String(s.id) !== cleanExclude && !repliedSet.has(String(s.id))
       );
       if (fallback) {
@@ -28737,7 +28688,7 @@ class OceanMetaverseApp {
 
     this._driftShellQueue = (this._driftShellQueue || []).filter(it => it && String(it.id) !== String(candidate.id));
     const worldMatch = (Array.isArray(this.world && this.world.droppedShells) ? this.world.droppedShells : [])
-      .find(s => s && String(s.id) === String(candidate.id));
+      .find(s => s && String(s.id) === String(candidate.id) && (!s.room || s.room === curRoom));
 
     if (candidate && candidate.likedByMe === true && candidate.id) {
       this._mergeLikedShellIdsFromList([String(candidate.id)]);
@@ -28745,6 +28696,7 @@ class OceanMetaverseApp {
     const nowMs = Date.now();
     const shellObj = worldMatch || {
       id: String(candidate.id),
+      room: curRoom,
       author: candidate.author || (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자')),
       topic: candidate.topic || '',
       message: candidate.message || '',
@@ -28757,6 +28709,79 @@ class OceanMetaverseApp {
     return true;
   }
 
+  _getShellQuestionTextByTopic(topic) {
+    const m = String(topic || '').trim().toLowerCase().match(/^q([0-9]|1[0-3])$/);
+    if (!m) return '';
+    const list = (window.Game && Array.isArray(window.Game.SHELL_WAVE_QUESTIONS)) ? window.Game.SHELL_WAVE_QUESTIONS : [];
+    const q = list[Number(m[1])];
+    if (!q) return '';
+    const lang = mulseomLang();
+    if (lang === 'en') return q.en || q.ko || '';
+    if (lang === 'ja') return q.ja || q.ko || '';
+    return q.ko || '';
+  }
+
+  _applySelectedShellQuestion(qIdx) {
+    const bar = document.getElementById('shell-selected-question-bar');
+    const txtEl = document.getElementById('shell-selected-question-text');
+    const inputEl = document.getElementById('shell-msg-input');
+    const topicChipsWrap = document.getElementById('shell-topic-chips');
+    const dqEl = document.getElementById('ms-ret-daily-q');
+    const dqUseEl = dqEl ? dqEl.querySelector('.ms-ret-daily-q-use') : null;
+    const pickerEl = document.getElementById('ms-ret-q-picker');
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+
+    if (typeof qIdx === 'number' && Number.isInteger(qIdx) && qIdx >= 0 && qIdx <= 13) {
+      const qTopic = 'q' + qIdx;
+      const qText = this._getShellQuestionTextByTopic(qTopic);
+      if (!qText) return;
+      this._selectedShellTopic = qTopic;
+      if (topicChipsWrap) {
+        topicChipsWrap.querySelectorAll('.shell-topic-chip').forEach(btn => btn.classList.remove('active'));
+      }
+      if (bar && txtEl) {
+        txtEl.textContent = qText;
+        bar.classList.remove('hidden');
+        bar.hidden = false;
+      }
+      if (dqEl) {
+        dqEl.classList.add('active');
+      }
+      if (dqUseEl && (!pickerEl || pickerEl.classList.contains('hidden'))) {
+        dqUseEl.textContent = isEn ? 'Change ›' : (isJa ? '質問を変更 ›' : '질문 변경 ›');
+      }
+      if (inputEl) {
+        inputEl.placeholder = isEn
+          ? 'Write your answer to the question above (max 100 chars)'
+          : (isJa ? '上の質問へのあなたの答えを書いてみましょう（最大100文字）' : '위 질문에 대한 나의 대답을 편지로 적어보세요 (최대 100자)');
+        inputEl.focus();
+      }
+      return;
+    }
+
+    if (bar) {
+      bar.classList.add('hidden');
+      bar.hidden = true;
+    }
+    if (txtEl) {
+      txtEl.textContent = '';
+    }
+    if (dqEl) {
+      dqEl.classList.remove('active');
+    }
+    if (dqUseEl && (!pickerEl || pickerEl.classList.contains('hidden'))) {
+      dqUseEl.textContent = isEn ? 'Choose ›' : (isJa ? '質問を選ぶ ›' : '질문 선택 ›');
+    }
+    if (pickerEl) {
+      pickerEl.querySelectorAll('.ms-ret-q-option').forEach(opt => opt.classList.remove('active'));
+    }
+    if (inputEl) {
+      inputEl.placeholder = mulseomT('shell.msg_placeholder', null, '해변에 남길 따뜻한 한마디를 적어보세요 (최대 100자)');
+    }
+  }
+
   _getShellTopicLabel(topic) {
     const t = String(topic || '').trim().toLowerCase();
     const lang = mulseomLang();
@@ -28766,6 +28791,7 @@ class OceanMetaverseApp {
     if (t === 'wish') return mulseomT('shell.topic_wish', null, isEn ? '#SmallWish' : (isJa ? '#小さな願い' : '#작은소원'));
     if (t === 'comfort') return mulseomT('shell.topic_comfort', null, isEn ? '#NeedComfort' : (isJa ? '#励まして' : '#위로해줘'));
     if (t === 'record') return mulseomT('shell.topic_record', null, isEn ? '#DailyNote' : (isJa ? '#今日の記録' : '#오늘의기록'));
+    if (/^q(?:[0-9]|1[0-3])$/.test(t)) return mulseomT('shell.topic_question', null, isEn ? '#WaveQuestion' : (isJa ? '#波の質問' : '#질문답변'));
     return '';
   }
 
@@ -39148,6 +39174,7 @@ class OceanMetaverseApp {
           });
         }
         if (Array.isArray(data.shells)) {
+          const curRoom = this._getCurrentShellRoomKey();
           this._restorePublicBeachShellsCache();
           const serverShellIds = new Set(data.shells.map(sh => sh && sh.id).filter(Boolean));
           const nowMs = Date.now();
@@ -39157,6 +39184,10 @@ class OceanMetaverseApp {
             const stale = [];
             this.world.droppedShells.forEach(s => {
               if (!s || !s.id || hiddenSet.has(String(s.id))) {
+                stale.push(s);
+                return;
+              }
+              if (s.room && s.room !== curRoom) {
                 stale.push(s);
                 return;
               }
@@ -39572,6 +39603,28 @@ class OceanMetaverseApp {
       }
     });
 
+    if (this.online && typeof this.online.sendShellDrop === 'function') {
+      const origSendShellDrop = this.online.sendShellDrop.bind(this.online);
+      this.online.sendShellDrop = item => {
+        const qTopic = (item && item.message) ? String(item.topic || '').trim().toLowerCase() : '';
+        if (/^q(?:[0-9]|1[0-3])$/.test(qTopic) && typeof this.online._sendRaw === 'function') {
+          const origSendRaw = this.online._sendRaw;
+          this.online._sendRaw = function (payload) {
+            if (payload && payload.t === 'shell_drop') {
+              payload.topic = qTopic;
+            }
+            return origSendRaw.call(this, payload);
+          };
+          try {
+            return origSendShellDrop(item);
+          } finally {
+            this.online._sendRaw = origSendRaw;
+          }
+        }
+        return origSendShellDrop(item);
+      };
+    }
+
     const myBuddyId = (this.creaturesMgr && this.creaturesMgr.buddyCreature && this.creaturesMgr.buddyCreature.speciesId) || '';
     const outingFish = this._getPublicOutingCustomFish();
     const netCustomFish = outingFish ? this._serializeCustomFishForNet(outingFish) : null;
@@ -39605,6 +39658,7 @@ class OceanMetaverseApp {
     if (nowMs >= expiresAt) return;
 
     const curScope = this._getShellLocalScopeKey();
+    const curRoom = this._getCurrentShellRoomKey();
     const isMine = sh.isMine === true;
     const likedSet = this._ensureLikedShellIds();
     if (sh.likedByMe === true) {
@@ -39614,6 +39668,7 @@ class OceanMetaverseApp {
 
     const existingShell = (this.world.droppedShells || []).find(s => s && s.id === sh.id);
     if (existingShell) {
+      existingShell.room = curRoom;
       existingShell.likes = Math.max(0, Math.floor(Number(sh.likes) || 0));
       if (isMine) {
         existingShell.ownerScopeKey = curScope;
@@ -39633,6 +39688,7 @@ class OceanMetaverseApp {
       Number.isFinite(Number(sh.rotY)) ? Number(sh.rotY) : 0,
       {
         id: String(sh.id),
+        room: curRoom,
         message: sh.message ? String(sh.message) : '',
         author: sh.author ? String(sh.author) : '',
         topic: sh.topic ? String(sh.topic) : '',
@@ -39646,6 +39702,7 @@ class OceanMetaverseApp {
       }
     );
     if (item) {
+      item.room = curRoom;
       if (sh.topic) item.topic = String(sh.topic);
       if (isMine) {
         item.ownerScopeKey = curScope;
@@ -54086,6 +54143,14 @@ class OceanMetaverseApp {
           `<span>${isEn ? `${remainDays}d left` : (isJa ? `あと${remainDays}日保管` : `${remainDays}일 보관`)}</span>`;
         card.appendChild(head);
 
+        const qText = this._getShellQuestionTextByTopic(letter && letter.topic);
+        if (qText) {
+          const qBox = document.createElement('div');
+          qBox.className = 'wave-letter-question-box';
+          qBox.innerHTML = `<span class="shell-read-q-badge title-font">Q.</span><span>${esc(qText)}</span>`;
+          card.appendChild(qBox);
+        }
+
         const msgEl = document.createElement('div');
         msgEl.className = 'wave-letter-msg';
         msgEl.textContent = letter.message || '';
@@ -54271,6 +54336,14 @@ class OceanMetaverseApp {
       const sCard = document.createElement('div');
       sCard.className = 'wave-sent-card';
 
+      const sentQText = this._getShellQuestionTextByTopic((sr && (sr.letterTopic || sr.topic)) || '');
+      if (sentQText) {
+        const sentQBox = document.createElement('div');
+        sentQBox.className = 'wave-letter-question-box';
+        sentQBox.innerHTML = `<span class="shell-read-q-badge title-font">Q.</span><span>${esc(sentQText)}</span>`;
+        sCard.appendChild(sentQBox);
+      }
+
       const originEl = document.createElement('div');
       originEl.className = 'wave-sent-origin';
       originEl.textContent = sr.letterMessage
@@ -54394,8 +54467,11 @@ class OceanMetaverseApp {
     const nowMs = Date.now();
     if (this._lastDriftShellFetchAt && (nowMs - this._lastDriftShellFetchAt) < 60000) return;
 
+    const fetchRoom = this._getCurrentShellRoomKey();
     const existing = Array.isArray(this.world.droppedShells) ? this.world.droppedShells : [];
-    const activeMsgShells = existing.filter(s => s && s.message && (!s.expiresAt || s.expiresAt > nowMs));
+    const activeMsgShells = existing.filter(s =>
+      s && s.message && (!s.room || s.room === fetchRoom) && (!s.expiresAt || s.expiresAt > nowMs)
+    );
     if (activeMsgShells.length >= 5) {
       if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge.refreshGhostDivers === 'function') {
         window.Game.OceanLounge.refreshGhostDivers();
@@ -54410,23 +54486,28 @@ class OceanMetaverseApp {
     try {
       const dLang = mulseomLang();
       const langParam = dLang === 'en' ? 'en' : (dLang === 'ja' ? 'ja' : 'ko');
-      const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}`, {
+      const res = await fetch(`${base}/api/shell-letters/drift?lang=${langParam}&room=${encodeURIComponent(fetchRoom)}`, {
         method: 'GET',
         headers: this._buildShellApiHeaders(false),
         cache: 'no-store'
       });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
+      if (this._getCurrentShellRoomKey() !== fetchRoom) return;
       if (data && data.ok) {
         this._syncShellLikesAndSentRepliesFromApi(data);
       }
       const list = Array.isArray(data && data.letters) ? data.letters : [];
       if (list.length === 0) return;
-      this._driftShellQueue = list.slice();
+      this._driftShellQueue = list.map(it => Object.assign({}, it, { room: fetchRoom }));
 
-      const existingIds = new Set(existing.map(s => String(s && s.id || '')).filter(Boolean));
-      let needed = Math.max(0, 5 - activeMsgShells.length);
-      let currentMsgCount = activeMsgShells.length;
+      const curExisting = Array.isArray(this.world.droppedShells) ? this.world.droppedShells : [];
+      const curActiveMsgShells = curExisting.filter(s =>
+        s && s.message && (!s.room || s.room === fetchRoom) && (!s.expiresAt || s.expiresAt > nowMs)
+      );
+      const existingIds = new Set(curExisting.map(s => String((s && s.id) || '')).filter(Boolean));
+      let needed = Math.max(0, 5 - curActiveMsgShells.length);
+      let currentMsgCount = curActiveMsgShells.length;
       const frontShoreCandidates = [
         [-1.8, 13.8],
         [-2.5, 14.6],
@@ -54472,6 +54553,7 @@ class OceanMetaverseApp {
 
         const dropped = this.world.dropBeachShell(px, pz, 0, true, Math.random() * Math.PI * 2, {
           id: String(item.id),
+          room: fetchRoom,
           message: item.message,
           author: item.author || '바다 여행자',
           topic: item.topic || '',
@@ -54482,6 +54564,7 @@ class OceanMetaverseApp {
           expiresAt: Number(item.expiresAt) || (nowMs + 72 * 3600 * 1000)
         });
         if (dropped) {
+          dropped.room = fetchRoom;
           dropped.topic = item.topic || '';
           existingIds.add(String(item.id));
           needed -= 1;

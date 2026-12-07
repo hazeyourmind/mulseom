@@ -394,6 +394,9 @@ export async function ensureSchema(env) {
       `CREATE INDEX IF NOT EXISTS idx_shell_letters_author ON shell_letters_archive (author_uid, author_anon_id, created_at DESC)`
     ),
     env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_shell_letters_room_created ON shell_letters_archive (hidden, room, created_at DESC)`
+    ),
+    env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS feature_daily_stats (
         date_key TEXT NOT NULL,
         feature_key TEXT NOT NULL,
@@ -2219,7 +2222,7 @@ export async function upsertShellLetterArchiveInDb(env, shell = {}, room = 'isla
     const authorAnonId = String(shell.authorAnonId || '').trim().slice(0, 64);
     const authorIp = String(shell.authorIp || '').trim().slice(0, 64);
     const rawTopic = typeof shell.topic === 'string' ? shell.topic.trim().toLowerCase() : '';
-    const topic = (rawTopic === 'worry' || rawTopic === 'wish' || rawTopic === 'comfort' || rawTopic === 'record') ? rawTopic : '';
+    const topic = /^(?:worry|wish|comfort|record|q(?:[0-9]|1[0-3]))$/.test(rawTopic) ? rawTopic : '';
     const likes = Array.isArray(shell.likes)
       ? shell.likes.length
       : Math.max(0, Math.floor(Number(shell.likes !== undefined ? shell.likes : shell.likeCount) || 0));
@@ -4920,7 +4923,7 @@ async function handlePostShellLetter(request, env, cors) {
   }
 
   const rawTopic = String((body && body.topic) || '').trim().toLowerCase();
-  const topic = (rawTopic === 'worry' || rawTopic === 'wish' || rawTopic === 'comfort' || rawTopic === 'record') ? rawTopic : '';
+  const topic = /^(?:worry|wish|comfort|record|q(?:[0-9]|1[0-3]))$/.test(rawTopic) ? rawTopic : '';
   let cleanId = String((body && body.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
   if (!cleanId) {
     cleanId = `sh_${now.toString(36)}_${generateFortuneCardId()}`.slice(0, 48);
@@ -4988,13 +4991,16 @@ async function queryActorLikedLetterIds(env, actor) {
 }
 
 async function handleGetDriftShellLetters(request, env, cors) {
-  if (!hasDb(env)) return Response.json({ ok: true, letters: [], likedLetterIds: [] }, { headers: cors });
+  const reqUrl = new URL(request.url);
+  const cleanRoom = String(reqUrl.searchParams.get('room') || 'island-1').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'island-1';
+  if (!hasDb(env)) return Response.json({ ok: true, room: cleanRoom, letters: [], likedLetterIds: [] }, { headers: cors });
   await ensureSchema(env);
   const actor = await resolveShellActor(request, env);
   const now = Date.now();
-  const since = now - SHELL_DRIFT_TTL_MS;
+  const cutoffMs = now - SHELL_DRIFT_TTL_MS;
   const uid = actor ? actor.uid : '';
   const anonId = actor ? actor.anonId : '';
+  const checkIp = (actor && actor.ip && actor.ip !== 'unknown') ? actor.ip : '';
   const likedLetterIds = await queryActorLikedLetterIds(env, actor);
   const likedSet = new Set(likedLetterIds);
 
@@ -5004,9 +5010,14 @@ async function handleGetDriftShellLetters(request, env, cors) {
             (SELECT COUNT(*) FROM shell_letter_replies rh WHERE rh.letter_id = a.id AND rh.is_npc = 0 AND rh.hidden = 0) AS human_reply_count
        FROM shell_letters_archive a
       WHERE a.hidden = 0
+        AND a.room = ?5
         AND a.message != ''
         AND a.created_at >= ?1
-        AND NOT ((?2 != '' AND a.author_uid = ?2) OR (?2 = '' AND a.author_uid = '' AND ?3 != '' AND a.author_anon_id = ?3))
+        AND NOT (
+          (?2 != '' AND a.author_uid = ?2)
+          OR (?2 = '' AND a.author_uid = '' AND ?3 != '' AND a.author_anon_id = ?3)
+          OR (?2 = '' AND a.author_uid = '' AND ?3 = '' AND a.author_anon_id = '' AND ?4 != '' AND a.author_ip = ?4)
+        )
         AND NOT EXISTS (
           SELECT 1 FROM shell_letter_replies r2
            WHERE r2.letter_id = a.id
@@ -5016,9 +5027,8 @@ async function handleGetDriftShellLetters(request, env, cors) {
         )
       ORDER BY a.created_at DESC
       LIMIT 60`
-  ).bind(since, uid, anonId).all();
+  ).bind(cutoffMs, uid, anonId, checkIp, cleanRoom).all();
 
-  const reqUrl = new URL(request.url);
   const rawLang = String(reqUrl.searchParams.get('lang') || '').trim().toLowerCase();
   const preferLang = rawLang === 'ja' ? 'ja' : (rawLang === 'en' ? 'en' : 'ko');
   const detectLetterLang = msg => {
@@ -5073,7 +5083,7 @@ async function handleGetDriftShellLetters(request, env, cors) {
     replyCount: Math.max(0, Number(r.reply_count) || 0),
     humanReplyCount: Math.max(0, Number(r.human_reply_count) || 0)
   }));
-  return Response.json({ ok: true, letters: picked, likedLetterIds }, { headers: cors });
+  return Response.json({ ok: true, room: cleanRoom, letters: picked, likedLetterIds }, { headers: cors });
 }
 
 async function handleGetMyShellLetters(request, env, cors) {

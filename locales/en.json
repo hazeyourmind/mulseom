@@ -1500,6 +1500,7 @@
     "topic_wish": "Small Wish",
     "topic_comfort": "Warm Comfort",
     "topic_record": "Daily Note",
+    "topic_question": "#WaveQuestion",
     "reply_placeholder": "Float a warm reply (max 80 chars)",
     "reply_submit": "Send Reply",
     "reply_sent_note": "Floated your warm reply across the waves",
