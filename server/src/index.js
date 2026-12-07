@@ -1936,13 +1936,19 @@ export class MulseomRoom extends DurableObject {
       } catch (e) {
         body = {};
       }
-      if (body && (body.top5 || body.champions)) {
+      if (body && (body.top5 || body.champions || body.legends)) {
         this._broadcast({
           t: 'notice',
           code: 'minigame_leaderboard',
           top5: body.top5 || null,
+          weeklyTop5: body.weeklyTop5 || body.top5 || null,
           champions: body.champions || null,
+          weeklyChampions: body.weeklyChampions || body.champions || null,
+          legends: body.legends || null,
+          weekKey: body.weekKey || '',
+          nextResetAt: Number(body.nextResetAt) || 0,
           banner: body.banner || null,
+          throneChange: body.throneChange || null,
           updatedAt: Date.now()
         });
       }

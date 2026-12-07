@@ -8148,6 +8148,19 @@ class OceanMetaverseApp {
           item.charRef.headGroup.updateWorldMatrix(true, false);
           proj.set(0, 0.46, 0);
           item.charRef.headGroup.localToWorld(proj);
+          const extraCrownH = (typeof item.charRef.getActiveCrownExtraHeight === 'function')
+            ? (Number(item.charRef.getActiveCrownExtraHeight()) || 0)
+            : 0;
+          if (extraCrownH > 0) {
+            if (!this._canvasLblCrownVec) this._canvasLblCrownVec = new THREE.Vector3();
+            this._canvasLblCrownVec.set(0, 0.46 + extraCrownH, 0);
+            item.charRef.headGroup.localToWorld(this._canvasLblCrownVec);
+            if (this._canvasLblCrownVec.y > proj.y + 0.04) {
+              proj.copy(this._canvasLblCrownVec);
+            } else {
+              proj.y += extraCrownH * 0.32;
+            }
+          }
           proj.y += 0.22;
         } else {
           proj.copy(tPos);
@@ -8679,17 +8692,20 @@ class OceanMetaverseApp {
             txtColor = '#e0f2fe';
           }
         } else if (bSpec.kind === 'skip') {
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.94)';
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)';
-          txtColor = '#0369a1';
+          const isLeg = bEl.classList.contains('is-legend');
+          ctx.fillStyle = isLeg ? 'rgba(224, 247, 255, 0.96)' : 'rgba(224, 242, 254, 0.94)';
+          ctx.strokeStyle = isLeg ? 'rgba(14, 165, 233, 0.94)' : 'rgba(56, 189, 248, 0.82)';
+          txtColor = isLeg ? '#075985' : '#0369a1';
         } else if (bSpec.kind === 'tramp') {
-          ctx.fillStyle = 'rgba(252, 231, 243, 0.92)';
-          ctx.strokeStyle = 'rgba(249, 168, 212, 0.80)';
-          txtColor = '#9d174d';
+          const isLeg = bEl.classList.contains('is-legend');
+          ctx.fillStyle = isLeg ? 'rgba(250, 232, 255, 0.96)' : 'rgba(252, 231, 243, 0.92)';
+          ctx.strokeStyle = isLeg ? 'rgba(217, 70, 239, 0.88)' : 'rgba(249, 168, 212, 0.80)';
+          txtColor = isLeg ? '#701a75' : '#9d174d';
         } else {
-          ctx.fillStyle = 'rgba(254, 243, 199, 0.94)';
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.80)';
-          txtColor = '#713f12';
+          const isLeg = bEl.classList.contains('is-legend');
+          ctx.fillStyle = isLeg ? 'rgba(254, 249, 195, 0.96)' : 'rgba(254, 243, 199, 0.94)';
+          ctx.strokeStyle = isLeg ? 'rgba(245, 158, 11, 0.92)' : 'rgba(253, 224, 71, 0.80)';
+          txtColor = isLeg ? '#5c2b06' : '#713f12';
         }
 
         beginRoundRect(bx, by, bw, bh, bh * 0.5);
@@ -19220,11 +19236,59 @@ class OceanMetaverseApp {
       this.minigameLeaderboards = {
         top5: { skip: [], marsh: [], jelly: [] },
         champions: { skip: null, marsh: null, jelly: null },
+        legends: { skip: null, marsh: null, jelly: null },
         myBest: { skip: null, marsh: null, jelly: null },
+        myAllTimeBest: { skip: null, marsh: null, jelly: null },
+        weekKey: '',
+        nextResetAt: 0,
         loaded: false
       };
+    } else {
+      if (!this.minigameLeaderboards.legends) {
+        this.minigameLeaderboards.legends = { skip: null, marsh: null, jelly: null };
+      }
+      if (!this.minigameLeaderboards.myAllTimeBest) {
+        this.minigameLeaderboards.myAllTimeBest = { skip: null, marsh: null, jelly: null };
+      }
     }
     return this.minigameLeaderboards;
+  }
+
+  _checkMinigameWeeklyRolloverIfNeeded() {
+    const lb = this._ensureMinigameLeaderboardsState();
+    if (!lb.loaded || !lb.nextResetAt || Date.now() < lb.nextResetAt) return;
+    const nowMs = Date.now();
+    if (this._fetchingMinigameRollover || (this._lastMinigameRolloverTryAt && (nowMs - this._lastMinigameRolloverTryAt) < 15000)) {
+      return;
+    }
+    this._fetchingMinigameRollover = true;
+    this._lastMinigameRolloverTryAt = nowMs;
+    this.fetchMinigameLeaderboards().finally(() => {
+      this._fetchingMinigameRollover = false;
+    });
+  }
+
+  _formatMinigameLegendBadge(kind, score) {
+    const n = Math.max(1, Math.floor(Number(score) || 1));
+    if (kind === 'marsh') {
+      return mulseomT('minigame.legend_badge_marsh', { n }, `전설의 마시멜로 · ${n}단`);
+    }
+    if (kind === 'skip') {
+      return mulseomT('minigame.legend_badge_skip', { n }, `전설의 물수제비 · ${n}연타`);
+    }
+    return mulseomT('minigame.legend_badge_jelly', { n }, `전설의 해파리 · ${n}콤보`);
+  }
+
+  _recordThroneLostNoticeOnce(dedupeKey) {
+    if (!dedupeKey) return false;
+    if (!this._shownThroneLostKeys) this._shownThroneLostKeys = new Set();
+    if (this._shownThroneLostKeys.has(dedupeKey)) return false;
+    if (this._shownThroneLostKeys.size >= 60) {
+      const firstKey = this._shownThroneLostKeys.values().next().value;
+      if (firstKey !== undefined) this._shownThroneLostKeys.delete(firstKey);
+    }
+    this._shownThroneLostKeys.add(dedupeKey);
+    return true;
   }
 
   _normalizeMemberOwnerId(rawId) {
@@ -19265,28 +19329,54 @@ class OceanMetaverseApp {
       if (!res || !res.ok) return lb;
       const data = await res.json();
       if (!data || !data.ok) return lb;
-      if (data.top5 && typeof data.top5 === 'object') {
+      const srcTop5 = (data.weeklyTop5 && typeof data.weeklyTop5 === 'object') ? data.weeklyTop5 : data.top5;
+      if (srcTop5 && typeof srcTop5 === 'object') {
         lb.top5 = {
-          skip: Array.isArray(data.top5.skip) ? data.top5.skip : [],
-          marsh: Array.isArray(data.top5.marsh) ? data.top5.marsh : [],
-          jelly: Array.isArray(data.top5.jelly) ? data.top5.jelly : []
+          skip: Array.isArray(srcTop5.skip) ? srcTop5.skip : [],
+          marsh: Array.isArray(srcTop5.marsh) ? srcTop5.marsh : [],
+          jelly: Array.isArray(srcTop5.jelly) ? srcTop5.jelly : []
         };
       }
-      if (data.champions && typeof data.champions === 'object') {
+      const srcChamps = (data.weeklyChampions && typeof data.weeklyChampions === 'object') ? data.weeklyChampions : data.champions;
+      if (srcChamps && typeof srcChamps === 'object') {
         lb.champions = {
-          skip: data.champions.skip || null,
-          marsh: data.champions.marsh || null,
-          jelly: data.champions.jelly || null
+          skip: srcChamps.skip || null,
+          marsh: srcChamps.marsh || null,
+          jelly: srcChamps.jelly || null
         };
       }
-      if (data.myBest && typeof data.myBest === 'object' && this.isLoggedInAccount()) {
+      if (data.legends && typeof data.legends === 'object') {
+        lb.legends = {
+          skip: data.legends.skip || null,
+          marsh: data.legends.marsh || null,
+          jelly: data.legends.jelly || null
+        };
+      } else {
+        // 구버전 서버 폴백: legends 필드가 없으면 역대 줄과 전설 왕관은 비활성 상태로 안전 후퇴
+        lb.legends = { skip: null, marsh: null, jelly: null };
+      }
+      if (typeof data.weekKey === 'string') lb.weekKey = data.weekKey;
+      if (Number.isFinite(Number(data.nextResetAt)) && Number(data.nextResetAt) > 0) {
+        lb.nextResetAt = Number(data.nextResetAt);
+      }
+      const srcMyWeekly = (data.myWeeklyBest && typeof data.myWeeklyBest === 'object') ? data.myWeeklyBest : data.myBest;
+      if (srcMyWeekly && typeof srcMyWeekly === 'object' && this.isLoggedInAccount()) {
         lb.myBest = {
-          skip: data.myBest.skip || null,
-          marsh: data.myBest.marsh || null,
-          jelly: data.myBest.jelly || null
+          skip: srcMyWeekly.skip || null,
+          marsh: srcMyWeekly.marsh || null,
+          jelly: srcMyWeekly.jelly || null
         };
       } else if (!this.isLoggedInAccount()) {
         lb.myBest = { skip: null, marsh: null, jelly: null };
+      }
+      if (data.myAllTimeBest && typeof data.myAllTimeBest === 'object' && this.isLoggedInAccount()) {
+        lb.myAllTimeBest = {
+          skip: data.myAllTimeBest.skip || null,
+          marsh: data.myAllTimeBest.marsh || null,
+          jelly: data.myAllTimeBest.jelly || null
+        };
+      } else if (!this.isLoggedInAccount()) {
+        lb.myAllTimeBest = { skip: null, marsh: null, jelly: null };
       }
       lb.loaded = true;
       this._syncMarshKingLabels();
@@ -19304,7 +19394,8 @@ class OceanMetaverseApp {
     if (score < 1) return;
 
     const lb = this._ensureMinigameLeaderboardsState();
-    const curMyBest = lb.myBest && lb.myBest[gameKind];
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+    const curMyBest = !weekExpired && lb.myBest && lb.myBest[gameKind];
     if (curMyBest && Number(curMyBest.bestScore) >= score) return;
 
     if (!this._minigameRecordDebounceTimers) this._minigameRecordDebounceTimers = {};
@@ -19341,7 +19432,8 @@ class OceanMetaverseApp {
     }
 
     const lb = this._ensureMinigameLeaderboardsState();
-    const curMyBest = lb.myBest && lb.myBest[gameKind];
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+    const curMyBest = !weekExpired && lb.myBest && lb.myBest[gameKind];
     if (curMyBest && Number(curMyBest.bestScore) >= score) {
       return null;
     }
@@ -19352,9 +19444,12 @@ class OceanMetaverseApp {
     this._minigameSubmitInflightScore[gameKind] = score;
 
     const myOwnerId = this._getMyMemberOwnerId();
-    const prevChamp = lb.champions && lb.champions[gameKind];
+    const prevChamp = !weekExpired && lb.champions && lb.champions[gameKind];
     const prevChampOwner = prevChamp ? this._normalizeMemberOwnerId(prevChamp.ownerId) : '';
     const wasMeChampion = Boolean(myOwnerId && prevChampOwner && prevChampOwner === myOwnerId);
+    const prevLegend = lb.legends && lb.legends[gameKind];
+    const prevLegendOwner = prevLegend ? this._normalizeMemberOwnerId(prevLegend.ownerId) : '';
+    const wasMeLegend = Boolean(myOwnerId && prevLegendOwner && prevLegendOwner === myOwnerId);
 
     const apiBase = (window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase)
       || (typeof this._getShellApiBase === 'function' ? this._getShellApiBase() : '');
@@ -19376,25 +19471,59 @@ class OceanMetaverseApp {
       const data = await res.json();
       if (!data || !data.ok) return null;
 
-      if (data.top5) lb.top5 = data.top5;
-      if (data.champions) lb.champions = data.champions;
-      if (data.myBest) lb.myBest = data.myBest;
+      if (data.weeklyTop5 || data.top5) lb.top5 = data.weeklyTop5 || data.top5;
+      if (data.weeklyChampions || data.champions) lb.champions = data.weeklyChampions || data.champions;
+      if (data.legends && typeof data.legends === 'object') {
+        lb.legends = {
+          skip: data.legends.skip || null,
+          marsh: data.legends.marsh || null,
+          jelly: data.legends.jelly || null
+        };
+      }
+      if (data.myWeeklyBest || data.myBest) lb.myBest = data.myWeeklyBest || data.myBest;
+      if (data.myAllTimeBest) lb.myAllTimeBest = data.myAllTimeBest;
+      if (typeof data.weekKey === 'string') lb.weekKey = data.weekKey;
+      if (Number.isFinite(Number(data.nextResetAt)) && Number(data.nextResetAt) > 0) {
+        lb.nextResetAt = Number(data.nextResetAt);
+      }
       lb.loaded = true;
 
       this._syncMarshKingLabels();
       this._syncMinigameTop5HudUI();
 
       const freshMyOwnerId = this._getMyMemberOwnerId();
+      const nextLegend = lb.legends && lb.legends[gameKind];
+      const nextLegendOwner = nextLegend ? this._normalizeMemberOwnerId(nextLegend.ownerId) : '';
+      const tc = data.throneChange || null;
+      const isNowLegend = Boolean(
+        (tc && tc.claimedLegendRank1) ||
+        (data.isNewAllTimeBest && data.allTimeRank === 1 && (!freshMyOwnerId || !nextLegendOwner || nextLegendOwner === freshMyOwnerId) && (!wasMeLegend || score > (prevLegend ? prevLegend.bestScore : 0)))
+      );
+
       const nextChamp = lb.champions && lb.champions[gameKind];
       const nextChampOwner = nextChamp ? this._normalizeMemberOwnerId(nextChamp.ownerId) : '';
-      const isNowChampion = Boolean(
-        data.rank === 1 && (
-          !freshMyOwnerId ||
-          !nextChampOwner ||
-          nextChampOwner === freshMyOwnerId
-        )
+      const weeklyRank = Number(data.weeklyRank || data.rank) || 0;
+      const isNewWeekly = Boolean(data.isNewWeeklyBest !== undefined ? data.isNewWeeklyBest : data.isNewPersonalBest);
+      const isNowWeeklyChampion = Boolean(
+        (tc && tc.claimedWeeklyRank1) ||
+        (isNewWeekly && weeklyRank === 1 && (!freshMyOwnerId || !nextChampOwner || nextChampOwner === freshMyOwnerId) && (!wasMeChampion || score > (prevChamp ? prevChamp.bestScore : 0)))
       );
-      if (data.isNewPersonalBest && isNowChampion && (!wasMeChampion || score > (prevChamp ? prevChamp.bestScore : 0))) {
+
+      if (isNowLegend) {
+        if (this.player && typeof this.player.triggerHappy === 'function') {
+          this.player.triggerHappy(2.4);
+        }
+        if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
+          this.creaturesMgr.spawnHeartBubbles(this.playerPos, 18, true);
+        }
+        const legendBadgeStr = this._formatMinigameLegendBadge(gameKind, score);
+        this.showToast(
+          '🏆',
+          mulseomT('minigame.new_legend_toast_title', { badge: legendBadgeStr }, `전설 등극! ${legendBadgeStr}`),
+          mulseomT('minigame.new_legend_toast_desc', null, '역대 최고 기록으로 영구 전설 호칭과 전용 전설 왕관을 획득했어요!'),
+          5200
+        );
+      } else if (isNowWeeklyChampion) {
         if (this.player && typeof this.player.triggerHappy === 'function') {
           this.player.triggerHappy(2.0);
         }
@@ -19405,8 +19534,8 @@ class OceanMetaverseApp {
         const unitStr = this._formatMinigameScoreWithUnit(gameKind, score);
         this.showToast(
           '👑',
-          mulseomT('minigame.new_rank1_toast_title', { game: gameTitle }, `새로운 ${gameTitle} 1위 등극!`),
-          mulseomT('minigame.new_rank1_toast_desc', { score: unitStr }, `${unitStr} 최고 기록으로 단독 1위 호칭과 왕관을 획득했어요!`),
+          mulseomT('minigame.new_rank1_toast_title', { game: gameTitle }, `이번 주 ${gameTitle} 1위 등극!`),
+          mulseomT('minigame.new_rank1_toast_desc', { score: unitStr }, `${unitStr} 기록으로 이번 주 1위 호칭과 왕관을 획득했어요!`),
           4800
         );
       }
@@ -19429,14 +19558,38 @@ class OceanMetaverseApp {
       ? String(authObj.user.nickname).trim()
       : '';
 
-    if (msg.champions && typeof msg.champions === 'object') {
+    const prevWeekKey = lb.weekKey || '';
+    const prevChamps = Object.assign({}, lb.champions || {});
+    const prevLegends = Object.assign({}, lb.legends || {});
+
+    const incomingWeekKey = typeof msg.weekKey === 'string' ? msg.weekKey : prevWeekKey;
+    if (incomingWeekKey && prevWeekKey && incomingWeekKey !== prevWeekKey) {
+      // 새 주차로 넘어간 알림이 오면 이전 주 내 주간 기록 캐시를 자연스럽게 초기화
+      lb.myBest = { skip: null, marsh: null, jelly: null };
+    }
+    if (incomingWeekKey) lb.weekKey = incomingWeekKey;
+    if (Number.isFinite(Number(msg.nextResetAt)) && Number(msg.nextResetAt) > 0) {
+      lb.nextResetAt = Number(msg.nextResetAt);
+    }
+
+    const srcChamps = (msg.weeklyChampions && typeof msg.weeklyChampions === 'object') ? msg.weeklyChampions : msg.champions;
+    if (srcChamps && typeof srcChamps === 'object') {
       lb.champions = {
-        skip: msg.champions.skip || null,
-        marsh: msg.champions.marsh || null,
-        jelly: msg.champions.jelly || null
+        skip: srcChamps.skip || null,
+        marsh: srcChamps.marsh || null,
+        jelly: srcChamps.jelly || null
       };
     }
-    if (msg.top5 && typeof msg.top5 === 'object') {
+    if (msg.legends && typeof msg.legends === 'object') {
+      lb.legends = {
+        skip: msg.legends.skip || null,
+        marsh: msg.legends.marsh || null,
+        jelly: msg.legends.jelly || null
+      };
+    }
+
+    const srcTop5 = (msg.weeklyTop5 && typeof msg.weeklyTop5 === 'object') ? msg.weeklyTop5 : msg.top5;
+    if (srcTop5 && typeof srcTop5 === 'object') {
       const patchList = (kind, arr) => {
         if (!Array.isArray(arr)) return [];
         const champ = lb.champions && lb.champions[kind];
@@ -19444,7 +19597,7 @@ class OceanMetaverseApp {
           const rank = Number(row.rank) || (idx + 1);
           const isMe = Boolean(
             this.isLoggedInAccount() && (
-              (rank === 1 && myOwnerId && champ && champ.ownerId === myOwnerId) ||
+              (rank === 1 && myOwnerId && champ && this._normalizeMemberOwnerId(champ.ownerId) === myOwnerId) ||
               (myNick && String(row.nickname || '').trim() === myNick)
             )
           );
@@ -19458,17 +19611,86 @@ class OceanMetaverseApp {
         });
       };
       lb.top5 = {
-        skip: patchList('skip', msg.top5.skip),
-        marsh: patchList('marsh', msg.top5.marsh),
-        jelly: patchList('jelly', msg.top5.jelly)
+        skip: patchList('skip', srcTop5.skip),
+        marsh: patchList('marsh', srcTop5.marsh),
+        jelly: patchList('jelly', srcTop5.jelly)
       };
     }
     lb.loaded = true;
     this._syncMarshKingLabels();
     this._syncMinigameTop5HudUI();
 
+    // 왕좌 빼앗김 1회 알림 (내 이번 주 1위 또는 내 전설 1위를 다른 회원이 깨뜨렸을 때만 짧게 1회 표시)
+    if (this.isLoggedInAccount() && myOwnerId) {
+      const tc = msg.throneChange || null;
+      const bannerKind = (tc && tc.gameKind) || (msg.banner && msg.banner.gameKind) || '';
+      if (bannerKind === 'skip' || bannerKind === 'marsh' || bannerKind === 'jelly') {
+        const challengerNick = String(
+          (tc && tc.challengerNickname) ||
+          (msg.banner && msg.banner.nickname) ||
+          (lb.champions[bannerKind] && lb.champions[bannerKind].nickname) ||
+          '윤슬다이버'
+        ).trim();
+        const challengerScore = Math.max(1, Math.floor(Number(
+          (tc && tc.bestScore) ||
+          (msg.banner && msg.banner.bestScore) ||
+          0
+        )));
+
+        const prevLegOwner = tc && tc.prevLegendOwnerId
+          ? this._normalizeMemberOwnerId(tc.prevLegendOwnerId)
+          : (prevLegends[bannerKind] ? this._normalizeMemberOwnerId(prevLegends[bannerKind].ownerId) : '');
+        const newLegOwner = tc && tc.newLegendOwnerId
+          ? this._normalizeMemberOwnerId(tc.newLegendOwnerId)
+          : (lb.legends[bannerKind] ? this._normalizeMemberOwnerId(lb.legends[bannerKind].ownerId) : '');
+        const lostMyLegend = Boolean(
+          prevLegOwner === myOwnerId &&
+          newLegOwner &&
+          newLegOwner !== myOwnerId &&
+          (!tc || tc.legendChanged !== false)
+        );
+
+        const sameWeek = !prevWeekKey || !incomingWeekKey || prevWeekKey === incomingWeekKey;
+        const prevWeekOwner = tc && tc.prevWeeklyOwnerId
+          ? this._normalizeMemberOwnerId(tc.prevWeeklyOwnerId)
+          : (sameWeek && prevChamps[bannerKind] ? this._normalizeMemberOwnerId(prevChamps[bannerKind].ownerId) : '');
+        const newWeekOwner = tc && tc.newWeeklyOwnerId
+          ? this._normalizeMemberOwnerId(tc.newWeeklyOwnerId)
+          : (lb.champions[bannerKind] ? this._normalizeMemberOwnerId(lb.champions[bannerKind].ownerId) : '');
+        const lostMyWeekly = Boolean(
+          prevWeekOwner === myOwnerId &&
+          newWeekOwner &&
+          newWeekOwner !== myOwnerId &&
+          (!tc || tc.weeklyChanged !== false)
+        );
+
+        const gameTitle = this._getMinigameKindDisplayTitle(bannerKind);
+        if (lostMyLegend) {
+          const key = `legend|${bannerKind}|${newLegOwner}|${challengerScore}`;
+          if (this._recordThroneLostNoticeOnce(key)) {
+            this.showToast(
+              '⚡',
+              mulseomT('minigame.dethroned_legend_toast', { nick: challengerNick, game: gameTitle }, `${challengerNick}님이 ${gameTitle} 전설 기록을 깨뜨렸어요! 다시 도전해 보세요!`),
+              '',
+              3400
+            );
+          }
+        } else if (lostMyWeekly) {
+          const key = `weekly|${lb.weekKey || 'cur'}|${bannerKind}|${newWeekOwner}|${challengerScore}`;
+          if (this._recordThroneLostNoticeOnce(key)) {
+            this.showToast(
+              '👑',
+              mulseomT('minigame.dethroned_weekly_toast', { nick: challengerNick, game: gameTitle }, `${challengerNick}님이 ${gameTitle} 1위를 차지했어요! 다시 도전해 보세요!`),
+              '',
+              3200
+            );
+          }
+        }
+      }
+    }
+
     // 내가 로그인 회원이면 타인의 상위 진입으로 내 순위(rank)가 변동됐을 수 있으므로 조용히 최신화
-    if (this.isLoggedInAccount() && msg.banner && myNick && msg.banner.nickname !== myNick) {
+    if (this.isLoggedInAccount() && msg.banner && (!myNick || msg.banner.nickname !== myNick)) {
       this.fetchMinigameLeaderboards();
     }
   }
@@ -19601,6 +19823,8 @@ class OceanMetaverseApp {
     if (!lb.loaded && !this._fetchingMinigameLbOnce) {
       this._fetchingMinigameLbOnce = true;
       this.fetchMinigameLeaderboards().finally(() => { this._fetchingMinigameLbOnce = false; });
+    } else {
+      this._checkMinigameWeeklyRolloverIfNeeded();
     }
 
     const collapsed = Boolean(this._minigameHudCollapsed);
@@ -19614,9 +19838,13 @@ class OceanMetaverseApp {
       if (!r) continue;
       rowsSig += `${r.rank || (i + 1)}:${r.nickname || ''}:${r.bestScore || 0}:${r.isMe ? 1 : 0};`;
     }
+    const legend = (lb.legends && lb.legends[activeKind] && lb.legends[activeKind].bestScore >= 1)
+      ? lb.legends[activeKind]
+      : null;
+    const legendSig = legend ? `${legend.ownerId || ''}:${legend.nickname || ''}:${legend.bestScore || 0}` : '';
     const mine = (isLogged && lb.myBest && lb.myBest[activeKind]) ? lb.myBest[activeKind] : null;
     const mineSig = (mine && mine.rank >= 1 && mine.bestScore >= 1) ? `${mine.rank}:${mine.bestScore}` : '';
-    const renderSig = `${activeKind}|${collapsed ? 1 : 0}|${isLogged}|${lang}|${rowsSig}|${mineSig}`;
+    const renderSig = `${activeKind}|${collapsed ? 1 : 0}|${isLogged}|${lang}|${lb.weekKey || ''}|${rowsSig}|${legendSig}|${mineSig}`;
 
     if (!force && this._lastMinigameHudRenderSig === renderSig && !hud.classList.contains('hidden')) {
       return;
@@ -19632,6 +19860,7 @@ class OceanMetaverseApp {
 
     const titleEl = this._minigameTop5TitleEl || (this._minigameTop5TitleEl = document.getElementById('minigame-top5-title'));
     const listEl = this._minigameTop5ListEl || (this._minigameTop5ListEl = document.getElementById('minigame-top5-list'));
+    const legendEl = this._minigameTop5LegendEl || (this._minigameTop5LegendEl = document.getElementById('minigame-top5-legend'));
     const footerEl = this._minigameTop5FooterEl || (this._minigameTop5FooterEl = document.getElementById('minigame-top5-footer'));
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
@@ -19651,12 +19880,25 @@ class OceanMetaverseApp {
             `<span class="mg-lb-pill-sep">·</span>` +
             `<span class="mg-lb-pill-score">${esc(topScoreStr)}</span>` +
             `<span class="mg-lb-caret" aria-hidden="true">▾</span>`;
+        } else if (legend) {
+          const legPrefix = mulseomT('minigame.hud_pill_legend_prefix', null, isEn ? '🏆 Legend' : (isJa ? '🏆 伝説' : '🏆 전설'));
+          const legScoreStr = this._formatMinigameScoreWithUnit(activeKind, legend.bestScore);
+          titleEl.innerHTML =
+            `<span class="mg-lb-pill-rank">${esc(legPrefix)}</span>` +
+            `<span class="mg-lb-pill-nick">${esc(legend.nickname)}</span>` +
+            `<span class="mg-lb-pill-sep">·</span>` +
+            `<span class="mg-lb-pill-score">${esc(legScoreStr)}</span>` +
+            `<span class="mg-lb-caret" aria-hidden="true">▾</span>`;
         } else {
           const lbWord = isEn ? `${kindTitle} Ranks` : (isJa ? `${kindTitle} 順位表` : `${kindTitle} 순위표`);
           titleEl.innerHTML = `<span class="mg-lb-pill-empty">${esc(lbWord)}</span><span class="mg-lb-caret" aria-hidden="true">▾</span>`;
         }
       } else {
-        const expHeader = isEn ? `${kindTitle} 1–5` : (isJa ? `${kindTitle} 1〜5位` : `${kindTitle} 1~5위`);
+        const expHeader = mulseomT(
+          'minigame.hud_weekly_top5_header',
+          { game: kindTitle },
+          isEn ? `This Week ${kindTitle} 1–5` : (isJa ? `今週の${kindTitle} 1〜5位` : `이번 주 ${kindTitle} 1~5위`)
+        );
         titleEl.innerHTML = `<span class="mg-lb-exp-title">${esc(expHeader)}</span><span class="mg-lb-caret" aria-hidden="true">▴</span>`;
       }
     }
@@ -19666,9 +19908,11 @@ class OceanMetaverseApp {
       if (topRows.length === 0) {
         const emptyLi = document.createElement('li');
         emptyLi.className = 'mg-lb-empty';
-        emptyLi.textContent = isEn
-          ? 'No records yet'
-          : (isJa ? 'まだ最初の記録がありません' : '아직 첫 기록이 없어요');
+        emptyLi.textContent = mulseomT(
+          'minigame.hud_empty_weekly',
+          null,
+          isEn ? 'No records yet' : (isJa ? 'まだ最初の記録がありません' : '아직 첫 기록이 없어요')
+        );
         listEl.appendChild(emptyLi);
       } else {
         for (let i = 0; i < topRows.length; i++) {
@@ -19700,6 +19944,24 @@ class OceanMetaverseApp {
       }
     }
 
+    if (legendEl && !collapsed) {
+      if (legend) {
+        const legTag = mulseomT('minigame.hud_legend_label', null, isEn ? '🏆 All-Time' : (isJa ? '🏆 歴代最高' : '🏆 역대 최고'));
+        const legScore = this._formatMinigameScoreWithUnit(activeKind, legend.bestScore);
+        legendEl.innerHTML =
+          `<span class="mg-lb-legend-left">` +
+            `<span class="mg-lb-legend-tag">${esc(legTag)}</span>` +
+            `<span class="mg-lb-legend-sep">·</span>` +
+            `<span class="mg-lb-legend-nick">${esc(legend.nickname || '윤슬다이버')}</span>` +
+          `</span>` +
+          `<span class="mg-lb-legend-score">${esc(legScore)}</span>`;
+        legendEl.classList.remove('hidden');
+      } else {
+        legendEl.innerHTML = '';
+        legendEl.classList.add('hidden');
+      }
+    }
+
     if (footerEl && !collapsed) {
       if (!isLogged) {
         footerEl.className = 'mg-lb-footer is-guest';
@@ -19712,16 +19974,20 @@ class OceanMetaverseApp {
           `<button type="button" class="mg-lb-login-btn title-font">${esc(loginLabel)}</button>`;
       } else if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
         footerEl.className = 'mg-lb-footer is-my-row';
-        const myLabel = isEn
-          ? `My Best #${mine.rank}`
-          : (isJa ? `自己記録 ${mine.rank}位` : `내 기록 ${mine.rank}위`);
+        const myLabel = mulseomT(
+          'minigame.footer_my_weekly',
+          { rank: mine.rank },
+          isEn ? `My Week #${mine.rank}` : (isJa ? `今週の記録 ${mine.rank}位` : `내 이번 주 기록 ${mine.rank}위`)
+        );
         const scoreStr = this._formatMinigameScoreWithUnit(activeKind, mine.bestScore);
         footerEl.innerHTML = `<span>${esc(myLabel)}</span><span class="mg-lb-my-score">${esc(scoreStr)}</span>`;
       } else {
         footerEl.className = 'mg-lb-footer';
-        footerEl.textContent = isEn
-          ? 'Set your first record!'
-          : (isJa ? '初記録にチャレンジ！' : '첫 기록에 도전해 보세요!');
+        footerEl.textContent = mulseomT(
+          'minigame.footer_challenge_weekly',
+          null,
+          isEn ? "Set this week's first record!" : (isJa ? '今週の初記録に挑戦しよう！' : '이번 주 첫 기록에 도전해 보세요!')
+        );
       }
     }
 
@@ -19731,88 +19997,110 @@ class OceanMetaverseApp {
   _syncMarshKingLabels() {
     const lb = this._ensureMinigameLeaderboardsState();
     const champs = lb.champions || {};
+    const legends = lb.legends || {};
+
     const marshChamp = (champs.marsh && champs.marsh.ownerId && champs.marsh.bestScore >= 1) ? champs.marsh : null;
     const skipChamp = (champs.skip && champs.skip.ownerId && champs.skip.bestScore >= 1) ? champs.skip : null;
     const jellyChamp = (champs.jelly && champs.jelly.ownerId && champs.jelly.bestScore >= 1) ? champs.jelly : null;
+
+    const marshLegend = (legends.marsh && legends.marsh.ownerId && legends.marsh.bestScore >= 1) ? legends.marsh : null;
+    const skipLegend = (legends.skip && legends.skip.ownerId && legends.skip.bestScore >= 1) ? legends.skip : null;
+    const jellyLegend = (legends.jelly && legends.jelly.ownerId && legends.jelly.bestScore >= 1) ? legends.jelly : null;
 
     const marshOwner = marshChamp ? this._normalizeMemberOwnerId(marshChamp.ownerId) : '';
     const skipOwner = skipChamp ? this._normalizeMemberOwnerId(skipChamp.ownerId) : '';
     const jellyOwner = jellyChamp ? this._normalizeMemberOwnerId(jellyChamp.ownerId) : '';
 
-    const marshBadgeText = marshChamp
+    const marshLegOwner = marshLegend ? this._normalizeMemberOwnerId(marshLegend.ownerId) : '';
+    const skipLegOwner = skipLegend ? this._normalizeMemberOwnerId(skipLegend.ownerId) : '';
+    const jellyLegOwner = jellyLegend ? this._normalizeMemberOwnerId(jellyLegend.ownerId) : '';
+
+    const weekMarshText = marshChamp
       ? mulseomT('minigame.title_badge_marsh', { n: marshChamp.bestScore }, `마시멜로 신 · ${marshChamp.bestScore}단`)
       : '';
-    const skipBadgeText = skipChamp
+    const weekSkipText = skipChamp
       ? mulseomT('minigame.title_badge_skip', { n: skipChamp.bestScore }, `물수제비 신 · ${skipChamp.bestScore}연타`)
       : '';
-    const jellyBadgeText = jellyChamp
+    const weekJellyText = jellyChamp
       ? mulseomT('minigame.title_badge_jelly', { n: jellyChamp.bestScore }, `해파리 점프왕 · ${jellyChamp.bestScore}콤보`)
       : '';
+
+    const legMarshText = marshLegend ? this._formatMinigameLegendBadge('marsh', marshLegend.bestScore) : '';
+    const legSkipText = skipLegend ? this._formatMinigameLegendBadge('skip', skipLegend.bestScore) : '';
+    const legJellyText = jellyLegend ? this._formatMinigameLegendBadge('jelly', jellyLegend.bestScore) : '';
+
+    const applyBadgesAndCrown = (labelObj, charObj, matchFn) => {
+      const isLegMarsh = matchFn(marshLegend, marshLegOwner);
+      const isLegJelly = matchFn(jellyLegend, jellyLegOwner);
+      const isLegSkip = matchFn(skipLegend, skipLegOwner);
+
+      const isWeekMarsh = matchFn(marshChamp, marshOwner);
+      const isWeekJelly = matchFn(jellyChamp, jellyOwner);
+      const isWeekSkip = matchFn(skipChamp, skipOwner);
+
+      // 같은 종목에서 주간 1위이면서 전설 1위이면 전설 배지 하나만 노출해 중복 방지!
+      if (labelObj) {
+        if (labelObj.kingBadge) {
+          const showMarsh = isLegMarsh || isWeekMarsh;
+          labelObj.kingBadge.textContent = isLegMarsh ? legMarshText : (isWeekMarsh ? weekMarshText : '');
+          labelObj.kingBadge.classList.toggle('active', showMarsh);
+          labelObj.kingBadge.classList.toggle('is-legend', isLegMarsh);
+        }
+        if (labelObj.trampKingBadge) {
+          const showJelly = isLegJelly || isWeekJelly;
+          labelObj.trampKingBadge.textContent = isLegJelly ? legJellyText : (isWeekJelly ? weekJellyText : '');
+          labelObj.trampKingBadge.classList.toggle('active', showJelly);
+          labelObj.trampKingBadge.classList.toggle('is-legend', isLegJelly);
+        }
+        if (labelObj.skipKingBadge) {
+          const showSkip = isLegSkip || isWeekSkip;
+          labelObj.skipKingBadge.textContent = isLegSkip ? legSkipText : (isWeekSkip ? weekSkipText : '');
+          labelObj.skipKingBadge.classList.toggle('active', showSkip);
+          labelObj.skipKingBadge.classList.toggle('is-legend', isLegSkip);
+        }
+      }
+
+      // 왕관 우선순위: 전설 마시멜로 -> 전설 해파리 -> 전설 물수제비 -> 주간 금왕관 -> 없음
+      let crownType = 'none';
+      if (isLegMarsh) crownType = 'legend_marsh';
+      else if (isLegJelly) crownType = 'legend_jelly';
+      else if (isLegSkip) crownType = 'legend_skip';
+      else if (isWeekMarsh || isWeekJelly || isWeekSkip) crownType = 'weekly_gold';
+
+      if (charObj) {
+        if (typeof charObj.setCrownType === 'function') {
+          charObj.setCrownType(crownType);
+        } else if (typeof charObj.setGodCrownActive === 'function') {
+          charObj.setGodCrownActive(crownType !== 'none');
+        }
+      }
+    };
 
     const myOwnerId = this._getMyMemberOwnerId();
     const authObj = this._cloudAuth();
     const myNick = (this.isLoggedInAccount() && authObj && authObj.user && authObj.user.nickname)
       ? String(authObj.user.nickname).trim()
       : '';
-    const matchMe = (champ, champOwner) => {
-      if (!champ || !this.isLoggedInAccount()) return false;
-      if (myOwnerId && champOwner) return champOwner === myOwnerId;
-      if (!myOwnerId && myNick && String(champ.nickname || '').trim() === myNick) return true;
+    const matchMe = (holder, holderOwner) => {
+      if (!holder || !this.isLoggedInAccount()) return false;
+      if (myOwnerId && holderOwner) return holderOwner === myOwnerId;
+      if (!myOwnerId && myNick && String(holder.nickname || '').trim() === myNick) return true;
       return false;
     };
-    const isMeMarsh = matchMe(marshChamp, marshOwner);
-    const isMeSkip = matchMe(skipChamp, skipOwner);
-    const isMeJelly = matchMe(jellyChamp, jellyOwner);
-
-    if (this.playerLabel) {
-      if (this.playerLabel.kingBadge) {
-        this.playerLabel.kingBadge.textContent = isMeMarsh ? marshBadgeText : '';
-        this.playerLabel.kingBadge.classList.toggle('active', isMeMarsh);
-      }
-      if (this.playerLabel.skipKingBadge) {
-        this.playerLabel.skipKingBadge.textContent = isMeSkip ? skipBadgeText : '';
-        this.playerLabel.skipKingBadge.classList.toggle('active', isMeSkip);
-      }
-      if (this.playerLabel.trampKingBadge) {
-        this.playerLabel.trampKingBadge.textContent = isMeJelly ? jellyBadgeText : '';
-        this.playerLabel.trampKingBadge.classList.toggle('active', isMeJelly);
-      }
-    }
-    if (this.player && typeof this.player.setGodCrownActive === 'function') {
-      this.player.setGodCrownActive(isMeMarsh || isMeSkip || isMeJelly);
-    }
+    applyBadgesAndCrown(this.playerLabel, this.player, matchMe);
 
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (!peer) return;
         const pOwnerId = this._normalizeMemberOwnerId(peer.ownerId);
         const pNick = String(peer.nickname || peer.name || '').trim();
-        const matchPeer = (champ, champOwner) => {
-          if (!champ) return false;
-          if (pOwnerId && champOwner) return champOwner === pOwnerId;
-          if (!pOwnerId && peer.isLoggedIn && pNick && String(champ.nickname || '').trim() === pNick) return true;
+        const matchPeer = (holder, holderOwner) => {
+          if (!holder) return false;
+          if (pOwnerId && holderOwner) return holderOwner === pOwnerId;
+          if (!pOwnerId && peer.isLoggedIn && pNick && String(holder.nickname || '').trim() === pNick) return true;
           return false;
         };
-        const isPeerMarsh = matchPeer(marshChamp, marshOwner);
-        const isPeerSkip = matchPeer(skipChamp, skipOwner);
-        const isPeerJelly = matchPeer(jellyChamp, jellyOwner);
-        if (peer.label) {
-          if (peer.label.kingBadge) {
-            peer.label.kingBadge.textContent = isPeerMarsh ? marshBadgeText : '';
-            peer.label.kingBadge.classList.toggle('active', isPeerMarsh);
-          }
-          if (peer.label.skipKingBadge) {
-            peer.label.skipKingBadge.textContent = isPeerSkip ? skipBadgeText : '';
-            peer.label.skipKingBadge.classList.toggle('active', isPeerSkip);
-          }
-          if (peer.label.trampKingBadge) {
-            peer.label.trampKingBadge.textContent = isPeerJelly ? jellyBadgeText : '';
-            peer.label.trampKingBadge.classList.toggle('active', isPeerJelly);
-          }
-        }
-        if (peer.char && typeof peer.char.setGodCrownActive === 'function') {
-          peer.char.setGodCrownActive(isPeerMarsh || isPeerSkip || isPeerJelly);
-        }
+        applyBadgesAndCrown(peer.label, peer.char, matchPeer);
       });
     }
   }
@@ -34132,6 +34420,9 @@ class OceanMetaverseApp {
         }
       });
     }
+    if (typeof this._syncMarshKingLabels === 'function') {
+      this._syncMarshKingLabels();
+    }
   }
 
   claimOrToggleBookMilestone(milestoneId) {
@@ -38738,6 +39029,19 @@ class OceanMetaverseApp {
         item.charRef.headGroup.updateWorldMatrix(true, false);
         proj.set(0, 0.46, 0);
         item.charRef.headGroup.localToWorld(proj);
+        const extraCrownH = (typeof item.charRef.getActiveCrownExtraHeight === 'function')
+          ? (Number(item.charRef.getActiveCrownExtraHeight()) || 0)
+          : 0;
+        if (extraCrownH > 0) {
+          if (!this._domLblCrownVec) this._domLblCrownVec = new THREE.Vector3();
+          this._domLblCrownVec.set(0, 0.46 + extraCrownH, 0);
+          item.charRef.headGroup.localToWorld(this._domLblCrownVec);
+          if (this._domLblCrownVec.y > proj.y + 0.04) {
+            proj.copy(this._domLblCrownVec);
+          } else {
+            proj.y += extraCrownH * 0.32;
+          }
+        }
         proj.y += 0.22;
       } else {
         proj.copy(tPos);
