@@ -19,7 +19,7 @@
 
   const TOTAL_SECTORS = 10;
   const MAX_STAT_LEVEL = 50;
-  const STANDARD_STAT_LEVEL = 10;
+  const STANDARD_STAT_LEVEL = 5;
   const MOUNT_COLLISION_RADIUS = 1.46;
   const CHANNEL_SAFE_HALF_W = 8.20;
   const SEABED_RIBBON_HALF_SPAN = 28.0;
@@ -384,8 +384,8 @@
     const fR = curveRatio(st.flexibility);
     const sR = curveRatio(st.stamina);
 
-    let maxSpeed = 29.2 + pR * 13.8;             // 순항 시속: 약 105 -> 기본전(10단계) 122 -> 최고 155+
-    let boostSpeed = 44.0 + pR * 18.5;           // 질주 시속: 약 158 -> 기본전(10단계) 182 -> 최고 225+
+    let maxSpeed = 29.2 + pR * 13.8;             // 순항 시속: 약 105 -> 최고 155+
+    let boostSpeed = 44.0 + pR * 18.5;           // 질주 시속: 약 158 -> 최고 225+
     let accelRate = 11.2 + aR * 23.8;            // 초반·감속 후 가속 응답성 대폭 차별화
     let ringSurgeMul = 1.17 + aR * 0.19;         // 공기 물고리 통과 순간 증폭 배율 (+17% ~ +36%)
     let ringSurgeDuration = 1.04 + aR * 0.66;    // 공기 물고리 가속 유지 시간 (1.04초 ~ 1.70초)
@@ -402,6 +402,13 @@
     let chargePerSec = 10.2 + sR * 10.6;         // 평시 물살 충전 속도 (약 9.5초 -> 4.5초 완충)
     let boostDuration = 2.05 + sR * 2.45;        // 수중 질주 지속 시간 (2.05초 -> 4.50초, 2.2배!)
     let ringGaugeGain = 16 + sR * 14;            // 공기 물고리 통과당 게이지 충전량 (+16% ~ +30%)
+
+    // 기본전 전용 표준 속도 조정 (순항 시속 111 · 질주 시속 166 · 지속 2.6초로 차분하게 낮춰 성능전 육성 체감과 명확히 구분)
+    if (!isTuned) {
+      maxSpeed = 30.85;
+      boostSpeed = 46.15;
+      boostDuration = 2.56;
+    }
 
     // 성능전 전용 어종 고유 주행 개성 (갓 성체가 된 초기 단계에서도 어종별 손맛이 즉시 구분되도록 설계)
     if (isTuned && fish) {
@@ -7704,24 +7711,36 @@
       if (typeof app.closeCreatureObservePanel === 'function') {
         try { app.closeCreatureObservePanel(true); } catch (e) {}
       }
+      if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._stopStoneSkip === 'function') {
+        try { window.Game.OceanLounge._stopStoneSkip(true); } catch (e) {}
+      }
+      if (typeof app.clearCarriedMarshmallow === 'function') {
+        try { app.clearCarriedMarshmallow(true); } catch (e) {}
+      }
+      if (app.isPlayerResting && typeof app._standUpFromHotSpring === 'function') {
+        try { app._standUpFromHotSpring(false); } catch (e) {}
+      }
+      if (app.isLyingOnTowel && typeof app.toggleBeachTowelRest === 'function') {
+        try { app.toggleBeachTowelRest(true, true); } catch (e) {}
+      }
+      if (app.isOnJellyfishTrampoline && typeof app.dismountJellyfishTrampoline === 'function') {
+        try { app.dismountJellyfishTrampoline(true, true); } catch (e) {}
+      }
       prevSpaceBeforeOpen = app.activeSpace || 'public';
       app.isMulseomRiderOpen = true;
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        try { app._syncMinigameTop5HudUI(); } catch (e) {}
+      }
       if (app.sound && typeof app.sound.setMulseomRiderMode === 'function') {
         try { app.sound.setMulseomRiderMode(true); } catch (e) {}
       }
       _ensureRiderBgmLifecycle();
       preloadRiderBgmAssets();
-      if (app.online && typeof app.online.sendPose === 'function' && app.playerPos) {
-        try {
-          app.online.sendPose({
-            x: app.playerPos.x,
-            y: app.playerPos.y,
-            z: app.playerPos.z,
-            ry: app.playerRotY || 0,
-            space: 'mulseom_rider',
-            lastAction: '[물섬 라이더] 수중 경주 도전'
-          });
-        } catch (e) {}
+      if (typeof app._flushOnlinePoseNow === 'function') {
+        try { app._flushOnlinePoseNow(); } catch (e) {}
+      }
+      if (app.online && typeof app.online.updateProfile === 'function') {
+        try { app.online.updateProfile({ space: 'mulseom_rider' }); } catch (e) {}
       }
     }
 
@@ -7848,16 +7867,17 @@
       if (uwOverlay && typeof app._isViewUnderwater === 'function') {
         uwOverlay.classList.toggle('active', Boolean(app._isViewUnderwater()));
       }
-      if (app.online && typeof app.online.sendPose === 'function' && app.playerPos) {
-        try {
-          app.online.sendPose({
-            x: app.playerPos.x,
-            y: app.playerPos.y,
-            z: app.playerPos.z,
-            ry: app.playerRotY || 0,
-            space: prevSpaceBeforeOpen || app.activeSpace || 'public'
-          });
-        } catch (e) {}
+      const restoreSpace = (typeof app._getMyNetSpaceId === 'function')
+        ? app._getMyNetSpaceId()
+        : (prevSpaceBeforeOpen || app.activeSpace || 'public');
+      if (app.online && typeof app.online.updateProfile === 'function') {
+        try { app.online.updateProfile({ space: restoreSpace }); } catch (e) {}
+      }
+      if (typeof app._flushOnlinePoseNow === 'function') {
+        try { app._flushOnlinePoseNow(); } catch (e) {}
+      }
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        try { app._syncMinigameTop5HudUI(); } catch (e) {}
       }
       if (typeof app._updateCameraProjection === 'function') {
         app._updateCameraProjection();
