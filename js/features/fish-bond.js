@@ -706,6 +706,15 @@
   }
 
   function setTouchFeedMode(enabled) {
+    const foodLeft = (app && Number.isFinite(Number(app.sanctuaryFoodCount)))
+      ? Math.max(0, Math.floor(Number(app.sanctuaryFoodCount)))
+      : 0;
+    if (enabled && foodLeft <= 0) {
+      touchFeedMode = false;
+      if (feedHintEl) feedHintEl.classList.add('hidden');
+      syncToolbarActiveStates();
+      return;
+    }
     touchFeedMode = Boolean(enabled);
     const hint = ensureFeedHintBanner();
     const txt = document.getElementById('ms-fb-feed-hint-txt');
@@ -728,6 +737,11 @@
 
   function spawnFoodPelletAt(rawX, rawY, rawZ) {
     if (!app || !app.scene || !window.THREE) return null;
+    const curFood = Math.max(0, Math.floor(Number(app.sanctuaryFoodCount) || 0));
+    if (curFood <= 0) {
+      if (touchFeedMode) setTouchFeedMode(false);
+      return null;
+    }
     const THREE = window.THREE;
     const space = app.activeSpace || 'my_sanctuary';
     const safe = clampSafePosForSpace(rawX, Math.min(-0.35, rawY), rawZ, space);
@@ -772,11 +786,16 @@
     grp.position.set(safe.x, safe.y, safe.z);
     app.scene.add(grp);
 
-    let isBonusFood = false;
-    if ((app.sanctuaryFoodCount || 0) > 0) {
-      app.sanctuaryFoodCount = Math.max(0, app.sanctuaryFoodCount - 1);
-      isBonusFood = true;
-      renderObservePanelEnhancements();
+    app.sanctuaryFoodCount = Math.max(0, curFood - 1);
+    const isBonusFood = true;
+    if (typeof app._syncMyCustomFishBadgeUI === 'function') app._syncMyCustomFishBadgeUI();
+    if (typeof app._renderMyFishModal === 'function' && (app.isSanctuaryFishObserveOpen || app.isFishCustomizingOpen)) {
+      app._renderMyFishModal();
+    }
+    if (typeof app._saveUserProfile === 'function') app._saveUserProfile();
+    renderObservePanelEnhancements();
+    if (app.sanctuaryFoodCount <= 0 && touchFeedMode) {
+      setTouchFeedMode(false);
     }
 
     const pellet = {
