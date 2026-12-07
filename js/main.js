@@ -2019,9 +2019,16 @@ class OceanMetaverseApp {
         localStorage.setItem('mulseom_cache_schema_ver', CURRENT_CACHE_SCHEMA_VER);
       }
       if (window.caches && typeof window.caches.keys === 'function') {
+        let curStaticVer = '759';
+        try {
+          const mainTag = document.querySelector('script[src*="js/main.js"]');
+          const m = mainTag && /[?&]v=([^&]+)/.exec(mainTag.getAttribute('src') || '');
+          if (m && m[1]) curStaticVer = m[1];
+        } catch (e) {}
+        const keepCacheKey = `mulseom-static-${curStaticVer}`;
         window.caches.keys().then(keys => {
           keys.forEach(k => {
-            if (typeof k === 'string' && k.startsWith('mulseom-static-') && k !== 'mulseom-static-757') {
+            if (typeof k === 'string' && k.startsWith('mulseom-static-') && k !== keepCacheKey) {
               window.caches.delete(k);
             }
           });
@@ -18447,45 +18454,38 @@ class OceanMetaverseApp {
     if (typeof document === 'undefined') return;
     const pointer = this._roastGaugePointerEl || (this._roastGaugePointerEl = document.getElementById('campfire-roast-gauge-pointer'));
     if (!pointer) return;
-    const track = this._roastGaugeTrackEl || (this._roastGaugeTrackEl = document.getElementById('campfire-roast-gauge-track'));
-    const trackW = (track && track.clientWidth > 0) ? track.clientWidth : 174;
-    const ptrW = (pointer.offsetWidth > 0) ? pointer.offsetWidth : 10;
-    const maxX = Math.max(0, trackW - ptrW);
+    let maxX = this._roastGaugeMaxX;
+    if (!(maxX > 0)) {
+      const track = this._roastGaugeTrackEl || (this._roastGaugeTrackEl = document.getElementById('campfire-roast-gauge-track'));
+      const trackW = (track && track.clientWidth > 0) ? track.clientWidth : 174;
+      const ptrW = (pointer.offsetWidth > 0) ? pointer.offsetWidth : 10;
+      maxX = Math.max(0, trackW - ptrW);
+      if (track && track.clientWidth > 0) {
+        this._roastGaugeMaxX = maxX;
+      }
+    }
     const clamped = Math.max(0, Math.min(1, Number(cursorPos) || 0));
     pointer.style.transform = `translate3d(${(clamped * maxX).toFixed(1)}px, -50%, 0)`;
   }
 
-  _syncCampfireRoastBarUI() {
+  _syncCampfireRoastBarUI(force = false) {
     if (typeof document === 'undefined') return;
-    const bar = document.getElementById('campfire-roast-bar');
+    const bar = this._campfireRoastBarEl || (this._campfireRoastBarEl = document.getElementById('campfire-roast-bar'));
     if (!bar) return;
 
     if (!mulseomFeatureOn('mochiQuizAndCampfire')) {
-      bar.classList.add('hidden');
+      if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
+      this._lastCampfireRoastBarSig = 'off';
       return;
     }
 
     this._ensureCampfireAndOxState();
-    const rs = this._campfireRoastState;
-    const daily = this._getDailyCampfireRoastState();
-    const hasBonus = daily.rewardCount < 3;
-    const statusEl = document.getElementById('campfire-roast-status');
-    const goBtn = document.getElementById('campfire-roast-go-btn');
-    const enhanceBtn = document.getElementById('campfire-roast-enhance-btn');
-    const stopEatBtn = document.getElementById('campfire-roast-stop-eat-btn');
-    const carryBtn = document.getElementById('campfire-roast-carry-btn');
-    const gaugeWrap = this._roastGaugeWrapEl || (this._roastGaugeWrapEl = document.getElementById('campfire-roast-gauge-wrap'));
-    const gaugeLabel = this._roastGaugeLabelEl || (this._roastGaugeLabelEl = document.getElementById('campfire-roast-gauge-label'));
-    if (statusEl) {
-      statusEl.textContent = '';
-      statusEl.style.display = 'none';
-    }
 
     if (typeof this._syncMinigameTop5HudUI === 'function') {
-      this._syncMinigameTop5HudUI();
+      this._syncMinigameTop5HudUI(force);
     }
     if (typeof this._syncCarriedMarshmallowBtnUI === 'function') {
-      this._syncCarriedMarshmallowBtnUI();
+      this._syncCarriedMarshmallowBtnUI(force);
     }
 
     const isSeatedCampfire = Boolean(
@@ -18497,23 +18497,52 @@ class OceanMetaverseApp {
     );
 
     if (!isSeatedCampfire) {
-      bar.classList.add('hidden');
+      if (!bar.classList.contains('hidden')) {
+        bar.classList.add('hidden');
+      }
+      this._lastCampfireRoastBarSig = 'hidden';
+      this._roastGaugeMaxX = 0;
       return;
     }
 
-    // 스파클라 버튼(#sparkler-pickup-btn)과 동일한 우측 빈 공간 정렬 및 바다 대화 채팅창(#live-chat-box) 가림 완벽 방지
-    const hsActionBtn = document.getElementById('hotspring-action-btn');
+    const rs = this._campfireRoastState;
+    const daily = this._getDailyCampfireRoastState();
+    const hasBonus = daily.rewardCount < 3;
+    const hsActionBtn = this._hsContextBtnEl || (this._hsContextBtnEl = document.getElementById('hotspring-action-btn'));
     const hsBtnVisible = Boolean(hsActionBtn && !hsActionBtn.classList.contains('hidden'));
+    const isHudChatOpen = Boolean(document.body && document.body.classList.contains('hud-chat-open'));
+    const lang = mulseomLang();
+    const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
+    const enhanceEnabled = this._isMarshEnhanceEnabled() ? 1 : 0;
+    const winW = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const roastSig = `${rs.active ? 1 : 0}|${rs.phase || ''}|${rs.level || 0}|${rs.targetLevel || 1}|${streak}|${daily.rewardCount}|${hsBtnVisible ? 1 : 0}|${isHudChatOpen ? 1 : 0}|${winW <= 768 ? 1 : 0}:${winH}|${lang}|${enhanceEnabled}`;
+
+    if (!force && this._lastCampfireRoastBarSig === roastSig && !bar.classList.contains('hidden')) {
+      return;
+    }
+    this._lastCampfireRoastBarSig = roastSig;
+
+    const statusEl = document.getElementById('campfire-roast-status');
+    const goBtn = document.getElementById('campfire-roast-go-btn');
+    const enhanceBtn = document.getElementById('campfire-roast-enhance-btn');
+    const stopEatBtn = document.getElementById('campfire-roast-stop-eat-btn');
+    const carryBtn = document.getElementById('campfire-roast-carry-btn');
+    const gaugeWrap = this._roastGaugeWrapEl || (this._roastGaugeWrapEl = document.getElementById('campfire-roast-gauge-wrap'));
+    const gaugeLabel = this._roastGaugeLabelEl || (this._roastGaugeLabelEl = document.getElementById('campfire-roast-gauge-label'));
+    if (statusEl && statusEl.style.display !== 'none') {
+      statusEl.textContent = '';
+      statusEl.style.display = 'none';
+    }
+
     let baseBottomPx = hsBtnVisible ? 158 : 116;
     const liveChatBox = document.getElementById('live-chat-box');
-    const isHudChatOpen = Boolean(document.body && document.body.classList.contains('hud-chat-open'));
     if (isHudChatOpen && liveChatBox && !liveChatBox.classList.contains('hidden') && liveChatBox.offsetParent !== null) {
       const chatRect = liveChatBox.getBoundingClientRect();
-      if (chatRect && chatRect.height > 0 && chatRect.top > 0 && chatRect.top < window.innerHeight) {
-        // 모바일 화면이나 버튼 2개가 나란히 펼쳐지는 선택 단계에서는 채팅창 상단 위로 여유 있게 띄움
+      if (chatRect && chatRect.height > 0 && chatRect.top > 0 && chatRect.top < winH) {
         const isChoiceOrGauge = Boolean(rs && rs.active);
-        if (window.innerWidth <= 768 || isChoiceOrGauge) {
-          const aboveChatPx = Math.round(window.innerHeight - chatRect.top + 10);
+        if (winW <= 768 || isChoiceOrGauge) {
+          const aboveChatPx = Math.round(winH - chatRect.top + 10);
           baseBottomPx = Math.max(baseBottomPx, Math.min(270, aboveChatPx));
         }
       }
@@ -18529,8 +18558,6 @@ class OceanMetaverseApp {
     }
     if (gaugeLabel) {
       const targetLv = Math.max(1, Math.floor(Number(rs.targetLevel) || 1));
-      const streak = Math.max(0, Math.floor(Number(this._marshPerfectStreak) || 0));
-      const lang = mulseomLang();
       const isEn = lang === 'en';
       const isJa = lang === 'ja';
       if (rs.active && rs.phase === 'roasting' && targetLv >= 2) {
@@ -18548,6 +18575,7 @@ class OceanMetaverseApp {
       }
     }
     if (showGauge) {
+      this._roastGaugeMaxX = 0;
       this._updateCampfireGaugePointerDOM(rs.cursorPos || 0);
     }
 
@@ -18574,7 +18602,7 @@ class OceanMetaverseApp {
         carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
       }
       if (enhanceBtn) {
-        if (this._isMarshEnhanceEnabled() && curLv < 999) {
+        if (enhanceEnabled && curLv < 999) {
           enhanceBtn.style.display = 'inline-flex';
           enhanceBtn.textContent = mulseomT('campfire.marsh_enhance_btn', { n: curLv + 1 }, `한 단계 더 굽기! (${curLv + 1}단 도전)`);
         } else {
@@ -18809,7 +18837,7 @@ class OceanMetaverseApp {
     this._confirmEatCampfireMarshmallow();
   }
 
-  _syncCarriedMarshmallowBtnUI() {
+  _syncCarriedMarshmallowBtnUI(force = false) {
     if (typeof document === 'undefined') return;
     const btn = this._carriedMarshBtnEl || (this._carriedMarshBtnEl = document.getElementById('carried-marsh-eat-btn'));
     if (!btn) return;
@@ -18826,18 +18854,27 @@ class OceanMetaverseApp {
     );
     if (!canShow) {
       if (!btn.classList.contains('hidden')) btn.classList.add('hidden');
+      this._lastCarriedMarshBtnSig = 'hidden';
       return;
     }
     const lv = Math.max(1, Math.min(999, Math.floor(Number(cm.level) || 1)));
-    const label = mulseomT('campfire.carried_eat_level_btn', { n: lv }, `🍡 ${lv}단 마시멜로 먹기`);
-    if (btn.textContent !== label) btn.textContent = label;
-
-    const hsActionBtn = document.getElementById('hotspring-action-btn');
-    const spkBtn = document.getElementById('sparkler-pickup-btn');
-    const roastBar = document.getElementById('campfire-roast-bar');
+    const hsActionBtn = this._hsContextBtnEl || (this._hsContextBtnEl = document.getElementById('hotspring-action-btn'));
+    const spkBtn = this._sparklerBtnEl || (this._sparklerBtnEl = document.getElementById('sparkler-pickup-btn'));
+    const roastBar = this._campfireRoastBarEl || (this._campfireRoastBarEl = document.getElementById('campfire-roast-bar'));
     const hsVisible = Boolean(hsActionBtn && !hsActionBtn.classList.contains('hidden'));
     const spkVisible = Boolean(spkBtn && !spkBtn.classList.contains('hidden'));
     const roastVisible = Boolean(roastBar && !roastBar.classList.contains('hidden'));
+    const isHudChatOpen = Boolean(document.body && document.body.classList.contains('hud-chat-open'));
+    const winW = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const carriedSig = `${lv}|${hsVisible ? 1 : 0}|${spkVisible ? 1 : 0}|${roastVisible ? 1 : 0}|${isHudChatOpen ? 1 : 0}|${winW <= 768 ? 1 : 0}:${winH}|${mulseomLang()}`;
+    if (!force && this._lastCarriedMarshBtnSig === carriedSig && !btn.classList.contains('hidden')) {
+      return;
+    }
+    this._lastCarriedMarshBtnSig = carriedSig;
+
+    const label = mulseomT('campfire.carried_eat_level_btn', { n: lv }, `🍡 ${lv}단 마시멜로 먹기`);
+    if (btn.textContent !== label) btn.textContent = label;
 
     let bottomPx = 116;
     if (hsVisible) bottomPx = Math.max(bottomPx, 158);
@@ -18845,11 +18882,10 @@ class OceanMetaverseApp {
     if (roastVisible) bottomPx = Math.max(bottomPx, hsVisible ? 206 : 164);
 
     const liveChatBox = document.getElementById('live-chat-box');
-    const isHudChatOpen = Boolean(document.body && document.body.classList.contains('hud-chat-open'));
     if (isHudChatOpen && liveChatBox && !liveChatBox.classList.contains('hidden') && liveChatBox.offsetParent !== null) {
       const chatRect = liveChatBox.getBoundingClientRect();
-      if (chatRect && chatRect.height > 0 && chatRect.top > 0 && chatRect.top < window.innerHeight && window.innerWidth <= 768) {
-        const aboveChatPx = Math.round(window.innerHeight - chatRect.top + 10);
+      if (chatRect && chatRect.height > 0 && chatRect.top > 0 && chatRect.top < winH && winW <= 768) {
+        const aboveChatPx = Math.round(winH - chatRect.top + 10);
         bottomPx = Math.max(bottomPx, Math.min(280, aboveChatPx));
       }
     }
@@ -19389,27 +19425,47 @@ class OceanMetaverseApp {
 
   _initMinigameTop5HudDOM() {
     if (typeof document === 'undefined') return;
-    const hud = document.getElementById('minigame-top5-hud');
-    const header = document.getElementById('minigame-top5-header');
-    const toggleBtn = document.getElementById('minigame-top5-toggle-btn');
+    const hud = this._minigameTop5HudEl || (this._minigameTop5HudEl = document.getElementById('minigame-top5-hud'));
     if (!hud || hud._bound) return;
     hud._bound = true;
     this._minigameHudCollapsed = false;
     this._minigameHudManualOverride = false;
     this._minigameHudWasPlaying = false;
+    this._lastMinigameHudRenderSig = '';
+    hud.style.top = '';
     hud.classList.remove('is-collapsed');
-    const onToggle = (e) => {
+
+    hud.addEventListener('pointerdown', (e) => {
       if (e) e.stopPropagation();
+    });
+
+    hud.addEventListener('click', (e) => {
+      if (e) e.stopPropagation();
+      const target = e && e.target;
+      const loginBtn = (target && typeof target.closest === 'function')
+        ? target.closest('.mg-lb-login-btn')
+        : null;
+      if (loginBtn) {
+        if (this.sound) {
+          this.sound.ensureReady();
+          if (typeof this.sound.playPop === 'function') this.sound.playPop();
+        }
+        if (typeof this.openAccountModal === 'function') {
+          this.openAccountModal('profile', true);
+        }
+        return;
+      }
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (this._lastMinigameHudToggleMs && (nowMs - this._lastMinigameHudToggleMs) < 120) return;
+      this._lastMinigameHudToggleMs = nowMs;
+
       this._minigameHudManualOverride = true;
       this._minigameHudCollapsed = !this._minigameHudCollapsed;
-      this._syncMinigameTop5HudUI();
-    };
-    if (header) header.addEventListener('click', onToggle);
-    if (toggleBtn) toggleBtn.addEventListener('click', onToggle);
-    hud.addEventListener('click', (e) => {
-      if (this._minigameHudCollapsed) {
-        onToggle(e);
+      if (this.sound) {
+        this.sound.ensureReady();
+        if (typeof this.sound.playPop === 'function') this.sound.playPop();
       }
+      this._syncMinigameTop5HudUI(true);
     });
   }
 
@@ -19449,16 +19505,17 @@ class OceanMetaverseApp {
     return false;
   }
 
-  _syncMinigameTop5HudUI() {
+  _syncMinigameTop5HudUI(force = false) {
     if (typeof document === 'undefined') return;
     this._initMinigameTop5HudDOM();
-    const hud = document.getElementById('minigame-top5-hud');
+    const hud = this._minigameTop5HudEl || (this._minigameTop5HudEl = document.getElementById('minigame-top5-hud'));
     if (!hud) return;
     const activeKind = this._getActiveMinigameHudKind();
     if (!activeKind) {
       this._lastMinigameHudKind = null;
       this._minigameHudManualOverride = false;
       this._minigameHudWasPlaying = false;
+      this._lastMinigameHudRenderSig = '';
       if (!hud.classList.contains('hidden')) hud.classList.add('hidden');
       return;
     }
@@ -19470,19 +19527,12 @@ class OceanMetaverseApp {
       this._minigameHudWasPlaying = nowPlaying;
       this._minigameHudCollapsed = nowPlaying;
     } else {
-      if (!this._minigameHudWasPlaying && nowPlaying && !this._minigameHudManualOverride) {
+      if (!this._minigameHudWasPlaying && nowPlaying) {
         this._minigameHudCollapsed = true;
+        this._minigameHudManualOverride = false;
       }
       this._minigameHudWasPlaying = nowPlaying;
     }
-
-    if (typeof this._syncSecondBarEmptyState === 'function') {
-      this._syncSecondBarEmptyState();
-    }
-    const isSecondBarEmpty = Boolean(document.body && document.body.classList.contains('second-bar-empty'));
-    hud.style.top = isSecondBarEmpty
-      ? 'calc(58px + env(safe-area-inset-top, 0px))'
-      : 'calc(98px + env(safe-area-inset-top, 0px))';
 
     const lb = this._ensureMinigameLeaderboardsState();
     if (!lb.loaded && !this._fetchingMinigameLbOnce) {
@@ -19490,27 +19540,51 @@ class OceanMetaverseApp {
       this.fetchMinigameLeaderboards().finally(() => { this._fetchingMinigameLbOnce = false; });
     }
 
-    const titleEl = document.getElementById('minigame-top5-title');
-    const listEl = document.getElementById('minigame-top5-list');
-    const footerEl = document.getElementById('minigame-top5-footer');
+    const collapsed = Boolean(this._minigameHudCollapsed);
     const lang = mulseomLang();
+    const isLogged = this.isLoggedInAccount() ? 1 : 0;
+    const rows = (lb.top5 && Array.isArray(lb.top5[activeKind])) ? lb.top5[activeKind] : [];
+    const topRows = rows.slice(0, 5);
+    let rowsSig = '';
+    for (let i = 0; i < topRows.length; i++) {
+      const r = topRows[i];
+      if (!r) continue;
+      rowsSig += `${r.rank || (i + 1)}:${r.nickname || ''}:${r.bestScore || 0}:${r.isMe ? 1 : 0};`;
+    }
+    const mine = (isLogged && lb.myBest && lb.myBest[activeKind]) ? lb.myBest[activeKind] : null;
+    const mineSig = (mine && mine.rank >= 1 && mine.bestScore >= 1) ? `${mine.rank}:${mine.bestScore}` : '';
+    const renderSig = `${activeKind}|${collapsed ? 1 : 0}|${isLogged}|${lang}|${rowsSig}|${mineSig}`;
+
+    if (!force && this._lastMinigameHudRenderSig === renderSig && !hud.classList.contains('hidden')) {
+      return;
+    }
+    this._lastMinigameHudRenderSig = renderSig;
+
+    if (typeof this._syncSecondBarEmptyState === 'function') {
+      this._syncSecondBarEmptyState();
+    }
+    if (hud.style.top) {
+      hud.style.top = '';
+    }
+
+    const titleEl = this._minigameTop5TitleEl || (this._minigameTop5TitleEl = document.getElementById('minigame-top5-title'));
+    const listEl = this._minigameTop5ListEl || (this._minigameTop5ListEl = document.getElementById('minigame-top5-list'));
+    const footerEl = this._minigameTop5FooterEl || (this._minigameTop5FooterEl = document.getElementById('minigame-top5-footer'));
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
     const esc = s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-    const rows = (lb.top5 && Array.isArray(lb.top5[activeKind])) ? lb.top5[activeKind] : [];
     const kindTitle = this._getMinigameKindDisplayTitle(activeKind);
-    const collapsed = Boolean(this._minigameHudCollapsed);
     hud.classList.toggle('is-collapsed', collapsed);
 
     if (titleEl) {
       if (collapsed) {
-        if (rows[0]) {
+        if (topRows[0]) {
           const rank1Label = isEn ? '1st' : (isJa ? '1位' : '1위');
-          const topScoreStr = this._formatMinigameScoreWithUnit(activeKind, rows[0].bestScore);
+          const topScoreStr = this._formatMinigameScoreWithUnit(activeKind, topRows[0].bestScore);
           titleEl.innerHTML =
             `<span class="mg-lb-pill-rank">${esc(rank1Label)}</span>` +
-            `<span class="mg-lb-pill-nick">${esc(rows[0].nickname)}</span>` +
+            `<span class="mg-lb-pill-nick">${esc(topRows[0].nickname)}</span>` +
             `<span class="mg-lb-pill-sep">·</span>` +
             `<span class="mg-lb-pill-score">${esc(topScoreStr)}</span>` +
             `<span class="mg-lb-caret" aria-hidden="true">▾</span>`;
@@ -19526,7 +19600,7 @@ class OceanMetaverseApp {
 
     if (listEl && !collapsed) {
       listEl.innerHTML = '';
-      if (rows.length === 0) {
+      if (topRows.length === 0) {
         const emptyLi = document.createElement('li');
         emptyLi.className = 'mg-lb-empty';
         emptyLi.textContent = isEn
@@ -19534,7 +19608,6 @@ class OceanMetaverseApp {
           : (isJa ? 'まだ最初の記録がありません' : '아직 첫 기록이 없어요');
         listEl.appendChild(emptyLi);
       } else {
-        const topRows = rows.slice(0, 5);
         for (let i = 0; i < topRows.length; i++) {
           const entry = topRows[i];
           if (!entry) continue;
@@ -19565,46 +19638,27 @@ class OceanMetaverseApp {
     }
 
     if (footerEl && !collapsed) {
-      if (!this.isLoggedInAccount()) {
+      if (!isLogged) {
         footerEl.className = 'mg-lb-footer is-guest';
-        footerEl.innerHTML = '';
-        const guestSpan = document.createElement('span');
-        guestSpan.className = 'mg-lb-guest-text';
-        guestSpan.textContent = isEn
+        const guestText = isEn
           ? 'Sign in for rank & crown'
           : (isJa ? 'ログインで順位・王冠登録' : '로그인 시 순위·왕관 등록');
-        const loginBtn = document.createElement('button');
-        loginBtn.type = 'button';
-        loginBtn.className = 'mg-lb-login-btn title-font';
-        loginBtn.textContent = isEn ? 'Sign in' : (isJa ? 'ログイン' : '로그인');
-        loginBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (this.sound) {
-            this.sound.ensureReady();
-            if (typeof this.sound.playPop === 'function') this.sound.playPop();
-          }
-          if (typeof this.openAccountModal === 'function') {
-            this.openAccountModal('profile', true);
-          }
-        });
-        footerEl.appendChild(guestSpan);
-        footerEl.appendChild(loginBtn);
+        const loginLabel = isEn ? 'Sign in' : (isJa ? 'ログイン' : '로그인');
+        footerEl.innerHTML =
+          `<span class="mg-lb-guest-text">${esc(guestText)}</span>` +
+          `<button type="button" class="mg-lb-login-btn title-font">${esc(loginLabel)}</button>`;
+      } else if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
+        footerEl.className = 'mg-lb-footer is-my-row';
+        const myLabel = isEn
+          ? `My Best #${mine.rank}`
+          : (isJa ? `自己記録 ${mine.rank}位` : `내 기록 ${mine.rank}위`);
+        const scoreStr = this._formatMinigameScoreWithUnit(activeKind, mine.bestScore);
+        footerEl.innerHTML = `<span>${esc(myLabel)}</span><span class="mg-lb-my-score">${esc(scoreStr)}</span>`;
       } else {
-        const mine = lb.myBest && lb.myBest[activeKind];
-        if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
-          footerEl.className = 'mg-lb-footer is-my-row';
-          const myLabel = isEn
-            ? `My Best #${mine.rank}`
-            : (isJa ? `自己記録 ${mine.rank}位` : `내 기록 ${mine.rank}위`);
-          const scoreStr = this._formatMinigameScoreWithUnit(activeKind, mine.bestScore);
-          footerEl.innerHTML = `<span>${esc(myLabel)}</span><span class="mg-lb-my-score">${esc(scoreStr)}</span>`;
-        } else {
-          footerEl.className = 'mg-lb-footer';
-          footerEl.innerHTML = '';
-          footerEl.textContent = isEn
-            ? 'Set your first record!'
-            : (isJa ? '初記録にチャレンジ！' : '첫 기록에 도전해 보세요!');
-        }
+        footerEl.className = 'mg-lb-footer';
+        footerEl.textContent = isEn
+          ? 'Set your first record!'
+          : (isJa ? '初記録にチャレンジ！' : '첫 기록에 도전해 보세요!');
       }
     }
 
