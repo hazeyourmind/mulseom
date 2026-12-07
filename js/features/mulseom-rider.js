@@ -9864,41 +9864,73 @@
     return betterCount + 1;
   }
 
-  function applyResultRankPresentation(rankNum, modeName, isNewPB) {
+  function getLocalKnownPersonalBest(mode) {
+    const entry = leaderboardData.myBest && leaderboardData.myBest[mode];
+    if (entry && Number(entry.bestMs) > 0) {
+      return {
+        bestMs: Math.floor(Number(entry.bestMs)),
+        rank: Number(entry.rank) || 0
+      };
+    }
+    const list = mode === 'tuned' ? leaderboardData.tuned : leaderboardData.standard;
+    if (Array.isArray(list)) {
+      const myNick = (app && app.player && app.player.config && app.player.config.name) || '';
+      for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        if (row && (row.isMe || (myNick && row.nickname === myNick)) && Number(row.bestMs) > 0) {
+          return {
+            bestMs: Math.floor(Number(row.bestMs)),
+            rank: Number(row.rank) || (i + 1)
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function applyResultRankPresentation(rankNum, modeName, isNewPB, hadPrevRecord) {
     if (!dom || !dom.resultBox) return;
     dom.resultBox.classList.remove('is-rank-1', 'is-rank-2', 'is-rank-3', 'is-rank-top10');
     dom.resRankNum.classList.remove('hidden', 'tier-1', 'tier-2', 'tier-3', 'tier-top10');
     dom.resCrown.classList.add('hidden');
 
+    // 내 기존 최고 기록보다 느리게 들어온 판은 이번 주행 시간이 새 등수인 것처럼 헷갈리지 않도록 깔끔한 '완주 성공'으로 구분!
+    if (!isNewPB) {
+      dom.resRankNum.classList.add('hidden');
+      dom.resBadge.textContent = `${modeName} 완주 성공`;
+      return;
+    }
+
     const r = Number(rankNum) || 0;
+    const pbSuffix = hadPrevRecord ? ' · 신기록!' : '';
 
     if (r === 1) {
       dom.resultBox.classList.add('is-rank-1');
       dom.resCrown.classList.remove('hidden');
       dom.resRankNum.classList.add('tier-1');
       dom.resRankNum.textContent = '1위';
-      dom.resBadge.textContent = `${modeName} 챔피언`;
+      dom.resBadge.textContent = `${modeName} 챔피언${pbSuffix}`;
     } else if (r === 2) {
       dom.resultBox.classList.add('is-rank-2');
       dom.resRankNum.classList.add('tier-2');
       dom.resRankNum.textContent = '2위';
-      dom.resBadge.textContent = `${modeName} 준우승`;
+      dom.resBadge.textContent = `${modeName} 준우승${pbSuffix}`;
     } else if (r === 3) {
       dom.resultBox.classList.add('is-rank-3');
       dom.resRankNum.classList.add('tier-3');
       dom.resRankNum.textContent = '3위';
-      dom.resBadge.textContent = `${modeName} 입상`;
+      dom.resBadge.textContent = `${modeName} 입상${pbSuffix}`;
     } else if (r >= 4 && r <= 10) {
       dom.resultBox.classList.add('is-rank-top10');
       dom.resRankNum.classList.add('tier-top10');
       dom.resRankNum.textContent = `${r}위`;
-      dom.resBadge.textContent = `${modeName} 상위권`;
+      dom.resBadge.textContent = `${modeName} 상위권${pbSuffix}`;
     } else if (r > 10) {
       dom.resRankNum.textContent = `${r}위`;
-      dom.resBadge.textContent = isNewPB ? '최고 기록 경신' : `${modeName} 완주`;
+      dom.resBadge.textContent = hadPrevRecord ? '최고 기록 경신!' : `${modeName} 기록 등록`;
     } else {
       dom.resRankNum.classList.add('hidden');
-      dom.resBadge.textContent = `${modeName} 완주`;
+      dom.resBadge.textContent = hadPrevRecord ? '최고 기록 경신!' : `${modeName} 완주 성공`;
     }
   }
 
@@ -9922,6 +9954,7 @@
     const finalMs = race.finalTimeMs || Math.round(race.elapsedMs);
     const finishedMode = race.mode;
     const finishedFish = race.fish;
+    const fishLabel = finishedFish.name || '내 물고기';
     const maxKmh = speedToKmh(race.maxSpeedReached);
     const avgMps = race.speedSampleCount > 0 ? (race.speedSum / race.speedSampleCount) : race.phys.maxSpeed;
     const avgKmh = speedToKmh(avgMps);
@@ -9930,15 +9963,23 @@
     const modeName = finishedMode === 'tuned' ? '성능전' : '기본전';
     lbTab = finishedMode;
 
-    const estRank = estimateProvisionalRank(finishedMode, finalMs);
+    const localPB = getLocalKnownPersonalBest(finishedMode);
+    const hadLocalPrev = Boolean(localPB && localPB.bestMs > 0);
+    const provisionalIsNewPB = !hadLocalPrev || (finalMs < localPB.bestMs);
+    const estRank = provisionalIsNewPB
+      ? estimateProvisionalRank(finishedMode, finalMs)
+      : (localPB.rank || estimateProvisionalRank(finishedMode, localPB.bestMs));
+
     lastFinishedSummary = {
       mode: finishedMode,
       modeName,
       finalMs,
+      bestMs: provisionalIsNewPB ? finalMs : localPB.bestMs,
+      isNewPB: provisionalIsNewPB,
       maxKmh,
       avgKmh,
       fishId: finishedFish.id || '',
-      fishName: finishedFish.name || '내 물고기',
+      fishName: fishLabel,
       rank: estRank
     };
 
@@ -9955,12 +9996,18 @@
     dom.exitBtn.classList.remove('hidden');
     dom.showroomDrag.classList.remove('hidden');
 
-    applyResultRankPresentation(estRank <= 10 ? estRank : 0, modeName, false);
+    applyResultRankPresentation(estRank <= 10 ? estRank : 0, modeName, provisionalIsNewPB, hadLocalPrev);
     dom.resTime.textContent = formatTimeMs(finalMs);
     dom.resMaxSpd.textContent = String(maxKmh);
     dom.resAvgSpd.textContent = String(avgKmh);
     dom.resClean.textContent = wallTouches === 0 ? '무충돌 완벽' : `스침 ${wallTouches}회`;
-    dom.resMeta.textContent = `단짝 ${finishedFish.name || '내 물고기'} · 실시간 순위 집계 중`;
+    if (!provisionalIsNewPB && localPB) {
+      const gapSec = Math.max(0.01, (finalMs - localPB.bestMs) / 1000).toFixed(2);
+      const keepTxt = localPB.rank ? `현재 ${localPB.rank}위 유지 중` : `${modeName} 기록 유지 중`;
+      dom.resMeta.textContent = `내 최고 ${formatTimeMs(localPB.bestMs)} (${keepTxt}) · 최고 기록보다 +${gapSec}초`;
+    } else {
+      dom.resMeta.textContent = `단짝 ${fishLabel} · 실시간 순위 집계 중`;
+    }
     if (dom.resTrainBtn) {
       dom.resTrainBtn.classList.toggle('hidden', finishedMode !== 'tuned');
     }
@@ -9969,17 +10016,38 @@
     submitRaceRecord(finishedMode, finalMs, finishedFish, passedSectors).then(res => {
       if (!dom || phase !== 'result') return;
       if (res && res.ok) {
+        const isNewPB = Boolean(res.isNewPersonalBest);
+        const prevBest = Math.floor(Number(res.prevBestMs) || 0);
+        const hadPrevRecord = prevBest > 0;
         const confirmedRank = Number(res.rank) || estRank;
-        if (lastFinishedSummary) lastFinishedSummary.rank = confirmedRank;
-        applyResultRankPresentation(confirmedRank, modeName, Boolean(res.isNewPersonalBest));
 
-        const rankTxt = confirmedRank ? `${modeName} 전체 ${confirmedRank}위` : `${modeName} 기록 등록`;
-        const pbTxt = res.isNewPersonalBest
-          ? '최고 기록 경신!'
-          : `내 최고 ${formatTimeMs(res.prevBestMs || finalMs)}`;
-        dom.resMeta.textContent = `단짝 ${finishedFish.name || '내 물고기'} · ${rankTxt} (${pbTxt})`;
+        if (lastFinishedSummary) {
+          lastFinishedSummary.rank = confirmedRank;
+          lastFinishedSummary.isNewPB = isNewPB;
+          lastFinishedSummary.bestMs = isNewPB ? finalMs : (prevBest || finalMs);
+        }
+        applyResultRankPresentation(confirmedRank, modeName, isNewPB, hadPrevRecord);
+
+        if (isNewPB) {
+          const rankTxt = confirmedRank ? `${modeName} 전체 ${confirmedRank}위` : `${modeName} 기록 등록`;
+          if (hadPrevRecord && prevBest > finalMs) {
+            const cutSec = ((prevBest - finalMs) / 1000).toFixed(2);
+            dom.resMeta.textContent = `단짝 ${fishLabel} · ${rankTxt} 달성! (기존 최고보다 ${cutSec}초 단축)`;
+          } else {
+            dom.resMeta.textContent = `단짝 ${fishLabel} · 첫 공식 기록 등록! (${rankTxt})`;
+          }
+        } else {
+          const bestKeepMs = prevBest || (localPB && localPB.bestMs) || finalMs;
+          const keepRankTxt = confirmedRank ? `현재 ${confirmedRank}위 유지 중` : `${modeName} 기록 유지 중`;
+          if (finalMs > bestKeepMs) {
+            const gapSec = ((finalMs - bestKeepMs) / 1000).toFixed(2);
+            dom.resMeta.textContent = `내 최고 ${formatTimeMs(bestKeepMs)} (${keepRankTxt}) · 최고 기록보다 +${gapSec}초`;
+          } else {
+            dom.resMeta.textContent = `내 최고 ${formatTimeMs(bestKeepMs)} (${keepRankTxt}) · 최고 기록과 동률`;
+          }
+        }
       } else {
-        dom.resMeta.textContent = `함께 달린 단짝 · ${finishedFish.name || '내 물고기'}`;
+        dom.resMeta.textContent = `함께 달린 단짝 · ${fishLabel}`;
       }
     });
   }
@@ -10291,11 +10359,17 @@
     let leftSub = '';
     let rightLine2 = '';
     if (phase === 'result' && lastFinishedSummary) {
-      const rkStr = lastFinishedSummary.rank ? `${lastFinishedSummary.modeName} ${lastFinishedSummary.rank}위` : lastFinishedSummary.modeName;
-      leftSub = `${rkStr} · ${formatTimeMs(lastFinishedSummary.finalMs)} · 단짝 ${lastFinishedSummary.fishName}`;
+      if (lastFinishedSummary.isNewPB) {
+        const rkStr = lastFinishedSummary.rank ? `${lastFinishedSummary.modeName} ${lastFinishedSummary.rank}위` : lastFinishedSummary.modeName;
+        leftSub = `${rkStr} · ${formatTimeMs(lastFinishedSummary.finalMs)} · 단짝 ${lastFinishedSummary.fishName}`;
+        const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
+        ctx.fillStyle = rw ? rw.color : 'rgba(255, 255, 255, 0.88)';
+      } else {
+        const keepStr = lastFinishedSummary.rank ? ` · 최고 ${lastFinishedSummary.rank}위 유지` : '';
+        leftSub = `${lastFinishedSummary.modeName} 완주 ${formatTimeMs(lastFinishedSummary.finalMs)}${keepStr} · 단짝 ${lastFinishedSummary.fishName}`;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+      }
       rightLine2 = `최고 시속 ${lastFinishedSummary.maxKmh} · ${diverName}`;
-      const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
-      ctx.fillStyle = rw ? rw.color : 'rgba(255, 255, 255, 0.88)';
     } else if (race && phase === 'racing') {
       const secObj = SECTION_DEFS.find(s => s.id === race.currentSectionId) || SECTION_DEFS[0];
       leftSub = `${secObj.title} · 단짝 ${(race.fish && race.fish.name) || '내 물고기'}`;
@@ -10360,7 +10434,7 @@
     if (!oCtx) return false;
     const diverName = (app && app.player && app.player.config && app.player.config.name) || '윤슬다이버';
     const subKey = (phase === 'result' && lastFinishedSummary)
-      ? `res|${lastFinishedSummary.rank}|${lastFinishedSummary.finalMs}`
+      ? `res|${lastFinishedSummary.rank}|${lastFinishedSummary.finalMs}|${lastFinishedSummary.isNewPB ? 1 : 0}`
       : `${phase}|${selectedMode}|${selectedFishId}`;
     const key = `tl2|${w}x${h}|${diverName}|${subKey}`;
     if (riderCapture.overlayKey === key) return false;
@@ -10385,11 +10459,18 @@
 
     const line2Y = topY + Math.round(27 * k);
     if (phase === 'result' && lastFinishedSummary) {
-      const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
-      oCtx.fillStyle = rw ? rw.color : '#99f6e4';
-      oCtx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
-      const rTxt = rw ? `${rw.label} · ${formatTimeMs(lastFinishedSummary.finalMs)}` : `완주 ${formatTimeMs(lastFinishedSummary.finalMs)}`;
-      oCtx.fillText(rTxt, padX, line2Y);
+      if (lastFinishedSummary.isNewPB) {
+        const rw = getRankWatermarkStyle(lastFinishedSummary.rank);
+        oCtx.fillStyle = rw ? rw.color : '#99f6e4';
+        oCtx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
+        const rTxt = rw ? `${rw.label} · ${formatTimeMs(lastFinishedSummary.finalMs)}` : `완주 ${formatTimeMs(lastFinishedSummary.finalMs)}`;
+        oCtx.fillText(rTxt, padX, line2Y);
+      } else {
+        oCtx.fillStyle = '#99f6e4';
+        oCtx.font = `600 ${Math.round(18 * k)}px ${fontFam}`;
+        const keepTxt = lastFinishedSummary.rank ? ` (최고 ${lastFinishedSummary.rank}위 유지)` : '';
+        oCtx.fillText(`완주 ${formatTimeMs(lastFinishedSummary.finalMs)}${keepTxt}`, padX, line2Y);
+      }
     } else {
       oCtx.fillStyle = '#99f6e4';
       oCtx.font = `500 ${Math.round(17 * k)}px ${fontFam}`;
