@@ -789,7 +789,7 @@ class CuteCharacter {
     if (!CHARACTER_PRESETS.floaties.some(f => f.id === this.config.floatie)) {
       this.config.floatie = 'duck';
     }
-    if (!['auto', 'marsh', 'jelly', 'skip', 'off'].includes(this.config.crownPref)) {
+    if (!['auto', 'off', 'gold', 'marsh', 'jelly', 'skip'].includes(this.config.crownPref)) {
       this.config.crownPref = 'auto';
     }
 
@@ -1902,13 +1902,13 @@ class CuteCharacter {
   }
 
   _getEffectiveHeadgear() {
-    if (this.crownType && this.crownType !== 'none' && !this._godCrownPausedForWardrobe) {
+    if (this.crownType && this.crownType !== 'none') {
       if (this.crownType === 'legend_marsh') return '__legend_crown_marsh';
       if (this.crownType === 'legend_jelly') return '__legend_crown_jelly';
       if (this.crownType === 'legend_skip') return '__legend_crown_skip';
       return '__god_crown';
     }
-    if (this.godCrownActive && !this._godCrownPausedForWardrobe) {
+    if (this.godCrownActive) {
       return '__god_crown';
     }
     return this.config.headgear || 'none';
@@ -1923,9 +1923,13 @@ class CuteCharacter {
     ) ? crownType : 'none';
     const nextBool = valid !== 'none';
     if (this.crownType === valid && this.godCrownActive === nextBool) return;
+    const prevFullHat = FULL_CROWN_HATS.includes(this._getEffectiveHeadgear());
     this.crownType = valid;
     this.godCrownActive = nextBool;
-    this._buildHairStyle();
+    const nextFullHat = FULL_CROWN_HATS.includes(this._getEffectiveHeadgear());
+    if (prevFullHat !== nextFullHat) {
+      this._buildHairStyle();
+    }
     this._buildHeadgear();
     this._applyShadowFlagToMeshes();
   }
@@ -1934,15 +1938,9 @@ class CuteCharacter {
     this.setCrownType(active ? 'weekly_gold' : 'none');
   }
 
-  setGodCrownWardrobePause(paused) {
-    const next = Boolean(paused);
-    if (this._godCrownPausedForWardrobe === next) return;
-    this._godCrownPausedForWardrobe = next;
-    if (this.crownType !== 'none' || this.godCrownActive) {
-      this._buildHairStyle();
-      this._buildHeadgear();
-      this._applyShadowFlagToMeshes();
-    }
+  setGodCrownWardrobePause() {
+    // v771: 꾸미기 창 미리보기에서도 왕관을 그대로 쓰고 벗어 볼 수 있도록 옷장 일시 숨김 규칙 제거
+    this._godCrownPausedForWardrobe = false;
   }
 
   getActiveCrownExtraHeight() {
@@ -1958,6 +1956,16 @@ class CuteCharacter {
   }
 
   applyConfig(newConfig) {
+    if (newConfig && typeof newConfig === 'object') {
+      const keys = Object.keys(newConfig);
+      if (keys.length === 1 && keys[0] === 'crownPref') {
+        const nextPref = ['auto', 'off', 'gold', 'marsh', 'jelly', 'skip'].includes(newConfig.crownPref)
+          ? newConfig.crownPref
+          : 'auto';
+        this.config.crownPref = nextPref;
+        return;
+      }
+    }
     Object.assign(this.config, newConfig);
     delete this.config.hairAcc;
     delete this.config.tube;
@@ -1970,8 +1978,12 @@ class CuteCharacter {
     if (!CHARACTER_PRESETS.floaties.some(f => f.id === this.config.floatie)) {
       this.config.floatie = 'duck';
     }
-    if (!['auto', 'marsh', 'jelly', 'skip', 'off'].includes(this.config.crownPref)) {
+    if (!['auto', 'off', 'gold', 'marsh', 'jelly', 'skip'].includes(this.config.crownPref)) {
       this.config.crownPref = 'auto';
+    }
+    if (newConfig && newConfig.crownPref === 'off') {
+      this.crownType = 'none';
+      this.godCrownActive = false;
     }
     const legacyEyeMap = { boba: 'bean', gentle: 'jewel', heart: 'cool', emerald: 'cool', wink: 'dreamy', cat: 'bean', smile: 'jewel' };
     if (this.config.eyeStyle && legacyEyeMap[this.config.eyeStyle]) {
@@ -4477,32 +4489,33 @@ class CuteCharacter {
     const aquaStarTex = makeStarTex('rgba(186,238,255,0.85)', 'rgba(56,189,248,0)');
 
     // ═════════════════════════════════════════════════════════════════════
-    // 1) 전설의 마시멜로 왕관 공유 리소스 (대왕 구운 마시멜로 + 삐딱한 꼬마 금왕관 + 12줄기 황금 후광)
+    // 1) 전설의 마시멜로 왕관 공유 리소스 (시안 B 확정: 웃는 크림빛 구운 마시멜로 + 꼬마 금왕관 + 은은한 후광·반짝이)
     // ═════════════════════════════════════════════════════════════════════
     const marshAuraTex = makeCanvasTex(256, 256, (actx) => {
-      const ag = actx.createRadialGradient(128, 128, 6, 128, 128, 108);
-      ag.addColorStop(0.0, 'rgba(255, 250, 190, 0.94)');
-      ag.addColorStop(0.35, 'rgba(255, 214, 92, 0.64)');
-      ag.addColorStop(0.65, 'rgba(255, 190, 60, 0.20)');
-      ag.addColorStop(0.90, 'rgba(255, 190, 60, 0.0)');
+      const ag = actx.createRadialGradient(128, 128, 8, 128, 128, 106);
+      ag.addColorStop(0.0, 'rgba(255, 248, 195, 0.85)');
+      ag.addColorStop(0.38, 'rgba(255, 216, 98, 0.48)');
+      ag.addColorStop(0.70, 'rgba(255, 190, 60, 0.12)');
+      ag.addColorStop(0.92, 'rgba(255, 190, 60, 0.0)');
       ag.addColorStop(1.0, 'rgba(255, 190, 60, 0.0)');
       actx.fillStyle = ag;
       actx.fillRect(0, 0, 256, 256);
 
+      // 햇살 줄기는 마시멜로 윤곽을 지우지 않도록 아주 옅은 기운만 남김
       actx.save();
       actx.translate(128, 128);
       for (let i = 0; i < 12; i++) {
         actx.rotate(Math.PI / 6);
-        const rg = actx.createLinearGradient(0, 0, 0, -104);
-        rg.addColorStop(0, 'rgba(255, 252, 210, 0.44)');
-        rg.addColorStop(0.68, 'rgba(255, 220, 110, 0.15)');
+        const rg = actx.createLinearGradient(0, 0, 0, -102);
+        rg.addColorStop(0, 'rgba(255, 252, 212, 0.16)');
+        rg.addColorStop(0.65, 'rgba(255, 220, 110, 0.05)');
         rg.addColorStop(1, 'rgba(255, 220, 110, 0)');
         actx.fillStyle = rg;
         actx.beginPath();
-        actx.moveTo(-5.5, 0);
-        actx.lineTo(-14.5, -104);
-        actx.lineTo(14.5, -104);
-        actx.lineTo(5.5, 0);
+        actx.moveTo(-5, 0);
+        actx.lineTo(-13, -102);
+        actx.lineTo(13, -102);
+        actx.lineTo(5, 0);
         actx.closePath();
         actx.fill();
       }
@@ -4513,92 +4526,148 @@ class CuteCharacter {
       map: marshAuraTex,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: THREE.AdditiveBlending,
+      opacity: 0.18
     }));
     const goldStarMat = markShared(new THREE.SpriteMaterial({
       map: goldStarTex,
       transparent: true,
-      depthWrite: false
+      depthWrite: false,
+      opacity: 0.66
     }));
 
-    const marshToastTex = makeCanvasTex(256, 256, (mctx) => {
-      // 시안(legend_crown_marsh_v2.png)과 100% 동일한 깨끗하고 뽀얀 크림 아이보리 몸통 + 위아래 부드러운 꿀캐러멜 구움 그라데이션!
-      const mg = mctx.createLinearGradient(0, 0, 0, 256);
-      mg.addColorStop(0.00, '#e08226');
-      mg.addColorStop(0.10, '#f5aa42');
-      mg.addColorStop(0.22, '#fde096');
-      mg.addColorStop(0.36, '#fff8e3');
-      mg.addColorStop(0.50, '#fffdf5');
-      mg.addColorStop(0.64, '#fff7e0');
-      mg.addColorStop(0.78, '#fcdb8e');
-      mg.addColorStop(0.90, '#f2a23a');
-      mg.addColorStop(1.00, '#d97a22');
-      mctx.fillStyle = mg;
-      mctx.fillRect(0, 0, 256, 256);
+    const marshToastTex = makeCanvasTex(1024, 512, (mctx, w, h) => {
+      // 시안 B(legend_crown_marsh_v5): 따뜻한 크림빛 흰색 바탕 + 불규칙한 노릇 구움 얼룩 + 세로 입체 주름 + 느긋한 웃음 얼굴
+      let seed = 7;
+      const rnd = () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      };
+      mctx.fillStyle = '#fff3e0';
+      mctx.fillRect(0, 0, w, h);
+
+      const base = mctx.createLinearGradient(0, 0, 0, h);
+      base.addColorStop(0.0, 'rgba(235, 170, 95, 0.36)');
+      base.addColorStop(0.20, 'rgba(255, 240, 215, 0)');
+      base.addColorStop(0.80, 'rgba(255, 240, 215, 0)');
+      base.addColorStop(1.0, 'rgba(240, 190, 130, 0.28)');
+      mctx.fillStyle = base;
+      mctx.fillRect(0, 0, w, h);
+
+      const blob = (cx, cy, r, rgbaPrefix, alpha) => {
+        const g = mctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+        g.addColorStop(0, `${rgbaPrefix}${alpha})`);
+        g.addColorStop(1, `${rgbaPrefix}0)`);
+        mctx.fillStyle = g;
+        mctx.beginPath();
+        mctx.arc(cx, cy, r, 0, Math.PI * 2);
+        mctx.fill();
+      };
+      for (let i = 0; i < 70; i++) {
+        blob(rnd() * w, rnd() * 120, 28 + rnd() * 55, 'rgba(214,138,52,', (0.24 + rnd() * 0.30).toFixed(3));
+      }
+      for (let i = 0; i < 26; i++) {
+        blob(rnd() * w, rnd() * 95, 14 + rnd() * 30, 'rgba(142,80,30,', (0.26 + rnd() * 0.30).toFixed(3));
+      }
+      for (let i = 0; i < 16; i++) {
+        blob(rnd() * w, 130 + rnd() * 260, 20 + rnd() * 42, 'rgba(232,170,90,', (0.08 + rnd() * 0.10).toFixed(3));
+      }
+      for (let i = 0; i < 30; i++) {
+        blob(rnd() * w, 440 + rnd() * 72, 22 + rnd() * 40, 'rgba(220,150,70,', (0.10 + rnd() * 0.14).toFixed(3));
+      }
+
+      // 세로로 살짝 눌린 입체 주름과 설탕가루 잔점
+      mctx.strokeStyle = 'rgba(186, 156, 126, 0.20)';
+      mctx.lineWidth = 3.2;
+      for (let i = 0; i < 26; i++) {
+        const x = rnd() * w;
+        mctx.beginPath();
+        mctx.moveTo(x, 140 + rnd() * 40);
+        mctx.quadraticCurveTo(x + (rnd() - 0.5) * 24, 270, x + (rnd() - 0.5) * 18, 380 + rnd() * 50);
+        mctx.stroke();
+      }
+      mctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+      for (let i = 0; i < 160; i++) {
+        mctx.fillRect(rnd() * w, 90 + rnd() * 340, 2, 2);
+      }
+
+      // 시안 B 표정: 느긋한 웃음 + 한쪽 눈은 졸린 듯 더 감긴 타원 눈 + 발그레한 볼 (정면 u=0.5 -> x=512)
+      mctx.save();
+      mctx.strokeStyle = '#6b4226';
+      mctx.fillStyle = '#6b4226';
+      mctx.lineWidth = 9;
+      mctx.lineCap = 'round';
+      mctx.beginPath();
+      mctx.ellipse(430, 300, 14.5, 13.5, 0, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.beginPath();
+      mctx.ellipse(594, 301, 15.8, 10.2, -0.04, 0, Math.PI * 2);
+      mctx.fill();
+
+      mctx.beginPath();
+      mctx.arc(512, 322, 26, Math.PI * 0.12, Math.PI * 0.88);
+      mctx.stroke();
+
+      const drawCheek = (cx) => {
+        const g = mctx.createRadialGradient(cx, 330, 2, cx, 330, 34);
+        g.addColorStop(0, 'rgba(255, 120, 120, 0.56)');
+        g.addColorStop(1, 'rgba(255, 120, 120, 0)');
+        mctx.fillStyle = g;
+        mctx.beginPath();
+        mctx.arc(cx, 330, 34, 0, Math.PI * 2);
+        mctx.fill();
+      };
+      drawCheek(380);
+      drawCheek(644);
+      mctx.restore();
     });
 
     const lathePts = [];
-    const mR = 0.34;
-    const mH = 0.44;
-    const mSteps = 28;
+    const mR = 0.31;
+    const mH = 0.50;
+    const mSteps = 44;
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
-      let r, y;
-      if (t < 0.18) {
-        const k = t / 0.18;
-        const a = (1 - k) * (Math.PI * 0.5);
-        r = mR * (0.72 + 0.28 * Math.cos(a));
-        y = mH * 0.14 * (1 - Math.sin(a));
-      } else if (t > 0.82) {
-        const k = (t - 0.82) / 0.18;
-        const a = k * (Math.PI * 0.5);
-        r = mR * (0.70 + 0.30 * Math.cos(a));
-        y = mH - mH * 0.16 * (1 - Math.sin(a));
-      } else {
-        const mid = (t - 0.5) / 0.32;
-        r = mR * (1.05 - 0.05 * mid * mid);
-        y = mH * (0.14 + ((t - 0.18) / 0.64) * 0.70);
-      }
-      lathePts.push(new THREE.Vector2(Math.max(0.001, r), y));
+      const k = Math.abs(2 * t - 1);
+      const rr = mR * Math.pow(Math.max(0, 1 - Math.pow(k, 3.4)), 1 / 3.4);
+      lathePts.push(new THREE.Vector2(Math.max(0.0008, rr), t * mH));
     }
-    lathePts.unshift(new THREE.Vector2(0.0001, 0.005));
-    lathePts.push(new THREE.Vector2(0.0001, mH - 0.012));
 
-    const marshRadialSegs = 44;
-    const rawMarshGeo = weldLatheSeam(new THREE.LatheGeometry(lathePts, marshRadialSegs), marshRadialSegs, lathePts.length);
+    const marshRadialSegs = 60;
+    const rawMarshGeo = new THREE.LatheGeometry(lathePts, marshRadialSegs);
     {
-      // LatheGeometry 기본 호길이 UV 대신 실제 높이(y / mH) 기반 UV를 부여해 윗면·아랫면 캡 가장자리에만 캐러멜 그라데이션이 깔끔하게 맺히도록 보정!
-      const posA = rawMarshGeo.attributes.position;
-      const uvA = rawMarshGeo.attributes.uv;
-      if (posA && uvA) {
-        for (let pi = 0; pi < posA.count; pi++) {
-          const vy = Math.max(0.01, Math.min(0.99, posA.getY(pi) / mH));
-          uvA.setY(pi, vy);
+      const mp = rawMarshGeo.attributes.position;
+      for (let i = 0; i < mp.count; i++) {
+        const x = mp.getX(i);
+        const y = mp.getY(i);
+        const z = mp.getZ(i);
+        const n = Math.sin(x * 23 + y * 11) * Math.sin(z * 19 - y * 13) * 0.0075
+          + Math.sin(x * 41 + z * 37) * 0.0035;
+        const len = Math.sqrt(x * x + z * z) || 1;
+        mp.setX(i, x + (x / len) * n);
+        mp.setZ(i, z + (z / len) * n);
+        if (y > mH * 0.9) {
+          mp.setY(i, y - 0.012 * Math.max(0, 1 - len / (mR * 0.8)));
         }
-        uvA.needsUpdate = true;
       }
+      rawMarshGeo.computeVertexNormals();
+      weldLatheSeam(rawMarshGeo, marshRadialSegs, lathePts.length);
+      // u=0.5(웃는 얼굴)가 +Z 정면을 향하고 이음매(u=0/1)가 -Z 뒤쪽으로 가도록 지오메트리 회전 고정
+      rawMarshGeo.rotateY(Math.PI);
     }
     const marshBodyGeo = markShared(rawMarshGeo);
     const marshBodyMat = markShared(new THREE.MeshStandardMaterial({
       map: marshToastTex,
-      roughness: 0.60,
+      roughness: 0.90,
       metalness: 0.0,
-      emissive: new THREE.Color('#ffdca8'),
-      emissiveMap: marshToastTex,
-      emissiveIntensity: 0.20
+      emissive: new THREE.Color('#3a2e24'),
+      emissiveIntensity: 0.05
     }));
-    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(marshBodyMat, {
-        rimColor: '#fff8dc',
-        rimStrength: 0.22,
-        shadowLift: 0.68
-      });
-    }
 
     const miniGoldMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xffd54f,
       emissive: 0xf59e0b,
-      emissiveIntensity: 0.38,
+      emissiveIntensity: 0.22,
       specular: 0xffffff,
       shininess: 140,
       side: THREE.DoubleSide
@@ -4606,21 +4675,20 @@ class CuteCharacter {
     const miniRubyMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xff5252,
       emissive: 0xd50000,
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.26,
       specular: 0xffffff,
       shininess: 160
     }));
     const miniPearlMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xfffef5,
       emissive: 0xffe082,
-      emissiveIntensity: 0.35,
+      emissiveIntensity: 0.20,
       specular: 0xffffff,
       shininess: 140
     }));
 
     const marshStaticRoot = new THREE.Group();
     const giantMarshMesh = new THREE.Mesh(marshBodyGeo, marshBodyMat);
-    giantMarshMesh.scale.set(1.06, 0.96, 1.04);
     giantMarshMesh.position.set(0, 0.02, 0);
     marshStaticRoot.add(giantMarshMesh);
 
@@ -4717,7 +4785,7 @@ class CuteCharacter {
       map: jellyBandTex,
       color: 0xffffff,
       emissive: 0xd946ef,
-      emissiveIntensity: 0.16,
+      emissiveIntensity: 0.09,
       specular: 0xffffff,
       shininess: 145,
       transparent: true,
@@ -4727,7 +4795,7 @@ class CuteCharacter {
     const jellyBellMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xff9ed2,
       emissive: 0xec4899,
-      emissiveIntensity: 0.18,
+      emissiveIntensity: 0.10,
       specular: 0xffffff,
       shininess: 155,
       transparent: true,
@@ -4736,7 +4804,7 @@ class CuteCharacter {
     const jellyDomeMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xd29eff,
       emissive: 0x9333ea,
-      emissiveIntensity: 0.18,
+      emissiveIntensity: 0.10,
       specular: 0xffffff,
       shininess: 150,
       transparent: true,
@@ -4745,7 +4813,7 @@ class CuteCharacter {
     const jellyRimMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xffb8ea,
       emissive: 0xd946ef,
-      emissiveIntensity: 0.18,
+      emissiveIntensity: 0.10,
       specular: 0xffffff,
       shininess: 155,
       transparent: true,
@@ -4754,28 +4822,28 @@ class CuteCharacter {
     const jellyPearlMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xead8ff,
       emissive: 0xa855f7,
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.12,
       specular: 0xffffff,
       shininess: 180
     }));
     const jellyStarGemMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xdbeafe,
       emissive: 0xa78bfa,
-      emissiveIntensity: 0.24,
+      emissiveIntensity: 0.13,
       specular: 0xffffff,
       shininess: 190
     }));
     const jellyStarRimMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xf3e8ff,
       emissive: 0x93c5fd,
-      emissiveIntensity: 0.18,
+      emissiveIntensity: 0.10,
       specular: 0xffffff,
       shininess: 170
     }));
     const jellyTentPinkMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xff9fd0,
       emissive: 0xec4899,
-      emissiveIntensity: 0.20,
+      emissiveIntensity: 0.11,
       specular: 0xffffff,
       shininess: 145,
       transparent: true,
@@ -4784,7 +4852,7 @@ class CuteCharacter {
     const jellyTentLavMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xc09eff,
       emissive: 0x8b5cf6,
-      emissiveIntensity: 0.20,
+      emissiveIntensity: 0.11,
       specular: 0xffffff,
       shininess: 145,
       transparent: true,
@@ -4909,12 +4977,14 @@ class CuteCharacter {
       map: waterAuraTex,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: THREE.AdditiveBlending,
+      opacity: 0.24
     }));
     const aquaStarMat = markShared(new THREE.SpriteMaterial({
       map: aquaStarTex,
       transparent: true,
-      depthWrite: false
+      depthWrite: false,
+      opacity: 0.66
     }));
 
     const waterEnvTex = makeCanvasTex(256, 128, (ectx, w, h) => {
@@ -4941,7 +5011,7 @@ class CuteCharacter {
     const waterBackMat = markShared(new THREE.MeshPhongMaterial({
       color: 0x7dd3fc,
       emissive: 0x0284c7,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.12,
       specular: 0xe0f7fa,
       shininess: 140,
       envMap: waterEnvTex,
@@ -4954,7 +5024,7 @@ class CuteCharacter {
     const waterFrontMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xdff7ff,
       emissive: 0x38bdf8,
-      emissiveIntensity: 0.20,
+      emissiveIntensity: 0.10,
       specular: 0xffffff,
       shininess: 190,
       envMap: waterEnvTex,
@@ -4967,7 +5037,7 @@ class CuteCharacter {
     const waterDropMat = markShared(new THREE.MeshPhongMaterial({
       color: 0xe8fbff,
       emissive: 0x29b6f6,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.12,
       specular: 0xffffff,
       shininess: 210,
       envMap: waterEnvTex,
@@ -4979,7 +5049,7 @@ class CuteCharacter {
     const waterGlintMat = markShared(new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.76,
       depthWrite: false
     }));
 
@@ -5132,8 +5202,8 @@ class CuteCharacter {
         const aura = new THREE.Sprite(res.marshAuraMat);
         markShared(aura);
         if (aura.geometry) markShared(aura.geometry);
-        aura.scale.set(1.22, 1.22, 1);
-        aura.position.set(0, 0.29, -0.08);
+        aura.scale.set(1.14, 1.14, 1);
+        aura.position.set(0, 0.29, -0.09);
         aura.renderOrder = 8;
         rig.add(aura);
 
@@ -5142,12 +5212,13 @@ class CuteCharacter {
           rig.add(m);
         }
 
+        // 십자 별빛 반짝이 5개: 기존 크기의 약 6할(0.60배), 마시멜로 얼굴을 가리지 않는 바깥쪽·상단 배치
         const starSpecs = [
-          [-0.44, 0.36, 0.22, 0.17],
-          [0.45, 0.48, 0.18, 0.20],
-          [0.14, 0.64, 0.15, 0.15],
-          [-0.36, 0.14, 0.28, 0.12],
-          [0.42, 0.18, 0.26, 0.13]
+          [-0.44, 0.36, 0.18, 0.17 * 0.60],
+          [0.45, 0.48, 0.16, 0.20 * 0.60],
+          [0.14, 0.66, 0.14, 0.15 * 0.60],
+          [-0.38, 0.14, 0.20, 0.12 * 0.60],
+          [0.42, 0.18, 0.19, 0.13 * 0.60]
         ];
         for (let i = 0; i < starSpecs.length; i++) {
           const st = starSpecs[i];
@@ -5248,10 +5319,10 @@ class CuteCharacter {
         }
 
         const wStarSpecs = [
-          [-0.27, 0.22, 0.18, 0.11],
-          [0.28, 0.27, 0.16, 0.13],
-          [0.04, 0.36, 0.22, 0.10],
-          [-0.22, 0.07, 0.24, 0.09]
+          [-0.27, 0.22, 0.16, 0.11 * 0.72],
+          [0.28, 0.27, 0.15, 0.13 * 0.72],
+          [0.04, 0.37, 0.18, 0.10 * 0.72],
+          [-0.24, 0.11, 0.18, 0.09 * 0.72]
         ];
         for (let i = 0; i < wStarSpecs.length; i++) {
           const st = wStarSpecs[i];

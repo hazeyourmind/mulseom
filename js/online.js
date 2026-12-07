@@ -587,7 +587,7 @@
       bookTitle: typeof src.bookTitle === 'string'
         ? src.bookTitle.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
         : '',
-      crownPref: (src.crownPref === 'marsh' || src.crownPref === 'jelly' || src.crownPref === 'skip' || src.crownPref === 'off')
+      crownPref: (src.crownPref === 'gold' || src.crownPref === 'marsh' || src.crownPref === 'jelly' || src.crownPref === 'skip' || src.crownPref === 'off')
         ? src.crownPref
         : 'auto'
     };

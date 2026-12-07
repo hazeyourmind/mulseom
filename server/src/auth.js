@@ -5819,7 +5819,8 @@ async function queryMinigameLeaderboards(env, myUid = '', nowMs = Date.now()) {
       weeklyChampions[kind] = {
         ownerId: 'uid_' + list[0]._uid,
         nickname: list[0].nickname,
-        bestScore: list[0].bestScore
+        bestScore: list[0].bestScore,
+        updatedAt: list[0].updatedAt
       };
     }
     const leg = legendRawByKind[kind];
@@ -5862,7 +5863,7 @@ async function queryMinigameLeaderboards(env, myUid = '', nowMs = Date.now()) {
            AND (best_score > ?3 OR (best_score = ?3 AND updated_at < ?4))`
       ).bind(k, weekKey, bestScore, updatedAt).first();
       const rank = Math.max(1, (Number(cntRow && cntRow.ahead) || 0) + 1);
-      myWeeklyBest[k] = { rank, bestScore };
+      myWeeklyBest[k] = { rank, bestScore, updatedAt };
     }
 
     const allTimeList = (myAllTimeRows && Array.isArray(myAllTimeRows.results)) ? myAllTimeRows.results : [];
@@ -5877,7 +5878,40 @@ async function queryMinigameLeaderboards(env, myUid = '', nowMs = Date.now()) {
          WHERE game_kind = ?1 AND (best_score > ?2 OR (best_score = ?2 AND updated_at < ?3))`
       ).bind(k, bestScore, updatedAt).first();
       const rank = Math.max(1, (Number(cntRow && cntRow.ahead) || 0) + 1);
-      myAllTimeBest[k] = { rank, bestScore };
+      myAllTimeBest[k] = { rank, bestScore, updatedAt };
+    }
+  }
+
+  const myCrowns = {
+    gold: { owned: false, acquiredAt: 0 },
+    marsh: { owned: false, acquiredAt: 0 },
+    jelly: { owned: false, acquiredAt: 0 },
+    skip: { owned: false, acquiredAt: 0 }
+  };
+  if (myUid) {
+    const myOwnerId = 'uid_' + String(myUid);
+    let latestGoldAt = 0;
+    let hasGold = false;
+    for (const kind of MINIGAME_KINDS) {
+      const leg = legends[kind];
+      if (leg && leg.ownerId === myOwnerId && leg.bestScore >= 1) {
+        myCrowns[kind] = {
+          owned: true,
+          acquiredAt: Number(leg.updatedAt) || 0
+        };
+      }
+      const wk = weeklyChampions[kind];
+      if (wk && wk.ownerId === myOwnerId && wk.bestScore >= 1) {
+        hasGold = true;
+        const wkAt = Number(wk.updatedAt) || 0;
+        if (wkAt > latestGoldAt) latestGoldAt = wkAt;
+      }
+    }
+    if (hasGold) {
+      myCrowns.gold = {
+        owned: true,
+        acquiredAt: latestGoldAt
+      };
     }
   }
 
@@ -5886,12 +5920,13 @@ async function queryMinigameLeaderboards(env, myUid = '', nowMs = Date.now()) {
     top5: weeklyTop5,
     champions: weeklyChampions,
     myBest: myWeeklyBest,
-    // v769 확장 필드
+    // v769~v771 확장 필드
     weeklyTop5,
     weeklyChampions,
     legends,
     myWeeklyBest,
     myAllTimeBest,
+    myCrowns,
     weekKey,
     nextResetAt
   };
@@ -5909,6 +5944,12 @@ async function handleGetMinigameLeaderboard(request, env, cors) {
     legends: { skip: null, marsh: null, jelly: null },
     myWeeklyBest: { skip: null, marsh: null, jelly: null },
     myAllTimeBest: { skip: null, marsh: null, jelly: null },
+    myCrowns: {
+      gold: { owned: false, acquiredAt: 0 },
+      marsh: { owned: false, acquiredAt: 0 },
+      jelly: { owned: false, acquiredAt: 0 },
+      skip: { owned: false, acquiredAt: 0 }
+    },
     weekKey,
     nextResetAt
   };
@@ -6139,6 +6180,7 @@ async function handlePostMinigameRecord(request, env, cors, helpers = {}) {
     myBest: board.myWeeklyBest,
     myWeeklyBest: board.myWeeklyBest,
     myAllTimeBest: board.myAllTimeBest,
+    myCrowns: board.myCrowns,
     weekKey: board.weekKey,
     nextResetAt: board.nextResetAt,
     throneChange
