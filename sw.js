@@ -1,13 +1,13 @@
-// 물섬(MULSEOM) 정적 자산 캐시 & 오프라인 보조 서비스 워커 (v758)
+// 물섬(MULSEOM) 정적 자산 캐시 & 오프라인 보조 서비스 워커 (v759)
 // - 운영계(mulseom.pages.dev) 전용으로 등록되며 API·인증·관리자·실시간 통신은 절대 가로채지 않습니다.
 
 const SW_VERSION = (() => {
   try {
     const sp = new URL(self.location.href).searchParams;
     const v = String(sp.get('v') || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 24);
-    return v || '758';
+    return v || '759';
   } catch (e) {
-    return '758';
+    return '759';
   }
 })();
 
