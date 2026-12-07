@@ -6417,9 +6417,14 @@ class OceanMetaverseApp {
       const lang = mulseomLang();
       const hs = this.world.hotSpring;
       if (hs && Number.isFinite(hs.x) && Number.isFinite(hs.z) && Math.hypot(this.playerPos.x - hs.x, this.playerPos.z - hs.z) <= 4.8) {
-        const roastLabel = lang === 'en'
-          ? 'Sit & Roast Marshmallow'
-          : (lang === 'ja' ? '焚き火に座ってマシュマロ焼き' : '모닥불 앉아 마시멜로 굽기');
+        const hasCarriedMarsh = Boolean(this._carriedMarshmallow && this._carriedMarshmallow.level >= 1);
+        const roastLabel = hasCarriedMarsh
+          ? (lang === 'en'
+              ? 'Sit by Campfire'
+              : (lang === 'ja' ? '焚き火の席に座る' : '모닥불 자리에 앉기'))
+          : (lang === 'en'
+              ? 'Sit & Roast Marshmallow'
+              : (lang === 'ja' ? '焚き火に座ってマシュマロ焼き' : '모닥불 앉아 마시멜로 굽기'));
         applyBtnState(btn, false, roastLabel, false, 'hotspring_roast');
         if (typeof this._syncCampfireRoastBarUI === 'function') {
           this._syncCampfireRoastBarUI();
@@ -18701,6 +18706,43 @@ class OceanMetaverseApp {
     };
   }
 
+  _promptEatCarriedMarshmallowBeforeRoast() {
+    if (!this._carriedMarshmallow) return;
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(this._carriedMarshmallow.level) || 1)));
+    const lang = mulseomLang();
+    const titleMsg = lang === 'en'
+      ? `Challenge again? Please eat your Lv.${lv} marshmallow first!`
+      : (lang === 'ja'
+          ? `再挑戦しますか？手に持っている${lv}段マシュマロを先に食べてから進めてください！`
+          : `다시 도전하시겠어요? 손에 든 ${lv}단 마시멜로를 먼저 먹고 진행해 주세요!`);
+    const subMsg = lang === 'en'
+      ? `Tap [🍡 Eat Lv.${lv} Marshmallow] on the right, or stand up to keep carrying it.`
+      : (lang === 'ja'
+          ? `右側の［🍡 ${lv}段マシュマロを食べる］を押すか、そのまま立ち上がって持ち歩けます。`
+          : `우측의 [🍡 ${lv}단 마시멜로 먹기]를 누르거나, 계속 들고 다니려면 그냥 일어나셔도 돼요!`);
+
+    if (this.sound) {
+      this.sound.ensureReady();
+      if (typeof this.sound.playPop === 'function') this.sound.playPop();
+    }
+    if (this.playerLabel) {
+      this.showSpeechBubble(this.playerLabel, titleMsg, 4.2);
+    }
+    this.showToast('🍡', titleMsg, subMsg, 4200);
+
+    this._syncCarriedMarshmallowBtnUI(true);
+    const eatBtn = document.getElementById('carried-marsh-eat-btn');
+    if (eatBtn && !eatBtn.classList.contains('hidden')) {
+      eatBtn.classList.remove('marsh-eat-nudge');
+      void eatBtn.offsetWidth;
+      eatBtn.classList.add('marsh-eat-nudge');
+      if (this._marshEatNudgeTimer) clearTimeout(this._marshEatNudgeTimer);
+      this._marshEatNudgeTimer = setTimeout(() => {
+        eatBtn.classList.remove('marsh-eat-nudge');
+      }, 1500);
+    }
+  }
+
   startCampfireRoastGame(targetLevel = 1) {
     if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
     if (this.activeSpace !== 'public' || this.isUnderwater) return;
@@ -18712,8 +18754,9 @@ class OceanMetaverseApp {
       if (!this.isPlayerResting || this.restingAtSanctuary) return;
     }
 
-    if (this._carriedMarshmallow) {
-      this.clearCarriedMarshmallow(true, true);
+    if (this._carriedMarshmallow && this._carriedMarshmallow.level >= 1) {
+      this._promptEatCarriedMarshmallowBeforeRoast();
+      return;
     }
     if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0) && typeof this.stopPlayerSparkler === 'function') {
       this.stopPlayerSparkler(true);
@@ -18954,13 +18997,13 @@ class OceanMetaverseApp {
     rs.eatTimer = 0;
 
     if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-      this.player.setMarshmallowRoastState('golden', lv);
+      this.player.setMarshmallowRoastState('golden', lv, true);
     }
     if (this.isPlayerResting) {
       this._standUpFromHotSpring(false);
     }
     if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
-      this.player.setMarshmallowRoastState('golden', lv);
+      this.player.setMarshmallowRoastState('golden', lv, true);
     }
     this.sound.ensureReady();
     this.sound.playPop();
@@ -19189,7 +19232,7 @@ class OceanMetaverseApp {
     if (nextCarryLv >= 1) {
       peer.carriedMarshLevel = nextCarryLv;
       if (peer.char.marshmallowState !== 'eating' && typeof peer.char.setMarshmallowRoastState === 'function') {
-        peer.char.setMarshmallowRoastState('golden', nextCarryLv);
+        peer.char.setMarshmallowRoastState('golden', nextCarryLv, true);
       }
     } else if (peer.carriedMarshLevel > 0 || (inWater && peer.char.marshmallowState && peer.char.marshmallowState !== 'off')) {
       peer.carriedMarshLevel = 0;
@@ -25992,9 +26035,9 @@ class OceanMetaverseApp {
           this.dismountJellyfishTrampoline(false);
         } else if (this.isLyingOnTowel || hsContextBtn.dataset.contextTarget === 'towel') {
           this.toggleBeachTowelRest(true, false);
-        } else if (hsContextBtn.dataset.contextTarget === 'hotspring_roast') {
+        } else if (!this.isPlayerResting && hsContextBtn.dataset.contextTarget === 'hotspring_roast') {
           this.sitAtHotSpringShelter();
-          if (this.isPlayerResting && !this.restingAtSanctuary) {
+          if (this.isPlayerResting && !this.restingAtSanctuary && !(this._carriedMarshmallow && this._carriedMarshmallow.level >= 1)) {
             this.startCampfireRoastGame(1);
           }
         } else if (hsContextBtn.dataset.contextTarget === 'sunbed') {
@@ -40351,7 +40394,7 @@ class OceanMetaverseApp {
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
       if (typeof peer.char.setMarshmallowRoastState === 'function') {
-        peer.char.setMarshmallowRoastState('golden', lv);
+        peer.char.setMarshmallowRoastState('golden', lv, true);
       }
       if (peer.label) {
         this.showSpeechBubble(

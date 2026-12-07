@@ -7080,6 +7080,7 @@ class CuteCharacter {
     this.marshmallowCapMat = res.rawCapMat;
     this.marshmallowTipNode = tipNode;
     this.marshmallowState = 'off';
+    this.isCarryingMarshmallow = false;
     this.marshmallowLevel = 1;
     this.marshmallowEatTimer = 0;
     this.marshmallowEatDuration = 2.45;
@@ -7110,10 +7111,11 @@ class CuteCharacter {
     }
   }
 
-  setMarshmallowRoastState(state = 'off', level = null) {
+  setMarshmallowRoastState(state = 'off', level = null, isCarried = false) {
     const next = (state === 'raw' || state === 'golden' || state === 'burnt' || state === 'eating') ? state : 'off';
     const prev = this.marshmallowState;
     this.marshmallowState = next;
+    this.isCarryingMarshmallow = (next !== 'off' && next !== 'eating') ? Boolean(isCarried) : false;
     if (level !== null && level !== undefined && Number.isFinite(Number(level))) {
       this.marshmallowLevel = Math.max(1, Math.min(999, Math.floor(Number(level))));
     } else if (next === 'off') {
@@ -7658,6 +7660,7 @@ class CuteCharacter {
       // 해저 온천 기포 쉼터 방석 또는 해변 아지트 캔버스 의자 위에서 편안히 앉아 쉬는 휴식 포즈!
       const isRoastingMarsh = Boolean(
         !isUnderwater &&
+        !this.isCarryingMarshmallow &&
         this.marshmallowState &&
         this.marshmallowState !== 'off' &&
         this.marshmallowState !== 'eating'
@@ -8789,7 +8792,7 @@ class CuteCharacter {
           if (this.marshmallowGroup) {
             this.marshmallowGroup.visible = !isTowelLying;
           }
-        } else if (isResting) {
+        } else if (isResting && !this.isCarryingMarshmallow) {
           // 모닥불 착석 구이 중: 마시멜로가 커질수록 꼬치 끝을 전방 바깥쪽으로 시원하게 내밀어 바닥·모닥불에 파묻히거나 얼굴을 가리지 않게 유지
           if (this.marshmallowGroup) {
             this.marshmallowGroup.visible = true;
@@ -8816,7 +8819,10 @@ class CuteCharacter {
             this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, targetHeadZ, hasCheer ? 16 : 10);
           }
         } else {
-          // 해변 산책·대기 들고 다니기: 오른팔을 몸통 오른쪽 바깥 사선으로 벌리고, 꼬치가 손 바깥 상단(+X, +Y) 45도 대각선으로 뻗어 대왕 마시멜로일수록 얼굴에서 더 멀어져 얼굴·손 가림 0%!
+          // 해변 산책·대기 및 휴대 중 의자·모닥불 착석: 오른팔을 몸통 오른쪽 바깥 사선으로 벌리고, 꼬치가 손 바깥 상단(+X, +Y) 45도 대각선으로 뻗어 대왕 마시멜로일수록 얼굴에서 더 멀어져 얼굴·손 가림 0%!
+          if (isResting) {
+            this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, -0.04, 10);
+          }
           if (this.marshmallowGroup) {
             this.marshmallowGroup.visible = true;
             const carryStickPitch = Math.min(2.90, 2.74 + extraGrow * 0.022);
