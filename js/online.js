@@ -1536,16 +1536,6 @@
     this._sendRaw(payload);
   };
 
-  MulseomOnlineClient.prototype.sendMarshKingClaim = function (level) {
-    if (!this.selfState.active || !this.isConnected()) return;
-    var lv = Math.max(1, Math.min(10, Math.floor(Number(level) || 1)));
-    this._recordExplicitAct('marsh', '마시멜로 굽기 성공');
-    this._sendRaw({
-      t: 'marsh_king_claim',
-      level: lv
-    });
-  };
-
   MulseomOnlineClient.prototype._emitStatus = function (nextStatus) {
     this.status = nextStatus;
     if (typeof this.handlers.onStatusChange === 'function') {
@@ -1946,7 +1936,6 @@
             statueLikes: typeof msg.statueLikes === 'number' && Number.isFinite(msg.statueLikes)
               ? Math.max(0, Math.floor(msg.statueLikes))
               : null,
-            marshKing: msg.marshKing && typeof msg.marshKing === 'object' ? msg.marshKing : null,
             serverNow: typeof msg.serverNow === 'number' && Number.isFinite(msg.serverNow) ? msg.serverNow : Date.now(),
             lanternState: msg.lanternState && typeof msg.lanternState === 'object' ? msg.lanternState : null,
             peers: Array.isArray(msg.peers) ? msg.peers : [],
@@ -1956,12 +1945,6 @@
         if (this._pendingProfileSync) {
           this._pendingProfileSync = false;
           this.updateProfile({});
-        }
-        break;
-      }
-      case 'marsh_king': {
-        if (typeof this.handlers.onMarshKing === 'function') {
-          this.handlers.onMarshKing(msg.marshKing && typeof msg.marshKing === 'object' ? msg.marshKing : null);
         }
         break;
       }

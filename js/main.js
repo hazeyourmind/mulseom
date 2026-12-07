@@ -129,11 +129,17 @@ const LEGACY_GUEST_STORAGE_KEYS = [
   'mulmeong_user_profile_v1',
   'mulmeong_beach_shells_v1',
   'mulmeong_sound_mix_v2',
+  'mulmeong_visit_stats_v1',
   'aqua_save_v3',
   'aqua_local_profile_v1',
-  'mulseom_ox_quiz_v1'
+  'mulseom_ox_quiz_v1',
+  'mulseom_welcome_whale_seen_v1',
+  'mulseom_stone_skip_daily_v1',
+  'mulseom_stone_skip_daily_v2',
+  'mulseom_eco_mode_v1',
+  'mulseom_video_wm_preset_v1',
+  'mulseom_news_hide_kst_day'
 ];
-const VISIT_STATS_STORAGE_KEY = 'mulmeong_visit_stats_v1';
 
 const RANDOM_NICKNAMES = [
   '윤슬다이버', '물방울탐험대', '파도산책러', '산호수집가', '달빛잠수부',
@@ -1330,11 +1336,9 @@ class OceanMetaverseApp {
     this._cocoNpcTypeTimer = null;
     this._cocoNpcUiBound = false;
     this._cocoQuestState = null;
-    this.marshKing = null;
     this.myMarshGodAt = 0;
     this.myMarshGodLevel = 0;
     this.myTrampGodAt = 0;
-    this.beachDailyRecords = { skipCombo: 5, skipName: '', marshLevel: 5, marshName: '' };
     this._lastFishLoungeCheerBubbleAt = 0;
     this.myOnlineId = '';
     const rawAtt = (this.savedProfile && this.savedProfile.attendance && typeof this.savedProfile.attendance === 'object')
@@ -1994,33 +1998,34 @@ class OceanMetaverseApp {
   _cleanupLegacyGuestStorage() {
     try {
       LEGACY_GUEST_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
-      const staleIntroKeys = [];
+      const stalePrefixKeys = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (!k) continue;
         if (
           (k.startsWith('mulseom_mochi_intro_seen_') && k !== 'mulseom_mochi_intro_seen_v1') ||
-          k.startsWith('mulseom_dalsu_intro_seen_')
+          k.startsWith('mulseom_dalsu_intro_seen_') ||
+          k.startsWith('mulseom_liked_shells_v1') ||
+          k.startsWith('mulseom_my_shell_replies_v1') ||
+          k.startsWith('mulseom_replied_shell_ids_v1')
         ) {
-          staleIntroKeys.push(k);
+          stalePrefixKeys.push(k);
         }
       }
-      staleIntroKeys.forEach(k => localStorage.removeItem(k));
-      const CURRENT_CACHE_SCHEMA_VER = 'v470_clean';
+      stalePrefixKeys.forEach(k => localStorage.removeItem(k));
+      const CURRENT_CACHE_SCHEMA_VER = 'v757_clean';
       if (localStorage.getItem('mulseom_cache_schema_ver') !== CURRENT_CACHE_SCHEMA_VER) {
-        [
-          'mulseom_neighbor_sanctuaries_v1',
-          'mulseom_public_ocean_fishes_v1',
-          'mulseom_main_beach_layout_v1',
-          'mulseom_neighbor_guestbook_inbox_v1',
-          'mulseom_daily_cheer_reward_v1'
-        ].forEach(k => localStorage.removeItem(k));
+        localStorage.removeItem('mulseom_public_shells_cache_v1');
         localStorage.setItem('mulseom_cache_schema_ver', CURRENT_CACHE_SCHEMA_VER);
-        if (window.caches && typeof window.caches.keys === 'function') {
-          window.caches.keys().then(keys => {
-            keys.forEach(k => window.caches.delete(k));
-          }).catch(() => {});
-        }
+      }
+      if (window.caches && typeof window.caches.keys === 'function') {
+        window.caches.keys().then(keys => {
+          keys.forEach(k => {
+            if (typeof k === 'string' && k.startsWith('mulseom-static-') && k !== 'mulseom-static-757') {
+              window.caches.delete(k);
+            }
+          });
+        }).catch(() => {});
       }
     } catch (e) {
       // 무시
@@ -2436,7 +2441,6 @@ class OceanMetaverseApp {
       };
     }
     this._fetchPublicFishesFromServer();
-    this._fetchBeachDailyRecords();
     this._fetchMainBeachLayoutFromServer();
     if (!this.isLoggedInAccount() || !this.savedProfile) {
       this._sanctuaryExplicitlyCleared = false;
@@ -5264,78 +5268,6 @@ class OceanMetaverseApp {
       return true;
     }
     return false;
-  }
-
-  _fetchBeachDailyRecords() {
-    const base = this._getApiBaseUrl();
-    if (!base || typeof fetch !== 'function') return;
-    fetch(`${base}/api/beach-records`, { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (!data || !data.ok) return;
-        this.beachDailyRecords = {
-          dateKey: String(data.dateKey || ''),
-          skipCombo: Math.max(5, Math.min(999, Math.floor(Number(data.skipCombo) || 5))),
-          skipName: String(data.skipName || ''),
-          marshLevel: Math.max(5, Math.min(999, Math.floor(Number(data.marshLevel) || 5))),
-          marshName: String(data.marshName || '')
-        };
-        if (typeof this._syncCampfireRoastBarUI === 'function') {
-          this._syncCampfireRoastBarUI();
-        }
-        if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._syncSkipBtnLabelText === 'function') {
-          window.Game.OceanLounge._syncSkipBtnLabelText();
-        }
-      })
-      .catch(() => {});
-  }
-
-  _reportBeachDailyRecord(kind, score) {
-    if (kind !== 'skip' && kind !== 'marsh') return;
-    const cleanScore = Math.max(1, Math.min(999, Math.floor(Number(score) || 0)));
-    if (cleanScore < 1) return;
-    const playerName = String((this.player && this.player.config && this.player.config.name) || '윤슬다이버').trim().slice(0, 12);
-    if (!this.beachDailyRecords) {
-      this.beachDailyRecords = { skipCombo: 5, skipName: '', marshLevel: 5, marshName: '' };
-    }
-    if (kind === 'skip' && cleanScore > (Number(this.beachDailyRecords.skipCombo) || 5)) {
-      this.beachDailyRecords.skipCombo = cleanScore;
-      this.beachDailyRecords.skipName = playerName;
-    } else if (kind === 'marsh' && cleanScore > (Number(this.beachDailyRecords.marshLevel) || 5)) {
-      this.beachDailyRecords.marshLevel = cleanScore;
-      this.beachDailyRecords.marshName = playerName;
-    }
-    if (typeof this._syncCampfireRoastBarUI === 'function') {
-      this._syncCampfireRoastBarUI();
-    }
-    if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._syncSkipBtnLabelText === 'function') {
-      window.Game.OceanLounge._syncSkipBtnLabelText();
-    }
-    const base = this._getApiBaseUrl();
-    if (!base || typeof fetch !== 'function') return;
-    fetch(`${base}/api/beach-records`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, score: cleanScore, playerName })
-    })
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (!data || !data.ok) return;
-        this.beachDailyRecords = {
-          dateKey: String(data.dateKey || ''),
-          skipCombo: Math.max(5, Math.min(999, Math.floor(Number(data.skipCombo) || 5))),
-          skipName: String(data.skipName || ''),
-          marshLevel: Math.max(5, Math.min(999, Math.floor(Number(data.marshLevel) || 5))),
-          marshName: String(data.marshName || '')
-        };
-        if (typeof this._syncCampfireRoastBarUI === 'function') {
-          this._syncCampfireRoastBarUI();
-        }
-        if (window.Game && window.Game.OceanLounge && typeof window.Game.OceanLounge._syncSkipBtnLabelText === 'function') {
-          window.Game.OceanLounge._syncSkipBtnLabelText();
-        }
-      })
-      .catch(() => {});
   }
 
   triggerMyFishLoungeCheerAndGrowth(kind, value = 1) {
@@ -19107,13 +19039,8 @@ class OceanMetaverseApp {
       this.triggerMyFishLoungeCheerAndGrowth('marsh_eat', lv);
     }
 
-    const bestMarshBefore = Math.max(5, Math.floor(Number(this.beachDailyRecords && this.beachDailyRecords.marshLevel) || 5));
-    const isNewBeachMarshRecord = lv > bestMarshBefore;
-    if (isNewBeachMarshRecord) {
-      this._reportBeachDailyRecord('marsh', lv);
-      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
-        this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
-      }
+    if (lv >= 5 && this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
+      this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
     }
 
     // 로그인 회원이면 서버 영구 순위표(marsh) 기록 제출
@@ -19709,23 +19636,11 @@ class OceanMetaverseApp {
     }
   }
 
-  initLocalSkipRecordFromStorage(combo, dateKey, savedAt) {
-    // 영구 단독 1인 호칭제 전환: 서버 minigame_leaderboard 단일 기준 사용
-  }
-
   reportLocalSkipCombo(combo) {
     const c = Math.max(0, Math.min(999, Math.floor(Number(combo) || 0)));
     if (c < 1) return false;
     this._recordMeaningfulFishContext('beach_play');
     return false;
-  }
-
-  _applyMarshKingUpdate(nextKing, announce = false) {
-    this._syncMarshKingLabels();
-  }
-
-  _checkLocalMarshKingClaim(level) {
-    this._syncMarshKingLabels();
   }
 
   handleCampfireRoastActionBtn() {
@@ -39420,9 +39335,6 @@ class OceanMetaverseApp {
         if (data.lanternState && window.Game && window.Game.WishLantern && typeof window.Game.WishLantern.applyServerState === 'function') {
           window.Game.WishLantern.applyServerState(data.lanternState, data.serverNow, { isFreshTrigger: false });
         }
-      },
-      onMarshKing: marshKing => {
-        this._syncMarshKingLabels();
       },
       onLanternEvent: msg => {
         if (window.Game && window.Game.WishLantern && typeof window.Game.WishLantern.onServerLanternEvent === 'function') {

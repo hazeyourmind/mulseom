@@ -252,16 +252,6 @@ export async function ensureSchema(env) {
       )`
     ),
     env.DB.prepare(
-      `CREATE TABLE IF NOT EXISTS beach_daily_records (
-        date_key TEXT PRIMARY KEY,
-        skip_combo INTEGER NOT NULL DEFAULT 5,
-        skip_name TEXT NOT NULL DEFAULT '',
-        marsh_level INTEGER NOT NULL DEFAULT 5,
-        marsh_name TEXT NOT NULL DEFAULT '',
-        updated_at INTEGER NOT NULL DEFAULT 0
-      )`
-    ),
-    env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS rider_leaderboard (
         mode TEXT NOT NULL,
         user_id TEXT NOT NULL,
@@ -5905,104 +5895,6 @@ async function handlePostMinigameRecord(request, env, cors, helpers = {}) {
   }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
-async function handleGetBeachRecords(request, env, cors) {
-  const dateKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  const fallback = { ok: true, dateKey, skipCombo: 5, skipName: '', marshLevel: 5, marshName: '' };
-  if (!env || !env.DB) {
-    return Response.json(fallback, { headers: { ...cors, 'Cache-Control': 'no-store' } });
-  }
-  await ensureSchema(env);
-  try {
-    const row = await env.DB.prepare(
-      'SELECT date_key, skip_combo, skip_name, marsh_level, marsh_name FROM beach_daily_records WHERE date_key = ?1'
-    ).bind(dateKey).first();
-    if (!row) {
-      return Response.json(fallback, { headers: { ...cors, 'Cache-Control': 'no-store' } });
-    }
-    return Response.json({
-      ok: true,
-      dateKey,
-      skipCombo: Math.max(5, Math.min(999, Math.floor(Number(row.skip_combo) || 5))),
-      skipName: String(row.skip_name || '').slice(0, 12),
-      marshLevel: Math.max(5, Math.min(999, Math.floor(Number(row.marsh_level) || 5))),
-      marshName: String(row.marsh_name || '').slice(0, 12)
-    }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
-  } catch (e) {
-    return Response.json(fallback, { headers: { ...cors, 'Cache-Control': 'no-store' } });
-  }
-}
-
-async function handlePostBeachRecords(request, env, cors) {
-  const dateKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  let body = null;
-  try {
-    body = await request.json();
-  } catch (e) {
-    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
-  }
-  const kind = (body && body.kind === 'skip') ? 'skip' : ((body && body.kind === 'marsh') ? 'marsh' : '');
-  if (!kind) {
-    return Response.json({ ok: false, error: 'invalid_kind' }, { status: 400, headers: cors });
-  }
-  const score = Math.max(1, Math.min(999, Math.floor(Number(body && body.score) || 0)));
-  const cleanName = filterName(String((body && body.playerName) || '윤슬다이버').trim(), '윤슬다이버', 12);
-
-  if (!env || !env.DB) {
-    return Response.json({
-      ok: true,
-      dateKey,
-      skipCombo: kind === 'skip' ? Math.max(5, score) : 5,
-      skipName: kind === 'skip' && score > 5 ? cleanName : '',
-      marshLevel: kind === 'marsh' ? Math.max(5, score) : 5,
-      marshName: kind === 'marsh' && score > 5 ? cleanName : '',
-      isNewRecord: score > 5
-    }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
-  }
-
-  await ensureSchema(env);
-  const now = Date.now();
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO beach_daily_records (date_key, skip_combo, skip_name, marsh_level, marsh_name, updated_at)
-     VALUES (?1, 5, '', 5, '', ?2)`
-  ).bind(dateKey, now).run();
-
-  const cur = await env.DB.prepare(
-    'SELECT skip_combo, skip_name, marsh_level, marsh_name FROM beach_daily_records WHERE date_key = ?1'
-  ).bind(dateKey).first();
-
-  let skipCombo = Math.max(5, Math.min(999, Math.floor(Number(cur && cur.skip_combo) || 5)));
-  let skipName = String((cur && cur.skip_name) || '').slice(0, 12);
-  let marshLevel = Math.max(5, Math.min(999, Math.floor(Number(cur && cur.marsh_level) || 5)));
-  let marshName = String((cur && cur.marsh_name) || '').slice(0, 12);
-  let isNewRecord = false;
-
-  if (kind === 'skip' && score > skipCombo) {
-    await env.DB.prepare(
-      'UPDATE beach_daily_records SET skip_combo = ?2, skip_name = ?3, updated_at = ?4 WHERE date_key = ?1 AND skip_combo < ?2'
-    ).bind(dateKey, score, cleanName, now).run();
-    skipCombo = score;
-    skipName = cleanName;
-    isNewRecord = true;
-  } else if (kind === 'marsh' && score > marshLevel) {
-    await env.DB.prepare(
-      'UPDATE beach_daily_records SET marsh_level = ?2, marsh_name = ?3, updated_at = ?4 WHERE date_key = ?1 AND marsh_level < ?2'
-    ).bind(dateKey, score, cleanName, now).run();
-    marshLevel = score;
-    marshName = cleanName;
-    isNewRecord = true;
-  }
-
-  return Response.json({
-    ok: true,
-    dateKey,
-    skipCombo,
-    skipName,
-    marshLevel,
-    marshName,
-    isNewRecord
-  }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
-}
-
 export async function handleAuthRoutes(request, env, helpers) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -6079,7 +5971,6 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/invite/status' ||
     path === '/api/invite/claim' ||
     path === '/api/public-fishes' ||
-    path === '/api/beach-records' ||
     path === '/api/rider/leaderboard' ||
     path === '/api/rider/record' ||
     path === '/api/minigames/leaderboard' ||
@@ -6152,12 +6043,6 @@ export async function handleAuthRoutes(request, env, helpers) {
     }
     if (path === '/api/public-fishes' && request.method === 'GET') {
       return handleGetPublicFishes(request, env, cors);
-    }
-    if (path === '/api/beach-records' && request.method === 'GET') {
-      return handleGetBeachRecords(request, env, cors);
-    }
-    if (path === '/api/beach-records' && request.method === 'POST') {
-      return handlePostBeachRecords(request, env, cors);
     }
     if (path === '/api/rider/leaderboard' && request.method === 'GET') {
       return handleGetRiderLeaderboard(request, env, cors);

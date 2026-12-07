@@ -1049,28 +1049,10 @@ export class MulseomRoom extends DurableObject {
     this._roomShells = null;
     this._deletedShellIds = null;
     this._statueLikes = null;
-    this._marshKing = null;
-    this._marshKingLoaded = false;
     this._lanternState = null;
     this._lanternStateLoaded = false;
     this._backfilledShellArchive = false;
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-  }
-
-  async _ensureMarshKingLoaded() {
-    if (!this._marshKingLoaded) {
-      this._marshKingLoaded = true;
-      try {
-        await this.ctx.storage.delete('marsh_king');
-      } catch (e) {}
-    }
-    this._marshKing = null;
-    return null;
-  }
-
-  async _tryClaimMarshKing(_session, _rawLevel) {
-    this._marshKing = null;
-    return null;
   }
 
   async _ensureLanternStateLoaded(now = Date.now()) {
@@ -2169,12 +2151,11 @@ export class MulseomRoom extends DurableObject {
       const cleanAnonId = normalizeAnonymousId(msg.anonymousId || '') || cleanVisitToken;
       let requestedName = sanitizeName(msg.name);
 
-      const [verifiedUid, stats, allShells, statueLikes, marshKing, lanternState] = await Promise.all([
+      const [verifiedUid, stats, allShells, statueLikes, lanternState] = await Promise.all([
         verifyMemberToken(this.env, msg.auth),
         this._loadTodayStats(),
         this._loadRoomShells(now),
         this._loadStatueLikes(),
-        this._ensureMarshKingLoaded(),
         this._ensureLanternStateLoaded(now)
       ]);
 
@@ -2303,7 +2284,6 @@ export class MulseomRoom extends DurableObject {
           onlineCount,
           todayCount,
           statueLikes,
-          marshKing: null,
           lanternState: lanternState || { count: 0, goal: 5, festivalEndsAt: 0, festivalSeq: 0 },
           peers,
           shells: visibleShells
@@ -2924,16 +2904,6 @@ export class MulseomRoom extends DurableObject {
         peer => isSameNetSpace(peer.space, peer.name, session.space, session.name),
         ws
       );
-      return;
-    }
-
-    if (msg.t === 'marsh_king_claim') {
-      if (!session.active) return;
-      if (now - (session.lastMarshClaimAt || 0) < 400) return;
-      session.lastMarshClaimAt = now;
-      updateSessionActivityFallback(session, 'act', 'cf_marsh_ok');
-      ws.serializeAttachment(session);
-      await this._tryClaimMarshKing(session, msg.level);
       return;
     }
 
