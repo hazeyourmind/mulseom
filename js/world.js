@@ -10740,128 +10740,8 @@ class IslandOceanWorld {
       timingStage: 1
     };
 
-    // 5) 해파리 정중앙 상공 28m '하늘 황금 별구름' + 거대 황금 별 풍선 + 36개 폭발 파티클 풀
-    const cloudGroup = new THREE.Group();
-    const cloudY = 28.0;
-    cloudGroup.position.set(jx, cloudY, jz);
-    this.publicSpaceGroup.add(cloudGroup);
-
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xfef9c3,
-      emissiveIntensity: 0.28,
-      roughness: 0.72,
-      transparent: true,
-      opacity: 1.0,
-      depthWrite: false
-    });
-    const puffGroup = new THREE.Group();
-    cloudGroup.add(puffGroup);
-    const puffSpecs = [
-      [0.0, -0.45, 0.0, 1.35],
-      [-1.15, -0.52, 0.25, 1.05],
-      [1.18, -0.50, -0.20, 1.08],
-      [-0.62, -0.35, -0.95, 0.96],
-      [0.68, -0.38, 0.92, 0.98],
-      [-1.75, -0.62, -0.35, 0.78],
-      [1.72, -0.60, 0.42, 0.80],
-      [0.12, -0.70, 1.10, 0.86],
-      [-0.18, -0.68, -1.12, 0.84]
-    ];
-    const puffGeo = new THREE.SphereGeometry(1.0, 16, 12);
-    puffSpecs.forEach(([px, py, pz, ps]) => {
-      const puff = new THREE.Mesh(puffGeo, cloudMat);
-      puff.scale.set(ps * 1.15, ps * 0.78, ps * 1.08);
-      puff.position.set(px, py, pz);
-      puffGroup.add(puff);
-    });
-
-    // 5각 입체 황금 별 풍선
-    const starShape = new THREE.Shape();
-    const outerR = 1.45;
-    const innerR = 0.64;
-    for (let i = 0; i < 10; i++) {
-      const rad = i % 2 === 0 ? outerR : innerR;
-      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-      const sx = Math.cos(a) * rad;
-      const sy = -Math.sin(a) * rad;
-      if (i === 0) starShape.moveTo(sx, sy);
-      else starShape.lineTo(sx, sy);
-    }
-    starShape.closePath();
-    const starGeo = new THREE.ExtrudeGeometry(starShape, {
-      depth: 0.42,
-      bevelEnabled: true,
-      bevelThickness: 0.16,
-      bevelSize: 0.14,
-      bevelSegments: 3
-    });
-    starGeo.center();
-    const starBalloonMat = new THREE.MeshStandardMaterial({
-      color: 0xfde047,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.62,
-      roughness: 0.22,
-      metalness: 0.36,
-      transparent: true,
-      opacity: 1.0,
-      depthWrite: false
-    });
-    const starBalloonMesh = new THREE.Mesh(starGeo, starBalloonMat);
-    starBalloonMesh.position.y = 0.95;
-    cloudGroup.add(starBalloonMesh);
-
-    const cloudHaloMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0.48,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const cloudHalo = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.55, 36), cloudHaloMat);
-    cloudHalo.rotation.x = Math.PI / 2;
-    cloudHalo.position.y = 0.32;
-    cloudGroup.add(cloudHalo);
-
-    // 36개 고정 폭발 파티클 풀 (황금 별 18 + 아쿠아 물방울 18)
-    const burstParticles = [];
-    const burstStarGeo = new THREE.OctahedronGeometry(0.24, 0);
-    const burstDropGeo = new THREE.SphereGeometry(0.18, 10, 8);
-    const burstStarMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-    const burstPinkMat = new THREE.MeshBasicMaterial({ color: 0xf9a8d4 });
-    const burstDropMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
-    for (let i = 0; i < 36; i++) {
-      const isStar = i % 2 === 0;
-      const mat = isStar ? (i % 4 === 0 ? burstPinkMat : burstStarMat) : burstDropMat;
-      const mesh = new THREE.Mesh(isStar ? burstStarGeo : burstDropGeo, mat);
-      mesh.visible = false;
-      cloudGroup.add(mesh);
-      burstParticles.push({
-        mesh,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        spin: (i % 2 === 0 ? 1 : -1) * (3.5 + (i % 5)),
-        baseScale: isStar ? (0.85 + (i % 4) * 0.2) : (0.75 + (i % 3) * 0.22)
-      });
-    }
-
-    this.skyStarCloud = {
-      x: jx,
-      y: cloudY,
-      z: jz,
-      baseY: cloudY,
-      group: cloudGroup,
-      puffGroup,
-      cloudMat,
-      starBalloonMesh,
-      starBalloonMat,
-      cloudHalo,
-      cloudHaloMat,
-      burstParticles,
-      burstTimer: 0,
-      burstDuration: 2.6
-    };
+    // 상공 28m 구름 별 제거: 하늘 시야를 시원하게 비우고 불필요한 드로우콜 절감
+    this.skyStarCloud = null;
   }
 
   moveJellyfishTrampoline(nx, nz, rotY = 0, hoverLift = 0) {
@@ -10940,27 +10820,11 @@ class IslandOceanWorld {
     const jf = this.jellyfishTrampoline;
     if (!jf) return;
     jf.timingActive = Boolean(active);
-    jf.timingStage = Math.max(1, Math.min(10, Number(stage) || 1));
+    jf.timingStage = Math.max(1, Math.floor(Number(stage) || 1));
   }
 
   triggerSkyStarCloudBurst() {
-    const sc = this.skyStarCloud;
-    if (!sc) return;
-    sc.burstDuration = 2.6;
-    sc.burstTimer = sc.burstDuration;
-    const pool = sc.burstParticles || [];
-    for (let i = 0; i < pool.length; i++) {
-      const p = pool[i];
-      const ang = (i / Math.max(1, pool.length)) * Math.PI * 2 + (i % 3) * 0.25;
-      const spdH = 2.8 + (i % 6) * 1.15;
-      const spdV = 3.2 + (i % 5) * 1.35 - (i % 2) * 1.4;
-      p.vx = Math.cos(ang) * spdH;
-      p.vy = spdV;
-      p.vz = Math.sin(ang) * spdH;
-      p.mesh.position.set(0, 0.7, 0);
-      p.mesh.scale.setScalar(p.baseScale);
-      p.mesh.visible = true;
-    }
+    // 상공 구름 별 제거됨 (하위 호환용 no-op)
   }
 
   pickJellyfishTrampoline(raycaster, maxDist = 58) {
@@ -11032,65 +10896,6 @@ class IslandOceanWorld {
         }
       }
       jf.surfaceY = jf.y + 0.12 + 1.10 * squashY + bob + bounceDipY;
-    }
-
-    const sc = this.skyStarCloud;
-    if (sc && sc.group) {
-      sc.group.position.y = sc.baseY + Math.sin(t * 1.35) * 0.28;
-      // [v547] 카메라가 28m 별구름에 근접할 때 puffGroup · cloudHalo · starBalloonMesh 전체를 투명화해 섬광 원천 차단
-      const camX = this._lastCamPos ? this._lastCamPos.x : sc.group.position.x + 20;
-      const camY = this._lastCamPos ? this._lastCamPos.y : sc.group.position.y + 20;
-      const camZ = this._lastCamPos ? this._lastCamPos.z : sc.group.position.z + 20;
-      const dist = Math.hypot(camX - sc.group.position.x, camY - sc.group.position.y, camZ - sc.group.position.z);
-      const fade = dist < 14.0 ? Math.max(0, Math.min(1, (dist - 5.5) / 8.5)) : 1.0;
-      const isVis = fade >= 0.05;
-      if (sc.puffGroup) {
-        sc.puffGroup.visible = isVis;
-        sc.puffGroup.scale.setScalar(0.25 + 0.75 * fade);
-      }
-      if (sc.cloudMat) {
-        sc.cloudMat.opacity = fade;
-      }
-      if (sc.starBalloonMesh) {
-        sc.starBalloonMesh.visible = isVis;
-        sc.starBalloonMesh.rotation.y += dt * (sc.burstTimer > 0 ? 5.6 : 1.15);
-        if (sc.starBalloonMat) {
-          sc.starBalloonMat.opacity = fade;
-        }
-        if (sc.burstTimer > 0) {
-          const popWave = 1.0 + Math.sin((sc.burstTimer / sc.burstDuration) * Math.PI * 5.0) * 0.38;
-          sc.starBalloonMesh.scale.setScalar(Math.max(0.82, popWave));
-          if (sc.starBalloonMat) sc.starBalloonMat.emissiveIntensity = 1.15;
-        } else {
-          sc.starBalloonMesh.scale.setScalar(1.0 + Math.sin(t * 2.8) * 0.06);
-          if (sc.starBalloonMat) sc.starBalloonMat.emissiveIntensity = 0.62;
-        }
-      }
-      if (sc.cloudHalo && sc.cloudHaloMat) {
-        sc.cloudHalo.visible = isVis;
-        const hs = 1.0 + Math.sin(t * 2.4) * 0.08 + (sc.burstTimer > 0 ? 0.35 : 0);
-        sc.cloudHalo.scale.set(hs, hs, 1);
-        sc.cloudHaloMat.opacity = (sc.burstTimer > 0 ? 0.85 : 0.42) * fade;
-      }
-      if (sc.burstTimer > 0) {
-        sc.burstTimer = Math.max(0, sc.burstTimer - dt);
-        const fade = Math.max(0, sc.burstTimer / Math.max(0.1, sc.burstDuration));
-        const pool = sc.burstParticles || [];
-        for (let i = 0; i < pool.length; i++) {
-          const p = pool[i];
-          if (!p.mesh.visible) continue;
-          p.vy -= 7.8 * dt;
-          p.mesh.position.x += p.vx * dt;
-          p.mesh.position.y += p.vy * dt;
-          p.mesh.position.z += p.vz * dt;
-          p.mesh.rotation.x += p.spin * dt;
-          p.mesh.rotation.y += p.spin * 1.2 * dt;
-          p.mesh.scale.setScalar(Math.max(0.01, p.baseScale * fade));
-          if (sc.burstTimer <= 0.01) {
-            p.mesh.visible = false;
-          }
-        }
-      }
     }
   }
 

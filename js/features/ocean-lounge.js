@@ -1513,6 +1513,9 @@
         this.skipGame.closingGaugeTimer = null;
       }
 
+      if (app && typeof app.clearCarriedMarshmallow === 'function') {
+        app.clearCarriedMarshmallow(true);
+      }
       this._stopStoneSkip(true);
       this._ensureNaturalPebbleAssets();
 
@@ -1527,6 +1530,9 @@
 
       const sg = this.skipGame;
       sg.active = true;
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        app._syncMinigameTop5HudUI();
+      }
       sg.combo = 0;
       sg.sinking = false;
       sg.sinkTimer = 0;
@@ -1842,9 +1848,15 @@
           if (capsule) capsule.classList.add('hidden');
           if (pillRow) pillRow.classList.remove('hidden');
         }
+        if (app && typeof app._syncMinigameTop5HudUI === 'function') {
+          app._syncMinigameTop5HudUI();
+        }
       }, 1050);
 
       if (!app) return;
+      if (typeof app._syncMinigameTop5HudUI === 'function') {
+        app._syncMinigameTop5HudUI();
+      }
 
       const lang = getLang();
       const isEn = lang === 'en';
@@ -1879,6 +1891,9 @@
         const crowned = typeof app.reportLocalSkipCombo === 'function'
           ? app.reportLocalSkipCombo(finalCombo)
           : false;
+        if (typeof app.submitMinigameRecord === 'function') {
+          app.submitMinigameRecord('skip', finalCombo);
+        }
         if (isNewBeachRecord && !crowned) {
           if (app.creaturesMgr && typeof app.creaturesMgr.spawnHeartBubbles === 'function' && app.playerPos) {
             app.creaturesMgr.spawnHeartBubbles(app.playerPos, 10, true);
@@ -1974,6 +1989,9 @@
           }
         }
         sg.splashDrops = [];
+      }
+      if (app && typeof app._syncMinigameTop5HudUI === 'function') {
+        app._syncMinigameTop5HudUI();
       }
     },
 

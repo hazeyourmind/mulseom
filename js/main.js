@@ -1589,6 +1589,8 @@ class OceanMetaverseApp {
     if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.init === 'function') {
       window.Game.MulseomRider.init(this);
     }
+    this._initMinigameTop5HudDOM();
+    this.fetchMinigameLeaderboards();
     // [v6.15] 정기 바다의 기적 활성 시간대인 경우에만 900ms에 즉시 빌드하고, 평시에는 시네마틱 하강 완료 이후로 순차 분산 빌드
     const activeMiracleWinOnBoot = (typeof this._getCurrentScheduledMiracleWindow === 'function')
       ? this._getCurrentScheduledMiracleWindow()
@@ -2821,6 +2823,7 @@ class OceanMetaverseApp {
     this._updateTodaySeaCard(0, true);
     this._syncMyOnlineProfile();
     this._refreshMyWaveRepliesBadge(true);
+    this.fetchMinigameLeaderboards();
     if (this.playerLabel && typeof this._syncCharacterLabelMemberBadge === 'function') {
       this._syncCharacterLabelMemberBadge(this.playerLabel, this.isLoggedInAccount());
     }
@@ -3081,10 +3084,17 @@ class OceanMetaverseApp {
     this._syncActiveBuddyChipUI();
     this._syncMyOnlineProfile();
     this._refreshMyWaveRepliesBadge(true);
+    this.fetchMinigameLeaderboards();
     this._refreshAccountUI();
     this._updateSanctuaryHUD();
     this._syncSanctuarySaveHint();
     this._fetchMainBeachLayoutFromServer();
+    if (!this.isLoggedInAccount() && this.minigameLeaderboards) {
+      this.minigameLeaderboards.myBest = { skip: null, marsh: null, jelly: null };
+      this._syncMarshKingLabels();
+      this._syncMinigameTop5HudUI();
+    }
+    this.fetchMinigameLeaderboards();
     if (this.playerLabel && typeof this._syncCharacterLabelMemberBadge === 'function') {
       this._syncCharacterLabelMemberBadge(this.playerLabel, this.isLoggedInAccount());
     }
@@ -3927,6 +3937,9 @@ class OceanMetaverseApp {
     if (next !== 'public' && this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true, true);
     }
+    if (next !== 'public' && this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
+      this.clearCarriedMarshmallow(true);
+    }
 
     // 실시간 멀티플레이 원격 다이버 공간별 가시성 전환 (같은 해변 아지트를 방문 중인 다이버끼리는 서로 실시간 표시!)
     if (this.remotePeers) {
@@ -3939,7 +3952,8 @@ class OceanMetaverseApp {
         if (peer.customFishObj && peer.customFishObj.root) {
           const cfMode = (peer.customFishObj.fishData && (peer.customFishObj.fishData.mode || peer.customFishObj.fishData.publicMode || 'buddy')) || 'buddy';
           const isPeerBuddy = cfMode !== 'free';
-          const showCf = (next === 'public' && !(peer.spaceId === 'sea_of_light' && isPeerBuddy)) || (next === 'sea_of_light' && peer.spaceId === 'sea_of_light' && isPeerBuddy);
+          const peerInHiddenSpace = peer.spaceId === 'sea_of_light' || peer.spaceId === 'mulseom_rider';
+          const showCf = (next === 'public' && !(peerInHiddenSpace && isPeerBuddy)) || (next === 'sea_of_light' && peer.spaceId === 'sea_of_light' && isPeerBuddy);
           peer.customFishObj.root.visible = showCf;
           if (!showCf || next !== 'sea_of_light') {
             this._updateCustomFishAbyssHalo(peer.customFishObj.root, peer.customFishObj.fishData, false, 0);
@@ -3953,6 +3967,9 @@ class OceanMetaverseApp {
           }
         }
       });
+    }
+    if (typeof this._syncMinigameTop5HudUI === 'function') {
+      this._syncMinigameTop5HudUI();
     }
     if (this._publicOutingFishInstance && this._publicOutingFishInstance.root) {
       const pInst = this._publicOutingFishInstance;
@@ -4204,6 +4221,9 @@ class OceanMetaverseApp {
     }
     if (next && this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true);
+    }
+    if (next && this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
+      this.clearCarriedMarshmallow(true);
     }
     if (next && this.isPlayerResting && this.restingAtSanctuary) {
       this._standUpFromHotSpring(false);
@@ -5189,6 +5209,7 @@ class OceanMetaverseApp {
   }
 
   _getMyNetSpaceId() {
+    if (this.isMulseomRiderOpen) return 'mulseom_rider';
     const raw = this.activeSpace || 'public';
     if (raw !== 'my_sanctuary') return raw;
     if (this.visitingNeighborSanctuary && this.visitingNeighborSanctuary.ownerName) {
@@ -5964,6 +5985,9 @@ class OceanMetaverseApp {
     this.player.group.position.copy(this.playerPos);
     this._updateHotSpringContextBtn();
     this._syncJellyfishButtonsUI();
+    if (typeof this._syncCarriedMarshmallowBtnUI === 'function') {
+      this._syncCarriedMarshmallowBtnUI();
+    }
     this._updateHotSpringRainbowState();
     this._flushOnlinePoseNow();
     if (typeof this._syncDalsuVisibilityAndClock === 'function') {
@@ -6036,10 +6060,16 @@ class OceanMetaverseApp {
     } else if (!spkBtn.classList.contains('hidden')) {
       spkBtn.classList.add('hidden');
     }
+    if (typeof this._syncCarriedMarshmallowBtnUI === 'function') {
+      this._syncCarriedMarshmallowBtnUI();
+    }
   }
 
   pickupSparkler() {
     if (this.activeSpace !== 'public' || this.waterState !== 'land' || !this.player) return;
+    if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
+      this.clearCarriedMarshmallow(true);
+    }
     this._sparklerBucketSelected = false;
     this._approachingSparklerBucket = false;
     this.player.triggerSparkler();
@@ -6298,7 +6328,12 @@ class OceanMetaverseApp {
     const applyBtnState = (el, hidden, text = null, standing = false, contextTarget = null) => {
       if (!el) return;
       if (hidden) {
-        if (!el.classList.contains('hidden')) el.classList.add('hidden');
+        if (!el.classList.contains('hidden')) {
+          el.classList.add('hidden');
+          if (el === btn && typeof this._syncCarriedMarshmallowBtnUI === 'function') {
+            this._syncCarriedMarshmallowBtnUI();
+          }
+        }
         return;
       }
       if (contextTarget !== null && el.dataset.contextTarget !== contextTarget) {
@@ -6312,6 +6347,9 @@ class OceanMetaverseApp {
       }
       if (el.classList.contains('hidden')) {
         el.classList.remove('hidden');
+        if (el === btn && typeof this._syncCarriedMarshmallowBtnUI === 'function') {
+          this._syncCarriedMarshmallowBtnUI();
+        }
       }
     };
 
@@ -18418,6 +18456,42 @@ class OceanMetaverseApp {
           this.handleCampfireRoastEnhanceBtn();
         });
       }
+      const stopEatBtn = document.getElementById('campfire-roast-stop-eat-btn');
+      if (stopEatBtn && !stopEatBtn._roastBound) {
+        stopEatBtn._roastBound = true;
+        stopEatBtn.addEventListener('pointerdown', (e) => {
+          if (e) e.stopPropagation();
+          if (e && e.button !== undefined && e.button !== 0) return;
+          const rs = this._campfireRoastState;
+          if (rs && rs.active && rs.phase === 'roasting' && (rs.level || 0) >= 1) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            this._lastStopEatBtnActAt = performance.now();
+            this.handleCampfireRoastStopAndEatBtn();
+          }
+        });
+        stopEatBtn.addEventListener('click', (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          const nowPerf = performance.now();
+          if (this._lastStopEatBtnActAt && (nowPerf - this._lastStopEatBtnActAt) < 350) return;
+          this.handleCampfireRoastStopAndEatBtn();
+        });
+      }
+      const carryBtn = document.getElementById('campfire-roast-carry-btn');
+      if (carryBtn && !carryBtn._roastBound) {
+        carryBtn._roastBound = true;
+        carryBtn.addEventListener('click', (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          this.startCarryingMarshmallow();
+        });
+      }
+      const carriedEatBtn = document.getElementById('carried-marsh-eat-btn');
+      if (carriedEatBtn && !carriedEatBtn._roastBound) {
+        carriedEatBtn._roastBound = true;
+        carriedEatBtn.addEventListener('click', (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          this.eatCarriedMarshmallow();
+        });
+      }
       const oBtn = document.getElementById('mochi-quiz-choice-o');
       if (oBtn && !oBtn._mochiBound) {
         oBtn._mochiBound = true;
@@ -18526,11 +18600,20 @@ class OceanMetaverseApp {
     const statusEl = document.getElementById('campfire-roast-status');
     const goBtn = document.getElementById('campfire-roast-go-btn');
     const enhanceBtn = document.getElementById('campfire-roast-enhance-btn');
+    const stopEatBtn = document.getElementById('campfire-roast-stop-eat-btn');
+    const carryBtn = document.getElementById('campfire-roast-carry-btn');
     const gaugeWrap = this._roastGaugeWrapEl || (this._roastGaugeWrapEl = document.getElementById('campfire-roast-gauge-wrap'));
     const gaugeLabel = this._roastGaugeLabelEl || (this._roastGaugeLabelEl = document.getElementById('campfire-roast-gauge-label'));
     if (statusEl) {
       statusEl.textContent = '';
       statusEl.style.display = 'none';
+    }
+
+    if (typeof this._syncMinigameTop5HudUI === 'function') {
+      this._syncMinigameTop5HudUI();
+    }
+    if (typeof this._syncCarriedMarshmallowBtnUI === 'function') {
+      this._syncCarriedMarshmallowBtnUI();
     }
 
     const isSeatedCampfire = Boolean(
@@ -18601,6 +18684,8 @@ class OceanMetaverseApp {
 
     if (!rs.active) {
       if (enhanceBtn) enhanceBtn.style.display = 'none';
+      if (stopEatBtn) stopEatBtn.style.display = 'none';
+      if (carryBtn) carryBtn.style.display = 'none';
       goBtn.textContent = hasBonus
         ? mulseomT('campfire.marsh_start_bonus_btn' || '', { n: daily.rewardCount }, `마시멜로 굽기 (${daily.rewardCount}/3)`)
         : mulseomT('campfire.marsh_start_btn', null, '마시멜로 굽기');
@@ -18610,8 +18695,13 @@ class OceanMetaverseApp {
 
     if (rs.phase === 'choice') {
       const curLv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
-      goBtn.textContent = mulseomT('campfire.marsh_eat_level_btn', { n: curLv }, `맛있게 먹기 (${curLv}단 확정)`);
+      if (stopEatBtn) stopEatBtn.style.display = 'none';
+      goBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: curLv }, `그만하고 먹기 (${curLv}단)`);
       goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
+      if (carryBtn) {
+        carryBtn.style.display = 'inline-flex';
+        carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
+      }
       if (enhanceBtn) {
         if (this._isMarshEnhanceEnabled() && curLv < 999) {
           enhanceBtn.style.display = 'inline-flex';
@@ -18624,13 +18714,25 @@ class OceanMetaverseApp {
     }
 
     if (enhanceBtn) enhanceBtn.style.display = 'none';
+    if (carryBtn) carryBtn.style.display = 'none';
     if (rs.phase === 'eating') {
+      if (stopEatBtn) stopEatBtn.style.display = 'none';
       goBtn.textContent = mulseomT('campfire.marsh_eating_btn' || '', null, '냠냠 먹는 중...');
       goBtn.style.borderColor = 'rgba(255, 224, 102, 0.85)';
     } else if (rs.phase === 'burnt') {
+      if (stopEatBtn) stopEatBtn.style.display = 'none';
       goBtn.textContent = mulseomT('campfire.marsh_burn_btn', null, '앗, 탔다! (다시 굽기)');
       goBtn.style.borderColor = 'rgba(248, 113, 113, 0.78)';
     } else {
+      const securedLv = Math.max(0, Math.min(999, Math.floor(Number(rs.level) || 0)));
+      if (stopEatBtn) {
+        if (securedLv >= 1) {
+          stopEatBtn.style.display = 'inline-flex';
+          stopEatBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: securedLv }, `그만하고 먹기 (${securedLv}단)`);
+        } else {
+          stopEatBtn.style.display = 'none';
+        }
+      }
       goBtn.textContent = mulseomT('campfire.marsh_stop_btn', null, '지금 멈추기!');
       goBtn.style.borderColor = 'rgba(253, 224, 71, 0.96)';
     }
@@ -18673,6 +18775,11 @@ class OceanMetaverseApp {
       if (!this.isPlayerResting || this.restingAtSanctuary) return;
     }
 
+    if (this._carriedMarshmallow) {
+      this._carriedMarshmallow = null;
+      this._syncCarriedMarshmallowBtnUI();
+      this._syncMyOnlineProfile();
+    }
     if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0) && typeof this.stopPlayerSparkler === 'function') {
       this.stopPlayerSparkler(true);
     }
@@ -18745,7 +18852,7 @@ class OceanMetaverseApp {
       this._campfireRoastState.burnSmokeTimer = 0;
       this._campfireRoastState.eatTimer = 0;
     }
-    if (!keepEatingAnim && this.player && typeof this.player.setMarshmallowRoastState === 'function') {
+    if (!keepEatingAnim && !this._carriedMarshmallow && this.player && typeof this.player.setMarshmallowRoastState === 'function') {
       this.player.setMarshmallowRoastState('off');
     }
     this._syncCampfireRoastBarUI();
@@ -18813,27 +18920,165 @@ class OceanMetaverseApp {
     this.startCampfireRoastGame(curLv + 1);
   }
 
+  handleCampfireRoastStopAndEatBtn() {
+    if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
+    this._ensureCampfireAndOxState();
+    const rs = this._campfireRoastState;
+    if (!rs || !rs.active || rs.phase !== 'roasting' || (rs.level || 0) < 1) return;
+    this._confirmEatCampfireMarshmallow();
+  }
+
+  _syncCarriedMarshmallowBtnUI() {
+    if (typeof document === 'undefined') return;
+    const btn = this._carriedMarshBtnEl || (this._carriedMarshBtnEl = document.getElementById('carried-marsh-eat-btn'));
+    if (!btn) return;
+    const cm = this._carriedMarshmallow;
+    const rs = this._campfireRoastState;
+    const canShow = Boolean(
+      cm &&
+      cm.level >= 1 &&
+      this.activeSpace === 'public' &&
+      this.waterState === 'land' &&
+      !this.isWardrobeOpen &&
+      !this.isMulseomRiderOpen &&
+      !(rs && rs.active)
+    );
+    if (!canShow) {
+      if (!btn.classList.contains('hidden')) btn.classList.add('hidden');
+      return;
+    }
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(cm.level) || 1)));
+    const label = mulseomT('campfire.carried_eat_level_btn', { n: lv }, `🍡 ${lv}단 마시멜로 먹기`);
+    if (btn.textContent !== label) btn.textContent = label;
+
+    const hsActionBtn = document.getElementById('hotspring-action-btn');
+    const spkBtn = document.getElementById('sparkler-pickup-btn');
+    const roastBar = document.getElementById('campfire-roast-bar');
+    const hsVisible = Boolean(hsActionBtn && !hsActionBtn.classList.contains('hidden'));
+    const spkVisible = Boolean(spkBtn && !spkBtn.classList.contains('hidden'));
+    const roastVisible = Boolean(roastBar && !roastBar.classList.contains('hidden'));
+
+    let bottomPx = 116;
+    if (hsVisible) bottomPx = Math.max(bottomPx, 158);
+    if (spkVisible) bottomPx = Math.max(bottomPx, hsVisible ? 204 : 162);
+    if (roastVisible) bottomPx = Math.max(bottomPx, hsVisible ? 206 : 164);
+
+    const liveChatBox = document.getElementById('live-chat-box');
+    const isHudChatOpen = Boolean(document.body && document.body.classList.contains('hud-chat-open'));
+    if (isHudChatOpen && liveChatBox && !liveChatBox.classList.contains('hidden') && liveChatBox.offsetParent !== null) {
+      const chatRect = liveChatBox.getBoundingClientRect();
+      if (chatRect && chatRect.height > 0 && chatRect.top > 0 && chatRect.top < window.innerHeight && window.innerWidth <= 768) {
+        const aboveChatPx = Math.round(window.innerHeight - chatRect.top + 10);
+        bottomPx = Math.max(bottomPx, Math.min(280, aboveChatPx));
+      }
+    }
+    btn.style.right = 'calc(16px + env(safe-area-inset-right, 0px))';
+    btn.style.left = 'auto';
+    btn.style.bottom = `calc(${bottomPx}px + env(safe-area-inset-bottom, 0px))`;
+    btn.classList.remove('hidden');
+  }
+
+  startCarryingMarshmallow() {
+    if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
+    this._ensureCampfireAndOxState();
+    const rs = this._campfireRoastState;
+    if (!rs || !rs.active || rs.phase !== 'choice') return;
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
+    const isPerfect = Boolean(rs.lastPerfect);
+
+    this._carriedMarshmallow = { level: lv, isPerfect };
+    rs.active = false;
+    rs.phase = 'idle';
+    rs.level = 0;
+    rs.targetLevel = 1;
+    rs.lastPerfect = false;
+    rs.cursorPos = 0;
+    rs.eatTimer = 0;
+
+    if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
+      this.player.setMarshmallowRoastState('golden', lv);
+    }
+    if (this.isPlayerResting) {
+      this._standUpFromHotSpring(false);
+    }
+    if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
+      this.player.setMarshmallowRoastState('golden', lv);
+    }
+    this.sound.ensureReady();
+    this.sound.playPop();
+
+    const carryBubble = mulseomT('campfire.marsh_carry_bubble', { n: lv }, `${lv}단 마시멜로를 들고 해변 산책 출발~ 🍡`);
+    if (this.playerLabel) {
+      this.showSpeechBubble(this.playerLabel, carryBubble, 4.0);
+    }
+    this.showToast(
+      '🍡',
+      mulseomT('campfire.marsh_carry_toast_title', { n: lv }, `${lv}단 마시멜로를 손에 들었어요!`),
+      mulseomT('campfire.marsh_carry_toast_desc', null, '해변을 걸어 다니며 자랑해 보세요. 우측 버튼으로 언제든 먹을 수 있어요!'),
+      4000
+    );
+
+    if (this.online && typeof this.online.sendAction === 'function') {
+      this.online.sendAction('pet', `cf_marsh_carry_${lv}`, this._getMyNetSpaceId());
+    }
+    this._syncMyOnlineProfile();
+    this._syncCampfireRoastBarUI();
+    this._syncCarriedMarshmallowBtnUI();
+  }
+
+  clearCarriedMarshmallow(broadcast = true) {
+    if (!this._carriedMarshmallow) {
+      this._syncCarriedMarshmallowBtnUI();
+      return;
+    }
+    this._carriedMarshmallow = null;
+    if (this.player && this.player.marshmallowState !== 'eating' && typeof this.player.setMarshmallowRoastState === 'function') {
+      this.player.setMarshmallowRoastState('off');
+    }
+    this._syncCarriedMarshmallowBtnUI();
+    if (broadcast) {
+      if (this.online && typeof this.online.sendAction === 'function') {
+        this.online.sendAction('pet', 'cf_marsh_off', this._getMyNetSpaceId());
+      }
+      this._syncMyOnlineProfile();
+    }
+  }
+
+  eatCarriedMarshmallow() {
+    const cm = this._carriedMarshmallow;
+    if (!cm) return;
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(cm.level) || 1)));
+    const isPerfect = Boolean(cm.isPerfect);
+    this._carriedMarshmallow = null;
+    this._syncCarriedMarshmallowBtnUI();
+    this._executeEatMarshmallowRewardAndAnim(lv, isPerfect, false);
+    this._syncMyOnlineProfile();
+  }
+
   _confirmEatCampfireMarshmallow() {
     this._ensureCampfireAndOxState();
     const rs = this._campfireRoastState;
     if (!rs || !rs.active) return;
-    this._recordMeaningfulFishContext('beach_play');
-
     const lv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
     const isPerfect = Boolean(rs.lastPerfect);
+    rs.phase = 'eating';
+    rs.eatTimer = 2.45;
+    this._executeEatMarshmallowRewardAndAnim(lv, isPerfect, true);
+  }
+
+  _executeEatMarshmallowRewardAndAnim(lvRaw = 1, isPerfect = false, fromRoastBar = true) {
+    const lv = Math.max(1, Math.min(999, Math.floor(Number(lvRaw) || 1)));
     const nowMs = Date.now();
+    this._recordMeaningfulFishContext('beach_play');
 
     this.sound.ensureReady();
-    // 겉바속촉 2박자 마시멜로 식감 효과음 (도로로롱 보물 차임 미사용)
     if (typeof this.sound.playMarshEat === 'function') {
       this.sound.playMarshEat(lv, this.playerPos);
     } else {
       this.sound.playPop();
     }
 
-    rs.phase = 'eating';
     if (typeof this._notifyCocoQuestProgress === 'function') this._notifyCocoQuestProgress('marshmallow');
-    rs.eatTimer = 2.45;
     if (this.player && typeof this.player.triggerEatMarshmallow === 'function') {
       this.player.triggerEatMarshmallow(2.45, lv);
     } else if (this.player && typeof this.player.setMarshmallowRoastState === 'function') {
@@ -18868,7 +19113,6 @@ class OceanMetaverseApp {
       const baseCoin = lv <= 10 ? (LEVEL_COINS[lv - 1] || 5) : (80 + (lv - 10) * 15);
       const coinGain = baseCoin + (isPerfect ? 2 : 0);
       const foodGain = lv >= 15 ? 5 : (lv >= 10 ? 4 : (lv >= 8 ? 3 : (lv >= 5 ? 2 : 1)));
-      // 마시멜로 보상 시에는 성공 차임벨('도로로롱') 절대 미재생 (silent = true)
       this.addTreasure('starsand', coinGain, true);
       this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + foodGain);
       this._saveUserProfile();
@@ -18933,513 +19177,467 @@ class OceanMetaverseApp {
       if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
         this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
       }
-      const lang = mulseomLang();
-      const isEn = lang === 'en';
-      const isJa = lang === 'ja';
-      this.showToast(
-        '',
-        isEn
-          ? `New Beach Marshmallow Record Today: Lv.${lv}!`
-          : (isJa ? `今日のビーチマシュマロ新記録達成！(${lv}段)` : `오늘의 해변 마시멜로 신기록 달성! (${lv}단)`),
-        isEn
-          ? 'Your record is now the new target for everyone on the beach!'
-          : (isJa ? 'あなたの記録が今日のビーチの最高記録として刻まれました！' : '내 기록이 오늘 해변의 새로운 최고 기록으로 등록됐어요!'),
-        4600
-      );
     }
 
-    let bestPeerMarshLv = 0;
-    if (this.remotePeers) {
-      this.remotePeers.forEach(p => {
-        if (!p) return;
-        const pLv = Math.max(0, Math.floor(Number(p.marshGodLevel) || (Number(p.marshGodAt) > 0 ? 10 : 0)));
-        if (pLv > bestPeerMarshLv) bestPeerMarshLv = pLv;
-      });
-    }
-    const qualifiesMarshGod = this._isMarshEnhanceEnabled() && (lv >= 10 || (isNewBeachMarshRecord && lv >= bestPeerMarshLv));
+    // 로그인 회원이면 서버 영구 순위표(marsh) 기록 제출
+    this.submitMinigameRecord('marsh', lv);
 
     if (this.online && typeof this.online.sendAction === 'function') {
       const okTag = this._isMarshEnhanceEnabled() ? `cf_marsh_ok_${lv}` : 'cf_marsh_ok';
       this.online.sendAction('pet', okTag, this._getMyNetSpaceId());
-      if (qualifiesMarshGod && typeof this.online.sendMarshKingClaim === 'function') {
-        this.online.sendMarshKingClaim(lv);
-      }
     }
-    if (qualifiesMarshGod) {
-      this._claimLocalMarshGod(lv);
+    if (fromRoastBar) {
+      this._triggerCampfireNpcReaction('roast_claim');
     }
-    this._triggerCampfireNpcReaction('roast_claim');
     this._syncCampfireRoastBarUI();
   }
 
-  _ensureMySkipGodDateValid() {
-    const todayKey = typeof this._getKstDateKey === 'function' ? this._getKstDateKey(0) : '';
-    if (this.mySkipGodDate && todayKey && this.mySkipGodDate !== todayKey) {
-      this.mySkipGodDate = todayKey;
-      this.mySkipGodCombo = 0;
-      this.mySkipGodAt = 0;
-    }
-  }
-
   _unpackNetBookTitle(raw) {
-    const GOD_TS_EPOCH_100MS = 17672256000;
     const str = String(raw || '').trim();
     if (!str.includes('--')) {
-      return { bookTitle: str, marshGodAt: 0, marshGodLevel: 0, trampGodAt: 0, skipGodCombo: 0, skipGodAt: 0 };
+      return { bookTitle: str, carriedMarshLevel: 0 };
     }
     const parts = str.split('--');
     const bookTitle = parts[0] || '';
-    const mCode = parts[1] || '0';
-    const tCode = parts[2] || '0';
-    const sPart = parts[3] || '';
-    let marshGodAt = 0;
-    let marshGodLevel = 0;
-    if (mCode && mCode !== '0') {
-      if (mCode.includes('_')) {
-        const mTokens = mCode.split('_');
-        const rawLv = parseInt(mTokens[0] || '0', 36);
-        if (Number.isFinite(rawLv) && rawLv >= 1) {
-          marshGodLevel = Math.min(999, Math.max(1, rawLv));
-          const rel100 = parseInt(mTokens[1] || '0', 36);
-          marshGodAt = (Number.isFinite(rel100) && rel100 > 0) ? ((rel100 + GOD_TS_EPOCH_100MS) * 100) : 1;
-        }
-      } else {
-        marshGodAt = parseInt(mCode, 36) * 100 || 0;
-        if (marshGodAt > 0) marshGodLevel = 10;
-      }
-    }
-    const trampGodAt = (tCode && tCode !== '0') ? (parseInt(tCode, 36) * 100 || 0) : 0;
-    let skipGodCombo = 0;
-    let skipGodAt = 0;
-    if (sPart && sPart !== '0') {
-      const sTokens = sPart.split('_');
-      const rawCombo = parseInt(sTokens[0] || '0', 36);
-      if (Number.isFinite(rawCombo) && rawCombo >= 1) {
-        skipGodCombo = Math.min(999, Math.max(1, rawCombo));
-        if (sTokens[1]) {
-          const rel100 = parseInt(sTokens[1], 36);
-          if (Number.isFinite(rel100) && rel100 > 0) {
-            skipGodAt = (rel100 + GOD_TS_EPOCH_100MS) * 100;
-          } else {
-            skipGodAt = 1;
-          }
-        } else {
-          skipGodAt = 1;
+    let carriedMarshLevel = 0;
+    for (let i = 1; i < parts.length; i++) {
+      const token = String(parts[i] || '').trim();
+      if (token.startsWith('mc_')) {
+        const parsed = parseInt(token.slice(3), 36);
+        if (Number.isFinite(parsed) && parsed >= 1) {
+          carriedMarshLevel = Math.min(999, Math.max(1, parsed));
         }
       }
     }
-    return { bookTitle, marshGodAt, marshGodLevel, trampGodAt, skipGodCombo, skipGodAt };
+    return { bookTitle, carriedMarshLevel };
   }
 
   _packMyNetBookTitle() {
-    const GOD_TS_EPOCH_100MS = 17672256000;
-    this._ensureMySkipGodDateValid();
     const baseTitle = this._isBookRevealFeatureOn() ? String(this.equippedBookTitle || '').trim() : '';
-    const mLv = Math.max(0, Math.min(999, Math.floor(Number(this.myMarshGodLevel) || 0)));
-    const mAt = Math.max(0, Number(this.myMarshGodAt) || 0);
-    const tAt = Math.max(0, Number(this.myTrampGodAt) || 0);
-    const sCombo = Math.max(0, Math.min(999, Math.floor(Number(this.mySkipGodCombo) || 0)));
-    const sAt = sCombo > 0 ? Math.max(0, Number(this.mySkipGodAt) || 0) : 0;
-    if (!mAt && !mLv && !tAt && !sCombo) return baseTitle;
-    let mCode = '0';
-    if (mLv > 0 || mAt > 0) {
-      const effLv = mLv > 0 ? mLv : 10;
-      const rel100 = Math.max(1, Math.floor((mAt || Date.now()) / 100) - GOD_TS_EPOCH_100MS);
-      mCode = `${effLv.toString(36)}_${rel100.toString(36)}`;
+    const cmLv = (this._carriedMarshmallow && this._carriedMarshmallow.level >= 1)
+      ? Math.min(999, Math.max(1, Math.floor(Number(this._carriedMarshmallow.level) || 1)))
+      : 0;
+    if (cmLv > 0) {
+      return `${baseTitle}--mc_${cmLv.toString(36)}`;
     }
-    const tCode = tAt > 0 ? Math.floor(tAt / 100).toString(36) : '0';
-    if (sCombo > 0) {
-      const rel100 = Math.max(1, Math.floor((sAt || Date.now()) / 100) - GOD_TS_EPOCH_100MS);
-      const sCode = `${sCombo.toString(36)}_${rel100.toString(36)}`;
-      return `${baseTitle}--${mCode}--${tCode}--${sCode}`;
-    }
-    return `${baseTitle}--${mCode}--${tCode}`;
+    return baseTitle;
   }
 
-  _syncPeerGodStampsFromCfg(peer) {
-    if (!peer) return;
+  _syncPeerCarriedMarshmallowFromCfg(peer) {
+    if (!peer || !peer.char) return;
     const unpacked = this._unpackNetBookTitle(peer.cfg && peer.cfg.bookTitle);
-    if (unpacked.marshGodLevel > 0) {
-      const curLv = Math.floor(Number(peer.marshGodLevel) || 0);
-      const curAt = Number(peer.marshGodAt) || 0;
-      if (unpacked.marshGodLevel > curLv || (unpacked.marshGodLevel === curLv && unpacked.marshGodAt > curAt)) {
-        peer.marshGodLevel = unpacked.marshGodLevel;
-        peer.marshGodAt = unpacked.marshGodAt;
+    const nextCarryLv = unpacked.carriedMarshLevel || 0;
+    if (nextCarryLv >= 1) {
+      peer.carriedMarshLevel = nextCarryLv;
+      if (peer.char.marshmallowState !== 'eating' && typeof peer.char.setMarshmallowRoastState === 'function') {
+        peer.char.setMarshmallowRoastState('golden', nextCarryLv);
       }
-    } else if (unpacked.marshGodAt > 0) {
-      peer.marshGodAt = Math.max(Number(peer.marshGodAt) || 0, unpacked.marshGodAt);
-      peer.marshGodLevel = Math.max(Number(peer.marshGodLevel) || 0, 10);
-    } else {
-      peer.marshGodAt = Number(peer._liveMarshGodAt) || 0;
-      peer.marshGodLevel = Number(peer._liveMarshGodLevel) || 0;
-    }
-    peer.trampGodAt = unpacked.trampGodAt > 0
-      ? Math.max(Number(peer.trampGodAt) || 0, unpacked.trampGodAt)
-      : (Number(peer._liveTrampGodAt) || 0);
-    if (unpacked.skipGodCombo > 0) {
-      const curCombo = Number(peer.skipGodCombo) || 0;
-      const curAt = Number(peer.skipGodAt) || 0;
-      if (unpacked.skipGodCombo > curCombo || (unpacked.skipGodCombo === curCombo && unpacked.skipGodAt > curAt)) {
-        peer.skipGodCombo = unpacked.skipGodCombo;
-        peer.skipGodAt = unpacked.skipGodAt;
+    } else if (peer.carriedMarshLevel > 0) {
+      peer.carriedMarshLevel = 0;
+      if (peer.char.marshmallowState !== 'eating' && typeof peer.char.setMarshmallowRoastState === 'function') {
+        peer.char.setMarshmallowRoastState('off');
       }
-    } else {
-      peer.skipGodCombo = Number(peer._liveSkipGodCombo) || 0;
-      peer.skipGodAt = Number(peer._liveSkipGodAt) || 0;
     }
   }
 
-  _claimLocalMarshGod(level = 10) {
-    const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 10)));
-    const nowMs = Date.now();
-    this.myMarshGodLevel = Math.max(Math.floor(Number(this.myMarshGodLevel) || 0), lv);
-    this.myMarshGodAt = nowMs;
-    if (this.remotePeers) {
-      this.remotePeers.forEach(p => {
-        if (p) {
-          const pLv = Math.floor(Number(p.marshGodLevel) || (Number(p.marshGodAt) > 0 ? 10 : 0));
-          if (pLv <= this.myMarshGodLevel) {
-            p.marshGodAt = 0;
-            p._liveMarshGodAt = 0;
-            p.marshGodLevel = 0;
-            p._liveMarshGodLevel = 0;
-          }
-        }
+  _ensureMinigameLeaderboardsState() {
+    if (!this.minigameLeaderboards) {
+      this.minigameLeaderboards = {
+        top5: { skip: [], marsh: [], jelly: [] },
+        champions: { skip: null, marsh: null, jelly: null },
+        myBest: { skip: null, marsh: null, jelly: null },
+        loaded: false
+      };
+    }
+    return this.minigameLeaderboards;
+  }
+
+  _getMyMemberOwnerId() {
+    if (!this.isLoggedInAccount()) return '';
+    const authObj = this._cloudAuth();
+    const uid = authObj && authObj.user && authObj.user.id ? String(authObj.user.id).trim() : '';
+    return uid ? `uid_${uid}` : '';
+  }
+
+  async fetchMinigameLeaderboards() {
+    const lb = this._ensureMinigameLeaderboardsState();
+    const apiBase = window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase;
+    if (!apiBase || typeof fetch !== 'function') return lb;
+    try {
+      const headers = typeof this._buildShellApiHeaders === 'function' ? this._buildShellApiHeaders(false) : {};
+      const res = await fetch(`${String(apiBase).replace(/\/+$/, '')}/api/minigames/leaderboard`, {
+        method: 'GET',
+        headers,
+        credentials: 'include'
       });
+      if (!res || !res.ok) return lb;
+      const data = await res.json();
+      if (!data || !data.ok) return lb;
+      if (data.top5 && typeof data.top5 === 'object') {
+        lb.top5 = {
+          skip: Array.isArray(data.top5.skip) ? data.top5.skip : [],
+          marsh: Array.isArray(data.top5.marsh) ? data.top5.marsh : [],
+          jelly: Array.isArray(data.top5.jelly) ? data.top5.jelly : []
+        };
+      }
+      if (data.champions && typeof data.champions === 'object') {
+        lb.champions = {
+          skip: data.champions.skip || null,
+          marsh: data.champions.marsh || null,
+          jelly: data.champions.jelly || null
+        };
+      }
+      if (data.myBest && typeof data.myBest === 'object' && this.isLoggedInAccount()) {
+        lb.myBest = {
+          skip: data.myBest.skip || null,
+          marsh: data.myBest.marsh || null,
+          jelly: data.myBest.jelly || null
+        };
+      } else if (!this.isLoggedInAccount()) {
+        lb.myBest = { skip: null, marsh: null, jelly: null };
+      }
+      lb.loaded = true;
+      this._syncMarshKingLabels();
+      this._syncMinigameTop5HudUI();
+    } catch (e) {}
+    return lb;
+  }
+
+  async submitMinigameRecord(gameKind, scoreRaw) {
+    if (!this.isLoggedInAccount()) return null;
+    const validKinds = ['skip', 'marsh', 'jelly'];
+    if (!validKinds.includes(gameKind)) return null;
+    const maxCap = gameKind === 'jelly' ? 9999 : 999;
+    const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
+    if (score < 1) return null;
+
+    const lb = this._ensureMinigameLeaderboardsState();
+    const curMyBest = lb.myBest && lb.myBest[gameKind];
+    if (curMyBest && Number(curMyBest.bestScore) >= score) {
+      return null;
     }
-    this._syncMarshKingLabels();
-    this._syncMyOnlineProfile();
-    const lang = mulseomLang();
-    const isEn = lang === 'en';
-    const isJa = lang === 'ja';
-    this.showToast(
-      '',
-      isEn
-        ? `Lv.${this.myMarshGodLevel} Clear! You are the Marshmallow God!`
-        : (isJa ? `${this.myMarshGodLevel}段マシュマロ成功！マシュマロ神に君臨！` : `${this.myMarshGodLevel}단 마시멜로 성공! 마시멜로 신 등극!`),
-      isEn
-        ? 'Your Marshmallow God crown is now visible to everyone on the beach!'
-        : (isJa ? '現在接続中のダイバーたちの間でマシュマロ神の王冠を獲得しました！' : '현재 접속 중인 다이버들 사이에서 마시멜로 신 왕관을 차지했어요!'),
-      4800
-    );
-  }
 
-  _claimLocalMarshGod10() {
-    this._claimLocalMarshGod(10);
-  }
+    const myOwnerId = this._getMyMemberOwnerId();
+    const prevChamp = lb.champions && lb.champions[gameKind];
+    const wasMeChampion = Boolean(myOwnerId && prevChamp && prevChamp.ownerId === myOwnerId);
 
-  _claimLocalTrampGod10() {
-    const nowMs = Date.now();
-    this.myTrampGodAt = nowMs;
-    if (this.remotePeers) {
-      this.remotePeers.forEach(p => {
-        if (p) {
-          p.trampGodAt = 0;
-          p._liveTrampGodAt = 0;
-        }
+    const apiBase = window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase;
+    if (!apiBase || typeof fetch !== 'function') return null;
+    try {
+      const headers = typeof this._buildShellApiHeaders === 'function'
+        ? this._buildShellApiHeaders(true)
+        : { 'Content-Type': 'application/json' };
+      const res = await fetch(`${String(apiBase).replace(/\/+$/, '')}/api/minigames/record`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ gameKind, score })
       });
+      if (!res || !res.ok) return null;
+      const data = await res.json();
+      if (!data || !data.ok) return null;
+
+      if (data.top5) lb.top5 = data.top5;
+      if (data.champions) lb.champions = data.champions;
+      if (data.myBest) lb.myBest = data.myBest;
+      lb.loaded = true;
+
+      this._syncMarshKingLabels();
+      this._syncMinigameTop5HudUI();
+
+      const nextChamp = lb.champions && lb.champions[gameKind];
+      const isNowChampion = Boolean(myOwnerId && nextChamp && nextChamp.ownerId === myOwnerId && data.rank === 1);
+      if (data.isNewPersonalBest && isNowChampion && (!wasMeChampion || score > (prevChamp ? prevChamp.bestScore : 0))) {
+        if (this.player && typeof this.player.triggerHappy === 'function') {
+          this.player.triggerHappy(2.0);
+        }
+        if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
+          this.creaturesMgr.spawnHeartBubbles(this.playerPos, 14, true);
+        }
+        const gameTitle = this._getMinigameKindDisplayTitle(gameKind);
+        const unitStr = this._formatMinigameScoreWithUnit(gameKind, score);
+        this.showToast(
+          '👑',
+          mulseomT('minigame.new_rank1_toast_title', { game: gameTitle }, `새로운 ${gameTitle} 1위 등극!`),
+          mulseomT('minigame.new_rank1_toast_desc', { score: unitStr }, `${unitStr} 최고 기록으로 단독 1위 호칭과 왕관을 획득했어요!`),
+          4800
+        );
+      }
+      return data;
+    } catch (e) {
+      return null;
     }
-    this._syncMarshKingLabels();
-    this._syncMyOnlineProfile();
   }
 
-  _onPeerClaimedMarshGod10(peer, level = 10) {
-    if (!peer) return;
-    const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 10)));
-    const nowMs = Date.now();
-    peer._liveMarshGodLevel = Math.max(Number(peer._liveMarshGodLevel) || 0, lv);
-    peer.marshGodLevel = Math.max(Number(peer.marshGodLevel) || 0, lv);
-    peer._liveMarshGodAt = nowMs;
-    peer.marshGodAt = nowMs;
-    let stoleMine = false;
-    const myLv = Math.floor(Number(this.myMarshGodLevel) || (this.myMarshGodAt > 0 ? 10 : 0));
-    if (this.myMarshGodAt > 0 && lv >= myLv) {
-      this.myMarshGodAt = 0;
-      this.myMarshGodLevel = 0;
-      stoleMine = true;
+  _applyIncomingMinigameLeaderboardNotice(msg) {
+    if (!msg) return;
+    const lb = this._ensureMinigameLeaderboardsState();
+    const myOwnerId = this._getMyMemberOwnerId();
+    const authObj = this._cloudAuth();
+    const myNick = (this.isLoggedInAccount() && authObj && authObj.user && authObj.user.nickname)
+      ? String(authObj.user.nickname).trim()
+      : '';
+
+    if (msg.champions && typeof msg.champions === 'object') {
+      lb.champions = {
+        skip: msg.champions.skip || null,
+        marsh: msg.champions.marsh || null,
+        jelly: msg.champions.jelly || null
+      };
     }
-    if (this.remotePeers) {
-      this.remotePeers.forEach(p => {
-        if (p && p !== peer) {
-          const pLv = Math.floor(Number(p.marshGodLevel) || (Number(p.marshGodAt) > 0 ? 10 : 0));
-          if (lv >= pLv) {
-            p.marshGodAt = 0;
-            p._liveMarshGodAt = 0;
-            p.marshGodLevel = 0;
-            p._liveMarshGodLevel = 0;
-          }
-        }
-      });
+    if (msg.top5 && typeof msg.top5 === 'object') {
+      const patchList = (kind, arr) => {
+        if (!Array.isArray(arr)) return [];
+        const champ = lb.champions && lb.champions[kind];
+        return arr.map((row, idx) => {
+          const rank = Number(row.rank) || (idx + 1);
+          const isMe = Boolean(
+            this.isLoggedInAccount() && (
+              (rank === 1 && myOwnerId && champ && champ.ownerId === myOwnerId) ||
+              (myNick && String(row.nickname || '').trim() === myNick)
+            )
+          );
+          return {
+            rank,
+            nickname: String(row.nickname || '윤슬다이버'),
+            bestScore: Math.max(1, Math.floor(Number(row.bestScore) || 0)),
+            updatedAt: Number(row.updatedAt) || 0,
+            isMe
+          };
+        });
+      };
+      lb.top5 = {
+        skip: patchList('skip', msg.top5.skip),
+        marsh: patchList('marsh', msg.top5.marsh),
+        jelly: patchList('jelly', msg.top5.jelly)
+      };
     }
+    lb.loaded = true;
     this._syncMarshKingLabels();
-    if (stoleMine) this._syncMyOnlineProfile();
-    const peerName = (peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver', null, '윤슬다이버');
-    const lang = mulseomLang();
-    this.showToast(
-      '',
-      lang === 'en'
-        ? `${peerName} cleared Lv.${lv} Marshmallow and claimed Marshmallow God!`
-        : (lang === 'ja' ? `${peerName}さんが${lv}段マシュマロに成功し、マシュマロ神の称号を獲得しました！` : `${peerName}님이 ${lv}단 마시멜로에 성공해 마시멜로 신 칭호를 차지했습니다!`),
-      '',
-      4600
-    );
+    this._syncMinigameTop5HudUI();
+
+    // 내가 로그인 회원이면 타인의 상위 진입으로 내 순위(rank)가 변동됐을 수 있으므로 조용히 최신화
+    if (this.isLoggedInAccount() && msg.banner && myNick && msg.banner.nickname !== myNick) {
+      this.fetchMinigameLeaderboards();
+    }
   }
 
-  _onPeerClaimedTrampGod10(peer) {
-    if (!peer) return;
-    const nowMs = Date.now();
-    peer._liveTrampGodAt = nowMs;
-    peer.trampGodAt = nowMs;
-    let stoleMine = false;
-    if (this.myTrampGodAt > 0) {
-      this.myTrampGodAt = 0;
-      stoleMine = true;
+  _getMinigameKindDisplayTitle(kind) {
+    if (kind === 'marsh') return mulseomT('minigame.title_marsh', null, '마시멜로 구이');
+    if (kind === 'skip') return mulseomT('minigame.title_skip', null, '물수제비');
+    return mulseomT('minigame.title_jelly', null, '해파리 점프');
+  }
+
+  _formatMinigameScoreWithUnit(kind, score) {
+    const n = Math.max(0, Math.floor(Number(score) || 0));
+    if (kind === 'marsh') return mulseomT('minigame.unit_marsh', { n }, `${n}단`);
+    if (kind === 'skip') return mulseomT('minigame.unit_skip', { n }, `${n}연타`);
+    return mulseomT('minigame.unit_jelly', { n }, `${n}콤보`);
+  }
+
+  _initMinigameTop5HudDOM() {
+    if (typeof document === 'undefined') return;
+    const hud = document.getElementById('minigame-top5-hud');
+    const header = document.getElementById('minigame-top5-header');
+    const toggleBtn = document.getElementById('minigame-top5-toggle-btn');
+    if (!hud || hud._bound) return;
+    hud._bound = true;
+    this._minigameHudCollapsed = false;
+    const onToggle = (e) => {
+      if (e) e.stopPropagation();
+      this._minigameHudCollapsed = !this._minigameHudCollapsed;
+      hud.classList.toggle('is-collapsed', this._minigameHudCollapsed);
+      if (toggleBtn) toggleBtn.textContent = this._minigameHudCollapsed ? '▴' : '▾';
+    };
+    if (header) header.addEventListener('click', onToggle);
+    if (toggleBtn) toggleBtn.addEventListener('click', onToggle);
+  }
+
+  _getActiveMinigameHudKind() {
+    if (this.isWardrobeOpen || this.isMulseomRiderOpen || this.isChillMode || this.isSkyViewMode) return null;
+    if (this._campfireRoastState && this._campfireRoastState.active) {
+      return 'marsh';
     }
-    if (this.remotePeers) {
-      this.remotePeers.forEach(p => {
-        if (p && p !== peer) {
-          p.trampGodAt = 0;
-          p._liveTrampGodAt = 0;
+    const ol = window.Game && window.Game.OceanLounge;
+    if (ol && ol.skipGame && (ol.skipGame.active || ol.skipGame.closingGaugeTimer)) {
+      return 'skip';
+    }
+    if (this.isOnJellyfishTrampoline === true) {
+      return 'jelly';
+    }
+    return null;
+  }
+
+  _syncMinigameTop5HudUI() {
+    if (typeof document === 'undefined') return;
+    this._initMinigameTop5HudDOM();
+    const hud = document.getElementById('minigame-top5-hud');
+    if (!hud) return;
+    const activeKind = this._getActiveMinigameHudKind();
+    if (!activeKind) {
+      if (!hud.classList.contains('hidden')) hud.classList.add('hidden');
+      return;
+    }
+
+    const lb = this._ensureMinigameLeaderboardsState();
+    if (!lb.loaded && !this._fetchingMinigameLbOnce) {
+      this._fetchingMinigameLbOnce = true;
+      this.fetchMinigameLeaderboards().finally(() => { this._fetchingMinigameLbOnce = false; });
+    }
+
+    const iconEl = document.getElementById('minigame-top5-icon');
+    const titleEl = document.getElementById('minigame-top5-title');
+    const listEl = document.getElementById('minigame-top5-list');
+    const footerEl = document.getElementById('minigame-top5-footer');
+    const toggleBtn = document.getElementById('minigame-top5-toggle-btn');
+
+    const iconMap = { marsh: '🍡', skip: '🪨', jelly: '🪼' };
+    if (iconEl) iconEl.textContent = iconMap[activeKind] || '👑';
+    if (titleEl) {
+      const kindTitle = this._getMinigameKindDisplayTitle(activeKind);
+      titleEl.textContent = mulseomT('minigame.hud_top5_header', { game: kindTitle }, `${kindTitle} TOP 5`);
+    }
+    if (toggleBtn) toggleBtn.textContent = this._minigameHudCollapsed ? '▴' : '▾';
+    hud.classList.toggle('is-collapsed', Boolean(this._minigameHudCollapsed));
+
+    if (listEl) {
+      const rows = (lb.top5 && Array.isArray(lb.top5[activeKind])) ? lb.top5[activeKind] : [];
+      listEl.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const entry = rows[i] || null;
+        const rankNum = i + 1;
+        const li = document.createElement('li');
+        li.className = `mg-lb-row rank-${rankNum}` + (entry ? (entry.isMe ? ' is-me' : '') : ' is-empty');
+
+        const left = document.createElement('div');
+        left.className = 'mg-lb-left';
+        const rankSpan = document.createElement('span');
+        rankSpan.className = 'mg-lb-rank';
+        rankSpan.textContent = rankNum === 1 ? '👑1' : String(rankNum);
+        const nickSpan = document.createElement('span');
+        nickSpan.className = 'mg-lb-nick';
+        nickSpan.textContent = entry ? entry.nickname : '-';
+        left.appendChild(rankSpan);
+        left.appendChild(nickSpan);
+
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'mg-lb-score';
+        scoreSpan.textContent = entry ? this._formatMinigameScoreWithUnit(activeKind, entry.bestScore) : '-';
+
+        li.appendChild(left);
+        li.appendChild(scoreSpan);
+        listEl.appendChild(li);
+      }
+    }
+
+    if (footerEl) {
+      if (!this.isLoggedInAccount()) {
+        footerEl.className = 'mg-lb-footer is-guest';
+        footerEl.textContent = mulseomT('minigame.footer_guest_hint', null, '로그인 시 순위표·1등 호칭 등록 가능');
+      } else {
+        footerEl.className = 'mg-lb-footer';
+        const mine = lb.myBest && lb.myBest[activeKind];
+        if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
+          const scoreStr = this._formatMinigameScoreWithUnit(activeKind, mine.bestScore);
+          footerEl.textContent = mulseomT(
+            'minigame.footer_my_best',
+            { rank: mine.rank, score: scoreStr },
+            `내 최고 · ${mine.rank}위 (${scoreStr})`
+          );
+        } else {
+          footerEl.textContent = mulseomT('minigame.footer_challenge_first', null, '내 최고 · 첫 기록에 도전해 보세요!');
         }
-      });
+      }
     }
-    this._syncMarshKingLabels();
-    if (stoleMine) this._syncMyOnlineProfile();
+
+    hud.classList.remove('hidden');
   }
 
   _syncMarshKingLabels() {
-    this._ensureMySkipGodDateValid();
-    const marshEnabled = Boolean(mulseomFeatureOn('marshEnhanceAndFortune') || mulseomFeatureOn('marshCrown'));
-    const trampEnabled = Boolean(mulseomFeatureOn('jellyfishTrampoline'));
-    const lang = mulseomLang();
-    const isEn = lang === 'en';
-    const isJa = lang === 'ja';
-    const trampBadgeText = isEn ? 'Trampoline God' : (isJa ? 'トランポリン神' : '트램펄린 신');
+    const lb = this._ensureMinigameLeaderboardsState();
+    const champs = lb.champions || {};
+    const marshChamp = (champs.marsh && champs.marsh.ownerId && champs.marsh.bestScore >= 1) ? champs.marsh : null;
+    const skipChamp = (champs.skip && champs.skip.ownerId && champs.skip.bestScore >= 1) ? champs.skip : null;
+    const jellyChamp = (champs.jelly && champs.jelly.ownerId && champs.jelly.bestScore >= 1) ? champs.jelly : null;
 
-    const isBetterMarsh = (lvA, atA, lvB, atB) => {
-      const lA = Math.floor(Number(lvA) || 0);
-      const lB = Math.floor(Number(lvB) || 0);
-      if (lA < 1) return false;
-      if (lA !== lB) return lA > lB;
-      return (Number(atA) || 0) > (Number(atB) || 0);
-    };
-
-    const myMarshLv = marshEnabled
-      ? Math.max(0, Math.floor(Number(this.myMarshGodLevel) || (Number(this.myMarshGodAt) > 0 ? 10 : 0)))
-      : 0;
-    let bestMarshLv = myMarshLv >= 1 ? myMarshLv : 0;
-    let bestMarshAt = myMarshLv >= 1 ? Math.max(1, Number(this.myMarshGodAt) || 1) : 0;
-    let marshWinner = myMarshLv >= 1 ? 'me' : null;
-
-    let bestTrampAt = trampEnabled ? Math.max(0, Number(this.myTrampGodAt) || 0) : 0;
-    let trampWinner = bestTrampAt > 0 ? 'me' : null;
-
-    const isBetterSkip = (comboA, atA, comboB, atB) => {
-      const cA = Math.floor(Number(comboA) || 0);
-      const cB = Math.floor(Number(comboB) || 0);
-      if (cA < 1) return false;
-      if (cA !== cB) return cA > cB;
-      return (Number(atA) || 0) > (Number(atB) || 0);
-    };
-
-    const mySkipCombo = Math.max(0, Math.floor(Number(this.mySkipGodCombo) || 0));
-    let bestSkipCombo = mySkipCombo >= 1 ? mySkipCombo : 0;
-    let bestSkipAt = mySkipCombo >= 1 ? (Number(this.mySkipGodAt) || 1) : 0;
-    let skipWinner = mySkipCombo >= 1 ? 'me' : null;
-
-    if (this.remotePeers) {
-      this.remotePeers.forEach(peer => {
-        if (!peer) return;
-        this._syncPeerGodStampsFromCfg(peer);
-        const peerMarshLv = Math.floor(Number(peer.marshGodLevel) || (Number(peer.marshGodAt) > 0 ? 10 : 0));
-        if (marshEnabled && isBetterMarsh(peerMarshLv, peer.marshGodAt, bestMarshLv, bestMarshAt)) {
-          bestMarshLv = peerMarshLv;
-          bestMarshAt = Number(peer.marshGodAt) || 1;
-          marshWinner = peer;
-        }
-        if (trampEnabled && (Number(peer.trampGodAt) || 0) > bestTrampAt) {
-          bestTrampAt = Number(peer.trampGodAt);
-          trampWinner = peer;
-        }
-        if (isBetterSkip(peer.skipGodCombo, peer.skipGodAt, bestSkipCombo, bestSkipAt)) {
-          bestSkipCombo = Math.floor(Number(peer.skipGodCombo) || 0);
-          bestSkipAt = Number(peer.skipGodAt) || 1;
-          skipWinner = peer;
-        }
-      });
-    }
-
-    const marshBadgeText = bestMarshLv >= 1
-      ? (isEn ? `Marshmallow God · Lv.${bestMarshLv}` : (isJa ? `マシュマロ神 · ${bestMarshLv}段` : `마시멜로 신 · ${bestMarshLv}단`))
-      : (isEn ? 'Marshmallow God' : (isJa ? 'マシュマロ神' : '마시멜로 신'));
-    const skipBadgeText = bestSkipCombo >= 1
-      ? (isEn ? `Skip God · ${bestSkipCombo}x` : (isJa ? `水切り神 · ${bestSkipCombo}連` : `물수제비 신 · ${bestSkipCombo}연타`))
+    const marshBadgeText = marshChamp
+      ? mulseomT('minigame.title_badge_marsh', { n: marshChamp.bestScore }, `마시멜로 신 · ${marshChamp.bestScore}단`)
+      : '';
+    const skipBadgeText = skipChamp
+      ? mulseomT('minigame.title_badge_skip', { n: skipChamp.bestScore }, `물수제비 신 · ${skipChamp.bestScore}연타`)
+      : '';
+    const jellyBadgeText = jellyChamp
+      ? mulseomT('minigame.title_badge_jelly', { n: jellyChamp.bestScore }, `해파리 점프왕 · ${jellyChamp.bestScore}콤보`)
       : '';
 
-    let needProfileSync = false;
-    if (marshWinner && marshWinner !== 'me' && (this.myMarshGodAt > 0 || this.myMarshGodLevel > 0)) {
-      this.myMarshGodAt = 0;
-      this.myMarshGodLevel = 0;
-      needProfileSync = true;
-    }
-    if (trampWinner && trampWinner !== 'me' && this.myTrampGodAt > 0) {
-      this.myTrampGodAt = 0;
-      needProfileSync = true;
-    }
-    if (needProfileSync) {
-      this._syncMyOnlineProfile();
-    }
+    const myOwnerId = this._getMyMemberOwnerId();
+    const isMeMarsh = Boolean(myOwnerId && marshChamp && marshChamp.ownerId === myOwnerId);
+    const isMeSkip = Boolean(myOwnerId && skipChamp && skipChamp.ownerId === myOwnerId);
+    const isMeJelly = Boolean(myOwnerId && jellyChamp && jellyChamp.ownerId === myOwnerId);
 
-    const isMeMarsh = marshWinner === 'me';
-    const isMeTramp = trampWinner === 'me';
-    const isMeSkip = skipWinner === 'me';
     if (this.playerLabel) {
       if (this.playerLabel.kingBadge) {
         this.playerLabel.kingBadge.textContent = isMeMarsh ? marshBadgeText : '';
         this.playerLabel.kingBadge.classList.toggle('active', isMeMarsh);
       }
-      if (this.playerLabel.trampKingBadge) {
-        this.playerLabel.trampKingBadge.textContent = isMeTramp ? trampBadgeText : '';
-        this.playerLabel.trampKingBadge.classList.toggle('active', isMeTramp);
-      }
       if (this.playerLabel.skipKingBadge) {
         this.playerLabel.skipKingBadge.textContent = isMeSkip ? skipBadgeText : '';
         this.playerLabel.skipKingBadge.classList.toggle('active', isMeSkip);
       }
+      if (this.playerLabel.trampKingBadge) {
+        this.playerLabel.trampKingBadge.textContent = isMeJelly ? jellyBadgeText : '';
+        this.playerLabel.trampKingBadge.classList.toggle('active', isMeJelly);
+      }
     }
     if (this.player && typeof this.player.setGodCrownActive === 'function') {
-      this.player.setGodCrownActive(isMeMarsh || isMeTramp || isMeSkip);
+      this.player.setGodCrownActive(isMeMarsh || isMeSkip || isMeJelly);
     }
 
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (!peer) return;
-        const isPeerMarsh = marshWinner === peer;
-        const isPeerTramp = trampWinner === peer;
-        const isPeerSkip = skipWinner === peer;
+        const pOwnerId = String(peer.ownerId || '').trim();
+        const isPeerMarsh = Boolean(pOwnerId && marshChamp && marshChamp.ownerId === pOwnerId);
+        const isPeerSkip = Boolean(pOwnerId && skipChamp && skipChamp.ownerId === pOwnerId);
+        const isPeerJelly = Boolean(pOwnerId && jellyChamp && jellyChamp.ownerId === pOwnerId);
         if (peer.label) {
           if (peer.label.kingBadge) {
             peer.label.kingBadge.textContent = isPeerMarsh ? marshBadgeText : '';
             peer.label.kingBadge.classList.toggle('active', isPeerMarsh);
           }
-          if (peer.label.trampKingBadge) {
-            peer.label.trampKingBadge.textContent = isPeerTramp ? trampBadgeText : '';
-            peer.label.trampKingBadge.classList.toggle('active', isPeerTramp);
-          }
           if (peer.label.skipKingBadge) {
             peer.label.skipKingBadge.textContent = isPeerSkip ? skipBadgeText : '';
             peer.label.skipKingBadge.classList.toggle('active', isPeerSkip);
           }
+          if (peer.label.trampKingBadge) {
+            peer.label.trampKingBadge.textContent = isPeerJelly ? jellyBadgeText : '';
+            peer.label.trampKingBadge.classList.toggle('active', isPeerJelly);
+          }
         }
         if (peer.char && typeof peer.char.setGodCrownActive === 'function') {
-          peer.char.setGodCrownActive(isPeerMarsh || isPeerTramp || isPeerSkip);
+          peer.char.setGodCrownActive(isPeerMarsh || isPeerSkip || isPeerJelly);
         }
       });
     }
-  }
-
-  _getCurrentSkipChampionState() {
-    this._ensureMySkipGodDateValid();
-    const isBetterSkip = (comboA, atA, comboB, atB) => {
-      const cA = Math.floor(Number(comboA) || 0);
-      const cB = Math.floor(Number(comboB) || 0);
-      if (cA < 1) return false;
-      if (cA !== cB) return cA > cB;
-      return (Number(atA) || 0) > (Number(atB) || 0);
-    };
-    const mySkipCombo = Math.max(0, Math.floor(Number(this.mySkipGodCombo) || 0));
-    let bestCombo = mySkipCombo >= 1 ? mySkipCombo : 0;
-    let bestAt = mySkipCombo >= 1 ? (Number(this.mySkipGodAt) || 1) : 0;
-    let winner = mySkipCombo >= 1 ? 'me' : null;
-    if (this.remotePeers) {
-      this.remotePeers.forEach(peer => {
-        if (!peer) return;
-        this._syncPeerGodStampsFromCfg(peer);
-        if (isBetterSkip(peer.skipGodCombo, peer.skipGodAt, bestCombo, bestAt)) {
-          bestCombo = Math.floor(Number(peer.skipGodCombo) || 0);
-          bestAt = Number(peer.skipGodAt) || 1;
-          winner = peer;
-        }
-      });
-    }
-    return { winner, bestCombo, bestAt };
   }
 
   initLocalSkipRecordFromStorage(combo, dateKey, savedAt) {
-    const todayKey = typeof this._getKstDateKey === 'function' ? this._getKstDateKey(0) : dateKey;
-    const c = Math.max(0, Math.min(999, Math.floor(Number(combo) || 0)));
-    if (dateKey && dateKey === todayKey && c >= 1) {
-      this.mySkipGodDate = dateKey;
-      this.mySkipGodCombo = c;
-      this.mySkipGodAt = Number(savedAt) || Date.now();
-      this._syncMarshKingLabels();
-      this._syncMyOnlineProfile();
-    }
+    // 영구 단독 1인 호칭제 전환: 서버 minigame_leaderboard 단일 기준 사용
   }
 
   reportLocalSkipCombo(combo) {
     const c = Math.max(0, Math.min(999, Math.floor(Number(combo) || 0)));
     if (c < 1) return false;
     this._recordMeaningfulFishContext('beach_play');
-    this._ensureMySkipGodDateValid();
-    const todayKey = typeof this._getKstDateKey === 'function' ? this._getKstDateKey(0) : '';
-    const prevState = this._getCurrentSkipChampionState();
-    const prevWinner = prevState.winner;
-    const prevBestCombo = prevState.bestCombo;
-    const prevMyCombo = Math.max(0, Math.floor(Number(this.mySkipGodCombo) || 0));
-
-    if (c > prevMyCombo || (c >= prevBestCombo && prevBestCombo >= 0)) {
-      this.mySkipGodDate = todayKey;
-      this.mySkipGodCombo = Math.max(prevMyCombo, c);
-      if (c > prevMyCombo || c >= prevBestCombo) {
-        this.mySkipGodAt = Date.now();
-      }
-      this._syncMarshKingLabels();
-      this._syncMyOnlineProfile();
-      if (this.online && typeof this.online.sendAction === 'function') {
-        this.online.sendAction('pet', 'cf_skip_rec_' + Math.min(999, c), this._getMyNetSpaceId());
-      }
-    }
-
-    const nextState = this._getCurrentSkipChampionState();
-    const newlyCrowned = nextState.winner === 'me' && (prevWinner !== 'me' || c > prevBestCombo);
-    if (newlyCrowned) {
-      if (this.player && typeof this.player.triggerHappy === 'function') {
-        this.player.triggerHappy(1.8);
-      }
-      const lang = mulseomLang();
-      const isEn = lang === 'en';
-      const isJa = lang === 'ja';
-      const rewardStarsand = c >= 7 ? 4 : (c >= 4 ? 2 : 1);
-      this.showToast(
-        '',
-        isEn
-          ? `Stone Skip God! (#1 · ${c} Hits · Starsand +${rewardStarsand})`
-          : (isJa
-            ? `水切り神に君臨！（1位・${c}連打・星の砂 +${rewardStarsand}）`
-            : `물수제비 신 등극! (${c}연타 1위 · 별모래 +${rewardStarsand})`),
-        isEn
-          ? 'Claimed the Stone Skip God crown with the top record on the beach!'
-          : (isJa
-            ? '現在接続中のダイバーの中で最高記録を達成し、水切り神の王冠を獲得しました！'
-            : '현재 접속 중인 다이버 중 최고 기록으로 물수제비 신 왕관을 차지했어요!'),
-        4600
-      );
-      return true;
-    }
     return false;
   }
 
   _applyMarshKingUpdate(nextKing, announce = false) {
-    // 영구 저장소 기반 레거시 왕관 대신 현재 접속자 간 실시간 10단 왕관 동기화만 사용
     this._syncMarshKingLabels();
   }
 
   _checkLocalMarshKingClaim(level) {
-    const lv = Math.max(0, Math.min(999, Math.floor(Number(level) || 0)));
-    if (lv >= 10) {
-      this._claimLocalMarshGod(lv);
-    }
+    this._syncMarshKingLabels();
   }
 
   handleCampfireRoastActionBtn() {
@@ -19458,6 +19656,10 @@ class OceanMetaverseApp {
       return;
     }
     if (rs.phase === 'choice') {
+      // '지금 멈추기!' 터치 직후 손가락 떼기 오터치로 곧바로 먹어지는 현상을 방지하는 420ms 가드
+      if (rs._choiceEnteredAt && (performance.now() - rs._choiceEnteredAt) < 420) {
+        return;
+      }
       this._confirmEatCampfireMarshmallow();
       return;
     }
@@ -19506,6 +19708,7 @@ class OceanMetaverseApp {
     }
 
     rs.phase = 'choice';
+    rs._choiceEnteredAt = performance.now();
     rs.visualState = 'golden';
     if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
       this.creaturesMgr.spawnHeartBubbles(this.playerPos, nextLevel >= 5 ? 8 : 5, true);
@@ -29826,6 +30029,9 @@ class OceanMetaverseApp {
     if (!npc || !npc.cfg) return mulseomT('diver.zone_default', '물멍섬');
     const secretFallback = mulseomT('diver.zone_secret_spot', '비밀 명소');
     if (npc.isRemotePlayer) {
+      if (npc.spaceId === 'mulseom_rider') {
+        return mulseomT('diver.zone_mulseom_rider', null, '물섬 라이더');
+      }
       if (npc.spaceId === 'my_sanctuary' || (npc.spaceId && npc.spaceId.startsWith('sanctuary:'))) {
         return mulseomT('hud.zone_sanctuary', '프라이빗 해변');
       }
@@ -29917,6 +30123,9 @@ class OceanMetaverseApp {
       const buddySuffix = buddySpec
         ? mulseomT('diver.live_buddy_suffix', { name: buddySpec.name }, ` · 단짝 ${buddySpec.name} 동행`)
         : '';
+      if (npc.spaceId === 'mulseom_rider') {
+        return `${live} · ${mulseomT('diver.live_mulseom_rider', null, '물섬 라이더 수중 경주 중')}`;
+      }
       if (npc.spaceId === 'my_sanctuary' || (npc.spaceId && npc.spaceId.startsWith('sanctuary:'))) {
         return `${live} · ${mulseomT('diver.live_sanctuary', '프라이빗 해변에서 쉬는 중')}${buddySuffix}`;
       }
@@ -30906,6 +31115,19 @@ class OceanMetaverseApp {
   joinFriendDiver(name) {
     const npc = this._findDiverByName(name);
     if (!npc || !npc.char) return;
+    if (npc.isRemotePlayer && npc.spaceId === 'mulseom_rider') {
+      if (this.sound && typeof this.sound.playPop === 'function') {
+        this.sound.ensureReady();
+        this.sound.playPop();
+      }
+      this.showToast(
+        '🏁',
+        mulseomT('friends.rider_busy_toast', null, '친구가 지금 물섬 라이더 수중 경주 중이에요!'),
+        '',
+        3600
+      );
+      return;
+    }
     if (npc.isRemotePlayer && (npc.spaceId === 'my_sanctuary' || (npc.spaceId && npc.spaceId.startsWith('sanctuary:')))) {
       this.closeFriendsModal(false);
       const accModal = document.getElementById('account-modal');
@@ -31322,14 +31544,14 @@ class OceanMetaverseApp {
     if (skyViewBtn) {
       skyViewBtn.classList.add('hidden');
     }
-    const timingWindowSec = this._getJellyfishCoDiverCount() >= 2 ? 0.56 : 0.46;
+    const curStageNum = Math.max(1, Math.floor(Number(this.jellyfishJumpStage) || 1));
+    const timingWindowSec = this._getJellyfishTimingWindowSec(curStageNum);
     const remAir = this.jellyfishAirActive ? Math.max(0, this.jellyfishAirDuration - this.jellyfishAirElapsed) : 999;
     const isPreLandWindow = Boolean(
       this.jellyfishAirActive &&
       !this.jellyfishEarlyPenalty &&
-      (this.jellyfishJumpStage || 1) < 10 &&
       remAir <= timingWindowSec * 0.58 &&
-      (this.jellyfishJumpStage || 1) >= 1
+      curStageNum >= 1
     );
     const isPostLandWindow = Boolean(
       !this.jellyfishAirActive &&
@@ -31339,21 +31561,20 @@ class OceanMetaverseApp {
     );
     const isTimingHot = isPreLandWindow || isPostLandWindow;
     const nextTimingStage = isPreLandWindow
-      ? Math.min(10, (this.jellyfishJumpStage || 1) + 1)
-      : (isPostLandWindow ? Math.min(10, this.jellyfishNextStageReady || 2) : 1);
+      ? (curStageNum + 1)
+      : (isPostLandWindow ? Math.max(2, Math.floor(Number(this.jellyfishNextStageReady) || 2)) : 1);
 
     if (this.world && typeof this.world.setJellyfishTimingRingState === 'function') {
       this.world.setJellyfishTimingRingState(isTimingHot, nextTimingStage);
     }
     if (jumpBtn) {
       if (isTimingHot) {
-        const lbl = mulseomT('jelly.jump_timing_btn', { n: nextTimingStage }, `타이밍 점프! (${nextTimingStage}단)`);
+        const lbl = mulseomT('jelly.jump_timing_btn', { n: nextTimingStage }, `타이밍 점프! (${nextTimingStage}콤보)`);
         if (jumpBtn.textContent !== lbl) jumpBtn.textContent = lbl;
         jumpBtn.classList.add('jelly-timing-ready');
         jumpBtn.classList.remove('jelly-stage-active');
       } else if (this.jellyfishAirActive) {
-        const curStg = Math.max(1, Math.min(10, Number(this.jellyfishJumpStage) || 1));
-        const lbl = mulseomT('jelly.jump_stage_btn', { n: curStg }, `점프 (${curStg}단)`);
+        const lbl = mulseomT('jelly.jump_stage_btn', { n: curStageNum }, `점프 (${curStageNum}콤보)`);
         if (jumpBtn.textContent !== lbl) jumpBtn.textContent = lbl;
         jumpBtn.classList.remove('jelly-timing-ready');
         jumpBtn.classList.add('jelly-stage-active');
@@ -31366,8 +31587,30 @@ class OceanMetaverseApp {
     }
   }
 
+  _getJellyfishTimingWindowSec(stageNum = 1) {
+    const isCoop = this._getJellyfishCoDiverCount() >= 2;
+    const baseWin = isCoop ? 0.56 : 0.46;
+    const minWin = isCoop ? 0.38 : 0.30;
+    const over10 = Math.max(0, Math.floor(Number(stageNum) || 1) - 10);
+    return Math.max(minWin, baseWin - over10 * 0.004);
+  }
+
+  _finalizeJellyfishComboRun() {
+    const achieved = Math.max(
+      Math.floor(Number(this.jellyfishJumpStage) || 0),
+      Math.floor(Number(this._jellyMaxComboThisRun) || 0)
+    );
+    this._jellyMaxComboThisRun = 0;
+    if (achieved >= 1 && typeof this.submitMinigameRecord === 'function') {
+      this.submitMinigameRecord('jelly', achieved);
+    }
+  }
+
   boardJellyfishTrampoline(preferredSlot = -1) {
     if (!this._isJellyfishTrampolineEnabled() || this.activeSpace !== 'public' || this.isWardrobeOpen || !this.player) return;
+    if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
+      this.clearCarriedMarshmallow(true);
+    }
     if (this.isSkyViewMode || this._skyViewExiting) {
       this.exitSkyViewMode(true);
     }
@@ -31406,6 +31649,8 @@ class OceanMetaverseApp {
     this.jellyfishQueuedBoost = false;
     this.jellyfishEarlyPenalty = false;
     this._jellyJackpotTriggeredThisAir = false;
+    this._jellyMilestoneTriggeredThisAir = false;
+    this._jellyMaxComboThisRun = 0;
     this._jellyBaseCamDist = this.controls ? this.controls.targetDistance : null;
 
     const baseSurfY = Number.isFinite(jf.surfaceY) ? jf.surfaceY : seat.worldY;
@@ -31434,6 +31679,7 @@ class OceanMetaverseApp {
     if (jumpBtn) jumpBtn.classList.remove('hidden');
 
     this._syncJellyfishButtonsUI();
+    this._syncMinigameTop5HudUI();
     this._updateHotSpringContextBtn();
     this._updateZoneStatusUI(0.1);
     this._flushOnlinePoseNow();
@@ -31441,7 +31687,7 @@ class OceanMetaverseApp {
     const coDivers = this._getJellyfishCoDiverCount();
     const subDesc = coDivers >= 2
       ? mulseomT('jelly.coop_hint', { count: coDivers }, `다이버 ${coDivers}명 합동 탄성 보너스! 타이밍 판정이 더 여유로워졌어요 ✨`)
-      : '착지 황금 링에 맞춰 점프를 누르면 최대 10단 별구름까지 솟아올라 트램펄린 신이 될 수 있어요!';
+      : mulseomT('jelly.board_desc_infinite', null, '착지 타이밍에 맞춰 점프를 누르면 무한 콤보에 도전할 수 있어요! (5콤보마다 별빛 보너스 ✨)');
     this.showToast('🪼', mulseomT('jelly.board_title', null, '대왕 해파리 트램펄린 탑승!'), subDesc, 4200);
   }
 
@@ -31449,8 +31695,10 @@ class OceanMetaverseApp {
     this._approachingJellyfishTrampoline = false;
     if (!this.isOnJellyfishTrampoline) {
       this._syncJellyfishButtonsUI();
+      this._syncMinigameTop5HudUI();
       return;
     }
+    this._finalizeJellyfishComboRun();
     const prevBaseDist = this._jellyBaseCamDist;
     this.isOnJellyfishTrampoline = false;
     this.jellyfishSlotIndex = 0;
@@ -31463,6 +31711,7 @@ class OceanMetaverseApp {
     this.jellyfishEarlyPenalty = false;
     this._jellyBaseCamDist = null;
     this._jellyJackpotTriggeredThisAir = false;
+    this._jellyMilestoneTriggeredThisAir = false;
     this.targetWalkPoint = null;
     this.playerVelX = 0;
     this.playerVelZ = 0;
@@ -31493,6 +31742,7 @@ class OceanMetaverseApp {
     }
 
     this._syncJellyfishButtonsUI();
+    this._syncMinigameTop5HudUI();
     this._updateHotSpringContextBtn();
     if (this.world && this.playerPos) {
       this._updateZoneStatusUI(this.world.getGroundHeight(this.playerPos.x, this.playerPos.z));
@@ -31507,22 +31757,29 @@ class OceanMetaverseApp {
   }
 
   _launchJellyfishStage(stageNum) {
-    const SPECS = [
-      { stage: 1, peakH: 2.2, duration: 0.66 },
-      { stage: 2, peakH: 4.2, duration: 0.76 },
-      { stage: 3, peakH: 6.5, duration: 0.86 },
-      { stage: 4, peakH: 9.2, duration: 0.98 },
-      { stage: 5, peakH: 12.2, duration: 1.10 },
-      { stage: 6, peakH: 15.4, duration: 1.22 },
-      { stage: 7, peakH: 18.6, duration: 1.35 },
-      { stage: 8, peakH: 21.8, duration: 1.50 },
-      { stage: 9, peakH: 24.8, duration: 1.66 },
-      { stage: 10, peakH: 27.8, duration: 1.85 }
+    const BASE_SPECS = [
+      { peakH: 2.2, duration: 0.66 },
+      { peakH: 4.2, duration: 0.76 },
+      { peakH: 6.5, duration: 0.86 },
+      { peakH: 9.2, duration: 0.98 },
+      { peakH: 12.2, duration: 1.10 },
+      { peakH: 15.4, duration: 1.22 },
+      { peakH: 18.6, duration: 1.35 },
+      { peakH: 21.8, duration: 1.50 },
+      { peakH: 23.3, duration: 1.58 },
+      { peakH: 24.6, duration: 1.66 }
     ];
-    const stg = Math.max(1, Math.min(10, Math.floor(Number(stageNum) || 1)));
-    const spec = SPECS[stg - 1];
+    const stg = Math.max(1, Math.floor(Number(stageNum) || 1));
+    const spec = stg <= 10
+      ? { stage: stg, peakH: BASE_SPECS[stg - 1].peakH, duration: BASE_SPECS[stg - 1].duration }
+      : {
+          stage: stg,
+          peakH: 24.6 + Math.min(2.2, (stg - 10) * 0.08),
+          duration: Math.max(1.46, 1.66 - Math.min(0.20, (stg - 10) * 0.005))
+        };
 
     this.jellyfishJumpStage = spec.stage;
+    this._jellyMaxComboThisRun = Math.max(this._jellyMaxComboThisRun || 0, spec.stage);
     this.jellyfishAirActive = true;
     this.jellyfishAirElapsed = 0;
     this.jellyfishAirDuration = spec.duration;
@@ -31531,27 +31788,28 @@ class OceanMetaverseApp {
     this.jellyfishEarlyPenalty = false;
     this.jellyfishQueuedBoost = false;
     this._jellyJackpotTriggeredThisAir = false;
+    this._jellyMilestoneTriggeredThisAir = false;
     this._jellyAirBubbleAcc = 0;
 
     if (this.world && typeof this.world.triggerJellyBounce === 'function') {
-      this.world.triggerJellyBounce(0.75 + spec.stage * 0.14);
+      this.world.triggerJellyBounce(Math.min(1.9, 0.75 + Math.min(spec.stage, 10) * 0.11));
     }
     if (this.player && typeof this.player.triggerJump === 'function') {
-      this.player.triggerJump(spec.duration, spec.stage, true);
+      this.player.triggerJump(spec.duration, Math.min(10, spec.stage), true);
     }
     this.sound.ensureReady();
     if (typeof this.sound.playJellyBounce === 'function') {
-      this.sound.playJellyBounce(spec.stage, this.playerPos);
+      this.sound.playJellyBounce(Math.min(10, spec.stage), this.playerPos);
     } else {
       this.sound.playPop();
       if (spec.stage >= 3 && typeof this.sound.playBubbleRing === 'function') {
         this.sound.playBubbleRing(this.playerPos);
       }
     }
-    if (spec.stage >= 2 && this.playerLabel) {
+    if (spec.stage >= 2 && spec.stage % 5 !== 0 && this.playerLabel) {
       this.showSpeechBubble(
         this.playerLabel,
-        mulseomT('jelly.stage_up_bubble', { n: spec.stage }, `${spec.stage}단 스카이 점프!`),
+        mulseomT('jelly.stage_up_bubble', { n: spec.stage }, `${spec.stage}콤보 점프!`),
         2.0
       );
     }
@@ -31565,14 +31823,14 @@ class OceanMetaverseApp {
 
   _triggerJellyfishSkyJump() {
     if (!this.isOnJellyfishTrampoline || !this._isJellyfishTrampolineEnabled()) return;
-    const timingWindowSec = this._getJellyfishCoDiverCount() >= 2 ? 0.56 : 0.46;
+    const curStg = Math.max(1, Math.floor(Number(this.jellyfishJumpStage) || 1));
+    const timingWindowSec = this._getJellyfishTimingWindowSec(curStg);
     if (this.jellyfishAirActive) {
-      if ((this.jellyfishJumpStage || 1) >= 10) return;
       const rem = Math.max(0, this.jellyfishAirDuration - this.jellyfishAirElapsed);
       if (rem <= timingWindowSec * 0.58 && !this.jellyfishEarlyPenalty) {
         this.jellyfishQueuedBoost = true;
       } else {
-        // 공중에서 너무 일찍 누르면 연쇄 판정이 끊어져 착지 후 1단부터 다시 시작
+        // 공중에서 너무 일찍 누르면 연쇄 판정이 끊어져 착지 후 콤보 정산 뒤 1콤보부터 다시 시작
         this.jellyfishEarlyPenalty = true;
         this.jellyfishQueuedBoost = false;
         this.jellyfishNextStageReady = 1;
@@ -31588,14 +31846,94 @@ class OceanMetaverseApp {
     }
 
     const nextStage = (!this.jellyfishEarlyPenalty && this.jellyfishTimingWindowTimer > 0)
-      ? Math.min(10, Math.max(2, this.jellyfishNextStageReady || 2))
+      ? Math.max(2, Math.floor(Number(this.jellyfishNextStageReady) || 2))
       : 1;
     this._launchJellyfishStage(nextStage);
   }
 
-  _triggerJellyfishStage5Jackpot() {
-    if (this.world && typeof this.world.triggerSkyStarCloudBurst === 'function') {
-      this.world.triggerSkyStarCloudBurst();
+  _spawnJellyComboStarBurst(worldPos, stageNum = 5) {
+    const THREE = window.THREE;
+    if (!THREE || !this.scene || !worldPos) return;
+    if (!this._jellyComboStarPool) {
+      this._jellyComboStarPool = [];
+      const geo = this._jellyComboStarGeo || (this._jellyComboStarGeo = new THREE.OctahedronGeometry(0.16, 0));
+      const palette = [0xfde047, 0xf472b6, 0x38bdf8, 0xfef08a];
+      for (let i = 0; i < 24; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: palette[i % palette.length],
+          transparent: true,
+          opacity: 0,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        this._jellyComboStarPool.push({
+          mesh,
+          mat,
+          active: false,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          spin: (i % 2 === 0 ? 1 : -1) * (4.2 + (i % 4)),
+          age: 0,
+          maxLife: 1.15,
+          baseScale: 0.85 + (i % 3) * 0.24
+        });
+      }
+    }
+    const burstCount = stageNum >= 20 ? 24 : (stageNum >= 10 ? 20 : 16);
+    let spawned = 0;
+    for (let i = 0; i < this._jellyComboStarPool.length && spawned < burstCount; i++) {
+      const p = this._jellyComboStarPool[i];
+      p.active = true;
+      p.age = 0;
+      p.maxLife = 1.05 + (i % 4) * 0.08;
+      const ang = (spawned / burstCount) * Math.PI * 2 + (i % 3) * 0.22;
+      const spdH = 2.2 + (i % 5) * 0.72;
+      const spdV = 2.0 + (i % 4) * 0.95;
+      p.vx = Math.cos(ang) * spdH;
+      p.vy = spdV;
+      p.vz = Math.sin(ang) * spdH;
+      p.mesh.position.set(worldPos.x, worldPos.y + 0.85, worldPos.z);
+      p.mesh.scale.setScalar(p.baseScale);
+      p.mat.opacity = 0.96;
+      p.mesh.visible = true;
+      spawned++;
+    }
+  }
+
+  _updateJellyComboStarBurst(dt) {
+    if (!Array.isArray(this._jellyComboStarPool)) return;
+    for (let i = 0; i < this._jellyComboStarPool.length; i++) {
+      const p = this._jellyComboStarPool[i];
+      if (!p.active) continue;
+      p.age += dt;
+      if (p.age >= p.maxLife) {
+        p.active = false;
+        p.mesh.visible = false;
+        p.mat.opacity = 0;
+        continue;
+      }
+      const u = p.age / p.maxLife;
+      p.vy -= 5.8 * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.rotation.x += p.spin * dt;
+      p.mesh.rotation.y += p.spin * 1.25 * dt;
+      p.mesh.scale.setScalar(Math.max(0.02, p.baseScale * (1 - u * 0.75)));
+      p.mat.opacity = 0.96 * (1 - u);
+    }
+  }
+
+  _triggerJellyfishComboMilestone(stageNum = 5) {
+    const stg = Math.max(5, Math.floor(Number(stageNum) || 5));
+    if (this.playerPos) {
+      this._spawnJellyComboStarBurst(this.playerPos, stg);
+    }
+    if (this.world && typeof this.world.triggerJellyBounce === 'function') {
+      this.world.triggerJellyBounce(1.8);
     }
     this.sound.ensureReady();
     if (typeof this.sound.playJellyJackpot === 'function') {
@@ -31603,14 +31941,12 @@ class OceanMetaverseApp {
     } else if (typeof this.sound.playTreasureChime === 'function') {
       this.sound.playTreasureChime(this.playerPos);
     }
-    if (typeof this.sound.playCoopWhaleBubble === 'function') {
-      this.sound.playCoopWhaleBubble(this.playerPos);
-    }
     if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
-      this.creaturesMgr.spawnHeartBubbles(this.playerPos, 14, true);
+      this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
     }
+    const comboBubble = mulseomT('jelly.combo_milestone_bubble', { n: stg }, `✨ ${stg}콤보 돌파!`);
     if (this.playerLabel) {
-      this.showSpeechBubble(this.playerLabel, '10단 황금 별구름 터뜨리기 대성공! 트램펄린 신 등극!', 4.2);
+      this.showSpeechBubble(this.playerLabel, comboBubble, 3.6);
     }
 
     const daily = this._getDailyJellyJackpotState();
@@ -31622,24 +31958,22 @@ class OceanMetaverseApp {
       this._saveUserProfile();
       this._syncMyCustomFishBadgeUI();
       this.showToast(
-        '👑',
-        '10단 별구름 터뜨리기 성공! 트램펄린 신 등극!',
-        `별모래 +10 · 먹이 +1 (${daily.count}/3) · 현재 접속자 중 트램펄린 신 칭호를 차지했어요!`,
-        4800
+        '✨',
+        mulseomT('jelly.combo_milestone_toast_title', { n: stg }, `해파리 점프 ${stg}콤보 돌파!`),
+        mulseomT('jelly.combo_milestone_bonus_desc', { count: daily.count }, `별모래 +10 · 먹이 +1 (오늘 별빛 보너스 ${daily.count}/3)`),
+        3800
       );
     } else {
       this.showToast(
-        '👑',
-        '10단 별구름 터뜨리기 성공! 트램펄린 신 등극!',
-        '현재 접속 중인 다이버들 사이에서 트램펄린 신 칭호를 차지했어요!',
-        4400
+        '✨',
+        mulseomT('jelly.combo_milestone_toast_title', { n: stg }, `해파리 점프 ${stg}콤보 돌파!`),
+        mulseomT('jelly.combo_milestone_keep_going', null, '리듬을 유지해 최고 콤보 기록에 도전해 보세요!'),
+        3200
       );
     }
 
-    this._claimLocalTrampGod10();
-
     if (this.online && typeof this.online.sendAction === 'function') {
-      this.online.sendAction('pet', 'cf_jelly_jackpot', this._getMyNetSpaceId ? this._getMyNetSpaceId() : 'public:island-1');
+      this.online.sendAction('pet', `jelly_combo_${stg}`, this._getMyNetSpaceId ? this._getMyNetSpaceId() : 'public:island-1');
     }
   }
 
@@ -31665,7 +31999,6 @@ class OceanMetaverseApp {
       this.jellyfishAirElapsed += dt;
       const dur = Math.max(0.45, this.jellyfishAirDuration || 0.66);
       const u = Math.max(0, Math.min(1, this.jellyfishAirElapsed / dur));
-      // 초반 상승 구간을 빠르게 쏘아 올리고(u=0.40에서 정점 도달) 하강 구간에서 타이밍을 잡기 쉬운 탄성 곡선
       const uWarp = Math.pow(u, 0.76);
       const arcY = 4 * uWarp * (1 - uWarp) * (this.jellyfishAirPeakH || 2.2);
       this.playerPos.y = baseSurfY + arcY;
@@ -31678,40 +32011,32 @@ class OceanMetaverseApp {
         }
       }
 
-      if (this.jellyfishJumpStage >= 10 && !this._jellyJackpotTriggeredThisAir && u >= 0.36) {
-        this._jellyJackpotTriggeredThisAir = true;
-        this._triggerJellyfishStage5Jackpot();
+      if (this.jellyfishJumpStage >= 5 && this.jellyfishJumpStage % 5 === 0 && !this._jellyMilestoneTriggeredThisAir && u >= 0.34) {
+        this._jellyMilestoneTriggeredThisAir = true;
+        this._triggerJellyfishComboMilestone(this.jellyfishJumpStage);
       }
 
       if (u >= 1.0) {
         this.jellyfishAirActive = false;
         this.playerPos.y = baseSurfY;
+        const landedStage = Math.max(1, Math.floor(Number(this.jellyfishJumpStage) || 1));
         if (typeof this.world.triggerJellyBounce === 'function') {
-          this.world.triggerJellyBounce(0.72 + (this.jellyfishJumpStage || 1) * 0.12);
+          this.world.triggerJellyBounce(Math.min(1.9, 0.72 + Math.min(landedStage, 10) * 0.11));
         }
-        if ((this.jellyfishJumpStage || 1) >= 10) {
-          // 10단 피날레 완주 후 착지 시 다시 1단부터 새 사이클 시작
-          if (this.sound && typeof this.sound.playJellyLand === 'function') {
-            this.sound.playJellyLand(10, this.playerPos);
-          }
-          this.jellyfishEarlyPenalty = false;
-          this.jellyfishQueuedBoost = false;
-          this.jellyfishTimingWindowTimer = 0;
-          this.jellyfishJumpStage = 0;
-          this.jellyfishNextStageReady = 1;
-        } else if (this.jellyfishQueuedBoost && !this.jellyfishEarlyPenalty) {
-          const chainStage = Math.min(10, (this.jellyfishJumpStage || 1) + 1);
+        if (this.jellyfishQueuedBoost && !this.jellyfishEarlyPenalty) {
+          const chainStage = landedStage + 1;
           this._launchJellyfishStage(chainStage);
         } else if (!this.jellyfishEarlyPenalty) {
           if (this.sound && typeof this.sound.playJellyLand === 'function') {
-            this.sound.playJellyLand(this.jellyfishJumpStage || 1, this.playerPos);
+            this.sound.playJellyLand(Math.min(10, landedStage), this.playerPos);
           }
-          this.jellyfishTimingWindowTimer = this._getJellyfishCoDiverCount() >= 2 ? 0.56 : 0.46;
-          this.jellyfishNextStageReady = Math.min(10, (this.jellyfishJumpStage || 1) + 1);
+          this.jellyfishTimingWindowTimer = this._getJellyfishTimingWindowSec(landedStage);
+          this.jellyfishNextStageReady = landedStage + 1;
         } else {
           if (this.sound && typeof this.sound.playJellyMiss === 'function') {
             this.sound.playJellyMiss(this.playerPos);
           }
+          this._finalizeJellyfishComboRun();
           this.jellyfishEarlyPenalty = false;
           this.jellyfishTimingWindowTimer = 0;
           this.jellyfishJumpStage = 0;
@@ -31723,6 +32048,7 @@ class OceanMetaverseApp {
       if (this.jellyfishTimingWindowTimer > 0) {
         this.jellyfishTimingWindowTimer = Math.max(0, this.jellyfishTimingWindowTimer - dt);
         if (this.jellyfishTimingWindowTimer <= 0) {
+          this._finalizeJellyfishComboRun();
           this.jellyfishJumpStage = 0;
           this.jellyfishNextStageReady = 1;
         }
@@ -31957,6 +32283,9 @@ class OceanMetaverseApp {
 
   _setWaterState(nextState) {
     if (nextState !== 'land') {
+      if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
+        this.clearCarriedMarshmallow(true);
+      }
       if (this.isSkyViewMode || this._skyViewExiting) {
         this.exitSkyViewMode(true);
       }
@@ -32945,10 +33274,14 @@ class OceanMetaverseApp {
   openWardrobe() {
     this._ensureWardrobeThumbsHydrated();
     this._closeQuickTalkPopover();
+    if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
+      this.clearCarriedMarshmallow(true);
+    }
     if (this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true);
     }
     this.isWardrobeOpen = true;
+    this._syncMinigameTop5HudUI();
     if (this.player && typeof this.player.setGodCrownWardrobePause === 'function') {
       this.player.setGodCrownWardrobePause(true);
     }
@@ -33445,6 +33778,9 @@ class OceanMetaverseApp {
       this.remotePeers.forEach(peer => {
         if (peer && peer.label) {
           applyToItem(peer.label, (peer.cfg && peer.cfg.bookTitle) || '');
+        }
+        if (peer) {
+          this._syncPeerCarriedMarshmallowFromCfg(peer);
         }
       });
     }
@@ -34577,6 +34913,7 @@ class OceanMetaverseApp {
       }
     }
 
+    this._updateJellyComboStarBurst(dt);
     if (this.isOnJellyfishTrampoline && this._updateJellyfishTrampolinePlayer(dt, desiredTarget)) {
       return;
     }
@@ -38955,6 +39292,9 @@ class OceanMetaverseApp {
           peer.char.applyConfig(peer.cfg);
         }
         this._syncRemotePeerBuddy(peer);
+        if (prevSpace !== peer.spaceId && peer.customFishObj) {
+          this._syncRemotePeerCustomFish(peer);
+        }
         this._syncMarshKingLabels();
         this._syncBookTitleLabels();
         const showPeer = this._isPeerInSameSpace(peer);
@@ -39009,7 +39349,11 @@ class OceanMetaverseApp {
           }
           return;
         }
+        const prevSpace = peer.spaceId || 'public';
         if (msg.s) peer.spaceId = msg.s;
+        if (prevSpace !== peer.spaceId && peer.customFishObj) {
+          this._syncRemotePeerCustomFish(peer);
+        }
         this._applyRemotePeerPose(peer, msg, false);
         const showPeer = this._isPeerInSameSpace(peer);
         if (peer.char && peer.char.group && peer.char.group.visible !== showPeer) {
@@ -39111,6 +39455,10 @@ class OceanMetaverseApp {
         this._handleIncomingMainBeachLayout(msg);
       },
       onNotice: msg => {
+        if (msg && msg.code === 'minigame_leaderboard') {
+          this._applyIncomingMinigameLeaderboardNotice(msg);
+          return;
+        }
         if (msg && msg.shellRejectedId && this.world) {
           const target = (this.world.droppedShells || []).find(s => s && s.id === msg.shellRejectedId);
           if (target) this.world.pickupShellItem(target);
@@ -39570,87 +39918,48 @@ class OceanMetaverseApp {
         return;
       }
     }
-    const jellyJumpMatch = /^jelly_jump_([1-9]|10)$/.exec(msg.f || '');
+    const jellyJumpMatch = /^jelly_jump_(\d{1,4})$/.exec(msg.f || '');
     if (jellyJumpMatch) {
       if (!this._isPeerInSameSpace(peer) || !this._isJellyfishTrampolineEnabled()) return;
-      const stg = Number(jellyJumpMatch[1]) || 1;
-      const stageDurs = [0.66, 0.76, 0.86, 0.98, 1.10, 1.22, 1.35, 1.50, 1.66, 1.85];
+      const stg = Math.max(1, Math.min(9999, Number(jellyJumpMatch[1]) || 1));
+      const stageDurs = [0.66, 0.76, 0.86, 0.98, 1.10, 1.22, 1.35, 1.50, 1.58, 1.66];
+      const dur = stg <= 10
+        ? stageDurs[stg - 1]
+        : Math.max(1.46, 1.66 - Math.min(0.20, (stg - 10) * 0.005));
       if (peer.char && typeof peer.char.triggerJump === 'function') {
-        peer.char.triggerJump(stageDurs[stg - 1] || 0.66, stg, true);
+        peer.char.triggerJump(dur, Math.min(10, stg), true);
       }
       if (this.world && typeof this.world.triggerJellyBounce === 'function') {
-        this.world.triggerJellyBounce(0.75 + stg * 0.14);
+        this.world.triggerJellyBounce(Math.min(1.9, 0.75 + Math.min(stg, 10) * 0.11));
       }
       return;
     }
     const skipRecMatch = /^cf_skip_rec_(\d{1,3})$/.exec(msg.f || '');
     if (skipRecMatch) {
-      const combo = Math.min(999, Math.max(1, Number(skipRecMatch[1]) || 0));
-      const prevState = this._getCurrentSkipChampionState();
-      const prevWinner = prevState.winner;
-      const prevBestCombo = prevState.bestCombo;
-      peer._liveSkipGodCombo = Math.max(Number(peer._liveSkipGodCombo) || 0, combo);
-      peer._liveSkipGodAt = Date.now();
-      peer.skipGodCombo = peer._liveSkipGodCombo;
-      peer.skipGodAt = peer._liveSkipGodAt;
-      this._syncMarshKingLabels();
-      const nextState = this._getCurrentSkipChampionState();
-      if (
-        nextState.winner === peer &&
-        combo >= prevBestCombo &&
-        (prevWinner !== peer || combo > prevBestCombo) &&
-        this._isPeerInSameSpace(peer)
-      ) {
-        if (peer.char && typeof peer.char.triggerHappy === 'function') {
-          peer.char.triggerHappy(1.8);
-        }
-        const peerName = (peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver', null, '윤슬다이버');
-        const lang = mulseomLang();
-        this.showToast(
-          '',
-          lang === 'en'
-            ? `${peerName} hit ${combo} skips and claimed the Stone Skip God crown!`
-            : (lang === 'ja'
-              ? `${peerName}さんが${combo}連打の新記録で水切り神の王冠を獲得しました！`
-              : `${peerName}님이 ${combo}연타 신기록으로 물수제비 신 왕관을 차지했어요!`),
-          '',
-          4400
-        );
+      if (this._isPeerInSameSpace(peer) && peer.char && typeof peer.char.triggerHappy === 'function') {
+        peer.char.triggerHappy(1.2);
       }
       return;
     }
-    if (msg.f === 'cf_jelly_jackpot') {
-      this._onPeerClaimedTrampGod10(peer);
+    const jellyComboMatch = /^jelly_combo_(\d{1,4})$/.exec(msg.f || '');
+    if (jellyComboMatch || msg.f === 'cf_jelly_jackpot') {
       if (!this._isPeerInSameSpace(peer) || !this._isJellyfishTrampolineEnabled()) return;
-      if (typeof peer.char.triggerHappy === 'function') peer.char.triggerHappy(2.4);
-      if (this.world && typeof this.world.triggerSkyStarCloudBurst === 'function') {
-        this.world.triggerSkyStarCloudBurst();
-      }
-      if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
-        this.creaturesMgr.spawnHeartBubbles(peer.char.group.position, 12, true);
-      }
-      const peerName = (peer.cfg && peer.cfg.name) || mulseomT('common.anonymous_diver', null, '윤슬다이버');
-      const nowMs = Date.now();
-      if (peer.label) {
-        this.showSpeechBubble(peer.label, '10단 황금 별구름 터뜨리기 대성공! 트램펄린 신 등극!', 4.0);
-      }
-      if (this.isOnJellyfishTrampoline) {
-        if (!peer._lastJellyJackpotAt || nowMs - peer._lastJellyJackpotAt >= 1500) {
-          peer._lastJellyJackpotAt = nowMs;
-          this.addTreasure('starsand', 5, true);
+      const stg = jellyComboMatch ? Math.max(5, Math.min(9999, Number(jellyComboMatch[1]) || 5)) : 10;
+      if (typeof peer.char.triggerHappy === 'function') peer.char.triggerHappy(1.8);
+      if (peer.char && peer.char.group) {
+        this._spawnJellyComboStarBurst(peer.char.group.position, stg);
+        if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+          this.creaturesMgr.spawnHeartBubbles(peer.char.group.position, 10, true);
         }
-        this.showToast(
-          '👑',
-          `${peerName}님이 해파리 10단 점프에 성공해 트램펄린 신 칭호를 차지했어요! (함께 뛴 보너스 +5★)`,
-          '',
-          5000
-        );
-      } else {
-        this.showToast(
-          '👑',
-          `${peerName}님이 해파리 10단 점프에 성공해 트램펄린 신 칭호를 차지했어요!`,
-          '',
-          4200
+      }
+      if (this.world && typeof this.world.triggerJellyBounce === 'function') {
+        this.world.triggerJellyBounce(1.5);
+      }
+      if (peer.label) {
+        this.showSpeechBubble(
+          peer.label,
+          mulseomT('jelly.combo_milestone_bubble', { n: stg }, `✨ ${stg}콤보 돌파!`),
+          3.4
         );
       }
       return;
@@ -39670,12 +39979,42 @@ class OceanMetaverseApp {
       return;
     }
 
+    const marshCarryMatch = /^cf_marsh_carry_(\d+)$/.exec(msg.f || '');
+    if (marshCarryMatch) {
+      const lv = Math.max(1, Math.min(999, Number(marshCarryMatch[1]) || 1));
+      peer.carriedMarshLevel = lv;
+      if (!this._isPeerInSameSpace(peer)) return;
+      if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
+      if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
+      if (typeof peer.char.setMarshmallowRoastState === 'function') {
+        peer.char.setMarshmallowRoastState('golden', lv);
+      }
+      if (peer.label) {
+        this.showSpeechBubble(
+          peer.label,
+          mulseomT('campfire.marsh_carry_bubble', { n: lv }, `${lv}단 마시멜로를 들고 해변 산책 출발~ 🍡`),
+          3.6
+        );
+      }
+      return;
+    }
+    if (msg.f === 'cf_marsh_off') {
+      peer.carriedMarshLevel = 0;
+      if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
+      if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
+      if (peer.char && peer.char.marshmallowState !== 'eating' && typeof peer.char.setMarshmallowRoastState === 'function') {
+        peer.char.setMarshmallowRoastState('off');
+      }
+      return;
+    }
+
     const marshLvMatch = /^cf_marsh_lv_(\d+)$/.exec(msg.f || '');
     const marshUpMatch = /^cf_marsh_up_(\d+)$/.exec(msg.f || '');
     const marshOkMatch = /^cf_marsh_ok(?:_(\d+))?$/.exec(msg.f || '');
     const marshBurnMatch = /^cf_marsh_burn(?:_(\d+))?$/.exec(msg.f || '');
 
     if (mulseomFeatureOn('mochiQuizAndCampfire') && (msg.f === 'cf_marsh_start' || marshLvMatch)) {
+      peer.carriedMarshLevel = 0;
       if (!this._isPeerInSameSpace(peer)) return;
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
@@ -39721,9 +40060,7 @@ class OceanMetaverseApp {
 
     if (mulseomFeatureOn('mochiQuizAndCampfire') && marshOkMatch) {
       const lv = marshOkMatch[1] ? Math.max(1, Math.min(999, Number(marshOkMatch[1]) || 1)) : 1;
-      if (lv >= 10) {
-        this._onPeerClaimedMarshGod10(peer, lv);
-      }
+      peer.carriedMarshLevel = 0;
       if (!this._isPeerInSameSpace(peer)) return;
       if (peer._marshGoldenTimeout) { clearTimeout(peer._marshGoldenTimeout); peer._marshGoldenTimeout = null; }
       if (peer._marshBurnOffTimeout) { clearTimeout(peer._marshBurnOffTimeout); peer._marshBurnOffTimeout = null; }
@@ -40437,9 +40774,10 @@ class OceanMetaverseApp {
       this._savePublicOceanFishesRegistry(filtered);
     } catch (e) {}
 
-    // 주인이 개인 해변(my_sanctuary)에 들어가 있더라도 메인 해변(public)에 보낸 물고기는 메인 해변에서 계속 보이도록 유지, 심해(sea_of_light)에서는 동행 모드일 때 심해에만 함께 표시!
+    // 주인이 개인 해변(my_sanctuary)에 들어가 있더라도 메인 해변(public)에 보낸 물고기는 메인 해변에서 계속 보이도록 유지, 심해(sea_of_light)·물섬 라이더(mulseom_rider)에서는 동행 모드일 때 메인 해변에서 함께 숨김!
     const isPeerBuddyMode = (cfData.mode || cfData.publicMode || 'buddy') !== 'free';
-    const showPeerFish = (this.activeSpace === 'public' && !(peer.spaceId === 'sea_of_light' && isPeerBuddyMode)) || (this.activeSpace === 'sea_of_light' && peer.spaceId === 'sea_of_light' && isPeerBuddyMode);
+    const peerInHiddenSpace = peer.spaceId === 'sea_of_light' || peer.spaceId === 'mulseom_rider';
+    const showPeerFish = (this.activeSpace === 'public' && !(peerInHiddenSpace && isPeerBuddyMode)) || (this.activeSpace === 'sea_of_light' && peer.spaceId === 'sea_of_light' && isPeerBuddyMode);
 
     if (peer.customFishObj && peer.customFishObj.sig === sig && peer.customFishObj.root) {
       peer.customFishObj.fishData = cfData;
@@ -41445,7 +41783,9 @@ class OceanMetaverseApp {
           peer.interactFish.obj.root.visible = false;
         }
         if (peer.label) peer.label.hiddenSpace = true;
-        if (this.activeSpace !== 'public') {
+        const cfMode = (peer.customFishObj && peer.customFishObj.fishData && (peer.customFishObj.fishData.mode || peer.customFishObj.fishData.publicMode || 'buddy')) || 'buddy';
+        const hideBuddyInPublic = (peer.spaceId === 'sea_of_light' || peer.spaceId === 'mulseom_rider') && cfMode !== 'free';
+        if (this.activeSpace !== 'public' || hideBuddyInPublic) {
           if (peer.customFishObj && peer.customFishObj.root) {
             peer.customFishObj.root.visible = false;
             this._updateCustomFishAbyssHalo(peer.customFishObj.root, peer.customFishObj.fishData, false, 0);
@@ -53155,7 +53495,7 @@ class OceanMetaverseApp {
             if (incomingFish.space === 'sea_of_light') peer.spaceId = 'sea_of_light';
             this._syncRemotePeerCustomFish(peer);
             const canPlayHere = (
-              (this.activeSpace === 'public' && !(peer.spaceId === 'sea_of_light' && nextMode !== 'free')) ||
+              (this.activeSpace === 'public' && !((peer.spaceId === 'sea_of_light' || peer.spaceId === 'mulseom_rider') && nextMode !== 'free')) ||
               (this.activeSpace === 'sea_of_light' && peer.spaceId === 'sea_of_light' && nextMode !== 'free')
             );
             if (canPlayHere && peer.customFishObj && peer.customFishObj.root) {

@@ -485,7 +485,9 @@
     "zone_beach_front": "Shallow Coast",
     "zone_default": "MULSEOM",
     "zone_public_ocean": "Open Sea",
-    "zone_secret_spot": "Secret Spot"
+    "zone_secret_spot": "Secret Spot",
+    "zone_mulseom_rider": "Mulseom Rider",
+    "live_mulseom_rider": "Racing in Mulseom Rider"
   },
   "friends": {
     "accepted_bubble": "Nice to meet you! Let's be ocean friends ✨",
@@ -528,7 +530,8 @@
     "sent_desc": "Once accepted, they will appear in your Ocean Friends list.",
     "sent_title": "Friend request sent to {name}",
     "target_guest_desc": "Only signed-in members can become Ocean Friends.",
-    "target_guest_title": "This diver is visiting as a guest"
+    "target_guest_title": "This diver is visiting as a guest",
+    "rider_busy_toast": "Your friend is currently racing in Mulseom Rider!"
   },
   "guestbook": {
     "cheer_arrived_live": "{name} left a Shell Letter on your beach! (+5 Starsand)",
@@ -1774,7 +1777,14 @@
     "roast_start_btn": "🔥 Start Roasting",
     "roast_step_ok_desc": "Aim for the next Gold Zone or tap [Eat] to cash out safely!",
     "roast_step_ok_title": "Stage {stage} Roast Success!",
-    "roast_stop_btn": "🔥 Stop Now!"
+    "roast_stop_btn": "🔥 Stop Now!",
+    "marsh_stop_and_eat_btn": "Stop & Eat (Lv.{n})",
+    "marsh_carry_btn": "Carry Around",
+    "carried_eat_btn": "🍡 Eat Marshmallow",
+    "carried_eat_level_btn": "🍡 Eat Lv.{n} Marshmallow",
+    "marsh_carry_bubble": "Strolling around the beach with a Lv.{n} marshmallow~ 🍡",
+    "marsh_carry_toast_title": "Holding your Lv.{n} marshmallow!",
+    "marsh_carry_toast_desc": "Show it off around the beach! Tap the button on the right whenever you want to eat it."
   },
   "fortune": {
     "badge": "Fortune",
@@ -1805,10 +1815,10 @@
   },
   "jelly": {
     "dismount_btn": "Hop Off",
-    "jump_timing_btn": "Timing Jump! (Tier {n})",
-    "jump_stage_btn": "Jump (Tier {n})",
+    "jump_timing_btn": "Timing Jump! ({n}x)",
+    "jump_stage_btn": "Jump ({n}x)",
     "board_title": "Boarded the Giant Jellyfish Trampoline!",
-    "board_desc": "Press [Jump] on the golden landing ring to bounce up to Tier 5 (28m Sky Star Cloud)!",
+    "board_desc": "Jump on the landing timing ring for infinite combos! (Starlight bonus every 5 combos ✨)",
     "coop_hint": "{count} Divers Co-op Bounce! Timing window widened ✨",
     "jackpot_title": "5-Tier Golden Star Cloud Burst!",
     "jackpot_daily_desc": "Starsand +{stars} · Food +{food} ({count}/3)",
@@ -1817,7 +1827,12 @@
     "peer_jackpot_toast": "{name} popped the 28m Sky Star Cloud on the jellyfish! (Co-op Diver Bonus +5★)",
     "peer_jackpot_watch_toast": "{name} popped the 28m Sky Star Cloud with a 5-tier jellyfish bounce!",
     "stage_miss_desc": "Missed the timing — resetting back to Tier 1!",
-    "stage_up_bubble": "Tier {n} Sky Jump!"
+    "stage_up_bubble": "{n}x Combo Jump!",
+    "board_desc_infinite": "Jump on the landing timing ring for infinite combos! (Starlight bonus every 5 combos ✨)",
+    "combo_milestone_bubble": "✨ {n}x Combo!",
+    "combo_milestone_toast_title": "Jelly Jump {n}x Combo!",
+    "combo_milestone_bonus_desc": "Starsand +10 · Food +1 (Daily Starlight Bonus {count}/3)",
+    "combo_milestone_keep_going": "Keep the rhythm going for a new all-time combo record!"
   },
   "invite": {
     "title": "Friend Invite Gift Box",
@@ -3040,5 +3055,22 @@
   },
   "news": {
     "hide_today": "Don't show again today"
+  },
+  "minigame": {
+    "title_marsh": "Marshmallow",
+    "title_skip": "Stone Skip",
+    "title_jelly": "Jelly Jump",
+    "hud_top5_header": "{game} TOP 5",
+    "unit_marsh": "Lv.{n}",
+    "unit_skip": "{n}x",
+    "unit_jelly": "{n}x",
+    "title_badge_marsh": "Marshmallow God · Lv.{n}",
+    "title_badge_skip": "Skip God · {n}x",
+    "title_badge_jelly": "Jelly Jump King · {n}x",
+    "footer_my_best": "My Best · #{rank} ({score})",
+    "footer_challenge_first": "My Best · Challenge your first record!",
+    "footer_guest_hint": "Sign in to register on Top 5 & #1 Title",
+    "new_rank1_toast_title": "New #1 in {game}!",
+    "new_rank1_toast_desc": "Claimed the exclusive #1 title and golden crown with {score}!"
   }
 }

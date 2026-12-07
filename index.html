@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=747" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=750" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=747" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=750" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=747" />
+  <link rel="manifest" href="manifest.json?v=750" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=747').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=750').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=747" />
+  <link rel="stylesheet" href="css/style.css?v=750" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=747" />
-  <link rel="preload" as="script" href="js/i18n.js?v=747" />
-  <link rel="preload" as="script" href="js/online.js?v=747" />
-  <link rel="preload" as="script" href="js/auth.js?v=747" />
-  <link rel="preload" as="script" href="js/sound.js?v=747" />
+  <link rel="preload" as="script" href="js/config.js?v=750" />
+  <link rel="preload" as="script" href="js/i18n.js?v=750" />
+  <link rel="preload" as="script" href="js/online.js?v=750" />
+  <link rel="preload" as="script" href="js/auth.js?v=750" />
+  <link rel="preload" as="script" href="js/sound.js?v=750" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=747" />
-  <link rel="preload" as="script" href="js/world.js?v=747" />
+  <link rel="preload" as="script" href="js/character.js?v=750" />
+  <link rel="preload" as="script" href="js/world.js?v=750" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="mulseom-v441-inline-styles">
@@ -7611,6 +7611,191 @@
       border-bottom: 0;
       padding-bottom: 6px;
     }
+
+    /* [v750] 마시멜로 들고 다니기 & 그만하고 먹기 버튼 및 미니활동 3종 TOP 5 전광판 */
+    #carried-marsh-eat-btn {
+      position: fixed;
+      right: calc(16px + env(safe-area-inset-right, 0px));
+      left: auto;
+      bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+      transform: none;
+      z-index: 32;
+      border-color: rgba(253, 224, 71, 0.88);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), 0 0 12px rgba(251, 191, 36, 0.22);
+    }
+    #campfire-roast-stop-eat-btn {
+      border-color: rgba(253, 224, 71, 0.85);
+      background: rgba(18, 36, 62, 0.90);
+    }
+    #campfire-roast-carry-btn {
+      border-color: rgba(125, 211, 252, 0.88);
+      background: rgba(14, 42, 68, 0.92);
+    }
+    body.chill-mode #carried-marsh-eat-btn,
+    body.sky-view-mode #carried-marsh-eat-btn,
+    body.wardrobe-open #carried-marsh-eat-btn,
+    body.mulseom-rider-mode #carried-marsh-eat-btn,
+    body.chill-mode #minigame-top5-hud,
+    body.sky-view-mode #minigame-top5-hud,
+    body.wardrobe-open #minigame-top5-hud,
+    body.mulseom-rider-mode #minigame-top5-hud {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #minigame-top5-hud {
+      position: fixed;
+      left: calc(14px + env(safe-area-inset-left, 0px));
+      top: calc(66px + env(safe-area-inset-top, 0px));
+      z-index: 31;
+      width: 214px;
+      max-width: calc(100vw - 28px);
+      background: linear-gradient(180deg, rgba(11, 24, 44, 0.84) 0%, rgba(8, 18, 34, 0.90) 100%);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      border-radius: 14px;
+      padding: 8px 10px;
+      box-shadow: 0 10px 26px rgba(2, 8, 22, 0.42);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #f1f5f9;
+      pointer-events: auto;
+      user-select: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #minigame-top5-hud.hidden {
+      display: none !important;
+    }
+    .mg-lb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .mg-lb-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .mg-lb-icon {
+      font-size: 13px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .mg-lb-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #e0f2fe;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mg-lb-toggle-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #bae6fd;
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .mg-lb-body {
+      margin-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    #minigame-top5-hud.is-collapsed .mg-lb-body {
+      display: none;
+    }
+    .mg-lb-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .mg-lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 3px 6px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.035);
+      font-size: 11.5px;
+    }
+    .mg-lb-row.rank-1 {
+      background: linear-gradient(90deg, rgba(250, 204, 21, 0.16) 0%, rgba(250, 204, 21, 0.04) 100%);
+      border: 1px solid rgba(253, 224, 71, 0.34);
+    }
+    .mg-lb-row.is-me {
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.52);
+    }
+    .mg-lb-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+    .mg-lb-rank {
+      min-width: 20px;
+      font-weight: 800;
+      font-size: 11px;
+      text-align: center;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    .mg-lb-row.rank-1 .mg-lb-rank { color: #fde047; }
+    .mg-lb-row.rank-2 .mg-lb-rank { color: #e2e8f0; }
+    .mg-lb-row.rank-3 .mg-lb-rank { color: #fdba74; }
+    .mg-lb-nick {
+      color: #f8fafc;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mg-lb-row.is-empty .mg-lb-nick,
+    .mg-lb-row.is-empty .mg-lb-score {
+      color: rgba(148, 163, 184, 0.55);
+      font-weight: 500;
+    }
+    .mg-lb-score {
+      font-weight: 800;
+      font-size: 11px;
+      color: #bae6fd;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .mg-lb-row.rank-1 .mg-lb-score {
+      color: #fef08a;
+    }
+    .mg-lb-footer {
+      margin-top: 4px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(148, 163, 184, 0.20);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #7dd3fc;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .mg-lb-footer.is-guest {
+      color: rgba(203, 213, 225, 0.84);
+      font-weight: 600;
+    }
   </style>
 </head>
 <body data-ocean-mood="day">
@@ -7832,7 +8017,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=747').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=750').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -8668,6 +8853,24 @@
   <button id="sparkler-pickup-btn" class="sparkler-context-btn hidden title-font" type="button" data-i18n="hud.sparkler_pickup">
     ✨ 스파클라 집기
   </button>
+  <button id="carried-marsh-eat-btn" class="sparkler-context-btn hidden title-font" type="button" data-i18n="campfire.carried_eat_btn">
+    🍡 마시멜로 먹기
+  </button>
+
+  <!-- 해변 미니활동 3종(마시멜로·물수제비·해파리 점프) 진행 중에만 표시되는 좌상단 TOP 5 전광판 -->
+  <aside id="minigame-top5-hud" class="hidden" role="region" aria-label="미니활동 TOP 5 순위표">
+    <div id="minigame-top5-header" class="mg-lb-header">
+      <div class="mg-lb-title-wrap">
+        <span id="minigame-top5-icon" class="mg-lb-icon" aria-hidden="true">👑</span>
+        <span id="minigame-top5-title" class="mg-lb-title title-font">TOP 5</span>
+      </div>
+      <button id="minigame-top5-toggle-btn" class="mg-lb-toggle-btn" type="button" aria-label="순위표 접기/펼치기">▾</button>
+    </div>
+    <div id="minigame-top5-body" class="mg-lb-body">
+      <ol id="minigame-top5-list" class="mg-lb-list"></ol>
+      <div id="minigame-top5-footer" class="mg-lb-footer"></div>
+    </div>
+  </aside>
 
   <!-- 해변 모닥불 3D 마시멜로 굽기 컨텍스트 버튼 & 좌우 왕복 타이밍 게이지 (스파클라 버튼과 동일한 우측 캡슐 방식) -->
   <div id="campfire-roast-bar" class="hidden" role="region" aria-label="모닥불 마시멜로 굽기" data-i18n-aria="campfire.marsh_bar_aria" style="position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); left: auto; bottom: calc(158px + env(safe-area-inset-bottom, 0px)); z-index: 32; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px);">
@@ -8680,7 +8883,9 @@
       </div>
     </div>
     <div id="campfire-roast-btn-row" style="display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; pointer-events: none;">
+      <button id="campfire-roast-stop-eat-btn" class="sparkler-context-btn title-font" type="button" style="position: static; transform: none; pointer-events: auto; margin: 0; display: none;">그만하고 먹기</button>
       <button id="campfire-roast-go-btn" class="sparkler-context-btn title-font" type="button" data-i18n="campfire.marsh_start_btn" style="position: static; transform: none; pointer-events: auto; margin: 0;">마시멜로 굽기</button>
+      <button id="campfire-roast-carry-btn" class="sparkler-context-btn title-font" type="button" style="position: static; transform: none; pointer-events: auto; margin: 0; display: none;">들고 다니기</button>
       <button id="campfire-roast-enhance-btn" class="sparkler-context-btn title-font" type="button" style="position: static; transform: none; pointer-events: auto; margin: 0; display: none;">한 단계 더 굽기!</button>
     </div>
   </div>
@@ -9055,7 +9260,7 @@
             <div class="spots-sea-group">
               <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=747" alt="메인 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=750" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -9069,7 +9274,7 @@
 
               <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=747" alt="프라이빗 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=750" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -9083,7 +9288,7 @@
 
               <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=747" alt="심해 안식처" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=750" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -9098,7 +9303,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=747" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=750" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -10275,10 +10480,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=747"></script>
-  <script src="js/i18n.js?v=747"></script>
-  <script src="js/online.js?v=747"></script>
-  <script src="js/auth.js?v=747"></script>
+  <script src="js/config.js?v=750"></script>
+  <script src="js/i18n.js?v=750"></script>
+  <script src="js/online.js?v=750"></script>
+  <script src="js/auth.js?v=750"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -10301,23 +10506,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=747"></script>
+  <script src="js/sound.js?v=750"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=747"></script>
+  <script src="js/character.js?v=750"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=747"></script>
+  <script src="js/world.js?v=750"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=747"></script>
+  <script src="js/species_data.js?v=750"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=747"></script>
+  <script src="js/creatures.js?v=750"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=747"></script>
-  <script src="js/features/mulseom-rider.js?v=747"></script>
+  <script src="js/features/ocean-lounge.js?v=750"></script>
+  <script src="js/features/mulseom-rider.js?v=749"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=747"></script>
-  <script src="js/main.js?v=747"></script>
+  <script src="js/features/cinematic-intro.js?v=750"></script>
+  <script src="js/main.js?v=750"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -10510,7 +10715,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=747').catch(function () {});
+                navigator.serviceWorker.register('sw.js?v=750').catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
                   for (var i = 0; i < regs.length; i++) {

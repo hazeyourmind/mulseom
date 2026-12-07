@@ -1987,6 +1987,25 @@ export class MulseomRoom extends DurableObject {
       }
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/internal/broadcast-minigame-leaderboard') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      if (body && (body.top5 || body.champions)) {
+        this._broadcast({
+          t: 'notice',
+          code: 'minigame_leaderboard',
+          top5: body.top5 || null,
+          champions: body.champions || null,
+          banner: body.banner || null,
+          updatedAt: Date.now()
+        });
+      }
+      return Response.json({ ok: true });
+    }
     if (url.pathname === '/internal/evict-member') {
       let body = {};
       try {
@@ -3685,11 +3704,28 @@ export default {
           })
         );
       };
+      const broadcastMinigameLeaderboard = async payload => {
+        if (!env || !env.ROOMS) return;
+        await Promise.all(
+          CHANNEL_DEFS.map(async ch => {
+            try {
+              const cid = env.ROOMS.idFromName(ch.id);
+              const cstub = env.ROOMS.get(cid);
+              await cstub.fetch('https://internal/internal/broadcast-minigame-leaderboard', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload || {})
+              });
+            } catch (e) {}
+          })
+        );
+      };
       const authRes = await handleAuthRoutes(request, env, {
         isOriginAllowed,
         corsHeaders,
         broadcastMainBeachLayout,
-        broadcastRiderLeaderboard
+        broadcastRiderLeaderboard,
+        broadcastMinigameLeaderboard
       });
       if (authRes) return authRes;
     }

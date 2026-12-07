@@ -8504,10 +8504,21 @@ class CuteCharacter {
           this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.24, 12);
           this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.06, 12);
           this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.10, 12);
+          rElbowX = -0.22;
+          rElbowZ = 0.08;
+          rHandX = 0.08;
+          rHandZ = 0.0;
         } else {
-          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.26, 12);
-          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.12, 12);
-          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.14, 12);
+          // 비착석(해변 산책·대기·타올 눕기) 들고 다니기 포즈: 고단수 대왕 마시멜로도 바닥이나 몸통에 묻히지 않도록 전방 상단으로 당당히 거상!
+          const carryLv = Math.max(1, Math.min(999, Math.floor(Number(this.marshmallowLevel) || 1)));
+          const liftBoost = Math.min(0.24, Math.max(0, (carryLv - 1) * 0.018));
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.38 - liftBoost, 12);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.10, 12);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.16, 12);
+          rElbowX = -0.34 - Math.min(0.14, Math.max(0, (carryLv - 1) * 0.010));
+          rElbowZ = 0.10;
+          rHandX = 0.04;
+          rHandZ = 0.0;
         }
         if (this.headGroup) {
           const counterHeadX = isResting ? -0.06 : -0.02;
@@ -8515,10 +8526,6 @@ class CuteCharacter {
           this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y || 0, 0, 10);
           this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, 0, 10);
         }
-        rElbowX = -0.22;
-        rElbowZ = 0.08;
-        rHandX = 0.08;
-        rHandZ = 0.0;
       }
     }
 

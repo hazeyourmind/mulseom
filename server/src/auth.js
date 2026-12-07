@@ -278,6 +278,19 @@ export async function ensureSchema(env) {
       `CREATE INDEX IF NOT EXISTS idx_rider_lb_mode_ms ON rider_leaderboard (mode, best_ms ASC, updated_at ASC)`
     ),
     env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS minigame_leaderboard (
+        game_kind TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        nickname TEXT NOT NULL DEFAULT '',
+        best_score INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (game_kind, user_id)
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_minigame_lb_kind_score ON minigame_leaderboard (game_kind, best_score DESC, updated_at ASC)`
+    ),
+    env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS user_reports (
         id TEXT PRIMARY KEY,
         room TEXT NOT NULL DEFAULT 'island-1',
@@ -3193,6 +3206,14 @@ async function handleSaveProfile(request, env, cors) {
   if (!res || !res.meta || res.meta.changes === 0) {
     return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: cors });
   }
+  if (nickToSave) {
+    try {
+      await Promise.all([
+        env.DB.prepare('UPDATE rider_leaderboard SET nickname = ?2 WHERE user_id = ?1 AND nickname != ?2').bind(sess.uid, nickToSave).run(),
+        env.DB.prepare('UPDATE minigame_leaderboard SET nickname = ?2 WHERE user_id = ?1 AND nickname != ?2').bind(sess.uid, nickToSave).run()
+      ]);
+    } catch (e) {}
+  }
   const ipKey = getRequestIpKey(request);
   if (ipKey) await updateUserLastIp(env, sess.uid, ipKey);
   return Response.json({ ok: true, savedAt: Date.now(), nicknameTaken, savedNickname: nickToSave }, { headers: cors });
@@ -3207,7 +3228,11 @@ async function handleDeleteAccount(request, env, cors) {
   if (existing) {
     await unlinkSocialProvider(env, existing.provider || sess.p, existing.oauth_token, existing.oauth_refresh);
   }
-  await env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(sess.uid).run();
+  await Promise.all([
+    env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(sess.uid).run(),
+    env.DB.prepare('DELETE FROM rider_leaderboard WHERE user_id = ?1').bind(sess.uid).run().catch(() => {}),
+    env.DB.prepare('DELETE FROM minigame_leaderboard WHERE user_id = ?1').bind(sess.uid).run().catch(() => {})
+  ]);
   return Response.json({ ok: true, deletedAt: Date.now() }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
@@ -5643,6 +5668,204 @@ async function handlePostRiderRecord(request, env, cors, helpers = {}) {
   }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
+const MINIGAME_KINDS = ['skip', 'marsh', 'jelly'];
+const MINIGAME_MAX_SCORE = {
+  skip: 999,
+  marsh: 999,
+  jelly: 9999
+};
+
+async function queryMinigameKindTop5(env, gameKind) {
+  const res = await env.DB.prepare(
+    `SELECT user_id, nickname, best_score, updated_at
+     FROM minigame_leaderboard
+     WHERE game_kind = ?1
+     ORDER BY best_score DESC, updated_at ASC
+     LIMIT 5`
+  ).bind(gameKind).all();
+  const rows = (res && Array.isArray(res.results)) ? res.results : [];
+  return rows.map((r, idx) => ({
+    rank: idx + 1,
+    nickname: String(r.nickname || '윤슬다이버').slice(0, 16),
+    bestScore: Math.max(1, Math.floor(Number(r.best_score) || 0)),
+    updatedAt: Number(r.updated_at) || 0,
+    _uid: String(r.user_id || '')
+  }));
+}
+
+async function queryMinigameLeaderboards(env, myUid = '') {
+  const [skipRaw, marshRaw, jellyRaw] = await Promise.all([
+    queryMinigameKindTop5(env, 'skip'),
+    queryMinigameKindTop5(env, 'marsh'),
+    queryMinigameKindTop5(env, 'jelly')
+  ]);
+  const rawByKind = { skip: skipRaw, marsh: marshRaw, jelly: jellyRaw };
+  const top5 = { skip: [], marsh: [], jelly: [] };
+  const champions = { skip: null, marsh: null, jelly: null };
+
+  for (const kind of MINIGAME_KINDS) {
+    const list = rawByKind[kind] || [];
+    top5[kind] = list.map(item => ({
+      rank: item.rank,
+      nickname: item.nickname,
+      bestScore: item.bestScore,
+      updatedAt: item.updatedAt,
+      isMe: Boolean(myUid && item._uid === myUid)
+    }));
+    if (list.length > 0 && list[0]._uid) {
+      champions[kind] = {
+        ownerId: 'uid_' + list[0]._uid,
+        nickname: list[0].nickname,
+        bestScore: list[0].bestScore
+      };
+    }
+  }
+
+  const myBest = { skip: null, marsh: null, jelly: null };
+  if (myUid) {
+    const myRows = await env.DB.prepare(
+      `SELECT game_kind, best_score, updated_at
+       FROM minigame_leaderboard
+       WHERE user_id = ?1`
+    ).bind(myUid).all();
+    const list = (myRows && Array.isArray(myRows.results)) ? myRows.results : [];
+    for (const r of list) {
+      const k = MINIGAME_KINDS.includes(r.game_kind) ? r.game_kind : '';
+      if (!k) continue;
+      const bestScore = Math.max(1, Math.floor(Number(r.best_score) || 0));
+      const updatedAt = Number(r.updated_at) || 0;
+      const cntRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS ahead
+         FROM minigame_leaderboard
+         WHERE game_kind = ?1 AND (best_score > ?2 OR (best_score = ?2 AND updated_at < ?3))`
+      ).bind(k, bestScore, updatedAt).first();
+      const rank = Math.max(1, (Number(cntRow && cntRow.ahead) || 0) + 1);
+      myBest[k] = { rank, bestScore };
+    }
+  }
+
+  return { top5, champions, myBest };
+}
+
+async function handleGetMinigameLeaderboard(request, env, cors) {
+  const emptyRes = {
+    ok: true,
+    top5: { skip: [], marsh: [], jelly: [] },
+    champions: { skip: null, marsh: null, jelly: null },
+    myBest: { skip: null, marsh: null, jelly: null }
+  };
+  if (!env || !env.DB) {
+    return Response.json(emptyRes, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+  await ensureSchema(env);
+  try {
+    let myUid = '';
+    if (authReady(env)) {
+      const sess = await readSession(request, env);
+      if (sess && sess.uid && !sess.expiredByNewLogin) {
+        myUid = sess.uid;
+      }
+    }
+    const data = await queryMinigameLeaderboards(env, myUid);
+    return Response.json({ ok: true, ...data }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  } catch (e) {
+    return Response.json(emptyRes, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+  }
+}
+
+async function handlePostMinigameRecord(request, env, cors, helpers = {}) {
+  const sess = await readSession(request, env);
+  if (!sess || !sess.uid) {
+    return Response.json({ ok: false, error: 'unauthorized', msg: '로그인 회원만 순위표에 등록할 수 있어요.' }, { status: 401, headers: cors });
+  }
+  if (sess.expiredByNewLogin) {
+    return Response.json({ ok: false, error: 'session_replaced' }, { status: 401, headers: cors });
+  }
+  let body = null;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return Response.json({ ok: false, error: 'bad_json' }, { status: 400, headers: cors });
+  }
+  const gameKind = (body && MINIGAME_KINDS.includes(body.gameKind)) ? body.gameKind : '';
+  if (!gameKind) {
+    return Response.json({ ok: false, error: 'invalid_game_kind' }, { status: 400, headers: cors });
+  }
+  const maxAllowed = MINIGAME_MAX_SCORE[gameKind] || 999;
+  const rawScore = Number(body && body.score);
+  const score = Math.floor(rawScore);
+  if (!Number.isFinite(rawScore) || score < 1 || score > maxAllowed) {
+    return Response.json({ ok: false, error: 'invalid_score' }, { status: 400, headers: cors });
+  }
+
+  await ensureSchema(env);
+  const userRow = await getUser(env, sess.uid);
+  const rawNick = (userRow && userRow.nickname) ? String(userRow.nickname).trim() : '윤슬다이버';
+  const nickname = filterName(rawNick, '윤슬다이버', 12) || '윤슬다이버';
+
+  const prevRow = await env.DB.prepare(
+    'SELECT best_score FROM minigame_leaderboard WHERE game_kind = ?1 AND user_id = ?2'
+  ).bind(gameKind, sess.uid).first();
+
+  const prevBestScore = prevRow ? Math.floor(Number(prevRow.best_score) || 0) : 0;
+  const isNewPersonalBest = !prevRow || score > prevBestScore;
+  const now = Date.now();
+
+  if (isNewPersonalBest) {
+    await env.DB.prepare(
+      `INSERT INTO minigame_leaderboard (game_kind, user_id, nickname, best_score, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(game_kind, user_id) DO UPDATE SET
+         nickname = excluded.nickname,
+         best_score = excluded.best_score,
+         updated_at = excluded.updated_at`
+    ).bind(gameKind, sess.uid, nickname, score, now).run();
+  } else if (prevRow) {
+    await env.DB.prepare(
+      'UPDATE minigame_leaderboard SET nickname = ?1 WHERE game_kind = ?2 AND user_id = ?3 AND nickname != ?1'
+    ).bind(nickname, gameKind, sess.uid).run();
+  }
+
+  const board = await queryMinigameLeaderboards(env, sess.uid);
+  const myInfo = board.myBest[gameKind];
+  const enteredTop5 = Boolean(isNewPersonalBest && myInfo && myInfo.rank >= 1 && myInfo.rank <= 5);
+
+  if (enteredTop5 && helpers && typeof helpers.broadcastMinigameLeaderboard === 'function') {
+    const publicTop5 = {
+      skip: (board.top5.skip || []).map(({ isMe, ...rest }) => rest),
+      marsh: (board.top5.marsh || []).map(({ isMe, ...rest }) => rest),
+      jelly: (board.top5.jelly || []).map(({ isMe, ...rest }) => rest)
+    };
+    const publicPayload = {
+      top5: publicTop5,
+      champions: board.champions,
+      banner: {
+        gameKind,
+        rank: myInfo.rank,
+        nickname,
+        bestScore: score,
+        at: now
+      }
+    };
+    try {
+      await helpers.broadcastMinigameLeaderboard(publicPayload);
+    } catch (e) {}
+  }
+
+  return Response.json({
+    ok: true,
+    gameKind,
+    score,
+    prevBestScore,
+    isNewPersonalBest,
+    enteredTop5,
+    rank: myInfo ? myInfo.rank : null,
+    top5: board.top5,
+    champions: board.champions,
+    myBest: board.myBest
+  }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
+}
+
 async function handleGetBeachRecords(request, env, cors) {
   const dateKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const fallback = { ok: true, dateKey, skipCombo: 5, skipName: '', marshLevel: 5, marshName: '' };
@@ -5820,6 +6043,8 @@ export async function handleAuthRoutes(request, env, helpers) {
     path === '/api/beach-records' ||
     path === '/api/rider/leaderboard' ||
     path === '/api/rider/record' ||
+    path === '/api/minigames/leaderboard' ||
+    path === '/api/minigames/record' ||
     path === '/api/main-beach-layout' ||
     path === '/api/inquiry' ||
     path === '/api/fortune-card' ||
@@ -5898,6 +6123,9 @@ export async function handleAuthRoutes(request, env, helpers) {
     if (path === '/api/rider/leaderboard' && request.method === 'GET') {
       return handleGetRiderLeaderboard(request, env, cors);
     }
+    if (path === '/api/minigames/leaderboard' && request.method === 'GET') {
+      return handleGetMinigameLeaderboard(request, env, cors);
+    }
     if (path === '/api/sanctuaries' && request.method === 'GET') {
       return handleGetSanctuaries(request, env, cors);
     }
@@ -5922,6 +6150,9 @@ export async function handleAuthRoutes(request, env, helpers) {
     }
     if (path === '/api/rider/record' && request.method === 'POST') {
       return handlePostRiderRecord(request, env, cors, helpers);
+    }
+    if (path === '/api/minigames/record' && request.method === 'POST') {
+      return handlePostMinigameRecord(request, env, cors, helpers);
     }
     return Response.json({ ok: false, error: 'method' }, { status: 405, headers: cors });
   }
