@@ -525,13 +525,6 @@ function _markSharedEntries(entries) {
   return entries;
 }
 
-function _isMobileCharacterPerf() {
-  const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1024;
-  if (vw <= 900) return true;
-  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-}
-
 function _collectActiveFaceMatsAndTexs(extraChar) {
   const inUseMats = new Set();
   const inUseTexs = new Set();

@@ -689,7 +689,6 @@ class IslandOceanWorld {
     this.cocoQuestOtter = null;
     this.lanternShopStall = null;
     this.jellyfishTrampoline = null;
-    this.skyStarCloud = null;
     this.droppedShells = [];
     this.droppedShellGroup = new window.THREE.Group();
     this.publicSpaceGroup.add(this.droppedShellGroup);
@@ -4959,60 +4958,6 @@ class IslandOceanWorld {
     geo.userData = Object.assign({}, geo.userData, { sharedResource: true });
     this[cacheKey] = geo;
     return geo;
-  }
-
-  _getShellLetterScallopTexture() {
-    if (this._shellLetterScallopTexV2) return this._shellLetterScallopTexV2;
-    this._shellLetterScallopTexV2 = window.Game.createBakedTexture(512, 512, (ctx, w, h) => {
-      // vTex = u (y = 0: 앞테두리 #f0f9ff -> 중앙 #bae6fd -> y = h: 경첩부 #7dd3fc)
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0.00, '#f0f9ff');
-      grad.addColorStop(0.46, '#bae6fd');
-      grad.addColorStop(1.00, '#7dd3fc');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      // 9줄 방사형 부채살 명암 (산: 진주 화이트 하이라이트, 골: 맑은 하늘청색 음영)
-      ctx.save();
-      for (let x = 0; x < w; x += 2) {
-        const wave = Math.cos((x / w) * Math.PI * 18);
-        ctx.globalAlpha = Math.pow(Math.abs(wave), 0.85);
-        ctx.fillStyle = wave >= 0 ? 'rgba(255, 255, 255, 0.68)' : 'rgba(38, 136, 214, 0.30)';
-        ctx.fillRect(x, 0, 2, h);
-      }
-      ctx.restore();
-
-      // 조개 동심원 성장 나이테 곡선 8줄
-      for (let ring = 1; ring <= 8; ring++) {
-        const ry = (ring / 9) * h;
-        const frontRatio = 1 - ring / 9;
-        const amp = 2.2 + frontRatio * 3.8;
-
-        ctx.strokeStyle = 'rgba(45, 142, 220, 0.20)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        for (let x = 0; x <= w; x += 6) {
-          const waveY = ry + 1.5 + Math.cos((x / w) * Math.PI * 18) * amp;
-          if (x === 0) ctx.moveTo(x, waveY);
-          else ctx.lineTo(x, waveY);
-        }
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        for (let x = 0; x <= w; x += 6) {
-          const waveY = ry + Math.cos((x / w) * Math.PI * 18) * amp;
-          if (x === 0) ctx.moveTo(x, waveY);
-          else ctx.lineTo(x, waveY);
-        }
-        ctx.stroke();
-      }
-    });
-    if (this._shellLetterScallopTexV2) {
-      this._shellLetterScallopTexV2.userData = Object.assign({}, this._shellLetterScallopTexV2.userData, { sharedResource: true });
-    }
-    return this._shellLetterScallopTexV2;
   }
 
   applyShellLetterReadPose(meshRoot, isRead = false) {
@@ -10451,11 +10396,10 @@ class IslandOceanWorld {
     return false;
   }
 
-  // [개발계 선적용] 메인 해변 앞바다 3D 다인승 '대왕 분홍 해파리 트램펄린' & 상공 28m '황금 별구름'
+  // 메인 해변 앞바다 3D 다인승 '대왕 분홍 해파리 트램펄린'
   _buildJellyfishTrampoline() {
     if (!this._isJellyfishTrampolineFeatureOn()) {
       this.jellyfishTrampoline = null;
-      this.skyStarCloud = null;
       return;
     }
     const THREE = window.THREE;
@@ -10716,9 +10660,6 @@ class IslandOceanWorld {
       timingActive: false,
       timingStage: 1
     };
-
-    // 상공 28m 구름 별 제거: 하늘 시야를 시원하게 비우고 불필요한 드로우콜 절감
-    this.skyStarCloud = null;
   }
 
   moveJellyfishTrampoline(nx, nz, rotY = 0, hoverLift = 0) {
@@ -10770,14 +10711,6 @@ class IslandOceanWorld {
         s.worldZ = wz;
         s.faceAngle = Math.atan2(jf.dismountPos.x - wx, jf.dismountPos.z - wz);
       }
-    }
-
-    // 상공 28m 황금 별구름도 해파리 정중앙 위로 동기화 이동
-    if (this.skyStarCloud && this.skyStarCloud.group) {
-      this.skyStarCloud.x = nx;
-      this.skyStarCloud.z = nz;
-      this.skyStarCloud.group.position.x = nx;
-      this.skyStarCloud.group.position.z = nz;
     }
 
     if (typeof jf.rootGroup.updateMatrixWorld === 'function') {
@@ -27920,9 +27853,6 @@ class IslandOceanWorld {
       }
       if (this.jellyfishTrampoline && this.jellyfishTrampoline.rootGroup) {
         pubSkip.add(this.jellyfishTrampoline.rootGroup);
-      }
-      if (this.skyStarCloud && this.skyStarCloud.group) {
-        pubSkip.add(this.skyStarCloud.group);
       }
       if (this.blueTearsPoints) {
         pubSkip.add(this.blueTearsPoints);

@@ -23,7 +23,6 @@
     'Spacing Out': 2
   };
 
-  const STORAGE_KEY_SKIP_DAILY = 'mulseom_stone_skip_daily_v2';
   const STORAGE_KEY_KNOWN_SHELL_LIKES = 'mulseom_last_known_shell_likes_v1';
   const STORAGE_KEY_DAILY_REWARD = 'mulseom_ocean_lounge_daily_reward_v1';
   const DAILY_REWARD_CAP = 20;
@@ -99,11 +98,7 @@
     // 로그아웃 잔상 다이버 3D 캐릭터 스폰 완전 비활성화 (항상 빈 배열 유지)
     ghostDivers: [],
 
-    // 오늘 내 물수제비 최고 연타 기록 & 3D 조약돌 물수제비 상태
-    myDailyBestCombo: {
-      dateKey: '',
-      bestCombo: 0
-    },
+    // 3D 조약돌 물수제비 상태
     _barEl: null,
     _lastShouldShowBar: null,
     _pebbleBakedTex: null,
@@ -149,7 +144,6 @@
       if (!app) return;
       this.app = app;
       this._parseSeatUrlIntent();
-      this._loadMyDailySkipBest();
       this._getSyncedDailyRewardState();
       this._clearAllGhostDivers();
       this._ensureDOM();
@@ -191,34 +185,6 @@
         if (window.history && typeof window.history.replaceState === 'function') {
           window.history.replaceState(null, '', nextUrl);
         }
-      } catch (e) {}
-    },
-
-    _loadMyDailySkipBest() {
-      const todayKey = getKstDateKey();
-      this.myDailyBestCombo = {
-        dateKey: todayKey,
-        bestCombo: 0,
-        savedAt: 0
-      };
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_SKIP_DAILY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.dateKey === todayKey && Number(parsed.bestCombo) > 0) {
-            this.myDailyBestCombo.bestCombo = Math.max(0, Math.floor(Number(parsed.bestCombo) || 0));
-            this.myDailyBestCombo.savedAt = Number(parsed.savedAt) || Date.now();
-          }
-        }
-      } catch (e) {}
-      if (this.myDailyBestCombo.bestCombo >= 1 && this.app && typeof this.app.initLocalSkipRecordFromStorage === 'function') {
-        this.app.initLocalSkipRecordFromStorage(this.myDailyBestCombo.bestCombo, todayKey, this.myDailyBestCombo.savedAt);
-      }
-    },
-
-    _saveMyDailySkipBest() {
-      try {
-        localStorage.setItem(STORAGE_KEY_SKIP_DAILY, JSON.stringify(this.myDailyBestCombo));
       } catch (e) {}
     },
 
@@ -1864,60 +1830,28 @@
         if (typeof app.addTreasure === 'function') {
           app.addTreasure('starsand', rewardStarsand, true);
         }
-
-        const beachBestBefore = Math.max(5, Math.floor(Number(app.beachDailyRecords && app.beachDailyRecords.skipCombo) || 5));
-        const isNewBeachRecord = finalCombo > beachBestBefore;
-        if (isNewBeachRecord && typeof app._reportBeachDailyRecord === 'function') {
-          app._reportBeachDailyRecord('skip', finalCombo);
-        }
         if (finalCombo >= 2 && typeof app.triggerMyFishLoungeCheerAndGrowth === 'function') {
           app.triggerMyFishLoungeCheerAndGrowth('skip_done', finalCombo);
         }
-
-        const todayKey = getKstDateKey();
-        if (this.myDailyBestCombo.dateKey !== todayKey) {
-          this._loadMyDailySkipBest();
+        if (typeof app.reportLocalSkipCombo === 'function') {
+          app.reportLocalSkipCombo(finalCombo);
         }
-        const isNewPersonalBest = finalCombo > this.myDailyBestCombo.bestCombo;
-        if (isNewPersonalBest) {
-          this.myDailyBestCombo.dateKey = todayKey;
-          this.myDailyBestCombo.bestCombo = finalCombo;
-          this.myDailyBestCombo.savedAt = Date.now();
-          this._saveMyDailySkipBest();
-          this._syncSkipBtnLabelText();
-        }
-        const crowned = typeof app.reportLocalSkipCombo === 'function'
-          ? app.reportLocalSkipCombo(finalCombo)
-          : false;
         if (typeof app.submitMinigameRecord === 'function') {
           app.submitMinigameRecord('skip', finalCombo);
         }
-        if (isNewBeachRecord && !crowned) {
-          if (app.creaturesMgr && typeof app.creaturesMgr.spawnHeartBubbles === 'function' && app.playerPos) {
-            app.creaturesMgr.spawnHeartBubbles(app.playerPos, 10, true);
-          }
-          app.showToast(
-            '',
-            isEn
-              ? `New Beach Record Today: ${finalCombo} Hits! (Starsand +${rewardStarsand})`
-              : (isJa
-                ? `今日のビーチ水切り新記録達成！（${finalCombo}連打 · 星の砂 +${rewardStarsand}）`
-                : `오늘의 해변 물수제비 신기록 달성! (${finalCombo}연타 · 별모래 +${rewardStarsand})`),
-            '',
-            4200
-          );
-        } else if (isNewPersonalBest && !crowned) {
-          app.showToast(
-            '',
-            isEn
-              ? `New personal best today: ${finalCombo} Hits! (Starsand +${rewardStarsand})`
-              : (isJa
-                ? `今日の水切り自己ベスト更新！ (${finalCombo}連打 · 星の砂 +${rewardStarsand})`
-                : `오늘 내 물수제비 최고 기록 경신! (${finalCombo}연타 · 별모래 +${rewardStarsand})`),
-            '',
-            3400
-          );
+        if (finalCombo >= 5 && app.creaturesMgr && typeof app.creaturesMgr.spawnHeartBubbles === 'function' && app.playerPos) {
+          app.creaturesMgr.spawnHeartBubbles(app.playerPos, 10, true);
         }
+        app.showToast(
+          '',
+          isEn
+            ? `Stone Skip ${finalCombo} Hits! (Starsand +${rewardStarsand})`
+            : (isJa
+              ? `水切り ${finalCombo}連打！（星の砂 +${rewardStarsand}）`
+              : `물수제비 ${finalCombo}연타! (별모래 +${rewardStarsand})`),
+          '',
+          3000
+        );
       }
 
       if (this.activeStatusText && this.isSeatedInLounge()) {
