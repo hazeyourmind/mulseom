@@ -12,7 +12,8 @@
 import {
   listUserInquiriesInDb,
   updateUserInquiryStatusInDb,
-  deleteUserInquiryInDb
+  deleteUserInquiryInDb,
+  isOAuthInflowRef
 } from './auth.js';
 
 const FORBIDDEN_SQL_KEYWORDS =
@@ -44,6 +45,20 @@ const RETENTION_HOOK_KEYS = new Set([
   'pwa_prompt_accept',
   'pwa_launch'
 ]);
+const POPUP_RIDER_AUX_KEYS = new Set([
+  'news_popup_shown',
+  'news_cta_click',
+  'news_hide_today',
+  'rider_guest_prompt',
+  'rider_guest_login',
+  'rider_lobby_open',
+  'rider_no_adult',
+  'rider_race_std',
+  'rider_race_tuned',
+  'rider_finish',
+  'rider_finish_std',
+  'rider_finish_tuned'
+]);
 const BOOT_ENV_ORDER = [
   'desktop',
   'ios_safari',
@@ -58,6 +73,143 @@ const BOOT_ENV_ORDER = [
   'pwa',
   'other'
 ];
+
+// 외부 홍보 사이트·SNS·인앱 유입 경로를 표준 채널 단위로 분류·통합
+function classifyInflowChannel(rawRef, fallbackRef = '') {
+  const cleanRaw = String(rawRef || '').trim().toLowerCase() || 'direct';
+  const cleanFb = String(fallbackRef || '').trim().toLowerCase();
+  const effRef = isOAuthInflowRef(cleanRaw)
+    ? (cleanFb && !isOAuthInflowRef(cleanFb) ? cleanFb : 'direct')
+    : cleanRaw;
+
+  if (
+    effRef === 'banggooso' ||
+    effRef === 'inapp:banggooso' ||
+    /^site:(?:[a-z0-9-]+\.)*(?:banggooso\.com|metavv\.com)$/.test(effRef)
+  ) {
+    return { key: 'banggooso', label: '🧪 방구석연구소', priority: 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'vibe-chart' ||
+    effRef === 'vibechart' ||
+    /^site:(?:[a-z0-9-]+\.)*vibe-chart\.app$/.test(effRef)
+  ) {
+    return { key: 'vibe_chart', label: '📊 바이브차트 (vibe-chart.app)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'playinit' || /^site:(?:[a-z0-9-]+\.)*playinit\.net$/.test(effRef)) {
+    return { key: 'playinit', label: '🎮 플레이이닛 (playinit.net)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'metatrip' || /^site:(?:[a-z0-9-]+\.)*metatrip\.net$/.test(effRef)) {
+    return { key: 'metatrip', label: '🏝️ 메타트립 (metatrip.net)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'mugen' || /^site:(?:[a-z0-9-]+\.)*freegame-mugen\.jp$/.test(effRef)) {
+    return { key: 'freegame_mugen', label: '🕹️ 프리게임 무겐 (일본)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'ruliweb' || /^site:(?:[a-z0-9-]+\.)*ruliweb\.com$/.test(effRef)) {
+    return { key: 'ruliweb', label: '🎯 루리웹 (ruliweb.com)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'itch' || /^site:(?:[a-z0-9-]+\.)*(?:itch\.io|itch\.zone)$/.test(effRef)) {
+    return { key: 'itch', label: '🕹️ itch.io', priority: 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'ig' ||
+    effRef === 'insta' ||
+    effRef === 'instagram' ||
+    effRef === 'inapp:ig' ||
+    /^site:(?:[a-z0-9-]+\.)*instagram\.com$/.test(effRef)
+  ) {
+    return { key: 'instagram', label: '📸 인스타그램', priority: effRef === 'inapp:ig' ? 2 : 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'threads' ||
+    effRef === 'inapp:threads' ||
+    /^site:(?:[a-z0-9-]+\.)*threads\.(?:com|net)$/.test(effRef)
+  ) {
+    return { key: 'threads', label: '🧵 스레드 (Threads)', priority: effRef === 'inapp:threads' ? 2 : 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'x' ||
+    effRef === 'twitter' ||
+    /^site:(?:t\.co|(?:[a-z0-9-]+\.)*(?:x\.com|twitter\.com))$/.test(effRef)
+  ) {
+    return { key: 'x_twitter', label: '🐦 X (트위터)', priority: 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'fb' ||
+    effRef === 'facebook' ||
+    effRef === 'inapp:fb' ||
+    /^site:(?:[a-z0-9-]+\.)*facebook\.com$/.test(effRef)
+  ) {
+    return { key: 'facebook', label: '📘 페이스북', priority: effRef === 'inapp:fb' ? 2 : 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'kakao' ||
+    effRef === 'inapp:kakao' ||
+    /^site:(?:[a-z0-9-]+\.)*kakao\.com$/.test(effRef)
+  ) {
+    return { key: 'kakao', label: '💬 카카오톡 공유·인앱', priority: 2, rawRef: effRef };
+  }
+  if (/^site:(?:m\.)?search\.naver\.com$/.test(effRef)) {
+    return { key: 'naver_search', label: '🔎 네이버 검색', priority: 3, rawRef: effRef };
+  }
+  if (/^site:(?:m\.)?(?:blog|cafe|post)\.naver\.com$/.test(effRef)) {
+    return { key: 'naver_community', label: '📝 네이버 블로그·카페', priority: 3, rawRef: effRef };
+  }
+  if (
+    effRef === 'naver' ||
+    effRef === 'inapp:naver' ||
+    /^site:(?:m\.)?naver\.com$/.test(effRef)
+  ) {
+    return { key: 'naver_app', label: '🟢 네이버 앱·포털', priority: 2, rawRef: effRef };
+  }
+  if (
+    effRef === 'google' ||
+    /^site:(?:[a-z0-9-]+\.)*google\.(?:com|co\.kr|co\.jp)$/.test(effRef)
+  ) {
+    return { key: 'google_search', label: '🔎 구글 검색', priority: 3, rawRef: effRef };
+  }
+  if (/^site:(?:[a-z0-9-]+\.)*bing\.com$/.test(effRef)) {
+    return { key: 'bing_search', label: '🔎 Bing 검색', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'dc' || effRef === 'dcinside' || /^site:(?:[a-z0-9-]+\.)*dcinside\.com$/.test(effRef)) {
+    return { key: 'dcinside', label: '💬 디시인사이드', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'everytime' || effRef === 'eta' || /^site:(?:[a-z0-9-]+\.)*everytime\.kr$/.test(effRef)) {
+    return { key: 'everytime', label: '🎓 에브리타임', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'line' || effRef === 'inapp:line') {
+    return { key: 'line', label: '💚 라인 (LINE)', priority: 2, rawRef: effRef };
+  }
+  if (effRef === 'ad_video_ko') {
+    return { key: 'ad_video_ko', label: '🎬 영상광고 (한국)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'ad_video_ja') {
+    return { key: 'ad_video_ja', label: '🎬 영상광고 (일본)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'ad_video_en') {
+    return { key: 'ad_video_en', label: '🎬 영상광고 (영어)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'seo_asmr') {
+    return { key: 'seo_asmr', label: '🔎 검색 유입 (ASMR)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'seo_guide') {
+    return { key: 'seo_guide', label: '🔎 검색 유입 (가이드)', priority: 3, rawRef: effRef };
+  }
+  if (effRef === 'pwa') {
+    return { key: 'pwa', label: '📲 설치형 앱 (PWA)', priority: 2, rawRef: effRef };
+  }
+  if (effRef === 'inapp:other') {
+    return { key: 'inapp_other', label: '📱 기타 앱 웹뷰 (리퍼러 없음)', priority: 2, rawRef: effRef };
+  }
+  if (effRef === 'direct') {
+    return { key: 'direct', label: '🌐 직접 유입 (리퍼러 없음)', priority: 1, rawRef: effRef };
+  }
+  if (effRef.startsWith('site:')) {
+    const host = effRef.slice(5);
+    return { key: effRef, label: `🔗 ${host}`, priority: 3, rawRef: effRef };
+  }
+  return { key: effRef, label: `🏷️ ${effRef}`, priority: 3, rawRef: effRef };
+}
 
 // 비밀번호 무차별 대입(Brute-force) 방지용 인메모리 실패 카운터
 const _authFailMap = new Map();
@@ -580,10 +732,13 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           COALESCE(dv.last_action, '') AS lastAction,
           COALESCE(dv.activity_summary, '') AS activitySummary,
           COALESCE(dv.device_env, '') AS deviceEnv,
-          COALESCE(dv.load_ms, 0) AS loadMs
+          COALESCE(dv.load_ms, 0) AS loadMs,
+          COALESCE(vi_rec.session_ref, '') AS inflowSessionRef,
+          COALESCE(vi_rec.first_ref, '') AS inflowFirstRef
         FROM daily_visitors dv
         ${JOIN_LINKS_SQL}
         LEFT JOIN users u_link ON u_link.id = COALESCE(NULLIF(dv.user_id, ''), vil.linked_user_id)
+        LEFT JOIN visit_inflow vi_rec ON vi_rec.date_key = dv.date_key AND vi_rec.visitor_key = dv.visit_token
         WHERE ${ADMIN_FILTER_DV} AND COALESCE(u_link.is_admin, 0) = 0 AND dv.date_key >= ?1 AND dv.date_key <= ?2
         ORDER BY dv.date_key DESC, dv.last_seen_at DESC
         LIMIT 30`,
@@ -597,6 +752,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
     // 1회 스캔된 allUsersCanonRows에서 전체 누적(All-time) + 조회 구간(Period) 지표 정확히 산출
     // -----------------------------------------------------------------------
     const firstEverDateByCanon = new Map();
+    const canonUserSummaryMap = new Map();
     let allTimeUniqueVisitors = 0;
     let allTimeTotalVisits = 0;
     let allTimeMemberUniqueVisitors = 0;
@@ -636,6 +792,13 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       const pRows = Number(u.periodRowCount) || 0;
 
       if (cKey && firstDate) firstEverDateByCanon.set(cKey, firstDate);
+      if (cKey) {
+        canonUserSummaryMap.set(cKey, {
+          isMember: isMem,
+          isReturnedEver: Boolean(firstDate && lastDate && firstDate < lastDate),
+          everSessions: everSess
+        });
+      }
 
       allTimeUniqueVisitors += 1;
       allTimeTotalVisits += everSess;
@@ -899,78 +1062,270 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
       });
     }
 
-    const recentVisitorActivities = (Array.isArray(recentVisitorActivityRows) ? recentVisitorActivityRows : []).map(r => ({
-      dateKey: String(r.dateKey || ''),
-      visitToken: String(r.visitToken || '').slice(0, 10),
-      lastSeenAt: Number(r.lastSeenAt) || 0,
-      room: String(r.room || 'island-1'),
-      nickname: String(r.nickname || '').trim() || '바다 여행자',
-      isMember: Number(r.isMember) === 1,
-      isLoggedInMember: Number(r.isLoggedInMember) === 1,
-      linkedMemberNickname: String(r.linkedMemberNickname || '').trim(),
-      staySec: Math.max(0, Number(r.staySec) || 0),
-      sessionCount: Math.max(1, Number(r.sessionCount) || 1),
-      lastAction: String(r.lastAction || ''),
-      activitySummary: String(r.activitySummary || ''),
-      deviceEnv: String(r.deviceEnv || ''),
-      loadMs: Math.max(0, Number(r.loadMs) || 0)
-    }));
+    const recentVisitorActivities = (Array.isArray(recentVisitorActivityRows) ? recentVisitorActivityRows : []).map(r => {
+      const hasInflow = Boolean(r.inflowSessionRef || r.inflowFirstRef);
+      const inflowCh = hasInflow
+        ? classifyInflowChannel(r.inflowSessionRef || r.inflowFirstRef, r.inflowFirstRef)
+        : null;
+      return {
+        dateKey: String(r.dateKey || ''),
+        visitToken: String(r.visitToken || '').slice(0, 10),
+        lastSeenAt: Number(r.lastSeenAt) || 0,
+        room: String(r.room || 'island-1'),
+        nickname: String(r.nickname || '').trim() || '바다 여행자',
+        isMember: Number(r.isMember) === 1,
+        isLoggedInMember: Number(r.isLoggedInMember) === 1,
+        linkedMemberNickname: String(r.linkedMemberNickname || '').trim(),
+        staySec: Math.max(0, Number(r.staySec) || 0),
+        sessionCount: Math.max(1, Number(r.sessionCount) || 1),
+        lastAction: String(r.lastAction || ''),
+        activitySummary: String(r.activitySummary || ''),
+        deviceEnv: String(r.deviceEnv || ''),
+        loadMs: Math.max(0, Number(r.loadMs) || 0),
+        inflowKey: inflowCh ? inflowCh.key : '',
+        inflowLabel: inflowCh ? inflowCh.label : ''
+      };
+    });
 
-    // 홍보 채널별 유입 경로 (visit_inflow) — 채널별 체류·몰입·회원 전환율까지 함께 산출
-    let inflowSources = { status: 'not_collected', bySessionRef: [], byFirstRef: [], totalVisitors: 0 };
+    // 홍보 채널별 유입 경로 (visit_inflow) — 통합 채널별 코호트 성적표(이탈·몰입·재방문·회원전환) + 당일 원본 경로 동시 산출
+    let inflowSources = {
+      status: 'not_collected',
+      byChannelCohort: [],
+      bySessionRef: [],
+      byFirstRef: [],
+      totalCohortUsers: 0,
+      totalVisitors: 0
+    };
     try {
-      const [bySession, byFirst] = await Promise.all([
-        roDb.all(
-          `SELECT
-             vi.session_ref AS ref,
-             COUNT(*) AS visitors,
-             SUM(CASE WHEN dv.date_key IS NOT NULL THEN 1 ELSE 0 END) AS matchedCnt,
-             SUM(CASE WHEN COALESCE(dv.is_member, 0) = 1 THEN 1 ELSE 0 END) AS members,
-             SUM(CASE WHEN dv.date_key IS NOT NULL AND (${EFF_STAY_EXPR}) < 15 THEN 1 ELSE 0 END) AS under15s,
-             SUM(CASE WHEN dv.date_key IS NOT NULL AND (${EFF_STAY_EXPR}) >= 180 THEN 1 ELSE 0 END) AS over3m,
-             ROUND(AVG(CASE WHEN dv.date_key IS NOT NULL THEN (${EFF_STAY_EXPR}) END)) AS avgStaySec
-           FROM visit_inflow vi
-           LEFT JOIN daily_visitors dv
-             ON dv.date_key = vi.date_key AND dv.visit_token = vi.visitor_key
-           WHERE COALESCE(vi.is_admin, 0) = 0 AND vi.date_key >= ?1 AND vi.date_key <= ?2
-           GROUP BY vi.session_ref ORDER BY visitors DESC LIMIT 30`,
-          [startDateKey, todayKey]
-        ),
-        roDb.all(
-          `SELECT first_ref AS ref, COUNT(DISTINCT visitor_key) AS visitors
-           FROM visit_inflow
-           WHERE COALESCE(is_admin, 0) = 0 AND date_key >= ?1 AND date_key <= ?2
-           GROUP BY first_ref ORDER BY visitors DESC LIMIT 30`,
-          [startDateKey, todayKey]
-        )
-      ]);
-      const sessionList = (Array.isArray(bySession) ? bySession : []).map(r => {
-        const visitors = Math.max(0, Number(r.visitors) || 0);
-        const matched = Math.max(0, Number(r.matchedCnt) || 0);
-        const members = Math.max(0, Number(r.members) || 0);
-        const under15s = Math.max(0, Number(r.under15s) || 0);
-        const over3m = Math.max(0, Number(r.over3m) || 0);
-        const denom = matched > 0 ? matched : visitors;
-        return {
-          ref: String(r.ref || 'direct'),
-          visitors,
-          members,
-          under15s,
-          over3m,
-          over3mPct: denom > 0 ? Math.round((over3m / denom) * 1000) / 10 : 0,
-          avgStaySec: Math.max(0, Math.round(Number(r.avgStaySec) || 0))
-        };
-      });
-      const firstList = (Array.isArray(byFirst) ? byFirst : []).map(r => ({
-        ref: String(r.ref || 'direct'),
-        visitors: Math.max(0, Number(r.visitors) || 0)
-      }));
+      const inflowDetailRows = await roDb.all(
+        `SELECT
+           vi.date_key AS dateKey,
+           vi.visitor_key AS visitorKey,
+           vi.first_ref AS firstRef,
+           vi.session_ref AS sessionRef,
+           CASE
+             WHEN vi.visitor_key LIKE 'u:%' THEN vi.visitor_key
+             WHEN COALESCE(dv.user_id, '') != '' THEN 'u:' || dv.user_id
+             WHEN COALESCE(vil_vi.linked_user_id, '') != '' THEN 'u:' || vil_vi.linked_user_id
+             ELSE vi.visitor_key
+           END AS canonKey,
+           CASE
+             WHEN vi.visitor_key LIKE 'u:%' OR COALESCE(dv.is_member, 0) = 1 OR COALESCE(dv.user_id, '') != '' OR COALESCE(vil_vi.linked_user_id, '') != '' THEN 1
+             ELSE 0
+           END AS effMember,
+           CASE WHEN dv.date_key IS NOT NULL THEN 1 ELSE 0 END AS hasDv,
+           CASE WHEN dv.date_key IS NOT NULL THEN (${EFF_STAY_EXPR}) ELSE 0 END AS dayStaySec
+         FROM visit_inflow vi
+         LEFT JOIN daily_visitors dv
+           ON dv.date_key = vi.date_key AND dv.visit_token = vi.visitor_key
+         LEFT JOIN (
+           SELECT anonymous_id, MIN(user_id) AS linked_user_id
+           FROM visitor_identity_links
+           GROUP BY anonymous_id
+           HAVING COUNT(DISTINCT user_id) = 1
+         ) vil_vi ON vi.visitor_key LIKE 'a:%' AND vil_vi.anonymous_id = SUBSTR(vi.visitor_key, 3)
+         LEFT JOIN users u_adm ON u_adm.id = CASE
+           WHEN vi.visitor_key LIKE 'u:%' THEN SUBSTR(vi.visitor_key, 3)
+           WHEN COALESCE(dv.user_id, '') != '' THEN dv.user_id
+           ELSE COALESCE(vil_vi.linked_user_id, '')
+         END
+         WHERE COALESCE(vi.is_admin, 0) = 0
+           AND COALESCE(dv.is_admin, 0) = 0
+           AND COALESCE(u_adm.is_admin, 0) = 0
+           AND vi.date_key >= ?1 AND vi.date_key <= ?2`,
+        [startDateKey, todayKey]
+      );
+
+      const userCohortMap = new Map();
+      const dayCanonSessionMap = new Map();
+      const firstRefRawMap = new Map();
+
+      for (const r of Array.isArray(inflowDetailRows) ? inflowDetailRows : []) {
+        const dKey = String(r.dateKey || '');
+        const cKey = String(r.canonKey || r.visitorKey || '');
+        if (!dKey || !cKey) continue;
+
+        const firstCh = classifyInflowChannel(r.firstRef, r.sessionRef);
+        const sessCh = classifyInflowChannel(r.sessionRef, r.firstRef);
+        const staySec = Math.max(0, Math.round(Number(r.dayStaySec) || 0));
+        const hasDv = Number(r.hasDv) === 1;
+        const canonMeta = canonUserSummaryMap.get(cKey);
+        const isMem = Number(r.effMember) === 1 || Boolean(canonMeta && canonMeta.isMember);
+
+        // 1) 통합 이용자(canonKey)별 최초 유입 코호트 병합
+        let uEntry = userCohortMap.get(cKey);
+        if (!uEntry) {
+          uEntry = {
+            canonKey: cKey,
+            bestFirstCh: firstCh,
+            earliestDate: dKey,
+            isMember: isMem,
+            isReturnedEver: Boolean(canonMeta && canonMeta.isReturnedEver),
+            stayByDate: new Map(),
+            hasMatchedDv: hasDv
+          };
+          userCohortMap.set(cKey, uEntry);
+        } else {
+          if (isMem) uEntry.isMember = true;
+          if (hasDv) uEntry.hasMatchedDv = true;
+          if (
+            firstCh.priority > uEntry.bestFirstCh.priority ||
+            (firstCh.priority === uEntry.bestFirstCh.priority && dKey < uEntry.earliestDate)
+          ) {
+            uEntry.bestFirstCh = firstCh;
+            uEntry.earliestDate = dKey;
+          }
+        }
+        const prevDayStay = uEntry.stayByDate.get(dKey) || 0;
+        uEntry.stayByDate.set(dKey, Math.min(86400, prevDayStay + staySec));
+
+        // 2) 일자×이용자별 당일 세션 유입 경로 병합 (동일인 비회원→로그인 전환 중복 방지)
+        const dayKey = `${dKey}|${cKey}`;
+        const prevDaySess = dayCanonSessionMap.get(dayKey);
+        if (!prevDaySess) {
+          dayCanonSessionMap.set(dayKey, {
+            sessCh,
+            isMember: isMem,
+            hasDv,
+            staySec
+          });
+        } else {
+          if (isMem) prevDaySess.isMember = true;
+          if (hasDv) prevDaySess.hasDv = true;
+          prevDaySess.staySec = Math.min(86400, prevDaySess.staySec + staySec);
+          if (sessCh.priority > prevDaySess.sessCh.priority) {
+            prevDaySess.sessCh = sessCh;
+          }
+        }
+      }
+
+      // 통합 채널별 코호트 성적표 집계
+      const cohortGroupMap = new Map();
+      for (const u of userCohortMap.values()) {
+        const ch = u.bestFirstCh;
+        let totalStaySec = 0;
+        let maxDayStaySec = 0;
+        for (const s of u.stayByDate.values()) {
+          totalStaySec += s;
+          if (s > maxDayStaySec) maxDayStaySec = s;
+        }
+        const isReturned = u.stayByDate.size >= 2 || u.isReturnedEver;
+        const isBounce15s = u.hasMatchedDv && maxDayStaySec < 15 && totalStaySec < 15;
+        const isEngaged3m = maxDayStaySec >= 180 || totalStaySec >= 180;
+
+        firstRefRawMap.set(ch.rawRef, (firstRefRawMap.get(ch.rawRef) || 0) + 1);
+
+        let grp = cohortGroupMap.get(ch.key);
+        if (!grp) {
+          grp = {
+            key: ch.key,
+            label: ch.label,
+            users: 0,
+            matchedUsers: 0,
+            bounce15s: 0,
+            engaged3m: 0,
+            totalStaySec: 0,
+            returnedUsers: 0,
+            members: 0,
+            rawCounts: new Map()
+          };
+          cohortGroupMap.set(ch.key, grp);
+        }
+        grp.users += 1;
+        if (u.hasMatchedDv) grp.matchedUsers += 1;
+        if (isBounce15s) grp.bounce15s += 1;
+        if (isEngaged3m) grp.engaged3m += 1;
+        grp.totalStaySec += totalStaySec;
+        if (isReturned) grp.returnedUsers += 1;
+        if (u.isMember) grp.members += 1;
+        grp.rawCounts.set(ch.rawRef, (grp.rawCounts.get(ch.rawRef) || 0) + 1);
+      }
+
+      const byChannelCohort = Array.from(cohortGroupMap.values())
+        .sort((a, b) => (b.users - a.users) || (b.engaged3m - a.engaged3m) || (b.totalStaySec - a.totalStaySec))
+        .slice(0, 30)
+        .map(g => {
+          const denom = g.matchedUsers > 0 ? g.matchedUsers : g.users;
+          const rawBreakdown = Array.from(g.rawCounts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 4)
+            .map(([ref, count]) => ({ ref, count }));
+          return {
+            key: g.key,
+            label: g.label,
+            users: g.users,
+            bounce15s: g.bounce15s,
+            bouncePct: denom > 0 ? Math.round((g.bounce15s / denom) * 1000) / 10 : 0,
+            engaged3m: g.engaged3m,
+            engaged3mPct: denom > 0 ? Math.round((g.engaged3m / denom) * 1000) / 10 : 0,
+            avgStaySec: denom > 0 ? Math.round(g.totalStaySec / denom) : 0,
+            returnedUsers: g.returnedUsers,
+            returnedPct: g.users > 0 ? Math.round((g.returnedUsers / g.users) * 1000) / 10 : 0,
+            members: g.members,
+            memberPct: g.users > 0 ? Math.round((g.members / g.users) * 1000) / 10 : 0,
+            rawBreakdown
+          };
+        });
+
+      // 당일 방문 원본 경로(session_ref, OAuth 정화 후) 집계
+      const sessionGroupMap = new Map();
+      for (const item of dayCanonSessionMap.values()) {
+        const ref = item.sessCh.rawRef;
+        let sg = sessionGroupMap.get(ref);
+        if (!sg) {
+          sg = {
+            ref,
+            label: item.sessCh.label,
+            visitors: 0,
+            matchedCnt: 0,
+            members: 0,
+            under15s: 0,
+            over3m: 0,
+            staySum: 0
+          };
+          sessionGroupMap.set(ref, sg);
+        }
+        sg.visitors += 1;
+        if (item.hasDv) {
+          sg.matchedCnt += 1;
+          sg.staySum += item.staySec;
+          if (item.staySec < 15) sg.under15s += 1;
+          if (item.staySec >= 180) sg.over3m += 1;
+        }
+        if (item.isMember) sg.members += 1;
+      }
+
+      const sessionList = Array.from(sessionGroupMap.values())
+        .sort((a, b) => b.visitors - a.visitors)
+        .slice(0, 30)
+        .map(sg => {
+          const denom = sg.matchedCnt > 0 ? sg.matchedCnt : sg.visitors;
+          return {
+            ref: sg.ref,
+            label: sg.label,
+            visitors: sg.visitors,
+            members: sg.members,
+            under15s: sg.under15s,
+            under15sPct: denom > 0 ? Math.round((sg.under15s / denom) * 1000) / 10 : 0,
+            over3m: sg.over3m,
+            over3mPct: denom > 0 ? Math.round((sg.over3m / denom) * 1000) / 10 : 0,
+            avgStaySec: sg.matchedCnt > 0 ? Math.round(sg.staySum / sg.matchedCnt) : 0
+          };
+        });
+
+      const firstList = Array.from(firstRefRawMap.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 30)
+        .map(([ref, visitors]) => ({ ref, visitors }));
+
       inflowSources = {
         status: 'collected',
+        byChannelCohort,
         bySessionRef: sessionList,
         byFirstRef: firstList,
-        totalVisitors: sessionList.reduce((acc, r) => acc + r.visitors, 0),
-        note: 'bySessionRef: 그날 들어온 경로(일자·방문자당 1회) · inapp:*는 리퍼러 없는 인앱 브라우저 자동 분류 · direct = 일반 웹 직접 유입'
+        totalCohortUsers: userCohortMap.size,
+        totalVisitors: dayCanonSessionMap.size,
+        note: '채널별 효과는 최초 유입 사이트 기준 통합 이용자 성적표(소셜 로그인 리다이렉트 자동 보정 · 동일 플랫폼 통합)입니다.'
       };
     } catch (e) {
       // visit_inflow 테이블이 아직 생성되지 않음
@@ -1049,8 +1404,49 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
         humanReplyRatePct: 0
       }
     };
+    let riderPopupFunnel = {
+      status: 'not_collected',
+      popup: {
+        shownUses: 0,
+        shownUsers: 0,
+        ctaUses: 0,
+        ctaUsers: 0,
+        ctaRatePct: 0,
+        hideTodayUses: 0,
+        hideTodayUsers: 0,
+        hideRatePct: 0
+      },
+      rider: {
+        guestPromptUses: 0,
+        guestPromptUsers: 0,
+        guestLoginUses: 0,
+        guestLoginUsers: 0,
+        guestLoginRatePct: 0,
+        lobbyUses: 0,
+        lobbyUsers: 0,
+        noAdultUses: 0,
+        noAdultUsers: 0,
+        raceUses: 0,
+        raceUsers: 0,
+        raceStdUses: 0,
+        raceTunedUses: 0,
+        finishUses: 0,
+        finishUsers: 0,
+        finishStdUses: 0,
+        finishTunedUses: 0,
+        finishRatePct: 0
+      },
+      leaderboard: {
+        standardPlayers: 0,
+        tunedPlayers: 0,
+        uniqueRacersAllTime: 0,
+        periodUpdatedPlayers: 0,
+        standardTop: [],
+        tunedTop: []
+      }
+    };
     try {
-      const [featRows, shellStatsRow] = await Promise.all([
+      const [featRows, shellStatsRow, riderLbRows] = await Promise.all([
         roDb.all(
           `SELECT feature_key AS featureKey, SUM(uses_count) AS uses, SUM(unique_users) AS dailyUsers
            FROM feature_daily_stats
@@ -1073,9 +1469,25 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
            FROM shell_letters_archive a
            WHERE a.hidden = 0 AND a.created_at >= ?1 AND a.created_at <= ?2`,
           [startEpochMs, nowMs]
-        )
+        ),
+        roDb.all(
+          `SELECT
+             rl.mode AS mode,
+             rl.user_id AS userId,
+             rl.nickname AS nickname,
+             rl.fish_name AS fishName,
+             rl.fish_species AS fishSpecies,
+             rl.best_ms AS bestMs,
+             rl.star_hits AS starHits,
+             rl.updated_at AS updatedAt
+           FROM rider_leaderboard rl
+           LEFT JOIN users u ON u.id = rl.user_id
+           WHERE COALESCE(u.is_admin, 0) = 0
+           ORDER BY rl.mode ASC, rl.best_ms ASC, rl.updated_at ASC`
+        ).catch(() => [])
       ]);
       const items = [];
+      const pfMap = new Map();
       const envMap = new Map();
       const abandonBucketKeyMap = {
         'boot_abandon_t:0_3s': 'u0_3s',
@@ -1145,7 +1557,12 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
             }
           } else if (RETENTION_HOOK_KEYS.has(key)) {
             if (uses > 0) bootFunnel.retentionHooks.push({ key, uses, dailyUsers });
+          } else if (POPUP_RIDER_AUX_KEYS.has(key)) {
+            pfMap.set(key, { uses, dailyUsers });
           } else if (!key.startsWith('boot_') && !key.includes(':')) {
+            if (key === 'rider_race') {
+              pfMap.set(key, { uses, dailyUsers });
+            }
             items.push({ featureKey: key, uses, dailyUsers });
           }
         }
@@ -1192,6 +1609,98 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
           humanReplyRatePct
         },
         note: '회원 user_id · 비회원 기기(anonymous_id) 통합 일별 순 사용자 합계 기준 (운영자 제외)'
+      };
+
+      const gPf = k => pfMap.get(k) || { uses: 0, dailyUsers: 0 };
+      const popShown = gPf('news_popup_shown');
+      const popCta = gPf('news_cta_click');
+      const popHide = gPf('news_hide_today');
+      const gPrompt = gPf('rider_guest_prompt');
+      const gLogin = gPf('rider_guest_login');
+      const rLobby = gPf('rider_lobby_open');
+      const rNoAdult = gPf('rider_no_adult');
+      const rRace = gPf('rider_race');
+      const rRaceStd = gPf('rider_race_std');
+      const rRaceTuned = gPf('rider_race_tuned');
+      const rFin = gPf('rider_finish');
+      const rFinStd = gPf('rider_finish_std');
+      const rFinTuned = gPf('rider_finish_tuned');
+
+      const stdAll = [];
+      const tunedAll = [];
+      const uniqueAllTimeSet = new Set();
+      const periodUpdatedSet = new Set();
+      for (const lr of Array.isArray(riderLbRows) ? riderLbRows : []) {
+        const uid = String(lr.userId || '');
+        const mode = lr.mode === 'tuned' ? 'tuned' : (lr.mode === 'standard' ? 'standard' : '');
+        if (!mode) continue;
+        if (uid) uniqueAllTimeSet.add(uid);
+        const updAt = Number(lr.updatedAt) || 0;
+        if (uid && updAt >= startEpochMs && updAt <= nowMs) {
+          periodUpdatedSet.add(uid);
+        }
+        const targetArr = mode === 'tuned' ? tunedAll : stdAll;
+        targetArr.push({
+          rank: targetArr.length + 1,
+          nickname: String(lr.nickname || '윤슬다이버').slice(0, 16),
+          fishName: String(lr.fishName || '단짝물고기').slice(0, 12),
+          fishSpecies: String(lr.fishSpecies || 'shark').slice(0, 16),
+          bestMs: Math.max(0, Math.floor(Number(lr.bestMs) || 0)),
+          updatedAt: updAt
+        });
+      }
+
+      const effRaceUses = Math.max(rRace.uses, rRaceStd.uses + rRaceTuned.uses);
+      const effFinUses = Math.max(rFin.uses, rFinStd.uses + rFinTuned.uses);
+
+      riderPopupFunnel = {
+        status: 'collected',
+        popup: {
+          shownUses: popShown.uses,
+          shownUsers: popShown.dailyUsers,
+          ctaUses: popCta.uses,
+          ctaUsers: popCta.dailyUsers,
+          ctaRatePct: popShown.dailyUsers > 0
+            ? Math.round((Math.min(popCta.dailyUsers, popShown.dailyUsers) / popShown.dailyUsers) * 1000) / 10
+            : 0,
+          hideTodayUses: popHide.uses,
+          hideTodayUsers: popHide.dailyUsers,
+          hideRatePct: popShown.dailyUsers > 0
+            ? Math.round((Math.min(popHide.dailyUsers, popShown.dailyUsers) / popShown.dailyUsers) * 1000) / 10
+            : 0
+        },
+        rider: {
+          guestPromptUses: gPrompt.uses,
+          guestPromptUsers: gPrompt.dailyUsers,
+          guestLoginUses: gLogin.uses,
+          guestLoginUsers: gLogin.dailyUsers,
+          guestLoginRatePct: gPrompt.dailyUsers > 0
+            ? Math.round((Math.min(gLogin.dailyUsers, gPrompt.dailyUsers) / gPrompt.dailyUsers) * 1000) / 10
+            : 0,
+          lobbyUses: rLobby.uses,
+          lobbyUsers: rLobby.dailyUsers,
+          noAdultUses: rNoAdult.uses,
+          noAdultUsers: rNoAdult.dailyUsers,
+          raceUses: effRaceUses,
+          raceUsers: rRace.dailyUsers,
+          raceStdUses: rRaceStd.uses,
+          raceTunedUses: rRaceTuned.uses,
+          finishUses: effFinUses,
+          finishUsers: rFin.dailyUsers,
+          finishStdUses: rFinStd.uses,
+          finishTunedUses: rFinTuned.uses,
+          finishRatePct: effRaceUses > 0
+            ? Math.min(100, Math.round((effFinUses / effRaceUses) * 1000) / 10)
+            : 0
+        },
+        leaderboard: {
+          standardPlayers: stdAll.length,
+          tunedPlayers: tunedAll.length,
+          uniqueRacersAllTime: uniqueAllTimeSet.size,
+          periodUpdatedPlayers: periodUpdatedSet.size,
+          standardTop: stdAll.slice(0, 5),
+          tunedTop: tunedAll.slice(0, 5)
+        }
       };
     } catch (e) {}
 
@@ -1244,6 +1753,7 @@ export async function handleAdminAnalyticsRequest(request, env, helpers) {
         inflowSources,
         deviceBreakdown,
         bootFunnel,
+        riderPopupFunnel,
         featureUsage,
         retention,
         sourceEnv: 'production',

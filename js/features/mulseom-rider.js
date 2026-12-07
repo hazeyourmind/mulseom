@@ -95,6 +95,57 @@
     myBest: { standard: null, tuned: null }
   };
   let lbFetchInFlight = false;
+  const riderMetricCooldowns = new Map();
+
+  function trackRiderMetric(featureKey, cooldownMs) {
+    if (!featureKey) return;
+    try {
+      if (window.Game && typeof window.Game.isAutomatedBotClient === 'function' && window.Game.isAutomatedBotClient()) return;
+      if (window.Game && typeof window.Game.isOperatorAccount === 'function' && window.Game.isOperatorAccount()) return;
+      const now = Date.now();
+      const gap = typeof cooldownMs === 'number' ? cooldownMs : 4000;
+      const prev = Number(riderMetricCooldowns.get(featureKey)) || 0;
+      if (now - prev < gap) return;
+      riderMetricCooldowns.set(featureKey, now);
+
+      const curApp = app || window.oceanApp || null;
+      const base = apiBaseUrl() || ((curApp && typeof curApp._getShellApiBase === 'function') ? curApp._getShellApiBase() : '');
+      if (!base) return;
+
+      let headers = null;
+      if (curApp && typeof curApp._buildShellApiHeaders === 'function') {
+        headers = curApp._buildShellApiHeaders(true);
+      } else {
+        headers = { 'Content-Type': 'application/json' };
+        const anonId = (window.Game && typeof window.Game.getAnonymousId === 'function')
+          ? window.Game.getAnonymousId()
+          : (localStorage.getItem('mulseom_anon_id_v1') || '');
+        if (anonId) headers['X-Anonymous-Id'] = anonId;
+        const tok = getAuthToken();
+        if (tok) headers.Authorization = 'Bearer ' + tok;
+      }
+
+      fetch(base + '/api/metrics/feature', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ feature: featureKey }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  function noteRiderOnlineActivity(flagKey, label) {
+    try {
+      const curApp = app || window.oceanApp || null;
+      const online = curApp && curApp.online;
+      if (online && typeof online._recordExplicitAct === 'function') {
+        online._recordExplicitAct(flagKey, label);
+        if (typeof online._flushForegroundStay === 'function') {
+          online._flushForegroundStay(true, 'rider');
+        }
+      }
+    } catch (e) {}
+  }
 
   // 3D 씬 및 조명·재질 참조
   let riderScene = null;
@@ -2917,6 +2968,7 @@
       if (e.target === dom.guestModal) dom.guestModal.classList.add('hidden');
     });
     dom.guestLoginBtn.addEventListener('click', () => {
+      trackRiderMetric('rider_guest_login', 3000);
       dom.guestModal.classList.add('hidden');
       if (app && typeof app.openAccountModal === 'function') {
         app.openAccountModal('profile', true);
@@ -7808,6 +7860,7 @@
     if (!app && window.oceanApp) app = window.oceanApp;
     ensureDOM();
     if (!isMemberLoggedIn()) {
+      trackRiderMetric('rider_guest_prompt', 5000);
       dom.guestModal.classList.remove('hidden');
       if (app && app.sound && typeof app.sound.playPop === 'function') {
         app.sound.playPop();
@@ -7880,6 +7933,8 @@
 
     fetchLeaderboard();
     enterLobbyState();
+    trackRiderMetric('rider_lobby_open', 10000);
+    noteRiderOnlineActivity('riderLobby', '물섬 라이더 대기실 입장');
     syncAndOpenNoAdultPromptIfNeeded();
   }
 
@@ -7909,6 +7964,7 @@
       dom.noAdultDesc.textContent = '내 해변에서 아기 물고기를 만나 성체까지 다 키우면 등에 타고 달릴 수 있어요. 물고기를 키우러 갈까요?';
     }
     dom.noAdultModal.classList.remove('hidden');
+    trackRiderMetric('rider_no_adult', 15000);
   }
 
   function goGrowMyFishFromRider() {
@@ -8606,6 +8662,12 @@
     drawCourseMinimap(0);
     startRushAudioLoop();
     syncRiderBgmForState();
+    trackRiderMetric('rider_race', 2500);
+    trackRiderMetric(selectedMode === 'tuned' ? 'rider_race_tuned' : 'rider_race_std', 2500);
+    noteRiderOnlineActivity(
+      'riderRace',
+      selectedMode === 'tuned' ? '물섬 라이더 성능전 주행' : '물섬 라이더 기본전 주행'
+    );
   }
 
   function executeStartTimingBurst(grade) {
@@ -9568,6 +9630,10 @@
     spawnWallSplashBubbles(finishPos, 28);
     spawnShockwaveBubbleRing(finishPos, race.yaw, 0x99f6e4, 1.75);
     announceSectionText('결승선 통과! 완주 성공!');
+    noteRiderOnlineActivity(
+      'riderFinish',
+      race.mode === 'tuned' ? '물섬 라이더 성능전 완주' : '물섬 라이더 기본전 완주'
+    );
   }
 
   function estimateProvisionalRank(mode, finalMs) {

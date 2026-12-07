@@ -12,6 +12,48 @@
   let fetchPromise = null;
   let autoOpenAttempted = false;
   let autoOpenTimer = null;
+  const newsMetricCooldowns = new Map();
+
+  function trackNewsMetric(featureKey, cooldownMs) {
+    if (!featureKey) return;
+    try {
+      if (window.Game && typeof window.Game.isAutomatedBotClient === 'function' && window.Game.isAutomatedBotClient()) return;
+      if (window.Game && typeof window.Game.isOperatorAccount === 'function' && window.Game.isOperatorAccount()) return;
+      const now = Date.now();
+      const gap = typeof cooldownMs === 'number' ? cooldownMs : 10000;
+      const prev = Number(newsMetricCooldowns.get(featureKey)) || 0;
+      if (now - prev < gap) return;
+      newsMetricCooldowns.set(featureKey, now);
+
+      const app = appRef || window.oceanApp || null;
+      const base = (app && typeof app._getShellApiBase === 'function')
+        ? app._getShellApiBase()
+        : ((window.Game && window.Game.CONFIG && window.Game.CONFIG.REALTIME_HTTP_URL) || '').replace(/\/+$/, '');
+      if (!base) return;
+
+      let headers = null;
+      if (app && typeof app._buildShellApiHeaders === 'function') {
+        headers = app._buildShellApiHeaders(true);
+      } else {
+        headers = { 'Content-Type': 'application/json' };
+        const anonId = (window.Game && typeof window.Game.getAnonymousId === 'function')
+          ? window.Game.getAnonymousId()
+          : (localStorage.getItem('mulseom_anon_id_v1') || '');
+        if (anonId) headers['X-Anonymous-Id'] = anonId;
+        const tok = (window.Game && window.Game.Auth && typeof window.Game.Auth.getToken === 'function')
+          ? window.Game.Auth.getToken()
+          : '';
+        if (tok) headers.Authorization = 'Bearer ' + tok;
+      }
+
+      fetch(base + '/api/metrics/feature', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ feature: featureKey }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (e) {}
+  }
 
   function getKstTodayKey() {
     return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -159,6 +201,7 @@
     const target = String(action.target || '').trim();
     if (!target) return;
 
+    trackNewsMetric('news_cta_click', 3000);
     closeModal(true);
 
     if (/^https?:\/\//i.test(target)) {
@@ -582,8 +625,12 @@
 
     renderPopupCard(posts);
 
+    const wasHidden = modal.classList.contains('hidden');
     modal.classList.remove('hidden');
     markLatestAsRead();
+    if (wasHidden) {
+      trackNewsMetric('news_popup_shown', 30000);
+    }
 
     if (!opts.silent && appRef && appRef.sound && typeof appRef.sound.playPop === 'function') {
       appRef.sound.ensureReady();
@@ -663,6 +710,7 @@
       hideTodayBtn._mnewsBound = true;
       hideTodayBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        trackNewsMetric('news_hide_today', 30000);
         hideForToday();
         closeModal(false);
       });

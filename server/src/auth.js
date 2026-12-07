@@ -509,14 +509,37 @@ const ALLOWED_FEATURE_KEYS = new Set([
   'zen_mode',
   'dive_explore',
   'social_signup',
-  'friend_invite_signup'
+  'friend_invite_signup',
+  'news_popup_shown',
+  'news_cta_click',
+  'news_hide_today',
+  'rider_guest_prompt',
+  'rider_guest_login',
+  'rider_lobby_open',
+  'rider_no_adult',
+  'rider_race',
+  'rider_race_std',
+  'rider_race_tuned',
+  'rider_finish',
+  'rider_finish_std',
+  'rider_finish_tuned'
 ]);
 const CLIENT_FEATURE_KEYS = new Set([
   'fish_care',
   'sanctuary_visit',
   'upa_fortune',
   'zen_mode',
-  'dive_explore'
+  'dive_explore',
+  'news_popup_shown',
+  'news_cta_click',
+  'news_hide_today',
+  'rider_guest_prompt',
+  'rider_guest_login',
+  'rider_lobby_open',
+  'rider_no_adult',
+  'rider_race',
+  'rider_race_std',
+  'rider_race_tuned'
 ]);
 
 async function recordFeatureUsageInDb(env, featureKey, actor = {}) {
@@ -524,10 +547,10 @@ async function recordFeatureUsageInDb(env, featureKey, actor = {}) {
   await ensureSchema(env);
   const uid = String((actor && actor.uid) || '').trim();
   const anonId = String((actor && actor.anonId) || '').trim();
-  if (uid) {
+  if (uid || anonId) {
     try {
-      const uRow = await env.DB.prepare(`SELECT is_admin FROM users WHERE id = ?1 LIMIT 1`).bind(uid).first();
-      if (uRow && Number(uRow.is_admin) === 1) return;
+      const isOp = await isOperatorUserOrSession(env, { memberUid: uid, anonymousId: anonId });
+      if (isOp) return;
     } catch (e) {}
   }
   const actorKey = uid ? ('u:' + uid) : (anonId ? ('a:' + anonId) : '');
@@ -5621,6 +5644,12 @@ async function handlePostRiderRecord(request, env, cors, helpers = {}) {
   const prevBestMs = prevRow ? Math.floor(Number(prevRow.best_ms) || 0) : 0;
   const isNewPersonalBest = !prevRow || timeMs < prevBestMs;
   const now = Date.now();
+
+  // 완주 시마다 기록 경신 여부와 관계없이 일별 완주 판수·순 이용자 통계 적재 (운영자는 자동 제외)
+  Promise.all([
+    recordFeatureUsageInDb(env, 'rider_finish', { uid: sess.uid, anonId: '' }),
+    recordFeatureUsageInDb(env, mode === 'tuned' ? 'rider_finish_tuned' : 'rider_finish_std', { uid: sess.uid, anonId: '' })
+  ]).catch(() => {});
 
   if (isNewPersonalBest) {
     await env.DB.prepare(

@@ -649,23 +649,37 @@
     return 'pc';
   }
 
-  // 홍보 채널별 유입 경로 기록 (?ref=threads / ig / yt / fortune_share ...)
+  // 홍보 채널별 유입 경로 기록 (?ref=banggooso / ?utm_source=... / 외부 도메인 리퍼러)
   // - firstRef: 이 브라우저가 처음 물섬에 들어온 경로 (localStorage, 덮어쓰지 않음)
   // - sessionRef: 이번 방문의 경로 (sessionStorage)
-  // - ref 파라미터가 없으면 외부 사이트에서 넘어온 경우 'site:도메인' 으로 기록
-  // - ref/referrer가 모두 비어 있고 인앱·PWA 환경이면 'inapp:ig', 'inapp:kakao', 'pwa' 등으로 자동 세분화
-  // - 기록 후 주소창에서 ref 만 지워서, 유저가 주소를 복사해 퍼뜨려도 경로가 섞이지 않게 함
+  // - ref / utm_source 파라미터가 없으면 외부 사이트에서 넘어온 경우 'site:도메인' 으로 기록
+  // - 소셜 로그인 인증 도메인(kauth.kakao.com 등)은 리퍼러에서 제외하여 기존 유입 채널 보존
+  // - ref/referrer가 모두 비어 있고 첫 진입 인앱·PWA 환경이면 'inapp:ig', 'inapp:kakao', 'pwa' 등으로 자동 세분화
+  // - 기록 후 주소창에서 ref / utm_* 만 지워서, 유저가 주소를 복사해 퍼뜨려도 경로가 섞이지 않게 함
+  var OAUTH_INFLOW_HOST_RE = /^(?:kauth\.kakao\.com|accounts\.kakao\.com|logins\.daum\.net|nid\.naver\.com|accounts\.google\.com|appleid\.apple\.com)$/i;
+  var OAUTH_SAVED_REF_RE = /^site:(?:kauth\.kakao\.com|accounts\.kakao\.com|logins\.daum\.net|nid\.naver\.com|accounts\.google\.com|appleid\.apple\.com)$/i;
+  var SELF_INFLOW_HOST_RE = /(?:^|\.)mulseom\.pages\.dev$/i;
+
   function captureInflowSource(deviceEnv) {
     var clean = function (v) {
       return String(v || '').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 40);
     };
-    var refNow = '';
+    var explicitRef = '';
+    var inappFallback = '';
     try {
       if (window.location && window.location.search) {
         var sp = new URLSearchParams(window.location.search);
-        refNow = clean(sp.get('ref'));
-        if (sp.has('ref')) {
-          sp.delete('ref');
+        var rawParam = sp.get('ref') || sp.get('utm_source') || '';
+        explicitRef = clean(rawParam);
+        var utmKeys = ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+        var stripped = false;
+        for (var i = 0; i < utmKeys.length; i++) {
+          if (sp.has(utmKeys[i])) {
+            sp.delete(utmKeys[i]);
+            stripped = true;
+          }
+        }
+        if (stripped) {
           var nextSearch = sp.toString();
           if (window.history && typeof window.history.replaceState === 'function') {
             window.history.replaceState(window.history.state, '',
@@ -673,14 +687,23 @@
           }
         }
       }
-      if (!refNow && document.referrer) {
-        var refHost = new URL(document.referrer).hostname.replace(/^www\./, '');
-        if (refHost && window.location && refHost !== window.location.hostname) {
-          refNow = clean('site:' + refHost);
+      if (!explicitRef && document.referrer) {
+        var refHost = new URL(document.referrer).hostname.replace(/^www\./, '').toLowerCase();
+        var curHost = (window.location && window.location.hostname || '').replace(/^www\./, '').toLowerCase();
+        if (
+          refHost &&
+          refHost !== curHost &&
+          !SELF_INFLOW_HOST_RE.test(refHost) &&
+          !OAUTH_INFLOW_HOST_RE.test(refHost)
+        ) {
+          explicitRef = clean('site:' + refHost);
         }
       }
-      if (!refNow && deviceEnv && INAPP_REF_MAP[deviceEnv]) {
-        refNow = clean(INAPP_REF_MAP[deviceEnv]);
+      var uaStr = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      if (/Banggooso/i.test(uaStr)) {
+        inappFallback = 'inapp:banggooso';
+      } else if (deviceEnv && INAPP_REF_MAP[deviceEnv]) {
+        inappFallback = clean(INAPP_REF_MAP[deviceEnv]);
       }
     } catch (e) {}
 
@@ -688,26 +711,28 @@
     var sessionRef = '';
     try {
       firstRef = localStorage.getItem('mulseom_first_ref_v1') || '';
+      if (OAUTH_SAVED_REF_RE.test(firstRef)) firstRef = '';
       if (!firstRef) {
-        firstRef = refNow || 'direct';
+        firstRef = explicitRef || inappFallback || 'direct';
         localStorage.setItem('mulseom_first_ref_v1', firstRef);
       }
     } catch (e) {
-      firstRef = firstRef || refNow || 'direct';
+      firstRef = firstRef || explicitRef || inappFallback || 'direct';
     }
     try {
       sessionRef = sessionStorage.getItem('mulseom_session_ref_v1') || '';
-      if (refNow && refNow !== sessionRef) {
-        sessionRef = refNow;
+      if (OAUTH_SAVED_REF_RE.test(sessionRef)) sessionRef = '';
+      if (explicitRef && explicitRef !== sessionRef) {
+        sessionRef = explicitRef;
         sessionStorage.setItem('mulseom_session_ref_v1', sessionRef);
       } else if (!sessionRef) {
-        sessionRef = 'direct';
+        sessionRef = inappFallback || 'direct';
         sessionStorage.setItem('mulseom_session_ref_v1', sessionRef);
       }
     } catch (e) {
-      sessionRef = sessionRef || refNow || 'direct';
+      sessionRef = sessionRef || explicitRef || inappFallback || 'direct';
     }
-    return { firstRef: clean(firstRef), sessionRef: clean(sessionRef) };
+    return { firstRef: clean(firstRef) || 'direct', sessionRef: clean(sessionRef) || 'direct' };
   }
 
   function getOrCreateAnonymousId() {
@@ -785,7 +810,10 @@
     decor: '섬꾸미기',
     friend: '친구교류',
     cheer: '방명록',
-    statue: '동상공감'
+    statue: '동상공감',
+    riderLobby: '라이더입장',
+    riderRace: '라이더경주',
+    riderFinish: '라이더완주'
   };
 
   var SPACE_SHORT_NAMES = {
@@ -797,7 +825,8 @@
     star_abyss: '별빛심해',
     blue_cave: '푸른동굴',
     kelp_forest: '해초숲',
-    sea_of_light: '빛의바다'
+    sea_of_light: '빛의바다',
+    mulseom_rider: '라이더'
   };
 
   function isTrailSpaceStep(step) {
@@ -1231,7 +1260,8 @@
       star_abyss: '별빛 심해',
       blue_cave: '푸른 동굴',
       kelp_forest: '해초 숲',
-      sea_of_light: '빛의 바다'
+      sea_of_light: '빛의 바다',
+      mulseom_rider: '물섬 라이더'
     };
     var spaceLabel = spaceLabels[space] || '윤슬 해변';
     var spaceShort = SPACE_SHORT_NAMES[space] || '메인해변';
@@ -2050,6 +2080,15 @@
       case 'main_beach_layout': {
         if (typeof this.handlers.onMainBeachLayout === 'function') {
           this.handlers.onMainBeachLayout(msg);
+        }
+        break;
+      }
+      case 'rider_leaderboard': {
+        if (typeof this.handlers.onRiderLeaderboard === 'function') {
+          this.handlers.onRiderLeaderboard(msg);
+        }
+        if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onRealtimeLeaderboard === 'function') {
+          window.Game.MulseomRider.onRealtimeLeaderboard(msg);
         }
         break;
       }
