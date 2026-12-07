@@ -18355,11 +18355,40 @@ class OceanMetaverseApp {
           this.handleCampfireRoastStopAndEatBtn();
         });
       }
-      const carryBtn = document.getElementById('campfire-roast-carry-btn');
+      let carryBtn = document.getElementById('campfire-roast-carry-btn');
+      if (!carryBtn && typeof document !== 'undefined') {
+        const btnRow = document.getElementById('campfire-roast-btn-row');
+        if (btnRow) {
+          carryBtn = document.createElement('button');
+          carryBtn.id = 'campfire-roast-carry-btn';
+          carryBtn.className = 'sparkler-context-btn title-font';
+          carryBtn.type = 'button';
+          carryBtn.style.cssText = 'position: static; transform: none; pointer-events: auto; margin: 0; display: none; border-color: rgba(125, 211, 252, 0.88); background: rgba(14, 42, 68, 0.92);';
+          carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
+          const enhRef = document.getElementById('campfire-roast-enhance-btn');
+          if (enhRef && enhRef.parentNode === btnRow) {
+            btnRow.insertBefore(carryBtn, enhRef);
+          } else {
+            btnRow.appendChild(carryBtn);
+          }
+        }
+      }
       if (carryBtn && !carryBtn._roastBound) {
         carryBtn._roastBound = true;
+        carryBtn.addEventListener('pointerdown', (e) => {
+          if (e) e.stopPropagation();
+          if (e && e.button !== undefined && e.button !== 0) return;
+          const rs = this._campfireRoastState;
+          if (rs && rs.active && (rs.phase === 'choice' || (rs.phase === 'roasting' && (Number(rs.level) || 0) >= 1))) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            this._lastCarryBtnActAt = performance.now();
+            this.startCarryingMarshmallow();
+          }
+        });
         carryBtn.addEventListener('click', (e) => {
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          const nowPerf = performance.now();
+          if (this._lastCarryBtnActAt && (nowPerf - this._lastCarryBtnActAt) < 350) return;
           this.startCarryingMarshmallow();
         });
       }
@@ -18613,13 +18642,14 @@ class OceanMetaverseApp {
     }
 
     if (enhanceBtn) enhanceBtn.style.display = 'none';
-    if (carryBtn) carryBtn.style.display = 'none';
     if (rs.phase === 'eating') {
       if (stopEatBtn) stopEatBtn.style.display = 'none';
+      if (carryBtn) carryBtn.style.display = 'none';
       goBtn.textContent = mulseomT('campfire.marsh_eating_btn' || '', null, '냠냠 먹는 중...');
       goBtn.style.borderColor = 'rgba(255, 224, 102, 0.85)';
     } else if (rs.phase === 'burnt') {
       if (stopEatBtn) stopEatBtn.style.display = 'none';
+      if (carryBtn) carryBtn.style.display = 'none';
       goBtn.textContent = mulseomT('campfire.marsh_burn_btn', null, '앗, 탔다! (다시 굽기)');
       goBtn.style.borderColor = 'rgba(248, 113, 113, 0.78)';
     } else {
@@ -18630,6 +18660,14 @@ class OceanMetaverseApp {
           stopEatBtn.textContent = mulseomT('campfire.marsh_stop_and_eat_btn', { n: securedLv }, `그만하고 먹기 (${securedLv}단)`);
         } else {
           stopEatBtn.style.display = 'none';
+        }
+      }
+      if (carryBtn) {
+        if (securedLv >= 1) {
+          carryBtn.style.display = 'inline-flex';
+          carryBtn.textContent = mulseomT('campfire.marsh_carry_btn', null, '들고 다니기');
+        } else {
+          carryBtn.style.display = 'none';
         }
       }
       goBtn.textContent = mulseomT('campfire.marsh_stop_btn', null, '지금 멈추기!');
@@ -18675,9 +18713,7 @@ class OceanMetaverseApp {
     }
 
     if (this._carriedMarshmallow) {
-      this._carriedMarshmallow = null;
-      this._syncCarriedMarshmallowBtnUI();
-      this._syncMyOnlineProfile();
+      this.clearCarriedMarshmallow(true, true);
     }
     if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0) && typeof this.stopPlayerSparkler === 'function') {
       this.stopPlayerSparkler(true);
@@ -18899,7 +18935,12 @@ class OceanMetaverseApp {
     if (!mulseomFeatureOn('mochiQuizAndCampfire')) return;
     this._ensureCampfireAndOxState();
     const rs = this._campfireRoastState;
-    if (!rs || !rs.active || rs.phase !== 'choice') return;
+    const canCarryNow = Boolean(
+      rs &&
+      rs.active &&
+      (rs.phase === 'choice' || (rs.phase === 'roasting' && (Number(rs.level) || 0) >= 1))
+    );
+    if (!canCarryNow) return;
     const lv = Math.max(1, Math.min(999, Math.floor(Number(rs.level) || 1)));
     const isPerfect = Boolean(rs.lastPerfect);
 
@@ -18943,16 +18984,20 @@ class OceanMetaverseApp {
     this._syncCarriedMarshmallowBtnUI();
   }
 
-  clearCarriedMarshmallow(broadcast = true) {
+  clearCarriedMarshmallow(broadcast = true, saveRecord = true) {
     if (!this._carriedMarshmallow) {
       this._syncCarriedMarshmallowBtnUI();
       return;
     }
+    const carriedLv = Math.max(1, Math.min(999, Math.floor(Number(this._carriedMarshmallow.level) || 1)));
     this._carriedMarshmallow = null;
     if (this.player && this.player.marshmallowState !== 'eating' && typeof this.player.setMarshmallowRoastState === 'function') {
       this.player.setMarshmallowRoastState('off');
     }
     this._syncCarriedMarshmallowBtnUI();
+    if (saveRecord && carriedLv >= 1 && typeof this.submitMinigameRecord === 'function') {
+      this.submitMinigameRecord('marsh', carriedLv);
+    }
     if (broadcast) {
       if (this.online && typeof this.online.sendAction === 'function') {
         this.online.sendAction('pet', 'cf_marsh_off', this._getMyNetSpaceId());
@@ -19137,16 +19182,18 @@ class OceanMetaverseApp {
 
   _syncPeerCarriedMarshmallowFromCfg(peer) {
     if (!peer || !peer.char) return;
+    const st = peer.state || peer.pose || {};
+    const inWater = Boolean(st.uw || st.sf);
     const unpacked = this._unpackNetBookTitle(peer.cfg && peer.cfg.bookTitle);
-    const nextCarryLv = unpacked.carriedMarshLevel || 0;
+    const nextCarryLv = inWater ? 0 : (unpacked.carriedMarshLevel || 0);
     if (nextCarryLv >= 1) {
       peer.carriedMarshLevel = nextCarryLv;
       if (peer.char.marshmallowState !== 'eating' && typeof peer.char.setMarshmallowRoastState === 'function') {
         peer.char.setMarshmallowRoastState('golden', nextCarryLv);
       }
-    } else if (peer.carriedMarshLevel > 0) {
+    } else if (peer.carriedMarshLevel > 0 || (inWater && peer.char.marshmallowState && peer.char.marshmallowState !== 'off')) {
       peer.carriedMarshLevel = 0;
-      if (peer.char.marshmallowState !== 'eating' && typeof peer.char.setMarshmallowRoastState === 'function') {
+      if ((inWater || peer.char.marshmallowState !== 'eating') && typeof peer.char.setMarshmallowRoastState === 'function') {
         peer.char.setMarshmallowRoastState('off');
       }
     }
@@ -32546,7 +32593,30 @@ class OceanMetaverseApp {
   _setWaterState(nextState) {
     if (nextState !== 'land') {
       if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
-        this.clearCarriedMarshmallow(true);
+        const meltedLv = Math.max(1, Math.min(999, Math.floor(Number(this._carriedMarshmallow.level) || 1)));
+        const isLogged = typeof this.isLoggedInAccount === 'function' && this.isLoggedInAccount();
+        this.clearCarriedMarshmallow(true, true);
+        const lang = mulseomLang();
+        const meltMsg = lang === 'en'
+          ? 'Oops! Your marshmallow melted away in the sea!'
+          : (lang === 'ja'
+              ? 'あっ、海に入ってマシュマロがふわっと溶けて消えちゃいました！'
+              : '앗, 바닷물에 들어가서 마시멜로가 사르르 녹아 사라졌어요!');
+        const meltSub = isLogged
+          ? (lang === 'en'
+              ? `Your Lv.${meltedLv} record was automatically saved to the leaderboard!`
+              : (lang === 'ja'
+                  ? `成功した${meltedLv}段の記録は順位表に自動保存されました！`
+                  : `성공한 ${meltedLv}단 기록은 순위표에 자동 저장되었어요!`))
+          : (lang === 'en'
+              ? `Lv.${meltedLv} marshmallow melted in the waves (Sign in to save ranks)`
+              : (lang === 'ja'
+                  ? `${meltedLv}段マシュマロが波に溶けました（ログインで順位記録）`
+                  : `들고 있던 ${meltedLv}단 마시멜로가 파도에 녹았어요 (로그인 시 순위 기록)`));
+        if (this.playerLabel) {
+          this.showSpeechBubble(this.playerLabel, meltMsg, 3.8);
+        }
+        this.showToast('🫧', meltMsg, meltSub, 3800);
       }
       if (this.isSkyViewMode || this._skyViewExiting) {
         this.exitSkyViewMode(true);
@@ -42680,6 +42750,12 @@ class OceanMetaverseApp {
       const resolvedRemoteArchetype = isRemoteRidingCustomAny
         ? customRideArchetype
         : (remoteRideProf ? remoteRideProf.archetype : 'dorsal_grip');
+      if ((st.uw || st.sf) && (peer.carriedMarshLevel > 0 || (peer.char.marshmallowState && peer.char.marshmallowState !== 'off'))) {
+        peer.carriedMarshLevel = 0;
+        if (typeof peer.char.setMarshmallowRoastState === 'function') {
+          peer.char.setMarshmallowRoastState('off');
+        }
+      }
       peer.char.update(dt, {
         isMoving: Boolean(st.mv) || stillInterpolating,
         isUnderwater: Boolean(st.uw),
