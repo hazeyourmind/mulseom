@@ -6798,81 +6798,54 @@ class CuteCharacter {
     if (CuteCharacter._sharedMarshResources) return CuteCharacter._sharedMarshResources;
     const THREE = window.THREE;
 
-    // 2~4단계: 하얀 아이보리 모찌가 열기를 받아 은은하게 버터 크림색으로 노릇해지기 시작하는 텍스처
+    // 1~3단계: 뽀얀 우유 크림 마시멜로에 은은한 버터 살구빛이 감도는 텍스처
     const lightToastedTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0.00, '#fffefb');
+      g.addColorStop(0.22, '#fff8ec');
+      g.addColorStop(0.40, '#fde2b4');
+      g.addColorStop(0.50, '#f8ce8c');
+      g.addColorStop(0.60, '#fde2b4');
+      g.addColorStop(0.78, '#fff8ec');
+      g.addColorStop(1.00, '#fffefb');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    });
+
+    // 4~7단계: 따뜻하고 먹음직스러운 노릇노릇 허니 골드 텍스처
+    const toastedTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0.00, '#fffdf9');
-      g.addColorStop(0.18, '#fbf2e3');
-      g.addColorStop(0.36, '#ecd1aa');
-      g.addColorStop(0.50, '#ddb37d');
-      g.addColorStop(0.64, '#ecd1aa');
-      g.addColorStop(0.82, '#fbf2e3');
+      g.addColorStop(0.20, '#fff3dc');
+      g.addColorStop(0.38, '#f9c678');
+      g.addColorStop(0.50, '#f0a84b');
+      g.addColorStop(0.62, '#f9c678');
+      g.addColorStop(0.80, '#fff3dc');
       g.addColorStop(1.00, '#fffdf9');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
 
-    // 5~7단계: 노릇노릇하게 잘 익은 골든 허니 브라운 텍스처
-    const toastedTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
+    // 8단계 이상: 시커먼 고동색 없이 화사하고 달콤한 메이플 허니 골드 텍스처
+    const caramelTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0.00, '#fffaf2');
-      g.addColorStop(0.14, '#f7e4c8');
-      g.addColorStop(0.30, '#dca165');
-      g.addColorStop(0.50, '#b86b2d');
-      g.addColorStop(0.70, '#dca165');
-      g.addColorStop(0.86, '#f7e4c8');
+      g.addColorStop(0.18, '#ffecd0');
+      g.addColorStop(0.36, '#f5b461');
+      g.addColorStop(0.50, '#e68d35');
+      g.addColorStop(0.64, '#f5b461');
+      g.addColorStop(0.82, '#ffecd0');
       g.addColorStop(1.00, '#fffaf2');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
 
-      for (let i = 0; i < 14; i++) {
-        const bx = ((i * 47) % 220) + 18;
-        const by = 58 + ((i * 29) % 140);
-        const br = 14 + (i % 4) * 6;
-        const rg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
-        rg.addColorStop(0.0, 'rgba(130, 62, 18, 0.28)');
-        rg.addColorStop(1.0, 'rgba(130, 62, 18, 0.00)');
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
-
-    // 8~10단계: 설탕층이 녹아 윤기가 흐르는 진한 골든 카라멜라이징 브라운 텍스처
-    const caramelTex = window.Game.createBakedTexture(256, 256, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0.00, '#fcedd8');
-      g.addColorStop(0.12, '#eec894');
-      g.addColorStop(0.28, '#c87632');
-      g.addColorStop(0.50, '#8a3e10');
-      g.addColorStop(0.72, '#c87632');
-      g.addColorStop(0.88, '#eec894');
-      g.addColorStop(1.00, '#fcedd8');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-
-      for (let i = 0; i < 18; i++) {
-        const bx = ((i * 47) % 220) + 18;
-        const by = 54 + ((i * 29) % 148);
-        const br = 15 + (i % 4) * 6;
-        const rg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
-        rg.addColorStop(0.0, 'rgba(92, 34, 8, 0.42)');
-        rg.addColorStop(1.0, 'rgba(92, 34, 8, 0.00)');
-        ctx.fillStyle = rg;
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 카라멜 시럽이 녹아내린 은은한 하이라이트 결
-      ctx.strokeStyle = 'rgba(255, 245, 225, 0.55)';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(255, 250, 238, 0.55)';
+      ctx.lineWidth = 3.0;
       ctx.lineCap = 'round';
-      [54, 132, 204].forEach((cx, idx) => {
+      [64, 144, 206].forEach((cx, idx) => {
         ctx.beginPath();
-        ctx.moveTo(cx, h * 0.28);
-        ctx.quadraticCurveTo(cx + (idx % 2 === 0 ? 6 : -6), h * 0.50, cx, h * 0.72);
+        ctx.moveTo(cx, h * 0.30);
+        ctx.quadraticCurveTo(cx + (idx % 2 === 0 ? 5 : -5), h * 0.50, cx, h * 0.70);
         ctx.stroke();
       });
     });
@@ -6897,53 +6870,142 @@ class CuteCharacter {
       }
     });
 
+    const marshPts = [];
+    const halfH = 0.056;
+    const baseR = 0.052;
+    const cornerR = 0.022;
+    const innerR = baseR - cornerR;
+    const innerH = halfH - cornerR;
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      let r = 0;
+      let y = -halfH + t * (halfH * 2);
+      if (t <= 0.14) {
+        r = innerR * (t / 0.14);
+        y = -halfH;
+      } else if (t <= 0.32) {
+        const ang = -Math.PI * 0.5 + ((t - 0.14) / 0.18) * (Math.PI * 0.5);
+        r = innerR + Math.cos(ang) * cornerR;
+        y = -innerH + Math.sin(ang) * cornerR;
+      } else if (t <= 0.68) {
+        const midU = (t - 0.32) / 0.36;
+        r = baseR + Math.sin(midU * Math.PI) * 0.0045;
+        y = -innerH + midU * (innerH * 2);
+      } else if (t <= 0.86) {
+        const ang = ((t - 0.68) / 0.18) * (Math.PI * 0.5);
+        r = innerR + Math.cos(ang) * cornerR;
+        y = innerH + Math.sin(ang) * cornerR;
+      } else {
+        r = Math.max(0, innerR * (1 - (t - 0.86) / 0.14));
+        y = halfH;
+      }
+      marshPts.push(new THREE.Vector2(Math.max(0, r), y));
+    }
+    const segs = 28;
+    const pillowyBodyGeo = new THREE.LatheGeometry(marshPts, segs);
+    const posAttr = pillowyBodyGeo.attributes.position;
+    const uvAttr = pillowyBodyGeo.attributes.uv;
+    if (posAttr && uvAttr) {
+      for (let i = 0; i < posAttr.count; i++) {
+        const py = posAttr.getY(i);
+        uvAttr.setY(i, Math.max(0, Math.min(1, (py + halfH) / (halfH * 2))));
+      }
+      uvAttr.needsUpdate = true;
+    }
+    pillowyBodyGeo.computeVertexNormals();
+    const normAttr = pillowyBodyGeo.attributes.normal;
+    if (posAttr && normAttr) {
+      const nPts = marshPts.length;
+      const weldPair = (a, b) => {
+        if (a < 0 || b < 0 || a >= posAttr.count || b >= posAttr.count) return;
+        const dx = posAttr.getX(a) - posAttr.getX(b);
+        const dy = posAttr.getY(a) - posAttr.getY(b);
+        const dz = posAttr.getZ(a) - posAttr.getZ(b);
+        if (dx * dx + dy * dy + dz * dz > 1e-6) return;
+        let nx = normAttr.getX(a) + normAttr.getX(b);
+        let ny = normAttr.getY(a) + normAttr.getY(b);
+        let nz = normAttr.getZ(a) + normAttr.getZ(b);
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+        normAttr.setXYZ(a, nx, ny, nz);
+        normAttr.setXYZ(b, nx, ny, nz);
+      };
+      for (let j = 0; j < nPts; j++) {
+        weldPair(j, segs * nPts + j);
+        weldPair(j * (segs + 1), j * (segs + 1) + segs);
+      }
+      normAttr.needsUpdate = true;
+    }
+
     CuteCharacter._sharedMarshResources = {
-      stickGeo: new THREE.CylinderGeometry(0.013, 0.016, 0.64, 8),
-      bodyGeo: new THREE.CylinderGeometry(0.068, 0.068, 0.132, 18),
-      capGeo: new THREE.SphereGeometry(0.068, 16, 8),
-      stickMat: new THREE.MeshStandardMaterial({ color: '#b8864b', roughness: 0.78 }),
-      rawBodyMat: new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.50 }),
-      rawCapMat: new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.50 }),
+      stickGeo: new THREE.CylinderGeometry(0.010, 0.013, 0.44, 8),
+      bodyGeo: pillowyBodyGeo,
+      capGeo: new THREE.SphereGeometry(0.052, 16, 8),
+      stickMat: new THREE.MeshStandardMaterial({
+        color: '#cfa06b',
+        emissive: '#3d2510',
+        emissiveIntensity: 0.08,
+        roughness: 0.72
+      }),
+      rawBodyMat: new THREE.MeshStandardMaterial({
+        color: '#fffefb',
+        emissive: '#fff3de',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
+      }),
+      rawCapMat: new THREE.MeshStandardMaterial({
+        color: '#fffefb',
+        emissive: '#fff3de',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
+      }),
       lightToastBodyMat: new THREE.MeshStandardMaterial({
         map: lightToastedTex,
         color: '#ffffff',
-        emissive: '#3d220a',
-        emissiveIntensity: 0.04,
-        roughness: 0.46
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
       }),
       lightToastCapMat: new THREE.MeshStandardMaterial({
-        color: '#fdf6eb',
-        emissive: '#2e1806',
-        emissiveIntensity: 0.03,
-        roughness: 0.48
+        color: '#fff8ec',
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
       }),
       goldenBodyMat: new THREE.MeshStandardMaterial({
         map: toastedTex,
         color: '#ffffff',
-        emissive: '#3b1806',
-        emissiveIntensity: 0.08,
-        roughness: 0.40
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
       }),
       goldenCapMat: new THREE.MeshStandardMaterial({
-        color: '#faebd4',
-        emissive: '#2e1305',
-        emissiveIntensity: 0.05,
-        roughness: 0.44
+        color: '#fff3dc',
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
       }),
       caramelBodyMat: new THREE.MeshStandardMaterial({
         map: caramelTex,
         color: '#ffffff',
-        emissive: '#4a1d05',
-        emissiveIntensity: 0.12,
-        roughness: 0.30,
-        metalness: 0.04
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
       }),
       caramelCapMat: new THREE.MeshStandardMaterial({
-        color: '#f3d5ab',
-        emissive: '#3b1604',
-        emissiveIntensity: 0.08,
-        roughness: 0.34,
-        metalness: 0.02
+        color: '#ffecd0',
+        emissive: '#ffdca8',
+        emissiveIntensity: 0.18,
+        roughness: 0.48,
+        metalness: 0.0
       }),
       burntBodyMat: new THREE.MeshStandardMaterial({
         map: burntTex,
@@ -6952,13 +7014,13 @@ class CuteCharacter {
         emissiveIntensity: 0.22,
         roughness: 0.88
       }),
-        burntCapMat: new THREE.MeshStandardMaterial({
-          color: '#1c1917',
-          emissive: '#450a0a',
-          emissiveIntensity: 0.12,
-          roughness: 0.88
-        })
-      };
+      burntCapMat: new THREE.MeshStandardMaterial({
+        color: '#1c1917',
+        emissive: '#450a0a',
+        emissiveIntensity: 0.12,
+        roughness: 0.88
+      })
+    };
       markShared(lightToastedTex);
       markShared(toastedTex);
       markShared(caramelTex);
@@ -6989,12 +7051,14 @@ class CuteCharacter {
 
     const topCap = new THREE.Mesh(res.capGeo, res.rawCapMat);
     topCap.scale.set(1, 0.16, 1);
-    topCap.position.set(0, 0.065, 0);
+    topCap.position.set(0, 0.055, 0);
+    topCap.visible = false;
     headGroup.add(topCap);
 
     const botCap = new THREE.Mesh(res.capGeo, res.rawCapMat);
     botCap.scale.set(1, 0.16, 1);
-    botCap.position.set(0, -0.065, 0);
+    botCap.position.set(0, -0.055, 0);
+    botCap.visible = false;
     headGroup.add(botCap);
 
     marshGroup.add(headGroup);
@@ -7019,13 +7083,31 @@ class CuteCharacter {
     this.marshmallowLevel = 1;
     this.marshmallowEatTimer = 0;
     this.marshmallowEatDuration = 2.45;
+    this._applyMarshmallowStickLayoutForScale(1.0);
   }
 
   _getMarshmallowScaleForLevel(level = 1) {
-    const LEVEL_SCALES = [1.0, 1.18, 1.45, 1.75, 2.05, 2.40, 2.80, 3.20, 3.65, 4.10, 4.60];
+    const LEVEL_SCALES = [0.95, 0.96, 1.14, 1.33, 1.54, 1.76, 2.00, 2.26, 2.54, 2.84, 3.16];
     const lv = Math.max(1, Math.min(999, Math.floor(Number(level) || 1)));
-    if (lv <= 10) return LEVEL_SCALES[lv] || 1.18;
-    return Math.min(14.5, 4.60 + (lv - 10) * 0.42);
+    if (lv <= 10) return LEVEL_SCALES[lv] || 0.96;
+    return Math.min(7.50, 3.16 + (lv - 10) * 0.24);
+  }
+
+  _applyMarshmallowStickLayoutForScale(effScale = 1.0) {
+    const s = Math.max(0.5, Number(effScale) || 1.0);
+    const visibleHandle = 0.34;
+    const headCenterY = visibleHandle + 0.055 * s;
+    const stickTotalLen = visibleHandle + 0.030 * s;
+    if (this.marshmallowStickMesh) {
+      this.marshmallowStickMesh.scale.set(1, stickTotalLen / 0.44, 1);
+      this.marshmallowStickMesh.position.set(0, stickTotalLen * 0.5, 0);
+    }
+    if (this.marshmallowHeadGroup) {
+      this.marshmallowHeadGroup.position.set(0, headCenterY, 0);
+    }
+    if (this.marshmallowTipNode) {
+      this.marshmallowTipNode.position.set(0, visibleHandle + 0.104 * s, 0);
+    }
   }
 
   setMarshmallowRoastState(state = 'off', level = null) {
@@ -7052,20 +7134,16 @@ class CuteCharacter {
       }
     }
     if (!this.marshmallowGroup || !this.marshmallowHeadGroup) return;
-    if (this.marshmallowStickMesh) {
-      this.marshmallowStickMesh.scale.set(1, 1, 1);
-      this.marshmallowStickMesh.position.set(0, 0.32, 0);
-    }
-    this.marshmallowHeadGroup.position.set(0, 0.61, 0);
     if (next === 'off') {
       this.marshmallowGroup.visible = false;
-      this.marshmallowGroup.rotation.set(2.42, 0.0, -0.10);
+      this.marshmallowGroup.rotation.set(2.04, 0.0, -0.08);
       this.marshmallowHeadGroup.scale.set(1.0, 1.0, 1.0);
+      this._applyMarshmallowStickLayoutForScale(1.0);
       return;
     }
     this.marshmallowGroup.visible = true;
     if (next !== 'eating') {
-      this.marshmallowGroup.rotation.set(2.42, 0.0, -0.10);
+      this.marshmallowGroup.rotation.set(2.04, 0.0, -0.08);
     }
     const res = this._ensureSharedMarshmallowResources();
     if (next === 'raw' && lv <= 1) {
@@ -7073,19 +7151,22 @@ class CuteCharacter {
       if (this.marshmallowTopCap) this.marshmallowTopCap.material = res.rawCapMat;
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = res.rawCapMat;
       this.marshmallowHeadGroup.scale.set(1.0, 1.0, 1.0);
+      this._applyMarshmallowStickLayoutForScale(1.0);
     } else if (next === 'golden' || next === 'eating' || (next === 'raw' && lv >= 2)) {
-      const bodyMat = lv >= 8 ? res.caramelBodyMat : (lv >= 5 ? res.goldenBodyMat : res.lightToastBodyMat);
-      const capMat = lv >= 8 ? res.caramelCapMat : (lv >= 5 ? res.goldenCapMat : res.lightToastCapMat);
+      const bodyMat = lv >= 8 ? res.caramelBodyMat : (lv >= 4 ? res.goldenBodyMat : res.lightToastBodyMat);
+      const capMat = lv >= 8 ? res.caramelCapMat : (lv >= 4 ? res.goldenCapMat : res.lightToastCapMat);
       if (this.marshmallowBodyMesh) this.marshmallowBodyMesh.material = bodyMat;
       if (this.marshmallowTopCap) this.marshmallowTopCap.material = capMat;
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = capMat;
       this.marshmallowHeadGroup.scale.set(lvScale, lvScale * 0.97, lvScale);
+      this._applyMarshmallowStickLayoutForScale(lvScale);
     } else if (next === 'burnt') {
-      const burntScale = Math.min(10.5, Math.max(0.88, lvScale * 0.72));
+      const burntScale = Math.min(7.5, Math.max(0.88, lvScale * 0.72));
       if (this.marshmallowBodyMesh) this.marshmallowBodyMesh.material = res.burntBodyMat;
       if (this.marshmallowTopCap) this.marshmallowTopCap.material = res.burntCapMat;
       if (this.marshmallowBotCap) this.marshmallowBotCap.material = res.burntCapMat;
       this.marshmallowHeadGroup.scale.set(burntScale, burntScale * 0.94, burntScale);
+      this._applyMarshmallowStickLayoutForScale(burntScale);
     }
   }
 
@@ -7496,10 +7577,11 @@ class CuteCharacter {
     const isHoldingMarshProp = Boolean(
       !isUnderwater &&
       !isSurface &&
+      !isTowelLying &&
+      !activeEmote &&
       this.marshmallowState &&
       this.marshmallowState !== 'off' &&
-      this.marshmallowState !== 'eating' &&
-      activeEmote !== 'cry'
+      this.marshmallowState !== 'eating'
     );
     const activeOtterPose = Boolean(isOtterFloating && this.moveBlend < 0.14 && this.stylePreviewTimer <= 0);
     if (this.otterClamGroup) this.otterClamGroup.visible = activeOtterPose;
@@ -7690,17 +7772,15 @@ class CuteCharacter {
         this.bodyPivot.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
       }
 
-      const marshSwayScale = isHoldingMarshProp ? 0.35 : 1.0;
+      const marshSwayScale = isHoldingMarshProp ? 0.18 : 1.0;
       const targetBodyX = m * 0.095 + this.swimBlend * 0.45;
       const targetBodyZ = (lerp(0, Math.sin(w) * 0.045, m) + this.smoothTurnRoll * 0.36) * marshSwayScale;
       this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, targetBodyX, 15);
       this.bodyPivot.rotation.y = dampRot(this.bodyPivot.rotation.y, Math.sin(w) * 0.07 * m * marshSwayScale, 15);
       this.bodyPivot.rotation.z = dampRot(this.bodyPivot.rotation.z, targetBodyZ, 15);
 
-      if (!isHoldingMarshProp) {
-        this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -targetBodyX * 0.65, 14);
-        this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.25, 14);
-      }
+      this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x, -targetBodyX * 0.65, 14);
+      this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y, -this.smoothTurnRoll * 0.25, 14);
 
       const sinW = Math.sin(w);
       const legSwing = sinW * 0.58 * m;
@@ -8654,11 +8734,12 @@ class CuteCharacter {
           if (this.marshmallowHeadGroup) {
             const baseMarshScale = this._getMarshmallowScaleForLevel(this.marshmallowLevel || 1);
             if (elapsed < 0.82) {
-              this.marshmallowHeadGroup.scale.set(baseMarshScale, baseMarshScale * 0.97, baseMarshScale);
+              const approachScale = baseMarshScale * (1 - eatFeedProgress * 0.55);
+              this.marshmallowHeadGroup.scale.set(approachScale, approachScale * 0.97, approachScale);
             } else {
               // 0.82~0.98초: "앙!" 입속으로 마시멜로가 쏙 들어감
               const swallowT = (elapsed - 0.82) / 0.16;
-              const s = Math.max(0.001, baseMarshScale * (1 - swallowT));
+              const s = Math.max(0.001, baseMarshScale * 0.45 * (1 - swallowT));
               this.marshmallowHeadGroup.scale.set(s, s, s);
             }
           }
@@ -8699,49 +8780,71 @@ class CuteCharacter {
           this.setMarshmallowRoastState('off');
         }
       } else {
-        // 불에 구울 때는 스파클라처럼 손을 흔들지 않고 모닥불을 향해 꼬치를 가만히 내밀며 반듯한 수평 정면을 응시함
         if (this.headMesh) {
           this.headMesh.scale.set(1, 1, 1);
         }
-        if (isResting) {
+        const curMarshScale = this._getMarshmallowScaleForLevel(this.marshmallowLevel || 1);
+        const extraGrow = Math.max(0, curMarshScale - 1.0);
+        if (isTowelLying || activeEmote) {
+          if (this.marshmallowGroup) {
+            this.marshmallowGroup.visible = !isTowelLying;
+          }
+        } else if (isResting) {
+          // 모닥불 착석 구이 중: 마시멜로가 커질수록 꼬치 끝을 전방 바깥쪽으로 시원하게 내밀어 바닥·모닥불에 파묻히거나 얼굴을 가리지 않게 유지
+          if (this.marshmallowGroup) {
+            this.marshmallowGroup.visible = true;
+            const roastPitch = Math.min(2.62, 2.40 + extraGrow * 0.035);
+            const roastRoll = -0.12 - Math.min(0.30, extraGrow * 0.055);
+            this.marshmallowGroup.rotation.set(roastPitch, 0.0, roastRoll);
+          }
+          this._applyMarshmallowStickLayoutForScale(this.marshmallowState === 'burnt' ? Math.max(0.88, curMarshScale * 0.72) : curMarshScale);
           this.bodyPivot.rotation.x = dampRot(this.bodyPivot.rotation.x, 0.04, 10);
           this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.04, 10);
-          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.24, 12);
-          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.06, 12);
-          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.10, 12);
-          rElbowX = -0.22;
-          rElbowZ = 0.08;
-          rHandX = 0.08;
-          rHandZ = 0.0;
-        } else {
-          // 비착석(해변 산책·대기·타올 눕기) 들고 다니기 포즈: 고단수 대왕 마시멜로도 바닥이나 몸통에 묻히지 않도록 전방 상단으로 당당히 거상!
-          const carryLv = Math.max(1, Math.min(999, Math.floor(Number(this.marshmallowLevel) || 1)));
-          const liftBoost = Math.min(0.24, Math.max(0, (carryLv - 1) * 0.018));
-          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.38 - liftBoost, 12);
-          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.10, 12);
-          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.16, 12);
-          rElbowX = -0.34 - Math.min(0.14, Math.max(0, (carryLv - 1) * 0.010));
-          rElbowZ = 0.10;
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, -1.14 - Math.min(0.16, extraGrow * 0.025), 14);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.10, 14);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, 0.24 + Math.min(0.42, extraGrow * 0.08), 14);
+          rElbowX = -0.20;
+          rElbowZ = 0.12;
           rHandX = 0.04;
-          rHandZ = 0.0;
-          if (!isResting && marshCheerProgress >= 0) {
+          rHandZ = 0.04;
+          if (this.headGroup) {
+            const hasCheer = marshCheerProgress >= 0;
+            const counterHeadX = -0.04 + (hasCheer ? -0.08 * Math.sin(marshCheerProgress * Math.PI) : 0);
+            const targetHeadZ = hasCheer ? Math.sin(marshCheerProgress * Math.PI * 2) * 0.12 : 0;
+            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, counterHeadX, hasCheer ? 16 : 12);
+            this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y || 0, 0, 10);
+            this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, targetHeadZ, hasCheer ? 16 : 10);
+          }
+        } else {
+          // 해변 산책·대기 들고 다니기: 오른팔을 몸통 오른쪽 바깥 사선으로 벌리고, 꼬치가 손 바깥 상단(+X, +Y) 45도 대각선으로 뻗어 대왕 마시멜로일수록 얼굴에서 더 멀어져 얼굴·손 가림 0%!
+          if (this.marshmallowGroup) {
+            this.marshmallowGroup.visible = true;
+            const carryStickPitch = Math.min(2.90, 2.74 + extraGrow * 0.022);
+            const carryStickRoll = -0.74 - Math.min(0.16, extraGrow * 0.025);
+            this.marshmallowGroup.rotation.set(carryStickPitch, 0.0, carryStickRoll);
+          }
+          this._applyMarshmallowStickLayoutForScale(curMarshScale);
+          const outArmZ = (hasRingFloatie ? 1.18 : 1.06) + Math.min(0.26, extraGrow * 0.042);
+          const liftArmX = -0.36 - Math.min(0.16, extraGrow * 0.025);
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, liftArmX, 16);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.18, 16);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, outArmZ, 16);
+          rElbowX = -0.26;
+          rElbowZ = 0.24;
+          rHandX = 0.0;
+          rHandZ = 0.08;
+          if (marshCheerProgress >= 0) {
             const u = marshCheerProgress;
-            this.bodyPivot.position.y += Math.sin(u * Math.PI * 2) * 0.032 * (1 - u * 0.35);
+            this.bodyPivot.position.y += Math.sin(u * Math.PI * 2) * 0.028 * (1 - u * 0.35);
             const cheerLift = Math.sin(u * Math.PI);
             this.leftArmPivot.rotation.x = dampRot(this.leftArmPivot.rotation.x, lerp(0, -0.58, cheerLift), 16);
             this.leftArmPivot.rotation.z = dampRot(this.leftArmPivot.rotation.z, lerp(-0.32, -0.36, cheerLift), 16);
             lElbowX = lerp(lElbowX, -0.50, cheerLift);
           }
         }
-        if (this.headGroup) {
-          const hasCheer = marshCheerProgress >= 0;
-          const counterHeadX = (isResting ? -0.06 : -0.02) + (hasCheer ? -0.08 * Math.sin(marshCheerProgress * Math.PI) : 0);
-          const targetHeadZ = hasCheer ? Math.sin(marshCheerProgress * Math.PI * 2) * 0.12 : 0;
-          this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, counterHeadX, hasCheer ? 16 : 12);
-          this.headGroup.rotation.y = dampRot(this.headGroup.rotation.y || 0, 0, 10);
-          this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, targetHeadZ, hasCheer ? 16 : 10);
-        }
       }
+    } else if (this.marshmallowGroup && this.marshmallowGroup.visible) {
+      this.marshmallowGroup.visible = false;
     }
 
     // 모든 세부 관절(팔꿈치·손목·무릎·발목) 반응형 보간 적용 (원거리 LOD >= 2 일 때는 손목·발목 미세 회전 생략으로 500인 연산 최적화!)
@@ -8787,7 +8890,7 @@ class CuteCharacter {
         this.marshmallowGroup.quaternion.setFromUnitVectors(upAxis, targetMouth);
         this.marshmallowHeadGroup.position.set(0, distToMouth, 0);
         if (this.marshmallowStickMesh) {
-          this.marshmallowStickMesh.scale.set(1, distToMouth / 0.64, 1);
+          this.marshmallowStickMesh.scale.set(1, distToMouth / 0.44, 1);
           this.marshmallowStickMesh.position.set(0, distToMouth * 0.5, 0);
         }
       }
