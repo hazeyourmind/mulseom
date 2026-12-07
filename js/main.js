@@ -19994,6 +19994,127 @@ class OceanMetaverseApp {
     hud.classList.remove('hidden');
   }
 
+  _getMyOwnedLegends() {
+    const lb = this._ensureMinigameLeaderboardsState();
+    const legends = lb.legends || {};
+    if (!this.isLoggedInAccount()) {
+      return { marsh: false, jelly: false, skip: false, hasAny: false };
+    }
+    const myOwnerId = this._getMyMemberOwnerId();
+    const authObj = this._cloudAuth();
+    const myNick = (authObj && authObj.user && authObj.user.nickname)
+      ? String(authObj.user.nickname).trim()
+      : '';
+    const checkKind = (kind) => {
+      const holder = legends[kind];
+      if (!holder || !(holder.bestScore >= 1) || !holder.ownerId) return false;
+      const holderOwner = this._normalizeMemberOwnerId(holder.ownerId);
+      if (myOwnerId && holderOwner) return holderOwner === myOwnerId;
+      if (!myOwnerId && myNick && String(holder.nickname || '').trim() === myNick) return true;
+      return false;
+    };
+    const marsh = checkKind('marsh');
+    const jelly = checkKind('jelly');
+    const skip = checkKind('skip');
+    return { marsh, jelly, skip, hasAny: Boolean(marsh || jelly || skip) };
+  }
+
+  _renderWardrobeLegendCrownPrefUI() {
+    if (typeof document === 'undefined') return;
+    const sec = document.getElementById('legend-crown-pref-section');
+    const box = document.getElementById('legend-crown-pref-options');
+    if (!sec || !box) return;
+
+    const owned = this._getMyOwnedLegends();
+    if (!owned.hasAny) {
+      sec.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    sec.classList.remove('hidden');
+    const wLang = mulseomLang();
+    const isEn = wLang === 'en';
+    const isJa = wLang === 'ja';
+    const secLabel = sec.querySelector('label');
+    const secTitle = mulseomT('wardrobe.sec_legend_crown', null, isEn ? 'Representative Crown' : (isJa ? '代表の王冠' : '대표 왕관'));
+    if (secLabel) secLabel.textContent = secTitle;
+    box.setAttribute('aria-label', secTitle);
+
+    let curPref = (this.player && this.player.config && this.player.config.crownPref) || 'auto';
+    if (!['auto', 'marsh', 'jelly', 'skip', 'off'].includes(curPref)) curPref = 'auto';
+    if ((curPref === 'marsh' && !owned.marsh) || (curPref === 'jelly' && !owned.jelly) || (curPref === 'skip' && !owned.skip)) {
+      curPref = 'auto';
+      if (this.player && this.player.config) {
+        this.player.config.crownPref = 'auto';
+      }
+    }
+
+    const opts = [
+      {
+        id: 'auto',
+        label: mulseomT('wardrobe.crown_pref_auto', null, isEn ? 'Auto' : (isJa ? '自動' : '자동')),
+        unlocked: true
+      },
+      {
+        id: 'marsh',
+        label: mulseomT('wardrobe.crown_pref_marsh', null, isEn ? 'Legendary Marsh' : (isJa ? '伝説のマシュマロ' : '전설의 마시멜로')),
+        unlocked: owned.marsh
+      },
+      {
+        id: 'jelly',
+        label: mulseomT('wardrobe.crown_pref_jelly', null, isEn ? 'Legendary Jelly' : (isJa ? '伝説のクラゲ' : '전설의 해파리')),
+        unlocked: owned.jelly
+      },
+      {
+        id: 'skip',
+        label: mulseomT('wardrobe.crown_pref_skip', null, isEn ? 'Legendary Skip' : (isJa ? '伝説の水切り' : '전설의 물수제비')),
+        unlocked: owned.skip
+      },
+      {
+        id: 'off',
+        label: mulseomT('wardrobe.crown_pref_off', null, isEn ? 'None' : (isJa ? 'かぶらない' : '쓰지 않기')),
+        unlocked: true
+      }
+    ];
+
+    box.innerHTML = '';
+    for (let i = 0; i < opts.length; i++) {
+      const opt = opts[i];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.val = opt.id;
+      const isSelected = opt.unlocked && curPref === opt.id;
+      btn.className = 'legend-crown-pref-btn title-font' +
+        (isSelected ? ' selected' : '') +
+        (!opt.unlocked ? ' is-locked' : '');
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+      if (!opt.unlocked) {
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+        btn.textContent = `🔒 ${opt.label}`;
+      } else {
+        btn.textContent = opt.label;
+        btn.addEventListener('click', (e) => {
+          if (e) e.stopPropagation();
+          if (!this.isWardrobeOpen || !this.player) return;
+          this.player.applyConfig({ crownPref: opt.id });
+          if (this.sound) {
+            this.sound.ensureReady();
+            if (typeof this.sound.playPop === 'function') this.sound.playPop();
+          }
+          box.querySelectorAll('.legend-crown-pref-btn').forEach(b => {
+            const sel = b.dataset.val === opt.id && !b.disabled;
+            b.classList.toggle('selected', sel);
+            b.setAttribute('aria-checked', sel ? 'true' : 'false');
+          });
+        });
+      }
+      box.appendChild(btn);
+    }
+  }
+
   _syncMarshKingLabels() {
     const lb = this._ensureMinigameLeaderboardsState();
     const champs = lb.champions || {};
@@ -20029,7 +20150,53 @@ class OceanMetaverseApp {
     const legSkipText = skipLegend ? this._formatMinigameLegendBadge('skip', skipLegend.bestScore) : '';
     const legJellyText = jellyLegend ? this._formatMinigameLegendBadge('jelly', jellyLegend.bestScore) : '';
 
-    const applyBadgesAndCrown = (labelObj, charObj, matchFn) => {
+    const resolveCrownForPreference = (rawPref, isLegMarsh, isLegJelly, isLegSkip, isWeekMarsh, isWeekJelly, isWeekSkip) => {
+      const hasAnyLegend = Boolean(isLegMarsh || isLegJelly || isLegSkip);
+      let pref = (rawPref === 'marsh' || rawPref === 'jelly' || rawPref === 'skip' || rawPref === 'off')
+        ? rawPref
+        : 'auto';
+      let revertedToAuto = false;
+
+      if (!hasAnyLegend) {
+        if (pref !== 'auto') {
+          pref = 'auto';
+          revertedToAuto = true;
+        }
+        return {
+          crownType: (isWeekMarsh || isWeekJelly || isWeekSkip) ? 'weekly_gold' : 'none',
+          revertedToAuto
+        };
+      }
+
+      // 선택한 왕관의 전설을 잃으면 자동으로 되돌림
+      if ((pref === 'marsh' && !isLegMarsh) || (pref === 'jelly' && !isLegJelly) || (pref === 'skip' && !isLegSkip)) {
+        pref = 'auto';
+        revertedToAuto = true;
+      }
+
+      // '쓰지 않기'를 고른 전설 보유자는 전설 왕관뿐 아니라 주간 금왕관도 쓰지 않음("왕관 없음")
+      if (pref === 'off') {
+        return { crownType: 'none', revertedToAuto: false };
+      }
+      if (pref === 'marsh' && isLegMarsh) {
+        return { crownType: 'legend_marsh', revertedToAuto: false };
+      }
+      if (pref === 'jelly' && isLegJelly) {
+        return { crownType: 'legend_jelly', revertedToAuto: false };
+      }
+      if (pref === 'skip' && isLegSkip) {
+        return { crownType: 'legend_skip', revertedToAuto: false };
+      }
+
+      // '자동': 보유한 전설 중 마시멜로 -> 해파리 점프 -> 물수제비 순으로 첫 번째 착용
+      let autoCrown = 'none';
+      if (isLegMarsh) autoCrown = 'legend_marsh';
+      else if (isLegJelly) autoCrown = 'legend_jelly';
+      else if (isLegSkip) autoCrown = 'legend_skip';
+      return { crownType: autoCrown, revertedToAuto };
+    };
+
+    const applyBadgesAndCrown = (labelObj, charObj, rawCrownPref, matchFn, isLocalMe = false) => {
       const isLegMarsh = matchFn(marshLegend, marshLegOwner);
       const isLegJelly = matchFn(jellyLegend, jellyLegOwner);
       const isLegSkip = matchFn(skipLegend, skipLegOwner);
@@ -20038,7 +20205,7 @@ class OceanMetaverseApp {
       const isWeekJelly = matchFn(jellyChamp, jellyOwner);
       const isWeekSkip = matchFn(skipChamp, skipOwner);
 
-      // 같은 종목에서 주간 1위이면서 전설 1위이면 전설 배지 하나만 노출해 중복 방지!
+      // 전설 호칭은 대표 왕관 선택('쓰지 않기' 포함)과 무관하게 보유한 종목마다 항상 표시 (주간 1위 겸임 시 전설 호칭만 표시)
       if (labelObj) {
         if (labelObj.kingBadge) {
           const showMarsh = isLegMarsh || isWeekMarsh;
@@ -20060,12 +20227,21 @@ class OceanMetaverseApp {
         }
       }
 
-      // 왕관 우선순위: 전설 마시멜로 -> 전설 해파리 -> 전설 물수제비 -> 주간 금왕관 -> 없음
-      let crownType = 'none';
-      if (isLegMarsh) crownType = 'legend_marsh';
-      else if (isLegJelly) crownType = 'legend_jelly';
-      else if (isLegSkip) crownType = 'legend_skip';
-      else if (isWeekMarsh || isWeekJelly || isWeekSkip) crownType = 'weekly_gold';
+      const { crownType, revertedToAuto } = resolveCrownForPreference(
+        rawCrownPref,
+        isLegMarsh,
+        isLegJelly,
+        isLegSkip,
+        isWeekMarsh,
+        isWeekJelly,
+        isWeekSkip
+      );
+
+      if (isLocalMe && revertedToAuto && lb.loaded && !this.isWardrobeOpen && this.player && this.player.config && this.player.config.crownPref !== 'auto') {
+        this.player.config.crownPref = 'auto';
+        this._saveUserProfile();
+        this._syncMyOnlineProfile();
+      }
 
       if (charObj) {
         if (typeof charObj.setCrownType === 'function') {
@@ -20087,7 +20263,8 @@ class OceanMetaverseApp {
       if (!myOwnerId && myNick && String(holder.nickname || '').trim() === myNick) return true;
       return false;
     };
-    applyBadgesAndCrown(this.playerLabel, this.player, matchMe);
+    const myCrownPref = (this.player && this.player.config && this.player.config.crownPref) || 'auto';
+    applyBadgesAndCrown(this.playerLabel, this.player, myCrownPref, matchMe, true);
 
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
@@ -20100,8 +20277,13 @@ class OceanMetaverseApp {
           if (!pOwnerId && peer.isLoggedIn && pNick && String(holder.nickname || '').trim() === pNick) return true;
           return false;
         };
-        applyBadgesAndCrown(peer.label, peer.char, matchPeer);
+        const peerCrownPref = (peer.cfg && peer.cfg.crownPref) || (peer.char && peer.char.config && peer.char.config.crownPref) || 'auto';
+        applyBadgesAndCrown(peer.label, peer.char, peerCrownPref, matchPeer, false);
       });
+    }
+
+    if (this.isWardrobeOpen) {
+      this._renderWardrobeLegendCrownPrefUI();
     }
   }
 
@@ -33905,6 +34087,9 @@ class OceanMetaverseApp {
         });
       }
     });
+    if (this.isWardrobeOpen) {
+      this._renderWardrobeLegendCrownPrefUI();
+    }
   }
 
   openWardrobe() {
@@ -34007,6 +34192,7 @@ class OceanMetaverseApp {
     if (cancelBtn) cancelBtn.textContent = mulseomT('wardrobe.cancel_exit', null, isEn ? 'Discard & Exit' : (isJa ? '保存せずに出る' : '저장하지 않고 나가기'));
     const startBtn = document.getElementById('start-play-btn');
     if (startBtn) startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : (isJa ? '保存して出る' : '저장하고 나가기'));
+    this._renderWardrobeLegendCrownPrefUI();
   }
 
   cancelWardrobe() {
@@ -34017,6 +34203,7 @@ class OceanMetaverseApp {
     if (this.player && typeof this.player.setGodCrownWardrobePause === 'function') {
       this.player.setGodCrownWardrobePause(false);
     }
+    this._syncMarshKingLabels();
     this.closeWardrobeUnlockModal();
 
     const snap = (this._wardrobeEntrySnapshot && typeof this._wardrobeEntrySnapshot === 'object')
@@ -34038,6 +34225,7 @@ class OceanMetaverseApp {
       }
       this._refreshWardrobeLocks();
     }
+    this._syncMarshKingLabels();
 
     document.body.classList.remove('wardrobe-open', 'start-studio-mode');
     document.getElementById('wardrobe-panel').classList.add('hidden');
@@ -34130,6 +34318,7 @@ class OceanMetaverseApp {
     if (this.player && typeof this.player.setGodCrownWardrobePause === 'function') {
       this.player.setGodCrownWardrobePause(false);
     }
+    this._syncMarshKingLabels();
     this.closeWardrobeUnlockModal();
     if (nickInput) {
       this.player.config.name = candidateClean;

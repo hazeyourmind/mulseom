@@ -82,7 +82,8 @@ const CFG_KEYS = [
   'headgear',
   'floatie',
   'buddySpeciesId',
-  'bookTitle'
+  'bookTitle',
+  'crownPref'
 ];
 
 function clampNum(v, min, max, fallback = 0) {

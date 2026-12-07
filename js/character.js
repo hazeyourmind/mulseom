@@ -775,7 +775,8 @@ class CuteCharacter {
       skin: 'milk',
       outfit: 'marine',
       headgear: 'none',
-      floatie: 'duck'
+      floatie: 'duck',
+      crownPref: 'auto'
     }, config);
     delete this.config.hairAcc;
     delete this.config.tube;
@@ -787,6 +788,9 @@ class CuteCharacter {
     }
     if (!CHARACTER_PRESETS.floaties.some(f => f.id === this.config.floatie)) {
       this.config.floatie = 'duck';
+    }
+    if (!['auto', 'marsh', 'jelly', 'skip', 'off'].includes(this.config.crownPref)) {
+      this.config.crownPref = 'auto';
     }
 
     this.group = new THREE.Group();
@@ -1965,6 +1969,9 @@ class CuteCharacter {
     }
     if (!CHARACTER_PRESETS.floaties.some(f => f.id === this.config.floatie)) {
       this.config.floatie = 'duck';
+    }
+    if (!['auto', 'marsh', 'jelly', 'skip', 'off'].includes(this.config.crownPref)) {
+      this.config.crownPref = 'auto';
     }
     const legacyEyeMap = { boba: 'bean', gentle: 'jewel', heart: 'cool', emerald: 'cool', wink: 'dreamy', cat: 'bean', smile: 'jewel' };
     if (this.config.eyeStyle && legacyEyeMap[this.config.eyeStyle]) {
