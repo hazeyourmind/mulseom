@@ -43206,7 +43206,10 @@ class OceanMetaverseApp {
     const actDailyEl = document.getElementById('rider-stat-act-daily');
 
     if (actFeedEl) {
-      actFeedEl.textContent = mulseomT('myfish.rider_act_feed', null, '먹이주기');
+      const safeFood = Math.max(0, Math.floor(Number(this.sanctuaryFoodCount) || 0));
+      const qtyTxt = mulseomT('myfish.care_food_qty', { count: safeFood }, `${safeFood}개`);
+      actFeedEl.classList.toggle('is-disabled-here', safeFood <= 0);
+      actFeedEl.textContent = `${mulseomT('myfish.rider_act_feed', null, '먹이주기')} (${qtyTxt})`;
     }
     if (actBubbleEl) {
       const canBubbleHere = Boolean(this.activeSpace === 'my_sanctuary' && !this.visitingNeighborSanctuary && fish.habitat !== 'public');
@@ -45760,7 +45763,7 @@ class OceanMetaverseApp {
     }
   }
 
-  _guidePlayerToNearestSanctuaryFoodOrb() {
+  _guidePlayerToNearestSanctuaryFoodOrb(fromEmptyFeed = false) {
     this.sound.ensureReady();
     this.sound.playPop();
     const curFish = (this.myCustomFishes && this.myCustomFishes[this.selectedMyFishIndex]) || null;
@@ -45813,11 +45816,19 @@ class OceanMetaverseApp {
         this.controls.setOrbitState(ang, 1.22, this._isMobileLayout() ? 5.6 : 4.8, false);
       }
     }
+    const lang = mulseomLang();
+    const toastTitle = fromEmptyFeed
+      ? (lang === 'en'
+          ? 'No food left (x0) · Guiding to a glowing Lightdrop!'
+          : (lang === 'ja'
+              ? 'エサが0個です · キラキラの光の粒へ案内します！'
+              : '남은 먹이가 없어요 (0개) · 앞바다 반짝이 빛방울로 안내할게요!'))
+      : mulseomT('myfish.guide_food_title');
     this.showToast(
-      '',
-      mulseomT('myfish.guide_food_title'),
-      mulseomT('myfish.guide_food_desc', null, '해변 앞바다에 떠 있는 반짝이 빛방울을 모으면 먹이를 줄 수 있어요!'),
-      7500
+      '✨',
+      toastTitle,
+      mulseomT('myfish.guide_food_desc', null, '가까이 다가가면 반짝이 먹이(+1개)를 주울 수 있어요!'),
+      6500
     );
   }
 
@@ -46248,20 +46259,28 @@ class OceanMetaverseApp {
     }
 
     if (actionType === 'feed') {
-      if ((this.sanctuaryFoodCount || 0) <= 0) {
+      const curFood = Math.max(0, Math.floor(Number(this.sanctuaryFoodCount) || 0));
+      if (curFood <= 0) {
+        this.sanctuaryFoodCount = 0;
+        this._renderMyFishModal();
+        const lang = mulseomLang();
+        const emptyTitle = lang === 'en'
+          ? 'No fish food left (x0)'
+          : (lang === 'ja' ? '残りのエサがありません (0個)' : '남은 먹이가 없어요 (0개)');
         if (this.activeSpace === 'sea_of_light') {
           this.sound.playPop();
-          this.showToast('✨', mulseomT('myfish.food_guide_title'), mulseomT('myfish.food_guide_desc', null, '해변 앞바다에 떠 있는 반짝이 빛방울을 모으면 먹이를 줄 수 있어요!'), 6500);
+          const emptyAbyssDesc = lang === 'en'
+            ? 'Collect glowing Lightdrops off the beach or play beach minigames to get food!'
+            : (lang === 'ja'
+                ? '浜辺の沖にある光の粒を集めるか、ミニゲーム報酬でエサを獲得できます！'
+                : '해변 앞바다의 반짝이 빛방울을 모으거나 미니게임 보상으로 먹이를 얻을 수 있어요!');
+          this.showToast('✨', emptyTitle, emptyAbyssDesc, 5500);
           return;
         }
-        if (window.Game && window.Game.FishBond && typeof window.Game.FishBond.setTouchFeedMode === 'function') {
-          window.Game.FishBond.setTouchFeedMode(true);
-          return;
-        }
-        this._guidePlayerToNearestSanctuaryFoodOrb();
+        this._guidePlayerToNearestSanctuaryFoodOrb(true);
         return;
       }
-      this.sanctuaryFoodCount = Math.max(0, (this.sanctuaryFoodCount || 0) - 1);
+      this.sanctuaryFoodCount = Math.max(0, curFood - 1);
 
       this._setupTwoShotFishObservePose(fish);
       if (inst && inst.root && this.playerPos && this.world) {
@@ -47845,13 +47864,16 @@ class OceanMetaverseApp {
     }
     if (feedBtn) {
       feedBtn.classList.toggle('hidden', isReadyToEvolve);
-      const noFood = foodCount <= 0;
+      const safeFoodCount = Math.max(0, Math.floor(Number(foodCount) || 0));
+      const noFood = safeFoodCount <= 0;
       feedBtn.classList.toggle('wish-bonus', !isReadyToEvolve && isNotAdult && fish.wish === 'feed' && !noFood);
       feedBtn.classList.toggle('is-wish-target', !isReadyToEvolve && isNotAdult && fish.wish === 'feed' && !noFood);
-      feedBtn.classList.toggle('find-food-guide', false);
-      feedBtn.innerHTML = noFood
-        ? `<span>${mulseomT('myfish.action_feed')}</span>`
-        : `<span>${mulseomT('myfish.action_feed')}</span><small id="my-fish-care-food-qty">${mulseomT('myfish.care_food_qty', { count: foodCount })}</small>`;
+      feedBtn.classList.toggle('is-empty-food', noFood);
+      feedBtn.classList.toggle('find-food-guide', noFood && this.activeSpace !== 'sea_of_light');
+      const qtyText = mulseomT('myfish.care_food_qty', { count: safeFoodCount }, `${safeFoodCount}개`);
+      feedBtn.innerHTML =
+        `<span>${mulseomT('myfish.action_feed', null, '먹이주기')}</span>` +
+        `<small id="my-fish-care-food-qty">${qtyText}</small>`;
     }
     if (swimBtn) {
       swimBtn.classList.toggle('hidden', isReadyToEvolve);
@@ -48228,7 +48250,8 @@ class OceanMetaverseApp {
             expKey: 'propExp',
             label: mulseomT('myfish.rider_row_propulsion', null, '추진력 · 최고 속도'),
             care: 'feed',
-            actLabel: mulseomT('myfish.rider_act_feed', null, '먹이주기')
+            actLabel: `${mulseomT('myfish.rider_act_feed', null, '먹이주기')} (${mulseomT('myfish.care_food_qty', { count: Math.max(0, Math.floor(Number(this.sanctuaryFoodCount) || 0)) }, `${Math.max(0, Math.floor(Number(this.sanctuaryFoodCount) || 0))}개`)})`,
+            disabledHere: Math.max(0, Math.floor(Number(this.sanctuaryFoodCount) || 0)) <= 0
           },
           {
             key: 'agility',
