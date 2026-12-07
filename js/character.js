@@ -8747,7 +8747,8 @@ class CuteCharacter {
           rHandZ = 0.06;
 
           if (this.headGroup) {
-            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, 0.0, 14);
+            const baseEatHeadX = isTowelLying ? 0.30 : 0.0;
+            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, baseEatHeadX, 14);
             this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, -0.03, 14);
           }
           if (this.headMesh) {
@@ -8787,7 +8788,8 @@ class CuteCharacter {
             this.bodyPivot.position.z = dampRot(this.bodyPivot.position.z, 0.02, 10);
           }
           if (this.headGroup) {
-            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, Math.max(0, chewGentle) * 0.02, 14);
+            const baseChewHeadX = isTowelLying ? 0.32 : 0.0;
+            this.headGroup.rotation.x = dampRot(this.headGroup.rotation.x || 0, baseChewHeadX + Math.max(0, chewGentle) * 0.02, 14);
             this.headGroup.rotation.z = dampRot(this.headGroup.rotation.z || 0, headSway * 0.055, 12);
           }
           if (this.headMesh) {
@@ -8830,10 +8832,28 @@ class CuteCharacter {
           this.marshmallowHeadGroup.scale.set(curMarshScale, curMarshScale * yRatio, curMarshScale);
         }
         const extraGrow = Math.max(0, curMarshScale - 1.0);
-        if (isTowelLying || activeEmote) {
+        if (activeEmote) {
           if (this.marshmallowGroup) {
-            this.marshmallowGroup.visible = !isTowelLying;
+            this.marshmallowGroup.visible = true;
           }
+        } else if (isTowelLying) {
+          // 해변 타올·선베드 눕기 중 마시멜로 휴대: 누운 상체(bodyPivot.rotation.x = -1.48) 기준으로 전완과 꼬치를 하늘 위쪽 사선(+Y_world, +X_body)으로 들어 1단~10단 이상 대왕 마시멜로도 모래·타올·모자·얼굴 침범 없이 한눈에 노출!
+          if (this.marshmallowGroup) {
+            this.marshmallowGroup.visible = true;
+            const lieStickPitch = Math.min(2.96, 2.80 + extraGrow * 0.016);
+            const lieStickRoll = -0.28 - Math.min(0.24, extraGrow * 0.022);
+            this.marshmallowGroup.rotation.set(lieStickPitch, 0.0, lieStickRoll);
+          }
+          this._applyMarshmallowStickLayoutForScale(curMarshScale);
+          const lieOutArmZ = (hasRingFloatie ? 0.62 : 0.44) + Math.min(0.26, extraGrow * 0.026);
+          const lieLiftArmX = -0.86 - Math.min(0.18, extraGrow * 0.018);
+          this.rightArmPivot.rotation.x = dampRot(this.rightArmPivot.rotation.x, lieLiftArmX, 14);
+          this.rightArmPivot.rotation.y = dampRot(this.rightArmPivot.rotation.y, -0.10, 14);
+          this.rightArmPivot.rotation.z = dampRot(this.rightArmPivot.rotation.z, lieOutArmZ, 14);
+          rElbowX = -0.52;
+          rElbowZ = 0.16;
+          rHandX = 0.0;
+          rHandZ = 0.06;
         } else if (isResting && !this.isCarryingMarshmallow) {
           // 모닥불 착석 구이 중: 마시멜로를 든 어깨 너머 기본 카메라에서 생마시멜로·1단부터 10단 이상 대왕 마시멜로까지 불꽃 위에 시원하게 보이고 바닥·얼굴 침범이 없도록 전방 상향 거상!
           if (this.marshmallowGroup) {
