@@ -19543,6 +19543,13 @@ class OceanMetaverseApp {
       }
 
       const equippedLine = mulseomT('minigame.new_crown_equipped_line', null, '새 왕관을 쓰고 있어요!');
+      const earnedBrandNewCrown = Boolean(
+        (isNowLegend && !wasMeLegend) ||
+        (!isNowLegend && isNowWeeklyChampion && !hadGoldBefore)
+      );
+      if (earnedBrandNewCrown && newlyEarnedCrown) {
+        this._playLocalCrownAcquireSparkle(newlyEarnedCrown, 1.6);
+      }
       if (isNowLegend) {
         if (this.player && typeof this.player.triggerHappy === 'function') {
           this.player.triggerHappy(2.4);
@@ -19583,6 +19590,106 @@ class OceanMetaverseApp {
         this._minigameSubmitInflightScore[gameKind] = 0;
       }
     }
+  }
+
+  // [v774] 내가 새 왕관을 얻는 순간에만 내 캐릭터 머리 위에 1.6초 짧은 반짝임을 보여주고 정지 왕관으로 복귀 (타 접속자 화면 미전파)
+  _playLocalCrownAcquireSparkle(crownKind = 'gold', durationSec = 1.6) {
+    const THREE = window.THREE;
+    if (!THREE || !this.player || !this.player.headgearGroup) return;
+    if (this._localCrownAcquireFx && typeof this._localCrownAcquireFx.cleanup === 'function') {
+      this._localCrownAcquireFx.cleanup();
+    }
+
+    const colorHex = crownKind === 'skip'
+      ? '#7dd3fc'
+      : (crownKind === 'jelly' ? '#f0abfc' : '#fde047');
+
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 28);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.32, colorHex);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(32, 3);
+    ctx.quadraticCurveTo(33.2, 30.8, 61, 32);
+    ctx.quadraticCurveTo(33.2, 33.2, 32, 61);
+    ctx.quadraticCurveTo(30.8, 33.2, 3, 32);
+    ctx.quadraticCurveTo(30.8, 30.8, 32, 3);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    if (window.Game && typeof window.Game.setSRGB === 'function') window.Game.setSRGB(tex);
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.92
+    });
+
+    const fxGroup = new THREE.Group();
+    fxGroup.position.set(0, 0.58, 0.04);
+    const specs = [
+      [-0.36, 0.08, 0.14, 0.13, 0.0],
+      [0.36, 0.12, 0.14, 0.14, 0.9],
+      [-0.22, 0.30, 0.12, 0.12, 1.8],
+      [0.24, 0.32, 0.12, 0.13, 2.7],
+      [0.00, 0.40, 0.10, 0.15, 3.6],
+      [-0.32, -0.04, -0.08, 0.11, 4.5],
+      [0.32, -0.02, -0.08, 0.11, 5.4]
+    ];
+    const items = specs.map((s) => {
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(s[0], s[1], s[2]);
+      sp.scale.setScalar(s[3]);
+      sp.renderOrder = 20;
+      fxGroup.add(sp);
+      return { sp, bx: s[0], by: s[1], bz: s[2], bs: s[3], ph: s[4] };
+    });
+
+    this.player.headgearGroup.add(fxGroup);
+    const durMs = Math.max(800, Math.min(2200, durationSec * 1000));
+    const t0 = performance.now();
+    let rafId = 0;
+    let done = false;
+
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (fxGroup.parent) fxGroup.parent.remove(fxGroup);
+      mat.dispose();
+      tex.dispose();
+      if (this._localCrownAcquireFx && this._localCrownAcquireFx.group === fxGroup) {
+        this._localCrownAcquireFx = null;
+      }
+    };
+
+    const tick = () => {
+      if (done) return;
+      const p = (performance.now() - t0) / durMs;
+      if (p >= 1 || !fxGroup.parent) {
+        cleanup();
+        return;
+      }
+      const env = p < 0.18 ? (p / 0.18) : (p > 0.65 ? Math.max(0, 1 - (p - 0.65) / 0.35) : 1.0);
+      mat.opacity = 0.92 * env;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const tw = 0.65 + 0.45 * Math.sin(p * 18.0 + it.ph);
+        it.sp.scale.setScalar(it.bs * env * tw);
+        it.sp.position.y = it.by + p * 0.14;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    this._localCrownAcquireFx = { group: fxGroup, cleanup };
+    rafId = requestAnimationFrame(tick);
   }
 
   _applyIncomingMinigameLeaderboardNotice(msg) {

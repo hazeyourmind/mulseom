@@ -838,7 +838,6 @@ class CuteCharacter {
     this.crownType = 'none';
     this.godCrownActive = false;
     this._godCrownPausedForWardrobe = false;
-    this.legendCrownRig = null;
 
     this._buildBaseMeshes();
     this._buildOtterClamProp();
@@ -4466,88 +4465,128 @@ class CuteCharacter {
       return geo;
     };
 
-    // 공통 128x128 4각 별빛 반짝이 텍스처 (황금 / 아쿠아 2종, 가장자리 완전 투명)
-    const makeStarTex = (midRgba, outerRgba) => makeCanvasTex(128, 128, (x) => {
-      const g = x.createRadialGradient(64, 64, 2, 64, 64, 56);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.26, midRgba);
-      g.addColorStop(0.92, outerRgba);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g;
-      x.fillRect(0, 0, 128, 128);
-      x.fillStyle = '#ffffff';
-      x.beginPath();
-      x.moveTo(64, 6);
-      x.quadraticCurveTo(65.8, 62.2, 122, 64);
-      x.quadraticCurveTo(65.8, 65.8, 64, 122);
-      x.quadraticCurveTo(62.2, 65.8, 6, 64);
-      x.quadraticCurveTo(62.2, 62.2, 64, 6);
-      x.fill();
-    });
-
-    const goldStarTex = makeStarTex('rgba(255,244,170,0.85)', 'rgba(255,210,80,0)');
-    const aquaStarTex = makeStarTex('rgba(186,238,255,0.85)', 'rgba(56,189,248,0)');
-
-    // ═════════════════════════════════════════════════════════════════════
-    // 1) 전설의 마시멜로 왕관 공유 리소스 (시안 B 확정: 웃는 크림빛 구운 마시멜로 + 꼬마 금왕관 + 은은한 후광·반짝이)
-    // ═════════════════════════════════════════════════════════════════════
-    const marshAuraTex = makeCanvasTex(256, 256, (actx) => {
-      const ag = actx.createRadialGradient(128, 128, 8, 128, 128, 106);
-      ag.addColorStop(0.0, 'rgba(255, 248, 195, 0.85)');
-      ag.addColorStop(0.38, 'rgba(255, 216, 98, 0.48)');
-      ag.addColorStop(0.70, 'rgba(255, 190, 60, 0.12)');
-      ag.addColorStop(0.92, 'rgba(255, 190, 60, 0.0)');
-      ag.addColorStop(1.0, 'rgba(255, 190, 60, 0.0)');
-      actx.fillStyle = ag;
-      actx.fillRect(0, 0, 256, 256);
-
-      // 햇살 줄기는 마시멜로 윤곽을 지우지 않도록 아주 옅은 기운만 남김
-      actx.save();
-      actx.translate(128, 128);
-      for (let i = 0; i < 12; i++) {
-        actx.rotate(Math.PI / 6);
-        const rg = actx.createLinearGradient(0, 0, 0, -102);
-        rg.addColorStop(0, 'rgba(255, 252, 212, 0.16)');
-        rg.addColorStop(0.65, 'rgba(255, 220, 110, 0.05)');
-        rg.addColorStop(1, 'rgba(255, 220, 110, 0)');
-        actx.fillStyle = rg;
-        actx.beginPath();
-        actx.moveTo(-5, 0);
-        actx.lineTo(-13, -102);
-        actx.lineTo(13, -102);
-        actx.lineTo(5, 0);
-        actx.closePath();
-        actx.fill();
+    // [v774] 50명 동시 접속 대비 초경량 정지 왕관 공용 리소스:
+    // - 후광·별빛 반짝이·환경맵 반사 텍스처/재질 완전 제거 (생성 0)
+    // - 왕관당 그리기 1~2회, 투명 재질 최대 1개, 그림자 0, 매 프레임 연산 0
+    // - 불투명 파츠는 기존 캐릭터 얼굴/의상과 동일한 파스텔 림 셰이더(FrontSide + map + emissiveMap) 100% 재사용!
+    const pinUV = (geo, u, v = 0.5) => {
+      const g = geo.clone();
+      const count = g.attributes.position.count;
+      const uvs = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) {
+        uvs[i * 2] = u;
+        uvs[i * 2 + 1] = v;
       }
-      actx.restore();
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      return g;
+    };
+
+    // DoubleSide 셰이더 변형 컴파일을 피하기 위해 안팎 양면 정점·법선을 FrontSide 단일 버퍼로 베이킹
+    const buildTwoSidedWallGeo = (uSegs, vSegs, profileFn, uvFn) => {
+      const stride = (vSegs + 1) * (uSegs + 1);
+      const pos = new Float32Array(stride * 2 * 3);
+      const uvs = new Float32Array(stride * 2 * 2);
+      const idx = [];
+
+      let pOff = 0;
+      let uvOff = 0;
+      for (let side = 0; side < 2; side++) {
+        for (let iv = 0; iv <= vSegs; iv++) {
+          const v = iv / vSegs;
+          for (let iu = 0; iu <= uSegs; iu++) {
+            const u = iu / uSegs;
+            const th = u * Math.PI * 2;
+            const p = profileFn(th, v);
+            pos[pOff++] = Math.sin(th) * p.r;
+            pos[pOff++] = p.y;
+            pos[pOff++] = Math.cos(th) * p.r;
+            const uv = uvFn(u, v);
+            uvs[uvOff++] = uv[0];
+            uvs[uvOff++] = uv[1];
+          }
+        }
+      }
+      for (let iv = 0; iv < vSegs; iv++) {
+        for (let iu = 0; iu < uSegs; iu++) {
+          const a = iv * (uSegs + 1) + iu;
+          const b = a + 1;
+          const c = a + (uSegs + 1);
+          const d = c + 1;
+          idx.push(a, d, b, a, c, d);
+          const a2 = stride + a, b2 = stride + b, c2 = stride + c, d2 = stride + d;
+          idx.push(a2, b2, d2, a2, d2, c2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    // 공용 10칸 불투명 팔레트 (NearestFilter로 밉맵 색 번짐 0%)
+    const PALETTE_HEX = [
+      '#ffd65c', // 0: 로열 골드
+      '#ffe684', // 1: 밝은 샴페인 골드
+      '#ff4d7a', // 2: 루비 로즈
+      '#d93860', // 3: 베리 벨벳
+      '#ffffff', // 4: 크림 진주
+      '#56ccf2', // 5: 아쿠아 보석
+      '#ead8ff', // 6: 해파리 연보라 진주
+      '#dbeafe', // 7: 해파리 하늘 별보석
+      '#f3e8ff', // 8: 해파리 별 테두리
+      '#fff8e7'  // 9: 예비 크림
+    ];
+    const palU = (slot) => (slot + 0.5) / PALETTE_HEX.length;
+    const crownPaletteTex = makeCanvasTex(80, 8, (pctx, w, h) => {
+      const cw = w / PALETTE_HEX.length;
+      for (let i = 0; i < PALETTE_HEX.length; i++) {
+        pctx.fillStyle = PALETTE_HEX[i];
+        pctx.fillRect(i * cw, 0, cw, h);
+      }
     });
+    if (THREE.NearestFilter) {
+      crownPaletteTex.magFilter = THREE.NearestFilter;
+      crownPaletteTex.minFilter = THREE.NearestFilter;
+    }
+    crownPaletteTex.generateMipmaps = false;
 
-    const marshAuraMat = markShared(new THREE.SpriteMaterial({
-      map: marshAuraTex,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.20
+    // 기존 캐릭터 얼굴/의상 재질과 100% 동일한 셰이더 구성(FrontSide + map + emissiveMap + mulseom_pastel_rim_v288) 재사용 -> 새 셰이더 0개!
+    const crownPaletteMat = markShared(new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: crownPaletteTex,
+      emissive: 0xffffff,
+      emissiveMap: crownPaletteTex,
+      emissiveIntensity: 0.14,
+      roughness: 0.28,
+      metalness: 0.0
     }));
-    const goldStarMat = markShared(new THREE.SpriteMaterial({
-      map: goldStarTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.66
-    }));
+    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(crownPaletteMat, {
+        warmSkin: true,
+        rimColor: '#fffbe6',
+        rimStrength: 0.20,
+        shadowLift: 0.62
+      });
+    }
 
-    const marshToastTex = makeCanvasTex(1024, 512, (mctx, w, h) => {
-      // [v773] 구운 대왕 마시멜로: 도톰한 바닐라 크림 + 먹음직스러운 3단계 골든·캐러멜 윗면 구움 + 나무결 세로선 0% + 시안 v5 귀여운 표정
+    // ═════════════════════════════════════════════════════════════════════
+    // 1) 전설의 마시멜로 왕관 공유 리소스 (몸체 1개 + 꼬마 금왕관 통합 1개 = 총 그리기 2회, 투명 재질 0개!)
+    // ═════════════════════════════════════════════════════════════════════
+    const marshToastTex = makeCanvasTex(512, 256, (mctx, w, h) => {
       let seed = 17;
       const rnd = () => {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       };
+      mctx.save();
+      mctx.scale(w / 1024, h / 512);
+      const vw = 1024, vh = 512;
       mctx.fillStyle = '#fff5e4';
-      mctx.fillRect(0, 0, w, h);
+      mctx.fillRect(0, 0, vw, vh);
 
-      // 윗면·어깨는 먹음직스럽게 노릇노릇, 몸통 중앙은 보송한 바닐라 크림, 아랫모서리는 따뜻한 구움 음영으로 3D 볼륨 강조
-      const base = mctx.createLinearGradient(0, 0, 0, h);
+      const base = mctx.createLinearGradient(0, 0, 0, vh);
       base.addColorStop(0.00, 'rgba(210, 120, 32, 0.78)');
       base.addColorStop(0.13, 'rgba(238, 158, 58, 0.56)');
       base.addColorStop(0.26, 'rgba(252, 204, 118, 0.24)');
@@ -4556,7 +4595,7 @@ class CuteCharacter {
       base.addColorStop(0.92, 'rgba(242, 186, 114, 0.26)');
       base.addColorStop(1.00, 'rgba(224, 152, 74, 0.46)');
       mctx.fillStyle = base;
-      mctx.fillRect(0, 0, w, h);
+      mctx.fillRect(0, 0, vw, vh);
 
       const blob = (cx, cy, r, rgbaPrefix, alpha) => {
         const g = mctx.createRadialGradient(cx, cy, 2, cx, cy, r);
@@ -4568,35 +4607,29 @@ class CuteCharacter {
         mctx.arc(cx, cy, r, 0, Math.PI * 2);
         mctx.fill();
       };
-      // 윗면·어깨 둘레의 유기적 골든·캐러멜 구움 얼룩 (좌우 래핑해 이음매 없이 자연스럽게)
       const wrapBlob = (cx, cy, r, rgbaPrefix, alpha) => {
         blob(cx, cy, r, rgbaPrefix, alpha);
-        if (cx - r < 0) blob(cx + w, cy, r, rgbaPrefix, alpha);
-        if (cx + r > w) blob(cx - w, cy, r, rgbaPrefix, alpha);
+        if (cx - r < 0) blob(cx + vw, cy, r, rgbaPrefix, alpha);
+        if (cx + r > vw) blob(cx - vw, cy, r, rgbaPrefix, alpha);
       };
       for (let i = 0; i < 56; i++) {
-        wrapBlob(rnd() * w, rnd() * 145, 34 + rnd() * 56, 'rgba(226,138,42,', Number((0.20 + rnd() * 0.18).toFixed(3)));
+        wrapBlob(rnd() * vw, rnd() * 145, 34 + rnd() * 56, 'rgba(226,138,42,', Number((0.20 + rnd() * 0.18).toFixed(3)));
       }
       for (let i = 0; i < 24; i++) {
-        wrapBlob(rnd() * w, rnd() * 105, 18 + rnd() * 34, 'rgba(168,86,26,', Number((0.20 + rnd() * 0.16).toFixed(3)));
+        wrapBlob(rnd() * vw, rnd() * 105, 18 + rnd() * 34, 'rgba(168,86,26,', Number((0.20 + rnd() * 0.16).toFixed(3)));
       }
-      // 정면 좌우 위어깨에 시안 v5처럼 맛있게 노릇한 포인트 하이라이트 배치 (u=0.5 정면 기준 좌우)
       wrapBlob(388, 72, 68, 'rgba(214,122,34,', 0.34);
       wrapBlob(632, 66, 74, 'rgba(198,108,28,', 0.38);
       wrapBlob(512, 48, 86, 'rgba(232,148,48,', 0.28);
 
-      // 아랫부분 살짝 노릇한 모서리 구움
       for (let i = 0; i < 24; i++) {
-        wrapBlob(rnd() * w, 435 + rnd() * 72, 24 + rnd() * 40, 'rgba(218,146,68,', Number((0.10 + rnd() * 0.08).toFixed(3)));
+        wrapBlob(rnd() * vw, 435 + rnd() * 72, 24 + rnd() * 40, 'rgba(218,146,68,', Number((0.10 + rnd() * 0.08).toFixed(3)));
       }
-      // 보송한 슈가파우더 질감의 미세 흰빛 점 (세로 나무결 선은 0개!)
       mctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
       for (let i = 0; i < 110; i++) {
-        mctx.fillRect(rnd() * w, 105 + rnd() * 320, 2, 2);
+        mctx.fillRect(rnd() * vw, 105 + rnd() * 320, 2, 2);
       }
 
-      // 시안 v5 표정: 도톰한 마시멜로 아랫쪽(y~316)에 아기자기하게 모인 순둥 콩눈 + 살짝 졸린 눈 + 느긋한 미소 + 복숭아 볼터치
-      mctx.save();
       mctx.strokeStyle = '#5e361e';
       mctx.fillStyle = '#5e361e';
       mctx.lineWidth = 8.6;
@@ -4607,7 +4640,6 @@ class CuteCharacter {
       mctx.beginPath();
       mctx.ellipse(584, 317, 15.0, 9.2, -0.04, 0, Math.PI * 2);
       mctx.fill();
-
       mctx.beginPath();
       mctx.arc(512, 333, 23.5, Math.PI * 0.14, Math.PI * 0.86);
       mctx.stroke();
@@ -4627,38 +4659,34 @@ class CuteCharacter {
       mctx.restore();
     });
 
-    // 납작한 만두 비율을 벗어나 시안 v5처럼 도톰하고 폭신한 정통 구운 마시멜로 쿠션 실루엣(R=0.302, H=0.475, 지름:높이≈1.32:1)
+    // 둘레 분할 60 -> 36, 세로 분할 48 -> 22로 경량화하면서 도톰한 쿠션 실루엣 완벽 유지
     const lathePts = [];
     const mR = 0.302;
     const mH = 0.475;
-    const mSteps = 48;
+    const mSteps = 22;
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
       const k = Math.abs(2 * t - 1);
       const baseR = mR * Math.pow(Math.max(0, 1 - Math.pow(k, 3.35)), 1 / 3.35);
-      // 중력으로 아랫배가 아주 살짝 쫀득하게 볼록 퍼지는 모찌 쿠션 곡선
       const squishyBelly = 1.0 + 0.042 * Math.sin(Math.pow(1 - t, 0.85) * Math.PI);
       const rr = baseR * squishyBelly;
-      // 꼭대기 중앙에 꼬마 금왕관 무게로 말랑하게 쏙 눌린 폭신 홈
       const topDimple = t > 0.88 ? -0.016 * Math.pow((t - 0.88) / 0.12, 2) * Math.max(0, 1 - baseR / (mR * 0.78)) : 0;
       lathePts.push(new THREE.Vector2(Math.max(0.0008, rr), t * mH + topDimple));
     }
 
-    const marshRadialSegs = 60;
+    const marshRadialSegs = 36;
     const rawMarshGeo = new THREE.LatheGeometry(lathePts, marshRadialSegs);
     rawMarshGeo.computeVertexNormals();
     weldLatheSeam(rawMarshGeo, marshRadialSegs, lathePts.length);
-    // u=0.5(웃는 얼굴)가 +Z 정면을 향하고 이음매(u=0/1)가 -Z 뒤쪽으로 가도록 지오메트리 회전 고정
     rawMarshGeo.rotateY(Math.PI);
 
     const marshBodyGeo = markShared(rawMarshGeo);
-    // 백지처럼 날아가지 않고 3D 둥근 말랑 볼륨 음영 + 선명한 노릇 구움 + 회색 그림자 0%를 동시 유지하는 스윗 스팟!
     const marshBodyMat = markShared(new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: marshToastTex,
       emissive: 0xffe8cc,
       emissiveMap: marshToastTex,
-      emissiveIntensity: 0.14,
+      emissiveIntensity: 0.12,
       roughness: 0.86,
       metalness: 0.0
     }));
@@ -4671,46 +4699,15 @@ class CuteCharacter {
       });
     }
 
-    // envMap 없는 해변 씬에서도 어두운 구리색으로 죽지 않는 맑고 화사한 샴페인·허니 골드 (metalness 0.05)
-    const miniGoldMat = markShared(new THREE.MeshStandardMaterial({
-      color: 0xffdf6b,
-      emissive: 0xe59a16,
-      emissiveIntensity: 0.26,
-      roughness: 0.26,
-      metalness: 0.05,
-      side: THREE.DoubleSide
-    }));
-    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-      window.Game.applyPastelRimShader(miniGoldMat, {
-        warmSkin: true,
-        rimColor: '#fffbe0',
-        rimStrength: 0.28,
-        shadowLift: 0.68
-      });
-    }
-    const miniRubyMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xff4d7a,
-      emissive: 0xc81d4e,
-      emissiveIntensity: 0.30,
-      specular: 0xffffff,
-      shininess: 170
-    }));
-    const miniPearlMat = markShared(new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xfff4d6,
-      emissiveIntensity: 0.28,
-      roughness: 0.20,
-      metalness: 0.0
-    }));
-
     const marshStaticRoot = new THREE.Group();
     const giantMarshMesh = new THREE.Mesh(marshBodyGeo, marshBodyMat);
     giantMarshMesh.position.set(0, 0.008, 0);
     marshStaticRoot.add(giantMarshMesh);
 
+    // 꼬마 금왕관: 벽면·테두리·쿠션·진주·루비 전체를 crownPaletteMat 단일 형상(1 Draw Call)으로 병합
     const tinyCrown = new THREE.Group();
     tinyCrown.position.set(0.038, mH * 0.942, 0.028);
-    tinyCrown.rotation.set(0.06, -0.14, -0.15); // 약 9도 삐딱하게 꼭대기 홈에 쏙 얹힌 각도!
+    tinyCrown.rotation.set(0.06, -0.14, -0.15);
     tinyCrown.scale.setScalar(0.44);
 
     const miniProfile = (th, v) => {
@@ -4720,46 +4717,28 @@ class CuteCharacter {
       const r = 0.18 + 0.05 * (y / 0.27);
       return { r, y };
     };
-    const mPos = [], mIdx = [];
-    const mU = 60, mV = 10;
-    for (let iv = 0; iv <= mV; iv++) {
-      for (let iu = 0; iu <= mU; iu++) {
-        const th = (iu / mU) * Math.PI * 2;
-        const p = miniProfile(th, iv / mV);
-        mPos.push(Math.sin(th) * p.r, p.y, Math.cos(th) * p.r);
-      }
-    }
-    for (let iv = 0; iv < mV; iv++) {
-      for (let iu = 0; iu < mU; iu++) {
-        const a = iv * (mU + 1) + iu, b = a + 1, c = a + (mU + 1), d = c + 1;
-        mIdx.push(a, d, b, a, c, d);
-      }
-    }
-    const miniWallGeo = new THREE.BufferGeometry();
-    miniWallGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
-    miniWallGeo.setIndex(mIdx);
-    miniWallGeo.computeVertexNormals();
-    tinyCrown.add(new THREE.Mesh(miniWallGeo, miniGoldMat));
+    const miniWallGeo = buildTwoSidedWallGeo(30, 6, miniProfile, () => [palU(0), 0.5]);
+    tinyCrown.add(new THREE.Mesh(miniWallGeo, crownPaletteMat));
 
-    const miniRim = new THREE.Mesh(new THREE.TorusGeometry(0.184, 0.024, 10, 32), miniGoldMat);
+    const miniRim = new THREE.Mesh(pinUV(new THREE.TorusGeometry(0.184, 0.024, 8, 22), palU(1)), crownPaletteMat);
     miniRim.rotation.x = Math.PI / 2;
     miniRim.position.y = 0.018;
     tinyCrown.add(miniRim);
 
-    const miniDome = new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), miniRubyMat);
+    const miniDome = new THREE.Mesh(pinUV(new THREE.SphereGeometry(0.175, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), palU(2)), crownPaletteMat);
     miniDome.position.y = 0.04;
     tinyCrown.add(miniDome);
 
-    const miniSphereGeo = new THREE.SphereGeometry(1, 14, 10);
+    const miniPearlGeo = pinUV(new THREE.SphereGeometry(1, 10, 8), palU(4));
     for (let i = 0; i < 5; i++) {
       const th = (i / 5) * Math.PI * 2;
       const tip = miniProfile(th, 1.0);
-      const ball = new THREE.Mesh(miniSphereGeo, miniPearlMat);
+      const ball = new THREE.Mesh(miniPearlGeo, crownPaletteMat);
       ball.scale.setScalar(0.030);
       ball.position.set(Math.sin(th) * tip.r, tip.y + 0.022, Math.cos(th) * tip.r);
       tinyCrown.add(ball);
     }
-    const frontRuby = new THREE.Mesh(miniSphereGeo, miniRubyMat);
+    const frontRuby = new THREE.Mesh(pinUV(new THREE.SphereGeometry(1, 10, 8), palU(2)), crownPaletteMat);
     frontRuby.scale.set(0.036, 0.042, 0.024);
     frontRuby.position.set(0, 0.088, 0.205);
     tinyCrown.add(frontRuby);
@@ -4771,141 +4750,90 @@ class CuteCharacter {
     _markSharedEntries(marshEntries);
 
     // ═════════════════════════════════════════════════════════════════════
-    // 2) 전설의 해파리 점프 왕관 공유 리소스 (반투명 정원형 도트 젤리 밴드 + 6개 몽글 입체 해파리 갓 + 연보라 진주 + 별 보석 + 6가닥 말린 리본 촉수)
+    // 2) 전설의 해파리 점프 왕관 공유 리소스 (반투명 젤리 몸체·봉우리·촉수 통합 1개 + 불투명 진주·별보석 통합 1개 = 총 그리기 2회, 투명 재질 1개!)
     // ═════════════════════════════════════════════════════════════════════
-    // 원통 둘레:높이 비율(약 12:1)에 맞춰 512x64 텍스처(8:1) + repeatX 1.5배(=12:1)로 물방울이 찌그러짐 없는 완벽한 정원으로 맺히도록 설계!
-    const jellyBandTex = makeCanvasTex(512, 64, (jctx, w, h) => {
-      const jg = jctx.createLinearGradient(0, 0, 0, h);
+    const jellyAtlasTex = makeCanvasTex(256, 128, (jctx, w, h) => {
+      // 상단 절반(y: 0..64 => UV v: 0.50..1.00): 15열 정원형 도트 젤리 밴드
+      const bh = 64;
+      const jg = jctx.createLinearGradient(0, 0, 0, bh);
       jg.addColorStop(0.0, '#ff9ed0');
       jg.addColorStop(0.50, '#da9eff');
       jg.addColorStop(1.0, '#be95ff');
       jctx.fillStyle = jg;
-      jctx.fillRect(0, 0, w, h);
+      jctx.fillRect(0, 0, w, bh);
 
       jctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-      const cols = 10;
+      const cols = 15;
       for (let c = 0; c < cols; c++) {
         const x1 = ((c + 0.25) / cols) * w;
         const x2 = ((c + 0.75) / cols) * w;
         jctx.beginPath();
-        jctx.arc(x1, h * 0.33, 5.4, 0, Math.PI * 2);
+        jctx.arc(x1, bh * 0.33, 2.9, 0, Math.PI * 2);
         jctx.fill();
         jctx.beginPath();
-        jctx.arc(x2, h * 0.69, 5.2, 0, Math.PI * 2);
+        jctx.arc(x2, bh * 0.69, 2.8, 0, Math.PI * 2);
         jctx.fill();
       }
-    }, true);
-    jellyBandTex.repeat.set(1.5, 1);
 
-    const jellyBandMat = markShared(new THREE.MeshPhongMaterial({
-      map: jellyBandTex,
+      // 하단 절반(y: 64..128 => UV v: 0.00..0.50): 4칸 컬러 스와치 (봉우리 핑크 / 중앙 돔 연보라 / 테두리·분홍 촉수 / 연보라 촉수)
+      const swatches = ['#ff9ed2', '#d29eff', '#ffa8dc', '#c09eff'];
+      const sw = w / swatches.length;
+      for (let s = 0; s < swatches.length; s++) {
+        jctx.fillStyle = swatches[s];
+        jctx.fillRect(s * sw, bh, sw, h - bh);
+      }
+    });
+    jellyAtlasTex.generateMipmaps = false;
+    if (THREE.LinearFilter) {
+      jellyAtlasTex.minFilter = THREE.LinearFilter;
+      jellyAtlasTex.magFilter = THREE.LinearFilter;
+    }
+
+    const jellyTransMat = markShared(new THREE.MeshPhongMaterial({
+      map: jellyAtlasTex,
       color: 0xffffff,
-      emissive: 0xd946ef,
-      emissiveIntensity: 0.09,
+      emissive: 0xc026d3,
+      emissiveIntensity: 0.08,
       specular: 0xffffff,
-      shininess: 145,
+      shininess: 148,
       transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide
-    }));
-    const jellyBellMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xff9ed2,
-      emissive: 0xec4899,
-      emissiveIntensity: 0.10,
-      specular: 0xffffff,
-      shininess: 155,
-      transparent: true,
-      opacity: 0.84
-    }));
-    const jellyDomeMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xd29eff,
-      emissive: 0x9333ea,
-      emissiveIntensity: 0.10,
-      specular: 0xffffff,
-      shininess: 150,
-      transparent: true,
-      opacity: 0.88
-    }));
-    const jellyRimMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xffb8ea,
-      emissive: 0xd946ef,
-      emissiveIntensity: 0.10,
-      specular: 0xffffff,
-      shininess: 155,
-      transparent: true,
-      opacity: 0.90
-    }));
-    const jellyPearlMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xead8ff,
-      emissive: 0xa855f7,
-      emissiveIntensity: 0.12,
-      specular: 0xffffff,
-      shininess: 180
-    }));
-    const jellyStarGemMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xdbeafe,
-      emissive: 0xa78bfa,
-      emissiveIntensity: 0.13,
-      specular: 0xffffff,
-      shininess: 190
-    }));
-    const jellyStarRimMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xf3e8ff,
-      emissive: 0x93c5fd,
-      emissiveIntensity: 0.10,
-      specular: 0xffffff,
-      shininess: 170
-    }));
-    const jellyTentPinkMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xff9fd0,
-      emissive: 0xec4899,
-      emissiveIntensity: 0.11,
-      specular: 0xffffff,
-      shininess: 145,
-      transparent: true,
-      opacity: 0.88
-    }));
-    const jellyTentLavMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xc09eff,
-      emissive: 0x8b5cf6,
-      emissiveIntensity: 0.11,
-      specular: 0xffffff,
-      shininess: 145,
-      transparent: true,
-      opacity: 0.88
+      opacity: 0.86
     }));
 
     const jellyStaticRoot = new THREE.Group();
-    const jBand = new THREE.Mesh(new THREE.CylinderGeometry(0.200, 0.194, 0.106, 40, 1, true), jellyBandMat);
-    jBand.position.y = 0.067;
-    jellyStaticRoot.add(jBand);
+    const jBandGeo = buildTwoSidedWallGeo(
+      28,
+      2,
+      (_th, v) => ({ r: 0.194 + (0.200 - 0.194) * v, y: 0.014 + v * 0.106 }),
+      (u, v) => [u, 0.53 + v * 0.44]
+    );
+    jellyStaticRoot.add(new THREE.Mesh(jBandGeo, jellyTransMat));
 
-    const jBotRim = new THREE.Mesh(new THREE.TorusGeometry(0.197, 0.017, 12, 40), jellyRimMat);
+    const jRimPinkU = 0.625, jSwV = 0.25;
+    const jBotRim = new THREE.Mesh(pinUV(new THREE.TorusGeometry(0.197, 0.017, 8, 28), jRimPinkU, jSwV), jellyTransMat);
     jBotRim.rotation.x = Math.PI / 2;
     jBotRim.position.y = 0.015;
     jellyStaticRoot.add(jBotRim);
 
-    const jTopRim = new THREE.Mesh(new THREE.TorusGeometry(0.203, 0.015, 12, 40), jellyRimMat);
+    const jTopRim = new THREE.Mesh(pinUV(new THREE.TorusGeometry(0.203, 0.015, 8, 28), jRimPinkU, jSwV), jellyTransMat);
     jTopRim.rotation.x = Math.PI / 2;
     jTopRim.position.y = 0.120;
     jellyStaticRoot.add(jTopRim);
 
-    // 중앙 연보라 몽글 해파리 돔
     const jCenterDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.186, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      jellyDomeMat
+      pinUV(new THREE.SphereGeometry(0.186, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), 0.375, jSwV),
+      jellyTransMat
     );
     jCenterDome.scale.set(1.0, 0.82, 1.0);
     jCenterDome.position.y = 0.118;
     jellyStaticRoot.add(jCenterDome);
 
-    // 둘레 6개 통통한 입체 반구형 해파리 갓 봉우리 + 봉우리 끝마다 연보라 진주 구슬 (시안과 100% 동일한 몽글 볼륨!)
-    const jLobeSphereGeo = new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.65);
-    const jPearlGeo = new THREE.SphereGeometry(0.027, 14, 12);
+    const jLobeSphereGeo = pinUV(new THREE.SphereGeometry(1, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.65), 0.125, jSwV);
+    const jPearlGeo = pinUV(new THREE.SphereGeometry(0.027, 10, 8), palU(6));
     for (let i = 0; i < 6; i++) {
       const th = ((i + 0.5) / 6) * Math.PI * 2;
       const sinT = Math.sin(th), cosT = Math.cos(th);
-      const lobe = new THREE.Mesh(jLobeSphereGeo, jellyBellMat);
+      const lobe = new THREE.Mesh(jLobeSphereGeo, jellyTransMat);
       lobe.scale.set(0.102, 0.108, 0.068);
       lobe.position.set(sinT * 0.164, 0.124, cosT * 0.164);
       lobe.rotation.order = 'YXZ';
@@ -4913,12 +4841,53 @@ class CuteCharacter {
       lobe.rotation.x = 0.14;
       jellyStaticRoot.add(lobe);
 
-      const pearl = new THREE.Mesh(jPearlGeo, jellyPearlMat);
+      const pearl = new THREE.Mesh(jPearlGeo, crownPaletteMat);
       pearl.position.set(sinT * 0.180, 0.242, cosT * 0.180);
       jellyStaticRoot.add(pearl);
     }
 
-    // 정면 5각 별 보석 + 은은한 테두리
+    // 정지된 6가닥 리본 촉수를 몸체와 같은 jellyTransMat으로 합쳐 단일 형상으로 베이킹
+    const tentCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.004, 0.000),
+      new THREE.Vector3(0, -0.026, 0.020),
+      new THREE.Vector3(0, -0.052, 0.058),
+      new THREE.Vector3(0, -0.058, 0.102),
+      new THREE.Vector3(0, -0.046, 0.132)
+    ]);
+    const rawTentGeo = new THREE.TubeGeometry(tentCurve, 9, 0.020, 6, false);
+    {
+      const tp = rawTentGeo.attributes.position;
+      for (let pi = 0; pi < tp.count; pi++) {
+        const vx = tp.getX(pi);
+        const vy = tp.getY(pi);
+        const vz = tp.getZ(pi);
+        const along = Math.max(0, Math.min(1, vz / 0.135));
+        const widthScale = 1.38 * (1 - along * 0.22);
+        tp.setXYZ(pi, vx * widthScale, vy, vz);
+      }
+      tp.needsUpdate = true;
+      rawTentGeo.computeVertexNormals();
+    }
+    const rawTipGeo = new THREE.SphereGeometry(0.017, 8, 6);
+    const tentPinkGeo = pinUV(rawTentGeo, 0.625, jSwV);
+    const tentLavGeo = pinUV(rawTentGeo, 0.875, jSwV);
+    const tipPinkGeo = pinUV(rawTipGeo, 0.625, jSwV);
+    const tipLavGeo = pinUV(rawTipGeo, 0.875, jSwV);
+
+    for (let i = 0; i < 6; i++) {
+      const th = ((i + 0.5) / 6) * Math.PI * 2;
+      const isPink = (i % 2 === 0);
+      const tGrp = new THREE.Group();
+      tGrp.position.set(Math.sin(th) * 0.188, 0.012, Math.cos(th) * 0.188);
+      tGrp.rotation.y = th;
+      tGrp.add(new THREE.Mesh(isPink ? tentPinkGeo : tentLavGeo, jellyTransMat));
+      const tipCap = new THREE.Mesh(isPink ? tipPinkGeo : tipLavGeo, jellyTransMat);
+      tipCap.scale.set(1.12, 0.85, 1.0);
+      tipCap.position.set(0, -0.046, 0.132);
+      tGrp.add(tipCap);
+      jellyStaticRoot.add(tGrp);
+    }
+
     const starShape = new THREE.Shape();
     for (let si = 0; si < 10; si++) {
       const sr = (si % 2 === 0) ? 0.044 : 0.021;
@@ -4932,17 +4901,17 @@ class CuteCharacter {
     const starGemGeo = new THREE.ExtrudeGeometry(starShape, {
       depth: 0.012,
       bevelEnabled: true,
-      bevelThickness: 0.006,
-      bevelSize: 0.005,
-      bevelSegments: 2
+      bevelThickness: 0.005,
+      bevelSize: 0.004,
+      bevelSegments: 1
     });
     starGemGeo.center();
-    const frontStarBezel = new THREE.Mesh(starGemGeo, jellyStarRimMat);
+    const frontStarBezel = new THREE.Mesh(pinUV(starGemGeo, palU(8)), crownPaletteMat);
     frontStarBezel.scale.set(1.16, 1.16, 0.85);
     frontStarBezel.position.set(0, 0.067, 0.203);
     jellyStaticRoot.add(frontStarBezel);
 
-    const frontStarGem = new THREE.Mesh(starGemGeo, jellyStarGemMat);
+    const frontStarGem = new THREE.Mesh(pinUV(starGemGeo, palU(7)), crownPaletteMat);
     frontStarGem.position.set(0, 0.067, 0.209);
     jellyStaticRoot.add(frontStarGem);
 
@@ -4951,121 +4920,39 @@ class CuteCharacter {
       : jellyStaticRoot.children.filter(c => c.isMesh).map(c => ({ geo: c.geometry, mat: c.material }));
     _markSharedEntries(jellyEntries);
 
-    // 짧고 바깥으로 귀엽게 말린 리본 촉수 공유 지오메트리 (눈·얼굴 절대 안 가리도록 하강 깊이 ~0.062, 바깥 J컬 플레어!)
-    const tentCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.004, 0.000),
-      new THREE.Vector3(0, -0.026, 0.020),
-      new THREE.Vector3(0, -0.052, 0.058),
-      new THREE.Vector3(0, -0.058, 0.102),
-      new THREE.Vector3(0, -0.046, 0.132)
-    ]);
-    const rawTentGeo = new THREE.TubeGeometry(tentCurve, 14, 0.020, 8, false);
-    {
-      // 통통하고 납작한 젤리 리본 단면 + 둥근 끝단 테이퍼링
-      const tp = rawTentGeo.attributes.position;
-      for (let pi = 0; pi < tp.count; pi++) {
-        const vx = tp.getX(pi);
-        const vy = tp.getY(pi);
-        const vz = tp.getZ(pi);
-        const along = Math.max(0, Math.min(1, vz / 0.135));
-        const widthScale = 1.38 * (1 - along * 0.22);
-        tp.setXYZ(pi, vx * widthScale, vy, vz);
-      }
-      tp.needsUpdate = true;
-      rawTentGeo.computeVertexNormals();
-    }
-    const jellyTentacleGeo = markShared(rawTentGeo);
-    const jellyTentTipGeo = markShared(new THREE.SphereGeometry(0.017, 10, 8));
-
     // ═════════════════════════════════════════════════════════════════════
-    // 3) 전설의 물수제비 왕관 공유 리소스 (7갈래 2겹 투명 물줄기 + 표면장력 물테두리 + 공중 물방울 7개 + 3겹 파문 + 물빛 광채)
+    // 3) 전설의 물수제비 왕관 공유 리소스 (1겹 반투명 물줄기 + 물테두리 + 파문 2겹 + 공중 물방울 7개 = 총 그리기 1회, 투명 재질 1개!)
     // ═════════════════════════════════════════════════════════════════════
-    const waterAuraTex = makeCanvasTex(256, 256, (wactx) => {
-      const wag = wactx.createRadialGradient(128, 128, 8, 128, 128, 108);
-      wag.addColorStop(0.0, 'rgba(215, 250, 255, 0.74)');
-      wag.addColorStop(0.45, 'rgba(100, 220, 255, 0.34)');
-      wag.addColorStop(0.90, 'rgba(56, 189, 248, 0.0)');
-      wag.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
-      wactx.fillStyle = wag;
-      wactx.fillRect(0, 0, 256, 256);
-    });
-    const waterAuraMat = markShared(new THREE.SpriteMaterial({
-      map: waterAuraTex,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.24
-    }));
-    const aquaStarMat = markShared(new THREE.SpriteMaterial({
-      map: aquaStarTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.66
-    }));
+    const waterTintTex = makeCanvasTex(64, 64, (wctx, w, h) => {
+      // 좌측 절반(u=0.25): 물줄기 한 겹 세로 하늘빛 반투명 그라데이션 (v=1 봉우리 끝 밝은 하이라이트, v=0.5 맑은 반투명, v=0 아랫단 하늘빛)
+      const wg = wctx.createLinearGradient(0, 0, 0, h);
+      wg.addColorStop(0.00, 'rgba(238, 253, 255, 0.82)');
+      wg.addColorStop(0.24, 'rgba(182, 236, 255, 0.46)');
+      wg.addColorStop(0.64, 'rgba(154, 226, 255, 0.42)');
+      wg.addColorStop(1.00, 'rgba(92, 204, 252, 0.74)');
+      wctx.fillStyle = wg;
+      wctx.fillRect(0, 0, w * 0.5, h);
 
-    const waterEnvTex = makeCanvasTex(256, 128, (ectx, w, h) => {
-      const eg = ectx.createLinearGradient(0, 0, 0, h);
-      eg.addColorStop(0.00, '#ffffff');
-      eg.addColorStop(0.18, '#bfeaff');
-      eg.addColorStop(0.46, '#38bdf8');
-      eg.addColorStop(0.54, '#0284c7');
-      eg.addColorStop(0.78, '#7dd3fc');
-      eg.addColorStop(1.00, '#e0f7fa');
-      ectx.fillStyle = eg;
-      ectx.fillRect(0, 0, w, h);
-      ectx.fillStyle = '#ffffff';
-      [[55, 24, 28, 11], [130, 19, 38, 13], [205, 27, 24, 10], [90, 78, 32, 8], [175, 83, 28, 8]].forEach(b => {
-        ectx.beginPath();
-        ectx.ellipse(b[0], b[1], b[2], b[3], 0, 0, Math.PI * 2);
-        ectx.fill();
-      });
+      // 우측 절반(u=0.75): 공중 물방울 7개·상단 물테두리·파문 고리 2겹의 또렷한 하늘빛 반투명
+      wctx.fillStyle = 'rgba(152, 228, 255, 0.80)';
+      wctx.fillRect(w * 0.5, 0, w * 0.5, h);
     });
-    if (THREE.EquirectangularReflectionMapping) {
-      waterEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+    waterTintTex.generateMipmaps = false;
+    if (THREE.LinearFilter) {
+      waterTintTex.minFilter = THREE.LinearFilter;
+      waterTintTex.magFilter = THREE.LinearFilter;
     }
 
-    const waterBackMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0x7dd3fc,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.12,
-      specular: 0xe0f7fa,
-      shininess: 140,
-      envMap: waterEnvTex,
-      reflectivity: 0.58,
-      transparent: true,
-      opacity: 0.32,
-      side: THREE.BackSide,
-      depthWrite: false
-    }));
-    const waterFrontMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xdff7ff,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.10,
-      specular: 0xffffff,
-      shininess: 190,
-      envMap: waterEnvTex,
-      reflectivity: 0.80,
-      transparent: true,
-      opacity: 0.50,
-      side: THREE.FrontSide,
-      depthWrite: false
-    }));
-    const waterDropMat = markShared(new THREE.MeshPhongMaterial({
-      color: 0xe8fbff,
-      emissive: 0x29b6f6,
-      emissiveIntensity: 0.12,
-      specular: 0xffffff,
-      shininess: 210,
-      envMap: waterEnvTex,
-      reflectivity: 0.86,
-      transparent: true,
-      opacity: 0.66,
-      depthWrite: false
-    }));
-    const waterGlintMat = markShared(new THREE.MeshBasicMaterial({
+    // 반사 효과(envMap) 없이 맑은 하늘빛 반투명에 밝은 하이라이트(specular)만 남김 + jellyTransMat과 동일 FrontSide Phong 셰이더 공유!
+    const waterClearMat = markShared(new THREE.MeshPhongMaterial({
+      map: waterTintTex,
       color: 0xffffff,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.08,
+      specular: 0xffffff,
+      shininess: 205,
       transparent: true,
-      opacity: 0.76,
+      opacity: 1.0,
       depthWrite: false
     }));
 
@@ -5078,121 +4965,60 @@ class CuteCharacter {
       const y = 0.010 + v * (topY - 0.010);
       const flare = Math.pow(v, 1.45) * (0.042 + 0.045 * spire);
       const r = 0.172 + flare;
-      return { r, y, spire };
+      return { r, y };
     };
 
-    // 모바일 최적화 분할 수 (둘레 84 = 7봉우리×12, 세로 14) + 안팎 얇은 두께 굴절 쉘
-    const sU = 84, sV = 14;
-    const wPos = [], wIdx = [];
-    for (let side = 0; side < 2; side++) {
-      const dr = side === 0 ? 0.008 : -0.008;
-      for (let iv = 0; iv <= sV; iv++) {
-        const v = iv / sV;
-        const thickScale = Math.sin((1 - v * 0.75) * Math.PI * 0.5);
-        for (let iu = 0; iu <= sU; iu++) {
-          const th = (iu / sU) * Math.PI * 2;
-          const p = splashProfile(th, v);
-          const rr = p.r + dr * thickScale;
-          wPos.push(Math.sin(th) * rr, p.y, Math.cos(th) * rr);
-        }
-      }
-    }
-    const wStride = (sV + 1) * (sU + 1);
-    for (let iv = 0; iv < sV; iv++) {
-      for (let iu = 0; iu < sU; iu++) {
-        const a = iv * (sU + 1) + iu, b = a + 1, c = a + (sU + 1), d = c + 1;
-        wIdx.push(a, d, b, a, c, d);
-        const a2 = wStride + a, b2 = wStride + b, c2 = wStride + c, d2 = wStride + d;
-        wIdx.push(a2, b2, d2, a2, d2, c2);
-      }
-    }
-    const waterSplashGeo = new THREE.BufferGeometry();
-    waterSplashGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
-    waterSplashGeo.setIndex(wIdx);
-    waterSplashGeo.computeVertexNormals();
-    markShared(waterSplashGeo);
+    const waterStaticRoot = new THREE.Group();
+    // 두께 없는 단 한 겹(둘레 84 -> 49 [7봉우리×7], 세로 14 -> 9) 양면 베이킹
+    const waterSplashGeo = buildTwoSidedWallGeo(49, 9, splashProfile, (_u, v) => [0.25, 0.04 + v * 0.92]);
+    waterStaticRoot.add(new THREE.Mesh(waterSplashGeo, waterClearMat));
 
-    const waterAccentsRoot = new THREE.Group();
     const edgePts = [];
-    for (let iu = 0; iu < 84; iu++) {
-      const th = (iu / 84) * Math.PI * 2;
+    for (let iu = 0; iu < 49; iu++) {
+      const th = (iu / 49) * Math.PI * 2;
       const p = splashProfile(th, 1.0);
       edgePts.push(new THREE.Vector3(Math.sin(th) * p.r, p.y, Math.cos(th) * p.r));
     }
     const edgeCurve = new THREE.CatmullRomCurve3(edgePts, true);
-    waterAccentsRoot.add(new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 98, 0.011, 8, true), waterDropMat));
+    waterStaticRoot.add(new THREE.Mesh(pinUV(new THREE.TubeGeometry(edgeCurve, 49, 0.0105, 6, true), 0.75, 0.5), waterClearMat));
 
-    const baseRipple1 = new THREE.Mesh(new THREE.TorusGeometry(0.180, 0.017, 12, 48), waterDropMat);
+    // 파문 고리는 3겹에서 2겹으로 축소
+    const baseRipple1 = new THREE.Mesh(pinUV(new THREE.TorusGeometry(0.180, 0.016, 8, 32), 0.75, 0.5), waterClearMat);
     baseRipple1.rotation.x = Math.PI / 2;
     baseRipple1.position.y = 0.014;
-    waterAccentsRoot.add(baseRipple1);
+    waterStaticRoot.add(baseRipple1);
 
-    const baseRipple2 = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.0085, 10, 48), waterDropMat);
+    const baseRipple2 = new THREE.Mesh(pinUV(new THREE.TorusGeometry(0.238, 0.008, 7, 32), 0.75, 0.5), waterClearMat);
     baseRipple2.rotation.x = Math.PI / 2;
     baseRipple2.position.y = 0.022;
-    waterAccentsRoot.add(baseRipple2);
+    waterStaticRoot.add(baseRipple2);
 
-    const baseRipple3 = new THREE.Mesh(new THREE.TorusGeometry(0.278, 0.005, 8, 48), waterFrontMat);
-    baseRipple3.rotation.x = Math.PI / 2;
-    baseRipple3.position.y = 0.028;
-    waterAccentsRoot.add(baseRipple3);
-
-    const dropGeo = new THREE.SphereGeometry(1, 16, 12);
+    // 공중 물방울 7개만 유지 (목 부분 물방울, 반짝임 점, 주변 기포는 모두 제거)
+    const dropGeo = pinUV(new THREE.SphereGeometry(1, 10, 8), 0.75, 0.5);
     for (let i = 0; i < JETS; i++) {
       const th = (i / JETS) * Math.PI * 2;
       const tip = splashProfile(th, 1.0);
       const sinA = Math.sin(th), cosA = Math.cos(th);
-      const isFront = i === 0;
-
-      const neck = new THREE.Mesh(dropGeo, waterDropMat);
-      const nr = isFront ? 0.022 : 0.018;
-      neck.scale.set(nr * 0.85, nr * 1.35, nr * 0.85);
-      neck.position.set(sinA * (tip.r + 0.006), tip.y + 0.022, cosA * (tip.r + 0.006));
-      waterAccentsRoot.add(neck);
-
-      const pearlDrop = new THREE.Mesh(dropGeo, waterDropMat);
-      const dr = isFront ? 0.029 : 0.023;
+      const dr = i === 0 ? 0.029 : 0.023;
+      const pearlDrop = new THREE.Mesh(dropGeo, waterClearMat);
       pearlDrop.scale.set(dr, dr * 1.12, dr);
-      pearlDrop.position.set(sinA * (tip.r + 0.018), tip.y + 0.068, cosA * (tip.r + 0.018));
-      waterAccentsRoot.add(pearlDrop);
-
-      const glint = new THREE.Mesh(dropGeo, waterGlintMat);
-      glint.scale.setScalar(dr * 0.30);
-      glint.position.set(sinA * (tip.r + 0.018) - 0.008, tip.y + 0.075, cosA * (tip.r + 0.018) + dr * 0.65);
-      waterAccentsRoot.add(glint);
+      pearlDrop.position.set(sinA * (tip.r + 0.016), tip.y + 0.056, cosA * (tip.r + 0.016));
+      waterStaticRoot.add(pearlDrop);
     }
 
-    [-1.1, -0.55, 0.48, 1.05, 2.1, 3.5, 4.8].forEach((ang, idx) => {
-      const b = new THREE.Mesh(dropGeo, waterDropMat);
-      const bs = 0.011 + (idx % 3) * 0.004;
-      b.scale.setScalar(bs);
-      const rr = 0.235 + (idx % 2) * 0.038;
-      b.position.set(Math.sin(ang) * rr, 0.045 + (idx % 3) * 0.028, Math.cos(ang) * rr);
-      waterAccentsRoot.add(b);
-    });
-
-    const waterAccentEntries = window.Game.BatchUtils
-      ? window.Game.BatchUtils.extractGroupTemplate(waterAccentsRoot)
-      : waterAccentsRoot.children.filter(c => c.isMesh).map(c => ({ geo: c.geometry, mat: c.material }));
-    _markSharedEntries(waterAccentEntries);
+    const waterEntries = window.Game.BatchUtils
+      ? window.Game.BatchUtils.extractGroupTemplate(waterStaticRoot)
+      : waterStaticRoot.children.filter(c => c.isMesh).map(c => ({ geo: c.geometry, mat: c.material }));
+    _markSharedEntries(waterEntries);
 
     CuteCharacter._sharedLegendCrownResources = {
       marshEntries,
-      marshAuraMat,
-      goldStarMat,
       jellyEntries,
-      jellyTentacleGeo,
-      jellyTentTipGeo,
-      jellyTentPinkMat,
-      jellyTentLavMat,
-      waterSplashGeo,
-      waterBackMat,
-      waterFrontMat,
-      waterDropMat,
-      waterGlintMat,
-      waterAccentEntries,
-      waterAuraMat,
-      aquaStarMat
+      waterEntries,
+      crownPaletteMat,
+      palU,
+      pinUV,
+      buildTwoSidedWallGeo
     };
     return CuteCharacter._sharedLegendCrownResources;
   }
@@ -5202,7 +5028,6 @@ class CuteCharacter {
     this._clearGroup(this.headgearGroup);
     this.gogglesRig = null;
     this.haloRig = null;
-    this.legendCrownRig = null;
 
     const hg = this._getEffectiveHeadgear();
     if (!hg || hg === 'none') return;
@@ -5211,47 +5036,14 @@ class CuteCharacter {
       const res = this._ensureSharedLegendCrownResources();
       const hs = this.config.hairStyle || 'bob';
       const rig = new THREE.Group();
-      const sparkles = [];
-      const tentacles = [];
-      let squishPivot = null;
 
       if (hg === '__legend_crown_marsh') {
-        const aura = new THREE.Sprite(res.marshAuraMat);
-        markShared(aura);
-        if (aura.geometry) markShared(aura.geometry);
-        aura.scale.set(1.16, 1.16, 1);
-        aura.position.set(0, 0.27, -0.09);
-        aura.renderOrder = 8;
-        rig.add(aura);
-
-        // 말랑말랑 모찌 탄성 흔들림용 피벗(바닥 고정, 부피 보존 스쿼시&스트레치!)
-        squishPivot = new THREE.Group();
         for (let i = 0; i < res.marshEntries.length; i++) {
           const m = new THREE.Mesh(res.marshEntries[i].geo, res.marshEntries[i].mat);
-          squishPivot.add(m);
+          m.castShadow = false;
+          m.receiveShadow = false;
+          rig.add(m);
         }
-        rig.add(squishPivot);
-
-        // 십자 별빛 반짝이 5개: 기존 크기의 약 6할(0.60배), 마시멜로 얼굴을 가리지 않는 바깥쪽·상단 배치
-        const starSpecs = [
-          [-0.42, 0.38, 0.16, 0.17 * 0.60],
-          [0.43, 0.48, 0.15, 0.20 * 0.60],
-          [0.14, 0.63, 0.14, 0.15 * 0.60],
-          [-0.38, 0.15, 0.18, 0.12 * 0.60],
-          [0.40, 0.18, 0.17, 0.13 * 0.60]
-        ];
-        for (let i = 0; i < starSpecs.length; i++) {
-          const st = starSpecs[i];
-          const sp = new THREE.Sprite(res.goldStarMat);
-          markShared(sp);
-          if (sp.geometry) markShared(sp.geometry);
-          sp.position.set(st[0], st[1], st[2]);
-          sp.scale.setScalar(st[3]);
-          sp.renderOrder = 15;
-          rig.add(sp);
-          sparkles.push({ sprite: sp, baseY: st[1], baseScale: st[3], phase: i * 1.35 });
-        }
-
         if (hs === 'dango') {
           rig.position.set(0, 0.506, 0.035);
           rig.rotation.set(0.06, 0, 0);
@@ -5275,29 +5067,13 @@ class CuteCharacter {
         }
       } else if (hg === '__legend_crown_jelly') {
         for (let i = 0; i < res.jellyEntries.length; i++) {
-          const m = new THREE.Mesh(res.jellyEntries[i].geo, res.jellyEntries[i].mat);
-          m.renderOrder = 6;
+          const entry = res.jellyEntries[i];
+          const m = new THREE.Mesh(entry.geo, entry.mat);
+          m.castShadow = false;
+          m.receiveShadow = false;
+          m.renderOrder = entry.mat.transparent ? 7 : 6;
           rig.add(m);
         }
-
-        // 밴드 아랫단 둘레 짧고 바깥으로 말린 분홍·연보라 리본 촉수 6가닥 (번갈아 배치 + 살랑임 피벗)
-        for (let i = 0; i < 6; i++) {
-          const th = ((i + 0.5) / 6) * Math.PI * 2;
-          const mat = (i % 2 === 0) ? res.jellyTentPinkMat : res.jellyTentLavMat;
-          const pivot = new THREE.Group();
-          pivot.position.set(Math.sin(th) * 0.188, 0.012, Math.cos(th) * 0.188);
-          pivot.rotation.y = th;
-          const tentMesh = new THREE.Mesh(res.jellyTentacleGeo, mat);
-          tentMesh.renderOrder = 6;
-          const tipCap = new THREE.Mesh(res.jellyTentTipGeo, mat);
-          tipCap.scale.set(1.12, 0.85, 1.0);
-          tipCap.position.set(0, -0.046, 0.132);
-          tipCap.renderOrder = 6;
-          pivot.add(tentMesh, tipCap);
-          rig.add(pivot);
-          tentacles.push({ pivot, phase: i * 1.05 });
-        }
-
         if (hs === 'dango') {
           rig.position.set(0, 0.576, 0.038);
           rig.rotation.set(0.07, 0, 0);
@@ -5316,46 +5092,13 @@ class CuteCharacter {
           rig.scale.setScalar(1.20);
         }
       } else {
-        // __legend_crown_skip (머리카락 -> 물빛 광채 -> 물왕관 뒷면 -> 물왕관 앞면/파문 -> 물방울 -> 하이라이트/별빛 순서 고정!)
-        const wAura = new THREE.Sprite(res.waterAuraMat);
-        markShared(wAura);
-        if (wAura.geometry) markShared(wAura.geometry);
-        wAura.scale.set(0.96, 0.76, 1);
-        wAura.position.set(0, 0.14, -0.05);
-        wAura.renderOrder = 10;
-        rig.add(wAura);
-
-        const splashBack = new THREE.Mesh(res.waterSplashGeo, res.waterBackMat);
-        splashBack.renderOrder = 11;
-        const splashFront = new THREE.Mesh(res.waterSplashGeo, res.waterFrontMat);
-        splashFront.renderOrder = 12;
-        rig.add(splashBack, splashFront);
-
-        for (let i = 0; i < res.waterAccentEntries.length; i++) {
-          const entry = res.waterAccentEntries[i];
-          const m = new THREE.Mesh(entry.geo, entry.mat);
-          m.renderOrder = entry.mat === res.waterGlintMat ? 14 : (entry.mat === res.waterDropMat ? 13 : 12);
+        for (let i = 0; i < res.waterEntries.length; i++) {
+          const m = new THREE.Mesh(res.waterEntries[i].geo, res.waterEntries[i].mat);
+          m.castShadow = false;
+          m.receiveShadow = false;
+          m.renderOrder = 11;
           rig.add(m);
         }
-
-        const wStarSpecs = [
-          [-0.27, 0.22, 0.16, 0.11 * 0.72],
-          [0.28, 0.27, 0.15, 0.13 * 0.72],
-          [0.04, 0.37, 0.18, 0.10 * 0.72],
-          [-0.24, 0.11, 0.18, 0.09 * 0.72]
-        ];
-        for (let i = 0; i < wStarSpecs.length; i++) {
-          const st = wStarSpecs[i];
-          const sp = new THREE.Sprite(res.aquaStarMat);
-          markShared(sp);
-          if (sp.geometry) markShared(sp.geometry);
-          sp.position.set(st[0], st[1], st[2]);
-          sp.scale.setScalar(st[3]);
-          sp.renderOrder = 15;
-          rig.add(sp);
-          sparkles.push({ sprite: sp, baseY: st[1], baseScale: st[3], phase: i * 1.55 });
-        }
-
         if (hs === 'dango') {
           rig.position.set(0, 0.554, 0.045);
           rig.rotation.set(0.10, 0, 0);
@@ -5375,7 +5118,6 @@ class CuteCharacter {
         }
       }
 
-      this.legendCrownRig = { kind: hg, root: rig, sparkles, tentacles, squishPivot };
       this.headgearGroup.add(rig);
       return;
     }
@@ -5443,7 +5185,7 @@ class CuteCharacter {
       return;
     }
 
-    const hgCacheKey = hg === '__god_crown' ? `v772_royal_gold|${hg}` : `v708_coco|${hg}`;
+    const hgCacheKey = hg === '__god_crown' ? `v774_royal_gold|${hg}` : `v708_coco|${hg}`;
     let tpl = _sharedHeadgearTemplateCache.get(hgCacheKey);
     if (!tpl) {
       const tmp = new THREE.Group();
@@ -6355,59 +6097,13 @@ class CuteCharacter {
         tmp.add(otterRoot);
 
       } else if (hg === '__god_crown') {
-        // [v772] 부드러운 5아치 곡선 로열 샴페인골드 치비 왕관 (envMap 없는 해변 씬에서도 화사한 허니·샴페인골드, 저폴리 원뿔 폐기 + 둥근 곡선 골드 림 + 벨벳 쿠션 + 카보숑 보석)
-        const goldMat = new THREE.MeshStandardMaterial({
-          color: '#ffd65c',
-          emissive: '#d68a14',
-          emissiveIntensity: 0.22,
-          roughness: 0.30,
-          metalness: 0.05,
-          side: THREE.DoubleSide
-        });
-        const goldTrimMat = new THREE.MeshStandardMaterial({
-          color: '#ffe580',
-          emissive: '#e09618',
-          emissiveIntensity: 0.26,
-          roughness: 0.24,
-          metalness: 0.06
-        });
-        if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-          window.Game.applyPastelRimShader(goldMat, { warmSkin: true, rimColor: '#fffbe2', rimStrength: 0.28, shadowLift: 0.66 });
-          window.Game.applyPastelRimShader(goldTrimMat, { warmSkin: true, rimColor: '#ffffff', rimStrength: 0.32, shadowLift: 0.70 });
-        }
-        const velvetMat = this._makeSoftMaterial('#d93860', {
-          roughness: 0.72,
-          metalness: 0.0,
-          emissiveIntensity: 0.16
-        });
-        const pearlMat = new THREE.MeshStandardMaterial({
-          color: '#ffffff',
-          emissive: '#fff4d6',
-          emissiveIntensity: 0.26,
-          roughness: 0.20,
-          metalness: 0.0
-        });
-        if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-          window.Game.applyPastelRimShader(pearlMat, { warmSkin: true, rimColor: '#ffffff', rimStrength: 0.24, shadowLift: 0.72 });
-        }
-        const rubyMat = new THREE.MeshPhongMaterial({
-          color: '#ff4d7a',
-          emissive: '#c81d4e',
-          emissiveIntensity: 0.28,
-          specular: 0xffffff,
-          shininess: 180
-        });
-        const aquaGemMat = new THREE.MeshPhongMaterial({
-          color: '#56ccf2',
-          emissive: '#0284c7',
-          emissiveIntensity: 0.26,
-          specular: 0xffffff,
-          shininess: 180
-        });
-
+        // [v774] 5아치 로열 샴페인골드 치비 왕관: 공용 crownPaletteMat 단일 형상(그리기 1회, 그림자 0, 추가 셰이더 0)으로 통합
+        const cRes = this._ensureSharedLegendCrownResources();
+        const palMat = cRes.crownPaletteMat;
+        const pU = cRes.palU;
+        const pUV = cRes.pinUV;
         const crownRoot = new THREE.Group();
 
-        // 부드럽게 꽃봉오리처럼 벌어지는 연속 5아치 로열 곡선 벽면
         const crownProfile = (th, v) => {
           const wave = Math.pow(0.5 + 0.5 * Math.cos(5 * th), 1.55);
           const frontBoost = 1.0 + 0.12 * Math.pow(0.5 + 0.5 * Math.cos(th), 3.0);
@@ -6417,61 +6113,42 @@ class CuteCharacter {
           const r = 0.168 + flare;
           return { r, y };
         };
-        const cU = 75, cV = 12;
-        const cPos = [], cIdx = [];
-        for (let iv = 0; iv <= cV; iv++) {
-          const v = iv / cV;
-          for (let iu = 0; iu <= cU; iu++) {
-            const th = (iu / cU) * Math.PI * 2;
-            const p = crownProfile(th, v);
-            cPos.push(Math.sin(th) * p.r, p.y, Math.cos(th) * p.r);
-          }
-        }
-        for (let iv = 0; iv < cV; iv++) {
-          for (let iu = 0; iu < cU; iu++) {
-            const a = iv * (cU + 1) + iu, b = a + 1, c = a + (cU + 1), d = c + 1;
-            cIdx.push(a, d, b, a, c, d);
-          }
-        }
-        const wallGeo = new THREE.BufferGeometry();
-        wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(cPos, 3));
-        wallGeo.setIndex(cIdx);
-        wallGeo.computeVertexNormals();
-        crownRoot.add(new THREE.Mesh(wallGeo, goldMat));
+        const wallGeo = cRes.buildTwoSidedWallGeo(50, 8, crownProfile, () => [pU(0), 0.5]);
+        crownRoot.add(new THREE.Mesh(wallGeo, palMat));
 
-        // 5아치 물결 꼭대기를 부드럽고 도톰하게 감싸는 연속 골드 튜브 림 (종이처럼 얇은 테두리 제거)
         const crestPts = [];
-        for (let iu = 0; iu < 60; iu++) {
-          const th = (iu / 60) * Math.PI * 2;
+        for (let iu = 0; iu < 50; iu++) {
+          const th = (iu / 50) * Math.PI * 2;
           const p = crownProfile(th, 1.0);
           crestPts.push(new THREE.Vector3(Math.sin(th) * p.r, p.y, Math.cos(th) * p.r));
         }
         const crestCurve = new THREE.CatmullRomCurve3(crestPts, true);
-        crownRoot.add(new THREE.Mesh(new THREE.TubeGeometry(crestCurve, 75, 0.0125, 8, true), goldTrimMat));
+        crownRoot.add(new THREE.Mesh(pUV(new THREE.TubeGeometry(crestCurve, 50, 0.0125, 6, true), pU(1)), palMat));
 
-        // 하단 도톰한 샴페인 골드 림 + 중간 장식 테두리
-        const bottomRim = new THREE.Mesh(new THREE.TorusGeometry(0.171, 0.020, 12, 36), goldTrimMat);
+        const bottomRim = new THREE.Mesh(pUV(new THREE.TorusGeometry(0.171, 0.020, 8, 28), pU(1)), palMat);
         bottomRim.rotation.x = Math.PI / 2;
         bottomRim.position.set(0, 0.019, 0);
         crownRoot.add(bottomRim);
 
-        const midTrim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.0085, 10, 36), goldTrimMat);
+        const midTrim = new THREE.Mesh(pUV(new THREE.TorusGeometry(0.178, 0.0085, 7, 28), pU(1)), palMat);
         midTrim.rotation.x = Math.PI / 2;
         midTrim.position.set(0, 0.072, 0);
         crownRoot.add(midTrim);
 
-        // 내부 포근한 베리 로즈 벨벳 쿠션 돔
         const cushion = new THREE.Mesh(
-          new THREE.SphereGeometry(0.164, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
-          velvetMat
+          pUV(new THREE.SphereGeometry(0.164, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), pU(3)),
+          palMat
         );
         cushion.scale.set(1.0, 0.86, 1.0);
         cushion.position.set(0, 0.032, 0);
         crownRoot.add(cushion);
 
-        // 5개 곡선 아치 꼭대기 받침 컵 + 둥근 크림 진주 + 하단 밴드 카보숑 보석 세팅 (i=0 정면 z+)
-        const cupGeo = new THREE.TorusGeometry(0.016, 0.0055, 8, 16);
-        const beadGeo = new THREE.SphereGeometry(1, 14, 10);
+        const cupGeo = pUV(new THREE.TorusGeometry(0.016, 0.0055, 6, 12), pU(1));
+        const pearlBeadGeo = pUV(new THREE.SphereGeometry(1, 10, 8), pU(4));
+        const rubyBeadGeo = pUV(new THREE.SphereGeometry(1, 10, 8), pU(2));
+        const aquaBeadGeo = pUV(new THREE.SphereGeometry(1, 10, 8), pU(5));
+        const studBeadGeo = pUV(new THREE.SphereGeometry(1, 8, 6), pU(1));
+
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2;
           const isFront = i === 0;
@@ -6479,36 +6156,35 @@ class CuteCharacter {
           const cosA = Math.cos(a);
           const tip = crownProfile(a, 1.0);
 
-          const cup = new THREE.Mesh(cupGeo, goldTrimMat);
+          const cup = new THREE.Mesh(cupGeo, palMat);
           cup.rotation.x = Math.PI / 2;
           cup.position.set(sinA * tip.r, tip.y + 0.008, cosA * tip.r);
           crownRoot.add(cup);
 
-          const pearl = new THREE.Mesh(beadGeo, pearlMat);
+          const pearl = new THREE.Mesh(pearlBeadGeo, palMat);
           pearl.scale.setScalar(isFront ? 0.029 : 0.024);
           pearl.position.set(sinA * tip.r, tip.y + (isFront ? 0.024 : 0.021), cosA * tip.r);
           crownRoot.add(pearl);
 
           const gemR = 0.181;
-          const bezel = new THREE.Mesh(new THREE.TorusGeometry(isFront ? 0.026 : 0.020, 0.0065, 8, 16), goldTrimMat);
+          const bezel = new THREE.Mesh(pUV(new THREE.TorusGeometry(isFront ? 0.026 : 0.020, 0.0065, 6, 12), pU(1)), palMat);
           bezel.scale.set(0.92, 1.12, 1.0);
           bezel.position.set(sinA * gemR, 0.048, cosA * gemR);
           bezel.rotation.y = a;
           crownRoot.add(bezel);
 
-          const gemMat = isFront ? rubyMat : (i % 2 === 1 ? aquaGemMat : pearlMat);
-          const gem = new THREE.Mesh(beadGeo, gemMat);
+          const gemGeo = isFront ? rubyBeadGeo : (i % 2 === 1 ? aquaBeadGeo : pearlBeadGeo);
+          const gem = new THREE.Mesh(gemGeo, palMat);
           gem.scale.set(isFront ? 0.023 : 0.017, isFront ? 0.028 : 0.021, 0.014);
           gem.position.set(sinA * (gemR + 0.005), 0.048, cosA * (gemR + 0.005));
           gem.rotation.y = a;
           crownRoot.add(gem);
         }
 
-        // 하단 밴드 둘레 섬세한 골드 구슬 포인트 15개
         for (let bi = 0; bi < 15; bi++) {
           if (bi % 3 === 0) continue;
           const ba = (bi / 15) * Math.PI * 2;
-          const stud = new THREE.Mesh(beadGeo, goldTrimMat);
+          const stud = new THREE.Mesh(studBeadGeo, palMat);
           stud.scale.setScalar(0.0085);
           stud.position.set(Math.sin(ba) * 0.184, 0.048, Math.cos(ba) * 0.184);
           crownRoot.add(stud);
@@ -6537,7 +6213,10 @@ class CuteCharacter {
     } else if (hg === '__god_crown') {
       const crownRig = new THREE.Group();
       for (let i = 0; i < tpl.entries.length; i++) {
-        crownRig.add(new THREE.Mesh(tpl.entries[i].geo, tpl.entries[i].mat));
+        const m = new THREE.Mesh(tpl.entries[i].geo, tpl.entries[i].mat);
+        m.castShadow = false;
+        m.receiveShadow = false;
+        crownRig.add(m);
       }
       const hs = this.config.hairStyle || 'bob';
       if (hs === 'dango') {
@@ -9404,33 +9083,6 @@ class CuteCharacter {
             const hs = this.haloRig.stars[hi];
             const tw = 0.78 + 0.34 * Math.sin(idleT * 4.0 + hs.phase);
             hs.mesh.scale.setScalar(tw);
-          }
-        }
-      }
-      if (this.legendCrownRig && this._crowdLODTier < 2) {
-        if (this.legendCrownRig.squishPivot) {
-          const sqAmp = isMoving ? 0.068 : 0.036;
-          const sqFreq = isMoving ? 7.6 : 2.8;
-          const sy = 1.0 + Math.sin(idleT * sqFreq) * sqAmp;
-          const sxz = 1.0 / Math.sqrt(sy);
-          this.legendCrownRig.squishPivot.scale.set(sxz, sy, sxz);
-          this.legendCrownRig.squishPivot.rotation.z = Math.sin(idleT * (isMoving ? 3.8 : 1.5)) * (isMoving ? 0.052 : 0.022);
-          this.legendCrownRig.squishPivot.rotation.x = Math.cos(idleT * (isMoving ? 7.6 : 2.8)) * (isMoving ? 0.032 : 0.012);
-        }
-        const lStars = this.legendCrownRig.sparkles;
-        if (Array.isArray(lStars) && lStars.length > 0) {
-          for (let si = 0; si < lStars.length; si++) {
-            const ls = lStars[si];
-            const pulse = 0.76 + 0.30 * Math.sin(idleT * 5.2 + ls.phase);
-            ls.sprite.scale.setScalar(ls.baseScale * pulse);
-            ls.sprite.position.y = ls.baseY + Math.sin(idleT * 3.1 + ls.phase) * 0.014;
-          }
-        }
-        const lTents = this.legendCrownRig.tentacles;
-        if (Array.isArray(lTents) && lTents.length > 0) {
-          for (let ti = 0; ti < lTents.length; ti++) {
-            const lt = lTents[ti];
-            lt.pivot.rotation.x = Math.sin(idleT * 2.8 + lt.phase) * 0.075;
           }
         }
       }
