@@ -131,20 +131,6 @@
     }
   }
 
-  function markDailyBought(dateKey, slotId) {
-    try {
-      const map = getDailyBoughtMap();
-      const next = {};
-      next[dateKey] = Object.assign({}, map[dateKey] || {}, { [slotId]: true });
-      localStorage.setItem(DAILY_CONSUMABLE_KEY, JSON.stringify(next));
-    } catch (e) {}
-  }
-
-  function hasDailyBought(dateKey, slotId) {
-    const map = getDailyBoughtMap();
-    return Boolean(map && map[dateKey] && map[dateKey][slotId]);
-  }
-
   function getAudioCtx(app) {
     const snd = app && app.sound;
     if (!snd) return null;
@@ -510,13 +496,6 @@
   function playLanternSwitchSound(app) {
     playSoftTone(app || boundApp, 659.25, 0.35, 0.05, 'sine', 0);
     playSoftTone(app || boundApp, 987.77, 0.45, 0.045, 'sine', 0.06);
-  }
-
-  function getBundleSvgThumb(kind) {
-    const svg = kind === 'lucky_pouch'
-      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="16" fill="#132d48"/><circle cx="40" cy="40" r="28" fill="#1e4266" opacity="0.72"/><path d="M26 30 Q40 24 54 30 L50 38 L30 38 Z" fill="#f3cf7a"/><path d="M22 50 C22 39 28 34 40 34 C52 34 58 39 58 50 C58 61 50 66 40 66 C30 66 22 61 22 50 Z" fill="#f8e6b8" stroke="#d8b470" stroke-width="2"/><rect x="29" y="34" width="22" height="5" rx="2.5" fill="#e5a93c"/><path d="M40 43 L42.8 49.2 L49 52 L42.8 54.8 L40 61 L37.2 54.8 L31 52 L37.2 49.2 Z" fill="#fffbeb" stroke="#e5a93c" stroke-width="1.2"/></svg>`
-      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="16" fill="#132d48"/><circle cx="40" cy="42" r="28" fill="#1e4266" opacity="0.72"/><path d="M18 44 Q40 68 62 44 Q40 50 18 44 Z" fill="#f6b09e" stroke="#e08976" stroke-width="1.8"/><ellipse cx="40" cy="44" rx="22" ry="7" fill="#fde2d8" stroke="#e08976" stroke-width="1.5"/><circle cx="31" cy="41" r="4.5" fill="#ffd166"/><circle cx="40" cy="39" r="5" fill="#ff9f68"/><circle cx="49" cy="42" r="4.4" fill="#ffe08a"/><circle cx="36" cy="45" r="3.8" fill="#f48fb1"/><circle cx="45" cy="45" r="3.8" fill="#7de08e"/></svg>`;
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
   function buildTodayOfferList(app) {

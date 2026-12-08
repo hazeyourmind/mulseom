@@ -82,7 +82,8 @@ const CFG_KEYS = [
   'headgear',
   'floatie',
   'buddySpeciesId',
-  'bookTitle'
+  'bookTitle',
+  'crownPref'
 ];
 
 function clampNum(v, min, max, fallback = 0) {
@@ -668,37 +669,6 @@ function sanitizeCustomFishCfg(cf) {
     mode: cf.mode === 'free' ? 'free' : 'buddy',
     likes: Math.max(0, Math.min(999999, Math.floor(Number(cf.likes) || 0))),
     stage: cf.stage === 'baby' ? 'baby' : cf.stage === 'youth' ? 'youth' : 'adult'
-  };
-}
-
-function sanitizeSanctuarySnapshotCfg(snap) {
-  if (!snap || typeof snap !== 'object' || !snap.isMember) return null;
-  const ownerName = sanitizeName(snap.ownerName);
-  const decors = Array.isArray(snap.decors)
-    ? snap.decors.slice(0, 30).map(d => {
-        if (!d || typeof d !== 'object') return null;
-        const type = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
-        if (!type) return null;
-        return {
-          id: String(d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
-          type,
-          x: clampNum(d.x, -40, 40, 0),
-          z: clampNum(d.z, -40, 40, 10),
-          rotY: clampNum(d.rotY, -6.5, 6.5, 0)
-        };
-      }).filter(Boolean)
-    : [];
-  const fishes = Array.isArray(snap.fishes)
-    ? snap.fishes.slice(0, 5).map(sanitizeCustomFishCfg).filter(Boolean)
-    : [];
-  return {
-    ownerId: String(snap.ownerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
-    ownerName,
-    isMember: true,
-    cheers: Math.max(0, Math.min(999999, Math.floor(Number(snap.cheers) || 0))),
-    decors,
-    fishes,
-    updatedAt: Date.now()
   };
 }
 
@@ -1936,13 +1906,19 @@ export class MulseomRoom extends DurableObject {
       } catch (e) {
         body = {};
       }
-      if (body && (body.top5 || body.champions)) {
+      if (body && (body.top5 || body.champions || body.legends)) {
         this._broadcast({
           t: 'notice',
           code: 'minigame_leaderboard',
           top5: body.top5 || null,
+          weeklyTop5: body.weeklyTop5 || body.top5 || null,
           champions: body.champions || null,
+          weeklyChampions: body.weeklyChampions || body.champions || null,
+          legends: body.legends || null,
+          weekKey: body.weekKey || '',
+          nextResetAt: Number(body.nextResetAt) || 0,
           banner: body.banner || null,
+          throneChange: body.throneChange || null,
           updatedAt: Date.now()
         });
       }

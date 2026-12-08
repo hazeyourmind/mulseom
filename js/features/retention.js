@@ -89,14 +89,6 @@
     return false;
   }
 
-  function hasBootIntent() {
-    try {
-      if (window.oceanApp && (window.oceanApp._bootCradleDirect || window.oceanApp._bootedToUpaDirect)) return true;
-      const p = new URLSearchParams(window.location.search || '');
-      return p.has('beach') || p.has('upa') || p.has('cradle') || p.has('shell') || String(window.location.hash || '').indexOf('ms_s') >= 0;
-    } catch (e) { return false; }
-  }
-
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
@@ -442,21 +434,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // [과제 2] 내 섬 20초 무입력 → 윤슬 해변 초대 칩 (startSanctuaryIdleNudge)
+  // [과제 2] 내 섬 20초 무입력 → 윤슬 해변 초대 칩 (v6.2-modal 비활성화)
   // ---------------------------------------------------------------------------
-  function getOnlineDiverCount() {
-    if (!app) return 1;
-    const fromLive = Number(app.liveOnlineCount) || 0;
-    const fromClient = Number(app.online && app.online.onlineCount) || 0;
-    const fromPeers = (app.remotePeers && typeof app.remotePeers.size === 'number') ? (app.remotePeers.size + 1) : 0;
-    return Math.max(1, fromLive, fromClient, fromPeers);
-  }
-
-  function showSanctuaryIdleNudge() {
-    // [v6.2-modal] 내 섬 20초 무입력 자동 팝업 비활성화
-    return false;
-  }
-
   function startSanctuaryIdleNudge() {
     return false;
   }
@@ -770,15 +749,6 @@
       el.classList.remove('show');
       setTimeout(() => { try { el.remove(); } catch (e) {} }, 280);
     }
-  }
-
-  function showDailyQuestionChip() {
-    // [v6.2-modal] 상단 자동 플로팅 파도 질문 배너(#ms-ret-daily-chip) 비활성화
-    return false;
-  }
-
-  function scheduleDailyQuestionChipCheck() {
-    return false;
   }
 
   // ---------------------------------------------------------------------------
@@ -1149,9 +1119,6 @@
     },
     getTodayWaveQuestionIndex() {
       return getTodayWaveQuestionIndex();
-    },
-    showReturnCardForTest() { if (app) showReturnCard(26 * 3600 * 1000); },
-    showPwaSheetForTest(reason) { if (app) { state.pwaPromptAt = 0; state.pwaPromptCount = 0; showPwaSheet(reason || 'shell', pickMainFish()); } },
-    showSaveSheetForTest(reason) { if (app) { state.saveSheetDay = ''; state.saveSheetCount = 0; showSaveSheet(reason || 'shell', pickMainFish()); } }
+    }
   };
 })();

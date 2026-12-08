@@ -376,10 +376,6 @@ export function validateShellLetter(text, opts = null) {
   return { ok: true, code: 'ok', text: Array.from(cleaned).slice(0, maxLen).join('') };
 }
 
-export function validateShellReply(text) {
-  return validateShellLetter(text, { maxLen: 80 });
-}
-
 export function filterChat(text) {
   const cleaned = normalizeInput(text).replace(/\s+/g, ' ').trim();
   if (!cleaned) return { text: '', flagged: false, blocked: false };

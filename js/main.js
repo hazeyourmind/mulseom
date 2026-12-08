@@ -1520,7 +1520,6 @@ class OceanMetaverseApp {
     this._setupSpotsAndObserveUI();
     this._setupTodaySeaCardUI();
     this._setupShellMessageAndFriendsUI();
-    this._setupAdminShellModerationUI();
     this._setupIdleBreathListeners();
     this._setupBookFilterTabs();
     this._updateBookBadge();
@@ -1958,10 +1957,6 @@ class OceanMetaverseApp {
     }, delayMs);
   }
 
-  _prewarmUnderwaterGPU() {
-    this._scheduleBackgroundUnderwaterPrewarm(350);
-  }
-
   _startBookThumbnailPrewarm(delayMs = 800) {
     if (this._bookThumbPrewarmTimer) {
       clearTimeout(this._bookThumbPrewarmTimer);
@@ -2285,11 +2280,6 @@ class OceanMetaverseApp {
       this._hiddenShellIds = new Set();
     }
     return this._hiddenShellIds;
-  }
-
-  _readSharedUnreadMessageShells() {
-    // 사람들이 직접 떨어트리고 주운 조개만 실시간 서버를 통해 환경에 반영
-    return [];
   }
 
   _syncSharedUnreadMessageShellsFromWorld() {
@@ -3330,7 +3320,8 @@ class OceanMetaverseApp {
       skin: skins[Math.floor(Math.random() * skins.length)],
       outfit: pickUnlocked(presets.outfits, 'marine'),
       headgear: pickUnlocked(presets.headgears, 'none'),
-      floatie: pickUnlocked(presets.floaties, 'duck')
+      floatie: pickUnlocked(presets.floaties, 'duck'),
+      crownPref: 'auto'
     };
   }
 
@@ -4372,12 +4363,6 @@ class OceanMetaverseApp {
 
   cancelSanctuaryDecorateMode(showNotice = true) {
     this.setSanctuaryDecorateMode(false, showNotice, true);
-  }
-
-  toggleSanctuaryEditMode(forceState = null, showNotice = true) {
-    if (this.currentSanctuaryMode === 'public' && !this._canEditMainPublicBeach()) return;
-    const target = typeof forceState === 'boolean' ? forceState : !this.isSanctuaryDecorating;
-    this.setSanctuaryDecorateMode(target, showNotice, false);
   }
 
   toggleSanctuaryDecorateMode(showNotice = true) {
@@ -5848,36 +5833,6 @@ class OceanMetaverseApp {
     if (bar) bar.classList.add('hidden');
   }
 
-  selectHotSpringSeatForMove(seat) {
-    if (typeof seat === 'number' && this.world && this.world.hotSpring && this.world.hotSpring.seats) {
-      seat = this.world.hotSpring.seats[seat];
-    }
-    this.clearPendingHotSpringSeat();
-    if (!seat || this.activeSpace !== 'public') return;
-    const dalsuSeatIdx = this.world && this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex)
-      ? this.world.dalsuMerchant.seatIndex
-      : 0;
-    if (seat.index === dalsuSeatIdx) {
-      const sched = typeof this._getDalsuScheduleStatus === 'function' ? this._getDalsuScheduleStatus() : null;
-      if (typeof this._handleDalsuMerchantClick === 'function') {
-        this._handleDalsuMerchantClick(sched && sched.isActive ? 'otter' : 'sleeping');
-      }
-      return;
-    }
-    if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === seat.index) {
-      return;
-    }
-    const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === seat.index);
-    const occ = this._findSeatOccupantAt(seat.worldX, seat.worldZ, 0.78) ||
-      (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || mulseomT('common.diver_fallback', null, '다이버'), npc: occNpcByIndex, isNpc: true } : null);
-    if (occ) {
-      this.sound.playPop();
-      this.showToast('🔥', mulseomT('hud.seat_occupied_title', { name: occ.name }, `${occ.name}님이 쉬고 있는 자리예요`), mulseomT('hud.seat_occupied_campfire_desc', null, '비어 있는 다른 의자를 눌러보세요!'));
-      return;
-    }
-    this.sitAtHotSpringShelter(seat);
-  }
-
   moveToHotSpringSeat(seat) {
     if (!seat) return;
     this.clearPendingHotSpringSeat();
@@ -6849,7 +6804,7 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel();
     this.closeDiverCardPopover();
     this.clearPendingHotSpringSeat();
-    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['book-modal', 'spots-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -7364,37 +7319,6 @@ class OceanMetaverseApp {
       const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
       this.showToast('', mulseomT('mood.cycle_manual_toast', { short: shortName }, `${shortName} 시간대로 변경했어요 (내 화면에만 적용)`), '');
     }
-  }
-
-  setOceanMoodMode(mode = 'auto') {
-    if (!this.sound.ctx) {
-      this.sound.init();
-      this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
-      this._syncSoundButton();
-    }
-    this.sound.playSoftBubble(0.05);
-
-    const kstInfo = this._getKoreaTimeMoodInfo();
-    if (mode === 'auto') {
-      this.autoKoreaTimeMood = true;
-      this.manualMoodStepCount = 0;
-      this._applyMoodState(kstInfo.index, false, kstInfo);
-      const mood = OCEAN_MOODS[kstInfo.index];
-      const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
-      const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
-      this.showToast('', mulseomT('mood.cycle_auto_toast', { time: kstInfo.timeStr, short: shortName }, `현재 시간(${kstInfo.timeStr} · ${shortName}) 자동 맞춤으로 돌아왔어요`), '');
-      return;
-    }
-
-    const targetIdx = OCEAN_MOODS.findIndex(m => m && m.id === mode);
-    if (targetIdx < 0) return;
-    this.autoKoreaTimeMood = false;
-    this.manualMoodStepCount = (this.manualMoodStepCount || 0) + 1;
-    this._applyMoodState(targetIdx, false, kstInfo);
-    const mood = OCEAN_MOODS[targetIdx];
-    const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
-    const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
-    this.showToast('', mulseomT('mood.cycle_manual_toast', { short: shortName }, `${shortName} 시간대로 변경했어요 (내 화면에만 적용)`), '');
   }
 
   takeSnapshotPhoto() {
@@ -8148,6 +8072,19 @@ class OceanMetaverseApp {
           item.charRef.headGroup.updateWorldMatrix(true, false);
           proj.set(0, 0.46, 0);
           item.charRef.headGroup.localToWorld(proj);
+          const extraCrownH = (typeof item.charRef.getActiveCrownExtraHeight === 'function')
+            ? (Number(item.charRef.getActiveCrownExtraHeight()) || 0)
+            : 0;
+          if (extraCrownH > 0) {
+            if (!this._canvasLblCrownVec) this._canvasLblCrownVec = new THREE.Vector3();
+            this._canvasLblCrownVec.set(0, 0.46 + extraCrownH, 0);
+            item.charRef.headGroup.localToWorld(this._canvasLblCrownVec);
+            if (this._canvasLblCrownVec.y > proj.y + 0.04) {
+              proj.copy(this._canvasLblCrownVec);
+            } else {
+              proj.y += extraCrownH * 0.32;
+            }
+          }
           proj.y += 0.22;
         } else {
           proj.copy(tPos);
@@ -8679,17 +8616,20 @@ class OceanMetaverseApp {
             txtColor = '#e0f2fe';
           }
         } else if (bSpec.kind === 'skip') {
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.94)';
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)';
-          txtColor = '#0369a1';
+          const isLeg = bEl.classList.contains('is-legend');
+          ctx.fillStyle = isLeg ? 'rgba(224, 247, 255, 0.96)' : 'rgba(224, 242, 254, 0.94)';
+          ctx.strokeStyle = isLeg ? 'rgba(14, 165, 233, 0.94)' : 'rgba(56, 189, 248, 0.82)';
+          txtColor = isLeg ? '#075985' : '#0369a1';
         } else if (bSpec.kind === 'tramp') {
-          ctx.fillStyle = 'rgba(252, 231, 243, 0.92)';
-          ctx.strokeStyle = 'rgba(249, 168, 212, 0.80)';
-          txtColor = '#9d174d';
+          const isLeg = bEl.classList.contains('is-legend');
+          ctx.fillStyle = isLeg ? 'rgba(250, 232, 255, 0.96)' : 'rgba(252, 231, 243, 0.92)';
+          ctx.strokeStyle = isLeg ? 'rgba(217, 70, 239, 0.88)' : 'rgba(249, 168, 212, 0.80)';
+          txtColor = isLeg ? '#701a75' : '#9d174d';
         } else {
-          ctx.fillStyle = 'rgba(254, 243, 199, 0.94)';
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.80)';
-          txtColor = '#713f12';
+          const isLeg = bEl.classList.contains('is-legend');
+          ctx.fillStyle = isLeg ? 'rgba(254, 249, 195, 0.96)' : 'rgba(254, 243, 199, 0.94)';
+          ctx.strokeStyle = isLeg ? 'rgba(245, 158, 11, 0.92)' : 'rgba(253, 224, 71, 0.80)';
+          txtColor = isLeg ? '#5c2b06' : '#713f12';
         }
 
         beginRoundRect(bx, by, bw, bh, bh * 0.5);
@@ -15388,11 +15328,6 @@ class OceanMetaverseApp {
     }
   }
 
-  _getTodayDateKey() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
   addTreasure(kind, amount = 1, silent = false) {
     const targetKind = 'starsand';
     if (!this.treasures[targetKind] && this.treasures[targetKind] !== 0) {
@@ -15784,7 +15719,7 @@ class OceanMetaverseApp {
 
     const skipTransition = Boolean(opts && opts.instant);
     const performEnter = () => {
-      ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+      ['spots-modal', 'book-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -16030,7 +15965,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['spots-modal', 'book-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -17857,18 +17792,6 @@ class OceanMetaverseApp {
     return `${d}_${s}`;
   }
 
-  _hasSeenDalsuIntroForSlot(sched) {
-    const slotToken = this._getDalsuIntroSeenStorageKey(sched);
-    if (this._dalsuIntroSeenKeyCache === slotToken) return true;
-    try {
-      if (localStorage.getItem('mulseom_mochi_intro_seen_v1') === slotToken) {
-        this._dalsuIntroSeenKeyCache = slotToken;
-        return true;
-      }
-    } catch (e) {}
-    return false;
-  }
-
   _markDalsuIntroSeen(sched) {
     const slotToken = this._getDalsuIntroSeenStorageKey(sched);
     this._dalsuIntroSeenKeyCache = slotToken;
@@ -19220,11 +19143,63 @@ class OceanMetaverseApp {
       this.minigameLeaderboards = {
         top5: { skip: [], marsh: [], jelly: [] },
         champions: { skip: null, marsh: null, jelly: null },
+        legends: { skip: null, marsh: null, jelly: null },
         myBest: { skip: null, marsh: null, jelly: null },
+        myAllTimeBest: { skip: null, marsh: null, jelly: null },
+        myCrowns: null,
+        weekKey: '',
+        nextResetAt: 0,
         loaded: false
       };
+    } else {
+      if (!this.minigameLeaderboards.legends) {
+        this.minigameLeaderboards.legends = { skip: null, marsh: null, jelly: null };
+      }
+      if (!this.minigameLeaderboards.myAllTimeBest) {
+        this.minigameLeaderboards.myAllTimeBest = { skip: null, marsh: null, jelly: null };
+      }
+      if (this.minigameLeaderboards.myCrowns === undefined) {
+        this.minigameLeaderboards.myCrowns = null;
+      }
     }
     return this.minigameLeaderboards;
+  }
+
+  _checkMinigameWeeklyRolloverIfNeeded() {
+    const lb = this._ensureMinigameLeaderboardsState();
+    if (!lb.loaded || !lb.nextResetAt || Date.now() < lb.nextResetAt) return;
+    const nowMs = Date.now();
+    if (this._fetchingMinigameRollover || (this._lastMinigameRolloverTryAt && (nowMs - this._lastMinigameRolloverTryAt) < 15000)) {
+      return;
+    }
+    this._fetchingMinigameRollover = true;
+    this._lastMinigameRolloverTryAt = nowMs;
+    this.fetchMinigameLeaderboards().finally(() => {
+      this._fetchingMinigameRollover = false;
+    });
+  }
+
+  _formatMinigameLegendBadge(kind, score) {
+    const n = Math.max(1, Math.floor(Number(score) || 1));
+    if (kind === 'marsh') {
+      return mulseomT('minigame.legend_badge_marsh', { n }, `전설의 마시멜로 · ${n}단`);
+    }
+    if (kind === 'skip') {
+      return mulseomT('minigame.legend_badge_skip', { n }, `전설의 물수제비 · ${n}연타`);
+    }
+    return mulseomT('minigame.legend_badge_jelly', { n }, `전설의 해파리 · ${n}콤보`);
+  }
+
+  _recordThroneLostNoticeOnce(dedupeKey) {
+    if (!dedupeKey) return false;
+    if (!this._shownThroneLostKeys) this._shownThroneLostKeys = new Set();
+    if (this._shownThroneLostKeys.has(dedupeKey)) return false;
+    if (this._shownThroneLostKeys.size >= 60) {
+      const firstKey = this._shownThroneLostKeys.values().next().value;
+      if (firstKey !== undefined) this._shownThroneLostKeys.delete(firstKey);
+    }
+    this._shownThroneLostKeys.add(dedupeKey);
+    return true;
   }
 
   _normalizeMemberOwnerId(rawId) {
@@ -19265,28 +19240,59 @@ class OceanMetaverseApp {
       if (!res || !res.ok) return lb;
       const data = await res.json();
       if (!data || !data.ok) return lb;
-      if (data.top5 && typeof data.top5 === 'object') {
+      const srcTop5 = (data.weeklyTop5 && typeof data.weeklyTop5 === 'object') ? data.weeklyTop5 : data.top5;
+      if (srcTop5 && typeof srcTop5 === 'object') {
         lb.top5 = {
-          skip: Array.isArray(data.top5.skip) ? data.top5.skip : [],
-          marsh: Array.isArray(data.top5.marsh) ? data.top5.marsh : [],
-          jelly: Array.isArray(data.top5.jelly) ? data.top5.jelly : []
+          skip: Array.isArray(srcTop5.skip) ? srcTop5.skip : [],
+          marsh: Array.isArray(srcTop5.marsh) ? srcTop5.marsh : [],
+          jelly: Array.isArray(srcTop5.jelly) ? srcTop5.jelly : []
         };
       }
-      if (data.champions && typeof data.champions === 'object') {
+      const srcChamps = (data.weeklyChampions && typeof data.weeklyChampions === 'object') ? data.weeklyChampions : data.champions;
+      if (srcChamps && typeof srcChamps === 'object') {
         lb.champions = {
-          skip: data.champions.skip || null,
-          marsh: data.champions.marsh || null,
-          jelly: data.champions.jelly || null
+          skip: srcChamps.skip || null,
+          marsh: srcChamps.marsh || null,
+          jelly: srcChamps.jelly || null
         };
       }
-      if (data.myBest && typeof data.myBest === 'object' && this.isLoggedInAccount()) {
+      if (data.legends && typeof data.legends === 'object') {
+        lb.legends = {
+          skip: data.legends.skip || null,
+          marsh: data.legends.marsh || null,
+          jelly: data.legends.jelly || null
+        };
+      } else {
+        // 구버전 서버 폴백: legends 필드가 없으면 역대 줄과 전설 왕관은 비활성 상태로 안전 후퇴
+        lb.legends = { skip: null, marsh: null, jelly: null };
+      }
+      if (typeof data.weekKey === 'string') lb.weekKey = data.weekKey;
+      if (Number.isFinite(Number(data.nextResetAt)) && Number(data.nextResetAt) > 0) {
+        lb.nextResetAt = Number(data.nextResetAt);
+      }
+      const srcMyWeekly = (data.myWeeklyBest && typeof data.myWeeklyBest === 'object') ? data.myWeeklyBest : data.myBest;
+      if (srcMyWeekly && typeof srcMyWeekly === 'object' && this.isLoggedInAccount()) {
         lb.myBest = {
-          skip: data.myBest.skip || null,
-          marsh: data.myBest.marsh || null,
-          jelly: data.myBest.jelly || null
+          skip: srcMyWeekly.skip || null,
+          marsh: srcMyWeekly.marsh || null,
+          jelly: srcMyWeekly.jelly || null
         };
       } else if (!this.isLoggedInAccount()) {
         lb.myBest = { skip: null, marsh: null, jelly: null };
+      }
+      if (data.myAllTimeBest && typeof data.myAllTimeBest === 'object' && this.isLoggedInAccount()) {
+        lb.myAllTimeBest = {
+          skip: data.myAllTimeBest.skip || null,
+          marsh: data.myAllTimeBest.marsh || null,
+          jelly: data.myAllTimeBest.jelly || null
+        };
+      } else if (!this.isLoggedInAccount()) {
+        lb.myAllTimeBest = { skip: null, marsh: null, jelly: null };
+      }
+      if (data.myCrowns && typeof data.myCrowns === 'object' && this.isLoggedInAccount()) {
+        lb.myCrowns = data.myCrowns;
+      } else if (!this.isLoggedInAccount()) {
+        lb.myCrowns = null;
       }
       lb.loaded = true;
       this._syncMarshKingLabels();
@@ -19304,7 +19310,8 @@ class OceanMetaverseApp {
     if (score < 1) return;
 
     const lb = this._ensureMinigameLeaderboardsState();
-    const curMyBest = lb.myBest && lb.myBest[gameKind];
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+    const curMyBest = !weekExpired && lb.myBest && lb.myBest[gameKind];
     if (curMyBest && Number(curMyBest.bestScore) >= score) return;
 
     if (!this._minigameRecordDebounceTimers) this._minigameRecordDebounceTimers = {};
@@ -19341,7 +19348,8 @@ class OceanMetaverseApp {
     }
 
     const lb = this._ensureMinigameLeaderboardsState();
-    const curMyBest = lb.myBest && lb.myBest[gameKind];
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+    const curMyBest = !weekExpired && lb.myBest && lb.myBest[gameKind];
     if (curMyBest && Number(curMyBest.bestScore) >= score) {
       return null;
     }
@@ -19352,9 +19360,14 @@ class OceanMetaverseApp {
     this._minigameSubmitInflightScore[gameKind] = score;
 
     const myOwnerId = this._getMyMemberOwnerId();
-    const prevChamp = lb.champions && lb.champions[gameKind];
+    const prevChamp = !weekExpired && lb.champions && lb.champions[gameKind];
     const prevChampOwner = prevChamp ? this._normalizeMemberOwnerId(prevChamp.ownerId) : '';
     const wasMeChampion = Boolean(myOwnerId && prevChampOwner && prevChampOwner === myOwnerId);
+    const prevLegend = lb.legends && lb.legends[gameKind];
+    const prevLegendOwner = prevLegend ? this._normalizeMemberOwnerId(prevLegend.ownerId) : '';
+    const wasMeLegend = Boolean(myOwnerId && prevLegendOwner && prevLegendOwner === myOwnerId);
+    const prevOwnedCrowns = this._getMyOwnedCrownsInfo();
+    const hadGoldBefore = Boolean(prevOwnedCrowns && prevOwnedCrowns.gold && prevOwnedCrowns.gold.owned);
 
     const apiBase = (window.Game && window.Game.ENV_CONFIG && window.Game.ENV_CONFIG.authApiBase)
       || (typeof this._getShellApiBase === 'function' ? this._getShellApiBase() : '');
@@ -19376,25 +19389,89 @@ class OceanMetaverseApp {
       const data = await res.json();
       if (!data || !data.ok) return null;
 
-      if (data.top5) lb.top5 = data.top5;
-      if (data.champions) lb.champions = data.champions;
-      if (data.myBest) lb.myBest = data.myBest;
+      if (data.weeklyTop5 || data.top5) lb.top5 = data.weeklyTop5 || data.top5;
+      if (data.weeklyChampions || data.champions) lb.champions = data.weeklyChampions || data.champions;
+      if (data.legends && typeof data.legends === 'object') {
+        lb.legends = {
+          skip: data.legends.skip || null,
+          marsh: data.legends.marsh || null,
+          jelly: data.legends.jelly || null
+        };
+      }
+      if (data.myWeeklyBest || data.myBest) lb.myBest = data.myWeeklyBest || data.myBest;
+      if (data.myAllTimeBest) lb.myAllTimeBest = data.myAllTimeBest;
+      if (data.myCrowns && typeof data.myCrowns === 'object') lb.myCrowns = data.myCrowns;
+      if (typeof data.weekKey === 'string') lb.weekKey = data.weekKey;
+      if (Number.isFinite(Number(data.nextResetAt)) && Number(data.nextResetAt) > 0) {
+        lb.nextResetAt = Number(data.nextResetAt);
+      }
       lb.loaded = true;
+
+      const freshMyOwnerId = this._getMyMemberOwnerId();
+      const nextLegend = lb.legends && lb.legends[gameKind];
+      const nextLegendOwner = nextLegend ? this._normalizeMemberOwnerId(nextLegend.ownerId) : '';
+      const tc = data.throneChange || null;
+      const isNowLegend = Boolean(
+        (tc && tc.claimedLegendRank1) ||
+        (data.isNewAllTimeBest && data.allTimeRank === 1 && (!freshMyOwnerId || !nextLegendOwner || nextLegendOwner === freshMyOwnerId) && (!wasMeLegend || score > (prevLegend ? prevLegend.bestScore : 0)))
+      );
+
+      const nextChamp = lb.champions && lb.champions[gameKind];
+      const nextChampOwner = nextChamp ? this._normalizeMemberOwnerId(nextChamp.ownerId) : '';
+      const weeklyRank = Number(data.weeklyRank || data.rank) || 0;
+      const isNewWeekly = Boolean(data.isNewWeeklyBest !== undefined ? data.isNewWeeklyBest : data.isNewPersonalBest);
+      const isNowWeeklyChampion = Boolean(
+        (tc && tc.claimedWeeklyRank1) ||
+        (isNewWeekly && weeklyRank === 1 && (!freshMyOwnerId || !nextChampOwner || nextChampOwner === freshMyOwnerId) && (!wasMeChampion || score > (prevChamp ? prevChamp.bestScore : 0)))
+      );
+
+      // v771 3-2: 새 전설 왕관(또는 새로 얻은 금빛 주간 왕관)을 획득한 순간 자동으로 착용 왕관을 전환하고 저장·전파
+      let newlyEarnedCrown = '';
+      if (isNowLegend) {
+        newlyEarnedCrown = gameKind;
+      } else if (isNowWeeklyChampion && !hadGoldBefore) {
+        newlyEarnedCrown = 'gold';
+      }
+      let autoEquippedNewCrown = false;
+      if (newlyEarnedCrown && this.player && this.player.config) {
+        this.player.config.crownPref = newlyEarnedCrown;
+        if (!this.isWardrobeOpen && this._wardrobeEntrySnapshot) {
+          this._wardrobeEntrySnapshot.crownPref = newlyEarnedCrown;
+        }
+        autoEquippedNewCrown = true;
+      }
 
       this._syncMarshKingLabels();
       this._syncMinigameTop5HudUI();
+      if (autoEquippedNewCrown) {
+        this._saveUserProfile(true);
+        this._syncMyOnlineProfile();
+      }
 
-      const freshMyOwnerId = this._getMyMemberOwnerId();
-      const nextChamp = lb.champions && lb.champions[gameKind];
-      const nextChampOwner = nextChamp ? this._normalizeMemberOwnerId(nextChamp.ownerId) : '';
-      const isNowChampion = Boolean(
-        data.rank === 1 && (
-          !freshMyOwnerId ||
-          !nextChampOwner ||
-          nextChampOwner === freshMyOwnerId
-        )
+      const equippedLine = mulseomT('minigame.new_crown_equipped_line', null, '새 왕관을 쓰고 있어요!');
+      const earnedBrandNewCrown = Boolean(
+        (isNowLegend && !wasMeLegend) ||
+        (!isNowLegend && isNowWeeklyChampion && !hadGoldBefore)
       );
-      if (data.isNewPersonalBest && isNowChampion && (!wasMeChampion || score > (prevChamp ? prevChamp.bestScore : 0))) {
+      if (earnedBrandNewCrown && newlyEarnedCrown) {
+        this._playLocalCrownAcquireSparkle(newlyEarnedCrown, 1.6);
+      }
+      if (isNowLegend) {
+        if (this.player && typeof this.player.triggerHappy === 'function') {
+          this.player.triggerHappy(2.4);
+        }
+        if (this.creaturesMgr && typeof this.creaturesMgr.spawnHeartBubbles === 'function' && this.playerPos) {
+          this.creaturesMgr.spawnHeartBubbles(this.playerPos, 18, true);
+        }
+        const legendBadgeStr = this._formatMinigameLegendBadge(gameKind, score);
+        const baseDesc = mulseomT('minigame.new_legend_toast_desc', null, '역대 최고 기록으로 영구 전설 호칭과 전용 전설 왕관을 획득했어요!');
+        this.showToast(
+          '🏆',
+          mulseomT('minigame.new_legend_toast_title', { badge: legendBadgeStr }, `전설 등극! ${legendBadgeStr}`),
+          autoEquippedNewCrown ? `${baseDesc}\n${equippedLine}` : baseDesc,
+          6800
+        );
+      } else if (isNowWeeklyChampion) {
         if (this.player && typeof this.player.triggerHappy === 'function') {
           this.player.triggerHappy(2.0);
         }
@@ -19403,11 +19480,12 @@ class OceanMetaverseApp {
         }
         const gameTitle = this._getMinigameKindDisplayTitle(gameKind);
         const unitStr = this._formatMinigameScoreWithUnit(gameKind, score);
+        const baseDesc = mulseomT('minigame.new_rank1_toast_desc', { score: unitStr }, `${unitStr} 기록으로 이번 주 1위 호칭과 왕관을 획득했어요!`);
         this.showToast(
           '👑',
-          mulseomT('minigame.new_rank1_toast_title', { game: gameTitle }, `새로운 ${gameTitle} 1위 등극!`),
-          mulseomT('minigame.new_rank1_toast_desc', { score: unitStr }, `${unitStr} 최고 기록으로 단독 1위 호칭과 왕관을 획득했어요!`),
-          4800
+          mulseomT('minigame.new_rank1_toast_title', { game: gameTitle }, `이번 주 ${gameTitle} 1위 등극!`),
+          autoEquippedNewCrown ? `${baseDesc}\n${equippedLine}` : baseDesc,
+          6800
         );
       }
       return data;
@@ -19420,6 +19498,106 @@ class OceanMetaverseApp {
     }
   }
 
+  // [v774] 내가 새 왕관을 얻는 순간에만 내 캐릭터 머리 위에 1.6초 짧은 반짝임을 보여주고 정지 왕관으로 복귀 (타 접속자 화면 미전파)
+  _playLocalCrownAcquireSparkle(crownKind = 'gold', durationSec = 1.6) {
+    const THREE = window.THREE;
+    if (!THREE || !this.player || !this.player.headgearGroup) return;
+    if (this._localCrownAcquireFx && typeof this._localCrownAcquireFx.cleanup === 'function') {
+      this._localCrownAcquireFx.cleanup();
+    }
+
+    const colorHex = crownKind === 'skip'
+      ? '#7dd3fc'
+      : (crownKind === 'jelly' ? '#f0abfc' : '#fde047');
+
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 28);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.32, colorHex);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(32, 3);
+    ctx.quadraticCurveTo(33.2, 30.8, 61, 32);
+    ctx.quadraticCurveTo(33.2, 33.2, 32, 61);
+    ctx.quadraticCurveTo(30.8, 33.2, 3, 32);
+    ctx.quadraticCurveTo(30.8, 30.8, 32, 3);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    if (window.Game && typeof window.Game.setSRGB === 'function') window.Game.setSRGB(tex);
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.92
+    });
+
+    const fxGroup = new THREE.Group();
+    fxGroup.position.set(0, 0.58, 0.04);
+    const specs = [
+      [-0.36, 0.08, 0.14, 0.13, 0.0],
+      [0.36, 0.12, 0.14, 0.14, 0.9],
+      [-0.22, 0.30, 0.12, 0.12, 1.8],
+      [0.24, 0.32, 0.12, 0.13, 2.7],
+      [0.00, 0.40, 0.10, 0.15, 3.6],
+      [-0.32, -0.04, -0.08, 0.11, 4.5],
+      [0.32, -0.02, -0.08, 0.11, 5.4]
+    ];
+    const items = specs.map((s) => {
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(s[0], s[1], s[2]);
+      sp.scale.setScalar(s[3]);
+      sp.renderOrder = 20;
+      fxGroup.add(sp);
+      return { sp, bx: s[0], by: s[1], bz: s[2], bs: s[3], ph: s[4] };
+    });
+
+    this.player.headgearGroup.add(fxGroup);
+    const durMs = Math.max(800, Math.min(2200, durationSec * 1000));
+    const t0 = performance.now();
+    let rafId = 0;
+    let done = false;
+
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (fxGroup.parent) fxGroup.parent.remove(fxGroup);
+      mat.dispose();
+      tex.dispose();
+      if (this._localCrownAcquireFx && this._localCrownAcquireFx.group === fxGroup) {
+        this._localCrownAcquireFx = null;
+      }
+    };
+
+    const tick = () => {
+      if (done) return;
+      const p = (performance.now() - t0) / durMs;
+      if (p >= 1 || !fxGroup.parent) {
+        cleanup();
+        return;
+      }
+      const env = p < 0.18 ? (p / 0.18) : (p > 0.65 ? Math.max(0, 1 - (p - 0.65) / 0.35) : 1.0);
+      mat.opacity = 0.92 * env;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const tw = 0.65 + 0.45 * Math.sin(p * 18.0 + it.ph);
+        it.sp.scale.setScalar(it.bs * env * tw);
+        it.sp.position.y = it.by + p * 0.14;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    this._localCrownAcquireFx = { group: fxGroup, cleanup };
+    rafId = requestAnimationFrame(tick);
+  }
+
   _applyIncomingMinigameLeaderboardNotice(msg) {
     if (!msg) return;
     const lb = this._ensureMinigameLeaderboardsState();
@@ -19429,14 +19607,38 @@ class OceanMetaverseApp {
       ? String(authObj.user.nickname).trim()
       : '';
 
-    if (msg.champions && typeof msg.champions === 'object') {
+    const prevWeekKey = lb.weekKey || '';
+    const prevChamps = Object.assign({}, lb.champions || {});
+    const prevLegends = Object.assign({}, lb.legends || {});
+
+    const incomingWeekKey = typeof msg.weekKey === 'string' ? msg.weekKey : prevWeekKey;
+    if (incomingWeekKey && prevWeekKey && incomingWeekKey !== prevWeekKey) {
+      // 새 주차로 넘어간 알림이 오면 이전 주 내 주간 기록 캐시를 자연스럽게 초기화
+      lb.myBest = { skip: null, marsh: null, jelly: null };
+    }
+    if (incomingWeekKey) lb.weekKey = incomingWeekKey;
+    if (Number.isFinite(Number(msg.nextResetAt)) && Number(msg.nextResetAt) > 0) {
+      lb.nextResetAt = Number(msg.nextResetAt);
+    }
+
+    const srcChamps = (msg.weeklyChampions && typeof msg.weeklyChampions === 'object') ? msg.weeklyChampions : msg.champions;
+    if (srcChamps && typeof srcChamps === 'object') {
       lb.champions = {
-        skip: msg.champions.skip || null,
-        marsh: msg.champions.marsh || null,
-        jelly: msg.champions.jelly || null
+        skip: srcChamps.skip || null,
+        marsh: srcChamps.marsh || null,
+        jelly: srcChamps.jelly || null
       };
     }
-    if (msg.top5 && typeof msg.top5 === 'object') {
+    if (msg.legends && typeof msg.legends === 'object') {
+      lb.legends = {
+        skip: msg.legends.skip || null,
+        marsh: msg.legends.marsh || null,
+        jelly: msg.legends.jelly || null
+      };
+    }
+
+    const srcTop5 = (msg.weeklyTop5 && typeof msg.weeklyTop5 === 'object') ? msg.weeklyTop5 : msg.top5;
+    if (srcTop5 && typeof srcTop5 === 'object') {
       const patchList = (kind, arr) => {
         if (!Array.isArray(arr)) return [];
         const champ = lb.champions && lb.champions[kind];
@@ -19444,7 +19646,7 @@ class OceanMetaverseApp {
           const rank = Number(row.rank) || (idx + 1);
           const isMe = Boolean(
             this.isLoggedInAccount() && (
-              (rank === 1 && myOwnerId && champ && champ.ownerId === myOwnerId) ||
+              (rank === 1 && myOwnerId && champ && this._normalizeMemberOwnerId(champ.ownerId) === myOwnerId) ||
               (myNick && String(row.nickname || '').trim() === myNick)
             )
           );
@@ -19458,17 +19660,86 @@ class OceanMetaverseApp {
         });
       };
       lb.top5 = {
-        skip: patchList('skip', msg.top5.skip),
-        marsh: patchList('marsh', msg.top5.marsh),
-        jelly: patchList('jelly', msg.top5.jelly)
+        skip: patchList('skip', srcTop5.skip),
+        marsh: patchList('marsh', srcTop5.marsh),
+        jelly: patchList('jelly', srcTop5.jelly)
       };
     }
     lb.loaded = true;
     this._syncMarshKingLabels();
     this._syncMinigameTop5HudUI();
 
+    // 왕좌 빼앗김 1회 알림 (내 이번 주 1위 또는 내 전설 1위를 다른 회원이 깨뜨렸을 때만 짧게 1회 표시)
+    if (this.isLoggedInAccount() && myOwnerId) {
+      const tc = msg.throneChange || null;
+      const bannerKind = (tc && tc.gameKind) || (msg.banner && msg.banner.gameKind) || '';
+      if (bannerKind === 'skip' || bannerKind === 'marsh' || bannerKind === 'jelly') {
+        const challengerNick = String(
+          (tc && tc.challengerNickname) ||
+          (msg.banner && msg.banner.nickname) ||
+          (lb.champions[bannerKind] && lb.champions[bannerKind].nickname) ||
+          '윤슬다이버'
+        ).trim();
+        const challengerScore = Math.max(1, Math.floor(Number(
+          (tc && tc.bestScore) ||
+          (msg.banner && msg.banner.bestScore) ||
+          0
+        )));
+
+        const prevLegOwner = tc && tc.prevLegendOwnerId
+          ? this._normalizeMemberOwnerId(tc.prevLegendOwnerId)
+          : (prevLegends[bannerKind] ? this._normalizeMemberOwnerId(prevLegends[bannerKind].ownerId) : '');
+        const newLegOwner = tc && tc.newLegendOwnerId
+          ? this._normalizeMemberOwnerId(tc.newLegendOwnerId)
+          : (lb.legends[bannerKind] ? this._normalizeMemberOwnerId(lb.legends[bannerKind].ownerId) : '');
+        const lostMyLegend = Boolean(
+          prevLegOwner === myOwnerId &&
+          newLegOwner &&
+          newLegOwner !== myOwnerId &&
+          (!tc || tc.legendChanged !== false)
+        );
+
+        const sameWeek = !prevWeekKey || !incomingWeekKey || prevWeekKey === incomingWeekKey;
+        const prevWeekOwner = tc && tc.prevWeeklyOwnerId
+          ? this._normalizeMemberOwnerId(tc.prevWeeklyOwnerId)
+          : (sameWeek && prevChamps[bannerKind] ? this._normalizeMemberOwnerId(prevChamps[bannerKind].ownerId) : '');
+        const newWeekOwner = tc && tc.newWeeklyOwnerId
+          ? this._normalizeMemberOwnerId(tc.newWeeklyOwnerId)
+          : (lb.champions[bannerKind] ? this._normalizeMemberOwnerId(lb.champions[bannerKind].ownerId) : '');
+        const lostMyWeekly = Boolean(
+          prevWeekOwner === myOwnerId &&
+          newWeekOwner &&
+          newWeekOwner !== myOwnerId &&
+          (!tc || tc.weeklyChanged !== false)
+        );
+
+        const gameTitle = this._getMinigameKindDisplayTitle(bannerKind);
+        if (lostMyLegend) {
+          const key = `legend|${bannerKind}|${newLegOwner}|${challengerScore}`;
+          if (this._recordThroneLostNoticeOnce(key)) {
+            this.showToast(
+              '⚡',
+              mulseomT('minigame.dethroned_legend_toast', { nick: challengerNick, game: gameTitle }, `${challengerNick}님이 ${gameTitle} 전설 기록을 깨뜨렸어요! 다시 도전해 보세요!`),
+              '',
+              3400
+            );
+          }
+        } else if (lostMyWeekly) {
+          const key = `weekly|${lb.weekKey || 'cur'}|${bannerKind}|${newWeekOwner}|${challengerScore}`;
+          if (this._recordThroneLostNoticeOnce(key)) {
+            this.showToast(
+              '👑',
+              mulseomT('minigame.dethroned_weekly_toast', { nick: challengerNick, game: gameTitle }, `${challengerNick}님이 ${gameTitle} 1위를 차지했어요! 다시 도전해 보세요!`),
+              '',
+              3200
+            );
+          }
+        }
+      }
+    }
+
     // 내가 로그인 회원이면 타인의 상위 진입으로 내 순위(rank)가 변동됐을 수 있으므로 조용히 최신화
-    if (this.isLoggedInAccount() && msg.banner && myNick && msg.banner.nickname !== myNick) {
+    if (this.isLoggedInAccount() && msg.banner && (!myNick || msg.banner.nickname !== myNick)) {
       this.fetchMinigameLeaderboards();
     }
   }
@@ -19601,6 +19872,8 @@ class OceanMetaverseApp {
     if (!lb.loaded && !this._fetchingMinigameLbOnce) {
       this._fetchingMinigameLbOnce = true;
       this.fetchMinigameLeaderboards().finally(() => { this._fetchingMinigameLbOnce = false; });
+    } else {
+      this._checkMinigameWeeklyRolloverIfNeeded();
     }
 
     const collapsed = Boolean(this._minigameHudCollapsed);
@@ -19614,9 +19887,13 @@ class OceanMetaverseApp {
       if (!r) continue;
       rowsSig += `${r.rank || (i + 1)}:${r.nickname || ''}:${r.bestScore || 0}:${r.isMe ? 1 : 0};`;
     }
+    const legend = (lb.legends && lb.legends[activeKind] && lb.legends[activeKind].bestScore >= 1)
+      ? lb.legends[activeKind]
+      : null;
+    const legendSig = legend ? `${legend.ownerId || ''}:${legend.nickname || ''}:${legend.bestScore || 0}` : '';
     const mine = (isLogged && lb.myBest && lb.myBest[activeKind]) ? lb.myBest[activeKind] : null;
     const mineSig = (mine && mine.rank >= 1 && mine.bestScore >= 1) ? `${mine.rank}:${mine.bestScore}` : '';
-    const renderSig = `${activeKind}|${collapsed ? 1 : 0}|${isLogged}|${lang}|${rowsSig}|${mineSig}`;
+    const renderSig = `${activeKind}|${collapsed ? 1 : 0}|${isLogged}|${lang}|${lb.weekKey || ''}|${rowsSig}|${legendSig}|${mineSig}`;
 
     if (!force && this._lastMinigameHudRenderSig === renderSig && !hud.classList.contains('hidden')) {
       return;
@@ -19632,6 +19909,7 @@ class OceanMetaverseApp {
 
     const titleEl = this._minigameTop5TitleEl || (this._minigameTop5TitleEl = document.getElementById('minigame-top5-title'));
     const listEl = this._minigameTop5ListEl || (this._minigameTop5ListEl = document.getElementById('minigame-top5-list'));
+    const legendEl = this._minigameTop5LegendEl || (this._minigameTop5LegendEl = document.getElementById('minigame-top5-legend'));
     const footerEl = this._minigameTop5FooterEl || (this._minigameTop5FooterEl = document.getElementById('minigame-top5-footer'));
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
@@ -19651,12 +19929,25 @@ class OceanMetaverseApp {
             `<span class="mg-lb-pill-sep">·</span>` +
             `<span class="mg-lb-pill-score">${esc(topScoreStr)}</span>` +
             `<span class="mg-lb-caret" aria-hidden="true">▾</span>`;
+        } else if (legend) {
+          const legPrefix = mulseomT('minigame.hud_pill_legend_prefix', null, isEn ? '🏆 Legend' : (isJa ? '🏆 伝説' : '🏆 전설'));
+          const legScoreStr = this._formatMinigameScoreWithUnit(activeKind, legend.bestScore);
+          titleEl.innerHTML =
+            `<span class="mg-lb-pill-rank">${esc(legPrefix)}</span>` +
+            `<span class="mg-lb-pill-nick">${esc(legend.nickname)}</span>` +
+            `<span class="mg-lb-pill-sep">·</span>` +
+            `<span class="mg-lb-pill-score">${esc(legScoreStr)}</span>` +
+            `<span class="mg-lb-caret" aria-hidden="true">▾</span>`;
         } else {
           const lbWord = isEn ? `${kindTitle} Ranks` : (isJa ? `${kindTitle} 順位表` : `${kindTitle} 순위표`);
           titleEl.innerHTML = `<span class="mg-lb-pill-empty">${esc(lbWord)}</span><span class="mg-lb-caret" aria-hidden="true">▾</span>`;
         }
       } else {
-        const expHeader = isEn ? `${kindTitle} 1–5` : (isJa ? `${kindTitle} 1〜5位` : `${kindTitle} 1~5위`);
+        const expHeader = mulseomT(
+          'minigame.hud_weekly_top5_header',
+          { game: kindTitle },
+          isEn ? `This Week ${kindTitle} 1–5` : (isJa ? `今週の${kindTitle} 1〜5位` : `이번 주 ${kindTitle} 1~5위`)
+        );
         titleEl.innerHTML = `<span class="mg-lb-exp-title">${esc(expHeader)}</span><span class="mg-lb-caret" aria-hidden="true">▴</span>`;
       }
     }
@@ -19666,9 +19957,11 @@ class OceanMetaverseApp {
       if (topRows.length === 0) {
         const emptyLi = document.createElement('li');
         emptyLi.className = 'mg-lb-empty';
-        emptyLi.textContent = isEn
-          ? 'No records yet'
-          : (isJa ? 'まだ最初の記録がありません' : '아직 첫 기록이 없어요');
+        emptyLi.textContent = mulseomT(
+          'minigame.hud_empty_weekly',
+          null,
+          isEn ? 'No records yet' : (isJa ? 'まだ最初の記録がありません' : '아직 첫 기록이 없어요')
+        );
         listEl.appendChild(emptyLi);
       } else {
         for (let i = 0; i < topRows.length; i++) {
@@ -19700,6 +19993,24 @@ class OceanMetaverseApp {
       }
     }
 
+    if (legendEl && !collapsed) {
+      if (legend) {
+        const legTag = mulseomT('minigame.hud_legend_label', null, isEn ? '🏆 All-Time' : (isJa ? '🏆 歴代最高' : '🏆 역대 최고'));
+        const legScore = this._formatMinigameScoreWithUnit(activeKind, legend.bestScore);
+        legendEl.innerHTML =
+          `<span class="mg-lb-legend-left">` +
+            `<span class="mg-lb-legend-tag">${esc(legTag)}</span>` +
+            `<span class="mg-lb-legend-sep">·</span>` +
+            `<span class="mg-lb-legend-nick">${esc(legend.nickname || '윤슬다이버')}</span>` +
+          `</span>` +
+          `<span class="mg-lb-legend-score">${esc(legScore)}</span>`;
+        legendEl.classList.remove('hidden');
+      } else {
+        legendEl.innerHTML = '';
+        legendEl.classList.add('hidden');
+      }
+    }
+
     if (footerEl && !collapsed) {
       if (!isLogged) {
         footerEl.className = 'mg-lb-footer is-guest';
@@ -19712,108 +20023,493 @@ class OceanMetaverseApp {
           `<button type="button" class="mg-lb-login-btn title-font">${esc(loginLabel)}</button>`;
       } else if (mine && mine.rank >= 1 && mine.bestScore >= 1) {
         footerEl.className = 'mg-lb-footer is-my-row';
-        const myLabel = isEn
-          ? `My Best #${mine.rank}`
-          : (isJa ? `自己記録 ${mine.rank}位` : `내 기록 ${mine.rank}위`);
+        const myLabel = mulseomT(
+          'minigame.footer_my_weekly',
+          { rank: mine.rank },
+          isEn ? `My Week #${mine.rank}` : (isJa ? `今週の記録 ${mine.rank}位` : `내 이번 주 기록 ${mine.rank}위`)
+        );
         const scoreStr = this._formatMinigameScoreWithUnit(activeKind, mine.bestScore);
         footerEl.innerHTML = `<span>${esc(myLabel)}</span><span class="mg-lb-my-score">${esc(scoreStr)}</span>`;
       } else {
         footerEl.className = 'mg-lb-footer';
-        footerEl.textContent = isEn
-          ? 'Set your first record!'
-          : (isJa ? '初記録にチャレンジ！' : '첫 기록에 도전해 보세요!');
+        footerEl.textContent = mulseomT(
+          'minigame.footer_challenge_weekly',
+          null,
+          isEn ? "Set this week's first record!" : (isJa ? '今週の初記録に挑戦しよう！' : '이번 주 첫 기록에 도전해 보세요!')
+        );
       }
     }
 
     hud.classList.remove('hidden');
   }
 
+  _getMyOwnedCrownsInfo() {
+    const empty = {
+      gold: { owned: false, acquiredAt: 0 },
+      marsh: { owned: false, acquiredAt: 0 },
+      jelly: { owned: false, acquiredAt: 0 },
+      skip: { owned: false, acquiredAt: 0 },
+      hasAny: false,
+      latestCrownId: 'off'
+    };
+    if (!this.isLoggedInAccount()) return empty;
+
+    const lb = this._ensureMinigameLeaderboardsState();
+    const legends = lb.legends || {};
+    const champs = lb.champions || {};
+    const top5 = lb.top5 || {};
+    const srvCrowns = (lb.myCrowns && typeof lb.myCrowns === 'object') ? lb.myCrowns : null;
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+
+    const myOwnerId = this._getMyMemberOwnerId();
+    const authObj = this._cloudAuth();
+    const myNick = (authObj && authObj.user && authObj.user.nickname)
+      ? String(authObj.user.nickname).trim()
+      : '';
+    const isHolderMe = (holder) => {
+      if (!holder || !(holder.bestScore >= 1) || !holder.ownerId) return false;
+      const holderOwner = this._normalizeMemberOwnerId(holder.ownerId);
+      if (myOwnerId && holderOwner) return holderOwner === myOwnerId;
+      if (!myOwnerId && myNick && String(holder.nickname || '').trim() === myNick) return true;
+      return false;
+    };
+
+    const out = {
+      gold: { owned: false, acquiredAt: 0 },
+      marsh: { owned: false, acquiredAt: 0 },
+      jelly: { owned: false, acquiredAt: 0 },
+      skip: { owned: false, acquiredAt: 0 },
+      hasAny: false,
+      latestCrownId: 'off'
+    };
+
+    ['marsh', 'jelly', 'skip'].forEach(kind => {
+      const leg = legends[kind];
+      if (isHolderMe(leg)) {
+        const at = Number(leg.updatedAt) ||
+          (srvCrowns && srvCrowns[kind] && Number(srvCrowns[kind].acquiredAt)) ||
+          0;
+        out[kind] = { owned: true, acquiredAt: at };
+      }
+    });
+
+    if (!weekExpired) {
+      let hasGold = false;
+      let latestGoldAt = 0;
+      ['marsh', 'jelly', 'skip'].forEach(kind => {
+        const wk = champs[kind];
+        if (isHolderMe(wk)) {
+          hasGold = true;
+          const topRow = (Array.isArray(top5[kind]) && top5[kind][0]) ? top5[kind][0] : null;
+          const wkAt = Number(wk.updatedAt) ||
+            (topRow && Number(topRow.updatedAt)) ||
+            (srvCrowns && srvCrowns.gold && Number(srvCrowns.gold.acquiredAt)) ||
+            0;
+          if (wkAt > latestGoldAt) latestGoldAt = wkAt;
+        }
+      });
+      if (hasGold) {
+        out.gold = { owned: true, acquiredAt: latestGoldAt };
+      }
+    }
+
+    const prioMap = { marsh: 4, jelly: 3, skip: 2, gold: 1 };
+    const ownedList = ['marsh', 'jelly', 'skip', 'gold']
+      .filter(id => out[id].owned)
+      .sort((a, b) => (out[b].acquiredAt - out[a].acquiredAt) || (prioMap[b] - prioMap[a]));
+
+    out.hasAny = ownedList.length > 0;
+    out.latestCrownId = ownedList.length > 0 ? ownedList[0] : 'off';
+    return out;
+  }
+
+  _getCrownLockedHintText(crownId) {
+    const wLang = mulseomLang();
+    const isEn = wLang === 'en';
+    const isJa = wLang === 'ja';
+    if (crownId === 'marsh') {
+      return mulseomT(
+        'wardrobe.crown_locked_marsh',
+        null,
+        isEn ? 'Become All-Time #1 in Marshmallow Roast to earn this crown' : (isJa ? 'マシュマロ焼きで歴代1位になると獲得できます' : '마시멜로 구이 역대 1위가 되면 얻을 수 있어요')
+      );
+    }
+    if (crownId === 'jelly') {
+      return mulseomT(
+        'wardrobe.crown_locked_jelly',
+        null,
+        isEn ? 'Become All-Time #1 in Jellyfish Jump to earn this crown' : (isJa ? 'クラゲジャンプで歴代1位になると獲得できます' : '해파리 점프 역대 1위가 되면 얻을 수 있어요')
+      );
+    }
+    if (crownId === 'skip') {
+      return mulseomT(
+        'wardrobe.crown_locked_skip',
+        null,
+        isEn ? 'Become All-Time #1 in Stone Skipping to earn this crown' : (isJa ? '水切りで歴代1位になると獲得できます' : '물수제비 역대 1위가 되면 얻을 수 있어요')
+      );
+    }
+    return mulseomT(
+      'wardrobe.crown_locked_gold',
+      null,
+      isEn ? 'Reach #1 in a weekly minigame to earn the Gold Crown' : (isJa ? '今週のミニゲームで1位になると金の王冠を獲得できます' : '이번 주 미니게임 1위가 되면 금빛 왕관을 얻을 수 있어요')
+    );
+  }
+
+  _renderWardrobeCrownOptionsUI() {
+    if (typeof document === 'undefined') return;
+    const box = document.getElementById('crown-options');
+    if (!box) return;
+    box.classList.add('wardrobe-item-grid');
+
+    const wLang = mulseomLang();
+    const isEn = wLang === 'en';
+    const isJa = wLang === 'ja';
+    const owned = this._getMyOwnedCrownsInfo();
+
+    let rawPref = (this.player && this.player.config && this.player.config.crownPref) || 'auto';
+    if (!['auto', 'off', 'gold', 'marsh', 'jelly', 'skip'].includes(rawPref)) rawPref = 'auto';
+    let effectiveSelected = 'off';
+    if (rawPref === 'off') {
+      effectiveSelected = 'off';
+    } else if (rawPref === 'auto') {
+      effectiveSelected = owned.hasAny ? owned.latestCrownId : 'off';
+    } else if (owned[rawPref] && owned[rawPref].owned) {
+      effectiveSelected = rawPref;
+    } else {
+      effectiveSelected = owned.hasAny ? owned.latestCrownId : 'off';
+    }
+
+    const getCrownThumb = (id) => (
+      (window.Game && typeof window.Game.getWardrobeItemThumbUrl === 'function')
+        ? window.Game.getWardrobeItemThumbUrl('crown', id)
+        : ''
+    );
+    const cardSpecs = [
+      {
+        id: 'off',
+        label: mulseomT('wardrobe.crown_item_off', null, isEn ? 'None' : (isJa ? 'なし' : '착용 안 함')),
+        thumb: getCrownThumb('off'),
+        isCrown: false,
+        unlocked: true
+      },
+      {
+        id: 'gold',
+        label: mulseomT('wardrobe.crown_item_gold', null, isEn ? 'Gold Crown' : (isJa ? '金の王冠' : '금빛 왕관')),
+        thumb: getCrownThumb('gold'),
+        isCrown: true,
+        unlocked: owned.gold.owned
+      },
+      {
+        id: 'marsh',
+        label: mulseomT('wardrobe.crown_item_marsh', null, isEn ? 'Legend Marsh' : (isJa ? '伝説マシュマロ' : '전설 마시멜로')),
+        thumb: getCrownThumb('marsh'),
+        isCrown: true,
+        unlocked: owned.marsh.owned
+      },
+      {
+        id: 'jelly',
+        label: mulseomT('wardrobe.crown_item_jelly', null, isEn ? 'Legend Jelly' : (isJa ? '伝説クラゲ' : '전설 해파리')),
+        thumb: getCrownThumb('jelly'),
+        isCrown: true,
+        unlocked: owned.jelly.owned
+      },
+      {
+        id: 'skip',
+        label: mulseomT('wardrobe.crown_item_skip', null, isEn ? 'Legend Skip' : (isJa ? '伝説水切り' : '전설 물수제비')),
+        thumb: getCrownThumb('skip'),
+        isCrown: true,
+        unlocked: owned.skip.owned
+      }
+    ];
+
+    const LOCK_SVG =
+      `<svg class="w-badge-svg w-lock-svg" viewBox="0 0 16 16" aria-hidden="true">` +
+      `<rect x="3.2" y="7" width="9.6" height="7.2" rx="2" fill="#f8fafc" stroke="#334155" stroke-width="1.1"/>` +
+      `<path d="M5.2 7V5.1a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linecap="round"/>` +
+      `</svg>`;
+    const STAR_SVG =
+      `<svg class="w-badge-svg w-star-svg" viewBox="0 0 24 24" aria-hidden="true">` +
+      `<polygon points="12,2.2 15.0,8.4 21.8,9.3 16.9,14.1 18.1,20.9 12,17.6 5.9,20.9 7.1,14.1 2.2,9.3 9.0,8.4" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.6" stroke-linejoin="round"/>` +
+      `</svg>`;
+
+    if (box.children.length !== cardSpecs.length) {
+      box.innerHTML = '';
+      for (let i = 0; i < cardSpecs.length; i++) {
+        const spec = cardSpecs[i];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.val = spec.id;
+
+        const img = document.createElement('img');
+        img.className = 'w-item-thumb';
+        img.draggable = false;
+        img.src = spec.thumb;
+        img.alt = spec.label;
+
+        const lbl = document.createElement('span');
+        lbl.className = 'w-item-label';
+        lbl.textContent = spec.label;
+
+        const lockEl = document.createElement('span');
+        lockEl.className = 'w-item-lock';
+
+        btn.appendChild(img);
+        btn.appendChild(lbl);
+        btn.appendChild(lockEl);
+
+        btn.addEventListener('click', (e) => {
+          if (e) e.stopPropagation();
+          if (!this.player) return;
+          const cid = spec.id;
+          const liveOwned = this._getMyOwnedCrownsInfo();
+          const isUnlockedNow = cid === 'off' || Boolean(liveOwned[cid] && liveOwned[cid].owned);
+          if (this.sound) {
+            this.sound.ensureReady();
+            if (typeof this.sound.playPop === 'function') this.sound.playPop();
+          }
+          if (!isUnlockedNow) {
+            this.showToast('🔒', this._getCrownLockedHintText(cid), '', 2900);
+            return;
+          }
+          // 이미 선택된 카드를 다시 눌러도 벗겨지지 않으며, '착용 안 함' 카드로 벗음
+          this.player.applyConfig({ crownPref: cid });
+          this._syncMarshKingLabels();
+          this._renderWardrobeCrownOptionsUI();
+        });
+        box.appendChild(btn);
+      }
+    }
+
+    for (let i = 0; i < cardSpecs.length; i++) {
+      const spec = cardSpecs[i];
+      const btn = box.children[i];
+      if (!btn) continue;
+      const isSelected = spec.unlocked && effectiveSelected === spec.id;
+      const isLocked = Boolean(spec.isCrown && !spec.unlocked);
+      btn.title = spec.label;
+      btn.className = 'chip-btn wardrobe-item-card' +
+        (isSelected ? ' selected' : '') +
+        (spec.isCrown ? ' special-treasure-card' : '') +
+        (isLocked ? ' locked-treasure locked-crown-card' : (spec.isCrown ? ' unlocked-treasure' : ''));
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+      const img = btn.querySelector('.w-item-thumb');
+      if (img) {
+        if (img.alt !== spec.label) img.alt = spec.label;
+        if (spec.thumb && img.getAttribute('src') !== spec.thumb) {
+          img.setAttribute('src', spec.thumb);
+        }
+      }
+      const lbl = btn.querySelector('.w-item-label');
+      if (lbl && lbl.textContent !== spec.label) {
+        lbl.textContent = spec.label;
+      }
+      const lockEl = btn.querySelector('.w-item-lock');
+      if (lockEl) {
+        const nextBadgeHtml = !spec.isCrown ? '' : (isLocked ? LOCK_SVG : STAR_SVG);
+        if (lockEl._lastBadgeHtml !== nextBadgeHtml) {
+          lockEl._lastBadgeHtml = nextBadgeHtml;
+          lockEl.innerHTML = nextBadgeHtml;
+        }
+      }
+    }
+  }
+
   _syncMarshKingLabels() {
     const lb = this._ensureMinigameLeaderboardsState();
     const champs = lb.champions || {};
-    const marshChamp = (champs.marsh && champs.marsh.ownerId && champs.marsh.bestScore >= 1) ? champs.marsh : null;
-    const skipChamp = (champs.skip && champs.skip.ownerId && champs.skip.bestScore >= 1) ? champs.skip : null;
-    const jellyChamp = (champs.jelly && champs.jelly.ownerId && champs.jelly.bestScore >= 1) ? champs.jelly : null;
+    const legends = lb.legends || {};
+    const top5 = lb.top5 || {};
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+
+    const marshChamp = (!weekExpired && champs.marsh && champs.marsh.ownerId && champs.marsh.bestScore >= 1) ? champs.marsh : null;
+    const skipChamp = (!weekExpired && champs.skip && champs.skip.ownerId && champs.skip.bestScore >= 1) ? champs.skip : null;
+    const jellyChamp = (!weekExpired && champs.jelly && champs.jelly.ownerId && champs.jelly.bestScore >= 1) ? champs.jelly : null;
+
+    const marshLegend = (legends.marsh && legends.marsh.ownerId && legends.marsh.bestScore >= 1) ? legends.marsh : null;
+    const skipLegend = (legends.skip && legends.skip.ownerId && legends.skip.bestScore >= 1) ? legends.skip : null;
+    const jellyLegend = (legends.jelly && legends.jelly.ownerId && legends.jelly.bestScore >= 1) ? legends.jelly : null;
 
     const marshOwner = marshChamp ? this._normalizeMemberOwnerId(marshChamp.ownerId) : '';
     const skipOwner = skipChamp ? this._normalizeMemberOwnerId(skipChamp.ownerId) : '';
     const jellyOwner = jellyChamp ? this._normalizeMemberOwnerId(jellyChamp.ownerId) : '';
 
-    const marshBadgeText = marshChamp
+    const marshLegOwner = marshLegend ? this._normalizeMemberOwnerId(marshLegend.ownerId) : '';
+    const skipLegOwner = skipLegend ? this._normalizeMemberOwnerId(skipLegend.ownerId) : '';
+    const jellyLegOwner = jellyLegend ? this._normalizeMemberOwnerId(jellyLegend.ownerId) : '';
+
+    const marshWeekAt = marshChamp ? (Number(marshChamp.updatedAt) || (Array.isArray(top5.marsh) && top5.marsh[0] && Number(top5.marsh[0].updatedAt)) || 0) : 0;
+    const jellyWeekAt = jellyChamp ? (Number(jellyChamp.updatedAt) || (Array.isArray(top5.jelly) && top5.jelly[0] && Number(top5.jelly[0].updatedAt)) || 0) : 0;
+    const skipWeekAt = skipChamp ? (Number(skipChamp.updatedAt) || (Array.isArray(top5.skip) && top5.skip[0] && Number(top5.skip[0].updatedAt)) || 0) : 0;
+
+    const marshLegAt = marshLegend ? (Number(marshLegend.updatedAt) || 0) : 0;
+    const jellyLegAt = jellyLegend ? (Number(jellyLegend.updatedAt) || 0) : 0;
+    const skipLegAt = skipLegend ? (Number(skipLegend.updatedAt) || 0) : 0;
+
+    const weekMarshText = marshChamp
       ? mulseomT('minigame.title_badge_marsh', { n: marshChamp.bestScore }, `마시멜로 신 · ${marshChamp.bestScore}단`)
       : '';
-    const skipBadgeText = skipChamp
+    const weekSkipText = skipChamp
       ? mulseomT('minigame.title_badge_skip', { n: skipChamp.bestScore }, `물수제비 신 · ${skipChamp.bestScore}연타`)
       : '';
-    const jellyBadgeText = jellyChamp
+    const weekJellyText = jellyChamp
       ? mulseomT('minigame.title_badge_jelly', { n: jellyChamp.bestScore }, `해파리 점프왕 · ${jellyChamp.bestScore}콤보`)
       : '';
+
+    const legMarshText = marshLegend ? this._formatMinigameLegendBadge('marsh', marshLegend.bestScore) : '';
+    const legSkipText = skipLegend ? this._formatMinigameLegendBadge('skip', skipLegend.bestScore) : '';
+    const legJellyText = jellyLegend ? this._formatMinigameLegendBadge('jelly', jellyLegend.bestScore) : '';
+
+    const CROWN_TYPE_MAP = {
+      off: 'none',
+      gold: 'weekly_gold',
+      marsh: 'legend_marsh',
+      jelly: 'legend_jelly',
+      skip: 'legend_skip'
+    };
+    const CROWN_PRIO_MAP = { marsh: 4, jelly: 3, skip: 2, gold: 1 };
+
+    const resolveCrownForPreference = (rawPref, isLegMarsh, isLegJelly, isLegSkip, isWeekMarsh, isWeekJelly, isWeekSkip) => {
+      const pref = ['auto', 'off', 'gold', 'marsh', 'jelly', 'skip'].includes(rawPref) ? rawPref : 'auto';
+      const hasGold = Boolean(isWeekMarsh || isWeekJelly || isWeekSkip);
+      const goldAt = Math.max(
+        isWeekMarsh ? marshWeekAt : 0,
+        isWeekJelly ? jellyWeekAt : 0,
+        isWeekSkip ? skipWeekAt : 0
+      );
+      const ownedMap = {
+        marsh: { owned: isLegMarsh, acquiredAt: isLegMarsh ? marshLegAt : 0 },
+        jelly: { owned: isLegJelly, acquiredAt: isLegJelly ? jellyLegAt : 0 },
+        skip: { owned: isLegSkip, acquiredAt: isLegSkip ? skipLegAt : 0 },
+        gold: { owned: hasGold, acquiredAt: hasGold ? goldAt : 0 }
+      };
+      const ownedList = ['marsh', 'jelly', 'skip', 'gold']
+        .filter(id => ownedMap[id].owned)
+        .sort((a, b) => (ownedMap[b].acquiredAt - ownedMap[a].acquiredAt) || (CROWN_PRIO_MAP[b] - CROWN_PRIO_MAP[a]));
+      const latestId = ownedList.length > 0 ? ownedList[0] : 'off';
+
+      if (pref === 'off') {
+        return { crownType: 'none', nextPersistedPref: null };
+      }
+      if (pref === 'auto') {
+        return {
+          crownType: CROWN_TYPE_MAP[latestId] || 'none',
+          // 기존 770판 'auto' 유저나 미설정 유저가 왕관을 보유하고 있으면 획득 시각이 가장 늦은 왕관으로 1회 자동 선택·저장
+          nextPersistedPref: ownedList.length > 0 ? latestId : null
+        };
+      }
+      if (ownedMap[pref] && ownedMap[pref].owned) {
+        return { crownType: CROWN_TYPE_MAP[pref] || 'none', nextPersistedPref: null };
+      }
+      // 선택한 왕관을 잃은 경우(기록 빼앗김 또는 월요일 초기화): 남은 보유 왕관 중 획득 시각이 가장 늦은 것(없으면 'off')으로 자동 전환
+      return {
+        crownType: lb.loaded ? (CROWN_TYPE_MAP[latestId] || 'none') : 'none',
+        nextPersistedPref: lb.loaded ? latestId : null
+      };
+    };
 
     const myOwnerId = this._getMyMemberOwnerId();
     const authObj = this._cloudAuth();
     const myNick = (this.isLoggedInAccount() && authObj && authObj.user && authObj.user.nickname)
       ? String(authObj.user.nickname).trim()
       : '';
-    const matchMe = (champ, champOwner) => {
-      if (!champ || !this.isLoggedInAccount()) return false;
-      if (myOwnerId && champOwner) return champOwner === myOwnerId;
-      if (!myOwnerId && myNick && String(champ.nickname || '').trim() === myNick) return true;
+
+    const applyBadgesAndCrown = (labelObj, charObj, rawCrownPref, matchFn, isLocalMe = false) => {
+      const isLegMarsh = matchFn(marshLegend, marshLegOwner);
+      const isLegJelly = matchFn(jellyLegend, jellyLegOwner);
+      const isLegSkip = matchFn(skipLegend, skipLegOwner);
+
+      const isWeekMarsh = matchFn(marshChamp, marshOwner);
+      const isWeekJelly = matchFn(jellyChamp, jellyOwner);
+      const isWeekSkip = matchFn(skipChamp, skipOwner);
+
+      // 전설 호칭은 왕관 착용 여부('착용 안 함' 포함)와 무관하게 보유한 종목마다 항상 표시 (주간 1위 겸임 시 전설 호칭만 표시)
+      if (labelObj) {
+        if (labelObj.kingBadge) {
+          const showMarsh = isLegMarsh || isWeekMarsh;
+          labelObj.kingBadge.textContent = isLegMarsh ? legMarshText : (isWeekMarsh ? weekMarshText : '');
+          labelObj.kingBadge.classList.toggle('active', showMarsh);
+          labelObj.kingBadge.classList.toggle('is-legend', isLegMarsh);
+        }
+        if (labelObj.trampKingBadge) {
+          const showJelly = isLegJelly || isWeekJelly;
+          labelObj.trampKingBadge.textContent = isLegJelly ? legJellyText : (isWeekJelly ? weekJellyText : '');
+          labelObj.trampKingBadge.classList.toggle('active', showJelly);
+          labelObj.trampKingBadge.classList.toggle('is-legend', isLegJelly);
+        }
+        if (labelObj.skipKingBadge) {
+          const showSkip = isLegSkip || isWeekSkip;
+          labelObj.skipKingBadge.textContent = isLegSkip ? legSkipText : (isWeekSkip ? weekSkipText : '');
+          labelObj.skipKingBadge.classList.toggle('active', showSkip);
+          labelObj.skipKingBadge.classList.toggle('is-legend', isLegSkip);
+        }
+      }
+
+      const { crownType, nextPersistedPref } = resolveCrownForPreference(
+        rawCrownPref,
+        isLegMarsh,
+        isLegJelly,
+        isLegSkip,
+        isWeekMarsh,
+        isWeekJelly,
+        isWeekSkip
+      );
+
+      if (
+        isLocalMe &&
+        nextPersistedPref &&
+        lb.loaded &&
+        this.isLoggedInAccount() &&
+        myOwnerId &&
+        this.player &&
+        this.player.config &&
+        this.player.config.crownPref !== nextPersistedPref
+      ) {
+        const prevPref = this.player.config.crownPref;
+        this.player.config.crownPref = nextPersistedPref;
+        if (this._wardrobeEntrySnapshot && (this._wardrobeEntrySnapshot.crownPref === prevPref || !this._wardrobeEntrySnapshot.crownPref)) {
+          this._wardrobeEntrySnapshot.crownPref = nextPersistedPref;
+        }
+        this._saveUserProfile();
+        this._syncMyOnlineProfile();
+      }
+
+      if (charObj) {
+        if (typeof charObj.setCrownType === 'function') {
+          charObj.setCrownType(crownType);
+        } else if (typeof charObj.setGodCrownActive === 'function') {
+          charObj.setGodCrownActive(crownType !== 'none');
+        }
+      }
+    };
+
+    const matchMe = (holder, holderOwner) => {
+      if (!holder || !this.isLoggedInAccount()) return false;
+      if (myOwnerId && holderOwner) return holderOwner === myOwnerId;
+      if (!myOwnerId && myNick && String(holder.nickname || '').trim() === myNick) return true;
       return false;
     };
-    const isMeMarsh = matchMe(marshChamp, marshOwner);
-    const isMeSkip = matchMe(skipChamp, skipOwner);
-    const isMeJelly = matchMe(jellyChamp, jellyOwner);
-
-    if (this.playerLabel) {
-      if (this.playerLabel.kingBadge) {
-        this.playerLabel.kingBadge.textContent = isMeMarsh ? marshBadgeText : '';
-        this.playerLabel.kingBadge.classList.toggle('active', isMeMarsh);
-      }
-      if (this.playerLabel.skipKingBadge) {
-        this.playerLabel.skipKingBadge.textContent = isMeSkip ? skipBadgeText : '';
-        this.playerLabel.skipKingBadge.classList.toggle('active', isMeSkip);
-      }
-      if (this.playerLabel.trampKingBadge) {
-        this.playerLabel.trampKingBadge.textContent = isMeJelly ? jellyBadgeText : '';
-        this.playerLabel.trampKingBadge.classList.toggle('active', isMeJelly);
-      }
-    }
-    if (this.player && typeof this.player.setGodCrownActive === 'function') {
-      this.player.setGodCrownActive(isMeMarsh || isMeSkip || isMeJelly);
-    }
+    const myCrownPref = (this.player && this.player.config && this.player.config.crownPref) || 'auto';
+    applyBadgesAndCrown(this.playerLabel, this.player, myCrownPref, matchMe, true);
 
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
         if (!peer) return;
         const pOwnerId = this._normalizeMemberOwnerId(peer.ownerId);
         const pNick = String(peer.nickname || peer.name || '').trim();
-        const matchPeer = (champ, champOwner) => {
-          if (!champ) return false;
-          if (pOwnerId && champOwner) return champOwner === pOwnerId;
-          if (!pOwnerId && peer.isLoggedIn && pNick && String(champ.nickname || '').trim() === pNick) return true;
+        const matchPeer = (holder, holderOwner) => {
+          if (!holder) return false;
+          if (pOwnerId && holderOwner) return holderOwner === pOwnerId;
+          if (!pOwnerId && peer.isLoggedIn && pNick && String(holder.nickname || '').trim() === pNick) return true;
           return false;
         };
-        const isPeerMarsh = matchPeer(marshChamp, marshOwner);
-        const isPeerSkip = matchPeer(skipChamp, skipOwner);
-        const isPeerJelly = matchPeer(jellyChamp, jellyOwner);
-        if (peer.label) {
-          if (peer.label.kingBadge) {
-            peer.label.kingBadge.textContent = isPeerMarsh ? marshBadgeText : '';
-            peer.label.kingBadge.classList.toggle('active', isPeerMarsh);
-          }
-          if (peer.label.skipKingBadge) {
-            peer.label.skipKingBadge.textContent = isPeerSkip ? skipBadgeText : '';
-            peer.label.skipKingBadge.classList.toggle('active', isPeerSkip);
-          }
-          if (peer.label.trampKingBadge) {
-            peer.label.trampKingBadge.textContent = isPeerJelly ? jellyBadgeText : '';
-            peer.label.trampKingBadge.classList.toggle('active', isPeerJelly);
-          }
-        }
-        if (peer.char && typeof peer.char.setGodCrownActive === 'function') {
-          peer.char.setGodCrownActive(isPeerMarsh || isPeerSkip || isPeerJelly);
-        }
+        const peerCrownPref = (peer.cfg && peer.cfg.crownPref) || (peer.char && peer.char.config && peer.char.config.crownPref) || 'auto';
+        applyBadgesAndCrown(peer.label, peer.char, peerCrownPref, matchPeer, false);
       });
+    }
+
+    if (this.isWardrobeOpen) {
+      this._renderWardrobeCrownOptionsUI();
     }
   }
 
@@ -20148,39 +20844,6 @@ class OceanMetaverseApp {
       { id: 'ox11', qKey: 'dalsu.ox_q11', qFb: '해마는 암컷이 배의 육아낭에 알을 품어 새끼를 낳는다!', a: 1, expKey: 'dalsu.ox_exp11', expFb: '수컷 해마가 알을 배에 품어 직접 출산한답니다!' },
       { id: 'ox12', qKey: 'dalsu.ox_q12', qFb: '산호는 바위처럼 광합성만 하는 순수한 바다 식물이다!', a: 1, expKey: 'dalsu.ox_exp12', expFb: '산호는 촉수로 플랑크톤을 먹는 해양 동물(자포동물)이에요!' }
     ];
-  }
-
-  _applyMochiQuizBubbleCardStyle(bubble) {
-    if (!bubble || !bubble.style) return;
-    bubble.style.cssText =
-      'pointer-events:auto;' +
-      'min-width:255px;' +
-      'max-width:min(315px, 88vw);' +
-      'padding:12px 14px;' +
-      'border-radius:18px;' +
-      'background:rgba(15, 29, 48, 0.94);' +
-      'border:1.5px solid rgba(253, 224, 71, 0.65);' +
-      'box-shadow:0 10px 28px rgba(0, 0, 0, 0.45);' +
-      'color:#f8fafc;' +
-      'font-size:13px;' +
-      'line-height:1.45;' +
-      'white-space:normal;' +
-      'word-break:keep-all;' +
-      'text-align:left;' +
-      'display:block;';
-    bubble.style.pointerEvents = 'auto';
-    bubble.style.display = 'block';
-  }
-
-  _bindMochiBubbleStopPropagation(bubble) {
-    if (!bubble || bubble._mochiStopPropBound || typeof bubble.addEventListener !== 'function') return;
-    bubble._mochiStopPropBound = true;
-    const stopOnly = (e) => {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-    };
-    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evName) => {
-      bubble.addEventListener(evName, stopOnly);
-    });
   }
 
   _bindMochiNpcDialogOnce() {
@@ -20713,10 +21376,6 @@ class OceanMetaverseApp {
         clearInterval(waitTimer);
       }
     }, 120);
-  }
-
-  openMulseomNewsModal() {
-    this.openAccountModal('news', true);
   }
 
   _syncProfileShellInboxBtn() {
@@ -22288,10 +22947,6 @@ class OceanMetaverseApp {
       'seal', 'sealion'
     ]);
     return rideableShapes.has(sh);
-  }
-
-  _getCreatureMountPose(c) {
-    return this._getCreatureRideProfile(c);
   }
 
   _getCreatureRideProfile(c) {
@@ -24212,8 +24867,6 @@ class OceanMetaverseApp {
       '.panel-body',
       '.spots-scroll-area',
       '.mixer-sliders',
-      '.timer-body',
-      '.admin-shell-list',
       '.sanct-custom-options-scroll',
       '.ms-lb-list',
       '.ms-fish-picker'
@@ -27983,8 +28636,6 @@ class OceanMetaverseApp {
     this.openShellReadModal(pickedShell);
   }
 
-  openShellPickupConfirmModal(_pickedShell) {}
-
   closeShellPickupConfirmModal(_playSound = true) {
     this.pendingPickupShell = null;
   }
@@ -29857,487 +30508,6 @@ class OceanMetaverseApp {
     this.showToast('🚨', mulseomT('shell.reported_toast', null, '신고 접수 · 내 화면에서 숨겼어요'), '');
   }
 
-  _setupAdminShellModerationUI() {
-    const openBtn = document.getElementById('open-admin-shells-btn');
-    const modal = document.getElementById('admin-shell-modal');
-    if (openBtn) {
-      openBtn.remove();
-    }
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.hidden = true;
-    }
-  }
-
-  _switchAdminMainSection(section) {
-    this._adminActiveSection = section === 'letters' ? 'letters' : 'stats';
-    const statsPanel = document.getElementById('admin-stats-panel');
-    const listEl = document.getElementById('admin-shell-list');
-    const resetBtn = document.getElementById('admin-reset-visitors-btn');
-    const clearBtn = document.getElementById('admin-clear-reported-btn');
-    const tabBtns = document.querySelectorAll('#admin-main-tabs .admin-main-tab-btn[data-admin-section]');
-
-    tabBtns.forEach(b => {
-      b.classList.toggle('active', b.getAttribute('data-admin-section') === this._adminActiveSection);
-    });
-
-    if (statsPanel) {
-      statsPanel.classList.toggle('hidden', this._adminActiveSection !== 'stats');
-    }
-    if (listEl) {
-      listEl.classList.toggle('hidden', this._adminActiveSection !== 'letters');
-    }
-    if (resetBtn) {
-      resetBtn.classList.toggle('hidden', !(this._adminLoadedOnce && this._adminActiveSection === 'stats'));
-    }
-    if (clearBtn) {
-      clearBtn.classList.toggle('hidden', !(this._adminLoadedOnce && this._adminActiveSection === 'letters' && this._adminReportedCount > 0));
-    }
-  }
-
-  _formatStayDurationKo(rawSec) {
-    const sec = Math.max(0, Math.round(Number(rawSec) || 0));
-    if (sec <= 0) return '1분 미만';
-    if (sec < 60) return `${sec}초`;
-    if (sec < 3600) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return s > 0 ? `${m}분 ${s}초` : `${m}분`;
-    }
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
-  }
-
-  _getAdminTargetBaseUrl() {
-    // 개발계에서도 항상 운영계(mulseom-realtime) 방문자 집계 및 편지 DB를 직접 조회·관리
-    return 'https://mulseom-realtime.hazeyourmind.workers.dev';
-  }
-
-  _loadAdminShellList() {
-    const pwInput = document.getElementById('admin-pw-input');
-    const listEl = document.getElementById('admin-shell-list');
-    const statusEl = document.getElementById('admin-shell-status');
-    const clearBtn = document.getElementById('admin-clear-reported-btn');
-    const resetBtn = document.getElementById('admin-reset-visitors-btn');
-    const mainTabs = document.getElementById('admin-main-tabs');
-    if (!pwInput || !listEl) return;
-
-    const pw = pwInput.value.trim();
-    if (!pw) {
-      this.showToast('🔒', '운영자 비밀번호를 입력해 주세요', '');
-      pwInput.focus();
-      return;
-    }
-    if (!this.online || typeof this.online.adminManageShells !== 'function') {
-      this.showToast('🫧', '실시간 서버에 연결 중이에요', '');
-      return;
-    }
-
-    if (statusEl) statusEl.textContent = '운영계 방문자·머문시간 집계 및 편지 목록을 불러오는 중...';
-    this.online.adminManageShells(pw, 'list', '', this._getAdminTargetBaseUrl())
-      .then(data => {
-        try {
-          sessionStorage.setItem('mulseom_admin_pw', pw);
-        } catch (e) {
-          // 무시
-        }
-        this._adminLoadedOnce = true;
-        if (mainTabs) mainTabs.classList.remove('hidden');
-        this._lastAdminStatsData = { stats: data.stats, rootData: data };
-        this._renderAdminStatsPanel(data.stats, data);
-        const items = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
-        this._renderAdminShellItems(items);
-        this._switchAdminMainSection(this._adminActiveSection || 'stats');
-      })
-      .catch(err => {
-        this._adminLoadedOnce = false;
-        if (clearBtn) clearBtn.classList.add('hidden');
-        if (resetBtn) resetBtn.classList.add('hidden');
-        if (mainTabs) mainTabs.classList.add('hidden');
-        if (statusEl) statusEl.textContent = (err && err.message) || '인증에 실패했어요.';
-        this.showToast('🔒', (err && err.message) || '비밀번호를 확인해 주세요', '');
-      });
-  }
-
-  _runAdminShellAction(action, shellId, extraBody) {
-    const pwInput = document.getElementById('admin-pw-input');
-    const pw = pwInput ? pwInput.value.trim() : '';
-    if (!pw || !this.online || typeof this.online.adminManageShells !== 'function') return;
-
-    this.online.adminManageShells(pw, action, shellId, this._getAdminTargetBaseUrl(), extraBody)
-      .then(data => {
-        const list = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
-        if ((action === 'hide' || action === 'delete') && shellId && this.world) {
-          const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
-          if (target) this.world.pickupShellItem(target);
-        } else if (action === 'clear_reported' && this.world) {
-          const aliveIds = new Set(list.filter(s => !s.hidden).map(s => s.id));
-          const toRemove = (this.world.droppedShells || []).filter(s => s && s.message && !s.isSeedVisitor && !aliveIds.has(s.id));
-          toRemove.forEach(s => this.world.pickupShellItem(s));
-        } else if (action === 'reset_visitors') {
-          const liveNow = Math.max(1, Number(this.liveOnlineCount) || 1);
-          this.todayVisitorCount = liveNow;
-          if (typeof this._renderLivePresenceCounts === 'function') {
-            this._renderLivePresenceCounts();
-          }
-        }
-        this._lastAdminStatsData = { stats: data.stats, rootData: data };
-        this._renderAdminStatsPanel(data.stats, data);
-        this._renderAdminShellItems(list);
-        this._switchAdminMainSection(this._adminActiveSection || 'stats');
-        const msgMap = {
-          hide: '편지를 숨겼어요',
-          unhide: '편지 숨김을 해제했어요',
-          delete: '편지를 영구 삭제했어요',
-          clear_reported: '신고된 편지를 모두 삭제했어요',
-          reset_visitors: '오늘 방문자 수를 초기화했어요',
-          kick: '선택한 다이버를 강퇴했어요'
-        };
-        if (msgMap[action]) {
-          this.showToast('🛡️', msgMap[action], '');
-        }
-      })
-      .catch(err => {
-        this.showToast('🔒', (err && err.message) || '요청을 처리하지 못했어요', '');
-      });
-  }
-
-  _renderAdminStatsPanel(stats, rootData) {
-    const panel = document.getElementById('admin-stats-panel');
-    if (!panel) return;
-    if (!stats || !stats.dbBound) {
-      panel.innerHTML = `<div class="admin-empty-msg">통계 데이터를 불러오지 못했어요.</div>`;
-      return;
-    }
-    const byP = stats.byProvider || { kakao: 0, naver: 0, google: 0 };
-    const totalMembers = Number(stats.totalMembers) || 0;
-    const todayVisitors = Math.max(
-      Number(stats.todayVisitors) || 0,
-      Number(rootData && rootData.todayCount) || 0
-    );
-    const todayTotalStaySec = Number(stats.todayTotalStaySec) || 0;
-    const todayAvgStaySec = Number(stats.todayAvgStaySec) || (todayVisitors > 0 ? Math.round(todayTotalStaySec / todayVisitors) : 0);
-    const todayNew = Number(stats.todayNewMembers) || 0;
-    const todayActive = Number(stats.todayActiveMembers) || 0;
-    const onlineNow = Number(rootData && rootData.onlineCount) || 0;
-    const activeTab = this._adminStatViewTab || 'daily';
-
-    const dailySeries = Array.isArray(stats.dailySeries) ? stats.dailySeries.slice(0, 30) : [];
-    const dailyRowsHtml = dailySeries.map(r => {
-      const dStr = String(r.date || '');
-      const vis = Number(r.visitors) || 0;
-      const avgStay = vis > 0 ? this._formatStayDurationKo(r.avgStaySec) : '-';
-      const totStay = vis > 0 && Number(r.totalStaySec) > 0 ? this._formatStayDurationKo(r.totalStaySec) : '';
-      const nw = Number(r.newMembers) || 0;
-      const act = Number(r.activeMembers) || 0;
-      return `<tr>
-        <td>${dStr}</td>
-        <td class="num">${vis.toLocaleString('ko-KR')}명</td>
-        <td class="num">${avgStay}${totStay ? ` <span style="opacity:0.7;font-size:10px;">(총 ${totStay})</span>` : ''}</td>
-        <td class="num">${nw.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
-        <td class="num">${act.toLocaleString('ko-KR')}명</td>
-      </tr>`;
-    }).join('');
-
-    const myNetId = (this.online && this.online.myId) || '';
-    const myVisitPrefix = (this.online && this.online.visitToken) ? String(this.online.visitToken).slice(0, 8) : '';
-    const onlinePeers = Array.isArray(rootData && rootData.onlinePeers) ? rootData.onlinePeers : [];
-    const livePeersBarHtml = onlinePeers.length > 0
-      ? `<div style="margin:8px 0 10px;padding:8px 10px;border-radius:10px;background:rgba(15,40,62,0.55);border:1px solid rgba(125,211,252,0.22);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <span style="font-size:11px;font-weight:700;color:#7dd3fc;margin-right:4px;">🟢 실시간 접속 다이버 (${onlinePeers.length}명)</span>
-          ${onlinePeers.map(p => {
-            const pNick = String(p.name || '다이버').replace(/[<>&"']/g, '');
-            const chNum = String(p.room || 'island-1').replace('island-', '');
-            const isMe = (myNetId && p.id === myNetId) || (myVisitPrefix && p.visitToken === myVisitPrefix);
-            const meTag = isMe ? ` <span style="color:#fde68a;font-size:10px;font-weight:700;">(나)</span>` : '';
-            const kickBtn = isMe
-              ? ''
-              : `<button type="button" class="admin-kick-btn" data-kick-id="${String(p.id || '').replace(/[<>&"']/g, '')}" data-kick-name="${pNick}" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid rgba(251,113,133,0.6);background:rgba(225,29,72,0.28);color:#fecdd3;font-size:10px;font-weight:700;cursor:pointer;">강퇴</button>`;
-            return `<span style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.08);font-size:11px;color:#f0f9ff;">[채널${chNum}] ${pNick}${meTag}${kickBtn}</span>`;
-          }).join('')}
-        </div>`
-      : '';
-
-    const recentVisitors = Array.isArray(stats.recentVisitors) ? stats.recentVisitors.slice(0, 50) : [];
-    const visitorRowsHtml = recentVisitors.length > 0
-      ? recentVisitors.map(v => {
-          const tStr = v.lastSeenAt
-            ? new Date(v.lastSeenAt + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ')
-            : String(v.dateKey || '-');
-          const nick = String(v.nickname || '바다 여행자').replace(/[<>&"']/g, '');
-          const isMe = Boolean(myVisitPrefix && v.visitToken === myVisitPrefix);
-          const meTag = isMe ? ` <span style="color:#fde68a;font-size:10px;font-weight:700;">(나)</span>` : '';
-          const badge = v.isMember
-            ? `<span style="color:#7dd3fc;font-size:10px;">회원</span>`
-            : `<span style="opacity:0.7;font-size:10px;">방문자</span>`;
-          const kickBtn = v.isOnline && !isMe
-            ? ` <button type="button" class="admin-kick-btn" data-kick-token="${String(v.visitToken || '').replace(/[<>&"']/g, '')}" data-kick-name="${nick}" style="padding:1px 6px;border-radius:6px;border:1px solid rgba(251,113,133,0.6);background:rgba(225,29,72,0.28);color:#fecdd3;font-size:10px;font-weight:700;cursor:pointer;">강퇴</button>`
-            : '';
-          const liveBadge = v.isOnline
-            ? ` <span style="color:#34d399;font-size:10px;font-weight:700;">●접속중</span>${kickBtn}`
-            : '';
-          const stayStr = this._formatStayDurationKo(v.staySec);
-          return `<tr>
-            <td>${tStr}</td>
-            <td>${nick}${meTag} ${badge}${liveBadge}</td>
-            <td class="num">${stayStr}</td>
-          </tr>`;
-        }).join('')
-      : `<tr><td colspan="3" style="text-align:center;opacity:0.75;padding:8px;">아직 집계된 방문 기록이 없어요</td></tr>`;
-
-    const monthlySeries = Array.isArray(stats.monthlySeries) ? stats.monthlySeries : [];
-    const monthlyRowsHtml = monthlySeries.map(r => {
-      const mStr = String(r.month || '');
-      const vis = Number(r.visitors) || 0;
-      const uniq = Number(r.uniqueVisitors) || 0;
-      const avgStay = vis > 0 ? this._formatStayDurationKo(r.avgStaySec) : '-';
-      const nw = Number(r.newMembers) || 0;
-      const act = Number(r.activeMembers) || 0;
-      return `<tr>
-        <td>${mStr}</td>
-        <td class="num">${vis.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(순 ${uniq})</span></td>
-        <td class="num">${avgStay}</td>
-        <td class="num">${nw.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
-        <td class="num">${act.toLocaleString('ko-KR')}회</td>
-      </tr>`;
-    }).join('');
-
-    const recentUsers = Array.isArray(stats.recentUsers) ? stats.recentUsers.slice(0, 30) : [];
-    const userRowsHtml = recentUsers.length > 0
-      ? recentUsers.map(u => {
-          const dt = u.createdAt ? new Date(u.createdAt + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') : '-';
-          const nick = String(u.nickname || '별명 미설정').replace(/[<>&"']/g, '');
-          const pLabel = String(u.providerLabel || u.provider || '').replace(/[<>&"']/g, '');
-          return `<tr>
-            <td>${nick}</td>
-            <td>${pLabel}</td>
-            <td class="num">${dt}</td>
-          </tr>`;
-        }).join('')
-      : `<tr><td colspan="3" style="text-align:center;opacity:0.75;padding:8px;">아직 가입한 소셜 회원이 없어요</td></tr>`;
-
-    let detailTableHtml = '';
-    if (activeTab === 'visitors') {
-      detailTableHtml = `
-        <div class="admin-sub-title">⏱️ 최근 방문자별 머문시간 기록 (최신 50건, KST)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>최근 접속(월-일 시:분)</th><th>다이버 별명 · 구분</th><th class="num">머문 시간</th></tr>
-          </thead>
-          <tbody>${visitorRowsHtml}</tbody>
-        </table>
-      `;
-    } else if (activeTab === 'monthly') {
-      detailTableHtml = `
-        <div class="admin-sub-title">🗓️ 월별 누적 방문자 · 머문시간 · 가입 통계 (최근 12개월)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>년-월</th><th class="num">월간 방문(순방문)</th><th class="num">평균 머문시간</th><th class="num">신규 가입</th><th class="num">로그인</th></tr>
-          </thead>
-          <tbody>${monthlyRowsHtml}</tbody>
-        </table>
-      `;
-    } else if (activeTab === 'users') {
-      detailTableHtml = `
-        <div class="admin-sub-title">👥 가입 회원 목록 (최신 30명)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>별명</th><th>소셜</th><th class="num">가입일시(KST)</th></tr>
-          </thead>
-          <tbody>${userRowsHtml}</tbody>
-        </table>
-      `;
-    } else {
-      detailTableHtml = `
-        <div class="admin-sub-title">📅 일별 방문자 · 머문시간 · 가입 통계 (최근 30일, KST)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>날짜</th><th class="num">방문자</th><th class="num">머문시간(평균)</th><th class="num">신규 가입</th><th class="num">로그인</th></tr>
-          </thead>
-          <tbody>${dailyRowsHtml}</tbody>
-        </table>
-      `;
-    }
-
-    panel.innerHTML = `
-      <div class="admin-kpi-grid">
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">오늘 운영계 방문자</span>
-          <span class="admin-kpi-val">${todayVisitors.toLocaleString('ko-KR')}명</span>
-          <span class="admin-kpi-sub">현재 채널 실시간 접속 ${onlineNow}명</span>
-        </div>
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">오늘 평균 머문시간</span>
-          <span class="admin-kpi-val">${todayVisitors > 0 ? this._formatStayDurationKo(todayAvgStaySec) : '-'}</span>
-          <span class="admin-kpi-sub">오늘 총 체류 ${todayVisitors > 0 ? this._formatStayDurationKo(todayTotalStaySec) : '0분'}</span>
-        </div>
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">현재 총 회원 수</span>
-          <span class="admin-kpi-val">${totalMembers.toLocaleString('ko-KR')}명</span>
-          <span class="admin-kpi-sub">카카오 ${byP.kakao || 0} · 네이버 ${byP.naver || 0} · 구글 ${byP.google || 0}</span>
-        </div>
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">오늘 가입 · 로그인(DAU)</span>
-          <span class="admin-kpi-val">신규 ${todayNew}명 · 접속 ${todayActive}명</span>
-          <span class="admin-kpi-sub">${stats.todayDate || ''} 기준</span>
-        </div>
-      </div>
-      ${livePeersBarHtml}
-      <div class="admin-stat-tabs">
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'daily' ? 'active' : ''}" data-stat-tab="daily">📅 일별 집계</button>
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'visitors' ? 'active' : ''}" data-stat-tab="visitors">⏱️ 머문시간 목록</button>
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'monthly' ? 'active' : ''}" data-stat-tab="monthly">🗓️ 월별 집계</button>
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'users' ? 'active' : ''}" data-stat-tab="users">👥 가입 회원</button>
-      </div>
-      ${detailTableHtml}
-    `;
-
-    panel.querySelectorAll('.admin-stat-tab-btn[data-stat-tab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this._adminStatViewTab = btn.getAttribute('data-stat-tab') || 'daily';
-        this.sound.playPop();
-        if (this._lastAdminStatsData) {
-          this._renderAdminStatsPanel(this._lastAdminStatsData.stats, this._lastAdminStatsData.rootData);
-        }
-      });
-    });
-
-    panel.querySelectorAll('.admin-kick-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const kickId = btn.getAttribute('data-kick-id') || '';
-        const kickToken = btn.getAttribute('data-kick-token') || '';
-        const kickName = btn.getAttribute('data-kick-name') || '';
-        this.sound.playPop();
-        this._runAdminShellAction('kick', kickId, {
-          name: kickName,
-          visitToken: kickToken
-        });
-      });
-    });
-  }
-
-  _renderAdminShellItems(shells) {
-    const listEl = document.getElementById('admin-shell-list');
-    const statusEl = document.getElementById('admin-shell-status');
-    const clearBtn = document.getElementById('admin-clear-reported-btn');
-    const lettersTabBtn = document.getElementById('admin-tab-letters-btn');
-    if (!listEl) return;
-
-    const letters = (shells || []).filter(s => s && s.message);
-    letters.sort((a, b) => {
-      const ra = Number(a.reportCount) || 0;
-      const rb = Number(b.reportCount) || 0;
-      if (rb !== ra) return rb - ra;
-      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
-    });
-
-    const reportedCount = letters.filter(s => (Number(s.reportCount) || 0) > 0).length;
-    this._adminReportedCount = reportedCount;
-    if (lettersTabBtn) {
-      lettersTabBtn.textContent = `🐚 조개편지 관리 (${letters.length}${reportedCount > 0 ? ' · 🚨' + reportedCount : ''})`;
-    }
-    if (statusEl) {
-      statusEl.textContent = `운영계 방문 집계 완료 · 현재 편지 ${letters.length}개 (신고 ${reportedCount}건)`;
-    }
-    if (clearBtn) {
-      clearBtn.classList.toggle('hidden', !(this._adminActiveSection === 'letters' && reportedCount > 0));
-    }
-
-    listEl.innerHTML = '';
-    if (letters.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'admin-empty-msg';
-      empty.textContent = '현재 해변에 남겨진 조개편지가 없어요.';
-      listEl.appendChild(empty);
-      return;
-    }
-
-    const reasonLabelMap = {
-      profanity: '욕설·비속어',
-      sexual: '음담패설·성희롱',
-      contact_ad: '연락처·광고',
-      harassment_spam: '혐오·도배'
-    };
-
-    letters.forEach(sh => {
-      const card = document.createElement('div');
-      const rCount = Number(sh.reportCount) || 0;
-      card.className = 'admin-shell-item' + (rCount > 0 ? ' is-reported' : '') + (sh.hidden ? ' is-hidden' : '');
-
-      const top = document.createElement('div');
-      top.className = 'admin-shell-top';
-
-      const authorEl = document.createElement('span');
-      authorEl.className = 'admin-shell-author';
-      authorEl.textContent = sh.author || '익명';
-
-      const badge = document.createElement('span');
-      if (rCount > 0) {
-        const rLabels = Array.isArray(sh.reasons)
-          ? Array.from(new Set(sh.reasons.map(r => reasonLabelMap[r] || r))).join(', ')
-          : '';
-        badge.className = 'admin-shell-badge reported';
-        badge.textContent = `🚨 신고 ${rCount}건${rLabels ? ' · ' + rLabels : ''}`;
-      } else if (sh.hidden) {
-        badge.className = 'admin-shell-badge hidden-state';
-        badge.textContent = '🙈 숨김 중';
-      } else {
-        badge.className = 'admin-shell-badge';
-        badge.textContent = '🌊 노출 중';
-      }
-
-      top.appendChild(authorEl);
-      top.appendChild(badge);
-
-      const body = document.createElement('div');
-      body.className = 'admin-shell-msg';
-      body.textContent = `“${sh.message || ''}”`;
-
-      const foot = document.createElement('div');
-      foot.className = 'admin-shell-foot';
-
-      const meta = document.createElement('span');
-      meta.className = 'admin-shell-time';
-      const remainH = Math.max(0, Math.ceil(((Number(sh.expiresAt) || 0) - Date.now()) / 3600000));
-      meta.textContent = `약 ${remainH}시간 남음`;
-
-      const actions = document.createElement('div');
-      actions.className = 'admin-shell-btns';
-
-      const toggleHideBtn = document.createElement('button');
-      toggleHideBtn.type = 'button';
-      toggleHideBtn.className = 'admin-act-btn';
-      toggleHideBtn.textContent = sh.hidden ? '숨김해제' : '숨기기';
-      toggleHideBtn.addEventListener('click', () => {
-        this._runAdminShellAction(sh.hidden ? 'unhide' : 'hide', sh.id);
-      });
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'admin-act-btn delete';
-      delBtn.textContent = '영구삭제';
-      delBtn.addEventListener('click', () => {
-        this._runAdminShellAction('delete', sh.id);
-      });
-
-      actions.appendChild(toggleHideBtn);
-      actions.appendChild(delBtn);
-
-      foot.appendChild(meta);
-      foot.appendChild(actions);
-
-      card.appendChild(top);
-      card.appendChild(body);
-      card.appendChild(foot);
-      listEl.appendChild(card);
-    });
-  }
-
-  _getAllLiveDivers() {
-    return Array.isArray(this.npcs) ? this.npcs.slice() : [];
-  }
-
   _getDiverZoneShortLabel(npc) {
     if (!npc || !npc.cfg) return mulseomT('diver.zone_default', '물멍섬');
     const secretFallback = mulseomT('diver.zone_secret_spot', '비밀 명소');
@@ -30369,57 +30539,6 @@ class OceanMetaverseApp {
     }
     if (npc.cfg.mode === 'shore_swim') return mulseomT('diver.zone_beach_front', '해변 앞바다');
     return mulseomT('diver.zone_public_ocean', '공개 바다');
-  }
-
-  _getMyLiveStatusInfo() {
-    if (this.activeSpace === 'my_sanctuary') {
-      return {
-        zone: mulseomT('hud.zone_sanctuary', '프라이빗 해변'),
-        detail: mulseomT('diver.my_sanctuary_detail', '개인 해변 모래톱에서 쉬는 중')
-      };
-    }
-    if (this.activeSpace && this.activeSpace !== 'public') {
-      const sp = (this.world && this.world.secretSpots || []).find(s => s.id === this.activeSpace);
-      const title = sp ? sp.title : mulseomT('diver.zone_secret_spot', '비밀 명소');
-      return {
-        zone: title,
-        detail: mulseomT('diver.my_spot_detail', { spot: title }, `${title} 유영 감상 중`)
-      };
-    }
-    if (this.isPlayerResting && !this.restingAtSanctuary) {
-      return {
-        zone: mulseomT('hud.zone_campfire_lounge', '해변 모닥불 라운지'),
-        detail: mulseomT('diver.my_campfire_detail', '모닥불 통나무 휴식 중')
-      };
-    }
-    if (this.isLyingOnTowel) {
-      return {
-        zone: mulseomT('hud.zone_main_beach', '메인 해변'),
-        detail: mulseomT('diver.my_towel_detail', '메인 해변 타올에 누워 쉬는 중')
-      };
-    }
-    if (this.waterState === 'land') {
-      if (this._onFloatingIceberg) {
-        return {
-          zone: mulseomT('hud.zone_iceberg', '펭귄 빙하섬'),
-          detail: mulseomT('diver.my_iceberg_detail', '만년설 유빙 설원 위 산책 중')
-        };
-      }
-      return {
-        zone: mulseomT('hud.zone_main_beach', '메인 해변'),
-        detail: mulseomT('diver.my_beach_detail', '메인 해변 백사장 산책 중')
-      };
-    }
-    if (this.waterState === 'surface') {
-      return {
-        zone: mulseomT('diver.zone_beach_front', '해변 앞바다'),
-        detail: mulseomT('diver.my_surface_detail', '윤슬 반짝이는 수면 유영 중')
-      };
-    }
-    return {
-      zone: mulseomT('diver.zone_public_ocean', '공개 바다'),
-      detail: mulseomT('diver.my_deep_detail', '푸른 바닷속 잠수 유영 중')
-    };
   }
 
   _getDiverLiveStatusText(npc) {
@@ -30475,10 +30594,6 @@ class OceanMetaverseApp {
   _getPendingFriendRequest(name) {
     if (!name || ALL_NPC_NAMES.has(name) || !Array.isArray(this.pendingFriendRequests)) return null;
     return this.pendingFriendRequests.find(r => r && r.name === name) || null;
-  }
-
-  isPendingFriendRequest(name) {
-    return Boolean(this._getPendingFriendRequest(name));
   }
 
   _loadMutedDiverKeys() {
@@ -30587,26 +30702,6 @@ class OceanMetaverseApp {
       mulseomT('diver.report_title', { name }, `${name}님을 신고하고 대화를 차단했어요`),
       mulseomT('diver.report_desc', '접수된 내용은 운영팀에서 확인하며 상대방의 말풍선은 더 이상 보이지 않아요.')
     );
-  }
-
-  getNearbyChattablePeers(maxDist = PROXIMITY_CHAT_RADIUS) {
-    if (!this.remotePeers || this.remotePeers.size === 0 || !this.playerPos) return [];
-    const list = [];
-    this.remotePeers.forEach(peer => {
-      if (!peer || !peer.char || !peer.char.group) return;
-      if (!this._isPeerInSameSpace(peer)) return;
-      if (this.isDiverMuted(peer)) return;
-      const pPos = peer.char.group.position;
-      const dist = Math.hypot(
-        pPos.x - this.playerPos.x,
-        pPos.y - this.playerPos.y,
-        pPos.z - this.playerPos.z
-      );
-      if (dist <= maxDist) {
-        list.push(peer);
-      }
-    });
-    return list;
   }
 
   _syncProximityChatUI() {
@@ -32602,10 +32697,6 @@ class OceanMetaverseApp {
     }
   }
 
-  _setUnderwaterState(underwater) {
-    this._setWaterState(underwater ? 'underwater' : 'land');
-  }
-
   _setWaterState(nextState) {
     if (nextState !== 'land') {
       if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
@@ -33106,10 +33197,6 @@ class OceanMetaverseApp {
     return mulseomT('common.diver_fallback');
   }
 
-  _showToast(title, desc = '', icon = '', durationMs = 4800, onClick = null) {
-    this.showToast(icon, title, desc, durationMs, onClick);
-  }
-
   showToast(icon, title, desc = '', durationMs = 4800, onClick = null) {
     if (title === undefined && icon !== undefined) {
       title = icon;
@@ -33317,8 +33404,18 @@ class OceanMetaverseApp {
         document.querySelectorAll('#wardrobe-tabs .w-tab').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('#wardrobe-panel .tab-pane').forEach(p => p.classList.remove('active'));
         tabBtn.classList.add('active');
+        if (typeof tabBtn.scrollIntoView === 'function') {
+          try {
+            tabBtn.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+          } catch (e) {}
+        }
         const targetId = tabBtn.getAttribute('data-tab');
-        document.getElementById(targetId).classList.add('active');
+        const targetPane = document.getElementById(targetId);
+        if (targetPane) targetPane.classList.add('active');
+        if (targetId === 'tab-headgear') {
+          this._checkMinigameWeeklyRolloverIfNeeded();
+          this._renderWardrobeCrownOptionsUI();
+        }
         this.sound.playPop();
       });
     });
@@ -33412,7 +33509,13 @@ class OceanMetaverseApp {
           }
           box.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('selected'));
           btn.classList.add('selected');
-          this.player.applyConfig({ [key]: item.id });
+          if (key === 'headgear') {
+            // 머리장식 탭에서 모자를 새로 고르면 왕관 선택을 '착용 안 함'으로 바꿔 모자와 왕관이 겹치지 않게 함
+            this.player.applyConfig({ headgear: item.id, crownPref: 'off' });
+            this._syncMarshKingLabels();
+          } else {
+            this.player.applyConfig({ [key]: item.id });
+          }
           this.sound.playPop();
           this._refreshWardrobeLocks();
         });
@@ -33456,16 +33559,21 @@ class OceanMetaverseApp {
         const pool = avail.length > 0 ? avail : arr;
         return pool[Math.floor(Math.random() * pool.length)].id;
       };
+      const nextHeadgear = pickUnlocked(presets.headgears);
       const nextCfg = {
         eyeStyle: pickUnlocked(presets.eyeStyles),
         skin: pickUnlocked(presets.skinColors),
         hairStyle: pickUnlocked(presets.hairStyles),
         hairColor: pickUnlocked(presets.hairColors),
         outfit: pickUnlocked(presets.outfits),
-        headgear: pickUnlocked(presets.headgears),
+        headgear: nextHeadgear,
         floatie: pickUnlocked(presets.floaties)
       };
+      if (nextHeadgear && nextHeadgear !== 'none') {
+        nextCfg.crownPref = 'off';
+      }
       this.player.applyConfig(nextCfg);
+      this._syncMarshKingLabels();
       this.player.triggerWave(1.8);
       this.sound.playPop();
       this._refreshWardrobeLocks();
@@ -33617,6 +33725,9 @@ class OceanMetaverseApp {
         });
       }
     });
+    if (this.isWardrobeOpen) {
+      this._renderWardrobeCrownOptionsUI();
+    }
   }
 
   openWardrobe() {
@@ -33628,11 +33739,10 @@ class OceanMetaverseApp {
     if (this.isOnJellyfishTrampoline && typeof this.dismountJellyfishTrampoline === 'function') {
       this.dismountJellyfishTrampoline(true);
     }
+    this._checkMinigameWeeklyRolloverIfNeeded();
     this.isWardrobeOpen = true;
     this._syncMinigameTop5HudUI();
-    if (this.player && typeof this.player.setGodCrownWardrobePause === 'function') {
-      this.player.setGodCrownWardrobePause(true);
-    }
+    this._syncMarshKingLabels();
     this._nicknameManuallyEdited = false;
     if (this.player && this.player.config) {
       this._wardrobeEntrySnapshot = Object.assign({}, this.player.config);
@@ -33719,6 +33829,7 @@ class OceanMetaverseApp {
     if (cancelBtn) cancelBtn.textContent = mulseomT('wardrobe.cancel_exit', null, isEn ? 'Discard & Exit' : (isJa ? '保存せずに出る' : '저장하지 않고 나가기'));
     const startBtn = document.getElementById('start-play-btn');
     if (startBtn) startBtn.textContent = mulseomT('wardrobe.save_exit', null, isEn ? 'Save & Exit' : (isJa ? '保存して出る' : '저장하고 나가기'));
+    this._renderWardrobeCrownOptionsUI();
   }
 
   cancelWardrobe() {
@@ -33726,9 +33837,6 @@ class OceanMetaverseApp {
     const wasFirstStart = Boolean(this.isFirstStart);
     this._nicknameManuallyEdited = false;
     this.isWardrobeOpen = false;
-    if (this.player && typeof this.player.setGodCrownWardrobePause === 'function') {
-      this.player.setGodCrownWardrobePause(false);
-    }
     this.closeWardrobeUnlockModal();
 
     const snap = (this._wardrobeEntrySnapshot && typeof this._wardrobeEntrySnapshot === 'object')
@@ -33750,6 +33858,7 @@ class OceanMetaverseApp {
       }
       this._refreshWardrobeLocks();
     }
+    this._syncMarshKingLabels();
 
     document.body.classList.remove('wardrobe-open', 'start-studio-mode');
     document.getElementById('wardrobe-panel').classList.add('hidden');
@@ -33839,9 +33948,7 @@ class OceanMetaverseApp {
     const manuallyEdited = Boolean(this._nicknameManuallyEdited);
     this._nicknameManuallyEdited = false;
     this.isWardrobeOpen = false;
-    if (this.player && typeof this.player.setGodCrownWardrobePause === 'function') {
-      this.player.setGodCrownWardrobePause(false);
-    }
+    this._syncMarshKingLabels();
     this.closeWardrobeUnlockModal();
     if (nickInput) {
       this.player.config.name = candidateClean;
@@ -33943,10 +34050,6 @@ class OceanMetaverseApp {
       this.showToast('✨', mulseomT('wardrobe.saved_title'), mulseomT('wardrobe.saved_desc'));
     }
     this._syncMyOnlineProfile();
-  }
-
-  _showSaveModeNotice() {
-    // 첫 입장 시 중복 알림창이 뜨지 않도록 비활성화 (프로필 버튼에서 언제든 확인 가능)
   }
 
   _setupBookFilterTabs() {
@@ -34131,6 +34234,9 @@ class OceanMetaverseApp {
           this._syncPeerCarriedMarshmallowFromCfg(peer);
         }
       });
+    }
+    if (typeof this._syncMarshKingLabels === 'function') {
+      this._syncMarshKingLabels();
     }
   }
 
@@ -37286,107 +37392,6 @@ class OceanMetaverseApp {
     this._syncSecondBarEmptyState();
   }
 
-  // 100~500명 대규모 동시 접속 아바타 시뮬레이션·멀티플레이어 확장 테스트 API
-  spawnCrowdStressTest(count = 200) {
-    const THREE = window.THREE;
-    this.clearCrowdStressTest();
-    this._crowdTestNpcs = [];
-    const presets = window.Game.CHARACTER_PRESETS || {};
-    const hairs = (presets.hairStyles || [{ id: 'bob' }]).map(x => x.id);
-    const hairCols = (presets.hairColors || [{ id: 'brown' }]).map(x => x.id);
-    const eyes = (presets.eyeStyles || [{ id: 'jewel' }]).map(x => x.id);
-    const skins = (presets.skinColors || [{ id: 'milk' }]).map(x => x.id);
-    const outfits = (presets.outfits || [{ id: 'marine' }]).map(x => x.id);
-    const headgears = ['none', 'none', 'goggles', 'cap', 'strawhat', 'sprout', 'ribbon', 'flower'];
-    const floaties = ['none', 'none', 'duck', 'fins', 'watermelon', 'starring', 'shellbag'];
-    const swimStyles = ['freestyle', 'backfloat', 'dolphin'];
-
-    if (!this._sharedAvatarHitGeo) {
-      this._sharedAvatarHitGeo = new THREE.SphereGeometry(1.28, 8, 8);
-      this._sharedAvatarHitMat = new THREE.MeshBasicMaterial({ visible: false });
-    }
-
-    const total = Math.max(1, Math.min(600, count | 0));
-    for (let i = 0; i < total; i++) {
-      const isBeachWalker = (i % 3 !== 2);
-      const ang = (i * 2.39996) % (Math.PI * 2);
-      const orbitR = isBeachWalker
-        ? (4.2 + (i % 13) * 1.15)
-        : (25.0 + (i % 20) * 2.8);
-      const cfg = {
-        name: mulseomT('diver.numbered_fallback', { n: i + 1 }),
-        hairStyle: hairs[i % hairs.length],
-        hairColor: hairCols[(i * 3) % hairCols.length],
-        eyeStyle: eyes[(i * 5) % eyes.length],
-        skin: skins[(i * 2) % skins.length],
-        outfit: outfits[(i * 7) % outfits.length],
-        headgear: headgears[i % headgears.length],
-        floatie: floaties[(i * 3) % floaties.length],
-        swimStyle: swimStyles[i % swimStyles.length],
-        mode: isBeachWalker ? 'walk' : 'swim',
-        orbitR,
-        depth: -1.4 - (i % 8) * 2.2,
-        angle: ang,
-        speed: (i % 2 === 0 ? 1 : -1) * (0.95 + (i % 5) * 0.16),
-        greetings: ['🌊', '🫧']
-      };
-      const char = new window.Game.CuteCharacter(cfg);
-      char.setSwimStyle(cfg.swimStyle);
-      char.setCrowdLOD(1, false);
-      const x = Math.cos(ang) * orbitR;
-      const z = Math.sin(ang) * orbitR;
-      const gY = this.world.getGroundHeight(x, z);
-      const y = isBeachWalker ? gY : Math.max(gY + 0.8, cfg.depth);
-      char.group.position.set(x, y, z);
-      this.scene.add(char.group);
-
-      const label = this._createCharacterLabel(cfg.name, false, char.group, char);
-      const hit = new THREE.Mesh(this._sharedAvatarHitGeo, this._sharedAvatarHitMat);
-      hit.position.y = 0.9;
-      char.group.add(hit);
-
-      const npcObj = {
-        spaceId: 'public',
-        isCrowdClone: true,
-        cfg,
-        char,
-        label,
-        hitMesh: hit,
-        restSeat: null,
-        residentTowel: null,
-        wpIndex: 0,
-        inspectTimer: 0,
-        angle: ang,
-        pauseTimer: 0,
-        faceTargetPos: null,
-        chatCooldown: 999999
-      };
-      hit.userData.npc = npcObj;
-      this.npcs.push(npcObj);
-      this._crowdTestNpcs.push(npcObj);
-    }
-    return this._crowdTestNpcs.length;
-  }
-
-  clearCrowdStressTest() {
-    if (!this._crowdTestNpcs || this._crowdTestNpcs.length === 0) return 0;
-    const removed = this._crowdTestNpcs.length;
-    const set = new Set(this._crowdTestNpcs);
-    for (let i = 0; i < this._crowdTestNpcs.length; i++) {
-      const n = this._crowdTestNpcs[i];
-      if (n.char && n.char.group) {
-        this.scene.remove(n.char.group);
-      }
-      if (n.label && n.label.wrap && n.label.wrap.parentNode) {
-        n.label.wrap.parentNode.removeChild(n.label.wrap);
-      }
-    }
-    this.npcs = this.npcs.filter(n => !set.has(n));
-    this.labelItems = this.labelItems.filter(it => !it.charRef || !this._crowdTestNpcs.some(n => n.char === it.charRef));
-    this._crowdTestNpcs = [];
-    return removed;
-  }
-
   _getPublicRealDiverCount() {
     let count = this.activeSpace === 'public' ? 1 : 0;
     if (this.remotePeers && typeof this.remotePeers.forEach === 'function') {
@@ -38580,12 +38585,9 @@ class OceanMetaverseApp {
         'account-modal',
         'book-modal',
         'photo-modal',
-        'sanctuary-modal',
-        'admin-shell-modal',
         'shell-write-modal',
         'inquiry-write-modal',
         'shell-read-modal',
-        'shell-pickup-confirm-modal',
         'my-fish-release-confirm-modal',
         'my-fish-outing-swap-modal',
         'diver-card-popover',
@@ -38738,6 +38740,19 @@ class OceanMetaverseApp {
         item.charRef.headGroup.updateWorldMatrix(true, false);
         proj.set(0, 0.46, 0);
         item.charRef.headGroup.localToWorld(proj);
+        const extraCrownH = (typeof item.charRef.getActiveCrownExtraHeight === 'function')
+          ? (Number(item.charRef.getActiveCrownExtraHeight()) || 0)
+          : 0;
+        if (extraCrownH > 0) {
+          if (!this._domLblCrownVec) this._domLblCrownVec = new THREE.Vector3();
+          this._domLblCrownVec.set(0, 0.46 + extraCrownH, 0);
+          item.charRef.headGroup.localToWorld(this._domLblCrownVec);
+          if (this._domLblCrownVec.y > proj.y + 0.04) {
+            proj.copy(this._domLblCrownVec);
+          } else {
+            proj.y += extraCrownH * 0.32;
+          }
+        }
         proj.y += 0.22;
       } else {
         proj.copy(tPos);
@@ -38847,7 +38862,6 @@ class OceanMetaverseApp {
         'spots-modal',
         'sanctuary-guestbook-modal',
         'photo-modal',
-        'admin-shell-modal',
         'my-fish-modal',
         'axolotl-fortune-modal',
         'sound-mixer-modal',
@@ -40234,10 +40248,6 @@ class OceanMetaverseApp {
     const speciesId = creature && creature.spec ? String(creature.spec.id || '') : '';
     if (!speciesId) return;
     this.online.sendAction(kind, speciesId, curSpace);
-  }
-
-  _handleRemotePeerAct(msg) {
-    return this._handleRemotePeerAction(msg);
   }
 
   _handleRemotePeerAction(msg) {
@@ -43159,16 +43169,47 @@ class OceanMetaverseApp {
         4200
       );
     } else if (stamUp > 0) {
-      this.showToast(
-        '⭐',
-        mulseomT(
+      const mainMaxed = stats[mainKey] >= 50;
+      const lang = mulseomLang();
+      let stamTitle;
+      if (firstDailyCare) {
+        stamTitle = mulseomT(
           'myfish.rider_toast_stam_up',
           { name: fishName, lv: stats.stamina },
           `오늘 첫 돌봄 보너스! ${fishName}의 지구력(질주 유지) ${stats.stamina}단계 달성!`
-        ),
-        mulseomT('myfish.rider_toast_stam_desc', null, '물섬 라이더에서 별 부스터 질주 유지 시간이 길어졌어요!'),
-        4200
-      );
+        );
+      } else if (lang === 'en') {
+        stamTitle = `${fishName}'s Stamina (boost duration) reached Lv.${stats.stamina}!`;
+      } else if (lang === 'ja') {
+        stamTitle = `${fishName}の持久力(ダッシュ持続)が${stats.stamina}段階に到達！`;
+      } else {
+        stamTitle = `${fishName}의 지구력(질주 유지) ${stats.stamina}단계 달성!`;
+      }
+      let stamDesc = mulseomT('myfish.rider_toast_stam_desc', null, '물섬 라이더에서 별 부스터 질주 유지 시간이 길어졌어요!');
+      if (mainMaxed) {
+        stamDesc = lang === 'en'
+          ? `${statPairLabel} is already maxed (Lv.50) · Care now grows Stamina.`
+          : (lang === 'ja'
+              ? `${statPairLabel}はすでに最高50段階 · 今は持久力が育ちます`
+              : `${statPairLabel}은 이미 최고 50단계예요 · 지금은 지구력이 함께 자라요`);
+      }
+      this.showToast('⭐', stamTitle, stamDesc, 4200);
+    } else if (stats[mainKey] >= 50 && !firstDailyCare) {
+      const lang = mulseomLang();
+      const now = Date.now();
+      if (!this._riderMaxedToastAt || now - this._riderMaxedToastAt > 6000) {
+        this._riderMaxedToastAt = now;
+        this.showToast(
+          '🏆',
+          lang === 'en'
+            ? `${statPairLabel} is maxed (Lv.50)!`
+            : (lang === 'ja' ? `${statPairLabel}は最高50段階です！` : `${statPairLabel}은 이미 최고 50단계예요!`),
+          lang === 'en'
+            ? 'Try other care actions to grow other stats.'
+            : (lang === 'ja' ? '他のお世話で別の能力値を育ててみましょう' : '비눗방울·쓰다듬기로 다른 능력치를 키워보세요!'),
+          3200
+        );
+      }
     } else if (firstDailyCare) {
       this.showToast(
         '💙',
@@ -43189,9 +43230,13 @@ class OceanMetaverseApp {
     const focusKey = mainUp > 0 ? mainKey : (stamUp > 0 ? 'stamina' : mainKey);
     const isLvUp = (focusKey === 'stamina') ? (stamUp > 0) : (mainUp > 0);
     const lvVal = stats ? (stats[focusKey] || 1) : 1;
+    const flashFallbackLbl = focusKey === 'agility' ? '빠른 가속' : (focusKey === 'flexibility' ? '방향 전환' : (focusKey === 'stamina' ? '질주 유지' : '최고 속도'));
+    const isFocusMaxed = !isLvUp && lvVal >= 50;
     const flashText = isLvUp
-      ? mulseomT(`myfish.rider_flash_lvup_${focusKey}`, { lv: lvVal }, `최고 속도 ${lvVal}단계 ▲!`)
-      : mulseomT(`myfish.rider_flash_train_${focusKey}`, null, '최고 속도 훈련 ▲');
+      ? mulseomT(`myfish.rider_flash_lvup_${focusKey}`, { lv: lvVal }, `${flashFallbackLbl} ${lvVal}단계 ▲!`)
+      : (isFocusMaxed
+          ? `${flashFallbackLbl} 50단계 최고!`
+          : mulseomT(`myfish.rider_flash_train_${focusKey}`, null, `${flashFallbackLbl} 훈련 ▲`));
 
     const nowMs = Date.now();
     this._riderPillFlashState = {
@@ -43443,11 +43488,6 @@ class OceanMetaverseApp {
       });
     }
     return out;
-  }
-
-  _normalizeMyCustomFishes() {
-    this._reconcileCustomFishHabitats();
-    return this.myCustomFishes;
   }
 
   _reconcileCustomFishHabitats() {
@@ -46448,10 +46488,6 @@ class OceanMetaverseApp {
     }
   }
 
-  interactWithMyFish(actionType = 'pet') {
-    return this.careCurrentCustomFish(actionType);
-  }
-
   _spawnLive3DFeedingOrbArc(fromPos, toPos) {
     const THREE = window.THREE;
     if (!THREE || !this.scene || !fromPos || !toPos) return;
@@ -46866,10 +46902,6 @@ class OceanMetaverseApp {
       this.showToast('', mulseomT('myfish.name_changed_toast', { name: clean }), '');
     }
     return true;
-  }
-
-  requestCustomFishPublicOuting(targetFish, targetPublicMode = 'buddy', onSuccess = null) {
-    return this.requestCustomFishOutingWithConfirm(targetFish, targetPublicMode, onSuccess);
   }
 
   requestCustomFishOutingWithConfirm(targetFish, targetPublicMode = 'buddy', onSuccess = null) {
@@ -49564,12 +49596,6 @@ class OceanMetaverseApp {
       5500,
       openTargetFishCareModal
     );
-  }
-
-  // 메인 해변에서 내 물고기가 별모래/조개 보물을 찾아 주인 곁을 이탈하지 않도록 비활성화
-  _findNearbyUnderwaterTreasureForBuddy(pInst, dt = 0.016) {
-    if (pInst) pInst._scoutedTreasure = null;
-    return null;
   }
 
   _updateFoodOrbsList(orbList, dt, elapsed) {
@@ -52575,50 +52601,6 @@ class OceanMetaverseApp {
     }
   }
 
-  async surfRandomNeighborSanctuary() {
-    if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0)) {
-      this.showToast('✨', mulseomT('sanctuary.sparkler_block_title', '스파클라를 들고는 프라이빗 해변에 갈 수 없어요'), mulseomT('sanctuary.sparkler_block_desc', '먼저 [스파클라 그만하기]를 눌러 불꽃을 꺼주세요'));
-      return;
-    }
-    if (!this.isLoggedInAccount()) {
-      this.showToast('', mulseomT('guestbook.login_req_visit', '로그인하면 이웃 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
-      this.openAccountModal('profile', true);
-      return;
-    }
-    // D1 서버에서 실제 회원들의 해변 목록을 온디맨드로 가져와 로컬 레지스트리에 병합
-    try {
-      const base = this._getApiBaseUrl();
-      const res = await fetch(`${base}/api/sanctuaries`, { method: 'GET' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && Array.isArray(data.sanctuaries) && data.sanctuaries.length > 0) {
-          const byName = new Map();
-          this._loadNeighborSanctuariesRegistry().forEach(s => {
-            if (s && s.ownerName) byName.set(s.ownerName, s);
-          });
-          data.sanctuaries.forEach(s => {
-            if (s && s.ownerName) byName.set(s.ownerName, s);
-          });
-          this._saveNeighborSanctuariesRegistry(Array.from(byName.values()));
-        }
-      }
-    } catch (e) {}
-
-    const myName = this._getCurrentOwnerName();
-    const myId = this._getCurrentOwnerId();
-    const allMembers = this._loadNeighborSanctuariesRegistry().filter(
-      it => it && it.isMember && it.ownerName && it.ownerName !== myName && (!myId || it.ownerId !== myId)
-    );
-    if (allMembers.length === 0) {
-      this.showToast('', mulseomT('guestbook.no_neighbors_yet', '아직 방문할 수 있는 이웃 회원 해변이 없어요'), '');
-      return;
-    }
-    let candidates = allMembers.filter(it => it.ownerName !== this._lastVisitedNeighborKey);
-    if (candidates.length === 0) candidates = allMembers;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    this.visitNeighborSanctuary(picked);
-  }
-
   visitNeighborSanctuary(target, livePeer = null, allowGuestInvite = false) {
     if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0)) {
       this.showToast('✨', mulseomT('sanctuary.sparkler_block_title', '스파클라를 들고는 프라이빗 해변에 갈 수 없어요'), mulseomT('sanctuary.sparkler_block_desc', '먼저 [스파클라 그만하기]를 눌러 불꽃을 꺼주세요'));
@@ -52645,7 +52627,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['spots-modal', 'book-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });

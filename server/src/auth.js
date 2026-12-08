@@ -281,6 +281,20 @@ export async function ensureSchema(env) {
       `CREATE INDEX IF NOT EXISTS idx_minigame_lb_kind_score ON minigame_leaderboard (game_kind, best_score DESC, updated_at ASC)`
     ),
     env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS minigame_weekly_leaderboard (
+        game_kind TEXT NOT NULL,
+        week_key TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        nickname TEXT NOT NULL DEFAULT '',
+        best_score INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (game_kind, week_key, user_id)
+      )`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_minigame_weekly_lb_kind_week_score ON minigame_weekly_leaderboard (game_kind, week_key, best_score DESC, updated_at ASC)`
+    ),
+    env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS user_reports (
         id TEXT PRIMARY KEY,
         room TEXT NOT NULL DEFAULT 'island-1',
@@ -3226,7 +3240,8 @@ async function handleSaveProfile(request, env, cors) {
     try {
       await Promise.all([
         env.DB.prepare('UPDATE rider_leaderboard SET nickname = ?2 WHERE user_id = ?1 AND nickname != ?2').bind(sess.uid, nickToSave).run(),
-        env.DB.prepare('UPDATE minigame_leaderboard SET nickname = ?2 WHERE user_id = ?1 AND nickname != ?2').bind(sess.uid, nickToSave).run()
+        env.DB.prepare('UPDATE minigame_leaderboard SET nickname = ?2 WHERE user_id = ?1 AND nickname != ?2').bind(sess.uid, nickToSave).run(),
+        env.DB.prepare('UPDATE minigame_weekly_leaderboard SET nickname = ?2 WHERE user_id = ?1 AND nickname != ?2').bind(sess.uid, nickToSave).run()
       ]);
     } catch (e) {}
   }
@@ -3247,7 +3262,8 @@ async function handleDeleteAccount(request, env, cors) {
   await Promise.all([
     env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(sess.uid).run(),
     env.DB.prepare('DELETE FROM rider_leaderboard WHERE user_id = ?1').bind(sess.uid).run().catch(() => {}),
-    env.DB.prepare('DELETE FROM minigame_leaderboard WHERE user_id = ?1').bind(sess.uid).run().catch(() => {})
+    env.DB.prepare('DELETE FROM minigame_leaderboard WHERE user_id = ?1').bind(sess.uid).run().catch(() => {}),
+    env.DB.prepare('DELETE FROM minigame_weekly_leaderboard WHERE user_id = ?1').bind(sess.uid).run().catch(() => {})
   ]);
   return Response.json({ ok: true, deletedAt: Date.now() }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
@@ -5703,15 +5719,39 @@ const MINIGAME_MAX_SCORE = {
   marsh: 999,
   jelly: 9999
 };
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-async function queryMinigameKindTop5(env, gameKind) {
+// 한국 시간(UTC+9) 기준 그 주 월요일 00:00:00의 날짜("YYYY-MM-DD")와 다음 초기화 시각(UTC ms)을 단일 규칙으로 계산
+export function getKstWeekInfo(nowMs = Date.now()) {
+  const safeNow = Number.isFinite(Number(nowMs)) ? Math.floor(Number(nowMs)) : Date.now();
+  const kstShifted = new Date(safeNow + KST_OFFSET_MS);
+  const utcDay = kstShifted.getUTCDay(); // 0=일, 1=월, ..., 6=토
+  const daysSinceMonday = (utcDay + 6) % 7; // 월=0, 화=1, ..., 일=6
+  const mondayKstShiftedMs = Date.UTC(
+    kstShifted.getUTCFullYear(),
+    kstShifted.getUTCMonth(),
+    kstShifted.getUTCDate() - daysSinceMonday,
+    0, 0, 0, 0
+  );
+  const monDate = new Date(mondayKstShiftedMs);
+  const yyyy = String(monDate.getUTCFullYear());
+  const mm = String(monDate.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(monDate.getUTCDate()).padStart(2, '0');
+  const weekKey = `${yyyy}-${mm}-${dd}`;
+  const weekStartAt = mondayKstShiftedMs - KST_OFFSET_MS;
+  const nextResetAt = weekStartAt + ONE_WEEK_MS;
+  return { weekKey, weekStartAt, nextResetAt };
+}
+
+async function queryMinigameWeeklyKindTop5(env, gameKind, weekKey) {
   const res = await env.DB.prepare(
     `SELECT user_id, nickname, best_score, updated_at
-     FROM minigame_leaderboard
-     WHERE game_kind = ?1
+     FROM minigame_weekly_leaderboard
+     WHERE game_kind = ?1 AND week_key = ?2
      ORDER BY best_score DESC, updated_at ASC
      LIMIT 5`
-  ).bind(gameKind).all();
+  ).bind(gameKind, weekKey).all();
   const rows = (res && Array.isArray(res.results)) ? res.results : [];
   return rows.map((r, idx) => ({
     rank: idx + 1,
@@ -5722,19 +5762,53 @@ async function queryMinigameKindTop5(env, gameKind) {
   }));
 }
 
-async function queryMinigameLeaderboards(env, myUid = '') {
-  const [skipRaw, marshRaw, jellyRaw] = await Promise.all([
-    queryMinigameKindTop5(env, 'skip'),
-    queryMinigameKindTop5(env, 'marsh'),
-    queryMinigameKindTop5(env, 'jelly')
+async function queryMinigameAllTimeTop1(env, gameKind) {
+  const row = await env.DB.prepare(
+    `SELECT user_id, nickname, best_score, updated_at
+     FROM minigame_leaderboard
+     WHERE game_kind = ?1
+     ORDER BY best_score DESC, updated_at ASC
+     LIMIT 1`
+  ).bind(gameKind).first();
+  if (!row || !row.user_id) return null;
+  const bestScore = Math.max(1, Math.floor(Number(row.best_score) || 0));
+  if (bestScore < 1) return null;
+  return {
+    ownerId: 'uid_' + String(row.user_id),
+    _uid: String(row.user_id),
+    nickname: String(row.nickname || '윤슬다이버').slice(0, 16),
+    bestScore,
+    updatedAt: Number(row.updated_at) || 0
+  };
+}
+
+async function queryMinigameLeaderboards(env, myUid = '', nowMs = Date.now()) {
+  const { weekKey, nextResetAt } = getKstWeekInfo(nowMs);
+  const [
+    skipWeeklyRaw,
+    marshWeeklyRaw,
+    jellyWeeklyRaw,
+    skipLegendRaw,
+    marshLegendRaw,
+    jellyLegendRaw
+  ] = await Promise.all([
+    queryMinigameWeeklyKindTop5(env, 'skip', weekKey),
+    queryMinigameWeeklyKindTop5(env, 'marsh', weekKey),
+    queryMinigameWeeklyKindTop5(env, 'jelly', weekKey),
+    queryMinigameAllTimeTop1(env, 'skip'),
+    queryMinigameAllTimeTop1(env, 'marsh'),
+    queryMinigameAllTimeTop1(env, 'jelly')
   ]);
-  const rawByKind = { skip: skipRaw, marsh: marshRaw, jelly: jellyRaw };
-  const top5 = { skip: [], marsh: [], jelly: [] };
-  const champions = { skip: null, marsh: null, jelly: null };
+
+  const weeklyRawByKind = { skip: skipWeeklyRaw, marsh: marshWeeklyRaw, jelly: jellyWeeklyRaw };
+  const legendRawByKind = { skip: skipLegendRaw, marsh: marshLegendRaw, jelly: jellyLegendRaw };
+  const weeklyTop5 = { skip: [], marsh: [], jelly: [] };
+  const weeklyChampions = { skip: null, marsh: null, jelly: null };
+  const legends = { skip: null, marsh: null, jelly: null };
 
   for (const kind of MINIGAME_KINDS) {
-    const list = rawByKind[kind] || [];
-    top5[kind] = list.map(item => ({
+    const list = weeklyRawByKind[kind] || [];
+    weeklyTop5[kind] = list.map(item => ({
       rank: item.rank,
       nickname: item.nickname,
       bestScore: item.bestScore,
@@ -5742,23 +5816,58 @@ async function queryMinigameLeaderboards(env, myUid = '') {
       isMe: Boolean(myUid && item._uid === myUid)
     }));
     if (list.length > 0 && list[0]._uid) {
-      champions[kind] = {
+      weeklyChampions[kind] = {
         ownerId: 'uid_' + list[0]._uid,
         nickname: list[0].nickname,
-        bestScore: list[0].bestScore
+        bestScore: list[0].bestScore,
+        updatedAt: list[0].updatedAt
+      };
+    }
+    const leg = legendRawByKind[kind];
+    if (leg && leg._uid) {
+      legends[kind] = {
+        ownerId: leg.ownerId,
+        nickname: leg.nickname,
+        bestScore: leg.bestScore,
+        updatedAt: leg.updatedAt
       };
     }
   }
 
-  const myBest = { skip: null, marsh: null, jelly: null };
+  const myWeeklyBest = { skip: null, marsh: null, jelly: null };
+  const myAllTimeBest = { skip: null, marsh: null, jelly: null };
   if (myUid) {
-    const myRows = await env.DB.prepare(
-      `SELECT game_kind, best_score, updated_at
-       FROM minigame_leaderboard
-       WHERE user_id = ?1`
-    ).bind(myUid).all();
-    const list = (myRows && Array.isArray(myRows.results)) ? myRows.results : [];
-    for (const r of list) {
+    const [myWeeklyRows, myAllTimeRows] = await Promise.all([
+      env.DB.prepare(
+        `SELECT game_kind, best_score, updated_at
+         FROM minigame_weekly_leaderboard
+         WHERE user_id = ?1 AND week_key = ?2`
+      ).bind(myUid, weekKey).all(),
+      env.DB.prepare(
+        `SELECT game_kind, best_score, updated_at
+         FROM minigame_leaderboard
+         WHERE user_id = ?1`
+      ).bind(myUid).all()
+    ]);
+
+    const weeklyList = (myWeeklyRows && Array.isArray(myWeeklyRows.results)) ? myWeeklyRows.results : [];
+    for (const r of weeklyList) {
+      const k = MINIGAME_KINDS.includes(r.game_kind) ? r.game_kind : '';
+      if (!k) continue;
+      const bestScore = Math.max(1, Math.floor(Number(r.best_score) || 0));
+      const updatedAt = Number(r.updated_at) || 0;
+      const cntRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS ahead
+         FROM minigame_weekly_leaderboard
+         WHERE game_kind = ?1 AND week_key = ?2
+           AND (best_score > ?3 OR (best_score = ?3 AND updated_at < ?4))`
+      ).bind(k, weekKey, bestScore, updatedAt).first();
+      const rank = Math.max(1, (Number(cntRow && cntRow.ahead) || 0) + 1);
+      myWeeklyBest[k] = { rank, bestScore, updatedAt };
+    }
+
+    const allTimeList = (myAllTimeRows && Array.isArray(myAllTimeRows.results)) ? myAllTimeRows.results : [];
+    for (const r of allTimeList) {
       const k = MINIGAME_KINDS.includes(r.game_kind) ? r.game_kind : '';
       if (!k) continue;
       const bestScore = Math.max(1, Math.floor(Number(r.best_score) || 0));
@@ -5769,19 +5878,80 @@ async function queryMinigameLeaderboards(env, myUid = '') {
          WHERE game_kind = ?1 AND (best_score > ?2 OR (best_score = ?2 AND updated_at < ?3))`
       ).bind(k, bestScore, updatedAt).first();
       const rank = Math.max(1, (Number(cntRow && cntRow.ahead) || 0) + 1);
-      myBest[k] = { rank, bestScore };
+      myAllTimeBest[k] = { rank, bestScore, updatedAt };
     }
   }
 
-  return { top5, champions, myBest };
+  const myCrowns = {
+    gold: { owned: false, acquiredAt: 0 },
+    marsh: { owned: false, acquiredAt: 0 },
+    jelly: { owned: false, acquiredAt: 0 },
+    skip: { owned: false, acquiredAt: 0 }
+  };
+  if (myUid) {
+    const myOwnerId = 'uid_' + String(myUid);
+    let latestGoldAt = 0;
+    let hasGold = false;
+    for (const kind of MINIGAME_KINDS) {
+      const leg = legends[kind];
+      if (leg && leg.ownerId === myOwnerId && leg.bestScore >= 1) {
+        myCrowns[kind] = {
+          owned: true,
+          acquiredAt: Number(leg.updatedAt) || 0
+        };
+      }
+      const wk = weeklyChampions[kind];
+      if (wk && wk.ownerId === myOwnerId && wk.bestScore >= 1) {
+        hasGold = true;
+        const wkAt = Number(wk.updatedAt) || 0;
+        if (wkAt > latestGoldAt) latestGoldAt = wkAt;
+      }
+    }
+    if (hasGold) {
+      myCrowns.gold = {
+        owned: true,
+        acquiredAt: latestGoldAt
+      };
+    }
+  }
+
+  return {
+    // 구버전 호환 필드 (이번 주 순위로 채움)
+    top5: weeklyTop5,
+    champions: weeklyChampions,
+    myBest: myWeeklyBest,
+    // v769~v771 확장 필드
+    weeklyTop5,
+    weeklyChampions,
+    legends,
+    myWeeklyBest,
+    myAllTimeBest,
+    myCrowns,
+    weekKey,
+    nextResetAt
+  };
 }
 
 async function handleGetMinigameLeaderboard(request, env, cors) {
+  const { weekKey, nextResetAt } = getKstWeekInfo(Date.now());
   const emptyRes = {
     ok: true,
     top5: { skip: [], marsh: [], jelly: [] },
     champions: { skip: null, marsh: null, jelly: null },
-    myBest: { skip: null, marsh: null, jelly: null }
+    myBest: { skip: null, marsh: null, jelly: null },
+    weeklyTop5: { skip: [], marsh: [], jelly: [] },
+    weeklyChampions: { skip: null, marsh: null, jelly: null },
+    legends: { skip: null, marsh: null, jelly: null },
+    myWeeklyBest: { skip: null, marsh: null, jelly: null },
+    myAllTimeBest: { skip: null, marsh: null, jelly: null },
+    myCrowns: {
+      gold: { owned: false, acquiredAt: 0 },
+      marsh: { owned: false, acquiredAt: 0 },
+      jelly: { owned: false, acquiredAt: 0 },
+      skip: { owned: false, acquiredAt: 0 }
+    },
+    weekKey,
+    nextResetAt
   };
   if (!env || !env.DB) {
     return Response.json(emptyRes, { headers: { ...cors, 'Cache-Control': 'no-store' } });
@@ -5795,7 +5965,7 @@ async function handleGetMinigameLeaderboard(request, env, cors) {
         myUid = sess.uid;
       }
     }
-    const data = await queryMinigameLeaderboards(env, myUid);
+    const data = await queryMinigameLeaderboards(env, myUid, Date.now());
     return Response.json({ ok: true, ...data }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
   } catch (e) {
     return Response.json(emptyRes, { headers: { ...cors, 'Cache-Control': 'no-store' } });
@@ -5828,53 +5998,159 @@ async function handlePostMinigameRecord(request, env, cors, helpers = {}) {
   }
 
   await ensureSchema(env);
+  const now = Date.now();
+  const { weekKey } = getKstWeekInfo(now);
+
   const userRow = await getUser(env, sess.uid);
   const rawNick = (userRow && userRow.nickname) ? String(userRow.nickname).trim() : '윤슬다이버';
   const nickname = filterName(rawNick, '윤슬다이버', 12) || '윤슬다이버';
 
-  const prevRow = await env.DB.prepare(
-    'SELECT best_score FROM minigame_leaderboard WHERE game_kind = ?1 AND user_id = ?2'
-  ).bind(gameKind, sess.uid).first();
+  // 저장 직전 현재 이번 주 1위·역대 1위 및 내 기존 주간·역대 최고 기록을 먼저 조회
+  const [prevWeeklyTop1, prevLegendTop1, prevWeeklyRow, prevAllTimeRow] = await Promise.all([
+    env.DB.prepare(
+      `SELECT user_id, nickname, best_score
+       FROM minigame_weekly_leaderboard
+       WHERE game_kind = ?1 AND week_key = ?2
+       ORDER BY best_score DESC, updated_at ASC
+       LIMIT 1`
+    ).bind(gameKind, weekKey).first(),
+    queryMinigameAllTimeTop1(env, gameKind),
+    env.DB.prepare(
+      'SELECT best_score FROM minigame_weekly_leaderboard WHERE game_kind = ?1 AND week_key = ?2 AND user_id = ?3'
+    ).bind(gameKind, weekKey, sess.uid).first(),
+    env.DB.prepare(
+      'SELECT best_score FROM minigame_leaderboard WHERE game_kind = ?1 AND user_id = ?2'
+    ).bind(gameKind, sess.uid).first()
+  ]);
 
-  const prevBestScore = prevRow ? Math.floor(Number(prevRow.best_score) || 0) : 0;
-  const isNewPersonalBest = !prevRow || score > prevBestScore;
-  const now = Date.now();
+  const prevWeeklyBestScore = prevWeeklyRow ? Math.floor(Number(prevWeeklyRow.best_score) || 0) : 0;
+  const prevAllTimeBestScore = prevAllTimeRow ? Math.floor(Number(prevAllTimeRow.best_score) || 0) : 0;
+  const isNewWeeklyBest = !prevWeeklyRow || score > prevWeeklyBestScore;
+  const isNewAllTimeBest = !prevAllTimeRow || score > prevAllTimeBestScore;
 
-  if (isNewPersonalBest) {
-    await env.DB.prepare(
-      `INSERT INTO minigame_leaderboard (game_kind, user_id, nickname, best_score, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT(game_kind, user_id) DO UPDATE SET
-         nickname = excluded.nickname,
-         best_score = excluded.best_score,
-         updated_at = excluded.updated_at`
-    ).bind(gameKind, sess.uid, nickname, score, now).run();
-  } else if (prevRow) {
-    await env.DB.prepare(
-      'UPDATE minigame_leaderboard SET nickname = ?1 WHERE game_kind = ?2 AND user_id = ?3 AND nickname != ?1'
-    ).bind(nickname, gameKind, sess.uid).run();
+  const writes = [];
+  if (isNewWeeklyBest) {
+    writes.push(
+      env.DB.prepare(
+        `INSERT INTO minigame_weekly_leaderboard (game_kind, week_key, user_id, nickname, best_score, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(game_kind, week_key, user_id) DO UPDATE SET
+           nickname = excluded.nickname,
+           best_score = excluded.best_score,
+           updated_at = excluded.updated_at`
+      ).bind(gameKind, weekKey, sess.uid, nickname, score, now).run()
+    );
+  } else if (prevWeeklyRow) {
+    writes.push(
+      env.DB.prepare(
+        'UPDATE minigame_weekly_leaderboard SET nickname = ?1 WHERE game_kind = ?2 AND week_key = ?3 AND user_id = ?4 AND nickname != ?1'
+      ).bind(nickname, gameKind, weekKey, sess.uid).run()
+    );
   }
 
-  const board = await queryMinigameLeaderboards(env, sess.uid);
-  const myInfo = board.myBest[gameKind];
-  const enteredTop5 = Boolean(isNewPersonalBest && myInfo && myInfo.rank >= 1 && myInfo.rank <= 5);
+  if (isNewAllTimeBest) {
+    writes.push(
+      env.DB.prepare(
+        `INSERT INTO minigame_leaderboard (game_kind, user_id, nickname, best_score, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(game_kind, user_id) DO UPDATE SET
+           nickname = excluded.nickname,
+           best_score = excluded.best_score,
+           updated_at = excluded.updated_at`
+      ).bind(gameKind, sess.uid, nickname, score, now).run()
+    );
+  } else if (prevAllTimeRow) {
+    writes.push(
+      env.DB.prepare(
+        'UPDATE minigame_leaderboard SET nickname = ?1 WHERE game_kind = ?2 AND user_id = ?3 AND nickname != ?1'
+      ).bind(nickname, gameKind, sess.uid).run()
+    );
+  }
 
-  if (enteredTop5 && helpers && typeof helpers.broadcastMinigameLeaderboard === 'function') {
+  if (writes.length > 0) {
+    await Promise.all(writes);
+  }
+
+  const board = await queryMinigameLeaderboards(env, sess.uid, now);
+  const myWeeklyInfo = board.myWeeklyBest[gameKind];
+  const myAllTimeInfo = board.myAllTimeBest[gameKind];
+  const myOwnerId = 'uid_' + sess.uid;
+
+  const prevWeeklyOwnerId = (prevWeeklyTop1 && prevWeeklyTop1.user_id) ? ('uid_' + String(prevWeeklyTop1.user_id)) : '';
+  const prevWeeklyTopScore = prevWeeklyTop1 ? Math.floor(Number(prevWeeklyTop1.best_score) || 0) : 0;
+  const newWeeklyChamp = board.weeklyChampions[gameKind];
+  const newWeeklyOwnerId = (newWeeklyChamp && newWeeklyChamp.ownerId) ? String(newWeeklyChamp.ownerId) : '';
+
+  const prevLegendOwnerId = (prevLegendTop1 && prevLegendTop1.ownerId) ? String(prevLegendTop1.ownerId) : '';
+  const prevLegendTopScore = prevLegendTop1 ? Math.floor(Number(prevLegendTop1.bestScore) || 0) : 0;
+  const newLegend = board.legends[gameKind];
+  const newLegendOwnerId = (newLegend && newLegend.ownerId) ? String(newLegend.ownerId) : '';
+
+  const weeklyDethronedOther = Boolean(
+    isNewWeeklyBest &&
+    newWeeklyOwnerId === myOwnerId &&
+    prevWeeklyOwnerId &&
+    prevWeeklyOwnerId !== myOwnerId
+  );
+  const legendDethronedOther = Boolean(
+    isNewAllTimeBest &&
+    newLegendOwnerId === myOwnerId &&
+    prevLegendOwnerId &&
+    prevLegendOwnerId !== myOwnerId
+  );
+  const claimedWeeklyRank1 = Boolean(
+    isNewWeeklyBest &&
+    newWeeklyOwnerId === myOwnerId &&
+    (prevWeeklyOwnerId !== myOwnerId || score > prevWeeklyTopScore)
+  );
+  const claimedLegendRank1 = Boolean(
+    isNewAllTimeBest &&
+    newLegendOwnerId === myOwnerId &&
+    (prevLegendOwnerId !== myOwnerId || score > prevLegendTopScore)
+  );
+
+  const throneChange = {
+    gameKind,
+    weekKey,
+    weeklyChanged: weeklyDethronedOther,
+    prevWeeklyOwnerId: weeklyDethronedOther ? prevWeeklyOwnerId : '',
+    newWeeklyOwnerId,
+    claimedWeeklyRank1,
+    legendChanged: legendDethronedOther,
+    prevLegendOwnerId: legendDethronedOther ? prevLegendOwnerId : '',
+    newLegendOwnerId,
+    claimedLegendRank1,
+    challengerNickname: nickname,
+    bestScore: score,
+    at: now
+  };
+
+  const enteredWeeklyTop5 = Boolean(isNewWeeklyBest && myWeeklyInfo && myWeeklyInfo.rank >= 1 && myWeeklyInfo.rank <= 5);
+  const shouldBroadcast = Boolean(enteredWeeklyTop5 || claimedLegendRank1);
+
+  if (shouldBroadcast && helpers && typeof helpers.broadcastMinigameLeaderboard === 'function') {
     const publicTop5 = {
-      skip: (board.top5.skip || []).map(({ isMe, ...rest }) => rest),
-      marsh: (board.top5.marsh || []).map(({ isMe, ...rest }) => rest),
-      jelly: (board.top5.jelly || []).map(({ isMe, ...rest }) => rest)
+      skip: (board.weeklyTop5.skip || []).map(({ isMe, ...rest }) => rest),
+      marsh: (board.weeklyTop5.marsh || []).map(({ isMe, ...rest }) => rest),
+      jelly: (board.weeklyTop5.jelly || []).map(({ isMe, ...rest }) => rest)
     };
     const publicPayload = {
       top5: publicTop5,
-      champions: board.champions,
+      weeklyTop5: publicTop5,
+      champions: board.weeklyChampions,
+      weeklyChampions: board.weeklyChampions,
+      legends: board.legends,
+      weekKey: board.weekKey,
+      nextResetAt: board.nextResetAt,
       banner: {
         gameKind,
-        rank: myInfo.rank,
+        rank: myWeeklyInfo ? myWeeklyInfo.rank : 1,
         nickname,
         bestScore: score,
+        isLegend: claimedLegendRank1,
         at: now
-      }
+      },
+      throneChange
     };
     try {
       await helpers.broadcastMinigameLeaderboard(publicPayload);
@@ -5885,13 +6161,29 @@ async function handlePostMinigameRecord(request, env, cors, helpers = {}) {
     ok: true,
     gameKind,
     score,
-    prevBestScore,
-    isNewPersonalBest,
-    enteredTop5,
-    rank: myInfo ? myInfo.rank : null,
-    top5: board.top5,
-    champions: board.champions,
-    myBest: board.myBest
+    prevBestScore: prevWeeklyBestScore,
+    prevWeeklyBestScore,
+    prevAllTimeBestScore,
+    isNewPersonalBest: isNewWeeklyBest,
+    isNewWeeklyBest,
+    isNewAllTimeBest,
+    enteredTop5: enteredWeeklyTop5,
+    enteredWeeklyTop5,
+    rank: myWeeklyInfo ? myWeeklyInfo.rank : null,
+    weeklyRank: myWeeklyInfo ? myWeeklyInfo.rank : null,
+    allTimeRank: myAllTimeInfo ? myAllTimeInfo.rank : null,
+    top5: board.weeklyTop5,
+    weeklyTop5: board.weeklyTop5,
+    champions: board.weeklyChampions,
+    weeklyChampions: board.weeklyChampions,
+    legends: board.legends,
+    myBest: board.myWeeklyBest,
+    myWeeklyBest: board.myWeeklyBest,
+    myAllTimeBest: board.myAllTimeBest,
+    myCrowns: board.myCrowns,
+    weekKey: board.weekKey,
+    nextResetAt: board.nextResetAt,
+    throneChange
   }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 

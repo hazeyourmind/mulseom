@@ -98,9 +98,6 @@
       finishImmediately();
     },
     refreshBaseView() {},
-    isBlockingHud() {
-      return false;
-    },
     isActive() {
       return false;
     },
