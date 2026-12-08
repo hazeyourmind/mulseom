@@ -6118,16 +6118,6 @@
     });
   }
 
-  function flushPendingWildCreatures() {
-    if (wildMarineBuildRaf) {
-      cancelAnimationFrame(wildMarineBuildRaf);
-      wildMarineBuildRaf = 0;
-    }
-    while (wildMarinePendingIdx < WILD_ECOSYSTEM_BLUEPRINT.length) {
-      spawnSingleWildCreatureByIndex(wildMarinePendingIdx++);
-    }
-  }
-
   // 대기실 진입 즉시 시야에 보이는 1구간 생물만 먼저 만들고, 나머지 구간 생물은 프레임당 6마리씩 무렉 분산 생성!
   function buildWildOceanEcosystem(THREE) {
     wildMarineGroup = new THREE.Group();
@@ -7620,6 +7610,7 @@
   // ---------------------------------------------------------------------------
   function computeMountBuildSig(fishData) {
     const pCfg = (app && app.player && app.player.config) ? app.player.config : {};
+    const activeCrownType = (app && app.player && app.player.crownType) ? app.player.crownType : 'none';
     const charPart = [
       pCfg.skin || '',
       pCfg.hairStyle || '',
@@ -7627,7 +7618,9 @@
       pCfg.eyeStyle || '',
       pCfg.outfit || '',
       pCfg.headgear || '',
-      pCfg.floatie || ''
+      pCfg.floatie || '',
+      pCfg.crownPref || '',
+      activeCrownType
     ].join('|');
     if (!fishData) return `none::${charPart}`;
     const fishPart = [
@@ -7684,6 +7677,9 @@
       if (window.Game && typeof window.Game.CuteCharacter === 'function') {
         const pCfg = (app && app.player && app.player.config) ? Object.assign({}, app.player.config) : {};
         riderDiver = new window.Game.CuteCharacter(pCfg);
+        if (app && app.player && typeof riderDiver.setCrownType === 'function') {
+          riderDiver.setCrownType(app.player.crownType || 'none');
+        }
         riderDiver.group.position.set(0, 0.16, 0);
         swimBankPivot.add(riderDiver.group);
       }
@@ -7712,6 +7708,9 @@
     if (window.Game && typeof window.Game.CuteCharacter === 'function') {
       const pCfg = (app && app.player && app.player.config) ? Object.assign({}, app.player.config) : {};
       riderDiver = new window.Game.CuteCharacter(pCfg);
+      if (app && app.player && typeof riderDiver.setCrownType === 'function') {
+        riderDiver.setCrownType(app.player.crownType || 'none');
+      }
       const sp = (targetFish && targetFish.species) || 'shark';
       const seatY = sp === 'manta' ? 0.26 : (sp === 'turtle' ? 0.58 : (sp === 'puffer' ? 0.62 : 0.40));
       const seatZ = sp === 'shark' ? -0.18 : -0.04;
@@ -7743,6 +7742,18 @@
       }
       return res;
     };
+    if (typeof app.player.setCrownType === 'function' && !app.player._msRiderCrownHooked) {
+      const origSetCrown = app.player.setCrownType.bind(app.player);
+      app.player._msRiderCrownHooked = true;
+      app.player.setCrownType = function (cType) {
+        const r = origSetCrown(cType);
+        if (isOpen && riderDiver && typeof riderDiver.setCrownType === 'function') {
+          riderDiver.setCrownType(app.player.crownType || 'none');
+          prewarmObjectTextures(riderDiver.group);
+        }
+        return r;
+      };
+    }
   }
 
   function prewarmObjectTextures(rootObj) {
@@ -7765,6 +7776,9 @@
     if (!app || !app.player || !app.player.config || !riderDiver || typeof riderDiver.applyConfig !== 'function') return;
     try {
       riderDiver.applyConfig(Object.assign({}, app.player.config));
+      if (typeof riderDiver.setCrownType === 'function') {
+        riderDiver.setCrownType(app.player.crownType || 'none');
+      }
       prewarmObjectTextures(riderDiver.group);
     } catch (e) {}
   }
