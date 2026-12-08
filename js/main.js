@@ -20166,42 +20166,44 @@ class OceanMetaverseApp {
       effectiveSelected = owned.hasAny ? owned.latestCrownId : 'off';
     }
 
-    const noneThumbUrl = (window.Game && typeof window.Game.getWardrobeItemThumbUrl === 'function')
-      ? window.Game.getWardrobeItemThumbUrl('headgear', 'none')
-      : '';
+    const getCrownThumb = (id) => (
+      (window.Game && typeof window.Game.getWardrobeItemThumbUrl === 'function')
+        ? window.Game.getWardrobeItemThumbUrl('crown', id)
+        : ''
+    );
     const cardSpecs = [
       {
         id: 'off',
         label: mulseomT('wardrobe.crown_item_off', null, isEn ? 'None' : (isJa ? 'なし' : '착용 안 함')),
-        thumb: noneThumbUrl,
+        thumb: getCrownThumb('off'),
         isCrown: false,
         unlocked: true
       },
       {
         id: 'gold',
         label: mulseomT('wardrobe.crown_item_gold', null, isEn ? 'Gold Crown' : (isJa ? '金の王冠' : '금빛 왕관')),
-        thumb: 'assets/crown_thumbs/crown_gold.webp?v=771',
+        thumb: getCrownThumb('gold'),
         isCrown: true,
         unlocked: owned.gold.owned
       },
       {
         id: 'marsh',
         label: mulseomT('wardrobe.crown_item_marsh', null, isEn ? 'Legend Marsh' : (isJa ? '伝説マシュマロ' : '전설 마시멜로')),
-        thumb: 'assets/crown_thumbs/crown_marsh.webp?v=771',
+        thumb: getCrownThumb('marsh'),
         isCrown: true,
         unlocked: owned.marsh.owned
       },
       {
         id: 'jelly',
         label: mulseomT('wardrobe.crown_item_jelly', null, isEn ? 'Legend Jelly' : (isJa ? '伝説クラゲ' : '전설 해파리')),
-        thumb: 'assets/crown_thumbs/crown_jelly.webp?v=771',
+        thumb: getCrownThumb('jelly'),
         isCrown: true,
         unlocked: owned.jelly.owned
       },
       {
         id: 'skip',
         label: mulseomT('wardrobe.crown_item_skip', null, isEn ? 'Legend Skip' : (isJa ? '伝説水切り' : '전설 물수제비')),
-        thumb: 'assets/crown_thumbs/crown_skip.webp?v=771',
+        thumb: getCrownThumb('skip'),
         isCrown: true,
         unlocked: owned.skip.owned
       }
@@ -34006,7 +34008,7 @@ class OceanMetaverseApp {
         const targetId = tabBtn.getAttribute('data-tab');
         const targetPane = document.getElementById(targetId);
         if (targetPane) targetPane.classList.add('active');
-        if (targetId === 'tab-crown') {
+        if (targetId === 'tab-headgear') {
           this._checkMinigameWeeklyRolloverIfNeeded();
           this._renderWardrobeCrownOptionsUI();
         }
