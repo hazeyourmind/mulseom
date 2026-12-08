@@ -4527,107 +4527,124 @@ class CuteCharacter {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      opacity: 0.24
+      opacity: 0.20
     }));
     const goldStarMat = markShared(new THREE.SpriteMaterial({
       map: goldStarTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.68
+      opacity: 0.66
     }));
 
     const marshToastTex = makeCanvasTex(1024, 512, (mctx, w, h) => {
-      // [v772] 시안 v4b/v5 정밀 재현: 뽀얀 바닐라 크림 + 밝은 골든버터 윗면 구움 + 나무결 세로선 0% + 낮고 사랑스러운 모찌 표정
-      let seed = 11;
+      // [v773] 구운 대왕 마시멜로: 도톰한 바닐라 크림 + 먹음직스러운 3단계 골든·캐러멜 윗면 구움 + 나무결 세로선 0% + 시안 v5 귀여운 표정
+      let seed = 17;
       const rnd = () => {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       };
-      mctx.fillStyle = '#fffdf6';
+      mctx.fillStyle = '#fff5e4';
       mctx.fillRect(0, 0, w, h);
 
-      // 윗면은 밝고 식욕 돋는 골든 버터·꿀카라멜, 몸통은 뽀얀 바닐라 크림, 아랫면은 포근한 복숭아-크림(회색 그림자 상쇄)
+      // 윗면·어깨는 먹음직스럽게 노릇노릇, 몸통 중앙은 보송한 바닐라 크림, 아랫모서리는 따뜻한 구움 음영으로 3D 볼륨 강조
       const base = mctx.createLinearGradient(0, 0, 0, h);
-      base.addColorStop(0.00, 'rgba(244, 168, 62, 0.62)');
-      base.addColorStop(0.15, 'rgba(255, 206, 110, 0.36)');
-      base.addColorStop(0.30, 'rgba(255, 250, 236, 0.0)');
-      base.addColorStop(0.80, 'rgba(255, 250, 236, 0.0)');
-      base.addColorStop(1.00, 'rgba(255, 224, 182, 0.26)');
+      base.addColorStop(0.00, 'rgba(210, 120, 32, 0.78)');
+      base.addColorStop(0.13, 'rgba(238, 158, 58, 0.56)');
+      base.addColorStop(0.26, 'rgba(252, 204, 118, 0.24)');
+      base.addColorStop(0.38, 'rgba(255, 245, 228, 0.0)');
+      base.addColorStop(0.78, 'rgba(255, 245, 228, 0.0)');
+      base.addColorStop(0.92, 'rgba(242, 186, 114, 0.26)');
+      base.addColorStop(1.00, 'rgba(224, 152, 74, 0.46)');
       mctx.fillStyle = base;
       mctx.fillRect(0, 0, w, h);
 
       const blob = (cx, cy, r, rgbaPrefix, alpha) => {
         const g = mctx.createRadialGradient(cx, cy, 2, cx, cy, r);
         g.addColorStop(0, `${rgbaPrefix}${alpha})`);
-        g.addColorStop(0.55, `${rgbaPrefix}${(alpha * 0.42).toFixed(3)})`);
+        g.addColorStop(0.52, `${rgbaPrefix}${(alpha * 0.45).toFixed(3)})`);
         g.addColorStop(1, `${rgbaPrefix}0)`);
         mctx.fillStyle = g;
         mctx.beginPath();
         mctx.arc(cx, cy, r, 0, Math.PI * 2);
         mctx.fill();
       };
-      // 윗면·어깨 둘레의 부드러운 노릇 구움 얼룩 (에어브러시처럼 보송하게, 시안 v4b/v5 톤)
-      for (let i = 0; i < 46; i++) {
-        blob(rnd() * w, rnd() * 124, 36 + rnd() * 62, 'rgba(248,182,76,', Number((0.18 + rnd() * 0.20).toFixed(3)));
+      // 윗면·어깨 둘레의 유기적 골든·캐러멜 구움 얼룩 (좌우 래핑해 이음매 없이 자연스럽게)
+      const wrapBlob = (cx, cy, r, rgbaPrefix, alpha) => {
+        blob(cx, cy, r, rgbaPrefix, alpha);
+        if (cx - r < 0) blob(cx + w, cy, r, rgbaPrefix, alpha);
+        if (cx + r > w) blob(cx - w, cy, r, rgbaPrefix, alpha);
+      };
+      for (let i = 0; i < 56; i++) {
+        wrapBlob(rnd() * w, rnd() * 145, 34 + rnd() * 56, 'rgba(226,138,42,', Number((0.20 + rnd() * 0.18).toFixed(3)));
       }
-      for (let i = 0; i < 16; i++) {
-        blob(rnd() * w, rnd() * 94, 20 + rnd() * 34, 'rgba(224,132,42,', Number((0.16 + rnd() * 0.16).toFixed(3)));
+      for (let i = 0; i < 24; i++) {
+        wrapBlob(rnd() * w, rnd() * 105, 18 + rnd() * 34, 'rgba(168,86,26,', Number((0.20 + rnd() * 0.16).toFixed(3)));
       }
-      // 보송한 슈가파우더 질감의 미세 흰빛 점
-      mctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
-      for (let i = 0; i < 130; i++) {
-        mctx.fillRect(rnd() * w, 92 + rnd() * 340, 2, 2);
+      // 정면 좌우 위어깨에 시안 v5처럼 맛있게 노릇한 포인트 하이라이트 배치 (u=0.5 정면 기준 좌우)
+      wrapBlob(388, 72, 68, 'rgba(214,122,34,', 0.34);
+      wrapBlob(632, 66, 74, 'rgba(198,108,28,', 0.38);
+      wrapBlob(512, 48, 86, 'rgba(232,148,48,', 0.28);
+
+      // 아랫부분 살짝 노릇한 모서리 구움
+      for (let i = 0; i < 24; i++) {
+        wrapBlob(rnd() * w, 435 + rnd() * 72, 24 + rnd() * 40, 'rgba(218,146,68,', Number((0.10 + rnd() * 0.08).toFixed(3)));
+      }
+      // 보송한 슈가파우더 질감의 미세 흰빛 점 (세로 나무결 선은 0개!)
+      mctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
+      for (let i = 0; i < 110; i++) {
+        mctx.fillRect(rnd() * w, 105 + rnd() * 320, 2, 2);
       }
 
-      // 시안 v4b/v5 표정: 마시멜로 아랫쪽(y~326)에 낮고 아기자기하게 모인 느긋한 미소 + 졸린 눈 + 발그레한 복숭아 볼터치
+      // 시안 v5 표정: 도톰한 마시멜로 아랫쪽(y~316)에 아기자기하게 모인 순둥 콩눈 + 살짝 졸린 눈 + 느긋한 미소 + 복숭아 볼터치
       mctx.save();
-      mctx.strokeStyle = '#633a22';
-      mctx.fillStyle = '#633a22';
-      mctx.lineWidth = 8.8;
+      mctx.strokeStyle = '#5e361e';
+      mctx.fillStyle = '#5e361e';
+      mctx.lineWidth = 8.6;
       mctx.lineCap = 'round';
       mctx.beginPath();
-      mctx.ellipse(438, 326, 13.5, 12.2, 0, 0, Math.PI * 2);
+      mctx.ellipse(440, 316, 13.5, 12.2, 0, 0, Math.PI * 2);
       mctx.fill();
       mctx.beginPath();
-      mctx.ellipse(586, 327, 15.2, 9.2, -0.04, 0, Math.PI * 2);
+      mctx.ellipse(584, 317, 15.0, 9.2, -0.04, 0, Math.PI * 2);
       mctx.fill();
 
       mctx.beginPath();
-      mctx.arc(512, 342, 24, Math.PI * 0.14, Math.PI * 0.86);
+      mctx.arc(512, 333, 23.5, Math.PI * 0.14, Math.PI * 0.86);
       mctx.stroke();
 
       const drawCheek = (cx) => {
-        const g = mctx.createRadialGradient(cx, 348, 2, cx, 348, 38);
-        g.addColorStop(0, 'rgba(255, 130, 146, 0.66)');
-        g.addColorStop(0.52, 'rgba(255, 148, 162, 0.30)');
-        g.addColorStop(1, 'rgba(255, 148, 162, 0)');
+        const g = mctx.createRadialGradient(cx, 340, 2, cx, 340, 37);
+        g.addColorStop(0, 'rgba(255, 118, 134, 0.66)');
+        g.addColorStop(0.52, 'rgba(255, 140, 154, 0.28)');
+        g.addColorStop(1, 'rgba(255, 140, 154, 0)');
         mctx.fillStyle = g;
         mctx.beginPath();
-        mctx.arc(cx, 348, 38, 0, Math.PI * 2);
+        mctx.arc(cx, 340, 37, 0, Math.PI * 2);
         mctx.fill();
       };
-      drawCheek(388);
-      drawCheek(636);
+      drawCheek(390);
+      drawCheek(634);
       mctx.restore();
     });
 
-    // 통나무형 원기둥을 폐기하고, 중력으로 아랫배가 살짝 퍼져 머리에 푹신하게 눌러 앉은 말랑 모찌 베개 실루엣(R=0.355, H=0.415)
+    // 납작한 만두 비율을 벗어나 시안 v5처럼 도톰하고 폭신한 정통 구운 마시멜로 쿠션 실루엣(R=0.302, H=0.475, 지름:높이≈1.32:1)
     const lathePts = [];
-    const mR = 0.355;
-    const mH = 0.415;
-    const mSteps = 44;
+    const mR = 0.302;
+    const mH = 0.475;
+    const mSteps = 48;
     for (let i = 0; i <= mSteps; i++) {
       const t = i / mSteps;
       const k = Math.abs(2 * t - 1);
-      const baseR = mR * Math.pow(Math.max(0, 1 - Math.pow(k, 3.05)), 1 / 3.05);
-      // 아랫부분이 말랑하게 살짝 볼록 퍼지는 모찌 쿠션 곡선
-      const squishyBelly = 1.0 + 0.068 * Math.sin(Math.pow(1 - t, 0.82) * Math.PI);
+      const baseR = mR * Math.pow(Math.max(0, 1 - Math.pow(k, 3.35)), 1 / 3.35);
+      // 중력으로 아랫배가 아주 살짝 쫀득하게 볼록 퍼지는 모찌 쿠션 곡선
+      const squishyBelly = 1.0 + 0.042 * Math.sin(Math.pow(1 - t, 0.85) * Math.PI);
       const rr = baseR * squishyBelly;
-      const topDimple = t > 0.90 ? -0.011 * Math.pow((t - 0.90) / 0.10, 2) * Math.max(0, 1 - baseR / (mR * 0.72)) : 0;
+      // 꼭대기 중앙에 꼬마 금왕관 무게로 말랑하게 쏙 눌린 폭신 홈
+      const topDimple = t > 0.88 ? -0.016 * Math.pow((t - 0.88) / 0.12, 2) * Math.max(0, 1 - baseR / (mR * 0.78)) : 0;
       lathePts.push(new THREE.Vector2(Math.max(0.0008, rr), t * mH + topDimple));
     }
 
-    const marshRadialSegs = 56;
+    const marshRadialSegs = 60;
     const rawMarshGeo = new THREE.LatheGeometry(lathePts, marshRadialSegs);
     rawMarshGeo.computeVertexNormals();
     weldLatheSeam(rawMarshGeo, marshRadialSegs, lathePts.length);
@@ -4635,22 +4652,22 @@ class CuteCharacter {
     rawMarshGeo.rotateY(Math.PI);
 
     const marshBodyGeo = markShared(rawMarshGeo);
-    // 실제 게임의 해변 조명(차가운 하단 반사광)에서도 회색 그림자 없이 시안 v4b/v5처럼 뽀얗고 보송한 바닐라 크림톤 유지!
+    // 백지처럼 날아가지 않고 3D 둥근 말랑 볼륨 음영 + 선명한 노릇 구움 + 회색 그림자 0%를 동시 유지하는 스윗 스팟!
     const marshBodyMat = markShared(new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: marshToastTex,
-      emissive: 0xfff8ee,
+      emissive: 0xffe8cc,
       emissiveMap: marshToastTex,
-      emissiveIntensity: 0.28,
+      emissiveIntensity: 0.14,
       roughness: 0.86,
       metalness: 0.0
     }));
     if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
       window.Game.applyPastelRimShader(marshBodyMat, {
         warmSkin: true,
-        rimColor: '#fffdf7',
-        rimStrength: 0.22,
-        shadowLift: 0.78
+        rimColor: '#fff6e4',
+        rimStrength: 0.18,
+        shadowLift: 0.64
       });
     }
 
@@ -4692,9 +4709,9 @@ class CuteCharacter {
     marshStaticRoot.add(giantMarshMesh);
 
     const tinyCrown = new THREE.Group();
-    tinyCrown.position.set(0.044, mH * 0.935 + 0.004, 0.030);
-    tinyCrown.rotation.set(0.06, -0.14, -0.15); // 약 9도 삐딱한 익살 각도!
-    tinyCrown.scale.setScalar(0.45);
+    tinyCrown.position.set(0.038, mH * 0.942, 0.028);
+    tinyCrown.rotation.set(0.06, -0.14, -0.15); // 약 9도 삐딱하게 꼭대기 홈에 쏙 얹힌 각도!
+    tinyCrown.scale.setScalar(0.44);
 
     const miniProfile = (th, v) => {
       const wave = Math.pow(0.5 + 0.5 * Math.cos(5 * th), 1.4);
@@ -5202,8 +5219,8 @@ class CuteCharacter {
         const aura = new THREE.Sprite(res.marshAuraMat);
         markShared(aura);
         if (aura.geometry) markShared(aura.geometry);
-        aura.scale.set(1.12, 1.12, 1);
-        aura.position.set(0, 0.25, -0.09);
+        aura.scale.set(1.16, 1.16, 1);
+        aura.position.set(0, 0.27, -0.09);
         aura.renderOrder = 8;
         rig.add(aura);
 
@@ -5217,11 +5234,11 @@ class CuteCharacter {
 
         // 십자 별빛 반짝이 5개: 기존 크기의 약 6할(0.60배), 마시멜로 얼굴을 가리지 않는 바깥쪽·상단 배치
         const starSpecs = [
-          [-0.45, 0.34, 0.16, 0.17 * 0.60],
-          [0.46, 0.44, 0.15, 0.20 * 0.60],
-          [0.14, 0.59, 0.14, 0.15 * 0.60],
-          [-0.40, 0.13, 0.18, 0.12 * 0.60],
-          [0.43, 0.16, 0.17, 0.13 * 0.60]
+          [-0.42, 0.38, 0.16, 0.17 * 0.60],
+          [0.43, 0.48, 0.15, 0.20 * 0.60],
+          [0.14, 0.63, 0.14, 0.15 * 0.60],
+          [-0.38, 0.15, 0.18, 0.12 * 0.60],
+          [0.40, 0.18, 0.17, 0.13 * 0.60]
         ];
         for (let i = 0; i < starSpecs.length; i++) {
           const st = starSpecs[i];
@@ -9392,12 +9409,13 @@ class CuteCharacter {
       }
       if (this.legendCrownRig && this._crowdLODTier < 2) {
         if (this.legendCrownRig.squishPivot) {
-          const sqAmp = isMoving ? 0.056 : 0.032;
-          const sqFreq = isMoving ? 7.4 : 2.7;
+          const sqAmp = isMoving ? 0.068 : 0.036;
+          const sqFreq = isMoving ? 7.6 : 2.8;
           const sy = 1.0 + Math.sin(idleT * sqFreq) * sqAmp;
           const sxz = 1.0 / Math.sqrt(sy);
           this.legendCrownRig.squishPivot.scale.set(sxz, sy, sxz);
-          this.legendCrownRig.squishPivot.rotation.z = Math.sin(idleT * (isMoving ? 3.7 : 1.6)) * (isMoving ? 0.045 : 0.020);
+          this.legendCrownRig.squishPivot.rotation.z = Math.sin(idleT * (isMoving ? 3.8 : 1.5)) * (isMoving ? 0.052 : 0.022);
+          this.legendCrownRig.squishPivot.rotation.x = Math.cos(idleT * (isMoving ? 7.6 : 2.8)) * (isMoving ? 0.032 : 0.012);
         }
         const lStars = this.legendCrownRig.sparkles;
         if (Array.isArray(lStars) && lStars.length > 0) {
@@ -10206,26 +10224,27 @@ function _thumbCrown(id) {
         `</g>`;
     case 'marsh':
       return `<g>` +
-        `<circle cx="40" cy="45" r="26" fill="#fef3c7" opacity="0.72"/>` +
-        `<path d="M17 42 Q17 28 40 28 Q63 28 63 42 L64 51 Q64 65 40 65 Q16 65 16 51 Z" fill="#fffaf0" stroke="#e4c39b" stroke-width="1.6"/>` +
-        `<path d="M21 31.5 Q40 27 59 31.5 Q62 35.5 60.5 40.5 Q49 36 40 37 Q31 36 19.5 40.5 Q18 35.5 21 31.5 Z" fill="#f5b968" opacity="0.78"/>` +
-        `<ellipse cx="29.5" cy="33.5" rx="7.5" ry="3.2" fill="#e08c34" opacity="0.54"/>` +
-        `<ellipse cx="51" cy="34" rx="8.2" ry="3.4" fill="#d97d28" opacity="0.50"/>` +
-        `<ellipse cx="30.5" cy="48.5" rx="2.7" ry="2.5" fill="#5c3720"/>` +
-        `<ellipse cx="49.5" cy="48.8" rx="3.1" ry="1.9" fill="#5c3720"/>` +
-        `<path d="M36 52 Q40 56 44 52" stroke="#5c3720" stroke-width="2.1" fill="none" stroke-linecap="round"/>` +
-        `<ellipse cx="24.2" cy="52" rx="4.2" ry="2.4" fill="#ff9ca6" opacity="0.62"/>` +
-        `<ellipse cx="55.8" cy="52" rx="4.2" ry="2.4" fill="#ff9ca6" opacity="0.62"/>` +
-        `<g transform="translate(43 24) rotate(10)">` +
-          `<ellipse cx="0" cy="-1.5" rx="6.2" ry="4.5" fill="#ff4778"/>` +
-          `<path d="M-9 3.5 L-10.5 -5.5 L-4.5 -1.5 L0 -8.5 L4.5 -1.5 L10.5 -5.5 L9 3.5 Z" fill="#f6c84c" stroke="#cf8e16" stroke-width="1.1" stroke-linejoin="round"/>` +
-          `<circle cx="-10.5" cy="-6.2" r="1.7" fill="#fffbf0"/>` +
-          `<circle cx="0" cy="-9.2" r="2.0" fill="#fffbf0"/>` +
-          `<circle cx="10.5" cy="-6.2" r="1.7" fill="#fffbf0"/>` +
-          `<circle cx="0" cy="0.6" r="2.0" fill="#ff4778"/>` +
+        `<circle cx="40" cy="44" r="26" fill="#fef3c7" opacity="0.68"/>` +
+        `<path d="M19.5 39 Q19.5 25 40 25 Q60.5 25 60.5 39 L61.5 52 Q61.5 66 40 66 Q18.5 66 18.5 52 Z" fill="#fff5e4" stroke="#d9aa73" stroke-width="1.6"/>` +
+        `<path d="M22.5 29 Q40 24 57.5 29 Q60.5 34 58.8 40 Q49 34.5 40 35.5 Q31 34.5 21.2 40 Q19.5 34 22.5 29 Z" fill="#ee9d40" opacity="0.82"/>` +
+        `<ellipse cx="29.5" cy="31.5" rx="7.8" ry="3.4" fill="#d17722" opacity="0.58"/>` +
+        `<ellipse cx="50.5" cy="32" rx="8.4" ry="3.6" fill="#c46a1c" opacity="0.56"/>` +
+        `<path d="M22 60 Q40 65.5 58 60" stroke="#e4a964" stroke-width="3.2" fill="none" opacity="0.45" stroke-linecap="round"/>` +
+        `<ellipse cx="31" cy="49.5" rx="2.6" ry="2.4" fill="#5e361e"/>` +
+        `<ellipse cx="49" cy="49.8" rx="3.0" ry="1.8" fill="#5e361e"/>` +
+        `<path d="M36.2 53 Q40 56.8 43.8 53" stroke="#5e361e" stroke-width="2.1" fill="none" stroke-linecap="round"/>` +
+        `<ellipse cx="25" cy="53" rx="4.2" ry="2.4" fill="#ff8f9e" opacity="0.64"/>` +
+        `<ellipse cx="55" cy="53" rx="4.2" ry="2.4" fill="#ff8f9e" opacity="0.64"/>` +
+        `<g transform="translate(42.5 21.5) rotate(10)">` +
+          `<ellipse cx="0" cy="-1.5" rx="6.2" ry="4.5" fill="#ff4d7a"/>` +
+          `<path d="M-9 3.5 L-10.5 -5.5 L-4.5 -1.5 L0 -8.5 L4.5 -1.5 L10.5 -5.5 L9 3.5 Z" fill="#ffdf6b" stroke="#cf8e16" stroke-width="1.1" stroke-linejoin="round"/>` +
+          `<circle cx="-10.5" cy="-6.2" r="1.7" fill="#ffffff"/>` +
+          `<circle cx="0" cy="-9.2" r="2.0" fill="#ffffff"/>` +
+          `<circle cx="10.5" cy="-6.2" r="1.7" fill="#ffffff"/>` +
+          `<circle cx="0" cy="0.6" r="2.0" fill="#ff4d7a"/>` +
         `</g>` +
-        `<path d="M12 29 L13.1 31.4 L15.5 32.5 L13.1 33.6 L12 36 L10.9 33.6 L8.5 32.5 L10.9 31.4 Z" fill="#fbbf24"/>` +
-        `<path d="M68 25 L69.2 27.6 L71.8 28.8 L69.2 30 L68 32.6 L66.8 30 L64.2 28.8 L66.8 27.6 Z" fill="#fbbf24"/>` +
+        `<path d="M12.5 28 L13.6 30.4 L16 31.5 L13.6 32.6 L12.5 35 L11.4 32.6 L9 31.5 L11.4 30.4 Z" fill="#fbbf24"/>` +
+        `<path d="M67.5 24 L68.7 26.6 L71.3 27.8 L68.7 29 L67.5 31.6 L66.3 29 L63.7 27.8 L66.3 26.6 Z" fill="#fbbf24"/>` +
         `</g>`;
     case 'jelly':
       return `<g>` +
@@ -10280,7 +10299,7 @@ window.Game.getWardrobeItemThumbUrl = function (category, itemId, opts) {
   opts = opts || {};
   const hair = opts.hairHex || '#6d4838';
   const skin = opts.skinHex || '#fff2e6';
-  const key = `v772_wardrobe|${category}|${itemId}|${hair}|${skin}`;
+  const key = `v773_wardrobe|${category}|${itemId}|${hair}|${skin}`;
   if (_wardrobeThumbCache.has(key)) return _wardrobeThumbCache.get(key);
   // 눈·이목구비 썸네일은 실제 캐릭터 얼굴 그리기 함수로 그대로 렌더링해 미리보기와 실제 모습이 100% 일치
   if (category === 'eyeStyle' && typeof document !== 'undefined') {
