@@ -538,39 +538,6 @@
     return out;
   }
 
-  function sanitizeNetSanctuarySnapshot(snap) {
-    if (!snap || typeof snap !== 'object' || !snap.isMember) return null;
-    var rawOwnerName = String(snap.ownerName || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 16);
-    if (!rawOwnerName) return null;
-    var ownerName = G.ChatFilter ? G.ChatFilter.cleanName(rawOwnerName, '윤슬다이버', 16) : rawOwnerName;
-    var decors = Array.isArray(snap.decors)
-      ? snap.decors.slice(0, 30).map(function (d) {
-          if (!d || typeof d !== 'object') return null;
-          var t = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
-          if (!t) return null;
-          return {
-            id: String(d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
-            type: t,
-            x: round2(d.x),
-            z: round2(d.z),
-            rotY: round2(d.rotY)
-          };
-        }).filter(Boolean)
-      : [];
-    var fishes = Array.isArray(snap.fishes)
-      ? snap.fishes.slice(0, 10).map(sanitizeNetCustomFish).filter(Boolean)
-      : [];
-    return {
-      ownerId: String(snap.ownerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
-      ownerName: ownerName,
-      isMember: true,
-      cheers: Math.max(0, Math.min(999999, Math.floor(Number(snap.cheers) || 0))),
-      decors: decors,
-      fishes: fishes,
-      updatedAt: Number(snap.updatedAt) || Date.now()
-    };
-  }
-
   function pickCharacterNetConfig(cfg) {
     var src = cfg || {};
     var out = {
@@ -2671,34 +2638,6 @@
       t: 'shell_like',
       id: String(shellId),
       liked: liked !== false
-    });
-  };
-
-  MulseomOnlineClient.prototype.adminManageShells = function (password, action, shellId, customBaseUrl, extraBody) {
-    var base = String(customBaseUrl || this.httpBaseUrl || '').replace(/\/+$/, '');
-    if (!base) {
-      return Promise.reject(new Error(t('chat.admin_no_url', '실시간 서버 주소가 설정되지 않았어요.')));
-    }
-    var url = base + '/admin/shells';
-    var payload = Object.assign({
-      room: this.room || 'island-1',
-      action: action || 'list',
-      id: shellId || ''
-    }, extraBody || {});
-    return fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + String(password || '').trim()
-      },
-      body: JSON.stringify(payload)
-    }).then(function (res) {
-      return res.json().then(function (data) {
-        if (!res.ok || !data || !data.ok) {
-          throw new Error((data && data.error) || t('chat.admin_req_fail', '요청을 처리하지 못했어요.'));
-        }
-        return data;
-      });
     });
   };
 

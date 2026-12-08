@@ -1941,12 +1941,6 @@ class OceanSoundEngine {
     });
   }
 
-  _create3DPanner() {
-    return null;
-  }
-
-  _setPannerPos() {}
-
   setHotSpringPosition(xOrObj, y, z) {
     let hx = xOrObj;
     let hy = y;
@@ -2259,10 +2253,6 @@ class OceanSoundEngine {
       this.setCampfireVolume(this._prevCampfireVolBeforeMute || 0.40, true);
     }
     return this.campfireMuted;
-  }
-
-  toggleCampfireMuted() {
-    return this.setCampfireMuted(!this.campfireMuted);
   }
 
   // =========================================================================
@@ -2795,10 +2785,6 @@ class OceanSoundEngine {
       this.setMusicBoxVolume(this._prevMusicBoxVolBeforeMute || 0.52, true);
     }
     return this.musicBoxMuted;
-  }
-
-  toggleMusicBoxMuted() {
-    return this.setMusicBoxMuted(!this.musicBoxMuted);
   }
 
   _clearUnderwaterAmbientIdleTimer() {
@@ -4428,10 +4414,6 @@ class OceanSoundEngine {
     }
   }
 
-  setUnderwater(underwater) {
-    this.setWaterMode(underwater ? 'underwater' : 'land', this.depthRatio);
-  }
-
   _connectToBusWithPan(node, targetBus, pan = 0, worldPos = null) {
     if (!targetBus || !this.ctx) return;
     let finalPan = Number.isFinite(Number(pan)) ? Number(pan) : 0;
@@ -4653,14 +4635,6 @@ class OceanSoundEngine {
       this.surfaceLapTimer = setTimeout(loop, delayMs);
     };
     this.surfaceLapTimer = setTimeout(loop, 1200);
-  }
-
-  // 물속 명상 싱잉볼 소리 비활성화 (사용자 요청으로 모든 공간에서 싱잉볼 제거)
-  _scheduleSingingBowl() {
-    if (this.bowlTimer) {
-      clearTimeout(this.bowlTimer);
-      this.bowlTimer = null;
-    }
   }
 
   _playSingingBowlTone() {
@@ -5354,124 +5328,8 @@ class OceanSoundEngine {
     }
   }
 
-  playTimerComplete(isSleepMode = false) {
-    if (!this.ctx || !this.enabled) return;
-    if (isSleepMode && this.masterGain) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-      this.masterGain.gain.linearRampToValueAtTime(0.14, now + 3.5);
-      return;
-    }
-    this._playSingingBowlTone(243.0, 0.038);
-    setTimeout(() => this.playBubbleRing(), 280);
-  }
-
   setSecretSpotAudio(spotId) {
     this.currentSpotId = null;
-  }
-  // 채팅 4종 캐릭터 동작(손인사·하트·만세·율동)마다 완전히 다른 전용 효과음 합성!
-  playEmoteEffect(emoteType = 'wave', worldPos = null) {
-    if (!this.ensureReady()) return;
-    const t0 = this.ctx.currentTime;
-
-    if (emoteType === 'wave') {
-      // [1. 손인사 👋]: 맑고 반가운 투톤 아쿠아 벨(E5 -> B5) + 청량한 물방울 인사음
-      this._playWarmChimeNote(659.25, 0.052, 0.34, -0.12, this.sfxBus, worldPos);
-      setTimeout(() => {
-        if (!this.ctx || !this.enabled) return;
-        this._playWarmChimeNote(987.77, 0.058, 0.44, 0.14, this.sfxBus, worldPos);
-        this.playSoftBubble(0.11, worldPos);
-      }, 135);
-      return;
-    }
-
-    if (emoteType === 'heart') {
-      // [2. 하트 💕]: 사랑스러운 로맨틱 하프 아르페지오(F4-A4-C5-E5-A5) + 귀여운 하트 뿅 피치 업!
-      const notes = [349.23, 440.00, 523.25, 659.25, 880.00];
-      notes.forEach((freq, idx) => {
-        setTimeout(() => {
-          if (!this.ctx || !this.enabled) return;
-          this._playWarmChimeNote(freq, 0.046, 0.52, (idx - 2) * 0.14, this.sfxBus, worldPos);
-        }, idx * 72);
-      });
-      setTimeout(() => {
-        if (!this.ctx || !this.enabled) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        const t = this.ctx.currentTime;
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(520, t);
-        osc.frequency.exponentialRampToValueAtTime(1180, t + 0.16);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.065, t + 0.025);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-        osc.connect(g);
-        this._connectToBusWithPan(g, this.sfxBus, 0, worldPos);
-        osc.start(t);
-        osc.stop(t + 0.24);
-      }, 360);
-      return;
-    }
-
-    if (emoteType === 'cheer') {
-      // [3. 만세 ✨]: 높이 점프하며 터지는 경쾌한 축포 벨 팡파르(C5-E5-G5-C6-E6) + 반짝이는 별빛 하모닉스!
-      const fanfare = [523.25, 659.25, 783.99, 1046.50, 1318.51];
-      fanfare.forEach((freq, idx) => {
-        const delay = idx < 3 ? idx * 55 : 210 + (idx - 3) * 85;
-        setTimeout(() => {
-          if (!this.ctx || !this.enabled) return;
-          this._playWarmChimeNote(freq, 0.056 - idx * 0.004, 0.62, (idx - 2) * 0.18, this.sfxBus, worldPos);
-        }, delay);
-      });
-      return;
-    }
-
-    if (emoteType === 'dance') {
-      // [4. 율동 🎵]: 통통 튀는 트로피컬 마림바·칼림바 6비트 리듬 멜로디!
-      const groove = [
-        { f: 392.00, ms: 0, pan: -0.22 },
-        { f: 493.88, ms: 145, pan: 0.22 },
-        { f: 587.33, ms: 290, pan: -0.18 },
-        { f: 783.99, ms: 435, pan: 0.20 },
-        { f: 659.25, ms: 620, pan: -0.14 },
-        { f: 783.99, ms: 780, pan: 0.14 }
-      ];
-      groove.forEach(step => {
-        setTimeout(() => {
-          if (!this.ctx || !this.enabled) return;
-          const osc = this.ctx.createOscillator();
-          const osc2 = this.ctx.createOscillator();
-          const lpf = this.ctx.createBiquadFilter();
-          const g = this.ctx.createGain();
-          const t = this.ctx.currentTime;
-          osc.type = 'triangle';
-          osc2.type = 'sine';
-          osc.frequency.setValueAtTime(step.f, t);
-          osc2.frequency.setValueAtTime(step.f * 2.0, t);
-          lpf.type = 'lowpass';
-          lpf.frequency.setValueAtTime(step.f * 3.6, t);
-          lpf.frequency.exponentialRampToValueAtTime(step.f * 1.2, t + 0.18);
-          g.gain.setValueAtTime(0.001, t);
-          g.gain.linearRampToValueAtTime(0.062, t + 0.012);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-          const g2 = this.ctx.createGain();
-          g2.gain.value = 0.22;
-          osc.connect(lpf);
-          osc2.connect(g2);
-          g2.connect(lpf);
-          lpf.connect(g);
-          this._connectToBusWithPan(g, this.sfxBus, step.pan, worldPos);
-          osc.start(t);
-          osc2.start(t);
-          osc.stop(t + 0.26);
-          osc2.stop(t + 0.26);
-        }, step.ms);
-      });
-      return;
-    }
-
-    this.playBubbleRing(worldPos);
   }
 
   playAffinityGain(isMaxComplete = false, worldPos = null) {
@@ -5652,9 +5510,6 @@ class OceanSoundEngine {
     const f = notes[Math.floor(Math.random() * notes.length)];
     this._playWarmChimeNote(f, 0.016 * gainScale, 0.72, pan, this.sfxBus);
   }
-
-  // 별똥별 주기적 쉬머(도로롱) 소리 비활성화
-  playShootingStarShimmer() {}
 
   // =========================================================================
   // [3순위 손맛] 대왕 해파리 트램펄린 1~10단 전용 효과음 세트
@@ -6216,11 +6071,6 @@ class OceanSoundEngine {
     this._ensureStoneSkipBuffer('end', 'assets/stone_skip_end.m4a?v=600');
   }
 
-  // 심해 해파리꽃 개화 사운드 비활성화 (무음 유지)
-  _ensureAbyssJellyBloomBuffer() {
-    return Promise.resolve(null);
-  }
-
   // 1~8연타는 C5 -> E6 오음계를 차곡차곡 오르고, 9연타 이상의 고연타는 상단 맑은 음역(G5 ~ G6)을 순환해 귀 시림 방지
   _getStoneSkipRateForCombo(combo) {
     const c = Math.max(1, Math.floor(Number(combo) || 1));
@@ -6325,9 +6175,6 @@ class OceanSoundEngine {
       }, idx * 82);
     });
   }
-
-  // 심해 해파리꽃 산호수 개화 사운드 비활성화 (무음 시각 연출만 유지)
-  playAbyssJellyBloom() {}
 
   _ensureRideSplashBuffer(kind, assetUrl) {
     const isLand = kind === 'land';

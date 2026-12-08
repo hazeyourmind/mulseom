@@ -672,37 +672,6 @@ function sanitizeCustomFishCfg(cf) {
   };
 }
 
-function sanitizeSanctuarySnapshotCfg(snap) {
-  if (!snap || typeof snap !== 'object' || !snap.isMember) return null;
-  const ownerName = sanitizeName(snap.ownerName);
-  const decors = Array.isArray(snap.decors)
-    ? snap.decors.slice(0, 30).map(d => {
-        if (!d || typeof d !== 'object') return null;
-        const type = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28);
-        if (!type) return null;
-        return {
-          id: String(d.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32),
-          type,
-          x: clampNum(d.x, -40, 40, 0),
-          z: clampNum(d.z, -40, 40, 10),
-          rotY: clampNum(d.rotY, -6.5, 6.5, 0)
-        };
-      }).filter(Boolean)
-    : [];
-  const fishes = Array.isArray(snap.fishes)
-    ? snap.fishes.slice(0, 5).map(sanitizeCustomFishCfg).filter(Boolean)
-    : [];
-  return {
-    ownerId: String(snap.ownerId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
-    ownerName,
-    isMember: true,
-    cheers: Math.max(0, Math.min(999999, Math.floor(Number(snap.cheers) || 0))),
-    decors,
-    fishes,
-    updatedAt: Date.now()
-  };
-}
-
 function sanitizeCfg(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;

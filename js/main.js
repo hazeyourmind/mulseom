@@ -1520,7 +1520,6 @@ class OceanMetaverseApp {
     this._setupSpotsAndObserveUI();
     this._setupTodaySeaCardUI();
     this._setupShellMessageAndFriendsUI();
-    this._setupAdminShellModerationUI();
     this._setupIdleBreathListeners();
     this._setupBookFilterTabs();
     this._updateBookBadge();
@@ -1958,10 +1957,6 @@ class OceanMetaverseApp {
     }, delayMs);
   }
 
-  _prewarmUnderwaterGPU() {
-    this._scheduleBackgroundUnderwaterPrewarm(350);
-  }
-
   _startBookThumbnailPrewarm(delayMs = 800) {
     if (this._bookThumbPrewarmTimer) {
       clearTimeout(this._bookThumbPrewarmTimer);
@@ -2285,11 +2280,6 @@ class OceanMetaverseApp {
       this._hiddenShellIds = new Set();
     }
     return this._hiddenShellIds;
-  }
-
-  _readSharedUnreadMessageShells() {
-    // 사람들이 직접 떨어트리고 주운 조개만 실시간 서버를 통해 환경에 반영
-    return [];
   }
 
   _syncSharedUnreadMessageShellsFromWorld() {
@@ -4375,12 +4365,6 @@ class OceanMetaverseApp {
     this.setSanctuaryDecorateMode(false, showNotice, true);
   }
 
-  toggleSanctuaryEditMode(forceState = null, showNotice = true) {
-    if (this.currentSanctuaryMode === 'public' && !this._canEditMainPublicBeach()) return;
-    const target = typeof forceState === 'boolean' ? forceState : !this.isSanctuaryDecorating;
-    this.setSanctuaryDecorateMode(target, showNotice, false);
-  }
-
   toggleSanctuaryDecorateMode(showNotice = true) {
     if (this.currentSanctuaryMode === 'public' && !this._canEditMainPublicBeach()) return;
     this.setSanctuaryDecorateMode(!this.isSanctuaryDecorating, showNotice, false);
@@ -5849,36 +5833,6 @@ class OceanMetaverseApp {
     if (bar) bar.classList.add('hidden');
   }
 
-  selectHotSpringSeatForMove(seat) {
-    if (typeof seat === 'number' && this.world && this.world.hotSpring && this.world.hotSpring.seats) {
-      seat = this.world.hotSpring.seats[seat];
-    }
-    this.clearPendingHotSpringSeat();
-    if (!seat || this.activeSpace !== 'public') return;
-    const dalsuSeatIdx = this.world && this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex)
-      ? this.world.dalsuMerchant.seatIndex
-      : 0;
-    if (seat.index === dalsuSeatIdx) {
-      const sched = typeof this._getDalsuScheduleStatus === 'function' ? this._getDalsuScheduleStatus() : null;
-      if (typeof this._handleDalsuMerchantClick === 'function') {
-        this._handleDalsuMerchantClick(sched && sched.isActive ? 'otter' : 'sleeping');
-      }
-      return;
-    }
-    if (this.isPlayerResting && !this.restingAtSanctuary && this.currentHotSpringSeatIndex === seat.index) {
-      return;
-    }
-    const occNpcByIndex = this.npcs.find(n => n.restSeat && n.restSeat.index === seat.index);
-    const occ = this._findSeatOccupantAt(seat.worldX, seat.worldZ, 0.78) ||
-      (occNpcByIndex ? { name: (occNpcByIndex.cfg && occNpcByIndex.cfg.name) || mulseomT('common.diver_fallback', null, '다이버'), npc: occNpcByIndex, isNpc: true } : null);
-    if (occ) {
-      this.sound.playPop();
-      this.showToast('🔥', mulseomT('hud.seat_occupied_title', { name: occ.name }, `${occ.name}님이 쉬고 있는 자리예요`), mulseomT('hud.seat_occupied_campfire_desc', null, '비어 있는 다른 의자를 눌러보세요!'));
-      return;
-    }
-    this.sitAtHotSpringShelter(seat);
-  }
-
   moveToHotSpringSeat(seat) {
     if (!seat) return;
     this.clearPendingHotSpringSeat();
@@ -6850,7 +6804,7 @@ class OceanMetaverseApp {
     this.closeCreatureObservePanel();
     this.closeDiverCardPopover();
     this.clearPendingHotSpringSeat();
-    ['book-modal', 'sanctuary-modal', 'admin-shell-modal', 'spots-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['book-modal', 'spots-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -7365,37 +7319,6 @@ class OceanMetaverseApp {
       const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
       this.showToast('', mulseomT('mood.cycle_manual_toast', { short: shortName }, `${shortName} 시간대로 변경했어요 (내 화면에만 적용)`), '');
     }
-  }
-
-  setOceanMoodMode(mode = 'auto') {
-    if (!this.sound.ctx) {
-      this.sound.init();
-      this.sound.setWaterMode(this.waterState, Math.min(1, Math.abs(this.playerPos ? this.playerPos.y : 0) / 28));
-      this._syncSoundButton();
-    }
-    this.sound.playSoftBubble(0.05);
-
-    const kstInfo = this._getKoreaTimeMoodInfo();
-    if (mode === 'auto') {
-      this.autoKoreaTimeMood = true;
-      this.manualMoodStepCount = 0;
-      this._applyMoodState(kstInfo.index, false, kstInfo);
-      const mood = OCEAN_MOODS[kstInfo.index];
-      const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
-      const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
-      this.showToast('', mulseomT('mood.cycle_auto_toast', { time: kstInfo.timeStr, short: shortName }, `현재 시간(${kstInfo.timeStr} · ${shortName}) 자동 맞춤으로 돌아왔어요`), '');
-      return;
-    }
-
-    const targetIdx = OCEAN_MOODS.findIndex(m => m && m.id === mode);
-    if (targetIdx < 0) return;
-    this.autoKoreaTimeMood = false;
-    this.manualMoodStepCount = (this.manualMoodStepCount || 0) + 1;
-    this._applyMoodState(targetIdx, false, kstInfo);
-    const mood = OCEAN_MOODS[targetIdx];
-    const fallbackShort = mood.id === 'sunset' ? '노을' : (mood.id === 'moonlight' ? '밤' : '낮');
-    const shortName = mulseomT('mood.short_' + mood.id, fallbackShort);
-    this.showToast('', mulseomT('mood.cycle_manual_toast', { short: shortName }, `${shortName} 시간대로 변경했어요 (내 화면에만 적용)`), '');
   }
 
   takeSnapshotPhoto() {
@@ -15405,11 +15328,6 @@ class OceanMetaverseApp {
     }
   }
 
-  _getTodayDateKey() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
   addTreasure(kind, amount = 1, silent = false) {
     const targetKind = 'starsand';
     if (!this.treasures[targetKind] && this.treasures[targetKind] !== 0) {
@@ -15801,7 +15719,7 @@ class OceanMetaverseApp {
 
     const skipTransition = Boolean(opts && opts.instant);
     const performEnter = () => {
-      ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+      ['spots-modal', 'book-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'abyss-enter-confirm-modal', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -16047,7 +15965,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
 
     const sc = this.world.sanctuary;
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['spots-modal', 'book-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'abyss-enter-confirm-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -17872,18 +17790,6 @@ class OceanMetaverseApp {
     const d = (sched && sched.dateKey) ? sched.dateKey : this._getKstDateInfo().key;
     const s = (sched && sched.slotKey) ? sched.slotKey : 'dev_preview';
     return `${d}_${s}`;
-  }
-
-  _hasSeenDalsuIntroForSlot(sched) {
-    const slotToken = this._getDalsuIntroSeenStorageKey(sched);
-    if (this._dalsuIntroSeenKeyCache === slotToken) return true;
-    try {
-      if (localStorage.getItem('mulseom_mochi_intro_seen_v1') === slotToken) {
-        this._dalsuIntroSeenKeyCache = slotToken;
-        return true;
-      }
-    } catch (e) {}
-    return false;
   }
 
   _markDalsuIntroSeen(sched) {
@@ -20940,39 +20846,6 @@ class OceanMetaverseApp {
     ];
   }
 
-  _applyMochiQuizBubbleCardStyle(bubble) {
-    if (!bubble || !bubble.style) return;
-    bubble.style.cssText =
-      'pointer-events:auto;' +
-      'min-width:255px;' +
-      'max-width:min(315px, 88vw);' +
-      'padding:12px 14px;' +
-      'border-radius:18px;' +
-      'background:rgba(15, 29, 48, 0.94);' +
-      'border:1.5px solid rgba(253, 224, 71, 0.65);' +
-      'box-shadow:0 10px 28px rgba(0, 0, 0, 0.45);' +
-      'color:#f8fafc;' +
-      'font-size:13px;' +
-      'line-height:1.45;' +
-      'white-space:normal;' +
-      'word-break:keep-all;' +
-      'text-align:left;' +
-      'display:block;';
-    bubble.style.pointerEvents = 'auto';
-    bubble.style.display = 'block';
-  }
-
-  _bindMochiBubbleStopPropagation(bubble) {
-    if (!bubble || bubble._mochiStopPropBound || typeof bubble.addEventListener !== 'function') return;
-    bubble._mochiStopPropBound = true;
-    const stopOnly = (e) => {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-    };
-    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evName) => {
-      bubble.addEventListener(evName, stopOnly);
-    });
-  }
-
   _bindMochiNpcDialogOnce() {
     if (this._mochiNpcDialogBound) return;
     const dialog = typeof document !== 'undefined' ? document.getElementById('mochi-npc-dialog') : null;
@@ -21503,10 +21376,6 @@ class OceanMetaverseApp {
         clearInterval(waitTimer);
       }
     }, 120);
-  }
-
-  openMulseomNewsModal() {
-    this.openAccountModal('news', true);
   }
 
   _syncProfileShellInboxBtn() {
@@ -23078,10 +22947,6 @@ class OceanMetaverseApp {
       'seal', 'sealion'
     ]);
     return rideableShapes.has(sh);
-  }
-
-  _getCreatureMountPose(c) {
-    return this._getCreatureRideProfile(c);
   }
 
   _getCreatureRideProfile(c) {
@@ -25002,8 +24867,6 @@ class OceanMetaverseApp {
       '.panel-body',
       '.spots-scroll-area',
       '.mixer-sliders',
-      '.timer-body',
-      '.admin-shell-list',
       '.sanct-custom-options-scroll',
       '.ms-lb-list',
       '.ms-fish-picker'
@@ -28773,8 +28636,6 @@ class OceanMetaverseApp {
     this.openShellReadModal(pickedShell);
   }
 
-  openShellPickupConfirmModal(_pickedShell) {}
-
   closeShellPickupConfirmModal(_playSound = true) {
     this.pendingPickupShell = null;
   }
@@ -30647,487 +30508,6 @@ class OceanMetaverseApp {
     this.showToast('🚨', mulseomT('shell.reported_toast', null, '신고 접수 · 내 화면에서 숨겼어요'), '');
   }
 
-  _setupAdminShellModerationUI() {
-    const openBtn = document.getElementById('open-admin-shells-btn');
-    const modal = document.getElementById('admin-shell-modal');
-    if (openBtn) {
-      openBtn.remove();
-    }
-    if (modal) {
-      modal.classList.add('hidden');
-      modal.hidden = true;
-    }
-  }
-
-  _switchAdminMainSection(section) {
-    this._adminActiveSection = section === 'letters' ? 'letters' : 'stats';
-    const statsPanel = document.getElementById('admin-stats-panel');
-    const listEl = document.getElementById('admin-shell-list');
-    const resetBtn = document.getElementById('admin-reset-visitors-btn');
-    const clearBtn = document.getElementById('admin-clear-reported-btn');
-    const tabBtns = document.querySelectorAll('#admin-main-tabs .admin-main-tab-btn[data-admin-section]');
-
-    tabBtns.forEach(b => {
-      b.classList.toggle('active', b.getAttribute('data-admin-section') === this._adminActiveSection);
-    });
-
-    if (statsPanel) {
-      statsPanel.classList.toggle('hidden', this._adminActiveSection !== 'stats');
-    }
-    if (listEl) {
-      listEl.classList.toggle('hidden', this._adminActiveSection !== 'letters');
-    }
-    if (resetBtn) {
-      resetBtn.classList.toggle('hidden', !(this._adminLoadedOnce && this._adminActiveSection === 'stats'));
-    }
-    if (clearBtn) {
-      clearBtn.classList.toggle('hidden', !(this._adminLoadedOnce && this._adminActiveSection === 'letters' && this._adminReportedCount > 0));
-    }
-  }
-
-  _formatStayDurationKo(rawSec) {
-    const sec = Math.max(0, Math.round(Number(rawSec) || 0));
-    if (sec <= 0) return '1분 미만';
-    if (sec < 60) return `${sec}초`;
-    if (sec < 3600) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return s > 0 ? `${m}분 ${s}초` : `${m}분`;
-    }
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
-  }
-
-  _getAdminTargetBaseUrl() {
-    // 개발계에서도 항상 운영계(mulseom-realtime) 방문자 집계 및 편지 DB를 직접 조회·관리
-    return 'https://mulseom-realtime.hazeyourmind.workers.dev';
-  }
-
-  _loadAdminShellList() {
-    const pwInput = document.getElementById('admin-pw-input');
-    const listEl = document.getElementById('admin-shell-list');
-    const statusEl = document.getElementById('admin-shell-status');
-    const clearBtn = document.getElementById('admin-clear-reported-btn');
-    const resetBtn = document.getElementById('admin-reset-visitors-btn');
-    const mainTabs = document.getElementById('admin-main-tabs');
-    if (!pwInput || !listEl) return;
-
-    const pw = pwInput.value.trim();
-    if (!pw) {
-      this.showToast('🔒', '운영자 비밀번호를 입력해 주세요', '');
-      pwInput.focus();
-      return;
-    }
-    if (!this.online || typeof this.online.adminManageShells !== 'function') {
-      this.showToast('🫧', '실시간 서버에 연결 중이에요', '');
-      return;
-    }
-
-    if (statusEl) statusEl.textContent = '운영계 방문자·머문시간 집계 및 편지 목록을 불러오는 중...';
-    this.online.adminManageShells(pw, 'list', '', this._getAdminTargetBaseUrl())
-      .then(data => {
-        try {
-          sessionStorage.setItem('mulseom_admin_pw', pw);
-        } catch (e) {
-          // 무시
-        }
-        this._adminLoadedOnce = true;
-        if (mainTabs) mainTabs.classList.remove('hidden');
-        this._lastAdminStatsData = { stats: data.stats, rootData: data };
-        this._renderAdminStatsPanel(data.stats, data);
-        const items = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
-        this._renderAdminShellItems(items);
-        this._switchAdminMainSection(this._adminActiveSection || 'stats');
-      })
-      .catch(err => {
-        this._adminLoadedOnce = false;
-        if (clearBtn) clearBtn.classList.add('hidden');
-        if (resetBtn) resetBtn.classList.add('hidden');
-        if (mainTabs) mainTabs.classList.add('hidden');
-        if (statusEl) statusEl.textContent = (err && err.message) || '인증에 실패했어요.';
-        this.showToast('🔒', (err && err.message) || '비밀번호를 확인해 주세요', '');
-      });
-  }
-
-  _runAdminShellAction(action, shellId, extraBody) {
-    const pwInput = document.getElementById('admin-pw-input');
-    const pw = pwInput ? pwInput.value.trim() : '';
-    if (!pw || !this.online || typeof this.online.adminManageShells !== 'function') return;
-
-    this.online.adminManageShells(pw, action, shellId, this._getAdminTargetBaseUrl(), extraBody)
-      .then(data => {
-        const list = Array.isArray(data.shells) ? data.shells : (Array.isArray(data.letters) ? data.letters : []);
-        if ((action === 'hide' || action === 'delete') && shellId && this.world) {
-          const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
-          if (target) this.world.pickupShellItem(target);
-        } else if (action === 'clear_reported' && this.world) {
-          const aliveIds = new Set(list.filter(s => !s.hidden).map(s => s.id));
-          const toRemove = (this.world.droppedShells || []).filter(s => s && s.message && !s.isSeedVisitor && !aliveIds.has(s.id));
-          toRemove.forEach(s => this.world.pickupShellItem(s));
-        } else if (action === 'reset_visitors') {
-          const liveNow = Math.max(1, Number(this.liveOnlineCount) || 1);
-          this.todayVisitorCount = liveNow;
-          if (typeof this._renderLivePresenceCounts === 'function') {
-            this._renderLivePresenceCounts();
-          }
-        }
-        this._lastAdminStatsData = { stats: data.stats, rootData: data };
-        this._renderAdminStatsPanel(data.stats, data);
-        this._renderAdminShellItems(list);
-        this._switchAdminMainSection(this._adminActiveSection || 'stats');
-        const msgMap = {
-          hide: '편지를 숨겼어요',
-          unhide: '편지 숨김을 해제했어요',
-          delete: '편지를 영구 삭제했어요',
-          clear_reported: '신고된 편지를 모두 삭제했어요',
-          reset_visitors: '오늘 방문자 수를 초기화했어요',
-          kick: '선택한 다이버를 강퇴했어요'
-        };
-        if (msgMap[action]) {
-          this.showToast('🛡️', msgMap[action], '');
-        }
-      })
-      .catch(err => {
-        this.showToast('🔒', (err && err.message) || '요청을 처리하지 못했어요', '');
-      });
-  }
-
-  _renderAdminStatsPanel(stats, rootData) {
-    const panel = document.getElementById('admin-stats-panel');
-    if (!panel) return;
-    if (!stats || !stats.dbBound) {
-      panel.innerHTML = `<div class="admin-empty-msg">통계 데이터를 불러오지 못했어요.</div>`;
-      return;
-    }
-    const byP = stats.byProvider || { kakao: 0, naver: 0, google: 0 };
-    const totalMembers = Number(stats.totalMembers) || 0;
-    const todayVisitors = Math.max(
-      Number(stats.todayVisitors) || 0,
-      Number(rootData && rootData.todayCount) || 0
-    );
-    const todayTotalStaySec = Number(stats.todayTotalStaySec) || 0;
-    const todayAvgStaySec = Number(stats.todayAvgStaySec) || (todayVisitors > 0 ? Math.round(todayTotalStaySec / todayVisitors) : 0);
-    const todayNew = Number(stats.todayNewMembers) || 0;
-    const todayActive = Number(stats.todayActiveMembers) || 0;
-    const onlineNow = Number(rootData && rootData.onlineCount) || 0;
-    const activeTab = this._adminStatViewTab || 'daily';
-
-    const dailySeries = Array.isArray(stats.dailySeries) ? stats.dailySeries.slice(0, 30) : [];
-    const dailyRowsHtml = dailySeries.map(r => {
-      const dStr = String(r.date || '');
-      const vis = Number(r.visitors) || 0;
-      const avgStay = vis > 0 ? this._formatStayDurationKo(r.avgStaySec) : '-';
-      const totStay = vis > 0 && Number(r.totalStaySec) > 0 ? this._formatStayDurationKo(r.totalStaySec) : '';
-      const nw = Number(r.newMembers) || 0;
-      const act = Number(r.activeMembers) || 0;
-      return `<tr>
-        <td>${dStr}</td>
-        <td class="num">${vis.toLocaleString('ko-KR')}명</td>
-        <td class="num">${avgStay}${totStay ? ` <span style="opacity:0.7;font-size:10px;">(총 ${totStay})</span>` : ''}</td>
-        <td class="num">${nw.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
-        <td class="num">${act.toLocaleString('ko-KR')}명</td>
-      </tr>`;
-    }).join('');
-
-    const myNetId = (this.online && this.online.myId) || '';
-    const myVisitPrefix = (this.online && this.online.visitToken) ? String(this.online.visitToken).slice(0, 8) : '';
-    const onlinePeers = Array.isArray(rootData && rootData.onlinePeers) ? rootData.onlinePeers : [];
-    const livePeersBarHtml = onlinePeers.length > 0
-      ? `<div style="margin:8px 0 10px;padding:8px 10px;border-radius:10px;background:rgba(15,40,62,0.55);border:1px solid rgba(125,211,252,0.22);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <span style="font-size:11px;font-weight:700;color:#7dd3fc;margin-right:4px;">🟢 실시간 접속 다이버 (${onlinePeers.length}명)</span>
-          ${onlinePeers.map(p => {
-            const pNick = String(p.name || '다이버').replace(/[<>&"']/g, '');
-            const chNum = String(p.room || 'island-1').replace('island-', '');
-            const isMe = (myNetId && p.id === myNetId) || (myVisitPrefix && p.visitToken === myVisitPrefix);
-            const meTag = isMe ? ` <span style="color:#fde68a;font-size:10px;font-weight:700;">(나)</span>` : '';
-            const kickBtn = isMe
-              ? ''
-              : `<button type="button" class="admin-kick-btn" data-kick-id="${String(p.id || '').replace(/[<>&"']/g, '')}" data-kick-name="${pNick}" style="margin-left:4px;padding:2px 6px;border-radius:6px;border:1px solid rgba(251,113,133,0.6);background:rgba(225,29,72,0.28);color:#fecdd3;font-size:10px;font-weight:700;cursor:pointer;">강퇴</button>`;
-            return `<span style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.08);font-size:11px;color:#f0f9ff;">[채널${chNum}] ${pNick}${meTag}${kickBtn}</span>`;
-          }).join('')}
-        </div>`
-      : '';
-
-    const recentVisitors = Array.isArray(stats.recentVisitors) ? stats.recentVisitors.slice(0, 50) : [];
-    const visitorRowsHtml = recentVisitors.length > 0
-      ? recentVisitors.map(v => {
-          const tStr = v.lastSeenAt
-            ? new Date(v.lastSeenAt + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ')
-            : String(v.dateKey || '-');
-          const nick = String(v.nickname || '바다 여행자').replace(/[<>&"']/g, '');
-          const isMe = Boolean(myVisitPrefix && v.visitToken === myVisitPrefix);
-          const meTag = isMe ? ` <span style="color:#fde68a;font-size:10px;font-weight:700;">(나)</span>` : '';
-          const badge = v.isMember
-            ? `<span style="color:#7dd3fc;font-size:10px;">회원</span>`
-            : `<span style="opacity:0.7;font-size:10px;">방문자</span>`;
-          const kickBtn = v.isOnline && !isMe
-            ? ` <button type="button" class="admin-kick-btn" data-kick-token="${String(v.visitToken || '').replace(/[<>&"']/g, '')}" data-kick-name="${nick}" style="padding:1px 6px;border-radius:6px;border:1px solid rgba(251,113,133,0.6);background:rgba(225,29,72,0.28);color:#fecdd3;font-size:10px;font-weight:700;cursor:pointer;">강퇴</button>`
-            : '';
-          const liveBadge = v.isOnline
-            ? ` <span style="color:#34d399;font-size:10px;font-weight:700;">●접속중</span>${kickBtn}`
-            : '';
-          const stayStr = this._formatStayDurationKo(v.staySec);
-          return `<tr>
-            <td>${tStr}</td>
-            <td>${nick}${meTag} ${badge}${liveBadge}</td>
-            <td class="num">${stayStr}</td>
-          </tr>`;
-        }).join('')
-      : `<tr><td colspan="3" style="text-align:center;opacity:0.75;padding:8px;">아직 집계된 방문 기록이 없어요</td></tr>`;
-
-    const monthlySeries = Array.isArray(stats.monthlySeries) ? stats.monthlySeries : [];
-    const monthlyRowsHtml = monthlySeries.map(r => {
-      const mStr = String(r.month || '');
-      const vis = Number(r.visitors) || 0;
-      const uniq = Number(r.uniqueVisitors) || 0;
-      const avgStay = vis > 0 ? this._formatStayDurationKo(r.avgStaySec) : '-';
-      const nw = Number(r.newMembers) || 0;
-      const act = Number(r.activeMembers) || 0;
-      return `<tr>
-        <td>${mStr}</td>
-        <td class="num">${vis.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(순 ${uniq})</span></td>
-        <td class="num">${avgStay}</td>
-        <td class="num">${nw.toLocaleString('ko-KR')}명 <span style="opacity:0.72;font-size:10px;">(카${r.kakaoNew || 0}·네${r.naverNew || 0}·구${r.googleNew || 0})</span></td>
-        <td class="num">${act.toLocaleString('ko-KR')}회</td>
-      </tr>`;
-    }).join('');
-
-    const recentUsers = Array.isArray(stats.recentUsers) ? stats.recentUsers.slice(0, 30) : [];
-    const userRowsHtml = recentUsers.length > 0
-      ? recentUsers.map(u => {
-          const dt = u.createdAt ? new Date(u.createdAt + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') : '-';
-          const nick = String(u.nickname || '별명 미설정').replace(/[<>&"']/g, '');
-          const pLabel = String(u.providerLabel || u.provider || '').replace(/[<>&"']/g, '');
-          return `<tr>
-            <td>${nick}</td>
-            <td>${pLabel}</td>
-            <td class="num">${dt}</td>
-          </tr>`;
-        }).join('')
-      : `<tr><td colspan="3" style="text-align:center;opacity:0.75;padding:8px;">아직 가입한 소셜 회원이 없어요</td></tr>`;
-
-    let detailTableHtml = '';
-    if (activeTab === 'visitors') {
-      detailTableHtml = `
-        <div class="admin-sub-title">⏱️ 최근 방문자별 머문시간 기록 (최신 50건, KST)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>최근 접속(월-일 시:분)</th><th>다이버 별명 · 구분</th><th class="num">머문 시간</th></tr>
-          </thead>
-          <tbody>${visitorRowsHtml}</tbody>
-        </table>
-      `;
-    } else if (activeTab === 'monthly') {
-      detailTableHtml = `
-        <div class="admin-sub-title">🗓️ 월별 누적 방문자 · 머문시간 · 가입 통계 (최근 12개월)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>년-월</th><th class="num">월간 방문(순방문)</th><th class="num">평균 머문시간</th><th class="num">신규 가입</th><th class="num">로그인</th></tr>
-          </thead>
-          <tbody>${monthlyRowsHtml}</tbody>
-        </table>
-      `;
-    } else if (activeTab === 'users') {
-      detailTableHtml = `
-        <div class="admin-sub-title">👥 가입 회원 목록 (최신 30명)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>별명</th><th>소셜</th><th class="num">가입일시(KST)</th></tr>
-          </thead>
-          <tbody>${userRowsHtml}</tbody>
-        </table>
-      `;
-    } else {
-      detailTableHtml = `
-        <div class="admin-sub-title">📅 일별 방문자 · 머문시간 · 가입 통계 (최근 30일, KST)</div>
-        <table class="admin-mini-table">
-          <thead>
-            <tr><th>날짜</th><th class="num">방문자</th><th class="num">머문시간(평균)</th><th class="num">신규 가입</th><th class="num">로그인</th></tr>
-          </thead>
-          <tbody>${dailyRowsHtml}</tbody>
-        </table>
-      `;
-    }
-
-    panel.innerHTML = `
-      <div class="admin-kpi-grid">
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">오늘 운영계 방문자</span>
-          <span class="admin-kpi-val">${todayVisitors.toLocaleString('ko-KR')}명</span>
-          <span class="admin-kpi-sub">현재 채널 실시간 접속 ${onlineNow}명</span>
-        </div>
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">오늘 평균 머문시간</span>
-          <span class="admin-kpi-val">${todayVisitors > 0 ? this._formatStayDurationKo(todayAvgStaySec) : '-'}</span>
-          <span class="admin-kpi-sub">오늘 총 체류 ${todayVisitors > 0 ? this._formatStayDurationKo(todayTotalStaySec) : '0분'}</span>
-        </div>
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">현재 총 회원 수</span>
-          <span class="admin-kpi-val">${totalMembers.toLocaleString('ko-KR')}명</span>
-          <span class="admin-kpi-sub">카카오 ${byP.kakao || 0} · 네이버 ${byP.naver || 0} · 구글 ${byP.google || 0}</span>
-        </div>
-        <div class="admin-kpi-box">
-          <span class="admin-kpi-label">오늘 가입 · 로그인(DAU)</span>
-          <span class="admin-kpi-val">신규 ${todayNew}명 · 접속 ${todayActive}명</span>
-          <span class="admin-kpi-sub">${stats.todayDate || ''} 기준</span>
-        </div>
-      </div>
-      ${livePeersBarHtml}
-      <div class="admin-stat-tabs">
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'daily' ? 'active' : ''}" data-stat-tab="daily">📅 일별 집계</button>
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'visitors' ? 'active' : ''}" data-stat-tab="visitors">⏱️ 머문시간 목록</button>
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'monthly' ? 'active' : ''}" data-stat-tab="monthly">🗓️ 월별 집계</button>
-        <button type="button" class="admin-stat-tab-btn title-font ${activeTab === 'users' ? 'active' : ''}" data-stat-tab="users">👥 가입 회원</button>
-      </div>
-      ${detailTableHtml}
-    `;
-
-    panel.querySelectorAll('.admin-stat-tab-btn[data-stat-tab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this._adminStatViewTab = btn.getAttribute('data-stat-tab') || 'daily';
-        this.sound.playPop();
-        if (this._lastAdminStatsData) {
-          this._renderAdminStatsPanel(this._lastAdminStatsData.stats, this._lastAdminStatsData.rootData);
-        }
-      });
-    });
-
-    panel.querySelectorAll('.admin-kick-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const kickId = btn.getAttribute('data-kick-id') || '';
-        const kickToken = btn.getAttribute('data-kick-token') || '';
-        const kickName = btn.getAttribute('data-kick-name') || '';
-        this.sound.playPop();
-        this._runAdminShellAction('kick', kickId, {
-          name: kickName,
-          visitToken: kickToken
-        });
-      });
-    });
-  }
-
-  _renderAdminShellItems(shells) {
-    const listEl = document.getElementById('admin-shell-list');
-    const statusEl = document.getElementById('admin-shell-status');
-    const clearBtn = document.getElementById('admin-clear-reported-btn');
-    const lettersTabBtn = document.getElementById('admin-tab-letters-btn');
-    if (!listEl) return;
-
-    const letters = (shells || []).filter(s => s && s.message);
-    letters.sort((a, b) => {
-      const ra = Number(a.reportCount) || 0;
-      const rb = Number(b.reportCount) || 0;
-      if (rb !== ra) return rb - ra;
-      return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
-    });
-
-    const reportedCount = letters.filter(s => (Number(s.reportCount) || 0) > 0).length;
-    this._adminReportedCount = reportedCount;
-    if (lettersTabBtn) {
-      lettersTabBtn.textContent = `🐚 조개편지 관리 (${letters.length}${reportedCount > 0 ? ' · 🚨' + reportedCount : ''})`;
-    }
-    if (statusEl) {
-      statusEl.textContent = `운영계 방문 집계 완료 · 현재 편지 ${letters.length}개 (신고 ${reportedCount}건)`;
-    }
-    if (clearBtn) {
-      clearBtn.classList.toggle('hidden', !(this._adminActiveSection === 'letters' && reportedCount > 0));
-    }
-
-    listEl.innerHTML = '';
-    if (letters.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'admin-empty-msg';
-      empty.textContent = '현재 해변에 남겨진 조개편지가 없어요.';
-      listEl.appendChild(empty);
-      return;
-    }
-
-    const reasonLabelMap = {
-      profanity: '욕설·비속어',
-      sexual: '음담패설·성희롱',
-      contact_ad: '연락처·광고',
-      harassment_spam: '혐오·도배'
-    };
-
-    letters.forEach(sh => {
-      const card = document.createElement('div');
-      const rCount = Number(sh.reportCount) || 0;
-      card.className = 'admin-shell-item' + (rCount > 0 ? ' is-reported' : '') + (sh.hidden ? ' is-hidden' : '');
-
-      const top = document.createElement('div');
-      top.className = 'admin-shell-top';
-
-      const authorEl = document.createElement('span');
-      authorEl.className = 'admin-shell-author';
-      authorEl.textContent = sh.author || '익명';
-
-      const badge = document.createElement('span');
-      if (rCount > 0) {
-        const rLabels = Array.isArray(sh.reasons)
-          ? Array.from(new Set(sh.reasons.map(r => reasonLabelMap[r] || r))).join(', ')
-          : '';
-        badge.className = 'admin-shell-badge reported';
-        badge.textContent = `🚨 신고 ${rCount}건${rLabels ? ' · ' + rLabels : ''}`;
-      } else if (sh.hidden) {
-        badge.className = 'admin-shell-badge hidden-state';
-        badge.textContent = '🙈 숨김 중';
-      } else {
-        badge.className = 'admin-shell-badge';
-        badge.textContent = '🌊 노출 중';
-      }
-
-      top.appendChild(authorEl);
-      top.appendChild(badge);
-
-      const body = document.createElement('div');
-      body.className = 'admin-shell-msg';
-      body.textContent = `“${sh.message || ''}”`;
-
-      const foot = document.createElement('div');
-      foot.className = 'admin-shell-foot';
-
-      const meta = document.createElement('span');
-      meta.className = 'admin-shell-time';
-      const remainH = Math.max(0, Math.ceil(((Number(sh.expiresAt) || 0) - Date.now()) / 3600000));
-      meta.textContent = `약 ${remainH}시간 남음`;
-
-      const actions = document.createElement('div');
-      actions.className = 'admin-shell-btns';
-
-      const toggleHideBtn = document.createElement('button');
-      toggleHideBtn.type = 'button';
-      toggleHideBtn.className = 'admin-act-btn';
-      toggleHideBtn.textContent = sh.hidden ? '숨김해제' : '숨기기';
-      toggleHideBtn.addEventListener('click', () => {
-        this._runAdminShellAction(sh.hidden ? 'unhide' : 'hide', sh.id);
-      });
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'admin-act-btn delete';
-      delBtn.textContent = '영구삭제';
-      delBtn.addEventListener('click', () => {
-        this._runAdminShellAction('delete', sh.id);
-      });
-
-      actions.appendChild(toggleHideBtn);
-      actions.appendChild(delBtn);
-
-      foot.appendChild(meta);
-      foot.appendChild(actions);
-
-      card.appendChild(top);
-      card.appendChild(body);
-      card.appendChild(foot);
-      listEl.appendChild(card);
-    });
-  }
-
-  _getAllLiveDivers() {
-    return Array.isArray(this.npcs) ? this.npcs.slice() : [];
-  }
-
   _getDiverZoneShortLabel(npc) {
     if (!npc || !npc.cfg) return mulseomT('diver.zone_default', '물멍섬');
     const secretFallback = mulseomT('diver.zone_secret_spot', '비밀 명소');
@@ -31159,57 +30539,6 @@ class OceanMetaverseApp {
     }
     if (npc.cfg.mode === 'shore_swim') return mulseomT('diver.zone_beach_front', '해변 앞바다');
     return mulseomT('diver.zone_public_ocean', '공개 바다');
-  }
-
-  _getMyLiveStatusInfo() {
-    if (this.activeSpace === 'my_sanctuary') {
-      return {
-        zone: mulseomT('hud.zone_sanctuary', '프라이빗 해변'),
-        detail: mulseomT('diver.my_sanctuary_detail', '개인 해변 모래톱에서 쉬는 중')
-      };
-    }
-    if (this.activeSpace && this.activeSpace !== 'public') {
-      const sp = (this.world && this.world.secretSpots || []).find(s => s.id === this.activeSpace);
-      const title = sp ? sp.title : mulseomT('diver.zone_secret_spot', '비밀 명소');
-      return {
-        zone: title,
-        detail: mulseomT('diver.my_spot_detail', { spot: title }, `${title} 유영 감상 중`)
-      };
-    }
-    if (this.isPlayerResting && !this.restingAtSanctuary) {
-      return {
-        zone: mulseomT('hud.zone_campfire_lounge', '해변 모닥불 라운지'),
-        detail: mulseomT('diver.my_campfire_detail', '모닥불 통나무 휴식 중')
-      };
-    }
-    if (this.isLyingOnTowel) {
-      return {
-        zone: mulseomT('hud.zone_main_beach', '메인 해변'),
-        detail: mulseomT('diver.my_towel_detail', '메인 해변 타올에 누워 쉬는 중')
-      };
-    }
-    if (this.waterState === 'land') {
-      if (this._onFloatingIceberg) {
-        return {
-          zone: mulseomT('hud.zone_iceberg', '펭귄 빙하섬'),
-          detail: mulseomT('diver.my_iceberg_detail', '만년설 유빙 설원 위 산책 중')
-        };
-      }
-      return {
-        zone: mulseomT('hud.zone_main_beach', '메인 해변'),
-        detail: mulseomT('diver.my_beach_detail', '메인 해변 백사장 산책 중')
-      };
-    }
-    if (this.waterState === 'surface') {
-      return {
-        zone: mulseomT('diver.zone_beach_front', '해변 앞바다'),
-        detail: mulseomT('diver.my_surface_detail', '윤슬 반짝이는 수면 유영 중')
-      };
-    }
-    return {
-      zone: mulseomT('diver.zone_public_ocean', '공개 바다'),
-      detail: mulseomT('diver.my_deep_detail', '푸른 바닷속 잠수 유영 중')
-    };
   }
 
   _getDiverLiveStatusText(npc) {
@@ -31265,10 +30594,6 @@ class OceanMetaverseApp {
   _getPendingFriendRequest(name) {
     if (!name || ALL_NPC_NAMES.has(name) || !Array.isArray(this.pendingFriendRequests)) return null;
     return this.pendingFriendRequests.find(r => r && r.name === name) || null;
-  }
-
-  isPendingFriendRequest(name) {
-    return Boolean(this._getPendingFriendRequest(name));
   }
 
   _loadMutedDiverKeys() {
@@ -31377,26 +30702,6 @@ class OceanMetaverseApp {
       mulseomT('diver.report_title', { name }, `${name}님을 신고하고 대화를 차단했어요`),
       mulseomT('diver.report_desc', '접수된 내용은 운영팀에서 확인하며 상대방의 말풍선은 더 이상 보이지 않아요.')
     );
-  }
-
-  getNearbyChattablePeers(maxDist = PROXIMITY_CHAT_RADIUS) {
-    if (!this.remotePeers || this.remotePeers.size === 0 || !this.playerPos) return [];
-    const list = [];
-    this.remotePeers.forEach(peer => {
-      if (!peer || !peer.char || !peer.char.group) return;
-      if (!this._isPeerInSameSpace(peer)) return;
-      if (this.isDiverMuted(peer)) return;
-      const pPos = peer.char.group.position;
-      const dist = Math.hypot(
-        pPos.x - this.playerPos.x,
-        pPos.y - this.playerPos.y,
-        pPos.z - this.playerPos.z
-      );
-      if (dist <= maxDist) {
-        list.push(peer);
-      }
-    });
-    return list;
   }
 
   _syncProximityChatUI() {
@@ -33392,10 +32697,6 @@ class OceanMetaverseApp {
     }
   }
 
-  _setUnderwaterState(underwater) {
-    this._setWaterState(underwater ? 'underwater' : 'land');
-  }
-
   _setWaterState(nextState) {
     if (nextState !== 'land') {
       if (this._carriedMarshmallow && typeof this.clearCarriedMarshmallow === 'function') {
@@ -33894,10 +33195,6 @@ class OceanMetaverseApp {
       return this.savedProfile.config.name;
     }
     return mulseomT('common.diver_fallback');
-  }
-
-  _showToast(title, desc = '', icon = '', durationMs = 4800, onClick = null) {
-    this.showToast(icon, title, desc, durationMs, onClick);
   }
 
   showToast(icon, title, desc = '', durationMs = 4800, onClick = null) {
@@ -34753,10 +34050,6 @@ class OceanMetaverseApp {
       this.showToast('✨', mulseomT('wardrobe.saved_title'), mulseomT('wardrobe.saved_desc'));
     }
     this._syncMyOnlineProfile();
-  }
-
-  _showSaveModeNotice() {
-    // 첫 입장 시 중복 알림창이 뜨지 않도록 비활성화 (프로필 버튼에서 언제든 확인 가능)
   }
 
   _setupBookFilterTabs() {
@@ -38099,107 +37392,6 @@ class OceanMetaverseApp {
     this._syncSecondBarEmptyState();
   }
 
-  // 100~500명 대규모 동시 접속 아바타 시뮬레이션·멀티플레이어 확장 테스트 API
-  spawnCrowdStressTest(count = 200) {
-    const THREE = window.THREE;
-    this.clearCrowdStressTest();
-    this._crowdTestNpcs = [];
-    const presets = window.Game.CHARACTER_PRESETS || {};
-    const hairs = (presets.hairStyles || [{ id: 'bob' }]).map(x => x.id);
-    const hairCols = (presets.hairColors || [{ id: 'brown' }]).map(x => x.id);
-    const eyes = (presets.eyeStyles || [{ id: 'jewel' }]).map(x => x.id);
-    const skins = (presets.skinColors || [{ id: 'milk' }]).map(x => x.id);
-    const outfits = (presets.outfits || [{ id: 'marine' }]).map(x => x.id);
-    const headgears = ['none', 'none', 'goggles', 'cap', 'strawhat', 'sprout', 'ribbon', 'flower'];
-    const floaties = ['none', 'none', 'duck', 'fins', 'watermelon', 'starring', 'shellbag'];
-    const swimStyles = ['freestyle', 'backfloat', 'dolphin'];
-
-    if (!this._sharedAvatarHitGeo) {
-      this._sharedAvatarHitGeo = new THREE.SphereGeometry(1.28, 8, 8);
-      this._sharedAvatarHitMat = new THREE.MeshBasicMaterial({ visible: false });
-    }
-
-    const total = Math.max(1, Math.min(600, count | 0));
-    for (let i = 0; i < total; i++) {
-      const isBeachWalker = (i % 3 !== 2);
-      const ang = (i * 2.39996) % (Math.PI * 2);
-      const orbitR = isBeachWalker
-        ? (4.2 + (i % 13) * 1.15)
-        : (25.0 + (i % 20) * 2.8);
-      const cfg = {
-        name: mulseomT('diver.numbered_fallback', { n: i + 1 }),
-        hairStyle: hairs[i % hairs.length],
-        hairColor: hairCols[(i * 3) % hairCols.length],
-        eyeStyle: eyes[(i * 5) % eyes.length],
-        skin: skins[(i * 2) % skins.length],
-        outfit: outfits[(i * 7) % outfits.length],
-        headgear: headgears[i % headgears.length],
-        floatie: floaties[(i * 3) % floaties.length],
-        swimStyle: swimStyles[i % swimStyles.length],
-        mode: isBeachWalker ? 'walk' : 'swim',
-        orbitR,
-        depth: -1.4 - (i % 8) * 2.2,
-        angle: ang,
-        speed: (i % 2 === 0 ? 1 : -1) * (0.95 + (i % 5) * 0.16),
-        greetings: ['🌊', '🫧']
-      };
-      const char = new window.Game.CuteCharacter(cfg);
-      char.setSwimStyle(cfg.swimStyle);
-      char.setCrowdLOD(1, false);
-      const x = Math.cos(ang) * orbitR;
-      const z = Math.sin(ang) * orbitR;
-      const gY = this.world.getGroundHeight(x, z);
-      const y = isBeachWalker ? gY : Math.max(gY + 0.8, cfg.depth);
-      char.group.position.set(x, y, z);
-      this.scene.add(char.group);
-
-      const label = this._createCharacterLabel(cfg.name, false, char.group, char);
-      const hit = new THREE.Mesh(this._sharedAvatarHitGeo, this._sharedAvatarHitMat);
-      hit.position.y = 0.9;
-      char.group.add(hit);
-
-      const npcObj = {
-        spaceId: 'public',
-        isCrowdClone: true,
-        cfg,
-        char,
-        label,
-        hitMesh: hit,
-        restSeat: null,
-        residentTowel: null,
-        wpIndex: 0,
-        inspectTimer: 0,
-        angle: ang,
-        pauseTimer: 0,
-        faceTargetPos: null,
-        chatCooldown: 999999
-      };
-      hit.userData.npc = npcObj;
-      this.npcs.push(npcObj);
-      this._crowdTestNpcs.push(npcObj);
-    }
-    return this._crowdTestNpcs.length;
-  }
-
-  clearCrowdStressTest() {
-    if (!this._crowdTestNpcs || this._crowdTestNpcs.length === 0) return 0;
-    const removed = this._crowdTestNpcs.length;
-    const set = new Set(this._crowdTestNpcs);
-    for (let i = 0; i < this._crowdTestNpcs.length; i++) {
-      const n = this._crowdTestNpcs[i];
-      if (n.char && n.char.group) {
-        this.scene.remove(n.char.group);
-      }
-      if (n.label && n.label.wrap && n.label.wrap.parentNode) {
-        n.label.wrap.parentNode.removeChild(n.label.wrap);
-      }
-    }
-    this.npcs = this.npcs.filter(n => !set.has(n));
-    this.labelItems = this.labelItems.filter(it => !it.charRef || !this._crowdTestNpcs.some(n => n.char === it.charRef));
-    this._crowdTestNpcs = [];
-    return removed;
-  }
-
   _getPublicRealDiverCount() {
     let count = this.activeSpace === 'public' ? 1 : 0;
     if (this.remotePeers && typeof this.remotePeers.forEach === 'function') {
@@ -39393,12 +38585,9 @@ class OceanMetaverseApp {
         'account-modal',
         'book-modal',
         'photo-modal',
-        'sanctuary-modal',
-        'admin-shell-modal',
         'shell-write-modal',
         'inquiry-write-modal',
         'shell-read-modal',
-        'shell-pickup-confirm-modal',
         'my-fish-release-confirm-modal',
         'my-fish-outing-swap-modal',
         'diver-card-popover',
@@ -39673,7 +38862,6 @@ class OceanMetaverseApp {
         'spots-modal',
         'sanctuary-guestbook-modal',
         'photo-modal',
-        'admin-shell-modal',
         'my-fish-modal',
         'axolotl-fortune-modal',
         'sound-mixer-modal',
@@ -41060,10 +40248,6 @@ class OceanMetaverseApp {
     const speciesId = creature && creature.spec ? String(creature.spec.id || '') : '';
     if (!speciesId) return;
     this.online.sendAction(kind, speciesId, curSpace);
-  }
-
-  _handleRemotePeerAct(msg) {
-    return this._handleRemotePeerAction(msg);
   }
 
   _handleRemotePeerAction(msg) {
@@ -44306,11 +43490,6 @@ class OceanMetaverseApp {
     return out;
   }
 
-  _normalizeMyCustomFishes() {
-    this._reconcileCustomFishHabitats();
-    return this.myCustomFishes;
-  }
-
   _reconcileCustomFishHabitats() {
     let foundPublicFish = null;
     if (Array.isArray(this.myCustomFishes)) {
@@ -47309,10 +46488,6 @@ class OceanMetaverseApp {
     }
   }
 
-  interactWithMyFish(actionType = 'pet') {
-    return this.careCurrentCustomFish(actionType);
-  }
-
   _spawnLive3DFeedingOrbArc(fromPos, toPos) {
     const THREE = window.THREE;
     if (!THREE || !this.scene || !fromPos || !toPos) return;
@@ -47727,10 +46902,6 @@ class OceanMetaverseApp {
       this.showToast('', mulseomT('myfish.name_changed_toast', { name: clean }), '');
     }
     return true;
-  }
-
-  requestCustomFishPublicOuting(targetFish, targetPublicMode = 'buddy', onSuccess = null) {
-    return this.requestCustomFishOutingWithConfirm(targetFish, targetPublicMode, onSuccess);
   }
 
   requestCustomFishOutingWithConfirm(targetFish, targetPublicMode = 'buddy', onSuccess = null) {
@@ -50425,12 +49596,6 @@ class OceanMetaverseApp {
       5500,
       openTargetFishCareModal
     );
-  }
-
-  // 메인 해변에서 내 물고기가 별모래/조개 보물을 찾아 주인 곁을 이탈하지 않도록 비활성화
-  _findNearbyUnderwaterTreasureForBuddy(pInst, dt = 0.016) {
-    if (pInst) pInst._scoutedTreasure = null;
-    return null;
   }
 
   _updateFoodOrbsList(orbList, dt, elapsed) {
@@ -53436,50 +52601,6 @@ class OceanMetaverseApp {
     }
   }
 
-  async surfRandomNeighborSanctuary() {
-    if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0)) {
-      this.showToast('✨', mulseomT('sanctuary.sparkler_block_title', '스파클라를 들고는 프라이빗 해변에 갈 수 없어요'), mulseomT('sanctuary.sparkler_block_desc', '먼저 [스파클라 그만하기]를 눌러 불꽃을 꺼주세요'));
-      return;
-    }
-    if (!this.isLoggedInAccount()) {
-      this.showToast('', mulseomT('guestbook.login_req_visit', '로그인하면 이웃 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
-      this.openAccountModal('profile', true);
-      return;
-    }
-    // D1 서버에서 실제 회원들의 해변 목록을 온디맨드로 가져와 로컬 레지스트리에 병합
-    try {
-      const base = this._getApiBaseUrl();
-      const res = await fetch(`${base}/api/sanctuaries`, { method: 'GET' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && Array.isArray(data.sanctuaries) && data.sanctuaries.length > 0) {
-          const byName = new Map();
-          this._loadNeighborSanctuariesRegistry().forEach(s => {
-            if (s && s.ownerName) byName.set(s.ownerName, s);
-          });
-          data.sanctuaries.forEach(s => {
-            if (s && s.ownerName) byName.set(s.ownerName, s);
-          });
-          this._saveNeighborSanctuariesRegistry(Array.from(byName.values()));
-        }
-      }
-    } catch (e) {}
-
-    const myName = this._getCurrentOwnerName();
-    const myId = this._getCurrentOwnerId();
-    const allMembers = this._loadNeighborSanctuariesRegistry().filter(
-      it => it && it.isMember && it.ownerName && it.ownerName !== myName && (!myId || it.ownerId !== myId)
-    );
-    if (allMembers.length === 0) {
-      this.showToast('', mulseomT('guestbook.no_neighbors_yet', '아직 방문할 수 있는 이웃 회원 해변이 없어요'), '');
-      return;
-    }
-    let candidates = allMembers.filter(it => it.ownerName !== this._lastVisitedNeighborKey);
-    if (candidates.length === 0) candidates = allMembers;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    this.visitNeighborSanctuary(picked);
-  }
-
   visitNeighborSanctuary(target, livePeer = null, allowGuestInvite = false) {
     if (this.player && (this.player.isHoldingSparkler || this.player.sparklerTimer > 0)) {
       this.showToast('✨', mulseomT('sanctuary.sparkler_block_title', '스파클라를 들고는 프라이빗 해변에 갈 수 없어요'), mulseomT('sanctuary.sparkler_block_desc', '먼저 [스파클라 그만하기]를 눌러 불꽃을 꺼주세요'));
@@ -53506,7 +52627,7 @@ class OceanMetaverseApp {
     this.closeDiverCardPopover();
     this.closeSanctuaryPropPopover();
 
-    ['sanctuary-modal', 'spots-modal', 'book-modal', 'admin-shell-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'shell-pickup-confirm-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
+    ['spots-modal', 'book-modal', 'sound-mixer-modal', 'account-modal', 'photo-modal', 'shell-write-modal', 'inquiry-write-modal', 'shell-read-modal', 'abyss-enter-confirm-modal', 'my-fish-release-confirm-modal', 'my-fish-outing-swap-modal', 'spot-discovery-banner', 'neighbor-cheer-modal', 'sanctuary-guestbook-modal', 'welcome-brief-modal', 'mulseom-news-modal', 'pwa-install-guide-modal', 'mochi-shop-modal', 'photo-studio-modal', 'axolotl-fortune-modal', 'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });

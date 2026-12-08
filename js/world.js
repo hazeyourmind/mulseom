@@ -10733,10 +10733,6 @@ class IslandOceanWorld {
     jf.timingStage = Math.max(1, Math.floor(Number(stage) || 1));
   }
 
-  triggerSkyStarCloudBurst() {
-    // 상공 구름 별 제거됨 (하위 호환용 no-op)
-  }
-
   pickJellyfishTrampoline(raycaster, maxDist = 58) {
     if (!this._isJellyfishTrampolineFeatureOn()) return false;
     const jf = this.jellyfishTrampoline;

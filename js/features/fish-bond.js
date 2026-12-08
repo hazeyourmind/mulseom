@@ -186,13 +186,6 @@
     return base;
   }
 
-  function saveState() {
-    if (!state) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {}
-  }
-
   // ---------------------------------------------------------------------------
   // 스타일 주입 (<style id="ms-fish-bond-styles">) — 중간 도구 줄(#ms-fb-toolbar) 및 기억 키워드 줄 제거 + 성체 1줄 4열 배치
   // ---------------------------------------------------------------------------

@@ -816,103 +816,6 @@
       }
     },
 
-    // [과제 1] 공개 흔적 남기기는 유령 캐릭터가 아니라 의자 앞 모래사장에 3D 조개편지만 깔끔하게 배치
-    saveOceanLoungeTrace(statusText, isManualClick = false) {
-      const app = this.app;
-      if (!app || !app.world) return;
-      const text = String(statusText || this.activeStatusText || '').trim().slice(0, 18);
-      if (!text) return;
-      if (this.lastSavedTraceText === text && !isManualClick) return;
-      this.lastSavedTraceText = text;
-
-      const lang = getLang();
-      const isEn = lang === 'en';
-      const isJa = lang === 'ja';
-      const myName = String(
-        (app.player && app.player.config && app.player.config.name) ||
-        (isEn ? 'Ocean Diver' : (isJa ? 'きらめきダイバー' : '윤슬다이버'))
-      ).trim().slice(0, 16);
-
-      const nowMs = Date.now();
-      const shellId = `sh_ol_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      const seat = app.lyingOnPublicSunbed;
-      const baseX = seat ? seat.worldX : (app.playerPos ? app.playerPos.x : 0);
-      const baseZ = seat ? (seat.worldZ + 1.15) : (app.playerPos ? app.playerPos.z + 1.15 : 12.8);
-
-      let dropX = baseX;
-      let dropZ = baseZ;
-      if (typeof app._canPlaceShellLetterHere === 'function' && !app._canPlaceShellLetterHere(dropX, dropZ)) {
-        if (typeof app.world.findSafeShellLetterPosition === 'function') {
-          const safePos = app.world.findSafeShellLetterPosition(dropX, dropZ);
-          if (safePos) {
-            dropX = safePos.x;
-            dropZ = safePos.z;
-          }
-        }
-      }
-
-      const placed = typeof app.world.dropBeachShell === 'function'
-        ? app.world.dropBeachShell(dropX, dropZ, 0, true, Math.random() * Math.PI * 2, {
-            id: shellId,
-            message: text,
-            author: myName,
-            topic: 'ocean_lounge',
-            likes: 0,
-            isRead: false,
-            createdAt: nowMs,
-            expiresAt: nowMs + 72 * 3600 * 1000
-          })
-        : null;
-
-      const apiBase = typeof app._getShellApiBase === 'function' ? app._getShellApiBase() : '';
-      if (apiBase && typeof app._buildShellApiHeaders === 'function') {
-        fetch(`${apiBase}/api/shell-letters`, {
-          method: 'POST',
-          headers: app._buildShellApiHeaders(true),
-          body: JSON.stringify({
-            id: (placed && placed.id) || shellId,
-            message: text,
-            topic: 'ocean_lounge',
-            authorName: myName,
-            room: (app.online && (app.online.room || app.online.roomId)) || 'island-1'
-          })
-        }).catch(() => {});
-      }
-
-      if (placed && app.online && typeof app.online.sendShellDrop === 'function') {
-        app.online.sendShellDrop({
-          id: placed.id,
-          x: placed.x,
-          z: placed.z,
-          kindIndex: placed.kindIndex || 0,
-          rotY: placed.rotY || 0,
-          message: text,
-          author: myName,
-          topic: 'ocean_lounge',
-          likes: 0,
-          createdAt: nowMs,
-          expiresAt: placed.expiresAt
-        });
-      }
-
-      if (app.sound && typeof app.sound.playTreasureChime === 'function') {
-        app.sound.playTreasureChime(app.playerPos);
-      }
-      if (app.creaturesMgr && app.playerPos) {
-        app.creaturesMgr.spawnHeartBubbles(app.playerPos, 5, true);
-      }
-      if (typeof app.showToast === 'function') {
-        app.showToast(
-          '',
-          isEn
-            ? 'Left your trace shell letter on the sand!'
-            : (isJa ? 'チェアの前の砂浜に痕跡の貝殻の手紙を残しました' : '의자 앞 모래사장에 내 흔적 조개편지를 남겼어요'),
-          '',
-          2800
-        );
-      }
-    },
-
     // =====================================================================
     // 오션뷰 좌석 조회 (강제 자동 배치 없이 현재 배치된 publicSunbeds 그대로 참조) & ?seat= 자동 착석
     // =====================================================================
@@ -989,15 +892,9 @@
       this.ghostDivers = [];
     },
 
-    _syncGhostDiversVisibility() {
-      this._clearAllGhostDivers();
-    },
-
     yieldSeatForPlayer() {
       this._clearAllGhostDivers();
     },
-
-    closeGhostPopover() {},
 
     handleCanvasTap() {
       if (!this.app || this.app.activeSpace !== 'public') return false;
