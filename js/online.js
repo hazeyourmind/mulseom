@@ -1254,15 +1254,15 @@
       );
       if (isNeighborSanct) {
         var nOwner = visitingOwner || sanctOwner;
-        spaceLabel = nOwner ? ('이웃 섬(' + nOwner + ')') : '이웃 섬';
-        spaceShort = '이웃섬';
+        spaceLabel = nOwner ? ('친구 해변(' + nOwner + ')') : '친구 해변';
+        spaceShort = '친구해변';
       } else {
-        spaceLabel = '내 섬';
-        spaceShort = '내섬';
+        spaceLabel = '프라이빗 해변';
+        spaceShort = '내해변';
       }
     } else if (space.indexOf('visit_') === 0) {
-      spaceLabel = '이웃 섬';
-      spaceShort = '이웃섬';
+      spaceLabel = '친구 해변';
+      spaceShort = '친구해변';
     }
 
     var trailDirty = false;
@@ -1330,7 +1330,7 @@
       modalMeaningful = '바다 도감 열람';
       modalIsCore = true;
     } else if (this._isModalOpenById('neighbor-cheer-modal') || this._isModalOpenById('sanctuary-guestbook-modal')) {
-      modalState = '이웃 섬 방명록 열람 중';
+      modalState = '친구 해변 방명록 열람 중';
       modalStep = '방명록';
       modalMeaningful = '방명록 열람';
       modalIsCore = true;

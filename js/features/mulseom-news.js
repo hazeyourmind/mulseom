@@ -425,7 +425,7 @@
         (lang === 'en' && post.action.labelEn) ? post.action.labelEn
         : (lang === 'ja' && post.action.labelJa) ? post.action.labelJa
         : (post.action.label || L('바로 가기', 'Explore', '開く'))
-      ).trim();
+      ).trim().replace(/물섬라이더/g, '물섬 라이더');
     }
 
     return { tagTxt, titleTxt, bodyTxt, summaryTxt, actLabel };

@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=779" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=780" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=779" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=780" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=779" />
+  <link rel="manifest" href="manifest.json?v=780" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=779').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=780').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=779" />
+  <link rel="stylesheet" href="css/style.css?v=780" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=779" />
-  <link rel="preload" as="script" href="js/i18n.js?v=779" />
-  <link rel="preload" as="script" href="js/online.js?v=779" />
-  <link rel="preload" as="script" href="js/auth.js?v=779" />
-  <link rel="preload" as="script" href="js/sound.js?v=779" />
+  <link rel="preload" as="script" href="js/config.js?v=780" />
+  <link rel="preload" as="script" href="js/i18n.js?v=780" />
+  <link rel="preload" as="script" href="js/online.js?v=780" />
+  <link rel="preload" as="script" href="js/auth.js?v=780" />
+  <link rel="preload" as="script" href="js/sound.js?v=780" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=779" />
-  <link rel="preload" as="script" href="js/world.js?v=779" />
+  <link rel="preload" as="script" href="js/character.js?v=780" />
+  <link rel="preload" as="script" href="js/world.js?v=780" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="shell-question-ui-style">
@@ -8903,6 +8903,362 @@
         font-size: 11.5px !important;
       }
     }
+
+    /* =========================================================================
+       [v780] 휴대폰(360x780) 화면 전체 점검 반영: 겹침·가림·잘림·스크롤바·줄바꿈 일괄 보정
+       ========================================================================= */
+    /* 1-1. 내 해변 가구 꾸미기 서랍: 취소·완료 전용 고정 푸터 줄 분리 & 하단 독 겹침 원천 차단 */
+    body.sanctuary-decorating #bottom-dock.bottom-capsule-dock,
+    body:has(#sanctuary-deco-bar:not(.hidden)) #bottom-dock.bottom-capsule-dock {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transition: none !important;
+    }
+    #sanctuary-deco-bar.sanctuary-deco-bar {
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+      padding: 10px 11px 10px !important;
+      gap: 7px !important;
+    }
+    #sanctuary-deco-bar .sanct-deco-head {
+      align-items: flex-start !important;
+      flex-wrap: wrap !important;
+      gap: 6px !important;
+    }
+    #sanctuary-deco-bar .sanct-save-hint {
+      flex: 1 1 170px !important;
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: keep-all !important;
+      font-size: 11px !important;
+      line-height: 1.34 !important;
+    }
+    #sanctuary-deco-bar #sanctuary-deco-items {
+      padding: 3px 2px 6px !important;
+    }
+    #sanctuary-deco-bar .sanct-deco-card .sanct-item-label {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: keep-all !important;
+      line-height: 1.22 !important;
+      text-align: center !important;
+    }
+    #sanctuary-deco-bar .sanct-deco-foot {
+      display: flex !important;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 7px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    #sanctuary-deco-bar #sanctuary-deco-cancel-btn,
+    #sanctuary-deco-bar #sanctuary-deco-done-btn {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px !important;
+      padding: 0 13px !important;
+      font-size: 12px !important;
+      border-radius: 999px !important;
+      cursor: pointer;
+    }
+    #sanctuary-deco-bar #sanctuary-deco-cancel-btn {
+      flex: 1 1 auto;
+    }
+    #sanctuary-deco-bar #sanctuary-deco-done-btn {
+      flex: 0 0 auto;
+      min-width: 76px;
+    }
+
+    /* 1-2. 물멍 시간 선택 막대(#chill-timer-popover)가 바닥 대화·모션·깊이 단추를 덮지 않도록 상향 */
+    #chill-timer-popover,
+    body.ocean-lounge-seated #chill-timer-popover {
+      bottom: calc(134px + env(safe-area-inset-bottom, 0px)) !important;
+      max-width: calc(100vw - 16px) !important;
+    }
+    body.ocean-lounge-seated.chat-expanded #chill-timer-popover {
+      bottom: calc(152px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    @media (max-width: 390px) {
+      #chill-timer-popover {
+        gap: 3px !important;
+        padding: 4px 6px !important;
+      }
+      #chill-timer-popover .chill-dur-btn {
+        padding: 0 9px !important;
+        font-size: 11.5px !important;
+      }
+    }
+
+    /* 1-3. 열린 모달 제목·탭 및 좌상단 펼쳐진 미니게임 순위표 위 토스트 가림 해소 */
+    #fish-toast.below-space-bar {
+      top: calc(122px + var(--safe-top)) !important;
+    }
+    body:has(#minigame-top5-hud:not(.hidden):not(.is-collapsed)) #fish-toast {
+      top: calc(292px + env(safe-area-inset-top, 0px)) !important;
+    }
+    body:has(
+      #photo-modal:not(.hidden),
+      #account-modal:not(.hidden),
+      #axolotl-fortune-modal:not(.hidden),
+      #book-modal:not(.hidden),
+      #spots-modal:not(.hidden),
+      #sound-mixer-modal:not(.hidden),
+      #mochi-shop-modal:not(.hidden),
+      #shell-write-modal:not(.hidden),
+      #shell-read-modal:not(.hidden),
+      #sanctuary-guestbook-modal:not(.hidden),
+      #mulseom-news-modal:not(.hidden),
+      #channel-modal:not(.hidden),
+      #photo-studio-modal:not(.hidden),
+      #pwa-install-guide-modal:not(.hidden),
+      #inquiry-write-modal:not(.hidden),
+      #neighbor-cheer-modal:not(.hidden)
+    ) #fish-toast {
+      top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+      left: 50% !important;
+      right: auto !important;
+      max-width: min(92vw, 332px) !important;
+      background: rgba(10, 22, 36, 0.90) !important;
+    }
+
+    /* 1-5. 안내 캐릭터(우파·코코·모찌) 대화창 및 산호 요람 알 카드·내 물고기 교감 카드 열림 시 바닥 단추 비침 완전 차단 */
+    body.npc-dialog-open #bottom-dock,
+    body.npc-dialog-open #left-quick-rail,
+    body.npc-dialog-open #action-pad,
+    body.npc-dialog-open #chat-popover,
+    body.npc-dialog-open #live-chat-box,
+    body.npc-dialog-open #social-dock,
+    body.npc-dialog-open #hotspring-action-btn,
+    body.npc-dialog-open #sparkler-pickup-btn,
+    body.npc-dialog-open #carried-marsh-eat-btn,
+    body.npc-dialog-open #campfire-roast-bar,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #bottom-dock,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #left-quick-rail,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #action-pad,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #chat-popover,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #live-chat-box,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #social-dock,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #hotspring-action-btn,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #sparkler-pickup-btn,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #carried-marsh-eat-btn,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #campfire-roast-bar,
+    body.fish-observe-open:not(.fish-observe-swimming) #bottom-dock.bottom-capsule-dock,
+    body.fish-observe-open:not(.fish-observe-swimming) #left-quick-rail,
+    body.fish-observe-open:not(.fish-observe-swimming) #action-pad,
+    body.fish-observe-open:not(.fish-observe-swimming) #live-chat-box,
+    body.fish-observe-open:not(.fish-observe-swimming) #social-dock,
+    body.fish-observe-open:not(.fish-observe-swimming) #hotspring-action-btn,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #bottom-dock,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #left-quick-rail,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #action-pad,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #chat-popover,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #live-chat-box,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #social-dock,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #hotspring-action-btn {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transition: none !important;
+    }
+
+    /* 1-6. 360px 폭 '먹이주기 ○개' 말줄임 잘림 해소 & 알 성격 질문 부제 유연 줄바꿈 */
+    #sanctuary-fish-observe-panel .obs-head-row-v537 {
+      align-items: flex-start !important;
+    }
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .obs-title-row-1 {
+      flex-wrap: wrap !important;
+      row-gap: 2px !important;
+      column-gap: 6px !important;
+      overflow: visible !important;
+    }
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .my-fish-bond-meta {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: keep-all !important;
+      line-height: 1.32 !important;
+    }
+    #my-fish-growth-care-panel #my-fish-care-feed-btn > span {
+      white-space: nowrap !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+    }
+    @media (max-width: 420px) {
+      #my-fish-growth-care-panel.sanct-live-care-row {
+        gap: 4px !important;
+      }
+      #my-fish-growth-care-panel .obs-action-btn {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+        font-size: 11px !important;
+        letter-spacing: -0.03em !important;
+        gap: 2px !important;
+      }
+      #my-fish-growth-care-panel #my-fish-care-food-qty,
+      #my-fish-growth-care-panel .obs-action-btn small {
+        padding: 1px 4px !important;
+        font-size: 9.5px !important;
+      }
+    }
+
+    /* 1-7. 오른쪽 메뉴(#right-rail) 층위 보호(말풍선·물고기 이름표보다 항상 위) */
+    #right-rail {
+      z-index: 36 !important;
+    }
+    #sanctuary-fish-bubbles-layer {
+      z-index: 22 !important;
+    }
+    #labels-container {
+      z-index: 18 !important;
+    }
+
+    /* 1-8. 바다 공방 슬림 반투명 스크롤바 · 도감 상세 닫기(✕) 여백 · 심해 이중 테두리 & 물고기 관리 상단 빈 여백 제거 */
+    .mshop-card-shell,
+    .mshop-pane,
+    #mochi-shop-grid {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(186, 230, 253, 0.28) transparent;
+    }
+    .mshop-card-shell::-webkit-scrollbar,
+    .mshop-pane::-webkit-scrollbar,
+    #mochi-shop-grid::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .mshop-card-shell::-webkit-scrollbar-track,
+    .mshop-pane::-webkit-scrollbar-track,
+    #mochi-shop-grid::-webkit-scrollbar-track {
+      background: transparent;
+      margin: 14px 0;
+    }
+    .mshop-card-shell::-webkit-scrollbar-thumb,
+    .mshop-pane::-webkit-scrollbar-thumb,
+    #mochi-shop-grid::-webkit-scrollbar-thumb {
+      background: rgba(186, 230, 253, 0.26);
+      border-radius: 999px;
+    }
+    .book-detail-card {
+      padding-top: 46px !important;
+    }
+    .book-detail-close {
+      top: 10px !important;
+      right: 10px !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+    body.fish-custom-open #space-return-bar {
+      display: none !important;
+    }
+    body.in-abyss-space #space-return-bar.space-return-bar,
+    body #space-return-bar.space-return-bar:not(:has(> :not(.hidden):not(#exit-space-btn))) {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+    }
+    body.in-abyss-space #space-return-bar #exit-space-btn,
+    body #space-return-bar.space-return-bar:not(:has(> :not(.hidden):not(#exit-space-btn))) #exit-space-btn {
+      background-color: rgba(10, 22, 36, 0.42) !important;
+      backdrop-filter: blur(10px) saturate(125%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.32) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px rgba(4, 14, 28, 0.22) !important;
+    }
+
+    /* 2-4 & 2-6. 촬영 단추 반짝 강조 & 해변 안내 캐릭터(우파·코코·모찌) 은은한 이름표 */
+    @keyframes snapRailPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(103, 232, 249, 0);
+      }
+      35%, 70% {
+        transform: scale(1.12);
+        box-shadow: 0 0 0 5px rgba(103, 232, 249, 0.42), 0 0 18px rgba(56, 189, 248, 0.88);
+      }
+    }
+    #snap-btn.miracle-snap-highlight .rail-circle {
+      border-color: #67e8f9 !important;
+      background-color: rgba(14, 116, 144, 0.72) !important;
+      animation: snapRailPulse 1.15s ease-in-out 3;
+    }
+    .char-name-tag.guide-npc-tag {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px !important;
+      border-radius: 999px;
+      background: rgba(10, 22, 36, 0.48) !important;
+      border: 1px solid rgba(253, 230, 138, 0.46) !important;
+      color: #fef9c3 !important;
+      font-size: 10.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em;
+      pointer-events: auto !important;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(2, 10, 22, 0.24);
+    }
+    #coco-npc-dialog.choices-ready .axolotl-npc-next-tri {
+      display: none !important;
+    }
+
+    /* 3-7 & 3-8. 새 소식 날짜·팝업 보기 간격 및 좁은 화면 한 글자 줄바꿈 방지 */
+    .mnews-meta-right {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+    #channel-modal-sub,
+    #mochi-shop-title,
+    #mochi-shop-sub,
+    #axolotl-fortune-title,
+    #axolotl-fortune-sub,
+    .axolotl-scenario-desc {
+      word-break: keep-all !important;
+      overflow-wrap: break-word;
+    }
+
+    /* 개발계 전용 환경 배지(#mulseom-env-badge)가 모바일 우하단 조작 단추·서랍·대화창·모달을 절대 가리지 않도록 좌하단 여백 고정 및 창 열림 시 숨김 */
+    @media (max-width: 600px) {
+      #mulseom-env-badge {
+        left: calc(6px + env(safe-area-inset-left, 0px)) !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+        z-index: 12 !important;
+        font-size: 8.5px !important;
+        line-height: 1.25 !important;
+        padding: 1px 5px !important;
+        opacity: 0.5 !important;
+        pointer-events: none !important;
+      }
+      body.sanctuary-decorating #mulseom-env-badge,
+      body.npc-dialog-open #mulseom-env-badge,
+      body.fish-observe-open #mulseom-env-badge,
+      body.fish-custom-open #mulseom-env-badge,
+      body.wardrobe-open #mulseom-env-badge,
+      body:has(
+        #axolotl-npc-dialog:not(.hidden),
+        #coco-npc-dialog:not(.hidden),
+        #mochi-npc-dialog:not(.hidden),
+        #sanctuary-deco-bar:not(.hidden),
+        #axolotl-fortune-modal:not(.hidden),
+        #creature-book-modal:not(.hidden),
+        #mochi-shop-modal:not(.hidden),
+        #shell-modal:not(.hidden),
+        #profile-hub-modal:not(.hidden),
+        #channel-modal:not(.hidden),
+        #mulseom-news-modal:not(.hidden),
+        #photo-album-modal:not(.hidden)
+      ) #mulseom-env-badge {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 <body data-ocean-mood="day">
@@ -9124,7 +9480,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=779').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=780').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -9783,13 +10139,13 @@
       </button>
     </div>
 
-    <button id="rail-fold-btn" class="rail-btn fold-btn" type="button" aria-expanded="true" aria-label="오른쪽 메뉴 접기" data-i18n-aria="hud.rail_fold_aria">
+    <button id="rail-fold-btn" class="rail-btn fold-btn" type="button" aria-expanded="false" aria-label="오른쪽 메뉴 더보기" data-i18n-aria="hud.rail_more_aria">
       <span class="rail-circle small">
         <svg id="rail-fold-svg" class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="18 15 12 9 6 15"></polyline>
         </svg>
       </span>
-      <span id="rail-fold-label" class="rail-caption" data-i18n="hud.rail_fold">접기</span>
+      <span id="rail-fold-label" class="rail-caption" data-i18n="hud.rail_more">더보기</span>
     </button>
   </nav>
 
@@ -10014,11 +10370,13 @@
       <div class="sanct-deco-tools">
         <button id="sanctuary-starter-btn" class="sanct-tool-mini title-font" type="button" data-i18n="sanctuary.btn_starter">기본 배치</button>
         <button id="sanctuary-clear-btn" class="sanct-tool-mini title-font" type="button" data-i18n="sanctuary.btn_clear">전체 비우기</button>
-        <button id="sanctuary-deco-cancel-btn" class="sanct-tool-mini cancel title-font" type="button" data-i18n="sanctuary.btn_cancel">저장하지 않고 나가기</button>
-        <button id="sanctuary-deco-done-btn" class="sanct-tool-mini done title-font" type="button" data-i18n="common.done">완료</button>
       </div>
     </div>
     <div id="sanctuary-deco-items" class="sanct-deco-items"></div>
+    <div class="sanct-deco-foot">
+      <button id="sanctuary-deco-cancel-btn" class="sanct-tool-mini cancel title-font" type="button" data-i18n="sanctuary.btn_cancel">저장하지 않고 나가기</button>
+      <button id="sanctuary-deco-done-btn" class="sanct-tool-mini done title-font" type="button" data-i18n="common.done">완료</button>
+    </div>
   </div>
 
   <!-- 아지트 모래톱에 놓인 소품을 가볍게 클릭했을 때 소품 위에 작게 떠오르는 2버튼 조작 바 -->
@@ -10260,7 +10618,7 @@
       <button id="diver-greet-btn" class="diver-action-btn greet title-font" type="button" data-i18n="diver.greet_btn" style="flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 12px;">반갑게 인사</button>
     </div>
     <div class="diver-card-safety-row">
-      <button id="diver-mute-btn" class="diver-safety-btn mute title-font" type="button" data-i18n="diver.mute_btn">대화 그만하기</button>
+      <button id="diver-mute-btn" class="diver-safety-btn mute title-font" type="button" data-i18n="diver.mute_btn">말풍선 숨기기</button>
       <button id="diver-report-btn" class="diver-safety-btn report title-font" type="button" data-i18n="diver.report_btn">신고하기</button>
     </div>
   </div>
@@ -10316,7 +10674,7 @@
     <p id="obs-fish-desc" class="obs-fish-desc hidden"></p>
     <div id="obs-action-row" class="obs-action-row">
       <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button" data-i18n="observe.pet_btn">쓰다듬기</button>
-      <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께유영</button>
+      <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께 유영</button>
       <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button" data-i18n="observe.gift_default">선물(30)</button>
       <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기·관리</button>
       <button id="obs-raise-mine-btn" class="obs-action-btn raise-mine hidden title-font" type="button" data-i18n="observe.raise_mine_btn" data-i18n-aria="observe.raise_mine_aria" aria-label="내 프라이빗 해변에서 나만의 아기 물고기 키우기">나도 키우기</button>
@@ -10370,7 +10728,7 @@
             <div class="spots-sea-group">
               <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=779" alt="메인 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=780" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -10384,7 +10742,7 @@
 
               <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=779" alt="프라이빗 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=780" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -10398,7 +10756,7 @@
 
               <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=779" alt="심해 안식처" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=780" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -10413,7 +10771,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=779" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=780" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -10626,7 +10984,7 @@
               <p class="friends-sub-guide" data-i18n="friends.list_sub">실시간으로 만난 바다 친구가 머무는 해변·모닥불 라운지·비밀 명소 옆으로 바로 헤엄쳐 갈 수 있어요.</p>
               <div id="friends-guest-save-hint" class="friends-guest-banner-card">
                 <div class="friends-guest-banner-head">
-                  <strong class="friends-guest-banner-title title-font" data-i18n="friends.guest_banner_title">🐚 회원이 되면 사람들과 친구할 수 있어요!</strong>
+                  <strong class="friends-guest-banner-title title-font" data-i18n="friends.guest_banner_title">🐚 회원이 되면 사람들과 친구를 맺을 수 있어요!</strong>
                   <p class="friends-guest-banner-desc" data-i18n="friends.guest_banner_desc">무료로 회원가입 또는 로그인하면 해변에서 만난 사람들과 바다 친구를 맺고 함께 놀 수 있어요.</p>
                 </div>
                 <button type="button" id="friends-go-login-btn" class="friends-guest-register-btn title-font" data-i18n="friends.guest_banner_btn">회원가입 하러 가기</button>
@@ -10676,7 +11034,7 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span class="info-inquiry-left" data-i18n="info.insta_left">3. 물섬 최신정보 보러가기</span>
+            <span class="info-inquiry-left" data-i18n="info.insta_left">3. 물섬 최신 정보 보러 가기</span>
             <span class="info-inquiry-right">@mul.seom ↗</span>
           </a>
 
@@ -10687,7 +11045,7 @@
             </summary>
             <div class="info-legal-body">
               <p data-i18n-html="info.terms_p1_html"><strong>제1조 (목적)</strong><br />본 약관은 물섬(MULSEOM, 이하 "서비스")이 제공하는 온라인 3D 바다 가상 공간 및 관련 서비스의 이용 조건과 운영 기준을 규정함을 목적으로 합니다.</p>
-              <p data-i18n-html="info.terms_p2_html"><strong>제2조 (서비스 제공 및 기록 저장 기준)</strong><br />1. 서비스는 누구나 웹 브라우저를 통해 무료로 접속하여 바다 유영, 생물 교감, 실시간 소통 기능을 이용할 수 있습니다.<br />2. 로그인하지 않은 방문자 모드로 이용할 경우 게임 진행 기록은 기기나 서버에 저장되지 않으며 재접속 시 초기화됩니다.<br />3. 소셜 계정(카카오·네이버·구글) 로그인을 이용한 이용자에 한하여 캐릭터, 도감, 아지트, 친구 목록 등의 진행 정보가 저장됩니다.</p>
+              <p data-i18n-html="info.terms_p2_html"><strong>제2조 (서비스 제공 및 기록 저장 기준)</strong><br />1. 서비스는 누구나 웹 브라우저를 통해 무료로 접속하여 바다 유영, 생물 교감, 실시간 소통 기능을 이용할 수 있습니다.<br />2. 로그인하지 않은 방문자 모드로 이용할 경우 게임 진행 기록은 기기나 서버에 저장되지 않으며 재접속 시 초기화됩니다.<br />3. 소셜 계정(카카오·네이버·구글) 로그인을 이용한 이용자에 한하여 캐릭터, 도감, 프라이빗 해변, 친구 목록 등의 진행 정보가 저장됩니다.</p>
               <p data-i18n-html="info.terms_p3_html"><strong>제3조 (이용자 준수사항 및 커뮤니티 예절)</strong><br />1. 이용자는 서비스를 이용함에 있어 다음 행위를 하여서는 안 됩니다.<br />- 타인을 비방·모욕하거나 욕설, 혐오 표현, 성희롱, 음란·불법 정보를 근거리 대화(말풍선) 또는 조개편지로 전송·게시하는 행위<br />- 외부 메신저 ID, 전화번호 등 개인 연락처를 요구·유포하거나 광고·스팸·도배 메시지를 전송하는 행위<br />- 비정상적인 패킷·스크립트로 서버 운영과 타인의 평온한 이용을 방해하는 행위<br />2. 이용자는 불쾌한 대화를 원치 않을 경우 상대 캐릭터의 프로필 카드에서 언제든지 '대화 그만하기(차단)' 또는 '신고하기' 기능을 이용할 수 있습니다.<br />3. 운영자는 건전한 공간 유지를 위해 유해어·연락처 자동 차단 필터 및 도배 제한 기능을 운영하며, 약관 위반 또는 신고 누적 시 실시간 대화·조개편지 기능 제한이나 서비스 이용 차단 조치가 이루어질 수 있습니다.</p>
               <p data-i18n-html="info.terms_p4_html"><strong>제4조 (서비스 변경 및 면책)</strong><br />운영자는 서비스 개선, 시스템 점검 또는 클라우드 인프라 사정에 따라 서비스의 일부 또는 전부를 변경·중단할 수 있으며, 무료로 제공되는 서비스 및 이용자 상호 간의 대화·조개편지 소통 과정에서 발생한 분쟁에 대하여 관련 법령에 특별한 규정이 없는 한 책임을 지지 않습니다.</p>
               <p data-i18n-html="info.terms_p5_html"><strong>제5조 (문의처)</strong><br />서비스 이용 관련 문의는 공식 문의 채널(<a href="https://ig.me/m/mul.seom" target="_blank" rel="noopener noreferrer">https://ig.me/m/mul.seom</a>)을 통해 접수하실 수 있습니다.</p>
@@ -10703,9 +11061,9 @@
               <span class="info-acc-arrow" aria-hidden="true">▾</span>
             </summary>
             <div class="info-legal-body">
-              <p data-i18n-html="info.privacy_p1_html"><strong>1. 처리하는 개인정보 항목</strong><br />- <strong>방문자(비로그인)</strong>: 게임 기록을 기기나 서버에 저장하지 않습니다. 오늘의 방문자 수 집계용 무작위 접속 번호만 당일 사용 후 초기화합니다.<br />- <strong>소셜 로그인(카카오·네이버·구글)</strong>: 제공사로부터 <strong>계정 고유 식별번호</strong>만 받아 저장하며(네이버 동의 화면의 '별명'은 저장·이용하지 않음), 이름·이메일·전화번호는 받지 않습니다. 게임 닉네임·캐릭터·도감·아지트·보물·친구 목록 등 게임 기록은 서버에, 로그인 확인 표 1개만 기기에 저장됩니다.<br />- <strong>실시간 멀티플레이 이용 시 (모든 이용자)</strong>: 게임 닉네임, 캐릭터 외형, 바다 속 위치·동작, 말하기 및 근거리 대화(말풍선) 내용, 조개편지 내용·작성자 닉네임이 같은 공간 또는 근거리에 접속한 다른 이용자에게 실시간으로 공유됩니다. 실시간 근거리 대화 내용은 서버에 영구 저장되지 않고 실시간 전달 후 소멸되며, 이용자 보호를 위한 대화 차단 설정 및 부적절한 대화·조개편지 신고 접수 시에만 해당 신고 내역이 운영 확인을 위해 처리됩니다.</p>
+              <p data-i18n-html="info.privacy_p1_html"><strong>1. 처리하는 개인정보 항목</strong><br />- <strong>방문자(비로그인)</strong>: 게임 기록을 기기나 서버에 저장하지 않습니다. 오늘의 방문자 수 집계용 무작위 접속 번호만 당일 사용 후 초기화합니다.<br />- <strong>소셜 로그인(카카오·네이버·구글)</strong>: 제공사로부터 <strong>계정 고유 식별번호</strong>만 받아 저장하며(네이버 동의 화면의 '별명'은 저장·이용하지 않음), 이름·이메일·전화번호는 받지 않습니다. 게임 닉네임·캐릭터·도감·프라이빗 해변·보물·친구 목록 등 게임 기록은 서버에, 로그인 확인 표 1개만 기기에 저장됩니다.<br />- <strong>실시간 멀티플레이 이용 시 (모든 이용자)</strong>: 게임 닉네임, 캐릭터 외형, 바다 속 위치·동작, 말하기 및 근거리 대화(말풍선) 내용, 조개편지 내용·작성자 닉네임이 같은 공간 또는 근거리에 접속한 다른 이용자에게 실시간으로 공유됩니다. 실시간 근거리 대화 내용은 서버에 영구 저장되지 않고 실시간 전달 후 소멸되며, 이용자 보호를 위한 대화 차단 설정 및 부적절한 대화·조개편지 신고 접수 시에만 해당 신고 내역이 운영 확인을 위해 처리됩니다.</p>
               <p data-i18n-html="info.privacy_p2_html"><strong>2. 처리 목적</strong><br />로그인 이용자 식별, 게임 기록 저장·복구(다른 기기에서 이어하기), 접속 선물 중복 지급 방지, 실시간 멀티플레이 및 근거리 대화 환경 제공, 유해 표현·외부 연락처·도배 자동 차단, 대화 차단 및 신고 접수 처리, 문의 응대.</p>
-              <p data-i18n-html="info.privacy_p3_html"><strong>3. 보유 기간 · 파기</strong><br />- <strong>로그인 이용자 정보 및 게임 기록</strong>: 회원 탈퇴(삭제 요청) 시까지 보관 후 즉시 파기됩니다.<br />- <strong>조개편지 및 신고 기록</strong>: 공개 모래섬 해변의 조개편지 및 대화·편지 신고 기록은 24시간 후 자동 삭제되며, 개인 해변 아지트에 남겨진 조개편지는 해변 주인이 직접 삭제하거나 회원 탈퇴 시까지 보관됩니다.<br />- <strong>방문자 수 집계 번호</strong>: 당일만 사용하고 매일 초기화됩니다.<br />- <strong>기기에 저장되는 정보</strong>: 로그인 확인 표(로그아웃 시 즉시 삭제, 최대 60일) 및 이용자가 직접 설정한 대화 차단 목록이 브라우저 저장소에 보관됩니다.</p>
+              <p data-i18n-html="info.privacy_p3_html"><strong>3. 보유 기간 · 파기</strong><br />- <strong>로그인 이용자 정보 및 게임 기록</strong>: 회원 탈퇴(삭제 요청) 시까지 보관 후 즉시 파기됩니다.<br />- <strong>조개편지 및 신고 기록</strong>: 공개 모래섬 해변의 조개편지 및 대화·편지 신고 기록은 24시간 후 자동 삭제되며, 프라이빗 해변에 남겨진 조개편지는 해변 주인이 직접 삭제하거나 회원 탈퇴 시까지 보관됩니다.<br />- <strong>방문자 수 집계 번호</strong>: 당일만 사용하고 매일 초기화됩니다.<br />- <strong>기기에 저장되는 정보</strong>: 로그인 확인 표(로그아웃 시 즉시 삭제, 최대 60일) 및 이용자가 직접 설정한 대화 차단 목록이 브라우저 저장소에 보관됩니다.</p>
               <p data-i18n-html="info.privacy_p4_html"><strong>4. 제3자 제공 · 처리 위탁 및 국외 이전</strong><br />개인정보를 제3자에게 제공·판매하지 않습니다. 웹사이트·실시간 서버 운영 및 기록 저장을 위해 Cloudflare, Inc.(미국)의 클라우드를 이용하며, 이 과정에서 정보가 국외에서 저장·처리될 수 있습니다.</p>
               <p data-i18n-html="info.privacy_p5_html"><strong>5. 만 14세 미만</strong><br />만 14세 미만 아동은 소셜 로그인 가입 없이 방문자로만 이용할 수 있습니다.</p>
               <p data-i18n-html="info.privacy_p6_html"><strong>6. 이용자의 권리 및 문의처</strong><br />언제든지 열람·정정·삭제(탈퇴)를 요청할 수 있으며, 개인정보 보호책임자(물섬 운영자) 문의 채널(<a href="https://ig.me/m/mul.seom" target="_blank" rel="noopener noreferrer">https://ig.me/m/mul.seom</a>)로 연락해 주세요.</p>
@@ -11027,7 +11385,7 @@
             class="shell-letter-textarea"
             rows="3"
             maxlength="100"
-            placeholder="해변에 남길 따뜻한 한마디를 적어보세요 (최대 100자)"
+            placeholder="따뜻한 편지를 남겨보세요 (100자)"
             data-i18n-placeholder="shell.msg_placeholder"
           ></textarea>
           <div class="shell-letter-meta">
@@ -11161,7 +11519,7 @@
         </div>
         <div id="shell-reply-box" class="shell-reply-box hidden">
           <div id="shell-reply-input-row" class="shell-reply-capsule">
-            <input id="shell-reply-input" class="shell-reply-input" type="text" maxlength="80" placeholder="따뜻한 답장을 띄워보세요 (최대 80자)" data-i18n-placeholder="shell.reply_placeholder" />
+            <input id="shell-reply-input" class="shell-reply-input" type="text" maxlength="80" placeholder="따뜻한 답장을 남겨보세요 (80자)" data-i18n-placeholder="shell.reply_placeholder" />
             <button id="shell-reply-submit-btn" class="shell-reply-submit-btn title-font" type="button" data-i18n="shell.reply_submit">답장 띄우기</button>
           </div>
           <button id="shell-reply-visibility-toggle" class="shell-reply-vis-toggle title-font" type="button" role="checkbox" aria-checked="true">
@@ -11198,7 +11556,7 @@
     <div class="glass-modal-card neighbor-cheer-card">
       <div class="panel-header modal-head-flex">
         <div>
-          <h2 id="neighbor-cheer-title" class="title-font" data-i18n="cheer.title">이웃 해변에 응원 조개 남기기</h2>
+          <h2 id="neighbor-cheer-title" class="title-font" data-i18n="cheer.title">친구 해변에 응원 조개 남기기</h2>
           <p id="neighbor-cheer-sub" data-i18n="cheer.sub_default">따뜻한 인사를 남기면 하루 최대 3회 반짝이 먹이 +1 보상을 받아요</p>
         </div>
         <button id="close-neighbor-cheer-btn" class="obs-close-btn" type="button" aria-label="응원 창 닫기" data-i18n-aria="cheer.close_aria">✕</button>
@@ -11280,7 +11638,7 @@
   </div>
 
   <!-- [개발계 선적용 v464] 동물의 숲 스타일 하단 조개 수집가 아기 해달 코코 심부름 대화창 -->
-  <div id="coco-npc-dialog" class="hidden" role="dialog" aria-label="아기 해달 코코 대화창">
+  <div id="coco-npc-dialog" class="hidden" role="dialog" aria-label="아기 해달 · 코코 대화창">
     <div class="axolotl-npc-bubble coco-npc-bubble">
       <div id="coco-npc-name-tag" class="axolotl-npc-name-tag coco-npc-name-tag title-font">코코</div>
       <div id="coco-npc-badge" class="coco-npc-badge title-font">코코의 오늘의 부탁 (1/3) · 보상 별모래 +10</div>
@@ -11344,7 +11702,7 @@
         <div>
           <span id="mochi-shop-pill" class="wb-pill title-font">해변 바다 공방</span>
           <h2 id="mochi-shop-title" class="wb-title title-font">소원 풍등 & 오늘의 보따리</h2>
-          <p id="mochi-shop-sub" class="wb-sub">나만의 풍등을 띄우거나 매일 바뀌는 해변 보따리를 구경해 보세요.</p>
+          <p id="mochi-shop-sub" class="wb-sub">나만의 풍등을 띄우거나 매일 바뀌는 해변&nbsp;보따리를 구경해&nbsp;보세요.</p>
         </div>
         <button id="mochi-shop-close-btn" class="obs-close-btn" type="button" aria-label="바다 공방 닫기">✕</button>
       </div>
@@ -11427,8 +11785,8 @@
       <div class="axolotl-fortune-header">
         <div>
           <span class="axolotl-fortune-pill" data-i18n="fortune.pill">신비한 점술사 우파의 진주구슬</span>
-          <h2 id="axolotl-fortune-title" class="axolotl-fortune-title title-font" data-i18n="fortune.title">우리 전생엔 무슨 바다생물이었을까?</h2>
-          <p id="axolotl-fortune-sub" class="axolotl-fortune-sub" data-i18n="fortune.sub">두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합 카드를 뽑아드려요!</p>
+          <h2 id="axolotl-fortune-title" class="axolotl-fortune-title title-font" data-i18n="fortune.title">우리 전생엔 무슨&nbsp;바다생물이었을까?</h2>
+          <p id="axolotl-fortune-sub" class="axolotl-fortune-sub" data-i18n="fortune.sub">두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합&nbsp;카드를 뽑아드려요!</p>
         </div>
         <button id="fortune-modal-close-btn" class="obs-close-btn" type="button" aria-label="점술 모달 닫기" data-i18n-aria="fortune.close_aria">✕</button>
       </div>
@@ -11622,10 +11980,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=779"></script>
-  <script src="js/i18n.js?v=779"></script>
-  <script src="js/online.js?v=779"></script>
-  <script src="js/auth.js?v=779"></script>
+  <script src="js/config.js?v=780"></script>
+  <script src="js/i18n.js?v=780"></script>
+  <script src="js/online.js?v=780"></script>
+  <script src="js/auth.js?v=780"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -11648,23 +12006,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=779"></script>
+  <script src="js/sound.js?v=780"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=779"></script>
+  <script src="js/character.js?v=780"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=779"></script>
+  <script src="js/world.js?v=780"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=779"></script>
+  <script src="js/species_data.js?v=780"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=779"></script>
+  <script src="js/creatures.js?v=780"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=779"></script>
-  <script src="js/features/mulseom-rider.js?v=779"></script>
+  <script src="js/features/ocean-lounge.js?v=780"></script>
+  <script src="js/features/mulseom-rider.js?v=780"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=779"></script>
-  <script src="js/main.js?v=779"></script>
+  <script src="js/features/cinematic-intro.js?v=780"></script>
+  <script src="js/main.js?v=780"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -11857,7 +12215,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=779', { updateViaCache: 'none' }).then(function (reg) {
+                navigator.serviceWorker.register('sw.js?v=780', { updateViaCache: 'none' }).then(function (reg) {
                   try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e2) {}
                 }).catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {

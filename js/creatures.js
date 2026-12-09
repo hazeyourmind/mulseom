@@ -14561,45 +14561,15 @@ class SeaCreaturesManager {
 
   getThumbCacheKey(fish, discovered = true, isSquare = true) {
     const showColor = this._shouldRenderColorThumbnail(fish, discovered);
-    return `v677|${fish ? fish.id : ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    return `v780|${fish ? fish.id : ''}|${fish ? (fish.no || 0) : 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
   }
 
   getStaticBookThumbUrl(fish, showColor = true, isSquare = true) {
     if (!fish || !fish.id) return '';
     if (!showColor && fish.rarity !== 'legend') return '';
-    // 정적 .webp 파일이 존재하지 않는 신규 한국 토종 5종 및 리디자인 생물종은 404/구버전 이미지 없이 즉시 3D 라이브 캐시 사용
-    if (!this._liveThumbOnlySpecies) {
-      this._liveThumbOnlySpecies = new Set([
-        'koreanotter',
-        'bluerobinfish',
-        'eoreumchi',
-        'jejudamselfish',
-        'kumgangminnow',
-        'sturgeon',
-        'barreleye',
-        'coelacanth',
-        'vampiresquid',
-        'phantom_queen_jelly',
-        'combjelly',
-        'dumbooctopus',
-        'clione',
-        'porcupinefish',
-        'finlessporpoise',
-        'beluga',
-        'indo_dolphin',
-        'commondolphin',
-        'pink_sakura_dolphin',
-        'galaxy_dolphin',
-        'greenturtle',
-        'loggerhead',
-        'leatherback',
-        'albino_sea_turtle'
-      ]);
-    }
-    if (this._liveThumbOnlySpecies.has(fish.id)) return '';
     const dir = isSquare ? 'sq' : 'wide';
     const suffix = showColor ? '' : '_sil';
-    const url = `assets/book_thumbs/${dir}/${fish.id}${suffix}.webp?v=543`;
+    const url = `assets/book_thumbs/${dir}/${fish.id}${suffix}.webp?v=780`;
     if (this._failedStaticThumbs && this._failedStaticThumbs.has(url)) return '';
     return url;
   }
@@ -14610,7 +14580,7 @@ class SeaCreaturesManager {
       ? opts.overrideShowColor
       : this._shouldRenderColorThumbnail(fish, discovered);
     const forceLive = Boolean(opts && opts.forceLiveRender);
-    const cacheKey = `v677|${fish.id || ''}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
+    const cacheKey = `v780|${fish.id || ''}|${fish.no || 0}|${showColor ? 1 : 0}|${isSquare ? 1 : 0}`;
     if (!(opts && opts.skipCache) && this._thumbUrlCache.has(cacheKey)) {
       return this._thumbUrlCache.get(cacheKey);
     }

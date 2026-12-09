@@ -8397,6 +8397,17 @@ class IslandOceanWorld {
         return dm.active ? 'otter' : 'sleeping';
       }
     }
+    if (dm.otterRoot && raycaster.ray && typeof raycaster.ray.distanceSqToPoint === 'function') {
+      if (!this._npcPickTmpVec) this._npcPickTmpVec = new window.THREE.Vector3();
+      dm.otterRoot.getWorldPosition(this._npcPickTmpVec);
+      this._npcPickTmpVec.y += 0.42;
+      if (
+        raycaster.ray.origin.distanceToSquared(this._npcPickTmpVec) <= maxDist * maxDist &&
+        raycaster.ray.distanceSqToPoint(this._npcPickTmpVec) <= 0.86 * 0.86
+      ) {
+        return dm.active ? 'otter' : 'sleeping';
+      }
+    }
     return null;
   }
 
@@ -9167,6 +9178,17 @@ class IslandOceanWorld {
     const hits = raycaster.intersectObjects([ax.hitMesh], false);
     for (let i = 0; i < hits.length; i++) {
       if (hits[i].distance <= maxDist) return true;
+    }
+    if (ax.group && raycaster.ray && typeof raycaster.ray.distanceSqToPoint === 'function') {
+      if (!this._npcPickTmpVec) this._npcPickTmpVec = new window.THREE.Vector3();
+      ax.group.getWorldPosition(this._npcPickTmpVec);
+      this._npcPickTmpVec.y += 0.46;
+      if (
+        raycaster.ray.origin.distanceToSquared(this._npcPickTmpVec) <= maxDist * maxDist &&
+        raycaster.ray.distanceSqToPoint(this._npcPickTmpVec) <= 0.88 * 0.88
+      ) {
+        return true;
+      }
     }
     return false;
   }
@@ -10128,6 +10150,17 @@ class IslandOceanWorld {
     const hits = raycaster.intersectObjects([cc.hitMesh], false);
     for (let i = 0; i < hits.length; i++) {
       if (hits[i].distance <= maxDist) return true;
+    }
+    if (cc.group && raycaster.ray && typeof raycaster.ray.distanceSqToPoint === 'function') {
+      if (!this._npcPickTmpVec) this._npcPickTmpVec = new window.THREE.Vector3();
+      cc.group.getWorldPosition(this._npcPickTmpVec);
+      this._npcPickTmpVec.y += 0.44;
+      if (
+        raycaster.ray.origin.distanceToSquared(this._npcPickTmpVec) <= maxDist * maxDist &&
+        raycaster.ray.distanceSqToPoint(this._npcPickTmpVec) <= 0.88 * 0.88
+      ) {
+        return true;
+      }
     }
     return false;
   }

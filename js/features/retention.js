@@ -772,9 +772,12 @@
     save();
 
     const name = esc(fishName(fish || pickMainFish()));
+    const fixJosa = (window.Game && typeof window.Game.fixKoreanJosa === 'function')
+      ? window.Game.fixKoreanJosa
+      : (s => s);
     const title = reason === 'hatch'
       ? T(
-          `방금 태어난 ${name}을(를) 잃어버리지 않게, 3초 만에 저장해 둘까요?`,
+          fixJosa(`방금 태어난 ${name}을(를) 잃어버리지 않게, 3초 만에 저장해 둘까요?`),
           `Save newborn ${name} in 3 seconds so you don't lose them?`,
           `生まれたばかりの${name}がいなくならないよう、3秒で保存しておきませんか？`
         )
@@ -872,6 +875,9 @@
     save();
 
     const name = esc(fishName(fish));
+    const fixJosaPwa = (window.Game && typeof window.Game.fixKoreanJosa === 'function')
+      ? window.Game.fixKoreanJosa
+      : (s => s);
     const title = reason === 'shell'
       ? T(
           '파도에서 답장이 오면 바로 확인할 수 있게, 홈 화면에 물섬을 꺼내둘까요?',
@@ -879,7 +885,7 @@
           '波からお返事が届いたらすぐ見られるよう、ホーム画面に水の島を追加しませんか？'
         )
       : T(
-          `내일 ${name}이(가) 들려줄 이야기, 아이콘 한 번으로 바로 들으러 와요`,
+          fixJosaPwa(`내일 ${name}이(가) 들려줄 이야기, 아이콘 한 번으로 바로 들으러 와요`),
           `Hear what ${name} says tomorrow with one tap from your home screen`,
           `明日${name}が話してくれる物語を、ホーム画面からワンタップで聴きに来ましょう`
         );
