@@ -3147,7 +3147,7 @@ class OceanMetaverseApp {
   }
 
   _updateDynamicCrowdPixelRatio(dt, rawTickDtMs, modalThrottleMs = 0) {
-    if (!this.renderer || this.isEcoMode || this.isRecordingVideo) return;
+    if (!this.renderer || this.isMulseomRiderOpen || this.isEcoMode || this.isRecordingVideo) return;
     if (modalThrottleMs <= 0 && rawTickDtMs > 2 && rawTickDtMs < 120) {
       this._avgFrameDtMs = this._avgFrameDtMs
         ? (this._avgFrameDtMs * 0.92 + rawTickDtMs * 0.08)
@@ -3182,6 +3182,7 @@ class OceanMetaverseApp {
   }
 
   _updateCameraProjection() {
+    if (this.isMulseomRiderOpen) return;
     const w = window.innerWidth || 1024;
     const h = Math.max(1, window.innerHeight || 768);
     const aspect = w / h;
@@ -3235,6 +3236,10 @@ class OceanMetaverseApp {
       }, false);
       this.renderer.domElement.addEventListener('webglcontextrestored', () => {
         this._webglContextLost = false;
+        if (this.isMulseomRiderOpen && window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onWebGLContextRestored === 'function') {
+          window.Game.MulseomRider.onWebGLContextRestored();
+          return;
+        }
         if (this.renderer && this.renderer.shadowMap) {
           this.renderer.shadowMap.needsUpdate = true;
         }
@@ -40516,7 +40521,6 @@ class OceanMetaverseApp {
     const dt = Math.min(0.08, Math.max(0, (now - this.lastTime) / 1000));
     this.lastTime = now;
     const elapsed = now / 1000;
-    this._updateDynamicCrowdPixelRatio(dt, rawTickDtMs, modalThrottleMs);
 
     if (this.isMulseomRiderOpen && window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.updateFrame === 'function') {
       window.Game.MulseomRider.updateFrame(dt, elapsed);
@@ -40525,6 +40529,8 @@ class OceanMetaverseApp {
       }
       return;
     }
+
+    this._updateDynamicCrowdPixelRatio(dt, rawTickDtMs, modalThrottleMs);
 
     if (this.propRewardCooldown > 0) this.propRewardCooldown -= dt;
     if (this.hintHideTimer > 0) {
@@ -41225,6 +41231,16 @@ class OceanMetaverseApp {
         if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
       },
       onPeerJoin: peer => {
+        if (!peer || !peer.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          const prev = q.peerJoins.get(peer.id) || {};
+          q.peerJoins.set(peer.id, Object.assign({}, prev, peer, {
+            cfg: Object.assign({}, prev.cfg || {}, peer.cfg || {})
+          }));
+          q.syncPeerIds.delete(peer.id);
+          return;
+        }
         if (mulseomFeatureOn('positionSync')) {
           this._spawnOrUpdateRemotePeer(peer);
         }
@@ -41238,7 +41254,16 @@ class OceanMetaverseApp {
         }, 800);
       },
       onPeerLeave: peerId => {
+        if (this._deferredRiderNet && peerId) {
+          this._deferredRiderNet.peerJoins.delete(peerId);
+          this._deferredRiderNet.peerProfiles.delete(peerId);
+          this._deferredRiderNet.peerSpaces.delete(peerId);
+          this._deferredRiderNet.peerPoses.delete(peerId);
+          this._deferredRiderNet.syncPeerIds.delete(peerId);
+        }
+        if (this.isMulseomRiderOpen && !this.remotePeers.has(peerId)) return;
         this._removeRemotePeer(peerId);
+        if (this.isMulseomRiderOpen) return;
         this._syncMarshKingLabels();
         this._syncFriendsBadgesUI();
         if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
@@ -41246,6 +41271,22 @@ class OceanMetaverseApp {
       },
       onPeerProfile: msg => {
         if (!msg || !msg.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          if (!this.remotePeers.has(msg.id) || q.peerJoins.has(msg.id)) {
+            const prev = q.peerJoins.get(msg.id) || {};
+            q.peerJoins.set(msg.id, Object.assign({}, prev, msg, {
+              cfg: Object.assign({}, prev.cfg || {}, msg.cfg || {})
+            }));
+          } else {
+            const prevP = q.peerProfiles.get(msg.id) || {};
+            q.peerProfiles.set(msg.id, Object.assign({}, prevP, msg, {
+              cfg: Object.assign({}, prevP.cfg || {}, msg.cfg || {})
+            }));
+          }
+          q.syncPeerIds.delete(msg.id);
+          return;
+        }
         const peer = this.remotePeers.get(msg.id);
         if (!peer) {
           if (mulseomFeatureOn('positionSync')) {
@@ -41258,48 +41299,18 @@ class OceanMetaverseApp {
           }
           return;
         }
-        const prevSpace = peer.spaceId || 'public';
-        const nextName = msg.name || peer.cfg.name;
-        const incomingCfg = msg.cfg || {};
-        peer.cfg = Object.assign({}, peer.cfg, incomingCfg, {
-          name: nextName,
-          customFish: incomingCfg.customFish || null
-        });
-        if (msg.space) {
-          peer.spaceId = msg.space;
-        }
-        if (msg.pose) {
-          this._applyRemotePeerPose(peer, msg.pose, prevSpace !== peer.spaceId);
-        }
-        if (msg.m !== undefined) peer.isMember = Boolean(msg.m);
-        if (peer.label) {
-          peer.label.baseName = String(nextName || '').trim();
-          this._setCharacterLabelName(peer.label, nextName);
-          this._syncCharacterLabelMemberBadge(peer.label, peer.isMember);
-        }
-        if (msg.ownerId !== undefined) peer.ownerId = String(msg.ownerId || '');
-        if (peer.char && typeof peer.char.applyConfig === 'function') {
-          peer.char.applyConfig(peer.cfg);
-        }
-        this._syncRemotePeerBuddy(peer);
-        if (prevSpace !== peer.spaceId && peer.customFishObj) {
-          this._syncRemotePeerCustomFish(peer);
-        }
-        this._syncMarshKingLabels();
-        this._syncBookTitleLabels();
-        const showPeer = this._isPeerInSameSpace(peer);
-        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
-        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
-        if (peer.label) peer.label.hiddenSpace = !showPeer;
-        if (this.selectedDiverNpc === peer) {
-          this.openDiverCardPopover(peer);
-        }
-        this._syncFriendsBadgesUI();
-        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
-        if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+        this._applyRemotePeerProfileUpdate(peer, msg);
       },
       onPeerSpace: msg => {
         if (!msg || !msg.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          if (!this.remotePeers.has(msg.id) && !q.peerJoins.has(msg.id)) {
+            q.syncPeerIds.add(msg.id);
+          }
+          q.peerSpaces.set(msg.id, msg);
+          return;
+        }
         const peer = this.remotePeers.get(msg.id);
         if (!peer) {
           if (this.online && typeof this.online.requestPeerSync === 'function') {
@@ -41307,31 +41318,24 @@ class OceanMetaverseApp {
           }
           return;
         }
-        const prevSpace = peer.spaceId || 'public';
-        peer.spaceId = msg.space || 'public';
-        if (msg.pose) {
-          this._applyRemotePeerPose(peer, msg.pose, true);
-        }
-        if (prevSpace !== peer.spaceId) {
-          if (peer.customFishObj) {
-            this._syncRemotePeerCustomFish(peer);
-          }
-          this._syncRemotePeerBuddy(peer);
-        } else if (this.observingCreature && this.observingCreature.ownerPeer === peer) {
-          this._syncObservePanelUI();
-        }
-        const showPeer = this._isPeerInSameSpace(peer);
-        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
-        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
-        if (peer.label) peer.label.hiddenSpace = !showPeer;
-        if (this.selectedDiverNpc === peer && !showPeer) {
-          this.closeDiverCardPopover();
-        }
-        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
-        if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+        this._applyRemotePeerSpaceUpdate(peer, msg);
       },
       onPeerPose: msg => {
         if (!msg || !msg.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          if (!this.remotePeers.has(msg.id)) {
+            const pendJoin = q.peerJoins.get(msg.id);
+            if (pendJoin) {
+              pendJoin.pose = msg;
+              if (msg.s) pendJoin.space = msg.s;
+            } else {
+              q.syncPeerIds.add(msg.id);
+            }
+          }
+          q.peerPoses.set(msg.id, msg);
+          return;
+        }
         const peer = this.remotePeers.get(msg.id);
         if (!peer) {
           if (this.online && typeof this.online.requestPeerSync === 'function') {
@@ -41357,6 +41361,13 @@ class OceanMetaverseApp {
         }
       },
       onPeerAct: msg => {
+        if (this.isMulseomRiderOpen) {
+          if (msg && msg.id && !this.remotePeers.has(msg.id)) {
+            const q = this._ensureDeferredRiderNetStore();
+            if (!q.peerJoins.has(msg.id)) q.syncPeerIds.add(msg.id);
+          }
+          return;
+        }
         if (msg && msg.id && !this.remotePeers.get(msg.id) && this.online && typeof this.online.requestPeerSync === 'function') {
           this.online.requestPeerSync(msg.id);
         }
@@ -41364,6 +41375,13 @@ class OceanMetaverseApp {
       },
       onPeerChat: msg => {
         if (!mulseomFeatureOn('realtimeChat')) return;
+        if (this.isMulseomRiderOpen) {
+          if (msg && msg.id && !this.remotePeers.has(msg.id)) {
+            const q = this._ensureDeferredRiderNetStore();
+            if (!q.peerJoins.has(msg.id)) q.syncPeerIds.add(msg.id);
+          }
+          return;
+        }
         if (msg && msg.id && !this.remotePeers.get(msg.id) && this.online && typeof this.online.requestPeerSync === 'function') {
           this.online.requestPeerSync(msg.id);
         }
@@ -41461,9 +41479,18 @@ class OceanMetaverseApp {
         this.handleForceLogoutByOtherDevice(msg && msg.msg);
       },
       onShellDrop: sh => {
+        if (this.isMulseomRiderOpen) {
+          if (sh && sh.id) {
+            this._ensureDeferredRiderNetStore().shellDrops.set(String(sh.id), sh);
+          }
+          return;
+        }
         this._spawnRemoteBeachShell(sh, true);
       },
       onShellPickup: shellId => {
+        if (this._deferredRiderNet && shellId) {
+          this._deferredRiderNet.shellDrops.delete(String(shellId));
+        }
         if (!this.world || !shellId) return;
         const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
         if (!target) return;
@@ -41477,6 +41504,9 @@ class OceanMetaverseApp {
         this._savePublicBeachShellsCache();
       },
       onShellHide: shellId => {
+        if (this._deferredRiderNet && shellId) {
+          this._deferredRiderNet.shellDrops.delete(String(shellId));
+        }
         if (!this.world || !shellId) return;
         const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
         if (!target) return;
@@ -41498,7 +41528,7 @@ class OceanMetaverseApp {
         }
         if (target) {
           target.likes = likes;
-          if (msg.liked !== false && target.mesh && this.creaturesMgr && this.activeSpace === 'public') {
+          if (msg.liked !== false && target.mesh && this.creaturesMgr && this.activeSpace === 'public' && !this.isMulseomRiderOpen) {
             this.creaturesMgr.spawnHeartBubbles(target.mesh.position, 6, true);
           }
         }
@@ -41509,7 +41539,7 @@ class OceanMetaverseApp {
           publicReplyCount: msg.publicReplyCount,
           hasThankedReply: msg.hasThankedReply,
           pearlStage: msg.pearlStage
-        }, true);
+        }, !this.isMulseomRiderOpen);
         if (this.currentReadingShell && this.currentReadingShell.id === msg.id) {
           if (msg.byId && this.online && msg.byId === this.online.myId && typeof msg.liked === 'boolean') {
             const likeBtn = document.getElementById('shell-like-btn');
@@ -41519,7 +41549,7 @@ class OceanMetaverseApp {
       },
       onShellState: msg => {
         if (!msg || !msg.id) return;
-        this._applyShellPearlStateUpdate(msg, true);
+        this._applyShellPearlStateUpdate(msg, !this.isMulseomRiderOpen);
       },
       onShellLikesSync: ids => {
         const scope = this._getShellLocalScopeKey();
@@ -41577,6 +41607,179 @@ class OceanMetaverseApp {
       pose: this._buildMyNetPose(),
       memberToken
     });
+  }
+
+  _ensureDeferredRiderNetStore() {
+    if (!this._deferredRiderNet) {
+      this._deferredRiderNet = {
+        peerJoins: new Map(),
+        peerProfiles: new Map(),
+        peerSpaces: new Map(),
+        peerPoses: new Map(),
+        syncPeerIds: new Set(),
+        shellDrops: new Map()
+      };
+    }
+    return this._deferredRiderNet;
+  }
+
+  _applyRemotePeerProfileUpdate(peer, msg, skipGlobalUiSync = false) {
+    if (!peer || !msg) return;
+    const prevSpace = peer.spaceId || 'public';
+    const nextName = msg.name || peer.cfg.name;
+    const incomingCfg = msg.cfg || {};
+    peer.cfg = Object.assign({}, peer.cfg, incomingCfg, {
+      name: nextName,
+      customFish: incomingCfg.customFish !== undefined ? (incomingCfg.customFish || null) : null
+    });
+    if (msg.space) {
+      peer.spaceId = msg.space;
+    }
+    if (msg.pose) {
+      this._applyRemotePeerPose(peer, msg.pose, prevSpace !== peer.spaceId);
+    }
+    if (msg.m !== undefined) peer.isMember = Boolean(msg.m);
+    if (peer.label) {
+      peer.label.baseName = String(nextName || '').trim();
+      this._setCharacterLabelName(peer.label, nextName);
+      this._syncCharacterLabelMemberBadge(peer.label, peer.isMember);
+    }
+    if (msg.ownerId !== undefined) peer.ownerId = String(msg.ownerId || '');
+    if (peer.char && typeof peer.char.applyConfig === 'function') {
+      peer.char.applyConfig(peer.cfg);
+    }
+    this._syncRemotePeerBuddy(peer);
+    if (prevSpace !== peer.spaceId && peer.customFishObj) {
+      this._syncRemotePeerCustomFish(peer);
+    }
+    const showPeer = this._isPeerInSameSpace(peer);
+    if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+    if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
+    if (peer.label) peer.label.hiddenSpace = !showPeer;
+    if (!skipGlobalUiSync) {
+      this._syncMarshKingLabels();
+      this._syncBookTitleLabels();
+      if (this.selectedDiverNpc === peer) {
+        this.openDiverCardPopover(peer);
+      }
+      this._syncFriendsBadgesUI();
+      if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+    }
+  }
+
+  _applyRemotePeerSpaceUpdate(peer, msg, skipGlobalUiSync = false) {
+    if (!peer || !msg) return;
+    const prevSpace = peer.spaceId || 'public';
+    peer.spaceId = msg.space || 'public';
+    if (msg.pose) {
+      this._applyRemotePeerPose(peer, msg.pose, true);
+    }
+    if (prevSpace !== peer.spaceId) {
+      if (peer.customFishObj) {
+        this._syncRemotePeerCustomFish(peer);
+      }
+      this._syncRemotePeerBuddy(peer);
+    } else if (!skipGlobalUiSync && this.observingCreature && this.observingCreature.ownerPeer === peer) {
+      this._syncObservePanelUI();
+    }
+    const showPeer = this._isPeerInSameSpace(peer);
+    if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+    if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
+    if (peer.label) peer.label.hiddenSpace = !showPeer;
+    if (!skipGlobalUiSync) {
+      if (this.selectedDiverNpc === peer && !showPeer) {
+        this.closeDiverCardPopover();
+      }
+      if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+    }
+  }
+
+  _flushDeferredRiderNetUpdates() {
+    const q = this._deferredRiderNet;
+    this._deferredRiderNet = null;
+    if (!q) return;
+
+    let anyPeerChanged = false;
+    const posSyncOn = mulseomFeatureOn('positionSync');
+
+    if (posSyncOn && q.peerJoins.size > 0) {
+      q.peerJoins.forEach(peerData => {
+        if (!peerData || !peerData.id) return;
+        this._spawnOrUpdateRemotePeer(peerData);
+        anyPeerChanged = true;
+      });
+    }
+
+    if (q.peerProfiles.size > 0) {
+      q.peerProfiles.forEach((msg, peerId) => {
+        const peer = this.remotePeers.get(peerId);
+        if (peer) {
+          this._applyRemotePeerProfileUpdate(peer, msg, true);
+          anyPeerChanged = true;
+        } else if (posSyncOn) {
+          this._spawnOrUpdateRemotePeer(msg);
+          anyPeerChanged = true;
+        }
+      });
+    }
+
+    if (q.peerSpaces.size > 0) {
+      q.peerSpaces.forEach((msg, peerId) => {
+        const peer = this.remotePeers.get(peerId);
+        if (peer) {
+          this._applyRemotePeerSpaceUpdate(peer, msg, true);
+          anyPeerChanged = true;
+        } else if (this.online && typeof this.online.requestPeerSync === 'function') {
+          q.syncPeerIds.add(peerId);
+        }
+      });
+    }
+
+    if (q.peerPoses.size > 0) {
+      q.peerPoses.forEach((msg, peerId) => {
+        const peer = this.remotePeers.get(peerId);
+        if (!peer) {
+          q.syncPeerIds.add(peerId);
+          return;
+        }
+        const prevSpace = peer.spaceId || 'public';
+        if (msg.s) peer.spaceId = msg.s;
+        if (prevSpace !== peer.spaceId) {
+          if (peer.customFishObj) this._syncRemotePeerCustomFish(peer);
+          this._syncRemotePeerBuddy(peer);
+          anyPeerChanged = true;
+        }
+        this._applyRemotePeerPose(peer, msg, true);
+        const showPeer = this._isPeerInSameSpace(peer);
+        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
+        if (peer.label) peer.label.hiddenSpace = !showPeer;
+      });
+    }
+
+    if (q.shellDrops.size > 0) {
+      q.shellDrops.forEach(sh => {
+        this._spawnRemoteBeachShell(sh, false);
+      });
+    }
+
+    if (q.syncPeerIds.size > 0 && this.online && typeof this.online.requestPeerSync === 'function') {
+      q.syncPeerIds.forEach(peerId => {
+        if (peerId && !this.remotePeers.has(peerId)) {
+          this.online.requestPeerSync(peerId);
+        }
+      });
+    }
+
+    if (anyPeerChanged) {
+      this._syncMarshKingLabels();
+      this._syncBookTitleLabels();
+      this._syncFriendsBadgesUI();
+      if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+    }
   }
 
   _spawnRemoteBeachShell(sh, playFx = false) {

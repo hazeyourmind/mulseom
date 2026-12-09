@@ -485,6 +485,15 @@
 
   let dom = null;
   let prevSpaceBeforeOpen = 'public';
+  let riderAppliedDpr = 0;
+  let riderAppliedW = 0;
+  let riderAppliedH = 0;
+  let riderIsMobileCached = false;
+  let _tmpToFinishVec = null;
+  let _tmpDesiredCamPos = null;
+  let _tmpLobbyFallbackAnchor = null;
+  let _tmpRendererSizeVec2 = null;
+  const _nearestSampleRes = { idx: 0, sample: null };
 
   // ---------------------------------------------------------------------------
   // 유틸리티 & 물리 파라미터
@@ -499,10 +508,12 @@
   }
 
   function wrapAngleSigned(rad) {
-    let a = rad;
-    while (a > Math.PI) a -= Math.PI * 2;
-    while (a < -Math.PI) a += Math.PI * 2;
-    return a;
+    const n = Number(rad);
+    if (!Number.isFinite(n)) return 0;
+    const twoPi = Math.PI * 2;
+    let r = ((n + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+    if (r <= -Math.PI && n > 0) r = Math.PI;
+    return r;
   }
 
   function formatTimeMs(ms) {
@@ -4482,44 +4493,6 @@
     picked.sprite.visible = true;
   }
 
-  // 주행 중 숨겨져 있던 후반 구간(2~5구간) 오브젝트까지 출발 전 1회 일괄 셰이더 사전 컴파일하여 주행 중 급격한 메모리·컴파일 스파이크(모바일 튕김) 원천 차단!
-  let riderFullShadersCompiled = false;
-  function precompileEntireRiderSceneOnce() {
-    if (riderFullShadersCompiled || !app || !app.renderer || !riderScene || !riderCamera) return;
-    if (typeof app.renderer.compile !== 'function') return;
-    riderFullShadersCompiled = true;
-    const toggled = [];
-    const forceShow = obj => {
-      if (obj && obj.visible === false) {
-        obj.visible = true;
-        toggled.push(obj);
-      }
-    };
-    try {
-      for (let i = 0; i < riderKelpEntries.length; i++) {
-        if (riderKelpEntries[i]) forceShow(riderKelpEntries[i].root);
-      }
-      for (let i = 0; i < riderSwayEntries.length; i++) {
-        const sw = riderSwayEntries[i];
-        if (sw) forceShow(sw.root || sw.group || sw.mesh);
-      }
-      for (let i = 0; i < wildMarineActors.length; i++) {
-        if (wildMarineActors[i]) forceShow(wildMarineActors[i].root);
-      }
-      for (let i = 0; i < angelRings.length; i++) {
-        if (angelRings[i]) forceShow(angelRings[i].group);
-      }
-      forceShow(caveBioPlankton);
-      forceShow(hydroSlipstreamGroup);
-      app.renderer.compile(riderScene, riderCamera);
-    } catch (e) {
-    } finally {
-      for (let i = 0; i < toggled.length; i++) {
-        toggled[i].visible = false;
-      }
-    }
-  }
-
   function scheduleLightRiderPrewarm() {
     if (riderPrewarmedOnce) return;
     riderPrewarmedOnce = true;
@@ -6215,53 +6188,54 @@
   // [자유로운 해양 생태계] 물섬 도감 정품 바다 생물들이 각자의 리듬으로 유영하는 수중 아쿠아리움
   // ---------------------------------------------------------------------------
   const WILD_ECOSYSTEM_BLUEPRINT = [
-    // [1구간 & 대기실 · 햇살 에메랄드 산호 여울]
+    // [1구간 & 대기실 · 햇살 에메랄드 산호 여울] (메인 해변 기본 공유 어종 풀 재사용)
     { id: 'clownfish', u: 0.022, lat: -5.6, yOff: -0.5, mode: 'orbit', radius: 2.4, speed: 0.92, scaleMul: 1.32 },
     { id: 'bluetang', u: 0.030, lat: 5.4, yOff: -0.4, mode: 'orbit', radius: 2.8, speed: 0.98, scaleMul: 1.28 },
     { id: 'moonjelly', u: 0.046, lat: -5.8, yOff: 5.6, mode: 'hover', radius: 1.4, speed: 0.42, scaleMul: 1.28 },
     { id: 'spottedeagle', u: 0.065, lat: -1.4, yOff: 5.8, mode: 'glide_across', spanLat: 8.8, speed: 0.30, scaleMul: 1.18, phase: 0.35 },
     { id: 'greenturtle', u: 0.086, lat: 4.2, yOff: 3.8, mode: 'glide_across', spanLat: 7.2, speed: 0.28, scaleMul: 1.22, phase: 1.20 },
-    { id: 'pink_sakura_dolphin', u: 0.104, lat: 11.5, yOff: 5.4, mode: 'cruise', alongR: 18.0, latR: 5.6, speed: 0.52, scaleMul: 1.06, phase: 2.80 },
+    { id: 'commondolphin', u: 0.104, lat: 11.5, yOff: 5.4, mode: 'cruise', alongR: 18.0, latR: 5.6, speed: 0.52, scaleMul: 1.06, phase: 2.80 },
     { id: 'manta', u: 0.124, lat: 1.5, yOff: 7.2, mode: 'glide_across', spanLat: 9.8, speed: 0.24, scaleMul: 1.08, phase: 2.10 },
 
     // [2구간 · 고대 수중 유적과 분수섬]
-    { id: 'jejudamselfish', u: 0.162, lat: 5.8, yOff: -0.2, mode: 'orbit', radius: 2.6, speed: 0.96, scaleMul: 1.35 },
+    { id: 'bluetang', u: 0.162, lat: 5.8, yOff: -0.2, mode: 'orbit', radius: 2.6, speed: 0.96, scaleMul: 1.35 },
     { id: 'greenturtle', u: 0.184, lat: -9.5, yOff: 3.6, mode: 'cruise', alongR: 15.0, latR: 5.0, speed: 0.42, scaleMul: 1.22, phase: 0.30 },
     { id: 'indo_dolphin', u: 0.220, lat: 12.4, yOff: 5.3, mode: 'cruise', alongR: 19.5, latR: 6.0, speed: 0.55, scaleMul: 1.06, phase: 2.90 },
-    { id: 'spottedeagle', u: 0.258, lat: -1.2, yOff: 5.8, mode: 'glide_across', spanLat: 9.2, speed: 0.28, scaleMul: 1.20, phase: 0.65 },
     { id: 'whaleshark', u: 0.295, lat: -27.5, yOff: 8.6, mode: 'majestic_arc', alongR: 40.0, latR: 16.5, speed: 0.15, scaleMul: 0.92, phase: 0.20 },
+    { id: 'spottedeagle', u: 0.258, lat: -1.2, yOff: 5.8, mode: 'glide_across', spanLat: 9.2, speed: 0.28, scaleMul: 1.20, phase: 0.65 },
     { id: 'beluga', u: 0.332, lat: 12.6, yOff: 5.4, mode: 'cruise', alongR: 18.5, latR: 5.8, speed: 0.46, scaleMul: 1.04, phase: 2.85 },
     { id: 'manta', u: 0.380, lat: 2.0, yOff: 6.6, mode: 'glide_across', spanLat: 9.6, speed: 0.25, scaleMul: 1.10, phase: 1.85 },
-    { id: 'starlight_narwhal', u: 0.428, lat: 13.0, yOff: 5.8, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.45, scaleMul: 1.02, phase: 2.95 },
+    { id: 'commondolphin', u: 0.428, lat: 13.0, yOff: 5.8, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.45, scaleMul: 1.02, phase: 2.95 },
 
     // [3구간 · 푸른 수정 유빙과 미역 협곡]
     { id: 'emperorpenguin', u: 0.478, lat: -2.2, yOff: 3.8, mode: 'glide_across', spanLat: 7.4, speed: 0.42, scaleMul: 1.35, phase: 0.25 },
     { id: 'manta', u: 0.504, lat: 3.6, yOff: 6.2, mode: 'glide_across', spanLat: 9.8, speed: 0.25, scaleMul: 1.10, phase: 0.50 },
     { id: 'bluetang', u: 0.526, lat: 5.8, yOff: 0.8, mode: 'orbit', radius: 2.9, speed: 0.94, scaleMul: 1.32 },
-    { id: 'commondolphin', u: 0.558, lat: -11.8, yOff: 5.0, mode: 'cruise', alongR: 19.5, latR: 6.0, speed: 0.56, scaleMul: 1.08, phase: 0.15 },
     { id: 'humpback', u: 0.582, lat: 29.0, yOff: 9.2, mode: 'majestic_arc', alongR: 42.0, latR: 17.5, speed: 0.14, scaleMul: 0.90, phase: 3.00 },
-    { id: 'rockhopperpenguin', u: 0.604, lat: 2.2, yOff: 4.0, mode: 'glide_across', spanLat: 7.2, speed: 0.44, scaleMul: 1.38, phase: 1.85 },
+    { id: 'commondolphin', u: 0.558, lat: -11.8, yOff: 5.0, mode: 'cruise', alongR: 19.5, latR: 6.0, speed: 0.56, scaleMul: 1.08, phase: 0.15 },
+    { id: 'emperorpenguin', u: 0.604, lat: 2.2, yOff: 4.0, mode: 'glide_across', spanLat: 7.2, speed: 0.44, scaleMul: 1.38, phase: 1.85 },
     { id: 'greenturtle', u: 0.632, lat: 10.2, yOff: 3.8, mode: 'cruise', alongR: 15.0, latR: 5.0, speed: 0.42, scaleMul: 1.22, phase: 2.85 },
 
     // [4구간 · 심해 생체발광 해구와 침몰 대범선]
-    { id: 'combjelly', u: 0.668, lat: -5.6, yOff: 5.2, mode: 'hover', radius: 1.5, speed: 0.46, scaleMul: 1.36 },
-    { id: 'moon_glass_butterfly', u: 0.692, lat: -5.8, yOff: 1.2, mode: 'orbit', radius: 2.8, speed: 0.88, scaleMul: 1.38 },
-    { id: 'galaxy_dolphin', u: 0.712, lat: -11.8, yOff: 5.4, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.52, scaleMul: 1.08, phase: 0.25 },
-    { id: 'aurora_emperor_manta', u: 0.736, lat: 2.8, yOff: 6.6, mode: 'glide_across', spanLat: 9.8, speed: 0.23, scaleMul: 1.10, phase: 0.85 },
-    { id: 'phantom_queen_jelly', u: 0.764, lat: -6.8, yOff: 7.0, mode: 'hover', radius: 1.6, speed: 0.36, scaleMul: 1.18 },
-    { id: 'pearl_clownfish', u: 0.792, lat: 6.0, yOff: 0.8, mode: 'orbit', radius: 2.6, speed: 0.92, scaleMul: 1.40 },
-    { id: 'aurora_emperor_manta', u: 0.818, lat: -2.8, yOff: 6.0, mode: 'glide_across', spanLat: 9.4, speed: 0.23, scaleMul: 1.08, phase: 2.20 },
+    { id: 'moonjelly', u: 0.668, lat: -5.6, yOff: 5.2, mode: 'hover', radius: 1.5, speed: 0.46, scaleMul: 1.36 },
+    { id: 'butterfly', u: 0.692, lat: -5.8, yOff: 1.2, mode: 'orbit', radius: 2.8, speed: 0.88, scaleMul: 1.38 },
+    { id: 'indo_dolphin', u: 0.712, lat: -11.8, yOff: 5.4, mode: 'cruise', alongR: 19.0, latR: 5.8, speed: 0.52, scaleMul: 1.08, phase: 0.25 },
+    { id: 'manta', u: 0.736, lat: 2.8, yOff: 6.6, mode: 'glide_across', spanLat: 9.8, speed: 0.23, scaleMul: 1.10, phase: 0.85 },
+    { id: 'moonjelly', u: 0.764, lat: -6.8, yOff: 7.0, mode: 'hover', radius: 1.6, speed: 0.36, scaleMul: 1.18 },
+    { id: 'clownfish', u: 0.792, lat: 6.0, yOff: 0.8, mode: 'orbit', radius: 2.6, speed: 0.92, scaleMul: 1.40 },
+    { id: 'spottedeagle', u: 0.818, lat: -2.8, yOff: 6.0, mode: 'glide_across', spanLat: 9.4, speed: 0.23, scaleMul: 1.12, phase: 2.20 },
 
     // [5구간 · 푸른 윤슬 기포 결승길]
     { id: 'moonjelly', u: 0.858, lat: -6.2, yOff: 5.4, mode: 'hover', radius: 1.4, speed: 0.42, scaleMul: 1.28 },
     { id: 'beluga', u: 0.878, lat: -12.4, yOff: 5.0, mode: 'cruise', alongR: 18.0, latR: 5.6, speed: 0.46, scaleMul: 1.05, phase: 0.20 },
-    { id: 'pink_sakura_dolphin', u: 0.896, lat: 12.2, yOff: 5.0, mode: 'cruise', alongR: 18.5, latR: 5.8, speed: 0.52, scaleMul: 1.06, phase: 2.90 },
+    { id: 'indo_dolphin', u: 0.896, lat: 12.2, yOff: 5.0, mode: 'cruise', alongR: 18.5, latR: 5.8, speed: 0.52, scaleMul: 1.06, phase: 2.90 },
     { id: 'butterfly', u: 0.912, lat: 5.8, yOff: 0.4, mode: 'orbit', radius: 2.7, speed: 0.92, scaleMul: 1.34 },
-    { id: 'albino_sea_turtle', u: 0.934, lat: 3.8, yOff: 3.8, mode: 'glide_across', spanLat: 7.2, speed: 0.28, scaleMul: 1.16, phase: 1.65 }
+    { id: 'greenturtle', u: 0.934, lat: 3.8, yOff: 3.8, mode: 'glide_across', spanLat: 7.2, speed: 0.28, scaleMul: 1.16, phase: 1.65 }
   ];
 
   function spawnSingleWildCreatureByIndex(i) {
     if (!wildMarineGroup || !trackCurve) return;
+    if (riderIsMobileCached && (i % 2 !== 0)) return;
     const cm = app && app.creaturesMgr;
     if (!cm || typeof cm.getSpecById !== 'function' || typeof cm._buildCreatureModel !== 'function') return;
     const THREE = window.THREE;
@@ -6333,6 +6307,7 @@
 
   // 대기실 진입 즉시 시야에 보이는 1구간 생물만 먼저 만들고, 나머지 구간 생물은 프레임당 6마리씩 무렉 분산 생성!
   function buildWildOceanEcosystem(THREE) {
+    riderIsMobileCached = isRiderMobileDevice();
     wildMarineGroup = new THREE.Group();
     riderScene.add(wildMarineGroup);
     wildMarineActors = [];
@@ -6351,8 +6326,6 @@
       }
       if (wildMarinePendingIdx < WILD_ECOSYSTEM_BLUEPRINT.length) {
         wildMarineBuildRaf = requestAnimationFrame(stepStream);
-      } else {
-        requestAnimationFrame(() => precompileEntireRiderSceneOnce());
       }
     };
     if (wildMarinePendingIdx < WILD_ECOSYSTEM_BLUEPRINT.length) {
@@ -6447,7 +6420,8 @@
     }
     if (!wildMarineActors || wildMarineActors.length === 0) return;
 
-    const visSq = 205 * 205;
+    const visRadius = riderIsMobileCached ? 125 : 165;
+    const visSq = visRadius * visRadius;
 
     for (let i = 0; i < wildMarineActors.length; i++) {
       const a = wildMarineActors[i];
@@ -6732,7 +6706,7 @@
 
     const grandGate = new THREE.Group();
     grandGate.position.copy(fPt);
-    grandGate.lookAt(fPt.clone().add(fTan));
+    grandGate.lookAt(fPt.x + fTan.x, fPt.y + fTan.y, fPt.z + fTan.z);
 
     // (3-B) 양쪽 산호초에서 물결 아치가 자연스럽게 솟아오르도록 이어 주는 물빛 산호석 뿌리
     const rootRockGeo = new THREE.DodecahedronGeometry(0.58, 2);
@@ -7271,7 +7245,8 @@
 
   function updateCanopySkyFishSchools(elapsed, fx, fz) {
     if (!canopySkySchoolInstanced || !canopySkySchoolGroups || !canopySkySchoolFishMeta || !canopySkySchoolDummy) return;
-    const visDistSq = 205 * 205;
+    const visRadius = riderIsMobileCached ? 125 : 165;
+    const visDistSq = visRadius * visRadius;
     let updatedAny = false;
 
     for (let s = 0; s < canopySkySchoolGroups.length; s++) {
@@ -8281,9 +8256,13 @@
     if (uwOverlay) uwOverlay.classList.add('active');
 
     isOpen = true;
+    riderIsMobileCached = isRiderMobileDevice();
+    riderAppliedDpr = 0;
+    riderAppliedW = 0;
+    riderAppliedH = 0;
     document.body.classList.add('mulseom-rider-mode');
     dom.root.classList.remove('hidden');
-    syncRiderCameraProjection();
+    syncRiderCameraProjection(true);
 
     const adults = getMyAdultFishes();
     if (!isMemberLoggedIn() || adults.length === 0) {
@@ -8381,21 +8360,57 @@
 
   // 물섬 라이더 전용 렌더러 메모리·해상도 예산 관리:
   // 라이더는 그림자를 사용하지 않으므로 shadowMap을 잠시 끄고, 모바일 초고속 주행 시 과도한 4x MSAA 프레임버퍼 폭주로 인한 WebKit 튕김을 방지한 뒤 퇴장 시 메인 해변 초고화질 설정을 100% 원복!
-  function applyRiderRendererBudget() {
+  function applyRiderRendererBudget(forceResize = false) {
     if (!isOpen || !app || !app.renderer) return;
     try {
       if (app.renderer.shadowMap && app.renderer.shadowMap.enabled) {
         app.renderer.shadowMap.enabled = false;
       }
-      const isMob = isRiderMobileDevice();
-      const isHighMotion = (phase === 'racing' || phase === 'countdown' || phase === 'finish_cine');
-      const capDpr = (app.isEcoMode)
-        ? 1.0
-        : (isMob ? (isHighMotion ? 1.15 : 1.25) : 1.45);
-      const nextDpr = Math.min(window.devicePixelRatio || 1, capDpr);
-      if (typeof app.renderer.getPixelRatio === 'function' && Math.abs(app.renderer.getPixelRatio() - nextDpr) > 0.02) {
-        app.renderer.setPixelRatio(nextDpr);
-        app.renderer.setSize(window.innerWidth || 1024, Math.max(1, window.innerHeight || 768));
+      if (app.dirLight && app.dirLight.shadow && app.dirLight.shadow.map) {
+        try { app.dirLight.shadow.map.dispose(); } catch (e) {}
+        app.dirLight.shadow.map = null;
+      }
+      const isMob = riderIsMobileCached;
+      const capDpr = app.isEcoMode ? 1.0 : (isMob ? 1.10 : 1.35);
+      const nextDpr = Math.round(Math.min(window.devicePixelRatio || 1, capDpr) * 100) / 100;
+      const curW = window.innerWidth || 1024;
+      const curH = Math.max(1, window.innerHeight || 768);
+      const needResize = Boolean(
+        forceResize ||
+        riderAppliedW !== curW ||
+        riderAppliedH !== curH ||
+        Math.abs(riderAppliedDpr - nextDpr) > 0.005
+      );
+      if (needResize) {
+        if (!_tmpRendererSizeVec2 && window.THREE) {
+          _tmpRendererSizeVec2 = new window.THREE.Vector2();
+        }
+        let prevLogicalW = 0;
+        let prevLogicalH = 0;
+        if (_tmpRendererSizeVec2 && typeof app.renderer.getSize === 'function') {
+          app.renderer.getSize(_tmpRendererSizeVec2);
+          prevLogicalW = _tmpRendererSizeVec2.x;
+          prevLogicalH = _tmpRendererSizeVec2.y;
+        }
+        const curRendererDpr = (typeof app.renderer.getPixelRatio === 'function')
+          ? app.renderer.getPixelRatio()
+          : 0;
+        const dprChanged = Math.abs(curRendererDpr - nextDpr) > 0.005;
+        const sizeChanged = (prevLogicalW !== curW || prevLogicalH !== curH);
+
+        riderAppliedDpr = nextDpr;
+        riderAppliedW = curW;
+        riderAppliedH = curH;
+
+        if (dprChanged && !sizeChanged && !forceResize) {
+          // setPixelRatio internally calls setSize(prevW, prevH, false) once without redundant double buffer realloc
+          app.renderer.setPixelRatio(nextDpr);
+        } else {
+          if (dprChanged) app.renderer.setPixelRatio(nextDpr);
+          if (sizeChanged || forceResize || !dprChanged) {
+            app.renderer.setSize(curW, curH);
+          }
+        }
       }
     } catch (e) {}
   }
@@ -8462,7 +8477,6 @@
 
     if (!riderScene) {
       riderPrewarmedOnce = false;
-      riderFullShadersCompiled = false;
       sunkenShipPlaced = false;
       wildMarinePendingIdx = 0;
       lastMountBuildSig = '';
@@ -8734,7 +8748,6 @@
     shockwaveRings = [];
 
     riderPrewarmedOnce = false;
-    riderFullShadersCompiled = false;
     sunkenShipPlaced = false;
     lastMountBuildSig = '';
 
@@ -8753,6 +8766,9 @@
     stopRushAudioLoop();
     isOpen = false;
     phase = 'closed';
+    riderAppliedDpr = 0;
+    riderAppliedW = 0;
+    riderAppliedH = 0;
     _fadeOutRiderBgm(0.22);
     race = null;
     inputState.keys = Object.create(null);
@@ -8794,8 +8810,14 @@
         app.renderer.shadowMap.enabled = true;
         app.renderer.shadowMap.needsUpdate = true;
       }
+      if (app.dirLight && app.dirLight.shadow) {
+        app.dirLight.shadow.needsUpdate = true;
+      }
       if (typeof app._updateCameraProjection === 'function') {
         app._updateCameraProjection();
+      }
+      if (typeof app._flushDeferredRiderNetUpdates === 'function') {
+        try { app._flushDeferredRiderNetUpdates(); } catch (e) {}
       }
       setTimeout(() => {
         if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.notifyRestMoment === 'function') {
@@ -8835,7 +8857,6 @@
 
     renderLobbyFishAndStats();
     renderLeaderboardUI();
-    applyRiderRendererBudget();
     syncRiderBgmForState();
   }
 
@@ -9044,9 +9065,6 @@
 
     rebuildMountVisuals(picked);
     resetRiderEffectPools();
-    if (wildMarinePendingIdx >= WILD_ECOSYSTEM_BLUEPRINT.length) {
-      precompileEntireRiderSceneOnce();
-    }
 
     const startPt = trackCurve.getPointAt(0.020);
     const startTan = trackCurve.getTangentAt(0.020);
@@ -9105,7 +9123,6 @@
     syncMountVisibilityByCamera();
 
     phase = 'countdown';
-    applyRiderRendererBudget();
     lbCollapsed = true;
     renderLeaderboardUI();
 
@@ -9323,7 +9340,9 @@
         bestIdx = i;
       }
     }
-    return { idx: bestIdx, sample: trackSamples[bestIdx] };
+      _nearestSampleRes.idx = bestIdx;
+      _nearestSampleRes.sample = trackSamples[bestIdx];
+      return _nearestSampleRes;
   }
 
   function updateRacePhysics(dt, elapsed) {
@@ -9676,8 +9695,9 @@
     race.speedSampleCount += dt;
 
     if (finishArchPos && finishArchTan && curU >= 0.92) {
-      const toFin = race.pos.clone().sub(finishArchPos);
-      if (toFin.dot(finishArchTan) >= -0.8 || curU >= 0.954) {
+      if (!_tmpToFinishVec) _tmpToFinishVec = new window.THREE.Vector3();
+      _tmpToFinishVec.copy(race.pos).sub(finishArchPos);
+      if (_tmpToFinishVec.dot(finishArchTan) >= -0.8 || curU >= 0.954) {
         triggerFinishCelebration(finishArchPos);
         return;
       }
@@ -9984,7 +10004,8 @@
     }
 
     if (phase === 'lobby' || !race) {
-      const anchor = mountRig ? mountRig.position : new THREE.Vector3(0, -5.9, 4.0);
+      if (!_tmpLobbyFallbackAnchor) _tmpLobbyFallbackAnchor = new THREE.Vector3(0, -5.9, 4.0);
+      const anchor = mountRig ? mountRig.position : _tmpLobbyFallbackAnchor.set(0, -5.9, 4.0);
       if (mountRig) {
         mountRig.rotation.set(0.02, lobbyTurntableYaw, 0);
       }
@@ -10065,17 +10086,18 @@
       const kickPull = (race.boostCamKick || 0) * 0.78;
       const distBack = (isPortraitMobile ? 6.15 : 5.45) + (isBoostNow ? 0.65 : 0) + kickPull;
       const liftUp = isPortraitMobile ? 3.28 : 2.86;
-      const desiredCamPos = new THREE.Vector3(
+      if (!_tmpDesiredCamPos) _tmpDesiredCamPos = new THREE.Vector3();
+      _tmpDesiredCamPos.set(
         race.pos.x - sinY * distBack,
         race.pos.y + liftUp + Math.sin(race.pitch) * 0.85,
         race.pos.z - cosY * distBack
       );
       if (!race.camPosInit) {
         race.camPosInit = true;
-        riderCamera.position.copy(desiredCamPos);
+        riderCamera.position.copy(_tmpDesiredCamPos);
       } else {
         const followAlpha = 1 - Math.exp(-dt * 12.5);
-        riderCamera.position.lerp(desiredCamPos, followAlpha);
+        riderCamera.position.lerp(_tmpDesiredCamPos, followAlpha);
       }
       const lookAhead = isPortraitMobile ? 9.6 : 10.5;
       const verticalBias = isPortraitMobile ? -0.72 : -0.62;
@@ -10245,7 +10267,6 @@
       rank: estRank
     };
 
-    applyRiderRendererBudget();
     positionMountForResultPodium(0);
     if (riderDiver && typeof riderDiver.triggerHappy === 'function') {
       try { riderDiver.triggerHappy(4.0); } catch (e) {}
@@ -11383,11 +11404,21 @@
     if (modal) modal.classList.remove('hidden');
   }
 
-  function syncRiderCameraProjection() {
-    if (!riderCamera) return;
-    riderCamera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    riderCamera.updateProjectionMatrix();
-    applyRiderRendererBudget();
+  function syncRiderCameraProjection(forceResize = false) {
+    riderIsMobileCached = isRiderMobileDevice();
+    if (riderCamera) {
+      riderCamera.aspect = (window.innerWidth || 1024) / Math.max(1, window.innerHeight || 768);
+      riderCamera.updateProjectionMatrix();
+    }
+    applyRiderRendererBudget(Boolean(forceResize));
+  }
+
+  function handleWebGLContextRestored() {
+    if (!isOpen || !app || !app.renderer) return;
+    syncRiderCameraProjection(true);
+    if (phase === 'racing' || phase === 'countdown') {
+      openPauseMenu();
+    }
   }
 
   function updateFrame(dt, elapsed) {
@@ -11578,6 +11609,9 @@
       if (isOpen && phase === 'lobby' && riderSubDrawer === 'fish') {
         syncRiderFishCustomPreviewLive(false);
       }
+    },
+    onWebGLContextRestored() {
+      handleWebGLContextRestored();
     }
   };
 })();
