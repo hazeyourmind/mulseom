@@ -10613,10 +10613,10 @@
     if (!glCanvas || !glCanvas.width || !glCanvas.height) return;
 
     const isPortrait = glCanvas.height >= glCanvas.width;
-    const cardW = isPortrait ? 900 : 1160;
-    const cardH = isPortrait ? 1160 : 900;
-    const pad = 38;
-    const bottomSpace = 152;
+    const cardW = isPortrait ? 1080 : 1440;
+    const cardH = isPortrait ? 1440 : 1080;
+    const pad = 50;
+    const bottomSpace = 178;
     const photoW = cardW - pad * 2;
     const photoH = cardH - pad - bottomSpace;
 
@@ -10643,22 +10643,22 @@
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, cardW, cardH);
-    if (ctx.roundRect) ctx.roundRect(pad, pad, photoW, photoH, 22);
+    if (ctx.roundRect) ctx.roundRect(pad, pad, photoW, photoH, 26);
     else ctx.rect(pad, pad, photoW, photoH);
     ctx.fillStyle = 'rgba(15, 24, 36, 0.50)';
     ctx.fill('evenodd');
     ctx.restore();
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, cardW - 32, cardH - 32);
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(20, 20, cardW - 40, cardH - 40);
 
     ctx.save();
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(pad, pad, photoW, photoH, 22);
+    if (ctx.roundRect) ctx.roundRect(pad, pad, photoW, photoH, 26);
     else ctx.rect(pad, pad, photoW, photoH);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
 
@@ -10666,17 +10666,18 @@
     const diverName = (app.player && app.player.config && app.player.config.name) || '윤슬다이버';
     const dateStr = getKstLabelSimple();
 
-    const textY = cardH - bottomSpace + 58;
+    const textY = cardH - bottomSpace + 70;
+    const innerSpanW = cardW - pad * 2;
     ctx.save();
     ctx.shadowColor = 'rgba(8, 15, 26, 0.55)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2.4;
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 32px ${fontFam}`;
-    ctx.fillText('MULSEOM · 물섬 라이더', pad + 6, textY);
+    ctx.font = `700 38px ${fontFam}`;
+    ctx.fillText('MULSEOM · 물섬 라이더', pad + 8, textY);
 
     let leftSub = '';
     let rightLine2 = '';
@@ -10704,18 +10705,18 @@
       rightLine2 = `출발 대기 · ${diverName}`;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     }
-    ctx.font = `500 21px ${fontFam}`;
-    ctx.fillText(leftSub, pad + 6, textY + 38);
+    ctx.font = `500 25px ${fontFam}`;
+    ctx.fillText(leftSub, pad + 8, textY + 46, innerSpanW * 0.54);
 
-    const rightX = cardW - pad - 6;
+    const rightX = cardW - pad - 8;
     ctx.textAlign = 'right';
     ctx.fillStyle = '#99f6e4';
-    ctx.font = `600 22px ${fontFam}`;
+    ctx.font = `600 26px ${fontFam}`;
     ctx.fillText(`🌊 수중 레이싱 · ${dateStr}`, rightX, textY + 2);
 
     ctx.fillStyle = 'rgba(235, 248, 255, 0.94)';
-    ctx.font = `500 21px ${fontFam}`;
-    ctx.fillText(rightLine2, rightX, textY + 38);
+    ctx.font = `500 25px ${fontFam}`;
+    ctx.fillText(rightLine2, rightX, textY + 46, innerSpanW * 0.43);
     ctx.restore();
 
     const dataUrl = outCanvas.toDataURL('image/png');

@@ -7446,10 +7446,10 @@ class OceanMetaverseApp {
     const glCanvas = this.renderer.domElement;
 
     const isPortrait = glCanvas.height >= glCanvas.width;
-    const cardW = isPortrait ? 900 : 1160;
-    const cardH = isPortrait ? 1140 : 900;
-    const pad = 42;
-    const bottomSpace = 148;
+    const cardW = isPortrait ? 1080 : 1440;
+    const cardH = isPortrait ? 1440 : 1080;
+    const pad = 50;
+    const bottomSpace = 178;
     const photoW = cardW - pad * 2;
     const photoH = cardH - pad - bottomSpace;
 
@@ -7477,9 +7477,9 @@ class OceanMetaverseApp {
       : null;
 
     if (activeMiracleEv) {
-      // [v546] 바다의 기적 진행 중 촬영 시: 중앙 80%+ 바다를 보존하는 1탭 영화 포스터 카드 자동 완성
-      const pW = isPortrait ? 960 : 1200;
-      const pH = isPortrait ? 1320 : 900;
+      // [v546 · v784] 바다의 기적 진행 중 촬영 시: 중앙 80%+ 바다를 보존하는 1탭 영화 포스터 카드 자동 완성 (세로 1080x1440 3:4 / 가로 1440x1080 4:3)
+      const pW = isPortrait ? 1080 : 1440;
+      const pH = isPortrait ? 1440 : 1080;
       const pShared = window.Game.getShared2DCanvas(pW, pH);
       const pCanvas = pShared ? pShared.canvas : document.createElement('canvas');
       if (!pShared) {
@@ -7522,12 +7522,12 @@ class OceanMetaverseApp {
       pCtx.fillStyle = botScrim;
       pCtx.fillRect(0, pH * 0.72, pW, pH * 0.28);
 
-      // 기적 시그니처 컬러 헤어라인 프레임 (28px 안쪽, 투명도 40%)
+      // 기적 시그니처 컬러 헤어라인 프레임 (34px 안쪽, 선 두께 2.4, 투명도 40%)
       pCtx.save();
       pCtx.strokeStyle = activeMiracleEv.accentHex || '#7dd3fc';
       pCtx.globalAlpha = 0.40;
-      pCtx.lineWidth = 2;
-      pCtx.strokeRect(28, 28, pW - 56, pH - 56);
+      pCtx.lineWidth = 2.4;
+      pCtx.strokeRect(34, 34, pW - 68, pH - 68);
       pCtx.restore();
 
       const kstP = this._getKstDateInfo();
@@ -7536,30 +7536,30 @@ class OceanMetaverseApp {
       pCtx.save();
       pCtx.textAlign = 'center';
       pCtx.shadowColor = 'rgba(4, 10, 22, 0.72)';
-      pCtx.shadowBlur = 12;
+      pCtx.shadowBlur = 14;
       pCtx.shadowOffsetY = 2;
 
       pCtx.fillStyle = activeMiracleEv.accentHex || '#bae6fd';
-      pCtx.font = '700 17px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText(activeMiracleEv.cinemaTag || 'OCEAN MIRACLE', pW / 2, 72);
+      pCtx.font = '700 19px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(activeMiracleEv.cinemaTag || 'OCEAN MIRACLE', pW / 2, 86);
 
       const copyText = activeMiracleEv.posterLine || activeMiracleEv.cinemaLine || activeMiracleEv.title;
       pCtx.fillStyle = '#ffffff';
-      pCtx.font = '700 36px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText(`“${copyText}”`, pW / 2, pH - 114);
+      pCtx.font = '700 40px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(`“${copyText}”`, pW / 2, pH - 136, pW - 136);
 
       pCtx.fillStyle = activeMiracleEv.accentHex || '#7dd3fc';
       pCtx.globalAlpha = 0.65;
-      pCtx.fillRect(pW / 2 - 28, pH - 92, 56, 2);
+      pCtx.fillRect(pW / 2 - 32, pH - 110, 64, 2.4);
       pCtx.globalAlpha = 1.0;
 
       pCtx.fillStyle = 'rgba(232, 246, 255, 0.90)';
-      pCtx.font = '600 20px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText(`${diverName} · ${kstP.label}`, pW / 2, pH - 60);
+      pCtx.font = '600 22px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(`${diverName} · ${kstP.label}`, pW / 2, pH - 74);
 
       pCtx.fillStyle = 'rgba(186, 230, 253, 0.72)';
-      pCtx.font = '600 15px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText('mulseom.pages.dev', pW / 2, pH - 34);
+      pCtx.font = '600 17px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText('mulseom.pages.dev', pW / 2, pH - 46);
       pCtx.restore();
 
       const pDataUrl = pCanvas.toDataURL('image/png');
@@ -7597,7 +7597,7 @@ class OceanMetaverseApp {
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) {
-      ctx.roundRect(pad, pad, photoW, photoH, 22);
+      ctx.roundRect(pad, pad, photoW, photoH, 26);
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
@@ -7618,7 +7618,7 @@ class OceanMetaverseApp {
     ctx.beginPath();
     ctx.rect(0, 0, cardW, cardH);
     if (ctx.roundRect) {
-      ctx.roundRect(pad, pad, photoW, photoH, 22);
+      ctx.roundRect(pad, pad, photoW, photoH, 26);
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
@@ -7628,18 +7628,18 @@ class OceanMetaverseApp {
 
     // 프레임 외곽선 및 내부 창 테두리 라인
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, cardW - 32, cardH - 32);
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(20, 20, cardW - 40, cardH - 40);
 
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) {
-      ctx.roundRect(pad, pad, photoW, photoH, 22);
+      ctx.roundRect(pad, pad, photoW, photoH, 26);
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
 
@@ -7650,22 +7650,23 @@ class OceanMetaverseApp {
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
     const buddyCaption = buddy ? mulseomT('photo.watermark_buddy', { name: buddy.name }, ` · 단짝 ${buddy.name}`) : '';
-    const textY = cardH - bottomSpace + 58;
+    const textY = cardH - bottomSpace + 70;
+    const innerSpanW = cardW - pad * 2;
 
     ctx.save();
     ctx.shadowColor = 'rgba(8, 15, 26, 0.55)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2.4;
 
     // 좌측: 'MULSEOM · 물섬' 타이틀 & 장소·시간대·단짝 정보
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 32px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.font = '700 38px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(mulseomT('photo.watermark_brand', 'MULSEOM · 물섬'), pad + 6, textY);
+    ctx.fillText(mulseomT('photo.watermark_brand', 'MULSEOM · 물섬'), pad + 8, textY);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
-    ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}`, pad + 6, textY + 38);
+    ctx.font = '500 25px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}`, pad + 8, textY + 46, innerSpanW * 0.53);
 
     // 우측: 오늘의 바다 기록 2줄(날짜 / 머문 시간 · 남긴 조개편지) 확대 배치 — 내 아이디는 캐릭터 머리 위에 직접 합성되므로 중복 제거
     const kst = this._getKstDateInfo();
@@ -7675,12 +7676,12 @@ class OceanMetaverseApp {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#99f6e4';
-    ctx.font = '600 22px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`), cardW - pad - 6, textY + 2);
+    ctx.font = '600 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`), cardW - pad - 8, textY + 2);
 
     ctx.fillStyle = 'rgba(235, 248, 255, 0.94)';
-    ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`), cardW - pad - 6, textY + 38);
+    ctx.font = '500 25px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`), cardW - pad - 8, textY + 46, innerSpanW * 0.44);
     ctx.restore();
 
     const dataUrl = outCanvas.toDataURL('image/png');
