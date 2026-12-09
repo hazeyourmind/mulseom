@@ -29064,8 +29064,14 @@ class OceanMetaverseApp {
     const charCountEl = document.getElementById('shell-char-count');
     const submitBtn = document.getElementById('shell-write-submit-btn');
     const keepBtn = document.getElementById('shell-write-keep-btn');
+    const closeWriteXBtn = document.getElementById('shell-write-close-x-btn');
     const readModal = document.getElementById('shell-read-modal');
     const closeReadBtn = document.getElementById('close-shell-read-btn');
+    if (closeWriteXBtn) {
+      closeWriteXBtn.addEventListener('click', () => {
+        this.closeShellWriteModal(true);
+      });
+    }
     const pickupConfirmModal = document.getElementById('shell-pickup-confirm-modal');
     const pickupCancelBtn = document.getElementById('shell-pickup-cancel-btn');
     const pickupConfirmBtn = document.getElementById('shell-pickup-confirm-btn');
@@ -30090,19 +30096,25 @@ class OceanMetaverseApp {
     const toggleBtn = document.getElementById('shell-reply-visibility-toggle');
     const labelEl = document.getElementById('shell-reply-vis-label');
     const checkEl = document.getElementById('shell-reply-vis-check');
+    const hintEl = document.getElementById('shell-reply-whisper-hint');
     if (!toggleBtn) return;
     const isPublic = this._shellReplyIsPublic !== false;
     toggleBtn.setAttribute('aria-checked', isPublic ? 'true' : 'false');
     if (checkEl) checkEl.textContent = isPublic ? '✓' : '';
     if (labelEl) {
       labelEl.textContent = isPublic
-        ? mulseomT('shell.reply_share_public', null, '지나가는 여행자와 함께 보기')
+        ? mulseomT('shell.reply_share_public', null, '여행자와 함께 보기')
         : mulseomT('shell.reply_whisper_only', null, '편지 주인에게만 조용히 귓속말로 전달돼요');
+    }
+    if (hintEl) {
+      hintEl.textContent = mulseomT('shell.whisper_sub_hint', null, '귓속말로도 보낼 수 있어요');
+      hintEl.style.display = isPublic ? '' : 'none';
     }
   }
 
   _syncShellReadPearlHeaderAndCounts(shell) {
     const sealEl = document.getElementById('shell-read-seal');
+    const kindEl = document.getElementById('shell-read-kind');
     const replyCountPill = document.getElementById('shell-reply-count-pill');
     const replyCountNum = document.getElementById('shell-reply-count-num');
     const isWaveShell = Boolean(shell && !shell.isSanctuaryCheer && !shell.isAbyssLoreBottle);
@@ -30115,6 +30127,15 @@ class OceanMetaverseApp {
     }
     if (sealEl) {
       sealEl.setAttribute('data-pearl-stage', String(stage));
+    }
+    if (isWaveShell && kindEl) {
+      if (stage >= 2) {
+        kindEl.textContent = mulseomT('shell.pearl_kind_2', null, '황금 진주 편지');
+      } else if (stage === 1) {
+        kindEl.textContent = mulseomT('shell.pearl_kind_1', null, '하얀 진주 편지');
+      } else {
+        kindEl.textContent = mulseomT('shell.pearl_kind_0', null, '해변의 조개편지');
+      }
     }
     if (replyCountPill) {
       replyCountPill.classList.toggle('hidden', !isWaveShell);
@@ -30251,50 +30272,41 @@ class OceanMetaverseApp {
     const lang = mulseomLang();
     const isEn = lang === 'en';
     const isJa = lang === 'ja';
-    shownReplies.forEach(rep => {
+    shownReplies.forEach((rep, idx) => {
       const itemEl = document.createElement('div');
-      itemEl.className = 'shell-comment-item wave-comment-item';
+      itemEl.className = 'shell-comment-item';
 
-      const headEl = document.createElement('div');
-      headEl.className = 'wave-comment-head';
+      const mainRow = document.createElement('div');
+      mainRow.className = 'shell-insta-comment-main';
 
-      const metaLeft = document.createElement('div');
-      metaLeft.className = 'wave-comment-meta-left';
+      const dotSpan = document.createElement('span');
+      dotSpan.className = 'shell-insta-comment-dot';
+      dotSpan.setAttribute('aria-hidden', 'true');
+      dotSpan.textContent = idx % 2 === 0 ? '🐚' : '🫧';
+      mainRow.appendChild(dotSpan);
 
-      const arrowSpan = document.createElement('span');
-      arrowSpan.className = 'wave-comment-arrow';
-      arrowSpan.setAttribute('aria-hidden', 'true');
-      arrowSpan.textContent = '↳';
-      metaLeft.appendChild(arrowSpan);
+      const contentBox = document.createElement('div');
+      contentBox.className = 'shell-insta-comment-content';
 
       const authorSpan = document.createElement('span');
-      authorSpan.className = 'wave-comment-author title-font';
+      authorSpan.className = 'shell-insta-comment-author title-font';
       authorSpan.textContent = rep.author || mulseomT('shell.author_fallback', null, '바다 여행자');
-      metaLeft.appendChild(authorSpan);
+      contentBox.appendChild(authorSpan);
 
-      if (rep.createdAt) {
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'wave-comment-time';
-        timeSpan.textContent = typeof this._formatRelativeTimeKor === 'function'
-          ? this._formatRelativeTimeKor(rep.createdAt)
-          : '';
-        if (timeSpan.textContent) metaLeft.appendChild(timeSpan);
-      }
-
-      headEl.appendChild(metaLeft);
-
-      const headRight = document.createElement('div');
-      headRight.className = 'shell-comment-head-right';
+      const bodySpan = document.createElement('span');
+      bodySpan.className = 'shell-insta-comment-text';
+      bodySpan.textContent = rep.message;
+      contentBox.appendChild(bodySpan);
 
       if (rep.thanked) {
         const thankedPill = document.createElement('span');
-        thankedPill.className = 'wave-thank-btn thanked title-font';
-        thankedPill.textContent = isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう' : '♥ 고마워요');
-        headRight.appendChild(thankedPill);
+        thankedPill.className = 'shell-insta-thank-pill title-font';
+        thankedPill.textContent = isEn ? 'Thanked 🤍' : (isJa ? 'ありがとう 🤍' : '고마워요 🤍');
+        contentBox.appendChild(thankedPill);
       } else if (isOwner) {
         const thankBtn = document.createElement('button');
         thankBtn.type = 'button';
-        thankBtn.className = 'wave-thank-btn title-font';
+        thankBtn.className = 'shell-insta-thank-btn title-font';
         thankBtn.textContent = isEn ? '♡ Thank you' : (isJa ? '♡ ありがとう' : '♡ 고마워요');
         thankBtn.addEventListener('click', async () => {
           if (!base || rep.thanked) return;
@@ -30323,7 +30335,18 @@ class OceanMetaverseApp {
             thankBtn.disabled = false;
           }
         });
-        headRight.appendChild(thankBtn);
+        contentBox.appendChild(thankBtn);
+      }
+
+      const metaInline = document.createElement('span');
+      metaInline.className = 'shell-insta-comment-meta';
+      if (rep.createdAt && typeof this._formatRelativeTimeKor === 'function') {
+        const relTxt = this._formatRelativeTimeKor(rep.createdAt);
+        if (relTxt) {
+          const timeSpan = document.createElement('span');
+          timeSpan.textContent = relTxt;
+          metaInline.appendChild(timeSpan);
+        }
       }
 
       let inlineReportBar = null;
@@ -30358,7 +30381,7 @@ class OceanMetaverseApp {
             privBtn.disabled = false;
           }
         });
-        headRight.appendChild(privBtn);
+        metaInline.appendChild(privBtn);
       } else if (!rep.isMine) {
         const repBtn = document.createElement('button');
         repBtn.type = 'button';
@@ -30371,18 +30394,14 @@ class OceanMetaverseApp {
             inlineReportBar.classList.toggle('hidden');
           }
         });
-        headRight.appendChild(repBtn);
+        metaInline.appendChild(repBtn);
       }
 
-      if (headRight.childNodes.length > 0) {
-        headEl.appendChild(headRight);
+      if (metaInline.childNodes.length > 0) {
+        contentBox.appendChild(metaInline);
       }
-      itemEl.appendChild(headEl);
-
-      const bodyEl = document.createElement('div');
-      bodyEl.className = 'wave-comment-body';
-      bodyEl.textContent = rep.message;
-      itemEl.appendChild(bodyEl);
+      mainRow.appendChild(contentBox);
+      itemEl.appendChild(mainRow);
 
       const transBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
         ? window.Game.Translator.createCardTranslateBlock(rep.message)
@@ -30717,11 +30736,18 @@ class OceanMetaverseApp {
     if (badgeEl) {
       badgeEl.textContent = mulseomT('shell.badge', null, '조개편지');
     }
+    const cleanAuthor = shell.author || mulseomT('shell.author_fallback', null, '바다 여행자');
+    const headerAuthorEl = document.getElementById('shell-read-header-author');
+    if (headerAuthorEl) {
+      headerAuthorEl.textContent = cleanAuthor;
+    }
+    const subDotEl = document.getElementById('shell-read-sub-dot');
+    if (subDotEl) subDotEl.classList.remove('hidden');
     if (kindEl) {
-      kindEl.textContent = mulseomT('shell.read_kind_default', null, '해변의 작은 편지');
+      kindEl.textContent = mulseomT('shell.pearl_kind_0', null, '해변의 조개편지');
     }
     if (authorEl) {
-      authorEl.textContent = mulseomT('shell.from_author', { author: shell.author || mulseomT('shell.author_fallback', null, '바다 여행자') }, `From. ${shell.author || '바다 여행자'}`);
+      authorEl.textContent = mulseomT('shell.from_author', { author: cleanAuthor }, `From. ${cleanAuthor}`);
     }
     if (msgEl) {
       msgEl.textContent = shell.message;
@@ -30747,8 +30773,9 @@ class OceanMetaverseApp {
     if (topicChipEl) {
       const topicLabel = this._getShellTopicLabel(shell.topic);
       if (topicLabel) {
-        topicChipEl.textContent = topicLabel;
-        topicChipEl.classList.remove('hidden');
+        const cleanTopic = String(topicLabel).replace(/^[\s·#]+/, '').trim();
+        topicChipEl.textContent = cleanTopic ? `#${cleanTopic}` : '';
+        topicChipEl.classList.toggle('hidden', !cleanTopic);
       } else {
         topicChipEl.classList.add('hidden');
       }
@@ -30760,11 +30787,11 @@ class OceanMetaverseApp {
       const remainHours = Math.ceil(remainMs / 3600000);
       const remainDays = Math.ceil(remainMs / (24 * 3600000));
       if (remainHours >= 36) {
-        noteEl.textContent = mulseomT('shell.ttl_days_left', { days: remainDays }, `약 ${remainDays}일 뒤 파도에 씻겨 자동 삭제돼요.`);
+        noteEl.textContent = mulseomT('shell.ttl_days_short', { days: remainDays }, `약 ${remainDays}일 남음`);
       } else if (remainHours >= 1) {
-        noteEl.textContent = mulseomT('shell.ttl_hours_left', { hours: remainHours }, `약 ${remainHours}시간 뒤 파도에 씻겨 자동 삭제돼요.`);
+        noteEl.textContent = mulseomT('shell.ttl_hours_short', { hours: remainHours }, `약 ${remainHours}시간 남음`);
       } else {
-        noteEl.textContent = mulseomT('shell.ttl_soon', null, '잠시 후 파도에 씻겨 자동 삭제돼요.');
+        noteEl.textContent = mulseomT('shell.ttl_soon_short', null, '잠시 후 파도에 씻겨요');
       }
     }
 
@@ -31342,12 +31369,18 @@ class OceanMetaverseApp {
     if (visitBtn) {
       visitBtn.classList.toggle('hidden', !this._currentReadingShellAuthorName);
     }
+    const headerAuthorEl = document.getElementById('shell-read-header-author');
+    if (headerAuthorEl) {
+      headerAuthorEl.textContent = fromName;
+    }
+    const subDotEl = document.getElementById('shell-read-sub-dot');
+    if (subDotEl) subDotEl.classList.remove('hidden');
     const badgeEl = modal.querySelector('.shell-letter-seal [data-i18n="shell.badge"]');
     if (badgeEl) {
       badgeEl.textContent = mulseomT('shell.badge', null, '조개편지');
     }
     if (kindEl) {
-      kindEl.textContent = mulseomT('shell.read_kind_default', null, '해변의 작은 편지');
+      kindEl.textContent = mulseomT('shell.cheer_kind_short', null, '해변 응원 조개');
     }
     if (authorEl) {
       authorEl.textContent = mulseomT('shell.from_author', { author: fromName }, `From. ${fromName}`);
@@ -31361,8 +31394,8 @@ class OceanMetaverseApp {
     }
     if (noteEl) {
       noteEl.textContent = isMyOwnSanctuary
-        ? mulseomT('shell.note_my_perm', null, '내 해변에 영구 보관되는 편지예요. 원하는 위치로 옮기거나 삭제할 수 있어요.')
-        : mulseomT('shell.note_neighbor_perm', null, '해변 주인이 소중히 간직하고 있는 조개편지예요.');
+        ? mulseomT('shell.note_my_perm_short', null, '내 해변에 영구 보관 중')
+        : mulseomT('shell.note_neighbor_perm_short', null, '소중히 간직 중인 응원 편지');
     }
     modal.classList.remove('hidden');
   }
@@ -31558,6 +31591,12 @@ class OceanMetaverseApp {
     const sealEl = document.getElementById('shell-read-seal');
     if (sealEl) sealEl.setAttribute('data-pearl-stage', '0');
 
+    const headerAuthorEl = document.getElementById('shell-read-header-author');
+    if (headerAuthorEl) {
+      headerAuthorEl.textContent = lore.author;
+    }
+    const subDotEl = document.getElementById('shell-read-sub-dot');
+    if (subDotEl) subDotEl.classList.add('hidden');
     const badgeEl = modal.querySelector('.shell-letter-seal [data-i18n="shell.badge"]');
     if (badgeEl) {
       badgeEl.textContent = langKey === 'en' ? 'Bottle Lore' : (langKey === 'ja' ? '小瓶の記録' : '유리병 기록');
@@ -31572,11 +31611,7 @@ class OceanMetaverseApp {
       msgEl.textContent = lore.message;
     }
     if (noteEl) {
-      noteEl.textContent = langKey === 'en'
-        ? 'Ancient legends and voyage logs of Mulseom resting across the sunken ship.'
-        : (langKey === 'ja'
-          ? '古い沈没船のあちこちに眠っている、水の島の昔話と航海の記録です。'
-          : '오래된 함선 곳곳에 잠들어 있는 물섬의 옛 전설과 항해 기록이에요.');
+      noteEl.textContent = '';
     }
 
     modal.classList.remove('hidden');
