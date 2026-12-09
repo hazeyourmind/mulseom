@@ -30215,73 +30215,89 @@ class OceanMetaverseApp {
     ];
 
     listEl.innerHTML = '';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
     shownReplies.forEach(rep => {
       const itemEl = document.createElement('div');
-      itemEl.className = 'shell-pub-reply-item' + (rep.thanked ? ' is-thanked' : '');
+      itemEl.className = 'shell-comment-item wave-comment-item';
 
       const headEl = document.createElement('div');
-      headEl.className = 'shell-pub-reply-head';
+      headEl.className = 'wave-comment-head';
 
-      const metaEl = document.createElement('div');
-      metaEl.className = 'shell-pub-reply-meta';
+      const metaLeft = document.createElement('div');
+      metaLeft.className = 'wave-comment-meta-left';
+
+      const arrowSpan = document.createElement('span');
+      arrowSpan.className = 'wave-comment-arrow';
+      arrowSpan.setAttribute('aria-hidden', 'true');
+      arrowSpan.textContent = '↳';
+      metaLeft.appendChild(arrowSpan);
 
       const authorSpan = document.createElement('span');
-      authorSpan.className = 'shell-pub-reply-author title-font';
+      authorSpan.className = 'wave-comment-author title-font';
       authorSpan.textContent = rep.author || mulseomT('shell.author_fallback', null, '바다 여행자');
-      metaEl.appendChild(authorSpan);
+      metaLeft.appendChild(authorSpan);
+
+      if (rep.createdAt) {
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'wave-comment-time';
+        timeSpan.textContent = typeof this._formatRelativeTimeKor === 'function'
+          ? this._formatRelativeTimeKor(rep.createdAt)
+          : '';
+        if (timeSpan.textContent) metaLeft.appendChild(timeSpan);
+      }
+
+      headEl.appendChild(metaLeft);
+
+      const headRight = document.createElement('div');
+      headRight.className = 'shell-comment-head-right';
 
       if (rep.thanked) {
-        const thankedBadge = document.createElement('span');
-        thankedBadge.className = 'shell-pub-thanked-badge title-font';
-        thankedBadge.textContent = mulseomT('shell.thanked_badge', null, '🫧 고마워요');
-        metaEl.appendChild(thankedBadge);
-      }
-      headEl.appendChild(metaEl);
-
-      const actionsEl = document.createElement('div');
-      actionsEl.className = 'shell-pub-reply-actions';
-
-      let inlineReportBar = null;
-
-      if (isOwner) {
-        if (!rep.thanked) {
-          const thankBtn = document.createElement('button');
-          thankBtn.type = 'button';
-          thankBtn.className = 'shell-pub-mini-btn is-thank-action title-font';
-          thankBtn.textContent = mulseomT('shell.thank_action', null, '♡ 고마워요');
-          thankBtn.addEventListener('click', async () => {
-            if (!base || rep.thanked) return;
-            this.sound?.ensureReady?.();
-            this.sound?.playPop?.();
-            thankBtn.disabled = true;
-            try {
-              const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/thank`, {
-                method: 'POST',
-                headers: this._buildShellApiHeaders(false)
-              });
-              const jd = await res.json().catch(() => ({}));
-              if (res.ok && jd.ok) {
-                rep.thanked = true;
-                shell.hasThankedReply = true;
-                if (jd.shellState) {
-                  this._applyShellPearlStateUpdate(jd.shellState, true);
-                } else {
-                  this._applyShellPearlStateUpdate({ id: shell.id, pearlStage: 2, hasThankedReply: true }, true);
-                }
-                this._renderShellPublicRepliesUI(shell);
+        const thankedPill = document.createElement('span');
+        thankedPill.className = 'wave-thank-btn thanked title-font';
+        thankedPill.textContent = isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう' : '♥ 고마워요');
+        headRight.appendChild(thankedPill);
+      } else if (isOwner) {
+        const thankBtn = document.createElement('button');
+        thankBtn.type = 'button';
+        thankBtn.className = 'wave-thank-btn title-font';
+        thankBtn.textContent = isEn ? '♡ Thank you' : (isJa ? '♡ ありがとう' : '♡ 고마워요');
+        thankBtn.addEventListener('click', async () => {
+          if (!base || rep.thanked) return;
+          this.sound?.ensureReady?.();
+          this.sound?.playPop?.();
+          thankBtn.disabled = true;
+          try {
+            const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/thank`, {
+              method: 'POST',
+              headers: this._buildShellApiHeaders(false)
+            });
+            const jd = await res.json().catch(() => ({}));
+            if (res.ok && jd.ok) {
+              rep.thanked = true;
+              shell.hasThankedReply = true;
+              if (jd.shellState) {
+                this._applyShellPearlStateUpdate(jd.shellState, true);
               } else {
-                thankBtn.disabled = false;
+                this._applyShellPearlStateUpdate({ id: shell.id, pearlStage: 2, hasThankedReply: true }, true);
               }
-            } catch (e) {
+              this._renderShellPublicRepliesUI(shell);
+            } else {
               thankBtn.disabled = false;
             }
-          });
-          actionsEl.appendChild(thankBtn);
-        }
+          } catch (e) {
+            thankBtn.disabled = false;
+          }
+        });
+        headRight.appendChild(thankBtn);
+      }
 
+      let inlineReportBar = null;
+      if (isOwner) {
         const privBtn = document.createElement('button');
         privBtn.type = 'button';
-        privBtn.className = 'shell-pub-mini-btn title-font';
+        privBtn.className = 'wave-report-link';
         privBtn.textContent = mulseomT('shell.privatize_btn', null, '나만 보기');
         privBtn.addEventListener('click', async () => {
           if (!base) return;
@@ -30309,11 +30325,11 @@ class OceanMetaverseApp {
             privBtn.disabled = false;
           }
         });
-        actionsEl.appendChild(privBtn);
+        headRight.appendChild(privBtn);
       } else if (!rep.isMine) {
         const repBtn = document.createElement('button');
         repBtn.type = 'button';
-        repBtn.className = 'shell-pub-mini-btn title-font';
+        repBtn.className = 'wave-report-link';
         repBtn.textContent = mulseomT('shell.report_btn', null, '신고');
         repBtn.addEventListener('click', () => {
           this.sound?.ensureReady?.();
@@ -30322,35 +30338,38 @@ class OceanMetaverseApp {
             inlineReportBar.classList.toggle('hidden');
           }
         });
-        actionsEl.appendChild(repBtn);
+        headRight.appendChild(repBtn);
       }
 
-      headEl.appendChild(actionsEl);
+      if (headRight.childNodes.length > 0) {
+        headEl.appendChild(headRight);
+      }
       itemEl.appendChild(headEl);
 
       const bodyEl = document.createElement('div');
-      bodyEl.className = 'shell-pub-reply-body';
+      bodyEl.className = 'wave-comment-body';
       bodyEl.textContent = rep.message;
       itemEl.appendChild(bodyEl);
 
       const transBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
         ? window.Game.Translator.createCardTranslateBlock(rep.message)
         : null;
-      if (transBlock && (transBlock.btn || transBlock.box)) {
-        if (transBlock.btn) {
-          const footEl = document.createElement('div');
-          footEl.className = 'shell-pub-reply-foot';
-          footEl.appendChild(transBlock.btn);
-          itemEl.appendChild(footEl);
-        }
-        if (transBlock.box) {
-          itemEl.appendChild(transBlock.box);
-        }
+      if (transBlock && transBlock.box) {
+        const transBoxWrap = document.createElement('div');
+        transBoxWrap.className = 'wave-comment-trans-wrap';
+        transBoxWrap.appendChild(transBlock.box);
+        itemEl.appendChild(transBoxWrap);
+      }
+      if (transBlock && transBlock.btn) {
+        const subActions = document.createElement('div');
+        subActions.className = 'wave-comment-subactions';
+        subActions.appendChild(transBlock.btn);
+        itemEl.appendChild(subActions);
       }
 
       if (!isOwner && !rep.isMine) {
         inlineReportBar = document.createElement('div');
-        inlineReportBar.className = 'shell-pub-report-inline hidden';
+        inlineReportBar.className = 'shell-comment-report-inline hidden';
         reportReasons.forEach(rr => {
           const chip = document.createElement('button');
           chip.type = 'button';

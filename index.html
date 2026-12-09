@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=778" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=779" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=778" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=779" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=778" />
+  <link rel="manifest" href="manifest.json?v=779" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=778').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=779').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=778" />
+  <link rel="stylesheet" href="css/style.css?v=779" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=778" />
-  <link rel="preload" as="script" href="js/i18n.js?v=778" />
-  <link rel="preload" as="script" href="js/online.js?v=778" />
-  <link rel="preload" as="script" href="js/auth.js?v=778" />
-  <link rel="preload" as="script" href="js/sound.js?v=778" />
+  <link rel="preload" as="script" href="js/config.js?v=779" />
+  <link rel="preload" as="script" href="js/i18n.js?v=779" />
+  <link rel="preload" as="script" href="js/online.js?v=779" />
+  <link rel="preload" as="script" href="js/auth.js?v=779" />
+  <link rel="preload" as="script" href="js/sound.js?v=779" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=778" />
-  <link rel="preload" as="script" href="js/world.js?v=778" />
+  <link rel="preload" as="script" href="js/character.js?v=779" />
+  <link rel="preload" as="script" href="js/world.js?v=779" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="shell-question-ui-style">
@@ -8319,55 +8319,60 @@
       transform: translateY(-0.5px);
     }
 
-    /* [v778] 물섬 통합 딥오션 다크 글래스 & 진주 인장 조개편지 디자인 (#shell-write-modal, #shell-read-modal 전용 스코프) */
+    /* [v779] 조개편지 쓰기·읽기 모달을 내 해변 조개편지함(#sanctuary-guestbook-modal) 디자인·댓글 구조와 100% 통일 (#shell-write-modal, #shell-read-modal 전용) */
     #shell-write-modal .shell-modal-card.shell-letter-card,
     #shell-read-modal .shell-modal-card.shell-letter-card {
-      background: linear-gradient(180deg, rgba(11, 27, 48, 0.88) 0%, rgba(8, 20, 36, 0.93) 100%);
+      background: linear-gradient(180deg, rgba(10, 29, 52, 0.92) 0%, rgba(8, 22, 42, 0.96) 100%);
       backdrop-filter: blur(22px) saturate(135%);
       -webkit-backdrop-filter: blur(22px) saturate(135%);
-      border: 1px solid rgba(148, 212, 252, 0.24);
+      border: 1px solid rgba(125, 211, 252, 0.26);
       border-radius: 24px;
       color: #f8fafc;
       box-shadow:
-        0 24px 58px rgba(2, 10, 22, 0.56),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        0 24px 56px rgba(3, 12, 26, 0.56),
+        inset 0 1px 0 rgba(186, 230, 253, 0.16);
     }
     #shell-write-modal .shell-modal-card.shell-letter-card::before,
     #shell-read-modal .shell-modal-card.shell-letter-card::before {
-      background: radial-gradient(ellipse 82% 100% at 50% -18%, rgba(56, 189, 248, 0.18), transparent 72%);
+      display: none;
     }
     #shell-write-modal .shell-letter-header,
     #shell-read-modal .shell-letter-header {
-      padding: 17px 20px 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+      text-align: left;
     }
     #shell-write-modal .shell-letter-header h2,
     #shell-read-modal .shell-letter-header h2 {
       color: #ffffff;
-      font-size: 17.5px;
+      font-size: 17px;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
+    /* 상단 인장 배지: 조개편지함의 .wave-mine-tag / .wave-letter-topic 과 동일한 톤 + 진주 단계 연동 */
     #shell-write-modal .shell-letter-seal,
     #shell-read-modal .shell-letter-seal {
-      background: rgba(244, 114, 182, 0.15);
-      border: 1px solid rgba(249, 168, 212, 0.36);
-      color: #fce7f3;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+      padding: 3px 10px;
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.30);
+      color: #e0f2fe;
+      box-shadow: none;
+      margin-bottom: 5px;
+    }
+    #shell-write-modal .shell-write-head-row .shell-letter-seal {
+      margin-bottom: 0;
     }
     #shell-read-modal .shell-letter-seal .shell-seal-pearl-sub {
       opacity: 0;
-      transition: opacity 0.22s ease;
     }
     #shell-read-modal .shell-letter-seal[data-pearl-stage="0"] .shell-seal-pearl-main {
-      fill: #ffd9e6;
+      fill: #fbcfe8;
     }
     #shell-read-modal .shell-letter-seal[data-pearl-stage="1"] {
-      background: linear-gradient(135deg, rgba(224, 242, 254, 0.18) 0%, rgba(248, 250, 252, 0.14) 100%);
-      border-color: rgba(186, 230, 253, 0.46);
+      background: rgba(186, 230, 253, 0.18);
+      border-color: rgba(186, 230, 253, 0.44);
       color: #f8fafc;
-      box-shadow: 0 0 12px rgba(186, 230, 253, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
     #shell-read-modal .shell-letter-seal[data-pearl-stage="1"] .shell-seal-pearl-main {
       fill: #ffffff;
@@ -8375,14 +8380,9 @@
       stroke-width: 0.9;
     }
     #shell-read-modal .shell-letter-seal[data-pearl-stage="2"] {
-      background: linear-gradient(135deg, rgba(250, 204, 21, 0.18) 0%, rgba(56, 189, 248, 0.14) 100%);
-      border-color: rgba(253, 224, 71, 0.50);
-      color: #fef9c3;
-      box-shadow: 0 0 14px rgba(250, 204, 21, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    }
-    #shell-read-modal .shell-letter-seal[data-pearl-stage="2"] .shell-seal-shell-body {
-      fill: #f9a8d4;
-      stroke: #fef9c3;
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(125, 211, 252, 0.54);
+      color: #ffffff;
     }
     #shell-read-modal .shell-letter-seal[data-pearl-stage="2"] .shell-seal-pearl-main {
       fill: #fde047;
@@ -8394,56 +8394,60 @@
       fill: #fffbeb;
     }
     #shell-read-modal #shell-read-topic-chip {
-      border-left-color: rgba(255, 255, 255, 0.22);
+      border-left: 1px solid rgba(186, 230, 253, 0.26);
       color: #99f6e4;
+      font-weight: 700;
     }
     #shell-write-modal .shell-inbox-shortcut-btn {
+      padding: 4.5px 11px;
+      border-radius: 999px;
       border: 1px solid rgba(125, 211, 252, 0.30);
-      background: rgba(255, 255, 255, 0.08);
-      color: #e0f2fe;
+      background: rgba(8, 22, 40, 0.56);
+      color: #bae6fd;
+      font-size: 11.5px;
+      font-weight: 700;
       box-shadow: none;
     }
     #shell-write-modal .shell-inbox-shortcut-btn:hover,
     #shell-write-modal .shell-inbox-shortcut-btn:active {
       background: rgba(56, 189, 248, 0.20);
-      border-color: rgba(125, 211, 252, 0.52);
+      border-color: rgba(125, 211, 252, 0.56);
+      color: #ffffff;
     }
+    /* 말머리 칩: 조개편지함 서브필터(.wave-subfilter-pill)와 동일한 톤 */
     #shell-write-modal .shell-topic-chip {
-      border: 1px solid rgba(148, 197, 235, 0.22);
+      border: 1px solid rgba(125, 211, 252, 0.20);
       background: rgba(8, 22, 40, 0.52);
-      color: rgba(203, 228, 248, 0.80);
+      color: rgba(186, 230, 253, 0.78);
     }
     #shell-write-modal .shell-topic-chip.active {
-      border-color: rgba(125, 211, 252, 0.62);
       background: rgba(56, 189, 248, 0.22);
-      color: #ffffff;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      border-color: rgba(125, 211, 252, 0.58);
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     #shell-write-modal .shell-modal-body,
     #shell-read-modal .shell-modal-body {
-      padding: 13px 18px 11px;
-      gap: 9px;
+      padding: 13px 16px 12px;
+      gap: 10px;
     }
-    /* 줄공책 무늬 및 파란 세로선 완전 제거 -> 깔끔한 딥오션 다크 글래스 엽서 카드 */
+    /* 본문 카드: 조개편지함의 .wave-letter-card 와 완전히 동일한 단일 카드 (줄공책·이중 박스 제거, 좌측 정렬) */
     #shell-write-modal .shell-letter-paper,
     #shell-read-modal .shell-letter-paper {
-      background-color: rgba(15, 34, 56, 0.64) !important;
+      background-color: rgba(13, 33, 56, 0.72) !important;
       background-image: none !important;
       border: 1px solid rgba(125, 211, 252, 0.20) !important;
-      border-radius: 18px !important;
-      padding: 15px 17px 13px !important;
-      box-shadow:
-        0 8px 22px rgba(2, 10, 22, 0.24),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-    }
-    #shell-read-modal .shell-letter-paper.read-only {
-      padding: 17px 18px 13px !important;
+      border-radius: 16px !important;
+      padding: 15px 16px 13px !important;
+      box-shadow: 0 8px 22px rgba(4, 14, 28, 0.22) !important;
+      text-align: left !important;
     }
     #shell-write-modal .shell-selected-question-bar,
     #shell-read-modal .shell-read-question-box {
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(125, 211, 252, 0.26);
-      color: #e0f2fe;
+      background: rgba(45, 212, 191, 0.12);
+      border: 1px solid rgba(94, 234, 212, 0.26);
+      color: #ccfbf1;
+      text-align: left;
     }
     #shell-write-modal .shell-selected-q-badge,
     #shell-read-modal .shell-read-q-badge {
@@ -8454,50 +8458,67 @@
     }
     #shell-write-modal .shell-letter-textarea {
       color: #f8fafc !important;
-      font-size: 14.5px;
-      line-height: 1.66 !important;
-      padding: 2px 1px 6px;
+      font-size: 15px !important;
+      font-weight: 600;
+      line-height: 1.58 !important;
+      padding: 2px 0 6px;
+      text-align: left;
     }
     #shell-write-modal .shell-letter-textarea::placeholder {
-      color: rgba(148, 184, 214, 0.62) !important;
+      color: rgba(186, 230, 253, 0.48) !important;
+      font-weight: 500;
     }
     #shell-write-modal .shell-letter-meta {
       border-top: 1px solid rgba(148, 197, 235, 0.14);
-      color: rgba(186, 230, 253, 0.68);
-      padding-top: 8px;
+      color: rgba(186, 230, 253, 0.72);
+      padding-top: 9px;
       margin-top: 4px;
     }
     #shell-write-modal .shell-char-count {
-      color: #7dd3fc;
+      color: #bae6fd;
       font-weight: 800;
     }
+    /* 원글 본문: 조개편지함 .wave-letter-msg 스타일로 굵고 선명하게 좌측 정렬! */
     #shell-read-modal .shell-read-quote {
       color: #f8fafc !important;
-      font-size: 15px;
-      line-height: 1.68 !important;
+      font-size: 15.5px !important;
+      font-weight: 700 !important;
+      line-height: 1.58 !important;
       letter-spacing: -0.01em;
-      margin: 0;
-      padding: 2px 1px 4px;
+      text-align: left !important;
+      margin: 2px 0 4px !important;
+      padding: 0 !important;
+      word-break: keep-all;
+    }
+    #shell-read-modal .shell-read-quote::before,
+    #shell-read-modal .shell-read-quote::after {
+      display: none !important;
+      content: none !important;
+    }
+    #shell-read-modal .shell-translate-wrap {
+      text-align: left;
+      margin-top: 6px;
     }
     #shell-read-modal .shell-translate-btn {
       color: #bae6fd;
       background: rgba(56, 189, 248, 0.14);
-      border-color: rgba(125, 211, 252, 0.34);
+      border-color: rgba(125, 211, 252, 0.36);
     }
     #shell-read-modal .shell-translated-box {
       background: rgba(8, 20, 36, 0.56);
-      border-left-color: rgba(94, 234, 212, 0.65);
+      border-left-color: rgba(125, 211, 252, 0.58);
       color: #e0f2fe;
+      text-align: left;
     }
-    /* 읽기 카드 하단: 왼쪽 [공감 + 답장 수] 알약 · 오른쪽 [From. 보낸 이] 한 줄 통합 */
+    /* 원글 바로 아래 공감·답장수 + From. 서명 한 줄 */
     #shell-read-modal .shell-postcard-foot-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-top: 13px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(148, 197, 235, 0.14);
+      margin-top: 12px;
+      padding-top: 0;
+      border-top: none;
     }
     #shell-read-modal .shell-postcard-empathy {
       margin: 0 !important;
@@ -8514,28 +8535,28 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 4.5px 11px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(148, 197, 235, 0.24);
-      color: #e2e8f0;
-      font-size: 12px;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(125, 211, 252, 0.26);
+      color: #bae6fd;
+      font-size: 11.8px;
       font-weight: 800;
       cursor: pointer;
     }
     #shell-read-modal #shell-like-btn .shell-heart-svg {
-      width: 14px;
-      height: 14px;
-      stroke: #94a3b8;
+      width: 13.5px;
+      height: 13.5px;
+      stroke: #7dd3fc;
     }
     #shell-read-modal #shell-like-btn .shell-like-count {
-      color: #e2e8f0;
-      font-size: 12px;
+      color: #e0f2fe;
+      font-size: 11.8px;
     }
     #shell-read-modal #shell-like-btn.liked {
-      background: rgba(244, 63, 94, 0.18);
-      border-color: rgba(251, 113, 133, 0.48);
-      color: #fecdd3;
+      background: rgba(244, 63, 94, 0.20);
+      border-color: rgba(251, 113, 133, 0.52);
+      color: #ffe4e6;
     }
     #shell-read-modal #shell-like-btn.liked .shell-heart-svg {
       fill: #fb7185;
@@ -8548,21 +8569,21 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 4.5px 10px;
+      padding: 4px 9.5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(148, 197, 235, 0.20);
-      color: #bae6fd;
-      font-size: 11.8px;
-      font-weight: 800;
+      background: rgba(8, 22, 40, 0.48);
+      border: 1px solid rgba(125, 211, 252, 0.20);
+      color: rgba(186, 230, 253, 0.86);
+      font-size: 11.5px;
+      font-weight: 700;
       line-height: 1;
     }
     #shell-read-modal .shell-reply-count-pill.hidden {
       display: none !important;
     }
     #shell-read-modal .shell-reply-bubble-svg {
-      width: 12.5px;
-      height: 12.5px;
+      width: 12px;
+      height: 12px;
       stroke: #7dd3fc;
       fill: none;
       flex-shrink: 0;
@@ -8570,8 +8591,8 @@
     #shell-read-modal .shell-read-author {
       margin: 0 !important;
       margin-left: auto !important;
-      color: rgba(186, 230, 253, 0.82) !important;
-      font-size: 12.5px !important;
+      color: rgba(186, 230, 253, 0.78) !important;
+      font-size: 12px !important;
       font-weight: 700;
       text-align: right;
       white-space: nowrap;
@@ -8579,25 +8600,14 @@
       text-overflow: ellipsis;
       min-width: 0;
     }
-    /* 하단 보관 규칙 안내문 다이어트: 테두리 상자 제거 -> 단정한 한 줄 글씨 */
-    #shell-write-modal .shell-wave-rule-note,
-    #shell-read-modal .shell-wave-rule-note {
-      background: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      padding: 1px 4px 0 !important;
-      margin: 0 !important;
-      color: rgba(148, 184, 214, 0.72) !important;
-      font-size: 11.2px !important;
-      line-height: 1.42 !important;
-      text-align: center !important;
-    }
-    /* 공개 답장 말풍선 목록 & 더 보기 내부 스크롤(최대 148px) */
+    /* 공개 답글: 네모 카드 남발 대신 조개편지함(.wave-comment-list / .wave-comment-item)과 동일한 깔끔한 댓글 형태! */
     #shell-read-modal .shell-pub-replies-sec {
+      margin-top: 11px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(148, 197, 235, 0.16);
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin-top: 1px;
+      gap: 2px;
     }
     #shell-read-modal .shell-pub-replies-sec.hidden {
       display: none !important;
@@ -8605,12 +8615,11 @@
     #shell-read-modal .shell-pub-replies-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
     }
     #shell-read-modal .shell-pub-replies-list.is-expanded {
-      max-height: 148px;
+      max-height: 152px;
       overflow-y: auto;
-      padding-right: 3px;
+      padding-right: 4px;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
     }
@@ -8621,116 +8630,35 @@
       background: rgba(125, 211, 252, 0.34);
       border-radius: 999px;
     }
-    #shell-read-modal .shell-pub-reply-item {
-      padding: 8.5px 11px;
-      border-radius: 14px;
-      background: rgba(13, 30, 52, 0.66);
-      border: 1px solid rgba(148, 197, 235, 0.18);
-      box-shadow: 0 2px 8px rgba(2, 10, 22, 0.18);
+    #shell-read-modal .shell-comment-item {
+      padding: 8px 2px;
+      background: transparent;
+      border: none;
       text-align: left;
     }
-    #shell-read-modal .shell-pub-reply-item.is-thanked {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16) 0%, rgba(250, 204, 21, 0.11) 100%);
-      border-color: rgba(253, 224, 71, 0.40);
-      box-shadow: 0 3px 12px rgba(2, 10, 22, 0.22), inset 0 1px 0 rgba(254, 249, 195, 0.12);
+    #shell-read-modal .shell-comment-item + .shell-comment-item {
+      border-top: 1px solid rgba(148, 197, 235, 0.10);
     }
-    #shell-read-modal .shell-pub-reply-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-bottom: 3.5px;
-    }
-    #shell-read-modal .shell-pub-reply-meta {
+    #shell-read-modal .shell-comment-head-right {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      min-width: 0;
-      flex-wrap: wrap;
-    }
-    #shell-read-modal .shell-pub-reply-author {
-      font-size: 11.5px;
-      font-weight: 800;
-      color: #bae6fd;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 140px;
-    }
-    #shell-read-modal .shell-pub-thanked-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      padding: 1.5px 7px;
-      border-radius: 999px;
-      background: rgba(250, 204, 21, 0.16);
-      border: 1px solid rgba(253, 224, 71, 0.42);
-      color: #fef08a;
-      font-size: 10.2px;
-      font-weight: 800;
-      line-height: 1.3;
-      white-space: nowrap;
-    }
-    #shell-read-modal .shell-pub-reply-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      gap: 7px;
       flex-shrink: 0;
     }
-    #shell-read-modal .shell-pub-mini-btn {
-      padding: 1.5px 6px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: rgba(148, 184, 214, 0.72);
-      font-size: 10.8px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: color 0.14s ease, background 0.14s ease;
-    }
-    #shell-read-modal .shell-pub-mini-btn:hover,
-    #shell-read-modal .shell-pub-mini-btn:active {
-      color: #f8fafc;
-      background: rgba(255, 255, 255, 0.10);
-    }
-    #shell-read-modal .shell-pub-mini-btn.is-thank-action {
-      border-color: rgba(125, 211, 252, 0.36);
-      background: rgba(56, 189, 248, 0.14);
-      color: #e0f2fe;
-      font-weight: 800;
-    }
-    #shell-read-modal .shell-pub-reply-body {
-      font-size: 12.6px;
-      line-height: 1.48;
-      color: #e2e8f0;
-      word-break: break-word;
-    }
-    #shell-read-modal .shell-pub-reply-foot {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 4px;
-    }
-    #shell-read-modal .shell-pub-reply-foot:empty {
-      display: none;
-    }
-    #shell-read-modal .shell-pub-report-inline {
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px dashed rgba(148, 197, 235, 0.18);
+    #shell-read-modal .shell-comment-report-inline {
+      margin: 6px 0 2px 16px;
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
     }
-    #shell-read-modal .shell-pub-report-inline.hidden {
+    #shell-read-modal .shell-comment-report-inline.hidden {
       display: none !important;
     }
     #shell-read-modal .shell-pub-report-reason-chip {
       padding: 3.5px 8.5px;
       border-radius: 999px;
-      border: 1px solid rgba(251, 113, 133, 0.34);
-      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(251, 113, 133, 0.36);
+      background: rgba(244, 63, 94, 0.14);
       color: #fecdd3;
       font-size: 10.8px;
       font-weight: 700;
@@ -8738,39 +8666,39 @@
     }
     #shell-read-modal .shell-pub-report-reason-chip:active {
       background: rgba(244, 63, 94, 0.28);
-      border-color: rgba(251, 113, 133, 0.60);
       color: #ffffff;
     }
     #shell-read-modal .shell-pub-replies-more-btn {
-      align-self: center;
-      padding: 4px 12px;
-      border-radius: 999px;
-      border: 1px solid rgba(125, 211, 252, 0.28);
-      background: rgba(8, 22, 40, 0.62);
-      color: #bae6fd;
-      font-size: 11.4px;
+      align-self: flex-start;
+      margin-top: 3px;
+      margin-left: 14px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #7dd3fc;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
     }
     #shell-read-modal .shell-pub-replies-more-btn.hidden {
       display: none !important;
     }
     #shell-read-modal .shell-pub-replies-more-btn:hover,
     #shell-read-modal .shell-pub-replies-more-btn:active {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: rgba(125, 211, 252, 0.50);
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.12);
     }
-    /* 단일 캡슐형 답장 입력창 + 한 줄 공개/귓속말 선택지 */
+    /* 댓글 입력창 & 한 줄 공개/귓속말 토글 */
     #shell-read-modal .shell-reply-box {
-      margin-top: 1px !important;
+      margin-top: 0 !important;
       padding: 0 !important;
       background: transparent !important;
       border: none !important;
       box-shadow: none !important;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
     }
     #shell-read-modal .shell-reply-capsule {
       display: flex;
@@ -8778,14 +8706,13 @@
       gap: 6px;
       padding: 4px 5px 4px 14px;
       border-radius: 999px;
-      background: rgba(6, 16, 30, 0.72);
-      border: 1.5px solid rgba(125, 211, 252, 0.28);
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+      background: rgba(8, 22, 40, 0.76);
+      border: 1px solid rgba(125, 211, 252, 0.30);
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     #shell-read-modal .shell-reply-capsule:focus-within {
       border-color: rgba(125, 211, 252, 0.72);
-      box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
     }
     #shell-read-modal .shell-reply-input {
       flex: 1 1 auto;
@@ -8796,11 +8723,11 @@
       background: transparent !important;
       box-shadow: none !important;
       color: #f8fafc !important;
-      font-size: 12.8px !important;
+      font-size: 13px !important;
       outline: none;
     }
     #shell-read-modal .shell-reply-input::placeholder {
-      color: rgba(148, 184, 214, 0.60) !important;
+      color: rgba(186, 230, 253, 0.52) !important;
     }
     #shell-read-modal .shell-reply-submit-btn {
       flex: 0 0 auto;
@@ -8811,7 +8738,7 @@
       color: #ffffff !important;
       font-size: 12px !important;
       font-weight: 800 !important;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.30) !important;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28) !important;
       cursor: pointer;
       white-space: nowrap;
     }
@@ -8820,11 +8747,11 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 2px 6px 1px 4px;
+      padding: 1px 6px 1px 4px;
       border: none;
       background: transparent;
-      color: rgba(203, 228, 248, 0.88);
-      font-size: 11.4px;
+      color: rgba(186, 230, 253, 0.88);
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
@@ -8846,50 +8773,59 @@
       font-weight: 900;
       line-height: 1;
       flex-shrink: 0;
-      transition: all 0.14s ease;
     }
     #shell-read-modal .shell-reply-vis-toggle[aria-checked="false"] {
-      color: rgba(148, 184, 214, 0.78);
+      color: rgba(148, 184, 214, 0.76);
     }
     #shell-read-modal .shell-reply-vis-toggle[aria-checked="false"] .shell-reply-vis-check {
       background: rgba(8, 22, 40, 0.72);
       border-color: rgba(148, 184, 214, 0.46);
       color: transparent;
     }
-    #shell-read-modal .shell-my-reply-card {
-      background: rgba(13, 30, 52, 0.74);
-      border: 1px solid rgba(125, 211, 252, 0.28);
-      box-shadow: 0 2px 10px rgba(2, 10, 22, 0.22);
+    /* 하단 보관 규칙 안내문 다이어트 */
+    #shell-write-modal .shell-wave-rule-note,
+    #shell-read-modal .shell-wave-rule-note {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 4px !important;
+      margin: 0 !important;
+      color: rgba(148, 184, 214, 0.68) !important;
+      font-size: 11px !important;
+      line-height: 1.42 !important;
+      text-align: center !important;
     }
-    #shell-read-modal .shell-my-reply-label {
+    #shell-read-modal .shell-my-reply-card {
+      background: rgba(13, 33, 56, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.24);
+      box-shadow: none;
+    }
+    #shell-read-modal .shell-my-reply-label,
+    #shell-read-modal .shell-my-reply-fallback,
+    #shell-read-modal .shell-my-reply-inbox-btn {
       color: #7dd3fc;
     }
     #shell-read-modal .shell-my-reply-body {
       color: #f1f5f9;
-    }
-    #shell-read-modal .shell-my-reply-fallback,
-    #shell-read-modal .shell-my-reply-inbox-btn {
-      color: #7dd3fc;
     }
     #shell-read-modal .shell-my-reply-whisper-tag {
       display: inline-flex;
       align-items: center;
       padding: 1.5px 6.5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #cbd5e1;
-      font-size: 10.2px;
-      font-weight: 800;
+      background: rgba(45, 212, 191, 0.16);
+      color: #99f6e4;
+      font-size: 10px;
+      font-weight: 700;
       margin-left: 5px;
     }
     #shell-read-modal .shell-report-corner-btn {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: rgba(203, 213, 225, 0.84);
+      background: rgba(8, 22, 40, 0.56);
+      border: 1px solid rgba(148, 197, 235, 0.22);
+      color: rgba(186, 230, 253, 0.78);
     }
     #shell-read-modal .shell-report-corner-btn:active {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(56, 189, 248, 0.18);
     }
     #shell-read-modal .shell-report-box {
       background: rgba(244, 63, 94, 0.12);
@@ -8903,28 +8839,25 @@
       border-color: rgba(251, 113, 133, 0.36);
       color: #ffe4e6;
     }
-    #shell-read-modal .shell-report-chip:active {
-      background: rgba(244, 63, 94, 0.28);
-    }
     #shell-write-modal .shell-letter-footer,
     #shell-read-modal .shell-letter-footer {
       border-top: 1px solid rgba(255, 255, 255, 0.10);
     }
     #shell-write-modal .shell-btn-secondary,
     #shell-read-modal .shell-btn-secondary {
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.20);
-      color: #e2e8f0;
+      background: rgba(8, 22, 40, 0.64);
+      border: 1px solid rgba(125, 211, 252, 0.24);
+      color: #e0f2fe;
     }
     #shell-write-modal .shell-btn-secondary:active,
     #shell-read-modal .shell-btn-secondary:active {
-      background: rgba(255, 255, 255, 0.18);
+      background: rgba(56, 189, 248, 0.20);
     }
     #shell-write-modal .shell-btn-primary,
     #shell-read-modal .shell-btn-primary,
     #shell-write-modal .shell-done-primary-btn {
       background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
-      border: 1px solid rgba(125, 211, 252, 0.36);
+      border: 1px solid rgba(125, 211, 252, 0.38);
       color: #ffffff;
       box-shadow: 0 7px 18px rgba(2, 132, 199, 0.32);
     }
@@ -8932,11 +8865,6 @@
       background: rgba(56, 189, 248, 0.14);
       border: 1px solid rgba(125, 211, 252, 0.36);
       color: #e0f2fe;
-    }
-    #shell-write-modal .shell-done-secondary-btn:hover,
-    #shell-write-modal .shell-done-secondary-btn:active {
-      background: rgba(56, 189, 248, 0.24);
-      color: #ffffff;
     }
     #shell-write-modal .shell-done-icon {
       background: rgba(56, 189, 248, 0.16);
@@ -8953,15 +8881,15 @@
     @media (max-width: 480px) {
       #shell-write-modal .shell-modal-body,
       #shell-read-modal .shell-modal-body {
-        padding: 11px 15px 10px;
-        gap: 8px;
+        padding: 11px 14px 10px;
+        gap: 9px;
       }
       #shell-write-modal .shell-letter-paper,
       #shell-read-modal .shell-letter-paper.read-only {
-        padding: 14px 15px 11px !important;
+        padding: 14px 15px 12px !important;
       }
       #shell-read-modal .shell-pub-replies-list.is-expanded {
-        max-height: 140px;
+        max-height: 144px;
       }
       #shell-read-modal .shell-reply-capsule {
         padding: 3.5px 4.5px 3.5px 12px;
@@ -9196,7 +9124,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=778').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=779').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -10442,7 +10370,7 @@
             <div class="spots-sea-group">
               <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=778" alt="메인 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=779" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -10456,7 +10384,7 @@
 
               <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=778" alt="프라이빗 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=779" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -10470,7 +10398,7 @@
 
               <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=778" alt="심해 안식처" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=779" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -10485,7 +10413,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=778" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=779" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -11226,10 +11154,10 @@
             </div>
             <p id="shell-read-author" class="shell-read-author">From. 바다 여행자</p>
           </div>
-        </div>
-        <div id="shell-public-replies-sec" class="shell-pub-replies-sec hidden">
-          <div id="shell-public-replies-list" class="shell-pub-replies-list"></div>
-          <button id="shell-public-replies-more-btn" class="shell-pub-replies-more-btn title-font hidden" type="button"></button>
+          <div id="shell-public-replies-sec" class="shell-pub-replies-sec hidden">
+            <div id="shell-public-replies-list" class="shell-pub-replies-list"></div>
+            <button id="shell-public-replies-more-btn" class="shell-pub-replies-more-btn title-font hidden" type="button"></button>
+          </div>
         </div>
         <div id="shell-reply-box" class="shell-reply-box hidden">
           <div id="shell-reply-input-row" class="shell-reply-capsule">
@@ -11694,10 +11622,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=778"></script>
-  <script src="js/i18n.js?v=778"></script>
-  <script src="js/online.js?v=778"></script>
-  <script src="js/auth.js?v=778"></script>
+  <script src="js/config.js?v=779"></script>
+  <script src="js/i18n.js?v=779"></script>
+  <script src="js/online.js?v=779"></script>
+  <script src="js/auth.js?v=779"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -11720,23 +11648,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=778"></script>
+  <script src="js/sound.js?v=779"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=778"></script>
+  <script src="js/character.js?v=779"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=778"></script>
+  <script src="js/world.js?v=779"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=778"></script>
+  <script src="js/species_data.js?v=779"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=778"></script>
+  <script src="js/creatures.js?v=779"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=778"></script>
-  <script src="js/features/mulseom-rider.js?v=778"></script>
+  <script src="js/features/ocean-lounge.js?v=779"></script>
+  <script src="js/features/mulseom-rider.js?v=779"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=778"></script>
-  <script src="js/main.js?v=778"></script>
+  <script src="js/features/cinematic-intro.js?v=779"></script>
+  <script src="js/main.js?v=779"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -11929,7 +11857,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=778', { updateViaCache: 'none' }).then(function (reg) {
+                navigator.serviceWorker.register('sw.js?v=779', { updateViaCache: 'none' }).then(function (reg) {
                   try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e2) {}
                 }).catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {
