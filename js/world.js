@@ -701,6 +701,7 @@ class IslandOceanWorld {
     this._buildTerrain();
     this._buildWaterSurface();
     this._buildBeachShellAndTowelSystem();
+    this._ensureShellLetterPearlSharedResources();
     this._buildHotSpringShelter();
     try { this._buildJellyfishTrampoline(); } catch (e) { console.warn('Jellyfish trampoline build warning:', e); }
     this._buildIslandProps();
@@ -4960,29 +4961,240 @@ class IslandOceanWorld {
     return geo;
   }
 
+  _ensureShellLetterPearlSharedResources() {
+    if (this._shellPearlSharedV777) return this._shellPearlSharedV777;
+    const THREE = window.THREE;
+    if (!THREE) return null;
+
+    const lowerValveGeo = this._getShellLetterValveGeo(false);
+    const upperValveGeo = this._getShellLetterValveGeo(true);
+    const heartGeo = this._getUprightHeartGeo();
+
+    const scallopMat = new THREE.MeshStandardMaterial({
+      color: 0xffbfd4,
+      emissive: 0xff9ebb,
+      emissiveIntensity: 0.16,
+      roughness: 0.40,
+      metalness: 0.01,
+      side: THREE.DoubleSide
+    });
+    if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
+      window.Game.applyPastelRimShader(scallopMat, { rimColor: '#fff5f8', rimStrength: 0.22, shadowLift: 0.54 });
+    }
+    scallopMat.userData = Object.assign({}, scallopMat.userData, { sharedResource: true });
+    this._shellLetterScallopMatV755 = scallopMat;
+
+    // 1단계: 뽀얀 하얀 진주알 1개
+    const whitePearlGeo = new THREE.SphereGeometry(0.068, 22, 16);
+    whitePearlGeo.userData = Object.assign({}, whitePearlGeo.userData, { sharedResource: true });
+    const whitePearlMat = new THREE.MeshPhongMaterial({
+      color: 0xfffdfa,
+      emissive: 0xffeef6,
+      emissiveIntensity: 0.26,
+      specular: 0xffffff,
+      shininess: 145
+    });
+    whitePearlMat.userData = Object.assign({}, whitePearlMat.userData, { sharedResource: true });
+
+    // 2단계: 중앙 샴페인 황금빛 왕진주 1개 + 양옆 크림빛 아기 진주 2개(단일 지오메트리 병합)
+    const goldKingPearlGeo = new THREE.SphereGeometry(0.078, 24, 18);
+    goldKingPearlGeo.userData = Object.assign({}, goldKingPearlGeo.userData, { sharedResource: true });
+    const goldKingPearlMat = new THREE.MeshPhongMaterial({
+      color: 0xffe394,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.32,
+      specular: 0xfffbeb,
+      shininess: 160
+    });
+    goldKingPearlMat.userData = Object.assign({}, goldKingPearlMat.userData, { sharedResource: true });
+
+    const babyBase = new THREE.SphereGeometry(0.048, 18, 14);
+    const babyPos = babyBase.attributes.position;
+    const babyNorm = babyBase.attributes.normal;
+    const babyIdx = babyBase.index;
+    const vCount = babyPos.count;
+    const mergedPositions = new Float32Array(vCount * 2 * 3);
+    const mergedNormals = new Float32Array(vCount * 2 * 3);
+    const offsets = [
+      [-0.098, -0.020, 0.022],
+      [0.098, -0.020, 0.022]
+    ];
+    for (let side = 0; side < 2; side++) {
+      const [ox, oy, oz] = offsets[side];
+      const vOffset = side * vCount * 3;
+      for (let vi = 0; vi < vCount; vi++) {
+        mergedPositions[vOffset + vi * 3] = babyPos.getX(vi) + ox;
+        mergedPositions[vOffset + vi * 3 + 1] = babyPos.getY(vi) + oy;
+        mergedPositions[vOffset + vi * 3 + 2] = babyPos.getZ(vi) + oz;
+        mergedNormals[vOffset + vi * 3] = babyNorm.getX(vi);
+        mergedNormals[vOffset + vi * 3 + 1] = babyNorm.getY(vi);
+        mergedNormals[vOffset + vi * 3 + 2] = babyNorm.getZ(vi);
+      }
+    }
+    const babyPearlsGeo = new THREE.BufferGeometry();
+    babyPearlsGeo.setAttribute('position', new THREE.BufferAttribute(mergedPositions, 3));
+    babyPearlsGeo.setAttribute('normal', new THREE.BufferAttribute(mergedNormals, 3));
+    if (babyIdx) {
+      const idxCount = babyIdx.count;
+      const mergedIndices = new Uint16Array(idxCount * 2);
+      for (let ii = 0; ii < idxCount; ii++) {
+        mergedIndices[ii] = babyIdx.getX(ii);
+        mergedIndices[idxCount + ii] = babyIdx.getX(ii) + vCount;
+      }
+      babyPearlsGeo.setIndex(new THREE.BufferAttribute(mergedIndices, 1));
+    }
+    babyBase.dispose();
+    babyPearlsGeo.userData = Object.assign({}, babyPearlsGeo.userData, { sharedResource: true });
+
+    const babyPearlMat = new THREE.MeshPhongMaterial({
+      color: 0xfff7e8,
+      emissive: 0xfde68a,
+      emissiveIntensity: 0.24,
+      specular: 0xffffff,
+      shininess: 140
+    });
+    babyPearlMat.userData = Object.assign({}, babyPearlMat.userData, { sharedResource: true });
+
+    // 진주 아래 은은한 진주층(Nacre) 쿠션 받침
+    const pearlCushionGeo = new THREE.CylinderGeometry(0.115, 0.095, 0.020, 18);
+    pearlCushionGeo.userData = Object.assign({}, pearlCushionGeo.userData, { sharedResource: true });
+    const pearlCushionMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5f9,
+      emissive: 0xffd6e6,
+      emissiveIntensity: 0.16,
+      roughness: 0.34,
+      metalness: 0.02
+    });
+    pearlCushionMat.userData = Object.assign({}, pearlCushionMat.userData, { sharedResource: true });
+
+    // 미열람 공중 하트 공유 재질 3종 (0단계 분홍 / 1단계 진주빛 / 2단계 황금 윤슬 진주빛)
+    const heartMatStage0 = new THREE.MeshPhongMaterial({
+      color: 0xff6fa5,
+      emissive: 0xf43f7a,
+      emissiveIntensity: 0.54,
+      specular: 0xfff0f5,
+      shininess: 115
+    });
+    const heartMatStage1 = new THREE.MeshPhongMaterial({
+      color: 0xfff7fb,
+      emissive: 0xf9a8d4,
+      emissiveIntensity: 0.46,
+      specular: 0xffffff,
+      shininess: 148
+    });
+    const heartMatStage2 = new THREE.MeshPhongMaterial({
+      color: 0xffe484,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.52,
+      specular: 0xfffbeb,
+      shininess: 162
+    });
+    [heartMatStage0, heartMatStage1, heartMatStage2].forEach(m => {
+      m.userData = Object.assign({}, m.userData, { sharedResource: true });
+    });
+    this._shellLetterHeartMatPink = heartMatStage0;
+
+    this._shellPearlSharedV777 = {
+      lowerValveGeo,
+      upperValveGeo,
+      heartGeo,
+      scallopMat,
+      whitePearlGeo,
+      whitePearlMat,
+      goldKingPearlGeo,
+      goldKingPearlMat,
+      babyPearlsGeo,
+      babyPearlMat,
+      pearlCushionGeo,
+      pearlCushionMat,
+      heartMats: [heartMatStage0, heartMatStage1, heartMatStage2]
+    };
+    return this._shellPearlSharedV777;
+  }
+
+  applyShellLetterPearlPose(meshRoot, pearlStage = 0, isRead = false) {
+    if (!meshRoot) return;
+    const shared = this._ensureShellLetterPearlSharedResources();
+    const ud = meshRoot.userData || (meshRoot.userData = {});
+    const stage = Math.max(0, Math.min(2, Math.floor(Number(pearlStage) || 0)));
+    const readFlag = Boolean(isRead);
+    ud.pearlStage = stage;
+    ud.isRead = readFlag;
+
+    const topLidPivot = ud.topLidPivot || null;
+    const pearlCushionMesh = ud.pearlCushionMesh || null;
+    const stage1PearlMesh = ud.stage1PearlMesh || null;
+    const stage2PearlGroup = ud.stage2PearlGroup || null;
+    const msgAura = ud.msgAura || meshRoot.msgAura || null;
+
+    // 0단계: 닫힌 분홍 가리비 / 1단계: 약 42도 개방 / 2단계: 약 58도 활짝 개방 (읽은 뒤에도 열린 진주 조개 그대로 유지!)
+    if (topLidPivot) {
+      if (stage === 2) {
+        topLidPivot.rotation.x = -(58 * Math.PI) / 180;
+      } else if (stage === 1) {
+        topLidPivot.rotation.x = -(42 * Math.PI) / 180;
+      } else {
+        topLidPivot.rotation.x = -0.032;
+      }
+    }
+    if (pearlCushionMesh) {
+      pearlCushionMesh.visible = stage >= 1;
+    }
+    if (stage1PearlMesh) {
+      stage1PearlMesh.visible = stage === 1;
+    }
+    if (stage2PearlGroup) {
+      stage2PearlGroup.visible = stage === 2;
+    }
+
+    // 읽은 뒤에는 공중 하트만 숨기고 열린 진주 조개는 유지, 미열람 시에는 단계별 공중 하트 빛깔 구분
+    if (msgAura) {
+      msgAura.visible = !readFlag;
+      const orbGroup = msgAura.userData && msgAura.userData.noteOrb;
+      const heartMesh = msgAura.userData && msgAura.userData.heartMesh;
+      if (orbGroup) {
+        orbGroup.position.y = stage === 2 ? 0.48 : (stage === 1 ? 0.45 : 0.36);
+      }
+      if (heartMesh && shared && shared.heartMats && !ud.isAbyssShell) {
+        heartMesh.material = shared.heartMats[stage] || shared.heartMats[0];
+      }
+    }
+  }
+
   applyShellLetterReadPose(meshRoot, isRead = false) {
     if (!meshRoot) return;
     const ud = meshRoot.userData || {};
-    const topLidPivot = ud.topLidPivot || null;
-    const scrollGroup = ud.scrollGroup || null;
-    const msgAura = ud.msgAura || meshRoot.msgAura || null;
-    const readFlag = Boolean(isRead);
+    const curStage = Number.isFinite(Number(ud.pearlStage)) ? Number(ud.pearlStage) : 0;
+    this.applyShellLetterPearlPose(meshRoot, curStage, Boolean(isRead));
+  }
 
-    if (msgAura) {
-      msgAura.visible = !readFlag;
+  _isShellVisibleForBloom(item) {
+    if (!item || !item.mesh || this.activeSpace !== 'public') return false;
+    const app = window.oceanApp;
+    const cam = (app && app.camera) || this.camera || null;
+    if (!cam) return true;
+    const THREE = window.THREE;
+    if (!THREE) return true;
+    const pos = item.mesh.position;
+    if (app && app.playerPos) {
+      const distSq = (pos.x - app.playerPos.x) * (pos.x - app.playerPos.x) + (pos.z - app.playerPos.z) * (pos.z - app.playerPos.z);
+      if (distSq > 42 * 42) return false;
     }
-    if (topLidPivot) {
-      topLidPivot.rotation.x = readFlag ? -0.42 : -0.86;
+    const v = this._shellBloomTmpVec || (this._shellBloomTmpVec = new THREE.Vector3());
+    v.set(pos.x, pos.y + 0.16, pos.z).project(cam);
+    return v.z >= -1 && v.z <= 1 && Math.abs(v.x) <= 1.15 && Math.abs(v.y) <= 1.15;
+  }
+
+  setShellPearlStage(item, nextStage = 0, opts = {}) {
+    if (!item || !item.mesh || !item.message) return false;
+    const prevStage = Math.max(0, Math.min(2, Math.floor(Number(item.pearlStage) || 0)));
+    const stage = Math.max(0, Math.min(2, Math.floor(Number(nextStage) || 0)));
+    item.pearlStage = stage;
+    this.applyShellLetterPearlPose(item.mesh, stage, Boolean(item.isRead));
+    if (stage > prevStage && opts.animate !== false && this._isShellVisibleForBloom(item)) {
+      item.bloomTimer = 0.40;
     }
-    if (scrollGroup) {
-      if (readFlag) {
-        scrollGroup.position.set(-0.004, 0.078, 0.022);
-        scrollGroup.scale.setScalar(0.86);
-      } else {
-        scrollGroup.position.set(-0.004, 0.098, 0.048);
-        scrollGroup.scale.setScalar(1.0);
-      }
-    }
+    return stage !== prevStage;
   }
 
   _buildSingleShellOrnamentMesh(kindDef, isLetter = false) {
@@ -4992,122 +5204,76 @@ class IslandOceanWorld {
     const matS = this._makeSoftMat(kindDef.secondary || '#ffe5ec', { roughness: 0.36 });
 
     if (isLetter) {
+      const shared = this._ensureShellLetterPearlSharedResources();
+
       // ① 바닥 접지 그림자 디스크 (원래 조개편지 크기에 맞춘 안정적 윤곽 받침)
       const shadowDisc = this._createContactShadowDisc(0.32, 0.30, 0.42);
       shadowDisc.position.y = 0.005;
       g.add(shadowDisc);
       g.userData.shadowMesh = shadowDisc;
 
-      // 시각 파츠 서브그룹 (축소 해제: 원래 크기 1.0 복원)
+      // 시각 파츠 서브그룹 (매 프레임 움직임 계산 0 — 모든 조개편지가 지오메트리·재질 공유)
       const letterVisual = new THREE.Group();
       letterVisual.scale.setScalar(1.0);
       g.add(letterVisual);
       g.userData.letterVisual = letterVisual;
 
-      // ② 보들보들하고 심플한 5물결 파스텔 분홍 소프트 클레이 패각 (줄무늬·나이테 텍스처 없이 깨끗한 클레이 톤)
-      if (!this._shellLetterScallopMatV755) {
-        const mat = new THREE.MeshStandardMaterial({
-          color: 0xffbfd4,
-          emissive: 0xff9ebb,
-          emissiveIntensity: 0.16,
-          roughness: 0.40,
-          metalness: 0.01,
-          side: THREE.DoubleSide
-        });
-        if (window.Game && typeof window.Game.applyPastelRimShader === 'function') {
-          window.Game.applyPastelRimShader(mat, { rimColor: '#fff5f8', rimStrength: 0.22, shadowLift: 0.54 });
-        }
-        mat.userData = Object.assign({}, mat.userData, { sharedResource: true });
-        this._shellLetterScallopMatV755 = mat;
-      }
-      const scallopMat = this._shellLetterScallopMatV755;
-
-      const lowerValve = new THREE.Mesh(this._getShellLetterValveGeo(false), scallopMat);
+      const scallopMat = shared.scallopMat;
+      const lowerValve = new THREE.Mesh(shared.lowerValveGeo, scallopMat);
       lowerValve.scale.set(0.44, 0.48, 0.44);
       lowerValve.position.set(0, 0.056, -0.185);
+      lowerValve.castShadow = false;
+      lowerValve.receiveShadow = false;
       letterVisual.add(lowerValve);
 
       const topLidPivot = new THREE.Group();
       topLidPivot.position.set(0, 0.062, -0.185);
-      topLidPivot.rotation.x = -0.86;
-      const upperValve = new THREE.Mesh(this._getShellLetterValveGeo(true), scallopMat);
+      topLidPivot.rotation.x = -0.032;
+      const upperValve = new THREE.Mesh(shared.upperValveGeo, scallopMat);
       upperValve.scale.set(0.43, 0.46, 0.43);
+      upperValve.castShadow = false;
+      upperValve.receiveShadow = false;
       topLidPivot.add(upperValve);
       letterVisual.add(topLidPivot);
       g.userData.topLidPivot = topLidPivot;
 
-      // ③ 심플하고 뽀얀 크림 화이트 원통형 편지지 + 선명한 체리 레드 끈 & 동글동글 미니 리본
-      const scrollGroup = new THREE.Group();
-      scrollGroup.position.set(-0.004, 0.098, 0.048);
-      scrollGroup.rotation.set(0.10, 0.36, Math.PI * 0.5 - 0.22);
-      g.userData.scrollGroup = scrollGroup;
+      // ② 내부 진주층 쿠션 받침 (1·2단계 개방 시 노출)
+      const pearlCushionMesh = new THREE.Mesh(shared.pearlCushionGeo, shared.pearlCushionMat);
+      pearlCushionMesh.position.set(0, 0.034, 0.028);
+      pearlCushionMesh.scale.set(1.12, 1.0, 0.92);
+      pearlCushionMesh.castShadow = false;
+      pearlCushionMesh.receiveShadow = false;
+      pearlCushionMesh.visible = false;
+      letterVisual.add(pearlCushionMesh);
+      g.userData.pearlCushionMesh = pearlCushionMesh;
 
-      if (!this._shellLetterScrollMatV755) {
-        const sMat = new THREE.MeshStandardMaterial({
-          color: 0xfff9ed,
-          emissive: 0xffefd6,
-          emissiveIntensity: 0.18,
-          roughness: 0.44,
-          metalness: 0.01
-        });
-        sMat.userData = Object.assign({}, sMat.userData, { sharedResource: true });
-        this._shellLetterScrollMatV755 = sMat;
-      }
-      const scrollMat = this._shellLetterScrollMatV755;
+      // ③ [1단계] 중앙 뽀얀 하얀 진주알 1개
+      const stage1PearlMesh = new THREE.Mesh(shared.whitePearlGeo, shared.whitePearlMat);
+      stage1PearlMesh.position.set(0, 0.096, 0.030);
+      stage1PearlMesh.castShadow = false;
+      stage1PearlMesh.receiveShadow = false;
+      stage1PearlMesh.visible = false;
+      letterVisual.add(stage1PearlMesh);
+      g.userData.stage1PearlMesh = stage1PearlMesh;
 
-      if (!this._shellLetterRibbonMatV755) {
-        const rMat = new THREE.MeshStandardMaterial({
-          color: 0xef4444,
-          emissive: 0xdc2626,
-          emissiveIntensity: 0.24,
-          roughness: 0.36,
-          metalness: 0.02
-        });
-        rMat.userData = Object.assign({}, rMat.userData, { sharedResource: true });
-        this._shellLetterRibbonMatV755 = rMat;
-      }
-      const ribbonMat = this._shellLetterRibbonMatV755;
+      // ④ [2단계] 중앙 따뜻한 샴페인 황금빛 왕진주 1개 + 양옆 크림빛 아기 진주 2개
+      const stage2PearlGroup = new THREE.Group();
+      stage2PearlGroup.position.set(0, 0.106, 0.028);
+      stage2PearlGroup.visible = false;
 
-      if (!this._shellLetterPartGeosV755) {
-        this._shellLetterPartGeosV755 = {
-          scrollBodyGeo: new THREE.CylinderGeometry(0.048, 0.048, 0.26, 18),
-          ribbonBandGeo: new THREE.CylinderGeometry(0.0535, 0.0535, 0.044, 18),
-          bowKnotGeo: new THREE.SphereGeometry(0.019, 10, 8),
-          bowEarGeo: new THREE.SphereGeometry(0.019, 10, 8)
-        };
-        Object.values(this._shellLetterPartGeosV755).forEach(pg => {
-          if (pg) pg.userData = Object.assign({}, pg.userData, { sharedResource: true });
-        });
-      }
-      const partGeos = this._shellLetterPartGeosV755;
+      const kingPearlMesh = new THREE.Mesh(shared.goldKingPearlGeo, shared.goldKingPearlMat);
+      kingPearlMesh.castShadow = false;
+      kingPearlMesh.receiveShadow = false;
+      stage2PearlGroup.add(kingPearlMesh);
 
-      const scrollBody = new THREE.Mesh(partGeos.scrollBodyGeo, scrollMat);
-      scrollGroup.add(scrollBody);
+      const babyPearlsMesh = new THREE.Mesh(shared.babyPearlsGeo, shared.babyPearlMat);
+      babyPearlsMesh.castShadow = false;
+      babyPearlsMesh.receiveShadow = false;
+      stage2PearlGroup.add(babyPearlsMesh);
 
-      const ribbonBand = new THREE.Mesh(partGeos.ribbonBandGeo, ribbonMat);
-      scrollGroup.add(ribbonBand);
-
-      const bowGroup = new THREE.Group();
-      bowGroup.position.set(0.040, 0, 0.036);
-      bowGroup.rotation.y = -Math.atan2(0.036, 0.040);
-
-      const bowKnot = new THREE.Mesh(partGeos.bowKnotGeo, ribbonMat);
-      bowGroup.add(bowKnot);
-
-      const bowEarL = new THREE.Mesh(partGeos.bowEarGeo, ribbonMat);
-      bowEarL.scale.set(0.66, 1.34, 0.92);
-      bowEarL.position.set(0.004, 0.024, 0.0);
-      bowEarL.rotation.z = -0.14;
-      bowGroup.add(bowEarL);
-
-      const bowEarR = new THREE.Mesh(partGeos.bowEarGeo, ribbonMat);
-      bowEarR.scale.set(0.66, 1.34, 0.92);
-      bowEarR.position.set(0.004, -0.024, 0.0);
-      bowEarR.rotation.z = 0.14;
-      bowGroup.add(bowEarR);
-
-      scrollGroup.add(bowGroup);
-      letterVisual.add(scrollGroup);
+      letterVisual.add(stage2PearlGroup);
+      g.userData.stage2PearlGroup = stage2PearlGroup;
+      g.userData.pearlStage = 0;
     } else if (kindDef.id === 'pinkscallop' || kindDef.id === 'pink_scallop') {
       // 🌸 분홍 가리비: 아기자기한 부채꼴 주름 조개껍데기
       const valve = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), matP);
@@ -5204,25 +5370,21 @@ class IslandOceanWorld {
     return g;
   }
 
-  _buildShellLetterAura(isRead = false) {
+  _buildShellLetterAura(isRead = false, pearlStage = 0) {
     const THREE = window.THREE;
+    const shared = this._ensureShellLetterPearlSharedResources();
+    const stage = Math.max(0, Math.min(2, Math.floor(Number(pearlStage) || 0)));
     const msgAura = new THREE.Group();
 
     const orbGroup = new THREE.Group();
-    orbGroup.position.y = 0.44;
+    orbGroup.position.y = stage === 2 ? 0.48 : (stage === 1 ? 0.45 : 0.36);
 
-    // 연한 파스텔 분홍 조개(0xffbfd4) 위에서도 채도 대비가 뚜렷한 로즈 핑크 3D 하트 (공유 재질 캐시)
-    const heartGeo = this._getUprightHeartGeo();
-    const heartMat = this._shellLetterHeartMatPink || (this._shellLetterHeartMatPink = new THREE.MeshPhongMaterial({
-      color: 0xff6fa5,
-      emissive: 0xf43f7a,
-      emissiveIntensity: 0.56,
-      specular: 0xfff0f5,
-      shininess: 115
-    }));
-    heartMat.userData = Object.assign({}, heartMat.userData, { sharedResource: true });
+    const heartGeo = (shared && shared.heartGeo) || this._getUprightHeartGeo();
+    const heartMat = (shared && shared.heartMats && shared.heartMats[stage]) || this._shellLetterHeartMatPink;
     const heartMesh = new THREE.Mesh(heartGeo, heartMat);
-    heartMesh.scale.setScalar(1.20);
+    heartMesh.scale.setScalar(1.18);
+    heartMesh.castShadow = false;
+    heartMesh.receiveShadow = false;
     orbGroup.add(heartMesh);
 
     msgAura.add(orbGroup);
@@ -5349,11 +5511,19 @@ class IslandOceanWorld {
     mesh.position.set(sx, baseY, sz);
     mesh.rotation.y = rotY;
 
-    // 메시지가 담긴 조개에는 은은한 진주빛 테두리와 작은 편지 봉투 표시를 더해 누구나 알아보고 주워 읽을 수 있도록 연출!
+    const initLikes = Math.max(0, Math.floor(Number(opts.likes) || 0));
+    const initHumanReplies = Math.max(0, Math.floor(Number(opts.humanReplyCount) || 0));
+    const initThanked = Boolean(opts.hasThankedReply);
+    const initWarmth = initLikes + initHumanReplies * 2;
+    const initPearlStage = Number.isFinite(Number(opts.pearlStage))
+      ? Math.max(0, Math.min(2, Math.floor(Number(opts.pearlStage))))
+      : ((initThanked || initWarmth >= 5) ? 2 : (initWarmth >= 1 ? 1 : 0));
+
     let msgAura = null;
     let washRing = null;
     if (msgText) {
-      msgAura = this._buildShellLetterAura(Boolean(opts.isRead));
+      mesh.userData.isAbyssShell = isAbyssShell;
+      msgAura = this._buildShellLetterAura(Boolean(opts.isRead), initPearlStage);
       if (isAbyssShell) {
         if (msgAura.userData.ringMat) {
           msgAura.userData.ringMat.color.setHex(0x64dfdf);
@@ -5378,7 +5548,7 @@ class IslandOceanWorld {
       mesh.add(msgAura);
       mesh.userData.msgAura = msgAura;
       mesh.msgAura = msgAura;
-      this.applyShellLetterReadPose(mesh, Boolean(opts.isRead));
+      this.applyShellLetterPearlPose(mesh, initPearlStage, Boolean(opts.isRead));
 
       const wGeo = this._washShellRingGeo || (this._washShellRingGeo = new THREE.RingGeometry(0.24, 0.40, 28));
       washRing = new THREE.Mesh(
@@ -5431,7 +5601,12 @@ class IslandOceanWorld {
       message: msgText,
       author: opts.author ? String(opts.author).slice(0, 20) : '',
       topic: opts.topic ? String(opts.topic).slice(0, 24) : '',
-      likes: Math.max(0, Math.floor(Number(opts.likes) || 0)),
+      likes: initLikes,
+      humanReplyCount: initHumanReplies,
+      publicReplyCount: Math.max(0, Math.floor(Number(opts.publicReplyCount) || 0)),
+      hasThankedReply: initThanked,
+      pearlStage: initPearlStage,
+      publicReplies: Array.isArray(opts.publicReplies) ? opts.publicReplies : null,
       isNatural: Boolean(opts.isNatural),
       isSeedVisitor: Boolean(opts.isSeedVisitor),
       isRemote: Boolean(opts.isRemote),
@@ -5442,6 +5617,7 @@ class IslandOceanWorld {
       washDuration: 2.8,
       msgAura,
       washRing,
+      bloomTimer: 0,
       popTimer: skipSave ? 0 : 0.28
     };
     mesh.traverse(c => { c.userData.droppedShell = item; });
@@ -5499,13 +5675,14 @@ class IslandOceanWorld {
     mesh.position.set(sx, baseY, sz);
     mesh.rotation.y = rotY;
 
-    const msgAura = this._buildShellLetterAura(isRead);
+    const msgAura = this._buildShellLetterAura(isRead, 1);
     mesh.add(msgAura);
 
     const entry = opts.entry || null;
     mesh.userData.sanctuaryCheerEntry = entry;
     mesh.userData.msgAura = msgAura;
     mesh.userData.popTimer = 0;
+    mesh.userData.pearlStage = 1;
     mesh.userData.icon = kindDef.icon;
     mesh.userData.label = kindDef.label;
     mesh.traverse(c => {
@@ -5515,7 +5692,7 @@ class IslandOceanWorld {
     });
     mesh.mesh = mesh;
     mesh.msgAura = msgAura;
-    this.applyShellLetterReadPose(mesh, isRead);
+    this.applyShellLetterPearlPose(mesh, 1, isRead);
     return mesh;
   }
 
@@ -18840,9 +19017,35 @@ class IslandOceanWorld {
       const ds = this.droppedShells[i];
       if (ds.popTimer > 0) {
         ds.popTimer = Math.max(0, ds.popTimer - dt);
-        const p = 1 - ds.popTimer / 0.28;
-        const bounce = p < 0.7 ? (0.25 + (p / 0.7) * 0.90) : (1.15 - ((p - 0.7) / 0.3) * 0.15);
-        ds.mesh.scale.setScalar(bounce);
+        if (ds.popTimer <= 0) {
+          ds.popTimer = 0;
+          if (ds.mesh) ds.mesh.scale.setScalar(1.0);
+        } else if (ds.mesh) {
+          const p = 1 - ds.popTimer / 0.28;
+          const bounce = p < 0.7 ? (0.25 + (p / 0.7) * 0.90) : (1.15 - ((p - 0.7) / 0.3) * 0.15);
+          ds.mesh.scale.setScalar(bounce);
+        }
+      } else if (ds.bloomTimer > 0) {
+        // [v777] 시야 안 조개가 상위 진주 단계로 개화하는 순간에만 0.4초 탄성 부풀림 1회 재생 후 정지
+        ds.bloomTimer = Math.max(0, ds.bloomTimer - dt);
+        if (ds.bloomTimer <= 0) {
+          ds.bloomTimer = 0;
+          if (ds.mesh) ds.mesh.scale.setScalar(1.0);
+        } else if (ds.mesh) {
+          const p = 1 - ds.bloomTimer / 0.40;
+          let s = 1.0;
+          if (p < 0.44) {
+            const u = p / 0.44;
+            s = 1.0 + Math.sin(u * Math.PI * 0.5) * 0.24;
+          } else if (p < 0.78) {
+            const u = (p - 0.44) / 0.34;
+            s = 1.24 - 0.28 * u;
+          } else {
+            const u = (p - 0.78) / 0.22;
+            s = 0.96 + 0.04 * u;
+          }
+          ds.mesh.scale.setScalar(s);
+        }
       }
 
       if (ds.onIceberg && this.getIcebergSurfaceY) {
@@ -18854,11 +19057,6 @@ class IslandOceanWorld {
             ds.mesh.position.y = ds.baseY;
           }
         }
-      }
-
-      if (ds.msgAura && ds.msgAura.visible && ds.msgAura.userData && ds.msgAura.userData.noteOrb) {
-        ds.msgAura.userData.noteOrb.position.y = 0.44 + Math.sin(this.time * 2.5 + i * 0.7) * 0.04;
-        ds.msgAura.userData.noteOrb.rotation.y += dt * 1.4;
       }
 
       // 작성 후 24시간이 지난 조개편지는 파도에 스르르 씻겨 자동 삭제됨

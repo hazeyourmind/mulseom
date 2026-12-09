@@ -2076,6 +2076,12 @@
         }
         break;
       }
+      case 'shell_state': {
+        if (msg.id && typeof this.handlers.onShellState === 'function') {
+          this.handlers.onShellState(msg);
+        }
+        break;
+      }
       case 'shell_likes_sync': {
         if (Array.isArray(msg.ids) && typeof this.handlers.onShellLikesSync === 'function') {
           this.handlers.onShellLikesSync(msg.ids);

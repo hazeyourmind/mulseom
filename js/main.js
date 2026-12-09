@@ -2331,6 +2331,10 @@ class OceanMetaverseApp {
         topic: String(s.topic || ''),
         ownerScopeKey: String(s.ownerScopeKey || ''),
         likes: Math.max(0, Math.floor(Number(s.likes) || 0)),
+        humanReplyCount: Math.max(0, Math.floor(Number(s.humanReplyCount) || 0)),
+        publicReplyCount: Math.max(0, Math.floor(Number(s.publicReplyCount) || 0)),
+        hasThankedReply: Boolean(s.hasThankedReply),
+        pearlStage: Math.max(0, Math.min(2, Math.floor(Number(s.pearlStage) || 0))),
         isRead: Boolean(s.isRead),
         createdAt: Number(s.createdAt) || nowMs,
         expiresAt: Number(s.expiresAt) || (nowMs + ttlMs)
@@ -2379,6 +2383,10 @@ class OceanMetaverseApp {
               topic: String(sh.topic || ''),
               ownerScopeKey,
               likes: Math.max(0, Math.floor(Number(sh.likes) || 0)),
+              humanReplyCount: Math.max(0, Math.floor(Number(sh.humanReplyCount) || 0)),
+              publicReplyCount: Math.max(0, Math.floor(Number(sh.publicReplyCount) || 0)),
+              hasThankedReply: Boolean(sh.hasThankedReply),
+              pearlStage: Number.isFinite(Number(sh.pearlStage)) ? Math.max(0, Math.min(2, Math.floor(Number(sh.pearlStage)))) : undefined,
               isRead: Boolean(sh.isRead),
               createdAt,
               expiresAt,
@@ -29124,9 +29132,11 @@ class OceanMetaverseApp {
       });
     }
 
-    // v525: 조개편지 익명 답장 입력 및 전송
+    // v525/v777: 조개편지 공개·귓속말 답장 입력, 전송 및 더 보기 토글
     const replyInput = document.getElementById('shell-reply-input');
     const replySubmitBtn = document.getElementById('shell-reply-submit-btn');
+    const replyVisToggle = document.getElementById('shell-reply-visibility-toggle');
+    const pubRepliesMoreBtn = document.getElementById('shell-public-replies-more-btn');
     if (replySubmitBtn) {
       replySubmitBtn.addEventListener('click', () => this._submitShellReply());
     }
@@ -29136,6 +29146,24 @@ class OceanMetaverseApp {
         if (e.key === 'Enter') {
           e.preventDefault();
           this._submitShellReply();
+        }
+      });
+    }
+    if (replyVisToggle) {
+      replyVisToggle.addEventListener('click', () => {
+        this.sound?.ensureReady?.();
+        this.sound?.playPop?.();
+        this._shellReplyIsPublic = !(this._shellReplyIsPublic !== false);
+        this._syncShellReplyVisibilityToggleUI();
+      });
+    }
+    if (pubRepliesMoreBtn) {
+      pubRepliesMoreBtn.addEventListener('click', () => {
+        this.sound?.ensureReady?.();
+        this.sound?.playPop?.();
+        this._shellPublicRepliesExpanded = !this._shellPublicRepliesExpanded;
+        if (this.currentReadingShell) {
+          this._renderShellPublicRepliesUI(this.currentReadingShell);
         }
       });
     }
@@ -29963,7 +29991,8 @@ class OceanMetaverseApp {
         trimmed[k] = {
           text: String(v.text || '').slice(0, 120),
           at: Number(v.at) || 0,
-          thanked: Boolean(v.thanked)
+          thanked: Boolean(v.thanked),
+          isPublic: v.isPublic !== false
         };
       }
       this._myShellRepliesMap = trimmed;
@@ -29971,7 +30000,7 @@ class OceanMetaverseApp {
     } catch (e) {}
   }
 
-  _recordMyShellReply(letterId, replyText = '', createdAt = Date.now(), thanked = false) {
+  _recordMyShellReply(letterId, replyText = '', createdAt = Date.now(), thanked = false, isPublic = undefined) {
     const cleanId = String(letterId || '').trim().slice(0, 64);
     if (!cleanId) return false;
     const map = this._ensureMyShellRepliesMap();
@@ -29979,13 +30008,424 @@ class OceanMetaverseApp {
     const cleanText = String(replyText || '').trim().slice(0, 120) || (prev && prev.text) || '';
     const nextAt = Math.max(Number(createdAt) || 0, (prev && Number(prev.at)) || 0) || Date.now();
     const nextThanked = Boolean(thanked || (prev && prev.thanked));
-    const changed = !prev || prev.text !== cleanText || prev.at !== nextAt || Boolean(prev.thanked) !== nextThanked;
-    map[cleanId] = { text: cleanText, at: nextAt, thanked: nextThanked };
+    const nextIsPublic = typeof isPublic === 'boolean' ? isPublic : (prev ? prev.isPublic !== false : true);
+    const changed = !prev || prev.text !== cleanText || prev.at !== nextAt || Boolean(prev.thanked) !== nextThanked || (prev.isPublic !== false) !== nextIsPublic;
+    map[cleanId] = { text: cleanText, at: nextAt, thanked: nextThanked, isPublic: nextIsPublic };
     if (changed) {
       this._saveMyShellRepliesMap();
     }
     this._markShellIdReplied(cleanId);
     return changed;
+  }
+
+  _getHiddenShellReplyIds() {
+    if (!this._hiddenShellReplyIds) {
+      this._hiddenShellReplyIds = new Set();
+      try {
+        const raw = localStorage.getItem('mulseom_hidden_shell_replies_v1');
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) {
+          arr.forEach(id => {
+            if (id) this._hiddenShellReplyIds.add(String(id));
+          });
+        }
+      } catch (e) {}
+    }
+    return this._hiddenShellReplyIds;
+  }
+
+  _hideShellReplyIdLocally(replyId) {
+    const clean = String(replyId || '').trim().slice(0, 64);
+    if (!clean) return;
+    const set = this._getHiddenShellReplyIds();
+    set.add(clean);
+    try {
+      localStorage.setItem('mulseom_hidden_shell_replies_v1', JSON.stringify(Array.from(set).slice(-200)));
+    } catch (e) {}
+  }
+
+  _computeClientPearlStage(likes = 0, humanReplyCount = 0, hasThankedReply = false) {
+    const safeLikes = Math.max(0, Math.floor(Number(likes) || 0));
+    const safeHuman = Math.max(0, Math.floor(Number(humanReplyCount) || 0));
+    const warmth = safeLikes + safeHuman * 2;
+    if (Boolean(hasThankedReply) || warmth >= 5) return 2;
+    if (warmth >= 1) return 1;
+    return 0;
+  }
+
+  _syncShellReplyVisibilityToggleUI() {
+    const toggleBtn = document.getElementById('shell-reply-visibility-toggle');
+    const labelEl = document.getElementById('shell-reply-vis-label');
+    const checkEl = document.getElementById('shell-reply-vis-check');
+    if (!toggleBtn) return;
+    const isPublic = this._shellReplyIsPublic !== false;
+    toggleBtn.setAttribute('aria-checked', isPublic ? 'true' : 'false');
+    if (checkEl) checkEl.textContent = isPublic ? '✓' : '';
+    if (labelEl) {
+      labelEl.textContent = isPublic
+        ? mulseomT('shell.reply_share_public', null, '지나가는 여행자와 함께 보기')
+        : mulseomT('shell.reply_whisper_only', null, '편지 주인에게만 조용히 귓속말로 전달돼요');
+    }
+  }
+
+  _syncShellReadPearlHeaderAndCounts(shell) {
+    const sealEl = document.getElementById('shell-read-seal');
+    const replyCountPill = document.getElementById('shell-reply-count-pill');
+    const replyCountNum = document.getElementById('shell-reply-count-num');
+    const isWaveShell = Boolean(shell && !shell.isSanctuaryCheer && !shell.isAbyssLoreBottle);
+
+    let stage = 0;
+    if (isWaveShell && shell) {
+      stage = Number.isFinite(Number(shell.pearlStage))
+        ? Math.max(0, Math.min(2, Math.floor(Number(shell.pearlStage))))
+        : this._computeClientPearlStage(shell.likes, shell.humanReplyCount, shell.hasThankedReply);
+    }
+    if (sealEl) {
+      sealEl.setAttribute('data-pearl-stage', String(stage));
+    }
+    if (replyCountPill) {
+      replyCountPill.classList.toggle('hidden', !isWaveShell);
+      if (isWaveShell && replyCountNum) {
+        const pubLen = Array.isArray(shell.publicReplies) ? shell.publicReplies.length : 0;
+        const totalReplies = Math.max(
+          Math.max(0, Math.floor(Number(shell.humanReplyCount) || 0)),
+          Math.max(0, Math.floor(Number(shell.publicReplyCount) || 0)),
+          pubLen
+        );
+        replyCountNum.textContent = String(totalReplies);
+      }
+    }
+  }
+
+  _applyShellPearlStateUpdate(payload, animateBloom = true) {
+    if (!payload || !payload.id) return;
+    const targetId = String(payload.id);
+    const hasLikes = Number.isFinite(Number(payload.likes));
+    const hasHuman = Number.isFinite(Number(payload.humanReplyCount));
+    const hasPublic = Number.isFinite(Number(payload.publicReplyCount));
+    const hasThanked = typeof payload.hasThankedReply === 'boolean';
+
+    if (this.world && Array.isArray(this.world.droppedShells)) {
+      const target = this.world.droppedShells.find(s => s && String(s.id) === targetId);
+      if (target) {
+        if (hasLikes) target.likes = Math.max(0, Math.floor(Number(payload.likes)));
+        if (hasHuman) target.humanReplyCount = Math.max(0, Math.floor(Number(payload.humanReplyCount)));
+        if (hasPublic) target.publicReplyCount = Math.max(0, Math.floor(Number(payload.publicReplyCount)));
+        if (hasThanked) target.hasThankedReply = Boolean(payload.hasThankedReply);
+        const stage = Number.isFinite(Number(payload.pearlStage))
+          ? Math.max(0, Math.min(2, Math.floor(Number(payload.pearlStage))))
+          : this._computeClientPearlStage(target.likes, target.humanReplyCount, target.hasThankedReply);
+        if (typeof this.world.setShellPearlStage === 'function') {
+          this.world.setShellPearlStage(target, stage, { animate: animateBloom });
+        } else {
+          target.pearlStage = stage;
+        }
+        this._savePublicBeachShellsCache();
+      }
+    }
+
+    if (Array.isArray(this._driftShellQueue)) {
+      const qHit = this._driftShellQueue.find(it => it && String(it.id) === targetId);
+      if (qHit) {
+        if (hasLikes) qHit.likes = Math.max(0, Math.floor(Number(payload.likes)));
+        if (hasHuman) qHit.humanReplyCount = Math.max(0, Math.floor(Number(payload.humanReplyCount)));
+        if (hasPublic) qHit.publicReplyCount = Math.max(0, Math.floor(Number(payload.publicReplyCount)));
+        if (hasThanked) qHit.hasThankedReply = Boolean(payload.hasThankedReply);
+        if (Number.isFinite(Number(payload.pearlStage))) {
+          qHit.pearlStage = Math.max(0, Math.min(2, Math.floor(Number(payload.pearlStage))));
+        }
+      }
+    }
+
+    if (this.currentReadingShell && String(this.currentReadingShell.id) === targetId) {
+      const cur = this.currentReadingShell;
+      if (hasLikes) cur.likes = Math.max(0, Math.floor(Number(payload.likes)));
+      if (hasHuman) cur.humanReplyCount = Math.max(0, Math.floor(Number(payload.humanReplyCount)));
+      if (hasPublic) cur.publicReplyCount = Math.max(0, Math.floor(Number(payload.publicReplyCount)));
+      if (hasThanked) cur.hasThankedReply = Boolean(payload.hasThankedReply);
+      cur.pearlStage = Number.isFinite(Number(payload.pearlStage))
+        ? Math.max(0, Math.min(2, Math.floor(Number(payload.pearlStage))))
+        : this._computeClientPearlStage(cur.likes, cur.humanReplyCount, cur.hasThankedReply);
+      const likeCountEl = document.getElementById('shell-like-count');
+      if (likeCountEl && hasLikes) {
+        likeCountEl.textContent = String(cur.likes);
+      }
+      this._syncShellReadPearlHeaderAndCounts(cur);
+    }
+  }
+
+  _renderShellPublicRepliesUI(shell) {
+    const secEl = document.getElementById('shell-public-replies-sec');
+    const listEl = document.getElementById('shell-public-replies-list');
+    const moreBtn = document.getElementById('shell-public-replies-more-btn');
+    if (!secEl || !listEl) return;
+
+    const isWaveShell = Boolean(shell && shell.id && !shell.isSanctuaryCheer && !shell.isAbyssLoreBottle && !shell.isSeedVisitor);
+    if (!isWaveShell) {
+      secEl.classList.add('hidden');
+      listEl.innerHTML = '';
+      listEl.classList.remove('is-expanded');
+      if (moreBtn) moreBtn.classList.add('hidden');
+      return;
+    }
+
+    const hiddenReplySet = this._getHiddenShellReplyIds();
+    const rawList = Array.isArray(shell.publicReplies) ? shell.publicReplies : [];
+    const visibleReplies = rawList
+      .filter(r => r && r.id && r.message && !hiddenReplySet.has(String(r.id)))
+      .slice()
+      .sort((a, b) => {
+        if (Boolean(b.thanked) !== Boolean(a.thanked)) return b.thanked ? 1 : -1;
+        return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+      });
+
+    if (visibleReplies.length === 0) {
+      secEl.classList.add('hidden');
+      listEl.innerHTML = '';
+      listEl.classList.remove('is-expanded');
+      if (moreBtn) moreBtn.classList.add('hidden');
+      return;
+    }
+
+    secEl.classList.remove('hidden');
+    const hasMore = visibleReplies.length > 2;
+    const isExpanded = Boolean(hasMore && this._shellPublicRepliesExpanded);
+    listEl.classList.toggle('is-expanded', isExpanded);
+    const shownReplies = isExpanded ? visibleReplies : visibleReplies.slice(0, 2);
+
+    if (moreBtn) {
+      if (hasMore) {
+        const extraCount = visibleReplies.length - 2;
+        moreBtn.textContent = isExpanded
+          ? mulseomT('shell.public_replies_collapse', null, '따뜻한 답장 접기 ▴')
+          : mulseomT('shell.public_replies_more', { count: extraCount }, `따뜻한 답장 ${extraCount}개 더 보기 ▾`);
+        moreBtn.classList.remove('hidden');
+      } else {
+        moreBtn.classList.add('hidden');
+      }
+    }
+
+    const isOwner = Boolean(shell._isOwnerConfirmed || (!shell.isRemote && !shell.isNatural));
+    const base = this._getShellApiBase();
+    const reportReasons = [
+      { key: 'profanity', label: mulseomT('shell.report_profanity', null, '욕설·비속어') },
+      { key: 'sexual', label: mulseomT('shell.report_sexual', null, '음담패설·성희롱') },
+      { key: 'contact_ad', label: mulseomT('shell.report_contact_ad', null, '연락처·SNS·광고') },
+      { key: 'harassment_spam', label: mulseomT('shell.report_harassment_spam', null, '혐오·괴롭힘·도배') }
+    ];
+
+    listEl.innerHTML = '';
+    shownReplies.forEach(rep => {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'shell-pub-reply-item' + (rep.thanked ? ' is-thanked' : '');
+
+      const headEl = document.createElement('div');
+      headEl.className = 'shell-pub-reply-head';
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'shell-pub-reply-meta';
+
+      const authorSpan = document.createElement('span');
+      authorSpan.className = 'shell-pub-reply-author title-font';
+      authorSpan.textContent = rep.author || mulseomT('shell.author_fallback', null, '바다 여행자');
+      metaEl.appendChild(authorSpan);
+
+      if (rep.thanked) {
+        const thankedBadge = document.createElement('span');
+        thankedBadge.className = 'shell-pub-thanked-badge title-font';
+        thankedBadge.textContent = mulseomT('shell.thanked_badge', null, '🫧 고마워요');
+        metaEl.appendChild(thankedBadge);
+      }
+      headEl.appendChild(metaEl);
+
+      const actionsEl = document.createElement('div');
+      actionsEl.className = 'shell-pub-reply-actions';
+
+      let inlineReportBar = null;
+
+      if (isOwner) {
+        if (!rep.thanked) {
+          const thankBtn = document.createElement('button');
+          thankBtn.type = 'button';
+          thankBtn.className = 'shell-pub-mini-btn is-thank-action title-font';
+          thankBtn.textContent = mulseomT('shell.thank_action', null, '♡ 고마워요');
+          thankBtn.addEventListener('click', async () => {
+            if (!base || rep.thanked) return;
+            this.sound?.ensureReady?.();
+            this.sound?.playPop?.();
+            thankBtn.disabled = true;
+            try {
+              const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/thank`, {
+                method: 'POST',
+                headers: this._buildShellApiHeaders(false)
+              });
+              const jd = await res.json().catch(() => ({}));
+              if (res.ok && jd.ok) {
+                rep.thanked = true;
+                shell.hasThankedReply = true;
+                if (jd.shellState) {
+                  this._applyShellPearlStateUpdate(jd.shellState, true);
+                } else {
+                  this._applyShellPearlStateUpdate({ id: shell.id, pearlStage: 2, hasThankedReply: true }, true);
+                }
+                this._renderShellPublicRepliesUI(shell);
+              } else {
+                thankBtn.disabled = false;
+              }
+            } catch (e) {
+              thankBtn.disabled = false;
+            }
+          });
+          actionsEl.appendChild(thankBtn);
+        }
+
+        const privBtn = document.createElement('button');
+        privBtn.type = 'button';
+        privBtn.className = 'shell-pub-mini-btn title-font';
+        privBtn.textContent = mulseomT('shell.privatize_btn', null, '나만 보기');
+        privBtn.addEventListener('click', async () => {
+          if (!base) return;
+          this.sound?.ensureReady?.();
+          this.sound?.playPop?.();
+          privBtn.disabled = true;
+          try {
+            const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/privatize`, {
+              method: 'POST',
+              headers: this._buildShellApiHeaders(false)
+            });
+            const jd = await res.json().catch(() => ({}));
+            if (res.ok && jd.ok) {
+              shell.publicReplies = (shell.publicReplies || []).filter(x => x && String(x.id) !== String(rep.id));
+              if (jd.shellState) {
+                this._applyShellPearlStateUpdate(jd.shellState, false);
+              }
+              this._renderShellPublicRepliesUI(shell);
+              this._syncShellReadPearlHeaderAndCounts(shell);
+              this.showToast('🐚', mulseomT('shell.privatized_toast', null, '이 답장을 나만 보기로 전환했어요'), '');
+            } else {
+              privBtn.disabled = false;
+            }
+          } catch (e) {
+            privBtn.disabled = false;
+          }
+        });
+        actionsEl.appendChild(privBtn);
+      } else if (!rep.isMine) {
+        const repBtn = document.createElement('button');
+        repBtn.type = 'button';
+        repBtn.className = 'shell-pub-mini-btn title-font';
+        repBtn.textContent = mulseomT('shell.report_btn', null, '신고');
+        repBtn.addEventListener('click', () => {
+          this.sound?.ensureReady?.();
+          this.sound?.playPop?.();
+          if (inlineReportBar) {
+            inlineReportBar.classList.toggle('hidden');
+          }
+        });
+        actionsEl.appendChild(repBtn);
+      }
+
+      headEl.appendChild(actionsEl);
+      itemEl.appendChild(headEl);
+
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'shell-pub-reply-body';
+      bodyEl.textContent = rep.message;
+      itemEl.appendChild(bodyEl);
+
+      const transBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
+        ? window.Game.Translator.createCardTranslateBlock(rep.message)
+        : null;
+      if (transBlock && (transBlock.btn || transBlock.box)) {
+        if (transBlock.btn) {
+          const footEl = document.createElement('div');
+          footEl.className = 'shell-pub-reply-foot';
+          footEl.appendChild(transBlock.btn);
+          itemEl.appendChild(footEl);
+        }
+        if (transBlock.box) {
+          itemEl.appendChild(transBlock.box);
+        }
+      }
+
+      if (!isOwner && !rep.isMine) {
+        inlineReportBar = document.createElement('div');
+        inlineReportBar.className = 'shell-pub-report-inline hidden';
+        reportReasons.forEach(rr => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'shell-pub-report-reason-chip title-font';
+          chip.textContent = rr.label;
+          chip.addEventListener('click', async () => {
+            this.sound?.ensureReady?.();
+            this.sound?.playPop?.();
+            this._hideShellReplyIdLocally(rep.id);
+            shell.publicReplies = (shell.publicReplies || []).filter(x => x && String(x.id) !== String(rep.id));
+            this._renderShellPublicRepliesUI(shell);
+            this.showToast('🚨', mulseomT('shell.reported_toast', null, '신고 접수 · 내 화면에서 숨겼어요'), '');
+            if (base) {
+              try {
+                const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/report`, {
+                  method: 'POST',
+                  headers: this._buildShellApiHeaders(true),
+                  body: JSON.stringify({ reason: rr.key })
+                });
+                const jd = await res.json().catch(() => ({}));
+                if (res.ok && jd && jd.shellState) {
+                  this._applyShellPearlStateUpdate(jd.shellState, false);
+                }
+              } catch (e) {}
+            }
+          });
+          inlineReportBar.appendChild(chip);
+        });
+        itemEl.appendChild(inlineReportBar);
+      }
+
+      listEl.appendChild(itemEl);
+    });
+  }
+
+  async _fetchAndSyncShellPublicReplies(shell) {
+    if (!shell || !shell.id || shell.isSanctuaryCheer || shell.isAbyssLoreBottle || shell.isSeedVisitor) return;
+    const base = this._getShellApiBase();
+    if (!base) return;
+    const targetId = String(shell.id);
+    const reqSeq = (this._shellRepliesFetchSeq = (this._shellRepliesFetchSeq || 0) + 1);
+    try {
+      const res = await fetch(`${base}/api/shell-letters/${encodeURIComponent(targetId)}/replies`, {
+        method: 'GET',
+        headers: this._buildShellApiHeaders(false),
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) return;
+
+      shell._isOwnerConfirmed = Boolean(data.isOwner);
+      if (data.isOwner) {
+        shell.isRemote = false;
+      }
+      shell.publicReplies = Array.isArray(data.publicReplies) ? data.publicReplies : [];
+      if (data.likedByMe === true) {
+        this._mergeLikedShellIdsFromList([targetId]);
+      }
+      this._applyShellPearlStateUpdate({
+        id: targetId,
+        likes: data.likes,
+        humanReplyCount: data.humanReplyCount,
+        publicReplyCount: data.publicReplyCount,
+        hasThankedReply: data.hasThankedReply,
+        pearlStage: data.pearlStage
+      }, false);
+
+      if (reqSeq === this._shellRepliesFetchSeq && this.currentReadingShell && String(this.currentReadingShell.id) === targetId) {
+        this.currentReadingShell._isOwnerConfirmed = Boolean(data.isOwner);
+        this.currentReadingShell.publicReplies = shell.publicReplies;
+        this._refreshOpenShellReadModalState();
+        this._renderShellPublicRepliesUI(this.currentReadingShell);
+        this._syncShellReadPearlHeaderAndCounts(this.currentReadingShell);
+      }
+    } catch (e) {}
   }
 
   _mergeLikedShellIdsFromList(ids) {
@@ -30077,13 +30517,17 @@ class OceanMetaverseApp {
     const replyInputRow = document.getElementById('shell-reply-input-row');
     const replyInput = document.getElementById('shell-reply-input');
     const replySubmitBtn = document.getElementById('shell-reply-submit-btn');
+    const replyVisToggle = document.getElementById('shell-reply-visibility-toggle');
     const replySentNote = document.getElementById('shell-reply-sent-note');
     if (!replyBox) return;
+    const isMyOwnConfirmed = Boolean(shell && (shell._isOwnerConfirmed || (!shell.isRemote && !shell.isSeedVisitor && !shell.isNatural)));
     const canReply = Boolean(
       shell &&
+      !isMyOwnConfirmed &&
       shell.isRemote &&
       shell.id &&
       !shell.isSanctuaryCheer &&
+      !shell.isAbyssLoreBottle &&
       !shell.isSeedVisitor
     );
     if (!canReply) {
@@ -30108,6 +30552,10 @@ class OceanMetaverseApp {
       replySubmitBtn.disabled = false;
       replySubmitBtn.style.display = alreadyReplied ? 'none' : '';
     }
+    if (replyVisToggle) {
+      replyVisToggle.classList.toggle('hidden', alreadyReplied);
+      if (!alreadyReplied) this._syncShellReplyVisibilityToggleUI();
+    }
     if (!replySentNote) return;
     if (!alreadyReplied) {
       replySentNote.classList.add('hidden');
@@ -30126,10 +30574,18 @@ class OceanMetaverseApp {
       const head = document.createElement('div');
       head.className = 'shell-my-reply-head';
 
+      const labelWrap = document.createElement('span');
       const labelEl = document.createElement('span');
       labelEl.className = 'shell-my-reply-label title-font';
       labelEl.textContent = isEn ? 'Your Reply' : (isJa ? '送ったお返事' : '내가 보낸 답장');
-      head.appendChild(labelEl);
+      labelWrap.appendChild(labelEl);
+      if (myReplyEntry.isPublic === false) {
+        const whisperTag = document.createElement('span');
+        whisperTag.className = 'shell-my-reply-whisper-tag title-font';
+        whisperTag.textContent = mulseomT('shell.whisper_badge', null, '귓속말');
+        labelWrap.appendChild(whisperTag);
+      }
+      head.appendChild(labelWrap);
 
       if (myReplyEntry.thanked) {
         const badgeEl = document.createElement('span');
@@ -30260,7 +30716,13 @@ class OceanMetaverseApp {
       }
     }
 
-    // v525: 타인의 메인 해변 파도 조개편지에만 익명 답장 박스 노출 (내 답장 본문·고마워요 상태 복원 포함)
+    this._shellPublicRepliesExpanded = false;
+    this._shellReplyIsPublic = true;
+    this._syncShellReplyVisibilityToggleUI();
+    this._syncShellReadPearlHeaderAndCounts(shell);
+    this._renderShellPublicRepliesUI(shell);
+    this._fetchAndSyncShellPublicReplies(shell);
+
     const canReply = Boolean(
       shell.isRemote &&
       shell.id &&
@@ -30366,10 +30828,18 @@ class OceanMetaverseApp {
       topic: candidate.topic || '',
       message: candidate.message || '',
       likes: Math.max(0, Number(candidate.likes) || 0),
+      humanReplyCount: Math.max(0, Number(candidate.humanReplyCount) || 0),
+      publicReplyCount: Math.max(0, Number(candidate.publicReplyCount) || 0),
+      hasThankedReply: Boolean(candidate.hasThankedReply),
+      pearlStage: Number.isFinite(Number(candidate.pearlStage)) ? Number(candidate.pearlStage) : 0,
+      publicReplies: Array.isArray(candidate.publicReplies) ? candidate.publicReplies : [],
       createdAt: Number(candidate.createdAt) || nowMs,
       expiresAt: Number(candidate.expiresAt) || (nowMs + 72 * 3600 * 1000),
       isRemote: true
     };
+    if (worldMatch && Array.isArray(candidate.publicReplies) && !Array.isArray(worldMatch.publicReplies)) {
+      worldMatch.publicReplies = candidate.publicReplies;
+    }
     this.openShellReadModal(shellObj);
     return true;
   }
@@ -30656,11 +31126,12 @@ class OceanMetaverseApp {
     if (replySubmitBtn) replySubmitBtn.disabled = true;
 
     try {
+      const isPublic = this._shellReplyIsPublic !== false;
       const authorName = String((this.player && this.player.config && this.player.config.name) || (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자'))).trim().slice(0, 16);
       const res = await fetch(`${base}/api/shell-letters/${encodeURIComponent(shell.id)}/reply`, {
         method: 'POST',
         headers: this._buildShellApiHeaders(true),
-        body: JSON.stringify({ message: check.text, authorName })
+        body: JSON.stringify({ message: check.text, authorName, isPublic })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
@@ -30670,10 +31141,39 @@ class OceanMetaverseApp {
       }
 
       const sentAt = (data && data.reply && Number(data.reply.createdAt)) || Date.now();
-      this._recordMyShellReply(shell.id, check.text, sentAt, false);
+      this._recordMyShellReply(shell.id, check.text, sentAt, false, isPublic);
       this._markShellIdReplied(shell.id);
       this._recordMeaningfulFishContext('shell_sent');
       replyInput.value = '';
+
+      if (isPublic && data.reply) {
+        const curList = Array.isArray(shell.publicReplies) ? shell.publicReplies.slice() : [];
+        if (!curList.some(r => r && String(r.id) === String(data.reply.id))) {
+          curList.unshift({
+            id: String(data.reply.id),
+            author: data.reply.author || authorName,
+            message: check.text,
+            thanked: false,
+            createdAt: sentAt,
+            isMine: true
+          });
+        }
+        shell.publicReplies = curList;
+      }
+      if (data.shellState) {
+        this._applyShellPearlStateUpdate(data.shellState, true);
+      } else {
+        const nextHuman = Math.max(1, (Number(shell.humanReplyCount) || 0) + 1);
+        this._applyShellPearlStateUpdate({
+          id: shell.id,
+          likes: shell.likes,
+          humanReplyCount: nextHuman,
+          publicReplyCount: (Number(shell.publicReplyCount) || 0) + (isPublic ? 1 : 0),
+          hasThankedReply: Boolean(shell.hasThankedReply)
+        }, true);
+      }
+      this._renderShellPublicRepliesUI(shell);
+      this._syncShellReadPearlHeaderAndCounts(shell);
       this._renderShellReadReplyState(shell);
       if (this.isLoggedInAccount()) {
         this._saveUserProfile();
@@ -30776,6 +31276,9 @@ class OceanMetaverseApp {
     if (topicChipEl) topicChipEl.classList.add('hidden');
     const replyBox = document.getElementById('shell-reply-box');
     if (replyBox) replyBox.classList.add('hidden');
+    const pubSecEl = document.getElementById('shell-public-replies-sec');
+    if (pubSecEl) pubSecEl.classList.add('hidden');
+    this._syncShellReadPearlHeaderAndCounts(this.currentReadingShell);
     const nextDriftBtn = document.getElementById('shell-read-next-drift-btn');
     if (nextDriftBtn) nextDriftBtn.classList.add('hidden');
     const empathyRow = modal.querySelector('.shell-empathy-row');
@@ -30983,6 +31486,8 @@ class OceanMetaverseApp {
     // 읽기 전용 클린 UI 처리 (답장, 신고, 방문, 이동, 삭제, 다음 편지, 공감 하트 줄, 토픽 칩, 번역 박스 모두 숨김)
     [
       'shell-reply-box',
+      'shell-public-replies-sec',
+      'shell-reply-count-pill',
       'shell-report-toggle-btn',
       'shell-report-box',
       'shell-read-visit-btn',
@@ -30998,6 +31503,8 @@ class OceanMetaverseApp {
     });
     const empathyRow = modal.querySelector('.shell-empathy-row');
     if (empathyRow) empathyRow.classList.add('hidden');
+    const sealEl = document.getElementById('shell-read-seal');
+    if (sealEl) sealEl.setAttribute('data-pearl-stage', '0');
 
     const badgeEl = modal.querySelector('.shell-letter-seal [data-i18n="shell.badge"]');
     if (badgeEl) {
@@ -31157,14 +31664,11 @@ class OceanMetaverseApp {
             .then(data => {
               if (data && data.ok && typeof data.likes === 'number') {
                 shell.likes = data.likes;
-                if (this.currentReadingShell && this.currentReadingShell.id === shell.id && likeCountEl) {
-                  likeCountEl.textContent = String(shell.likes);
+                if (data.shellState) {
+                  this._applyShellPearlStateUpdate(data.shellState, false);
+                } else {
+                  this._applyShellPearlStateUpdate({ id: shell.id, likes: data.likes }, false);
                 }
-                if (Array.isArray(this._driftShellQueue)) {
-                  const qHit2 = this._driftShellQueue.find(it => it && String(it.id) === String(shell.id));
-                  if (qHit2) qHit2.likes = shell.likes;
-                }
-                this._savePublicBeachShellsCache();
               }
             })
             .catch(() => {});
@@ -31223,14 +31727,11 @@ class OceanMetaverseApp {
           .then(data => {
             if (data && data.ok && typeof data.likes === 'number') {
               shell.likes = Math.max(shell.likes, data.likes);
-              if (this.currentReadingShell && this.currentReadingShell.id === shell.id && likeCountEl) {
-                likeCountEl.textContent = String(shell.likes);
+              if (data.shellState) {
+                this._applyShellPearlStateUpdate(data.shellState, true);
+              } else {
+                this._applyShellPearlStateUpdate({ id: shell.id, likes: shell.likes }, true);
               }
-              if (Array.isArray(this._driftShellQueue)) {
-                const qHit2 = this._driftShellQueue.find(it => it && String(it.id) === String(shell.id));
-                if (qHit2) qHit2.likes = shell.likes;
-              }
-              this._savePublicBeachShellsCache();
             }
           })
           .catch(() => {});
@@ -40639,20 +41140,28 @@ class OceanMetaverseApp {
         }
         if (target) {
           target.likes = likes;
-          this._savePublicBeachShellsCache();
           if (msg.liked !== false && target.mesh && this.creaturesMgr && this.activeSpace === 'public') {
             this.creaturesMgr.spawnHeartBubbles(target.mesh.position, 6, true);
           }
         }
+        this._applyShellPearlStateUpdate({
+          id: msg.id,
+          likes,
+          humanReplyCount: msg.humanReplyCount,
+          publicReplyCount: msg.publicReplyCount,
+          hasThankedReply: msg.hasThankedReply,
+          pearlStage: msg.pearlStage
+        }, true);
         if (this.currentReadingShell && this.currentReadingShell.id === msg.id) {
-          this.currentReadingShell.likes = likes;
-          const likeCountEl = document.getElementById('shell-like-count');
-          if (likeCountEl) likeCountEl.textContent = String(likes);
           if (msg.byId && this.online && msg.byId === this.online.myId && typeof msg.liked === 'boolean') {
             const likeBtn = document.getElementById('shell-like-btn');
             if (likeBtn) likeBtn.classList.toggle('liked', msg.liked);
           }
         }
+      },
+      onShellState: msg => {
+        if (!msg || !msg.id) return;
+        this._applyShellPearlStateUpdate(msg, true);
       },
       onShellLikesSync: ids => {
         const scope = this._getShellLocalScopeKey();
@@ -40743,6 +41252,14 @@ class OceanMetaverseApp {
       } else if (sh.isMine === false) {
         existingShell.isRemote = true;
       }
+      this._applyShellPearlStateUpdate({
+        id: sh.id,
+        likes: sh.likes,
+        humanReplyCount: sh.humanReplyCount,
+        publicReplyCount: sh.publicReplyCount,
+        hasThankedReply: sh.hasThankedReply,
+        pearlStage: sh.pearlStage
+      }, false);
       return;
     }
 
@@ -40760,6 +41277,10 @@ class OceanMetaverseApp {
         topic: sh.topic ? String(sh.topic) : '',
         ownerScopeKey: isMine ? curScope : '',
         likes: Math.max(0, Math.floor(Number(sh.likes) || 0)),
+        humanReplyCount: Math.max(0, Math.floor(Number(sh.humanReplyCount) || 0)),
+        publicReplyCount: Math.max(0, Math.floor(Number(sh.publicReplyCount) || 0)),
+        hasThankedReply: Boolean(sh.hasThankedReply),
+        pearlStage: Number.isFinite(Number(sh.pearlStage)) ? Number(sh.pearlStage) : undefined,
         isRead: Boolean(sh.isRead),
         createdAt,
         expiresAt,
@@ -55311,6 +55832,9 @@ class OceanMetaverseApp {
                   rep.thanked = true;
                   thankBtn.classList.add('thanked');
                   thankBtn.textContent = isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう' : '♥ 고마워요');
+                  if (jd.shellState) {
+                    this._applyShellPearlStateUpdate(jd.shellState, true);
+                  }
                   this.showToast('', isEn ? 'Sent your thanks!' : (isJa ? '感謝の気持ちを伝えました！' : '고마운 마음을 전했어요!'), '');
                 } else {
                   thankBtn.disabled = false;
@@ -55345,6 +55869,37 @@ class OceanMetaverseApp {
                 subActions.appendChild(replyTransBlock.btn);
               }
               if (!rep.isNpc) {
+                if (rep.isPublic) {
+                  const privLink = document.createElement('button');
+                  privLink.type = 'button';
+                  privLink.className = 'wave-report-link';
+                  privLink.textContent = mulseomT('shell.privatize_btn', null, '나만 보기');
+                  privLink.addEventListener('click', async () => {
+                    if (!base) return;
+                    this.sound?.playPop?.();
+                    privLink.disabled = true;
+                    try {
+                      const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/privatize`, {
+                        method: 'POST',
+                        headers: this._buildShellApiHeaders(false)
+                      });
+                      const jd = await res.json().catch(() => ({}));
+                      if (res.ok && jd.ok) {
+                        rep.isPublic = false;
+                        privLink.remove();
+                        if (jd.shellState) {
+                          this._applyShellPearlStateUpdate(jd.shellState, false);
+                        }
+                        this.showToast('🐚', mulseomT('shell.privatized_toast', null, '이 답장을 나만 보기로 전환했어요'), '');
+                      } else {
+                        privLink.disabled = false;
+                      }
+                    } catch (e) {
+                      privLink.disabled = false;
+                    }
+                  });
+                  subActions.appendChild(privLink);
+                }
                 const reportBtn = document.createElement('button');
                 reportBtn.type = 'button';
                 reportBtn.className = 'wave-report-link';
@@ -55364,6 +55919,9 @@ class OceanMetaverseApp {
                       const idxInArr = replies.indexOf(rep);
                       if (idxInArr >= 0) replies.splice(idxInArr, 1);
                       cItem.remove();
+                      if (jd.shellState) {
+                        this._applyShellPearlStateUpdate(jd.shellState, false);
+                      }
                       countEl.textContent = isEn
                         ? `Replies ${replies.length}`
                         : (isJa ? `お返事 ${replies.length}` : `답장 ${replies.length}`);
@@ -55636,6 +56194,11 @@ class OceanMetaverseApp {
           author: item.author || '바다 여행자',
           topic: item.topic || '',
           likes: Number(item.likes) || 0,
+          humanReplyCount: Number(item.humanReplyCount) || 0,
+          publicReplyCount: Number(item.publicReplyCount) || 0,
+          hasThankedReply: Boolean(item.hasThankedReply),
+          pearlStage: Number.isFinite(Number(item.pearlStage)) ? Number(item.pearlStage) : undefined,
+          publicReplies: Array.isArray(item.publicReplies) ? item.publicReplies : [],
           isRemote: true,
           isRead: false,
           createdAt: Number(item.createdAt) || nowMs,

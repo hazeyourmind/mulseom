@@ -1508,7 +1508,17 @@
     "done_sub": "Replies return to your shell inbox. While waiting, would you like to open a letter that just drifted ashore?",
     "done_open_drift": "Open 1 Drifted Letter",
     "done_back_beach": "Back to Beach",
-    "next_drift_btn": "Next Drifted Letter"
+    "next_drift_btn": "Next Drifted Letter",
+    "reply_share_public": "Share with passing travelers",
+    "reply_whisper_only": "Whisper quietly to the letter owner only",
+    "public_replies_more": "Show {count} more warm replies ▾",
+    "public_replies_collapse": "Collapse replies ▴",
+    "thanked_badge": "🫧 Thanked",
+    "thank_action": "♡ Thank",
+    "privatize_btn": "Private",
+    "privatized_toast": "Switched this reply to private view",
+    "whisper_badge": "Whisper",
+    "reply_submit_short": "Send"
   },
   "sound": {
     "apply_close": "Apply & Close",
