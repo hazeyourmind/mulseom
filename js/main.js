@@ -1843,6 +1843,10 @@ class OceanMetaverseApp {
     }
     this._prewarmDelayTimer = setTimeout(() => {
       this._prewarmDelayTimer = null;
+      if (this.isMulseomRiderOpen) {
+        this._scheduleBackgroundUnderwaterPrewarm(500);
+        return;
+      }
       const uploaded = this._uploadedPrewarmTexSet;
       const queue = this._prewarmTexQueue;
       const enqueueTex = (tex) => {
@@ -1949,6 +1953,10 @@ class OceanMetaverseApp {
       if (this._prewarmPumpRunning) return;
       this._prewarmPumpRunning = true;
       const pumpStep = () => {
+        if (this.isMulseomRiderOpen) {
+          setTimeout(pumpStep, 380);
+          return;
+        }
         if (isCinematicIntroBusy() || (!this.isUnderwater && isPlayerMovingNow())) {
           requestAnimationFrame(pumpStep);
           return;

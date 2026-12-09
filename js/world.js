@@ -851,6 +851,10 @@ class IslandOceanWorld {
         this._flushUnderwaterBuildCallbacks();
         return;
       }
+      if (typeof window !== 'undefined' && window.oceanApp && window.oceanApp.isMulseomRiderOpen) {
+        setTimeout(tick, 380);
+        return;
+      }
       const budgetMs = 2.6;
       const t0 = nowFn();
       do {

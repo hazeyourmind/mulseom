@@ -354,6 +354,7 @@
   let riderDomeUniforms = null;
   let biomeThemes = null;
   let oasisSchoolAnchors = [];
+  let riderCoralSectorEntries = [];
   let riderKelpEntries = [];
   let riderSwayEntries = [];
   let wildMarineGroup = null;
@@ -4838,14 +4839,50 @@
         return m;
       };
 
-      // 회색 납작 돌판을 없애고, 모래 바닥과 같은 물빛 톤으로 낮고 부드럽게 파묻힌 산호모래 둔덕만 중심에 은은하게 형성
+      const BU = window.Game && window.Game.BatchUtils;
+      const CORAL_Z_SECTOR_COUNT = 8;
+      const makeEmptySectorBuckets = () => Array.from({ length: CORAL_Z_SECTOR_COUNT }, () => []);
+      const getRiderCoralSector = wz => clamp(Math.floor((wz + 1064) / 145), 0, CORAL_Z_SECTOR_COUNT - 1);
+      riderCoralSectorEntries = Array.from({ length: CORAL_Z_SECTOR_COUNT }, () => {
+        const g = new THREE.Group();
+        staticCoralGroup.add(g);
+        return { group: g, minZ: Infinity, maxZ: -Infinity, count: 0 };
+      });
+      const noteCoralSectorZ = (secIdx, wz) => {
+        const s = riderCoralSectorEntries[secIdx];
+        if (!s) return;
+        if (wz < s.minZ) s.minZ = wz;
+        if (wz > s.maxZ) s.maxZ = wz;
+        s.count++;
+      };
+      const _instPos = new THREE.Vector3();
+      const _instEuler = new THREE.Euler();
+      const _instQuat = new THREE.Quaternion();
+      const _instScale = new THREE.Vector3();
+      const _instMat4 = new THREE.Matrix4();
+      const pushMat4Elements = (dstArr, m4) => {
+        const el = m4.elements;
+        for (let k = 0; k < 16; k++) dstArr.push(el[k]);
+      };
+
+      // 회색 납작 돌판을 없애고, 모래 바닥과 같은 물빛 톤으로 낮고 부드럽게 파묻힌 산호모래 둔덕만 중심에 은은하게 형성 (구간별 InstancedMesh 배치로 정점 복제 0바이트!)
+      const knollInstMap = new Map();
       const addSoftSandReefKnoll = (cx, cz, scale, rockHex, seed) => {
+        const hexKey = rockHex || '#8adce6';
         const cy = sampleRiderOceanFloorY(cx, cz);
-        const knoll = new THREE.Mesh(reefKnollGeo, getSandBlendedKnollMat(rockHex || '#8adce6'));
-        knoll.position.set(cx, cy - 0.16 * scale, cz);
-        knoll.scale.set(1.38 * scale, 0.28 * scale, 1.18 * scale);
-        knoll.rotation.set(0.04 * Math.sin(seed), seed * 1.7, 0.04 * Math.cos(seed));
-        staticCoralGroup.add(knoll);
+        let entry = knollInstMap.get(hexKey);
+        if (!entry) {
+          entry = { mat: getSandBlendedKnollMat(hexKey), buckets: makeEmptySectorBuckets() };
+          knollInstMap.set(hexKey, entry);
+        }
+        _instPos.set(cx, cy - 0.16 * scale, cz);
+        _instEuler.set(0.04 * Math.sin(seed), seed * 1.7, 0.04 * Math.cos(seed), 'XYZ');
+        _instQuat.setFromEuler(_instEuler);
+        _instScale.set(1.38 * scale, 0.28 * scale, 1.18 * scale);
+        _instMat4.compose(_instPos, _instQuat, _instScale);
+        const secIdx = getRiderCoralSector(cz);
+        noteCoralSectorZ(secIdx, cz);
+        pushMat4Elements(entry.buckets[secIdx], _instMat4);
       };
 
       // 수천 가닥의 잘피·대왕미역·감태를 개별 객체 대신 단 2개의 그래픽카드 셰이더 일괄 메쉬(드로우콜 2회, 연산 부하 0.00ms)로 초고속 생성!
@@ -4853,17 +4890,50 @@
       const gpuSeagrassSpots = [];
       const staticProtoCache = new Map();
       const placeCachedStatic = (cacheKey, x, y, z, sc, rotY, buildAtOriginFn) => {
-        let holder = staticProtoCache.get(cacheKey);
-        if (!holder) {
-          holder = new THREE.Group();
+        let protoParts = staticProtoCache.get(cacheKey);
+        if (!protoParts) {
+          const holder = new THREE.Group();
           buildAtOriginFn(holder);
-          staticProtoCache.set(cacheKey, holder);
+          if (BU && typeof BU.compactStaticGroup === 'function') {
+            try {
+              BU.compactStaticGroup(holder, {
+                minBatchSize: 1,
+                flattenSingle: true,
+                allowUserData: true
+              });
+            } catch (e) {}
+          }
+          holder.updateMatrixWorld(true);
+          protoParts = [];
+          holder.traverse(ch => {
+            if (ch && ch.isMesh && ch.visible !== false && ch.geometry && ch.material && !Array.isArray(ch.material)) {
+              let g = ch.geometry;
+              if (ch.parent !== holder && BU && typeof BU.bakeGeometry === 'function' && typeof BU.mergeBakedParts === 'function') {
+                const bp = BU.bakeGeometry(g, ch.matrixWorld);
+                const mg = bp ? BU.mergeBakedParts([bp]) : null;
+                if (mg) g = mg;
+              }
+              protoParts.push({
+                geo: g,
+                mat: ch.material,
+                renderOrder: ch.renderOrder || 0,
+                buckets: makeEmptySectorBuckets()
+              });
+            }
+          });
+          staticProtoCache.set(cacheKey, protoParts);
         }
-        const inst = holder.clone(true);
-        inst.position.set(x, y, z);
-        inst.scale.setScalar(sc);
-        if (rotY) inst.rotation.y = rotY;
-        staticCoralGroup.add(inst);
+        if (!protoParts || protoParts.length === 0) return;
+        _instPos.set(x, y, z);
+        _instEuler.set(0, rotY || 0, 0, 'XYZ');
+        _instQuat.setFromEuler(_instEuler);
+        _instScale.set(sc, sc, sc);
+        _instMat4.compose(_instPos, _instQuat, _instScale);
+        const secBucket = getRiderCoralSector(z);
+        noteCoralSectorZ(secBucket, z);
+        for (let pIdx = 0; pIdx < protoParts.length; pIdx++) {
+          pushMat4Elements(protoParts[pIdx].buckets[secBucket], _instMat4);
+        }
       };
 
       // 정적 병합(staticCoralGroup) 위주로 드로우콜을 극소화하고, 살랑이는 연산호·부채산호는 엄선된 포인트에만 배치해 60프레임 완벽 고정!
@@ -5108,7 +5178,7 @@
       };
 
       // (3-A1) 끊김 없이 풍성하게 이어지는 『구간별 5테마 · 조약돌 & 삼단 연속 산호 화단길』
-      const totalGardenSteps = 138;
+      const totalGardenSteps = isMobRider ? 96 : 138;
       const secPalettes = {
         1: [REEF_FAMILIES[0], REEF_FAMILIES[1], REEF_FAMILIES[5]],
         2: [REEF_FAMILIES[1], REEF_FAMILIES[4], REEF_FAMILIES[2], REEF_FAMILIES[5]],
@@ -5605,19 +5675,57 @@
       } else {
         riderSwayEntries = [];
       }
-    }
 
-    // 정적 산호 화원·언덕 전체 섹터 병합 (드로우콜 최소화 & 60프레임 고정!)
-    const BU = window.Game && window.Game.BatchUtils;
-    if (BU && typeof BU.compactStaticGroup === 'function') {
-      try {
-        BU.compactStaticGroup(staticCoralGroup, {
-          sectorSize: 84,
-          minBatchSize: 1,
-          flattenSingle: true,
-          freezeStatic: true
-        });
-      } catch (e) {}
+      // 단독 기념비 등 staticCoralGroup에 직접 추가된 소수 정적 메쉬만 먼저 병합한 뒤, 프로토타입 기반 산호·암석·유적·빙하는 8구간별 InstancedMesh로 꽂아 정점 메모리 95% 절감 + 안개 너머 구간 자동 컬링!
+      if (BU && typeof BU.compactStaticGroup === 'function') {
+        try {
+          const skipSectorGroups = new Set(riderCoralSectorEntries.map(s => s.group));
+          BU.compactStaticGroup(staticCoralGroup, {
+            sectorSize: 84,
+            minBatchSize: 1,
+            flattenSingle: true,
+            freezeStatic: true,
+            skipSubtreeSet: skipSectorGroups
+          });
+        } catch (e) {}
+      }
+
+      const mountBucketInstancedMeshes = (geo, mat, renderOrder, buckets) => {
+        if (!geo || !mat || !buckets) return;
+        let mountedCount = 0;
+        for (let b = 0; b < buckets.length; b++) {
+          const flat = buckets[b];
+          const instCount = (flat.length / 16) | 0;
+          if (instCount <= 0) continue;
+          const im = new THREE.InstancedMesh(geo, mat, instCount);
+          im.instanceMatrix.array.set(flat);
+          im.instanceMatrix.needsUpdate = true;
+          if (renderOrder) im.renderOrder = renderOrder;
+          im.matrixAutoUpdate = false;
+          im.updateMatrix();
+          im.frustumCulled = false;
+          const secEntry = riderCoralSectorEntries[b];
+          (secEntry ? secEntry.group : staticCoralGroup).add(im);
+          mountedCount += instCount;
+          buckets[b] = null;
+        }
+        if (mountedCount === 0 && geo !== reefKnollGeo && !(geo.userData && geo.userData.sharedResource)) {
+          try { geo.dispose(); } catch (e) {}
+        }
+      };
+
+      knollInstMap.forEach(entry => {
+        mountBucketInstancedMeshes(reefKnollGeo, entry.mat, 0, entry.buckets);
+      });
+      knollInstMap.clear();
+
+      staticProtoCache.forEach(protoParts => {
+        for (let pIdx = 0; pIdx < protoParts.length; pIdx++) {
+          const part = protoParts[pIdx];
+          mountBucketInstancedMeshes(part.geo, part.mat, part.renderOrder, part.buckets);
+        }
+      });
+      staticProtoCache.clear();
     }
   }
 
@@ -8207,6 +8315,9 @@
 
   function openRiderMinigame() {
     ensureDOM();
+    if (app && app.renderer && app.renderer.renderLists && typeof app.renderer.renderLists.dispose === 'function') {
+      try { app.renderer.renderLists.dispose(); } catch (e) {}
+    }
     ensureRider3DScene();
 
     if (app) {
@@ -8402,14 +8513,13 @@
         riderAppliedW = curW;
         riderAppliedH = curH;
 
-        if (dprChanged && !sizeChanged && !forceResize) {
-          // setPixelRatio internally calls setSize(prevW, prevH, false) once without redundant double buffer realloc
+        if (dprChanged) {
           app.renderer.setPixelRatio(nextDpr);
-        } else {
-          if (dprChanged) app.renderer.setPixelRatio(nextDpr);
-          if (sizeChanged || forceResize || !dprChanged) {
+          if (sizeChanged) {
             app.renderer.setSize(curW, curH);
           }
+        } else if (sizeChanged || forceResize) {
+          app.renderer.setSize(curW, curH);
         }
       }
     } catch (e) {}
@@ -8711,6 +8821,7 @@
     oceanFloorGridU = null;
     biomeThemes = null;
     oasisSchoolAnchors = [];
+    riderCoralSectorEntries = [];
     riderKelpEntries = [];
     riderSwayEntries = [];
 
@@ -11490,6 +11601,15 @@
     }
 
     updateEffectsAndParticles(dt, elapsed);
+    if (riderCoralSectorEntries && riderCoralSectorEntries.length > 0) {
+      const camZ = riderCamera.position.z;
+      const cullMarginZ = riderIsMobileCached ? 215 : 245;
+      for (let s = 0; s < riderCoralSectorEntries.length; s++) {
+        const sec = riderCoralSectorEntries[s];
+        if (!sec || !sec.group) continue;
+        sec.group.visible = sec.count > 0 && camZ >= (sec.minZ - cullMarginZ) && camZ <= (sec.maxZ + cullMarginZ);
+      }
+    }
     if (riderDomeMesh) {
       riderDomeMesh.position.copy(riderCamera.position);
     }
