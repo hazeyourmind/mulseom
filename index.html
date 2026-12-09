@@ -28,7 +28,7 @@
   <meta property="og:url" content="https://mulseom.pages.dev/" />
   <meta property="og:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=776" />
+  <meta property="og:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=785" />
   <meta property="og:image:alt" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
@@ -36,10 +36,10 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="물섬 (MULSEOM) — 파도 소리가 흐르는 나만의 작은 바다" />
   <meta name="twitter:description" content="설치 없이 3초 만에 입수 🌊 반짝이는 별모래를 줍고, 물고기 단짝과 나만의 프라이빗 해변에서 쉬어가세요." />
-  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=776" />
+  <meta name="twitter:image" content="https://mulseom.pages.dev/assets/og-thumbnail.png?v=785" />
   <link rel="icon" type="image/svg+xml" href="assets/mulseom-logo.svg?v=125" />
   <link rel="apple-touch-icon" href="assets/mulseom-logo-500.png" />
-  <link rel="manifest" href="manifest.json?v=776" />
+  <link rel="manifest" href="manifest.json?v=785" />
   <title>물섬 (MULSEOM) - 나만의 작은 바다.</title>
   <script>
     // [v539] 로딩 퍼널 계측(boot_start/ready/abandon) + 인앱 브라우저 느린 로딩 탈출 안내 (외부 의존성 0 · 약 2KB)
@@ -111,7 +111,7 @@
           if (L && L.protocol !== 'file:' && typeof fetch === 'function') {
             W.__mulseomEarlyLocaleFetch = {
               lang: savedLang,
-              promise: fetch('locales/' + savedLang + '.json?v=776').then(function (r) {
+              promise: fetch('locales/' + savedLang + '.json?v=785').then(function (r) {
                 return (r && r.ok) ? r.json() : null;
               }).catch(function () { return null; })
             };
@@ -261,16 +261,16 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="css/style.css?v=776" />
+  <link rel="stylesheet" href="css/style.css?v=785" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preload" as="script" href="js/config.js?v=776" />
-  <link rel="preload" as="script" href="js/i18n.js?v=776" />
-  <link rel="preload" as="script" href="js/online.js?v=776" />
-  <link rel="preload" as="script" href="js/auth.js?v=776" />
-  <link rel="preload" as="script" href="js/sound.js?v=776" />
+  <link rel="preload" as="script" href="js/config.js?v=785" />
+  <link rel="preload" as="script" href="js/i18n.js?v=785" />
+  <link rel="preload" as="script" href="js/online.js?v=785" />
+  <link rel="preload" as="script" href="js/auth.js?v=785" />
+  <link rel="preload" as="script" href="js/sound.js?v=785" />
   <link rel="preload" as="script" href="js/vendor/three.min.js" />
-  <link rel="preload" as="script" href="js/character.js?v=776" />
-  <link rel="preload" as="script" href="js/world.js?v=776" />
+  <link rel="preload" as="script" href="js/character.js?v=785" />
+  <link rel="preload" as="script" href="js/world.js?v=785" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" /></noscript>
   <style id="shell-question-ui-style">
@@ -6959,28 +6959,56 @@
         font-size: 17.5px;
       }
     }
+    /* [v782] 반려물고기 이름표(내 해변·친구 해변·메인 해변·심해 공통): 유저·주민 이름표와 한눈에 구분되는 깊은 코발트 물빛 블루 반투명 유리 알약 */
+    .sanct-fish-wish-pill,
     .sanct-fish-wish-pill.sanctuary-fish-status-pill {
-      padding: 3px 9px;
+      display: inline-flex;
+      flex-direction: row;
+      align-items: center;
+      padding: 2.5px 8px;
       gap: 4px;
-      font-size: 11.5px;
-      font-weight: 600;
-      background: rgba(10, 20, 32, 0.46);
-      border: 1px solid rgba(153, 246, 228, 0.42);
-      box-shadow: 0 2px 8px rgba(2, 6, 23, 0.24);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      text-shadow: var(--text-shadow-crisp);
-    }
-    .sanct-fish-wish-pill.sanctuary-fish-status-pill .fish-pill-name {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.96);
-      letter-spacing: -0.01em;
-    }
-    .sanct-fish-wish-pill.sanctuary-fish-status-pill .fish-pill-owner {
       font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      background: rgba(8, 26, 56, 0.58);
+      border: 1px solid rgba(125, 211, 252, 0.50);
+      box-shadow: 0 2px 9px rgba(3, 12, 30, 0.32), 0 0 8px rgba(56, 189, 248, 0.14);
+      backdrop-filter: blur(6px) saturate(130%);
+      -webkit-backdrop-filter: blur(6px) saturate(130%);
+      color: rgb(218, 243, 255);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.56);
+    }
+    .sanct-fish-wish-pill .fish-pill-mini-icon {
+      width: 11px;
+      height: 9px;
+      flex: 0 0 11px;
+      flex-shrink: 0;
+      color: rgb(125, 211, 252);
+      display: inline-block;
+      vertical-align: middle;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.42));
+    }
+    .sanct-fish-wish-pill .fish-pill-name,
+    .sanct-fish-wish-pill.sanctuary-fish-status-pill .fish-pill-name {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: rgb(218, 243, 255);
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.56);
+    }
+    .sanct-fish-wish-pill .fish-pill-owner,
+    .sanct-fish-wish-pill.sanctuary-fish-status-pill .fish-pill-owner {
+      font-size: 9.8px;
       font-weight: 500;
-      color: rgba(226, 232, 240, 0.85);
+      color: rgba(165, 216, 255, 0.82);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.50);
+    }
+    .sanct-fish-wish-pill .fish-pill-wish {
+      font-size: 10px;
+      font-weight: 700;
+      color: #fde047;
+      margin-left: 1px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.56);
     }
     #sanctuary-fish-bubbles-layer {
       position: fixed;
@@ -7864,6 +7892,94 @@
     #carried-marsh-eat-btn.marsh-eat-nudge {
       animation: marshEatNudgePulse 0.72s ease-in-out 2;
     }
+
+    /* [v776] 첫 입장 5초 무조작 시 눈앞 모래사장 바닥 파스텔 원형 터치 물결 표시 & 프로필 선물 배지 */
+    #first-action-sand-ripple {
+      position: fixed;
+      left: 50%;
+      top: 62%;
+      width: 92px;
+      height: 56px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      transform: translate(-50%, -50%);
+      z-index: 42;
+      pointer-events: auto;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    #first-action-sand-ripple.hidden,
+    body.mulseom-rider-mode #first-action-sand-ripple {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    #first-action-sand-ripple .sand-ripple-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2.2px solid rgba(167, 243, 208, 0.92);
+      box-shadow: 0 0 16px rgba(125, 211, 252, 0.45), inset 0 0 10px rgba(254, 249, 195, 0.35);
+      opacity: 0;
+      animation: msFirstActionSandWave 2.1s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+      pointer-events: none;
+    }
+    #first-action-sand-ripple .sand-ripple-ring.ring-2 {
+      border-color: rgba(254, 240, 138, 0.88);
+      animation-delay: 0.7s;
+    }
+    #first-action-sand-ripple .sand-ripple-ring.ring-3 {
+      border-color: rgba(186, 230, 253, 0.86);
+      animation-delay: 1.4s;
+    }
+    #first-action-sand-ripple .sand-ripple-core {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 24px;
+      height: 15px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(ellipse at center, rgba(255, 253, 240, 0.95) 0%, rgba(153, 246, 228, 0.72) 58%, rgba(125, 211, 252, 0) 100%);
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.62);
+      animation: msFirstActionSandCore 1.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes msFirstActionSandWave {
+      0% {
+        transform: scale(0.32);
+        opacity: 0.95;
+      }
+      72% {
+        opacity: 0.42;
+      }
+      100% {
+        transform: scale(1.26);
+        opacity: 0;
+      }
+    }
+    @keyframes msFirstActionSandCore {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.86; }
+      50% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+    }
+    .acct-mini-gift-badge {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 5px;
+      padding: 1.5px 6.5px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: #fef9c3;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(45, 212, 191, 0.28));
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
     #campfire-roast-stop-eat-btn {
       border-color: rgba(253, 224, 71, 0.85);
       background: rgba(18, 36, 62, 0.90);
@@ -8230,6 +8346,1237 @@
       filter: brightness(1.12);
       transform: translateY(-0.5px);
     }
+
+    /* [v781] 조개편지 쓰기·읽기 모달: 시안 1(투명 다크 글래스 · 인스타 피드형) + 화이트 편지 본문 카드 결합 (#shell-write-modal, #shell-read-modal 전용) */
+    #shell-write-modal,
+    #shell-read-modal {
+      background: rgba(6, 14, 24, 0.22) !important;
+      backdrop-filter: blur(4px) !important;
+      -webkit-backdrop-filter: blur(4px) !important;
+    }
+    #shell-write-modal .shell-modal-card.shell-letter-card,
+    #shell-read-modal .shell-modal-card.shell-letter-card {
+      background: rgba(12, 20, 32, 0.58) !important;
+      backdrop-filter: blur(22px) saturate(145%) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.25) !important;
+      border-radius: 26px !important;
+      color: #f8fafc;
+      box-shadow:
+        0 24px 54px rgba(4, 10, 20, 0.34),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    }
+    #shell-write-modal .shell-modal-card.shell-letter-card::before,
+    #shell-read-modal .shell-modal-card.shell-letter-card::before {
+      display: none !important;
+    }
+
+    /* 상단 인스타그램 프로필 스타일 헤더 */
+    #shell-write-modal .shell-letter-header,
+    #shell-read-modal .shell-letter-header {
+      padding: 16px 17px 13px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+      text-align: left;
+    }
+    #shell-write-modal .shell-insta-header,
+    #shell-read-modal .shell-insta-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .shell-insta-author-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    /* 인스타 스토리 링 느낌의 진주 조개 아바타 (진주 단계 0/1/2 색상 연동) */
+    #shell-write-modal .shell-letter-seal.shell-insta-avatar-ring,
+    #shell-read-modal .shell-letter-seal.shell-insta-avatar-ring {
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      padding: 2px;
+      margin: 0;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #f9a8d4 0%, #c4b5fd 52%, #7dd3fc 100%);
+      box-shadow: 0 4px 12px rgba(2, 10, 22, 0.24);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    #shell-read-modal .shell-letter-seal.shell-insta-avatar-ring[data-pearl-stage="1"] {
+      background: linear-gradient(135deg, #ffffff 0%, #bae6fd 52%, #5eead4 100%);
+    }
+    #shell-read-modal .shell-letter-seal.shell-insta-avatar-ring[data-pearl-stage="2"] {
+      background: linear-gradient(135deg, #fde68a 0%, #f9a8d4 52%, #7dd3fc 100%);
+    }
+    .shell-insta-avatar-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: rgba(15, 25, 40, 0.88);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .shell-sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    #shell-read-modal .shell-letter-seal .shell-seal-pearl-sub {
+      opacity: 0;
+    }
+    #shell-read-modal .shell-letter-seal[data-pearl-stage="0"] .shell-seal-pearl-main {
+      fill: #fbcfe8;
+    }
+    #shell-read-modal .shell-letter-seal[data-pearl-stage="1"] .shell-seal-pearl-main {
+      fill: #ffffff;
+      stroke: #bae6fd;
+      stroke-width: 0.9;
+    }
+    #shell-read-modal .shell-letter-seal[data-pearl-stage="2"] .shell-seal-pearl-main {
+      fill: #fde047;
+      stroke: #ffffff;
+      stroke-width: 0.9;
+    }
+    #shell-read-modal .shell-letter-seal[data-pearl-stage="2"] .shell-seal-pearl-sub {
+      opacity: 1;
+      fill: #fffbeb;
+    }
+
+    .shell-insta-author-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .shell-insta-author-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .shell-insta-author-name,
+    #shell-write-modal .shell-letter-header h2 {
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      margin: 0;
+    }
+    #shell-read-modal #shell-read-topic-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1.5px 8px;
+      margin: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(94, 234, 212, 0.34);
+      background: rgba(45, 212, 191, 0.16);
+      color: #99f6e4;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    #shell-read-modal #shell-read-topic-chip.hidden {
+      display: none !important;
+    }
+    .shell-insta-sub-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.64);
+      line-height: 1.35;
+    }
+    #shell-read-modal #shell-read-kind {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.68);
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .shell-insta-sub-dot {
+      color: rgba(255, 255, 255, 0.38);
+      font-size: 11px;
+    }
+    .shell-insta-sub-dot.hidden {
+      display: none !important;
+    }
+    #shell-read-modal #shell-read-wave-note,
+    #shell-write-modal .shell-write-sub-hint {
+      font-size: 11.5px !important;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.60) !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      text-align: left !important;
+    }
+
+    .shell-insta-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    #shell-read-modal .shell-report-corner-btn {
+      position: static !important;
+      top: auto !important;
+      right: auto !important;
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.64);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 7px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #shell-read-modal .shell-report-corner-btn:hover,
+    #shell-read-modal .shell-report-corner-btn:active {
+      background: rgba(255, 255, 255, 0.10);
+      color: #ffffff;
+    }
+    .shell-insta-close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .shell-insta-close-btn:hover,
+    .shell-insta-close-btn:active {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+
+    #shell-write-modal .shell-inbox-shortcut-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.11);
+      color: #e0f2fe;
+      font-size: 11.5px;
+      font-weight: 700;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    #shell-write-modal .shell-inbox-shortcut-btn:hover,
+    #shell-write-modal .shell-inbox-shortcut-btn:active {
+      background: rgba(255, 255, 255, 0.20);
+      border-color: rgba(255, 255, 255, 0.38);
+      color: #ffffff;
+    }
+    /* 말머리 칩: 투명 글래스 알약 */
+    #shell-write-modal .shell-topic-chip {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(241, 245, 249, 0.84);
+    }
+    #shell-write-modal .shell-topic-chip.active {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: rgba(94, 234, 212, 0.56);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    #shell-write-modal .shell-modal-body,
+    #shell-read-modal .shell-modal-body {
+      padding: 14px 17px 15px;
+      gap: 11px;
+    }
+
+    /* 핵심: 시안 1 반투명 다크 글래스 안에 편지 본문만 솔리드 딥 블랙 카드 + 화이트 글씨로 깊이감과 가독성 극대화! */
+    #shell-write-modal .shell-letter-paper,
+    #shell-read-modal .shell-letter-paper,
+    #shell-read-modal .shell-letter-paper.read-only {
+      background: linear-gradient(180deg, rgba(7, 11, 19, 0.92) 0%, rgba(10, 15, 25, 0.94) 100%) !important;
+      background-image: linear-gradient(180deg, rgba(7, 11, 19, 0.92) 0%, rgba(10, 15, 25, 0.94) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.11) !important;
+      border-radius: 18px !important;
+      padding: 17px 18px 14px !important;
+      box-shadow:
+        0 12px 28px rgba(0, 0, 0, 0.34),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+      text-align: left !important;
+      color: #f8fafc !important;
+    }
+    #shell-write-modal .shell-selected-question-bar,
+    #shell-read-modal .shell-read-question-box {
+      background: rgba(45, 212, 191, 0.12);
+      border: 1px solid rgba(94, 234, 212, 0.28);
+      color: rgba(240, 253, 250, 0.95);
+      text-align: left;
+      margin-bottom: 10px;
+    }
+    #shell-write-modal .shell-selected-q-badge,
+    #shell-read-modal .shell-read-q-badge {
+      color: #5eead4;
+    }
+    #shell-write-modal .shell-selected-q-clear {
+      color: rgba(203, 213, 225, 0.78);
+    }
+    #shell-write-modal .shell-letter-textarea {
+      color: #ffffff !important;
+      font-size: 15.5px !important;
+      font-weight: 600;
+      line-height: 1.66 !important;
+      padding: 2px 0 6px;
+      text-align: left;
+      caret-color: #38bdf8;
+    }
+    #shell-write-modal .shell-letter-textarea::placeholder {
+      color: rgba(148, 163, 184, 0.65) !important;
+      font-weight: 500;
+    }
+    #shell-write-modal .shell-letter-meta {
+      border-top: 1px dashed rgba(255, 255, 255, 0.14);
+      color: rgba(148, 163, 184, 0.86);
+      padding-top: 9px;
+      margin-top: 6px;
+    }
+    #shell-write-modal .shell-letter-sign {
+      color: rgba(148, 163, 184, 0.86) !important;
+    }
+    #shell-write-modal .shell-char-count {
+      color: #5eead4;
+      font-weight: 800;
+    }
+
+    /* 읽기 창 딥 블랙 카드 내부 본문: 순백 글씨로 선명하게 강조! */
+    #shell-read-modal .shell-read-quote {
+      color: #ffffff !important;
+      font-size: 15.8px !important;
+      font-weight: 600 !important;
+      line-height: 1.72 !important;
+      letter-spacing: -0.015em;
+      text-align: left !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      word-break: keep-all;
+      text-shadow: none !important;
+    }
+    #shell-read-modal .shell-read-quote::before,
+    #shell-read-modal .shell-read-quote::after {
+      display: none !important;
+      content: none !important;
+    }
+    #shell-read-modal .shell-translate-wrap {
+      text-align: left;
+      margin-top: 8px;
+    }
+    #shell-read-modal .shell-translate-btn {
+      color: #bae6fd;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    #shell-read-modal .shell-translated-box {
+      background: rgba(255, 255, 255, 0.06);
+      border-left-color: #38bdf8;
+      color: rgba(241, 245, 249, 0.92);
+      text-align: left;
+    }
+    #shell-read-modal .shell-white-sign-row {
+      margin-top: 13px;
+      padding-top: 9px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    #shell-read-modal .shell-read-author {
+      margin: 0 !important;
+      color: rgba(203, 213, 225, 0.82) !important;
+      font-size: 12px !important;
+      font-weight: 800;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    /* 화이트 본문 카드 바로 아래: 시안 1 인스타그램 액션 바 */
+    #shell-read-modal .shell-insta-action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 1px 2px 11px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    #shell-read-modal .shell-insta-action-bar:not(:has(> :not(.hidden))) {
+      display: none !important;
+    }
+    #shell-read-modal .shell-postcard-empathy {
+      margin: 0 !important;
+      padding: 0 !important;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex: 0 0 auto;
+    }
+    #shell-read-modal .shell-postcard-empathy.hidden {
+      display: none !important;
+    }
+    #shell-read-modal #shell-like-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 4px;
+      border-radius: 8px;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #shell-read-modal #shell-like-btn .shell-heart-svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: #f8fafc;
+      stroke-width: 2;
+    }
+    #shell-read-modal #shell-like-btn .shell-like-count {
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    #shell-read-modal #shell-like-btn.liked {
+      color: #ffe4e6;
+    }
+    #shell-read-modal #shell-like-btn.liked .shell-heart-svg {
+      fill: #fb7185;
+      stroke: #fb7185;
+    }
+    #shell-read-modal #shell-like-btn.liked .shell-like-count {
+      color: #ffffff;
+    }
+    #shell-read-modal .shell-reply-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 4px;
+      border: none;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    #shell-read-modal .shell-reply-count-pill.hidden {
+      display: none !important;
+    }
+    #shell-read-modal .shell-reply-bubble-svg {
+      width: 17px;
+      height: 17px;
+      stroke: #f8fafc;
+      fill: none;
+      flex-shrink: 0;
+    }
+    #shell-read-modal #shell-read-next-drift-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5.5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    #shell-read-modal #shell-read-next-drift-btn.hidden {
+      display: none !important;
+    }
+    #shell-read-modal #shell-read-next-drift-btn:hover,
+    #shell-read-modal #shell-read-next-drift-btn:active {
+      background: rgba(255, 255, 255, 0.20);
+      border-color: rgba(255, 255, 255, 0.36);
+      color: #ffffff;
+    }
+
+    /* 공개 답글: 시안 1 인스타그램 댓글 스레드 스타일 */
+    #shell-read-modal .shell-pub-replies-sec {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #shell-read-modal .shell-pub-replies-sec.hidden {
+      display: none !important;
+    }
+    #shell-read-modal .shell-pub-replies-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #shell-read-modal .shell-pub-replies-list.is-expanded {
+      max-height: 152px;
+      overflow-y: auto;
+      padding-right: 4px;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    #shell-read-modal .shell-pub-replies-list.is-expanded::-webkit-scrollbar {
+      width: 4px;
+    }
+    #shell-read-modal .shell-pub-replies-list.is-expanded::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+    }
+    #shell-read-modal .shell-comment-item {
+      padding: 2px 2px;
+      background: transparent;
+      border: none;
+      text-align: left;
+    }
+    #shell-read-modal .shell-comment-item + .shell-comment-item {
+      border-top: none;
+    }
+    #shell-read-modal .shell-insta-comment-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13.2px;
+      line-height: 1.48;
+      color: rgba(255, 255, 255, 0.92);
+      word-break: keep-all;
+    }
+    #shell-read-modal .shell-insta-comment-dot {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 1px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      background: rgba(125, 211, 252, 0.22);
+      border: 1px solid rgba(125, 211, 252, 0.44);
+    }
+    #shell-read-modal .shell-comment-item:nth-child(even) .shell-insta-comment-dot {
+      background: rgba(249, 168, 212, 0.22);
+      border-color: rgba(249, 168, 212, 0.44);
+    }
+    #shell-read-modal .shell-insta-comment-content {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    #shell-read-modal .shell-insta-comment-author {
+      font-weight: 800;
+      color: #ffffff;
+      margin-right: 6px;
+    }
+    #shell-read-modal .shell-insta-comment-text {
+      color: rgba(255, 255, 255, 0.92);
+    }
+    #shell-read-modal .shell-insta-thank-pill {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 5px;
+      padding: 1px 6.5px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fef08a;
+      background: rgba(250, 204, 21, 0.16);
+      border: 1px solid rgba(250, 204, 21, 0.34);
+      vertical-align: 1px;
+    }
+    #shell-read-modal .shell-insta-thank-btn {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 5px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(125, 211, 252, 0.34);
+      cursor: pointer;
+    }
+    #shell-read-modal .shell-insta-comment-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-left: 6px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.48);
+    }
+    #shell-read-modal .shell-insta-comment-meta .wave-report-link {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.50);
+      font-size: 11px;
+      padding: 0;
+      cursor: pointer;
+    }
+    #shell-read-modal .shell-insta-comment-meta .wave-report-link:hover {
+      color: #fecdd3;
+    }
+    #shell-read-modal .shell-comment-report-inline {
+      margin: 6px 0 2px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    #shell-read-modal .shell-comment-report-inline.hidden {
+      display: none !important;
+    }
+    #shell-read-modal .shell-pub-report-reason-chip {
+      padding: 3.5px 8.5px;
+      border-radius: 999px;
+      border: 1px solid rgba(251, 113, 133, 0.36);
+      background: rgba(244, 63, 94, 0.14);
+      color: #fecdd3;
+      font-size: 10.8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #shell-read-modal .shell-pub-report-reason-chip:active {
+      background: rgba(244, 63, 94, 0.28);
+      color: #ffffff;
+    }
+    #shell-read-modal .shell-pub-replies-more-btn {
+      align-self: flex-start;
+      margin-top: 2px;
+      margin-left: 28px;
+      padding: 2px 6px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #7dd3fc;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #shell-read-modal .shell-pub-replies-more-btn.hidden {
+      display: none !important;
+    }
+
+    /* 하단 인스타 DM/댓글 스타일 슬림 입력창 & 한 줄 공개/귓속말 토글 */
+    #shell-read-modal .shell-reply-box {
+      margin-top: 2px !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    #shell-read-modal .shell-reply-capsule {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 6px 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    #shell-read-modal .shell-reply-capsule:focus-within {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(125, 211, 252, 0.68);
+    }
+    #shell-read-modal .shell-reply-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 5px 2px !important;
+      border: none !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: #ffffff !important;
+      font-size: 13px !important;
+      outline: none;
+    }
+    #shell-read-modal .shell-reply-input::placeholder {
+      color: rgba(255, 255, 255, 0.56) !important;
+    }
+    #shell-read-modal .shell-reply-submit-btn {
+      flex: 0 0 auto;
+      padding: 6.5px 13.5px !important;
+      border-radius: 999px !important;
+      border: 1px solid rgba(94, 234, 212, 0.50) !important;
+      background: rgba(45, 212, 191, 0.24) !important;
+      color: #ccfbf1 !important;
+      font-size: 12.5px !important;
+      font-weight: 800 !important;
+      box-shadow: none !important;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #shell-read-modal .shell-reply-submit-btn:hover,
+    #shell-read-modal .shell-reply-submit-btn:active {
+      background: rgba(45, 212, 191, 0.36) !important;
+      color: #ffffff !important;
+    }
+    #shell-read-modal .shell-reply-foot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px;
+    }
+    #shell-read-modal .shell-reply-foot-row:not(:has(> #shell-reply-visibility-toggle:not(.hidden))) {
+      display: none !important;
+    }
+    #shell-read-modal .shell-reply-vis-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 1px 4px 1px 0;
+      border: none;
+      background: transparent;
+      color: #bae6fd;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #shell-read-modal .shell-reply-vis-toggle.hidden {
+      display: none !important;
+    }
+    #shell-read-modal .shell-reply-vis-check {
+      width: 15px;
+      height: 15px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(125, 211, 252, 0.68);
+      background: rgba(56, 189, 248, 0.28);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    #shell-read-modal .shell-reply-vis-toggle[aria-checked="false"] {
+      color: rgba(255, 255, 255, 0.72);
+    }
+    #shell-read-modal .shell-reply-vis-toggle[aria-checked="false"] .shell-reply-vis-check {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: transparent;
+    }
+    #shell-read-modal .shell-reply-whisper-hint {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.56);
+      white-space: nowrap;
+    }
+
+    #shell-write-modal .shell-wave-rule-note {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 4px !important;
+      margin: 0 !important;
+      color: rgba(255, 255, 255, 0.60) !important;
+      font-size: 11px !important;
+      line-height: 1.42 !important;
+      text-align: center !important;
+    }
+    #shell-read-modal .shell-my-reply-card {
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      box-shadow: none;
+    }
+    #shell-read-modal .shell-my-reply-label,
+    #shell-read-modal .shell-my-reply-fallback,
+    #shell-read-modal .shell-my-reply-inbox-btn {
+      color: #99f6e4;
+    }
+    #shell-read-modal .shell-my-reply-body {
+      color: #f8fafc;
+    }
+    #shell-read-modal .shell-my-reply-whisper-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1.5px 6.5px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.18);
+      color: #99f6e4;
+      font-size: 10px;
+      font-weight: 700;
+      margin-left: 5px;
+    }
+    #shell-read-modal .shell-report-box {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(251, 113, 133, 0.34);
+    }
+    #shell-read-modal .shell-report-caption {
+      color: #fecdd3;
+    }
+    #shell-read-modal .shell-report-chip {
+      background: rgba(12, 20, 32, 0.64);
+      border-color: rgba(251, 113, 133, 0.36);
+      color: #ffe4e6;
+    }
+
+    /* 푸터: 읽기 창은 프라이빗/친구 해변 보조 단추(삭제·위치 이동·답방 가기)가 열릴 때만 노출 */
+    #shell-write-modal .shell-letter-footer,
+    #shell-read-modal .shell-letter-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.11);
+      padding: 12px 17px 15px;
+    }
+    #shell-read-modal .shell-letter-footer.shell-aux-footer:not(:has(> :not(.hidden))) {
+      display: none !important;
+    }
+    #shell-write-modal .shell-btn-secondary,
+    #shell-read-modal .shell-btn-secondary {
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f1f5f9;
+    }
+    #shell-write-modal .shell-btn-secondary:active,
+    #shell-read-modal .shell-btn-secondary:active {
+      background: rgba(255, 255, 255, 0.20);
+    }
+    #shell-write-modal .shell-btn-primary,
+    #shell-write-modal .shell-done-primary-btn {
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.88) 0%, rgba(14, 165, 233, 0.88) 100%);
+      border: 1px solid rgba(153, 246, 228, 0.48);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.26);
+    }
+    #shell-write-modal .shell-done-secondary-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #f1f5f9;
+    }
+    #shell-write-modal .shell-done-icon {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.30);
+      box-shadow: 0 8px 20px rgba(4, 12, 24, 0.22);
+    }
+    #shell-write-modal .shell-done-title {
+      color: #ffffff;
+    }
+    #shell-write-modal .shell-done-sub,
+    #shell-write-modal .shell-done-text-btn {
+      color: rgba(255, 255, 255, 0.80);
+    }
+    @media (max-width: 480px) {
+      #shell-write-modal .shell-modal-body,
+      #shell-read-modal .shell-modal-body {
+        padding: 13px 15px 14px;
+        gap: 10px;
+      }
+      #shell-write-modal .shell-letter-paper,
+      #shell-read-modal .shell-letter-paper.read-only {
+        padding: 16px 16px 13px !important;
+      }
+      #shell-read-modal .shell-pub-replies-list.is-expanded {
+        max-height: 144px;
+      }
+      #shell-read-modal .shell-reply-capsule {
+        padding: 4px 5px 4px 12px;
+        gap: 5px;
+      }
+      #shell-read-modal .shell-reply-input {
+        font-size: 12.5px !important;
+      }
+      #shell-read-modal .shell-reply-submit-btn {
+        padding: 6.5px 12px !important;
+        font-size: 12px !important;
+      }
+    }
+
+    /* =========================================================================
+       [v780] 휴대폰(360x780) 화면 전체 점검 반영: 겹침·가림·잘림·스크롤바·줄바꿈 일괄 보정
+       ========================================================================= */
+    /* 1-1. 내 해변 가구 꾸미기 서랍: 취소·완료 전용 고정 푸터 줄 분리 & 하단 독 겹침 원천 차단 */
+    body.sanctuary-decorating #bottom-dock.bottom-capsule-dock,
+    body:has(#sanctuary-deco-bar:not(.hidden)) #bottom-dock.bottom-capsule-dock {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transition: none !important;
+    }
+    #sanctuary-deco-bar.sanctuary-deco-bar {
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+      padding: 10px 11px 10px !important;
+      gap: 7px !important;
+    }
+    #sanctuary-deco-bar .sanct-deco-head {
+      align-items: flex-start !important;
+      flex-wrap: wrap !important;
+      gap: 6px !important;
+    }
+    #sanctuary-deco-bar .sanct-save-hint {
+      flex: 1 1 170px !important;
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: keep-all !important;
+      font-size: 11px !important;
+      line-height: 1.34 !important;
+    }
+    #sanctuary-deco-bar #sanctuary-deco-items {
+      padding: 3px 2px 6px !important;
+    }
+    #sanctuary-deco-bar .sanct-deco-card .sanct-item-label {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: keep-all !important;
+      line-height: 1.22 !important;
+      text-align: center !important;
+    }
+    #sanctuary-deco-bar .sanct-deco-foot {
+      display: flex !important;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 7px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    #sanctuary-deco-bar #sanctuary-deco-cancel-btn,
+    #sanctuary-deco-bar #sanctuary-deco-done-btn {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px !important;
+      padding: 0 13px !important;
+      font-size: 12px !important;
+      border-radius: 999px !important;
+      cursor: pointer;
+    }
+    #sanctuary-deco-bar #sanctuary-deco-cancel-btn {
+      flex: 1 1 auto;
+    }
+    #sanctuary-deco-bar #sanctuary-deco-done-btn {
+      flex: 0 0 auto;
+      min-width: 76px;
+    }
+
+    /* 1-2. 물멍 시간 선택 막대(#chill-timer-popover)가 바닥 대화·모션·깊이 단추를 덮지 않도록 상향 */
+    #chill-timer-popover,
+    body.ocean-lounge-seated #chill-timer-popover {
+      bottom: calc(134px + env(safe-area-inset-bottom, 0px)) !important;
+      max-width: calc(100vw - 16px) !important;
+    }
+    body.ocean-lounge-seated.chat-expanded #chill-timer-popover {
+      bottom: calc(152px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    @media (max-width: 390px) {
+      #chill-timer-popover {
+        gap: 3px !important;
+        padding: 4px 6px !important;
+      }
+      #chill-timer-popover .chill-dur-btn {
+        padding: 0 9px !important;
+        font-size: 11.5px !important;
+      }
+    }
+
+    /* 1-3. 열린 모달 제목·탭 및 좌상단 펼쳐진 미니게임 순위표 위 토스트 가림 해소 */
+    #fish-toast.below-space-bar {
+      top: calc(122px + var(--safe-top)) !important;
+    }
+    body:has(#minigame-top5-hud:not(.hidden):not(.is-collapsed)) #fish-toast {
+      top: calc(292px + env(safe-area-inset-top, 0px)) !important;
+    }
+    body:has(
+      #photo-modal:not(.hidden),
+      #account-modal:not(.hidden),
+      #axolotl-fortune-modal:not(.hidden),
+      #book-modal:not(.hidden),
+      #spots-modal:not(.hidden),
+      #sound-mixer-modal:not(.hidden),
+      #mochi-shop-modal:not(.hidden),
+      #shell-write-modal:not(.hidden),
+      #shell-read-modal:not(.hidden),
+      #sanctuary-guestbook-modal:not(.hidden),
+      #mulseom-news-modal:not(.hidden),
+      #channel-modal:not(.hidden),
+      #photo-studio-modal:not(.hidden),
+      #pwa-install-guide-modal:not(.hidden),
+      #inquiry-write-modal:not(.hidden),
+      #neighbor-cheer-modal:not(.hidden)
+    ) #fish-toast {
+      top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+      left: 50% !important;
+      right: auto !important;
+      max-width: min(92vw, 332px) !important;
+      background: rgba(10, 22, 36, 0.90) !important;
+    }
+
+    /* 1-5. 안내 캐릭터(우파·코코·모찌) 대화창 및 산호 요람 알 카드·내 물고기 교감 카드 열림 시 바닥 단추 비침 완전 차단 */
+    body.npc-dialog-open #bottom-dock,
+    body.npc-dialog-open #left-quick-rail,
+    body.npc-dialog-open #action-pad,
+    body.npc-dialog-open #chat-popover,
+    body.npc-dialog-open #live-chat-box,
+    body.npc-dialog-open #social-dock,
+    body.npc-dialog-open #hotspring-action-btn,
+    body.npc-dialog-open #sparkler-pickup-btn,
+    body.npc-dialog-open #carried-marsh-eat-btn,
+    body.npc-dialog-open #campfire-roast-bar,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #bottom-dock,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #left-quick-rail,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #action-pad,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #chat-popover,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #live-chat-box,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #social-dock,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #hotspring-action-btn,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #sparkler-pickup-btn,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #carried-marsh-eat-btn,
+    body:has(#axolotl-npc-dialog:not(.hidden), #coco-npc-dialog:not(.hidden), #mochi-npc-dialog:not(.hidden)) #campfire-roast-bar,
+    body.fish-observe-open:not(.fish-observe-swimming) #bottom-dock.bottom-capsule-dock,
+    body.fish-observe-open:not(.fish-observe-swimming) #left-quick-rail,
+    body.fish-observe-open:not(.fish-observe-swimming) #action-pad,
+    body.fish-observe-open:not(.fish-observe-swimming) #live-chat-box,
+    body.fish-observe-open:not(.fish-observe-swimming) #social-dock,
+    body.fish-observe-open:not(.fish-observe-swimming) #hotspring-action-btn,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #bottom-dock,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #left-quick-rail,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #action-pad,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #chat-popover,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #live-chat-box,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #social-dock,
+    body:has(#sanctuary-fish-observe-panel:not(.hidden):not(.is-swimming-slim)) #hotspring-action-btn {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transition: none !important;
+    }
+
+    /* 1-6. 360px 폭 '먹이주기 ○개' 말줄임 잘림 해소 & 알 성격 질문 부제 유연 줄바꿈 */
+    #sanctuary-fish-observe-panel .obs-head-row-v537 {
+      align-items: flex-start !important;
+    }
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .obs-title-row-1 {
+      flex-wrap: wrap !important;
+      row-gap: 2px !important;
+      column-gap: 6px !important;
+      overflow: visible !important;
+    }
+    #sanctuary-fish-observe-panel .obs-head-row-v537 .my-fish-bond-meta {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      word-break: keep-all !important;
+      line-height: 1.32 !important;
+    }
+    #my-fish-growth-care-panel #my-fish-care-feed-btn > span {
+      white-space: nowrap !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+    }
+    @media (max-width: 420px) {
+      #my-fish-growth-care-panel.sanct-live-care-row {
+        gap: 4px !important;
+      }
+      #my-fish-growth-care-panel .obs-action-btn {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+        font-size: 11px !important;
+        letter-spacing: -0.03em !important;
+        gap: 2px !important;
+      }
+      #my-fish-growth-care-panel #my-fish-care-food-qty,
+      #my-fish-growth-care-panel .obs-action-btn small {
+        padding: 1px 4px !important;
+        font-size: 9.5px !important;
+      }
+    }
+
+    /* 1-7. 오른쪽 메뉴(#right-rail) 층위 보호(말풍선·물고기 이름표보다 항상 위) */
+    #right-rail {
+      z-index: 36 !important;
+    }
+    #sanctuary-fish-bubbles-layer {
+      z-index: 22 !important;
+    }
+    #labels-container {
+      z-index: 18 !important;
+    }
+
+    /* 1-8. 바다 공방 슬림 반투명 스크롤바 · 도감 상세 닫기(✕) 여백 · 심해 이중 테두리 & 물고기 관리 상단 빈 여백 제거 */
+    .mshop-card-shell,
+    .mshop-pane,
+    #mochi-shop-grid {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(186, 230, 253, 0.28) transparent;
+    }
+    .mshop-card-shell::-webkit-scrollbar,
+    .mshop-pane::-webkit-scrollbar,
+    #mochi-shop-grid::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .mshop-card-shell::-webkit-scrollbar-track,
+    .mshop-pane::-webkit-scrollbar-track,
+    #mochi-shop-grid::-webkit-scrollbar-track {
+      background: transparent;
+      margin: 14px 0;
+    }
+    .mshop-card-shell::-webkit-scrollbar-thumb,
+    .mshop-pane::-webkit-scrollbar-thumb,
+    #mochi-shop-grid::-webkit-scrollbar-thumb {
+      background: rgba(186, 230, 253, 0.26);
+      border-radius: 999px;
+    }
+    .book-detail-card {
+      padding-top: 46px !important;
+    }
+    .book-detail-close {
+      top: 10px !important;
+      right: 10px !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+    body.fish-custom-open #space-return-bar {
+      display: none !important;
+    }
+    body.in-abyss-space #space-return-bar.space-return-bar,
+    body #space-return-bar.space-return-bar:not(:has(> :not(.hidden):not(#exit-space-btn))) {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+    }
+    body.in-abyss-space #space-return-bar #exit-space-btn,
+    body #space-return-bar.space-return-bar:not(:has(> :not(.hidden):not(#exit-space-btn))) #exit-space-btn {
+      background-color: rgba(10, 22, 36, 0.42) !important;
+      backdrop-filter: blur(10px) saturate(125%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.32) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px rgba(4, 14, 28, 0.22) !important;
+    }
+
+    /* 2-4 & 2-6. 촬영 단추 반짝 강조 & 해변 안내 캐릭터(우파·코코·모찌) 은은한 이름표 */
+    @keyframes snapRailPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(103, 232, 249, 0);
+      }
+      35%, 70% {
+        transform: scale(1.12);
+        box-shadow: 0 0 0 5px rgba(103, 232, 249, 0.42), 0 0 18px rgba(56, 189, 248, 0.88);
+      }
+    }
+    #snap-btn.miracle-snap-highlight .rail-circle {
+      border-color: #67e8f9 !important;
+      background-color: rgba(14, 116, 144, 0.72) !important;
+      animation: snapRailPulse 1.15s ease-in-out 3;
+    }
+    .char-name-tag.guide-npc-tag {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px !important;
+      border-radius: 999px;
+      background: rgba(10, 22, 36, 0.48) !important;
+      border: 1px solid rgba(253, 230, 138, 0.46) !important;
+      color: #fef9c3 !important;
+      font-size: 10.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em;
+      pointer-events: auto !important;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(2, 10, 22, 0.24);
+    }
+    #coco-npc-dialog.choices-ready .axolotl-npc-next-tri {
+      display: none !important;
+    }
+
+    /* 3-7 & 3-8. 새 소식 날짜·팝업 보기 간격 및 좁은 화면 한 글자 줄바꿈 방지 */
+    .mnews-meta-right {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+    #channel-modal-sub,
+    #mochi-shop-title,
+    #mochi-shop-sub,
+    #axolotl-fortune-title,
+    #axolotl-fortune-sub,
+    .axolotl-scenario-desc {
+      word-break: keep-all !important;
+      overflow-wrap: break-word;
+    }
+
+    /* 개발계 전용 환경 배지(#mulseom-env-badge)가 모바일 우하단 조작 단추·서랍·대화창·모달을 절대 가리지 않도록 좌하단 여백 고정 및 창 열림 시 숨김 */
+    @media (max-width: 600px) {
+      #mulseom-env-badge {
+        left: calc(6px + env(safe-area-inset-left, 0px)) !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+        z-index: 12 !important;
+        font-size: 8.5px !important;
+        line-height: 1.25 !important;
+        padding: 1px 5px !important;
+        opacity: 0.5 !important;
+        pointer-events: none !important;
+      }
+      body.sanctuary-decorating #mulseom-env-badge,
+      body.npc-dialog-open #mulseom-env-badge,
+      body.fish-observe-open #mulseom-env-badge,
+      body.fish-custom-open #mulseom-env-badge,
+      body.wardrobe-open #mulseom-env-badge,
+      body:has(
+        #axolotl-npc-dialog:not(.hidden),
+        #coco-npc-dialog:not(.hidden),
+        #mochi-npc-dialog:not(.hidden),
+        #sanctuary-deco-bar:not(.hidden),
+        #axolotl-fortune-modal:not(.hidden),
+        #creature-book-modal:not(.hidden),
+        #mochi-shop-modal:not(.hidden),
+        #shell-modal:not(.hidden),
+        #profile-hub-modal:not(.hidden),
+        #channel-modal:not(.hidden),
+        #mulseom-news-modal:not(.hidden),
+        #photo-album-modal:not(.hidden)
+      ) #mulseom-env-badge {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 <body data-ocean-mood="day">
@@ -8451,7 +9798,7 @@
         if ((!window.__mulseomEarlyLocaleFetch || window.__mulseomEarlyLocaleFetch.lang !== savedLang) && window.location && window.location.protocol !== 'file:' && typeof fetch === 'function') {
           window.__mulseomEarlyLocaleFetch = {
             lang: savedLang,
-            promise: fetch('locales/' + savedLang + '.json?v=776').then(function (r) {
+            promise: fetch('locales/' + savedLang + '.json?v=785').then(function (r) {
               return (r && r.ok) ? r.json() : null;
             }).catch(function () { return null; })
           };
@@ -9110,13 +10457,13 @@
       </button>
     </div>
 
-    <button id="rail-fold-btn" class="rail-btn fold-btn" type="button" aria-expanded="true" aria-label="오른쪽 메뉴 접기" data-i18n-aria="hud.rail_fold_aria">
+    <button id="rail-fold-btn" class="rail-btn fold-btn" type="button" aria-expanded="false" aria-label="오른쪽 메뉴 더보기" data-i18n-aria="hud.rail_more_aria">
       <span class="rail-circle small">
         <svg id="rail-fold-svg" class="hud-line-icon" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="18 15 12 9 6 15"></polyline>
         </svg>
       </span>
-      <span id="rail-fold-label" class="rail-caption" data-i18n="hud.rail_fold">접기</span>
+      <span id="rail-fold-label" class="rail-caption" data-i18n="hud.rail_more">더보기</span>
     </button>
   </nav>
 
@@ -9341,11 +10688,13 @@
       <div class="sanct-deco-tools">
         <button id="sanctuary-starter-btn" class="sanct-tool-mini title-font" type="button" data-i18n="sanctuary.btn_starter">기본 배치</button>
         <button id="sanctuary-clear-btn" class="sanct-tool-mini title-font" type="button" data-i18n="sanctuary.btn_clear">전체 비우기</button>
-        <button id="sanctuary-deco-cancel-btn" class="sanct-tool-mini cancel title-font" type="button" data-i18n="sanctuary.btn_cancel">저장하지 않고 나가기</button>
-        <button id="sanctuary-deco-done-btn" class="sanct-tool-mini done title-font" type="button" data-i18n="common.done">완료</button>
       </div>
     </div>
     <div id="sanctuary-deco-items" class="sanct-deco-items"></div>
+    <div class="sanct-deco-foot">
+      <button id="sanctuary-deco-cancel-btn" class="sanct-tool-mini cancel title-font" type="button" data-i18n="sanctuary.btn_cancel">저장하지 않고 나가기</button>
+      <button id="sanctuary-deco-done-btn" class="sanct-tool-mini done title-font" type="button" data-i18n="common.done">완료</button>
+    </div>
   </div>
 
   <!-- 아지트 모래톱에 놓인 소품을 가볍게 클릭했을 때 소품 위에 작게 떠오르는 2버튼 조작 바 -->
@@ -9587,7 +10936,7 @@
       <button id="diver-greet-btn" class="diver-action-btn greet title-font" type="button" data-i18n="diver.greet_btn" style="flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 12px;">반갑게 인사</button>
     </div>
     <div class="diver-card-safety-row">
-      <button id="diver-mute-btn" class="diver-safety-btn mute title-font" type="button" data-i18n="diver.mute_btn">대화 그만하기</button>
+      <button id="diver-mute-btn" class="diver-safety-btn mute title-font" type="button" data-i18n="diver.mute_btn">말풍선 숨기기</button>
       <button id="diver-report-btn" class="diver-safety-btn report title-font" type="button" data-i18n="diver.report_btn">신고하기</button>
     </div>
   </div>
@@ -9643,7 +10992,7 @@
     <p id="obs-fish-desc" class="obs-fish-desc hidden"></p>
     <div id="obs-action-row" class="obs-action-row">
       <button id="obs-pet-btn" class="obs-action-btn pet title-font" type="button" data-i18n="observe.pet_btn">쓰다듬기</button>
-      <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께유영</button>
+      <button id="obs-swim-btn" class="obs-action-btn swim title-font" type="button" data-i18n="observe.swim_btn">함께 유영</button>
       <button id="obs-gift-btn" class="obs-action-btn gift title-font" type="button" data-i18n="observe.gift_default">선물(30)</button>
       <button id="obs-custom-btn" class="obs-action-btn sanct-open-custom-btn hidden title-font" type="button" data-i18n="myfish.care_custom">꾸미기·관리</button>
       <button id="obs-raise-mine-btn" class="obs-action-btn raise-mine hidden title-font" type="button" data-i18n="observe.raise_mine_btn" data-i18n-aria="observe.raise_mine_aria" aria-label="내 프라이빗 해변에서 나만의 아기 물고기 키우기">나도 키우기</button>
@@ -9697,7 +11046,7 @@
             <div class="spots-sea-group">
               <button id="go-beach-hub-btn" class="map-hub-tile main-beach-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=776" alt="메인 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/main_beach.webp?v=785" alt="메인 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -9711,7 +11060,7 @@
 
               <button id="go-sanctuary-hub-btn" class="map-hub-tile sanctuary-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=776" alt="프라이빗 해변" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/private_beach.webp?v=785" alt="프라이빗 해변" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -9725,7 +11074,7 @@
 
               <button id="go-abyss-hub-btn" class="map-hub-tile abyss-hub-wide spot-thumb-card" type="button">
                 <div class="spot-card-thumb-wrap">
-                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=776" alt="심해 안식처" loading="eager" decoding="async" />
+                  <img class="spot-card-thumb" src="assets/spot_thumbs/abyss_sanctuary.webp?v=785" alt="심해 안식처" loading="eager" decoding="async" />
                 </div>
                 <div class="spot-card-info">
                   <div class="spot-card-title-row">
@@ -9740,7 +11089,7 @@
 
             <button id="go-rider-hub-btn" class="map-hub-tile rider-hub-wide spot-thumb-card" type="button">
               <div class="spot-card-thumb-wrap">
-                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=776" alt="물섬 라이더" loading="eager" decoding="async" />
+                <img class="spot-card-thumb" src="assets/spot_thumbs/mulseom_rider.webp?v=785" alt="물섬 라이더" loading="eager" decoding="async" />
               </div>
               <div class="spot-card-info">
                 <div class="spot-card-title-row">
@@ -9865,7 +11214,7 @@
             <p id="profile-summary-stats">수집 도감 0/98종 · 단짝 친구 없음</p>
             <div class="profile-summary-bottom-row">
               <button type="button" id="account-open-shell-inbox-btn" class="inline-link-chip account-friends-shortcut title-font" data-i18n="hud.sanctuary_guestbook">조개편지함</button>
-              <button type="button" id="account-pwa-install-btn" class="inline-link-chip account-friends-shortcut title-font">홈 화면에 추가</button>
+              <button type="button" id="account-pwa-install-btn" class="inline-link-chip account-friends-shortcut title-font"><span>홈 화면에 추가</span><span class="acct-mini-gift-badge">설치 보너스 +50★</span></button>
               <div id="profile-treasure-inline" class="profile-treasure-inline" aria-label="보유 중인 별모래" data-i18n-aria="hud.treasure_stack_aria">
                 <span class="profile-gem-item hidden" title="바다유리" data-i18n-title="hud.treasure_seaglass">
                   <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
@@ -9918,6 +11267,7 @@
               <span class="profile-invite-texts">
                 <strong class="profile-invite-title title-font">
                   <span data-i18n="invite.title">친구 초대 선물함</span>
+                  <span class="acct-mini-gift-badge" data-i18n="pwa.invite_gift_badge">초대 선물 +30★</span>
                   <span id="profile-invite-unread-dot" class="profile-invite-unread-dot hidden" aria-hidden="true"></span>
                 </strong>
                 <span id="profile-invite-sub" class="profile-invite-sub">초대한 친구 0/3명 · 한정 등불 &amp; 오라 받기</span>
@@ -9952,7 +11302,7 @@
               <p class="friends-sub-guide" data-i18n="friends.list_sub">실시간으로 만난 바다 친구가 머무는 해변·모닥불 라운지·비밀 명소 옆으로 바로 헤엄쳐 갈 수 있어요.</p>
               <div id="friends-guest-save-hint" class="friends-guest-banner-card">
                 <div class="friends-guest-banner-head">
-                  <strong class="friends-guest-banner-title title-font" data-i18n="friends.guest_banner_title">🐚 회원이 되면 사람들과 친구할 수 있어요!</strong>
+                  <strong class="friends-guest-banner-title title-font" data-i18n="friends.guest_banner_title">🐚 회원이 되면 사람들과 친구를 맺을 수 있어요!</strong>
                   <p class="friends-guest-banner-desc" data-i18n="friends.guest_banner_desc">무료로 회원가입 또는 로그인하면 해변에서 만난 사람들과 바다 친구를 맺고 함께 놀 수 있어요.</p>
                 </div>
                 <button type="button" id="friends-go-login-btn" class="friends-guest-register-btn title-font" data-i18n="friends.guest_banner_btn">회원가입 하러 가기</button>
@@ -9991,7 +11341,7 @@
             id="account-share-link-btn"
             class="info-inquiry-btn info-share-btn title-font"
           >
-            <span class="info-inquiry-left" data-i18n="info.share_left">2. 물섬 공유하기</span>
+            <span class="info-inquiry-left"><span data-i18n="info.share_left">2. 물섬 공유하기</span><span class="acct-mini-gift-badge" data-i18n="pwa.invite_gift_badge">초대 선물 +30★</span></span>
             <span class="info-inquiry-right" data-i18n="info.share_right">접속 링크 복사하기</span>
           </button>
 
@@ -10002,7 +11352,7 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span class="info-inquiry-left" data-i18n="info.insta_left">3. 물섬 최신정보 보러가기</span>
+            <span class="info-inquiry-left" data-i18n="info.insta_left">3. 물섬 최신 정보 보러 가기</span>
             <span class="info-inquiry-right">@mul.seom ↗</span>
           </a>
 
@@ -10013,7 +11363,7 @@
             </summary>
             <div class="info-legal-body">
               <p data-i18n-html="info.terms_p1_html"><strong>제1조 (목적)</strong><br />본 약관은 물섬(MULSEOM, 이하 "서비스")이 제공하는 온라인 3D 바다 가상 공간 및 관련 서비스의 이용 조건과 운영 기준을 규정함을 목적으로 합니다.</p>
-              <p data-i18n-html="info.terms_p2_html"><strong>제2조 (서비스 제공 및 기록 저장 기준)</strong><br />1. 서비스는 누구나 웹 브라우저를 통해 무료로 접속하여 바다 유영, 생물 교감, 실시간 소통 기능을 이용할 수 있습니다.<br />2. 로그인하지 않은 방문자 모드로 이용할 경우 게임 진행 기록은 기기나 서버에 저장되지 않으며 재접속 시 초기화됩니다.<br />3. 소셜 계정(카카오·네이버·구글) 로그인을 이용한 이용자에 한하여 캐릭터, 도감, 아지트, 친구 목록 등의 진행 정보가 저장됩니다.</p>
+              <p data-i18n-html="info.terms_p2_html"><strong>제2조 (서비스 제공 및 기록 저장 기준)</strong><br />1. 서비스는 누구나 웹 브라우저를 통해 무료로 접속하여 바다 유영, 생물 교감, 실시간 소통 기능을 이용할 수 있습니다.<br />2. 로그인하지 않은 방문자 모드로 이용할 경우 게임 진행 기록은 기기나 서버에 저장되지 않으며 재접속 시 초기화됩니다.<br />3. 소셜 계정(카카오·네이버·구글) 로그인을 이용한 이용자에 한하여 캐릭터, 도감, 프라이빗 해변, 친구 목록 등의 진행 정보가 저장됩니다.</p>
               <p data-i18n-html="info.terms_p3_html"><strong>제3조 (이용자 준수사항 및 커뮤니티 예절)</strong><br />1. 이용자는 서비스를 이용함에 있어 다음 행위를 하여서는 안 됩니다.<br />- 타인을 비방·모욕하거나 욕설, 혐오 표현, 성희롱, 음란·불법 정보를 근거리 대화(말풍선) 또는 조개편지로 전송·게시하는 행위<br />- 외부 메신저 ID, 전화번호 등 개인 연락처를 요구·유포하거나 광고·스팸·도배 메시지를 전송하는 행위<br />- 비정상적인 패킷·스크립트로 서버 운영과 타인의 평온한 이용을 방해하는 행위<br />2. 이용자는 불쾌한 대화를 원치 않을 경우 상대 캐릭터의 프로필 카드에서 언제든지 '대화 그만하기(차단)' 또는 '신고하기' 기능을 이용할 수 있습니다.<br />3. 운영자는 건전한 공간 유지를 위해 유해어·연락처 자동 차단 필터 및 도배 제한 기능을 운영하며, 약관 위반 또는 신고 누적 시 실시간 대화·조개편지 기능 제한이나 서비스 이용 차단 조치가 이루어질 수 있습니다.</p>
               <p data-i18n-html="info.terms_p4_html"><strong>제4조 (서비스 변경 및 면책)</strong><br />운영자는 서비스 개선, 시스템 점검 또는 클라우드 인프라 사정에 따라 서비스의 일부 또는 전부를 변경·중단할 수 있으며, 무료로 제공되는 서비스 및 이용자 상호 간의 대화·조개편지 소통 과정에서 발생한 분쟁에 대하여 관련 법령에 특별한 규정이 없는 한 책임을 지지 않습니다.</p>
               <p data-i18n-html="info.terms_p5_html"><strong>제5조 (문의처)</strong><br />서비스 이용 관련 문의는 공식 문의 채널(<a href="https://ig.me/m/mul.seom" target="_blank" rel="noopener noreferrer">https://ig.me/m/mul.seom</a>)을 통해 접수하실 수 있습니다.</p>
@@ -10029,9 +11379,9 @@
               <span class="info-acc-arrow" aria-hidden="true">▾</span>
             </summary>
             <div class="info-legal-body">
-              <p data-i18n-html="info.privacy_p1_html"><strong>1. 처리하는 개인정보 항목</strong><br />- <strong>방문자(비로그인)</strong>: 게임 기록을 기기나 서버에 저장하지 않습니다. 오늘의 방문자 수 집계용 무작위 접속 번호만 당일 사용 후 초기화합니다.<br />- <strong>소셜 로그인(카카오·네이버·구글)</strong>: 제공사로부터 <strong>계정 고유 식별번호</strong>만 받아 저장하며(네이버 동의 화면의 '별명'은 저장·이용하지 않음), 이름·이메일·전화번호는 받지 않습니다. 게임 닉네임·캐릭터·도감·아지트·보물·친구 목록 등 게임 기록은 서버에, 로그인 확인 표 1개만 기기에 저장됩니다.<br />- <strong>실시간 멀티플레이 이용 시 (모든 이용자)</strong>: 게임 닉네임, 캐릭터 외형, 바다 속 위치·동작, 말하기 및 근거리 대화(말풍선) 내용, 조개편지 내용·작성자 닉네임이 같은 공간 또는 근거리에 접속한 다른 이용자에게 실시간으로 공유됩니다. 실시간 근거리 대화 내용은 서버에 영구 저장되지 않고 실시간 전달 후 소멸되며, 이용자 보호를 위한 대화 차단 설정 및 부적절한 대화·조개편지 신고 접수 시에만 해당 신고 내역이 운영 확인을 위해 처리됩니다.</p>
+              <p data-i18n-html="info.privacy_p1_html"><strong>1. 처리하는 개인정보 항목</strong><br />- <strong>방문자(비로그인)</strong>: 게임 기록을 기기나 서버에 저장하지 않습니다. 오늘의 방문자 수 집계용 무작위 접속 번호만 당일 사용 후 초기화합니다.<br />- <strong>소셜 로그인(카카오·네이버·구글)</strong>: 제공사로부터 <strong>계정 고유 식별번호</strong>만 받아 저장하며(네이버 동의 화면의 '별명'은 저장·이용하지 않음), 이름·이메일·전화번호는 받지 않습니다. 게임 닉네임·캐릭터·도감·프라이빗 해변·보물·친구 목록 등 게임 기록은 서버에, 로그인 확인 표 1개만 기기에 저장됩니다.<br />- <strong>실시간 멀티플레이 이용 시 (모든 이용자)</strong>: 게임 닉네임, 캐릭터 외형, 바다 속 위치·동작, 말하기 및 근거리 대화(말풍선) 내용, 조개편지 내용·작성자 닉네임이 같은 공간 또는 근거리에 접속한 다른 이용자에게 실시간으로 공유됩니다. 실시간 근거리 대화 내용은 서버에 영구 저장되지 않고 실시간 전달 후 소멸되며, 이용자 보호를 위한 대화 차단 설정 및 부적절한 대화·조개편지 신고 접수 시에만 해당 신고 내역이 운영 확인을 위해 처리됩니다.</p>
               <p data-i18n-html="info.privacy_p2_html"><strong>2. 처리 목적</strong><br />로그인 이용자 식별, 게임 기록 저장·복구(다른 기기에서 이어하기), 접속 선물 중복 지급 방지, 실시간 멀티플레이 및 근거리 대화 환경 제공, 유해 표현·외부 연락처·도배 자동 차단, 대화 차단 및 신고 접수 처리, 문의 응대.</p>
-              <p data-i18n-html="info.privacy_p3_html"><strong>3. 보유 기간 · 파기</strong><br />- <strong>로그인 이용자 정보 및 게임 기록</strong>: 회원 탈퇴(삭제 요청) 시까지 보관 후 즉시 파기됩니다.<br />- <strong>조개편지 및 신고 기록</strong>: 공개 모래섬 해변의 조개편지 및 대화·편지 신고 기록은 24시간 후 자동 삭제되며, 개인 해변 아지트에 남겨진 조개편지는 해변 주인이 직접 삭제하거나 회원 탈퇴 시까지 보관됩니다.<br />- <strong>방문자 수 집계 번호</strong>: 당일만 사용하고 매일 초기화됩니다.<br />- <strong>기기에 저장되는 정보</strong>: 로그인 확인 표(로그아웃 시 즉시 삭제, 최대 60일) 및 이용자가 직접 설정한 대화 차단 목록이 브라우저 저장소에 보관됩니다.</p>
+              <p data-i18n-html="info.privacy_p3_html"><strong>3. 보유 기간 · 파기</strong><br />- <strong>로그인 이용자 정보 및 게임 기록</strong>: 회원 탈퇴(삭제 요청) 시까지 보관 후 즉시 파기됩니다.<br />- <strong>조개편지 및 신고 기록</strong>: 공개 모래섬 해변의 조개편지 및 대화·편지 신고 기록은 24시간 후 자동 삭제되며, 프라이빗 해변에 남겨진 조개편지는 해변 주인이 직접 삭제하거나 회원 탈퇴 시까지 보관됩니다.<br />- <strong>방문자 수 집계 번호</strong>: 당일만 사용하고 매일 초기화됩니다.<br />- <strong>기기에 저장되는 정보</strong>: 로그인 확인 표(로그아웃 시 즉시 삭제, 최대 60일) 및 이용자가 직접 설정한 대화 차단 목록이 브라우저 저장소에 보관됩니다.</p>
               <p data-i18n-html="info.privacy_p4_html"><strong>4. 제3자 제공 · 처리 위탁 및 국외 이전</strong><br />개인정보를 제3자에게 제공·판매하지 않습니다. 웹사이트·실시간 서버 운영 및 기록 저장을 위해 Cloudflare, Inc.(미국)의 클라우드를 이용하며, 이 과정에서 정보가 국외에서 저장·처리될 수 있습니다.</p>
               <p data-i18n-html="info.privacy_p5_html"><strong>5. 만 14세 미만</strong><br />만 14세 미만 아동은 소셜 로그인 가입 없이 방문자로만 이용할 수 있습니다.</p>
               <p data-i18n-html="info.privacy_p6_html"><strong>6. 이용자의 권리 및 문의처</strong><br />언제든지 열람·정정·삭제(탈퇴)를 요청할 수 있으며, 개인정보 보호책임자(물섬 운영자) 문의 채널(<a href="https://ig.me/m/mul.seom" target="_blank" rel="noopener noreferrer">https://ig.me/m/mul.seom</a>)로 연락해 주세요.</p>
@@ -10320,20 +11670,28 @@
   <!-- 해변에서 가리비에 나만의 짧은 편지를 적어 모래사장에 내려놓는 따뜻한 편지지 모달 -->
   <div id="shell-write-modal" class="hidden">
     <div class="shell-modal-card shell-letter-card">
-      <div class="shell-letter-header">
-        <div class="shell-write-head-row">
-          <span id="shell-picked-kind-chip" class="shell-letter-seal title-font">
-            <svg class="shell-seal-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <path d="M12 3.5C6.8 3.5 3 8.1 3 13.4c0 3.2 2.6 5.4 5.8 6.4L10 21h4l1.2-1.2c3.2-1 5.8-3.2 5.8-6.4C21 8.1 17.2 3.5 12 3.5z" fill="#ff9ebb" stroke="#ffe4ee" stroke-width="1.4" stroke-linejoin="round" />
-              <path d="M12 5.5v13M8.2 6.8l2.2 11.7M15.8 6.8l-2.2 11.7" stroke="#ffe4ee" stroke-width="1.15" stroke-linecap="round" />
-              <circle cx="12" cy="14.2" r="2.3" fill="#ffffff" />
-            </svg>
-            <span data-i18n="shell.badge">조개편지</span>
+      <div class="shell-letter-header shell-insta-header">
+        <div class="shell-insta-author-wrap">
+          <span id="shell-picked-kind-chip" class="shell-letter-seal shell-insta-avatar-ring title-font">
+            <span class="shell-insta-avatar-inner">
+              <svg class="shell-seal-svg" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                <path d="M12 3.5C6.8 3.5 3 8.1 3 13.4c0 3.2 2.6 5.4 5.8 6.4L10 21h4l1.2-1.2c3.2-1 5.8-3.2 5.8-6.4C21 8.1 17.2 3.5 12 3.5z" fill="#ff9ebb" stroke="#ffe4ee" stroke-width="1.35" stroke-linejoin="round" />
+                <path d="M12 5.5v13M8.2 6.8l2.2 11.7M15.8 6.8l-2.2 11.7" stroke="#ffe4ee" stroke-width="1.15" stroke-linecap="round" />
+                <circle cx="12" cy="14.2" r="2.4" fill="#ffffff" />
+              </svg>
+            </span>
+            <span class="shell-sr-only" data-i18n="shell.badge">조개편지</span>
           </span>
-          <button id="shell-write-open-inbox-btn" class="shell-inbox-shortcut-btn title-font" type="button" data-i18n="shell.open_inbox_btn">내 편지함</button>
+          <div class="shell-insta-author-meta">
+            <h2 id="shell-write-title" class="title-font" data-i18n="shell.write_title_default">파도 조개편지 남기기</h2>
+            <p class="shell-write-sub-hint" data-i18n="shell.badge">조개편지</p>
+            <p id="shell-write-sub" class="hidden" hidden></p>
+          </div>
         </div>
-        <h2 id="shell-write-title" class="title-font" data-i18n="shell.write_title_default">파도 조개편지 남기기</h2>
-        <p id="shell-write-sub" class="hidden" hidden></p>
+        <div class="shell-insta-head-actions">
+          <button id="shell-write-open-inbox-btn" class="shell-inbox-shortcut-btn title-font" type="button" data-i18n="shell.open_inbox_btn">내 편지함</button>
+          <button id="shell-write-close-x-btn" class="shell-insta-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
+        </div>
       </div>
       <div id="shell-write-form-body" class="shell-modal-body">
         <div id="shell-topic-chips" class="shell-topic-row" role="group" aria-label="편지 말머리 선택">
@@ -10353,7 +11711,7 @@
             class="shell-letter-textarea"
             rows="3"
             maxlength="100"
-            placeholder="해변에 남길 따뜻한 한마디를 적어보세요 (최대 100자)"
+            placeholder="따뜻한 편지를 남겨보세요 (100자)"
             data-i18n-placeholder="shell.msg_placeholder"
           ></textarea>
           <div class="shell-letter-meta">
@@ -10427,19 +11785,36 @@
   <!-- 다른 사람이 해변에 남겨둔 가리비 편지를 주웠을 때 읽는 따뜻한 편지지 모달 (+ 신고하기) -->
   <div id="shell-read-modal" class="hidden">
     <div class="shell-modal-card shell-letter-card">
-      <div class="shell-letter-header shell-read-head-flex">
-        <div>
-          <span class="shell-letter-seal title-font">
-            <svg class="shell-seal-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <path d="M12 3.5C6.8 3.5 3 8.1 3 13.4c0 3.2 2.6 5.4 5.8 6.4L10 21h4l1.2-1.2c3.2-1 5.8-3.2 5.8-6.4C21 8.1 17.2 3.5 12 3.5z" fill="#ff9ebb" stroke="#ffe4ee" stroke-width="1.4" stroke-linejoin="round" />
-              <path d="M12 5.5v13M8.2 6.8l2.2 11.7M15.8 6.8l-2.2 11.7" stroke="#ffe4ee" stroke-width="1.15" stroke-linecap="round" />
-              <circle cx="12" cy="14.2" r="2.3" fill="#ffffff" />
-            </svg>
-            <span data-i18n="shell.badge">조개편지</span><span id="shell-read-topic-chip"></span>
+      <div class="shell-letter-header shell-insta-header">
+        <div class="shell-insta-author-wrap">
+          <span id="shell-read-seal" class="shell-letter-seal shell-insta-avatar-ring title-font" data-pearl-stage="0">
+            <span class="shell-insta-avatar-inner">
+              <svg class="shell-seal-svg" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                <path class="shell-seal-shell-body" d="M12 3.5C6.8 3.5 3 8.1 3 13.4c0 3.2 2.6 5.4 5.8 6.4L10 21h4l1.2-1.2c3.2-1 5.8-3.2 5.8-6.4C21 8.1 17.2 3.5 12 3.5z" fill="#ff9ebb" stroke="#ffe4ee" stroke-width="1.35" stroke-linejoin="round" />
+                <path d="M12 5.5v13M8.2 6.8l2.2 11.7M15.8 6.8l-2.2 11.7" stroke="#ffe4ee" stroke-width="1.15" stroke-linecap="round" />
+                <circle class="shell-seal-pearl-sub" cx="8.1" cy="14.9" r="1.45" fill="#fffbeb" />
+                <circle class="shell-seal-pearl-sub" cx="15.9" cy="14.9" r="1.45" fill="#fffbeb" />
+                <circle class="shell-seal-pearl-main" cx="12" cy="14.2" r="2.4" fill="#ffffff" />
+              </svg>
+            </span>
+            <span class="shell-sr-only" data-i18n="shell.badge">조개편지</span>
           </span>
-          <h2 id="shell-read-kind" class="title-font" data-i18n="shell.read_kind_default">해변의 작은 편지</h2>
+          <div class="shell-insta-author-meta">
+            <div class="shell-insta-author-line">
+              <span id="shell-read-header-author" class="shell-insta-author-name title-font">바다 여행자</span>
+              <span id="shell-read-topic-chip" class="title-font hidden"></span>
+            </div>
+            <div class="shell-insta-sub-line">
+              <h2 id="shell-read-kind" class="title-font" data-i18n="shell.read_kind_default">해변의 작은 편지</h2>
+              <span id="shell-read-sub-dot" class="shell-insta-sub-dot" aria-hidden="true">·</span>
+              <p id="shell-read-wave-note" data-i18n="shell.read_wave_note">약 3일 남음</p>
+            </div>
+          </div>
         </div>
-        <button id="shell-report-toggle-btn" class="shell-report-corner-btn title-font" type="button" aria-label="이 편지 신고" data-i18n="shell.report_btn" data-i18n-aria="shell.report_aria">신고</button>
+        <div class="shell-insta-head-actions">
+          <button id="shell-report-toggle-btn" class="shell-report-corner-btn title-font" type="button" aria-label="이 편지 신고" data-i18n="shell.report_btn" data-i18n-aria="shell.report_aria">신고</button>
+          <button id="close-shell-read-btn" class="shell-insta-close-btn" type="button" aria-label="닫기" data-i18n-aria="common.close">✕</button>
+        </div>
       </div>
       <div class="shell-modal-body">
         <div class="shell-letter-paper read-only">
@@ -10461,23 +11836,49 @@
             </button>
             <div id="shell-translated-box" class="shell-translated-box hidden"></div>
           </div>
-          <p id="shell-read-author" class="shell-read-author">From. 바다 여행자</p>
+          <div id="shell-white-sign-row" class="shell-white-sign-row">
+            <p id="shell-read-author" class="shell-read-author">From. 바다 여행자</p>
+          </div>
         </div>
-        <div class="shell-empathy-row">
-          <button id="shell-like-btn" class="shell-like-btn title-font" type="button" aria-label="좋아요" data-i18n-aria="shell.like_aria">
-            <svg class="shell-heart-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-            </svg>
-            <span id="shell-like-count" class="shell-like-count">0</span>
-          </button>
+
+        <div class="shell-insta-action-bar">
+          <div class="shell-empathy-row shell-postcard-empathy">
+            <button id="shell-like-btn" class="shell-like-btn title-font" type="button" aria-label="좋아요" data-i18n-aria="shell.like_aria">
+              <svg class="shell-heart-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
+              <span id="shell-like-count" class="shell-like-count">0</span>
+            </button>
+            <span id="shell-reply-count-pill" class="shell-reply-count-pill title-font">
+              <svg class="shell-reply-bubble-svg" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+              </svg>
+              <span id="shell-reply-count-num">0</span>
+            </span>
+          </div>
+          <button id="shell-read-next-drift-btn" class="title-font hidden" type="button" data-i18n="shell.next_drift_btn">다음 밀려온 편지 ›</button>
         </div>
+
+        <div id="shell-public-replies-sec" class="shell-pub-replies-sec hidden">
+          <div id="shell-public-replies-list" class="shell-pub-replies-list"></div>
+          <button id="shell-public-replies-more-btn" class="shell-pub-replies-more-btn title-font hidden" type="button"></button>
+        </div>
+
         <div id="shell-reply-box" class="shell-reply-box hidden">
-          <div id="shell-reply-input-row" class="shell-reply-input-row">
-            <input id="shell-reply-input" class="shell-reply-input" type="text" maxlength="80" placeholder="따뜻한 한마디 답장을 띄워보세요 (최대 80자)" data-i18n-placeholder="shell.reply_placeholder" />
-            <button id="shell-reply-submit-btn" class="shell-reply-submit-btn title-font" type="button" data-i18n="shell.reply_submit">답장 띄우기</button>
+          <div id="shell-reply-input-row" class="shell-reply-capsule">
+            <input id="shell-reply-input" class="shell-reply-input" type="text" maxlength="80" placeholder="따뜻한 답장을 남겨보세요 (80자)" data-i18n-placeholder="shell.reply_placeholder" />
+            <button id="shell-reply-submit-btn" class="shell-reply-submit-btn title-font" type="button" data-i18n="shell.reply_submit_short">답장</button>
+          </div>
+          <div class="shell-reply-foot-row">
+            <button id="shell-reply-visibility-toggle" class="shell-reply-vis-toggle title-font" type="button" role="checkbox" aria-checked="true">
+              <span id="shell-reply-vis-check" class="shell-reply-vis-check" aria-hidden="true">✓</span>
+              <span id="shell-reply-vis-label" data-i18n="shell.reply_share_public">여행자와 함께 보기</span>
+            </button>
+            <span id="shell-reply-whisper-hint" class="shell-reply-whisper-hint" data-i18n="shell.whisper_sub_hint">귓속말로도 보낼 수 있어요</span>
           </div>
           <div id="shell-reply-sent-note" class="shell-reply-sent-note hidden" data-i18n="shell.reply_sent_note">따뜻한 답장을 바다로 띄워 보냈어요</div>
         </div>
+
         <div id="shell-report-box" class="shell-report-box hidden">
           <div class="shell-report-caption title-font" data-i18n="shell.report_caption">신고 사유를 선택하면 즉시 내 화면에서 숨겨져요</div>
           <div class="shell-report-grid">
@@ -10487,16 +11888,11 @@
             <button type="button" class="shell-report-chip title-font" data-report-reason="harassment_spam" data-i18n="shell.report_harassment_spam">혐오·괴롭힘·도배</button>
           </div>
         </div>
-        <p id="shell-read-wave-note" class="shell-wave-rule-note" data-i18n="shell.read_wave_note">
-          해변에 3일 머물며, 받은 답장은 조개편지함에 7일간 보관돼요.
-        </p>
       </div>
-      <div class="shell-letter-footer">
+      <div class="shell-letter-footer shell-aux-footer">
         <button id="shell-read-delete-btn" class="shell-btn-danger title-font hidden" type="button" data-i18n="shell.delete_btn">삭제</button>
         <button id="shell-read-move-btn" class="shell-btn-secondary title-font hidden" type="button" data-i18n="shell.move_btn">위치 이동</button>
         <button id="shell-read-visit-btn" class="shell-btn-secondary title-font hidden" type="button" data-i18n="shell.visit_btn">답방 가기</button>
-        <button id="shell-read-next-drift-btn" class="shell-btn-secondary title-font hidden" type="button" data-i18n="shell.next_drift_btn">다음 밀려온 편지</button>
-        <button id="close-shell-read-btn" class="shell-btn-primary title-font" type="button" data-i18n="common.close">닫기</button>
       </div>
     </div>
   </div>
@@ -10506,7 +11902,7 @@
     <div class="glass-modal-card neighbor-cheer-card">
       <div class="panel-header modal-head-flex">
         <div>
-          <h2 id="neighbor-cheer-title" class="title-font" data-i18n="cheer.title">이웃 해변에 응원 조개 남기기</h2>
+          <h2 id="neighbor-cheer-title" class="title-font" data-i18n="cheer.title">친구 해변에 응원 조개 남기기</h2>
           <p id="neighbor-cheer-sub" data-i18n="cheer.sub_default">따뜻한 인사를 남기면 하루 최대 3회 반짝이 먹이 +1 보상을 받아요</p>
         </div>
         <button id="close-neighbor-cheer-btn" class="obs-close-btn" type="button" aria-label="응원 창 닫기" data-i18n-aria="cheer.close_aria">✕</button>
@@ -10588,7 +11984,7 @@
   </div>
 
   <!-- [개발계 선적용 v464] 동물의 숲 스타일 하단 조개 수집가 아기 해달 코코 심부름 대화창 -->
-  <div id="coco-npc-dialog" class="hidden" role="dialog" aria-label="아기 해달 코코 대화창">
+  <div id="coco-npc-dialog" class="hidden" role="dialog" aria-label="아기 해달 · 코코 대화창">
     <div class="axolotl-npc-bubble coco-npc-bubble">
       <div id="coco-npc-name-tag" class="axolotl-npc-name-tag coco-npc-name-tag title-font">코코</div>
       <div id="coco-npc-badge" class="coco-npc-badge title-font">코코의 오늘의 부탁 (1/3) · 보상 별모래 +10</div>
@@ -10652,7 +12048,7 @@
         <div>
           <span id="mochi-shop-pill" class="wb-pill title-font">해변 바다 공방</span>
           <h2 id="mochi-shop-title" class="wb-title title-font">소원 풍등 & 오늘의 보따리</h2>
-          <p id="mochi-shop-sub" class="wb-sub">나만의 풍등을 띄우거나 매일 바뀌는 해변 보따리를 구경해 보세요.</p>
+          <p id="mochi-shop-sub" class="wb-sub">나만의 풍등을 띄우거나 매일 바뀌는 해변&nbsp;보따리를 구경해&nbsp;보세요.</p>
         </div>
         <button id="mochi-shop-close-btn" class="obs-close-btn" type="button" aria-label="바다 공방 닫기">✕</button>
       </div>
@@ -10735,8 +12131,8 @@
       <div class="axolotl-fortune-header">
         <div>
           <span class="axolotl-fortune-pill" data-i18n="fortune.pill">신비한 점술사 우파의 진주구슬</span>
-          <h2 id="axolotl-fortune-title" class="axolotl-fortune-title title-font" data-i18n="fortune.title">우리 전생엔 무슨 바다생물이었을까?</h2>
-          <p id="axolotl-fortune-sub" class="axolotl-fortune-sub" data-i18n="fortune.sub">두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합 카드를 뽑아드려요!</p>
+          <h2 id="axolotl-fortune-title" class="axolotl-fortune-title title-font" data-i18n="fortune.title">우리 전생엔 무슨&nbsp;바다생물이었을까?</h2>
+          <p id="axolotl-fortune-sub" class="axolotl-fortune-sub" data-i18n="fortune.sub">두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합&nbsp;카드를 뽑아드려요!</p>
         </div>
         <button id="fortune-modal-close-btn" class="obs-close-btn" type="button" aria-label="점술 모달 닫기" data-i18n-aria="fortune.close_aria">✕</button>
       </div>
@@ -10930,10 +12326,10 @@
 
   <!-- 로컬 파일(file://)과 웹 서버 어디서나 막힘 없이 로드되는 표준 스크립트 방식 -->
   <!-- 운영계/개발계 환경 설정 (접속 주소로 자동 판별 · 반드시 다른 게임 스크립트보다 먼저 로드) -->
-  <script src="js/config.js?v=776"></script>
-  <script src="js/i18n.js?v=776"></script>
-  <script src="js/online.js?v=776"></script>
-  <script src="js/auth.js?v=776"></script>
+  <script src="js/config.js?v=785"></script>
+  <script src="js/i18n.js?v=785"></script>
+  <script src="js/online.js?v=785"></script>
+  <script src="js/auth.js?v=785"></script>
   <script>
     // [v477] 대용량 3D 스크립트(3.5MB+) 다운로드와 동시에 로그인 프로필(/api/me)을 병렬 선조회하여 랜딩 대기 시간 단축
     if (
@@ -10956,23 +12352,23 @@
       }
     } catch (e) {}
   </script>
-  <script src="js/sound.js?v=776"></script>
+  <script src="js/sound.js?v=785"></script>
   <script>if (window.__mulseomLoader) { window.__mulseomLoader.setProgress(24, window.__mulseomLang === 'ja' ? '穏やかな波音を集めています' : (window.__mulseomLang === 'en' ? 'Gathering gentle ocean waves' : '잔잔한 파도 소리를 담는 중')); }</script>
   <script src="js/vendor/three.min.js"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(40, window.__mulseomLang === 'ja' ? '3Dの海を広げています' : (window.__mulseomLang === 'en' ? 'Preparing the 3D ocean space' : '입체 바다 공간을 펼치는 중'));</script>
-  <script src="js/character.js?v=776"></script>
+  <script src="js/character.js?v=785"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(54, window.__mulseomLang === 'ja' ? 'ダイバーの準備をしています' : (window.__mulseomLang === 'en' ? 'Getting your diver ready' : '다이버 캐릭터를 준비하는 중'));</script>
-  <script src="js/world.js?v=776"></script>
+  <script src="js/world.js?v=785"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(70, window.__mulseomLang === 'ja' ? '砂浜と海の中をつくっています' : (window.__mulseomLang === 'en' ? 'Shaping the sandy beach and sea' : '모래섬 해변과 바닷속을 빚는 중'));</script>
-  <script src="js/species_data.js?v=776"></script>
+  <script src="js/species_data.js?v=785"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(80, window.__mulseomLang === 'ja' ? '海の生き物図鑑を開いています' : (window.__mulseomLang === 'en' ? 'Opening the Marine Field Guide' : '바다 생물 도감을 펼치는 중'));</script>
-  <script src="js/creatures.js?v=776"></script>
+  <script src="js/creatures.js?v=785"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(90, window.__mulseomLang === 'ja' ? 'サンゴ礁と魚たちを起こしています' : (window.__mulseomLang === 'en' ? 'Waking the coral reef and fish' : '산호초와 물고기를 깨우는 중'));</script>
-  <script src="js/features/ocean-lounge.js?v=776"></script>
-  <script src="js/features/mulseom-rider.js?v=776"></script>
+  <script src="js/features/ocean-lounge.js?v=785"></script>
+  <script src="js/features/mulseom-rider.js?v=785"></script>
   <!-- [v607] pwa-install · retention · fish-bond · wish-lantern · translator · mochi-shop · photo-studio 는 첫 3D 프레임 직후 main.js 의 _loadDeferredFeatureModules()로 비동기 병렬 로드 -->
-  <script src="js/features/cinematic-intro.js?v=776"></script>
-  <script src="js/main.js?v=776"></script>
+  <script src="js/features/cinematic-intro.js?v=785"></script>
+  <script src="js/main.js?v=785"></script>
   <script>if (window.__mulseomLoader) window.__mulseomLoader.setProgress(96, window.__mulseomLang === 'ja' ? '海辺にきらめく光を映しています' : (window.__mulseomLang === 'en' ? 'Shining sunlit ripples on the shore' : '해변의 윤슬을 비추는 중'));</script>
 
   <script>
@@ -11165,7 +12561,7 @@
           var run = function () {
             try {
               if (isProdHost) {
-                navigator.serviceWorker.register('sw.js?v=776', { updateViaCache: 'none' }).then(function (reg) {
+                navigator.serviceWorker.register('sw.js?v=785', { updateViaCache: 'none' }).then(function (reg) {
                   try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e2) {}
                 }).catch(function () {});
               } else if (typeof navigator.serviceWorker.getRegistrations === 'function') {

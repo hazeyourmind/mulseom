@@ -30,6 +30,8 @@ import {
   deleteUserInquiryInDb,
   upsertShellLetterArchiveInDb,
   syncShellLetterLikeInDb,
+  computePearlStageFromCounts,
+  computeShellPearlStateFromDb,
   deleteShellLetterArchiveInDb,
   listShellLettersArchiveInDb,
   pruneOldOperationalDataInDb,
@@ -90,6 +92,16 @@ function clampNum(v, min, max, fallback = 0) {
   const n = Number(v);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, Math.round(n * 100) / 100));
+}
+
+function normalizeAngleRad(v, fallback = 0) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  const twoPi = Math.PI * 2;
+  let r = ((n + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+  if (r <= -Math.PI && n > 0) r = Math.PI;
+  const rounded = Math.round(r * 1000) / 1000;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 function sanitizeName(raw) {
@@ -731,7 +743,7 @@ function sanitizePose(raw) {
     x: clampNum(p.x, -450, 450, 0),
     y: clampNum(p.y, -120, 80, 0.3),
     z: clampNum(p.z, -450, 450, 12),
-    r: clampNum(p.r, -6.5, 6.5, 0),
+    r: normalizeAngleRad(p.r, 0),
     mv: p.mv ? 1 : 0,
     uw: p.uw ? 1 : 0,
     sf: p.sf ? 1 : 0,
@@ -748,7 +760,7 @@ function sanitizePose(raw) {
     fx: sw ? clampNum(p.fx, -450, 450, 0) : 0,
     fy: sw ? clampNum(p.fy, -120, 80, -1.5) : 0,
     fz: sw ? clampNum(p.fz, -450, 450, 0) : 0,
-    fr: sw ? clampNum(p.fr, -6.5, 6.5, 0) : 0,
+    fr: sw ? normalizeAngleRad(p.fr, 0) : 0,
     lt: Math.max(0, Math.min(31, Math.floor(Number(p.lt) || 0)))
   };
 }
@@ -797,10 +809,18 @@ function buildShellViewerKeys(session) {
 function publicShellView(sh, viewerKeys = [], ownerSession = null) {
   const createdAt = Number(sh.createdAt) || Date.now();
   const likesArr = Array.isArray(sh.likes) ? sh.likes : [];
-  const likes = Array.isArray(sh.likes) ? likesArr.length : Math.max(0, Math.floor(Number(sh.likeCount) || 0));
+  const likes = Number.isFinite(Number(sh.likeCount))
+    ? Math.max(0, Math.floor(Number(sh.likeCount)))
+    : (Array.isArray(sh.likes) ? likesArr.length : Math.max(0, Math.floor(Number(sh.likes) || 0)));
   const likedByMe = Array.isArray(viewerKeys) && viewerKeys.length > 0
     ? viewerKeys.some(k => k && likesArr.includes(k))
     : false;
+  const humanReplyCount = Math.max(0, Math.floor(Number(sh.humanReplyCount) || 0));
+  const publicReplyCount = Math.max(0, Math.floor(Number(sh.publicReplyCount) || 0));
+  const hasThankedReply = Boolean(sh.hasThankedReply);
+  const pearlStage = Number.isFinite(Number(sh.pearlStage))
+    ? Math.max(0, Math.min(2, Math.floor(Number(sh.pearlStage))))
+    : computePearlStageFromCounts(likes, humanReplyCount, hasThankedReply);
   return {
     id: sh.id,
     kindIndex: Number(sh.kindIndex) || 0,
@@ -812,6 +832,10 @@ function publicShellView(sh, viewerKeys = [], ownerSession = null) {
     author: sh.author ? String(sh.author) : '',
     likes,
     likedByMe,
+    humanReplyCount,
+    publicReplyCount,
+    hasThankedReply,
+    pearlStage,
     isMine: isShellOwnedBySession(sh, ownerSession),
     createdAt,
     expiresAt: createdAt + SHELL_TTL_MS
@@ -1924,6 +1948,49 @@ export class MulseomRoom extends DurableObject {
       }
       return Response.json({ ok: true });
     }
+    if (url.pathname === '/internal/sync-shell-state') {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {
+        body = {};
+      }
+      const cleanId = String((body && body.id) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+      if (cleanId) {
+        const likes = Math.max(0, Math.floor(Number(body.likes) || 0));
+        const humanReplyCount = Math.max(0, Math.floor(Number(body.humanReplyCount) || 0));
+        const publicReplyCount = Math.max(0, Math.floor(Number(body.publicReplyCount) || 0));
+        const hasThankedReply = Boolean(body.hasThankedReply);
+        const pearlStage = Number.isFinite(Number(body.pearlStage))
+          ? Math.max(0, Math.min(2, Math.floor(Number(body.pearlStage))))
+          : computePearlStageFromCounts(likes, humanReplyCount, hasThankedReply);
+
+        const shells = await this._loadRoomShells();
+        const target = shells.find(s => s && s.id === cleanId);
+        if (target) {
+          target.likeCount = likes;
+          target.humanReplyCount = humanReplyCount;
+          target.publicReplyCount = publicReplyCount;
+          target.hasThankedReply = hasThankedReply;
+          target.pearlStage = pearlStage;
+          if (body.hidden === true && !target.hidden) {
+            target.hidden = true;
+            this._broadcast({ t: 'shell_hide', id: cleanId });
+          }
+          await this._saveRoomShells();
+        }
+        this._broadcast({
+          t: 'shell_state',
+          id: cleanId,
+          likes,
+          humanReplyCount,
+          publicReplyCount,
+          hasThankedReply,
+          pearlStage
+        });
+      }
+      return Response.json({ ok: true });
+    }
     if (url.pathname === '/internal/evict-member') {
       let body = {};
       try {
@@ -2325,6 +2392,40 @@ export class MulseomRoom extends DurableObject {
       });
       if (this.ctx && typeof this.ctx.waitUntil === 'function') {
         this.ctx.waitUntil(inflowTask);
+      }
+      // [v777] 기존 방 저장소의 조개편지 중 DB 답장·진주 단계가 아직 동기화되지 않은 항목을 백그라운드에서 1회 보정
+      const legacyShells = allShells.filter(s => s && !s.hidden && s.message && typeof s.pearlStage !== 'number');
+      if (legacyShells.length > 0) {
+        const syncLegacyShellsTask = (async () => {
+          let changed = false;
+          for (const sh of legacyShells.slice(0, 24)) {
+            const st = await computeShellPearlStateFromDb(this.env, sh.id).catch(() => null);
+            if (!st) continue;
+            sh.likeCount = st.likes;
+            sh.humanReplyCount = st.humanReplyCount;
+            sh.publicReplyCount = st.publicReplyCount;
+            sh.hasThankedReply = st.hasThankedReply;
+            sh.pearlStage = st.pearlStage;
+            changed = true;
+            if (st.pearlStage > 0 || st.humanReplyCount > 0) {
+              this._broadcast({
+                t: 'shell_state',
+                id: sh.id,
+                likes: st.likes,
+                humanReplyCount: st.humanReplyCount,
+                publicReplyCount: st.publicReplyCount,
+                hasThankedReply: st.hasThankedReply,
+                pearlStage: st.pearlStage
+              });
+            }
+          }
+          if (changed) {
+            await this._saveRoomShells().catch(() => {});
+          }
+        })();
+        if (this.ctx && typeof this.ctx.waitUntil === 'function') {
+          this.ctx.waitUntil(syncLegacyShellsTask);
+        }
       }
       return;
     }
@@ -2958,7 +3059,7 @@ export class MulseomRoom extends DurableObject {
             type,
             clampNum(d[1], -15, 15, 0),
             clampNum(d[2], -15, 15, 3),
-            clampNum(d[3], -7, 7, 0)
+            normalizeAngleRad(d[3], 0)
           ]);
         } else if (typeof d === 'object') {
           const type = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
@@ -2968,7 +3069,7 @@ export class MulseomRoom extends DurableObject {
             type,
             x: clampNum(d.x, -15, 15, 0),
             z: clampNum(d.z, -15, 15, 3),
-            rotY: clampNum(d.rotY, -7, 7, 0)
+            rotY: normalizeAngleRad(d.rotY, 0)
           });
         }
       }
@@ -3057,7 +3158,7 @@ export class MulseomRoom extends DurableObject {
       const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) || `gb_${now}`;
       const x = Number.isFinite(Number(msg.x)) ? clampNum(msg.x, -9.5, 9.5, 0) : null;
       const z = Number.isFinite(Number(msg.z)) ? clampNum(msg.z, -9.5, 9.5, 4.5) : null;
-      const rotY = Number.isFinite(Number(msg.rotY)) ? clampNum(msg.rotY, -6.5, 6.5, 0) : 0;
+      const rotY = normalizeAngleRad(msg.rotY, 0);
 
       this._broadcast(
         {
@@ -3261,7 +3362,7 @@ export class MulseomRoom extends DurableObject {
         kindIndex,
         x: clampNum(msg.x, -60, 60, 0),
         z: clampNum(msg.z, -60, 60, 10),
-        rotY: clampNum(msg.rotY, -6.5, 6.5, 0),
+        rotY: normalizeAngleRad(msg.rotY, 0),
         message: cleanMsg,
         topic: cleanTopic,
         author: cleanMsg ? session.name : '',
@@ -3269,6 +3370,11 @@ export class MulseomRoom extends DurableObject {
         authorUid: session.memberUid || '',
         authorAnonId: session.anonymousId || '',
         authorIp: session.ipKey || '',
+        likeCount: 0,
+        humanReplyCount: 0,
+        publicReplyCount: 0,
+        hasThankedReply: false,
+        pearlStage: 0,
         hidden: false,
         reports: [],
         createdAt: now
@@ -3412,19 +3518,31 @@ export class MulseomRoom extends DurableObject {
         ws.serializeAttachment(session);
       }
 
-      const dbRes = await syncShellLetterLikeInDb(this.env, cleanId, viewerKeys, shouldLike).catch(() => null);
+      let dbRes = await syncShellLetterLikeInDb(this.env, cleanId, viewerKeys, shouldLike).catch(() => null);
+      if (!dbRes && target && target.message) {
+        await upsertShellLetterArchiveInDb(this.env, { ...target, likes: Math.max(0, likeCount - (shouldLike ? 1 : 0)) }, session.room || 'island-1').catch(() => false);
+        dbRes = await syncShellLetterLikeInDb(this.env, cleanId, viewerKeys, shouldLike).catch(() => null);
+      }
       if (dbRes && typeof dbRes.likes === 'number') {
-        likeCount = target ? Math.max(likeCount, dbRes.likes) : dbRes.likes;
+        likeCount = dbRes.likes;
         if (!authorName && dbRes.author) authorName = dbRes.author;
       }
 
+      const pearlState = await computeShellPearlStateFromDb(this.env, cleanId).catch(() => null);
+      const humanReplyCount = pearlState ? pearlState.humanReplyCount : Math.max(0, Number(target && target.humanReplyCount) || 0);
+      const publicReplyCount = pearlState ? pearlState.publicReplyCount : Math.max(0, Number(target && target.publicReplyCount) || 0);
+      const hasThankedReply = pearlState ? pearlState.hasThankedReply : Boolean(target && target.hasThankedReply);
+      const pearlStage = pearlState
+        ? pearlState.pearlStage
+        : computePearlStageFromCounts(likeCount, humanReplyCount, hasThankedReply);
+
       if (target) {
         target.likeCount = likeCount;
+        target.humanReplyCount = humanReplyCount;
+        target.publicReplyCount = publicReplyCount;
+        target.hasThankedReply = hasThankedReply;
+        target.pearlStage = pearlStage;
         await this._saveRoomShells();
-        const archiveTask = upsertShellLetterArchiveInDb(this.env, { ...target, likes: likeCount }, session.room || 'island-1').catch(() => false);
-        if (this.ctx && typeof this.ctx.waitUntil === 'function') {
-          this.ctx.waitUntil(archiveTask);
-        }
       }
 
       this._broadcast({
@@ -3432,6 +3550,10 @@ export class MulseomRoom extends DurableObject {
         id: cleanId,
         likes: likeCount,
         liked: shouldLike,
+        humanReplyCount,
+        publicReplyCount,
+        hasThankedReply,
+        pearlStage,
         byId: session.id,
         byName: session.name || '다이버',
         authorName
@@ -3626,12 +3748,29 @@ export default {
           })
         );
       };
+      const syncRoomShellPearlState = async (_room, shellState) => {
+        if (!env || !env.ROOMS || !shellState || !shellState.id) return;
+        await Promise.all(
+          CHANNEL_DEFS.map(async ch => {
+            try {
+              const cid = env.ROOMS.idFromName(ch.id);
+              const cstub = env.ROOMS.get(cid);
+              await cstub.fetch('https://internal/internal/sync-shell-state', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(shellState)
+              });
+            } catch (e) {}
+          })
+        );
+      };
       const authRes = await handleAuthRoutes(request, env, {
         isOriginAllowed,
         corsHeaders,
         broadcastMainBeachLayout,
         broadcastRiderLeaderboard,
-        broadcastMinigameLeaderboard
+        broadcastMinigameLeaderboard,
+        syncRoomShellPearlState
       });
       if (authRes) return authRes;
     }

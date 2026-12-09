@@ -787,7 +787,7 @@
           </div>
           <div class="mshop-shape-info">
             <div class="mshop-shape-name title-font">${shName}</div>
-            <div class="mshop-shape-cost">${isEn ? `${sh.cost} Sand` : (isJa ? `星の砂 ${sh.cost}` : `별모래 ${sh.cost}`)}</div>
+            <div class="mshop-shape-cost">${isEn ? `Starsand ${sh.cost}` : (isJa ? `星の砂 ${sh.cost}` : `별모래 ${sh.cost}`)}</div>
           </div>
         `;
         if (!thumbUrl && typeof wl.queueThumb === 'function') {
@@ -912,7 +912,7 @@
     if (subEl) {
       subEl.textContent = isEn
         ? 'Craft custom sky lanterns or browse daily refreshed beach treasures.'
-        : (isJa ? '自分だけのランタンを飛ばしたり、毎日変わるビーチの包みを見てみましょう。' : '나만의 풍등을 띄우거나 매일 바뀌는 해변 보따리를 구경해 보세요.');
+        : (isJa ? '自分だけのランタンを飛ばしたり、毎日変わるビーチの包みを見てみましょう。' : '나만의 풍등을 띄우거나 매일 바뀌는 해변\u00A0보따리를 구경해\u00A0보세요.');
     }
     if (closeBtnEl) closeBtnEl.setAttribute('aria-label', isEn ? 'Close workshop' : (isJa ? '工房を閉じる' : '바다 공방 닫기'));
     if (tabLanternEl) tabLanternEl.textContent = isEn ? 'Wish Lantern' : (isJa ? '願いランタン' : '소원 풍등');
@@ -935,8 +935,8 @@
         ? `<img class="mshop-thumb" src="${offer.thumbUrl}" alt="" />`
         : '';
 
-      const origPriceTxt = isEn ? `${offer.origPrice} Sand` : (isJa ? `星の砂 ${offer.origPrice}` : `별모래 ${offer.origPrice}`);
-      const nowPriceTxt = isEn ? `${offer.price} Sand` : (isJa ? `星の砂 ${offer.price}` : `별모래 ${offer.price}`);
+      const origPriceTxt = isEn ? `Starsand ${offer.origPrice}` : (isJa ? `星の砂 ${offer.origPrice}` : `별모래 ${offer.origPrice}`);
+      const nowPriceTxt = isEn ? `Starsand ${offer.price}` : (isJa ? `星の砂 ${offer.price}` : `별모래 ${offer.price}`);
       const priceHtml = offer.origPrice > offer.price
         ? `<span class="mshop-price-orig">${origPriceTxt}</span> <span class="mshop-price-now">${nowPriceTxt}</span>`
         : `<span class="mshop-price-now">${nowPriceTxt}</span>`;
@@ -946,7 +946,7 @@
         ? (offer.slotType.startsWith('daily_')
           ? (isEn ? 'Bought Today' : (isJa ? '本日購入済み' : '오늘 구매 완료'))
           : (isEn ? 'Owned' : (isJa ? '所持中' : '보유 중')))
-        : (isEn ? `Buy (${offer.price})` : (isJa ? `星の砂 ${offer.price}で購入` : `별모래 ${offer.price} 구매`));
+        : (isEn ? `Buy (Starsand ${offer.price})` : (isJa ? `星の砂 ${offer.price}で購入` : `별모래 ${offer.price} 구매`));
 
       card.innerHTML = `
         <div class="mshop-card-top">

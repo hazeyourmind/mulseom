@@ -564,7 +564,17 @@
   }
 
   function round2(n) {
-    return Math.round((Number(n) || 0) * 100) / 100;
+    var r = Math.round((Number(n) || 0) * 100) / 100;
+    return Object.is(r, -0) ? 0 : r;
+  }
+
+  function wrapAngleRad(val) {
+    var n = Number(val);
+    if (!Number.isFinite(n)) return 0;
+    var twoPi = Math.PI * 2;
+    var r = ((n + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+    if (r <= -Math.PI && n > 0) r = Math.PI;
+    return r;
   }
 
   var CHANNEL_LIST = [
@@ -1254,15 +1264,15 @@
       );
       if (isNeighborSanct) {
         var nOwner = visitingOwner || sanctOwner;
-        spaceLabel = nOwner ? ('이웃 섬(' + nOwner + ')') : '이웃 섬';
-        spaceShort = '이웃섬';
+        spaceLabel = nOwner ? ('친구 해변(' + nOwner + ')') : '친구 해변';
+        spaceShort = '친구해변';
       } else {
-        spaceLabel = '내 섬';
-        spaceShort = '내섬';
+        spaceLabel = '프라이빗 해변';
+        spaceShort = '내해변';
       }
     } else if (space.indexOf('visit_') === 0) {
-      spaceLabel = '이웃 섬';
-      spaceShort = '이웃섬';
+      spaceLabel = '친구 해변';
+      spaceShort = '친구해변';
     }
 
     var trailDirty = false;
@@ -1330,7 +1340,7 @@
       modalMeaningful = '바다 도감 열람';
       modalIsCore = true;
     } else if (this._isModalOpenById('neighbor-cheer-modal') || this._isModalOpenById('sanctuary-guestbook-modal')) {
-      modalState = '이웃 섬 방명록 열람 중';
+      modalState = '친구 해변 방명록 열람 중';
       modalStep = '방명록';
       modalMeaningful = '방명록 열람';
       modalIsCore = true;
@@ -2076,6 +2086,12 @@
         }
         break;
       }
+      case 'shell_state': {
+        if (msg.id && typeof this.handlers.onShellState === 'function') {
+          this.handlers.onShellState(msg);
+        }
+        break;
+      }
       case 'shell_likes_sync': {
         if (Array.isArray(msg.ids) && typeof this.handlers.onShellLikesSync === 'function') {
           this.handlers.onShellLikesSync(msg.ids);
@@ -2172,7 +2188,7 @@
       x: round2(p.x),
       y: round2(p.y),
       z: round2(p.z),
-      r: round2(p.r),
+      r: round2(wrapAngleRad(p.r)),
       mv: p.mv ? 1 : 0,
       uw: p.uw ? 1 : 0,
       sf: p.sf ? 1 : 0,
@@ -2188,7 +2204,7 @@
       fx: sw ? round2(p.fx) : 0,
       fy: sw ? round2(p.fy) : 0,
       fz: sw ? round2(p.fz) : 0,
-      fr: sw ? round2(p.fr) : 0,
+      fr: sw ? round2(wrapAngleRad(p.fr)) : 0,
       lt: Math.max(0, Math.min(31, Math.floor(Number(p.lt) || 0)))
     };
   };
@@ -2300,15 +2316,13 @@
       var dx = pose.x - prev.x;
       var dy = pose.y - prev.y;
       var dz = pose.z - prev.z;
-      var dr = Math.abs(pose.r - prev.r);
-      if (dr > Math.PI) dr = Math.abs(dr - Math.PI * 2);
+      var dr = Math.abs(wrapAngleRad(pose.r - prev.r));
       changed = dx * dx + dy * dy + dz * dz > 0.012 || dr > 0.08;
       if (!changed && pose.sw) {
         var dfx = pose.fx - (prev.fx || 0);
         var dfy = pose.fy - (prev.fy || 0);
         var dfz = pose.fz - (prev.fz || 0);
-        var dfr = Math.abs((pose.fr || 0) - (prev.fr || 0));
-        if (dfr > Math.PI) dfr = Math.abs(dfr - Math.PI * 2);
+        var dfr = Math.abs(wrapAngleRad((pose.fr || 0) - (prev.fr || 0)));
         changed = dfx * dfx + dfy * dfy + dfz * dfz > (isLiveSwimTogether ? 0.006 : 0.03) || dfr > 0.05;
       }
     }

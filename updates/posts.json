@@ -20,7 +20,7 @@
       "updates/2026-12-07/3.jpg"
     ],
     "action": {
-      "label": "물섬라이더 바로가기",
+      "label": "물섬 라이더 바로가기",
       "labelEn": "Play Mulseom Rider",
       "labelJa": "水島ライダーへ行く",
       "target": "rider"

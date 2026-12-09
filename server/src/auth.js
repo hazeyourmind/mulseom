@@ -368,12 +368,15 @@ export async function ensureSchema(env) {
         reply_anon_id TEXT NOT NULL DEFAULT '',
         reply_ip TEXT NOT NULL DEFAULT '',
         is_npc INTEGER NOT NULL DEFAULT 0,
+        is_public INTEGER NOT NULL DEFAULT 0,
         message TEXT NOT NULL DEFAULT '',
         thanked INTEGER NOT NULL DEFAULT 0,
         thanked_notified INTEGER NOT NULL DEFAULT 0,
         is_read INTEGER NOT NULL DEFAULT 0,
         hidden INTEGER NOT NULL DEFAULT 0,
         report_count INTEGER NOT NULL DEFAULT 0,
+        report_actors TEXT NOT NULL DEFAULT '[]',
+        report_reasons TEXT NOT NULL DEFAULT '[]',
         created_at INTEGER NOT NULL
       )`
     ),
@@ -448,6 +451,10 @@ export async function ensureSchema(env) {
     )
   ]).catch(() => {});
   await env.DB.prepare(`ALTER TABLE shell_letters_archive ADD COLUMN topic TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE shell_letter_replies ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE shell_letter_replies ADD COLUMN report_actors TEXT NOT NULL DEFAULT '[]'`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE shell_letter_replies ADD COLUMN report_reasons TEXT NOT NULL DEFAULT '[]'`).run().catch(() => {});
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_shell_replies_public ON shell_letter_replies (letter_id, is_public, hidden, thanked DESC, created_at DESC)`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN device_env TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE daily_visitors ADD COLUMN load_ms INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE users ADD COLUMN invite_code TEXT NOT NULL DEFAULT ''`).run().catch(() => {});
@@ -4405,12 +4412,106 @@ async function handleGetFortuneCard(request, env, cardId) {
 }
 
 // ---------------------------------------------------------------------------
-// [v525] 답장이 돌아오는 파도 조개편지 (72h 해변 유지 · 7일 보관 · 익명 답장 · 고마워요 · 우파 4h 안전망)
+// [v525/v777] 답장이 돌아오는 파도 조개편지 (72h 해변 유지 · 7일 보관 · 공개/귓속말 답장 · 3단계 진주 개화 · 주민 12h 안전망)
 // ---------------------------------------------------------------------------
 const SHELL_DRIFT_TTL_MS = 72 * 60 * 60 * 1000;
 const SHELL_INBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const SHELL_UPA_FALLBACK_MS = 4 * 60 * 60 * 1000;
+const SHELL_UPA_FALLBACK_MS = 12 * 60 * 60 * 1000;
 const SHELL_REPLY_COOLDOWN_MS = 15 * 1000;
+const SHELL_HUMAN_REPLY_LIMIT = 15;
+const VALID_SHELL_REPLY_REPORT_REASONS = new Set(['profanity', 'sexual', 'contact_ad', 'harassment_spam']);
+
+export function computePearlStageFromCounts(likes = 0, humanReplyCount = 0, hasThankedHumanReply = false) {
+  const safeLikes = Math.max(0, Math.floor(Number(likes) || 0));
+  const safeHumanReplies = Math.max(0, Math.floor(Number(humanReplyCount) || 0));
+  const warmthScore = safeLikes + safeHumanReplies * 2;
+  if (Boolean(hasThankedHumanReply) || warmthScore >= 5) return 2;
+  if (warmthScore >= 1) return 1;
+  return 0;
+}
+
+export async function computeShellPearlStateFromDb(env, letterId = '') {
+  if (!hasDb(env)) return null;
+  const cleanId = String(letterId || '').trim().slice(0, 64);
+  if (!cleanId) return null;
+  try {
+    await ensureSchema(env);
+    const letterRow = await env.DB.prepare(
+      `SELECT id, room, likes, hidden FROM shell_letters_archive WHERE id = ?1 LIMIT 1`
+    ).bind(cleanId).first();
+    if (!letterRow) return null;
+    const aggRow = await env.DB.prepare(
+      `SELECT COUNT(*) AS human_cnt,
+              COALESCE(SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END), 0) AS public_cnt,
+              COALESCE(MAX(CASE WHEN thanked = 1 THEN 1 ELSE 0 END), 0) AS has_thanked
+         FROM shell_letter_replies
+        WHERE letter_id = ?1
+          AND is_npc = 0
+          AND hidden = 0`
+    ).bind(cleanId).first();
+
+    const likes = Math.max(0, Math.floor(Number(letterRow.likes) || 0));
+    const humanReplyCount = Math.max(0, Math.floor(Number(aggRow && aggRow.human_cnt) || 0));
+    const publicReplyCount = Math.max(0, Math.floor(Number(aggRow && aggRow.public_cnt) || 0));
+    const hasThankedReply = Boolean(Number(aggRow && aggRow.has_thanked));
+    const warmthScore = likes + humanReplyCount * 2;
+    const pearlStage = computePearlStageFromCounts(likes, humanReplyCount, hasThankedReply);
+
+    return {
+      id: String(letterRow.id),
+      room: String(letterRow.room || 'island-1'),
+      hidden: Boolean(Number(letterRow.hidden)),
+      likes,
+      humanReplyCount,
+      publicReplyCount,
+      hasThankedReply,
+      warmthScore,
+      pearlStage
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function queryPublicShellRepliesInDb(env, letterId = '', actor = null, limit = 15) {
+  if (!hasDb(env)) return [];
+  const cleanId = String(letterId || '').trim().slice(0, 64);
+  if (!cleanId) return [];
+  const safeLimit = Math.max(1, Math.min(30, Math.floor(Number(limit) || 15)));
+  try {
+    const res = await env.DB.prepare(
+      `SELECT id, reply_author, reply_uid, reply_anon_id, message, thanked, created_at
+         FROM shell_letter_replies
+        WHERE letter_id = ?1
+          AND is_public = 1
+          AND is_npc = 0
+          AND hidden = 0
+        ORDER BY thanked DESC, created_at DESC
+        LIMIT ?2`
+    ).bind(cleanId, safeLimit).all();
+    const rows = Array.isArray(res && res.results) ? res.results : [];
+    const uid = actor && actor.uid ? String(actor.uid) : '';
+    const anonId = actor && actor.anonId ? String(actor.anonId) : '';
+    return rows.map(r => {
+      const rUid = String(r.reply_uid || '');
+      const rAnon = String(r.reply_anon_id || '');
+      const isMine = Boolean(
+        (uid && rUid && uid === rUid) ||
+        (!uid && !rUid && anonId && rAnon && anonId === rAnon)
+      );
+      return {
+        id: String(r.id || ''),
+        author: String(r.reply_author || '익명의 여행자'),
+        message: String(r.message || ''),
+        thanked: Boolean(Number(r.thanked)),
+        createdAt: Number(r.created_at) || 0,
+        isMine
+      };
+    });
+  } catch (e) {
+    return [];
+  }
+}
 const SHELL_WRITE_COOLDOWN_MS = 30 * 1000;
 const SHELL_WRITE_DAILY_LIMIT = 10;
 const SHELL_AI_DAILY_LIMIT = 400;
@@ -5036,7 +5137,9 @@ async function handleGetDriftShellLetters(request, env, cors) {
   const res = await env.DB.prepare(
     `SELECT a.id, a.author, a.topic, a.message, a.likes, a.created_at,
             (SELECT COUNT(*) FROM shell_letter_replies r WHERE r.letter_id = a.id AND r.hidden = 0) AS reply_count,
-            (SELECT COUNT(*) FROM shell_letter_replies rh WHERE rh.letter_id = a.id AND rh.is_npc = 0 AND rh.hidden = 0) AS human_reply_count
+            (SELECT COUNT(*) FROM shell_letter_replies rh WHERE rh.letter_id = a.id AND rh.is_npc = 0 AND rh.hidden = 0) AS human_reply_count,
+            (SELECT COUNT(*) FROM shell_letter_replies rp WHERE rp.letter_id = a.id AND rp.is_npc = 0 AND rp.is_public = 1 AND rp.hidden = 0) AS public_reply_count,
+            (SELECT COALESCE(MAX(rt.thanked), 0) FROM shell_letter_replies rt WHERE rt.letter_id = a.id AND rt.is_npc = 0 AND rt.hidden = 0) AS has_thanked_human
        FROM shell_letters_archive a
       WHERE a.hidden = 0
         AND a.room = ?5
@@ -5067,23 +5170,6 @@ async function handleGetDriftShellLetters(request, env, cors) {
     return 'ko';
   };
 
-  const rows = Array.isArray(res && res.results) ? res.results : [];
-  const sameLangZeroHuman = [];
-  const sameLangHasHuman = [];
-  const otherLangZeroHuman = [];
-  const otherLangHasHuman = [];
-
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    const rowLang = detectLetterLang(r.message);
-    const isSameLang = rowLang === preferLang;
-    const isZeroHuman = Number(r.human_reply_count) === 0;
-    if (isSameLang && isZeroHuman) sameLangZeroHuman.push(r);
-    else if (isSameLang) sameLangHasHuman.push(r);
-    else if (isZeroHuman) otherLangZeroHuman.push(r);
-    else otherLangHasHuman.push(r);
-  }
-
   const shuffle = arr => {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -5094,24 +5180,80 @@ async function handleGetDriftShellLetters(request, env, cors) {
     return arr;
   };
 
-  const prioritized = [
-    ...shuffle(sameLangZeroHuman),
-    ...shuffle(sameLangHasHuman),
-    ...shuffle(otherLangZeroHuman),
-    ...shuffle(otherLangHasHuman)
-  ];
-  const picked = prioritized.slice(0, 8).map(r => ({
-    id: r.id,
-    author: r.author || '익명',
-    topic: r.topic || '',
-    message: r.message || '',
-    likes: Math.max(0, Number(r.likes) || 0),
-    likedByMe: likedSet.has(String(r.id)),
-    createdAt: Number(r.created_at) || now,
-    expiresAt: (Number(r.created_at) || now) + SHELL_DRIFT_TTL_MS,
-    replyCount: Math.max(0, Number(r.reply_count) || 0),
-    humanReplyCount: Math.max(0, Number(r.human_reply_count) || 0)
-  }));
+  const rows = Array.isArray(res && res.results) ? res.results : [];
+  const sameZeroHuman = [];
+  const otherZeroHuman = [];
+  const sameHasPublic = [];
+  const otherHasPublic = [];
+  const samePrivateOnly = [];
+  const otherPrivateOnly = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const rowLang = detectLetterLang(r.message);
+    const isSameLang = rowLang === preferLang;
+    const humanCnt = Math.max(0, Number(r.human_reply_count) || 0);
+    const publicCnt = Math.max(0, Number(r.public_reply_count) || 0);
+    if (humanCnt === 0) {
+      if (isSameLang) sameZeroHuman.push(r);
+      else otherZeroHuman.push(r);
+    } else if (publicCnt >= 1) {
+      if (isSameLang) sameHasPublic.push(r);
+      else otherHasPublic.push(r);
+    } else {
+      if (isSameLang) samePrivateOnly.push(r);
+      else otherPrivateOnly.push(r);
+    }
+  }
+
+  // [v777] 파도 추천 8개 배분: 사람 답장 0개인 새 편지 5개 + 공개 답장 1개 이상인 진주 편지 3개 비율 혼합
+  const zeroPool = [...shuffle(sameZeroHuman), ...shuffle(otherZeroHuman)];
+  const pearlPool = [...shuffle(sameHasPublic), ...shuffle(otherHasPublic)];
+  const privatePool = [...shuffle(samePrivateOnly), ...shuffle(otherPrivateOnly)];
+
+  const selectedRows = [];
+  const takeZero = zeroPool.splice(0, 5);
+  const takePearl = pearlPool.splice(0, 3);
+  selectedRows.push(...takeZero, ...takePearl);
+
+  while (selectedRows.length < 8 && zeroPool.length > 0) {
+    selectedRows.push(zeroPool.shift());
+  }
+  while (selectedRows.length < 8 && pearlPool.length > 0) {
+    selectedRows.push(pearlPool.shift());
+  }
+  while (selectedRows.length < 8 && privatePool.length > 0) {
+    selectedRows.push(privatePool.shift());
+  }
+
+  const picked = await Promise.all(
+    selectedRows.slice(0, 8).map(async r => {
+      const likes = Math.max(0, Number(r.likes) || 0);
+      const humanReplyCount = Math.max(0, Number(r.human_reply_count) || 0);
+      const publicReplyCount = Math.max(0, Number(r.public_reply_count) || 0);
+      const hasThankedReply = Boolean(Number(r.has_thanked_human));
+      const pearlStage = computePearlStageFromCounts(likes, humanReplyCount, hasThankedReply);
+      const publicReplies = publicReplyCount > 0
+        ? await queryPublicShellRepliesInDb(env, String(r.id), actor, 15)
+        : [];
+      return {
+        id: r.id,
+        author: r.author || '익명',
+        topic: r.topic || '',
+        message: r.message || '',
+        likes,
+        likedByMe: likedSet.has(String(r.id)),
+        createdAt: Number(r.created_at) || now,
+        expiresAt: (Number(r.created_at) || now) + SHELL_DRIFT_TTL_MS,
+        replyCount: Math.max(0, Number(r.reply_count) || 0),
+        humanReplyCount,
+        publicReplyCount,
+        hasThankedReply,
+        pearlStage,
+        publicReplies
+      };
+    })
+  );
   return Response.json({ ok: true, room: cleanRoom, letters: picked, likedLetterIds }, { headers: cors });
 }
 
@@ -5174,7 +5316,7 @@ async function handleGetMyShellLetters(request, env, cors) {
   for (let i = 0; i < letterRows.length; i++) {
     const lr = letterRows[i];
     const repRes = await env.DB.prepare(
-      `SELECT id, letter_id, reply_author, is_npc, message, thanked, is_read, created_at
+      `SELECT id, letter_id, reply_author, is_npc, is_public, message, thanked, is_read, created_at
          FROM shell_letter_replies
         WHERE letter_id = ?1 AND hidden = 0
         ORDER BY created_at ASC
@@ -5182,7 +5324,7 @@ async function handleGetMyShellLetters(request, env, cors) {
     ).bind(lr.id).all();
     let repRows = Array.isArray(repRes && repRes.results) ? repRes.results : [];
 
-    // 4시간 경과 무답장 안전망 (개발계 ?force_npc=1 테스트 지원): 6인 주민 로테이션 + Workers AI 맞춤 답장 (하루 400건 상한)
+    // 12시간 경과 무답장 안전망 (개발계 ?force_npc=1 테스트 지원): 6인 주민 로테이션 + Workers AI 맞춤 답장 (하루 400건 상한, 항상 비공개 is_public = 0)
     const createdAt = Number(lr.created_at) || now;
     if (repRows.length === 0 && (forceNpc || (now - createdAt) >= SHELL_UPA_FALLBACK_MS)) {
       const msgStr = String(lr.message || '');
@@ -5226,11 +5368,11 @@ async function handleGetMyShellLetters(request, env, cors) {
       try {
         await env.DB.prepare(
           `INSERT OR IGNORE INTO shell_letter_replies
-             (id, letter_id, reply_author, reply_uid, reply_anon_id, reply_ip, is_npc, message, thanked, thanked_notified, is_read, hidden, report_count, created_at)
-           VALUES (?1, ?2, ?3, '', '', '', 1, ?4, 0, 0, 0, 0, 0, ?5)`
+             (id, letter_id, reply_author, reply_uid, reply_anon_id, reply_ip, is_npc, is_public, message, thanked, thanked_notified, is_read, hidden, report_count, created_at)
+           VALUES (?1, ?2, ?3, '', '', '', 1, 0, ?4, 0, 0, 0, 0, 0, ?5)`
         ).bind(npcReplyId, lr.id, npcPick.author, npcPick.message, npcCreatedAt).run();
         const recheck = await env.DB.prepare(
-          `SELECT id, letter_id, reply_author, is_npc, message, thanked, is_read, created_at
+          `SELECT id, letter_id, reply_author, is_npc, is_public, message, thanked, is_read, created_at
              FROM shell_letter_replies
             WHERE letter_id = ?1 AND hidden = 0
             ORDER BY created_at ASC
@@ -5240,27 +5382,45 @@ async function handleGetMyShellLetters(request, env, cors) {
       } catch (e) {}
     }
 
+    let humanReplyCount = 0;
+    let publicReplyCount = 0;
+    let hasThankedHuman = false;
     const mappedReplies = repRows.map(rr => {
       const isRead = Boolean(Number(rr.is_read));
+      const isNpc = Boolean(Number(rr.is_npc));
+      const isPublic = !isNpc && Boolean(Number(rr.is_public));
+      const thanked = Boolean(Number(rr.thanked));
       if (!isRead) unreadReplyCount += 1;
+      if (!isNpc) {
+        humanReplyCount += 1;
+        if (isPublic) publicReplyCount += 1;
+        if (thanked) hasThankedHuman = true;
+      }
       return {
         id: rr.id,
         letterId: rr.letter_id,
         author: rr.reply_author || '익명의 여행자',
-        isNpc: Boolean(Number(rr.is_npc)),
+        isNpc,
+        isPublic,
         message: rr.message || '',
-        thanked: Boolean(Number(rr.thanked)),
+        thanked,
         isRead,
         createdAt: Number(rr.created_at) || now
       };
     });
+
+    const letterLikes = Math.max(0, Number(lr.likes) || 0);
+    const pearlStage = computePearlStageFromCounts(letterLikes, humanReplyCount, hasThankedHuman);
 
     letters.push({
       id: lr.id,
       author: lr.author || '익명',
       topic: lr.topic || '',
       message: lr.message || '',
-      likes: Math.max(0, Number(lr.likes) || 0),
+      likes: letterLikes,
+      humanReplyCount,
+      publicReplyCount,
+      pearlStage,
       createdAt,
       expiresAt: createdAt + SHELL_DRIFT_TTL_MS,
       replies: mappedReplies
@@ -5322,7 +5482,67 @@ async function handleGetMyShellLetters(request, env, cors) {
   return Response.json(payload, { headers: cors });
 }
 
-async function handlePostShellLetterReply(request, env, cors, letterId) {
+async function handleGetShellLetterPublicReplies(request, env, cors, letterId) {
+  const cleanLetterId = String(letterId || '').trim().slice(0, 64);
+  if (!cleanLetterId) {
+    return Response.json({ ok: false, error: 'invalid_letter' }, { status: 400, headers: cors });
+  }
+  if (!hasDb(env)) {
+    return Response.json({
+      ok: true,
+      letterId: cleanLetterId,
+      isOwner: false,
+      likes: 0,
+      likedByMe: false,
+      humanReplyCount: 0,
+      publicReplyCount: 0,
+      hasThankedReply: false,
+      pearlStage: 0,
+      publicReplies: []
+    }, { headers: cors });
+  }
+  await ensureSchema(env);
+  const actor = await resolveShellActor(request, env);
+  const letterRow = await env.DB.prepare(
+    `SELECT id, room, author_uid, author_anon_id, likes, hidden
+       FROM shell_letters_archive
+      WHERE id = ?1 LIMIT 1`
+  ).bind(cleanLetterId).first();
+  if (!letterRow || Number(letterRow.hidden) === 1) {
+    return Response.json({ ok: false, error: 'letter_not_found' }, { status: 404, headers: cors });
+  }
+
+  const [pearlState, publicReplies, likedIds] = await Promise.all([
+    computeShellPearlStateFromDb(env, cleanLetterId),
+    queryPublicShellRepliesInDb(env, cleanLetterId, actor, SHELL_HUMAN_REPLY_LIMIT),
+    queryActorLikedLetterIds(env, actor)
+  ]);
+
+  const isOwner = Boolean(actor && isSameShellAuthor(letterRow, actor));
+  const likedByMe = Array.isArray(likedIds) && likedIds.includes(cleanLetterId);
+  const safeState = pearlState || {
+    likes: Math.max(0, Number(letterRow.likes) || 0),
+    humanReplyCount: 0,
+    publicReplyCount: publicReplies.length,
+    hasThankedReply: false,
+    pearlStage: computePearlStageFromCounts(letterRow.likes, 0, false)
+  };
+
+  return Response.json({
+    ok: true,
+    letterId: cleanLetterId,
+    isOwner,
+    likes: safeState.likes,
+    likedByMe,
+    humanReplyCount: safeState.humanReplyCount,
+    publicReplyCount: safeState.publicReplyCount,
+    hasThankedReply: safeState.hasThankedReply,
+    pearlStage: safeState.pearlStage,
+    publicReplies
+  }, { headers: cors });
+}
+
+async function handlePostShellLetterReply(request, env, cors, letterId, helpers = {}) {
   if (!hasDb(env)) return Response.json({ ok: false, error: 'db_unavailable' }, { status: 503, headers: cors });
   const actor = await resolveShellActor(request, env);
   if (!actor) return Response.json({ ok: false, error: 'missing_actor' }, { status: 400, headers: cors });
@@ -5351,7 +5571,7 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
   const since7d = now - SHELL_INBOX_TTL_MS;
 
   const letter = await env.DB.prepare(
-    `SELECT id, author_uid, author_anon_id, hidden, created_at
+    `SELECT id, room, author_uid, author_anon_id, hidden, created_at
        FROM shell_letters_archive
       WHERE id = ?1 LIMIT 1`
   ).bind(cleanLetterId).first();
@@ -5376,7 +5596,7 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
   const cntRow = await env.DB.prepare(
     `SELECT COUNT(*) AS cnt FROM shell_letter_replies WHERE letter_id = ?1 AND is_npc = 0 AND hidden = 0`
   ).bind(cleanLetterId).first();
-  if (Number(cntRow && cntRow.cnt) >= 10) {
+  if (Number(cntRow && cntRow.cnt) >= SHELL_HUMAN_REPLY_LIMIT) {
     return Response.json({ ok: false, error: 'reply_limit', reason: '이 편지에는 이미 따뜻한 답장이 가득해요.' }, { status: 400, headers: cors });
   }
 
@@ -5394,14 +5614,20 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
   const rawAuthor = String((body && (body.authorName || body.author)) || actor.userName || '').trim();
   const cleanAuthor = rawAuthor ? filterName(rawAuthor, '익명의 여행자', 16) : '익명의 여행자';
   const replyId = `sr_${now.toString(36)}_${generateFortuneCardId()}`.slice(0, 48);
+  const isPublic = (body && (body.isPublic === false || body.isPublic === 0 || body.is_public === 0)) ? 0 : 1;
 
   await env.DB.prepare(
     `INSERT INTO shell_letter_replies
-       (id, letter_id, reply_author, reply_uid, reply_anon_id, reply_ip, is_npc, message, thanked, thanked_notified, is_read, hidden, report_count, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, 0, 0, 0, 0, 0, ?8)`
-  ).bind(replyId, cleanLetterId, cleanAuthor, actor.uid, actor.anonId, actor.ip, validation.text, now).run();
+       (id, letter_id, reply_author, reply_uid, reply_anon_id, reply_ip, is_npc, is_public, message, thanked, thanked_notified, is_read, hidden, report_count, report_actors, report_reasons, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, 0, 0, 0, 0, 0, '[]', '[]', ?9)`
+  ).bind(replyId, cleanLetterId, cleanAuthor, actor.uid, actor.anonId, actor.ip, isPublic, validation.text, now).run();
 
   recordFeatureUsageInDb(env, 'shell_reply', actor).catch(() => {});
+
+  const shellState = await computeShellPearlStateFromDb(env, cleanLetterId);
+  if (shellState && helpers && typeof helpers.syncRoomShellPearlState === 'function') {
+    await helpers.syncRoomShellPearlState(shellState.room, shellState).catch(() => {});
+  }
 
   return Response.json(
     {
@@ -5411,17 +5637,20 @@ async function handlePostShellLetterReply(request, env, cors, letterId) {
         letterId: cleanLetterId,
         author: cleanAuthor,
         isNpc: false,
+        isPublic: Boolean(isPublic),
         message: validation.text,
         thanked: false,
         isRead: false,
+        isMine: true,
         createdAt: now
-      }
+      },
+      shellState: shellState || null
     },
     { headers: cors }
   );
 }
 
-async function handleLikeShellLetter(request, env, cors, letterId) {
+async function handleLikeShellLetter(request, env, cors, letterId, helpers = {}) {
   if (!hasDb(env)) return Response.json({ ok: false, error: 'db_unavailable' }, { status: 503, headers: cors });
   const actor = await resolveShellActor(request, env);
   if (!actor) return Response.json({ ok: false, error: 'missing_actor' }, { status: 400, headers: cors });
@@ -5445,10 +5674,20 @@ async function handleLikeShellLetter(request, env, cors, letterId) {
   if (!result) {
     return Response.json({ ok: false, error: 'letter_not_found' }, { status: 404, headers: cors });
   }
-  return Response.json(result, { headers: cors });
+  const shellState = await computeShellPearlStateFromDb(env, cleanLetterId);
+  if (shellState && helpers && typeof helpers.syncRoomShellPearlState === 'function') {
+    await helpers.syncRoomShellPearlState(shellState.room, shellState).catch(() => {});
+  }
+  return Response.json({
+    ...result,
+    humanReplyCount: shellState ? shellState.humanReplyCount : 0,
+    publicReplyCount: shellState ? shellState.publicReplyCount : 0,
+    pearlStage: shellState ? shellState.pearlStage : computePearlStageFromCounts(result.likes, 0, false),
+    shellState: shellState || null
+  }, { headers: cors });
 }
 
-async function handleThankShellReply(request, env, cors, replyId) {
+async function handleThankShellReply(request, env, cors, replyId, helpers = {}) {
   if (!hasDb(env)) return Response.json({ ok: false, error: 'db_unavailable' }, { status: 503, headers: cors });
   const actor = await resolveShellActor(request, env);
   if (!actor) return Response.json({ ok: false, error: 'missing_actor' }, { status: 400, headers: cors });
@@ -5457,7 +5696,7 @@ async function handleThankShellReply(request, env, cors, replyId) {
 
   await ensureSchema(env);
   const row = await env.DB.prepare(
-    `SELECT r.id, a.author_uid, a.author_anon_id
+    `SELECT r.id, r.letter_id, r.is_npc, a.author_uid, a.author_anon_id
        FROM shell_letter_replies r
        JOIN shell_letters_archive a ON a.id = r.letter_id
       WHERE r.id = ?1 LIMIT 1`
@@ -5467,10 +5706,14 @@ async function handleThankShellReply(request, env, cors, replyId) {
     return Response.json({ ok: false, error: 'forbidden' }, { status: 403, headers: cors });
   }
   await env.DB.prepare(`UPDATE shell_letter_replies SET thanked = 1 WHERE id = ?1`).bind(cleanReplyId).run();
-  return Response.json({ ok: true }, { headers: cors });
+  const shellState = await computeShellPearlStateFromDb(env, String(row.letter_id || ''));
+  if (shellState && helpers && typeof helpers.syncRoomShellPearlState === 'function') {
+    await helpers.syncRoomShellPearlState(shellState.room, shellState).catch(() => {});
+  }
+  return Response.json({ ok: true, shellState: shellState || null }, { headers: cors });
 }
 
-async function handleReportShellReply(request, env, cors, replyId) {
+async function handlePrivatizeShellReply(request, env, cors, replyId, helpers = {}) {
   if (!hasDb(env)) return Response.json({ ok: false, error: 'db_unavailable' }, { status: 503, headers: cors });
   const actor = await resolveShellActor(request, env);
   if (!actor) return Response.json({ ok: false, error: 'missing_actor' }, { status: 400, headers: cors });
@@ -5478,10 +5721,116 @@ async function handleReportShellReply(request, env, cors, replyId) {
   if (!cleanReplyId) return Response.json({ ok: false, error: 'invalid_reply' }, { status: 400, headers: cors });
 
   await ensureSchema(env);
+  const row = await env.DB.prepare(
+    `SELECT r.id, r.letter_id, a.author_uid, a.author_anon_id
+       FROM shell_letter_replies r
+       JOIN shell_letters_archive a ON a.id = r.letter_id
+      WHERE r.id = ?1 LIMIT 1`
+  ).bind(cleanReplyId).first();
+  if (!row) return Response.json({ ok: false, error: 'not_found' }, { status: 404, headers: cors });
+  if (!isSameShellAuthor(row, actor)) {
+    return Response.json({ ok: false, error: 'forbidden' }, { status: 403, headers: cors });
+  }
+
+  await env.DB.prepare(`UPDATE shell_letter_replies SET is_public = 0 WHERE id = ?1`).bind(cleanReplyId).run();
+  const shellState = await computeShellPearlStateFromDb(env, String(row.letter_id || ''));
+  if (shellState && helpers && typeof helpers.syncRoomShellPearlState === 'function') {
+    await helpers.syncRoomShellPearlState(shellState.room, shellState).catch(() => {});
+  }
+  return Response.json({
+    ok: true,
+    replyId: cleanReplyId,
+    letterId: String(row.letter_id || ''),
+    isPublic: false,
+    shellState: shellState || null
+  }, { headers: cors });
+}
+
+async function handleReportShellReply(request, env, cors, replyId, helpers = {}) {
+  if (!hasDb(env)) return Response.json({ ok: false, error: 'db_unavailable' }, { status: 503, headers: cors });
+  const actor = await resolveShellActor(request, env);
+  if (!actor) return Response.json({ ok: false, error: 'missing_actor' }, { status: 400, headers: cors });
+  const cleanReplyId = String(replyId || '').trim().slice(0, 64);
+  if (!cleanReplyId) return Response.json({ ok: false, error: 'invalid_reply' }, { status: 400, headers: cors });
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch (e) {}
+  const rawReason = String((body && body.reason) || '').trim();
+  const cleanReason = VALID_SHELL_REPLY_REPORT_REASONS.has(rawReason) ? rawReason : 'profanity';
+
+  await ensureSchema(env);
+  const row = await env.DB.prepare(
+    `SELECT r.id, r.letter_id, r.hidden, r.report_count, r.report_actors, r.report_reasons,
+            a.author_uid, a.author_anon_id
+       FROM shell_letter_replies r
+       LEFT JOIN shell_letters_archive a ON a.id = r.letter_id
+      WHERE r.id = ?1 LIMIT 1`
+  ).bind(cleanReplyId).first();
+  if (!row) return Response.json({ ok: false, error: 'not_found' }, { status: 404, headers: cors });
+
+  const reporterKey = actor.uid
+    ? `uid_${actor.uid}`
+    : (actor.anonId ? `anon_${actor.anonId}` : (actor.ip ? `ip_${actor.ip}` : 'anon_unknown'));
+
+  let actors = [];
+  let reasons = [];
+  try {
+    const parsedA = JSON.parse(String(row.report_actors || '[]'));
+    if (Array.isArray(parsedA)) actors = parsedA.map(x => String(x || '')).filter(Boolean);
+  } catch (e) {}
+  try {
+    const parsedR = JSON.parse(String(row.report_reasons || '[]'));
+    if (Array.isArray(parsedR)) reasons = parsedR.map(x => String(x || '')).filter(Boolean);
+  } catch (e) {}
+
+  if (reporterKey && !actors.includes(reporterKey)) {
+    actors.push(reporterKey);
+  }
+  if (cleanReason && !reasons.includes(cleanReason)) {
+    reasons.push(cleanReason);
+  }
+
+  const isLetterOwner = Boolean(row.author_uid || row.author_anon_id) && isSameShellAuthor(row, actor);
+  const nextReportCount = Math.max(actors.length, Math.max(0, Number(row.report_count) || 0));
+  // [v777] 제3자 공개 답장 신고는 서로 다른 신고자 2건 이상 도달 시 자동 숨김(hidden = 1) 및 진주 단계 재계산
+  // (원글 주인이 본인 편지함에서 직접 악성 답장을 신고한 경우에는 즉시 숨김)
+  const prevHidden = Number(row.hidden) === 1;
+  const nextHidden = (prevHidden || isLetterOwner || actors.length >= 2) ? 1 : 0;
+
   await env.DB.prepare(
-    `UPDATE shell_letter_replies SET report_count = report_count + 1, hidden = 1 WHERE id = ?1`
-  ).bind(cleanReplyId).run();
-  return Response.json({ ok: true }, { headers: cors });
+    `UPDATE shell_letter_replies
+        SET report_count = ?1,
+            report_actors = ?2,
+            report_reasons = ?3,
+            hidden = ?4
+      WHERE id = ?5`
+  ).bind(
+    nextReportCount,
+    JSON.stringify(actors).slice(0, 600),
+    JSON.stringify(reasons).slice(0, 300),
+    nextHidden,
+    cleanReplyId
+  ).run();
+
+  let shellState = null;
+  if (row.letter_id) {
+    shellState = await computeShellPearlStateFromDb(env, String(row.letter_id));
+    if ((!prevHidden && nextHidden === 1) && shellState && helpers && typeof helpers.syncRoomShellPearlState === 'function') {
+      await helpers.syncRoomShellPearlState(shellState.room, shellState).catch(() => {});
+    }
+  }
+
+  return Response.json({
+    ok: true,
+    replyId: cleanReplyId,
+    letterId: String(row.letter_id || ''),
+    reason: cleanReason,
+    reportCount: nextReportCount,
+    autoHidden: nextHidden === 1,
+    shellState
+  }, { headers: cors });
 }
 
 async function handleMarkReadShellReplies(request, env, cors) {
@@ -6297,21 +6646,29 @@ export async function handleAuthRoutes(request, env, helpers) {
       if (path === '/api/shell-letters/mark-read' && request.method === 'POST') {
         return handleMarkReadShellReplies(request, env, cors);
       }
+      const mRepliesList = /^\/api\/shell-letters\/([^/]+)\/replies$/.exec(path);
+      if (mRepliesList && request.method === 'GET') {
+        return handleGetShellLetterPublicReplies(request, env, cors, decodeURIComponent(mRepliesList[1]));
+      }
       const mLike = /^\/api\/shell-letters\/([^/]+)\/like$/.exec(path);
       if (mLike && request.method === 'POST') {
-        return handleLikeShellLetter(request, env, cors, decodeURIComponent(mLike[1]));
+        return handleLikeShellLetter(request, env, cors, decodeURIComponent(mLike[1]), helpers);
       }
       const mReply = /^\/api\/shell-letters\/([^/]+)\/reply$/.exec(path);
       if (mReply && request.method === 'POST') {
-        return handlePostShellLetterReply(request, env, cors, decodeURIComponent(mReply[1]));
+        return handlePostShellLetterReply(request, env, cors, decodeURIComponent(mReply[1]), helpers);
       }
       const mThank = /^\/api\/shell-letters\/replies\/([^/]+)\/thank$/.exec(path);
       if (mThank && request.method === 'POST') {
-        return handleThankShellReply(request, env, cors, decodeURIComponent(mThank[1]));
+        return handleThankShellReply(request, env, cors, decodeURIComponent(mThank[1]), helpers);
+      }
+      const mPrivatize = /^\/api\/shell-letters\/replies\/([^/]+)\/privatize$/.exec(path);
+      if (mPrivatize && request.method === 'POST') {
+        return handlePrivatizeShellReply(request, env, cors, decodeURIComponent(mPrivatize[1]), helpers);
       }
       const mReport = /^\/api\/shell-letters\/replies\/([^/]+)\/report$/.exec(path);
       if (mReport && request.method === 'POST') {
-        return handleReportShellReply(request, env, cors, decodeURIComponent(mReport[1]));
+        return handleReportShellReply(request, env, cors, decodeURIComponent(mReport[1]), helpers);
       }
       return Response.json({ ok: false, error: 'not_found' }, { status: 404, headers: cors });
     }

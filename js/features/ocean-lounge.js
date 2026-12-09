@@ -1764,6 +1764,9 @@
           '',
           3000
         );
+        if (typeof app.handleGuestMinigameRoundEnd === 'function') {
+          app.handleGuestMinigameRoundEnd('skip', finalCombo);
+        }
       }
 
       if (this.activeStatusText && this.isSeatedInLounge()) {

@@ -16,7 +16,7 @@
   const RETURN_GAP_MS = 6 * 3600 * 1000;
   const PWA_COOLDOWN_MS = 7 * 86400 * 1000;
   const PWA_MAX_PROMPTS = 3;
-  const PWA_LAUNCH_REWARD = 20;
+  const PWA_LAUNCH_REWARD = 50;
   const SAVE_SHEET_MAX_PROMPTS = 4;
 
   let app = null;
@@ -772,9 +772,12 @@
     save();
 
     const name = esc(fishName(fish || pickMainFish()));
+    const fixJosa = (window.Game && typeof window.Game.fixKoreanJosa === 'function')
+      ? window.Game.fixKoreanJosa
+      : (s => s);
     const title = reason === 'hatch'
       ? T(
-          `방금 태어난 ${name}을(를) 잃어버리지 않게, 3초 만에 저장해 둘까요?`,
+          fixJosa(`방금 태어난 ${name}을(를) 잃어버리지 않게, 3초 만에 저장해 둘까요?`),
           `Save newborn ${name} in 3 seconds so you don't lose them?`,
           `生まれたばかりの${name}がいなくならないよう、3秒で保存しておきませんか？`
         )
@@ -856,6 +859,10 @@
     const lastAt = Number(state.pwaPromptAt) || 0;
     if (count >= PWA_MAX_PROMPTS) return false;
     if (lastAt && Date.now() - lastAt < PWA_COOLDOWN_MS) return false;
+    try {
+      const stayPromptAt = Number(localStorage.getItem('mulseom_pwa_stay3m_prompt_at_v1')) || 0;
+      if (stayPromptAt && Date.now() - stayPromptAt < PWA_COOLDOWN_MS) return false;
+    } catch (e) {}
     return Boolean(window.Game.PwaInstall && typeof window.Game.PwaInstall.openOrInstall === 'function');
   }
 
@@ -868,6 +875,9 @@
     save();
 
     const name = esc(fishName(fish));
+    const fixJosaPwa = (window.Game && typeof window.Game.fixKoreanJosa === 'function')
+      ? window.Game.fixKoreanJosa
+      : (s => s);
     const title = reason === 'shell'
       ? T(
           '파도에서 답장이 오면 바로 확인할 수 있게, 홈 화면에 물섬을 꺼내둘까요?',
@@ -875,7 +885,7 @@
           '波からお返事が届いたらすぐ見られるよう、ホーム画面に水の島を追加しませんか？'
         )
       : T(
-          `내일 ${name}이(가) 들려줄 이야기, 아이콘 한 번으로 바로 들으러 와요`,
+          fixJosaPwa(`내일 ${name}이(가) 들려줄 이야기, 아이콘 한 번으로 바로 들으러 와요`),
           `Hear what ${name} says tomorrow with one tap from your home screen`,
           `明日${name}が話してくれる物語を、ホーム画面からワンタップで聴きに来ましょう`
         );
@@ -1043,34 +1053,16 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 홈 화면 아이콘(?source=pwa) 첫 입장 선물
+  // 홈 화면 아이콘(?source=pwa · standalone) 첫 입장 선물 — PwaInstall 50개 보너스 모듈로 일원화
   // ---------------------------------------------------------------------------
   function handlePwaLaunch() {
     let fromPwa = false;
     try { fromPwa = new URLSearchParams(window.location.search || '').get('source') === 'pwa' || isStandalone(); } catch (e) {}
     if (!fromPwa) return;
     metric('pwa_launch');
-    if (state.pwaLaunchRewarded) return;
-    state.pwaLaunchRewarded = Date.now();
-    save();
-    runAfterEnter(() => {
-      try {
-        if (typeof app.addTreasure === 'function') app.addTreasure('starsand', PWA_LAUNCH_REWARD);
-        app.showToast(
-          '',
-          T(
-            `홈 화면 바다 입장 선물: 별모래 +${PWA_LAUNCH_REWARD}`,
-            `Home screen welcome gift: +${PWA_LAUNCH_REWARD} Starsand`,
-            `ホーム画面からの海入場プレゼント: 星の砂 +${PWA_LAUNCH_REWARD}`
-          ),
-          T(
-            '이제 아이콘 한 번으로 바로 바다에 올 수 있어요',
-            'Now you can dive in with a single tap',
-            'これからはアイコンひとつですぐ海へ来られます'
-          )
-        );
-      } catch (e) {}
-    }, 1400);
+    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.checkStandaloneLaunchBonus === 'function') {
+      window.Game.PwaInstall.checkStandaloneLaunchBonus();
+    }
   }
 
   function markVisitNow() {

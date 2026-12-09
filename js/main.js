@@ -433,7 +433,7 @@ const OCEAN_MOODS = [
   {
     id: 'day',
     icon: '🌤️',
-    label: '윤슬낮',
+    label: '윤슬 낮',
     sky: '#78d2e6',
     under: '#239ab8',
     hemiSky: '#dcf2fa',
@@ -1306,7 +1306,11 @@ class OceanMetaverseApp {
     this.unlockedFishItems = Array.isArray(this.savedProfile && this.savedProfile.unlockedFishItems)
       ? this.savedProfile.unlockedFishItems.filter(id => typeof id === 'string')
       : [];
-    const localBookCache = this._loadBookMilestoneCache();
+    const isGuestBoot = !this.savedProfile;
+    if (isGuestBoot) {
+      try { localStorage.removeItem('mulseom_book_milestones_v1'); } catch (e) {}
+    }
+    const localBookCache = isGuestBoot ? { claimed: [], equipped: '' } : this._loadBookMilestoneCache();
     this.claimedBookMilestones = Array.isArray(this.savedProfile && this.savedProfile.claimedBookMilestones)
       ? this.savedProfile.claimedBookMilestones.filter(id => typeof id === 'string')
       : localBookCache.claimed;
@@ -1506,6 +1510,8 @@ class OceanMetaverseApp {
     }
     this._setupWorldAndEntities();
     this._syncKoreaTimeMood(true);
+    this._pwaInstallBonusClaimed = Boolean(this.savedProfile && this.savedProfile.pwaInstallBonusClaimed);
+    this._pwaInstallBonusGrantedInGuestMemory = false;
     this._applyRestoredProgress();
     this._setupAccountAndPresenceUI();
     this._setupRealtimeMultiplayer();
@@ -1611,7 +1617,11 @@ class OceanMetaverseApp {
       window.Game.MulseomRider.init(this);
     }
     this._initMinigameTop5HudDOM();
-    this.fetchMinigameLeaderboards();
+    this.fetchMinigameLeaderboards().then(() => {
+      if (this.isLoggedInAccount()) {
+        this._flushPendingGuestRecordsAfterLogin();
+      }
+    });
     // [v6.15] 정기 바다의 기적 활성 시간대인 경우에만 900ms에 즉시 빌드하고, 평시에는 시네마틱 하강 완료 이후로 순차 분산 빌드
     const activeMiracleWinOnBoot = (typeof this._getCurrentScheduledMiracleWindow === 'function')
       ? this._getCurrentScheduledMiracleWindow()
@@ -1763,6 +1773,15 @@ class OceanMetaverseApp {
       }, 650);
     }
 
+    if (this.activeSpace === 'public' && !hasInviteOnBoot && !hasUpaBootIntent && !hasShellBootIntent && !this._bootedToUpaDirect) {
+      runWhenEntered(() => {
+        this._initFirstActionIdleGuide();
+      }, 60);
+      runWhenEntered(() => {
+        this._showFirstActionIdleGuide();
+      }, 5000);
+    }
+
     if (!hasInviteOnBoot && (this.isReturningAccountOnBoot || this._bootedIntoPublicAsReturning || hasAnyCustomFishOnBoot) && !this.isWardrobeOpen) {
       runWhenEntered(() => {
         if (typeof this._tryOpenWelcomeBriefModal === 'function') {
@@ -1789,14 +1808,11 @@ class OceanMetaverseApp {
 
     // 2. 우측 세로 메뉴(#right-rail): 기본 4개(프로필·꾸미기·장소·도감) + '더보기' 버튼만 노출
     const rightRail = document.getElementById('right-rail');
-    const railFoldBtn = document.getElementById('rail-fold-btn');
-    const railFoldLabel = document.getElementById('rail-fold-label');
     if (rightRail) {
       rightRail.classList.remove('collapsed');
       rightRail.classList.remove('rail-expanded');
     }
-    if (railFoldBtn) railFoldBtn.setAttribute('aria-expanded', 'false');
-    if (railFoldLabel) railFoldLabel.textContent = mulseomT('hud.rail_more', null, '더보기');
+    this._syncRightRailFoldUI();
 
     if (typeof this._renderLivePresenceCounts === 'function') {
       this._renderLivePresenceCounts();
@@ -2171,6 +2187,11 @@ class OceanMetaverseApp {
             earnedCount: Math.max(0, Math.min(30, Math.floor(Number(this.chillTimerDailyReward.earnedCount) || 0)))
           }
         : ((this.savedProfile && this.savedProfile.chillTimerDailyReward) || null),
+      pwaInstallBonusClaimed: Boolean(
+        this._pwaInstallBonusClaimed ||
+        (this.savedProfile && this.savedProfile.pwaInstallBonusClaimed)
+      ),
+      pwaInstallBonusInCarry: Boolean(this._pwaInstallBonusGrantedInGuestMemory),
       updatedAt: Date.now()
     };
   }
@@ -2311,6 +2332,10 @@ class OceanMetaverseApp {
         topic: String(s.topic || ''),
         ownerScopeKey: String(s.ownerScopeKey || ''),
         likes: Math.max(0, Math.floor(Number(s.likes) || 0)),
+        humanReplyCount: Math.max(0, Math.floor(Number(s.humanReplyCount) || 0)),
+        publicReplyCount: Math.max(0, Math.floor(Number(s.publicReplyCount) || 0)),
+        hasThankedReply: Boolean(s.hasThankedReply),
+        pearlStage: Math.max(0, Math.min(2, Math.floor(Number(s.pearlStage) || 0))),
         isRead: Boolean(s.isRead),
         createdAt: Number(s.createdAt) || nowMs,
         expiresAt: Number(s.expiresAt) || (nowMs + ttlMs)
@@ -2359,6 +2384,10 @@ class OceanMetaverseApp {
               topic: String(sh.topic || ''),
               ownerScopeKey,
               likes: Math.max(0, Math.floor(Number(sh.likes) || 0)),
+              humanReplyCount: Math.max(0, Math.floor(Number(sh.humanReplyCount) || 0)),
+              publicReplyCount: Math.max(0, Math.floor(Number(sh.publicReplyCount) || 0)),
+              hasThankedReply: Boolean(sh.hasThankedReply),
+              pearlStage: Number.isFinite(Number(sh.pearlStage)) ? Math.max(0, Math.min(2, Math.floor(Number(sh.pearlStage)))) : undefined,
               isRead: Boolean(sh.isRead),
               createdAt,
               expiresAt,
@@ -2797,6 +2826,8 @@ class OceanMetaverseApp {
       }
     };
 
+    this._pwaInstallBonusClaimed = Boolean(profile.pwaInstallBonusClaimed);
+    this._pwaInstallBonusGrantedInGuestMemory = false;
     this._applyRestoredProgress();
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
@@ -2890,6 +2921,8 @@ class OceanMetaverseApp {
 
   resetToGuestDefaults() {
     this.savedProfile = null;
+    this._pwaInstallBonusClaimed = false;
+    this._pwaInstallBonusGrantedInGuestMemory = false;
     this._mySavedSanctuaryDecorsBackup = null;
     this._movingSanctuaryShellEntry = null;
     this._clearPastLifeEggHint();
@@ -3104,7 +3137,52 @@ class OceanMetaverseApp {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   }
 
+  _wrapAngleRad(rad) {
+    const v = Number(rad);
+    if (!Number.isFinite(v)) return 0;
+    const twoPi = Math.PI * 2;
+    let r = ((v + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+    if (r <= -Math.PI && v > 0) r = Math.PI;
+    return r;
+  }
+
+  _updateDynamicCrowdPixelRatio(dt, rawTickDtMs, modalThrottleMs = 0) {
+    if (!this.renderer || this.isMulseomRiderOpen || this.isEcoMode || this.isRecordingVideo) return;
+    if (modalThrottleMs <= 0 && rawTickDtMs > 2 && rawTickDtMs < 120) {
+      this._avgFrameDtMs = this._avgFrameDtMs
+        ? (this._avgFrameDtMs * 0.92 + rawTickDtMs * 0.08)
+        : rawTickDtMs;
+    }
+    this._dynDprCheckAcc = (this._dynDprCheckAcc || 0) + dt;
+    if (this._dynDprCheckAcc < 1.5) return;
+    this._dynDprCheckAcc = 0;
+
+    const baseDpr = this._baseMaxDpr || 1.5;
+    const curDpr = this._adaptiveDpr || baseDpr;
+    const crowd = this._sameSpaceRemotePeerCount || 0;
+    const avgMs = this._avgFrameDtMs || 16.6;
+
+    let desiredDpr = curDpr;
+    if (crowd >= 20 || avgMs > 30) {
+      desiredDpr = Math.min(baseDpr, 1.05);
+    } else if (crowd >= 10 || avgMs > 23) {
+      desiredDpr = Math.min(baseDpr, 1.25);
+    } else if (avgMs <= 18) {
+      desiredDpr = Math.min(baseDpr, curDpr + 0.15);
+    }
+    desiredDpr = Math.round(desiredDpr * 100) / 100;
+
+    if (Math.abs(desiredDpr - curDpr) >= 0.05) {
+      this._adaptiveDpr = desiredDpr;
+      this.renderer.setPixelRatio(this._adaptiveDpr);
+      const w = window.innerWidth || 1024;
+      const h = Math.max(1, window.innerHeight || 768);
+      this.renderer.setSize(w, h, false);
+    }
+  }
+
   _updateCameraProjection() {
+    if (this.isMulseomRiderOpen) return;
     const w = window.innerWidth || 1024;
     const h = Math.max(1, window.innerHeight || 768);
     const aspect = w / h;
@@ -3158,6 +3236,10 @@ class OceanMetaverseApp {
       }, false);
       this.renderer.domElement.addEventListener('webglcontextrestored', () => {
         this._webglContextLost = false;
+        if (this.isMulseomRiderOpen && window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.onWebGLContextRestored === 'function') {
+          window.Game.MulseomRider.onWebGLContextRestored();
+          return;
+        }
         if (this.renderer && this.renderer.shadowMap) {
           this.renderer.shadowMap.needsUpdate = true;
         }
@@ -3519,6 +3601,14 @@ class OceanMetaverseApp {
         'dalsu'
       );
       this._dalsuLabel.customWorldAnchor = this.world.dalsuMerchant.labelAnchor;
+      if (this._dalsuLabel.tag) {
+        this._dalsuLabel.tag.addEventListener('pointerdown', e => e.stopPropagation());
+        this._dalsuLabel.tag.addEventListener('click', e => {
+          e.stopPropagation();
+          const dm = this.world && this.world.dalsuMerchant;
+          this._handleDalsuMerchantClick(dm && dm.active ? 'otter' : 'sleeping');
+        });
+      }
     }
     if (this.world && this.world.axolotlFortuneTeller && this.world.axolotlFortuneTeller.group) {
       this._axolotlLabel = this._createCharacterLabel(
@@ -3529,6 +3619,13 @@ class OceanMetaverseApp {
         'axolotl'
       );
       this._axolotlLabel.customWorldAnchor = this.world.axolotlFortuneTeller.labelAnchor;
+      if (this._axolotlLabel.tag) {
+        this._axolotlLabel.tag.addEventListener('pointerdown', e => e.stopPropagation());
+        this._axolotlLabel.tag.addEventListener('click', e => {
+          e.stopPropagation();
+          this._handleAxolotlFortuneTellerClick();
+        });
+      }
     }
     if (this.world && this.world.cocoQuestOtter && this.world.cocoQuestOtter.group) {
       this._cocoLabel = this._createCharacterLabel(
@@ -3539,6 +3636,13 @@ class OceanMetaverseApp {
         'axolotl'
       );
       this._cocoLabel.customWorldAnchor = this.world.cocoQuestOtter.labelAnchor;
+      if (this._cocoLabel.tag) {
+        this._cocoLabel.tag.addEventListener('pointerdown', e => e.stopPropagation());
+        this._cocoLabel.tag.addEventListener('click', e => {
+          e.stopPropagation();
+          this._handleCocoQuestOtterClick();
+        });
+      }
       this._syncCocoLabelBadge();
     }
 
@@ -3557,10 +3661,11 @@ class OceanMetaverseApp {
     bubble.style.display = 'none';
 
     const role = isMe ? 'me' : (roleKind || 'npc');
+    const isGuideNpc = role === 'dalsu' || role === 'axolotl';
     const tag = document.createElement('div');
     tag.className = 'char-name-tag' +
-      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : role === 'dalsu' ? ' dalsu' : role === 'axolotl' ? ' axolotl' : '');
-    if (role === 'npc' || role === 'dalsu' || role === 'axolotl') {
+      (role === 'me' ? ' me' : role === 'remote' ? ' remote-peer' : isGuideNpc ? ` ${role} guide-npc-tag` : '');
+    if (role === 'npc') {
       tag.style.display = 'none';
       tag.hidden = true;
     }
@@ -3730,6 +3835,7 @@ class OceanMetaverseApp {
     } else if (labelItem.wrap && labelItem.wrap.classList) {
       labelItem.wrap.classList.remove('interactive-bubble-active');
     }
+    labelItem._isFirstActionGuideBubble = Boolean(options && options.isFirstActionGuide);
     labelItem.bubbleTimer = duration;
   }
 
@@ -4340,7 +4446,7 @@ class OceanMetaverseApp {
           '🏖️',
           this.currentSanctuaryMode === 'public'
             ? mulseomT('sanctuary.mode_public_title', null, '주인장 메인 해변 편집 모드예요')
-            : mulseomT('sanctuary.mode_my_title', null, '아지트 꾸미기 모드예요'),
+            : mulseomT('sanctuary.mode_my_title', null, '프라이빗 해변 꾸미기 모드예요'),
           mulseomT('sanctuary.mode_desc', null, '소품을 배치한 뒤 [완료]를 누르면 저장되고, [저장하지 않고 나가기]를 누르면 이전 배치로 돌아가요.')
         );
       } else if (revertChanges) {
@@ -4579,7 +4685,7 @@ class OceanMetaverseApp {
             ? 'Here I am! Help Coco on the beach or collect sea treasures to grow me up!'
             : (lang === 'ja'
               ? 'ここだよ！浜辺のラッコ「ココ」のお願いや海の宝物を集めると、私が育つエサや星の砂がもらえるよ！'
-              : '여기야! 해변의 수달 코코 부탁이나 바닷속 보물을 모으면 내가 쑥쑥 자랄 먹이랑 별모래를 얻을 수 있대!'),
+              : '여기야! 해변의 아기 해달 코코 부탁이나 바닷속 보물을 모으면 내가 쑥쑥 자랄 먹이랑 별모래를 얻을 수 있대!'),
           7.5,
           () => {
             this._openPublicMyFishFromBadgeOrBubble(outingFish);
@@ -6767,7 +6873,11 @@ class OceanMetaverseApp {
             : (isCanopyBedLie
               ? mulseomT('hud.rested_canopy_bed', null, '화이트 캐노피 데이베드에 누웠어요')
               : mulseomT('hud.rested_chair', null, '해변 의자에 앉았어요'))));
-      this.showToast(toastIcon, toastTitle, '', mulseomFeatureOn('uiDietV443') ? 2200 : 4800);
+      const lbHud = document.getElementById('minigame-top5-hud');
+      const lbExpanded = Boolean(lbHud && !lbHud.classList.contains('hidden') && !lbHud.classList.contains('is-collapsed'));
+      if (!lbExpanded) {
+        this.showToast(toastIcon, toastTitle, '', mulseomFeatureOn('uiDietV443') ? 2200 : 4800);
+      }
     }
   }
 
@@ -6949,7 +7059,9 @@ class OceanMetaverseApp {
       }
     });
 
-    if (!this._mochiBubbleQuizOpen) {
+    const lbHudForCamp = document.getElementById('minigame-top5-hud');
+    const lbExpandedForCamp = Boolean(lbHudForCamp && !lbHudForCamp.classList.contains('hidden') && !lbHudForCamp.classList.contains('is-collapsed'));
+    if (!this._mochiBubbleQuizOpen && !lbExpandedForCamp) {
       const isDiet = mulseomFeatureOn('uiDietV443');
       if (dalsuSched && dalsuSched.isActive) {
         this.showToast(
@@ -7334,10 +7446,10 @@ class OceanMetaverseApp {
     const glCanvas = this.renderer.domElement;
 
     const isPortrait = glCanvas.height >= glCanvas.width;
-    const cardW = isPortrait ? 900 : 1160;
-    const cardH = isPortrait ? 1140 : 900;
-    const pad = 42;
-    const bottomSpace = 148;
+    const cardW = isPortrait ? 1080 : 1440;
+    const cardH = isPortrait ? 1440 : 1080;
+    const pad = 50;
+    const bottomSpace = 178;
     const photoW = cardW - pad * 2;
     const photoH = cardH - pad - bottomSpace;
 
@@ -7365,9 +7477,9 @@ class OceanMetaverseApp {
       : null;
 
     if (activeMiracleEv) {
-      // [v546] 바다의 기적 진행 중 촬영 시: 중앙 80%+ 바다를 보존하는 1탭 영화 포스터 카드 자동 완성
-      const pW = isPortrait ? 960 : 1200;
-      const pH = isPortrait ? 1320 : 900;
+      // [v546 · v784] 바다의 기적 진행 중 촬영 시: 중앙 80%+ 바다를 보존하는 1탭 영화 포스터 카드 자동 완성 (세로 1080x1440 3:4 / 가로 1440x1080 4:3)
+      const pW = isPortrait ? 1080 : 1440;
+      const pH = isPortrait ? 1440 : 1080;
       const pShared = window.Game.getShared2DCanvas(pW, pH);
       const pCanvas = pShared ? pShared.canvas : document.createElement('canvas');
       if (!pShared) {
@@ -7410,12 +7522,12 @@ class OceanMetaverseApp {
       pCtx.fillStyle = botScrim;
       pCtx.fillRect(0, pH * 0.72, pW, pH * 0.28);
 
-      // 기적 시그니처 컬러 헤어라인 프레임 (28px 안쪽, 투명도 40%)
+      // 기적 시그니처 컬러 헤어라인 프레임 (34px 안쪽, 선 두께 2.4, 투명도 40%)
       pCtx.save();
       pCtx.strokeStyle = activeMiracleEv.accentHex || '#7dd3fc';
       pCtx.globalAlpha = 0.40;
-      pCtx.lineWidth = 2;
-      pCtx.strokeRect(28, 28, pW - 56, pH - 56);
+      pCtx.lineWidth = 2.4;
+      pCtx.strokeRect(34, 34, pW - 68, pH - 68);
       pCtx.restore();
 
       const kstP = this._getKstDateInfo();
@@ -7424,35 +7536,36 @@ class OceanMetaverseApp {
       pCtx.save();
       pCtx.textAlign = 'center';
       pCtx.shadowColor = 'rgba(4, 10, 22, 0.72)';
-      pCtx.shadowBlur = 12;
+      pCtx.shadowBlur = 14;
       pCtx.shadowOffsetY = 2;
 
       pCtx.fillStyle = activeMiracleEv.accentHex || '#bae6fd';
-      pCtx.font = '700 17px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText(activeMiracleEv.cinemaTag || 'OCEAN MIRACLE', pW / 2, 72);
+      pCtx.font = '700 19px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(activeMiracleEv.cinemaTag || 'OCEAN MIRACLE', pW / 2, 86);
 
       const copyText = activeMiracleEv.posterLine || activeMiracleEv.cinemaLine || activeMiracleEv.title;
       pCtx.fillStyle = '#ffffff';
-      pCtx.font = '700 36px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText(`“${copyText}”`, pW / 2, pH - 114);
+      pCtx.font = '700 40px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(`“${copyText}”`, pW / 2, pH - 136, pW - 136);
 
       pCtx.fillStyle = activeMiracleEv.accentHex || '#7dd3fc';
       pCtx.globalAlpha = 0.65;
-      pCtx.fillRect(pW / 2 - 28, pH - 92, 56, 2);
+      pCtx.fillRect(pW / 2 - 32, pH - 110, 64, 2.4);
       pCtx.globalAlpha = 1.0;
 
       pCtx.fillStyle = 'rgba(232, 246, 255, 0.90)';
-      pCtx.font = '600 20px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText(`${diverName} · ${kstP.label}`, pW / 2, pH - 60);
+      pCtx.font = '600 22px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText(`${diverName} · ${kstP.label}`, pW / 2, pH - 74);
 
       pCtx.fillStyle = 'rgba(186, 230, 253, 0.72)';
-      pCtx.font = '600 15px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-      pCtx.fillText('mulseom.pages.dev', pW / 2, pH - 34);
+      pCtx.font = '600 17px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+      pCtx.fillText('mulseom.pages.dev', pW / 2, pH - 46);
       pCtx.restore();
 
       const pDataUrl = pCanvas.toDataURL('image/png');
       this.lastPhotoDataUrl = pDataUrl;
       this.lastCapturedMediaType = 'photo';
+      this.lastCaptureContext = null;
 
       const titleEl = document.getElementById('photo-modal-title');
       const descEl = document.getElementById('photo-modal-desc');
@@ -7484,7 +7597,7 @@ class OceanMetaverseApp {
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) {
-      ctx.roundRect(pad, pad, photoW, photoH, 22);
+      ctx.roundRect(pad, pad, photoW, photoH, 26);
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
@@ -7505,7 +7618,7 @@ class OceanMetaverseApp {
     ctx.beginPath();
     ctx.rect(0, 0, cardW, cardH);
     if (ctx.roundRect) {
-      ctx.roundRect(pad, pad, photoW, photoH, 22);
+      ctx.roundRect(pad, pad, photoW, photoH, 26);
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
@@ -7515,18 +7628,18 @@ class OceanMetaverseApp {
 
     // 프레임 외곽선 및 내부 창 테두리 라인
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, cardW - 32, cardH - 32);
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(20, 20, cardW - 40, cardH - 40);
 
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) {
-      ctx.roundRect(pad, pad, photoW, photoH, 22);
+      ctx.roundRect(pad, pad, photoW, photoH, 26);
     } else {
       ctx.rect(pad, pad, photoW, photoH);
     }
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
 
@@ -7537,22 +7650,23 @@ class OceanMetaverseApp {
       ? window.Game.FISH_CATALOG.find(f => f.id === this.creaturesMgr.buddyCreature.speciesId)
       : null;
     const buddyCaption = buddy ? mulseomT('photo.watermark_buddy', { name: buddy.name }, ` · 단짝 ${buddy.name}`) : '';
-    const textY = cardH - bottomSpace + 58;
+    const textY = cardH - bottomSpace + 70;
+    const innerSpanW = cardW - pad * 2;
 
     ctx.save();
     ctx.shadowColor = 'rgba(8, 15, 26, 0.55)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2.4;
 
     // 좌측: 'MULSEOM · 물섬' 타이틀 & 장소·시간대·단짝 정보
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 32px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.font = '700 38px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(mulseomT('photo.watermark_brand', 'MULSEOM · 물섬'), pad + 6, textY);
+    ctx.fillText(mulseomT('photo.watermark_brand', 'MULSEOM · 물섬'), pad + 8, textY);
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
-    ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}`, pad + 6, textY + 38);
+    ctx.font = '500 25px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(`${zoneText} · ${moodLabel}${buddyCaption}`, pad + 8, textY + 46, innerSpanW * 0.53);
 
     // 우측: 오늘의 바다 기록 2줄(날짜 / 머문 시간 · 남긴 조개편지) 확대 배치 — 내 아이디는 캐릭터 머리 위에 직접 합성되므로 중복 제거
     const kst = this._getKstDateInfo();
@@ -7562,17 +7676,18 @@ class OceanMetaverseApp {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#99f6e4';
-    ctx.font = '600 22px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`), cardW - pad - 6, textY + 2);
+    ctx.font = '600 26px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(mulseomT('photo.watermark_today', { date: kst.label }, `🌊 오늘의 바다 · ${kst.label}`), cardW - pad - 8, textY + 2);
 
     ctx.fillStyle = 'rgba(235, 248, 255, 0.94)';
-    ctx.font = '500 21px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
-    ctx.fillText(mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`), cardW - pad - 6, textY + 38);
+    ctx.font = '500 25px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    ctx.fillText(mulseomT('photo.watermark_stats', { mins: stayMins, shells: shellsCount }, `머문 시간 ${stayMins}분 · 남긴 조개편지 ${shellsCount}개`), cardW - pad - 8, textY + 46, innerSpanW * 0.44);
     ctx.restore();
 
     const dataUrl = outCanvas.toDataURL('image/png');
     this.lastPhotoDataUrl = dataUrl;
     this.lastCapturedMediaType = 'photo';
+    this.lastCaptureContext = null;
 
     const titleEl = document.getElementById('photo-modal-title');
     const descEl = document.getElementById('photo-modal-desc');
@@ -8224,10 +8339,10 @@ class OceanMetaverseApp {
           if (this.observingCreature && this.observingCreature.instanceRef === cf) return;
           const dx = cf.root.position.x - this.playerPos.x;
           const dz = cf.root.position.z - this.playerPos.z;
-          if ((dx * dx + dz * dz) > 28 * 28) return;
+          if ((dx * dx + dz * dz) > 14 * 14) return;
           const fName = fd.name || mulseomT('myfish.sea_friend_fallback', null, '바다친구');
           const oName = cf.ownerName || (peer.cfg && peer.cfg.name) || mulseomT('common.diver_fallback', null, '다이버');
-          const cleanPeerKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
+          const cleanPeerKey = peer.cleanPeerRcfKey || (peer.cleanPeerRcfKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`);
           const swimmer = this._findRemotePeerSwimmingWithCustomFish(cleanPeerKey);
           const rawSwName = swimmer && swimmer.cfg && swimmer.cfg.name ? String(swimmer.cfg.name) : '';
           const rawSw = rawSwName ? this._stripTextEmojis(mulseomT('myfish.peer_swim_suffix', { name: rawSwName }, `${rawSwName}님과 유영 중`)).replace(/^\s*·\s*/, '').trim() : '';
@@ -8243,7 +8358,7 @@ class OceanMetaverseApp {
           if (this.observingCreature && this.observingCreature.instanceRef === pInst) return;
           const dx = pInst.root.position.x - this.playerPos.x;
           const dz = pInst.root.position.z - this.playerPos.z;
-          if ((dx * dx + dz * dz) > 28 * 28) return;
+          if ((dx * dx + dz * dz) > 14 * 14) return;
           const fName = fd.name || mulseomT('myfish.sea_friend_fallback', null, '바다친구');
           const oName = fd.ownerName || mulseomT('common.diver_fallback', null, '다이버');
           const pcfKey = `pcf_${String(pInst.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
@@ -8403,42 +8518,62 @@ class OceanMetaverseApp {
       const s = Math.max(0.32, e.scale);
 
       if (e.kind === 'fish') {
-        ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
+        ctx.font = `600 ${(10.5 * s).toFixed(2)}px ${fontFam}`;
         const w1 = ctx.measureText(e.primaryName).width;
         let w2 = 0;
         if (e.secondaryText) {
-          ctx.font = `500 ${(10.5 * s).toFixed(2)}px ${fontFam}`;
+          ctx.font = `500 ${(9.8 * s).toFixed(2)}px ${fontFam}`;
           w2 = ctx.measureText(e.secondaryText).width;
         }
-        const padX = 9 * s;
-        const pillW = padX * 2 + w1 + w2;
-        const pillH = 20.5 * s;
+        const padX = 8 * s;
+        const iconW = 11 * s;
+        const iconGap = 4 * s;
+        const pillW = padX * 2 + iconW + iconGap + w1 + w2;
+        const pillH = 19.2 * s;
         const px = e.cx - pillW * 0.5;
         const py = e.cy - pillH;
+        const midY = py + pillH * 0.5;
 
         ctx.save();
-        ctx.shadowColor = 'rgba(2, 6, 23, 0.28)';
-        ctx.shadowBlur = 6 * s;
+        ctx.shadowColor = 'rgba(3, 12, 30, 0.34)';
+        ctx.shadowBlur = 7 * s;
         ctx.shadowOffsetY = 2 * s;
-        ctx.fillStyle = 'rgba(10, 20, 32, 0.54)';
-        ctx.strokeStyle = 'rgba(153, 246, 228, 0.48)';
+        ctx.fillStyle = 'rgba(8, 26, 56, 0.58)';
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.50)';
         ctx.lineWidth = Math.max(0.8, 1.0 * s);
         beginRoundRect(px, py, pillW, pillH, pillH * 0.5);
         ctx.fill();
         ctx.stroke();
 
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+        // 앞머리 단색 하늘빛 미니 물고기 실루엣 도형
+        const ix = px + padX;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+        ctx.shadowBlur = 2 * s;
+        ctx.shadowOffsetY = 0.8 * s;
+        ctx.fillStyle = 'rgb(125, 211, 252)';
+        ctx.beginPath();
+        ctx.moveTo(ix, midY - 2.6 * s);
+        ctx.lineTo(ix + 2.6 * s, midY - 0.8 * s);
+        ctx.quadraticCurveTo(ix + 6.4 * s, midY - 4.0 * s, ix + 10.8 * s, midY);
+        ctx.quadraticCurveTo(ix + 6.4 * s, midY + 4.0 * s, ix + 2.6 * s, midY + 0.8 * s);
+        ctx.lineTo(ix, midY + 2.6 * s);
+        ctx.lineTo(ix + 0.9 * s, midY);
+        ctx.closePath();
+        ctx.fill();
+
+        const textStartX = ix + iconW + iconGap;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.56)';
         ctx.shadowBlur = 2.5 * s;
         ctx.shadowOffsetY = 1 * s;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `600 ${(11.5 * s).toFixed(2)}px ${fontFam}`;
-        ctx.fillText(e.primaryName, px + padX, py + pillH * 0.5 + 0.3 * s);
+        ctx.fillStyle = 'rgb(218, 243, 255)';
+        ctx.font = `600 ${(10.5 * s).toFixed(2)}px ${fontFam}`;
+        ctx.fillText(e.primaryName, textStartX, midY + 0.3 * s);
         if (e.secondaryText) {
-          ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-          ctx.font = `500 ${(10.5 * s).toFixed(2)}px ${fontFam}`;
-          ctx.fillText(e.secondaryText, px + padX + w1, py + pillH * 0.5 + 0.4 * s);
+          ctx.fillStyle = 'rgba(165, 216, 255, 0.82)';
+          ctx.font = `500 ${(9.8 * s).toFixed(2)}px ${fontFam}`;
+          ctx.fillText(e.secondaryText, textStartX + w1, midY + 0.35 * s);
         }
         ctx.restore();
         continue;
@@ -9151,6 +9286,7 @@ class OceanMetaverseApp {
     }
     this.lastVideoUrl = URL.createObjectURL(blob);
     this.lastCapturedMediaType = 'video';
+    this.lastCaptureContext = null;
 
     const titleEl = document.getElementById('photo-modal-title');
     const descEl = document.getElementById('photo-modal-desc');
@@ -9168,7 +9304,73 @@ class OceanMetaverseApp {
     document.getElementById('photo-modal').classList.remove('hidden');
   }
 
+  buildRiderResultSharePayload(ctxOverride = null) {
+    const ctx = ctxOverride || (this.lastCaptureContext && this.lastCaptureContext.source === 'rider_result' ? this.lastCaptureContext : null);
+    const shareUrl = this.getMyInviteShareUrl('rider');
+    const lang = typeof mulseomLang === 'function' ? mulseomLang() : 'ko';
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const title = isEn ? 'MULSEOM · Ocean Rider' : (isJa ? '水の島 · オーシャンライダー' : 'MULSEOM · 물섬 라이더');
+    if (!ctx) {
+      const fallbackBody = isEn
+        ? 'Race through the 3D ocean track together in MULSEOM Rider!'
+        : (isJa ? '水の島ライダーで一緒に海中コースを走ろう！' : '물섬 라이더 바닷속 코스를 같이 달려봐요!');
+      return { title, body: fallbackBody, url: shareUrl, textWithUrl: `${fallbackBody}\n${shareUrl}` };
+    }
+    const rankNum = Number(ctx.rank) || 0;
+    const modeLabel = isEn
+      ? (ctx.mode === 'tuned' ? 'Tuned' : 'Standard')
+      : (isJa ? (ctx.mode === 'tuned' ? '性能戦' : '基本戦') : (ctx.modeName || '기본전'));
+    const timeLabel = String(ctx.timeStr || '').trim();
+    let body = '';
+    if (isEn) {
+      const rk = (rankNum >= 1 && rankNum <= 10) ? ` (#${rankNum})` : '';
+      body = `Finished MULSEOM Rider ${modeLabel} in ${timeLabel}${rk}! Come race with me in the ocean!`;
+    } else if (isJa) {
+      const rk = (rankNum >= 1 && rankNum <= 10) ? `（${rankNum}位）` : '';
+      body = `水の島ライダー ${modeLabel} ${timeLabel} 完走${rk}！一緒に海の中を走ってみない？`;
+    } else {
+      const rk = (rankNum >= 1 && rankNum <= 10) ? ` (${rankNum}위)` : '';
+      body = `물섬 라이더 ${modeLabel} ${timeLabel} 완주${rk}! 내 초대 링크로 들어와서 같이 바닷속 레이싱 달려볼래?`;
+    }
+    return {
+      title,
+      body,
+      url: shareUrl,
+      textWithUrl: `${body}\n${shareUrl}`
+    };
+  }
+
+  async _copyShareTextQuietly(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(clean);
+        return true;
+      }
+    } catch (e) {}
+    if (typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = clean;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (e) {}
+    }
+    return false;
+  }
+
   async shareOrDownloadPhoto() {
+    const isRiderResultShare = Boolean(this.lastCaptureContext && this.lastCaptureContext.source === 'rider_result');
+    const riderSharePayload = isRiderResultShare ? this.buildRiderResultSharePayload() : null;
+
     if (this.lastCapturedMediaType === 'video' && this.lastVideoBlob && this.lastVideoUrl) {
       const rawMime = String(this.lastVideoMime || this.lastVideoBlob.type || 'video/mp4').split(';')[0].trim().toLowerCase();
       const isMp4 = rawMime.indexOf('mp4') !== -1 || (this.lastVideoExt || '') === 'mp4';
@@ -9180,11 +9382,15 @@ class OceanMetaverseApp {
         : new Blob([this.lastVideoBlob], { type: cleanMime });
       const isMobile = this._isMobileVideoDevice();
 
+      if (riderSharePayload) {
+        await this._copyShareTextQuietly(riderSharePayload.textWithUrl);
+      }
+
       if (isMobile && navigator.canShare && navigator.share) {
         try {
           const file = new File([cleanBlob], fileName, { type: cleanMime, lastModified: Date.now() });
           if (navigator.canShare({ files: [file] })) {
-            // 모바일(iOS Safari / Android)에서는 title·text(URL)를 섞지 않고 순수 파일만 전달해야 '비디오 저장'이 노출됨
+            // 모바일(iOS Safari / Android)에서는 title·text(URL)를 섞지 않고 순수 파일만 전달해야 '비디오 저장'이 노출됨 (라이더 완주 초대 문구·링크는 클립보드에 자동 복사 완료)
             await navigator.share({ files: [file] });
             return;
           }
@@ -9247,10 +9453,14 @@ class OceanMetaverseApp {
       try {
         const file = new File([this.lastPhotoBlob], fileName, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
-          const shareUrl = this.getMyInviteShareUrl('photo');
+          const shareUrl = riderSharePayload ? riderSharePayload.url : this.getMyInviteShareUrl('photo');
+          const shareTitle = riderSharePayload ? riderSharePayload.title : mulseomT('photo.share_title', 'MULSEOM · 물섬');
+          const shareText = riderSharePayload
+            ? riderSharePayload.textWithUrl
+            : `${mulseomT('photo.share_photo_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`)}\n${shareUrl}`;
           await navigator.share({
-            title: mulseomT('photo.share_title', 'MULSEOM · 물섬'),
-            text: `${mulseomT('photo.share_photo_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`)}\n${shareUrl}`,
+            title: shareTitle,
+            text: shareText,
             files: [file]
           });
           return;
@@ -9260,16 +9470,30 @@ class OceanMetaverseApp {
       }
     }
 
+    let copiedRiderInvite = false;
+    if (riderSharePayload) {
+      copiedRiderInvite = await this._copyShareTextQuietly(riderSharePayload.textWithUrl);
+    }
+
     const link = document.createElement('a');
     link.href = this.lastPhotoDataUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    const lang = typeof mulseomLang === 'function' ? mulseomLang() : 'ko';
     this.showToast(
       '📥',
-      mulseomT('photo.saved_photo_title', '기념사진을 저장했어요!'),
-      mulseomT('photo.saved_desc', '갤러리나 다운로드 폴더에서 확인해보세요.')
+      copiedRiderInvite
+        ? (lang === 'en'
+            ? 'Saved record photo & copied your invite link!'
+            : (lang === 'ja' ? '記録写真を保存し、招待リンクもコピーしました！' : '기록 사진을 저장하고 내 초대 링크도 함께 복사했어요!'))
+        : mulseomT('photo.saved_photo_title', '기념사진을 저장했어요!'),
+      copiedRiderInvite
+        ? (lang === 'en'
+            ? 'Paste in chat to share your record and invite friends.'
+            : (lang === 'ja' ? 'チャットに貼り付けてお友だちを招待しましょう。' : '대화창에 붙여넣어 친구에게 기록과 초대 링크를 보내보세요.'))
+        : mulseomT('photo.saved_desc', '갤러리나 다운로드 폴더에서 확인해보세요.')
     );
   }
 
@@ -9551,7 +9775,14 @@ class OceanMetaverseApp {
       this._bootedIntoStarterSanctuary = false;
     }
     if (typeof this.fetchMinigameLeaderboards === 'function') {
-      this.fetchMinigameLeaderboards();
+      this.fetchMinigameLeaderboards().then(() => {
+        this._flushPendingGuestRecordsAfterLogin();
+      });
+    } else {
+      this._flushPendingGuestRecordsAfterLogin();
+    }
+    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.reconcileAccountBonusOnLogin === 'function') {
+      window.Game.PwaInstall.reconcileAccountBonusOnLogin();
     }
     if (typeof this._syncMinigameTop5HudUI === 'function') {
       this._syncMinigameTop5HudUI();
@@ -9756,6 +9987,9 @@ class OceanMetaverseApp {
     }
     if (kind === 'shell') {
       return withLang(`${origin}/?shell=1&ref=shell_share${invPart}`);
+    }
+    if (kind === 'rider') {
+      return withLang(`${origin}/?ref=rider_share${invPart}`);
     }
     if (kind === 'photo_four') {
       return withLang(`${origin}/?ref=photo_share_four${invPart}`);
@@ -10873,10 +11107,10 @@ class OceanMetaverseApp {
     const pairPane = document.getElementById('fortune-pair-pane');
 
     if (activeTab === 'daily') {
-      if (titleEl) titleEl.textContent = isEn ? "Today's Ocean Fortune" : (isJa ? '今日の海みくじ' : '오늘의 바다 운세');
+      if (titleEl) titleEl.textContent = isEn ? "Today's Ocean Fortune" : (isJa ? '今日の海みくじ' : '오늘의 바다\u00A0운세');
       if (subEl) subEl.textContent = isEn
         ? 'Refreshes every midnight (KST) — your ocean tide, guardian creature & daily reading'
-        : (isJa ? '毎日0時に新しく開く潮汐運勢とラッキーお守り' : '매일 자정 새롭게 열리는 사주·명리식 물때 운세와 럭키 부적');
+        : (isJa ? '毎日0時に新しく開く潮汐運勢とラッキーお守り' : '매일 자정 새롭게 열리는 사주·명리식 물때 운세와 럭키\u00A0부적');
       if (dailyPane) dailyPane.style.display = 'block';
       if (pairPane) pairPane.style.display = 'none';
 
@@ -10893,8 +11127,8 @@ class OceanMetaverseApp {
         if (dailyInput) dailyInput.value = '';
       }
     } else {
-      if (titleEl) titleEl.textContent = mulseomT('fortune.title', null, isEn ? 'What Sea Creatures Were We in Our Past Life?' : (isJa ? '前世で私たちはどんな海の生き物だった？' : '우리 전생엔 무슨 바다생물이었을까?'));
-      if (subEl) subEl.textContent = mulseomT('fortune.sub', null, isEn ? 'Enter two names to reveal your past-life sea creatures and ocean match!' : (isJa ? '二人の名前を入れると前世の海の生き物と相性カードを引けます！' : '두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합 카드를 뽑아드려요!'));
+      if (titleEl) titleEl.textContent = mulseomT('fortune.title', null, isEn ? 'What Sea Creatures Were We in Our Past Life?' : (isJa ? '前世で私たちはどんな海の生き物だった？' : '우리 전생엔 무슨\u00A0바다생물이었을까?'));
+      if (subEl) subEl.textContent = mulseomT('fortune.sub', null, isEn ? 'Enter two names to reveal your past-life sea creatures and ocean match!' : (isJa ? '二人の名前を入れると前世の海の生き物と相性カードを引けます！' : '두 사람 이름을 넣으면 전생 바다생물과 물섬 바다 궁합\u00A0카드를 뽑아드려요!'));
       if (dailyPane) dailyPane.style.display = 'none';
       if (pairPane) pairPane.style.display = 'block';
     }
@@ -12650,11 +12884,11 @@ class OceanMetaverseApp {
       choicesEl.appendChild(laterBtn);
     } else if (!skipIntro && st.stepIndex === 0 && st.status === 'idle' && !introSeen && introStage === 0) {
       if (badgeEl) {
-        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : (isJa ? '浜辺の赤ちゃんラッコ · ココ' : '해변의 아기 수달 · 코코');
+        badgeEl.textContent = isEn ? 'Baby Sea Otter · Coco' : (isJa ? '赤ちゃんラッコ · ココ' : '아기 해달 · 코코');
       }
       fullText = isEn
-        ? "Hi there~! We haven't met before, right?\nI'm Coco, a baby otter who collects shiny shells and treasures on this beach!"
-        : (isJa ? 'こんにちは〜！初めて会うよね？\nぼくはこの浜辺でキラキラの貝殻や宝物を集めている赤ちゃんラッコのココだよ！' : '안녕~! 나 처음 보지?\n난 이 해변에서 반짝이는 조개랑 보물을 모으는 아기 수달 코코야!');
+        ? "Hi there~! We haven't met before, right?\nI'm Coco, a baby sea otter who collects shiny shells and treasures on this beach!"
+        : (isJa ? 'こんにちは〜！初めて会うよね？\nぼくはこの浜辺でキラキラの貝殻や宝物を集めている赤ちゃんラッコのココだよ！' : '안녕~! 나 처음 보지?\n난 이 해변에서 반짝이는 조개랑 보물을 모으는 아기 해달 코코야!');
 
       const hiBtn = document.createElement('button');
       hiBtn.type = 'button';
@@ -12668,7 +12902,7 @@ class OceanMetaverseApp {
       choicesEl.appendChild(hiBtn);
     } else if (!skipIntro && st.stepIndex === 0 && st.status === 'idle' && introStage === 2) {
       if (badgeEl) {
-        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : (isJa ? '浜辺の赤ちゃんラッコ · ココ' : '해변의 아기 수달 · 코코');
+        badgeEl.textContent = isEn ? 'Baby Sea Otter · Coco' : (isJa ? '赤ちゃんラッコ · ココ' : '아기 해달 · 코코');
       }
       fullText = isEn
         ? "Hehe, nice to meet you! My little paws are too short to do everything alone...\nIf you have a moment, could you help with my errand today? I'll gift you shiny Starsand!"
@@ -12702,7 +12936,7 @@ class OceanMetaverseApp {
       choicesEl.appendChild(laterBtn);
     } else if (!skipIntro && st.stepIndex === 0 && st.status === 'idle' && introSeen && !st.todayGreeted) {
       if (badgeEl) {
-        badgeEl.textContent = isEn ? 'Beach Otter · Coco' : (isJa ? '浜辺の赤ちゃんラッコ · ココ' : '해변의 아기 수달 · 코코');
+        badgeEl.textContent = isEn ? 'Baby Sea Otter · Coco' : (isJa ? '赤ちゃんラッコ · ココ' : '아기 해달 · 코코');
       }
       fullText = isEn
         ? "Oh, you're back! Isn't the sea breeze lovely today?\nHehe, I actually have a small errand I wanted to ask you. Want to hear it?"
@@ -12775,6 +13009,7 @@ class OceanMetaverseApp {
 
     this._cocoNpcFullText = fullText;
     textEl.textContent = '';
+    dialog.classList.toggle('choices-ready', Boolean(choicesEl && choicesEl.children.length > 0));
     dialog.classList.remove('hidden');
     this._cocoNpcDialogOpen = true;
     if (!promptNext && this.sound && typeof this.sound.playNpcVoice === 'function') {
@@ -13073,10 +13308,15 @@ class OceanMetaverseApp {
   }
 
   _syncFortuneExploreButtonLabel() {
-    const btn = document.getElementById('fortune-explore-beach-btn');
-    if (!btn) return;
     const lang = mulseomLang();
-    btn.textContent = mulseomT('fortune.explore_btn', null, lang === 'en' ? 'Explore MULSEOM Beach' : (lang === 'ja' ? '水の島ビーチを散策する' : '물섬 해변 구경하기'));
+    const isAlreadyInBeach = Boolean(!this.isFirstStart && this.isSceneReady);
+    const label = isAlreadyInBeach
+      ? mulseomT('fortune.thanks_close_btn', null, lang === 'en' ? 'Thanks, Upa!' : (lang === 'ja' ? 'ありがとう、ウパ！' : '고마워, 우파!'))
+      : mulseomT('fortune.explore_btn', null, lang === 'en' ? 'Explore MULSEOM Beach' : (lang === 'ja' ? '水の島ビーチを散策する' : '물섬 해변 구경하기'));
+    const pairBtn = document.getElementById('fortune-explore-beach-btn');
+    const dailyBtn = document.getElementById('fortune-daily-explore-btn');
+    if (pairBtn) pairBtn.textContent = label;
+    if (dailyBtn) dailyBtn.textContent = label;
   }
 
   closeAxolotlFortuneModal() {
@@ -13686,6 +13926,435 @@ class OceanMetaverseApp {
     }, 360);
   }
 
+  _hasAnyBlockingModalForFirstAction() {
+    if (typeof document === 'undefined') return true;
+    const modalIds = [
+      'account-modal', 'book-modal', 'spots-modal', 'sound-mixer-modal',
+      'photo-modal', 'photo-studio-modal', 'shell-write-modal', 'shell-read-modal',
+      'inquiry-write-modal', 'welcome-brief-modal', 'mulseom-news-modal',
+      'pwa-install-guide-modal', 'mochi-shop-modal', 'axolotl-fortune-modal',
+      'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog',
+      'wardrobe-panel', 'wardrobe-unlock-modal', 'sanctuary-fish-observe-panel',
+      'sanctuary-fish-custom-drawer', 'my-fish-modal', 'channel-modal',
+      'ms-rider-guest-modal', 'ms-rider-root'
+    ];
+    for (let i = 0; i < modalIds.length; i++) {
+      const el = document.getElementById(modalIds[i]);
+      if (el && !el.classList.contains('hidden')) return true;
+    }
+    const transientIds = ['ms-ret-card', 'ms-ret-sheet', 'ms-ret-save-sheet'];
+    for (let i = 0; i < transientIds.length; i++) {
+      if (document.getElementById(transientIds[i])) return true;
+    }
+    return false;
+  }
+
+  _initFirstActionIdleGuide() {
+    if (typeof document === 'undefined' || this._firstActionIdleGuideInited) return;
+    this._firstActionIdleGuideInited = true;
+    this._firstActionTakenSinceEnter = false;
+    this._firstActionAnyModalOpened = false;
+    this._firstActionGuideShown = false;
+    this._firstActionGuideActive = false;
+
+    const isGuideInteractiveTarget = (target) => {
+      if (!target || typeof target.closest !== 'function') return false;
+      if (target.closest('#first-action-sand-ripple')) return true;
+      const bubbleLbl = this._firstActionBubbleLabel;
+      if (bubbleLbl && bubbleLbl.bubble && (target === bubbleLbl.bubble || bubbleLbl.bubble.contains(target))) {
+        return true;
+      }
+      return false;
+    };
+
+    const onAnyPointerDown = (ev) => {
+      const tgt = ev && ev.target;
+      if (tgt && typeof tgt.closest === 'function' && tgt.closest('#mulseom-loader')) return;
+      if (isGuideInteractiveTarget(tgt)) return;
+      this._firstActionTakenSinceEnter = true;
+      if (this._firstActionGuideActive) {
+        this._dismissFirstActionIdleGuide();
+      } else {
+        this._unbindFirstActionIdleListeners();
+      }
+    };
+
+    const onAnyKeyDown = (ev) => {
+      if (!ev || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const tgt = ev.target;
+      if (tgt && typeof tgt.closest === 'function' && tgt.closest('#mulseom-loader')) return;
+      const code = String(ev.code || '');
+      if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'Tab') return;
+      this._firstActionTakenSinceEnter = true;
+      if (this._firstActionGuideActive) {
+        this._dismissFirstActionIdleGuide();
+      } else {
+        this._unbindFirstActionIdleListeners();
+      }
+    };
+
+    this._onFirstActionPointerDown = onAnyPointerDown;
+    this._onFirstActionKeyDown = onAnyKeyDown;
+    window.addEventListener('pointerdown', onAnyPointerDown, true);
+    window.addEventListener('keydown', onAnyKeyDown, true);
+  }
+
+  _unbindFirstActionIdleListeners() {
+    if (this._onFirstActionPointerDown) {
+      window.removeEventListener('pointerdown', this._onFirstActionPointerDown, true);
+      this._onFirstActionPointerDown = null;
+    }
+    if (this._onFirstActionKeyDown) {
+      window.removeEventListener('keydown', this._onFirstActionKeyDown, true);
+      this._onFirstActionKeyDown = null;
+    }
+  }
+
+  _canShowFirstActionIdleGuide() {
+    if (
+      this._firstActionTakenSinceEnter ||
+      this._firstActionAnyModalOpened ||
+      this._firstActionGuideShown ||
+      this._hasMovedSinceBoot ||
+      this.targetWalkPoint ||
+      this.isPointerDragging ||
+      this.activeSpace !== 'public' ||
+      this.waterState !== 'land' ||
+      this.isUnderwater ||
+      this.isWardrobeOpen ||
+      this.isMulseomRiderOpen ||
+      this.isPlayerResting ||
+      this.isLyingOnTowel ||
+      this.isOnJellyfishTrampoline ||
+      this.isChillMode
+    ) {
+      return false;
+    }
+    if (this._bootFirstMoveOrigin && this.playerPos) {
+      const movedDist = Math.hypot(
+        this.playerPos.x - this._bootFirstMoveOrigin.x,
+        this.playerPos.z - this._bootFirstMoveOrigin.z
+      );
+      if (movedDist > 0.22) return false;
+    }
+    if (this._hasAnyBlockingModalForFirstAction()) {
+      this._firstActionAnyModalOpened = true;
+      return false;
+    }
+    return true;
+  }
+
+  _computeFirstActionSandRipplePos() {
+    const THREE = window.THREE;
+    if (!THREE || !this.playerPos || !this.world) return null;
+    const px = this.playerPos.x;
+    const pz = this.playerPos.z;
+
+    let fwdX = 0;
+    let fwdZ = 1;
+    if (this.camera && this.camera.position) {
+      const vx = px - this.camera.position.x;
+      const vz = pz - this.camera.position.z;
+      const vLen = Math.hypot(vx, vz);
+      if (vLen > 0.05) {
+        fwdX = vx / vLen;
+        fwdZ = vz / vLen;
+      }
+    }
+
+    const hs = this.world.hotSpring;
+    if (hs && Number.isFinite(hs.x) && Number.isFinite(hs.z)) {
+      const hx = hs.x - px;
+      const hz = hs.z - pz;
+      const hLen = Math.hypot(hx, hz);
+      if (hLen > 0.8) {
+        const nhx = hx / hLen;
+        const nhz = hz / hLen;
+        const dot = fwdX * nhx + fwdZ * nhz;
+        const blend = dot >= -0.15 ? 0.38 : 0.16;
+        const bx = fwdX * (1 - blend) + nhx * blend;
+        const bz = fwdZ * (1 - blend) + nhz * blend;
+        const bLen = Math.hypot(bx, bz);
+        if (bLen > 0.05) {
+          fwdX = bx / bLen;
+          fwdZ = bz / bLen;
+        }
+      }
+    }
+
+    const distCandidates = [2.15, 1.75, 2.55, 1.45];
+    const tmpVec = new THREE.Vector3();
+    for (let i = 0; i < distCandidates.length; i++) {
+      const d = distCandidates[i];
+      const tx = px + fwdX * d;
+      const tz = pz + fwdZ * d;
+      const gy = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(tx, tz) : 0.34;
+      if (!Number.isFinite(gy) || gy < 0.05) continue;
+      tmpVec.set(tx, gy + 0.05, tz);
+      if (this.camera) {
+        const ndc = tmpVec.clone().project(this.camera);
+        if (ndc.z > 0.99 || Math.abs(ndc.x) > 0.68 || ndc.y < -0.78 || ndc.y > 0.55) continue;
+      }
+      return tmpVec.clone();
+    }
+    const fallbackGy = typeof this.world.getGroundHeight === 'function'
+      ? Math.max(0.08, this.world.getGroundHeight(px, pz + 1.8))
+      : 0.34;
+    return new THREE.Vector3(px, fallbackGy + 0.05, pz + 1.8);
+  }
+
+  _ensureFirstActionSandRippleDOM() {
+    if (typeof document === 'undefined') return null;
+    let btn = document.getElementById('first-action-sand-ripple');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'first-action-sand-ripple';
+      btn.type = 'button';
+      btn.className = 'hidden';
+      btn.setAttribute('aria-label', mulseomT('onboarding.first_action_bubble', null, '모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요'));
+      btn.innerHTML =
+        '<span class="sand-ripple-ring ring-1"></span>' +
+        '<span class="sand-ripple-ring ring-2"></span>' +
+        '<span class="sand-ripple-ring ring-3"></span>' +
+        '<span class="sand-ripple-core"></span>';
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._walkToCampfireFromFirstActionGuide();
+      });
+      document.body.appendChild(btn);
+    }
+    return btn;
+  }
+
+  _showFirstActionIdleGuide() {
+    if (!this._canShowFirstActionIdleGuide()) {
+      this._unbindFirstActionIdleListeners();
+      return false;
+    }
+    const rippleWorld = this._computeFirstActionSandRipplePos();
+    if (!rippleWorld) return false;
+
+    this._firstActionGuideShown = true;
+    this._firstActionGuideActive = true;
+    this._firstActionRippleWorldPos = rippleWorld;
+    this._firstActionRipplePhase = 0;
+
+    // 1) 3D 모래사장 바닥 파스텔 원형 이중 물결 링 생성
+    const THREE = window.THREE;
+    if (THREE && this.scene) {
+      this._disposeFirstActionRipple3D();
+      const grp = new THREE.Group();
+      grp.position.copy(rippleWorld);
+      const outerGeo = new THREE.RingGeometry(0.34, 0.50, 32);
+      outerGeo.rotateX(-Math.PI / 2);
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0xa7f3d0,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const innerGeo = new THREE.RingGeometry(0.14, 0.25, 28);
+      innerGeo.rotateX(-Math.PI / 2);
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.80,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+      const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+      grp.add(outerMesh);
+      grp.add(innerMesh);
+      this.scene.add(grp);
+      this._firstActionRipple3D = { grp, outerMesh, innerMesh, outerGeo, innerGeo, outerMat, innerMat };
+    }
+
+    // 2) 화면 투영 인터랙티브 파스텔 물결 버튼 활성화
+    const btn = this._ensureFirstActionSandRippleDOM();
+    if (btn) {
+      btn.setAttribute('aria-label', mulseomT('onboarding.first_action_bubble', null, '모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요'));
+      btn.classList.remove('hidden');
+    }
+
+    // 3) 우파의 초기 환영 말풍선이 남아 있으면 겹침 방지를 위해 정리하고 내 캐릭터(폴백: 우파) 말풍선 노출
+    if (this._axolotlLabel && this.playerLabel && this._axolotlLabel.bubbleTimer > 0 && this._axolotlLabel.bubble) {
+      this._axolotlLabel.bubbleTimer = 0;
+      this._axolotlLabel.bubble.style.display = 'none';
+    }
+    const targetLabel = this.playerLabel || this._axolotlLabel;
+    if (targetLabel) {
+      this._firstActionBubbleLabel = targetLabel;
+      const msg = mulseomT(
+        'onboarding.first_action_bubble',
+        null,
+        '모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요'
+      );
+      this.showSpeechBubble(targetLabel, msg, 14.0, {
+        isFirstActionGuide: true,
+        onClick: () => {
+          this._walkToCampfireFromFirstActionGuide();
+        }
+      });
+    }
+
+    this._updateFirstActionIdleGuideFrame(0.016);
+    if (this._firstActionAutoHideTimer) clearTimeout(this._firstActionAutoHideTimer);
+    this._firstActionAutoHideTimer = setTimeout(() => {
+      this._firstActionAutoHideTimer = null;
+      if (this._firstActionGuideActive) {
+        this._dismissFirstActionIdleGuide();
+      }
+    }, 14200);
+    return true;
+  }
+
+  _disposeFirstActionRipple3D() {
+    const r = this._firstActionRipple3D;
+    if (!r) return;
+    this._firstActionRipple3D = null;
+    if (r.grp && r.grp.parent) r.grp.parent.remove(r.grp);
+    try { if (r.outerGeo) r.outerGeo.dispose(); } catch (e) {}
+    try { if (r.innerGeo) r.innerGeo.dispose(); } catch (e) {}
+    try { if (r.outerMat) r.outerMat.dispose(); } catch (e) {}
+    try { if (r.innerMat) r.innerMat.dispose(); } catch (e) {}
+  }
+
+  _dismissFirstActionIdleGuide() {
+    this._firstActionTakenSinceEnter = true;
+    this._firstActionGuideActive = false;
+    if (this._firstActionAutoHideTimer) {
+      clearTimeout(this._firstActionAutoHideTimer);
+      this._firstActionAutoHideTimer = null;
+    }
+    this._unbindFirstActionIdleListeners();
+    this._disposeFirstActionRipple3D();
+
+    const btn = typeof document !== 'undefined' ? document.getElementById('first-action-sand-ripple') : null;
+    if (btn) btn.classList.add('hidden');
+
+    const lbl = this._firstActionBubbleLabel;
+    this._firstActionBubbleLabel = null;
+    if (lbl && lbl._isFirstActionGuideBubble && lbl.bubble) {
+      lbl._isFirstActionGuideBubble = false;
+      lbl.bubbleTimer = 0;
+      lbl.bubble.style.display = 'none';
+      lbl.bubble.style.pointerEvents = 'none';
+      lbl.bubble.onclick = null;
+      lbl.bubble.onpointerdown = null;
+      if (lbl.wrap && lbl.wrap.classList) {
+        lbl.wrap.classList.remove('interactive-bubble-active');
+      }
+    }
+  }
+
+  _updateFirstActionIdleGuideFrame(dt = 0.016) {
+    if (!this._firstActionGuideActive) return;
+    if (
+      this._hasMovedSinceBoot ||
+      this.targetWalkPoint ||
+      this.isPointerDragging ||
+      this.activeSpace !== 'public' ||
+      this.waterState !== 'land' ||
+      this.isUnderwater ||
+      this.isWardrobeOpen ||
+      this.isMulseomRiderOpen ||
+      this.isPlayerResting ||
+      this.isLyingOnTowel ||
+      this.isOnJellyfishTrampoline ||
+      this._hasAnyBlockingModalForFirstAction()
+    ) {
+      this._dismissFirstActionIdleGuide();
+      return;
+    }
+
+    this._firstActionRipplePhase = (this._firstActionRipplePhase || 0) + dt;
+    const r3d = this._firstActionRipple3D;
+    if (r3d) {
+      const cyc1 = (this._firstActionRipplePhase * 0.65) % 1;
+      const cyc2 = ((this._firstActionRipplePhase * 0.65) + 0.5) % 1;
+      const s1 = 0.68 + cyc1 * 0.95;
+      const s2 = 0.68 + cyc2 * 0.95;
+      r3d.outerMesh.scale.set(s1, s1, 1);
+      r3d.outerMat.opacity = Math.sin(cyc1 * Math.PI) * 0.72;
+      r3d.innerMesh.scale.set(s2, s2, 1);
+      r3d.innerMat.opacity = Math.sin(cyc2 * Math.PI) * 0.78;
+    }
+
+    const btn = typeof document !== 'undefined' ? document.getElementById('first-action-sand-ripple') : null;
+    if (btn && this.camera && this._firstActionRippleWorldPos) {
+      const proj = this._firstActionRippleWorldPos.clone().project(this.camera);
+      if (proj.z > 0.995) {
+        btn.classList.add('hidden');
+      } else {
+        const w = window.innerWidth || 390;
+        const h = window.innerHeight || 844;
+        const sx = (proj.x * 0.5 + 0.5) * w;
+        const sy = (-proj.y * 0.5 + 0.5) * h;
+        btn.style.left = `${sx.toFixed(1)}px`;
+        btn.style.top = `${sy.toFixed(1)}px`;
+        btn.classList.remove('hidden');
+      }
+    }
+  }
+
+  _walkToCampfireFromFirstActionGuide() {
+    this._dismissFirstActionIdleGuide();
+    this._dismissStarterControlHint(true);
+    if (!this.world || !this.world.hotSpring || this.activeSpace !== 'public') return false;
+
+    const hs = this.world.hotSpring;
+    const dalsuIdx = (this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex))
+      ? this.world.dalsuMerchant.seatIndex
+      : 0;
+    const seats = Array.isArray(hs.seats) ? hs.seats : [];
+    let targetSeat = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i];
+      if (!s || s.index === dalsuIdx) continue;
+      const occNpc = Array.isArray(this.npcs) && this.npcs.find(n => n.restSeat && n.restSeat.index === s.index);
+      if (occNpc || this._findSeatOccupantAt(s.worldX, s.worldZ, 0.78)) continue;
+      const sd = Math.hypot(this.playerPos.x - s.worldX, this.playerPos.z - s.worldZ);
+      if (sd < bestDist) {
+        bestDist = sd;
+        targetSeat = s;
+      }
+    }
+
+    const dirAng = Math.atan2(this.playerPos.z - (hs.z || 0), this.playerPos.x - (hs.x || 0));
+    const goalX = targetSeat ? targetSeat.worldX : ((hs.x || 0) + Math.cos(dirAng) * 2.8);
+    const goalZ = targetSeat ? targetSeat.worldZ : ((hs.z || 0) + Math.sin(dirAng) * 2.8);
+    const goalY = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(goalX, goalZ) : 0.35;
+
+    this._pendingPublicSunbed = null;
+    this._approachingJellyfishTrampoline = false;
+    this._approachingAxolotlFortune = false;
+    this._approachingCocoQuest = false;
+    this.followingCreature = null;
+    this.approachingCreature = null;
+    this.approachingTreasure = null;
+    this._pendingCampfireSeat = targetSeat || { worldX: goalX, worldZ: goalZ };
+    this._pendingCampfireRoastApproach = false;
+    this.targetWalkPoint = new window.THREE.Vector3(goalX, goalY, goalZ);
+
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    if (this.clickMarker) {
+      this.clickMarker.position.set(goalX, Math.max(0.06, goalY + 0.06), goalZ);
+      this.clickMarker.visible = true;
+      this.clickMarkerLife = 1.0;
+    }
+    return true;
+  }
+
   _handleFortuneShareUrlOnBoot() {
     if (!mulseomFeatureOn('marshEnhanceAndFortune') && !mulseomFeatureOn('axolotlFortune')) return false;
     try {
@@ -13988,7 +14657,7 @@ class OceanMetaverseApp {
     const ok1 = await this._askCustomConfirmModal({
       badge: isEn ? 'Delete Account (1/2)' : (isJa ? '退会手続き (1/2)' : '회원 탈퇴 (1/2)'),
       title: isEn ? 'Delete your account?' : (isJa ? '本当に退会しますか？' : '정말 탈퇴할까요?'),
-      desc: mulseomT('auth.delete_confirm_1', '코디·도감·친밀도·아지트·바다 보물 등 저장된 모든 기록이 즉시 영구 삭제되며 되돌릴 수 없어요.'),
+      desc: mulseomT('auth.delete_confirm_1', '코디·도감·친밀도·프라이빗 해변·바다 보물 등 저장된 모든 기록이 즉시 영구 삭제되며 되돌릴 수 없어요.'),
       okText: isEn ? 'Continue' : (isJa ? '次へ進む' : '계속 진행'),
       cancelText: isEn ? 'Cancel' : (isJa ? 'キャンセル' : '취소'),
       danger: true
@@ -14453,11 +15122,12 @@ class OceanMetaverseApp {
     if (subEl) {
       const curMeta = items.find(it => it.isCur) || items[0];
       const fallbackCh = mulseomT('channel.fallback_short', { num: 1 }, '채널 1');
-      subEl.textContent = mulseomT(
+      const rawSub = mulseomT(
         'channel.modal_sub_summary',
         { name: curMeta ? curMeta.name : fallbackCh, total: totalPlayers },
-        `현재 ${curMeta ? curMeta.name : fallbackCh} 접속 중 · 전체 바다 ${totalPlayers}명`
+        `현재 ${curMeta ? curMeta.name : fallbackCh} 접속 중 · 전체\u00A0바다\u00A0${totalPlayers}명`
       );
+      subEl.textContent = String(rawSub).replace(/전체\s+바다\s+(\d+)\s*명/g, '전체\u00A0바다\u00A0$1명');
     }
 
     container.innerHTML = '';
@@ -14581,6 +15251,9 @@ class OceanMetaverseApp {
     }
     this._refreshAccountUI();
     this._syncProfileShellInboxBtn();
+    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.syncUI === 'function') {
+      window.Game.PwaInstall.syncUI();
+    }
     if (window.Game && window.Game.MulseomNews && typeof window.Game.MulseomNews.syncBadges === 'function') {
       window.Game.MulseomNews.syncBadges();
     }
@@ -15147,7 +15820,7 @@ class OceanMetaverseApp {
         authGuideNote.textContent = mulseomT('account.guide_note_logged_in', '카카오/네이버/구글 계정으로 코디·도감·해변·물고기가 안전하게 동기화되고 있어요.');
       } else {
         authGuideNote.textContent = socialEnabled
-          ? mulseomT('account.guide_note_enabled', '로그인하지 않으면 방문자 모드로 플레이하며, 새로고침하면 기록이 초기화돼요. 소셜 로그인하면 코디·도감·친밀도·아지트·바다 보물이 안전하게 저장되어 다른 기기에서도 이어서 할 수 있어요.')
+          ? mulseomT('account.guide_note_enabled', '로그인하지 않으면 방문자 모드로 플레이하며, 새로고침하면 기록이 초기화돼요. 소셜 로그인하면 코디·도감·친밀도·프라이빗 해변·바다 보물이 안전하게 저장되어 다른 기기에서도 이어서 할 수 있어요.')
           : mulseomT('account.guide_note_disabled', '현재 방문자 모드로 플레이 중이며, 새로고침하면 진행 기록이 초기화돼요.');
       }
     }
@@ -15240,21 +15913,13 @@ class OceanMetaverseApp {
     }
     if (typeof this._refreshSpotsButtonLabel === 'function') this._refreshSpotsButtonLabel();
     if (typeof this._renderSpotsModal === 'function') this._renderSpotsModal();
-    const rightRail = document.getElementById('right-rail');
-    const railFoldLabel = document.getElementById('rail-fold-label');
-    if (railFoldLabel && rightRail) {
-      if (mulseomFeatureOn('uiDietV443')) {
-        const expanded = rightRail.classList.contains('rail-expanded');
-        railFoldLabel.textContent = expanded
-          ? mulseomT('hud.rail_fold', '접기')
-          : mulseomT('hud.rail_more', null, '더보기');
-      } else {
-        const collapsed = rightRail.classList.contains('collapsed');
-        railFoldLabel.textContent = collapsed
-          ? mulseomT('hud.rail_fold_menu', '메뉴')
-          : mulseomT('hud.rail_fold', '접기');
-      }
+    if (this._axolotlLabel) {
+      this._setCharacterLabelName(this._axolotlLabel, mulseomT('fortune.npc_name', null, lang === 'en' ? 'Upa' : (lang === 'ja' ? 'ウパ' : '우파')));
     }
+    if (this._dalsuLabel) {
+      this._setCharacterLabelName(this._dalsuLabel, mulseomT('dalsu.name', null, lang === 'en' ? 'Mochi' : (lang === 'ja' ? 'モチ' : '모찌')));
+    }
+    this._syncRightRailFoldUI();
     const inquiryInput = document.getElementById('inquiry-msg-input');
     const inquiryCharCountEl = document.getElementById('inquiry-char-count');
     if (inquiryInput && inquiryCharCountEl) {
@@ -15555,7 +16220,7 @@ class OceanMetaverseApp {
         statusEl.textContent = isFishCustomItem
           ? mulseomT('unlock.ready_fish', null, '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 내 물고기에게 꾸며줄 수 있어요.')
           : (isSanctuaryDecor
-              ? mulseomT('unlock.ready_decor', null, '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 해변 아지트에 배치할 수 있어요.')
+              ? mulseomT('unlock.ready_decor', null, '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 프라이빗 해변에 배치할 수 있어요.')
               : mulseomT('unlock.ready_wardrobe', null, '필요한 별모래를 모두 모았어요! 지금 바로 영구 해금하고 입어볼 수 있어요.'));
       } else {
         const lackCnt = Math.max(1, reqSs - ownSs);
@@ -16400,7 +17065,7 @@ class OceanMetaverseApp {
         this.showToast(
           item.icon || '🧺',
           mulseomT('sanctuary.stowed_title', { label: item.label || mulseomT('sanctuary.prop_fallback', null, '소품') }, `${item.label || '소품'}을(를) 가방에 넣었어요`),
-          mulseomT('sanctuary.stowed_desc', null, '언제든 아래 아지트 소품 바에서 골라 모래 위에 다시 놓을 수 있어요!')
+          mulseomT('sanctuary.stowed_desc', null, '언제든 아래 프라이빗 해변 소품 바에서 골라 모래 위에 다시 놓을 수 있어요!')
         );
       });
     }
@@ -16630,7 +17295,7 @@ class OceanMetaverseApp {
         this.sound.ensureReady();
         this.sound.playPop();
         if (!this.isLoggedInAccount()) {
-          this.showToast('', mulseomT('guestbook.login_req_visit', null, '로그인하면 이웃 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
+          this.showToast('', mulseomT('guestbook.login_req_visit', null, '로그인하면 친구 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
           this.openAccountModal('profile', true);
           return;
         }
@@ -16861,7 +17526,7 @@ class OceanMetaverseApp {
         costTag.textContent = item.inviteOnly
           ? (dLang === 'en' ? `Invite ${item.inviteReqCount || 1}` : (dLang === 'ja' ? `友だち${item.inviteReqCount || 1}人招待` : `친구 ${item.inviteReqCount || 1}명 초대`))
           : (item.mochiShopOnly
-            ? (dLang === 'en' ? `Bundle ★${ss}` : (dLang === 'ja' ? `包み ★${ss}` : `보따리 ★${ss}`))
+            ? (dLang === 'en' ? `Bundle · Starsand ${ss}` : (dLang === 'ja' ? `包み · 星の砂 ${ss}` : `보따리 · 별모래 ${ss}`))
             : mulseomT('sanctuary.rare_cost_tag', { count: ss }, `별모래 ${ss}`));
         btn.appendChild(costTag);
       } else if (isMaxedOut) {
@@ -17105,13 +17770,29 @@ class OceanMetaverseApp {
         const cur = MIRACLE_EVENTS[this.activeMiracleIndex];
         const wasSanctuary = this.activeSpace !== 'public';
         this._focusCameraOnMiracleStage(cur.id);
+        this._setRightRailExpanded(true);
+        const snapBtnEl = document.getElementById('snap-btn');
+        if (snapBtnEl) {
+          snapBtnEl.classList.remove('miracle-snap-highlight');
+          void snapBtnEl.offsetWidth;
+          snapBtnEl.classList.add('miracle-snap-highlight');
+          if (this._miracleSnapHighlightTimer) clearTimeout(this._miracleSnapHighlightTimer);
+          this._miracleSnapHighlightTimer = setTimeout(() => {
+            snapBtnEl.classList.remove('miracle-snap-highlight');
+          }, 3600);
+        }
         const sec = Math.max(1, Math.ceil(this.miracleRemainTimer));
         this.showToast(
           cur.icon,
           wasSanctuary
             ? mulseomT('miracle.goto_toast_title', { label: cur.shortLabel }, `${cur.shortLabel} 명당 해변으로 이동했어요!`)
             : mulseomT('miracle.focus_toast_title', { label: cur.shortLabel, sec }, `‘${cur.shortLabel}’ 관람 시점으로 맞췄어요 (${sec}초 남음)`),
-          mulseomT('miracle.poster_tip_desc', null, '지금 촬영 버튼을 누르면 바다의 기적 영화 포스터가 완성돼요!')
+          mulseomT('miracle.poster_tip_desc', null, '오른쪽 촬영 단추나 이 알림을 누르면 영화 포스터가 바로 촬영돼요!'),
+          5200,
+          () => {
+            const sb = document.getElementById('snap-btn');
+            if (sb) sb.click();
+          }
         );
       } else {
         this._focusCameraOnMiracleStage('whalebreach');
@@ -18921,6 +19602,7 @@ class OceanMetaverseApp {
     this._syncMyOnlineProfile();
     this._syncCampfireRoastBarUI();
     this._syncCarriedMarshmallowBtnUI();
+    this.handleGuestMinigameRoundEnd('marsh', lv);
   }
 
   clearCarriedMarshmallow(broadcast = true, saveRecord = true) {
@@ -18934,8 +19616,13 @@ class OceanMetaverseApp {
       this.player.setMarshmallowRoastState('off');
     }
     this._syncCarriedMarshmallowBtnUI();
-    if (saveRecord && carriedLv >= 1 && typeof this.submitMinigameRecord === 'function') {
-      this.submitMinigameRecord('marsh', carriedLv);
+    if (saveRecord && carriedLv >= 1) {
+      if (typeof this.submitMinigameRecord === 'function') {
+        this.submitMinigameRecord('marsh', carriedLv);
+      }
+      if (!this.isLoggedInAccount()) {
+        this._savePendingGuestMinigameScore('marsh', carriedLv);
+      }
     }
     if (broadcast) {
       if (this.online && typeof this.online.sendAction === 'function') {
@@ -19075,8 +19762,9 @@ class OceanMetaverseApp {
       this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
     }
 
-    // 로그인 회원이면 서버 영구 순위표(marsh) 기록 제출
+    // 로그인 회원이면 서버 영구 순위표(marsh) 기록 제출, 비회원이면 상위권 진입 가능 시 이어주기 로그인 제안
     this.submitMinigameRecord('marsh', lv);
+    this.handleGuestMinigameRoundEnd('marsh', lv);
 
     if (this.online && typeof this.online.sendAction === 'function') {
       const okTag = this._isMarshEnhanceEnabled() ? `cf_marsh_ok_${lv}` : 'cf_marsh_ok';
@@ -19299,6 +19987,197 @@ class OceanMetaverseApp {
       this._syncMinigameTop5HudUI();
     } catch (e) {}
     return lb;
+  }
+
+  _readPendingGuestMinigameScores() {
+    const TTL_MS = 30 * 60 * 1000;
+    const KEY = 'mulseom_pending_guest_mg_v1';
+    try {
+      const raw = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
+      if (!raw) return { scores: {}, savedAt: 0 };
+      const parsed = JSON.parse(raw);
+      const savedAt = Number(parsed && parsed.savedAt) || 0;
+      if (!parsed || typeof parsed !== 'object' || !savedAt || (Date.now() - savedAt) > TTL_MS) {
+        try { sessionStorage.removeItem(KEY); } catch (e0) {}
+        try { localStorage.removeItem(KEY); } catch (e1) {}
+        return { scores: {}, savedAt: 0 };
+      }
+      const src = (parsed.scores && typeof parsed.scores === 'object') ? parsed.scores : {};
+      return {
+        scores: {
+          marsh: Math.max(0, Math.min(999, Math.floor(Number(src.marsh) || 0))),
+          skip: Math.max(0, Math.min(999, Math.floor(Number(src.skip) || 0))),
+          jelly: Math.max(0, Math.min(9999, Math.floor(Number(src.jelly) || 0)))
+        },
+        savedAt
+      };
+    } catch (e) {
+      return { scores: {}, savedAt: 0 };
+    }
+  }
+
+  _savePendingGuestMinigameScore(gameKind, scoreRaw) {
+    const validKinds = ['skip', 'marsh', 'jelly'];
+    if (!validKinds.includes(gameKind)) return 0;
+    const maxCap = gameKind === 'jelly' ? 9999 : 999;
+    const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
+    if (score < 1) return 0;
+    const cur = this._readPendingGuestMinigameScores();
+    const prev = Number(cur.scores[gameKind]) || 0;
+    if (score > prev) {
+      cur.scores[gameKind] = score;
+    }
+    const payloadStr = JSON.stringify({
+      scores: cur.scores,
+      savedAt: Date.now()
+    });
+    const KEY = 'mulseom_pending_guest_mg_v1';
+    try { sessionStorage.setItem(KEY, payloadStr); } catch (e0) {}
+    try { localStorage.setItem(KEY, payloadStr); } catch (e1) {}
+    return cur.scores[gameKind];
+  }
+
+  _clearPendingGuestMinigameScores() {
+    const KEY = 'mulseom_pending_guest_mg_v1';
+    try { sessionStorage.removeItem(KEY); } catch (e0) {}
+    try { localStorage.removeItem(KEY); } catch (e1) {}
+  }
+
+  _evaluateGuestMinigameWeeklyTop5Rank(gameKind, scoreRaw) {
+    const MIN_SPARSE = { marsh: 3, skip: 4, jelly: 15 };
+    if (!Object.prototype.hasOwnProperty.call(MIN_SPARSE, gameKind)) {
+      return { eligible: false, estRank: 0 };
+    }
+    const maxCap = gameKind === 'jelly' ? 9999 : 999;
+    const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
+    if (score < 1) return { eligible: false, estRank: 0 };
+
+    const lb = this._ensureMinigameLeaderboardsState();
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+    const list = (!weekExpired && lb.top5 && Array.isArray(lb.top5[gameKind]))
+      ? lb.top5[gameKind].slice(0, 5)
+      : [];
+    let betterOrEqual = 0;
+    for (let i = 0; i < list.length; i++) {
+      const row = list[i];
+      if (row && Number(row.bestScore) >= score) {
+        betterOrEqual += 1;
+      }
+    }
+    const estRank = betterOrEqual + 1;
+    const eligible = estRank <= 5 && (list.length >= 5 || score >= MIN_SPARSE[gameKind]);
+    return { eligible, estRank };
+  }
+
+  _hasShownGuestMinigamePromptThisVisit(gameKind) {
+    if (!this._guestMinigameCarryPrompted) {
+      this._guestMinigameCarryPrompted = { marsh: false, skip: false, jelly: false };
+      try {
+        const raw = sessionStorage.getItem('mulseom_guest_mg_prompted_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            this._guestMinigameCarryPrompted.marsh = Boolean(parsed.marsh);
+            this._guestMinigameCarryPrompted.skip = Boolean(parsed.skip);
+            this._guestMinigameCarryPrompted.jelly = Boolean(parsed.jelly);
+          }
+        }
+      } catch (e) {}
+    }
+    return Boolean(this._guestMinigameCarryPrompted[gameKind]);
+  }
+
+  _markGuestMinigamePromptShownThisVisit(gameKind) {
+    this._hasShownGuestMinigamePromptThisVisit(gameKind);
+    this._guestMinigameCarryPrompted[gameKind] = true;
+    try {
+      sessionStorage.setItem('mulseom_guest_mg_prompted_v1', JSON.stringify(this._guestMinigameCarryPrompted));
+    } catch (e) {}
+  }
+
+  handleGuestMinigameRoundEnd(gameKind, scoreRaw) {
+    const notifyRestLater = (delayMs = 1250) => {
+      setTimeout(() => {
+        if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.notifyRestMoment === 'function') {
+          window.Game.PwaInstall.notifyRestMoment('minigame_end');
+        }
+      }, delayMs);
+    };
+
+    if (this.isLoggedInAccount()) {
+      notifyRestLater(1250);
+      return false;
+    }
+
+    const validKinds = ['skip', 'marsh', 'jelly'];
+    if (!validKinds.includes(gameKind)) return false;
+    const bestSaved = this._savePendingGuestMinigameScore(gameKind, scoreRaw);
+    if (bestSaved < 1) return false;
+
+    const { eligible, estRank } = this._evaluateGuestMinigameWeeklyTop5Rank(gameKind, scoreRaw);
+    if (!eligible || this._hasShownGuestMinigamePromptThisVisit(gameKind)) {
+      notifyRestLater(1250);
+      return false;
+    }
+
+    this._markGuestMinigamePromptShownThisVisit(gameKind);
+    const msg = mulseomT(
+      'minigame.guest_top5_carry_toast',
+      { rank: estRank },
+      `방금 세운 기록으로 지금 이번 주 ${estRank}위에 바로 오를 수 있어요! 여기를 눌러 로그인하고 순위·왕관을 등록할까요?`
+    );
+    if (this._guestMinigameCarryToastTimer) {
+      clearTimeout(this._guestMinigameCarryToastTimer);
+    }
+    this._guestMinigameCarryToastTimer = setTimeout(() => {
+      this._guestMinigameCarryToastTimer = null;
+      if (this.isLoggedInAccount()) return;
+      this.showToast('👑', msg, '', 8500, () => {
+        if (typeof this.openAccountModal === 'function') {
+          this.openAccountModal('profile', true);
+        }
+      });
+    }, 620);
+    return true;
+  }
+
+  async _flushPendingGuestRecordsAfterLogin() {
+    if (!this.isLoggedInAccount()) return;
+    if (this._flushingPendingGuestRecords) return;
+    this._flushingPendingGuestRecords = true;
+    try {
+      const pendingMg = this._readPendingGuestMinigameScores();
+      const scores = pendingMg.scores || {};
+      const kinds = ['marsh', 'skip', 'jelly'].filter(k => (Number(scores[k]) || 0) >= 1);
+      if (kinds.length > 0) {
+        this._clearPendingGuestMinigameScores();
+        for (let i = 0; i < kinds.length; i++) {
+          const kind = kinds[i];
+          const sc = Number(scores[kind]) || 0;
+          const res = await this.submitMinigameRecord(kind, sc);
+          if (res && res.ok) {
+            const wRank = Number(res.weeklyRank || res.rank) || 0;
+            // 1위는 submitMinigameRecord 내부에서 왕관/전설 축하 토스트가 즉시 표시되므로, 2~5위 등록 시에도 따뜻한 등록 완료 알림 표시
+            if (wRank >= 2 && wRank <= 5 && !(res.throneChange && res.throneChange.claimedLegendRank1)) {
+              const gameTitle = this._getMinigameKindDisplayTitle(kind);
+              const unitStr = this._formatMinigameScoreWithUnit(kind, sc);
+              this.showToast(
+                '🎉',
+                mulseomT('minigame.guest_carry_registered_title', { game: gameTitle, rank: wRank }, `이번 주 ${gameTitle} ${wRank}위 기록 등록 완료!`),
+                mulseomT('minigame.guest_carry_registered_desc', { score: unitStr }, `방금 달성한 ${unitStr} 기록이 순위표에 그대로 반영되었어요!`),
+                6500
+              );
+            }
+          }
+        }
+      }
+      if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.flushPendingGuestRecordAfterLogin === 'function') {
+        await window.Game.MulseomRider.flushPendingGuestRecordAfterLogin();
+      }
+    } catch (e) {
+    } finally {
+      this._flushingPendingGuestRecords = false;
+    }
   }
 
   submitMinigameRecordDebounced(gameKind, scoreRaw, delayMs = 1350) {
@@ -22353,7 +23232,7 @@ class OceanMetaverseApp {
     if (creature.isStaticCoral) return mulseomT('observe.beh_coral', null, '제자리에서 살랑이는 산호');
     const b = creature.aiBehavior || 'cruising';
     if (b === 'peeking_shore') return mulseomT('observe.beh_peeking', null, '물가 위로 고개 내밀고 인사 중');
-    if (b === 'sanctuary_visit') return mulseomT('observe.beh_sanctuary_visit', null, '내 아지트 에메랄드 물가 마실 중');
+    if (b === 'sanctuary_visit') return mulseomT('observe.beh_sanctuary_visit', null, '내 프라이빗 해변 에메랄드 물가 마실 중');
     if (b === 'swimming_together') return mulseomT('observe.beh_swimming_together', null, '나와 함께 바닷속을 유영 중');
     if (b === 'hiding_burrow') return mulseomT('observe.beh_hiding', null, '바위굴·모래 은신처에 몸을 숨긴 중');
     if (b === 'kelp_gathering') return mulseomT('observe.beh_kelp', null, '살랑이는 해초숲 사이에 모여 노는 중');
@@ -23482,7 +24361,7 @@ class OceanMetaverseApp {
           const rem = Math.max(1, Math.ceil(this.swimTogetherSession.remainSec));
           this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_countdown', { sec: rem }, `유영 ${rem}초`)}</span>`);
         } else {
-          this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께유영')}</span>`);
+          this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께 유영')}</span>`);
         }
       }
       if (giftBtn) {
@@ -23631,7 +24510,7 @@ class OceanMetaverseApp {
           } else if (otherSwimmerPeer) {
             this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_busy', null, '유영 중')}</span>`);
           } else {
-            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께유영')}</span>`);
+            this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께 유영')}</span>`);
           }
         }
       }
@@ -23748,7 +24627,7 @@ class OceanMetaverseApp {
           const rem = Math.max(1, Math.ceil(this.swimTogetherSession.remainSec));
           this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_countdown', { sec: rem }, `유영 ${rem}초`)}</span><span class="obs-btn-sub">+${swimGain}</span>`);
         } else {
-          this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께유영')}</span><span class="obs-btn-sub">+${swimGain}</span>`);
+          this._setHtmlIfChanged(swimBtn, `<span class="obs-btn-main">${mulseomT('observe.swim_btn', null, '함께 유영')}</span><span class="obs-btn-sub">+${swimGain}</span>`);
         }
       }
     }
@@ -24200,7 +25079,8 @@ class OceanMetaverseApp {
         c.root.position.z = safeSanct.z;
         c.root.position.y = this._clampFishSafeWaterY(Math.min(-1.25, c.root.position.y || -1.45), safeSanct.gY, 0.82, -0.85);
       }
-      const cYaw = c.root.rotation.y || this.playerRotY || 0;
+      const cYaw = this._wrapAngleRad(c.root.rotation.y || this.playerRotY || 0);
+      c.root.rotation.y = cYaw;
       const effScale = c.effectiveScale || (c.spec && c.spec.sizeScale) || 1.5;
       if (isAbyssSpace && this.world && typeof this.world.resolveAbyssShipwreckHullExclusion === 'function') {
         this.world.resolveAbyssShipwreckHullExclusion(c.root.position, Math.max(1.65, effScale * 0.88));
@@ -25426,11 +26306,11 @@ class OceanMetaverseApp {
           visitor.aiBehavior = 'peeking_shore';
           this.sound.playFishTouch(visitor.spec.soundType || 'pop', visitor.root.position);
           this.creaturesMgr.spawnHeartBubbles(visitor.root.position, 8, true);
-          this.showSpeechBubble(this.playerLabel, mulseomT('sanctuary.visitor_greet_bubble', { name: visitor.spec.name }, `${visitor.spec.name}야, 내 아지트 물가까지 놀러 와줘서 반가워! 💕`), 3.5);
+          this.showSpeechBubble(this.playerLabel, mulseomT('sanctuary.visitor_greet_bubble', { name: visitor.spec.name }, `${visitor.spec.name}야, 내 프라이빗 해변 물가까지 놀러 와줘서 반가워! 💕`), 3.5);
           this.showToast(
             visitor.spec.icon || '🫧',
             mulseomT('sanctuary.visitor_greet_title', { name: visitor.spec.name }, `마실 온 단짝 ${visitor.spec.name}와(과) 눈인사했어요!`),
-            mulseomT('sanctuary.visitor_greet_desc', null, '친해진 바다 친구가 아지트 앞 얕은 에메랄드 물가에서 고개를 내밀고 반겨줘요.')
+            mulseomT('sanctuary.visitor_greet_desc', null, '친해진 바다 친구가 프라이빗 해변 앞 얕은 에메랄드 물가에서 고개를 내밀고 반겨줘요.')
           );
           return;
         }
@@ -25467,7 +26347,7 @@ class OceanMetaverseApp {
                   const isJa = lang === 'ja';
                   this.showToast(
                     '',
-                    isEn ? `${selDef.label} is already placed (1/1)` : (isJa ? `${selDef.label}はすでに1個配置されています` : `${selDef.label}은(는) 이미 1개 배치되어 있어요`),
+                    isEn ? `${selDef.label} is already placed (1/1)` : (isJa ? `${selDef.label}はすでに1個配置されています` : ((window.Game && window.Game.fixKoreanJosa) ? window.Game.fixKoreanJosa(`${selDef.label}은(는) 이미 1개 배치되어 있어요`) : `${selDef.label}은(는) 이미 1개 배치되어 있어요`)),
                     isEn ? 'Move or stow the existing one to place it elsewhere.' : (isJa ? '既存の家具を移動または回収してから置き直せます' : '기존 가구를 옮기거나 회수한 뒤 다시 놓을 수 있어요')
                   );
                   return;
@@ -26784,29 +27664,17 @@ class OceanMetaverseApp {
 
     const rightRail = document.getElementById('right-rail');
     const railFoldBtn = document.getElementById('rail-fold-btn');
-    const railFoldLabel = document.getElementById('rail-fold-label');
     if (railFoldBtn && rightRail) {
+      this._syncRightRailFoldUI();
       railFoldBtn.addEventListener('click', e => {
         e.stopPropagation();
         if (mulseomFeatureOn('uiDietV443')) {
-          rightRail.classList.remove('collapsed');
-          const expanded = rightRail.classList.toggle('rail-expanded');
-          railFoldBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-          if (railFoldLabel) {
-            railFoldLabel.textContent = expanded
-              ? mulseomT('hud.rail_fold', '접기')
-              : mulseomT('hud.rail_more', null, '더보기');
-          }
+          this._setRightRailExpanded(!rightRail.classList.contains('rail-expanded'));
           this.sound.playPop();
           return;
         }
-        const collapsed = rightRail.classList.toggle('collapsed');
-        railFoldBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        if (railFoldLabel) {
-          railFoldLabel.textContent = collapsed
-            ? mulseomT('hud.rail_fold_menu', '메뉴')
-            : mulseomT('hud.rail_fold', '접기');
-        }
+        rightRail.classList.toggle('collapsed');
+        this._syncRightRailFoldUI();
         this.sound.playPop();
       });
     }
@@ -28267,8 +29135,14 @@ class OceanMetaverseApp {
     const charCountEl = document.getElementById('shell-char-count');
     const submitBtn = document.getElementById('shell-write-submit-btn');
     const keepBtn = document.getElementById('shell-write-keep-btn');
+    const closeWriteXBtn = document.getElementById('shell-write-close-x-btn');
     const readModal = document.getElementById('shell-read-modal');
     const closeReadBtn = document.getElementById('close-shell-read-btn');
+    if (closeWriteXBtn) {
+      closeWriteXBtn.addEventListener('click', () => {
+        this.closeShellWriteModal(true);
+      });
+    }
     const pickupConfirmModal = document.getElementById('shell-pickup-confirm-modal');
     const pickupCancelBtn = document.getElementById('shell-pickup-cancel-btn');
     const pickupConfirmBtn = document.getElementById('shell-pickup-confirm-btn');
@@ -28368,9 +29242,11 @@ class OceanMetaverseApp {
       });
     }
 
-    // v525: 조개편지 익명 답장 입력 및 전송
+    // v525/v777: 조개편지 공개·귓속말 답장 입력, 전송 및 더 보기 토글
     const replyInput = document.getElementById('shell-reply-input');
     const replySubmitBtn = document.getElementById('shell-reply-submit-btn');
+    const replyVisToggle = document.getElementById('shell-reply-visibility-toggle');
+    const pubRepliesMoreBtn = document.getElementById('shell-public-replies-more-btn');
     if (replySubmitBtn) {
       replySubmitBtn.addEventListener('click', () => this._submitShellReply());
     }
@@ -28380,6 +29256,24 @@ class OceanMetaverseApp {
         if (e.key === 'Enter') {
           e.preventDefault();
           this._submitShellReply();
+        }
+      });
+    }
+    if (replyVisToggle) {
+      replyVisToggle.addEventListener('click', () => {
+        this.sound?.ensureReady?.();
+        this.sound?.playPop?.();
+        this._shellReplyIsPublic = !(this._shellReplyIsPublic !== false);
+        this._syncShellReplyVisibilityToggleUI();
+      });
+    }
+    if (pubRepliesMoreBtn) {
+      pubRepliesMoreBtn.addEventListener('click', () => {
+        this.sound?.ensureReady?.();
+        this.sound?.playPop?.();
+        this._shellPublicRepliesExpanded = !this._shellPublicRepliesExpanded;
+        if (this.currentReadingShell) {
+          this._renderShellPublicRepliesUI(this.currentReadingShell);
         }
       });
     }
@@ -29207,7 +30101,8 @@ class OceanMetaverseApp {
         trimmed[k] = {
           text: String(v.text || '').slice(0, 120),
           at: Number(v.at) || 0,
-          thanked: Boolean(v.thanked)
+          thanked: Boolean(v.thanked),
+          isPublic: v.isPublic !== false
         };
       }
       this._myShellRepliesMap = trimmed;
@@ -29215,7 +30110,7 @@ class OceanMetaverseApp {
     } catch (e) {}
   }
 
-  _recordMyShellReply(letterId, replyText = '', createdAt = Date.now(), thanked = false) {
+  _recordMyShellReply(letterId, replyText = '', createdAt = Date.now(), thanked = false, isPublic = undefined) {
     const cleanId = String(letterId || '').trim().slice(0, 64);
     if (!cleanId) return false;
     const map = this._ensureMyShellRepliesMap();
@@ -29223,13 +30118,456 @@ class OceanMetaverseApp {
     const cleanText = String(replyText || '').trim().slice(0, 120) || (prev && prev.text) || '';
     const nextAt = Math.max(Number(createdAt) || 0, (prev && Number(prev.at)) || 0) || Date.now();
     const nextThanked = Boolean(thanked || (prev && prev.thanked));
-    const changed = !prev || prev.text !== cleanText || prev.at !== nextAt || Boolean(prev.thanked) !== nextThanked;
-    map[cleanId] = { text: cleanText, at: nextAt, thanked: nextThanked };
+    const nextIsPublic = typeof isPublic === 'boolean' ? isPublic : (prev ? prev.isPublic !== false : true);
+    const changed = !prev || prev.text !== cleanText || prev.at !== nextAt || Boolean(prev.thanked) !== nextThanked || (prev.isPublic !== false) !== nextIsPublic;
+    map[cleanId] = { text: cleanText, at: nextAt, thanked: nextThanked, isPublic: nextIsPublic };
     if (changed) {
       this._saveMyShellRepliesMap();
     }
     this._markShellIdReplied(cleanId);
     return changed;
+  }
+
+  _getHiddenShellReplyIds() {
+    if (!this._hiddenShellReplyIds) {
+      this._hiddenShellReplyIds = new Set();
+      try {
+        const raw = localStorage.getItem('mulseom_hidden_shell_replies_v1');
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) {
+          arr.forEach(id => {
+            if (id) this._hiddenShellReplyIds.add(String(id));
+          });
+        }
+      } catch (e) {}
+    }
+    return this._hiddenShellReplyIds;
+  }
+
+  _hideShellReplyIdLocally(replyId) {
+    const clean = String(replyId || '').trim().slice(0, 64);
+    if (!clean) return;
+    const set = this._getHiddenShellReplyIds();
+    set.add(clean);
+    try {
+      localStorage.setItem('mulseom_hidden_shell_replies_v1', JSON.stringify(Array.from(set).slice(-200)));
+    } catch (e) {}
+  }
+
+  _computeClientPearlStage(likes = 0, humanReplyCount = 0, hasThankedReply = false) {
+    const safeLikes = Math.max(0, Math.floor(Number(likes) || 0));
+    const safeHuman = Math.max(0, Math.floor(Number(humanReplyCount) || 0));
+    const warmth = safeLikes + safeHuman * 2;
+    if (Boolean(hasThankedReply) || warmth >= 5) return 2;
+    if (warmth >= 1) return 1;
+    return 0;
+  }
+
+  _syncShellReplyVisibilityToggleUI() {
+    const toggleBtn = document.getElementById('shell-reply-visibility-toggle');
+    const labelEl = document.getElementById('shell-reply-vis-label');
+    const checkEl = document.getElementById('shell-reply-vis-check');
+    const hintEl = document.getElementById('shell-reply-whisper-hint');
+    if (!toggleBtn) return;
+    const isPublic = this._shellReplyIsPublic !== false;
+    toggleBtn.setAttribute('aria-checked', isPublic ? 'true' : 'false');
+    if (checkEl) checkEl.textContent = isPublic ? '✓' : '';
+    if (labelEl) {
+      labelEl.textContent = isPublic
+        ? mulseomT('shell.reply_share_public', null, '여행자와 함께 보기')
+        : mulseomT('shell.reply_whisper_only', null, '편지 주인에게만 조용히 귓속말로 전달돼요');
+    }
+    if (hintEl) {
+      hintEl.textContent = mulseomT('shell.whisper_sub_hint', null, '귓속말로도 보낼 수 있어요');
+      hintEl.style.display = isPublic ? '' : 'none';
+    }
+  }
+
+  _syncShellReadPearlHeaderAndCounts(shell) {
+    const sealEl = document.getElementById('shell-read-seal');
+    const kindEl = document.getElementById('shell-read-kind');
+    const replyCountPill = document.getElementById('shell-reply-count-pill');
+    const replyCountNum = document.getElementById('shell-reply-count-num');
+    const isWaveShell = Boolean(shell && !shell.isSanctuaryCheer && !shell.isAbyssLoreBottle);
+
+    let stage = 0;
+    if (isWaveShell && shell) {
+      stage = Number.isFinite(Number(shell.pearlStage))
+        ? Math.max(0, Math.min(2, Math.floor(Number(shell.pearlStage))))
+        : this._computeClientPearlStage(shell.likes, shell.humanReplyCount, shell.hasThankedReply);
+    }
+    if (sealEl) {
+      sealEl.setAttribute('data-pearl-stage', String(stage));
+    }
+    if (isWaveShell && kindEl) {
+      if (stage >= 2) {
+        kindEl.textContent = mulseomT('shell.pearl_kind_2', null, '황금 진주 편지');
+      } else if (stage === 1) {
+        kindEl.textContent = mulseomT('shell.pearl_kind_1', null, '하얀 진주 편지');
+      } else {
+        kindEl.textContent = mulseomT('shell.pearl_kind_0', null, '해변의 조개편지');
+      }
+    }
+    if (replyCountPill) {
+      replyCountPill.classList.toggle('hidden', !isWaveShell);
+      if (isWaveShell && replyCountNum) {
+        const pubLen = Array.isArray(shell.publicReplies) ? shell.publicReplies.length : 0;
+        const totalReplies = Math.max(
+          Math.max(0, Math.floor(Number(shell.humanReplyCount) || 0)),
+          Math.max(0, Math.floor(Number(shell.publicReplyCount) || 0)),
+          pubLen
+        );
+        replyCountNum.textContent = String(totalReplies);
+      }
+    }
+  }
+
+  _applyShellPearlStateUpdate(payload, animateBloom = true) {
+    if (!payload || !payload.id) return;
+    const targetId = String(payload.id);
+    const hasLikes = Number.isFinite(Number(payload.likes));
+    const hasHuman = Number.isFinite(Number(payload.humanReplyCount));
+    const hasPublic = Number.isFinite(Number(payload.publicReplyCount));
+    const hasThanked = typeof payload.hasThankedReply === 'boolean';
+
+    if (this.world && Array.isArray(this.world.droppedShells)) {
+      const target = this.world.droppedShells.find(s => s && String(s.id) === targetId);
+      if (target) {
+        if (hasLikes) target.likes = Math.max(0, Math.floor(Number(payload.likes)));
+        if (hasHuman) target.humanReplyCount = Math.max(0, Math.floor(Number(payload.humanReplyCount)));
+        if (hasPublic) target.publicReplyCount = Math.max(0, Math.floor(Number(payload.publicReplyCount)));
+        if (hasThanked) target.hasThankedReply = Boolean(payload.hasThankedReply);
+        const stage = Number.isFinite(Number(payload.pearlStage))
+          ? Math.max(0, Math.min(2, Math.floor(Number(payload.pearlStage))))
+          : this._computeClientPearlStage(target.likes, target.humanReplyCount, target.hasThankedReply);
+        if (typeof this.world.setShellPearlStage === 'function') {
+          this.world.setShellPearlStage(target, stage, { animate: animateBloom });
+        } else {
+          target.pearlStage = stage;
+        }
+        this._savePublicBeachShellsCache();
+      }
+    }
+
+    if (Array.isArray(this._driftShellQueue)) {
+      const qHit = this._driftShellQueue.find(it => it && String(it.id) === targetId);
+      if (qHit) {
+        if (hasLikes) qHit.likes = Math.max(0, Math.floor(Number(payload.likes)));
+        if (hasHuman) qHit.humanReplyCount = Math.max(0, Math.floor(Number(payload.humanReplyCount)));
+        if (hasPublic) qHit.publicReplyCount = Math.max(0, Math.floor(Number(payload.publicReplyCount)));
+        if (hasThanked) qHit.hasThankedReply = Boolean(payload.hasThankedReply);
+        if (Number.isFinite(Number(payload.pearlStage))) {
+          qHit.pearlStage = Math.max(0, Math.min(2, Math.floor(Number(payload.pearlStage))));
+        }
+      }
+    }
+
+    if (this.currentReadingShell && String(this.currentReadingShell.id) === targetId) {
+      const cur = this.currentReadingShell;
+      if (hasLikes) cur.likes = Math.max(0, Math.floor(Number(payload.likes)));
+      if (hasHuman) cur.humanReplyCount = Math.max(0, Math.floor(Number(payload.humanReplyCount)));
+      if (hasPublic) cur.publicReplyCount = Math.max(0, Math.floor(Number(payload.publicReplyCount)));
+      if (hasThanked) cur.hasThankedReply = Boolean(payload.hasThankedReply);
+      cur.pearlStage = Number.isFinite(Number(payload.pearlStage))
+        ? Math.max(0, Math.min(2, Math.floor(Number(payload.pearlStage))))
+        : this._computeClientPearlStage(cur.likes, cur.humanReplyCount, cur.hasThankedReply);
+      const likeCountEl = document.getElementById('shell-like-count');
+      if (likeCountEl && hasLikes) {
+        likeCountEl.textContent = String(cur.likes);
+      }
+      this._syncShellReadPearlHeaderAndCounts(cur);
+    }
+  }
+
+  _renderShellPublicRepliesUI(shell) {
+    const secEl = document.getElementById('shell-public-replies-sec');
+    const listEl = document.getElementById('shell-public-replies-list');
+    const moreBtn = document.getElementById('shell-public-replies-more-btn');
+    if (!secEl || !listEl) return;
+
+    const isWaveShell = Boolean(shell && shell.id && !shell.isSanctuaryCheer && !shell.isAbyssLoreBottle && !shell.isSeedVisitor);
+    if (!isWaveShell) {
+      secEl.classList.add('hidden');
+      listEl.innerHTML = '';
+      listEl.classList.remove('is-expanded');
+      if (moreBtn) moreBtn.classList.add('hidden');
+      return;
+    }
+
+    const hiddenReplySet = this._getHiddenShellReplyIds();
+    const rawList = Array.isArray(shell.publicReplies) ? shell.publicReplies : [];
+    const visibleReplies = rawList
+      .filter(r => r && r.id && r.message && !hiddenReplySet.has(String(r.id)))
+      .slice()
+      .sort((a, b) => {
+        if (Boolean(b.thanked) !== Boolean(a.thanked)) return b.thanked ? 1 : -1;
+        return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+      });
+
+    if (visibleReplies.length === 0) {
+      secEl.classList.add('hidden');
+      listEl.innerHTML = '';
+      listEl.classList.remove('is-expanded');
+      if (moreBtn) moreBtn.classList.add('hidden');
+      return;
+    }
+
+    secEl.classList.remove('hidden');
+    const hasMore = visibleReplies.length > 2;
+    const isExpanded = Boolean(hasMore && this._shellPublicRepliesExpanded);
+    listEl.classList.toggle('is-expanded', isExpanded);
+    const shownReplies = isExpanded ? visibleReplies : visibleReplies.slice(0, 2);
+
+    if (moreBtn) {
+      if (hasMore) {
+        const extraCount = visibleReplies.length - 2;
+        moreBtn.textContent = isExpanded
+          ? mulseomT('shell.public_replies_collapse', null, '따뜻한 답장 접기 ▴')
+          : mulseomT('shell.public_replies_more', { count: extraCount }, `따뜻한 답장 ${extraCount}개 더 보기 ▾`);
+        moreBtn.classList.remove('hidden');
+      } else {
+        moreBtn.classList.add('hidden');
+      }
+    }
+
+    const isOwner = Boolean(shell._isOwnerConfirmed || (!shell.isRemote && !shell.isNatural));
+    const base = this._getShellApiBase();
+    const reportReasons = [
+      { key: 'profanity', label: mulseomT('shell.report_profanity', null, '욕설·비속어') },
+      { key: 'sexual', label: mulseomT('shell.report_sexual', null, '음담패설·성희롱') },
+      { key: 'contact_ad', label: mulseomT('shell.report_contact_ad', null, '연락처·SNS·광고') },
+      { key: 'harassment_spam', label: mulseomT('shell.report_harassment_spam', null, '혐오·괴롭힘·도배') }
+    ];
+
+    listEl.innerHTML = '';
+    const lang = mulseomLang();
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    shownReplies.forEach((rep, idx) => {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'shell-comment-item';
+
+      const mainRow = document.createElement('div');
+      mainRow.className = 'shell-insta-comment-main';
+
+      const dotSpan = document.createElement('span');
+      dotSpan.className = 'shell-insta-comment-dot';
+      dotSpan.setAttribute('aria-hidden', 'true');
+      dotSpan.textContent = idx % 2 === 0 ? '🐚' : '🫧';
+      mainRow.appendChild(dotSpan);
+
+      const contentBox = document.createElement('div');
+      contentBox.className = 'shell-insta-comment-content';
+
+      const authorSpan = document.createElement('span');
+      authorSpan.className = 'shell-insta-comment-author title-font';
+      authorSpan.textContent = rep.author || mulseomT('shell.author_fallback', null, '바다 여행자');
+      contentBox.appendChild(authorSpan);
+
+      const bodySpan = document.createElement('span');
+      bodySpan.className = 'shell-insta-comment-text';
+      bodySpan.textContent = rep.message;
+      contentBox.appendChild(bodySpan);
+
+      if (rep.thanked) {
+        const thankedPill = document.createElement('span');
+        thankedPill.className = 'shell-insta-thank-pill title-font';
+        thankedPill.textContent = isEn ? 'Thanked 🤍' : (isJa ? 'ありがとう 🤍' : '고마워요 🤍');
+        contentBox.appendChild(thankedPill);
+      } else if (isOwner) {
+        const thankBtn = document.createElement('button');
+        thankBtn.type = 'button';
+        thankBtn.className = 'shell-insta-thank-btn title-font';
+        thankBtn.textContent = isEn ? '♡ Thank you' : (isJa ? '♡ ありがとう' : '♡ 고마워요');
+        thankBtn.addEventListener('click', async () => {
+          if (!base || rep.thanked) return;
+          this.sound?.ensureReady?.();
+          this.sound?.playPop?.();
+          thankBtn.disabled = true;
+          try {
+            const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/thank`, {
+              method: 'POST',
+              headers: this._buildShellApiHeaders(false)
+            });
+            const jd = await res.json().catch(() => ({}));
+            if (res.ok && jd.ok) {
+              rep.thanked = true;
+              shell.hasThankedReply = true;
+              if (jd.shellState) {
+                this._applyShellPearlStateUpdate(jd.shellState, true);
+              } else {
+                this._applyShellPearlStateUpdate({ id: shell.id, pearlStage: 2, hasThankedReply: true }, true);
+              }
+              this._renderShellPublicRepliesUI(shell);
+            } else {
+              thankBtn.disabled = false;
+            }
+          } catch (e) {
+            thankBtn.disabled = false;
+          }
+        });
+        contentBox.appendChild(thankBtn);
+      }
+
+      const metaInline = document.createElement('span');
+      metaInline.className = 'shell-insta-comment-meta';
+      if (rep.createdAt && typeof this._formatRelativeTimeKor === 'function') {
+        const relTxt = this._formatRelativeTimeKor(rep.createdAt);
+        if (relTxt) {
+          const timeSpan = document.createElement('span');
+          timeSpan.textContent = relTxt;
+          metaInline.appendChild(timeSpan);
+        }
+      }
+
+      let inlineReportBar = null;
+      if (isOwner) {
+        const privBtn = document.createElement('button');
+        privBtn.type = 'button';
+        privBtn.className = 'wave-report-link';
+        privBtn.textContent = mulseomT('shell.privatize_btn', null, '나만 보기');
+        privBtn.addEventListener('click', async () => {
+          if (!base) return;
+          this.sound?.ensureReady?.();
+          this.sound?.playPop?.();
+          privBtn.disabled = true;
+          try {
+            const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/privatize`, {
+              method: 'POST',
+              headers: this._buildShellApiHeaders(false)
+            });
+            const jd = await res.json().catch(() => ({}));
+            if (res.ok && jd.ok) {
+              shell.publicReplies = (shell.publicReplies || []).filter(x => x && String(x.id) !== String(rep.id));
+              if (jd.shellState) {
+                this._applyShellPearlStateUpdate(jd.shellState, false);
+              }
+              this._renderShellPublicRepliesUI(shell);
+              this._syncShellReadPearlHeaderAndCounts(shell);
+              this.showToast('🐚', mulseomT('shell.privatized_toast', null, '이 답장을 나만 보기로 전환했어요'), '');
+            } else {
+              privBtn.disabled = false;
+            }
+          } catch (e) {
+            privBtn.disabled = false;
+          }
+        });
+        metaInline.appendChild(privBtn);
+      } else if (!rep.isMine) {
+        const repBtn = document.createElement('button');
+        repBtn.type = 'button';
+        repBtn.className = 'wave-report-link';
+        repBtn.textContent = mulseomT('shell.report_btn', null, '신고');
+        repBtn.addEventListener('click', () => {
+          this.sound?.ensureReady?.();
+          this.sound?.playPop?.();
+          if (inlineReportBar) {
+            inlineReportBar.classList.toggle('hidden');
+          }
+        });
+        metaInline.appendChild(repBtn);
+      }
+
+      if (metaInline.childNodes.length > 0) {
+        contentBox.appendChild(metaInline);
+      }
+      mainRow.appendChild(contentBox);
+      itemEl.appendChild(mainRow);
+
+      const transBlock = (window.Game && window.Game.Translator && typeof window.Game.Translator.createCardTranslateBlock === 'function')
+        ? window.Game.Translator.createCardTranslateBlock(rep.message)
+        : null;
+      if (transBlock && transBlock.box) {
+        const transBoxWrap = document.createElement('div');
+        transBoxWrap.className = 'wave-comment-trans-wrap';
+        transBoxWrap.appendChild(transBlock.box);
+        itemEl.appendChild(transBoxWrap);
+      }
+      if (transBlock && transBlock.btn) {
+        const subActions = document.createElement('div');
+        subActions.className = 'wave-comment-subactions';
+        subActions.appendChild(transBlock.btn);
+        itemEl.appendChild(subActions);
+      }
+
+      if (!isOwner && !rep.isMine) {
+        inlineReportBar = document.createElement('div');
+        inlineReportBar.className = 'shell-comment-report-inline hidden';
+        reportReasons.forEach(rr => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'shell-pub-report-reason-chip title-font';
+          chip.textContent = rr.label;
+          chip.addEventListener('click', async () => {
+            this.sound?.ensureReady?.();
+            this.sound?.playPop?.();
+            this._hideShellReplyIdLocally(rep.id);
+            shell.publicReplies = (shell.publicReplies || []).filter(x => x && String(x.id) !== String(rep.id));
+            this._renderShellPublicRepliesUI(shell);
+            this.showToast('🚨', mulseomT('shell.reported_toast', null, '신고 접수 · 내 화면에서 숨겼어요'), '');
+            if (base) {
+              try {
+                const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/report`, {
+                  method: 'POST',
+                  headers: this._buildShellApiHeaders(true),
+                  body: JSON.stringify({ reason: rr.key })
+                });
+                const jd = await res.json().catch(() => ({}));
+                if (res.ok && jd && jd.shellState) {
+                  this._applyShellPearlStateUpdate(jd.shellState, false);
+                }
+              } catch (e) {}
+            }
+          });
+          inlineReportBar.appendChild(chip);
+        });
+        itemEl.appendChild(inlineReportBar);
+      }
+
+      listEl.appendChild(itemEl);
+    });
+  }
+
+  async _fetchAndSyncShellPublicReplies(shell) {
+    if (!shell || !shell.id || shell.isSanctuaryCheer || shell.isAbyssLoreBottle || shell.isSeedVisitor) return;
+    const base = this._getShellApiBase();
+    if (!base) return;
+    const targetId = String(shell.id);
+    const reqSeq = (this._shellRepliesFetchSeq = (this._shellRepliesFetchSeq || 0) + 1);
+    try {
+      const res = await fetch(`${base}/api/shell-letters/${encodeURIComponent(targetId)}/replies`, {
+        method: 'GET',
+        headers: this._buildShellApiHeaders(false),
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) return;
+
+      shell._isOwnerConfirmed = Boolean(data.isOwner);
+      if (data.isOwner) {
+        shell.isRemote = false;
+      }
+      shell.publicReplies = Array.isArray(data.publicReplies) ? data.publicReplies : [];
+      if (data.likedByMe === true) {
+        this._mergeLikedShellIdsFromList([targetId]);
+      }
+      this._applyShellPearlStateUpdate({
+        id: targetId,
+        likes: data.likes,
+        humanReplyCount: data.humanReplyCount,
+        publicReplyCount: data.publicReplyCount,
+        hasThankedReply: data.hasThankedReply,
+        pearlStage: data.pearlStage
+      }, false);
+
+      if (reqSeq === this._shellRepliesFetchSeq && this.currentReadingShell && String(this.currentReadingShell.id) === targetId) {
+        this.currentReadingShell._isOwnerConfirmed = Boolean(data.isOwner);
+        this.currentReadingShell.publicReplies = shell.publicReplies;
+        this._refreshOpenShellReadModalState();
+        this._renderShellPublicRepliesUI(this.currentReadingShell);
+        this._syncShellReadPearlHeaderAndCounts(this.currentReadingShell);
+      }
+    } catch (e) {}
   }
 
   _mergeLikedShellIdsFromList(ids) {
@@ -29321,13 +30659,17 @@ class OceanMetaverseApp {
     const replyInputRow = document.getElementById('shell-reply-input-row');
     const replyInput = document.getElementById('shell-reply-input');
     const replySubmitBtn = document.getElementById('shell-reply-submit-btn');
+    const replyVisToggle = document.getElementById('shell-reply-visibility-toggle');
     const replySentNote = document.getElementById('shell-reply-sent-note');
     if (!replyBox) return;
+    const isMyOwnConfirmed = Boolean(shell && (shell._isOwnerConfirmed || (!shell.isRemote && !shell.isSeedVisitor && !shell.isNatural)));
     const canReply = Boolean(
       shell &&
+      !isMyOwnConfirmed &&
       shell.isRemote &&
       shell.id &&
       !shell.isSanctuaryCheer &&
+      !shell.isAbyssLoreBottle &&
       !shell.isSeedVisitor
     );
     if (!canReply) {
@@ -29352,6 +30694,10 @@ class OceanMetaverseApp {
       replySubmitBtn.disabled = false;
       replySubmitBtn.style.display = alreadyReplied ? 'none' : '';
     }
+    if (replyVisToggle) {
+      replyVisToggle.classList.toggle('hidden', alreadyReplied);
+      if (!alreadyReplied) this._syncShellReplyVisibilityToggleUI();
+    }
     if (!replySentNote) return;
     if (!alreadyReplied) {
       replySentNote.classList.add('hidden');
@@ -29370,10 +30716,18 @@ class OceanMetaverseApp {
       const head = document.createElement('div');
       head.className = 'shell-my-reply-head';
 
+      const labelWrap = document.createElement('span');
       const labelEl = document.createElement('span');
       labelEl.className = 'shell-my-reply-label title-font';
       labelEl.textContent = isEn ? 'Your Reply' : (isJa ? '送ったお返事' : '내가 보낸 답장');
-      head.appendChild(labelEl);
+      labelWrap.appendChild(labelEl);
+      if (myReplyEntry.isPublic === false) {
+        const whisperTag = document.createElement('span');
+        whisperTag.className = 'shell-my-reply-whisper-tag title-font';
+        whisperTag.textContent = mulseomT('shell.whisper_badge', null, '귓속말');
+        labelWrap.appendChild(whisperTag);
+      }
+      head.appendChild(labelWrap);
 
       if (myReplyEntry.thanked) {
         const badgeEl = document.createElement('span');
@@ -29453,11 +30807,18 @@ class OceanMetaverseApp {
     if (badgeEl) {
       badgeEl.textContent = mulseomT('shell.badge', null, '조개편지');
     }
+    const cleanAuthor = shell.author || mulseomT('shell.author_fallback', null, '바다 여행자');
+    const headerAuthorEl = document.getElementById('shell-read-header-author');
+    if (headerAuthorEl) {
+      headerAuthorEl.textContent = cleanAuthor;
+    }
+    const subDotEl = document.getElementById('shell-read-sub-dot');
+    if (subDotEl) subDotEl.classList.remove('hidden');
     if (kindEl) {
-      kindEl.textContent = mulseomT('shell.read_kind_default', null, '해변의 작은 편지');
+      kindEl.textContent = mulseomT('shell.pearl_kind_0', null, '해변의 조개편지');
     }
     if (authorEl) {
-      authorEl.textContent = mulseomT('shell.from_author', { author: shell.author || mulseomT('shell.author_fallback', null, '바다 여행자') }, `From. ${shell.author || '바다 여행자'}`);
+      authorEl.textContent = mulseomT('shell.from_author', { author: cleanAuthor }, `From. ${cleanAuthor}`);
     }
     if (msgEl) {
       msgEl.textContent = shell.message;
@@ -29483,8 +30844,9 @@ class OceanMetaverseApp {
     if (topicChipEl) {
       const topicLabel = this._getShellTopicLabel(shell.topic);
       if (topicLabel) {
-        topicChipEl.textContent = topicLabel;
-        topicChipEl.classList.remove('hidden');
+        const cleanTopic = String(topicLabel).replace(/^[\s·#]+/, '').trim();
+        topicChipEl.textContent = cleanTopic ? `#${cleanTopic}` : '';
+        topicChipEl.classList.toggle('hidden', !cleanTopic);
       } else {
         topicChipEl.classList.add('hidden');
       }
@@ -29496,15 +30858,21 @@ class OceanMetaverseApp {
       const remainHours = Math.ceil(remainMs / 3600000);
       const remainDays = Math.ceil(remainMs / (24 * 3600000));
       if (remainHours >= 36) {
-        noteEl.textContent = mulseomT('shell.ttl_days_left', { days: remainDays }, `약 ${remainDays}일 뒤 파도에 씻겨 자동 삭제돼요.`);
+        noteEl.textContent = mulseomT('shell.ttl_days_short', { days: remainDays }, `약 ${remainDays}일 남음`);
       } else if (remainHours >= 1) {
-        noteEl.textContent = mulseomT('shell.ttl_hours_left', { hours: remainHours }, `약 ${remainHours}시간 뒤 파도에 씻겨 자동 삭제돼요.`);
+        noteEl.textContent = mulseomT('shell.ttl_hours_short', { hours: remainHours }, `약 ${remainHours}시간 남음`);
       } else {
-        noteEl.textContent = mulseomT('shell.ttl_soon', null, '잠시 후 파도에 씻겨 자동 삭제돼요.');
+        noteEl.textContent = mulseomT('shell.ttl_soon_short', null, '잠시 후 파도에 씻겨요');
       }
     }
 
-    // v525: 타인의 메인 해변 파도 조개편지에만 익명 답장 박스 노출 (내 답장 본문·고마워요 상태 복원 포함)
+    this._shellPublicRepliesExpanded = false;
+    this._shellReplyIsPublic = true;
+    this._syncShellReplyVisibilityToggleUI();
+    this._syncShellReadPearlHeaderAndCounts(shell);
+    this._renderShellPublicRepliesUI(shell);
+    this._fetchAndSyncShellPublicReplies(shell);
+
     const canReply = Boolean(
       shell.isRemote &&
       shell.id &&
@@ -29610,10 +30978,18 @@ class OceanMetaverseApp {
       topic: candidate.topic || '',
       message: candidate.message || '',
       likes: Math.max(0, Number(candidate.likes) || 0),
+      humanReplyCount: Math.max(0, Number(candidate.humanReplyCount) || 0),
+      publicReplyCount: Math.max(0, Number(candidate.publicReplyCount) || 0),
+      hasThankedReply: Boolean(candidate.hasThankedReply),
+      pearlStage: Number.isFinite(Number(candidate.pearlStage)) ? Number(candidate.pearlStage) : 0,
+      publicReplies: Array.isArray(candidate.publicReplies) ? candidate.publicReplies : [],
       createdAt: Number(candidate.createdAt) || nowMs,
       expiresAt: Number(candidate.expiresAt) || (nowMs + 72 * 3600 * 1000),
       isRemote: true
     };
+    if (worldMatch && Array.isArray(candidate.publicReplies) && !Array.isArray(worldMatch.publicReplies)) {
+      worldMatch.publicReplies = candidate.publicReplies;
+    }
     this.openShellReadModal(shellObj);
     return true;
   }
@@ -29900,11 +31276,12 @@ class OceanMetaverseApp {
     if (replySubmitBtn) replySubmitBtn.disabled = true;
 
     try {
+      const isPublic = this._shellReplyIsPublic !== false;
       const authorName = String((this.player && this.player.config && this.player.config.name) || (isEn ? 'Ocean Traveler' : (isJa ? '海の旅人' : '바다 여행자'))).trim().slice(0, 16);
       const res = await fetch(`${base}/api/shell-letters/${encodeURIComponent(shell.id)}/reply`, {
         method: 'POST',
         headers: this._buildShellApiHeaders(true),
-        body: JSON.stringify({ message: check.text, authorName })
+        body: JSON.stringify({ message: check.text, authorName, isPublic })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
@@ -29914,10 +31291,39 @@ class OceanMetaverseApp {
       }
 
       const sentAt = (data && data.reply && Number(data.reply.createdAt)) || Date.now();
-      this._recordMyShellReply(shell.id, check.text, sentAt, false);
+      this._recordMyShellReply(shell.id, check.text, sentAt, false, isPublic);
       this._markShellIdReplied(shell.id);
       this._recordMeaningfulFishContext('shell_sent');
       replyInput.value = '';
+
+      if (isPublic && data.reply) {
+        const curList = Array.isArray(shell.publicReplies) ? shell.publicReplies.slice() : [];
+        if (!curList.some(r => r && String(r.id) === String(data.reply.id))) {
+          curList.unshift({
+            id: String(data.reply.id),
+            author: data.reply.author || authorName,
+            message: check.text,
+            thanked: false,
+            createdAt: sentAt,
+            isMine: true
+          });
+        }
+        shell.publicReplies = curList;
+      }
+      if (data.shellState) {
+        this._applyShellPearlStateUpdate(data.shellState, true);
+      } else {
+        const nextHuman = Math.max(1, (Number(shell.humanReplyCount) || 0) + 1);
+        this._applyShellPearlStateUpdate({
+          id: shell.id,
+          likes: shell.likes,
+          humanReplyCount: nextHuman,
+          publicReplyCount: (Number(shell.publicReplyCount) || 0) + (isPublic ? 1 : 0),
+          hasThankedReply: Boolean(shell.hasThankedReply)
+        }, true);
+      }
+      this._renderShellPublicRepliesUI(shell);
+      this._syncShellReadPearlHeaderAndCounts(shell);
       this._renderShellReadReplyState(shell);
       if (this.isLoggedInAccount()) {
         this._saveUserProfile();
@@ -30020,6 +31426,9 @@ class OceanMetaverseApp {
     if (topicChipEl) topicChipEl.classList.add('hidden');
     const replyBox = document.getElementById('shell-reply-box');
     if (replyBox) replyBox.classList.add('hidden');
+    const pubSecEl = document.getElementById('shell-public-replies-sec');
+    if (pubSecEl) pubSecEl.classList.add('hidden');
+    this._syncShellReadPearlHeaderAndCounts(this.currentReadingShell);
     const nextDriftBtn = document.getElementById('shell-read-next-drift-btn');
     if (nextDriftBtn) nextDriftBtn.classList.add('hidden');
     const empathyRow = modal.querySelector('.shell-empathy-row');
@@ -30031,12 +31440,18 @@ class OceanMetaverseApp {
     if (visitBtn) {
       visitBtn.classList.toggle('hidden', !this._currentReadingShellAuthorName);
     }
+    const headerAuthorEl = document.getElementById('shell-read-header-author');
+    if (headerAuthorEl) {
+      headerAuthorEl.textContent = fromName;
+    }
+    const subDotEl = document.getElementById('shell-read-sub-dot');
+    if (subDotEl) subDotEl.classList.remove('hidden');
     const badgeEl = modal.querySelector('.shell-letter-seal [data-i18n="shell.badge"]');
     if (badgeEl) {
       badgeEl.textContent = mulseomT('shell.badge', null, '조개편지');
     }
     if (kindEl) {
-      kindEl.textContent = mulseomT('shell.read_kind_default', null, '해변의 작은 편지');
+      kindEl.textContent = mulseomT('shell.cheer_kind_short', null, '해변 응원 조개');
     }
     if (authorEl) {
       authorEl.textContent = mulseomT('shell.from_author', { author: fromName }, `From. ${fromName}`);
@@ -30050,8 +31465,8 @@ class OceanMetaverseApp {
     }
     if (noteEl) {
       noteEl.textContent = isMyOwnSanctuary
-        ? mulseomT('shell.note_my_perm', null, '내 해변에 영구 보관되는 편지예요. 원하는 위치로 옮기거나 삭제할 수 있어요.')
-        : mulseomT('shell.note_neighbor_perm', null, '해변 주인이 소중히 간직하고 있는 조개편지예요.');
+        ? mulseomT('shell.note_my_perm_short', null, '내 해변에 영구 보관 중')
+        : mulseomT('shell.note_neighbor_perm_short', null, '소중히 간직 중인 응원 편지');
     }
     modal.classList.remove('hidden');
   }
@@ -30227,6 +31642,8 @@ class OceanMetaverseApp {
     // 읽기 전용 클린 UI 처리 (답장, 신고, 방문, 이동, 삭제, 다음 편지, 공감 하트 줄, 토픽 칩, 번역 박스 모두 숨김)
     [
       'shell-reply-box',
+      'shell-public-replies-sec',
+      'shell-reply-count-pill',
       'shell-report-toggle-btn',
       'shell-report-box',
       'shell-read-visit-btn',
@@ -30242,7 +31659,15 @@ class OceanMetaverseApp {
     });
     const empathyRow = modal.querySelector('.shell-empathy-row');
     if (empathyRow) empathyRow.classList.add('hidden');
+    const sealEl = document.getElementById('shell-read-seal');
+    if (sealEl) sealEl.setAttribute('data-pearl-stage', '0');
 
+    const headerAuthorEl = document.getElementById('shell-read-header-author');
+    if (headerAuthorEl) {
+      headerAuthorEl.textContent = lore.author;
+    }
+    const subDotEl = document.getElementById('shell-read-sub-dot');
+    if (subDotEl) subDotEl.classList.add('hidden');
     const badgeEl = modal.querySelector('.shell-letter-seal [data-i18n="shell.badge"]');
     if (badgeEl) {
       badgeEl.textContent = langKey === 'en' ? 'Bottle Lore' : (langKey === 'ja' ? '小瓶の記録' : '유리병 기록');
@@ -30257,11 +31682,7 @@ class OceanMetaverseApp {
       msgEl.textContent = lore.message;
     }
     if (noteEl) {
-      noteEl.textContent = langKey === 'en'
-        ? 'Ancient legends and voyage logs of Mulseom resting across the sunken ship.'
-        : (langKey === 'ja'
-          ? '古い沈没船のあちこちに眠っている、水の島の昔話と航海の記録です。'
-          : '오래된 함선 곳곳에 잠들어 있는 물섬의 옛 전설과 항해 기록이에요.');
+      noteEl.textContent = '';
     }
 
     modal.classList.remove('hidden');
@@ -30401,14 +31822,11 @@ class OceanMetaverseApp {
             .then(data => {
               if (data && data.ok && typeof data.likes === 'number') {
                 shell.likes = data.likes;
-                if (this.currentReadingShell && this.currentReadingShell.id === shell.id && likeCountEl) {
-                  likeCountEl.textContent = String(shell.likes);
+                if (data.shellState) {
+                  this._applyShellPearlStateUpdate(data.shellState, false);
+                } else {
+                  this._applyShellPearlStateUpdate({ id: shell.id, likes: data.likes }, false);
                 }
-                if (Array.isArray(this._driftShellQueue)) {
-                  const qHit2 = this._driftShellQueue.find(it => it && String(it.id) === String(shell.id));
-                  if (qHit2) qHit2.likes = shell.likes;
-                }
-                this._savePublicBeachShellsCache();
               }
             })
             .catch(() => {});
@@ -30467,14 +31885,11 @@ class OceanMetaverseApp {
           .then(data => {
             if (data && data.ok && typeof data.likes === 'number') {
               shell.likes = Math.max(shell.likes, data.likes);
-              if (this.currentReadingShell && this.currentReadingShell.id === shell.id && likeCountEl) {
-                likeCountEl.textContent = String(shell.likes);
+              if (data.shellState) {
+                this._applyShellPearlStateUpdate(data.shellState, true);
+              } else {
+                this._applyShellPearlStateUpdate({ id: shell.id, likes: shell.likes }, true);
               }
-              if (Array.isArray(this._driftShellQueue)) {
-                const qHit2 = this._driftShellQueue.find(it => it && String(it.id) === String(shell.id));
-                if (qHit2) qHit2.likes = shell.likes;
-              }
-              this._savePublicBeachShellsCache();
             }
           })
           .catch(() => {});
@@ -30653,8 +32068,8 @@ class OceanMetaverseApp {
       this._saveMutedDiverKeys();
       this.showToast(
         '',
-        mulseomT('diver.unmute_title', { name }, `${name}님과의 대화 차단을 해제했어요`),
-        mulseomT('diver.unmute_desc', '다시 가까이에서 말풍선 대화를 나눌 수 있어요.')
+        mulseomT('diver.unmute_title', { name }, `${name}님의 말풍선을 다시 보이게 했어요`),
+        mulseomT('diver.unmute_desc', '다시 가까이에서 말풍선 대화를 볼 수 있어요.')
       );
     } else {
       keys.forEach(k => this.mutedDiverKeys.add(k));
@@ -30665,8 +32080,8 @@ class OceanMetaverseApp {
       }
       this.showToast(
         '',
-        mulseomT('diver.mute_title', { name }, `${name}님과의 대화를 그만두었어요`),
-        mulseomT('diver.mute_desc', '상대방의 말풍선이 더 이상 표시되지 않아요. 다시 카드를 눌러 해제할 수 있어요.')
+        mulseomT('diver.mute_title', { name }, `${name}님의 말풍선을 숨겼어요`),
+        mulseomT('diver.mute_desc', '상대방의 말풍선이 내 화면에 보이지 않아요. 다시 카드를 눌러 언제든 켤 수 있어요.')
       );
     }
     if (this.selectedDiverNpc === npc) {
@@ -30768,8 +32183,8 @@ class OceanMetaverseApp {
       muteBtn.disabled = false;
       muteBtn.classList.toggle('is-muted', muted);
       muteBtn.textContent = muted
-        ? mulseomT('diver.unmute_btn', '대화 차단 해제')
-        : mulseomT('diver.mute_btn', '대화 그만하기');
+        ? mulseomT('diver.unmute_btn', '말풍선 다시 보기')
+        : mulseomT('diver.mute_btn', '말풍선 숨기기');
     }
     if (reportBtn) {
       reportBtn.classList.remove('hidden');
@@ -32009,8 +33424,11 @@ class OceanMetaverseApp {
       Math.floor(Number(this._jellyMaxComboThisRun) || 0)
     );
     this._jellyMaxComboThisRun = 0;
-    if (achieved >= 1 && typeof this.submitMinigameRecord === 'function') {
-      this.submitMinigameRecord('jelly', achieved);
+    if (achieved >= 1) {
+      if (typeof this.submitMinigameRecord === 'function') {
+        this.submitMinigameRecord('jelly', achieved);
+      }
+      this.handleGuestMinigameRoundEnd('jelly', achieved);
     }
   }
 
@@ -32906,10 +34324,7 @@ class OceanMetaverseApp {
       this.controls.maxPolarAngle = Math.PI * 0.88;
     } else if (nextState === 'surface') {
       diveBtn.classList.add('surface-mode');
-      depthControls.classList.remove('hidden');
-      const diveText = mulseomT('hud.dock_dive', null, '잠수');
-      if (deeperLabel) deeperLabel.textContent = diveText;
-      else if (deeperBtn) deeperBtn.textContent = diveText;
+      depthControls.classList.add('hidden');
       this.controls.minPolarAngle = 0.12;
       this.controls.maxPolarAngle = Math.PI * 0.86;
     } else {
@@ -33251,11 +34666,8 @@ class OceanMetaverseApp {
     }
 
     const spaceReturnBar = document.getElementById('space-return-bar');
-    if (spaceReturnBar && !spaceReturnBar.classList.contains('hidden')) {
-      toast.style.top = 'calc(122px + var(--safe-top))';
-    } else {
-      toast.style.top = '';
-    }
+    toast.classList.toggle('below-space-bar', Boolean(spaceReturnBar && !spaceReturnBar.classList.contains('hidden')));
+    toast.style.top = '';
 
     const iconEl = document.getElementById('toast-icon');
     const titleEl = document.getElementById('toast-title');
@@ -33574,8 +34986,27 @@ class OceanMetaverseApp {
       }
       this.player.applyConfig(nextCfg);
       this._syncMarshKingLabels();
-      this.player.triggerWave(1.8);
-      this.sound.playPop();
+      if (typeof this.player.triggerHappy === 'function') {
+        this.player.triggerHappy(2.0);
+      } else {
+        this.player.triggerWave(1.8);
+      }
+      this.sound.ensureReady();
+      if (typeof this.sound.playTreasureChime === 'function') {
+        this.sound.playTreasureChime(this.playerPos);
+      } else {
+        this.sound.playPop();
+      }
+      if (this.creaturesMgr && this.playerPos && typeof this.creaturesMgr.spawnHeartBubbles === 'function') {
+        this.creaturesMgr.spawnHeartBubbles(this.playerPos, 4, true);
+      }
+      const randBtn = document.getElementById('random-all-btn');
+      if (randBtn && typeof randBtn.animate === 'function') {
+        randBtn.animate(
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }],
+          { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+      }
       this._refreshWardrobeLocks();
     });
 
@@ -34203,27 +35634,107 @@ class OceanMetaverseApp {
     } catch (e) {}
   }
 
-  _getBookTitleDisplayText(titleId) {
+  _syncRightRailFoldUI() {
+    if (typeof document === 'undefined') return;
+    const rightRail = document.getElementById('right-rail');
+    const railFoldBtn = document.getElementById('rail-fold-btn');
+    const railFoldLabel = document.getElementById('rail-fold-label');
+    if (!rightRail || !railFoldBtn) return;
+    if (mulseomFeatureOn('uiDietV443')) {
+      const expanded = rightRail.classList.contains('rail-expanded');
+      const i18nKey = expanded ? 'hud.rail_fold' : 'hud.rail_more';
+      const ariaKey = expanded ? 'hud.rail_fold_aria' : 'hud.rail_more_aria';
+      const labelTxt = expanded
+        ? mulseomT('hud.rail_fold', null, '접기')
+        : mulseomT('hud.rail_more', null, '더보기');
+      const ariaTxt = expanded
+        ? mulseomT('hud.rail_fold_aria', null, '오른쪽 메뉴 접기')
+        : mulseomT('hud.rail_more_aria', null, '오른쪽 메뉴 더보기');
+      railFoldBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      railFoldBtn.setAttribute('data-i18n-aria', ariaKey);
+      railFoldBtn.setAttribute('aria-label', ariaTxt);
+      if (railFoldLabel) {
+        railFoldLabel.setAttribute('data-i18n', i18nKey);
+        railFoldLabel.textContent = labelTxt;
+      }
+    } else {
+      const collapsed = rightRail.classList.contains('collapsed');
+      const i18nKey = collapsed ? 'hud.rail_fold_menu' : 'hud.rail_fold';
+      const ariaKey = collapsed ? 'hud.rail_more_aria' : 'hud.rail_fold_aria';
+      const labelTxt = collapsed
+        ? mulseomT('hud.rail_fold_menu', null, '메뉴')
+        : mulseomT('hud.rail_fold', null, '접기');
+      const ariaTxt = collapsed
+        ? mulseomT('hud.rail_more_aria', null, '오른쪽 메뉴 더보기')
+        : mulseomT('hud.rail_fold_aria', null, '오른쪽 메뉴 접기');
+      railFoldBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      railFoldBtn.setAttribute('data-i18n-aria', ariaKey);
+      railFoldBtn.setAttribute('aria-label', ariaTxt);
+      if (railFoldLabel) {
+        railFoldLabel.setAttribute('data-i18n', i18nKey);
+        railFoldLabel.textContent = labelTxt;
+      }
+    }
+  }
+
+  _setRightRailExpanded(expanded = true) {
+    if (typeof document === 'undefined') return;
+    const rightRail = document.getElementById('right-rail');
+    if (!rightRail) return;
+    if (mulseomFeatureOn('uiDietV443')) {
+      rightRail.classList.remove('collapsed');
+      rightRail.classList.toggle('rail-expanded', Boolean(expanded));
+    } else {
+      rightRail.classList.toggle('collapsed', !expanded);
+    }
+    this._syncRightRailFoldUI();
+  }
+
+  _getValidOwnedBookMilestones() {
+    const defs = this._getBookMilestoneDefs();
+    const sum = (this.creaturesMgr && typeof this.creaturesMgr.getDiscoveredSummary === 'function')
+      ? this.creaturesMgr.getDiscoveredSummary()
+      : { found: 0, total: 98 };
+    const safeFound = Math.max(0, Number(sum && sum.found) || 0);
+    const safeTotal = Math.max(1, Number(sum && sum.total) || 98);
+    const rawClaimed = Array.isArray(this.claimedBookMilestones) ? this.claimedBookMilestones : [];
+    const validIds = new Set();
+    const validTitleIds = new Set();
+    defs.forEach(def => {
+      const targetCnt = def.count >= 98 ? safeTotal : def.count;
+      if (safeFound >= targetCnt && rawClaimed.includes(def.id)) {
+        validIds.add(def.id);
+        validTitleIds.add(def.titleId);
+      }
+    });
+    return { safeFound, safeTotal, validIds, validTitleIds };
+  }
+
+  _getBookTitleDisplayText(titleId, isSelf = false) {
     if (!titleId || !this._isBookRevealFeatureOn()) return '';
     const def = this._getBookMilestoneDefs().find(m => m.titleId === titleId);
     if (!def) return '';
+    if (isSelf) {
+      const { validTitleIds } = this._getValidOwnedBookMilestones();
+      if (!validTitleIds.has(titleId)) return '';
+    }
     const label = mulseomT(def.titleKey, null, def.fallbackTitle);
     return label;
   }
 
   _syncBookTitleLabels() {
     const enabled = this._isBookRevealFeatureOn();
-    const applyToItem = (item, rawTitleId) => {
+    const applyToItem = (item, rawTitleId, isSelf = false) => {
       if (!item || !item.bookTitleBadge) return;
       const cleanId = String(rawTitleId || '').split('--')[0].trim();
       const tid = enabled ? cleanId : '';
-      const text = this._getBookTitleDisplayText(tid);
+      const text = this._getBookTitleDisplayText(tid, isSelf);
       item.bookTitleBadge.textContent = text;
       item.bookTitleBadge.classList.toggle('active', Boolean(text));
       item.bookTitleBadge.classList.toggle('master', tid === 'master_98');
     };
     if (this.playerLabel) {
-      applyToItem(this.playerLabel, this.equippedBookTitle || '');
+      applyToItem(this.playerLabel, this.equippedBookTitle || '', true);
     }
     if (this.remotePeers) {
       this.remotePeers.forEach(peer => {
@@ -34246,23 +35757,27 @@ class OceanMetaverseApp {
     const def = defs.find(m => m.id === milestoneId);
     if (!def || !this.creaturesMgr) return;
 
-    const { found } = this.creaturesMgr.getDiscoveredSummary();
+    const { found, total } = this.creaturesMgr.getDiscoveredSummary();
+    const safeTotal = Math.max(1, Number(total) || 98);
+    const targetCnt = def.count >= 98 ? safeTotal : def.count;
     if (!Array.isArray(this.claimedBookMilestones)) this.claimedBookMilestones = [];
-    const alreadyClaimed = this.claimedBookMilestones.includes(def.id);
+    const alreadyClaimed = (found >= targetCnt) && this.claimedBookMilestones.includes(def.id);
 
     if (!alreadyClaimed) {
-      if (found < def.count) {
+      if (found < targetCnt) {
         this.sound?.playPop?.();
-        const need = def.count - found;
+        const need = targetCnt - found;
         const bLang = mulseomLang();
         this.showToast(
           '',
-          bLang === 'en' ? `${need} more species needed for ${def.count}!` : (bLang === 'ja' ? `${def.count}種達成まであと${need}種です！` : `${def.count}종 달성까지 ${need}종 남았어요!`),
+          bLang === 'en' ? `${need} more species needed for ${targetCnt}!` : (bLang === 'ja' ? `${targetCnt}種達成まであと${need}種です！` : `${targetCnt}종 달성까지 ${need}종 남았어요!`),
           bLang === 'en' ? 'Bond with sea creatures underwater to collect Buddy stamps.' : (bLang === 'ja' ? '海の中で生き物たちと触れ合って相棒スタンプを集めましょう。' : '바닷속에서 생물들과 교감해 단짝 도장을 모아보세요.')
         );
         return;
       }
-      this.claimedBookMilestones.push(def.id);
+      if (!this.claimedBookMilestones.includes(def.id)) {
+        this.claimedBookMilestones.push(def.id);
+      }
       this.addTreasure('starsand', def.starsand, false);
       this.sanctuaryFoodCount = Math.max(0, (Number(this.sanctuaryFoodCount) || 0) + def.food);
       this.equippedBookTitle = def.titleId;
@@ -34388,7 +35903,7 @@ class OceanMetaverseApp {
     defs.forEach(def => {
       const targetCnt = def.count >= 98 ? safeTotal : def.count;
       const isReached = safeFound >= targetCnt;
-      const isClaimed = claimed.includes(def.id);
+      const isClaimed = isReached && claimed.includes(def.id);
       const isEquipped = isClaimed && equippedId === def.titleId;
       const titleLabel = mulseomT(def.titleKey, null, def.fallbackTitle);
 
@@ -34730,7 +36245,7 @@ class OceanMetaverseApp {
     } else if (isRevealedUnowned) {
       title.textContent = `#${noStr} ${fish.name}${mulseomT('book.spot_revealed_unowned_suffix', { pct: affPct }, ` (미등록 · ${affPct}%)`)}`;
     } else if (isBookRevealOn && isLegend) {
-      title.textContent = mulseomT('book.spot_legend_mystery', { no: noStr }, `#${noStr} ??? (전설 미스테리)`);
+      title.textContent = mulseomT('book.spot_legend_mystery', { no: noStr }, `#${noStr} ??? (전설 미스터리)`);
     } else {
       title.textContent = mulseomT('book.spot_unknown_friend', { no: noStr });
     }
@@ -35248,7 +36763,7 @@ class OceanMetaverseApp {
         : (isRevealedUnowned || aff > 0)
         ? `${fish.name}`
         : (isBookRevealOn && isLegend)
-        ? mulseomT('book.legend_mystery_tile', null, '??? (전설 미스테리)')
+        ? mulseomT('book.legend_mystery_tile', null, '??? (전설 미스터리)')
         : '???';
 
       sqWrap.appendChild(img);
@@ -36439,7 +37954,7 @@ class OceanMetaverseApp {
       while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
       const turnSpeed = isRidingNow && rideProfile ? rideProfile.turnRate : (inWater ? 8.5 : 17.5);
-      this.playerRotY += angleDiff * Math.min(1, dt * turnSpeed);
+      this.playerRotY = this._wrapAngleRad(this.playerRotY + angleDiff * Math.min(1, dt * turnSpeed));
       this.player.group.rotation.y = this.playerRotY;
 
       turnRoll = Math.max(-0.42, Math.min(0.42, -angleDiff * 0.35 * (curSpeed / maxSpeed)));
@@ -37476,27 +38991,40 @@ class OceanMetaverseApp {
     const isEn = rLang === 'en';
     const isJa = rLang === 'ja';
     const mood = (typeof OCEAN_MOODS !== 'undefined' && OCEAN_MOODS[this.moodIndex]) || { id: 'day' };
-    const moodId = mood.id || 'day';
-    const baseList = Array.isArray(npc.cfg.greetings) ? npc.cfg.greetings.filter(Boolean) : [];
+    const activeMir = (this.miracleRemainTimer > 0 && typeof MIRACLE_EVENTS !== 'undefined' && MIRACLE_EVENTS[this.activeMiracleIndex])
+      ? MIRACLE_EVENTS[this.activeMiracleIndex].id
+      : '';
+    const isNightOrGlow = mood.id === 'moonlight' || mood.id === 'night' || activeMir === 'bluetears' || activeMir === 'jellygalaxy';
+    const moodId = isNightOrGlow ? 'moonlight' : (mood.id || 'day');
+    const rawBaseList = Array.isArray(npc.cfg.greetings) ? npc.cfg.greetings.filter(Boolean) : [];
+    const baseList = isNightOrGlow
+      ? rawBaseList.filter(line => !/햇살|구름\s*구경|sunshine|cloud|日差し|雲/i.test(String(line)))
+      : rawBaseList;
 
     const moodPoolKo = {
       day: ['오늘 파도 색깔 예쁘다~', '햇살이 참 포근해요', '해변 산책하기 딱 좋아요'],
       sunset: ['노을이 솜사탕 같아요', '저녁 바람이 참 좋네요', '노을빛 바다가 예뻐요'],
-      moonlight: ['밤하늘 별빛이 너무 맑아요', '소원 풍등 하나 띄워볼까~', '달빛 밤바다가 고요해요']
+      moonlight: activeMir === 'bluetears'
+        ? ['푸른 눈물 밤바다가 꿈결 같아요', '달빛 아래 파도 소리가 포근해요', '반짝이는 밤바다 별빛이 참 맑아요']
+        : ['밤하늘 별빛이 너무 맑아요', '소원 풍등 하나 띄워볼까~', '달빛 밤바다가 고요해요']
     };
     const moodPoolEn = {
       day: ['Love the wave colors today~', 'The sunshine feels so cozy', 'Perfect weather for a walk'],
       sunset: ['The sunset looks like cotton candy', 'Such a lovely evening breeze', 'The sunset sea is so pretty'],
-      moonlight: ['The night stars are so clear', 'Maybe I will launch a lantern~', 'The moonlit sea is so calm']
+      moonlight: activeMir === 'bluetears'
+        ? ['The glowing Blue Tears sea feels like a dream', 'Wave sounds under the moonlight feel so cozy', 'The night stars are so clear']
+        : ['The night stars are so clear', 'Maybe I will launch a lantern~', 'The moonlit sea is so calm']
     };
     const moodPoolJa = {
       day: ['今日の波の色、とっても綺麗だね〜', '日差しがぽかぽかで気持ちいいよ', '浜辺のお散歩にぴったりだね'],
       sunset: ['夕焼けがわたあめみたいだね', '夕方の潮風が心地いいね', '夕凪の海がきれいだなあ'],
-      moonlight: ['夜空の星明かりがとっても澄んでるね', '願いのランタンを1つ飛ばしてみようかな〜', '月明かりの夜の海は静かだね']
+      moonlight: activeMir === 'bluetears'
+        ? ['青い涙が光る夜の海、夢みたいだね', '月明かりの波音が心地いいよ', '夜空の星明かりがとっても澄んでるね']
+        : ['夜空の星明かりがとっても澄んでるね', '願いのランタンを1つ飛ばしてみようかな〜', '月明かりの夜の海は静かだね']
     };
 
     const moodPool = (isEn ? moodPoolEn : (isJa ? moodPoolJa : moodPoolKo))[moodId] || [];
-    if (moodPool.length > 0 && (baseList.length === 0 || Math.random() < 0.5)) {
+    if (moodPool.length > 0 && (isNightOrGlow || baseList.length === 0 || Math.random() < 0.5)) {
       return moodPool[Math.floor(Math.random() * moodPool.length)];
     }
     if (baseList.length > 0) {
@@ -38656,6 +40184,24 @@ class OceanMetaverseApp {
     const maxRemoteDistSq = 34 * 34;
     const isMob = this._isMobileLayout();
 
+    // 1-5. 안내 캐릭터(우파·코코·모찌) 대화창 열림 상태 body 클래스 동기화 (하단 단추 비침 원천 차단)
+    const axDlg = this._axDlgEl || (this._axDlgEl = document.getElementById('axolotl-npc-dialog'));
+    const ccDlg = this._ccDlgEl || (this._ccDlgEl = document.getElementById('coco-npc-dialog'));
+    const mcDlg = this._mcDlgEl || (this._mcDlgEl = document.getElementById('mochi-npc-dialog'));
+    const anyNpcDialogOpen = Boolean(
+      (axDlg && !axDlg.classList.contains('hidden')) ||
+      (ccDlg && !ccDlg.classList.contains('hidden')) ||
+      (mcDlg && !mcDlg.classList.contains('hidden'))
+    );
+    if (this._lastNpcDialogBodyOpen !== anyNpcDialogOpen) {
+      this._lastNpcDialogBodyOpen = anyNpcDialogOpen;
+      if (document.body) document.body.classList.toggle('npc-dialog-open', anyNpcDialogOpen);
+    }
+
+    if (!this._visibleDomLabelsPool) this._visibleDomLabelsPool = [];
+    const visibleDomLabels = this._visibleDomLabelsPool;
+    visibleDomLabels.length = 0;
+
     for (let i = 0, len = this.labelItems.length; i < len; i++) {
       const item = this.labelItems[i];
       if (item.isDalsu && item.wrap && item.wrap.style && item.wrap.style.pointerEvents === 'auto') {
@@ -38712,7 +40258,7 @@ class OceanMetaverseApp {
         const dx = tPos.x - refX;
         const dz = tPos.z - refZ;
         const distSq = dx * dx + dz * dz;
-        const maxDistSq = (item.isDalsu || item.isAxolotl) ? (58 * 58) : (item.isNpc ? maxRemoteDistSq : (600 * 600));
+        const maxDistSq = (item.isDalsu || item.isAxolotl) ? (26 * 26) : (item.isNpc ? maxRemoteDistSq : (600 * 600));
         if (distSq > maxDistSq && item.bubbleTimer <= 0) {
           hideLabelDOM(item, false);
           continue;
@@ -38730,30 +40276,53 @@ class OceanMetaverseApp {
         }
       }
 
-      // 배영·타올 눕기 등 어떤 자세에서도 캐릭터 머리 정수리(headGroup 로컬 +Y 꼭대기) 바로 위에 이름표가 위치하도록 계산!
+      const camDist = Math.hypot(tPos.x - camPos.x, (tPos.y + 0.9) - camPos.y, tPos.z - camPos.z);
+
+      // 배영·타올 눕기 등 특수 자세나 16m 이내/내 캐릭터는 머리 정수리 월드 행렬을 정밀 투영하고,
+      // 16m 밖에서 평범하게 서서 이동·대기 중인 원격 접속자는 캐릭터 그룹 좌표 + 기본 정수리·왕관 높이로 즉시 투영해 행렬 트리 재계산 제거!
       if (isCustomAnchorLabel) {
         if (typeof item.customWorldAnchor.updateWorldMatrix === 'function') {
           item.customWorldAnchor.updateWorldMatrix(true, false);
         }
         item.customWorldAnchor.getWorldPosition(proj);
       } else if (item.charRef && item.charRef.headGroup) {
-        item.charRef.headGroup.updateWorldMatrix(true, false);
-        proj.set(0, 0.46, 0);
-        item.charRef.headGroup.localToWorld(proj);
-        const extraCrownH = (typeof item.charRef.getActiveCrownExtraHeight === 'function')
-          ? (Number(item.charRef.getActiveCrownExtraHeight()) || 0)
+        const ch = item.charRef;
+        const extraCrownH = (typeof ch.getActiveCrownExtraHeight === 'function')
+          ? (Number(ch.getActiveCrownExtraHeight()) || 0)
           : 0;
-        if (extraCrownH > 0) {
-          if (!this._domLblCrownVec) this._domLblCrownVec = new THREE.Vector3();
-          this._domLblCrownVec.set(0, 0.46 + extraCrownH, 0);
-          item.charRef.headGroup.localToWorld(this._domLblCrownVec);
-          if (this._domLblCrownVec.y > proj.y + 0.04) {
-            proj.copy(this._domLblCrownVec);
-          } else {
-            proj.y += extraCrownH * 0.32;
+        const pst = item.peerRef && item.peerRef.animState;
+        const scaleY = (item.targetGroup && item.targetGroup.scale) ? item.targetGroup.scale.y : 1;
+        const isSpecialPose = Boolean(
+          ch.isResting ||
+          ch.isTowelLying ||
+          ch.isOtterFloating ||
+          ch._lastIsUnderwater ||
+          ch._lastIsSurface ||
+          ch._isRidingCreature ||
+          (ch.jumpTimer > 0) ||
+          tPos.y > 1.8 ||
+          Math.abs(scaleY - 1) > 0.03 ||
+          (pst && (pst.rs || pst.tw || pst.uw || pst.sf || pst.ot || pst.tf))
+        );
+        if (isMe || camDist <= 16.0 || isSpecialPose) {
+          ch.headGroup.updateWorldMatrix(true, false);
+          proj.set(0, 0.46, 0);
+          ch.headGroup.localToWorld(proj);
+          if (extraCrownH > 0) {
+            if (!this._domLblCrownVec) this._domLblCrownVec = new THREE.Vector3();
+            this._domLblCrownVec.set(0, 0.46 + extraCrownH, 0);
+            ch.headGroup.localToWorld(this._domLblCrownVec);
+            if (this._domLblCrownVec.y > proj.y + 0.04) {
+              proj.copy(this._domLblCrownVec);
+            } else {
+              proj.y += extraCrownH * 0.32;
+            }
           }
+          proj.y += 0.22;
+        } else {
+          const pivotY = ch.bodyPivot ? (ch.bodyPivot.position.y || 0) : 0;
+          proj.set(tPos.x, tPos.y + pivotY + 1.742 + extraCrownH, tPos.z);
         }
-        proj.y += 0.22;
       } else {
         proj.copy(tPos);
         proj.y += 1.66;
@@ -38776,34 +40345,79 @@ class OceanMetaverseApp {
         item._domOpacity = '1';
       }
 
-      // 부모 item.wrap은 언제나 캐릭터 머리 정수리 순수 투영 좌표 (x, y)에 100% 고정 (강제 가로 클램프 제거)
-      const x = (proj.x * 0.5 + 0.5) * viewW;
-      const y = (-proj.y * 0.5 + 0.5) * viewH;
+      // 1-4. 화면 좌우 가장자리에서 최소 12px 안쪽에 머물도록 실제 폭 절반을 고려해 좌우 클램핑
+      const rawX = (proj.x * 0.5 + 0.5) * viewW;
+      const rawY = (-proj.y * 0.5 + 0.5) * viewH;
 
       // 카메라 거리에 비례한 원근 스케일링: 가까이서는 1.0, 멀리서 보거나 줌아웃할수록 0.38까지 자연스럽게 축소
-      const camDist = Math.hypot(tPos.x - camPos.x, (tPos.y + 0.9) - camPos.y, tPos.z - camPos.z);
       const refCamDist = isMob ? 8.2 : 7.5;
       const labelScale = camDist <= refCamDist
         ? 1.0
         : Math.max(0.38, Math.min(1.0, Math.pow(refCamDist / camDist, 0.78)));
 
       const hasBubble = Boolean(item.bubbleTimer > 0 && item.bubble && item.bubble.style.display !== 'none');
-      if (item.bubble && item.bubble.style) {
-        let bubbleShiftX = 0;
-        if (hasBubble && x > 12 && x < viewW - 12) {
-          const halfW = Math.min(viewW * 0.44, isMob ? 88 : 98) * labelScale;
-          if (x < halfW + 8) {
-            bubbleShiftX = Math.min(22, (halfW + 8 - x) / Math.max(0.38, labelScale));
-          } else if (x > viewW - halfW - 8) {
-            bubbleShiftX = -Math.min(22, (x - (viewW - halfW - 8)) / Math.max(0.38, labelScale));
-          }
-        }
-        if (Math.abs(bubbleShiftX - (item._qBubbleShiftX || 0)) > 0.25) {
-          item._qBubbleShiftX = bubbleShiftX;
-          item.bubble.style.transform = bubbleShiftX ? `translateX(${bubbleShiftX.toFixed(1)}px)` : '';
-        }
+      const bubbleTxtKey = hasBubble ? String(item.bubble.textContent || '') : '';
+      const tagTxtKey = item.tag && !item.tag.hidden && item.tag.style.display !== 'none'
+        ? String(item.tag.textContent || '')
+        : '';
+      const measureKey = `${tagTxtKey}|${bubbleTxtKey}`;
+      if (item._lastMeasureKey !== measureKey || !item._cachedUnscaledW) {
+        item._lastMeasureKey = measureKey;
+        const wWrap = item.wrap ? (item.wrap.offsetWidth || 0) : 0;
+        const wTag = (item.tag && !item.tag.hidden && item.tag.style.display !== 'none') ? (item.tag.offsetWidth || 0) : 0;
+        const wBub = (hasBubble && item.bubble) ? (item.bubble.offsetWidth || 0) : 0;
+        const hWrap = item.wrap ? (item.wrap.offsetHeight || 0) : 0;
+        item._cachedUnscaledW = Math.max(wWrap, wTag, wBub, 68);
+        item._cachedUnscaledH = Math.max(hWrap, hasBubble ? 58 : 24);
+      }
+      if (item.bubble && item.bubble.style && item._qBubbleShiftX) {
+        item._qBubbleShiftX = 0;
+        item.bubble.style.transform = '';
       }
 
+      const halfW = item._cachedUnscaledW * 0.5 * labelScale;
+      const minX = 12 + halfW;
+      const maxX = Math.max(minX, viewW - 12 - halfW);
+      const x = Math.max(minX, Math.min(maxX, rawX));
+      const y = rawY;
+      const scaledH = item._cachedUnscaledH * labelScale;
+
+      visibleDomLabels.push({
+        item,
+        x,
+        y,
+        halfW,
+        scaledH,
+        labelScale,
+        hasBubble
+      });
+    }
+
+    // 1-7. 가까운 위치에 말풍선·이름표가 동시에 뜰 때 서로 글씨를 정면으로 덮지 않도록 세로 겹침 회피 보정
+    if (visibleDomLabels.length > 1) {
+      visibleDomLabels.sort((a, b) => b.y - a.y);
+      for (let i = 1; i < visibleDomLabels.length; i++) {
+        const cur = visibleDomLabels[i];
+        for (let j = 0; j < i; j++) {
+          const low = visibleDomLabels[j];
+          if (!cur.hasBubble && !low.hasBubble) continue;
+          const dx = Math.abs(cur.x - low.x);
+          if (dx < (cur.halfW + low.halfW + 4)) {
+            const reqGap = Math.max(28, low.scaledH + 5);
+            if (low.y - cur.y < reqGap) {
+              cur.y = Math.max(48 + cur.scaledH, low.y - reqGap);
+            }
+          }
+        }
+      }
+    }
+
+    for (let vi = 0; vi < visibleDomLabels.length; vi++) {
+      const v = visibleDomLabels[vi];
+      const item = v.item;
+      const x = v.x;
+      const y = v.y;
+      const labelScale = v.labelScale;
       if (
         Math.abs(x - (item._qx || 0)) > 0.05 ||
         Math.abs(y - (item._qy || 0)) > 0.05 ||
@@ -38897,7 +40511,8 @@ class OceanMetaverseApp {
     let modalThrottleMs = 0;
     if (!this.isRecordingVideo) {
       modalThrottleMs = this._getModalThrottleIntervalMs();
-      const targetIntervalMs = modalThrottleMs > 0 ? modalThrottleMs : (this.isEcoMode ? 33.3 : 0);
+      const crowdCapMs = (!this.isEcoMode && (this._sameSpaceRemotePeerCount || 0) >= 8) ? 15.5 : 0;
+      const targetIntervalMs = modalThrottleMs > 0 ? modalThrottleMs : (this.isEcoMode ? 33.3 : crowdCapMs);
       if (targetIntervalMs > 0 && this._lastRenderTickMs > 0 && (now - this._lastRenderTickMs) < targetIntervalMs) {
         return;
       }
@@ -38915,6 +40530,8 @@ class OceanMetaverseApp {
       }
       return;
     }
+
+    this._updateDynamicCrowdPixelRatio(dt, rawTickDtMs, modalThrottleMs);
 
     if (this.propRewardCooldown > 0) this.propRewardCooldown -= dt;
     if (this.hintHideTimer > 0) {
@@ -38997,9 +40614,15 @@ class OceanMetaverseApp {
       : elapsed;
     const curHorizSpeed = Math.hypot(this.playerVelX || 0, this.playerVelZ || 0);
 
+    const useLandCreatureThrottle = Boolean(
+      (this._isMobileLayout() || (this._sameSpaceRemotePeerCount || 0) >= 5) &&
+      this.waterState === 'land' &&
+      !viewUnderwater &&
+      !this.swimTogetherSession
+    );
     const creatureThrottleSec = this.isSkyViewMode
       ? 0.05
-      : (this._isMobileLayout() && this.waterState === 'land' && !viewUnderwater && !this.swimTogetherSession ? 0.033 : 0);
+      : (useLandCreatureThrottle ? 0.033 : 0);
     this._creatureStepAcc = (this._creatureStepAcc || 0) + dt;
     if (creatureThrottleSec <= 0 || this._creatureStepAcc >= creatureThrottleSec) {
       const cDt = Math.min(0.1, this._creatureStepAcc);
@@ -39030,6 +40653,10 @@ class OceanMetaverseApp {
       this._syncProximityChatUI();
     }
     this._updateAtmosphere(dt);
+
+    if (this._firstActionGuideActive) {
+      this._updateFirstActionIdleGuideFrame(dt);
+    }
 
     if (this.clickMarkerLife > 0) {
       this.clickMarkerLife -= dt * 1.4;
@@ -39112,9 +40739,11 @@ class OceanMetaverseApp {
             this._shadowSettleFrames--;
           }
           const needImmediateShadow = isPlayerActive || (this._shadowSettleFrames > 0);
-          const shadowStride = needImmediateShadow ? 1 : 8;
+          const crowdCount = this._sameSpaceRemotePeerCount || 0;
+          const activeShadowStride = crowdCount >= 18 ? 3 : (crowdCount >= 8 ? 2 : 1);
+          const shadowStride = needImmediateShadow ? activeShadowStride : 8;
           this._shadowFrameAcc = (this._shadowFrameAcc || 0) + 1;
-          if (needImmediateShadow || (this._shadowFrameAcc % shadowStride === 0)) {
+          if (this._shadowFrameAcc % shadowStride === 0) {
             this.renderer.shadowMap.needsUpdate = true;
           }
         }
@@ -39603,6 +41232,16 @@ class OceanMetaverseApp {
         if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
       },
       onPeerJoin: peer => {
+        if (!peer || !peer.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          const prev = q.peerJoins.get(peer.id) || {};
+          q.peerJoins.set(peer.id, Object.assign({}, prev, peer, {
+            cfg: Object.assign({}, prev.cfg || {}, peer.cfg || {})
+          }));
+          q.syncPeerIds.delete(peer.id);
+          return;
+        }
         if (mulseomFeatureOn('positionSync')) {
           this._spawnOrUpdateRemotePeer(peer);
         }
@@ -39616,7 +41255,16 @@ class OceanMetaverseApp {
         }, 800);
       },
       onPeerLeave: peerId => {
+        if (this._deferredRiderNet && peerId) {
+          this._deferredRiderNet.peerJoins.delete(peerId);
+          this._deferredRiderNet.peerProfiles.delete(peerId);
+          this._deferredRiderNet.peerSpaces.delete(peerId);
+          this._deferredRiderNet.peerPoses.delete(peerId);
+          this._deferredRiderNet.syncPeerIds.delete(peerId);
+        }
+        if (this.isMulseomRiderOpen && !this.remotePeers.has(peerId)) return;
         this._removeRemotePeer(peerId);
+        if (this.isMulseomRiderOpen) return;
         this._syncMarshKingLabels();
         this._syncFriendsBadgesUI();
         if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
@@ -39624,6 +41272,22 @@ class OceanMetaverseApp {
       },
       onPeerProfile: msg => {
         if (!msg || !msg.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          if (!this.remotePeers.has(msg.id) || q.peerJoins.has(msg.id)) {
+            const prev = q.peerJoins.get(msg.id) || {};
+            q.peerJoins.set(msg.id, Object.assign({}, prev, msg, {
+              cfg: Object.assign({}, prev.cfg || {}, msg.cfg || {})
+            }));
+          } else {
+            const prevP = q.peerProfiles.get(msg.id) || {};
+            q.peerProfiles.set(msg.id, Object.assign({}, prevP, msg, {
+              cfg: Object.assign({}, prevP.cfg || {}, msg.cfg || {})
+            }));
+          }
+          q.syncPeerIds.delete(msg.id);
+          return;
+        }
         const peer = this.remotePeers.get(msg.id);
         if (!peer) {
           if (mulseomFeatureOn('positionSync')) {
@@ -39636,48 +41300,18 @@ class OceanMetaverseApp {
           }
           return;
         }
-        const prevSpace = peer.spaceId || 'public';
-        const nextName = msg.name || peer.cfg.name;
-        const incomingCfg = msg.cfg || {};
-        peer.cfg = Object.assign({}, peer.cfg, incomingCfg, {
-          name: nextName,
-          customFish: incomingCfg.customFish || null
-        });
-        if (msg.space) {
-          peer.spaceId = msg.space;
-        }
-        if (msg.pose) {
-          this._applyRemotePeerPose(peer, msg.pose, prevSpace !== peer.spaceId);
-        }
-        if (msg.m !== undefined) peer.isMember = Boolean(msg.m);
-        if (peer.label) {
-          peer.label.baseName = String(nextName || '').trim();
-          this._setCharacterLabelName(peer.label, nextName);
-          this._syncCharacterLabelMemberBadge(peer.label, peer.isMember);
-        }
-        if (msg.ownerId !== undefined) peer.ownerId = String(msg.ownerId || '');
-        if (peer.char && typeof peer.char.applyConfig === 'function') {
-          peer.char.applyConfig(peer.cfg);
-        }
-        this._syncRemotePeerBuddy(peer);
-        if (prevSpace !== peer.spaceId && peer.customFishObj) {
-          this._syncRemotePeerCustomFish(peer);
-        }
-        this._syncMarshKingLabels();
-        this._syncBookTitleLabels();
-        const showPeer = this._isPeerInSameSpace(peer);
-        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
-        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
-        if (peer.label) peer.label.hiddenSpace = !showPeer;
-        if (this.selectedDiverNpc === peer) {
-          this.openDiverCardPopover(peer);
-        }
-        this._syncFriendsBadgesUI();
-        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
-        if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+        this._applyRemotePeerProfileUpdate(peer, msg);
       },
       onPeerSpace: msg => {
         if (!msg || !msg.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          if (!this.remotePeers.has(msg.id) && !q.peerJoins.has(msg.id)) {
+            q.syncPeerIds.add(msg.id);
+          }
+          q.peerSpaces.set(msg.id, msg);
+          return;
+        }
         const peer = this.remotePeers.get(msg.id);
         if (!peer) {
           if (this.online && typeof this.online.requestPeerSync === 'function') {
@@ -39685,31 +41319,24 @@ class OceanMetaverseApp {
           }
           return;
         }
-        const prevSpace = peer.spaceId || 'public';
-        peer.spaceId = msg.space || 'public';
-        if (msg.pose) {
-          this._applyRemotePeerPose(peer, msg.pose, true);
-        }
-        if (prevSpace !== peer.spaceId) {
-          if (peer.customFishObj) {
-            this._syncRemotePeerCustomFish(peer);
-          }
-          this._syncRemotePeerBuddy(peer);
-        } else if (this.observingCreature && this.observingCreature.ownerPeer === peer) {
-          this._syncObservePanelUI();
-        }
-        const showPeer = this._isPeerInSameSpace(peer);
-        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
-        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
-        if (peer.label) peer.label.hiddenSpace = !showPeer;
-        if (this.selectedDiverNpc === peer && !showPeer) {
-          this.closeDiverCardPopover();
-        }
-        if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
-        if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+        this._applyRemotePeerSpaceUpdate(peer, msg);
       },
       onPeerPose: msg => {
         if (!msg || !msg.id) return;
+        if (this.isMulseomRiderOpen) {
+          const q = this._ensureDeferredRiderNetStore();
+          if (!this.remotePeers.has(msg.id)) {
+            const pendJoin = q.peerJoins.get(msg.id);
+            if (pendJoin) {
+              pendJoin.pose = msg;
+              if (msg.s) pendJoin.space = msg.s;
+            } else {
+              q.syncPeerIds.add(msg.id);
+            }
+          }
+          q.peerPoses.set(msg.id, msg);
+          return;
+        }
         const peer = this.remotePeers.get(msg.id);
         if (!peer) {
           if (this.online && typeof this.online.requestPeerSync === 'function') {
@@ -39735,6 +41362,13 @@ class OceanMetaverseApp {
         }
       },
       onPeerAct: msg => {
+        if (this.isMulseomRiderOpen) {
+          if (msg && msg.id && !this.remotePeers.has(msg.id)) {
+            const q = this._ensureDeferredRiderNetStore();
+            if (!q.peerJoins.has(msg.id)) q.syncPeerIds.add(msg.id);
+          }
+          return;
+        }
         if (msg && msg.id && !this.remotePeers.get(msg.id) && this.online && typeof this.online.requestPeerSync === 'function') {
           this.online.requestPeerSync(msg.id);
         }
@@ -39742,6 +41376,13 @@ class OceanMetaverseApp {
       },
       onPeerChat: msg => {
         if (!mulseomFeatureOn('realtimeChat')) return;
+        if (this.isMulseomRiderOpen) {
+          if (msg && msg.id && !this.remotePeers.has(msg.id)) {
+            const q = this._ensureDeferredRiderNetStore();
+            if (!q.peerJoins.has(msg.id)) q.syncPeerIds.add(msg.id);
+          }
+          return;
+        }
         if (msg && msg.id && !this.remotePeers.get(msg.id) && this.online && typeof this.online.requestPeerSync === 'function') {
           this.online.requestPeerSync(msg.id);
         }
@@ -39839,9 +41480,18 @@ class OceanMetaverseApp {
         this.handleForceLogoutByOtherDevice(msg && msg.msg);
       },
       onShellDrop: sh => {
+        if (this.isMulseomRiderOpen) {
+          if (sh && sh.id) {
+            this._ensureDeferredRiderNetStore().shellDrops.set(String(sh.id), sh);
+          }
+          return;
+        }
         this._spawnRemoteBeachShell(sh, true);
       },
       onShellPickup: shellId => {
+        if (this._deferredRiderNet && shellId) {
+          this._deferredRiderNet.shellDrops.delete(String(shellId));
+        }
         if (!this.world || !shellId) return;
         const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
         if (!target) return;
@@ -39855,6 +41505,9 @@ class OceanMetaverseApp {
         this._savePublicBeachShellsCache();
       },
       onShellHide: shellId => {
+        if (this._deferredRiderNet && shellId) {
+          this._deferredRiderNet.shellDrops.delete(String(shellId));
+        }
         if (!this.world || !shellId) return;
         const target = (this.world.droppedShells || []).find(s => s && s.id === shellId);
         if (!target) return;
@@ -39876,20 +41529,28 @@ class OceanMetaverseApp {
         }
         if (target) {
           target.likes = likes;
-          this._savePublicBeachShellsCache();
-          if (msg.liked !== false && target.mesh && this.creaturesMgr && this.activeSpace === 'public') {
+          if (msg.liked !== false && target.mesh && this.creaturesMgr && this.activeSpace === 'public' && !this.isMulseomRiderOpen) {
             this.creaturesMgr.spawnHeartBubbles(target.mesh.position, 6, true);
           }
         }
+        this._applyShellPearlStateUpdate({
+          id: msg.id,
+          likes,
+          humanReplyCount: msg.humanReplyCount,
+          publicReplyCount: msg.publicReplyCount,
+          hasThankedReply: msg.hasThankedReply,
+          pearlStage: msg.pearlStage
+        }, !this.isMulseomRiderOpen);
         if (this.currentReadingShell && this.currentReadingShell.id === msg.id) {
-          this.currentReadingShell.likes = likes;
-          const likeCountEl = document.getElementById('shell-like-count');
-          if (likeCountEl) likeCountEl.textContent = String(likes);
           if (msg.byId && this.online && msg.byId === this.online.myId && typeof msg.liked === 'boolean') {
             const likeBtn = document.getElementById('shell-like-btn');
             if (likeBtn) likeBtn.classList.toggle('liked', msg.liked);
           }
         }
+      },
+      onShellState: msg => {
+        if (!msg || !msg.id) return;
+        this._applyShellPearlStateUpdate(msg, !this.isMulseomRiderOpen);
       },
       onShellLikesSync: ids => {
         const scope = this._getShellLocalScopeKey();
@@ -39949,6 +41610,179 @@ class OceanMetaverseApp {
     });
   }
 
+  _ensureDeferredRiderNetStore() {
+    if (!this._deferredRiderNet) {
+      this._deferredRiderNet = {
+        peerJoins: new Map(),
+        peerProfiles: new Map(),
+        peerSpaces: new Map(),
+        peerPoses: new Map(),
+        syncPeerIds: new Set(),
+        shellDrops: new Map()
+      };
+    }
+    return this._deferredRiderNet;
+  }
+
+  _applyRemotePeerProfileUpdate(peer, msg, skipGlobalUiSync = false) {
+    if (!peer || !msg) return;
+    const prevSpace = peer.spaceId || 'public';
+    const nextName = msg.name || peer.cfg.name;
+    const incomingCfg = msg.cfg || {};
+    peer.cfg = Object.assign({}, peer.cfg, incomingCfg, {
+      name: nextName,
+      customFish: incomingCfg.customFish !== undefined ? (incomingCfg.customFish || null) : null
+    });
+    if (msg.space) {
+      peer.spaceId = msg.space;
+    }
+    if (msg.pose) {
+      this._applyRemotePeerPose(peer, msg.pose, prevSpace !== peer.spaceId);
+    }
+    if (msg.m !== undefined) peer.isMember = Boolean(msg.m);
+    if (peer.label) {
+      peer.label.baseName = String(nextName || '').trim();
+      this._setCharacterLabelName(peer.label, nextName);
+      this._syncCharacterLabelMemberBadge(peer.label, peer.isMember);
+    }
+    if (msg.ownerId !== undefined) peer.ownerId = String(msg.ownerId || '');
+    if (peer.char && typeof peer.char.applyConfig === 'function') {
+      peer.char.applyConfig(peer.cfg);
+    }
+    this._syncRemotePeerBuddy(peer);
+    if (prevSpace !== peer.spaceId && peer.customFishObj) {
+      this._syncRemotePeerCustomFish(peer);
+    }
+    const showPeer = this._isPeerInSameSpace(peer);
+    if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+    if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
+    if (peer.label) peer.label.hiddenSpace = !showPeer;
+    if (!skipGlobalUiSync) {
+      this._syncMarshKingLabels();
+      this._syncBookTitleLabels();
+      if (this.selectedDiverNpc === peer) {
+        this.openDiverCardPopover(peer);
+      }
+      this._syncFriendsBadgesUI();
+      if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+    }
+  }
+
+  _applyRemotePeerSpaceUpdate(peer, msg, skipGlobalUiSync = false) {
+    if (!peer || !msg) return;
+    const prevSpace = peer.spaceId || 'public';
+    peer.spaceId = msg.space || 'public';
+    if (msg.pose) {
+      this._applyRemotePeerPose(peer, msg.pose, true);
+    }
+    if (prevSpace !== peer.spaceId) {
+      if (peer.customFishObj) {
+        this._syncRemotePeerCustomFish(peer);
+      }
+      this._syncRemotePeerBuddy(peer);
+    } else if (!skipGlobalUiSync && this.observingCreature && this.observingCreature.ownerPeer === peer) {
+      this._syncObservePanelUI();
+    }
+    const showPeer = this._isPeerInSameSpace(peer);
+    if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+    if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
+    if (peer.label) peer.label.hiddenSpace = !showPeer;
+    if (!skipGlobalUiSync) {
+      if (this.selectedDiverNpc === peer && !showPeer) {
+        this.closeDiverCardPopover();
+      }
+      if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+    }
+  }
+
+  _flushDeferredRiderNetUpdates() {
+    const q = this._deferredRiderNet;
+    this._deferredRiderNet = null;
+    if (!q) return;
+
+    let anyPeerChanged = false;
+    const posSyncOn = mulseomFeatureOn('positionSync');
+
+    if (posSyncOn && q.peerJoins.size > 0) {
+      q.peerJoins.forEach(peerData => {
+        if (!peerData || !peerData.id) return;
+        this._spawnOrUpdateRemotePeer(peerData);
+        anyPeerChanged = true;
+      });
+    }
+
+    if (q.peerProfiles.size > 0) {
+      q.peerProfiles.forEach((msg, peerId) => {
+        const peer = this.remotePeers.get(peerId);
+        if (peer) {
+          this._applyRemotePeerProfileUpdate(peer, msg, true);
+          anyPeerChanged = true;
+        } else if (posSyncOn) {
+          this._spawnOrUpdateRemotePeer(msg);
+          anyPeerChanged = true;
+        }
+      });
+    }
+
+    if (q.peerSpaces.size > 0) {
+      q.peerSpaces.forEach((msg, peerId) => {
+        const peer = this.remotePeers.get(peerId);
+        if (peer) {
+          this._applyRemotePeerSpaceUpdate(peer, msg, true);
+          anyPeerChanged = true;
+        } else if (this.online && typeof this.online.requestPeerSync === 'function') {
+          q.syncPeerIds.add(peerId);
+        }
+      });
+    }
+
+    if (q.peerPoses.size > 0) {
+      q.peerPoses.forEach((msg, peerId) => {
+        const peer = this.remotePeers.get(peerId);
+        if (!peer) {
+          q.syncPeerIds.add(peerId);
+          return;
+        }
+        const prevSpace = peer.spaceId || 'public';
+        if (msg.s) peer.spaceId = msg.s;
+        if (prevSpace !== peer.spaceId) {
+          if (peer.customFishObj) this._syncRemotePeerCustomFish(peer);
+          this._syncRemotePeerBuddy(peer);
+          anyPeerChanged = true;
+        }
+        this._applyRemotePeerPose(peer, msg, true);
+        const showPeer = this._isPeerInSameSpace(peer);
+        if (peer.char && peer.char.group) peer.char.group.visible = showPeer;
+        if (peer.buddyObj && peer.buddyObj.root) peer.buddyObj.root.visible = showPeer;
+        if (peer.label) peer.label.hiddenSpace = !showPeer;
+      });
+    }
+
+    if (q.shellDrops.size > 0) {
+      q.shellDrops.forEach(sh => {
+        this._spawnRemoteBeachShell(sh, false);
+      });
+    }
+
+    if (q.syncPeerIds.size > 0 && this.online && typeof this.online.requestPeerSync === 'function') {
+      q.syncPeerIds.forEach(peerId => {
+        if (peerId && !this.remotePeers.has(peerId)) {
+          this.online.requestPeerSync(peerId);
+        }
+      });
+    }
+
+    if (anyPeerChanged) {
+      this._syncMarshKingLabels();
+      this._syncBookTitleLabels();
+      this._syncFriendsBadgesUI();
+      if (this.activeAccountTab === 'friends') this._renderFriendsListUI();
+      if (typeof this._syncPublicNpcDensity === 'function') this._syncPublicNpcDensity();
+    }
+  }
+
   _spawnRemoteBeachShell(sh, playFx = false) {
     if (!this.world || !sh || !sh.id) return;
     if (!sh.message || !String(sh.message).trim()) return;
@@ -39980,6 +41814,14 @@ class OceanMetaverseApp {
       } else if (sh.isMine === false) {
         existingShell.isRemote = true;
       }
+      this._applyShellPearlStateUpdate({
+        id: sh.id,
+        likes: sh.likes,
+        humanReplyCount: sh.humanReplyCount,
+        publicReplyCount: sh.publicReplyCount,
+        hasThankedReply: sh.hasThankedReply,
+        pearlStage: sh.pearlStage
+      }, false);
       return;
     }
 
@@ -39997,6 +41839,10 @@ class OceanMetaverseApp {
         topic: sh.topic ? String(sh.topic) : '',
         ownerScopeKey: isMine ? curScope : '',
         likes: Math.max(0, Math.floor(Number(sh.likes) || 0)),
+        humanReplyCount: Math.max(0, Math.floor(Number(sh.humanReplyCount) || 0)),
+        publicReplyCount: Math.max(0, Math.floor(Number(sh.publicReplyCount) || 0)),
+        hasThankedReply: Boolean(sh.hasThankedReply),
+        pearlStage: Number.isFinite(Number(sh.pearlStage)) ? Number(sh.pearlStage) : undefined,
         isRead: Boolean(sh.isRead),
         createdAt,
         expiresAt,
@@ -40165,7 +42011,7 @@ class OceanMetaverseApp {
       }
     }
     let fPos = swimPartner && fishObj ? fishObj.position : null;
-    let fRotY = swimPartner && fishObj && fishObj.rotation ? (fishObj.rotation.y || 0) : 0;
+    let fRotY = swimPartner && fishObj && fishObj.rotation ? this._wrapAngleRad(fishObj.rotation.y || 0) : 0;
 
     if (
       (this.activeSpace === 'public' || (this.activeSpace === 'sea_of_light' && this._publicOutingFishInstance && this._publicOutingFishInstance.fishRef && this._publicOutingFishInstance.fishRef.publicMode !== 'free')) &&
@@ -40179,7 +42025,7 @@ class OceanMetaverseApp {
       const isActivelySwimmingWithMyFish = Boolean((isSwimTogether && activeSwimCreature && activeSwimCreature.isMyPublicCustomFish) || isOutingCustomFishSwimming);
       swimMode = isActivelySwimmingWithMyFish ? 2 : 1;
       fPos = this._publicOutingFishInstance.root.position;
-      fRotY = this._publicOutingFishInstance.root.rotation.y || 0;
+      fRotY = this._wrapAngleRad(this._publicOutingFishInstance.root.rotation.y || 0);
     }
 
     const isPublicChairOrMatSit = Boolean(
@@ -40214,7 +42060,7 @@ class OceanMetaverseApp {
       x: pos.x,
       y: pos.y,
       z: pos.z,
-      r: this.playerRotY || 0,
+      r: this._wrapAngleRad(this.playerRotY || 0),
       mv: isMoving ? 1 : 0,
       uw: inWater ? 1 : 0,
       sf: (this.waterState === 'surface' && !isBreachJumping) ? 1 : 0,
@@ -40230,7 +42076,7 @@ class OceanMetaverseApp {
       fx: fPos ? Math.round(fPos.x * 100) / 100 : 0,
       fy: fPos ? Math.round(fPos.y * 100) / 100 : 0,
       fz: fPos ? Math.round(fPos.z * 100) / 100 : 0,
-      fr: Math.round(fRotY * 100) / 100,
+      fr: Math.round(this._wrapAngleRad(fRotY) * 100) / 100,
       lt
     };
   }
@@ -40744,27 +42590,72 @@ class OceanMetaverseApp {
     }
   }
 
-  // 특정 커스텀 물고기 키('rcf_<peerId>', 'pcf_<fishId>', 'neighbor_custom_<fishId>')와 현재 함께 유영 중인 원격 다이버 찾기
-  _findRemotePeerSwimmingWithCustomFish(swKey) {
-    if (!swKey || !this.remotePeers || this.remotePeers.size === 0) return null;
-    const key = String(swKey);
-    const cleanTarget = key.replace(/^(my_custom_|public_custom_|neighbor_custom_)/, '');
+  _rebuildRemoteFishSwimmerIndex() {
+    if (!this._remoteFishSwimmerMap) {
+      this._remoteFishSwimmerMap = new Map();
+    } else {
+      this._remoteFishSwimmerMap.clear();
+    }
+    if (!this.remotePeers || this.remotePeers.size === 0) {
+      this._remoteFishSwimmerFrameId = this._remotePeerFrameTick || 0;
+      return;
+    }
+    const map = this._remoteFishSwimmerMap;
     for (const peer of this.remotePeers.values()) {
       if (!peer || !this._isPeerInSameSpace(peer) || !peer.animState) continue;
       const st = peer.animState;
       const peerKey = typeof st.sw === 'string' ? st.sw : '';
-      if (!peerKey) continue;
-      const cleanPeerKey = peerKey.replace(/^(my_custom_|public_custom_|neighbor_custom_)/, '');
-      const isMatch =
-        peerKey === key ||
-        (peerKey.length >= 24 && key.startsWith(peerKey)) ||
-        (key.length >= 24 && peerKey.startsWith(key)) ||
-        (cleanTarget &&
-          cleanPeerKey === cleanTarget &&
-          (key.startsWith('neighbor_custom_') || peerKey.startsWith('neighbor_custom_')));
-      if (isMatch && (st.hasFishPose || st.fx !== 0 || st.fz !== 0 || st.sm > 0)) {
-        return peer;
+      if (!peerKey || !(st.hasFishPose || st.fx !== 0 || st.fz !== 0 || st.sm > 0)) continue;
+      if (!map.has(peerKey)) map.set(peerKey, peer);
+      if (peerKey.length >= 24) {
+        const pfx = `__p24__${peerKey.slice(0, 24)}`;
+        if (!map.has(pfx)) map.set(pfx, peer);
       }
+      if (
+        peerKey.startsWith('neighbor_custom_') ||
+        peerKey.startsWith('my_custom_') ||
+        peerKey.startsWith('public_custom_')
+      ) {
+        const cleanIdx = peerKey.indexOf('custom_');
+        const cleanTail = cleanIdx >= 0 ? peerKey.slice(cleanIdx + 7) : '';
+        if (cleanTail) {
+          const neighAlias = `neighbor_custom_${cleanTail}`;
+          if (!map.has(neighAlias)) map.set(neighAlias, peer);
+          if (peerKey.startsWith('neighbor_custom_')) {
+            const rawAlias = `__nc__${cleanTail}`;
+            if (!map.has(rawAlias)) map.set(rawAlias, peer);
+          }
+        }
+      }
+    }
+    this._remoteFishSwimmerFrameId = this._remotePeerFrameTick || 0;
+  }
+
+  // 특정 커스텀 물고기 키('rcf_<peerId>', 'pcf_<fishId>', 'neighbor_custom_<fishId>')와 현재 함께 유영 중인 원격 다이버 찾기 (프레임당 1회 사전 색인표 O(1) 조회)
+  _findRemotePeerSwimmingWithCustomFish(swKey) {
+    if (!swKey || !this.remotePeers || this.remotePeers.size === 0) return null;
+    if (!this._remoteFishSwimmerMap || this._remoteFishSwimmerFrameId !== (this._remotePeerFrameTick || 0)) {
+      this._rebuildRemoteFishSwimmerIndex();
+    }
+    const map = this._remoteFishSwimmerMap;
+    if (map.size === 0) return null;
+    const key = String(swKey);
+    const exact = map.get(key);
+    if (exact) return exact;
+    if (key.length >= 24) {
+      const byPfx = map.get(`__p24__${key.slice(0, 24)}`);
+      if (byPfx) {
+        const pk = (byPfx.animState && byPfx.animState.sw) || '';
+        if (key.startsWith(pk) || pk.startsWith(key)) return byPfx;
+      }
+    }
+    if (key.startsWith('neighbor_custom_')) {
+      const tail = key.slice(16);
+      if (tail) return map.get(`neighbor_custom_${tail}`) || map.get(`__nc__${tail}`) || null;
+    } else if (key.startsWith('my_custom_') || key.startsWith('public_custom_')) {
+      const idx = key.indexOf('custom_');
+      const tail = idx >= 0 ? key.slice(idx + 7) : '';
+      if (tail) return map.get(`__nc__${tail}`) || null;
     }
     return null;
   }
@@ -41480,17 +43371,27 @@ class OceanMetaverseApp {
     const initX = Number(p.x) || 0;
     const initY = Number(p.y) || 0.3;
     const initZ = Number(p.z) || 12;
+    const initRotY = this._wrapAngleRad(p.r);
+    char.group.rotation.y = initRotY;
     const initSw = typeof p.sw === 'string' ? p.sw : '';
     const initHasFish = Boolean(initSw && Number.isFinite(Number(p.fx)) && Number.isFinite(Number(p.fy)) && Number.isFinite(Number(p.fz)) && (Number(p.fx) !== 0 || Number(p.fz) !== 0));
     const initRawFox = initHasFish ? (Number(p.fx) - initX) : 0;
     const initRawFoy = initHasFish ? (Number(p.fy) - initY) : -1.2;
     const initRawFoz = initHasFish ? (Number(p.fz) - initZ) : 0;
     const initOffsetDist = Math.hypot(initRawFox, initRawFoz);
-    const initClampScale = initOffsetDist > 6.0 ? (6.0 / initOffsetDist) : 1.0;
+    const initInWater = Boolean(p.uw || p.sf);
+    const initFishOffsetValid = Boolean(initHasFish && initInWater && initOffsetDist <= 9.5);
+    const initFishRotY = initSw && Number.isFinite(Number(p.fr)) ? this._wrapAngleRad(p.fr) : 0;
     const initLt = Number(p.lt) || 0;
+    const cleanPeerRcfKey = `rcf_${String(peerData.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
+    this._remotePeerSlotSeq = ((this._remotePeerSlotSeq || 0) + 1) & 1023;
 
     const peerObj = {
       id: peerData.id,
+      cleanPeerRcfKey,
+      _crowdSlotIdx: this._remotePeerSlotSeq,
+      _allowRealtimeShadow: false,
+      _charAnimDtAcc: 0,
       ownerId: String(peerData.ownerId || ''),
       isRemotePlayer: true,
       isMember: Boolean(peerData.m),
@@ -41502,7 +43403,7 @@ class OceanMetaverseApp {
       hitMesh: hit,
       buddyObj: null,
       targetPos: new THREE.Vector3(initX, initY, initZ),
-      targetRotY: Number(p.r) || 0,
+      targetRotY: initRotY,
       _lastFlashSeq: (initLt >> 2) & 7,
       _lanternFlashTimer: 0,
       animState: {
@@ -41520,19 +43421,21 @@ class OceanMetaverseApp {
         sw: initSw,
         sm: Number(p.sm) || 0,
         hasFishPose: initHasFish,
+        fishOffsetValid: initFishOffsetValid,
         fishX: Number.isFinite(Number(p.fx)) ? Number(p.fx) : 0,
         fishY: Number.isFinite(Number(p.fy)) ? Number(p.fy) : -1.5,
         fishZ: Number.isFinite(Number(p.fz)) ? Number(p.fz) : 0,
-        fishRotY: Number.isFinite(Number(p.fr)) ? Number(p.fr) : 0,
+        fishRotY: initFishRotY,
         fx: Number.isFinite(Number(p.fx)) ? Number(p.fx) : 0,
         fy: Number.isFinite(Number(p.fy)) ? Number(p.fy) : -1.5,
         fz: Number.isFinite(Number(p.fz)) ? Number(p.fz) : 0,
-        fr: Number.isFinite(Number(p.fr)) ? Number(p.fr) : 0,
-        fox: initRawFox * initClampScale,
-        foy: Math.max(-4.5, Math.min(2.5, initRawFoy)),
-        foz: initRawFoz * initClampScale
+        fr: initFishRotY,
+        fox: initFishOffsetValid ? initRawFox : 0,
+        foy: initFishOffsetValid ? Math.max(-4.5, Math.min(2.5, initRawFoy)) : -1.2,
+        foz: initFishOffsetValid ? initRawFoz : 0
       }
     };
+    if (label) label.peerRef = peerObj;
     hit.userData.npc = peerObj;
     if (label && label.tag) {
       let tagDownX = 0;
@@ -41606,7 +43509,7 @@ class OceanMetaverseApp {
       }
     }
     if (Number.isFinite(Number(p.r))) {
-      peer.targetRotY = Number(p.r);
+      peer.targetRotY = this._wrapAngleRad(p.r);
       if (snap && peer.char && peer.char.group) {
         peer.char.group.rotation.y = peer.targetRotY;
       }
@@ -41623,7 +43526,9 @@ class OceanMetaverseApp {
     const rawFoy = hasFishCoords && Number.isFinite(ny) ? (Number(p.fy) - ny) : -1.2;
     const rawFoz = hasFishCoords && Number.isFinite(nz) ? (Number(p.fz) - nz) : 0;
     const offsetDist = Math.hypot(rawFox, rawFoz);
-    const clampScale = offsetDist > 9.5 ? (9.5 / offsetDist) : 1.0;
+    const peerInWaterNow = Boolean(p.uw || p.sf);
+    const fishOffsetValid = Boolean(hasFishCoords && peerInWaterNow && offsetDist <= 9.5);
+    const cleanFishRotY = sw && Number.isFinite(Number(p.fr)) ? this._wrapAngleRad(p.fr) : 0;
     const nextLt = Number(p.lt) || 0;
     const nextFlashSeq = (nextLt >> 2) & 7;
     if (typeof peer._lastFlashSeq === 'number' && nextFlashSeq !== peer._lastFlashSeq && !snap) {
@@ -41649,17 +43554,18 @@ class OceanMetaverseApp {
       sw,
       sm: sw ? (Number(p.sm) === 2 ? 2 : 1) : 0,
       hasFishPose: hasFishCoords,
+      fishOffsetValid,
       fishX: sw && Number.isFinite(Number(p.fx)) ? Number(p.fx) : 0,
       fishY: sw && Number.isFinite(Number(p.fy)) ? Number(p.fy) : -1.5,
       fishZ: sw && Number.isFinite(Number(p.fz)) ? Number(p.fz) : 0,
-      fishRotY: sw && Number.isFinite(Number(p.fr)) ? Number(p.fr) : 0,
+      fishRotY: cleanFishRotY,
       fx: sw && Number.isFinite(Number(p.fx)) ? Number(p.fx) : 0,
       fy: sw && Number.isFinite(Number(p.fy)) ? Number(p.fy) : -1.5,
       fz: sw && Number.isFinite(Number(p.fz)) ? Number(p.fz) : 0,
-      fr: sw && Number.isFinite(Number(p.fr)) ? Number(p.fr) : 0,
-      fox: rawFox * clampScale,
-      foy: Math.max(-5.5, Math.min(3.5, rawFoy)),
-      foz: rawFoz * clampScale
+      fr: cleanFishRotY,
+      fox: fishOffsetValid ? rawFox : 0,
+      foy: fishOffsetValid ? Math.max(-5.5, Math.min(3.5, rawFoy)) : -1.2,
+      foz: fishOffsetValid ? rawFoz : 0
     };
     this._syncRemotePeerSwimPartner(peer);
   }
@@ -42227,13 +44133,67 @@ class OceanMetaverseApp {
   }
 
   _updateRemotePeers(dt) {
-    if (!this.remotePeers || this.remotePeers.size === 0) return;
+    if (!this.remotePeers || this.remotePeers.size === 0) {
+      this._sameSpaceRemotePeerCount = 0;
+      if (this._remoteFishSwimmerMap) this._remoteFishSwimmerMap.clear();
+      return;
+    }
+    const THREE = window.THREE;
     const refX = this.playerPos ? this.playerPos.x : 0;
     const refZ = this.playerPos ? this.playerPos.z : 0;
+    this._remotePeerFrameTick = ((this._remotePeerFrameTick || 0) + 1) & 1023;
+    const frameTick = this._remotePeerFrameTick;
+
+    // 3-가: 현재 물고기와 유영 중인 원격 접속자 사전 색인표 1회 생성 (이름표·녹화 합성 패스에서도 재사용)
+    this._rebuildRemoteFishSwimmerIndex();
+
+    // 3-다: 현재 카메라 투영 행렬로 시야 절두체 1회 갱신
+    let hasFrustum = false;
+    if (THREE && this.camera) {
+      if (!this._remotePeerFrustum) {
+        this._remotePeerFrustum = new THREE.Frustum();
+        this._remotePeerProjMat = new THREE.Matrix4();
+        this._remotePeerCullSphere = new THREE.Sphere(new THREE.Vector3(), 1.85);
+      }
+      this._remotePeerProjMat.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+      this._remotePeerFrustum.setFromProjectionMatrix(this._remotePeerProjMat);
+      hasFrustum = true;
+    }
+
+    // 3-나: 같은 공간 원격 접속자 수 집계 및 거리 제곱 가까운 순서 최대 6명 실시간 그림자 예산 할당
+    const hideRemoteForStudio = Boolean((this.isFishCustomizingOpen && this.activeSpace === 'my_sanctuary') || this.isObservingClamCradleEgg);
+    let sameSpaceCount = 0;
+    if (!this._remoteShadowCandidates) this._remoteShadowCandidates = [];
+    const shadowCandidates = this._remoteShadowCandidates;
+    shadowCandidates.length = 0;
+    for (const p of this.remotePeers.values()) {
+      if (!p || !p.char || !p.char.group) continue;
+      p._allowRealtimeShadow = false;
+      if (!hideRemoteForStudio && this._isPeerInSameSpace(p)) {
+        sameSpaceCount++;
+        const gPos = p.char.group.position;
+        const dx0 = gPos.x - refX;
+        const dz0 = gPos.z - refZ;
+        const dSq0 = dx0 * dx0 + dz0 * dz0;
+        p._preDistSq = dSq0;
+        if (dSq0 <= 20 * 20) {
+          shadowCandidates.push(p);
+        }
+      }
+    }
+    this._sameSpaceRemotePeerCount = sameSpaceCount;
+    if (shadowCandidates.length > 0) {
+      if (shadowCandidates.length > 6) {
+        shadowCandidates.sort((a, b) => a._preDistSq - b._preDistSq);
+      }
+      const maxShadowPeers = Math.min(6, shadowCandidates.length);
+      for (let si = 0; si < maxShadowPeers; si++) {
+        shadowCandidates[si]._allowRealtimeShadow = true;
+      }
+    }
 
     this.remotePeers.forEach(peer => {
       if (!peer.char || !peer.char.group) return;
-      const hideRemoteForStudio = Boolean((this.isFishCustomizingOpen && this.activeSpace === 'my_sanctuary') || this.isObservingClamCradleEgg);
       const showPeer = Boolean(!hideRemoteForStudio && this._isPeerInSameSpace(peer));
       if (!showPeer) {
         if (peer.char.group.visible) peer.char.group.visible = false;
@@ -42267,12 +44227,13 @@ class OceanMetaverseApp {
       const grp = peer.char.group;
       const pos = grp.position;
       const st = peer.animState || {};
+      const slotIdx = peer._crowdSlotIdx || 0;
       peer.timeSincePose = (peer.timeSincePose || 0) + dt;
       if (peer.timeSincePose > 1.6) {
         st.mv = 0;
         st.sp = 0;
-      } else if (st.mv && peer.timeSincePose < 0.22) {
-        const damp = (1 - peer.timeSincePose / 0.22) * 0.35;
+      } else if (st.mv && peer.timeSincePose < 0.14) {
+        const damp = (1 - peer.timeSincePose / 0.14) * 0.18;
         const predSpeed = Math.max(1.2, (Number(st.sp) || 0.65) * 4.4) * damp;
         peer.targetPos.x += Math.sin(peer.targetRotY) * predSpeed * dt;
         peer.targetPos.z += Math.cos(peer.targetRotY) * predSpeed * dt;
@@ -42297,17 +44258,15 @@ class OceanMetaverseApp {
         pos.z += dz * alpha;
       }
 
-      let rDiff = peer.targetRotY - grp.rotation.y;
-      while (rDiff > Math.PI) rDiff -= Math.PI * 2;
-      while (rDiff < -Math.PI) rDiff += Math.PI * 2;
-      grp.rotation.y += rDiff * Math.min(1, dt * 10.5);
+      const rDiff = this._wrapAngleRad(peer.targetRotY - grp.rotation.y);
+      grp.rotation.y = this._wrapAngleRad(grp.rotation.y + rDiff * Math.min(1, dt * 10.5));
 
       const pdx = pos.x - refX;
       const pdz = pos.z - refZ;
       const distSq = pdx * pdx + pdz * pdz;
       const lodTier = distSq > 46 * 46 ? 2 : distSq > 20 * 20 ? 1 : 0;
       if (typeof peer.char.setCrowdLOD === 'function') {
-        peer.char.setCrowdLOD(lodTier, lodTier === 0);
+        peer.char.setCrowdLOD(lodTier, Boolean(lodTier === 0 && peer._allowRealtimeShadow));
       }
 
       if (peer.customFishObj && peer.customFishObj.root) {
@@ -42326,253 +44285,305 @@ class OceanMetaverseApp {
           !(peer.spaceId === 'sea_of_light' && isPeerBuddyMode)
         );
         const vis = !this.isWardrobeOpen && (inPublicVisible || inAbyssTogether) && distSq < 360 * 360;
-        if (!vis && cf.domPill && !cf._labelHidden) {
-          cf._labelHidden = true;
-          cf.domPill.classList.add('hidden');
-        }
         cf.root.visible = vis;
-        const nowSec = performance.now() * 0.001;
-        this._updateCustomFishAbyssHalo(cf.root, cf.fishData, Boolean(inAbyssTogether && vis), nowSec, cf.swimPhase || 0);
-        let isLocalSwimWithCf = Boolean(
-          !inAbyssTogether &&
-          this.swimTogetherSession &&
-          this.swimTogetherSession.creature &&
-          this.swimTogetherSession.creature.instanceRef === cf
-        );
-        const isOwnerSwimmingWithOwnFish = Boolean(st.sw === 'custom' && Number(st.sm) === 2);
-        const isOwnerBuddyLockedNow = Boolean(
-          (peer.spaceId === 'public' || peer.spaceId === 'sea_of_light') &&
-          isPeerBuddyMode
-        );
-        if (isLocalSwimWithCf && (isOwnerSwimmingWithOwnFish || isOwnerBuddyLockedNow)) {
-          if (cf.root && this.creaturesMgr) {
-            this.creaturesMgr.spawnHeartBubbles(cf.root.position, 10, true);
-            this.creaturesMgr.spawnBubbleRing(cf.root.position, false);
+        if (!vis) {
+          if (cf.domPill && !cf._labelHidden) {
+            cf._labelHidden = true;
+            cf.domPill.classList.add('hidden');
           }
-          cf.happySpinTimer = 1.15;
-          const ownerDispName = (peer.cfg && peer.cfg.name) || cf.ownerName || mulseomT('common.diver_fallback');
-          const fishDispName = (cf.fishData && cf.fishData.name) || mulseomT('myfish.sea_friend_fallback');
-          this.stopSwimTogether();
-          isLocalSwimWithCf = false;
-          if (isOwnerSwimmingWithOwnFish) {
-            this.showToast('🫧', mulseomT('myfish.owner_came_to_swim', { owner: ownerDispName, fish: fishDispName }), '');
-          } else {
-            this.showToast('🫧', mulseomT('myfish.owner_recalled_swim', { owner: ownerDispName, fish: fishDispName }), '');
-          }
-          this._syncObservePanelUI();
-        }
-        const isLocalObservingCf = Boolean(
-          this.observingCreature &&
-          this.observingCreature.instanceRef === cf
-        );
-
-        if (isLocalSwimWithCf) {
-          // 함께 유영 중 연속 하트 방출 제거
-          const sess = this.swimTogetherSession;
-          const turnDir = (sess && sess.turnDir) || 1;
-          const curR = (sess && sess.orbitR)
-            ? sess.orbitR
-            : Math.max(28.2, Math.min(42.0, Math.hypot(cf.root.position.x, cf.root.position.z)));
-          const curAng = (sess && typeof sess.swimAng === 'number')
-            ? sess.swimAng
-            : Math.atan2(cf.root.position.z, cf.root.position.x);
-          const nextAng = curAng + turnDir * dt * 0.14;
-          if (sess) {
-            sess.swimAng = nextAng;
-            sess.orbitR = curR;
-          }
-          const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 28.2);
-          const tx = safeSwim.x;
-          const tz = safeSwim.z;
-          const ty = this._clampFishSafeWaterY(
-            (this.playerPos ? this.playerPos.y : -1.2) + Math.sin(nowSec * 2.2) * 0.08,
-            safeSwim.gY,
-            0.85,
-            -0.58
-          );
-          cf.root.position.set(tx, ty, tz);
-          cf.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
-          const cfSeedSync = this._hashStr32(String((cf.fishData && cf.fishData.id) || peer.id || 'rcf'));
-          const turnSignSync = (cfSeedSync % 2 === 0) ? 1 : -1;
-          cf.swimPhase = nextAng - nowSec * 0.11 * turnSignSync;
+          this._updateCustomFishAbyssHalo(cf.root, cf.fishData, false, 0);
         } else {
-          const cleanPeerKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
-          const isCfFreeForOthers = Boolean(
-            (cf.fishData && (cf.fishData.mode === 'free' || cf.fishData.publicMode === 'free')) ||
-            peer.spaceId !== 'public'
+          const nowSec = performance.now() * 0.001;
+          this._updateCustomFishAbyssHalo(cf.root, cf.fishData, Boolean(inAbyssTogether && vis), nowSec, cf.swimPhase || 0);
+          let isLocalSwimWithCf = Boolean(
+            !inAbyssTogether &&
+            this.swimTogetherSession &&
+            this.swimTogetherSession.creature &&
+            this.swimTogetherSession.creature.instanceRef === cf
           );
-          const remoteSwimmerPeer = isCfFreeForOthers
-            ? this._findRemotePeerSwimmingWithCustomFish(cleanPeerKey)
-            : null;
-          const ownerInHere = peer.spaceId === this.activeSpace;
-          const isOwnerDirectSwim = Boolean(
-            ownerInHere &&
-            st.sw === 'custom' &&
-            Number(st.sm) === 2 &&
-            Number.isFinite(st.fx) &&
-            Number.isFinite(st.fy) &&
-            Number.isFinite(st.fz) &&
-            (st.fx !== 0 || st.fz !== 0)
+          const isOwnerSwimmingWithOwnFish = Boolean(st.sw === 'custom' && Number(st.sm) === 2);
+          const isOwnerBuddyLockedNow = Boolean(
+            (peer.spaceId === 'public' || peer.spaceId === 'sea_of_light') &&
+            isPeerBuddyMode
           );
-          const isRemoteRidingOwnCustomFish = Boolean(
-            isOwnerDirectSwim &&
-            cf.fishData &&
-            cf.fishData.stage === 'adult'
-          );
-          if (isRemoteRidingOwnCustomFish) {
-            peer._isRidingOwnCustomFish = true;
-            peer._ridingCustomFishSpecies = String(cf.fishData.species || '');
+          if (isLocalSwimWithCf && (isOwnerSwimmingWithOwnFish || isOwnerBuddyLockedNow)) {
+            if (cf.root && this.creaturesMgr) {
+              this.creaturesMgr.spawnHeartBubbles(cf.root.position, 10, true);
+              this.creaturesMgr.spawnBubbleRing(cf.root.position, false);
+            }
+            cf.happySpinTimer = 1.15;
+            const ownerDispName = (peer.cfg && peer.cfg.name) || cf.ownerName || mulseomT('common.diver_fallback');
+            const fishDispName = (cf.fishData && cf.fishData.name) || mulseomT('myfish.sea_friend_fallback');
+            this.stopSwimTogether();
+            isLocalSwimWithCf = false;
+            if (isOwnerSwimmingWithOwnFish) {
+              this.showToast('🫧', mulseomT('myfish.owner_came_to_swim', { owner: ownerDispName, fish: fishDispName }), '');
+            } else {
+              this.showToast('🫧', mulseomT('myfish.owner_recalled_swim', { owner: ownerDispName, fish: fishDispName }), '');
+            }
+            this._syncObservePanelUI();
           }
-          const baseCfScale = (cf.root.userData && cf.root.userData.stageScale)
-            || (cf.fishData && cf.fishData.stage === 'adult' ? 1.14 : (cf.fishData && cf.fishData.stage === 'youth' ? 0.88 : 0.65));
-          const targetCfScale = isRemoteRidingOwnCustomFish ? 1.65 : baseCfScale;
-          const curCfScale = cf.root.scale.x || baseCfScale;
-          if (Math.abs(curCfScale - targetCfScale) > 0.002) {
-            cf.root.scale.setScalar(curCfScale + (targetCfScale - curCfScale) * Math.min(1, dt * 8.5));
-          } else if (curCfScale !== targetCfScale) {
-            cf.root.scale.setScalar(targetCfScale);
-          }
-          this._syncCustomFishRideHideNodes(cf.root, isRemoteRidingOwnCustomFish);
-          const activeSwimmerPeer = isOwnerDirectSwim
-            ? peer
-            : (remoteSwimmerPeer || ((ownerInHere && st.sw === 'custom' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0)) ? peer : null));
-          const swimmerSt = activeSwimmerPeer ? (activeSwimmerPeer.animState || {}) : st;
-          const swimmerPos = activeSwimmerPeer && activeSwimmerPeer.char && activeSwimmerPeer.char.group
-            ? activeSwimmerPeer.char.group.position
-            : pos;
-          const swimmerTargetPos = activeSwimmerPeer && activeSwimmerPeer.targetPos
-            ? activeSwimmerPeer.targetPos
-            : peer.targetPos;
-          const hasExactCfPos = Boolean(activeSwimmerPeer);
-          // 원격 동반 유영 중 연속 하트 방출 제거
-          let tx = 0;
-          let ty = -1.25;
-          let tz = 26.5;
-          let tr = grp.rotation.y;
-          if (cf.remoteInteractLock && cf.remoteInteractLock.until > nowSec) {
-            tx = cf.remoteInteractLock.x;
-            ty = cf.remoteInteractLock.y + Math.sin(nowSec * 3.2 + cf.swimPhase) * 0.03;
-            tz = cf.remoteInteractLock.z;
-            tr = Number.isFinite(cf.remoteInteractLock.rotY) ? cf.remoteInteractLock.rotY : grp.rotation.y;
-          } else if (isLocalObservingCf && this.playerPos) {
-            tx = cf.root.position.x;
-            ty = cf.root.position.y + Math.sin(nowSec * 2.4 + cf.swimPhase) * 0.004;
-            tz = cf.root.position.z;
-            tr = Math.atan2(this.playerPos.x - cf.root.position.x, this.playerPos.z - cf.root.position.z);
-          } else if (hasExactCfPos) {
-            const fox = Number.isFinite(swimmerSt.fox) ? swimmerSt.fox : (swimmerSt.fx - swimmerTargetPos.x);
-            const foy = Number.isFinite(swimmerSt.foy) ? swimmerSt.foy : (swimmerSt.fy - swimmerTargetPos.y);
-            const foz = Number.isFinite(swimmerSt.foz) ? swimmerSt.foz : (swimmerSt.fz - swimmerTargetPos.z);
-            tx = swimmerPos.x + fox;
-            ty = swimmerPos.y + foy;
-            tz = swimmerPos.z + foz;
-            tr = Number.isFinite(swimmerSt.fr) ? swimmerSt.fr : grp.rotation.y;
-          } else if (!inAbyssTogether && ((cf.fishData && (cf.fishData.mode === 'free' || cf.fishData.publicMode === 'free')) || peer.spaceId !== 'public')) {
-            const cfSeed = this._hashStr32(String((cf.fishData && cf.fishData.id) || peer.id || 'rcf'));
-            const turnSign = (cfSeed % 2 === 0) ? 1 : -1;
-            const baseR = 30.5 + (cfSeed % 7) * 2.2;
-            const ang = nowSec * 0.11 * turnSign + cf.swimPhase;
-            const r = baseR + Math.sin(nowSec * 0.38 + cf.swimPhase) * 3.2;
-            tx = Math.cos(ang) * r;
-            tz = Math.sin(ang) * r;
-            ty = -1.50 + Math.sin(nowSec * 1.5 + cf.swimPhase) * 0.22;
-            tr = Math.atan2(-Math.sin(ang) * turnSign, Math.cos(ang) * turnSign);
-          } else if (ownerInHere && st.sw && st.sw !== 'custom') {
-            const refY = grp.rotation.y || 0;
-            tx = pos.x - Math.cos(refY) * 1.95 - Math.sin(refY) * 1.25;
-            tz = pos.z + Math.sin(refY) * 1.95 - Math.cos(refY) * 1.25;
-            ty = pos.y + (inAbyssTogether ? 0.15 : -0.15) + Math.sin(nowSec * 2.2 + cf.swimPhase) * 0.08;
-            tr = refY;
+          const isLocalObservingCf = Boolean(
+            this.observingCreature &&
+            this.observingCreature.instanceRef === cf
+          );
+
+          if (isLocalSwimWithCf) {
+            // 함께 유영 중 연속 하트 방출 제거
+            const sess = this.swimTogetherSession;
+            const turnDir = (sess && sess.turnDir) || 1;
+            const curR = (sess && sess.orbitR)
+              ? sess.orbitR
+              : Math.max(28.2, Math.min(42.0, Math.hypot(cf.root.position.x, cf.root.position.z)));
+            const curAng = (sess && typeof sess.swimAng === 'number')
+              ? sess.swimAng
+              : Math.atan2(cf.root.position.z, cf.root.position.x);
+            const nextAng = curAng + turnDir * dt * 0.14;
+            if (sess) {
+              sess.swimAng = nextAng;
+              sess.orbitR = curR;
+            }
+            const safeSwim = this._ensurePublicFishDeepWaterPos(Math.cos(nextAng) * curR, Math.sin(nextAng) * curR, 28.2);
+            const tx = safeSwim.x;
+            const tz = safeSwim.z;
+            const ty = this._clampFishSafeWaterY(
+              (this.playerPos ? this.playerPos.y : -1.2) + Math.sin(nowSec * 2.2) * 0.08,
+              safeSwim.gY,
+              0.85,
+              -0.58
+            );
+            cf.root.position.set(tx, ty, tz);
+            cf.root.rotation.y = Math.atan2(-Math.sin(nextAng) * turnDir, Math.cos(nextAng) * turnDir);
+            const cfSeedSync = this._hashStr32(String((cf.fishData && cf.fishData.id) || peer.id || 'rcf'));
+            const turnSignSync = (cfSeedSync % 2 === 0) ? 1 : -1;
+            cf.swimPhase = nextAng - nowSec * 0.11 * turnSignSync;
           } else {
-            cf.affectionLoopTimer = (typeof cf.affectionLoopTimer === 'number' ? cf.affectionLoopTimer : 18.0) - dt;
-            if (cf.affectionLoopTimer <= 0) {
-              cf.affectionLoopPhase = 2.0;
-              cf.affectionLoopTimer = 18.0 + Math.random() * 4.0;
-              if (this.creaturesMgr && distSq < 42 * 42) {
-                this.creaturesMgr.spawnHeartBubbles(cf.root.position, 4, false);
+            const cleanPeerKey = peer.cleanPeerRcfKey || (peer.cleanPeerRcfKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`);
+            const isCfFreeForOthers = Boolean(
+              (cf.fishData && (cf.fishData.mode === 'free' || cf.fishData.publicMode === 'free')) ||
+              peer.spaceId !== 'public'
+            );
+            const remoteSwimmerPeer = isCfFreeForOthers
+              ? this._findRemotePeerSwimmingWithCustomFish(cleanPeerKey)
+              : null;
+            const ownerInHere = peer.spaceId === this.activeSpace;
+            const isOwnerDirectSwim = Boolean(
+              ownerInHere &&
+              st.sw === 'custom' &&
+              Number(st.sm) === 2 &&
+              Number.isFinite(st.fx) &&
+              Number.isFinite(st.fy) &&
+              Number.isFinite(st.fz) &&
+              (st.fx !== 0 || st.fz !== 0)
+            );
+            const isRemoteRidingOwnCustomFish = Boolean(
+              isOwnerDirectSwim &&
+              cf.fishData &&
+              cf.fishData.stage === 'adult'
+            );
+            if (isRemoteRidingOwnCustomFish) {
+              peer._isRidingOwnCustomFish = true;
+              peer._ridingCustomFishSpecies = String(cf.fishData.species || '');
+            }
+            const baseCfScale = (cf.root.userData && cf.root.userData.stageScale)
+              || (cf.fishData && cf.fishData.stage === 'adult' ? 1.14 : (cf.fishData && cf.fishData.stage === 'youth' ? 0.88 : 0.65));
+            const targetCfScale = isRemoteRidingOwnCustomFish ? 1.65 : baseCfScale;
+            const curCfScale = cf.root.scale.x || baseCfScale;
+            if (Math.abs(curCfScale - targetCfScale) > 0.002) {
+              cf.root.scale.setScalar(curCfScale + (targetCfScale - curCfScale) * Math.min(1, dt * 8.5));
+            } else if (curCfScale !== targetCfScale) {
+              cf.root.scale.setScalar(targetCfScale);
+            }
+            this._syncCustomFishRideHideNodes(cf.root, isRemoteRidingOwnCustomFish);
+            const activeSwimmerPeer = isOwnerDirectSwim
+              ? peer
+              : (remoteSwimmerPeer || ((ownerInHere && st.sw === 'custom' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0)) ? peer : null));
+            const swimmerSt = activeSwimmerPeer ? (activeSwimmerPeer.animState || {}) : st;
+            const swimmerPos = activeSwimmerPeer && activeSwimmerPeer.char && activeSwimmerPeer.char.group
+              ? activeSwimmerPeer.char.group.position
+              : pos;
+            const hasExactCfPos = Boolean(activeSwimmerPeer);
+            let tx = 0;
+            let ty = -1.25;
+            let tz = 26.5;
+            let tr = grp.rotation.y;
+            if (cf.remoteInteractLock && cf.remoteInteractLock.until > nowSec) {
+              tx = cf.remoteInteractLock.x;
+              ty = cf.remoteInteractLock.y + Math.sin(nowSec * 3.2 + cf.swimPhase) * 0.03;
+              tz = cf.remoteInteractLock.z;
+              tr = Number.isFinite(cf.remoteInteractLock.rotY) ? this._wrapAngleRad(cf.remoteInteractLock.rotY) : grp.rotation.y;
+            } else if (isLocalObservingCf && this.playerPos) {
+              tx = cf.root.position.x;
+              ty = cf.root.position.y + Math.sin(nowSec * 2.4 + cf.swimPhase) * 0.004;
+              tz = cf.root.position.z;
+              tr = Math.atan2(this.playerPos.x - cf.root.position.x, this.playerPos.z - cf.root.position.z);
+            } else if (hasExactCfPos) {
+              if (swimmerSt.fishOffsetValid) {
+                tx = swimmerPos.x + (Number(swimmerSt.fox) || 0);
+                ty = swimmerPos.y + (Number.isFinite(swimmerSt.foy) ? swimmerSt.foy : -1.2);
+                tz = swimmerPos.z + (Number(swimmerSt.foz) || 0);
+              } else {
+                tx = Number.isFinite(swimmerSt.fx) ? swimmerSt.fx : cf.root.position.x;
+                ty = Number.isFinite(swimmerSt.fy) ? swimmerSt.fy : -1.5;
+                tz = Number.isFinite(swimmerSt.fz) ? swimmerSt.fz : cf.root.position.z;
+              }
+              tr = Number.isFinite(swimmerSt.fr) ? this._wrapAngleRad(swimmerSt.fr) : grp.rotation.y;
+            } else if (!inAbyssTogether && ((cf.fishData && (cf.fishData.mode === 'free' || cf.fishData.publicMode === 'free')) || peer.spaceId !== 'public')) {
+              const cfSeed = this._hashStr32(String((cf.fishData && cf.fishData.id) || peer.id || 'rcf'));
+              const turnSign = (cfSeed % 2 === 0) ? 1 : -1;
+              const baseR = 30.5 + (cfSeed % 7) * 2.2;
+              const ang = nowSec * 0.11 * turnSign + cf.swimPhase;
+              const r = baseR + Math.sin(nowSec * 0.38 + cf.swimPhase) * 3.2;
+              tx = Math.cos(ang) * r;
+              tz = Math.sin(ang) * r;
+              ty = -1.50 + Math.sin(nowSec * 1.5 + cf.swimPhase) * 0.22;
+              tr = Math.atan2(-Math.sin(ang) * turnSign, Math.cos(ang) * turnSign);
+            } else if (ownerInHere && st.sw && st.sw !== 'custom') {
+              const refY = grp.rotation.y || 0;
+              tx = pos.x - Math.cos(refY) * 1.95 - Math.sin(refY) * 1.25;
+              tz = pos.z + Math.sin(refY) * 1.95 - Math.cos(refY) * 1.25;
+              ty = pos.y + (inAbyssTogether ? 0.15 : -0.15) + Math.sin(nowSec * 2.2 + cf.swimPhase) * 0.08;
+              tr = refY;
+            } else {
+              cf.affectionLoopTimer = (typeof cf.affectionLoopTimer === 'number' ? cf.affectionLoopTimer : 18.0) - dt;
+              if (cf.affectionLoopTimer <= 0) {
+                cf.affectionLoopPhase = 2.0;
+                cf.affectionLoopTimer = 18.0 + Math.random() * 4.0;
+                if (this.creaturesMgr && distSq < 42 * 42) {
+                  this.creaturesMgr.spawnHeartBubbles(cf.root.position, 4, false);
+                }
+              }
+              if ((cf.affectionLoopPhase || 0) > 0) {
+                cf.affectionLoopPhase = Math.max(0, cf.affectionLoopPhase - dt);
+                const prog = 1 - cf.affectionLoopPhase / 2.0;
+                const loopAng = grp.rotation.y + prog * Math.PI * 2;
+                tx = pos.x + Math.sin(loopAng) * 1.45;
+                tz = pos.z + Math.cos(loopAng) * 1.45;
+                ty = pos.y + (inAbyssTogether ? 0.15 : -0.12) + Math.sin(prog * Math.PI * 2) * 0.18;
+                tr = this._wrapAngleRad(loopAng + Math.PI * 0.5);
+              } else {
+                const sideAng = grp.rotation.y - Math.PI * 0.5;
+                tx = pos.x + Math.sin(sideAng) * 1.45 - Math.sin(grp.rotation.y) * 0.35;
+                tz = pos.z + Math.cos(sideAng) * 1.45 - Math.cos(grp.rotation.y) * 0.35;
+                ty = pos.y + (inAbyssTogether ? 0.12 : -0.18) + Math.sin(nowSec * 2.2 + cf.swimPhase) * 0.1;
+                tr = grp.rotation.y;
               }
             }
-            if ((cf.affectionLoopPhase || 0) > 0) {
-              cf.affectionLoopPhase = Math.max(0, cf.affectionLoopPhase - dt);
-              const prog = 1 - cf.affectionLoopPhase / 2.0;
-              const loopAng = grp.rotation.y + prog * Math.PI * 2;
-              tx = pos.x + Math.sin(loopAng) * 1.45;
-              tz = pos.z + Math.cos(loopAng) * 1.45;
-              ty = pos.y + (inAbyssTogether ? 0.15 : -0.12) + Math.sin(prog * Math.PI * 2) * 0.18;
-              tr = loopAng + Math.PI * 0.5;
+
+            const prevCfX = cf.root.position.x;
+            const prevCfZ = cf.root.position.z;
+            if (inAbyssTogether) {
+              const clampedTarget = this._clampAbyssCustomFishPos(tx, ty, tz);
+              tx = clampedTarget.x;
+              ty = clampedTarget.y;
+              tz = clampedTarget.z;
+              const d3 = Math.hypot(tx - prevCfX, ty - cf.root.position.y, tz - prevCfZ);
+              if (d3 >= 8.0) {
+                cf.root.position.set(tx, ty, tz);
+                cf.root.rotation.y = this._wrapAngleRad(tr);
+              } else {
+                const lerpRate = Math.min(1, dt * (isRemoteRidingOwnCustomFish ? 10.5 : 7.2));
+                cf.root.position.x += (tx - prevCfX) * lerpRate;
+                cf.root.position.y += (ty - cf.root.position.y) * lerpRate;
+                cf.root.position.z += (tz - prevCfZ) * lerpRate;
+                const clampedCur = this._clampAbyssCustomFishPos(cf.root.position.x, cf.root.position.y, cf.root.position.z);
+                cf.root.position.set(clampedCur.x, clampedCur.y, clampedCur.z);
+              }
             } else {
-              const sideAng = grp.rotation.y - Math.PI * 0.5;
-              tx = pos.x + Math.sin(sideAng) * 1.45 - Math.sin(grp.rotation.y) * 0.35;
-              tz = pos.z + Math.cos(sideAng) * 1.45 - Math.cos(grp.rotation.y) * 0.35;
-              ty = pos.y + (inAbyssTogether ? 0.12 : -0.18) + Math.sin(nowSec * 2.2 + cf.swimPhase) * 0.1;
-              tr = grp.rotation.y;
+              const isAirborneRemoteRide = Boolean(isRemoteRidingOwnCustomFish && (ty > -0.45 || pos.y > -0.35));
+              const safeTarget = this._ensurePublicFishDeepWaterPos(tx, tz, 25.5);
+              tx = safeTarget.x;
+              tz = safeTarget.z;
+              if (!isAirborneRemoteRide) {
+                ty = this._clampFishSafeWaterY(ty, safeTarget.gY, 0.85, -0.55);
+              }
+
+              const lerpXZ = Math.min(1, dt * (isRemoteRidingOwnCustomFish ? 10.5 : 6.8));
+              const lerpY = Math.min(1, dt * (isAirborneRemoteRide ? 16.5 : (isRemoteRidingOwnCustomFish ? 10.5 : 6.8)));
+              cf.root.position.x += (tx - prevCfX) * lerpXZ;
+              cf.root.position.y += (ty - cf.root.position.y) * lerpY;
+              cf.root.position.z += (tz - prevCfZ) * lerpXZ;
+
+              const safeCur = this._ensurePublicFishDeepWaterPos(cf.root.position.x, cf.root.position.z, 25.5);
+              cf.root.position.x = safeCur.x;
+              cf.root.position.z = safeCur.z;
+              if (!isAirborneRemoteRide) {
+                cf.root.position.y = this._clampFishSafeWaterY(cf.root.position.y, safeCur.gY, 0.85, -0.55);
+              }
             }
+
+            // 2-다-4: 직접 탑승 중이 아닌 원격 물고기가 초당 0.6m 이상 수평 이동 중일 때 목표 회전각이 실제 이동 방향과 110도 이상 반대로 벌어져 있으면 정방향 보정 (감속 정지 시 되돌림까지 차단)
+            const movedCfDx = cf.root.position.x - prevCfX;
+            const movedCfDz = cf.root.position.z - prevCfZ;
+            const cfHorizSpeed = dt > 1e-4 ? (Math.hypot(movedCfDx, movedCfDz) / dt) : 0;
+            if (isRemoteRidingOwnCustomFish) {
+              cf._reverseFixYaw = null;
+            } else if (cfHorizSpeed >= 0.6) {
+              const actualMoveYaw = Math.atan2(movedCfDx, movedCfDz);
+              if (Math.abs(this._wrapAngleRad(tr - actualMoveYaw)) >= (110 * Math.PI / 180)) {
+                tr = actualMoveYaw;
+                cf._reverseFixYaw = actualMoveYaw;
+              } else {
+                cf._reverseFixYaw = null;
+              }
+            } else if (typeof cf._reverseFixYaw === 'number') {
+              if (Math.abs(this._wrapAngleRad(tr - cf._reverseFixYaw)) >= (110 * Math.PI / 180)) {
+                tr = cf._reverseFixYaw;
+              } else {
+                cf._reverseFixYaw = null;
+              }
+            }
+
+            const crDiff = this._wrapAngleRad(tr - cf.root.rotation.y);
+            cf.root.rotation.y = this._wrapAngleRad(cf.root.rotation.y + crDiff * Math.min(1, dt * (isRemoteRidingOwnCustomFish ? 10.5 : 8.0)));
           }
-          if (inAbyssTogether) {
-            const clampedTarget = this._clampAbyssCustomFishPos(tx, ty, tz);
-            tx = clampedTarget.x;
-            ty = clampedTarget.y;
-            tz = clampedTarget.z;
-            const d3 = Math.hypot(tx - cf.root.position.x, ty - cf.root.position.y, tz - cf.root.position.z);
-            if (d3 >= 8.0) {
-              cf.root.position.set(tx, ty, tz);
-              cf.root.rotation.y = tr;
-            } else {
-              const lerpRate = Math.min(1, dt * (isRemoteRidingOwnCustomFish ? 10.5 : 7.2));
-              cf.root.position.x += (tx - cf.root.position.x) * lerpRate;
-              cf.root.position.y += (ty - cf.root.position.y) * lerpRate;
-              cf.root.position.z += (tz - cf.root.position.z) * lerpRate;
-              const clampedCur = this._clampAbyssCustomFishPos(cf.root.position.x, cf.root.position.y, cf.root.position.z);
-              cf.root.position.set(clampedCur.x, clampedCur.y, clampedCur.z);
-            }
+
+          // 3-다: 원격 반려물고기 시야 절두체 및 거리별 지느러미 관절 애니메이션 분산
+          const cfDx = cf.root.position.x - refX;
+          const cfDz = cf.root.position.z - refZ;
+          const cfDistSq = cfDx * cfDx + cfDz * cfDz;
+          let cfInFrustum = true;
+          if (hasFrustum && cfDistSq >= 5 * 5) {
+            this._remotePeerCullSphere.center.copy(cf.root.position);
+            this._remotePeerCullSphere.radius = 1.95;
+            cfInFrustum = this._remotePeerFrustum.intersectsSphere(this._remotePeerCullSphere);
+          }
+          let runCfJointAnim = true;
+          if (!cfInFrustum) {
+            runCfJointAnim = ((slotIdx + frameTick) & 7) === 0;
+          } else if (cfDistSq > 32 * 32) {
+            runCfJointAnim = ((slotIdx + frameTick) & 3) === 0;
+          } else if (cfDistSq > 16 * 16) {
+            runCfJointAnim = ((slotIdx + frameTick) & 1) === 0;
+          }
+          if (runCfJointAnim && this.world && typeof this.world.animateCustomFishMesh === 'function') {
+            const cfAnimSpd = (peer._isRidingOwnCustomFish && (Number(st.sp) || 0) >= 0.85) ? 2.0 : (cf.excitedTimer > 0 ? 1.55 : 1.25);
+            this.world.animateCustomFishMesh(cf.root, nowSec, cfAnimSpd, cf);
+          }
+          if (cf.excitedTimer > 0) cf.excitedTimer = Math.max(0, cf.excitedTimer - dt);
+          if (cf.pettingAnimTimer > 0) cf.pettingAnimTimer = Math.max(0, cf.pettingAnimTimer - dt);
+          if (cf.eatingAnimTimer > 0) cf.eatingAnimTimer = Math.max(0, cf.eatingAnimTimer - dt);
+          if (cf.evolvingAnimTimer > 0) cf.evolvingAnimTimer = Math.max(0, cf.evolvingAnimTimer - dt);
+          if (cf.barrelRollTimer > 0) cf.barrelRollTimer = Math.max(0, cf.barrelRollTimer - dt);
+          if (cf.happySpinTimer > 0) {
+            cf.happySpinTimer = Math.max(0, cf.happySpinTimer - dt);
+            const spinProg = 1 - cf.happySpinTimer / 1.15;
+            cf.root.rotation.z = Math.sin(spinProg * Math.PI * 2) * (cf.fishData && cf.fishData.species === 'manta' ? 0.55 : Math.PI);
           } else {
-            const isAirborneRemoteRide = Boolean(isRemoteRidingOwnCustomFish && (ty > -0.45 || pos.y > -0.35));
-            const safeTarget = this._ensurePublicFishDeepWaterPos(tx, tz, 25.5);
-            tx = safeTarget.x;
-            tz = safeTarget.z;
-            if (!isAirborneRemoteRide) {
-              ty = this._clampFishSafeWaterY(ty, safeTarget.gY, 0.85, -0.55);
-            }
-
-            const lerpXZ = Math.min(1, dt * (isRemoteRidingOwnCustomFish ? 10.5 : 6.8));
-            const lerpY = Math.min(1, dt * (isAirborneRemoteRide ? 16.5 : (isRemoteRidingOwnCustomFish ? 10.5 : 6.8)));
-            cf.root.position.x += (tx - cf.root.position.x) * lerpXZ;
-            cf.root.position.y += (ty - cf.root.position.y) * lerpY;
-            cf.root.position.z += (tz - cf.root.position.z) * lerpXZ;
-
-            const safeCur = this._ensurePublicFishDeepWaterPos(cf.root.position.x, cf.root.position.z, 25.5);
-            cf.root.position.x = safeCur.x;
-            cf.root.position.z = safeCur.z;
-            if (!isAirborneRemoteRide) {
-              cf.root.position.y = this._clampFishSafeWaterY(cf.root.position.y, safeCur.gY, 0.85, -0.55);
-            }
+            cf.root.rotation.z *= Math.max(0, 1 - dt * 8);
           }
-
-          let crDiff = tr - cf.root.rotation.y;
-          while (crDiff > Math.PI) crDiff -= Math.PI * 2;
-          while (crDiff < -Math.PI) crDiff += Math.PI * 2;
-          cf.root.rotation.y += crDiff * Math.min(1, dt * (isRemoteRidingOwnCustomFish ? 10.5 : 8.0));
-        }
-
-        if (this.world && typeof this.world.animateCustomFishMesh === 'function') {
-          const cfAnimSpd = (peer._isRidingOwnCustomFish && (Number(st.sp) || 0) >= 0.85) ? 2.0 : (cf.excitedTimer > 0 ? 1.55 : 1.25);
-          this.world.animateCustomFishMesh(cf.root, nowSec, cfAnimSpd, cf);
-        }
-        if (cf.excitedTimer > 0) cf.excitedTimer = Math.max(0, cf.excitedTimer - dt);
-        if (cf.pettingAnimTimer > 0) cf.pettingAnimTimer = Math.max(0, cf.pettingAnimTimer - dt);
-        if (cf.eatingAnimTimer > 0) cf.eatingAnimTimer = Math.max(0, cf.eatingAnimTimer - dt);
-        if (cf.evolvingAnimTimer > 0) cf.evolvingAnimTimer = Math.max(0, cf.evolvingAnimTimer - dt);
-        if (cf.barrelRollTimer > 0) cf.barrelRollTimer = Math.max(0, cf.barrelRollTimer - dt);
-        if (cf.happySpinTimer > 0) {
-          cf.happySpinTimer = Math.max(0, cf.happySpinTimer - dt);
-          const spinProg = 1 - cf.happySpinTimer / 1.15;
-          cf.root.rotation.z = Math.sin(spinProg * Math.PI * 2) * (cf.fishData && cf.fishData.species === 'manta' ? 0.55 : Math.PI);
-        } else {
-          cf.root.rotation.z *= Math.max(0, 1 - dt * 8);
         }
       }
 
       if (!showPeer) return;
+
+      // 3-다: 원격 캐릭터·단짝·교감 생물의 시야 절두체 판정
+      let peerInFrustum = true;
+      if (hasFrustum && distSq >= 5 * 5) {
+        this._remotePeerCullSphere.center.set(pos.x, pos.y + 0.85, pos.z);
+        this._remotePeerCullSphere.radius = 1.85;
+        peerInFrustum = this._remotePeerFrustum.intersectsSphere(this._remotePeerCullSphere);
+      }
 
       if (peer.buddyObj && this.creaturesMgr && typeof this.creaturesMgr.updateRemotePeerBuddy === 'function') {
         const isAbyssRemoteBuddy = typeof this.creaturesMgr.isAbyssNativeSpecies === 'function'
@@ -42589,6 +44600,19 @@ class OceanMetaverseApp {
             peer.interactFish.obj &&
             peer.buddyObj.speciesId === peer.interactFish.obj.speciesId
           );
+          let buddyInFrustum = true;
+          if (hasFrustum && peer.buddyObj.root) {
+            const bPos = peer.buddyObj.root.position;
+            const bDx = bPos.x - refX;
+            const bDz = bPos.z - refZ;
+            if (bDx * bDx + bDz * bDz >= 5 * 5) {
+              this._remotePeerCullSphere.center.copy(bPos);
+              this._remotePeerCullSphere.radius = 2.2;
+              buddyInFrustum = this._remotePeerFrustum.intersectsSphere(this._remotePeerCullSphere);
+            }
+          }
+          const skipBuddyJoint = !buddyInFrustum && (((slotIdx + frameTick) & 7) !== 0);
+          const buddyJointDt = !buddyInFrustum ? Math.min(0.16, dt * 8) : dt;
           this.creaturesMgr.updateRemotePeerBuddy(
             peer.buddyObj,
             pos,
@@ -42597,7 +44621,7 @@ class OceanMetaverseApp {
             dt,
             performance.now() * 0.001,
             !sameAsInteract && distSq < 360 * 360,
-            { isBuddy: true }
+            { isBuddy: true, skipJointAnim: skipBuddyJoint, jointDt: buddyJointDt }
           );
         }
       }
@@ -42610,13 +44634,23 @@ class OceanMetaverseApp {
           this._setRemotePeerInteractFish(peer, '', 'face', 0);
         } else {
           const hasExactFishPos = iFish.mode === 'swim' && Number.isFinite(st.fx) && Number.isFinite(st.fy) && Number.isFinite(st.fz) && (st.fx !== 0 || st.fz !== 0);
-          // 상대방 다이버의 보간된 현재 위치(pos)에 물고기의 상대 오프셋(fox/foy/foz)을 더해, 다이버 옆에 100% 빈틈없이 밀착 동기화!
-          const fox = Number.isFinite(st.fox) ? st.fox : (st.fx - peer.targetPos.x);
-          const foy = Number.isFinite(st.foy) ? st.foy : (st.fy - peer.targetPos.y);
-          const foz = Number.isFinite(st.foz) ? st.foz : (st.fz - peer.targetPos.z);
-          const syncedFx = hasExactFishPos ? (pos.x + fox) : st.fx;
-          const syncedFy = hasExactFishPos ? (pos.y + foy) : st.fy;
-          const syncedFz = hasExactFishPos ? (pos.z + foz) : st.fz;
+          const useOffset = Boolean(hasExactFishPos && st.fishOffsetValid);
+          const syncedFx = useOffset ? (pos.x + (Number(st.fox) || 0)) : st.fx;
+          const syncedFy = useOffset ? (pos.y + (Number.isFinite(st.foy) ? st.foy : -1.2)) : st.fy;
+          const syncedFz = useOffset ? (pos.z + (Number(st.foz) || 0)) : st.fz;
+          let iFishInFrustum = true;
+          if (hasFrustum && iFish.obj.root) {
+            const iPos = iFish.obj.root.position;
+            const iDx = iPos.x - refX;
+            const iDz = iPos.z - refZ;
+            if (iDx * iDx + iDz * iDz >= 5 * 5) {
+              this._remotePeerCullSphere.center.copy(iPos);
+              this._remotePeerCullSphere.radius = 2.2;
+              iFishInFrustum = this._remotePeerFrustum.intersectsSphere(this._remotePeerCullSphere);
+            }
+          }
+          const skipIFishJoint = !iFishInFrustum && (((slotIdx + frameTick) & 7) !== 0);
+          const iFishJointDt = !iFishInFrustum ? Math.min(0.16, dt * 8) : dt;
           this.creaturesMgr.updateRemotePeerBuddy(
             iFish.obj,
             pos,
@@ -42626,7 +44660,7 @@ class OceanMetaverseApp {
             nowSec,
             distSq < 360 * 360,
             iFish.mode === 'face'
-              ? { face: true }
+              ? { face: true, skipJointAnim: skipIFishJoint, jointDt: iFishJointDt }
               : {
                   sideSign: peer.buddyObj ? -1 : 1,
                   exactFishPos: hasExactFishPos,
@@ -42635,7 +44669,9 @@ class OceanMetaverseApp {
                   fy: syncedFy,
                   fz: syncedFz,
                   fr: st.fr,
-                  swimTogetherHearts: st.sm === 2
+                  swimTogetherHearts: st.sm === 2,
+                  skipJointAnim: skipIFishJoint,
+                  jointDt: iFishJointDt
                 }
           );
         }
@@ -42782,19 +44818,37 @@ class OceanMetaverseApp {
           peer.char.setMarshmallowRoastState('off');
         }
       }
-      peer.char.update(dt, {
-        isMoving: Boolean(st.mv) || stillInterpolating,
-        isUnderwater: Boolean(st.uw),
-        isSurface: Boolean(st.sf),
-        isResting: isRemoteSit,
-        isTowelLying: isRemoteLie,
-        isOtterFloating: Boolean(st.ot),
-        isRidingCreature: isRemoteRidingCreature,
-        rideArchetype: resolvedRemoteArchetype,
-        rideBoostRatio: (isRemoteRidingCreature && (Number(st.sp) || 0) >= 0.88) ? 1.0 : 0.0,
-        speedRatio: st.mv ? Math.max(0.35, st.sp || 0.75) : (stillInterpolating ? 0.55 : 0),
-        swimStyle: (!st.st || st.st === 'breaststroke') ? 'freestyle' : st.st
-      });
+      peer._charAnimDtAcc = (peer._charAnimDtAcc || 0) + dt;
+      let runCharJointAnim = true;
+      if (!peerInFrustum) {
+        runCharJointAnim = ((slotIdx + frameTick) & 7) === 0;
+      } else if (distSq > 32 * 32) {
+        runCharJointAnim = ((slotIdx + frameTick) & 3) === 0;
+      } else if (distSq > 16 * 16) {
+        runCharJointAnim = ((slotIdx + frameTick) & 1) === 0;
+      }
+      const poseChangeKey = `${isRemoteSit ? 1 : 0}|${isRemoteLie ? 1 : 0}|${st.ot ? 1 : 0}|${st.uw ? 1 : 0}|${st.sf ? 1 : 0}|${isRemoteRidingCreature ? 1 : 0}`;
+      if (peer._lastPoseChangeKey !== poseChangeKey) {
+        peer._lastPoseChangeKey = poseChangeKey;
+        runCharJointAnim = true;
+      }
+      if (runCharJointAnim) {
+        const charStepDt = Math.min(0.16, peer._charAnimDtAcc || dt);
+        peer._charAnimDtAcc = 0;
+        peer.char.update(charStepDt, {
+          isMoving: Boolean(st.mv) || stillInterpolating,
+          isUnderwater: Boolean(st.uw),
+          isSurface: Boolean(st.sf),
+          isResting: isRemoteSit,
+          isTowelLying: isRemoteLie,
+          isOtterFloating: Boolean(st.ot),
+          isRidingCreature: isRemoteRidingCreature,
+          rideArchetype: resolvedRemoteArchetype,
+          rideBoostRatio: (isRemoteRidingCreature && (Number(st.sp) || 0) >= 0.88) ? 1.0 : 0.0,
+          speedRatio: st.mv ? Math.max(0.35, st.sp || 0.75) : (stillInterpolating ? 0.55 : 0),
+          swimStyle: (!st.st || st.st === 'breaststroke') ? 'freestyle' : st.st
+        });
+      }
     });
   }
 
@@ -45363,7 +47417,7 @@ class OceanMetaverseApp {
     this.showToast(
       '',
       mulseomT('myfish.egg_welcomed_title', { eggName: meta.eggName }),
-      mulseomT('myfish.egg_welcomed_desc'),
+      mulseomT('myfish.egg_welcomed_desc', null, '세 가지 질문에 답하면 나만의 아기 물고기가 태어나요!'),
       7500
     );
   }
@@ -50138,7 +52192,7 @@ class OceanMetaverseApp {
         if (inst.evolvingAnimTimer > 0) inst.evolvingAnimTimer = Math.max(0, inst.evolvingAnimTimer - dt);
         if (inst.happySpinTimer > 0) {
           inst.happySpinTimer = Math.max(0, inst.happySpinTimer - dt);
-          inst.root.rotation.y += dt * 7.8;
+          inst.root.rotation.y = this._wrapAngleRad(inst.root.rotation.y + dt * 7.8);
         }
 
         if (activeCustomFish && activeCustomFish.id !== inst.id) {
@@ -50721,7 +52775,7 @@ class OceanMetaverseApp {
         if (pInst.barrelRollTimer > 0) pInst.barrelRollTimer = Math.max(0, pInst.barrelRollTimer - dt);
         if (pInst.happySpinTimer > 0) {
           pInst.happySpinTimer = Math.max(0, pInst.happySpinTimer - dt);
-          pInst.root.rotation.y += dt * 7.8;
+          pInst.root.rotation.y = this._wrapAngleRad(pInst.root.rotation.y + dt * 7.8);
         }
         const activeAbyssCustomFish = this.isFishCustomizingOpen
           ? (this.myCustomFishes || [])[this.selectedMyFishIndex]
@@ -50883,10 +52937,8 @@ class OceanMetaverseApp {
             const desiredYaw = ((distXZ > 0.12 && pSpeed > 0.25) || distXZ > 0.45)
               ? Math.atan2(dx, dz)
               : refYaw;
-            let diff = desiredYaw - pInst.root.rotation.y;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            pInst.root.rotation.y += diff * Math.min(1, dt * (distXZ > 0.12 ? 6.5 : 4.2));
+            const diff = this._wrapAngleRad(desiredYaw - pInst.root.rotation.y);
+            pInst.root.rotation.y = this._wrapAngleRad(pInst.root.rotation.y + diff * Math.min(1, dt * (distXZ > 0.12 ? 6.5 : 4.2)));
           }
           this.world.animateCustomFishMesh(pInst.root, elapsed, pSpeed > 0.25 ? 1.35 : 0.95, pInst);
         }
@@ -50900,7 +52952,7 @@ class OceanMetaverseApp {
       if (pInst.barrelRollTimer > 0) pInst.barrelRollTimer = Math.max(0, pInst.barrelRollTimer - dt);
       if (pInst.happySpinTimer > 0) {
         pInst.happySpinTimer = Math.max(0, pInst.happySpinTimer - dt);
-        pInst.root.rotation.y += dt * 7.8;
+        pInst.root.rotation.y = this._wrapAngleRad(pInst.root.rotation.y + dt * 7.8);
       }
 
       const outingFish = pInst.fishRef || this._getPublicOutingCustomFish();
@@ -51360,7 +53412,7 @@ class OceanMetaverseApp {
         if (pInst.barrelRollTimer > 0) pInst.barrelRollTimer = Math.max(0, pInst.barrelRollTimer - dt);
         if (pInst.happySpinTimer > 0) {
           pInst.happySpinTimer = Math.max(0, pInst.happySpinTimer - dt);
-          pInst.root.rotation.y += dt * 7.8;
+          pInst.root.rotation.y = this._wrapAngleRad(pInst.root.rotation.y + dt * 7.8);
         }
 
         const isBeingObservedOrApproached = Boolean(
@@ -51684,12 +53736,15 @@ class OceanMetaverseApp {
             statuePill.classList.add('hidden');
           }
         } else {
-          const qx = Math.round(((proj.x * 0.5 + 0.5) * viewW) * 2) * 0.5;
-          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
           if (this._lastStatuePillHidden) {
             this._lastStatuePillHidden = false;
             statuePill.classList.remove('hidden');
           }
+          const statueHalfW = Math.max(28, (statuePill.offsetWidth || 64) * 0.5);
+          const minSx = 12 + statueHalfW;
+          const maxSx = Math.max(minSx, viewW - 12 - statueHalfW);
+          const qx = Math.round(Math.max(minSx, Math.min(maxSx, (proj.x * 0.5 + 0.5) * viewW)) * 2) * 0.5;
+          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
           if (this._lastStatuePillQx !== qx || this._lastStatuePillQy !== qy) {
             this._lastStatuePillQx = qx;
             this._lastStatuePillQy = qy;
@@ -51733,6 +53788,7 @@ class OceanMetaverseApp {
           }
           if (this._lastCradlePillText !== nextCradleTxt) {
             this._lastCradlePillText = nextCradleTxt;
+            this._cachedCradlePillHalfW = 0;
             cradlePill.textContent = nextCradleTxt;
           }
           proj.set(cradle.x, cradle.y + 1.35, cradle.z);
@@ -51743,12 +53799,20 @@ class OceanMetaverseApp {
               cradlePill.classList.add('hidden');
             }
           } else {
-            const qx = Math.round(((proj.x * 0.5 + 0.5) * viewW) * 2) * 0.5;
-            const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
             if (this._lastCradlePillHidden) {
               this._lastCradlePillHidden = false;
+              this._cachedCradlePillHalfW = 0;
               cradlePill.classList.remove('hidden');
             }
+            if (!this._cachedCradlePillHalfW) {
+              this._cachedCradlePillHalfW = Math.max(66, (cradlePill.offsetWidth || 164) * 0.5);
+            }
+            const minCx = 12 + this._cachedCradlePillHalfW;
+            const maxCx = Math.max(minCx, viewW - 12 - this._cachedCradlePillHalfW);
+            const rawQx = (proj.x * 0.5 + 0.5) * viewW;
+            const rawQy = (-proj.y * 0.5 + 0.5) * viewH;
+            const qx = Math.round(Math.max(minCx, Math.min(maxCx, rawQx)) * 2) * 0.5;
+            const qy = Math.round(Math.max(54, Math.min(Math.max(54, viewH - 68), rawQy)) * 2) * 0.5;
             if (this._lastCradlePillQx !== qx || this._lastCradlePillQy !== qy) {
               this._lastCradlePillQx = qx;
               this._lastCradlePillQy = qy;
@@ -51784,6 +53848,7 @@ class OceanMetaverseApp {
       }
       if (inst._lastPillKey !== htmlKey) {
         inst._lastPillKey = htmlKey;
+        inst._cachedPillW = 0;
         el.innerHTML = innerHtml;
       }
       const isPublicStatusPill = Boolean(el.classList && el.classList.contains('sanctuary-fish-status-pill'));
@@ -51806,12 +53871,19 @@ class OceanMetaverseApp {
         const pillScale = camDist <= refCamDist
           ? maxS
           : Math.max(minS, Math.min(maxS, maxS * Math.pow(refCamDist / camDist, 0.78)));
-        const qx = Math.round(((proj.x * 0.5 + 0.5) * viewW) * 2) * 0.5;
-        const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
         if (inst._labelHidden !== false || el.classList.contains('hidden')) {
           inst._labelHidden = false;
+          inst._cachedPillW = 0;
           el.classList.remove('hidden');
         }
+        if (!inst._cachedPillW) {
+          inst._cachedPillW = Math.max(64, el.offsetWidth || 104);
+        }
+        const halfPillW = inst._cachedPillW * 0.5 * pillScale;
+        const minPx = 12 + halfPillW;
+        const maxPx = Math.max(minPx, viewW - 12 - halfPillW);
+        const qx = Math.round(Math.max(minPx, Math.min(maxPx, (proj.x * 0.5 + 0.5) * viewW)) * 2) * 0.5;
+        const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
         if (
           inst._labelQx !== qx ||
           inst._labelQy !== qy ||
@@ -51824,6 +53896,8 @@ class OceanMetaverseApp {
         }
       }
     };
+
+    const MINI_FISH_PILL_SVG = '<svg class="fish-pill-mini-icon" viewBox="0 0 14 11" width="11" height="9" aria-hidden="true"><path fill="currentColor" d="M13.5 5.5C11.9 2.6 8.8 1.4 5.9 2.2C4.7 2.5 3.8 3.2 3.1 4.1L0.7 2.2C0.4 2.0 0 2.2 0.1 2.6L1.1 5.5L0.1 8.4C0 8.8 0.4 9.0 0.7 8.8L3.1 6.9C3.8 7.8 4.7 8.5 5.9 8.8C8.8 9.6 11.9 8.4 13.5 5.5Z"/></svg>';
 
     for (const inst of this._sanctFishInstances.values()) {
       if (!inst || !inst.domPill) continue;
@@ -51854,8 +53928,10 @@ class OceanMetaverseApp {
       const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
       const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
       const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';
-      const htmlKey = `${f.name}|${f.stage}|${pctText}|${swimmerName}|${mulseomLang()}`;
-      projectDomPill(inst, true, htmlKey, `<span class="fish-pill-name">${f.name}${pctText}${swimSuffix}</span>`);
+      const safeMyFishName = this._escapeHtml(f.name || '');
+      const swimOwnerHtml = swimSuffix ? `<span class="fish-pill-owner">${this._escapeHtml(swimSuffix)}</span>` : '';
+      const htmlKey = `v782|${f.name}|${f.stage}|${pctText}|${swimmerName}|${mulseomLang()}`;
+      projectDomPill(inst, true, htmlKey, `${MINI_FISH_PILL_SVG}<span class="fish-pill-name">${safeMyFishName}${pctText}</span>${swimOwnerHtml}`);
     }
 
     const pubInst = this._publicOutingFishInstance;
@@ -51886,8 +53962,9 @@ class OceanMetaverseApp {
         projectDomPill(pubInst, false, '', '');
       } else {
         const pctText = pf.stage === 'adult' ? '' : ` (${pf.growth || 0}%)`;
-        const htmlKey = `pub|${pf.name}|${pf.stage}|${pctText}|${mulseomLang()}`;
-        projectDomPill(pubInst, true, htmlKey, `<span class="fish-pill-name">${pf.name}${pctText}</span>`);
+        const safePubName = this._escapeHtml(pf.name || '');
+        const htmlKey = `v782|pub|${pf.name}|${pf.stage}|${pctText}|${mulseomLang()}`;
+        projectDomPill(pubInst, true, htmlKey, `${MINI_FISH_PILL_SVG}<span class="fish-pill-name">${safePubName}${pctText}</span>`);
       }
     }
 
@@ -51907,7 +53984,7 @@ class OceanMetaverseApp {
         const fd = cf.fishData;
         const dx = cf.root && this.playerPos ? (cf.root.position.x - this.playerPos.x) : 999;
         const dz = cf.root && this.playerPos ? (cf.root.position.z - this.playerPos.z) : 999;
-        const nearEnough = (dx * dx + dz * dz) <= 28 * 28;
+        const nearEnough = (dx * dx + dz * dz) <= 14 * 14;
         const isObsThis = Boolean(this.observingCreature && this.observingCreature.instanceRef === cf);
         const showCfPill = Boolean(
           allowOceanRemotePills &&
@@ -51924,13 +54001,13 @@ class OceanMetaverseApp {
         } else {
           const fName = this._escapeHtml(fd.name || mulseomT('myfish.sea_friend_fallback', null, '바다친구'));
           const oName = this._escapeHtml(cf.ownerName || (peer.cfg && peer.cfg.name) || mulseomT('common.diver_fallback', null, '다이버'));
-          const cleanPeerKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`;
+          const cleanPeerKey = peer.cleanPeerRcfKey || (peer.cleanPeerRcfKey = `rcf_${String(peer.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 26)}`);
           const swimmer = this._findRemotePeerSwimmingWithCustomFish(cleanPeerKey);
           const rawSwName = swimmer && swimmer.cfg && swimmer.cfg.name ? String(swimmer.cfg.name) : '';
           const rawSw = rawSwName ? this._stripTextEmojis(mulseomT('myfish.peer_swim_suffix', { name: rawSwName }, `${rawSwName}님과 유영 중`)).replace(/^\s*·\s*/, '').trim() : '';
           const swTxt = rawSw ? ` · ${this._escapeHtml(rawSw)}` : '';
-          const htmlKey = `rcf2|${fName}|${oName}|${rawSwName}|${mulseomLang()}`;
-          projectDomPill(cf, true, htmlKey, `<span class="fish-pill-name">${fName}</span><span class="fish-pill-owner"> · ${oName}${swTxt}</span>`);
+          const htmlKey = `v782|rcf2|${fName}|${oName}|${rawSwName}|${mulseomLang()}`;
+          projectDomPill(cf, true, htmlKey, `${MINI_FISH_PILL_SVG}<span class="fish-pill-name">${fName}</span><span class="fish-pill-owner"> · ${oName}${swTxt}</span>`);
         }
       });
     }
@@ -51940,7 +54017,7 @@ class OceanMetaverseApp {
         const fd = pInst.fishData;
         const dx = pInst.root && this.playerPos ? (pInst.root.position.x - this.playerPos.x) : 999;
         const dz = pInst.root && this.playerPos ? (pInst.root.position.z - this.playerPos.z) : 999;
-        const nearEnough = (dx * dx + dz * dz) <= 28 * 28;
+        const nearEnough = (dx * dx + dz * dz) <= 14 * 14;
         const isObsThis = Boolean(this.observingCreature && this.observingCreature.instanceRef === pInst);
         const showPerPill = Boolean(
           this.activeSpace === 'public' &&
@@ -51962,8 +54039,8 @@ class OceanMetaverseApp {
           const rawSwName = swimmer && swimmer.cfg && swimmer.cfg.name ? String(swimmer.cfg.name) : '';
           const rawSw = rawSwName ? this._stripTextEmojis(mulseomT('myfish.peer_swim_suffix', { name: rawSwName }, `${rawSwName}님과 유영 중`)).replace(/^\s*·\s*/, '').trim() : '';
           const swTxt = rawSw ? ` · ${this._escapeHtml(rawSw)}` : '';
-          const htmlKey = `pcf2|${fName}|${oName}|${rawSwName}|${mulseomLang()}`;
-          projectDomPill(pInst, true, htmlKey, `<span class="fish-pill-name">${fName}</span><span class="fish-pill-owner"> · ${oName}${swTxt}</span>`);
+          const htmlKey = `v782|pcf2|${fName}|${oName}|${rawSwName}|${mulseomLang()}`;
+          projectDomPill(pInst, true, htmlKey, `${MINI_FISH_PILL_SVG}<span class="fish-pill-name">${fName}</span><span class="fish-pill-owner"> · ${oName}${swTxt}</span>`);
         }
       });
     }
@@ -52005,10 +54082,13 @@ class OceanMetaverseApp {
         const swimmerName = remoteSwimPeer && remoteSwimPeer.cfg && remoteSwimPeer.cfg.name ? remoteSwimPeer.cfg.name : '';
         const rawSwimSuffix = swimmerName ? mulseomT('myfish.peer_swim_suffix', { name: swimmerName }, ` · ${swimmerName}님과 유영 중`) : '';
         const swimSuffix = rawSwimSuffix ? ` ${this._stripTextEmojis(rawSwimSuffix)}` : '';
-        const htmlKey = `${f.name}|${f.likes || 0}|${swimmerName}|${mulseomLang()}`;
+        const safeNeighName = this._escapeHtml(f.name || '');
+        const neighSwimHtml = swimSuffix ? `<span class="fish-pill-owner">${this._escapeHtml(swimSuffix)}</span>` : '';
+        const htmlKey = `v782|${f.name}|${f.likes || 0}|${swimmerName}|${mulseomLang()}`;
         if (inst._lastPillKey !== htmlKey) {
           inst._lastPillKey = htmlKey;
-          el.innerHTML = `<span class="fish-pill-name">${f.name}${swimSuffix}</span>`;
+          inst._cachedNeighPillW = 0;
+          el.innerHTML = `${MINI_FISH_PILL_SVG}<span class="fish-pill-name">${safeNeighName}</span>${neighSwimHtml}`;
         }
         proj.copy(inst.root.position);
         proj.y += 0.85;
@@ -52019,12 +54099,18 @@ class OceanMetaverseApp {
             el.classList.add('hidden');
           }
         } else {
-          const qx = Math.round(((proj.x * 0.5 + 0.5) * viewW) * 2) * 0.5;
-          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
           if (inst._labelHidden) {
             inst._labelHidden = false;
+            inst._cachedNeighPillW = 0;
             el.classList.remove('hidden');
           }
+          if (!inst._cachedNeighPillW) {
+            inst._cachedNeighPillW = Math.max(64, el.offsetWidth || 104);
+          }
+          const minNx = 12 + inst._cachedNeighPillW * 0.5;
+          const maxNx = Math.max(minNx, viewW - 12 - inst._cachedNeighPillW * 0.5);
+          const qx = Math.round(Math.max(minNx, Math.min(maxNx, (proj.x * 0.5 + 0.5) * viewW)) * 2) * 0.5;
+          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
           if (inst._labelQx !== qx || inst._labelQy !== qy) {
             inst._labelQx = qx;
             inst._labelQy = qy;
@@ -52049,11 +54135,14 @@ class OceanMetaverseApp {
             bubbleWrap.classList.add('hidden');
           }
         } else {
-          const qx = Math.round(((proj.x * 0.5 + 0.5) * viewW) * 2) * 0.5;
-          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
           if (bubbleWrap.classList.contains('hidden')) {
             bubbleWrap.classList.remove('hidden');
           }
+          const bHalfW = Math.max(54, (bubbleWrap.offsetWidth || 140) * 0.5);
+          const minBx = 12 + bHalfW;
+          const maxBx = Math.max(minBx, viewW - 12 - bHalfW);
+          const qx = Math.round(Math.max(minBx, Math.min(maxBx, (proj.x * 0.5 + 0.5) * viewW)) * 2) * 0.5;
+          const qy = Math.round(((-proj.y * 0.5 + 0.5) * viewH) * 2) * 0.5;
           bubbleWrap.style.transform = `translate3d(${qx.toFixed(1)}px, ${qy.toFixed(1)}px, 0) translate(-50%, -100%)`;
         }
       }
@@ -52607,7 +54696,7 @@ class OceanMetaverseApp {
       return;
     }
     if (!allowGuestInvite && !this.isLoggedInAccount()) {
-      this.showToast('', mulseomT('guestbook.login_req_visit', '로그인하면 이웃 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
+      this.showToast('', mulseomT('guestbook.login_req_visit', '로그인하면 친구 해변에 놀러 가고 조개편지를 남길 수 있어요'), '');
       this.openAccountModal('profile', true);
       return;
     }
@@ -54548,6 +56637,9 @@ class OceanMetaverseApp {
                   rep.thanked = true;
                   thankBtn.classList.add('thanked');
                   thankBtn.textContent = isEn ? '♥ Thanked' : (isJa ? '♥ ありがとう' : '♥ 고마워요');
+                  if (jd.shellState) {
+                    this._applyShellPearlStateUpdate(jd.shellState, true);
+                  }
                   this.showToast('', isEn ? 'Sent your thanks!' : (isJa ? '感謝の気持ちを伝えました！' : '고마운 마음을 전했어요!'), '');
                 } else {
                   thankBtn.disabled = false;
@@ -54582,6 +56674,37 @@ class OceanMetaverseApp {
                 subActions.appendChild(replyTransBlock.btn);
               }
               if (!rep.isNpc) {
+                if (rep.isPublic) {
+                  const privLink = document.createElement('button');
+                  privLink.type = 'button';
+                  privLink.className = 'wave-report-link';
+                  privLink.textContent = mulseomT('shell.privatize_btn', null, '나만 보기');
+                  privLink.addEventListener('click', async () => {
+                    if (!base) return;
+                    this.sound?.playPop?.();
+                    privLink.disabled = true;
+                    try {
+                      const res = await fetch(`${base}/api/shell-letters/replies/${encodeURIComponent(rep.id)}/privatize`, {
+                        method: 'POST',
+                        headers: this._buildShellApiHeaders(false)
+                      });
+                      const jd = await res.json().catch(() => ({}));
+                      if (res.ok && jd.ok) {
+                        rep.isPublic = false;
+                        privLink.remove();
+                        if (jd.shellState) {
+                          this._applyShellPearlStateUpdate(jd.shellState, false);
+                        }
+                        this.showToast('🐚', mulseomT('shell.privatized_toast', null, '이 답장을 나만 보기로 전환했어요'), '');
+                      } else {
+                        privLink.disabled = false;
+                      }
+                    } catch (e) {
+                      privLink.disabled = false;
+                    }
+                  });
+                  subActions.appendChild(privLink);
+                }
                 const reportBtn = document.createElement('button');
                 reportBtn.type = 'button';
                 reportBtn.className = 'wave-report-link';
@@ -54601,6 +56724,9 @@ class OceanMetaverseApp {
                       const idxInArr = replies.indexOf(rep);
                       if (idxInArr >= 0) replies.splice(idxInArr, 1);
                       cItem.remove();
+                      if (jd.shellState) {
+                        this._applyShellPearlStateUpdate(jd.shellState, false);
+                      }
                       countEl.textContent = isEn
                         ? `Replies ${replies.length}`
                         : (isJa ? `お返事 ${replies.length}` : `답장 ${replies.length}`);
@@ -54873,6 +56999,11 @@ class OceanMetaverseApp {
           author: item.author || '바다 여행자',
           topic: item.topic || '',
           likes: Number(item.likes) || 0,
+          humanReplyCount: Number(item.humanReplyCount) || 0,
+          publicReplyCount: Number(item.publicReplyCount) || 0,
+          hasThankedReply: Boolean(item.hasThankedReply),
+          pearlStage: Number.isFinite(Number(item.pearlStage)) ? Number(item.pearlStage) : undefined,
+          publicReplies: Array.isArray(item.publicReplies) ? item.publicReplies : [],
           isRemote: true,
           isRead: false,
           createdAt: Number(item.createdAt) || nowMs,
@@ -54918,7 +57049,7 @@ class OceanMetaverseApp {
     if (items.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'guestbook-empty-box';
-      empty.textContent = mulseomT('guestbook.empty', '아직 남겨진 조개편지가 없어요. 상단 [이웃 해변 파도타기]로 다른 다이버의 해변에 놀러 가 조개편지를 남겨보세요!');
+      empty.textContent = mulseomT('guestbook.empty', '아직 남겨진 조개편지가 없어요. 상단 [친구 해변 놀러가기]로 다른 다이버의 해변에 놀러 가 조개편지를 남겨보세요!');
       listEl.appendChild(empty);
       return;
     }

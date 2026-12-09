@@ -117,6 +117,48 @@
     });
   }
 
+  // 한글 끝 글자 받침 유무 판별 (0: 받침 없음, 1: ㄹ 받침, 2: 그 외 받침)
+  function getKoreanBatchimType(word) {
+    var clean = String(word || '').replace(/['"’”)\]\}>.,!?\s]+$/g, '');
+    if (!clean) return 0;
+    var ch = clean.charAt(clean.length - 1);
+    var code = ch.charCodeAt(0);
+    if (code >= 0xAC00 && code <= 0xD7A3) {
+      var jong = (code - 0xAC00) % 28;
+      if (jong === 0) return 0;
+      return jong === 8 ? 1 : 2;
+    }
+    if (/[013678]/.test(ch)) {
+      return /[178]/.test(ch) ? 1 : 2;
+    }
+    if (/[2459]/.test(ch)) return 0;
+    if (/[lLrR]/.test(ch)) return 1;
+    if (/[mMnNbBpPkKtTgG]/.test(ch)) return 2;
+    return 0;
+  }
+
+  function josa(word, pair) {
+    var b = getKoreanBatchimType(word);
+    var has = b > 0;
+    var p = String(pair || '');
+    if (p === '을/를' || p === '를/을' || p === '을(를)' || p === '를(을)') return has ? '을' : '를';
+    if (p === '이/가' || p === '가/이' || p === '이(가)' || p === '가(이)') return has ? '이' : '가';
+    if (p === '은/는' || p === '는/은' || p === '은(는)' || p === '는(은)') return has ? '은' : '는';
+    if (p === '과/와' || p === '와/과' || p === '과(와)' || p === '와(과)') return has ? '과' : '와';
+    if (p === '으로/로' || p === '로/으로' || p === '(으)로' || p === '으로(로)') return (b === 0 || b === 1) ? '로' : '으로';
+    if (p === '아/야' || p === '야/아') return has ? '아' : '야';
+    return p;
+  }
+
+  var JOSA_INLINE_RE = /([^\s]+?)(를\(을\)|을\(를\)|이\(가\)|가\(이\)|은\(는\)|는\(은\)|과\(와\)|와\(과\)|\(으\)로|으로\(로\))/g;
+
+  function fixKoreanJosa(str) {
+    if (typeof str !== 'string' || str.indexOf('(') === -1) return str;
+    return str.replace(JOSA_INLINE_RE, function (_, stem, token) {
+      return stem + josa(stem, token);
+    });
+  }
+
   var US_TZ_RE = /^America\/(New_York|Detroit|Indiana|Kentucky|Toronto|Montreal|Nassau|Iqaluit|Panama|Chicago|Menominee|North_Dakota|Winnipeg|Regina|Mexico_City|Cancun|Denver|Boise|Phoenix|Edmonton|Yellowknife|Los_Angeles|Vancouver|Tijuana|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Puerto_Rico|St_Thomas)|^Pacific\/(Honolulu|Guam|Pago_Pago)|^US\//i;
 
   function resolveUsDisplayTimezone() {
@@ -243,7 +285,8 @@
       val = actualFallback !== undefined ? actualFallback : key;
     }
     if (typeof val === 'string') {
-      return interpolate(val, actualVars);
+      var out = interpolate(val, actualVars);
+      return currentLang === 'ko' ? fixKoreanJosa(out) : out;
     }
     return val;
   }
@@ -530,6 +573,8 @@
     getLang: getLang,
     setLang: setLang,
     t: t,
+    josa: josa,
+    fixKoreanJosa: fixKoreanJosa,
     applyI18n: applyI18n,
     loadLocale: loadLocale,
     detectInitialLang: detectInitialLang
@@ -540,6 +585,8 @@
   G.getLang = getLang;
   G.setLang = setLang;
   G.t = t;
+  G.josa = josa;
+  G.fixKoreanJosa = fixKoreanJosa;
   G.applyI18n = applyI18n;
 
   init();
