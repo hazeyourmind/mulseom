@@ -3097,6 +3097,20 @@
     "new_legend_toast_desc": "Claimed the permanent Legend title and exclusive Legend Crown!",
     "new_crown_equipped_line": "Now wearing your new crown!",
     "dethroned_weekly_toast": "{nick} took #1 in {game}! Challenge again!",
-    "dethroned_legend_toast": "{nick} broke your {game} Legend record! Challenge again!"
+    "dethroned_legend_toast": "{nick} broke your {game} Legend record! Challenge again!",
+    "guest_top5_carry_toast": "Your score puts you at #{rank} this week right now! Tap here to sign in and register your rank & crown?",
+    "guest_carry_registered_title": "Registered at #{rank} this week in {game}!",
+    "guest_carry_registered_desc": "Your {score} record has been saved to the weekly leaderboard!"
+  },
+  "onboarding": {
+    "first_action_bubble": "Tap the sand to walk! Try roasting marshmallows at the campfire too"
+  },
+  "pwa": {
+    "stay_3m_prompt_title": "Add MULSEOM to your Home Screen for 1-tap entry and get a 50 Starsand gift!",
+    "stay_3m_prompt_desc": "Tap here to add to Home Screen",
+    "install_bonus_toast_title": "Home Screen Gift! +50 Starsand",
+    "install_bonus_toast_desc": "Now you can dive into MULSEOM anytime with a single tap!",
+    "profile_bonus_badge": "Install Bonus +50★",
+    "invite_gift_badge": "Invite Gift +30★"
   }
 }

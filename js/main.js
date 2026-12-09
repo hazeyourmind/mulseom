@@ -1506,6 +1506,8 @@ class OceanMetaverseApp {
     }
     this._setupWorldAndEntities();
     this._syncKoreaTimeMood(true);
+    this._pwaInstallBonusClaimed = Boolean(this.savedProfile && this.savedProfile.pwaInstallBonusClaimed);
+    this._pwaInstallBonusGrantedInGuestMemory = false;
     this._applyRestoredProgress();
     this._setupAccountAndPresenceUI();
     this._setupRealtimeMultiplayer();
@@ -1611,7 +1613,11 @@ class OceanMetaverseApp {
       window.Game.MulseomRider.init(this);
     }
     this._initMinigameTop5HudDOM();
-    this.fetchMinigameLeaderboards();
+    this.fetchMinigameLeaderboards().then(() => {
+      if (this.isLoggedInAccount()) {
+        this._flushPendingGuestRecordsAfterLogin();
+      }
+    });
     // [v6.15] 정기 바다의 기적 활성 시간대인 경우에만 900ms에 즉시 빌드하고, 평시에는 시네마틱 하강 완료 이후로 순차 분산 빌드
     const activeMiracleWinOnBoot = (typeof this._getCurrentScheduledMiracleWindow === 'function')
       ? this._getCurrentScheduledMiracleWindow()
@@ -1761,6 +1767,15 @@ class OceanMetaverseApp {
           }
         });
       }, 650);
+    }
+
+    if (this.activeSpace === 'public' && !hasInviteOnBoot && !hasUpaBootIntent && !hasShellBootIntent && !this._bootedToUpaDirect) {
+      runWhenEntered(() => {
+        this._initFirstActionIdleGuide();
+      }, 60);
+      runWhenEntered(() => {
+        this._showFirstActionIdleGuide();
+      }, 5000);
     }
 
     if (!hasInviteOnBoot && (this.isReturningAccountOnBoot || this._bootedIntoPublicAsReturning || hasAnyCustomFishOnBoot) && !this.isWardrobeOpen) {
@@ -2171,6 +2186,11 @@ class OceanMetaverseApp {
             earnedCount: Math.max(0, Math.min(30, Math.floor(Number(this.chillTimerDailyReward.earnedCount) || 0)))
           }
         : ((this.savedProfile && this.savedProfile.chillTimerDailyReward) || null),
+      pwaInstallBonusClaimed: Boolean(
+        this._pwaInstallBonusClaimed ||
+        (this.savedProfile && this.savedProfile.pwaInstallBonusClaimed)
+      ),
+      pwaInstallBonusInCarry: Boolean(this._pwaInstallBonusGrantedInGuestMemory),
       updatedAt: Date.now()
     };
   }
@@ -2797,6 +2817,8 @@ class OceanMetaverseApp {
       }
     };
 
+    this._pwaInstallBonusClaimed = Boolean(profile.pwaInstallBonusClaimed);
+    this._pwaInstallBonusGrantedInGuestMemory = false;
     this._applyRestoredProgress();
     this._syncTreasureHudUI();
     this._refreshWardrobeLocks();
@@ -2890,6 +2912,8 @@ class OceanMetaverseApp {
 
   resetToGuestDefaults() {
     this.savedProfile = null;
+    this._pwaInstallBonusClaimed = false;
+    this._pwaInstallBonusGrantedInGuestMemory = false;
     this._mySavedSanctuaryDecorsBackup = null;
     this._movingSanctuaryShellEntry = null;
     this._clearPastLifeEggHint();
@@ -3730,6 +3754,7 @@ class OceanMetaverseApp {
     } else if (labelItem.wrap && labelItem.wrap.classList) {
       labelItem.wrap.classList.remove('interactive-bubble-active');
     }
+    labelItem._isFirstActionGuideBubble = Boolean(options && options.isFirstActionGuide);
     labelItem.bubbleTimer = duration;
   }
 
@@ -7453,6 +7478,7 @@ class OceanMetaverseApp {
       const pDataUrl = pCanvas.toDataURL('image/png');
       this.lastPhotoDataUrl = pDataUrl;
       this.lastCapturedMediaType = 'photo';
+      this.lastCaptureContext = null;
 
       const titleEl = document.getElementById('photo-modal-title');
       const descEl = document.getElementById('photo-modal-desc');
@@ -7573,6 +7599,7 @@ class OceanMetaverseApp {
     const dataUrl = outCanvas.toDataURL('image/png');
     this.lastPhotoDataUrl = dataUrl;
     this.lastCapturedMediaType = 'photo';
+    this.lastCaptureContext = null;
 
     const titleEl = document.getElementById('photo-modal-title');
     const descEl = document.getElementById('photo-modal-desc');
@@ -9151,6 +9178,7 @@ class OceanMetaverseApp {
     }
     this.lastVideoUrl = URL.createObjectURL(blob);
     this.lastCapturedMediaType = 'video';
+    this.lastCaptureContext = null;
 
     const titleEl = document.getElementById('photo-modal-title');
     const descEl = document.getElementById('photo-modal-desc');
@@ -9168,7 +9196,73 @@ class OceanMetaverseApp {
     document.getElementById('photo-modal').classList.remove('hidden');
   }
 
+  buildRiderResultSharePayload(ctxOverride = null) {
+    const ctx = ctxOverride || (this.lastCaptureContext && this.lastCaptureContext.source === 'rider_result' ? this.lastCaptureContext : null);
+    const shareUrl = this.getMyInviteShareUrl('rider');
+    const lang = typeof mulseomLang === 'function' ? mulseomLang() : 'ko';
+    const isEn = lang === 'en';
+    const isJa = lang === 'ja';
+    const title = isEn ? 'MULSEOM · Ocean Rider' : (isJa ? '水の島 · オーシャンライダー' : 'MULSEOM · 물섬 라이더');
+    if (!ctx) {
+      const fallbackBody = isEn
+        ? 'Race through the 3D ocean track together in MULSEOM Rider!'
+        : (isJa ? '水の島ライダーで一緒に海中コースを走ろう！' : '물섬 라이더 바닷속 코스를 같이 달려봐요!');
+      return { title, body: fallbackBody, url: shareUrl, textWithUrl: `${fallbackBody}\n${shareUrl}` };
+    }
+    const rankNum = Number(ctx.rank) || 0;
+    const modeLabel = isEn
+      ? (ctx.mode === 'tuned' ? 'Tuned' : 'Standard')
+      : (isJa ? (ctx.mode === 'tuned' ? '性能戦' : '基本戦') : (ctx.modeName || '기본전'));
+    const timeLabel = String(ctx.timeStr || '').trim();
+    let body = '';
+    if (isEn) {
+      const rk = (rankNum >= 1 && rankNum <= 10) ? ` (#${rankNum})` : '';
+      body = `Finished MULSEOM Rider ${modeLabel} in ${timeLabel}${rk}! Come race with me in the ocean!`;
+    } else if (isJa) {
+      const rk = (rankNum >= 1 && rankNum <= 10) ? `（${rankNum}位）` : '';
+      body = `水の島ライダー ${modeLabel} ${timeLabel} 完走${rk}！一緒に海の中を走ってみない？`;
+    } else {
+      const rk = (rankNum >= 1 && rankNum <= 10) ? ` (${rankNum}위)` : '';
+      body = `물섬 라이더 ${modeLabel} ${timeLabel} 완주${rk}! 내 초대 링크로 들어와서 같이 바닷속 레이싱 달려볼래?`;
+    }
+    return {
+      title,
+      body,
+      url: shareUrl,
+      textWithUrl: `${body}\n${shareUrl}`
+    };
+  }
+
+  async _copyShareTextQuietly(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(clean);
+        return true;
+      }
+    } catch (e) {}
+    if (typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = clean;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (e) {}
+    }
+    return false;
+  }
+
   async shareOrDownloadPhoto() {
+    const isRiderResultShare = Boolean(this.lastCaptureContext && this.lastCaptureContext.source === 'rider_result');
+    const riderSharePayload = isRiderResultShare ? this.buildRiderResultSharePayload() : null;
+
     if (this.lastCapturedMediaType === 'video' && this.lastVideoBlob && this.lastVideoUrl) {
       const rawMime = String(this.lastVideoMime || this.lastVideoBlob.type || 'video/mp4').split(';')[0].trim().toLowerCase();
       const isMp4 = rawMime.indexOf('mp4') !== -1 || (this.lastVideoExt || '') === 'mp4';
@@ -9180,11 +9274,15 @@ class OceanMetaverseApp {
         : new Blob([this.lastVideoBlob], { type: cleanMime });
       const isMobile = this._isMobileVideoDevice();
 
+      if (riderSharePayload) {
+        await this._copyShareTextQuietly(riderSharePayload.textWithUrl);
+      }
+
       if (isMobile && navigator.canShare && navigator.share) {
         try {
           const file = new File([cleanBlob], fileName, { type: cleanMime, lastModified: Date.now() });
           if (navigator.canShare({ files: [file] })) {
-            // 모바일(iOS Safari / Android)에서는 title·text(URL)를 섞지 않고 순수 파일만 전달해야 '비디오 저장'이 노출됨
+            // 모바일(iOS Safari / Android)에서는 title·text(URL)를 섞지 않고 순수 파일만 전달해야 '비디오 저장'이 노출됨 (라이더 완주 초대 문구·링크는 클립보드에 자동 복사 완료)
             await navigator.share({ files: [file] });
             return;
           }
@@ -9247,10 +9345,14 @@ class OceanMetaverseApp {
       try {
         const file = new File([this.lastPhotoBlob], fileName, { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
-          const shareUrl = this.getMyInviteShareUrl('photo');
+          const shareUrl = riderSharePayload ? riderSharePayload.url : this.getMyInviteShareUrl('photo');
+          const shareTitle = riderSharePayload ? riderSharePayload.title : mulseomT('photo.share_title', 'MULSEOM · 물섬');
+          const shareText = riderSharePayload
+            ? riderSharePayload.textWithUrl
+            : `${mulseomT('photo.share_photo_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`)}\n${shareUrl}`;
           await navigator.share({
-            title: mulseomT('photo.share_title', 'MULSEOM · 물섬'),
-            text: `${mulseomT('photo.share_photo_text', { name: this.player.config.name }, `${this.player.config.name}의 바닷속 물멍 추억 한 장 🫧`)}\n${shareUrl}`,
+            title: shareTitle,
+            text: shareText,
             files: [file]
           });
           return;
@@ -9260,16 +9362,30 @@ class OceanMetaverseApp {
       }
     }
 
+    let copiedRiderInvite = false;
+    if (riderSharePayload) {
+      copiedRiderInvite = await this._copyShareTextQuietly(riderSharePayload.textWithUrl);
+    }
+
     const link = document.createElement('a');
     link.href = this.lastPhotoDataUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    const lang = typeof mulseomLang === 'function' ? mulseomLang() : 'ko';
     this.showToast(
       '📥',
-      mulseomT('photo.saved_photo_title', '기념사진을 저장했어요!'),
-      mulseomT('photo.saved_desc', '갤러리나 다운로드 폴더에서 확인해보세요.')
+      copiedRiderInvite
+        ? (lang === 'en'
+            ? 'Saved record photo & copied your invite link!'
+            : (lang === 'ja' ? '記録写真を保存し、招待リンクもコピーしました！' : '기록 사진을 저장하고 내 초대 링크도 함께 복사했어요!'))
+        : mulseomT('photo.saved_photo_title', '기념사진을 저장했어요!'),
+      copiedRiderInvite
+        ? (lang === 'en'
+            ? 'Paste in chat to share your record and invite friends.'
+            : (lang === 'ja' ? 'チャットに貼り付けてお友だちを招待しましょう。' : '대화창에 붙여넣어 친구에게 기록과 초대 링크를 보내보세요.'))
+        : mulseomT('photo.saved_desc', '갤러리나 다운로드 폴더에서 확인해보세요.')
     );
   }
 
@@ -9551,7 +9667,14 @@ class OceanMetaverseApp {
       this._bootedIntoStarterSanctuary = false;
     }
     if (typeof this.fetchMinigameLeaderboards === 'function') {
-      this.fetchMinigameLeaderboards();
+      this.fetchMinigameLeaderboards().then(() => {
+        this._flushPendingGuestRecordsAfterLogin();
+      });
+    } else {
+      this._flushPendingGuestRecordsAfterLogin();
+    }
+    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.reconcileAccountBonusOnLogin === 'function') {
+      window.Game.PwaInstall.reconcileAccountBonusOnLogin();
     }
     if (typeof this._syncMinigameTop5HudUI === 'function') {
       this._syncMinigameTop5HudUI();
@@ -9756,6 +9879,9 @@ class OceanMetaverseApp {
     }
     if (kind === 'shell') {
       return withLang(`${origin}/?shell=1&ref=shell_share${invPart}`);
+    }
+    if (kind === 'rider') {
+      return withLang(`${origin}/?ref=rider_share${invPart}`);
     }
     if (kind === 'photo_four') {
       return withLang(`${origin}/?ref=photo_share_four${invPart}`);
@@ -13686,6 +13812,435 @@ class OceanMetaverseApp {
     }, 360);
   }
 
+  _hasAnyBlockingModalForFirstAction() {
+    if (typeof document === 'undefined') return true;
+    const modalIds = [
+      'account-modal', 'book-modal', 'spots-modal', 'sound-mixer-modal',
+      'photo-modal', 'photo-studio-modal', 'shell-write-modal', 'shell-read-modal',
+      'inquiry-write-modal', 'welcome-brief-modal', 'mulseom-news-modal',
+      'pwa-install-guide-modal', 'mochi-shop-modal', 'axolotl-fortune-modal',
+      'invite-reward-modal', 'axolotl-npc-dialog', 'mochi-npc-dialog', 'coco-npc-dialog',
+      'wardrobe-panel', 'wardrobe-unlock-modal', 'sanctuary-fish-observe-panel',
+      'sanctuary-fish-custom-drawer', 'my-fish-modal', 'channel-modal',
+      'ms-rider-guest-modal', 'ms-rider-root'
+    ];
+    for (let i = 0; i < modalIds.length; i++) {
+      const el = document.getElementById(modalIds[i]);
+      if (el && !el.classList.contains('hidden')) return true;
+    }
+    const transientIds = ['ms-ret-card', 'ms-ret-sheet', 'ms-ret-save-sheet'];
+    for (let i = 0; i < transientIds.length; i++) {
+      if (document.getElementById(transientIds[i])) return true;
+    }
+    return false;
+  }
+
+  _initFirstActionIdleGuide() {
+    if (typeof document === 'undefined' || this._firstActionIdleGuideInited) return;
+    this._firstActionIdleGuideInited = true;
+    this._firstActionTakenSinceEnter = false;
+    this._firstActionAnyModalOpened = false;
+    this._firstActionGuideShown = false;
+    this._firstActionGuideActive = false;
+
+    const isGuideInteractiveTarget = (target) => {
+      if (!target || typeof target.closest !== 'function') return false;
+      if (target.closest('#first-action-sand-ripple')) return true;
+      const bubbleLbl = this._firstActionBubbleLabel;
+      if (bubbleLbl && bubbleLbl.bubble && (target === bubbleLbl.bubble || bubbleLbl.bubble.contains(target))) {
+        return true;
+      }
+      return false;
+    };
+
+    const onAnyPointerDown = (ev) => {
+      const tgt = ev && ev.target;
+      if (tgt && typeof tgt.closest === 'function' && tgt.closest('#mulseom-loader')) return;
+      if (isGuideInteractiveTarget(tgt)) return;
+      this._firstActionTakenSinceEnter = true;
+      if (this._firstActionGuideActive) {
+        this._dismissFirstActionIdleGuide();
+      } else {
+        this._unbindFirstActionIdleListeners();
+      }
+    };
+
+    const onAnyKeyDown = (ev) => {
+      if (!ev || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const tgt = ev.target;
+      if (tgt && typeof tgt.closest === 'function' && tgt.closest('#mulseom-loader')) return;
+      const code = String(ev.code || '');
+      if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'Tab') return;
+      this._firstActionTakenSinceEnter = true;
+      if (this._firstActionGuideActive) {
+        this._dismissFirstActionIdleGuide();
+      } else {
+        this._unbindFirstActionIdleListeners();
+      }
+    };
+
+    this._onFirstActionPointerDown = onAnyPointerDown;
+    this._onFirstActionKeyDown = onAnyKeyDown;
+    window.addEventListener('pointerdown', onAnyPointerDown, true);
+    window.addEventListener('keydown', onAnyKeyDown, true);
+  }
+
+  _unbindFirstActionIdleListeners() {
+    if (this._onFirstActionPointerDown) {
+      window.removeEventListener('pointerdown', this._onFirstActionPointerDown, true);
+      this._onFirstActionPointerDown = null;
+    }
+    if (this._onFirstActionKeyDown) {
+      window.removeEventListener('keydown', this._onFirstActionKeyDown, true);
+      this._onFirstActionKeyDown = null;
+    }
+  }
+
+  _canShowFirstActionIdleGuide() {
+    if (
+      this._firstActionTakenSinceEnter ||
+      this._firstActionAnyModalOpened ||
+      this._firstActionGuideShown ||
+      this._hasMovedSinceBoot ||
+      this.targetWalkPoint ||
+      this.isPointerDragging ||
+      this.activeSpace !== 'public' ||
+      this.waterState !== 'land' ||
+      this.isUnderwater ||
+      this.isWardrobeOpen ||
+      this.isMulseomRiderOpen ||
+      this.isPlayerResting ||
+      this.isLyingOnTowel ||
+      this.isOnJellyfishTrampoline ||
+      this.isChillMode
+    ) {
+      return false;
+    }
+    if (this._bootFirstMoveOrigin && this.playerPos) {
+      const movedDist = Math.hypot(
+        this.playerPos.x - this._bootFirstMoveOrigin.x,
+        this.playerPos.z - this._bootFirstMoveOrigin.z
+      );
+      if (movedDist > 0.22) return false;
+    }
+    if (this._hasAnyBlockingModalForFirstAction()) {
+      this._firstActionAnyModalOpened = true;
+      return false;
+    }
+    return true;
+  }
+
+  _computeFirstActionSandRipplePos() {
+    const THREE = window.THREE;
+    if (!THREE || !this.playerPos || !this.world) return null;
+    const px = this.playerPos.x;
+    const pz = this.playerPos.z;
+
+    let fwdX = 0;
+    let fwdZ = 1;
+    if (this.camera && this.camera.position) {
+      const vx = px - this.camera.position.x;
+      const vz = pz - this.camera.position.z;
+      const vLen = Math.hypot(vx, vz);
+      if (vLen > 0.05) {
+        fwdX = vx / vLen;
+        fwdZ = vz / vLen;
+      }
+    }
+
+    const hs = this.world.hotSpring;
+    if (hs && Number.isFinite(hs.x) && Number.isFinite(hs.z)) {
+      const hx = hs.x - px;
+      const hz = hs.z - pz;
+      const hLen = Math.hypot(hx, hz);
+      if (hLen > 0.8) {
+        const nhx = hx / hLen;
+        const nhz = hz / hLen;
+        const dot = fwdX * nhx + fwdZ * nhz;
+        const blend = dot >= -0.15 ? 0.38 : 0.16;
+        const bx = fwdX * (1 - blend) + nhx * blend;
+        const bz = fwdZ * (1 - blend) + nhz * blend;
+        const bLen = Math.hypot(bx, bz);
+        if (bLen > 0.05) {
+          fwdX = bx / bLen;
+          fwdZ = bz / bLen;
+        }
+      }
+    }
+
+    const distCandidates = [2.15, 1.75, 2.55, 1.45];
+    const tmpVec = new THREE.Vector3();
+    for (let i = 0; i < distCandidates.length; i++) {
+      const d = distCandidates[i];
+      const tx = px + fwdX * d;
+      const tz = pz + fwdZ * d;
+      const gy = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(tx, tz) : 0.34;
+      if (!Number.isFinite(gy) || gy < 0.05) continue;
+      tmpVec.set(tx, gy + 0.05, tz);
+      if (this.camera) {
+        const ndc = tmpVec.clone().project(this.camera);
+        if (ndc.z > 0.99 || Math.abs(ndc.x) > 0.68 || ndc.y < -0.78 || ndc.y > 0.55) continue;
+      }
+      return tmpVec.clone();
+    }
+    const fallbackGy = typeof this.world.getGroundHeight === 'function'
+      ? Math.max(0.08, this.world.getGroundHeight(px, pz + 1.8))
+      : 0.34;
+    return new THREE.Vector3(px, fallbackGy + 0.05, pz + 1.8);
+  }
+
+  _ensureFirstActionSandRippleDOM() {
+    if (typeof document === 'undefined') return null;
+    let btn = document.getElementById('first-action-sand-ripple');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'first-action-sand-ripple';
+      btn.type = 'button';
+      btn.className = 'hidden';
+      btn.setAttribute('aria-label', mulseomT('onboarding.first_action_bubble', null, '모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요'));
+      btn.innerHTML =
+        '<span class="sand-ripple-ring ring-1"></span>' +
+        '<span class="sand-ripple-ring ring-2"></span>' +
+        '<span class="sand-ripple-ring ring-3"></span>' +
+        '<span class="sand-ripple-core"></span>';
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._walkToCampfireFromFirstActionGuide();
+      });
+      document.body.appendChild(btn);
+    }
+    return btn;
+  }
+
+  _showFirstActionIdleGuide() {
+    if (!this._canShowFirstActionIdleGuide()) {
+      this._unbindFirstActionIdleListeners();
+      return false;
+    }
+    const rippleWorld = this._computeFirstActionSandRipplePos();
+    if (!rippleWorld) return false;
+
+    this._firstActionGuideShown = true;
+    this._firstActionGuideActive = true;
+    this._firstActionRippleWorldPos = rippleWorld;
+    this._firstActionRipplePhase = 0;
+
+    // 1) 3D 모래사장 바닥 파스텔 원형 이중 물결 링 생성
+    const THREE = window.THREE;
+    if (THREE && this.scene) {
+      this._disposeFirstActionRipple3D();
+      const grp = new THREE.Group();
+      grp.position.copy(rippleWorld);
+      const outerGeo = new THREE.RingGeometry(0.34, 0.50, 32);
+      outerGeo.rotateX(-Math.PI / 2);
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0xa7f3d0,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const innerGeo = new THREE.RingGeometry(0.14, 0.25, 28);
+      innerGeo.rotateX(-Math.PI / 2);
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.80,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+      const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+      grp.add(outerMesh);
+      grp.add(innerMesh);
+      this.scene.add(grp);
+      this._firstActionRipple3D = { grp, outerMesh, innerMesh, outerGeo, innerGeo, outerMat, innerMat };
+    }
+
+    // 2) 화면 투영 인터랙티브 파스텔 물결 버튼 활성화
+    const btn = this._ensureFirstActionSandRippleDOM();
+    if (btn) {
+      btn.setAttribute('aria-label', mulseomT('onboarding.first_action_bubble', null, '모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요'));
+      btn.classList.remove('hidden');
+    }
+
+    // 3) 우파의 초기 환영 말풍선이 남아 있으면 겹침 방지를 위해 정리하고 내 캐릭터(폴백: 우파) 말풍선 노출
+    if (this._axolotlLabel && this.playerLabel && this._axolotlLabel.bubbleTimer > 0 && this._axolotlLabel.bubble) {
+      this._axolotlLabel.bubbleTimer = 0;
+      this._axolotlLabel.bubble.style.display = 'none';
+    }
+    const targetLabel = this.playerLabel || this._axolotlLabel;
+    if (targetLabel) {
+      this._firstActionBubbleLabel = targetLabel;
+      const msg = mulseomT(
+        'onboarding.first_action_bubble',
+        null,
+        '모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요'
+      );
+      this.showSpeechBubble(targetLabel, msg, 14.0, {
+        isFirstActionGuide: true,
+        onClick: () => {
+          this._walkToCampfireFromFirstActionGuide();
+        }
+      });
+    }
+
+    this._updateFirstActionIdleGuideFrame(0.016);
+    if (this._firstActionAutoHideTimer) clearTimeout(this._firstActionAutoHideTimer);
+    this._firstActionAutoHideTimer = setTimeout(() => {
+      this._firstActionAutoHideTimer = null;
+      if (this._firstActionGuideActive) {
+        this._dismissFirstActionIdleGuide();
+      }
+    }, 14200);
+    return true;
+  }
+
+  _disposeFirstActionRipple3D() {
+    const r = this._firstActionRipple3D;
+    if (!r) return;
+    this._firstActionRipple3D = null;
+    if (r.grp && r.grp.parent) r.grp.parent.remove(r.grp);
+    try { if (r.outerGeo) r.outerGeo.dispose(); } catch (e) {}
+    try { if (r.innerGeo) r.innerGeo.dispose(); } catch (e) {}
+    try { if (r.outerMat) r.outerMat.dispose(); } catch (e) {}
+    try { if (r.innerMat) r.innerMat.dispose(); } catch (e) {}
+  }
+
+  _dismissFirstActionIdleGuide() {
+    this._firstActionTakenSinceEnter = true;
+    this._firstActionGuideActive = false;
+    if (this._firstActionAutoHideTimer) {
+      clearTimeout(this._firstActionAutoHideTimer);
+      this._firstActionAutoHideTimer = null;
+    }
+    this._unbindFirstActionIdleListeners();
+    this._disposeFirstActionRipple3D();
+
+    const btn = typeof document !== 'undefined' ? document.getElementById('first-action-sand-ripple') : null;
+    if (btn) btn.classList.add('hidden');
+
+    const lbl = this._firstActionBubbleLabel;
+    this._firstActionBubbleLabel = null;
+    if (lbl && lbl._isFirstActionGuideBubble && lbl.bubble) {
+      lbl._isFirstActionGuideBubble = false;
+      lbl.bubbleTimer = 0;
+      lbl.bubble.style.display = 'none';
+      lbl.bubble.style.pointerEvents = 'none';
+      lbl.bubble.onclick = null;
+      lbl.bubble.onpointerdown = null;
+      if (lbl.wrap && lbl.wrap.classList) {
+        lbl.wrap.classList.remove('interactive-bubble-active');
+      }
+    }
+  }
+
+  _updateFirstActionIdleGuideFrame(dt = 0.016) {
+    if (!this._firstActionGuideActive) return;
+    if (
+      this._hasMovedSinceBoot ||
+      this.targetWalkPoint ||
+      this.isPointerDragging ||
+      this.activeSpace !== 'public' ||
+      this.waterState !== 'land' ||
+      this.isUnderwater ||
+      this.isWardrobeOpen ||
+      this.isMulseomRiderOpen ||
+      this.isPlayerResting ||
+      this.isLyingOnTowel ||
+      this.isOnJellyfishTrampoline ||
+      this._hasAnyBlockingModalForFirstAction()
+    ) {
+      this._dismissFirstActionIdleGuide();
+      return;
+    }
+
+    this._firstActionRipplePhase = (this._firstActionRipplePhase || 0) + dt;
+    const r3d = this._firstActionRipple3D;
+    if (r3d) {
+      const cyc1 = (this._firstActionRipplePhase * 0.65) % 1;
+      const cyc2 = ((this._firstActionRipplePhase * 0.65) + 0.5) % 1;
+      const s1 = 0.68 + cyc1 * 0.95;
+      const s2 = 0.68 + cyc2 * 0.95;
+      r3d.outerMesh.scale.set(s1, s1, 1);
+      r3d.outerMat.opacity = Math.sin(cyc1 * Math.PI) * 0.72;
+      r3d.innerMesh.scale.set(s2, s2, 1);
+      r3d.innerMat.opacity = Math.sin(cyc2 * Math.PI) * 0.78;
+    }
+
+    const btn = typeof document !== 'undefined' ? document.getElementById('first-action-sand-ripple') : null;
+    if (btn && this.camera && this._firstActionRippleWorldPos) {
+      const proj = this._firstActionRippleWorldPos.clone().project(this.camera);
+      if (proj.z > 0.995) {
+        btn.classList.add('hidden');
+      } else {
+        const w = window.innerWidth || 390;
+        const h = window.innerHeight || 844;
+        const sx = (proj.x * 0.5 + 0.5) * w;
+        const sy = (-proj.y * 0.5 + 0.5) * h;
+        btn.style.left = `${sx.toFixed(1)}px`;
+        btn.style.top = `${sy.toFixed(1)}px`;
+        btn.classList.remove('hidden');
+      }
+    }
+  }
+
+  _walkToCampfireFromFirstActionGuide() {
+    this._dismissFirstActionIdleGuide();
+    this._dismissStarterControlHint(true);
+    if (!this.world || !this.world.hotSpring || this.activeSpace !== 'public') return false;
+
+    const hs = this.world.hotSpring;
+    const dalsuIdx = (this.world.dalsuMerchant && Number.isInteger(this.world.dalsuMerchant.seatIndex))
+      ? this.world.dalsuMerchant.seatIndex
+      : 0;
+    const seats = Array.isArray(hs.seats) ? hs.seats : [];
+    let targetSeat = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i];
+      if (!s || s.index === dalsuIdx) continue;
+      const occNpc = Array.isArray(this.npcs) && this.npcs.find(n => n.restSeat && n.restSeat.index === s.index);
+      if (occNpc || this._findSeatOccupantAt(s.worldX, s.worldZ, 0.78)) continue;
+      const sd = Math.hypot(this.playerPos.x - s.worldX, this.playerPos.z - s.worldZ);
+      if (sd < bestDist) {
+        bestDist = sd;
+        targetSeat = s;
+      }
+    }
+
+    const dirAng = Math.atan2(this.playerPos.z - (hs.z || 0), this.playerPos.x - (hs.x || 0));
+    const goalX = targetSeat ? targetSeat.worldX : ((hs.x || 0) + Math.cos(dirAng) * 2.8);
+    const goalZ = targetSeat ? targetSeat.worldZ : ((hs.z || 0) + Math.sin(dirAng) * 2.8);
+    const goalY = typeof this.world.getGroundHeight === 'function' ? this.world.getGroundHeight(goalX, goalZ) : 0.35;
+
+    this._pendingPublicSunbed = null;
+    this._approachingJellyfishTrampoline = false;
+    this._approachingAxolotlFortune = false;
+    this._approachingCocoQuest = false;
+    this.followingCreature = null;
+    this.approachingCreature = null;
+    this.approachingTreasure = null;
+    this._pendingCampfireSeat = targetSeat || { worldX: goalX, worldZ: goalZ };
+    this._pendingCampfireRoastApproach = false;
+    this.targetWalkPoint = new window.THREE.Vector3(goalX, goalY, goalZ);
+
+    if (this.sound) {
+      this.sound.ensureReady();
+      this.sound.playPop();
+    }
+    if (this.clickMarker) {
+      this.clickMarker.position.set(goalX, Math.max(0.06, goalY + 0.06), goalZ);
+      this.clickMarker.visible = true;
+      this.clickMarkerLife = 1.0;
+    }
+    return true;
+  }
+
   _handleFortuneShareUrlOnBoot() {
     if (!mulseomFeatureOn('marshEnhanceAndFortune') && !mulseomFeatureOn('axolotlFortune')) return false;
     try {
@@ -14581,6 +15136,9 @@ class OceanMetaverseApp {
     }
     this._refreshAccountUI();
     this._syncProfileShellInboxBtn();
+    if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.syncUI === 'function') {
+      window.Game.PwaInstall.syncUI();
+    }
     if (window.Game && window.Game.MulseomNews && typeof window.Game.MulseomNews.syncBadges === 'function') {
       window.Game.MulseomNews.syncBadges();
     }
@@ -18921,6 +19479,7 @@ class OceanMetaverseApp {
     this._syncMyOnlineProfile();
     this._syncCampfireRoastBarUI();
     this._syncCarriedMarshmallowBtnUI();
+    this.handleGuestMinigameRoundEnd('marsh', lv);
   }
 
   clearCarriedMarshmallow(broadcast = true, saveRecord = true) {
@@ -18934,8 +19493,13 @@ class OceanMetaverseApp {
       this.player.setMarshmallowRoastState('off');
     }
     this._syncCarriedMarshmallowBtnUI();
-    if (saveRecord && carriedLv >= 1 && typeof this.submitMinigameRecord === 'function') {
-      this.submitMinigameRecord('marsh', carriedLv);
+    if (saveRecord && carriedLv >= 1) {
+      if (typeof this.submitMinigameRecord === 'function') {
+        this.submitMinigameRecord('marsh', carriedLv);
+      }
+      if (!this.isLoggedInAccount()) {
+        this._savePendingGuestMinigameScore('marsh', carriedLv);
+      }
     }
     if (broadcast) {
       if (this.online && typeof this.online.sendAction === 'function') {
@@ -19075,8 +19639,9 @@ class OceanMetaverseApp {
       this.creaturesMgr.spawnHeartBubbles(this.playerPos, 12, true);
     }
 
-    // 로그인 회원이면 서버 영구 순위표(marsh) 기록 제출
+    // 로그인 회원이면 서버 영구 순위표(marsh) 기록 제출, 비회원이면 상위권 진입 가능 시 이어주기 로그인 제안
     this.submitMinigameRecord('marsh', lv);
+    this.handleGuestMinigameRoundEnd('marsh', lv);
 
     if (this.online && typeof this.online.sendAction === 'function') {
       const okTag = this._isMarshEnhanceEnabled() ? `cf_marsh_ok_${lv}` : 'cf_marsh_ok';
@@ -19299,6 +19864,197 @@ class OceanMetaverseApp {
       this._syncMinigameTop5HudUI();
     } catch (e) {}
     return lb;
+  }
+
+  _readPendingGuestMinigameScores() {
+    const TTL_MS = 30 * 60 * 1000;
+    const KEY = 'mulseom_pending_guest_mg_v1';
+    try {
+      const raw = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
+      if (!raw) return { scores: {}, savedAt: 0 };
+      const parsed = JSON.parse(raw);
+      const savedAt = Number(parsed && parsed.savedAt) || 0;
+      if (!parsed || typeof parsed !== 'object' || !savedAt || (Date.now() - savedAt) > TTL_MS) {
+        try { sessionStorage.removeItem(KEY); } catch (e0) {}
+        try { localStorage.removeItem(KEY); } catch (e1) {}
+        return { scores: {}, savedAt: 0 };
+      }
+      const src = (parsed.scores && typeof parsed.scores === 'object') ? parsed.scores : {};
+      return {
+        scores: {
+          marsh: Math.max(0, Math.min(999, Math.floor(Number(src.marsh) || 0))),
+          skip: Math.max(0, Math.min(999, Math.floor(Number(src.skip) || 0))),
+          jelly: Math.max(0, Math.min(9999, Math.floor(Number(src.jelly) || 0)))
+        },
+        savedAt
+      };
+    } catch (e) {
+      return { scores: {}, savedAt: 0 };
+    }
+  }
+
+  _savePendingGuestMinigameScore(gameKind, scoreRaw) {
+    const validKinds = ['skip', 'marsh', 'jelly'];
+    if (!validKinds.includes(gameKind)) return 0;
+    const maxCap = gameKind === 'jelly' ? 9999 : 999;
+    const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
+    if (score < 1) return 0;
+    const cur = this._readPendingGuestMinigameScores();
+    const prev = Number(cur.scores[gameKind]) || 0;
+    if (score > prev) {
+      cur.scores[gameKind] = score;
+    }
+    const payloadStr = JSON.stringify({
+      scores: cur.scores,
+      savedAt: Date.now()
+    });
+    const KEY = 'mulseom_pending_guest_mg_v1';
+    try { sessionStorage.setItem(KEY, payloadStr); } catch (e0) {}
+    try { localStorage.setItem(KEY, payloadStr); } catch (e1) {}
+    return cur.scores[gameKind];
+  }
+
+  _clearPendingGuestMinigameScores() {
+    const KEY = 'mulseom_pending_guest_mg_v1';
+    try { sessionStorage.removeItem(KEY); } catch (e0) {}
+    try { localStorage.removeItem(KEY); } catch (e1) {}
+  }
+
+  _evaluateGuestMinigameWeeklyTop5Rank(gameKind, scoreRaw) {
+    const MIN_SPARSE = { marsh: 3, skip: 4, jelly: 15 };
+    if (!Object.prototype.hasOwnProperty.call(MIN_SPARSE, gameKind)) {
+      return { eligible: false, estRank: 0 };
+    }
+    const maxCap = gameKind === 'jelly' ? 9999 : 999;
+    const score = Math.max(0, Math.min(maxCap, Math.floor(Number(scoreRaw) || 0)));
+    if (score < 1) return { eligible: false, estRank: 0 };
+
+    const lb = this._ensureMinigameLeaderboardsState();
+    const weekExpired = Boolean(lb.nextResetAt > 0 && Date.now() >= lb.nextResetAt);
+    const list = (!weekExpired && lb.top5 && Array.isArray(lb.top5[gameKind]))
+      ? lb.top5[gameKind].slice(0, 5)
+      : [];
+    let betterOrEqual = 0;
+    for (let i = 0; i < list.length; i++) {
+      const row = list[i];
+      if (row && Number(row.bestScore) >= score) {
+        betterOrEqual += 1;
+      }
+    }
+    const estRank = betterOrEqual + 1;
+    const eligible = estRank <= 5 && (list.length >= 5 || score >= MIN_SPARSE[gameKind]);
+    return { eligible, estRank };
+  }
+
+  _hasShownGuestMinigamePromptThisVisit(gameKind) {
+    if (!this._guestMinigameCarryPrompted) {
+      this._guestMinigameCarryPrompted = { marsh: false, skip: false, jelly: false };
+      try {
+        const raw = sessionStorage.getItem('mulseom_guest_mg_prompted_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            this._guestMinigameCarryPrompted.marsh = Boolean(parsed.marsh);
+            this._guestMinigameCarryPrompted.skip = Boolean(parsed.skip);
+            this._guestMinigameCarryPrompted.jelly = Boolean(parsed.jelly);
+          }
+        }
+      } catch (e) {}
+    }
+    return Boolean(this._guestMinigameCarryPrompted[gameKind]);
+  }
+
+  _markGuestMinigamePromptShownThisVisit(gameKind) {
+    this._hasShownGuestMinigamePromptThisVisit(gameKind);
+    this._guestMinigameCarryPrompted[gameKind] = true;
+    try {
+      sessionStorage.setItem('mulseom_guest_mg_prompted_v1', JSON.stringify(this._guestMinigameCarryPrompted));
+    } catch (e) {}
+  }
+
+  handleGuestMinigameRoundEnd(gameKind, scoreRaw) {
+    const notifyRestLater = (delayMs = 1250) => {
+      setTimeout(() => {
+        if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.notifyRestMoment === 'function') {
+          window.Game.PwaInstall.notifyRestMoment('minigame_end');
+        }
+      }, delayMs);
+    };
+
+    if (this.isLoggedInAccount()) {
+      notifyRestLater(1250);
+      return false;
+    }
+
+    const validKinds = ['skip', 'marsh', 'jelly'];
+    if (!validKinds.includes(gameKind)) return false;
+    const bestSaved = this._savePendingGuestMinigameScore(gameKind, scoreRaw);
+    if (bestSaved < 1) return false;
+
+    const { eligible, estRank } = this._evaluateGuestMinigameWeeklyTop5Rank(gameKind, scoreRaw);
+    if (!eligible || this._hasShownGuestMinigamePromptThisVisit(gameKind)) {
+      notifyRestLater(1250);
+      return false;
+    }
+
+    this._markGuestMinigamePromptShownThisVisit(gameKind);
+    const msg = mulseomT(
+      'minigame.guest_top5_carry_toast',
+      { rank: estRank },
+      `방금 세운 기록으로 지금 이번 주 ${estRank}위에 바로 오를 수 있어요! 여기를 눌러 로그인하고 순위·왕관을 등록할까요?`
+    );
+    if (this._guestMinigameCarryToastTimer) {
+      clearTimeout(this._guestMinigameCarryToastTimer);
+    }
+    this._guestMinigameCarryToastTimer = setTimeout(() => {
+      this._guestMinigameCarryToastTimer = null;
+      if (this.isLoggedInAccount()) return;
+      this.showToast('👑', msg, '', 8500, () => {
+        if (typeof this.openAccountModal === 'function') {
+          this.openAccountModal('profile', true);
+        }
+      });
+    }, 620);
+    return true;
+  }
+
+  async _flushPendingGuestRecordsAfterLogin() {
+    if (!this.isLoggedInAccount()) return;
+    if (this._flushingPendingGuestRecords) return;
+    this._flushingPendingGuestRecords = true;
+    try {
+      const pendingMg = this._readPendingGuestMinigameScores();
+      const scores = pendingMg.scores || {};
+      const kinds = ['marsh', 'skip', 'jelly'].filter(k => (Number(scores[k]) || 0) >= 1);
+      if (kinds.length > 0) {
+        this._clearPendingGuestMinigameScores();
+        for (let i = 0; i < kinds.length; i++) {
+          const kind = kinds[i];
+          const sc = Number(scores[kind]) || 0;
+          const res = await this.submitMinigameRecord(kind, sc);
+          if (res && res.ok) {
+            const wRank = Number(res.weeklyRank || res.rank) || 0;
+            // 1위는 submitMinigameRecord 내부에서 왕관/전설 축하 토스트가 즉시 표시되므로, 2~5위 등록 시에도 따뜻한 등록 완료 알림 표시
+            if (wRank >= 2 && wRank <= 5 && !(res.throneChange && res.throneChange.claimedLegendRank1)) {
+              const gameTitle = this._getMinigameKindDisplayTitle(kind);
+              const unitStr = this._formatMinigameScoreWithUnit(kind, sc);
+              this.showToast(
+                '🎉',
+                mulseomT('minigame.guest_carry_registered_title', { game: gameTitle, rank: wRank }, `이번 주 ${gameTitle} ${wRank}위 기록 등록 완료!`),
+                mulseomT('minigame.guest_carry_registered_desc', { score: unitStr }, `방금 달성한 ${unitStr} 기록이 순위표에 그대로 반영되었어요!`),
+                6500
+              );
+            }
+          }
+        }
+      }
+      if (window.Game && window.Game.MulseomRider && typeof window.Game.MulseomRider.flushPendingGuestRecordAfterLogin === 'function') {
+        await window.Game.MulseomRider.flushPendingGuestRecordAfterLogin();
+      }
+    } catch (e) {
+    } finally {
+      this._flushingPendingGuestRecords = false;
+    }
   }
 
   submitMinigameRecordDebounced(gameKind, scoreRaw, delayMs = 1350) {
@@ -32009,8 +32765,11 @@ class OceanMetaverseApp {
       Math.floor(Number(this._jellyMaxComboThisRun) || 0)
     );
     this._jellyMaxComboThisRun = 0;
-    if (achieved >= 1 && typeof this.submitMinigameRecord === 'function') {
-      this.submitMinigameRecord('jelly', achieved);
+    if (achieved >= 1) {
+      if (typeof this.submitMinigameRecord === 'function') {
+        this.submitMinigameRecord('jelly', achieved);
+      }
+      this.handleGuestMinigameRoundEnd('jelly', achieved);
     }
   }
 
@@ -39030,6 +39789,10 @@ class OceanMetaverseApp {
       this._syncProximityChatUI();
     }
     this._updateAtmosphere(dt);
+
+    if (this._firstActionGuideActive) {
+      this._updateFirstActionIdleGuideFrame(dt);
+    }
 
     if (this.clickMarkerLife > 0) {
       this.clickMarkerLife -= dt * 1.4;

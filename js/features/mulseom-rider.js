@@ -95,7 +95,156 @@
     myBest: { standard: null, tuned: null }
   };
   let lbFetchInFlight = false;
+  let guestTrialCompletedThisVisit = false;
+  const GUEST_TRIAL_DONE_KEY = 'ms_rider_guest_trial_done_v1';
+  const PENDING_GUEST_RECORD_KEY = 'mulseom_pending_guest_rider_v1';
+  const PENDING_GUEST_RECORD_TTL_MS = 30 * 60 * 1000;
   const riderMetricCooldowns = new Map();
+
+  function riderLang() {
+    if (window.Game && typeof window.Game.getLang === 'function') {
+      const l = window.Game.getLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    if (typeof window.mulseomLang === 'function') {
+      const l = window.mulseomLang();
+      if (l === 'en' || l === 'ja') return l;
+    }
+    return 'ko';
+  }
+
+  function riderT(ko, en, ja) {
+    const l = riderLang();
+    if (l === 'en') return en;
+    if (l === 'ja') return ja !== undefined ? ja : en;
+    return ko;
+  }
+
+  function hasGuestCompletedTrialThisVisit() {
+    if (guestTrialCompletedThisVisit) return true;
+    try {
+      if (sessionStorage.getItem(GUEST_TRIAL_DONE_KEY) === '1') {
+        guestTrialCompletedThisVisit = true;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function markGuestTrialCompletedThisVisit() {
+    guestTrialCompletedThisVisit = true;
+    try {
+      sessionStorage.setItem(GUEST_TRIAL_DONE_KEY, '1');
+    } catch (e) {}
+  }
+
+  function getRentalTrialFish() {
+    return {
+      id: '__rental_trial_shark__',
+      isRentalTrial: true,
+      species: 'shark',
+      stage: 'adult',
+      name: riderT('아기상어', 'Baby Shark', 'ちびサメ'),
+      bodyColor: '#38bdf8',
+      finColor: '#fef08a',
+      eyeStyle: 'sparkle',
+      pattern: 'none',
+      finShape: 'basic',
+      accessory: 'none',
+      aura: 'none'
+    };
+  }
+
+  function savePendingGuestRiderRecord(rec) {
+    if (!rec || typeof rec !== 'object') return;
+    const payload = {
+      mode: 'standard',
+      timeMs: Math.round(Number(rec.timeMs) || 0),
+      gatesPassed: Math.max(TOTAL_SECTORS, Math.floor(Number(rec.gatesPassed) || TOTAL_SECTORS)),
+      totalGates: TOTAL_SECTORS,
+      fishName: String(rec.fishName || '아기상어').slice(0, 8),
+      fishSpecies: String(rec.fishSpecies || 'shark'),
+      savedAt: Date.now()
+    };
+    if (payload.timeMs < 16000 || payload.timeMs > 600000) return;
+    const raw = JSON.stringify(payload);
+    try { sessionStorage.setItem(PENDING_GUEST_RECORD_KEY, raw); } catch (e0) {}
+    try { localStorage.setItem(PENDING_GUEST_RECORD_KEY, raw); } catch (e1) {}
+  }
+
+  function readPendingGuestRiderRecord() {
+    try {
+      const raw = sessionStorage.getItem(PENDING_GUEST_RECORD_KEY) || localStorage.getItem(PENDING_GUEST_RECORD_KEY) || '';
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const savedAt = Number(parsed && parsed.savedAt) || 0;
+      const timeMs = Math.round(Number(parsed && parsed.timeMs) || 0);
+      if (!parsed || !savedAt || (Date.now() - savedAt) > PENDING_GUEST_RECORD_TTL_MS || timeMs < 16000 || timeMs > 600000) {
+        clearPendingGuestRiderRecord();
+        return null;
+      }
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearPendingGuestRiderRecord() {
+    try { sessionStorage.removeItem(PENDING_GUEST_RECORD_KEY); } catch (e0) {}
+    try { localStorage.removeItem(PENDING_GUEST_RECORD_KEY); } catch (e1) {}
+  }
+
+  function openGuestLoginPromptModal(reason = 'second_run') {
+    ensureDOM();
+    if (!dom || !dom.guestModal) return;
+    const titleEl = dom.guestModal.querySelector('.ms-rider-guest-title');
+    const descEl = dom.guestModal.querySelector('.ms-rider-guest-desc');
+    const loginBtn = dom.guestLoginBtn;
+    const closeBtn = dom.guestCloseBtn;
+    if (reason === 'tuned_locked') {
+      if (titleEl) {
+        titleEl.textContent = riderT(
+          '성능전은 로그인 후 참가할 수 있어요',
+          'Sign in to race in Tuned Mode',
+          '性能戦はログイン後に参加できます'
+        );
+      }
+      if (descEl) {
+        descEl.textContent = riderT(
+          '성능전은 로그인 후 내가 직접 키운 성체 물고기로 더 빠르게 달리는 모드예요!',
+          'Tuned Mode lets you sign in and race even faster with an adult fish you raised yourself!',
+          '性能戦はログイン後、自分が育てた成体のお魚でさらに速く走れるモードです！'
+        );
+      }
+    } else {
+      if (titleEl) {
+        titleEl.textContent = riderT(
+          '무료 체험 1판을 완주했어요! 계속 달려볼까요?',
+          'Free trial race complete! Ready to keep racing?',
+          '無料体験1レースを完走しました！続けて走りますか？'
+        );
+      }
+      if (descEl) {
+        descEl.textContent = riderT(
+          '간편 로그인하면 방금 세운 기록을 순위표에 남기고 무제한 경주와 1~10위 도전을 이어갈 수 있어요!',
+          'Sign in to save your record to the leaderboard and enjoy unlimited races & Top 10 challenges!',
+          '簡単ログインすると今の記録をランキングに残し、無制限レースと1〜10位挑戦を続けられます！'
+        );
+      }
+    }
+    if (loginBtn) {
+      loginBtn.textContent = riderT('간편 로그인하기', 'Quick Sign In', '簡単ログイン');
+    }
+    if (closeBtn) {
+      closeBtn.textContent = riderT('닫기', 'Close', '閉じる');
+    }
+    trackRiderMetric('rider_guest_prompt', 5000);
+    dom.guestModal.classList.remove('hidden');
+    if (app && app.sound && typeof app.sound.playPop === 'function') {
+      app.sound.ensureReady();
+      app.sound.playPop();
+    }
+  }
 
   function trackRiderMetric(featureKey, cooldownMs) {
     if (!featureKey) return;
@@ -2609,6 +2758,15 @@
         grid-template-columns: 1.15fr 1fr auto;
         gap: 6px;
       }
+      #ms-rider-result.is-guest-result .ms-res-btns {
+        grid-template-columns: 1.58fr 0.78fr auto;
+      }
+      #ms-rider-result.is-guest-result #ms-res-retry-btn,
+      #ms-rider-result.is-guest-result #ms-res-lobby-btn {
+        font-size: 11.8px;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
       #ms-res-snap-btn {
         padding: 0 12px;
         border-radius: 12px;
@@ -3061,7 +3219,30 @@
 
     dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        selectedMode = btn.getAttribute('data-race-mode') === 'tuned' ? 'tuned' : 'standard';
+        const nextMode = btn.getAttribute('data-race-mode') === 'tuned' ? 'tuned' : 'standard';
+        if (nextMode === 'tuned') {
+          if (!isMemberLoggedIn()) {
+            selectedMode = 'standard';
+            dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(b => {
+              b.classList.toggle('active', b.getAttribute('data-race-mode') === 'standard');
+            });
+            openGuestLoginPromptModal('tuned_locked');
+            return;
+          }
+          if (getMyAdultFishes().length === 0) {
+            selectedMode = 'standard';
+            dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(b => {
+              b.classList.toggle('active', b.getAttribute('data-race-mode') === 'standard');
+            });
+            if (app && app.sound && typeof app.sound.playPop === 'function') {
+              app.sound.ensureReady();
+              app.sound.playPop();
+            }
+            syncAndOpenNoAdultPromptIfNeeded();
+            return;
+          }
+        }
+        selectedMode = nextMode;
         lbTab = selectedMode;
         dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(b => {
           b.classList.toggle('active', b.getAttribute('data-race-mode') === selectedMode);
@@ -3113,9 +3294,13 @@
     }
 
     dom.startBtn.addEventListener('click', () => {
+      if (!isMemberLoggedIn() && hasGuestCompletedTrialThisVisit()) {
+        openGuestLoginPromptModal('second_run');
+        return;
+      }
       const adults = getMyAdultFishes();
-      if (adults.length === 0) {
-        goGrowMyFishFromRider();
+      if (adults.length === 0 && selectedMode === 'tuned') {
+        syncAndOpenNoAdultPromptIfNeeded();
         return;
       }
       startRaceRun();
@@ -3132,6 +3317,10 @@
     });
     dom.pauseRetryBtn.addEventListener('click', () => {
       dom.pauseModal.classList.add('hidden');
+      if (!isMemberLoggedIn() && hasGuestCompletedTrialThisVisit()) {
+        openGuestLoginPromptModal('second_run');
+        return;
+      }
       startRaceRun();
     });
     dom.pauseLobbyBtn.addEventListener('click', () => {
@@ -3143,8 +3332,32 @@
       closeRiderMinigame();
     });
 
-    dom.resRetryBtn.addEventListener('click', () => startRaceRun());
-    dom.resLobbyBtn.addEventListener('click', () => enterLobbyState());
+    dom.resRetryBtn.addEventListener('click', () => {
+      if (dom.resRetryBtn.dataset.guestSave === '1' && !isMemberLoggedIn()) {
+        trackRiderMetric('rider_guest_result_login', 3000);
+        if (app && app.sound && typeof app.sound.playPop === 'function') {
+          app.sound.ensureReady();
+          app.sound.playPop();
+        }
+        if (app && typeof app.openAccountModal === 'function') {
+          app.openAccountModal('profile', true);
+        }
+        return;
+      }
+      if (!isMemberLoggedIn() && hasGuestCompletedTrialThisVisit()) {
+        openGuestLoginPromptModal('second_run');
+        return;
+      }
+      startRaceRun();
+    });
+    dom.resLobbyBtn.addEventListener('click', () => {
+      enterLobbyState();
+      setTimeout(() => {
+        if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.notifyRestMoment === 'function') {
+          window.Game.PwaInstall.notifyRestMoment('rider_lobby_return');
+        }
+      }, 900);
+    });
     if (dom.resTrainBtn) {
       dom.resTrainBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -8010,13 +8223,9 @@
   function openEntryRequest() {
     if (!app && window.oceanApp) app = window.oceanApp;
     ensureDOM();
-    if (!isMemberLoggedIn()) {
-      trackRiderMetric('rider_guest_prompt', 5000);
-      dom.guestModal.classList.remove('hidden');
-      if (app && app.sound && typeof app.sound.playPop === 'function') {
-        app.sound.playPop();
-      }
-      return;
+    if (!isMemberLoggedIn() || getMyAdultFishes().length === 0) {
+      selectedMode = 'standard';
+      lbTab = 'standard';
     }
     openRiderMinigame();
   }
@@ -8077,16 +8286,26 @@
     syncRiderCameraProjection();
 
     const adults = getMyAdultFishes();
-    if (adults.length > 0 && !adults.some(f => f.id === selectedFishId)) {
+    if (!isMemberLoggedIn() || adults.length === 0) {
+      selectedMode = 'standard';
+      lbTab = 'standard';
+    } else if (adults.length > 0 && !adults.some(f => f.id === selectedFishId)) {
       const curFish = (app && app.myCustomFishes && app.myCustomFishes[app.selectedMyFishIndex]) || null;
       selectedFishId = (curFish && curFish.stage === 'adult') ? curFish.id : adults[0].id;
+    }
+    if (dom && dom.lobby) {
+      dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-race-mode') === selectedMode);
+      });
     }
 
     fetchLeaderboard();
     enterLobbyState();
     trackRiderMetric('rider_lobby_open', 10000);
     noteRiderOnlineActivity('riderLobby', '물섬 라이더 대기실 입장');
-    syncAndOpenNoAdultPromptIfNeeded();
+    if (dom && dom.noAdultModal) {
+      dom.noAdultModal.classList.add('hidden');
+    }
   }
 
   function syncAndOpenNoAdultPromptIfNeeded() {
@@ -8578,6 +8797,11 @@
       if (typeof app._updateCameraProjection === 'function') {
         app._updateCameraProjection();
       }
+      setTimeout(() => {
+        if (window.Game && window.Game.PwaInstall && typeof window.Game.PwaInstall.notifyRestMoment === 'function') {
+          window.Game.PwaInstall.notifyRestMoment('rider_exit');
+        }
+      }, 900);
     }
   }
 
@@ -8628,12 +8852,25 @@
     dom.fishPicker.innerHTML = '';
 
     if (adults.length === 0) {
-      rebuildMountVisuals(null);
-      if (dom.lobbyFishHint) dom.lobbyFishHint.textContent = '성체 물고기와 함께 출전 가능';
-      dom.fishPicker.innerHTML = `<div class="ms-std-line">출전할 수 있는 성체 물고기가 아직 없어요. 내 해변에서 물고기를 키워 보세요!</div>`;
-      dom.statsPanel.innerHTML = '';
-      dom.startBtn.textContent = '물고기 키우러 가기';
+      if (selectedMode !== 'standard') {
+        selectedMode = 'standard';
+        lbTab = 'standard';
+        dom.lobby.querySelectorAll('.ms-mode-seg-btn').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-race-mode') === 'standard');
+        });
+      }
+      const rentalFish = getRentalTrialFish();
+      rebuildMountVisuals(rentalFish);
       positionMountForFrontShowroom();
+      const rentalLabel = riderT(
+        '체험용 기본 친구 탑승 중',
+        'Riding Trial Starter Friend',
+        '体験用の基本フレンズに搭乗中'
+      );
+      if (dom.lobbyFishHint) dom.lobbyFishHint.textContent = rentalLabel;
+      dom.fishPicker.innerHTML = `<div class="ms-std-line"><span>${rentalLabel}</span><span class="ms-std-spec">${riderT('기본 아기상어 대여', 'Starter Shark', '基本ちびサメ')}</span></div>`;
+      renderStatsBox(rentalFish);
+      dom.startBtn.textContent = riderT('출발하기', 'Start Race', 'スタート');
       return;
     }
 
@@ -8789,9 +9026,20 @@
   function startRaceRun() {
     closeAllRiderSubDrawersSilently();
     if (dom && dom.noAdultModal) dom.noAdultModal.classList.add('hidden');
+    if (!isMemberLoggedIn() && hasGuestCompletedTrialThisVisit()) {
+      openGuestLoginPromptModal('second_run');
+      return;
+    }
     const adults = getMyAdultFishes();
-    if (adults.length === 0) return;
-    const picked = adults.find(f => f.id === selectedFishId) || adults[0];
+    let picked = null;
+    if (adults.length > 0) {
+      picked = adults.find(f => f.id === selectedFishId) || adults[0];
+    } else if (selectedMode === 'standard') {
+      picked = getRentalTrialFish();
+    } else {
+      syncAndOpenNoAdultPromptIfNeeded();
+      return;
+    }
     const phys = computePhysicsParams(picked, selectedMode);
 
     rebuildMountVisuals(picked);
@@ -10023,8 +10271,47 @@
       dom.resMeta.textContent = `단짝 ${fishLabel} · 실시간 순위 집계 중`;
     }
     if (dom.resTrainBtn) {
-      dom.resTrainBtn.classList.toggle('hidden', finishedMode !== 'tuned');
+      dom.resTrainBtn.classList.toggle('hidden', finishedMode !== 'tuned' || !isMemberLoggedIn());
     }
+
+    if (!isMemberLoggedIn()) {
+      markGuestTrialCompletedThisVisit();
+      savePendingGuestRiderRecord({
+        mode: 'standard',
+        timeMs: finalMs,
+        gatesPassed: passedSectors,
+        totalGates: TOTAL_SECTORS,
+        fishName: fishLabel,
+        fishSpecies: finishedFish.species || 'shark'
+      });
+      dom.resultBox.classList.add('is-guest-result');
+      dom.resRetryBtn.dataset.guestSave = '1';
+      dom.resRetryBtn.textContent = riderT(
+        '간편 로그인하고 방금 기록 남기기',
+        'Sign in & Save This Record',
+        '簡単ログインして今の記録を残す'
+      );
+      dom.resLobbyBtn.textContent = riderT('대기실로', 'Lobby', 'ロビーへ');
+      const rankPrefix = (estRank >= 1 && estRank <= 10)
+        ? riderT(
+            `지금 기록이면 ${modeName} 예상 ${estRank}위! `,
+            `Projected #${estRank} in Standard! `,
+            `今の記録なら基本戦 予想${estRank}位！`
+          )
+        : '';
+      dom.resMeta.textContent = rankPrefix + riderT(
+        '방금 세운 기록을 순위표에 남기고 계속 달려볼까요?',
+        'Save the record you just set to the leaderboard and keep racing?',
+        '今の記録をランキングに残して続けて走りませんか？'
+      );
+      dom.resultBox.classList.remove('hidden');
+      return;
+    }
+
+    dom.resultBox.classList.remove('is-guest-result');
+    dom.resRetryBtn.dataset.guestSave = '';
+    dom.resRetryBtn.textContent = riderT('다시 헤엄치기', 'Race Again', 'もう一度泳ぐ');
+    dom.resLobbyBtn.textContent = riderT('물고기·모드 변경', 'Change Fish / Mode', '魚・モード変更');
     dom.resultBox.classList.remove('hidden');
 
     submitRaceRecord(finishedMode, finalMs, finishedFish, passedSectors).then(res => {
@@ -10413,6 +10700,16 @@
     const dataUrl = outCanvas.toDataURL('image/png');
     app.lastPhotoDataUrl = dataUrl;
     app.lastCapturedMediaType = 'photo';
+    app.lastCaptureContext = (phase === 'result' && lastFinishedSummary)
+      ? {
+          source: 'rider_result',
+          mode: lastFinishedSummary.mode,
+          modeName: lastFinishedSummary.modeName,
+          timeStr: formatTimeMs(lastFinishedSummary.finalMs),
+          rank: lastFinishedSummary.rank,
+          fishName: lastFinishedSummary.fishName
+        }
+      : { source: 'rider' };
     outCanvas.toBlob(blob => {
       app.lastPhotoBlob = blob;
     }, 'image/png');
@@ -10420,7 +10717,15 @@
     const titleEl = document.getElementById('photo-modal-title');
     const descEl = document.getElementById('photo-modal-desc');
     if (titleEl) titleEl.textContent = '물섬 라이더 · 수중 기념사진';
-    if (descEl) descEl.textContent = '사진을 저장하거나 친구들에게 공유해보세요';
+    if (descEl) {
+      descEl.textContent = (phase === 'result' && lastFinishedSummary)
+        ? riderT(
+            '저장·공유하기를 누르면 내 친구 초대 링크도 함께 공유돼요!',
+            'Tap Save / Share to share your record card with your friend invite link!',
+            '保存・共有を押すと、お友だち招待リンクも一緒に共有されます！'
+          )
+        : '사진을 저장하거나 친구들에게 공유해보세요';
+    }
 
     const vidEl = document.getElementById('photo-preview-video');
     if (vidEl) {
@@ -11025,11 +11330,29 @@
     }
     app.lastVideoUrl = URL.createObjectURL(blob);
     app.lastCapturedMediaType = 'video';
+    app.lastCaptureContext = (phase === 'result' && lastFinishedSummary)
+      ? {
+          source: 'rider_result',
+          mode: lastFinishedSummary.mode,
+          modeName: lastFinishedSummary.modeName,
+          timeStr: formatTimeMs(lastFinishedSummary.finalMs),
+          rank: lastFinishedSummary.rank,
+          fishName: lastFinishedSummary.fishName
+        }
+      : { source: 'rider' };
 
     const titleEl = document.getElementById('photo-modal-title');
     const descEl = document.getElementById('photo-modal-desc');
     if (titleEl) titleEl.textContent = '물섬 라이더 · 수중 주행 영상';
-    if (descEl) descEl.textContent = '영상을 저장하거나 친구들에게 공유해보세요';
+    if (descEl) {
+      descEl.textContent = (phase === 'result' && lastFinishedSummary)
+        ? riderT(
+            '저장·공유하기를 누르면 내 친구 초대 링크도 함께 복사돼요!',
+            'Tap Save / Share to copy your friend invite link along with the video!',
+            '保存・共有を押すと、お友だち招待リンクも一緒にコピーされます！'
+          )
+        : '영상을 저장하거나 친구들에게 공유해보세요';
+    }
 
     const imgEl = document.getElementById('photo-preview-img');
     if (imgEl) imgEl.classList.add('hidden');
@@ -11153,12 +11476,74 @@
     }
   }
 
+  async function flushPendingGuestRecordAfterLogin() {
+    if (!app && window.oceanApp) app = window.oceanApp;
+    if (!isMemberLoggedIn()) return null;
+    const pending = readPendingGuestRiderRecord();
+    if (!pending) return null;
+    clearPendingGuestRiderRecord();
+
+    const res = await submitRaceRecord(
+      'standard',
+      pending.timeMs,
+      { name: pending.fishName || '아기상어', species: pending.fishSpecies || 'shark' },
+      pending.gatesPassed || TOTAL_SECTORS
+    );
+    if (res && res.ok) {
+      const confirmedRank = Number(res.rank) || 0;
+      const isNewPB = Boolean(res.isNewPersonalBest);
+      if (isOpen && dom && phase === 'result') {
+        dom.resultBox.classList.remove('is-guest-result');
+        dom.resRetryBtn.dataset.guestSave = '';
+        dom.resRetryBtn.textContent = riderT('다시 헤엄치기', 'Race Again', 'もう一度泳ぐ');
+        dom.resLobbyBtn.textContent = riderT('물고기·모드 변경', 'Change Fish / Mode', '魚・モード変更');
+        applyResultRankPresentation(confirmedRank, '기본전', isNewPB, Boolean(Number(res.prevBestMs) > 0));
+        if (lastFinishedSummary) {
+          lastFinishedSummary.rank = confirmedRank;
+          lastFinishedSummary.isNewPB = isNewPB;
+        }
+        const rankStr = confirmedRank ? `기본전 전체 ${confirmedRank}위` : '기본전 기록 등록';
+        dom.resMeta.textContent = riderT(
+          `방금 세운 기록 등록 완료! (${rankStr})`,
+          `Record saved to leaderboard! (${confirmedRank ? `Standard #${confirmedRank}` : 'Standard'})`,
+          `さきほどの記録を登録しました！（${confirmedRank ? `基本戦 ${confirmedRank}位` : '基本戦'}）`
+        );
+      } else if (isOpen && dom && phase === 'lobby') {
+        renderLobbyFishAndStats();
+      }
+      if (app && typeof app.showToast === 'function') {
+        const rkLabel = confirmedRank
+          ? riderT(`기본전 ${confirmedRank}위`, `Standard #${confirmedRank}`, `基本戦 ${confirmedRank}位`)
+          : riderT('기본전 기록', 'Standard Record', '基本戦記録');
+        app.showToast(
+          '🌊',
+          riderT(
+            `물섬 라이더 ${rkLabel} 등록 완료!`,
+            `MULSEOM Rider ${rkLabel} Saved!`,
+            `水の島ライダー ${rkLabel} 登録完了！`
+          ),
+          riderT(
+            `방금 완주한 ${formatTimeMs(pending.timeMs)} 기록이 순위표에 반영되었어요!`,
+            `Your ${formatTimeMs(pending.timeMs)} finish has been added to the leaderboard!`,
+            `さきほど完走した ${formatTimeMs(pending.timeMs)} の記録がランキングに反映されました！`
+          ),
+          6500
+        );
+      }
+    }
+    return res;
+  }
+
   window.Game.MulseomRider = {
     init(oceanAppInstance) {
       app = oceanAppInstance;
       ensureDOM();
       initialized = true;
+      if (isMemberLoggedIn()) {
+        flushPendingGuestRecordAfterLogin();
+      }
     },
+    flushPendingGuestRecordAfterLogin,
     open() {
       openEntryRequest();
     },

@@ -7864,6 +7864,94 @@
     #carried-marsh-eat-btn.marsh-eat-nudge {
       animation: marshEatNudgePulse 0.72s ease-in-out 2;
     }
+
+    /* [v776] 첫 입장 5초 무조작 시 눈앞 모래사장 바닥 파스텔 원형 터치 물결 표시 & 프로필 선물 배지 */
+    #first-action-sand-ripple {
+      position: fixed;
+      left: 50%;
+      top: 62%;
+      width: 92px;
+      height: 56px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      transform: translate(-50%, -50%);
+      z-index: 42;
+      pointer-events: auto;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    #first-action-sand-ripple.hidden,
+    body.mulseom-rider-mode #first-action-sand-ripple {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    #first-action-sand-ripple .sand-ripple-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2.2px solid rgba(167, 243, 208, 0.92);
+      box-shadow: 0 0 16px rgba(125, 211, 252, 0.45), inset 0 0 10px rgba(254, 249, 195, 0.35);
+      opacity: 0;
+      animation: msFirstActionSandWave 2.1s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+      pointer-events: none;
+    }
+    #first-action-sand-ripple .sand-ripple-ring.ring-2 {
+      border-color: rgba(254, 240, 138, 0.88);
+      animation-delay: 0.7s;
+    }
+    #first-action-sand-ripple .sand-ripple-ring.ring-3 {
+      border-color: rgba(186, 230, 253, 0.86);
+      animation-delay: 1.4s;
+    }
+    #first-action-sand-ripple .sand-ripple-core {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 24px;
+      height: 15px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(ellipse at center, rgba(255, 253, 240, 0.95) 0%, rgba(153, 246, 228, 0.72) 58%, rgba(125, 211, 252, 0) 100%);
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.62);
+      animation: msFirstActionSandCore 1.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes msFirstActionSandWave {
+      0% {
+        transform: scale(0.32);
+        opacity: 0.95;
+      }
+      72% {
+        opacity: 0.42;
+      }
+      100% {
+        transform: scale(1.26);
+        opacity: 0;
+      }
+    }
+    @keyframes msFirstActionSandCore {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.86; }
+      50% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+    }
+    .acct-mini-gift-badge {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 5px;
+      padding: 1.5px 6.5px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: #fef9c3;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(45, 212, 191, 0.28));
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
     #campfire-roast-stop-eat-btn {
       border-color: rgba(253, 224, 71, 0.85);
       background: rgba(18, 36, 62, 0.90);
@@ -9865,7 +9953,7 @@
             <p id="profile-summary-stats">수집 도감 0/98종 · 단짝 친구 없음</p>
             <div class="profile-summary-bottom-row">
               <button type="button" id="account-open-shell-inbox-btn" class="inline-link-chip account-friends-shortcut title-font" data-i18n="hud.sanctuary_guestbook">조개편지함</button>
-              <button type="button" id="account-pwa-install-btn" class="inline-link-chip account-friends-shortcut title-font">홈 화면에 추가</button>
+              <button type="button" id="account-pwa-install-btn" class="inline-link-chip account-friends-shortcut title-font"><span>홈 화면에 추가</span><span class="acct-mini-gift-badge">설치 보너스 +50★</span></button>
               <div id="profile-treasure-inline" class="profile-treasure-inline" aria-label="보유 중인 별모래" data-i18n-aria="hud.treasure_stack_aria">
                 <span class="profile-gem-item hidden" title="바다유리" data-i18n-title="hud.treasure_seaglass">
                   <svg class="hud-gem-svg" viewBox="0 0 24 24" aria-hidden="true">
@@ -9918,6 +10006,7 @@
               <span class="profile-invite-texts">
                 <strong class="profile-invite-title title-font">
                   <span data-i18n="invite.title">친구 초대 선물함</span>
+                  <span class="acct-mini-gift-badge" data-i18n="pwa.invite_gift_badge">초대 선물 +30★</span>
                   <span id="profile-invite-unread-dot" class="profile-invite-unread-dot hidden" aria-hidden="true"></span>
                 </strong>
                 <span id="profile-invite-sub" class="profile-invite-sub">초대한 친구 0/3명 · 한정 등불 &amp; 오라 받기</span>
@@ -9991,7 +10080,7 @@
             id="account-share-link-btn"
             class="info-inquiry-btn info-share-btn title-font"
           >
-            <span class="info-inquiry-left" data-i18n="info.share_left">2. 물섬 공유하기</span>
+            <span class="info-inquiry-left"><span data-i18n="info.share_left">2. 물섬 공유하기</span><span class="acct-mini-gift-badge" data-i18n="pwa.invite_gift_badge">초대 선물 +30★</span></span>
             <span class="info-inquiry-right" data-i18n="info.share_right">접속 링크 복사하기</span>
           </button>
 

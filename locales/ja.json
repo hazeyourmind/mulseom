@@ -3097,6 +3097,20 @@
     "new_legend_toast_desc": "歴代最高記録で永久の伝説称号と専用王冠を獲得しました！",
     "new_crown_equipped_line": "新しい王冠をかぶっています！",
     "dethroned_weekly_toast": "{nick}さんが{game} 1位を獲得しました！再挑戦しよう！",
-    "dethroned_legend_toast": "{nick}さんが{game}の伝説記録を塗り替えました！再挑戦しよう！"
+    "dethroned_legend_toast": "{nick}さんが{game}の伝説記録を塗り替えました！再挑戦しよう！",
+    "guest_top5_carry_toast": "今の記録で今週{rank}位にすぐ入れます！ここをタップしてログインし、順位と王冠を登録しませんか？",
+    "guest_carry_registered_title": "今週の{game} {rank}位に記録を登録しました！",
+    "guest_carry_registered_desc": "さきほど達成した{score}の記録がランキングに反映されました！"
+  },
+  "onboarding": {
+    "first_action_bubble": "砂浜をタップすると歩けます！焚き火でマシュマロも焼いてみてくださいね"
+  },
+  "pwa": {
+    "stay_3m_prompt_title": "ホーム画面に水の島を追加するとワンタップで入れて、星の砂50個のプレゼントももらえます！",
+    "stay_3m_prompt_desc": "ここをタップしてホーム画面に追加",
+    "install_bonus_toast_title": "ホーム画面追加プレゼント！星の砂 +50個",
+    "install_bonus_toast_desc": "これからはアイコンひとつでいつでもすぐ水の島に入れます！",
+    "profile_bonus_badge": "追加特典 +50★",
+    "invite_gift_badge": "招待特典 +30★"
   }
 }

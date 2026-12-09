@@ -1911,6 +1911,20 @@
     "new_legend_toast_desc": "역대 최고 기록으로 영구 전설 호칭과 전용 전설 왕관을 획득했어요!",
     "new_crown_equipped_line": "새 왕관을 쓰고 있어요!",
     "dethroned_weekly_toast": "{nick}님이 {game} 1위를 차지했어요! 다시 도전해 보세요!",
-    "dethroned_legend_toast": "{nick}님이 {game} 전설 기록을 깨뜨렸어요! 다시 도전해 보세요!"
+    "dethroned_legend_toast": "{nick}님이 {game} 전설 기록을 깨뜨렸어요! 다시 도전해 보세요!",
+    "guest_top5_carry_toast": "방금 세운 기록으로 지금 이번 주 {rank}위에 바로 오를 수 있어요! 여기를 눌러 로그인하고 순위·왕관을 등록할까요?",
+    "guest_carry_registered_title": "이번 주 {game} {rank}위 기록 등록 완료!",
+    "guest_carry_registered_desc": "방금 달성한 {score} 기록이 순위표에 그대로 반영되었어요!"
+  },
+  "onboarding": {
+    "first_action_bubble": "모래사장을 톡 누르면 걸어가요! 모닥불에서 마시멜로도 구워보세요"
+  },
+  "pwa": {
+    "stay_3m_prompt_title": "홈 화면에 물섬을 추가하면 아이콘 한 번으로 바로 들어오고 별모래 50개 선물도 드려요!",
+    "stay_3m_prompt_desc": "여기를 눌러 홈 화면에 바로 추가하기",
+    "install_bonus_toast_title": "홈 화면 추가 감사 선물! 별모래 +50개",
+    "install_bonus_toast_desc": "이제 아이콘 한 번으로 언제든 바로 물섬 바다에 들어올 수 있어요!",
+    "profile_bonus_badge": "설치 보너스 +50★",
+    "invite_gift_badge": "초대 선물 +30★"
   }
 }
