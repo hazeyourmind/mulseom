@@ -94,6 +94,16 @@ function clampNum(v, min, max, fallback = 0) {
   return Math.max(min, Math.min(max, Math.round(n * 100) / 100));
 }
 
+function normalizeAngleRad(v, fallback = 0) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  const twoPi = Math.PI * 2;
+  let r = ((n + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+  if (r <= -Math.PI && n > 0) r = Math.PI;
+  const rounded = Math.round(r * 1000) / 1000;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
 function sanitizeName(raw) {
   const cleaned = String(raw || '')
     .replace(/[\u0000-\u001F\u007F]/g, '')
@@ -733,7 +743,7 @@ function sanitizePose(raw) {
     x: clampNum(p.x, -450, 450, 0),
     y: clampNum(p.y, -120, 80, 0.3),
     z: clampNum(p.z, -450, 450, 12),
-    r: clampNum(p.r, -6.5, 6.5, 0),
+    r: normalizeAngleRad(p.r, 0),
     mv: p.mv ? 1 : 0,
     uw: p.uw ? 1 : 0,
     sf: p.sf ? 1 : 0,
@@ -750,7 +760,7 @@ function sanitizePose(raw) {
     fx: sw ? clampNum(p.fx, -450, 450, 0) : 0,
     fy: sw ? clampNum(p.fy, -120, 80, -1.5) : 0,
     fz: sw ? clampNum(p.fz, -450, 450, 0) : 0,
-    fr: sw ? clampNum(p.fr, -6.5, 6.5, 0) : 0,
+    fr: sw ? normalizeAngleRad(p.fr, 0) : 0,
     lt: Math.max(0, Math.min(31, Math.floor(Number(p.lt) || 0)))
   };
 }
@@ -3049,7 +3059,7 @@ export class MulseomRoom extends DurableObject {
             type,
             clampNum(d[1], -15, 15, 0),
             clampNum(d[2], -15, 15, 3),
-            clampNum(d[3], -7, 7, 0)
+            normalizeAngleRad(d[3], 0)
           ]);
         } else if (typeof d === 'object') {
           const type = String(d.type || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
@@ -3059,7 +3069,7 @@ export class MulseomRoom extends DurableObject {
             type,
             x: clampNum(d.x, -15, 15, 0),
             z: clampNum(d.z, -15, 15, 3),
-            rotY: clampNum(d.rotY, -7, 7, 0)
+            rotY: normalizeAngleRad(d.rotY, 0)
           });
         }
       }
@@ -3148,7 +3158,7 @@ export class MulseomRoom extends DurableObject {
       const cleanId = String(msg.id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36) || `gb_${now}`;
       const x = Number.isFinite(Number(msg.x)) ? clampNum(msg.x, -9.5, 9.5, 0) : null;
       const z = Number.isFinite(Number(msg.z)) ? clampNum(msg.z, -9.5, 9.5, 4.5) : null;
-      const rotY = Number.isFinite(Number(msg.rotY)) ? clampNum(msg.rotY, -6.5, 6.5, 0) : 0;
+      const rotY = normalizeAngleRad(msg.rotY, 0);
 
       this._broadcast(
         {
@@ -3352,7 +3362,7 @@ export class MulseomRoom extends DurableObject {
         kindIndex,
         x: clampNum(msg.x, -60, 60, 0),
         z: clampNum(msg.z, -60, 60, 10),
-        rotY: clampNum(msg.rotY, -6.5, 6.5, 0),
+        rotY: normalizeAngleRad(msg.rotY, 0),
         message: cleanMsg,
         topic: cleanTopic,
         author: cleanMsg ? session.name : '',
